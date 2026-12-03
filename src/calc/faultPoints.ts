@@ -2,7 +2,7 @@ import { C_MAX, C_MV, DEFAULT_GRID_XR, cableImpedance, gridFaultMva, gridSourceO
 import { rmuRecord, rmuSource } from './hvSupply';
 import { txTag } from '../model/transformers';
 import { feederFamily } from './cableFamily';
-import { earthFaultAtA } from './earthing';
+import { earthFaultAtA, earthFaultStandbyAloneA } from './earthing';
 import { boardOf, feedersOn } from './network';
 import { baseMvaOf, lvBase, peakFactor, puBase, toPu, type PuValue } from './perUnit';
 import type { FaultPoint, Feeder, GridSource, Project } from '../types';
@@ -84,7 +84,9 @@ export function faultPointResult(project: Project, point: FaultPoint): FaultPoin
   const pu = toPu(z, base);
   const ikKa = pu.z > 0 ? (C_MAX * base.ika) / pu.z : NaN;
   const kappa = peakFactor(pu.r, pu.x);
-  const earthA = earthFaultAtA(project, board.id, f, fraction);
+  // The lowest the earth fault gets: on the supply, or (with a standby set at or above this board) with the supply off and the set alone on its X′d.
+  const supplyEarthA = earthFaultAtA(project, board.id, f, fraction), standbyEarthA = earthFaultStandbyAloneA(project, board.id, f, fraction);
+  const earthA = supplyEarthA !== undefined && standbyEarthA !== undefined ? Math.min(supplyEarthA, standbyEarthA) : supplyEarthA;
   // The device that clears it: the circuit's breaker (it sees the fault at its own terminals at most), or the weakest on the board.
   const icus = (f ? [f] : feedersOn(project, board.id)).map((x) => x.breakerIcuKa).filter((v) => v > 0);
   const icuKa = icus.length ? Math.min(...icus) : undefined;

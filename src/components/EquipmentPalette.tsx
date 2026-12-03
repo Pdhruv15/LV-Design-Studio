@@ -51,7 +51,7 @@ const CATS: { id: string; label: string; groups: string[]; sym?: string; icon?: 
   { id: 'components', label: 'Components', groups: ['My components'], icon: Box },
   { id: 'equipment', label: 'My equipment', groups: ['My equipment'], icon: Database }
 ];
-const WHERE: Record<DropTarget['type'], string> = { bus: 'Busbar', feeder: 'Feeder', canvas: 'Canvas' };
+const WHERE: Record<DropTarget['type'], string> = { bus: 'Busbar', feeder: 'Feeder', canvas: 'Canvas', rmu: 'RMU', txPrimary: 'Transformer' };
 const STRIP = 8;
 
 /** Equipment library for building the SLD, a thin strip beside the

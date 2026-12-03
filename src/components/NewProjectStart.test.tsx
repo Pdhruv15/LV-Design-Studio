@@ -44,3 +44,26 @@ describe('New project: the SLD start step', () => {
     expect(onCreate.mock.calls[0][7]).toEqual({ level: 'db' });
   });
 });
+
+describe('New project: the Short circuit study start', () => {
+  it('goes from the start choice to the Review step: no parties, scope, deliverables or project folder', () => {
+    show();
+    click(tile('Short circuit study'));
+    click(button('Next'));
+    expect(text()).toContain('step 7 of 7: Review');
+    expect(text()).toContain('SLD starts from: Short circuit study');
+    for (const t of ['Scope:', 'Deliverables (', 'Project folder:']) expect(text(), t).not.toContain(t);
+    expect([...document.querySelectorAll<HTMLButtonElement>('[role=tab]')].filter((t) => t.disabled).map((t) => t.textContent)).toEqual(['3. Parties', '4. Scope', '5. Deliverables', '6. Project folder']);
+    click(button('Back'));
+    expect(text()).toContain('step 2 of 7: SLD start');
+  });
+  it('Create passes the start and no project folder', () => {
+    show();
+    click(tile('Short circuit study'));
+    click(button('Next'));
+    click(button('Create project'));
+    expect(onCreate).toHaveBeenCalledTimes(1);
+    expect(onCreate.mock.calls[0][5]).toBeUndefined();
+    expect(onCreate.mock.calls[0][7]).toEqual({ level: 'shortCircuit' });
+  });
+});

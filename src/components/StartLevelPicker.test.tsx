@@ -15,10 +15,10 @@ const show = (value: StartChoice) => act(() => root.render(<StartLevelPicker val
 const tiles = () => [...document.querySelectorAll<HTMLButtonElement>('[role=radiogroup][aria-label="Start the SLD from"] button[role=radio]')];
 
 describe('Start the SLD from', () => {
-  it('shows six radios with the titles in order and the chosen one checked', () => {
+  it('shows seven radios with the titles in order and the chosen one checked', () => {
     show({ level: 'transformer' });
     expect(tiles().map((t) => t.querySelector('b')!.textContent)).toEqual(START_LEVELS.map((l) => l.title));
-    expect(tiles().map((t) => t.getAttribute('aria-checked'))).toEqual(['false', 'false', 'false', 'true', 'false', 'false']);
+    expect(tiles().map((t) => t.getAttribute('aria-checked'))).toEqual(['false', 'false', 'false', 'true', 'false', 'false', 'false']);
     expect(tiles().every((t) => t.querySelector('svg'))).toBe(true);
   });
   it('clicking a tile calls onChange with its level', () => {

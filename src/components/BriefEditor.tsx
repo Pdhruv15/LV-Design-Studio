@@ -11,7 +11,7 @@ import { cleanFolderName, folderFlags, joinPath } from '../model/projectFolderPl
 import { resolveReference, startChoices, type DesignReference } from '../model/designReference';
 import { defaultFormatIds, formatMatchRank, loadFormats, PANEL_CATEGORIES, type PanelCategory, type ScheduleFormat } from '../model/scheduleFormats';
 import { STUDY_DEFAULTS } from '../types';
-import { DEFAULT_START, startLevelText, type StartChoice } from '../model/startLevel';
+import { DEFAULT_START, startIsShortCircuit, startLevelText, type StartChoice } from '../model/startLevel';
 import { StartLevelPicker } from './StartLevelPicker';
 import {
   deliverableCatalog, newBrief, PARTY_LABEL, resetToRole, ROLE_LABEL, SCOPE_ITEMS, withRole, withScope,
@@ -215,7 +215,11 @@ export function NewProjectWizard({ initialName, company, taken, templates = [], 
   const folderFlagsNow = useMemo(() => folderFlags({ brief: brief ?? undefined }), [brief]);
   /** Until the user changes something on the Project folder step, the choice follows the name and the scope. */
   const folderChoice = picked ?? firstChoice(folderTemplates, folderVarsNow, folderFlagsNow, folderParent);
-  const folderOk = skipFolder || choiceReady(folderChoice, disk);
+  /** A short circuit study is name and Create only: parties, scope, deliverables and project folder are skipped. */
+  const sc = startIsShortCircuit(start);
+  const folderOk = skipFolder || sc || choiceReady(folderChoice, disk);
+  const stepAfter = (i: number) => (sc && i === 1 ? STEPS.length - 1 : i + 1);
+  const stepBefore = (i: number) => (sc && i === STEPS.length - 1 ? 1 : i - 1);
   const duplicate = taken?.some((t) => t.trim().toLowerCase() === name.trim().toLowerCase());
   const [refs] = useState(() => references ?? undefined);
   const [choices] = useState(() => startChoices(refs));
@@ -244,10 +248,10 @@ export function NewProjectWizard({ initialName, company, taken, templates = [], 
   const chosen = Object.fromEntries(PANEL_CATEGORIES.flatMap((c) => { const f = formats.find((x) => x.id === formatIds[c.key]); return f ? [[c.key, f]] : []; })) as Partial<Record<PanelCategory, ScheduleFormat>>;
   const canNext = step === 0 ? !!name.trim() && !!brief : true;
   return (
-    <Modal onClose={onCancel} style={{ maxWidth: 780 }} onSubmit={(e) => { e.preventDefault(); if (step < STEPS.length - 1) { if (canNext) setStep(step + 1); } else if (brief && name.trim() && folderOk) onCreate(name.trim(), brief, tpl, ruleSet, chosen, skipFolder ? undefined : folderChoice, projectNo.trim() || undefined, start); }}>
+    <Modal onClose={onCancel} style={{ maxWidth: 780 }} onSubmit={(e) => { e.preventDefault(); if (step < STEPS.length - 1) { if (canNext) setStep(stepAfter(step)); } else if (brief && name.trim() && folderOk) onCreate(name.trim(), brief, tpl, ruleSet, chosen, skipFolder || sc ? undefined : folderChoice, projectNo.trim() || undefined, start); }}>
       <h3>New project <span className="m">— step {step + 1} of {STEPS.length}: {STEPS[step]}</span></h3>
       <div className="tabs feeder-tabs" role="tablist">
-        {STEPS.map((s, i) => <button key={s} type="button" role="tab" aria-selected={step === i} className={step === i ? 'on' : ''} disabled={i > 0 && !brief} onClick={() => (i === 0 || brief) && setStep(i)}>{i + 1}. {s}</button>)}
+        {STEPS.map((s, i) => <button key={s} type="button" role="tab" aria-selected={step === i} className={step === i ? 'on' : ''} disabled={(i > 0 && !brief) || (sc && i > 1 && i < STEPS.length - 1)} onClick={() => (i === 0 || brief) && setStep(i)}>{i + 1}. {s}</button>)}
       </div>
       <div className="feeder-tab-body" style={{ minHeight: 260 }}>
         {step === 0 && (
@@ -287,11 +291,11 @@ export function NewProjectWizard({ initialName, company, taken, templates = [], 
             <p className="m">Authority: {brief.authority || '—'}</p>
             <p className="m">Design rules: {ruleSet ? `${ruleSet.name} v${ruleSet.version}${ruleSet.status === 'verified' ? '' : ', to verify'}` : 'none — the app defaults'}</p>
             <p><b>SLD starts from:</b> {startLevelText(start)}</p>
-            <p>{brief.parties.filter((p) => p.role !== 'authority' && p.name.trim()).map((p) => `${PARTY_LABEL[p.role]}: ${p.name}`).join(' · ') || <span className="m">No parties entered yet — you can add them in Project settings.</span>}</p>
-            <p><b>Scope:</b> {brief.scope.map((s) => SCOPE_ITEMS.find((x) => x.id === s)?.label).join(', ') || 'nothing selected'}</p>
-            <p><b>Deliverables ({brief.deliverables.length}):</b> {brief.deliverables.map((d) => d.title).join(' · ') || '—'}</p>
-            <p><b>Project folder:</b> {skipFolder ? 'none' : `${folderChoice.template.name}${disk && folderChoice.parent ? `, in ${joinPath(folderChoice.parent, cleanFolderName(folderChoice.name))}` : ''}`}
-              {!folderOk && <span className="warn"> — choose its location on the Project folder step, or skip it</span>}</p>
+            {!sc && <p>{brief.parties.filter((p) => p.role !== 'authority' && p.name.trim()).map((p) => `${PARTY_LABEL[p.role]}: ${p.name}`).join(' · ') || <span className="m">No parties entered yet — you can add them in Project settings.</span>}</p>}
+            {!sc && <p><b>Scope:</b> {brief.scope.map((s) => SCOPE_ITEMS.find((x) => x.id === s)?.label).join(', ') || 'nothing selected'}</p>}
+            {!sc && <p><b>Deliverables ({brief.deliverables.length}):</b> {brief.deliverables.map((d) => d.title).join(' · ') || '—'}</p>}
+            {!sc && <p><b>Project folder:</b> {skipFolder ? 'none' : `${folderChoice.template.name}${disk && folderChoice.parent ? `, in ${joinPath(folderChoice.parent, cleanFolderName(folderChoice.name))}` : ''}`}
+              {!folderOk && <span className="warn"> — choose its location on the Project folder step, or skip it</span>}</p>}
             {defaults.length > 0 && (
               <>
                 <p style={{ marginTop: 10 }}><b>The project will start with</b> <span className="m">— change these in Profile &amp; preferences, or the company database</span></p>
@@ -309,7 +313,7 @@ export function NewProjectWizard({ initialName, company, taken, templates = [], 
         <button type="button" className="chip" onClick={() => onQuick(name.trim() || initialName)} disabled={!name.trim()} title="Create the project now from the name alone, with your defaults — no role, scope or deliverables">Quick create</button>
         <span className="sp" />
         <button type="button" className="chip" onClick={onCancel}>Cancel</button>
-        {step > 0 && <button type="button" className="chip" onClick={() => setStep(step - 1)}>Back</button>}
+        {step > 0 && <button type="button" className="chip" onClick={() => setStep(stepBefore(step))}>Back</button>}
         {step === 5 && !skipFolder && <button type="button" className="chip" onClick={() => { setSkipFolder(true); setStep(6); }}>Skip folders</button>}
         {step < STEPS.length - 1
           ? <button type="submit" className="chip primary" disabled={!canNext}>Next</button>

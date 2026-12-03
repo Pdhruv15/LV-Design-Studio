@@ -8,6 +8,7 @@ import SupplyFields from './SupplyFields';
 import { supplyPoint } from '../diagram/supplyPoint';
 import { fedFromOfBoard, suppliedFromText } from '../model/supplyEdit';
 import { roleOf } from '../model/emergency';
+import { isShortCircuitOnly } from '../model/purpose';
 import { txt } from '../util/format';
 
 export type BoardTab = 'general' | 'supply' | 'electrical' | 'protection' | 'location';
@@ -49,6 +50,8 @@ export default function BoardPanel({
 }) {
   const [localTab, setLocalTab] = useState<Tab>('general');
   const [headHeld, setHeadHeld] = useState<string>(); // the head's transformer fields stay while its rating is blank
+  /** A short circuit study project hides what a fault level does not need (src/model/purpose.ts). */
+  const sc = isShortCircuitOnly(project);
   const tab = tabProp ?? localTab;
   const setTab = onTab ?? setLocalTab;
   const s = useMemo(() => boardSummary(project, board), [project, board]);
@@ -74,16 +77,16 @@ export default function BoardPanel({
           {s.loadingStatus && <span className={`pill ${s.loadingStatus}`}>{s.loadingStatus === 'ok' ? 'In service' : statusLabel[s.loadingStatus]}</span>}
         </h3>
         <div className="tabs ptabs" role="tablist">
-          {TABS.map(([t, label]) => (
+          {TABS.filter(([t]) => !sc || t !== 'location').map(([t, label]) => (
             <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>
               {label}
             </button>
           ))}
         </div>
 
-        {tab === 'general' && <BoardFields board={board} onChange={onChange} section="general" groups={['board', 'sld']} />}
+        {tab === 'general' && <BoardFields board={board} onChange={onChange} section="general" groups={['board', 'sld']} scOnly={sc} />}
         {tab === 'location' && <BoardFields board={board} onChange={onChange} section="general" building={project.building} earthing={project.earthingPlan} groups={['location']} />}
-        {tab === 'general' && ['DB', 'EDB'].includes(roleOf(project, board)) && (
+        {tab === 'general' && !sc && ['DB', 'EDB'].includes(roleOf(project, board)) && (
           <p className="m enc-link">Enclosure: {board.enclosure ? <b>{board.enclosure.range} {board.enclosure.config.ref}{board.enclosure.dims ? ` · H${board.enclosure.dims.h} × W${board.enclosure.dims.w} × D${board.enclosure.dims.d} mm` : ''}</b> : board.form4 ? <b>Form-4 · {form4SizeText(board.form4.dims)}</b> : 'not sized'}
             {board.enclosure && <span> ({board.enclosure.supplier} rev. {board.enclosure.revision}{board.enclosure.confirmNeeded ? ', supplier to confirm' : ''})</span>}
             {onEnclosure && <> <button className="chip" onClick={onEnclosure}>Enclosure sizing…</button></>}</p>
@@ -132,16 +135,16 @@ export default function BoardPanel({
               <dd>{txt.volts(s.voltageV)} V ({txt.pct(s.voltagePct)}%)</dd>
               <dt>Fault level Ik″</dt>
               <dd>{txt.fault(s.faultKA)} kA</dd>
-              <dt>Power factor</dt>
-              <dd>{s.powerFactor.toFixed(2)}</dd>
+              {!sc && <><dt>Power factor</dt>
+              <dd>{s.powerFactor.toFixed(2)}</dd></>}
               <dt>Supplied from</dt>
               <dd>{suppliedFromText(project, board)}</dd>
             </dl>
           </>
         )}
 
-        {tab === 'protection' && <BoardFields board={board} onChange={onChange} section="general" groups={['incomer']} />}
-        {tab === 'protection' && (
+        {tab === 'protection' && <BoardFields board={board} onChange={onChange} section="general" groups={['incomer']} scOnly={sc} />}
+        {tab === 'protection' && !sc && (
           <dl className="kv">
             {s.incomer ? (
               <>
@@ -184,7 +187,7 @@ export default function BoardPanel({
         )}
       </div>
 
-      <div className="pn">
+      {!sc && <div className="pn">
         <h3>Loading</h3>
         <dl className="kv">
           <dt>Connected load</dt>
@@ -211,7 +214,7 @@ export default function BoardPanel({
         ) : (
           <p className="m">Set a rated current on the General tab to see board loading.</p>
         )}
-      </div>
+      </div>}
 
       <div className="pn">
         <h3>Related equipment</h3>

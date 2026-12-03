@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.340', date: '2026-12-03',
+    items: [
+      { title: 'New project: Short circuit study', text: 'A seventh start choice sets up a project for fault levels only: an 11 kV source and one board, name and Create. Its forms ask only what a fault level needs, and the to-do list shows only the fault study items.' },
+      { title: 'Fault point on an RMU and a transformer', text: 'With the Fault point tool armed, click an RMU or a transformer to mark its MV side. The minimum earth fault with the supply off and the standby set alone now uses the set\'s X′d (25 % when not typed).' }
+    ]
+  },
+  {
     version: '2.337', date: '2026-12-03',
     items: [
       { title: 'Standby generator: X″d and X′d', text: 'On a board with a standby generator, type its X″d and X′d (%). A set running in parallel, the generator scenario and the changeover breaking capacity use your X″d; blank keeps 15 % and 25 %, so existing projects give the same numbers.' },

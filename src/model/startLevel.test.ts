@@ -13,8 +13,8 @@ const modes = (p: Project) => p.boards.map((b) => supplyMode(b));
 const CHOICES: StartChoice[] = [{ level: 'db' }, { level: 'submain' }, { level: 'source' }, { level: 'transformer' }, { level: 'rmu' }, { level: 'rmu', transformers: 2 }, { level: 'ring' }];
 
 describe('start level of a new project', () => {
-  it('lists the six starts in order', () => {
-    expect(START_LEVELS.map((l) => l.id)).toEqual(['db', 'submain', 'source', 'transformer', 'rmu', 'ring']);
+  it('lists the seven starts in order', () => {
+    expect(START_LEVELS.map((l) => l.id)).toEqual(['db', 'submain', 'source', 'transformer', 'rmu', 'ring', 'shortCircuit']);
     expect(DEFAULT_START).toEqual({ level: 'transformer' });
   });
   it('transformer returns the same project; a project with two boards is left alone', () => {

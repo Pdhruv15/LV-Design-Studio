@@ -21,6 +21,9 @@ export const DEFAULT_TRANSFORMER_XR = 5;
 export const GENERATOR_XD_SUBTRANSIENT_PCT = 15;
 /** X″d (%) of a board's standby set: the typed value, else the default 15 %. */
 export const standbyXdPct = (b: Pick<Board, 'standby'>): number => (positiveNum(b.standby?.xdPct) ? b.standby!.xdPct! : GENERATOR_XD_SUBTRANSIENT_PCT);
+/** X′d (%) of a board's standby set: the typed value, else the default 25 %. It gives the minimum fault current with the
+ * supply off and the set running alone; the maximum fault level stays on X″d (standbyXdPct). */
+export const standbyXdTransientPct = (b: Pick<Board, 'standby'>): number => (positiveNum(b.standby?.xdTransientPct) ? b.standby!.xdTransientPct! : GENERATOR_XD_TRANSIENT_DEFAULT_PCT);
 /** X/R of a generator set's fault impedance when none is given. */
 export const GENERATOR_XR = 10;
 /** Fault current of an inverter source as a multiple of its rated current, when none is given (inverters limit it to about 1.1 to 1.5 × In). */

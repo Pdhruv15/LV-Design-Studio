@@ -80,7 +80,7 @@ describe('placing a mark from the SLD', () => {
   it('a click on a busbar or a cable adds the next mark; the empty drawing takes none', async () => {
     const { applyDrop, canDrop, dropsOn } = await import('../model/sldEdit');
     const p = project();
-    expect(dropsOn({ kind: 'faultPoint' })).toEqual(['bus', 'feeder']);
+    expect(dropsOn({ kind: 'faultPoint' })).toEqual(['bus', 'feeder', 'rmu', 'txPrimary']);
     expect(canDrop(p, { kind: 'faultPoint' }, { type: 'canvas' })).toBe(false);
     const a = applyDrop(p, { kind: 'faultPoint' }, { type: 'bus', boardId: 'SMDB' });
     expect(a.project.faultPoints).toEqual([{ id: 'F1', boardId: 'SMDB' }]);

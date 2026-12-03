@@ -1,7 +1,7 @@
 import { boardOf, feedersOn, withNetwork } from './network';
 import { cpcOf, defaultCpcMm2, getCable, resolveCable } from './cableTable';
 import { feederFamily, kCpcOf } from './cableFamily';
-import { DEFAULT_TRANSFORMER_XR, generatorMinSource, gridImpedance, gridSourceOf, rOperatingOhmPerKm, runsOf, sourceRatingHint, supplyImpedance, supplySourceLevel, transformerImpedance, zMagnitude, type Impedance, type Status } from './electrical';
+import { DEFAULT_TRANSFORMER_XR, GENERATOR_XR, generatorMinSource, gridImpedance, gridSourceOf, rOperatingOhmPerKm, runsOf, sourceRatingHint, standbyXdTransientPct, supplyImpedance, supplySourceLevel, transformerImpedance, zMagnitude, type Impedance, type Status } from './electrical';
 import { elcbGroups, hasNoRcd, isScheduleCircuit, rcbosOf } from './loadSchedule';
 import { lvSupplied, supplyFaultKa, supplyIncomerFeeder, supplyXr, type Board, type BreakerType, type Feeder, type Project } from '../types';
 import { fmtFixed } from '../util/format';
@@ -156,6 +156,40 @@ export function earthLoopPath(project: Project, boardId: string, seen = new Set<
 /** Known part of the loop impedance at a board (see earthLoopPath for whether it is complete). */
 export function earthLoopToBoard(project: Project, boardId: string): Impedance {
   return earthLoopPath(project, boardId).z;
+}
+
+/** Loop impedance at a board with the supply off and a standby set running alone: the set on this board or the nearest
+ * board above it (its X′d, the transient reactance, on its rating) plus the incomer cables down to this board.
+ * Undefined when no board on the way up has a standby set, or a cable on the way is missing. */
+export function standbyAloneLoop(project: Project, boardId: string): Impedance | undefined {
+  const seen = new Set<string>();
+  let z: Impedance = { r: 0, x: 0 };
+  let b: Board | undefined = boardOf(project, boardId);
+  while (b && !seen.has(b.id)) {
+    seen.add(b.id);
+    const sb = b.standby;
+    if (sb && sb.kva > 0) {
+      const g = transformerImpedance(sb.kva, standbyXdTransientPct(b), project.voltageV, GENERATOR_XR);
+      return { r: g.r + z.r, x: g.x + z.x };
+    }
+    if (!b.upstreamId) return undefined;
+    const here = b.id, incomer = feedersOn(project, b.upstreamId).find((f) => f.feedsBoardId === here);
+    if (!incomer) return undefined;
+    const c = cableLoop(project, incomer);
+    z = { r: z.r + c.r, x: z.x + c.x };
+    b = boardOf(project, b.upstreamId);
+  }
+  return undefined;
+}
+
+/** Minimum line-to-earth fault current (A) with the supply off and the standby set alone (its X′d, 25 % when not typed),
+ * at a board's busbar or on a circuit from it at `fraction` of the cable's length; undefined without a standby set. */
+export function earthFaultStandbyAloneA(project: Project, boardId: string, f?: Feeder, fraction = 1): number | undefined {
+  const base = standbyAloneLoop(project, boardId);
+  if (!base) return undefined;
+  const c = f ? cableLoop(project, f) : { r: 0, x: 0 };
+  const zs = Math.hypot(base.r + c.r * fraction, base.x + c.x * fraction);
+  return zs > 0 ? (C_MIN * project.voltageV) / SQRT3 / zs : undefined;
 }
 
 /** Minimum line-to-earth fault current (A) at a board's busbar, or on a circuit from it at `fraction` of the

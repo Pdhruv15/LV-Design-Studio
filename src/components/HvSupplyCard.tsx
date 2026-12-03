@@ -4,6 +4,7 @@ import { RMU_CONFIGS } from '../types';
 import { gridFaultMva } from '../calc/electrical';
 import { gridFaultKa, rmuChecks } from '../calc/hvSupply';
 import { supplyNameSuggestion } from '../model/designReference';
+import { isShortCircuitOnly } from '../model/purpose';
 import { addGridSource, removeGridSource, updateGridSource, updateRmu } from '../model/hvSupply';
 
 const num = (v: string) => (v.trim() === '' ? undefined : Number(v));
@@ -12,6 +13,8 @@ const shown = (v: number | undefined, d = 1) => (v === undefined ? '—' : v.toL
 /** Panels → Transformers: the authority MV supply (its fault level sets the LV fault levels) and each RMU's details. */
 export default function HvSupplyCard({ project, onChange }: { project: Project; onChange: (p: Project) => void }) {
   const grids = project.gridSources ?? [];
+  /** A short circuit study asks the voltage, fault level and X/R of a source only. */
+  const sc = isShortCircuitOnly(project);
   // Operator suggestions: the design reference's authority, and the operators already typed on this project.
   const operators = [...new Set([supplyNameSuggestion(project), ...grids.map((x) => x.operator)].filter((o): o is string => !!o))];
   const checks = useMemo(() => rmuChecks(project), [project]);
@@ -34,19 +37,19 @@ export default function HvSupplyCard({ project, onChange }: { project: Project; 
       <p className="m">The grid fault level from the authority sets the network impedance in front of each transformer. Without one the MV network is taken as infinite.</p>
       <div className="pp-table">
         <table className="bi-table compact">
-          <thead><tr><th>Grid source</th><th>Operator</th><th>kV</th><th>Fault MVA</th><th>or kA</th><th>Duration s</th><th>X/R</th><th>Ik″ kA</th><th>Primary substation</th><th>Feeder</th><th></th></tr></thead>
+          <thead><tr><th>Grid source</th>{!sc && <th>Operator</th>}<th>kV</th><th>Fault MVA</th><th>or kA</th>{!sc && <th>Duration s</th>}<th>X/R</th><th>Ik″ kA</th>{!sc && <th>Primary substation</th>}{!sc && <th>Feeder</th>}<th></th></tr></thead>
           <tbody>{grids.map((s) => (
             <tr key={s.id}>
               <td>{textIn(s.name, `${s.id}-name`, (v) => g(s, { name: v ?? s.id }), 80)}</td>
-              <td>{textIn(s.operator, `${s.id}-op`, (v) => g(s, { operator: v }), 130, 'grid-operators')}</td>
+              {!sc && <td>{textIn(s.operator, `${s.id}-op`, (v) => g(s, { operator: v }), 130, 'grid-operators')}</td>}
               <td>{numIn(s.kv, `${s.id}-kv`, (v) => v && g(s, { kv: v }), 50)}</td>
               <td>{numIn(s.faultMva, `${s.id}-mva`, (v) => g(s, { faultMva: v }))}</td>
               <td>{numIn(s.faultMva ? undefined : s.faultKa, `${s.id}-ka`, (v) => g(s, { faultKa: v, ...(v ? { faultMva: undefined } : {}) }), 50)}</td>
-              <td><select value={s.faultDurationS ?? ''} onChange={(e) => g(s, { faultDurationS: num(e.target.value) })}><option value="">—</option><option value={1}>1</option><option value={3}>3</option></select></td>
+              {!sc && <td><select value={s.faultDurationS ?? ''} onChange={(e) => g(s, { faultDurationS: num(e.target.value) })}><option value="">—</option><option value={1}>1</option><option value={3}>3</option></select></td>}
               <td>{numIn(s.xr, `${s.id}-xr`, (v) => g(s, { xr: v }), 45)}</td>
               <td title={gridFaultMva(s) ? `${shown(gridFaultMva(s))} MVA at ${shown(s.kv)} kV` : 'Enter the fault level (MVA or kA) from the authority'}>{shown(gridFaultKa(s))}</td>
-              <td>{textIn(s.primarySubstation, `${s.id}-pss`, (v) => g(s, { primarySubstation: v }))}</td>
-              <td>{textIn(s.feederRef, `${s.id}-fdr`, (v) => g(s, { feederRef: v }), 70)}</td>
+              {!sc && <td>{textIn(s.primarySubstation, `${s.id}-pss`, (v) => g(s, { primarySubstation: v }))}</td>}
+              {!sc && <td>{textIn(s.feederRef, `${s.id}-fdr`, (v) => g(s, { feederRef: v }), 70)}</td>}
               <td><button className="chip" onClick={() => onChange(removeGridSource(project, s.id))} title={`Remove ${s.name}`}>Remove</button></td>
             </tr>
           ))}</tbody>

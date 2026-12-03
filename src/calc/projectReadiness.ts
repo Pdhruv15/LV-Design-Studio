@@ -5,6 +5,7 @@ import type { Dashboard } from './dashboard';
 import type { MainView } from '../views';
 import { changedSinceRevision } from '../model/revisions';
 import { inScope, viewInScope, type ScopeId } from '../model/brief';
+import { isShortCircuitOnly } from '../model/purpose';
 import type { TodoItem } from './dashboard';
 import { openTenderQueries, reviewSummary } from '../model/reviewComments';
 import { gateOf, ifcIssued, splitByStage, STAGE_INFO, stageIndex, stagesOf, viewStage, type DesignStage, type StageGate } from '../model/designStage';
@@ -36,7 +37,10 @@ export function projectReadiness(p: Project, d: Dashboard, run?: CalcRun, stale:
     { id: 'drawings', label: 'Drawings', done: drawings && !counted.some(t => t.go?.view === 'drawings'), detail: drawings ? 'Resolve drawing and title-block checks' : 'Create the drawing set', go: 'drawings' },
     { id: 'issue', label: 'Save and issue', done: saved && !!p.revisions?.length && !changedSinceRevision(p), detail: !saved ? 'Save the current project' : !p.revisions?.length ? 'Record a project revision' : changedSinceRevision(p) ? 'Design changed since the last revision' : 'Current design saved and revision recorded', go: 'revisions' }
   ];
-  const applicable: Record<string, boolean> = { design: anyScope(p, ['sld', 'loads']), calculate: anyScope(p, CALC_SCOPE), resolve: anyScope(p, CALC_SCOPE), drawings: anyScope(p, ['sld', 'earthing']) };
+  // A short circuit study has no owner / plot details, loads, drawing set or issue stage to finish: only calculate and resolve.
+  const applicable: Record<string, boolean> = isShortCircuitOnly(p)
+    ? { setup: false, design: false, calculate: true, resolve: true, drawings: false, issue: false }
+    : { design: anyScope(p, ['sld', 'loads']), calculate: anyScope(p, CALC_SCOPE), resolve: anyScope(p, CALC_SCOPE), drawings: anyScope(p, ['sld', 'earthing']) };
   return stages.map((s) => ({ ...s, applicable: applicable[s.id] ?? true }));
 }
 

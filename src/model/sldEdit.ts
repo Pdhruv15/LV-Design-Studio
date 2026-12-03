@@ -6,6 +6,7 @@ import { isMotor, STARTERS } from '../calc/motor';
 import { applyPreset, canDropPreset, type FeederPreset } from './presets';
 import { fedFromOf } from './designReference';
 import { addFaultPoint, faultPointResult } from '../calc/faultPoints';
+import { rmuRecord } from '../calc/hvSupply';
 
 /** Building the SLD by drag and drop: what each library item does when it
  * is dropped on a busbar, on a feeder, or on the empty canvas. Every drop
@@ -60,7 +61,9 @@ const BUS_ACCESSORIES: Accessory[] = ['spd', 'pmu'];
 
 /** Where something is dropped. On a busbar, `before` is the feeder the new
  * way goes in front of (from where it was dropped); none = at the end. */
-export type DropTarget = { type: 'bus'; boardId: string; before?: string } | { type: 'feeder'; feederId: string } | { type: 'canvas' };
+export type DropTarget = { type: 'bus'; boardId: string; before?: string } | { type: 'feeder'; feederId: string } | { type: 'canvas' }
+  /** Only the fault point tool uses these two: an RMU's busbar (by name) and a main board's transformer primary. */
+  | { type: 'rmu'; name: string } | { type: 'txPrimary'; boardId: string };
 
 /** Items that add a way on a busbar, so where they're dropped along it matters. */
 export const addsWay = (i: PaletteItem) => ['load', 'library', 'capacitor', 'preset', 'board'].includes(i.kind);
@@ -181,6 +184,8 @@ const isRoot = (p: Project, boardId: string) => !p.boards.find((b) => b.id === b
 export function canDrop(project: Project, item: PaletteItem, target: DropTarget): boolean {
   switch (item.kind) {
     case 'faultPoint':
+      if (target.type === 'rmu') return !!rmuRecord(project, target.name) || project.boards.some((b) => b.rmu?.trim() === target.name.trim());
+      if (target.type === 'txPrimary') return project.boards.some((b) => b.id === target.boardId && !!b.sourceKva);
       return target.type === 'bus' ? project.boards.some((b) => b.id === target.boardId) : target.type === 'feeder' && project.feeders.some((f) => f.id === target.feederId);
     case 'board':
       if (target.type === 'canvas') return true;
@@ -216,7 +221,7 @@ export function canDrop(project: Project, item: PaletteItem, target: DropTarget)
  * drop-target marks. canDrop still decides each actual target. */
 /** The hint while an item chosen from the library (or the SLD ribbon) waits for its click on the drawing. */
 export const armHint = (item: PaletteItem, label: string) =>
-  `${label}: click a ${dropsOn(item).map((t) => (t === 'bus' ? 'busbar' : t)).join(' or ')} on the drawing to place it — Esc cancels`;
+  `${label}: click a ${dropsOn(item).map((t) => (t === 'bus' ? 'busbar' : t === 'rmu' ? 'RMU' : t === 'txPrimary' ? 'transformer' : t)).join(' or ')} on the drawing to place it — Esc cancels`;
 
 export function dropsOn(item: PaletteItem): DropTarget['type'][] {
   switch (item.kind) {
@@ -230,7 +235,7 @@ export function dropsOn(item: PaletteItem): DropTarget['type'][] {
     case 'starter':
       return ['feeder'];
     case 'faultPoint':
-      return ['bus', 'feeder'];
+      return ['bus', 'feeder', 'rmu', 'txPrimary'];
     case 'accessory':
       return BUS_ACCESSORIES.includes(item.accessory) ? ['bus'] : ['feeder'];
     default:
@@ -304,7 +309,7 @@ export function applyDrop(project: Project, item: PaletteItem, target: DropTarge
   if (!canDrop(project, item, target)) return { project, message: dropHint(item) };
 
   if (item.kind === 'faultPoint') {
-    const next = addFaultPoint(project, target.type === 'bus' ? { boardId: target.boardId } : { feederId: (target as { feederId: string }).feederId });
+    const next = addFaultPoint(project, target.type === 'bus' ? { boardId: target.boardId } : target.type === 'rmu' ? { rmuName: target.name.trim() } : target.type === 'txPrimary' ? { txBoardId: target.boardId } : { feederId: (target as { feederId: string }).feederId });
     const made = next.faultPoints![next.faultPoints!.length - 1];
     return { project: next, message: `Fault point ${made.id} on ${faultPointResult(next, made).place} — its values are in the short circuit report` };
   }
@@ -568,7 +573,7 @@ export const updateTie = (project: Project, id: string, patch: { ratingA?: numbe
 export function dropHint(item: PaletteItem): string {
   switch (item.kind) {
     case 'faultPoint':
-      return 'Click a busbar or a cable to mark a fault point';
+      return 'Click a busbar, a cable, an RMU or a transformer to mark a fault point';
     case 'board':
       return item.board === 'MC' ? 'Drop a meter cabinet on the empty canvas'
         : item.board === 'MDB' ? 'Drop an MDB on the empty canvas, or on a meter cabinet busbar'
@@ -621,7 +626,7 @@ function movingFeeder(project: Project, m: MoveItem): Feeder | undefined {
 
 export function canMove(project: Project, m: MoveItem, target: DropTarget): boolean {
   const f = movingFeeder(project, m);
-  if (!f || target.type === 'canvas') return false;
+  if (!f || (target.type !== 'bus' && target.type !== 'feeder')) return false;
   const toBoard = target.type === 'bus' ? target.boardId : project.feeders.find((x) => x.id === target.feederId)?.boardId;
   if (!toBoard) return false;
   if (target.type === 'feeder' && target.feederId === f.id) return false;

@@ -78,7 +78,7 @@ function Rmu({ g, s, title }: { g: RmuGeom; s: number; title: string }) {
   const last = g.ways[g.ways.length - 1].x;
   const teeSym = it.tOff === 'vcb' ? 'cb' : 'fusesw';
   return (
-    <g className="rmu" data-rmu={it.name}>
+    <g className="rmu" data-rmu={it.name} data-drop={`rmu:${it.name}`}>
       <title>{title}</title>
       <rect x={g.x1} y={Y.boxTop} width={g.x2 - g.x1} height={Y.boxBottom - Y.boxTop} rx="3" className="sym rmu-box" />
       <line x1={g.ways[0].x} y1={Y.bus} x2={g.outX === g.inX ? Math.max(last, g.ways[0].x) : g.outX} y2={Y.bus} className="ln" style={{ strokeWidth: 2.2 }} />

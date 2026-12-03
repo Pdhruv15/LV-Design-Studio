@@ -1128,7 +1128,7 @@ export default function SystemDiagram({
   const armed = useSyncExternalStore(subscribeArmedItem, getArmedItem, getArmedItem);
   useEffect(() => subscribeArmedItem(() => { if (!getArmedItem()) { setHover(null); setInsertAt(null); } }), []);
   const armedAt = (item: PaletteItem, x: number, y: number) => {
-    const t = dropTargetAt(x, y) ?? { key: 'canvas', target: { type: 'canvas' } as DropTarget };
+    const t = dropTargetAt(x, y, item.kind === 'faultPoint') ?? { key: 'canvas', target: { type: 'canvas' } as DropTarget };
     if (!canDrop(project, item, t.target)) return null;
     const ins = t.target.type === 'bus' && addsWay(item) ? busInsert(t.target.boardId, x) : undefined;
     return { key: t.key, ins: ins ?? null, target: ins?.before && t.target.type === 'bus' ? { ...t.target, before: ins.before } : t.target };
@@ -1492,7 +1492,7 @@ export default function SystemDiagram({
             </g>
           );
         })() : (
-          <g key={`tx-${r.board.id}`} className={`tx${r.board.existing ? ' existing' : ''}`} data-lv-id={`board:${r.board.id}`} onDoubleClick={edit(onEditBoard, r.board.id)}>
+          <g key={`tx-${r.board.id}`} className={`tx${r.board.existing ? ' existing' : ''}`} data-lv-id={`board:${r.board.id}`} data-drop={`txp:${r.board.id}`} onDoubleClick={edit(onEditBoard, r.board.id)}>
             <title>Double-click to edit the transformer</title>
             {!mvRing && <line x1={r.x} y1="50" x2={r.x} y2="78" className="ln mv" />}
             <Sym id="tx" x={r.x} y={92 + mvDy} s={SYM_SCALE.load} />

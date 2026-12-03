@@ -20,6 +20,8 @@ import { busbarIcwChecks } from './busbarIcw';
 import { sizeUps } from './ups';
 import { sizePv } from './solar';
 import { fireRatingIssues } from '../model/cableTypes';
+import { isShortCircuitOnly } from '../model/purpose';
+import { shortCircuitTodo } from './scTodo';
 import { sheetChecks } from '../model/drawingSet';
 import { currentRevision } from '../model/revisions';
 import { fig, fmtDate } from '../util/format';
@@ -251,7 +253,7 @@ export function buildDashboard(project: Project, run?: CalcRun, stale: StudyKey[
     capacitorKvar: caps.reduce((a, f) => a + (f.kvar ?? 0), 0),
     cableM, cableRuns: cabled.length, extras,
     studies, byType, perArea, stale, runAt: run?.at,
-    todo: todo.sort((a, b) => (a.status === b.status ? 0 : a.status === 'bad' ? -1 : 1))
+    todo: (isShortCircuitOnly(project) ? shortCircuitTodo(project) : todo).sort((a, b) => (a.status === b.status ? 0 : a.status === 'bad' ? -1 : 1))
   };
 }
 

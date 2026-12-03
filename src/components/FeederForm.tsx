@@ -5,6 +5,7 @@ import { breakerTypeOf, defaultCpcMm2 } from '../calc/earthing';
 import type { LibraryLoad } from '../database/database';
 import { autoCableTypeOf, CABLE_TYPE_DEFS, cableTypeOf, needsFireRated } from '../model/cableTypes';
 import { limitRule } from '../calc/authorityLimits';
+import { isShortCircuitOnly } from '../model/purpose';
 
 /** Diagram icon for a library item, from its category or schedule column. */
 function libraryLoadType(item: LibraryLoad): LoadType | undefined {
@@ -53,6 +54,9 @@ export default function FeederForm({
   const [f, setF] = useState<Feeder>(initial ?? { ...emptyFeeder(boardId), ...preset });
   const [suggestion, setSuggestion] = useState<string>('');
   const [tab, setTab] = useState<FeederTab>('general');
+  /** A short circuit study: only the cable (type, size, length, runs) and, for a motor, kW and starter are asked. */
+  const sc = isShortCircuitOnly(project);
+  const motor = f.loadType === 'motor' || f.loadType === 'fire-pump';
 
   /** Fills the form from a library item (power, PF, DF, phases, load type). */
   function fromLibrary(name: string) {
@@ -105,19 +109,19 @@ export default function FeederForm({
     <Modal onClose={onClose} onSubmit={submit}>
       <h3>{isNew ? 'Add feeder' : `Edit feeder: ${initial!.id}`}</h3>
       <div className="feeder-sum" aria-live="polite">
-        <span><b>{txt.current(ib)} A</b> design</span>
+        {!sc && <span><b>{txt.current(ib)} A</b> design</span>}
         <span>{f.parallel && f.parallel > 1 ? `${f.parallel} × ` : ''}{f.cores}C × {f.cableCsaMm2} mm² · {f.lengthM} m</span>
-        <span>{f.breakerRatingA} A {breakerTypeOf(f) === 'MCCB' || breakerTypeOf(f) === 'ACB' ? breakerTypeOf(f) : `MCB ${breakerTypeOf(f)}`} · {f.breakerIcuKa} kA</span>
-        <span className={vdTotal > project.vdLimitPct ? 'bad' : vdTotal > project.vdLimitPct * 0.85 ? 'warn' : 'ok'}>ΔV {vdTotal.toFixed(2)} % <span className="m">of {project.vdLimitPct} %</span></span>
-        {ib > f.breakerRatingA && <span className="bad">Ib above the breaker</span>}
+        {!sc && <span>{f.breakerRatingA} A {breakerTypeOf(f) === 'MCCB' || breakerTypeOf(f) === 'ACB' ? breakerTypeOf(f) : `MCB ${breakerTypeOf(f)}`} · {f.breakerIcuKa} kA</span>}
+        {!sc && <span className={vdTotal > project.vdLimitPct ? 'bad' : vdTotal > project.vdLimitPct * 0.85 ? 'warn' : 'ok'}>ΔV {vdTotal.toFixed(2)} % <span className="m">of {project.vdLimitPct} %</span></span>}
+        {!sc && ib > f.breakerRatingA && <span className="bad">Ib above the breaker</span>}
       </div>
       <div className="tabs feeder-tabs" role="tablist">
-        {FEEDER_TABS.map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{label}</button>)}
+        {FEEDER_TABS.filter(([k]) => !sc || k === 'general' || k === 'cable').map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{label}</button>)}
       </div>
       <div className="feeder-tab-body">
       {tab === 'general' && (
         <>
-      {library.length > 0 && !f.feedsBoardId && (
+      {!sc && library.length > 0 && !f.feedsBoardId && (
         <label className="row">
           From library
           <select value="" onChange={(e) => fromLibrary(e.target.value)} style={{ flex: 1 }}>
@@ -129,6 +133,8 @@ export default function FeederForm({
       <div className="grid2">
         <label>Circuit ID<input value={f.id} disabled={!isNew} required onChange={(e) => set('id', e.target.value)} placeholder="e.g. DB-KITCHEN" /></label>
         <label>Name<input value={f.name} required onChange={(e) => set('name', e.target.value)} placeholder="e.g. Kitchen distribution board" /></label>
+        {sc && motor && <label>Connected load (kW)<input type="number" step="0.1" value={f.loadKw} onChange={(e) => set('loadKw', +e.target.value)} /></label>}
+        {!sc && <>
         <label>Load type
           <select value={f.loadType ?? (f.generation ? 'pv' : 'general')} onChange={(e) => set('loadType', e.target.value as LoadType)}>
             {LOAD_TYPES.map((t) => (
@@ -162,7 +168,8 @@ export default function FeederForm({
         {f.feedsBoardId && project.boards.some((b) => b.id === f.feedsBoardId)
           ? <label title="An incomer's PF comes from the loads below it (P and Q per phase); the stored value is not used">Power factor<input value={`${incomerBasis(f, project).current.pf.toFixed(3)} (from the loads below)`} readOnly /></label>
           : <label>Power factor<input type="number" step="0.01" min="0" max="1" value={f.powerFactor} onChange={(e) => set('powerFactor', +e.target.value)} /></label>}
-        {(f.loadType === 'motor' || f.loadType === 'fire-pump') && (
+        </>}
+        {motor && (
           <label>Motor starter
             <select value={f.starter ?? 'DOL'} onChange={(e) => set('starter', e.target.value as Feeder['starter'])}>
               {STARTERS.map((s) => <option key={s.value} value={s.value} title={s.title}>{s.label} (≈ {s.multiple} × start)</option>)}
@@ -170,10 +177,12 @@ export default function FeederForm({
           </label>
         )}
       </div>
+      {!sc && <>
       <label className="row"><input type="checkbox" checked={!!f.generation} onChange={(e) => set('generation', e.target.checked)} /> Generation source (PV / generator)</label>
       <label className="row" title="Already installed: its breaker and cable are checked against the new load, drawn dashed and tagged EXISTING, and left out of the BOQ"><input type="checkbox" checked={!!f.existing} onChange={(e) => set('existing', e.target.checked || undefined)} /> Existing (already installed)</label>
       <label className="row"><input type="checkbox" checked={f.essential ?? f.loadType === 'fire-pump'} onChange={(e) => set('essential', e.target.checked)} /> Essential load (supplied by the standby generator)</label>
       <label className="row" title="Duty / standby pairs: the standby unit is left out of the TCL (duty) on the transformer summary"><input type="checkbox" checked={!!f.standbyUnit} onChange={(e) => set('standbyUnit', e.target.checked || undefined)} /> Standby unit (not in the TCL duty)</label>
+      </>}
 
         </>
       )}
@@ -201,7 +210,7 @@ export default function FeederForm({
             {[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n === 1 ? 'Single cable' : `${n} cables in parallel`}</option>)}
           </select>
         </label>
-        <label>Installation
+        {!sc && <label>Installation
           <select value={methodOf(f)} onChange={(e) => set('installMethod', e.target.value === 'E' ? undefined : e.target.value as InstallMethod)}>
             {INSTALL_METHODS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
           </select>
@@ -212,7 +221,7 @@ export default function FeederForm({
               ? <small className="warn">{ground}DATA REQUIRED — {r.missing}</small>
               : <small>{ground}Iz = {r.baseA} A × {factorsText(r)}{r.runs > 1 ? ` × ${r.runs} runs` : ''} = {txt.current(r.iz)} A</small>;
           })()}
-        </label>
+        </label>}
         <label>Cable type
           <select value={f.cableType ?? ''} onChange={(e) => set('cableType', e.target.value || undefined)}>
             <option value="">Auto — {autoCableTypeOf(project, f).label}</option>
@@ -220,19 +229,19 @@ export default function FeederForm({
           </select>
           {needsFireRated(project, f) && !cableTypeOf(project, f).fireRated && <small className="warn">Life safety circuit — fire-rated cable expected</small>}
         </label>
-        <label>Protective conductor (mm²)
+        {!sc && <label>Protective conductor (mm²)
           <select value={f.cpcMm2 ?? ''} onChange={(e) => set('cpcMm2', e.target.value === '' ? undefined : +e.target.value)}>
             <option value="">Auto — {defaultCpcMm2(f.cableCsaMm2)} mm² (IEC 60364-5-54)</option>
             {cables().filter((c) => c.csaMm2 <= f.cableCsaMm2).map((c) => (
               <option key={c.csaMm2} value={c.csaMm2}>{c.csaMm2} mm²</option>
             ))}
           </select>
-        </label>
+        </label>}
       </div>
-      <div className="suggest-row">
+      {!sc && <div className="suggest-row">
         <button type="button" className="chip" onClick={suggestCable}>Suggest cable size</button>
         {suggestion && <span className="m">{suggestion}</span>}
-      </div>
+      </div>}
 
         </>
       )}
