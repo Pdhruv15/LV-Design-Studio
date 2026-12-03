@@ -735,10 +735,10 @@ export interface Project {
   receivedDocs?: import('./model/receivedDocs').ReceivedDoc[];
   /** The issued revision this working draft is measured against (Revisions → Use as baseline). */
   baseline?: import('./model/designBaseline').DesignBaseline;
-  /** Who it is for and by whom, what it covers and what is to be delivered (New project wizard). */
   /** What the project is for: 'shortCircuit' = a short circuit study only (forms and to-do lines show only what a fault level needs).
    * Absent = a full project; the calculations are the same either way (src/model/purpose.ts). */
   purpose?: 'shortCircuit';
+  /** Who it is for and by whom, what it covers and what is to be delivered (New project wizard). */
   brief?: import('./model/brief').ProjectBrief;
   /** Where this project was copied from (Save as / Duplicate). */
   origin?: { copiedFromId?: string; copiedFromName?: string; copiedAt: string; kind: 'save-as' | 'duplicate' };
