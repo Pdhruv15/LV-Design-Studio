@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.364', date: '2026-12-04',
+    items: [
+      { title: 'Breaker before an in-line transformer', text: 'The breaker on the board above an in-line transformer is now checked against the current on its own side of the transformer, not the cable current behind it.' }
+    ]
+  },
+  {
     version: '2.362', date: '2026-12-04',
     items: [
       { title: 'Transformer in line, in any project', text: 'Drop an in-line transformer on a circuit between two boards in a full project too: the fault levels, earth loop and voltage drop at the board below now include it (a delta winding starts a new earth loop). A short circuit study with several voltages can turn into a full project.' }
