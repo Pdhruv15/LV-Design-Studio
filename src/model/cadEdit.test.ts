@@ -4,6 +4,7 @@ import {
   scaled, sketchInWindow, stretched, stretchPoints, trim, trimPiece, extendPiece, crossingsOf, reachesOf, type Seg
 } from './cadEdit';
 import type { SketchItem } from '../types';
+import { attributePlacements } from './cadBlocks';
 
 type Pt = [number, number];
 const line = (id: string, a: Pt, b: Pt, extra: Partial<SketchItem> = {}): SketchItem => ({ id, kind: 'line', layer: 'LV-SKETCH', pts: [a, b], ...extra });
@@ -437,3 +438,32 @@ describe('Polylines with arc segments: the straight-segment tools refuse and ask
   });
 });
 
+
+describe('An insert\'s attribute grips', () => {
+  const ad = (id: string, tag: string, at: Pt, att: SketchItem['att'] = {}): SketchItem => ({ id, kind: 'attdef', layer: '0', pts: [at], tag, text: tag, h: 2, att });
+  const defs = [{ name: 'B', items: [line('l', [0, 0], [10, 0]), ad('a1', 'ROOM', [3, 4]), ad('a2', 'HID', [5, 5], { invisible: true }), ad('a3', 'FIX', [6, 6], { constant: true }), ad('a4', 'NO', [7, 7])], explodable: true }] as never;
+  const ins = (extra: Partial<SketchItem> = {}): SketchItem => ({ id: 'I', kind: 'insert', layer: 'E', pts: [[100, 50]], block: 'B', sc: 2, rot: Math.PI / 6, ...extra });
+  const world = (p: Pt, k = 2, a = Math.PI / 6): Pt => [100 + k * (p[0] * Math.cos(a) - p[1] * Math.sin(a)), 50 + k * (p[0] * Math.sin(a) + p[1] * Math.cos(a))];
+  it('base grip plus one per shown attribute; only the base without definitions', () => {
+    expect(gripsOf(ins())).toHaveLength(1);
+    const g = gripsOf(ins(), defs);
+    expect(g.map((x) => x.tag)).toEqual([undefined, 'ROOM', 'NO']);
+    expect(g[1].at[0]).toBeCloseTo(world([3, 4])[0], 6);
+    expect(g[1].at[1]).toBeCloseTo(world([3, 4])[1], 6);
+    expect(gripsOf(ins({ attrAt: { HID: { at: [5, 5], invisible: false }, NO: { at: [7, 7], invisible: true } } }), defs).map((x) => x.tag)).toEqual([undefined, 'ROOM', 'HID']);
+  });
+  it('dragging an attribute grip sets attrAt in block units, keeping its other fields; the base grip moves all', () => {
+    const it = ins({ attrAt: { ROOM: { at: [3, 4], h: 5 } } });
+    const to: Pt = [150, 90], moved = gripMoved(it, 1, to, defs);
+    expect(moved.pts).toEqual(it.pts);
+    expect(moved.attrAt!.ROOM.h).toBe(5);
+    const placed = attributePlacements(moved, defs).find((p) => p.ad.tag === 'ROOM')!.at.pts[0];
+    expect(placed[0]).toBeCloseTo(150, 6);
+    expect(placed[1]).toBeCloseTo(90, 6);
+    const all = gripMoved(moved, 0, [110, 60], defs);
+    expect(all.attrAt).toEqual(moved.attrAt);
+    expect(all.pts).toEqual([[110, 60]]);
+    const p0 = attributePlacements(moved, defs).find((p) => p.ad.tag === 'ROOM')!.at.pts[0], p1 = attributePlacements(all, defs).find((p) => p.ad.tag === 'ROOM')!.at.pts[0];
+    expect([p1[0] - p0[0], p1[1] - p0[1]].map((v) => +v.toFixed(6))).toEqual([10, 10]);
+  });
+});

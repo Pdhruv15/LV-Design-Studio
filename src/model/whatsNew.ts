@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.364', date: '2026-12-04',
+    items: [
+      { title: 'Grips on a block\'s attribute texts', text: 'Design CAD: a picked block shows a grip on each of its attribute texts; drag one to move just that text.' }
+    ]
+  },
+  {
     version: '2.361', date: '2026-12-04',
     items: [
       { title: 'Move the whole Design CAD page from a tab', text: 'Right-click a drawing tab in the main window: below Move to new window (that drawing only) is Move Design CAD to new window, which moves the whole page, as the button at the end of the tab row does.' }
