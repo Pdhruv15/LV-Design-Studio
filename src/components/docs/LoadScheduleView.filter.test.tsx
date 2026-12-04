@@ -96,7 +96,7 @@ describe('Load schedule panel row', () => {
     expect(visited).toEqual(['DB-22', 'DB-21']);
     const select = document.querySelector<HTMLSelectElement>('select[aria-label="DB"]')!;
     act(() => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(select, 'DB-3'); select.dispatchEvent(new Event('change', { bubbles: true })); });
-    expect(visited.at(-1)).toBe('DB-3');
+    expect(visited[visited.length - 1]).toBe('DB-3');
     expect(tags()).toEqual(['Floor Ground floor']);
   });
 
@@ -135,7 +135,7 @@ describe('Load schedule panel row', () => {
     click(byText('.ls-fopt, .ls-fbar .menu-btn > button', 'Filter'));
     click(byText('.ls-fopt', 'SMDB-FF'));
     click(byText('[role=tab]', 'MCC'));
-    expect(visited.at(-1)).toBe('MCC-1');
+    expect(visited[visited.length - 1]).toBe('MCC-1');
     click(byText('[role=tab]', 'DB'));
     expect(tags()).toContain('Fed from SMDB-FF');
   });
