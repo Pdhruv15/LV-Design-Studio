@@ -77,7 +77,7 @@ const DEVICES: { q: string; cable?: string; board: string }[] = [
 
 /** A first board fed by a generator set alone (the hand calculation's F0), in memory only: not connected to the island network. */
 function generatorBoardProject(): { p: Project; b: Board } {
-  const b: Board = { id: 'GEN-1', name: 'GEN-1', kind: 'MDB', supply: { fedFrom: 'Generator set', kind: 'generator', ratedKva: 3000, xdPct: 15, xdTransientPct: 25, sustainedMultiple: 3 } };
+  const b: Board = { id: 'GEN-1', name: 'GEN-1', kind: 'MDB', supply: { fedFrom: 'Generator set', kind: 'generator', ratedKva: 3000, xdPct: 15, raPct: 1, xdTransientPct: 25, sustainedMultiple: 3 } };
   return { p: { ...islandSample('A'), boards: [b], feeders: [], faultPoints: undefined, gridSources: undefined }, b };
 }
 
@@ -87,10 +87,10 @@ const TREFOIL: CableFamily = { conductor: 'cu', insulation: 'xlpe', form: 'trefo
 const FLAT: CableFamily = { conductor: 'cu', insulation: 'xlpe', form: 'flat' };
 const DEFAULT: CableFamily = { conductor: 'cu', insulation: 'xlpe', form: 'multi' };
 /** The network of the hand calculation as a sketch. W0 (busduct) is left out: the sketch has no busduct. */
-function islandSketch(scenario: 'A' | 'B', reference: boolean): ScSketch {
+function islandSketch(scenario: 'A' | 'B'): ScSketch {
   const ur = (28 / 3150) * 100, xr = Math.sqrt(6 * 6 - ur * ur) / ur; // TU1: Z 6 %, R75 28 kW on 3150 kVA
   const bus = (id: string) => ({ id, name: id });
-  const gen = (id: string, busId: string) => ({ id, name: id, busId, kva: 3000, xdSubPct: 15, xdTransPct: 25, sustainedMultiple: 3, xr: 15 });
+  const gen = (id: string, busId: string) => ({ id, name: id, busId, kva: 3000, xdSubPct: 15, xdTransPct: 25, sustainedMultiple: 3, raPct: 1, kv: 0.4 });
   const tu = (id: string, from: string) => ({ id, name: id, fromBusId: from, toBusId: 'HV11', kva: 3150, primaryKv: 0.4, secondaryKv: 11, zPct: 6, xr });
   const cab = (id: string, from: string, to: string, csaMm2: number, lengthM: number, family: CableFamily) => ({ id, fromBusId: from, toBusId: to, csaMm2, family, lengthM });
   const boards = ['LVB-01', 'DB-01', 'MP-01', 'SDB-A', 'SDB-B', 'SDB-C', 'SDB-D'];
@@ -98,7 +98,7 @@ function islandSketch(scenario: 'A' | 'B', reference: boolean): ScSketch {
   return {
     id: 'island', name: 'Island LV network',
     buses: [bus('GEN'), ...(B ? [bus('GEN2')] : []), bus('HV11'), bus('T1HV'), ...boards.map(bus)],
-    sources: reference ? [{ id: 'REF', busId: 'HV11', kv: 11, faultMva: 0.000001 }] : [],
+    sources: [],
     generators: [gen('G1', 'GEN'), ...(B ? [gen('G2', 'GEN2')] : [])],
     transformers: [tu('TU1', 'GEN'), ...(B ? [tu('TU2', 'GEN2')] : []), { id: 'T1', name: 'T1', fromBusId: 'T1HV', toBusId: 'LVB-01', kva: 1000, primaryKv: 11, secondaryKv: 0.4, zPct: 6, xr: 5.362 }],
     cables: [
@@ -111,8 +111,7 @@ function islandSketch(scenario: 'A' | 'B', reference: boolean): ScSketch {
 }
 
 function sectionH(): string {
-  const none = busVoltagesKv(islandSketch('A', false)).warnings;
-  const sA = solveSketch(islandSketch('A', true)), sB = solveSketch(islandSketch('B', true));
+  const sA = solveSketch(islandSketch('A')), sB = solveSketch(islandSketch('B'));
   const at = (s: typeof sA, id: string) => s.faultPoints.find((r) => r.id === id)!;
   const rows: Row[] = [];
   const pts: [string, Fault, Fault, number][] = [['F0', EA.faults.F0, EB.faults.F0, 1], ['F0A', EA.faults.F0A, EB.faults.F0A, 0.4 / 11], ...POINTS.map(({ fp }) => [fp, EA.faults[fp], EB.faults[fp], 1] as [string, Fault, Fault, number])];
@@ -126,8 +125,7 @@ function sectionH(): string {
   }
   const f1 = at(sA, 'F1'), mo = (pu: number) => pu * (0.4 * 0.4 / sA.baseMva) * 1000;
   rows.push({ item: 'F1 sum R max (mOhm at 400 V)', expected: EA.faults.F1.Rmax, app: mo(f1.rPu), dec: 3 }, { item: 'F1 sum X max (mOhm at 400 V)', expected: EA.faults.F1.Xmax, app: mo(f1.xPu), dec: 3 });
-  const intro = 'The same network entered in the short circuit sketch (no screen yet): buses GEN, HV11, T1HV and the seven boards; generator G1 (3000 kVA, X\u2033d 15 %, X\u2032d 25 %, sustained 3 x rated, X/R 15), TU1 (3150 kVA, 6 %, X/R from 6 % and 28 kW), C1, T1 and the cables C2 to C4D with the rows of the sample; scenario B adds G2 with its own TU2. The sketch has no busduct, so W0 is left out. The sketch takes bus voltages only from sources: '
-    + `without a source it returns ${none.length} warnings, the first being "${none[0]}". One source on HV11 (11 kV, 1 VA fault level) is therefore added as a voltage reference only; its impedance is about 10^7 times that of the generator, so it contributes nothing. `
+  const intro = 'The same network entered in the short circuit sketch (no screen yet): buses GEN, HV11, T1HV and the seven boards; generator G1 (3000 kVA, X\u2033d 15 %, X\u2032d 25 %, sustained 3 x rated, ra 1 %, 0.4 kV), TU1 (3150 kVA, 6 %, X/R from 6 % and 28 kW), C1, T1 and the cables C2 to C4D with the rows of the sample; scenario B adds G2 with its own TU2. The sketch has no busduct, so W0 is left out. The sketch takes the bus voltages from its sources and generators: G1 (and G2) carry their own 0.4 kV, which gives every bus its voltage, so no grid source is added. The maximum case applies the IEC 60909-0 correction KG to the generators (c 1.05 \u00f7 (1 + 0.15 x 0.6) = 0.963). '
     + 'F0A is compared in actual 11 kV current (expected x 0.4 / 11); the solver uses c 1.1 (maximum) and 1.0 (minimum) at MV where the hand calculation uses 1.05 and 0.95. No F5: the sketch is three-phase only. Ik min is the generator sustained current (3 x rated) with c min.';
   return table('h. The same network in the short circuit sketch solver (`solveSketch`, no screen yet)', intro, rows);
 }
@@ -349,10 +347,11 @@ describe('island LV network sample', () => {
     }
   });
 
-  it('the sketch gives no warning once the voltage reference is there', () => {
-    expect(busVoltagesKv(islandSketch('A', false)).warnings.length).toBeGreaterThan(0);
-    expect(solveSketch(islandSketch('A', true)).warnings).toEqual([]);
-    expect(solveSketch(islandSketch('B', true)).warnings).toEqual([]);
+  it('the sketch gives no warning: the generators give their buses the voltage, and no grid source is added', () => {
+    expect(islandSketch('A').sources).toEqual([]);
+    expect(busVoltagesKv(islandSketch('A')).warnings).toEqual([]);
+    expect(solveSketch(islandSketch('A')).warnings).toEqual([]);
+    expect(solveSketch(islandSketch('B')).warnings).toEqual([]);
   });
 
   it('writes the comparison with the first line and the five columns', () => {

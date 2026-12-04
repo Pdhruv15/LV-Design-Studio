@@ -1,6 +1,6 @@
 import type { Board, Project } from '../types';
 import { breakerRatings, icuSteps } from '../calc/sizing';
-import { GENERATOR_XR, faultCurrentKA, impedanceToBoard, standbyXdPct, transformerImpedance } from '../calc/electrical';
+import { faultCurrentKA, impedanceToBoard, standbyMaxZ } from '../calc/electrical';
 
 /** Emergency supply changeover of a board with a standby generator (an EMDB).
  *
@@ -40,7 +40,7 @@ const breaker = (ratingA: number | undefined, icuKa: number | undefined, irSetti
 function icuOf(project: Project, b: Board): number | undefined {
   const inc = project.feeders.find((f) => f.feedsBoardId === b.id);
   if (inc?.breakerIcuKa) return inc.breakerIcuKa;
-  const set = b.standby?.kva ? faultCurrentKA(transformerImpedance(b.standby.kva, standbyXdPct(b), project.voltageV, GENERATOR_XR), project.voltageV) : 0;
+  const setZ = standbyMaxZ(b, project.voltageV), set = setZ ? faultCurrentKA(setZ, project.voltageV) : 0;
   const normal = b.supply?.faultKa ? b.supply.faultKa : faultCurrentKA(impedanceToBoard(project, b.id), project.voltageV);
   const isc = Math.max(Number.isFinite(normal) ? normal : 0, Number.isFinite(set) ? set : 0);
   if (b.supply?.faultKa && !(set > b.supply.faultKa)) return b.supply.faultKa;

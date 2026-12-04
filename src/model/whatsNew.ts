@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.364', date: '2026-12-04',
+    items: [
+      { title: 'Generator fault current: KG and Ra', text: 'The maximum fault current of a generator now applies the IEC 60909-0 correction factor KG (about 4 % higher for X″d 15 %). A new Ra (%) field on the generator supply and on the standby set takes the armature resistance; leave it blank to keep the X/R.' }
+    ]
+  },
+  {
     version: '2.361', date: '2026-12-04',
     items: [
       { title: 'Move the whole Design CAD page from a tab', text: 'Right-click a drawing tab in the main window: below Move to new window (that drawing only) is Move Design CAD to new window, which moves the whole page, as the button at the end of the tab row does.' }

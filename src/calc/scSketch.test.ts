@@ -107,9 +107,9 @@ describe('minimum fault with a generator', () => {
     const full = (over = {}): ScSketch => ({ ...sk, sources: [{ id: 'G0', busId: 'B', kv: 0.415, faultMva: 0.0001 }], generators: [{ id: 'G', name: 'G', busId: 'B', kva: 500, ...over }] });
     const a = bus(solveSketch(full()), 'B'), b = bus(solveSketch(full({ sustainedMultiple: 3 })), 'B');
     expect(a.ikMinKa).toBeLessThan(a.ikMaxKa);
-    // 500 kVA at 0.415 kV: rated 696 A; X′d 25 % -> 0.95 · 696 / 0.25 = 2.64 kA ; X″d 15 % -> 1.05 · 696 / 0.15 = 4.87 kA
+    // 500 kVA at 0.415 kV: rated 696 A; X′d 25 % -> 0.95 · 696 / 0.25 = 2.64 kA ; X″d 15 % -> 1.05 · 696 / 0.15 / KG 0.9633 = 5.05 kA
     expect(a.ikMinKa).toBeCloseTo(2.6, 1);
-    expect(a.ikMaxKa).toBeCloseTo(4.9, 1);
+    expect(a.ikMaxKa).toBeCloseTo(5.05, 1);
     expect(b.ikMinKa).toBeCloseTo(0.95 * 3 * 0.6956, 2); // c min × 3 × rated current 0.696 kA = 1.98 kA at the terminals
     expect(b.ikMaxKa).toBeCloseTo(a.ikMaxKa, 6);
   });
@@ -189,5 +189,45 @@ describe('minimum fault: MV source on its minimum level', () => {
     expect(bus(low, 'HV').ikMaxKa).toBeCloseTo(bus(plain, 'HV').ikMaxKa, 9);
     expect(bus(low, 'MDB').ikMinKa).toBeLessThan(bus(plain, 'MDB').ikMinKa);
     expect(scElements(sketch({ sources: [{ id: 'G1', busId: 'HV', kv: 11, faultMva: 500, faultKaMin: 10 }] }), 'min').elements[0].data).toContain('(minimum)');
+  });
+});
+
+describe('generator: KG, ra and its own voltage', () => {
+  const one = (kv: number, over = {}): ScSketch => ({
+    id: 'S', name: 'T', buses: [{ id: 'B', name: 'B' }], sources: [], transformers: [], cables: [], motors: [], faultPoints: [],
+    generators: [{ id: 'G', name: 'G', busId: 'B', kva: 1000, kv, ...over }]
+  });
+  const gen = (s: ScSketch, mode: 'max' | 'min') => scElements(s, mode).elements.find((e) => e.id === 'G')!;
+  it('KG in the maximum case only: c 1.05 on an LV bus, c 1.1 on an 11 kV bus', () => {
+    const lv = gen(one(0.4), 'max'), mv = gen(one(11), 'max');
+    // x″d 15 %: KG = 1.05 ÷ 1.09 on LV, 1.1 ÷ 1.09 at 11 kV; |Z| in p.u. on the base is 0.15 × baseMva ÷ 1 MVA × KG
+    expect(lv.pu.z).toBeCloseTo(0.15 * 100 * (1.05 / 1.09), 6);
+    expect(mv.pu.z).toBeCloseTo(0.15 * 100 * (1.1 / 1.09), 6);
+    expect(lv.data).toContain('KG 0.96');
+    expect(mv.data).toContain('KG 1.01');
+    const min = gen(one(0.4), 'min');
+    expect(min.data).not.toContain('KG');
+    expect(min.pu.z).toBeCloseTo(0.25 * 100, 6); // X′d 25 %, no KG
+  });
+  it('ra: R = ra, X = x″d (times KG) in the maximum case; R = ra, X = X′d or Zb ÷ k in the minimum case', () => {
+    const max = gen(one(0.4, { raPct: 1 }), 'max');
+    expect(max.pu.r).toBeCloseTo(0.01 * 100 * (1.05 / 1.09), 6);
+    expect(max.pu.x).toBeCloseTo(0.15 * 100 * (1.05 / 1.09), 6);
+    expect(max.data).toContain('ra 1 %');
+    expect(max.data).not.toContain('X/R');
+    const min = gen(one(0.4, { raPct: 1 }), 'min');
+    expect(min.pu.r).toBeCloseTo(0.01 * 100, 6);
+    expect(min.pu.x).toBeCloseTo(0.25 * 100, 6);
+    const sus = gen(one(0.4, { raPct: 1, sustainedMultiple: 3 }), 'min');
+    expect(sus.pu.r).toBeCloseTo(0.01 * 100, 6);
+    expect(sus.pu.x).toBeCloseTo(100 / 3, 6);
+  });
+  it('a generator with its own voltage gives its bus a voltage and a result with no grid source; without it the warning stays', () => {
+    const withKv = solveSketch(one(0.4, { raPct: 1 }));
+    expect(withKv.warnings).toEqual([]);
+    expect(bus(withKv, 'B').ikMaxKa).toBeGreaterThan(0);
+    const without = one(0.4);
+    delete (without.generators[0] as { kv?: number }).kv;
+    expect(busVoltagesKv(without).warnings.some((w) => /has no voltage/.test(w))).toBe(true);
   });
 });

@@ -4,11 +4,15 @@ import {
   designCurrentA,
   evaluateFeeder,
   faultCurrentKA,
+  generatorKg,
+  generatorMinSource,
   impedanceToBoard,
   levelKaText,
+  localSources,
   sourceRatingHint,
   selectCable,
   sourceAssumed,
+  standbyMinSource,
   supplySourceLevel,
   transformerImpedance,
   upstreamVoltageDropPct,
@@ -329,29 +333,31 @@ describe('a source with its rating typed (first board on an LV supply, no fault 
   const level = (p: Project) => supplySourceLevel(p, p.boards[0]);
   // 415 V: 250 kVA gives I = 250 000 ÷ (√3 × 415) = 347.8 A; 100 kVA gives 139.1 A.
 
-  it('a generator: Ik″ = 1.05 × I ÷ x″d, from 250 kVA and the default X″d 15 %', () => {
-    // 1.05 × 347.8 ÷ 0.15 = 2434 A. By impedance: Z = 415² × 0.15 ÷ 250 000 = 0.103335 Ω; Ik = 1.05 × 415 ÷ (√3 × 0.103335) = 2.43 kA.
+  it('a generator: Ik″ = 1.05 × I ÷ (KG × x″d), from 250 kVA and the default X″d 15 %', () => {
+    // 1.05 × 347.8 ÷ 0.15 = 2434 A without KG. KG = 1.05 ÷ (1 + 0.15 × 0.6) = 0.96330, so Z = 0.96330 × 415² × 0.15 ÷ 250 000 = 0.099543 Ω;
+    // Ik = 1.05 × 415 ÷ (√3 × 0.099543) = 2.53 kA (2434 ÷ 0.96330).
     const p = lv({ kind: 'generator', ratedKva: 250 });
-    expect(ik(p)).toBeCloseTo(2.43, 2);
-    expect(zMagnitude(level(p).z)).toBeCloseTo(0.103335, 6);
+    expect(ik(p)).toBeCloseTo(2.53, 2);
+    expect(zMagnitude(level(p).z)).toBeCloseTo(0.099543, 6);
     expect(level(p)).toMatchObject({ basis: 'calculated', text: '250 kVA · X″d 15 %' });
-    expect(level(p).ka).toBeCloseTo(2.43, 2);
-    expect(evaluateFeeder(p, load()).breakerFaultKA).toBeCloseTo(2.43, 2);
-    // The default X/R of a generator is 10: R = 0.103335 ÷ √101 = 0.010282, X = 0.10282.
+    expect(level(p).ka).toBeCloseTo(2.53, 2);
+    expect(evaluateFeeder(p, load()).breakerFaultKA).toBeCloseTo(2.53, 2);
+    // The default X/R of a generator is 10 (KG scales R and X alike, so the ratio stays).
+
     expect(level(p).z.x / level(p).z.r).toBeCloseTo(10, 6);
   });
-  it('a typed X″d and a typed X/R: X″d 20 % gives 1.05 × 347.8 ÷ 0.20 = 1.83 kA; X/R changes the split, not the level', () => {
-    expect(ik(lv({ kind: 'generator', ratedKva: 250, xdPct: 20 }))).toBeCloseTo(1.83, 2);
+  it('a typed X″d and a typed X/R: X″d 20 % gives KG 1.05 ÷ 1.12 = 0.9375 and 1.05 × 347.8 ÷ 0.20 ÷ 0.9375 = 1.95 kA; X/R changes the split, not the level', () => {
+    expect(ik(lv({ kind: 'generator', ratedKva: 250, xdPct: 20 }))).toBeCloseTo(1.95, 2);
     expect(level(lv({ kind: 'generator', ratedKva: 250, xdPct: 20 })).text).toBe('250 kVA · X″d 20 %');
     const p = lv({ kind: 'generator', ratedKva: 250, xr: 5 });
-    expect(ik(p)).toBeCloseTo(2.43, 2);
+    expect(ik(p)).toBeCloseTo(2.53, 2);
     expect(level(p).z.x / level(p).z.r).toBeCloseTo(5, 6);
   });
   it('an incoming cable is added to a calculated source, so the board sees less', () => {
-    // 16 mm² × 25 m at 20 °C: R 0.02875, X 0.002125 Ω. Source (X/R 10): R 0.010282, X 0.10282. Sum R 0.039032, X 0.104945:
-    // |Z| = 0.11199 Ω, Ik = 1.05 × 415 ÷ (√3 × 0.11199) = 2.25 kA.
+    // 16 mm² × 25 m at 20 °C: R 0.02875, X 0.002125 Ω. Source (X/R 10, KG 0.96330): R 0.009905, X 0.099050. Sum R 0.038655, X 0.101175:
+    // |Z| = 0.10831 Ω, Ik = 1.05 × 415 ÷ (√3 × 0.10831) = 2.32 kA.
     const p = lv({ kind: 'generator', ratedKva: 250, incomer: { cableCsaMm2: 16, lengthM: 25 } });
-    expect(ik(p)).toBeCloseTo(2.25, 2);
+    expect(ik(p)).toBeCloseTo(2.32, 2);
     expect(ik(p)).toBeLessThan(ik(lv({ kind: 'generator', ratedKva: 250 })));
   });
   it('wind: a generator without a fault multiple, an inverter with one', () => {
@@ -360,6 +366,46 @@ describe('a source with its rating typed (first board on an LV supply, no fault 
     const p = lv({ kind: 'wind', ratedKva: 100, faultMultiple: 1.5 });
     expect(ik(p)).toBeCloseTo(0.209, 3);
     expect(level(p).text).toBe('100 kVA · 1.5 × rated');
+  });
+  it('KG = c max ÷ (1 + x″d sin φ) with cos φ 0.8: 1.05 ÷ 1.09 on LV, 1.1 ÷ 1.09 above 1 kV', () => {
+    expect(generatorKg(15, 400)).toBeCloseTo(1.05 / 1.09, 9);
+    expect(generatorKg(15, 11000)).toBeCloseTo(1.1 / 1.09, 9);
+  });
+  it('the supply generator level is the level without KG divided by KG; wind is unchanged', () => {
+    const kg = 1.05 / 1.09;
+    expect(level(lv({ kind: 'generator', ratedKva: 250 })).ka * kg).toBeCloseTo(level(lv({ kind: 'wind', ratedKva: 250 })).ka, 9);
+  });
+  it('a typed ra: R = ra × Zb × KG, X = x″d × Zb × KG (the X/R is no longer used)', () => {
+    const zb = (415 * 415) / 250000, kg = 1.05 / 1.09;
+    const z = level(lv({ kind: 'generator', ratedKva: 250, raPct: 1, xr: 3 })).z;
+    expect(z.r).toBeCloseTo(0.01 * zb * kg, 9);
+    expect(z.x).toBeCloseTo(0.15 * zb * kg, 9);
+    // wind on its X″d takes ra but no KG
+    expect(level(lv({ kind: 'wind', ratedKva: 250, raPct: 1 })).z.r).toBeCloseTo(0.01 * zb, 9);
+  });
+  it('minimum case: no KG; ra gives R = ra × Zb with X = Zb ÷ k (sustained) or x′d × Zb', () => {
+    const zb = (415 * 415) / 250000;
+    const sus = generatorMinSource(project([load()]), { id: 'MDB', name: 'M', supply: { kind: 'generator', ratedKva: 250, raPct: 1, sustainedMultiple: 3 } })!.z;
+    expect(sus.r).toBeCloseTo(0.01 * zb, 9);
+    expect(sus.x).toBeCloseTo(zb / 3, 9);
+    const tr = generatorMinSource(project([load()]), { id: 'MDB', name: 'M', supply: { kind: 'generator', ratedKva: 250, raPct: 1, xdTransientPct: 30 } })!.z;
+    expect(tr.r).toBeCloseTo(0.01 * zb, 9);
+    expect(tr.x).toBeCloseTo(0.3 * zb, 9);
+    // without ra: the X/R split of |Z| as before
+    const plain = generatorMinSource(project([load()]), { id: 'MDB', name: 'M', supply: { kind: 'generator', ratedKva: 250, xdTransientPct: 30 } })!.z;
+    expect(zMagnitude(plain)).toBeCloseTo(0.3 * zb, 9);
+    expect(plain.x / plain.r).toBeCloseTo(10, 9);
+    const sb = standbyMinSource(project([load()]), { id: 'MDB', name: 'M', standby: { kva: 250, raPct: 1 } })!.z;
+    expect(sb.r).toBeCloseTo(0.01 * zb, 9);
+    expect(sb.x).toBeCloseTo(0.25 * zb, 9);
+  });
+  it('a standby set in parallel counts with KG (and ra when typed)', () => {
+    const b = { id: 'MDB', name: 'M', standby: { kva: 250, parallel: true, raPct: 1 } };
+    const zb = (415 * 415) / 250000, kg = 1.05 / 1.09;
+    const src = localSources(project([load()]), b)[0];
+    expect(src.z.r).toBeCloseTo(0.01 * zb * kg, 9);
+    expect(src.z.x).toBeCloseTo(0.15 * zb * kg, 9);
+    expect(zMagnitude(localSources(project([load()]), { ...b, standby: { kva: 250, parallel: true } })[0].z)).toBeCloseTo(0.15 * zb * kg, 9);
   });
   it('solar PV and battery: Ik = k × I_rated with no voltage factor (100 kVA, k 1.2 gives 1.2 × 139.1 = 166.9 A)', () => {
     for (const kind of ['pv', 'battery'] as const) {
@@ -389,7 +435,7 @@ describe('a source with its rating typed (first board on an LV supply, no fault 
     expect(sourceAssumed(p, 'MDB')).toBe(false);
     const r = evaluateFeeder(p, load());
     expect('faultAssumed' in r).toBe(false);
-    // Icu 36 kA against 2.43 kA: ok, and a breaker of 2 kA is now a real failure.
+    // Icu 36 kA against 2.53 kA: ok, and a breaker of 2 kA is now a real failure.
     expect(r.icuStatus).toBe('ok');
     const weak = { ...load(), breakerIcuKa: 2 };
     expect(evaluateFeeder({ ...p, feeders: [weak] }, weak).icuStatus).toBe('bad');

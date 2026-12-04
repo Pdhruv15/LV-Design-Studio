@@ -185,6 +185,10 @@ export default function BoardFields({ board, onChange, section, building, groups
                 <input inputMode="decimal" value={board.standby.xdPct ?? ''} placeholder={String(GENERATOR_XD_SUBTRANSIENT_PCT)}
                   onChange={(e) => set('standby', { ...board.standby!, xdPct: e.target.value === '' || Number.isNaN(+e.target.value) ? undefined : +e.target.value })} />
               </label>
+              <label>Ra (%)
+                <input inputMode="decimal" value={board.standby.raPct ?? ''} placeholder="from X/R"
+                  onChange={(e) => set('standby', { ...board.standby!, raPct: e.target.value === '' || Number.isNaN(+e.target.value) ? undefined : +e.target.value })} />
+              </label>
               <label>X′d (%)
                 <input inputMode="decimal" value={board.standby.xdTransientPct ?? ''} placeholder={String(GENERATOR_XD_TRANSIENT_DEFAULT_PCT)}
                   onChange={(e) => set('standby', { ...board.standby!, xdTransientPct: e.target.value === '' || Number.isNaN(+e.target.value) ? undefined : +e.target.value })} />

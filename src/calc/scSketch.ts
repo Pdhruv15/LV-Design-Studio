@@ -1,4 +1,4 @@
-import { C_MAX, C_MV, DEFAULT_GRID_XR, DEFAULT_TRANSFORMER_XR, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XD_TRANSIENT_DEFAULT_PCT, GENERATOR_XR, MOTOR_LOCKED_ROTOR_MULTIPLE, MOTOR_RX, cableImpedance, gridFaultMvaMin, gridImpedance, gridImpedanceMin, transformerImpedance, type Impedance } from './electrical';
+import { C_MAX, C_MV, DEFAULT_GRID_XR, DEFAULT_TRANSFORMER_XR, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XD_TRANSIENT_DEFAULT_PCT, GENERATOR_XR, MOTOR_LOCKED_ROTOR_MULTIPLE, MOTOR_RX, cableImpedance, generatorKg, generatorMaxZ, generatorMinZ, gridFaultMvaMin, gridImpedance, gridImpedanceMin, transformerImpedance, type Impedance } from './electrical';
 import { DEFAULT_BASE_MVA, peakFactor, puBase, type PuValue } from './perUnit';
 import type { CableFamily } from './cableFamily';
 
@@ -13,7 +13,11 @@ export interface ScBus { id: string; name: string }
 export interface ScSource { id: string; busId: string; kv: number; faultMva?: number; faultKa?: number; faultMvaMin?: number; faultKaMin?: number; xr?: number }
 export interface ScTransformer { id: string; name: string; fromBusId: string; toBusId: string; kva: number; primaryKv: number; secondaryKv: number; zPct: number; xr?: number; vectorGroup?: string; tapPct?: number }
 export interface ScCable { id: string; fromBusId: string; toBusId: string; csaMm2: number; family: CableFamily; lengthM: number; runs?: number }
-export interface ScGenerator { id: string; name: string; busId: string; kva: number; xdSubPct?: number; xdTransPct?: number; sustainedMultiple?: number; xr?: number }
+export interface ScGenerator { id: string; name: string; busId: string; kva: number; xdSubPct?: number; xdTransPct?: number; sustainedMultiple?: number; xr?: number;
+  /** Armature resistance ra, % on the rating (absent = from the X/R). */
+  raPct?: number;
+  /** The generator's own voltage, kV: gives its bus a voltage when no grid source reaches it. */
+  kv?: number }
 export interface ScMotors { id: string; busId: string; kw: number }
 export interface ScFaultPoint { id: string; name: string; busId?: string; cableId?: string; distanceM?: number }
 export interface ScSketch {
@@ -56,6 +60,7 @@ export function busVoltagesKv(sketch: ScSketch): BusVoltages {
     if (!pos(s.kv)) { warnings.push(`Source ${s.id} has no valid voltage.`); continue; }
     reach(s.busId, s.kv, `source ${s.id}`);
   }
+  for (const g of sketch.generators) if (pos(g.kv)) reach(g.busId, g.kv, `generator ${g.name || g.id}`);
   while (queue.length) {
     const id = queue.shift()!, v = kv.get(id)!;
     for (const c of sketch.cables) {
@@ -122,22 +127,21 @@ function build(sketch: ScSketch, mode: ScMode): Network {
   for (const g of sketch.generators) {
     const base = baseAt(g.busId);
     if (!base || !pos(g.kva)) { if (bus(g.busId) !== undefined) warnings.push(`Generator ${g.name || g.id} is incomplete or on a bus without voltage.`); continue; }
-    const v = base.kv * 1000, xr = pos(g.xr) ? g.xr : GENERATOR_XR;
+    const v = base.kv * 1000, xr = pos(g.xr) ? g.xr : GENERATOR_XR, ra = pos(g.raPct) ? g.raPct : undefined;
     let z: Impedance, text: string;
     if (mode === 'min' && pos(g.sustainedMultiple)) {
-      // |Z| = U ÷ (√3 · k · I_rated), mostly reactive (the set's X/R): the study's c then gives c · k · I_rated at the terminals.
-      const iRated = (g.kva * 1000) / (SQRT3 * v), zAbs = v / (SQRT3 * g.sustainedMultiple * iRated), r = zAbs / Math.sqrt(1 + xr * xr);
-      z = { r, x: r * xr };
+      // |Z| = U ÷ (√3 · k · I_rated), mostly reactive (the set's X/R, or R = ra): the study's c then gives c · k · I_rated at the terminals.
+      z = generatorMinZ(g.kva, v, xr, 0, ra, g.sustainedMultiple);
       text = `sustained ${n(g.sustainedMultiple)} × rated`;
     } else if (mode === 'min') {
       const xd = pos(g.xdTransPct) ? g.xdTransPct : GENERATOR_XD_TRANSIENT_DEFAULT_PCT;
-      z = transformerImpedance(g.kva, xd, v, xr); text = `X′d ${n(xd)} %`;
+      z = generatorMinZ(g.kva, v, xr, xd, ra); text = `X′d ${n(xd)} %`;
     } else {
       const xd = pos(g.xdSubPct) ? g.xdSubPct : GENERATOR_XD_SUBTRANSIENT_PCT;
-      z = transformerImpedance(g.kva, xd, v, xr); text = `X″d ${n(xd)} %`;
+      z = generatorMaxZ(g.kva, xd, v, xr, ra); text = `X″d ${n(xd)} %, KG ${n(generatorKg(xd, v))}`;
     }
     const pu = asPu(z, base.zOhm);
-    element({ id: g.id, kind: 'generator', name: g.name || g.id, data: `${n(g.kva)} kVA, ${text}, X/R ${n(xr)}`, baseKv: base.kv }, pu);
+    element({ id: g.id, kind: 'generator', name: g.name || g.id, data: `${n(g.kva)} kVA, ${text}, ${ra ? `ra ${n(ra)} %` : `X/R ${n(xr)}`}`, baseKv: base.kv }, pu);
     shunt(g.busId, pu);
   }
   if (mode === 'max') {

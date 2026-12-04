@@ -1,4 +1,4 @@
-import { C_MAX, C_MV, localSources, standbyXdPct, MOTOR_LOCKED_ROTOR_MULTIPLE, cableImpedance, cableSizeText, DEFAULT_GRID_XR, DEFAULT_TRANSFORMER_XR, faultCurrentKA, gridFaultMva, gridImpedance, gridSourceOf, impedanceToBoard, runsOf, supplySourceLevel, transformerImpedance, type Impedance } from './electrical';
+import { C_MAX, C_MV, generatorKg, localSources, standbyXdPct, MOTOR_LOCKED_ROTOR_MULTIPLE, cableImpedance, cableSizeText, DEFAULT_GRID_XR, DEFAULT_TRANSFORMER_XR, faultCurrentKA, gridFaultMva, gridImpedance, gridSourceOf, impedanceToBoard, runsOf, supplySourceLevel, transformerImpedance, type Impedance } from './electrical';
 import { boardVoltageV } from './boardVoltage';
 import { transformerPrimaryKv } from './transformerVoltage';
 import { feederFamily } from './cableFamily';
@@ -69,7 +69,7 @@ export function puElements(project: Project, boardIds?: Set<string>): PuElement[
   for (const b of project.boards) {
     if (!inScope(b.id)) continue;
     for (const s of localSources(project, b)) {
-      out.push({ element: s.label, data: `${n(s.kva)} kVA${s.kind === 'motor' ? `, ${MOTOR_LOCKED_ROTOR_MULTIPLE} × rated, with its cable` : `, X″d ${n(standbyXdPct(b))} %, X/R 10`}`, baseKv: lvKv, pu: toPu(s.z, base), how: s.kind === 'motor' ? 'base MVA ÷ (multiple × rated MVA), plus the cable' : 'X″d × base MVA ÷ rated MVA' });
+      out.push({ element: s.label, data: `${n(s.kva)} kVA${s.kind === 'motor' ? `, ${MOTOR_LOCKED_ROTOR_MULTIPLE} × rated, with its cable` : `, X″d ${n(standbyXdPct(b))} %, KG ${n(generatorKg(standbyXdPct(b), boardVoltageV(project, b.id)))}, ${b.standby?.raPct && b.standby.raPct > 0 ? `ra ${n(b.standby.raPct)} %` : 'X/R 10'}`}`, baseKv: lvKv, pu: toPu(s.z, base), how: s.kind === 'motor' ? 'base MVA ÷ (multiple × rated MVA), plus the cable' : 'X″d × base MVA ÷ rated MVA' });
     }
   }
   return out;
