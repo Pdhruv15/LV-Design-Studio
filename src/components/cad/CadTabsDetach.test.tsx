@@ -54,16 +54,21 @@ describe('CadTabs: its own window', () => {
     expect(document.querySelector('[aria-label="Open a drawing"]')).not.toBeNull();
   });
 
-  it('a drawing\'s menu in the main window moves that drawing out, and the end button still moves the whole page', () => {
+  it('a drawing\'s menu in the main window moves that drawing out, its second row and the end button move the whole page', () => {
     const onMoveOut = vi.fn(), onDetach = vi.fn();
     show({ onMoveOut, onDetach });
     rightClick();
-    expect(rows()).toEqual(['Move to new window', 'Close', 'Close others', 'Close all']);
+    expect(rows()).toEqual(['Move to new window', 'Move Design CAD to new window', 'Close', 'Close others', 'Close all']);
     act(() => (document.querySelector('.cad-tab-menu [role="menuitem"]') as HTMLButtonElement).click());
     expect(onMoveOut).toHaveBeenCalledWith(view);
     expect(onDetach).not.toHaveBeenCalled();
-    act(() => (document.querySelector('button[aria-label="Move Design CAD to a new window"]') as HTMLButtonElement).click());
+    rightClick();
+    act(() => (document.querySelectorAll('.cad-tab-menu [role="menuitem"]')[1] as HTMLButtonElement).click());
     expect(onDetach).toHaveBeenCalledTimes(1);
+    expect(onMoveOut).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('.cad-tab-menu')).toBeNull();
+    act(() => (document.querySelector('button[aria-label="Move Design CAD to a new window"]') as HTMLButtonElement).click());
+    expect(onDetach).toHaveBeenCalledTimes(2);
   });
 
   it('in the window of a drawing the menu starts with Move to main window and the row has no window buttons', () => {

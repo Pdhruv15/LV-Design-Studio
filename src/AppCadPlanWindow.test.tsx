@@ -142,7 +142,7 @@ describe('A drawing in its own window', () => {
     await openCad();
     expect(tabs()).toEqual(['sample-villa-gf.dxf', 'plan1.dwg']);
     const menu = menuOf('plan1.dwg');
-    expect(rows(menu)).toEqual(['Move to new window', 'Close', 'Close others', 'Close all']);
+    expect(rows(menu)).toEqual(['Move to new window', 'Move Design CAD to new window', 'Close', 'Close others', 'Close all']);
     const readBefore = read.length;
     await act(async () => (button('Move to new window', menu) as HTMLButtonElement).click());
     await until('the drawing in the other window', () => tabs(other.document).length === 1);

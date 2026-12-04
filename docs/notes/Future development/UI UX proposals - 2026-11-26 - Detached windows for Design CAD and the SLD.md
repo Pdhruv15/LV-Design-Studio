@@ -1,6 +1,6 @@
 # UI UX proposal – Detached windows for Design CAD and the SLD (2026-11-26)
 
-Status: **Approved 2026-11-26: the user answered "Go ahead" to the recommendations (A1, B1, C1, D1, E1, F1). Step 0 (the check) passed the same day; step 1 is being built.** Step 1 (Design CAD in its own window) built in PR 848 (v2.345). Step 2 (an SLD tab in its own window) built in PR 856 (v2.351). Step 3 (remembered places) built in PR 858 (v2.353). Step 4 (one drawing per window) built in PRs 862 and 864 (v2.357). Step 5 (drag a tab out) built in PR 866 (v2.359). All five steps built.
+Status: **Approved 2026-11-26: the user answered "Go ahead" to the recommendations (A1, B1, C1, D1, E1, F1). Step 0 (the check) passed the same day; step 1 is being built.** Step 1 (Design CAD in its own window) built in PR 848 (v2.345). Step 2 (an SLD tab in its own window) built in PR 856 (v2.351). Step 3 (remembered places) built in PR 858 (v2.353). Step 4 (one drawing per window) built in PRs 862 and 864 (v2.357). Step 5 (drag a tab out) built in PR 866 (v2.359). All five steps built. Follow-up (approved from a mockup, 2026-12-04): the drawing tab menu in the main window also has "Move Design CAD to new window" for the whole page (v2.361).
 
 The user asked for a detached tabs option in Design CAD and the SLD. A detached tab moves out of the main window into a window of its own. For example, the plan can sit on a second monitor beside the SLD.
 

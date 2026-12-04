@@ -86,6 +86,7 @@ export default function CadTabs({ cad, project, busy, onOpen, onClose, onDetach,
           <div className="st-cover" onClick={() => setMenu(null)} onContextMenu={(e) => { e.preventDefault(); setMenu(null); }} />
           <div className="dw-menu st-ctx cad-tab-menu" role="menu" aria-label={`Close ${menu.view.file}`} style={{ left: Math.max(8, Math.min(menu.x, ow.innerWidth - 236)), top: menu.y }}>
             {(onMoveOut || onDetach) && <button role="menuitem" autoFocus className="dtw-item" onClick={() => { setMenu(null); if (onMoveOut) onMoveOut(menu.view); else onDetach?.(); }}><SquareArrowOutUpRight size={14} strokeWidth={1.8} aria-hidden />Move to new window</button>}
+            {onMoveOut && onDetach && <button role="menuitem" className="dtw-item" onClick={() => { setMenu(null); onDetach(); }}><SquareArrowOutUpRight size={14} strokeWidth={1.8} aria-hidden />Move Design CAD to new window</button>}
             {onMoveBack && <button role="menuitem" autoFocus className="dtw-item" onClick={() => { setMenu(null); onMoveBack(menu.view); }}><SquareArrowDownLeft size={14} strokeWidth={1.8} aria-hidden />Move to main window</button>}
             {onDock && <button role="menuitem" autoFocus className="dtw-item" onClick={() => { setMenu(null); onDock(); }}><SquareArrowDownLeft size={14} strokeWidth={1.8} aria-hidden />Put back in main window</button>}
             {(onMoveOut || onMoveBack || onDetach || onDock) && <hr />}
