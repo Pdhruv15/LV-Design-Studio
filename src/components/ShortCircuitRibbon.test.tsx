@@ -97,13 +97,13 @@ describe('Short circuit study: Turn into a full project', () => {
     expect(full.rmus).toEqual(p.rmus);
   });
 
-  it('is allowed for one voltage level and refused for several', () => {
+  it('is allowed for one voltage level and for several (an in-line transformer too)', () => {
     const p = study();
     expect(voltageLevelsV(p)).toEqual([p.voltageV]);
     expect(canTurnIntoFull(p)).toBe(true);
     const two = { ...p, boards: [...p.boards, { ...p.boards[0], id: 'MCC-1', name: 'MCC-1', voltageV: 690 } as Board] };
     expect(voltageLevelsV(two)).toEqual([p.voltageV, 690]);
-    expect(canTurnIntoFull(two)).toBe(false);
+    expect(canTurnIntoFull(two)).toBe(true);
   });
 
   it('the settings button saves the project without its purpose', () => {
@@ -117,12 +117,12 @@ describe('Short circuit study: Turn into a full project', () => {
     expect(onSave.mock.calls[0][0].boards).toHaveLength(1);
   });
 
-  it('the settings button is greyed with the reason when there are several voltage levels', () => {
+  it('the settings button stays on when there are several voltage levels', () => {
     const p = study();
     const two = { ...p, boards: [...p.boards, { ...p.boards[0], id: 'MCC-1', name: 'MCC-1', voltageV: 690 } as Board] };
     act(() => root.render(<ProjectSettings project={two} onSave={noop} onClose={noop} />));
-    expect(button()!.disabled).toBe(true);
-    expect(document.body.textContent).toContain('more than one voltage level');
+    expect(button()!.disabled).toBe(false);
+    expect(document.body.textContent).not.toContain('more than one voltage level');
   });
 
   it('a full project has no such button', () => {

@@ -2,7 +2,7 @@ import { boardVoltageV } from './boardVoltage';
 import { boardOf, feedersOn, withNetwork } from './network';
 import { cpcOf, defaultCpcMm2, getCable, resolveCable } from './cableTable';
 import { feederFamily, kCpcOf } from './cableFamily';
-import { DEFAULT_TRANSFORMER_XR, generatorMinSource, standbyMinSource, gridImpedanceMin, gridSourceOf, rOperatingOhmPerKm, referredZ, runsOf, sourceRatingHint, supplyImpedance, supplySourceLevel, transformerImpedance, zMagnitude, type Impedance, type Status } from './electrical';
+import { DEFAULT_TRANSFORMER_XR, generatorMinSource, standbyMinSource, gridImpedanceMin, gridSourceOf, inlineTxImpedance, rOperatingOhmPerKm, referredZ, runsOf, sourceRatingHint, supplyImpedance, supplySourceLevel, transformerImpedance, zMagnitude, type Impedance, type Status } from './electrical';
 import { elcbGroups, hasNoRcd, isScheduleCircuit, rcbosOf } from './loadSchedule';
 import { lvSupplied, supplyFaultKa, supplyIncomerFeeder, supplyXr, type Board, type BreakerType, type Feeder, type Project } from '../types';
 import { fmtFixed } from '../util/format';
@@ -118,6 +118,13 @@ function supplyEarthLoop(project: Project, board: Board): { z: Impedance; missin
   return cable ? { ...base, z: { r: base.z.r + c.r, x: base.z.x + c.x } } : base;
 }
 
+/** True when a transformer's vector group has a delta winding on either side (Dyn11, Dyn5, YNd11, Dzn0): the zero sequence does
+ * not pass, so the earth loop below it starts again at its secondary. Yyn0 passes it through. Default Dyn11. */
+export const opensEarthLoop = (vectorGroup: string | undefined): boolean => {
+  const g = (vectorGroup?.trim() || 'Dyn11').toLowerCase();
+  return g.startsWith('d') || g.slice(1).includes('d');
+};
+
 /** Earth fault loop impedance at a board's busbar (TN-S). At the main
  * board this is the transformer's own impedance (Dyn transformer with
  * Z0 ≈ Z1, so a phase-earth fault at its terminals ≈ the 3-phase fault)
@@ -152,7 +159,12 @@ export function earthLoopPath(project: Project, boardId: string, seen = new Set<
   const est = up.estimated ? { estimated: up.estimated, ...(up.subTransient ? { subTransient: true } : {}) } : {};
   if (!incomer) return { z: up.z, missing: up.missing ?? `no incomer feeder from ${board.upstreamId} to ${board.id}`, ...est };
   const c = cableLoop(project, incomer);
-  const upZ = referredZ(project, up.z, board.upstreamId!, board.id);
+  const tx = inlineTxImpedance(project, incomer, board.id);
+  if (tx && incomer.inlineTx && opensEarthLoop(incomer.inlineTx.vectorGroup)) {
+    // A delta winding: the loop starts again at the secondary, the upstream path does not count (it is complete, whatever is above).
+    return { z: { r: tx.r + c.r, x: tx.x + c.x } };
+  }
+  const upZ0 = referredZ(project, up.z, board.upstreamId!, board.id), upZ = tx ? { r: upZ0.r + tx.r, x: upZ0.x + tx.x } : upZ0;
   return { z: { r: upZ.r + c.r, x: upZ.x + c.x }, ...(up.missing ? { missing: up.missing } : {}), ...est };
 }
 
@@ -171,8 +183,8 @@ export function standbyLoopPath(project: Project, boardId: string, seen = new Se
   const up = { ...upLoop, z: referredZ(project, upLoop.z, board.upstreamId, board.id) };
   const incomer = feedersOn(project, board.upstreamId).find((f) => f.feedsBoardId === board.id);
   if (!incomer) return { ...up, missing: up.missing ?? `no incomer feeder from ${board.upstreamId} to ${board.id}` };
-  const c = cableLoop(project, incomer);
-  return { ...up, z: { r: up.z.r + c.r, x: up.z.x + c.x } };
+  const c = cableLoop(project, incomer), tx = inlineTxImpedance(project, incomer, board.id);
+  return { ...up, z: { r: up.z.r + c.r + (tx?.r ?? 0), x: up.z.x + c.x + (tx?.x ?? 0) } };
 }
 
 /** Known part of the loop impedance at a board (see earthLoopPath for whether it is complete). */

@@ -204,7 +204,7 @@ export function canDrop(project: Project, item: PaletteItem, target: DropTarget)
       return target.type === 'canvas' || (target.type === 'bus' && isRoot(project, target.boardId));
     case 'inlineTx': {
       const f = target.type === 'feeder' ? project.feeders.find((x) => x.id === target.feederId) : undefined;
-      return project.purpose === 'shortCircuit' && !!f?.feedsBoardId && project.boards.some((b) => b.id === f.feedsBoardId);
+      return !!f?.feedsBoardId && project.boards.some((b) => b.id === f.feedsBoardId);
     }
     case 'load':
     case 'library':

@@ -106,7 +106,7 @@ export default function FeederForm({
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!f.id.trim() || !f.name.trim()) { setTab('general'); return; }
-    if (sc && f.feedsBoardId && (f.inlineTx || initial?.inlineTx)) onSave(f, { boardId: f.feedsBoardId, voltageV: f.inlineTx ? secondaryV : undefined });
+    if (f.feedsBoardId && (f.inlineTx || initial?.inlineTx)) onSave(f, { boardId: f.feedsBoardId, voltageV: f.inlineTx ? secondaryV : undefined });
     else onSave(f);
   }
 
@@ -242,7 +242,7 @@ export default function FeederForm({
           </select>
         </label>}
       </div>
-      {sc && f.feedsBoardId && (
+      {f.feedsBoardId && (
         <>
       <label className="row"><input type="checkbox" checked={!!f.inlineTx} onChange={(e) => {
         if (e.target.checked) { set('inlineTx', newInlineTx()); setSecondaryV((v) => v ?? (Math.abs(boardVoltageV(project, f.boardId) - 400) < 1 ? 415 : 400)); } else set('inlineTx', undefined);

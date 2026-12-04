@@ -1,4 +1,4 @@
-import { boardVoltageV } from './boardVoltage';
+import { boardVoltageV, feederVoltageV } from './boardVoltage';
 import { boardOf, feedersOn, memoized, networkOf, withNetwork } from './network';
 import { recordedPQ } from '../model/existing';
 import { ambientCorrectionFactor, cables, getCable } from './cableTable';
@@ -105,7 +105,7 @@ export interface PhaseBasis { phase: 'R' | 'Y' | 'B'; a: number; pf: number; sin
  * L × (R·P + X·Q) ÷ (U0 · runs), chosen on its own (it can differ from the current phase).
  * This is a phase-conductor approximation, not a neutral-displacement / unbalanced load flow. */
 export function incomerBasis(feeder: Feeder, project: Project, csaMm2 = feeder.cableCsaMm2, runs = runsOf(feeder)): { phases: PhasePQ; current: PhaseBasis; vd: PhaseBasis & { pct: number }; totalP: number; totalQ: number } {
-  const u0 = boardVoltageV(project, feeder.boardId) / SQRT3;
+  const u0 = feederVoltageV(project, feeder) / SQRT3;
   const phases = boardPhasePQ(project, feeder.feedsBoardId!);
   const basis = (ph: 'R' | 'Y' | 'B'): PhaseBasis => {
     const { p, q } = phases[ph];
@@ -218,7 +218,19 @@ export function supplyVoltageDropPct(project: Project, board: Board): number {
 function upstreamVdOf(project: Project, board: Board, seen: Set<string>): number {
   const incomer = findIncomer(project, board);
   const own = incomer ? voltageDropPct(incomer, project) : 0;
-  return own + upstreamVoltageDropPct(project, board.upstreamId!, seen);
+  return own + upstreamVoltageDropPct(project, board.upstreamId!, seen) + (incomer?.inlineTx ? inlineTxDropPct(project, incomer) : 0);
+}
+
+/** An in-line transformer's own drop at the load below it (%): its regulation ε = (S ÷ Sn) · (uR cos φ + uX sin φ), uR and uX
+ * from its Z % and X/R, S and cos φ from the downstream board's demand (0.85 when it has none), less the boost of its tap (as for
+ * a main transformer). The drop upstream of it is counted to the primary side only; this restarts the drop at its secondary. */
+export function inlineTxDropPct(project: Project, incomer: Feeder): number {
+  const t = incomer.inlineTx;
+  if (!t?.sourceKva || !t.sourceImpedancePct) return 0;
+  const { totalP, totalQ } = incomerBasis(incomer, project), s = Math.hypot(totalP, totalQ);
+  const cos = s > 0 ? totalP / s : 0.85, sin = s > 0 ? totalQ / s : Math.sqrt(1 - 0.85 * 0.85);
+  const uR = t.sourceImpedancePct / Math.sqrt(1 + (t.sourceXr ?? DEFAULT_TRANSFORMER_XR) ** 2), uX = uR * (t.sourceXr ?? DEFAULT_TRANSFORMER_XR);
+  return (s / t.sourceKva) * (uR * cos + uX * sin) - tapBoostPct(t);
 }
 
 /** Picks the smallest standard cable size whose derated ampacity covers both
@@ -552,6 +564,20 @@ export const referredZ = (project: Pick<Project, 'voltageV' | 'boards'>, z: Impe
 
 const boardCable = (project: Project, f: Feeder): Impedance => cableImpedance(f.cableCsaMm2, f.lengthM, runsOf(f), feederFamily(project, f));
 
+/** The in-line transformer on a feeder between two boards (kVA and Z % typed), as an impedance at the secondary voltage (the fed
+ * board's), the same default X/R as a main transformer. Undefined for a feeder without one. */
+export function inlineTxImpedance(project: Pick<Project, 'voltageV' | 'boards'>, feeder: Feeder | undefined, boardId: string): Impedance | undefined {
+  const t = feeder?.inlineTx;
+  return t?.sourceKva && t.sourceImpedancePct ? transformerImpedance(t.sourceKva, t.sourceImpedancePct, boardVoltageV(project, boardId), t.sourceXr ?? DEFAULT_TRANSFORMER_XR) : undefined;
+}
+
+/** The impedance `d` at a board below a feeder, seen from the board above: the cable (and the in-line transformer when there is one,
+ * both on the secondary side) in series with `d`, all referred by the square of the voltage ratio. */
+const viaFeeder = (project: Project, f: Feeder, child: Board, d: Impedance): Impedance =>
+  f.inlineTx
+    ? referredZ(project, addZ(d, addZ(boardCable(project, f), inlineTxImpedance(project, f, child.id) ?? { r: 0, x: 0 })), child.id, f.boardId)
+    : addZ(boardCable(project, f), referredZ(project, d, child.id, f.boardId));
+
 /** The sources at a board and on every board below it, as one impedance seen from its busbar: its own sources in
  * parallel with each sub-board's (behind that board's incoming cable). Undefined when there are none. */
 function downSourcesZ(project: Project, board: Board, seen: Set<string>): Impedance | undefined {
@@ -562,7 +588,7 @@ function downSourcesZ(project: Project, board: Board, seen: Set<string>): Impeda
     for (const f of feedersOn(project, board.id)) {
       const child = f.feedsBoardId ? boardOf(project, f.feedsBoardId) : undefined;
       const d = child && child.upstreamId === board.id ? downSourcesZ(project, child, seen) : undefined;
-      if (d) branches.push(addZ(boardCable(project, f), referredZ(project, d, child!.id, board.id)));
+      if (d) branches.push(viaFeeder(project, f, child!, d));
     }
     return branches.length ? parallelZ(branches) : undefined;
   });
@@ -623,7 +649,8 @@ function impedanceToBoardOf(project: Project, board: Board, seen: Set<string>): 
   }
 
   const incomer = findIncomer(project, board);
-  const incomerZ = incomer ? cableImpedance(incomer.cableCsaMm2, incomer.lengthM, runsOf(incomer), feederFamily(project, incomer)) : { r: 0, x: 0 };
+  const cableZ = incomer ? cableImpedance(incomer.cableCsaMm2, incomer.lengthM, runsOf(incomer), feederFamily(project, incomer)) : { r: 0, x: 0 };
+  const incomerZ = incomer?.inlineTx ? addZ(cableZ, inlineTxImpedance(project, incomer, board.id) ?? { r: 0, x: 0 }) : cableZ; // the in-line transformer, then the cable, at this board's voltage
   if (!hasLocalSources(project)) return addZ(referredZ(project, impedanceToBoard(project, board.upstreamId!, seen), board.upstreamId!, board.id), incomerZ);
   // With sources on the boards: what feeds this board from above is the parent's own supply path in parallel
   // with the parent's sources and its other sub-boards' — not this board's own branch, which is added once, below.
@@ -635,7 +662,7 @@ function impedanceToBoardOf(project: Project, board: Board, seen: Set<string>): 
     for (const f of feedersOn(project, parent.id)) {
       const sib = f.feedsBoardId && f.feedsBoardId !== board.id ? boardOf(project, f.feedsBoardId) : undefined;
       const d = sib && sib.upstreamId === parent.id ? downSourcesZ(project, sib, new Set([board.id])) : undefined;
-      if (d) branches.push(addZ(boardCable(project, f), referredZ(project, d, sib!.id, parent.id)));
+      if (d) branches.push(viaFeeder(project, f, sib!, d));
     }
     return branches.length > 1 ? parallelZ(branches) : branches[0];
   });
