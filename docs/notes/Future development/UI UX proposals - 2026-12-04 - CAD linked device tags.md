@@ -1,6 +1,6 @@
 # UI UX proposal – CAD linked device tags (2026-12-04)
 
-Status: **Proposal, waiting for a decision (D1–D5).** Nothing is built.
+Status: **Approved 2026-12-04** ("go with recommended": D1–D5 as recommended). To be built in one PR.
 
 Batch 4 of the drafting commands proposal (9 Nov 2026), redrawn on the app of 4 Dec 2026.
 
@@ -54,8 +54,8 @@ One PR: pure functions in a new `src/model/cadDeviceTags.ts` with unit tests; th
 
 ## Decisions
 
-- **D1. Build DTAG as shown** (recommended), or strike Leader and Frame placement for a first cut.
-- **D2. Load:** the circuit's load (recommended, a point has no load of its own), or the point's default watts by type.
-- **D3. Linked tables:** build DTAG alone first, with the link and the mark made so linked tables can share them later (recommended), or wait and build both together.
-- **D4. Ribbon:** none for now, typed and right-click (recommended), or a Tag button on the Devices panel.
-- **D5. Tags out of date on open:** one line in the command history (recommended), or update them by themselves without asking.
+- **D1. Build DTAG as shown** (recommended), or strike Leader and Frame placement for a first cut. **Approved.**
+- **D2. Load:** the circuit's load (recommended, a point has no load of its own), or the point's default watts by type. **Approved.**
+- **D3. Linked tables:** build DTAG alone first, with the link and the mark made so linked tables can share them later (recommended), or wait and build both together. **Approved.**
+- **D4. Ribbon:** none for now, typed and right-click (recommended), or a Tag button on the Devices panel. **Approved.**
+- **D5. Tags out of date on open:** one line in the command history (recommended), or update them by themselves without asking. **Approved.**
