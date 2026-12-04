@@ -1,6 +1,6 @@
 # UI UX proposal – Load schedule Filter for many panels (2026-11-18)
 
-Status: **proposed**, waiting for the user's decisions A–E. Nothing is built.
+Status: **Approved 2026-12-04 as recommended (A–E).** Step 1 built in this PR.
 
 Mockup: `docs/mockups/load-schedule-board-picker-mockup.html` (image: `load-schedule-board-picker-mockup.png`).
 
