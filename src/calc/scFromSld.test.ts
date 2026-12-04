@@ -165,7 +165,7 @@ describe('the in-line transformer on the drawing', () => {
     expect(r.project.feeders.find((f) => f.id === 'INC-MCC-1')!.inlineTx).toEqual({ sourceKva: 250, sourceImpedancePct: 4 });
     expect(r.project.boards.find((b) => b.id === 'MCC-1')!.voltageV).toBe(400);
     expect(scNeedsSolver(r.project)).toBe(true);
-    expect(canTurnIntoFull(r.project)).toBe(false);
+    expect(canTurnIntoFull(r.project)).toBe(true); // step 7b: the full studies read the transformer and the board voltages
     const again = applyDrop(r.project, { kind: 'inlineTx' }, { type: 'feeder', feederId: 'INC-MCC-1' });
     expect(again.project).toBe(r.project);
     const back = removeInlineTx(r.project, 'INC-MCC-1');
@@ -173,9 +173,9 @@ describe('the in-line transformer on the drawing', () => {
     expect('voltageV' in back.boards.find((b) => b.id === 'MCC-1')!).toBe(false);
     expect(canTurnIntoFull(back)).toBe(true);
   });
-  it('only a short circuit study takes it, and only on a circuit that feeds a board', () => {
+  it('a short circuit study and a full project take it, and only on a circuit that feeds a board', () => {
     const full: Project = { ...two(), purpose: undefined };
-    expect(canDrop(full, { kind: 'inlineTx' }, { type: 'feeder', feederId: 'INC-MCC-1' })).toBe(false);
+    expect(canDrop(full, { kind: 'inlineTx' }, { type: 'feeder', feederId: 'INC-MCC-1' })).toBe(true);
     const withLoad: Project = { ...two(), feeders: [...two().feeders, { id: 'L1', boardId: 'MDB-1', name: 'Load', loadKw: 1, demandFactor: 1, powerFactor: 0.9, lengthM: 10, cableCsaMm2: 4, cores: 4, breakerRatingA: 16, breakerIcuKa: 10 }] };
     expect(canDrop(withLoad, { kind: 'inlineTx' }, { type: 'feeder', feederId: 'L1' })).toBe(false);
   });
@@ -193,7 +193,7 @@ describe('the in-line transformer on the drawing', () => {
     const p = setLevelVoltage(addInlineTx(two(), 'INC-MCC-1')!, 'MCC-1', 415);
     expect(voltageLevelsV(p)).toEqual([415]);
     expect(scNeedsSolver(p)).toBe(true);
-    expect(canTurnIntoFull(p)).toBe(false);
+    expect(canTurnIntoFull(p)).toBe(true);
     expect(faultPointResults({ ...p, faultPoints: [{ id: 'F4', boardId: 'MCC-1' }] })[0].ikKa).toBeLessThan(ik('F3'));
   });
   it('the sketch has the transformers on the circuits, the grid source and the generator', () => {

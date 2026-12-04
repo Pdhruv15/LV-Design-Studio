@@ -2,7 +2,6 @@ import type { Project } from '../types';
 import type { MainView } from '../views';
 import type { PaletteItem } from './sldEdit';
 import { itemKey } from './sldEdit';
-import { hasInlineTx } from '../calc/scFromSld';
 
 /** A short circuit study project: the SLD, its fault results and report only (see `project.purpose`). */
 export const isShortCircuit = (p: Pick<Project, 'purpose'>): boolean => p.purpose === 'shortCircuit';
@@ -26,9 +25,9 @@ export function voltageLevelsV(p: Project): number[] {
   const own = p.boards.map((b) => b.voltageV).filter((v): v is number => typeof v === 'number' && v > 0);
   return [...new Set([p.voltageV, ...own])];
 }
-/** Turn into a full project is allowed for one voltage level and no in-line transformer (a full project's studies read one
- * project voltage); several wait for the voltage-per-board step. */
-export const canTurnIntoFull = (p: Project): boolean => voltageLevelsV(p).length <= 1 && !hasInlineTx(p);
+/** Turn into a full project is always allowed: the full studies read each board's voltage and an in-line transformer's impedance
+ * (step 7). The note stays for a caller that wants to say why the button was off. */
+export const canTurnIntoFull = (_p: Project): boolean => true;
 export const SEVERAL_VOLTAGES_NOTE = 'This drawing has more than one voltage level. It can turn into a full project once a voltage per board is supported in every study.';
 
 /** The same project with the purpose cleared: everything drawn stays, the hidden parts come back. */

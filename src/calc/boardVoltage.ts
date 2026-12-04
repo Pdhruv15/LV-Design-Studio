@@ -1,4 +1,4 @@
-import type { Board } from '../types';
+import type { Board, Feeder } from '../types';
 
 // The voltage of a board. Types only, so the calculations in electrical.ts can read it without an import cycle.
 
@@ -27,3 +27,7 @@ export function boardVoltageV(project: { voltageV: number; boards?: Board[] }, b
   }
   return project.voltageV;
 }
+
+/** The voltage a feeder's cable runs at, V: the board it leaves, or, behind an in-line transformer, the board it feeds. */
+export const feederVoltageV = (project: { voltageV: number; boards?: Board[] }, f: Pick<Feeder, 'boardId' | 'feedsBoardId' | 'inlineTx'>): number =>
+  boardVoltageV(project, f.inlineTx && f.feedsBoardId ? f.feedsBoardId : f.boardId);

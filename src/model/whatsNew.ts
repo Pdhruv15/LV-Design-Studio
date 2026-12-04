@@ -24,6 +24,12 @@ export const RELEASES: Release[] = [
     ]
   },
   {
+    version: '2.362', date: '2026-12-04',
+    items: [
+      { title: 'Transformer in line, in any project', text: 'Drop an in-line transformer on a circuit between two boards in a full project too: the fault levels, earth loop and voltage drop at the board below now include it (a delta winding starts a new earth loop). A short circuit study with several voltages can turn into a full project.' }
+    ]
+  },
+  {
     version: '2.361', date: '2026-12-04',
     items: [
       { title: 'Move the whole Design CAD page from a tab', text: 'Right-click a drawing tab in the main window: below Move to new window (that drawing only) is Move Design CAD to new window, which moves the whole page, as the button at the end of the tab row does.' }
