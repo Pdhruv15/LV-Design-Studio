@@ -18,7 +18,7 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.364', date: '2026-12-04',
+    version: '2.366', date: '2026-12-05',
     items: [
       { title: 'Generator fault current: KG and Ra', text: 'The maximum fault current of a generator now applies the IEC 60909-0 correction factor KG (about 4 % higher for X″d 15 %). A new Ra (%) field on the generator supply and on the standby set takes the armature resistance; leave it blank to keep the X/R.' }
     ]

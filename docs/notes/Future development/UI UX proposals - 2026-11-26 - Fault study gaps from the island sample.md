@@ -1,6 +1,6 @@
 # Fault study gaps from the island sample — proposal (2026-11-26)
 
-Status: for discussion. Item 1 (decision A) built in v2.344; item 2 in v2.354 (sketch) and v2.355 (board study); item 18 (decision F) in v2.356; items 3 and 4 in v2.364; the rest need a decision before work starts.
+Status: for discussion. Item 1 (decision A) built in v2.344; item 2 in v2.354 (sketch) and v2.355 (board study); item 18 (decision F) in v2.356; items 3 and 4 in v2.366; the rest need a decision before work starts.
 
 Related:
 - [[UI UX proposals - 2026-11-24 - Per-unit fault study, fault points, transformers and cable types]] (step 7: voltage per board and the in-line transformer)
@@ -22,8 +22,8 @@ An island LV network fed by a diesel generator set through a step-up transformer
 |---|---|---|---|---|
 | 1 | Generator sustained current in the minimum case | `generatorMinSource` and the sketch solver's min mode model 3 × In as a pure resistance, with c min cancelling. Result: F1 minimum 9.62 kA against 7.21 kA (+34 %) | Model the sustained current as a reactance, Z = Un / (√3 · k · In), with c min in the numerator (Ik = c · k · In at the terminals) | Engine, changes results. **Done, v2.344**: F1 7.22 kA |
 | 2 | Minimum three-phase fault per board | None for a board fed from a grid source. The sketch has no factor of 1.24 on R | Add Ik min per board with c min and R × kθ (1.24 at 80 °C; the earth loop now uses a flat 1.2) | Engine + report column. **Sketch part done, v2.354; board study column v2.355** |
-| 3 | Island network in the sketch solver | Bus voltages come only from a grid source, so a generator-only network has no voltage | Take the generator bus voltage from the generator (a kV field) or from a bus nominal voltage | Engine + field. **Done, v2.364**: a sketch generator takes its own voltage (kV), which gives its bus a voltage; the 1 VA reference source of the sample is gone |
-| 4 | Generator KG and ra | No KG; the board study's generator X/R is fixed at 10 | Apply KG = c max / (1 + x″d sin φ) (IEC 60909-0 eq. 18) and add an X/R or ra field | Engine + field. **Done, v2.364**: KG on every generator impedance in the maximum case (cos φ 0.8) and an Ra (%) field on the generator supply and the standby set (blank keeps the X/R). Sample: F0 31.40 kA, as expected (was −3.5 %) |
+| 3 | Island network in the sketch solver | Bus voltages come only from a grid source, so a generator-only network has no voltage | Take the generator bus voltage from the generator (a kV field) or from a bus nominal voltage | Engine + field. **Done, v2.366**: a sketch generator takes its own voltage (kV), which gives its bus a voltage; the 1 VA reference source of the sample is gone |
+| 4 | Generator KG and ra | No KG; the board study's generator X/R is fixed at 10 | Apply KG = c max / (1 + x″d sin φ) (IEC 60909-0 eq. 18) and add an X/R or ra field | Engine + field. **Done, v2.366**: KG on every generator impedance in the maximum case (cos φ 0.8) and an Ra (%) field on the generator supply and the standby set (blank keeps the X/R). Sample: F0 31.40 kA, as expected (was −3.5 %) |
 | 5 | Transformer load loss Pk | R comes from X/R and is used at 75 °C for the maximum case | Add a Pk field; derive R from it and use R20 for the maximum case | Field + engine |
 | 6 | Generator behind a step-up transformer in the board study | Only as an equivalent grid source; the app adds c 1.1, giving −2.5 % at F1 | Part of step 7 of the 2026-11-24 proposal (in-line transformer), or use the network solver for the board study | Engine + SLD |
 | 7 | Busduct in the fault path | No busduct element (W0) | Add a busduct link with R and X per metre | Element |
@@ -47,7 +47,7 @@ An island LV network fed by a diesel generator set through a step-up transformer
 ## Decisions
 
 - **A.** Item 1: fix the minimum generator model in both the board study and the solver? Approved and built in v2.344.
-- **B.** Items 2–5: build them as one "fault study inputs" step? Approved 2026-12-04: items 3–4 in v2.364; item 5 (Pk) next, after PR 869.
+- **B.** Items 2–5: build them as one "fault study inputs" step? Approved 2026-12-04: items 3–4 in v2.366; item 5 (Pk) next, after PR 869.
 - **C.** Item 6: board study through the network solver, or step 7 as planned?
 - **D.** Items 8–12: one "protection checks" step?
 - **E.** Items 13–17: each on its own, when wanted.
