@@ -1,5 +1,5 @@
 import { cables, getCable } from './cableTable';
-import { boardVoltageV } from './boardVoltage';
+import { feederVoltageV } from './boardVoltage';
 import { feederFamily } from './cableFamily';
 import { rule } from '../database/catalog';
 import { boardDemandKw, designCurrentA, incomerBasis, rOperatingOhmPerKm, runsOf, upstreamVoltageDropPct, type Status } from './electrical';
@@ -85,7 +85,7 @@ export function vdRow(project: Project, f: Feeder): VdRow {
   const z = (rOhmPerKm * vdPf + xOhmPerKm * sin) / runsOf(f);
   const mvPerAm = (threePhase ? SQRT3 : 2) * z;
   const vdV = (mvPerAm * vdA * f.lengthM) / 1000;
-  const boardV = boardVoltageV(project, f.boardId);
+  const boardV = feederVoltageV(project, f);
   const baseV = threePhase ? boardV : boardV / SQRT3;
   const vdPct = (vdV / baseV) * 100;
   const upstreamPct = upstreamVoltageDropPct(project, f.boardId);
@@ -161,7 +161,7 @@ export function vdFormula(project: Project, r: VdRow): string {
   const b = r.vdBasis;
   const a = b ? b.a : r.ib, pf = b ? b.pf : r.pf, sin = b ? b.sin : Math.sqrt(Math.max(0, 1 - r.pf * r.pf));
   const k = r.threePhase ? '√3' : '2';
-  const boardV = boardVoltageV(project, r.feeder.boardId);
+  const boardV = feederVoltageV(project, r.feeder);
   const base = r.threePhase ? boardV : boardV / SQRT3;
   const basis = b
     ? `Incomer, from the downstream P and Q: drop on phase ${b.phase} (${fmtFixed(a, 1)} A, PF ${pf.toFixed(3)}${b.leading ? ' leading' : ''})${b.phase !== b.currentPhase ? `; the current ${fmtFixed(r.ib, 1)} A is on phase ${b.currentPhase}` : ''}. `

@@ -131,7 +131,7 @@ export default function EquipmentPalette({ shortCircuit, accepts, onHint, librar
     ...PALETTE,
     ...(library.length ? [{ group: 'My equipment', entries: library }] : [])
   ].map((g) => (accepts ? { ...g, entries: g.entries.filter((e) => accepts(e.item)) } : g))
-    .map((g) => (shortCircuit ? { ...g, entries: g.entries.filter((e) => scStripItem(e.item)) } : { ...g, entries: g.entries.filter((e) => e.item.kind !== 'inlineTx') })) // the in-line transformer is a short circuit study item
+    .map((g) => (shortCircuit ? { ...g, entries: g.entries.filter((e) => scStripItem(e.item)) } : g))
     .filter((g) => !shortCircuit || g.entries.length > 0), [presets, library, components, accepts, shortCircuit]);
   const cats = CATS.filter((c) => c.groups.some((g) => groups.some((x) => x.group === g && (!accepts || x.entries.length > 0 || c.id === 'mine' || c.id === 'components'))));
   // A list whose category left the strip (another board) is closed.
