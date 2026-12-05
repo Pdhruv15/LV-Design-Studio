@@ -120,8 +120,10 @@ export function exportDss(project: Project): DssExport {
       continue;
     }
     const xr = b.sourceXr ?? DEFAULT_TRANSFORMER_XR;
-    const rPct = b.sourceImpedancePct / Math.sqrt(1 + xr * xr);
-    const xPct = rPct * xr;
+    const pkPct = b.sourcePkKw && b.sourcePkKw > 0 ? (b.sourcePkKw / b.sourceKva) * 100 : 0; // load loss at 75 °C as % of the rating
+    const byPk = pkPct > 0 && pkPct < b.sourceImpedancePct;
+    const rPct = byPk ? pkPct : b.sourceImpedancePct / Math.sqrt(1 + xr * xr);
+    const xPct = byPk ? Math.sqrt(b.sourceImpedancePct ** 2 - pkPct ** 2) : rPct * xr;
     out.push(
       `New Transformer.TX_${boardName(b.id)} phases=3 windings=2 buses=[sourcebus ${busbar(boardName(b.id))}] conns=[delta wye] ` +
         `kVs=[${MV_KV} ${fmt(kvLL)}] kVAs=[${b.sourceKva} ${b.sourceKva}] XHL=${fmt(xPct, 4)} %loadloss=${fmt(rPct, 4)} %noloadloss=0 %imag=0`

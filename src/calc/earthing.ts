@@ -2,7 +2,7 @@ import { boardVoltageV } from './boardVoltage';
 import { boardOf, feedersOn, withNetwork } from './network';
 import { cpcOf, defaultCpcMm2, getCable, resolveCable } from './cableTable';
 import { feederFamily, kCpcOf } from './cableFamily';
-import { DEFAULT_TRANSFORMER_XR, generatorMinSource, standbyMinSource, gridImpedanceMin, gridSourceOf, inlineTxImpedance, rOperatingOhmPerKm, referredZ, runsOf, sourceRatingHint, supplyImpedance, supplySourceLevel, transformerImpedance, zMagnitude, type Impedance, type Status } from './electrical';
+import { generatorMinSource, standbyMinSource, gridImpedanceMin, gridSourceOf, inlineTxImpedance, rOperatingOhmPerKm, referredZ, runsOf, sourceRatingHint, supplyImpedance, supplySourceLevel, transformerZ, zMagnitude, type Impedance, type Status } from './electrical';
 import { elcbGroups, hasNoRcd, isScheduleCircuit, rcbosOf } from './loadSchedule';
 import { lvSupplied, supplyFaultKa, supplyIncomerFeeder, supplyXr, type Board, type BreakerType, type Feeder, type Project } from '../types';
 import { fmtFixed } from '../util/format';
@@ -147,7 +147,7 @@ export function earthLoopPath(project: Project, boardId: string, seen = new Set<
       if (ka) return { z: supplyImpedance(ka, boardVoltageV(project, board.id)), estimated: `Ze estimated from the supply fault level at ${board.id}` };
       return { z: { r: 0, x: 0 }, missing: `no source data at ${board.id} (transformer kVA and impedance %, or the supply fault level)` };
     }
-    const zt = transformerImpedance(board.sourceKva, board.sourceImpedancePct, boardVoltageV(project, board.id), board.sourceXr ?? DEFAULT_TRANSFORMER_XR);
+    const zt = transformerZ(board.sourceKva, board.sourceImpedancePct, boardVoltageV(project, board.id), board.sourceXr, board.sourcePkKw, 'min');
     // MV network: in the positive and negative sequence only (the Dyn transformer blocks its zero
     // sequence), so it adds 2/3 of its impedance to the loop (2 Z1 + Z0) ÷ 3. A minimum case: on the MV minimum
     // fault level when given.
@@ -159,7 +159,7 @@ export function earthLoopPath(project: Project, boardId: string, seen = new Set<
   const est = up.estimated ? { estimated: up.estimated, ...(up.subTransient ? { subTransient: true } : {}) } : {};
   if (!incomer) return { z: up.z, missing: up.missing ?? `no incomer feeder from ${board.upstreamId} to ${board.id}`, ...est };
   const c = cableLoop(project, incomer);
-  const tx = inlineTxImpedance(project, incomer, board.id);
+  const tx = inlineTxImpedance(project, incomer, board.id, 'min');
   if (tx && incomer.inlineTx && opensEarthLoop(incomer.inlineTx.vectorGroup)) {
     // A delta winding: the loop starts again at the secondary, the upstream path does not count (it is complete, whatever is above).
     return { z: { r: tx.r + c.r, x: tx.x + c.x } };
@@ -183,7 +183,7 @@ export function standbyLoopPath(project: Project, boardId: string, seen = new Se
   const up = { ...upLoop, z: referredZ(project, upLoop.z, board.upstreamId, board.id) };
   const incomer = feedersOn(project, board.upstreamId).find((f) => f.feedsBoardId === board.id);
   if (!incomer) return { ...up, missing: up.missing ?? `no incomer feeder from ${board.upstreamId} to ${board.id}` };
-  const c = cableLoop(project, incomer), tx = inlineTxImpedance(project, incomer, board.id);
+  const c = cableLoop(project, incomer), tx = inlineTxImpedance(project, incomer, board.id, 'min');
   return { ...up, z: { r: up.z.r + c.r + (tx?.r ?? 0), x: up.z.x + c.x + (tx?.x ?? 0) } };
 }
 

@@ -18,9 +18,27 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.365', date: '2026-12-04',
+    version: '2.369', date: '2026-12-06',
     items: [
       { title: 'Breaker before an in-line transformer', text: 'The breaker on the board above an in-line transformer is now checked against the current on its own side of the transformer, not the cable current behind it.' }
+    ]
+  },
+  {
+    version: '2.368', date: '2026-12-05',
+    items: [
+      { title: 'Transformer load loss Pk', text: 'A Pk (kW) field on a transformer, main or in-line, gives its resistance per IEC 60909-0, at 20 °C for maximum fault currents and 75 °C for minimum. Leave it blank to keep the X/R.' }
+    ]
+  },
+  {
+    version: '2.367', date: '2026-12-05',
+    items: [
+      { title: 'Generator fault current: KG and Ra', text: 'The maximum fault current of a generator now applies the IEC 60909-0 correction factor KG (about 4 % higher for X″d 15 %). A new Ra (%) field on the generator supply and on the standby set takes the armature resistance; leave it blank to keep the X/R.' }
+    ]
+  },
+  {
+    version: '2.364', date: '2026-12-04',
+    items: [
+      { title: 'Grips on a block\'s attribute texts', text: 'Design CAD: a picked block shows a grip on each of its attribute texts; drag one to move just that text.' }
     ]
   },
   {

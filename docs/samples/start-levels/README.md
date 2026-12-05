@@ -11,7 +11,7 @@ Eight small projects, each started the way the New project wizard starts it. Eve
 | `05-rmu-one-transformer.lvds` | An RMU feeding one transformer | The MV supply and RMUs card; a small tree below the main board |
 | `06-rmu-two-transformers.lvds` | An RMU feeding two transformers | Two main boards and the bus coupler BC-1 (normally open) |
 | `07-ring-two-substations.lvds` | An 11 kV ring with two substations | The grid source, two RMUs and two transformers |
-| `08-generator-and-solar.lvds` | Two first boards on LV sources | A 250 kVA generator (calculated fault level 2.43 kA) and a 100 kVA solar source (0.17 kA). Earth-fault disconnection on the generator board reads "not verified" until a minimum fault level is typed on its Supply tab. The solar board has two small circuits only, because its fault current is low |
+| `08-generator-and-solar.lvds` | Two first boards on LV sources | A 250 kVA generator (calculated fault level 2.53 kA) and a 100 kVA solar source (0.17 kA). Earth-fault disconnection on the generator board reads "not verified" until a minimum fault level is typed on its Supply tab. The solar board has two small circuits only, because its fault current is low |
 
 ## Open one
 

@@ -250,7 +250,7 @@ export default function FeederForm({
       {f.inlineTx && (() => {
         const tx = f.inlineTx, up = boardVoltageV(project, f.boardId) / 1000;
         const setTx = (patch: Partial<NonNullable<Feeder['inlineTx']>>) => setF((prev) => ({ ...prev, inlineTx: { ...prev.inlineTx, ...patch } }));
-        const numTx = (key: 'sourceKva' | 'sourceImpedancePct' | 'sourceXr', step: number, placeholder = '') => (
+        const numTx = (key: 'sourceKva' | 'sourceImpedancePct' | 'sourceXr' | 'sourcePkKw', step: number, placeholder = '') => (
           <input type="number" step={step} min="0" placeholder={placeholder} value={tx[key] ?? ''} onChange={(e) => setTx({ [key]: e.target.value === '' ? undefined : +e.target.value })} />
         );
         return (
@@ -258,6 +258,7 @@ export default function FeederForm({
             <label>Transformer (kVA){numTx('sourceKva', 50)}</label>
             <label>Impedance Z (%){numTx('sourceImpedancePct', 0.1)}</label>
             <label>X/R ratio{numTx('sourceXr', 0.5, String(DEFAULT_TRANSFORMER_XR))}</label>
+            <label>Pk (kW){numTx('sourcePkKw', 0.1, 'from X/R')}</label>
             <label>Vector group
               <input value={tx.vectorGroup ?? ''} placeholder="Dyn11" list="inline-vector-groups" onChange={(e) => setTx({ vectorGroup: e.target.value.trim() || undefined })} />
               <datalist id="inline-vector-groups">{VECTOR_GROUPS.map((g) => <option key={g} value={g} />)}</datalist>

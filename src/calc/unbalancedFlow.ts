@@ -4,7 +4,7 @@ import { boardPhasePQ } from './loadSchedule';
 import { boardsInSupplyOrder } from './summary';
 import { getCable } from './cableTable';
 import { feederFamily } from './cableFamily';
-import { DEFAULT_TRANSFORMER_XR, feederRating, rOperatingOhmPerKm, runsOf, transformerImpedance, type Status } from './electrical';
+import { feederRating, rOperatingOhmPerKm, runsOf, transformerZ, type Status } from './electrical';
 
 /** Unbalanced (per-phase) load flow: a backward / forward sweep on the radial
  * network, phase by phase with the neutral conductor. Basis and limits:
@@ -120,7 +120,7 @@ function flow(project: Project, maxIterations: number): UnbalancedFlow {
       const i: Three = { R: conj(div(s.R, vb.R)), Y: conj(div(s.Y, vb.Y)), B: conj(div(s.B, vb.B)) };
       let p: Three, n: C;
       if (!b.upstreamId) {
-        const zt = transformerImpedance(b.sourceKva!, b.sourceImpedancePct!, project.voltageV, b.sourceXr ?? DEFAULT_TRANSFORMER_XR);
+        const zt = transformerZ(b.sourceKva!, b.sourceImpedancePct!, project.voltageV, b.sourceXr, b.sourcePkKw, 'min');
         const z = c(zt.r, zt.x);
         p = { R: sub(e0.R, mul(z, i.R)), Y: sub(e0.Y, mul(z, i.Y)), B: sub(e0.B, mul(z, i.B)) };
         n = c(0);

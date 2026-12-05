@@ -195,7 +195,7 @@ const BUILD: { file: string; note: string; make: () => Project }[] = [
   { file: '05-rmu-one-transformer.lvds', make: s05, note: 'An 11 kV RMU feeding one transformer and its main board.' },
   { file: '06-rmu-two-transformers.lvds', make: s06, note: 'An RMU feeding two transformers, two main boards joined by the bus coupler BC-1 (normally open).' },
   { file: '07-ring-two-substations.lvds', make: s07, note: 'An 11 kV ring: a grid source, two substations with an RMU and a transformer each.' },
-  { file: '08-generator-and-solar.lvds', make: s08, note: 'Two first boards on LV sources: a 250 kVA generator (2.43 kA calculated) and a 100 kVA solar inverter source (0.17 kA). Earth-fault disconnection on the generator board is not verified until a minimum fault level is typed; the solar board has two small circuits because its fault current is low.' }
+  { file: '08-generator-and-solar.lvds', make: s08, note: 'Two first boards on LV sources: a 250 kVA generator (2.53 kA calculated) and a 100 kVA solar inverter source (0.17 kA). Earth-fault disconnection on the generator board is not verified until a minimum fault level is typed; the solar board has two small circuits because its fault current is low.' }
 ];
 
 /** Every generated id and uid replaced by a value counted in order, the project's own ids fixed, so the file is the same every time. */

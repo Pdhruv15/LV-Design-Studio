@@ -33,7 +33,7 @@ export function minImpedanceToBoard(project: Project, boardId: string, seen = ne
 
 function pathOf(project: Project, board: Board, seen: Set<string>): { z: Impedance; missing?: string } {
   if (!board.upstreamId) {
-    if (board.sourceKva && board.sourceImpedancePct) return { z: mainSourceImpedance(project, board, gridImpedanceMin) };
+    if (board.sourceKva && board.sourceImpedancePct) return { z: mainSourceImpedance(project, board, gridImpedanceMin, 'min') };
     const level = supplySourceLevel(project, board);
     if (level.basis === 'assumed') return { z: { r: 0, x: 0 }, missing: `no source data at ${board.id}` };
     // A typed minimum level: the impedance that gives exactly that current at the supply point at c min.
@@ -46,7 +46,7 @@ function pathOf(project: Project, board: Board, seen: Set<string>): { z: Impedan
   if (up.missing) return up;
   const incomer = feedersOn(project, board.upstreamId).find((f) => f.feedsBoardId === board.id);
   if (!incomer) return { z: up.z, missing: `no incomer feeder from ${board.upstreamId} to ${board.id}` };
-  const tx = inlineTxImpedance(project, incomer, board.id); // an in-line transformer: referred upstream + its impedance + the cable, all at this board's voltage
+  const tx = inlineTxImpedance(project, incomer, board.id, 'min'); // an in-line transformer: referred upstream + its impedance + the cable, all at this board's voltage
   const upZ = referredZ(project, up.z, board.upstreamId, board.id);
   return { z: add(tx ? add(upZ, tx) : upZ, minCableImpedance(project, incomer)) };
 }

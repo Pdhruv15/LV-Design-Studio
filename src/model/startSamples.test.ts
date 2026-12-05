@@ -86,14 +86,14 @@ describe('start-level sample projects', () => {
     expect(kA(p(6), 'MDB-2')).toBe(29.22);
     expect(kA(p(7), 'MDB-1')).toBe(29.22);
     expect(kA(p(7), 'MDB-2')).toBe(29.22);
-    // 08: generator 250 kVA, X″d 15 %, X/R 10: |Z| = X″d × U² ÷ S = 0.15 × 415² ÷ 250 000 = 0.1033 Ω, Ik = c·U ÷ (√3·|Z|) = 1.05 × 415 ÷ (√3 × 0.1033) = 2.43 kA.
+    // 08: generator 250 kVA, X″d 15 %, X/R 10: |Z| = X″d × U² ÷ S = 0.15 × 415² ÷ 250 000 = 0.1033 Ω, × KG 0.9633 (1.05 ÷ (1 + 0.15 × 0.6)) = 0.0995 Ω, Ik = c·U ÷ (√3·|Z|) = 1.05 × 415 ÷ (√3 × 0.0995) = 2.53 kA.
     //     Inverter source: 1.2 × rated current of 100 kVA at 415 V = 1.2 × 139.1 A = 0.17 kA.
     const [gen, pv] = p(8).boards.filter((b) => !b.upstreamId);
     expect(supplySourceLevel(p(8), gen).basis).toBe('calculated');
-    expect(Number(supplySourceLevel(p(8), gen).ka.toFixed(2))).toBe(2.43);
+    expect(Number(supplySourceLevel(p(8), gen).ka.toFixed(2))).toBe(2.53);
     expect(supplySourceLevel(p(8), pv).basis).toBe('calculated');
     expect(Number(supplySourceLevel(p(8), pv).ka.toFixed(2))).toBe(0.17);
-    expect(kA(p(8), gen.id)).toBe(2.43);
+    expect(kA(p(8), gen.id)).toBe(2.53);
     expect(kA(p(8), pv.id)).toBe(0.17);
     // Total voltage drop (%) of one circuit, source to the end of the cable.
     expect(vd(p(1), 'DB-1-R1')).toBe(3.1);

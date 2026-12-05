@@ -33,7 +33,7 @@ export function designExport(project0: Project, o: { exportedAt: string; sha256:
       uid: b.uid!, tag: b.id, name: b.name,
       ...opt('kind', b.kind), ...opt('upstreamUid', b.upstreamId ? uidOfBoard.get(b.upstreamId) : undefined), ...opt('incomerUid', incomerOf.get(b.id)),
       ...opt('level', b.level ? `${b.level.building} / ${b.level.level}` : undefined), ...opt('location', b.location), ...opt('ratedCurrentA', boardRatedA(b)),
-      ...(b.sourceKva ? { source: { kva: b.sourceKva, ...opt('impedancePct', b.sourceImpedancePct), ...opt('xr', b.sourceXr), ...opt('vectorGroup', b.vectorGroup) } } : {}),
+      ...(b.sourceKva ? { source: { kva: b.sourceKva, ...opt('impedancePct', b.sourceImpedancePct), ...opt('xr', b.sourceXr), ...opt('pkKw', b.sourcePkKw), ...opt('vectorGroup', b.vectorGroup) } } : {}),
       results: {
         demandKw: r3(s.demandKw), demandKva: r3(s.demandKva), powerFactor: r3(s.powerFactor), currentA: r3(s.currentA),
         ...opt('loadingPct', s.loadingPct === undefined ? undefined : r3(s.loadingPct)), faultKa: r3(s.faultKA), voltagePct: r3(s.voltagePct)
