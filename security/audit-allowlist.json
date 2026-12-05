@@ -6,7 +6,7 @@
       "package": "glob",
       "scope": "prod",
       "reason": "Only glob 7.2.3 is present, via exceljs (archiver, archiver-utils; unzipper, fstream, rimraf 2) and electron-builder's @electron/asar at build time. The flaw needs an absolute `ignore` pattern with braces in root/cwd. No caller passes an `ignore` option: rimraf calls glob with its own fixed options, and exceljs writes zip entries from memory without archiver's glob(). No user input reaches a glob pattern. The fixed glob (above 14.0.5) is a major version with a different API, and no compatible exceljs or rimraf release exists in range.",
-      "expires": "2027-03-05"
+      "expires": "2027-01-17"
     }
   ]
 }
