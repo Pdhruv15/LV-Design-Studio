@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.371', date: '2026-12-05',
+    items: [
+      { title: 'DXF equipment tags written up', text: 'contracts/lvds-dxf-tags.md describes the LVDS tags in DXF and DWG files (board, circuit, cable route, tray, board position), so other CAD and BIM programs can read them or write cable routes the app measures.' }
+    ]
+  },
+  {
     version: '2.368', date: '2026-12-05',
     items: [
       { title: 'Transformer load loss Pk', text: 'A Pk (kW) field on a transformer, main or in-line, gives its resistance per IEC 60909-0, at 20 °C for maximum fault currents and 75 °C for minimum. Leave it blank to keep the X/R.' }
