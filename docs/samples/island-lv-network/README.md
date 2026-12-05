@@ -76,7 +76,7 @@ Each cause is marked as method, missing element, or units/input.
    - The hand calculation's maximum case uses R20: 1.45 mΩ.
    - Effect: −0.2 % on Ik″. The peak factor κ is lower (1.68 against 1.71 at F1), so ip is −4.3 % at F1.
    - TU1 in the sketch is the same: −0.05 %.
-3. **Generator KG and ra: done in v2.366.**
+3. **Generator KG and ra: done in v2.367.**
    - The maximum case applies KG = c max ÷ (1 + x″d sin φ) = 0.963 (cos φ 0.8) to the generator's sub-transient impedance, and a new Ra (%) field takes the armature resistance. The sample's ra 0.01 p.u. (1 %) is entered as given on G1 (and G2) in the sketch and on the generator board; the X/R of 15 is no longer typed.
    - Effect: F0 is 31.40 kA, as expected (was 30.31, −3.5 %). In the sketch, F1 is 11.92 kA against 11.91 (was −1.2 %).
 4. **Busduct W0: missing element.** It is left out of the sketch. Effect: +0.35 % at F1.
@@ -127,7 +127,7 @@ These are listed rather than skipped:
   - 11 kV bus fault point F0A with its own minimum value.
 - **Two generator sets in parallel at MV:** only as a doubled source fault level in the board study. The sketch can draw them.
 - **An island with generators only in the sketch:**
-  - Since v2.366 a sketch generator can carry its own voltage (kV), which gives its bus a voltage when no grid source reaches it. The comparison no longer adds a 1 VA reference source. A generator without a voltage still gives "Bus GEN has no voltage: it is not connected to a source."
+  - Since v2.367 a sketch generator can carry its own voltage (kV), which gives its bus a voltage when no grid source reaches it. The comparison no longer adds a 1 VA reference source. A generator without a voltage still gives "Bus GEN has no voltage: it is not connected to a source."
 - **Fields the app has no place for:**
   - Transformer load loss Pk, and R20 for the maximum case.
   - Q1 ACB settings (Isd 4800 A, Ii off), Icu and Icm.
