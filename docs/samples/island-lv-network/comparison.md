@@ -11,8 +11,8 @@ Expected = `sample_project.json` (`expectedResults`). App = the app's own calcul
 | T1 X | 9.437 | 9.437 | 0.0 | OK |
 | Source at F0A, R (grid source = G1 + W0 + TU1 equivalent) | 0.933 | 0.978 | 4.8 | differs |
 | Source at F0A, X | 10.786 | 11.301 | 4.8 | differs |
-| G1 R max (stand-alone generator board) | 0.514 | 0.796 | 54.9 | differs |
-| G1 X max (stand-alone generator board) | 7.706 | 7.960 | 3.3 | differs |
+| G1 R max (stand-alone generator board) | 0.514 | 0.514 | 0.0 | OK |
+| G1 X max (stand-alone generator board) | 7.706 | 7.706 | 0.0 | OK |
 | C2 R20 | 2.790 | 2.790 | 0.0 | OK |
 | C2 X | 2.960 | 2.960 | 0.0 | OK |
 | C3 R20 | 1.984 | 1.984 | 0.0 | OK |
@@ -103,14 +103,14 @@ F1 to F4D: scenario A on the busbar of each board (`impedanceToBoard`, `faultCur
 | F4D sum X min | 36.876 | 37.919 | 2.8 | differs |
 | F4D Ik min | 2.844 | 2.800 | -1.5 | differs |
 | F4D Ik'' max, scenario B | 4.157 | 4.128 | -0.7 | differs |
-| F0 (stand-alone generator board, not connected) sum R max | 0.514 | 0.796 | 54.9 | differs |
-| F0 sum X max | 7.706 | 7.960 | 3.3 | differs |
-| F0 Ik'' max | 31.396 | 30.311 | -3.5 | differs |
-| F0 kappa | 1.822 | 1.746 | -4.2 | differs |
-| F0 ip | 80.914 | 74.844 | -7.5 | differs |
-| F0 sum R min (sustained 3 x rated, c min) | 0.533 | 1.769 | 231.7 | differs |
-| F0 sum X min | 17.778 | 17.690 | -0.5 | OK |
-| F0 Ik min | 12.335 | 12.341 | 0.0 | OK |
+| F0 (stand-alone generator board, not connected) sum R max | 0.514 | 0.514 | 0.0 | OK |
+| F0 sum X max | 7.706 | 7.706 | 0.0 | OK |
+| F0 Ik'' max | 31.396 | 31.396 | 0.0 | OK |
+| F0 kappa | 1.822 | 1.822 | 0.0 | OK |
+| F0 ip | 80.914 | 80.914 | 0.0 | OK |
+| F0 sum R min (sustained 3 x rated, c min) | 0.533 | 0.533 | 0.0 | OK |
+| F0 sum X min | 17.778 | 17.778 | 0.0 | OK |
+| F0 Ik min | 12.335 | 12.335 | 0.0 | OK |
 | F0A (grid source, input equivalent) sum R max | 0.933 | 0.978 | 4.8 | differs |
 | F0A sum X max | 10.786 | 11.301 | 4.8 | differs |
 | F0A Ik'' max (c 1.05) | 22.397 | 21.378 | -4.5 | differs |
@@ -326,54 +326,54 @@ The per-unit table of the short circuit report, as printed for the marks F1 to F
 
 ### h. The same network in the short circuit sketch solver (`solveSketch`, no screen yet)
 
-The same network entered in the short circuit sketch (no screen yet): buses GEN, HV11, T1HV and the seven boards; generator G1 (3000 kVA, X″d 15 %, X′d 25 %, sustained 3 x rated, X/R 15), TU1 (3150 kVA, 6 %, X/R from 6 % and 28 kW), C1, T1 and the cables C2 to C4D with the rows of the sample; scenario B adds G2 with its own TU2. The sketch has no busduct, so W0 is left out. The sketch takes bus voltages only from sources: without a source it returns 10 warnings, the first being "Bus GEN has no voltage: it is not connected to a source.". One source on HV11 (11 kV, 1 VA fault level) is therefore added as a voltage reference only; its impedance is about 10^7 times that of the generator, so it contributes nothing. F0A is compared in actual 11 kV current (expected x 0.4 / 11); the solver uses c 1.1 (maximum) and 1.0 (minimum) at MV where the hand calculation uses 1.05 and 0.95. No F5: the sketch is three-phase only. Ik min is the generator sustained current (3 x rated) with c min.
+The same network entered in the short circuit sketch (no screen yet): buses GEN, HV11, T1HV and the seven boards; generator G1 (3000 kVA, X″d 15 %, X′d 25 %, sustained 3 x rated, ra 1 %, 0.4 kV), TU1 (3150 kVA, 6 %, X/R from 6 % and 28 kW), C1, T1 and the cables C2 to C4D with the rows of the sample; scenario B adds G2 with its own TU2. The sketch has no busduct, so W0 is left out. The sketch takes the bus voltages from its sources and generators: G1 (and G2) carry their own 0.4 kV, which gives every bus its voltage, so no grid source is added. The maximum case applies the IEC 60909-0 correction KG to the generators (c 1.05 ÷ (1 + 0.15 x 0.6) = 0.963). F0A is compared in actual 11 kV current (expected x 0.4 / 11); the solver uses c 1.1 (maximum) and 1.0 (minimum) at MV where the hand calculation uses 1.05 and 0.95. No F5: the sketch is three-phase only. Ik min is the generator sustained current (3 x rated) with c min.
 
 | Item | Expected | App | Diff % | Result |
 |---|---:|---:|---:|---|
-| F0 Ik'' max, scenario A | 31.396 | 30.311 | -3.5 | differs |
+| F0 Ik'' max, scenario A | 31.396 | 31.396 | 0.0 | OK |
 | F0 kappa | 1.822 | 1.822 | 0.0 | OK |
-| F0 ip | 80.914 | 78.117 | -3.5 | differs |
-| F0 Ik min | 12.335 | 12.341 | 0.0 | OK |
-| F0 Ik'' max, scenario B | 31.396 | 47.522 | 51.4 | differs |
-| F0A Ik'' max (11 kV), scenario A | 0.814 | 0.837 | 2.7 | differs |
-| F0A kappa | 1.776 | 1.769 | -0.4 | OK |
-| F0A ip (11 kV) | 2.046 | 2.094 | 2.4 | differs |
+| F0 ip | 80.914 | 80.914 | 0.0 | OK |
+| F0 Ik min | 12.335 | 12.335 | 0.0 | OK |
+| F0 Ik'' max, scenario B | 31.396 | 48.951 | 55.9 | differs |
+| F0A Ik'' max (11 kV), scenario A | 0.814 | 0.858 | 5.4 | differs |
+| F0A kappa | 1.776 | 1.768 | -0.4 | OK |
+| F0A ip (11 kV) | 2.046 | 2.146 | 4.9 | differs |
 | F0A Ik min (11 kV) | 0.382 | 0.403 | 5.6 | differs |
-| F0A Ik'' max (11 kV), scenario B | 1.629 | 1.673 | 2.7 | differs |
-| F1 Ik'' max, scenario A | 11.908 | 11.761 | -1.2 | differs |
-| F1 kappa | 1.708 | 1.675 | -2.0 | differs |
-| F1 ip | 28.769 | 27.860 | -3.2 | differs |
-| F1 Ik min | 7.210 | 7.221 | 0.2 | OK |
-| F1 Ik'' max, scenario B | 16.215 | 16.053 | -1.0 | differs |
-| F2 Ik'' max, scenario A | 10.208 | 10.087 | -1.2 | differs |
-| F2 kappa | 1.522 | 1.502 | -1.3 | differs |
-| F2 ip | 21.972 | 21.425 | -2.5 | differs |
-| F2 Ik min | 6.482 | 6.481 | 0.0 | OK |
-| F2 Ik'' max, scenario B | 13.177 | 13.042 | -1.0 | differs |
-| F3 Ik'' max, scenario A | 9.513 | 9.401 | -1.2 | differs |
-| F3 kappa | 1.428 | 1.413 | -1.0 | differs |
-| F3 ip | 19.206 | 18.784 | -2.2 | differs |
-| F3 Ik min | 6.157 | 6.151 | -0.1 | OK |
-| F3 Ik'' max, scenario B | 11.998 | 11.873 | -1.0 | differs |
-| F4A Ik'' max, scenario A | 5.242 | 5.195 | -0.9 | differs |
-| F4A kappa | 1.032 | 1.032 | 0.0 | OK |
-| F4A ip | 7.649 | 7.580 | -0.9 | differs |
-| F4A Ik min | 3.686 | 3.663 | -0.6 | differs |
-| F4A Ik'' max, scenario B | 5.633 | 5.588 | -0.8 | differs |
-| F4B Ik'' max, scenario A | 6.877 | 6.799 | -1.1 | differs |
-| F4B kappa | 1.073 | 1.073 | -0.1 | OK |
-| F4B ip | 10.441 | 10.313 | -1.2 | differs |
-| F4B Ik min | 4.707 | 4.679 | -0.6 | differs |
-| F4B Ik'' max, scenario B | 7.760 | 7.679 | -1.0 | differs |
-| F4C Ik'' max, scenario A | 7.997 | 7.898 | -1.2 | differs |
-| F4C kappa | 1.144 | 1.141 | -0.3 | OK |
-| F4C ip | 12.934 | 12.739 | -1.5 | differs |
-| F4C Ik min | 5.355 | 5.329 | -0.5 | OK |
-| F4C Ik'' max, scenario B | 9.414 | 9.305 | -1.2 | differs |
-| F4D Ik'' max, scenario A | 3.979 | 3.952 | -0.7 | differs |
+| F0A Ik'' max (11 kV), scenario B | 1.629 | 1.716 | 5.4 | differs |
+| F1 Ik'' max, scenario A | 11.908 | 11.921 | 0.1 | OK |
+| F1 kappa | 1.708 | 1.673 | -2.1 | differs |
+| F1 ip | 28.769 | 28.207 | -2.0 | differs |
+| F1 Ik min | 7.210 | 7.228 | 0.2 | OK |
+| F1 Ik'' max, scenario B | 16.215 | 16.201 | -0.1 | OK |
+| F2 Ik'' max, scenario A | 10.208 | 10.203 | -0.1 | OK |
+| F2 kappa | 1.522 | 1.499 | -1.5 | differs |
+| F2 ip | 21.972 | 21.629 | -1.6 | differs |
+| F2 Ik min | 6.482 | 6.498 | 0.2 | OK |
+| F2 Ik'' max, scenario B | 13.177 | 13.137 | -0.3 | OK |
+| F3 Ik'' max, scenario A | 9.513 | 9.500 | -0.1 | OK |
+| F3 kappa | 1.428 | 1.410 | -1.3 | differs |
+| F3 ip | 19.206 | 18.939 | -1.4 | differs |
+| F3 Ik min | 6.157 | 6.173 | 0.3 | OK |
+| F3 Ik'' max, scenario B | 11.998 | 11.951 | -0.4 | OK |
+| F4A Ik'' max, scenario A | 5.242 | 5.214 | -0.5 | differs |
+| F4A kappa | 1.032 | 1.031 | -0.1 | OK |
+| F4A ip | 7.649 | 7.604 | -0.6 | differs |
+| F4A Ik min | 3.686 | 3.694 | 0.2 | OK |
+| F4A Ik'' max, scenario B | 5.633 | 5.597 | -0.6 | differs |
+| F4B Ik'' max, scenario A | 6.877 | 6.839 | -0.5 | differs |
+| F4B kappa | 1.073 | 1.071 | -0.2 | OK |
+| F4B ip | 10.441 | 10.359 | -0.8 | differs |
+| F4B Ik min | 4.707 | 4.719 | 0.3 | OK |
+| F4B Ik'' max, scenario B | 7.760 | 7.702 | -0.7 | differs |
+| F4C Ik'' max, scenario A | 7.997 | 7.959 | -0.5 | OK |
+| F4C kappa | 1.144 | 1.138 | -0.5 | OK |
+| F4C ip | 12.934 | 12.809 | -1.0 | differs |
+| F4C Ik min | 5.355 | 5.369 | 0.3 | OK |
+| F4C Ik'' max, scenario B | 9.414 | 9.345 | -0.7 | differs |
+| F4D Ik'' max, scenario A | 3.979 | 3.960 | -0.5 | OK |
 | F4D kappa | 1.022 | 1.022 | 0.0 | OK |
-| F4D ip | 5.751 | 5.712 | -0.7 | differs |
-| F4D Ik min | 2.844 | 2.828 | -0.6 | differs |
-| F4D Ik'' max, scenario B | 4.157 | 4.131 | -0.6 | differs |
-| F1 sum R max (mOhm at 400 V) | 2.381 | 2.744 | 15.3 | differs |
-| F1 sum X max (mOhm at 400 V) | 20.224 | 20.434 | 1.0 | differs |
+| F4D ip | 5.751 | 5.724 | -0.5 | OK |
+| F4D Ik min | 2.844 | 2.848 | 0.2 | OK |
+| F4D Ik'' max, scenario B | 4.157 | 4.136 | -0.5 | differs |
+| F1 sum R max (mOhm at 400 V) | 2.381 | 2.726 | 14.5 | differs |
+| F1 sum X max (mOhm at 400 V) | 20.224 | 20.158 | -0.3 | OK |

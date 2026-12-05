@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cableImpedance, evaluateFeeder, faultCurrentKA, impedanceToBoard, localSources, parallelZ, transformerImpedance, type Impedance } from './electrical';
+import { cableImpedance, evaluateFeeder, faultCurrentKA, generatorMaxZ, impedanceToBoard, localSources, parallelZ, transformerImpedance, type Impedance } from './electrical';
 import { earthLoopToBoard } from './earthing';
 import { puElements, puFaultAt } from './perUnit';
 import type { Board, Feeder, Project } from '../types';
@@ -18,7 +18,7 @@ const project = (feeders: Feeder[], over: Partial<Project> = {}, b: Board[] = bo
   ({ name: 'T', voltageV: V, frequencyHz: 50, ambientC: 40, vdLimitPct: 4, updatedAt: '', boards: b, feeders, ...over });
 
 const ZT = transformerImpedance(1000, 5, V);
-const ZG = transformerImpedance(800, 15, V, 10);
+const ZG = generatorMaxZ(800, 15, V, 10); // KG 0.9633 on X″d 15 %
 const cab = (f: Feeder) => cableImpedance(f.cableCsaMm2, f.lengthM, 1);
 const toMcc = way('W1', 'MCC'), toDb2 = way('W2', 'DB2', 60);
 const zMotor = (f: Feeder): Impedance => {
@@ -36,7 +36,7 @@ describe('X″d of a standby set in parallel', () => {
     expect(at({ kva: 800, parallel: true, xdPct: 20 })).toBeLessThan(base);
     expect(at({ kva: 800, parallel: true, xdPct: 10 })).toBeGreaterThan(base);
     const p = project([toMcc, toDb2], {}, boards({ MDB: { standby: { kva: 800, parallel: true, xdPct: 20 } } }));
-    expect(ka(impedanceToBoard(p, 'MDB'))).toBeCloseTo(ka(parallelZ([ZT, transformerImpedance(800, 20, V, 10)])), 9);
+    expect(ka(impedanceToBoard(p, 'MDB'))).toBeCloseTo(ka(parallelZ([ZT, generatorMaxZ(800, 20, V, 10)])), 9);
   });
   it('X′d is stored and does not change the maximum fault level', () => {
     expect(at({ kva: 800, parallel: true, xdTransientPct: 30 })).toBe(at({ kva: 800, parallel: true }));
@@ -50,9 +50,9 @@ describe('a generator in parallel with the supply', () => {
     expect(ka(impedanceToBoard(p, 'MDB'))).toBeCloseTo(ka(ZT), 9); // 29.2 kA
     expect(ka(ZT)).toBeCloseTo(29.22, 2);
   });
-  it('on the main board: transformer and generator in parallel, 29.2 kA and 7.8 kA give 36.9 kA', () => {
+  it('on the main board: transformer and generator in parallel, 29.2 kA and 8.1 kA give 37.3 kA', () => {
     const p = project([toMcc, toDb2], {}, boards({ MDB: { standby: { kva: 800, parallel: true } } }));
-    expect(ka(ZG)).toBeCloseTo(7.79, 2);
+    expect(ka(ZG)).toBeCloseTo(8.09, 2); // 7.79 kA ÷ KG 0.9633
     expect(ka(impedanceToBoard(p, 'MDB'))).toBeCloseTo(ka(parallelZ([ZT, ZG])), 9);
     expect(ka(impedanceToBoard(p, 'MDB'))).toBeGreaterThan(36.5);
     expect(ka(impedanceToBoard(p, 'MDB'))).toBeLessThan(ka(ZT) + ka(ZG) + 1e-9);

@@ -15,7 +15,8 @@ describe('generator scenario', () => {
     expect([...s.energized].sort()).toEqual(['DB-GF1', 'SMDB-GF']);
     expect(s.project.boards.map((b) => b.id).sort()).toEqual(['DB-GF1', 'SMDB-GF']);
     const src = s.project.boards.find((b) => b.id === 'SMDB-GF')!;
-    expect(src).toMatchObject({ upstreamId: undefined, sourceKva: 250, sourceImpedancePct: 15 });
+    expect(src).toMatchObject({ upstreamId: undefined, sourceKva: 250, sourceXr: 10 });
+    expect(src.sourceImpedancePct).toBeCloseTo(15 * (1.05 / 1.09), 6); // X″d 15 % with KG = 1.05 ÷ (1 + 0.15 × 0.6)
     expect(s.project.feeders.every((f) => ['SMDB-GF', 'DB-GF1'].includes(f.boardId))).toBe(true);
     expect(s.project.feeders.some((f) => f.id === 'INC-GF')).toBe(false); // the MDB feeder is off
     expect(evaluateProject(s.project).length).toBe(s.project.feeders.length);
@@ -26,7 +27,7 @@ describe('generator scenario', () => {
     const s = generatorScenario(withGen('SMDB-GF', 250));
     const onGen = faultCurrentKA(impedanceToBoard(s.project, 'SMDB-GF'), 415);
     expect(onGen).toBeLessThan(normal / 4);
-    expect(onGen).toBeCloseTo((1.05 * 250) / (Math.sqrt(3) * 0.415) / 0.15 / 1000, 1); // ≈ c max · In / X″d
+    expect(onGen).toBeCloseTo((1.05 * 250) / (Math.sqrt(3) * 0.415) / 0.15 / (1.05 / 1.09) / 1000, 1); // ≈ c max · In / (KG · X″d)
   });
 
   it('reports generator loading and the largest motor start dip', () => {

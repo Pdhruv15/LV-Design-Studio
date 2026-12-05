@@ -303,6 +303,46 @@ export function transformerImpedance(sourceKva: number, impedancePct: number, vo
   return { r, x: r * xr };
 }
 
+/** Rated power factor of a generator set (cos φrG), for the IEC 60909-0 correction factor KG. */
+export const GENERATOR_RATED_PF = 0.8;
+
+/** IEC 60909-0 eq. 18: KG = c max ÷ (1 + x″d · sin φrG), with Un = UrG. c max is the voltage factor of the
+ * network the set is on (C_MAX up to 1 kV, C_MV above). It multiplies R and X of the sub-transient impedance
+ * in the maximum fault case only. */
+export function generatorKg(xdPct: number, voltageV: number): number {
+  const sinPhi = Math.sqrt(1 - GENERATOR_RATED_PF * GENERATOR_RATED_PF);
+  return (voltageV > 1000 ? C_MV : C_MAX) / (1 + (xdPct / 100) * sinPhi);
+}
+
+/** Sub-transient impedance of a generator for the maximum fault current, KG applied. With the armature
+ * resistance ra (%) typed, R = ra · Zb and X = x″d · Zb; otherwise |Z| = x″d · Zb split by the X/R. */
+export function generatorMaxZ(kva: number, xdPct: number, voltageV: number, xr: number, raPct?: number): Impedance {
+  const kg = generatorKg(xdPct, voltageV);
+  if (raPct !== undefined && raPct > 0) {
+    const zb = (voltageV * voltageV) / (kva * 1000);
+    return { r: kg * (raPct / 100) * zb, x: kg * (xdPct / 100) * zb };
+  }
+  const z = transformerImpedance(kva, xdPct, voltageV, xr);
+  return { r: kg * z.r, x: kg * z.x };
+}
+
+/** Impedance of a generator for the minimum fault current (no KG): reactance X = x′d · Zb, or Zb ÷ k for a
+ * sustained multiple k. With ra (%) typed, R = ra · Zb; otherwise |Z| is split by the X/R. */
+export function generatorMinZ(kva: number, voltageV: number, xr: number, xPct: number, raPct?: number, sustainedMultiple?: number): Impedance {
+  const zb = (voltageV * voltageV) / (kva * 1000);
+  const zAbs = sustainedMultiple ? zb / sustainedMultiple : zb * (xPct / 100);
+  if (raPct !== undefined && raPct > 0) return { r: (raPct / 100) * zb, x: zAbs };
+  const r = zAbs / Math.sqrt(1 + xr * xr);
+  return { r, x: r * xr };
+}
+
+/** The standby set's own sub-transient impedance for the maximum fault current (KG applied), or undefined without a set. */
+export function standbyMaxZ(b: Pick<Board, 'standby'>, voltageV: number): Impedance | undefined {
+  const sb = b.standby;
+  if (!sb || !positiveNum(sb.kva)) return undefined;
+  return generatorMaxZ(sb.kva, standbyXdPct(b), voltageV, GENERATOR_XR, positiveNum(sb.raPct) ? sb.raPct : undefined);
+}
+
 /** Source impedance of a supply with a stated fault level (an authority supply, or a neighbouring
  * building's main board): |Z| = c · U ÷ (√3 · Ik″), split with the default transformer X/R. */
 export function supplyImpedance(faultKa: number, voltageV: number, xr = DEFAULT_TRANSFORMER_XR): Impedance {
@@ -424,7 +464,10 @@ export function supplySourceLevel(project: Pick<Project, 'voltageV'> & Partial<P
     const machine = kind === 'generator' || (kind === 'wind' && !positiveNum(s.faultMultiple));
     if (machine) {
       const xd = positiveNum(s.xdPct) ? s.xdPct : GENERATOR_XD_SUBTRANSIENT_PCT;
-      const z = transformerImpedance(s.ratedKva, xd, v, supplyXr(board) ?? GENERATOR_XR);
+      const xr = supplyXr(board) ?? GENERATOR_XR;
+      const ra = positiveNum(s.raPct) ? s.raPct : undefined;
+      // KG is the IEC 60909-0 correction of a synchronous generator: a wind turbine on its X″d stays without it.
+      const z = kind === 'generator' ? generatorMaxZ(s.ratedKva, xd, v, xr, ra) : generatorMinZ(s.ratedKva, v, xr, xd, ra);
       return { basis: 'calculated', ka: faultCurrentKA(z, v), z, text: `${kva} · X″d ${n2(xd)} %` };
     }
     if (kind === 'pv' || kind === 'battery' || kind === 'wind') {
@@ -452,14 +495,13 @@ export function generatorMinSource(project: Pick<Project, 'voltageV'> & Partial<
   if (supplyFaultKa(board) || !lvSupplied(board) || !s || s.fedBy === 'board' || !positiveNum(s.ratedKva)) return undefined;
   if (!(s.kind === 'generator' || (s.kind === 'wind' && !positiveNum(s.faultMultiple)))) return undefined;
   const v = boardVoltageV(project, board.id), xr = supplyXr(board) ?? GENERATOR_XR;
+  const ra = positiveNum(s.raPct) ? s.raPct : undefined;
   if (positiveNum(s.sustainedMultiple)) {
-    const iRated = (s.ratedKva * 1000) / (SQRT3 * v);
-    const r = v / (SQRT3 * s.sustainedMultiple * iRated) / Math.sqrt(1 + xr * xr);
-    return { z: { r, x: r * xr }, text: `sustained fault current ${n2(s.sustainedMultiple)} × rated`, assumed: false };
+    return { z: generatorMinZ(s.ratedKva, v, xr, 0, ra, s.sustainedMultiple), text: `sustained fault current ${n2(s.sustainedMultiple)} × rated`, assumed: false };
   }
   const typed = positiveNum(s.xdTransientPct);
   const xd = typed ? s.xdTransientPct! : GENERATOR_XD_TRANSIENT_DEFAULT_PCT;
-  return { z: transformerImpedance(s.ratedKva, xd, v, xr), text: `transient reactance X′d ${n2(xd)} %`, assumed: !typed };
+  return { z: generatorMinZ(s.ratedKva, v, xr, xd, ra), text: `transient reactance X′d ${n2(xd)} %`, assumed: !typed };
 }
 
 /** The source impedance of a board's standby set running alone, for its minimum fault current: X′d (typed in
@@ -470,7 +512,7 @@ export function standbyMinSource(project: Pick<Project, 'voltageV'> & Partial<Pi
   if (!sb || !positiveNum(sb.kva)) return undefined;
   const typed = positiveNum(sb.xdTransientPct);
   const xd = typed ? sb.xdTransientPct! : GENERATOR_XD_TRANSIENT_DEFAULT_PCT;
-  return { z: transformerImpedance(sb.kva, xd, boardVoltageV(project, board.id), GENERATOR_XR), text: `standby set ${n2(sb.kva)} kVA, transient reactance X′d ${n2(xd)} %`, assumed: !typed };
+  return { z: generatorMinZ(sb.kva, boardVoltageV(project, board.id), GENERATOR_XR, xd, positiveNum(sb.raPct) ? sb.raPct : undefined), text: `standby set ${n2(sb.kva)} kVA, transient reactance X′d ${n2(xd)} %`, assumed: !typed };
 }
 
 /** The level's number as printed: two decimals below 1 kA (an inverter source gives a small level), else one. */
@@ -535,7 +577,7 @@ export function localSources(project: Project, board: Board): LocalSource[] {
   const v = boardVoltageV(project, board.id), out: LocalSource[] = [];
   const sb = board.standby;
   if (sb?.parallel && positiveNum(sb.kva)) {
-    out.push({ kind: 'generator', label: `Generator at ${board.id}, in parallel`, kva: sb.kva, z: transformerImpedance(sb.kva, standbyXdPct(board), v, GENERATOR_XR) });
+    out.push({ kind: 'generator', label: `Generator at ${board.id}, in parallel`, kva: sb.kva, z: standbyMaxZ(board, v)! });
   }
   if (project.motorContribution) {
     for (const f of feedersOn(project, board.id)) {

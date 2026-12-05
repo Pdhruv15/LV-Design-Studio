@@ -44,8 +44,9 @@ const ibase = (kv: number): number => SB / (SQ3 * kv);
 const zq = split((1.1 * SB) / 500, 10);
 // TX-1 1000 kVA, 5 %, X/R 5: 5 % x 100 / 1 MVA = 5.0 -> 0.9806 + j4.9029
 const zt1 = split(0.05 * SB / 1, 5);
-// GEN-1 800 kVA, X"d 15 %, X/R 10: 15 % x 100 / 0.8 MVA = 18.75 -> 1.8657 + j18.6569
-const zg = split(0.15 * SB / 0.8, 10);
+// GEN-1 800 kVA, X"d 15 %, X/R 10: 15 % x 100 / 0.8 MVA = 18.75 -> 1.8657 + j18.6569, times KG = 1.05 / (1 + 0.15 x 0.6) = 0.96330 (IEC 60909-0 eq. 18)
+const KG = C_MAX / (1 + 0.15 * 0.6);
+const zg = ((z: Z): Z => ({ r: z.r * KG, x: z.x * KG }))(split(0.15 * SB / 0.8, 10));
 // F2: (Zq + Zt1) in parallel with Zg
 const zSupply = add(zq, zt1), zF2 = par(zSupply, zg);
 // Cable 4C 240 mm2 Cu/XLPE, 50 m, from the app's cable table (R at 20 C, X per km); base Z at 0.415 kV = 0.415^2 / 100 = 1.72225 mOhm
@@ -68,17 +69,17 @@ describe('the reference drawing, F1 to F4 against a hand calculation', () => {
     expect(voltageLevelsV(sample).sort((a, b) => a - b)).toEqual([208, 415, 690]);
     expect(scStudyOf(sample).solution.warnings).toEqual([]);
   });
-  it('F1 26.24 kA, F2 35.75 kA, F3 21.76 kA, F4 3.89 kA', () => {
+  it('F1 26.24 kA, F2 36.05 kA, F3 21.87 kA, F4 3.90 kA', () => {
     // Per unit on 100 MVA (Zbase 0.415 kV = 1.72225 mOhm, Ibase 0.415 kV = 139.12 kA, Ibase 0.69 kV = 83.67 kA).
     // F1: Ik = S / (sqrt3 x 11 kV) = 500 / 19.05 = 26.24 kA (c cancels at the MV bus).
-    // F2: Zq + Zt1 = (0.0219 + j0.2189) + (0.9806 + j4.9029) = 1.0025 + j5.1218; in parallel with Zg = 1.8657 + j18.6569
-    //     gives 0.7030 + j4.0250 = 4.086 p.u.; Ik = 1.05 x 139.12 / 4.086 = 35.75 kA.
-    // F3: the cable, 0.0754 + j0.07 ohm/km x 0.05 km = 2.189 + j2.032 p.u.; Z = 2.892 + j6.057 = 6.711 p.u.; Ik = 1.05 x 139.12 / 6.711 = 21.76 kA.
-    // F4: TX-2 4 % on 250 kVA = 16.0 p.u. (X/R 5: 3.138 + j15.689); Z = 6.030 + j21.746 = 22.57 p.u.; Ik = 1.05 x 83.67 / 22.57 = 3.89 kA
+    // F2: Zq + Zt1 = (0.0219 + j0.2189) + (0.9806 + j4.9029) = 1.0025 + j5.1218; in parallel with Zg = KG x (1.8657 + j18.6569) = 1.7972 + j17.9723
+    //     gives 0.6948 + j3.9921 = 4.052 p.u.; Ik = 1.05 x 139.12 / 4.052 = 36.05 kA.
+    // F3: the cable, 0.0754 + j0.07 ohm/km x 0.05 km = 2.189 + j2.032 p.u.; Z = 2.884 + j6.024 = 6.679 p.u.; Ik = 1.05 x 139.12 / 6.679 = 21.87 kA.
+    // F4: TX-2 4 % on 250 kVA = 16.0 p.u. (X/R 5: 3.138 + j15.689); Z = 6.022 + j21.713 = 22.53 p.u.; Ik = 1.05 x 83.67 / 22.53 = 3.90 kA
     //     (the voltage ratio of the transformer is the nominal one, so per unit carries the fault across it unchanged).
     for (const id of ['F1', 'F2', 'F3', 'F4'] as const) expect(Math.abs(ik(id) / hand[id] - 1), id).toBeLessThan(0.001);
     expect(hand.F1).toBeCloseTo(26.24, 2);
-    expect(hand.F2).toBeCloseTo(35.75, 1);
+    expect(hand.F2).toBeCloseTo(36.05, 1);
     expect([ik('F1'), ik('F2'), ik('F3'), ik('F4')].map((v) => +v.toFixed(2))).toEqual([+hand.F1.toFixed(2), +hand.F2.toFixed(2), +hand.F3.toFixed(2), +hand.F4.toFixed(2)]);
   });
   it('each mark reports its voltage level and no problem', () => {

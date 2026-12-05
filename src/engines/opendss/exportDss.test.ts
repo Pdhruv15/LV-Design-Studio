@@ -171,9 +171,9 @@ describe('OpenDSS export: values given from upstream', () => {
 
 describe('OpenDSS export: a source with its rating typed', () => {
   const lv = (supply: NonNullable<Project['boards'][number]['supply']>): Project => ({ ...sampleProject, boards: [{ id: 'MDB-1', name: 'Main', supply }] });
-  it('a generator becomes a Vsource at its calculated level (250 kVA, X″d 15 %: 2.43 kA) with X/R 10', () => {
+  it('a generator becomes a Vsource at its calculated level (250 kVA, X″d 15 %: 2.53 kA, KG applied) with X/R 10', () => {
     const { script, warnings } = exportDss(lv({ kind: 'generator', ratedKva: 250 }));
-    const mva = Number((Math.sqrt(3) * 0.415 * 2.4337).toFixed(2)); // 1.05 × 347.8 A ÷ 0.15 = 2433.7 A
+    const mva = Number((Math.sqrt(3) * 0.415 * 2.5274).toFixed(2)); // 1.05 × 347.8 A ÷ 0.15 ÷ KG 0.9633 = 2527.4 A
     const line = lines(script, 'New Vsource.')[0];
     expect(line).toMatch(/x1r1=10 x0r0=10$/);
     expect(Number(/MVAsc3=([\d.]+)/.exec(line)![1])).toBeCloseTo(mva, 1);

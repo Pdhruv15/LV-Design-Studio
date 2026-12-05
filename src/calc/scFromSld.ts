@@ -114,7 +114,7 @@ function sketchOf(project: Project): Built {
       }
     }
     if (b.standby?.parallel && positive(b.standby.kva)) {
-      sketch.generators.push({ id: `G:${b.id}`, name: `Generator at ${b.id}`, busId: here, kva: b.standby.kva, xdSubPct: standbyXdPct(b), ...(positive(b.standby.xdTransientPct) ? { xdTransPct: b.standby.xdTransientPct } : {}), xr: GENERATOR_XR });
+      sketch.generators.push({ id: `G:${b.id}`, name: `Generator at ${b.id}`, busId: here, kva: b.standby.kva, xdSubPct: standbyXdPct(b), ...(positive(b.standby.xdTransientPct) ? { xdTransPct: b.standby.xdTransientPct } : {}), ...(positive(b.standby.raPct) ? { raPct: b.standby.raPct } : {}), xr: GENERATOR_XR });
     }
   }
 

@@ -86,3 +86,20 @@ describe('BoardFields: transformer voltage and tap', () => {
     expect(last.sourceTapPct).toBeUndefined();
   });
 });
+
+describe('BoardFields: standby set armature resistance', () => {
+  it('the Ra (%) input stores raPct on the standby set and clears when blank', () => {
+    const board = { id: 'MDB-1', name: 'MDB-1', standby: { kva: 800, parallel: true } } as Board;
+    function Standby() {
+      const [b, setB] = useState(board);
+      return <BoardFields board={b} section="general" groups={['incomer']} onChange={(x) => { last = x; setB(x); }} />;
+    }
+    act(() => root.render(<Standby />));
+    const ra = [...host.querySelectorAll('label')].find((l) => l.textContent?.startsWith('Ra (%)'))!.querySelector('input')!;
+    expect(ra.placeholder).toBe('from X/R');
+    type(ra, '1');
+    expect(last.standby).toEqual({ kva: 800, parallel: true, raPct: 1 });
+    type(ra, '');
+    expect(last.standby!.raPct).toBeUndefined();
+  });
+});

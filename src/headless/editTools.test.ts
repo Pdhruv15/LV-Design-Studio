@@ -356,10 +356,10 @@ describe('set_supply: the values given from upstream', () => {
     const noRating = await run('set_supply', { project: 'Lv', panel: 'MDB-1', xdPct: 15, mode: 'apply' });
     expect(noRating.warnings).toEqual(['No fault level, or the source rating: the fault levels below stay assumed (not verified).']);
     const a = await run('set_supply', { project: 'Lv', panel: 'MDB-1', ratedKva: 250, xdPct: 20, faultMultiple: 1.5, mode: 'apply' });
-    expect(a.warnings).toBeUndefined(); // 250 kVA at X″d 20 %: 1.05 × 347.8 ÷ 0.2 = 1.83 kA, calculated
+    expect(a.warnings).toBeUndefined(); // 250 kVA at X″d 20 %: 1.05 × 347.8 ÷ 0.2 ÷ KG 0.9375 = 1.95 kA, calculated
     expect(load('Lv').boards.find((b) => b.id === 'MDB-1')!.supply).toMatchObject({ kind: 'generator', ratedKva: 250, xdPct: 20, faultMultiple: 1.5 });
     const shown = (await run('get_panel', { project: 'Lv', panel: 'MDB-1' })) as { supplyFaultLevel?: { kA: number; basis: string; from: string } };
-    expect(shown.supplyFaultLevel).toEqual({ kA: 1.83, basis: 'calculated', from: '250 kVA · X″d 20 %' });
+    expect(shown.supplyFaultLevel).toEqual({ kA: 1.95, basis: 'calculated', from: '250 kVA · X″d 20 %' });
     expect(((await run('get_panel', { project: 'Lv', panel: 'MDB-1' })) as { allowedA?: number }).allowedA).toBe(347.8); // 250 000 ÷ (√3 × 415), one decimal
     await run('set_supply', { project: 'Lv', panel: 'MDB-1', ratedKva: null, mode: 'apply' });
     expect(load('Lv').boards.find((b) => b.id === 'MDB-1')!.supply!.ratedKva).toBeUndefined();
