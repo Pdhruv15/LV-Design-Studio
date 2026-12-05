@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.364', date: '2026-12-04',
+    items: [
+      { title: 'Grips on a block\'s attribute texts', text: 'Design CAD: a picked block shows a grip on each of its attribute texts; drag one to move just that text.' }
+    ]
+  },
+  {
     version: '2.363', date: '2026-12-04',
     items: [
       { title: 'Load schedule: Filter for many panels', text: 'When a tab has more panels than fit on the row, a Filter button (Floor, Fed from, Status) and a searchable "+ n more" list take over. Panels now follow number order (DB-1, DB-2 … DB-83), including the ribbon\'s previous / next.' }
