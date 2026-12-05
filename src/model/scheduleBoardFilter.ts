@@ -1,6 +1,6 @@
 import type { Board, Project } from '../types';
 import { findFloor, floorLabel } from './levels';
-import { SCHEDULE_GROUPS, type ScheduleGroup } from './scheduleGroups';
+import { SCHEDULE_GROUPS, emergencyRank, type ScheduleGroup } from './scheduleGroups';
 
 /** Screen-only helpers for the load schedule's panel row: number order, the Filter menu's choices and counts, and the
  * "+ n more" list. Nothing here is saved in the project; exports keep the supply order. */
@@ -17,11 +17,14 @@ export const EXISTING_TEXT: Record<NewExisting, string> = { new: 'New', existing
 /** Natural compare: DB-2 before DB-10, DB-1 before DB-GF1. */
 export const naturalCompare = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }) || (a < b ? -1 : a > b ? 1 : 0);
 
-/** Panels in number order. */
-export const screenOrder = (boards: Board[]): Board[] => [...boards].sort((a, b) => naturalCompare(a.id, b.id));
+/** Panels in number order; on the Emergency tab by emergency rank first (EMDB, ESMDB, EDB, MCCs), then number order. */
+export const screenOrder = (boards: Board[], project?: Project, tab?: ScheduleGroup): Board[] => {
+  const rank = project && tab === 'emg' ? (b: Board) => emergencyRank(project, b) : () => 0;
+  return [...boards].sort((a, b) => rank(a) - rank(b) || naturalCompare(a.id, b.id));
+};
 
 /** Every panel in the order of the tabs, each tab in number order (the ribbon's previous / next). */
-export const screenBoardOrder = (groups: Record<ScheduleGroup, Board[]>): Board[] => SCHEDULE_GROUPS.flatMap(({ key }) => screenOrder(groups[key]));
+export const screenBoardOrder = (groups: Record<ScheduleGroup, Board[]>, project?: Project): Board[] => SCHEDULE_GROUPS.flatMap(({ key }) => screenOrder(groups[key], project, key));
 
 export const NO_FLOOR = 'none';
 export interface BoardFacts {
@@ -32,8 +35,8 @@ export interface BoardFacts {
 }
 
 /** What each filter looks at, per panel. `incomplete` and `failing` are the ids not filled yet and the ids with a failing circuit. */
-export function boardFacts(project: Project, boards: Board[], incomplete: Set<string>, failing: Set<string>): BoardFacts[] {
-  return screenOrder(boards).map((board) => {
+export function boardFacts(project: Project, boards: Board[], incomplete: Set<string>, failing: Set<string>, tab?: ScheduleGroup): BoardFacts[] {
+  return screenOrder(boards, project, tab).map((board) => {
     const fl = findFloor(project.building, board.level);
     return {
       board,

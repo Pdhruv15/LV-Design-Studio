@@ -4,7 +4,7 @@ import { sampleProject } from '../data/sampleProject';
 import {
   allCount, boardFacts, filterBoards, filterOptions, filterValueLabel, groupByFloor, naturalCompare, screenBoardOrder, screenOrder, searchBoards
 } from './scheduleBoardFilter';
-import { scheduleBoardOrder, scheduleGroups } from './scheduleGroups';
+import { emergencyRank, scheduleBoardOrder, scheduleGroups } from './scheduleGroups';
 
 const levels = [
   { id: 'g', name: 'Ground floor', kind: 'ground' as const, heightM: 4 },
@@ -39,6 +39,30 @@ describe('number order', () => {
     const g = scheduleGroups(p);
     expect(scheduleBoardOrder(g).map((b) => b.id)).toEqual(['MDB-1', 'SMDB-GF', 'SMDB-FF', ...g.db.map((b) => b.id), 'MCC-1']);
     expect(screenBoardOrder(g).map((b) => b.id)).toEqual(['MDB-1', 'SMDB-FF', 'SMDB-GF', 'DB-0', 'DB-GF1', 'MCC-1']);
+  });
+});
+
+describe('emergency tab ranking', () => {
+  const kinds = (id: string, kind: Board['kind'], up: string) => board(id, undefined, up, { kind });
+  const emg = [
+    kinds('EDB-2', 'DB', 'ESMDB-10'), kinds('EMCC-1', 'MCC', 'EMDB-2'), kinds('ESMDB-10', 'SMDB', 'EMDB-2'), kinds('EDB-10', 'DB', 'ESMDB-2'),
+    kinds('ESMDB-2', 'SMDB', 'EMDB-2'), kinds('EMDB-2', 'EMDB', 'MDB-1'), kinds('LV-EMDB-1', 'LV-EMDB' as Board['kind'], 'MDB-1')
+  ];
+  const p: Project = { ...sampleProject, boards: [...sampleProject.boards.filter((b) => b.id === 'MDB-1'), ...emg] };
+
+  it('ranks EMDB, ESMDB, EDB, MCC, number order inside a rank, on the Emergency tab only', () => {
+    const ids2 = (l: Board[]) => l.map((b) => b.id);
+    expect(ids2(screenOrder(emg, p, 'emg'))).toEqual(['LV-EMDB-1', 'EMDB-2', 'ESMDB-2', 'ESMDB-10', 'EDB-2', 'EDB-10', 'EMCC-1']);
+    expect(ids2(screenOrder(emg, p, 'db'))).toEqual(['EDB-2', 'EDB-10', 'EMCC-1', 'EMDB-2', 'ESMDB-2', 'ESMDB-10', 'LV-EMDB-1']);
+    expect(ids2(screenOrder(emg))).toEqual(ids2(screenOrder(emg, p, 'db')));
+    expect(emergencyRank(p, emg[5])).toBeLessThan(emergencyRank(p, emg[2]));
+  });
+
+  it('uses the ranking for the facts (row buttons, list) and the ribbon order', () => {
+    expect(ids(boardFacts(p, emg, new Set(), new Set(), 'emg'))[0]).toBe('LV-EMDB-1');
+    expect(ids(boardFacts(p, emg, new Set(), new Set()))[0]).toBe('EDB-2');
+    const emgIds = screenBoardOrder(scheduleGroups(p), p).map((b) => b.id).filter((i) => emg.some((b) => b.id === i));
+    expect(emgIds).toEqual(['LV-EMDB-1', 'EMDB-2', 'ESMDB-2', 'ESMDB-10', 'EDB-2', 'EDB-10', 'EMCC-1']);
   });
 });
 
