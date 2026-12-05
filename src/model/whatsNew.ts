@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.369', date: '2026-12-05',
+    items: [
+      { title: 'Rooms and levels from IFC models', text: 'Open an .ifc model in the Inbox to bring in its spaces as rooms with their floor areas. A later revision of the same model updates the rooms by GlobalId. The headless tools can also add the model\'s storeys as levels, with floor-to-floor heights from their elevations.' }
+    ]
+  },
+  {
     version: '2.368', date: '2026-12-05',
     items: [
       { title: 'Transformer load loss Pk', text: 'A Pk (kW) field on a transformer, main or in-line, gives its resistance per IEC 60909-0, at 20 °C for maximum fault currents and 75 °C for minimum. Leave it blank to keep the X/R.' }
