@@ -31,3 +31,8 @@ export function boardVoltageV(project: { voltageV: number; boards?: Board[] }, b
 /** The voltage a feeder's cable runs at, V: the board it leaves, or, behind an in-line transformer, the board it feeds. */
 export const feederVoltageV = (project: { voltageV: number; boards?: Board[] }, f: Pick<Feeder, 'boardId' | 'feedsBoardId' | 'inlineTx'>): number =>
   boardVoltageV(project, f.inlineTx && f.feedsBoardId ? f.feedsBoardId : f.boardId);
+
+/** The factor from the cable's side to the breaker's side of a feeder, Vs / Vp: 1 unless the feeder has an in-line transformer. The cable
+ * runs at the secondary voltage Vs; the breaker sits on the board above, at Vp, so its current is the cable's current × Vs / Vp. */
+export const breakerSideRatio = (project: { voltageV: number; boards?: Board[] }, f: Pick<Feeder, 'boardId' | 'feedsBoardId' | 'inlineTx'>): number =>
+  f.inlineTx && f.feedsBoardId ? boardVoltageV(project, f.feedsBoardId) / boardVoltageV(project, f.boardId) : 1;
