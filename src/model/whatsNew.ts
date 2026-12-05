@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.365', date: '2026-12-05',
+    items: [
+      { title: 'Design CAD: Linked device tags (DTAG)', text: 'Pick devices or boards and DTAG writes a tag beside each one: its circuit, load, type, room or all of them, beside it, on a leader or in a box. Each tag remembers its device: when the circuit or room changes, the tag turns amber on screen, and DTAG U brings every tag up to date. Printed sheets show plain text. Also in the device right-click menu.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
     version: '2.361', date: '2026-12-04',
     items: [
       { title: 'Move the whole Design CAD page from a tab', text: 'Right-click a drawing tab in the main window: below Move to new window (that drawing only) is Move Design CAD to new window, which moves the whole page, as the button at the end of the tab row does.' }

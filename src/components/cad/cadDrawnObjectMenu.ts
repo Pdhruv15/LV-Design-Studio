@@ -96,7 +96,7 @@ function kindTools(s: DrawnMenuState, it: SketchItem): CtxEntry[] {
     case 'text':
       return list('Text tools', [sk('Edit text', 'edtext', undefined, 'ED', { icon: 'edtext' }), sk('Find and replace…', 'find', undefined, 'FIND', { icon: 'find' }),
         choice('Justify', 'txjust', TEXT_JUSTS, it.just ?? 'L'), choice('Text height', 'txheight', ISO_TEXT_MM.map((h) => ({ id: String(h), label: `${h} mm on paper` }))), choice('Case', 'txcase', CASES),
-        choice('Frame', 'txframe', TEXT_FRAMES, it.frame ?? 'none'), sk('Background mask', 'txmask', undefined, undefined, { on: !!it.mask }), ...tail(addSel(), mkBlock())]);
+        choice('Frame', 'txframe', TEXT_FRAMES, it.frame ?? 'none'), sk('Background mask', 'txmask', undefined, undefined, { on: !!it.mask }), ...(it.dtag ? [sk('Update tag', 'dtagupd', undefined, 'DTAG U'), sk('Select its device', 'dtagdev')] : []), ...tail(addSel(), mkBlock())]);
     case 'mtext':
       return list('Note tools', [sk('Edit text', 'edtext', undefined, 'ED', { icon: 'edtext' }), sk('Width…', 'ntwidth'), choice('Justify', 'ntjust', NOTE_ATTACHES, attachOf(it)), sk('Find and replace…', 'find', undefined, 'FIND', { icon: 'find' }), ...tail(addSel(), mkBlock())]);
     case 'mleader':

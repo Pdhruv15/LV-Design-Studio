@@ -61,6 +61,8 @@ const ADDED: Record<string, string> = {
   TFRAME: 'tframe', TMASK: 'tmask', TCOUNT: 'tcount', TNUM: 'tcount', KN: 'keynote', KEYNOTE: 'keynote',
   // Batch 3 (2026-12-03): lengths and labels.
   LENSUM: 'lensum', LENTXT: 'lentxt', LABELLEN: 'lentxt', TRAYTAG: 'traytag', LBL: 'lbl', LINELABEL: 'lbl',
+  // Batch 4 (2026-12-04): linked device tags.
+  DTAG: 'dtag', DEVTAG: 'dtag',
   // Command aliases (2026-11-14): A and B of the proposal.
   N: '!new', AT: '!attDef', AE: 'attedit', '-I': 'insert', ISOLATE: '!isolateObjects', UNISOLATE: '!unisolateObjects', PT: 'point', RC: 'revcloud',
   BS: '!bsave', BC: '!bclose', '-B': 'block', SA: '!save', EXP: '!export', OR: '!ortho', SN: '!snap', AL: 'align', ALIGNH: '!alignDevices',

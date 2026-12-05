@@ -1274,7 +1274,7 @@ describe('CAD view', () => {
     await act(async () => { document.querySelector('canvas.cad-over')!.dispatchEvent(new MouseEvent('contextmenu', { clientX: sx, clientY: sy, button: 2, bubbles: true, cancelable: true })); });
     const menu = document.querySelector('[role="menu"][aria-label="Command menu"]') as HTMLElement;
     const top = [...menu.children].filter((x) => x.tagName === 'BUTTON').map((x) => rowLabel(x));
-    expect(top).toEqual(['Circuit', 'Swap device type', 'Arrange', 'Undo', 'Redo', 'Erase', 'Move', 'Copy selection', 'Isolate', 'Pan', 'Zoom', 'Select same circuit', 'Select same type', 'Invert selection', 'Deselect all', 'Count', 'Properties', 'Options…']);
+    expect(top).toEqual(['Circuit', 'Swap device type', 'Arrange', 'Tag…', 'Undo', 'Redo', 'Erase', 'Move', 'Copy selection', 'Isolate', 'Pan', 'Zoom', 'Select same circuit', 'Select same type', 'Invert selection', 'Deselect all', 'Count', 'Properties', 'Options…']);
     await act(async () => { [...menu.querySelectorAll('button')].find((b) => b.textContent!.startsWith('Swap device type'))!.click(); });
     await act(async () => { ([...document.querySelectorAll('[role="menuitem"]')].find((o) => o.textContent!.startsWith('Twin socket')) as HTMLButtonElement).click(); });
     expect(project.lvPoints!.find((d) => d.x === 6)!.type).toBe('s13t');

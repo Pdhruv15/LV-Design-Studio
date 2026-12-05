@@ -37,6 +37,14 @@ describe('Design CAD clipboard', () => {
     expect(c.layers).toEqual({ 'E-POWER': { color: '1', lt: 'dashed', lw: 0.35 } });
   });
 
+  it('keeps a device tag\'s link through copy and paste, and refuses a damaged one', () => {
+    const tagged = { ...text, dtag: { key: 'lv:P1', show: 'load' as const } };
+    const { p, items } = drawn([tagged]);
+    const good = clipPayload(p, 'GF.dwg', items, [0, 0], MM);
+    expect(roundTrip(clipText(good)).items[0].dtag).toEqual({ key: 'lv:P1', show: 'load' });
+    expect('error' in parseClip(JSON.stringify({ ...good, items: [{ ...tagged, dtag: { key: 'lv:P1', show: 'nope' } }] }))).toBe(true);
+  });
+
   it('pastes with the base point at the point clicked', () => {
     const { p, items } = drawn([line]);
     const c = clipPayload(p, 'GF.dwg', items, [1000, 2000], MM);

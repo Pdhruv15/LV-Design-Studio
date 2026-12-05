@@ -113,7 +113,7 @@ export function gridStep(scale: number): number {
 /** The drawing in a CAD model space: lines by layer and colour, texts at their height, a crosshair cursor with the snap
  * point under it, live coordinates. Wheel zooms at the cursor (two-finger scroll pans, pinch zooms), the middle button
  * or Space + drag pans, a middle double-click fits. */
-export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = false, fitKey, onCursor, onClick, marks, highlight, devices = [], wiring = [], sketch: sketchIn = [], selectedSketch, extraSnaps = [], preview = [], unitsPerMm = 1, labels = {}, covers = [], gaps, numbersTyped = false, windowSelect = false, onWindow, onContext, panLeft = false, overlay, grips = [], hotGrip: hotGripIn = -1, pickedObjects, onGripStart, onGripEnd, layerStyle = {}, refs = [], refSnap, fitBox, fixed = false, onView, extents, draft = DRAFT_DEFAULTS, zoom, onZoomMenu, onDouble, pointStyle = POINT_STYLE_DEFAULT, blocks = [], onDrop, fadeExcept, cursorMode = 'ready', hover, cutAway, meets, shadowDevices, movingPoints }: {
+export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = false, fitKey, onCursor, onClick, marks, highlight, devices = [], wiring = [], sketch: sketchIn = [], selectedSketch, extraSnaps = [], preview = [], unitsPerMm = 1, labels = {}, covers = [], gaps, numbersTyped = false, dtagMarks, windowSelect = false, onWindow, onContext, panLeft = false, overlay, grips = [], hotGrip: hotGripIn = -1, pickedObjects, onGripStart, onGripEnd, layerStyle = {}, refs = [], refSnap, fitBox, fixed = false, onView, extents, draft = DRAFT_DEFAULTS, zoom, onZoomMenu, onDouble, pointStyle = POINT_STYLE_DEFAULT, blocks = [], onDrop, fadeExcept, cursorMode = 'ready', hover, cutAway, meets, shadowDevices, movingPoints }: {
   view: CadView;
   /** Objects of the drawing erased in the app (CROP): their lines, texts and fills are not drawn. */
   hidden?: ErasedParts;
@@ -127,6 +127,8 @@ export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = 
   /** Numbers are being typed on the command line (a tool is running, or something is typed there): 0 and − go there
    * rather than fit or zoom the view. */
   numbersTyped?: boolean;
+  /** Device tags (DTAG) out of date (amber, ↻) or whose device is gone (red, ✕): by text id; screen only, sheets print plain text. */
+  dtagMarks?: { stale: ReadonlySet<string>; gone: ReadonlySet<string> };
   /** A left drag picks with a window (Select): its corners (drawing units, absolute), `crossing` when dragged right to
    * left, `add` with Shift held. */
   windowSelect?: boolean;
@@ -615,6 +617,8 @@ export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = 
         : null;
         if (!label || !label.s) return;
         const lef = effective(it, layerStyle);
+        const dm = it.kind === 'text' && it.dtag ? (dtagMarks?.gone.has(it.id) ? { s: ' ✕', c: '--bad' } : dtagMarks?.stale.has(it.id) ? { s: ' ↻', c: '--warn' } : undefined) : undefined;
+        if (dm) label.s += dm.s;
         if (lef.hidden) return;
         // Its capitals at its height, as CAD measures text (the font's em is emK times that).
         const cap = label.h * scale, em = cap * emK;
@@ -630,7 +634,7 @@ export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = 
         }
         ctx.textAlign = label.align;
         if (it.tray) ctx.textBaseline = 'middle'; // in the gap of the tray's line
-        ctx.fillStyle = lef.color ?? skC;
+        ctx.fillStyle = dm ? colour(dm.c, skC) : lef.color ?? skC;
         // A text picked: its box, as wide as the words are drawn.
         if (it.kind === 'text' && isSel(it.id)) {
           const w = widthPerPx(ctx, FONT, label.s, widths) * em, a = ctx.fillStyle;
