@@ -58,7 +58,7 @@ import { cableLabel, cablesOf, circuitLabel, circuitTag, circuitWay, finalCircui
 import { addSketch, withSketchItems, pointStyleOut, blockDefsOut, arcStartCentreEnd, arcThrough, circle2P, circleThrough, dimLabel, dimMeasure, dimOf, linearDir, nextDim, ellipseOf, polygonPts, itemAt, moved, rectangle, removeSketch, rotated, segmentsOf, shapesOut, sketchOf, snapPoints, trayLength, TRAY_LAYER, TRAY_SERVICES, TRAY_WIDTHS, typedPoint, updateSketch, withText } from '../../model/cadSketch';
 import { routeSettings, sizeRoute, trayPlanOf } from '../../calc/cableTray';
 import { fittingCounts, trayFittings, type TrayFitting } from '../../model/cadTrayFittings';
-import type { SketchItem } from '../../types';
+import type { DtagShow, SketchItem } from '../../types';
 import { ELV_PALETTE, elvPlacedOn, elvSystemOf, isElvType, moveElv, placeElv, removeElv } from '../../components/elv/elvCadDevices';
 import { canFill, coverageGaps, coverageNote, elvLayer, fillAt, fillRooms, rotate as rotateElv, SYSTEM_LABEL } from '../../components/elv/elvPlan';
 import { safeFileName, saveBinary, saveBinaryAt, savePdf, saveText } from '../../util/files';
@@ -95,6 +95,7 @@ import { approveElvCadRoute, checkElvRoute, elvCadRouteLabels, elvCadRouteSketch
 import { EMPHASIS_LABEL, emergencyLayout, OPEN_AREA_M2, type EmphasisKind } from '../../calc/emergencyLighting';
 import { placeEmergency } from '../../model/emergencyPlace';
 import { lengthBreakdown, pullCadLengths } from '../../model/cadLengths';
+import { dtagLeader, dtagPlace, dtagState, dtagText, dtagUpdate, parseShow, DTAG_SHOWS, taggable, unlinkIfEdited, updateLine, type DtagPlaceMode } from '../../model/cadDeviceTags';
 import { alongLabel, COUNT_HEAD, countByLayer, countRows, deviceTypeName, drawnTable, lblDefault, lengthLabel, lengthSum, parseEvery, segmentAt, SUM_HEAD, sumLines, sumRows, toTsv, trayTags, type LabelSide } from '../../model/cadLengthTools';
 import { LV_ROUTE_LIMITS, planLvRoutes, type LvRoutePlan, type LvRoutePrecision } from '../../model/lvRoutePlanner';
 import { EMERGENCY_ITEMS } from '../../model/cadDevices';
@@ -172,7 +173,7 @@ const hex = (rgb: number) => (rgb === 0xff000007 ? 'var(--cad-ink)' : `#${rgb.to
 const DOCK_W = 280, DOCK_MIN = 220, DOCK_MAX = 480, DOCK_KEY = 'lvds.cad.dock';
 /** Tools whose next point has a length and angle from the last one: the boxes of dynamic input. */
 const POINT_TOOLS: CadTool[] = ['line', 'xline', 'ray', 'pline', 'tray', 'cable', 'dim', 'dimlin', 'dimal', 'move', 'copy', 'dist', 'area', 'trace', 'leader'];
-const HELP = 'Commands: OPEN · CLOSE · CLOSEALL · SAVE (DXF) · SAVEDWG · ROOMS (add found rooms) · RA (click inside a room) · TRACE (trace a room) · PN (pick its name) · CT (cable tray run) · CR (cable route) · LR (link a line as a cable route) · SCHED (update schedules) · WC (wire circuits) · W1 (wire one) · TAGS · FILL (fill a room with an ELV device) · LUX (light a room by the lumen method) · RDT (room device template) · EM (emergency lighting) · SEL (select devices: Shift-click, or a window) · QS (quick select) · SELECTSIMILAR · ARL (array on line) · MA (match) · ALIGNH / ALIGNV / SPACE (the devices selected) · AL (align objects by points) · TR (trim) · EX (extend) · O (offset) · F (fillet) · CHA (chamfer) · BR (break) · J (join) · X (explode) · B (block from drawn objects: the dialog; -BLOCK on the command line) · I (the Blocks palette: this drawing, Recent, Library; -INSERT by name) · ATT (attribute definition for a block) · ATE (edit a block\'s attributes; or double-click it) · ATTEXT (the attributes as a table) · PO (point) · DIV (points at the divisions of an object) · ME (points every length along it) · PTYPE (point style) · DR (draw order: Front, Back, Above or Under an object) · TEXTTOFRONT (texts, dimensions, leaders over the rest) · MI (mirror) · SC (scale) · S (stretch) · AR (array) · CROP (BCROP, cut a block along an outline) · MP (match properties) · H (hatch) · HE (edit a hatch: pattern, spacing, angle, origin, islands; or double-click it) · BO (boundary: a closed polyline round an area) · LE (leader) · RT (room tag) · NORTH · PLANBASE (base point of the level) · LEVELBELOW (the level below, in grey) · LA (layer palette) · CLAYER (current layer) · LAYISO / LAYUNISO · RESTOREDWG (erased drawing objects back) · COV (coverage) · L (line) · XL (XLINE, construction line) · RAY · PL (polyline, C closes) · REC · C (circle) · A (arc, 3 points) · T (text) · MT (notes in a box, lines wrapped to its width) · MLD (multileader) · MLEADERADD / MLEADERREMOVE · MLA (align multileaders) · MLC (collect them) · MLS (multileader style) · ED (edit a text, dimension or multileader in place, or double-click it) · TJ (justify texts) · TH (text height; TH and mm sets new text or the texts picked) · FIND (find and replace words in the texts; FIND and words) · TA (align or space texts) · TC (text case) · TPREFIX / TSUFFIX · TOR (readable text) · TCEN (centre between two points) · TCOPY (words of another text) · TFRAME (circle, box or hexagon round texts) · TMASK (mask under texts) · TCOUNT (numbered texts) · KN (keynote with a legend) · RTALL (tag all rooms) · DIM (click a line, arc or circle, or two points) · DLI (linear) · DAL (aligned) · DRA (radius) · DDI (diameter) · DAN (angular) · DAR (arc length) · DJO (jogged radius) · DOR (ordinate; D sets its datum) · QDIM (a row of dimensions over a pick) · DIMSPACE (space rows of dimensions) · DIMBREAK (gaps where lines cross a dimension) · DIMTEDIT (move or turn a dimension\'s text) · DIMLAYER (layer of new dimensions) · ST (text style; STYLE R and a name makes it current) · D (dimension style; DIMSTYLE A updates the dimensions picked) · M (move) · CO (copy) · COPYCLIP (Ctrl+C) · COPYBASE (Ctrl+Shift+C) · PASTECLIP (Ctrl+V) · PASTEORIG · RO (rotate) · E (erase) · DI (distance) · AREA (O = object) · RA (room area) · DEV (add device) · M (move) · E (delete) · LI (inspect) · FIT (ZE) · Z (zoom: W window, P previous, S scale) · LAYERS (layers panel) · OSNAP (F3) · GRID (F7) · ORTHO (F8) · SNAP (F9) · POLAR (F10) · OTRACK (F11) · DYN (F12) · LWT · DS (drafting settings) · LEGEND (LG) / NOTES (a legend or notes table on a layout, moved by its frame) · SAVEAS · EXPORT · PUBLISH · F2 history · Esc cancels, Enter or Space ends a step or repeats the last command.';
+const HELP = 'Commands: OPEN · CLOSE · CLOSEALL · SAVE (DXF) · SAVEDWG · ROOMS (add found rooms) · RA (click inside a room) · TRACE (trace a room) · PN (pick its name) · CT (cable tray run) · CR (cable route) · LR (link a line as a cable route) · SCHED (update schedules) · WC (wire circuits) · W1 (wire one) · TAGS · FILL (fill a room with an ELV device) · LUX (light a room by the lumen method) · RDT (room device template) · EM (emergency lighting) · SEL (select devices: Shift-click, or a window) · QS (quick select) · SELECTSIMILAR · ARL (array on line) · MA (match) · ALIGNH / ALIGNV / SPACE (the devices selected) · AL (align objects by points) · TR (trim) · EX (extend) · O (offset) · F (fillet) · CHA (chamfer) · BR (break) · J (join) · X (explode) · B (block from drawn objects: the dialog; -BLOCK on the command line) · I (the Blocks palette: this drawing, Recent, Library; -INSERT by name) · ATT (attribute definition for a block) · ATE (edit a block\'s attributes; or double-click it) · ATTEXT (the attributes as a table) · PO (point) · DIV (points at the divisions of an object) · ME (points every length along it) · PTYPE (point style) · DR (draw order: Front, Back, Above or Under an object) · TEXTTOFRONT (texts, dimensions, leaders over the rest) · MI (mirror) · SC (scale) · S (stretch) · AR (array) · CROP (BCROP, cut a block along an outline) · MP (match properties) · H (hatch) · HE (edit a hatch: pattern, spacing, angle, origin, islands; or double-click it) · BO (boundary: a closed polyline round an area) · LE (leader) · RT (room tag) · NORTH · PLANBASE (base point of the level) · LEVELBELOW (the level below, in grey) · LA (layer palette) · CLAYER (current layer) · LAYISO / LAYUNISO · RESTOREDWG (erased drawing objects back) · COV (coverage) · L (line) · XL (XLINE, construction line) · RAY · PL (polyline, C closes) · REC · C (circle) · A (arc, 3 points) · T (text) · MT (notes in a box, lines wrapped to its width) · MLD (multileader) · MLEADERADD / MLEADERREMOVE · MLA (align multileaders) · MLC (collect them) · MLS (multileader style) · ED (edit a text, dimension or multileader in place, or double-click it) · TJ (justify texts) · TH (text height; TH and mm sets new text or the texts picked) · FIND (find and replace words in the texts; FIND and words) · TA (align or space texts) · TC (text case) · TPREFIX / TSUFFIX · TOR (readable text) · TCEN (centre between two points) · TCOPY (words of another text) · TFRAME (circle, box or hexagon round texts) · TMASK (mask under texts) · TCOUNT (numbered texts) · DTAG (tags that follow devices; DTAG U brings them up to date) · KN (keynote with a legend) · RTALL (tag all rooms) · DIM (click a line, arc or circle, or two points) · DLI (linear) · DAL (aligned) · DRA (radius) · DDI (diameter) · DAN (angular) · DAR (arc length) · DJO (jogged radius) · DOR (ordinate; D sets its datum) · QDIM (a row of dimensions over a pick) · DIMSPACE (space rows of dimensions) · DIMBREAK (gaps where lines cross a dimension) · DIMTEDIT (move or turn a dimension\'s text) · DIMLAYER (layer of new dimensions) · ST (text style; STYLE R and a name makes it current) · D (dimension style; DIMSTYLE A updates the dimensions picked) · M (move) · CO (copy) · COPYCLIP (Ctrl+C) · COPYBASE (Ctrl+Shift+C) · PASTECLIP (Ctrl+V) · PASTEORIG · RO (rotate) · E (erase) · DI (distance) · AREA (O = object) · RA (room area) · DEV (add device) · M (move) · E (delete) · LI (inspect) · FIT (ZE) · Z (zoom: W window, P previous, S scale) · LAYERS (layers panel) · OSNAP (F3) · GRID (F7) · ORTHO (F8) · SNAP (F9) · POLAR (F10) · OTRACK (F11) · DYN (F12) · LWT · DS (drafting settings) · LEGEND (LG) / NOTES (a legend or notes table on a layout, moved by its frame) · SAVEAS · EXPORT · PUBLISH · F2 history · Esc cancels, Enter or Space ends a step or repeats the last command.';
 /** Bind's count in the Save line: reference lines, texts and hatches. */
 const boundText = (shapes: { kind: string }[]) => {
   const n = (k: string) => shapes.filter((x) => x.kind === k).length, en = (v: number) => v.toLocaleString('en-GB');
@@ -227,6 +228,7 @@ const PROMPT: Record<CadTool, string> = {
   traytag: 'TRAYTAG  Select trays:',
   count: 'COUNT  [Layer/Table/Copy] <Done>:',
   lbl: 'LBL  Select a line or a segment:',
+  dtag: 'DTAG  Select devices or boards:',
   keynote: 'KEYNOTE  Number (Enter: the next):',
   th: 'TXTHEIGHT  Select texts and dimensions, then Enter (Enter with none: the height for new text):',
   north: 'NORTH  Specify insertion point:',
@@ -633,6 +635,9 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   // COUNT: what was counted (names and layers) while it asks Layer, Table or Copy; `cntNext` hands it to the tool's start.
   const [ct, setCt] = useState<{ step: 'after' | 'where'; names: string[]; layers: string[] } | null>(null);
   const cntNext = useRef<{ step: 'after' | 'where'; names: string[]; layers: string[] } | null>(null);
+  // DTAG (src/model/cadDeviceTags.ts): what it asks next, the devices tagged (in pick order), what they show and the one a leader is for; the Show and Place last used.
+  const [dt, setDt] = useState<{ step: 'ask' | 'pick' | 'show' | 'place' | 'click'; keys: string[]; show: DtagShow; idx: number } | null>(null);
+  const dtLast = useRef<{ show: DtagShow; place: DtagPlaceMode }>({ show: 'circuit', place: 'beside' });
   const [lw, setLw] = useState<{ step: 'pick' | 'after' | 'where' | 'side' | 'segment' | 'text' | 'every'; side: LabelSide; last?: string; seg?: { id: string; a: Pt; b: Pt; def: string }; heading?: string; rows?: string[][] } | null>(null);
   // TCOUNT: its prefix, number, step, digits and suffix, what it asks for next, and the texts placed (for Undo).
   const [tc, setTc] = useState<{ step: 'prefix' | 'start' | 'step' | 'suffix' | 'place' | 'pick'; prefix: string; n: number; inc: number; pad: number; suffix: string; placed: string[] } | null>(null);
@@ -798,7 +803,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     setEdPhase(first ? 'points' : 'pick');
     setEdAsk(tool === 'offset' && !pre ? 'offset' : tool === 'array' && first ? 'type' : null); setTextAsk(null); setTAsk(null); setPromptMenu(null); setMtAsk(null); setEdNote(null); setSnapOnce(null);
     setTc(tool === 'tcount' ? { step: 'prefix', prefix: '', n: 1, inc: 1, pad: 0, suffix: '', placed: [] } : null);
-    setCt(tool === 'count' ? cntNext.current : null); cntNext.current = null;
+    setCt(tool === 'count' ? cntNext.current : null); cntNext.current = null; setDt(null);
     setLw(tool === 'lensum' || tool === 'lbl' || tool === 'lentxt' || tool === 'traytag' ? { step: tool === 'lbl' ? 'segment' : 'pick', side: 'above' } : null);
     setKn(tool === 'keynote' ? { step: 'number', n: nextKeynote(sketch) } : null);
     setDlg((d) => (DIALOG_TOOLS.includes(tool as EditTool) ? 'edit' : d === 'edit' ? null : d));
@@ -833,6 +838,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     if (tool === 'lensum' && first) lensumRun(pickedSk);
     else if (tool === 'lentxt' && first) { setLw({ step: 'side', side: 'above' }); cad.say(LENTXT_SIDE); }
     else if (tool === 'traytag' && first) traytagPicked(pickedSk);
+    else if (tool === 'dtag') dtagStart();
     // DRAWORDER with objects picked first and Front or Back chosen on a menu: done at once.
     if (tool === 'draworder' && first && (drMode === 'front' || drMode === 'back')) applyDrawOrder(drMode);
     if (tool !== 'draworder') setDrMode(null);
@@ -1013,6 +1019,19 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   const pickedItems = useMemo(() => (picked.length ? placed.filter((d) => picked.includes(d.key)) : selectedItem ? [selectedItem] : []), [picked, placed, selectedItem]);
   // What the engineer drew on this drawing (drawing units), its snap points, and the drawn object selected.
   const sketch = useMemo(() => (view ? sketchOf(project, view.file) : []), [project, view]);
+  // Device tags out of date or whose device is gone (screen marks; the open line).
+  const dtagInfo = useMemo(() => {
+    const s = floor && sketch.some((x) => x.dtag) ? dtagState(project, floor.ref, sketch, placed) : { stale: [], gone: [] };
+    return { stale: new Set(s.stale), gone: new Set(s.gone) };
+  }, [project, floor, sketch, placed]);
+  const dtagSaid = useRef('');
+  useEffect(() => {
+    const k = view && floor ? `${view.file}|${floor.key}` : '';
+    if (!k || dtagSaid.current === k) return;
+    dtagSaid.current = k;
+    const n = dtagInfo.stale.size + dtagInfo.gone.size;
+    if (n) cad.say(`DTAG  ${n} tag${n === 1 ? ' needs' : 's need'} updating — type DTAG U`);
+  }, [view, floor, dtagInfo]); // eslint-disable-line react-hooks/exhaustive-deps -- said once per drawing opened
   /** The drawing's own blocks, and the architect's block names (which a new block cannot take). */
   const defs = useMemo(() => (view ? blockDefsOf(project, view.file) : []), [project, view]);
   const archBlockNames = useMemo(() => (view ? [...new Set(view.blocks().map((b) => b.block))] : []), [view]);
@@ -2422,8 +2441,9 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     const asking = tool === 'none' || (PICK_FIRST.includes(tool) && edPhase === 'pick') || (tool === 'qdim' && dq?.step === 'pick');
     const inDw = asking && view ? await view.pickWindow(a, b, crossing, pickOn) : { objects: [] as CadObject[], truncated: false };
     const dws = add || tool !== 'none' ? [...pickedDw, ...inDw.objects.filter((o) => !pickedKeys.has(`dw:${o.handle}`))] : inDw.objects;
-    pick(tool === 'none' ? items : [], sks, dws);
-    const n = (tool === 'none' ? items.length : 0) + sks.length + dws.length;
+    const devs = tool === 'none' || tool === 'dtag';
+    pick(devs ? items : [], tool === 'dtag' ? [] : sks, dws);
+    const n = (devs ? items.length : 0) + (tool === 'dtag' ? 0 : sks.length) + dws.length;
     cad.say(n ? `SEL  ${picks(n)}${inDw.truncated ? ' (the first 20 000)' : ''}${tool !== 'none' ? ' — Enter when done' : ''}` : 'SEL  Nothing in the window.');
   }
   /** TEXTEDIT (ED, a double-click on the object, Edit text on its right-click menu): the box over a drawn text or
@@ -3189,6 +3209,12 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     if (e === 'refedit') { if (one?.kind === 'insert') refEdit(); return; }
     if (e === 'blkreplace' || e === 'blkreset' || e === 'blkexplode' || e === 'blkcount') { if (one?.kind === 'insert') blockMenuEdit(e, one, arg); return; }
     if (e === 'find') { run('FIND'); return; }
+    if (e === 'dtagupd') { dtagUpdateNow(new Set(sks.filter((x) => x.dtag).map((x) => x.id))); return; }
+    if (e === 'dtagdev') {
+      const d = one?.dtag ? placed.find((x) => x.key === one.dtag!.key) : undefined;
+      if (d) { pick([d]); cad.say(`DTAG  ${d.label}${d.detail ? ` · ${d.detail.split(' · ')[0]}` : ''} selected`); } else cad.say('DTAG  This tag\'s device is no longer on the plan.');
+      return;
+    }
     if (e === 'hedit' || e === 'horigin') { if (one?.hatch) startHatchEdit([one], e === 'horigin' ? 'origin' : null); return; }
     if (e === 'hislands') { if (one?.hatch && one.holes?.length) { const { holes: _h, ...rest } = one; change(updateSketch(project, fileOf(), { ...rest, ...(one.assoc?.length ? { assoc: one.assoc.slice(0, 1) } : {}) }), 'HATCH  Islands removed · ⌘Z to undo'); } return; }
     if (e === 'jointool') { cad.setTool('join'); return; }
@@ -3276,7 +3302,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     switch (e) {
       case 'txjust': { const j = arg ? parseJust(arg) : undefined; if (j) put(rejustified(it, j), `TJUST  Text justified ${justLabel(j).toLowerCase()}`); return; }
       case 'txheight': { const mm = Number(arg); if (mm > 0) put(withTextHeight(it, mm * k), `TXTHEIGHT  Text ${mm} mm on paper`); return; }
-      case 'txcase': if (it.text && arg) put({ ...it, text: cased(it.text, arg as CaseMode) }, `TCASE  ${arg} case`); return;
+      case 'txcase': if (it.text && arg) put(unlinkIfEdited(it, { ...it, text: cased(it.text, arg as CaseMode) }), `TCASE  ${arg} case`); return;
       case 'txframe': { const { frame: _f, ...rest } = it; put(arg && arg !== 'none' ? { ...rest, frame: arg as SketchItem['frame'] } : rest as SketchItem, arg && arg !== 'none' ? `TFRAME  ${arg} frame` : 'TFRAME  Frame taken off'); return; }
       case 'txmask': { const { mask: _m, ...rest } = it; put(it.mask ? rest as SketchItem : { ...rest, mask: true }, it.mask ? 'TMASK  Text unmasked' : 'TMASK  Text masked'); return; }
       case 'dimreset': { const { text: _t, ...rest } = it; put(rest as SketchItem, 'DIM  Text override removed: the measurement shows'); return; }
@@ -4055,6 +4081,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
       cad.setTool('none'); return;
     }
     if ((tool === 'lensum' || tool === 'lentxt' || tool === 'traytag' || tool === 'lbl') && lw) { lwClick(at, pixel); return; }
+    if (tool === 'dtag' && dt) { dtClick(at, pixel); return; }
     if (tool === 'keynote' && kn) {
       if (kn.step === 'place') { setKn({ ...kn, step: 'text', at }); cad.say('KEYNOTE  Note text:'); input.current?.focus(); return; }
       if (kn.step === 'legend') { addKeynote(kn.n, kn.at!, kn.note ?? '', at); return; }
@@ -4826,7 +4853,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
       if (findAsk.step === 'what') { findWhat(raw); return; }
       const r = findReplace(sketch, findAsk.what, raw);
       setFindAsk(null);
-      change(r.changed.reduce((q, x) => updateSketch(q, fileOf(), x), project), `FIND  ${r.n} replaced: "${findAsk.what}" → "${raw}" in ${r.changed.length} object${r.changed.length === 1 ? '' : 's'} · ⌘Z to undo`); return;
+      change(r.changed.reduce((q, x) => updateSketch(q, fileOf(), unlinkIfEdited(sketch.find((o) => o.id === x.id) ?? x, x)), project), `FIND  ${r.n} replaced: "${findAsk.what}" → "${raw}" in ${r.changed.length} object${r.changed.length === 1 ? '' : 's'} · ⌘Z to undo`); return;
     }
     if (roomAsk) {
       const room = buildingInfoOf(project).rooms.find((r) => r.id === roomAsk.id);
@@ -4973,6 +5000,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
       cad.say(`COUNT  "${raw}" is not an option. ${COUNT_AFTER}`); return;
     }
     if ((tool === 'lensum' || tool === 'lentxt' || tool === 'traytag' || tool === 'lbl') && lw) { lwInput(raw, c); return; }
+    if (tool === 'dtag' && dt) { dtInput(raw, c); return; }
     if (tool === 'keynote' && kn) {
       if (kn.step === 'number') {
         const n = c ? Number(c) : kn.n;
@@ -5056,6 +5084,12 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     }
     const thm = /^(?:TH|TXTHEIGHT|TEXTHEIGHT)\s+(\S+)$/i.exec(raw.trim());
     if (thm && view && isNumber(thm[1]) && Number(thm[1]) > 0) { cad.say(`Command: ${raw.trim()}`); applyTextHeight(Number(thm[1])); return; }
+    // DTAG U: every device tag brought up to date.
+    if (/^(?:DTAG|DEVTAG)\s+(?:U|UPDATE)$/i.test(raw.trim())) {
+      cad.say(`Command: ${raw.trim()}`);
+      if (!view || !floor) { cad.say('DTAG  Open a drawing of a level first.'); return; }
+      dtagUpdateNow(); return;
+    }
     const fnd = /^(?:FIND|FINDREPLACE)\s+(.+)$/i.exec(raw.trim());
     if (fnd) {
       cad.say(`Command: ${raw.trim()}`);
@@ -5340,7 +5374,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   function changeTexts(name: string, texts: SketchItem[], what: string) {
     const others = pickedSk.length - texts.length;
     let next = project;
-    for (const it of texts) next = updateSketch(next, fileOf(), it);
+    for (const it of texts) next = updateSketch(next, fileOf(), unlinkIfEdited(sketch.find((x) => x.id === it.id) ?? it, it));
     change(next, `${name}  ${texts.length} text${texts.length === 1 ? '' : 's'} ${what}${others ? ` (${others} other object${others === 1 ? '' : 's'} left as ${others === 1 ? 'it is' : 'they are'})` : ''} · ⌘Z to undo`);
     cad.setTool('none');
   }
@@ -5445,6 +5479,88 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     if (p) { click(p, 1e-9); return; }
     say(TCOUNT_PLACE);
   }
+  // ---- DTAG (src/model/cadDeviceTags.ts)
+
+  const DTAG_ASK = 'DTAG  [Update/Select] <Update>:';
+  const dtShowWord = (s: DtagShow) => DTAG_SHOWS.find((x) => x.id === s)!.label;
+  const dtShowAsk = () => `DTAG  Show [Circuit/Load/Type/Room/All] <${dtShowWord(dtLast.current.show)}>:`;
+  const dtPlaceAsk = () => `DTAG  Place [Beside/Leader/Frame] <${dtLast.current.place[0].toUpperCase()}${dtLast.current.place.slice(1)}>:`;
+  const dtTags = (n: number) => `${n} tag${n === 1 ? '' : 's'}`;
+  /** The clearance a tag keeps from a device's symbol (a board's is twice a point's). */
+  const dtR = (d: PlacedItem) => rUnits * (d.what === 'board' ? 2 : 1);
+  /** DTAG U: the tags out of date rewritten (only `only` when given), one undo step. */
+  function dtagUpdateNow(only?: ReadonlySet<string>) {
+    if (!view || !floor) return;
+    const r = dtagUpdate(project, floor.ref, sketch, placed, only);
+    if (!r.updated) { cad.say(r.gone ? `DTAG  ${updateLine(0, r.gone)}` : 'DTAG  Every tag is up to date.'); return; }
+    change(r.items.reduce((q, x, i) => (x === sketch[i] ? q : updateSketch(q, view.file, x)), project), `DTAG  ${updateLine(r.updated, r.gone)}`);
+  }
+  /** The tool starts: tags out of date are offered first, else the devices are asked for (the ones picked are taken). */
+  function dtagStart() {
+    if (!view || !floor) { cad.say('DTAG  Open a drawing of a level first.'); cad.setTool('none'); return; }
+    if (dtagInfo.stale.size + dtagInfo.gone.size) { setDt({ step: 'ask', keys: [], show: dtLast.current.show, idx: 0 }); cad.say(DTAG_ASK); return; }
+    dtagPicked();
+  }
+  /** Devices and boards picked: what to show is asked; none picked: they are asked for. */
+  function dtagPicked() {
+    const keys = taggable(pickedItems).map((d) => d.key);
+    if (keys.length) { setDt({ step: 'show', keys, show: dtLast.current.show, idx: 0 }); cad.say(dtShowAsk()); return; }
+    setDt({ step: 'pick', keys: [], show: dtLast.current.show, idx: 0 }); cad.say(PROMPT.dtag);
+  }
+  /** Beside or in a box: every tag at once, one undo step. */
+  function dtagWrite(keys: string[], show: DtagShow, mode: 'beside' | 'frame') {
+    if (!view || !floor) return;
+    const items = keys.flatMap((k) => { const d = placed.find((x) => x.key === k), t = d ? dtagText(project, floor.ref, k, show, placed) : undefined; return d && t !== undefined ? [dtagPlace(d, t, mode, textH, units.factor, dtR(d), show)] : []; });
+    if (!items.length) { cad.say('DTAG  No device or board is picked.'); cad.setTool('none'); return; }
+    change(items.reduce((q, x) => addSketch(q, view.file, x).project, project), `DTAG  ${dtTags(items.length)} written · ⌘Z to undo`);
+    cad.setTool('none');
+  }
+  /** A click with DTAG: a device to pick (or take off), or where a leader's tag goes. */
+  function dtClick(at: Pt, pixel: number) {
+    if (!dt || !view || !floor) return;
+    if (dt.step === 'pick') {
+      const d = deviceAt(at, pixel);
+      if (!d || !taggable([d]).length) { cad.say(`DTAG  Nothing there. ${PROMPT.dtag}`); return; }
+      const devs = pickedKeys.has(d.key) ? pickedItems.filter((x) => x.key !== d.key) : [...pickedItems, d];
+      pick(devs); cad.say(`DTAG  ${picks(devs.length)} — Enter when done`); return;
+    }
+    if (dt.step !== 'click') { cad.say(dt.step === 'ask' ? DTAG_ASK : dt.step === 'show' ? dtShowAsk() : dtPlaceAsk()); return; }
+    const d = placed.find((x) => x.key === dt.keys[dt.idx]), t = d ? dtagText(project, floor.ref, d.key, dt.show, placed) : undefined;
+    if (d && t !== undefined) change(dtagLeader(d, at, t, textH, units.factor, dtR(d), dt.show).reduce((q, x) => addSketch(q, view.file, x).project, project), `DTAG  ${dtTags(1)} written · ⌘Z to undo`);
+    if (dt.idx + 1 >= dt.keys.length) { cad.setTool('none'); return; }
+    setDt({ ...dt, idx: dt.idx + 1 }); cad.say('DTAG  Click where the tag goes:');
+  }
+  /** What is typed for DTAG: Update or Select, Enter on the pick, Show, Place, or a point for a leader. */
+  function dtInput(raw: string, c: string) {
+    if (!dt) return;
+    if (dt.step === 'ask') {
+      if (c === '' || c === 'U' || c === 'UPDATE') { dtagUpdateNow(); cad.setTool('none'); return; }
+      if (c === 'S' || c === 'SELECT') { dtagPicked(); return; }
+      cad.say(`DTAG  "${raw}" is not an option. ${DTAG_ASK}`); return;
+    }
+    if (dt.step === 'pick') {
+      const keys = taggable(pickedItems).map((d) => d.key);
+      if (!keys.length) { cad.say('DTAG  No device or board is picked.'); cad.setTool('none'); return; }
+      setDt({ ...dt, step: 'show', keys }); cad.say(dtShowAsk()); return;
+    }
+    if (dt.step === 'show') {
+      const show = c ? parseShow(c) : dtLast.current.show;
+      if (!show) { cad.say(`DTAG  "${raw}" is not an option. ${dtShowAsk()}`); return; }
+      dtLast.current.show = show; setDt({ ...dt, step: 'place', show }); cad.say(dtPlaceAsk()); return;
+    }
+    if (dt.step === 'place') {
+      const mode: DtagPlaceMode | undefined = c === '' ? dtLast.current.place : c[0] === 'B' && 'BESIDE'.startsWith(c) ? 'beside' : c[0] === 'L' && 'LEADER'.startsWith(c) ? 'leader' : c[0] === 'F' && 'FRAME'.startsWith(c) ? 'frame' : undefined;
+      if (!mode) { cad.say(`DTAG  "${raw}" is not an option. ${dtPlaceAsk()}`); return; }
+      dtLast.current.place = mode;
+      if (mode === 'leader') { setDt({ ...dt, step: 'click', idx: 0 }); cad.say('DTAG  Click where the tag goes:'); return; }
+      dtagWrite(dt.keys, dt.show, mode); return;
+    }
+    const p = typedPoint(raw, undefined, cursor.at);
+    if (p) { click(p, 1e-9); return; }
+    if (!c) { cad.setTool('none'); return; }
+    cad.say('DTAG  Click where the tag goes:');
+  }
+
   // ---- LENSUM, LENTXT, LBL (src/model/cadLengthTools.ts)
 
   const LENTXT_SIDE = 'LENTXT  [Above/Below] <Above>:';
@@ -5881,7 +5997,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   /** The drawing: on the Model tab, or inside the viewport worked in on a layout (fitted to its window). */
   const drawCanvas = (vpProps?: Pick<React.ComponentProps<typeof CadCanvas>, 'fitBox' | 'fixed' | 'onView'>) => (
             <CadCanvas view={view!} fadeExcept={reWork} draft={snapDraft} cursorMode={cursorMode} hover={hover} cutAway={cutPiece && edgeLine ? [{ ...cutPiece, id: edgeLine.id }] : undefined} meets={addPiece ? [addPiece[1]] : undefined} shadowDevices={shadow?.devs.length ? shadow.devs : undefined} movingPoints={stretchLook?.pts} panLeft={tool === 'pan'} pointStyle={pointStyleOf(project)} blocks={defsAll} onDrop={dropBlock} hidden={hidden} layersOn={layersOn} extents={fitExtents} toggles={snapToggles} gridDots={cad.gridDots} fitKey={cad.fitKey} onCursor={(at, snap, pixel) => setCursor({ at, snap, pixel })} onClick={click} marks={objectArea ? { points: result.points, closed: true } : marks} highlight={highlight} devices={devices} wiring={canvasWiring} sketch={sketch} selectedSketch={[...pickedSk.map((it) => it.id), ...(stretchLook?.sk.map((it) => it.id) ?? []), ...(tool === 'containment' && containmentSegment ? [containmentSegment] : [])]} extraSnaps={snapExtra} preview={[...preview, ...approvedElvRoutes, ...activeRoutePreview, ...emRoutes, ...sockSkipLines, ...(grip && cursor.at ? srcAll.filter((x) => x.id === grip.id).map((x) => gripMoved(x, grip.i, cursor.at!)) : []), ...(arlLine.length === 2 ? [{ id: '_arl', layer: '', kind: 'line' as const, pts: arlLine }] : [])]} unitsPerMm={0.001 / units.factor} labels={routeLabels} covers={elv?.covers} gaps={elv?.gaps}
-              numbersTyped={valuesTyped} layerStyle={styles} refs={cmpRefs} refSnap={snapRef} windowSelect={tool === 'none' || tool === 'stretch' || tool === 'zoomwin' || tool === 'selsim' || (PICK_FIRST.includes(tool) && edPhase === 'pick') || ((tool === 'mleaderalign' || tool === 'mleadercollect') && ml?.step === 'pick') || ((tool === 'qdim' || tool === 'dimspace' || tool === 'dimbreak') && dq?.step === 'pick') || (tool === 'tcount' && tc?.step === 'pick') || ((tool === 'lensum' || tool === 'lentxt' || tool === 'traytag') && lw?.step === 'pick')} onWindow={pickWindow} onContext={contextAt} onDouble={doubleClick} zoom={zoomReq} onZoomMenu={zoomMenu}
+              numbersTyped={valuesTyped} dtagMarks={dtagInfo} layerStyle={styles} refs={cmpRefs} refSnap={snapRef} windowSelect={tool === 'none' || tool === 'stretch' || tool === 'zoomwin' || tool === 'selsim' || (PICK_FIRST.includes(tool) && edPhase === 'pick') || ((tool === 'mleaderalign' || tool === 'mleadercollect') && ml?.step === 'pick') || ((tool === 'qdim' || tool === 'dimspace' || tool === 'dimbreak') && dq?.step === 'pick') || (tool === 'tcount' && tc?.step === 'pick') || (tool === 'dtag' && dt?.step === 'pick') || ((tool === 'lensum' || tool === 'lentxt' || tool === 'traytag') && lw?.step === 'pick')} onWindow={pickWindow} onContext={contextAt} onDouble={doubleClick} zoom={zoomReq} onZoomMenu={zoomMenu}
               grips={gripList} hotGrip={gripOf(hotGrip)} pickedObjects={pickedDwIds} onGripStart={(k) => setGrip(gripList[k] ? { id: gripList[k].id, i: gripList[k].i } : null)}
               onGripEnd={(k, at, moved) => {
                 setGrip(null);

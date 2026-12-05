@@ -241,7 +241,8 @@ export function dimLabel(it: SketchItem, metresPerUnit: number): string {
  * style, or a radius, diameter or angle, is measured again as drawn; one drawn before styles gets its length (metres). */
 export function withText(it: SketchItem, s: string, metresPerUnit = 1): SketchItem {
   const t = s.trim();
-  if (it.kind === 'text') return t && s !== it.text ? { ...it, text: s } : it;
+  // A device tag (DTAG) edited by hand is plain text: its link is dropped.
+  if (it.kind === 'text') { if (!t || s === it.text) return it; const { dtag: _d, ...rest } = it; return { ...rest, text: s }; }
   if (it.kind !== 'dim') return it;
   if (t && t !== MEASURED) return t === it.text ? it : { ...it, text: t };
   if (it.look || it.dimKind) { if (it.text === undefined) return it; const { text: _t, ...rest } = it; return rest; }

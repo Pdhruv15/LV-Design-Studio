@@ -163,6 +163,14 @@ describe('the design made in the app, through the viewports of a layout of the d
     expect(d).toContain('<g class="drawn" clip-path="url(#ld0)">');
   });
 
+  it('prints a device tag as plain black text, with no screen mark, even when it is out of date or its device is gone', () => {
+    const tag = (id: string, key: string, text: string, y: number): SketchItem => ({ id, kind: 'text', layer: 'LV-ANNO', pts: [[4000, y]], text, h: 300, dtag: { key, show: 'circuit' } });
+    const [d] = layoutDesign(villa([tag('s', 'lv:P1', 'DB-GF1/Y9', 9000), tag('g', 'lv:GONE', 'DB-GF1/Y2', 10000)]), 'GF.dwg', 4, plan());
+    expect(d).toMatch(/<text [^>]*fill="#000">DB-GF1\/Y9<\/text>/);
+    expect(d).toMatch(/<text [^>]*fill="#000">DB-GF1\/Y2<\/text>/);
+    expect(d).not.toMatch(/[↻✕]/);
+  });
+
   it('gives a piece per viewport: none for one that is off, and no tags or DB names in a key plan', () => {
     const key = { x: 310, y: 200, w: 100, h: 60, cx: 10000, cy: 6000, vh: 30000 }; // 1:500
     const l = plan([key, { ...key, x: 10 }]);

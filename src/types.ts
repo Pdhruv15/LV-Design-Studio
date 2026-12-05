@@ -580,6 +580,8 @@ export interface CadBlockMap { block: string; reference: string; per?: number }
 
 export type CadLayerRole = 'room' | 'room-name' | 'wall' | 'tray' | 'route' | 'fixture' | 'board' | 'ignore';
 export interface CadLayerMap { layer: string; role: CadLayerRole }
+/** What a DTAG text shows of its device: the circuit, its load, the device type, its room, or all of them. */
+export type DtagShow = 'circuit' | 'load' | 'type' | 'room' | 'all';
 /** An object drawn in the CAD view, in drawing units: a line (or connected lines), polyline, circle (centre, r), arc
  * (centre, r, a0 → a1 anticlockwise, radians), text (insertion, height, rotation), note (mtext: a paragraph text in a
  * box), multileader (mleader: leaders to one note), dimension (p1, p2, a point on the dimension line), point (pts[0],
@@ -627,6 +629,8 @@ export interface SketchItem {
   mask?: boolean;
   /** A keynote: its number on the bubble, or on a line of the legend (n 0: the legend's title). */
   kn?: { n: number; legend?: true };
+  /** A device tag (DTAG): the placed device the text follows (its key: `lv:`, `board:`, `acc:` or an ELV device's) and what it shows (src/model/cadDeviceTags.ts). */
+  dtag?: { key: string; show: DtagShow };
   /** A cable tray run (a polyline along its centreline): its width, what it carries, and the tray route it is on, once
    * assigned. */
   tray?: { widthMm: number; service?: string; route?: string };

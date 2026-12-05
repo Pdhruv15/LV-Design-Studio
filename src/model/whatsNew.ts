@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.366', date: '2026-12-05',
+    items: [
+      { title: 'Design CAD: Linked device tags (DTAG)', text: 'Pick devices or boards and DTAG writes a tag beside each one: its circuit, load, type, room or all of them, beside it, on a leader or in a box. Each tag remembers its device: when the circuit or room changes, the tag turns amber on screen, and DTAG U brings every tag up to date. Printed sheets show plain text. Also in the device right-click menu.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
     version: '2.363', date: '2026-12-04',
     items: [
       { title: 'Load schedule: Filter for many panels', text: 'When a tab has more panels than fit on the row, a Filter button (Floor, Fed from, Status) and a searchable "+ n more" list take over. Panels now follow number order (DB-1, DB-2 … DB-83), including the ribbon\'s previous / next.' }
