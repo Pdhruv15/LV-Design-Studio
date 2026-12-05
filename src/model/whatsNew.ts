@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.370', date: '2026-12-05',
+    items: [
+      { title: 'BCF issues with BIM teams', text: 'Review comments go out as a BCF 2.1 file for BIM coordination tools, and BCF files coming back add new topics as review comments and replies to the history of the comment they answer. A BCF status never closes a comment; the reviewer does. From the headless tools for now.' }
+    ]
+  },
+  {
     version: '2.368', date: '2026-12-05',
     items: [
       { title: 'Transformer load loss Pk', text: 'A Pk (kW) field on a transformer, main or in-line, gives its resistance per IEC 60909-0, at 20 °C for maximum fault currents and 75 °C for minimum. Leave it blank to keep the X/R.' }
