@@ -45,7 +45,7 @@ export function islandSample(scenario: IslandScenario): Project {
     gridSources: [{ id: 'grid-11kv', name: '11 kV bus – G1 + W0 + TU1 equivalent', kv: 11, faultKa: GRID_KA[scenario], ...(GRID_KA_MIN[scenario] ? { faultKaMin: GRID_KA_MIN[scenario] } : {}), xr: GRID_XR }],
     boards: [
       board(LVB, 'MDB', undefined, 'Substation LV board (T1 LV terminals)', {
-        sourceKva: 1000, sourceImpedancePct: 6, sourceXr: 5.362, vectorGroup: 'Dyn11', sourcePrimaryKv: 11, ratedCurrentA: 1600, txRef: 'T1'
+        sourceKva: 1000, sourceImpedancePct: 6, sourcePkKw: 11, vectorGroup: 'Dyn11', sourcePrimaryKv: 11, ratedCurrentA: 1600, txRef: 'T1'
       }),
       board('DB-01', 'DB', LVB, 'LV distribution board / feeder pillar, 4-pole busbar'),
       board('MP-01', 'SMDB', 'DB-01', 'Main LV panel', { mdDemandFactor: 0.9 }),

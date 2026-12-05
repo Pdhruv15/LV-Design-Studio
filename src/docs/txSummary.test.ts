@@ -99,8 +99,8 @@ describe('a first board fed from a source with a typed rating (no transformer)',
   it('prints the calculated fault level, marked, for a generator and for an inverter source', async () => {
     const gen = await fault(withSource({ kind: 'generator', ratedKva: 250, ratingA: 400, device: 'MCCB' }));
     expect(gen.row.faultKa).toBeUndefined();
-    expect(gen.row.faultCalc).toBe('2.4 (calc.)');
-    expect(gen.cells).toContain('2.4 (calc.)');
+    expect(gen.row.faultCalc).toBe('2.5 (calc.)');
+    expect(gen.cells).toContain('2.5 (calc.)');
     const pv = await fault(withSource({ kind: 'pv', ratedKva: 100, ratingA: 200, device: 'MCCB' }));
     expect(pv.row.faultCalc).toBe('0.17 (calc.)');
   });

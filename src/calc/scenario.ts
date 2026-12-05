@@ -1,5 +1,5 @@
 import { boardDemandKva, standbyBoards } from './sizing';
-import { designCurrentA, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XR, standbyXdPct } from './electrical';
+import { designCurrentA, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XR, standbyMaxZ, standbyXdPct } from './electrical';
 import { isMotor, motorStartDipPct, startingKva } from './motor';
 
 export { GENERATOR_XD_TRANSIENT_PCT, MOTOR_START_DIP_LIMIT_PCT, motorStartDipPct } from './motor';
@@ -29,6 +29,14 @@ export interface GeneratorScenario {
 }
 
 
+/** The standby set as a source: its maximum-case impedance (KG included) as % of Zb and its X/R. */
+function setSource(b: Board, voltageV: number): Pick<Board, 'sourceImpedancePct' | 'sourceXr'> {
+  const z = standbyMaxZ(b, voltageV);
+  if (!z || !(z.r > 0)) return { sourceImpedancePct: standbyXdPct(b), sourceXr: GENERATOR_XR };
+  const zb = (voltageV * voltageV) / (b.standby!.kva * 1000);
+  return { sourceImpedancePct: (Math.hypot(z.r, z.x) / zb) * 100, sourceXr: z.x / z.r };
+}
+
 export function generatorScenario(project: Project): GeneratorScenario {
   const backed = standbyBoards(project);
   // A generator board is a scenario source unless it is itself fed from
@@ -37,7 +45,7 @@ export function generatorScenario(project: Project): GeneratorScenario {
   const boards: Board[] = project.boards
     .filter((b) => backed.has(b.id))
     .map((b) => (sources.some((s) => s.id === b.id)
-      ? { ...b, upstreamId: undefined, sourceKva: b.standby!.kva, sourceImpedancePct: standbyXdPct(b), sourceXr: GENERATOR_XR }
+      ? { ...b, upstreamId: undefined, sourceKva: b.standby!.kva, ...setSource(b, project.voltageV) }
       : b));
   const feeders = project.feeders.filter((f) => backed.has(f.boardId) && (!f.feedsBoardId || backed.has(f.feedsBoardId)));
   // On generators the couplers are back to normally open: no transformers to run in parallel.
@@ -123,7 +131,7 @@ export function transformerOutage(project: Project, failedId: string): OutageSce
       ...project,
       boards: project.boards.map((b) => {
         if (b.id !== failedId) return b;
-        const { sourceKva: _kva, sourceImpedancePct: _z, sourceXr: _xr, ...rest } = b;
+        const { sourceKva: _kva, sourceImpedancePct: _z, sourceXr: _xr, sourcePkKw: _pk, ...rest } = b;
         return { ...rest, upstreamId: fromId };
       }),
       feeders: [...project.feeders, coupler]

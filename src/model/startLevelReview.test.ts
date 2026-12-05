@@ -37,10 +37,10 @@ describe('a source with its rating typed in the documents', () => {
     return { ...p, boards: p.boards.map((b) => (b.id === 'DB-1' ? { ...b, supply } : b)) };
   };
   it('the calculation report and the design basis say what the level rests on', () => {
-    // 250 kVA, X″d 15 %, 415 V: 1.05 × 347.8 A ÷ 0.15 = 2.43 kA. 100 kVA PV at 1.2 × rated: 1.2 × 139.1 A = 0.17 kA.
+    // 250 kVA, X″d 15 %, 415 V: 1.05 × 347.8 A ÷ 0.15 ÷ KG 0.9633 = 2.53 kA. 100 kVA PV at 1.2 × rated: 1.2 × 139.1 A = 0.17 kA.
     const g = gen({ kind: 'generator', ratedKva: 250 });
-    expect(buildReportHtml(g)).toContain('DB-1: diesel generator 250 kVA, X″d 15 %, 2.43 kA calculated');
-    expect(buildDesignBasis(g, []).system.supply).toEqual(['DB-1: diesel generator 250 kVA, X″d 15 %, 2.43 kA calculated']);
+    expect(buildReportHtml(g)).toContain('DB-1: diesel generator 250 kVA, X″d 15 %, 2.53 kA calculated');
+    expect(buildDesignBasis(g, []).system.supply).toEqual(['DB-1: diesel generator 250 kVA, X″d 15 %, 2.53 kA calculated']);
     const pv = gen({ kind: 'pv', ratedKva: 100 });
     expect(buildReportHtml(pv)).toContain('DB-1: solar PV 100 kVA, fault current 1.2 × rated, 0.17 kA calculated');
     expect(buildDesignBasis(pv, []).system.supply).toEqual(['DB-1: solar PV 100 kVA, fault current 1.2 × rated, 0.17 kA calculated']);

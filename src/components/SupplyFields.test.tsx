@@ -199,16 +199,27 @@ describe('SupplyFields', () => {
     expect(input('Fault current (× rated)')).toBeNull();
     type(input('Rating (kVA)'), '250');
     expect(last!.supply).toEqual({ kind: 'generator', ratedKva: 250 });
-    expect(input('Fault level Ik″ (kA)').placeholder).toBe('2.4 calculated'); // 1.05 × 347.8 A ÷ 0.15 = 2.43 kA
-    expect(supplyPoint(project, last!, false)!.lines).toEqual(['Ik″ 2.4 kA calculated', '250 kVA · X″d 15 %']);
+    expect(input('Fault level Ik″ (kA)').placeholder).toBe('2.5 calculated'); // 1.05 × 347.8 A ÷ 0.15 ÷ KG 0.9633 = 2.53 kA
+    expect(supplyPoint(project, last!, false)!.lines).toEqual(['Ik″ 2.5 kA calculated', '250 kVA · X″d 15 %']);
     type(input('X″d (%)'), '20');
-    expect(input('Fault level Ik″ (kA)').placeholder).toBe('1.8 calculated'); // 1.05 × 347.8 ÷ 0.20 = 1.83 kA
+    expect(input('Fault level Ik″ (kA)').placeholder).toBe('1.9 calculated'); // 1.05 × 347.8 ÷ 0.20 ÷ KG 0.9375 = 1.95 kA
     choose(select('Kind'), 'pv');
     expect(last!.supply).toEqual({ kind: 'pv', ratedKva: 250, xdPct: 20 }); // kept, not read by a PV source
     expect(input('X″d (%)')).toBeNull();
     expect(input('Fault current (× rated)').placeholder).toBe('1.2');
     type(input('Fault level Ik″ (kA)'), '12');
     expect(supplyPoint(project, last!, false)!.lines).toEqual(['Ik″ 12 kA given']);
+  });
+
+  it('the Ra (%) field of a generator stores raPct, and clears when blank; an inverter source has no such field', () => {
+    show(first({ supply: { kind: 'generator', ratedKva: 250 } }));
+    expect(input('Ra (%)').placeholder).toBe('from X/R');
+    type(input('Ra (%)'), '1');
+    expect(last!.supply).toEqual({ kind: 'generator', ratedKva: 250, raPct: 1 });
+    type(input('Ra (%)'), '');
+    expect(last!.supply!.raPct).toBeUndefined();
+    show(first({ supply: { kind: 'pv', ratedKva: 100 } }));
+    expect(input('Ra (%)')).toBeNull();
   });
 
   it('placeholders: 0.17 calculated for a small level, X/R 10 for a machine and "not used" for an inverter, the allowed load from the rating', () => {
