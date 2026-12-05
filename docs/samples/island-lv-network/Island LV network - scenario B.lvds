@@ -23,7 +23,7 @@
       "location": "Substation LV board (T1 LV terminals)",
       "sourceKva": 1000,
       "sourceImpedancePct": 6,
-      "sourceXr": 5.362,
+      "sourcePkKw": 11,
       "vectorGroup": "Dyn11",
       "sourcePrimaryKv": 11,
       "ratedCurrentA": 1600,

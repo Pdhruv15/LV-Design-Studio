@@ -57,6 +57,7 @@ export function projectInputIssues(p: Project): InputIssue[] {
     pos(b.sourceKva, 'transformer rating', ' kVA');
     pos(b.sourceImpedancePct, 'transformer impedance', ' %');
     pos(b.sourceXr, 'transformer X/R', '');
+    pos(b.sourcePkKw, 'transformer load loss Pk', ' kW');
     pos(b.sourcePrimaryKv, 'transformer primary voltage', ' kV');
     if (b.sourceTapPct !== undefined && b.sourceTapPct !== null && (!fin(b.sourceTapPct) || Math.abs(b.sourceTapPct) > 10)) bad.push(`transformer tap ${show(b.sourceTapPct)} % (must be between -10 and 10)`);
     const sb = b.standby;
@@ -120,6 +121,7 @@ export function projectInputIssues(p: Project): InputIssue[] {
       need(fin(f.inlineTx.sourceKva) && f.inlineTx.sourceKva > 0, 'in-line transformer kVA', f.inlineTx.sourceKva, 'above 0');
       need(fin(f.inlineTx.sourceImpedancePct) && f.inlineTx.sourceImpedancePct > 0, 'in-line transformer impedance %', f.inlineTx.sourceImpedancePct, 'above 0');
       if (f.inlineTx.sourceXr !== undefined) need(fin(f.inlineTx.sourceXr) && f.inlineTx.sourceXr > 0, 'in-line transformer X/R', f.inlineTx.sourceXr, 'above 0');
+      if (f.inlineTx.sourcePkKw !== undefined) need(fin(f.inlineTx.sourcePkKw) && f.inlineTx.sourcePkKw > 0, 'in-line transformer load loss Pk kW', f.inlineTx.sourcePkKw, 'above 0');
       if (f.inlineTx.sourcePrimaryKv !== undefined) need(fin(f.inlineTx.sourcePrimaryKv) && f.inlineTx.sourcePrimaryKv > 0, 'in-line transformer primary kV', f.inlineTx.sourcePrimaryKv, 'above 0');
     }
     if (f.loadItems !== undefined) {

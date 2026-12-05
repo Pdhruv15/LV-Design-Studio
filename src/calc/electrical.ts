@@ -229,7 +229,11 @@ export function inlineTxDropPct(project: Project, incomer: Feeder): number {
   if (!t?.sourceKva || !t.sourceImpedancePct) return 0;
   const { totalP, totalQ } = incomerBasis(incomer, project), s = Math.hypot(totalP, totalQ);
   const cos = s > 0 ? totalP / s : 0.85, sin = s > 0 ? totalQ / s : Math.sqrt(1 - 0.85 * 0.85);
-  const uR = t.sourceImpedancePct / Math.sqrt(1 + (t.sourceXr ?? DEFAULT_TRANSFORMER_XR) ** 2), uX = uR * (t.sourceXr ?? DEFAULT_TRANSFORMER_XR);
+  let uR = t.sourceImpedancePct / Math.sqrt(1 + (t.sourceXr ?? DEFAULT_TRANSFORMER_XR) ** 2), uX = uR * (t.sourceXr ?? DEFAULT_TRANSFORMER_XR);
+  if (t.sourcePkKw) { // the load loss gives R (at 75 °C, the running temperature); X from |Z|
+    const z = transformerZ(t.sourceKva, t.sourceImpedancePct, 1000, t.sourceXr, t.sourcePkKw, 'min');
+    uR = (z.r / Math.hypot(z.r, z.x)) * t.sourceImpedancePct; uX = (z.x / Math.hypot(z.r, z.x)) * t.sourceImpedancePct;
+  }
   return (s / t.sourceKva) * (uR * cos + uX * sin) - tapBoostPct(t);
 }
 
@@ -301,6 +305,23 @@ export function transformerImpedance(sourceKva: number, impedancePct: number, vo
   const z = (voltageV * voltageV * (impedancePct / 100)) / (sourceKva * 1000);
   const r = z / Math.sqrt(1 + xr * xr);
   return { r, x: r * xr };
+}
+
+/** Copper temperature correction of a transformer's load-loss resistance: R20 = R75 × (234.5 + 20) ÷ (234.5 + 75). */
+export const TX_R20_FACTOR = (234.5 + 20) / (234.5 + 75);
+
+/** A real transformer's impedance at the voltage it is referred to. Without a load loss Pk (kW at 75 °C) it is
+ * `transformerImpedance` (X/R split, the same in both cases). With Pk (IEC 60909-0 eq. 7): R75 = Pk·U²/Sr²,
+ * X = √(Z² − R75²); the maximum fault case takes R at 20 °C, the minimum case and load flow R75. A Pk that is not
+ * below |Z| is invalid and falls back to the X/R. */
+export function transformerZ(sourceKva: number, impedancePct: number, voltageV: number, xr: number | undefined, pkKw: number | undefined, mode: 'max' | 'min'): Impedance {
+  const byXr = transformerImpedance(sourceKva, impedancePct, voltageV, xr ?? DEFAULT_TRANSFORMER_XR);
+  if (!(pkKw && pkKw > 0)) return byXr;
+  const sVa = sourceKva * 1000;
+  const z = (voltageV * voltageV * (impedancePct / 100)) / sVa;
+  const r75 = (pkKw * 1000 * voltageV * voltageV) / (sVa * sVa);
+  if (!(r75 < z)) return byXr;
+  return { r: mode === 'max' ? r75 * TX_R20_FACTOR : r75, x: Math.sqrt(z * z - r75 * r75) };
 }
 
 /** Rated power factor of a generator set (cos φrG), for the IEC 60909-0 correction factor KG. */
@@ -405,13 +426,13 @@ function gridZ(g: GridSource, c: number, mva: number, voltageV: number): Impedan
 
 /** Source impedance at a main board with a transformer: the transformers joined by closed couplers in
  * parallel, each in series with its grid source; transformers on one source share its impedance. */
-export function mainSourceImpedance(project: Project, board: Board, grid: (g: GridSource | undefined, voltageV: number) => Impedance | undefined = gridImpedance): Impedance {
+export function mainSourceImpedance(project: Project, board: Board, grid: (g: GridSource | undefined, voltageV: number) => Impedance | undefined = gridImpedance, mode: 'max' | 'min' = 'max'): Impedance {
   const group = parallelGroup(project, board.id), v = boardVoltageV(project, board.id);
   const bySource = new Map<string, { zq?: Impedance; zt: Impedance[] }>();
   for (const b of group.length ? group : [board]) {
     const g = gridSourceOf(project, b);
     const e = bySource.get(g?.id ?? '') ?? { zq: grid(g, v), zt: [] };
-    e.zt.push(transformerImpedance(b.sourceKva!, b.sourceImpedancePct!, v, b.sourceXr));
+    e.zt.push(transformerZ(b.sourceKva!, b.sourceImpedancePct!, v, b.sourceXr, b.sourcePkKw, mode));
     bySource.set(g?.id ?? '', e);
   }
   const branches = [...bySource.values()].map((e) => {
@@ -608,9 +629,9 @@ const boardCable = (project: Project, f: Feeder): Impedance => cableImpedance(f.
 
 /** The in-line transformer on a feeder between two boards (kVA and Z % typed), as an impedance at the secondary voltage (the fed
  * board's), the same default X/R as a main transformer. Undefined for a feeder without one. */
-export function inlineTxImpedance(project: Pick<Project, 'voltageV' | 'boards'>, feeder: Feeder | undefined, boardId: string): Impedance | undefined {
+export function inlineTxImpedance(project: Pick<Project, 'voltageV' | 'boards'>, feeder: Feeder | undefined, boardId: string, mode: 'max' | 'min' = 'max'): Impedance | undefined {
   const t = feeder?.inlineTx;
-  return t?.sourceKva && t.sourceImpedancePct ? transformerImpedance(t.sourceKva, t.sourceImpedancePct, boardVoltageV(project, boardId), t.sourceXr ?? DEFAULT_TRANSFORMER_XR) : undefined;
+  return t?.sourceKva && t.sourceImpedancePct ? transformerZ(t.sourceKva, t.sourceImpedancePct, boardVoltageV(project, boardId), t.sourceXr, t.sourcePkKw, mode) : undefined;
 }
 
 /** The impedance `d` at a board below a feeder, seen from the board above: the cable (and the in-line transformer when there is one,

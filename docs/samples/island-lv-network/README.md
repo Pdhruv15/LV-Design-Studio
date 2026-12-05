@@ -16,7 +16,7 @@ The app's board-by-board study starts at an MV grid source or at a transformer o
 | Sample | In the app | Entered |
 |---|---|---|
 | G1, W0, TU1, C1, 11 kV bus | Grid source "11 kV bus – G1 + W0 + TU1 equivalent" | 11 kV, 0.8144 kA (15.5 MVA), X/R 11.56, minimum 0.382 kA. B: 1.6289 kA, no minimum |
-| T1 | Transformer of LVB-01 | 1000 kVA, 6 %, X/R 5.36 (from Pk 11 kW), Dyn11, 11 kV primary |
+| T1 | Transformer of LVB-01 | 1000 kVA, 6 %, Pk 11 kW at 75 °C, Dyn11, 11 kV primary |
 | LVB-01 | Main board (MDB) | Busbar 1600 A. Q1 1600 A incomer |
 | DB-01 | Board (DB) | – |
 | MP-01 | Sub-main board (SMDB) | Panel demand factor 0.9 |
@@ -46,13 +46,13 @@ Three-phase maximum fault current, scenario A, in kA:
 
 | Point | Expected | Board study | Diff % | Sketch solver | Diff % |
 |---|---:|---:|---:|---:|---:|
-| F1 LVB-01 | 11.91 | 11.59 | −2.7 | 11.76 | −1.2 |
-| F2 DB-01 | 10.21 | 9.97 | −2.4 | 10.09 | −1.2 |
-| F3 MP-01 | 9.51 | 9.30 | −2.3 | 9.40 | −1.2 |
-| F4A SDB-A | 5.24 | 5.18 | −1.2 | 5.20 | −0.9 |
-| F4B SDB-B | 6.88 | 6.76 | −1.7 | 6.80 | −1.1 |
-| F4C SDB-C | 8.00 | 7.84 | −2.0 | 7.90 | −1.2 |
-| F4D SDB-D | 3.98 | 3.94 | −0.9 | 3.95 | −0.7 |
+| F1 LVB-01 | 11.91 | 11.61 | −2.5 | 11.95 | 0.3 |
+| F2 DB-01 | 10.21 | 9.99 | −2.1 | 10.24 | 0.3 |
+| F3 MP-01 | 9.51 | 9.33 | −1.9 | 9.54 | 0.3 |
+| F4A SDB-A | 5.24 | 5.21 | −0.7 | 5.25 | 0.2 |
+| F4B SDB-B | 6.88 | 6.80 | −1.1 | 6.89 | 0.2 |
+| F4C SDB-C | 8.00 | 7.88 | −1.5 | 8.02 | 0.3 |
+| F4D SDB-D | 3.98 | 3.96 | −0.4 | 3.98 | 0.1 |
 
 - **Board study.** This is the saved project, with the results as in the short circuit report and the fault point table.
 - **Sketch solver.** This is the network solver merged in PR 830, which has no screen yet. In it the network is drawn in full: G1, TU1, C1, T1 and the cables, with W0 left out.
@@ -71,11 +71,10 @@ Each cause is marked as method, missing element, or units/input.
    - Effect: −2.5 % at F1. This is most of the board study's difference, and F0A is −4.5 %.
    - Entering 0.853 kA (× 1.1 / 1.05) would remove it. That was not done, because it would change an input to make a result match.
    - The sketch solver has no such step, because the generator is drawn.
-2. **T1 resistance at 75 °C: method.**
-   - The app has no load-loss field. R comes from X/R 5.36, which was worked out from Pk at 75 °C: 1.76 mΩ.
-   - The hand calculation's maximum case uses R20: 1.45 mΩ.
-   - Effect: −0.2 % on Ik″. The peak factor κ is lower (1.68 against 1.71 at F1), so ip is −4.3 % at F1.
-   - TU1 in the sketch is the same: −0.05 %.
+2. **T1 resistance at 75 °C: done in v2.368.**
+   - A Pk (kW) field on the transformer gives R from the load loss (IEC 60909-0 eq. 7). The sample's Pk 11 kW is entered as given on T1 (and Pk 28 kW on TU1 in the sketch); the X/R 5.36 that was worked out from it is no longer typed.
+   - The maximum case takes R20 (1.45 mΩ, as the hand calculation); the minimum case and the load flow take R75 (1.76 mΩ).
+   - Effect: T1 R now matches (1.45 mΩ). The peak factor κ at F1 is 1.71 (was 1.68), so ip at F1 is −2.4 % (was −4.3 %) and Ik″ −2.5 % (was −2.7 %).
 3. **Generator KG and ra: done in v2.367.**
    - The maximum case applies KG = c max ÷ (1 + x″d sin φ) = 0.963 (cos φ 0.8) to the generator's sub-transient impedance, and a new Ra (%) field takes the armature resistance. The sample's ra 0.01 p.u. (1 %) is entered as given on G1 (and G2) in the sketch and on the generator board; the X/R of 15 is no longer typed.
    - Effect: F0 is 31.40 kA, as expected (was 30.31, −3.5 %). In the sketch, F1 is 11.92 kA against 11.91 (was −1.2 %).
@@ -129,7 +128,6 @@ These are listed rather than skipped:
 - **An island with generators only in the sketch:**
   - Since v2.367 a sketch generator can carry its own voltage (kV), which gives its bus a voltage when no grid source reaches it. The comparison no longer adds a 1 VA reference source. A generator without a voltage still gives "Bus GEN has no voltage: it is not connected to a source."
 - **Fields the app has no place for:**
-  - Transformer load loss Pk, and R20 for the maximum case.
   - Q1 ACB settings (Isd 4800 A, Ii off), Icu and Icm.
   - Cable R and X saved with the project.
 - **Calculations:**

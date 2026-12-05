@@ -1,7 +1,7 @@
 import type { Board, Feeder, Project } from '../types';
 import { lvSupplied, settingsOf } from '../types';
 import { boardsInSupplyOrder, boardTotals } from './summary';
-import { DEFAULT_TRANSFORMER_XR, faultCurrentKA, gridImpedance, gridSourceOf, parallelGroup, parallelZ, transformerImpedance, type Impedance } from './electrical';
+import { DEFAULT_TRANSFORMER_XR, faultCurrentKA, gridImpedance, gridSourceOf, parallelGroup, parallelZ, transformerImpedance, transformerZ, type Impedance } from './electrical';
 import { switchedOnBoard } from './capSwitching';
 import { STANDARD_BREAKER_A, chooseGenerator, isEssential, standbyBoards, type GeneratorChoice } from './sizing';
 import { catalogueTxKva, DEWA_TX_KVA, TX_SIZE_LISTS, txSizeList, type TxSizeList } from './sizeLists';
@@ -131,7 +131,7 @@ export function sizeTransformers(project: Project, plan: TxGenPlan = txGenPlanOf
     const installedKva = b.sourceKva;
     const checkKva = recommendedKva ?? installedKva;
     const tie = (project.ties ?? []).find((t) => t.a === b.id || t.b === b.id);
-    const parallelWith = parallelGroup(project, b.id).slice(1).map((o) => transformerImpedance(o.sourceKva!, o.sourceImpedancePct!, project.voltageV, o.sourceXr));
+    const parallelWith = parallelGroup(project, b.id).slice(1).map((o) => transformerZ(o.sourceKva!, o.sourceImpedancePct!, project.voltageV, o.sourceXr, o.sourcePkKw, 'max'));
     let outage: TxRow['outage'];
     if (tie) {
       const other = tie.a === b.id ? tie.b : tie.a;

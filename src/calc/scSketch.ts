@@ -1,4 +1,4 @@
-import { C_MAX, C_MV, DEFAULT_GRID_XR, DEFAULT_TRANSFORMER_XR, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XD_TRANSIENT_DEFAULT_PCT, GENERATOR_XR, MOTOR_LOCKED_ROTOR_MULTIPLE, MOTOR_RX, cableImpedance, generatorKg, generatorMaxZ, generatorMinZ, gridFaultMvaMin, gridImpedance, gridImpedanceMin, transformerImpedance, type Impedance } from './electrical';
+import { C_MAX, C_MV, DEFAULT_GRID_XR, DEFAULT_TRANSFORMER_XR, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XD_TRANSIENT_DEFAULT_PCT, GENERATOR_XR, MOTOR_LOCKED_ROTOR_MULTIPLE, MOTOR_RX, cableImpedance, generatorKg, generatorMaxZ, generatorMinZ, gridFaultMvaMin, gridImpedance, gridImpedanceMin, transformerZ, type Impedance } from './electrical';
 import { DEFAULT_BASE_MVA, peakFactor, puBase, type PuValue } from './perUnit';
 import type { CableFamily } from './cableFamily';
 
@@ -11,7 +11,7 @@ export interface ScBus { id: string; name: string }
 /** Fault MVA wins; else from the fault current: √3 · kV · kA. */
 /** A grid source; the minimum level (faultMvaMin, else faultKaMin) is used in the minimum case when given. */
 export interface ScSource { id: string; busId: string; kv: number; faultMva?: number; faultKa?: number; faultMvaMin?: number; faultKaMin?: number; xr?: number }
-export interface ScTransformer { id: string; name: string; fromBusId: string; toBusId: string; kva: number; primaryKv: number; secondaryKv: number; zPct: number; xr?: number; vectorGroup?: string; tapPct?: number }
+export interface ScTransformer { id: string; name: string; fromBusId: string; toBusId: string; kva: number; primaryKv: number; secondaryKv: number; zPct: number; xr?: number; pkKw?: number; vectorGroup?: string; tapPct?: number }
 export interface ScCable { id: string; fromBusId: string; toBusId: string; csaMm2: number; family: CableFamily; lengthM: number; runs?: number }
 export interface ScGenerator { id: string; name: string; busId: string; kva: number; xdSubPct?: number; xdTransPct?: number; sustainedMultiple?: number; xr?: number;
   /** Armature resistance ra, % on the rating (absent = from the X/R). */
@@ -119,9 +119,9 @@ function build(sketch: ScSketch, mode: ScMode): Network {
     const secKv = pos(t.secondaryKv) ? t.secondaryKv : kv.get(t.toBusId);
     if (!pos(secKv)) { warnings.push(`Transformer ${t.name || t.id} has no voltage.`); continue; }
     // Tap is ignored for fault levels, as in the board-by-board study.
-    const z = transformerImpedance(t.kva, t.zPct, secKv * 1000, pos(t.xr) ? t.xr : DEFAULT_TRANSFORMER_XR);
+    const z = transformerZ(t.kva, t.zPct, secKv * 1000, pos(t.xr) ? t.xr : undefined, pos(t.pkKw) ? t.pkKw : undefined, mode);
     const pu = asPu(z, puBase(baseMva, secKv).zOhm);
-    element({ id: t.id, kind: 'transformer', name: t.name || t.id, data: `${n(t.kva)} kVA, ${n(t.zPct)} %, ${n(t.primaryKv, 3)} / ${n(secKv, 3)} kV, X/R ${n(pos(t.xr) ? t.xr : DEFAULT_TRANSFORMER_XR)}`, baseKv: secKv }, pu);
+    element({ id: t.id, kind: 'transformer', name: t.name || t.id, data: `${n(t.kva)} kVA, ${n(t.zPct)} %, ${n(t.primaryKv, 3)} / ${n(secKv, 3)} kV, ${pos(t.pkKw) ? `Pk ${n(t.pkKw)} kW` : `X/R ${n(pos(t.xr) ? t.xr : DEFAULT_TRANSFORMER_XR)}`}`, baseKv: secKv }, pu);
     net.branches.push({ a, b, z: pu });
   }
   for (const g of sketch.generators) {

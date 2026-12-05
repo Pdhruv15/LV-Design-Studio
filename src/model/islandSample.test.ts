@@ -9,7 +9,7 @@ import { checkReferences } from './integrity';
 import { projectInputIssues } from './projectValidate';
 import { setCables } from '../calc/cableTable';
 import { feederFamily, type CableFamily } from '../calc/cableFamily';
-import { cableImpedance, designCurrentA, evaluateFeeder, faultCurrentKA, generatorMinSource, gridImpedance, gridImpedanceMin, impedanceToBoard, supplySourceLevel, transformerImpedance } from '../calc/electrical';
+import { cableImpedance, designCurrentA, evaluateFeeder, faultCurrentKA, generatorMinSource, gridImpedance, gridImpedanceMin, impedanceToBoard, supplySourceLevel, transformerZ } from '../calc/electrical';
 import { C_MIN, cpcOf, evaluateEarthing, instantaneousTripA } from '../calc/earthing';
 import { panelSummary } from '../calc/panelDemand';
 import { peakFactor, puFaultAt } from '../calc/perUnit';
@@ -88,10 +88,9 @@ const FLAT: CableFamily = { conductor: 'cu', insulation: 'xlpe', form: 'flat' };
 const DEFAULT: CableFamily = { conductor: 'cu', insulation: 'xlpe', form: 'multi' };
 /** The network of the hand calculation as a sketch. W0 (busduct) is left out: the sketch has no busduct. */
 function islandSketch(scenario: 'A' | 'B'): ScSketch {
-  const ur = (28 / 3150) * 100, xr = Math.sqrt(6 * 6 - ur * ur) / ur; // TU1: Z 6 %, R75 28 kW on 3150 kVA
   const bus = (id: string) => ({ id, name: id });
   const gen = (id: string, busId: string) => ({ id, name: id, busId, kva: 3000, xdSubPct: 15, xdTransPct: 25, sustainedMultiple: 3, raPct: 1, kv: 0.4 });
-  const tu = (id: string, from: string) => ({ id, name: id, fromBusId: from, toBusId: 'HV11', kva: 3150, primaryKv: 0.4, secondaryKv: 11, zPct: 6, xr });
+  const tu = (id: string, from: string) => ({ id, name: id, fromBusId: from, toBusId: 'HV11', kva: 3150, primaryKv: 0.4, secondaryKv: 11, zPct: 6, pkKw: 28 }); // TU1: Z 6 %, Pk 75 °C 28 kW on 3150 kVA
   const cab = (id: string, from: string, to: string, csaMm2: number, lengthM: number, family: CableFamily) => ({ id, fromBusId: from, toBusId: to, csaMm2, family, lengthM });
   const boards = ['LVB-01', 'DB-01', 'MP-01', 'SDB-A', 'SDB-B', 'SDB-C', 'SDB-D'];
   const B = scenario === 'B';
@@ -100,7 +99,7 @@ function islandSketch(scenario: 'A' | 'B'): ScSketch {
     buses: [bus('GEN'), ...(B ? [bus('GEN2')] : []), bus('HV11'), bus('T1HV'), ...boards.map(bus)],
     sources: [],
     generators: [gen('G1', 'GEN'), ...(B ? [gen('G2', 'GEN2')] : [])],
-    transformers: [tu('TU1', 'GEN'), ...(B ? [tu('TU2', 'GEN2')] : []), { id: 'T1', name: 'T1', fromBusId: 'T1HV', toBusId: 'LVB-01', kva: 1000, primaryKv: 11, secondaryKv: 0.4, zPct: 6, xr: 5.362 }],
+    transformers: [tu('TU1', 'GEN'), ...(B ? [tu('TU2', 'GEN2')] : []), { id: 'T1', name: 'T1', fromBusId: 'T1HV', toBusId: 'LVB-01', kva: 1000, primaryKv: 11, secondaryKv: 0.4, zPct: 6, pkKw: 11 }],
     cables: [
       cab('C1', 'HV11', 'T1HV', 240, 6, FLAT),
       ...['C2', 'C3', 'C4A', 'C4B', 'C4C', 'C4D'].map((id) => { const f = feeder(pA, id); return cab(id, f.boardId, f.feedsBoardId!, f.cableCsaMm2, f.lengthM, id === 'C2' ? TREFOIL : DEFAULT); })
@@ -139,7 +138,7 @@ function comparison(): string {
 
   // a. Elements
   const gridZ = gridImpedance(pA.gridSources![0], 400)!;
-  const t1 = transformerImpedance(1000, 6, 400, 5.362);
+  const t1 = transformerZ(1000, 6, 400, undefined, 11, 'max');
   const gen = generatorBoardProject();
   const genZ = supplySourceLevel(gen.p, gen.b).z;
   const aRows: Row[] = [

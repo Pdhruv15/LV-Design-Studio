@@ -323,7 +323,7 @@ export interface Feeder {
 
 /** The transformer data of an in-line transformer: the main board's own transformer fields, so nothing is entered twice.
  * `sourcePrimaryKv` absent = the voltage of the board it leaves; the secondary is the fed board's `voltageV`. */
-export type InlineTransformer = Pick<Board, 'sourceKva' | 'sourceImpedancePct' | 'sourceXr' | 'vectorGroup' | 'sourcePrimaryKv' | 'sourceTapPct'>;
+export type InlineTransformer = Pick<Board, 'sourceKva' | 'sourceImpedancePct' | 'sourceXr' | 'sourcePkKw' | 'vectorGroup' | 'sourcePrimaryKv' | 'sourceTapPct'>;
 
 /** A spare or a space on a board. On a DB / EDB it takes a slot of the load schedule (phase + way);
  * on an MDB / SMDB / MCC it is listed after the outgoing feeders (phase RYB = TP, R/Y/B = SP). */
@@ -447,6 +447,7 @@ export interface Board {
   sourceKva?: number; // only set on the main board (transformer rating)
   sourceImpedancePct?: number; // transformer impedance %, only on main board
   sourceXr?: number; // transformer X/R ratio, only on main board (default 5)
+  sourcePkKw?: number; // rated load loss Pk of the transformer at 75 °C, kW: gives R (R20 for maximum faults, R75 for minimum); absent = from the X/R
   vectorGroup?: string; // transformer vector group, e.g. "Dyn11" (default)
   sourcePrimaryKv?: number; // transformer primary voltage, kV; absent = the grid source's voltage, else 11
   sourceTapPct?: number; // off-circuit tap on the primary winding, % (-5 to +5, absent = 0); a minus tap raises the secondary voltage

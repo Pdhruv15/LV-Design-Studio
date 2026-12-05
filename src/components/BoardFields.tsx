@@ -38,7 +38,7 @@ export default function BoardFields({ board, onChange, section, building, groups
     // Full text on hover: long names are cut off in a narrow side panel.
     <input value={board[key] ?? ''} title={board[key] || undefined} placeholder={placeholder} onChange={(e) => set(key, e.target.value || (key === 'name' ? '' : undefined))} />
   );
-  const num = (key: 'ratedCurrentA' | 'sourceKva' | 'sourceImpedancePct' | 'sourceXr', step = 1, placeholder = '') => (
+  const num = (key: 'ratedCurrentA' | 'sourceKva' | 'sourceImpedancePct' | 'sourceXr' | 'sourcePkKw', step = 1, placeholder = '') => (
     <input
       type="number"
       step={step}
@@ -55,6 +55,7 @@ export default function BoardFields({ board, onChange, section, building, groups
         <label>Transformer (kVA){num('sourceKva', 50)}</label>
         <label>Impedance Z (%){num('sourceImpedancePct', 0.1)}</label>
         <label>X/R ratio{num('sourceXr', 0.5, String(DEFAULT_TRANSFORMER_XR))}</label>
+        <label>Pk (kW){num('sourcePkKw', 0.1, 'from X/R')}</label>
         <label>Vector group
           <input value={board.vectorGroup ?? ''} placeholder="Dyn11" list={`vector-groups-${board.id}`} onChange={(e) => set('vectorGroup', e.target.value.trim() || undefined)} />
           <datalist id={`vector-groups-${board.id}`}>{VECTOR_GROUPS.map((g) => <option key={g} value={g} />)}</datalist>

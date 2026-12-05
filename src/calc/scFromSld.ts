@@ -104,7 +104,7 @@ function sketchOf(project: Project): Built {
         if (!sketch.sources.some((s) => s.id === gid)) {
           sketch.sources.push({ id: gid, busId: mv, kv: g?.kv ?? transformerPrimaryKv(project, b), faultMva: mva ?? INFINITE_MVA, ...(mva ? { faultMvaMin: g!.faultMvaMin, faultKaMin: g!.faultKaMin, xr: g!.xr } : {}) });
         }
-        sketch.transformers.push({ id: `T:${b.id}`, name: `Transformer at ${b.id}`, fromBusId: mv, toBusId: here, kva: b.sourceKva, primaryKv: transformerPrimaryKv(project, b), secondaryKv: kvOf(b), zPct: b.sourceImpedancePct, xr: b.sourceXr, vectorGroup: b.vectorGroup, tapPct: b.sourceTapPct });
+        sketch.transformers.push({ id: `T:${b.id}`, name: `Transformer at ${b.id}`, fromBusId: mv, toBusId: here, kva: b.sourceKva, primaryKv: transformerPrimaryKv(project, b), secondaryKv: kvOf(b), zPct: b.sourceImpedancePct, xr: b.sourceXr, pkKw: b.sourcePkKw, vectorGroup: b.vectorGroup, tapPct: b.sourceTapPct });
       } else {
         // A supply with a stated, calculated or assumed level, and its incoming cable: the level's own impedance gives its fault MVA.
         const z = supplySourceLevel(project, b).z, zAbs = Math.hypot(z.r, z.x), v = boardVoltageV(project, b.id);
@@ -129,7 +129,7 @@ function sketchOf(project: Project): Built {
       if (f.inlineTx?.sourceKva && f.inlineTx.sourceImpedancePct) {
         // The transformer next to the board it leaves, the cable on its secondary side.
         const t = f.inlineTx, secKv = kvOf(child), tx = f.lengthM > 0 ? bus(`TX:${f.id}`, `Transformer on ${f.id}`) : b;
-        sketch.transformers.push({ id: `T:${f.id}`, name: `Transformer on ${f.id}`, fromBusId: a, toBusId: tx, kva: t.sourceKva!, primaryKv: positive(t.sourcePrimaryKv) ? t.sourcePrimaryKv : kvOf(from), secondaryKv: secKv, zPct: t.sourceImpedancePct!, xr: t.sourceXr ?? DEFAULT_TRANSFORMER_XR, vectorGroup: t.vectorGroup, tapPct: t.sourceTapPct });
+        sketch.transformers.push({ id: `T:${f.id}`, name: `Transformer on ${f.id}`, fromBusId: a, toBusId: tx, kva: t.sourceKva!, primaryKv: positive(t.sourcePrimaryKv) ? t.sourcePrimaryKv : kvOf(from), secondaryKv: secKv, zPct: t.sourceImpedancePct!, xr: t.sourceXr ?? DEFAULT_TRANSFORMER_XR, pkKw: t.sourcePkKw, vectorGroup: t.vectorGroup, tapPct: t.sourceTapPct });
         if (f.lengthM > 0) cable(b, tx);
       } else cable(b, a);
     } else if (!f.feedsBoardId && (marked.has(f.id) || (project.motorContribution && isMotor(f) && starterOf(f) !== 'VFD' && f.loadKw > 0))) {
