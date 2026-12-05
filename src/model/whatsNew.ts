@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.365', date: '2026-12-04',
+    items: [
+      { title: 'Breaker before an in-line transformer', text: 'The breaker on the board above an in-line transformer is now checked against the current on its own side of the transformer, not the cable current behind it.' }
+    ]
+  },
+  {
     version: '2.363', date: '2026-12-04',
     items: [
       { title: 'Load schedule: Filter for many panels', text: 'When a tab has more panels than fit on the row, a Filter button (Floor, Fed from, Status) and a searchable "+ n more" list take over. Panels now follow number order (DB-1, DB-2 … DB-83), including the ribbon\'s previous / next.' }
