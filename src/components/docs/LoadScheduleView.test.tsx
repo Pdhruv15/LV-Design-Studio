@@ -398,9 +398,9 @@ const wait = async () => { await act(async () => { await Promise.resolve(); }); 
 
 describe('the board steps', () => {
   it('give the panels either side in the schedule\'s order, across panel types, none at the ends', () => {
-    // MDB, then SMDBs, then DBs, then MCCs.
+    // MDB, then SMDBs, then DBs, then MCCs; each type in number order.
     mount();
-    expect(published).toMatchObject({ board: true, prevBoard: 'SMDB-FF', nextBoard: 'MCC-1' });
+    expect(published).toMatchObject({ board: true, prevBoard: 'SMDB-GF', nextBoard: 'MCC-1' });
     act(() => published!.onBoardStep(1));
     expect(visited).toEqual(['MCC-1']);
     expect(published).toMatchObject({ board: true, prevBoard: 'DB-GF1', nextBoard: undefined }); // the MD form of the last panel
@@ -413,7 +413,7 @@ describe('the board steps', () => {
   it('start at the first panel, and are off on the TCL summary and the busbar riser', () => {
     shown = 'MDB-1';
     mount();
-    expect(published).toMatchObject({ board: true, prevBoard: undefined, nextBoard: 'SMDB-GF' });
+    expect(published).toMatchObject({ board: true, prevBoard: undefined, nextBoard: 'SMDB-FF' });
     act(() => { [...document.querySelectorAll('button')].find((b) => b.textContent === 'TCL summary')!.click(); });
     expect(published).toMatchObject({ board: false, prevBoard: undefined, nextBoard: undefined });
   });
