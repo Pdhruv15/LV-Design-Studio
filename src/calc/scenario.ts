@@ -131,7 +131,7 @@ export function transformerOutage(project: Project, failedId: string): OutageSce
       ...project,
       boards: project.boards.map((b) => {
         if (b.id !== failedId) return b;
-        const { sourceKva: _kva, sourceImpedancePct: _z, sourceXr: _xr, ...rest } = b;
+        const { sourceKva: _kva, sourceImpedancePct: _z, sourceXr: _xr, sourcePkKw: _pk, ...rest } = b;
         return { ...rest, upstreamId: fromId };
       }),
       feeders: [...project.feeders, coupler]

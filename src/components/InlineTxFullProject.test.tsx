@@ -47,4 +47,17 @@ describe('the in-line transformer in a full project', () => {
     expect(save).toHaveBeenCalledTimes(1);
     expect(save.mock.calls[0][1]).toEqual({ boardId: 'MCC-1', voltageV: 690 });
   });
+
+  it('the Pk (kW) field of the in-line transformer is saved as sourcePkKw', () => {
+    const initial = full.feeders.find((f) => f.id === 'INC-MCC-1')!, save = vi.fn();
+    act(() => root.render(<FeederForm project={full} boardId={initial.boardId} initial={initial} onSave={save} onClose={() => {}} />));
+    act(() => [...host.querySelectorAll<HTMLElement>('[role=tab]')].find((t) => t.textContent === 'Cable')!.click());
+    const field = [...host.querySelectorAll('label')].find((l) => l.textContent?.startsWith('Pk (kW)'))!.querySelector('input')!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(field, '7.5');
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    act(() => (host.querySelector('form') as HTMLFormElement).requestSubmit());
+    expect(save.mock.calls[0][0].inlineTx.sourcePkKw).toBe(7.5);
+  });
 });
