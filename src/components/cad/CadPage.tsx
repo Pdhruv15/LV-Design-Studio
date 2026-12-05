@@ -1096,8 +1096,8 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   }, [editTick]); // eslint-disable-line react-hooks/exhaustive-deps -- once per take-over
   // Grips on every drawn object picked, up to the limit set in Options; each in a shape that suits it.
   const gripList = useMemo(() => (draft.grips && tool === 'none' && srcSk.length > 0 && pickedSk.length + pickedItems.length + pickedDw.length <= draft.gripMax
-    ? srcSk.flatMap((it) => gripsOf(it).map((g, i) => ({ id: it.id, i, ...g, shape: (g.kind === 'radius' || g.kind === 'width' ? 'diamond' : g.kind === 'mid' && it.pts.length > 2 ? 'bar' : 'square') as 'square' | 'bar' | 'diamond' }))) : []),
-  [draft.grips, draft.gripMax, tool, srcSk, pickedSk.length, pickedItems.length, pickedDw.length]);
+    ? srcSk.flatMap((it) => gripsOf(it, defsAll).map((g, i) => ({ id: it.id, i, ...g, shape: (g.kind === 'radius' || g.kind === 'width' ? 'diamond' : g.kind === 'mid' && it.pts.length > 2 ? 'bar' : 'square') as 'square' | 'bar' | 'diamond' }))) : []),
+  [draft.grips, draft.gripMax, tool, srcSk, defsAll, pickedSk.length, pickedItems.length, pickedDw.length]);
   const gripOf = (g: { id: string; i: number } | null) => (g ? gripList.findIndex((x) => x.id === g.id && x.i === g.i) : -1);
   // The architect's lines on shown layers: cutting edges and boundaries for Trim and Extend.
   const drawingSegs = useMemo(() => (drawn && (tool === 'trim' || tool === 'extend') ? segmentsOn(drawn.segs, drawn.segLayers, drawn.info.origin, new Set(drawn.info.layers.map((_, i) => i).filter((i) => layersOn[i]))) : []), [drawn, layersOn, tool]);
@@ -2782,7 +2782,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     // A hot grip of a drawn object picked (phase 4): move, copy, rotate or mirror from it, and a polyline's vertices.
     const hotIt = hotGrip ? srcAll.find((x) => x.id === hotGrip.id) : undefined;
     if (hotIt && hotGrip) {
-      const g = gripsOf(hotIt)[hotGrip.i];
+      const g = gripsOf(hotIt, defsAll)[hotGrip.i];
       if (g) { setPromptMenu({ at: screen, items: gripMenu({ index: hotGrip.i, kind: g.kind, it: hotIt }), head: { icon: 'move', title: 'Grip', detail: kindOf(hotIt) } }); return; }
     }
     // From the keyboard with objects picked, the menu is theirs: nothing under the point is picked instead.
@@ -3321,7 +3321,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   function gripAct(a: string) {
     const { action, value } = argOf(a), it = hotGrip ? srcAll.find((x) => x.id === hotGrip.id) : selSketch, i = Number(value);
     if (!it) return;
-    const g = gripsOf(it)[i];
+    const g = gripsOf(it, defsAll)[i];
     if (!g) return;
     if (action === 'move' || action === 'copy' || action === 'rotate' || action === 'mirror') {
       pointsNext.current = [g.at]; cad.setTool(action);
@@ -5890,7 +5890,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
                 // Clicked, not dragged: the grip is hot (its right-click menu, phase 4).
                 if (moved === false) { setHotGrip({ id: gr.id, i: gr.i }); cad.say('GRIP  Hot grip: drag it, or right-click for its menu (Move, Copy, Rotate, Mirror from it; vertices).'); return; }
                 setHotGrip(null);
-                const next = gripMoved(it, gr.i, at), said = `GRIP  ${kindOf(it)} ${gr.kind === 'mid' ? 'side moved' : 'changed'}${isPath(next) ? ` — now ${m(toM(next.pts.slice(1).reduce((t, q, k) => t + distance(next.pts[k], q), 0)))}` : ''} · ⌘Z to undo`;
+                const next = gripMoved(it, gr.i, at, defsAll), said = `GRIP  ${kindOf(it)} ${gr.tag ? `attribute ${gr.tag} moved` : gr.kind === 'mid' ? 'side moved' : 'changed'}${isPath(next) ? ` — now ${m(toM(next.pts.slice(1).reduce((t, q, k) => t + distance(next.pts[k], q), 0)))}` : ''} · ⌘Z to undo`;
                 // An object of the opened drawing: taken over with its stand-in moved, in the one change.
                 if (standInHandle(it.id)) changeStandIns([next], said); else change(updateSketch(project, fileOf(), next), said);
               }}
