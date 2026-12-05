@@ -20,11 +20,11 @@ export function patchStatus(r: FeederResult): Status {
 
 /** Why a circuit fails, in words. */
 export function failReasons(project: Project, r: FeederResult): string[] {
-  const f = r.feeder, out: string[] = [];
+  const f = r.feeder, out: string[] = [], ibB = r.breakerIb ?? r.ib, ratio = r.breakerRatio ?? 1;
   if (r.rating.missing) out.push(`Cable data required: ${r.rating.missing}`);
   else if (r.ampacityStatus === 'bad') out.push(`Cable too small: Iz ${fmtFixed(r.ampacity, 1)} A < Ib ${fmtFixed(r.ib, 1)} A`);
-  if (r.ib > f.breakerRatingA) out.push(`Breaker too small: Ib ${fmtFixed(r.ib, 1)} A > In ${f.breakerRatingA} A`);
-  else if (r.protectionStatus === 'bad' && !r.rating.missing) out.push(`Cable not protected: In ${f.breakerRatingA} A > Iz ${fmtFixed(r.ampacity, 1)} A`);
+  if (ibB > f.breakerRatingA) out.push(`Breaker too small: Ib ${fmtFixed(ibB, 1)} A > In ${f.breakerRatingA} A`);
+  else if (r.protectionStatus === 'bad' && !r.rating.missing) out.push(`Cable not protected: In ${ratio === 1 ? f.breakerRatingA : fmtFixed(f.breakerRatingA / ratio, 1)} A > Iz ${fmtFixed(r.ampacity, 1)} A`);
   if (r.vdStatus !== 'ok') out.push(`Voltage drop ${fmtFixed(r.vdTotalPct, 2)} % (limit ${project.vdLimitPct} %)`);
   if (r.icuStatus === 'bad') out.push(`Breaking capacity: Icu ${f.breakerIcuKa} kA < fault ${fmtFixed(r.breakerFaultKA, 2)} kA`);
   else if (r.faultAssumed) out.push('Breaking capacity not verified: source fault level assumed');
@@ -42,8 +42,9 @@ export function quickFixes(project: Project, f: Feeder): QuickFix[] {
     return after;
   };
   // Breaker: the next rating at or above Ib (and its cable, if In then exceeds Iz).
-  if (now.ib > f.breakerRatingA) {
-    const In = breakerRatings().find((a) => a >= now.ib);
+  const ibB = now.breakerIb ?? now.ib, ratio = now.breakerRatio ?? 1;
+  if (ibB > f.breakerRatingA) {
+    const In = breakerRatings().find((a) => a >= ibB);
     if (In) {
       const a = tryPatch(`Breaker ${In} A`, { breakerRatingA: In });
       if (patchStatus(a) !== 'ok') {
@@ -53,8 +54,8 @@ export function quickFixes(project: Project, f: Feeder): QuickFix[] {
     }
   }
   // Breaker down: In between Ib and the cable's Iz (cable not protected), within the authority's limit for the cable.
-  if (now.ib <= f.breakerRatingA && (f.breakerRatingA > now.ampacity || now.limits?.status === 'bad')) {
-    const In = [...breakerRatings()].reverse().find((a) => a >= now.ib && a <= now.ampacity && a < f.breakerRatingA &&
+  if (ibB <= f.breakerRatingA && (f.breakerRatingA / ratio > now.ampacity || now.limits?.status === 'bad')) {
+    const In = [...breakerRatings()].reverse().find((a) => a >= ibB && a / ratio <= now.ampacity && a < f.breakerRatingA &&
       evaluateFeeder(project, { ...f, breakerRatingA: a }).limits?.status !== 'bad');
     if (In) tryPatch(`Breaker ${In} A`, { breakerRatingA: In });
   }

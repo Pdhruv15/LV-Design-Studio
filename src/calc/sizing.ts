@@ -1,5 +1,5 @@
 import { GENERATOR_KVA } from './sizeLists';
-import { boardVoltageV } from './boardVoltage';
+import { boardVoltageV, breakerSideRatio } from './boardVoltage';
 import { vdEvaluator, feederRating, izEvaluator, designCurrentA, trayFactorOf, evaluateFeeder, faultCurrentKA, impedanceToBoard, runsOf, selectCableRuns, sourceAssumed, upstreamVoltageDropPct, voltageDropPct } from './electrical';
 import { boardTotals, loadTypeOf, systemSummary } from './summary';
 import { breakerTypeOf } from './earthing';
@@ -269,11 +269,12 @@ export type SelectionMode = 'fix' | 'optimise';
 
 export function recommend(project: Project, f: Feeder, mode: SelectionMode = 'fix'): Recommendation {
   const ib = designCurrentA(f, project);
+  const ratio = breakerSideRatio(project, f), ibBreaker = ib * ratio; // behind an in-line transformer the breaker carries Ib × Vs / Vp
   // In ≥ Ib / 0.85 keeps breaker loading below the 85 % warning threshold.
   // Capacitor banks: In ≥ 1.43 × rated current (IEC 60831 — 1.3 for
   // harmonics × 1.1 capacitance tolerance); otherwise keep loading < 85 %.
   const limits = sizingLimitsOf(project);
-  const minIn = nextStandard(breakerRatings(), Math.max(f.kvar ? ib * 1.43 : ib / 0.85, minBreakerA(limits, f)));
+  const minIn = nextStandard(breakerRatings(), Math.max(f.kvar ? ib * 1.43 : ibBreaker / 0.85, minBreakerA(limits, f)));
   const breakerRatingA = mode === 'fix' && minIn !== undefined && f.breakerRatingA >= minIn ? f.breakerRatingA : minIn;
   const faultKA = faultCurrentKA(impedanceToBoard(project, f.boardId), boardVoltageV(project, f.boardId));
   const minIcu = nextStandard(icuSteps(), faultKA);
@@ -296,14 +297,14 @@ export function recommend(project: Project, f: Feeder, mode: SelectionMode = 'fi
   // big feeders above 1000 A, e.g. a transformer's main LV feeders).
   // The authority's limits (DEWA Table 3, DB feeder minimum) can only make the cable larger.
   const select = (allow?: (csa: number, runs: number) => boolean) => breakerRatingA
-    ? selectCableRuns(ib, f.lengthM, boardVoltageV(project, f.boardId), f.cores, f.powerFactor, project.ambientC, budget, breakerRatingA, ib > 1000 ? 8 : 4, trayFactorOf(project, f)?.factor, project.vdTempC, vdEvaluator(f, project), izEvaluator(f, project), allow) ?? undefined
+    ? selectCableRuns(ib, f.lengthM, boardVoltageV(project, f.boardId), f.cores, f.powerFactor, project.ambientC, budget, breakerRatingA / ratio, ib > 1000 ? 8 : 4, trayFactorOf(project, f)?.factor, project.vdTempC, vdEvaluator(f, project), izEvaluator(f, project), allow) ?? undefined
     : undefined;
   const allow = limits && breakerRatingA ? (csa: number, runs: number) => combinationAllowed(limits, f, csa, runs, breakerRatingA, ib) : undefined;
   const minCable = select(allow);
   // 'fix' keeps the cable the feeder has when it already meets both the
   // breaker (Iz ≥ In), the voltage drop budget and the authority's limits.
   const keep = mode === 'fix' && !!breakerRatingA &&
-    feederRating(project, f).iz >= Math.max(ib, breakerRatingA) &&
+    feederRating(project, f).iz >= Math.max(ib, breakerRatingA / ratio) &&
     voltageDropPct(f, project) <= budget + 1e-9 &&
     (!allow || allow(f.cableCsaMm2, runsOf(f)));
   const cableCsaMm2 = keep ? f.cableCsaMm2 : minCable?.csaMm2;
