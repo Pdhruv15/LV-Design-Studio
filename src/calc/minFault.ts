@@ -1,4 +1,4 @@
-import { C_MAX, cableImpedance, generatorMinSource, gridImpedanceMin, mainSourceImpedance, referredZ, runsOf, supplyImpedance, supplySourceLevel, type Impedance } from './electrical';
+import { C_MAX, cableImpedance, generatorMinSource, gridImpedanceMin, inlineTxImpedance, mainSourceImpedance, referredZ, runsOf, supplyImpedance, supplySourceLevel, type Impedance } from './electrical';
 import { boardVoltageV } from './boardVoltage';
 import { feederFamily } from './cableFamily';
 import { C_MIN } from './earthing';
@@ -46,7 +46,9 @@ function pathOf(project: Project, board: Board, seen: Set<string>): { z: Impedan
   if (up.missing) return up;
   const incomer = feedersOn(project, board.upstreamId).find((f) => f.feedsBoardId === board.id);
   if (!incomer) return { z: up.z, missing: `no incomer feeder from ${board.upstreamId} to ${board.id}` };
-  return { z: add(referredZ(project, up.z, board.upstreamId, board.id), minCableImpedance(project, incomer)) };
+  const tx = inlineTxImpedance(project, incomer, board.id); // an in-line transformer: referred upstream + its impedance + the cable, all at this board's voltage
+  const upZ = referredZ(project, up.z, board.upstreamId, board.id);
+  return { z: add(tx ? add(upZ, tx) : upZ, minCableImpedance(project, incomer)) };
 }
 
 /** Minimum three-phase fault current (kA) for a phase impedance: c min · U ÷ (√3 · |Z|). */

@@ -4783,6 +4783,16 @@ describe('CAD 2D gap plan: zoom, quick select and radial / angular dimensions', 
     expect(last()).toBe('FIND  1 replaced: "DB-1" → "DB-2" in 1 object · ⌘Z to undo');
   });
 
+  it('FIND replacing the words of a linked device tag makes it plain text, so DTAG U leaves it', async () => {
+    const start: Project = { ...villa, cadSketch: [{ file: F, items: [{ id: 'T1', kind: 'text', layer: '0', pts: [[X, 0]], text: 'DB-1 panel', h: 250, dtag: { key: 'lv:P1', show: 'circuit' } }] }] };
+    act(() => root.render(<Host start={start} />));
+    await flush();
+    await command('FINDREPLACE DB-1');
+    await command('DB-2');
+    expect(project.cadSketch![0].items[0].text).toBe('DB-2 panel');
+    expect(project.cadSketch![0].items[0].dtag).toBeUndefined();
+  });
+
   it('QDIM dimensions a pick in one row: Baseline or Continuous, horizontal above it, each place once (v2.305)', async () => {
     const start: Project = { ...villa, cadLayerFile: undefined, cadSketch: [{ file: F, items: [
       { id: 'L1', kind: 'line', layer: 'LV-SKETCH', pts: [[X, 0], [X + 6000, 0]] },

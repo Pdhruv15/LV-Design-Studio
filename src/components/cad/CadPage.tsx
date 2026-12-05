@@ -4853,7 +4853,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
       if (findAsk.step === 'what') { findWhat(raw); return; }
       const r = findReplace(sketch, findAsk.what, raw);
       setFindAsk(null);
-      change(r.changed.reduce((q, x) => updateSketch(q, fileOf(), x), project), `FIND  ${r.n} replaced: "${findAsk.what}" → "${raw}" in ${r.changed.length} object${r.changed.length === 1 ? '' : 's'} · ⌘Z to undo`); return;
+      change(r.changed.reduce((q, x) => updateSketch(q, fileOf(), unlinkIfEdited(sketch.find((o) => o.id === x.id) ?? x, x)), project), `FIND  ${r.n} replaced: "${findAsk.what}" → "${raw}" in ${r.changed.length} object${r.changed.length === 1 ? '' : 's'} · ⌘Z to undo`); return;
     }
     if (roomAsk) {
       const room = buildingInfoOf(project).rooms.find((r) => r.id === roomAsk.id);

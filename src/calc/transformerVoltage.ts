@@ -18,7 +18,7 @@ export function transformerPrimaryKv(project: Project, board: Board): number {
 
 /** No-load secondary voltage on the set tap as a % above (+) or below (−) nominal: (1 / (1 + tap/100) − 1) × 100.
  * Tap −2.5 % → +2.56 %; 0 → 0. */
-export function tapBoostPct(board: Board): number {
+export function tapBoostPct(board: Pick<Board, 'sourceTapPct'>): number {
   const t = board.sourceTapPct;
   return t !== undefined && Number.isFinite(t) && t !== 0 && t > -100 ? (1 / (1 + t / 100) - 1) * 100 : 0;
 }

@@ -190,7 +190,7 @@ for the steps named.
 
 Batch 3 redrawn on the app of 2 Dec 2026, with what already works today: `UI UX proposals - 2026-12-02 - CAD lengths, labels and count.md`. LENSUM, LENTXT, LBL built in v2.332. TRAYTAG and COUNT built in v2.339.
 
-Batch 4 redrawn on the app of 4 Dec 2026: `UI UX proposals - 2026-12-04 - CAD linked device tags.md`. DTAG built in v2.365.
+Batch 4 redrawn on the app of 4 Dec 2026: `UI UX proposals - 2026-12-04 - CAD linked device tags.md`. DTAG built in v2.366.
 
 ## Optional ribbon entries (approval needed; the commands work without them)
 

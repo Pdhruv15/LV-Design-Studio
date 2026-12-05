@@ -68,7 +68,7 @@ describe('short circuit study: the circuit form', () => {
     expect(save.mock.calls[1][0].inlineTx).toBeUndefined();
     expect(save.mock.calls[1][1]).toEqual({ boardId: 'MCC-1', voltageV: undefined });
   });
-  it('a circuit without one saves as before; a full project and a feeder to no board show nothing of it', () => {
+  it('a circuit without one saves as before; a full project offers it too (step 7b); a feeder to no board shows nothing of it', () => {
     const save = open('INC-SMDB-1');
     expect(text()).toContain('Transformer in line'); // offered on a circuit to a board
     act(() => (host.querySelector('form') as HTMLFormElement).requestSubmit());
@@ -76,7 +76,7 @@ describe('short circuit study: the circuit form', () => {
     const full = { ...sample, purpose: undefined };
     act(() => root.render(<FeederForm key="full" project={full} boardId="MDB-1" initial={sample.feeders.find((f) => f.id === 'INC-SMDB-1')} onSave={noop} onClose={noop} />));
     act(() => (host.querySelectorAll('[role=tab]')[1] as HTMLElement).click());
-    expect(text()).not.toContain('Transformer in line');
+    expect(text()).toContain('Transformer in line');
     expect(setLevelVoltage(sample, 'SMDB-1', undefined).boards.find((b) => b.id === 'SMDB-1')).toEqual(sample.boards.find((b) => b.id === 'SMDB-1'));
   });
 });

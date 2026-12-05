@@ -28,8 +28,10 @@ import { hasMdSheet } from '../../docs/mdSheet';
 import { dbChecks } from '../../calc/building';
 import TxSummaryView, { type TxTools } from './TxSummaryView';
 import RiserFormView from './RiserFormView';
-import { SCHEDULE_GROUPS, scheduleBoardOrder, scheduleGroupOf, scheduleGroups, type ScheduleGroup, incompleteSchedules } from '../../model/scheduleGroups';
+import { SCHEDULE_GROUPS, scheduleGroupOf, scheduleGroups, type ScheduleGroup, incompleteSchedules } from '../../model/scheduleGroups';
 import MenuButton from '../MenuButton';
+import LsPanelRow from './LsPanelRow';
+import { screenBoardOrder, screenOrder } from '../../model/scheduleBoardFilter';
 import CircuitEditDialog from './CircuitEditDialog';
 import ElcbDialog, { type ElcbTarget, type ElcbValues } from './ElcbDialog';
 import { addBoardElcb, editElcbAt, ELCB_SIZES, newElcbsChoice, regroupElcbs, setNewRcbos, removeElcbAt, resizeElcb, setNewElcbSize, setNoRcd, setRcbo, type ElcbSize } from '../../model/elcbs';
@@ -109,9 +111,7 @@ export default function LoadScheduleView({
   // Tabs by panel type (submission order); the open tab follows the selected panel.
   const groups = useMemo(() => scheduleGroups(project), [project]);
   const group: ScheduleGroup = scheduleGroupOf(project, board);
-  const openGroup = (g: ScheduleGroup) => { setTxForm(false); const first = groups[g][0]; if (first && first.id !== board.id) onBoard(first.id); };
-  /** A panel whose schedule still needs filling: a DB with no circuits, or a panel with no outgoing loads. */
-  const incomplete = (b: Board) => incompleteSchedules(project).has(b.id);
+  const openGroup = (g: ScheduleGroup) => { setTxForm(false); const first = screenOrder(groups[g])[0]; if (first && first.id !== board.id) onBoard(first.id); };
   const form: 'db' | 'md' | 'tx' | 'riser' = txForm ? txForm : pick?.board === board.id ? pick.form : data.rows.length || !mdAvailable ? 'db' : 'md';
   const [exporting, setExporting] = useState(false);
   const [templateOpen, setTemplateOpen] = useState(false);
@@ -160,7 +160,8 @@ export default function LoadScheduleView({
   // Check: the circuit shown in the bar above the grid, and a jump to another board waiting for it to be on screen.
   const [bar, setBar] = useState<{ board: string; id: string } | null>(null);
   const jump = useRef<string | null>(null);
-  const order = useMemo(() => scheduleBoardOrder(groups), [groups]);
+  // Screen order (by number) for the buttons, the list and the ribbon's previous / next; exports keep the supply order.
+  const order = useMemo(() => screenBoardOrder(groups), [groups]);
   const problems = useMemo(() => problemRows(data.rows), [data]);
   const current = bar && bar.board === board.id && form === 'db' ? problems.find((r) => r.f.id === bar.id) : undefined;
   const why = useMemo(() => (current ? { reasons: rowReasons(project, current), fixes: rowFixes(project, current) } : undefined), [project, current]);
@@ -433,19 +434,14 @@ export default function LoadScheduleView({
         {!txForm && (
           <>
             <span className="ls-nav-sep" aria-hidden />
-            <div className="ls-panels" data-doc-id="load-schedule-panels">
-              {groups[group].map((b) => (
-                <button key={b.id} className={`chip${b.id === board.id ? ' on' : ''}`} title={incomplete(b) ? `${b.id}: schedule not filled yet` : b.name} onClick={() => b.id !== board.id && onBoard(b.id)}>
-                  {b.id}{incomplete(b) && <span className="warn"> !</span>}
-                </button>
-              ))}
+            <LsPanelRow project={project} tab={group} boards={groups[group]} board={board} incomplete={incompleteSchedules(project)} onBoard={onBoard}>
               {data.rows.length > 0 && mdAvailable && (
                 <span className="seg ls-form">
                   <button className={form === 'db' ? 'on' : ''} onClick={() => setPick({ board: board.id, form: 'db' })}>Load schedule</button>
                   <button className={form === 'md' ? 'on' : ''} onClick={() => setPick({ board: board.id, form: 'md' })}>Connected load &amp; MD</button>
                 </span>
               )}
-            </div>
+            </LsPanelRow>
           </>
         )}
         {(() => {
