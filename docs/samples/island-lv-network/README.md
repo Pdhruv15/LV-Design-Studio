@@ -71,11 +71,11 @@ Each cause is marked as method, missing element, or units/input.
    - Effect: −2.5 % at F1. This is most of the board study's difference, and F0A is −4.5 %.
    - Entering 0.853 kA (× 1.1 / 1.05) would remove it. That was not done, because it would change an input to make a result match.
    - The sketch solver has no such step, because the generator is drawn.
-2. **T1 resistance at 75 °C: done in v2.367.**
+2. **T1 resistance at 75 °C: done in v2.368.**
    - A Pk (kW) field on the transformer gives R from the load loss (IEC 60909-0 eq. 7). The sample's Pk 11 kW is entered as given on T1 (and Pk 28 kW on TU1 in the sketch); the X/R 5.36 that was worked out from it is no longer typed.
    - The maximum case takes R20 (1.45 mΩ, as the hand calculation); the minimum case and the load flow take R75 (1.76 mΩ).
    - Effect: T1 R now matches (1.45 mΩ). The peak factor κ at F1 is 1.71 (was 1.68), so ip at F1 is −2.4 % (was −4.3 %) and Ik″ −2.5 % (was −2.7 %).
-3. **Generator KG and ra: done in v2.366.**
+3. **Generator KG and ra: done in v2.367.**
    - The maximum case applies KG = c max ÷ (1 + x″d sin φ) = 0.963 (cos φ 0.8) to the generator's sub-transient impedance, and a new Ra (%) field takes the armature resistance. The sample's ra 0.01 p.u. (1 %) is entered as given on G1 (and G2) in the sketch and on the generator board; the X/R of 15 is no longer typed.
    - Effect: F0 is 31.40 kA, as expected (was 30.31, −3.5 %). In the sketch, F1 is 11.92 kA against 11.91 (was −1.2 %).
 4. **Busduct W0: missing element.** It is left out of the sketch. Effect: +0.35 % at F1.
@@ -126,7 +126,7 @@ These are listed rather than skipped:
   - 11 kV bus fault point F0A with its own minimum value.
 - **Two generator sets in parallel at MV:** only as a doubled source fault level in the board study. The sketch can draw them.
 - **An island with generators only in the sketch:**
-  - Since v2.366 a sketch generator can carry its own voltage (kV), which gives its bus a voltage when no grid source reaches it. The comparison no longer adds a 1 VA reference source. A generator without a voltage still gives "Bus GEN has no voltage: it is not connected to a source."
+  - Since v2.367 a sketch generator can carry its own voltage (kV), which gives its bus a voltage when no grid source reaches it. The comparison no longer adds a 1 VA reference source. A generator without a voltage still gives "Bus GEN has no voltage: it is not connected to a source."
 - **Fields the app has no place for:**
   - Q1 ACB settings (Isd 4800 A, Ii off), Icu and Icm.
   - Cable R and X saved with the project.
