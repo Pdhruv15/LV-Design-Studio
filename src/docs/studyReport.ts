@@ -25,6 +25,7 @@ import { incomerBasis, MOTOR_LOCKED_ROTOR_MULTIPLE, MOTOR_RX } from '../calc/ele
 import { baseMvaOf, lvBase, puElements, puFaultAt } from '../calc/perUnit';
 import { faultPointResults } from '../calc/faultPoints';
 import { minFaultAtBoardKa } from '../calc/minFault';
+import { phaseNeutralFault } from '../calc/phaseNeutral';
 import { GENERATOR_XD_TRANSIENT_PCT, MOTOR_START_DIP_LIMIT_PCT } from '../calc/motor';
 import type { ResultLayers } from '../diagram/annotations';
 import type { ColorBy } from '../diagram/heatmap';
@@ -201,6 +202,9 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
     const pu3 = (v: number) => (Number.isFinite(v) ? v.toFixed(3) : '—');
     const base = lvBase(p), inScope = new Set(scope.boards.map((b) => b.id));
     const puFaults = scope.boards.map((b) => puFaultAt(p, b));
+    const kaCell = (k: number | undefined) => (k !== undefined && Number.isFinite(k) ? fig.fault(k) : '—');
+    const lnRows = [...scope.boards.map((b) => [b.id, phaseNeutralFault(p, b.id)] as const), ...rs.filter((r) => r.feeder.cores === 2).map((r) => [`${tag(r.feeder)} (far end)`, phaseNeutralFault(p, r.feeder.boardId, r.feeder)] as const)]
+      .map(([place, ln]) => [place, kaCell(ln?.maxKa), kaCell(ln?.minKa)]);
     // Fault points marked on the SLD: those on a board or circuit in scope.
     const inFeeders = new Set([...circuits, ...scope.finals].map((f) => f.id));
     const marks = faultPointResults(p).filter((r) => (r.point.rmuName ? scope.boards.some((b) => b.rmu?.trim() === r.point.rmuName!.trim()) : r.point.txBoardId ? inScope.has(r.point.txBoardId) : r.point.feederId ? inFeeders.has(r.point.feederId) : !!r.point.boardId && inScope.has(r.point.boardId)));
@@ -214,6 +218,7 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
         ...(p.boards.some((b) => b.sourcePkKw) || p.feeders.some((f) => f.inlineTx?.sourcePkKw) ? ['Transformer R from the load loss Pk where given (IEC 60909-0 eq. 7): at 20 °C for maximum faults, at 75 °C for minimum.'] : []),
         ...((p.ties ?? []).some((t) => t.closed) ? ['Main boards joined by a closed bus coupler: the transformers run in parallel and their impedances combine (coupler impedance neglected), so the busbar fault is from all of them together.'] : []),
         'Breaking capacity check: the fault at the breaker terminals (supply busbar) must not exceed the breaker Icu. Fault at the cable end: 3-phase for 3/4-core circuits, line-to-neutral for 2-core.',
+        'Phase-neutral fault Ik1 (simplified loop): the 3-phase source impedance at the busbar plus the neutral of each cable from the transformer or supply point (neutral the size of the phase), and for a 2-core circuit its phase and neutral to the far end; maximum with c max 1.05 and cable R at 20 °C, minimum with c min 0.95 and cable R at 80 °C. No result where a cable on the way has no neutral (3-core) or the source fault level is assumed.',
         p.motorContribution ? `Running motors add to the fault: each as ${MOTOR_LOCKED_ROTOR_MULTIPLE} × its rated current (R/X ${MOTOR_RX}) behind its own cable; motors on a variable speed drive are left out.` : 'Motor contribution is neglected.',
         p.boards.some((b) => b.standby?.parallel) ? 'A generator marked as running in parallel with the supply adds to the fault at its board through its sub-transient reactance (X″d 15 %, X/R 10, or the armature resistance ra when typed). KG = c max / (1 + x″d sin φ), with cos φ 0.8, is applied to its impedance (IEC 60909-0 eq. 18); other generation is neglected.' : 'Generation is neglected.',
         `Per-unit tables: base ${String(+baseMvaOf(p).toFixed(2))} MVA; at ${String(+p.voltageV.toFixed(1))} V the base current is ${base.ika.toFixed(2)} kA and the base impedance ${(base.zOhm * 1000).toFixed(3)} mΩ. Ik″ = c × base current ÷ Z (p.u.), the same current as the ohm method above. Peak current ip = κ × √2 × Ik″, with κ = 1.02 + 0.98 e^(−3R/X) (IEC 60909-0).`
@@ -230,6 +235,7 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
           rows: rs.map((r) => [tag(r.feeder), r.feeder.boardId, to(r.feeder), `${r.feeder.breakerRatingA} A ${breakerTypeOf(r.feeder)}`, fig.fault(r.breakerFaultKA), r.feeder.breakerIcuKa, `${fig.pct((r.feeder.breakerIcuKa / r.breakerFaultKA - 1) * 100)} %`, r.faultAssumed ? NOT_CHECKED : S(r.icuStatus)]) },
         { title: 'Fault at the end of each cable', headers: ['Circuit', 'From', 'To', 'Cable', 'Length (m)', 'Ik at cable end (kA)'],
           rows: rs.map((r) => [tag(r.feeder), r.feeder.boardId, to(r.feeder), cableSizeText(r.feeder), r.feeder.lengthM, fig.fault(r.endFaultKA)]) },
+        { title: 'Phase-neutral fault', headers: ['Place', 'Ik1 max (kA)', 'Ik1 min (kA)'], rows: lnRows },
         { title: `Impedance data in per unit — base ${String(+baseMvaOf(p).toFixed(2))} MVA`, headers: ['Element', 'Data', 'Base kV', 'R (p.u.)', 'X (p.u.)', 'Z (p.u.)', 'How'],
           rows: puElements(p, inScope).map((e) => [e.element, e.data, e.baseKv, pu3(e.pu.r), pu3(e.pu.x), pu3(e.pu.z), e.how]) },
         { title: 'Fault at the busbars in per unit', headers: ['Board', 'kV', 'R (p.u.)', 'X (p.u.)', 'Z (p.u.)', 'X/R', 'Ik″ (kA)', 'κ', 'Peak ip (kA)'],

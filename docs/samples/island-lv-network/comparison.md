@@ -121,25 +121,25 @@ F1 to F4D: scenario A on the busbar of each board (`impedanceToBoard`, `faultCur
 
 ### c. 7.2 Phase-neutral faults
 
-The app has no phase-neutral loop through the neutrals of the upstream cables.
+App = `phaseNeutralFault`: the three-phase source impedance at the board (maximum: `impedanceToBoard`, c max 1.05, R20; minimum: `minImpedanceToBoard`, c min 0.95, R x 1.24) plus the neutral of each cable from LVB-01, and for F5 the phase and neutral of C5.
 
 | Item | Expected | App | Diff % | Result |
 |---|---:|---:|---:|---|
-| F4A Ik1 max (phase-neutral) | 3.006 | – | – | not supported |
-| F4A Ik1 min | 2.174 | – | – | not supported |
-| F4A Ik1 max, scenario B | 3.099 | – | – | not supported |
-| F4B Ik1 max (phase-neutral) | 4.351 | – | – | not supported |
-| F4B Ik1 min | 3.109 | – | – | not supported |
-| F4B Ik1 max, scenario B | 4.613 | – | – | not supported |
-| F4C Ik1 max (phase-neutral) | 5.549 | – | – | not supported |
-| F4C Ik1 min | 3.907 | – | – | not supported |
-| F4C Ik1 max, scenario B | 6.084 | – | – | not supported |
-| F4D Ik1 max (phase-neutral) | 2.162 | – | – | not supported |
-| F4D Ik1 min | 1.571 | – | – | not supported |
-| F4D Ik1 max, scenario B | 2.200 | – | – | not supported |
-| F5 Ik1 max (phase-neutral) | 0.526 | – | – | not supported |
-| F5 Ik1 min | 0.384 | – | – | not supported |
-| F5 Ik1 max, scenario B | 0.527 | – | – | not supported |
+| F4A Ik1 max (phase-neutral) | 3.006 | 2.997 | -0.3 | OK |
+| F4A Ik1 min | 2.174 | 2.149 | -1.1 | differs |
+| F4A Ik1 max, scenario B | 3.099 | 3.094 | -0.1 | OK |
+| F4B Ik1 max (phase-neutral) | 4.351 | 4.326 | -0.6 | differs |
+| F4B Ik1 min | 3.109 | 3.054 | -1.8 | differs |
+| F4B Ik1 max, scenario B | 4.613 | 4.600 | -0.3 | OK |
+| F4C Ik1 max (phase-neutral) | 5.549 | 5.501 | -0.9 | differs |
+| F4C Ik1 min | 3.907 | 3.818 | -2.3 | differs |
+| F4C Ik1 max, scenario B | 6.084 | 6.057 | -0.4 | OK |
+| F4D Ik1 max (phase-neutral) | 2.162 | 2.158 | -0.2 | OK |
+| F4D Ik1 min | 1.571 | 1.559 | -0.8 | differs |
+| F4D Ik1 max, scenario B | 2.200 | 2.198 | -0.1 | OK |
+| F5 Ik1 max (phase-neutral) | 0.526 | 0.526 | 0.0 | OK |
+| F5 Ik1 min | 0.384 | 0.383 | -0.2 | OK |
+| F5 Ik1 max, scenario B | 0.527 | 0.527 | 0.0 | OK |
 | F5 Ik1 max: nearest app figure, C5 end fault (2-core, no upstream neutral) | 0.526 | 0.571 | 8.5 | not comparable |
 
 ### c2. Nearest app figure: earth fault loop (phase-CPC, minimum)

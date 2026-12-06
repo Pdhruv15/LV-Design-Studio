@@ -14,6 +14,7 @@ import { C_MIN, cpcOf, evaluateEarthing, instantaneousTripA } from '../calc/eart
 import { panelSummary } from '../calc/panelDemand';
 import { peakFactor, puFaultAt } from '../calc/perUnit';
 import { faultPointResults } from '../calc/faultPoints';
+import { phaseNeutralFault } from '../calc/phaseNeutral';
 import { busVoltagesKv, solveSketch, type ScSketch } from '../calc/scSketch';
 import type { Board, Feeder, Project } from '../types';
 
@@ -203,11 +204,13 @@ function comparison(): string {
   // c. 7.2 phase-neutral
   const cRows: Row[] = [];
   for (const id of ['F4A', 'F4B', 'F4C', 'F4D', 'F5'] as const) {
-    cRows.push({ item: `${id} Ik1 max (phase-neutral)`, expected: EA.phaseNeutral[id].Ik1_max_kA, app: null, dec: 3 }, { item: `${id} Ik1 min`, expected: EA.phaseNeutral[id].Ik1_min_kA, app: null, dec: 3 },
-      { item: `${id} Ik1 max, scenario B`, expected: EB.phaseNeutral[id].Ik1_max_kA, app: null, dec: 3 });
+    const at = (p: Project) => (id === 'F5' ? phaseNeutralFault(p, 'SDB-A', f(p, 'C5')) : phaseNeutralFault(p, POINTS.find((x) => x.fp === id)!.board))!;
+    const a = at(pA), b = at(pB);
+    cRows.push({ item: `${id} Ik1 max (phase-neutral)`, expected: EA.phaseNeutral[id].Ik1_max_kA, app: a.maxKa, dec: 3 }, { item: `${id} Ik1 min`, expected: EA.phaseNeutral[id].Ik1_min_kA, app: a.minKa ?? null, dec: 3 },
+      { item: `${id} Ik1 max, scenario B`, expected: EB.phaseNeutral[id].Ik1_max_kA, app: b.maxKa, dec: 3 });
   }
   cRows.push({ item: 'F5 Ik1 max: nearest app figure, C5 end fault (2-core, no upstream neutral)', expected: EA.phaseNeutral.F5.Ik1_max_kA, app: evaluateFeeder(pA, f(pA, 'C5')).endFaultKA, dec: 3, nc: true });
-  out.push(table('c. 7.2 Phase-neutral faults', 'The app has no phase-neutral loop through the neutrals of the upstream cables.', cRows));
+  out.push(table('c. 7.2 Phase-neutral faults', 'App = `phaseNeutralFault`: the three-phase source impedance at the board (maximum: `impedanceToBoard`, c max 1.05, R20; minimum: `minImpedanceToBoard`, c min 0.95, R x 1.24) plus the neutral of each cable from LVB-01, and for F5 the phase and neutral of C5.', cRows));
   const loopRows: Row[] = [];
   const loopFeeders: [string, string][] = [['C4A', 'F4A'], ['C4B', 'F4B'], ['C4C', 'F4C'], ['C4D', 'F4D'], ['C5', 'F5']];
   for (const [id, fp] of loopFeeders) {

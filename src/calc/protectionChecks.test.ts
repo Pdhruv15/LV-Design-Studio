@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { evaluateEarthing, phaseAdiabaticOf } from './earthing';
-import { evaluateFeeder } from './electrical';
+import { cableImpedance, evaluateFeeder, impedanceToBoard } from './electrical';
+import { phaseNeutralFault } from './phaseNeutral';
+import { minImpedanceToBoard } from './minFault';
 import { runCalculations } from './runs';
 import { buildSection, scopeOf } from '../docs/studyReport';
 import type { Feeder, Project } from '../types';
@@ -13,6 +15,11 @@ const project = (feeders: Feeder[], more: Partial<Project> = {}): Project => ({
   boards: [{ id: 'MDB', name: 'M', sourceKva: 1000, sourceImpedancePct: 6 }, { id: 'SUB', name: 'S', upstreamId: 'MDB' }],
   feeders, ...more
 });
+
+const report = (p: Project, key: 'earth' | 'sc') => {
+  const r = runCalculations(p);
+  return buildSection(key, { project: r.project, results: r.results, earthing: r.earthing, selectivity: r.selectivity }, scopeOf(p, { boards: [], downstream: true }));
+};
 
 describe('item 12: phase conductor adiabatic check', () => {
   it('is absent with no clearing time and no let-through: today\'s result', () => {
@@ -50,11 +57,37 @@ describe('item 12: phase conductor adiabatic check', () => {
   });
 });
 
+describe('item 8: phase-neutral fault through the neutrals', () => {
+  const inc = feeder({ id: 'INC', feedsBoardId: 'SUB', cableCsaMm2: 25, lengthM: 40, breakerRatingA: 100 });
+  const fin = feeder({ id: 'L1', boardId: 'SUB', cores: 2, cableCsaMm2: 2.5, lengthM: 30, breakerRatingA: 20, breakerType: 'B' });
+  const p = project([inc, fin]);
+  const u0 = 400 / Math.sqrt(3);
+  it('board: 3-phase source impedance + the incomer neutral, c max 1.05 and R20 / c min 0.95 and R × 1.24', () => {
+    const n = cableImpedance(25, 40), z = impedanceToBoard(p, 'SUB'), zMin = minImpedanceToBoard(p, 'SUB').z;
+    const r = phaseNeutralFault(p, 'SUB')!;
+    expect(r.maxKa).toBeCloseTo((1.05 * u0) / Math.hypot(z.r + n.r, z.x + n.x) / 1000, 9);
+    expect(r.minKa!).toBeCloseTo((0.95 * u0) / Math.hypot(zMin.r + 1.24 * n.r, zMin.x + n.x) / 1000, 9);
+    expect(r.minKa!).toBeLessThan(r.maxKa);
+  });
+  it('circuit: adds its phase and neutral; the main board has only the source', () => {
+    const board = phaseNeutralFault(p, 'SUB')!, end = phaseNeutralFault(p, 'SUB', fin)!;
+    expect(end.maxKa).toBeLessThan(board.maxKa);
+    expect(phaseNeutralFault(p, 'MDB')!.maxKa).toBeCloseTo(evaluateFeeder(p, inc).breakerFaultKA, 9);
+  });
+  it('no result through a 3-core cable or on a 3-core circuit', () => {
+    const p3 = project([{ ...inc, cores: 3 }, fin]);
+    expect(phaseNeutralFault(p3, 'SUB')).toBeUndefined();
+    expect(phaseNeutralFault(p, 'SUB', { ...fin, cores: 3 })).toBeUndefined();
+  });
+});
+
 describe('protection checks in the study report', () => {
-  const report = (p: Project, key: 'earth' | 'sc') => {
-    const r = runCalculations(p);
-    return buildSection(key, { project: r.project, results: r.results, earthing: r.earthing, selectivity: r.selectivity }, scopeOf(p, { boards: [], downstream: true }));
-  };
+  it('item 8: the short circuit report lists Ik1 max and min per board and 2-core circuit', () => {
+    const p = project([feeder({ id: 'INC', feedsBoardId: 'SUB', cableCsaMm2: 25, breakerRatingA: 100 }), feeder({ id: 'L1', boardId: 'SUB', cores: 2, cableCsaMm2: 2.5, breakerRatingA: 20 })]);
+    const t = report(p, 'sc').tables.find((x) => x.title === 'Phase-neutral fault')!;
+    expect(t.rows.map((r) => r[0])).toEqual(['MDB', 'SUB', 'L1 (far end)']);
+    expect(t.rows.every((r) => r[1] !== '—' && r[2] !== '—')).toBe(true);
+  });
   it('item 12: the phase conductor table only when a clearing time or let-through is typed', () => {
     expect(report(project([feeder({})]), 'earth').tables.map((t) => t.title)).not.toContain('Phase conductor adiabatic check');
     const t = report(project([feeder({ breakerClearingS: 0.01, cableCsaMm2: 25 })]), 'earth').tables.find((x) => x.title === 'Phase conductor adiabatic check')!;
