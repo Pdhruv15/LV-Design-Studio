@@ -1240,7 +1240,7 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
         sm(cadTool('rtall', 'Tag all rooms', Tags, 'Tag all rooms (RTALL): every room of the level with no tag yet, or all of them')),
         sm(cadTool('keynote', 'Keynote', Hexagon, 'Keynote (KN): a numbered hexagon keynote with a line in the legend'))
       ],
-      // Markup (v2.386, step 4 of the Annotate plan): Mask and Revision cloud, North arrow small beside them.
+      // Markup (v2.398, step 4 of the Annotate plan): Mask and Revision cloud, North arrow small beside them.
       [
         cadTool('wipeout', 'Mask', BoxSelect, 'Mask (MASK, WIPEOUT): two corners, or P and its points; the paper colour over what is under it, to keep tags readable over trays and the underlay. TEXTTOFRONT brings texts back over it', 'MASK'),
         cadTool('revcloud', 'Revision cloud', Cloud, 'Revision cloud (REVCLOUD): two corners, or P and the points round the change; arcs 15 mm long on paper, or type a length'),

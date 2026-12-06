@@ -18,9 +18,15 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.394', date: '2026-12-06',
+    version: '2.398', date: '2026-12-06',
     items: [
       { title: 'Design CAD: Mask and the Markup panel', text: 'Annotate → Markup has Mask (MASK or WIPEOUT): two corners, or P and its points, cover what is under it in the paper colour, to keep tags readable over trays and the underlay. Its outline shows only when picked; it prints white and saves to DXF and DWG as a solid hatch on LV-MASK. Revision cloud sits beside it, with North arrow.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.394', date: '2026-12-06',
+    items: [
+      { title: 'The busway in the voltage drop and fault calculations', text: 'A board on a busbar riser tap-off is now fed through the busway up to its floor and then its own cable, so projects with busbar risers get new voltage drop, fault level and earth fault loop figures. The tap-off breaker is checked against the fault at its tap-off.' }
     ]
   },
   {
