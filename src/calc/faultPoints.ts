@@ -1,3 +1,4 @@
+import { busductZ } from './busduct';
 import { C_MAX, C_MV, DEFAULT_GRID_XR, cableImpedance, gridFaultMva, gridSourceOf, impedanceToBoard, runsOf } from './electrical';
 import { boardVoltageV } from './boardVoltage';
 import { rmuRecord, rmuSource } from './hvSupply';
@@ -84,7 +85,7 @@ export function faultPointResult(project: Project, point: FaultPoint): FaultPoin
     place = d <= 0 ? `${f.id} cable, at ${board.id}` : d >= f.lengthM ? `${f.id} cable, far end (${m(f.lengthM)} m)` : `${f.id} cable, ${m(d)} m from ${board.id}`;
     if (d < 0 || d > f.lengthM) return { point, place: `${f.id} cable`, problem: `${m(d)} m is not on the ${m(f.lengthM)} m cable of ${f.id}`, ...NONE };
     fraction = f.lengthM > 0 ? d / f.lengthM : 0;
-    const zc = cableImpedance(f.cableCsaMm2, f.lengthM, runsOf(f), feederFamily(project, f));
+    const zc = busductZ(f, 'max') ?? cableImpedance(f.cableCsaMm2, f.lengthM, runsOf(f), feederFamily(project, f));
     const loop = (f.cores >= 3 ? 1 : 2) * fraction; // a 2-core circuit: the fault returns in the neutral
     z = { r: z.r + zc.r * loop, x: z.x + zc.x * loop };
   }
