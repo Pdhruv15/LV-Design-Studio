@@ -18,9 +18,21 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.411', date: '2026-12-06',
+    version: '2.413', date: '2026-12-06',
     items: [
       { title: 'Let-through energy on the protective conductor', text: 'When a breaker trips instantaneously and its let-through I²t is typed, the protective conductor also passes the earth fault check when k²S² is at least that I²t.' }
+    ]
+  },
+  {
+    version: '2.412', date: '2026-12-06',
+    items: [
+      { title: 'More calculation checks', text: 'More regression tests now check protection curves, transformer checks, motor starting, busbar factors, power factor correction and transformers in parallel against hand calculations.' }
+    ]
+  },
+  {
+    version: '2.410', date: '2026-12-06',
+    items: [
+      { title: 'Earth fault trip margin for new projects', text: 'New projects start with an earth fault trip margin of 1.2: instantaneous tripping needs a fault current of at least 1.2 times the trip current. Existing projects keep their setting; change it in the project settings.' }
     ]
   },
   {
