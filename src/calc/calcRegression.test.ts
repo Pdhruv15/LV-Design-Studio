@@ -198,11 +198,6 @@ describe('voltage drop (Vd% = k·I·L·(R cos φ + X sin φ) / U)', () => {
   it('a capacitor bank takes I = Q/(√3·U)', () => {
     expect(designCurrentA(feeder({ kvar: 100, loadKw: 0 }), project())).toBeCloseTo(100e3 / (SQ3 * 400), 9);
   });
-  // FINDING (docs/notes/Future development/Calc test findings - 2026-12-06.md, F1): a negative length gives a
-  // negative drop (-0.23 % for -10 m) and an end fault above the busbar level; it is neither rejected nor flagged.
-  it.todo('a negative cable length is rejected or flagged instead of giving a negative drop');
-  // FINDING (F2): a blank (NaN) length gives NaN for the drop, the end fault and Zs, with the status left 'warn'.
-  it.todo('a blank cable length is reported as missing data instead of NaN results');
 });
 
 describe('cable selection', () => {

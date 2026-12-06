@@ -1,7 +1,8 @@
 import { boardVoltageV, breakerSideRatio, feederVoltageV } from './boardVoltage';
 import { boardOf, feedersOn, memoized, networkOf, withNetwork } from './network';
 import { recordedPQ } from '../model/existing';
-import { ambientCorrectionFactor, cables, getCable } from './cableTable';
+import { ambientCorrectionFactor, cables, getCable, methodOf } from './cableTable';
+import { busductPerKm, busductZ } from './busduct';
 import { alphaOf, COPPER_ALPHA, feederFamily, type CableFamily } from './cableFamily';
 import { isMotor, runningKva, starterOf } from './motor';
 import { trayGrouping } from './cableTray';
@@ -122,16 +123,17 @@ export function incomerBasis(feeder: Feeder, project: Project, csaMm2 = feeder.c
   const all = (['R', 'Y', 'B'] as const).map(basis);
   const current = all.reduce((m, x) => (x.a > m.a ? x : m), all[0]);
   const family = feederFamily(project, feeder);
-  const r = rOperatingOhmPerKm(csaMm2, project.vdTempC, family), x = getCable(csaMm2, family).xOhmPerKm;
+  const bd = busductPerKm(feeder, 'op'), runsU = bd ? 1 : runs; // a busduct has no parallel runs
+  const r = bd?.r ?? rOperatingOhmPerKm(csaMm2, project.vdTempC, family), x = bd?.x ?? getCable(csaMm2, family).xOhmPerKm;
+  const km = (bd ? feeder.lengthM : cableLengthM(feeder.lengthM)) / 1000; // a busduct has no blank-length guard of the cable
   let vd: PhaseBasis & { pct: number };
   if (feeder.cores >= 3) {
     // Each phase conductor: ΔV = L × (R·Ip + X·Iq) ÷ runs, against U0 (equals √3·I·Z ÷ U when balanced).
-    const km = cableLengthM(feeder.lengthM) / 1000;
-    const pct = (b: PhaseBasis) => (km * (r * (b.p * 1000) / u0 + x * (b.q * 1000) / u0) / runs / u0) * 100;
+    const pct = (b: PhaseBasis) => (km * (r * (b.p * 1000) / u0 + x * (b.q * 1000) / u0) / runsU / u0) * 100;
     vd = all.map((b) => ({ ...b, pct: pct(b) })).reduce((m, b) => (b.pct > m.pct ? b : m));
   } else {
     // Single-phase supply: the phase + neutral loop (2·I·Z) against U0, on the current phase.
-    vd = { ...current, pct: ((2 * current.a * (cableLengthM(feeder.lengthM) / 1000) * (r * current.pf + x * current.sin)) / runs / u0) * 100 };
+    vd = { ...current, pct: ((2 * current.a * km * (r * current.pf + x * current.sin)) / runsU / u0) * 100 };
   }
   const totalP = all.reduce((a, b) => a + b.p, 0), totalQ = all.reduce((a, b) => a + b.q, 0);
   return { phases, current, vd, totalP, totalQ };
@@ -146,7 +148,8 @@ export const vdEvaluator = (feeder: Feeder, project: Project): ((csaMm2: number,
  * used for the actual cable and for every candidate size (Fix / Optimise, suggestions). */
 export function feederVdPctAt(feeder: Feeder, project: Project, csaMm2: number, runs: number): number {
   if (feeder.feedsBoardId) return incomerBasis(feeder, project, csaMm2, runs).vd.pct;
-  return vdPctFor(designCurrentA(feeder, project), csaMm2, feeder.lengthM, feeder.cores, feeder.powerFactor, boardVoltageV(project, feeder.boardId), runs, project.vdTempC, feederFamily(project, feeder));
+  const bd = busductPerKm(feeder, 'op');
+  return vdPctFor(designCurrentA(feeder, project), csaMm2, feeder.lengthM, feeder.cores, feeder.powerFactor, boardVoltageV(project, feeder.boardId), bd ? 1 : runs, project.vdTempC, feederFamily(project, feeder), bd);
 }
 
 /** Cable current rating after ambient temperature and grouping derating.
@@ -161,6 +164,7 @@ export function deratedAmpacityA(csaMm2: number, ambientC: number, runs = 1, tra
  * number of runs: the method's tabulated rating × ambient / ground and grouping factors × runs. Iz is NaN when
  * there is no rating for the method (DATA REQUIRED). */
 export function feederRating(project: Project, feeder: Feeder, csaMm2 = feeder.cableCsaMm2, runs = runsOf(feeder)): RatingBasis {
+  if (feeder.busduct) return { method: methodOf(feeder), factors: [], runs: 1, iz: feeder.busduct.ratingA ?? NaN, ...(feeder.busduct.ratingA ? {} : { missing: 'no busduct rating' }) }; // the busduct's own rating, no cable derating
   return feederRatingBasis(project, feeder, csaMm2, runs, trayFactorOf(project, feeder)?.factor, groupFactor, feederFamily(project, feeder));
 }
 
@@ -174,9 +178,9 @@ export const trayFactorOf = (project: Project, feeder: Feeder) => trayGrouping(p
 /** Voltage drop as a percentage of nominal: 3-phase circuits use
  * √3·I·Z against the line-to-line voltage; single-phase circuits use the
  * phase + neutral loop (2·I·Z) against the phase-to-neutral voltage. */
-function vdPctFor(ib: number, csaMm2: number, lengthM: number, cores: 2 | 3 | 4, cosPhi: number, voltageV: number, runs = 1, tempC?: number, family?: CableFamily): number {
-  const rOhmPerKm = rOperatingOhmPerKm(csaMm2, tempC, family) / runs;
-  const xOhmPerKm = getCable(csaMm2, family).xOhmPerKm / runs;
+function vdPctFor(ib: number, csaMm2: number, lengthM: number, cores: 2 | 3 | 4, cosPhi: number, voltageV: number, runs = 1, tempC?: number, family?: CableFamily, busduct?: { r: number; x: number }): number {
+  const rOhmPerKm = (busduct?.r ?? rOperatingOhmPerKm(csaMm2, tempC, family)) / runs;
+  const xOhmPerKm = (busduct?.x ?? getCable(csaMm2, family).xOhmPerKm) / runs;
   const sinPhi = Math.sqrt(Math.max(0, 1 - cosPhi * cosPhi));
   const threePhase = cores >= 3;
   const multiplier = threePhase ? SQRT3 : 2;
@@ -629,7 +633,7 @@ export function localSources(project: Project, board: Board): LocalSource[] {
       if (!isMotor(f) || starterOf(f) === 'VFD' || !(f.loadKw > 0)) continue;
       const kva = runningKva(f);
       const zm = (v * v) / (MOTOR_LOCKED_ROTOR_MULTIPLE * kva * 1000), x = zm / Math.sqrt(1 + MOTOR_RX * MOTOR_RX);
-      out.push({ kind: 'motor', label: `Motor ${f.id}`, kva, z: addZ({ r: x * MOTOR_RX, x }, cableImpedance(f.cableCsaMm2, f.lengthM, runsOf(f), feederFamily(project, f))) });
+      out.push({ kind: 'motor', label: `Motor ${f.id}`, kva, z: addZ({ r: x * MOTOR_RX, x }, busductZ(f, 'max') ?? cableImpedance(f.cableCsaMm2, f.lengthM, runsOf(f), feederFamily(project, f))) });
     }
   }
   return out;
@@ -649,7 +653,7 @@ export const referredZ = (project: Pick<Project, 'voltageV' | 'boards'>, z: Impe
 };
 
 const boardCable = (project: Project, f: Feeder): Impedance => {
-  const c = cableImpedance(f.cableCsaMm2, f.lengthM, runsOf(f), feederFamily(project, f)), tap = f.feedsBoardId ? buswayTapOf(project, f.feedsBoardId) : undefined;
+  const c = busductZ(f, 'max') ?? cableImpedance(f.cableCsaMm2, f.lengthM, runsOf(f), feederFamily(project, f)), tap = f.feedsBoardId ? buswayTapOf(project, f.feedsBoardId) : undefined;
   return tap ? addZ(c, tap.zMax) : c; // a board on a busbar riser: the busway up to its tap-off too
 };
 
@@ -739,7 +743,7 @@ function impedanceToBoardOf(project: Project, board: Board, seen: Set<string>): 
 
   const incomer = findIncomer(project, board);
   const tap = buswayTapOf(project, board.id); // a board on a busbar riser: the busway up to its tap-off, then its cable
-  const cableZ0 = incomer ? cableImpedance(incomer.cableCsaMm2, incomer.lengthM, runsOf(incomer), feederFamily(project, incomer)) : { r: 0, x: 0 };
+  const cableZ0 = incomer ? busductZ(incomer, 'max') ?? cableImpedance(incomer.cableCsaMm2, incomer.lengthM, runsOf(incomer), feederFamily(project, incomer)) : { r: 0, x: 0 };
   const cableZ = tap ? addZ(cableZ0, tap.zMax) : cableZ0;
   const incomerZ = incomer?.inlineTx ? addZ(cableZ, inlineTxImpedance(project, incomer, board.id) ?? { r: 0, x: 0 }) : cableZ; // the in-line transformer, then the cable, at this board's voltage
   if (!hasLocalSources(project)) return addZ(referredZ(project, impedanceToBoard(project, board.upstreamId!, seen), board.upstreamId!, board.id), incomerZ);
@@ -856,7 +860,7 @@ function evaluateFeederOf(project: Project, feeder: Feeder): FeederResult {
   const breakerFaultKA = faultCurrentKA(zBoard, vBoard);
   // Single-phase circuits: the fault at the far end is line-to-neutral, so
   // it flows through the phase and neutral conductors (2 × cable Z).
-  const zCable = cableImpedance(feeder.cableCsaMm2, feeder.lengthM, runsOf(feeder), feederFamily(project, feeder));
+  const zCable = boardCable(project, feeder);
   const loop = feeder.cores >= 3 ? 1 : 2;
   // Behind an in-line transformer the cable end is on the secondary side: that fault, referred to the breaker's side (× Vs / Vp).
   const endFaultKA = breakerRatio !== 1 && feeder.feedsBoardId

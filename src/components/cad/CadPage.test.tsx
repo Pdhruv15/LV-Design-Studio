@@ -7081,6 +7081,36 @@ describe('Objects of an opened drawing edit like drawn ones (taken over on the f
   });
 });
 
+describe('Annotate → Centre lines: CENTERMARK and CENTERLINE (v2.409)', () => {
+  const X = 200000, F = 'sample-villa-gf.dxf', last = () => state.history[state.history.length - 1];
+  const C: SketchItem = { id: 'C1', kind: 'circle', layer: 'LV-SKETCH', pts: [[X, 5000]], r: 1000 };
+  const L1: SketchItem = { id: 'L1', kind: 'line', layer: 'LV-SKETCH', pts: [[X + 4000, 2000], [X + 8000, 2000]] };
+  const L2: SketchItem = { id: 'L2', kind: 'line', layer: 'LV-SKETCH', pts: [[X + 8000, 4000], [X + 4000, 4000]] };
+  const drawnNow = () => sketchOf(project, F).filter((it) => it.lt === 'center').map((it) => ({ layer: it.layer, pts: it.pts.map(([x, y]) => [Math.round(x), Math.round(y)]) }));
+
+  it('a centre mark on a circle, a centre line between two lines, each in one undo step on the annotation layer', async () => {
+    const start: Project = { ...villa, cadSketch: [{ file: F, items: [C, L1, L2] }] };
+    act(() => root.render(<Host start={start} />)); await flush(); project = start;
+    act(() => state.toggle('osnap'));
+    const ext = Math.round(3 * 100); // 3 mm on paper at 1:100, in mm
+    await command('CM');
+    expect(last()).toBe('Command: CENTERMARK  Select circle or arc to add centre mark:');
+    await clickAt(X + 4000, 9000);
+    expect(last()).toBe('CENTERMARK  No arc or circle there. Select circle or arc to add centre mark:');
+    await clickAt(X + 1000, 5000);
+    expect(drawnNow()).toEqual([{ layer: 'LV-ANNO', pts: [[X - 1000 - ext, 5000], [X + 1000 + ext, 5000]] }, { layer: 'LV-ANNO', pts: [[X, 4000 - ext], [X, 6000 + ext]] }]);
+    expect(onChange.mock.calls[onChange.mock.calls.length - 1][1]).toBe('Centre mark · ⌘Z to undo');
+    expect(last()).toBe('CENTERMARK  Select circle or arc to add centre mark:'); // the next one
+    await command('CENTERLINE');
+    await clickAt(X + 6000, 2000);
+    expect(last()).toBe('CENTERLINE  Select second line:');
+    await clickAt(X + 6000, 4000);
+    expect(drawnNow()[2]).toEqual({ layer: 'LV-ANNO', pts: [[X + 4000 - ext, 3000], [X + 8000 + ext, 3000]] }); // the second line runs the other way
+    expect(onChange.mock.calls[onChange.mock.calls.length - 1][1]).toBe('Centre line · ⌘Z to undo');
+    expect(last()).toBe('CENTERLINE  Select first line:');
+  });
+});
+
 describe('CAD 2D gap plan: MLEADER, a multileader (several leaders, one note)', () => {
   const last = () => state.history[state.history.length - 1];
   const X = 200000, F = 'sample-villa-gf.dxf';
