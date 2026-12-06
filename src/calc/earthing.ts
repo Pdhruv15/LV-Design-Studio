@@ -3,7 +3,7 @@ import { buswayTapOf } from './busway';
 import { boardOf, feedersOn, withNetwork } from './network';
 import { cpcOf, defaultCpcMm2, getCable, resolveCable } from './cableTable';
 import { feederFamily, kCpcOf } from './cableFamily';
-import { generatorMinSource, standbyMinSource, gridImpedanceMin, gridSourceOf, inlineTxImpedance, rOperatingOhmPerKm, referredZ, runsOf, sourceRatingHint, supplyImpedance, supplySourceLevel, transformerZ, zMagnitude, type Impedance, type Status } from './electrical';
+import { cableLengthM, generatorMinSource, lengthMissing, standbyMinSource, gridImpedanceMin, gridSourceOf, inlineTxImpedance, rOperatingOhmPerKm, referredZ, runsOf, sourceRatingHint, supplyImpedance, supplySourceLevel, transformerZ, zMagnitude, type Impedance, type Status } from './electrical';
 import { elcbGroups, hasNoRcd, isScheduleCircuit, rcbosOf } from './loadSchedule';
 import { lvSupplied, supplyFaultKa, supplyIncomerFeeder, supplyXr, type Board, type BreakerType, type Feeder, type Project } from '../types';
 import { fmtFixed } from '../util/format';
@@ -85,7 +85,7 @@ export function requiredDisconnectionS(f: Feeder, project?: Pick<Project, 'volta
 
 /** Phase + protective conductor loop impedance of one cable run. */
 function cableLoop(project: Project, f: Feeder): Impedance {
-  const km = f.lengthM / 1000, family = feederFamily(project, f);
+  const km = cableLengthM(f.lengthM) / 1000, family = feederFamily(project, f);
   // The protective conductor is of the cable's family; a size that family is not made in (a small separate
   // conductor beside an aluminium cable) is taken as copper.
   const cpcFamily = resolveCable(cpcOf(f), family) ? family : undefined;
@@ -251,6 +251,8 @@ export interface EarthingResult {
   standbySet?: string;
   /** If is at or below the device rating: it cannot trip. */
   belowRating?: boolean;
+  /** The cable length is negative or blank: Zs and If are not calculated and disconnection fails. */
+  lengthMissing?: boolean;
   status: Status;
 }
 
@@ -278,7 +280,8 @@ export function evaluateEarthing(project: Project, f: Feeder, standby?: ReturnTy
   // Instantaneous (< 0.1 s) meets every TN time; otherwise the time limit only counts on the supported basis.
   // A current at or below the device rating can never trip it (complete loop): too slow, whatever the source.
   const belowRating = !sourceMissing && Number.isFinite(faultA) && faultA <= f.breakerRatingA;
-  const disconnection: Status = sourceMissing
+  const noLength = lengthMissing(f);
+  const disconnection: Status = noLength ? 'bad' : sourceMissing
     ? (Number.isFinite(faultA) && !instantaneous && requiredS < 5 && db.supported ? 'bad' : 'warn')
     : belowRating ? 'bad' : instantaneous ? (subTransient ? 'warn' : 'ok') : requiredS >= 5 || !db.supported ? 'warn' : 'bad';
 
@@ -298,7 +301,7 @@ export function evaluateEarthing(project: Project, f: Feeder, standby?: ReturnTy
   const adiabaticWholeMm2 = (faultA * Math.sqrt(t)) / k;
   const adiabaticMinMm2 = (cpcCurrentA * Math.sqrt(t)) / k;
   // Unknown fault current and duration: the thermal check can't be decided either way.
-  const adiabatic: Status = sourceMissing ? 'warn' : cpcMm2 >= adiabaticWholeMm2 ? 'ok' : cpcMm2 >= adiabaticMinMm2 ? 'warn' : 'bad';
+  const adiabatic: Status = noLength ? 'bad' : sourceMissing ? 'warn' : cpcMm2 >= adiabaticWholeMm2 ? 'ok' : cpcMm2 >= adiabaticMinMm2 ? 'warn' : 'bad';
   const adiabaticNote = runs > 1
     ? `${runs} parallel runs: each ${cpcMm2} mm² CPC carries ${fmtFixed(cpcCurrentA, 1)} A of the ${fmtFixed(faultA, 1)} A end-of-circuit fault (needs ${adiabaticMinMm2.toFixed(1)} mm² each, ${(adiabaticMinMm2 * runs).toFixed(1)} of ${cpcMm2 * runs} mm² together). Assumes identical runs and lengths bonded at both ends; ${adiabatic === 'ok' ? 'one CPC alone also carries the whole fault current, so a fault within one run is covered too' : `not verified for a fault within one run, unequal runs or a shared CPC (one CPC alone would need ${adiabaticWholeMm2.toFixed(1)} mm²)`}.`
     : undefined;
@@ -329,12 +332,14 @@ export function evaluateEarthing(project: Project, f: Feeder, standby?: ReturnTy
     ...(subTransient ? { subTransientOnly: true } : {}),
     ...(standby ? { standbySet: standby.text } : {}),
     ...(belowRating ? { belowRating: true } : {}),
+    ...(noLength ? { lengthMissing: true } : {}),
     status
   };
 }
 
 /** The disconnection result in words — the same on the page and in the reports. */
 export function disconnectionLabel(r: EarthingResult): string {
+  if (r.lengthMissing) return 'Not verified — cable length required';
   if (r.sourceMissing) return r.disconnection === 'bad' ? 'Too slow (even without the missing source impedance)' : 'Not verified — supply loop incomplete';
   if (r.disconnection === 'ok') return '< 0.1 s';
   if (r.belowRating) return `Will not disconnect — If ${fmtFixed(r.faultA, 1)} A is not above the ${r.feeder.breakerRatingA} A device rating`;
@@ -344,6 +349,7 @@ export function disconnectionLabel(r: EarthingResult): string {
 }
 /** Ze, Zs and If as text: an incomplete loop shows Ze unknown, Zs as a minimum and If as a maximum. */
 export function loopFigures(r: EarthingResult, d = 4): { ze: string; zs: string; fault: string } {
+  if (r.lengthMissing) return { ze: r.sourceMissing ? 'unknown' : `${r.sourceEstimated ? '≈ ' : ''}${r.zeOhm.toFixed(d)}`, zs: '—', fault: '—' };
   if (!r.sourceMissing) return { ze: `${r.sourceEstimated ? '≈ ' : ''}${r.zeOhm.toFixed(d)}`, zs: r.zsOhm.toFixed(d), fault: fmtFixed(r.faultA, 1) };
   return { ze: 'unknown', zs: `≥ ${r.zsOhm.toFixed(d)}`, fault: Number.isFinite(r.faultA) ? `≤ ${fmtFixed(r.faultA, 1)}` : '—' };
 }

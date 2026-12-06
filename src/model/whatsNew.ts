@@ -30,6 +30,12 @@ export const RELEASES: Release[] = [
     ]
   },
   {
+    version: '2.395', date: '2026-12-06',
+    items: [
+      { title: 'Missing cable lengths flagged', text: 'A negative or blank cable length no longer gives a voltage drop, fault level or earth loop figure; the circuit fails its checks until a length is entered.' }
+    ]
+  },
+  {
     version: '2.394', date: '2026-12-06',
     items: [
       { title: 'The busway in the voltage drop and fault calculations', text: 'A board on a busbar riser tap-off is now fed through the busway up to its floor and then its own cable, so projects with busbar risers get new voltage drop, fault level and earth fault loop figures. The tap-off breaker is checked against the fault at its tap-off.' }

@@ -51,6 +51,12 @@ export function rOperatingOhmPerKm(csaMm2: number, tempC?: number, family?: Cabl
 export { COPPER_ALPHA };
 export const resistanceFactor = (tempC?: number, alpha = COPPER_ALPHA) => (tempC === undefined ? 1.2 : 1 + alpha * (tempC - 20));
 
+/** A cable length usable in a calculation (m): a negative, blank or infinite length is NaN (length required),
+ * so every result that depends on it is NaN instead of a wrong figure. */
+export const cableLengthM = (lengthM: number): number => (Number.isFinite(lengthM) && lengthM >= 0 ? lengthM : NaN);
+/** The cable length is missing or invalid (negative, blank or infinite). */
+export const lengthMissing = (f: Pick<Feeder, 'lengthM'>): boolean => Number.isNaN(cableLengthM(f.lengthM));
+
 /** Number of cable runs in parallel (at least 1). */
 export const runsOf = (f: Pick<Feeder, 'parallel'>) => Math.max(1, Math.round(f.parallel ?? 1));
 
@@ -120,11 +126,12 @@ export function incomerBasis(feeder: Feeder, project: Project, csaMm2 = feeder.c
   let vd: PhaseBasis & { pct: number };
   if (feeder.cores >= 3) {
     // Each phase conductor: ΔV = L × (R·Ip + X·Iq) ÷ runs, against U0 (equals √3·I·Z ÷ U when balanced).
-    const pct = (b: PhaseBasis) => ((feeder.lengthM / 1000) * (r * (b.p * 1000) / u0 + x * (b.q * 1000) / u0) / runs / u0) * 100;
+    const km = cableLengthM(feeder.lengthM) / 1000;
+    const pct = (b: PhaseBasis) => (km * (r * (b.p * 1000) / u0 + x * (b.q * 1000) / u0) / runs / u0) * 100;
     vd = all.map((b) => ({ ...b, pct: pct(b) })).reduce((m, b) => (b.pct > m.pct ? b : m));
   } else {
     // Single-phase supply: the phase + neutral loop (2·I·Z) against U0, on the current phase.
-    vd = { ...current, pct: ((2 * current.a * (feeder.lengthM / 1000) * (r * current.pf + x * current.sin)) / runs / u0) * 100 };
+    vd = { ...current, pct: ((2 * current.a * (cableLengthM(feeder.lengthM) / 1000) * (r * current.pf + x * current.sin)) / runs / u0) * 100 };
   }
   const totalP = all.reduce((a, b) => a + b.p, 0), totalQ = all.reduce((a, b) => a + b.q, 0);
   return { phases, current, vd, totalP, totalQ };
@@ -174,7 +181,7 @@ function vdPctFor(ib: number, csaMm2: number, lengthM: number, cores: 2 | 3 | 4,
   const threePhase = cores >= 3;
   const multiplier = threePhase ? SQRT3 : 2;
   const baseV = threePhase ? voltageV : voltageV / SQRT3;
-  const vdVolts = (multiplier * ib * lengthM * (rOhmPerKm * cosPhi + xOhmPerKm * sinPhi)) / 1000;
+  const vdVolts = (multiplier * ib * cableLengthM(lengthM) * (rOhmPerKm * cosPhi + xOhmPerKm * sinPhi)) / 1000;
   return (vdVolts / baseV) * 100;
 }
 
@@ -463,10 +470,10 @@ export function mainSourceImpedance(project: Project, board: Board, grid: (g: Gr
  * cable gives the highest fault). Minimum faults (earthing) use the
  * operating temperature instead. */
 export function cableImpedance(csaMm2: number, lengthM: number, runs = 1, family?: CableFamily): Impedance {
-  const cable = getCable(csaMm2, family);
+  const cable = getCable(csaMm2, family), km = cableLengthM(lengthM) / 1000;
   return {
-    r: (cable.rOhmPerKm20C * (lengthM / 1000)) / runs,
-    x: (cable.xOhmPerKm * (lengthM / 1000)) / runs
+    r: (cable.rOhmPerKm20C * km) / runs,
+    x: (cable.xOhmPerKm * km) / runs
   };
 }
 
@@ -809,6 +816,8 @@ export interface FeederResult {
   faultAssumed?: true;
   /** The authority's cable / breaker limits (DEWA Table 3, DB feeder minimum); absent when none apply. */
   limits?: LimitCheck;
+  /** The cable length is negative or blank: the drop and end fault are not calculated and the circuit fails. */
+  lengthMissing?: true;
   status: Status;
 }
 
@@ -848,7 +857,8 @@ function evaluateFeederOf(project: Project, feeder: Feeder): FeederResult {
     ? faultCurrentKA(addZ(impedanceToBoard(project, feeder.feedsBoardId), { r: zCable.r * (loop - 1), x: zCable.x * (loop - 1) }), boardVoltageV(project, feeder.feedsBoardId)) * breakerRatio
     : faultCurrentKA(addZ(zBoard, { r: zCable.r * loop, x: zCable.x * loop }), vBoard);
 
-  const vdStatus: Status = vdTotalPct > project.vdLimitPct ? 'bad' : vdTotalPct > project.vdLimitPct * 0.85 ? 'warn' : 'ok';
+  // No drop (this cable's or an incomer's length is missing): it cannot be shown to meet the limit.
+  const vdStatus: Status = !Number.isFinite(vdTotalPct) || vdTotalPct > project.vdLimitPct ? 'bad' : vdTotalPct > project.vdLimitPct * 0.85 ? 'warn' : 'ok';
   const ampacityStatus = ampacity >= ib ? 'ok' : 'bad';
   const protectionStatus = breakerIb <= feeder.breakerRatingA && feeder.breakerRatingA / breakerRatio <= ampacity ? 'ok' : 'bad'; // In referred to the cable's side
   const faultAssumed = sourceAssumed(project, feeder.boardId);
@@ -861,7 +871,7 @@ function evaluateFeederOf(project: Project, feeder: Feeder): FeederResult {
 
   return {
     feeder, ib, ...(breakerRatio !== 1 && { breakerIb, breakerRatio }), ampacity, tray, rating, loadingPct, vdPct, vdUpstreamPct, vdTotalPct, vdStatus,
-    ampacityStatus, protectionStatus, breakerFaultKA, endFaultKA, icuStatus, ...(faultAssumed && { faultAssumed }), ...(limits && { limits }), status
+    ampacityStatus, protectionStatus, breakerFaultKA, endFaultKA, icuStatus, ...(faultAssumed && { faultAssumed }), ...(limits && { limits }), ...(lengthMissing(feeder) && { lengthMissing: true as const }), status
   };
 }
 
