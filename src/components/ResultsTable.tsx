@@ -47,8 +47,8 @@ export default function ResultsTable({
 
   function protectionNote(r: FeederResult): string {
     if (r.rating.missing) return 'DATA REQUIRED — no rating for the installation method';
-    if (r.ib > r.feeder.breakerRatingA) return 'Breaker undersized (Ib > In)';
-    if (r.feeder.breakerRatingA > r.ampacity) return 'Cable not protected (In > Iz)';
+    if ((r.breakerIb ?? r.ib) > r.feeder.breakerRatingA) return 'Breaker undersized (Ib > In)';
+    if (r.feeder.breakerRatingA / (r.breakerRatio ?? 1) > r.ampacity) return 'Cable not protected (In > Iz)';
     return 'Holds';
   }
 
