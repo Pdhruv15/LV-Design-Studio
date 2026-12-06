@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.400', date: '2026-12-06',
+    items: [
+      { title: 'More calculation checks', text: 'More regression tests now check protection curves, transformer checks, motor starting, busbar factors, power factor correction and transformers in parallel against hand calculations.' }
+    ]
+  },
+  {
     version: '2.398', date: '2026-12-06',
     items: [
       { title: 'Design CAD: Mask and the Markup panel', text: 'Annotate → Markup has Mask (MASK or WIPEOUT): two corners, or P and its points, cover what is under it in the paper colour, to keep tags readable over trays and the underlay. Its outline shows only when picked; it prints white and saves to DXF and DWG as a solid hatch on LV-MASK. Revision cloud sits beside it, with North arrow.', action: 'cad', actionLabel: 'Open Design CAD' }
