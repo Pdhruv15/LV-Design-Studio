@@ -67,6 +67,8 @@ const ADDED: Record<string, string> = {
   LAYCUR: 'laycur', COPYTOLAYER: 'copytolayer', LAYMRG: 'laymrg', LAYWALK: 'laywalk', ID: 'idpoint', IDPOINT: 'idpoint', ANGLE: 'angle',
   // Batch 6, part 2: clean-up, text totals, jumps and switch links.
   OVERKILL: 'overkill', TSUM: 'tsum', TXT2MTXT: 'txt2mtxt', JUMP: 'jump', CROSSOVER: 'jump', SWLINK: 'swlink', CONTROL: 'swlink',
+  // Batch 5 (2026-12-07): rescale annotation, check text sizes.
+  RESCALE: 'rescale', ANNORESCALE: 'rescale', ANNOCHECK: 'annocheck', CHECKTEXT: 'annocheck',
   // Command aliases (2026-11-14): A and B of the proposal.
   N: '!new', AT: '!attDef', AE: 'attedit', '-I': 'insert', ISOLATE: '!isolateObjects', UNISOLATE: '!unisolateObjects', PT: 'point', RC: 'revcloud',
   BS: '!bsave', BC: '!bclose', '-B': 'block', SA: '!save', EXP: '!export', OR: '!ortho', SN: '!snap', AL: 'align', ALIGNH: '!alignDevices',

@@ -1,6 +1,6 @@
 # UI UX proposal – CAD paper and scale (2026-12-07)
 
-Status: **Approved 2026-12-07** (D1–D5 as recommended). To be built in one PR.
+Status: **Approved 2026-12-07** (D1–D5 as recommended). To be built in one PR. **Built in PR 909 (v2.418).**
 
 Batch 5 of the drafting commands proposal (9 Nov 2026), redrawn on the app of 7 Dec 2026: RESCALE resizes what is drawn for a new scale, ANNOCHECK finds text that will print too small.
 
