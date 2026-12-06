@@ -24,6 +24,12 @@ export const RELEASES: Release[] = [
     ]
   },
   {
+    version: '2.394', date: '2026-12-06',
+    items: [
+      { title: 'The busway in the voltage drop and fault calculations', text: 'A board on a busbar riser tap-off is now fed through the busway up to its floor and then its own cable, so projects with busbar risers get new voltage drop, fault level and earth fault loop figures. The tap-off breaker is checked against the fault at its tap-off.' }
+    ]
+  },
+  {
     version: '2.393', date: '2026-12-06',
     items: [
       { title: 'Design CAD: Leaders and Tags panels', text: 'Annotate now has a Leaders panel and a Tags panel. Leaders: Multileader, the multileader style list, a layer list for new multileaders (LV-ANNO as before, the current layer, or a layer you choose; MLEADERLAYER), and Add leader, Remove leader, Align and Collect. Tags: Room tag, Tag all rooms and Keynote.', action: 'cad', actionLabel: 'Open Design CAD' }

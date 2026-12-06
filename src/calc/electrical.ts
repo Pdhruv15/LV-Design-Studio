@@ -11,6 +11,7 @@ import { boardPhasePQ, type PhasePQ } from './loadSchedule';
 import { tapBoostPct } from './transformerVoltage';
 import { fmtFixed } from '../util/format';
 import { checkLimits, type LimitCheck } from './authorityLimits';
+import { buswayTapOf } from './busway';
 
 const SQRT3 = Math.sqrt(3);
 
@@ -225,8 +226,23 @@ export function supplyVoltageDropPct(project: Project, board: Board): number {
 function upstreamVdOf(project: Project, board: Board, seen: Set<string>): number {
   const incomer = findIncomer(project, board);
   const own = incomer ? voltageDropPct(incomer, project) : 0;
-  return own + upstreamVoltageDropPct(project, board.upstreamId!, seen) + (incomer?.inlineTx ? inlineTxDropPct(project, incomer) : 0);
+  return own + upstreamVoltageDropPct(project, board.upstreamId!, seen) + buswayVdPct(project, board.id) + (incomer?.inlineTx ? inlineTxDropPct(project, incomer) : 0);
 }
+
+/** The busway's drop (%) from a board's supply board to its tap-off, when it is fed from a busbar riser; else 0. */
+export const buswayVdPct = (project: Project, boardId: string): number => buswayTapOf(project, boardId)?.vdPct ?? 0;
+
+/** The drop (%) at the start of a feeder's cable: at its board's busbar, plus the busway up to the tap-off for the
+ * incoming feeder of a board on a busbar riser (the cable starts at the tap-off box). */
+export const feederStartVdPct = (project: Project, f: Feeder): number =>
+  upstreamVoltageDropPct(project, f.boardId) + (f.feedsBoardId ? buswayVdPct(project, f.feedsBoardId) : 0);
+
+/** The phase impedance (maximum fault) at the start of a feeder's cable: its board's busbar, plus the busway up to the
+ * tap-off for a board on a busbar riser. The tap-off MCCB is checked against the fault at its own tap-off. */
+export const feederStartZ = (project: Project, f: Feeder): Impedance => {
+  const z = impedanceToBoard(project, f.boardId), tap = f.feedsBoardId ? buswayTapOf(project, f.feedsBoardId) : undefined;
+  return tap ? addZ(z, tap.zMax) : z;
+};
 
 /** An in-line transformer's own drop at the load below it (%): its regulation ε = (S ÷ Sn) · (uR cos φ + uX sin φ), uR and uX
  * from its Z % and X/R, S and cos φ from the downstream board's demand (0.85 when it has none), less the boost of its tap (as for
@@ -632,7 +648,10 @@ export const referredZ = (project: Pick<Project, 'voltageV' | 'boards'>, z: Impe
   return k === 1 ? z : { r: z.r * k * k, x: z.x * k * k };
 };
 
-const boardCable = (project: Project, f: Feeder): Impedance => cableImpedance(f.cableCsaMm2, f.lengthM, runsOf(f), feederFamily(project, f));
+const boardCable = (project: Project, f: Feeder): Impedance => {
+  const c = cableImpedance(f.cableCsaMm2, f.lengthM, runsOf(f), feederFamily(project, f)), tap = f.feedsBoardId ? buswayTapOf(project, f.feedsBoardId) : undefined;
+  return tap ? addZ(c, tap.zMax) : c; // a board on a busbar riser: the busway up to its tap-off too
+};
 
 /** The in-line transformer on a feeder between two boards (kVA and Z % typed), as an impedance at the secondary voltage (the fed
  * board's), the same default X/R as a main transformer. Undefined for a feeder without one. */
@@ -719,7 +738,9 @@ function impedanceToBoardOf(project: Project, board: Board, seen: Set<string>): 
   }
 
   const incomer = findIncomer(project, board);
-  const cableZ = incomer ? cableImpedance(incomer.cableCsaMm2, incomer.lengthM, runsOf(incomer), feederFamily(project, incomer)) : { r: 0, x: 0 };
+  const tap = buswayTapOf(project, board.id); // a board on a busbar riser: the busway up to its tap-off, then its cable
+  const cableZ0 = incomer ? cableImpedance(incomer.cableCsaMm2, incomer.lengthM, runsOf(incomer), feederFamily(project, incomer)) : { r: 0, x: 0 };
+  const cableZ = tap ? addZ(cableZ0, tap.zMax) : cableZ0;
   const incomerZ = incomer?.inlineTx ? addZ(cableZ, inlineTxImpedance(project, incomer, board.id) ?? { r: 0, x: 0 }) : cableZ; // the in-line transformer, then the cable, at this board's voltage
   if (!hasLocalSources(project)) return addZ(referredZ(project, impedanceToBoard(project, board.upstreamId!, seen), board.upstreamId!, board.id), incomerZ);
   // With sources on the boards: what feeds this board from above is the parent's own supply path in parallel
@@ -821,10 +842,10 @@ function evaluateFeederOf(project: Project, feeder: Feeder): FeederResult {
   const loadingPct = (breakerIb / feeder.breakerRatingA) * 100;
 
   const vdPct = voltageDropPct(feeder, project);
-  const vdUpstreamPct = upstreamVoltageDropPct(project, feeder.boardId);
+  const vdUpstreamPct = feederStartVdPct(project, feeder);
   const vdTotalPct = vdUpstreamPct + vdPct;
 
-  const zBoard = impedanceToBoard(project, feeder.boardId);
+  const zBoard = feederStartZ(project, feeder);
   const vBoard = boardVoltageV(project, feeder.boardId);
   const breakerFaultKA = faultCurrentKA(zBoard, vBoard);
   // Single-phase circuits: the fault at the far end is line-to-neutral, so
