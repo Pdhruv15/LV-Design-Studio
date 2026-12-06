@@ -1,3 +1,4 @@
+import { boardVoltageV } from './boardVoltage';
 import { withNetwork } from './network';
 import { faultCurrentKA, feederRating, impedanceToBoard, incomerBasis, izText, sourceAssumed, supplySourceLevel, supplyVdUsedPct, voltageDropPct, type Status } from './electrical';
 import type { RatingBasis } from './installation';
@@ -51,7 +52,7 @@ export function evaluateSupplyIncomer(project: Project, board: Board): SupplyInc
   const faultAssumed = sourceAssumed(project, board.id);
   const level = supplySourceLevel(project, board); // the fault level at the supply point: typed, or calculated from the source rating
   const faultSupplyKA = level.basis === 'assumed' ? undefined : level.ka;
-  const faultBoardKA = faultCurrentKA(impedanceToBoard(project, board.id), project.voltageV);
+  const faultBoardKA = faultCurrentKA(impedanceToBoard(project, board.id), boardVoltageV(project, board.id));
 
   const reasons: string[] = [];
   if (rating.missing) reasons.push(`no rating for the incoming cable (${rating.missing})`);
