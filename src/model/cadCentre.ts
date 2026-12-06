@@ -1,6 +1,6 @@
 import type { SketchItem } from '../types';
 
-/** Design CAD → Annotate → Centre lines (v2.402): Centre mark (CENTERMARK) and Centre line (CENTERLINE). Both draw
+/** Design CAD → Annotate → Centre lines (v2.406): Centre mark (CENTERMARK) and Centre line (CENTERLINE). Both draw
  * ordinary lines in the Center linetype, so they print and save to DXF / DWG as any line; they do not follow the
  * circle or lines they were drawn from. `ext` is how far they run past the circle or the lines (drawing units). */
 

@@ -121,25 +121,25 @@ F1 to F4D: scenario A on the busbar of each board (`impedanceToBoard`, `faultCur
 
 ### c. 7.2 Phase-neutral faults
 
-The app has no phase-neutral loop through the neutrals of the upstream cables.
+App = `phaseNeutralFault`: the three-phase source impedance at the board (maximum: `impedanceToBoard`, c max 1.05, R20; minimum: `minImpedanceToBoard`, c min 0.95, R x 1.24) plus the neutral of each cable from LVB-01, and for F5 the phase and neutral of C5.
 
 | Item | Expected | App | Diff % | Result |
 |---|---:|---:|---:|---|
-| F4A Ik1 max (phase-neutral) | 3.006 | – | – | not supported |
-| F4A Ik1 min | 2.174 | – | – | not supported |
-| F4A Ik1 max, scenario B | 3.099 | – | – | not supported |
-| F4B Ik1 max (phase-neutral) | 4.351 | – | – | not supported |
-| F4B Ik1 min | 3.109 | – | – | not supported |
-| F4B Ik1 max, scenario B | 4.613 | – | – | not supported |
-| F4C Ik1 max (phase-neutral) | 5.549 | – | – | not supported |
-| F4C Ik1 min | 3.907 | – | – | not supported |
-| F4C Ik1 max, scenario B | 6.084 | – | – | not supported |
-| F4D Ik1 max (phase-neutral) | 2.162 | – | – | not supported |
-| F4D Ik1 min | 1.571 | – | – | not supported |
-| F4D Ik1 max, scenario B | 2.200 | – | – | not supported |
-| F5 Ik1 max (phase-neutral) | 0.526 | – | – | not supported |
-| F5 Ik1 min | 0.384 | – | – | not supported |
-| F5 Ik1 max, scenario B | 0.527 | – | – | not supported |
+| F4A Ik1 max (phase-neutral) | 3.006 | 2.997 | -0.3 | OK |
+| F4A Ik1 min | 2.174 | 2.149 | -1.1 | differs |
+| F4A Ik1 max, scenario B | 3.099 | 3.094 | -0.1 | OK |
+| F4B Ik1 max (phase-neutral) | 4.351 | 4.326 | -0.6 | differs |
+| F4B Ik1 min | 3.109 | 3.054 | -1.8 | differs |
+| F4B Ik1 max, scenario B | 4.613 | 4.600 | -0.3 | OK |
+| F4C Ik1 max (phase-neutral) | 5.549 | 5.501 | -0.9 | differs |
+| F4C Ik1 min | 3.907 | 3.818 | -2.3 | differs |
+| F4C Ik1 max, scenario B | 6.084 | 6.057 | -0.4 | OK |
+| F4D Ik1 max (phase-neutral) | 2.162 | 2.158 | -0.2 | OK |
+| F4D Ik1 min | 1.571 | 1.559 | -0.8 | differs |
+| F4D Ik1 max, scenario B | 2.200 | 2.198 | -0.1 | OK |
+| F5 Ik1 max (phase-neutral) | 0.526 | 0.526 | 0.0 | OK |
+| F5 Ik1 min | 0.384 | 0.383 | -0.2 | OK |
+| F5 Ik1 max, scenario B | 0.527 | 0.527 | 0.0 | OK |
 | F5 Ik1 max: nearest app figure, C5 end fault (2-core, no upstream neutral) | 0.526 | 0.571 | 8.5 | not comparable |
 
 ### c2. Nearest app figure: earth fault loop (phase-CPC, minimum)
@@ -156,118 +156,124 @@ Expected = the hand calculation's minimum phase-neutral current. App = `evaluate
 
 ### d. 7.3 Devices Q1 to Q5
 
-Q1 is the T1 incomer: a board device with no breaking-capacity or trip fields in the app. Duty at the board where the device is installed.
+Q1 is the T1 incomer: the incomer breaker data on LVB-01 (ACB, Icu 50 kA, Icm 105 kA, Isd 3 x Ir, tsd 0.3 s, Ii off), checked by `incomerBreakerCheck`. Duty at the board where the device is installed.
 
 | Item | Expected | App | Diff % | Result |
 |---|---:|---:|---:|---|
 | Q1 duty Ik'' (kA) | 11.908 | 11.614 | -2.5 | differs |
 | Q1 duty ip (kA) | 28.769 | 28.087 | -2.4 | differs |
-| Q1 breaking | OK | – | – | not supported |
-| Q1 breaking, scenario B | OK | – | – | not supported |
-| Q1 making (Icm) | OK | – | – | not supported |
-| Q1 pick-up (A): app = instantaneousTripA | 4800.0 | – | – | not supported |
-| Q1 trip current used by the app's check (A): 5 x IΔn when the circuit has an RCD | 4800.00 | – | – | not supported |
-| Q1 minimum fault protected (kA): app = phase-CPC at the far end of the cable | 7.210 | – | – | not supported |
-| Q1 sensitivity ratio: app = If / trip current used | 1.50 | – | – | not supported |
-| Q1 sensitivity (app trip check) | OK | – | – | not supported |
+| Q1 breaking (incomer Icu 50 kA) | OK | OK | – | OK |
+| Q1 breaking, scenario B | OK | OK | – | OK |
+| Q1 making (Icm >= ip, incomer Icm 105 kA) | OK | OK | – | OK |
+| Q1 pick-up (A): Isd 3 x Ir, Ii off | 4800.0 | 4800.0 | 0.0 | OK |
+| Q1 minimum fault protected (kA): busbar Ik min | 7.210 | 6.953 | -3.6 | differs |
+| Q1 sensitivity ratio: Ik min / pick-up | 1.50 | 1.45 | -3.6 | differs |
+| Q1 sensitivity (Ik min >= 1.2 x pick-up) | OK | OK | – | OK |
 | Q2 duty Ik'' (kA) | 11.908 | 11.614 | -2.5 | differs |
 | Q2 duty ip (kA) | 28.769 | 28.087 | -2.4 | differs |
 | Q2 breaking | OK | OK | – | OK |
 | Q2 breaking, scenario B | OK | OK | – | OK |
-| Q2 making (Icm) | OK | – | – | not supported |
+| Q2 making (Icm >= ip) | OK | OK | – | OK |
 | Q2 pick-up (A): app = instantaneousTripA | 2500.0 | 2500.0 | 0.0 | OK |
 | Q2 trip current used by the app's check (A): 5 x IΔn when the circuit has an RCD | 2500.00 | 2500.00 | 0.0 | not comparable |
 | Q2 minimum fault protected (kA): app = phase-CPC at the far end of the cable | 6.482 | 7.304 | 12.7 | not comparable |
 | Q2 sensitivity ratio: app = If / trip current used | 2.59 | 2.92 | 12.7 | not comparable |
-| Q2 sensitivity (app trip check) | OK | OK | – | OK |
+| Q2 sensitivity (app trip check, If >= 1.2 x Ia) | OK | OK | – | OK |
 | Q3 duty Ik'' (kA) | 10.208 | 9.993 | -2.1 | differs |
 | Q3 duty ip (kA) | 21.972 | 21.573 | -1.8 | differs |
 | Q3 breaking | OK | OK | – | OK |
 | Q3 breaking, scenario B | OK | OK | – | OK |
-| Q3 making (Icm) | OK | – | – | not supported |
+| Q3 making (Icm >= ip) | OK | OK | – | OK |
 | Q3 pick-up (A): app = instantaneousTripA | 2000.0 | 2000.0 | 0.0 | OK |
 | Q3 trip current used by the app's check (A): 5 x IΔn when the circuit has an RCD | 2000.00 | 2000.00 | 0.0 | not comparable |
 | Q3 minimum fault protected (kA): app = phase-CPC at the far end of the cable | 6.157 | 6.413 | 4.2 | not comparable |
 | Q3 sensitivity ratio: app = If / trip current used | 3.08 | 3.21 | 4.2 | not comparable |
-| Q3 sensitivity (app trip check) | OK | OK | – | OK |
+| Q3 sensitivity (app trip check, If >= 1.2 x Ia) | OK | OK | – | OK |
 | Q4A duty Ik'' (kA) | 9.513 | 9.328 | -1.9 | differs |
 | Q4A duty ip (kA) | 19.206 | 18.902 | -1.6 | differs |
 | Q4A breaking | OK | OK | – | OK |
 | Q4A breaking, scenario B | OK | OK | – | OK |
-| Q4A making (Icm) | OK | – | – | not supported |
+| Q4A making (Icm >= ip) | OK | OK | – | OK |
 | Q4A pick-up (A): app = instantaneousTripA | 500.0 | 500.0 | 0.0 | OK |
 | Q4A trip current used by the app's check (A): 5 x IΔn when the circuit has an RCD | 500.00 | 500.00 | 0.0 | not comparable |
 | Q4A minimum fault protected (kA): app = phase-CPC at the far end of the cable | 3.686 | 2.227 | -39.6 | not comparable |
 | Q4A sensitivity ratio: app = If / trip current used | 7.37 | 4.45 | -39.6 | not comparable |
-| Q4A sensitivity (app trip check) | OK | OK | – | OK |
+| Q4A sensitivity (app trip check, If >= 1.2 x Ia) | OK | OK | – | OK |
 | Q4B duty Ik'' (kA) | 9.513 | 9.328 | -1.9 | differs |
 | Q4B duty ip (kA) | 19.206 | 18.902 | -1.6 | differs |
 | Q4B breaking | OK | OK | – | OK |
 | Q4B breaking, scenario B | OK | OK | – | OK |
-| Q4B making (Icm) | OK | – | – | not supported |
+| Q4B making (Icm >= ip) | OK | OK | – | OK |
 | Q4B pick-up (A): app = instantaneousTripA | 320.0 | 320.0 | 0.0 | OK |
 | Q4B trip current used by the app's check (A): 5 x IΔn when the circuit has an RCD | 320.00 | 320.00 | 0.0 | not comparable |
 | Q4B minimum fault protected (kA): app = phase-CPC at the far end of the cable | 4.707 | 3.247 | -31.0 | not comparable |
 | Q4B sensitivity ratio: app = If / trip current used | 14.71 | 10.15 | -31.0 | not comparable |
-| Q4B sensitivity (app trip check) | OK | OK | – | OK |
+| Q4B sensitivity (app trip check, If >= 1.2 x Ia) | OK | OK | – | OK |
 | Q4C duty Ik'' (kA) | 9.513 | 9.328 | -1.9 | differs |
 | Q4C duty ip (kA) | 19.206 | 18.902 | -1.6 | differs |
 | Q4C breaking | OK | OK | – | OK |
 | Q4C breaking, scenario B | OK | OK | – | OK |
-| Q4C making (Icm) | OK | – | – | not supported |
+| Q4C making (Icm >= ip) | OK | OK | – | OK |
 | Q4C pick-up (A): app = instantaneousTripA | 400.0 | 400.0 | 0.0 | OK |
 | Q4C trip current used by the app's check (A): 5 x IΔn when the circuit has an RCD | 400.00 | 400.00 | 0.0 | not comparable |
 | Q4C minimum fault protected (kA): app = phase-CPC at the far end of the cable | 5.355 | 4.213 | -21.3 | not comparable |
 | Q4C sensitivity ratio: app = If / trip current used | 13.39 | 10.53 | -21.3 | not comparable |
-| Q4C sensitivity (app trip check) | OK | OK | – | OK |
+| Q4C sensitivity (app trip check, If >= 1.2 x Ia) | OK | OK | – | OK |
 | Q4D duty Ik'' (kA) | 9.513 | 9.328 | -1.9 | differs |
 | Q4D duty ip (kA) | 19.206 | 18.902 | -1.6 | differs |
 | Q4D breaking | OK | OK | – | OK |
 | Q4D breaking, scenario B | OK | OK | – | OK |
-| Q4D making (Icm) | OK | – | – | not supported |
+| Q4D making (Icm >= ip) | OK | OK | – | OK |
 | Q4D pick-up (A): app = instantaneousTripA | 500.0 | 500.0 | 0.0 | OK |
 | Q4D trip current used by the app's check (A): 5 x IΔn when the circuit has an RCD | 500.00 | 500.00 | 0.0 | not comparable |
 | Q4D minimum fault protected (kA): app = phase-CPC at the far end of the cable | 2.844 | 1.602 | -43.6 | not comparable |
 | Q4D sensitivity ratio: app = If / trip current used | 5.69 | 3.20 | -43.6 | not comparable |
-| Q4D sensitivity (app trip check) | OK | OK | – | OK |
+| Q4D sensitivity (app trip check, If >= 1.2 x Ia) | OK | OK | – | OK |
 | Q5 duty Ik'' (kA) | 5.242 | 5.205 | -0.7 | differs |
 | Q5 duty ip (kA) | 7.649 | 7.603 | -0.6 | differs |
 | Q5 breaking | OK | OK | – | OK |
 | Q5 breaking, scenario B | OK | OK | – | OK |
-| Q5 making (Icm) | n/a | – | – | not supported |
+| Q5 making (Icm >= ip) | n/a | n/a | – | OK |
 | Q5 pick-up (A): app = instantaneousTripA | 100.0 | 100.0 | 0.0 | OK |
 | Q5 trip current used by the app's check (A): 5 x IΔn when the circuit has an RCD | 100.00 | 0.15 | -99.8 | not comparable |
 | Q5 minimum fault protected (kA): app = phase-CPC at the far end of the cable | 0.384 | 0.394 | 2.6 | not comparable |
 | Q5 sensitivity ratio: app = If / trip current used | 3.84 | 2624.75 | 68281.4 | not comparable |
-| Q5 sensitivity (app trip check) | OK | OK | – | OK |
+| Q5 sensitivity (app trip check, If >= 1.2 x Ia) | OK | OK | – | OK |
 
 ### e. 7.4 Cable adiabatic check
 
-The app checks the protective conductor against the minimum earth fault current, not the phase conductor against the maximum fault and the device let-through.
+Phase conductor: `phaseAdiabaticOf` (in `evaluateEarthing`), Ik″ max at the cable origin (`breakerFaultKA`) with the device clearing time typed on each breaker (0.01 s), then k2S2 against the let-through I2t typed on Q5 (25000 A2s). The protective conductor is checked as before against the minimum earth fault current, now at the typed clearing time when the device trips instantaneously.
 
 | Item | Expected | App | Diff % | Result |
 |---|---:|---:|---:|---|
-| C2 S min, phase conductor (mm2), I'k at origin x sqrt(0.01) / 143 | 8.33 | – | – | not supported |
-| C2 k2S2 against let-through I2t | 1177900000 | – | – | not supported |
-| C3 S min, phase conductor (mm2), I'k at origin x sqrt(0.01) / 143 | 7.14 | – | – | not supported |
-| C3 k2S2 against let-through I2t | 460100000 | – | – | not supported |
-| C4A S min, phase conductor (mm2), I'k at origin x sqrt(0.01) / 143 | 6.65 | – | – | not supported |
-| C4A k2S2 against let-through I2t | 2044900 | – | – | not supported |
-| C4B S min, phase conductor (mm2), I'k at origin x sqrt(0.01) / 143 | 6.65 | – | – | not supported |
-| C4B k2S2 against let-through I2t | 2044900 | – | – | not supported |
-| C4C S min, phase conductor (mm2), I'k at origin x sqrt(0.01) / 143 | 6.65 | – | – | not supported |
-| C4C k2S2 against let-through I2t | 2044900 | – | – | not supported |
-| C4D S min, phase conductor (mm2), I'k at origin x sqrt(0.01) / 143 | 6.65 | – | – | not supported |
-| C4D k2S2 against let-through I2t | 2044900 | – | – | not supported |
-| C5 S min, phase conductor (mm2), I'k at origin x sqrt(0.01) / 143 | 3.67 | – | – | not supported |
-| C5 k2S2 against let-through I2t | 127810 | – | – | not supported |
-| C2 nearest app figure: CPC S required (mm2), t 0.1 s, CPC 120 mm2, OK | 8.33 | 16.15 | 94.0 | not comparable |
-| C3 nearest app figure: CPC S required (mm2), t 0.1 s, CPC 95 mm2, OK | 7.14 | 14.18 | 98.7 | not comparable |
-| C4A nearest app figure: CPC S required (mm2), t 0.1 s, CPC 10 mm2, OK | 6.65 | 4.92 | -26.0 | not comparable |
-| C4B nearest app figure: CPC S required (mm2), t 0.1 s, CPC 10 mm2, OK | 6.65 | 7.18 | 7.9 | not comparable |
-| C4C nearest app figure: CPC S required (mm2), t 0.1 s, CPC 10 mm2, OK | 6.65 | 9.32 | 40.0 | not comparable |
-| C4D nearest app figure: CPC S required (mm2), t 0.1 s, CPC 10 mm2, OK | 6.65 | 3.54 | -46.7 | not comparable |
-| C5 nearest app figure: CPC S required (mm2), t 0.1 s, CPC 2.5 mm2, OK | 3.67 | 0.87 | -76.2 | not comparable |
+| C2 S min, phase conductor (mm2), I'k at origin x sqrt(0.01) / 143 | 8.33 | 8.12 | -2.5 | differs |
+| C2 k2S2 against let-through I2t | 1177900000 | 1177862400 | 0.0 | OK |
+| C2 phase conductor result | OK | OK | – | OK |
+| C3 S min, phase conductor (mm2), I'k at origin x sqrt(0.01) / 143 | 7.14 | 6.99 | -2.1 | differs |
+| C3 k2S2 against let-through I2t | 460100000 | 460102500 | 0.0 | OK |
+| C3 phase conductor result | OK | OK | – | OK |
+| C4A S min, phase conductor (mm2), I'k at origin x sqrt(0.01) / 143 | 6.65 | 6.52 | -1.9 | differs |
+| C4A k2S2 against let-through I2t | 2044900 | 2044900 | 0.0 | OK |
+| C4A phase conductor result | OK | OK | – | OK |
+| C4B S min, phase conductor (mm2), I'k at origin x sqrt(0.01) / 143 | 6.65 | 6.52 | -1.9 | differs |
+| C4B k2S2 against let-through I2t | 2044900 | 2044900 | 0.0 | OK |
+| C4B phase conductor result | OK | OK | – | OK |
+| C4C S min, phase conductor (mm2), I'k at origin x sqrt(0.01) / 143 | 6.65 | 6.52 | -1.9 | differs |
+| C4C k2S2 against let-through I2t | 2044900 | 2044900 | 0.0 | OK |
+| C4C phase conductor result | OK | OK | – | OK |
+| C4D S min, phase conductor (mm2), I'k at origin x sqrt(0.01) / 143 | 6.65 | 6.52 | -1.9 | differs |
+| C4D k2S2 against let-through I2t | 2044900 | 2044900 | 0.0 | OK |
+| C4D phase conductor result | OK | OK | – | OK |
+| C5 S min, phase conductor (mm2), I'k at origin x sqrt(0.01) / 143 | 3.67 | 3.64 | -0.7 | differs |
+| C5 k2S2 against let-through I2t | 127810 | 127806 | 0.0 | OK |
+| C5 phase conductor result | OK (let-through I²t) | OK (let-through I²t) | – | OK |
+| C2 nearest app figure: CPC S required (mm2), t 0.01 s, CPC 120 mm2, OK | 8.33 | 5.11 | -38.7 | not comparable |
+| C3 nearest app figure: CPC S required (mm2), t 0.01 s, CPC 95 mm2, OK | 7.14 | 4.48 | -37.2 | not comparable |
+| C4A nearest app figure: CPC S required (mm2), t 0.01 s, CPC 10 mm2, OK | 6.65 | 1.56 | -76.6 | not comparable |
+| C4B nearest app figure: CPC S required (mm2), t 0.01 s, CPC 10 mm2, OK | 6.65 | 2.27 | -65.9 | not comparable |
+| C4C nearest app figure: CPC S required (mm2), t 0.01 s, CPC 10 mm2, OK | 6.65 | 2.95 | -55.7 | not comparable |
+| C4D nearest app figure: CPC S required (mm2), t 0.01 s, CPC 10 mm2, OK | 6.65 | 1.12 | -83.2 | not comparable |
+| C5 nearest app figure: CPC S required (mm2), t 0.01 s, CPC 2.5 mm2, OK | 3.67 | 0.28 | -92.5 | not comparable |
 
 ### f. 7.5 Loads
 

@@ -18,9 +18,15 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.402', date: '2026-12-06',
+    version: '2.406', date: '2026-12-06',
     items: [
       { title: 'Design CAD: Centre lines panel', text: 'Annotate has a Centre lines panel. Centre mark (CENTERMARK, CM): click a circle or arc for a horizontal and a vertical centre line through its centre. Centre line (CENTERLINE): click two lines for a centre line midway between them. Both are lines in the Center linetype on LV-ANNO, 3 mm on paper past what they mark; they work on the drawing opened too.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.403', date: '2026-12-06',
+    items: [
+      { title: 'Protection checks in the fault study', text: 'A phase-neutral fault (maximum and minimum) through each cable\'s neutral in the short circuit report. Optional breaker data: making capacity Icm (checked against the peak current), clearing time and let-through I²t (a phase conductor adiabatic check at the maximum fault), and the incomer\'s Icu, Icm, Isd, tsd and Ii (or off). An optional margin on the earth fault trip check (1.2 is usual). Blank fields keep the results as before.' }
     ]
   },
   {

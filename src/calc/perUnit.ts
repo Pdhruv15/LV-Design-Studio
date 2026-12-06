@@ -1,4 +1,4 @@
-import { C_MAX, C_MV, generatorKg, localSources, standbyXdPct, MOTOR_LOCKED_ROTOR_MULTIPLE, cableImpedance, cableSizeText, DEFAULT_GRID_XR, DEFAULT_TRANSFORMER_XR, faultCurrentKA, gridFaultMva, gridImpedance, gridSourceOf, impedanceToBoard, runsOf, supplySourceLevel, transformerZ, type Impedance } from './electrical';
+import { C_MAX, C_MV, peakFactor, generatorKg, localSources, standbyXdPct, MOTOR_LOCKED_ROTOR_MULTIPLE, cableImpedance, cableSizeText, DEFAULT_GRID_XR, DEFAULT_TRANSFORMER_XR, faultCurrentKA, gridFaultMva, gridImpedance, gridSourceOf, impedanceToBoard, runsOf, supplySourceLevel, transformerZ, type Impedance } from './electrical';
 import { boardVoltageV } from './boardVoltage';
 import { transformerPrimaryKv } from './transformerVoltage';
 import { feederFamily } from './cableFamily';
@@ -23,8 +23,8 @@ export const lvBaseAt = (project: Pick<Project, 'voltageV' | 'baseMva' | 'boards
 export interface PuValue { r: number; x: number; z: number }
 export const toPu = (z: Impedance, base: PuBase): PuValue => ({ r: z.r / base.zOhm, x: z.x / base.zOhm, z: Math.hypot(z.r, z.x) / base.zOhm });
 
-/** Peak factor κ of IEC 60909-0 eq. (55): 1.02 + 0.98 · e^(−3R/X); a purely resistive path gives 1.02. */
-export const peakFactor = (r: number, x: number): number => 1.02 + 0.98 * (x > 0 ? Math.exp((-3 * r) / x) : 0);
+// Peak factor κ (IEC 60909-0 eq. 55), kept with the ohm method in electrical.ts.
+export { peakFactor };
 
 /** One element of the impedance diagram. `baseKv`: the voltage level(s) it sits on. */
 export interface PuElement { element: string; data: string; baseKv: string; pu: PuValue; how: string }
