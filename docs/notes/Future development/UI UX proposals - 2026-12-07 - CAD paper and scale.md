@@ -1,6 +1,6 @@
 # UI UX proposal – CAD paper and scale (2026-12-07)
 
-Status: **Proposal, awaiting approval.** No code changed.
+Status: **Approved 2026-12-07** (D1–D5 as recommended). To be built in one PR.
 
 Batch 5 of the drafting commands proposal (9 Nov 2026), redrawn on the app of 7 Dec 2026: RESCALE resizes what is drawn for a new scale, ANNOCHECK finds text that will print too small.
 
@@ -49,8 +49,8 @@ One PR. Pure functions in `src/model/cadRescale.ts` (`rescaleItems`, `printedMm`
 
 ## Decisions
 
-- **D1. Scale model:** build on today's one annotation scale per project now, and leave annotative objects with several scales (S17) for later (recommended); or build S17 first.
-- **D2. ANNOCHECK results:** in the command history, numbered, with Next / Zoom to n / Pick all / Fix (recommended); or a new results panel (a UI change).
-- **D3. Smallest text:** 1.8 mm by default, with 2.5 mm as the option for authority submissions (recommended); or 2.5 mm by default.
-- **D4. Text style per paper (B4):** not now (recommended); or add heights per paper to the Text style dialog.
-- **D5. Ribbon:** none; typed commands, and the Annotate panel's "For plans at" stays as it is (recommended); or a RESCALE button beside "For plans at".
+- **D1. Scale model:** build on today's one annotation scale per project now, and leave annotative objects with several scales (S17) for later (recommended); or build S17 first. **Approved.**
+- **D2. ANNOCHECK results:** in the command history, numbered, with Next / Zoom to n / Pick all / Fix (recommended); or a new results panel (a UI change). **Approved.**
+- **D3. Smallest text:** 1.8 mm by default, with 2.5 mm as the option for authority submissions (recommended); or 2.5 mm by default. **Approved.**
+- **D4. Text style per paper (B4):** not now (recommended); or add heights per paper to the Text style dialog. **Approved.**
+- **D5. Ribbon:** none; typed commands, and the Annotate panel's "For plans at" stays as it is (recommended); or a RESCALE button beside "For plans at". **Approved.**
