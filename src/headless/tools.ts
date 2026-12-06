@@ -320,6 +320,7 @@ function circuitRow(x: CalcRun['results'][number]) {
     x.vdStatus !== 'ok' && `voltage drop ${r(x.vdTotalPct)} %`,
     x.limits?.status === 'bad' && x.limits.message,
     x.icuStatus === 'bad' && `breaker Icu ${f.breakerIcuKa} kA < fault ${r(x.breakerFaultKA, 1)} kA`,
+    x.icmStatus === 'bad' && `breaker Icm ${r(x.icmKa, 1)} kA < peak ${r(x.breakerPeakKA, 1)} kA`,
     x.faultAssumed && 'breaker Icu not verified: source fault level assumed',
     x.loadingPct > 85 && `loading ${r(x.loadingPct, 0)} %`
   ].filter((s): s is string => typeof s === 'string');

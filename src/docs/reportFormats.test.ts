@@ -265,12 +265,12 @@ describe('reports: LV supply rating, estimated Ze and the issue list on an assum
     expect(buildSection('sc', d, sc).verification!.rows.filter((r) => r[2] !== '—').every((r) => last(r).s === 'nc')).toBe(true);
     const cards = buildSection('cable', d, sc).cards!;
     expect(cards.length).toBeGreaterThan(0);
-    for (const c of cards) expect(c.rows.find((r) => r[0] === 'Breaking capacity check')![1]).toMatchObject({ s: 'nc' });
+    for (const c of cards) expect(c.rows.find((r) => r[0] === 'Breaking and making capacity check')![1]).toMatchObject({ s: 'nc' });
     const cab = (x: ReturnType<typeof calc>) => buildResults(x.d, x.sc).equipment.concat(buildResults(x.d, x.sc).cables).filter((t) => t.title === 'Cable summary').flatMap((t) => t.rows.map(last));
     expect(cab({ d, sc }).length).toBeGreaterThan(0);
     expect(cab({ d, sc }).every((c) => c.s !== 'ok')).toBe(true);
     const base = calc(sampleProject);
-    for (const c of buildSection('cable', base.d, base.sc).cards!) expect(c.rows.find((r) => r[0] === 'Breaking capacity check')![1]).toMatchObject({ s: 'ok' });
+    for (const c of buildSection('cable', base.d, base.sc).cards!) expect(c.rows.find((r) => r[0] === 'Breaking and making capacity check')![1]).toMatchObject({ s: 'ok' });
     expect(cab(base).some((c) => c.s === 'ok')).toBe(true);
   });
   it('the issue list and the calculation report name an unchecked breaking capacity, never "undefined"', () => {

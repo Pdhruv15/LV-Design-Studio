@@ -1,6 +1,6 @@
 import { GENERATOR_KVA } from './sizeLists';
 import { boardVoltageV, breakerSideRatio } from './boardVoltage';
-import { vdEvaluator, feederRating, izEvaluator, designCurrentA, trayFactorOf, evaluateFeeder, faultCurrentKA, impedanceToBoard, runsOf, selectCableRuns, sourceAssumed, upstreamVoltageDropPct, voltageDropPct } from './electrical';
+import { vdEvaluator, feederRating, izEvaluator, designCurrentA, trayFactorOf, evaluateFeeder, faultCurrentKA, icmFromIcu, impedanceToBoard, peakFactor, runsOf, selectCableRuns, sourceAssumed, upstreamVoltageDropPct, voltageDropPct } from './electrical';
 import { boardTotals, loadTypeOf, systemSummary } from './summary';
 import { breakerTypeOf } from './earthing';
 import { isMotor, motorStartDipPct, runningKva, startingKva } from './motor';
@@ -276,11 +276,15 @@ export function recommend(project: Project, f: Feeder, mode: SelectionMode = 'fi
   const limits = limitsApply(f) ? sizingLimitsOf(project) : undefined;
   const minIn = nextStandard(breakerRatings(), Math.max(f.kvar ? ib * 1.43 : ibBreaker / 0.85, minBreakerA(limits, f)));
   const breakerRatingA = mode === 'fix' && minIn !== undefined && f.breakerRatingA >= minIn ? f.breakerRatingA : minIn;
-  const faultKA = faultCurrentKA(impedanceToBoard(project, f.boardId), boardVoltageV(project, f.boardId));
-  const minIcu = nextStandard(icuSteps(), faultKA);
+  const zBoard = impedanceToBoard(project, f.boardId);
+  const faultKA = faultCurrentKA(zBoard, boardVoltageV(project, f.boardId));
+  // The breaker must also make the peak ip = κ·√2·Ik″: with Icm derived from Icu (IEC 60947-2 Table 2) a higher step may be needed.
+  const peakKA = peakFactor(zBoard.r, zBoard.x) * Math.SQRT2 * faultKA;
+  const icmOk = (icu: number, icm?: number) => (icm && icm > 0 ? icm : icmFromIcu(icu)) + 1e-9 >= peakKA;
+  const minIcu = icuSteps().find((k) => k >= faultKA && icmOk(k)) ?? nextStandard(icuSteps(), faultKA);
   // A placeholder fault level (no source data) is no ground for a new Icu: the feeder's own stays.
   const faultAssumed = sourceAssumed(project, f.boardId);
-  const breakerIcuKa = faultAssumed || (mode === 'fix' && f.breakerIcuKa >= faultKA) ? f.breakerIcuKa : minIcu;
+  const breakerIcuKa = faultAssumed || (mode === 'fix' && f.breakerIcuKa >= faultKA && icmOk(f.breakerIcuKa, f.breakerIcmKa)) ? f.breakerIcuKa : minIcu;
   const current = breakerTypeOf(f);
   const isMcb = current === 'B' || current === 'C' || current === 'D';
   const breakerType: BreakerType =

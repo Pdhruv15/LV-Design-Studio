@@ -13,6 +13,15 @@ import { fmtFixed } from '../util/format';
 import { checkLimits, type LimitCheck } from './authorityLimits';
 
 const SQRT3 = Math.sqrt(3);
+const SQRT2 = Math.SQRT2;
+
+/** Peak factor κ of IEC 60909-0 eq. (55): 1.02 + 0.98 · e^(−3R/X); a purely resistive path gives 1.02. */
+export const peakFactor = (r: number, x: number): number => 1.02 + 0.98 * (x > 0 ? Math.exp((-3 * r) / x) : 0);
+
+/** Making capacity Icm (kA peak) of a breaker with breaking capacity Icu (kA), from the making / breaking ratio n of
+ * IEC 60947-2 Table 2: 1.41 up to 4.5 kA, 1.5 to 6, 1.7 to 10, 2.0 to 20, 2.1 to 50, 2.2 above. */
+export const icmFromIcu = (icuKa: number): number =>
+  icuKa * (icuKa <= 4.5 ? 1.41 : icuKa <= 6 ? 1.5 : icuKa <= 10 ? 1.7 : icuKa <= 20 ? 2.0 : icuKa <= 50 ? 2.1 : 2.2);
 
 /** Transformer X/R ratio used when the board doesn't specify one. Typical
  * for 500–2000 kVA distribution transformers; it only affects how the
@@ -784,6 +793,12 @@ export interface FeederResult {
   endFaultKA: number;
   /** Breaker breaking capacity Icu ≥ fault at its terminals; 'warn' (not verified) when the fault level is assumed. */
   icuStatus: Status;
+  /** Peak prospective fault at the breaker's terminals, ip = κ · √2 · Ik″ (κ of the same board impedance). */
+  breakerPeakKA: number;
+  /** Making capacity used: the typed Icm, else derived from Icu (IEC 60947-2 Table 2). */
+  icmKa: number;
+  /** Making capacity Icm ≥ ip; 'warn' (not verified) when the fault level is assumed. */
+  icmStatus: Status;
   /** The source behind this board has no transformer data or supply fault level: the fault levels are placeholders. */
   faultAssumed?: true;
   /** The authority's cable / breaker limits (DEWA Table 3, DB feeder minimum); absent when none apply. */
@@ -832,15 +847,18 @@ function evaluateFeederOf(project: Project, feeder: Feeder): FeederResult {
   const protectionStatus = breakerIb <= feeder.breakerRatingA && feeder.breakerRatingA / breakerRatio <= ampacity ? 'ok' : 'bad'; // In referred to the cable's side
   const faultAssumed = sourceAssumed(project, feeder.boardId);
   const icuStatus: Status = faultAssumed ? 'warn' : feeder.breakerIcuKa >= breakerFaultKA ? 'ok' : 'bad';
+  const breakerPeakKA = peakFactor(zBoard.r, zBoard.x) * SQRT2 * breakerFaultKA;
+  const icmKa = feeder.breakerIcmKa && feeder.breakerIcmKa > 0 ? feeder.breakerIcmKa : icmFromIcu(feeder.breakerIcuKa);
+  const icmStatus: Status = faultAssumed ? 'warn' : icmKa + 1e-9 >= breakerPeakKA ? 'ok' : 'bad';
   const loadingStatus: Status = loadingPct > 100 ? 'bad' : loadingPct > 85 ? 'warn' : 'ok';
 
   const limits = checkLimits(project, feeder, ib, runsOf(feeder));
-  const statuses: Status[] = [vdStatus, ampacityStatus, protectionStatus, icuStatus, loadingStatus, limits?.status ?? 'ok'];
+  const statuses: Status[] = [vdStatus, ampacityStatus, protectionStatus, icuStatus, icmStatus, loadingStatus, limits?.status ?? 'ok'];
   const status: Status = statuses.includes('bad') ? 'bad' : statuses.includes('warn') ? 'warn' : 'ok';
 
   return {
     feeder, ib, ...(breakerRatio !== 1 && { breakerIb, breakerRatio }), ampacity, tray, rating, loadingPct, vdPct, vdUpstreamPct, vdTotalPct, vdStatus,
-    ampacityStatus, protectionStatus, breakerFaultKA, endFaultKA, icuStatus, ...(faultAssumed && { faultAssumed }), ...(limits && { limits }), status
+    ampacityStatus, protectionStatus, breakerFaultKA, endFaultKA, icuStatus, breakerPeakKA, icmKa, icmStatus, ...(faultAssumed && { faultAssumed }), ...(limits && { limits }), status
   };
 }
 

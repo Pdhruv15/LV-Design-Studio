@@ -122,13 +122,13 @@ describe('earth fault loop (TN-S) — hand calculations, c min = 0.95', () => {
     // Loop R = (5.532 + 5.532) × 0.03 = 0.33192 Ω, X = 0.09 × 0.03 = 0.0027 Ω
     // Zs = √((0.0016888 + 0.33192)² + (0.008444 + 0.0027)²) = 0.33379 Ω
     // If = 0.95 × 239.60 / 0.33379 = 681.9 A ≥ Ia = 10 × 20 = 200 A → instantaneous (t = 0.1 s)
-    // Max Zs = 0.95 × 239.60 / 200 = 1.1381 Ω; adiabatic S = 681.9 × √0.1 / 143 = 1.508 mm² ≤ 4 mm²
+    // Trip current used = 1.2 (sensitivity margin) × 200 = 240 A; max Zs = 0.95 × 239.60 / 240 = 0.9484 Ω; adiabatic S = 681.9 × √0.1 / 143 = 1.508 mm² ≤ 4 mm²
     const f = feeder({ loadKw: 3, powerFactor: 0.9, cableCsaMm2: 4, lengthM: 30, cores: 2, breakerRatingA: 20, breakerType: 'C' });
     const r = evaluateEarthing(project([f]), f);
     expect(r.zsOhm).toBeCloseTo(0.33379, 4);
     expect(r.faultA).toBeCloseTo(681.9, 0);
-    expect(r.tripA).toBe(200);
-    expect(r.maxZsOhm).toBeCloseTo(1.1381, 3);
+    expect(r.tripA).toBeCloseTo(240, 9);
+    expect(r.maxZsOhm).toBeCloseTo(0.9484, 3);
     expect(r.adiabaticMinMm2).toBeCloseTo(1.508, 2);
     expect(r.disconnection).toBe('ok');
     expect(r.adiabatic).toBe('ok');

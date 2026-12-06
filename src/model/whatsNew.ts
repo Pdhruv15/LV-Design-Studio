@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.384', date: '2026-12-06',
+    items: [
+      { title: 'Making capacity and incomer breaker settings', text: 'Each breaker has an Icm field next to Icu (blank: derived from Icu) and is checked for Icm against the peak fault. A main board with an MCCB or ACB incomer takes Icu, Icm, Isd, tsd and Ii settings, checked against the board fault levels.' },
+      { title: 'Trip sensitivity margin', text: 'Project settings has a Trip sensitivity margin (1.2 by default; 1.0 gives the earlier check). The breaker magnetic trip check and the maximum Zs now include it, so some circuits close to the limit now show a warning.' }
+    ]
+  },
+  {
     version: '2.381', date: '2026-12-06',
     items: [
       { title: 'In-line transformer feeders and the authority table', text: 'The cable–breaker table and the DB feeder minimum no longer apply to a feeder through an in-line transformer, whose breaker and cable are on different voltages; the normal checks still apply.' }

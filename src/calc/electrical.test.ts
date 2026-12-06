@@ -316,7 +316,7 @@ describe('values given from upstream (first board on an LV supply)', () => {
     expect(r.vdTotalPct).toBe(r.vdPct);
     expect(r.vdPct).toBeCloseTo(0.624, 3);
     expect(r.breakerFaultKA).toBeCloseTo(12, 6);
-    expect(Object.keys(r).sort()).toEqual(['ampacity', 'ampacityStatus', 'breakerFaultKA', 'endFaultKA', 'feeder', 'ib', 'icuStatus', 'limits', 'loadingPct', 'protectionStatus', 'rating', 'status', 'tray', 'vdPct', 'vdStatus', 'vdTotalPct', 'vdUpstreamPct']);
+    expect(Object.keys(r).sort()).toEqual(['ampacity', 'ampacityStatus', 'breakerFaultKA', 'breakerPeakKA', 'endFaultKA', 'feeder', 'ib', 'icmKa', 'icmStatus', 'icuStatus', 'limits', 'loadingPct', 'protectionStatus', 'rating', 'status', 'tray', 'vdPct', 'vdStatus', 'vdTotalPct', 'vdUpstreamPct']);
     expect(evaluateFeeder({ ...plain, boards: [{ id: 'MDB', name: 'M', supply: { faultKa: 12, ratingA: 63, fedBy: undefined } }] }, load())).toEqual(r);
     expect(faultCurrentKA(impedanceToBoard(plain, 'MDB'), 415)).toBeCloseTo(12, 6); // default X/R: |Z| is the stated level
     // With a transformer, the supply block and all its given values are ignored, as before.

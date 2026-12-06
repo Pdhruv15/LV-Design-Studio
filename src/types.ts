@@ -259,6 +259,8 @@ export interface Feeder {
   cores: 2 | 3 | 4;
   breakerRatingA: number;
   breakerIcuKa: number; // breaking capacity
+  /** Making capacity Icm (kA peak). Blank: derived from Icu per IEC 60947-2 Table 2 (icmFromIcu). */
+  breakerIcmKa?: number;
   generation?: boolean; // true for PV / generator feeders
   /** Already installed (an extension / retrofit): its breaker and cable are checked against the new load,
    * drawn dashed and tagged EXISTING, and left out of the BOQ. Under a board with a recorded maximum
@@ -492,6 +494,8 @@ export interface Board {
    * setting and protection relays (earth leakage, earth fault, under / over voltage). */
   /** Incomer switching device drawn above the board name box: auto breaker, non-auto breaker (isolating; the default), isolator or ACB. */
   incomerDevice?: IncomerDevice;
+  /** Settings of an automatic incomer breaker (MCCB / ACB), checked against the board's fault levels (calc/incomerBreaker.ts). In = the board's rated current. */
+  incomerBreaker?: { icuKa?: number; icmKa?: number; isdMultiple?: number; tsdS?: number; iiMultiple?: number; iiOff?: boolean };
   protection?: { ctRatio?: string; irSetting?: number; relays?: RelayType[]; apfc?: boolean };
   /** Ammeter and voltmeter with selector switches and R-Y-B indicating lamps (default: on for main boards). */
   instruments?: boolean;
@@ -773,6 +777,8 @@ export interface Project {
   /** Project / authority rule stricter than IEC 60364-4-41: every final circuit up to 63 A disconnects
    * in 0.4 s, fixed equipment too. Shown as an override wherever the required time is shown. */
   strictFinalDisconnection?: boolean;
+  /** Margin on a breaker's magnetic trip current for the sensitivity checks (default 1.2; 1.0 = the trip current itself). */
+  sensitivityMargin?: number;
   /** Final design: every cable size must have manufacturer data in Cables.xlsx (reference, user-entered
    * and fallback values become failures in the to-do list instead of notes). */
   strictCableData?: boolean;

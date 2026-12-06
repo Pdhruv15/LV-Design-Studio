@@ -28,6 +28,14 @@
       "sourcePrimaryKv": 11,
       "ratedCurrentA": 1600,
       "txRef": "T1",
+      "incomerDevice": "ACB",
+      "incomerBreaker": {
+        "icuKa": 50,
+        "icmKa": 105,
+        "isdMultiple": 3,
+        "tsdS": 0.3,
+        "iiOff": true
+      },
       "uid": "sample-island-b-board-1"
     },
     {
@@ -97,6 +105,7 @@
       "breakerImMultiple": 10,
       "feedsBoardId": "DB-01",
       "cableType": "XLPE 1C",
+      "breakerIcmKa": 75.6,
       "uid": "sample-island-b-circuit-8"
     },
     {
@@ -114,6 +123,7 @@
       "breakerType": "MCCB",
       "breakerImMultiple": 10,
       "feedsBoardId": "MP-01",
+      "breakerIcmKa": 52.5,
       "uid": "sample-island-b-circuit-9"
     },
     {
@@ -131,6 +141,7 @@
       "breakerType": "MCCB",
       "breakerImMultiple": 10,
       "feedsBoardId": "SDB-A",
+      "breakerIcmKa": 40,
       "uid": "sample-island-b-circuit-10"
     },
     {
@@ -148,6 +159,7 @@
       "breakerType": "MCCB",
       "breakerImMultiple": 10,
       "feedsBoardId": "SDB-B",
+      "breakerIcmKa": 40,
       "uid": "sample-island-b-circuit-11"
     },
     {
@@ -165,6 +177,7 @@
       "breakerType": "MCCB",
       "breakerImMultiple": 10,
       "feedsBoardId": "SDB-C",
+      "breakerIcmKa": 40,
       "uid": "sample-island-b-circuit-12"
     },
     {
@@ -182,6 +195,7 @@
       "breakerType": "MCCB",
       "breakerImMultiple": 10,
       "feedsBoardId": "SDB-D",
+      "breakerIcmKa": 40,
       "uid": "sample-island-b-circuit-13"
     },
     {

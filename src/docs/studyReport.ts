@@ -196,7 +196,7 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
     const sums = scope.boards.map((b) => boardSummary(p, b));
     // Every breaker in scope, final circuits included.
     const rs = res([...circuits, ...scope.finals]);
-    const statuses = rs.map((r) => r.icuStatus);
+    const statuses = rs.map((r) => (r.icuStatus === 'bad' || r.icmStatus === 'bad' ? 'bad' : r.icuStatus));
     // The same impedances in per unit on the project's base (src/calc/perUnit.ts).
     const pu3 = (v: number) => (Number.isFinite(v) ? v.toFixed(3) : '—');
     const base = lvBase(p), inScope = new Set(scope.boards.map((b) => b.id));
@@ -226,8 +226,8 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
       tables: [
         { title: 'Fault levels at the busbars', headers: ['Board', 'Type', 'Fed from', 'Busbar rating (A)', 'Ik″ max (kA)', 'Ik min (kA)'],
           rows: sums.map((s) => [s.board.id, s.board.kind ?? (s.board.upstreamId ? 'DB' : 'MDB'), s.board.upstreamId ?? (s.board.sourceKva ? `Transformer ${s.board.sourceKva} kVA, ${s.board.sourceImpedancePct ?? '—'} % Z` : 'Authority supply'), s.board.ratedCurrentA ?? '—', fig.fault(s.faultKA), ((k) => (k !== undefined && Number.isFinite(k) ? fig.fault(k) : '—'))(minFaultAtBoardKa(p, s.board.id))]) },
-        { title: 'Breaker breaking capacity', headers: ['Circuit', 'Board', 'To', 'Breaker', 'Ik″ at breaker (kA)', 'Icu (kA)', 'Margin', 'Result'],
-          rows: rs.map((r) => [tag(r.feeder), r.feeder.boardId, to(r.feeder), `${r.feeder.breakerRatingA} A ${breakerTypeOf(r.feeder)}`, fig.fault(r.breakerFaultKA), r.feeder.breakerIcuKa, `${fig.pct((r.feeder.breakerIcuKa / r.breakerFaultKA - 1) * 100)} %`, r.faultAssumed ? NOT_CHECKED : S(r.icuStatus)]) },
+        { title: 'Breaker breaking capacity', headers: ['Circuit', 'Board', 'To', 'Breaker', 'Ik″ at breaker (kA)', 'Icu / Icm (kA)', 'Margin', 'Result'],
+          rows: rs.map((r) => [tag(r.feeder), r.feeder.boardId, to(r.feeder), `${r.feeder.breakerRatingA} A ${breakerTypeOf(r.feeder)}`, fig.fault(r.breakerFaultKA), `${r.feeder.breakerIcuKa} / ${fig.fault(r.icmKa)}`, `${fig.pct((r.feeder.breakerIcuKa / r.breakerFaultKA - 1) * 100)} %`, r.faultAssumed ? NOT_CHECKED : S(r.icmStatus === 'bad' && r.icuStatus !== 'bad' ? 'bad' : r.icuStatus)]) },
         { title: 'Fault at the end of each cable', headers: ['Circuit', 'From', 'To', 'Cable', 'Length (m)', 'Ik at cable end (kA)'],
           rows: rs.map((r) => [tag(r.feeder), r.feeder.boardId, to(r.feeder), cableSizeText(r.feeder), r.feeder.lengthM, fig.fault(r.endFaultKA)]) },
         { title: `Impedance data in per unit — base ${String(+baseMvaOf(p).toFixed(2))} MVA`, headers: ['Element', 'Data', 'Base kV', 'R (p.u.)', 'X (p.u.)', 'Z (p.u.)', 'How'],

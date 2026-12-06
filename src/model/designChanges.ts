@@ -63,7 +63,7 @@ const defs = (table: [string, string][], list: [string, Kind][]): FieldDef[] => 
 
 export const PROPOSABLE: Record<ModTarget, FieldDef[]> = {
   feeder: defs(FEEDER_FIELDS as [string, string][], [['loadKw', 'number'], ['demandFactor', 'number'], ['powerFactor', 'number'], ['lengthM', 'number'], ['cableCsaMm2', 'number'], ['parallel', 'number'], ['cores', 'number'],
-    ['breakerRatingA', 'number'], ['breakerIcuKa', 'number'], ['breakerType', 'text'], ['breakerImMultiple', 'number'], ['cpcMm2', 'number'], ['rcdMa', 'number'], ['cableType', 'text'], ['device', 'text'],
+    ['breakerRatingA', 'number'], ['breakerIcuKa', 'number'], ['breakerIcmKa', 'number'], ['breakerType', 'text'], ['breakerImMultiple', 'number'], ['cpcMm2', 'number'], ['rcdMa', 'number'], ['cableType', 'text'], ['device', 'text'],
     ['starter', 'text'], ['kvar', 'number'], ['essential', 'bool'], ['trayRoute', 'text']]),
   board: defs(BOARD_FIELDS as [string, string][], [['ratedCurrentA', 'number'], ['sourceKva', 'number'], ['sourceImpedancePct', 'number'], ['sourceXr', 'number'], ['sourcePkKw', 'number'], ['vectorGroup', 'text'], ['sourcePrimaryKv', 'number'], ['sourceTapPct', 'number'], ['busbarMaterial', 'text'], ['busbarIcwKa', 'number'],
     ['ipRating', 'text'], ['manufacturer', 'text'], ['model', 'text'], ['upsKva', 'number'], ['mdDemandFactor', 'number'], ['elcbSensitivityMa', 'number'], ['elcbRatingA', 'number']]),

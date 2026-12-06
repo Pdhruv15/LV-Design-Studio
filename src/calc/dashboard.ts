@@ -17,6 +17,7 @@ import { patchStatus } from './quickFix';
 import { planPfc } from './pfc';
 import { sizeRiser } from './busbar';
 import { busbarIcwChecks } from './busbarIcw';
+import { incomerBreakerChecks } from './incomerBreaker';
 import { sizeUps } from './ups';
 import { sizePv } from './solar';
 import { fireRatingIssues } from '../model/cableTypes';
@@ -199,6 +200,10 @@ export function buildDashboard(project: Project, run?: CalcRun, stale: StudyKey[
   if (full) for (const c of busbarIcwChecks(project)) {
     if (c.assumed) todo.push({ status: 'warn', text: `${c.board.id}: busbar Icw ${fig.fault(c.icwKa)} kA (1 s) not verified: source fault level assumed`, go: { view: 'design', boardId: c.board.id } });
     else if (!c.ok) todo.push({ status: 'bad', text: `${c.board.id}: busbar Icw ${fig.fault(c.icwKa)} kA (1 s) is below the ${fig.fault(c.faultKa)} kA fault level`, go: { view: 'design', boardId: c.board.id } });
+  }
+  if (full) for (const c of incomerBreakerChecks(project)) {
+    if (c.assumed) todo.push({ status: 'warn', text: `${c.board.id}: incomer breaker Icu / Icm not verified: source fault level assumed`, go: { view: 'design', boardId: c.board.id } });
+    for (const m of c.messages) todo.push({ status: 'bad', text: `${c.board.id}: ${m}`, go: { view: 'design', boardId: c.board.id } });
   }
   if (full) for (const r of risers) {
     if (!r.type || r.icwOk === false) todo.push({ status: 'bad', text: `${r.riser.name}: ${!r.type ? 'above the busway data' : 'Icw below the fault level'}`, go: { view: 'busbar' } });

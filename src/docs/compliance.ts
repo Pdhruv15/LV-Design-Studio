@@ -92,6 +92,8 @@ export function buildResults(data: CalcData, scope: Scope): Results {
     : { check: 'Generator loading', item: 'Standby generator', calculated: `${fig.power(gen.demandKva)} kVA`, requirement: 'Installed rating not defined', margin: '—', status: 'data' });
   const fault = pick(circuits, (r) => r.breakerFaultKA - r.feeder.breakerIcuKa);
   if (fault) compliance.push({ check: 'Fault level (breaking capacity)', item: fault.feeder.id, calculated: `${fig.fault(fault.breakerFaultKA)} kA`, requirement: `${fault.feeder.breakerIcuKa} kA`, margin: `${fig.fault(fault.feeder.breakerIcuKa - fault.breakerFaultKA)} kA`, status: circuits.some((r) => r.icuStatus === 'bad') ? 'bad' : circuits.some((r) => r.faultAssumed) ? 'nc' : worst(circuits.map((r) => r.icuStatus)) });
+  const making = pick(circuits, (r) => r.breakerPeakKA - r.icmKa);
+  if (making) compliance.push({ check: 'Peak fault (making capacity)', item: making.feeder.id, calculated: `${fig.fault(making.breakerPeakKA)} kA`, requirement: `${fig.fault(making.icmKa)} kA`, margin: `${fig.fault(making.icmKa - making.breakerPeakKA)} kA`, status: circuits.some((r) => r.icmStatus === 'bad') ? 'bad' : circuits.some((r) => r.faultAssumed) ? 'nc' : worst(circuits.map((r) => r.icmStatus)) });
   const vd = pick(withFinals, (r) => r.vdTotalPct);
   if (vd) compliance.push({ check: 'Voltage drop', item: vd.feeder.id, calculated: `${fig.pct(vd.vdTotalPct)} %`, requirement: `${p.vdLimitPct} %`, margin: `${fig.pct(p.vdLimitPct - vd.vdTotalPct)} %`, status: worst(withFinals.map((r) => r.vdStatus)) });
   const amp = pick(withFinals, (r) => r.ib / r.ampacity);

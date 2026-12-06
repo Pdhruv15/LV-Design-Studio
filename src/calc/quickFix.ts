@@ -27,7 +27,8 @@ export function failReasons(project: Project, r: FeederResult): string[] {
   else if (r.protectionStatus === 'bad' && !r.rating.missing) out.push(`Cable not protected: In ${ratio === 1 ? f.breakerRatingA : fmtFixed(f.breakerRatingA / ratio, 1)} A > Iz ${fmtFixed(r.ampacity, 1)} A`);
   if (r.vdStatus !== 'ok') out.push(`Voltage drop ${fmtFixed(r.vdTotalPct, 2)} % (limit ${project.vdLimitPct} %)`);
   if (r.icuStatus === 'bad') out.push(`Breaking capacity: Icu ${f.breakerIcuKa} kA < fault ${fmtFixed(r.breakerFaultKA, 2)} kA`);
-  else if (r.faultAssumed) out.push('Breaking capacity not verified: source fault level assumed');
+  if (r.icmStatus === 'bad') out.push(`Making capacity: Icm ${fmtFixed(r.icmKa, 1)} kA < peak ${fmtFixed(r.breakerPeakKA, 2)} kA`);
+  if (r.icuStatus !== 'bad' && r.faultAssumed) out.push('Breaking capacity not verified: source fault level assumed');
   if (r.limits?.status === 'bad') out.push(r.limits.message);
   return out;
 }

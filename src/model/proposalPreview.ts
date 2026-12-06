@@ -65,6 +65,7 @@ function circuitChanges(a: CalcRun, b: CalcRun): { circuits: CircuitResultChange
     if (x.status !== y.status) statuses.push({ what: `Circuit ${x.feeder.id}`, from: x.status, to: y.status });
     if (x.protectionStatus !== y.protectionStatus) statuses.push({ what: `Circuit ${x.feeder.id} overload protection`, from: x.protectionStatus, to: y.protectionStatus });
     if (x.icuStatus !== y.icuStatus) statuses.push({ what: `Circuit ${x.feeder.id} breaking capacity`, from: x.icuStatus, to: y.icuStatus });
+    if (x.icmStatus !== y.icmStatus) statuses.push({ what: `Circuit ${x.feeder.id} making capacity`, from: x.icmStatus, to: y.icmStatus });
   }
   const em = new Map(b.earthing.map((r) => [r.feeder.id, r]));
   for (const x of a.earthing) { const y = em.get(x.feeder.id); if (y && x.status !== y.status) statuses.push({ what: `Circuit ${x.feeder.id} earth-fault disconnection`, from: x.status, to: y.status }); }

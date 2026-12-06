@@ -1,7 +1,7 @@
-import { BOARD_KINDS, INCOMER_DEVICES, PANEL_SECTIONS, RELAY_TYPES, SPD_TYPES, type Board, type IncomerDevice, type BuildingInfo, type EarthingPlan, type OtherBuilding } from '../types';
+import { BOARD_KINDS, INCOMER_DEVICES, incomerDeviceOf, PANEL_SECTIONS, RELAY_TYPES, SPD_TYPES, type Board, type IncomerDevice, type BuildingInfo, type EarthingPlan, type OtherBuilding } from '../types';
 import { othersKva } from '../model/existing';
 import { findFloor, floorList, levelKey } from '../model/levels';
-import { DEFAULT_TRANSFORMER_XR, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XD_TRANSIENT_DEFAULT_PCT } from '../calc/electrical';
+import { icmFromIcu, DEFAULT_TRANSFORMER_XR, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XD_TRANSIENT_DEFAULT_PCT } from '../calc/electrical';
 import { LV_VOLTAGES_V, MV_VOLTAGES_KV, TAP_STEPS_PCT, VECTOR_GROUPS, tapBoostPct } from '../calc/transformerVoltage';
 import { txt } from '../util/format';
 import { earthPitsByDefault } from '../diagram/supplyPoint';
@@ -28,6 +28,10 @@ export default function BoardFields({ board, onChange, section, building, groups
   const setProt = (patch: Partial<NonNullable<Board['protection']>>) => {
     const p = { ...board.protection, ...patch };
     set('protection', Object.values(p).some((v) => v !== undefined) ? p : undefined);
+  };
+  const setBrk = (patch: Partial<NonNullable<Board['incomerBreaker']>>) => {
+    const p = { ...board.incomerBreaker, ...patch };
+    set('incomerBreaker', Object.values(p).some((v) => v !== undefined && v !== false) ? p : undefined);
   };
   const numOrU = (v: string) => (v.trim() === '' || Number.isNaN(+v) ? undefined : +v);
   const setEarth = (patch: Partial<NonNullable<Board['earthing']>>) => {
@@ -223,6 +227,27 @@ export default function BoardFields({ board, onChange, section, building, groups
               {INCOMER_DEVICES.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
             </select>
           </label>
+          {['MCCB', 'ACB'].includes(incomerDeviceOf(board) ?? '') && <>
+            <label>Incomer Icu (kA)
+              <input inputMode="decimal" value={board.incomerBreaker?.icuKa ?? ''} onChange={(e) => setBrk({ icuKa: numOrU(e.target.value) })} />
+            </label>
+            <label>Incomer Icm (kA)
+              <input inputMode="decimal" value={board.incomerBreaker?.icmKa ?? ''} placeholder={board.incomerBreaker?.icuKa ? String(+icmFromIcu(board.incomerBreaker.icuKa).toFixed(1)) : ''} onChange={(e) => setBrk({ icmKa: numOrU(e.target.value) })} />
+            </label>
+            <label>Incomer Isd (× In)
+              <input inputMode="decimal" value={board.incomerBreaker?.isdMultiple ?? ''} onChange={(e) => setBrk({ isdMultiple: numOrU(e.target.value) })} />
+            </label>
+            <label>Incomer tsd (s)
+              <input inputMode="decimal" value={board.incomerBreaker?.tsdS ?? ''} onChange={(e) => setBrk({ tsdS: numOrU(e.target.value) })} />
+            </label>
+            <label>Incomer Ii (× In)
+              <input inputMode="decimal" value={board.incomerBreaker?.iiMultiple ?? ''} disabled={!!board.incomerBreaker?.iiOff} onChange={(e) => setBrk({ iiMultiple: numOrU(e.target.value) })} />
+            </label>
+            <label className="row">
+              <input type="checkbox" checked={!!board.incomerBreaker?.iiOff} onChange={(e) => setBrk({ iiOff: e.target.checked || undefined })} />
+              Ii off
+            </label>
+          </>}
           <label>Incomer CT ratio
             <input value={board.protection?.ctRatio ?? ''} placeholder={board.supply?.ctRatio ?? 'e.g. 1600/5A'}
               onChange={(e) => setProt({ ctRatio: e.target.value || undefined })} />

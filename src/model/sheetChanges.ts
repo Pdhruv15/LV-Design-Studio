@@ -14,7 +14,7 @@ import { sheetProject, type DrawingSet, type DrawingSheet, type SheetCloud } fro
 /** What is kept of each item at an issue: "b:<board id>" or "f:<feeder id>" → its drawn values. */
 export type SheetItems = Record<string, Record<string, unknown>>;
 
-const FEEDER_DRAWN = new Set(['name', 'loadKw', 'breakerRatingA', 'breakerType', 'breakerIcuKa', 'breakerImMultiple', 'device', 'cableCsaMm2', 'cores', 'cableType', 'cpcMm2', 'lengthM', 'parallel',
+const FEEDER_DRAWN = new Set(['name', 'loadKw', 'breakerRatingA', 'breakerType', 'breakerIcuKa', 'breakerIcmKa', 'breakerImMultiple', 'device', 'cableCsaMm2', 'cores', 'cableType', 'cpcMm2', 'lengthM', 'parallel',
   'rcdMa', 'kvar', 'capSteps', 'starter', 'phase', 'way', 'kwhMeter', 'feedsBoardId', 'essential', 'existing', 'standbyUnit', 'localIsolator', 'rcbo', 'rcboKind', 'noRcd']);
 const BOARD_DRAWN = new Set(['name', 'kind', 'upstreamId', 'ratedCurrentA', 'sourceKva', 'sourceImpedancePct', 'txRef', 'supply', 'standby', 'vectorGroup', 'sourcePrimaryKv', 'sourceTapPct', 'protection', 'upsKva', 'busbarMaterial', 'busbarIcwKa', 'sections',
   'instruments', 'incomerDevice', 'earthing', 'rmu', 'spd', 'pmu', 'existing', 'form4', 'spareWays', 'elcbs', 'elcbRatingA', 'elcbSensitivityMa', 'elcbGroupSize', 'elcbKeepApart', 'rcboEveryCircuit']);

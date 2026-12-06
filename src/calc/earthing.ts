@@ -21,6 +21,11 @@ export const K_CPC_XLPE_CU = 143;
 // schedule too); re-exported here where the earthing study always had them.
 export { cpcOf, defaultCpcMm2 };
 
+/** Margin on a breaker's magnetic trip current in the sensitivity checks: the project's, default 1.2 (1.0 = the trip current itself). */
+export const DEFAULT_SENSITIVITY_MARGIN = 1.2;
+export const sensitivityMarginOf = (project?: Pick<Project, 'sensitivityMargin'>): number =>
+  project?.sensitivityMargin !== undefined && Number.isFinite(project.sensitivityMargin) && project.sensitivityMargin >= 1 ? project.sensitivityMargin : DEFAULT_SENSITIVITY_MARGIN;
+
 export function breakerTypeOf(f: Feeder): BreakerType {
   return f.breakerType ?? (f.breakerRatingA <= 63 ? 'C' : 'MCCB');
 }
@@ -263,7 +268,9 @@ export function evaluateEarthing(project: Project, f: Feeder, standby?: ReturnTy
   // within 40 ms at 5 × IΔn (IEC 61008 / 61009), far below a breaker's
   // magnetic threshold.
   const rcdMa = rcdOf(project, f);
-  const tripA = rcdMa ? Math.min(instantaneousTripA(f), (5 * rcdMa) / 1000) : instantaneousTripA(f);
+  // The breaker's magnetic trip carries the project's sensitivity margin; the RCD's 5 × IΔn does not.
+  const magneticA = instantaneousTripA(f) * sensitivityMarginOf(project);
+  const tripA = rcdMa ? Math.min(magneticA, (5 * rcdMa) / 1000) : magneticA;
   const db = disconnectionBasis(f, project);
   const requiredS = db.requiredS;
 

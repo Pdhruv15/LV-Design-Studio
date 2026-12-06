@@ -25,7 +25,7 @@ export default function ResultsTable({
 }) {
   const [tab, setTab] = useState<TabKey>('vd');
   const [problemsOnly, setProblemsOnly] = useState(false);
-  const statusOf = (r: FeederResult): 'ok' | 'warn' | 'bad' => tab === 'vd' ? r.vdStatus : tab === 'sc' ? r.icuStatus : tab === 'prot' ? r.protectionStatus : r.loadingPct > 100 ? 'bad' : r.loadingPct > 85 ? 'warn' : 'ok';
+  const statusOf = (r: FeederResult): 'ok' | 'warn' | 'bad' => tab === 'vd' ? r.vdStatus : tab === 'sc' ? (r.icuStatus === 'bad' || r.icmStatus === 'bad' ? 'bad' : r.icuStatus) : tab === 'prot' ? r.protectionStatus : r.loadingPct > 100 ? 'bad' : r.loadingPct > 85 ? 'warn' : 'ok';
   const rank = { bad: 0, warn: 1, ok: 2 };
   // Problems first (stable: same order as the board within each group).
   const shown = results.map((r, i) => ({ r, i })).filter(({ r }) => !problemsOnly || statusOf(r) !== 'ok')
@@ -93,7 +93,7 @@ export default function ResultsTable({
             {bar(`${txt.fault(r.breakerFaultKA)} of ${f.breakerIcuKa}`, r.breakerFaultKA, f.breakerIcuKa, r.icuStatus)}
             <td className="num">{txt.fault(f.breakerIcuKa - r.breakerFaultKA)}</td>
             <td className="num">{txt.fault(r.endFaultKA)}</td>
-            {statusCell(r.icuStatus, r.faultAssumed ? REPORT_STATUS_TEXT.nc : undefined)}
+            {statusCell(r.icmStatus === 'bad' && r.icuStatus !== 'bad' ? 'bad' : r.icuStatus, r.faultAssumed ? REPORT_STATUS_TEXT.nc : undefined)}
           </>
         );
       case 'prot':

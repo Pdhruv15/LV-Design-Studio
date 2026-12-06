@@ -10,6 +10,7 @@ import { projectInputIssues } from './projectValidate';
 import { setCables } from '../calc/cableTable';
 import { feederFamily, type CableFamily } from '../calc/cableFamily';
 import { cableImpedance, designCurrentA, evaluateFeeder, faultCurrentKA, generatorMinSource, gridImpedance, gridImpedanceMin, impedanceToBoard, supplySourceLevel, transformerZ } from '../calc/electrical';
+import { incomerBreakerCheck } from '../calc/incomerBreaker';
 import { C_MIN, cpcOf, evaluateEarthing, instantaneousTripA } from '../calc/earthing';
 import { panelSummary } from '../calc/panelDemand';
 import { peakFactor, puFaultAt } from '../calc/perUnit';
@@ -223,20 +224,21 @@ function comparison(): string {
     const fe = d.cable ? f(pA, d.cable) : undefined, feB = d.cable ? f(pB, d.cable) : undefined;
     const earth = fe ? evaluateEarthing(pA, fe) : undefined;
     const pickup = exp.inputs.devices.find((x) => x.id === d.q)!.pickup_A;
+    const inc = fe ? undefined : incomerBreakerCheck(pA, boardById(pA, d.board));
     dRows.push(
       { item: `${d.q} duty Ik'' (kA)`, expected: e.duty_Ik_kA, app: fe ? evaluateFeeder(pA, fe).breakerFaultKA : kA(pA, d.board), dec: 3 },
       { item: `${d.q} duty ip (kA)`, expected: e.duty_ip_kA, app: puFaultAt(pA, boardById(pA, d.board)).ipKa, dec: 3 },
-      { item: `${d.q} breaking`, expected: e.breaking, app: fe ? status(evaluateFeeder(pA, fe).icuStatus) : null, dec: 0 },
+      { item: `${d.q} breaking`, expected: e.breaking, app: fe ? status(evaluateFeeder(pA, fe).icuStatus) : inc ? status(inc.icuOk ? 'ok' : 'bad') : null, dec: 0 },
       { item: `${d.q} breaking, scenario B`, expected: eB.breaking, app: feB ? status(evaluateFeeder(pB, feB).icuStatus) : null, dec: 0 },
-      { item: `${d.q} making (Icm)`, expected: e.making, app: null, dec: 0 },
-      { item: `${d.q} pick-up (A): app = instantaneousTripA`, expected: pickup, app: fe ? instantaneousTripA(fe) : null, dec: 1 },
-      { item: `${d.q} trip current used by the app's check (A): 5 x IΔn when the circuit has an RCD`, expected: pickup, app: earth ? earth.tripA : null, dec: 2, nc: true },
-      { item: `${d.q} minimum fault protected (kA): app = phase-CPC at the far end of the cable`, expected: e.Ik_min_protected_kA, app: earth ? earth.faultA / 1000 : null, dec: 3, nc: true },
-      { item: `${d.q} sensitivity ratio: app = If / trip current used`, expected: e.sensitivity_ratio, app: earth ? earth.faultA / earth.tripA : null, dec: 2, nc: true },
-      { item: `${d.q} sensitivity (app trip check)`, expected: e.sensitivity, app: earth ? status(earth.disconnection) : null, dec: 0 }
+      { item: `${d.q} making (Icm)`, expected: e.making, app: d.q === 'Q5' ? null : fe ? status(evaluateFeeder(pA, fe).icmStatus) : inc ? status(inc.icmOk ? 'ok' : 'bad') : null, dec: 0 },
+      { item: `${d.q} pick-up (A): app = instantaneousTripA`, expected: pickup, app: fe ? instantaneousTripA(fe) : inc?.pickupA ?? null, dec: 1 },
+      { item: `${d.q} trip current used by the app's check (A): 5 x IΔn when the circuit has an RCD`, expected: pickup, app: earth ? earth.tripA : inc?.pickupA ? inc.pickupA * inc.margin : null, dec: 2, nc: true },
+      { item: `${d.q} minimum fault protected (kA): app = phase-CPC at the far end of the cable`, expected: e.Ik_min_protected_kA, app: earth ? earth.faultA / 1000 : inc?.minFaultKa ?? null, dec: 3, nc: true },
+      { item: `${d.q} sensitivity ratio: app = If / trip current used`, expected: e.sensitivity_ratio, app: earth ? earth.faultA / earth.tripA : inc?.sensitivityRatio ?? null, dec: 2, nc: true },
+      { item: `${d.q} sensitivity (app trip check)`, expected: e.sensitivity, app: earth ? status(earth.disconnection) : inc ? status(inc.sensitivityOk ? 'ok' : 'bad') : null, dec: 0 }
     );
   }
-  out.push(table('d. 7.3 Devices Q1 to Q5', 'Q1 is the T1 incomer: a board device with no breaking-capacity or trip fields in the app. Duty at the board where the device is installed.', dRows));
+  out.push(table('d. 7.3 Devices Q1 to Q5', 'Q1 is the T1 incomer: the incomer breaker settings of LVB-01 (`incomerBreakerCheck`: Icu 50, Icm 105, Isd 3 x In, tsd 0.3 s, Ii off). Q5 has no Icm in the sample (RCBO, Icn only): not compared. The sensitivity ratio rows use the app\'s trip current with the project sensitivity margin (1.2), so they are not comparable with the hand ratio. Duty at the board where the device is installed.', dRows));
 
   // e. 7.4 adiabatic
   const eRows: Row[] = [];

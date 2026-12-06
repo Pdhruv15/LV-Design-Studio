@@ -68,7 +68,7 @@ export default function SidePanel({ results, selected }: { results: FeederResult
               <dt>Ib ≤ In ≤ Iz</dt>
               <dd className={r.protectionStatus}>{txt.current(r.breakerIb ?? r.ib)} ≤ {r.feeder.breakerRatingA} ≤ {izText(r.ampacity)} A</dd>
               <dt>Fault at breaker</dt>
-              <dd className={r.icuStatus}>{txt.fault(r.breakerFaultKA)} kA vs Icu {r.feeder.breakerIcuKa} kA</dd>
+              <dd className={r.icmStatus === 'bad' && r.icuStatus !== 'bad' ? 'bad' : r.icuStatus}>{txt.fault(r.breakerFaultKA)} kA vs Icu {r.feeder.breakerIcuKa} kA · ip {txt.fault(r.breakerPeakKA)} kA vs Icm {txt.fault(r.icmKa)} kA</dd>
               <dt>Fault at cable end</dt>
               <dd>{txt.fault(r.endFaultKA)} kA</dd>
             </dl>

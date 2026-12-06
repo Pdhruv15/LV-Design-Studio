@@ -1,3 +1,4 @@
+import { sensitivityMarginOf } from '../calc/earthing';
 import { calculatedSourceText, type Status } from '../calc/electrical';
 import { REPORT_STATUS_TEXT } from '../calc/statusText';
 import { systemSummary } from '../calc/summary';
@@ -196,6 +197,7 @@ export function buildDesignBasis(project: Project, studies: { key: StudyReportKi
     project.vdTempC === undefined
       ? { parameter: 'Conductor temperature for voltage drop', value: '1.2 × R20', source: 'Calculation basis', flag: 'Not set for the project' }
       : { parameter: 'Conductor temperature for voltage drop', value: `${project.vdTempC} °C`, source: 'Project settings' },
+    { parameter: 'Trip sensitivity margin', value: `${sensitivityMarginOf(project)} × the breaker's magnetic trip current (an RCD's 5 × IΔn without margin)`, source: 'Project setting' },
     { parameter: 'Final circuit disconnection', value: project.strictFinalDisconnection ? '0.4 s for every final circuit ≤ 63 A (project rule)' : 'IEC 60364-4-41 Table 41.1', source: 'Project settings' },
     fromSettings('pfTarget', String(set.pfTarget), 'Power factor target'),
     fromSettings('futureGrowthPct', `${set.futureGrowthPct} %`, 'Future growth allowance (transformer)'),

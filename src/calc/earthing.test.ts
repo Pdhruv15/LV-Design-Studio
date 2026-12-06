@@ -66,9 +66,9 @@ describe('earth fault loop', () => {
     expect(r.cpcMm2).toBe(4);
     expect(r.zsOhm).toBeCloseTo(zs, 6);
     expect(r.faultA).toBeCloseTo((0.95 * U0) / zs, 3); // ≈ 390 A
-    expect(r.tripA).toBe(320);
-    expect(r.disconnection).toBe('ok'); // 390 A ≥ 320 A → instantaneous
-    expect(r.maxZsOhm).toBeCloseTo((0.95 * U0) / 320, 9);
+    expect(r.tripA).toBeCloseTo(384, 9); // 1.2 (default sensitivity margin) × 10 × 32 A
+    expect(r.disconnection).toBe('ok'); // 390 A ≥ 384 A → instantaneous
+    expect(r.maxZsOhm).toBeCloseTo((0.95 * U0) / 384, 9);
   });
 
   it('fails a long 0.4 s circuit that no longer reaches the magnetic trip', () => {
@@ -218,10 +218,11 @@ describe('earth fault disconnection: sub-transient estimate and a current below 
     expect(r.disconnection).not.toBe('ok');
   });
   it('with a minimum fault level or a Ze typed the normal result stands', () => {
+    // Margin 1.0: the point is the source basis, not the trip margin.
     const [p, f] = lv({ kind: 'generator', ratedKva: 250, faultKaMin: 8 });
-    expect(evaluateEarthing(p, f).disconnection).toBe('ok');
+    expect(evaluateEarthing({ ...p, sensitivityMargin: 1 }, f).disconnection).toBe('ok');
     const [p2, f2] = lv({ kind: 'generator', ratedKva: 250, zeOhm: 0.1 });
-    expect(evaluateEarthing(p2, f2).disconnection).toBe('ok');
+    expect(evaluateEarthing({ ...p2, sensitivityMargin: 1 }, f2).disconnection).toBe('ok');
   });
   it('an inverter source keeps its own result (its current is limited, not a sub-transient estimate)', () => {
     const [p, f] = lv({ kind: 'pv', ratedKva: 100, faultMultiple: 6 });

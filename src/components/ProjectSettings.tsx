@@ -7,6 +7,7 @@ import { RuleRows, newRule } from './docs/RuleRows';
 import { ruleIssues } from '../model/designRules';
 import { fmtDate } from '../util/format';
 import { DEFAULT_BASE_MVA } from '../calc/perUnit';
+import { DEFAULT_SENSITIVITY_MARGIN } from '../calc/earthing';
 import { LV_VOLTAGES_V } from '../calc/transformerVoltage';
 import { canTurnIntoFull, isShortCircuit, SEVERAL_VOLTAGES_NOTE, turnIntoFull } from '../model/shortCircuitMode';
 
@@ -113,6 +114,7 @@ export default function ProjectSettings({ project, onSave, onClose }: { project:
         <label>Transformer max loading (%)<input type="number" min="10" max="100" value={study.transformerMaxLoadingPct} onChange={(e) => setStudy('transformerMaxLoadingPct', num(e.target.value, study.transformerMaxLoadingPct))} /></label>
         <label>Generator max loading (%)<input type="number" min="10" max="100" value={study.generatorMaxLoadingPct} onChange={(e) => setStudy('generatorMaxLoadingPct', num(e.target.value, study.generatorMaxLoadingPct))} /></label>
         <label>Per-unit base power (MVA)<input type="number" min="1" step="1" placeholder={String(DEFAULT_BASE_MVA)} value={p.baseMva ?? ''} onChange={(e) => set('baseMva', Number(e.target.value) > 0 ? Number(e.target.value) : undefined)} /></label>
+        <label>Trip sensitivity margin<input type="number" min="1" step="0.05" placeholder={String(DEFAULT_SENSITIVITY_MARGIN)} value={p.sensitivityMargin ?? ''} onChange={(e) => set('sensitivityMargin', Number(e.target.value) >= 1 ? Number(e.target.value) : undefined)} /></label>
         </div>
       )}
       {tab === 'forms' && (

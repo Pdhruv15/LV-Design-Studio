@@ -76,7 +76,7 @@
       "cableCsaMm2": 10,
       "cores": 4,
       "breakerRatingA": 40,
-      "breakerIcuKa": 25,
+      "breakerIcuKa": 36,
       "breakerType": "C",
       "feedsBoardId": "SMDB-1",
       "uid": "sample-03-circuit-5"
@@ -108,7 +108,7 @@
       "cableCsaMm2": 10,
       "cores": 4,
       "breakerRatingA": 40,
-      "breakerIcuKa": 25,
+      "breakerIcuKa": 36,
       "breakerType": "C",
       "feedsBoardId": "DB-2",
       "uid": "sample-03-circuit-7"
@@ -334,7 +334,7 @@
       "cableCsaMm2": 35,
       "cores": 4,
       "breakerRatingA": 100,
-      "breakerIcuKa": 25,
+      "breakerIcuKa": 36,
       "loadType": "hvac",
       "breakerType": "MCCB",
       "uid": "sample-03-circuit-19"

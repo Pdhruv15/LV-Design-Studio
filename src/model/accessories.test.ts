@@ -36,7 +36,7 @@ describe('SLD accessories: metering, earth leakage, isolator, surge protection',
     const f = { ...small, lengthM: 400 }; // long enough that the breaker alone is too slow
     const p: Project = { ...sampleProject, feeders: sampleProject.feeders.map((x) => (x.id === f.id ? f : x)) };
     const without = evaluateEarthing(p, f);
-    expect(without.tripA).toBe(instantaneousTripA(f));
+    expect(without.tripA).toBeCloseTo(instantaneousTripA(f) * 1.2, 9); // default sensitivity margin 1.2
     const withRcd = evaluateEarthing(p, { ...f, rcdMa: 30 });
     expect(withRcd.tripA).toBeCloseTo(0.15, 6);
     expect(withRcd.rcdMa).toBe(30);
