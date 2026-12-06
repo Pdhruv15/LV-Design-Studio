@@ -18,9 +18,15 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.373', date: '2026-12-06',
+    version: '2.375', date: '2026-12-06',
     items: [
       { title: 'Rooms and levels from IFC models', text: 'Open an .ifc model in the Inbox to bring in its spaces as rooms with their floor areas. A later revision of the same model updates the rooms by GlobalId. The headless tools can also add the model\'s storeys as levels, with floor-to-floor heights from their elevations.' }
+    ]
+  },
+  {
+    version: '2.374', date: '2026-12-06',
+    items: [
+      { title: 'Design CAD: Linked device tags (DTAG)', text: 'Pick devices or boards and DTAG writes a tag beside each one: its circuit, load, type, room or all of them, beside it, on a leader or in a box. Each tag remembers its device: when the circuit or room changes, the tag turns amber on screen, and DTAG U brings every tag up to date. Printed sheets show plain text. Also in the device right-click menu.', action: 'cad', actionLabel: 'Open Design CAD' }
     ]
   },
   {

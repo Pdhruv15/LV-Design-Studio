@@ -11,6 +11,7 @@ import type { CadShow } from './cadObjectMenus';
 import '../../engines/cad/cadOps'; // loaded ahead: the engine loads it on demand, which a busy test run can make slow
 import { sampleProject } from '../../data/sampleProject';
 import type { Project } from '../../types';
+import { LV_PALETTE, placeItem } from '../../model/cadDevices';
 import { DRAFT_DEFAULTS, type DraftSettings } from '../../model/cadDraft';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -287,5 +288,37 @@ describe('CAD command aliases (2026-11-14)', () => {
     await command('PRINT');
     await until(() => exported() === 3);
     expect(state.history.filter((h) => h === 'Command: PLOT')).toHaveLength(2);
+  });
+
+  it('DTAG on a picked light: Circuit, Beside writes one linked tag, said once as one undo step', async () => {
+    await start();
+    act(() => { state.setFeederId('DB-GF1-Y1'); state.setDevice('ltg'); state.setTool('dev'); });
+    await clickAt(X + 6000, 3000);
+    await until(() => (project.lvPoints ?? []).length === 1);
+    act(() => state.setTool('none'));
+    await dragWindow([X + 5000, 2000], [X + 7000, 4000]);
+    await command('DTAG');
+    await until(() => hist().includes('DTAG  Show [Circuit/Load/Type/Room/All] <Circuit>:'));
+    await command('C');
+    await until(() => hist().includes('DTAG  Place [Beside/Leader/Frame] <Beside>:'));
+    await command('');
+    await until(() => state.history.includes('DTAG  1 tag written · ⌘Z to undo'));
+    const tag = items().find((x) => x.kind === 'text' && x.dtag);
+    expect(tag).toMatchObject({ text: 'DB-GF1/Y1', layer: 'LV-ANNO', just: 'ML', dtag: { show: 'circuit' } });
+    expect(state.tool).toBe('none');
+  });
+
+  it('a drawing opened with an out-of-date device tag says so once; DTAG U rewrites it as one undo step and the mark goes', async () => {
+    const placed = placeItem(villa, LV_PALETTE.find((x) => x.id === 'ltg')!, { building: 'V', level: 'GF' }, 206, 3, { feederId: 'DB-GF1-Y1' }).project;
+    const tag = { id: 'T1', kind: 'text' as const, layer: 'LV-ANNO', pts: [[X, 0]] as [number, number][], text: 'DB-GF1/R9', h: 250, dtag: { key: 'lv:P1', show: 'circuit' as const } };
+    project = { ...placed, cadSketch: [{ file: 'sample-villa-gf.dxf', items: [tag] }] };
+    act(() => root.render(<Host start={project} />)); await flush();
+    await until(() => state.history.includes('DTAG  1 tag needs updating — type DTAG U'));
+    await command('DTAG U');
+    await until(() => state.history.includes('DTAG  1 tag updated'));
+    expect(items()[0]).toMatchObject({ text: 'DB-GF1/Y1', dtag: { key: 'lv:P1', show: 'circuit' } });
+    expect(state.history.filter((l) => l.includes('needs updating'))).toHaveLength(1);
+    await command('DTAG U');
+    await until(() => state.history.includes('DTAG  Every tag is up to date.'));
   });
 });

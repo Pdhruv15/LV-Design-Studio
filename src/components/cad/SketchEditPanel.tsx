@@ -13,7 +13,7 @@ export type SketchEdit = 'filter' | 'trim' | 'extend' | 'offset' | 'break' | 'fi
   | 'traysize' | 'traycables' | 'trayfill' | 'reverse' | 'trace' | 'routesld'
   | 'blkreplace' | 'blkreset' | 'blkexplode' | 'blkcount'
   | 'find' | 'txjust' | 'txheight' | 'txcase' | 'txframe' | 'txmask' | 'dimstyle' | 'dimprec' | 'dimpos' | 'dimreset' | 'hscale' | 'hangle' | 'hboundary' | 'hedit' | 'horigin' | 'hislands'
-  | 'plclose' | 'explode1' | 'roomfrom' | 'tocable' | 'jointool' | 'chamfer' | 'props' | 'repeat' | 'bedit' | 'refedit';
+  | 'plclose' | 'explode1' | 'roomfrom' | 'tocable' | 'jointool' | 'chamfer' | 'props' | 'repeat' | 'bedit' | 'refedit' | 'dtagupd' | 'dtagdev';
 export type EditTool = 'trim' | 'extend' | 'offset' | 'fillet' | 'chamfer' | 'break' | 'join' | 'explode' | 'mirror' | 'scale' | 'align' | 'stretch' | 'array' | 'tjust' | 'th' | 'talign' | 'tcase' | 'tprefix' | 'tsuffix' | 'torient' | 'tcen' | 'tcopy' | 'tframe' | 'tmask' | 'draworder' | 'texttofront';
 /** Offset `through` a point (the copy passes through it), `erase` the source, the copies on the `source` layer or the
  * `current` one; Fillet and Chamfer `trim` the lines to the corner (else they stay and the arc or line is added); a
@@ -29,7 +29,7 @@ const LABEL: Record<SketchEdit, string> = {
   blkreplace: 'Replace with another block ▸', blkreset: 'Reset attributes', blkexplode: 'Explode', blkcount: 'Count instances',
   find: 'Find and replace…', txjust: 'Justify ▸', txheight: 'Text height ▸', txcase: 'Case ▸', txframe: 'Frame ▸', txmask: 'Background mask', dimstyle: 'Dimension style ▸',
   dimprec: 'Precision ▸', dimpos: 'Text position ▸', dimreset: 'Remove text override', hscale: 'Hatch scale ▸', hangle: 'Hatch angle ▸', hboundary: 'Recreate boundary', hedit: 'Edit hatch…', horigin: 'Set origin', hislands: 'Remove islands',
-  plclose: 'Close', explode1: 'Explode', roomfrom: 'Use as room boundary', tocable: 'Convert to cable route', jointool: 'Join…', chamfer: 'Chamfer', props: 'Properties', repeat: 'Repeat', bedit: 'Open block editor', refedit: 'Edit block in place'
+  plclose: 'Close', explode1: 'Explode', roomfrom: 'Use as room boundary', tocable: 'Convert to cable route', jointool: 'Join…', chamfer: 'Chamfer', props: 'Properties', repeat: 'Repeat', bedit: 'Open block editor', refedit: 'Edit block in place', dtagupd: 'Update tag', dtagdev: 'Select its device'
 };
 export const kindOf = kindLabel;
 /** Whether a menu entry's edit is one of those (the menu's 'sk' entries run through editSketch). */
