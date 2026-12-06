@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.386', date: '2026-12-06',
+    items: [
+      { title: 'Missing cable lengths flagged', text: 'A negative or blank cable length no longer gives a voltage drop, fault level or earth loop figure; the circuit fails its checks until a length is entered.' }
+    ]
+  },
+  {
     version: '2.381', date: '2026-12-06',
     items: [
       { title: 'In-line transformer feeders and the authority table', text: 'The cable–breaker table and the DB feeder minimum no longer apply to a feeder through an in-line transformer, whose breaker and cable are on different voltages; the normal checks still apply.' }
