@@ -1,4 +1,4 @@
-import { boardVoltageV, feederVoltageV } from './boardVoltage';
+import { boardVoltageV, breakerSideRatio, feederVoltageV } from './boardVoltage';
 import { boardOf, feedersOn, memoized, networkOf, withNetwork } from './network';
 import { recordedPQ } from '../model/existing';
 import { ambientCorrectionFactor, cables, getCable } from './cableTable';
@@ -757,7 +757,11 @@ export const izText = (iz: number) => fmtFixed(iz, 1);
 
 export interface FeederResult {
   feeder: Feeder;
-  ib: number; // design current
+  ib: number; // design current (the cable's)
+  /** Behind an in-line transformer only (absent otherwise, where the breaker carries Ib): the breaker is on the primary side,
+   * so its load current is Ib × Vs / Vp, with Vs / Vp as `breakerRatio`. */
+  breakerIb?: number;
+  breakerRatio?: number;
   ampacity: number; // Iz, derated cable rating
   /** Grouping factor from the cable tray the cable runs on (worst route). */
   tray?: { factor: number; route: string };
@@ -803,7 +807,9 @@ function evaluateFeederOf(project: Project, feeder: Feeder): FeederResult {
   const tray = trayFactorOf(project, feeder);
   const rating = feederRating(project, feeder);
   const ampacity = rating.iz;
-  const loadingPct = (ib / feeder.breakerRatingA) * 100;
+  const breakerRatio = breakerSideRatio(project, feeder);
+  const breakerIb = ib * breakerRatio; // the breaker sits on the primary side of an in-line transformer
+  const loadingPct = (breakerIb / feeder.breakerRatingA) * 100;
 
   const vdPct = voltageDropPct(feeder, project);
   const vdUpstreamPct = upstreamVoltageDropPct(project, feeder.boardId);
@@ -816,11 +822,14 @@ function evaluateFeederOf(project: Project, feeder: Feeder): FeederResult {
   // it flows through the phase and neutral conductors (2 × cable Z).
   const zCable = cableImpedance(feeder.cableCsaMm2, feeder.lengthM, runsOf(feeder), feederFamily(project, feeder));
   const loop = feeder.cores >= 3 ? 1 : 2;
-  const endFaultKA = faultCurrentKA(addZ(zBoard, { r: zCable.r * loop, x: zCable.x * loop }), vBoard);
+  // Behind an in-line transformer the cable end is on the secondary side: that fault, referred to the breaker's side (× Vs / Vp).
+  const endFaultKA = breakerRatio !== 1 && feeder.feedsBoardId
+    ? faultCurrentKA(addZ(impedanceToBoard(project, feeder.feedsBoardId), { r: zCable.r * (loop - 1), x: zCable.x * (loop - 1) }), boardVoltageV(project, feeder.feedsBoardId)) * breakerRatio
+    : faultCurrentKA(addZ(zBoard, { r: zCable.r * loop, x: zCable.x * loop }), vBoard);
 
   const vdStatus: Status = vdTotalPct > project.vdLimitPct ? 'bad' : vdTotalPct > project.vdLimitPct * 0.85 ? 'warn' : 'ok';
   const ampacityStatus = ampacity >= ib ? 'ok' : 'bad';
-  const protectionStatus = ib <= feeder.breakerRatingA && feeder.breakerRatingA <= ampacity ? 'ok' : 'bad';
+  const protectionStatus = breakerIb <= feeder.breakerRatingA && feeder.breakerRatingA / breakerRatio <= ampacity ? 'ok' : 'bad'; // In referred to the cable's side
   const faultAssumed = sourceAssumed(project, feeder.boardId);
   const icuStatus: Status = faultAssumed ? 'warn' : feeder.breakerIcuKa >= breakerFaultKA ? 'ok' : 'bad';
   const loadingStatus: Status = loadingPct > 100 ? 'bad' : loadingPct > 85 ? 'warn' : 'ok';
@@ -830,7 +839,7 @@ function evaluateFeederOf(project: Project, feeder: Feeder): FeederResult {
   const status: Status = statuses.includes('bad') ? 'bad' : statuses.includes('warn') ? 'warn' : 'ok';
 
   return {
-    feeder, ib, ampacity, tray, rating, loadingPct, vdPct, vdUpstreamPct, vdTotalPct, vdStatus,
+    feeder, ib, ...(breakerRatio !== 1 && { breakerIb, breakerRatio }), ampacity, tray, rating, loadingPct, vdPct, vdUpstreamPct, vdTotalPct, vdStatus,
     ampacityStatus, protectionStatus, breakerFaultKA, endFaultKA, icuStatus, ...(faultAssumed && { faultAssumed }), ...(limits && { limits }), status
   };
 }

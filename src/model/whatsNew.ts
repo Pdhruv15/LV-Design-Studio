@@ -18,9 +18,21 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.369', date: '2026-12-05',
+    version: '2.374', date: '2026-12-06',
     items: [
       { title: 'Design CAD: Linked device tags (DTAG)', text: 'Pick devices or boards and DTAG writes a tag beside each one: its circuit, load, type, room or all of them, beside it, on a leader or in a box. Each tag remembers its device: when the circuit or room changes, the tag turns amber on screen, and DTAG U brings every tag up to date. Printed sheets show plain text. Also in the device right-click menu.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.372', date: '2026-12-06',
+    items: [
+      { title: 'DXF equipment tags written up', text: 'contracts/lvds-dxf-tags.md describes the LVDS tags in DXF and DWG files (board, circuit, cable route, tray, board position), so other CAD and BIM programs can read them or write cable routes the app measures.' }
+    ]
+  },
+  {
+    version: '2.369', date: '2026-12-06',
+    items: [
+      { title: 'Breaker before an in-line transformer', text: 'The breaker on the board above an in-line transformer is now checked against the current on its own side of the transformer, not the cable current behind it.' }
     ]
   },
   {
