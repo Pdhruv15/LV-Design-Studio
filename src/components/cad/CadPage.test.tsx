@@ -409,12 +409,24 @@ describe('CAD view', () => {
     esc(); await command('REVCLOUD'); await command('P'); await at(X, 25000); await at(X + 2000, 25000); await at(X + 1000, 27000); await command('');
     expect(last()).toMatchObject({ kind: 'pline', layer: 'LV-ANNO', closed: true, cloud: 500, pts: [[X, 25000], [X + 2000, 25000], [X + 1000, 27000]] });
     expect(onChange.mock.calls[onChange.mock.calls.length - 1][1]).toMatch(/^Revision cloud, arcs [\d.]+ m long · ⌘Z to undo$/);
+    // Masks on the annotation layer: two corners, or P and its points (Enter or C closes).
+    esc(); await command('WIPEOUT');
+    expect(state.history[state.history.length - 1]).toBe('Command: MASK  Specify first corner or [Polygonal] <Rectangular>:');
+    await at(X + 5000, 21000); await at(X + 7000, 22000);
+    expect(last()).toMatchObject({ kind: 'pline', layer: 'LV-ANNO', closed: true, mask: true, pts: [[X + 5000, 21000], [X + 7000, 21000], [X + 7000, 22000], [X + 5000, 22000]] });
+    expect(onChange.mock.calls[onChange.mock.calls.length - 1][1]).toBe('Mask · ⌘Z to undo');
+    expect(last().cloud).toBeUndefined();
+    await command('P'); await at(X + 5000, 25000); await at(X + 7000, 25000); await at(X + 6000, 27000); await command('C');
+    expect(last()).toMatchObject({ kind: 'pline', closed: true, mask: true, pts: [[X + 5000, 25000], [X + 7000, 25000], [X + 6000, 27000]] });
+    esc(); await command('MASK'); await at(X + 5000, 29000); await at(X + 5000, 30000);
+    expect(state.history[state.history.length - 1]).toBe('MASK  The outline has no area; pick another corner.');
     // Saved: an ELLIPSE, and the clouds as polylines with their arcs (bulges, group 42).
     esc(); await saveCmd('save');
     await flush();
     const text = new TextDecoder().decode((saveBinary.mock.calls[0] as unknown as [{ bytes: Uint8Array }])[0].bytes);
     expect(text.match(/\nELLIPSE\r?\n/g)).toHaveLength(2);
     expect(text).toMatch(/\n\s*42\r?\n\s*0\.5\r?\n/);
+    expect(text).toMatch(/\nHATCH\r?\n(?:.*\r?\n){0,12}?\s*8\r?\nLV-MASK\r?\n/); // the masks: solid hatches on LV-MASK
   });
 
   it('saves a DXF drawing as DWG when Save As starts with the default format', async () => {
@@ -5114,7 +5126,7 @@ describe('CAD 2D gap plan: TEXTEDIT, a double-click on a text or dimension to ty
     expect(menu().map((b) => rowLabel(b))).toEqual(['Text tools', 'Clipboard', 'Undo', 'Redo', 'Erase', 'Move', 'Copy selection', 'Rotate', 'Draw order', 'Layer', 'Isolate', 'Pan', 'Zoom', 'Select similar', 'Invert selection', 'Deselect all', 'Quick select…', 'Count', 'Properties', 'Options…']);
     await act(async () => { menu()[0].click(); });
     const tools = () => [...document.querySelectorAll<HTMLButtonElement>('[role="menu"][aria-label="Text tools"] button')];
-    expect(tools().map((b) => rowLabel(b))).toEqual(['Edit text', 'Find and replace…', 'Justify', 'Text height', 'Case', 'Frame', 'Background mask', 'Add selected', 'Make block…']);
+    expect(tools().map((b) => rowLabel(b))).toEqual(['Edit text', 'Find and replace…', 'Justify', 'Text height', 'Case', 'Frame', 'Background mask', 'Total the numbers', 'Join into a note', 'Add selected', 'Make block…']);
     await act(async () => { tools()[0].click(); });
     expect(box()!.value).toBe('DB ROOM');
     await keyBox('Escape');
@@ -5589,7 +5601,7 @@ describe('CAD 2D gap plan: BLOCK, a block from drawn objects', () => {
     await rightClickAt(X + 2500, 0);
     expect(menuRows('[aria-label="Edit drawn objects"]').slice(0, 3)).toEqual(['Line tools', 'Clipboard', 'Undo']);
     await chooseMenu('Line tools');
-    expect(menuRows('[aria-label="Line tools"]').slice(-6)).toEqual(['Quick measure', 'Add selected', 'Make block…', 'Length labels', 'Label…', 'Sum lengths']);
+    expect(menuRows('[aria-label="Line tools"]').slice(-7)).toEqual(['Quick measure', 'Add selected', 'Make block…', 'Length labels', 'Label…', 'Sum lengths', 'Jump crossings']);
     await chooseMenu('Make block…');
     expect(dlg()).not.toBeNull();
     expect(document.querySelector('[aria-label="Objects selected"]')!.textContent).toBe('1 selected');

@@ -98,7 +98,7 @@ import { lengthBreakdown, pullCadLengths } from '../../model/cadLengths';
 import { dtagLeader, dtagPlace, dtagState, dtagText, dtagUpdate, parseShow, DTAG_SHOWS, taggable, unlinkIfEdited, updateLine, type DtagPlaceMode } from '../../model/cadDeviceTags';
 import { alongLabel, COUNT_HEAD, countByLayer, countRows, deviceTypeName, drawnTable, lblDefault, lengthLabel, lengthSum, parseEvery, segmentAt, SUM_HEAD, sumLines, sumRows, toTsv, trayTags, type LabelSide } from '../../model/cadLengthTools';
 import { LV_ROUTE_LIMITS, planLvRoutes, type LvRoutePlan, type LvRoutePrecision } from '../../model/lvRoutePlanner';
-import { EMERGENCY_ITEMS } from '../../model/cadDevices';
+import { EMERGENCY_ITEMS, SWITCH_TYPES } from '../../model/cadDevices';
 import { openFor, planLevel, setPlanLevel } from './cadFileMenu';
 import { pathOfPlan, rememberPath, type CadExport, type SavedCopy } from './cadState';
 import CadOptions from './CadOptions';
@@ -152,6 +152,7 @@ import { blockStandIn, standInHandle, standInsFor, takeOverNote, takeOverSummary
 import { drawnLayers, effective, layerStylesOf, LINETYPES, matchedProps, styleOf, withProps, type ObjectProps } from '../../model/cadLayerStyle';
 import { colourCss, colourLabel } from '../../model/cadColours';
 import { applyLayerPatch, archOnOf, currentLayerOf, extentsOf, isolate, layerFileOf, layersToChange, newLayerName, newPropsOf, renameLayer, restoreState, unisolate, withCurrentLayer, withNewLayer, withNewProps, withoutLayer, withoutState, withSavedState, BAD_CHARS, type LayerPatch } from '../../model/cadLayerState';
+import { followLinks, jumpLine, joinTexts, overkill, swlinkItems, textNumbers, tsumLine, tsumTotal, type TextPart } from '../../model/cadCleanup';
 import { angleBetween, copiesToLayer, idMaker, mergeLayers, mergeRefusal, objectsOn, toLayer, walkOrder, walkStep } from '../../model/cadLayerTools';
 import { DrawnSelectionPanel, ED_START, EditToolPanel, kindOf, SketchToolbar, type EditSettings, type EditTool, type SketchEdit } from './SketchEditPanel';
 import { arrayPolar, arrayRect, breakAt, chamfer, crossingsOf, edgesFor, explode, extend, extendPiece, fillet, gripMoved, gripsOf, isPath, join, aligned, alignOf, mirrored, offset, scaled, reachesOf, sketchInWindow, stretched, stretchPoints, throughDistance, trim, trimPiece, type Edit } from '../../model/cadEdit';
@@ -174,7 +175,7 @@ const hex = (rgb: number) => (rgb === 0xff000007 ? 'var(--cad-ink)' : `#${rgb.to
 const DOCK_W = 280, DOCK_MIN = 220, DOCK_MAX = 480, DOCK_KEY = 'lvds.cad.dock';
 /** Tools whose next point has a length and angle from the last one: the boxes of dynamic input. */
 const POINT_TOOLS: CadTool[] = ['line', 'xline', 'ray', 'pline', 'tray', 'cable', 'dim', 'dimlin', 'dimal', 'move', 'copy', 'dist', 'area', 'trace', 'leader'];
-const HELP = 'Commands: OPEN · CLOSE · CLOSEALL · SAVE (DXF) · SAVEDWG · ROOMS (add found rooms) · RA (click inside a room) · TRACE (trace a room) · PN (pick its name) · CT (cable tray run) · CR (cable route) · LR (link a line as a cable route) · SCHED (update schedules) · WC (wire circuits) · W1 (wire one) · TAGS · FILL (fill a room with an ELV device) · LUX (light a room by the lumen method) · RDT (room device template) · EM (emergency lighting) · SEL (select devices: Shift-click, or a window) · QS (quick select) · SELECTSIMILAR · ARL (array on line) · MA (match) · ALIGNH / ALIGNV / SPACE (the devices selected) · AL (align objects by points) · TR (trim) · EX (extend) · O (offset) · F (fillet) · CHA (chamfer) · BR (break) · J (join) · X (explode) · B (block from drawn objects: the dialog; -BLOCK on the command line) · I (the Blocks palette: this drawing, Recent, Library; -INSERT by name) · ATT (attribute definition for a block) · ATE (edit a block\'s attributes; or double-click it) · ATTEXT (the attributes as a table) · PO (point) · DIV (points at the divisions of an object) · ME (points every length along it) · PTYPE (point style) · DR (draw order: Front, Back, Above or Under an object) · TEXTTOFRONT (texts, dimensions, leaders over the rest) · MI (mirror) · SC (scale) · S (stretch) · AR (array) · CROP (BCROP, cut a block along an outline) · MP (match properties) · H (hatch) · HE (edit a hatch: pattern, spacing, angle, origin, islands; or double-click it) · BO (boundary: a closed polyline round an area) · LE (leader) · RT (room tag) · NORTH · PLANBASE (base point of the level) · LEVELBELOW (the level below, in grey) · LA (layer palette) · CLAYER (current layer) · LAYISO / LAYUNISO · LAYCUR / COPYTOLAYER / LAYMRG / LAYWALK (layer tools) · ID (point) · ANGLE (between two lines) · RESTOREDWG (erased drawing objects back) · COV (coverage) · L (line) · XL (XLINE, construction line) · RAY · PL (polyline, C closes) · REC · C (circle) · A (arc, 3 points) · T (text) · MT (notes in a box, lines wrapped to its width) · MLD (multileader) · MLEADERADD / MLEADERREMOVE · MLA (align multileaders) · MLEADERLAYER (layer of new multileaders) · MLC (collect them) · MLS (multileader style) · ED (edit a text, dimension or multileader in place, or double-click it) · TJ (justify texts) · TH (text height; TH and mm sets new text or the texts picked) · FIND (find and replace words in the texts; FIND and words) · TA (align or space texts) · TC (text case) · TPREFIX / TSUFFIX · TOR (readable text) · TCEN (centre between two points) · TCOPY (words of another text) · TFRAME (circle, box or hexagon round texts) · TMASK (mask under texts) · TCOUNT (numbered texts) · DTAG (tags that follow devices; DTAG U brings them up to date) · KN (keynote with a legend) · RTALL (tag all rooms) · DIM (click a line, arc or circle, or two points) · DLI (linear) · DAL (aligned) · DRA (radius) · DDI (diameter) · DAN (angular) · DAR (arc length) · DJO (jogged radius) · DOR (ordinate; D sets its datum) · QDIM (a row of dimensions over a pick) · DIMSPACE (space rows of dimensions) · DIMBREAK (gaps where lines cross a dimension) · DIMTEDIT (move or turn a dimension\'s text) · DIMLAYER (layer of new dimensions) · ST (text style; STYLE R and a name makes it current) · D (dimension style; DIMSTYLE A updates the dimensions picked) · M (move) · CO (copy) · COPYCLIP (Ctrl+C) · COPYBASE (Ctrl+Shift+C) · PASTECLIP (Ctrl+V) · PASTEORIG · RO (rotate) · E (erase) · DI (distance) · AREA (O = object) · RA (room area) · DEV (add device) · M (move) · E (delete) · LI (inspect) · FIT (ZE) · Z (zoom: W window, P previous, S scale) · LAYERS (layers panel) · OSNAP (F3) · GRID (F7) · ORTHO (F8) · SNAP (F9) · POLAR (F10) · OTRACK (F11) · DYN (F12) · LWT · DS (drafting settings) · LEGEND (LG) / NOTES (a legend or notes table on a layout, moved by its frame) · SAVEAS · EXPORT · PUBLISH · F2 history · Esc cancels, Enter or Space ends a step or repeats the last command.';
+const HELP = 'Commands: OPEN · CLOSE · CLOSEALL · SAVE (DXF) · SAVEDWG · ROOMS (add found rooms) · RA (click inside a room) · TRACE (trace a room) · PN (pick its name) · CT (cable tray run) · CR (cable route) · LR (link a line as a cable route) · SCHED (update schedules) · WC (wire circuits) · W1 (wire one) · TAGS · FILL (fill a room with an ELV device) · LUX (light a room by the lumen method) · RDT (room device template) · EM (emergency lighting) · SEL (select devices: Shift-click, or a window) · QS (quick select) · SELECTSIMILAR · ARL (array on line) · MA (match) · ALIGNH / ALIGNV / SPACE (the devices selected) · AL (align objects by points) · TR (trim) · EX (extend) · O (offset) · F (fillet) · CHA (chamfer) · BR (break) · J (join) · X (explode) · B (block from drawn objects: the dialog; -BLOCK on the command line) · I (the Blocks palette: this drawing, Recent, Library; -INSERT by name) · ATT (attribute definition for a block) · ATE (edit a block\'s attributes; or double-click it) · ATTEXT (the attributes as a table) · PO (point) · DIV (points at the divisions of an object) · ME (points every length along it) · PTYPE (point style) · DR (draw order: Front, Back, Above or Under an object) · TEXTTOFRONT (texts, dimensions, leaders over the rest) · MI (mirror) · SC (scale) · S (stretch) · AR (array) · CROP (BCROP, cut a block along an outline) · MP (match properties) · H (hatch) · HE (edit a hatch: pattern, spacing, angle, origin, islands; or double-click it) · BO (boundary: a closed polyline round an area) · LE (leader) · RT (room tag) · NORTH · PLANBASE (base point of the level) · LEVELBELOW (the level below, in grey) · LA (layer palette) · CLAYER (current layer) · LAYISO / LAYUNISO · OVERKILL · TSUM · TXT2MTXT · JUMP (CROSSOVER) · SWLINK (CONTROL) · LAYCUR / COPYTOLAYER / LAYMRG / LAYWALK (layer tools) · ID (point) · ANGLE (between two lines) · RESTOREDWG (erased drawing objects back) · COV (coverage) · L (line) · XL (XLINE, construction line) · RAY · PL (polyline, C closes) · REC · C (circle) · A (arc, 3 points) · T (text) · MT (notes in a box, lines wrapped to its width) · MLD (multileader) · MLEADERADD / MLEADERREMOVE · MLA (align multileaders) · MLEADERLAYER (layer of new multileaders) · MASK / WIPEOUT (a paper-colour area) · MLC (collect them) · MLS (multileader style) · ED (edit a text, dimension or multileader in place, or double-click it) · TJ (justify texts) · TH (text height; TH and mm sets new text or the texts picked) · FIND (find and replace words in the texts; FIND and words) · TA (align or space texts) · TC (text case) · TPREFIX / TSUFFIX · TOR (readable text) · TCEN (centre between two points) · TCOPY (words of another text) · TFRAME (circle, box or hexagon round texts) · TMASK (mask under texts) · TCOUNT (numbered texts) · DTAG (tags that follow devices; DTAG U brings them up to date) · KN (keynote with a legend) · RTALL (tag all rooms) · DIM (click a line, arc or circle, or two points) · DLI (linear) · DAL (aligned) · DRA (radius) · DDI (diameter) · DAN (angular) · DAR (arc length) · DJO (jogged radius) · DOR (ordinate; D sets its datum) · QDIM (a row of dimensions over a pick) · DIMSPACE (space rows of dimensions) · DIMBREAK (gaps where lines cross a dimension) · DIMTEDIT (move or turn a dimension\'s text) · DIMLAYER (layer of new dimensions) · ST (text style; STYLE R and a name makes it current) · D (dimension style; DIMSTYLE A updates the dimensions picked) · M (move) · CO (copy) · COPYCLIP (Ctrl+C) · COPYBASE (Ctrl+Shift+C) · PASTECLIP (Ctrl+V) · PASTEORIG · RO (rotate) · E (erase) · DI (distance) · AREA (O = object) · RA (room area) · DEV (add device) · M (move) · E (delete) · LI (inspect) · FIT (ZE) · Z (zoom: W window, P previous, S scale) · LAYERS (layers panel) · OSNAP (F3) · GRID (F7) · ORTHO (F8) · SNAP (F9) · POLAR (F10) · OTRACK (F11) · DYN (F12) · LWT · DS (drafting settings) · LEGEND (LG) / NOTES (a legend or notes table on a layout, moved by its frame) · SAVEAS · EXPORT · PUBLISH · F2 history · Esc cancels, Enter or Space ends a step or repeats the last command.';
 /** Bind's count in the Save line: reference lines, texts and hatches. */
 const boundText = (shapes: { kind: string }[]) => {
   const n = (k: string) => shapes.filter((x) => x.kind === k).length, en = (v: number) => v.toLocaleString('en-GB');
@@ -182,8 +183,12 @@ const boundText = (shapes: { kind: string }[]) => {
   return [`${en(l)} reference line${l === 1 ? '' : 's'}`, t ? `${en(t)} text${t === 1 ? '' : 's'}` : '', h ? `${en(h)} hatch${h === 1 ? '' : 'es'}` : ''].filter(Boolean).join(', ');
 };
 /** LAYCUR, COPYTOLAYER, LAYMRG, LAYWALK, ID and ANGLE (src/model/cadLayerTools.ts): the word each says first, and what each asks next. */
+const NO_IDS: ReadonlySet<string> = new Set();
 const LH_NAME: Partial<Record<CadTool, string>> = { laycur: 'LAYCUR', copytolayer: 'COPYTOLAYER', laymrg: 'LAYMRG', laywalk: 'LAYWALK', idpoint: 'ID', angle: 'ANGLE' };
 type LayerHk = { step: 'pick' | 'layer' | 'obj' | 'create' | 'from' | 'fromName' | 'into' | 'intoName' | 'confirm' | 'walk' | 'point' | 'first' | 'second'; ids?: string[]; name?: string; from?: string; into?: string; seg?: [Pt, Pt] };
+/** OVERKILL, TSUM, TXT2MTXT, JUMP and SWLINK (src/model/cadCleanup.ts): the word each says first, and what each asks next. */
+const CK_NAME: Partial<Record<CadTool, string>> = { overkill: 'OVERKILL', tsum: 'TSUM', txt2mtxt: 'TXT2MTXT', jump: 'JUMP', swlink: 'SWLINK' };
+type CleanHk = { step: 'pick' | 'tol' | 'after' | 'where' | 'line' | 'mode' | 'sw' | 'lights'; ids?: string[] | 'all'; parts?: TextPart[]; line?: string; sw?: string; lights?: string[] };
 const PROMPT: Record<CadTool, string> = {
   none: 'Click an object to see what it is.',
   dist: 'DI  Specify first point:',
@@ -214,6 +219,11 @@ const PROMPT: Record<CadTool, string> = {
   laywalk: 'LAYWALK  [Next/Previous/Done] <Next>:',
   idpoint: 'ID  Specify point:',
   angle: 'ANGLE  Select the first line:',
+  overkill: 'OVERKILL  Select objects or Enter for all drawn lines:',
+  tsum: 'TSUM  Select texts:',
+  txt2mtxt: 'TXT2MTXT  Select texts:',
+  jump: 'JUMP  Select the line that jumps:',
+  swlink: 'SWLINK  Select the switch:',
   leader: 'LEADER  Specify leader arrow point:',
   mleader: 'MLEADER  Specify leader arrowhead location:',
   mleaderadd: 'MLEADERADD  Select a multileader:',
@@ -280,6 +290,7 @@ const PROMPT: Record<CadTool, string> = {
   polygon: 'POLYGON  Specify center (type a number first for the sides), or [Inscribed/Circumscribed]:',
   ellipse: 'ELLIPSE  Specify center, or [Axis end]:',
   revcloud: 'REVCLOUD  Specify first corner or [Arc/Polygonal] <Rectangular>:',
+  wipeout: 'MASK  Specify first corner or [Polygonal] <Rectangular>:',
   arc: 'ARC  Specify start point:',
   text: 'TEXT  Specify start point of text:',
   mtext: 'MTEXT  First corner:',
@@ -403,7 +414,7 @@ const TJUST_PROMPT = (now: string) => `TJUST  Justify [Left/Centre/Right/TL/TC/T
 /** The objects TXTHEIGHT sets the height of. */
 const hasTextHeight = (it: SketchItem) => it.kind === 'text' || it.kind === 'mtext' || it.kind === 'dim';
 const TH_PROMPT = (mm: number, forNew: boolean) => `TXTHEIGHT  Height on paper (mm)${forNew ? ' for new text' : ''} ${ISO_TEXT_MM.join(' · ')} <${mm}>:`;
-const DRAW_TOOLS: CadTool[] = ['point', 'line', 'xline', 'ray', 'pline', 'tray', 'cable', 'rect', 'circle', 'arc', 'text', 'dim', 'dimlin', 'dimal', 'dimcont', 'dimbase', 'move', 'copy', 'rotate', 'polygon', 'ellipse', 'circle2p', 'circle3p', 'circled', 'arcsce', 'revcloud'];
+const DRAW_TOOLS: CadTool[] = ['point', 'line', 'xline', 'ray', 'pline', 'tray', 'cable', 'rect', 'circle', 'arc', 'text', 'dim', 'dimlin', 'dimal', 'dimcont', 'dimbase', 'move', 'copy', 'rotate', 'polygon', 'ellipse', 'circle2p', 'circle3p', 'circled', 'arcsce', 'revcloud', 'wipeout'];
 
 /** The CAD view: a DWG / DXF drawing opened natively, as a CAD program shows it — model space, crosshair, snaps, layers,
  * a command line and a status bar. Engine in Rust (WebAssembly), desktop and web alike. Measure a distance, an area (by
@@ -650,6 +661,9 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   const dtLast = useRef<{ show: DtagShow; place: DtagPlaceMode }>({ show: 'circuit', place: 'beside' });
   // LAYCUR, COPYTOLAYER, LAYMRG, LAYWALK, ID, ANGLE: what each asks next; LAYWALK keeps the project and layer rows from before it (Esc puts them back).
   const [lh, setLh] = useState<LayerHk | null>(null);
+  // OVERKILL, TSUM, TXT2MTXT, JUMP, SWLINK: what each asks next; the tolerance (mm) and the jump kind last used.
+  const [ck, setCk] = useState<CleanHk | null>(null);
+  const ckLast = useRef<{ tol: number; jump: 'arc' | 'gap' }>({ tol: 1, jump: 'arc' });
   const walkRef = useRef<{ base: Project; rows: LayerRow[]; order: string[]; i: number; shown: boolean } | null>(null);
   const [lw, setLw] = useState<{ step: 'pick' | 'after' | 'where' | 'side' | 'segment' | 'text' | 'every'; side: LabelSide; last?: string; seg?: { id: string; a: Pt; b: Pt; def: string }; heading?: string; rows?: string[][] } | null>(null);
   // TCOUNT: its prefix, number, step, digits and suffix, what it asks for next, and the texts placed (for Undo).
@@ -819,7 +833,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     setEdPhase(first ? 'points' : 'pick');
     setEdAsk(tool === 'offset' && !pre ? 'offset' : tool === 'array' && first ? 'type' : null); setTextAsk(null); setTAsk(null); setPromptMenu(null); setMtAsk(null); setEdNote(null); setSnapOnce(null);
     setTc(tool === 'tcount' ? { step: 'prefix', prefix: '', n: 1, inc: 1, pad: 0, suffix: '', placed: [] } : null);
-    setCt(tool === 'count' ? cntNext.current : null); cntNext.current = null; setDt(null); setLh(null);
+    setCt(tool === 'count' ? cntNext.current : null); cntNext.current = null; setDt(null); setLh(null); setCk(null);
     setLw(tool === 'lensum' || tool === 'lbl' || tool === 'lentxt' || tool === 'traytag' ? { step: tool === 'lbl' ? 'segment' : 'pick', side: 'above' } : null);
     setKn(tool === 'keynote' ? { step: 'number', n: nextKeynote(sketch) } : null);
     setDlg((d) => (DIALOG_TOOLS.includes(tool as EditTool) ? 'edit' : d === 'edit' ? null : d));
@@ -856,6 +870,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     else if (tool === 'traytag' && first) traytagPicked(pickedSk);
     else if (tool === 'dtag') dtagStart();
     else if (LH_NAME[tool]) lhStart();
+    else if (CK_NAME[tool]) ckStart();
     // DRAWORDER with objects picked first and Front or Back chosen on a menu: done at once.
     if (tool === 'draworder' && first && (drMode === 'front' || drMode === 'back')) applyDrawOrder(drMode);
     if (tool !== 'draworder') setDrMode(null);
@@ -1041,6 +1056,12 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     const s = floor && sketch.some((x) => x.dtag) ? dtagState(project, floor.ref, sketch, placed) : { stale: [], gone: [] };
     return { stale: new Set(s.stale), gone: new Set(s.gone) };
   }, [project, floor, sketch, placed]);
+  // Switch control lines whose switch or a light is gone: red on screen (they print plain and dashed).
+  const swGone = useMemo(() => {
+    if (!floor || !sketch.some((x) => x.swlink)) return NO_IDS;
+    const keys = new Set(placed.map((d) => d.key));
+    return new Set(sketch.filter((x) => x.swlink && (!keys.has(x.swlink.sw) || x.swlink.lights.some((k) => !keys.has(k)))).map((x) => x.id));
+  }, [floor, sketch, placed]);
   const dtagSaid = useRef('');
   useEffect(() => {
     const k = view && floor ? `${view.file}|${floor.key}` : '';
@@ -1342,7 +1363,17 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     ow.addEventListener('keydown', key); ow.addEventListener('keyup', key); ow.addEventListener('blur', off);
     return () => { ow.removeEventListener('keydown', key); ow.removeEventListener('keyup', key); ow.removeEventListener('blur', off); off(); };
   }, [tool, ow]);
-  const change = (next: Project, message: string, keep = false) => {
+  /** Switch control lines (SWLINK) drawn again where their switch or lights are now (so every change keeps them right, in the same undo step). */
+  const withLinksFollowed = (p: Project) => {
+    if (!view || !floor) return p;
+    const items = sketchOf(p, view.file);
+    if (!items.some((x) => x.swlink)) return p;
+    const at = new Map(placedOn(p, floor.ref).map((d) => [d.key, [d.x / units.factor, d.y / units.factor] as Pt]));
+    const r = followLinks(items, (k) => at.get(k), textH);
+    return r.moved ? withSketchItems(p, view.file, r.items) : p;
+  };
+  const change = (next0: Project, message: string, keep = false) => {
+    const next = withLinksFollowed(next0);
     // A hatch that lost its boundary in this change says so.
     const lost = view ? lostAssociation(sketchOf(project, view.file), sketchOf(next, view.file)) : 0;
     const said = lost && !message.includes('No longer associative') ? `${message} · HATCH  No longer associative` : message;
@@ -4100,6 +4131,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     if ((tool === 'lensum' || tool === 'lentxt' || tool === 'traytag' || tool === 'lbl') && lw) { lwClick(at, pixel); return; }
     if (tool === 'dtag' && dt) { dtClick(at, pixel); return; }
     if (LH_NAME[tool] && lh) { await lhClick(at, pixel); return; }
+    if (CK_NAME[tool] && ck) { ckClick(at, pixel); return; }
     if (tool === 'keynote' && kn) {
       if (kn.step === 'place') { setKn({ ...kn, step: 'text', at }); cad.say('KEYNOTE  Note text:'); input.current?.focus(); return; }
       if (kn.step === 'legend') { addKeynote(kn.n, kn.at!, kn.note ?? '', at); return; }
@@ -4314,6 +4346,14 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     if (tool === 'ellipse') {
       if (points.length < 2) { setPoints((p) => [...p, at]); cad.say(points.length ? 'ELLIPSE  Specify distance to the other axis:' : ellAxis ? 'ELLIPSE  Specify other end of the axis:' : 'ELLIPSE  Specify end of the axis:'); return; }
       finishEllipse(at); return;
+    }
+    if (tool === 'wipeout') {
+      if (cloudPoly) {
+        if (points.length >= 3 && distance(at, points[0]) <= 8 * pixel) { finishMask(points); return; }
+        setPoints((p) => [...p, at]); cad.say(`MASK  Specify next point${points.length >= 2 ? ', Enter or C to close' : ''}:`); return;
+      }
+      if (!last) { setPoints([at]); cad.say('MASK  Specify opposite corner:'); return; }
+      finishMask(rectangle(last, at)); return;
     }
     if (tool === 'revcloud') {
       if (cloudPoly) {
@@ -4710,6 +4750,13 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     draw({ kind: 'pline', layer: ANNO_LAYER, pts: outline, closed: true, cloud: arc }, `Revision cloud, arcs ${m(toM(arc))} long`);
     setPoints([]); cad.say(PROMPT.revcloud);
   }
+  /** A Mask (MASK, WIPEOUT) over the outline (a rectangle, or the points clicked) on the annotation layer: the paper
+   * colour over what was drawn before it; TEXTTOFRONT brings texts, dimensions and leaders back over it. */
+  function finishMask(outline: Pt[]) {
+    if (outline.length < 3 || areaOf(outline).area <= 0) { cad.say('MASK  The outline has no area; pick another corner.'); return; }
+    draw({ kind: 'pline', layer: ANNO_LAYER, pts: outline, closed: true, mask: true }, 'Mask');
+    setPoints([]); cad.say(PROMPT.wipeout);
+  }
 
   /** Typed input for an edit tool: an option of its prompt (the capital letters, or the word), a value, or Enter alone
    * (the value in < >, else the end of the step, then of the tool). True when it was one. */
@@ -5020,6 +5067,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     if ((tool === 'lensum' || tool === 'lentxt' || tool === 'traytag' || tool === 'lbl') && lw) { lwInput(raw, c); return; }
     if (tool === 'dtag' && dt) { dtInput(raw, c); return; }
     if (LH_NAME[tool] && lh) { lhInput(raw, c); return; }
+    if (CK_NAME[tool] && ck) { ckInput(raw, c); return; }
     if (tool === 'keynote' && kn) {
       if (kn.step === 'number') {
         const n = c ? Number(c) : kn.n;
@@ -5158,6 +5206,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
       if ((tool === 'area' || tool === 'trace') && points.length >= 3) finishArea(points);
       else if (tool === 'pline') finishPline(false);
       else if (tool === 'revcloud' && cloudPoly && points.length >= 3) finishCloud(points);
+      else if (tool === 'wipeout' && cloudPoly && points.length >= 3) finishMask(points);
       else if (tool === 'tray') finishTray();
       else if (tool === 'em') finishRoute();
       else if (tool === 'arl' && arlAt.length && points.length >= 2) placeArl();
@@ -5203,6 +5252,9 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     if (tool === 'revcloud' && !points.length && (c === 'R' || c === 'RECTANGULAR')) { setCloudPoly(false); cad.say(PROMPT.revcloud); return; }
     if (tool === 'revcloud' && !points.length && isNumber(c) && Number(c) > 0) { setCloudArc(Number(c)); cad.say(`REVCLOUD  Arcs ${m(toM(Number(c)))} long. Specify first corner:`); return; }
     if (tool === 'revcloud' && cloudPoly && c === 'C' && points.length >= 3) { finishCloud(points); return; }
+    if (tool === 'wipeout' && !points.length && (c === 'P' || c === 'POLYGONAL')) { setCloudPoly(true); cad.say('MASK  Specify first point:'); return; }
+    if (tool === 'wipeout' && !points.length && (c === 'R' || c === 'RECTANGULAR')) { setCloudPoly(false); cad.say(PROMPT.wipeout); return; }
+    if (tool === 'wipeout' && cloudPoly && c === 'C' && points.length >= 3) { finishMask(points); return; }
     if (tool === 'rotate' && !selSketch && selectedItem?.what === 'elv' && isNumber(c)) {
       const r = rotateElv(project, selectedItem.id, Number(c));
       change(r.next, r.message); cad.setSelected(null); setResult(null); cad.setTool('none'); return;
@@ -5581,6 +5633,163 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     if (p) { click(p, 1e-9); return; }
     if (!c) { cad.setTool('none'); return; }
     cad.say('DTAG  Click where the tag goes:');
+  }
+
+  // ---- OVERKILL, TSUM, TXT2MTXT, JUMP, SWLINK (src/model/cadCleanup.ts)
+
+  const ckN = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  const isSwitch = (d: PlacedItem) => d.what === 'acc' && SWITCH_TYPES.includes(String(d.symbol.plan));
+  const isLight = (d: PlacedItem) => d.what === 'lv' && project.lvPoints?.find((p) => p.id === d.id)?.type === 'ltg';
+  const ckPrompt = (h: CleanHk): string => {
+    switch (h.step) {
+      case 'tol': return `OVERKILL  Tolerance <${ckLast.current.tol} mm>:`;
+      case 'after': return 'TSUM  [Write at a point/Done] <Done>:';
+      case 'where': return 'TSUM  Click where the total goes:';
+      case 'mode': return `JUMP  [Arc/Gap] <${ckLast.current.jump === 'arc' ? 'Arc' : 'Gap'}>:`;
+      case 'lights': return 'SWLINK  Select the lights it controls, then Enter:';
+      default: return PROMPT[tool];
+    }
+  };
+  /** What a click picks in the first step: lines (OVERKILL), texts (TSUM, TXT2MTXT). */
+  const ckPickable = (it: SketchItem) => (tool === 'overkill' ? (it.kind === 'line' || it.kind === 'pline') && !it.tray && !it.cable : it.kind === 'text');
+  /** The tool starts: what is picked already is taken; else the first step asks. */
+  function ckStart() {
+    const name = CK_NAME[tool]!;
+    if (!view) { cad.say(`${name}  Open a drawing first.`); cad.setTool('none'); return; }
+    if (tool === 'swlink') {
+      if (!floor) { cad.say('SWLINK  Open a drawing of a level first.'); cad.setTool('none'); return; }
+      const sws = pickedItems.filter(isSwitch);
+      if (sws.length === 1) { const h: CleanHk = { step: 'lights', sw: sws[0].key, lights: pickedItems.filter(isLight).map((d) => d.key) }; setCk(h); cad.say(ckPrompt(h)); return; }
+      setCk({ step: 'sw' }); return;
+    }
+    if (tool === 'jump') {
+      const one = pickedSk.length === 1 ? pickedSk[0] : undefined;
+      if (one) { ckLine(one); return; }
+      setCk({ step: 'line' }); return;
+    }
+    const ids = pickedSk.filter(ckPickable).map((it) => it.id);
+    if (!ids.length) { setCk({ step: 'pick' }); return; }
+    ckPicked(ids);
+  }
+  /** The objects are chosen: OVERKILL asks the tolerance, TSUM reads the numbers, TXT2MTXT joins. */
+  function ckPicked(ids: string[] | 'all') {
+    if (tool === 'overkill') { const h: CleanHk = { step: 'tol', ids }; setCk(h); cad.say(ckPrompt(h)); return; }
+    const texts = sketch.filter((it) => it.kind === 'text' && Array.isArray(ids) && ids.includes(it.id));
+    if (tool === 'txt2mtxt') {
+      if (texts.length < 2 || !view) { cad.say('TXT2MTXT  Select two or more texts.'); cad.setTool('none'); return; }
+      const j = joinTexts(texts);
+      if (!j) { cad.say('TXT2MTXT  The texts are at different angles.'); cad.setTool('none'); return; }
+      const rest = withSketchItems(project, view.file, sketch.filter((it) => !texts.includes(it)));
+      change(addSketch(rest, view.file, j).project, `TXT2MTXT  ${texts.length} texts joined into one note · ⌘Z to undo`);
+      cad.setTool('none'); return;
+    }
+    // TSUM
+    const { parts, skipped } = textNumbers(texts);
+    tsumLine(parts, skipped).forEach((l) => cad.say(l));
+    if (!parts.length) { cad.setTool('none'); return; }
+    const h: CleanHk = { step: 'after', parts }; setCk(h); cad.say(ckPrompt(h));
+  }
+  /** OVERKILL with its tolerance (mm). */
+  function ckOverkill(ids: string[] | 'all', mm: number) {
+    if (!view) return;
+    const r = overkill(sketch, ids, mm / 1000 / units.factor, idMaker(project));
+    ckLast.current.tol = mm;
+    if (!r.removed && !r.cut) { cad.say('OVERKILL  No duplicate or overlapping lines found.'); cad.setTool('none'); return; }
+    change(withSketchItems(project, view.file, r.items), `OVERKILL  ${ckN(r.removed, 'duplicate line', 'duplicate lines')} removed, ${ckN(r.cut, 'overlap', 'overlaps')} cut back · ⌘Z to undo`);
+    cad.setTool('none');
+  }
+  /** JUMP: the line is chosen, Arc or Gap is asked. */
+  function ckLine(sk: SketchItem) {
+    if (sk.tray || sk.cable) { cad.say('JUMP  Trays and cable routes cannot jump.'); cad.setTool('none'); return; }
+    if ((sk.kind !== 'line' && sk.kind !== 'pline') || !jumpLine(sk, [], 1, 'arc')) { cad.say('JUMP  Select an open line or a polyline without arcs.'); cad.setTool('none'); return; }
+    const h: CleanHk = { step: 'mode', line: sk.id }; setCk(h); cad.say(ckPrompt(h));
+  }
+  function ckJump(id: string, mode: 'arc' | 'gap') {
+    const sk = sketch.find((it) => it.id === id), res = sk && view ? jumpLine(sk, sketch, textH / 2, mode) : undefined;
+    ckLast.current.jump = mode;
+    if (!sk || !view || !res) { cad.setTool('none'); return; }
+    const near = res.skipped ? ` · ${ckN(res.skipped, 'crossing', 'crossings')} too near an end or each other skipped` : '';
+    if (!res.jumps) { cad.say(`JUMP  No crossing to jump${near}.`); cad.setTool('none'); return; }
+    const rest = withSketchItems(project, view.file, sketch.filter((it) => it.id !== sk.id));
+    change(res.items.reduce((q, x) => addSketch(q, view.file, x).project, rest), `JUMP  ${ckN(res.jumps, 'jump', 'jumps')} made${near} · ⌘Z to undo`);
+    cad.setTool('none');
+  }
+  /** SWLINK: the dashed path from the switch to its lights, one undo step. */
+  function ckLink(h: CleanHk) {
+    const sw = placed.find((d) => d.key === h.sw), lights = (h.lights ?? []).flatMap((k) => placed.filter((d) => d.key === k));
+    if (!view || !sw || !lights.length) { cad.say('SWLINK  Select at least one light.'); return; }
+    const at = (d: PlacedItem): Pt => [d.x / units.factor, d.y / units.factor];
+    const { item } = swlinkItems({ key: sw.key, at: at(sw) }, lights.map((d) => ({ key: d.key, at: at(d) })), textH);
+    change(addSketch(project, view.file, item).project, `SWLINK  Switch ${sw.label} → ${ckN(lights.length, 'light', 'lights')} · ⌘Z to undo`);
+    cad.setTool('none');
+  }
+  /** A click with one of these tools. */
+  function ckClick(at: Pt, pixel: number) {
+    if (!ck || !view) return;
+    const name = CK_NAME[tool]!;
+    if (ck.step === 'pick') {
+      const sk = hitAt(pickable, at, pickR * pixel);
+      if (!sk || !ckPickable(sk)) { cad.say(`${name}  Nothing there. ${PROMPT[tool]}`); return; }
+      const sks = pickedKeys.has(`sk:${sk.id}`) ? pickedSk.filter((x) => x.id !== sk.id) : [...pickedSk, sk];
+      pick([], sks); cad.say(`${name}  ${picks(sks.length)} — Enter when done`); return;
+    }
+    if (ck.step === 'where') {
+      const parts = ck.parts ?? [], total = tsumTotal(parts);
+      change(addSketch(project, view.file, { kind: 'text', layer: ANNO_LAYER, pts: [at], text: total, h: textH }).project, `TSUM  Total ${total} written · ⌘Z to undo`);
+      cad.setTool('none'); return;
+    }
+    if (ck.step === 'line') {
+      const sk = hitAt(pickable, at, pickR * pixel);
+      if (!sk) { cad.say(`JUMP  Nothing there. ${PROMPT.jump}`); return; }
+      ckLine(sk); return;
+    }
+    if (ck.step === 'sw' || ck.step === 'lights') {
+      const d = deviceAt(at, pixel);
+      if (ck.step === 'sw') {
+        if (!d || !isSwitch(d)) { cad.say(`SWLINK  ${d ? 'That is not a switch.' : 'Nothing there.'} ${PROMPT.swlink}`); return; }
+        const h: CleanHk = { step: 'lights', sw: d.key, lights: [] }; setCk(h); pick([d]); cad.say(ckPrompt(h)); return;
+      }
+      if (!d || !isLight(d)) { cad.say(`SWLINK  ${d ? 'That is not a light.' : 'Nothing there.'} ${ckPrompt(ck)}`); return; }
+      const keys = (ck.lights ?? []).includes(d.key) ? (ck.lights ?? []).filter((k) => k !== d.key) : [...(ck.lights ?? []), d.key];
+      setCk({ ...ck, lights: keys }); pick(placed.filter((x) => keys.includes(x.key) || x.key === ck.sw)); cad.say(`SWLINK  ${ckN(keys.length, 'light', 'lights')} — Enter when done`); return;
+    }
+    cad.say(ckPrompt(ck));
+  }
+  /** What is typed: Enter on the pick or the step, the tolerance, an option, or a point for TSUM's total. */
+  function ckInput(raw: string, c: string) {
+    if (!ck || !view) return;
+    const name = CK_NAME[tool]!, bad = () => cad.say(`${name}  "${raw}" is not an option. ${ckPrompt(ck)}`);
+    switch (ck.step) {
+      case 'pick': {
+        if (c) { cad.say(PROMPT[tool]); return; }
+        const ids = pickedSk.filter(ckPickable).map((it) => it.id);
+        if (ids.length) ckPicked(ids); else if (tool === 'overkill') ckPicked('all'); else cad.setTool('none');
+        return;
+      }
+      case 'tol': {
+        const mm = c ? Number(raw.replace(',', '.')) : ckLast.current.tol;
+        if (!(mm > 0)) { cad.say(`OVERKILL  A tolerance in millimetres above zero. ${ckPrompt(ck)}`); return; }
+        ckOverkill(ck.ids ?? 'all', mm); return;
+      }
+      case 'after': {
+        if (c === '' || c === 'D' || c === 'DONE') { cad.setTool('none'); return; }
+        if (c === 'W' || c === 'WRITE') { const h: CleanHk = { ...ck, step: 'where' }; setCk(h); cad.say(ckPrompt(h)); return; }
+        bad(); return;
+      }
+      case 'where': {
+        const p = typedPoint(raw, undefined, cursor.at);
+        if (p) { click(p, 1e-9); return; }
+        if (!c) { const h: CleanHk = { ...ck, step: 'after' }; setCk(h); cad.say(ckPrompt(h)); return; }
+        cad.say(ckPrompt(ck)); return;
+      }
+      case 'line': case 'sw': if (!c) cad.setTool('none'); else cad.say(PROMPT[tool]); return;
+      case 'mode': {
+        const mode = c === '' ? ckLast.current.jump : c === 'A' || c === 'ARC' ? 'arc' : c === 'G' || c === 'GAP' ? 'gap' : undefined;
+        if (!mode) { bad(); return; }
+        ckJump(ck.line ?? '', mode); return;
+      }
+      case 'lights': if (c) { cad.say(ckPrompt(ck)); return; } ckLink(ck); return;
+    }
   }
 
   // ---- LAYCUR, COPYTOLAYER, LAYMRG, LAYWALK, ID, ANGLE (src/model/cadLayerTools.ts)
@@ -6123,7 +6332,8 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
       const [a, b] = points, e = ellAxis ? ellipseOf([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], b, cur) : ellipseOf(a, b, cur);
       return e ? [{ ...base, ...e } as SketchItem] : [{ ...base, kind: 'line', pts: [a, b] }];
     }
-    if (tool === 'revcloud' && cloudPoly && points.length) return [{ ...base, kind: 'line', pts: [...points, cur] }];
+    if ((tool === 'revcloud' || tool === 'wipeout') && cloudPoly && points.length) return [{ ...base, kind: 'line', pts: [...points, cur] }];
+    if (tool === 'wipeout' && lastPt) { const o = rectangle(lastPt, cur); return areaOf(o).area > 0 ? [{ ...base, kind: 'pline', pts: o, closed: true }] : []; }
     if (tool === 'revcloud' && lastPt) { const o = rectangle(lastPt, cur); return areaOf(o).area > 0 ? [{ ...base, kind: 'pline', pts: o, closed: true, cloud: cloudArc ?? 15 * unitsPerPaperMm(anno, units.factor) }] : []; }
     if (tool === 'dim' && radPick) return [{ ...base, ...radialItem(radPick, cur, radPick.k ?? 'diameter') }];
     if ((tool === 'dim' || tool === 'dimal') && points.length === 1) return [{ ...base, kind: 'line', pts: [points[0], cur] }];
@@ -6205,7 +6415,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   /** The drawing: on the Model tab, or inside the viewport worked in on a layout (fitted to its window). */
   const drawCanvas = (vpProps?: Pick<React.ComponentProps<typeof CadCanvas>, 'fitBox' | 'fixed' | 'onView'>) => (
             <CadCanvas view={view!} fadeExcept={reWork} draft={snapDraft} cursorMode={cursorMode} hover={hover} cutAway={cutPiece && edgeLine ? [{ ...cutPiece, id: edgeLine.id }] : undefined} meets={addPiece ? [addPiece[1]] : undefined} shadowDevices={shadow?.devs.length ? shadow.devs : undefined} movingPoints={stretchLook?.pts} panLeft={tool === 'pan'} pointStyle={pointStyleOf(project)} blocks={defsAll} onDrop={dropBlock} hidden={hidden} layersOn={layersOn} extents={fitExtents} toggles={snapToggles} gridDots={cad.gridDots} fitKey={cad.fitKey} onCursor={(at, snap, pixel) => setCursor({ at, snap, pixel })} onClick={click} marks={objectArea ? { points: result.points, closed: true } : marks} highlight={highlight} devices={devices} wiring={canvasWiring} sketch={sketch} selectedSketch={[...pickedSk.map((it) => it.id), ...(stretchLook?.sk.map((it) => it.id) ?? []), ...(tool === 'containment' && containmentSegment ? [containmentSegment] : [])]} extraSnaps={snapExtra} preview={[...preview, ...approvedElvRoutes, ...activeRoutePreview, ...emRoutes, ...sockSkipLines, ...(grip && cursor.at ? srcAll.filter((x) => x.id === grip.id).map((x) => gripMoved(x, grip.i, cursor.at!)) : []), ...(arlLine.length === 2 ? [{ id: '_arl', layer: '', kind: 'line' as const, pts: arlLine }] : [])]} unitsPerMm={0.001 / units.factor} labels={routeLabels} covers={elv?.covers} gaps={elv?.gaps}
-              numbersTyped={valuesTyped} dtagMarks={dtagInfo} layerStyle={styles} refs={cmpRefs} refSnap={snapRef} windowSelect={tool === 'none' || tool === 'stretch' || tool === 'zoomwin' || tool === 'selsim' || (PICK_FIRST.includes(tool) && edPhase === 'pick') || ((tool === 'mleaderalign' || tool === 'mleadercollect') && ml?.step === 'pick') || ((tool === 'qdim' || tool === 'dimspace' || tool === 'dimbreak') && dq?.step === 'pick') || (tool === 'tcount' && tc?.step === 'pick') || (tool === 'dtag' && dt?.step === 'pick') || ((tool === 'lensum' || tool === 'lentxt' || tool === 'traytag') && lw?.step === 'pick')} onWindow={pickWindow} onContext={contextAt} onDouble={doubleClick} zoom={zoomReq} onZoomMenu={zoomMenu}
+              numbersTyped={valuesTyped} dtagMarks={dtagInfo} swGone={swGone} layerStyle={styles} refs={cmpRefs} refSnap={snapRef} windowSelect={tool === 'none' || tool === 'stretch' || tool === 'zoomwin' || tool === 'selsim' || (PICK_FIRST.includes(tool) && edPhase === 'pick') || ((tool === 'mleaderalign' || tool === 'mleadercollect') && ml?.step === 'pick') || ((tool === 'qdim' || tool === 'dimspace' || tool === 'dimbreak') && dq?.step === 'pick') || (tool === 'tcount' && tc?.step === 'pick') || (tool === 'dtag' && dt?.step === 'pick') || ((tool === 'lensum' || tool === 'lentxt' || tool === 'traytag') && lw?.step === 'pick')} onWindow={pickWindow} onContext={contextAt} onDouble={doubleClick} zoom={zoomReq} onZoomMenu={zoomMenu}
               grips={gripList} hotGrip={gripOf(hotGrip)} pickedObjects={pickedDwIds} onGripStart={(k) => setGrip(gripList[k] ? { id: gripList[k].id, i: gripList[k].i } : null)}
               onGripEnd={(k, at, moved) => {
                 setGrip(null);

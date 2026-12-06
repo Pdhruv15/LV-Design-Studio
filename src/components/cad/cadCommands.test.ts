@@ -65,6 +65,8 @@ const ADDED: Record<string, string> = {
   DTAG: 'dtag', DEVTAG: 'dtag',
   // Batch 6 (2026-12-06): layer tools, point and angle.
   LAYCUR: 'laycur', COPYTOLAYER: 'copytolayer', LAYMRG: 'laymrg', LAYWALK: 'laywalk', ID: 'idpoint', IDPOINT: 'idpoint', ANGLE: 'angle',
+  // Batch 6, part 2: clean-up, text totals, jumps and switch links.
+  OVERKILL: 'overkill', TSUM: 'tsum', TXT2MTXT: 'txt2mtxt', JUMP: 'jump', CROSSOVER: 'jump', SWLINK: 'swlink', CONTROL: 'swlink',
   // Command aliases (2026-11-14): A and B of the proposal.
   N: '!new', AT: '!attDef', AE: 'attedit', '-I': 'insert', ISOLATE: '!isolateObjects', UNISOLATE: '!unisolateObjects', PT: 'point', RC: 'revcloud',
   BS: '!bsave', BC: '!bclose', '-B': 'block', SA: '!save', EXP: '!export', OR: '!ortho', SN: '!snap', AL: 'align', ALIGNH: '!alignDevices',
@@ -80,6 +82,8 @@ const ADDED: Record<string, string> = {
   CHK: 'check', CHECKLEVEL: 'check',
   // Multileaders (S12): draw, add and remove a leader, align, collect, and the style.
   MLD: 'mleader', MLEADER: 'mleader', MLEADERADD: 'mleaderadd', MLEADERREMOVE: 'mleaderremove', MLA: 'mleaderalign', MLEADERALIGN: 'mleaderalign', MLC: 'mleadercollect', MLEADERCOLLECT: 'mleadercollect', MLS: '!mleaderStyle', MLEADERSTYLE: '!mleaderStyle', MLEADERLAYER: '!mleaderLayer',
+  // Annotate → Markup (v2.398): Mask.
+  MASK: 'wipeout', WIPEOUT: 'wipeout',
   PLOT: '!plot', PP: '!plot', PRINT: '!plot', OP: '!options', OPTIONS: '!options', UN: '!unitsTab', UNITS: '!unitsTab',
   // F12 and F2 as typed commands (Options → Shortcuts & aliases).
   DYN: '!dyn', DYNMODE: '!dyn', HISTORY: '!history',

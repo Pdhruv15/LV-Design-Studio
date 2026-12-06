@@ -85,18 +85,18 @@ function kindTools(s: DrawnMenuState, it: SketchItem): CtxEntry[] {
   switch (it.kind) {
     case 'line':
       if (it.infinite) return addSelectedTool(it) ? list(`${kindOf(it)} tools`, [addSel()]) : [];
-      return list('Line tools', [OPEN.trim, OPEN.extend, OPEN.offset, OPEN.fillet, OPEN.chamfer, OPEN.break, OPEN.join, '-', OPEN.reverse, sk('Convert to cable route', 'tocable', undefined, undefined, { icon: 'tocable', lv: true }), ...tail(qm(), addSel(), mkBlock()), ...lengthTools()]);
+      return list('Line tools', [OPEN.trim, OPEN.extend, OPEN.offset, OPEN.fillet, OPEN.chamfer, OPEN.break, OPEN.join, '-', OPEN.reverse, sk('Convert to cable route', 'tocable', undefined, undefined, { icon: 'tocable', lv: true }), ...tail(qm(), addSel(), mkBlock()), ...lengthTools(), '-', { label: 'Jump crossings', cmd: 'JUMP', key: 'JUMP' }]);
     case 'pline':
       if (it.cloud) return list(`${kindOf(it)} tools`, [qm(), addSel(), mkBlock()]);
       return list('Polyline tools', [OPEN.offset, OPEN.fillet, OPEN.chamfer, OPEN.trim, OPEN.extend, OPEN.break, OPEN.join, ...(it.pts.length > 2 ? [sk(it.closed ? 'Open' : 'Close', 'plclose')] : []), sk('Explode', 'explode1', undefined, 'X', { icon: 'explode' }), '-',
-        OPEN.reverse, ...(it.closed ? [sk('Use as room boundary', 'roomfrom', undefined, undefined, { icon: 'room', lv: true })] : []), sk('Convert to cable route', 'tocable', undefined, undefined, { icon: 'tocable', lv: true }), ...tail(qm(), addSel(), mkBlock()), ...lengthTools()]);
+        OPEN.reverse, ...(it.closed ? [sk('Use as room boundary', 'roomfrom', undefined, undefined, { icon: 'room', lv: true })] : []), sk('Convert to cable route', 'tocable', undefined, undefined, { icon: 'tocable', lv: true }), ...tail(qm(), addSel(), mkBlock()), ...lengthTools(), '-', { label: 'Jump crossings', cmd: 'JUMP', key: 'JUMP' }]);
     case 'circle': case 'arc': return list(`${kindOf(it)} tools`, [OPEN.offset, ...tail(qm(), addSel(), mkBlock())]);
     case 'ellipse': return list('Ellipse tools', [qm(), addSel(), mkBlock()]);
     case 'point': return list('Point tools', [addSel(), mkBlock()]);
     case 'text':
       return list('Text tools', [sk('Edit text', 'edtext', undefined, 'ED', { icon: 'edtext' }), sk('Find and replace…', 'find', undefined, 'FIND', { icon: 'find' }),
         choice('Justify', 'txjust', TEXT_JUSTS, it.just ?? 'L'), choice('Text height', 'txheight', ISO_TEXT_MM.map((h) => ({ id: String(h), label: `${h} mm on paper` }))), choice('Case', 'txcase', CASES),
-        choice('Frame', 'txframe', TEXT_FRAMES, it.frame ?? 'none'), sk('Background mask', 'txmask', undefined, undefined, { on: !!it.mask }), ...(it.dtag ? [sk('Update tag', 'dtagupd', undefined, 'DTAG U'), sk('Select its device', 'dtagdev')] : []), ...tail(addSel(), mkBlock())]);
+        choice('Frame', 'txframe', TEXT_FRAMES, it.frame ?? 'none'), sk('Background mask', 'txmask', undefined, undefined, { on: !!it.mask }), { label: 'Total the numbers', cmd: 'TSUM', key: 'TSUM' }, { label: 'Join into a note', cmd: 'TXT2MTXT', key: 'TXT2MTXT' }, ...(it.dtag ? [sk('Update tag', 'dtagupd', undefined, 'DTAG U'), sk('Select its device', 'dtagdev')] : []), ...tail(addSel(), mkBlock())]);
     case 'mtext':
       return list('Note tools', [sk('Edit text', 'edtext', undefined, 'ED', { icon: 'edtext' }), sk('Width…', 'ntwidth'), choice('Justify', 'ntjust', NOTE_ATTACHES, attachOf(it)), sk('Find and replace…', 'find', undefined, 'FIND', { icon: 'find' }), ...tail(addSel(), mkBlock())]);
     case 'mleader':

@@ -18,15 +18,40 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.398', date: '2026-12-06',
+    version: '2.404', date: '2026-12-06',
     items: [
       { title: 'Earth fault trip margin for new projects', text: 'New projects start with an earth fault trip margin of 1.2: instantaneous tripping needs a fault current of at least 1.2 times the trip current. Existing projects keep their setting; change it in the project settings.' }
     ]
   },
   {
-    version: '2.396', date: '2026-12-06',
+    version: '2.403', date: '2026-12-06',
     items: [
       { title: 'Protection checks in the fault study', text: 'A phase-neutral fault (maximum and minimum) through each cable\'s neutral in the short circuit report. Optional breaker data: making capacity Icm (checked against the peak current), clearing time and let-through I²t (a phase conductor adiabatic check at the maximum fault), and the incomer\'s Icu, Icm, Isd, tsd and Ii (or off). An optional margin on the earth fault trip check (1.2 is usual). Blank fields keep the results as before.' }
+    ]
+  },
+  {
+    version: '2.400', date: '2026-12-06',
+    items: [
+      { title: 'Design CAD: Clean-up and text tools', text: 'OVERKILL removes duplicate and overlapping lines after tracing (trays and routes are never touched). TSUM totals the loads or lengths in picked texts; TXT2MTXT joins single-line texts into one note. JUMP draws half-circles where wires cross.', action: 'cad', actionLabel: 'Open Design CAD' },
+      { title: 'Design CAD: Switch control lines (SWLINK)', text: 'Pick a switch and the lights it controls: SWLINK draws a dashed line from the switch to each light. It follows when they move and shows red on screen when one is erased.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.398', date: '2026-12-06',
+    items: [
+      { title: 'Design CAD: Mask and the Markup panel', text: 'Annotate → Markup has Mask (MASK or WIPEOUT): two corners, or P and its points, cover what is under it in the paper colour, to keep tags readable over trays and the underlay. Its outline shows only when picked; it prints white and saves to DXF and DWG as a solid hatch on LV-MASK. Revision cloud sits beside it, with North arrow.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.395', date: '2026-12-06',
+    items: [
+      { title: 'Missing cable lengths flagged', text: 'A negative or blank cable length no longer gives a voltage drop, fault level or earth loop figure; the circuit fails its checks until a length is entered.' }
+    ]
+  },
+  {
+    version: '2.394', date: '2026-12-06',
+    items: [
+      { title: 'The busway in the voltage drop and fault calculations', text: 'A board on a busbar riser tap-off is now fed through the busway up to its floor and then its own cable, so projects with busbar risers get new voltage drop, fault level and earth fault loop figures. The tap-off breaker is checked against the fault at its tap-off.' }
     ]
   },
   {
