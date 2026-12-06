@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { Project } from '../types';
 import { boardSummary, boardsInSupplyOrder, systemSummary } from '../calc/summary';
+import { boardVoltageV } from '../calc/boardVoltage';
 import type { Annotations } from '../diagram/annotations';
 import { fmtFixed as fmt, txt } from '../util/format';
 
@@ -93,7 +94,7 @@ export default function SystemSummaryCards({
               return (
               <tr key={s.board.id} className={selectedBoardId === s.board.id ? 'sel' : ''} onClick={() => onSelectBoard(s.board.id)}>
                 <td style={{ paddingLeft: 10 + s.depth * 14 }}>{s.board.id}</td>
-                <td>{txt.volts((project.voltageV * voltagePct) / 100)}</td>
+                <td>{txt.volts((boardVoltageV(project, s.board.id) * voltagePct) / 100)}</td>
                 <td className={a?.voltageStatus ?? ''}>{txt.pct(voltagePct)}%</td>
                 <td>{txt.fault(a?.faultKA ?? s.faultKA)}</td>
                 <td>{txt.current(s.currentA)}</td>

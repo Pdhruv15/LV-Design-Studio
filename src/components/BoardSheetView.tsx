@@ -192,7 +192,7 @@ export default function BoardSheetView({ project, board, results, selected, onSe
                   <td>{f.cores}C × {f.cableCsaMm2} mm²</td>
                   <td className="num">{f.lengthM}</td>
                   {PH.map((p) => <td key={p} className="num">{k[p] > 0.005 ? txt.power(k[p]) : '—'}</td>)}
-                  <td className="num">{txt.current(r.ib)}</td>
+                  <td className="num">{txt.current(r.breakerIb ?? r.ib)}</td>
                   <td className="num">{txt.pct(r.vdTotalPct)}</td>
                   <td className={r.status}>{r.status === 'bad' ? 'fail' : r.status === 'warn' ? 'check' : 'ok'}</td>
                 </tr>

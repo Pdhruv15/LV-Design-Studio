@@ -1,4 +1,5 @@
 import { evaluateFeeder, type Status } from '../calc/electrical';
+import { boardVoltageV } from '../calc/boardVoltage';
 import { boardLocation } from '../model/levels';
 import { breakerTypeOf, cpcOf } from '../calc/earthing';
 import { boardPhaseKw, circuitCategory, circuitRef, circuitWatts, elcbGroups, type ElcbGroup, hasNoRcd, imbalancePct, loadItemsText, minWireMm2, pointColumns, rcbosOf, type Rcbo, scheduleCircuits, wattUnitText } from '../calc/loadSchedule';
@@ -137,7 +138,7 @@ export function scheduleTable(project: Project, boardId: string): SheetTable {
     [...blank(6), `MAXIMUM DEMAND (W)${others.length ? `, incl. ${others.length} other way(s)` : ''}`, ...columns.map(() => ''), kw(phaseW.R), kw(phaseW.Y), kw(phaseW.B), `${kw(phaseW.R + phaseW.Y + phaseW.B)} W · imbalance ${imbalance.toFixed(0)} %`]
   ];
   return {
-    title: `LOAD DISTRIBUTION SCHEDULE — ${board.id} (3-phase, ${project.voltageV} V)`,
+    title: `LOAD DISTRIBUTION SCHEDULE — ${board.id} (3-phase, ${boardVoltageV(project, board.id)} V)`,
     lines: [
       `DB: ${board.id} — ${board.name} · FED FROM: ${board.upstreamId ?? '—'} · INCOMER: ${incomerLabel(board, incomer) || '—'} · LOCATION: ${boardLocation(project, board)}`,
       incomerCableText(project, incomer),
@@ -210,7 +211,7 @@ export function buildLoadScheduleHtml(project: Project, boardId: string): string
   <div class="hdr">
     <div><p>PROJECT: VILLA / BUILDING: <b>${esc(project.name)}</b></p><p>DB No.: <b>${esc(board.id)}</b> — ${esc(board.name)}</p>
       <p>FED FROM: MDB / SMDB: <b>${esc(board.upstreamId ?? '—')}</b> / METER ENCLOSURE</p></div>
-    <div class="c"><h1>LOAD DISTRIBUTION SCHEDULE</h1><p>( 3 - Phase, ${project.voltageV} V )</p></div>
+    <div class="c"><h1>LOAD DISTRIBUTION SCHEDULE</h1><p>( 3 - Phase, ${boardVoltageV(project, board.id)} V )</p></div>
     <div class="r"><p>LOCATION OF DB: <b>${esc(boardLocation(project, board))}</b></p></div>
   </div>
   <table>

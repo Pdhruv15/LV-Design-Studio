@@ -79,7 +79,7 @@ export function buildResults(data: CalcData, scope: Scope): Results {
 
   // ---- Cable summary (feeders and incomers; final circuits are on the DB schedules)
   const cables: Table = { title: 'Cable summary', headers: ['From', 'To', 'Load (kW)', 'Current (A)', 'Cable', 'Protective device', 'Voltage drop (%)', 'Status'],
-    rows: circuits.map((r) => [r.feeder.boardId, r.feeder.feedsBoardId ?? r.feeder.name, r.feeder.feedsBoardId ? '—' : fig.power(r.feeder.loadKw * r.feeder.demandFactor), fig.current(r.ib), cableSizeText(r.feeder),
+    rows: circuits.map((r) => [r.feeder.boardId, r.feeder.feedsBoardId ?? r.feeder.name, r.feeder.feedsBoardId ? '—' : fig.power(r.feeder.loadKw * r.feeder.demandFactor), fig.current(r.breakerIb ?? r.ib), cableSizeText(r.feeder),
       `${r.feeder.breakerRatingA} A ${breakerTypeOf(r.feeder)}`, fig.pct(r.vdTotalPct), C(icuOnly(r, [r.protectionStatus, r.ampacityStatus, r.vdStatus]))]) };
 
   // ---- Compliance summary: the governing (least margin) item of each check

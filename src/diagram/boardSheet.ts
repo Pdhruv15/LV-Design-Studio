@@ -5,6 +5,7 @@ import { levelKaText, runsOf } from '../calc/electrical';
 import { circuitRef } from '../calc/loadSchedule';
 import { phaseBalance, PHASE_UNBALANCE_CHECK_PCT } from '../calc/phaseBalance';
 import { boardRatedA, boardSummary } from '../calc/summary';
+import { boardVoltageV } from '../calc/boardVoltage';
 import { busbarIcwCheck } from '../calc/busbarIcw';
 import { panelSummary } from '../docs/mdSheet';
 import { boardLocation } from '../model/levels';
@@ -127,7 +128,7 @@ export function boardSheetSvg(project: Project, board: Board, results: FeederRes
     supplyRight = rx + Math.max(...rows.map((t, i) => textWidth(t, 11, !i)));
   } else if (!board.upstreamId) {
     out.push(ln(cx, 0, cx, 18), `<circle cx="${cx}" cy="30" r="12" fill="none" stroke="#000" stroke-width="1.2"/><circle cx="${cx}" cy="44" r="12" fill="none" stroke="#000" stroke-width="1.2"/>`);
-    out.push(tx(cx + 22, 30, `TRANSFORMER ${board.sourceKva ?? '—'} kVA`, { bold: true }), tx(cx + 22, 44, `11/${(project.voltageV / 1000).toFixed(3)} kV · Z ${board.sourceImpedancePct ?? '—'} %`));
+    out.push(tx(cx + 22, 30, `TRANSFORMER ${board.sourceKva ?? '—'} kVA`, { bold: true }), tx(cx + 22, 44, `11/${(boardVoltageV(project, board.id) / 1000).toFixed(3)} kV · Z ${board.sourceImpedancePct ?? '—'} %`));
     out.push(ln(cx, 56, cx, 90));
   } else {
     // The board above as its symbol (the line alone when it is not in the project).
@@ -260,7 +261,7 @@ export function boardSheetSvg(project: Project, board: Board, results: FeederRes
     const k = feederPhaseKw(project, f);
     tot.R += k.R; tot.Y += k.Y; tot.B += k.B;
     cell(i + 1, [circuitRef(f) ?? f.id, cut(f.feedsBoardId ? `${f.room || f.name || ''} → ${f.feedsBoardId}`.trim() : f.room || f.name || '—', 30), deviceText(f), cut(cableText(project, f), 25), String(f.lengthM),
-      kw(k.R), kw(k.Y), kw(k.B), r ? fmtFixed(r.ib, 1) : '', r ? fmtFixed(r.vdTotalPct, 2) : '', statusText(r)]);
+      kw(k.R), kw(k.Y), kw(k.B), r ? fmtFixed((r.breakerIb ?? r.ib), 1) : '', r ? fmtFixed(r.vdTotalPct, 2) : '', statusText(r)]);
   });
   cell(lines - 1, ['', 'TOTAL', '', '', '', kw(tot.R), kw(tot.Y), kw(tot.B), '', '', ''], true);
   let cx0 = tx0;

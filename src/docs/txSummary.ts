@@ -3,6 +3,7 @@ import { boardLocation } from '../model/levels';
 import { supplyAuthorityOf } from '../model/designReference';
 import { STANDARD_ICU_KA } from '../calc/sizing';
 import { boardsInSupplyOrder } from '../calc/summary';
+import { boardVoltageV } from '../calc/boardVoltage';
 import { subtree } from '../calc/pfc';
 import type { PhaseKw } from '../calc/loadSchedule';
 import type { Board, Feeder, MeterType, Project } from '../types';
@@ -64,7 +65,7 @@ const ctText = (cts: Record<string, number>) =>
 export function breakerSetting(project: Project, b: Board, ratingA?: number): number | undefined {
   if (b.supply?.irSetting) return b.supply.irSetting;
   if (!b.sourceKva || !ratingA) return undefined;
-  const flc = (b.sourceKva * 1000) / (SQRT3 * project.voltageV);
+  const flc = (b.sourceKva * 1000) / (SQRT3 * boardVoltageV(project, b.id));
   const s = Math.ceil((flc / ratingA) / 0.05 - 1e-9) * 0.05;
   return s < 1 ? Math.max(0.4, +s.toFixed(2)) : undefined;
 }
@@ -78,7 +79,7 @@ export function buildTxSummary(project: Project): TxSummary {
     const ratingA = b.supply?.ratingA ?? b.ratedCurrentA;
     const device = b.supply?.device === 'MCCB' || (!b.supply?.device && (ratingA ?? 0) < 800) ? 'MCCB' : 'ACB';
     const setting = breakerSetting(project, b, ratingA);
-    const fault = faultCurrentKA(impedanceToBoard(project, b.id), project.voltageV);
+    const fault = faultCurrentKA(impedanceToBoard(project, b.id), boardVoltageV(project, b.id));
     const faultKa = b.supply?.faultKa ?? (Number.isFinite(fault) && b.sourceKva ? STANDARD_ICU_KA.find((k) => k >= fault - 1e-6) : undefined);
     const manual = !project.feeders.some((f) => f.boardId === b.id);
     const phases = manual ? { ...ZERO, ...b.summaryLoad } : connectedPhaseKw(project, b.id);

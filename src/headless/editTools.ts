@@ -247,7 +247,7 @@ export const EDIT_TOOLS: Tool[] = [
       const res = evaluateFeeder(next, f);
       return {
         next, summary: `Add ${id} "${f.name}" on ${b.id}: ${f.loadKw} kW, ${f.breakerRatingA} A ${f.breakerType ?? ''}, ${runsOf(f) > 1 ? `${runsOf(f)} × ` : ''}${f.cores}C × ${f.cableCsaMm2} mm², ${f.lengthM} m`,
-        details: { circuit: id, ibA: r(res.ib, 1), breakerA: f.breakerRatingA, icuKA: f.breakerIcuKa, cableMm2: f.cableCsaMm2, runs: runsOf(f), izA: r(res.ampacity, 1), vdTotalPct: r(res.vdTotalPct), status: res.status },
+        details: { circuit: id, ibA: r((res.breakerIb ?? res.ib), 1), breakerA: f.breakerRatingA, icuKA: f.breakerIcuKa, cableMm2: f.cableCsaMm2, runs: runsOf(f), izA: r(res.ampacity, 1), vdTotalPct: r(res.vdTotalPct), status: res.status },
         warnings: rec.note ? [rec.note] : undefined
       };
     })

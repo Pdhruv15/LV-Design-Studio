@@ -80,7 +80,7 @@ export default function ResultsTable({
             <td className="num">{txt.power(f.loadKw)}{f.generation ? ' (PV)' : ''}</td>
             <td className="num">{f.demandFactor.toFixed(2)}</td>
             <td className="num">{txt.power(f.loadKw * f.demandFactor)}</td>
-            <td className="num">{txt.current(r.ib)}</td>
+            <td className="num">{txt.current(r.breakerIb ?? r.ib)}</td>
             {bar(`${txt.loading(r.loadingPct)}%`, r.loadingPct, 100, r.loadingPct > 100 ? 'bad' : r.loadingPct > 85 ? 'warn' : 'ok')}
             {statusCell(r.loadingPct > 100 ? 'bad' : r.loadingPct > 85 ? 'warn' : 'ok')}
           </>
@@ -100,7 +100,7 @@ export default function ResultsTable({
         return (
           <>
             <td>{f.id}</td>
-            <td className="num">{txt.current(r.ib)}</td>
+            <td className="num">{txt.current(r.breakerIb ?? r.ib)}</td>
             <td className="num">{f.breakerRatingA}</td>
             <td className="num">{izText(r.ampacity)}</td>
             <td>{protectionNote(r)}</td>

@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.380', date: '2026-12-06',
+    items: [
+      { title: 'Each board\'s voltage shown everywhere', text: 'The single line diagram, sheets, reports and exports now use each board\'s own voltage, and show the breaker current on its own side of an in-line transformer.' }
+    ]
+  },
+  {
     version: '2.379', date: '2026-12-06',
     items: [
       { title: 'BCF issues with BIM teams', text: 'Review comments go out as a BCF 2.1 file for BIM coordination tools, and BCF files coming back add new topics as review comments and replies to the history of the comment they answer. A BCF status never closes a comment; the reviewer does. From the headless tools for now.' }

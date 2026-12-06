@@ -8,6 +8,7 @@ import { loadSymbolOf, SwitchSym, switchKindOf, type SwitchKind } from '../diagr
 import { boardSymbolOf } from '../diagram/panelBox';
 import { Sym, SYM_SCALE } from '../diagram/symbolLibrary';
 import { isMotor } from '../calc/motor';
+import { boardVoltageV } from '../calc/boardVoltage';
 import { panelSummary } from '../docs/mdSheet';
 import { loadTypeOf } from '../calc/summary';
 import type { FeederResult } from '../calc/electrical';
@@ -104,7 +105,8 @@ export default function SingleLineDiagram({
   const busX1 = Math.min(cx - 60, (xs[0] ?? cx) - 60);
   const busX2 = Math.max(cx + 60, (xs[n - 1] ?? cx) + 60);
   const isMain = !board.upstreamId;
-  const sp = isMain ? supplyPoint({ voltageV: project?.voltageV ?? voltageV }, board, false) : undefined;
+  const boardV = project ? boardVoltageV(project, board.id) : voltageV; // the board's own voltage, else the project's
+  const sp = isMain ? supplyPoint({ voltageV: boardV }, board, false) : undefined;
   const dev = incomerDeviceOf(board);
   const incKind: SwitchKind = dev === 'ISOL' ? 'isolator' : dev === 'ACB' ? 'acb' : dev === 'MCCB-NA' ? 'nonauto' : 'breaker';
 
@@ -267,7 +269,7 @@ export default function SingleLineDiagram({
                 TX · {board.sourceKva ?? '—'} kVA
               </text>
               <text className="m" x={cx + 22} y="46">
-                11/{(voltageV / 1000).toFixed(3)} kV · Z {board.sourceImpedancePct ?? '—'}%
+                11/{(boardV / 1000).toFixed(3)} kV · Z {board.sourceImpedancePct ?? '—'}%
               </text>
             </>
           )}
@@ -301,7 +303,7 @@ export default function SingleLineDiagram({
         </g>
       )}
       <text className="b" x={cx - 16} y="106" textAnchor="end" style={{ fill: 'var(--bus)' }} data-menu="bus">
-        {board.id} · {voltageV} V{board.ratedCurrentA ? ` · ${board.ratedCurrentA} A` : ''} busbar
+        {board.id} · {boardV} V{board.ratedCurrentA ? ` · ${board.ratedCurrentA} A` : ''} busbar
       </text>
       {onDropItem && hover === busKey && <line className="bus-glow" x1={busX1} y1="118" x2={busX2} y2="118" />}
       <line data-dxf-layer="BUSBAR" data-menu="bus" x1={busX1} y1="118" x2={busX2} y2="118" style={{ stroke: 'var(--bus)', strokeWidth: 4, strokeLinecap: 'round' }} />
