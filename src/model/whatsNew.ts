@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.397', date: '2026-12-06',
+    items: [
+      { title: 'Design CAD: Centre lines panel', text: 'Annotate has a Centre lines panel. Centre mark (CENTERMARK, CM): click a circle or arc for a horizontal and a vertical centre line through its centre. Centre line (CENTERLINE): click two lines for a centre line midway between them. Both are lines in the Center linetype on LV-ANNO, 3 mm on paper past what they mark; they work on the drawing opened too.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
     version: '2.394', date: '2026-12-06',
     items: [
       { title: 'Design CAD: Mask and the Markup panel', text: 'Annotate → Markup has Mask (MASK or WIPEOUT): two corners, or P and its points, cover what is under it in the paper colour, to keep tags readable over trays and the underlay. Its outline shows only when picked; it prints white and saves to DXF and DWG as a solid hatch on LV-MASK. Revision cloud sits beside it, with North arrow.', action: 'cad', actionLabel: 'Open Design CAD' }

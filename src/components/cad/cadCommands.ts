@@ -143,6 +143,8 @@ export const CAD_COMMANDS: readonly CadCommand[] = [
   { aliases: ['EL', 'ELLIPSE'], desc: 'Ellipse', tool: 'ellipse' },
   { aliases: ['REVCLOUD', 'RC'], desc: 'Revision cloud', tool: 'revcloud' },
   { aliases: ['MASK', 'WIPEOUT'], desc: 'Mask: a paper-colour area over what is under it (two corners, or P and its points)', tool: 'wipeout' },
+  { aliases: ['CENTERMARK', 'CM'], desc: 'Centre mark: click a circle or arc; two centre lines through its centre', tool: 'centermark' },
+  { aliases: ['CENTERLINE'], desc: 'Centre line: click two lines; a centre line midway between them', tool: 'centerline' },
   { aliases: ['T', 'DT', 'TEXT'], desc: 'Text', tool: 'text' },
   { aliases: ['MT', 'MTEXT'], desc: 'Notes: a paragraph text in a box, its lines wrapped to the width', tool: 'mtext' },
   { aliases: ['MLD', 'MLEADER'], desc: 'Multileader: arrowhead, landing, then the words (several leaders, one note)', tool: 'mleader' },

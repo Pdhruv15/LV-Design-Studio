@@ -142,12 +142,15 @@ describe('Ribbon', () => {
   });
 
   it('puts the Tags panel right after Leaders, Markup after it, in an order saved before Tags (v2.385)', () => {
-    expect(normaliseCadPanelOrder().slice(-4)).toEqual(['dimensions', 'leaders', 'tags', 'drawn-markup']);
-    expect(CAPTIONS.cad.slice(-4)).toEqual(['Dimensions', 'Leaders', 'Tags', 'Markup']);
+    expect(normaliseCadPanelOrder().slice(-5)).toEqual(['dimensions', 'centre-lines', 'leaders', 'tags', 'drawn-markup']);
+    expect(CAPTIONS.cad.slice(-5)).toEqual(['Dimensions', 'Centre lines', 'Leaders', 'Tags', 'Markup']);
     const before = normaliseCadPanelOrder().filter((id) => id !== 'tags'), moved = ['drawn-markup', 'leaders', ...before.filter((id) => id !== 'drawn-markup' && id !== 'leaders')];
     const next = normaliseCadPanelOrder(moved);
     expect(next.slice(0, 3)).toEqual(['drawn-markup', 'leaders', 'tags']);
     expect(next).toHaveLength(CAPTIONS.cad.length);
+    // Centre lines (v2.397): right after Dimensions in an order saved before it.
+    const noCentre = normaliseCadPanelOrder(['leaders', 'dimensions'].concat(normaliseCadPanelOrder().filter((id) => id !== 'centre-lines' && id !== 'leaders' && id !== 'dimensions')));
+    expect(noCentre.slice(0, 3)).toEqual(['leaders', 'dimensions', 'centre-lines']);
   });
 
   it('names the main tools under their icons and, on Drafting, the small ones beside theirs; Show labels names them all', () => {
