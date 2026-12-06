@@ -57,7 +57,7 @@ Three-phase maximum fault current, scenario A, in kA:
 - **Board study.** This is the saved project, with the results as in the short circuit report and the fault point table.
 - **Sketch solver.** This is the network solver merged in PR 830, which has no screen yet. In it the network is drawn in full: G1, TU1, C1, T1 and the cables, with W0 left out.
 - **Within ±0.5 %.** Only the cable impedances C2 to C5, T1's X, the peak factors at F4A–F4D, and the load currents of SDB-B, SDB-C, SDB-D and OUT-A1.
-- **Device checks.** Breaking capacity and the trip check pass for Q2 to Q5 in both. Since v2.384 Q1's breaking and making capacity and its sensitivity are checked from the incomer breaker settings of LVB-01, the making capacity of Q2 to Q4D is checked, and the trip check carries the 1.2 margin (items 9, 10 and 11 done). Q5 has no Icm in the sample.
+- **Device checks.** Breaking capacity and the trip check pass for Q2 to Q5 in both. Since v2.389 Q1's breaking and making capacity and its sensitivity are checked from the incomer breaker settings of LVB-01, the making capacity of Q2 to Q4D is checked, and the trip check carries the 1.2 margin (items 9, 10 and 11 done). Q5 has no Icm in the sample.
 - **SDB-A.** Q4A fails Ib ≤ In: 55.07 A against 50 A, where the hand calculation gives 45.71 A, OK.
 - **MP-01.** Maximum demand is 85.05 kW, OK. But the cable and breaker current is 164.23 A against 139.48 A, still within Q3 (200 A).
 
@@ -98,9 +98,9 @@ Each cause is marked as method, missing element, or units/input.
      - The earth-fault loop, phase to protective conductor, at minimum. It uses a factor of 1.2, Ze from the maximum source level, and CPC sizes from the app's default rule, because the sample gives none.
      - The line-to-neutral current at the end of C5, without the upstream neutral: 0.57 kA against 0.53.
 8. **Protection.**
-   - Sensitivity: since v2.384 the app checks the minimum fault current ≥ 1.2 × the breaker trip current (Project settings, "Trip sensitivity margin"; item 11 done), using the earth-fault loop at the far end of each cable. For Q5 the trip current is 5 × IΔn (0.15 A), not the 100 A pick-up.
-   - Q1 is an ACB with Icu, Icm, Isd, tsd and Ii settings on LVB-01 (item 10 done, v2.384).
-   - Icm ≥ ip is checked for every device with an Icm (item 9 done, v2.384).
+   - Sensitivity: since v2.389 the app checks the minimum fault current ≥ 1.2 × the breaker trip current (Project settings, "Trip sensitivity margin"; item 11 done), using the earth-fault loop at the far end of each cable. For Q5 the trip current is 5 × IΔn (0.15 A), not the 100 A pick-up.
+   - Q1 is an ACB with Icu, Icm, Isd, tsd and Ii settings on LVB-01 (item 10 done, v2.389).
+   - Icm ≥ ip is checked for every device with an Icm (item 9 done, v2.389).
 9. **Cable adiabatic check: method.**
    - The app checks the protective conductor against the minimum earth-fault current at a fixed 0.1 s.
    - The hand calculation checks the phase conductor against the maximum current at 0.01 s, then the let-through I²t.
