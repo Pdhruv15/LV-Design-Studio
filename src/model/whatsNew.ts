@@ -18,9 +18,15 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.411', date: '2026-12-06',
+    version: '2.413', date: '2026-12-06',
     items: [
       { title: 'Equipment library in the right-hand panel', text: 'On the SLD the equipment library is now the Equipment tab beside Properties, full width with category tabs, search and favourites. Click the empty drawing and it shows the library; pick a board or a circuit and it shows its properties. The thin strip is gone, so the drawing is wider (it comes back if you hide the panel, and in the SLD window).' }
+    ]
+  },
+  {
+    version: '2.412', date: '2026-12-06',
+    items: [
+      { title: 'More calculation checks', text: 'More regression tests now check protection curves, transformer checks, motor starting, busbar factors, power factor correction and transformers in parallel against hand calculations.' }
     ]
   },
   {
