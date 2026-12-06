@@ -18,9 +18,21 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.371', date: '2026-12-06',
+    version: '2.374', date: '2026-12-06',
     items: [
       { title: 'BCF issues with BIM teams', text: 'Review comments go out as a BCF 2.1 file for BIM coordination tools, and BCF files coming back add new topics as review comments and replies to the history of the comment they answer. A BCF status never closes a comment; the reviewer does. From the headless tools for now.' }
+    ]
+  },
+  {
+    version: '2.369', date: '2026-12-06',
+    items: [
+      { title: 'Breaker before an in-line transformer', text: 'The breaker on the board above an in-line transformer is now checked against the current on its own side of the transformer, not the cable current behind it.' }
+    ]
+  },
+  {
+    version: '2.372', date: '2026-12-06',
+    items: [
+      { title: 'DXF equipment tags written up', text: 'contracts/lvds-dxf-tags.md describes the LVDS tags in DXF and DWG files (board, circuit, cable route, tray, board position), so other CAD and BIM programs can read them or write cable routes the app measures.' }
     ]
   },
   {
