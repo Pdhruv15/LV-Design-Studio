@@ -14,11 +14,12 @@ function store(key: string, v: unknown) {
 /** The design view's right-hand inspector: drag its left edge to widen it
  * (double-click for the default width), or hide it to give the drawing the
  * room; a thin rail brings it back. Both are this viewer's preferences. */
-export default function InspectorPanel({ label, children, showRequest }: { label: string; children: ReactNode; /** A new number brings the panel back when it is hidden (the SLD menu's Properties). */ showRequest?: number }) {
+export default function InspectorPanel({ label, children, showRequest, onHidden }: { label: string; children: ReactNode; /** A new number brings the panel back when it is hidden (the SLD menu's Properties). */ showRequest?: number; /** Told when the panel is hidden or shown, and once at the start. */ onHidden?: (hidden: boolean) => void }) {
   const [hidden, setHidden] = useState(() => stored('inspector.hidden', false));
   const [width, setWidth] = useState(() => Math.max(MIN_W, Math.min(MAX_W, stored('inspector.width', INSPECTOR_W))));
   const hide = (v: boolean) => { setHidden(v); store('inspector.hidden', v); };
   useEffect(() => { if (showRequest) { setHidden(false); store('inspector.hidden', false); } }, [showRequest]);
+  useEffect(() => { onHidden?.(hidden); }, [hidden, onHidden]);
 
   if (hidden) {
     return (

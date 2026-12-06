@@ -618,6 +618,9 @@ export default function App() {
   useEffect(() => { if (view === 'projects') closeSldWin(); }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
   const [sheetsMenu, setSheetsMenu] = useState(false); // the Sheets menu after the diagram tabs (⌘5)
   const [panel, setPanel] = useState<'feeder' | 'board'>('board');
+  /** The right-hand panel on the SLD: the selection's properties, or the equipment library when nothing is picked. */
+  const [inspTab, setInspTab] = useState<'properties' | 'equipment'>('properties');
+  const [inspHidden, setInspHidden] = useState(false);
 
   // Network studies run on demand (Run calculations / F5): results come from
   // the last run, and a study shows as out of date once one of its own
@@ -852,11 +855,13 @@ export default function App() {
     setSelected(id);
     setActiveBoardId(f.boardId);
     setPanel('feeder');
+    setInspTab('properties');
   }
 
   function selectBoard(id: string) {
     setActiveBoardId(id);
     setPanel('board');
+    setInspTab('properties');
   }
 
   /** Design CAD's right-click menus: a board's load schedule, the SLD at a circuit or board, the board's own diagram,
@@ -1629,8 +1634,9 @@ export default function App() {
   const home = view === 'projects';
   // The panel tree where clicking a board does something; not on Projects, Overview, Help or settings pages.
   const boardAcceptsFor = (mode: DiagramMode, b: Board | undefined) => (b && mode === 'board' ? (item: PaletteItem) => boardTakes(project, item, b.id) : undefined);
-  const equipment = (accepts?: (item: PaletteItem) => boolean) => (
-    <EquipmentPalette shortCircuit={isShortCircuit(project)} accepts={accepts} onHint={setStatus} library={libraryEntries(db.loads)} presets={userPresets} qty={dropQty} onQty={setDropQty}
+  const equipmentDocked = (accepts?: (item: PaletteItem) => boolean) => equipment(accepts, true);
+  const equipment = (accepts?: (item: PaletteItem) => boolean, docked = false) => (
+    <EquipmentPalette docked={docked} shortCircuit={isShortCircuit(project)} accepts={accepts} onHint={setStatus} library={libraryEntries(db.loads)} presets={userPresets} qty={dropQty} onQty={setDropQty}
                     onDeletePreset={(id) => savePresets(userPresets.filter((p) => p.id !== id), 'Deleted the preset')}
                     onEditPreset={openPresetEditor} onExportPresets={exportPresets} onImportPresets={importPresets}
                     components={componentPresets}
@@ -1777,10 +1783,13 @@ export default function App() {
       )}
     </div>
   );
-  const sldBody = (mode: DiagramMode, board: Board) => (
+  // The equipment library is the Equipment tab of the right-hand panel; the SLD in its own window, or with that panel hidden, keeps the strip.
+  const libInPanel = (mode: DiagramMode) => mode === 'system' || mode === 'board';
+  const showLib = inspTab === 'equipment' && libInPanel(diagramMode);
+  const sldBody = (mode: DiagramMode, board: Board, inWindow = false) => (
     mode === 'system' || mode === 'board' ? (
       <div className={`sld-edit${mode === 'system' && sldFull ? ' full' : ''}${mode === 'board' ? ' board-edit' : ''}`}>
-      {equipment(boardAcceptsFor(mode, board))}
+      {(inWindow || inspHidden) && equipment(boardAcceptsFor(mode, board))}
       {mode === 'board' ? (
       <BoardSheetView project={project} board={board} results={allResults} selected={panel === 'feeder' ? selected : null} onSelect={selectFeeder} onBoard={selectBoard} onOpenEarthing={() => setDiagramMode('earthing')}
         onChange={(p) => setProject(p, { step: true })} onStatus={setStatus}
@@ -1800,6 +1809,7 @@ export default function App() {
         selectedBoardId={panel === 'board' ? board.id : null}
         onSelectFeeder={selectFeeder}
         onSelectBoard={selectBoard}
+        onSelectNone={() => setInspTab('equipment')}
         tool={tool}
         annotations={genAnnotations ?? annotations}
         layers={sldLayers}
@@ -1935,7 +1945,7 @@ export default function App() {
                   <SldTabs inWindow mode={sldWin.mode} onMode={() => {}} boardId={board.id} mod={MOD} out={sldWin.mode} onDetach={detachSld} onDock={putSldBack} onDragBack={(at) => { if (overElement(window, window.document.querySelector('.sld-tabs'), at)) putSldBack(); }} />
                   {sldBar(sldWin.mode, board)}
                 </div>
-                {sldBody(sldWin.mode, board)}
+                {sldBody(sldWin.mode, board, true)}
               </section>
             </ErrorBoundary>
           </main>
@@ -2068,8 +2078,14 @@ export default function App() {
             </ErrorBoundary>
             </main>
 
-            <InspectorPanel label={panel === 'board' ? 'Board properties' : 'Circuit results'} showRequest={inspectorShown}>
-              {panel === 'board' ? (
+            <InspectorPanel label={showLib ? 'Equipment library' : panel === 'board' ? 'Board properties' : 'Circuit results'} showRequest={inspectorShown} onHidden={setInspHidden}>
+              {libInPanel(diagramMode) && (
+                <div className="seg insp-tabs" role="tablist" aria-label="Properties or equipment">
+                  <button type="button" role="tab" aria-selected={!showLib} className={showLib ? '' : 'on'} onClick={() => setInspTab('properties')}>Properties</button>
+                  <button type="button" role="tab" aria-selected={showLib} className={showLib ? 'on' : ''} onClick={() => setInspTab('equipment')}>Equipment</button>
+                </div>
+              )}
+              {showLib ? equipmentDocked(boardAcceptsFor(diagramMode, board)) : panel === 'board' ? (
                 <BoardPanel project={calcProject.boards.some((b) => b.id === board.id) ? calcProject : project} board={board} results={allResults} onChange={updateBoard} onSelectFeeder={selectFeeder} tab={boardTab} onTab={setBoardTab} onEnclosure={() => setView('enclosure')} main={mainOfSelected()} />
               ) : (
                 <>
