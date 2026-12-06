@@ -375,6 +375,7 @@ export default function SystemDiagram({
   selectedBoardId,
   onSelectFeeder,
   onSelectBoard,
+  onSelectNone,
   tool = 'select',
   annotations,
   layers,
@@ -428,6 +429,8 @@ export default function SystemDiagram({
   selectedBoardId: string | null;
   onSelectFeeder: (id: string) => void;
   onSelectBoard: (id: string) => void;
+  /** A plain click on the empty drawing: nothing is picked (the right-hand panel shows the equipment library). */
+  onSelectNone?: () => void;
   /** 'pan': dragging and clicking never select anything. */
   tool?: 'select' | 'pan';
   annotations?: Annotations;
@@ -1406,7 +1409,11 @@ export default function SystemDiagram({
         onAuxClick={(e) => { if (isFitClick(e)) setVb(full); }}
         onPointerLeave={(e) => { onPointerUp(e); if (armed) { setHover(null); setInsertAt(null); } if (moveTool) { setMoveAt(null); setHover(null); } }}
         onClickCapture={(e) => (moveTool ? clickMove(e) : placeArmed(e))}
-        onClick={(e) => { if (!e.shiftKey && !winDone.current && !drag.current?.moved && picked.length) setPicked([]); }}
+        onClick={(e) => {
+          if (e.shiftKey || winDone.current || drag.current?.moved) return;
+          if (picked.length) setPicked([]);
+          if (onSelectNone && !armed && !moveTool && tool !== 'pan' && !(e.target as Element).closest('g.fd, g.bd, g.tx, g.tie, g.spare-way, g.icon, g.sheet-outline, [data-lv-id]')) onSelectNone();
+        }}
         {...dnd({ type: 'canvas' }, 'canvas')}
         onDragLeave={(e) => { if (!svgRef.current?.contains(e.relatedTarget as Node)) { setHover(null); setInsertAt(null); } }}
       >
