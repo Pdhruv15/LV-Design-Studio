@@ -262,6 +262,8 @@ export interface Feeder {
   cores: 2 | 3 | 4;
   breakerRatingA: number;
   breakerIcuKa: number; // breaking capacity
+  /** Making capacity Icm (kA peak), IEC 60947-2; checked against the peak current ip at the breaker when typed. */
+  breakerIcmKa?: number;
   generation?: boolean; // true for PV / generator feeders
   /** Already installed (an extension / retrofit): its breaker and cable are checked against the new load,
    * drawn dashed and tagged EXISTING, and left out of the BOQ. Under a board with a recorded maximum
@@ -270,6 +272,11 @@ export interface Feeder {
   loadType?: LoadType; // drives the diagram icon; defaults to 'general' ('pv' when generation)
   breakerType?: BreakerType; // default: MCB type C up to 63 A, MCCB above
   breakerImMultiple?: number; // MCCB/ACB instantaneous setting as a multiple of In (default 10)
+  /** Device clearing time (s) at the maximum fault, from the device data: the time of the phase conductor adiabatic check, and of
+   * the CPC check when the device trips instantaneously (blank: no phase check, the CPC at 0.1 s). */
+  breakerClearingS?: number;
+  /** Let-through energy I²t (A²s) at the maximum fault, from the device data: the phase conductor passes when k²S² ≥ I²t. */
+  breakerI2tA2s?: number;
   cpcMm2?: number; // protective (earth) conductor size; default per IEC 60364-5-54 Table 54.2
   /** IEC 60364-5-52 reference installation method; blank = E (free air / on a tray). */
   installMethod?: import('./calc/cableTable').InstallMethod;
@@ -495,6 +502,9 @@ export interface Board {
    * setting and protection relays (earth leakage, earth fault, under / over voltage). */
   /** Incomer switching device drawn above the board name box: auto breaker, non-auto breaker (isolating; the default), isolator or ACB. */
   incomerDevice?: IncomerDevice;
+  /** Incomer breaker data (automatic breaker or ACB): breaking and making capacity and the short-time / instantaneous
+   * settings, as multiples of Ir (In × the Ir setting). Ii 'off': no instantaneous release. Blank: no check. */
+  incomerBreaker?: { icuKa?: number; icmKa?: number; isdMultiple?: number; tsdS?: number; iiMultiple?: number | 'off' };
   protection?: { ctRatio?: string; irSetting?: number; relays?: RelayType[]; apfc?: boolean };
   /** Ammeter and voltmeter with selector switches and R-Y-B indicating lamps (default: on for main boards). */
   instruments?: boolean;
@@ -631,13 +641,16 @@ export interface SketchItem {
   tag?: string;
   prompt?: string;
   att?: { invisible?: true; constant?: true; verify?: true; preset?: true; lock?: true; mlines?: true };
-  /** A text's frame (a circle, box or hexagon round it) and mask (paper-colour fill under it) (src/model/cadText.ts). */
+  /** A text's frame (a circle, box or hexagon round it) and mask (paper-colour fill under it) (src/model/cadText.ts). A
+   * closed polyline with `mask` is a Mask (MASK, WIPEOUT): filled with the paper colour over what is under it. */
   frame?: import('./model/cadText').TextFrame;
   mask?: boolean;
   /** A keynote: its number on the bubble, or on a line of the legend (n 0: the legend's title). */
   kn?: { n: number; legend?: true };
   /** A device tag (DTAG): the placed device the text follows (its key: `lv:`, `board:`, `acc:` or an ELV device's) and what it shows (src/model/cadDeviceTags.ts). */
   dtag?: { key: string; show: DtagShow };
+  /** A switch control line (SWLINK): the switch (a device's key) and the lights it controls, in the order the dashed path visits them; the path follows them when they move (src/model/cadCleanup.ts). */
+  swlink?: { sw: string; lights: string[] };
   /** A cable tray run (a polyline along its centreline): its width, what it carries, and the tray route it is on, once
    * assigned. */
   tray?: { widthMm: number; service?: string; route?: string };
@@ -776,6 +789,8 @@ export interface Project {
   /** Project / authority rule stricter than IEC 60364-4-41: every final circuit up to 63 A disconnects
    * in 0.4 s, fixed equipment too. Shown as an override wherever the required time is shown. */
   strictFinalDisconnection?: boolean;
+  /** Earth fault trip check: instantaneous tripping needs If ≥ this × Ia (blank or 1: no margin; 1.2 is usual). */
+  sensitivityMargin?: number;
   /** Final design: every cable size must have manufacturer data in Cables.xlsx (reference, user-entered
    * and fallback values become failures in the to-do list instead of notes). */
   strictCableData?: boolean;

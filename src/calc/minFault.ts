@@ -1,6 +1,7 @@
 import { C_MAX, cableImpedance, generatorMinSource, gridImpedanceMin, inlineTxImpedance, mainSourceImpedance, referredZ, runsOf, supplyImpedance, supplySourceLevel, type Impedance } from './electrical';
 import { busductZ } from './busduct';
 import { boardVoltageV } from './boardVoltage';
+import { buswayTapOf } from './busway';
 import { feederFamily } from './cableFamily';
 import { C_MIN } from './earthing';
 import { boardOf, feedersOn, memoized } from './network';
@@ -51,7 +52,9 @@ function pathOf(project: Project, board: Board, seen: Set<string>): { z: Impedan
   if (!incomer) return { z: up.z, missing: `no incomer feeder from ${board.upstreamId} to ${board.id}` };
   const tx = inlineTxImpedance(project, incomer, board.id, 'min'); // an in-line transformer: referred upstream + its impedance + the cable, all at this board's voltage
   const upZ = referredZ(project, up.z, board.upstreamId, board.id);
-  return { z: add(tx ? add(upZ, tx) : upZ, minCableImpedance(project, incomer)) };
+  const tap = buswayTapOf(project, board.id); // a board on a busbar riser: the busway up to its tap-off, then its cable
+  const cable = minCableImpedance(project, incomer);
+  return { z: add(tx ? add(upZ, tx) : upZ, tap ? add(cable, tap.zMin) : cable) };
 }
 
 /** Minimum three-phase fault current (kA) for a phase impedance: c min · U ÷ (√3 · |Z|). */

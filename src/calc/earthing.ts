@@ -1,9 +1,10 @@
 import { boardVoltageV } from './boardVoltage';
+import { buswayTapOf } from './busway';
 import { boardOf, feedersOn, withNetwork } from './network';
 import { busductLoop } from './busduct';
 import { cpcOf, defaultCpcMm2, getCable, resolveCable } from './cableTable';
 import { feederFamily, kCpcOf } from './cableFamily';
-import { generatorMinSource, standbyMinSource, gridImpedanceMin, gridSourceOf, inlineTxImpedance, rOperatingOhmPerKm, referredZ, runsOf, sourceRatingHint, supplyImpedance, supplySourceLevel, transformerZ, zMagnitude, type Impedance, type Status } from './electrical';
+import { cableLengthM, evaluateFeeder, generatorMinSource, lengthMissing, standbyMinSource, gridImpedanceMin, gridSourceOf, inlineTxImpedance, rOperatingOhmPerKm, referredZ, runsOf, sourceRatingHint, supplyImpedance, supplySourceLevel, transformerZ, zMagnitude, type Impedance, type Status } from './electrical';
 import { elcbGroups, hasNoRcd, isScheduleCircuit, rcbosOf } from './loadSchedule';
 import { lvSupplied, supplyFaultKa, supplyIncomerFeeder, supplyXr, type Board, type BreakerType, type Feeder, type Project } from '../types';
 import { fmtFixed } from '../util/format';
@@ -79,6 +80,10 @@ export function disconnectionBasis(f: Feeder, project?: Pick<Project, 'voltageV'
   return { requiredS, purpose, supported, basis: `Final circuit ${label}, ${f.breakerRatingA} A ${f.breakerRatingA <= limit ? '≤' : '>'} ${limit} A: ${requiredS} s (${where})${supported ? '' : ' — outside the supported 230 V band, not verified'}` };
 }
 
+/** The project's sensitivity margin on the earth fault trip check: If ≥ margin × Ia. Blank, or below 1: 1 (no margin). */
+export const sensitivityMarginOf = (project: Pick<Project, 'sensitivityMargin'>): number =>
+  project.sensitivityMargin !== undefined && project.sensitivityMargin > 1 ? project.sensitivityMargin : 1;
+
 export function requiredDisconnectionS(f: Feeder, project?: Pick<Project, 'voltageV' | 'strictFinalDisconnection'> & Partial<Pick<Project, 'boards'>>): number {
   return disconnectionBasis(f, project).requiredS;
 }
@@ -87,7 +92,7 @@ export function requiredDisconnectionS(f: Feeder, project?: Pick<Project, 'volta
 function cableLoop(project: Project, f: Feeder): Impedance {
   const bl = busductLoop(f);
   if (bl) return bl;
-  const km = f.lengthM / 1000, family = feederFamily(project, f);
+  const km = cableLengthM(f.lengthM) / 1000, family = feederFamily(project, f);
   // The protective conductor is of the cable's family; a size that family is not made in (a small separate
   // conductor beside an aluminium cable) is taken as copper.
   const cpcFamily = resolveCable(cpcOf(f), family) ? family : undefined;
@@ -96,6 +101,12 @@ function cableLoop(project: Project, f: Feeder): Impedance {
     r: ((rOperatingOhmPerKm(f.cableCsaMm2, undefined, family) + rOperatingOhmPerKm(cpcOf(f), undefined, cpcFamily)) * km) / runsOf(f),
     x: (getCable(f.cableCsaMm2, family).xOhmPerKm * km) / runsOf(f)
   };
+}
+
+/** A board's incoming loop: its cable's, plus the busway's phase + PE loop up to the tap-off for a board on a busbar riser. */
+function incomerLoop(project: Project, f: Feeder, boardId: string): Impedance {
+  const c = cableLoop(project, f), tap = buswayTapOf(project, boardId);
+  return tap ? { r: c.r + tap.loop.r, x: c.x + tap.loop.x } : c;
 }
 
 /** Loop impedance at the busbar of an LV-supplied first board. A Ze typed at the supply point is taken as given
@@ -161,7 +172,7 @@ export function earthLoopPath(project: Project, boardId: string, seen = new Set<
   const incomer = feedersOn(project, board.upstreamId!).find((f) => f.feedsBoardId === board.id);
   const est = up.estimated ? { estimated: up.estimated, ...(up.subTransient ? { subTransient: true } : {}) } : {};
   if (!incomer) return { z: up.z, missing: up.missing ?? `no incomer feeder from ${board.upstreamId} to ${board.id}`, ...est };
-  const c = cableLoop(project, incomer);
+  const c = incomerLoop(project, incomer, board.id);
   const tx = inlineTxImpedance(project, incomer, board.id, 'min');
   if (tx && incomer.inlineTx && opensEarthLoop(incomer.inlineTx.vectorGroup)) {
     // A delta winding: the loop starts again at the secondary, the upstream path does not count (it is complete, whatever is above).
@@ -186,7 +197,7 @@ export function standbyLoopPath(project: Project, boardId: string, seen = new Se
   const up = { ...upLoop, z: referredZ(project, upLoop.z, board.upstreamId, board.id) };
   const incomer = feedersOn(project, board.upstreamId).find((f) => f.feedsBoardId === board.id);
   if (!incomer) return { ...up, missing: up.missing ?? `no incomer feeder from ${board.upstreamId} to ${board.id}` };
-  const c = cableLoop(project, incomer), tx = inlineTxImpedance(project, incomer, board.id, 'min');
+  const c = incomerLoop(project, incomer, board.id), tx = inlineTxImpedance(project, incomer, board.id, 'min');
   return { ...up, z: { r: up.z.r + c.r + (tx?.r ?? 0), x: up.z.x + c.x + (tx?.x ?? 0) } };
 }
 
@@ -214,7 +225,9 @@ export interface EarthingResult {
   faultA: number; // minimum earth fault current at the far end
   tripA: number; // current for instantaneous tripping (Ia): the breaker's magnetic trip, or 5 × IΔn with an RCD
   rcdMa?: number; // earth leakage protection on the circuit (its own, or the DB's ELCB group)
-  maxZsOhm: number; // largest Zs that still gives instantaneous tripping
+  maxZsOhm: number; // largest Zs that still gives instantaneous tripping (with the sensitivity margin)
+  /** Sensitivity margin on the trip check (If ≥ margin × Ia); absent when there is none. */
+  margin?: number;
   requiredS: number; // required disconnection time
   /** How requiredS was decided: circuit purpose, rating threshold, supply basis, any project override. */
   requiredBasis: string;
@@ -247,7 +260,40 @@ export interface EarthingResult {
   standbySet?: string;
   /** If is at or below the device rating: it cannot trip. */
   belowRating?: boolean;
+  /** Phase conductor adiabatic check (IEC 60364-4-43 434.5.2), only when the device clearing time or let-through I²t is typed:
+   * I = Ik″ max at the cable origin, S ≥ I·√t ÷ k, else k²S² ≥ the let-through I²t. */
+  phaseAdiabatic?: PhaseAdiabatic;
+  /** The cable length is negative or blank: Zs and If are not calculated and disconnection fails. */
+  lengthMissing?: boolean;
   status: Status;
+}
+
+export interface PhaseAdiabatic {
+  faultKa: number; // Ik″ max at the breaker (cable origin)
+  clearingS?: number;
+  minMm2?: number; // I·√t ÷ k, per run (one run carries the whole fault: a fault within one run)
+  k2s2: number; // k²S² of one run, A²s
+  i2t?: number; // let-through I²t typed, A²s
+  /** Which test decided: 'area' S ≥ S min, 'i2t' k²S² ≥ I²t. */
+  by: 'area' | 'i2t';
+  status: Status;
+}
+
+/** Phase conductor adiabatic check at the maximum fault (IEC 60364-4-43 434.5.2): S ≥ Ik″ max · √t ÷ k with t the device
+ * clearing time; when that fails or no time is typed, k²S² ≥ the device's let-through I²t. Undefined when neither is typed.
+ * One run is checked against the whole current. 'warn' when the source fault level is assumed. */
+export function phaseAdiabaticOf(project: Project, f: Feeder): PhaseAdiabatic | undefined {
+  if (f.busduct) return undefined; // a busduct has no conductor area to check: its short-circuit withstand is the maker's
+  const t = f.breakerClearingS !== undefined && f.breakerClearingS > 0 ? f.breakerClearingS : undefined;
+  const i2t = f.breakerI2tA2s !== undefined && f.breakerI2tA2s > 0 ? f.breakerI2tA2s : undefined;
+  if (t === undefined && i2t === undefined) return undefined;
+  const r = evaluateFeeder(project, f), k = kCpcOf(feederFamily(project, f)), s = f.cableCsaMm2;
+  const minMm2 = t !== undefined ? (r.breakerFaultKA * 1000 * Math.sqrt(t)) / k : undefined;
+  const k2s2 = k * k * s * s;
+  const areaOk = minMm2 !== undefined && s >= minMm2, i2tOk = i2t !== undefined && k2s2 >= i2t;
+  const by = areaOk || i2t === undefined ? 'area' : 'i2t';
+  const status: Status = r.faultAssumed ? 'warn' : areaOk || i2tOk ? 'ok' : 'bad';
+  return { faultKa: r.breakerFaultKA, ...(t !== undefined ? { clearingS: t } : {}), ...(minMm2 !== undefined ? { minMm2 } : {}), k2s2, ...(i2t !== undefined ? { i2t } : {}), by, status };
 }
 
 export function evaluateEarthing(project: Project, f: Feeder, standby?: ReturnType<typeof standbyLoopPath>): EarthingResult {
@@ -270,18 +316,21 @@ export function evaluateEarthing(project: Project, f: Feeder, standby?: ReturnTy
   const db = disconnectionBasis(f, project);
   const requiredS = db.requiredS;
 
-  const instantaneous = faultA >= tripA;
+  const margin = sensitivityMarginOf(project);
+  const instantaneous = faultA >= margin * tripA;
   // Instantaneous (< 0.1 s) meets every TN time; otherwise the time limit only counts on the supported basis.
   // A current at or below the device rating can never trip it (complete loop): too slow, whatever the source.
   const belowRating = !sourceMissing && Number.isFinite(faultA) && faultA <= f.breakerRatingA;
-  const disconnection: Status = sourceMissing
+  const noLength = lengthMissing(f);
+  const disconnection: Status = noLength ? 'bad' : sourceMissing
     ? (Number.isFinite(faultA) && !instantaneous && requiredS < 5 && db.supported ? 'bad' : 'warn')
     : belowRating ? 'bad' : instantaneous ? (subTransient ? 'warn' : 'ok') : requiredS >= 5 || !db.supported ? 'warn' : 'bad';
 
   // Fault duration for the adiabatic check: 0.1 s when the breaker trips
   // instantaneously (conservative for MCCBs), otherwise the full required
   // disconnection time.
-  const t = instantaneous ? 0.1 : requiredS;
+  // A typed device clearing time replaces the 0.1 s when it trips instantaneously.
+  const t = instantaneous ? (f.breakerClearingS !== undefined && f.breakerClearingS > 0 ? f.breakerClearingS : 0.1) : requiredS;
   // Adiabatic check, S ≥ I × √t ÷ k, with I the current through the conductor checked. The loop above
   // models identical parallel runs, each with its own CPC, in parallel to a fault at the far end — so
   // each CPC carries 1 ÷ runs of the total there. Whether that holds for every fault (a fault inside one
@@ -294,12 +343,14 @@ export function evaluateEarthing(project: Project, f: Feeder, standby?: ReturnTy
   const adiabaticWholeMm2 = (faultA * Math.sqrt(t)) / k;
   const adiabaticMinMm2 = (cpcCurrentA * Math.sqrt(t)) / k;
   // Unknown fault current and duration: the thermal check can't be decided either way.
-  const adiabatic: Status = sourceMissing ? 'warn' : cpcMm2 >= adiabaticWholeMm2 ? 'ok' : cpcMm2 >= adiabaticMinMm2 ? 'warn' : 'bad';
+  const adiabatic: Status = noLength ? 'bad' : sourceMissing ? 'warn' : cpcMm2 >= adiabaticWholeMm2 ? 'ok' : cpcMm2 >= adiabaticMinMm2 ? 'warn' : 'bad';
   const adiabaticNote = runs > 1
     ? `${runs} parallel runs: each ${cpcMm2} mm² CPC carries ${fmtFixed(cpcCurrentA, 1)} A of the ${fmtFixed(faultA, 1)} A end-of-circuit fault (needs ${adiabaticMinMm2.toFixed(1)} mm² each, ${(adiabaticMinMm2 * runs).toFixed(1)} of ${cpcMm2 * runs} mm² together). Assumes identical runs and lengths bonded at both ends; ${adiabatic === 'ok' ? 'one CPC alone also carries the whole fault current, so a fault within one run is covered too' : `not verified for a fault within one run, unequal runs or a shared CPC (one CPC alone would need ${adiabaticWholeMm2.toFixed(1)} mm²)`}.`
     : undefined;
 
-  const status: Status = disconnection === 'bad' || adiabatic === 'bad' ? 'bad' : disconnection === 'warn' || adiabatic === 'warn' ? 'warn' : 'ok';
+  const phaseAdiabatic = standby ? undefined : phaseAdiabaticOf(project, f);
+  const parts = [disconnection, adiabatic, phaseAdiabatic?.status ?? 'ok'];
+  const status: Status = parts.includes('bad') ? 'bad' : parts.includes('warn') ? 'warn' : 'ok';
   return {
     feeder: f,
     cpcMm2,
@@ -308,7 +359,8 @@ export function evaluateEarthing(project: Project, f: Feeder, standby?: ReturnTy
     faultA,
     tripA,
     ...(rcdMa ? { rcdMa } : {}),
-    maxZsOhm: (C_MIN * u0) / tripA,
+    maxZsOhm: (C_MIN * u0) / (margin * tripA),
+    ...(margin !== 1 ? { margin } : {}),
     requiredS,
     requiredBasis: db.basis,
     basisSupported: db.supported,
@@ -325,21 +377,25 @@ export function evaluateEarthing(project: Project, f: Feeder, standby?: ReturnTy
     ...(subTransient ? { subTransientOnly: true } : {}),
     ...(standby ? { standbySet: standby.text } : {}),
     ...(belowRating ? { belowRating: true } : {}),
+    ...(phaseAdiabatic ? { phaseAdiabatic } : {}),
+    ...(noLength ? { lengthMissing: true } : {}),
     status
   };
 }
 
 /** The disconnection result in words — the same on the page and in the reports. */
 export function disconnectionLabel(r: EarthingResult): string {
+  if (r.lengthMissing) return 'Not verified — cable length required';
   if (r.sourceMissing) return r.disconnection === 'bad' ? 'Too slow (even without the missing source impedance)' : 'Not verified — supply loop incomplete';
   if (r.disconnection === 'ok') return '< 0.1 s';
   if (r.belowRating) return `Will not disconnect — If ${fmtFixed(r.faultA, 1)} A is not above the ${r.feeder.breakerRatingA} A device rating`;
   if (r.disconnection === 'bad') return 'Too slow';
-  if (r.subTransientOnly && r.faultA >= r.tripA) return r.standbySet ? 'Not verified — standby set X′d assumed, type X′d' : 'Not verified — generator X′d assumed, type X′d or the minimum fault level';
+  if (r.subTransientOnly && r.faultA >= (r.margin ?? 1) * r.tripA) return r.standbySet ? 'Not verified — standby set X′d assumed, type X′d' : 'Not verified — generator X′d assumed, type X′d or the minimum fault level';
   return r.basisSupported ? `Thermal — check curve for ${r.requiredS} s` : 'Required time not determined for this supply';
 }
 /** Ze, Zs and If as text: an incomplete loop shows Ze unknown, Zs as a minimum and If as a maximum. */
 export function loopFigures(r: EarthingResult, d = 4): { ze: string; zs: string; fault: string } {
+  if (r.lengthMissing) return { ze: r.sourceMissing ? 'unknown' : `${r.sourceEstimated ? '≈ ' : ''}${r.zeOhm.toFixed(d)}`, zs: '—', fault: '—' };
   if (!r.sourceMissing) return { ze: `${r.sourceEstimated ? '≈ ' : ''}${r.zeOhm.toFixed(d)}`, zs: r.zsOhm.toFixed(d), fault: fmtFixed(r.faultA, 1) };
   return { ze: 'unknown', zs: `≥ ${r.zsOhm.toFixed(d)}`, fault: Number.isFinite(r.faultA) ? `≤ ${fmtFixed(r.faultA, 1)}` : '—' };
 }

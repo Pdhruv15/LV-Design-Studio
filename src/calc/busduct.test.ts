@@ -93,3 +93,25 @@ describe('busduct feeder', () => {
     expect(busductLoop(base)).toBeUndefined();
   });
 });
+
+describe('busduct in the phase-neutral fault', () => {
+  it('maximum and minimum: the neutral is the phase R, counted out and back', async () => {
+    const { phaseNeutralFault } = await import('./phaseNeutral');
+    const p = project(bd), plain = project({ ...bd, busduct: undefined, cableCsaMm2: 240 });
+    const fb = phaseNeutralFault(p, 'SMDB', load)!, fc = phaseNeutralFault(plain, 'SMDB', load)!;
+    expect(fb.maxKa).toBeGreaterThan(0);
+    expect(fb.maxKa).not.toBeCloseTo(fc.maxKa, 6);
+    expect(fb.minKa).toBeDefined();
+    // The 6 m busduct's R and X enter the neutral path at 1.0 (max) and R x 1.24 (min): the minimum is below the maximum.
+    expect(fb.minKa!).toBeLessThan(fb.maxKa);
+  });
+});
+
+describe('busduct in the phase adiabatic check', () => {
+  it('is skipped (no conductor area)', async () => {
+    const { phaseAdiabaticOf } = await import('./earthing');
+    const f = { ...bd, breakerClearingS: 0.1 };
+    expect(phaseAdiabaticOf(project(f), f)).toBeUndefined();
+    expect(phaseAdiabaticOf(project({ ...f, busduct: undefined }), { ...f, busduct: undefined })).toBeDefined();
+  });
+});

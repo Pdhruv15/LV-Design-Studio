@@ -118,7 +118,7 @@ export const FEEDER_FIELDS: Fields<Feeder> = [
   ['name', 'Name'], ['room', 'Room'], ['points', 'Points'], ['loadItems', 'Load items'], ['loadKw', 'Load (kW)'], ['demandFactor', 'Demand factor'],
   ['powerFactor', 'PF'], ['breakerRatingA', 'Breaker (A)'], ['breakerType', 'Breaker type'], ['breakerIcuKa', 'Breaking capacity (kA)'],
   ['device', 'Device'], ['cableCsaMm2', 'Cable (mm²)'], ['cores', 'Cores'], ['cableType', 'Cable type'], ['cpcMm2', 'ECC (mm²)'], ['installMethod', 'Installation method'],
-  ['lengthM', 'Length (m)'], ['parallel', 'Parallel runs'], ['busduct', 'Busduct'], ['trayRoute', 'Tray route'], ['cadVerticalM', 'CAD vertical allowance (m)'], ['breakerImMultiple', 'Instantaneous (× In)'],
+  ['lengthM', 'Length (m)'], ['parallel', 'Parallel runs'], ['busduct', 'Busduct'], ['trayRoute', 'Tray route'], ['cadVerticalM', 'CAD vertical allowance (m)'], ['breakerImMultiple', 'Instantaneous (× In)'], ['breakerIcmKa', 'Making capacity Icm (kA)'], ['breakerClearingS', 'Clearing time (s)'], ['breakerI2tA2s', 'Let-through I²t (A²s)'],
   ['rcdMa', 'RCD (mA)'], ['essential', 'Essential (generator)'], ['standbyUnit', 'Standby unit'], ['kvar', 'Capacitor (kvar)'], ['starter', 'Starter'],
   ['loadType', 'Load type'], ['phase', 'Phase'], ['way', 'Way'], ['kwhMeter', 'kWh meter'], ['feedsBoardId', 'Feeds'], ['inlineTx', 'In-line transformer'], ['remarks', 'Remarks'],
   ['boardId', 'On board'], ['generation', 'Generation (PV / generator)'], ['existing', 'Existing (already installed)'], ['componentId', 'Component'], ['componentValues', 'Component values'], ['fromRoom', 'Standby unit from'],
@@ -130,7 +130,7 @@ export const BOARD_FIELDS: Fields<Board> = [
   ['sourceImpedancePct', 'Transformer Z (%)'], ['location', 'Location'], ['planPoint', 'Position on the floor plan'], ['pointWatts', 'WATT / UNIT'], ['elcbGroupSize', 'New ELCBs (circuits each)'], ['elcbKeepApart', 'New ELCBs keep lighting and power apart'], ['rcboEveryCircuit', 'RCBO on every circuit'],
   ['elcbSensitivityMa', 'ELCB sensitivity'], ['rcdType', 'RCD type'], ['supply', 'Incoming supply'], ['standby', 'Standby generator'], ['level', 'Level'], ['earthRiser', 'Earth riser'],
   ['voltageV', 'Board voltage (V)'], ['sourceXr', 'Transformer X/R'], ['sourcePkKw', 'Transformer load loss Pk (kW)'], ['vectorGroup', 'Vector group'], ['sourcePrimaryKv', 'Transformer primary voltage (kV)'], ['sourceTapPct', 'Transformer tap (%)'], ['protection', 'Incomer protection'], ['upsKva', 'UPS (kVA)'],
-  ['busbarMaterial', 'Busbar material'], ['busbarIcwKa', 'Busbar Icw (kA, 1 s)'], ['sections', 'Panel sections'], ['ipRating', 'IP rating'], ['manufacturer', 'Manufacturer'], ['model', 'Model'], ['instruments', 'Instruments on the SLD'], ['incomerDevice', 'Incomer device on the SLD'],
+  ['busbarMaterial', 'Busbar material'], ['busbarIcwKa', 'Busbar Icw (kA, 1 s)'], ['sections', 'Panel sections'], ['ipRating', 'IP rating'], ['manufacturer', 'Manufacturer'], ['model', 'Model'], ['instruments', 'Instruments on the SLD'], ['incomerDevice', 'Incomer device on the SLD'], ['incomerBreaker', 'Incomer breaker data'],
   ['earthing', 'Earth pit detail on the SLD'], ['rmu', 'RMU'], ['spd', 'Surge protection'], ['pmu', 'Power meter (PMU) to BMS'], ['existing', 'Existing (recorded maximum demand)'], ['enclosure', 'Enclosure'], ['form4', 'Form-4 enclosure'], ['substation', 'Substation'],
   ['mdDemandFactor', 'MD demand factor'], ['txRef', 'Transformer reference'], ['summaryLoad', 'Summary load'], ['summaryMeters', 'Summary meters'],
   ['pointItems', 'Library item per column'], ['spareNames', 'Spare names'], ['spareWays', 'Spares and spaces'], ['elcbs', 'ELCBs (ways, poles, rating, mA)'], ['elcbRatingA', 'ELCB rating (A)']
@@ -140,7 +140,7 @@ export const BOARD_FIELDS: Fields<Board> = [
 export const PROJECT_FIELDS: Fields<Snapshot> = [
   ['name', 'Project name'], ['voltageV', 'Voltage (V)'], ['frequencyHz', 'Frequency (Hz)'], ['ambientC', 'Ambient (°C)'], ['vdLimitPct', 'VD limit (%)'],
   ['purpose', 'Project purpose'], ['pointTemplate', 'Schedule columns'], ['studySettings', 'Design settings'], ['designReference', 'Design reference'], ['designRules', 'Design rules'], ['standards', 'Project standards'], ['vdTempC', 'Cable temperature for voltage drop (°C)'],
-  ['strictFinalDisconnection', 'Strict final-circuit disconnection'], ['strictCableData', 'Require manufacturer cable data'], ['cableDataByType', 'Cable data by type'], ['baseMva', 'Per-unit base power (MVA)'], ['groundTempC', 'Ground temperature (°C)'], ['soilResistivityKmW', 'Soil thermal resistivity (K·m/W)'], ['vdFinalCircuits', 'Voltage drop: include final circuits'], ['status', 'Status'], ['stage', 'Design stage'], ['archivedAt', 'Archived']
+  ['strictFinalDisconnection', 'Strict final-circuit disconnection'], ['sensitivityMargin', 'Earth fault trip margin'], ['strictCableData', 'Require manufacturer cable data'], ['cableDataByType', 'Cable data by type'], ['baseMva', 'Per-unit base power (MVA)'], ['groundTempC', 'Ground temperature (°C)'], ['soilResistivityKmW', 'Soil thermal resistivity (K·m/W)'], ['vdFinalCircuits', 'Voltage drop: include final circuits'], ['status', 'Status'], ['stage', 'Design stage'], ['archivedAt', 'Archived']
 ];
 
 /** Larger data sets: a summary line (with a count where it helps) and then the individual differences. */
