@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.398', date: '2026-12-06',
+    items: [
+      { title: 'Design CAD: Mask and the Markup panel', text: 'Annotate → Markup has Mask (MASK or WIPEOUT): two corners, or P and its points, cover what is under it in the paper colour, to keep tags readable over trays and the underlay. Its outline shows only when picked; it prints white and saves to DXF and DWG as a solid hatch on LV-MASK. Revision cloud sits beside it, with North arrow.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
     version: '2.395', date: '2026-12-06',
     items: [
       { title: 'Missing cable lengths flagged', text: 'A negative or blank cable length no longer gives a voltage drop, fault level or earth loop figure; the circuit fails its checks until a length is entered.' }

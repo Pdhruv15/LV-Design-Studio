@@ -91,7 +91,7 @@ describe('Design CAD ribbon: sub-tabs by use', () => {
     expect(group('Annotate')).toBeNull(); // the LVCAD row had grown wider than a laptop's window
     pick('Annotate');
     expect(ANNOTATE.map(tools)).toEqual([['Text', 'Text style', 'Find', 'Text height', 'Text styles'], ['Dimension', 'Dimension style', 'Dimension break', 'Adjust space', 'Dimension layer', 'Update', 'Text position', 'Linear', 'Quick', 'Continue', 'Dimension styles'],
-      ['Multileader', 'Multileader style', 'Add leader', 'Remove leader', 'Leader layer', 'Align', 'Collect'], ['Room tag', 'Tag all rooms', 'Keynote'], ['Revision cloud', 'North arrow']]);
+      ['Multileader', 'Multileader style', 'Add leader', 'Remove leader', 'Leader layer', 'Align', 'Collect'], ['Room tag', 'Tag all rooms', 'Keynote'], ['Mask', 'Revision cloud', 'North arrow']]);
     expect(document.querySelector('.ribbon')!.className).toContain('small-named'); // named beside their icons, as on LVCAD
     const look = (subTabs: string[]) => {
       const seen: string[] = [];
@@ -154,7 +154,7 @@ describe('Design CAD ribbon: sub-tabs by use', () => {
     expect(cad.onTool).toHaveBeenLastCalledWith('ellipse');
     // Annotate: Keynote and Revision cloud; the other forms of Text and Dimension under their arrows.
     pick('Annotate');
-    for (const [t, id] of [['Keynote', 'keynote'], ['Revision cloud', 'revcloud'], ['Multileader', 'mleader'], ['Add leader', 'mleaderadd'], ['Align', 'mleaderalign'], ['Room tag', 'rtag'], ['Tag all rooms', 'rtall'], ['North arrow', 'north']]) {
+    for (const [t, id] of [['Keynote', 'keynote'], ['Mask', 'wipeout'], ['Revision cloud', 'revcloud'], ['Multileader', 'mleader'], ['Add leader', 'mleaderadd'], ['Align', 'mleaderalign'], ['Room tag', 'rtag'], ['Tag all rooms', 'rtall'], ['North arrow', 'north']]) {
       click(tool(t));
       expect(cad.onTool, t).toHaveBeenLastCalledWith(id);
     }

@@ -628,7 +628,8 @@ export interface SketchItem {
   tag?: string;
   prompt?: string;
   att?: { invisible?: true; constant?: true; verify?: true; preset?: true; lock?: true; mlines?: true };
-  /** A text's frame (a circle, box or hexagon round it) and mask (paper-colour fill under it) (src/model/cadText.ts). */
+  /** A text's frame (a circle, box or hexagon round it) and mask (paper-colour fill under it) (src/model/cadText.ts). A
+   * closed polyline with `mask` is a Mask (MASK, WIPEOUT): filled with the paper colour over what is under it. */
   frame?: import('./model/cadText').TextFrame;
   mask?: boolean;
   /** A keynote: its number on the bubble, or on a line of the legend (n 0: the legend's title). */

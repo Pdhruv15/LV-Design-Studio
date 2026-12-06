@@ -17,7 +17,7 @@ type Pt = [number, number];
 export type GeomKind = 'line' | 'xline' | 'ray' | 'pline' | 'circle' | 'arc' | 'ellipse' | 'cloud' | 'tray' | 'cable' | 'text' | 'mtext' | 'mleader' | 'dim' | 'dimang' | 'point' | 'insert' | 'attdef';
 export const geomKind = (it: SketchItem): GeomKind => (it.tray ? 'tray' : it.cable ? 'cable' : it.cloud ? 'cloud' : it.infinite ?? (it.dimKind === 'angular' ? 'dimang' : it.kind));
 /** What an object is, as the palette and the toolbar beside it name it. */
-export const kindLabel = (it: SketchItem) => (it.hatch ? 'Hatch' : it.tray ? 'Cable tray' : it.cable ? 'Cable route' : it.cloud ? 'Revision cloud'
+export const kindLabel = (it: SketchItem) => (it.hatch ? 'Hatch' : it.tray ? 'Cable tray' : it.cable ? 'Cable route' : it.cloud ? 'Revision cloud' : it.mask && it.kind === 'pline' ? 'Mask'
   : it.infinite === 'xline' ? 'Construction line' : it.infinite === 'ray' ? 'Ray'
   : it.kind === 'dim' ? (it.dimKind ? { radius: 'Radius dimension', diameter: 'Diameter dimension', angular: 'Angular dimension', arclen: 'Arc length dimension', jogged: 'Jogged radius dimension', ordinate: 'Ordinate dimension' }[it.dimKind] : 'Dimension')
   : { line: 'Line', pline: it.closed ? 'Closed polyline' : 'Polyline', circle: 'Circle', arc: 'Arc', ellipse: 'Ellipse', text: 'Text', mtext: 'Note', mleader: 'Multileader', point: 'Point', insert: 'Block', attdef: 'Attribute' }[it.kind]); 

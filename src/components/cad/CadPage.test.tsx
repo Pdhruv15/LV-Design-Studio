@@ -409,12 +409,24 @@ describe('CAD view', () => {
     esc(); await command('REVCLOUD'); await command('P'); await at(X, 25000); await at(X + 2000, 25000); await at(X + 1000, 27000); await command('');
     expect(last()).toMatchObject({ kind: 'pline', layer: 'LV-ANNO', closed: true, cloud: 500, pts: [[X, 25000], [X + 2000, 25000], [X + 1000, 27000]] });
     expect(onChange.mock.calls[onChange.mock.calls.length - 1][1]).toMatch(/^Revision cloud, arcs [\d.]+ m long · ⌘Z to undo$/);
+    // Masks on the annotation layer: two corners, or P and its points (Enter or C closes).
+    esc(); await command('WIPEOUT');
+    expect(state.history[state.history.length - 1]).toBe('Command: MASK  Specify first corner or [Polygonal] <Rectangular>:');
+    await at(X + 5000, 21000); await at(X + 7000, 22000);
+    expect(last()).toMatchObject({ kind: 'pline', layer: 'LV-ANNO', closed: true, mask: true, pts: [[X + 5000, 21000], [X + 7000, 21000], [X + 7000, 22000], [X + 5000, 22000]] });
+    expect(onChange.mock.calls[onChange.mock.calls.length - 1][1]).toBe('Mask · ⌘Z to undo');
+    expect(last().cloud).toBeUndefined();
+    await command('P'); await at(X + 5000, 25000); await at(X + 7000, 25000); await at(X + 6000, 27000); await command('C');
+    expect(last()).toMatchObject({ kind: 'pline', closed: true, mask: true, pts: [[X + 5000, 25000], [X + 7000, 25000], [X + 6000, 27000]] });
+    esc(); await command('MASK'); await at(X + 5000, 29000); await at(X + 5000, 30000);
+    expect(state.history[state.history.length - 1]).toBe('MASK  The outline has no area; pick another corner.');
     // Saved: an ELLIPSE, and the clouds as polylines with their arcs (bulges, group 42).
     esc(); await saveCmd('save');
     await flush();
     const text = new TextDecoder().decode((saveBinary.mock.calls[0] as unknown as [{ bytes: Uint8Array }])[0].bytes);
     expect(text.match(/\nELLIPSE\r?\n/g)).toHaveLength(2);
     expect(text).toMatch(/\n\s*42\r?\n\s*0\.5\r?\n/);
+    expect(text).toMatch(/\nHATCH\r?\n(?:.*\r?\n){0,12}?\s*8\r?\nLV-MASK\r?\n/); // the masks: solid hatches on LV-MASK
   });
 
   it('saves a DXF drawing as DWG when Save As starts with the default format', async () => {
