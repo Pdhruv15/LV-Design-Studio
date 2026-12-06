@@ -1,13 +1,27 @@
 import { arrowLines } from './cadSketch';
 import { noteBox, noteFromText, plainText, type NotePara } from './cadMtext';
 import type { CadMleaderStyle } from './cadStyles';
-import type { SketchItem } from '../types';
+import type { Project, SketchItem } from '../types';
+import { layerFileOf, withLayerFile } from './cadLayerState';
+import { ANNO_LAYER, USE_CURRENT } from './cadDimTools';
 
 /** Design CAD → Multileader (MLEADER, S12 of the 2D gap plan): one note with several leaders. All its geometry is in
  * `pts`: pts[0] is the start of its landing, where its leaders meet, pts[1..] are the arrowheads, so the edit tools
  * that move points move it whole. The landing and the words stay level, on the side away from the arrowheads. */
 
 type Pt = [number, number];
+
+/** The drawing's MLEADERLAYER (the ribbon's Leaders layer list): a layer's name, USE_CURRENT ('.'), or undefined for
+ * the annotation layer (as before), the same as DIMLAYER for dimensions. */
+export const mleaderLayerSetting = (p: Project, file: string | undefined): string | undefined => layerFileOf(p, file).mlLayer;
+/** The layer a new multileader goes on, with `current` the drawing's current layer. */
+export function mleaderLayerOf(p: Project, file: string | undefined, current: string): string {
+  const s = mleaderLayerSetting(p, file);
+  return !s ? ANNO_LAYER : s === USE_CURRENT ? current : s;
+}
+/** The project with the drawing's MLEADERLAYER set; the annotation layer (or blank) is kept as no setting. */
+export const withMleaderLayer = (p: Project, file: string, value: string | undefined): Project =>
+  withLayerFile(p, file, { mlLayer: value && value.trim() && value.trim().toUpperCase() !== ANNO_LAYER ? value.trim() : undefined });
 
 /** +1 when the words sit to the right of the landing (the arrowheads' mean x is left of it, or equal), else -1. */
 export function mleaderSide(it: Pick<SketchItem, 'pts'>): 1 | -1 {

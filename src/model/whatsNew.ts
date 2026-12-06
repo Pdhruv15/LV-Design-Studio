@@ -18,9 +18,15 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.393', date: '2026-12-06',
+    version: '2.395', date: '2026-12-06',
     items: [
       { title: 'Missing cable lengths flagged', text: 'A negative or blank cable length no longer gives a voltage drop, fault level or earth loop figure; the circuit fails its checks until a length is entered.' }
+    ]
+  },
+  {
+    version: '2.393', date: '2026-12-06',
+    items: [
+      { title: 'Design CAD: Leaders and Tags panels', text: 'Annotate now has a Leaders panel and a Tags panel. Leaders: Multileader, the multileader style list, a layer list for new multileaders (LV-ANNO as before, the current layer, or a layer you choose; MLEADERLAYER), and Add leader, Remove leader, Align and Collect. Tags: Room tag, Tag all rooms and Keynote.', action: 'cad', actionLabel: 'Open Design CAD' }
     ]
   },
   {
