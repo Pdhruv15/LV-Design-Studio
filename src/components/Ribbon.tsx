@@ -1217,7 +1217,7 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
         sm(cadTool('qdim', 'Quick', DimQuickIcon, 'Quick dimension (QDIM): pick lines, polylines, arcs and circles (a window too), Enter, then click where the row goes. C or B on the command line: Continuous or Baseline')),
         formsTool(CONT_FORMS, dimForms.cont)
       ],
-      // Centre lines (v2.397, step 5 of the Annotate plan): Centre mark on a circle or arc, Centre line between two lines.
+      // Centre lines (v2.399, step 5 of the Annotate plan): Centre mark on a circle or arc, Centre line between two lines.
       [
         cadTool('centermark', 'Centre mark', Crosshair, 'Centre mark (CENTERMARK): click a circle or arc; a horizontal and a vertical centre line through its centre, 3 mm on paper past it', 'CENTERMARK'),
         cadTool('centerline', 'Centre line', AlignCenterVertical, 'Centre line (CENTERLINE): click two lines; a centre line midway between them, 3 mm on paper past their ends', 'CENTERLINE')
@@ -1245,7 +1245,7 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
         sm(cadTool('rtall', 'Tag all rooms', Tags, 'Tag all rooms (RTALL): every room of the level with no tag yet, or all of them')),
         sm(cadTool('keynote', 'Keynote', Hexagon, 'Keynote (KN): a numbered hexagon keynote with a line in the legend'))
       ],
-      // Markup (v2.386, step 4 of the Annotate plan): Mask and Revision cloud, North arrow small beside them.
+      // Markup (v2.398, step 4 of the Annotate plan): Mask and Revision cloud, North arrow small beside them.
       [
         cadTool('wipeout', 'Mask', BoxSelect, 'Mask (MASK, WIPEOUT): two corners, or P and its points; the paper colour over what is under it, to keep tags readable over trays and the underlay. TEXTTOFRONT brings texts back over it', 'MASK'),
         cadTool('revcloud', 'Revision cloud', Cloud, 'Revision cloud (REVCLOUD): two corners, or P and the points round the change; arcs 15 mm long on paper, or type a length'),

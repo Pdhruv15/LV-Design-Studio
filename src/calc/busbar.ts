@@ -22,12 +22,14 @@ export type BusMaterial = 'cu' | 'al';
 export interface BusbarType {
   ratingA: number;
   csaMm2: number; // conductor area per phase
-  rMohmPerM: number; // phase resistance at operating temperature, mΩ/m
+  rMohmPerM: number; // phase resistance at 20 °C (the manufacturer's), mΩ/m
   xMohmPerM: number; // phase reactance, mΩ/m
   icwKa: number; // rated short-time withstand, 1 s
   widthMm: number;
   heightMm: number;
   kgPerM: number;
+  /** Protective conductor (housing) resistance, mΩ/m, from the manufacturer; blank = the phase R (typical). */
+  peMohmPerM?: number;
 }
 
 export type BusbarData = Record<BusMaterial, BusbarType[]>;
@@ -58,6 +60,10 @@ export const TYPICAL_BUSBAR_DATA: BusbarData = {
     { ratingA: 4000, csaMm2: 4000, rMohmPerM: 0.021, xMohmPerM: 0.007, icwKa: 100, widthMm: 270, heightMm: 400, kgPerM: 52 }
   ]
 };
+
+/** Busway R at operating temperature ÷ R at 20 °C: the flat 1.2 the app takes for cables with no temperature set. Used for
+ * the voltage drop and the earth fault loop; the maximum fault takes R20. */
+export const BUSWAY_R_OPERATING_FACTOR = 1.2;
 
 export const MATERIAL_LABEL: Record<BusMaterial, string> = { cu: 'Copper', al: 'Aluminium' };
 export const TAPOFF_A = [32, 63, 100, 125, 160, 250, 315, 400, 630];
@@ -227,7 +233,7 @@ export function sizeRiser(project: Project, r: BusRiser, data: BusbarData = proj
   // Voltage drop, section by section (balanced, first order): each section carries the diversified
   // P and signed Q of the tap-offs above it — summed before the apparent power, so floors with
   // different PFs are combined correctly. ΔV% = 100 × 1000 × L × (R·P + X·Q) ÷ U² (R, X in Ω/m).
-  const R = type ? type.rMohmPerM / 1000 : 0, X = type ? type.xMohmPerM / 1000 : 0;
+  const R = type ? (type.rMohmPerM * BUSWAY_R_OPERATING_FACTOR) / 1000 : 0, X = type ? type.xMohmPerM / 1000 : 0;
   const drop = (m: number, kw: number, kvar: number) => (100 * 1000 * m * (R * kw + X * kvar)) / (vRiser * vRiser);
   const levels: { x: typeof floors[number]; level: number; name: string }[] = [];
   let level = r.offsetFloors;
@@ -354,7 +360,7 @@ export function riserVd(project: Project, r: BusRiser): RiserVd {
   const s = sizeRiser(project, r);
   const upstreamPct = r.sourceBoardId ? upstreamVoltageDropPct(project, r.sourceBoardId) : 0;
   const sinφ = Math.sin(Math.acos(s.pf));
-  const z = s.type ? (s.type.rMohmPerM * s.pf + s.type.xMohmPerM * sinφ) / 1000 : 0;
+  const z = s.type ? (s.type.rMohmPerM * BUSWAY_R_OPERATING_FACTOR * s.pf + s.type.xMohmPerM * sinφ) / 1000 : 0;
   const vd = (a: number, m: number) => (SQRT3 * a * z * m / riserVoltageV(project, r)) * 100;
   // The sections and their drops come from sizeRiser (each section's own P and Q); here they are
   // added to the drop upstream of the feeding board.

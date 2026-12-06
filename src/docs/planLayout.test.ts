@@ -275,7 +275,7 @@ describe('plan sheets (Design CAD → Sheets → Plans)', () => {
       expect(svg).toMatch(/<path d="M[\d.]+ [\d.]+L[\d.]+ [\d.]+L[\d.]+ [\d.]+Z" fill="#000" stroke="none"\/>/);
     });
 
-    it('prints a Mask (MASK) white with no outline, over the work drawn before it and under what comes after (v2.387)', () => {
+    it('prints a Mask (MASK) white with no outline, over the work drawn before it and under what comes after (v2.398)', () => {
       const mask: SketchItem = { id: 'M1', kind: 'pline', layer: 'LV-ANNO', closed: true, mask: true, pts: box(1000, 9000, 6000, 11000) };
       const g = /<g class="drawn" clip-path="url\(#dw-[\w-]+\)">(.*?)<\/g>/.exec(svgOf({ ...withWork(), ...drawn(villa(), [work[2], mask, work[3]]) }))![1];
       const white = /<path d="M[\d.]+ [\d.]+L[\d.]+ [\d.]+L[\d.]+ [\d.]+L[\d.]+ [\d.]+Z" fill="#fff" stroke="none"\/>/.exec(g);
