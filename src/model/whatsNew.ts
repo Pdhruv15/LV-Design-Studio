@@ -18,9 +18,15 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.415', date: '2026-12-06',
+    version: '2.416', date: '2026-12-06',
     items: [
       { title: 'Equipment library first', text: 'The SLD\'s right-hand panel now opens on the equipment library. Pick a board, a circuit or a busbar and it shows its properties; click the empty drawing, on the system diagram or the Board tab, and the library comes back.' }
+    ]
+  },
+  {
+    version: '2.415', date: '2026-12-06',
+    items: [
+      { title: 'Busbar riser: each floor at its own height', text: 'A busbar riser now takes each tap-off\'s height from its level in Building information, so a taller ground floor or podium lengthens the busway above it. Projects with busbar riser floors on levels get new busway lengths, voltage drop and fault figures. "One height" on the Busbar riser page keeps the single floor-to-floor height.' }
     ]
   },
   {
