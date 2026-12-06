@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.385', date: '2026-12-06',
+    items: [
+      { title: 'Design CAD: Leaders and Tags panels', text: 'Annotate now has a Leaders panel and a Tags panel. Leaders: Multileader, the multileader style list, a layer list for new multileaders (LV-ANNO as before, the current layer, or a layer you choose; MLEADERLAYER), and Add leader, Remove leader, Align and Collect. Tags: Room tag, Tag all rooms and Keynote.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
     version: '2.380', date: '2026-12-06',
     items: [
       { title: 'Each board\'s voltage shown everywhere', text: 'The single line diagram, sheets, reports and exports now use each board\'s own voltage, and show the breaker current on its own side of an in-line transformer.' }

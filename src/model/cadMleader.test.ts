@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { alignedMleaders, collectedMleaders, mleaderNote, mleaderParts, mleaderSegments, mleaderSide, nearestLeader, newMleader, withLeaderAdded, withLeaderRemoved } from './cadMleader';
+import { alignedMleaders, collectedMleaders, mleaderLayerOf, mleaderLayerSetting, mleaderNote, mleaderParts, mleaderSegments, mleaderSide, nearestLeader, newMleader, withLeaderAdded, withLeaderRemoved, withMleaderLayer } from './cadMleader';
 import { noteBox, plainText } from './cadMtext';
 import { aligned, arrayPolar, arrayRect, explode, gripMoved, gripsOf, mirrored, scaled, sketchInWindow, stretched } from './cadEdit';
 import { cropItems } from './cadCrop';
@@ -11,7 +11,8 @@ import { mleaderStylesOf, mleaderStylesToStore, currentMleaderStyle } from './ca
 import { sampleProject } from '../data/sampleProject';
 import { itemAt, moved, rotated as rotatedBy, segmentsOf, shapesOut, snapPoints } from './cadSketch';
 import { STANDARD_MLEADER, type CadMleaderStyle } from './cadStyles';
-import type { SketchItem } from '../types';
+import type { Project, SketchItem } from '../types';
+import { dimLayerOf } from './cadDimTools';
 
 /** Multileaders (MLEADER, S12 of the Design CAD 2D gap plan): all geometry in pts, words level on the side away from the arrowheads. */
 
@@ -322,5 +323,20 @@ describe('Multileader styles', () => {
     const old = { ...sampleProject, cadMleaderStyles: { styles: [{ name: 'Old', arrow: 'open' } as CadMleaderStyle], current: 'Old' } };
     expect(currentMleaderStyle(old)).toMatchObject({ name: 'Old', arrow: 'open', arrowMm: 3, landing: true });
     expect(mleaderStylesOf(old).styles.map((x) => x.name)).toEqual(['Standard', 'Old']);
+  });
+});
+
+describe('the layer new multileaders go on (MLEADERLAYER, the Leaders panel\'s layer list)', () => {
+  const F = 'plan.dxf', p: Project = { ...sampleProject, cadLayerFile: undefined };
+  it('is the annotation layer until set; a named layer, or "." for the current one; per drawing, apart from DIMLAYER', () => {
+    expect(mleaderLayerSetting(p, F)).toBeUndefined();
+    expect(mleaderLayerOf(p, F, 'E-POWER')).toBe('LV-ANNO');
+    const named = withMleaderLayer(p, F, ' E-TAGS ');
+    expect(mleaderLayerSetting(named, F)).toBe('E-TAGS');
+    expect(mleaderLayerOf(named, F, 'E-POWER')).toBe('E-TAGS');
+    expect(mleaderLayerOf(named, 'other.dxf', 'E-POWER')).toBe('LV-ANNO');
+    expect(dimLayerOf(named, F, 'E-POWER')).toBe('LV-ANNO'); // dimensions keep their own
+    expect(mleaderLayerOf(withMleaderLayer(p, F, '.'), F, 'E-POWER')).toBe('E-POWER');
+    expect(withMleaderLayer(named, F, 'lv-anno').cadLayerFile).toBeUndefined(); // as before: nothing kept
   });
 });
