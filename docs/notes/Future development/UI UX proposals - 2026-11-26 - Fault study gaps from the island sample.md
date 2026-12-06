@@ -55,7 +55,7 @@ An island LV network fed by a diesel generator set through a step-up transformer
 
 ## Left after v2.396 (decision D)
 
-- **Margin default.** The margin is blank (none) unless typed, so existing projects keep their results; the sample sets 1.2. Whether new projects should start at 1.2 is a decision.
+- **Margin default.** Decided 2026-12-06: new projects start at 1.2 (v2.398); a project saved without the margin keeps none, so its results do not change.
 - **Study pages.** The new checks are in the results and the study reports; the Earthing and short circuit study pages show no new columns (UI change, needs approval).
 - **Let-through I²t for the CPC.** Only the clearing time is used for the protective conductor; the I²t is used for the phase conductor only.
 - **Incomer fields in a short circuit study project.** They sit with the incomer device, which is not shown in that project type.

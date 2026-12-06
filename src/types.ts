@@ -1376,6 +1376,7 @@ export function newProject(name: string): Project {
     ambientC: 45,
     vdLimitPct: 4,
     cableDataByType: true,
+    sensitivityMargin: 1.2, // earth fault trip check: If ≥ 1.2 × Ia (projects saved without it keep no margin)
     pointTemplate: NEW_PROJECT_POINT_TEMPLATE,
     info: { mdDemandFactor: 0.8 },
     stage: { current: 'concept' },

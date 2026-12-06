@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.398', date: '2026-12-06',
+    items: [
+      { title: 'Earth fault trip margin for new projects', text: 'New projects start with an earth fault trip margin of 1.2: instantaneous tripping needs a fault current of at least 1.2 times the trip current. Existing projects keep their setting; change it in the project settings.' }
+    ]
+  },
+  {
     version: '2.396', date: '2026-12-06',
     items: [
       { title: 'Protection checks in the fault study', text: 'A phase-neutral fault (maximum and minimum) through each cable\'s neutral in the short circuit report. Optional breaker data: making capacity Icm (checked against the peak current), clearing time and let-through I²t (a phase conductor adiabatic check at the maximum fault), and the incomer\'s Icu, Icm, Isd, tsd and Ii (or off). An optional margin on the earth fault trip check (1.2 is usual). Blank fields keep the results as before.' }
