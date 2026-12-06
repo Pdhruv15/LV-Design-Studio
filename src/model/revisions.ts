@@ -116,7 +116,7 @@ type Fields<T> = [keyof T & string, string][];
  * has a line here (a test checks this against the classification in changeClass.ts). */
 export const FEEDER_FIELDS: Fields<Feeder> = [
   ['name', 'Name'], ['room', 'Room'], ['points', 'Points'], ['loadItems', 'Load items'], ['loadKw', 'Load (kW)'], ['demandFactor', 'Demand factor'],
-  ['powerFactor', 'PF'], ['breakerRatingA', 'Breaker (A)'], ['breakerType', 'Breaker type'], ['breakerIcuKa', 'Breaking capacity (kA)'],
+  ['powerFactor', 'PF'], ['breakerRatingA', 'Breaker (A)'], ['breakerType', 'Breaker type'], ['breakerIcuKa', 'Breaking capacity (kA)'], ['breakerLetThroughA2s', 'Let-through I²t (A²s)'],
   ['device', 'Device'], ['cableCsaMm2', 'Cable (mm²)'], ['cores', 'Cores'], ['cableType', 'Cable type'], ['cpcMm2', 'ECC (mm²)'], ['installMethod', 'Installation method'],
   ['lengthM', 'Length (m)'], ['parallel', 'Parallel runs'], ['trayRoute', 'Tray route'], ['cadVerticalM', 'CAD vertical allowance (m)'], ['breakerImMultiple', 'Instantaneous (× In)'],
   ['rcdMa', 'RCD (mA)'], ['essential', 'Essential (generator)'], ['standbyUnit', 'Standby unit'], ['kvar', 'Capacitor (kvar)'], ['starter', 'Starter'],

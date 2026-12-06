@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { buildDashboard } from '../calc/dashboard';
 import { runCalculations, type CalcRun } from '../calc/runs';
 import { supplySourceLevel } from '../calc/electrical';
+import { phaseAdiabatic } from '../calc/phaseAdiabatic';
 import { boardRatedA, boardSummary, boardsInSupplyOrder, systemSummary } from '../calc/summary';
 import { boardLocation } from '../model/levels';
 import { projectInputIssues } from '../model/projectValidate';
@@ -346,6 +347,10 @@ export function circuitIssues(run: CalcRun, status: string): { circuit: string; 
   for (const x of run.earthing) {
     if (x.disconnection !== 'ok') add(x.feeder, x.disconnection, `earth fault: Zs ${r(x.zsOhm, 3)} Ω vs max ${r(x.maxZsOhm, 3)} Ω (${x.requiredS} s required)`);
     if (x.adiabatic !== 'ok') add(x.feeder, x.adiabatic, `CPC ${x.cpcMm2} mm² vs ${r(x.adiabaticMinMm2, 1)} mm² needed for the fault energy`);
+  }
+  for (const x of run.results) {
+    const a = phaseAdiabatic(run.project, x.feeder, x);
+    if (a.status === 'bad') add(x.feeder, 'bad', `phase conductor ${x.feeder.cableCsaMm2} mm² vs ${r(a.sMinMm2, 1)} mm² needed at the maximum fault, let-through too high`);
   }
   for (const x of run.selectivity) if (x.status !== 'ok') add(x.downstream, x.status, `selectivity with ${x.upstream.id}: ${x.shortCircuit}${x.ratioOk ? '' : `, In ratio ${r(x.ratio, 2)} < 1.6`}`);
   return [...by.values()].sort((a, b) => (a.status === b.status ? 0 : a.status === 'bad' ? -1 : 1));

@@ -288,6 +288,7 @@ export default function FeederForm({
       <div className="grid2">
         <label>Breaker rating (A)<input type="number" step="1" value={f.breakerRatingA} onChange={(e) => set('breakerRatingA', +e.target.value)} /></label>
         <label>Breaker Icu (kA)<input type="number" step="0.5" value={f.breakerIcuKa} onChange={(e) => set('breakerIcuKa', +e.target.value)} /></label>
+        <label>Let-through I²t (A²s)<input type="number" step="1000" min="0" value={f.breakerLetThroughA2s ?? ''} onChange={(e) => set('breakerLetThroughA2s', e.target.value === '' ? undefined : +e.target.value)} /></label>
         <label>Breaker type
           <select value={breakerTypeOf(f)} onChange={(e) => set('breakerType', e.target.value as BreakerType)}>
             {BREAKER_TYPES.map((t) => (

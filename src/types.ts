@@ -259,6 +259,7 @@ export interface Feeder {
   cores: 2 | 3 | 4;
   breakerRatingA: number;
   breakerIcuKa: number; // breaking capacity
+  breakerLetThroughA2s?: number; // let-through I²t of the device at the maximum fault, A²s (phase conductor adiabatic check)
   generation?: boolean; // true for PV / generator feeders
   /** Already installed (an extension / retrofit): its breaker and cable are checked against the new load,
    * drawn dashed and tagged EXISTING, and left out of the BOQ. Under a board with a recorded maximum

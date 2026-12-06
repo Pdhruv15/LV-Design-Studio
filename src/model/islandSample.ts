@@ -75,7 +75,7 @@ export function islandSample(scenario: IslandScenario): Project {
   };
   circuit('SDB-A', 'SDB-A-RYB1', 'SDB-A other circuits', 25.3, 0.9, 63);
   circuit('SDB-A', 'C5', 'OUT-A1 (C5, Q5)', 3.2, 0.95, 20, {
-    phase: 'R', cores: 2, cableCsaMm2: 2.5, lengthM: 26, breakerType: 'B', rcdMa: 30, circuitPurpose: 'sockets', loadType: 'sockets'
+    phase: 'R', cores: 2, cableCsaMm2: 2.5, lengthM: 26, breakerType: 'B', breakerLetThroughA2s: 25000, rcdMa: 30, circuitPurpose: 'sockets', loadType: 'sockets'
   });
   circuit('SDB-B', 'SDB-B-RYB1', 'SDB-B load', 17.5, 0.85, 32);
   circuit('SDB-C', 'SDB-C-RYB1', 'SDB-C load', 21, 0.85, 40);

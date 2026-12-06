@@ -7,6 +7,7 @@ import { REPORT_STATUS_TEXT, STATUS_TEXT, statusOfText, type ReportStatus } from
 import type { FeederResult, Status } from '../calc/electrical';
 import { cableSizeText } from '../calc/electrical';
 import type { EarthingResult } from '../calc/earthing';
+import { phaseAdiabatic } from '../calc/phaseAdiabatic';
 import { phaseBalance, PHASE_UNBALANCE_CHECK_PCT } from '../calc/phaseBalance';
 import { unbalancedFlow, VOLTAGE_UNBALANCE_LIMIT_PCT } from '../calc/unbalancedFlow';
 import { breakerTypeOf, cpcOf, disconnectionLabel, evaluateStandbyEarthingAll, loopFigures } from '../calc/earthing';
@@ -314,15 +315,23 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
     const earthRow = (e: EarthingResult): Cell[] => [tag(e.feeder), e.feeder.boardId, `${e.feeder.breakerRatingA} A ${breakerTypeOf(e.feeder)}`, e.cpcMm2, e.sourceMissing ? loopFigures(e).zs : fig.ohm(e.zsOhm), fig.ohm(e.maxZsOhm), e.sourceMissing ? (Number.isFinite(e.faultA) ? `≤ ${fig.current(e.faultA)}` : '—') : fig.current(e.faultA), fig.current(e.tripA), `${e.requiredS}${e.requiredBasis.startsWith('Project rule') ? ' (project rule)' : ''}${e.basisSupported ? '' : ' (not verified)'}`,
           { v: disconnectionLabel(e), s: e.disconnection }, cpcMin(e), S(e.status)];
     const standbyEs = evaluateStandbyEarthingAll(p).filter((e) => want.has(e.feeder.id));
+    // Phase conductor at the maximum fault (IEC 60364-4-43, 434.5.2): listed by exception, not a table column.
+    const phaseIssues = data.results.filter((r) => want.has(r.feeder.id)).map((r) => ({ r, a: phaseAdiabatic(p, r.feeder, r) })).filter((x) => x.a.status !== 'ok');
+    const phaseList = (st: Status) => {
+      const l = phaseIssues.filter((x) => x.a.status === st).map((x) => x.r.feeder.id);
+      return l.length > 6 ? `${l.slice(0, 6).join(', ')} and ${l.length - 6} more` : l.join(', ');
+    };
     return {
       key, title: info.title, statuses,
       criteria: [['Protective conductor', commonK === undefined ? 'Adiabatic, k by cable family' : `Adiabatic, k = ${commonK}`]],
       method: [
         'TN-S system. Earth fault loop impedance Zs = Ze (at the supply board) + (R phase + R cpc) of the circuit, at operating temperature; minimum fault current with c = 0.95.',
         `Protective conductor (adiabatic): S ≥ I·√t ÷ ${commonK ?? 'k (from the cable family)'}, t = 0.1 s when tripping instantaneously (not the device let-through energy), with I the current through the conductor checked. Parallel runs: each CPC carries an equal share of the end-of-circuit fault (identical runs bonded at both ends); a result that passes only on that assumption is marked "assumed sharing" (warning) because a fault within one run or unequal runs are not covered. The total fault current sets the disconnection check.`,
+        `Phase conductor (adiabatic, maximum fault): k²S² ≥ I²t per IEC 60364-4-43 434.5.2, with I the maximum fault Ik″ at the cable origin (shared by parallel runs) and k from Table 43A by conductor metal and insulation. Where that fault reaches the breaker's instantaneous trip, t = 0.01 s; a conductor smaller than I·√t ÷ k passes only on the device let-through I²t entered for the circuit. Below the instantaneous trip no clearing time is known and the circuit is marked for checking against the time-current curve.`,
         `Disconnection per IEC 60364-4-41 Table 41.1 (TN, U0 in the 230 V band): 0.4 s for final circuits up to 63 A with socket-outlets and up to 32 A supplying fixed equipment only; 5 s for distribution circuits and other final circuits. Circuits whose purpose is not set are treated as socket-outlet circuits.${data.project.strictFinalDisconnection ? ' Project rule (stricter than the standard): every final circuit up to 63 A in 0.4 s.' : ''} Instantaneous tripping when If ≥ Ia; below that, a 5 s circuit needs the breaker's time-current curve checked. Protective conductor checked by the adiabatic equation${commonK === undefined ? '' : ` (k = ${commonK})`}.`
       ],
       summary: [{ label: 'Circuits checked', value: tally(statuses), status: worst(statuses) },
+        ...(['bad', 'warn'] as const).filter((st) => phaseList(st)).map((st) => ({ label: st === 'bad' ? 'Phase conductor fails the adiabatic check (maximum fault)' : 'Phase conductor adiabatic check needs data (let-through I²t or time-current curve)', value: phaseList(st), status: st })),
         ...(() => { const m = [...new Set(es.map((e) => e.sourceMissing).filter((x): x is string => !!x))]; return m.length ? [{ label: 'Not verified — supply loop incomplete', value: `${m.join('; ')} (Ze not assumed 0; Zs a minimum, If a maximum)`, status: 'warn' as const }] : []; })(),
         ...(() => { const m = [...new Set(es.map((e) => e.sourceEstimated).filter((x): x is string => !!x))]; return m.length ? [{ label: 'Ze estimated', value: `${m.join('; ')} (3-phase source impedance, without the return path of the supply cable: confirm Ze with the supply)` }] : []; })()],
       tables: [{

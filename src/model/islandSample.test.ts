@@ -11,6 +11,7 @@ import { setCables } from '../calc/cableTable';
 import { feederFamily, type CableFamily } from '../calc/cableFamily';
 import { cableImpedance, designCurrentA, evaluateFeeder, faultCurrentKA, generatorMinSource, gridImpedance, gridImpedanceMin, impedanceToBoard, supplySourceLevel, transformerZ } from '../calc/electrical';
 import { C_MIN, cpcOf, evaluateEarthing, instantaneousTripA } from '../calc/earthing';
+import { phaseAdiabatic } from '../calc/phaseAdiabatic';
 import { panelSummary } from '../calc/panelDemand';
 import { peakFactor, puFaultAt } from '../calc/perUnit';
 import { faultPointResults } from '../calc/faultPoints';
@@ -242,14 +243,15 @@ function comparison(): string {
   const eRows: Row[] = [];
   for (const [i, id] of CABLES.entries()) {
     const e = EA.adiabatic[i];
-    eRows.push({ item: `${id} S min, phase conductor (mm2), I'k at origin x sqrt(0.01) / 143`, expected: e.S_min_mm2, app: null, dec: 2 }, { item: `${id} k2S2 against let-through I2t`, expected: e.k2S2_A2s, app: null, dec: 0 });
+    const ph = phaseAdiabatic(pA, f(pA, id));
+    eRows.push({ item: `${id} S min, phase conductor (mm2), I'k at origin x sqrt(0.01) / 143`, expected: e.S_min_mm2, app: ph.sMinMm2, dec: 2 }, { item: `${id} k2S2 against let-through I2t`, expected: e.k2S2_A2s, app: ph.k2s2A2s, dec: 0, note: ph.letThroughA2s ? `let-through ${ph.letThroughA2s} A2s, ${status(ph.status)}` : undefined });
   }
   for (const [i, id] of CABLES.entries()) {
     const e = EA.adiabatic[i], earth = evaluateEarthing(pA, f(pA, id));
     const t = earth.faultA >= earth.tripA ? 0.1 : earth.requiredS;
     eRows.push({ item: `${id} nearest app figure: CPC S required (mm2), t ${t} s, CPC ${earth.cpcMm2} mm2, ${status(earth.adiabatic)}`, expected: e.S_min_mm2, app: earth.adiabaticWholeMm2, dec: 2, nc: true });
   }
-  out.push(table('e. 7.4 Cable adiabatic check', 'The app checks the protective conductor against the minimum earth fault current, not the phase conductor against the maximum fault and the device let-through.', eRows));
+  out.push(table('e. 7.4 Cable adiabatic check', 'Phase conductor: `phaseAdiabatic`, I\'k max at the cable origin, t 0.01 s at the instantaneous trip, k 143. The protective-conductor rows below are the nearest app figures of the earthing check.', eRows, true));
 
   // f. 7.5 loads
   const fRows: Row[] = [];

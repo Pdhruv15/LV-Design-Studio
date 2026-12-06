@@ -217,6 +217,7 @@
       "phase": "R",
       "way": 2,
       "breakerType": "B",
+      "breakerLetThroughA2s": 25000,
       "rcdMa": 30,
       "circuitPurpose": "sockets",
       "uid": "sample-island-a-circuit-15"
