@@ -203,6 +203,23 @@ export default function FeederForm({
             <option value={4}>4 (3-phase)</option>
           </select>
         </label>
+        <label className="row"><input type="checkbox" checked={!!f.busduct} onChange={(e) => set('busduct', e.target.checked ? { rMohmPerM: 0, xMohmPerM: 0 } : undefined)} /> Busduct</label>
+        {f.busduct ? (() => {
+          const bd = f.busduct;
+          const setBd = (patch: Partial<NonNullable<Feeder['busduct']>>) => setF((prev) => ({ ...prev, busduct: { rMohmPerM: 0, xMohmPerM: 0, ...prev.busduct, ...patch } }));
+          const numBd = (key: 'rMohmPerM' | 'xMohmPerM' | 'peMohmPerM' | 'ratingA', step: number, optional = false, placeholder = '') => (
+            <input type="number" step={step} min="0" placeholder={placeholder} value={bd[key] ?? ''} onChange={(e) => setBd({ [key]: e.target.value === '' ? (optional ? undefined : 0) : +e.target.value })} />
+          );
+          return (
+            <>
+              <label>R at 20 °C (mΩ/m){numBd('rMohmPerM', 0.001)}</label>
+              <label>X (mΩ/m){numBd('xMohmPerM', 0.001)}</label>
+              <label>PE R (mΩ/m){numBd('peMohmPerM', 0.001, true, 'as phase R')}</label>
+              <label>Rating (A){numBd('ratingA', 50, true)}</label>
+            </>
+          );
+        })() : (
+          <>
         <label>Cable size (mm²)
           <select value={f.cableCsaMm2} onChange={(e) => set('cableCsaMm2', +e.target.value)}>
             {cables().map((c) => (
@@ -215,6 +232,8 @@ export default function FeederForm({
             {[1, 2, 3, 4, 5, 6].map((n) => <option key={n} value={n}>{n === 1 ? 'Single cable' : `${n} cables in parallel`}</option>)}
           </select>
         </label>
+          </>
+        )}
         {!sc && <label>Installation
           <select value={methodOf(f)} onChange={(e) => set('installMethod', e.target.value === 'E' ? undefined : e.target.value as InstallMethod)}>
             {INSTALL_METHODS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
@@ -224,7 +243,7 @@ export default function FeederForm({
             const ground = isBuried(r.method) ? `Ground ${project.groundTempC ?? REFERENCE_GROUND_C} °C · soil ${project.soilResistivityKmW ?? REFERENCE_SOIL_KMW} K·m/W (Project settings). ` : '';
             return r.missing
               ? <small className="warn">{ground}DATA REQUIRED — {r.missing}</small>
-              : <small>{ground}Iz = {r.baseA} A × {factorsText(r)}{r.runs > 1 ? ` × ${r.runs} runs` : ''} = {txt.current(r.iz)} A</small>;
+              : <small>{ground}{f.busduct ? `Iz = busduct rating = ${txt.current(r.iz)} A` : <>Iz = {r.baseA} A × {factorsText(r)}{r.runs > 1 ? ` × ${r.runs} runs` : ''} = {txt.current(r.iz)} A</>}</small>;
           })()}
         </label>}
         <label>Cable type

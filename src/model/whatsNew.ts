@@ -18,9 +18,15 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.404', date: '2026-12-06',
+    version: '2.408', date: '2026-12-06',
     items: [
       { title: 'Equipment library in the right-hand panel', text: 'On the SLD the equipment library is now the Equipment tab beside Properties, full width with category tabs, search and favourites. Click the empty drawing and it shows the library; pick a board or a circuit and it shows its properties. The thin strip is gone, so the drawing is wider (it comes back if you hide the panel, and in the SLD window).' }
+    ]
+  },
+  {
+    version: '2.407', date: '2026-12-06',
+    items: [
+      { title: 'Busduct as a feeder conductor', text: 'A feeder can now be a busduct instead of a cable: tick Busduct in the circuit form and enter R and X per metre, the PE resistance and the rating. The fault levels, earth loop and voltage drop use its length times those values, and it is not listed as a cable.' }
     ]
   },
   {
