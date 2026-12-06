@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.416', date: '2026-12-06',
+    items: [
+      { title: 'Design CAD: Tables panel', text: 'Annotate has a Tables panel after Tags. Table (TABLE, TB) asks for the rows, columns and a heading, then where its top left corner goes; it is drawn as lines and texts on LV-ANNO at the annotation text height, so it prints and saves to DXF and DWG as any line and text. Edit a cell with ED or a double-click. Count (COUNT) and Lengths (LENSUM) are beside it, working as before. Tables made from project data come next.' }
+    ]
+  },
+  {
     version: '2.414', date: '2026-12-06',
     items: [
       { title: 'Equipment library in the right-hand panel', text: 'On the SLD the equipment library is now the Equipment tab beside Properties, full width with category tabs, search and favourites. Click the empty drawing and it shows the library; pick a board or a circuit and it shows its properties. The thin strip is gone, so the drawing is wider (it comes back if you hide the panel, and in the SLD window).' }

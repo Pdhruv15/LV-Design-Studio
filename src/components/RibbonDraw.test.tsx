@@ -49,7 +49,7 @@ const tool = (name: string) => document.querySelector(`#ribbon-tools button[aria
 const names = () => [...document.querySelectorAll('#ribbon-tools button')].map((b) => b.getAttribute('aria-label') ?? b.querySelector('span')?.textContent).filter((x): x is string => !!x);
 const DRAFTING = ['Draw', 'Modify', 'Blocks', 'Layers', 'Properties', 'Measure and view'];
 const ELEC = 'Electrical, ELV & sheets';
-const ANNOTATE = ['Text', 'Dimensions', 'Centre lines', 'Leaders', 'Tags', 'Markup'];
+const ANNOTATE = ['Text', 'Dimensions', 'Centre lines', 'Leaders', 'Tags', 'Tables', 'Markup'];
 /** The drawing's layers as the page tells the ribbon: two drawn layers, one frozen; nothing picked. */
 const INFO = { blocks: ['DB-A', 'DB-B'], layers: [{ name: 'LV-SKETCH', color: '#ffffff', on: true, freeze: false, lock: false }, { name: 'E-POWER', color: '#00ffff', on: false, freeze: false, lock: true }, { name: 'E-OLD', on: true, freeze: true, lock: false }], current: 'LV-SKETCH', picked: 0, props: {} };
 /** A split tool's arrow, then an item of its list. */
@@ -92,7 +92,7 @@ describe('Design CAD ribbon: sub-tabs by use', () => {
     pick('Annotate');
     expect(ANNOTATE.map(tools)).toEqual([['Text', 'Text style', 'Find', 'Text height', 'Text styles'], ['Dimension', 'Dimension style', 'Dimension break', 'Adjust space', 'Dimension layer', 'Update', 'Text position', 'Linear', 'Quick', 'Continue', 'Dimension styles'],
       ['Centre mark', 'Centre line'],
-      ['Multileader', 'Multileader style', 'Add leader', 'Remove leader', 'Leader layer', 'Align', 'Collect'], ['Room tag', 'Tag all rooms', 'Keynote'], ['Mask', 'Revision cloud', 'North arrow']]);
+      ['Multileader', 'Multileader style', 'Add leader', 'Remove leader', 'Leader layer', 'Align', 'Collect'], ['Room tag', 'Tag all rooms', 'Keynote'], ['Table', 'Count', 'Lengths'], ['Mask', 'Revision cloud', 'North arrow']]);
     expect(document.querySelector('.ribbon')!.className).toContain('small-named'); // named beside their icons, as on LVCAD
     const look = (subTabs: string[]) => {
       const seen: string[] = [];
@@ -155,7 +155,7 @@ describe('Design CAD ribbon: sub-tabs by use', () => {
     expect(cad.onTool).toHaveBeenLastCalledWith('ellipse');
     // Annotate: Keynote and Revision cloud; the other forms of Text and Dimension under their arrows.
     pick('Annotate');
-    for (const [t, id] of [['Keynote', 'keynote'], ['Mask', 'wipeout'], ['Centre mark', 'centermark'], ['Centre line', 'centerline'], ['Revision cloud', 'revcloud'], ['Multileader', 'mleader'], ['Add leader', 'mleaderadd'], ['Align', 'mleaderalign'], ['Room tag', 'rtag'], ['Tag all rooms', 'rtall'], ['North arrow', 'north']]) {
+    for (const [t, id] of [['Keynote', 'keynote'], ['Mask', 'wipeout'], ['Centre mark', 'centermark'], ['Centre line', 'centerline'], ['Table', 'table'], ['Lengths', 'lensum'], ['Revision cloud', 'revcloud'], ['Multileader', 'mleader'], ['Add leader', 'mleaderadd'], ['Align', 'mleaderalign'], ['Room tag', 'rtag'], ['Tag all rooms', 'rtall'], ['North arrow', 'north']]) {
       click(tool(t));
       expect(cad.onTool, t).toHaveBeenLastCalledWith(id);
     }
@@ -166,6 +166,8 @@ describe('Design CAD ribbon: sub-tabs by use', () => {
     }
     fromList('Multileader', 'Multileader style… (MLS)');
     expect(cad.onCommand).toHaveBeenLastCalledWith('MLEADERSTYLE');
+    click(tool('Count'));
+    expect(cad.onCommand).toHaveBeenLastCalledWith('COUNT');
     click(tool('Text styles'));
     expect(cad.onCommand).toHaveBeenLastCalledWith('STYLE');
     click(tool('Dimension styles'));
@@ -178,7 +180,7 @@ describe('Design CAD ribbon: sub-tabs by use', () => {
     pick(ELEC);
     click(tool('Attach'));
     click(tool('Clip'));
-    expect((cad.onCommand as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0])).toEqual(['MLEADERSTYLE', 'STYLE', 'DIMSTYLE', 'LIST', 'FIT', 'DSETTINGS', 'LAYOFF', 'LAYFRZ', 'LAYLCK', 'LAYISO', 'LAYMCUR', 'LAYON', 'LAYTHW', 'LAYULK', 'LAYUNISO', 'LAYER N', 'XATTACH', 'XCLIP']);
+    expect((cad.onCommand as ReturnType<typeof vi.fn>).mock.calls.map((c) => c[0])).toEqual(['MLEADERSTYLE', 'COUNT', 'STYLE', 'DIMSTYLE', 'LIST', 'FIT', 'DSETTINGS', 'LAYOFF', 'LAYFRZ', 'LAYLCK', 'LAYISO', 'LAYMCUR', 'LAYON', 'LAYTHW', 'LAYULK', 'LAYUNISO', 'LAYER N', 'XATTACH', 'XCLIP']);
     pick('Output');
     const layout = tool('New layout');
     expect(layout.getAttribute('aria-haspopup')).toBe('menu');
