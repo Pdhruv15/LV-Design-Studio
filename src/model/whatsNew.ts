@@ -24,6 +24,12 @@ export const RELEASES: Release[] = [
     ]
   },
   {
+    version: '2.382', date: '2026-12-06',
+    items: [
+      { title: 'More calculation checks', text: 'More regression tests now check cable sizing, voltage drop, short circuit and earth fault loop results against hand calculations.' }
+    ]
+  },
+  {
     version: '2.381', date: '2026-12-06',
     items: [
       { title: 'In-line transformer feeders and the authority table', text: 'The cable–breaker table and the DB feeder minimum no longer apply to a feeder through an in-line transformer, whose breaker and cable are on different voltages; the normal checks still apply.' }
