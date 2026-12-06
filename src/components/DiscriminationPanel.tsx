@@ -2,6 +2,7 @@ import type { Feeder, Project } from '../types';
 import { breakerTypeOf } from '../calc/earthing';
 import { discriminationChain } from '../calc/protection';
 import { faultCurrentKA, impedanceToBoard } from '../calc/electrical';
+import { boardVoltageV } from '../calc/boardVoltage';
 import TccChart from './TccChart';
 import { STATUS_LABEL } from './ui';
 import { txt } from '../util/format';
@@ -20,7 +21,7 @@ export default function DiscriminationPanel({ project, feeder }: { project: Proj
     );
   }
   const breakers = [feeder, ...chain.map((r) => r.upstream)];
-  const faultKA = faultCurrentKA(impedanceToBoard(project, feeder.boardId), project.voltageV);
+  const faultKA = faultCurrentKA(impedanceToBoard(project, feeder.boardId), boardVoltageV(project, feeder.boardId));
   return (
     <div className="pn disc">
       <h3>Discrimination <span className="m">up to the main board</span></h3>

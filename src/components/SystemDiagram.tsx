@@ -599,7 +599,7 @@ export default function SystemDiagram({
     const w = Math.max(96, Math.min(139, n.x - x1 - 14));
     const max = Math.floor((w - 12) / 5);
     const sm = panelSummary(project, b);
-    const iscRaw = faultCurrentKA(impedanceToBoard(project, b.id), project.voltageV);
+    const iscRaw = faultCurrentKA(impedanceToBoard(project, b.id), boardVoltageV(project, b.id));
     const isc = Number.isFinite(iscRaw) ? iscRaw : undefined;
     const loc = wrapText(`LOC : ${boardLocation(project, b) || '—'}`, max, 2);
     const rows = [
@@ -1466,7 +1466,7 @@ export default function SystemDiagram({
               <path d={`M${r.x - 7} ${40 + mvDy} H${r.x + 7}`} className="ln" strokeDasharray="5 3" />
               <text className="b" x={r.x + 14} y={46 + mvDy}>{sp.title}</text>
               {sp.lines.map((t, i) => <text key={i} className="m" x={r.x + 14} y={60 + mvDy + 14 * i}>{t}</text>)}
-              <text className="m" x={r.x - 8} y={r.headY - 72} textAnchor="end">{project.voltageV} V</text>
+              <text className="m" x={r.x - 8} y={r.headY - 72} textAnchor="end">{boardVoltageV(project, r.board.id)} V</text>
             </g>
           );
         })() : !r.board.sourceKva && r.board.supply ? (() => {
@@ -1479,7 +1479,7 @@ export default function SystemDiagram({
               <path d={`M${r.x - 7} ${60 + mvDy} L${r.x} ${72 + mvDy} L${r.x + 7} ${60 + mvDy}`} className="ln" />
               <text className="b" x={r.x + 14} y={20 + mvDy}>{sp.title}</text>
               {sp.lines.map((t, i) => <text key={i} className="m" x={r.x + 14} y={34 + mvDy + 14 * i}>{t}</text>)}
-              <text className="m" x={r.x - 8} y={r.headY - 72} textAnchor="end">{project.voltageV} V</text>
+              <text className="m" x={r.x - 8} y={r.headY - 72} textAnchor="end">{boardVoltageV(project, r.board.id)} V</text>
             </g>
           );
           return (
@@ -1502,7 +1502,7 @@ export default function SystemDiagram({
                   <line x1={r.x} y1={33 + mvDy} x2={r.x} y2={r.headY - 58} className="ln" />
                 </>
               )}
-              <text className="m" x={r.x - 8} y={r.headY - 72} textAnchor="end">{project.voltageV} V</text>
+              <text className="m" x={r.x - 8} y={r.headY - 72} textAnchor="end">{boardVoltageV(project, r.board.id)} V</text>
             </g>
           );
         })() : (
@@ -1517,7 +1517,7 @@ export default function SystemDiagram({
             {r.board.sourceKva && <text className="m" x={r.x + 24} y={113 + mvDy}>{`${r.board.vectorGroup ?? 'Dyn11'} · ${txRatio(whole, r.board)}`}</text>}
             {r.board.existing && recordedText(project, r.board) && <text className="m" x={r.x + 24} y={127 + mvDy}>{recordedText(project, r.board)}</text>}
             <line x1={r.x} y1={106 + mvDy} x2={r.x} y2={r.headY - 58} className="ln" />
-            <text className="m" x={r.x - 8} y={r.headY - (dewa ? 96 : protectionOf(r.board) ? 84 : 72)} textAnchor="end">{project.voltageV} V</text>
+            <text className="m" x={r.x - 8} y={r.headY - (dewa ? 96 : protectionOf(r.board) ? 84 : 72)} textAnchor="end">{boardVoltageV(project, r.board.id)} V</text>
             {scenario?.outage?.failedId === r.board.id && (
               <g className="failed-tx">
                 <line x1={r.x - 20} y1={68 + mvDy} x2={r.x + 20} y2={116 + mvDy} />
@@ -2473,7 +2473,7 @@ export default function SystemDiagram({
             <div className="hover-card" style={{ left, top, width: W }} {...keep}>
               <div className="hc-head"><b>{b.id}</b> <span className="m">{b.kind ?? (b.upstreamId ? 'DB' : 'MDB')}{b.ratedCurrentA ? ` · ${b.ratedCurrentA} A` : ''}</span></div>
               <dl className="hc-kv">
-                <dt>Voltage</dt><dd className={a?.voltageStatus ?? ''}>{txt.volts((project.voltageV * vp) / 100)} V ({txt.pct(vp)} %)</dd>
+                <dt>Voltage</dt><dd className={a?.voltageStatus ?? ''}>{txt.volts((boardVoltageV(project, b.id) * vp) / 100)} V ({txt.pct(vp)} %)</dd>
                 <dt>Fault level Ik″</dt><dd>{txt.fault(a?.faultKA ?? sm.faultKA)} kA</dd>
                 <dt>Demand</dt><dd>{txt.power(sm.demandKw)} kW · {txt.current(sm.currentA)} A</dd>
                 <dt>Loading</dt><dd className={sm.loadingStatus ?? ''}>{sm.loadingPct === undefined ? 'no rating' : `${txt.loading(sm.loadingPct)} %`}</dd>
@@ -2492,7 +2492,7 @@ export default function SystemDiagram({
             <div className="hc-head"><b>{f.id}</b> <span className="m">{f.name}</span><span className={`hc-st ${r.status}`}>{STATUS_TEXT[r.status]}</span></div>
             <dl className="hc-kv">
               <dt>Cable</dt><dd>{runsOf(f) > 1 ? `${runsOf(f)}× ` : ''}{f.cores}C {f.cableCsaMm2} mm² · {f.lengthM} m</dd>
-              <dt>Ib / In / Iz</dt><dd className={r.protectionStatus === 'bad' || r.ampacityStatus === 'bad' ? 'bad' : ''}>{txt.current(r.ib)} / {f.breakerRatingA} / {izText(r.ampacity)} A</dd>
+              <dt>Ib / In / Iz</dt><dd className={r.protectionStatus === 'bad' || r.ampacityStatus === 'bad' ? 'bad' : ''}>{txt.current(r.breakerIb ?? r.ib)} / {f.breakerRatingA} / {izText(r.ampacity)} A</dd>
               <dt>Voltage drop</dt><dd className={r.vdStatus}>{txt.pct(r.vdPct)} % cable · {txt.pct(r.vdTotalPct)} % total</dd>
               <dt>Fault / Icu</dt><dd className={r.icuStatus === 'ok' ? '' : r.icuStatus}>{txt.fault(r.breakerFaultKA)} kA / {f.breakerIcuKa} kA</dd>
             </dl>

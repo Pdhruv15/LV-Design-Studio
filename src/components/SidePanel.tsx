@@ -38,7 +38,7 @@ export default function SidePanel({ results, selected }: { results: FeederResult
               <dt>Load</dt>
               <dd>{r.feeder.name}</dd>
               <dt>Design current</dt>
-              <dd>{txt.current(r.ib)} A ({txt.loading(r.loadingPct)}%)</dd>
+              <dd>{txt.current(r.breakerIb ?? r.ib)} A ({txt.loading(r.loadingPct)}%)</dd>
               <dt>Voltage drop</dt>
               <dd className={r.vdStatus}>{txt.pct(r.vdPct)}% feeder · {txt.pct(r.vdTotalPct)}% total</dd>
             </dl>
@@ -66,7 +66,7 @@ export default function SidePanel({ results, selected }: { results: FeederResult
               <dt>Breaker</dt>
               <dd>{r.feeder.breakerRatingA} A, {r.feeder.breakerIcuKa} kA</dd>
               <dt>Ib ≤ In ≤ Iz</dt>
-              <dd className={r.protectionStatus}>{txt.current(r.ib)} ≤ {r.feeder.breakerRatingA} ≤ {izText(r.ampacity)} A</dd>
+              <dd className={r.protectionStatus}>{txt.current(r.breakerIb ?? r.ib)} ≤ {r.feeder.breakerRatingA} ≤ {izText(r.ampacity)} A</dd>
               <dt>Fault at breaker</dt>
               <dd className={r.icuStatus}>{txt.fault(r.breakerFaultKA)} kA vs Icu {r.feeder.breakerIcuKa} kA</dd>
               <dt>Fault at cable end</dt>

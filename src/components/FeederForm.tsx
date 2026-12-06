@@ -21,6 +21,7 @@ import { designCurrentA, feederRating, incomerBasis, izEvaluator, selectCable, u
 import { Modal } from './ui';
 import { txt } from '../util/format';
 import { boardVoltageV, newInlineTx } from '../calc/scFromSld';
+import { feederVoltageV } from '../calc/boardVoltage';
 import { DEFAULT_TRANSFORMER_XR } from '../calc/electrical';
 import { TAP_STEPS_PCT, VECTOR_GROUPS } from '../calc/transformerVoltage';
 
@@ -88,7 +89,7 @@ export default function FeederForm({
     const ib = designCurrentA(f, project);
     const upstream = upstreamVoltageDropPct(project, f.boardId);
     const budget = project.vdLimitPct - upstream;
-    const size = selectCable(ib, f.lengthM, project.voltageV, f.cores, f.powerFactor, project.ambientC, budget, f.breakerRatingA, project.vdTempC, vdEvaluator(f, project), izEvaluator(f, project), limitRule(project, f, f.breakerRatingA, ib));
+    const size = selectCable(ib, f.lengthM, feederVoltageV(project, f), f.cores, f.powerFactor, project.ambientC, budget, f.breakerRatingA, project.vdTempC, vdEvaluator(f, project), izEvaluator(f, project), limitRule(project, f, f.breakerRatingA, ib));
     const budgetNote = upstream > 0 ? ` (${upstream.toFixed(2)}% already used upstream, ${budget.toFixed(2)}% left)` : '';
     if (size) {
       set('cableCsaMm2', size);

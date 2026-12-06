@@ -243,7 +243,7 @@ export default function CircuitEditDialog({
           <fieldset>
             <legend>Calculated</legend>
             <div className="ce-grid ce-ro">
-              <label>Design current Ib<output>{txt.current(pv.result.ib)} A</output></label>
+              <label>Design current Ib<output>{txt.current(pv.result.breakerIb ?? pv.result.ib)} A</output></label>
               <label>Cable rating Iz<output>{izText(pv.result.ampacity)} A</output></label>
               <label>Ib ≤ In ≤ Iz<output className={pv.result.protectionStatus}>{STATUS_TEXT[pv.result.protectionStatus]}</output></label>
               <label>Voltage drop<output className={pv.result.vdStatus}>{txt.pct(pv.result.vdPct)} % · {txt.pct(pv.result.vdTotalPct)} % total</output></label>

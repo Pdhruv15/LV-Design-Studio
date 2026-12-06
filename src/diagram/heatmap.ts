@@ -31,7 +31,7 @@ export function earthRatio(e: EarthingResult): number {
 export function feederRatio(r: FeederResult, by: ColorBy, vdLimitPct: number): number | undefined {
   switch (by) {
     case 'vd': return r.vdTotalPct / vdLimitPct;
-    case 'loading': return r.ib / r.feeder.breakerRatingA;
+    case 'loading': return (r.breakerIb ?? r.ib) / r.feeder.breakerRatingA;
     case 'utilisation': return r.ampacity > 0 ? r.ib / r.ampacity : undefined;
     case 'fault': return r.feeder.breakerIcuKa > 0 ? r.breakerFaultKA / r.feeder.breakerIcuKa : undefined;
     default: return undefined;

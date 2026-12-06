@@ -325,7 +325,7 @@ function circuitRow(x: CalcRun['results'][number]) {
   ].filter((s): s is string => typeof s === 'string');
   return {
     id: f.id, panel: f.boardId, name: f.name, feeds: f.feedsBoardId,
-    ibA: r(x.ib, 1), breakerA: f.breakerRatingA, cable: cableText(f), izA: r(x.ampacity, 1),
+    ibA: r((x.breakerIb ?? x.ib), 1), breakerA: f.breakerRatingA, cable: cableText(f), izA: r(x.ampacity, 1),
     loadingPct: r(x.loadingPct, 0), vdPct: r(x.vdPct), vdTotalPct: r(x.vdTotalPct),
     faultKA: r(x.breakerFaultKA, 1), icuKA: f.breakerIcuKa, status: x.status,
     ...(failed.length ? { issues: failed } : {})

@@ -1,4 +1,5 @@
 import { DEFAULT_TRANSFORMER_XR, GENERATOR_XR, boardDemandKw, resistanceFactor, rOperatingOhmPerKm, runsOf, supplySourceLevel } from '../../calc/electrical';
+import { boardVoltageV, feederVoltageV } from '../../calc/boardVoltage';
 import { cablesSource } from '../../calc/cableTable';
 import { getCable } from '../../calc/cableTable';
 import { supplyIncomerFeeder, supplyXr, type Feeder, type Project } from '../../types';
@@ -50,6 +51,15 @@ const lineText = (name: string, f: Feeder, bus1: string, bus2: string, nodes = '
   `New Line.${name} phases=${isSinglePhase(f) ? 1 : 3} bus1=${bus1}${nodes} bus2=${bus2}${nodes} ` +
   `linecode=${lineCodeName(f.cableCsaMm2, isSinglePhase(f), runsOf(f))} length=${fmt(f.lengthM, 3)} units=m`;
 const sourceBus = (boardName: string) => `src_${boardName}`;
+const txBus = (feederName: string) => `tx_${feederName}`;
+/** A transformer's R and X as % of its rating: from the load loss Pk when it is below Z, else Z split by X/R. */
+function txPercent(kva: number, zPct: number, xrIn: number | undefined, pkKw: number | undefined): { rPct: number; xPct: number } {
+  const xr = xrIn ?? DEFAULT_TRANSFORMER_XR;
+  const pkPct = pkKw && pkKw > 0 ? (pkKw / kva) * 100 : 0; // load loss at 75 °C as % of the rating
+  const byPk = pkPct > 0 && pkPct < zPct;
+  const rPct = byPk ? pkPct : zPct / Math.sqrt(1 + xr * xr);
+  return { rPct, xPct: byPk ? Math.sqrt(zPct ** 2 - pkPct ** 2) : rPct * xr };
+}
 
 /** Converts a project into a self-contained OpenDSS script (.dss) that
  * builds the same network — transformer, board busbars, feeder cables,
@@ -59,7 +69,7 @@ const sourceBus = (boardName: string) => `src_${boardName}`;
 export function exportDss(project: Project): DssExport {
   const warnings: string[] = [];
   const kvLL = project.voltageV / 1000;
-  const kvLN = kvLL / Math.sqrt(3);
+  const kvOf = (boardId: string) => boardVoltageV(project, boardId) / 1000; // a board's own level, else the project's
   const out: string[] = [];
   const boardNames = uniqueDssNames(project.boards.map((b) => b.id));
   const feederNames = uniqueDssNames(project.feeders.map((f) => f.id));
@@ -103,14 +113,15 @@ export function exportDss(project: Project): DssExport {
         // With an incoming cable the source sits on its own bus (the supply point) and the cable joins it to the busbar.
         // A calculated source: a machine keeps its X/R (generator default 10); an inverter is resistive (0.1 keeps the export valid).
         const xr = level.basis === 'calculated' ? (level.z.x > 0 ? supplyXr(b) ?? GENERATOR_XR : 0.1) : supplyXr(b) ?? DEFAULT_TRANSFORMER_XR;
-        const mva = fmt(Math.sqrt(3) * kvLL * ka, 4);
+        const kvB = kvOf(b.id);
+        const mva = fmt(Math.sqrt(3) * kvB * ka, 4);
         if (level.basis === 'calculated') {
           const w = `source equivalent of ${b.id} is for the fault study only: load-flow voltages are not valid`;
           warnings.push(w);
           out.push(`! WARNING: ${dssComment(w)}`);
         }
         out.push(
-          `New Vsource.SRC_${boardName(b.id)} bus1=${supplyIncomerFeeder(b) ? sourceBus(boardName(b.id)) : busbar(boardName(b.id))} basekv=${fmt(kvLL, 4)} pu=1.0 phases=3 angle=-30 ` +
+          `New Vsource.SRC_${boardName(b.id)} bus1=${supplyIncomerFeeder(b) ? sourceBus(boardName(b.id)) : busbar(boardName(b.id))} basekv=${fmt(kvB, 4)} pu=1.0 phases=3 angle=-30 ` +
             `MVAsc3=${mva} MVAsc1=${mva} x1r1=${fmt(xr)} x0r0=${fmt(xr)}`
         );
         continue;
@@ -119,14 +130,10 @@ export function exportDss(project: Project): DssExport {
       out.push(`! WARNING: ${dssComment(b.id)} has no transformer data — not connected to a source.`);
       continue;
     }
-    const xr = b.sourceXr ?? DEFAULT_TRANSFORMER_XR;
-    const pkPct = b.sourcePkKw && b.sourcePkKw > 0 ? (b.sourcePkKw / b.sourceKva) * 100 : 0; // load loss at 75 °C as % of the rating
-    const byPk = pkPct > 0 && pkPct < b.sourceImpedancePct;
-    const rPct = byPk ? pkPct : b.sourceImpedancePct / Math.sqrt(1 + xr * xr);
-    const xPct = byPk ? Math.sqrt(b.sourceImpedancePct ** 2 - pkPct ** 2) : rPct * xr;
+    const { rPct, xPct } = txPercent(b.sourceKva, b.sourceImpedancePct, b.sourceXr, b.sourcePkKw);
     out.push(
       `New Transformer.TX_${boardName(b.id)} phases=3 windings=2 buses=[sourcebus ${busbar(boardName(b.id))}] conns=[delta wye] ` +
-        `kVs=[${MV_KV} ${fmt(kvLL)}] kVAs=[${b.sourceKva} ${b.sourceKva}] XHL=${fmt(xPct, 4)} %loadloss=${fmt(rPct, 4)} %noloadloss=0 %imag=0`
+        `kVs=[${MV_KV} ${fmt(kvOf(b.id))}] kVAs=[${b.sourceKva} ${b.sourceKva}] XHL=${fmt(xPct, 4)} %loadloss=${fmt(rPct, 4)} %noloadloss=0 %imag=0`
     );
   }
   // Closed bus couplers join the main busbars: the transformers run in parallel.
@@ -175,14 +182,28 @@ export function exportDss(project: Project): DssExport {
     const name = feederName(f.id);
 
     out.push(`! ${dssComment(f.id)} — ${dssComment(f.name)}`);
-    out.push(lineText(name, f, busbar(boardName(f.boardId)), toBus, nodes));
+    const t = f.inlineTx;
+    if (t && f.feedsBoardId && t.sourceKva && t.sourceImpedancePct) {
+      // An in-line transformer: from the busbar above to its own bus, then the cable (on the secondary side) to the board below.
+      const { rPct, xPct } = txPercent(t.sourceKva, t.sourceImpedancePct, t.sourceXr, t.sourcePkKw);
+      const conns = /^y/i.test(t.vectorGroup ?? '') ? 'wye wye' : 'delta wye';
+      out.push(
+        `New Transformer.TXI_${name} phases=3 windings=2 buses=[${busbar(boardName(f.boardId))} ${txBus(name)}] conns=[${conns}] ` +
+          `kVs=[${fmt(kvOf(f.boardId))} ${fmt(kvOf(f.feedsBoardId))}] kVAs=[${t.sourceKva} ${t.sourceKva}] XHL=${fmt(xPct, 4)} %loadloss=${fmt(rPct, 4)} %noloadloss=0 %imag=0`
+      );
+      out.push(lineText(name, f, txBus(name), toBus, nodes));
+    } else {
+      if (f.inlineTx && f.feedsBoardId) warnings.push(`In-line transformer on ${f.id} has no kVA / %Z and was written as a cable only.`);
+      out.push(lineText(name, f, busbar(boardName(f.boardId)), toBus, nodes));
+    }
 
     if (f.feedsBoardId) {
       if (single) warnings.push(`Incomer ${f.id} is single-phase; downstream board ${f.feedsBoardId} will only be energised on phase 1.`);
       continue;
     }
 
-    const kv = single ? kvLN : kvLL;
+    const kvF = feederVoltageV(project, f) / 1000;
+    const kv = single ? kvF / Math.sqrt(3) : kvF;
     if (f.kvar) {
       out.push(`New Capacitor.${name} bus1=${loadBus(name)}${nodes} phases=${phases} kv=${fmt(kv, 4)} kvar=${fmt(f.kvar, 3)}`);
       continue;
@@ -200,7 +221,7 @@ export function exportDss(project: Project): DssExport {
   out.push(
     `! ---- Studies ----`,
     `! Total demand at main board(s): ${fmt(mainKw, 1)} kW`,
-    `Set voltagebases=[${MV_KV} ${fmt(kvLL)}]`,
+    `Set voltagebases=[${[MV_KV, ...new Set((project.boards.length ? project.boards.map((b) => kvOf(b.id)) : [kvLL]).sort((a, b) => a - b).map((v) => fmt(v)))].join(' ')}]`,
     `Calcvoltagebases`,
     ``,
     `! Load flow`,

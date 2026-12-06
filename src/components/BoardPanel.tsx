@@ -3,6 +3,7 @@ import { form4SizeText } from '../calc/form4';
 import type { Board, Project } from '../types';
 import { gridSourceOf, izText, type FeederResult } from '../calc/electrical';
 import { boardRatedA, boardSummary } from '../calc/summary';
+import { boardVoltageV } from '../calc/boardVoltage';
 import BoardFields from './BoardFields';
 import SupplyFields from './SupplyFields';
 import { supplyPoint } from '../diagram/supplyPoint';
@@ -129,7 +130,7 @@ export default function BoardPanel({
           <>
             <dl className="kv">
               <dt>System voltage</dt>
-              <dd>{project.voltageV} V, 3-phase</dd>
+              <dd>{boardVoltageV(project, board.id)} V, 3-phase</dd>
               <dt>Busbar voltage</dt>
               <dd>{txt.volts(s.voltageV)} V ({txt.pct(s.voltagePct)}%)</dd>
               <dt>Fault level Ik″</dt>
@@ -159,7 +160,7 @@ export default function BoardPanel({
                   <>
                     <dt>Ib ≤ In ≤ Iz</dt>
                     <dd className={incomerResult.protectionStatus}>
-                      {txt.current(incomerResult.ib)} ≤ {s.incomer.breakerRatingA} ≤ {izText(incomerResult.ampacity)} A
+                      {txt.current(incomerResult.breakerIb ?? incomerResult.ib)} ≤ {s.incomer.breakerRatingA} ≤ {izText(incomerResult.ampacity)} A
                     </dd>
                     <dt>Icu vs fault</dt>
                     <dd className={incomerResult.icuStatus}>

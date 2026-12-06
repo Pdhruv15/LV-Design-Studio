@@ -78,7 +78,7 @@ export function structureSection(s: Section, data: CalcData, scope: Scope): Sect
       s.cards = res(circuits.filter((f) => f.feedsBoardId)).map((r) => ({
         title: `Feeder: ${r.feeder.boardId} → ${r.feeder.feedsBoardId}`,
         rows: [
-          ['Design current (Ib)', `${fig.current(r.ib)} A`], ['Protective device (In)', `${r.feeder.breakerRatingA} A ${breakerTypeOf(r.feeder)}`],
+          ['Design current (Ib)', `${fig.current(r.breakerIb ?? r.ib)} A`], ['Protective device (In)', `${r.feeder.breakerRatingA} A ${breakerTypeOf(r.feeder)}`],
           ['Selected cable', cableSizeText(r.feeder)], ['Installation', `${r.rating.method} · derating ${factorsText(r.rating)}`], ['Derated capacity (Iz)', r.rating.missing ? `DATA REQUIRED — ${r.rating.missing}` : `${fig.current(r.ampacity)} A`],
           ['Ib ≤ In ≤ Iz', S(r.protectionStatus)], ['Voltage drop (total)', `${fig.pct(r.vdTotalPct)} % (limit ${p.vdLimitPct} %)`],
           ['Breaking capacity check', r.faultAssumed ? NC : S(r.icuStatus)], ['Overall status', S(cableStatus(r))]
@@ -171,7 +171,7 @@ export function distributionSection(data: CalcData, scope: Scope, title: string)
         rows: sums.map((s) => [s.board.id, s.board.kind ?? (s.board.upstreamId ? 'DB' : 'MDB'), s.board.upstreamId ?? 'Supply', boardRatedA(s.board) ?? 'Not defined', fig.current(s.currentA),
           s.loadingPct === undefined ? '—' : { v: `${fig.loading(s.loadingPct)} %`, s: s.loadingStatus ?? 'ok' }, fig.fault(s.faultKA)]) },
       { title: 'Major feeders', headers: ['From', 'To', 'Breaker', 'Cable', 'Ib (A)', 'Iz (A)', 'Status'],
-        rows: major.map((r) => [r.feeder.boardId, r.feeder.feedsBoardId!, `${r.feeder.breakerRatingA} A ${breakerTypeOf(r.feeder)}`, cableSizeText(r.feeder), fig.current(r.ib), fig.current(r.ampacity), S(worst([r.protectionStatus, r.ampacityStatus]))]) }
+        rows: major.map((r) => [r.feeder.boardId, r.feeder.feedsBoardId!, `${r.feeder.breakerRatingA} A ${breakerTypeOf(r.feeder)}`, cableSizeText(r.feeder), fig.current(r.breakerIb ?? r.ib), fig.current(r.ampacity), S(worst([r.protectionStatus, r.ampacityStatus]))]) }
     ]
   };
 }

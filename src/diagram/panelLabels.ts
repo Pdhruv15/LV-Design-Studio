@@ -2,6 +2,7 @@ import type { Board, Feeder, Project, SpareWay } from '../types';
 import { incomerDeviceOf } from '../types';
 import { cableTypeOf, needsFireRated } from '../model/cableTypes';
 import { cpcOf } from '../calc/cableTable';
+import { boardVoltageV } from '../calc/boardVoltage';
 import { faultCurrentKA, impedanceToBoard, runsOf, sourceAssumed } from '../calc/electrical';
 import { atsLines, atsOf, isInterlocked } from '../model/changeover';
 import { deviceKind, devicePoles } from './deviceText';
@@ -87,7 +88,7 @@ export function incomerTexts(project: Project, b: Board): { device: string; icu?
   const poles = inc ? (inc.cores >= 3 ? 'TP' : 'SP') : 'TP';
   const device = `${rating ? `${rating} A ` : ''}${poles} ${dev === 'MCCB-NA' ? 'MCCB (NA)' : dev === 'ISOL' ? 'ISOLATOR' : dev}`;
   if (!inc?.breakerIcuKa) return { device, low: false };
-  const isc = faultCurrentKA(impedanceToBoard(project, b.id), project.voltageV);
+  const isc = faultCurrentKA(impedanceToBoard(project, b.id), boardVoltageV(project, b.id));
   // An assumed source (placeholder fault level) is no ground for calling the Icu too low.
   const low = Number.isFinite(isc) && inc.breakerIcuKa < isc - 1e-6 && !sourceAssumed(project, b.id);
   return { device, icu: `Icu ${inc.breakerIcuKa} kA${low ? ` < Isc ${isc.toFixed(1)} kA` : ''}`, low };

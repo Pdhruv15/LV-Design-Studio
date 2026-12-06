@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { Project } from '../../types';
 import { breakerTypeOf } from '../../calc/earthing';
+import { boardVoltageV } from '../../calc/boardVoltage';
 import TccChart from '../TccChart';
 import { evaluateSelectivity } from '../../calc/protection';
 import { faultCurrentKA, impedanceToBoard } from '../../calc/electrical';
@@ -16,7 +17,7 @@ export default function CoordinationStudy({ project, board, onBoard }: { project
 
   const incomer = incomers.find((f) => f.feedsBoardId === boardId);
   const outgoing = project.feeders.filter((f) => f.boardId === boardId);
-  const busFaultKA = boardId ? faultCurrentKA(impedanceToBoard(project, boardId), project.voltageV) : 0;
+  const busFaultKA = boardId ? faultCurrentKA(impedanceToBoard(project, boardId), boardVoltageV(project, boardId)) : 0;
   const curves = incomer ? [incomer, ...outgoing] : outgoing;
 
   return (

@@ -1,6 +1,7 @@
 import { calculatedSourceText, type Status } from '../calc/electrical';
 import { REPORT_STATUS_TEXT } from '../calc/statusText';
 import { systemSummary } from '../calc/summary';
+import { boardVoltageV } from '../calc/boardVoltage';
 import { sizeGeneratorByBoards, sizeTransformers, txGenPlanOf } from '../calc/txGen';
 import { assess, COOL_SYSTEMS, DHW_SYSTEMS, isCooled, LA_LOCATIONS, rowArea, rowPct, type LoadAssessment } from '../calc/loadAssessment';
 import { OPTIONAL_SCOPE, SCOPE_ITEMS } from '../model/brief';
@@ -156,7 +157,7 @@ export function buildDesignBasis(project: Project, studies: { key: StudyReportKi
     ? `${m.id}: supplied by ${m.supply.fedFrom ?? NOT_DEFINED}${m.supply.ratingA ? `, ${m.supply.ratingA} A ${m.supply.device ?? 'incomer'}` : ''}${m.supply.faultKa ? `, ${m.supply.faultKa} kA fault level` : ''}${m.supply.meter ? `, ${m.supply.meter} metering` : ''}`
     : m.sourceKva ? `${m.id}: from a dedicated transformer${m.rmu ? ` fed by RMU ${m.rmu}` : ''}${m.substation ? ` in substation ${m.substation}` : ''}` : `${m.id}: incoming supply ${NOT_DEFINED}`);
   const transformersText = mains.filter((m) => m.sourceKva).map((m) =>
-    `${m.txRef ?? m.id}: ${m.sourceKva} kVA, ${m.sourceImpedancePct ?? NOT_DEFINED} % Z, ${m.vectorGroup ?? 'Dyn11 (app default)'}, ${project.voltageV} V secondary`);
+    `${m.txRef ?? m.id}: ${m.sourceKva} kVA, ${m.sourceImpedancePct ?? NOT_DEFINED} % Z, ${m.vectorGroup ?? 'Dyn11 (app default)'}, ${boardVoltageV(project, m.id)} V secondary`);
   const distribution = [
     `${project.voltageV} V, 3-phase + N, ${project.frequencyHz} Hz, TN-S (the earthing arrangement the calculations assume).`,
     ...arrangement,
