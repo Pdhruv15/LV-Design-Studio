@@ -638,13 +638,16 @@ export interface SketchItem {
   tag?: string;
   prompt?: string;
   att?: { invisible?: true; constant?: true; verify?: true; preset?: true; lock?: true; mlines?: true };
-  /** A text's frame (a circle, box or hexagon round it) and mask (paper-colour fill under it) (src/model/cadText.ts). */
+  /** A text's frame (a circle, box or hexagon round it) and mask (paper-colour fill under it) (src/model/cadText.ts). A
+   * closed polyline with `mask` is a Mask (MASK, WIPEOUT): filled with the paper colour over what is under it. */
   frame?: import('./model/cadText').TextFrame;
   mask?: boolean;
   /** A keynote: its number on the bubble, or on a line of the legend (n 0: the legend's title). */
   kn?: { n: number; legend?: true };
   /** A device tag (DTAG): the placed device the text follows (its key: `lv:`, `board:`, `acc:` or an ELV device's) and what it shows (src/model/cadDeviceTags.ts). */
   dtag?: { key: string; show: DtagShow };
+  /** A switch control line (SWLINK): the switch (a device's key) and the lights it controls, in the order the dashed path visits them; the path follows them when they move (src/model/cadCleanup.ts). */
+  swlink?: { sw: string; lights: string[] };
   /** A cable tray run (a polyline along its centreline): its width, what it carries, and the tray route it is on, once
    * assigned. */
   tray?: { widthMm: number; service?: string; route?: string };

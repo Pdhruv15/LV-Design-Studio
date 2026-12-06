@@ -8,7 +8,7 @@ import { addDbRiserSheets, autoSize, drawable, setOf, sheetChecks, toggleRiserBr
 import { addG10RiserMockup } from './riserMockup';
 import { SHEET_MM } from '../docs/sldSheet';
 import { buildSheetDxfPages } from '../docs/sheetDxf';
-import { dbRiserLegend } from '../diagram/dbRiserDrawing';
+import { clearOfFlags, dbRiserLegend } from '../diagram/dbRiserDrawing';
 import { dxfOf, prepareSheets, sheetHtml } from '../components/docs/sheetRender';
 
 const B = 'T';
@@ -314,5 +314,15 @@ describe('DB riser by level', () => {
     expect(dbRiserDrawing(p, B).svg).toContain('No panels');
     expect(flagLetter(0)).toBe('A');
     expect(flagLetter(26)).toBe('AA');
+  });
+
+  it('puts the match-line text clear of the continuation flags (D2)', () => {
+    expect(clearOfFlags([], 200, 1000)).toBe(24); // no flags: at the left as before
+    expect(clearOfFlags([400], 200, 1000)).toBe(24); // fits before the first flag
+    const x = clearOfFlags([139], 200, 1000); // flag A at the first column
+    expect(x).toBeGreaterThanOrEqual(139 + 9);
+    const y = clearOfFlags([139, 197, 600], 200, 1000); // the gap between 197 and 600 takes it
+    expect(y).toBeGreaterThanOrEqual(197 + 9);
+    expect(y + 200).toBeLessThanOrEqual(600 - 9);
   });
 });

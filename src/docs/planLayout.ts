@@ -329,6 +329,8 @@ function drawnSvg(items: Drawn[], X: (x: number) => number, Y: (y: number) => nu
       if (mk.dot) body.push(`<circle cx="${n(x)}" cy="${n(y)}" r="${n(Math.max(0.25, r * 0.2))}" fill="${ink}" stroke="none"/>`);
       return;
     }
+    // A Mask (MASK, WIPEOUT): white over what was drawn before it, no outline.
+    if (it.kind === 'pline' && it.mask) { if (it.pts.length > 2) body.push(`<path d="M${it.pts.map(P).join('L')}Z" fill="#fff" stroke="none"/>`); return; }
     if (it.hatch) {
       const circle = it.kind === 'circle', r = (it.r ?? 0) * f, holes = (it.holes ?? []).map((h) => `M${h.map(P).join('L')}Z`).join('');
       // The outline and its islands as one path, filled and clipped even-odd (a circle as two arcs).

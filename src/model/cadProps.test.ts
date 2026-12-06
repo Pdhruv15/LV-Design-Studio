@@ -141,6 +141,7 @@ describe('properties palette: hatches', () => {
   it('is a Hatch, with rows for pattern, spacing, angle, origin, islands, associative and net area', () => {
     expect(kindLabel(h)).toBe('Hatch');
     expect(kindLabel({ ...h, hatch: undefined })).toBe('Closed polyline');
+    expect(kindLabel({ ...h, hatch: undefined, mask: true })).toBe('Mask'); // MASK (v2.398)
     expect(hatchRows().map((r) => r.label)).toEqual(['Pattern', 'Spacing (paper mm)', 'Angle', 'Origin X', 'Origin Y', 'Islands', 'Associative', 'Area']);
     expect(hatchRows().filter((r) => r.ro).map((r) => r.key)).toEqual(['hpattern', 'hislands', 'harea']);
     expect((['hpattern', 'hscale', 'hangle', 'hox', 'hoy', 'hislands', 'hassoc', 'harea'] as const).map((key) => propValue(h, key, k))).toEqual(['BRICK', 3, 30, 1, 2, '1', 'Yes', '96.00 m²']);

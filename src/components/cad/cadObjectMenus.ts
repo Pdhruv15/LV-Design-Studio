@@ -1,5 +1,5 @@
 import { inside } from '../../model/cadMeasure';
-import type { PlacedItem } from '../../model/cadDevices';
+import { SWITCH_TYPES, type PlacedItem } from '../../model/cadDevices';
 import type { DeviceEdit } from '../../model/deviceEdit';
 import type { BuildingRoom, RoomType } from '../../types';
 import { groups, paletteGroup, repeatGroup, undoEntries, viewGroup, type CtxEntry, type CtxHead, type CtxItem, type MenuCommon } from './cadContextMenu';
@@ -102,7 +102,7 @@ export function deviceMenu(s: DeviceMenuState): CtxEntry[] {
     sel = select(s);
   }
   // DTAG tags the devices and boards picked, in a group of its own.
-  return groups(repeatGroup(s.repeat), own, [{ label: 'Tag…', cmd: 'DTAG', key: 'DTAG' }], undoEntries(s), mod, viewGroup(), sel, paletteGroup(s));
+  return groups(repeatGroup(s.repeat), own, [{ label: 'Tag…', cmd: 'DTAG', key: 'DTAG' }, ...(one && s.items[0].what === 'acc' && SWITCH_TYPES.includes(String(s.items[0].symbol?.plan)) ? [{ label: 'Lights it controls…', cmd: 'SWLINK', key: 'SWLINK' }] : [])], undoEntries(s), mod, viewGroup(), sel, paletteGroup(s));
 }
 
 /** The room under the cursor, on the blank-canvas menu: one flyout of the room's tools. */
