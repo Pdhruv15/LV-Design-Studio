@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.382', date: '2026-12-06',
+    items: [
+      { title: 'More calculation checks', text: 'More regression tests now check cable sizing, voltage drop, short circuit and earth fault loop results against hand calculations.' }
+    ]
+  },
+  {
     version: '2.380', date: '2026-12-06',
     items: [
       { title: 'Each board\'s voltage shown everywhere', text: 'The single line diagram, sheets, reports and exports now use each board\'s own voltage, and show the breaker current on its own side of an in-line transformer.' }
