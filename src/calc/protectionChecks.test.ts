@@ -176,6 +176,30 @@ describe('item 10: incomer breaker settings', () => {
   });
 });
 
+describe('let-through I²t on the protective conductor', () => {
+  // A small CPC that fails S ≥ I·√t ÷ k at 0.1 s but whose k²S² is above the device let-through.
+  const base = feeder({ lengthM: 2, cableCsaMm2: 4, breakerRatingA: 20, breakerType: 'B' });
+  const r0 = evaluateEarthing(project([base]), base);
+  it('the case: trips instantaneously, the CPC fails the area check', () => {
+    expect(r0.faultA).toBeGreaterThan(r0.tripA);
+    expect(r0.adiabatic).not.toBe('ok');
+    expect(r0.adiabaticByI2t).toBeUndefined();
+  });
+  it('passes when k²S² ≥ the typed I²t, and not when the I²t is above k²S²', () => {
+    const k2s2 = 143 * 143 * r0.cpcMm2 ** 2;
+    const ok = feeder({ ...base, breakerI2tA2s: k2s2 * 0.5 }), r = evaluateEarthing(project([ok]), ok);
+    expect(r).toMatchObject({ adiabatic: 'ok', adiabaticByI2t: true });
+    const over = feeder({ ...base, breakerI2tA2s: k2s2 * 2 }), ro = evaluateEarthing(project([over]), over);
+    expect(ro.adiabatic).toBe(r0.adiabatic);
+    expect(ro.adiabaticByI2t).toBeUndefined();
+  });
+  it('not used when the device does not trip instantaneously', () => {
+    const slow = feeder({ ...base, lengthM: 400, breakerI2tA2s: 1 }), r = evaluateEarthing(project([slow]), slow);
+    expect(r.faultA).toBeLessThan(r.tripA);
+    expect(r.adiabaticByI2t).toBeUndefined();
+  });
+});
+
 describe('item 11: the margin of new projects', () => {
   it('a new project starts at 1.2; a project saved without it opens with no margin', () => {
     expect(newProject('x').sensitivityMargin).toBe(1.2);

@@ -18,9 +18,15 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.413', date: '2026-12-06',
+    version: '2.414', date: '2026-12-06',
     items: [
       { title: 'Equipment library in the right-hand panel', text: 'On the SLD the equipment library is now the Equipment tab beside Properties, full width with category tabs, search and favourites. Click the empty drawing and it shows the library; pick a board or a circuit and it shows its properties. The thin strip is gone, so the drawing is wider (it comes back if you hide the panel, and in the SLD window).' }
+    ]
+  },
+  {
+    version: '2.413', date: '2026-12-06',
+    items: [
+      { title: 'Let-through energy on the protective conductor', text: 'When a breaker trips instantaneously and its let-through I²t is typed, the protective conductor also passes the earth fault check when k²S² is at least that I²t.' }
     ]
   },
   {
