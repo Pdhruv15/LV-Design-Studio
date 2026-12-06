@@ -101,7 +101,8 @@ export function deviceMenu(s: DeviceMenuState): CtxEntry[] {
     own = arrange(s);
     sel = select(s);
   }
-  return groups(repeatGroup(s.repeat), own, undoEntries(s), mod, viewGroup(), sel, paletteGroup(s));
+  // DTAG tags the devices and boards picked, in a group of its own.
+  return groups(repeatGroup(s.repeat), own, [{ label: 'Tag…', cmd: 'DTAG', key: 'DTAG' }], undoEntries(s), mod, viewGroup(), sel, paletteGroup(s));
 }
 
 /** The room under the cursor, on the blank-canvas menu: one flyout of the room's tools. */
