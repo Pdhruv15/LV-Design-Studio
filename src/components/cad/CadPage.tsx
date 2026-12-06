@@ -151,7 +151,8 @@ import { readRefFile } from './refFiles';
 import { blockStandIn, standInHandle, standInsFor, takeOverNote, takeOverSummary, type BlockInfo, type TakeOverCtx } from '../../model/cadTakeOver';
 import { drawnLayers, effective, layerStylesOf, LINETYPES, matchedProps, styleOf, withProps, type ObjectProps } from '../../model/cadLayerStyle';
 import { colourCss, colourLabel } from '../../model/cadColours';
-import { applyLayerPatch, archOnOf, currentLayerOf, extentsOf, isolate, layerFileOf, layersToChange, newLayerName, newPropsOf, renameLayer, restoreState, unisolate, withCurrentLayer, withNewLayer, withNewProps, withoutLayer, withoutState, withSavedState, type LayerPatch } from '../../model/cadLayerState';
+import { applyLayerPatch, archOnOf, currentLayerOf, extentsOf, isolate, layerFileOf, layersToChange, newLayerName, newPropsOf, renameLayer, restoreState, unisolate, withCurrentLayer, withNewLayer, withNewProps, withoutLayer, withoutState, withSavedState, BAD_CHARS, type LayerPatch } from '../../model/cadLayerState';
+import { angleBetween, copiesToLayer, idMaker, mergeLayers, mergeRefusal, objectsOn, toLayer, walkOrder, walkStep } from '../../model/cadLayerTools';
 import { DrawnSelectionPanel, ED_START, EditToolPanel, kindOf, SketchToolbar, type EditSettings, type EditTool, type SketchEdit } from './SketchEditPanel';
 import { arrayPolar, arrayRect, breakAt, chamfer, crossingsOf, edgesFor, explode, extend, extendPiece, fillet, gripMoved, gripsOf, isPath, join, aligned, alignOf, mirrored, offset, scaled, reachesOf, sketchInWindow, stretched, stretchPoints, throughDistance, trim, trimPiece, type Edit } from '../../model/cadEdit';
 import { ArrayPanel, ARL_START, MatchPanel, MATCH_START, SelectionPanel, type ArlSettings, type MatchSettings } from './DeviceEditPanel';
@@ -173,13 +174,16 @@ const hex = (rgb: number) => (rgb === 0xff000007 ? 'var(--cad-ink)' : `#${rgb.to
 const DOCK_W = 280, DOCK_MIN = 220, DOCK_MAX = 480, DOCK_KEY = 'lvds.cad.dock';
 /** Tools whose next point has a length and angle from the last one: the boxes of dynamic input. */
 const POINT_TOOLS: CadTool[] = ['line', 'xline', 'ray', 'pline', 'tray', 'cable', 'dim', 'dimlin', 'dimal', 'move', 'copy', 'dist', 'area', 'trace', 'leader'];
-const HELP = 'Commands: OPEN · CLOSE · CLOSEALL · SAVE (DXF) · SAVEDWG · ROOMS (add found rooms) · RA (click inside a room) · TRACE (trace a room) · PN (pick its name) · CT (cable tray run) · CR (cable route) · LR (link a line as a cable route) · SCHED (update schedules) · WC (wire circuits) · W1 (wire one) · TAGS · FILL (fill a room with an ELV device) · LUX (light a room by the lumen method) · RDT (room device template) · EM (emergency lighting) · SEL (select devices: Shift-click, or a window) · QS (quick select) · SELECTSIMILAR · ARL (array on line) · MA (match) · ALIGNH / ALIGNV / SPACE (the devices selected) · AL (align objects by points) · TR (trim) · EX (extend) · O (offset) · F (fillet) · CHA (chamfer) · BR (break) · J (join) · X (explode) · B (block from drawn objects: the dialog; -BLOCK on the command line) · I (the Blocks palette: this drawing, Recent, Library; -INSERT by name) · ATT (attribute definition for a block) · ATE (edit a block\'s attributes; or double-click it) · ATTEXT (the attributes as a table) · PO (point) · DIV (points at the divisions of an object) · ME (points every length along it) · PTYPE (point style) · DR (draw order: Front, Back, Above or Under an object) · TEXTTOFRONT (texts, dimensions, leaders over the rest) · MI (mirror) · SC (scale) · S (stretch) · AR (array) · CROP (BCROP, cut a block along an outline) · MP (match properties) · H (hatch) · HE (edit a hatch: pattern, spacing, angle, origin, islands; or double-click it) · BO (boundary: a closed polyline round an area) · LE (leader) · RT (room tag) · NORTH · PLANBASE (base point of the level) · LEVELBELOW (the level below, in grey) · LA (layer palette) · CLAYER (current layer) · LAYISO / LAYUNISO · RESTOREDWG (erased drawing objects back) · COV (coverage) · L (line) · XL (XLINE, construction line) · RAY · PL (polyline, C closes) · REC · C (circle) · A (arc, 3 points) · T (text) · MT (notes in a box, lines wrapped to its width) · MLD (multileader) · MLEADERADD / MLEADERREMOVE · MLA (align multileaders) · MLC (collect them) · MLS (multileader style) · ED (edit a text, dimension or multileader in place, or double-click it) · TJ (justify texts) · TH (text height; TH and mm sets new text or the texts picked) · FIND (find and replace words in the texts; FIND and words) · TA (align or space texts) · TC (text case) · TPREFIX / TSUFFIX · TOR (readable text) · TCEN (centre between two points) · TCOPY (words of another text) · TFRAME (circle, box or hexagon round texts) · TMASK (mask under texts) · TCOUNT (numbered texts) · DTAG (tags that follow devices; DTAG U brings them up to date) · KN (keynote with a legend) · RTALL (tag all rooms) · DIM (click a line, arc or circle, or two points) · DLI (linear) · DAL (aligned) · DRA (radius) · DDI (diameter) · DAN (angular) · DAR (arc length) · DJO (jogged radius) · DOR (ordinate; D sets its datum) · QDIM (a row of dimensions over a pick) · DIMSPACE (space rows of dimensions) · DIMBREAK (gaps where lines cross a dimension) · DIMTEDIT (move or turn a dimension\'s text) · DIMLAYER (layer of new dimensions) · ST (text style; STYLE R and a name makes it current) · D (dimension style; DIMSTYLE A updates the dimensions picked) · M (move) · CO (copy) · COPYCLIP (Ctrl+C) · COPYBASE (Ctrl+Shift+C) · PASTECLIP (Ctrl+V) · PASTEORIG · RO (rotate) · E (erase) · DI (distance) · AREA (O = object) · RA (room area) · DEV (add device) · M (move) · E (delete) · LI (inspect) · FIT (ZE) · Z (zoom: W window, P previous, S scale) · LAYERS (layers panel) · OSNAP (F3) · GRID (F7) · ORTHO (F8) · SNAP (F9) · POLAR (F10) · OTRACK (F11) · DYN (F12) · LWT · DS (drafting settings) · LEGEND (LG) / NOTES (a legend or notes table on a layout, moved by its frame) · SAVEAS · EXPORT · PUBLISH · F2 history · Esc cancels, Enter or Space ends a step or repeats the last command.';
+const HELP = 'Commands: OPEN · CLOSE · CLOSEALL · SAVE (DXF) · SAVEDWG · ROOMS (add found rooms) · RA (click inside a room) · TRACE (trace a room) · PN (pick its name) · CT (cable tray run) · CR (cable route) · LR (link a line as a cable route) · SCHED (update schedules) · WC (wire circuits) · W1 (wire one) · TAGS · FILL (fill a room with an ELV device) · LUX (light a room by the lumen method) · RDT (room device template) · EM (emergency lighting) · SEL (select devices: Shift-click, or a window) · QS (quick select) · SELECTSIMILAR · ARL (array on line) · MA (match) · ALIGNH / ALIGNV / SPACE (the devices selected) · AL (align objects by points) · TR (trim) · EX (extend) · O (offset) · F (fillet) · CHA (chamfer) · BR (break) · J (join) · X (explode) · B (block from drawn objects: the dialog; -BLOCK on the command line) · I (the Blocks palette: this drawing, Recent, Library; -INSERT by name) · ATT (attribute definition for a block) · ATE (edit a block\'s attributes; or double-click it) · ATTEXT (the attributes as a table) · PO (point) · DIV (points at the divisions of an object) · ME (points every length along it) · PTYPE (point style) · DR (draw order: Front, Back, Above or Under an object) · TEXTTOFRONT (texts, dimensions, leaders over the rest) · MI (mirror) · SC (scale) · S (stretch) · AR (array) · CROP (BCROP, cut a block along an outline) · MP (match properties) · H (hatch) · HE (edit a hatch: pattern, spacing, angle, origin, islands; or double-click it) · BO (boundary: a closed polyline round an area) · LE (leader) · RT (room tag) · NORTH · PLANBASE (base point of the level) · LEVELBELOW (the level below, in grey) · LA (layer palette) · CLAYER (current layer) · LAYISO / LAYUNISO · LAYCUR / COPYTOLAYER / LAYMRG / LAYWALK (layer tools) · ID (point) · ANGLE (between two lines) · RESTOREDWG (erased drawing objects back) · COV (coverage) · L (line) · XL (XLINE, construction line) · RAY · PL (polyline, C closes) · REC · C (circle) · A (arc, 3 points) · T (text) · MT (notes in a box, lines wrapped to its width) · MLD (multileader) · MLEADERADD / MLEADERREMOVE · MLA (align multileaders) · MLC (collect them) · MLS (multileader style) · ED (edit a text, dimension or multileader in place, or double-click it) · TJ (justify texts) · TH (text height; TH and mm sets new text or the texts picked) · FIND (find and replace words in the texts; FIND and words) · TA (align or space texts) · TC (text case) · TPREFIX / TSUFFIX · TOR (readable text) · TCEN (centre between two points) · TCOPY (words of another text) · TFRAME (circle, box or hexagon round texts) · TMASK (mask under texts) · TCOUNT (numbered texts) · DTAG (tags that follow devices; DTAG U brings them up to date) · KN (keynote with a legend) · RTALL (tag all rooms) · DIM (click a line, arc or circle, or two points) · DLI (linear) · DAL (aligned) · DRA (radius) · DDI (diameter) · DAN (angular) · DAR (arc length) · DJO (jogged radius) · DOR (ordinate; D sets its datum) · QDIM (a row of dimensions over a pick) · DIMSPACE (space rows of dimensions) · DIMBREAK (gaps where lines cross a dimension) · DIMTEDIT (move or turn a dimension\'s text) · DIMLAYER (layer of new dimensions) · ST (text style; STYLE R and a name makes it current) · D (dimension style; DIMSTYLE A updates the dimensions picked) · M (move) · CO (copy) · COPYCLIP (Ctrl+C) · COPYBASE (Ctrl+Shift+C) · PASTECLIP (Ctrl+V) · PASTEORIG · RO (rotate) · E (erase) · DI (distance) · AREA (O = object) · RA (room area) · DEV (add device) · M (move) · E (delete) · LI (inspect) · FIT (ZE) · Z (zoom: W window, P previous, S scale) · LAYERS (layers panel) · OSNAP (F3) · GRID (F7) · ORTHO (F8) · SNAP (F9) · POLAR (F10) · OTRACK (F11) · DYN (F12) · LWT · DS (drafting settings) · LEGEND (LG) / NOTES (a legend or notes table on a layout, moved by its frame) · SAVEAS · EXPORT · PUBLISH · F2 history · Esc cancels, Enter or Space ends a step or repeats the last command.';
 /** Bind's count in the Save line: reference lines, texts and hatches. */
 const boundText = (shapes: { kind: string }[]) => {
   const n = (k: string) => shapes.filter((x) => x.kind === k).length, en = (v: number) => v.toLocaleString('en-GB');
   const [l, t, h] = [n('line'), n('text'), n('hatch')];
   return [`${en(l)} reference line${l === 1 ? '' : 's'}`, t ? `${en(t)} text${t === 1 ? '' : 's'}` : '', h ? `${en(h)} hatch${h === 1 ? '' : 'es'}` : ''].filter(Boolean).join(', ');
 };
+/** LAYCUR, COPYTOLAYER, LAYMRG, LAYWALK, ID and ANGLE (src/model/cadLayerTools.ts): the word each says first, and what each asks next. */
+const LH_NAME: Partial<Record<CadTool, string>> = { laycur: 'LAYCUR', copytolayer: 'COPYTOLAYER', laymrg: 'LAYMRG', laywalk: 'LAYWALK', idpoint: 'ID', angle: 'ANGLE' };
+type LayerHk = { step: 'pick' | 'layer' | 'obj' | 'create' | 'from' | 'fromName' | 'into' | 'intoName' | 'confirm' | 'walk' | 'point' | 'first' | 'second'; ids?: string[]; name?: string; from?: string; into?: string; seg?: [Pt, Pt] };
 const PROMPT: Record<CadTool, string> = {
   none: 'Click an object to see what it is.',
   dist: 'DI  Specify first point:',
@@ -204,6 +208,12 @@ const PROMPT: Record<CadTool, string> = {
   hatch: 'HATCH  Pick an internal point (inside a closed object or a room), or use the Hatch strip: Select, Set point, Match:',
   hatchedit: 'HATCHEDIT  Select a hatch (its settings are in the Hatch strip):',
   boundary: 'BOUNDARY  Pick internal point or [Islands] <Islands on>:',
+  laycur: 'LAYCUR  Select objects:',
+  copytolayer: 'COPYTOLAYER  Select objects:',
+  laymrg: 'LAYMRG  Select an object on the layer to merge:',
+  laywalk: 'LAYWALK  [Next/Previous/Done] <Next>:',
+  idpoint: 'ID  Specify point:',
+  angle: 'ANGLE  Select the first line:',
   leader: 'LEADER  Specify leader arrow point:',
   mleader: 'MLEADER  Specify leader arrowhead location:',
   mleaderadd: 'MLEADERADD  Select a multileader:',
@@ -638,6 +648,9 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   // DTAG (src/model/cadDeviceTags.ts): what it asks next, the devices tagged (in pick order), what they show and the one a leader is for; the Show and Place last used.
   const [dt, setDt] = useState<{ step: 'ask' | 'pick' | 'show' | 'place' | 'click'; keys: string[]; show: DtagShow; idx: number } | null>(null);
   const dtLast = useRef<{ show: DtagShow; place: DtagPlaceMode }>({ show: 'circuit', place: 'beside' });
+  // LAYCUR, COPYTOLAYER, LAYMRG, LAYWALK, ID, ANGLE: what each asks next; LAYWALK keeps the project and layer rows from before it (Esc puts them back).
+  const [lh, setLh] = useState<LayerHk | null>(null);
+  const walkRef = useRef<{ base: Project; rows: LayerRow[]; order: string[]; i: number; shown: boolean } | null>(null);
   const [lw, setLw] = useState<{ step: 'pick' | 'after' | 'where' | 'side' | 'segment' | 'text' | 'every'; side: LabelSide; last?: string; seg?: { id: string; a: Pt; b: Pt; def: string }; heading?: string; rows?: string[][] } | null>(null);
   // TCOUNT: its prefix, number, step, digits and suffix, what it asks for next, and the texts placed (for Undo).
   const [tc, setTc] = useState<{ step: 'prefix' | 'start' | 'step' | 'suffix' | 'place' | 'pick'; prefix: string; n: number; inc: number; pad: number; suffix: string; placed: string[] } | null>(null);
@@ -791,6 +804,9 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
 
   // A tool chosen (ribbon or command line): start it afresh and say what it asks for.
   useEffect(() => {
+    // LAYWALK left any way but Done (Esc, another command): every layer back as it was, joined to the walk's undo step.
+    const walking = walkRef.current;
+    if (walking && tool !== 'laywalk') { walkRef.current = null; onChange(walking.base, 'LAYWALK  Every layer back as it was', true); cad.say('LAYWALK  Every layer is back as it was.'); }
     // Objects of the opened drawing picked: the first edit takes them over as drawn objects, then the tool goes on as if
     // drawn objects had been picked. A tool given up after that undoes the take-over.
     if (tool === 'none') { if (takenRef.current?.seen) cancelTakeOver(); }
@@ -803,7 +819,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     setEdPhase(first ? 'points' : 'pick');
     setEdAsk(tool === 'offset' && !pre ? 'offset' : tool === 'array' && first ? 'type' : null); setTextAsk(null); setTAsk(null); setPromptMenu(null); setMtAsk(null); setEdNote(null); setSnapOnce(null);
     setTc(tool === 'tcount' ? { step: 'prefix', prefix: '', n: 1, inc: 1, pad: 0, suffix: '', placed: [] } : null);
-    setCt(tool === 'count' ? cntNext.current : null); cntNext.current = null; setDt(null);
+    setCt(tool === 'count' ? cntNext.current : null); cntNext.current = null; setDt(null); setLh(null);
     setLw(tool === 'lensum' || tool === 'lbl' || tool === 'lentxt' || tool === 'traytag' ? { step: tool === 'lbl' ? 'segment' : 'pick', side: 'above' } : null);
     setKn(tool === 'keynote' ? { step: 'number', n: nextKeynote(sketch) } : null);
     setDlg((d) => (DIALOG_TOOLS.includes(tool as EditTool) ? 'edit' : d === 'edit' ? null : d));
@@ -839,6 +855,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     else if (tool === 'lentxt' && first) { setLw({ step: 'side', side: 'above' }); cad.say(LENTXT_SIDE); }
     else if (tool === 'traytag' && first) traytagPicked(pickedSk);
     else if (tool === 'dtag') dtagStart();
+    else if (LH_NAME[tool]) lhStart();
     // DRAWORDER with objects picked first and Front or Back chosen on a menu: done at once.
     if (tool === 'draworder' && first && (drMode === 'front' || drMode === 'back')) applyDrawOrder(drMode);
     if (tool !== 'draworder') setDrMode(null);
@@ -4082,6 +4099,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     }
     if ((tool === 'lensum' || tool === 'lentxt' || tool === 'traytag' || tool === 'lbl') && lw) { lwClick(at, pixel); return; }
     if (tool === 'dtag' && dt) { dtClick(at, pixel); return; }
+    if (LH_NAME[tool] && lh) { await lhClick(at, pixel); return; }
     if (tool === 'keynote' && kn) {
       if (kn.step === 'place') { setKn({ ...kn, step: 'text', at }); cad.say('KEYNOTE  Note text:'); input.current?.focus(); return; }
       if (kn.step === 'legend') { addKeynote(kn.n, kn.at!, kn.note ?? '', at); return; }
@@ -5001,6 +5019,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     }
     if ((tool === 'lensum' || tool === 'lentxt' || tool === 'traytag' || tool === 'lbl') && lw) { lwInput(raw, c); return; }
     if (tool === 'dtag' && dt) { dtInput(raw, c); return; }
+    if (LH_NAME[tool] && lh) { lhInput(raw, c); return; }
     if (tool === 'keynote' && kn) {
       if (kn.step === 'number') {
         const n = c ? Number(c) : kn.n;
@@ -5559,6 +5578,192 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     if (p) { click(p, 1e-9); return; }
     if (!c) { cad.setTool('none'); return; }
     cad.say('DTAG  Click where the tag goes:');
+  }
+
+  // ---- LAYCUR, COPYTOLAYER, LAYMRG, LAYWALK, ID, ANGLE (src/model/cadLayerTools.ts)
+
+  const lhSame = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+  /** Where a layer comes from; a name that is both a drawn layer and one of the architect's counts as drawn. */
+  const lhGroupOf = (n: string) => { const rs = lRows.filter((r) => lhSame(r.name, n)); return rs.find((r) => r.group === 'drawn')?.group ?? rs[0]?.group; };
+  const lhNameOf = (n: string) => lRows.find((r) => lhSame(r.name, n))?.name;
+  const lhObjs = (n: number) => `${n} object${n === 1 ? '' : 's'}`;
+  const lhKept = (n: number) => (n ? ` · ${n === 1 ? '1 tray or route stays on its own layer' : `${n} trays and routes stay on their own layers`}` : '');
+  /** What the step waits for. */
+  const lhPrompt = (h: LayerHk): string => {
+    const name = LH_NAME[tool] ?? '';
+    switch (h.step) {
+      case 'layer': return `COPYTOLAYER  Layer name or [Pick an object] <${curLayer}>:`;
+      case 'obj': return 'COPYTOLAYER  Select an object on the layer:';
+      case 'create': return `COPYTOLAYER  No layer ${h.name}. [Create/Retype] <Retype>:`;
+      case 'fromName': return 'LAYMRG  Layer to merge:';
+      case 'into': return 'LAYMRG  Select an object on the layer to merge into:';
+      case 'intoName': return 'LAYMRG  Layer to merge into:';
+      case 'confirm': return `LAYMRG  Merge ${lhObjs(objectsOn(sketch, h.from ?? ''))} of ${h.from} into ${h.into} and remove ${h.from}? [Yes/No] <No>:`;
+      case 'second': return 'ANGLE  Select the second line:';
+      case 'walk': { const w = walkRef.current; return w ? `LAYWALK  ${w.order[w.i]} (${w.i + 1} of ${w.order.length}) [Next/Previous/Done] <Next>:` : PROMPT.laywalk; }
+      default: return PROMPT[tool] || name;
+    }
+  };
+  /** The tool starts: the objects picked are taken (or asked for); the layer to merge, a point or a line is asked. */
+  function lhStart() {
+    const name = LH_NAME[tool]!;
+    if (!view) { cad.say(`${name}  Open a drawing first.`); cad.setTool('none'); return; }
+    if (tool === 'idpoint') { setLh({ step: 'point' }); return; }
+    if (tool === 'angle') { setLh({ step: 'first' }); return; }
+    if (tool === 'laymrg') { setLh({ step: 'from' }); return; }
+    if (tool === 'laywalk') { walkStart(); return; }
+    if (pickedSk.length) { lhObjects(pickedSk.map((it) => it.id)); return; }
+    if (pickedDw.length) { cad.say(`${name}  The objects of the opened drawing are not drawn objects.`); cad.setTool('none'); return; }
+    setLh({ step: 'pick' });
+  }
+  /** LAYCUR moves the objects picked to the current layer; COPYTOLAYER asks which layer. */
+  function lhObjects(ids: string[]) {
+    if (!view) return;
+    if (tool === 'copytolayer') { setLh({ step: 'layer', ids }); cad.say(`COPYTOLAYER  Layer name or [Pick an object] <${curLayer}>:`); return; }
+    const r = toLayer(sketch, ids, curLayer);
+    if (r.moved) change(withSketchItems(project, view.file, r.items), `LAYCUR  ${lhObjs(r.moved)} moved to ${curLayer}${lhKept(r.kept)} · ⌘Z to undo`);
+    else cad.say(r.already ? `LAYCUR  ${r.already === 1 ? 'The object is' : 'The objects are'} on ${curLayer} already.` : 'LAYCUR  Trays and cable routes stay on their own layers: nothing to move.');
+    cad.setTool('none');
+  }
+  /** COPYTOLAYER: copies in place on a layer (a new one when `create`), one undo step. */
+  function lhCopy(ids: string[], layer: string, create?: boolean) {
+    if (!view) return;
+    const r = copiesToLayer(sketch, ids, layer, idMaker(project));
+    if (!r.added.length) { cad.say(r.kept ? 'COPYTOLAYER  Trays and cable routes stay on their own layers: nothing to copy.' : 'COPYTOLAYER  Nothing to copy.'); cad.setTool('none'); return; }
+    const next = withSketchItems(project, view.file, [...sketch, ...r.added]);
+    change(create ? withNewLayer(next, view.file, layer) : next, `COPYTOLAYER  ${lhObjs(r.added.length)} copied to ${layer}${lhKept(r.kept)} · ⌘Z to undo`);
+    cad.setTool('none');
+  }
+  /** LAYMRG: both layers known: refused, or confirmed first. */
+  function lhMerge(from: string, into: string) {
+    const why = mergeRefusal(layerFile, from, into, lhGroupOf);
+    if (why) { cad.say(`LAYMRG  ${why}`); cad.setTool('none'); return; }
+    const h: LayerHk = { step: 'confirm', from, into };
+    setLh(h); cad.say(lhPrompt(h));
+  }
+  /** A layer named: by a click on one of its objects or by typing. */
+  function lhLayer(h: LayerHk, layer: string) {
+    if (h.step === 'obj') {
+      if (lhGroupOf(layer) !== 'drawn') { cad.say(`COPYTOLAYER  ${layer} is not a drawn layer: drawn objects cannot go there. ${lhPrompt(h)}`); return; }
+      lhCopy(h.ids ?? [], layer);
+    } else if (h.step === 'from' || h.step === 'fromName') {
+      const next: LayerHk = { step: 'into', from: layer }; setLh(next); cad.say(lhPrompt(next));
+    } else lhMerge(h.from ?? '', layer);
+  }
+  /** The layer of what is clicked: a drawn object's, or one of the opened drawing's. */
+  async function layerAt(at: Pt, pixel: number): Promise<string | undefined> {
+    const sk = hitAt(pickable, at, pickR * pixel);
+    if (sk) return sk.layer;
+    const o = view ? await view.pick(at[0], at[1], pickR * pixel, pickOn) : null;
+    return o ? view?.info.layers[o.layer]?.name : undefined;
+  }
+  const lhPoint = (at: Pt) => { cad.say(`ID  X = ${m(toM(at[0]))}, Y = ${m(toM(at[1]))}`); cad.setTool('none'); };
+  /** LAYWALK starts on the current layer; the project and rows from before it are kept for Esc. */
+  function walkStart() {
+    const order = walkOrder(lRows);
+    if (!view || !order.length) { cad.say('LAYWALK  There are no layers to show.'); cad.setTool('none'); return; }
+    const i = Math.max(0, order.findIndex((n) => lhSame(n, curLayer)));
+    walkRef.current = { base: project, rows: lRows, order, i, shown: false };
+    walkShow(i);
+  }
+  /** One layer shown (as Isolate does, and turned on if it was off or frozen); the first view is an undo step, the others join it. */
+  function walkShow(i: number) {
+    const w = walkRef.current;
+    if (!w || !view) return;
+    const name = w.order[i], mine = w.rows.filter((r) => lhSame(r.name, name));
+    let q = isolate(w.base, view.file, w.rows, [name]).project;
+    const off = mine.filter((r) => !r.on || r.freeze);
+    if (off.length) q = applyLayerPatch(q, view.file, off, { on: true, freeze: false });
+    onChange(q, 'LAYWALK  Layers shown one at a time', w.shown);
+    w.i = i; w.shown = true;
+    setLh({ step: 'walk' }); cad.say(`LAYWALK  ${name} (${i + 1} of ${w.order.length}) [Next/Previous/Done] <Next>:`);
+  }
+  /** Done keeps the view; the layers Isolate turned off come back with LAYUNISO. */
+  function walkDone() {
+    const w = walkRef.current;
+    walkRef.current = null;
+    if (view) cad.markDirty(view.file);
+    cad.say(`LAYWALK  Done: ${w ? `${w.order[w.i]} stays shown` : 'the view stays'} (LAYUNISO puts the other layers back)`);
+    cad.setTool('none');
+  }
+  /** A click with one of these tools. */
+  async function lhClick(at: Pt, pixel: number) {
+    if (!lh || !view) return;
+    const name = LH_NAME[tool]!;
+    if (lh.step === 'point') { lhPoint(at); return; }
+    if (lh.step === 'first' || lh.step === 'second') {
+      const sk = hitAt(pickable, at, pickR * pixel), seg = sk && segmentAt(sk, at);
+      if (!seg) { cad.say(`ANGLE  Nothing there: click a line or polyline. ${lhPrompt(lh)}`); return; }
+      if (lh.step === 'first') { const next: LayerHk = { step: 'second', seg }; setLh(next); cad.say(lhPrompt(next)); return; }
+      const r = angleBetween(lh.seg![0], lh.seg![1], seg[0], seg[1]);
+      cad.say(r ? `ANGLE  ${r.deg.toFixed(2)}° (the other side ${r.other.toFixed(2)}°)` : 'ANGLE  The lines are parallel.');
+      cad.setTool('none'); return;
+    }
+    if (lh.step === 'pick') {
+      const sk = hitAt(pickable, at, pickR * pixel);
+      if (!sk) { cad.say(`${name}  Nothing there. ${PROMPT[tool]}`); return; }
+      const sks = pickedKeys.has(`sk:${sk.id}`) ? pickedSk.filter((x) => x.id !== sk.id) : [...pickedSk, sk];
+      pick([], sks); cad.say(`${name}  ${picks(sks.length)} — Enter when done`); return;
+    }
+    if (lh.step === 'obj' || lh.step === 'from' || lh.step === 'into') {
+      const layer = await layerAt(at, pixel);
+      if (!layer) { cad.say(`${name}  Nothing there. ${lhPrompt(lh)}`); return; }
+      lhLayer(lh, layer); return;
+    }
+    cad.say(lhPrompt(lh));
+  }
+  /** What is typed for these tools: Enter on the pick, a layer name, an option, Yes or No, Next, Previous or Done, or a point. */
+  function lhInput(raw: string, c: string) {
+    if (!lh || !view) return;
+    const name = LH_NAME[tool]!, bad = () => cad.say(`${name}  "${raw}" is not an option. ${lhPrompt(lh)}`);
+    switch (lh.step) {
+      case 'point': { const p = typedPoint(raw, undefined, cursor.at); if (p) lhPoint(p); else if (!c) cad.setTool('none'); else cad.say(PROMPT.idpoint); return; }
+      case 'first': case 'second': if (!c) cad.setTool('none'); else cad.say(lhPrompt(lh)); return;
+      case 'pick': if (c) { cad.say(PROMPT[tool]); return; } if (!pickedSk.length) cad.setTool('none'); else lhObjects(pickedSk.map((it) => it.id)); return;
+      case 'layer': {
+        if (c === 'P' || c === 'PICK') { const next: LayerHk = { ...lh, step: 'obj' }; setLh(next); cad.say(lhPrompt(next)); return; }
+        const typed = c ? raw : curLayer, row = lRows.find((r) => lhSame(r.name, typed));
+        if (!row) { const next: LayerHk = { ...lh, step: 'create', name: typed }; setLh(next); cad.say(lhPrompt(next)); return; }
+        if (row.group !== 'drawn') { cad.say(`COPYTOLAYER  ${row.name} is not a drawn layer: drawn objects cannot go there. ${lhPrompt(lh)}`); return; }
+        lhCopy(lh.ids ?? [], row.name); return;
+      }
+      case 'obj': if (!c) { const next: LayerHk = { ...lh, step: 'layer' }; setLh(next); cad.say(lhPrompt(next)); } else cad.say(lhPrompt(lh)); return;
+      case 'create': {
+        if (c === '' || c === 'R' || c === 'RETYPE') { const next: LayerHk = { ...lh, step: 'layer' }; setLh(next); cad.say(lhPrompt(next)); return; }
+        if (c !== 'C' && c !== 'CREATE') { bad(); return; }
+        const n = (lh.name ?? '').trim();
+        if (!n || BAD_CHARS.test(n)) { cad.say('COPYTOLAYER  A layer name cannot have < > / \\ " : ; ? * | , = or `.'); const next: LayerHk = { ...lh, step: 'layer' }; setLh(next); cad.say(lhPrompt(next)); return; }
+        lhCopy(lh.ids ?? [], n, true); return;
+      }
+      case 'from': case 'into':
+        if (c === 'N' || c === 'NAME') { const next: LayerHk = { ...lh, step: lh.step === 'from' ? 'fromName' : 'intoName' }; setLh(next); cad.say(lhPrompt(next)); return; }
+        if (!c) cad.setTool('none'); else cad.say(lhPrompt(lh));
+        return;
+      case 'fromName': case 'intoName': {
+        if (!c) { cad.setTool('none'); return; }
+        const layer = lhNameOf(raw);
+        if (!layer) { cad.say(`LAYMRG  No layer ${raw}. ${lhPrompt(lh)}`); return; }
+        lhLayer(lh, layer); return;
+      }
+      case 'confirm': {
+        if (c === 'Y' || c === 'YES') {
+          const from = lh.from ?? '', into = lh.into ?? '', r = mergeLayers(project, view.file, from, into);
+          change(r.project, `LAYMRG  ${from} merged into ${into} (${lhObjs(r.count)}); ${from} removed · ⌘Z to undo`);
+          cad.setTool('none'); return;
+        }
+        if (c === '' || c === 'N' || c === 'NO') { cad.say('LAYMRG  Cancelled.'); cad.setTool('none'); return; }
+        bad(); return;
+      }
+      case 'walk': {
+        const w = walkRef.current;
+        if (!w) { cad.setTool('none'); return; }
+        if (c === '' || c === 'N' || c === 'NEXT') walkShow(walkStep(w.order, w.i, 1));
+        else if (c === 'P' || c === 'PREVIOUS') walkShow(walkStep(w.order, w.i, -1));
+        else if (c === 'D' || c === 'DONE') walkDone();
+        else bad();
+        return;
+      }
+    }
   }
 
   // ---- LENSUM, LENTXT, LBL (src/model/cadLengthTools.ts)
