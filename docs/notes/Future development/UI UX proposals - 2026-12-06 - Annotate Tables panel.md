@@ -1,6 +1,6 @@
 # UI / UX proposal — Design CAD Annotate: Tables panel (2026-12-06)
 
-Status: **waiting for approval.** Nothing is built.
+Status: **approved 2026-12-06** — the user took the recommendation on each of A–E: the panel after Tags, a dialog for Table, the symbol legend first, Update tables by hand with a "needs update" mark, and Count and Lengths on the panel. Built in the three PRs below, in order.
 
 The approved Annotate plan (2026-11-23) is built: Text, Dimensions, Leaders, Tags, Markup and Centre lines (PRs 783, 808, 818, 825, 828, 887, 890 and 898). The 2026-11-08 proposal and mockup (`docs/mockups/cad-annotate-tab-mockup.html`) also had a **Tables** panel: Table, From project data… and Update tables. It was never approved. This note proposes it, starting from the tools the app already has.
 
