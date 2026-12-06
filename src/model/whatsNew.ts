@@ -18,7 +18,7 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.385', date: '2026-12-06',
+    version: '2.390', date: '2026-12-06',
     items: [
       { title: 'Phase conductor checked at the maximum fault', text: 'Each cable\'s phase conductor is now checked against the maximum fault (IEC 60364-4-43), using a new "Let-through I²t" field on the breaker when the cable is smaller than the fault needs. Circuits that fail or need that figure are listed in the earth fault report.' }
     ]

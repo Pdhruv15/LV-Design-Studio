@@ -104,7 +104,7 @@ Each cause is marked as method, missing element, or units/input.
 9. **Cable adiabatic check: method.**
    - The app checks the protective conductor against the minimum earth-fault current at a fixed 0.1 s.
    - The hand calculation checks the phase conductor against the maximum current at 0.01 s, then the let-through I²t.
-   - From v2.385 the app also checks the phase conductor against the maximum current at 0.01 s and the let-through I²t (a feeder field; C5 carries 25000 A²s).
+   - From v2.390 the app also checks the phase conductor against the maximum current at 0.01 s and the let-through I²t (a feeder field; C5 carries 25000 A²s).
 10. **SDB-A load: units/input and method.**
     - OUT-A1 (3.2 kW) is part of SDB-A's 28.5 kW, entered as a single-phase circuit on phase R.
     - The app sizes the incomer on the most loaded phase: 55.07 A.
@@ -134,7 +134,7 @@ These are listed rather than skipped:
   - Phase-neutral loop, maximum and minimum.
   - Icm ≥ ip.
   - 1.2 sensitivity margin.
-  - Phase-conductor adiabatic check with the device clearing time and let-through I²t: done in v2.385 (`phaseAdiabatic`, S min within 0.7 to 2.5 % of the hand calculation).
+  - Phase-conductor adiabatic check with the device clearing time and let-through I²t: done in v2.390 (`phaseAdiabatic`, S min within 0.7 to 2.5 % of the hand calculation).
   - Panel diversity in the sizing current and in the boards above.
 - **On the SLD:**
   - The transformer is numbered TX-1. The ID T1 is kept only for the transformer summary form.
