@@ -5123,7 +5123,7 @@ describe('CAD 2D gap plan: TEXTEDIT, a double-click on a text or dimension to ty
     act(() => state.toggle('osnap'));
     await rightClickAt(X + 300, 100);
     const menu = () => [...document.querySelectorAll<HTMLButtonElement>('[role="menu"][aria-label="Edit drawn objects"] > button')];
-    expect(menu().map((b) => rowLabel(b))).toEqual(['Text tools', 'Clipboard', 'Undo', 'Redo', 'Erase', 'Move', 'Copy selection', 'Rotate', 'Draw order', 'Isolate', 'Pan', 'Zoom', 'Select similar', 'Invert selection', 'Deselect all', 'Quick select…', 'Count', 'Properties', 'Options…']);
+    expect(menu().map((b) => rowLabel(b))).toEqual(['Text tools', 'Clipboard', 'Undo', 'Redo', 'Erase', 'Move', 'Copy selection', 'Rotate', 'Draw order', 'Layer', 'Isolate', 'Pan', 'Zoom', 'Select similar', 'Invert selection', 'Deselect all', 'Quick select…', 'Count', 'Properties', 'Options…']);
     await act(async () => { menu()[0].click(); });
     const tools = () => [...document.querySelectorAll<HTMLButtonElement>('[role="menu"][aria-label="Text tools"] button')];
     expect(tools().map((b) => rowLabel(b))).toEqual(['Edit text', 'Find and replace…', 'Justify', 'Text height', 'Case', 'Frame', 'Background mask', 'Add selected', 'Make block…']);
@@ -5279,7 +5279,7 @@ describe('CAD 2D gap plan: MTEXT, notes in a box with their lines wrapped to its
     act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
     expect(state.tool).toBe('none');
     await rightClickAt(X + 500, 5900);
-    expect(menuRows('[aria-label="Edit drawn objects"]')).toEqual(['Repeat TEXTEDIT', 'Note tools', 'Clipboard', 'Undo', 'Redo', 'Erase', 'Move', 'Copy selection', 'Rotate', 'Draw order', 'Isolate', 'Pan', 'Zoom', 'Select similar', 'Invert selection', 'Deselect all', 'Quick select…', 'Count', 'Properties', 'Options…']);
+    expect(menuRows('[aria-label="Edit drawn objects"]')).toEqual(['Repeat TEXTEDIT', 'Note tools', 'Clipboard', 'Undo', 'Redo', 'Erase', 'Move', 'Copy selection', 'Rotate', 'Draw order', 'Layer', 'Isolate', 'Pan', 'Zoom', 'Select similar', 'Invert selection', 'Deselect all', 'Quick select…', 'Count', 'Properties', 'Options…']);
     expect(menuRows('[aria-label="Note tools"]')).toEqual([]);
     await chooseMenu('Note tools', 'Width…');
     expect(last()).toBe('MTEXT  Width (m) <3.00>:');
@@ -5381,7 +5381,7 @@ describe('CAD 2D gap plan: DRAWORDER and TEXTTOFRONT, the order the drawn object
     project = start;
     act(() => state.toggle('osnap'));
     await rightClickAt(X + 6000, 0);
-    expect(menuRows('[aria-label="Edit drawn objects"]')).toEqual(['Line tools', 'Clipboard', 'Undo', 'Redo', 'Erase', 'Move', 'Copy selection', 'Scale', 'Rotate', 'Mirror', 'Draw order', 'Isolate', 'Pan', 'Zoom', 'Select similar', 'Invert selection', 'Deselect all', 'Quick select…', 'Count', 'Properties', 'Options…']);
+    expect(menuRows('[aria-label="Edit drawn objects"]')).toEqual(['Line tools', 'Clipboard', 'Undo', 'Redo', 'Erase', 'Move', 'Copy selection', 'Scale', 'Rotate', 'Mirror', 'Draw order', 'Layer', 'Isolate', 'Pan', 'Zoom', 'Select similar', 'Invert selection', 'Deselect all', 'Quick select…', 'Count', 'Properties', 'Options…']);
     await chooseMenu('Draw order');
     expect(options().map((b) => b.textContent)).toEqual(['Bring to front', 'Send to back', 'Above object', 'Under object']);
     await act(async () => { options()[1].click(); });

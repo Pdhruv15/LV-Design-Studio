@@ -18,15 +18,22 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.387', date: '2026-12-06',
+    version: '2.394', date: '2026-12-06',
     items: [
       { title: 'Design CAD: Mask and the Markup panel', text: 'Annotate → Markup has Mask (MASK or WIPEOUT): two corners, or P and its points, cover what is under it in the paper colour, to keep tags readable over trays and the underlay. Its outline shows only when picked; it prints white and saves to DXF and DWG as a solid hatch on LV-MASK. Revision cloud sits beside it, with North arrow.', action: 'cad', actionLabel: 'Open Design CAD' }
     ]
   },
   {
-    version: '2.385', date: '2026-12-06',
+    version: '2.393', date: '2026-12-06',
     items: [
       { title: 'Design CAD: Leaders and Tags panels', text: 'Annotate now has a Leaders panel and a Tags panel. Leaders: Multileader, the multileader style list, a layer list for new multileaders (LV-ANNO as before, the current layer, or a layer you choose; MLEADERLAYER), and Add leader, Remove leader, Align and Collect. Tags: Room tag, Tag all rooms and Keynote.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.391', date: '2026-12-06',
+    items: [
+      { title: 'Design CAD: Layer tools', text: 'LAYCUR moves what is picked to the current layer, COPYTOLAYER copies it to another, LAYMRG merges one drawn layer into another and LAYWALK shows the layers one at a time (Esc puts them back). Trays and cable routes stay on their own layers. Also in the right-click Layer menu.', action: 'cad', actionLabel: 'Open Design CAD' },
+      { title: 'Design CAD: ID and ANGLE', text: 'ID gives a point\'s coordinates in metres; ANGLE gives the angle between two lines.', action: 'cad', actionLabel: 'Open Design CAD' }
     ]
   },
   {

@@ -321,4 +321,105 @@ describe('CAD command aliases (2026-11-14)', () => {
     await command('DTAG U');
     await until(() => state.history.includes('DTAG  Every tag is up to date.'));
   });
+  describe('layer tools, ID and ANGLE (batch 6)', () => {
+    const FILE = 'sample-villa-gf.dxf';
+    const layered = (extra: Partial<Project> = {}): Project => ({ ...villa, ...extra, cadSketch: [{ file: FILE, items: [{ ...line('S1', [X, 0], [X + 4000, 0]), layer: 'E-TEMP' }, line('S2', [X + 6000, 1000], [X + 6000, 5000])] }] });
+    const layerOf = (id: string) => items().find((x) => x.id === id)!.layer;
+
+    it('LAYCUR on picked lines moves them to the current layer, said once as one undo step', async () => {
+      project = layered({ cadLayerFile: { [FILE]: { current: 'E-LIGHT', layers: ['E-LIGHT', 'E-TEMP'] } } });
+      act(() => root.render(<Host start={project} />)); await flush();
+      await dragWindow([X - 500, -500], [X + 7000, 6000]);
+      await command('LAYCUR');
+      await until(() => state.history.includes('LAYCUR  2 objects moved to E-LIGHT · ⌘Z to undo'));
+      expect([layerOf('S1'), layerOf('S2')]).toEqual(['E-LIGHT', 'E-LIGHT']);
+      expect(state.tool).toBe('none');
+    });
+
+    it('ID gives a point in metres and ANGLE the angle between two lines', async () => {
+      await start();
+      await command('ID');
+      await until(() => hist().includes('ID  Specify point:'));
+      await command('4000,2500');
+      await until(() => state.history.some((l) => /^ID {2}X = [\d.]+ m, Y = [\d.]+ m$/.test(l)));
+      expect(state.tool).toBe('none');
+      await command('ANGLE');
+      await until(() => hist().includes('ANGLE  Select the first line:'));
+      await clickAt(X + 2000, 0);
+      await until(() => hist().includes('ANGLE  Select the second line:'));
+      await clickAt(X + 6000, 3000);
+      await until(() => state.history.includes('ANGLE  90.00° (the other side 90.00°)'));
+      expect(state.tool).toBe('none');
+    });
+
+    it('LAYWALK shows one layer at a time; Esc puts every layer back exactly as it was', async () => {
+      const before = layered({ cadLayerFile: { [FILE]: { layers: ['E-TEMP'] } } });
+      project = before;
+      act(() => root.render(<Host start={before} />)); await flush();
+      await command('LAYWALK');
+      await until(() => /LAYWALK {2}LV-SKETCH \(\d+ of \d+\) \[Next\/Previous\/Done\] <Next>:/.test(hist()));
+      expect(project).not.toBe(before);
+      await command('');
+      await until(() => state.history.filter((l) => /^LAYWALK {2}\S+ \(\d+ of \d+\) /.test(l)).length === 2);
+      expect(state.history.filter((l) => /^LAYWALK {2}\S+ \(\d+ of \d+\) /.test(l))[1]).not.toContain('LV-SKETCH');
+      expect(project.cadLayerFile?.[FILE]?.iso?.length).toBeGreaterThan(0);
+      act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
+      await until(() => state.history.includes('LAYWALK  Every layer is back as it was.'));
+      expect(project).toBe(before);
+      expect(state.tool).toBe('none');
+    });
+
+    it('LAYWALK Done keeps the view', async () => {
+      const before = layered({ cadLayerFile: { [FILE]: { layers: ['E-TEMP'] } } });
+      project = before;
+      act(() => root.render(<Host start={before} />)); await flush();
+      await command('LAYWALK');
+      await until(() => hist().includes('LAYWALK  LV-SKETCH ('));
+      await command('D');
+      await until(() => state.history.some((l) => l.startsWith('LAYWALK  Done: LV-SKETCH stays shown')));
+      expect(project).not.toBe(before);
+      expect(state.history).not.toContain('LAYWALK  Every layer is back as it was.');
+    });
+
+    it('LAYMRG asks both layers, then Yes merges one into the other as one undo step; the current layer is refused', async () => {
+      project = layered({ cadLayerFile: { [FILE]: { layers: ['E-TEMP', 'E-LIGHT'] } } });
+      act(() => root.render(<Host start={project} />)); await flush();
+      await command('LAYMRG');
+      await until(() => hist().includes('LAYMRG  Select an object on the layer to merge:'));
+      await clickAt(X + 2000, 0);
+      await until(() => hist().includes('LAYMRG  Select an object on the layer to merge into:'));
+      await command('N');
+      await until(() => hist().includes('LAYMRG  Layer to merge into:'));
+      await command('E-LIGHT');
+      await until(() => hist().includes('LAYMRG  Merge 1 object of E-TEMP into E-LIGHT and remove E-TEMP? [Yes/No] <No>:'));
+      await command('Y');
+      await until(() => state.history.includes('LAYMRG  E-TEMP merged into E-LIGHT (1 object); E-TEMP removed · ⌘Z to undo'));
+      expect(layerOf('S1')).toBe('E-LIGHT');
+      expect(project.cadLayerFile?.[FILE]?.layers).toEqual(['E-LIGHT']);
+      await command('CLAYER E-LIGHT');
+      await until(() => state.history.some((l) => l.startsWith('CLAYER  Current layer: E-LIGHT')));
+      await command('LAYMRG');
+      await until(() => state.tool === 'laymrg');
+      await clickAt(X + 2000, 0);
+      await until(() => hist().includes('merge into:'));
+      await command('N');
+      await command('LV-SKETCH');
+      await until(() => state.history.includes('LAYMRG  E-LIGHT is the current layer; set another one current first.'));
+    });
+
+    it('COPYTOLAYER with a name that is not a layer offers Create, then copies in place', async () => {
+      await start();
+      await dragWindow([X - 500, -500], [X + 4500, 500]);
+      await command('COPYTOLAYER');
+      await until(() => hist().includes('COPYTOLAYER  Layer name or [Pick an object] <LV-SKETCH>:'));
+      await command('E-POWR');
+      await until(() => hist().includes('COPYTOLAYER  No layer E-POWR. [Create/Retype] <Retype>:'));
+      await command('C');
+      await until(() => state.history.includes('COPYTOLAYER  1 object copied to E-POWR · ⌘Z to undo'));
+      expect(items()).toHaveLength(3);
+      expect(items().filter((x) => x.layer === 'E-POWR')).toHaveLength(1);
+      expect(layerOf('S1')).toBe('LV-SKETCH');
+      expect(project.cadLayerFile?.[FILE]?.layers).toContain('E-POWR');
+    });
+  });
 });

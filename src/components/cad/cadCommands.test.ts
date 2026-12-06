@@ -63,6 +63,8 @@ const ADDED: Record<string, string> = {
   LENSUM: 'lensum', LENTXT: 'lentxt', LABELLEN: 'lentxt', TRAYTAG: 'traytag', LBL: 'lbl', LINELABEL: 'lbl',
   // Batch 4 (2026-12-04): linked device tags.
   DTAG: 'dtag', DEVTAG: 'dtag',
+  // Batch 6 (2026-12-06): layer tools, point and angle.
+  LAYCUR: 'laycur', COPYTOLAYER: 'copytolayer', LAYMRG: 'laymrg', LAYWALK: 'laywalk', ID: 'idpoint', IDPOINT: 'idpoint', ANGLE: 'angle',
   // Command aliases (2026-11-14): A and B of the proposal.
   N: '!new', AT: '!attDef', AE: 'attedit', '-I': 'insert', ISOLATE: '!isolateObjects', UNISOLATE: '!unisolateObjects', PT: 'point', RC: 'revcloud',
   BS: '!bsave', BC: '!bclose', '-B': 'block', SA: '!save', EXP: '!export', OR: '!ortho', SN: '!snap', AL: 'align', ALIGNH: '!alignDevices',

@@ -99,7 +99,7 @@ export function renameRefusal(r: LayerRef): string | undefined {
   if (isApp(r.name)) return `${r.name} is one of the app's own layers; it keeps its name.`;
   return undefined;
 }
-const BAD_CHARS = /[<>/\\":;?*|,=`]/;
+export const BAD_CHARS = /[<>/\\":;?*|,=`]/;
 /** A drawn layer renamed: the objects on it, its style, the current layer, the states, Isolate's set and the layouts'
  * viewport freezes follow. `taken`: every layer name of the drawing (the architect's and references' too). */
 export function renameLayer(p: Project, file: string, from: string, to: string, taken: string[]): { project: Project } | { error: string } {
