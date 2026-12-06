@@ -18,9 +18,15 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.406', date: '2026-12-06',
+    version: '2.409', date: '2026-12-06',
     items: [
       { title: 'More calculation checks', text: 'More regression tests now check protection curves, transformer checks, motor starting, busbar factors, power factor correction and transformers in parallel against hand calculations.' }
+    ]
+  },
+  {
+    version: '2.407', date: '2026-12-06',
+    items: [
+      { title: 'Busduct as a feeder conductor', text: 'A feeder can now be a busduct instead of a cable: tick Busduct in the circuit form and enter R and X per metre, the PE resistance and the rating. The fault levels, earth loop and voltage drop use its length times those values, and it is not listed as a cable.' }
     ]
   },
   {

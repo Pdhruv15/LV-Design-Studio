@@ -1,6 +1,8 @@
 import { C_MAX, C_MV, DEFAULT_GRID_XR, DEFAULT_TRANSFORMER_XR, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XD_TRANSIENT_DEFAULT_PCT, GENERATOR_XR, MOTOR_LOCKED_ROTOR_MULTIPLE, MOTOR_RX, cableImpedance, generatorKg, generatorMaxZ, generatorMinZ, gridFaultMvaMin, gridImpedance, gridImpedanceMin, transformerZ, type Impedance } from './electrical';
 import { DEFAULT_BASE_MVA, peakFactor, puBase, type PuValue } from './perUnit';
 import type { CableFamily } from './cableFamily';
+import { busductZ } from './busduct';
+import type { Feeder } from '../types';
 
 // Short circuit sketch: a drawn network of buses, sources, transformers, cables, generators and motors, solved in per
 // unit with the nodal admittance method (any network, meshes included). Every element takes its impedance from the
@@ -12,7 +14,7 @@ export interface ScBus { id: string; name: string }
 /** A grid source; the minimum level (faultMvaMin, else faultKaMin) is used in the minimum case when given. */
 export interface ScSource { id: string; busId: string; kv: number; faultMva?: number; faultKa?: number; faultMvaMin?: number; faultKaMin?: number; xr?: number }
 export interface ScTransformer { id: string; name: string; fromBusId: string; toBusId: string; kva: number; primaryKv: number; secondaryKv: number; zPct: number; xr?: number; pkKw?: number; vectorGroup?: string; tapPct?: number }
-export interface ScCable { id: string; fromBusId: string; toBusId: string; csaMm2: number; family: CableFamily; lengthM: number; runs?: number }
+export interface ScCable { id: string; fromBusId: string; toBusId: string; csaMm2: number; family: CableFamily; lengthM: number; runs?: number; busduct?: Feeder['busduct'] }
 export interface ScGenerator { id: string; name: string; busId: string; kva: number; xdSubPct?: number; xdTransPct?: number; sustainedMultiple?: number; xr?: number;
   /** Armature resistance ra, % on the rating (absent = from the X/R). */
   raPct?: number;
@@ -162,8 +164,12 @@ function build(sketch: ScSketch, mode: ScMode): Network {
     const base = baseAt(c.fromBusId) ?? baseAt(c.toBusId);
     if (!base) continue; // no voltage: reported with the bus
     let z: Impedance;
-    try { z = cableImpedance(c.csaMm2, c.lengthM, c.runs ?? 1, c.family); } catch { warnings.push(`Cable ${c.id}: no cable data for ${c.csaMm2} mm².`); continue; }
-    if (mode === 'min') z = { r: z.r * K_THETA_MIN, x: z.x };
+    const bz = busductZ(c, mode === 'min' ? 'min' : 'max'); // a busduct: its own R and X, the minimum-case R already factored
+    if (bz) z = bz;
+    else {
+      try { z = cableImpedance(c.csaMm2, c.lengthM, c.runs ?? 1, c.family); } catch { warnings.push(`Cable ${c.id}: no cable data for ${c.csaMm2} mm².`); continue; }
+      if (mode === 'min') z = { r: z.r * K_THETA_MIN, x: z.x };
+    }
     const zPer = asPu(z, base.zOhm);
     element({ id: c.id, kind: 'cable', name: `Cable ${c.id}`, data: `${n(c.csaMm2)} mm², ${n(c.lengthM)} m${c.runs && c.runs > 1 ? `, ${c.runs} runs` : ''}`, baseKv: base.kv }, zPer);
     // Fault points inside the cable split it into chained segments.
