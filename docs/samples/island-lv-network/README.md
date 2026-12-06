@@ -92,7 +92,7 @@ Each cause is marked as method, missing element, or units/input.
    - The hand calculation keeps F0 at the value of one set (31.40 kA).
    - The sketch adds the second set's contribution through TU2 and TU1, giving 48.95 kA.
    - The expected value is kept as given. It is worth a second look in the hand calculation.
-7. **Phase-neutral faults: built in v2.383.**
+7. **Phase-neutral faults: built in v2.388.**
    - `phaseNeutralFault` adds the neutrals of the upstream cables: maximum within 0.9 %, minimum within 2.3 % (see comparison.md, section c).
    - The nearest older figures stay for reference, not comparable:
      - The earth-fault loop, phase to protective conductor, at minimum. It uses a factor of 1.2, Ze from the maximum source level, and CPC sizes from the app's default rule, because the sample gives none.
@@ -131,7 +131,7 @@ These are listed rather than skipped:
   - Q1 ACB settings (Isd 4800 A, Ii off), Icu and Icm.
   - Cable R and X saved with the project.
 - **Calculations:**
-  - Phase-neutral loop, maximum and minimum: done, v2.383.
+  - Phase-neutral loop, maximum and minimum: done, v2.388.
   - Icm ≥ ip.
   - 1.2 sensitivity margin.
   - Phase-conductor adiabatic check with the device clearing time.
