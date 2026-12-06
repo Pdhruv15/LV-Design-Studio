@@ -6,22 +6,22 @@ import { REFERENCE_CABLE_TABLE, type CableSpec } from '../calc/cableTable';
 import { SAMPLE_DATE } from './startSamples';
 
 /** The island LV network (diesel generation) sample, docs/samples/island-lv-network: an LV network under an 11 / 0.4 kV
- * transformer with the data of a hand calculation (sample_project.json), entered in the app's own model. The app has no
- * generator set on the MV side, no busduct, step-up transformer or 11 kV cable, so everything above T1 is one MV grid
- * source, the equivalent of G1 + W0 + TU1 from the hand calculation. Scenario A: one generator set; B: two in parallel
- * (the equivalent source has twice the fault level). Written by islandSample.test.ts (WRITE_ISLAND_SAMPLE=1). */
+ * transformer with the data of a hand calculation (sample_project.json), entered in the app's own model. Scenario A enters
+ * the real chain: the generator set G1 as the supply of a first board, the busduct W0 and the 11 kV cable C1 as feeders,
+ * the step-up transformer TU1 and T1 as in-line transformers (board voltages 0.4, 0.4, 11 and 0.4 kV). A board takes one
+ * generator source, so scenario B (two sets in parallel) keeps one MV grid source with twice the fault level of the
+ * equivalent of G1 + W0 + TU1. Written by islandSample.test.ts (WRITE_ISLAND_SAMPLE=1). */
 
 export type IslandScenario = 'A' | 'B';
 
-/** Fault level of the equivalent source at 11 kV, kA, and its X/R (from the hand calculation: the source at F0A, R 0.93 / X 10.79 mΩ at 400 V). */
-const GRID_KA: Record<IslandScenario, number> = { A: 0.8144, B: 1.6289 };
+/** Scenario B only: fault level of the equivalent source at 11 kV, kA, and its X/R (from the hand calculation: two sets in parallel, the source at F0A,
+ * R 0.93 / X 10.79 mΩ at 400 V for one set). No minimum: scenario B gives none. */
+const GRID_KA_B = 1.6289;
 const GRID_XR = 11.56;
-/** Minimum fault level of the equivalent source at 11 kV, kA (the hand calculation's F0A Ik min, 10.505 kA at 400 V).
- * Scenario B gives no minimum. */
-const GRID_KA_MIN: Partial<Record<IslandScenario, number>> = { A: 0.382 };
 
 export const ISLAND_NOTE = 'Anonymised demonstration data. Equipment, lengths and loads are illustrative. Revision S01, 400 V, 50 Hz, TN-S. '
-  + 'The generator set G1, busduct W0, step-up transformer TU1 and 11 kV cable C1 are not modelled: the 11 kV bus is a grid source with the fault level of that chain (G1 + W0 + TU1 equivalent).';
+  + 'Scenario A enters the chain G1, W0, TU1, C1 and T1 as it is (generator source, busduct, in-line transformers, board voltages). '
+  + 'Scenario B (two sets in parallel) takes the 11 kV bus as a grid source with the fault level of G1 + W0 + TU1 twice over, because a board takes one generator source.';
 
 const LVB = 'LVB-01';
 const board = (id: string, kind: Board['kind'], upstreamId: string | undefined, location: string, more: Partial<Board> = {}): Board =>
@@ -33,6 +33,19 @@ const incomer = (id: string, q: string, from: string, to: string, csa: number, l
   breakerRatingA: inA, breakerIcuKa: icuKa, breakerIcmKa: icmKa, breakerType: 'MCCB', breakerImMultiple: 10, breakerClearingS: 0.01, feedsBoardId: to, ...more
 });
 
+/** Scenario A above LVB-01: G1 on its own first board, W0 to the LV side of TU1, TU1 and the 11 kV cable C1 to the 11 kV bus, then T1 to LVB-01.
+ * The breaker fields of W0, C1 and T1 are not in the hand calculation: they carry placeholders and take no part in its results. */
+const chainBoards = (): Board[] => [
+  board('GEN', 'MDB', undefined, 'Generator set G1 terminals', { voltageV: 400, supply: { fedFrom: 'Generator set G1', kind: 'generator', ratedKva: 3000, xdPct: 15, raPct: 1, xdTransientPct: 25, sustainedMultiple: 3 } }),
+  board('TU1-LV', 'MDB', 'GEN', 'TU1 LV terminals', { voltageV: 400 }),
+  board('T1-HV', 'MDB', 'TU1-LV', '11 kV bus (T1 HV terminals)', { voltageV: 11000 })
+];
+const chainFeeders = (): Feeder[] => [
+  incomer('W0', 'QW0', 'GEN', 'TU1-LV', 240, 6, 5000, 65, 143, { busduct: { rMohmPerM: 0.008, xMohmPerM: 0.011, ratingA: 5000 } }),
+  incomer('C1', 'QC1', 'TU1-LV', 'T1-HV', 240, 6, 160, 25, 63, { cableType: 'XLPE 1C FLAT', cores: 3, inlineTx: { sourceKva: 3150, sourceImpedancePct: 6, sourcePkKw: 28, vectorGroup: 'Dyn11' } }),
+  incomer('T1', 'QT1', 'T1-HV', LVB, 240, 0, 63, 25, 63, { inlineTx: { sourceKva: 1000, sourceImpedancePct: 6, sourcePkKw: 11, vectorGroup: 'Dyn11', sourcePrimaryKv: 11 } })
+];
+
 export function islandSample(scenario: IslandScenario): Project {
   const base = newProject('x');
   const { pointTemplate: _t, ...rest } = base;
@@ -42,10 +55,12 @@ export function islandSample(scenario: IslandScenario): Project {
     voltageV: 400, frequencyHz: 50, cableDataByType: true, sensitivityMargin: 1.2, // the hand calculation's 1.2 × pickup
     notes: ISLAND_NOTE,
     info: { mdDemandFactor: 1 }, // the sample has no diversity except MP-01 (0.9, on the board)
-    gridSources: [{ id: 'grid-11kv', name: '11 kV bus – G1 + W0 + TU1 equivalent', kv: 11, faultKa: GRID_KA[scenario], ...(GRID_KA_MIN[scenario] ? { faultKaMin: GRID_KA_MIN[scenario] } : {}), xr: GRID_XR }],
+    ...(scenario === 'B' ? { gridSources: [{ id: 'grid-11kv', name: '11 kV bus – G1 + W0 + TU1 equivalent', kv: 11, faultKa: GRID_KA_B, xr: GRID_XR }] } : {}),
     boards: [
-      board(LVB, 'MDB', undefined, 'Substation LV board (T1 LV terminals)', {
-        sourceKva: 1000, sourceImpedancePct: 6, sourcePkKw: 11, vectorGroup: 'Dyn11', sourcePrimaryKv: 11, ratedCurrentA: 1600, txRef: 'T1',
+      ...(scenario === 'A' ? chainBoards() : []),
+      board(LVB, 'MDB', scenario === 'A' ? 'T1-HV' : undefined, 'Substation LV board (T1 LV terminals)', {
+        ...(scenario === 'A' ? { voltageV: 400 } : { sourceKva: 1000, sourceImpedancePct: 6, sourcePkKw: 11, vectorGroup: 'Dyn11', sourcePrimaryKv: 11 }),
+        ratedCurrentA: 1600, txRef: 'T1',
         incomerDevice: 'ACB', incomerBreaker: { icuKa: 50, icmKa: 105, isdMultiple: 3, tsdS: 0.3, iiMultiple: 'off' } // Q1: electronic LSI
       }),
       board('DB-01', 'DB', LVB, 'LV distribution board / feeder pillar, 4-pole busbar'),
@@ -56,6 +71,7 @@ export function islandSample(scenario: IslandScenario): Project {
       board('SDB-D', 'DB', 'MP-01', 'Sub-distribution board – remote building (worst case)')
     ],
     feeders: [
+      ...(scenario === 'A' ? chainFeeders() : []),
       incomer('C2', 'Q2', LVB, 'DB-01', 240, 37, 250, 36, 75.6, { cableType: 'XLPE 1C' }),
       incomer('C3', 'Q3', 'DB-01', 'MP-01', 150, 16, 200, 25, 52.5),
       incomer('C4A', 'Q4A', 'MP-01', 'SDB-A', 10, 17, 50, 20, 40),

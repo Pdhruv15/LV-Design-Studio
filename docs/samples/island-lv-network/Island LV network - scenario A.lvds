@@ -18,15 +18,47 @@
   },
   "boards": [
     {
+      "id": "GEN",
+      "name": "GEN",
+      "kind": "MDB",
+      "location": "Generator set G1 terminals",
+      "voltageV": 400,
+      "supply": {
+        "fedFrom": "Generator set G1",
+        "kind": "generator",
+        "ratedKva": 3000,
+        "xdPct": 15,
+        "raPct": 1,
+        "xdTransientPct": 25,
+        "sustainedMultiple": 3
+      },
+      "uid": "sample-island-a-board-1"
+    },
+    {
+      "id": "TU1-LV",
+      "name": "TU1-LV",
+      "kind": "MDB",
+      "upstreamId": "GEN",
+      "location": "TU1 LV terminals",
+      "voltageV": 400,
+      "uid": "sample-island-a-board-2"
+    },
+    {
+      "id": "T1-HV",
+      "name": "T1-HV",
+      "kind": "MDB",
+      "upstreamId": "TU1-LV",
+      "location": "11 kV bus (T1 HV terminals)",
+      "voltageV": 11000,
+      "uid": "sample-island-a-board-3"
+    },
+    {
       "id": "LVB-01",
       "name": "LVB-01",
       "kind": "MDB",
+      "upstreamId": "T1-HV",
       "location": "Substation LV board (T1 LV terminals)",
-      "sourceKva": 1000,
-      "sourceImpedancePct": 6,
-      "sourcePkKw": 11,
-      "vectorGroup": "Dyn11",
-      "sourcePrimaryKv": 11,
+      "voltageV": 400,
       "ratedCurrentA": 1600,
       "txRef": "T1",
       "incomerDevice": "ACB",
@@ -37,7 +69,7 @@
         "tsdS": 0.3,
         "iiMultiple": "off"
       },
-      "uid": "sample-island-a-board-1"
+      "uid": "sample-island-a-board-4"
     },
     {
       "id": "DB-01",
@@ -45,7 +77,7 @@
       "kind": "DB",
       "upstreamId": "LVB-01",
       "location": "LV distribution board / feeder pillar, 4-pole busbar",
-      "uid": "sample-island-a-board-2"
+      "uid": "sample-island-a-board-5"
     },
     {
       "id": "MP-01",
@@ -54,7 +86,7 @@
       "upstreamId": "DB-01",
       "location": "Main LV panel",
       "mdDemandFactor": 0.9,
-      "uid": "sample-island-a-board-3"
+      "uid": "sample-island-a-board-6"
     },
     {
       "id": "SDB-A",
@@ -62,7 +94,7 @@
       "kind": "DB",
       "upstreamId": "MP-01",
       "location": "Sub-distribution board – Building A",
-      "uid": "sample-island-a-board-4"
+      "uid": "sample-island-a-board-7"
     },
     {
       "id": "SDB-B",
@@ -70,7 +102,7 @@
       "kind": "DB",
       "upstreamId": "MP-01",
       "location": "Sub-distribution board – outdoor HVAC unit",
-      "uid": "sample-island-a-board-5"
+      "uid": "sample-island-a-board-8"
     },
     {
       "id": "SDB-C",
@@ -78,7 +110,7 @@
       "kind": "DB",
       "upstreamId": "MP-01",
       "location": "Sub-distribution board – pump station",
-      "uid": "sample-island-a-board-6"
+      "uid": "sample-island-a-board-9"
     },
     {
       "id": "SDB-D",
@@ -86,10 +118,86 @@
       "kind": "DB",
       "upstreamId": "MP-01",
       "location": "Sub-distribution board – remote building (worst case)",
-      "uid": "sample-island-a-board-7"
+      "uid": "sample-island-a-board-10"
     }
   ],
   "feeders": [
+    {
+      "id": "W0",
+      "boardId": "GEN",
+      "name": "W0 to TU1-LV (QW0)",
+      "loadKw": 0,
+      "demandFactor": 1,
+      "powerFactor": 0.9,
+      "lengthM": 6,
+      "cableCsaMm2": 240,
+      "cores": 4,
+      "breakerRatingA": 5000,
+      "breakerIcuKa": 65,
+      "breakerIcmKa": 143,
+      "breakerType": "MCCB",
+      "breakerImMultiple": 10,
+      "breakerClearingS": 0.01,
+      "feedsBoardId": "TU1-LV",
+      "busduct": {
+        "rMohmPerM": 0.008,
+        "xMohmPerM": 0.011,
+        "ratingA": 5000
+      },
+      "uid": "sample-island-a-circuit-11"
+    },
+    {
+      "id": "C1",
+      "boardId": "TU1-LV",
+      "name": "C1 to T1-HV (QC1)",
+      "loadKw": 0,
+      "demandFactor": 1,
+      "powerFactor": 0.9,
+      "lengthM": 6,
+      "cableCsaMm2": 240,
+      "cores": 3,
+      "breakerRatingA": 160,
+      "breakerIcuKa": 25,
+      "breakerIcmKa": 63,
+      "breakerType": "MCCB",
+      "breakerImMultiple": 10,
+      "breakerClearingS": 0.01,
+      "feedsBoardId": "T1-HV",
+      "cableType": "XLPE 1C FLAT",
+      "inlineTx": {
+        "sourceKva": 3150,
+        "sourceImpedancePct": 6,
+        "sourcePkKw": 28,
+        "vectorGroup": "Dyn11"
+      },
+      "uid": "sample-island-a-circuit-12"
+    },
+    {
+      "id": "T1",
+      "boardId": "T1-HV",
+      "name": "T1 to LVB-01 (QT1)",
+      "loadKw": 0,
+      "demandFactor": 1,
+      "powerFactor": 0.9,
+      "lengthM": 0,
+      "cableCsaMm2": 240,
+      "cores": 4,
+      "breakerRatingA": 63,
+      "breakerIcuKa": 25,
+      "breakerIcmKa": 63,
+      "breakerType": "MCCB",
+      "breakerImMultiple": 10,
+      "breakerClearingS": 0.01,
+      "feedsBoardId": "LVB-01",
+      "inlineTx": {
+        "sourceKva": 1000,
+        "sourceImpedancePct": 6,
+        "sourcePkKw": 11,
+        "vectorGroup": "Dyn11",
+        "sourcePrimaryKv": 11
+      },
+      "uid": "sample-island-a-circuit-13"
+    },
     {
       "id": "C2",
       "boardId": "LVB-01",
@@ -108,7 +216,7 @@
       "breakerClearingS": 0.01,
       "feedsBoardId": "DB-01",
       "cableType": "XLPE 1C",
-      "uid": "sample-island-a-circuit-8"
+      "uid": "sample-island-a-circuit-14"
     },
     {
       "id": "C3",
@@ -127,7 +235,7 @@
       "breakerImMultiple": 10,
       "breakerClearingS": 0.01,
       "feedsBoardId": "MP-01",
-      "uid": "sample-island-a-circuit-9"
+      "uid": "sample-island-a-circuit-15"
     },
     {
       "id": "C4A",
@@ -146,7 +254,7 @@
       "breakerImMultiple": 10,
       "breakerClearingS": 0.01,
       "feedsBoardId": "SDB-A",
-      "uid": "sample-island-a-circuit-10"
+      "uid": "sample-island-a-circuit-16"
     },
     {
       "id": "C4B",
@@ -165,7 +273,7 @@
       "breakerImMultiple": 10,
       "breakerClearingS": 0.01,
       "feedsBoardId": "SDB-B",
-      "uid": "sample-island-a-circuit-11"
+      "uid": "sample-island-a-circuit-17"
     },
     {
       "id": "C4C",
@@ -184,7 +292,7 @@
       "breakerImMultiple": 10,
       "breakerClearingS": 0.01,
       "feedsBoardId": "SDB-C",
-      "uid": "sample-island-a-circuit-12"
+      "uid": "sample-island-a-circuit-18"
     },
     {
       "id": "C4D",
@@ -203,7 +311,7 @@
       "breakerImMultiple": 10,
       "breakerClearingS": 0.01,
       "feedsBoardId": "SDB-D",
-      "uid": "sample-island-a-circuit-13"
+      "uid": "sample-island-a-circuit-19"
     },
     {
       "id": "SDB-A-RYB1",
@@ -220,7 +328,7 @@
       "loadType": "general",
       "phase": "RYB",
       "way": 1,
-      "uid": "sample-island-a-circuit-14"
+      "uid": "sample-island-a-circuit-20"
     },
     {
       "id": "C5",
@@ -242,7 +350,7 @@
       "breakerI2tA2s": 25000,
       "rcdMa": 30,
       "circuitPurpose": "sockets",
-      "uid": "sample-island-a-circuit-15"
+      "uid": "sample-island-a-circuit-21"
     },
     {
       "id": "SDB-B-RYB1",
@@ -259,7 +367,7 @@
       "loadType": "general",
       "phase": "RYB",
       "way": 1,
-      "uid": "sample-island-a-circuit-16"
+      "uid": "sample-island-a-circuit-22"
     },
     {
       "id": "SDB-C-RYB1",
@@ -276,7 +384,7 @@
       "loadType": "general",
       "phase": "RYB",
       "way": 1,
-      "uid": "sample-island-a-circuit-17"
+      "uid": "sample-island-a-circuit-23"
     },
     {
       "id": "SDB-D-RYB1",
@@ -293,21 +401,11 @@
       "loadType": "general",
       "phase": "RYB",
       "way": 1,
-      "uid": "sample-island-a-circuit-18"
+      "uid": "sample-island-a-circuit-24"
     }
   ],
   "updatedAt": "2026-11-23T00:00:00.000Z",
-  "notes": "Anonymised demonstration data. Equipment, lengths and loads are illustrative. Revision S01, 400 V, 50 Hz, TN-S. The generator set G1, busduct W0, step-up transformer TU1 and 11 kV cable C1 are not modelled: the 11 kV bus is a grid source with the fault level of that chain (G1 + W0 + TU1 equivalent).",
-  "gridSources": [
-    {
-      "id": "grid-11kv",
-      "name": "11 kV bus – G1 + W0 + TU1 equivalent",
-      "kv": 11,
-      "faultKa": 0.8144,
-      "faultKaMin": 0.382,
-      "xr": 11.56
-    }
-  ],
+  "notes": "Anonymised demonstration data. Equipment, lengths and loads are illustrative. Revision S01, 400 V, 50 Hz, TN-S. Scenario A enters the chain G1, W0, TU1, C1 and T1 as it is (generator source, busduct, in-line transformers, board voltages). Scenario B (two sets in parallel) takes the 11 kV bus as a grid source with the fault level of G1 + W0 + TU1 twice over, because a board takes one generator source.",
   "faultPoints": [
     {
       "id": "F1",

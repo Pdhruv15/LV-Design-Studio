@@ -297,7 +297,7 @@
     }
   ],
   "updatedAt": "2026-11-23T00:00:00.000Z",
-  "notes": "Anonymised demonstration data. Equipment, lengths and loads are illustrative. Revision S01, 400 V, 50 Hz, TN-S. The generator set G1, busduct W0, step-up transformer TU1 and 11 kV cable C1 are not modelled: the 11 kV bus is a grid source with the fault level of that chain (G1 + W0 + TU1 equivalent).",
+  "notes": "Anonymised demonstration data. Equipment, lengths and loads are illustrative. Revision S01, 400 V, 50 Hz, TN-S. Scenario A enters the chain G1, W0, TU1, C1 and T1 as it is (generator source, busduct, in-line transformers, board voltages). Scenario B (two sets in parallel) takes the 11 kV bus as a grid source with the fault level of G1 + W0 + TU1 twice over, because a board takes one generator source.",
   "gridSources": [
     {
       "id": "grid-11kv",

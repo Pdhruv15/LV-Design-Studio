@@ -2,6 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
 import { minFaultKa, minImpedanceToBoard } from '../calc/minFault';
+import { boardVoltageV } from '../calc/boardVoltage';
+import { busductZ } from '../calc/busduct';
 import { islandSample, islandCableRows } from './islandSample';
 import { sampleFileText } from './startSamples';
 import { parseProject } from '../headless/project';
@@ -9,8 +11,8 @@ import { checkReferences } from './integrity';
 import { projectInputIssues } from './projectValidate';
 import { setCables } from '../calc/cableTable';
 import { feederFamily, type CableFamily } from '../calc/cableFamily';
-import { cableImpedance, designCurrentA, evaluateFeeder, faultCurrentKA, generatorMinSource, gridImpedance, gridImpedanceMin, impedanceToBoard, supplySourceLevel, transformerZ } from '../calc/electrical';
-import { C_MIN, cpcOf, evaluateEarthing, instantaneousTripA } from '../calc/earthing';
+import { cableImpedance, designCurrentA, evaluateFeeder, faultCurrentKA, gridImpedance, impedanceToBoard, inlineTxImpedance, supplySourceLevel } from '../calc/electrical';
+import { cpcOf, evaluateEarthing, instantaneousTripA } from '../calc/earthing';
 import { panelSummary } from '../calc/panelDemand';
 import { peakFactor, puFaultAt } from '../calc/perUnit';
 import { faultPointResults } from '../calc/faultPoints';
@@ -77,12 +79,6 @@ const DEVICES: { q: string; cable?: string; board: string }[] = [
   { q: 'Q5', cable: 'C5', board: 'SDB-A' }
 ];
 
-/** A first board fed by a generator set alone (the hand calculation's F0), in memory only: not connected to the island network. */
-function generatorBoardProject(): { p: Project; b: Board } {
-  const b: Board = { id: 'GEN-1', name: 'GEN-1', kind: 'MDB', supply: { fedFrom: 'Generator set', kind: 'generator', ratedKva: 3000, xdPct: 15, raPct: 1, xdTransientPct: 25, sustainedMultiple: 3 } };
-  return { p: { ...islandSample('A'), boards: [b], feeders: [], faultPoints: undefined, gridSources: undefined }, b };
-}
-
 // ---- Short circuit sketch ---------------------------------------------------------------------------------------------
 
 const TREFOIL: CableFamily = { conductor: 'cu', insulation: 'xlpe', form: 'trefoil' };
@@ -139,25 +135,27 @@ function comparison(): string {
   out.push('Expected = `sample_project.json` (`expectedResults`). App = the app\'s own calculation functions run on `Island LV network - scenario A.lvds` (B where stated), with the cable rows of the sample (`islandCableRows`). Diff % = (app - expected) / expected x 100; `OK` when it is within 0.5 %. `not supported`: the app has no such result. `not comparable`: the app figure is the nearest one, but of a different quantity. Impedances in mOhm referred to 400 V, currents in kA.\n');
 
   // a. Elements
-  const gridZ = gridImpedance(pA.gridSources![0], 400)!;
-  const t1 = transformerZ(1000, 6, 400, undefined, 11, 'max');
-  const gen = generatorBoardProject();
-  const genZ = supplySourceLevel(gen.p, gen.b).z;
+  const gridZB = gridImpedance(pB.gridSources![0], 400)!;
+  const t1 = inlineTxImpedance(pA, feeder(pA, 'T1'), 'LVB-01', 'max')!;
+  const genZ = supplySourceLevel(pA, boardById(pA, 'GEN')).z;
+  const refer = (z: { r: number; x: number }): { r: number; x: number } => ({ r: z.r * (0.4 / 11) ** 2, x: z.x * (0.4 / 11) ** 2 }); // 11 kV side to 400 V
+  const w0 = busductZ(feeder(pA, 'W0'), 'max')!, tu1 = refer(inlineTxImpedance(pA, feeder(pA, 'C1'), 'T1-HV', 'max')!);
+  const c1 = refer(cableImpedance(240, 6, 1, feederFamily(pA, feeder(pA, 'C1'))));
   const aRows: Row[] = [
-    { item: 'T1 R (R20, max case)', expected: EA.elements.T1.R20, app: mohm(t1.r), dec: 3 },
+    { item: 'T1 R (R20, in-line transformer, max case)', expected: EA.elements.T1.R20, app: mohm(t1.r), dec: 3 },
     { item: 'T1 X', expected: EA.elements.T1.X, app: mohm(t1.x), dec: 3 },
-    { item: 'Source at F0A, R (grid source = G1 + W0 + TU1 equivalent)', expected: EA.faults.F0A.Rmax, app: mohm(gridZ.r), dec: 3 },
-    { item: 'Source at F0A, X', expected: EA.faults.F0A.Xmax, app: mohm(gridZ.x), dec: 3 },
-    { item: 'G1 R max (stand-alone generator board)', expected: EA.elements.G1.Rmax, app: mohm(genZ.r), dec: 3 },
-    { item: 'G1 X max (stand-alone generator board)', expected: EA.elements.G1.Xmax, app: mohm(genZ.x), dec: 3 }
+    { item: 'G1 R max (supply of board GEN)', expected: EA.elements.G1.Rmax, app: mohm(genZ.r), dec: 3 },
+    { item: 'G1 X max', expected: EA.elements.G1.Xmax, app: mohm(genZ.x), dec: 3 },
+    { item: 'W0 R20 (busduct feeder)', expected: EA.elements.W0.R20, app: mohm(w0.r), dec: 3 },
+    { item: 'W0 X', expected: EA.elements.W0.X, app: mohm(w0.x), dec: 3 },
+    { item: 'TU1 R (R20, in-line transformer, at 400 V)', expected: EA.elements.TU1.R20, app: mohm(tu1.r), dec: 3 },
+    { item: 'TU1 X', expected: EA.elements.TU1.X, app: mohm(tu1.x), dec: 3 },
+    { item: 'C1 R20 (11 kV cable, at 400 V)', expected: EA.elements.C1.R20, app: mohm(c1.r), dec: 5 },
+    { item: 'C1 X', expected: EA.elements.C1.X, app: mohm(c1.x), dec: 5 }
   ];
   for (const id of CABLES) {
     const fe = f(pA, id), z = cableImpedance(fe.cableCsaMm2, fe.lengthM, 1, feederFamily(pA, fe));
     aRows.push({ item: `${id} R20`, expected: EA.cables[id].R20, app: mohm(z.r), dec: 3 }, { item: `${id} X`, expected: EA.cables[id].X, app: mohm(z.x), dec: 3 });
-  }
-  for (const [id, key] of [['W0', 'W0'], ['TU1', 'TU1'], ['C1', 'C1']] as const) {
-    const dec = id === 'C1' ? 5 : 3;
-    aRows.push({ item: `${id} R20 (no such element)`, expected: EA.elements[key].R20, app: null, dec }, { item: `${id} X`, expected: EA.elements[key].X, app: null, dec });
   }
   out.push(table('a. Element impedances (mOhm)', '', aRows));
 
@@ -180,27 +178,23 @@ function comparison(): string {
     addPoint(fp, EA.faults[fp], EB.faults[fp], z, faultCurrentKA(z, 400), pu.kappa, pu.ipKa, kA(pB, board), zMin.z);
   }
   {
-    // F0: a generator set alone on its own board, not connected to the network above.
-    const level = supplySourceLevel(gen.p, gen.b), kappa = peakFactor(level.z.r, level.z.x);
-    const min = generatorMinSource(gen.p, gen.b)!;
-    const e = EA.faults.F0;
+    // F0: the busbar of the generator board GEN; F0A: the 11 kV bus T1-HV (compared in actual 11 kV current, impedances referred to 400 V).
+    const e = EA.faults.F0, eA = EA.faults.F0A, eAB = EB.faults.F0A;
+    const z0 = impedanceToBoard(pA, 'GEN'), k0 = peakFactor(z0.r, z0.x), ik0 = faultCurrentKA(z0, 400), m0 = minImpedanceToBoard(pA, 'GEN');
+    const zA = impedanceToBoard(pA, 'T1-HV'), kA0 = peakFactor(zA.r, zA.x), ikA = faultCurrentKA(zA, 11000), mA = minImpedanceToBoard(pA, 'T1-HV'), zAr = refer(zA);
+    const f = 0.4 / 11, gB = faultCurrentKA(gridZB, 400);
     bRows.push(
-      { item: 'F0 (stand-alone generator board, not connected) sum R max', expected: e.Rmax, app: mohm(level.z.r), dec: 3 }, { item: 'F0 sum X max', expected: e.Xmax, app: mohm(level.z.x), dec: 3 },
-      { item: "F0 Ik'' max", expected: e.Ik_max_kA, app: level.ka, dec: 3 }, { item: 'F0 kappa', expected: e.kappa, app: kappa, dec: 3 }, { item: 'F0 ip', expected: e.ip_kA, app: kappa * Math.SQRT2 * level.ka, dec: 3 },
-      { item: 'F0 sum R min (sustained 3 x rated, c min)', expected: e.Rmin, app: mohm(min.z.r), dec: 3 }, { item: 'F0 sum X min', expected: e.Xmin, app: mohm(min.z.x), dec: 3 },
-      { item: 'F0 Ik min', expected: e.Ik_min_kA, app: faultCurrentKA(min.z, 400, C_MIN), dec: 3 }
-    );
-    // F0A: the grid source alone (the input equivalent of G1 + W0 + TU1) at c 1.05.
-    const eA = EA.faults.F0A, eAB = EB.faults.F0A, gB = gridImpedance(pB.gridSources![0], 400)!;
-    const k0 = peakFactor(gridZ.r, gridZ.x), ik0 = faultCurrentKA(gridZ, 400);
-    bRows.push(
-      { item: 'F0A (grid source, input equivalent) sum R max', expected: eA.Rmax, app: mohm(gridZ.r), dec: 3 }, { item: 'F0A sum X max', expected: eA.Xmax, app: mohm(gridZ.x), dec: 3 },
-      { item: "F0A Ik'' max (c 1.05)", expected: eA.Ik_max_kA, app: ik0, dec: 3 }, { item: 'F0A kappa', expected: eA.kappa, app: k0, dec: 3 }, { item: 'F0A ip', expected: eA.ip_kA, app: k0 * Math.SQRT2 * ik0, dec: 3 },
-      { item: 'F0A Ik min (c 0.95)', expected: eA.Ik_min_kA, app: minFaultKa(gridImpedanceMin(pA.gridSources![0], 400)!, 400), dec: 3 },
-      { item: "F0A Ik'' max B", expected: eAB.Ik_max_kA, app: faultCurrentKA(gB, 400), dec: 3 }
+      { item: 'F0 (board GEN, the generator set alone) sum R max', expected: e.Rmax, app: mohm(z0.r), dec: 3 }, { item: 'F0 sum X max', expected: e.Xmax, app: mohm(z0.x), dec: 3 },
+      { item: "F0 Ik'' max", expected: e.Ik_max_kA, app: ik0, dec: 3 }, { item: 'F0 kappa', expected: e.kappa, app: k0, dec: 3 }, { item: 'F0 ip', expected: e.ip_kA, app: k0 * Math.SQRT2 * ik0, dec: 3 },
+      { item: 'F0 sum R min (sustained 3 x rated, c min)', expected: e.Rmin, app: mohm(m0.z.r), dec: 3 }, { item: 'F0 sum X min', expected: e.Xmin, app: mohm(m0.z.x), dec: 3 },
+      { item: 'F0 Ik min', expected: e.Ik_min_kA, app: minFaultKa(m0.z, 400), dec: 3 },
+      { item: 'F0A (board T1-HV, 11 kV bus) sum R max (at 400 V)', expected: eA.Rmax, app: mohm(zAr.r), dec: 3 }, { item: 'F0A sum X max (at 400 V)', expected: eA.Xmax, app: mohm(zAr.x), dec: 3 },
+      { item: "F0A Ik'' max (11 kV, c 1.05)", expected: eA.Ik_max_kA * f, app: ikA, dec: 3 }, { item: 'F0A kappa', expected: eA.kappa, app: kA0, dec: 3 }, { item: 'F0A ip (11 kV)', expected: eA.ip_kA * f, app: kA0 * Math.SQRT2 * ikA, dec: 3 },
+      { item: 'F0A Ik min (11 kV, c 0.95)', expected: eA.Ik_min_kA * f, app: mA.missing ? null : minFaultKa(mA.z, 11000), dec: 3 },
+      { item: "F0A Ik'' max, scenario B (11 kV; the grid source of scenario B)", expected: eAB.Ik_max_kA * f, app: gB * f, dec: 3 }
     );
   }
-  out.push(table('b. 7.1 Three-phase faults', 'F1 to F4D: scenario A on the busbar of each board (`impedanceToBoard`, `faultCurrentKA`, `puFaultAt`); the last row of each point is scenario B. F0 is a separate in-memory generator board, not part of the saved project. Minimum (`minImpedanceToBoard`, `minFaultKa`): c min, cables at 80 °C, the grid source on its minimum level (0.382 kA at 11 kV, the hand calculation\'s F0A minimum, at c min 1.0 as IEC 60909-0 gives for MV).', bRows));
+  out.push(table('b. 7.1 Three-phase faults', 'F1 to F4D: scenario A on the busbar of each board (`impedanceToBoard`, `faultCurrentKA`, `puFaultAt`); the last row of each point is scenario B. Scenario A enters the chain as it is: G1 is the supply of board GEN (0.4 kV), W0 a busduct feeder to TU1-LV, TU1 an in-line transformer on feeder C1 (cable at 11 kV) to the 11 kV board T1-HV, and T1 an in-line transformer on a feeder of length 0 to LVB-01. F0 is the busbar of GEN and F0A the busbar of T1-HV (compared in actual 11 kV current, expected x 0.4 / 11). Scenario B keeps one grid source at 11 kV (two sets in parallel at twice the fault level of G1 + W0 + TU1), because a board takes one generator source: its F0A row is that source. Minimum (`minImpedanceToBoard`, `minFaultKa`): c min 0.95, cables and the busduct at 80 °C, the generator on its sustained current (3 x rated).', bRows));
 
   // c. 7.2 phase-neutral
   const cRows: Row[] = [];
@@ -218,7 +212,7 @@ function comparison(): string {
     const e = evaluateEarthing(pA, f(pA, id));
     loopRows.push({ item: `${fp} earth fault loop, minimum (${id}), phase-CPC`, expected: EA.phaseNeutral[fp as 'F4A'].Ik1_min_kA, app: e.faultA / 1000, dec: 3, nc: true, note: `CPC ${cpcOf(f(pA, id))} mm2, Ze ${e.zeOhm.toFixed(4)} Ohm, Zs ${e.zsOhm.toFixed(4)} Ohm` });
   }
-  out.push(table('c2. Nearest app figure: earth fault loop (phase-CPC, minimum)', 'Expected = the hand calculation\'s minimum phase-neutral current. App = `evaluateEarthing`: c min 0.95, U0 / Zs, loop of phase and protective conductor at operating temperature.', loopRows, true));
+  out.push(table('c2. Nearest app figure: earth fault loop (phase-CPC, minimum)', 'Expected = the hand calculation\'s minimum phase-neutral current. App = `evaluateEarthing`: c min 0.95, U0 / Zs, loop of phase and protective conductor at operating temperature. In scenario A the delta primary of T1 (Dyn11) opens the earth loop: Ze is T1 alone, as the loop starts again at its star point, so these currents are higher than with the former grid source above LVB-01 (not comparable with the hand calculation\'s phase-neutral loop, which includes the upstream neutrals).', loopRows, true));
 
   // d. 7.3 devices
   const dRows: Row[] = [];
@@ -344,14 +338,28 @@ describe('island LV network sample', () => {
   });
 
   it('builds the network of the hand calculation', () => {
-    expect(pA.boards.map((b) => b.id)).toEqual(['LVB-01', 'DB-01', 'MP-01', 'SDB-A', 'SDB-B', 'SDB-C', 'SDB-D']);
-    expect(pA.gridSources![0].faultKa).toBe(0.8144);
+    expect(pA.boards.map((b) => b.id)).toEqual(['GEN', 'TU1-LV', 'T1-HV', 'LVB-01', 'DB-01', 'MP-01', 'SDB-A', 'SDB-B', 'SDB-C', 'SDB-D']);
+    expect(pA.gridSources).toBeUndefined();
+    expect(pB.boards.map((b) => b.id)).toEqual(['LVB-01', 'DB-01', 'MP-01', 'SDB-A', 'SDB-B', 'SDB-C', 'SDB-D']);
     expect(pB.gridSources![0].faultKa).toBe(1.6289);
-    expect(pA.gridSources![0].faultKaMin).toBe(0.382);
     expect(pB.gridSources![0].faultKaMin).toBeUndefined();
     expect(pA.faultPoints!.map((p) => p.id)).toEqual(['F1', 'F2', 'F3', 'F4A', 'F4B', 'F4C', 'F4D', 'F5']);
     expect(feeder(pA, 'C2').cableType).toBe('XLPE 1C');
     expect(feeder(pA, 'C5')).toMatchObject({ phase: 'R', cores: 2, cableCsaMm2: 2.5, lengthM: 26, breakerRatingA: 20, breakerType: 'B', breakerIcuKa: 10, rcdMa: 30 });
+  });
+
+  it('scenario A enters the real chain: generator source, busduct, in-line transformers, board voltages', () => {
+    expect(boardById(pA, 'GEN').supply).toMatchObject({ kind: 'generator', ratedKva: 3000, xdPct: 15, raPct: 1, xdTransientPct: 25, sustainedMultiple: 3 });
+    expect(feeder(pA, 'W0').busduct).toEqual({ rMohmPerM: 0.008, xMohmPerM: 0.011, ratingA: 5000 });
+    expect(feeder(pA, 'C1').inlineTx).toMatchObject({ sourceKva: 3150, sourceImpedancePct: 6, sourcePkKw: 28 });
+    expect(feeder(pA, 'T1').inlineTx).toMatchObject({ sourceKva: 1000, sourceImpedancePct: 6, sourcePkKw: 11, sourcePrimaryKv: 11 });
+    expect(['GEN', 'TU1-LV', 'T1-HV', 'LVB-01', 'SDB-D'].map((id) => boardVoltageV(pA, id))).toEqual([400, 400, 11000, 400, 400]);
+    // F1 and its minimum within the tolerance of the hand calculation (the board study used to be 2.5 % low at F1).
+    const f1 = EA.faults.F1, z = impedanceToBoard(pA, 'LVB-01'), m = minImpedanceToBoard(pA, 'LVB-01');
+    expect(faultCurrentKA(z, 400)).toBeCloseTo(f1.Ik_max_kA, 1);
+    expect(puFaultAt(pA, boardById(pA, 'LVB-01')).ipKa / f1.ip_kA - 1).toBeLessThan(0.005);
+    expect(minFaultKa(m.z, 400) / f1.Ik_min_kA - 1).toBeLessThan(0.005);
+    expect(Math.abs(minFaultKa(m.z, 400) / f1.Ik_min_kA - 1)).toBeLessThan(0.005);
   });
 
   it('the cable rows keep the reference table and have no size twice in a family', () => {
