@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.418', date: '2026-12-06',
+    items: [
+      { title: 'Short circuit study follows a generator to the LV board', text: 'The board study now follows a generator set through its step-up transformer, a busduct and an 11 kV cable to the LV board (the island sample matches its hand calculation at F1). The earth fault loop below an in-line transformer now counts the source above it, so Ze may read higher.' }
+    ]
+  },
+  {
     version: '2.415', date: '2026-12-06',
     items: [
       { title: 'Busbar riser: each floor at its own height', text: 'A busbar riser now takes each tap-off\'s height from its level in Building information, so a taller ground floor or podium lengthens the busway above it. Projects with busbar riser floors on levels get new busway lengths, voltage drop and fault figures. "One height" on the Busbar riser page keeps the single floor-to-floor height.' }
