@@ -67,3 +67,9 @@ shared/<sha256>.json     the drawing settings that belong to no single drawing (
   without it, read-only, and writes nothing over it.
 - Points are drawing units, as in the drawing. Each object keeps its `id`, `kind`, `layer` and `pts`; other keys
   are as the app writes them, so a reader keeps what it does not know.
+
+## Equipment tags in DXF and DWG
+
+`lvds-dxf-tags.md`: how drawings mark which board, circuit, cable route or tray an object belongs to (`LVDS` extended
+data, tags such as `feeder:<id>`, `route:<id>`, `tray:<name>`). Other CAD programs can write `route:`, `tray:` and
+`place:` tags and the app reads them back.
