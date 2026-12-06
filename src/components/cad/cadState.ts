@@ -94,6 +94,8 @@ export interface CadRibbonInfo {
   textH?: { mm: number | 'varies'; picked: boolean };
   /** The drawing's DIMLAYER: a layer's name, '.' for the current layer, or left out for the annotation layer. */
   dimLayer?: string;
+  /** The drawing's MLEADERLAYER, as dimLayer: where new multileaders go. */
+  mlLayer?: string;
   /** The scales offered for viewports (1:n). */
   scales?: number[];
   /** The viewport the layout tools act on: locked, and whether its frame prints. */
