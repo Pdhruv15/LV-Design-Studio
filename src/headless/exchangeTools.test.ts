@@ -8,6 +8,7 @@ import type { Project } from '../types';
 import { parseProject } from './project';
 import { callTool, offeredTools, toolByName, type ToolContext } from './tools';
 import { readLog } from './write';
+import JSZip from 'jszip';
 
 let root: string, folder: string;
 let ctx: ToolContext;
@@ -33,6 +34,29 @@ beforeEach(() => {
 });
 
 describe('exchange tools', () => {
+  it('imports BCF topics as review comments, once', async () => {
+    const zip = new JSZip();
+    zip.file('t1/markup.bcf', '<Markup><Topic Guid="T-1"><Title>Board clearance</Title><Priority>Minor</Priority><CreationAuthor>BIM</CreationAuthor></Topic><Comment Guid="C-1"><Author>BIM</Author><Comment>See view 3</Comment><Topic Guid="T-1"/></Comment></Markup>');
+    fs.writeFileSync(path.join(folder, 'coord.bcf'), await zip.generateAsync({ type: 'uint8array' }));
+    const preview = await run('import_bcf', { project: 'Villa', file: 'coord.bcf' });
+    expect(preview.summary).toBe('coord.bcf: 1 new comment, 0 updated, 0 unchanged');
+    expect(project().reviewComments).toBeUndefined();
+    await run('import_bcf', { project: 'Villa', file: 'coord.bcf', mode: 'apply' });
+    expect(project().reviewComments?.map((c) => [c.id, c.finding, c.history.length])).toEqual([['RC-001', 'Board clearance', 2]]);
+    expect((await run('import_bcf', { project: 'Villa', file: 'coord.bcf' })).summary).toBe('coord.bcf: 0 new comments, 0 updated, 1 unchanged');
+  });
+  it('an IFC model: add its levels, then its rooms review with nothing missing', async () => {
+    fs.writeFileSync(path.join(folder, 'Villa.json'), JSON.stringify({ ...villa, building: undefined }, null, 2));
+    fs.copyFileSync(path.resolve(__dirname, '../../tests/fixtures/exchange/villa-rooms.ifc'), path.join(folder, 'Villa-ARC.ifc'));
+    const check = await run('exchange_check', { file: 'Villa-ARC.ifc' });
+    expect(check).toMatchObject({ ok: true, kind: 'rooms', items: 3, source: { app: 'ifc', file: 'Villa-ARC.ifc' } });
+    const levels = await run('exchange_add_ifc_levels', { project: 'Villa', file: 'Villa-ARC.ifc', mode: 'apply' });
+    expect(levels.summary).toMatch(/3 levels to add/);
+    expect(project().building?.buildings[0].levels.map((l) => [l.name, l.heightM])).toEqual([['Ground', 4], ['First', 3.5], ['Roof', 3.5]]);
+    const review = await run('exchange_review', { project: 'Villa', file: 'Villa-ARC.ifc' });
+    expect(review.problems).toBeUndefined();
+    expect(review.counts.added).toBe(3);
+  });
   it('a package for a building the project does not have: add the building and level, then it reviews', async () => {
     fs.writeFileSync(path.join(folder, 'Villa.json'), JSON.stringify({ ...villa, building: undefined }, null, 2));
     const before = await run('exchange_review', { project: 'Villa', file: 'rooms.json' });

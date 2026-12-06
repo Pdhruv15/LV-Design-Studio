@@ -2,6 +2,8 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { z } from 'zod';
 import { decide, readPackage, reviewPackage, type Review } from '../exchange/inbox';
+import { addIfcLevels, ifcRoomsPackage, missingIfcLevels, readIfcModel } from '../exchange/ifcRead';
+import { applyBcf, readBcf } from '../exchange/bcf';
 import { openProjectFull } from './project';
 import { edit } from './editTools';
 import { findFile, readFileWithin } from './safeFiles';
@@ -14,7 +16,7 @@ import type { Tool, ToolContext } from './tools';
 const MAX_BYTES = 20 * 1024 * 1024;
 const sha256 = (text: string) => crypto.createHash('sha256').update(text).digest('hex');
 const project = z.string().describe('Project file name in the projects folder, as given by list_projects');
-const file = z.string().describe('Exchange package file (JSON): a path, or a file name in the projects folder');
+const file = z.string().describe('Exchange package file (JSON), or an IFC model (.ifc) whose spaces are read as a rooms package: a path, or a file name in the projects folder');
 
 /** Reads a package file: on MCP and the local API, only from inside the projects folder. */
 export function readFile(ref: string, ctx: ToolContext) {
@@ -24,6 +26,7 @@ export function readFile(ref: string, ctx: ToolContext) {
   if (!full) throw new Error(`No file "${name}"${ctx.anywhere ? '' : ` in ${ctx.folder}`}.`);
   const bytes = readFileWithin(full, ctx, MAX_BYTES, `Only files inside the projects folder (${ctx.folder}) can be read here.`);
   if (!bytes) throw new Error(`${path.basename(full)} is larger than 20 MB.`);
+  if (/\.ifc$/i.test(full)) return { raw: ifcRoomsPackage(readIfcModel(bytes.toString('utf-8')), { file: path.basename(full), sha256 }), name: path.basename(full) };
   let raw: unknown;
   try { raw = JSON.parse(bytes.toString('utf-8')); } catch (e) { throw new Error(`${path.basename(full)} is not valid JSON (${(e as Error).message}).`); }
   return { raw, name: path.basename(full) };
@@ -41,7 +44,7 @@ const summary = (r: Review, limit: number) => ({
   changes: r.changes.filter((c) => c.kind !== 'same').slice(0, limit),
   ...(r.changes.filter((c) => c.kind !== 'same').length > limit ? { more: r.changes.filter((c) => c.kind !== 'same').length - limit } : {}),
   ...(r.problems.length ? { problems: r.problems } : {}),
-  ...(r.problems.some((x) => x.field === 'building' || x.field === 'level') ? { hint: 'Add the missing buildings and levels with add_building and add_level, then review the package again.' } : {}),
+  ...(r.problems.some((x) => x.field === 'building' || x.field === 'level') ? { hint: 'Add the missing buildings and levels with add_building and add_level (or exchange_add_ifc_levels for an IFC model), then review the package again.' } : {}),
   ...(r.seenBefore ? { seenBefore: `${r.seenBefore.id}: ${r.seenBefore.decision} by ${r.seenBefore.by} on ${r.seenBefore.at.slice(0, 10)}` } : {})
 });
 
@@ -95,6 +98,55 @@ export const EXCHANGE_TOOLS: Tool[] = [
           summary: `${name}: ${r.decision} (${Object.entries(r.accepted).map(([k, n]) => `${n} ${k}`).join(', ') || 'nothing'} of ${r.offered} change${r.offered === 1 ? '' : 's'}), ${r.id}`,
           details: summary(out.review, 200)
         };
+      });
+    }
+  },
+  {
+    name: 'exchange_add_ifc_levels',
+    title: 'Add levels from an IFC model',
+    description: 'Adds the buildings and storeys of an IFC model that the project does not have yet (matched by name), with floor-to-floor heights from the storey elevations, so the model\'s rooms can then be reviewed and applied. Preview first.',
+    input: {
+      project,
+      file: z.string().describe('IFC model (.ifc): a path, or a file name in the projects folder'),
+      mode: z.enum(['preview', 'apply']).default('preview').describe('preview = show what would change, nothing is written; apply = change the project file (a backup is kept; undo_change puts it back)')
+    },
+    usesProject: true, writes: true,
+    run: (a, ctx) => {
+      const ref = String(a.file).trim();
+      if (!/\.ifc$/i.test(ref)) throw new Error('Give an IFC model (.ifc).');
+      const full = findFile(ref, ctx);
+      if (!full) throw new Error(`No file "${ref}"${ctx.anywhere ? '' : ` in ${ctx.folder}`}.`);
+      const bytes = readFileWithin(full, ctx, MAX_BYTES, `Only files inside the projects folder (${ctx.folder}) can be read here.`);
+      if (!bytes) throw new Error(`${path.basename(full)} is larger than 20 MB.`);
+      const model = readIfcModel(bytes.toString('utf-8'));
+      return edit(a, ctx, 'exchange_add_ifc_levels', a.mode === 'apply', (p) => {
+        const missing = missingIfcLevels(p, model);
+        return { next: addIfcLevels(p, missing), summary: `${path.basename(full)}: ${missing.length} level${missing.length === 1 ? '' : 's'} to add`, details: { levels: missing } };
+      });
+    }
+  },
+  {
+    name: 'import_bcf',
+    title: 'Import BCF topics as review comments',
+    description: 'Reads a BCF file (.bcf / .bcfzip, version 2.1 or 3.0) from BIM coordination: topics the project does not know become open review comments, and replies on known topics are added to that comment\'s history once. A BCF status never closes or reopens a comment; it is noted for the reviewer. Preview first.',
+    input: {
+      project,
+      file: z.string().describe('BCF file (.bcf or .bcfzip): a path, or a file name in the projects folder'),
+      by: z.string().trim().min(2).optional().describe('Name of the person importing, for the notes'),
+      mode: z.enum(['preview', 'apply']).default('preview').describe('preview = show what would change, nothing is written; apply = change the project file (a backup is kept; undo_change puts it back)')
+    },
+    usesProject: true, writes: true,
+    run: async (a, ctx) => {
+      const ref = String(a.file).trim();
+      if (!/\.bcf(zip)?$/i.test(ref)) throw new Error('Give a BCF file (.bcf or .bcfzip).');
+      const full = findFile(ref, ctx);
+      if (!full) throw new Error(`No file "${ref}"${ctx.anywhere ? '' : ` in ${ctx.folder}`}.`);
+      const bytes = readFileWithin(full, ctx, MAX_BYTES, `Only files inside the projects folder (${ctx.folder}) can be read here.`);
+      if (!bytes) throw new Error(`${path.basename(full)} is larger than 20 MB.`);
+      const topics = await readBcf(new Uint8Array(bytes));
+      return edit(a, ctx, 'import_bcf', a.mode === 'apply', (p) => {
+        const r = applyBcf(p, topics, { ...(typeof a.by === 'string' ? { by: a.by } : {}) });
+        return { next: r.project, summary: `${path.basename(full)}: ${r.added.length} new comment${r.added.length === 1 ? '' : 's'}, ${r.updated.length} updated, ${r.skipped} unchanged`, details: { added: r.added, updated: r.updated } };
       });
     }
   }

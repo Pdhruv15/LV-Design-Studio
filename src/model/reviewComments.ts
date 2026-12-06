@@ -15,7 +15,7 @@ export const SEVERITY_LABEL: Record<CommentSeverity, string> = { critical: 'Crit
 export const CATEGORY_LABEL: Record<CommentCategory, string> = { calculation: 'Calculation', protection: 'Protection', earthing: 'Earthing', drawing: 'Drawing', equipment: 'Equipment', documentation: 'Documentation', other: 'Other' };
 
 export interface CommentRef { kind: RefKind; id: string; /** The item's engineering values when the comment was raised, or when it was last closed. */ stamp: string }
-export interface CommentStep { status: CommentStatus; at: string; by?: string; note?: string }
+export interface CommentStep { status: CommentStatus; at: string; by?: string; note?: string; /** GUID of the BCF comment this note came from (exchange/bcf.ts). */ bcf?: string }
 export interface ReviewComment {
   id: string; // RC-001
   /** A finding about the design, a question put to its author, or a tenderer's query during the tender (default: finding). */
@@ -39,6 +39,8 @@ export interface ReviewComment {
   evidence?: string;
   /** The link to the app's own finding or a related comment, so the same issue is not worked twice. */
   related?: string;
+  /** GUID of the BCF topic the comment came from (exchange/bcf.ts); absent: made from the project and comment ID. */
+  bcfGuid?: string;
 }
 
 export type CommentKind = 'finding' | 'question' | 'tender-query';
