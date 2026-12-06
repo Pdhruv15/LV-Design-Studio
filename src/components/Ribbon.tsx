@@ -9,7 +9,7 @@ import { BringToFront, Frame, LayoutTemplate, Printer, Crop, Plus, ChevronRight,
 import { PlugZap, ListFilter, PenTool, FileCog, PaintBucket, MessageSquareText, Tag, Navigation, Layers2, PaintRoller, BoxSelect, Paintbrush, Scissors, FlipHorizontal2, Scaling, StretchHorizontal, CornerUpRight, Unlink2, Link2, Paperclip, Ungroup, Grid2x2, Rows2, CirclePlus, Move, Slash, Spline, RectangleHorizontal, Circle, Rainbow, RotateCw, Eraser, MoveHorizontal, Layers, MousePointerClick, PenLine, Type, Ruler, Maximize, Grid3x3, Copy, CircleDashed, ListChecks, Palette, ZoomIn, ZoomOut, Columns2, FileCode, BookImage, ALargeSmall, Plug, Tags, Workflow, Lightbulb, DoorOpen , SquareScissors, SquareArrowOutUpRight } from 'lucide-react';
 import { ClipboardList, Package, Dot, Divide, Target, Pentagon, ArrowRightToLine, TriangleRight, Hexagon, CaseSensitive, LandPlot, ScanSearch, Expand, SlidersHorizontal, DraftingCompass, RefreshCw, Search, StickyNote } from 'lucide-react';
 import { VP_ARRANGEMENTS, VP_SCALES } from '../model/planViewports';
-import { FileJson, LayoutPanelLeft, Maximize2, Square, AlignStartVertical } from 'lucide-react';
+import { FileJson, LayoutPanelLeft, Maximize2, Square, AlignStartVertical, Minus, Group } from 'lucide-react';
 import { ArrowDownToLine, ArrowLeftRight, Check, ChevronLeft, ClipboardPaste, CopyPlus, ListPlus, LocateFixed, Scan, SquareDashed } from 'lucide-react';
 import type { ShowRow } from '../diagram/mvShow';
 import type { CadExport, CadRibbonInfo, CadTool } from './cad/cadState';
@@ -261,20 +261,20 @@ export interface RibbonActions {
 const G = {
   draw: 0, modify: 1, annotate: 2, blocks: 3, layers: 4, props: 5, measure: 6, markup: 7, onPanels: 8, sheet: 9,
   rooms: 10, cables: 11, devices: 12, level: 13, editDevices: 14, wiring: 15, reference: 16, sheetSet: 17, layouts: 18, viewports: 19, plot: 20, publish: 21, export: 22,
-  dims: 23, leaders: 24, drawnMarkup: 25
+  dims: 23, leaders: 24, tags: 25, drawnMarkup: 26
 } as const;
 /** Stable IDs kept in Preferences for the user's Design CAD panel order. New panels append to an older saved order,
  * or go beside a neighbour (PANEL_AFTER). */
 export const CAD_PANEL_IDS = [
   'draw', 'modify', 'annotate', 'blocks', 'layers', 'properties', 'measure', 'markup', 'on-panels', 'sheet',
   'rooms', 'cables', 'devices', 'level', 'edit-devices', 'wiring', 'reference', 'sheet-set', 'layout', 'viewports', 'plot', 'publish', 'export',
-  'dimensions', 'leaders', 'drawn-markup'
+  'dimensions', 'leaders', 'tags', 'drawn-markup'
 ] as const;
 const CAD_PANEL_SET = new Set<string>(CAD_PANEL_IDS);
 const panelId = (group: number): string => CAD_PANEL_IDS[group] ?? `panel-${group}`;
 
 /** A panel that belongs beside another: where it goes in an order saved before it existed (any other new panel is appended). */
-const PANEL_AFTER: Record<string, string> = { level: 'devices' };
+const PANEL_AFTER: Record<string, string> = { level: 'devices', tags: 'leaders' };
 
 /** A saved order without duplicates or removed panels, followed by panels introduced since it was saved (a panel that
  * belongs beside another goes right after it). */
@@ -320,14 +320,14 @@ export interface CadTab { id: string; label: string; groups: number[]; sheet?: n
 export const CAD_TABS: Record<'named' | 'labels', CadTab[]> = {
   named: [
     { id: 'drafting', label: 'LVCAD', groups: [G.draw, G.modify, G.blocks, G.layers, G.props, G.measure], paper: [G.draw, G.modify, G.layers, G.props, G.measure], sheet: [], smallNamed: true },
-    { id: 'annotate', label: 'Annotate', groups: [G.annotate, G.dims, G.leaders, G.drawnMarkup], paper: [G.markup], sheet: [], smallNamed: true },
+    { id: 'annotate', label: 'Annotate', groups: [G.annotate, G.dims, G.leaders, G.tags, G.drawnMarkup], paper: [G.markup], sheet: [], smallNamed: true },
     { id: 'elec', label: 'Electrical, ELV & sheets', groups: [G.rooms, G.cables, G.devices, G.level, G.editDevices, G.wiring, G.reference, G.sheetSet],
       sheet: [G.markup, G.onPanels, G.sheet, G.sheetSet] },
     { id: 'output', label: 'Output', groups: [G.layouts, G.plot, G.publish, G.export], layout: [G.viewports], sheet: [G.plot, G.publish, G.export], smallNamed: true }
   ],
   labels: [
     { id: 'drafting', label: 'LVCAD', groups: [G.draw, G.modify, G.blocks], paper: [G.draw, G.modify], sheet: [] },
-    { id: 'annotate', label: 'Annotate', groups: [G.annotate, G.dims, G.leaders, G.drawnMarkup], paper: [G.markup], sheet: [G.markup, G.onPanels] },
+    { id: 'annotate', label: 'Annotate', groups: [G.annotate, G.dims, G.leaders, G.tags, G.drawnMarkup], paper: [G.markup], sheet: [G.markup, G.onPanels] },
     { id: 'layers', label: 'Layers & properties', groups: [G.layers, G.props, G.measure], sheet: [] },
     { id: 'elec', label: 'Electrical & ELV', groups: [G.rooms, G.cables, G.devices, G.level, G.editDevices, G.wiring], sheet: [] },
     { id: 'sheets', label: 'Sheets', groups: [G.reference, G.sheetSet], sheet: [G.sheet, G.sheetSet] },
@@ -341,9 +341,9 @@ const NO_DRAWING = 'open a drawing first';
 const SHEET_VIEWS: MainView[] = ['drawings', 'drawing-register'];
 /** The panel a tool is on, so the ribbon shows the tool in use (a typed command moves it there). */
 const GROUP_OF: Partial<Record<CadTool, number>> = {
-  point: G.draw, divide: G.draw, measure: G.draw, line: G.draw, pline: G.draw, rect: G.draw, circle: G.draw, arc: G.draw, hatch: G.draw, hatchedit: G.draw, boundary: G.draw, polygon: G.draw, ellipse: G.draw, circle2p: G.draw, circle3p: G.draw, circled: G.draw, arcsce: G.draw, revcloud: G.drawnMarkup,
+  point: G.draw, divide: G.draw, measure: G.draw, line: G.draw, pline: G.draw, rect: G.draw, circle: G.draw, arc: G.draw, hatch: G.draw, hatchedit: G.draw, boundary: G.draw, polygon: G.draw, ellipse: G.draw, circle2p: G.draw, circle3p: G.draw, circled: G.draw, arcsce: G.draw, revcloud: G.drawnMarkup, wipeout: G.drawnMarkup,
   move: G.modify, copy: G.modify, rotate: G.modify, mirror: G.modify, scale: G.modify, stretch: G.modify, trim: G.modify, extend: G.modify, offset: G.modify, fillet: G.modify, chamfer: G.modify, break: G.modify, join: G.modify, explode: G.modify, array: G.modify,
-  text: G.annotate, mtext: G.annotate, draworder: G.modify, texttofront: G.modify, block: G.blocks, blockpick: G.blocks, insert: G.blocks, attedit: G.blocks, attpick: G.blocks, dim: G.dims, dimlin: G.dims, dimal: G.dims, qdim: G.dims, dimspace: G.dims, dimbreak: G.dims, dimtedit: G.dims, dimarc: G.dims, dimjog: G.dims, dimord: G.dims, dimcont: G.dims, dimbase: G.dims, dimrad: G.dims, dimdia: G.dims, dimang: G.dims, leader: G.leaders, mleader: G.leaders, mleaderadd: G.leaders, mleaderremove: G.leaders, mleaderalign: G.leaders, mleadercollect: G.leaders, rtag: G.leaders, rtall: G.leaders, north: G.drawnMarkup, keynote: G.leaders,
+  text: G.annotate, mtext: G.annotate, draworder: G.modify, texttofront: G.modify, block: G.blocks, blockpick: G.blocks, insert: G.blocks, attedit: G.blocks, attpick: G.blocks, dim: G.dims, dimlin: G.dims, dimal: G.dims, qdim: G.dims, dimspace: G.dims, dimbreak: G.dims, dimtedit: G.dims, dimarc: G.dims, dimjog: G.dims, dimord: G.dims, dimcont: G.dims, dimbase: G.dims, dimrad: G.dims, dimdia: G.dims, dimang: G.dims, leader: G.leaders, mleader: G.leaders, mleaderadd: G.leaders, mleaderremove: G.leaders, mleaderalign: G.leaders, mleadercollect: G.leaders, rtag: G.tags, rtall: G.tags, north: G.drawnMarkup, keynote: G.tags,
   tcount: G.annotate, tjust: G.annotate, th: G.annotate, talign: G.annotate, tcase: G.annotate, tframe: G.annotate, tmask: G.annotate, tcopy: G.annotate, matchprop: G.props, dist: G.measure, area: G.measure,
   xattach: G.reference, xclip: G.reference, crop: G.reference, room: G.rooms, trace: G.rooms, name: G.rooms, tray: G.cables, cable: G.cables, link: G.cables,
   dev: G.devices, fill: G.devices, lux: G.devices, sockroom: G.devices, check: G.level, roomtemplate: G.devices, em: G.devices, arl: G.editDevices, match: G.editDevices, wire: G.wiring
@@ -415,7 +415,7 @@ export const CAPTIONS: Record<RibbonTab, string[]> = {
   schematic: ['History', 'Distribution', 'Main systems', 'ELV', 'Stage'],
   detailed: ['Run', 'Calculate', 'Stage'],
   cad: ['Draw', 'Modify', 'Text', 'Blocks', 'Layers', 'Properties', 'Measure and view', 'Markup', 'On panels', 'Sheet',
-    'Rooms', 'Cables and boards', 'Devices', 'Level', 'Edit devices', 'Wiring', 'Reference', 'Sheet set', 'Layout', 'Layout viewports', 'Plot', 'Publish', 'Export', 'Dimensions', 'Leaders and tags', 'Markup'],
+    'Rooms', 'Cables and boards', 'Devices', 'Level', 'Edit devices', 'Wiring', 'Reference', 'Sheet set', 'Layout', 'Layout viewports', 'Plot', 'Publish', 'Export', 'Dimensions', 'Leaders', 'Tags', 'Markup'],
   sheets: [],
   spec: [],
   reports: ['Schedules', 'Drawings and reports'],
@@ -1217,8 +1217,8 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
         sm(cadTool('qdim', 'Quick', DimQuickIcon, 'Quick dimension (QDIM): pick lines, polylines, arcs and circles (a window too), Enter, then click where the row goes. C or B on the command line: Continuous or Baseline')),
         formsTool(CONT_FORMS, dimForms.cont)
       ],
-      // Leaders and tags: Multileader (its forms under the arrow), its style list with Add leader and Align under it, then
-      // Room tag, Tag all rooms and Keynote.
+      // Leaders (v2.385, step 3 of the Annotate plan): Multileader (its forms under the arrow); beside the style
+      // list (PANEL) Add leader and Remove leader, beside the layer list (MLEADERLAYER) Align and Collect.
       [
         { ...cadTool('mleader', 'Multileader', MessageSquareText, 'Multileader (MLD): click the arrowhead, then the landing, then type the words; several leaders can share one note. The arrow: Leader, Add, Remove, Align, Collect and the styles', 'MLD'),
           active: ML_FORMS.some((k) => a.cad?.tool === k), menu: [
@@ -1229,15 +1229,21 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
             { label: 'Align (MLA)', title: 'Line up the landings of the multileaders picked', onClick: () => a.cad?.onTool('mleaderalign') },
             { label: 'Collect (MLC)', title: 'Make the multileaders picked one, with all their arrowheads', onClick: () => a.cad?.onTool('mleadercollect') },
             { label: 'Multileader style… (MLS)', title: 'The multileader styles: arrowhead, landing, text height, frame, circuit fill-in', onClick: () => a.cad?.onCommand?.('MLEADERSTYLE'), sep: true }] },
-        sm(cadTool('mleaderadd', 'Add leader', Plus, 'Add leader (MLEADERADD): pick a multileader, then click each arrowhead to add', 'MLEADERADD')),
-        sm(cadTool('mleaderalign', 'Align', AlignStartVertical, 'Align (MLA): pick multileaders, Enter, the one to align to, then a direction (Enter: vertical)')),
+        sm({ ...cadTool('mleaderadd', 'Add leader', Plus, 'Add leader (MLEADERADD): pick a multileader, then click each arrowhead to add', 'MLEADERADD'), bare: true }),
+        sm({ ...cadTool('mleaderremove', 'Remove leader', Minus, 'Remove leader (MLEADERREMOVE): pick a multileader, then click the leaders to take off; one always stays', 'MLEADERREMOVE'), bare: true }),
+        sm({ ...cadTool('mleaderalign', 'Align', AlignStartVertical, 'Align (MLA): pick multileaders, Enter, the one to align to, then a direction (Enter: vertical)'), bare: true }),
+        sm({ ...cadTool('mleadercollect', 'Collect', Group, 'Collect (MLC): pick multileaders, Enter, then where the landing goes: one multileader with all their arrowheads'), bare: true })
+      ],
+      // Tags: Room tag, Tag all rooms and Keynote.
+      [
         sm(cadTool('rtag', 'Room tag', Tag, 'Room tag (RT): click inside a room: its name and area')),
         sm(cadTool('rtall', 'Tag all rooms', Tags, 'Tag all rooms (RTALL): every room of the level with no tag yet, or all of them')),
         sm(cadTool('keynote', 'Keynote', Hexagon, 'Keynote (KN): a numbered hexagon keynote with a line in the legend'))
       ],
-      // Markup: Revision cloud and North arrow.
+      // Markup (v2.398, step 4 of the Annotate plan): Mask and Revision cloud, North arrow small beside them.
       [
-        sm(cadTool('revcloud', 'Revision cloud', Cloud, 'Revision cloud (REVCLOUD): two corners, or P and the points round the change; arcs 15 mm long on paper, or type a length')),
+        cadTool('wipeout', 'Mask', BoxSelect, 'Mask (MASK, WIPEOUT): two corners, or P and its points; the paper colour over what is under it, to keep tags readable over trays and the underlay. TEXTTOFRONT brings texts back over it', 'MASK'),
+        cadTool('revcloud', 'Revision cloud', Cloud, 'Revision cloud (REVCLOUD): two corners, or P and the points round the change; arcs 15 mm long on paper, or type a length'),
         sm(cadTool('north', 'North arrow', Navigation, 'North arrow (NORTH): click where it goes'))
       ]
     ],
@@ -1443,7 +1449,7 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
       )}
     </>
   );
-  // Leaders and tags: the multileader styles, the current one at the head of the list.
+  // Leaders: the multileader styles, the current one at the head of the list.
   const mls = info?.mleaderStyles;
   const mleaderList = (
     <>
@@ -1489,31 +1495,37 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
       )}
     </>
   );
-  const dly = info?.dimLayer, dlyName = dly === '.' ? info?.current : dly ?? 'LV-ANNO', dlyRow = info?.layers.find((l) => l.name === dlyName);
-  const dimLayerList = (
-    <>
-      <button type="button" className="ribbon-layer" aria-haspopup="menu" aria-expanded={splitOpen === 'dly:list'} disabled={!info} onClick={listAt('dly:list')}
-        {...(cadNamed ? tipAttrs('Dimension layer', `Dimension layer (DIMLAYER) · ${dly === '.' ? `the current layer, ${info?.current}` : dlyName ?? 'no drawing'}`, 'New dimensions go on it; the list sets another, or the current layer')
-          : { title: 'The layer new dimensions go on (DIMLAYER)', 'aria-label': 'Dimension layer' })}>
-        <Layers size={14} strokeWidth={1.6} className="lead" aria-hidden />
-        <i className="sw" style={{ background: dlyRow?.color ?? 'transparent' }} />
-        <span className="nm">{!info ? 'No drawing' : dly === '.' ? 'Use current' : dlyName}</span>
-        <ChevronDown size={10} strokeWidth={1.8} aria-hidden />
-      </button>
-      {splitOpen === 'dly:list' && info && (
-        <div className="ribbon-split-menu ribbon-layer-menu" role="menu" aria-label="Dimension layer" style={{ left: splitAt.x, top: splitAt.y }} onMouseDown={(e) => e.stopPropagation()}>
-          <button role="menuitemradio" aria-checked={dly === '.'} title="New dimensions go on whichever layer is current" onClick={() => { setSplitOpen(null); a.cad?.onCommand?.('DIMLAYER .'); }}><span>Use current ({info.current})</span></button>
-          <hr />
-          {[...(info.layers.some((l) => l.name === 'LV-ANNO') ? [] : [{ name: 'LV-ANNO', color: undefined, freeze: false }]), ...info.layers].map((l) => (
-            <button key={l.name} role="menuitemradio" aria-checked={dly !== '.' && l.name === dlyName} disabled={l.freeze} title={l.freeze ? `${l.name} is frozen: thaw it first` : `New dimensions go on ${l.name}`}
-              onClick={() => { setSplitOpen(null); a.cad?.onCommand?.(`DIMLAYER ${l.name}`); }}>
-              <i className="sw" style={{ background: l.color ?? 'transparent' }} /><span>{l.name}</span>
-            </button>
-          ))}
-        </div>
-      )}
-    </>
-  );
+  // Dimensions and Leaders: the layer new dimensions (DIMLAYER) or multileaders (MLEADERLAYER) go on: LV-ANNO as before,
+  // the current layer, or a drawn layer.
+  const annoLayerList = (key: string, name: string, cmd: string, what: string, dly: string | undefined) => {
+    const dlyName = dly === '.' ? info?.current : dly ?? 'LV-ANNO', dlyRow = info?.layers.find((l) => l.name === dlyName);
+    return (
+      <>
+        <button type="button" className="ribbon-layer" aria-haspopup="menu" aria-expanded={splitOpen === key} disabled={!info} onClick={listAt(key)}
+          {...(cadNamed ? tipAttrs(name, `${name} (${cmd}) · ${dly === '.' ? `the current layer, ${info?.current}` : dlyName ?? 'no drawing'}`, `New ${what} go on it; the list sets another, or the current layer`)
+            : { title: `The layer new ${what} go on (${cmd})`, 'aria-label': name })}>
+          <Layers size={14} strokeWidth={1.6} className="lead" aria-hidden />
+          <i className="sw" style={{ background: dlyRow?.color ?? 'transparent' }} />
+          <span className="nm">{!info ? 'No drawing' : dly === '.' ? 'Use current' : dlyName}</span>
+          <ChevronDown size={10} strokeWidth={1.8} aria-hidden />
+        </button>
+        {splitOpen === key && info && (
+          <div className="ribbon-split-menu ribbon-layer-menu" role="menu" aria-label={name} style={{ left: splitAt.x, top: splitAt.y }} onMouseDown={(e) => e.stopPropagation()}>
+            <button role="menuitemradio" aria-checked={dly === '.'} title={`New ${what} go on whichever layer is current`} onClick={() => { setSplitOpen(null); a.cad?.onCommand?.(`${cmd} .`); }}><span>Use current ({info.current})</span></button>
+            <hr />
+            {[...(info.layers.some((l) => l.name === 'LV-ANNO') ? [] : [{ name: 'LV-ANNO', color: undefined, freeze: false }]), ...info.layers].map((l) => (
+              <button key={l.name} role="menuitemradio" aria-checked={dly !== '.' && l.name === dlyName} disabled={l.freeze} title={l.freeze ? `${l.name} is frozen: thaw it first` : `New ${what} go on ${l.name}`}
+                onClick={() => { setSplitOpen(null); a.cad?.onCommand?.(`${cmd} ${l.name}`); }}>
+                <i className="sw" style={{ background: l.color ?? 'transparent' }} /><span>{l.name}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </>
+    );
+  };
+  const dimLayerList = annoLayerList('dly:list', 'Dimension layer', 'DIMLAYER', 'dimensions', info?.dimLayer);
+  const mlLayerList = annoLayerList('mly:list', 'Leader layer', 'MLEADERLAYER', 'multileaders', info?.mlLayer);
   // Text: the style of new text (the list makes another current), a Find box (Enter: FIND and the words) and the height
   // on paper of new text, or of the texts picked.
   const tst = info?.textStyles, tth = info?.textH;
@@ -1602,7 +1614,7 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
     [G.layers]: { head: layerList, under: 6 },
     [G.dims]: { lists: [{ el: dimStyleList, n: 2 }, { el: dimLayerList, n: 2 }], launch: { name: 'Dimension styles', head: 'Dimension style (D)', text: 'The arrows, sizes, unit and decimals of new dimensions', onClick: () => a.cad?.onCommand?.('DIMSTYLE') } },
     [G.annotate]: { lists: [{ el: textStyleList, n: 0 }, { el: findBox, n: 0 }, { el: textHeightList, n: 0 }], launch: { name: 'Text styles', head: 'Text style (ST)', text: 'Fonts and heights of named text styles; new text takes the current one', onClick: () => a.cad?.onCommand?.('STYLE') } },
-    [G.leaders]: { head: mleaderList, under: 2 },
+    [G.leaders]: { lists: [{ el: mleaderList, n: 2 }, { el: mlLayerList, n: 2 }] },
     [G.props]: { side: propLists, launch: { name: 'Properties palette', head: 'Properties palette (Ctrl+1)', text: 'The layer, colour, linetype and shape of the objects picked, docked on the right', on: a.cad?.propsOn, onClick: () => a.cad?.onProps?.() } }
   };
 

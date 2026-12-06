@@ -409,12 +409,24 @@ describe('CAD view', () => {
     esc(); await command('REVCLOUD'); await command('P'); await at(X, 25000); await at(X + 2000, 25000); await at(X + 1000, 27000); await command('');
     expect(last()).toMatchObject({ kind: 'pline', layer: 'LV-ANNO', closed: true, cloud: 500, pts: [[X, 25000], [X + 2000, 25000], [X + 1000, 27000]] });
     expect(onChange.mock.calls[onChange.mock.calls.length - 1][1]).toMatch(/^Revision cloud, arcs [\d.]+ m long · ⌘Z to undo$/);
+    // Masks on the annotation layer: two corners, or P and its points (Enter or C closes).
+    esc(); await command('WIPEOUT');
+    expect(state.history[state.history.length - 1]).toBe('Command: MASK  Specify first corner or [Polygonal] <Rectangular>:');
+    await at(X + 5000, 21000); await at(X + 7000, 22000);
+    expect(last()).toMatchObject({ kind: 'pline', layer: 'LV-ANNO', closed: true, mask: true, pts: [[X + 5000, 21000], [X + 7000, 21000], [X + 7000, 22000], [X + 5000, 22000]] });
+    expect(onChange.mock.calls[onChange.mock.calls.length - 1][1]).toBe('Mask · ⌘Z to undo');
+    expect(last().cloud).toBeUndefined();
+    await command('P'); await at(X + 5000, 25000); await at(X + 7000, 25000); await at(X + 6000, 27000); await command('C');
+    expect(last()).toMatchObject({ kind: 'pline', closed: true, mask: true, pts: [[X + 5000, 25000], [X + 7000, 25000], [X + 6000, 27000]] });
+    esc(); await command('MASK'); await at(X + 5000, 29000); await at(X + 5000, 30000);
+    expect(state.history[state.history.length - 1]).toBe('MASK  The outline has no area; pick another corner.');
     // Saved: an ELLIPSE, and the clouds as polylines with their arcs (bulges, group 42).
     esc(); await saveCmd('save');
     await flush();
     const text = new TextDecoder().decode((saveBinary.mock.calls[0] as unknown as [{ bytes: Uint8Array }])[0].bytes);
     expect(text.match(/\nELLIPSE\r?\n/g)).toHaveLength(2);
     expect(text).toMatch(/\n\s*42\r?\n\s*0\.5\r?\n/);
+    expect(text).toMatch(/\nHATCH\r?\n(?:.*\r?\n){0,12}?\s*8\r?\nLV-MASK\r?\n/); // the masks: solid hatches on LV-MASK
   });
 
   it('saves a DXF drawing as DWG when Save As starts with the default format', async () => {
@@ -7125,6 +7137,23 @@ describe('CAD 2D gap plan: MLEADER, a multileader (several leaders, one note)', 
     expect(onChange).toHaveBeenCalledTimes(1);
     act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
     expect(state.tool).toBe('none');
+  });
+
+  it('MLEADERLAYER sets where new multileaders go: the current layer, a drawn layer, or LV-ANNO as before (v2.385)', async () => {
+    await open({ ...villa, cadLayerFile: undefined });
+    const drawOne = async (y: number) => { await command('mld'); await clickAt(X, y); await clickAt(X + 2000, y); await typeWords(['A']); await keyWords('Enter', { metaKey: true }); act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); }); };
+    await command('MLEADERLAYER');
+    expect(last()).toContain('MLEADERLAYER  New multileaders go on LV-ANNO.');
+    await command('MLEADERLAYER NOPE');
+    expect(last()).toBe('MLEADERLAYER  There is no layer NOPE. Add it with New layer in the layer palette (LM).');
+    await command('MLEADERLAYER .');
+    expect(Object.values(project.cadLayerFile!)[0]).toEqual({ mlLayer: '.' });
+    await drawOne(7000);
+    expect(items()[0]).toMatchObject({ kind: 'mleader', layer: 'LV-SKETCH' }); // the current layer
+    await command('MLEADERLAYER LV-ANNO');
+    expect(project.cadLayerFile).toBeUndefined();
+    await drawOne(4000);
+    expect(items()[1]).toMatchObject({ kind: 'mleader', layer: 'LV-ANNO' });
   });
 
   it('MLS: the style dialog saves a style, CMLEADERSTYLE (the ribbon\'s list) sets the current one; a style with no content draws at the landing click', async () => {

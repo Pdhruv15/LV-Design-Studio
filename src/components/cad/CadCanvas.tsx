@@ -675,6 +675,14 @@ export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = 
         if (mk.dot) { ctx.beginPath(); ctx.arc(px0, py0, Math.max(r * 0.2, 2 / scale), 0, 2 * Math.PI); ctx.fill(); }
         continue;
       }
+      if (it.kind === 'pline' && it.mask) {
+        // A Mask (MASK, WIPEOUT): its outline filled with the background colour over what was drawn before it; the
+        // outline itself only when picked.
+        ctx.fillStyle = bg; ctx.beginPath();
+        it.pts.forEach((q, i) => (i ? ctx.lineTo(q[0] - o0, q[1] - o1) : ctx.moveTo(q[0] - o0, q[1] - o1)));
+        ctx.closePath(); ctx.fill();
+        if (!isSel(it.id)) continue;
+      }
       if (it.hatch) {
         // A hatch: its outline filled solid (faint) or with its pattern's lines (or dots), clipped to the outline.
         const outline = new Path2D();

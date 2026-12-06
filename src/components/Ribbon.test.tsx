@@ -141,6 +141,15 @@ describe('Ribbon', () => {
     expect(normaliseCadPanelOrder(['layers', 'draw']).slice(2, 4)).toEqual(['modify', 'annotate']); // neither panel saved: the app's order
   });
 
+  it('puts the Tags panel right after Leaders, Markup after it, in an order saved before Tags (v2.385)', () => {
+    expect(normaliseCadPanelOrder().slice(-4)).toEqual(['dimensions', 'leaders', 'tags', 'drawn-markup']);
+    expect(CAPTIONS.cad.slice(-4)).toEqual(['Dimensions', 'Leaders', 'Tags', 'Markup']);
+    const before = normaliseCadPanelOrder().filter((id) => id !== 'tags'), moved = ['drawn-markup', 'leaders', ...before.filter((id) => id !== 'drawn-markup' && id !== 'leaders')];
+    const next = normaliseCadPanelOrder(moved);
+    expect(next.slice(0, 3)).toEqual(['drawn-markup', 'leaders', 'tags']);
+    expect(next).toHaveLength(CAPTIONS.cad.length);
+  });
+
   it('names the main tools under their icons and, on Drafting, the small ones beside theirs; Show labels names them all', () => {
     const shown = render('cad', { view: 'cad', cad: cad() });
     expect(shown).toContain('class="ribbon cad-named small-named"');

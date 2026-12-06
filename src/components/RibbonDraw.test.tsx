@@ -49,7 +49,7 @@ const tool = (name: string) => document.querySelector(`#ribbon-tools button[aria
 const names = () => [...document.querySelectorAll('#ribbon-tools button')].map((b) => b.getAttribute('aria-label') ?? b.querySelector('span')?.textContent).filter((x): x is string => !!x);
 const DRAFTING = ['Draw', 'Modify', 'Blocks', 'Layers', 'Properties', 'Measure and view'];
 const ELEC = 'Electrical, ELV & sheets';
-const ANNOTATE = ['Text', 'Dimensions', 'Leaders and tags', 'Markup'];
+const ANNOTATE = ['Text', 'Dimensions', 'Leaders', 'Tags', 'Markup'];
 /** The drawing's layers as the page tells the ribbon: two drawn layers, one frozen; nothing picked. */
 const INFO = { blocks: ['DB-A', 'DB-B'], layers: [{ name: 'LV-SKETCH', color: '#ffffff', on: true, freeze: false, lock: false }, { name: 'E-POWER', color: '#00ffff', on: false, freeze: false, lock: true }, { name: 'E-OLD', on: true, freeze: true, lock: false }], current: 'LV-SKETCH', picked: 0, props: {} };
 /** A split tool's arrow, then an item of its list. */
@@ -90,8 +90,8 @@ describe('Design CAD ribbon: sub-tabs by use', () => {
       ['Distance', 'Area', 'Room area', 'Inspect', 'Zoom extents', 'Drafting settings']]);
     expect(group('Annotate')).toBeNull(); // the LVCAD row had grown wider than a laptop's window
     pick('Annotate');
-    expect(['Text', 'Dimensions', 'Leaders and tags', 'Markup'].map(tools)).toEqual([['Text', 'Text style', 'Find', 'Text height', 'Text styles'], ['Dimension', 'Dimension style', 'Dimension break', 'Adjust space', 'Dimension layer', 'Update', 'Text position', 'Linear', 'Quick', 'Continue', 'Dimension styles'],
-      ['Multileader', 'Multileader style', 'Add leader', 'Align', 'Room tag', 'Tag all rooms', 'Keynote'], ['Revision cloud', 'North arrow']]);
+    expect(ANNOTATE.map(tools)).toEqual([['Text', 'Text style', 'Find', 'Text height', 'Text styles'], ['Dimension', 'Dimension style', 'Dimension break', 'Adjust space', 'Dimension layer', 'Update', 'Text position', 'Linear', 'Quick', 'Continue', 'Dimension styles'],
+      ['Multileader', 'Multileader style', 'Add leader', 'Remove leader', 'Leader layer', 'Align', 'Collect'], ['Room tag', 'Tag all rooms', 'Keynote'], ['Mask', 'Revision cloud', 'North arrow']]);
     expect(document.querySelector('.ribbon')!.className).toContain('small-named'); // named beside their icons, as on LVCAD
     const look = (subTabs: string[]) => {
       const seen: string[] = [];
@@ -154,7 +154,7 @@ describe('Design CAD ribbon: sub-tabs by use', () => {
     expect(cad.onTool).toHaveBeenLastCalledWith('ellipse');
     // Annotate: Keynote and Revision cloud; the other forms of Text and Dimension under their arrows.
     pick('Annotate');
-    for (const [t, id] of [['Keynote', 'keynote'], ['Revision cloud', 'revcloud'], ['Multileader', 'mleader'], ['Add leader', 'mleaderadd'], ['Align', 'mleaderalign'], ['Room tag', 'rtag'], ['Tag all rooms', 'rtall'], ['North arrow', 'north']]) {
+    for (const [t, id] of [['Keynote', 'keynote'], ['Mask', 'wipeout'], ['Revision cloud', 'revcloud'], ['Multileader', 'mleader'], ['Add leader', 'mleaderadd'], ['Align', 'mleaderalign'], ['Room tag', 'rtag'], ['Tag all rooms', 'rtall'], ['North arrow', 'north']]) {
       click(tool(t));
       expect(cad.onTool, t).toHaveBeenLastCalledWith(id);
     }
@@ -425,7 +425,7 @@ describe('Design CAD ribbon: the main tools named, every tool\'s name on hover',
   it('shows the current multileader style under Multileader and lists the styles to make another current', () => {
     const { cad } = show({ info: { ...INFO, mleaderStyles: { names: ['Standard', 'Circuit'], current: 'Standard' } } });
     pick('Annotate');
-    const list = group('Leaders and tags').querySelector('.ribbon-layer') as HTMLButtonElement;
+    const list = group('Leaders').querySelector('.ribbon-layer') as HTMLButtonElement;
     expect(list.querySelector('.nm')!.textContent).toBe('Standard');
     click(list);
     const rows = [...document.querySelectorAll('[role="menu"][aria-label="Multileader styles"] [role="menuitemradio"]')] as HTMLButtonElement[];
@@ -435,6 +435,26 @@ describe('Design CAD ribbon: the main tools named, every tool\'s name on hover',
     click(list);
     click(item('Multileader style… (MLS)'));
     expect(cad.onCommand).toHaveBeenLastCalledWith('MLEADERSTYLE');
+  });
+
+  it('Leaders: Add leader, Remove leader, Align and Collect icon only; the layer list sets where new multileaders go (MLEADERLAYER)', () => {
+    const { cad, rerender } = show();
+    pick('Annotate');
+    expect(['Add leader', 'Remove leader', 'Align', 'Collect'].map((n) => tool(n).querySelector('span'))).toEqual([null, null, null, null]); // bare
+    for (const [n, t] of [['Add leader', 'mleaderadd'], ['Remove leader', 'mleaderremove'], ['Align', 'mleaderalign'], ['Collect', 'mleadercollect']]) { click(tool(n)); expect(cad.onTool).toHaveBeenLastCalledWith(t); }
+    const list = () => group('Leaders').querySelectorAll('.ribbon-layer')[1] as HTMLButtonElement;
+    expect(list().querySelector('.nm')!.textContent).toBe('LV-ANNO');
+    click(list());
+    const rows = () => [...document.querySelectorAll('[aria-label="Leader layer"] [role="menuitemradio"]')] as HTMLButtonElement[];
+    expect(rows().map((b) => [b.textContent, b.getAttribute('aria-checked')])).toEqual([['Use current (LV-SKETCH)', 'false'], ['LV-ANNO', 'true'], ...INFO.layers.map((l) => [l.name, 'false'])]);
+    click(rows()[0]);
+    expect(cad.onCommand).toHaveBeenLastCalledWith('MLEADERLAYER .');
+    rerender({ info: { ...INFO, mlLayer: 'E-POWER' } });
+    expect(list().querySelector('.nm')!.textContent).toBe('E-POWER');
+    expect(group('Dimensions').querySelectorAll('.ribbon-layer')[1].querySelector('.nm')!.textContent).toBe('LV-ANNO'); // each its own
+    click(list());
+    click(rows().find((b) => b.textContent === 'LV-ANNO')!);
+    expect(cad.onCommand).toHaveBeenLastCalledWith('MLEADERLAYER LV-ANNO');
   });
 
   it('shows the tooltip of a greyed tool too; running along the icons, the next shows at once', () => {

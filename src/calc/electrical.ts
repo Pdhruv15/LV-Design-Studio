@@ -11,6 +11,7 @@ import { boardPhasePQ, type PhasePQ } from './loadSchedule';
 import { tapBoostPct } from './transformerVoltage';
 import { fmtFixed } from '../util/format';
 import { checkLimits, type LimitCheck } from './authorityLimits';
+import { buswayTapOf } from './busway';
 
 const SQRT3 = Math.sqrt(3);
 
@@ -49,6 +50,12 @@ export function rOperatingOhmPerKm(csaMm2: number, tempC?: number, family?: Cabl
  * flat 1.2 used everywhere so far (≈ 70 °C). */
 export { COPPER_ALPHA };
 export const resistanceFactor = (tempC?: number, alpha = COPPER_ALPHA) => (tempC === undefined ? 1.2 : 1 + alpha * (tempC - 20));
+
+/** A cable length usable in a calculation (m): a negative, blank or infinite length is NaN (length required),
+ * so every result that depends on it is NaN instead of a wrong figure. */
+export const cableLengthM = (lengthM: number): number => (Number.isFinite(lengthM) && lengthM >= 0 ? lengthM : NaN);
+/** The cable length is missing or invalid (negative, blank or infinite). */
+export const lengthMissing = (f: Pick<Feeder, 'lengthM'>): boolean => Number.isNaN(cableLengthM(f.lengthM));
 
 /** Number of cable runs in parallel (at least 1). */
 export const runsOf = (f: Pick<Feeder, 'parallel'>) => Math.max(1, Math.round(f.parallel ?? 1));
@@ -119,11 +126,12 @@ export function incomerBasis(feeder: Feeder, project: Project, csaMm2 = feeder.c
   let vd: PhaseBasis & { pct: number };
   if (feeder.cores >= 3) {
     // Each phase conductor: ΔV = L × (R·Ip + X·Iq) ÷ runs, against U0 (equals √3·I·Z ÷ U when balanced).
-    const pct = (b: PhaseBasis) => ((feeder.lengthM / 1000) * (r * (b.p * 1000) / u0 + x * (b.q * 1000) / u0) / runs / u0) * 100;
+    const km = cableLengthM(feeder.lengthM) / 1000;
+    const pct = (b: PhaseBasis) => (km * (r * (b.p * 1000) / u0 + x * (b.q * 1000) / u0) / runs / u0) * 100;
     vd = all.map((b) => ({ ...b, pct: pct(b) })).reduce((m, b) => (b.pct > m.pct ? b : m));
   } else {
     // Single-phase supply: the phase + neutral loop (2·I·Z) against U0, on the current phase.
-    vd = { ...current, pct: ((2 * current.a * (feeder.lengthM / 1000) * (r * current.pf + x * current.sin)) / runs / u0) * 100 };
+    vd = { ...current, pct: ((2 * current.a * (cableLengthM(feeder.lengthM) / 1000) * (r * current.pf + x * current.sin)) / runs / u0) * 100 };
   }
   const totalP = all.reduce((a, b) => a + b.p, 0), totalQ = all.reduce((a, b) => a + b.q, 0);
   return { phases, current, vd, totalP, totalQ };
@@ -173,7 +181,7 @@ function vdPctFor(ib: number, csaMm2: number, lengthM: number, cores: 2 | 3 | 4,
   const threePhase = cores >= 3;
   const multiplier = threePhase ? SQRT3 : 2;
   const baseV = threePhase ? voltageV : voltageV / SQRT3;
-  const vdVolts = (multiplier * ib * lengthM * (rOhmPerKm * cosPhi + xOhmPerKm * sinPhi)) / 1000;
+  const vdVolts = (multiplier * ib * cableLengthM(lengthM) * (rOhmPerKm * cosPhi + xOhmPerKm * sinPhi)) / 1000;
   return (vdVolts / baseV) * 100;
 }
 
@@ -218,8 +226,23 @@ export function supplyVoltageDropPct(project: Project, board: Board): number {
 function upstreamVdOf(project: Project, board: Board, seen: Set<string>): number {
   const incomer = findIncomer(project, board);
   const own = incomer ? voltageDropPct(incomer, project) : 0;
-  return own + upstreamVoltageDropPct(project, board.upstreamId!, seen) + (incomer?.inlineTx ? inlineTxDropPct(project, incomer) : 0);
+  return own + upstreamVoltageDropPct(project, board.upstreamId!, seen) + buswayVdPct(project, board.id) + (incomer?.inlineTx ? inlineTxDropPct(project, incomer) : 0);
 }
+
+/** The busway's drop (%) from a board's supply board to its tap-off, when it is fed from a busbar riser; else 0. */
+export const buswayVdPct = (project: Project, boardId: string): number => buswayTapOf(project, boardId)?.vdPct ?? 0;
+
+/** The drop (%) at the start of a feeder's cable: at its board's busbar, plus the busway up to the tap-off for the
+ * incoming feeder of a board on a busbar riser (the cable starts at the tap-off box). */
+export const feederStartVdPct = (project: Project, f: Feeder): number =>
+  upstreamVoltageDropPct(project, f.boardId) + (f.feedsBoardId ? buswayVdPct(project, f.feedsBoardId) : 0);
+
+/** The phase impedance (maximum fault) at the start of a feeder's cable: its board's busbar, plus the busway up to the
+ * tap-off for a board on a busbar riser. The tap-off MCCB is checked against the fault at its own tap-off. */
+export const feederStartZ = (project: Project, f: Feeder): Impedance => {
+  const z = impedanceToBoard(project, f.boardId), tap = f.feedsBoardId ? buswayTapOf(project, f.feedsBoardId) : undefined;
+  return tap ? addZ(z, tap.zMax) : z;
+};
 
 /** An in-line transformer's own drop at the load below it (%): its regulation ε = (S ÷ Sn) · (uR cos φ + uX sin φ), uR and uX
  * from its Z % and X/R, S and cos φ from the downstream board's demand (0.85 when it has none), less the boost of its tap (as for
@@ -447,10 +470,10 @@ export function mainSourceImpedance(project: Project, board: Board, grid: (g: Gr
  * cable gives the highest fault). Minimum faults (earthing) use the
  * operating temperature instead. */
 export function cableImpedance(csaMm2: number, lengthM: number, runs = 1, family?: CableFamily): Impedance {
-  const cable = getCable(csaMm2, family);
+  const cable = getCable(csaMm2, family), km = cableLengthM(lengthM) / 1000;
   return {
-    r: (cable.rOhmPerKm20C * (lengthM / 1000)) / runs,
-    x: (cable.xOhmPerKm * (lengthM / 1000)) / runs
+    r: (cable.rOhmPerKm20C * km) / runs,
+    x: (cable.xOhmPerKm * km) / runs
   };
 }
 
@@ -625,7 +648,10 @@ export const referredZ = (project: Pick<Project, 'voltageV' | 'boards'>, z: Impe
   return k === 1 ? z : { r: z.r * k * k, x: z.x * k * k };
 };
 
-const boardCable = (project: Project, f: Feeder): Impedance => cableImpedance(f.cableCsaMm2, f.lengthM, runsOf(f), feederFamily(project, f));
+const boardCable = (project: Project, f: Feeder): Impedance => {
+  const c = cableImpedance(f.cableCsaMm2, f.lengthM, runsOf(f), feederFamily(project, f)), tap = f.feedsBoardId ? buswayTapOf(project, f.feedsBoardId) : undefined;
+  return tap ? addZ(c, tap.zMax) : c; // a board on a busbar riser: the busway up to its tap-off too
+};
 
 /** The in-line transformer on a feeder between two boards (kVA and Z % typed), as an impedance at the secondary voltage (the fed
  * board's), the same default X/R as a main transformer. Undefined for a feeder without one. */
@@ -712,7 +738,9 @@ function impedanceToBoardOf(project: Project, board: Board, seen: Set<string>): 
   }
 
   const incomer = findIncomer(project, board);
-  const cableZ = incomer ? cableImpedance(incomer.cableCsaMm2, incomer.lengthM, runsOf(incomer), feederFamily(project, incomer)) : { r: 0, x: 0 };
+  const tap = buswayTapOf(project, board.id); // a board on a busbar riser: the busway up to its tap-off, then its cable
+  const cableZ0 = incomer ? cableImpedance(incomer.cableCsaMm2, incomer.lengthM, runsOf(incomer), feederFamily(project, incomer)) : { r: 0, x: 0 };
+  const cableZ = tap ? addZ(cableZ0, tap.zMax) : cableZ0;
   const incomerZ = incomer?.inlineTx ? addZ(cableZ, inlineTxImpedance(project, incomer, board.id) ?? { r: 0, x: 0 }) : cableZ; // the in-line transformer, then the cable, at this board's voltage
   if (!hasLocalSources(project)) return addZ(referredZ(project, impedanceToBoard(project, board.upstreamId!, seen), board.upstreamId!, board.id), incomerZ);
   // With sources on the boards: what feeds this board from above is the parent's own supply path in parallel
@@ -788,6 +816,8 @@ export interface FeederResult {
   faultAssumed?: true;
   /** The authority's cable / breaker limits (DEWA Table 3, DB feeder minimum); absent when none apply. */
   limits?: LimitCheck;
+  /** The cable length is negative or blank: the drop and end fault are not calculated and the circuit fails. */
+  lengthMissing?: true;
   status: Status;
 }
 
@@ -812,10 +842,10 @@ function evaluateFeederOf(project: Project, feeder: Feeder): FeederResult {
   const loadingPct = (breakerIb / feeder.breakerRatingA) * 100;
 
   const vdPct = voltageDropPct(feeder, project);
-  const vdUpstreamPct = upstreamVoltageDropPct(project, feeder.boardId);
+  const vdUpstreamPct = feederStartVdPct(project, feeder);
   const vdTotalPct = vdUpstreamPct + vdPct;
 
-  const zBoard = impedanceToBoard(project, feeder.boardId);
+  const zBoard = feederStartZ(project, feeder);
   const vBoard = boardVoltageV(project, feeder.boardId);
   const breakerFaultKA = faultCurrentKA(zBoard, vBoard);
   // Single-phase circuits: the fault at the far end is line-to-neutral, so
@@ -827,7 +857,8 @@ function evaluateFeederOf(project: Project, feeder: Feeder): FeederResult {
     ? faultCurrentKA(addZ(impedanceToBoard(project, feeder.feedsBoardId), { r: zCable.r * (loop - 1), x: zCable.x * (loop - 1) }), boardVoltageV(project, feeder.feedsBoardId)) * breakerRatio
     : faultCurrentKA(addZ(zBoard, { r: zCable.r * loop, x: zCable.x * loop }), vBoard);
 
-  const vdStatus: Status = vdTotalPct > project.vdLimitPct ? 'bad' : vdTotalPct > project.vdLimitPct * 0.85 ? 'warn' : 'ok';
+  // No drop (this cable's or an incomer's length is missing): it cannot be shown to meet the limit.
+  const vdStatus: Status = !Number.isFinite(vdTotalPct) || vdTotalPct > project.vdLimitPct ? 'bad' : vdTotalPct > project.vdLimitPct * 0.85 ? 'warn' : 'ok';
   const ampacityStatus = ampacity >= ib ? 'ok' : 'bad';
   const protectionStatus = breakerIb <= feeder.breakerRatingA && feeder.breakerRatingA / breakerRatio <= ampacity ? 'ok' : 'bad'; // In referred to the cable's side
   const faultAssumed = sourceAssumed(project, feeder.boardId);
@@ -840,7 +871,7 @@ function evaluateFeederOf(project: Project, feeder: Feeder): FeederResult {
 
   return {
     feeder, ib, ...(breakerRatio !== 1 && { breakerIb, breakerRatio }), ampacity, tray, rating, loadingPct, vdPct, vdUpstreamPct, vdTotalPct, vdStatus,
-    ampacityStatus, protectionStatus, breakerFaultKA, endFaultKA, icuStatus, ...(faultAssumed && { faultAssumed }), ...(limits && { limits }), status
+    ampacityStatus, protectionStatus, breakerFaultKA, endFaultKA, icuStatus, ...(faultAssumed && { faultAssumed }), ...(limits && { limits }), ...(lengthMissing(feeder) && { lengthMissing: true as const }), status
   };
 }
 

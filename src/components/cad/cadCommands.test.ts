@@ -81,7 +81,9 @@ const ADDED: Record<string, string> = {
   // Check level: one list of what is missing or over a limit on the level.
   CHK: 'check', CHECKLEVEL: 'check',
   // Multileaders (S12): draw, add and remove a leader, align, collect, and the style.
-  MLD: 'mleader', MLEADER: 'mleader', MLEADERADD: 'mleaderadd', MLEADERREMOVE: 'mleaderremove', MLA: 'mleaderalign', MLEADERALIGN: 'mleaderalign', MLC: 'mleadercollect', MLEADERCOLLECT: 'mleadercollect', MLS: '!mleaderStyle', MLEADERSTYLE: '!mleaderStyle',
+  MLD: 'mleader', MLEADER: 'mleader', MLEADERADD: 'mleaderadd', MLEADERREMOVE: 'mleaderremove', MLA: 'mleaderalign', MLEADERALIGN: 'mleaderalign', MLC: 'mleadercollect', MLEADERCOLLECT: 'mleadercollect', MLS: '!mleaderStyle', MLEADERSTYLE: '!mleaderStyle', MLEADERLAYER: '!mleaderLayer',
+  // Annotate → Markup (v2.398): Mask.
+  MASK: 'wipeout', WIPEOUT: 'wipeout',
   PLOT: '!plot', PP: '!plot', PRINT: '!plot', OP: '!options', OPTIONS: '!options', UN: '!unitsTab', UNITS: '!unitsTab',
   // F12 and F2 as typed commands (Options → Shortcuts & aliases).
   DYN: '!dyn', DYNMODE: '!dyn', HISTORY: '!history',
