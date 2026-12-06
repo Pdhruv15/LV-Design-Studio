@@ -27,10 +27,10 @@ const LVB = 'LVB-01';
 const board = (id: string, kind: Board['kind'], upstreamId: string | undefined, location: string, more: Partial<Board> = {}): Board =>
   ({ id, name: id, kind, ...(upstreamId ? { upstreamId } : {}), location, ...more });
 
-/** An incomer: the cable and the breaker (Q) that feed a board from the board above. */
-const incomer = (id: string, q: string, from: string, to: string, csa: number, lengthM: number, inA: number, icuKa: number, more: Partial<Feeder> = {}): Feeder => ({
+/** An incomer: the cable and the breaker (Q) that feed a board from the board above (clearing time 0.01 s, the hand calculation's). */
+const incomer = (id: string, q: string, from: string, to: string, csa: number, lengthM: number, inA: number, icuKa: number, icmKa: number, more: Partial<Feeder> = {}): Feeder => ({
   id, boardId: from, name: `${id} to ${to} (${q})`, loadKw: 0, demandFactor: 1, powerFactor: 0.9, lengthM, cableCsaMm2: csa, cores: 4,
-  breakerRatingA: inA, breakerIcuKa: icuKa, breakerType: 'MCCB', breakerImMultiple: 10, feedsBoardId: to, ...more
+  breakerRatingA: inA, breakerIcuKa: icuKa, breakerIcmKa: icmKa, breakerType: 'MCCB', breakerImMultiple: 10, breakerClearingS: 0.01, feedsBoardId: to, ...more
 });
 
 export function islandSample(scenario: IslandScenario): Project {
@@ -39,13 +39,14 @@ export function islandSample(scenario: IslandScenario): Project {
   let p: Project = {
     ...rest, id: 'sample-island-lv', createdAt: SAMPLE_DATE, updatedAt: SAMPLE_DATE,
     name: `Sample Project – Island LV Network (Diesel Generation)${scenario === 'B' ? ' – scenario B' : ''}`,
-    voltageV: 400, frequencyHz: 50, cableDataByType: true,
+    voltageV: 400, frequencyHz: 50, cableDataByType: true, sensitivityMargin: 1.2, // the hand calculation's 1.2 × pickup
     notes: ISLAND_NOTE,
     info: { mdDemandFactor: 1 }, // the sample has no diversity except MP-01 (0.9, on the board)
     gridSources: [{ id: 'grid-11kv', name: '11 kV bus – G1 + W0 + TU1 equivalent', kv: 11, faultKa: GRID_KA[scenario], ...(GRID_KA_MIN[scenario] ? { faultKaMin: GRID_KA_MIN[scenario] } : {}), xr: GRID_XR }],
     boards: [
       board(LVB, 'MDB', undefined, 'Substation LV board (T1 LV terminals)', {
-        sourceKva: 1000, sourceImpedancePct: 6, sourcePkKw: 11, vectorGroup: 'Dyn11', sourcePrimaryKv: 11, ratedCurrentA: 1600, txRef: 'T1'
+        sourceKva: 1000, sourceImpedancePct: 6, sourcePkKw: 11, vectorGroup: 'Dyn11', sourcePrimaryKv: 11, ratedCurrentA: 1600, txRef: 'T1',
+        incomerDevice: 'ACB', incomerBreaker: { icuKa: 50, icmKa: 105, isdMultiple: 3, tsdS: 0.3, iiMultiple: 'off' } // Q1: electronic LSI
       }),
       board('DB-01', 'DB', LVB, 'LV distribution board / feeder pillar, 4-pole busbar'),
       board('MP-01', 'SMDB', 'DB-01', 'Main LV panel', { mdDemandFactor: 0.9 }),
@@ -55,12 +56,12 @@ export function islandSample(scenario: IslandScenario): Project {
       board('SDB-D', 'DB', 'MP-01', 'Sub-distribution board – remote building (worst case)')
     ],
     feeders: [
-      incomer('C2', 'Q2', LVB, 'DB-01', 240, 37, 250, 36, { cableType: 'XLPE 1C' }),
-      incomer('C3', 'Q3', 'DB-01', 'MP-01', 150, 16, 200, 25),
-      incomer('C4A', 'Q4A', 'MP-01', 'SDB-A', 10, 17, 50, 20),
-      incomer('C4B', 'Q4B', 'MP-01', 'SDB-B', 10, 9.5, 32, 20),
-      incomer('C4C', 'Q4C', 'MP-01', 'SDB-C', 10, 5.5, 40, 20),
-      incomer('C4D', 'Q4D', 'MP-01', 'SDB-D', 10, 26, 50, 20)
+      incomer('C2', 'Q2', LVB, 'DB-01', 240, 37, 250, 36, 75.6, { cableType: 'XLPE 1C' }),
+      incomer('C3', 'Q3', 'DB-01', 'MP-01', 150, 16, 200, 25, 52.5),
+      incomer('C4A', 'Q4A', 'MP-01', 'SDB-A', 10, 17, 50, 20, 40),
+      incomer('C4B', 'Q4B', 'MP-01', 'SDB-B', 10, 9.5, 32, 20, 40),
+      incomer('C4C', 'Q4C', 'MP-01', 'SDB-C', 10, 5.5, 40, 20, 40),
+      incomer('C4D', 'Q4D', 'MP-01', 'SDB-D', 10, 26, 50, 20, 40)
     ]
   };
   // Loads: one balanced 3-phase circuit per SDB (short cable: the load circuits take no part in the fault results), and the final circuit OUT-A1.
@@ -75,7 +76,7 @@ export function islandSample(scenario: IslandScenario): Project {
   };
   circuit('SDB-A', 'SDB-A-RYB1', 'SDB-A other circuits', 25.3, 0.9, 63);
   circuit('SDB-A', 'C5', 'OUT-A1 (C5, Q5)', 3.2, 0.95, 20, {
-    phase: 'R', cores: 2, cableCsaMm2: 2.5, lengthM: 26, breakerType: 'B', rcdMa: 30, circuitPurpose: 'sockets', loadType: 'sockets'
+    phase: 'R', cores: 2, cableCsaMm2: 2.5, lengthM: 26, breakerType: 'B', breakerClearingS: 0.01, breakerI2tA2s: 25000, rcdMa: 30, circuitPurpose: 'sockets', loadType: 'sockets'
   });
   circuit('SDB-B', 'SDB-B-RYB1', 'SDB-B load', 17.5, 0.85, 32);
   circuit('SDB-C', 'SDB-C-RYB1', 'SDB-C load', 21, 0.85, 40);
