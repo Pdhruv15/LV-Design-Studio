@@ -2,6 +2,7 @@ import { cables, getCable } from './cableTable';
 import { feederVoltageV } from './boardVoltage';
 import { feederFamily } from './cableFamily';
 import { rule } from '../database/catalog';
+import { busductPerKm } from './busduct';
 import { boardDemandKw, designCurrentA, incomerBasis, rOperatingOhmPerKm, runsOf, upstreamVoltageDropPct, type Status } from './electrical';
 import { isScheduleCircuit, scheduleCircuits } from './loadSchedule';
 import { boardsInSupplyOrder, loadTypeOf } from './summary';
@@ -80,9 +81,10 @@ export function vdRow(project: Project, f: Feeder): VdRow {
   // Ω/km equals mV per A per m; 3-phase: √3·Z against the line voltage,
   // single-phase: phase + neutral (2·Z) against the phase voltage.
   const family = feederFamily(project, f);
-  const rOhmPerKm = rOperatingOhmPerKm(f.cableCsaMm2, project.vdTempC, family);
-  const xOhmPerKm = getCable(f.cableCsaMm2, family).xOhmPerKm;
-  const z = (rOhmPerKm * vdPf + xOhmPerKm * sin) / runsOf(f);
+  const bd = busductPerKm(f, 'op'); // a busduct: its own R and X, no parallel runs
+  const rOhmPerKm = bd?.r ?? rOperatingOhmPerKm(f.cableCsaMm2, project.vdTempC, family);
+  const xOhmPerKm = bd?.x ?? getCable(f.cableCsaMm2, family).xOhmPerKm;
+  const z = (rOhmPerKm * vdPf + xOhmPerKm * sin) / (bd ? 1 : runsOf(f));
   const mvPerAm = (threePhase ? SQRT3 : 2) * z;
   const vdV = (mvPerAm * vdA * f.lengthM) / 1000;
   const boardV = feederVoltageV(project, f);

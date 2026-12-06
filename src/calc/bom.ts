@@ -277,6 +277,7 @@ export function buildBom(project: Pick<Project, 'boards' | 'feeders'> & Partial<
     if (f.localIsolator) add('B', `iso:${f.breakerRatingA}:${poles}`, `Local isolator ${f.breakerRatingA} A ${poles}, weatherproof enclosure`, 'no', 1, f.boardId);
     if (f.kvar) add('D', `cap:${f.kvar}:${f.capSteps ?? 1}:${f.detunedPct ?? 0}`, `${f.capSteps ? 'Capacitor bank' : 'Fixed capacitor'} ${f.kvar} kvar${f.capSteps && f.capSteps > 1 ? `, ${f.capSteps} steps` : ''}${f.detunedPct ? `, ${f.detunedPct} % detuned` : ''}${f.capSteps ? ', with APFC relay' : ''}`, 'no', 1, f.boardId);
 
+    if (f.busduct) continue; // a busduct is not a cable: no cable, gland or lug lines
     // Cable and its earth conductor
     const runs = runsOf(f);
     const len = f.lengthM * runs;

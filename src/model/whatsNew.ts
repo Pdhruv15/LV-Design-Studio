@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.397', date: '2026-12-06',
+    items: [
+      { title: 'Busduct as a feeder conductor', text: 'A feeder can now be a busduct instead of a cable: tick Busduct in the circuit form and enter R and X per metre, the PE resistance and the rating. The fault levels, earth loop and voltage drop use its length times those values, and it is not listed as a cable.' }
+    ]
+  },
+  {
     version: '2.393', date: '2026-12-06',
     items: [
       { title: 'Design CAD: Leaders and Tags panels', text: 'Annotate now has a Leaders panel and a Tags panel. Leaders: Multileader, the multileader style list, a layer list for new multileaders (LV-ANNO as before, the current layer, or a layer you choose; MLEADERLAYER), and Add leader, Remove leader, Align and Collect. Tags: Room tag, Tag all rooms and Keynote.', action: 'cad', actionLabel: 'Open Design CAD' }

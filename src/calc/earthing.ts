@@ -1,5 +1,6 @@
 import { boardVoltageV } from './boardVoltage';
 import { boardOf, feedersOn, withNetwork } from './network';
+import { busductLoop } from './busduct';
 import { cpcOf, defaultCpcMm2, getCable, resolveCable } from './cableTable';
 import { feederFamily, kCpcOf } from './cableFamily';
 import { generatorMinSource, standbyMinSource, gridImpedanceMin, gridSourceOf, inlineTxImpedance, rOperatingOhmPerKm, referredZ, runsOf, sourceRatingHint, supplyImpedance, supplySourceLevel, transformerZ, zMagnitude, type Impedance, type Status } from './electrical';
@@ -84,6 +85,8 @@ export function requiredDisconnectionS(f: Feeder, project?: Pick<Project, 'volta
 
 /** Phase + protective conductor loop impedance of one cable run. */
 function cableLoop(project: Project, f: Feeder): Impedance {
+  const bl = busductLoop(f);
+  if (bl) return bl;
   const km = f.lengthM / 1000, family = feederFamily(project, f);
   // The protective conductor is of the cable's family; a size that family is not made in (a small separate
   // conductor beside an aluminium cable) is taken as copper.

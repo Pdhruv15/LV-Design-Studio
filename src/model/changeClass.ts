@@ -18,7 +18,7 @@ export const CLASS_LABEL: Record<ChangeClass, string> = {
 const E = 'engineering', D = 'drawing', C = 'commercial', A = 'admin', B = 'bookkeeping';
 
 export const FEEDER_CLASS: Record<keyof Feeder, ChangeClass> = {
-  id: E, uid: B, boardId: E, name: D, loadKw: E, demandFactor: E, powerFactor: E, lengthM: E, cableCsaMm2: E, parallel: E, cores: E, breakerRatingA: E, breakerIcuKa: E,
+  id: E, uid: B, boardId: E, name: D, loadKw: E, demandFactor: E, powerFactor: E, lengthM: E, cableCsaMm2: E, parallel: E, busduct: E, cores: E, breakerRatingA: E, breakerIcuKa: E,
   generation: E, existing: E, loadType: E, breakerType: E, breakerImMultiple: E, cpcMm2: E, installMethod: E, componentId: E, componentValues: E, standbyUnit: E, fromRoom: D, essential: E, phase: E, way: E,
   room: D, points: E, loadItems: E, remarks: D, manualSize: E, starter: E, kvar: E, device: E, cableType: E, kwhMeter: E, circuitPurpose: E, rcdMa: E, localIsolator: E, rcbo: E, rcboKind: E, rcdType: E, noRcd: E, capSteps: E,
   detunedPct: E, trayRoute: E, cadVerticalM: E, lengthToCheck: B, sizingPending: B, elvLoad: B, feedsBoardId: E, inlineTx: E

@@ -300,10 +300,10 @@ export function recommend(project: Project, f: Feeder, mode: SelectionMode = 'fi
     ? selectCableRuns(ib, f.lengthM, boardVoltageV(project, f.boardId), f.cores, f.powerFactor, project.ambientC, budget, breakerRatingA / ratio, ib > 1000 ? 8 : 4, trayFactorOf(project, f)?.factor, project.vdTempC, vdEvaluator(f, project), izEvaluator(f, project), allow) ?? undefined
     : undefined;
   const allow = limits && breakerRatingA ? (csa: number, runs: number) => combinationAllowed(limits, f, csa, runs, breakerRatingA, ib) : undefined;
-  const minCable = select(allow);
+  const minCable = f.busduct ? undefined : select(allow); // a busduct is never resized as a cable
   // 'fix' keeps the cable the feeder has when it already meets both the
   // breaker (Iz ≥ In), the voltage drop budget and the authority's limits.
-  const keep = mode === 'fix' && !!breakerRatingA &&
+  const keep = !!f.busduct || mode === 'fix' && !!breakerRatingA &&
     feederRating(project, f).iz >= Math.max(ib, breakerRatingA / ratio) &&
     voltageDropPct(f, project) <= budget + 1e-9 &&
     (!allow || allow(f.cableCsaMm2, runsOf(f)));
