@@ -18,7 +18,7 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.418', date: '2026-12-06',
+    version: '2.419', date: '2026-12-06',
     items: [
       { title: 'Island sample: the real generator chain', text: 'In the island LV network sample (scenario A) the board study now enters the generator set, busduct, step-up transformer, 11 kV cable and distribution transformer as they are. The short circuit currents at the boards match the hand calculation.' }
     ]

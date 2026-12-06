@@ -11,7 +11,7 @@ An LV network fed from one diesel generator set (scenario B: two sets in paralle
 
 ## How it is built
 
-Scenario A enters the chain as it is, with the elements the app has had since v2.415 (generator supply on a first board, busduct feeder, in-line transformers, board voltages). Before v2.418 everything above T1 was one grid source with the fault level of G1 + W0 + TU1, and the app gave it c 1.1 where the hand calculation takes 1.05: F1 was 2.5 % low. Now no equivalent is typed: the source impedances come from G1, W0, TU1, C1 and T1 themselves, at c 1.05 at 400 V. Scenario B keeps the equivalent source (see below). Element IDs are the names in the project.
+Scenario A enters the chain as it is, with the elements the app has had since v2.415 (generator supply on a first board, busduct feeder, in-line transformers, board voltages). Before v2.419 everything above T1 was one grid source with the fault level of G1 + W0 + TU1, and the app gave it c 1.1 where the hand calculation takes 1.05: F1 was 2.5 % low. Now no equivalent is typed: the source impedances come from G1, W0, TU1, C1 and T1 themselves, at c 1.05 at 400 V. Scenario B keeps the equivalent source (see below). Element IDs are the names in the project.
 
 | Sample | In the app | Entered |
 |---|---|---|
@@ -60,7 +60,7 @@ Three-phase maximum fault current, scenario A, in kA:
 | F4C SDB-C | 8.00 | 8.00 | 0.0 | 8.02 | 0.3 |
 | F4D SDB-D | 3.98 | 3.98 | 0.0 | 3.98 | 0.1 |
 
-Before v2.418 the board study read −2.5, −2.1, −1.9, −0.7, −1.1, −1.5 and −0.4 %. Scenario B has no real chain in the board study, so its board-study figures are as before.
+Before v2.419 the board study read −2.5, −2.1, −1.9, −0.7, −1.1, −1.5 and −0.4 %. Scenario B has no real chain in the board study, so its board-study figures are as before.
 
 - **Board study.** This is the saved project, with the results as in the short circuit report and the fault point table.
 - **Sketch solver.** This is the network solver merged in PR 830, which has no screen yet. In it the network is drawn in full: G1, TU1, C1, T1 and the cables, with W0 left out.
@@ -73,7 +73,7 @@ Before v2.418 the board study read −2.5, −2.1, −1.9, −0.7, −1.1, −1.
 
 Each cause is marked as method, missing element, or units/input.
 
-1. **Source equivalent and c 1.1: solved in v2.418 for scenario A.**
+1. **Source equivalent and c 1.1: solved in v2.419 for scenario A.**
    - The equivalent fault level had been worked out at c 1.05, and the app's MV grid source applies cQ 1.1 inside its impedance (IEC 60909-0 eq. 3): ZQ 11.34 mΩ against 10.83 mΩ, F1 −2.5 %, F0A −4.5 %.
    - Scenario A now enters G1, W0, TU1, C1 and T1 as they are, so no equivalent source and no c 1.1 above LVB-01. F1 is 11.91 kA, F0A 0.81 kA at 11 kV, as expected. Nothing was typed to make a result match: the impedances are the sample's own.
    - Scenario B keeps the equivalent source: a board takes one generator source, so two sets in parallel cannot be entered. Its board-study maximum is still about 4.5 % low at the 11 kV bus and 1.7 % at F1 (16.2 kA expected). The sketch solver draws both sets.
@@ -87,8 +87,8 @@ Each cause is marked as method, missing element, or units/input.
 4. **Busduct W0.** In the board study W0 is a busduct feeder (since v2.415 and now in scenario A). It is left out of the sketch, which has no busduct: +0.35 % at F1.
 5. **Minimum three-phase fault: c min at MV in the board study, method in the sketch.**
    - Since v2.355 the board study gives a minimum three-phase current per board (c min, cables at 80 °C). Since v2.356 the grid source has a minimum fault level (scenario A took 0.382 kA at 11 kV, the hand calculation's F0A minimum). Scenario B gives no minimum.
-   - Since v2.418 scenario A has no grid source: the minimum at F0 to F4D is the generator's sustained current (3 × rated, c min 0.95 on the whole chain) through the busduct, TU1, C1 and T1, with cables and busduct at 80 °C. F1 is 7.21 kA (expected 7.21), F0A 0.382 kA at 11 kV, and F1 to F4D are within 0.1 %. The R sums at F1 and F2 are 1.5 and 0.7 % low: the app does not apply 1.24 to transformer resistance (see below), which does not move the current.
-   - Before v2.418 (equivalent source) F1 to F4D were 1.5 to 3.6 % low, because the app turned the minimum level into an impedance with c min 1.0 at MV (IEC 60909-0 Table 1), where the hand calculation uses 0.95. Before v2.356 the maximum level was used and the minimum was 6 to 46 % high.
+   - Since v2.419 scenario A has no grid source: the minimum at F0 to F4D is the generator's sustained current (3 × rated, c min 0.95 on the whole chain) through the busduct, TU1, C1 and T1, with cables and busduct at 80 °C. F1 is 7.21 kA (expected 7.21), F0A 0.382 kA at 11 kV, and F1 to F4D are within 0.1 %. The R sums at F1 and F2 are 1.5 and 0.7 % low: the app does not apply 1.24 to transformer resistance (see below), which does not move the current.
+   - Before v2.419 (equivalent source) F1 to F4D were 1.5 to 3.6 % low, because the app turned the minimum level into an impedance with c min 1.0 at MV (IEC 60909-0 Table 1), where the hand calculation uses 0.95. Before v2.356 the maximum level was used and the minimum was 6 to 46 % high.
    - The earth fault loops take the same minimum level and are 2 to 8 % closer to the hand calculation. C4C's protective conductor now passes (9.32 mm² needed for 10 mm²).
    - The sketch gives one. Since v2.344 it takes the generator's sustained current as a reactance, with c min applied once. Since v2.354 it takes cable resistance at 80 °C (× 1.24). F1 to F3 and all four F4 points are within tolerance (F1 7.23 kA against 7.21).
    - With ra typed, the generator's sustained impedance takes R = ra · Zb (0.53 mΩ) as the hand calculation does, in place of the X/R split (R 1.77 mΩ). F4A, F4B and F4D, which were −0.6 %, are now +0.2 to +0.3 %.
@@ -102,7 +102,7 @@ Each cause is marked as method, missing element, or units/input.
 7. **Phase-neutral faults: missing.**
    - The app has no phase-neutral loop through the upstream neutrals.
    - Its nearest figures are not comparable:
-     - The earth-fault loop, phase to protective conductor, at minimum. It uses a factor of 1.2 and CPC sizes from the app's default rule, because the sample gives none. Since v2.418 the delta primary of T1 (Dyn11) opens the loop in scenario A: Ze is T1 alone (22.6 mΩ), where it was the grid source and T1 (34.2 mΩ). These currents are therefore up to 25 % higher than before, which is correct for a TN-S loop that starts at T1's star point, and they remain not comparable with the hand calculation's phase-neutral loop through the upstream neutrals.
+     - The earth-fault loop, phase to protective conductor, at minimum. It uses a factor of 1.2 and CPC sizes from the app's default rule, because the sample gives none. Since v2.419 the delta primary of T1 (Dyn11) opens the loop in scenario A: Ze is T1 alone (22.6 mΩ), where it was the grid source and T1 (34.2 mΩ). These currents are therefore up to 25 % higher than before, which is correct for a TN-S loop that starts at T1's star point, and they remain not comparable with the hand calculation's phase-neutral loop through the upstream neutrals.
      - The line-to-neutral current at the end of C5, without the upstream neutral: 0.57 kA against 0.53.
 8. **Protection.**
    - Sensitivity: the app checks the minimum fault current ≥ trip current with no 1.2 margin, using the earth-fault loop at the far end of each cable. For Q5 the trip current is 5 × IΔn (0.15 A), not the 100 A pick-up.
@@ -126,7 +126,7 @@ Each cause is marked as method, missing element, or units/input.
 These are listed rather than skipped:
 
 - **Network elements:**
-  - None in scenario A since v2.418. F0 (board GEN) and F0A (board T1-HV) are in the comparison but are not marks on the drawing.
+  - None in scenario A since v2.419. F0 (board GEN) and F0A (board T1-HV) are in the comparison but are not marks on the drawing.
 - **Two generator sets in parallel at MV (scenario B):** only as a doubled source fault level in the board study. The sketch can draw them.
 - **An island with generators only in the sketch:**
   - Since v2.367 a sketch generator can carry its own voltage (kV), which gives its bus a voltage when no grid source reaches it. The comparison no longer adds a 1 VA reference source. A generator without a voltage still gives "Bus GEN has no voltage: it is not connected to a source."
