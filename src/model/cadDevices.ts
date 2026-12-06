@@ -67,6 +67,8 @@ export type CadDeviceKind = { lv: PointType } | { elv: string } | { board: true 
  * beside it (a rating); `icon`: the symbol its palette button shows. `group`: its heading on the palette. */
 export interface PaletteItem { id: string; label: string; kind: CadDeviceKind; group?: string; variant?: PointVariant; symbol: { shape: string; text: string; plan?: string; tag?: string; icon?: string } }
 /** The palette's headings, in order (ELV devices follow under their own). */
+/** The accessory types of the Switches group (a switch may name the circuit it controls; SWLINK links one to its lights). */
+export const SWITCH_TYPES = ['switch', 'switch-2way', 'dimmer', 'switch-fan', 'limit-switch', 'push-button', 'switch-panel'];
 export const PALETTE_GROUPS = ['Lighting', 'Sockets', 'Switches', 'Equipment', 'Boards', 'Boxes'];
 const acc = (type: string, group: string, circuit?: true): PaletteItem => ({ id: type, label: PLAN_SYMBOLS[type].label, group, kind: { acc: type, ...(circuit ? { circuit } : {}) }, symbol: { shape: 'circle', text: '', plan: type } });
 
@@ -87,7 +89,7 @@ export const LV_PALETTE: PaletteItem[] = [
   { id: 'isol', label: 'Isolator', group: 'Boards', kind: { lv: 'isol' }, symbol: { shape: 'rect', text: 'IS', plan: 'isolator' } },
   { id: 'isol-fused', label: 'Fused isolator', group: 'Boards', variant: 'fused', kind: { lv: 'isol' }, symbol: { shape: 'rect', text: 'FS', plan: 'fused-isolator' } },
   // No-load accessories: a switch may name the circuit it controls.
-  ...['switch', 'switch-2way', 'dimmer', 'switch-fan', 'limit-switch', 'push-button', 'switch-panel'].map((t) => acc(t, 'Switches', true)),
+  ...SWITCH_TYPES.map((t) => acc(t, 'Switches', true)),
   acc('cb-box', 'Boards', true),
   ...['junction-box', 'pull-box', 'junction-box-ceiling'].map((t) => acc(t, 'Boxes'))
 ];

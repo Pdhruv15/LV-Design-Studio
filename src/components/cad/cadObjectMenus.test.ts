@@ -53,6 +53,15 @@ describe('right-click menus (phase 2): LV and ELV objects', () => {
     expect([by('Undo Move').off, by('Redo').off]).toEqual([false, true]);
   });
 
+  it('a switch has Lights it controls… (SWLINK) after Tag…; a light or two switches do not', () => {
+    const sw = { ...dev('acc', 'A1', 'One-way switch'), symbol: { shape: 'circle', text: '', plan: 'switch' } } as PlacedItem;
+    const m = deviceMenu({ ...lv, items: [sw], circuit: undefined });
+    expect(labels(m).slice(labels(m).indexOf('Tag…'), labels(m).indexOf('Tag…') + 2)).toEqual(['Tag…', 'Lights it controls…']);
+    expect(flat(m).find((x) => x.label === 'Lights it controls…')).toMatchObject({ cmd: 'SWLINK', key: 'SWLINK' });
+    expect(labels(deviceMenu(lv))).not.toContain('Lights it controls…');
+    expect(labels(deviceMenu({ ...lv, items: [sw, sw] }))).not.toContain('Lights it controls…');
+  });
+
   it('every device menu has Tag… (DTAG) in a group of its own', () => {
     for (const s of [lv, board, elv]) {
       const m = deviceMenu(s), i = labels(m).indexOf('Tag…');

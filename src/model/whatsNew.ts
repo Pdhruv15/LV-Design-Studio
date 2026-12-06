@@ -18,9 +18,16 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.399', date: '2026-12-06',
+    version: '2.402', date: '2026-12-06',
     items: [
       { title: 'Design CAD: Centre lines panel', text: 'Annotate has a Centre lines panel. Centre mark (CENTERMARK, CM): click a circle or arc for a horizontal and a vertical centre line through its centre. Centre line (CENTERLINE): click two lines for a centre line midway between them. Both are lines in the Center linetype on LV-ANNO, 3 mm on paper past what they mark; they work on the drawing opened too.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.400', date: '2026-12-06',
+    items: [
+      { title: 'Design CAD: Clean-up and text tools', text: 'OVERKILL removes duplicate and overlapping lines after tracing (trays and routes are never touched). TSUM totals the loads or lengths in picked texts; TXT2MTXT joins single-line texts into one note. JUMP draws half-circles where wires cross.', action: 'cad', actionLabel: 'Open Design CAD' },
+      { title: 'Design CAD: Switch control lines (SWLINK)', text: 'Pick a switch and the lights it controls: SWLINK draws a dashed line from the switch to each light. It follows when they move and shows red on screen when one is erased.', action: 'cad', actionLabel: 'Open Design CAD' }
     ]
   },
   {

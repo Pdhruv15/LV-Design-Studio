@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { centreLine, centreMark } from './cadCentre';
 
-/** Annotate → Centre lines (v2.399): centre marks and centre lines as plain lines in the Center linetype. */
+/** Annotate → Centre lines (v2.402): centre marks and centre lines as plain lines in the Center linetype. */
 describe('centre marks and centre lines', () => {
   it('marks a circle with a horizontal and a vertical line through its centre, past it by the extension', () => {
     expect(centreMark([1000, 2000], 500, 300, 'LV-ANNO')).toEqual([
