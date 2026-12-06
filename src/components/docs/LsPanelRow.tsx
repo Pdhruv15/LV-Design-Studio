@@ -5,6 +5,7 @@ import { scheduleCircuits } from '../../calc/loadSchedule';
 import { loadScheduleRows } from '../../docs/loadScheduleDoc';
 import { isFail } from '../../docs/scheduleCheck';
 import { findFloor } from '../../model/levels';
+import type { ScheduleGroup } from '../../model/scheduleGroups';
 import {
   FILTER_KEYS, FILTER_TITLE, activeFilters, allCount, boardFacts, filterBoards, filterOptions, filterValueLabel, groupByFloor, searchBoards,
   type BoardFacts, type BoardFilters, type FilterKey
@@ -48,7 +49,7 @@ export default function LsPanelRow({ project, tab, boards, board, incomplete, on
     if (needFails) for (const b of boards) if (scheduleCircuits(project, b.id).length && loadScheduleRows(project, b.id).rows.some(isFail)) out.add(b.id);
     return out;
   }, [needFails, project, boards]);
-  const facts = useMemo(() => boardFacts(project, boards, incomplete, failing), [project, boards, incomplete, failing]);
+  const facts = useMemo(() => boardFacts(project, boards, incomplete, failing, tab as ScheduleGroup), [project, boards, incomplete, failing, tab]);
 
   // Fit: measured from hidden copies of the buttons and the row's free width, not a fixed count.
   const panels = useRef<HTMLDivElement>(null);

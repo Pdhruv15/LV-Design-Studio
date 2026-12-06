@@ -52,11 +52,14 @@ export function incompleteSchedules(project: Project): Set<string> {
 
 const EMG_ORDER: Record<string, number> = { 'LV-EMDB': -1, EMDB: 0, ESMDB: 1, EDB: 2, EMCC: 3, FP: 4 };
 
+/** Supply rank of an emergency panel: EMDB, then ESMDB, then EDB, then emergency MCCs. */
+export const emergencyRank = (project: Project, b: Board): number => EMG_ORDER[roleOf(project, b)] ?? 3;
+
 /** Boards of each group, in supply order (emergency: EMDB, then ESMDB, then EDB, then emergency MCCs). */
 export function scheduleGroups(project: Project): Record<ScheduleGroup, Board[]> {
   const out: Record<ScheduleGroup, Board[]> = { mdb: [], smdb: [], db: [], emg: [], mcc: [], other: [] };
   for (const b of boardsInSupplyOrder(project)) out[scheduleGroupOf(project, b)].push(b);
-  const rank = (b: Board) => EMG_ORDER[roleOf(project, b)] ?? 3;
+  const rank = (b: Board) => emergencyRank(project, b);
   out.emg = out.emg.map((b, i) => ({ b, i })).sort((x, y) => rank(x.b) - rank(y.b) || x.i - y.i).map((x) => x.b);
   return out;
 }
