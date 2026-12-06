@@ -5,7 +5,7 @@ import type { CadTool } from './cadState';
  * the text of TEXT), O in AREA (object) and the layout commands are read before these, on the page. */
 
 /** Commands that run something on the page rather than start a tool. */
-export type CadAction = 'new' | 'open' | 'close' | 'fit' | 'addRooms' | 'schedules' | 'select' | 'xref' | 'xattach' | 'xclip' | 'layerManager' | 'newLayer' | 'clayer' | 'dimLayer' | 'layiso' | 'layuniso'
+export type CadAction = 'new' | 'open' | 'close' | 'fit' | 'addRooms' | 'schedules' | 'select' | 'xref' | 'xattach' | 'xclip' | 'layerManager' | 'newLayer' | 'clayer' | 'dimLayer' | 'mleaderLayer' | 'layiso' | 'layuniso'
   | 'layoff' | 'layfrz' | 'laylck' | 'layulk' | 'laymcur' | 'layon' | 'laythw'
   | 'alignDevices' | 'plot' | 'properties' | 'options' | 'unitsTab' | 'regen' | 'wireAll' | 'wireTags' | 'coverage' | 'copyLevels' | 'erase' | 'restoreDwg' | 'save' | 'saveDwg' | 'layers' | 'osnap' | 'grid' | 'ortho' | 'snap' | 'help'
   | 'textStyle' | 'dimStyle' | 'mleaderStyle' | 'pointStyle' | 'blockDialog' | 'blocksPalette' | 'attDef' | 'attExport' | 'saveAs' | 'closeOthers' | 'export' | 'exportPdf' | 'pngOut' | 'wblock' | 'publish' | 'dsettings' | 'osnapSettings' | 'polar' | 'otrack' | 'lwt' | 'dyn' | 'history'
@@ -28,6 +28,8 @@ export const CAD_COMMANDS: readonly CadCommand[] = [
   { aliases: ['UNDO'], desc: 'Undo the last change (Ctrl+Z)', action: 'undo' },
   { aliases: ['REDO'], desc: 'Redo the change undone (Ctrl+Y)', action: 'redo' },
   { aliases: ['DI', 'DIST', 'DISTANCE'], desc: 'Measure a distance', tool: 'dist' },
+  { aliases: ['ID', 'IDPOINT'], desc: 'Coordinates of a point in metres from the drawing origin', tool: 'idpoint' },
+  { aliases: ['ANGLE'], desc: 'The angle between two lines or polyline segments', tool: 'angle' },
   { aliases: ['AREA', 'AA'], desc: 'Measure an area', tool: 'area' },
   { aliases: ['RA', 'ROOM', 'ROOMAREA'], desc: 'Room area: click inside a room', tool: 'room' },
   { aliases: ['DETECTROOMS', 'ROOMSW'], desc: 'Detect rooms from walls: every room round a room-name text, found from the wall lines (doors bridged), added to the level', action: 'detectRooms' },
@@ -122,6 +124,10 @@ export const CAD_COMMANDS: readonly CadCommand[] = [
   { aliases: ['LAYLCK'], desc: 'Lock the layers of the objects picked', action: 'laylck' },
   { aliases: ['LAYULK'], desc: 'Unlock the layers of the objects picked', action: 'layulk' },
   { aliases: ['LAYMCUR'], desc: 'Make the layer of the object picked current', action: 'laymcur' },
+  { aliases: ['LAYCUR'], desc: 'Move the objects picked to the current layer', tool: 'laycur' },
+  { aliases: ['COPYTOLAYER'], desc: 'Copy the objects picked to another layer, in place', tool: 'copytolayer' },
+  { aliases: ['LAYMRG'], desc: 'Merge a drawn layer into another: its objects move over and it is removed', tool: 'laymrg' },
+  { aliases: ['LAYWALK'], desc: 'Show the layers one at a time: Next, Previous or Done; Esc puts every layer back', tool: 'laywalk' },
   { aliases: ['LAYON'], desc: 'Turn every layer on', action: 'layon' },
   { aliases: ['LAYTHW'], desc: 'Thaw every layer', action: 'laythw' },
   { aliases: ['ALIGNH', 'ALIGNV', 'SPACE'], desc: 'Line up the devices selected in a row (ALIGNH) or a column (ALIGNV), or space them evenly (SPACE)', action: 'alignDevices' },
@@ -190,6 +196,7 @@ export const CAD_COMMANDS: readonly CadCommand[] = [
   { aliases: ['-BLOCK', '-B'], desc: 'Create a block on the command line: name, base point, objects', tool: 'block' },
   { aliases: ['D', 'DST', 'DIMSTY', 'DIMSTYLE'], desc: 'Dimension style (DIMSTYLE A: the dimensions picked take the current one; R and a name: new ones take it)', action: 'dimStyle' },
   { aliases: ['DIMLAYER'], desc: 'The layer new dimensions go on (DIMLAYER and a name; . for the current layer)', action: 'dimLayer' },
+  { aliases: ['MLEADERLAYER'], desc: 'The layer new multileaders go on (MLEADERLAYER and a name; . for the current layer)', action: 'mleaderLayer' },
   { aliases: ['E', 'ERASE', 'DEL', 'DELETE'], desc: 'Erase', action: 'erase' },
   { aliases: ['RESTOREDWG'], desc: 'Bring back the objects of the drawing erased here', action: 'restoreDwg' },
   { aliases: ['SAVE', 'QSAVE', 'SA'], desc: 'Save to the copy saved last (the first time: Save As)', action: 'save' },

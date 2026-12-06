@@ -5111,7 +5111,7 @@ describe('CAD 2D gap plan: TEXTEDIT, a double-click on a text or dimension to ty
     act(() => state.toggle('osnap'));
     await rightClickAt(X + 300, 100);
     const menu = () => [...document.querySelectorAll<HTMLButtonElement>('[role="menu"][aria-label="Edit drawn objects"] > button')];
-    expect(menu().map((b) => rowLabel(b))).toEqual(['Text tools', 'Clipboard', 'Undo', 'Redo', 'Erase', 'Move', 'Copy selection', 'Rotate', 'Draw order', 'Isolate', 'Pan', 'Zoom', 'Select similar', 'Invert selection', 'Deselect all', 'Quick select…', 'Count', 'Properties', 'Options…']);
+    expect(menu().map((b) => rowLabel(b))).toEqual(['Text tools', 'Clipboard', 'Undo', 'Redo', 'Erase', 'Move', 'Copy selection', 'Rotate', 'Draw order', 'Layer', 'Isolate', 'Pan', 'Zoom', 'Select similar', 'Invert selection', 'Deselect all', 'Quick select…', 'Count', 'Properties', 'Options…']);
     await act(async () => { menu()[0].click(); });
     const tools = () => [...document.querySelectorAll<HTMLButtonElement>('[role="menu"][aria-label="Text tools"] button')];
     expect(tools().map((b) => rowLabel(b))).toEqual(['Edit text', 'Find and replace…', 'Justify', 'Text height', 'Case', 'Frame', 'Background mask', 'Add selected', 'Make block…']);
@@ -5267,7 +5267,7 @@ describe('CAD 2D gap plan: MTEXT, notes in a box with their lines wrapped to its
     act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
     expect(state.tool).toBe('none');
     await rightClickAt(X + 500, 5900);
-    expect(menuRows('[aria-label="Edit drawn objects"]')).toEqual(['Repeat TEXTEDIT', 'Note tools', 'Clipboard', 'Undo', 'Redo', 'Erase', 'Move', 'Copy selection', 'Rotate', 'Draw order', 'Isolate', 'Pan', 'Zoom', 'Select similar', 'Invert selection', 'Deselect all', 'Quick select…', 'Count', 'Properties', 'Options…']);
+    expect(menuRows('[aria-label="Edit drawn objects"]')).toEqual(['Repeat TEXTEDIT', 'Note tools', 'Clipboard', 'Undo', 'Redo', 'Erase', 'Move', 'Copy selection', 'Rotate', 'Draw order', 'Layer', 'Isolate', 'Pan', 'Zoom', 'Select similar', 'Invert selection', 'Deselect all', 'Quick select…', 'Count', 'Properties', 'Options…']);
     expect(menuRows('[aria-label="Note tools"]')).toEqual([]);
     await chooseMenu('Note tools', 'Width…');
     expect(last()).toBe('MTEXT  Width (m) <3.00>:');
@@ -5369,7 +5369,7 @@ describe('CAD 2D gap plan: DRAWORDER and TEXTTOFRONT, the order the drawn object
     project = start;
     act(() => state.toggle('osnap'));
     await rightClickAt(X + 6000, 0);
-    expect(menuRows('[aria-label="Edit drawn objects"]')).toEqual(['Line tools', 'Clipboard', 'Undo', 'Redo', 'Erase', 'Move', 'Copy selection', 'Scale', 'Rotate', 'Mirror', 'Draw order', 'Isolate', 'Pan', 'Zoom', 'Select similar', 'Invert selection', 'Deselect all', 'Quick select…', 'Count', 'Properties', 'Options…']);
+    expect(menuRows('[aria-label="Edit drawn objects"]')).toEqual(['Line tools', 'Clipboard', 'Undo', 'Redo', 'Erase', 'Move', 'Copy selection', 'Scale', 'Rotate', 'Mirror', 'Draw order', 'Layer', 'Isolate', 'Pan', 'Zoom', 'Select similar', 'Invert selection', 'Deselect all', 'Quick select…', 'Count', 'Properties', 'Options…']);
     await chooseMenu('Draw order');
     expect(options().map((b) => b.textContent)).toEqual(['Bring to front', 'Send to back', 'Above object', 'Under object']);
     await act(async () => { options()[1].click(); });
@@ -7125,6 +7125,23 @@ describe('CAD 2D gap plan: MLEADER, a multileader (several leaders, one note)', 
     expect(onChange).toHaveBeenCalledTimes(1);
     act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
     expect(state.tool).toBe('none');
+  });
+
+  it('MLEADERLAYER sets where new multileaders go: the current layer, a drawn layer, or LV-ANNO as before (v2.385)', async () => {
+    await open({ ...villa, cadLayerFile: undefined });
+    const drawOne = async (y: number) => { await command('mld'); await clickAt(X, y); await clickAt(X + 2000, y); await typeWords(['A']); await keyWords('Enter', { metaKey: true }); act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); }); };
+    await command('MLEADERLAYER');
+    expect(last()).toContain('MLEADERLAYER  New multileaders go on LV-ANNO.');
+    await command('MLEADERLAYER NOPE');
+    expect(last()).toBe('MLEADERLAYER  There is no layer NOPE. Add it with New layer in the layer palette (LM).');
+    await command('MLEADERLAYER .');
+    expect(Object.values(project.cadLayerFile!)[0]).toEqual({ mlLayer: '.' });
+    await drawOne(7000);
+    expect(items()[0]).toMatchObject({ kind: 'mleader', layer: 'LV-SKETCH' }); // the current layer
+    await command('MLEADERLAYER LV-ANNO');
+    expect(project.cadLayerFile).toBeUndefined();
+    await drawOne(4000);
+    expect(items()[1]).toMatchObject({ kind: 'mleader', layer: 'LV-ANNO' });
   });
 
   it('MLS: the style dialog saves a style, CMLEADERSTYLE (the ribbon\'s list) sets the current one; a style with no content draws at the landing click', async () => {

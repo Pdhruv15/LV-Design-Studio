@@ -7,7 +7,7 @@ import { isMotor, motorStartDipPct, runningKva, startingKva } from './motor';
 import { generatorFor } from '../database/catalog';
 import { settingsOf, type Board, type BreakerType, type Feeder, type Project } from '../types';
 import { forgetNetworks } from './network';
-import { combinationAllowed, isLimitRemark, minBreakerA, projectLimitsOf, sizedUpRemark, sizingLimitsOf } from './authorityLimits';
+import { combinationAllowed, isLimitRemark, limitsApply, minBreakerA, projectLimitsOf, sizedUpRemark, sizingLimitsOf } from './authorityLimits';
 
 const SQRT3 = Math.sqrt(3);
 
@@ -273,7 +273,7 @@ export function recommend(project: Project, f: Feeder, mode: SelectionMode = 'fi
   // In ≥ Ib / 0.85 keeps breaker loading below the 85 % warning threshold.
   // Capacitor banks: In ≥ 1.43 × rated current (IEC 60831 — 1.3 for
   // harmonics × 1.1 capacitance tolerance); otherwise keep loading < 85 %.
-  const limits = sizingLimitsOf(project);
+  const limits = limitsApply(f) ? sizingLimitsOf(project) : undefined;
   const minIn = nextStandard(breakerRatings(), Math.max(f.kvar ? ib * 1.43 : ibBreaker / 0.85, minBreakerA(limits, f)));
   const breakerRatingA = mode === 'fix' && minIn !== undefined && f.breakerRatingA >= minIn ? f.breakerRatingA : minIn;
   const faultKA = faultCurrentKA(feederStartZ(project, f), boardVoltageV(project, f.boardId)); // a tap-off MCCB: the fault at its tap-off

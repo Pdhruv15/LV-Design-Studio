@@ -42,7 +42,7 @@ The three risers work (v2.149; the riser code is unchanged since 2026-11-09). Th
 | L05 SMDB | 33.9 m | 0.07 % → 0.69 % | 0.40 % → 1.01 % | 25.52 → 19.94 kA |
 | L10 SMDB | 51.9 m | 0.07 % → 0.79 % | 0.40 % → 1.12 % | 25.52 → 17.60 kA |
 
-**A1 built in v2.383** (`src/calc/busway.ts`). A board on a tap-off now takes the busway in series before its own cable: the riser's own section drops up to its tap-off for the voltage drop, and the busway's R and X per metre over the feed and the height to the tap-off for the fault levels (the busway data is the manufacturer's R at 20 °C: taken as it is for the maximum fault, × 1.24 for the minimum, and × 1.2 for the voltage drop and the earth fault loop, as for cables). The earth fault loop adds the busway's phase + PE (R of Zs at L10 9.29 → 17.25 mΩ); the busway data has an optional PE resistance (`peMohmPerM`), with the phase R as the typical value when it is blank. The tap-off MCCB is checked against the fault at its tap-off. G+10 demo (busway 1000 A Cu, project 415 V), today → built:
+**A1 built in v2.394** (`src/calc/busway.ts`). A board on a tap-off now takes the busway in series before its own cable: the riser's own section drops up to its tap-off for the voltage drop, and the busway's R and X per metre over the feed and the height to the tap-off for the fault levels (the busway data is the manufacturer's R at 20 °C: taken as it is for the maximum fault, × 1.24 for the minimum, and × 1.2 for the voltage drop and the earth fault loop, as for cables). The earth fault loop adds the busway's phase + PE (R of Zs at L10 9.29 → 17.25 mΩ); the busway data has an optional PE resistance (`peMohmPerM`), with the phase R as the typical value when it is blank. The tap-off MCCB is checked against the fault at its tap-off. G+10 demo (busway 1000 A Cu, project 415 V), today → built:
 
 | G+10 board | Busway to its tap-off | Vd at the board | Fault at the board (max) | Minimum fault |
 |---|---|---|---|---|
@@ -135,7 +135,7 @@ Proposed:
 - Each branch shows its breaker and cable ("63 A · 4C 16 mm²"), and each box shows the panel's rating.
 - A box groups panels only when the kind, breaker and cable all match, and it gives the count ("DB ×2"). A typical row shows them once.
 
-**D2. Bug:** the match-line text moves clear of the flags. *Fixed in v2.383.*
+**D2. Bug:** the match-line text moves clear of the flags. *Fixed in v2.394.*
 
 **D3. Busbar riser drawing:** an SMDB's panels on its own floor are drawn as a short stack on one branch, each with its cable text, as on the Boards by level sheet. No line passes through a box.
 

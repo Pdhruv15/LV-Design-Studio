@@ -18,9 +18,34 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.383', date: '2026-12-06',
+    version: '2.394', date: '2026-12-06',
     items: [
       { title: 'The busway in the voltage drop and fault calculations', text: 'A board on a busbar riser tap-off is now fed through the busway up to its floor and then its own cable, so projects with busbar risers get new voltage drop, fault level and earth fault loop figures. The tap-off breaker is checked against the fault at its tap-off.' }
+    ]
+  },
+  {
+    version: '2.393', date: '2026-12-06',
+    items: [
+      { title: 'Design CAD: Leaders and Tags panels', text: 'Annotate now has a Leaders panel and a Tags panel. Leaders: Multileader, the multileader style list, a layer list for new multileaders (LV-ANNO as before, the current layer, or a layer you choose; MLEADERLAYER), and Add leader, Remove leader, Align and Collect. Tags: Room tag, Tag all rooms and Keynote.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.391', date: '2026-12-06',
+    items: [
+      { title: 'Design CAD: Layer tools', text: 'LAYCUR moves what is picked to the current layer, COPYTOLAYER copies it to another, LAYMRG merges one drawn layer into another and LAYWALK shows the layers one at a time (Esc puts them back). Trays and cable routes stay on their own layers. Also in the right-click Layer menu.', action: 'cad', actionLabel: 'Open Design CAD' },
+      { title: 'Design CAD: ID and ANGLE', text: 'ID gives a point\'s coordinates in metres; ANGLE gives the angle between two lines.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.382', date: '2026-12-06',
+    items: [
+      { title: 'More calculation checks', text: 'More regression tests now check cable sizing, voltage drop, short circuit and earth fault loop results against hand calculations.' }
+    ]
+  },
+  {
+    version: '2.381', date: '2026-12-06',
+    items: [
+      { title: 'In-line transformer feeders and the authority table', text: 'The cable–breaker table and the DB feeder minimum no longer apply to a feeder through an in-line transformer, whose breaker and cable are on different voltages; the normal checks still apply.' }
     ]
   },
   {

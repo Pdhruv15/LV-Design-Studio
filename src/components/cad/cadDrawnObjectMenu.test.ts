@@ -19,7 +19,7 @@ const tail = (modify: string[]) => ['-', 'Clipboard', 'Undo Offset', 'Redo', '-'
 describe('right-click menu of drawn objects: one order', () => {
   it('a line: Repeat, one Line tools list, clipboard and undo, modify with Scale, view, select, palette', () => {
     const m = menu([sk({})]);
-    expect(labels(m)).toEqual(['Repeat LINE', '-', 'Line tools', ...tail(['Erase', 'Move', 'Copy selection', 'Scale', 'Rotate', 'Mirror', 'Draw order'])]);
+    expect(labels(m)).toEqual(['Repeat LINE', '-', 'Line tools', ...tail(['Erase', 'Move', 'Copy selection', 'Scale', 'Rotate', 'Mirror', 'Draw order', 'Layer'])]);
     expect(subs(m, 'Line tools').map((x) => x.label)).toEqual(['Trim', 'Extend', 'Offset', 'Fillet', 'Chamfer', 'Break', 'Join…', 'Reverse direction', 'Convert to cable route', 'Quick measure', 'Add selected', 'Make block…', 'Length labels', 'Label…', 'Sum lengths']);
     expect(subs(m, 'Line tools').map((x) => x.key).filter(Boolean)).toEqual(['TR', 'EX', 'O', 'F', 'CHA', 'BR', 'J', 'QM', 'B', 'LENTXT', 'LBL', 'LENSUM']);
     expect(subs(m, 'Line tools').find((x) => x.label === 'Convert to cable route')!.lv).toBe(true);
@@ -58,7 +58,7 @@ describe('right-click menu of drawn objects: one order', () => {
 
   it('a text: Text tools with Edit text, Find, Justify (the current one now), Height, Case, Frame, Background mask', () => {
     const m = menu([sk({ kind: 'text', pts: [[0, 0]], text: 'Hi', just: 'C', mask: true, frame: 'box' })], { lengthM: undefined });
-    expect(labels(m)).toEqual(['Repeat LINE', '-', 'Text tools', ...tail(['Erase', 'Move', 'Copy selection', 'Rotate', 'Draw order'])]);
+    expect(labels(m)).toEqual(['Repeat LINE', '-', 'Text tools', ...tail(['Erase', 'Move', 'Copy selection', 'Rotate', 'Draw order', 'Layer'])]);
     expect(subs(m, 'Text tools').map((x) => x.label)).toEqual(['Edit text', 'Find and replace…', 'Justify', 'Text height', 'Case', 'Frame', 'Background mask', 'Add selected', 'Make block…']);
     expect(subs(m, 'Justify').filter((x) => x.now).map((x) => x.arg)).toEqual(['txjust|C']);
     expect(subs(m, 'Frame').filter((x) => x.now).map((x) => x.arg)).toEqual(['txframe|box']);
@@ -94,7 +94,7 @@ describe('right-click menu of drawn objects: one order', () => {
 
   it('a cable tray: its electrical rows flat and in amber, Width with the current one, Tray tools; modify has no Scale, Rotate or Mirror', () => {
     const m = menu([sk({ kind: 'pline', pts: [[0, 0], [5, 0]], tray: { widthMm: 300 } })]);
-    expect(labels(m)).toEqual(['Repeat LINE', '-', 'Size tray from cables', 'Fill ratio check', 'Cables in this route', 'Width', 'Tray tools', ...tail(['Erase', 'Move', 'Copy selection', 'Draw order'])]);
+    expect(labels(m)).toEqual(['Repeat LINE', '-', 'Size tray from cables', 'Fill ratio check', 'Cables in this route', 'Width', 'Tray tools', ...tail(['Erase', 'Move', 'Copy selection', 'Draw order', 'Layer'])]);
     expect(['Size tray from cables', 'Fill ratio check', 'Cables in this route', 'Width', 'Tray tools'].map((l) => flat(m).find((x) => x.label === l)!.lv)).toEqual([true, true, true, true, true]);
     expect(subs(m, 'Width').filter((x) => x.now).map((x) => x.arg)).toEqual(['width|300']);
     expect(subs(m, 'Tray tools').map((x) => x.label)).toEqual(['Offset', 'Break', 'Fillet', 'Reverse direction', 'Quick measure', 'Length labels', 'Tags along…', 'Label…', 'Sum lengths']);
@@ -103,7 +103,7 @@ describe('right-click menu of drawn objects: one order', () => {
 
   it('a cable route: Trace circuit, Show in SLD (when the page can), Reverse direction, Route tools; modify with Scale, Rotate and Mirror', () => {
     const r = sk({ kind: 'pline', pts: [[0, 0], [5, 0]], cable: { feederId: 'F1' } });
-    expect(labels(menu([r]))).toEqual(['Repeat LINE', '-', 'Trace circuit', 'Show in SLD', 'Reverse direction', 'Route tools', ...tail(['Erase', 'Move', 'Copy selection', 'Scale', 'Rotate', 'Mirror', 'Draw order'])]);
+    expect(labels(menu([r]))).toEqual(['Repeat LINE', '-', 'Trace circuit', 'Show in SLD', 'Reverse direction', 'Route tools', ...tail(['Erase', 'Move', 'Copy selection', 'Scale', 'Rotate', 'Mirror', 'Draw order', 'Layer'])]);
     expect(labels(menu([r], { canShow: false }))).not.toContain('Show in SLD');
     expect(subs(menu([r]), 'Route tools').map((x) => x.label)).toEqual(['Trim', 'Extend', 'Offset', 'Fillet', 'Break', 'Join…', 'Quick measure', 'Length labels', 'Cable label…', 'Sum lengths']);
     expect(['Trace circuit', 'Reverse direction', 'Route tools'].map((l) => menu([r]).find((x) => x !== '-' && x.label === l) as CtxItem).map((x) => x.lv)).toEqual([true, true, true]);
@@ -112,7 +112,7 @@ describe('right-click menu of drawn objects: one order', () => {
   it('several drawn objects: Tools (or the kind\'s) with Join (all open paths), Array, Quick measure, Make block; Filter lists the kinds', () => {
     const a = sk({}), b = sk({ id: 'b', kind: 'pline', pts: [[0, 0], [1, 1], [2, 0]] }), c = sk({ id: 'c', kind: 'circle', pts: [[0, 0]], r: 1 });
     const m = menu([a, b]);
-    expect(labels(m)).toEqual(['Repeat LINE', '-', 'Tools', ...tail(['Erase', 'Move', 'Copy selection', 'Scale', 'Mirror', 'Draw order']).flatMap((x) => (x === 'Quick select…' ? [x, 'Filter'] : [x]))]);
+    expect(labels(m)).toEqual(['Repeat LINE', '-', 'Tools', ...tail(['Erase', 'Move', 'Copy selection', 'Scale', 'Mirror', 'Draw order', 'Layer']).flatMap((x) => (x === 'Quick select…' ? [x, 'Filter'] : [x]))]);
     expect(subs(m, 'Tools').map((x) => x.label)).toEqual(['Join…', 'Array', 'Quick measure', 'Make block…']);
     expect(subs(menu([a, c]), 'Tools').map((x) => x.label)).toEqual(['Array', 'Quick measure', 'Make block…']);
     expect(labels(menu([a, sk({ id: 'z' })]))).toContain('Line tools');
@@ -124,6 +124,13 @@ describe('right-click menu of drawn objects: one order', () => {
     const m = menu([sk({}), sk({ id: 'b', kind: 'circle', pts: [[0, 0]], r: 1 })], { devices: 3 });
     expect(labels(m)).toEqual(['Repeat LINE', '-', 'Clipboard', 'Undo Offset', 'Redo', '-', 'Erase', 'Move', 'Copy selection', '-', 'Isolate', 'Pan', 'Zoom', '-', 'Select similar', 'Invert selection', 'Deselect all', 'Quick select…', 'Filter', 'Count', '-', 'Properties', 'Options…']);
     expect(subs(m, 'Filter').map((x) => [x.label, x.key, x.arg])).toEqual([['Devices only', '3', 'filter|devices'], ['Drawn objects only', '2', 'filter|drawn'], ['Line only', '1', 'filter|Line'], ['Circle only', '1', 'filter|Circle']]);
+  });
+
+  it('Layer (after Draw order) runs LAYCUR, COPYTOLAYER and LAYMRG, and every command exists; devices alone have none', () => {
+    const m = menu([sk({})]);
+    expect(subs(m, 'Layer').map((x) => [x.label, x.cmd, x.key])).toEqual([['To current layer', 'LAYCUR', 'LAYCUR'], ['Copy to layer…', 'COPYTOLAYER', 'COPYTOLAYER'], ['Merge layer…', 'LAYMRG', 'LAYMRG']]);
+    for (const x of subs(m, 'Layer')) expect(cadCommand(x.cmd!), x.cmd).toBeDefined();
+    expect(flat(menu([], { devices: 2 })).some((x) => x.label === 'Layer')).toBe(false);
   });
 
   it('Clipboard has Cut, Copy, Copy with base point, Paste, Paste to original coordinates (the last two off with nothing to paste); Draw order has the four', () => {
