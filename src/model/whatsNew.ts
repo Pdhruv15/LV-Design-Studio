@@ -18,9 +18,15 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.410', date: '2026-12-06',
+    version: '2.411', date: '2026-12-06',
     items: [
       { title: 'Equipment library in the right-hand panel', text: 'On the SLD the equipment library is now the Equipment tab beside Properties, full width with category tabs, search and favourites. Click the empty drawing and it shows the library; pick a board or a circuit and it shows its properties. The thin strip is gone, so the drawing is wider (it comes back if you hide the panel, and in the SLD window).' }
+    ]
+  },
+  {
+    version: '2.410', date: '2026-12-06',
+    items: [
+      { title: 'Earth fault trip margin for new projects', text: 'New projects start with an earth fault trip margin of 1.2: instantaneous tripping needs a fault current of at least 1.2 times the trip current. Existing projects keep their setting; change it in the project settings.' }
     ]
   },
   {

@@ -9,6 +9,7 @@
   "ambientC": 45,
   "vdLimitPct": 4,
   "cableDataByType": true,
+  "sensitivityMargin": 1.2,
   "info": {
     "mdDemandFactor": 0.8
   },
