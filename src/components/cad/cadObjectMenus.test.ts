@@ -35,7 +35,7 @@ describe('right-click menus (phase 2): LV and ELV objects', () => {
 
   it('LV devices: the one order (Repeat, Circuit, Swap, Show in, Arrange; undo; modify; view; select; palette), electrical rows in amber, Erase red, the circuit marked now', () => {
     const m = deviceMenu(lv);
-    expect(labels(m)).toEqual(['Repeat DEV', '-', 'Circuit', 'Swap device type', 'Show in SLD', 'Show in load schedule', 'Arrange', '-', 'Undo Move', 'Redo', '-', 'Erase', 'Move', 'Copy selection', '-', 'Isolate', 'Pan', 'Zoom', '-',
+    expect(labels(m)).toEqual(['Repeat DEV', '-', 'Circuit', 'Swap device type', 'Show in SLD', 'Show in load schedule', 'Arrange', '-', 'Tag…', '-', 'Undo Move', 'Redo', '-', 'Erase', 'Move', 'Copy selection', '-', 'Isolate', 'Pan', 'Zoom', '-',
       'Select same circuit', 'Select same type', 'Invert selection', 'Deselect all', 'Count', '-', 'Properties', 'Options…']);
     const by = (l: string) => flat(m).find((x) => x.label === l)!;
     expect(['Circuit', 'Swap device type', 'Show in SLD', 'Show in load schedule', 'Arrange'].map((l) => by(l).lv)).toEqual([true, true, true, true, true]);
@@ -53,6 +53,24 @@ describe('right-click menus (phase 2): LV and ELV objects', () => {
     expect([by('Undo Move').off, by('Redo').off]).toEqual([false, true]);
   });
 
+  it('every device menu has Tag… (DTAG) in a group of its own', () => {
+    for (const s of [lv, board, elv]) {
+      const m = deviceMenu(s), i = labels(m).indexOf('Tag…');
+      expect(i).toBeGreaterThan(0);
+      expect([labels(m)[i - 1], labels(m)[i + 1]]).toEqual(['-', '-']);
+      expect(flat(m).find((x) => x.label === 'Tag…')).toMatchObject({ cmd: 'DTAG', key: 'DTAG' });
+    }
+  });
+
+  it('every device menu has Tag… (DTAG) in a group of its own', () => {
+    for (const st of [lv, board, elv]) {
+      const m = deviceMenu(st), i = labels(m).indexOf('Tag…');
+      expect(i).toBeGreaterThan(0);
+      expect([labels(m)[i - 1], labels(m)[i + 1]]).toEqual(['-', '-']);
+      expect(flat(m).find((x) => x.label === 'Tag…')).toMatchObject({ cmd: 'DTAG', key: 'DTAG' });
+    }
+  });
+
   it('the header names what is picked: n × device and its circuit; a board by id and name; a mix by count', () => {
     expect(deviceHead(lv)).toEqual({ icon: 'device', title: '2 × Light', detail: 'DB-1/Y1' });
     expect(deviceHead({ ...lv, items: [lv.items[0]] })).toMatchObject({ title: 'Light' });
@@ -62,18 +80,18 @@ describe('right-click menus (phase 2): LV and ELV objects', () => {
   });
 
   it('a board: Open board, Load schedule, Show in SLD / riser, Board tools; Erase and Move; no Copy', () => {
-    expect(labels(deviceMenu(board))).toEqual(['Repeat DEV', '-', 'Open board', 'Load schedule', 'Show in SLD', 'Show in riser', 'Board tools', '-', 'Undo Move', 'Redo', '-', 'Erase', 'Move', '-', ...COMMON_LABELS.slice(0, 3), '-',
+    expect(labels(deviceMenu(board))).toEqual(['Repeat DEV', '-', 'Open board', 'Load schedule', 'Show in SLD', 'Show in riser', 'Board tools', '-', 'Tag…', '-', 'Undo Move', 'Redo', '-', 'Erase', 'Move', '-', ...COMMON_LABELS.slice(0, 3), '-',
       'Invert selection', 'Deselect all', 'Count', '-', 'Properties', 'Options…']);
     expect(flat(deviceMenu(board)).find((x) => x.label === 'Board tools')!.sub!.filter(isItem).map((x) => x.label)).toEqual(['Select all fed devices', 'Draw home-runs', 'Rename board…', 'Feeder cables']);
     expect(flat(deviceMenu({ ...board, canShow: false })).find((x) => x.label === 'Board tools')!.sub!.filter(isItem).map((x) => x.label)).toEqual(['Select all fed devices', 'Draw home-runs', 'Rename board…']);
   });
 
   it('ELV devices: Swap device (same system), Show in ELV schedule, Coverage, Arrange; Rotate with the modify group; a mix: Arrange, modify and Filter', () => {
-    expect(labels(deviceMenu(elv))).toEqual(['Repeat DEV', '-', 'Swap device (same system)', 'Show in ELV schedule', 'Coverage', 'Arrange', '-', 'Undo Move', 'Redo', '-', 'Erase', 'Move', 'Copy selection', 'Rotate (to face a point)', '-', ...COMMON_LABELS.slice(0, 3), '-',
+    expect(labels(deviceMenu(elv))).toEqual(['Repeat DEV', '-', 'Swap device (same system)', 'Show in ELV schedule', 'Coverage', 'Arrange', '-', 'Tag…', '-', 'Undo Move', 'Redo', '-', 'Erase', 'Move', 'Copy selection', 'Rotate (to face a point)', '-', ...COMMON_LABELS.slice(0, 3), '-',
       'Select same type', 'Invert selection', 'Deselect all', 'Count', '-', 'Properties', 'Options…']);
     expect(flat(deviceMenu(elv)).find((x) => x.label === 'Arrange')!.sub!.filter(isItem).map((x) => x.label)).toEqual(['Match to this']);
     const mix = deviceMenu({ ...lv, items: [lv.items[0], elv.items[0]], edits: ['filter', 'move', 'delete'], types: [{ id: 'ltg', label: 'Light', count: 1 }, { id: 'smoke', label: 'Smoke detector', count: 1 }] });
-    expect(labels(mix)).toEqual(['Repeat DEV', '-', 'Undo Move', 'Redo', '-', 'Erase', 'Move', '-', 'Isolate', 'Pan', 'Zoom', '-', 'Invert selection', 'Deselect all', 'Filter', 'Count', '-', 'Properties', 'Options…']);
+    expect(labels(mix)).toEqual(['Repeat DEV', '-', 'Tag…', '-', 'Undo Move', 'Redo', '-', 'Erase', 'Move', '-', 'Isolate', 'Pan', 'Zoom', '-', 'Invert selection', 'Deselect all', 'Filter', 'Count', '-', 'Properties', 'Options…']);
     expect(flat(mix).find((x) => x.label === 'Filter')!.sub!.filter(isItem).map((x) => x.arg)).toEqual(['filter|ltg', 'filter|smoke']);
   });
 
