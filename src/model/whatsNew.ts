@@ -18,9 +18,15 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.409', date: '2026-12-06',
+    version: '2.410', date: '2026-12-06',
     items: [
       { title: 'More calculation checks', text: 'More regression tests now check protection curves, transformer checks, motor starting, busbar factors, power factor correction and transformers in parallel against hand calculations.' }
+    ]
+  },
+  {
+    version: '2.409', date: '2026-12-06',
+    items: [
+      { title: 'Design CAD: Centre lines panel', text: 'Annotate has a Centre lines panel. Centre mark (CENTERMARK, CM): click a circle or arc for a horizontal and a vertical centre line through its centre. Centre line (CENTERLINE): click two lines for a centre line midway between them. Both are lines in the Center linetype on LV-ANNO, 3 mm on paper past what they mark; they work on the drawing opened too.', action: 'cad', actionLabel: 'Open Design CAD' }
     ]
   },
   {
