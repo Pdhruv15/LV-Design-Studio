@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.391', date: '2026-12-06',
+    items: [
+      { title: 'Design CAD: Layer tools', text: 'LAYCUR moves what is picked to the current layer, COPYTOLAYER copies it to another, LAYMRG merges one drawn layer into another and LAYWALK shows the layers one at a time (Esc puts them back). Trays and cable routes stay on their own layers. Also in the right-click Layer menu.', action: 'cad', actionLabel: 'Open Design CAD' },
+      { title: 'Design CAD: ID and ANGLE', text: 'ID gives a point\'s coordinates in metres; ANGLE gives the angle between two lines.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
     version: '2.382', date: '2026-12-06',
     items: [
       { title: 'More calculation checks', text: 'More regression tests now check cable sizing, voltage drop, short circuit and earth fault loop results against hand calculations.' }
