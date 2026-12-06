@@ -6,7 +6,7 @@ import { buildVdReportHtml } from '../docs/voltageDropReport';
 import { buildSection, scopeOf } from '../docs/studyReport';
 
 /** ENG-011: each riser section's drop from the P and Q it actually carries. */
-const U = 400, R = 0.11e-3, X = 0.03e-3; // 630 A Cu typical
+const U = 400, R = 0.11e-3 * 1.2, X = 0.03e-3; // 630 A Cu typical, R20 × 1.2 at operating temperature
 const drop = (m: number, p: number, q: number) => (100 * 1000 * m * (R * p + X * q)) / (U * U);
 const riser = (floors: BusRiser['floors'], extra: Partial<BusRiser> = {}): BusRiser => ({
   ...newRiser('T'), material: 'cu', diversity: 1, feedM: 10, floorHeightM: 20, offsetFloors: 1, floors, ...extra
@@ -15,7 +15,7 @@ const project = (extra: Partial<Project> = {}): Project => ({ ...sampleProject, 
 const A = { id: 'A', name: 'A', kw: 100, pf: 1 }, B = { id: 'B', name: 'B', kw: 100, pf: 0.6 };
 
 describe('ENG-011: busbar riser voltage drop from each section’s P and Q', () => {
-  it('fixture: 100 kW PF 1 below, 100 kW PF 0.6 above → 0.675 % (0.1625 + 0.325 + 0.1875)', () => {
+  it('fixture: 100 kW PF 1 below, 100 kW PF 0.6 above → 0.785 % (0.19 + 0.38 + 0.215)', () => {
     const p = project(), r = riser([A, B]);
     const s = sizeRiser(p, r);
     expect(s.type?.ratingA).toBe(630);
@@ -25,13 +25,13 @@ describe('ENG-011: busbar riser voltage drop from each section’s P and Q', () 
     expect([feed.p, feed.q]).toEqual([200, expect.closeTo(133.333333, 5)]);
     expect([toB.p, toB.q]).toEqual([100, expect.closeTo(133.333333, 5)]);
     expect(feed.vdPct).toBeCloseTo(drop(10, 200, 400 / 3), 9);
-    expect(feed.vdPct).toBeCloseTo(0.1625, 9);
-    expect(toA.vdPct).toBeCloseTo(0.325, 9);
-    expect(toB.vdPct).toBeCloseTo(0.1875, 9);
-    expect(s.vdTopPct).toBeCloseTo(0.675, 9);
+    expect(feed.vdPct).toBeCloseTo(0.19, 9);
+    expect(toA.vdPct).toBeCloseTo(0.38, 9);
+    expect(toB.vdPct).toBeCloseTo(0.215, 9);
+    expect(s.vdTopPct).toBeCloseTo(0.785, 9);
     const v = riserVd(p, r);
     expect(v.upstreamPct).toBe(0);
-    expect(v.exactTopPct).toBeCloseTo(0.675, 9);
+    expect(v.exactTopPct).toBeCloseTo(0.785, 9);
     expect(v.segments.map((x) => x.vdPct)).toEqual(s.sections.map((x) => x.vdPct));
   });
 
