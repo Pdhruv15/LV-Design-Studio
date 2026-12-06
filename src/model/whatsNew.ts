@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.407', date: '2026-12-06',
+    items: [
+      { title: 'Busduct as a feeder conductor', text: 'A feeder can now be a busduct instead of a cable: tick Busduct in the circuit form and enter R and X per metre, the PE resistance and the rating. The fault levels, earth loop and voltage drop use its length times those values, and it is not listed as a cable.' }
+    ]
+  },
+  {
     version: '2.403', date: '2026-12-06',
     items: [
       { title: 'Protection checks in the fault study', text: 'A phase-neutral fault (maximum and minimum) through each cable\'s neutral in the short circuit report. Optional breaker data: making capacity Icm (checked against the peak current), clearing time and let-through I²t (a phase conductor adiabatic check at the maximum fault), and the incomer\'s Icu, Icm, Isd, tsd and Ii (or off). An optional margin on the earth fault trip check (1.2 is usual). Blank fields keep the results as before.' }

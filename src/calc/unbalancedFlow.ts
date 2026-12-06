@@ -4,6 +4,7 @@ import { boardPhasePQ } from './loadSchedule';
 import { boardsInSupplyOrder } from './summary';
 import { getCable } from './cableTable';
 import { feederFamily } from './cableFamily';
+import { busductZ } from './busduct';
 import { feederRating, rOperatingOhmPerKm, runsOf, transformerZ, type Status } from './electrical';
 
 /** Unbalanced (per-phase) load flow: a backward / forward sweep on the radial
@@ -75,8 +76,11 @@ export interface UnbalancedFlow {
   notEnergised: string[];
 }
 
-const cableZ = (project: Project, f: Feeder): C =>
-  c((rOperatingOhmPerKm(f.cableCsaMm2, project.vdTempC, feederFamily(project, f)) * f.lengthM) / 1000 / runsOf(f), (getCable(f.cableCsaMm2, feederFamily(project, f)).xOhmPerKm * f.lengthM) / 1000 / runsOf(f));
+const cableZ = (project: Project, f: Feeder): C => {
+  const bz = busductZ(f, 'op');
+  if (bz) return c(bz.r, bz.x);
+  return c((rOperatingOhmPerKm(f.cableCsaMm2, project.vdTempC, feederFamily(project, f)) * f.lengthM) / 1000 / runsOf(f), (getCable(f.cableCsaMm2, feederFamily(project, f)).xOhmPerKm * f.lengthM) / 1000 / runsOf(f));
+};
 
 const vdStatus = (pct: number, limit: number): Status => (pct > limit + 1e-9 ? 'bad' : pct > limit * 0.85 ? 'warn' : 'ok');
 

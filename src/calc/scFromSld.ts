@@ -122,7 +122,7 @@ function sketchOf(project: Project): Built {
   for (const f of project.feeders) {
     const from = project.boards.find((b) => b.id === f.boardId);
     if (!from) continue;
-    const cable = (to: string, fromBus: string) => sketch.cables.push({ id: f.id, fromBusId: fromBus, toBusId: to, csaMm2: f.cableCsaMm2, family: feederFamily(project, f), lengthM: f.lengthM, runs: runsOf(f) });
+    const cable = (to: string, fromBus: string) => sketch.cables.push({ id: f.id, fromBusId: fromBus, toBusId: to, csaMm2: f.cableCsaMm2, family: feederFamily(project, f), lengthM: f.lengthM, runs: runsOf(f), busduct: f.busduct });
     const child = f.feedsBoardId ? project.boards.find((b) => b.id === f.feedsBoardId && b.upstreamId === f.boardId) : undefined;
     if (child) {
       const a = boardBus(from), b = boardBus(child);
