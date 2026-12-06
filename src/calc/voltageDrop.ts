@@ -2,7 +2,7 @@ import { cables, getCable } from './cableTable';
 import { feederVoltageV } from './boardVoltage';
 import { feederFamily } from './cableFamily';
 import { rule } from '../database/catalog';
-import { boardDemandKw, cableLengthM, designCurrentA, incomerBasis, rOperatingOhmPerKm, runsOf, upstreamVoltageDropPct, type Status } from './electrical';
+import { boardDemandKw, cableLengthM, designCurrentA, feederStartVdPct, incomerBasis, rOperatingOhmPerKm, runsOf, type Status } from './electrical';
 import { isScheduleCircuit, scheduleCircuits } from './loadSchedule';
 import { boardsInSupplyOrder, loadTypeOf } from './summary';
 import { isMotor, starterInfo, starterOf } from './motor';
@@ -88,7 +88,7 @@ export function vdRow(project: Project, f: Feeder): VdRow {
   const boardV = feederVoltageV(project, f);
   const baseV = threePhase ? boardV : boardV / SQRT3;
   const vdPct = (vdV / baseV) * 100;
-  const upstreamPct = upstreamVoltageDropPct(project, f.boardId);
+  const upstreamPct = feederStartVdPct(project, f); // a riser tap-off board's incomer starts at its tap-off
   const totalPct = upstreamPct + vdPct;
   const limitPct = project.vdLimitPct;
   const startPct = isMotor(f) ? upstreamPct + vdPct * starterInfo(starterOf(f)).multiple : undefined;

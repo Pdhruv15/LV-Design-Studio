@@ -25,6 +25,17 @@ const flag = (x: number, y: number, letter: string, up: boolean) => {
   const d = up ? -1 : 1;
   return `<path d="M${x - 9} ${y}L${x - 9} ${y + d * 12}L${x} ${y + d * 20}L${x + 9} ${y + d * 12}L${x + 9} ${y}Z" fill="#fff" stroke="#111" stroke-width="1.2"/>` + text(x, y + d * 11 + 3.5, letter, 'text-anchor="middle" font-weight="bold"');
 };
+/** Where the match-line text starts so that no flag covers it: at the left when it fits before the first flag, else in
+ * the first gap between flags (or after the last) wide enough for it; at the left when there is none. */
+export const clearOfFlags = (flagXs: number[], w: number, right: number): number => {
+  const xs = [...flagXs].sort((a, b) => a - b), half = 9 + 4;
+  let from = 24;
+  for (const x of xs) {
+    if (from + w <= x - half) return from;
+    from = Math.max(from, x + half);
+  }
+  return from + w <= right ? from : 24;
+};
 const matchLine = (x1: number, x2: number, y: number) => ln(x1, y, x2, y, 1.6).replace('/>', ' stroke-dasharray="12 4 2 4"/>');
 const ampsText = (r: number[], each: boolean) => (!r.length ? '' : `${each ? 'each ' : ''}${r.length === 1 ? r[0] : `${r[0]}–${r[r.length - 1]}`} A`);
 
@@ -142,7 +153,7 @@ export function dbRiserDrawing(project: Project, buildingId: string, opts: DbRis
 
   const W = Math.max(right, 900) + 20;
 
-  const lines: string[] = [], over: string[] = [];
+  const lines: string[] = [], over: string[] = [], topFlags: number[] = [], botFlags: number[] = [];
   lines.push(text(20, 26, `DB RISER — ${L.buildingName.toUpperCase()}${L.pages.length > 1 ? ` — SHEET ${p + 1} OF ${L.pages.length}` : ''}`, 'font-size="14" font-weight="bold"'));
   lines.push(text(20, 43, 'Boards on each level. Identical floors share a row.', 'font-size="9"'));
   lines.push(text(24, TOP - 8, 'Level', 'font-weight="bold"'));
@@ -228,8 +239,8 @@ export function dbRiserDrawing(project: Project, buildingId: string, opts: DbRis
       }
       // Flags at the match lines.
       if (run.letter) {
-        if (run.rowMax > rowHi) over.push(flag(x, topMatch, run.letter, true));
-        if (run.rowMin < rowLo) over.push(flag(x, botMatch, run.letter, false));
+        if (run.rowMax > rowHi) { over.push(flag(x, topMatch, run.letter, true)); topFlags.push(x); }
+        if (run.rowMin < rowLo) { over.push(flag(x, botMatch, run.letter, false)); botFlags.push(x); }
       }
     }
   }
@@ -315,11 +326,13 @@ export function dbRiserDrawing(project: Project, buildingId: string, opts: DbRis
   // Match lines.
   if (hasAbove) {
     lines.push(matchLine(20, right, topMatch));
-    lines.push(text(24, topMatch - 6, `MATCH LINE ${p + 1} — CONTINUES ON ${noOf(p + 1)}`, 'font-size="9" font-weight="bold"'));
+    const t = `MATCH LINE ${p + 1} — CONTINUES ON ${noOf(p + 1)}`;
+    lines.push(text(clearOfFlags(topFlags, textW([t]), right), topMatch - 6, t, 'font-size="9" font-weight="bold"'));
   }
   if (hasBelow) {
     lines.push(matchLine(20, right, botMatch));
-    lines.push(text(24, botMatch + 16, `MATCH LINE ${p} — CONTINUED FROM ${noOf(p - 1)}`, 'font-size="9" font-weight="bold"'));
+    const t = `MATCH LINE ${p} — CONTINUED FROM ${noOf(p - 1)}`;
+    lines.push(text(clearOfFlags(botFlags, textW([t]), right), botMatch + 16, t, 'font-size="9" font-weight="bold"'));
   }
 
   // Riser table and notes.
