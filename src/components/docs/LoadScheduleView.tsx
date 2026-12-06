@@ -111,7 +111,7 @@ export default function LoadScheduleView({
   // Tabs by panel type (submission order); the open tab follows the selected panel.
   const groups = useMemo(() => scheduleGroups(project), [project]);
   const group: ScheduleGroup = scheduleGroupOf(project, board);
-  const openGroup = (g: ScheduleGroup) => { setTxForm(false); const first = screenOrder(groups[g])[0]; if (first && first.id !== board.id) onBoard(first.id); };
+  const openGroup = (g: ScheduleGroup) => { setTxForm(false); const first = screenOrder(groups[g], project, g)[0]; if (first && first.id !== board.id) onBoard(first.id); };
   const form: 'db' | 'md' | 'tx' | 'riser' = txForm ? txForm : pick?.board === board.id ? pick.form : data.rows.length || !mdAvailable ? 'db' : 'md';
   const [exporting, setExporting] = useState(false);
   const [templateOpen, setTemplateOpen] = useState(false);
@@ -161,7 +161,7 @@ export default function LoadScheduleView({
   const [bar, setBar] = useState<{ board: string; id: string } | null>(null);
   const jump = useRef<string | null>(null);
   // Screen order (by number) for the buttons, the list and the ribbon's previous / next; exports keep the supply order.
-  const order = useMemo(() => screenBoardOrder(groups), [groups]);
+  const order = useMemo(() => screenBoardOrder(groups, project), [groups, project]);
   const problems = useMemo(() => problemRows(data.rows), [data]);
   const current = bar && bar.board === board.id && form === 'db' ? problems.find((r) => r.f.id === bar.id) : undefined;
   const why = useMemo(() => (current ? { reasons: rowReasons(project, current), fixes: rowFixes(project, current) } : undefined), [project, current]);
