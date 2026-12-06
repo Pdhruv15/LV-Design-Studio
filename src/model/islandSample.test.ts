@@ -231,7 +231,7 @@ function comparison(): string {
       { item: `${d.q} duty ip (kA)`, expected: e.duty_ip_kA, app: puFaultAt(pA, boardById(pA, d.board)).ipKa, dec: 3 },
       { item: `${d.q} breaking`, expected: e.breaking, app: fe ? status(evaluateFeeder(pA, fe).icuStatus) : null, dec: 0 },
       { item: `${d.q} breaking, scenario B`, expected: eB.breaking, app: feB ? status(evaluateFeeder(pB, feB).icuStatus) : null, dec: 0 },
-      { item: `${d.q} making (Icm)`, expected: e.making, app: null, dec: 0 },
+      { item: `${d.q} making (Icm >= ip)`, expected: e.making, app: fe ? (fe.breakerIcmKa ? status(evaluateFeeder(pA, fe).making!.status) : 'n/a') : null, dec: 0 },
       { item: `${d.q} pick-up (A): app = instantaneousTripA`, expected: pickup, app: fe ? instantaneousTripA(fe) : null, dec: 1 },
       { item: `${d.q} trip current used by the app's check (A): 5 x IΔn when the circuit has an RCD`, expected: pickup, app: earth ? earth.tripA : null, dec: 2, nc: true },
       { item: `${d.q} minimum fault protected (kA): app = phase-CPC at the far end of the cable`, expected: e.Ik_min_protected_kA, app: earth ? earth.faultA / 1000 : null, dec: 3, nc: true },

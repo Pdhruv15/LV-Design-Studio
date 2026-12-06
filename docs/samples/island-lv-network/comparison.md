@@ -164,7 +164,7 @@ Q1 is the T1 incomer: a board device with no breaking-capacity or trip fields in
 | Q1 duty ip (kA) | 28.769 | 28.087 | -2.4 | differs |
 | Q1 breaking | OK | – | – | not supported |
 | Q1 breaking, scenario B | OK | – | – | not supported |
-| Q1 making (Icm) | OK | – | – | not supported |
+| Q1 making (Icm >= ip) | OK | – | – | not supported |
 | Q1 pick-up (A): app = instantaneousTripA | 4800.0 | – | – | not supported |
 | Q1 trip current used by the app's check (A): 5 x IΔn when the circuit has an RCD | 4800.00 | – | – | not supported |
 | Q1 minimum fault protected (kA): app = phase-CPC at the far end of the cable | 7.210 | – | – | not supported |
@@ -174,7 +174,7 @@ Q1 is the T1 incomer: a board device with no breaking-capacity or trip fields in
 | Q2 duty ip (kA) | 28.769 | 28.087 | -2.4 | differs |
 | Q2 breaking | OK | OK | – | OK |
 | Q2 breaking, scenario B | OK | OK | – | OK |
-| Q2 making (Icm) | OK | – | – | not supported |
+| Q2 making (Icm >= ip) | OK | OK | – | OK |
 | Q2 pick-up (A): app = instantaneousTripA | 2500.0 | 2500.0 | 0.0 | OK |
 | Q2 trip current used by the app's check (A): 5 x IΔn when the circuit has an RCD | 2500.00 | 2500.00 | 0.0 | not comparable |
 | Q2 minimum fault protected (kA): app = phase-CPC at the far end of the cable | 6.482 | 7.304 | 12.7 | not comparable |
@@ -184,7 +184,7 @@ Q1 is the T1 incomer: a board device with no breaking-capacity or trip fields in
 | Q3 duty ip (kA) | 21.972 | 21.573 | -1.8 | differs |
 | Q3 breaking | OK | OK | – | OK |
 | Q3 breaking, scenario B | OK | OK | – | OK |
-| Q3 making (Icm) | OK | – | – | not supported |
+| Q3 making (Icm >= ip) | OK | OK | – | OK |
 | Q3 pick-up (A): app = instantaneousTripA | 2000.0 | 2000.0 | 0.0 | OK |
 | Q3 trip current used by the app's check (A): 5 x IΔn when the circuit has an RCD | 2000.00 | 2000.00 | 0.0 | not comparable |
 | Q3 minimum fault protected (kA): app = phase-CPC at the far end of the cable | 6.157 | 6.413 | 4.2 | not comparable |
@@ -194,7 +194,7 @@ Q1 is the T1 incomer: a board device with no breaking-capacity or trip fields in
 | Q4A duty ip (kA) | 19.206 | 18.902 | -1.6 | differs |
 | Q4A breaking | OK | OK | – | OK |
 | Q4A breaking, scenario B | OK | OK | – | OK |
-| Q4A making (Icm) | OK | – | – | not supported |
+| Q4A making (Icm >= ip) | OK | OK | – | OK |
 | Q4A pick-up (A): app = instantaneousTripA | 500.0 | 500.0 | 0.0 | OK |
 | Q4A trip current used by the app's check (A): 5 x IΔn when the circuit has an RCD | 500.00 | 500.00 | 0.0 | not comparable |
 | Q4A minimum fault protected (kA): app = phase-CPC at the far end of the cable | 3.686 | 2.227 | -39.6 | not comparable |
@@ -204,7 +204,7 @@ Q1 is the T1 incomer: a board device with no breaking-capacity or trip fields in
 | Q4B duty ip (kA) | 19.206 | 18.902 | -1.6 | differs |
 | Q4B breaking | OK | OK | – | OK |
 | Q4B breaking, scenario B | OK | OK | – | OK |
-| Q4B making (Icm) | OK | – | – | not supported |
+| Q4B making (Icm >= ip) | OK | OK | – | OK |
 | Q4B pick-up (A): app = instantaneousTripA | 320.0 | 320.0 | 0.0 | OK |
 | Q4B trip current used by the app's check (A): 5 x IΔn when the circuit has an RCD | 320.00 | 320.00 | 0.0 | not comparable |
 | Q4B minimum fault protected (kA): app = phase-CPC at the far end of the cable | 4.707 | 3.247 | -31.0 | not comparable |
@@ -214,7 +214,7 @@ Q1 is the T1 incomer: a board device with no breaking-capacity or trip fields in
 | Q4C duty ip (kA) | 19.206 | 18.902 | -1.6 | differs |
 | Q4C breaking | OK | OK | – | OK |
 | Q4C breaking, scenario B | OK | OK | – | OK |
-| Q4C making (Icm) | OK | – | – | not supported |
+| Q4C making (Icm >= ip) | OK | OK | – | OK |
 | Q4C pick-up (A): app = instantaneousTripA | 400.0 | 400.0 | 0.0 | OK |
 | Q4C trip current used by the app's check (A): 5 x IΔn when the circuit has an RCD | 400.00 | 400.00 | 0.0 | not comparable |
 | Q4C minimum fault protected (kA): app = phase-CPC at the far end of the cable | 5.355 | 4.213 | -21.3 | not comparable |
@@ -224,7 +224,7 @@ Q1 is the T1 incomer: a board device with no breaking-capacity or trip fields in
 | Q4D duty ip (kA) | 19.206 | 18.902 | -1.6 | differs |
 | Q4D breaking | OK | OK | – | OK |
 | Q4D breaking, scenario B | OK | OK | – | OK |
-| Q4D making (Icm) | OK | – | – | not supported |
+| Q4D making (Icm >= ip) | OK | OK | – | OK |
 | Q4D pick-up (A): app = instantaneousTripA | 500.0 | 500.0 | 0.0 | OK |
 | Q4D trip current used by the app's check (A): 5 x IΔn when the circuit has an RCD | 500.00 | 500.00 | 0.0 | not comparable |
 | Q4D minimum fault protected (kA): app = phase-CPC at the far end of the cable | 2.844 | 1.602 | -43.6 | not comparable |
@@ -234,7 +234,7 @@ Q1 is the T1 incomer: a board device with no breaking-capacity or trip fields in
 | Q5 duty ip (kA) | 7.649 | 7.603 | -0.6 | differs |
 | Q5 breaking | OK | OK | – | OK |
 | Q5 breaking, scenario B | OK | OK | – | OK |
-| Q5 making (Icm) | n/a | – | – | not supported |
+| Q5 making (Icm >= ip) | n/a | n/a | – | OK |
 | Q5 pick-up (A): app = instantaneousTripA | 100.0 | 100.0 | 0.0 | OK |
 | Q5 trip current used by the app's check (A): 5 x IΔn when the circuit has an RCD | 100.00 | 0.15 | -99.8 | not comparable |
 | Q5 minimum fault protected (kA): app = phase-CPC at the far end of the cable | 0.384 | 0.394 | 2.6 | not comparable |

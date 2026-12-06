@@ -259,6 +259,8 @@ export interface Feeder {
   cores: 2 | 3 | 4;
   breakerRatingA: number;
   breakerIcuKa: number; // breaking capacity
+  /** Making capacity Icm (kA peak), IEC 60947-2; checked against the peak current ip at the breaker when typed. */
+  breakerIcmKa?: number;
   generation?: boolean; // true for PV / generator feeders
   /** Already installed (an extension / retrofit): its breaker and cable are checked against the new load,
    * drawn dashed and tagged EXISTING, and left out of the BOQ. Under a board with a recorded maximum

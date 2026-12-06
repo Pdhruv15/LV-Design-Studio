@@ -28,9 +28,9 @@ const board = (id: string, kind: Board['kind'], upstreamId: string | undefined, 
   ({ id, name: id, kind, ...(upstreamId ? { upstreamId } : {}), location, ...more });
 
 /** An incomer: the cable and the breaker (Q) that feed a board from the board above (clearing time 0.01 s, the hand calculation's). */
-const incomer = (id: string, q: string, from: string, to: string, csa: number, lengthM: number, inA: number, icuKa: number, more: Partial<Feeder> = {}): Feeder => ({
+const incomer = (id: string, q: string, from: string, to: string, csa: number, lengthM: number, inA: number, icuKa: number, icmKa: number, more: Partial<Feeder> = {}): Feeder => ({
   id, boardId: from, name: `${id} to ${to} (${q})`, loadKw: 0, demandFactor: 1, powerFactor: 0.9, lengthM, cableCsaMm2: csa, cores: 4,
-  breakerRatingA: inA, breakerIcuKa: icuKa, breakerType: 'MCCB', breakerImMultiple: 10, breakerClearingS: 0.01, feedsBoardId: to, ...more
+  breakerRatingA: inA, breakerIcuKa: icuKa, breakerIcmKa: icmKa, breakerType: 'MCCB', breakerImMultiple: 10, breakerClearingS: 0.01, feedsBoardId: to, ...more
 });
 
 export function islandSample(scenario: IslandScenario): Project {
@@ -55,12 +55,12 @@ export function islandSample(scenario: IslandScenario): Project {
       board('SDB-D', 'DB', 'MP-01', 'Sub-distribution board – remote building (worst case)')
     ],
     feeders: [
-      incomer('C2', 'Q2', LVB, 'DB-01', 240, 37, 250, 36, { cableType: 'XLPE 1C' }),
-      incomer('C3', 'Q3', 'DB-01', 'MP-01', 150, 16, 200, 25),
-      incomer('C4A', 'Q4A', 'MP-01', 'SDB-A', 10, 17, 50, 20),
-      incomer('C4B', 'Q4B', 'MP-01', 'SDB-B', 10, 9.5, 32, 20),
-      incomer('C4C', 'Q4C', 'MP-01', 'SDB-C', 10, 5.5, 40, 20),
-      incomer('C4D', 'Q4D', 'MP-01', 'SDB-D', 10, 26, 50, 20)
+      incomer('C2', 'Q2', LVB, 'DB-01', 240, 37, 250, 36, 75.6, { cableType: 'XLPE 1C' }),
+      incomer('C3', 'Q3', 'DB-01', 'MP-01', 150, 16, 200, 25, 52.5),
+      incomer('C4A', 'Q4A', 'MP-01', 'SDB-A', 10, 17, 50, 20, 40),
+      incomer('C4B', 'Q4B', 'MP-01', 'SDB-B', 10, 9.5, 32, 20, 40),
+      incomer('C4C', 'Q4C', 'MP-01', 'SDB-C', 10, 5.5, 40, 20, 40),
+      incomer('C4D', 'Q4D', 'MP-01', 'SDB-D', 10, 26, 50, 20, 40)
     ]
   };
   // Loads: one balanced 3-phase circuit per SDB (short cable: the load circuits take no part in the fault results), and the final circuit OUT-A1.

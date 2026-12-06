@@ -752,6 +752,9 @@ export function faultCurrentKA(z: Impedance, systemVoltageV: number, c = C_MAX):
 
 export type Status = 'ok' | 'warn' | 'bad';
 
+/** Peak factor κ of IEC 60909-0 eq. (55): 1.02 + 0.98 · e^(−3R/X); a purely resistive path gives 1.02. */
+export const peakFactor = (r: number, x: number): number => 1.02 + 0.98 * (x > 0 ? Math.exp((-3 * r) / x) : 0);
+
 /** Iz for display: whole amps, or '—' when there is no rating for the installation method. */
 export const izText = (iz: number) => fmtFixed(iz, 1);
 
@@ -784,6 +787,9 @@ export interface FeederResult {
   endFaultKA: number;
   /** Breaker breaking capacity Icu ≥ fault at its terminals; 'warn' (not verified) when the fault level is assumed. */
   icuStatus: Status;
+  /** Peak current ip = κ · √2 · Ik″ at the breaker's terminals and the making capacity check Icm ≥ ip (IEC 60947-2),
+   * only when Icm is typed. */
+  making?: { ipKa: number; status: Status };
   /** The source behind this board has no transformer data or supply fault level: the fault levels are placeholders. */
   faultAssumed?: true;
   /** The authority's cable / breaker limits (DEWA Table 3, DB feeder minimum); absent when none apply. */
@@ -832,15 +838,17 @@ function evaluateFeederOf(project: Project, feeder: Feeder): FeederResult {
   const protectionStatus = breakerIb <= feeder.breakerRatingA && feeder.breakerRatingA / breakerRatio <= ampacity ? 'ok' : 'bad'; // In referred to the cable's side
   const faultAssumed = sourceAssumed(project, feeder.boardId);
   const icuStatus: Status = faultAssumed ? 'warn' : feeder.breakerIcuKa >= breakerFaultKA ? 'ok' : 'bad';
+  const icm = feeder.breakerIcmKa !== undefined && feeder.breakerIcmKa > 0 ? feeder.breakerIcmKa : undefined;
+  const making = icm !== undefined ? ((ipKa: number) => ({ ipKa, status: (faultAssumed ? 'warn' : icm >= ipKa ? 'ok' : 'bad') as Status }))(peakFactor(zBoard.r, zBoard.x) * Math.SQRT2 * breakerFaultKA) : undefined;
   const loadingStatus: Status = loadingPct > 100 ? 'bad' : loadingPct > 85 ? 'warn' : 'ok';
 
   const limits = checkLimits(project, feeder, ib, runsOf(feeder));
-  const statuses: Status[] = [vdStatus, ampacityStatus, protectionStatus, icuStatus, loadingStatus, limits?.status ?? 'ok'];
+  const statuses: Status[] = [vdStatus, ampacityStatus, protectionStatus, icuStatus, making?.status ?? 'ok', loadingStatus, limits?.status ?? 'ok'];
   const status: Status = statuses.includes('bad') ? 'bad' : statuses.includes('warn') ? 'warn' : 'ok';
 
   return {
     feeder, ib, ...(breakerRatio !== 1 && { breakerIb, breakerRatio }), ampacity, tray, rating, loadingPct, vdPct, vdUpstreamPct, vdTotalPct, vdStatus,
-    ampacityStatus, protectionStatus, breakerFaultKA, endFaultKA, icuStatus, ...(faultAssumed && { faultAssumed }), ...(limits && { limits }), status
+    ampacityStatus, protectionStatus, breakerFaultKA, endFaultKA, icuStatus, ...(making && { making }), ...(faultAssumed && { faultAssumed }), ...(limits && { limits }), status
   };
 }
 

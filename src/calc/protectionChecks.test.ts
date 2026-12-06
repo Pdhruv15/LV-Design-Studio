@@ -120,3 +120,24 @@ describe('item 11: sensitivity margin on the trip check', () => {
     expect(withMargin.maxZsOhm).toBeCloseTo(plain.maxZsOhm / 1.2, 9);
   });
 });
+
+describe('item 9: making capacity Icm ≥ ip', () => {
+  it('blank Icm: no check, today\'s result', () => {
+    const f = feeder({}), r = evaluateFeeder(project([f]), f);
+    expect(r.making).toBeUndefined();
+  });
+  it('ip = κ √2 Ik″ at the breaker; Icm below it fails the breaker', () => {
+    const f = feeder({ breakerIcmKa: 1000 }), p = project([f]), r = evaluateFeeder(p, f);
+    const z = impedanceToBoard(p, 'MDB');
+    expect(r.making!.ipKa).toBeCloseTo((1.02 + 0.98 * Math.exp((-3 * z.r) / z.x)) * Math.SQRT2 * r.breakerFaultKA, 9);
+    expect(r.making!.status).toBe('ok');
+    const low = feeder({ breakerIcmKa: r.breakerFaultKA * 1.2 }), rl = evaluateFeeder(project([low]), low);
+    expect(rl.making!.status).toBe('bad');
+    expect(rl.status).toBe('bad');
+  });
+  it('the short circuit report lists the making capacity only when an Icm is typed', () => {
+    expect(report(project([feeder({})]), 'sc').tables.map((t) => t.title)).not.toContain('Breaker making capacity');
+    const t = report(project([feeder({ breakerIcmKa: 105 })]), 'sc').tables.find((x) => x.title === 'Breaker making capacity')!;
+    expect(t.rows[0][6]).toBe(105);
+  });
+});
