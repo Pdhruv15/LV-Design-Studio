@@ -18,9 +18,15 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.394', date: '2026-12-06',
+    version: '2.396', date: '2026-12-06',
     items: [
       { title: 'Protection checks in the fault study', text: 'A phase-neutral fault (maximum and minimum) through each cable\'s neutral in the short circuit report. Optional breaker data: making capacity Icm (checked against the peak current), clearing time and let-through I²t (a phase conductor adiabatic check at the maximum fault), and the incomer\'s Icu, Icm, Isd, tsd and Ii (or off). An optional margin on the earth fault trip check (1.2 is usual). Blank fields keep the results as before.' }
+    ]
+  },
+  {
+    version: '2.393', date: '2026-12-06',
+    items: [
+      { title: 'Design CAD: Leaders and Tags panels', text: 'Annotate now has a Leaders panel and a Tags panel. Leaders: Multileader, the multileader style list, a layer list for new multileaders (LV-ANNO as before, the current layer, or a layer you choose; MLEADERLAYER), and Add leader, Remove leader, Align and Collect. Tags: Room tag, Tag all rooms and Keynote.', action: 'cad', actionLabel: 'Open Design CAD' }
     ]
   },
   {
