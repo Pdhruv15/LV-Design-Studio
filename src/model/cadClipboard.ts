@@ -86,6 +86,7 @@ function itemOf(v: unknown): Omit<SketchItem, 'id'> | null {
     && take('just', (x) => TEXT_JUSTS.some((j) => j.id === x)) && take('frame', (x) => TEXT_FRAMES.some((f) => f.id !== 'none' && f.id === x))
     && take('lt', (x) => LINETYPE_IDS.includes(x as never)) && take('ax', pt)
     && take('kn', (x) => obj(x) && Number.isInteger(x.n) && (x.legend === undefined || x.legend === true))
+    && take('dtag', (x) => obj(x) && str(x.key, 128) && !!x.key && ['circuit', 'load', 'type', 'room', 'all'].includes(x.show as string))
     && take('tray', (x) => obj(x) && num(x.widthMm) && x.widthMm > 0 && (x.service === undefined || str(x.service)) && (x.route === undefined || str(x.route)))
     && take('cable', (x) => obj(x) && str(x.feederId) && !!x.feederId)
     && take('hatch', (x) => obj(x) && str(x.pattern, 64) && num(x.scale) && num(x.angle) && (x.custom === undefined || validCustom(x.custom as never)) && (x.origin === undefined || pt(x.origin)))

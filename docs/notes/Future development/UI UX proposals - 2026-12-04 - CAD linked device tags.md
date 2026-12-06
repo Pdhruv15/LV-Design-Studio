@@ -1,6 +1,6 @@
 # UI UX proposal – CAD linked device tags (2026-12-04)
 
-Status: **Approved 2026-12-04** ("go with recommended": D1–D5 as recommended). To be built in one PR.
+Status: **Approved 2026-12-04** ("go with recommended": D1–D5 as recommended). To be built in one PR. **Built in PR 875 (v2.369).**
 
 Batch 4 of the drafting commands proposal (9 Nov 2026), redrawn on the app of 4 Dec 2026.
 

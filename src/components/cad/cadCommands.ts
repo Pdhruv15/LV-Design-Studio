@@ -162,6 +162,7 @@ export const CAD_COMMANDS: readonly CadCommand[] = [
   { aliases: ['LENTXT', 'LABELLEN'], desc: 'Write each run\'s length beside its label, above or below it', tool: 'lentxt' },
   { aliases: ['TRAYTAG'], desc: 'Repeat the label of each tray picked along it at the spacing you type, clear of its own label and of bends', tool: 'traytag' },
   { aliases: ['LBL', 'LINELABEL'], desc: 'Write text along a line or segment: a route\'s cable or a tray\'s size is offered first', tool: 'lbl' },
+  { aliases: ['DTAG', 'DEVTAG'], desc: 'Tag the devices and boards picked with their circuit, load, type or room, beside each, on a leader or in a box; the tag remembers its device, and DTAG U brings tags up to date', tool: 'dtag' },
   { aliases: ['KN', 'KEYNOTE'], desc: 'A numbered hexagon keynote with a line in the legend', tool: 'keynote' },
   { aliases: ['DIM'], desc: 'Dimension: click a line, arc or circle (its length, radius or diameter), or two points', tool: 'dim' },
   { aliases: ['DAL', 'DIMALIGNED'], desc: 'Aligned dimension: two points, along them', tool: 'dimal' },

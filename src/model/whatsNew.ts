@@ -18,9 +18,15 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.373', date: '2026-12-06',
+    version: '2.377', date: '2026-12-06',
     items: [
       { title: 'Load schedule', text: 'Emergency tab keeps EMDB → ESMDB → EDB order' }
+    ]
+  },
+  {
+    version: '2.374', date: '2026-12-06',
+    items: [
+      { title: 'Design CAD: Linked device tags (DTAG)', text: 'Pick devices or boards and DTAG writes a tag beside each one: its circuit, load, type, room or all of them, beside it, on a leader or in a box. Each tag remembers its device: when the circuit or room changes, the tag turns amber on screen, and DTAG U brings every tag up to date. Printed sheets show plain text. Also in the device right-click menu.', action: 'cad', actionLabel: 'Open Design CAD' }
     ]
   },
   {

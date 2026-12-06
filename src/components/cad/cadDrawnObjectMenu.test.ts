@@ -66,6 +66,15 @@ describe('right-click menu of drawn objects: one order', () => {
     expect(subs(m, 'Text height').map((x) => x.label)[0]).toBe('1.8 mm on paper');
   });
 
+  it('a linked device tag: Text tools adds Update tag and Select its device; a plain text does not', () => {
+    const plain = menu([sk({ kind: 'text', pts: [[0, 0]], text: 'Hi' })], { lengthM: undefined });
+    expect(subs(plain, 'Text tools').map((x) => x.label)).not.toContain('Update tag');
+    const m = menu([sk({ kind: 'text', pts: [[0, 0]], text: 'DB-1/Y1', dtag: { key: 'lv:P1', show: 'circuit' } })], { lengthM: undefined });
+    const t = subs(m, 'Text tools');
+    expect(t.map((x) => x.label)).toEqual(['Edit text', 'Find and replace…', 'Justify', 'Text height', 'Case', 'Frame', 'Background mask', 'Update tag', 'Select its device', 'Add selected', 'Make block…']);
+    expect(t.filter((x) => /tag|device/.test(x.label)).map((x) => [x.act, x.arg])).toEqual([['sk', 'dtagupd'], ['sk', 'dtagdev']]);
+  });
+
   it('a note, a dimension, a hatch and a block each have their own list', () => {
     const note = menu([sk({ kind: 'mtext', pts: [[0, 0]], just: 'TR' })]);
     expect(subs(note, 'Note tools').map((x) => x.label)).toEqual(['Edit text', 'Width…', 'Justify', 'Find and replace…', 'Add selected', 'Make block…']);
