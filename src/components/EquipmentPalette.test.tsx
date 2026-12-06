@@ -238,3 +238,22 @@ describe('<EquipmentPalette accepts> (the Board tab)', () => {
     expect(document.querySelector('.eq-list')).toBeNull();
   });
 });
+
+describe('<EquipmentPalette docked> (the Equipment tab of the right-hand panel)', () => {
+  const tab = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('.eq-dock-cats button')].find((b) => b.querySelector('.eq-dock-cl')?.textContent === name)!;
+  it('shows category tabs and the open category’s items with full names, no strip', () => {
+    act(() => root.render(<EquipmentPalette docked onHint={() => {}} />));
+    expect(document.querySelector('.eq-strip')).toBeNull();
+    expect(tab('Loads').getAttribute('aria-selected')).toBe('true');
+    expect(rowNames()).toContain('Motor / pump');
+    click(tab('Supply'));
+    expect(tab('Supply').getAttribute('aria-selected')).toBe('true');
+    expect(rowNames()).not.toContain('Motor / pump');
+  });
+  it('arms an item on click, like the strip', () => {
+    act(() => root.render(<EquipmentPalette docked onHint={() => {}} />));
+    click(row('AHU'));
+    expect(getArmedItem()).not.toBeNull();
+    expect(document.querySelector('.eq-dock .eq-placing')).not.toBeNull();
+  });
+});
