@@ -21,9 +21,13 @@ Terms used below: *zod* = the library the code uses to describe and check the sh
 | `src/headless/exchangeTools.ts` | headless | `EXCHANGE_TOOLS` (`exchange_check`, `exchange_review`, `exchange_apply`), `readFile`, `checked`, `summary` | Same check / review / decide from the CLI or MCP. Reads only inside the projects folder, max 20 MB; `exchange_apply` previews by default and needs `approvedBy`; writing keeps a backup and an `undo_change` entry (`src/headless/editTools.ts:edit`). |
 | `src/headless/exportTools.ts:278-310` | headless | `export_rooms_package`, `export_design_package`, `export_elv_loads_package` | The three exports (preview first; exporting needs `approvedBy`). |
 | `src/elv/package.ts` | model | `elvLoadsPackage`, `ELV_CATALOGUE_REVISION` | Builds the ELV loads package from the ELV estimate (module 29-elv) with `source.file = "<project name> — ELV estimate"`. |
+<<<<<<< HEAD
 | `src/exchange/bcf.ts` | model | `bcfExport`, `readBcf`, `applyBcf`, `topicGuid`, `guidOf` | Review comments (`src/model/reviewComments.ts`) as BCF 2.1: one topic per comment with a stable GUID (`ReviewComment.bcfGuid`, else made from project and comment ID), history notes and the response as BCF comments. Reading BCF 2.1 / 3.0 adds unknown topics as open comments and appends replies not seen before (`CommentStep.bcf` keeps their GUID); a BCF status never closes a comment. Headless only: `export_bcf`, `import_bcf`. |
+=======
+| `src/exchange/ifcRead.ts` | model | `readIfcModel`, `ifcRoomsPackage`, `missingIfcLevels`, `addIfcLevels`, `decodeStepString` | Reads an IFC2x3 / IFC4 model (STEP text) without a 3D engine: buildings, storeys (elevations in metres via the unit assignment) and spaces with floor areas (Qto base quantities, else an area property). Spaces become a rooms package (`source.app = "ifc"`, GlobalId as sourceId, `exportedAt` = the IFC time stamp so the hash is stable). The inbox's "Open package file…" and the headless `exchange_*` tools accept `.ifc`; `exchange_add_ifc_levels` adds the storeys the project lacks with floor-to-floor heights. |
+>>>>>>> origin/main
 | `src/util/sha256.ts` | util | `sha256Hex` | Synchronous SHA-256 used by the screens. |
-| `tests/fixtures/exchange/` | test data | `villa-gf-rooms.ifc.json`, `villa-luminaires.dialux.json`, `villa-elv-loads.json` | Sample packages used by `inbox.test.ts`. |
+| `tests/fixtures/exchange/` | test data | `villa-gf-rooms.ifc.json`, `villa-luminaires.dialux.json`, `villa-elv-loads.json`, `villa-rooms.ifc` | Sample packages used by `inbox.test.ts`; a small IFC4 model used by `ifcRead.test.ts`. |
 
 Stored in the project file: `Project.exchange` (`src/types.ts:518`) = `{ log: ExchangeRecord[]; packages: AcceptedPackage[] }`. Rooms themselves are stored in `project.building.rooms` with a `source` link (`RoomSource`, `src/types.ts:746`).
 

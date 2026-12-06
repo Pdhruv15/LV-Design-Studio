@@ -24,6 +24,12 @@ export const RELEASES: Release[] = [
     ]
   },
   {
+    version: '2.378', date: '2026-12-06',
+    items: [
+      { title: 'Rooms and levels from IFC models', text: 'Open an .ifc model in the Inbox to bring in its spaces as rooms with their floor areas. A later revision of the same model updates the rooms by GlobalId. The headless tools can also add the model\'s storeys as levels, with floor-to-floor heights from their elevations.' }
+    ]
+  },
+  {
     version: '2.377', date: '2026-12-06',
     items: [
       { title: 'Load schedule', text: 'Emergency tab keeps EMDB → ESMDB → EDB order' }
