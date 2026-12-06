@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { evaluateEarthing, phaseAdiabaticOf } from './earthing';
 import { cableImpedance, evaluateFeeder, impedanceToBoard } from './electrical';
 import { phaseNeutralFault } from './phaseNeutral';
-import { minImpedanceToBoard } from './minFault';
+import { minFaultAtBoardKa, minImpedanceToBoard } from './minFault';
+import { incomerBreakerCheck } from './incomerBreaker';
 import { runCalculations } from './runs';
 import { buildSection, scopeOf } from '../docs/studyReport';
 import type { Feeder, Project } from '../types';
@@ -139,5 +140,37 @@ describe('item 9: making capacity Icm ≥ ip', () => {
     expect(report(project([feeder({})]), 'sc').tables.map((t) => t.title)).not.toContain('Breaker making capacity');
     const t = report(project([feeder({ breakerIcmKa: 105 })]), 'sc').tables.find((x) => x.title === 'Breaker making capacity')!;
     expect(t.rows[0][6]).toBe(105);
+  });
+});
+
+describe('item 10: incomer breaker settings', () => {
+  const withInc = (inc: NonNullable<Project['boards'][number]['incomerBreaker']>, more: Partial<Project> = {}) => {
+    const p = project([feeder({})], more);
+    return { ...p, boards: [{ ...p.boards[0], ratedCurrentA: 1600, incomerDevice: 'ACB' as const, incomerBreaker: inc }, p.boards[1]] };
+  };
+  it('blank: no check', () => {
+    const p = project([feeder({})]);
+    expect(incomerBreakerCheck(p, p.boards[0])).toBeUndefined();
+    expect(report(p, 'sc').tables.map((t) => t.title)).not.toContain('Incomer breakers');
+  });
+  it('Icu ≥ Ik″ max, Icm ≥ ip at the busbar; Isd × Ir is the pick-up when Ii is off', () => {
+    const p = withInc({ icuKa: 50, icmKa: 105, isdMultiple: 3, tsdS: 0.3, iiMultiple: 'off' }, { sensitivityMargin: 1.2 }), b = p.boards[0];
+    const c = incomerBreakerCheck(p, b)!;
+    expect(c.icu!.status).toBe('ok');
+    expect(c.icm!.status).toBe('ok');
+    expect(c.pickup).toMatchObject({ by: 'Isd', a: 4800, tsdS: 0.3, margin: 1.2 });
+    expect(c.pickup!.ratio).toBeCloseTo((minFaultAtBoardKa(p, b.id)! * 1000) / 4800, 9);
+    expect(c.pickup!.status).toBe(c.pickup!.ratio! >= 1.2 ? 'ok' : 'bad');
+    const t = report(p, 'sc').tables.find((x) => x.title === 'Incomer breakers')!;
+    expect(t.rows[0].slice(0, 1)).toEqual(['MDB']);
+    expect(t.rows[0][5]).toBe('Isd, tsd 0.3 s, Ii off');
+  });
+  it('Ii when set is the pick-up; low Icu, Icm or a high pick-up fail', () => {
+    const p = withInc({ icuKa: 10, icmKa: 15, isdMultiple: 3, iiMultiple: 20 }), c = incomerBreakerCheck(p, p.boards[0])!;
+    expect(c.pickup).toMatchObject({ by: 'Ii', a: 32000 });
+    expect(c.icu!.status).toBe('bad');
+    expect(c.icm!.status).toBe('bad');
+    expect(c.pickup!.status).toBe('bad');
+    expect(c.status).toBe('bad');
   });
 });

@@ -499,6 +499,9 @@ export interface Board {
    * setting and protection relays (earth leakage, earth fault, under / over voltage). */
   /** Incomer switching device drawn above the board name box: auto breaker, non-auto breaker (isolating; the default), isolator or ACB. */
   incomerDevice?: IncomerDevice;
+  /** Incomer breaker data (automatic breaker or ACB): breaking and making capacity and the short-time / instantaneous
+   * settings, as multiples of Ir (In × the Ir setting). Ii 'off': no instantaneous release. Blank: no check. */
+  incomerBreaker?: { icuKa?: number; icmKa?: number; isdMultiple?: number; tsdS?: number; iiMultiple?: number | 'off' };
   protection?: { ctRatio?: string; irSetting?: number; relays?: RelayType[]; apfc?: boolean };
   /** Ammeter and voltmeter with selector switches and R-Y-B indicating lamps (default: on for main boards). */
   instruments?: boolean;

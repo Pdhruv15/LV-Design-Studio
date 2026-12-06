@@ -9,7 +9,7 @@ import { cableSizeText } from '../calc/electrical';
 import type { EarthingResult } from '../calc/earthing';
 import { phaseBalance, PHASE_UNBALANCE_CHECK_PCT } from '../calc/phaseBalance';
 import { unbalancedFlow, VOLTAGE_UNBALANCE_LIMIT_PCT } from '../calc/unbalancedFlow';
-import { breakerTypeOf, cpcOf, disconnectionLabel, evaluateStandbyEarthingAll, loopFigures } from '../calc/earthing';
+import { breakerTypeOf, cpcOf, disconnectionLabel, evaluateStandbyEarthingAll, loopFigures, sensitivityMarginOf } from '../calc/earthing';
 import type { SelectivityResult } from '../calc/protection';
 import { isScheduleCircuit } from '../calc/loadSchedule';
 import { boardRatedA, boardSummary, boardsInSupplyOrder } from '../calc/summary';
@@ -26,6 +26,7 @@ import { baseMvaOf, lvBase, puElements, puFaultAt } from '../calc/perUnit';
 import { faultPointResults } from '../calc/faultPoints';
 import { minFaultAtBoardKa } from '../calc/minFault';
 import { phaseNeutralFault } from '../calc/phaseNeutral';
+import { incomerBreakerCheck, type IncomerBreakerCheck } from '../calc/incomerBreaker';
 import { GENERATOR_XD_TRANSIENT_PCT, MOTOR_START_DIP_LIMIT_PCT } from '../calc/motor';
 import type { ResultLayers } from '../diagram/annotations';
 import type { ColorBy } from '../diagram/heatmap';
@@ -198,7 +199,8 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
     // Every breaker in scope, final circuits included.
     const rs = res([...circuits, ...scope.finals]);
     const making = rs.filter((r) => r.making);
-    const statuses = [...rs.map((r) => r.icuStatus), ...making.map((r) => r.making!.status)];
+    const incs = scope.boards.map((b) => incomerBreakerCheck(p, b)).filter((c): c is IncomerBreakerCheck => !!c);
+    const statuses = [...rs.map((r) => r.icuStatus), ...making.map((r) => r.making!.status), ...incs.map((c) => c.status)];
     // The same impedances in per unit on the project's base (src/calc/perUnit.ts).
     const pu3 = (v: number) => (Number.isFinite(v) ? v.toFixed(3) : '—');
     const base = lvBase(p), inScope = new Set(scope.boards.map((b) => b.id));
@@ -218,6 +220,7 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
         'Source impedance from the transformer rating and %Z (split by its X/R ratio); cable R at 20 °C and X per km; parallel runs divide the impedance.',
         ...(p.boards.some((b) => b.sourcePkKw) || p.feeders.some((f) => f.inlineTx?.sourcePkKw) ? ['Transformer R from the load loss Pk where given (IEC 60909-0 eq. 7): at 20 °C for maximum faults, at 75 °C for minimum.'] : []),
         ...((p.ties ?? []).some((t) => t.closed) ? ['Main boards joined by a closed bus coupler: the transformers run in parallel and their impedances combine (coupler impedance neglected), so the busbar fault is from all of them together.'] : []),
+        ...(incs.length ? [`Incomer breakers, from the data typed on the board: Icu ≥ Ik″ max and Icm ≥ ip at the busbar; the busbar Ik min ≥ ${sensitivityMarginOf(p) > 1 ? `${sensitivityMarginOf(p)} × ` : ''}the pick-up of the release that clears it (Ii × Ir, or Isd × Ir when Ii is off), Ir = the board rating × the Ir setting.`] : []),
         ...(making.length ? ['Making capacity check (IEC 60947-2), where the breaker Icm is given: Icm ≥ the peak current ip = κ × √2 × Ik″ at the breaker terminals.'] : []),
         'Breaking capacity check: the fault at the breaker terminals (supply busbar) must not exceed the breaker Icu. Fault at the cable end: 3-phase for 3/4-core circuits, line-to-neutral for 2-core.',
         'Phase-neutral fault Ik1 (simplified loop): the 3-phase source impedance at the busbar plus the neutral of each cable from the transformer or supply point (neutral the size of the phase), and for a 2-core circuit its phase and neutral to the far end; maximum with c max 1.05 and cable R at 20 °C, minimum with c min 0.95 and cable R at 80 °C. No result where a cable on the way has no neutral (3-core) or the source fault level is assumed.',
@@ -237,6 +240,10 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
           rows: rs.map((r) => [tag(r.feeder), r.feeder.boardId, to(r.feeder), `${r.feeder.breakerRatingA} A ${breakerTypeOf(r.feeder)}`, fig.fault(r.breakerFaultKA), r.feeder.breakerIcuKa, `${fig.pct((r.feeder.breakerIcuKa / r.breakerFaultKA - 1) * 100)} %`, r.faultAssumed ? NOT_CHECKED : S(r.icuStatus)]) },
         ...(making.length ? [{ title: 'Breaker making capacity', headers: ['Circuit', 'Board', 'To', 'Breaker', 'Ik″ at breaker (kA)', 'Peak ip (kA)', 'Icm (kA)', 'Result'],
           rows: making.map((r) => [tag(r.feeder), r.feeder.boardId, to(r.feeder), `${r.feeder.breakerRatingA} A ${breakerTypeOf(r.feeder)}`, fig.fault(r.breakerFaultKA), fig.fault(r.making!.ipKa), r.feeder.breakerIcmKa!, r.faultAssumed ? NOT_CHECKED : S(r.making!.status)]) }] : []),
+        ...(incs.length ? [{ title: 'Incomer breakers', headers: ['Board', 'Ik″ (kA)', 'Icu (kA)', 'Peak ip (kA)', 'Icm (kA)', 'Release', 'Pick-up (A)', 'Ik min (kA)', 'Ik min ÷ pick-up', 'Result'],
+          rows: incs.map((c) => [c.board.id, fig.fault(c.faultKa), c.icu?.ka ?? '—', fig.fault(c.ipKa), c.icm?.ka ?? '—',
+            c.pickup ? `${c.pickup.by}${c.pickup.tsdS !== undefined ? `, tsd ${c.pickup.tsdS} s` : ''}${c.pickup.by === 'Isd' && c.board.incomerBreaker?.iiMultiple === 'off' ? ', Ii off' : ''}` : '—',
+            c.pickup ? fig.current(c.pickup.a) : '—', c.pickup?.minKa !== undefined ? fig.fault(c.pickup.minKa) : '—', c.pickup?.ratio !== undefined ? fig.ratio(c.pickup.ratio) : '—', S(c.status)]) }] : []),
         { title: 'Fault at the end of each cable', headers: ['Circuit', 'From', 'To', 'Cable', 'Length (m)', 'Ik at cable end (kA)'],
           rows: rs.map((r) => [tag(r.feeder), r.feeder.boardId, to(r.feeder), cableSizeText(r.feeder), r.feeder.lengthM, fig.fault(r.endFaultKA)]) },
         { title: 'Phase-neutral fault', headers: ['Place', 'Ik1 max (kA)', 'Ik1 min (kA)'], rows: lnRows },

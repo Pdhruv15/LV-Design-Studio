@@ -156,20 +156,19 @@ Expected = the hand calculation's minimum phase-neutral current. App = `evaluate
 
 ### d. 7.3 Devices Q1 to Q5
 
-Q1 is the T1 incomer: a board device with no breaking-capacity or trip fields in the app. Duty at the board where the device is installed.
+Q1 is the T1 incomer: the incomer breaker data on LVB-01 (ACB, Icu 50 kA, Icm 105 kA, Isd 3 x Ir, tsd 0.3 s, Ii off), checked by `incomerBreakerCheck`. Duty at the board where the device is installed.
 
 | Item | Expected | App | Diff % | Result |
 |---|---:|---:|---:|---|
 | Q1 duty Ik'' (kA) | 11.908 | 11.614 | -2.5 | differs |
 | Q1 duty ip (kA) | 28.769 | 28.087 | -2.4 | differs |
-| Q1 breaking | OK | – | – | not supported |
-| Q1 breaking, scenario B | OK | – | – | not supported |
-| Q1 making (Icm >= ip) | OK | – | – | not supported |
-| Q1 pick-up (A): app = instantaneousTripA | 4800.0 | – | – | not supported |
-| Q1 trip current used by the app's check (A): 5 x IΔn when the circuit has an RCD | 4800.00 | – | – | not supported |
-| Q1 minimum fault protected (kA): app = phase-CPC at the far end of the cable | 7.210 | – | – | not supported |
-| Q1 sensitivity ratio: app = If / trip current used | 1.50 | – | – | not supported |
-| Q1 sensitivity (app trip check, If >= 1.2 x Ia) | OK | – | – | not supported |
+| Q1 breaking (incomer Icu 50 kA) | OK | OK | – | OK |
+| Q1 breaking, scenario B | OK | OK | – | OK |
+| Q1 making (Icm >= ip, incomer Icm 105 kA) | OK | OK | – | OK |
+| Q1 pick-up (A): Isd 3 x Ir, Ii off | 4800.0 | 4800.0 | 0.0 | OK |
+| Q1 minimum fault protected (kA): busbar Ik min | 7.210 | 6.953 | -3.6 | differs |
+| Q1 sensitivity ratio: Ik min / pick-up | 1.50 | 1.45 | -3.6 | differs |
+| Q1 sensitivity (Ik min >= 1.2 x pick-up) | OK | OK | – | OK |
 | Q2 duty Ik'' (kA) | 11.908 | 11.614 | -2.5 | differs |
 | Q2 duty ip (kA) | 28.769 | 28.087 | -2.4 | differs |
 | Q2 breaking | OK | OK | – | OK |

@@ -15,6 +15,7 @@ import { panelSummary } from '../calc/panelDemand';
 import { peakFactor, puFaultAt } from '../calc/perUnit';
 import { faultPointResults } from '../calc/faultPoints';
 import { phaseNeutralFault } from '../calc/phaseNeutral';
+import { incomerBreakerCheck } from '../calc/incomerBreaker';
 import { busVoltagesKv, solveSketch, type ScSketch } from '../calc/scSketch';
 import type { Board, Feeder, Project } from '../types';
 
@@ -226,6 +227,22 @@ function comparison(): string {
     const fe = d.cable ? f(pA, d.cable) : undefined, feB = d.cable ? f(pB, d.cable) : undefined;
     const earth = fe ? evaluateEarthing(pA, fe) : undefined;
     const pickup = exp.inputs.devices.find((x) => x.id === d.q)!.pickup_A;
+    if (!fe) {
+      // Q1: the incomer breaker data on LVB-01 (incomerBreakerCheck).
+      const c = incomerBreakerCheck(pA, boardById(pA, d.board))!, cB = incomerBreakerCheck(pB, boardById(pB, d.board))!;
+      dRows.push(
+        { item: `${d.q} duty Ik'' (kA)`, expected: e.duty_Ik_kA, app: c.faultKa, dec: 3 },
+        { item: `${d.q} duty ip (kA)`, expected: e.duty_ip_kA, app: c.ipKa, dec: 3 },
+        { item: `${d.q} breaking (incomer Icu 50 kA)`, expected: e.breaking, app: status(c.icu!.status), dec: 0 },
+        { item: `${d.q} breaking, scenario B`, expected: eB.breaking, app: status(cB.icu!.status), dec: 0 },
+        { item: `${d.q} making (Icm >= ip, incomer Icm 105 kA)`, expected: e.making, app: status(c.icm!.status), dec: 0 },
+        { item: `${d.q} pick-up (A): Isd 3 x Ir, Ii off`, expected: pickup, app: c.pickup!.a, dec: 1 },
+        { item: `${d.q} minimum fault protected (kA): busbar Ik min`, expected: e.Ik_min_protected_kA, app: c.pickup!.minKa!, dec: 3 },
+        { item: `${d.q} sensitivity ratio: Ik min / pick-up`, expected: e.sensitivity_ratio, app: c.pickup!.ratio!, dec: 2 },
+        { item: `${d.q} sensitivity (Ik min >= 1.2 x pick-up)`, expected: e.sensitivity, app: status(c.pickup!.status), dec: 0 }
+      );
+      continue;
+    }
     dRows.push(
       { item: `${d.q} duty Ik'' (kA)`, expected: e.duty_Ik_kA, app: fe ? evaluateFeeder(pA, fe).breakerFaultKA : kA(pA, d.board), dec: 3 },
       { item: `${d.q} duty ip (kA)`, expected: e.duty_ip_kA, app: puFaultAt(pA, boardById(pA, d.board)).ipKa, dec: 3 },
@@ -239,7 +256,7 @@ function comparison(): string {
       { item: `${d.q} sensitivity (app trip check, If >= 1.2 x Ia)`, expected: e.sensitivity, app: earth ? status(earth.disconnection) : null, dec: 0 }
     );
   }
-  out.push(table('d. 7.3 Devices Q1 to Q5', 'Q1 is the T1 incomer: a board device with no breaking-capacity or trip fields in the app. Duty at the board where the device is installed.', dRows));
+  out.push(table('d. 7.3 Devices Q1 to Q5', 'Q1 is the T1 incomer: the incomer breaker data on LVB-01 (ACB, Icu 50 kA, Icm 105 kA, Isd 3 x Ir, tsd 0.3 s, Ii off), checked by `incomerBreakerCheck`. Duty at the board where the device is installed.', dRows));
 
   // e. 7.4 adiabatic
   const eRows: Row[] = [];

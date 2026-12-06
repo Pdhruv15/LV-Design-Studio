@@ -28,6 +28,14 @@
       "sourcePrimaryKv": 11,
       "ratedCurrentA": 1600,
       "txRef": "T1",
+      "incomerDevice": "ACB",
+      "incomerBreaker": {
+        "icuKa": 50,
+        "icmKa": 105,
+        "isdMultiple": 3,
+        "tsdS": 0.3,
+        "iiMultiple": "off"
+      },
       "uid": "sample-island-a-board-1"
     },
     {
