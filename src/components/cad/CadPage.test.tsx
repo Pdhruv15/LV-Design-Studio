@@ -5126,7 +5126,7 @@ describe('CAD 2D gap plan: TEXTEDIT, a double-click on a text or dimension to ty
     expect(menu().map((b) => rowLabel(b))).toEqual(['Text tools', 'Clipboard', 'Undo', 'Redo', 'Erase', 'Move', 'Copy selection', 'Rotate', 'Draw order', 'Layer', 'Isolate', 'Pan', 'Zoom', 'Select similar', 'Invert selection', 'Deselect all', 'Quick select…', 'Count', 'Properties', 'Options…']);
     await act(async () => { menu()[0].click(); });
     const tools = () => [...document.querySelectorAll<HTMLButtonElement>('[role="menu"][aria-label="Text tools"] button')];
-    expect(tools().map((b) => rowLabel(b))).toEqual(['Edit text', 'Find and replace…', 'Justify', 'Text height', 'Case', 'Frame', 'Background mask', 'Add selected', 'Make block…']);
+    expect(tools().map((b) => rowLabel(b))).toEqual(['Edit text', 'Find and replace…', 'Justify', 'Text height', 'Case', 'Frame', 'Background mask', 'Total the numbers', 'Join into a note', 'Add selected', 'Make block…']);
     await act(async () => { tools()[0].click(); });
     expect(box()!.value).toBe('DB ROOM');
     await keyBox('Escape');
@@ -5601,7 +5601,7 @@ describe('CAD 2D gap plan: BLOCK, a block from drawn objects', () => {
     await rightClickAt(X + 2500, 0);
     expect(menuRows('[aria-label="Edit drawn objects"]').slice(0, 3)).toEqual(['Line tools', 'Clipboard', 'Undo']);
     await chooseMenu('Line tools');
-    expect(menuRows('[aria-label="Line tools"]').slice(-6)).toEqual(['Quick measure', 'Add selected', 'Make block…', 'Length labels', 'Label…', 'Sum lengths']);
+    expect(menuRows('[aria-label="Line tools"]').slice(-7)).toEqual(['Quick measure', 'Add selected', 'Make block…', 'Length labels', 'Label…', 'Sum lengths', 'Jump crossings']);
     await chooseMenu('Make block…');
     expect(dlg()).not.toBeNull();
     expect(document.querySelector('[aria-label="Objects selected"]')!.textContent).toBe('1 selected');

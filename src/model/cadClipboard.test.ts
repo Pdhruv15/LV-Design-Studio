@@ -45,6 +45,15 @@ describe('Design CAD clipboard', () => {
     expect('error' in parseClip(JSON.stringify({ ...good, items: [{ ...tagged, dtag: { key: 'lv:P1', show: 'nope' } }] }))).toBe(true);
   });
 
+  it('keeps a switch control line\'s link through copy and paste, and refuses a damaged one', () => {
+    const link = { id: 'L1', kind: 'pline' as const, layer: 'LV-ANNO', pts: [[0, 0], [1000, 0]] as [number, number][], lt: 'dashed' as const, swlink: { sw: 'acc:A1', lights: ['lv:P1', 'lv:P2'] } };
+    const { p, items } = drawn([link]);
+    const good = clipPayload(p, 'GF.dwg', items, [0, 0], MM);
+    expect(roundTrip(clipText(good)).items[0].swlink).toEqual({ sw: 'acc:A1', lights: ['lv:P1', 'lv:P2'] });
+    expect('error' in parseClip(JSON.stringify({ ...good, items: [{ ...link, swlink: { sw: '', lights: [] } }] }))).toBe(true);
+    expect('error' in parseClip(JSON.stringify({ ...good, items: [{ ...link, swlink: { sw: 'acc:A1', lights: [5] } }] }))).toBe(true);
+  });
+
   it('pastes with the base point at the point clicked', () => {
     const { p, items } = drawn([line]);
     const c = clipPayload(p, 'GF.dwg', items, [1000, 2000], MM);
