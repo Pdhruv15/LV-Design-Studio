@@ -422,4 +422,73 @@ describe('CAD command aliases (2026-11-14)', () => {
       expect(project.cadLayerFile?.[FILE]?.layers).toContain('E-POWR');
     });
   });
+  describe('clean-up, text and switch tools (batch 6, part 2)', () => {
+    const FILE = 'sample-villa-gf.dxf';
+    const t = (id: string, text: string, y: number) => ({ id, kind: 'text' as const, layer: 'LV-ANNO', pts: [[X, y]] as [number, number][], text, h: 250 });
+    it('OVERKILL with Enter for all lines asks the tolerance and removes a doubled line as one undo step', async () => {
+      project = { ...villa, cadSketch: [{ file: FILE, items: [line('S1', [X, 0], [X + 4000, 0]), line('S2', [X + 4000, 0], [X, 0]), line('S3', [X, 1000], [X + 4000, 1000])] }] };
+      act(() => root.render(<Host start={project} />)); await flush();
+      await command('OVERKILL');
+      await until(() => hist().includes('OVERKILL  Select objects or Enter for all drawn lines:'));
+      await command('');
+      await until(() => hist().includes('OVERKILL  Tolerance <1 mm>:'));
+      await command('');
+      await until(() => state.history.includes('OVERKILL  1 duplicate line removed, 0 overlaps cut back · ⌘Z to undo'));
+      expect(items().map((x) => x.id)).toEqual(['S1', 'S3']);
+    });
+    it('TSUM on picked texts says the total in the history, and Write at a point puts it on LV-ANNO', async () => {
+      project = { ...villa, cadSketch: [{ file: FILE, items: [t('S1', '1.2 kW', 0), t('S2', '800 W', 400), t('S3', 'Lobby', 800)] }] };
+      act(() => root.render(<Host start={project} />)); await flush();
+      await dragWindow([X - 500, -500], [X + 3000, 1500]);
+      await command('TSUM');
+      await until(() => state.history.includes('TSUM  3 texts, 2 with a number: 1.2 kW + 800 W = 2 kW'));
+      await until(() => hist().includes('TSUM  [Write at a point/Done] <Done>:'));
+      await command('W');
+      await clickAt(X + 1000, 3000);
+      await until(() => items().length === 4);
+      expect(items()[3]).toMatchObject({ kind: 'text', layer: 'LV-ANNO', text: '2 kW' });
+    });
+    it('TXT2MTXT joins picked texts into one note and removes them, as one undo step', async () => {
+      project = { ...villa, cadSketch: [{ file: FILE, items: [t('S1', 'Upper', 400), t('S2', 'Lower', 0)] }] };
+      act(() => root.render(<Host start={project} />)); await flush();
+      await dragWindow([X - 500, -500], [X + 3000, 1000]);
+      await command('TXT2MTXT');
+      await until(() => state.history.includes('TXT2MTXT  2 texts joined into one note · ⌘Z to undo'));
+      expect(items()).toHaveLength(1);
+      expect(items()[0].kind).toBe('mtext');
+    });
+    it('JUMP on a picked line draws a half-circle where another line crosses it', async () => {
+      project = { ...villa, cadSketch: [{ file: FILE, items: [line('S1', [X, 0], [X + 4000, 0]), line('S2', [X + 2000, -1000], [X + 2000, 1000])] }] };
+      act(() => root.render(<Host start={project} />)); await flush();
+      await clickAt(X + 500, 0);
+      await command('JUMP');
+      await until(() => hist().includes('JUMP  [Arc/Gap] <Arc>:'));
+      await command('');
+      await until(() => state.history.includes('JUMP  1 jump made · ⌘Z to undo'));
+      expect(items().filter((x) => x.kind === 'arc')).toHaveLength(1);
+      expect(items().some((x) => x.id === 'S1')).toBe(false);
+    });
+    it('SWLINK asks the switch, then the lights, and draws one dashed linked line', async () => {
+      await start();
+      act(() => { state.setFeederId('DB-GF1-Y1'); state.setDevice('ltg'); state.setTool('dev'); });
+      await clickAt(X + 6000, 3000);
+      await until(() => (project.lvPoints ?? []).length === 1);
+      act(() => state.setTool('none'));
+      act(() => { state.setDevice('switch'); state.setTool('dev'); });
+      await clickAt(X, 3000);
+      await until(() => (project.cadAccessories ?? []).length === 1);
+      act(() => state.setTool('none'));
+      await command('SWLINK');
+      await until(() => hist().includes('SWLINK  Select the switch:'));
+      await clickAt(200000 + 0, 3000);
+      await until(() => hist().includes('SWLINK  Select the lights it controls, then Enter:'));
+      await clickAt(X + 6000, 3000);
+      await until(() => hist().includes('SWLINK  1 light — Enter when done'));
+      await command('');
+      await until(() => state.history.some((l) => /^SWLINK {2}Switch .+ → 1 light · ⌘Z to undo$/.test(l)));
+      const link = items().find((x) => x.swlink)!;
+      expect(link).toMatchObject({ layer: 'LV-ANNO', lt: 'dashed' });
+      expect(link.swlink!.lights).toHaveLength(1);
+    });
+  });
 });

@@ -18,9 +18,16 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.400', date: '2026-12-06',
+    version: '2.402', date: '2026-12-06',
     items: [
       { title: 'More calculation checks', text: 'More regression tests now check protection curves, transformer checks, motor starting, busbar factors, power factor correction and transformers in parallel against hand calculations.' }
+    ]
+  },
+  {
+    version: '2.400', date: '2026-12-06',
+    items: [
+      { title: 'Design CAD: Clean-up and text tools', text: 'OVERKILL removes duplicate and overlapping lines after tracing (trays and routes are never touched). TSUM totals the loads or lengths in picked texts; TXT2MTXT joins single-line texts into one note. JUMP draws half-circles where wires cross.', action: 'cad', actionLabel: 'Open Design CAD' },
+      { title: 'Design CAD: Switch control lines (SWLINK)', text: 'Pick a switch and the lights it controls: SWLINK draws a dashed line from the switch to each light. It follows when they move and shows red on screen when one is erased.', action: 'cad', actionLabel: 'Open Design CAD' }
     ]
   },
   {

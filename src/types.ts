@@ -636,6 +636,8 @@ export interface SketchItem {
   kn?: { n: number; legend?: true };
   /** A device tag (DTAG): the placed device the text follows (its key: `lv:`, `board:`, `acc:` or an ELV device's) and what it shows (src/model/cadDeviceTags.ts). */
   dtag?: { key: string; show: DtagShow };
+  /** A switch control line (SWLINK): the switch (a device's key) and the lights it controls, in the order the dashed path visits them; the path follows them when they move (src/model/cadCleanup.ts). */
+  swlink?: { sw: string; lights: string[] };
   /** A cable tray run (a polyline along its centreline): its width, what it carries, and the tray route it is on, once
    * assigned. */
   tray?: { widthMm: number; service?: string; route?: string };
