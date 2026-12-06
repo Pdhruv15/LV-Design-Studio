@@ -134,7 +134,8 @@ export function drawnMenu(s: DrawnMenuState): CtxEntry[] {
   const kinds = new Set([...items.map(kindOf), ...(devices ? ['Devices'] : [])]);
   const modify: CtxEntry[] = [sk('Erase', 'erase', undefined, 'Del', { icon: 'erase', bad: true }), sk('Move', 'move', undefined, 'M', { icon: 'move' }), sk('Copy selection', 'copy', undefined, 'CO', { icon: 'copy' }),
     ...(has('scale') || (one && isPath(one) && !one.tray && !devices) ? [sk('Scale', 'scale', undefined, 'SC', { icon: 'scale' })] : []), ...(has('rotate') ? [sk('Rotate', 'rotate', undefined, 'RO', { icon: 'rotate' })] : []), ...(has('mirror') ? [sk('Mirror', 'mirror', undefined, 'MI', { icon: 'mirror' })] : []),
-    ...(devices ? [] : [{ label: 'Draw order', icon: 'draworder', sub: DRAW_ORDER.map((x) => sk(x.label, 'draworder', x.id)) } as CtxItem])];
+    ...(devices ? [] : [{ label: 'Draw order', icon: 'draworder', sub: DRAW_ORDER.map((x) => sk(x.label, 'draworder', x.id)) } as CtxItem,
+      { label: 'Layer', sub: [{ label: 'To current layer', cmd: 'LAYCUR', key: 'LAYCUR' }, { label: 'Copy to layer…', cmd: 'COPYTOLAYER', key: 'COPYTOLAYER' }, { label: 'Merge layer…', cmd: 'LAYMRG', key: 'LAYMRG' }] } as CtxItem])];
   const filter: CtxEntry[] = kinds.size > 1 && s.dwBlock === undefined ? [{ label: 'Filter', icon: 'filter', sub: [
     ...(devices ? [sk('Devices only', 'filter', 'devices', String(devices)), sk('Drawn objects only', 'filter', 'drawn', String(items.length)), '-' as const] : []),
     ...[...new Set(items.map(kindOf))].map((k) => sk(`${k} only`, 'filter', k, String(items.filter((it) => kindOf(it) === k).length)))] }] : [];
