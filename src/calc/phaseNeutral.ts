@@ -1,6 +1,7 @@
 import { boardVoltageV } from './boardVoltage';
 import { feederFamily } from './cableFamily';
 import { C_MIN } from './earthing';
+import { busductZ } from './busduct';
 import { C_MAX, cableImpedance, impedanceToBoard, runsOf, sourceAssumed, type Impedance } from './electrical';
 import { minCableImpedance, minImpedanceToBoard } from './minFault';
 import { boardOf, feedersOn } from './network';
@@ -26,7 +27,7 @@ function neutralPath(project: Project, boardId: string, mode: 'max' | 'min', see
   const board = boardOf(project, boardId);
   if (!board || seen.has(boardId)) return undefined;
   seen.add(boardId);
-  const z = (f: Feeder): Impedance => (mode === 'min' ? minCableImpedance(project, f) : cableImpedance(f.cableCsaMm2, f.lengthM, runsOf(f), feederFamily(project, f)));
+  const z = (f: Feeder): Impedance => (mode === 'min' ? minCableImpedance(project, f) : busductZ(f, 'max') ?? cableImpedance(f.cableCsaMm2, f.lengthM, runsOf(f), feederFamily(project, f)));
   if (!board.upstreamId) {
     const cable = supplyIncomerFeeder(board);
     if (!cable) return { r: 0, x: 0 };
@@ -48,7 +49,7 @@ export function phaseNeutralFault(project: Project, boardId: string, f?: Feeder)
   const u0 = boardVoltageV(project, boardId) / Math.sqrt(3);
   const own = (mode: 'max' | 'min'): Impedance => {
     if (!f) return { r: 0, x: 0 };
-    const c = mode === 'min' ? minCableImpedance(project, f) : cableImpedance(f.cableCsaMm2, f.lengthM, runsOf(f), feederFamily(project, f));
+    const c = mode === 'min' ? minCableImpedance(project, f) : busductZ(f, 'max') ?? cableImpedance(f.cableCsaMm2, f.lengthM, runsOf(f), feederFamily(project, f));
     return { r: 2 * c.r, x: 2 * c.x };
   };
   const ka = (z: Impedance, c: number): number => (c * u0) / Math.hypot(z.r, z.x) / 1000;

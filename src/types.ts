@@ -256,6 +256,9 @@ export interface Feeder {
   lengthM: number;
   cableCsaMm2: number; // conductor cross section, must exist in the cable data
   parallel?: number; // cable runs in parallel (default 1), e.g. 2 × 4C × 240 mm²
+  /** A busduct as the conductor instead of a cable: R and X per metre (mΩ/m, R at 20 °C as the manufacturer gives it), the PE's R when separate
+   * (default: the phase R) and the rating (Iz). Its impedance is the length × these; parallel runs and the cable size do not apply. */
+  busduct?: { rMohmPerM: number; xMohmPerM: number; peMohmPerM?: number; ratingA?: number };
   cores: 2 | 3 | 4;
   breakerRatingA: number;
   breakerIcuKa: number; // breaking capacity
@@ -1379,6 +1382,7 @@ export function newProject(name: string): Project {
     ambientC: 45,
     vdLimitPct: 4,
     cableDataByType: true,
+    sensitivityMargin: 1.2, // earth fault trip check: If ≥ 1.2 × Ia (projects saved without it keep no margin)
     pointTemplate: NEW_PROJECT_POINT_TEMPLATE,
     info: { mdDemandFactor: 0.8 },
     stage: { current: 'concept' },

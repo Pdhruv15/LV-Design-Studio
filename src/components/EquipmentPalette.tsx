@@ -64,7 +64,9 @@ const STRIP = 8;
  * how it connects, and along a busbar, where the new way goes. × qty on the
  * armed item; the user's own presets can be edited, duplicated, exported
  * and imported. */
-export default function EquipmentPalette({ shortCircuit, accepts, onHint, library = [], presets = [], components = [], onEditComponent, onDeleteComponent, qty = 1, onQty, onDeletePreset, onEditPreset, onExportPresets, onImportPresets }: {
+export default function EquipmentPalette({ docked, shortCircuit, accepts, onHint, library = [], presets = [], components = [], onEditComponent, onDeleteComponent, qty = 1, onQty, onDeletePreset, onEditPreset, onExportPresets, onImportPresets }: {
+  /** Drawn as the Equipment tab of the properties panel: search, favourites, category tabs and the list, full width. */
+  docked?: boolean;
   /** A short circuit study: only the supply, board, cable and motor items (see shortCircuitMode.ts). */
   shortCircuit?: boolean;
   /** The Board tab: only items that board can take are listed; a category with none leaves the strip,
@@ -107,6 +109,7 @@ export default function EquipmentPalette({ shortCircuit, accepts, onHint, librar
   const [recent, setRecent] = useStored<string[]>('palette.recent', []);
   const fileRef = useRef<HTMLInputElement>(null);
   const [details, setDetails] = useState<string | null>(null);
+  const [dockCat, setDockCat] = useStored('palette.dockCat', 'loads');
   const [tip, setTip] = useState<{ entry: PaletteEntry; x: number; y: number } | null>(null);
 
   // Armed item: the next click on the drawing places it. Esc, a second
@@ -162,7 +165,7 @@ export default function EquipmentPalette({ shortCircuit, accepts, onHint, librar
   };
   const left = side === 'left';
   // Hover cards open over the drawing: right of a strip on the left, left of one on the right.
-  const tipX = (r: DOMRect) => ((left ? r.right + 236 < ow.innerWidth : r.left < 242) ? r.right + 6 : r.left - 236);
+  const tipX = (r: DOMRect) => (docked ? Math.max(4, r.left - 242) : (left ? r.right + 236 < ow.innerWidth : r.left < 242) ? r.right + 6 : r.left - 236);
   const showTip = (entry: PaletteEntry) => (e: React.MouseEvent) => {
     const r = e.currentTarget.getBoundingClientRect();
     setTip({ entry, x: tipX(r), y: r.top });
@@ -301,6 +304,83 @@ export default function EquipmentPalette({ shortCircuit, accepts, onHint, librar
       </div>
     );
   };
+
+  const tipCard = tip && (
+    <div className="palette-tipcard" role="tooltip" style={{ left: tip.x, top: tip.y }}>
+      <b>{tip.entry.label}</b>
+      <span>{tip.entry.title}</span>
+      <span className="palette-where">{(['bus', 'feeder', 'canvas'] as const).map((t) => <span key={t} className={dropsOn(tip.entry.item).includes(t) ? 'yes' : ''}>{WHERE[t]}</span>)}</span>
+      <span className="m">Drag it there, or click it then click the drawing. Shift-click: × 3.</span>
+    </div>
+  );
+
+  if (docked) {
+    const cat = cats.find((c) => c.id === dockCat) ?? cats[0];
+    const found = q ? groups.flatMap((g) => g.entries).filter((e) => `${e.label} ${e.title}`.replace(/\u00a0/g, ' ').toLowerCase().includes(q)).filter((e, i, a) => a.findIndex((x) => itemKey(x.item) === itemKey(e.item)) === i) : null;
+    const list = found ?? (cat ? entriesOf(cat) : []);
+    const mineCat = !found && cat?.id === 'mine';
+    const compCat = !found && cat?.id === 'components';
+    return (
+      <section className={`eq-dock${dragging ? ' dragging' : ''}`} aria-label="Equipment library" data-doc-id="sld-equipment">
+        <input className="palette-search" type="search" aria-label="Search the equipment library" placeholder="Search… (AHU, RCD, SMDB)" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape' && query) { e.stopPropagation(); setQuery(''); } }} />
+        {strip.length > 0 && (
+          <div className="eq-dock-recent" aria-label="Favourites and recently used">
+            {strip.map((entry) => {
+              const key = itemKey(entry.item);
+              return (
+                <div key={key} className={`eq-mini${armedKey === key ? ' armed' : ''}`} {...handlers(entry)}>
+                  {favs.includes(key) && <span className="eq-mini-fav" aria-hidden>★</span>}
+                  {symbol(entry.item, 16)}
+                </div>
+              );
+            })}
+          </div>
+        )}
+        {!found && (
+          <div className="eq-dock-cats" role="tablist" aria-label="Equipment categories">
+            {cats.map((c) => {
+              const Icon = c.icon;
+              return (
+                <button key={c.id} type="button" role="tab" aria-selected={c.id === cat?.id} className={c.id === cat?.id ? 'on' : ''} onClick={() => setDockCat(c.id)}>
+                  {c.sym ? <PaletteSymbol k={c.sym} size={14} /> : Icon && <Icon size={14} strokeWidth={1.6} className="palette-ic" aria-hidden />}
+                  <span className="eq-dock-cl">{c.label}</span>
+                  <span className="m">{entriesOf(c).length}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+        <div className="eq-lhead">
+          <span className="eq-ltitle">{found ? `Results for “${query.trim()}”` : cat?.label}</span><span className="m palette-count">{list.length}</span>
+          {compCat && onEditComponent && <button className="icon-btn" title="New component" onClick={() => onEditComponent(null)}><Plus size={13} /></button>}
+          {mineCat && <>
+            {onEditPreset && <button className="icon-btn" title="New preset" onClick={() => onEditPreset(null, 'edit')}><Plus size={13} /></button>}
+            {onExportPresets && presets.length > 0 && <button className="icon-btn" title="Export my presets to a file (share with the team)" onClick={onExportPresets}><Download size={13} /></button>}
+            {onImportPresets && <button className="icon-btn" title="Import presets from a file" onClick={() => fileRef.current?.click()}><Upload size={13} /></button>}
+            <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={async (e) => {
+              const f = e.target.files?.[0];
+              if (f && onImportPresets) onImportPresets(await f.text());
+              e.target.value = '';
+            }} />
+          </>}
+        </div>
+        {compCat && !list.length && <p className="m palette-tip">Click + to make your own equipment with inputs, formulas and an SLD label.</p>}
+        {mineCat && !list.length && <p className="m palette-tip">Select a feeder and “Save as preset”, click + or import a file.</p>}
+        {found && !list.length && <p className="m palette-tip">Nothing matches.</p>}
+        <div className="eq-rows">{list.map((e) => (e.item.kind === 'preset' ? card(e) : row(e)))}</div>
+        <p className="m palette-legend"><span><i className="bus" />busbar</span><span><i className="feeder" />feeder</span><span><i className="canvas" />canvas</span><span className="sp">drag, or click then click</span></p>
+        {armed && (
+          <div className="eq-placing" role="status">
+            {symbol(armed, 16)}
+            <span>{byKey.get(itemKey(armed))?.label ?? 'Item'}</span>
+            {qtyStep}
+            <button type="button" className="icon-btn" title="Cancel (Esc)" onClick={() => { setArmedItem(null); onHint(''); }}>Esc</button>
+          </div>
+        )}
+        {tipCard}
+      </section>
+    );
+  }
 
   if (!open) {
     return (
