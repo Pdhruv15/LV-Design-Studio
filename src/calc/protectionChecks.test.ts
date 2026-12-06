@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { evaluateEarthing, phaseAdiabaticOf } from './earthing';
+import { evaluateEarthing, phaseAdiabaticOf, sensitivityMarginOf } from './earthing';
+import { parseProject } from '../headless/project';
 import { cableImpedance, evaluateFeeder, impedanceToBoard } from './electrical';
 import { phaseNeutralFault } from './phaseNeutral';
 import { minFaultAtBoardKa, minImpedanceToBoard } from './minFault';
 import { incomerBreakerCheck } from './incomerBreaker';
 import { runCalculations } from './runs';
 import { buildSection, scopeOf } from '../docs/studyReport';
-import type { Feeder, Project } from '../types';
+import { newProject, type Feeder, type Project } from '../types';
 
 function feeder(over: Partial<Feeder>): Feeder {
   return { id: 'F', boardId: 'MDB', name: 'F', loadKw: 5, demandFactor: 1, powerFactor: 0.9, lengthM: 20, cableCsaMm2: 10, cores: 4, breakerRatingA: 40, breakerIcuKa: 36, breakerType: 'MCCB', ...over };
@@ -172,5 +173,15 @@ describe('item 10: incomer breaker settings', () => {
     expect(c.icm!.status).toBe('bad');
     expect(c.pickup!.status).toBe('bad');
     expect(c.status).toBe('bad');
+  });
+});
+
+describe('item 11: the margin of new projects', () => {
+  it('a new project starts at 1.2; a project saved without it opens with no margin', () => {
+    expect(newProject('x').sensitivityMargin).toBe(1.2);
+    const { sensitivityMargin: _m, ...old } = newProject('old');
+    const opened = parseProject(JSON.stringify(old), 'old.lvds');
+    expect(opened.sensitivityMargin).toBeUndefined();
+    expect(sensitivityMarginOf(opened)).toBe(1);
   });
 });
