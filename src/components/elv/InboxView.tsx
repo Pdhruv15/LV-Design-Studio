@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import type { ExchangePackage, PackageKind } from '../../exchange/contracts';
 import { decide, exchangeOf, readPackage, reviewPackage, type ChangeKind } from '../../exchange/inbox';
+import { ifcRoomsPackage, missingIfcLevels, readIfcModel } from '../../exchange/ifcRead';
 import type { Project } from '../../types';
 import { sha256Hex } from '../../util/sha256';
 import { Page } from '../ui';
@@ -51,12 +52,16 @@ export default function InboxView({ project, pending, me, onOpen, onDecided, onP
   };
   const open = async (f: File) => {
     try {
-      const r = readPackage(JSON.parse(await f.text()), sha256Hex);
+      const text = await f.text();
+      const ifc = /\.ifc$/i.test(f.name) ? readIfcModel(text) : undefined;
+      const r = readPackage(ifc ? ifcRoomsPackage(ifc, { file: f.name, sha256: sha256Hex }) : JSON.parse(text), sha256Hex);
       if (!r.ok) { onStatus(`${f.name} is not a valid package: ${r.errors.slice(0, 5).map((e) => `${e.row !== undefined ? `row ${e.row} ` : ''}${e.field ? `${e.field}: ` : ''}${e.message}`).join('; ')}`); return; }
       if (pending.some((p) => p.hash === r.hash)) { onStatus(`${f.name} is already in the inbox.`); return; }
       onOpen({ pkg: r.pkg, hash: r.hash });
       choose(pending.length);
-      onStatus(`${f.name} added to the inbox${r.warnings.length ? ` · ${r.warnings.length} warning${r.warnings.length === 1 ? '' : 's'}` : ''}.`);
+      const missing = ifc ? missingIfcLevels(project, ifc).length : 0;
+      const warned = r.warnings.length + (ifc?.warnings.length ?? 0);
+      onStatus(`${f.name} added to the inbox${warned ? ` · ${warned} warning${warned === 1 ? '' : 's'}` : ''}${missing ? ` · ${missing} level${missing === 1 ? '' : 's'} not in the project yet (add them in Building)` : ''}.`);
     } catch (e) { onStatus(`${f.name} could not be read: ${e instanceof Error ? e.message : String(e)}`); }
   };
 
@@ -64,7 +69,7 @@ export default function InboxView({ project, pending, me, onOpen, onDecided, onP
     <Page title="Inbox" intro="Packages from other programs. Nothing changes the project until you accept it."
       actions={<>
         <button className="chip" onClick={() => fileRef.current?.click()}>Open package file…</button>
-        <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void open(f); }} />
+        <input ref={fileRef} type="file" accept=".json,application/json,.ifc" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void open(f); }} />
       </>}>
       <div className="tool-panel">
         {placeNext && (

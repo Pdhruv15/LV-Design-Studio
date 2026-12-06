@@ -33,6 +33,18 @@ beforeEach(() => {
 });
 
 describe('exchange tools', () => {
+  it('an IFC model: add its levels, then its rooms review with nothing missing', async () => {
+    fs.writeFileSync(path.join(folder, 'Villa.json'), JSON.stringify({ ...villa, building: undefined }, null, 2));
+    fs.copyFileSync(path.resolve(__dirname, '../../tests/fixtures/exchange/villa-rooms.ifc'), path.join(folder, 'Villa-ARC.ifc'));
+    const check = await run('exchange_check', { file: 'Villa-ARC.ifc' });
+    expect(check).toMatchObject({ ok: true, kind: 'rooms', items: 3, source: { app: 'ifc', file: 'Villa-ARC.ifc' } });
+    const levels = await run('exchange_add_ifc_levels', { project: 'Villa', file: 'Villa-ARC.ifc', mode: 'apply' });
+    expect(levels.summary).toMatch(/3 levels to add/);
+    expect(project().building?.buildings[0].levels.map((l) => [l.name, l.heightM])).toEqual([['Ground', 4], ['First', 3.5], ['Roof', 3.5]]);
+    const review = await run('exchange_review', { project: 'Villa', file: 'Villa-ARC.ifc' });
+    expect(review.problems).toBeUndefined();
+    expect(review.counts.added).toBe(3);
+  });
   it('a package for a building the project does not have: add the building and level, then it reviews', async () => {
     fs.writeFileSync(path.join(folder, 'Villa.json'), JSON.stringify({ ...villa, building: undefined }, null, 2));
     const before = await run('exchange_review', { project: 'Villa', file: 'rooms.json' });
