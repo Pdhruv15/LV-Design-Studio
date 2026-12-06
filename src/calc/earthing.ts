@@ -78,6 +78,10 @@ export function disconnectionBasis(f: Feeder, project?: Pick<Project, 'voltageV'
   return { requiredS, purpose, supported, basis: `Final circuit ${label}, ${f.breakerRatingA} A ${f.breakerRatingA <= limit ? '≤' : '>'} ${limit} A: ${requiredS} s (${where})${supported ? '' : ' — outside the supported 230 V band, not verified'}` };
 }
 
+/** The project's sensitivity margin on the earth fault trip check: If ≥ margin × Ia. Blank, or below 1: 1 (no margin). */
+export const sensitivityMarginOf = (project: Pick<Project, 'sensitivityMargin'>): number =>
+  project.sensitivityMargin !== undefined && project.sensitivityMargin > 1 ? project.sensitivityMargin : 1;
+
 export function requiredDisconnectionS(f: Feeder, project?: Pick<Project, 'voltageV' | 'strictFinalDisconnection'> & Partial<Pick<Project, 'boards'>>): number {
   return disconnectionBasis(f, project).requiredS;
 }
@@ -211,7 +215,9 @@ export interface EarthingResult {
   faultA: number; // minimum earth fault current at the far end
   tripA: number; // current for instantaneous tripping (Ia): the breaker's magnetic trip, or 5 × IΔn with an RCD
   rcdMa?: number; // earth leakage protection on the circuit (its own, or the DB's ELCB group)
-  maxZsOhm: number; // largest Zs that still gives instantaneous tripping
+  maxZsOhm: number; // largest Zs that still gives instantaneous tripping (with the sensitivity margin)
+  /** Sensitivity margin on the trip check (If ≥ margin × Ia); absent when there is none. */
+  margin?: number;
   requiredS: number; // required disconnection time
   /** How requiredS was decided: circuit purpose, rating threshold, supply basis, any project override. */
   requiredBasis: string;
@@ -297,7 +303,8 @@ export function evaluateEarthing(project: Project, f: Feeder, standby?: ReturnTy
   const db = disconnectionBasis(f, project);
   const requiredS = db.requiredS;
 
-  const instantaneous = faultA >= tripA;
+  const margin = sensitivityMarginOf(project);
+  const instantaneous = faultA >= margin * tripA;
   // Instantaneous (< 0.1 s) meets every TN time; otherwise the time limit only counts on the supported basis.
   // A current at or below the device rating can never trip it (complete loop): too slow, whatever the source.
   const belowRating = !sourceMissing && Number.isFinite(faultA) && faultA <= f.breakerRatingA;
@@ -338,7 +345,8 @@ export function evaluateEarthing(project: Project, f: Feeder, standby?: ReturnTy
     faultA,
     tripA,
     ...(rcdMa ? { rcdMa } : {}),
-    maxZsOhm: (C_MIN * u0) / tripA,
+    maxZsOhm: (C_MIN * u0) / (margin * tripA),
+    ...(margin !== 1 ? { margin } : {}),
     requiredS,
     requiredBasis: db.basis,
     basisSupported: db.supported,
@@ -366,7 +374,7 @@ export function disconnectionLabel(r: EarthingResult): string {
   if (r.disconnection === 'ok') return '< 0.1 s';
   if (r.belowRating) return `Will not disconnect — If ${fmtFixed(r.faultA, 1)} A is not above the ${r.feeder.breakerRatingA} A device rating`;
   if (r.disconnection === 'bad') return 'Too slow';
-  if (r.subTransientOnly && r.faultA >= r.tripA) return r.standbySet ? 'Not verified — standby set X′d assumed, type X′d' : 'Not verified — generator X′d assumed, type X′d or the minimum fault level';
+  if (r.subTransientOnly && r.faultA >= (r.margin ?? 1) * r.tripA) return r.standbySet ? 'Not verified — standby set X′d assumed, type X′d' : 'Not verified — generator X′d assumed, type X′d or the minimum fault level';
   return r.basisSupported ? `Thermal — check curve for ${r.requiredS} s` : 'Required time not determined for this supply';
 }
 /** Ze, Zs and If as text: an incomplete loop shows Ze unknown, Zs as a minimum and If as a maximum. */

@@ -39,7 +39,7 @@ export function islandSample(scenario: IslandScenario): Project {
   let p: Project = {
     ...rest, id: 'sample-island-lv', createdAt: SAMPLE_DATE, updatedAt: SAMPLE_DATE,
     name: `Sample Project – Island LV Network (Diesel Generation)${scenario === 'B' ? ' – scenario B' : ''}`,
-    voltageV: 400, frequencyHz: 50, cableDataByType: true,
+    voltageV: 400, frequencyHz: 50, cableDataByType: true, sensitivityMargin: 1.2, // the hand calculation's 1.2 × pickup
     notes: ISLAND_NOTE,
     info: { mdDemandFactor: 1 }, // the sample has no diversity except MP-01 (0.9, on the board)
     gridSources: [{ id: 'grid-11kv', name: '11 kV bus – G1 + W0 + TU1 equivalent', kv: 11, faultKa: GRID_KA[scenario], ...(GRID_KA_MIN[scenario] ? { faultKaMin: GRID_KA_MIN[scenario] } : {}), xr: GRID_XR }],

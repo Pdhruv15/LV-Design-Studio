@@ -169,7 +169,7 @@ Q1 is the T1 incomer: a board device with no breaking-capacity or trip fields in
 | Q1 trip current used by the app's check (A): 5 x IΔn when the circuit has an RCD | 4800.00 | – | – | not supported |
 | Q1 minimum fault protected (kA): app = phase-CPC at the far end of the cable | 7.210 | – | – | not supported |
 | Q1 sensitivity ratio: app = If / trip current used | 1.50 | – | – | not supported |
-| Q1 sensitivity (app trip check) | OK | – | – | not supported |
+| Q1 sensitivity (app trip check, If >= 1.2 x Ia) | OK | – | – | not supported |
 | Q2 duty Ik'' (kA) | 11.908 | 11.614 | -2.5 | differs |
 | Q2 duty ip (kA) | 28.769 | 28.087 | -2.4 | differs |
 | Q2 breaking | OK | OK | – | OK |
@@ -179,7 +179,7 @@ Q1 is the T1 incomer: a board device with no breaking-capacity or trip fields in
 | Q2 trip current used by the app's check (A): 5 x IΔn when the circuit has an RCD | 2500.00 | 2500.00 | 0.0 | not comparable |
 | Q2 minimum fault protected (kA): app = phase-CPC at the far end of the cable | 6.482 | 7.304 | 12.7 | not comparable |
 | Q2 sensitivity ratio: app = If / trip current used | 2.59 | 2.92 | 12.7 | not comparable |
-| Q2 sensitivity (app trip check) | OK | OK | – | OK |
+| Q2 sensitivity (app trip check, If >= 1.2 x Ia) | OK | OK | – | OK |
 | Q3 duty Ik'' (kA) | 10.208 | 9.993 | -2.1 | differs |
 | Q3 duty ip (kA) | 21.972 | 21.573 | -1.8 | differs |
 | Q3 breaking | OK | OK | – | OK |
@@ -189,7 +189,7 @@ Q1 is the T1 incomer: a board device with no breaking-capacity or trip fields in
 | Q3 trip current used by the app's check (A): 5 x IΔn when the circuit has an RCD | 2000.00 | 2000.00 | 0.0 | not comparable |
 | Q3 minimum fault protected (kA): app = phase-CPC at the far end of the cable | 6.157 | 6.413 | 4.2 | not comparable |
 | Q3 sensitivity ratio: app = If / trip current used | 3.08 | 3.21 | 4.2 | not comparable |
-| Q3 sensitivity (app trip check) | OK | OK | – | OK |
+| Q3 sensitivity (app trip check, If >= 1.2 x Ia) | OK | OK | – | OK |
 | Q4A duty Ik'' (kA) | 9.513 | 9.328 | -1.9 | differs |
 | Q4A duty ip (kA) | 19.206 | 18.902 | -1.6 | differs |
 | Q4A breaking | OK | OK | – | OK |
@@ -199,7 +199,7 @@ Q1 is the T1 incomer: a board device with no breaking-capacity or trip fields in
 | Q4A trip current used by the app's check (A): 5 x IΔn when the circuit has an RCD | 500.00 | 500.00 | 0.0 | not comparable |
 | Q4A minimum fault protected (kA): app = phase-CPC at the far end of the cable | 3.686 | 2.227 | -39.6 | not comparable |
 | Q4A sensitivity ratio: app = If / trip current used | 7.37 | 4.45 | -39.6 | not comparable |
-| Q4A sensitivity (app trip check) | OK | OK | – | OK |
+| Q4A sensitivity (app trip check, If >= 1.2 x Ia) | OK | OK | – | OK |
 | Q4B duty Ik'' (kA) | 9.513 | 9.328 | -1.9 | differs |
 | Q4B duty ip (kA) | 19.206 | 18.902 | -1.6 | differs |
 | Q4B breaking | OK | OK | – | OK |
@@ -209,7 +209,7 @@ Q1 is the T1 incomer: a board device with no breaking-capacity or trip fields in
 | Q4B trip current used by the app's check (A): 5 x IΔn when the circuit has an RCD | 320.00 | 320.00 | 0.0 | not comparable |
 | Q4B minimum fault protected (kA): app = phase-CPC at the far end of the cable | 4.707 | 3.247 | -31.0 | not comparable |
 | Q4B sensitivity ratio: app = If / trip current used | 14.71 | 10.15 | -31.0 | not comparable |
-| Q4B sensitivity (app trip check) | OK | OK | – | OK |
+| Q4B sensitivity (app trip check, If >= 1.2 x Ia) | OK | OK | – | OK |
 | Q4C duty Ik'' (kA) | 9.513 | 9.328 | -1.9 | differs |
 | Q4C duty ip (kA) | 19.206 | 18.902 | -1.6 | differs |
 | Q4C breaking | OK | OK | – | OK |
@@ -219,7 +219,7 @@ Q1 is the T1 incomer: a board device with no breaking-capacity or trip fields in
 | Q4C trip current used by the app's check (A): 5 x IΔn when the circuit has an RCD | 400.00 | 400.00 | 0.0 | not comparable |
 | Q4C minimum fault protected (kA): app = phase-CPC at the far end of the cable | 5.355 | 4.213 | -21.3 | not comparable |
 | Q4C sensitivity ratio: app = If / trip current used | 13.39 | 10.53 | -21.3 | not comparable |
-| Q4C sensitivity (app trip check) | OK | OK | – | OK |
+| Q4C sensitivity (app trip check, If >= 1.2 x Ia) | OK | OK | – | OK |
 | Q4D duty Ik'' (kA) | 9.513 | 9.328 | -1.9 | differs |
 | Q4D duty ip (kA) | 19.206 | 18.902 | -1.6 | differs |
 | Q4D breaking | OK | OK | – | OK |
@@ -229,7 +229,7 @@ Q1 is the T1 incomer: a board device with no breaking-capacity or trip fields in
 | Q4D trip current used by the app's check (A): 5 x IΔn when the circuit has an RCD | 500.00 | 500.00 | 0.0 | not comparable |
 | Q4D minimum fault protected (kA): app = phase-CPC at the far end of the cable | 2.844 | 1.602 | -43.6 | not comparable |
 | Q4D sensitivity ratio: app = If / trip current used | 5.69 | 3.20 | -43.6 | not comparable |
-| Q4D sensitivity (app trip check) | OK | OK | – | OK |
+| Q4D sensitivity (app trip check, If >= 1.2 x Ia) | OK | OK | – | OK |
 | Q5 duty Ik'' (kA) | 5.242 | 5.205 | -0.7 | differs |
 | Q5 duty ip (kA) | 7.649 | 7.603 | -0.6 | differs |
 | Q5 breaking | OK | OK | – | OK |
@@ -239,7 +239,7 @@ Q1 is the T1 incomer: a board device with no breaking-capacity or trip fields in
 | Q5 trip current used by the app's check (A): 5 x IΔn when the circuit has an RCD | 100.00 | 0.15 | -99.8 | not comparable |
 | Q5 minimum fault protected (kA): app = phase-CPC at the far end of the cable | 0.384 | 0.394 | 2.6 | not comparable |
 | Q5 sensitivity ratio: app = If / trip current used | 3.84 | 2624.75 | 68281.4 | not comparable |
-| Q5 sensitivity (app trip check) | OK | OK | – | OK |
+| Q5 sensitivity (app trip check, If >= 1.2 x Ia) | OK | OK | – | OK |
 
 ### e. 7.4 Cable adiabatic check
 

@@ -95,3 +95,28 @@ describe('protection checks in the study report', () => {
     expect(t.rows[0][5]).toBe(0.01);
   });
 });
+
+describe('item 11: sensitivity margin on the trip check', () => {
+  // A circuit whose fault current lies between Ia and 1.2 × Ia.
+  const base = feeder({ boardId: 'SUB', breakerType: 'C', breakerRatingA: 32, cableCsaMm2: 4, lengthM: 1 });
+  const inc = feeder({ id: 'INC', feedsBoardId: 'SUB', cableCsaMm2: 16, breakerRatingA: 63 });
+  const at = (len: number, margin?: number) => {
+    const f = { ...base, lengthM: len }, p = project([inc, f], margin === undefined ? {} : { sensitivityMargin: margin });
+    return evaluateEarthing(p, f);
+  };
+  it('blank keeps today\'s check: If ≥ Ia', () => {
+    const r = at(60);
+    expect(r.margin).toBeUndefined();
+    expect(r.maxZsOhm).toBeCloseTo((0.95 * 400 / Math.sqrt(3)) / r.tripA, 9);
+  });
+  it('1.2 needs If ≥ 1.2 × Ia and lowers max Zs by 1.2', () => {
+    // Find a length where Ia ≤ If < 1.2 Ia.
+    let len = 1;
+    while (len < 400 && !(at(len).faultA >= at(len).tripA && at(len).faultA < 1.2 * at(len).tripA)) len += 1;
+    const plain = at(len), withMargin = at(len, 1.2);
+    expect(plain.disconnection).toBe('ok');
+    expect(withMargin.margin).toBe(1.2);
+    expect(withMargin.disconnection).not.toBe('ok');
+    expect(withMargin.maxZsOhm).toBeCloseTo(plain.maxZsOhm / 1.2, 9);
+  });
+});

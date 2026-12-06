@@ -236,7 +236,7 @@ function comparison(): string {
       { item: `${d.q} trip current used by the app's check (A): 5 x IΔn when the circuit has an RCD`, expected: pickup, app: earth ? earth.tripA : null, dec: 2, nc: true },
       { item: `${d.q} minimum fault protected (kA): app = phase-CPC at the far end of the cable`, expected: e.Ik_min_protected_kA, app: earth ? earth.faultA / 1000 : null, dec: 3, nc: true },
       { item: `${d.q} sensitivity ratio: app = If / trip current used`, expected: e.sensitivity_ratio, app: earth ? earth.faultA / earth.tripA : null, dec: 2, nc: true },
-      { item: `${d.q} sensitivity (app trip check)`, expected: e.sensitivity, app: earth ? status(earth.disconnection) : null, dec: 0 }
+      { item: `${d.q} sensitivity (app trip check, If >= 1.2 x Ia)`, expected: e.sensitivity, app: earth ? status(earth.disconnection) : null, dec: 0 }
     );
   }
   out.push(table('d. 7.3 Devices Q1 to Q5', 'Q1 is the T1 incomer: a board device with no breaking-capacity or trip fields in the app. Duty at the board where the device is installed.', dRows));

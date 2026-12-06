@@ -282,6 +282,7 @@
     }
   ],
   "updatedAt": "2026-11-23T00:00:00.000Z",
+  "sensitivityMargin": 1.2,
   "notes": "Anonymised demonstration data. Equipment, lengths and loads are illustrative. Revision S01, 400 V, 50 Hz, TN-S. The generator set G1, busduct W0, step-up transformer TU1 and 11 kV cable C1 are not modelled: the 11 kV bus is a grid source with the fault level of that chain (G1 + W0 + TU1 equivalent).",
   "gridSources": [
     {
