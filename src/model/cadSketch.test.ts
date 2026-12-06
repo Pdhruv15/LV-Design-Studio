@@ -77,6 +77,15 @@ describe('drawing in the CAD view', () => {
     expect(shapesOut([xline, ray], 0.001).map((s) => s.kind)).toEqual(['xline', 'ray']);
   });
 
+  it('a linked device tag is written to DXF / DWG as the plain text it shows, without its link', () => {
+    const linked = { id: 'D', kind: 'text' as const, layer: 'LV-ANNO', pts: [[1, 2]] as [number, number][], text: 'DB-1/Y1', h: 250, just: 'ML' as const, dtag: { key: 'lv:P1', show: 'circuit' as const } };
+    const plain = { ...linked };
+    delete (plain as { dtag?: unknown }).dtag;
+    expect(JSON.stringify(shapesOut([linked], 0.001))).toBe(JSON.stringify(shapesOut([plain], 0.001)));
+    expect(JSON.stringify(shapesOut([linked], 0.001))).not.toContain('dtag');
+    expect(shapesOut([linked], 0.001)[0]).toMatchObject({ kind: 'text', text: 'DB-1/Y1' });
+  });
+
   it('writes every kind of dimension\'s text centred on the middle of its baseline, where it is drawn', () => {
     const look = { arrow: 'closed' as const, size: 90, off: 20, ext: 50, unit: 'mm' as const, decimals: 0 };
     const dims: SketchItem[] = [
