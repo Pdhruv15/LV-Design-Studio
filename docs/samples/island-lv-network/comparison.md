@@ -243,31 +243,38 @@ Q1 is the T1 incomer: a board device with no breaking-capacity or trip fields in
 
 ### e. 7.4 Cable adiabatic check
 
-The app checks the protective conductor against the minimum earth fault current, not the phase conductor against the maximum fault and the device let-through.
+Phase conductor: `phaseAdiabaticOf` (in `evaluateEarthing`), Ik″ max at the cable origin (`breakerFaultKA`) with the device clearing time typed on each breaker (0.01 s), then k2S2 against the let-through I2t typed on Q5 (25000 A2s). The protective conductor is checked as before against the minimum earth fault current, now at the typed clearing time when the device trips instantaneously.
 
 | Item | Expected | App | Diff % | Result |
 |---|---:|---:|---:|---|
-| C2 S min, phase conductor (mm2), I'k at origin x sqrt(0.01) / 143 | 8.33 | – | – | not supported |
-| C2 k2S2 against let-through I2t | 1177900000 | – | – | not supported |
-| C3 S min, phase conductor (mm2), I'k at origin x sqrt(0.01) / 143 | 7.14 | – | – | not supported |
-| C3 k2S2 against let-through I2t | 460100000 | – | – | not supported |
-| C4A S min, phase conductor (mm2), I'k at origin x sqrt(0.01) / 143 | 6.65 | – | – | not supported |
-| C4A k2S2 against let-through I2t | 2044900 | – | – | not supported |
-| C4B S min, phase conductor (mm2), I'k at origin x sqrt(0.01) / 143 | 6.65 | – | – | not supported |
-| C4B k2S2 against let-through I2t | 2044900 | – | – | not supported |
-| C4C S min, phase conductor (mm2), I'k at origin x sqrt(0.01) / 143 | 6.65 | – | – | not supported |
-| C4C k2S2 against let-through I2t | 2044900 | – | – | not supported |
-| C4D S min, phase conductor (mm2), I'k at origin x sqrt(0.01) / 143 | 6.65 | – | – | not supported |
-| C4D k2S2 against let-through I2t | 2044900 | – | – | not supported |
-| C5 S min, phase conductor (mm2), I'k at origin x sqrt(0.01) / 143 | 3.67 | – | – | not supported |
-| C5 k2S2 against let-through I2t | 127810 | – | – | not supported |
-| C2 nearest app figure: CPC S required (mm2), t 0.1 s, CPC 120 mm2, OK | 8.33 | 16.15 | 94.0 | not comparable |
-| C3 nearest app figure: CPC S required (mm2), t 0.1 s, CPC 95 mm2, OK | 7.14 | 14.18 | 98.7 | not comparable |
-| C4A nearest app figure: CPC S required (mm2), t 0.1 s, CPC 10 mm2, OK | 6.65 | 4.92 | -26.0 | not comparable |
-| C4B nearest app figure: CPC S required (mm2), t 0.1 s, CPC 10 mm2, OK | 6.65 | 7.18 | 7.9 | not comparable |
-| C4C nearest app figure: CPC S required (mm2), t 0.1 s, CPC 10 mm2, OK | 6.65 | 9.32 | 40.0 | not comparable |
-| C4D nearest app figure: CPC S required (mm2), t 0.1 s, CPC 10 mm2, OK | 6.65 | 3.54 | -46.7 | not comparable |
-| C5 nearest app figure: CPC S required (mm2), t 0.1 s, CPC 2.5 mm2, OK | 3.67 | 0.87 | -76.2 | not comparable |
+| C2 S min, phase conductor (mm2), I'k at origin x sqrt(0.01) / 143 | 8.33 | 8.12 | -2.5 | differs |
+| C2 k2S2 against let-through I2t | 1177900000 | 1177862400 | 0.0 | OK |
+| C2 phase conductor result | OK | OK | – | OK |
+| C3 S min, phase conductor (mm2), I'k at origin x sqrt(0.01) / 143 | 7.14 | 6.99 | -2.1 | differs |
+| C3 k2S2 against let-through I2t | 460100000 | 460102500 | 0.0 | OK |
+| C3 phase conductor result | OK | OK | – | OK |
+| C4A S min, phase conductor (mm2), I'k at origin x sqrt(0.01) / 143 | 6.65 | 6.52 | -1.9 | differs |
+| C4A k2S2 against let-through I2t | 2044900 | 2044900 | 0.0 | OK |
+| C4A phase conductor result | OK | OK | – | OK |
+| C4B S min, phase conductor (mm2), I'k at origin x sqrt(0.01) / 143 | 6.65 | 6.52 | -1.9 | differs |
+| C4B k2S2 against let-through I2t | 2044900 | 2044900 | 0.0 | OK |
+| C4B phase conductor result | OK | OK | – | OK |
+| C4C S min, phase conductor (mm2), I'k at origin x sqrt(0.01) / 143 | 6.65 | 6.52 | -1.9 | differs |
+| C4C k2S2 against let-through I2t | 2044900 | 2044900 | 0.0 | OK |
+| C4C phase conductor result | OK | OK | – | OK |
+| C4D S min, phase conductor (mm2), I'k at origin x sqrt(0.01) / 143 | 6.65 | 6.52 | -1.9 | differs |
+| C4D k2S2 against let-through I2t | 2044900 | 2044900 | 0.0 | OK |
+| C4D phase conductor result | OK | OK | – | OK |
+| C5 S min, phase conductor (mm2), I'k at origin x sqrt(0.01) / 143 | 3.67 | 3.64 | -0.7 | differs |
+| C5 k2S2 against let-through I2t | 127810 | 127806 | 0.0 | OK |
+| C5 phase conductor result | OK (let-through I²t) | OK (let-through I²t) | – | OK |
+| C2 nearest app figure: CPC S required (mm2), t 0.01 s, CPC 120 mm2, OK | 8.33 | 5.11 | -38.7 | not comparable |
+| C3 nearest app figure: CPC S required (mm2), t 0.01 s, CPC 95 mm2, OK | 7.14 | 4.48 | -37.2 | not comparable |
+| C4A nearest app figure: CPC S required (mm2), t 0.01 s, CPC 10 mm2, OK | 6.65 | 1.56 | -76.6 | not comparable |
+| C4B nearest app figure: CPC S required (mm2), t 0.01 s, CPC 10 mm2, OK | 6.65 | 2.27 | -65.9 | not comparable |
+| C4C nearest app figure: CPC S required (mm2), t 0.01 s, CPC 10 mm2, OK | 6.65 | 2.95 | -55.7 | not comparable |
+| C4D nearest app figure: CPC S required (mm2), t 0.01 s, CPC 10 mm2, OK | 6.65 | 1.12 | -83.2 | not comparable |
+| C5 nearest app figure: CPC S required (mm2), t 0.01 s, CPC 2.5 mm2, OK | 3.67 | 0.28 | -92.5 | not comparable |
 
 ### f. 7.5 Loads
 

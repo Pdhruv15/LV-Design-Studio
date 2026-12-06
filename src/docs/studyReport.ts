@@ -314,12 +314,14 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
     const earthRow = (e: EarthingResult): Cell[] => [tag(e.feeder), e.feeder.boardId, `${e.feeder.breakerRatingA} A ${breakerTypeOf(e.feeder)}`, e.cpcMm2, e.sourceMissing ? loopFigures(e).zs : fig.ohm(e.zsOhm), fig.ohm(e.maxZsOhm), e.sourceMissing ? (Number.isFinite(e.faultA) ? `≤ ${fig.current(e.faultA)}` : '—') : fig.current(e.faultA), fig.current(e.tripA), `${e.requiredS}${e.requiredBasis.startsWith('Project rule') ? ' (project rule)' : ''}${e.basisSupported ? '' : ' (not verified)'}`,
           { v: disconnectionLabel(e), s: e.disconnection }, cpcMin(e), S(e.status)];
     const standbyEs = evaluateStandbyEarthingAll(p).filter((e) => want.has(e.feeder.id));
+    const phaseEs = es.filter((e) => e.phaseAdiabatic);
     return {
       key, title: info.title, statuses,
       criteria: [['Protective conductor', commonK === undefined ? 'Adiabatic, k by cable family' : `Adiabatic, k = ${commonK}`]],
       method: [
         'TN-S system. Earth fault loop impedance Zs = Ze (at the supply board) + (R phase + R cpc) of the circuit, at operating temperature; minimum fault current with c = 0.95.',
         `Protective conductor (adiabatic): S ≥ I·√t ÷ ${commonK ?? 'k (from the cable family)'}, t = 0.1 s when tripping instantaneously (not the device let-through energy), with I the current through the conductor checked. Parallel runs: each CPC carries an equal share of the end-of-circuit fault (identical runs bonded at both ends); a result that passes only on that assumption is marked "assumed sharing" (warning) because a fault within one run or unequal runs are not covered. The total fault current sets the disconnection check.`,
+        ...(phaseEs.length ? ['Where the device clearing time is given, it replaces the 0.1 s in the protective conductor check. Phase conductor (IEC 60364-4-43 434.5.2), where the device clearing time or let-through I²t is given: S ≥ Ik″ max at the cable origin × √t ÷ k with t the clearing time; when that fails or no time is given, k²S² ≥ the let-through I²t. One run carries the whole fault current.'] : []),
         `Disconnection per IEC 60364-4-41 Table 41.1 (TN, U0 in the 230 V band): 0.4 s for final circuits up to 63 A with socket-outlets and up to 32 A supplying fixed equipment only; 5 s for distribution circuits and other final circuits. Circuits whose purpose is not set are treated as socket-outlet circuits.${data.project.strictFinalDisconnection ? ' Project rule (stricter than the standard): every final circuit up to 63 A in 0.4 s.' : ''} Instantaneous tripping when If ≥ Ia; below that, a 5 s circuit needs the breaker's time-current curve checked. Protective conductor checked by the adiabatic equation${commonK === undefined ? '' : ` (k = ${commonK})`}.`
       ],
       summary: [{ label: 'Circuits checked', value: tally(statuses), status: worst(statuses) },
@@ -332,6 +334,10 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
       ...(standbyEs.length ? [{
         title: 'Standby generator alone — minimum fault current (supply off; transient reactance X′d, 25 % when not typed)', headers: ['Circuit', 'Board', 'Breaker', 'CPC (mm²)', 'Zs (Ω)', 'Max Zs (Ω)', 'If (A)', 'Ia (A)', 'Required (s)', 'Disconnection', 'CPC min, each (mm²)', 'Result'],
         rows: standbyEs.map(earthRow)
+      }] : []),
+      ...(phaseEs.length ? [{
+        title: 'Phase conductor adiabatic check', headers: ['Circuit', 'Board', 'Breaker', 'Cable', 'Ik″ max (kA)', 'Clearing time (s)', 'S min (mm²)', 'k²S² (A²s)', 'Let-through I²t (A²s)', 'Result'],
+        rows: phaseEs.map((e) => { const a = e.phaseAdiabatic!; return [tag(e.feeder), e.feeder.boardId, `${e.feeder.breakerRatingA} A ${breakerTypeOf(e.feeder)}`, cableSizeText(e.feeder), fig.fault(a.faultKa), a.clearingS ?? '—', a.minMm2 !== undefined ? fig.plain(a.minMm2, 2) : '—', fig.plain(a.k2s2, 0), a.i2t ?? '—', S(a.status)]; })
       }] : [])]
     };
   }

@@ -267,6 +267,11 @@ export interface Feeder {
   loadType?: LoadType; // drives the diagram icon; defaults to 'general' ('pv' when generation)
   breakerType?: BreakerType; // default: MCB type C up to 63 A, MCCB above
   breakerImMultiple?: number; // MCCB/ACB instantaneous setting as a multiple of In (default 10)
+  /** Device clearing time (s) at the maximum fault, from the device data: the time of the phase conductor adiabatic check, and of
+   * the CPC check when the device trips instantaneously (blank: no phase check, the CPC at 0.1 s). */
+  breakerClearingS?: number;
+  /** Let-through energy I²t (A²s) at the maximum fault, from the device data: the phase conductor passes when k²S² ≥ I²t. */
+  breakerI2tA2s?: number;
   cpcMm2?: number; // protective (earth) conductor size; default per IEC 60364-5-54 Table 54.2
   /** IEC 60364-5-52 reference installation method; blank = E (free air / on a tray). */
   installMethod?: import('./calc/cableTable').InstallMethod;

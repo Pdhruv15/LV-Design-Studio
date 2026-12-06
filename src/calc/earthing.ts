@@ -2,7 +2,7 @@ import { boardVoltageV } from './boardVoltage';
 import { boardOf, feedersOn, withNetwork } from './network';
 import { cpcOf, defaultCpcMm2, getCable, resolveCable } from './cableTable';
 import { feederFamily, kCpcOf } from './cableFamily';
-import { generatorMinSource, standbyMinSource, gridImpedanceMin, gridSourceOf, inlineTxImpedance, rOperatingOhmPerKm, referredZ, runsOf, sourceRatingHint, supplyImpedance, supplySourceLevel, transformerZ, zMagnitude, type Impedance, type Status } from './electrical';
+import { evaluateFeeder, generatorMinSource, standbyMinSource, gridImpedanceMin, gridSourceOf, inlineTxImpedance, rOperatingOhmPerKm, referredZ, runsOf, sourceRatingHint, supplyImpedance, supplySourceLevel, transformerZ, zMagnitude, type Impedance, type Status } from './electrical';
 import { elcbGroups, hasNoRcd, isScheduleCircuit, rcbosOf } from './loadSchedule';
 import { lvSupplied, supplyFaultKa, supplyIncomerFeeder, supplyXr, type Board, type BreakerType, type Feeder, type Project } from '../types';
 import { fmtFixed } from '../util/format';
@@ -244,7 +244,37 @@ export interface EarthingResult {
   standbySet?: string;
   /** If is at or below the device rating: it cannot trip. */
   belowRating?: boolean;
+  /** Phase conductor adiabatic check (IEC 60364-4-43 434.5.2), only when the device clearing time or let-through I²t is typed:
+   * I = Ik″ max at the cable origin, S ≥ I·√t ÷ k, else k²S² ≥ the let-through I²t. */
+  phaseAdiabatic?: PhaseAdiabatic;
   status: Status;
+}
+
+export interface PhaseAdiabatic {
+  faultKa: number; // Ik″ max at the breaker (cable origin)
+  clearingS?: number;
+  minMm2?: number; // I·√t ÷ k, per run (one run carries the whole fault: a fault within one run)
+  k2s2: number; // k²S² of one run, A²s
+  i2t?: number; // let-through I²t typed, A²s
+  /** Which test decided: 'area' S ≥ S min, 'i2t' k²S² ≥ I²t. */
+  by: 'area' | 'i2t';
+  status: Status;
+}
+
+/** Phase conductor adiabatic check at the maximum fault (IEC 60364-4-43 434.5.2): S ≥ Ik″ max · √t ÷ k with t the device
+ * clearing time; when that fails or no time is typed, k²S² ≥ the device's let-through I²t. Undefined when neither is typed.
+ * One run is checked against the whole current. 'warn' when the source fault level is assumed. */
+export function phaseAdiabaticOf(project: Project, f: Feeder): PhaseAdiabatic | undefined {
+  const t = f.breakerClearingS !== undefined && f.breakerClearingS > 0 ? f.breakerClearingS : undefined;
+  const i2t = f.breakerI2tA2s !== undefined && f.breakerI2tA2s > 0 ? f.breakerI2tA2s : undefined;
+  if (t === undefined && i2t === undefined) return undefined;
+  const r = evaluateFeeder(project, f), k = kCpcOf(feederFamily(project, f)), s = f.cableCsaMm2;
+  const minMm2 = t !== undefined ? (r.breakerFaultKA * 1000 * Math.sqrt(t)) / k : undefined;
+  const k2s2 = k * k * s * s;
+  const areaOk = minMm2 !== undefined && s >= minMm2, i2tOk = i2t !== undefined && k2s2 >= i2t;
+  const by = areaOk || i2t === undefined ? 'area' : 'i2t';
+  const status: Status = r.faultAssumed ? 'warn' : areaOk || i2tOk ? 'ok' : 'bad';
+  return { faultKa: r.breakerFaultKA, ...(t !== undefined ? { clearingS: t } : {}), ...(minMm2 !== undefined ? { minMm2 } : {}), k2s2, ...(i2t !== undefined ? { i2t } : {}), by, status };
 }
 
 export function evaluateEarthing(project: Project, f: Feeder, standby?: ReturnType<typeof standbyLoopPath>): EarthingResult {
@@ -278,7 +308,8 @@ export function evaluateEarthing(project: Project, f: Feeder, standby?: ReturnTy
   // Fault duration for the adiabatic check: 0.1 s when the breaker trips
   // instantaneously (conservative for MCCBs), otherwise the full required
   // disconnection time.
-  const t = instantaneous ? 0.1 : requiredS;
+  // A typed device clearing time replaces the 0.1 s when it trips instantaneously.
+  const t = instantaneous ? (f.breakerClearingS !== undefined && f.breakerClearingS > 0 ? f.breakerClearingS : 0.1) : requiredS;
   // Adiabatic check, S ≥ I × √t ÷ k, with I the current through the conductor checked. The loop above
   // models identical parallel runs, each with its own CPC, in parallel to a fault at the far end — so
   // each CPC carries 1 ÷ runs of the total there. Whether that holds for every fault (a fault inside one
@@ -296,7 +327,9 @@ export function evaluateEarthing(project: Project, f: Feeder, standby?: ReturnTy
     ? `${runs} parallel runs: each ${cpcMm2} mm² CPC carries ${fmtFixed(cpcCurrentA, 1)} A of the ${fmtFixed(faultA, 1)} A end-of-circuit fault (needs ${adiabaticMinMm2.toFixed(1)} mm² each, ${(adiabaticMinMm2 * runs).toFixed(1)} of ${cpcMm2 * runs} mm² together). Assumes identical runs and lengths bonded at both ends; ${adiabatic === 'ok' ? 'one CPC alone also carries the whole fault current, so a fault within one run is covered too' : `not verified for a fault within one run, unequal runs or a shared CPC (one CPC alone would need ${adiabaticWholeMm2.toFixed(1)} mm²)`}.`
     : undefined;
 
-  const status: Status = disconnection === 'bad' || adiabatic === 'bad' ? 'bad' : disconnection === 'warn' || adiabatic === 'warn' ? 'warn' : 'ok';
+  const phaseAdiabatic = standby ? undefined : phaseAdiabaticOf(project, f);
+  const parts = [disconnection, adiabatic, phaseAdiabatic?.status ?? 'ok'];
+  const status: Status = parts.includes('bad') ? 'bad' : parts.includes('warn') ? 'warn' : 'ok';
   return {
     feeder: f,
     cpcMm2,
@@ -322,6 +355,7 @@ export function evaluateEarthing(project: Project, f: Feeder, standby?: ReturnTy
     ...(subTransient ? { subTransientOnly: true } : {}),
     ...(standby ? { standbySet: standby.text } : {}),
     ...(belowRating ? { belowRating: true } : {}),
+    ...(phaseAdiabatic ? { phaseAdiabatic } : {}),
     status
   };
 }

@@ -95,6 +95,7 @@
       "breakerIcuKa": 36,
       "breakerType": "MCCB",
       "breakerImMultiple": 10,
+      "breakerClearingS": 0.01,
       "feedsBoardId": "DB-01",
       "cableType": "XLPE 1C",
       "uid": "sample-island-a-circuit-8"
@@ -113,6 +114,7 @@
       "breakerIcuKa": 25,
       "breakerType": "MCCB",
       "breakerImMultiple": 10,
+      "breakerClearingS": 0.01,
       "feedsBoardId": "MP-01",
       "uid": "sample-island-a-circuit-9"
     },
@@ -130,6 +132,7 @@
       "breakerIcuKa": 20,
       "breakerType": "MCCB",
       "breakerImMultiple": 10,
+      "breakerClearingS": 0.01,
       "feedsBoardId": "SDB-A",
       "uid": "sample-island-a-circuit-10"
     },
@@ -147,6 +150,7 @@
       "breakerIcuKa": 20,
       "breakerType": "MCCB",
       "breakerImMultiple": 10,
+      "breakerClearingS": 0.01,
       "feedsBoardId": "SDB-B",
       "uid": "sample-island-a-circuit-11"
     },
@@ -164,6 +168,7 @@
       "breakerIcuKa": 20,
       "breakerType": "MCCB",
       "breakerImMultiple": 10,
+      "breakerClearingS": 0.01,
       "feedsBoardId": "SDB-C",
       "uid": "sample-island-a-circuit-12"
     },
@@ -181,6 +186,7 @@
       "breakerIcuKa": 20,
       "breakerType": "MCCB",
       "breakerImMultiple": 10,
+      "breakerClearingS": 0.01,
       "feedsBoardId": "SDB-D",
       "uid": "sample-island-a-circuit-13"
     },
@@ -217,6 +223,8 @@
       "phase": "R",
       "way": 2,
       "breakerType": "B",
+      "breakerClearingS": 0.01,
+      "breakerI2tA2s": 25000,
       "rcdMa": 30,
       "circuitPurpose": "sockets",
       "uid": "sample-island-a-circuit-15"

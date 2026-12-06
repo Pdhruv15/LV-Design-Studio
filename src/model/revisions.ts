@@ -118,7 +118,7 @@ export const FEEDER_FIELDS: Fields<Feeder> = [
   ['name', 'Name'], ['room', 'Room'], ['points', 'Points'], ['loadItems', 'Load items'], ['loadKw', 'Load (kW)'], ['demandFactor', 'Demand factor'],
   ['powerFactor', 'PF'], ['breakerRatingA', 'Breaker (A)'], ['breakerType', 'Breaker type'], ['breakerIcuKa', 'Breaking capacity (kA)'],
   ['device', 'Device'], ['cableCsaMm2', 'Cable (mm²)'], ['cores', 'Cores'], ['cableType', 'Cable type'], ['cpcMm2', 'ECC (mm²)'], ['installMethod', 'Installation method'],
-  ['lengthM', 'Length (m)'], ['parallel', 'Parallel runs'], ['trayRoute', 'Tray route'], ['cadVerticalM', 'CAD vertical allowance (m)'], ['breakerImMultiple', 'Instantaneous (× In)'],
+  ['lengthM', 'Length (m)'], ['parallel', 'Parallel runs'], ['trayRoute', 'Tray route'], ['cadVerticalM', 'CAD vertical allowance (m)'], ['breakerImMultiple', 'Instantaneous (× In)'], ['breakerClearingS', 'Clearing time (s)'], ['breakerI2tA2s', 'Let-through I²t (A²s)'],
   ['rcdMa', 'RCD (mA)'], ['essential', 'Essential (generator)'], ['standbyUnit', 'Standby unit'], ['kvar', 'Capacitor (kvar)'], ['starter', 'Starter'],
   ['loadType', 'Load type'], ['phase', 'Phase'], ['way', 'Way'], ['kwhMeter', 'kWh meter'], ['feedsBoardId', 'Feeds'], ['inlineTx', 'In-line transformer'], ['remarks', 'Remarks'],
   ['boardId', 'On board'], ['generation', 'Generation (PV / generator)'], ['existing', 'Existing (already installed)'], ['componentId', 'Component'], ['componentValues', 'Component values'], ['fromRoom', 'Standby unit from'],

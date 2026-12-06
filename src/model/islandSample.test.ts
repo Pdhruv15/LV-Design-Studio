@@ -29,7 +29,7 @@ interface Expected {
   faults: Record<string, Fault>;
   phaseNeutral: Record<string, { Ik1_max_kA: number; Ik1_min_kA: number }>;
   devices: { duty_Ik_kA: number; duty_ip_kA: number; breaking: string; making: string; Ik_min_protected_kA: number; sensitivity_ratio: number; sensitivity: string }[];
-  adiabatic: { S_min_mm2: number; k2S2_A2s: number }[];
+  adiabatic: { S_min_mm2: number; k2S2_A2s: number; result: string }[];
   loads: { Ib_A: number; result: string; P_kW?: number }[];
 }
 const exp = JSON.parse(fs.readFileSync(path.join(DIR, 'sample_project.json'), 'utf-8')) as {
@@ -242,14 +242,16 @@ function comparison(): string {
   const eRows: Row[] = [];
   for (const [i, id] of CABLES.entries()) {
     const e = EA.adiabatic[i];
-    eRows.push({ item: `${id} S min, phase conductor (mm2), I'k at origin x sqrt(0.01) / 143`, expected: e.S_min_mm2, app: null, dec: 2 }, { item: `${id} k2S2 against let-through I2t`, expected: e.k2S2_A2s, app: null, dec: 0 });
+    const a = evaluateEarthing(pA, f(pA, id)).phaseAdiabatic!;
+    eRows.push({ item: `${id} S min, phase conductor (mm2), I'k at origin x sqrt(0.01) / 143`, expected: e.S_min_mm2, app: a.minMm2!, dec: 2 }, { item: `${id} k2S2 against let-through I2t`, expected: e.k2S2_A2s, app: a.k2s2, dec: 0 },
+      { item: `${id} phase conductor result`, expected: e.result, app: a.status === 'ok' ? (a.by === 'i2t' ? 'OK (let-through I²t)' : 'OK') : status(a.status), dec: 0 });
   }
   for (const [i, id] of CABLES.entries()) {
-    const e = EA.adiabatic[i], earth = evaluateEarthing(pA, f(pA, id));
-    const t = earth.faultA >= earth.tripA ? 0.1 : earth.requiredS;
+    const fe = f(pA, id), e = EA.adiabatic[i], earth = evaluateEarthing(pA, fe);
+    const t = earth.faultA >= earth.tripA ? fe.breakerClearingS ?? 0.1 : earth.requiredS;
     eRows.push({ item: `${id} nearest app figure: CPC S required (mm2), t ${t} s, CPC ${earth.cpcMm2} mm2, ${status(earth.adiabatic)}`, expected: e.S_min_mm2, app: earth.adiabaticWholeMm2, dec: 2, nc: true });
   }
-  out.push(table('e. 7.4 Cable adiabatic check', 'The app checks the protective conductor against the minimum earth fault current, not the phase conductor against the maximum fault and the device let-through.', eRows));
+  out.push(table('e. 7.4 Cable adiabatic check', 'Phase conductor: `phaseAdiabaticOf` (in `evaluateEarthing`), Ik\u2033 max at the cable origin (`breakerFaultKA`) with the device clearing time typed on each breaker (0.01 s), then k2S2 against the let-through I2t typed on Q5 (25000 A2s). The protective conductor is checked as before against the minimum earth fault current, now at the typed clearing time when the device trips instantaneously.', eRows));
 
   // f. 7.5 loads
   const fRows: Row[] = [];
