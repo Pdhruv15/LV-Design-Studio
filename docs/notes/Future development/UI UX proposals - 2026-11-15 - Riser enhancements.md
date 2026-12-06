@@ -56,6 +56,8 @@ The drops are above the table's because the busway R is taken at operating tempe
 
 **A3. Each floor uses its own height.** The riser takes each level's height from Building information, and "One height for all" stays as a choice. G+10: the top tap-off moves to 36.9 m, the length to 52.9 m, and the drop at the top tap-off to 0.72 % (today 0.70 %).
 
+**A3 built in v2.415** (`levelHeights` in `src/calc/busbar.ts`). Each tap-off's height is its level's elevation in Building information above the source board's level (0 when the source has none); a typed floor taken from a building uses its level. When a floor has no level or sits below the source, the riser takes one height for all (with a note when "From the levels" was chosen). The Busbar riser page has the Floor heights choice (From the levels · One height). G+10: the top tap-off at 36.9 m and the length 52.9 m, as above; the riser's drop at the top tap-off 0.85 % (0.72 % above was before the busway R × 1.2 of A1). With A1: Vd at L05 / L10 0.81 / 0.93 %, fault 21.81 / 20.11 kA (minimum 18.79 / 17.09 kA).
+
 **A4. The earth riser cables are checked**, following IEC 60364-5-54 for a protective conductor shared by several circuits:
 
 - The riser cable is checked against the most onerous panel above the LV room's floor. The LV room cable is checked against every panel on the riser.
