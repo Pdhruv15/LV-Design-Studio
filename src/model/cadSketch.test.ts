@@ -156,6 +156,15 @@ describe('drawing in the CAD view', () => {
     expect(out[2]).toMatchObject({ closed: true });
     expect(shapesOut([{ ...fr, frame: 'circle', mask: undefined }], 0.001).map((s) => s.kind)).toEqual(['text', 'circle']);
   });
+
+  it('writes a Mask (MASK) as a solid hatch on LV-MASK, with no outline and none of its own colour (v2.387)', () => {
+    const mk: SketchItem = { id: 'M1', kind: 'pline', layer: 'LV-ANNO', closed: true, mask: true, color: '#ff0000', pts: [[0, 0], [2000, 0], [2000, 1000], [0, 1000]] };
+    const out = shapesOut([mk], 0.001);
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ kind: 'hatch', layer: 'LV-MASK', solid: true, loops: [mk.pts] });
+    expect(out[0].color).toBeUndefined();
+    expect(shapesOut([{ ...mk, mask: undefined }], 0.001)[0]).toMatchObject({ kind: 'pline', layer: 'LV-ANNO', closed: true });
+  });
 });
 
 describe('cable tray runs', () => {

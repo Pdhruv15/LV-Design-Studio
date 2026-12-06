@@ -799,6 +799,8 @@ export function shapesOut(items: SketchItem[], metresPerUnit: number, defs: CadB
       return [...mleaderSegments(it).map(([a, b]): ShapeOut => ({ layer: it.layer, kind: 'line', pts: [a, b] })),
         ...(n ? [{ layer: it.layer, kind: 'mtext' as const, pts: n.pts, text: toDxfMtext(n.note ?? []), h: n.h, rot: 0, just: n.just ?? 'ML', w: n.w ?? 0, lsp: 1 }] : [])];
     }
+    // A Mask (MASK, WIPEOUT): a solid hatch on LV-MASK, as a text's mask; no outline.
+    if (it.kind === 'pline' && it.mask) return [{ layer: MASK_LAYER, kind: 'hatch', pts: [], loops: [it.pts], solid: true }];
     if (it.kind === 'text') {
       // Its mask (a solid hatch on LV-MASK, written before it so it lies under), the text, then its frame.
       const f = textFrameOf(it);
