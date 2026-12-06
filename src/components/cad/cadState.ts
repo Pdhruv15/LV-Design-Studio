@@ -25,7 +25,8 @@ export type CadTool = 'none' | 'dist' | 'area' | 'containment' | 'check' | 'room
   | 'polygon' | 'ellipse' | 'circle2p' | 'circle3p' | 'circled' | 'arcsce' | 'revcloud' | 'crop'
   | 'dimlin' | 'dimal' | 'dimcont' | 'dimbase' | 'qdim' | 'dimspace' | 'dimbreak' | 'dimtedit' | 'tjust' | 'th' | 'talign' | 'tcase' | 'tprefix' | 'tsuffix' | 'torient' | 'tcen' | 'tcopy' | 'rtall' | 'tframe' | 'tmask' | 'tcount' | 'lensum' | 'lentxt' | 'dtag' | 'traytag' | 'count' | 'lbl' | 'keynote' | 'mtext' | 'mleader' | 'mleaderadd' | 'mleaderremove' | 'mleaderalign' | 'mleadercollect' | 'draworder' | 'texttofront' | 'point' | 'divide' | 'measure' | 'block' | 'blockpick' | 'insert' | 'attedit' | 'attpick' | 'copybase' | 'paste'
   | 'zoom' | 'zoomwin' | 'zoomscale' | 'pan' | 'selsim' | 'dimrad' | 'dimdia' | 'dimang' | 'dimarc' | 'dimjog' | 'dimord' | 'textedit' | 'hatchedit' | 'boundary'
-  | 'laycur' | 'copytolayer' | 'laymrg' | 'laywalk' | 'idpoint' | 'angle';
+  | 'laycur' | 'copytolayer' | 'laymrg' | 'laywalk' | 'idpoint' | 'angle'
+  | 'overkill' | 'tsum' | 'txt2mtxt' | 'jump' | 'swlink';
 
 /** Sample plans shipped with the app (electron/samples, made by scripts/make-sample-villa-plans.mjs), shown while no
  * drawing is open — a test aid. To remove: empty this list and delete the files and cad:sampleBytes. */

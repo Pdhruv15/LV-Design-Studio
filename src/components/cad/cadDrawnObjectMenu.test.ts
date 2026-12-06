@@ -20,8 +20,8 @@ describe('right-click menu of drawn objects: one order', () => {
   it('a line: Repeat, one Line tools list, clipboard and undo, modify with Scale, view, select, palette', () => {
     const m = menu([sk({})]);
     expect(labels(m)).toEqual(['Repeat LINE', '-', 'Line tools', ...tail(['Erase', 'Move', 'Copy selection', 'Scale', 'Rotate', 'Mirror', 'Draw order', 'Layer'])]);
-    expect(subs(m, 'Line tools').map((x) => x.label)).toEqual(['Trim', 'Extend', 'Offset', 'Fillet', 'Chamfer', 'Break', 'Join…', 'Reverse direction', 'Convert to cable route', 'Quick measure', 'Add selected', 'Make block…', 'Length labels', 'Label…', 'Sum lengths']);
-    expect(subs(m, 'Line tools').map((x) => x.key).filter(Boolean)).toEqual(['TR', 'EX', 'O', 'F', 'CHA', 'BR', 'J', 'QM', 'B', 'LENTXT', 'LBL', 'LENSUM']);
+    expect(subs(m, 'Line tools').map((x) => x.label)).toEqual(['Trim', 'Extend', 'Offset', 'Fillet', 'Chamfer', 'Break', 'Join…', 'Reverse direction', 'Convert to cable route', 'Quick measure', 'Add selected', 'Make block…', 'Length labels', 'Label…', 'Sum lengths', 'Jump crossings']);;
+    expect(subs(m, 'Line tools').map((x) => x.key).filter(Boolean)).toEqual(['TR', 'EX', 'O', 'F', 'CHA', 'BR', 'J', 'QM', 'B', 'LENTXT', 'LBL', 'LENSUM', 'JUMP']);;
     expect(subs(m, 'Line tools').find((x) => x.label === 'Convert to cable route')!.lv).toBe(true);
   });
 
@@ -41,7 +41,7 @@ describe('right-click menu of drawn objects: one order', () => {
     const open = sk({ kind: 'pline', pts: [[0, 0], [1, 0], [1, 1]] }), closed = { ...open, closed: true };
     expect(labels(menu([open])).slice(0, 3)).toEqual(['Repeat LINE', '-', 'Polyline tools']);
     const t = subs(menu([open]), 'Polyline tools').map((x) => x.label);
-    expect(t).toEqual(['Offset', 'Fillet', 'Chamfer', 'Trim', 'Extend', 'Break', 'Join…', 'Close', 'Explode', 'Reverse direction', 'Convert to cable route', 'Quick measure', 'Add selected', 'Make block…', 'Length labels', 'Label…', 'Sum lengths']);
+    expect(t).toEqual(['Offset', 'Fillet', 'Chamfer', 'Trim', 'Extend', 'Break', 'Join…', 'Close', 'Explode', 'Reverse direction', 'Convert to cable route', 'Quick measure', 'Add selected', 'Make block…', 'Length labels', 'Label…', 'Sum lengths', 'Jump crossings']);;
     const c = subs(menu([closed]), 'Polyline tools').map((x) => x.label);
     expect(c).toContain('Open');
     expect(c).toContain('Use as room boundary');
@@ -59,7 +59,7 @@ describe('right-click menu of drawn objects: one order', () => {
   it('a text: Text tools with Edit text, Find, Justify (the current one now), Height, Case, Frame, Background mask', () => {
     const m = menu([sk({ kind: 'text', pts: [[0, 0]], text: 'Hi', just: 'C', mask: true, frame: 'box' })], { lengthM: undefined });
     expect(labels(m)).toEqual(['Repeat LINE', '-', 'Text tools', ...tail(['Erase', 'Move', 'Copy selection', 'Rotate', 'Draw order', 'Layer'])]);
-    expect(subs(m, 'Text tools').map((x) => x.label)).toEqual(['Edit text', 'Find and replace…', 'Justify', 'Text height', 'Case', 'Frame', 'Background mask', 'Add selected', 'Make block…']);
+    expect(subs(m, 'Text tools').map((x) => x.label)).toEqual(['Edit text', 'Find and replace…', 'Justify', 'Text height', 'Case', 'Frame', 'Background mask', 'Total the numbers', 'Join into a note', 'Add selected', 'Make block…']);
     expect(subs(m, 'Justify').filter((x) => x.now).map((x) => x.arg)).toEqual(['txjust|C']);
     expect(subs(m, 'Frame').filter((x) => x.now).map((x) => x.arg)).toEqual(['txframe|box']);
     expect(subs(m, 'Text tools').find((x) => x.label === 'Background mask')).toMatchObject({ on: true, arg: 'txmask' });
@@ -71,7 +71,7 @@ describe('right-click menu of drawn objects: one order', () => {
     expect(subs(plain, 'Text tools').map((x) => x.label)).not.toContain('Update tag');
     const m = menu([sk({ kind: 'text', pts: [[0, 0]], text: 'DB-1/Y1', dtag: { key: 'lv:P1', show: 'circuit' } })], { lengthM: undefined });
     const t = subs(m, 'Text tools');
-    expect(t.map((x) => x.label)).toEqual(['Edit text', 'Find and replace…', 'Justify', 'Text height', 'Case', 'Frame', 'Background mask', 'Update tag', 'Select its device', 'Add selected', 'Make block…']);
+    expect(t.map((x) => x.label)).toEqual(['Edit text', 'Find and replace…', 'Justify', 'Text height', 'Case', 'Frame', 'Background mask', 'Total the numbers', 'Join into a note', 'Update tag', 'Select its device', 'Add selected', 'Make block…']);
     expect(t.filter((x) => /tag|device/.test(x.label)).map((x) => [x.act, x.arg])).toEqual([['sk', 'dtagupd'], ['sk', 'dtagdev']]);
   });
 
