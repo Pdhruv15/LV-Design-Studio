@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.413', date: '2026-12-06',
+    items: [
+      { title: 'Let-through energy on the protective conductor', text: 'When a breaker trips instantaneously and its let-through I²t is typed, the protective conductor also passes the earth fault check when k²S² is at least that I²t.' }
+    ]
+  },
+  {
     version: '2.412', date: '2026-12-06',
     items: [
       { title: 'More calculation checks', text: 'More regression tests now check protection curves, transformer checks, motor starting, busbar factors, power factor correction and transformers in parallel against hand calculations.' }

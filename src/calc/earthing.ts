@@ -241,6 +241,8 @@ export interface EarthingResult {
    * if the fault current shares equally between identical runs bonded at both ends (assumed, not
    * verified); bad: too small even with equal sharing. */
   adiabatic: Status;
+  /** The CPC passes on the device's let-through energy: it trips instantaneously and k²S² of one CPC ≥ the typed I²t. */
+  adiabaticByI2t?: true;
   runs: number;
   /** Current through each protective conductor in the modelled end-of-circuit fault (equal sharing). */
   cpcCurrentA: number;
@@ -342,8 +344,12 @@ export function evaluateEarthing(project: Project, f: Feeder, standby?: ReturnTy
   const k = kCpcOf(feederFamily(project, f));
   const adiabaticWholeMm2 = (faultA * Math.sqrt(t)) / k;
   const adiabaticMinMm2 = (cpcCurrentA * Math.sqrt(t)) / k;
+  // A current-limiting device that trips instantaneously lets through no more than its typed I²t (at the maximum fault): one
+  // CPC with k²S² ≥ I²t withstands it whatever the fault current, a fault within one run included.
+  const i2t = f.breakerI2tA2s !== undefined && f.breakerI2tA2s > 0 ? f.breakerI2tA2s : undefined;
+  const adiabaticByI2t = !noLength && !sourceMissing && instantaneous && i2t !== undefined && cpcMm2 < adiabaticWholeMm2 && k * k * cpcMm2 * cpcMm2 >= i2t;
   // Unknown fault current and duration: the thermal check can't be decided either way.
-  const adiabatic: Status = noLength ? 'bad' : sourceMissing ? 'warn' : cpcMm2 >= adiabaticWholeMm2 ? 'ok' : cpcMm2 >= adiabaticMinMm2 ? 'warn' : 'bad';
+  const adiabatic: Status = noLength ? 'bad' : sourceMissing ? 'warn' : cpcMm2 >= adiabaticWholeMm2 || adiabaticByI2t ? 'ok' : cpcMm2 >= adiabaticMinMm2 ? 'warn' : 'bad';
   const adiabaticNote = runs > 1
     ? `${runs} parallel runs: each ${cpcMm2} mm² CPC carries ${fmtFixed(cpcCurrentA, 1)} A of the ${fmtFixed(faultA, 1)} A end-of-circuit fault (needs ${adiabaticMinMm2.toFixed(1)} mm² each, ${(adiabaticMinMm2 * runs).toFixed(1)} of ${cpcMm2 * runs} mm² together). Assumes identical runs and lengths bonded at both ends; ${adiabatic === 'ok' ? 'one CPC alone also carries the whole fault current, so a fault within one run is covered too' : `not verified for a fault within one run, unequal runs or a shared CPC (one CPC alone would need ${adiabaticWholeMm2.toFixed(1)} mm²)`}.`
     : undefined;
@@ -377,6 +383,7 @@ export function evaluateEarthing(project: Project, f: Feeder, standby?: ReturnTy
     ...(subTransient ? { subTransientOnly: true } : {}),
     ...(standby ? { standbySet: standby.text } : {}),
     ...(belowRating ? { belowRating: true } : {}),
+    ...(adiabaticByI2t ? { adiabaticByI2t: true as const } : {}),
     ...(phaseAdiabatic ? { phaseAdiabatic } : {}),
     ...(noLength ? { lengthMissing: true } : {}),
     status
