@@ -28,6 +28,8 @@ export interface BusbarType {
   widthMm: number;
   heightMm: number;
   kgPerM: number;
+  /** Protective conductor (housing) resistance, mΩ/m, from the manufacturer; blank = the phase R (typical). */
+  peMohmPerM?: number;
 }
 
 export type BusbarData = Record<BusMaterial, BusbarType[]>;

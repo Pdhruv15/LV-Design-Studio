@@ -1,4 +1,5 @@
 import { boardVoltageV } from './boardVoltage';
+import { buswayTapOf } from './busway';
 import { boardOf, feedersOn, withNetwork } from './network';
 import { cpcOf, defaultCpcMm2, getCable, resolveCable } from './cableTable';
 import { feederFamily, kCpcOf } from './cableFamily';
@@ -95,6 +96,12 @@ function cableLoop(project: Project, f: Feeder): Impedance {
   };
 }
 
+/** A board's incoming loop: its cable's, plus the busway's phase + PE loop up to the tap-off for a board on a busbar riser. */
+function incomerLoop(project: Project, f: Feeder, boardId: string): Impedance {
+  const c = cableLoop(project, f), tap = buswayTapOf(project, boardId);
+  return tap ? { r: c.r + tap.loop.r, x: c.x + tap.loop.x } : c;
+}
+
 /** Loop impedance at the busbar of an LV-supplied first board. A Ze typed at the supply point is taken as given
  * (purely resistive: the conservative split once cable loops are added); without one it is estimated from the
  * minimum fault level when that is given, else from the fault level. The incoming cable's phase + protective
@@ -158,7 +165,7 @@ export function earthLoopPath(project: Project, boardId: string, seen = new Set<
   const incomer = feedersOn(project, board.upstreamId!).find((f) => f.feedsBoardId === board.id);
   const est = up.estimated ? { estimated: up.estimated, ...(up.subTransient ? { subTransient: true } : {}) } : {};
   if (!incomer) return { z: up.z, missing: up.missing ?? `no incomer feeder from ${board.upstreamId} to ${board.id}`, ...est };
-  const c = cableLoop(project, incomer);
+  const c = incomerLoop(project, incomer, board.id);
   const tx = inlineTxImpedance(project, incomer, board.id, 'min');
   if (tx && incomer.inlineTx && opensEarthLoop(incomer.inlineTx.vectorGroup)) {
     // A delta winding: the loop starts again at the secondary, the upstream path does not count (it is complete, whatever is above).
@@ -183,7 +190,7 @@ export function standbyLoopPath(project: Project, boardId: string, seen = new Se
   const up = { ...upLoop, z: referredZ(project, upLoop.z, board.upstreamId, board.id) };
   const incomer = feedersOn(project, board.upstreamId).find((f) => f.feedsBoardId === board.id);
   if (!incomer) return { ...up, missing: up.missing ?? `no incomer feeder from ${board.upstreamId} to ${board.id}` };
-  const c = cableLoop(project, incomer), tx = inlineTxImpedance(project, incomer, board.id, 'min');
+  const c = incomerLoop(project, incomer, board.id), tx = inlineTxImpedance(project, incomer, board.id, 'min');
   return { ...up, z: { r: up.z.r + c.r + (tx?.r ?? 0), x: up.z.x + c.x + (tx?.x ?? 0) } };
 }
 

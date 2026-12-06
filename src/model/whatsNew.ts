@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.383', date: '2026-12-06',
+    items: [
+      { title: 'The busway in the voltage drop and fault calculations', text: 'A board on a busbar riser tap-off is now fed through the busway up to its floor and then its own cable, so projects with busbar risers get new voltage drop, fault level and earth fault loop figures. The tap-off breaker is checked against the fault at its tap-off.' }
+    ]
+  },
+  {
     version: '2.380', date: '2026-12-06',
     items: [
       { title: 'Each board\'s voltage shown everywhere', text: 'The single line diagram, sheets, reports and exports now use each board\'s own voltage, and show the breaker current on its own side of an in-line transformer.' }
