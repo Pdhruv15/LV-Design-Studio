@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.408', date: '2026-12-06',
+    items: [
+      { title: 'Busbar riser: each floor at its own height', text: 'A busbar riser now takes each tap-off\'s height from its level in Building information, so a taller ground floor or podium lengthens the busway above it. Projects with busbar riser floors on levels get new busway lengths, voltage drop and fault figures. "One height" on the Busbar riser page keeps the single floor-to-floor height.' }
+    ]
+  },
+  {
     version: '2.403', date: '2026-12-06',
     items: [
       { title: 'Protection checks in the fault study', text: 'A phase-neutral fault (maximum and minimum) through each cable\'s neutral in the short circuit report. Optional breaker data: making capacity Icm (checked against the peak current), clearing time and let-through I²t (a phase conductor adiabatic check at the maximum fault), and the incomer\'s Icu, Icm, Isd, tsd and Ii (or off). An optional margin on the earth fault trip check (1.2 is usual). Blank fields keep the results as before.' }

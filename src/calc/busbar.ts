@@ -6,6 +6,7 @@ import { panelSummary } from './panelDemand';
 import { faultCurrentKA, impedanceToBoard, sourceAssumed, upstreamVoltageDropPct } from './electrical';
 import { STANDARD_BREAKER_A } from './sizing';
 import { fig } from '../util/format';
+import { findFloor, floorList, levelKey } from '../model/levels';
 
 /** Busbar trunking risers (busway) for high-rise buildings, instead of
  * cables: a riser from a main board up the building with a tap-off unit on
@@ -96,6 +97,9 @@ export interface BusRiser {
    * when every floor is an existing board, else 'iec'. */
   diversityRule?: 'forms' | 'iec';
   ambientC?: number; // default: the project's
+  /** Where the tap-off heights come from: 'levels' = each floor's own elevation in Building information (above the source
+   * board's level), 'one' = floorHeightM and offsetFloors. Absent = 'levels' when every floor has a level, else 'one'. */
+  floorHeights?: 'levels' | 'one';
   elementM: number; // standard straight length (m)
   elbows: number;
   floors: RiserFloor[];
@@ -164,6 +168,8 @@ export interface RiserResult {
   /** The fault level rests on the placeholder source: icwOk is then left open ("not verified"). */
   icwAssumed?: true;
   floors: RiserFloorResult[];
+  /** Where the tap-off heights came from (see BusRiser.floorHeights). */
+  heightsFrom: 'levels' | 'one';
   /** The feed and each riser section with the (diversified) P and signed Q it carries and its own drop
    * (ENG-011) — one evaluator for the page, the floor rows, the VD study and the reports. */
   sections: RiserSection[];
@@ -235,10 +241,14 @@ export function sizeRiser(project: Project, r: BusRiser, data: BusbarData = proj
   // different PFs are combined correctly. ΔV% = 100 × 1000 × L × (R·P + X·Q) ÷ U² (R, X in Ω/m).
   const R = type ? (type.rMohmPerM * BUSWAY_R_OPERATING_FACTOR) / 1000 : 0, X = type ? type.xMohmPerM / 1000 : 0;
   const drop = (m: number, kw: number, kvar: number) => (100 * 1000 * m * (R * kw + X * kvar)) / (vRiser * vRiser);
-  const levels: { x: typeof floors[number]; level: number; name: string }[] = [];
+  let levels: { x: typeof floors[number]; level: number; name: string; h: number }[] = [];
   let level = r.offsetFloors;
-  for (const x of floors) for (let k = 0; k < x.count; k++) levels.push({ x, level: level++, name: x.count > 1 ? `${x.f.name} (${k + 1})` : x.f.name });
-  const heights = levels.map((l) => l.level * r.floorHeightM);
+  for (const x of floors) for (let k = 0; k < x.count; k++) levels.push({ x, level, name: x.count > 1 ? `${x.f.name} (${k + 1})` : x.f.name, h: level++ * r.floorHeightM });
+  // Each floor's own height from Building information (A3), bottom to top; one height for all when chosen or when a floor has no level.
+  const fromLevels = r.floorHeights === 'one' ? undefined : levelHeights(project, r);
+  if (fromLevels) levels = levels.map((l, i) => ({ ...l, h: fromLevels[i] })).sort((a, b) => a.h - b.h);
+  const heightsFrom: 'levels' | 'one' = fromLevels ? 'levels' : 'one';
+  const heights = levels.map((l) => l.h);
   const sections: RiserSection[] = [];
   const section = (label: string, kind: RiserSection['kind'], lengthM: number, from: number, floor?: string) => {
     const pp = levels.slice(from).reduce((a, y) => a + y.x.kw, 0) * diversity;
@@ -256,8 +266,8 @@ export function sizeRiser(project: Project, r: BusRiser, data: BusbarData = proj
   const vdAt = cumAt.slice(1); // at each tap-off (riser only: feed + vertical)
   const tapOffNotes: string[] = [];
   const floorResults: RiserFloorResult[] = floors.map((x) => {
-    const idx = levels.findIndex((l) => l.x === x);
-    const lastIdx = idx + x.count - 1;
+    let lastIdx = -1;
+    levels.forEach((l, i) => { if (l.x === x) lastIdx = i; });
     const kva = Math.hypot(x.kw, x.kvar);
     const a = I(kva);
     // The tap-off unit carries the breaker in it: never smaller than that MCCB.
@@ -278,6 +288,7 @@ export function sizeRiser(project: Project, r: BusRiser, data: BusbarData = proj
   if (!type) notes.push(`Above the largest ${MATERIAL_LABEL[r.material].toLowerCase()} rating in the data — two risers, or split the floors`);
   if (icwAssumed) notes.push(`Icw ${type!.icwKa} kA not verified: source fault level assumed at ${r.sourceBoardId}`);
   else if (fault !== undefined && type && type.icwKa < fault) notes.push(`Fault at ${r.sourceBoardId} is ${fig.fault(fault)} kA — above the busway's Icw ${type.icwKa} kA; take the next rating or a current-limiting breaker`);
+  if (r.floorHeights === 'levels' && !fromLevels) notes.push('Floor heights: a floor has no level in Building information, or is below the source board — one height for all is used');
   notes.push(...demandNotes, ...tapOffNotes);
   if (diversityRule === 'typed') notes.push(`Diversity ${diversity} (typed)`);
   else if (diversityRule === 'forms') notes.push('Diversity 1.0: each tap-off at its maximum demand on its MD form (TCL × DF)');
@@ -290,10 +301,38 @@ export function sizeRiser(project: Project, r: BusRiser, data: BusbarData = proj
     currentDensity: type ? designA / type.csaMm2 : undefined,
     feederBreakerA: inA,
     faultKa: fault, icwOk: fault !== undefined && type && !icwAssumed ? type.icwKa >= fault : undefined, ...(icwAssumed && { icwAssumed: true as const }),
-    floors: floorResults, sections, vdTopPct: vdAt[vdAt.length - 1] ?? 0,
+    floors: floorResults, heightsFrom, sections, vdTopPct: vdAt[vdAt.length - 1] ?? 0,
     lengthM, elements: Math.ceil(lengthM / Math.max(0.5, r.elementM)), weightKg: type ? type.kgPerM * lengthM : undefined,
     notes
   };
+}
+
+/** Each tap-off's height above the riser foot from Building information: its level's elevation less the source board's
+ * (0 when the source has no level), one entry per tap-off in the floors' order (repeated floors expanded). A board floor
+ * takes its board's level; a typed floor whose id is a level (Take floors from <building>) takes that level's floors.
+ * Undefined when a floor has no level or would sit below the riser foot: the riser then takes one height for all. */
+export function levelHeights(project: Project, r: BusRiser): number[] | undefined {
+  const info = project.building;
+  if (!info || !r.floors.length) return undefined;
+  const source = r.sourceBoardId ? project.boards.find((b) => b.id === r.sourceBoardId) : undefined;
+  const base = findFloor(info, source?.level)?.elevationM ?? 0;
+  const all = floorList(info);
+  const out: number[] = [];
+  for (const f of r.floors) {
+    const count = Math.max(1, Math.round(f.count ?? 1));
+    const board = f.boardId ? project.boards.find((b) => b.id === f.boardId) : undefined;
+    let elev: number[];
+    if (board) {
+      const at = board.level ? levelKey(board.level) : undefined, i = all.findIndex((x) => x.key === at);
+      if (i < 0) return undefined;
+      elev = all.slice(i, i + count).filter((x) => x.buildingId === all[i].buildingId).map((x) => x.elevationM);
+    } else {
+      elev = all.filter((x) => x.ref.level === f.id).slice(0, count).map((x) => x.elevationM);
+    }
+    if (elev.length < count) return undefined;
+    out.push(...elev.map((e) => e - base));
+  }
+  return out.every((h) => h >= -1e-9) ? out : undefined;
 }
 
 /** Parses the busbar data table pasted or typed on the page (one row per rating). */
