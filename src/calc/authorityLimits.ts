@@ -146,9 +146,12 @@ export function combinationAllowed(limits: CableLimits, f: LimitFeeder, csaMm2: 
   return breakerA <= row.maxBreakerA * runs + 1e-9 && ib <= row.maxLoadA * runs + 1e-9;
 }
 
+/** Whether the authority table covers this feeder: not one through an in-line transformer, whose breaker (primary) and cable (secondary) are at different voltages. */
+export const limitsApply = (f: Pick<Feeder, 'inlineTx' | 'feedsBoardId'>) => !(f.inlineTx && f.feedsBoardId);
+
 /** The rule a cable size must meet when sizing this feeder, breaker and load; undefined unless the project sizes to limits. */
-export function limitRule(project: Project, f: LimitFeeder, breakerA: number, ib: number): ((csaMm2: number, runs: number) => boolean) | undefined {
-  const limits = sizingLimitsOf(project);
+export function limitRule(project: Project, f: LimitFeeder & Pick<Feeder, 'inlineTx'>, breakerA: number, ib: number): ((csaMm2: number, runs: number) => boolean) | undefined {
+  const limits = limitsApply(f) ? sizingLimitsOf(project) : undefined;
   return limits ? (csa, runs) => combinationAllowed(limits, f, csa, runs, breakerA, ib) : undefined;
 }
 
@@ -162,7 +165,7 @@ const runsText = (runs: number, csa: number) => `${runs > 1 ? `${runs} × ` : ''
 
 /** Checks a feeder as built against the limits; undefined when no limit applies to it. */
 export function checkLimits(project: Project, f: Feeder, ib: number, runs: number): LimitCheck | undefined {
-  const limits = cableLimitsOf(project);
+  const limits = limitsApply(f) ? cableLimitsOf(project) : undefined;
   if (!limits) return undefined;
   const { dbFeederMin, name } = limits;
   const table = tableFor(limits, f);

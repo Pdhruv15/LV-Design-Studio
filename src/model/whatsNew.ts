@@ -18,9 +18,28 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.384', date: '2026-12-06',
+    version: '2.394', date: '2026-12-06',
     items: [
       { title: 'Protection checks in the fault study', text: 'A phase-neutral fault (maximum and minimum) through each cable\'s neutral in the short circuit report. Optional breaker data: making capacity Icm (checked against the peak current), clearing time and let-through I²t (a phase conductor adiabatic check at the maximum fault), and the incomer\'s Icu, Icm, Isd, tsd and Ii (or off). An optional margin on the earth fault trip check (1.2 is usual). Blank fields keep the results as before.' }
+    ]
+  },
+  {
+    version: '2.391', date: '2026-12-06',
+    items: [
+      { title: 'Design CAD: Layer tools', text: 'LAYCUR moves what is picked to the current layer, COPYTOLAYER copies it to another, LAYMRG merges one drawn layer into another and LAYWALK shows the layers one at a time (Esc puts them back). Trays and cable routes stay on their own layers. Also in the right-click Layer menu.', action: 'cad', actionLabel: 'Open Design CAD' },
+      { title: 'Design CAD: ID and ANGLE', text: 'ID gives a point\'s coordinates in metres; ANGLE gives the angle between two lines.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.382', date: '2026-12-06',
+    items: [
+      { title: 'More calculation checks', text: 'More regression tests now check cable sizing, voltage drop, short circuit and earth fault loop results against hand calculations.' }
+    ]
+  },
+  {
+    version: '2.381', date: '2026-12-06',
+    items: [
+      { title: 'In-line transformer feeders and the authority table', text: 'The cable–breaker table and the DB feeder minimum no longer apply to a feeder through an in-line transformer, whose breaker and cable are on different voltages; the normal checks still apply.' }
     ]
   },
   {
