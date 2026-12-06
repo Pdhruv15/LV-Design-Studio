@@ -1,6 +1,6 @@
 # Fault study gaps from the island sample — proposal (2026-11-26)
 
-Status: for discussion. Item 1 (decision A) built in v2.344; item 2 in v2.354 (sketch) and v2.355 (board study); item 18 (decision F) in v2.356; items 3 and 4 in v2.367; item 5 in v2.368; the rest need a decision before work starts.
+Status: for discussion. Item 1 (decision A) built in v2.344; item 2 in v2.354 (sketch) and v2.355 (board study); item 18 (decision F) in v2.356; items 3 and 4 in v2.367; item 5 in v2.368; item 8 in v2.383; the rest need a decision before work starts.
 
 Related:
 - [[UI UX proposals - 2026-11-24 - Per-unit fault study, fault points, transformers and cable types]] (step 7: voltage per board and the in-line transformer)
@@ -27,7 +27,7 @@ An island LV network fed by a diesel generator set through a step-up transformer
 | 5 | Transformer load loss Pk | R comes from X/R and is used at 75 °C for the maximum case | Add a Pk field; derive R from it and use R20 for the maximum case | **Done, v2.368**: a Pk (kW) field on a main and an in-line transformer; R20 for maximum faults, R75 for minimum faults, earth loop and load flow; blank keeps the X/R. |
 | 6 | Generator behind a step-up transformer in the board study | Only as an equivalent grid source; the app adds c 1.1, giving −2.5 % at F1 | Part of step 7 of the 2026-11-24 proposal (in-line transformer), or use the network solver for the board study | Engine + SLD |
 | 7 | Busduct in the fault path | No busduct element (W0) | Add a busduct link with R and X per metre | Element |
-| 8 | Phase-neutral fault | Only phase-CPC earth loop, minimum | Phase-neutral loop through each cable's neutral, maximum and minimum | Engine + report |
+| 8 | Phase-neutral fault | Only phase-CPC earth loop, minimum | Phase-neutral loop through each cable's neutral, maximum and minimum | Engine + report. **Done, v2.383**: `phaseNeutralFault` per circuit (c max 1.05, c min 0.95 with R × 1.24), shown as a table in the earth fault loop section of the study report |
 | 9 | Making capacity | Icm not entered or checked | Add an Icm field and check Icm ≥ ip | Field + check |
 | 10 | ACB incomer settings | Q1 shown as non-automatic, with no Icu or trip fields | Add incomer Icu, Icm, Isd, tsd and Ii (with off) | Fields |
 | 11 | Sensitivity margin | If ≥ trip current, with no margin | Optional margin, 1.2 by default, on the trip check | Setting |

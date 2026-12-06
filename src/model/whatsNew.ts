@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.383', date: '2026-12-06',
+    items: [
+      { title: 'Phase-neutral fault current', text: 'The earth fault loop section of the study report now lists the phase-neutral fault current of each circuit at its far end, maximum and minimum, through the neutrals of the cables above it.' }
+    ]
+  },
+  {
     version: '2.381', date: '2026-12-06',
     items: [
       { title: 'In-line transformer feeders and the authority table', text: 'The cable–breaker table and the DB feeder minimum no longer apply to a feeder through an in-line transformer, whose breaker and cable are on different voltages; the normal checks still apply.' }

@@ -10,6 +10,7 @@ import type { EarthingResult } from '../calc/earthing';
 import { phaseBalance, PHASE_UNBALANCE_CHECK_PCT } from '../calc/phaseBalance';
 import { unbalancedFlow, VOLTAGE_UNBALANCE_LIMIT_PCT } from '../calc/unbalancedFlow';
 import { breakerTypeOf, cpcOf, disconnectionLabel, evaluateStandbyEarthingAll, loopFigures } from '../calc/earthing';
+import { phaseNeutralFaultAll } from '../calc/phaseNeutral';
 import type { SelectivityResult } from '../calc/protection';
 import { isScheduleCircuit } from '../calc/loadSchedule';
 import { boardRatedA, boardSummary, boardsInSupplyOrder } from '../calc/summary';
@@ -314,13 +315,16 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
     const earthRow = (e: EarthingResult): Cell[] => [tag(e.feeder), e.feeder.boardId, `${e.feeder.breakerRatingA} A ${breakerTypeOf(e.feeder)}`, e.cpcMm2, e.sourceMissing ? loopFigures(e).zs : fig.ohm(e.zsOhm), fig.ohm(e.maxZsOhm), e.sourceMissing ? (Number.isFinite(e.faultA) ? `≤ ${fig.current(e.faultA)}` : '—') : fig.current(e.faultA), fig.current(e.tripA), `${e.requiredS}${e.requiredBasis.startsWith('Project rule') ? ' (project rule)' : ''}${e.basisSupported ? '' : ' (not verified)'}`,
           { v: disconnectionLabel(e), s: e.disconnection }, cpcMin(e), S(e.status)];
     const standbyEs = evaluateStandbyEarthingAll(p).filter((e) => want.has(e.feeder.id));
+    const pn = phaseNeutralFaultAll(p);
+    const pnRows: Cell[][] = es.filter((e) => pn.has(e.feeder.id)).map((e) => [tag(e.feeder), e.feeder.boardId, fig.fault(pn.get(e.feeder.id)!.maxKa), fig.fault(pn.get(e.feeder.id)!.minKa)]);
     return {
       key, title: info.title, statuses,
       criteria: [['Protective conductor', commonK === undefined ? 'Adiabatic, k by cable family' : `Adiabatic, k = ${commonK}`]],
       method: [
         'TN-S system. Earth fault loop impedance Zs = Ze (at the supply board) + (R phase + R cpc) of the circuit, at operating temperature; minimum fault current with c = 0.95.',
         `Protective conductor (adiabatic): S ≥ I·√t ÷ ${commonK ?? 'k (from the cable family)'}, t = 0.1 s when tripping instantaneously (not the device let-through energy), with I the current through the conductor checked. Parallel runs: each CPC carries an equal share of the end-of-circuit fault (identical runs bonded at both ends); a result that passes only on that assumption is marked "assumed sharing" (warning) because a fault within one run or unequal runs are not covered. The total fault current sets the disconnection check.`,
-        `Disconnection per IEC 60364-4-41 Table 41.1 (TN, U0 in the 230 V band): 0.4 s for final circuits up to 63 A with socket-outlets and up to 32 A supplying fixed equipment only; 5 s for distribution circuits and other final circuits. Circuits whose purpose is not set are treated as socket-outlet circuits.${data.project.strictFinalDisconnection ? ' Project rule (stricter than the standard): every final circuit up to 63 A in 0.4 s.' : ''} Instantaneous tripping when If ≥ Ia; below that, a 5 s circuit needs the breaker's time-current curve checked. Protective conductor checked by the adiabatic equation${commonK === undefined ? '' : ` (k = ${commonK})`}.`
+        `Disconnection per IEC 60364-4-41 Table 41.1 (TN, U0 in the 230 V band): 0.4 s for final circuits up to 63 A with socket-outlets and up to 32 A supplying fixed equipment only; 5 s for distribution circuits and other final circuits. Circuits whose purpose is not set are treated as socket-outlet circuits.${data.project.strictFinalDisconnection ? ' Project rule (stricter than the standard): every final circuit up to 63 A in 0.4 s.' : ''} Instantaneous tripping when If ≥ Ia; below that, a 5 s circuit needs the breaker's time-current curve checked. Protective conductor checked by the adiabatic equation${commonK === undefined ? '' : ` (k = ${commonK})`}.`,
+        ...(pnRows.length ? ['Phase-neutral fault (IEC 60909-0, simplified loop): Ik1 = c · U0 ÷ |Z|, with Z = the three-phase source impedance at the board + the neutral conductors of the LV cables from the first board down to it (neutral = phase size) + the phase and neutral of the circuit itself; maximum with c = 1.05, cables at 20 °C and the source at its maximum; minimum with c = 0.95, the minimum source and cable resistance × 1.24. A 3-core circuit has no neutral and no figure.'] : [])
       ],
       summary: [{ label: 'Circuits checked', value: tally(statuses), status: worst(statuses) },
         ...(() => { const m = [...new Set(es.map((e) => e.sourceMissing).filter((x): x is string => !!x))]; return m.length ? [{ label: 'Not verified — supply loop incomplete', value: `${m.join('; ')} (Ze not assumed 0; Zs a minimum, If a maximum)`, status: 'warn' as const }] : []; })(),
@@ -329,6 +333,10 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
         title: 'Earth fault loop', headers: ['Circuit', 'Board', 'Breaker', 'CPC (mm²)', 'Zs (Ω)', 'Max Zs (Ω)', 'If (A)', 'Ia (A)', 'Required (s)', 'Disconnection', 'CPC min, each (mm²)', 'Result'],
         rows: es.map(earthRow)
       },
+      ...(pnRows.length ? [{
+        title: 'Phase-neutral fault', headers: ['Circuit', 'Board', 'Ik1 max (kA)', 'Ik1 min (kA)'],
+        rows: pnRows
+      }] : []),
       ...(standbyEs.length ? [{
         title: 'Standby generator alone — minimum fault current (supply off; transient reactance X′d, 25 % when not typed)', headers: ['Circuit', 'Board', 'Breaker', 'CPC (mm²)', 'Zs (Ω)', 'Max Zs (Ω)', 'If (A)', 'Ia (A)', 'Required (s)', 'Disconnection', 'CPC min, each (mm²)', 'Result'],
         rows: standbyEs.map(earthRow)
