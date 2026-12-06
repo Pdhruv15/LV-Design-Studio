@@ -173,4 +173,15 @@ describe('Load schedule panel row', () => {
     type(search(), 'pump');
     expect(listChips()).toEqual(['DB-24']);
   });
+
+  it('keeps the supply ranking on the Emergency tab: row buttons and ribbon next', () => {
+    const mk = (id: string, kind: Board['kind'], upstreamId: string): Board => ({ id, name: id, kind, upstreamId });
+    start = { ...sampleProject, id: `filter-test-${++seq}`, boards: [...sampleProject.boards, mk('EMDB-2', 'EMDB', 'MDB-1'), mk('ESMDB-10', 'SMDB', 'EMDB-2'), mk('ESMDB-2', 'SMDB', 'EMDB-2'), mk('EDB-1', 'DB', 'ESMDB-2')] };
+    shown = 'ESMDB-10';
+    mount();
+    expect(chips()).toEqual(['EMDB-2', 'ESMDB-2', 'ESMDB-10', 'EDB-1']);
+    expect(published).toMatchObject({ prevBoard: 'ESMDB-2', nextBoard: 'EDB-1' });
+    act(() => published!.onBoardStep(1));
+    expect(visited).toEqual(['EDB-1']);
+  });
 });
