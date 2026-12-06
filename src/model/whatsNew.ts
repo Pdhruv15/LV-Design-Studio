@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.379', date: '2026-12-06',
+    items: [
+      { title: 'BCF issues with BIM teams', text: 'Review comments go out as a BCF 2.1 file for BIM coordination tools, and BCF files coming back add new topics as review comments and replies to the history of the comment they answer. A BCF status never closes a comment; the reviewer does. From the headless tools for now.' }
+    ]
+  },
+  {
     version: '2.378', date: '2026-12-06',
     items: [
       { title: 'Rooms and levels from IFC models', text: 'Open an .ifc model in the Inbox to bring in its spaces as rooms with their floor areas. A later revision of the same model updates the rooms by GlobalId. The headless tools can also add the model\'s storeys as levels, with floor-to-floor heights from their elevations.' }

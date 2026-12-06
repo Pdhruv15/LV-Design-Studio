@@ -18,6 +18,7 @@ import { numberBom } from '../model/boqRevisions';
 import { priceBom } from '../model/priceList';
 import { safeFileName } from '../util/files';
 import { roomsExport } from '../exchange/inbox';
+import { bcfExport } from '../exchange/bcf';
 import { designExport } from '../exchange/designExport';
 import { estimateElv } from '../elv/estimate';
 import { elvLoadsPackage } from '../elv/package';
@@ -312,6 +313,18 @@ export const EXPORT_TOOLS: Tool[] = [
     run: (a, ctx) => runExport(a, ctx, 'export_design_package', (p) => {
       const pkg = designExport(p, { exportedAt: new Date().toISOString(), sha256: (t) => crypto.createHash('sha256').update(t).digest('hex') });
       return [{ name: `${safeFileName(p.name || 'project')}-design.json`, data: JSON.stringify(pkg, null, 2), about: `design package, ${pkg.boards.length} boards, ${pkg.circuits.length} circuits, ${pkg.elvDevices.length} ELV devices` }];
+    })
+  },
+  {
+    name: 'export_bcf',
+    title: 'Export review comments as BCF',
+    description: 'The design review comments as a BCF 2.1 file (BIM Collaboration Format, .bcf) for BIM coordination tools: one topic per comment with its status, severity, category, finding and notes. Each comment keeps the same topic GUID, so replies come back to it with import_bcf. Preview first; exporting needs approvedBy.',
+    input: { project, approvedBy, exportAnyway, mode },
+    usesProject: true, writes: true,
+    run: (a, ctx) => runExport(a, ctx, 'export_bcf', async (p) => {
+      const n = p.reviewComments?.length ?? 0;
+      if (!n) return [];
+      return [{ name: `${safeFileName(p.name || 'project')}-review.bcf`, data: await bcfExport(p), about: `BCF 2.1, ${n} topic${n === 1 ? '' : 's'}` }];
     })
   },
   {
