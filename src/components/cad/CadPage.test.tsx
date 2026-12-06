@@ -7081,7 +7081,7 @@ describe('Objects of an opened drawing edit like drawn ones (taken over on the f
   });
 });
 
-describe('Annotate → Centre lines: CENTERMARK and CENTERLINE (v2.406)', () => {
+describe('Annotate → Centre lines: CENTERMARK and CENTERLINE (v2.409)', () => {
   const X = 200000, F = 'sample-villa-gf.dxf', last = () => state.history[state.history.length - 1];
   const C: SketchItem = { id: 'C1', kind: 'circle', layer: 'LV-SKETCH', pts: [[X, 5000]], r: 1000 };
   const L1: SketchItem = { id: 'L1', kind: 'line', layer: 'LV-SKETCH', pts: [[X + 4000, 2000], [X + 8000, 2000]] };

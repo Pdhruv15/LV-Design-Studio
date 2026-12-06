@@ -84,7 +84,7 @@ const ADDED: Record<string, string> = {
   MLD: 'mleader', MLEADER: 'mleader', MLEADERADD: 'mleaderadd', MLEADERREMOVE: 'mleaderremove', MLA: 'mleaderalign', MLEADERALIGN: 'mleaderalign', MLC: 'mleadercollect', MLEADERCOLLECT: 'mleadercollect', MLS: '!mleaderStyle', MLEADERSTYLE: '!mleaderStyle', MLEADERLAYER: '!mleaderLayer',
   // Annotate → Markup (v2.398): Mask.
   MASK: 'wipeout', WIPEOUT: 'wipeout',
-  // Annotate → Centre lines (v2.406).
+  // Annotate → Centre lines (v2.409).
   CENTERMARK: 'centermark', CM: 'centermark', CENTERLINE: 'centerline',
   PLOT: '!plot', PP: '!plot', PRINT: '!plot', OP: '!options', OPTIONS: '!options', UN: '!unitsTab', UNITS: '!unitsTab',
   // F12 and F2 as typed commands (Options → Shortcuts & aliases).

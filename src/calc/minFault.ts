@@ -1,4 +1,5 @@
 import { C_MAX, cableImpedance, generatorMinSource, gridImpedanceMin, inlineTxImpedance, mainSourceImpedance, referredZ, runsOf, supplyImpedance, supplySourceLevel, type Impedance } from './electrical';
+import { busductZ } from './busduct';
 import { boardVoltageV } from './boardVoltage';
 import { buswayTapOf } from './busway';
 import { feederFamily } from './cableFamily';
@@ -15,6 +16,8 @@ import { supplyIncomerFeeder, supplyXr, type Board, type Feeder, type Project } 
 
 /** A cable's phase impedance in the minimum case: R20 × 1.24, X unchanged. */
 export function minCableImpedance(project: Project, f: Feeder, family = feederFamily(project, f)): Impedance {
+  const bz = busductZ(f, 'min');
+  if (bz) return bz;
   const z = cableImpedance(f.cableCsaMm2, f.lengthM, runsOf(f), family);
   return { r: z.r * K_THETA_MIN, x: z.x };
 }

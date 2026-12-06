@@ -148,7 +148,7 @@ describe('Ribbon', () => {
     const next = normaliseCadPanelOrder(moved);
     expect(next.slice(0, 3)).toEqual(['drawn-markup', 'leaders', 'tags']);
     expect(next).toHaveLength(CAPTIONS.cad.length);
-    // Centre lines (v2.406): right after Dimensions in an order saved before it.
+    // Centre lines (v2.409): right after Dimensions in an order saved before it.
     const noCentre = normaliseCadPanelOrder(['leaders', 'dimensions'].concat(normaliseCadPanelOrder().filter((id) => id !== 'centre-lines' && id !== 'leaders' && id !== 'dimensions')));
     expect(noCentre.slice(0, 3)).toEqual(['leaders', 'dimensions', 'centre-lines']);
   });

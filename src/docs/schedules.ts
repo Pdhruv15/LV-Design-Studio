@@ -29,6 +29,7 @@ export function cableSchedule(project: Project): Schedule {
   ];
   const rows = boardsInSupplyOrder(project).flatMap((b) =>
     feedersOn(project, b.id)
+      .filter((f) => !f.busduct) // a busduct is not a cable
       .map((f) => {
         const r = evaluateFeeder(project, f);
         return [

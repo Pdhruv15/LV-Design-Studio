@@ -1217,7 +1217,7 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
         sm(cadTool('qdim', 'Quick', DimQuickIcon, 'Quick dimension (QDIM): pick lines, polylines, arcs and circles (a window too), Enter, then click where the row goes. C or B on the command line: Continuous or Baseline')),
         formsTool(CONT_FORMS, dimForms.cont)
       ],
-      // Centre lines (v2.406, step 5 of the Annotate plan): Centre mark on a circle or arc, Centre line between two lines.
+      // Centre lines (v2.409, step 5 of the Annotate plan): Centre mark on a circle or arc, Centre line between two lines.
       [
         cadTool('centermark', 'Centre mark', Crosshair, 'Centre mark (CENTERMARK): click a circle or arc; a horizontal and a vertical centre line through its centre, 3 mm on paper past it', 'CENTERMARK'),
         cadTool('centerline', 'Centre line', AlignCenterVertical, 'Centre line (CENTERLINE): click two lines; a centre line midway between them, 3 mm on paper past their ends', 'CENTERLINE')

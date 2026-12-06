@@ -1,3 +1,4 @@
+import { busductZ } from './busduct';
 import { C_MAX, C_MV, peakFactor, generatorKg, localSources, standbyXdPct, MOTOR_LOCKED_ROTOR_MULTIPLE, cableImpedance, cableSizeText, DEFAULT_GRID_XR, DEFAULT_TRANSFORMER_XR, faultCurrentKA, gridFaultMva, gridImpedance, gridSourceOf, impedanceToBoard, runsOf, supplySourceLevel, transformerZ, type Impedance } from './electrical';
 import { boardVoltageV } from './boardVoltage';
 import { transformerPrimaryKv } from './transformerVoltage';
@@ -41,7 +42,7 @@ export function puElements(project: Project, boardIds?: Set<string>): PuElement[
   const grids = new Set<string>();
   const cableRow = (name: string, f: Feeder): PuElement => ({
     element: name, data: `${cableSizeText(f)}, ${n(f.lengthM)} m`, baseKv: lvKv,
-    pu: toPu(cableImpedance(f.cableCsaMm2, f.lengthM, runsOf(f), feederFamily(project, f)), base), how: 'ohms ÷ base Z'
+    pu: toPu(busductZ(f, 'max') ?? cableImpedance(f.cableCsaMm2, f.lengthM, runsOf(f), feederFamily(project, f)), base), how: 'ohms ÷ base Z'
   });
   for (const b of project.boards) {
     if (b.upstreamId || !inScope(b.id)) continue;
