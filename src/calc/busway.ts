@@ -1,5 +1,5 @@
 import type { Project } from '../types';
-import { sizeRiser, type BusRiser, type BusbarType } from './busbar';
+import { BUSWAY_R_OPERATING_FACTOR, sizeRiser, type BusRiser, type BusbarType } from './busbar';
 import { boardOf, memoized } from './network';
 import { K_THETA_MIN } from './scSketch';
 
@@ -19,7 +19,7 @@ export interface BuswayTap {
   zMax: { r: number; x: number };
   /** Phase impedance for the minimum fault: R20 × 1.24, as for cables (Ω). */
   zMin: { r: number; x: number };
-  /** Phase + PE loop for the earth fault loop, R as in the busway data (Ω). */
+  /** Phase + PE loop for the earth fault loop, R at operating temperature: R20 × 1.2, as for cables (Ω). */
   loop: { r: number; x: number };
 }
 
@@ -54,6 +54,6 @@ function tapOf(project: Project, riser: BusRiser, boardId: string): BuswayTap | 
     riser, type, floor: fr.floor.name, lengthM, vdPct: fr.vdPct,
     zMax: { r: r20, x },
     zMin: { r: r20 * K_THETA_MIN, x },
-    loop: { r: rData + buswayPeMohmPerM(type) * km, x }
+    loop: { r: (r20 + buswayPeMohmPerM(type) * km) * BUSWAY_R_OPERATING_FACTOR, x }
   };
 }
