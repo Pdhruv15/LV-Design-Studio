@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.403', date: '2026-12-06',
+    items: [
+      { title: 'Protection checks in the fault study', text: 'A phase-neutral fault (maximum and minimum) through each cable\'s neutral in the short circuit report. Optional breaker data: making capacity Icm (checked against the peak current), clearing time and let-through I²t (a phase conductor adiabatic check at the maximum fault), and the incomer\'s Icu, Icm, Isd, tsd and Ii (or off). An optional margin on the earth fault trip check (1.2 is usual). Blank fields keep the results as before.' }
+    ]
+  },
+  {
     version: '2.400', date: '2026-12-06',
     items: [
       { title: 'Design CAD: Clean-up and text tools', text: 'OVERKILL removes duplicate and overlapping lines after tracing (trays and routes are never touched). TSUM totals the loads or lengths in picked texts; TXT2MTXT joins single-line texts into one note. JUMP draws half-circles where wires cross.', action: 'cad', actionLabel: 'Open Design CAD' },

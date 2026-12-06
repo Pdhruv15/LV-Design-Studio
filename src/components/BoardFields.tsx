@@ -30,6 +30,11 @@ export default function BoardFields({ board, onChange, section, building, groups
     set('protection', Object.values(p).some((v) => v !== undefined) ? p : undefined);
   };
   const numOrU = (v: string) => (v.trim() === '' || Number.isNaN(+v) ? undefined : +v);
+  const setInc = (patch: Partial<NonNullable<Board['incomerBreaker']>>) => {
+    const p = { ...board.incomerBreaker, ...patch };
+    set('incomerBreaker', Object.values(p).some((v) => v !== undefined) ? p : undefined);
+  };
+  const inc = board.incomerBreaker;
   const setEarth = (patch: Partial<NonNullable<Board['earthing']>>) => {
     const e = { ...board.earthing, ...patch };
     set('earthing', Object.values(e).some((v) => v !== undefined) ? e : undefined);
@@ -223,6 +228,14 @@ export default function BoardFields({ board, onChange, section, building, groups
               {INCOMER_DEVICES.map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
             </select>
           </label>
+          {(board.incomerDevice === 'ACB' || board.incomerDevice === 'MCCB') && <>
+            <label>Incomer Icu (kA)<input inputMode="decimal" value={inc?.icuKa ?? ''} onChange={(e) => setInc({ icuKa: numOrU(e.target.value) })} /></label>
+            <label>Incomer Icm (kA)<input inputMode="decimal" value={inc?.icmKa ?? ''} onChange={(e) => setInc({ icmKa: numOrU(e.target.value) })} /></label>
+            <label>Incomer Isd (× Ir)<input inputMode="decimal" value={inc?.isdMultiple ?? ''} onChange={(e) => setInc({ isdMultiple: numOrU(e.target.value) })} /></label>
+            <label>Incomer tsd (s)<input inputMode="decimal" value={inc?.tsdS ?? ''} onChange={(e) => setInc({ tsdS: numOrU(e.target.value) })} /></label>
+            <label>Incomer Ii (× Ir)<input inputMode="decimal" disabled={inc?.iiMultiple === 'off'} value={inc?.iiMultiple === 'off' ? '' : inc?.iiMultiple ?? ''} onChange={(e) => setInc({ iiMultiple: numOrU(e.target.value) })} /></label>
+            <label className="row"><input type="checkbox" checked={inc?.iiMultiple === 'off'} onChange={(e) => setInc({ iiMultiple: e.target.checked ? 'off' : undefined })} />Incomer Ii off</label>
+          </>}
           <label>Incomer CT ratio
             <input value={board.protection?.ctRatio ?? ''} placeholder={board.supply?.ctRatio ?? 'e.g. 1600/5A'}
               onChange={(e) => setProt({ ctRatio: e.target.value || undefined })} />

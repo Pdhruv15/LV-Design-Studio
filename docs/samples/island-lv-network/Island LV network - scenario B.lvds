@@ -28,6 +28,14 @@
       "sourcePrimaryKv": 11,
       "ratedCurrentA": 1600,
       "txRef": "T1",
+      "incomerDevice": "ACB",
+      "incomerBreaker": {
+        "icuKa": 50,
+        "icmKa": 105,
+        "isdMultiple": 3,
+        "tsdS": 0.3,
+        "iiMultiple": "off"
+      },
       "uid": "sample-island-b-board-1"
     },
     {
@@ -93,8 +101,10 @@
       "cores": 4,
       "breakerRatingA": 250,
       "breakerIcuKa": 36,
+      "breakerIcmKa": 75.6,
       "breakerType": "MCCB",
       "breakerImMultiple": 10,
+      "breakerClearingS": 0.01,
       "feedsBoardId": "DB-01",
       "cableType": "XLPE 1C",
       "uid": "sample-island-b-circuit-8"
@@ -111,8 +121,10 @@
       "cores": 4,
       "breakerRatingA": 200,
       "breakerIcuKa": 25,
+      "breakerIcmKa": 52.5,
       "breakerType": "MCCB",
       "breakerImMultiple": 10,
+      "breakerClearingS": 0.01,
       "feedsBoardId": "MP-01",
       "uid": "sample-island-b-circuit-9"
     },
@@ -128,8 +140,10 @@
       "cores": 4,
       "breakerRatingA": 50,
       "breakerIcuKa": 20,
+      "breakerIcmKa": 40,
       "breakerType": "MCCB",
       "breakerImMultiple": 10,
+      "breakerClearingS": 0.01,
       "feedsBoardId": "SDB-A",
       "uid": "sample-island-b-circuit-10"
     },
@@ -145,8 +159,10 @@
       "cores": 4,
       "breakerRatingA": 32,
       "breakerIcuKa": 20,
+      "breakerIcmKa": 40,
       "breakerType": "MCCB",
       "breakerImMultiple": 10,
+      "breakerClearingS": 0.01,
       "feedsBoardId": "SDB-B",
       "uid": "sample-island-b-circuit-11"
     },
@@ -162,8 +178,10 @@
       "cores": 4,
       "breakerRatingA": 40,
       "breakerIcuKa": 20,
+      "breakerIcmKa": 40,
       "breakerType": "MCCB",
       "breakerImMultiple": 10,
+      "breakerClearingS": 0.01,
       "feedsBoardId": "SDB-C",
       "uid": "sample-island-b-circuit-12"
     },
@@ -179,8 +197,10 @@
       "cores": 4,
       "breakerRatingA": 50,
       "breakerIcuKa": 20,
+      "breakerIcmKa": 40,
       "breakerType": "MCCB",
       "breakerImMultiple": 10,
+      "breakerClearingS": 0.01,
       "feedsBoardId": "SDB-D",
       "uid": "sample-island-b-circuit-13"
     },
@@ -217,6 +237,8 @@
       "phase": "R",
       "way": 2,
       "breakerType": "B",
+      "breakerClearingS": 0.01,
+      "breakerI2tA2s": 25000,
       "rcdMa": 30,
       "circuitPurpose": "sockets",
       "uid": "sample-island-b-circuit-15"
@@ -274,6 +296,7 @@
     }
   ],
   "updatedAt": "2026-11-23T00:00:00.000Z",
+  "sensitivityMargin": 1.2,
   "notes": "Anonymised demonstration data. Equipment, lengths and loads are illustrative. Revision S01, 400 V, 50 Hz, TN-S. The generator set G1, busduct W0, step-up transformer TU1 and 11 kV cable C1 are not modelled: the 11 kV bus is a grid source with the fault level of that chain (G1 + W0 + TU1 equivalent).",
   "gridSources": [
     {

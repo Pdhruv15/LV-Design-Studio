@@ -14,6 +14,8 @@ import { C_MIN, cpcOf, evaluateEarthing, instantaneousTripA } from '../calc/eart
 import { panelSummary } from '../calc/panelDemand';
 import { peakFactor, puFaultAt } from '../calc/perUnit';
 import { faultPointResults } from '../calc/faultPoints';
+import { phaseNeutralFault } from '../calc/phaseNeutral';
+import { incomerBreakerCheck } from '../calc/incomerBreaker';
 import { busVoltagesKv, solveSketch, type ScSketch } from '../calc/scSketch';
 import type { Board, Feeder, Project } from '../types';
 
@@ -29,7 +31,7 @@ interface Expected {
   faults: Record<string, Fault>;
   phaseNeutral: Record<string, { Ik1_max_kA: number; Ik1_min_kA: number }>;
   devices: { duty_Ik_kA: number; duty_ip_kA: number; breaking: string; making: string; Ik_min_protected_kA: number; sensitivity_ratio: number; sensitivity: string }[];
-  adiabatic: { S_min_mm2: number; k2S2_A2s: number }[];
+  adiabatic: { S_min_mm2: number; k2S2_A2s: number; result: string }[];
   loads: { Ib_A: number; result: string; P_kW?: number }[];
 }
 const exp = JSON.parse(fs.readFileSync(path.join(DIR, 'sample_project.json'), 'utf-8')) as {
@@ -203,11 +205,13 @@ function comparison(): string {
   // c. 7.2 phase-neutral
   const cRows: Row[] = [];
   for (const id of ['F4A', 'F4B', 'F4C', 'F4D', 'F5'] as const) {
-    cRows.push({ item: `${id} Ik1 max (phase-neutral)`, expected: EA.phaseNeutral[id].Ik1_max_kA, app: null, dec: 3 }, { item: `${id} Ik1 min`, expected: EA.phaseNeutral[id].Ik1_min_kA, app: null, dec: 3 },
-      { item: `${id} Ik1 max, scenario B`, expected: EB.phaseNeutral[id].Ik1_max_kA, app: null, dec: 3 });
+    const at = (p: Project) => (id === 'F5' ? phaseNeutralFault(p, 'SDB-A', f(p, 'C5')) : phaseNeutralFault(p, POINTS.find((x) => x.fp === id)!.board))!;
+    const a = at(pA), b = at(pB);
+    cRows.push({ item: `${id} Ik1 max (phase-neutral)`, expected: EA.phaseNeutral[id].Ik1_max_kA, app: a.maxKa, dec: 3 }, { item: `${id} Ik1 min`, expected: EA.phaseNeutral[id].Ik1_min_kA, app: a.minKa ?? null, dec: 3 },
+      { item: `${id} Ik1 max, scenario B`, expected: EB.phaseNeutral[id].Ik1_max_kA, app: b.maxKa, dec: 3 });
   }
   cRows.push({ item: 'F5 Ik1 max: nearest app figure, C5 end fault (2-core, no upstream neutral)', expected: EA.phaseNeutral.F5.Ik1_max_kA, app: evaluateFeeder(pA, f(pA, 'C5')).endFaultKA, dec: 3, nc: true });
-  out.push(table('c. 7.2 Phase-neutral faults', 'The app has no phase-neutral loop through the neutrals of the upstream cables.', cRows));
+  out.push(table('c. 7.2 Phase-neutral faults', 'App = `phaseNeutralFault`: the three-phase source impedance at the board (maximum: `impedanceToBoard`, c max 1.05, R20; minimum: `minImpedanceToBoard`, c min 0.95, R x 1.24) plus the neutral of each cable from LVB-01, and for F5 the phase and neutral of C5.', cRows));
   const loopRows: Row[] = [];
   const loopFeeders: [string, string][] = [['C4A', 'F4A'], ['C4B', 'F4B'], ['C4C', 'F4C'], ['C4D', 'F4D'], ['C5', 'F5']];
   for (const [id, fp] of loopFeeders) {
@@ -223,33 +227,51 @@ function comparison(): string {
     const fe = d.cable ? f(pA, d.cable) : undefined, feB = d.cable ? f(pB, d.cable) : undefined;
     const earth = fe ? evaluateEarthing(pA, fe) : undefined;
     const pickup = exp.inputs.devices.find((x) => x.id === d.q)!.pickup_A;
+    if (!fe) {
+      // Q1: the incomer breaker data on LVB-01 (incomerBreakerCheck).
+      const c = incomerBreakerCheck(pA, boardById(pA, d.board))!, cB = incomerBreakerCheck(pB, boardById(pB, d.board))!;
+      dRows.push(
+        { item: `${d.q} duty Ik'' (kA)`, expected: e.duty_Ik_kA, app: c.faultKa, dec: 3 },
+        { item: `${d.q} duty ip (kA)`, expected: e.duty_ip_kA, app: c.ipKa, dec: 3 },
+        { item: `${d.q} breaking (incomer Icu 50 kA)`, expected: e.breaking, app: status(c.icu!.status), dec: 0 },
+        { item: `${d.q} breaking, scenario B`, expected: eB.breaking, app: status(cB.icu!.status), dec: 0 },
+        { item: `${d.q} making (Icm >= ip, incomer Icm 105 kA)`, expected: e.making, app: status(c.icm!.status), dec: 0 },
+        { item: `${d.q} pick-up (A): Isd 3 x Ir, Ii off`, expected: pickup, app: c.pickup!.a, dec: 1 },
+        { item: `${d.q} minimum fault protected (kA): busbar Ik min`, expected: e.Ik_min_protected_kA, app: c.pickup!.minKa!, dec: 3 },
+        { item: `${d.q} sensitivity ratio: Ik min / pick-up`, expected: e.sensitivity_ratio, app: c.pickup!.ratio!, dec: 2 },
+        { item: `${d.q} sensitivity (Ik min >= 1.2 x pick-up)`, expected: e.sensitivity, app: status(c.pickup!.status), dec: 0 }
+      );
+      continue;
+    }
     dRows.push(
       { item: `${d.q} duty Ik'' (kA)`, expected: e.duty_Ik_kA, app: fe ? evaluateFeeder(pA, fe).breakerFaultKA : kA(pA, d.board), dec: 3 },
       { item: `${d.q} duty ip (kA)`, expected: e.duty_ip_kA, app: puFaultAt(pA, boardById(pA, d.board)).ipKa, dec: 3 },
       { item: `${d.q} breaking`, expected: e.breaking, app: fe ? status(evaluateFeeder(pA, fe).icuStatus) : null, dec: 0 },
       { item: `${d.q} breaking, scenario B`, expected: eB.breaking, app: feB ? status(evaluateFeeder(pB, feB).icuStatus) : null, dec: 0 },
-      { item: `${d.q} making (Icm)`, expected: e.making, app: null, dec: 0 },
+      { item: `${d.q} making (Icm >= ip)`, expected: e.making, app: fe ? (fe.breakerIcmKa ? status(evaluateFeeder(pA, fe).making!.status) : 'n/a') : null, dec: 0 },
       { item: `${d.q} pick-up (A): app = instantaneousTripA`, expected: pickup, app: fe ? instantaneousTripA(fe) : null, dec: 1 },
       { item: `${d.q} trip current used by the app's check (A): 5 x IΔn when the circuit has an RCD`, expected: pickup, app: earth ? earth.tripA : null, dec: 2, nc: true },
       { item: `${d.q} minimum fault protected (kA): app = phase-CPC at the far end of the cable`, expected: e.Ik_min_protected_kA, app: earth ? earth.faultA / 1000 : null, dec: 3, nc: true },
       { item: `${d.q} sensitivity ratio: app = If / trip current used`, expected: e.sensitivity_ratio, app: earth ? earth.faultA / earth.tripA : null, dec: 2, nc: true },
-      { item: `${d.q} sensitivity (app trip check)`, expected: e.sensitivity, app: earth ? status(earth.disconnection) : null, dec: 0 }
+      { item: `${d.q} sensitivity (app trip check, If >= 1.2 x Ia)`, expected: e.sensitivity, app: earth ? status(earth.disconnection) : null, dec: 0 }
     );
   }
-  out.push(table('d. 7.3 Devices Q1 to Q5', 'Q1 is the T1 incomer: a board device with no breaking-capacity or trip fields in the app. Duty at the board where the device is installed.', dRows));
+  out.push(table('d. 7.3 Devices Q1 to Q5', 'Q1 is the T1 incomer: the incomer breaker data on LVB-01 (ACB, Icu 50 kA, Icm 105 kA, Isd 3 x Ir, tsd 0.3 s, Ii off), checked by `incomerBreakerCheck`. Duty at the board where the device is installed.', dRows));
 
   // e. 7.4 adiabatic
   const eRows: Row[] = [];
   for (const [i, id] of CABLES.entries()) {
     const e = EA.adiabatic[i];
-    eRows.push({ item: `${id} S min, phase conductor (mm2), I'k at origin x sqrt(0.01) / 143`, expected: e.S_min_mm2, app: null, dec: 2 }, { item: `${id} k2S2 against let-through I2t`, expected: e.k2S2_A2s, app: null, dec: 0 });
+    const a = evaluateEarthing(pA, f(pA, id)).phaseAdiabatic!;
+    eRows.push({ item: `${id} S min, phase conductor (mm2), I'k at origin x sqrt(0.01) / 143`, expected: e.S_min_mm2, app: a.minMm2!, dec: 2 }, { item: `${id} k2S2 against let-through I2t`, expected: e.k2S2_A2s, app: a.k2s2, dec: 0 },
+      { item: `${id} phase conductor result`, expected: e.result, app: a.status === 'ok' ? (a.by === 'i2t' ? 'OK (let-through I²t)' : 'OK') : status(a.status), dec: 0 });
   }
   for (const [i, id] of CABLES.entries()) {
-    const e = EA.adiabatic[i], earth = evaluateEarthing(pA, f(pA, id));
-    const t = earth.faultA >= earth.tripA ? 0.1 : earth.requiredS;
+    const fe = f(pA, id), e = EA.adiabatic[i], earth = evaluateEarthing(pA, fe);
+    const t = earth.faultA >= earth.tripA ? fe.breakerClearingS ?? 0.1 : earth.requiredS;
     eRows.push({ item: `${id} nearest app figure: CPC S required (mm2), t ${t} s, CPC ${earth.cpcMm2} mm2, ${status(earth.adiabatic)}`, expected: e.S_min_mm2, app: earth.adiabaticWholeMm2, dec: 2, nc: true });
   }
-  out.push(table('e. 7.4 Cable adiabatic check', 'The app checks the protective conductor against the minimum earth fault current, not the phase conductor against the maximum fault and the device let-through.', eRows));
+  out.push(table('e. 7.4 Cable adiabatic check', 'Phase conductor: `phaseAdiabaticOf` (in `evaluateEarthing`), Ik\u2033 max at the cable origin (`breakerFaultKA`) with the device clearing time typed on each breaker (0.01 s), then k2S2 against the let-through I2t typed on Q5 (25000 A2s). The protective conductor is checked as before against the minimum earth fault current, now at the typed clearing time when the device trips instantaneously.', eRows));
 
   // f. 7.5 loads
   const fRows: Row[] = [];
