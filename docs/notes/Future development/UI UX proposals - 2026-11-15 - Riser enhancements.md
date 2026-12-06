@@ -42,15 +42,15 @@ The three risers work (v2.149; the riser code is unchanged since 2026-11-09). Th
 | L05 SMDB | 33.9 m | 0.07 % → 0.69 % | 0.40 % → 1.01 % | 25.52 → 19.94 kA |
 | L10 SMDB | 51.9 m | 0.07 % → 0.79 % | 0.40 % → 1.12 % | 25.52 → 17.60 kA |
 
-**A1 built in v2.383** (`src/calc/busway.ts`). A board on a tap-off now takes the busway in series before its own cable: the riser's own section drops up to its tap-off for the voltage drop, and the busway's R and X per metre over the feed and the height to the tap-off for the fault levels (R ÷ 1.2 to 20 °C for the maximum fault, R20 × 1.24 for the minimum). The earth fault loop adds the busway's phase + PE; the busway data has an optional PE resistance (`peMohmPerM`), with the phase R as the typical value when it is blank. The tap-off MCCB is checked against the fault at its tap-off. G+10 demo (busway 1000 A Cu, project 415 V), today → built:
+**A1 built in v2.383** (`src/calc/busway.ts`). A board on a tap-off now takes the busway in series before its own cable: the riser's own section drops up to its tap-off for the voltage drop, and the busway's R and X per metre over the feed and the height to the tap-off for the fault levels (the busway data is the manufacturer's R at 20 °C, taken as it is for the maximum fault and × 1.24 for the minimum). The earth fault loop adds the busway's phase + PE; the busway data has an optional PE resistance (`peMohmPerM`), with the phase R as the typical value when it is blank. The tap-off MCCB is checked against the fault at its tap-off. G+10 demo (busway 1000 A Cu, project 415 V), today → built:
 
 | G+10 board | Busway to its tap-off | Vd at the board | Fault at the board (max) | Minimum fault |
 |---|---|---|---|---|
-| Ground floor SMDB | 15 m | 0.06 % → 0.39 % | 26.48 → 24.94 kA | 23.72 → 22.15 kA |
-| L05 SMDB | 33.0 m | 0.07 % → 0.68 % | 25.52 → 22.25 kA | 22.60 → 19.28 kA |
-| L10 SMDB | 51.0 m | 0.07 % → 0.79 % | 25.52 → 20.70 kA | 22.60 → 17.74 kA |
+| Ground floor SMDB | 15 m | 0.06 % → 0.39 % | 26.48 → 24.79 kA | 23.72 → 21.97 kA |
+| L05 SMDB | 33.0 m | 0.07 % → 0.68 % | 25.52 → 21.90 kA | 22.60 → 18.88 kA |
+| L10 SMDB | 51.0 m | 0.07 % → 0.79 % | 25.52 → 20.19 kA | 22.60 → 17.17 kA |
 
-The drops match the table above. The maximum fault levels are higher than the table's because R is taken at 20 °C, as for cables. Not built yet: the PE column on the busway data table and in Busbar.xlsx, and the "longer than 15 m" tap-off cable check. D2 (match-line text under the flags) is fixed in the same version.
+The drops match the table above. The maximum fault levels are higher than the table's, which appear to have used R at operating temperature; the busway data is at 20 °C (confirmed 2026-12-06). Not built yet: the PE column on the busway data table and in Busbar.xlsx, and the "longer than 15 m" tap-off cable check. D2 (match-line text under the flags) is fixed in the same version.
 
 **A2. The tap-off unit is chosen from its MCCB.** Its rating becomes the next standard size at or above the MCCB in it, and at or above the floor current ÷ 0.85 as now. A floor with a typed load keeps today's rule. G+10: 160 A on L01–L10 (today 100 A) and 250 A on the ground floor (today 125 A).
 

@@ -19,13 +19,12 @@ export interface BuswayTap {
   zMax: { r: number; x: number };
   /** Phase impedance for the minimum fault: R20 × 1.24, as for cables (Ω). */
   zMin: { r: number; x: number };
-  /** Phase + PE loop for the earth fault loop, R at operating temperature (Ω). */
+  /** Phase + PE loop for the earth fault loop, R as in the busway data (Ω). */
   loop: { r: number; x: number };
 }
 
-/** The busway data's R is at operating temperature; R20 = R ÷ 1.2, the flat factor the app takes between a cable's R20
- * and its operating R when no temperature is set. */
-export const BUSWAY_R_OPERATING_FACTOR = 1.2;
+/** The busway data's R is the manufacturer's at 20 °C: R20 = R ÷ this factor, 1. */
+export const BUSWAY_R_DATA_TO_20C = 1;
 
 /** The busway's protective conductor (its housing) per metre, mΩ/m: the manufacturer's figure when typed, else the
  * phase R as a typical value. */
@@ -49,12 +48,12 @@ function tapOf(project: Project, riser: BusRiser, boardId: string): BuswayTap | 
   if (!type || !fr) return undefined;
   const lengthM = riser.feedM + fr.heightM;
   const km = lengthM / 1000; // mΩ/m × m ÷ 1000 = Ω; per km: mΩ/m = Ω/km
-  const rOp = type.rMohmPerM * km, x = type.xMohmPerM * km;
-  const r20 = rOp / BUSWAY_R_OPERATING_FACTOR;
+  const rData = type.rMohmPerM * km, x = type.xMohmPerM * km;
+  const r20 = rData / BUSWAY_R_DATA_TO_20C;
   return {
     riser, type, floor: fr.floor.name, lengthM, vdPct: fr.vdPct,
     zMax: { r: r20, x },
     zMin: { r: r20 * K_THETA_MIN, x },
-    loop: { r: rOp + buswayPeMohmPerM(type) * km, x }
+    loop: { r: rData + buswayPeMohmPerM(type) * km, x }
   };
 }
