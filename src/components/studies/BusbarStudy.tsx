@@ -121,8 +121,13 @@ export default function BusbarStudy({ project, onChange, onStatus }: { project: 
                 </span>
               </label>
               <label>Feed to the riser foot (m)<input inputMode="decimal" value={riser.feedM} onChange={(e) => setRiser({ feedM: num(e.target.value) ?? 0 })} /></label>
-              <label>Floor-to-floor height (m)<input inputMode="decimal" value={riser.floorHeightM} onChange={(e) => setRiser({ floorHeightM: num(e.target.value) ?? 3.6 })} /></label>
-              <label title="Floors the riser passes before the first tap-off (e.g. basements, podium)">Floors before the first tap-off<input inputMode="numeric" value={riser.offsetFloors} onChange={(e) => setRiser({ offsetFloors: Math.max(0, Math.round(num(e.target.value) ?? 0)) })} /></label>
+              <label title="From the levels: each tap-off at its level's height in Building information">Floor heights
+                <span className="seg">
+                  {([['levels', 'From the levels'], ['one', 'One height']] as const).map(([v, l]) => <button key={v} className={(res?.heightsFrom ?? 'one') === v ? 'on' : ''} onClick={() => setRiser({ floorHeights: v })}>{l}</button>)}
+                </span>
+              </label>
+              <label>Floor-to-floor height (m)<input inputMode="decimal" disabled={res?.heightsFrom === 'levels'} value={riser.floorHeightM} onChange={(e) => setRiser({ floorHeightM: num(e.target.value) ?? 3.6 })} /></label>
+              <label title="Floors the riser passes before the first tap-off (e.g. basements, podium)">Floors before the first tap-off<input inputMode="numeric" disabled={res?.heightsFrom === 'levels'} value={riser.offsetFloors} onChange={(e) => setRiser({ offsetFloors: Math.max(0, Math.round(num(e.target.value) ?? 0)) })} /></label>
               <label>Diversity
                 <select value={res?.diversityRule ?? 'iec'} onChange={(e) => {
                   const v = e.target.value;

@@ -60,16 +60,16 @@ describe('busway tap-off segment (riser proposal A1)', () => {
     }
   });
 
-  it('G+10 regression: the figures move toward the proposal (L10 0.07 % → 0.91 %, 25.52 → 20.19 kA)', () => {
+  it('G+10 regression: the figures move toward the proposal (L10 0.07 % → 0.93 %, 25.52 → 20.11 kA)', () => {
     const r = g10(), p = r.project, q = noRiser(p);
     const [gf, , , , , l05, , , , , l10] = r.panelIds;
     const vd = (x: Project, id: string) => Math.round(upstreamVoltageDropPct(x, id) * 100) / 100;
     const k = (x: Project, id: string) => Math.round(ka(x, id) * 100) / 100;
     expect([vd(q, gf), vd(q, l05), vd(q, l10)]).toEqual([0.06, 0.07, 0.07]);
     expect([k(q, gf), k(q, l05), k(q, l10)]).toEqual([26.48, 25.52, 25.52]);
-    expect([vd(p, gf), vd(p, l05), vd(p, l10)]).toEqual([0.45, 0.79, 0.91]);
-    expect([k(p, gf), k(p, l05), k(p, l10)]).toEqual([24.79, 21.9, 20.19]);
-    expect([gf, l05, l10].map((i) => Math.round(earthLoopPath(p, i).z.r * 1e5) / 100)).toEqual([8.07, 14.44, 17.25]); // R of Zs, mΩ
-    expect([gf, l05, l10].map((i) => Math.round(minFaultAtBoardKa(p, i)! * 100) / 100)).toEqual([21.97, 18.88, 17.17]);
+    expect([vd(p, gf), vd(p, l05), vd(p, l10)]).toEqual([0.45, 0.81, 0.93]);
+    expect([k(p, gf), k(p, l05), k(p, l10)]).toEqual([24.79, 21.81, 20.11]);
+    expect([gf, l05, l10].map((i) => Math.round(earthLoopPath(p, i).z.r * 1e5) / 100)).toEqual([8.07, 14.58, 17.39]); // R of Zs, mΩ
+    expect([gf, l05, l10].map((i) => Math.round(minFaultAtBoardKa(p, i)! * 100) / 100)).toEqual([21.97, 18.79, 17.09]);
   });
 });
