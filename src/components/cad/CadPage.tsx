@@ -142,7 +142,7 @@ import DeviceToolbar from './DeviceToolbar';
 import { AnnoPanel, type HatchOpts } from './AnnotatePanel';
 import { HatchStrip, type HatchOriginAt, type HatchPick } from './HatchStrip';
 import { annoOf, centreOf, hatchArea, hatchBox, hatchBoundaryItems, hatchItem, hatchOutline, hatchOutlinePts, islandsIn, HATCH_START, leaderItems, northArrowItems, roomTagItems, symbolUnits, SYMBOL_R_MM, textUnits, unitsPerPaperMm, type HatchSpec } from '../../model/cadAnnotate';
-import { alignedTo, alignEdge, cased, centredAt, ISO_TEXT_MM, justLabel, keynoteItems, legendNext, nextKeynote, numberText, oriented, padOf, parseFrame, parseJust, rejustified, spaced, textBox, textHeightInfo, textWidth, untaggedRooms, withTextHeight, type AlignMode, type CaseMode, type OrientMode } from '../../model/cadText';
+import { alignedTo, alignEdge, cased, centredAt, ISO_TEXT_MM, justLabel, keynoteItems, legendNext, nextKeynote, numberText, oriented, padOf, parseFrame, parseJust, rejustified, spaced, textBox, textCorners, textHeightInfo, textWidth, untaggedRooms, withTextHeight, type AlignMode, type CaseMode, type OrientMode } from '../../model/cadText';
 import { LayerPalette, layerRows, type LayerRow } from './CadLayerManager';
 import { PropertiesPalette } from './CadProperties';
 import { isTbFile, LOGO_BOX, logoItems, saveTitleBlockFromCad, TB_FIELDS, TB_LAYERS, tbIdOf } from '../../model/titleBlockCad';
@@ -154,6 +154,7 @@ import { blockStandIn, standInHandle, standInsFor, takeOverNote, takeOverSummary
 import { drawnLayers, effective, layerStylesOf, LINETYPES, matchedProps, styleOf, withProps, type ObjectProps } from '../../model/cadLayerStyle';
 import { colourCss, colourLabel } from '../../model/cadColours';
 import { applyLayerPatch, archOnOf, currentLayerOf, extentsOf, isolate, layerFileOf, layersToChange, newLayerName, newPropsOf, renameLayer, restoreState, unisolate, withCurrentLayer, withNewLayer, withNewProps, withoutLayer, withoutState, withSavedState, BAD_CHARS, type LayerPatch } from '../../model/cadLayerState';
+import { annoFindings, fixHeights, isoAtLeast, layoutScaleOf, paperScaleOf, rescaleItems, rescaleTotal, type AnnoCtx, type AnnoFinding } from '../../model/cadRescale';
 import { followLinks, jumpLine, joinTexts, overkill, swlinkItems, textNumbers, tsumLine, tsumTotal, type TextPart } from '../../model/cadCleanup';
 import { angleBetween, copiesToLayer, idMaker, mergeLayers, mergeRefusal, objectsOn, toLayer, walkOrder, walkStep } from '../../model/cadLayerTools';
 import { DrawnSelectionPanel, ED_START, EditToolPanel, kindOf, SketchToolbar, type EditSettings, type EditTool, type SketchEdit } from './SketchEditPanel';
@@ -189,8 +190,10 @@ const NO_IDS: ReadonlySet<string> = new Set();
 const LH_NAME: Partial<Record<CadTool, string>> = { laycur: 'LAYCUR', copytolayer: 'COPYTOLAYER', laymrg: 'LAYMRG', laywalk: 'LAYWALK', idpoint: 'ID', angle: 'ANGLE' };
 type LayerHk = { step: 'pick' | 'layer' | 'obj' | 'create' | 'from' | 'fromName' | 'into' | 'intoName' | 'confirm' | 'walk' | 'point' | 'first' | 'second'; ids?: string[]; name?: string; from?: string; into?: string; seg?: [Pt, Pt] };
 /** OVERKILL, TSUM, TXT2MTXT, JUMP and SWLINK (src/model/cadCleanup.ts): the word each says first, and what each asks next. */
-const CK_NAME: Partial<Record<CadTool, string>> = { overkill: 'OVERKILL', tsum: 'TSUM', txt2mtxt: 'TXT2MTXT', jump: 'JUMP', swlink: 'SWLINK' };
-type CleanHk = { step: 'pick' | 'tol' | 'after' | 'where' | 'line' | 'mode' | 'sw' | 'lights'; ids?: string[] | 'all'; parts?: TextPart[]; line?: string; sw?: string; lights?: string[] };
+const CK_NAME: Partial<Record<CadTool, string>> = { overkill: 'OVERKILL', tsum: 'TSUM', txt2mtxt: 'TXT2MTXT', jump: 'JUMP', swlink: 'SWLINK', rescale: 'RESCALE', annocheck: 'ANNOCHECK' };
+/** RESCALE and ANNOCHECK (src/model/cadRescale.ts) take the same hook: `from`, `to` (RESCALE); `mode`, `paper`, `pscale`, `min`, the findings and the one shown (ANNOCHECK). */
+type CleanHk = { step: 'pick' | 'tol' | 'after' | 'where' | 'line' | 'mode' | 'sw' | 'lights' | 'rsFrom' | 'rsScope' | 'rsSel' | 'acSrc' | 'acPaper' | 'acScale' | 'acMin' | 'acLoop'; ids?: string[] | 'all'; parts?: TextPart[]; line?: string; sw?: string; lights?: string[];
+  from?: number; to?: number; mode?: 'layouts' | 'paper'; paper?: string; pscale?: number; min?: number; finds?: AnnoFinding[]; at?: number };
 const PROMPT: Record<CadTool, string> = {
   none: 'Click an object to see what it is.',
   dist: 'DI  Specify first point:',
@@ -222,6 +225,8 @@ const PROMPT: Record<CadTool, string> = {
   idpoint: 'ID  Specify point:',
   angle: 'ANGLE  Select the first line:',
   overkill: 'OVERKILL  Select objects or Enter for all drawn lines:',
+  rescale: 'RESCALE  From 1:<100> to 1:<200>:',
+  annocheck: 'ANNOCHECK  Check [Each layout/Paper and scale] <Each layout>:',
   tsum: 'TSUM  Select texts:',
   txt2mtxt: 'TXT2MTXT  Select texts:',
   jump: 'JUMP  Select the line that jumps:',
@@ -668,7 +673,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   const [lh, setLh] = useState<LayerHk | null>(null);
   // OVERKILL, TSUM, TXT2MTXT, JUMP, SWLINK: what each asks next; the tolerance (mm) and the jump kind last used.
   const [ck, setCk] = useState<CleanHk | null>(null);
-  const ckLast = useRef<{ tol: number; jump: 'arc' | 'gap' }>({ tol: 1, jump: 'arc' });
+  const ckLast = useRef<{ tol: number; jump: 'arc' | 'gap'; min: number }>({ tol: 1, jump: 'arc', min: 1.8 });
   const walkRef = useRef<{ base: Project; rows: LayerRow[]; order: string[]; i: number; shown: boolean } | null>(null);
   const [lw, setLw] = useState<{ step: 'pick' | 'after' | 'where' | 'side' | 'segment' | 'text' | 'every'; side: LabelSide; last?: string; seg?: { id: string; a: Pt; b: Pt; def: string }; heading?: string; rows?: string[][] } | null>(null);
   // TCOUNT: its prefix, number, step, digits and suffix, what it asks for next, and the texts placed (for Undo).
@@ -854,7 +859,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     const he = heNext.current; heNext.current = null;
     const preHatches = tool === 'hatchedit' ? (pickedSk.length ? pickedSk : selSketch ? [selSketch] : []).filter((x) => x.hatch).map((x) => x.id) : [];
     setHeIds(he ? he.ids : preHatches); setHePhase(he?.phase ?? null); setHatchPick('point'); setBoundIsl(true);
-    cad.say(`Command: ${PICK_FIRST.includes(tool) && first ? (tool === 'draworder' ? (drMode === 'above' || drMode === 'under' ? DR_REF : DR_OPTIONS) : tool === 'array' ? arrayType(edSet) : TEXT_TOOLS.includes(tool) ? textToolPrompt(tool) : `${tool.toUpperCase()}  ${tool === 'mirror' ? 'Specify first point of the mirror line:' : tool === 'scale' ? 'Specify base point:' : tool === 'align' ? ALIGN_SAY[0].slice(7) : 'Enter to join them:'}`) : tool === 'matchprop' && mp ? 'MATCHPROP  Select destination object(s):' : pre && tool === 'offset' ? OFFSET_SIDE : tool === 'insert' && !insBlock ? 'INSERT  Block name:' : tool === 'attpick' ? PROMPT.attpick : tool === 'blockpick' && blockDlg?.picking === 'objects' ? 'BLOCK  Select objects — Enter when done:' : tool === 'none' && recent[0] ? repeatHint(recent[0].label) : tool === 'cable' && routeService === 'elv' ? `ROUTE  Optimal ${SYSTEM_LABEL[elvRouteSystem]} route: click source and destination.` : tool === 'cable' && lvRouteMode === 'optimal' ? 'ROUTE  Optimal LV route: choose the cable, then click source and destination.' : editPrompt(tool, edSet)}`);
+    cad.say(`Command: ${PICK_FIRST.includes(tool) && first ? (tool === 'draworder' ? (drMode === 'above' || drMode === 'under' ? DR_REF : DR_OPTIONS) : tool === 'array' ? arrayType(edSet) : TEXT_TOOLS.includes(tool) ? textToolPrompt(tool) : `${tool.toUpperCase()}  ${tool === 'mirror' ? 'Specify first point of the mirror line:' : tool === 'scale' ? 'Specify base point:' : tool === 'align' ? ALIGN_SAY[0].slice(7) : 'Enter to join them:'}`) : tool === 'matchprop' && mp ? 'MATCHPROP  Select destination object(s):' : pre && tool === 'offset' ? OFFSET_SIDE : tool === 'insert' && !insBlock ? 'INSERT  Block name:' : tool === 'attpick' ? PROMPT.attpick : tool === 'blockpick' && blockDlg?.picking === 'objects' ? 'BLOCK  Select objects — Enter when done:' : tool === 'none' && recent[0] ? repeatHint(recent[0].label) : tool === 'cable' && routeService === 'elv' ? `ROUTE  Optimal ${SYSTEM_LABEL[elvRouteSystem]} route: click source and destination.` : tool === 'cable' && lvRouteMode === 'optimal' ? 'ROUTE  Optimal LV route: choose the cable, then click source and destination.' : tool === 'rescale' ? ckPrompt({ step: 'rsFrom' }) : editPrompt(tool, edSet)}`);
     if (tool === 'hatchedit' && preHatches.length && !he) cad.say(hatchEditSay(null, preHatches.length));
     // The multileader tools: what is picked already decides the first step.
     const mls = pickedSk.filter((x) => x.kind === 'mleader');
@@ -5681,6 +5686,14 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
       case 'where': return 'TSUM  Click where the total goes:';
       case 'mode': return `JUMP  [Arc/Gap] <${ckLast.current.jump === 'arc' ? 'Arc' : 'Gap'}>:`;
       case 'lights': return 'SWLINK  Select the lights it controls, then Enter:';
+      case 'rsFrom': return `RESCALE  From 1:<${anno.scale}> to 1:<${anno.scale * 2}>:`;
+      case 'rsScope': return 'RESCALE  [All annotation/Selection] <All>:';
+      case 'rsSel': return 'RESCALE  Select objects:';
+      case 'acSrc': return PROMPT.annocheck;
+      case 'acPaper': return 'ANNOCHECK  Paper [A0/A1/A2/A3/A4] <A1>:';
+      case 'acScale': return `ANNOCHECK  Print scale 1:<${anno.scale}>:`;
+      case 'acMin': return `ANNOCHECK  Smallest text [1.8/2.5] <${ckLast.current.min}>:`;
+      case 'acLoop': { const n = h.finds?.length ?? 0; return `ANNOCHECK  ${n} finding${n === 1 ? '' : 's'}. [Next/Zoom to n/Pick all/Fix/Done] <Next>:`; }
       default: return PROMPT[tool];
     }
   };
@@ -5690,6 +5703,8 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   function ckStart() {
     const name = CK_NAME[tool]!;
     if (!view) { cad.say(`${name}  Open a drawing first.`); cad.setTool('none'); return; }
+    if (tool === 'rescale') { setCk({ step: 'rsFrom' }); return; }
+    if (tool === 'annocheck') { setCk({ step: 'acSrc' }); cad.say(PROMPT.annocheck); return; }
     if (tool === 'swlink') {
       if (!floor) { cad.say('SWLINK  Open a drawing of a level first.'); cad.setTool('none'); return; }
       const sws = pickedItems.filter(isSwitch);
@@ -5757,10 +5772,118 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     change(addSketch(project, view.file, item).project, `SWLINK  Switch ${sw.label} → ${ckN(lights.length, 'light', 'lights')} · ⌘Z to undo`);
     cad.setTool('none');
   }
+  // ---- RESCALE and ANNOCHECK (src/model/cadRescale.ts)
+
+  const rcN = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+  /** "200", "1:200", "100 200" or "1:100 to 1:200" as the scales typed: one number is the new scale, two are from and to. */
+  function rsScales(raw: string): { from?: number; to: number } | undefined {
+    const nums = raw.replace(/\bto\b/gi, ' ').replace(/1\s*:/g, ' ').split(/[\s,]+/).filter(Boolean).map(Number);
+    if (!nums.length || nums.length > 2 || nums.some((x) => !(x > 0) || !Number.isFinite(x))) return undefined;
+    return nums.length === 1 ? { to: nums[0] } : { from: nums[0], to: nums[1] };
+  }
+  /** RESCALE: what is drawn resized for the new annotation scale, and the scale set, as one undo step. */
+  function rsRun(ids: string[] | 'all', h: CleanHk) {
+    if (!view || !h.from || !h.to) return;
+    const r = rescaleItems(sketch, ids, h.from, h.to), k = r.counts, total = rescaleTotal(k), na = r.left.northArrows;
+    const parts = [rcN(k.texts, 'text', 'texts'), rcN(k.dimensions, 'dimension', 'dimensions'), rcN(k.leaders, 'leader', 'leaders'), rcN(k.tags, 'tag', 'tags'), rcN(k.keynotes, 'keynote', 'keynotes'), rcN(k.clouds, 'cloud', 'clouds'), rcN(k.frames, 'frame', 'frames')].filter((x) => !x.startsWith('0 '));
+    const left = na ? ` · ${na === 1 ? '1 north arrow left: redraw it' : `${na} north arrows left: redraw them`} at 1:${h.to}` : '';
+    const said = total ? `${rcN(total, 'object', 'objects')} resized for 1:${h.to} (${parts.join(', ')}) · ⌘Z to undo${left}` : `no annotation to resize; annotation scale set to 1:${h.to} · ⌘Z to undo${left}`;
+    change({ ...withSketchItems(project, view.file, r.items), cadAnno: { ...anno, scale: h.to } }, `RESCALE  ${said}`);
+    cad.setTool('none');
+  }
+  /** Where things print for ANNOCHECK: by each layout's viewports, or one paper and scale; and the device symbols. */
+  function acCtxOf(h: CleanHk): AnnoCtx {
+    const devices = placed.map((d) => ({ at: [d.x / units.factor, d.y / units.factor] as Pt, r: rUnits * (d.what === 'board' ? 2 : 1) }));
+    return { metresPerUnit: units.factor, devices, scaleOf: h.mode === 'paper' ? paperScaleOf(h.paper ?? 'A1', h.pscale ?? anno.scale) : layoutScaleOf(drawingLayoutsOf(project, view?.file), units.factor * 1000) };
+  }
+  /** The findings listed in the history (at most 20), then the loop's prompt. */
+  function acRun(h: CleanHk) {
+    const min = h.min ?? 1.8, finds = annoFindings(sketch, acCtxOf(h), min);
+    if (!finds.length) { cad.say(`ANNOCHECK  Every text prints at ${min} mm or more.`); cad.setTool('none'); return; }
+    finds.slice(0, 20).forEach((f) => cad.say(`${f.n}  ${f.text}`));
+    if (finds.length > 20) cad.say(`…  ${finds.length - 20} more (numbers 21 to ${finds.length})`);
+    const next: CleanHk = { ...h, step: 'acLoop', finds, at: -1 }; setCk(next); cad.say(ckPrompt(next));
+  }
+  /** Zooms to finding i and picks its objects. */
+  function acShow(h: CleanHk, i: number) {
+    const f = h.finds?.[i];
+    if (!f) return;
+    const its = sketch.filter((it) => f.ids.includes(it.id)), pts = its.flatMap((it) => (it.kind === 'text' ? textCorners(it) : it.pts)), bx = boxOf(pts), tall = Math.max(...its.map((it) => it.h ?? 0), 0);
+    if (bx) { const pad = Math.max(0.25 * Math.max(bx[2] - bx[0], bx[3] - bx[1]), 6 * tall, 1 / units.factor); zoomTo({ kind: 'window', a: [bx[0] - pad, bx[1] - pad], b: [bx[2] + pad, bx[3] + pad] }); }
+    pick([], its); setCk({ ...h, at: i });
+    cad.say(`ANNOCHECK  Finding ${i + 1} of ${h.finds!.length} picked and in view.`); cad.say(ckPrompt(h));
+  }
+  /** The words typed at RESCALE's and ANNOCHECK's prompts. */
+  function rcInput(raw: string, c: string, bad: () => void) {
+    if (!ck || !view) return;
+    const go = (h: CleanHk) => { setCk(h); cad.say(ckPrompt(h)); };
+    switch (ck.step) {
+      case 'rsFrom': {
+        const r = c ? rsScales(raw) : { to: anno.scale * 2 };
+        if (!r) { cad.say(`RESCALE  Type a scale such as 200, or 100 to 200. ${ckPrompt(ck)}`); return; }
+        const from = r.from ?? anno.scale;
+        if (from === r.to) { cad.say(`RESCALE  Already 1:${from}: nothing to resize.`); cad.setTool('none'); return; }
+        go({ ...ck, step: 'rsScope', from, to: r.to }); return;
+      }
+      case 'rsScope': {
+        if (c === '' || c === 'A' || c === 'ALL' || c === 'ALL ANNOTATION') { rsRun('all', ck); return; }
+        if (c === 'S' || c === 'SELECTION') { if (pickedSk.length) rsRun(pickedSk.map((x) => x.id), ck); else go({ ...ck, step: 'rsSel' }); return; }
+        bad(); return;
+      }
+      case 'rsSel': {
+        if (c) { cad.say(ckPrompt(ck)); return; }
+        if (pickedSk.length) rsRun(pickedSk.map((x) => x.id), ck); else cad.setTool('none');
+        return;
+      }
+      case 'acSrc': {
+        const mode = c === '' || c === 'E' || c === 'EACH' || c === 'EACH LAYOUT' ? 'layouts' : c[0] === 'P' ? 'paper' : undefined;
+        if (!mode) { bad(); return; }
+        if (mode === 'layouts' && !drawingLayoutsOf(project, view.file).some((l) => l.viewports.length)) { cad.say('ANNOCHECK  No layouts yet: check by Paper and scale.'); go({ ...ck, step: 'acPaper', mode: 'paper' }); return; }
+        go({ ...ck, mode, step: mode === 'paper' ? 'acPaper' : 'acMin' }); return;
+      }
+      case 'acPaper': {
+        const paper = c === '' ? 'A1' : /^A[0-4]$/.test(c) ? c : undefined;
+        if (!paper) { bad(); return; }
+        go({ ...ck, step: 'acScale', paper }); return;
+      }
+      case 'acScale': {
+        const n = c === '' ? anno.scale : Number(raw.replace(/^\s*1\s*:/, ''));
+        if (!(n > 0) || !Number.isFinite(n)) { cad.say(`ANNOCHECK  A scale such as 100 or 1:200. ${ckPrompt(ck)}`); return; }
+        go({ ...ck, step: 'acMin', pscale: n }); return;
+      }
+      case 'acMin': {
+        const mm = c === '' ? ckLast.current.min : Number(raw.replace(',', '.'));
+        if (mm !== 1.8 && mm !== 2.5) { cad.say(`ANNOCHECK  Type 1.8 or 2.5. ${ckPrompt(ck)}`); return; }
+        ckLast.current.min = mm; acRun({ ...ck, min: mm }); return;
+      }
+      case 'acLoop': {
+        const fs = ck.finds ?? [], n = fs.length, num = /^(?:Z(?:OOM)?(?:\s+TO)?\s*)?(\d+)$/.exec(c);
+        if (c === '' || c === 'N' || c === 'NEXT') { acShow(ck, ((ck.at ?? -1) + 1) % n); return; }
+        if (num) { const i = Number(num[1]); if (i < 1 || i > n) cad.say(`ANNOCHECK  Finding numbers run from 1 to ${n}. ${ckPrompt(ck)}`); else acShow(ck, i - 1); return; }
+        if (c === 'P' || c === 'PICK' || c === 'PICK ALL' || c === 'PICKALL') {
+          const ids = new Set(fs.flatMap((f) => f.ids)), its = sketch.filter((it) => ids.has(it.id));
+          pick([], its); cad.say(`ANNOCHECK  ${picks(its.length)}: TH or RESCALE now work on them.`); cad.setTool('none'); return;
+        }
+        if (c === 'F' || c === 'FIX') {
+          const min = ck.min ?? 1.8, r = fixHeights(sketch, fs, acCtxOf(ck), min);
+          if (!r.fixed) { cad.say('ANNOCHECK  No texts printing too small to fix.'); cad.say(ckPrompt(ck)); return; }
+          change(withSketchItems(project, view.file, r.items), `ANNOCHECK  ${rcN(r.fixed, 'text', 'texts')} raised to ${isoAtLeast(min)} mm · ⌘Z to undo`); cad.setTool('none'); return;
+        }
+        if (c === 'D' || c === 'DONE') { cad.setTool('none'); return; }
+        bad(); return;
+      }
+    }
+  }
   /** A click with one of these tools. */
   function ckClick(at: Pt, pixel: number) {
     if (!ck || !view) return;
     const name = CK_NAME[tool]!;
+    if (ck.step === 'rsSel') {
+      const sk = hitAt(pickable, at, pickR * pixel);
+      if (!sk) { cad.say(`RESCALE  Nothing there. ${ckPrompt(ck)}`); return; }
+      const sks = pickedKeys.has(`sk:${sk.id}`) ? pickedSk.filter((x) => x.id !== sk.id) : [...pickedSk, sk];
+      pick([], sks); cad.say(`RESCALE  ${picks(sks.length)} — Enter when done`); return;
+    }
     if (ck.step === 'pick') {
       const sk = hitAt(pickable, at, pickR * pixel);
       if (!sk || !ckPickable(sk)) { cad.say(`${name}  Nothing there. ${PROMPT[tool]}`); return; }
@@ -5793,6 +5916,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   function ckInput(raw: string, c: string) {
     if (!ck || !view) return;
     const name = CK_NAME[tool]!, bad = () => cad.say(`${name}  "${raw}" is not an option. ${ckPrompt(ck)}`);
+    if (ck.step.startsWith('rs') || ck.step.startsWith('ac')) { rcInput(raw, c, bad); return; }
     switch (ck.step) {
       case 'pick': {
         if (c) { cad.say(PROMPT[tool]); return; }

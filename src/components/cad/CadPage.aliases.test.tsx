@@ -436,6 +436,36 @@ describe('CAD command aliases (2026-11-14)', () => {
       await until(() => state.history.includes('OVERKILL  1 duplicate line removed, 0 overlaps cut back · ⌘Z to undo'));
       expect(items().map((x) => x.id)).toEqual(['S1', 'S3']);
     });
+    it('RESCALE 200 resizes a drawn text for 1:200, says so and sets the annotation scale as one undo step', async () => {
+      project = { ...villa, cadSketch: [{ file: FILE, items: [t('S1', 'Lobby', 0)] }] };
+      act(() => root.render(<Host start={project} />)); await flush();
+      await command('RESCALE');
+      await until(() => hist().includes('RESCALE  From 1:<100> to 1:<200>:'));
+      await command('200');
+      await until(() => hist().includes('RESCALE  [All annotation/Selection] <All>:'));
+      await command('');
+      await until(() => state.history.includes('RESCALE  1 object resized for 1:200 (1 text) · ⌘Z to undo'));
+      expect(items()[0].h).toBe(500);
+      expect(project.cadAnno?.scale).toBe(200);
+    });
+    it('ANNOCHECK by Paper and scale numbers a text that prints too small and offers the loop', async () => {
+      project = { ...villa, cadSketch: [{ file: FILE, items: [t('S1', 'Lobby', 0)] }] };
+      act(() => root.render(<Host start={project} />)); await flush();
+      await command('ANNOCHECK');
+      await until(() => hist().includes('ANNOCHECK  Check [Each layout/Paper and scale] <Each layout>:'));
+      await command('');
+      await until(() => state.history.includes('ANNOCHECK  No layouts yet: check by Paper and scale.'));
+      await command('');
+      await until(() => hist().includes('ANNOCHECK  Print scale 1:<100>:'));
+      await command('200');
+      await until(() => hist().includes('ANNOCHECK  Smallest text [1.8/2.5] <1.8>:'));
+      await command('');
+      await until(() => state.history.includes('1  "Lobby" prints 1.25 mm (paper A1, 1:200)'));
+      await until(() => hist().includes('ANNOCHECK  1 finding. [Next/Zoom to n/Pick all/Fix/Done] <Next>:'));
+      await command('F');
+      await until(() => state.history.includes('ANNOCHECK  1 text raised to 1.8 mm · ⌘Z to undo'));
+      expect(items()[0].h).toBe(360);
+    });
     it('TSUM on picked texts says the total in the history, and Write at a point puts it on LV-ANNO', async () => {
       project = { ...villa, cadSketch: [{ file: FILE, items: [t('S1', '1.2 kW', 0), t('S2', '800 W', 400), t('S3', 'Lobby', 800)] }] };
       act(() => root.render(<Host start={project} />)); await flush();

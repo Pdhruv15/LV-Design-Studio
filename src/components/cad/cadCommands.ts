@@ -178,6 +178,8 @@ export const CAD_COMMANDS: readonly CadCommand[] = [
   { aliases: ['TXT2MTXT'], desc: 'Join the single-line texts picked, top to bottom, into one note', tool: 'txt2mtxt' },
   { aliases: ['JUMP', 'CROSSOVER'], desc: 'Draw a half-circle (or a gap) in a line where other lines cross it', tool: 'jump' },
   { aliases: ['SWLINK', 'CONTROL'], desc: 'Link a switch to the lights it controls with a dashed line that follows them when they move', tool: 'swlink' },
+  { aliases: ['RESCALE', 'ANNORESCALE'], desc: 'Resize the texts, notes, dimensions, leaders, tags, keynotes and clouds drawn for one annotation scale so they print the same at another; sets the annotation scale', tool: 'rescale' },
+  { aliases: ['ANNOCHECK', 'CHECKTEXT'], desc: 'Check every layout, or a paper and scale, for texts that print too small, off the ISO heights, mixed on a layer, overlapping, or dimensions typed over; step through, pick or fix them', tool: 'annocheck' },
   { aliases: ['KN', 'KEYNOTE'], desc: 'A numbered hexagon keynote with a line in the legend', tool: 'keynote' },
   { aliases: ['DIM'], desc: 'Dimension: click a line, arc or circle (its length, radius or diameter), or two points', tool: 'dim' },
   { aliases: ['DAL', 'DIMALIGNED'], desc: 'Aligned dimension: two points, along them', tool: 'dimal' },

@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.429', date: '2026-12-07',
+    items: [
+      { title: 'Design CAD: Rescale annotation (RESCALE)', text: 'Moving a plan from 1:100 to 1:200? RESCALE resizes the texts, notes, dimensions, leaders, tags, keynotes and clouds already drawn so they print the same size, and sets the new annotation scale. Walls, trays and devices are left as they are.', action: 'cad', actionLabel: 'Open Design CAD' },
+      { title: 'Design CAD: Check text sizes (ANNOCHECK)', text: 'ANNOCHECK checks every layout, or a paper and scale you type, for texts that would print below 1.8 mm (or 2.5 mm), heights outside the ISO series, mixed heights on a layer, overlapping texts and dimensions typed over. Step through them, pick them all, or fix the small ones in one go.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
     version: '2.428', date: '2026-12-07',
     items: [
       { title: 'Design CAD: Tables panel', text: 'Annotate has a Tables panel after Tags. Table (TABLE, TB) asks for the rows, columns and a heading, then where its top left corner goes; it is drawn as lines and texts on LV-ANNO at the annotation text height, so it prints and saves to DXF and DWG as any line and text. Edit a cell with ED or a double-click. Count (COUNT) and Lengths (LENSUM) are beside it, working as before. Tables made from project data come next.' }
