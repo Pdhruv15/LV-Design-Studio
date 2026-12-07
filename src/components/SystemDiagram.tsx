@@ -30,7 +30,7 @@ import { cables } from '../calc/cableTable';
 import { upsLoadingPct } from '../calc/sizing';
 import { isMotor, starterInfo, starterOf } from '../calc/motor';
 import { sldDevices } from '../diagram/sldDevices';
-import { breakerText, cableLines, fireRatedWarning, icuText, incomerReach, incomerTexts, isolatorText, busbarLines, sparePoles, spareText, supplyReach, textWidth } from '../diagram/panelLabels';
+import { breakerText, cableLines, fireRatedWarning, icuText, incomerReach, incomerTexts, isolatorText, busbarLines, sparePoles, spareText, supplyReach, textWidth, demandLines } from '../diagram/panelLabels';
 import { earthPitsByDefault, supplyMode, supplyPoint } from '../diagram/supplyPoint';
 import { SourceSym } from '../diagram/sourceSymbol';
 import { cableSizeText, faultCurrentKA, impedanceToBoard, runsOf, sourceAssumed, upstreamVoltageDropPct } from '../calc/electrical';
@@ -1960,6 +1960,9 @@ export default function SystemDiagram({
                 const panel = n.panelBoardId ? project.boards.find((b) => b.id === n.panelBoardId) : undefined;
                 const sym = panel && panelSymbolOf(project, panel);
                 const panelPlace = showPlace && panel ? placeOf(panel, 26) : undefined;
+                // TCL and MDL on one line when it fits the slot, else one per line (a neighbouring end board's text must not run into it).
+                const dem = panel ? (() => { const p = panelSummary(project, panel); return demandLines(fmtFixed(p.tclKw, 2), fmtFixed(p.mdlKw, 2), LEAF_W - 6); })() : undefined;
+                const demX = dem && dem.length > 1 ? 13 : 0;
                 return (
                 <>
                   {panel && sym ? (
@@ -1986,14 +1989,15 @@ export default function SystemDiagram({
                   <text className="b lod-name" x={n.x} y={y + 132 + ex} textAnchor="middle" data-fit-width={cadSlot - 6}>{trunc(panel?.id ?? f.id, 16)}</text>
                   <text className="m" x={n.x} y={y + 146 + ex} textAnchor="middle">{trunc(panel ? panel.name : f.name, 19)}</text>
                   <text x={n.x} y={y + 160 + ex} textAnchor="middle" data-fit-width={cadSlot - 6}>
-                    {panel ? (() => { const p = panelSummary(project, panel); return `TCL ${fmtFixed(p.tclKw, 2)} · MDL ${fmtFixed(p.mdlKw, 2)} kW`; })() : f.componentId && project.components?.some((c) => c.id === f.componentId) ? trunc(componentLabel(project, project.components!.find((c) => c.id === f.componentId)!, f), 30) : f.kvar ? `${f.capSteps && f.capSteps > 1 ? `${f.capSteps} × ${+(f.kvar / f.capSteps).toFixed(1)}` : f.kvar} kvar${f.detunedPct ? ` · ${f.detunedPct}% det.` : ''}` : `${dewa && !f.generation ? `TCL : ${fmtFixed(f.loadKw, 2)}` : fmtFixed(f.loadKw * f.demandFactor, 0)} kW${f.generation ? ' gen' : ''}${isMotor(f) ? ` · ${starterInfo(starterOf(f)).short}` : ''}`}
+                    {panel ? dem![0] : f.componentId && project.components?.some((c) => c.id === f.componentId) ? trunc(componentLabel(project, project.components!.find((c) => c.id === f.componentId)!, f), 30) : f.kvar ? `${f.capSteps && f.capSteps > 1 ? `${f.capSteps} × ${+(f.kvar / f.capSteps).toFixed(1)}` : f.kvar} kvar${f.detunedPct ? ` · ${f.detunedPct}% det.` : ''}` : `${dewa && !f.generation ? `TCL : ${fmtFixed(f.loadKw, 2)}` : fmtFixed(f.loadKw * f.demandFactor, 0)} kW${f.generation ? ' gen' : ''}${isMotor(f) ? ` · ${starterInfo(starterOf(f)).short}` : ''}`}
                     {!layers?.current && !panel && ` · ${r ? fmtFixed(r.ib, 0) : '–'} A`}
                   </text>
-                  {panelPlace && <text className="m" x={n.x} y={y + 173 + ex} textAnchor="middle" data-fit-width={cadSlot - 6}>{panelPlace}</text>}
+                  {dem && dem.length > 1 && <text x={n.x} y={y + 173 + ex} textAnchor="middle" data-fit-width={cadSlot - 6}>{dem[1]}</text>}
+                  {panelPlace && <text className="m" x={n.x} y={y + 173 + demX + ex} textAnchor="middle" data-fit-width={cadSlot - 6}>{panelPlace}</text>}
                   {feederTags(f.id).map((t, i) => (
-                    <text key={t.text} x={n.x} y={y + 177 + ex + (panelPlace ? 13 : 0) + i * 13} textAnchor="middle" className={`res ${t.cls}`}>{t.text}</text>
+                    <text key={t.text} x={n.x} y={y + 177 + demX + ex + (panelPlace ? 13 : 0) + i * 13} textAnchor="middle" className={`res ${t.cls}`}>{t.text}</text>
                   ))}
-                  {screenMarks && f.lengthToCheck && lenMark(n.x, y + 177 + ex + (panelPlace ? 13 : 0) + feederTags(f.id).length * 13, true)}
+                  {screenMarks && f.lengthToCheck && lenMark(n.x, y + 177 + demX + ex + (panelPlace ? 13 : 0) + feederTags(f.id).length * 13, true)}
                   <circle cx={n.x + (panel && sym ? 30 : 22)} cy={y + 78 + ex} r="4" className="status-dot" style={{ fill: `var(--${status})` }} />
                 </>
                 );
