@@ -44,7 +44,7 @@ export const STRATEGY_LABEL: Record<PfcStrategy, string> = {
 };
 
 const SQRT3 = Math.sqrt(3);
-const CAP_VOLTAGES = [400, 415, 440, 460, 480, 525, 550, 690];
+const CAP_VOLTAGES = [400, 415, 440, 460, 480, 525, 550, 690, 800, 880];
 /** Share of non-linear load above which a detuned bank is recommended. */
 const DETUNE_AT = 0.25;
 
@@ -131,9 +131,12 @@ export function harmonicShare(project: Project, boards: Set<string>): number {
   return all > 0 ? nl / all : 0;
 }
 
-/** Capacitor rating: 1.05 × U ÷ (1 − p) for the reactor's voltage rise, next standard. */
-export const capVoltage = (systemV: number, detunedPct: number) =>
-  CAP_VOLTAGES.find((v) => v >= (1.05 * systemV) / (1 - detunedPct / 100) - 1e-6) ?? 690;
+/** Capacitor rating: 1.05 × U ÷ (1 − p) for the reactor's voltage rise, next standard. Above the largest standard
+ * rating: the requirement itself, rounded up to 10 V (never a rating below what is needed). */
+export const capVoltage = (systemV: number, detunedPct: number) => {
+  const needV = (1.05 * systemV) / (1 - detunedPct / 100);
+  return CAP_VOLTAGES.find((v) => v >= needV - 1e-6) ?? Math.ceil(needV / 10 - 1e-9) * 10;
+};
 
 /** A capacitor bank way: breaker ≥ 1.43 × its current and a cable to suit. */
 export function capacitorFeeder(project: Project, boardId: string, id: string, name: string, kvar: number, steps = 1, detunedPct = 0): Feeder {
