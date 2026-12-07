@@ -137,3 +137,14 @@ export function feedersOn(project: Project, boardId: string): readonly Feeder[] 
   const ix = networkOf(project);
   return ix ? ix.feedersByBoard.get(boardId) ?? NO_FEEDERS : project.feeders.filter((f) => f.boardId === boardId);
 }
+
+/** Factor a board applies to the demand it passes up (project option `panelDiversityInIb`, off by default).
+ * Only a diversity factor typed on the board counts (its `mdDemandFactor`, the value panelDf returns first);
+ * the project-wide or derived fallbacks of panelDf are not used, so no board is reduced twice.
+ * What multiplies what: board demand = (sum of its feeders' loadKw x per-feeder demandFactor, plus the
+ * already-reduced demand of boards it feeds) x this factor. The per-feeder factor is the circuit's own;
+ * this one is the panel's, applied once at the board's total. Off or unset: 1. */
+export function boardDiversity(project: Project, board: Board | undefined): number {
+  const df = board?.mdDemandFactor;
+  return project.panelDiversityInIb && df !== undefined && Number.isFinite(df) && df > 0 ? df : 1;
+}
