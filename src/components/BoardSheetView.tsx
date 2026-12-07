@@ -22,7 +22,7 @@ const PH = ['R', 'Y', 'B'] as const;
  * in supply order, R / Y / B loading against the unbalance check, a phase tag
  * on each circuit (click to move it to the next phase), Balance phases, the
  * circuit table with R / Y / B kW, and the printed board sheets (PDF, DXF). */
-export default function BoardSheetView({ project, board, results, selected, onSelect, onBoard, onChange, onStatus, onOpenEarthing, diagram, onDropItem, menuFor, onMenu }: {
+export default function BoardSheetView({ project, board, results, selected, onSelect, onBoard, onSelectNone, onChange, onStatus, onOpenEarthing, diagram, onDropItem, menuFor, onMenu }: {
   project: Project;
   board: Board;
   /** Results of every feeder (the table and the sheets use this board's). */
@@ -30,6 +30,8 @@ export default function BoardSheetView({ project, board, results, selected, onSe
   selected: string | null;
   onSelect: (feederId: string) => void;
   onBoard: (boardId: string) => void;
+  /** A click on the empty drawing: nothing is picked. */
+  onSelectNone?: () => void;
   onChange: (p: Project) => void;
   onStatus: (m: string) => void;
   /** Opens Design ▸ Earth pits (the earthing schematic). */
@@ -176,7 +178,7 @@ export default function BoardSheetView({ project, board, results, selected, onSe
         {onOpenEarthing && <button className="linkish" onClick={onOpenEarthing}>Earthing schematic ›</button>}
       </div>
 
-      <SingleLineDiagram board={board} voltageV={project.voltageV} project={project} results={own} selected={selected} onSelect={onSelect} onPhase={cyclePhase} allCircuits={allCircuits} {...diagram} onDropItem={onDropItem} menuFor={menuFor} onMenu={onMenu} />
+      <SingleLineDiagram board={board} voltageV={project.voltageV} project={project} results={own} selected={selected} onSelect={onSelect} onSelectBoard={() => onBoard(board.id)} onSelectNone={onSelectNone} onPhase={cyclePhase} allCircuits={allCircuits} {...diagram} onDropItem={onDropItem} menuFor={menuFor} onMenu={onMenu} />
 
       <div className="bs-table">
         <table className="compact">

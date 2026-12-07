@@ -18,11 +18,17 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.422', date: '2026-12-07',
+    version: '2.427', date: '2026-12-07',
     items: [
       { title: 'SLD: your transformer name', text: 'A transformer\'s name on the single line diagram is now the reference typed on its summary row (for example T1). Blank keeps TX-1, TX-2 and so on.' },
       { title: 'SLD: fault marks on end boards and their circuits', text: 'Fault points on a distribution board drawn as an end symbol (F4A, F4B…) and on the final circuits inside it (F5…) now appear beside the symbol, with their fault level when the study is on.' },
       { title: 'SLD: labels below end boards no longer collide', text: 'The TCL and MDL under neighbouring end boards are now on two lines, so they stay inside their own column.' }
+    ]
+  },
+  {
+    version: '2.423', date: '2026-12-07',
+    items: [
+      { title: 'Equipment library first', text: 'The SLD\'s right-hand panel now opens on the equipment library. Pick a board, a circuit or a busbar and it shows its properties; click the empty drawing, on the system diagram or the Board tab, and the library comes back.' }
     ]
   },
   {
