@@ -277,7 +277,7 @@ Phase conductor: `phaseAdiabaticOf` (in `evaluateEarthing`), Ik″ max at the ca
 
 ### f. 7.5 Loads
 
-Design current of the incomer of each board (`designCurrentA`: the most loaded phase). SDB-A reads higher than the balanced figure because OUT-A1 (3.2 kW) is on phase R while the other circuits are balanced: R carries about 11.6 kW against 9.5 kW balanced. The diversity of MP-01 (0.9) is the board's demand factor (`mdDemandFactor`): it sets its maximum demand (MDL = TCL x DF) on the SLD and the MD forms, and is not carried to the board above (DB-01 has its own DF 1) nor into the sizing current of C3.
+Design current of the incomer of each board (`designCurrentA`: the most loaded phase). SDB-A reads higher than the balanced figure because OUT-A1 (3.2 kW) is on phase R while the other circuits are balanced: R carries about 11.6 kW against 9.5 kW balanced. The diversity of MP-01 (0.9) is the board's demand factor (`mdDemandFactor`): it sets its maximum demand (MDL = TCL x DF) on the SLD and the MD forms, and, with the project option on (set in this sample, as the hand calculation does), the sizing current of C3. The MDL of the board above (DB-01, its own DF 1) is not changed by the option.
 
 | Item | Expected | App | Diff % | Result |
 |---|---:|---:|---:|---|
@@ -293,7 +293,7 @@ Design current of the incomer of each board (`designCurrentA`: the most loaded p
 | OUT-A1 Ib <= In | OK | OK | – | OK |
 | MP-01 P (kW): MDL = TCL x DF 0.9 (`panelSummary`) | 85.05 | 85.05 | 0.0 | OK |
 | DB-01 P (kW): MDL of the board above MP-01 (its own DF 1; the 0.9 of MP-01 is not carried up) | 85.05 | 94.50 | 11.1 | differs |
-| MP-01 Ib (C3, against Q3): `designCurrentA`, the sum of the loads; the panel DF is not used for the sizing current | 139.48 | 164.23 | 17.7 | differs |
+| MP-01 Ib (C3, against Q3): `designCurrentA` with the project option panel diversity in the incomer current (the sum of the loads x the DF 0.9 of MP-01, on the most loaded phase) | 139.48 | 147.81 | 6.0 | differs |
 | MP-01 Ib <= In | OK | OK | – | OK |
 
 ### g. Fault points of the project (`faultPointResults`)

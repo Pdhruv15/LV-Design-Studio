@@ -286,9 +286,9 @@ function comparison(): string {
     const m = EA.loads[5], ibM = designCurrentA(f(pA, 'C3'), pA);
     fRows.push({ item: 'MP-01 P (kW): MDL = TCL x DF 0.9 (`panelSummary`)', expected: m.P_kW!, app: panelSummary(pA, boardById(pA, 'MP-01')).mdlKw, dec: 2 },
       { item: 'DB-01 P (kW): MDL of the board above MP-01 (its own DF 1; the 0.9 of MP-01 is not carried up)', expected: m.P_kW!, app: panelSummary(pA, boardById(pA, 'DB-01')).mdlKw, dec: 2 },
-      { item: 'MP-01 Ib (C3, against Q3): `designCurrentA`, the sum of the loads; the panel DF is not used for the sizing current', expected: m.Ib_A, app: ibM, dec: 2 }, { item: 'MP-01 Ib <= In', expected: m.result, app: ibM <= f(pA, 'C3').breakerRatingA ? 'OK' : 'FAIL', dec: 0 });
+      { item: 'MP-01 Ib (C3, against Q3): `designCurrentA` with the project option panel diversity in the incomer current (the sum of the loads x the DF 0.9 of MP-01, on the most loaded phase)', expected: m.Ib_A, app: ibM, dec: 2 }, { item: 'MP-01 Ib <= In', expected: m.result, app: ibM <= f(pA, 'C3').breakerRatingA ? 'OK' : 'FAIL', dec: 0 });
   }
-  out.push(table('f. 7.5 Loads', 'Design current of the incomer of each board (`designCurrentA`: the most loaded phase). SDB-A reads higher than the balanced figure because OUT-A1 (3.2 kW) is on phase R while the other circuits are balanced: R carries about 11.6 kW against 9.5 kW balanced. The diversity of MP-01 (0.9) is the board\'s demand factor (`mdDemandFactor`): it sets its maximum demand (MDL = TCL x DF) on the SLD and the MD forms, and is not carried to the board above (DB-01 has its own DF 1) nor into the sizing current of C3.', fRows));
+  out.push(table('f. 7.5 Loads', 'Design current of the incomer of each board (`designCurrentA`: the most loaded phase). SDB-A reads higher than the balanced figure because OUT-A1 (3.2 kW) is on phase R while the other circuits are balanced: R carries about 11.6 kW against 9.5 kW balanced. The diversity of MP-01 (0.9) is the board\'s demand factor (`mdDemandFactor`): it sets its maximum demand (MDL = TCL x DF) on the SLD and the MD forms, and, with the project option on (set in this sample, as the hand calculation does), the sizing current of C3. The MDL of the board above (DB-01, its own DF 1) is not changed by the option.', fRows));
 
   // g. Fault points
   const gRows: Row[] = [];

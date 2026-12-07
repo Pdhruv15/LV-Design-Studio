@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.420', date: '2026-12-07',
+    items: [
+      { title: 'Panel diversity in the incomer current (option)', text: 'A new project setting, off by default, lets each panel\'s diversity factor reduce the demand it passes up: the design current of its incomer cable and breaker and the totals of the boards above. Projects keep their results until it is switched on.' }
+    ]
+  },
+  {
     version: '2.417', date: '2026-12-06',
     items: [
       { title: 'Capacitor ratings above 690 V', text: 'Power factor correction now picks an 800 V or 880 V capacitor rating when a 690 V system or its detuning reactor needs more than 690 V, instead of a rating below the requirement.' }

@@ -1,4 +1,4 @@
-import { boardOf, feedersOn, memoized } from './network';
+import { boardDiversity, boardOf, feedersOn, memoized } from './network';
 import { recordedPQ } from '../model/existing';
 import { switchedOnBoard } from './capSwitching';
 import { hasRules, resolveRule, type RuleContext } from '../model/designRules';
@@ -213,6 +213,8 @@ function boardPhasePQOf(project: Project, boardId: string, seen: Set<string>, co
     const sw = switchedOnBoard(caps, p, q, settingsOf(project).pfTarget);
     for (const c of caps) put(c, c.loadKw * c.demandFactor, -(sw.get(c.id) ?? 0));
   }
+  const div = boardDiversity(project, board);
+  if (div !== 1) for (const ph of ['R', 'Y', 'B'] as const) { out[ph].p *= div; out[ph].q *= div; }
   return out;
 }
 
