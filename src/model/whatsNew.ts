@@ -26,6 +26,24 @@ export const RELEASES: Release[] = [
     ]
   },
   {
+    version: '2.426', date: '2026-12-07',
+    items: [
+      { title: 'Cable data saved in the project', text: 'A project file can now carry its own cable rows (R, X and current ratings per size). They are used before Cables.xlsx, so the project gives the same results on any machine. Projects without them are unchanged.' }
+    ]
+  },
+  {
+    version: '2.425', date: '2026-12-07',
+    items: [
+      { title: 'Panel diversity in the incomer current (option)', text: 'A new project setting, off by default, lets each panel\'s diversity factor reduce the demand it passes up: the design current of its incomer cable and breaker and the totals of the boards above. Projects keep their results until it is switched on.' }
+    ]
+  },
+  {
+    version: '2.424', date: '2026-12-06',
+    items: [
+      { title: 'Short circuit study follows a generator to the LV board', text: 'The board study now follows a generator set through its step-up transformer, a busduct and an 11 kV cable to the LV board (the island sample matches its hand calculation at F1). The earth fault loop below an in-line transformer now counts the source above it, so Ze may read higher.' }
+    ]
+  },
+  {
     version: '2.423', date: '2026-12-07',
     items: [
       { title: 'Equipment library first', text: 'The SLD\'s right-hand panel now opens on the equipment library. Pick a board, a circuit or a busbar and it shows its properties; click the empty drawing, on the system diagram or the Board tab, and the library comes back.' }

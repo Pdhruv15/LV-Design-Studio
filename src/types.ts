@@ -789,6 +789,9 @@ export interface Project {
   /** Project / authority rule stricter than IEC 60364-4-41: every final circuit up to 63 A disconnects
    * in 0.4 s, fixed equipment too. Shown as an override wherever the required time is shown. */
   strictFinalDisconnection?: boolean;
+  /** Off (default): a board's `mdDemandFactor` sets its MD form only. On: it also reduces the demand the board
+   * passes up - its incomer's design current and the totals of the boards above (see boardDiversity). */
+  panelDiversityInIb?: boolean;
   /** Earth fault trip check: instantaneous tripping needs If ≥ this × Ia (blank or 1: no margin; 1.2 is usual). */
   sensitivityMargin?: number;
   /** Final design: every cable size must have manufacturer data in Cables.xlsx (reference, user-entered
@@ -806,6 +809,9 @@ export interface Project {
    * family (conductor, insulation, single-core or multicore; src/calc/cableFamily.ts). Off (older projects):
    * every cable is calculated as copper / XLPE / multicore. On for new projects. */
   cableDataByType?: boolean;
+  /** The project's own cable rows (R, X and ratings per size and family): used before the database's
+   * Cables.xlsx, so the project gives the same results on any machine. Absent = the database rows. */
+  cableRows?: import('./calc/cableTable').CableSpec[];
   /** Panel naming table: prefix per panel role (default the role itself, e.g. EDB). */
   panelPrefixes?: Partial<Record<import('./model/emergency').PanelRole, string>>;
   vdTempC?: number; // conductor temperature for voltage drop (°C); blank = R20 × 1.2
