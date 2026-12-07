@@ -55,7 +55,8 @@ describe('SLD labels', () => {
 
   it('a board label under its symbol matches the circuit labels', () => {
     expect(db.tclKw).toBeGreaterThan(1000);
-    expect(texts).toContain(`TCL ${fmtFixed(db.tclKw, 2)} · MDL ${fmtFixed(db.mdlKw, 2)} kW`);
+    expect(texts).toContain(`TCL ${fmtFixed(db.tclKw, 2)} kW`); // one line each, so neighbouring labels stay in their columns
+    expect(texts).toContain(`MDL ${fmtFixed(db.mdlKw, 2)} kW`);
   });
 
   it('never print a large calculated value without its comma', () => {
