@@ -1,6 +1,6 @@
 import { Grid3x3, Grip, Maximize2, Minimize2, Scan, Square, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { withNetwork } from '../calc/network';
-import { txTag } from '../model/transformers';
+import { txName } from '../model/transformers';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react';
 import { STATUS_TEXT } from '../calc/statusText';
 import { componentLabel } from '../model/components';
@@ -199,7 +199,7 @@ export function outsideTies(project: Project, whole: Project, order: string[]): 
   for (const tie of whole.ties ?? []) {
     const [here, other] = drawn.has(tie.a) && !drawn.has(tie.b) ? [tie.a, tie.b] : drawn.has(tie.b) && !drawn.has(tie.a) ? [tie.b, tie.a] : [];
     if (!here || !other || !whole.boards.some((b) => b.id === other)) continue;
-    const tag = txTag(whole, other);
+    const tag = txName(whole, other);
     out.push({ tie, boardId: here, dir: (at.get(other) ?? Infinity) < (at.get(here) ?? 0) ? -1 : 1, text: [`${tie.id} to ${other}`, ...(tag ? [`(${tag})`] : [])] });
   }
   return out;
@@ -1517,7 +1517,7 @@ export default function SystemDiagram({
             <title>Double-click to edit the transformer</title>
             {!mvRing && <line x1={r.x} y1="50" x2={r.x} y2="78" className="ln mv" />}
             <Sym id="tx" x={r.x} y={92 + mvDy} s={SYM_SCALE.load} />
-            <text className="b" x={r.x + 24} y={86 + mvDy}>{`${txTag(whole, r.board.id) ?? 'Transformer'}${r.board.existing ? ' — EXISTING' : ''}`}</text>
+            <text className="b" x={r.x + 24} y={86 + mvDy}>{`${txName(whole, r.board.id) ?? 'Transformer'}${r.board.existing ? ' — EXISTING' : ''}`}</text>
             <text className="m" x={r.x + 24} y={100 + mvDy}>
               {r.board.sourceKva ? `${r.board.sourceKva} kVA · ${r.board.sourceImpedancePct ?? '—'}% Z` : 'no source data'}
             </text>
