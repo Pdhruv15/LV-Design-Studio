@@ -18,6 +18,14 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.422', date: '2026-12-07',
+    items: [
+      { title: 'SLD: your transformer name', text: 'A transformer\'s name on the single line diagram is now the reference typed on its summary row (for example T1). Blank keeps TX-1, TX-2 and so on.' },
+      { title: 'SLD: fault marks on end boards and their circuits', text: 'Fault points on a distribution board drawn as an end symbol (F4A, F4B…) and on the final circuits inside it (F5…) now appear beside the symbol, with their fault level when the study is on.' },
+      { title: 'SLD: labels below end boards no longer collide', text: 'The TCL and MDL under neighbouring end boards are now on two lines, so they stay inside their own column.' }
+    ]
+  },
+  {
     version: '2.417', date: '2026-12-06',
     items: [
       { title: 'Capacitor ratings above 690 V', text: 'Power factor correction now picks an 800 V or 880 V capacitor rating when a 690 V system or its detuning reactor needs more than 690 V, instead of a rating below the requirement.' }
