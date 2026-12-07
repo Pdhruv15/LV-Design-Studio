@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.421', date: '2026-12-07',
+    items: [
+      { title: 'Cable data saved in the project', text: 'A project file can now carry its own cable rows (R, X and current ratings per size). They are used before Cables.xlsx, so the project gives the same results on any machine. Projects without them are unchanged.' }
+    ]
+  },
+  {
     version: '2.417', date: '2026-12-06',
     items: [
       { title: 'Capacitor ratings above 690 V', text: 'Power factor correction now picks an 800 V or 880 V capacitor rating when a 690 V system or its detuning reactor needs more than 690 V, instead of a rating below the requirement.' }
