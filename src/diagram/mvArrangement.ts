@@ -1,7 +1,7 @@
 import { lvSupplied, type Board, type GridSource, type Project, type Rmu } from '../types';
 import { gridLabel, rmuRecord, rmuSource, rmuWays, txRatio } from '../calc/hvSupply';
 import { DM_TYPES } from '../calc/dmSubstation';
-import { txTag } from '../model/transformers';
+import { txName, txTag } from '../model/transformers';
 import { recordedText } from '../model/existing';
 import { textWidth } from './panelLabels';
 import { supplyMode } from './supplyPoint';
@@ -215,7 +215,7 @@ export function substationTitle(project: Project, name: string): { name: string;
 /** How far a transformer's text reaches right of its drop (as drawn beside it on the SLD). */
 export function txLabelReach(project: Project, b: Board): number {
   const rows = [
-    `${txTag(project, b.id) ?? 'Transformer'}${b.existing ? ' — EXISTING' : ''}`,
+    `${txName(project, b.id) ?? 'Transformer'}${b.existing ? ' — EXISTING' : ''}`,
     b.sourceKva ? `${b.sourceKva} kVA · ${b.sourceImpedancePct ?? '—'}% Z` : 'no source data',
     ...(b.sourceKva ? [`${b.vectorGroup ?? 'Dyn11'} · ${txRatio(project, b)}`] : []),
     ...(b.existing ? [recordedText(project, b) ?? ''] : [])
@@ -223,7 +223,7 @@ export function txLabelReach(project: Project, b: Board): number {
   return 24 + Math.max(...rows.map((t, i) => textWidth(t, i ? M : B, !i)));
 }
 
-const itemName = (project: Project, it: RingItem) => (it.kind === 'rmu' ? it.name : `${txTag(project, it.boardId) ?? 'Transformer'} · ${it.boardId}`) + (it.substation ? ` · ${it.substation}` : '');
+const itemName = (project: Project, it: RingItem) => (it.kind === 'rmu' ? it.name : `${txName(project, it.boardId) ?? 'Transformer'} · ${it.boardId}`) + (it.substation ? ` · ${it.substation}` : '');
 
 /** A level-0 block (a frame, or an RMU or tap outside one) or a level-1 block (an RMU or tap inside a frame), and
  * the main board whose lead moves it. Used to keep them apart (mvLeads). */
@@ -419,7 +419,7 @@ function rmuGeom(project: Project, it: RmuItem, x: Map<string, number>, anchor?:
   // A tee-off to a transformer drawn elsewhere: a stub away from the drawn ones.
   const firstDrawn = drawnTees[0]?.i ?? 0;
   const stubs = tees.flatMap((w, i) => (w.boardId && !x.has(w.boardId)
-    ? [{ x: w.x, dir: (i < firstDrawn ? -1 : 1) as -1 | 1, text: `to ${txTag(project, w.boardId) ?? 'Transformer'} · ${w.boardId}` }]
+    ? [{ x: w.x, dir: (i < firstDrawn ? -1 : 1) as -1 | 1, text: `to ${txName(project, w.boardId) ?? 'Transformer'} · ${w.boardId}` }]
     : []));
   const g: RmuGeom = { item: it, x1, x2, ways, inX: r1, outX: r2 ?? r1, textX, note, ...(nop ? { nop } : {}), stubs, txX: new Map(drawnTees.map((d) => [d.t, x.get(d.t)!])) };
   if (anchor === undefined || drawnTees.length) return g;

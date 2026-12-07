@@ -22,6 +22,12 @@ export function txTag(project: Project, mainId: string): string | undefined {
   return i < 0 ? undefined : `TX-${i + 1}`;
 }
 
+/** A transformer's name on the SLD: the typed reference (txRef) when set, else its number ("TX-2"). */
+export function txName(project: Project, mainId: string): string | undefined {
+  const tag = txTag(project, mainId);
+  return tag && (project.boards.find((b) => b.id === mainId)?.txRef?.trim() || tag);
+}
+
 /** Every main board's transformer number at once ("TX-2"), numbered as txTag does. */
 export const txTags = (project: Project): Map<string, string> => new Map(mainBoards(project).filter((b) => b.sourceKva).map((b, i) => [b.id, `TX-${i + 1}`]));
 

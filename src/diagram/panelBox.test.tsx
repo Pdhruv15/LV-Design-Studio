@@ -117,7 +117,8 @@ describe('panel symbols for boards drawn as one box', () => {
     const texts = [...group.querySelectorAll('text')].map((t) => t.textContent);
     expect(group.querySelector('g.iec[data-sym="p-db"]')).not.toBeNull(); // DB-GF1 has final circuits only
     expect(texts).toContain('DB-GF1');
-    expect(texts.some((t) => /^TCL [\d,]+\.\d\d · MDL [\d,]+\.\d\d kW$/.test(t ?? ''))).toBe(true); // its TCL and MDL under the symbol
+    expect(texts.some((t) => /^TCL [\d,]+\.\d\d kW$/.test(t ?? ''))).toBe(true); // its TCL and MDL under the symbol, one per line
+    expect(texts.some((t) => /^MDL [\d,]+\.\d\d kW$/.test(t ?? ''))).toBe(true);
     const smdb = [...host.querySelector('[data-lv-id="feeder:INC-GF"]')!.querySelectorAll('text')].map((t) => t.textContent);
     expect(smdb).not.toContain('SMDB'); // SMDB-GF feeds ways: drawn with its busbar
     expect(host.querySelector('[data-lv-id="feeder:INC-GF"] g.iec[data-sym="p-smdb"]')).toBeNull();

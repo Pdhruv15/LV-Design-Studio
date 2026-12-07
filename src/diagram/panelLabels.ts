@@ -29,6 +29,12 @@ const SCREEN_ALLOWANCE = 1.06;
 export const textWidth = (text: string, px: number, bold = false): number =>
   [...text].reduce((w, c) => w + (EM_OF.get(c)?.[bold ? 1 : 0] ?? 1), 0) * px * SCREEN_ALLOWANCE;
 
+/** The TCL and MDL under an end board's symbol: one line "TCL 25.30 · MDL 22.77 kW" when it fits `maxW`, else "TCL 25.30 kW" and "MDL 22.77 kW" on two. */
+export const demandLines = (tcl: string, mdl: string, maxW: number, px = 11): string[] => {
+  const one = `TCL ${tcl} · MDL ${mdl} kW`;
+  return textWidth(one, px) <= maxW ? [one] : [`TCL ${tcl} kW`, `MDL ${mdl} kW`];
+};
+
 /** Breaker of a way, DEWA wording: "160A TPN MCCB". The word is the device drawn: ISOLATOR for a switch-disconnector,
  * RCBO (IEC symbols) when the earth leakage is in the breaker symbol. */
 export const breakerText = (f: Feeder, iec = false) => `${f.breakerRatingA}A ${devicePoles(f)} ${iec && rcdInSwitch(f) ? 'RCBO' : f.device === 'ISOL' ? 'ISOLATOR' : deviceKind(f)}`;
