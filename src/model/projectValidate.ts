@@ -1,4 +1,4 @@
-import { cables } from '../calc/cableTable';
+import { cables, projectCableIssues } from '../calc/cableTable';
 import { POINT_TYPES, SOURCE_KINDS, type Project } from '../types';
 import type { MainView } from '../views';
 import { unsafeReason } from './projectSafety';
@@ -49,6 +49,8 @@ export function projectInputIssues(p: Project): InputIssue[] {
   if (!fin(p.vdLimitPct) || p.vdLimitPct <= 0) proj.push(`voltage drop limit ${show(p.vdLimitPct)} % (must be above 0)`);
   if (p.vdTempC !== undefined && !fin(p.vdTempC)) proj.push(`conductor temperature ${show(p.vdTempC)} °C (not a number)`);
   if (proj.length) out.push({ status: 'bad', text: `Project settings: ${proj.join('; ')}` });
+  const cableRows = projectCableIssues(p.cableRows);
+  if (cableRows.length) out.push({ status: 'bad', text: `Project cable rows (not used): ${cableRows.join('; ')}` });
 
   for (const b of p.boards) {
     const bad: string[] = [];

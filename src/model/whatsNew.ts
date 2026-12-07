@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.426', date: '2026-12-07',
+    items: [
+      { title: 'Cable data saved in the project', text: 'A project file can now carry its own cable rows (R, X and current ratings per size). They are used before Cables.xlsx, so the project gives the same results on any machine. Projects without them are unchanged.' }
+    ]
+  },
+  {
     version: '2.425', date: '2026-12-07',
     items: [
       { title: 'Panel diversity in the incomer current (option)', text: 'A new project setting, off by default, lets each panel\'s diversity factor reduce the demand it passes up: the design current of its incomer cable and breaker and the totals of the boards above. Projects keep their results until it is switched on.' }

@@ -138,7 +138,70 @@ const builtInFamily = new Map<string, CableSpec | null>();
 /** Cable data in use: the database's Cables.xlsx when it has valid rows,
  * otherwise the built-in reference table. Sorted by size. */
 export function cables(): CableSpec[] {
-  return active;
+  return merged;
+}
+
+/** The project's own cable rows (Project.cableRows), used before the database rows; valid rows only. */
+let projectRows: CableSpec[] = [];
+let projectSource: CableSpec[] | undefined;
+let merged: CableSpec[] = REFERENCE_CABLE_TABLE;
+const projectOwnRows = () => projectRows.filter((r) => isDefaultFamily(r.family));
+const mergeRows = () => {
+  const own = projectOwnRows();
+  merged = own.length ? [...active.filter((c) => !own.some((o) => o.csaMm2 === c.csaMm2)), ...own].sort((a, b) => a.csaMm2 - b.csaMm2) : active;
+};
+
+const finPos = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
+const METHOD_IDS = ['E', 'C', 'B1', 'B2', 'A1', 'A2', 'D1', 'D2'];
+
+/** Why a saved project cable row cannot be used; '' when it can. */
+export function projectCableRowIssue(r: unknown): string {
+  if (typeof r !== 'object' || r === null || Array.isArray(r)) return 'not a row';
+  const x = r as Record<string, unknown>;
+  if (!finPos(x.csaMm2)) return `size ${String(x.csaMm2)} mm² (must be above 0)`;
+  if (!finPos(x.rOhmPerKm20C)) return `${x.csaMm2} mm²: R at 20 °C ${String(x.rOhmPerKm20C)} (must be above 0)`;
+  if (typeof x.xOhmPerKm !== 'number' || !Number.isFinite(x.xOhmPerKm) || x.xOhmPerKm < 0) return `${x.csaMm2} mm²: X ${String(x.xOhmPerKm)} (must be 0 or more)`;
+  if (!finPos(x.ampacityA)) return `${x.csaMm2} mm²: current rating ${String(x.ampacityA)} A (must be above 0)`;
+  if (x.family !== undefined) {
+    const f = x.family as Record<string, unknown> | null;
+    if (!f || !['cu', 'al'].includes(String(f.conductor)) || !['xlpe', 'pvc'].includes(String(f.insulation)) || !['multi', 'trefoil', 'flat'].includes(String(f.form))) return `${x.csaMm2} mm²: unknown cable family`;
+  }
+  if (x.methodRatings !== undefined) {
+    const m = x.methodRatings as Record<string, unknown> | null;
+    if (!m || typeof m !== 'object' || Object.entries(m).some(([k, v]) => !METHOD_IDS.includes(k) || !finPos(v))) return `${x.csaMm2} mm²: installation-method ratings must be amps above 0`;
+  }
+  return '';
+}
+
+/** Problems with the project's saved cable rows (bad rows and repeated size / family), one text each. */
+export function projectCableIssues(rows: unknown): string[] {
+  if (rows === undefined) return [];
+  if (!Array.isArray(rows)) return ['project cable rows are not a list'];
+  const out: string[] = [], seen = new Set<string>();
+  for (const r of rows) {
+    const why = projectCableRowIssue(r);
+    if (why) { out.push(why); continue; }
+    const row = r as CableSpec, key = `${isDefaultFamily(row.family) ? '' : familyKey(row.family!)}|${row.csaMm2}`;
+    if (seen.has(key)) out.push(`${row.csaMm2} mm²: listed twice`); else seen.add(key);
+  }
+  return out;
+}
+
+/** Sets the project's own cable rows (undefined or empty = none). Unusable rows are ignored, and the first
+ * row of a repeated size / family wins. The same list again changes nothing. */
+export function setProjectCables(rows: CableSpec[] | undefined): void {
+  if (rows === projectSource) return;
+  projectSource = rows;
+  const seen = new Set<string>();
+  projectRows = (Array.isArray(rows) ? rows : []).filter((r) => {
+    if (projectCableRowIssue(r)) return false;
+    const key = `${isDefaultFamily(r.family) ? '' : familyKey(r.family!)}|${r.csaMm2}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+  mergeRows();
+  forgetNetworks();
 }
 
 /** Sets the cable data (null = back to the built-in reference). */
@@ -147,6 +210,7 @@ export function setCables(rows: CableSpec[] | null): void {
   active = own.length ? [...own].sort((a, b) => a.csaMm2 - b.csaMm2) : REFERENCE_CABLE_TABLE;
   familyRows = new Map();
   for (const r of rows ?? []) if (!isDefaultFamily(r.family)) familyRows.set(familyKey(r.family!), [...(familyRows.get(familyKey(r.family!)) ?? []), r]);
+  mergeRows();
   forgetNetworks();
 }
 /** True when the calculations use the app's built-in reference cable values
@@ -176,6 +240,16 @@ function builtInFamilySpec(csaMm2: number, family: CableFamily): CableSpec | nul
 /** A cable size's data and where it comes from; null when no data has the size. `family`: the cable family
  * (default copper / XLPE / multicore). */
 export function resolveCable(csaMm2: number, family: CableFamily = DEFAULT_FAMILY): { spec: CableSpec; source: CableSource } | null {
+  const own = projectRowOf(csaMm2, family);
+  return own ? { spec: own, source: rowSource(own) } : databaseCable(csaMm2, family);
+}
+
+const rowSource = (r: CableSpec): CableSource => (r.manufacturer?.trim() && r.referenceDoc?.trim() ? 'manufacturer' : 'user');
+const projectRowOf = (csaMm2: number, family?: CableFamily) =>
+  projectRows.find((c) => c.csaMm2 === csaMm2 && (isDefaultFamily(family) ? isDefaultFamily(c.family) : !isDefaultFamily(c.family) && familyKey(c.family!) === familyKey(family!)));
+
+/** The database's data for a size (Cables.xlsx, else the built-in values), without the project's own rows. */
+function databaseCable(csaMm2: number, family: CableFamily = DEFAULT_FAMILY): { spec: CableSpec; source: CableSource } | null {
   if (!isDefaultFamily(family)) {
     const own = familyRows.get(familyKey(family))?.find((c) => c.csaMm2 === csaMm2);
     if (own) return { spec: own, source: own.manufacturer?.trim() && own.referenceDoc?.trim() ? 'manufacturer' : 'user' };
@@ -204,13 +278,21 @@ export function getCable(csaMm2: number, family?: CableFamily): CableSpec {
 export function methodRating(csaMm2: number, method: InstallMethod, family?: CableFamily): { a: number; source: CableSource } | null {
   const r = resolveCable(csaMm2, family);
   if (!r) return null;
-  if (!isDefaultFamily(family)) {
-    const a = method === 'E' ? r.spec.ampacityA : r.spec.methodRatings?.[method];
-    return a !== undefined && Number.isFinite(a) && a > 0 ? { a, source: r.source } : null;
+  // The project's own row first; a method it does not give is looked up in the database rows below.
+  const mine = projectRowOf(csaMm2, family);
+  if (mine) {
+    const a = method === 'E' ? mine.ampacityA : mine.methodRatings?.[method];
+    if (a !== undefined && Number.isFinite(a) && a > 0) return { a, source: rowSource(mine) };
   }
-  if (method === 'E') return { a: r.spec.ampacityA, source: r.source };
-  const own = r.source === 'fallback' ? undefined : r.spec.methodRatings?.[method];
-  if (own !== undefined && Number.isFinite(own) && own > 0) return { a: own, source: r.source === 'manufacturer' ? 'manufacturer' : usingReferenceCables() ? 'reference' : 'user' };
+  if (!isDefaultFamily(family)) {
+    const d = databaseCable(csaMm2, family);
+    const a = d ? (method === 'E' ? d.spec.ampacityA : d.spec.methodRatings?.[method]) : undefined;
+    return d && a !== undefined && Number.isFinite(a) && a > 0 ? { a, source: d.source } : null;
+  }
+  const d = databaseCable(csaMm2, family) ?? r;
+  if (method === 'E') return { a: d.spec.ampacityA, source: d.source };
+  const own = d.source === 'fallback' ? undefined : d.spec.methodRatings?.[method];
+  if (own !== undefined && Number.isFinite(own) && own > 0) return { a: own, source: d.source === 'manufacturer' ? 'manufacturer' : usingReferenceCables() ? 'reference' : 'user' };
   const ref = REFERENCE_METHOD_RATINGS[method]?.[csaMm2];
   return ref ? { a: ref, source: usingReferenceCables() ? 'reference' : 'fallback' } : null;
 }

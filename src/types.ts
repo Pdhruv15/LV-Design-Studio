@@ -809,6 +809,9 @@ export interface Project {
    * family (conductor, insulation, single-core or multicore; src/calc/cableFamily.ts). Off (older projects):
    * every cable is calculated as copper / XLPE / multicore. On for new projects. */
   cableDataByType?: boolean;
+  /** The project's own cable rows (R, X and ratings per size and family): used before the database's
+   * Cables.xlsx, so the project gives the same results on any machine. Absent = the database rows. */
+  cableRows?: import('./calc/cableTable').CableSpec[];
   /** Panel naming table: prefix per panel role (default the role itself, e.g. EDB). */
   panelPrefixes?: Partial<Record<import('./model/emergency').PanelRole, string>>;
   vdTempC?: number; // conductor temperature for voltage drop (°C); blank = R20 × 1.2

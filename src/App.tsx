@@ -1,3 +1,4 @@
+import { setProjectCables } from './calc/cableTable';
 import { pickProject } from './model/projectStore';
 import { autoCheckpoint } from './model/checkpoints';
 import { chooseProjectFile, downloadProjectFile } from './util/webApp';
@@ -242,6 +243,7 @@ export default function App() {
   const [opening] = useState(() => normalised(sampleProject));
   const history = useHistory<Project>(opening);
   const project = history.value;
+  setProjectCables(project.cableRows); // the project's own cable rows, before the database's (same list = no change)
   const setHistory = history.set;
   const setProject: typeof history.set = useCallback((value, opts) => setHistory((prev) => {
     const before = withEarthPitIds(prev);
