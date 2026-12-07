@@ -1963,6 +1963,8 @@ export default function SystemDiagram({
                 // TCL and MDL on one line when it fits the slot, else one per line (a neighbouring end board's text must not run into it).
                 const dem = panel ? (() => { const p = panelSummary(project, panel); return demandLines(fmtFixed(p.tclKw, 2), fmtFixed(p.mdlKw, 2), LEAF_W - 6); })() : undefined;
                 const demX = dem && dem.length > 1 ? 13 : 0;
+                // Fault points on the end board (F4A…) and on its final circuits (F5…), which are not drawn: marks beside the symbol, clear of the labels.
+                const endMarks = panel ? (project.faultPoints ?? []).filter((p) => (!p.feederId && p.boardId === panel.id) || (p.feederId && project.feeders.find((c) => c.id === p.feederId)?.boardId === panel.id)) : [];
                 return (
                 <>
                   {panel && sym ? (
@@ -1998,6 +2000,7 @@ export default function SystemDiagram({
                     <text key={t.text} x={n.x} y={y + 177 + demX + ex + (panelPlace ? 13 : 0) + i * 13} textAnchor="middle" className={`res ${t.cls}`}>{t.text}</text>
                   ))}
                   {screenMarks && f.lengthToCheck && lenMark(n.x, y + 177 + demX + ex + (panelPlace ? 13 : 0) + feederTags(f.id).length * 13, true)}
+                  {endMarks.map((p, i) => <FaultMark key={p.id} point={p} ikBelow left={i % 2 === 1} ik={faultIk?.[p.id]} sel={selectedFaultId === p.id} x={n.x + (i % 2 ? -24 : 24)} y={y + 118 + ex - Math.floor(i / 2) * 22} />)}
                   <circle cx={n.x + (panel && sym ? 30 : 22)} cy={y + 78 + ex} r="4" className="status-dot" style={{ fill: `var(--${status})` }} />
                 </>
                 );

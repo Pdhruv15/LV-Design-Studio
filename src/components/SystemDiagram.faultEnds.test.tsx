@@ -2,7 +2,6 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { evaluateProject } from '../calc/electrical';
-import { sampleProject } from '../data/sampleProject';
 import { islandSample } from '../model/islandSample';
 import { demandLines, textWidth } from '../diagram/panelLabels';
 import { LEAF_W } from '../diagram/layout';
@@ -24,6 +23,23 @@ describe('fault marks and labels at end boards', () => {
   const island = islandSample('A');
   const host = draw(island);
   const marks = [...host.querySelectorAll('g.fault-mark')].map((g) => g.getAttribute('data-lv-id'));
+
+  it('draws the marks of the end boards (F4A-F4D) and of their final circuit (F5) beside the symbols', () => {
+    for (const id of ['F4A', 'F4B', 'F4C', 'F4D', 'F5']) expect(marks).toContain(`fault:${id}`);
+    const a = host.querySelector('[data-lv-id="feeder:C4A"]')!;
+    const ids = [...a.querySelectorAll('g.fault-mark')].map((g) => g.getAttribute('data-lv-id'));
+    expect(ids).toEqual(['fault:F4A', 'fault:F5']); // one mark right of the symbol, the next on its left
+    const [first, second] = [...a.querySelectorAll('g.fault-mark')];
+    const tip = (g: Element) => /^M([\d.-]+) ([\d.-]+)/.exec(g.querySelector('path')!.getAttribute('d')!)!.slice(1).map(Number);
+    const cx = Number(a.querySelector('text.lod-name')!.getAttribute('x'));
+    expect(tip(first)[0]).toBe(cx + 24);
+    expect(tip(second)[0]).toBe(cx - 24);
+    expect(tip(first)[1]).toBe(tip(second)[1]);
+  });
+
+  it('draws no extra mark on a board that has no fault point', () => {
+    expect(draw({ ...island, faultPoints: [] }).querySelectorAll('g.fault-mark')).toHaveLength(0);
+  });
 
   it('keeps the TCL / MDL label of each end board within its column', () => {
     const slot = LEAF_W - 6;
