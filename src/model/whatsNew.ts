@@ -18,7 +18,7 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.418', date: '2026-12-06',
+    version: '2.419', date: '2026-12-06',
     items: [
       { title: 'Short circuit study follows a generator to the LV board', text: 'The board study now follows a generator set through its step-up transformer, a busduct and an 11 kV cable to the LV board (the island sample matches its hand calculation at F1). The earth fault loop below an in-line transformer now counts the source above it, so Ze may read higher.' }
     ]

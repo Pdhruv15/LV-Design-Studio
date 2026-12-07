@@ -69,7 +69,7 @@ Three-phase maximum fault current, scenario A, in kA:
 
 Each cause is marked as method, missing element, or units/input.
 
-1. **Source equivalent and c 1.1: done in v2.418.**
+1. **Source equivalent and c 1.1: done in v2.419.**
    - The sample used to enter everything above T1 as one MV grid source, and the app applied cQ 1.1 inside its impedance (IEC 60909-0 eq. 3). That gave −2.5 % at F1 (11.61 kA).
    - The real chain is now entered: G1 on a first board, the W0 busduct, TU1, the 11 kV bus, C1 and T1. F1 is 11.91 kA, as expected, and F0A is 22.40 kA referred to 400 V (was −4.5 %).
    - The board study takes c max 1.05 at the 11 kV bus, as the hand calculation does. IEC 60909-0 Table 1 gives 1.1 at MV; see the open points in the proposal.
@@ -119,7 +119,7 @@ Each cause is marked as method, missing element, or units/input.
 
 These are listed rather than skipped:
 
-- **Network elements (supported since v2.418 in the board study):** a generator set on the first board, the busduct W0, the step-up transformer TU1, the 11 kV cable C1, the 11 kV bus fault point F0A, and a second set in parallel behind TU2.
+- **Network elements (supported since v2.419 in the board study):** a generator set on the first board, the busduct W0, the step-up transformer TU1, the 11 kV cable C1, the 11 kV bus fault point F0A, and a second set in parallel behind TU2.
 - **Not yet:**
   - The earth fault loop study lists the chain feeders W0, TU1, C1 and T1 with TN-S checks, though C1 runs at 11 kV.
   - The board study takes c max 1.05 at the 11 kV bus, where IEC 60909-0 Table 1 gives 1.1 at MV.
