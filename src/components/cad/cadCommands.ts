@@ -167,6 +167,7 @@ export const CAD_COMMANDS: readonly CadCommand[] = [
   { aliases: ['TFRAME'], desc: 'A circle, box or hexagon round the texts picked', tool: 'tframe' },
   { aliases: ['TMASK'], desc: 'A paper-colour mask under the texts picked', tool: 'tmask' },
   { aliases: ['TCOUNT', 'TNUM'], desc: 'Numbered texts: prefix, start, step, suffix, then click to place each, or renumber the texts picked', tool: 'tcount' },
+  { aliases: ['TABLE', 'TB'], desc: 'A table typed by hand: rows, columns and a heading in a dialog, then its top left corner; the cells are texts', tool: 'table' },
   { aliases: ['LENSUM'], desc: 'Add up the lengths of the trays, cable routes, lines and polylines picked, by tray, route and layer; write them as a table or copy them', tool: 'lensum' },
   { aliases: ['LENTXT', 'LABELLEN'], desc: 'Write each run\'s length beside its label, above or below it', tool: 'lentxt' },
   { aliases: ['TRAYTAG'], desc: 'Repeat the label of each tray picked along it at the spacing you type, clear of its own label and of bends', tool: 'traytag' },

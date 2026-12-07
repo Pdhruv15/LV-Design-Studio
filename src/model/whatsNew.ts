@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.428', date: '2026-12-07',
+    items: [
+      { title: 'Design CAD: Tables panel', text: 'Annotate has a Tables panel after Tags. Table (TABLE, TB) asks for the rows, columns and a heading, then where its top left corner goes; it is drawn as lines and texts on LV-ANNO at the annotation text height, so it prints and saves to DXF and DWG as any line and text. Edit a cell with ED or a double-click. Count (COUNT) and Lengths (LENSUM) are beside it, working as before. Tables made from project data come next.' }
+    ]
+  },
+  {
     version: '2.427', date: '2026-12-07',
     items: [
       { title: 'SLD: your transformer name', text: 'A transformer\'s name on the single line diagram is now the reference typed on its summary row (for example T1). Blank keeps TX-1, TX-2 and so on.' },

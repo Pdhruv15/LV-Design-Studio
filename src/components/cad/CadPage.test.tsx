@@ -7111,6 +7111,40 @@ describe('Annotate → Centre lines: CENTERMARK and CENTERLINE (v2.409)', () => 
   });
 });
 
+describe('Annotate → Tables: TABLE, a table typed by hand (v2.416)', () => {
+  const X = 200000, F = 'sample-villa-gf.dxf', last = () => state.history[state.history.length - 1];
+  const input = (label: string) => document.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
+  const type = (label: string, v: string) => act(() => { const el = input(label); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, v); el.dispatchEvent(new Event('input', { bubbles: true })); });
+  const okButton = () => [...document.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === 'OK')!;
+
+  it('asks rows, columns and heading in a dialog, then draws the table at the corner clicked in one undo step', async () => {
+    const start: Project = { ...villa, cadSketch: [{ file: F, items: [] }] };
+    act(() => root.render(<Host start={start} />)); await flush(); project = start;
+    await command('TB');
+    expect(last()).toBe('Command: TABLE  Rows, columns and heading in the dialog:');
+    expect(input('Rows').value).toBe('3');
+    await clickAt(X, 5000);
+    expect(last()).toBe('TABLE  Give the rows, columns and heading in the dialog first.');
+    type('Heading', 'Socket schedule'); type('Rows', '0');
+    expect(okButton().disabled).toBe(true);
+    type('Rows', '2'); type('Columns', '4');
+    act(() => okButton().click()); await flush();
+    expect(input('Rows')).toBeNull();
+    expect(last()).toBe('TABLE  Specify insertion point (top left corner):');
+    await clickAt(X, 5000);
+    const items = sketchOf(project, F);
+    expect(items.filter((it) => it.kind === 'text').map((it) => it.text)).toEqual(['Socket schedule', 'Column 1', 'Column 2', 'Column 3', 'Column 4', ...Array(8).fill('-')]);
+    expect(items.every((it) => it.layer === 'LV-ANNO')).toBe(true);
+    expect(onChange.mock.calls[onChange.mock.calls.length - 1][1]).toBe('TABLE  2 rows × 4 columns: edit a cell with ED or a double-click · ⌘Z to undo');
+    // The next table starts from the last one asked; Cancel ends the command.
+    await command('TABLE');
+    expect(input('Rows').value).toBe('2');
+    act(() => [...document.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === 'Cancel')!.click()); await flush();
+    expect(input('Rows')).toBeNull();
+    expect(state.history.slice(-2)[0]).toBe('*Cancel*');
+  });
+});
+
 describe('CAD 2D gap plan: MLEADER, a multileader (several leaders, one note)', () => {
   const last = () => state.history[state.history.length - 1];
   const X = 200000, F = 'sample-villa-gf.dxf';
