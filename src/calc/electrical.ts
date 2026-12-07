@@ -1,5 +1,5 @@
 import { boardVoltageV, breakerSideRatio, feederVoltageV } from './boardVoltage';
-import { boardOf, feedersOn, memoized, networkOf, withNetwork } from './network';
+import { boardDiversity, boardOf, feedersOn, memoized, networkOf, withNetwork } from './network';
 import { recordedPQ } from '../model/existing';
 import { ambientCorrectionFactor, cables, getCable, methodOf } from './cableTable';
 import { busductPerKm, busductZ } from './busduct';
@@ -85,7 +85,7 @@ export function boardDemandKw(project: Project, boardId: string, path = new Set<
   const kw = feedersOn(project, boardId)
     .reduce((sum, f) => sum + (f.feedsBoardId ? boardDemandKw(project, f.feedsBoardId, path, cov) : cov && f.existing ? 0 : f.loadKw * f.demandFactor), rec?.p ?? 0);
   path.delete(boardId);
-  return kw;
+  return kw * boardDiversity(project, board);
 }
 
 /** Design current (A) for a feeder: balanced 3-phase for 3/4-core

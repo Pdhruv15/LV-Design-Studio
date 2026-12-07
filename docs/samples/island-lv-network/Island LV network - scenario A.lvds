@@ -418,6 +418,7 @@
     }
   ],
   "updatedAt": "2026-11-23T00:00:00.000Z",
+  "panelDiversityInIb": true,
   "notes": "Anonymised demonstration data. Equipment, lengths and loads are illustrative. Revision S01, 400 V, 50 Hz, TN-S. The chain G1 > W0 busduct > TU1 step-up > 11 kV bus > C1 > T1 is entered as boards and feeders; the breakers of W0, TU1, C1 and T1 are illustrative and not in the hand calculation.",
   "faultPoints": [
     {

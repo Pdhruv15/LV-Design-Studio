@@ -39,6 +39,7 @@ export function islandSample(scenario: IslandScenario): Project {
     ...rest, id: 'sample-island-lv', createdAt: SAMPLE_DATE, updatedAt: SAMPLE_DATE,
     name: `Sample Project – Island LV Network (Diesel Generation)${scenario === 'B' ? ' – scenario B' : ''}`,
     voltageV: 400, frequencyHz: 50, cableDataByType: true, sensitivityMargin: 1.2, // the hand calculation's 1.2 × pickup
+    panelDiversityInIb: true, // the hand calculation sizes C3 on MP-01's total × 0.9 diversity
     notes: ISLAND_NOTE,
     info: { mdDemandFactor: 1 }, // the sample has no diversity except MP-01 (0.9, on the board)
     boards: [

@@ -2,7 +2,7 @@ import { faultCurrentKA, impedanceToBoard, sourceAssumed, supplySourceLevel, ups
 import { boardVoltageV } from './boardVoltage';
 import { lvSupplied, settingsOf, type Board, type Feeder, type LoadType, type Project } from '../types';
 import { switchedOnBoard } from './capSwitching';
-import { boardOf, feedersOn, memoized, perProject } from './network';
+import { boardDiversity, boardOf, feedersOn, memoized, perProject } from './network';
 import { recordedPQ } from '../model/existing';
 
 const SQRT3 = Math.sqrt(3);
@@ -58,10 +58,12 @@ function boardTotalsOf(project: Project, boardId: string, seen: Set<string>, cov
       generationKw: 0
     });
   }, recorded);
-  if (!caps.length) return base;
+  const div = boardDiversity(project, board);
+  const diverse = (t: PowerTotals): PowerTotals => (div === 1 ? t : { ...t, demandKw: t.demandKw * div, demandKvar: t.demandKvar * div });
+  if (!caps.length) return diverse(base);
   // Capacitor banks: the steps the relay switches in at this load (no leading), not the full rating.
   const sw = switchedOnBoard(caps, base.demandKw, base.demandKvar, settingsOf(project).pfTarget);
-  return { ...base, demandKvar: base.demandKvar - caps.reduce((a, c) => a + (sw.get(c.id) ?? 0), 0) };
+  return diverse({ ...base, demandKvar: base.demandKvar - caps.reduce((a, c) => a + (sw.get(c.id) ?? 0), 0) });
 }
 
 export interface BoardSummary extends PowerTotals {

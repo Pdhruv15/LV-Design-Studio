@@ -63,7 +63,7 @@ Three-phase maximum fault current, scenario A, in kA:
 - **Minimum.** F1 Ik min is 7.21 kA, as expected (it was 6.95). The sums of R at F0A, F1 and F2 are 0.8 to 1.5 % low, and the currents are within 0.1 %.
 - **Device checks.** Breaking capacity, making capacity and the 1.2 margin pass for Q1 to Q5 in both, as expected.
 - **SDB-A.** Q4A fails Ib ≤ In: 55.07 A against 50 A, where the hand calculation gives 45.71 A, OK.
-- **MP-01.** Maximum demand is 85.05 kW, OK. But the cable and breaker current is 164.23 A against 139.48 A, still within Q3 (200 A).
+- **MP-01.** Maximum demand is 85.05 kW, OK. The cable and breaker current is 147.81 A against 139.48 A (+6.0 %, the most loaded phase), within Q3 (200 A).
 
 ## Why the values differ
 
@@ -112,7 +112,7 @@ Each cause is marked as method, missing element, or units/input.
     - The hand calculation treats the 28.5 kW as balanced: 45.71 A. Entered as one balanced load, the app gives 45.71 A too.
 11. **MP-01 diversity: method.**
     - The panel demand factor 0.9 sets the maximum demand (85.05 kW, OK).
-    - The current used to size the cable and breaker is the sum of the loads (164.23 A).
+    - The project option "Use each panel's diversity factor for its incomer current" is on in this sample, as the hand calculation sizes C3 on the loads x 0.9: 147.81 A (164.23 A with the option off). The rest of the gap is the phase imbalance of OUT-A1.
     - The board above, DB-01, does not take MP-01's diversity: 94.5 kW.
 
 ## Not supported
@@ -128,7 +128,16 @@ These are listed rather than skipped:
 - **Fields the app has no place for:**
   - Cable R and X saved with the project.
 - **Calculations:**
+<<<<<<< HEAD
+  - Phase-neutral loop, maximum and minimum.
+  - Icm ≥ ip.
+  - 1.2 sensitivity margin.
+  - Phase-conductor adiabatic check with the device clearing time.
+  - Let-through I²t.
+  - Panel diversity in the maximum demand (MDL) of the board above MP-01.
+=======
   - Panel diversity in the sizing current and in the boards above.
+>>>>>>> origin/main
 - **On the SLD:**
   - The transformer is numbered TX-1. The ID T1 is kept only for the transformer summary form.
   - SDB-A to SDB-D are drawn as end symbols without a busbar, and the final circuit C5 is not drawn. The marks F4A–F4D and F5 therefore have no place on the drawing, and are only in the fault point table.
