@@ -6,7 +6,7 @@ import type { Board, Feeder, Project } from '../types';
 import { boardVoltageV } from './boardVoltage';
 import { earthLoopPath, opensEarthLoop } from './earthing';
 import { cableImpedance, designCurrentA, faultCurrentKA, impedanceToBoard, transformerImpedance, upstreamVoltageDropPct } from './electrical';
-import { minFaultAtBoardKa } from './minFault';
+import { minFaultAtBoardKa, minImpedanceToBoard } from './minFault';
 import { scBoardFault } from './scFromSld';
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -57,7 +57,8 @@ describe('a step-up in-line transformer on a feeder (hand-checked)', () => {
   //   transformer: 690² × 6 % ÷ 500 kVA = 57.13, X/R 5 → 11.20 + j56.02
   //   cable 4C 95 mm², 50 m: 9.65 + j3.75
   //   Z at SUB = 25.52 + j83.12, |Z| = 86.95 mΩ → Ik″ = 1.05 × 690 ÷ (√3 × 86.95 mΩ) = 4.81 kA (minimum fault 4.32 kA)
-  //   earth loop Ze at SUB: Dyn11 → transformer 11.20 + j56.02 and the cable's loop only: 46.00 + j59.77 → 75.43 mΩ;
+  //   earth loop Ze at SUB: Dyn11 → transformer 11.20 + j56.02, the cable's loop, and 2/3 of the minimum impedance
+  //                        above (MDB-1 minimum, referred): 49.12 + j75.33 → 89.93 mΩ (it was 46.00 + j59.77 → 75.43 without the source);
   //                        Yyn0 → plus the upstream loop referred (4.67 + j23.34): 50.67 + j83.12 → 97.34 mΩ
   //   voltage drop at SUB: 200 kW at PF 0.85 = 235.29 kVA on 500 kVA → ε = 0.47 × (1.18 × 0.85 + 5.88 × 0.53) = 1.93 %,
   //                        plus the cable 0.58 % (196.88 A at 690 V) and 0 % upstream (MDB-1 itself) = 2.51 %
@@ -75,14 +76,23 @@ describe('a step-up in-line transformer on a feeder (hand-checked)', () => {
     expect(r2(designCurrentA(dyn.feeders.find((x) => x.id === 'INC-SUB')!, dyn))).toBe(196.88);
   });
 
-  it('delta (Dyn11) starts the earth loop at the secondary; Yyn0 passes the loop through', () => {
+  it('delta (Dyn11) blocks only the zero sequence (2/3 of the source above); Yyn0 passes the loop through', () => {
     expect(opensEarthLoop('Dyn11') && opensEarthLoop('Dyn5') && opensEarthLoop('YNd11') && opensEarthLoop('Dzn0') && opensEarthLoop(undefined)).toBe(true);
     expect(opensEarthLoop('Yyn0') || opensEarthLoop('YNyn0') || opensEarthLoop('Yzn11')).toBe(false);
     const ze = earthLoopPath(dyn, 'SUB').z, zy = earthLoopPath(yyn, 'SUB').z, zMain = earthLoopPath(dyn, 'MDB-1').z;
-    expect([r2(ze.r * 1000), r2(ze.x * 1000), r2(Math.hypot(ze.r, ze.x) * 1000)]).toEqual([46, 59.77, 75.43]);
+    expect([r2(ze.r * 1000), r2(ze.x * 1000), r2(Math.hypot(ze.r, ze.x) * 1000)]).toEqual([49.12, 75.33, 89.93]);
     expect([r2(zy.r * 1000), r2(zy.x * 1000), r2(Math.hypot(zy.r, zy.x) * 1000)]).toEqual([50.67, 83.12, 97.34]);
-    expect(zy.r - ze.r).toBeCloseTo(zMain.r * k * k, 9);
-    expect(zy.x - ze.x).toBeCloseTo(zMain.x * k * k, 9);
+    const zMin = minImpedanceToBoard(dyn, 'MDB-1').z;
+    expect(zy.r - ze.r).toBeCloseTo((zMain.r - (2 / 3) * zMin.r) * k * k, 9);
+    expect(zy.x - ze.x).toBeCloseTo((zMain.x - (2 / 3) * zMin.x) * k * k, 9);
+  });
+
+  it('without source data above the transformer, the loop stays transformer + cable', () => {
+    const blank: Project = { ...dyn, boards: dyn.boards.map((b) => (b.id === 'MDB-1' ? { ...b, sourceKva: undefined, sourceImpedancePct: undefined, sourceFaultKa: undefined } : b)) };
+    expect(minImpedanceToBoard(blank, 'MDB-1').missing).toBeTruthy();
+    const z = earthLoopPath(blank, 'SUB').z, full = earthLoopPath(dyn, 'SUB').z, zMin = minImpedanceToBoard(dyn, 'MDB-1').z;
+    expect(z.r).toBeCloseTo(full.r - (2 / 3) * zMin.r * k * k, 9);
+    expect(z.x).toBeCloseTo(full.x - (2 / 3) * zMin.x * k * k, 9);
   });
 
   it('minimum fault goes through the transformer too', () => {

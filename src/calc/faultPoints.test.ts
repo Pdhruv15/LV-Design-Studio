@@ -33,6 +33,11 @@ describe('fault point numbers', () => {
 });
 
 describe('fault at a marked point', () => {
+  it('a board above 1 kV has no TN-S earth fault figure', () => {
+    const p = project({ boards: [{ id: 'MDB', name: 'M', sourceKva: 1000, sourceImpedancePct: 5 }, { id: 'SMDB', name: 'S', upstreamId: 'MDB', voltageV: 11000 }] });
+    expect(faultPointResult(p, { id: 'F1', boardId: 'SMDB' }).earthKa).toBeUndefined();
+    expect(faultPointResult(project(), { id: 'F1', boardId: 'SMDB' }).earthKa).toBeGreaterThan(0);
+  });
   it('on a busbar: the board\'s own fault, peak, and the weakest breaker on it', () => {
     const p = project(), r = faultPointResult(p, { id: 'F1', boardId: 'MDB' }), b = puFaultAt(p, p.boards[0]);
     expect(r.place).toBe('MDB busbar');

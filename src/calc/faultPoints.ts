@@ -92,7 +92,8 @@ export function faultPointResult(project: Project, point: FaultPoint): FaultPoin
   const base = lvBaseAt(project, board.id), pu = toPu(z, base);
   const ikKa = pu.z > 0 ? (C_MAX * base.ika) / pu.z : NaN;
   const kappa = peakFactor(pu.r, pu.x);
-  const earthA = earthFaultAtA(project, board.id, f, fraction);
+  // No TN-S earth loop on a board above 1 kV (an MV bus).
+  const earthA = boardVoltageV(project, board.id) > 1000 ? undefined : earthFaultAtA(project, board.id, f, fraction);
   const minPath = minImpedanceToBoard(project, board.id);
   let ikMinKa: number | undefined;
   if (!minPath.missing) {
