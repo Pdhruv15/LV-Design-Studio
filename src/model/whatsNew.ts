@@ -18,9 +18,15 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.420', date: '2026-12-07',
+    version: '2.425', date: '2026-12-07',
     items: [
       { title: 'Panel diversity in the incomer current (option)', text: 'A new project setting, off by default, lets each panel\'s diversity factor reduce the demand it passes up: the design current of its incomer cable and breaker and the totals of the boards above. Projects keep their results until it is switched on.' }
+    ]
+  },
+  {
+    version: '2.423', date: '2026-12-07',
+    items: [
+      { title: 'Equipment library first', text: 'The SLD\'s right-hand panel now opens on the equipment library. Pick a board, a circuit or a busbar and it shows its properties; click the empty drawing, on the system diagram or the Board tab, and the library comes back.' }
     ]
   },
   {

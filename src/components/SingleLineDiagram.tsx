@@ -60,6 +60,8 @@ export default function SingleLineDiagram({
   results,
   selected,
   onSelect,
+  onSelectBoard,
+  onSelectNone,
   onPhase,
   summary,
   allCircuits = false,
@@ -77,6 +79,10 @@ export default function SingleLineDiagram({
   results: FeederResult[];
   selected: string | null;
   onSelect: (feederId: string) => void;
+  /** A click on the busbar or the panel summary: the board itself is picked. */
+  onSelectBoard?: () => void;
+  /** A click on the empty drawing: nothing is picked (the right-hand panel shows the equipment library). */
+  onSelectNone?: () => void;
   /** Click on a circuit's phase tag: move a single-phase circuit to the next phase. Without it the tag is not shown. */
   onPhase?: (feederId: string) => void;
   /** Draw every final circuit. By default the SLD stops at final circuits: feeders to boards and major
@@ -245,7 +251,14 @@ export default function SingleLineDiagram({
   };
 
   const svg = (
-    <svg ref={svgRef} {...armProps} onContextMenu={menuFor ? onContextMenu : undefined} viewBox={`0 0 ${width} ${H}`} style={{ minWidth, width: '100%', height: 'auto', display: 'block' }} role="img" aria-label={`Single line diagram of ${board.name}`}>
+    <svg ref={svgRef} {...armProps}
+      onClick={(e) => {
+        if (armed || e.defaultPrevented) return;
+        const el = e.target as Element;
+        if (el.closest('[data-way], button, a, input, select')) return;
+        if (el.closest('[data-menu="bus"]')) onSelectBoard?.(); else onSelectNone?.();
+      }}
+      onContextMenu={menuFor ? onContextMenu : undefined} viewBox={`0 0 ${width} ${H}`} style={{ minWidth, width: '100%', height: 'auto', display: 'block' }} role="img" aria-label={`Single line diagram of ${board.name}`}>
       {isMain ? (
         <>
           {sp ? (
