@@ -18,9 +18,47 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.416', date: '2026-12-06',
+    version: '2.428', date: '2026-12-07',
     items: [
       { title: 'Design CAD: Tables panel', text: 'Annotate has a Tables panel after Tags. Table (TABLE, TB) asks for the rows, columns and a heading, then where its top left corner goes; it is drawn as lines and texts on LV-ANNO at the annotation text height, so it prints and saves to DXF and DWG as any line and text. Edit a cell with ED or a double-click. Count (COUNT) and Lengths (LENSUM) are beside it, working as before. Tables made from project data come next.' }
+    ]
+  },
+  {
+    version: '2.427', date: '2026-12-07',
+    items: [
+      { title: 'SLD: your transformer name', text: 'A transformer\'s name on the single line diagram is now the reference typed on its summary row (for example T1). Blank keeps TX-1, TX-2 and so on.' },
+      { title: 'SLD: fault marks on end boards and their circuits', text: 'Fault points on a distribution board drawn as an end symbol (F4A, F4B…) and on the final circuits inside it (F5…) now appear beside the symbol, with their fault level when the study is on.' },
+      { title: 'SLD: labels below end boards no longer collide', text: 'The TCL and MDL under neighbouring end boards are now on two lines, so they stay inside their own column.' }
+    ]
+  },
+  {
+    version: '2.426', date: '2026-12-07',
+    items: [
+      { title: 'Cable data saved in the project', text: 'A project file can now carry its own cable rows (R, X and current ratings per size). They are used before Cables.xlsx, so the project gives the same results on any machine. Projects without them are unchanged.' }
+    ]
+  },
+  {
+    version: '2.425', date: '2026-12-07',
+    items: [
+      { title: 'Panel diversity in the incomer current (option)', text: 'A new project setting, off by default, lets each panel\'s diversity factor reduce the demand it passes up: the design current of its incomer cable and breaker and the totals of the boards above. Projects keep their results until it is switched on.' }
+    ]
+  },
+  {
+    version: '2.424', date: '2026-12-06',
+    items: [
+      { title: 'Short circuit study follows a generator to the LV board', text: 'The board study now follows a generator set through its step-up transformer, a busduct and an 11 kV cable to the LV board (the island sample matches its hand calculation at F1). The earth fault loop below an in-line transformer now counts the source above it, so Ze may read higher.' }
+    ]
+  },
+  {
+    version: '2.423', date: '2026-12-07',
+    items: [
+      { title: 'Equipment library first', text: 'The SLD\'s right-hand panel now opens on the equipment library. Pick a board, a circuit or a busbar and it shows its properties; click the empty drawing, on the system diagram or the Board tab, and the library comes back.' }
+    ]
+  },
+  {
+    version: '2.417', date: '2026-12-06',
+    items: [
+      { title: 'Capacitor ratings above 690 V', text: 'Power factor correction now picks an 800 V or 880 V capacitor rating when a 690 V system or its detuning reactor needs more than 690 V, instead of a rating below the requirement.' }
     ]
   },
   {

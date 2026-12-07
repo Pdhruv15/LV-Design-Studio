@@ -160,9 +160,16 @@ describe('power factor correction (Qc = P (tan φ1 − tan φ2))', () => {
     expect(capVoltage(u, p)).toBe(v);
     expect(v).toBeGreaterThanOrEqual((1.05 * u) / (1 - p / 100));
   });
-  // FINDING (docs/notes/Future development/Calc test findings 2 - 2026-12-06.md, F3): above the largest standard
-  // rating the result falls back to 690 V even when 1.05·U/(1 − p) needs more (690 V system: 724.5 V; with 7 %: 779 V).
-  it.todo('capVoltage flags a required rating above 690 V instead of returning 690 V');
+  it.each([
+    [690, 0, 800],
+    [690, 7, 800],
+    [690, 14, 880],
+    [660, 0, 800],
+    [1000, 0, 1050]
+  ])('above 690 V (F3): %i V, %i %% detuning gives %i V, never below the requirement', (u, p, v) => {
+    expect(capVoltage(u, p)).toBe(v);
+    expect(v).toBeGreaterThanOrEqual((1.05 * u) / (1 - p / 100));
+  });
   it('non-linear share: lighting counted at half, linear motors not at all', () => {
     const p = project([
       feeder({ id: 'L', loadKw: 20, loadType: 'lighting' }),

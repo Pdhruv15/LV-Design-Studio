@@ -51,6 +51,7 @@ The "LV Database" is a folder of 14 Excel workbooks (default `LV Database` insid
 | Result | Used by module (ID) | File + function |
 |---|---|---|
 | Cable R, X, ratings (`setCables` → `cables()`, `getCable`, `resolveCable`, `methodRating`) | 06-network-sld-editor, 08-voltage-drop, 09-earthing, 11-breaker-cable-selection, 16-load-flow-engines | `src/calc/cableTable.ts` `cables` (:124), `src/engines/external.ts:11` sends `cables()` to the external/Python engine |
+| Project cable rows (`Project.cableRows`, v2.421: used before Cables.xlsx; `setProjectCables`, set in `App.tsx` and `parseProject`) | 02-project-storage, 11-breaker-cable-selection | `src/calc/cableTable.ts` `setProjectCables`, `projectCableIssues`, `resolveCable`, `methodRating` |
 | Source of cable data notice | 25-reports-exports, 24-drawings-sld-sheets | `src/calc/cableTable.ts` `cableDataNotice`, used in `src/docs/calcReport.ts`, `studyReport.ts`, `studyWord.ts`, `sldSheet.ts` |
 | Breaker ratings and Icu steps (`breakerRatings()`, `icuSteps()`) | 06, 07-load-schedule-panels, 10, 11, 13, 33-quick-calcs-existing | `src/calc/sizing.ts` `setBreakerLists` (:23); readers: `quickFix.ts`, `pfc.ts`, `pfcCalc.ts`, `quick.ts`, `changeover.ts`, `dbSheet.ts`, `mdSheet.ts`, `CircuitEditDialog.tsx`, `LoadScheduleView.tsx` |
 | Breaker and cable prices | 20-equipment-boq-pricing | `src/data/rates.ts` `setBreakerPrices` (:16), `cableRatePerM` (:21), `breakerRateAed` (:25) |

@@ -1,3 +1,4 @@
+import { setProjectCables } from '../calc/cableTable';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -59,7 +60,9 @@ export function parseProject(text: string, name: string): Project {
   try { raw = JSON.parse(text); } catch (e) { throw new Error(`${name} could not be read as a project (${(e as Error).message}).`); }
   const p = checkProjectShape(raw, name);
   if (isFutureSchema(p)) throw new Error(`${name} was saved by a newer version of LV Design Studio. Update the app to read it.`);
-  return migrateProject(p, name);
+  const migrated = migrateProject(p, name);
+  setProjectCables(migrated.cableRows); // the project's own cable rows, before the database's
+  return migrated;
 }
 
 /** A project file name: the native .lvds, or the older .json with the same content. */

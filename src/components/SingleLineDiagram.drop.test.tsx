@@ -84,3 +84,18 @@ describe('<SingleLineDiagram onDropItem> (the Board tab)', () => {
     expect(getArmedItem()).not.toBeNull();
   });
 });
+
+describe('<SingleLineDiagram onSelectNone onSelectBoard> (what the right-hand panel shows)', () => {
+  it('a click on the empty drawing picks nothing, on the busbar the board, on a way the circuit', () => {
+    const none = vi.fn(), boardPick = vi.fn(), way = vi.fn();
+    act(() => root.render(<SingleLineDiagram {...props} onSelect={way} onSelectBoard={boardPick} onSelectNone={none} />));
+    const svg = host.querySelector('svg')!;
+    click(svg);
+    expect(none).toHaveBeenCalledTimes(1);
+    click(svg.querySelector('[data-menu="bus"]')!);
+    expect(boardPick).toHaveBeenCalledTimes(1);
+    click(svg.querySelector('g[data-way]')!);
+    expect(way).toHaveBeenCalled();
+    expect(none).toHaveBeenCalledTimes(1);
+  });
+});

@@ -89,6 +89,10 @@ export default function ProjectSettings({ project, onSave, onClose }: { project:
           </select>
         </label>
         <label title="Earth fault check: instantaneous tripping needs If ≥ margin × Ia. Blank = no margin">Earth fault trip margin (If ÷ Ia)<input type="number" step="0.1" min="1" max="2" placeholder="1.2 usual (blank: none)" value={p.sensitivityMargin ?? ''} onChange={(e) => set('sensitivityMargin', e.target.value === '' ? undefined : +e.target.value)} /></label>
+        <label className="row" style={{ gridColumn: '1 / -1' }} title="Off: a panel's diversity factor sets its MD form only. On: the demand it passes up (incomer current and the boards above) is reduced by it">
+          <input type="checkbox" checked={!!p.panelDiversityInIb} onChange={(e) => set('panelDiversityInIb', e.target.checked || undefined)} />
+          Use each panel's diversity factor for its incomer current.
+        </label>
         <label className="row" style={{ gridColumn: '1 / -1' }}>
           <input type="checkbox" checked={!!p.strictCableData} onChange={(e) => set('strictCableData', e.target.checked || undefined)} />
           Final design: require manufacturer cable data (every cable size needs a manufacturer and reference document in Cables.xlsx; reference values become failures).
