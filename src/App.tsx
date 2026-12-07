@@ -621,7 +621,7 @@ export default function App() {
   const [sheetsMenu, setSheetsMenu] = useState(false); // the Sheets menu after the diagram tabs (⌘5)
   const [panel, setPanel] = useState<'feeder' | 'board'>('board');
   /** The right-hand panel on the SLD: the selection's properties, or the equipment library when nothing is picked. */
-  const [inspTab, setInspTab] = useState<'properties' | 'equipment'>('properties');
+  const [inspTab, setInspTab] = useState<'properties' | 'equipment'>('equipment');
   const [inspHidden, setInspHidden] = useState(false);
 
   // Network studies run on demand (Run calculations / F5): results come from
@@ -1793,7 +1793,7 @@ export default function App() {
       <div className={`sld-edit${mode === 'system' && sldFull ? ' full' : ''}${mode === 'board' ? ' board-edit' : ''}`}>
       {(inWindow || inspHidden) && equipment(boardAcceptsFor(mode, board))}
       {mode === 'board' ? (
-      <BoardSheetView project={project} board={board} results={allResults} selected={panel === 'feeder' ? selected : null} onSelect={selectFeeder} onBoard={selectBoard} onOpenEarthing={() => setDiagramMode('earthing')}
+      <BoardSheetView project={project} board={board} results={allResults} selected={panel === 'feeder' && !showLib ? selected : null} onSelect={selectFeeder} onBoard={selectBoard} onSelectNone={() => setInspTab('equipment')} onOpenEarthing={() => setDiagramMode('earthing')}
         onChange={(p) => setProject(p, { step: true })} onStatus={setStatus}
         diagram={{ incomerLabel: boardIncomerLabel(project, board), summary: project.drawing?.sldStyle === 'standard' ? undefined : { loc: boardLocation(project, board), ...panelSummary(project, board) } }}
         onDropItem={(item, target) => dropItem(item, target, board.id)}
@@ -1807,8 +1807,8 @@ export default function App() {
         calcProject={calcProject}
         stale={staleKeys.length > 0}
         results={genResults ?? allResults}
-        selectedFeederId={panel === 'feeder' ? selected : null}
-        selectedBoardId={panel === 'board' ? board.id : null}
+        selectedFeederId={panel === 'feeder' && !showLib ? selected : null}
+        selectedBoardId={panel === 'board' && !showLib ? board.id : null}
         onSelectFeeder={selectFeeder}
         onSelectBoard={selectBoard}
         onSelectNone={() => setInspTab('equipment')}
