@@ -142,8 +142,8 @@ describe('Ribbon', () => {
   });
 
   it('puts the Tags panel right after Leaders, Markup after it, in an order saved before Tags (v2.385)', () => {
-    expect(normaliseCadPanelOrder().slice(-5)).toEqual(['dimensions', 'centre-lines', 'leaders', 'tags', 'drawn-markup']);
-    expect(CAPTIONS.cad.slice(-5)).toEqual(['Dimensions', 'Centre lines', 'Leaders', 'Tags', 'Markup']);
+    expect(normaliseCadPanelOrder().slice(-6)).toEqual(['dimensions', 'centre-lines', 'leaders', 'tags', 'tables', 'drawn-markup']);
+    expect(CAPTIONS.cad.slice(-6)).toEqual(['Dimensions', 'Centre lines', 'Leaders', 'Tags', 'Tables', 'Markup']);
     const before = normaliseCadPanelOrder().filter((id) => id !== 'tags'), moved = ['drawn-markup', 'leaders', ...before.filter((id) => id !== 'drawn-markup' && id !== 'leaders')];
     const next = normaliseCadPanelOrder(moved);
     expect(next.slice(0, 3)).toEqual(['drawn-markup', 'leaders', 'tags']);
@@ -151,6 +151,9 @@ describe('Ribbon', () => {
     // Centre lines (v2.409): right after Dimensions in an order saved before it.
     const noCentre = normaliseCadPanelOrder(['leaders', 'dimensions'].concat(normaliseCadPanelOrder().filter((id) => id !== 'centre-lines' && id !== 'leaders' && id !== 'dimensions')));
     expect(noCentre.slice(0, 3)).toEqual(['leaders', 'dimensions', 'centre-lines']);
+    // Tables (v2.416): right after Tags in an order saved before it.
+    const noTables = normaliseCadPanelOrder(['tags', 'drawn-markup'].concat(normaliseCadPanelOrder().filter((id) => id !== 'tables' && id !== 'tags' && id !== 'drawn-markup')));
+    expect(noTables.slice(0, 3)).toEqual(['tags', 'tables', 'drawn-markup']);
   });
 
   it('names the main tools under their icons and, on Drafting, the small ones beside theirs; Show labels names them all', () => {

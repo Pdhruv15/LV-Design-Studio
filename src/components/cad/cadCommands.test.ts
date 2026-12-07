@@ -85,7 +85,7 @@ const ADDED: Record<string, string> = {
   // Multileaders (S12): draw, add and remove a leader, align, collect, and the style.
   MLD: 'mleader', MLEADER: 'mleader', MLEADERADD: 'mleaderadd', MLEADERREMOVE: 'mleaderremove', MLA: 'mleaderalign', MLEADERALIGN: 'mleaderalign', MLC: 'mleadercollect', MLEADERCOLLECT: 'mleadercollect', MLS: '!mleaderStyle', MLEADERSTYLE: '!mleaderStyle', MLEADERLAYER: '!mleaderLayer',
   // Annotate → Markup (v2.398): Mask.
-  MASK: 'wipeout', WIPEOUT: 'wipeout',
+  MASK: 'wipeout', WIPEOUT: 'wipeout', TABLE: 'table', TB: 'table',
   // Annotate → Centre lines (v2.409).
   CENTERMARK: 'centermark', CM: 'centermark', CENTERLINE: 'centerline',
   PLOT: '!plot', PP: '!plot', PRINT: '!plot', OP: '!options', OPTIONS: '!options', UN: '!unitsTab', UNITS: '!unitsTab',

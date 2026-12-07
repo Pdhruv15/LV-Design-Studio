@@ -9,7 +9,7 @@ import { BringToFront, Frame, LayoutTemplate, Printer, Crop, Plus, ChevronRight,
 import { PlugZap, ListFilter, PenTool, FileCog, PaintBucket, MessageSquareText, Tag, Navigation, Layers2, PaintRoller, BoxSelect, Paintbrush, Scissors, FlipHorizontal2, Scaling, StretchHorizontal, CornerUpRight, Unlink2, Link2, Paperclip, Ungroup, Grid2x2, Rows2, CirclePlus, Move, Slash, Spline, RectangleHorizontal, Circle, Rainbow, RotateCw, Eraser, MoveHorizontal, Layers, MousePointerClick, PenLine, Type, Ruler, Maximize, Grid3x3, Copy, CircleDashed, ListChecks, Palette, ZoomIn, ZoomOut, Columns2, FileCode, BookImage, ALargeSmall, Plug, Tags, Workflow, Lightbulb, DoorOpen , SquareScissors, SquareArrowOutUpRight } from 'lucide-react';
 import { ClipboardList, Package, Dot, Divide, Target, Pentagon, ArrowRightToLine, TriangleRight, Hexagon, CaseSensitive, LandPlot, ScanSearch, Expand, SlidersHorizontal, DraftingCompass, RefreshCw, Search, StickyNote } from 'lucide-react';
 import { VP_ARRANGEMENTS, VP_SCALES } from '../model/planViewports';
-import { FileJson, LayoutPanelLeft, Maximize2, Square, AlignStartVertical, Minus, Group, Crosshair, AlignCenterVertical } from 'lucide-react';
+import { FileJson, LayoutPanelLeft, Maximize2, Square, AlignStartVertical, Minus, Group, Crosshair, AlignCenterVertical, Sigma } from 'lucide-react';
 import { ArrowDownToLine, ArrowLeftRight, Check, ChevronLeft, ClipboardPaste, CopyPlus, ListPlus, LocateFixed, Scan, SquareDashed } from 'lucide-react';
 import type { ShowRow } from '../diagram/mvShow';
 import type { CadExport, CadRibbonInfo, CadTool } from './cad/cadState';
@@ -261,20 +261,20 @@ export interface RibbonActions {
 const G = {
   draw: 0, modify: 1, annotate: 2, blocks: 3, layers: 4, props: 5, measure: 6, markup: 7, onPanels: 8, sheet: 9,
   rooms: 10, cables: 11, devices: 12, level: 13, editDevices: 14, wiring: 15, reference: 16, sheetSet: 17, layouts: 18, viewports: 19, plot: 20, publish: 21, export: 22,
-  dims: 23, centre: 24, leaders: 25, tags: 26, drawnMarkup: 27
+  dims: 23, centre: 24, leaders: 25, tags: 26, tables: 27, drawnMarkup: 28
 } as const;
 /** Stable IDs kept in Preferences for the user's Design CAD panel order. New panels append to an older saved order,
  * or go beside a neighbour (PANEL_AFTER). */
 export const CAD_PANEL_IDS = [
   'draw', 'modify', 'annotate', 'blocks', 'layers', 'properties', 'measure', 'markup', 'on-panels', 'sheet',
   'rooms', 'cables', 'devices', 'level', 'edit-devices', 'wiring', 'reference', 'sheet-set', 'layout', 'viewports', 'plot', 'publish', 'export',
-  'dimensions', 'centre-lines', 'leaders', 'tags', 'drawn-markup'
+  'dimensions', 'centre-lines', 'leaders', 'tags', 'tables', 'drawn-markup'
 ] as const;
 const CAD_PANEL_SET = new Set<string>(CAD_PANEL_IDS);
 const panelId = (group: number): string => CAD_PANEL_IDS[group] ?? `panel-${group}`;
 
 /** A panel that belongs beside another: where it goes in an order saved before it existed (any other new panel is appended). */
-const PANEL_AFTER: Record<string, string> = { level: 'devices', tags: 'leaders', 'centre-lines': 'dimensions' };
+const PANEL_AFTER: Record<string, string> = { level: 'devices', tags: 'leaders', 'centre-lines': 'dimensions', tables: 'tags' };
 
 /** A saved order without duplicates or removed panels, followed by panels introduced since it was saved (a panel that
  * belongs beside another goes right after it). */
@@ -320,14 +320,14 @@ export interface CadTab { id: string; label: string; groups: number[]; sheet?: n
 export const CAD_TABS: Record<'named' | 'labels', CadTab[]> = {
   named: [
     { id: 'drafting', label: 'LVCAD', groups: [G.draw, G.modify, G.blocks, G.layers, G.props, G.measure], paper: [G.draw, G.modify, G.layers, G.props, G.measure], sheet: [], smallNamed: true },
-    { id: 'annotate', label: 'Annotate', groups: [G.annotate, G.dims, G.centre, G.leaders, G.tags, G.drawnMarkup], paper: [G.markup], sheet: [], smallNamed: true },
+    { id: 'annotate', label: 'Annotate', groups: [G.annotate, G.dims, G.centre, G.leaders, G.tags, G.tables, G.drawnMarkup], paper: [G.markup], sheet: [], smallNamed: true },
     { id: 'elec', label: 'Electrical, ELV & sheets', groups: [G.rooms, G.cables, G.devices, G.level, G.editDevices, G.wiring, G.reference, G.sheetSet],
       sheet: [G.markup, G.onPanels, G.sheet, G.sheetSet] },
     { id: 'output', label: 'Output', groups: [G.layouts, G.plot, G.publish, G.export], layout: [G.viewports], sheet: [G.plot, G.publish, G.export], smallNamed: true }
   ],
   labels: [
     { id: 'drafting', label: 'LVCAD', groups: [G.draw, G.modify, G.blocks], paper: [G.draw, G.modify], sheet: [] },
-    { id: 'annotate', label: 'Annotate', groups: [G.annotate, G.dims, G.centre, G.leaders, G.tags, G.drawnMarkup], paper: [G.markup], sheet: [G.markup, G.onPanels] },
+    { id: 'annotate', label: 'Annotate', groups: [G.annotate, G.dims, G.centre, G.leaders, G.tags, G.tables, G.drawnMarkup], paper: [G.markup], sheet: [G.markup, G.onPanels] },
     { id: 'layers', label: 'Layers & properties', groups: [G.layers, G.props, G.measure], sheet: [] },
     { id: 'elec', label: 'Electrical & ELV', groups: [G.rooms, G.cables, G.devices, G.level, G.editDevices, G.wiring], sheet: [] },
     { id: 'sheets', label: 'Sheets', groups: [G.reference, G.sheetSet], sheet: [G.sheet, G.sheetSet] },
@@ -343,7 +343,7 @@ const SHEET_VIEWS: MainView[] = ['drawings', 'drawing-register'];
 const GROUP_OF: Partial<Record<CadTool, number>> = {
   point: G.draw, divide: G.draw, measure: G.draw, line: G.draw, pline: G.draw, rect: G.draw, circle: G.draw, arc: G.draw, hatch: G.draw, hatchedit: G.draw, boundary: G.draw, polygon: G.draw, ellipse: G.draw, circle2p: G.draw, circle3p: G.draw, circled: G.draw, arcsce: G.draw, revcloud: G.drawnMarkup, wipeout: G.drawnMarkup, centermark: G.centre, centerline: G.centre,
   move: G.modify, copy: G.modify, rotate: G.modify, mirror: G.modify, scale: G.modify, stretch: G.modify, trim: G.modify, extend: G.modify, offset: G.modify, fillet: G.modify, chamfer: G.modify, break: G.modify, join: G.modify, explode: G.modify, array: G.modify,
-  text: G.annotate, mtext: G.annotate, draworder: G.modify, texttofront: G.modify, block: G.blocks, blockpick: G.blocks, insert: G.blocks, attedit: G.blocks, attpick: G.blocks, dim: G.dims, dimlin: G.dims, dimal: G.dims, qdim: G.dims, dimspace: G.dims, dimbreak: G.dims, dimtedit: G.dims, dimarc: G.dims, dimjog: G.dims, dimord: G.dims, dimcont: G.dims, dimbase: G.dims, dimrad: G.dims, dimdia: G.dims, dimang: G.dims, leader: G.leaders, mleader: G.leaders, mleaderadd: G.leaders, mleaderremove: G.leaders, mleaderalign: G.leaders, mleadercollect: G.leaders, rtag: G.tags, rtall: G.tags, north: G.drawnMarkup, keynote: G.tags,
+  text: G.annotate, mtext: G.annotate, draworder: G.modify, texttofront: G.modify, block: G.blocks, blockpick: G.blocks, insert: G.blocks, attedit: G.blocks, attpick: G.blocks, dim: G.dims, dimlin: G.dims, dimal: G.dims, qdim: G.dims, dimspace: G.dims, dimbreak: G.dims, dimtedit: G.dims, dimarc: G.dims, dimjog: G.dims, dimord: G.dims, dimcont: G.dims, dimbase: G.dims, dimrad: G.dims, dimdia: G.dims, dimang: G.dims, leader: G.leaders, mleader: G.leaders, mleaderadd: G.leaders, mleaderremove: G.leaders, mleaderalign: G.leaders, mleadercollect: G.leaders, rtag: G.tags, rtall: G.tags, table: G.tables, lensum: G.tables, count: G.tables, north: G.drawnMarkup, keynote: G.tags,
   tcount: G.annotate, tjust: G.annotate, th: G.annotate, talign: G.annotate, tcase: G.annotate, tframe: G.annotate, tmask: G.annotate, tcopy: G.annotate, matchprop: G.props, dist: G.measure, area: G.measure,
   xattach: G.reference, xclip: G.reference, crop: G.reference, room: G.rooms, trace: G.rooms, name: G.rooms, tray: G.cables, cable: G.cables, link: G.cables,
   dev: G.devices, fill: G.devices, lux: G.devices, sockroom: G.devices, check: G.level, roomtemplate: G.devices, em: G.devices, arl: G.editDevices, match: G.editDevices, wire: G.wiring
@@ -415,7 +415,7 @@ export const CAPTIONS: Record<RibbonTab, string[]> = {
   schematic: ['History', 'Distribution', 'Main systems', 'ELV', 'Stage'],
   detailed: ['Run', 'Calculate', 'Stage'],
   cad: ['Draw', 'Modify', 'Text', 'Blocks', 'Layers', 'Properties', 'Measure and view', 'Markup', 'On panels', 'Sheet',
-    'Rooms', 'Cables and boards', 'Devices', 'Level', 'Edit devices', 'Wiring', 'Reference', 'Sheet set', 'Layout', 'Layout viewports', 'Plot', 'Publish', 'Export', 'Dimensions', 'Centre lines', 'Leaders', 'Tags', 'Markup'],
+    'Rooms', 'Cables and boards', 'Devices', 'Level', 'Edit devices', 'Wiring', 'Reference', 'Sheet set', 'Layout', 'Layout viewports', 'Plot', 'Publish', 'Export', 'Dimensions', 'Centre lines', 'Leaders', 'Tags', 'Tables', 'Markup'],
   sheets: [],
   spec: [],
   reports: ['Schedules', 'Drawings and reports'],
@@ -1244,6 +1244,13 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
         sm(cadTool('rtag', 'Room tag', Tag, 'Room tag (RT): click inside a room: its name and area')),
         sm(cadTool('rtall', 'Tag all rooms', Tags, 'Tag all rooms (RTALL): every room of the level with no tag yet, or all of them')),
         sm(cadTool('keynote', 'Keynote', Hexagon, 'Keynote (KN): a numbered hexagon keynote with a line in the legend'))
+      ],
+      // Tables (v2.416, step 6 of the Annotate plan, PR 1 of 3): Table (rows, columns and a heading in a dialog, then
+      // its top left corner), Count and Lengths (COUNT and LENSUM) small beside it.
+      [
+        cadTool('table', 'Table', Table2, 'Table (TABLE, TB): the rows, columns and heading, then click its top left corner; the cells are texts, edited with ED or a double-click', 'TABLE'),
+        sm(cadCmd('Count', Sigma, 'COUNT', 'Count (COUNT): the objects picked, or all that show, by kind and block name; then By layer, a Table or Copy')),
+        sm(cadTool('lensum', 'Lengths', Ruler, 'Lengths (LENSUM): pick trays, routes, lines and polylines, Enter; their lengths by tray, route and layer as a table, or copied'))
       ],
       // Markup (v2.398, step 4 of the Annotate plan): Mask and Revision cloud, North arrow small beside them.
       [

@@ -89,11 +89,11 @@ const isNumeric = (s: string) => /^-?[\d.,]+$/.test(s) || s === '—';
 /**
  * A plain ruled table as drawn items: a heading row, the header row, the body (the last row, a total, is just a row).
  * Its top left corner is `at`, the rows go down the page (y up); `h` is the text height. Numbers sit against the right
- * of their column, words against the left. Everything is on `layer`.
+ * of their column, words against the left. Everything is on `layer`. No column is narrower than `minW`.
  */
-export function drawnTable(heading: string, head: string[], rows: string[][], at: Pt, h: number, layer: string): Item[] {
+export function drawnTable(heading: string, head: string[], rows: string[][], at: Pt, h: number, layer: string, minW = 0): Item[] {
   const pad = 0.6 * h, rh = 1.8 * h, cols = head.length;
-  const widths = head.map((c, i) => Math.max(textWidth(c, h), ...rows.map((r) => textWidth(r[i] ?? '', h))) + 2 * pad);
+  const widths = head.map((c, i) => Math.max(minW, Math.max(textWidth(c, h), ...rows.map((r) => textWidth(r[i] ?? '', h))) + 2 * pad));
   const headingW = textWidth(heading, h) + 2 * pad;
   const sum = widths.reduce((t, w) => t + w, 0);
   if (headingW > sum) widths[cols - 1] += headingW - sum;
