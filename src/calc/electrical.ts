@@ -769,6 +769,10 @@ function impedanceToBoardOf(project: Project, board: Board, seen: Set<string>): 
  * to systems with +10 %). */
 export const C_MAX = 1.05;
 
+/** Minimum voltage factor for LV fault calculations (IEC 60909): the
+ * lowest fault current is what decides whether the breaker trips in time. */
+export const C_MIN = 0.95;
+
 /** Prospective symmetrical initial short-circuit current Ik″ (kA rms) for a
  * given source-to-fault impedance: c · U ÷ (√3 · |Z|), with c = C_MAX. The
  * upstream (MV) network is infinite unless a grid source gives its fault level

@@ -1,9 +1,8 @@
-import { C_MAX, cableImpedance, generatorMinSource, gridImpedanceMin, inlineTxImpedance, mainSourceImpedance, referredZ, runsOf, supplyImpedance, supplySourceLevel, type Impedance } from './electrical';
+import { C_MAX, C_MIN, cableImpedance, generatorMinSource, gridImpedanceMin, inlineTxImpedance, mainSourceImpedance, referredZ, runsOf, supplyImpedance, supplySourceLevel, type Impedance } from './electrical';
 import { busductZ } from './busduct';
 import { boardVoltageV } from './boardVoltage';
 import { buswayTapOf } from './busway';
 import { feederFamily } from './cableFamily';
-import { C_MIN } from './earthing';
 import { boardOf, feedersOn, memoized } from './network';
 import { K_THETA_MIN } from './scSketch';
 import { supplyIncomerFeeder, supplyXr, type Board, type Feeder, type Project } from '../types';

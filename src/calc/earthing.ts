@@ -4,16 +4,15 @@ import { boardOf, feedersOn, withNetwork } from './network';
 import { busductLoop } from './busduct';
 import { cpcOf, defaultCpcMm2, getCable, resolveCable } from './cableTable';
 import { feederFamily, kCpcOf } from './cableFamily';
-import { cableLengthM, evaluateFeeder, generatorMinSource, lengthMissing, standbyMinSource, gridImpedanceMin, gridSourceOf, inlineTxImpedance, rOperatingOhmPerKm, referredZ, runsOf, sourceRatingHint, supplyImpedance, supplySourceLevel, transformerZ, zMagnitude, type Impedance, type Status } from './electrical';
+import { C_MIN, cableLengthM, evaluateFeeder, generatorMinSource, lengthMissing, standbyMinSource, gridImpedanceMin, gridSourceOf, inlineTxImpedance, rOperatingOhmPerKm, referredZ, runsOf, sourceRatingHint, supplyImpedance, supplySourceLevel, transformerZ, zMagnitude, type Impedance, type Status } from './electrical';
 import { elcbGroups, hasNoRcd, isScheduleCircuit, rcbosOf } from './loadSchedule';
 import { lvSupplied, supplyFaultKa, supplyIncomerFeeder, supplyXr, type Board, type BreakerType, type Feeder, type Project } from '../types';
 import { fmtFixed } from '../util/format';
+import { minImpedanceToBoard } from './minFault';
 
 const SQRT3 = Math.sqrt(3);
 
-/** Minimum voltage factor for LV fault calculations (IEC 60909): the
- * lowest fault current is what decides whether the breaker trips in time. */
-export const C_MIN = 0.95;
+export { C_MIN };
 
 /** k for a copper protective conductor incorporated in an XLPE multicore
  * cable (IEC 60364-5-54 Table A.54.3), used in the adiabatic check. */
@@ -145,7 +144,8 @@ export const opensEarthLoop = (vectorGroup: string | undefined): boolean => {
  * plus 2/3 of the grid source's impedance when its fault level is given;
  * a main board on an LV supply without a transformer takes Ze ≈ the
  * 3-phase source impedance from the supply fault level (`estimated`);
- * each incomer below adds its phase + protective conductor loop.
+ * each incomer below adds its phase + protective conductor loop; an in-line Dyn transformer adds 2/3 of the
+ * minimum impedance above it, as a main board does.
  * `missing` says why the path is incomplete (no source data, a missing
  * board or incomer, a loop in the board tree): z is then only the part
  * that is known — a lower bound, never a verified Ze. */
@@ -175,8 +175,11 @@ export function earthLoopPath(project: Project, boardId: string, seen = new Set<
   const c = incomerLoop(project, incomer, board.id);
   const tx = inlineTxImpedance(project, incomer, board.id, 'min');
   if (tx && incomer.inlineTx && opensEarthLoop(incomer.inlineTx.vectorGroup)) {
-    // A delta winding: the loop starts again at the secondary, the upstream path does not count (it is complete, whatever is above).
-    return { z: { r: tx.r + c.r, x: tx.x + c.x } };
+    // A delta winding blocks the zero sequence only: as at a main board, the loop is the transformer plus 2/3 of the
+    // minimum three-phase impedance above it (when that is unknown, the transformer and cable alone).
+    const above = minImpedanceToBoard(project, board.upstreamId!);
+    const a = above.missing ? { r: 0, x: 0 } : referredZ(project, above.z, board.upstreamId!, board.id);
+    return { z: { r: tx.r + c.r + (2 / 3) * a.r, x: tx.x + c.x + (2 / 3) * a.x } };
   }
   const upZ0 = referredZ(project, up.z, board.upstreamId!, board.id), upZ = tx ? { r: upZ0.r + tx.r, x: upZ0.x + tx.x } : upZ0;
   return { z: { r: upZ.r + c.r, x: upZ.x + c.x }, ...(up.missing ? { missing: up.missing } : {}), ...est };
