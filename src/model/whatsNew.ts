@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.430', date: '2026-12-07',
+    items: [
+      { title: 'Short circuit tab on the SLD', text: 'A fifth SLD tab draws the network for a fault study: sources, transformers, busbars, cables and fault points, without breakers, isolators or ratings. Nothing in the project changes.' }
+    ]
+  },
+  {
     version: '2.429', date: '2026-12-07',
     items: [
       { title: 'Design CAD: Rescale annotation (RESCALE)', text: 'Moving a plan from 1:100 to 1:200? RESCALE resizes the texts, notes, dimensions, leaders, tags, keynotes and clouds already drawn so they print the same size, and sets the new annotation scale. Walls, trays and devices are left as they are.', action: 'cad', actionLabel: 'Open Design CAD' },

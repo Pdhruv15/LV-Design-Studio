@@ -1,4 +1,5 @@
 import type { Project } from '../types';
+import { isMotor } from '../calc/motor';
 import type { MainView } from '../views';
 import type { PaletteItem } from './sldEdit';
 import { itemKey } from './sldEdit';
@@ -34,4 +35,15 @@ export const SEVERAL_VOLTAGES_NOTE = 'This drawing has more than one voltage lev
 export function turnIntoFull(p: Project): Project {
   const { purpose: _purpose, ...rest } = p;
   return rest;
+}
+
+/** The project as the Short circuit tab draws it: boards, sources and cables between boards, running motors (when motor
+ * contribution is on) and circuits that carry a fault mark; no spare or space ways. Nothing is changed in `p`. */
+export function shortCircuitDrawing(p: Project): Project {
+  const marked = new Set((p.faultPoints ?? []).map((x) => x.feederId));
+  const feeders = p.feeders.filter((f) => !!f.feedsBoardId || marked.has(f.id) || (!!p.motorContribution && isMotor(f)));
+  const hasSpare = p.boards.some((b) => b.spareWays !== undefined);
+  if (feeders.length === p.feeders.length && !hasSpare) return p;
+  const boards = hasSpare ? p.boards.map((b) => { const { spareWays: _s, ...rest } = b; return b.spareWays === undefined ? b : rest; }) : p.boards;
+  return { ...p, feeders, boards };
 }
