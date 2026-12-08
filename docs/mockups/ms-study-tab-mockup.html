@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Motor starting study tab and quick study — mockup</title>
+<meta name="claude:search" content="A UI mockup of a motor starting study tab on the single line diagram of an electrical LV design app: motors with starters and their cables, the voltage dip at each busbar and at the motor terminals when each motor starts on the grid or on a generator, a results table, starter suggestions and the quick study start. Blue-grey desktop app styling with black-on-white IEC drawings.">
+<meta name="viewport" content="width=1992">
+<style>
+/* App tokens (src/theme/tokens.css), Blueprint light; ribbon sizes from src/styles.css (.ribbon-*); home buttons from .home-act.
+   Same base as docs/mockups/sc-only-project-mockup.html. */
+:root{--bg:#EDF3FA;--panel:#ffffff;--p2:#E4EDF6;--line:#C9D8E8;--line-strong:#A7BED6;--tx:#142D4A;--mut:#4A647F;--acc:#1D5FBF;--ok:#177336;--warn:#8a5d00;--bad:#b42318;--new:#7a3fd1}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:13px/18px -apple-system,"Segoe UI",system-ui,sans-serif;width:1952px;padding:16px 20px 20px}
+h1{font-size:17px;line-height:22px;margin:0 0 4px}
+h2{font-size:13px;margin:22px 0 6px;font-weight:600}
+h2 .note{font-weight:400;margin-left:8px}
+.n{display:inline-block;width:18px;height:18px;line-height:18px;border-radius:50%;background:var(--new);color:#fff;text-align:center;font-size:11px;font-weight:700;margin-right:6px;vertical-align:1px;font-style:normal}
+p.lead{margin:0 0 8px;color:var(--mut);max-width:1640px}
+.note{font-size:12px;color:var(--mut)}
+.note b{color:var(--tx)}
+.ico{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.frame{border:1px solid var(--line-strong);border-radius:8px;background:var(--panel);position:relative;overflow:hidden}
+.nw{outline:1.5px dashed var(--new);outline-offset:2px}
+.row{display:flex;gap:16px;align-items:flex-start}
+/* SLD drawing: black on white, as printed */
+.sld{display:block}
+.sld line,.sld polyline,.sld path,.sld rect,.sld circle{stroke:#111;stroke-width:1.3;fill:none}
+.sld .bus{stroke-width:4}.sld .mv{stroke-width:1.8}
+.sld .fill{fill:#111;stroke:none}
+.sld .wf{fill:#fff}
+.sld .fl{stroke-width:1.6}
+.sld text{fill:#111;stroke:none;font:11px Arial,Helvetica,sans-serif}
+.sld text.b{font-weight:700;font-size:12px}
+.sld text.m{fill:#333;font-size:10.5px}
+.sld text.k{fill:#111;font-size:11px}
+.sld .tg{stroke-width:1.2;fill:#fff}
+.sld .selc{stroke:var(--acc);stroke-width:2.4}
+.sld .todo{stroke:var(--new);stroke-dasharray:4 2;fill:#F5F0FD}
+.sld text.todo-t{fill:var(--new);font-size:10.5px;paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}
+.sld .gone{stroke:var(--bad);stroke-width:1.2}
+.sld text.gone-t{fill:var(--bad);font-size:10.5px}
+/* Projects home (src/styles.css .home-actions / .home-act / .project-card) */
+.page{padding:16px 22px 18px}
+.page h3{margin:0 0 2px;font-size:18px}
+.page .intro{color:var(--mut);font-size:12px;margin:0 0 12px}
+.home-actions{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:4px 0 18px}
+.home-act{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:12px;align-items:center;text-align:left;padding:16px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--tx);font:inherit}
+.home-act svg{grid-row:span 2;color:var(--acc);width:22px;height:22px}
+.home-act b{font-size:15px}
+.home-act span{color:var(--mut);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.home-act.primary{background:#DDE7F5;border-color:#8FB0DF}
+.home-act.primary span{color:var(--tx)}
+.projects-h{margin:0 0 8px;font-size:11px;font-weight:500;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.project-cards{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.project-card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px 16px;border:1px solid var(--line);border-radius:8px;background:var(--p2)}
+.project-card b{font-size:13px}
+.project-card .m{font-size:12px;color:var(--mut)}
+.pstat{font-size:11px;padding:1px 7px;border-radius:9px;border:1px solid currentColor;color:var(--mut)}
+.pstat.sc{color:var(--new)}
+/* Dialogs (modal) */
+.dlg{border:1px solid var(--line-strong);border-radius:8px;background:#fff;overflow:hidden;box-shadow:0 6px 24px rgba(20,45,74,.12)}
+.dlg-t{background:var(--p2);border-bottom:1px solid var(--line);font-weight:600;padding:8px 16px}
+.dlg-b{padding:12px 16px}
+.dlg-f{padding:8px 16px;background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px;align-items:center}
+.dlg-f .note{margin-right:auto}
+.opt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line-strong);border-radius:6px;padding:8px 10px;margin-top:6px}
+.opt.on{border:2px solid var(--acc);padding:7px 9px}
+.opt svg{flex:none}
+.opt .m{color:var(--mut);font-size:12px}
+.rad{width:14px;height:14px;border-radius:50%;border:1.5px solid var(--line-strong);flex:none;margin-top:2px}
+.rad.on{border:4px solid var(--acc)}
+.box{width:14px;height:14px;border-radius:3px;border:1.5px solid var(--line-strong);flex:none;margin-top:2px;background:#fff}
+/* Ribbon and workspace */
+.tabs{display:flex;align-items:center;gap:4px;padding:6px 14px 0;background:var(--panel)}
+.tabs span{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:0 14px;border-radius:6px 6px 0 0;color:var(--mut);font-size:12.5px}
+.tabs span.on{background:var(--acc);color:#fff;font-weight:600}
+.seg{display:flex;gap:2px;padding:6px 12px;border-bottom:1px solid var(--line);background:#fff;font-size:12px}
+.seg span{padding:4px 12px;border-radius:5px;color:var(--mut)}
+.seg span.on{background:var(--acc);color:#fff;font-weight:600}
+.seg span.off{color:#B5BCC6;text-decoration:line-through}
+.seg .gap{flex:1}
+.tabs span.back{border:1px dashed var(--new);border-bottom:0;color:var(--new)}
+.rb{display:flex;align-items:stretch;padding:4px 8px;background:var(--p2);border-bottom:1px solid var(--line)}
+.grp{display:flex;flex-direction:column;gap:2px;padding:0 8px;border-right:1px solid var(--line)}
+.grp:last-child{border-right:0}
+.btns{display:flex;gap:2px;flex:1;align-items:center}
+.cap{font-size:11px;line-height:14px;color:var(--mut);text-align:center;white-space:nowrap}
+.big{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:58px;min-height:54px;padding:4px 6px;border-radius:6px;font-size:12px;line-height:15px;white-space:nowrap}
+.big.open{background:#DCE7F5;box-shadow:inset 0 0 0 1px var(--acc)}
+.ws{display:flex;align-items:stretch}
+.strip{width:48px;flex:none;border-right:1px solid var(--line);background:var(--panel);padding:6px 0;display:flex;flex-direction:column;align-items:center;gap:2px}
+.sbtn{width:36px;height:34px;display:flex;align-items:center;justify-content:center;color:var(--mut);border-radius:5px}
+.sbtn.armed{background:#DCE7F5;box-shadow:inset 0 0 0 1px var(--acc);color:var(--acc)}
+.dv{width:24px;height:1px;background:var(--line);margin:4px 0}
+.cv{flex:none;width:1060px;position:relative;background:#fff;border-right:1px solid var(--line)}
+.chip{position:absolute;left:12px;top:10px;display:flex;align-items:center;gap:10px;border:1px solid var(--acc);border-radius:6px;background:#EAF1FB;padding:4px 10px;font-size:12px;white-space:nowrap}
+.chip b{color:var(--acc)}
+.side{flex:1;min-width:0;display:flex;flex-direction:column}
+.insp{padding:10px 14px;font-size:12px;line-height:18px;border-bottom:1px solid var(--line)}
+.insp h4{margin:0 0 6px;font-size:13px;display:flex;align-items:center;gap:8px}
+.insp h4 .m{font-weight:400;color:var(--mut)}
+.ptabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:0 0 8px}
+.ptabs span{padding:3px 10px;border-radius:5px 5px 0 0;color:var(--mut);font-size:12px}
+.ptabs span.on{background:var(--acc);color:#fff;font-weight:600}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:4px 10px;align-items:center}
+.kv .sec{grid-column:1/3;font-weight:600;margin-top:6px;padding-top:6px;border-top:1px solid var(--line);color:var(--tx)}
+.kv .sec:first-child{border-top:0;margin-top:0;padding-top:0}
+.kv label{color:var(--mut)}
+.inp{display:inline-block;border:1px solid var(--line-strong);border-radius:5px;padding:1px 8px;background:#fff;min-width:110px;color:var(--tx)}
+.inp.sel2:after{content:"▾";margin-left:10px;color:var(--mut)}
+.inp.ro{background:var(--bg);color:var(--mut)}
+.hidn{margin-top:8px;border:1px dashed var(--line-strong);border-radius:6px;padding:6px 10px;color:var(--mut);font-size:11.5px;line-height:16px}
+.tbl{padding:10px 14px;flex:1}
+.tbl h4{margin:0 0 6px;font-size:13px;display:flex;align-items:center;gap:8px}
+.tbl h4 .m{font-weight:400;color:var(--mut);font-size:12px}
+table.t{border-collapse:collapse;width:100%;font-size:12px;line-height:16px}
+table.t th{font-weight:600;text-align:left;color:var(--mut);font-size:11px;border-bottom:1px solid var(--line);padding:4px 8px;white-space:nowrap;vertical-align:bottom}
+table.t td{border-bottom:1px solid var(--line);padding:4px 8px;white-space:nowrap;vertical-align:top}
+table.t .n2{text-align:right}
+table.t tr.hl td{background:#EAF1FB}
+table.t td.wrap{white-space:normal}
+.keys{display:flex;flex-wrap:wrap;gap:6px 26px;font-size:12px;margin:8px 2px 0;color:var(--mut)}
+.bot{border-top:1px solid var(--line);padding:6px 14px;font-size:12px;color:var(--mut);display:flex;gap:16px;align-items:center}
+.btn{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line-strong);border-radius:6px;padding:2px 10px;font-size:12px;background:#fff;color:var(--tx);white-space:nowrap}
+.btn.p{border-color:var(--acc);color:var(--acc)}
+.btn.solid{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.todo-tag{display:inline-block;border:1px dashed var(--new);color:var(--new);border-radius:9px;padding:0 7px;font-size:11px;line-height:16px;background:#F5F0FD}
+.cmp{flex:1;min-width:0}
+.cmp .hd{padding:6px 12px;border-bottom:1px solid var(--line);font-size:12px;font-weight:600;background:var(--p2)}
+.cmp .hd .note{font-weight:400}
+</style>
+</head>
+<body>
+<h1>Motor starting study: SLD tab and quick study — mockup</h1>
+<p class="lead">Step 9 of the short circuit study flow proposal (2026-12-07). The <b>Motor starting</b> tab is the same SLD canvas, drawing only what a start needs: sources, transformers, generators, busbars, the cables to the motors, the motors with their starters, and the other load on each busbar. When a motor starts, the tab shows the voltage dip at its busbar (what the other loads see) and at its terminals (whether it can start), on the grid and on the generator. Figures are illustrative (TX-1 1000 kVA 5 %, GEN-1 800 kVA X′d 25 %, start pf 0.3). Drawn at the SLD's own scale. Purple dashed outlines mark what is new.</p>
+
+<h2><i class="n">1</i>The SLD's Motor starting tab, P-1 selected <span class="note">same canvas and layout as System diagram; no switchgear, no fault marks</span></h2>
+<div class="frame">
+ <div class="tabs"><span>Project</span><span class="on">SLD</span><span>Motor starting</span></div>
+ <div class="rb">
+  <div class="grp"><div class="btns"><div class="big"><svg class="ico" viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><rect x="8" y="4" width="7" height="5"/><rect x="8" y="13" width="8" height="7"/></svg><span>Save</span></div><div class="big"><svg class="ico" viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/></svg><span>Open</span></div><div class="big"><svg class="ico" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="5"/><rect x="4" y="8" width="16" height="9" rx="1"/><rect x="8" y="14" width="8" height="7"/></svg><span>Print</span></div></div><div class="cap">File</div></div>
+  <div class="grp"><div class="btns"><div class="big"><svg class="ico" viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg><span>Copy</span></div><div class="big"><svg class="ico" viewBox="0 0 24 24"><rect x="6" y="5" width="12" height="15" rx="2"/><rect x="9" y="3" width="6" height="4" rx="1"/></svg><span>Paste</span></div><div class="big"><svg class="ico" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg><span>Undo</span></div><div class="big"><svg class="ico" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg><span>Redo</span></div></div><div class="cap">Clipboard</div></div>
+  <div class="grp"><div class="btns"><div class="big"><svg class="ico" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Fit</span></div><div class="big"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l5 5"/></svg><span>Zoom</span></div></div><div class="cap">View</div></div>
+  <div class="grp nw"><div class="btns"><div class="big open"><svg class="ico" viewBox="0 0 24 24"><path d="M4 6l8 12 8-12"/></svg><span>Dip layer</span></div><div class="big"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg><span>Start</span><span style="margin-top:-3px">on</span></div></div><div class="cap">Study layers</div></div>
+  <div class="grp nw"><div class="btns"><div class="big"><svg class="ico" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg><span>Motor starting</span></div><div class="big"><svg class="ico" viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></svg><span>Suggest</span><span style="margin-top:-3px">starters</span></div><div class="big"><svg class="ico" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/></svg><span>Report</span></div></div><div class="cap">Study</div></div>
+  <div class="grp"><div class="btns"><div class="big"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/></svg><span>Turn into</span><span style="margin-top:-3px">full project</span></div></div><div class="cap">Project</div></div>
+ </div>
+ <div class="seg"><span>System diagram</span><span>Board</span><span>Earthing</span><span>Riser</span><span>Short circuit</span><span>Voltage drop</span><span class="on nw">Motor starting</span><span class="gap"></span><span class="note" style="padding:4px 0">Start on: <span class="seg" style="display:inline-flex;margin:0"><span class="on">Grid</span><span>Generator only</span></span> · limits: terminals 15 %, busbar 10 % (Project settings)</span></div>
+ <div class="ws">
+  <div class="strip"><div class="sbtn"><svg class="ico" viewBox="0 0 24 24"><circle cx="9.5" cy="12" r="5.5"/><circle cx="14.5" cy="12" r="5.5"/></svg></div><div class="sbtn"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><text x="12" y="16" text-anchor="middle" style="font:700 11px Arial;fill:currentColor;stroke:none">G</text></svg></div><div class="sbtn"><svg class="ico" viewBox="0 0 24 24"><path d="M3 12h18" style="stroke-width:3.4"/><path d="M12 12V5M7 12v7M17 12v7"/></svg></div><div class="sbtn"><svg class="ico" viewBox="0 0 24 24"><path d="M4 4v6h16v10"/><circle cx="4" cy="4" r="1.5"/><circle cx="20" cy="20" r="1.5"/></svg></div><div class="sbtn armed"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><text x="12" y="16" text-anchor="middle" style="font:700 11px Arial;fill:currentColor;stroke:none">M</text></svg></div><div class="sbtn nw"><svg class="ico" viewBox="0 0 24 24"><rect x="5" y="7" width="14" height="10"/><path d="M9 12h6"/></svg></div></div>
+  <div class="cv"><div class="chip"><b>Motor starting</b><span>Substation B</span><span class="note">Motors, their cables and the other load · switchgear is drawn on System diagram</span></div>
+   <svg class="sld" width="620" height="700" viewBox="0 0 620 700" style="margin:44px 0 0 40px">
+    <line x1="200" y1="10" x2="200" y2="100" class="mv"/><text x="218" y="40" class="m">from the 11 kV ring</text>
+    <circle cx="200" cy="112" r="12"/><circle cx="200" cy="128" r="12"/>
+    <text x="220" y="112" class="b">TX-1 1000 kVA</text><text x="220" y="126" class="m">5 % · on Grid</text>
+    <line x1="200" y1="140" x2="200" y2="210"/>
+    <line x1="84" y1="210" x2="384" y2="210" class="bus"/><text x="78" y="214" class="b" text-anchor="end">MDB-1</text><text x="78" y="228" class="m" text-anchor="end">415 V</text>
+    <text x="390" y="206" class="b nw">dip 2.6 %</text><text x="390" y="220" class="m">when P-1 starts</text>
+    <line x1="330" y1="210" x2="330" y2="184"/><circle cx="330" cy="170" r="14"/><text x="330" y="174" class="b" text-anchor="middle">G</text><text x="352" y="166" class="b">GEN-1 800 kVA</text><text x="352" y="180" class="m">X′d 25 % · off on Grid</text>
+    <line x1="266" y1="210" x2="266" y2="260"/><rect x="252" y="260" width="28" height="18" class="wf"/><text x="266" y="273" class="m" text-anchor="middle">L</text><text x="288" y="270" class="b nw">Other load 400 kW</text><text x="288" y="284" class="m">pf 0.9 · running</text>
+    <line x1="134" y1="210" x2="134" y2="480"/><text x="142" y="350" class="b">C1 · 4C 240 mm² · 50 m</text>
+    <line x1="84" y1="480" x2="384" y2="480" class="bus"/><text x="78" y="484" class="b" text-anchor="end">SMDB-1</text><text x="78" y="498" class="m" text-anchor="end">415 V</text>
+    <text x="390" y="476" class="b nw">dip 4.4 %</text><text x="390" y="490" class="m">≤ 10 % ✓</text>
+    <line x1="134" y1="480" x2="134" y2="600" class="selc"/><text x="142" y="530" class="b" style="fill:#1D5FBF">C3 · 4C 70 mm² · 40 m</text>
+    <circle cx="134" cy="618" r="18"/><text x="134" y="622" class="b" text-anchor="middle">M</text>
+    <text x="160" y="612" class="b">P-1 75 kW · DOL</text><text x="160" y="626" class="m">Ist 790 A (6 × 132 A)</text>
+    <text x="160" y="644" class="b nw">terminals dip 8.4 % ≤ 15 % ✓</text>
+    <line x1="344" y1="480" x2="344" y2="600"/><circle cx="344" cy="618" r="18"/><text x="344" y="622" class="b" text-anchor="middle">M</text>
+    <text x="370" y="612" class="b">F-1 22 kW · SS</text><text x="370" y="626" class="m">Ist 120 A (3 × 40 A)</text>
+    <text x="370" y="644" class="m nw">terminals dip 2.1 % ✓</text>
+   </svg></div>
+  <div class="side">
+   <div class="insp">
+    <h4>P-1 <span class="m">Motor · on SMDB-1 · cable C3</span></h4>
+    <div class="ptabs"><span class="on">Motor</span></div>
+    <div class="kv">
+     <label>Rating</label><span class="inp">75 kW</span>
+     <label>Starter</label><span class="inp sel2">Direct on line</span>
+     <label>Start current</label><span class="inp nw">6 × Ir</span>
+     <label>Start pf</label><span class="inp nw">0.3</span>
+     <div class="sec">When P-1 starts</div>
+     <label>On Grid</label><span class="inp ro">busbar 4.4 % · terminals 8.4 % ✓</span>
+     <label>On GEN-1 alone</label><span class="inp ro bad">busbar 16.3 % · terminals 19.4 % ✕</span>
+     <label>Suggested</label><span class="inp ro"><span class="todo-tag">suggested</span> Soft starter → 10.8 % ✓</span>
+    </div>
+   </div>
+   <div class="tbl nw" style="margin:8px">
+    <h4>Motor starting <span class="m">each motor alone, the others running · worst first</span></h4>
+    <table class="t">
+     <tr><th>Motor</th><th>Board</th><th class="n2">kW</th><th>Starter</th><th class="n2">Ist<br>A</th><th>Start on</th><th class="n2">Busbar<br>dip %</th><th class="n2">Terminals<br>dip %</th><th></th></tr>
+     <tr class="hl"><td><b>P-1</b></td><td>SMDB-1</td><td class="n2">75</td><td>DOL</td><td class="n2">790</td><td>GEN-1</td><td class="n2">16.3</td><td class="n2"><b>19.4</b></td><td class="bad">✕</td></tr>
+     <tr><td><b>P-1</b></td><td>SMDB-1</td><td class="n2">75</td><td>DOL</td><td class="n2">790</td><td>Grid</td><td class="n2">4.4</td><td class="n2">8.4</td><td class="ok">✓</td></tr>
+     <tr><td><b>F-1</b></td><td>SMDB-1</td><td class="n2">22</td><td>SS</td><td class="n2">120</td><td>GEN-1</td><td class="n2">3.2</td><td class="n2">4.0</td><td class="ok">✓</td></tr>
+     <tr><td><b>F-1</b></td><td>SMDB-1</td><td class="n2">22</td><td>SS</td><td class="n2">120</td><td>Grid</td><td class="n2">0.9</td><td class="n2">2.1</td><td class="ok">✓</td></tr>
+    </table>
+    <div class="keys"><span><b>Busbar dip</b> is what the other loads on that busbar see; <b>terminals dip</b> decides whether the motor can start.</span><span>Dips are worked from the impedances: source and transformer (or generator on X′d), cables, and the motor's locked-rotor impedance at its start current and start pf.</span><span>Frequency dip on a generator is not computed.</span></div>
+   </div>
+  </div>
+ </div>
+ <div class="bot"><span><b>Strip (quick study):</b> Transformer · Generator · MDB / SMDB · Cable · Motor (kW, starter, start current) · <b class="nw">Other load</b> on the busbar</span><span style="margin-left:auto">Left out: fault tools, breakers and isolators, earthing, riser</span></div>
+</div>
+
+<h2><i class="n">2</i>Quick study: Motor starting <span class="note">the existing dialog; the Study choice gains Motor starting</span></h2>
+<div class="row">
+ <div class="dlg" style="flex:1">
+  <div class="dlg-t">Quick study</div>
+  <div class="dlg-b"><div class="kv">
+   <label>Study</label><span class="seg" style="display:inline-flex;margin:0"><span>Short circuit</span><span>Voltage drop</span><span class="on nw">Motor starting</span></span>
+   <label>Name</label><span class="inp">Pump house start check</span>
+   <label>LV voltage</label><span class="inp sel2">415 V</span>
+   <label>Start from</label><span class="inp sel2">Transformer and main board</span>
+  </div></div>
+  <div class="dlg-f"><span class="btn">Cancel</span><span class="btn solid">Create and draw</span></div>
+ </div>
+ <div class="frame" style="flex:1;padding:12px 14px"><p class="note" style="margin:0">Opens the SLD on the <b>Motor starting</b> tab with the start network and the motor starting strip (1). The Recent card says <b>Motor starting study</b>. <b>Other load</b> is one lumped load on a busbar (kW and pf); it is saved as an ordinary load circuit.</p></div>
+</div>
+
+<h2><i class="n">3</i>Decisions <span class="note">recommended in bold</span></h2>
+<div class="frame tbl" style="padding:10px 14px">
+ <table class="t">
+  <tr><th>#</th><th>Question</th><th>Options</th></tr>
+  <tr><td>M1</td><td class="wrap">How the dip is worked</td><td class="wrap"><b>From impedances: source and transformer or generator X′d, cables, motor locked-rotor impedance at its start current and start pf (0.3); busbar and terminal dip</b> · or today's quick figure (cable drop × starter multiple, and the generator kVA formula)</td></tr>
+  <tr><td>M2</td><td class="wrap">Limits</td><td class="wrap"><b>Terminals 15 % (today's rule) and a new busbar limit for the other loads, 10 %, both in Project settings</b> · or the terminal limit only</td></tr>
+  <tr><td>M3</td><td class="wrap">Which motors start</td><td class="wrap"><b>Each motor alone, with the others running as load</b>; a "start together" tick per group comes later · or the largest motor only</td></tr>
+  <tr><td>M4</td><td class="wrap">Start on</td><td class="wrap"><b>Grid, and Generator only when a generator is drawn (from the running cases of step 7a)</b> · or the grid only</td></tr>
+  <tr><td>M5</td><td class="wrap">Start current per motor</td><td class="wrap"><b>Defaults to the starter's multiple (DOL 6, S/D 2, SS 3, VFD 1.2), editable per motor as × Ir; start pf 0.3, editable</b> · or the starter multiple only</td></tr>
+  <tr><td>M6</td><td class="wrap">Suggest starters</td><td class="wrap"><b>For a motor that fails, mark the first starter in DOL → S/D → SS → VFD that passes as suggested, never change a typed starter</b> · or change it at once</td></tr>
+  <tr><td>M7</td><td class="wrap">Other load</td><td class="wrap"><b>A lumped load on a busbar (kW, pf), saved as an ordinary load circuit; in a full project the load schedule is used instead</b> · or no other load (motors only)</td></tr>
+ </table>
+</div>
+<script>
+document.head.appendChild(document.createElement('style')).textContent='@page{size:1952px '+(Math.ceil(document.documentElement.scrollHeight)+4)+'px;margin:0}';
+</script>
+</body>
+</html>
