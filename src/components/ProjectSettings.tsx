@@ -9,7 +9,8 @@ import { fmtDate } from '../util/format';
 import { DEFAULT_BASE_MVA } from '../calc/perUnit';
 import { motorsRun } from '../calc/electrical';
 import { LV_VOLTAGES_V } from '../calc/transformerVoltage';
-import { canTurnIntoFull, isShortCircuit, SEVERAL_VOLTAGES_NOTE, turnIntoFull } from '../model/shortCircuitMode';
+import { canTurnIntoFull, isShortCircuit, SEVERAL_VOLTAGES_NOTE } from '../model/shortCircuitMode';
+import TurnIntoFullDialog from './TurnIntoFullDialog';
 
 type SettingsTab = 'system' | 'targets' | 'forms' | 'schedule';
 const SETTINGS_TABS: [SettingsTab, string][] = [['system', 'System & limits'], ['targets', 'Sizing targets'], ['forms', 'Submission forms'], ['schedule', 'Load schedule']];
@@ -18,8 +19,9 @@ const ELCB_MA = [10, 30, 100, 300];
 
 /** Project-wide design basis: system voltage, frequency, ambient, voltage
  * drop limit, and the sizing targets used by the studies. */
-export default function ProjectSettings({ project, onSave, onClose }: { project: Project; onSave: (p: Project) => void; onClose: () => void }) {
+export default function ProjectSettings({ project, onSave, onClose, onKeepCopy }: { project: Project; onSave: (p: Project) => void; onClose: () => void; onKeepCopy?: (study: Project) => Promise<void> }) {
   const [p, setP] = useState<Project>(project);
+  const [turning, setTurning] = useState(false);
   const [tab, setTab] = useState<SettingsTab>('system');
   const study: Required<StudySettings> = { ...STUDY_DEFAULTS, ...p.studySettings };
 
@@ -51,6 +53,7 @@ export default function ProjectSettings({ project, onSave, onClose }: { project:
   }
 
   return (
+    <>
     <Modal onClose={onClose} onSubmit={submit}>
       <h3>Project settings and design basis</h3>
       <label className="settings-name">Project name<input value={p.name} required onChange={(e) => set('name', e.target.value)} /></label>
@@ -58,7 +61,7 @@ export default function ProjectSettings({ project, onSave, onClose }: { project:
       {isShortCircuit(project) && (
         <p className="m">
           {isShortCircuit(p)
-            ? <><button type="button" className="chip" disabled={!canTurnIntoFull(p)} title="Show the hidden tabs, fields and strip items again; everything drawn stays" onClick={() => setP(turnIntoFull)}>Turn into a full project</button>{!canTurnIntoFull(p) && <> {SEVERAL_VOLTAGES_NOTE}</>}</>
+            ? <><button type="button" className="chip" disabled={!canTurnIntoFull(p)} title="Show the hidden tabs, fields and strip items again; everything drawn stays" onClick={() => setTurning(true)}>Turn into a full project</button>{!canTurnIntoFull(p) && <> {SEVERAL_VOLTAGES_NOTE}</>}</>
             : 'Turned into a full project: Save settings to apply it.'}
         </p>
       )}
@@ -195,5 +198,7 @@ export default function ProjectSettings({ project, onSave, onClose }: { project:
         <button type="submit" className="chip primary">Save settings</button>
       </div>
     </Modal>
+    {turning && <TurnIntoFullDialog project={p} onKeepCopy={onKeepCopy} onStay={() => setTurning(false)} onConfirm={(next) => { setP(next); setTurning(false); }} />}
+    </>
   );
 }

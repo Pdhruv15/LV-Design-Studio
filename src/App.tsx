@@ -94,6 +94,7 @@ import SldSheetsMenu from './components/sld/SldSheetsMenu';
 import Ribbon, { type BomCommand, tabForStage, tabForView, viewForTab, type DiagramTool, type RibbonActions, type RibbonTab } from './components/Ribbon';
 import { advanceStage, ifcIssued, nextStage, prevStage, setTenderRoute, STAGE_INFO, stageOf, stepBackStage, tenderRoute } from './model/designStage';
 const ProjectSettings = onDemand(() => import('./components/ProjectSettings'));
+const TurnIntoFullDialog = onDemand(() => import('./components/TurnIntoFullDialog'));
 import type { BoardTab } from './components/BoardPanel';
 import BoardEditForm from './components/BoardEditForm';
 import MenuButton from './components/MenuButton';
@@ -355,6 +356,7 @@ export default function App() {
   const [feederPreset, setFeederPreset] = useState<Partial<Feeder>>({});
   const [boardTab, setBoardTab] = useState<BoardTab>('general');
   const [showSettings, setShowSettings] = useState(false);
+  const [showTurnFull, setShowTurnFull] = useState(false);
   const [showAnonymized, setShowAnonymized] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -1040,6 +1042,14 @@ export default function App() {
 
   function saveAs(initial = `${project.name} (copy)`) {
     setNameAsk({ title: 'Save as a new project', note: 'A new project with its own identity (revision history is kept); the current one stays as it was last saved.', initial, okLabel: 'Save', then: (n) => saveProject(n) });
+  }
+
+  /** Turn into full project → Keep a copy: the study as it is now, saved as its own project beside this one. */
+  async function keepStudyCopy(study: Project) {
+    const copy = copyProject(study, 'save-as', `${study.name} (study)`, prefs.profile.name);
+    await saveProjectFile(undefined, copy);
+    refreshList();
+    setStatus(`Kept “${copy.name}” as the short circuit study`);
   }
 
   function duplicateFile(file: string) {
@@ -1759,6 +1769,7 @@ export default function App() {
           dbIssues: db.issues.length,
           inboxCount: inboxHere.length,
           shortCircuit: isShortCircuit(project),
+          onTurnIntoFull: () => setShowTurnFull(true),
           stage: stageOf(project),
           nextStage: nextStage(project),
           ifcIssued: ifcIssued(project),
@@ -2485,6 +2496,15 @@ export default function App() {
           // Minimum wire sizes may have changed: re-size every auto-sized schedule circuit.
           onSave={(p) => { setProject(p.boards.reduce((q, b) => refreshBoard(q, b.id), p)); setShowSettings(false); }}
           onClose={() => setShowSettings(false)}
+          onKeepCopy={keepStudyCopy}
+        />
+      )}
+      {showTurnFull && isShortCircuit(project) && (
+        <TurnIntoFullDialog
+          project={project}
+          onKeepCopy={keepStudyCopy}
+          onStay={() => setShowTurnFull(false)}
+          onConfirm={(next) => { setProject(next, { step: true }); setShowTurnFull(false); setStatus('Turned into a full project: the hidden tabs are back. Undo (Ctrl+Z) turns it back.'); }}
         />
       )}
       {showBoardForm && board && (

@@ -83,6 +83,20 @@ describe('Short circuit study: equipment strip', () => {
   });
 });
 
+describe('Short circuit study: SLD ribbon Project group', () => {
+  it('has one Turn into full project button, only in a study, that opens the dialog', () => {
+    showRibbon('sld', { view: 'design' });
+    expect(toolLabels()).not.toContain('Turn into full project');
+    const open = vi.fn();
+    showRibbon('sld', { view: 'design', shortCircuit: true, onTurnIntoFull: open });
+    const b = [...document.querySelectorAll('#ribbon-tools button')].filter((x) => x.textContent === 'Turn into full project');
+    expect(b).toHaveLength(1);
+    expect([...document.querySelectorAll('#ribbon-tools .ribbon-caption')].map((c) => c.textContent)).toContain('Project');
+    act(() => (b[0] as HTMLButtonElement).click());
+    expect(open).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('Short circuit study: Turn into a full project', () => {
   const study = () => applyStartLevel(newProject('SC'), { level: 'shortCircuit' });
   const button = () => [...document.querySelectorAll('button')].find((b) => b.textContent === 'Turn into a full project');
@@ -110,6 +124,8 @@ describe('Short circuit study: Turn into a full project', () => {
     const onSave = vi.fn();
     act(() => root.render(<ProjectSettings project={study()} onSave={onSave} onClose={noop} />));
     act(() => button()!.click());
+    expect([...document.querySelectorAll('button')].some((b) => b.textContent === 'Stay a short circuit study')).toBe(true); // the preview first
+    act(() => { [...document.querySelectorAll('button')].find((b) => b.textContent === 'Turn into full project')!.click(); });
     expect(button()).toBeUndefined();
     act(() => { [...document.querySelectorAll('button')].find((b) => b.textContent === 'Save settings')!.click(); });
     expect(onSave).toHaveBeenCalledTimes(1);
