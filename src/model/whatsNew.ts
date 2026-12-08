@@ -24,6 +24,12 @@ export const RELEASES: Release[] = [
     ]
   },
   {
+    version: '2.431', date: '2026-12-07',
+    items: [
+      { title: 'SLD: a clearer fault point mark', text: 'A fault point is now a small solid bolt at the place of the fault, with its number and Ik″ on one line beside it ("F2 35.9 kA"), no box. On a cable it leans left so the cable text stays clear.' }
+    ]
+  },
+  {
     version: '2.429', date: '2026-12-07',
     items: [
       { title: 'Design CAD: Rescale annotation (RESCALE)', text: 'Moving a plan from 1:100 to 1:200? RESCALE resizes the texts, notes, dimensions, leaders, tags, keynotes and clouds already drawn so they print the same size, and sets the new annotation scale. Walls, trays and devices are left as they are.', action: 'cad', actionLabel: 'Open Design CAD' },

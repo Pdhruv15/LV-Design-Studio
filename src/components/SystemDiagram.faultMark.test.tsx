@@ -41,7 +41,7 @@ describe('fault point marks on the SLD', () => {
     expect(ye).toBeGreaterThan(ys);
   });
   it('a cable mark leans left, away from the cable text; a busbar mark leans right', () => {
-    const tagX = (g: Element) => Number(g.querySelector('rect')!.getAttribute('x'));
+    const tagX = (g: Element) => Number(g.querySelector('text')!.getAttribute('x'));
     const cable = draw({ ...sampleProject, faultPoints: [{ id: 'F1', feederId: incomer.id }] }).querySelector('g.fault-mark')!;
     const bus = draw({ ...sampleProject, faultPoints: [{ id: 'F1', boardId: main.id }] }).querySelector('g.fault-mark')!;
     expect(tagX(cable)).toBeLessThan(tip(cable)[0]);
@@ -50,7 +50,8 @@ describe('fault point marks on the SLD', () => {
   it('uses the theme colours that print as black on white, with no screen-only class', () => {
     const g = draw({ ...sampleProject, faultPoints: [{ id: 'F1', boardId: main.id }] }).querySelector('g.fault-mark')!;
     expect(g.querySelector('path')!.getAttribute('style')).toContain('var(--tx)');
-    expect(g.querySelector('rect')!.getAttribute('style')).toContain('var(--panel)');
+    expect(g.querySelector('text')!.getAttribute('style')).toContain('var(--tx)');
+    expect(g.querySelector('rect')).toBeNull(); // no box round the number
     expect(g.getAttribute('data-lv-id')).toBe('fault:F1');
   });
 });

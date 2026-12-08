@@ -36,7 +36,7 @@ describe('short circuit study: the in-line transformer on the drawing', () => {
     expect(groups[0].textContent).toContain('Dyn11 · 0.415 / 0.69 kV');
     expect(groups[1].textContent).toContain('0.415 / 0.208 kV');
     for (const r of faultPointResults(sample)) {
-      expect(host.querySelector(`g.fault-mark[data-lv-id="fault:${r.point.id}"] text.res.r-fault`)!.textContent).toBe(`Ik″ ${r.ikKa.toFixed(1)} kA`);
+      expect(host.querySelector(`g.fault-mark[data-lv-id="fault:${r.point.id}"] text.res.r-fault`)!.textContent).toBe(`${r.ikKa.toFixed(1)} kA`);
     }
     expect([...host.querySelectorAll('text.res')].map((t) => t.textContent)).toContain('Ik″ 3.9 kA');
   });
