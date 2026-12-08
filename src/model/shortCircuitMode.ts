@@ -1,5 +1,6 @@
 import type { Project } from '../types';
 import { isMotor } from '../calc/motor';
+import { motorsRun } from '../calc/electrical';
 import type { MainView } from '../views';
 import type { PaletteItem } from './sldEdit';
 import { itemKey } from './sldEdit';
@@ -31,17 +32,17 @@ export function voltageLevelsV(p: Project): number[] {
 export const canTurnIntoFull = (_p: Project): boolean => true;
 export const SEVERAL_VOLTAGES_NOTE = 'This drawing has more than one voltage level. It can turn into a full project once a voltage per board is supported in every study.';
 
-/** The same project with the purpose cleared: everything drawn stays, the hidden parts come back. */
+/** The same project with the purpose cleared: everything drawn stays, the hidden parts come back (the motors keep counting when they did). */
 export function turnIntoFull(p: Project): Project {
   const { purpose: _purpose, ...rest } = p;
-  return rest;
+  return p.motorContribution === undefined && motorsRun(p) ? { ...rest, motorContribution: true } : rest;
 }
 
 /** The project as the Short circuit tab draws it: boards, sources and cables between boards, running motors (when motor
  * contribution is on) and circuits that carry a fault mark; no spare or space ways. Nothing is changed in `p`. */
 export function shortCircuitDrawing(p: Project): Project {
   const marked = new Set((p.faultPoints ?? []).map((x) => x.feederId));
-  const feeders = p.feeders.filter((f) => !!f.feedsBoardId || marked.has(f.id) || (!!p.motorContribution && isMotor(f)));
+  const feeders = p.feeders.filter((f) => !!f.feedsBoardId || marked.has(f.id) || (motorsRun(p) && isMotor(f)));
   const hasSpare = p.boards.some((b) => b.spareWays !== undefined);
   if (feeders.length === p.feeders.length && !hasSpare) return p;
   const boards = hasSpare ? p.boards.map((b) => { const { spareWays: _s, ...rest } = b; return b.spareWays === undefined ? b : rest; }) : p.boards;

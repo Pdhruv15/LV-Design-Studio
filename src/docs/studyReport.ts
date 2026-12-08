@@ -21,7 +21,7 @@ import { parallelOperation } from '../calc/parallelTx';
 import { existingChecks } from '../calc/existing';
 import { MATERIAL_LABEL, sizeRiser } from '../calc/busbar';
 import { motorStartVdLimit, vdRow, type VdRow } from '../calc/voltageDrop';
-import { incomerBasis, MOTOR_LOCKED_ROTOR_MULTIPLE, MOTOR_RX } from '../calc/electrical';
+import { incomerBasis, motorsRun, MOTOR_LOCKED_ROTOR_MULTIPLE, MOTOR_RX } from '../calc/electrical';
 import { baseMvaOf, lvBase, puElements, puFaultAt } from '../calc/perUnit';
 import { faultPointResults } from '../calc/faultPoints';
 import { minFaultAtBoardKa } from '../calc/minFault';
@@ -224,7 +224,7 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
         ...(making.length ? ['Making capacity check (IEC 60947-2), where the breaker Icm is given: Icm ≥ the peak current ip = κ × √2 × Ik″ at the breaker terminals.'] : []),
         'Breaking capacity check: the fault at the breaker terminals (supply busbar) must not exceed the breaker Icu. Fault at the cable end: 3-phase for 3/4-core circuits, line-to-neutral for 2-core.',
         'Phase-neutral fault Ik1 (simplified loop): the 3-phase source impedance at the busbar plus the neutral of each cable from the transformer or supply point (neutral the size of the phase), and for a 2-core circuit its phase and neutral to the far end; maximum with c max 1.05 and cable R at 20 °C, minimum with c min 0.95 and cable R at 80 °C. No result where a cable on the way has no neutral (3-core) or the source fault level is assumed.',
-        p.motorContribution ? `Running motors add to the fault: each as ${MOTOR_LOCKED_ROTOR_MULTIPLE} × its rated current (R/X ${MOTOR_RX}) behind its own cable; motors on a variable speed drive are left out.` : 'Motor contribution is neglected.',
+        motorsRun(p) ? `Running motors add to the fault: each as ${MOTOR_LOCKED_ROTOR_MULTIPLE} × its rated current (R/X ${MOTOR_RX}) behind its own cable; motors on a variable speed drive are left out.` : 'Motor contribution is neglected.',
         p.boards.some((b) => b.standby?.parallel) ? 'A generator marked as running in parallel with the supply adds to the fault at its board through its sub-transient reactance (X″d 15 %, X/R 10, or the armature resistance ra when typed). KG = c max / (1 + x″d sin φ), with cos φ 0.8, is applied to its impedance (IEC 60909-0 eq. 18); other generation is neglected.' : 'Generation is neglected.',
         `Per-unit tables: base ${String(+baseMvaOf(p).toFixed(2))} MVA; at ${String(+p.voltageV.toFixed(1))} V the base current is ${base.ika.toFixed(2)} kA and the base impedance ${(base.zOhm * 1000).toFixed(3)} mΩ. Ik″ = c × base current ÷ Z (p.u.), the same current as the ohm method above. Peak current ip = κ × √2 × Ik″, with κ = 1.02 + 0.98 e^(−3R/X) (IEC 60909-0).`
       ],

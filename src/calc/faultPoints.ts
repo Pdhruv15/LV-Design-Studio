@@ -1,5 +1,5 @@
 import { busductZ } from './busduct';
-import { C_MAX, C_MV, DEFAULT_GRID_XR, cableImpedance, gridFaultMva, gridSourceOf, impedanceToBoard, runsOf } from './electrical';
+import { C_MAX, C_MV, DEFAULT_GRID_XR, cableImpedance, faultBranches, gridFaultMva, gridSourceOf, impedanceToBoard, parallelZ, runsOf, transformerZ } from './electrical';
 import { boardVoltageV } from './boardVoltage';
 import { rmuRecord, rmuSource } from './hvSupply';
 import { txTag } from '../model/transformers';
@@ -37,6 +37,9 @@ export interface FaultPointResult {
    * weakest breaker on the board for a busbar. Undefined when the board has no breaker. */
   icuKa?: number;
   icuOk?: boolean;
+  /** What feeds the fault: each branch (the supply, a generator, the motors, the sources below) and its share of Ik″, kA.
+   * Undefined for the sketch solver's results. */
+  fedBy?: { label: string; ka: number }[];
 }
 
 /** The next free mark number: F1, F2… (the lowest not in use). */
@@ -64,11 +67,24 @@ function mvFaultPointResult(project: Project, point: FaultPoint): FaultPointResu
   if (!g || !s) return { point, place, problem: 'no MV supply fault level is entered (MV supply and RMUs)', ...NONE };
   const kv = g.kv, mva = baseMvaOf(project);
   const zPu = (C_MV * mva) / s, xr = g.xr && g.xr > 0 ? g.xr : DEFAULT_GRID_XR;
-  const r = zPu / Math.sqrt(1 + xr * xr), pu = { r, x: r * xr, z: zPu };
-  const ikKa = (C_MV * puBase(mva, kv).ika) / zPu, kappa = peakFactor(pu.r, pu.x);
+  const r = zPu / Math.sqrt(1 + xr * xr), grid = { r, x: r * xr, z: zPu };
+  // Generators and running motors at the LV boards fed by the transformer(s) below the point feed the MV fault through them.
+  const lvBoards = board ? [board] : project.boards.filter((b) => !b.upstreamId && b.sourceKva && b.sourceImpedancePct && b.rmu?.trim() === rmu);
+  const lv: { label: string; z: { r: number; x: number } }[] = [];
+  for (const b of lvBoards) {
+    const local = faultBranches(project, b.id).filter((x) => x.kind !== 'supply').map((x) => x.z);
+    if (!local.length || !b.sourceKva || !b.sourceImpedancePct) continue;
+    const tb = lvBaseAt(project, b.id), zt = transformerZ(b.sourceKva, b.sourceImpedancePct, boardVoltageV(project, b.id), b.sourceXr, b.sourcePkKw, 'max'), zl = parallelZ(local);
+    lv.push({ label: `through ${txTag(project, b.id) ?? b.id}`, z: { r: (zl.r + zt.r) / tb.zOhm, x: (zl.x + zt.x) / tb.zOhm } });
+  }
+  const pu = lv.length ? puOf(parallelZ([grid, ...lv.map((b) => b.z)])) : grid;
+  const ikKa = (C_MV * puBase(mva, kv).ika) / pu.z, kappa = peakFactor(pu.r, pu.x);
   const rated = rmu ? rmuRecord(project, rmu)?.ikKa : undefined;
-  return { point, place, kv, pu, xr, ikKa, kappa, ipKa: kappa * Math.SQRT2 * ikKa, ...(rated && rated > 0 ? { icuKa: rated, icuOk: rated >= ikKa } : {}) };
+  const fedBy = lv.length ? [{ label: g.name || 'Source', z: grid }, ...lv].map((b) => ({ label: b.label, ka: (ikKa * pu.z) / Math.hypot(b.z.r, b.z.x) })) : undefined;
+  return { point, place, kv, pu, xr: lv.length ? (pu.r > 0 ? pu.x / pu.r : Infinity) : xr, ikKa, kappa, ipKa: kappa * Math.SQRT2 * ikKa, ...(rated && rated > 0 ? { icuKa: rated, icuOk: rated >= ikKa } : {}), ...(fedBy ? { fedBy } : {}) };
 }
+
+const puOf = (z: { r: number; x: number }): PuValue => ({ r: z.r, x: z.x, z: Math.hypot(z.r, z.x) });
 
 export function faultPointResult(project: Project, point: FaultPoint): FaultPointResult {
   if (point.rmuName || point.txBoardId) return mvFaultPointResult(project, point);
@@ -103,12 +119,15 @@ export function faultPointResult(project: Project, point: FaultPoint): FaultPoin
   // The device that clears it: the circuit's breaker (it sees the fault at its own terminals at most), or the weakest on the board.
   const icus = (f ? [f] : feedersOn(project, board.id)).map((x) => x.breakerIcuKa).filter((v) => v > 0);
   const icuKa = icus.length ? Math.min(...icus) : undefined;
+  const zUp = impedanceToBoard(project, board.id);
+  const fedBy = faultBranches(project, board.id).map((x) => ({ label: x.label, ka: (ikKa * Math.hypot(zUp.r, zUp.x)) / Math.hypot(x.z.r, x.z.x) }));
   const atBreakerKa = (C_MAX * base.ika) / toPu(impedanceToBoard(project, board.id), base).z;
   return {
     point, place, kv: base.kv, pu, xr: pu.r > 0 ? pu.x / pu.r : Infinity, ikKa, kappa, ipKa: kappa * Math.SQRT2 * ikKa,
     ...(ikMinKa !== undefined && Number.isFinite(ikMinKa) ? { ikMinKa } : {}),
     ...(earthA !== undefined ? { earthKa: earthA / 1000 } : {}),
-    ...(icuKa !== undefined ? { icuKa, icuOk: icuKa >= atBreakerKa } : {})
+    ...(icuKa !== undefined ? { icuKa, icuOk: icuKa >= atBreakerKa } : {}),
+    fedBy
   };
 }
 

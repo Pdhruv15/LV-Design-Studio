@@ -24,6 +24,19 @@ export const RELEASES: Release[] = [
     ]
   },
   {
+    version: '2.433', date: '2026-12-08',
+    items: [
+      { title: 'Projects: Quick study', text: 'A Quick study button on Projects home starts a short circuit study without project setup: name, LV voltage, then the grid, transformer and main board, an LV supply with its fault level, or a copy of the sources, transformers, boards and cables of another project. It opens on the SLD, and the Recent card is marked Short circuit study.' }
+    ]
+  },
+  {
+    version: '2.432', date: '2026-12-07',
+    items: [
+      { title: 'Short circuit: what feeds each fault', text: 'The fault points table has a new Fed by column: the transformer, generator and motors, each with its share of the fault current, in kA. Generators and motors at the LV board now also add to a fault on the MV side, through the transformer.' },
+      { title: 'Short circuit: motors and minimum fault', text: 'Running motors now count in a short circuit study unless you switch them off in the project settings. The minimum fault current is worked out the same way on every network: motors off, a generator in parallel with the supply off.' }
+    ]
+  },
+  {
     version: '2.431', date: '2026-12-07',
     items: [
       { title: 'SLD: a clearer fault point mark', text: 'A fault point is now a small solid bolt at the place of the fault, with its number and Ik″ on one line beside it ("F2 35.9 kA"), no box. On a cable it leans left so the cable text stays clear.' }

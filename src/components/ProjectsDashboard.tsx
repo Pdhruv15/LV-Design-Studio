@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { FolderOpen, Copy, Trash2, Plus, Search, ArrowRight, Sparkles, Archive, ArchiveRestore, Pencil, ChevronUp, ChevronDown, Undo2, ChevronRight } from 'lucide-react';
+import { FolderOpen, Zap, Copy, Trash2, Plus, Search, ArrowRight, Sparkles, Archive, ArchiveRestore, Pencil, ChevronUp, ChevronDown, Undo2, ChevronRight } from 'lucide-react';
 import { PROJECT_STATUSES, type ProjectStatus } from '../types';
 import { whenText, type ProjectMeta, type TrashedProject } from '../model/projectStore';
 import { facets, filterProjects, NO_FILTERS, sortProjects, type ArchiveFilter, type ListFilters, type SortBy, type SortKey } from '../model/projectList';
 import { Page } from './ui';
+import QuickStudyDialog from './QuickStudyDialog';
+import type { QuickStudySpec } from '../model/quickStudy';
 import { fmtDateTime } from '../util/format';
 
 const slugOf = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -12,7 +14,7 @@ const statusLabel = (s?: ProjectStatus) => PROJECT_STATUSES.find((x) => x.value 
 /** All saved projects: recent ones first as cards, then a searchable table
  * with where each job is (status), client, plot, revision and who saved it
  * last. Open, duplicate, delete, change status. */
-export default function ProjectsDashboard({ list, recent, currentFile, currentName, dirty, folder, desktop, onOpen, onNew, onDuplicate, onDelete, onStatus, onChooseFolder, onPick, onContinue, onSample, onCompare, onDetails, onArchive, trash, onRestore, onEmptyTrash }: {
+export default function ProjectsDashboard({ list, recent, currentFile, currentName, dirty, folder, desktop, onOpen, onNew, onQuickStudy, onDuplicate, onDelete, onStatus, onChooseFolder, onPick, onContinue, onSample, onCompare, onDetails, onArchive, trash, onRestore, onEmptyTrash }: {
   list: ProjectMeta[];
   recent: string[];
   currentFile?: string;
@@ -22,6 +24,8 @@ export default function ProjectsDashboard({ list, recent, currentFile, currentNa
   desktop: boolean;
   onOpen: (file: string) => void;
   onNew: () => void;
+  /** Quick study: create the project from the dialog's choices and open it on the SLD. */
+  onQuickStudy: (spec: QuickStudySpec) => void;
   onDuplicate: (file: string) => void;
   onDelete: (file: string) => void;
   onStatus: (file: string, s: ProjectStatus) => void;
@@ -46,6 +50,7 @@ export default function ProjectsDashboard({ list, recent, currentFile, currentNa
   const [f, setF] = useState<ListFilters>(NO_FILTERS);
   const [sort, setSort] = useState<SortBy>({ key: 'updatedAt', dir: 'desc' });
   const [showTrash, setShowTrash] = useState(false);
+  const [quick, setQuick] = useState(false);
   const set = (p: Partial<ListFilters>) => setF((cur) => ({ ...cur, ...p }));
   const byFile = new Map(list.map((m) => [m.file, m]));
   const active = list.filter((m) => !m.archivedAt);
@@ -76,6 +81,7 @@ export default function ProjectsDashboard({ list, recent, currentFile, currentNa
     >
       <div className="home-actions">
         <button className="home-act primary" onClick={onNew}><Plus size={22} /><b>New project</b><span>Start from your profile's defaults</span></button>
+        <button className="home-act" onClick={() => setQuick(true)}><Zap size={22} /><b>Quick study</b><span>One study, no project setup — draw</span></button>
         <button className="home-act" onClick={onPick}><FolderOpen size={22} /><b>Open project…</b><span>{desktop ? 'Choose a project file' : 'A project file from this computer'}</span></button>
         <button className="home-act" onClick={onSample}><Sparkles size={22} /><b>Explore sample</b><span>A villa with an MDB, SMDBs and studies</span></button>
         <button className="home-act" onClick={continueAct} disabled={!continueAct}>
@@ -91,7 +97,7 @@ export default function ProjectsDashboard({ list, recent, currentFile, currentNa
             {recentCards.map((m) => (
               <button key={m.file} className={`project-card${m.file === currentFile ? ' on' : ''}`} onClick={() => onOpen(m.file)} title={`Open ${m.name}`}>
                 <b>{m.name}</b>
-                <span className={`pstat s-${m.status ?? 'design'}`}>{statusLabel(m.status)}</span>
+                {m.purpose === 'shortCircuit' ? <span className="pstat">Short circuit study</span> : <span className={`pstat s-${m.status ?? 'design'}`}>{statusLabel(m.status)}</span>}
                 <span className="m">{[m.owner, m.plotNo && `Plot ${m.plotNo}`].filter(Boolean).join(' · ') || '—'}</span>
                 <span className="m">{m.revision ? `Rev ${m.revision} · ` : ''}{whenText(m.updatedAt)}{m.updatedBy ? ` · ${m.updatedBy}` : ''}</span>
               </button>
@@ -180,6 +186,7 @@ export default function ProjectsDashboard({ list, recent, currentFile, currentNa
           )}
         </>
       )}
+      {quick && <QuickStudyDialog projects={active} openName={dirty || !currentFile ? currentName : undefined} folder={folder} desktop={desktop} onCancel={() => setQuick(false)} onCreate={(spec) => { setQuick(false); onQuickStudy(spec); }} />}
     </Page>
   );
 }

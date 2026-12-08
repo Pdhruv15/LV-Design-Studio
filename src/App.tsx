@@ -108,6 +108,7 @@ import { StaleBanner } from './components/ui';
 import { generatorScenario, transformerOutage, type SupplyMode } from './calc/scenario';
 import { removeTie, TIE_OPERATION, tieRatings, updateTie } from './model/sldEdit';
 import type { ColorBy } from './diagram/heatmap';
+import { buildQuickStudy, type QuickStudySpec } from './model/quickStudy';
 import { isShortCircuit, shortCircuitDrawing, SC_FALLBACK_VIEW, SC_TABS, scViewOk } from './model/shortCircuitMode';
 import { setLevelVoltage } from './calc/scFromSld';
 import { applyStartLevel, DEFAULT_START, startOpensMv, type StartChoice } from './model/startLevel';
@@ -1183,6 +1184,26 @@ export default function App() {
     }
   }
 
+  /** Quick study: the project of the dialog's choices (no client, scope, deliverables or folder), saved at once and opened on the SLD. */
+  function createQuickStudy(spec: QuickStudySpec) {
+    guard('starting a quick study', () => { void (async () => {
+      try {
+        const from = spec.start !== 'copy' ? undefined : spec.copyFrom ? (await loadProjectStamped(spec.copyFrom)).project : project;
+        const base = applyDefaults(applyParameters(newProject(spec.name), db), prefs);
+        const made = buildQuickStudy(base, spec, from);
+        const toSave = { ...made, updatedAt: new Date().toISOString(), updatedBy: prefs.profile.name || made.updatedBy };
+        const out = await saveProjectFile(undefined, toSave);
+        if (out.conflict) throw new Error('a file with that name changed on disk');
+        loadIntoApp(toSave, out.file, `Quick study ${toSave.name} · saved`, out.stamp);
+        setRecent(touchRecent(out.file));
+        refreshList();
+        setView('design');
+      } catch (e) {
+        setStatus(`The quick study was not made: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    })(); });
+  }
+
   function saveFeeder(f: Feeder, level?: { boardId: string; voltageV: number | undefined }) {
     setProject((prev) => {
       const exists = prev.feeders.some((x) => x.id === f.id);
@@ -2250,6 +2271,7 @@ export default function App() {
                 desktop={inDesktop()}
                 onOpen={openProject}
                 onNew={startNewProject}
+                onQuickStudy={createQuickStudy}
                 onDuplicate={duplicateFile}
                 onDelete={deleteFile}
                 onStatus={setFileStatus}

@@ -23,7 +23,7 @@ describe('FaultPointsTable', () => {
     expect(rs.map((r) => r.point.id)).toEqual(['F1', 'F2', 'F3']);
     const rows = [...host.querySelectorAll<HTMLTableRowElement>('tbody tr')];
     expect(rows.map((tr) => tr.cells[0].textContent)).toEqual(['F1', 'F2', 'F3']);
-    expect([...host.querySelectorAll('th')].map((h) => h.textContent)).toEqual(['Point', 'Place', 'kV', 'Ik″ 3-phase (kA)', 'Ik min (kA)', 'ip (kA)', 'X/R', 'Z (p.u.)', 'Line-earth, minimum (kA)']);
+    expect([...host.querySelectorAll('th')].map((h) => h.textContent)).toEqual(['Point', 'Place', 'kV', 'Ik″ 3-phase (kA)', 'Ik min (kA)', 'ip (kA)', 'X/R', 'Z (p.u.)', 'Line-earth, minimum (kA)', 'Fed by']);
     const c = faultRowCells(rs[0]);
     expect(c[3]).toBe(rows[0].cells[3].textContent);
     expect(rows[0].cells[3].textContent).not.toBe('—');
