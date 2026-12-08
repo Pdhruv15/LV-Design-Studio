@@ -80,11 +80,14 @@ export default function FeederForm({
   const numOrU = (v: string) => (v.trim() === '' || Number.isNaN(+v) ? undefined : +v);
   const isNew = !initial;
   const sc = project.purpose === 'shortCircuit'; // a short circuit study: only the cable and, for a motor, its kW and starter
-  const tabs = sc ? FEEDER_TABS.filter(([k]) => k === 'general' || k === 'cable') : FEEDER_TABS;
+  const vd = project.purpose === 'voltageDrop'; // a voltage drop study: the load, power factor and cable; no breaker
+  const study = sc || vd;
+  const tabs = study ? FEEDER_TABS.filter(([k]) => k === 'general' || k === 'cable') : FEEDER_TABS;
 
   function set<K extends keyof Feeder>(key: K, val: Feeder[K]) {
     // Typing a breaker's Icu or Icm accepts the suggested value: the "suggested" marker goes.
-    setF((prev) => ({ ...prev, [key]: val, ...(key === 'breakerIcuKa' || key === 'breakerIcmKa' ? { breakerSuggested: undefined } : {}) }));
+    // Typing a cable size accepts the size Suggest cable sizes filled in: its marker goes too.
+    setF((prev) => ({ ...prev, [key]: val, ...(key === 'breakerIcuKa' || key === 'breakerIcmKa' ? { breakerSuggested: undefined } : {}), ...(key === 'cableCsaMm2' ? { cableSuggested: undefined } : {}) }));
   }
 
   function suggestCable() {
@@ -119,9 +122,9 @@ export default function FeederForm({
       <div className="feeder-sum" aria-live="polite">
         {!sc && <span><b>{txt.current(ib)} A</b> design</span>}
         <span>{f.parallel && f.parallel > 1 ? `${f.parallel} × ` : ''}{f.cores}C × {f.cableCsaMm2} mm² · {f.lengthM} m</span>
-        {!sc && (<span>{f.breakerRatingA} A {breakerTypeOf(f) === 'MCCB' || breakerTypeOf(f) === 'ACB' ? breakerTypeOf(f) : `MCB ${breakerTypeOf(f)}`} · {f.breakerIcuKa} kA</span>)}
+        {!study && (<span>{f.breakerRatingA} A {breakerTypeOf(f) === 'MCCB' || breakerTypeOf(f) === 'ACB' ? breakerTypeOf(f) : `MCB ${breakerTypeOf(f)}`} · {f.breakerIcuKa} kA</span>)}
         {!sc && (<span className={vdTotal > project.vdLimitPct ? 'bad' : vdTotal > project.vdLimitPct * 0.85 ? 'warn' : 'ok'}>ΔV {vdTotal.toFixed(2)} % <span className="m">of {project.vdLimitPct} %</span></span>)}
-        {!sc && ib > f.breakerRatingA && <span className="bad">Ib above the breaker</span>}
+        {!study && ib > f.breakerRatingA && <span className="bad">Ib above the breaker</span>}
       </div>
       <div className="tabs feeder-tabs" role="tablist">
         {tabs.map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{label}</button>)}
@@ -129,7 +132,7 @@ export default function FeederForm({
       <div className="feeder-tab-body">
       {tab === 'general' && (
         <>
-      {!sc && library.length > 0 && !f.feedsBoardId && (
+      {!study && library.length > 0 && !f.feedsBoardId && (
         <label className="row">
           From library
           <select value="" onChange={(e) => fromLibrary(e.target.value)} style={{ flex: 1 }}>
@@ -170,8 +173,8 @@ export default function FeederForm({
         ) : (
           <label>Connected load (kW)<input type="number" step="0.1" value={f.loadKw} onChange={(e) => set('loadKw', +e.target.value)} /></label>
         )}
-        {!sc && <>
-        <label>Demand factor<input type="number" step="0.01" min="0" max="1" value={f.demandFactor} onChange={(e) => set('demandFactor', +e.target.value)} /></label>
+        {!study && <label>Demand factor<input type="number" step="0.01" min="0" max="1" value={f.demandFactor} onChange={(e) => set('demandFactor', +e.target.value)} /></label>}
+        {(!study || vd) && <>
         {f.feedsBoardId && project.boards.some((b) => b.id === f.feedsBoardId)
           ? <label title="An incomer's PF comes from the loads below it (P and Q per phase); the stored value is not used">Power factor<input value={`${incomerBasis(f, project).current.pf.toFixed(3)} (from the loads below)`} readOnly /></label>
           : <label>Power factor<input type="number" step="0.01" min="0" max="1" value={f.powerFactor} onChange={(e) => set('powerFactor', +e.target.value)} /></label>}
@@ -203,7 +206,7 @@ export default function FeederForm({
           {f.genKind === 'wind' && <label>X″d (%)<input type="number" aria-label="X″d (%)" step="0.5" min="0" placeholder="full converter" value={f.xdPct ?? ''} onChange={(e) => set('xdPct', numOrU(e.target.value))} /></label>}
         </div>
       )}
-        {!sc && <>
+        {!study && <>
       <label className="row"><input type="checkbox" checked={!!f.generation} onChange={(e) => set('generation', e.target.checked)} /> Generation source (PV / generator)</label>
       <label className="row" title="Already installed: its breaker and cable are checked against the new load, drawn dashed and tagged EXISTING, and left out of the BOQ"><input type="checkbox" checked={!!f.existing} onChange={(e) => set('existing', e.target.checked || undefined)} /> Existing (already installed)</label>
       <label className="row"><input type="checkbox" checked={f.essential ?? f.loadType === 'fire-pump'} onChange={(e) => set('essential', e.target.checked)} /> Essential load (supplied by the standby generator)</label>
@@ -214,7 +217,7 @@ export default function FeederForm({
       )}
       {tab === 'cable' && (
         <>
-      {!sc && f.sizingPending && <p className="warn">Placeholder from Build hierarchy — cable and breaker not sized yet. <button type="button" className="chip" onClick={() => set('sizingPending', undefined)}>Mark as sized</button></p>}
+      {!study && f.sizingPending && <p className="warn">Placeholder from Build hierarchy — cable and breaker not sized yet. <button type="button" className="chip" onClick={() => set('sizingPending', undefined)}>Mark as sized</button></p>}
       <div className="grid2">
         <label>Cable length (m)<input type="number" step="1" value={f.lengthM} onChange={(e) => { set('lengthM', +e.target.value); set('lengthToCheck', undefined); }} /></label>
         <label>Cores
@@ -255,7 +258,7 @@ export default function FeederForm({
         </label>
           </>
         )}
-        {!sc && <label>Installation
+        {!study && <label>Installation
           <select value={methodOf(f)} onChange={(e) => set('installMethod', e.target.value === 'E' ? undefined : e.target.value as InstallMethod)}>
             {INSTALL_METHODS.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
           </select>
@@ -272,9 +275,9 @@ export default function FeederForm({
             <option value="">Auto — {autoCableTypeOf(project, f).label}</option>
             {CABLE_TYPE_DEFS.filter((d) => d.value !== 'XLPE/SWA/PVC').map((d) => <option key={d.value} value={d.value}>{d.label}</option>)}
           </select>
-          {!sc && needsFireRated(project, f) && !cableTypeOf(project, f).fireRated && <small className="warn">Life safety circuit — fire-rated cable expected</small>}
+          {!study && needsFireRated(project, f) && !cableTypeOf(project, f).fireRated && <small className="warn">Life safety circuit — fire-rated cable expected</small>}
         </label>
-        {!sc && <label>Protective conductor (mm²)
+        {!study && <label>Protective conductor (mm²)
           <select value={f.cpcMm2 ?? ''} onChange={(e) => set('cpcMm2', e.target.value === '' ? undefined : +e.target.value)}>
             <option value="">Auto — {defaultCpcMm2(f.cableCsaMm2)} mm² (IEC 60364-5-54)</option>
             {cables().filter((c) => c.csaMm2 <= f.cableCsaMm2).map((c) => (
@@ -316,7 +319,7 @@ export default function FeederForm({
       })()}
         </>
       )}
-      {!sc && <div className="suggest-row">
+      {!study && <div className="suggest-row">
         <button type="button" className="chip" onClick={suggestCable}>Suggest cable size</button>
         {suggestion && <span className="m">{suggestion}</span>}
       </div>}

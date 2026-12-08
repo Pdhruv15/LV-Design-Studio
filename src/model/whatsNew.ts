@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.439', date: '2026-12-08',
+    items: [
+      { title: 'Voltage drop tab on the SLD', text: 'A sixth SLD tab draws the network for a voltage drop check: each cable to a board shows its size, length, design current and own drop, each board shows its drop from the transformer terminals, and each board\'s worst final circuit hangs under it with its total against the limit. A Voltage drop table under the diagram lists the worst path first; a selected board shows the path, the room left for final circuits, and Suggest cable sizes marks the smallest size that meets the limit, never changing a size you typed. Nothing in the project changes.' },
+      { title: 'Quick study: Voltage drop', text: 'The Quick study dialog now offers Voltage drop beside Short circuit. It opens on the Voltage drop tab with the transformer, boards, cable and a new Load point item (kW, power factor, cable size, length). Turn into full project brings every tab back, and Recent shows a Voltage drop study badge.' }
+    ]
+  },
+  {
     version: '2.438', date: '2026-12-08',
     items: [
       { title: 'Short circuit: PV, battery and wind add fault current', text: 'A generation circuit (Solar PV, Battery, or a wind turbine) now feeds a fault on its board as an inverter: about 1.2 times its rated current, behind its own cable. Set the kind, the inverter kVA and the fault multiple on the circuit. Each board with such circuits gets a running case tick, and the Fed by column lists them. With the supply off, an island on inverters alone is flagged under the fault table.' }

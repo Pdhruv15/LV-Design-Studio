@@ -110,7 +110,9 @@ import { generatorScenario, transformerOutage, type SupplyMode } from './calc/sc
 import { removeTie, TIE_OPERATION, tieRatings, updateTie } from './model/sldEdit';
 import type { ColorBy } from './diagram/heatmap';
 import { buildQuickStudy, type QuickStudySpec } from './model/quickStudy';
-import { isShortCircuit, shortCircuitDrawing, SC_FALLBACK_VIEW, SC_TABS, scViewOk } from './model/shortCircuitMode';
+import { isShortCircuit, isStudyProject, isVoltageDrop, shortCircuitDrawing, voltageDropDrawing, SC_FALLBACK_VIEW, studyTabs, studyViewOk } from './model/shortCircuitMode';
+import { suggestCableSizes, voltageDropFigures, vdTableRows } from './calc/voltageDrop';
+import { VoltageDropTable } from './components/VoltageDropTable';
 import { setLevelVoltage } from './calc/scFromSld';
 import { applyStartLevel, DEFAULT_START, startOpensMv, type StartChoice } from './model/startLevel';
 import { applyMove, armHint, boardTakes, dropMany, libraryEntries, stayOnBoard, type DropResult, type DropTarget, type MoveItem, type PaletteItem } from './model/sldEdit';
@@ -198,7 +200,7 @@ import { openDetachedWindow } from './components/detached/detachedDoc';
 import { overElement, placeAt, type ScreenPoint } from './components/detached/tabDrag';
 import { windowRefusedMessage } from './components/detached/windowPlace';
 import SldTabs, { SLD_TAB_LABEL } from './components/sld/SldTabs';
-type DiagramMode = 'system' | 'board' | 'earthing' | 'riser' | 'shortCircuit';
+type DiagramMode = 'system' | 'board' | 'earthing' | 'riser' | 'shortCircuit' | 'voltageDrop';
 
 /** Fixed, read-only start position used only by the offline manual capture command. */
 const MANUAL_CAPTURE = (() => {
@@ -282,7 +284,7 @@ export default function App() {
     onLegend: () => setProject({ ...project, drawing: { ...project.drawing, legend: project.drawing?.legend === false } }, { step: true })
   };
   // Results under the SLD: open / closed (remembered); a row click centres the drawing on it.
-  const [resTab, setResTab] = useState<'summary' | 'buses' | 'feeders' | 'faults' | null>(() => { try { const v = localStorage.getItem('lvds.resTab'); return v === 'summary' || v === 'buses' || v === 'feeders' || v === 'faults' ? v : null; } catch { return null; } });
+  const [resTab, setResTab] = useState<'summary' | 'buses' | 'feeders' | 'faults' | 'voltage' | null>(() => { try { const v = localStorage.getItem('lvds.resTab'); return v === 'summary' || v === 'buses' || v === 'feeders' || v === 'faults' || v === 'voltage' ? v : null; } catch { return null; } });
   const [sldFocus, setSldFocus] = useState<{ kind: 'board' | 'feeder'; id: string; n: number } | undefined>();
   // SLD ribbon: Fit asked for (a new number each time), and Panels opened on its Transformers tab.
   const [sldFit, setSldFit] = useState(0);
@@ -364,9 +366,9 @@ export default function App() {
   const [layers, setLayers] = useState<ResultLayers>(DEFAULT_LAYERS);
   // A short circuit study draws the fault values (Ik″, ip) on its boards; the fault mark picked in the fault table.
   const scStudy = isShortCircuit(project);
+  const vdStudy = isVoltageDrop(project); // a voltage drop study: the drop table under the SLD, its own tab
   const sldLayers = useMemo(() => (scStudy && !layers.fault ? { ...layers, fault: true } : layers), [scStudy, layers]);
   const [faultSel, setFaultSel] = useState<string | null>(null);
-  const resTabEff = resTab === 'faults' && !scStudy ? null : resTab;
   const [resultSource, setResultSource] = useState<ResultSource>('builtin');
   const [engineRun, setEngineRun] = useState<{ project: Project; results: StudyResults } | null>(null);
   const [simRunning, setSimRunning] = useState(false);
@@ -550,18 +552,18 @@ export default function App() {
   // Navigating (left menu or ribbon) keeps the ribbon on the matching tab.
   const setView = (v: MainView) => {
     if (v === 'cad' && cadWinRef.current) { cadWinRef.current.focus(); return; } // Design CAD is in its own window
-    if (isShortCircuit(project) && !scViewOk(v)) v = SC_FALLBACK_VIEW; // a short circuit study has no page for it
+    if (project.purpose && !studyViewOk(project.purpose, v)) v = SC_FALLBACK_VIEW; // a study has no page for it
     setViewState(v);
     setRibbonTab((t) => tabForView(v, t));
   };
   setViewRef.current = setView;
-  // A short circuit study (a project opened, or one just set) never rests on a page or ribbon tab it hides.
-  const scNow = isShortCircuit(project);
+  // A study project (a project opened, or one just set) never rests on a page or ribbon tab it hides.
+  const studyNow = project.purpose;
   useEffect(() => {
-    if (!scNow) return;
-    if (!scViewOk(view)) setViewState(SC_FALLBACK_VIEW);
-    setRibbonTab((t) => (SC_TABS.includes(t) ? t : tabForView(scViewOk(view) ? view : SC_FALLBACK_VIEW)));
-  }, [scNow, view, ribbonTab]);
+    if (!studyNow) return;
+    if (!studyViewOk(studyNow, view)) setViewState(SC_FALLBACK_VIEW);
+    setRibbonTab((t) => (studyTabs(studyNow).includes(t) ? t : tabForView(studyViewOk(studyNow, view) ? view : SC_FALLBACK_VIEW)));
+  }, [studyNow, view, ribbonTab]);
   // A project opens on the ribbon tab of its design stage (a manual picture keeps the tab of the page it shows).
   const stageNow = stageOf(project);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- only when another project is opened, not on every stage change
@@ -619,7 +621,12 @@ export default function App() {
     setDiagramModeState(o.mode);
     setStatus(`${SLD_TAB_LABEL[o.mode]} is back in the main window`);
   }
-  useEffect(() => { if (isShortCircuit(project)) setDiagramModeState('shortCircuit'); }, [project.id]); // eslint-disable-line react-hooks/exhaustive-deps -- a short circuit project opens on its tab, once
+  useEffect(() => { if (project.purpose) setDiagramModeState(project.purpose); }, [project.id]); // eslint-disable-line react-hooks/exhaustive-deps -- a study project opens on its tab (the tab has the purpose's name), once
+  // The Voltage drop tab (in this window or its own): the figures it draws, the drop table and the two layers (ΔU labels, worst final circuit stubs).
+  const vdTab = diagramMode === 'voltageDrop' || sldWin?.mode === 'voltageDrop';
+  const vdShown = vdTab || vdStudy;
+  const [vdLayers, setVdLayers] = useState({ du: true, worst: true });
+  const resTabEff = resTab === 'faults' && !scStudy ? null : resTab === 'voltage' && !vdShown ? null : resTab;
   useEffect(() => { closeSldWin(); }, [project.id]); // eslint-disable-line react-hooks/exhaustive-deps -- another project opens
   useEffect(() => { if (view === 'projects') closeSldWin(); }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
   const [sheetsMenu, setSheetsMenu] = useState(false); // the Sheets menu after the diagram tabs (⌘5)
@@ -652,6 +659,20 @@ export default function App() {
     const fails = r.results.filter((x) => x.status === 'bad').length;
     setStatus(`Calculated ${r.results.length} feeders in ${Math.max(1, Math.round(r.ms))} ms — ${fails ? `${fails} failing` : 'all within the calculated limits'}`);
   };
+  /** Voltage drop tab, Voltage drop: opens the drop table under the diagram (the figures are live, there is nothing to wait for). */
+  function showVdTable() {
+    setResTab('voltage'); try { localStorage.setItem('lvds.resTab', 'voltage'); } catch { /* ignore */ }
+    const over = vdFig ? vdTableRows(vdFig).filter((r) => r.totalPct > r.limitPct).length : 0;
+    setStatus(over ? `Voltage drop: ${over} cable${over > 1 ? 's' : ''} over the ${project.vdLimitPct} % limit` : `Voltage drop: every cable is within the ${project.vdLimitPct} % limit`);
+  }
+  /** Voltage drop tab, Suggest cable sizes: every cable over the limit that was not typed gets the smallest size that meets it, as one undo step. */
+  function suggestSizes() {
+    const r = suggestCableSizes(project);
+    const left = [r.typed.length && `${r.typed.length} typed size${r.typed.length > 1 ? 's' : ''} left`, r.none.length && `${r.none.length} with no size that meets it`].filter(Boolean).join(', ');
+    if (!r.changed.length) { setStatus(left ? `No cable sizes suggested: ${left}` : `Every cable is within the ${project.vdLimitPct} % limit`); return; }
+    setProject(r.project, { step: true });
+    setStatus(`Suggested a bigger size for ${r.changed.map((c) => `${c.id} ${c.fromMm2} → ${c.toMm2} mm²`).join(', ')}${left ? ` (${left})` : ''} (undo with ⌘Z)`);
+  }
   const allResults = useMemo(() => {
     const live = new Map(project.feeders.map((f) => [f.id, f]));
     return (run?.results ?? []).map((r) => ({ ...r, feeder: live.get(r.feeder.id) ?? r.feeder }));
@@ -668,6 +689,8 @@ export default function App() {
   const sldPart = useMemo(() => parsePart(sldPartKey) ?? WHOLE_NETWORK, [sldPartKey]);
   const sldDrawn = useMemo(() => partProject(project, sldPart), [project, sldPart]);
   const scDrawn = useMemo(() => shortCircuitDrawing(sldDrawn), [sldDrawn]);
+  const vdFig = useMemo(() => (vdShown ? voltageDropFigures(sldDrawn) : undefined), [vdShown, sldDrawn]);
+  const vdDrawn = useMemo(() => (vdTab && vdFig ? voltageDropDrawing(sldDrawn, vdFig) : sldDrawn), [vdTab, vdFig, sldDrawn]);
   const pickPart = useCallback((p: SldPart) => setSldShow({ part: p, sel: selBoard }), [selBoard]);
   /** Show a part on the system diagram (Show list, right-click, panel tree). */
   const showPartKey = (key: string) => { const p = parsePart(key); if (p) { setView('design'); setDiagramMode('system'); pickPart(p); } };
@@ -1365,6 +1388,7 @@ export default function App() {
     cmd('Rooms and areas from Design CAD…', () => cadTool('room'), undefined, 'Floor plan DWG DXF architect layers room area m2 building measure');
     cmd('System diagram', () => { design(); setDiagramMode('system'); }, `${mod}1`, 'SLD');
     cmd('Short circuit diagram', () => { design(); setDiagramMode('shortCircuit'); }, `${mod}6`, 'SLD fault levels cables busbars');
+    cmd('Voltage drop diagram', () => { design(); setDiagramMode('voltageDrop'); }, `${mod}7`, 'SLD voltage drop cables busbars limit');
     cmd('Riser diagram', () => { design(); setDiagramMode('riser'); }, `${mod}4`, 'riser schematic building levels');
     if (board) cmd(`Board diagram — ${board.id}`, () => { design(); setDiagramMode('board'); }, `${mod}2`);
     cmd('Project settings…', () => setShowSettings(true));
@@ -1570,9 +1594,9 @@ export default function App() {
         setHelpOpen((o) => !o);
         return;
       }
-      if (mod && !e.shiftKey && !e.altKey && (e.key === '1' || e.key === '2' || e.key === '3' || e.key === '4' || e.key === '6') && here === 'design' && !inSldWin) { // a tab's own window shows one tab
+      if (mod && !e.shiftKey && !e.altKey && (e.key === '1' || e.key === '2' || e.key === '3' || e.key === '4' || e.key === '6' || e.key === '7') && here === 'design' && !inSldWin) { // a tab's own window shows one tab
         e.preventDefault();
-        setDiagramMode(e.key === '1' ? 'system' : e.key === '2' ? 'board' : e.key === '3' ? 'earthing' : e.key === '4' ? 'riser' : 'shortCircuit');
+        setDiagramMode(e.key === '1' ? 'system' : e.key === '2' ? 'board' : e.key === '3' ? 'earthing' : e.key === '4' ? 'riser' : e.key === '6' ? 'shortCircuit' : 'voltageDrop');
         return;
       }
       if (mod && !e.shiftKey && !e.altKey && e.key === '5' && here === 'design' && !inSldWin) {
@@ -1672,7 +1696,7 @@ export default function App() {
   const boardAcceptsFor = (mode: DiagramMode, b: Board | undefined) => (b && mode === 'board' ? (item: PaletteItem) => boardTakes(project, item, b.id) : undefined);
   const equipmentDocked = (accepts?: (item: PaletteItem) => boolean) => equipment(accepts, true);
   const equipment = (accepts?: (item: PaletteItem) => boolean, docked = false) => (
-    <EquipmentPalette docked={docked} shortCircuit={isShortCircuit(project)} accepts={accepts} onHint={setStatus} library={libraryEntries(db.loads)} presets={userPresets} qty={dropQty} onQty={setDropQty}
+    <EquipmentPalette docked={docked} shortCircuit={isShortCircuit(project)} voltageDrop={vdStudy} accepts={accepts} onHint={setStatus} library={libraryEntries(db.loads)} presets={userPresets} qty={dropQty} onQty={setDropQty}
                     onDeletePreset={(id) => savePresets(userPresets.filter((p) => p.id !== id), 'Deleted the preset')}
                     onEditPreset={openPresetEditor} onExportPresets={exportPresets} onImportPresets={importPresets}
                     components={componentPresets}
@@ -1769,6 +1793,12 @@ export default function App() {
           dbIssues: db.issues.length,
           inboxCount: inboxHere.length,
           shortCircuit: isShortCircuit(project),
+          voltageDropStudy: vdStudy,
+          vd: view === 'design' && vdShown ? {
+            onTab: diagramMode === 'voltageDrop', du: vdLayers.du, onDu: () => setVdLayers((v) => ({ ...v, du: !v.du })), worst: vdLayers.worst, onWorst: () => setVdLayers((v) => ({ ...v, worst: !v.worst })),
+            over: vdFig ? vdTableRows(vdFig).filter((r) => r.totalPct > r.limitPct).length : 0,
+            onRun: showVdTable, onSuggest: suggestSizes, onReport: () => setView('study-reports')
+          } : undefined,
           onTurnIntoFull: () => setShowTurnFull(true),
           stage: stageOf(project),
           nextStage: nextStage(project),
@@ -1821,10 +1851,10 @@ export default function App() {
     </div>
   );
   // The equipment library is the Equipment tab of the right-hand panel; the SLD in its own window, or with that panel hidden, keeps the strip.
-  const libInPanel = (mode: DiagramMode) => mode === 'system' || mode === 'board' || mode === 'shortCircuit';
+  const libInPanel = (mode: DiagramMode) => mode === 'system' || mode === 'board' || mode === 'shortCircuit' || mode === 'voltageDrop';
   const showLib = inspTab === 'equipment' && libInPanel(diagramMode);
   const sldBody = (mode: DiagramMode, board: Board, inWindow = false) => (
-    mode === 'system' || mode === 'board' || mode === 'shortCircuit' ? (
+    mode === 'system' || mode === 'board' || mode === 'shortCircuit' || mode === 'voltageDrop' ? (
       <div className={`sld-edit${mode !== 'board' && sldFull ? ' full' : ''}${mode === 'board' ? ' board-edit' : ''}`}>
       {(inWindow || inspHidden) && equipment(boardAcceptsFor(mode, board))}
       {mode === 'board' ? (
@@ -1836,8 +1866,9 @@ export default function App() {
       ) : (
       <SystemDiagram
         {...canvasDrawing(showExport)}
-        project={mode === 'shortCircuit' ? scDrawn : sldDrawn}
-        study={mode === 'shortCircuit' ? 'shortCircuit' : undefined}
+        project={mode === 'shortCircuit' ? scDrawn : mode === 'voltageDrop' ? vdDrawn : sldDrawn}
+        study={mode === 'shortCircuit' || mode === 'voltageDrop' ? mode : undefined}
+        voltageDrop={mode === 'voltageDrop' && vdFig ? { fig: vdFig, du: vdLayers.du, worst: vdLayers.worst } : undefined}
         wholeProject={sldShown ? project : undefined}
         shown={sldShown}
         calcProject={calcProject}
@@ -1850,7 +1881,7 @@ export default function App() {
         onSelectNone={() => setInspTab('equipment')}
         tool={tool}
         annotations={genAnnotations ?? annotations}
-        layers={mode === 'shortCircuit' && !sldLayers.fault ? { ...sldLayers, fault: true } : sldLayers}
+        layers={mode === 'shortCircuit' && !sldLayers.fault ? { ...sldLayers, fault: true } : mode === 'voltageDrop' ? { ...sldLayers, fault: false, vd: false, current: false } : sldLayers}
         selectedFaultId={scStudy ? faultSel : null}
         onEditFeeder={editFeeder}
         onEditBoard={(id) => { selectBoard(id); setEditBoardId(id); }}
@@ -1867,7 +1898,7 @@ export default function App() {
           if (r.id) { setSelected(r.id); setActiveBoardId(boardId); setPanel('feeder'); }
           setStatus(`${r.message} (undo with ⌘Z)`);
         }}
-        colorBy={colorBy}
+        colorBy={mode === 'voltageDrop' && vdLayers.du ? 'vd' : colorBy}
         scenario={genScenario}
         chain={chain}
         fit={sldFit}
@@ -1895,7 +1926,7 @@ export default function App() {
         onDropItem={dropItem}
         onMoveItem={moveItem}
         onPatchFeeder={(id, patch) => {
-          setProject((p) => ({ ...p, feeders: p.feeders.map((f) => (f.id === id ? { ...f, ...patch, cpcMm2: patch.cableCsaMm2 && patch.cableCsaMm2 !== f.cableCsaMm2 ? undefined : f.cpcMm2 } : f)) }), { step: true });
+          setProject((p) => ({ ...p, feeders: p.feeders.map((f) => (f.id === id ? { ...f, ...patch, cpcMm2: patch.cableCsaMm2 && patch.cableCsaMm2 !== f.cableCsaMm2 ? undefined : f.cpcMm2, ...(patch.cableCsaMm2 && patch.cableCsaMm2 !== f.cableCsaMm2 ? { cableSuggested: undefined } : {}) } : f)) }), { step: true });
           selectFeeder(id);
           setStatus(`${id}: cable ${patch.parallel ? `${patch.parallel} × ` : ''}${patch.cores}C × ${patch.cableCsaMm2} mm², ${patch.lengthM} m`);
         }}
@@ -1970,7 +2001,7 @@ export default function App() {
           setRibbonTab(t);
           // Design CAD in its own window: its tab brings the window forward; this window shows the notice.
           if (t === 'cad' && cadWinRef.current) { cadWinRef.current.focus(); setViewState('cad'); return; }
-          const v = viewForTab(t, view, isShortCircuit(project)); if (v !== view) setViewState(v);
+          const v = viewForTab(t, view, isShortCircuit(project) || (vdStudy ? 'voltageDrop' : false)); if (v !== view) setViewState(v);
         }}
         a={cadWin ? { ...ribbonA(view), cad: { ...ribbonA(view).cad!, out: true, onFocusWindow: () => cadWin.focus() } } : ribbonA(view)}
       />}
@@ -2056,7 +2087,7 @@ export default function App() {
                     <MenuButton open={sheetsMenu} onOpen={setSheetsMenu} label={<><Files size={14} strokeWidth={1.8} aria-hidden />Sheets</>}
                       title={`Sheets of this diagram and the sheet set, in Design CAD → Sheets (${MOD}5). Paper, scale and pens: Page setups there`}>
                       {(close) => (
-                        <SldSheetsMenu project={project} mode={diagramMode === 'shortCircuit' ? 'system' : diagramMode} boardId={board.id} close={close}
+                        <SldSheetsMenu project={project} mode={diagramMode === 'shortCircuit' || diagramMode === 'voltageDrop' ? 'system' : diagramMode} boardId={board.id} close={close}
                           onOpen={(id) => { setSheetTab(id); setView('drawings'); }} onTab={sheetRibbon.onTab} onMakeBoardSheet={makeBoardSheet} />
                       )}
                     </MenuButton>
@@ -2077,7 +2108,7 @@ export default function App() {
               </section>
               <section className={`res-drawer${resTabEff ? ' open' : ''}`} data-doc-id="sld-results">
                 <div className="rd-tabs" role="tablist" aria-label="Results">
-                  {([['summary', 'System summary'], ['buses', 'Bus voltages & loading'], ['feeders', `Feeders on ${board.id}`], ...(scStudy ? [['faults', 'Fault points'] as const] : [])] as const).map(([k, label]) => (
+                  {([['summary', 'System summary'], ['buses', 'Bus voltages & loading'], ['feeders', `Feeders on ${board.id}`], ...(scStudy ? [['faults', 'Fault points'] as const] : []), ...(vdShown ? [['voltage', 'Voltage drop'] as const] : [])] as const).map(([k, label]) => (
                     <button key={k} role="tab" aria-selected={resTabEff === k} className={resTabEff === k ? 'on' : ''}
                       onClick={() => setResTab((t) => { const v = t === k ? null : k; try { localStorage.setItem('lvds.resTab', v ?? ''); } catch { /* ignore */ } return v; })}>{label}</button>
                   ))}
@@ -2098,6 +2129,9 @@ export default function App() {
                   <div className="rd-body">
                     {resTabEff === 'faults' ? (
                       <FaultPointsTable project={project} selectedId={faultSel} onSelect={setFaultSel} onChange={setProject} />
+                    ) : resTabEff === 'voltage' ? (
+                      vdFig && <VoltageDropTable project={sldDrawn} figures={vdFig} selectedFeederId={panel === 'feeder' ? selected : null} selectedBoardId={panel === 'board' ? board.id : null}
+                        onSelectFeeder={(id) => { selectFeeder(id); setSldFocus({ kind: 'feeder', id, n: Date.now() }); }} />
                     ) : resTabEff !== 'feeders' ? (
                       <SystemSummaryCards
                         only={resTabEff}
@@ -2499,7 +2533,7 @@ export default function App() {
           onKeepCopy={keepStudyCopy}
         />
       )}
-      {showTurnFull && isShortCircuit(project) && (
+      {showTurnFull && isStudyProject(project) && (
         <TurnIntoFullDialog
           project={project}
           onKeepCopy={keepStudyCopy}

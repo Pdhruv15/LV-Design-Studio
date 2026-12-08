@@ -26,7 +26,7 @@ export function projectReadiness(p: Project, d: Dashboard, run?: CalcRun, stale:
   const unverified = counted.filter(t => t.status === 'warn').length;
   const rv = reviewSummary(p);
   const blocking = rv.critical + rv.reReview;
-  const hasLoads = p.purpose === 'shortCircuit' || p.feeders.some(f => !f.feedsBoardId && (f.loadKw ?? 0) > 0);
+  const hasLoads = !!p.purpose || p.feeders.some(f => !f.feedsBoardId && (f.loadKw ?? 0) > 0);
   const drawings = !!p.drawingSet?.sheets.length;
   const stages: Omit<ReadinessStage, 'applicable'>[] = [
     { id: 'setup', label: 'Setup', done: !!(p.info?.owner && p.info?.plotNo && p.info?.consultant), detail: 'Owner, plot and consultant', go: 'settings' },

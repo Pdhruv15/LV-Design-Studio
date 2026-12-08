@@ -37,7 +37,7 @@ async function openSld() {
   await act(async () => button('sample')!.click());
   await until('the ribbon', () => !!ribbon);
   await act(async () => ribbon!.a.onView('design'));
-  await until('the diagram tabs', () => tabs().length === 5);
+  await until('the diagram tabs', () => tabs().length === 6);
 }
 const moveOut = async (label: string) => {
   await act(async () => (host.querySelector(`.sld-tabs button[aria-label="Move ${label} to a new window"]`) as HTMLButtonElement).click());
@@ -94,7 +94,7 @@ describe('An SLD tab in its own window', () => {
     expect(other.document.querySelector('aside.eq-strip')).not.toBeNull();
     expect(other.document.querySelector('.sysdiag > svg')).not.toBeNull();
     // This window: the four tabs stay, the one that is out has the mark, and the Board tab shows.
-    expect(tabs().length).toBe(5);
+    expect(tabs().length).toBe(6);
     expect(tab('System diagram').querySelector('svg[aria-label="Open in its own window"]')).not.toBeNull();
     expect(tab('Board').querySelector('svg')).toBeNull();
     expect(tab('Board').getAttribute('aria-selected')).toBe('true');

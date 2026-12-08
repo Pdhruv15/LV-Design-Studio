@@ -28,7 +28,7 @@ export default function BoardEditForm({
   const [draft, setDraft] = useState<Board>(board);
   const [tab, setTab] = useState<Tab>('board');
   const isMain = !board.upstreamId;
-  const sc = project.purpose === 'shortCircuit'; // a short circuit study: only the groups that carry fault data
+  const sc = !!project.purpose; // a study (short circuit or voltage drop): only the groups that carry source and transformer data
   const tabs: [Tab, string][] = [...BOARD_FIELD_GROUPS.filter(([g]) => !sc || g === 'board' || g === 'incomer'), ...(isMain ? [['transformer', 'Supply'] as [Tab, string]] : [])];
   const subBoards = project.boards.filter((b) => b.upstreamId === board.id).length;
   const feeders = project.feeders.filter((f) => f.boardId === board.id).length;

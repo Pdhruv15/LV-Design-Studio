@@ -25,7 +25,7 @@ import { markupSize, type MarkupColor, type SheetMarkup } from '../model/sheetMa
 import { ALL_TOOLS, MARKUP_SIZES } from './sld/markupTools';
 import type { SheetUi } from './sld/sheetUi';
 import { STAGE_INFO, type DesignStage, type TenderRoute } from '../model/designStage';
-import { SC_TABS } from '../model/shortCircuitMode';
+import { SC_TABS, VD_TABS } from '../model/shortCircuitMode';
 import { PALETTE, type PaletteEntry, type PaletteItem } from '../model/sldEdit';
 import { LAYER_LABELS, type ResultLayers } from '../diagram/annotations';
 import { COLOR_BY, type ColorBy } from '../diagram/heatmap';
@@ -87,8 +87,23 @@ interface Tool {
 export interface RibbonActions {
   /** A short circuit study: only the Project, SLD and Short circuit tabs, and the tools of those that a fault level needs. */
   shortCircuit?: boolean;
-  /** A short circuit study: opens the Turn into full project dialog (the SLD tab's Project group). */
+  /** A voltage drop study: the same narrowing (Project, SLD and Voltage drop tabs); its Documents tab is named Voltage drop. */
+  voltageDropStudy?: boolean;
+  /** A quick study (short circuit or voltage drop): opens the Turn into full project dialog (the SLD tab's Project group). */
   onTurnIntoFull?: () => void;
+  /** The SLD tab's voltage drop groups, while the Voltage drop tab is on screen (or in a voltage drop study): the study layers,
+   * run, suggest sizes and report. */
+  vd?: {
+    /** The Voltage drop tab is the one shown: the layer buttons act on it. */
+    onTab: boolean;
+    du: boolean; onDu: () => void;
+    worst: boolean; onWorst: () => void;
+    /** Cables over the limit now. */
+    over: number;
+    onRun: () => void;
+    onSuggest: () => void;
+    onReport: () => void;
+  };
   view: MainView;
   onView: (v: MainView) => void;
   /** The sheets pages of Design CAD: the register tab shown when no sheet is open, and choosing one; with a sheet open, its tools
@@ -492,11 +507,12 @@ const TAB_PAGE: Record<RibbonTab, MainView> = {
 };
 /** The page to show when a tab is chosen: the page on screen when it is on that tab (the SLD stays on Schematic), else
  * the tab's own page, which for Detailed design is the SLD too; Design CAD shows the drawing. */
-export const viewForTab = (t: RibbonTab, current: MainView, shortCircuit = false): MainView => {
-  if (shortCircuit && t === 'reports') return SC_REPORT_VIEWS.includes(current) ? current : SC_REPORT_VIEWS[0]; // the Short circuit tab
+export const viewForTab = (t: RibbonTab, current: MainView, shortCircuit: boolean | 'voltageDrop' = false): MainView => {
+  if (shortCircuit && t === 'reports') { const views = shortCircuit === 'voltageDrop' ? VD_REPORT_VIEWS : SC_REPORT_VIEWS; return views.includes(current) ? current : views[0]; } // the Short circuit tab, or the Voltage drop tab
   return TAB_VIEWS[t].includes(current) ? current : TAB_PAGE[t];
 };
 const SC_REPORT_VIEWS: MainView[] = ['study-reports', 'report'];
+const VD_REPORT_VIEWS: MainView[] = ['voltage-drop', 'study-reports', 'report'];
 
 /** The ribbon tab that owns a screen, so the ribbon follows navigation
  * (the current tab is kept when the screen is on it too). */
@@ -1321,20 +1337,31 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
       ]
     ]
   };
-  const sc = !!a.shortCircuit;
+  const vdStudy = !!a.voltageDropStudy;
+  const sc = !!a.shortCircuit || vdStudy;
+  const vd = a.vd;
   // A short circuit study: the SLD tab leaves out the tools that open pages of the hidden tabs (the groups keep their places,
   // so each caption stays with its group), and the Short circuit tab is the Documents tab with the study and its report.
   const SC_OFF_SLD = ['Sheets', 'Schedule', 'Enclosure', 'Add load'];
   const scTools = (g: Tool[]) => (sc ? g.filter((t) => !SC_OFF_SLD.includes(t.label)) : g);
   const groups: Record<RibbonTab, Tool[][]> = {
     ...stageGroups,
-    ...(sc ? { reports: [stageGroups.reports.flat().filter((t) => t.label === 'Study reports' || t.label === 'Calc report')] } : {}),
+    ...(sc ? { reports: [[...(vdStudy ? [view('voltage-drop', 'Voltage drop', TrendingDown, 'Voltage drop calculation: panels and equipment cables, with report')] : []), ...stageGroups.reports.flat().filter((t) => t.label === 'Study reports' || t.label === 'Calc report')]] } : {}),
     schedule: [lsRun, lsSchedule, lsCircuits, lsRows, lsBalance, lsCopyUndo, lsOutput],
     sld: [...[sldRun, canvas, boards, sldEquipment, selection, results, copyUndo, sldView, output].map(scTools),
-      // A short circuit study: one more group at the end, to leave the study for the full project.
+      // The Voltage drop tab: its layers, then the study (run, suggest sizes, report).
+      ...(vd ? [[
+        sm({ label: 'ΔU layer', icon: TrendingDown, title: vd.onTab ? 'The voltage drop on each cable and at each busbar, with the cables coloured by how close they are to the limit' : 'On the Voltage drop tab', onClick: vd.onDu, active: vd.du, disabled: !vd.onTab }),
+        sm({ label: 'Worst final circuit', icon: ListTree, title: vd.onTab ? "Each board's worst final circuit as a dashed stub, with its total against the limit" : 'On the Voltage drop tab', onClick: vd.onWorst, active: vd.worst, disabled: !vd.onTab })
+      ], [
+        { label: 'Voltage drop', icon: Play, sub: vd.over ? `${vd.over} over` : undefined, title: 'Show the voltage drop table under the diagram, the worst path first', onClick: vd.onRun },
+        { label: 'Suggest cable sizes', icon: Cable, title: 'Every cable over the limit gets the smallest size that meets it, marked as suggested until you accept it; sizes you typed are never changed. One undo step', onClick: vd.onSuggest },
+        { label: 'Report', icon: FileText, title: 'The voltage drop report: choose it on the Study reports page and export it', onClick: vd.onReport }
+      ]] : []),
+      // A study project: one more group at the end, to leave the study for the full project.
       ...(sc ? [[{ label: 'Turn into full project', icon: Network, title: 'Show the hidden tabs, fields and strip items again; everything drawn stays. A preview says what stays, what comes back and what is left to do', onClick: () => a.onTurnIntoFull?.(), disabled: !a.onTurnIntoFull }]] : [])]
   };
-  const tabs = sc ? TABS.filter((t) => SC_TABS.includes(t.id)).map((t) => (t.id === 'reports' ? { ...t, label: 'Short circuit', icon: Zap } : t)) : TABS;
+  const tabs = sc ? TABS.filter((t) => (vdStudy ? VD_TABS : SC_TABS).includes(t.id)).map((t) => (t.id === 'reports' ? { ...t, label: vdStudy ? 'Voltage drop' : 'Short circuit', icon: vdStudy ? TrendingDown : Zap } : t)) : TABS;
   const onStage = isStageTab(tab);
   const now = <span className="stage-now" title={`The project is at ${STAGE_INFO[a.stage].label}`}>Now</span>;
   /** Arrow keys move between the tabs of a row; Home / End to the first / last. */
@@ -1717,7 +1744,8 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
         {groups[tab].map((group, gi) => {
           if (tab === 'cad' && !shown.includes(gi)) return null;
           if (sc && !group.length) return null;
-          const caption = sc && tab === 'reports' ? 'Study' : sc && tab === 'sld' && gi === CAPTIONS.sld.length ? 'Project' : CAPTIONS[tab]?.[gi];
+          const extras = tab === 'sld' ? [...(vd ? ['Study layers', 'Study'] : []), ...(sc ? ['Project'] : [])] : [];
+          const caption = sc && tab === 'reports' ? 'Study' : tab === 'sld' && gi >= CAPTIONS.sld.length ? extras[gi - CAPTIONS.sld.length] : CAPTIONS[tab]?.[gi];
           const order = tab === 'cad' ? { order: shown.indexOf(gi) + 1 } : undefined;
           const canReorder = tab === 'cad' && shown.length > 1 && !!a.cad?.onPanelOrder;
           const shownAt = shown.indexOf(gi);

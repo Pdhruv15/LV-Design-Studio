@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Modal } from './ui';
 import type { ProjectMeta } from '../model/projectStore';
-import { QUICK_STUDIES, QUICK_VOLTAGES, type QuickStart, type QuickStudySpec } from '../model/quickStudy';
+import { QUICK_STUDIES, QUICK_VOLTAGES, type QuickStart, type QuickStudyId, type QuickStudySpec } from '../model/quickStudy';
 
+const NAME: Record<QuickStudyId, string> = { shortCircuit: 'Short circuit study', voltageDrop: 'Voltage drop study' };
 const slugOf = (s: string) => s.trim().replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 const STARTS: { id: QuickStart; title: string; note: string }[] = [
@@ -22,7 +23,8 @@ export default function QuickStudyDialog({ projects, openName, folder, desktop, 
   onCreate: (spec: QuickStudySpec) => void;
   onCancel: () => void;
 }) {
-  const [name, setName] = useState('Short circuit study');
+  const [study, setStudy] = useState<QuickStudyId>('shortCircuit');
+  const [name, setName] = useState(NAME.shortCircuit);
   const [voltageV, setVoltageV] = useState(415);
   const [start, setStart] = useState<QuickStart>('grid');
   const [faultKa, setFaultKa] = useState('25');
@@ -30,14 +32,19 @@ export default function QuickStudyDialog({ projects, openName, folder, desktop, 
   const sources = projects.filter((m) => !m.archivedAt);
   const noSource = start === 'copy' && !openName && !sources.length;
   const kaOk = Number(faultKa) > 0;
-  const ok = !!name.trim() && !noSource && (start !== 'lvSupply' || kaOk);
+  const sc = study === 'shortCircuit'; // the declared fault level matters to a short circuit study only
+  const ok = !!name.trim() && !noSource && (start !== 'lvSupply' || !sc || kaOk);
   const where = desktop ? `${folder || 'the projects folder'} / ${slugOf(name) || 'Untitled'}.lvds` : 'This browser (use Download file to keep a copy)';
   return (
-    <Modal onClose={onCancel} style={{ maxWidth: 600 }} onSubmit={(e) => { e.preventDefault(); if (ok) onCreate({ name: name.trim(), voltageV, start, ...(start === 'lvSupply' ? { faultKa: Number(faultKa) } : {}), ...(start === 'copy' ? { copyFrom } : {}) }); }}>
+    <Modal onClose={onCancel} style={{ maxWidth: 600 }} onSubmit={(e) => { e.preventDefault(); if (ok) onCreate({ ...(sc ? {} : { study }), name: name.trim(), voltageV, start, ...(start === 'lvSupply' && sc ? { faultKa: Number(faultKa) } : {}), ...(start === 'copy' ? { copyFrom } : {}) }); }}>
       <h3>New quick study</h3>
       <div className="form-kv">
         <label>Study<span className="seg" role="radiogroup" aria-label="Study">
-          {QUICK_STUDIES.map((s) => <button key={s.id} type="button" role="radio" aria-checked={s.ready} className={s.ready ? 'on' : ''} disabled={!s.ready} title={s.ready ? undefined : 'Not built yet'}>{s.label}</button>)}
+          {QUICK_STUDIES.map((s) => {
+            const on = s.ready && s.id === study;
+            return <button key={s.id} type="button" role="radio" aria-checked={on} className={on ? 'on' : ''} disabled={!s.ready} title={s.ready ? undefined : 'Not built yet'}
+              onClick={() => { if (!s.ready || s.id === study) return; if (name === NAME[study]) setName(NAME[s.id]); setStudy(s.id); }}>{s.label}</button>;
+          })}
         </span></label>
         <label>Name<input autoFocus value={name} onChange={(e) => setName(e.target.value)} /></label>
         <label>LV voltage<select value={voltageV} onChange={(e) => setVoltageV(Number(e.target.value))}>{QUICK_VOLTAGES.map((v) => <option key={v} value={v}>{v} V</option>)}</select></label>
@@ -49,7 +56,7 @@ export default function QuickStudyDialog({ projects, openName, folder, desktop, 
           <label key={s.id} className="row"><input type="radio" name="quick-start" aria-label={s.title} checked={start === s.id} onChange={() => setStart(s.id)} /><span><b>{s.title}</b><br /><span className="m">{s.note}</span></span></label>
         ))}
       </fieldset>
-      {start === 'lvSupply' && <label>Declared fault level of the LV supply (kA)<input type="number" min={0} step="any" value={faultKa} onChange={(e) => setFaultKa(e.target.value)} /></label>}
+      {start === 'lvSupply' && sc && <label>Declared fault level of the LV supply (kA)<input type="number" min={0} step="any" value={faultKa} onChange={(e) => setFaultKa(e.target.value)} /></label>}
       {start === 'copy' && (
         <label>Project to copy from
           <select value={copyFrom} onChange={(e) => setCopyFrom(e.target.value)}>

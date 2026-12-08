@@ -17,6 +17,8 @@ export default function TurnIntoFullDialog({ project, onConfirm, onStay, onKeepC
 }) {
   const preview = useMemo(() => turnIntoFullPreview(project), [project]);
   const rows = useMemo(() => faultDutyRows(project), [project]);
+  // The fault duty table is for a study with fault points: a voltage drop study has none unless some were marked.
+  const showDuty = project.purpose !== 'voltageDrop' || !!project.faultPoints?.length;
   const [suggest, setSuggest] = useState(false);
   const [keep, setKeep] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -60,20 +62,24 @@ export default function TurnIntoFullDialog({ project, onConfirm, onStay, onKeepC
           <span><b>Keep a copy as the short circuit study</b><br /><span className="m">Saves <i>{project.name} (study)</i> before the change.</span></span>
         </label>
       )}
-      <h4 style={{ margin: '12px 0 4px' }}>Fault duty the switchgear must meet</h4>
-      <table className="bi-table compact">
-        <thead><tr><th>Item</th><th>Where</th><th>Kind</th><th>Must break<br />Icu ≥ (kA)</th><th>Must make<br />Icm ≥ (kA)</th><th>Must withstand<br />Icw 1 s ≥ (kA)</th></tr></thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.item}>
-              <td><b>{r.item}</b></td>
-              <td>{r.where}{r.busbarTotalKa !== undefined && ` (busbar ${kA(r.busbarTotalKa)} kA)`}</td>
-              <td>{r.kind}</td><td>{kA(r.icuKa)}</td><td>{kA(r.icmKa)}</td><td>{kA(r.icwKa)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="m">An isolator does not break a fault: it is checked on Icw (or the conditional rating with its upstream breaker), not Icu. Busbars are checked on Icw against the Ik″ of their own fault point.</p>
+      {showDuty && (
+        <>
+        <h4 style={{ margin: '12px 0 4px' }}>Fault duty the switchgear must meet</h4>
+        <table className="bi-table compact">
+          <thead><tr><th>Item</th><th>Where</th><th>Kind</th><th>Must break<br />Icu ≥ (kA)</th><th>Must make<br />Icm ≥ (kA)</th><th>Must withstand<br />Icw 1 s ≥ (kA)</th></tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.item}>
+                <td><b>{r.item}</b></td>
+                <td>{r.where}{r.busbarTotalKa !== undefined && ` (busbar ${kA(r.busbarTotalKa)} kA)`}</td>
+                <td>{r.kind}</td><td>{kA(r.icuKa)}</td><td>{kA(r.icmKa)}</td><td>{kA(r.icwKa)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="m">An isolator does not break a fault: it is checked on Icw (or the conditional rating with its upstream breaker), not Icu. Busbars are checked on Icw against the Ik″ of their own fault point.</p>
+        </>
+      )}
       {error && <p className="m" role="alert">{error}</p>}
       <div className="modal-actions"><span className="m">Undo (Ctrl+Z) turns it back while the project is open.</span><span className="sp" />
         <button type="button" className="chip" disabled={busy} onClick={onStay}>Stay a short circuit study</button>

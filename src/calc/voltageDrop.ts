@@ -3,7 +3,7 @@ import { feederVoltageV } from './boardVoltage';
 import { feederFamily } from './cableFamily';
 import { rule } from '../database/catalog';
 import { busductPerKm } from './busduct';
-import { boardDemandKw, cableLengthM, designCurrentA, feederStartVdPct, incomerBasis, rOperatingOhmPerKm, runsOf, type Status } from './electrical';
+import { boardDemandKw, cableLengthM, designCurrentA, feederStartVdPct, incomerBasis, rOperatingOhmPerKm, runsOf, upstreamVoltageDropPct, type Status } from './electrical';
 import { isScheduleCircuit, scheduleCircuits } from './loadSchedule';
 import { boardsInSupplyOrder, loadTypeOf } from './summary';
 import { isMotor, starterInfo, starterOf } from './motor';
@@ -148,6 +148,84 @@ export function suggestCable(project: Project, f: Feeder): { csaMm2: number; tot
   return undefined;
 }
 
+/** What the Voltage drop tab of the SLD draws and lists, worked out from the whole project (the drawing leaves most final
+ * circuits out, so the figures cannot be read from the drawn part). Nothing new is calculated here: every figure is `vdRow`
+ * or `upstreamVoltageDropPct`. */
+export interface VdFigures {
+  limitPct: number;
+  /** Every cable that is not a final circuit of a load schedule (board-to-board, equipment, load points), by circuit id. Generation circuits carry no drop. */
+  rows: Record<string, VdRow>;
+  /** Drop from the transformer's LV terminals to each board's busbar, %. */
+  boardPct: Record<string, number>;
+  /** Each board's worst final circuit, by board id. */
+  worst: Record<string, VdRow>;
+}
+
+export function voltageDropFigures(project: Project): VdFigures {
+  const rows: Record<string, VdRow> = {};
+  for (const f of vdCandidates(project)) if (!f.generation) rows[f.id] = vdRow(project, f);
+  const worst: Record<string, VdRow> = {};
+  for (const r of worstFinalCircuits(project)) worst[r.feeder.boardId] = r;
+  const boardPct = Object.fromEntries(project.boards.map((b) => [b.id, upstreamVoltageDropPct(project, b.id)]));
+  return { limitPct: project.vdLimitPct, rows, boardPct, worst };
+}
+
+/** The table under the SLD: every cable of the tab, the worst path (highest total) first. */
+export const vdTableRows = (fig: VdFigures): VdRow[] =>
+  [...Object.values(fig.rows), ...Object.values(fig.worst)].sort((a, b) => (Number.isFinite(b.totalPct) ? b.totalPct : Infinity) - (Number.isFinite(a.totalPct) ? a.totalPct : Infinity));
+
+/** The small panel of a selected board: the path from the transformer with each cable's own drop, the total at the busbar,
+ * its worst final circuit and the room left for final circuits under the one limit. */
+export interface BoardVdPanel { board: Board; path: VdRow[]; atBusbarPct: number; worst?: VdRow; roomLeftPct: number; limitPct: number }
+export function boardVdPanel(project: Project, fig: VdFigures, boardId: string): BoardVdPanel | undefined {
+  const board = project.boards.find((b) => b.id === boardId);
+  if (!board) return undefined;
+  const inc = project.feeders.find((f) => f.feedsBoardId === boardId);
+  const atBusbarPct = fig.boardPct[boardId] ?? upstreamVoltageDropPct(project, boardId);
+  return { board, path: inc ? vdPath(project, inc) : [], atBusbarPct, worst: fig.worst[boardId], roomLeftPct: fig.limitPct - atBusbarPct, limitPct: fig.limitPct };
+}
+
+export interface CableSuggestion { id: string; fromMm2: number; toMm2: number; totalPct: number }
+export interface CableSuggestions {
+  project: Project;
+  /** Sizes set, upstream first. */
+  changed: CableSuggestion[];
+  /** Over the limit with a size set by hand (`manualSize`): left as typed. */
+  typed: string[];
+  /** Over the limit and no size up to the largest in the table meets it. */
+  none: string[];
+}
+
+/** Suggest cable sizes: every cable of the tab over the limit gets the smallest size that meets it (`suggestCable`), upstream
+ * first so a bigger incomer counts for the cables below it, and is marked `cableSuggested` until the size is accepted by
+ * editing it. A size set by hand is never overwritten. */
+export function suggestCableSizes(project: Project): CableSuggestions {
+  let cur = project;
+  const out: CableSuggestions = { project, changed: [], typed: [], none: [] };
+  const first = (list: string[], id: string) => { if (!list.includes(id)) list.push(id); };
+  // A bigger final circuit can make another one the worst of its board, so the worst ones are looked at again until none changes.
+  for (let pass = 0; pass < 20; pass++) {
+    const order = [...vdCandidates(cur).filter((f) => !f.generation).map((f) => f.id), ...worstFinalCircuits(cur).map((r) => r.feeder.id)];
+    let moved = false;
+    for (const id of new Set(order)) {
+      const f = cur.feeders.find((x) => x.id === id);
+      if (!f) continue;
+      const r = vdRow(cur, f);
+      if (!(r.totalPct > r.limitPct)) continue;
+      if (f.manualSize) { first(out.typed, id); continue; }
+      const s = suggestCable(cur, f);
+      if (!s) { first(out.none, id); continue; }
+      cur = { ...cur, feeders: cur.feeders.map((x) => { if (x.id !== id) return x; const { cpcMm2: _cpc, ...rest } = x; return { ...rest, cableCsaMm2: s.csaMm2, cableSuggested: true }; }) }; // the protective conductor follows the new size
+      const was = out.changed.find((c) => c.id === id);
+      if (was) { was.toMm2 = s.csaMm2; was.totalPct = s.totalPct; } else out.changed.push({ id, fromMm2: f.cableCsaMm2, toMm2: s.csaMm2, totalPct: s.totalPct });
+      moved = true;
+    }
+    if (!moved) break;
+  }
+  out.project = out.changed.length ? cur : project;
+  return out;
+}
+
 /** Each DB's worst final circuit (highest source-to-end drop). */
 export function worstFinalCircuits(project: Project): VdRow[] {
   return boardsInSupplyOrder(project).flatMap((b) => {
@@ -203,6 +281,7 @@ export function editVdCable(project: Project, feederId: string, edit: VdEdit): P
       const next = { ...f };
       for (const [k, v] of Object.entries(e)) if (v !== undefined) (next as Record<string, unknown>)[k] = v;
       if ('remarks' in edit && !edit.remarks) delete next.remarks;
+      if (e.cableCsaMm2 !== undefined && e.cableCsaMm2 !== f.cableCsaMm2) delete next.cableSuggested; // a typed size accepts the suggestion
       return next;
     })
   };

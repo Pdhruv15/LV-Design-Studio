@@ -2,14 +2,14 @@ import type { Board, Feeder, Project } from '../types';
 import { faultPointResult } from '../calc/faultPoints';
 import { scBoardFault, scNeedsSolver } from '../calc/scFromSld';
 import { icuSteps } from '../calc/sizing';
-import { isShortCircuit, SC_TABS, turnIntoFull } from './shortCircuitMode';
+import { isStudyProject, studyTabs, turnIntoFull } from './shortCircuitMode';
 import { txTag } from './transformers';
 
 // Turn into full project: what the dialog previews (what stays, what comes back, what is left to do) and the fault duty
 // every breaker, isolator and busbar must meet, so the to-dos carry a figure. Pure: nothing here changes the project except
 // `suggestBreakers`, which returns a new one.
 
-/** Ribbon tabs a short circuit study hides, in ribbon order (the Documents tab stays, narrowed, as the Short circuit tab). */
+/** Ribbon tabs a quick study hides, in ribbon order (the Documents tab stays, narrowed, as the Short circuit tab). */
 const HIDDEN_TABS: { id: string; label: string }[] = [
   { id: 'schedule', label: 'Load schedule' }, { id: 'cad', label: 'Design CAD' }, { id: 'sheets', label: 'Sheets' }, { id: 'spec', label: 'Specification' },
   { id: 'stages', label: 'Stages' }, { id: 'reports', label: 'Documents' }, { id: 'cost', label: 'BOM / Cost' }, { id: 'standards', label: 'Standards' }
@@ -174,7 +174,7 @@ export function turnIntoFullPreview(p: Project): TurnIntoFullPreview {
   ].filter(Boolean);
   return {
     kept,
-    comesBack: { tabs: HIDDEN_TABS.filter((t) => !SC_TABS.includes(t.id) || t.id === 'reports').map((t) => t.label), fields: COMES_BACK_FIELDS },
+    comesBack: { tabs: HIDDEN_TABS.filter((t) => !studyTabs(p.purpose).includes(t.id) || t.id === 'reports').map((t) => t.label), fields: COMES_BACK_FIELDS },
     todo: {
       outgoing: rows.filter((r) => r.role === 'outgoing' && r.blank).length,
       incomers: rows.filter((r) => r.role === 'incomer' && r.blank).length,
@@ -234,7 +234,7 @@ const kA = (v: number) => v.toFixed(1);
  * Only a full project that has fault results (fault marks, kept when a study is turned into a full project) and a fault level at the device:
  * a short circuit study has no devices to choose, and an ordinary design without fault marks is not nagged for every Icm. */
 export function switchgearTodos(p: Project): SwitchgearTodo[] {
-  if (isShortCircuit(p) || !p.faultPoints?.length) return [];
+  if (isStudyProject(p) || !p.faultPoints?.length) return [];
   const out: SwitchgearTodo[] = [];
   for (const r of faultDutyRows(p)) {
     if (r.icmKa === undefined || (r.icuKa === undefined && r.icwKa === undefined)) continue;

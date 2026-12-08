@@ -160,8 +160,8 @@ export function buildDashboard(project: Project, run?: CalcRun, stale: StudyKey[
   stale = [...new Set([...stale, ...staleStudies(run, project)])];
   // To do.
   const todo: TodoItem[] = [];
-  // A short circuit study has no ratings, devices, loads or circuits to check: only the fault-study lines stay.
-  const full = project.purpose !== 'shortCircuit';
+  // A quick study (short circuit or voltage drop) has no ratings, devices, loads or circuits to check: only the study's lines stay.
+  const full = !project.purpose;
   if (full) todo.push(...proposalOutstanding(project, run).todo);
   if (full) {
     // Devices a short circuit study left blank (or suggested, not yet accepted): each says what it must meet and opens its place on the diagram.
