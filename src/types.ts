@@ -267,6 +267,19 @@ export interface Feeder {
   /** Icu and Icm were filled in by Turn into full project (Suggest breakers) and are not accepted yet. */
   breakerSuggested?: boolean;
   generation?: boolean; // true for PV / generator feeders
+  /** Generation feeder, short circuit: the inverter's rating (kVA); blank = the connected kW ÷ PF. */
+  inverterKva?: number;
+  /** Generation feeder: fault current as a multiple of the inverter's rated current (IEC 60909-0:2016 converter unit; blank = 1.2, usual 1.0 to 1.5). */
+  faultMultiple?: number;
+  /** Generation feeder: what it is (blank = from the load type: PV). */
+  genKind?: 'pv' | 'battery' | 'wind';
+  /** Battery: fault current of the island case as a multiple of the rated current (surge) and how long it lasts (s). Used when the battery is grid-forming. */
+  surgeMultiple?: number;
+  surgeS?: number;
+  /** Battery: forms the grid on its own, so in an island it gives its surge current. */
+  gridForming?: boolean;
+  /** Wind: X″d (%) of a machine-coupled turbine (type 1 to 3); blank = full converter, a current source. */
+  xdPct?: number;
   /** Already installed (an extension / retrofit): its breaker and cable are checked against the new load,
    * drawn dashed and tagged EXISTING, and left out of the BOQ. Under a board with a recorded maximum
    * demand its load is part of that reading, so it is not added again. */
@@ -372,7 +385,7 @@ export interface ExistingInfo {
 
 /** A fault point marked on the SLD: on a board's busbar (`boardId`), or on a circuit's cable (`feederId`) at
  * `distanceM` from the board it leaves (absent = the far end, 0 = the start). `id` is the mark's number, F1, F2… */
-/** One running case of a short circuit study: `sources` are the ticked sources, as keys of `runningSources` (`<board>:supply`, `<board>:gen`, `motors`). */
+/** One running case of a short circuit study: `sources` are the ticked sources, as keys of `runningSources` (`<board>:supply`, `<board>:gen`, `<board>:inv`, `motors`). */
 export interface RunningCase {
   id: string;
   name: string;
@@ -461,6 +474,8 @@ export interface Board {
   uid?: string;
   name: string;
   upstreamId?: string; // parent board id, or undefined for the main board
+  /** Running case only (never saved): the supply of this first board is not running, so the inverters under it are the only source (an island). */
+  supplyOff?: boolean;
   /** System voltage of this board, V (short circuit study with an in-line transformer; absent = the voltage of the board above, else the project's). */
   voltageV?: number;
   sourceKva?: number; // only set on the main board (transformer rating)
@@ -814,6 +829,8 @@ export interface Project {
   strictCableData?: boolean;
   /** Running motors add to the maximum fault levels (off: neglected, as before). */
   motorContribution?: boolean;
+  /** Running case only (never saved): the boards whose PV / battery / wind circuits are off and add no fault current. Absent: they count. */
+  invertersOff?: string[];
   /** Short circuit study only: the board, source and feeder forms and the to-do list leave out ratings, devices, loads and circuits. Absent: a full project. */
   purpose?: 'shortCircuit';
   /** Fault points placed on the SLD (F1, F2…), listed in the short circuit report. */

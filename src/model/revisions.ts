@@ -121,7 +121,7 @@ export const FEEDER_FIELDS: Fields<Feeder> = [
   ['lengthM', 'Length (m)'], ['parallel', 'Parallel runs'], ['busduct', 'Busduct'], ['trayRoute', 'Tray route'], ['cadVerticalM', 'CAD vertical allowance (m)'], ['breakerImMultiple', 'Instantaneous (× In)'], ['breakerIcmKa', 'Making capacity Icm (kA)'], ['breakerClearingS', 'Clearing time (s)'], ['breakerI2tA2s', 'Let-through I²t (A²s)'],
   ['rcdMa', 'RCD (mA)'], ['essential', 'Essential (generator)'], ['standbyUnit', 'Standby unit'], ['kvar', 'Capacitor (kvar)'], ['starter', 'Starter'],
   ['loadType', 'Load type'], ['phase', 'Phase'], ['way', 'Way'], ['kwhMeter', 'kWh meter'], ['feedsBoardId', 'Feeds'], ['inlineTx', 'In-line transformer'], ['remarks', 'Remarks'],
-  ['boardId', 'On board'], ['generation', 'Generation (PV / generator)'], ['existing', 'Existing (already installed)'], ['componentId', 'Component'], ['componentValues', 'Component values'], ['fromRoom', 'Standby unit from'],
+  ['boardId', 'On board'], ['generation', 'Generation (PV / generator)'], ['genKind', 'Generation kind'], ['inverterKva', 'Inverter rating (kVA)'], ['faultMultiple', 'Fault current (× rated)'], ['surgeMultiple', 'Surge (× rated)'], ['surgeS', 'Surge time (s)'], ['gridForming', 'Grid-forming'], ['xdPct', 'Wind turbine X″d (%)'], ['existing', 'Existing (already installed)'], ['componentId', 'Component'], ['componentValues', 'Component values'], ['fromRoom', 'Standby unit from'],
   ['manualSize', 'Sizes set by hand'], ['circuitPurpose', 'Circuit purpose'], ['localIsolator', 'Local isolator'], ['rcbo', 'RCBO'], ['rcboKind', 'AFDD + RCBO or RCD add-on'], ['rcdType', 'RCD type'], ['noRcd', 'No RCD (reason)'], ['capSteps', 'Capacitor steps'], ['detunedPct', 'Detuning (%)']
 ];
 

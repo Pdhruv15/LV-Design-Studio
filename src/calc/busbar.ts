@@ -3,7 +3,7 @@ import { boardVoltageV } from './boardVoltage';
 import { summarizeBuilding } from './building';
 import { boardTotals } from './summary';
 import { panelSummary } from './panelDemand';
-import { faultCurrentKA, impedanceToBoard, sourceAssumed, upstreamVoltageDropPct } from './electrical';
+import { faultWithUnits, impedanceToBoard, sourceAssumed, upstreamVoltageDropPct } from './electrical';
 import { STANDARD_BREAKER_A } from './sizing';
 import { fig } from '../util/format';
 import { findFloor, floorList, levelKey } from '../model/levels';
@@ -231,7 +231,7 @@ export function sizeRiser(project: Project, r: BusRiser, data: BusbarData = proj
   const type = pick(r.material);
   const other: BusMaterial = r.material === 'cu' ? 'al' : 'cu';
   const faultKa = r.sourceBoardId && project.boards.some((b) => b.id === r.sourceBoardId)
-    ? faultCurrentKA(impedanceToBoard(project, r.sourceBoardId), vRiser)
+    ? faultWithUnits(project, r.sourceBoardId, impedanceToBoard(project, r.sourceBoardId), vRiser).ikKa
     : undefined;
   const fault = faultKa !== undefined && Number.isFinite(faultKa) ? faultKa : undefined;
   const icwAssumed = fault !== undefined && !!type && sourceAssumed(project, r.sourceBoardId!);

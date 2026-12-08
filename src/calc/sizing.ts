@@ -1,6 +1,6 @@
 import { GENERATOR_KVA } from './sizeLists';
 import { boardVoltageV, breakerSideRatio } from './boardVoltage';
-import { vdEvaluator, feederRating, izEvaluator, designCurrentA, trayFactorOf, evaluateFeeder, faultCurrentKA, feederStartZ, runsOf, selectCableRuns, sourceAssumed, upstreamVoltageDropPct, voltageDropPct } from './electrical';
+import { vdEvaluator, feederRating, izEvaluator, designCurrentA, trayFactorOf, evaluateFeeder, faultWithUnits, feederStartZ, runsOf, selectCableRuns, sourceAssumed, upstreamVoltageDropPct, voltageDropPct } from './electrical';
 import { boardTotals, loadTypeOf, systemSummary } from './summary';
 import { breakerTypeOf } from './earthing';
 import { isMotor, motorStartDipPct, runningKva, startingKva } from './motor';
@@ -276,7 +276,7 @@ export function recommend(project: Project, f: Feeder, mode: SelectionMode = 'fi
   const limits = limitsApply(f) ? sizingLimitsOf(project) : undefined;
   const minIn = nextStandard(breakerRatings(), Math.max(f.kvar ? ib * 1.43 : ibBreaker / 0.85, minBreakerA(limits, f)));
   const breakerRatingA = mode === 'fix' && minIn !== undefined && f.breakerRatingA >= minIn ? f.breakerRatingA : minIn;
-  const faultKA = faultCurrentKA(feederStartZ(project, f), boardVoltageV(project, f.boardId)); // a tap-off MCCB: the fault at its tap-off
+  const faultKA = faultWithUnits(project, f.boardId, feederStartZ(project, f)).ikKa; // a tap-off MCCB: the fault at its tap-off
   const minIcu = nextStandard(icuSteps(), faultKA);
   // A placeholder fault level (no source data) is no ground for a new Icu: the feeder's own stays.
   const faultAssumed = sourceAssumed(project, f.boardId);
