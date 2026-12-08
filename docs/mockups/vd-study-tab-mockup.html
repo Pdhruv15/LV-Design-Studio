@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Voltage drop study tab and quick study — mockup</title>
+<meta name="claude:search" content="A UI mockup of a voltage drop study tab on the single line diagram of an electrical LV design app: the drawing shows sources, boards, cables with design current and voltage drop, the worst final circuit per board, a results table, solar voltage-rise cases and the quick study start. Blue-grey desktop app styling with black-on-white IEC drawings.">
+<meta name="viewport" content="width=1992">
+<style>
+/* App tokens (src/theme/tokens.css), Blueprint light; ribbon sizes from src/styles.css (.ribbon-*); home buttons from .home-act.
+   Same base as docs/mockups/sc-only-project-mockup.html. */
+:root{--bg:#EDF3FA;--panel:#ffffff;--p2:#E4EDF6;--line:#C9D8E8;--line-strong:#A7BED6;--tx:#142D4A;--mut:#4A647F;--acc:#1D5FBF;--ok:#177336;--warn:#8a5d00;--bad:#b42318;--new:#7a3fd1}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:13px/18px -apple-system,"Segoe UI",system-ui,sans-serif;width:1952px;padding:16px 20px 20px}
+h1{font-size:17px;line-height:22px;margin:0 0 4px}
+h2{font-size:13px;margin:22px 0 6px;font-weight:600}
+h2 .note{font-weight:400;margin-left:8px}
+.n{display:inline-block;width:18px;height:18px;line-height:18px;border-radius:50%;background:var(--new);color:#fff;text-align:center;font-size:11px;font-weight:700;margin-right:6px;vertical-align:1px;font-style:normal}
+p.lead{margin:0 0 8px;color:var(--mut);max-width:1640px}
+.note{font-size:12px;color:var(--mut)}
+.note b{color:var(--tx)}
+.ico{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.frame{border:1px solid var(--line-strong);border-radius:8px;background:var(--panel);position:relative;overflow:hidden}
+.nw{outline:1.5px dashed var(--new);outline-offset:2px}
+.row{display:flex;gap:16px;align-items:flex-start}
+/* SLD drawing: black on white, as printed */
+.sld{display:block}
+.sld line,.sld polyline,.sld path,.sld rect,.sld circle{stroke:#111;stroke-width:1.3;fill:none}
+.sld .bus{stroke-width:4}.sld .mv{stroke-width:1.8}
+.sld .fill{fill:#111;stroke:none}
+.sld .wf{fill:#fff}
+.sld .fl{stroke-width:1.6}
+.sld text{fill:#111;stroke:none;font:11px Arial,Helvetica,sans-serif}
+.sld text.b{font-weight:700;font-size:12px}
+.sld text.m{fill:#333;font-size:10.5px}
+.sld text.k{fill:#111;font-size:11px}
+.sld .tg{stroke-width:1.2;fill:#fff}
+.sld .selc{stroke:var(--acc);stroke-width:2.4}
+.sld .todo{stroke:var(--new);stroke-dasharray:4 2;fill:#F5F0FD}
+.sld text.todo-t{fill:var(--new);font-size:10.5px;paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}
+.sld .gone{stroke:var(--bad);stroke-width:1.2}
+.sld text.gone-t{fill:var(--bad);font-size:10.5px}
+/* Projects home (src/styles.css .home-actions / .home-act / .project-card) */
+.page{padding:16px 22px 18px}
+.page h3{margin:0 0 2px;font-size:18px}
+.page .intro{color:var(--mut);font-size:12px;margin:0 0 12px}
+.home-actions{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin:4px 0 18px}
+.home-act{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:12px;align-items:center;text-align:left;padding:16px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--tx);font:inherit}
+.home-act svg{grid-row:span 2;color:var(--acc);width:22px;height:22px}
+.home-act b{font-size:15px}
+.home-act span{color:var(--mut);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.home-act.primary{background:#DDE7F5;border-color:#8FB0DF}
+.home-act.primary span{color:var(--tx)}
+.projects-h{margin:0 0 8px;font-size:11px;font-weight:500;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+.project-cards{display:grid;grid-template-columns:repeat(5,1fr);gap:12px}
+.project-card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px 16px;border:1px solid var(--line);border-radius:8px;background:var(--p2)}
+.project-card b{font-size:13px}
+.project-card .m{font-size:12px;color:var(--mut)}
+.pstat{font-size:11px;padding:1px 7px;border-radius:9px;border:1px solid currentColor;color:var(--mut)}
+.pstat.sc{color:var(--new)}
+/* Dialogs (modal) */
+.dlg{border:1px solid var(--line-strong);border-radius:8px;background:#fff;overflow:hidden;box-shadow:0 6px 24px rgba(20,45,74,.12)}
+.dlg-t{background:var(--p2);border-bottom:1px solid var(--line);font-weight:600;padding:8px 16px}
+.dlg-b{padding:12px 16px}
+.dlg-f{padding:8px 16px;background:var(--bg);border-top:1px solid var(--line);display:flex;justify-content:flex-end;gap:8px;align-items:center}
+.dlg-f .note{margin-right:auto}
+.opt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line-strong);border-radius:6px;padding:8px 10px;margin-top:6px}
+.opt.on{border:2px solid var(--acc);padding:7px 9px}
+.opt svg{flex:none}
+.opt .m{color:var(--mut);font-size:12px}
+.rad{width:14px;height:14px;border-radius:50%;border:1.5px solid var(--line-strong);flex:none;margin-top:2px}
+.rad.on{border:4px solid var(--acc)}
+.box{width:14px;height:14px;border-radius:3px;border:1.5px solid var(--line-strong);flex:none;margin-top:2px;background:#fff}
+/* Ribbon and workspace */
+.tabs{display:flex;align-items:center;gap:4px;padding:6px 14px 0;background:var(--panel)}
+.tabs span{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:0 14px;border-radius:6px 6px 0 0;color:var(--mut);font-size:12.5px}
+.tabs span.on{background:var(--acc);color:#fff;font-weight:600}
+.seg{display:flex;gap:2px;padding:6px 12px;border-bottom:1px solid var(--line);background:#fff;font-size:12px}
+.seg span{padding:4px 12px;border-radius:5px;color:var(--mut)}
+.seg span.on{background:var(--acc);color:#fff;font-weight:600}
+.seg span.off{color:#B5BCC6;text-decoration:line-through}
+.seg .gap{flex:1}
+.tabs span.back{border:1px dashed var(--new);border-bottom:0;color:var(--new)}
+.rb{display:flex;align-items:stretch;padding:4px 8px;background:var(--p2);border-bottom:1px solid var(--line)}
+.grp{display:flex;flex-direction:column;gap:2px;padding:0 8px;border-right:1px solid var(--line)}
+.grp:last-child{border-right:0}
+.btns{display:flex;gap:2px;flex:1;align-items:center}
+.cap{font-size:11px;line-height:14px;color:var(--mut);text-align:center;white-space:nowrap}
+.big{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:58px;min-height:54px;padding:4px 6px;border-radius:6px;font-size:12px;line-height:15px;white-space:nowrap}
+.big.open{background:#DCE7F5;box-shadow:inset 0 0 0 1px var(--acc)}
+.ws{display:flex;align-items:stretch}
+.strip{width:48px;flex:none;border-right:1px solid var(--line);background:var(--panel);padding:6px 0;display:flex;flex-direction:column;align-items:center;gap:2px}
+.sbtn{width:36px;height:34px;display:flex;align-items:center;justify-content:center;color:var(--mut);border-radius:5px}
+.sbtn.armed{background:#DCE7F5;box-shadow:inset 0 0 0 1px var(--acc);color:var(--acc)}
+.dv{width:24px;height:1px;background:var(--line);margin:4px 0}
+.cv{flex:none;width:1060px;position:relative;background:#fff;border-right:1px solid var(--line)}
+.chip{position:absolute;left:12px;top:10px;display:flex;align-items:center;gap:10px;border:1px solid var(--acc);border-radius:6px;background:#EAF1FB;padding:4px 10px;font-size:12px;white-space:nowrap}
+.chip b{color:var(--acc)}
+.side{flex:1;min-width:0;display:flex;flex-direction:column}
+.insp{padding:10px 14px;font-size:12px;line-height:18px;border-bottom:1px solid var(--line)}
+.insp h4{margin:0 0 6px;font-size:13px;display:flex;align-items:center;gap:8px}
+.insp h4 .m{font-weight:400;color:var(--mut)}
+.ptabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:0 0 8px}
+.ptabs span{padding:3px 10px;border-radius:5px 5px 0 0;color:var(--mut);font-size:12px}
+.ptabs span.on{background:var(--acc);color:#fff;font-weight:600}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:4px 10px;align-items:center}
+.kv .sec{grid-column:1/3;font-weight:600;margin-top:6px;padding-top:6px;border-top:1px solid var(--line);color:var(--tx)}
+.kv .sec:first-child{border-top:0;margin-top:0;padding-top:0}
+.kv label{color:var(--mut)}
+.inp{display:inline-block;border:1px solid var(--line-strong);border-radius:5px;padding:1px 8px;background:#fff;min-width:110px;color:var(--tx)}
+.inp.sel2:after{content:"▾";margin-left:10px;color:var(--mut)}
+.inp.ro{background:var(--bg);color:var(--mut)}
+.hidn{margin-top:8px;border:1px dashed var(--line-strong);border-radius:6px;padding:6px 10px;color:var(--mut);font-size:11.5px;line-height:16px}
+.tbl{padding:10px 14px;flex:1}
+.tbl h4{margin:0 0 6px;font-size:13px;display:flex;align-items:center;gap:8px}
+.tbl h4 .m{font-weight:400;color:var(--mut);font-size:12px}
+table.t{border-collapse:collapse;width:100%;font-size:12px;line-height:16px}
+table.t th{font-weight:600;text-align:left;color:var(--mut);font-size:11px;border-bottom:1px solid var(--line);padding:4px 8px;white-space:nowrap;vertical-align:bottom}
+table.t td{border-bottom:1px solid var(--line);padding:4px 8px;white-space:nowrap;vertical-align:top}
+table.t .n2{text-align:right}
+table.t tr.hl td{background:#EAF1FB}
+table.t td.wrap{white-space:normal}
+.keys{display:flex;flex-wrap:wrap;gap:6px 26px;font-size:12px;margin:8px 2px 0;color:var(--mut)}
+.bot{border-top:1px solid var(--line);padding:6px 14px;font-size:12px;color:var(--mut);display:flex;gap:16px;align-items:center}
+.btn{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line-strong);border-radius:6px;padding:2px 10px;font-size:12px;background:#fff;color:var(--tx);white-space:nowrap}
+.btn.p{border-color:var(--acc);color:var(--acc)}
+.btn.solid{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+.ok{color:var(--ok)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+.todo-tag{display:inline-block;border:1px dashed var(--new);color:var(--new);border-radius:9px;padding:0 7px;font-size:11px;line-height:16px;background:#F5F0FD}
+.cmp{flex:1;min-width:0}
+.cmp .hd{padding:6px 12px;border-bottom:1px solid var(--line);font-size:12px;font-weight:600;background:var(--p2)}
+.cmp .hd .note{font-weight:400}
+</style>
+</head>
+<body>
+<h1>Voltage drop study: SLD tab and quick study — mockup</h1>
+<p class="lead">Step 8 of the short circuit study flow proposal (2026-12-07). The <b>Voltage drop</b> tab is the same SLD canvas, drawing only what a voltage drop needs: sources, transformers, busbars, cables with their design current, and the ΔU at each board from the transformer's LV terminals. The Quick study dialog gains <b>Voltage drop</b> in its Study choice. Figures are illustrative (Cu/XLPE, pf 0.85, R at 90 °C). The drawing is at the SLD's own scale. Purple dashed outlines mark what is new.</p>
+
+<!-- ================= 1. VOLTAGE DROP TAB ================= -->
+<h2><i class="n">1</i>The SLD's Voltage drop tab, DB-1 selected <span class="note">same canvas and layout as System diagram; no switchgear, no fault marks</span></h2>
+<div class="frame">
+ <div class="tabs"><span>Project</span><span class="on">SLD</span><span>Voltage drop</span></div>
+ <div class="rb">
+  <div class="grp"><div class="btns"><div class="big"><svg class="ico" viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><rect x="8" y="4" width="7" height="5"/><rect x="8" y="13" width="8" height="7"/></svg><span>Save</span></div><div class="big"><svg class="ico" viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/></svg><span>Open</span></div><div class="big"><svg class="ico" viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="5"/><rect x="4" y="8" width="16" height="9" rx="1"/><rect x="8" y="14" width="8" height="7"/></svg><span>Print</span></div></div><div class="cap">File</div></div>
+  <div class="grp"><div class="btns"><div class="big"><svg class="ico" viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></svg><span>Copy</span></div><div class="big"><svg class="ico" viewBox="0 0 24 24"><rect x="6" y="5" width="12" height="15" rx="2"/><rect x="9" y="3" width="6" height="4" rx="1"/></svg><span>Paste</span></div><div class="big"><svg class="ico" viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg><span>Undo</span></div><div class="big"><svg class="ico" viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg><span>Redo</span></div></div><div class="cap">Clipboard</div></div>
+  <div class="grp"><div class="btns"><div class="big"><svg class="ico" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Fit</span></div><div class="big"><svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M16 16l5 5"/></svg><span>Zoom</span></div></div><div class="cap">View</div></div>
+  <div class="grp nw"><div class="btns"><div class="big open"><svg class="ico" viewBox="0 0 24 24"><path d="M4 18L10 8l4 6 6-10"/></svg><span>ΔU layer</span></div><div class="big"><svg class="ico" viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h6"/></svg><span>Worst final</span><span style="margin-top:-3px">circuit</span></div></div><div class="cap">Study layers</div></div>
+  <div class="grp nw"><div class="btns"><div class="big"><svg class="ico" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></svg><span>Voltage drop</span></div><div class="big"><svg class="ico" viewBox="0 0 24 24"><path d="M4 12h16M14 6l6 6-6 6"/></svg><span>Suggest</span><span style="margin-top:-3px">cable sizes</span></div><div class="big"><svg class="ico" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/></svg><span>Report</span></div></div><div class="cap">Study</div></div>
+  <div class="grp"><div class="btns"><div class="big"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M9 9v11"/></svg><span>Turn into</span><span style="margin-top:-3px">full project</span></div></div><div class="cap">Project</div></div>
+ </div>
+ <div class="seg"><span>System diagram</span><span>Board</span><span>Earthing</span><span>Riser</span><span>Short circuit</span><span class="on nw">Voltage drop</span><span>Motor starting</span><span class="gap"></span><span class="note" style="padding:4px 0">Limit <b>4 %</b> source to load (Project settings) · R at 90 °C</span></div>
+ <div class="ws">
+  <div class="strip"><div class="sbtn"><svg class="ico" viewBox="0 0 24 24"><circle cx="9.5" cy="12" r="5.5"/><circle cx="14.5" cy="12" r="5.5"/></svg></div><div class="sbtn"><svg class="ico" viewBox="0 0 24 24"><path d="M3 12h18" style="stroke-width:3.4"/><path d="M12 12V5M7 12v7M17 12v7"/></svg></div><div class="sbtn"><svg class="ico" viewBox="0 0 24 24"><path d="M4 4v6h16v10"/><circle cx="4" cy="4" r="1.5"/><circle cx="20" cy="20" r="1.5"/></svg></div><div class="sbtn armed nw"><svg class="ico" viewBox="0 0 24 24"><path d="M12 4v10"/><path d="M7 14h10l-5 6z"/></svg></div><div class="dv"></div><div class="sbtn"><svg class="ico" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12"/><path d="M4 18L20 6"/></svg></div></div>
+  <div class="cv"><div class="chip"><b>Voltage drop</b><span>Substation B</span><span class="note">Cables, busbars and loads · switchgear is drawn on System diagram</span></div>
+   <svg class="sld" width="600" height="700" viewBox="0 0 600 700" style="margin:44px 0 0 40px">
+    <line x1="200" y1="10" x2="200" y2="100" class="mv"/><text x="218" y="40" class="m">from the 11 kV ring</text>
+    <circle cx="200" cy="112" r="12"/><circle cx="200" cy="128" r="12"/>
+    <text x="220" y="112" class="b">TX-1 1000 kVA</text><text x="220" y="126" class="m">11/0.415 kV · LV terminals = 0 %</text>
+    <line x1="200" y1="140" x2="200" y2="210"/>
+    <line x1="84" y1="210" x2="344" y2="210" class="bus"/><text x="78" y="214" class="b" text-anchor="end">MDB-1</text><text x="78" y="228" class="m" text-anchor="end">415 V</text>
+    <text x="350" y="206" class="b nw">ΔU 0.00 %</text><text x="350" y="220" class="m">Ib 1120 A</text>
+    <line x1="266" y1="210" x2="266" y2="286"/><circle cx="266" cy="304" r="18"/><text x="266" y="308" class="b" text-anchor="middle">M</text><text x="292" y="300" class="b">Motors 150 kW</text><text x="292" y="314" class="m">on the Motor starting tab</text>
+    <line x1="134" y1="210" x2="134" y2="480"/><text x="142" y="350" class="b">C1 · 4C 240 mm² · 50 m</text><text x="142" y="364" class="m">Ib 300 A · <tspan class="b">0.64 %</tspan></text>
+    <line x1="84" y1="480" x2="384" y2="480" class="bus"/><text x="78" y="484" class="b" text-anchor="end">SMDB-1</text><text x="78" y="498" class="m" text-anchor="end">415 V</text>
+    <text x="390" y="476" class="b nw">ΔU 0.64 %</text><text x="390" y="490" class="m">from TX-1</text>
+    <line x1="334" y1="480" x2="334" y2="560"/><rect x="320" y="560" width="28" height="22" class="wf"/><path d="M320 582 L348 560"/><text x="354" y="572" class="b">PV-1 100 kW</text><text x="354" y="586" class="m">inverter · rise case (3)</text>
+    <line x1="134" y1="480" x2="134" y2="578" class="selc"/><text x="142" y="522" class="b" style="fill:#1D5FBF">C2 · 4C 35 mm² · 30 m</text><text x="142" y="536" class="m">Ib 80 A · <tspan class="b">0.61 %</tspan></text>
+    <rect x="109" y="578" width="50" height="25" class="wf"/><path d="M109 603 L159 578"/><text x="164" y="590" class="b">DB-1</text><text x="164" y="604" class="m">ΔU <tspan class="b">1.25 %</tspan></text>
+    <line x1="134" y1="603" x2="134" y2="660" style="stroke-dasharray:4 3;stroke:#7A4CC2"/><text x="142" y="636" class="b nw">L3 worst final · 2C 2.5 mm² · 45 m · 10 A · 3.52 %</text>
+    <text x="142" y="652" class="b bad">Total 4.77 % &gt; 4 % ✕</text>
+   </svg></div>
+  <div class="side">
+   <div class="insp">
+    <h4>DB-1 <span class="m">Board · fed by C2 from SMDB-1</span></h4>
+    <div class="ptabs"><span class="on">Voltage drop</span></div>
+    <div class="kv">
+     <div class="sec">Path from TX-1</div>
+     <label>C1 MDB-1 → SMDB-1</label><span class="inp ro">0.64 %</span>
+     <label>C2 SMDB-1 → DB-1</label><span class="inp ro">0.61 %</span>
+     <label>At DB-1 busbar</label><span class="inp ro"><b>1.25 %</b></span>
+     <div class="sec">Worst final circuit</div>
+     <label>L3 lighting</label><span class="inp ro">3.52 % → total 4.77 %</span>
+     <label>Room left at DB-1</label><span class="inp ro">2.75 % for final circuits</span>
+    </div>
+   </div>
+   <div class="tbl nw" style="margin:8px">
+    <h4>Voltage drop <span class="m">source to load · limit 4 % · worst path first</span></h4>
+    <table class="t">
+     <tr><th>Cable</th><th>From → to</th><th class="n2">Ib<br>A</th><th>Size</th><th class="n2">m</th><th class="n2">Own<br>%</th><th class="n2">Total<br>%</th><th></th></tr>
+     <tr class="hl"><td><b>L3</b></td><td>DB-1 → lighting</td><td class="n2">10</td><td>2.5 mm²</td><td class="n2">45</td><td class="n2">3.52</td><td class="n2"><b>4.77</b></td><td class="bad">✕</td></tr>
+     <tr><td><b>C2</b></td><td>SMDB-1 → DB-1</td><td class="n2">80</td><td>35 mm²</td><td class="n2">30</td><td class="n2">0.61</td><td class="n2">1.25</td><td class="ok">✓</td></tr>
+     <tr><td><b>C1</b></td><td>MDB-1 → SMDB-1</td><td class="n2">300</td><td>240 mm²</td><td class="n2">50</td><td class="n2">0.64</td><td class="n2">0.64</td><td class="ok">✓</td></tr>
+    </table>
+    <div class="keys"><span>Select a row to select the cable on the drawing.</span><span><b>Suggest cable sizes</b> marks the smallest size that meets the limit, as <span class="todo-tag">suggested</span>, until you accept it (here L3: 4 mm² → 2.20 %, total 3.45 %).</span></div>
+   </div>
+  </div>
+ </div>
+ <div class="bot"><span><b>Strip (quick study):</b> Transformer · MDB / SMDB / DB · Cable · <b class="nw">Load point</b> (kW or A, pf) · PV / battery</span><span style="margin-left:auto">Left out: fault tools, breakers and isolators, earthing, riser</span></div>
+</div>
+
+<!-- ================= 2. LOAD POINT ================= -->
+<h2><i class="n">2</i>Load point — the one new strip item <span class="note">a plain load at the end of a cable; in a full project it is an ordinary circuit</span></h2>
+<div class="row">
+ <div class="dlg nw" style="flex:1">
+  <div class="dlg-t">Load point — DB-1 · L3</div>
+  <div class="dlg-b"><div class="kv">
+   <label>Load (A or kW)</label><span class="inp">10 A</span>
+   <label>Power factor</label><span class="inp">0.9</span>
+   <label>Phases</label><span class="inp sel2">1-ph · 2 core</span>
+   <label>Cable size</label><span class="inp sel2">2.5 mm²</span>
+   <label>Length (m)</label><span class="inp">45</span>
+  </div></div>
+ </div>
+ <div class="frame" style="flex:1;padding:12px 14px"><p class="note" style="margin:0">A load point is saved as a normal load circuit (load, pf, cable, length), so <b>Turn into full project</b> keeps it and the load schedule shows it. No breaker is asked. Boards fed only by load points need no load schedule.</p></div>
+</div>
+
+<!-- ================= 3. PV RISE CASES ================= -->
+<h2><i class="n">3</i>Two cases when PV or a battery is drawn <span class="note">drop with full load and no PV; rise with light load and full PV</span></h2>
+<div class="frame tbl nw" style="padding:10px 14px">
+ <table class="t">
+  <tr><th>Case</th><th>Loads</th><th>PV / battery</th><th class="n2">SMDB-1<br>%</th><th class="n2">Worst<br>%</th><th>Limit</th><th></th></tr>
+  <tr><td><b>Drop</b></td><td>Full (demand factors)</td><td>Off</td><td class="n2">−0.64</td><td class="n2">−4.77 (L3)</td><td>4 % drop</td><td class="bad">✕</td></tr>
+  <tr><td><b>Rise</b></td><td>Light, <span class="inp" style="display:inline-block;min-width:34px">10 %</span> of full</td><td>Full export</td><td class="n2">+0.31</td><td class="n2">+0.31 (SMDB-1)</td><td>Rise limit on the Source, <span class="inp" style="display:inline-block;min-width:34px">—</span> %</td><td class="m">no limit set</td></tr>
+ </table>
+ <div class="keys"><span>The rise limit is a free figure on the Source (D9); no authority is named by default.</span><span>The rise is shown only when a PV, battery or wind circuit is drawn.</span></div>
+</div>
+
+<!-- ================= 4. QUICK STUDY ================= -->
+<h2><i class="n">4</i>Quick study: Voltage drop <span class="note">the existing dialog; the Study choice gains Voltage drop</span></h2>
+<div class="row">
+ <div class="dlg" style="flex:1">
+  <div class="dlg-t">Quick study</div>
+  <div class="dlg-b"><div class="kv">
+   <label>Study</label><span class="seg" style="display:inline-flex;margin:0"><span>Short circuit</span><span class="on nw">Voltage drop</span><span>Motor starting</span></span>
+   <label>Name</label><span class="inp">Substation B voltage drop</span>
+   <label>LV voltage</label><span class="inp sel2">415 V</span>
+   <label>Start from</label><span class="inp sel2">Transformer and main board</span>
+  </div></div>
+  <div class="dlg-f"><span class="btn">Cancel</span><span class="btn solid">Create and draw</span></div>
+ </div>
+ <div class="frame" style="flex:1;padding:12px 14px"><p class="note" style="margin:0">Opens the SLD on the <b>Voltage drop</b> tab with the start network placed and the voltage drop strip (1). The Recent card says <b>Voltage drop study</b>. The same start choices as a short circuit quick study; an LV supply start takes the voltage at the supply point as 0 %.</p></div>
+</div>
+
+<!-- ================= DECISIONS ================= -->
+<h2><i class="n">5</i>Decisions <span class="note">recommended in bold</span></h2>
+<div class="frame tbl" style="padding:10px 14px">
+ <table class="t">
+  <tr><th>#</th><th>Question</th><th>Options</th></tr>
+  <tr><td>V1</td><td class="wrap">Where ΔU starts</td><td class="wrap"><b>The transformer's LV terminals, as the app does today</b> · or include the transformer's own drop (needs the load and tap)</td></tr>
+  <tr><td>V2</td><td class="wrap">The limit</td><td class="wrap"><b>One limit source to load (Project settings, 4 %), and the inspector shows the room left for final circuits</b> · or a split limit (sub-mains and finals)</td></tr>
+  <tr><td>V3</td><td class="wrap">Final circuits on the tab</td><td class="wrap"><b>The worst final circuit per board as a dashed stub (Worst final circuit button, on by default)</b> · or every final circuit · or none</td></tr>
+  <tr><td>V4</td><td class="wrap">Load point</td><td class="wrap"><b>Saved as an ordinary load circuit (2)</b> · or a new kind of item</td></tr>
+  <tr><td>V5</td><td class="wrap">Suggest cable sizes</td><td class="wrap"><b>Marks the smallest size that meets the limit as suggested, never overwrites a typed size</b> · or change sizes at once</td></tr>
+  <tr><td>V6</td><td class="wrap">PV rise case</td><td class="wrap"><b>Shown only when PV, battery or wind is drawn; light load 10 % of full by default, editable</b> · or 0 % (no load)</td></tr>
+ </table>
+</div>
+<script>
+document.head.appendChild(document.createElement('style')).textContent='@page{size:1952px '+(Math.ceil(document.documentElement.scrollHeight)+4)+'px;margin:0}';
+</script>
+</body>
+</html>
