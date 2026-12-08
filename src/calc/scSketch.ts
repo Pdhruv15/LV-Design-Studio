@@ -12,14 +12,18 @@ import type { Feeder } from '../types';
 export interface ScBus { id: string; name: string }
 /** Fault MVA wins; else from the fault current: √3 · kV · kA. */
 /** A grid source; the minimum level (faultMvaMin, else faultKaMin) is used in the minimum case when given. */
-export interface ScSource { id: string; busId: string; kv: number; faultMva?: number; faultKa?: number; faultMvaMin?: number; faultKaMin?: number; xr?: number }
+export interface ScSource { id: string; busId: string; kv: number; faultMva?: number; faultKa?: number; faultMvaMin?: number; faultKaMin?: number; xr?: number;
+  /** The source's own impedance in the minimum case, ohms at its kV (a typed minimum level, a generator's X′d…): used in place of the grid minimum. */
+  zMinOhm?: { r: number; x: number } }
 export interface ScTransformer { id: string; name: string; fromBusId: string; toBusId: string; kva: number; primaryKv: number; secondaryKv: number; zPct: number; xr?: number; pkKw?: number; vectorGroup?: string; tapPct?: number }
 export interface ScCable { id: string; fromBusId: string; toBusId: string; csaMm2: number; family: CableFamily; lengthM: number; runs?: number; busduct?: Feeder['busduct'] }
 export interface ScGenerator { id: string; name: string; busId: string; kva: number; xdSubPct?: number; xdTransPct?: number; sustainedMultiple?: number; xr?: number;
   /** Armature resistance ra, % on the rating (absent = from the X/R). */
   raPct?: number;
   /** The generator's own voltage, kV: gives its bus a voltage when no grid source reaches it. */
-  kv?: number }
+  kv?: number;
+  /** Not running in the minimum case (e.g. a set in parallel with the supply, which may be off): left out of the minimum network. */
+  minOff?: boolean }
 export interface ScMotors { id: string; busId: string; kw: number }
 export interface ScFaultPoint { id: string; name: string; busId?: string; cableId?: string; distanceM?: number }
 export interface ScSketch {
@@ -108,6 +112,12 @@ function build(sketch: ScSketch, mode: ScMode): Network {
     const base = baseAt(s.busId), mva = pos(s.faultMva) ? s.faultMva : pos(s.faultKa) && pos(s.kv) ? SQRT3 * s.kv * s.faultKa : undefined;
     if (!base || !mva) { if (bus(s.busId) !== undefined && pos(s.kv)) warnings.push(`Source ${s.id} has no fault level.`); continue; }
     const g = { id: s.id, name: s.id, kv: s.kv, faultMva: mva, faultMvaMin: s.faultMvaMin, faultKaMin: s.faultKaMin, xr: s.xr };
+    if (mode === 'min' && s.zMinOhm) {
+      const pu = asPu(s.zMinOhm, base.zOhm);
+      element({ id: s.id, kind: 'source', name: `Source ${s.id}`, data: `${n(s.kv)} kV, ${n(Math.hypot(s.zMinOhm.r, s.zMinOhm.x) * 1000, 1)} mΩ (minimum)`, baseKv: base.kv }, pu);
+      shunt(s.busId, pu);
+      continue;
+    }
     const minMva = mode === 'min' ? gridFaultMvaMin(g) : undefined;
     const z = minMva ? gridImpedanceMin(g, 1000 * base.kv) : gridImpedance(g, 1000 * base.kv);
     if (!z) continue;
@@ -127,6 +137,7 @@ function build(sketch: ScSketch, mode: ScMode): Network {
     net.branches.push({ a, b, z: pu });
   }
   for (const g of sketch.generators) {
+    if (mode === 'min' && g.minOff) continue;
     const base = baseAt(g.busId);
     if (!base || !pos(g.kva)) { if (bus(g.busId) !== undefined) warnings.push(`Generator ${g.name || g.id} is incomplete or on a bus without voltage.`); continue; }
     const v = base.kv * 1000, xr = pos(g.xr) ? g.xr : GENERATOR_XR, ra = pos(g.raPct) ? g.raPct : undefined;

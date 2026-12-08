@@ -34,14 +34,20 @@ export function minImpedanceToBoard(project: Project, boardId: string, seen = ne
   return memoized(project, `zMin:${boardId}`, () => pathOf(project, board, seen));
 }
 
+/** The impedance of an LV supply source (a first board without a transformer) in the minimum case, ohms at the board's voltage: a typed
+ * minimum level (the impedance that gives exactly that current at the supply point at c min), else the generator's X′d or sustained
+ * current, else the level's own impedance. */
+export function supplyMinZ(project: Project, board: Board): Impedance {
+  const kaMin = board.supply?.faultKaMin, typedMin = kaMin !== undefined && kaMin > 0 ? supplyImpedance(kaMin, boardVoltageV(project, board.id), supplyXr(board)) : undefined;
+  return typedMin ? { r: (typedMin.r * C_MIN) / C_MAX, x: (typedMin.x * C_MIN) / C_MAX } : generatorMinSource(project, board)?.z ?? supplySourceLevel(project, board).z;
+}
+
 function pathOf(project: Project, board: Board, seen: Set<string>): { z: Impedance; missing?: string } {
   if (!board.upstreamId) {
     if (board.sourceKva && board.sourceImpedancePct) return { z: mainSourceImpedance(project, board, gridImpedanceMin, 'min') };
     const level = supplySourceLevel(project, board);
     if (level.basis === 'assumed') return { z: { r: 0, x: 0 }, missing: `no source data at ${board.id}` };
-    // A typed minimum level: the impedance that gives exactly that current at the supply point at c min.
-    const kaMin = board.supply?.faultKaMin, typedMin = kaMin !== undefined && kaMin > 0 ? supplyImpedance(kaMin, boardVoltageV(project, board.id), supplyXr(board)) : undefined;
-    const zs = typedMin ? { r: (typedMin.r * C_MIN) / C_MAX, x: (typedMin.x * C_MIN) / C_MAX } : generatorMinSource(project, board)?.z ?? level.z;
+    const zs = supplyMinZ(project, board);
     const cable = supplyIncomerFeeder(board);
     return { z: cable ? add(zs, minCableImpedance(project, cable, undefined)) : zs };
   }

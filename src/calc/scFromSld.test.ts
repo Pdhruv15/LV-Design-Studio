@@ -57,7 +57,7 @@ const zF3 = add(zF2, zCab);
 const zt2 = split(0.04 * SB / 0.25, 5);
 const zF4 = add(zF3, zt2);
 const hand = {
-  F1: 500 / (SQ3 * 11), // c cancels at the MV bus: Ik = S / (sqrt3 U)
+  F1: (1.1 * ibase(11)) / abs(par(zq, add(zt1, zg))), // the MV network, and GEN-1 through TX-1 in parallel with it (500 / (sqrt3 x 11) = 26.24 kA without the set)
   F2: (C_MAX * ibase(0.415)) / abs(zF2),
   F3: (C_MAX * ibase(0.415)) / abs(zF3),
   F4: (C_MAX * ibase(0.69)) / abs(zF4)
@@ -69,16 +69,16 @@ describe('the reference drawing, F1 to F4 against a hand calculation', () => {
     expect(voltageLevelsV(sample).sort((a, b) => a - b)).toEqual([208, 415, 690]);
     expect(scStudyOf(sample).solution.warnings).toEqual([]);
   });
-  it('F1 26.24 kA, F2 36.05 kA, F3 21.87 kA, F4 3.90 kA', () => {
+  it('F1 26.49 kA, F2 36.05 kA, F3 21.87 kA, F4 3.90 kA', () => {
     // Per unit on 100 MVA (Zbase 0.415 kV = 1.72225 mOhm, Ibase 0.415 kV = 139.12 kA, Ibase 0.69 kV = 83.67 kA).
-    // F1: Ik = S / (sqrt3 x 11 kV) = 500 / 19.05 = 26.24 kA (c cancels at the MV bus).
+    // F1: the network alone gives S / (sqrt3 x 11 kV) = 26.24 kA; GEN-1 feeds the MV bus through TX-1: Zt1 + Zg = 2.848 + j22.86 p.u. in parallel with Zq, Ik = 1.1 x 5.249 / |Z| = 26.49 kA.
     // F2: Zq + Zt1 = (0.0219 + j0.2189) + (0.9806 + j4.9029) = 1.0025 + j5.1218; in parallel with Zg = KG x (1.8657 + j18.6569) = 1.7972 + j17.9723
     //     gives 0.6948 + j3.9921 = 4.052 p.u.; Ik = 1.05 x 139.12 / 4.052 = 36.05 kA.
     // F3: the cable, 0.0754 + j0.07 ohm/km x 0.05 km = 2.189 + j2.032 p.u.; Z = 2.884 + j6.024 = 6.679 p.u.; Ik = 1.05 x 139.12 / 6.679 = 21.87 kA.
     // F4: TX-2 4 % on 250 kVA = 16.0 p.u. (X/R 5: 3.138 + j15.689); Z = 6.022 + j21.713 = 22.53 p.u.; Ik = 1.05 x 83.67 / 22.53 = 3.90 kA
     //     (the voltage ratio of the transformer is the nominal one, so per unit carries the fault across it unchanged).
     for (const id of ['F1', 'F2', 'F3', 'F4'] as const) expect(Math.abs(ik(id) / hand[id] - 1), id).toBeLessThan(0.001);
-    expect(hand.F1).toBeCloseTo(26.24, 2);
+    expect(hand.F1).toBeCloseTo(26.49, 1);
     expect(hand.F2).toBeCloseTo(36.05, 1);
     expect([ik('F1'), ik('F2'), ik('F3'), ik('F4')].map((v) => +v.toFixed(2))).toEqual([+hand.F1.toFixed(2), +hand.F2.toFixed(2), +hand.F3.toFixed(2), +hand.F4.toFixed(2)]);
   });
@@ -108,7 +108,7 @@ describe('the reference drawing, F1 to F4 against a hand calculation', () => {
 afterAll(() => undefined);
 
 describe('one voltage level: the adapter matches today\'s board-by-board study to 0.5 %', () => {
-  const single = (p: Project): Project => ({ ...p, purpose: 'shortCircuit' });
+  const single = (p: Project): Project => ({ ...p, purpose: 'shortCircuit', motorContribution: false });
   it('the sample project: every board and every fault point', () => {
     const p = single({ ...sampleProject, faultPoints: [{ id: 'F1', boardId: sampleProject.boards[0].id }, ...sampleProject.feeders.filter((f) => f.feedsBoardId).slice(0, 3).map((f, i) => ({ id: `F${i + 2}`, feederId: f.id, distanceM: f.lengthM / 2 }))] });
     expect(scNeedsSolver(p)).toBe(false);
