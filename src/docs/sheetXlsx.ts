@@ -154,10 +154,14 @@ export async function readXlsx(data: ArrayBuffer, fileName: string, existing: Sh
       const w = ws.getColumn(c).width;
       if (w) { const px = Math.round(Math.min(400, Math.max(40, w * PX_PER_CHAR + PX_PAD))); if (px !== DEFAULT_WIDTH) widths[colName(c)] = px; }
     }
+    const frozen = ws.views?.find((v) => v?.state === 'frozen') as { ySplit?: number; xSplit?: number } | undefined;
+    const freeze = frozen && ((frozen.ySplit ?? 0) > 0 || (frozen.xSplit ?? 0) > 0)
+      ? { ...(frozen.ySplit ? { rows: frozen.ySplit } : {}), ...(frozen.xSplit ? { cols: frozen.xSplit } : {}) }
+      : undefined;
     report.mergedAreas += merges.length;
     if (cut) report.cut.push(name);
     const all0: NonNullable<Sheet['kept']> = Object.fromEntries(Object.entries(results).map(([k, v]) => [k, { f: cells[k], v }]));
-    out.push({ ...s, cells, ...(Object.keys(styles).length ? { styles } : {}), ...(Object.keys(widths).length ? { widths } : {}), ...(Object.keys(all0).length ? { kept: all0 } : {}), ...(merges.length ? { merges } : {}),
+    out.push({ ...s, cells, ...(Object.keys(styles).length ? { styles } : {}), ...(Object.keys(widths).length ? { widths } : {}), ...(Object.keys(all0).length ? { kept: all0 } : {}), ...(merges.length ? { merges } : {}), ...(freeze ? { freeze } : {}),
       rows: Math.max(DEFAULT_ROWS, rows + 5), cols: Math.max(DEFAULT_COLS, Math.min(MAX_COLS, cols + 2)) });
     rawResults.push(results);
   }
@@ -227,6 +231,9 @@ export function buildXlsx(sheets: Sheet[]): ExcelJS.Workbook {
     }
     for (const m of s.merges ?? []) ws.mergeCells(m.r0, m.c0, m.r1, m.c1);
     for (let c = 1; c <= s.cols; c++) ws.getColumn(c).width = Math.round((((s.widths?.[colName(c)] ?? DEFAULT_WIDTH) - PX_PAD) / PX_PER_CHAR) * 100) / 100;
+    if (s.freeze && ((s.freeze.rows ?? 0) > 0 || (s.freeze.cols ?? 0) > 0)) {
+      ws.views = [{ state: 'frozen', xSplit: s.freeze.cols ?? 0, ySplit: s.freeze.rows ?? 0 }];
+    }
   }
   return wb;
 }

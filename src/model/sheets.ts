@@ -29,6 +29,8 @@ export interface Sheet {
   link?: SheetLink;
   /** The paper its PDF is printed on (Load schedule → Export → PDF: my format); A4 landscape when not set. */
   paper?: SheetPaper;
+  /** Frozen header rows / left columns (preserved on .xlsx import and export). */
+  freeze?: { rows?: number; cols?: number };
 }
 export type SheetLinkMode = 'output' | 'linked';
 /** A sheet linked to one panel of the project; docs/sheetLink.ts fills it. Field keys are those of docs/scheduleFields. */
@@ -342,6 +344,27 @@ export function withNextWidth(s: Sheet, a: Area): Sheet {
   const now = widths[colName(a.c0)] ?? DEFAULT_WIDTH;
   const next = WIDTH_STEPS.find((w) => w > now) ?? WIDTH_STEPS[0];
   for (let c = a.c0; c <= a.c1; c++) widths[colName(c)] = next;
+  return { ...s, widths };
+}
+
+/** Auto-fit column widths to the displayed content of every non-empty column (clamped between 64 px and 320 px). */
+export function autoFitWidths(s: Sheet, allSheets?: Sheet[]): Sheet {
+  const vals = sheetValues(s, allSheets);
+  const maxChars = new Map<number, number>();
+  for (const k of Object.keys(s.cells)) {
+    const at = cellAt(k);
+    if (!at) continue;
+    const m = mergeAt(s, at.row, at.col);
+    if (m && m.c1 > m.c0) continue; // skip horizontally merged titles so they don't bloat column A
+    const txt = shown(vals[k], s.styles?.[k]?.fmt);
+    const longest = txt.split('\n').reduce((n, line) => Math.max(n, line.length), 0);
+    maxChars.set(at.col, Math.max(maxChars.get(at.col) ?? 0, longest));
+  }
+  const widths: Record<string, number> = { ...(s.widths ?? {}) };
+  for (const [col, chars] of maxChars) {
+    const px = Math.min(320, Math.max(64, chars * 8 + 20));
+    widths[colName(col)] = px;
+  }
   return { ...s, widths };
 }
 

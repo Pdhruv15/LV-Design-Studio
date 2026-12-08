@@ -7,9 +7,10 @@ import {
 import type { Project } from '../../types';
 import { cellAt, cellName, colName } from '../../calc/sheetFormula';
 import {
-  allBordered, allStyled, area, DEFAULT_WIDTH, deleteCols, deleteRows, edgesOf, fillDownEdits, insertCols, insertRows, mergeArea, mergeAt, newSheet, pasteEdits, rawRows, renameSheetInBook, sheetNameError, sheetValues, shown, shownRows, sumFormula,
+  allBordered, allStyled, area, autoFitWidths, DEFAULT_WIDTH, deleteCols, deleteRows, edgesOf, fillDownEdits, insertCols, insertRows, mergeArea, mergeAt, newSheet, pasteEdits, rawRows, renameSheetInBook, sheetNameError, sheetValues, shown, shownRows, sumFormula,
   unmergeArea, withNextWidth, withStyle, type Area, type Sheet, type SheetAlign, type SheetBook, type SheetNumberFormat, type SheetStyle
 } from '../../model/sheets';
+import { buildUtilityWorkbook } from '../../model/sheetTemplates';
 import { addCircuitRow, discardPending, fillLinked, linkAt, linkFields, linkMode, pendingCount, typeLinked, typeRefusal } from '../../docs/sheetLink';
 import { applyLinked, pendingMarks } from '../../docs/sheetApply';
 import { parseClipboard, toClipboard } from '../grid/excelGrid';
@@ -246,6 +247,12 @@ export default function SheetsPage({ project, onChange, onStatus, onUndo, openSh
 
   // ---- sheets
   const addSheet = () => { const s = newSheet(book.sheets); onChange({ ...project, sheets: { ...book, sheets: [...book.sheets, s] } }, true); setSheetId(s.id); move(1, 1); };
+  const addUtilityWorkbook = () => {
+    const made = buildUtilityWorkbook(project, book.sheets);
+    onChange({ ...project, sheets: { ...book, sheets: [...book.sheets, ...made] } }, true);
+    setSheetId(made[0].id); setEdit(null); move(1, 1);
+    onStatus?.(`Added 3-sheet project workbook: ${made.map((s) => s.name).join(', ')}`);
+  };
   const removeSheet = () => {
     if (book.sheets.length < 2) return;
     const rest = book.sheets.filter((s) => s.id !== sheet.id);
@@ -323,6 +330,7 @@ export default function SheetsPage({ project, onChange, onStatus, onUndo, openSh
             <Group name="Sheets">
               <Big icon={FilePlus2} label="New sheet" onClick={addSheet} />
               <div className="shx-col">
+                <Small icon={LayoutTemplate} label="Project workbook" onClick={addUtilityWorkbook} title="Create linked Project Summary, Board Schedule and Spec Compliance tabs" />
                 <Small icon={Pencil} label="Rename sheet" onClick={() => setRenaming(sheet.name)} />
                 <Small icon={Trash2} label="Delete sheet" onClick={removeSheet} disabled={book.sheets.length < 2} />
               </div>
@@ -396,6 +404,7 @@ export default function SheetsPage({ project, onChange, onStatus, onUndo, openSh
                 <Small icon={BetweenVerticalStart} label="Insert column" onClick={() => save(insertCols(sheet, sel.c0, sel.c1 - sel.c0 + 1))} />
                 <Small icon={Trash2} label="Delete column" onClick={() => { save(deleteCols(sheet, sel.c0, sel.c1 - sel.c0 + 1)); move(act.r, sel.c0); }} />
                 <Small icon={MoveHorizontal} label="Column width" onClick={() => save(withNextWidth(sheet, sel))} />
+                <Small icon={MoveHorizontal} label="Auto-fit widths" onClick={() => save(autoFitWidths(sheet, filledSheets))} />
               </div>
             </Group>
             <Group name="Editing">
