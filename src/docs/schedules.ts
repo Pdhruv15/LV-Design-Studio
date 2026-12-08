@@ -2,9 +2,9 @@ import { cableTypeOf } from '../model/cableTypes';
 import { STATUS_TEXT } from '../calc/statusText';
 import { boardLocation } from '../model/levels';
 import { cableRefOf } from '../model/cableRefs';
-import { evaluateFeeder, faultCurrentKA, impedanceToBoard, cableSizeText } from '../calc/electrical';
+import { evaluateFeeder, faultWithUnits, impedanceToBoard, cableSizeText } from '../calc/electrical';
 import { txKv } from '../calc/hvSupply';
-import { boardVoltageV } from '../calc/boardVoltage';
+
 import { cpcOf } from '../calc/earthing';
 import { boardSummary, boardsInSupplyOrder } from '../calc/summary';
 import { BOARD_KINDS, type Project } from '../types';
@@ -50,7 +50,7 @@ export function equipmentSchedule(project: Project): Schedule {
     if (!b.upstreamId && b.sourceKva) {
       rows.push([
         `TX-${b.id}`, `Transformer for ${b.id}`, 'Distribution transformer', `${b.sourceKva} kVA, ${b.sourceImpedancePct ?? '—'}% Z`,
-        fig.fault(faultCurrentKA(impedanceToBoard(project, b.id), boardVoltageV(project, b.id))), '', '', boardLocation(project, b), '', '', `Utility ${txKv(project, b)} kV`, ''
+        fig.fault(faultWithUnits(project, b.id, impedanceToBoard(project, b.id)).ikKa), '', '', boardLocation(project, b), '', '', `Utility ${txKv(project, b)} kV`, ''
       ]);
     }
     const s = boardSummary(project, b);

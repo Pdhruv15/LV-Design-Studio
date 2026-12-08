@@ -3,7 +3,7 @@ import { sampleProject } from '../data/sampleProject';
 import { startSamples } from '../model/startSamples';
 import type { Board, Feeder, Project } from '../types';
 import { breakerSideRatio } from './boardVoltage';
-import { evaluateFeeder, faultCurrentKA, impedanceToBoard } from './electrical';
+import { evaluateFeeder, faultCurrentKA, faultWithUnits, impedanceToBoard } from './electrical';
 import { failReasons } from './quickFix';
 import { recommend } from './sizing';
 
@@ -53,7 +53,8 @@ describe('breaker before a step-up in-line transformer (415 / 690 V, hand-checke
     const r = evaluateFeeder(p, inc(p));
     const sec = faultCurrentKA(impedanceToBoard(p, 'SUB'), 690);
     expect(r.endFaultKA).toBeCloseTo((sec * 690) / 415, 9);
-    expect(r.breakerFaultKA).toBeCloseTo(faultCurrentKA(impedanceToBoard(p, 'MDB-1'), 415), 9);
+    expect(r.breakerFaultKA).toBeCloseTo(faultWithUnits(p, 'MDB-1', impedanceToBoard(p, 'MDB-1'), 415).ikKa, 9); // the demonstration project's PV circuit adds 0.08 kA: 29.22 → 29.30
+    expect(r.breakerFaultKA - faultCurrentKA(impedanceToBoard(p, 'MDB-1'), 415)).toBeCloseTo(0.083, 3);
   });
   it('sizing picks the breaker from the breaker-side current', () => {
     const rec = recommend(p, inc(p), 'optimise');

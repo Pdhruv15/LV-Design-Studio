@@ -1,4 +1,4 @@
-import { C_MAX, C_MV, DEFAULT_GRID_XR, DEFAULT_TRANSFORMER_XR, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XD_TRANSIENT_DEFAULT_PCT, GENERATOR_XR, MOTOR_LOCKED_ROTOR_MULTIPLE, MOTOR_RX, cableImpedance, generatorKg, generatorMaxZ, generatorMinZ, gridFaultMvaMin, gridImpedance, gridImpedanceMin, transformerZ, type Impedance } from './electrical';
+import { C_MAX, C_MV, DEFAULT_GRID_XR, DEFAULT_TRANSFORMER_XR, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XD_TRANSIENT_DEFAULT_PCT, GENERATOR_XR, MOTOR_LOCKED_ROTOR_MULTIPLE, MOTOR_RX, cableImpedance, generatorKg, generatorMaxZ, generatorMinZ, gridFaultMvaMin, gridImpedance, gridImpedanceMin, inverterZ, transformerZ, type Impedance } from './electrical';
 import { DEFAULT_BASE_MVA, peakFactor, puBase, type PuValue } from './perUnit';
 import type { CableFamily } from './cableFamily';
 import { busductZ } from './busduct';
@@ -25,10 +25,13 @@ export interface ScGenerator { id: string; name: string; busId: string; kva: num
   /** Not running in the minimum case (e.g. a set in parallel with the supply, which may be off): left out of the minimum network. */
   minOff?: boolean }
 export interface ScMotors { id: string; busId: string; kw: number }
+/** A PV / battery / wind inverter: a current source of k · I_rated, carried as the impedance that gives it (electrical.ts inverterZ);
+ * with `xdPct` a machine-coupled turbine on its X″d instead. Left out of the minimum case unless `minOn` (the supply is out: an island). */
+export interface ScInverter { id: string; name: string; busId: string; kva: number; k: number; kv?: number; xdPct?: number; minOn?: boolean }
 export interface ScFaultPoint { id: string; name: string; busId?: string; cableId?: string; distanceM?: number }
 export interface ScSketch {
   id: string; name: string; baseMva?: number;
-  buses: ScBus[]; sources: ScSource[]; transformers: ScTransformer[]; cables: ScCable[]; generators: ScGenerator[]; motors: ScMotors[]; faultPoints: ScFaultPoint[];
+  buses: ScBus[]; sources: ScSource[]; transformers: ScTransformer[]; cables: ScCable[]; generators: ScGenerator[]; motors: ScMotors[]; inverters?: ScInverter[]; faultPoints: ScFaultPoint[];
 }
 
 /** Power factor to turn a motor group's kW into rated kVA (the app's motor rows carry their own; the sketch has kW only). */
@@ -67,6 +70,7 @@ export function busVoltagesKv(sketch: ScSketch): BusVoltages {
     reach(s.busId, s.kv, `source ${s.id}`);
   }
   for (const g of sketch.generators) if (pos(g.kv)) reach(g.busId, g.kv, `generator ${g.name || g.id}`);
+  for (const i of sketch.inverters ?? []) if (pos(i.kv)) reach(i.busId, i.kv, `inverter ${i.name || i.id}`);
   while (queue.length) {
     const id = queue.shift()!, v = kv.get(id)!;
     for (const c of sketch.cables) {
@@ -89,7 +93,7 @@ export function busVoltagesKv(sketch: ScSketch): BusVoltages {
 
 // ---- elements in per unit ----
 
-export interface ScElement { id: string; kind: 'source' | 'transformer' | 'cable' | 'generator' | 'motors'; name: string; data: string; baseKv: number; pu: PuValue }
+export interface ScElement { id: string; kind: 'source' | 'transformer' | 'cable' | 'generator' | 'motors' | 'inverter'; name: string; data: string; baseKv: number; pu: PuValue }
 
 interface Branch { a: number; b: number; z: { r: number; x: number } }
 interface Shunt { node: number; z: { r: number; x: number } }
@@ -157,6 +161,16 @@ function build(sketch: ScSketch, mode: ScMode): Network {
     element({ id: g.id, kind: 'generator', name: g.name || g.id, data: `${n(g.kva)} kVA, ${text}, ${ra ? `ra ${n(ra)} %` : `X/R ${n(xr)}`}`, baseKv: base.kv }, pu);
     shunt(g.busId, pu);
   }
+  for (const i of sketch.inverters ?? []) {
+    if (mode === 'min' && !i.minOn) continue;
+    const base = baseAt(i.busId);
+    if (!base || !pos(i.kva) || !pos(i.k)) { if (bus(i.busId) !== undefined) warnings.push(`Inverter ${i.name || i.id} is incomplete or on a bus without voltage.`); continue; }
+    const v = base.kv * 1000, machine = pos(i.xdPct);
+    const z = machine ? generatorMinZ(i.kva, v, GENERATOR_XR, i.xdPct!) : inverterZ(i.kva, v, i.k, mode === 'min' ? C_MIN_LV : C_MAX);
+    const pu = asPu(z, base.zOhm);
+    element({ id: i.id, kind: 'inverter', name: i.name || i.id, data: `${n(i.kva)} kVA, ${machine ? `X″d ${n(i.xdPct!)} %` : `current source ${n(i.k)} × rated`}`, baseKv: base.kv }, pu);
+    if (machine) shunt(i.busId, pu); // a converter unit is a current source: added after the solve, not part of the network
+  }
   if (mode === 'max') {
     for (const m of sketch.motors) {
       const base = baseAt(m.busId);
@@ -213,8 +227,9 @@ const cInv = (z: { r: number; x: number }): C => { const d = z.r * z.r + z.x * z
 const cMul = (a: C, b: C): C => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]];
 const cDiv = (a: C, b: C): C => { const d = b[0] * b[0] + b[1] * b[1]; return [(a[0] * b[0] + a[1] * b[1]) / d, (a[1] * b[0] - a[0] * b[1]) / d]; };
 
-/** Solve Y·v = e_k by complex Gaussian elimination with partial pivoting; returns v[k], or undefined when singular. */
-function thevenin(Y: C[][], k: number): C | undefined {
+/** Solve Y·v = e_k by complex Gaussian elimination with partial pivoting; returns the whole vector (v[k] is the Thevenin impedance
+ * at k, v[j] the transfer impedance between k and j), or undefined when singular. */
+function theveninVec(Y: C[][], k: number): C[] | undefined {
   const m = Y.length, A = Y.map((row, i) => [...row.map((c) => [c[0], c[1]] as C), (i === k ? [1, 0] : [0, 0]) as C]);
   for (let col = 0; col < m; col++) {
     let p = col, best = Math.hypot(...A[col][col]);
@@ -233,7 +248,7 @@ function thevenin(Y: C[][], k: number): C | undefined {
     for (let j = i + 1; j < m; j++) { const t = cMul(A[i][j], v[j]); s = [s[0] - t[0], s[1] - t[1]]; }
     v[i] = cDiv(s, A[i][i]);
   }
-  return v[k];
+  return v;
 }
 
 export interface ScResult {
@@ -244,7 +259,7 @@ export interface ScResult {
 export interface ScSolution { baseMva: number; faultPoints: ScResult[]; buses: ScResult[]; elements: ScElement[]; warnings: string[] }
 
 /** Thevenin impedance (p.u.) at every node of the network, or undefined for a node no source reaches. */
-function theveninAll(net: Network): (PuValue | undefined)[] {
+function theveninAll(net: Network): { z: (PuValue | undefined)[]; transfer: (k: number, j: number) => number | undefined } {
   const m = net.nodes.length, Y: C[][] = Array.from({ length: m }, () => Array.from({ length: m }, () => [0, 0] as C));
   const add = (i: number, j: number, y: C) => { Y[i][j] = [Y[i][j][0] + y[0], Y[i][j][1] + y[1]]; };
   const live = new Set<number>(), adj: number[][] = Array.from({ length: m }, () => []);
@@ -261,25 +276,56 @@ function theveninAll(net: Network): (PuValue | undefined)[] {
   }
   while (stack.length) for (const j of adj[stack.pop()!]) if (!live.has(j)) { live.add(j); stack.push(j); }
   for (let i = 0; i < m; i++) if (!live.has(i)) add(i, i, [1, 0]); // decoupled from every source: kept regular, never reported
-  return Array.from({ length: m }, (_, k) => {
-    if (!live.has(k)) return undefined;
-    const z = thevenin(Y, k);
-    if (!z || !Number.isFinite(z[0]) || !Number.isFinite(z[1])) return undefined;
-    const zz = Math.hypot(z[0], z[1]);
-    return zz > 0 ? { r: z[0], x: z[1], z: zz } : undefined;
+  const cols = new Map<number, C[] | undefined>();
+  const col = (k: number) => { if (!cols.has(k)) cols.set(k, live.has(k) ? theveninVec(Y, k) : undefined); return cols.get(k); };
+  const z = Array.from({ length: m }, (_, k) => {
+    const v = col(k)?.[k];
+    if (!v || !Number.isFinite(v[0]) || !Number.isFinite(v[1])) return undefined;
+    const zz = Math.hypot(v[0], v[1]);
+    return zz > 0 ? { r: v[0], x: v[1], z: zz } : undefined;
   });
+  return { z, transfer: (k, j) => { const v = col(k)?.[j]; return v ? Math.hypot(v[0], v[1]) : undefined; } };
 }
 
 export function solveSketch(sketch: ScSketch): ScSolution {
   const max = build(sketch, 'max'), min = build(sketch, 'min');
-  const zMax = theveninAll(max), zMin = theveninAll(min);
+  const tMax = theveninAll(max), tMin = theveninAll(min), zMax = tMax.z, zMin = tMin.z;
   const warnings = [...max.warnings];
+  // Converter units (PV, battery, wind without X″d) are current sources of k · I_rated: added to the voltage-source result by
+  // superposition (IEC 60909-0:2016), each times |Z_ij| ÷ |Z_ii| of the network without them. With no voltage source reaching the
+  // fault node (an island on the units alone) every unit connected to it adds in full.
+  const units = (sketch.inverters ?? []).filter((u) => !pos(u.xdPct) && pos(u.kva) && pos(u.k)).map((u) => {
+    const node = max.busNode.get(u.busId), kv = node !== undefined ? max.nodes[node].kv : NaN;
+    return { node, minOn: !!u.minOn, ka: pos(kv) ? (u.k * u.kva) / (SQRT3 * kv * 1000) : NaN };
+  }).filter((u): u is { node: number; minOn: boolean; ka: number } => u.node !== undefined && Number.isFinite(u.ka));
+  const comp = (() => { // connected components of the network (by its branches)
+    const id = max.nodes.map((_, i) => i), find = (i: number): number => (id[i] === i ? i : (id[i] = find(id[i])));
+    for (const br of max.branches) id[find(br.a)] = find(br.b);
+    return (i: number) => find(i);
+  })();
+  const add = (net: typeof tMax, z: (PuValue | undefined)[], k: number, minCase: boolean): number => {
+    let sum = 0;
+    for (const u of units) {
+      if (minCase && !u.minOn) continue;
+      const zk = z[k], t = net.transfer(k, u.node);
+      if (zk && t !== undefined) sum += u.ka * Math.min(1, t / zk.z);
+    }
+    return sum;
+  };
   const result = (nodeIdx: number, id: string, name: string, place: string): ScResult | undefined => {
     const kv = max.nodes[nodeIdx].kv, zx = zMax[nodeIdx], zn = zMin[nodeIdx];
-    if (!zx || !zn || !(kv > 0)) { warnings.push(`${name}: no result, no source reaches it.`); return undefined; }
+    if (!(kv > 0)) { warnings.push(`${name}: no result, no source reaches it.`); return undefined; }
     const ibase = max.baseMva / (SQRT3 * kv), cMax = isLv(kv) ? C_MAX : C_MV, cMin = isLv(kv) ? C_MIN_LV : C_MIN_MV;
-    const ik = (cMax * ibase) / zx.z, kappa = peakFactor(zx.r, zx.x);
-    return { id, name, place, kv, zPu: zx.z, rPu: zx.r, xPu: zx.x, xr: zx.r > 0 ? zx.x / zx.r : Infinity, ikMaxKa: ik, ipKa: kappa * Math.SQRT2 * ik, ikMinKa: (cMin * ibase) / zn.z };
+    if (!zx || !zn) {
+      const alive = units.filter((u) => comp(u.node) === comp(nodeIdx));
+      if (!zx && !zn && alive.length) { // an island: the units alone
+        const sum = alive.reduce((a, u) => a + u.ka, 0), sumMin = alive.filter((u) => u.minOn).reduce((a, u) => a + u.ka, 0);
+        return { id, name, place, kv, zPu: NaN, rPu: NaN, xPu: NaN, xr: NaN, ikMaxKa: sum, ipKa: Math.SQRT2 * sum, ikMinKa: sumMin > 0 ? sumMin : NaN };
+      }
+      warnings.push(`${name}: no result, no source reaches it.`); return undefined;
+    }
+    const ikV = (cMax * ibase) / zx.z, kappa = peakFactor(zx.r, zx.x), sum = add(tMax, zMax, nodeIdx, false), sumMin = add(tMin, zMin, nodeIdx, true);
+    return { id, name, place, kv, zPu: zx.z, rPu: zx.r, xPu: zx.x, xr: zx.r > 0 ? zx.x / zx.r : Infinity, ikMaxKa: ikV + sum, ipKa: kappa * Math.SQRT2 * ikV + Math.SQRT2 * sum, ikMinKa: (cMin * ibase) / zn.z + sumMin };
   };
   const buses: ScResult[] = [];
   for (const b of sketch.buses) { const r = result(max.busNode.get(b.id)!, b.id, b.name || b.id, `Bus ${b.name || b.id}`); if (r) buses.push(r); }

@@ -1,4 +1,4 @@
-import { faultCurrentKA, impedanceToBoard, sourceAssumed, supplySourceLevel, upstreamVoltageDropPct, type Status } from './electrical';
+import { faultWithUnits, impedanceToBoard, sourceAssumed, supplySourceLevel, upstreamVoltageDropPct, type Status } from './electrical';
 import { boardVoltageV } from './boardVoltage';
 import { lvSupplied, settingsOf, type Board, type Feeder, type LoadType, type Project } from '../types';
 import { switchedOnBoard } from './capSwitching';
@@ -137,7 +137,7 @@ export function boardSummary(project: Project, board: Board): BoardSummary {
     loadingStatus: loadingPct === undefined ? undefined : loadingStatus(loadingPct),
     voltagePct,
     voltageV: (boardV * voltagePct) / 100,
-    faultKA: faultCurrentKA(impedanceToBoard(project, board.id), boardV),
+    faultKA: faultWithUnits(project, board.id, impedanceToBoard(project, board.id), boardV).ikKa,
     ...(sourceAssumed(project, board.id) && { faultAssumed: true }),
     ...(allowedA !== undefined && { allowedA, allowedLoadingPct: (currentA / allowedA) * 100 }),
     outgoing: feedersOn(project, board.id).length,

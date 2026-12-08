@@ -57,9 +57,9 @@ describe('study projects', () => {
     expect(VD_TABS).toEqual(['home', 'sld', 'reports']);
   });
 
-  it('the strip of a voltage drop study: transformer, boards, cable, load point, PV', () => {
+  it('the strip of a voltage drop study: transformer, boards, cable, load point, PV, battery', () => {
     const keys = PALETTE.flatMap((g) => g.entries).filter((e) => vdStripItem(e.item)).map((e) => itemKey(e.item));
-    expect(keys.sort()).toEqual(['board:DB', 'board:MDB', 'board:SMDB', 'cable', 'load:loadPoint', 'load:pv', 'transformer']);
+    expect(keys.sort()).toEqual(['board:DB', 'board:MDB', 'board:SMDB', 'cable', 'load:battery', 'load:loadPoint', 'load:pv', 'transformer']);
   });
 
   it('the load point is an ordinary load circuit preset: 10 kW, pf 0.9', () => {

@@ -1,5 +1,5 @@
 import { busductZ } from './busduct';
-import { C_MAX, C_MV, DEFAULT_GRID_XR, cableImpedance, faultBranches, gridFaultMva, gridSourceOf, impedanceToBoard, parallelZ, runsOf, transformerZ } from './electrical';
+import { C_MAX, C_MV, DEFAULT_GRID_XR, cableImpedance, faultBranches, gridFaultMva, gridSourceOf, impedanceToBoard, inIsland, inverterOnlyIsland, inverterShares, parallelZ, runsOf, transformerZ } from './electrical';
 import { boardVoltageV } from './boardVoltage';
 import { rmuRecord, rmuSource } from './hvSupply';
 import { txTag } from '../model/transformers';
@@ -40,6 +40,8 @@ export interface FaultPointResult {
   /** What feeds the fault: each branch (the supply, a generator, the motors, the sources below) and its share of Ik″, kA.
    * Undefined for the sketch solver's results. */
   fedBy?: { label: string; ka: number }[];
+  /** An island fed by inverters alone (the supply is out in this running case): the fault current is about k × I_rated and may be too small for the protective devices. */
+  inverterOnly?: boolean;
 }
 
 /** The next free mark number: F1, F2… (the lowest not in use). */
@@ -106,13 +108,18 @@ export function faultPointResult(project: Project, point: FaultPoint): FaultPoin
     z = { r: z.r + zc.r * loop, x: z.x + zc.x * loop };
   }
   const base = lvBaseAt(project, board.id), pu = toPu(z, base);
-  const ikKa = pu.z > 0 ? (C_MAX * base.ika) / pu.z : NaN;
+  // The voltage sources (supply, sets, motors) as before; the PV / battery / wind converter units are current sources added on top
+  // (IEC 60909-0:2016): Ik″ + Σ share, ip + √2 · Σ share (no peak factor on a current source).
+  const shares = inverterShares(project, board, z), sumKa = shares.reduce((s, x) => s + x.ka, 0);
+  const ikV = pu.z > 0 ? (C_MAX * base.ika) / pu.z : NaN;
+  const ikKa = ikV + sumKa;
   const kappa = peakFactor(pu.r, pu.x);
   // No TN-S earth loop on a board above 1 kV (an MV bus).
   const earthA = boardVoltageV(project, board.id) > 1000 ? undefined : earthFaultAtA(project, board.id, f, fraction);
   const minPath = minImpedanceToBoard(project, board.id);
   let ikMinKa: number | undefined;
-  if (!minPath.missing) {
+  if (inIsland(project, board)) ikMinKa = inverterShares(project, board, z).reduce((s, x) => s + x.ka, 0) || undefined; // an island: the inverters alone, k · I_rated
+  else if (!minPath.missing) {
     const zc = f ? minCableImpedance(project, f) : { r: 0, x: 0 }, loop = f ? (f.cores >= 3 ? 1 : 2) * fraction : 0;
     ikMinKa = minFaultKa({ r: minPath.z.r + zc.r * loop, x: minPath.z.x + zc.x * loop }, boardVoltageV(project, board.id));
   }
@@ -120,14 +127,15 @@ export function faultPointResult(project: Project, point: FaultPoint): FaultPoin
   const icus = (f ? [f] : feedersOn(project, board.id)).map((x) => x.breakerIcuKa).filter((v) => v > 0);
   const icuKa = icus.length ? Math.min(...icus) : undefined;
   const zUp = impedanceToBoard(project, board.id);
-  const fedBy = faultBranches(project, board.id).map((x) => ({ label: x.label, ka: (ikKa * Math.hypot(zUp.r, zUp.x)) / Math.hypot(x.z.r, x.z.x) }));
-  const atBreakerKa = (C_MAX * base.ika) / toPu(impedanceToBoard(project, board.id), base).z;
+  const fedBy = [...faultBranches(project, board.id).map((x) => ({ label: x.label, ka: (ikV * Math.hypot(zUp.r, zUp.x)) / Math.hypot(x.z.r, x.z.x) })), ...shares];
+  const atBreakerKa = (C_MAX * base.ika) / toPu(impedanceToBoard(project, board.id), base).z + inverterShares(project, board, impedanceToBoard(project, board.id)).reduce((s, x) => s + x.ka, 0);
   return {
-    point, place, kv: base.kv, pu, xr: pu.r > 0 ? pu.x / pu.r : Infinity, ikKa, kappa, ipKa: kappa * Math.SQRT2 * ikKa,
+    point, place, kv: base.kv, pu, xr: pu.r > 0 ? pu.x / pu.r : Infinity, ikKa, kappa, ipKa: kappa * Math.SQRT2 * ikV + Math.SQRT2 * sumKa,
     ...(ikMinKa !== undefined && Number.isFinite(ikMinKa) ? { ikMinKa } : {}),
     ...(earthA !== undefined ? { earthKa: earthA / 1000 } : {}),
     ...(icuKa !== undefined ? { icuKa, icuOk: icuKa >= atBreakerKa } : {}),
-    fedBy
+    fedBy,
+    ...(inverterOnlyIsland(project, board) ? { inverterOnly: true } : {})
   };
 }
 

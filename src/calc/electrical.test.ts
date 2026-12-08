@@ -458,9 +458,9 @@ describe('a source with its rating typed (first board on an LV supply, no fault 
   });
   it('the sample project: key figures pinned (fault level at three boards, drop and Zs of two circuits)', () => {
     const run = runCalculations(sampleProject), res = (id: string) => run.results.find((r) => r.feeder.id === id)!, earth = (id: string) => run.earthing.find((r) => r.feeder.id === id)!;
-    expect(res('INC-GF').breakerFaultKA).toBeCloseTo(29.22, 2); // MDB-1
-    expect(res('GF-LTG').breakerFaultKA).toBeCloseTo(23.98, 2); // SMDB-GF
-    expect(res('FF-LTG').breakerFaultKA).toBeCloseTo(14.3, 2); // SMDB-FF
+    expect(res('INC-GF').breakerFaultKA).toBeCloseTo(29.3, 2); // MDB-1: 29.22 kA from the transformer plus 0.08 kA from the PV circuit (a current source)
+    expect(res('GF-LTG').breakerFaultKA).toBeCloseTo(24.05, 2); // SMDB-GF (23.98 before the PV circuit counted)
+    expect(res('FF-LTG').breakerFaultKA).toBeCloseTo(14.34, 2); // SMDB-FF (14.30 before the PV circuit counted)
     expect(res('GF-SKT').vdTotalPct).toBeCloseTo(2.33, 2);
     expect(earth('GF-SKT').zsOhm).toBeCloseTo(0.3958, 4);
     expect(res('FF-LTG').vdTotalPct).toBeCloseTo(2.57, 2);

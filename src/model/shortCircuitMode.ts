@@ -1,6 +1,6 @@
 import type { Project } from '../types';
 import { isMotor } from '../calc/motor';
-import { motorsRun } from '../calc/electrical';
+import { feedsFault, motorsRun } from '../calc/electrical';
 import { isScheduleCircuit } from '../calc/loadSchedule';
 import { worstFinalCircuits, type VdFigures } from '../calc/voltageDrop';
 import type { MainView } from '../views';
@@ -32,7 +32,7 @@ export const studyTabs = (purpose: Project['purpose']): string[] => (purpose ===
 
 /** Equipment strip items of a short circuit study: transformer, in-line transformer, generator, board, cable and motor (the
  * Source is placed by the start and the MV supply; the fault point has its own ribbon tool). */
-const SC_STRIP_KEYS = ['transformer', 'inlineTx', 'generator', 'board:MDB', 'board:SMDB', 'cable', 'load:motor'];
+const SC_STRIP_KEYS = ['transformer', 'inlineTx', 'generator', 'board:MDB', 'board:SMDB', 'cable', 'load:motor', 'load:pv', 'load:battery'];
 export const scStripItem = (i: PaletteItem): boolean => SC_STRIP_KEYS.includes(itemKey(i));
 /** Equipment strip items of a voltage drop study: transformer, boards, cable, load point, PV and battery. */
 const VD_STRIP_KEYS = ['transformer', 'board:MDB', 'board:SMDB', 'board:DB', 'cable', 'load:loadPoint', 'load:pv', 'load:battery'];
@@ -55,10 +55,10 @@ export function turnIntoFull(p: Project): Project {
 }
 
 /** The project as the Short circuit tab draws it: boards, sources and cables between boards, running motors (when motor
- * contribution is on) and circuits that carry a fault mark; no spare or space ways. Nothing is changed in `p`. */
+ * contribution is on), PV / battery / wind circuits (they feed a fault) and circuits that carry a fault mark; no spare or space ways. Nothing is changed in `p`. */
 export function shortCircuitDrawing(p: Project): Project {
   const marked = new Set((p.faultPoints ?? []).map((x) => x.feederId));
-  const feeders = p.feeders.filter((f) => !!f.feedsBoardId || marked.has(f.id) || (motorsRun(p) && isMotor(f)));
+  const feeders = p.feeders.filter((f) => !!f.feedsBoardId || marked.has(f.id) || (motorsRun(p) && isMotor(f)) || feedsFault(f));
   const hasSpare = p.boards.some((b) => b.spareWays !== undefined);
   if (feeders.length === p.feeders.length && !hasSpare) return p;
   const boards = hasSpare ? p.boards.map((b) => { const { spareWays: _s, ...rest } = b; return b.spareWays === undefined ? b : rest; }) : p.boards;

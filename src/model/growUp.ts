@@ -1,4 +1,4 @@
-import { cableSizeText, faultCurrentKA, impedanceToBoard, selectCable, sourceAssumed, sourceKindTakes, supplySourceLevel, takesSourceRating } from '../calc/electrical';
+import { cableSizeText, faultWithUnits, impedanceToBoard, selectCable, sourceAssumed, sourceKindTakes, supplySourceLevel, takesSourceRating } from '../calc/electrical';
 import { icuSteps } from '../calc/sizing';
 import { supplyMode } from '../diagram/supplyPoint';
 import { supplyIncomerFeeder, type Board, type BoardKind, type Feeder, type Project } from '../types';
@@ -235,7 +235,7 @@ export function connectPlan(project: Project, boardId: string, parentId: string)
 /** The fault level (kA) at a board's busbar when it is known (not the placeholder source), else undefined. */
 function faultAt(project: Project, id: string): number | undefined {
   if (sourceAssumed(project, id)) return undefined;
-  const ka = faultCurrentKA(impedanceToBoard(project, id), project.voltageV);
+  const ka = faultWithUnits(project, id, impedanceToBoard(project, id), project.voltageV).ikKa;
   return Number.isFinite(ka) && ka > 0 ? ka : undefined;
 }
 

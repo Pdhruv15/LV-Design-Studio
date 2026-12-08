@@ -22,6 +22,7 @@ export interface LoadPreset {
   powerFactor: number;
   demandFactor: number;
   generation?: boolean;
+  genKind?: 'pv' | 'battery' | 'wind';
 }
 
 export const LOAD_PRESETS: LoadPreset[] = [
@@ -31,6 +32,7 @@ export const LOAD_PRESETS: LoadPreset[] = [
   { id: 'fire-pump', label: 'Fire pump', name: 'Fire pump', loadType: 'fire-pump', loadKw: 45, powerFactor: 0.86, demandFactor: 1 },
   { id: 'ev', label: 'EV charger', name: 'EV charger', loadType: 'ev', loadKw: 22, powerFactor: 0.98, demandFactor: 1 },
   { id: 'pv', label: 'Solar PV', name: 'Solar PV inverter', loadType: 'pv', loadKw: 50, powerFactor: 1, demandFactor: 1, generation: true },
+  { id: 'battery', label: 'Battery (BESS)', name: 'Battery inverter', loadType: 'pv', loadKw: 50, powerFactor: 1, demandFactor: 1, generation: true, genKind: 'battery' },
   { id: 'lighting', label: 'Lighting', name: 'Lighting', loadType: 'lighting', loadKw: 10, powerFactor: 0.9, demandFactor: 0.9 },
   { id: 'it', label: 'IT / data', name: 'IT room', loadType: 'it', loadKw: 10, powerFactor: 0.95, demandFactor: 1 },
   { id: 'general', label: 'General load', name: 'Load', loadType: 'general', loadKw: 10, powerFactor: 0.9, demandFactor: 1 },
@@ -435,7 +437,7 @@ export function applyDrop(project: Project, item: PaletteItem, target: DropTarge
       id, boardId: target.boardId, name: `${preset.name} ${n}`,
       loadKw: preset.loadKw, demandFactor: preset.demandFactor, powerFactor: preset.powerFactor,
       lengthM: 30, cableCsaMm2: 4, cores: 4, breakerRatingA: 16, breakerIcuKa: 25,
-      loadType: preset.loadType, ...(preset.generation ? { generation: true } : {})
+      loadType: preset.loadType, ...(preset.generation ? { generation: true, ...(preset.genKind ? { genKind: preset.genKind } : {}) } : {})
     });
     return {
       project: { ...project, feeders: [...project.feeders, f] },

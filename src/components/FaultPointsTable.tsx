@@ -84,13 +84,15 @@ export function FaultPointsTable({ project, selectedId, onSelect, onChange }: { 
           {!rows.length && <tr><td colSpan={HEADERS.length} className="m">No fault points yet: use the Fault point tool on the SLD tab.</td></tr>}
           {rows.map((r) => {
             const c = faultRowCells(r, figs[r.point.id]);
-            return (
+            const island = figs[r.point.id]?.inverterOnlyCase;
+            return [
               <tr key={r.point.id} className={selectedId === r.point.id ? 'sel' : ''} onClick={() => onSelect(r.point.id)}>
                 <td>{c[0]}</td>
                 <td>{c[1]}</td>
                 {r.problem ? <td className="st warn" colSpan={HEADERS.length - 2}>{c[2]}</td> : c.slice(2).map((v, i) => cell(r, i + 2, v))}
-              </tr>
-            );
+              </tr>,
+              island && <tr key={`${r.point.id}-island`} onClick={() => onSelect(r.point.id)}><td colSpan={HEADERS.length} className="m" title={`Case: ${island}`}>Inverter-only island: about k × Ir; protective devices may not disconnect in time. Use an electronic trip, an RCD, or a grid-forming battery with enough surge.</td></tr>
+            ];
           })}
         </tbody>
       </table>

@@ -22,7 +22,7 @@ import { Modal } from './ui';
 import { txt } from '../util/format';
 import { boardVoltageV, newInlineTx } from '../calc/scFromSld';
 import { feederVoltageV } from '../calc/boardVoltage';
-import { DEFAULT_TRANSFORMER_XR } from '../calc/electrical';
+import { DEFAULT_TRANSFORMER_XR, INVERTER_FAULT_MULTIPLE } from '../calc/electrical';
 import { TAP_STEPS_PCT, VECTOR_GROUPS } from '../calc/transformerVoltage';
 
 type FeederTab = 'general' | 'cable' | 'protection' | 'metering';
@@ -77,6 +77,7 @@ export default function FeederForm({
     }));
     setSuggestion(`Filled from library: ${item.name} — ${item.watts} W${item.pf ? `, PF ${item.pf}` : ''}${item.phases ? `, ${item.phases}-phase` : ''}. Check the cable and breaker with "Suggest cable size".`);
   }
+  const numOrU = (v: string) => (v.trim() === '' || Number.isNaN(+v) ? undefined : +v);
   const isNew = !initial;
   const sc = project.purpose === 'shortCircuit'; // a short circuit study: only the cable and, for a motor, its kW and starter
   const vd = project.purpose === 'voltageDrop'; // a voltage drop study: the load, power factor and cable; no breaker
@@ -186,6 +187,25 @@ export default function FeederForm({
           </label>
         )}
       </div>
+      {f.generation && (
+        <div className="grid2">
+          <label>Kind
+            <select aria-label="Kind" value={f.genKind ?? 'pv'} onChange={(e) => set('genKind', e.target.value === 'pv' ? undefined : (e.target.value as Feeder['genKind']))}>
+              <option value="pv">Solar PV</option>
+              <option value="battery">Battery (BESS)</option>
+              <option value="wind">Wind turbine</option>
+            </select>
+          </label>
+          <label>Inverter rating (kVA)<input type="number" aria-label="Inverter rating (kVA)" step="1" min="0" placeholder="load kW ÷ PF" value={f.inverterKva ?? ''} onChange={(e) => set('inverterKva', numOrU(e.target.value))} /></label>
+          <label title="Allowed 1.0 to 1.5 (IEC 60909-0 converter unit)">Fault current (× rated)<input type="number" aria-label="Fault current (× rated)" step="0.1" min="1" max="1.5" placeholder={String(INVERTER_FAULT_MULTIPLE)} value={f.faultMultiple ?? ''} onChange={(e) => set('faultMultiple', numOrU(e.target.value))} /></label>
+          {f.genKind === 'battery' && <>
+            <label>Surge (× rated)<input type="number" aria-label="Surge (× rated)" step="0.1" min="0" placeholder="as fault current" value={f.surgeMultiple ?? ''} onChange={(e) => set('surgeMultiple', numOrU(e.target.value))} /></label>
+            <label>Surge time (s)<input type="number" aria-label="Surge time (s)" step="0.1" min="0" value={f.surgeS ?? ''} onChange={(e) => set('surgeS', numOrU(e.target.value))} /></label>
+            <label className="row"><input type="checkbox" checked={!!f.gridForming} onChange={(e) => set('gridForming', e.target.checked || undefined)} /> Grid-forming</label>
+          </>}
+          {f.genKind === 'wind' && <label>X″d (%)<input type="number" aria-label="X″d (%)" step="0.5" min="0" placeholder="full converter" value={f.xdPct ?? ''} onChange={(e) => set('xdPct', numOrU(e.target.value))} /></label>}
+        </div>
+      )}
         {!study && <>
       <label className="row"><input type="checkbox" checked={!!f.generation} onChange={(e) => set('generation', e.target.checked)} /> Generation source (PV / generator)</label>
       <label className="row" title="Already installed: its breaker and cable are checked against the new load, drawn dashed and tagged EXISTING, and left out of the BOQ"><input type="checkbox" checked={!!f.existing} onChange={(e) => set('existing', e.target.checked || undefined)} /> Existing (already installed)</label>

@@ -1,4 +1,4 @@
-import { C_MAX, impedanceToBoard, motorsRun } from './electrical';
+import { C_MAX, feedsFault, impedanceToBoard, motorsRun } from './electrical';
 import { boardVoltageV } from './boardVoltage';
 import { faultPointResult } from './faultPoints';
 import { transformerOutage } from './scenario';
@@ -8,11 +8,13 @@ import type { Board, Project, RunningCase } from '../types';
 // Running cases of a short circuit study: each case ticks which sources run. The fault table takes Ik″ max from the
 // strongest case and Ik min from the weakest, each with the name of the case that gave it.
 
-export interface RunningSource { key: string; label: string; kind: 'supply' | 'generator' | 'motors' }
+export interface RunningSource { key: string; label: string; kind: 'supply' | 'generator' | 'motors' | 'inverters' }
 
 export const MOTORS_KEY = 'motors';
 export const supplyKey = (boardId: string): string => `${boardId}:supply`;
 export const genKey = (boardId: string): string => `${boardId}:gen`;
+export const invKey = (boardId: string): string => `${boardId}:inv`;
+const hasInverters = (p: Project, b: Board): boolean => p.feeders.some((f) => f.boardId === b.id && feedsFault(f));
 const hasSet = (b: Board): boolean => !!b.standby && b.standby.kva > 0;
 
 /** What can run: the supply of each first board, each generator set (a standby set at a board) and the motors (when they count). */
@@ -20,6 +22,7 @@ export function runningSources(p: Project): RunningSource[] {
   const out: RunningSource[] = [];
   for (const b of p.boards) if (!b.upstreamId) out.push({ key: supplyKey(b.id), label: `Supply at ${b.id}`, kind: 'supply' });
   for (const b of p.boards) if (hasSet(b)) out.push({ key: genKey(b.id), label: `Generator at ${b.id}${b.standby!.parallel ? ', in parallel' : ''}`, kind: 'generator' });
+  for (const b of p.boards) if (hasInverters(p, b)) out.push({ key: invKey(b.id), label: `PV / battery on ${b.id}`, kind: 'inverters' });
   if (motorsRun(p) && p.feeders.some(isMotor)) out.push({ key: MOTORS_KEY, label: 'Motors', kind: 'motors' });
   return out;
 }
@@ -41,6 +44,15 @@ function islandOf(q: Project, boardId: string): Project {
   };
 }
 
+/** A closed or open bus coupler joins this first board to another transformer-fed board (an outage closes it: the grid still feeds it). */
+const hasTie = (q: Project, boardId: string): boolean => (q.ties ?? []).some((t) => (t.a === boardId || t.b === boardId) && q.boards.some((x) => x.id === (t.a === boardId ? t.b : t.a) && !x.upstreamId && !!x.sourceKva));
+/** Whether a ticked inverter circuit sits on the first board or any board below it. */
+function invertersRun(p: Project, rootId: string, on: Set<string>): boolean {
+  const tree = new Set([rootId]);
+  for (let added = true; added; ) { added = false; for (const b of p.boards) if (b.upstreamId && tree.has(b.upstreamId) && !tree.has(b.id)) { tree.add(b.id); added = true; } }
+  return p.boards.some((b) => tree.has(b.id) && hasInverters(p, b) && on.has(invKey(b.id)));
+}
+
 /** The project as it runs in one case: sources not ticked are off. A generator not ticked is not in parallel, the motors
  * off add no fault current, a first board whose supply is not ticked is out (its bus coupler closes as in a transformer
  * outage) or, with its generator ticked, runs on the generator alone. */
@@ -51,9 +63,13 @@ export function projectForCase(p: Project, c: RunningCase): Project {
   if (q.boards.some((b) => b.standby?.parallel && !on.has(genKey(b.id)))) {
     q = { ...q, boards: q.boards.map((b) => (b.standby?.parallel && !on.has(genKey(b.id)) ? { ...b, standby: { ...b.standby, parallel: false } } : b)) };
   }
+  const off = p.boards.filter((b) => hasInverters(p, b) && !on.has(invKey(b.id))).map((b) => b.id);
+  if (off.length) q = { ...q, invertersOff: off };
   for (const b of p.boards) {
     if (b.upstreamId || on.has(supplyKey(b.id))) continue;
-    q = hasSet(b) && on.has(genKey(b.id)) ? islandOf(q, b.id) : transformerOutage(q, b.id).project;
+    if (hasSet(b) && on.has(genKey(b.id))) q = islandOf(q, b.id);
+    else if (!hasTie(q, b.id) && invertersRun(p, b.id, on)) q = { ...q, boards: q.boards.map((x) => (x.id === b.id ? { ...x, supplyOff: true } : x)) };
+    else q = transformerOutage(q, b.id).project;
   }
   return q;
 }
@@ -85,6 +101,8 @@ export interface CaseFigures {
   ikMinKa?: number; minCase?: string;
   /** Lowest breaking capacity of the point against the strongest case; false when any case is above it. */
   icuOk?: boolean;
+  /** The name of a case in which the point is in an island fed by inverters alone (about k × I_rated, protective devices may not disconnect in time). */
+  inverterOnlyCase?: string;
 }
 
 /** Ik″ max and Ik min of each fault point over the running cases, by point id. A point with no result in any case is absent. */
@@ -98,6 +116,7 @@ export function faultByCase(p: Project): Record<string, CaseFigures> {
       if (r.problem || !Number.isFinite(r.ikKa)) continue;
       fig ??= { ikMaxKa: r.ikKa, maxCase: c.name, icuOk: r.icuOk };
       if (r.ikKa > fig.ikMaxKa) { fig.ikMaxKa = r.ikKa; fig.maxCase = c.name; }
+      if (r.inverterOnly && !fig.inverterOnlyCase) fig.inverterOnlyCase = c.name;
       if (r.icuOk === false || fig.icuOk === undefined) fig.icuOk = r.icuOk === false ? false : fig.icuOk ?? r.icuOk;
       const min = r.ikMinKa;
       if (min !== undefined && Number.isFinite(min)) {

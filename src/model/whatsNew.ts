@@ -25,6 +25,12 @@ export const RELEASES: Release[] = [
     ]
   },
   {
+    version: '2.438', date: '2026-12-08',
+    items: [
+      { title: 'Short circuit: PV, battery and wind add fault current', text: 'A generation circuit (Solar PV, Battery, or a wind turbine) now feeds a fault on its board as an inverter: about 1.2 times its rated current, behind its own cable. Set the kind, the inverter kVA and the fault multiple on the circuit. Each board with such circuits gets a running case tick, and the Fed by column lists them. With the supply off, an island on inverters alone is flagged under the fault table.' }
+    ]
+  },
+  {
     version: '2.437', date: '2026-12-08',
     items: [
       { title: 'Short circuit: running cases', text: 'The fault points table now takes Ik″ max from the strongest running case and Ik min from the weakest, each with the case name. A row of chips above the table lists the cases (All sources and Weakest supply alone to start with); click one to tick which supplies, generators and motors run, or use + Add case, for example Generator only (island).' }
