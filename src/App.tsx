@@ -109,7 +109,7 @@ import { generatorScenario, transformerOutage, type SupplyMode } from './calc/sc
 import { removeTie, TIE_OPERATION, tieRatings, updateTie } from './model/sldEdit';
 import type { ColorBy } from './diagram/heatmap';
 import { buildQuickStudy, type QuickStudySpec } from './model/quickStudy';
-import { isShortCircuit, SC_FALLBACK_VIEW, SC_TABS, scViewOk } from './model/shortCircuitMode';
+import { isShortCircuit, shortCircuitDrawing, SC_FALLBACK_VIEW, SC_TABS, scViewOk } from './model/shortCircuitMode';
 import { setLevelVoltage } from './calc/scFromSld';
 import { applyStartLevel, DEFAULT_START, startOpensMv, type StartChoice } from './model/startLevel';
 import { applyMove, armHint, boardTakes, dropMany, libraryEntries, stayOnBoard, type DropResult, type DropTarget, type MoveItem, type PaletteItem } from './model/sldEdit';
@@ -197,7 +197,7 @@ import { openDetachedWindow } from './components/detached/detachedDoc';
 import { overElement, placeAt, type ScreenPoint } from './components/detached/tabDrag';
 import { windowRefusedMessage } from './components/detached/windowPlace';
 import SldTabs, { SLD_TAB_LABEL } from './components/sld/SldTabs';
-type DiagramMode = 'system' | 'board' | 'earthing' | 'riser';
+type DiagramMode = 'system' | 'board' | 'earthing' | 'riser' | 'shortCircuit';
 
 /** Fixed, read-only start position used only by the offline manual capture command. */
 const MANUAL_CAPTURE = (() => {
@@ -617,6 +617,7 @@ export default function App() {
     setDiagramModeState(o.mode);
     setStatus(`${SLD_TAB_LABEL[o.mode]} is back in the main window`);
   }
+  useEffect(() => { if (isShortCircuit(project)) setDiagramModeState('shortCircuit'); }, [project.id]); // eslint-disable-line react-hooks/exhaustive-deps -- a short circuit project opens on its tab, once
   useEffect(() => { closeSldWin(); }, [project.id]); // eslint-disable-line react-hooks/exhaustive-deps -- another project opens
   useEffect(() => { if (view === 'projects') closeSldWin(); }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
   const [sheetsMenu, setSheetsMenu] = useState(false); // the Sheets menu after the diagram tabs (⌘5)
@@ -664,6 +665,7 @@ export default function App() {
   const sldPartKey = useMemo(() => partKey(shownPart(project, sldShow.part, sldShow.sel, selBoard)), [project, sldShow, selBoard]);
   const sldPart = useMemo(() => parsePart(sldPartKey) ?? WHOLE_NETWORK, [sldPartKey]);
   const sldDrawn = useMemo(() => partProject(project, sldPart), [project, sldPart]);
+  const scDrawn = useMemo(() => shortCircuitDrawing(sldDrawn), [sldDrawn]);
   const pickPart = useCallback((p: SldPart) => setSldShow({ part: p, sel: selBoard }), [selBoard]);
   /** Show a part on the system diagram (Show list, right-click, panel tree). */
   const showPartKey = (key: string) => { const p = parsePart(key); if (p) { setView('design'); setDiagramMode('system'); pickPart(p); } };
@@ -1352,6 +1354,7 @@ export default function App() {
     cmd('Cable trays in Design CAD…', () => cadTool('tray'), undefined, 'Floor plan DWG DXF cable tray route length fittings');
     cmd('Rooms and areas from Design CAD…', () => cadTool('room'), undefined, 'Floor plan DWG DXF architect layers room area m2 building measure');
     cmd('System diagram', () => { design(); setDiagramMode('system'); }, `${mod}1`, 'SLD');
+    cmd('Short circuit diagram', () => { design(); setDiagramMode('shortCircuit'); }, `${mod}6`, 'SLD fault levels cables busbars');
     cmd('Riser diagram', () => { design(); setDiagramMode('riser'); }, `${mod}4`, 'riser schematic building levels');
     if (board) cmd(`Board diagram — ${board.id}`, () => { design(); setDiagramMode('board'); }, `${mod}2`);
     cmd('Project settings…', () => setShowSettings(true));
@@ -1557,9 +1560,9 @@ export default function App() {
         setHelpOpen((o) => !o);
         return;
       }
-      if (mod && !e.shiftKey && !e.altKey && (e.key === '1' || e.key === '2' || e.key === '3' || e.key === '4') && here === 'design' && !inSldWin) { // a tab's own window shows one tab
+      if (mod && !e.shiftKey && !e.altKey && (e.key === '1' || e.key === '2' || e.key === '3' || e.key === '4' || e.key === '6') && here === 'design' && !inSldWin) { // a tab's own window shows one tab
         e.preventDefault();
-        setDiagramMode(e.key === '1' ? 'system' : e.key === '2' ? 'board' : e.key === '3' ? 'earthing' : 'riser');
+        setDiagramMode(e.key === '1' ? 'system' : e.key === '2' ? 'board' : e.key === '3' ? 'earthing' : e.key === '4' ? 'riser' : 'shortCircuit');
         return;
       }
       if (mod && !e.shiftKey && !e.altKey && e.key === '5' && here === 'design' && !inSldWin) {
@@ -1807,11 +1810,11 @@ export default function App() {
     </div>
   );
   // The equipment library is the Equipment tab of the right-hand panel; the SLD in its own window, or with that panel hidden, keeps the strip.
-  const libInPanel = (mode: DiagramMode) => mode === 'system' || mode === 'board';
+  const libInPanel = (mode: DiagramMode) => mode === 'system' || mode === 'board' || mode === 'shortCircuit';
   const showLib = inspTab === 'equipment' && libInPanel(diagramMode);
   const sldBody = (mode: DiagramMode, board: Board, inWindow = false) => (
-    mode === 'system' || mode === 'board' ? (
-      <div className={`sld-edit${mode === 'system' && sldFull ? ' full' : ''}${mode === 'board' ? ' board-edit' : ''}`}>
+    mode === 'system' || mode === 'board' || mode === 'shortCircuit' ? (
+      <div className={`sld-edit${mode !== 'board' && sldFull ? ' full' : ''}${mode === 'board' ? ' board-edit' : ''}`}>
       {(inWindow || inspHidden) && equipment(boardAcceptsFor(mode, board))}
       {mode === 'board' ? (
       <BoardSheetView project={project} board={board} results={allResults} selected={panel === 'feeder' && !showLib ? selected : null} onSelect={selectFeeder} onBoard={selectBoard} onSelectNone={() => setInspTab('equipment')} onOpenEarthing={() => setDiagramMode('earthing')}
@@ -1822,7 +1825,8 @@ export default function App() {
       ) : (
       <SystemDiagram
         {...canvasDrawing(showExport)}
-        project={sldDrawn}
+        project={mode === 'shortCircuit' ? scDrawn : sldDrawn}
+        study={mode === 'shortCircuit' ? 'shortCircuit' : undefined}
         wholeProject={sldShown ? project : undefined}
         shown={sldShown}
         calcProject={calcProject}
@@ -1835,7 +1839,7 @@ export default function App() {
         onSelectNone={() => setInspTab('equipment')}
         tool={tool}
         annotations={genAnnotations ?? annotations}
-        layers={sldLayers}
+        layers={mode === 'shortCircuit' && !sldLayers.fault ? { ...sldLayers, fault: true } : sldLayers}
         selectedFaultId={scStudy ? faultSel : null}
         onEditFeeder={editFeeder}
         onEditBoard={(id) => { selectBoard(id); setEditBoardId(id); }}
@@ -2041,7 +2045,7 @@ export default function App() {
                     <MenuButton open={sheetsMenu} onOpen={setSheetsMenu} label={<><Files size={14} strokeWidth={1.8} aria-hidden />Sheets</>}
                       title={`Sheets of this diagram and the sheet set, in Design CAD → Sheets (${MOD}5). Paper, scale and pens: Page setups there`}>
                       {(close) => (
-                        <SldSheetsMenu project={project} mode={diagramMode} boardId={board.id} close={close}
+                        <SldSheetsMenu project={project} mode={diagramMode === 'shortCircuit' ? 'system' : diagramMode} boardId={board.id} close={close}
                           onOpen={(id) => { setSheetTab(id); setView('drawings'); }} onTab={sheetRibbon.onTab} onMakeBoardSheet={makeBoardSheet} />
                       )}
                     </MenuButton>
