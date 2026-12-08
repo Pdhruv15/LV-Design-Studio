@@ -1,8 +1,11 @@
 import { AIR_METHODS } from '../calc/lightningProtection';
+import { cellAt, cellName, type CellResult } from '../calc/sheetFormula';
 import type { Project } from '../types';
 import { earthingSystemOf } from './earthingPlan';
 import { fmtDate } from '../util/format';
 import { currentRevision, revisionStamp } from './revisions';
+import { sheetValues, shown, type Sheet } from './sheets';
+import { boardScheduleRows, tableFromSheet } from './specBlocks';
 import { mainBoards } from './transformers';
 
 /** The project specification (Specification page): sections of numbered clauses whose values come from the
@@ -11,8 +14,11 @@ import { mainBoards } from './transformers';
  * The clause wording is the engineer's own: the starter set is plain wording to edit, not text of any standard. */
 
 export type SpecKind = 'heading' | 'clause' | 'note' | 'table' | 'image';
-/** A table in the text: its cells as text, the first row a header unless turned off. */
-export interface SpecTable { rows: string[][]; header?: boolean }
+/** Optional live data source for a specification table: a built-in sheet or the project's board schedule. */
+export type SpecTableSource = { kind: 'sheet'; sheetId: string } | { kind: 'boards' };
+/** A table in the text: its cells as text, the first row a header unless turned off. When `source` is set,
+ * `specView` refreshes the rows live from the project or built-in sheet (falling back to `rows` if absent). */
+export interface SpecTable { rows: string[][]; header?: boolean; source?: SpecTableSource }
 /** A picture in the text: the picture itself (data: URL, PNG or JPEG), its size in pixels, and how wide it prints
  * as a share of the text width (60 % unless set). */
 export interface SpecImage { src: string; w: number; h: number; widthPct?: number }
@@ -95,9 +101,14 @@ export function specFields(p: Project, doc: SpecDoc | undefined = p.spec): SpecF
     ...(info?.details ?? []).filter((d) => d.name.trim()).map((d) => ({ key: `detail.${d.id}`, label: d.name.trim(), group: 'Additional details', value: t(d.value) })),
     { key: 'project.issue', label: 'Revision and date', group: 'Project', value: t(specStamp(doc, p)) },
     { key: 'project.name', label: 'Project name', group: 'Project', value: t(p.name) },
+    { key: 'project.number', label: 'Project number', group: 'Project', value: t(p.info?.projectNo) },
+    { key: 'project.plot', label: 'Plot number', group: 'Project', value: t(p.info?.plotNo) },
+    { key: 'project.location', label: 'Site location', group: 'Project', value: t(p.info?.area) },
     { key: 'project.revision', label: 'Revision', group: 'Project', value: t(currentRevision(p)?.id) },
     { key: 'project.voltage', label: 'System voltage', group: 'Project', value: n(p.voltageV, 'V') },
     { key: 'project.frequency', label: 'Frequency', group: 'Project', value: n(p.frequencyHz, 'Hz') },
+    { key: 'project.ambient', label: 'Ambient temperature', group: 'Project', value: n(p.ambientC, '°C') },
+    { key: 'project.vdLimit', label: 'Voltage drop limit', group: 'Project', value: n(p.vdLimitPct, '%') },
     { key: 'main.id', label: 'Main board', group: 'Main switchboard', value: t(main?.id) },
     { key: 'main.rated', label: 'Rated current', group: 'Main switchboard', value: n(main?.ratedCurrentA, 'A') },
     { key: 'main.icw', label: 'Short-time withstand (1 s)', group: 'Main switchboard', value: n(main?.busbarIcwKa, 'kA') },
@@ -105,6 +116,8 @@ export function specFields(p: Project, doc: SpecDoc | undefined = p.spec): SpecF
     { key: 'main.ip', label: 'Degree of protection', group: 'Main switchboard', value: t(main?.ipRating) },
     { key: 'main.location', label: 'Location', group: 'Main switchboard', value: t(main?.location) },
     { key: 'main.transformer', label: 'Transformer rating', group: 'Main switchboard', value: n(main?.sourceKva, 'kVA') },
+    { key: 'gen.kva', label: 'Standby generator rating', group: 'Standby & backup', value: n(p.boards.reduce((s, b) => s + (b.standby?.kva ?? (b.supply?.kind === 'generator' ? (b.supply.ratedKva ?? 0) : 0)), 0) || undefined, 'kVA') },
+    { key: 'ups.kva', label: 'UPS rating', group: 'Standby & backup', value: n(p.boards.reduce((s, b) => s + (b.upsKva ?? 0), 0) || undefined, 'kVA') },
     { key: 'boards.count', label: 'Number of boards', group: 'Distribution', value: p.boards.length ? String(p.boards.length) : undefined },
     { key: 'earthing.system', label: 'Earthing system', group: 'Earthing', value: p.earthingPlan ? earthingSystemOf(p.earthingPlan.system).name : undefined },
     { key: 'earthing.conductor', label: 'Earth conductor', group: 'Earthing', value: p.earthingPlan ? n(p.earthingPlan.conductorMm2 ?? 70, 'mm²') : undefined }, // 70: the schematic's own default
@@ -118,24 +131,48 @@ export function specFields(p: Project, doc: SpecDoc | undefined = p.spec): SpecF
 export type SpecRun = { text: string } | { field: string; label: string; value?: string };
 /** `no`: the number printed on the line; `ref`: how the line is named elsewhere (an item is "2.1.1 a)"). */
 /** `label`: "Table 1" or "Figure 2" for a table or picture, numbered through the document; its `runs` are the caption. */
-export interface SpecLine { id: string; kind: SpecKind; no: string; ref: string; level: number; breakBefore: boolean; runs: SpecRun[]; label?: string; table?: Required<SpecTable>; image?: SpecImage & { widthPct: number } }
+export interface SpecLine { id: string; kind: SpecKind; no: string; ref: string; level: number; breakBefore: boolean; runs: SpecRun[]; label?: string; table?: { rows: string[][]; header: boolean; source?: SpecTableSource }; image?: SpecImage & { widthPct: number } }
 /** `heading`: the block's title as printed ("2 Switchboards", "Appendix A — Schedules"). */
 export interface SpecBlock { id: string; no: string; title: string; heading: string; appendix: boolean; lines: SpecLine[] }
 export interface SpecMissing { sectionNo: string; clauseNo: string; key: string; label: string }
 export interface SpecView { blocks: SpecBlock[]; missing: SpecMissing[] }
 
-const FIELD = /\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g;
+const FIELD = /\{\{\s*(sheet\.[^}]+?|[a-zA-Z0-9_.-]+)\s*\}\}/g;
 /** The field keys a text uses, in order. */
-export const fieldKeys = (text: string): string[] => [...text.matchAll(FIELD)].map((m) => m[1]);
+export const fieldKeys = (text: string): string[] => [...text.matchAll(FIELD)].map((m) => m[1].trim());
 
-function runsOf(text: string, fields: Map<string, SpecField>): SpecRun[] {
+/** Resolves a live spreadsheet cell field `sheet.<SheetName>.<Cell>` (or `sheet.<SheetId>.<Cell>`) from `p.sheets`. */
+function sheetFieldLookup(p: Project): (key: string) => SpecField | undefined {
+  const sheets: Sheet[] = p.sheets?.sheets ?? [];
+  const cache = new Map<string, Record<string, CellResult>>();
+  return (key: string) => {
+    if (!key.startsWith('sheet.')) return undefined;
+    const body = key.slice(6), dot = body.lastIndexOf('.');
+    if (dot <= 0 || dot >= body.length - 1) return undefined;
+    const refName = body.slice(0, dot).trim(), rawCell = body.slice(dot + 1).trim();
+    const at = cellAt(rawCell);
+    if (!at) return undefined;
+    const cellKey = cellName(at.col, at.row);
+    const label = `${refName}!${cellKey}`;
+    const sh = sheets.find((s) => s.name.toLowerCase() === refName.toLowerCase() || s.id.toLowerCase() === refName.toLowerCase());
+    if (!sh) return { key, label, group: 'Sheets' };
+    let vals = cache.get(sh.id);
+    if (!vals) { vals = sheetValues(sh, sheets); cache.set(sh.id, vals); }
+    const res = vals[cellKey];
+    const formatted = res && !res.error ? shown(res, sh.styles?.[cellKey]?.fmt).trim() : '';
+    return { key, label, group: 'Sheets', ...(formatted ? { value: formatted } : {}) };
+  };
+}
+
+function runsOf(text: string, fields: Map<string, SpecField>, resolveSheet?: (key: string) => SpecField | undefined): SpecRun[] {
   const out: SpecRun[] = [];
   let at = 0;
   for (const m of text.matchAll(FIELD)) {
     if (m.index! > at) out.push({ text: text.slice(at, m.index) });
-    const f = fields.get(m[1]);
+    const k = m[1].trim();
+    const f = fields.get(k) ?? resolveSheet?.(k);
     // A field the app does not know stays in the text as the engineer wrote it, marked as missing.
-    out.push({ field: m[1], label: f?.label ?? m[1], ...(f?.value !== undefined ? { value: f.value } : {}) });
+    out.push({ field: k, label: f?.label ?? k, ...(f?.value !== undefined ? { value: f.value } : {}) });
     at = m.index! + m[0].length;
   }
   if (at < text.length) out.push({ text: text.slice(at) });
@@ -153,6 +190,7 @@ const levelOf = (c: SpecClause): number => Math.min(maxLevel(c.kind), Math.max(0
  * numbered the same way (A.1, A.1.1); every field filled from the project, and the list of fields that have no value. */
 export function specView(doc: SpecDoc, p: Project): SpecView {
   const fields = new Map(specFields(p, doc).map((f) => [f.key, f]));
+  const resolveSheet = sheetFieldLookup(p);
   const blocks: SpecBlock[] = [], missing: SpecMissing[] = [];
   let s = 0, ap = 0, tn = 0, fn = 0;
   const included = doc.sections.filter((x) => x.included);
@@ -172,9 +210,24 @@ export function specView(doc: SpecDoc, p: Project): SpecView {
         else if (level === 1) { num = `${letters(++a)})`; r = 0; ref = `${clauseNo} ${num}`.trim(); }
         else { num = `${roman(++r)})`; ref = `${clauseNo}${a ? ` ${letters(a)})` : ''} ${num}`.trim(); }
       } else ref = cl.kind === 'table' && cl.table ? `Table ${tn + 1}` : cl.kind === 'image' && cl.image ? `Figure ${fn + 1}` : clauseNo;
-      const runs = runsOf(cl.text, fields);
+      const runs = runsOf(cl.text, fields, resolveSheet);
       for (const x of runs) if ('field' in x && x.value === undefined) missing.push({ sectionNo: no, clauseNo: ref, key: x.field, label: x.label });
-      const block = cl.kind === 'table' && cl.table ? { label: `Table ${++tn}`, table: { rows: cl.table.rows, header: cl.table.header ?? true } }
+      let rawRows = cl.kind === 'table' && cl.table ? cl.table.rows : undefined;
+      if (cl.kind === 'table' && cl.table?.source) {
+        if (cl.table.source.kind === 'boards' && p.boards.length) rawRows = boardScheduleRows(p);
+        else if (cl.table.source.kind === 'sheet') {
+          const allSheets = p.sheets?.sheets ?? [], sheetId = cl.table.source.sheetId;
+          const srcSheet = allSheets.find((sh) => sh.id === sheetId);
+          const live = srcSheet && tableFromSheet(srcSheet, allSheets);
+          if (live) rawRows = live;
+        }
+      }
+      const resolvedRows = rawRows ? rawRows.map((row) => row.map((cell) => {
+        const cellRuns = runsOf(cell, fields, resolveSheet);
+        for (const x of cellRuns) if ('field' in x && x.value === undefined) missing.push({ sectionNo: no, clauseNo: ref, key: x.field, label: x.label });
+        return cellRuns.map((x) => ('text' in x ? x.text : x.value ?? `DATA REQUIRED: ${x.label}`)).join('');
+      })) : undefined;
+      const block = cl.kind === 'table' && cl.table ? { label: `Table ${++tn}`, table: { rows: resolvedRows!, header: cl.table.header ?? true, ...(cl.table.source ? { source: cl.table.source } : {}) } }
         : cl.kind === 'image' && cl.image ? { label: `Figure ${++fn}`, image: { ...cl.image, widthPct: Math.min(100, Math.max(10, cl.image.widthPct ?? 60)) } } : {};
       return { id: cl.id, kind: cl.kind, no: num, ref, level, breakBefore: !!cl.breakBefore, runs, ...block };
     });
@@ -214,13 +267,15 @@ export type SlotRun = { text: string } | { page: 'page' | 'pages' };
 /** A header or footer slot as text and page numbers, fields filled in (DATA REQUIRED where there is no value). */
 export function slotRuns(text: string, doc: SpecDoc, p: Project): SlotRun[] {
   const fields = new Map(specFields(p, doc).map((f) => [f.key, f]));
+  const resolveSheet = sheetFieldLookup(p);
   const out: SlotRun[] = [];
   const say = (v: string) => { const last = out[out.length - 1]; if (last && 'text' in last) last.text += v; else if (v) out.push({ text: v }); };
   let at = 0;
   for (const m of text.matchAll(FIELD)) {
     say(text.slice(at, m.index));
-    if (m[1] === 'page' || m[1] === 'pages') out.push({ page: m[1] });
-    else { const f = fields.get(m[1]); say(f?.value ?? `DATA REQUIRED: ${f?.label ?? m[1]}`); }
+    const k = m[1].trim();
+    if (k === 'page' || k === 'pages') out.push({ page: k });
+    else { const f = fields.get(k) ?? resolveSheet(k); say(f?.value ?? `DATA REQUIRED: ${f?.label ?? k}`); }
     at = m.index! + m[0].length;
   }
   say(text.slice(at));

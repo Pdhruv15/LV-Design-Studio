@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { APP_FUNCTIONS, cellAt, cellName, colIndex, colName, evaluateSheet, formulaFunctions, SHEET_FUNCTIONS, shiftFormula, type SheetCells } from './sheetFormula';
+import { APP_FUNCTIONS, cellAt, cellName, colIndex, colName, evaluateSheet, formulaFunctions, renameSheetInFormula, SHEET_FUNCTIONS, shiftFormula, type SheetCells } from './sheetFormula';
 
 const one = (formula: string, cells: SheetCells = {}) => evaluateSheet({ ...cells, Z99: formula }).Z99;
 const v = (formula: string, cells: SheetCells = {}) => one(formula, cells).value;
@@ -129,8 +129,8 @@ describe('sheet formulas — functions', () => {
 
   it('lists what it has', () => {
     // The app's electrical functions: sheetElectrical.test.ts.
-    expect(SHEET_FUNCTIONS.filter((f) => !APP_FUNCTIONS.includes(f))).toEqual(['ABS', 'AND', 'AVERAGE', 'CEILING', 'CONCATENATE', 'COUNT', 'COUNTA', 'COUNTIF', 'FALSE', 'FLOOR', 'HLOOKUP', 'IF', 'IFERROR', 'INDEX', 'INT', 'ISBLANK', 'ISNUMBER', 'LEFT', 'LEN', 'LOWER', 'MATCH', 'MAX', 'MID', 'MIN', 'MOD', 'NOT', 'OR', 'PI', 'POWER', 'RIGHT', 'ROUND', 'ROUNDDOWN', 'ROUNDUP', 'SQRT', 'SUM', 'SUMIF', 'SUMPRODUCT', 'TRIM', 'TRUE', 'UPPER', 'VLOOKUP']);
-    expect(formulaFunctions('=IF(SUM(A1:A3)>0,XLOOKUP(1,A1:A3,B1:B3),0)').sort()).toEqual(['IF', 'SUM', 'XLOOKUP']);
+    expect(SHEET_FUNCTIONS.filter((f) => !APP_FUNCTIONS.includes(f))).toEqual(['ABS', 'AND', 'AVERAGE', 'AVERAGEIF', 'CEILING', 'CONCATENATE', 'COUNT', 'COUNTA', 'COUNTIF', 'COUNTIFS', 'FALSE', 'FLOOR', 'HLOOKUP', 'IF', 'IFERROR', 'IFNA', 'IFS', 'INDEX', 'INT', 'ISBLANK', 'ISERROR', 'ISNA', 'ISNUMBER', 'ISTEXT', 'LEFT', 'LEN', 'LOWER', 'MATCH', 'MAX', 'MID', 'MIN', 'MOD', 'NOT', 'OR', 'PI', 'POWER', 'RIGHT', 'ROUND', 'ROUNDDOWN', 'ROUNDUP', 'SQRT', 'SUBSTITUTE', 'SUM', 'SUMIF', 'SUMIFS', 'SUMPRODUCT', 'TRIM', 'TRUE', 'UPPER', 'VLOOKUP', 'XLOOKUP']);
+    expect(formulaFunctions('=IF(SUM(A1:A3)>0,NPV(0.1,A1:A3),0)').sort()).toEqual(['IF', 'NPV', 'SUM']);
     expect(formulaFunctions('=1+')).toEqual([]);
   });
 });
@@ -164,8 +164,8 @@ describe('sheet formulas — the sheet as a whole', () => {
   });
 
   it('a function it does not have: #NAME?, or the file\'s last value, marked — never dropped', () => {
-    expect(evaluateSheet({ A1: '=XLOOKUP(1,B1:B3,C1:C3)' }).A1).toEqual({ value: null, error: '#NAME?', unsupported: true });
-    const r = evaluateSheet({ A1: '=XLOOKUP(1,B1:B3,C1:C3)', A2: '=A1*2' }, { A1: 42 });
+    expect(evaluateSheet({ A1: '=NPV(0.1,B1:B3)' }).A1).toEqual({ value: null, error: '#NAME?', unsupported: true });
+    const r = evaluateSheet({ A1: '=NPV(0.1,B1:B3)', A2: '=A1*2' }, { A1: 42 });
     expect(r.A1).toEqual({ value: 42, unsupported: true });
     expect(r.A2.value).toBe(84);
     // A last value is not used for a formula the sheet can work out, or for one that is simply wrong.
@@ -278,9 +278,69 @@ describe('sheet formulas — the functions schedules from Excel use', () => {
     expect([r.A1.value, r.A2.value, r.A3.value, r.A4.value]).toEqual(['010', 10, 3, '=not a formula']);
   });
 
-  it('a formula it cannot read keeps the file\'s last value too (a reference to another sheet)', () => {
-    expect(evaluateSheet({ A1: '=Rates!B2*2' }).A1.error).toBe('#ERROR!');
-    expect(evaluateSheet({ A1: '=Rates!B2*2', A2: '=A1+1' }, { A1: 7 })).toEqual({ A1: { value: 7, unsupported: true }, A2: { value: 8 } });
+  it('a formula it cannot read keeps the file\'s last value too (external workbook or named range)', () => {
+    expect(evaluateSheet({ A1: '=[Book1.xlsx]Rates!B2*2' }).A1.error).toBe('#ERROR!');
+    expect(evaluateSheet({ A1: '=[Book1.xlsx]Rates!B2*2', A2: '=A1+1' }, { A1: 7 })).toEqual({ A1: { value: 7, unsupported: true }, A2: { value: 8 } });
     expect(evaluateSheet({ A1: '=RATE_TABLE' }, { A1: 3 }).A1).toEqual({ value: 3, unsupported: true });
+  });
+
+  it('evaluates cross-sheet references, ranges, cycles and missing sheets', () => {
+    const others = {
+      Rates: { cells: { B2: 7, B3: 10, B4: '=B2+B3' } },
+      'MDB-1': { cells: { A1: 2.5, A2: 3.5, A3: '=SUM(A1:A2)' } }
+    };
+    const r = evaluateSheet({
+      A1: '=Rates!B2*2',
+      A2: "=SUM('MDB-1'!A1:A2)",
+      A3: "=Rates!B4+'MDB-1'!A3",
+      A4: '=Missing!A1'
+    }, {}, others, 'Summary');
+    expect([r.A1.value, r.A2.value, r.A3.value]).toEqual([14, 6, 23]);
+    expect(r.A4.error).toBe('#REF!');
+
+    // Cross-sheet cycle is caught cleanly.
+    const cyc = evaluateSheet({ A1: '=Sheet2!A1+1' }, {}, { Sheet2: { cells: { A1: '=Summary!A1+1' } } }, 'Summary');
+    expect(cyc.A1.error).toBe('#CYCLE!');
+
+    // Shift preserves sheet prefix (including sheet names that look like cell refs like DB1!).
+    expect(shiftFormula('=DB1!B2+A2', 1, 0)).toBe('=DB1!B3+A3');
+    expect(shiftFormula("='MDB-1'!$B$2+A2", 1, 0)).toBe("='MDB-1'!$B$2+A3");
+
+    // Renaming a sheet updates cross-sheet references while ignoring string literals.
+    expect(renameSheetInFormula("=Rates!B2+'Rates'!B3+\"Rates!B2\"", 'Rates', 'Unit Rates')).toBe("='Unit Rates'!B2+'Unit Rates'!B3+\"Rates!B2\"");
+    expect(renameSheetInFormula("='MDB-1'!A1", 'MDB-1', 'Summary')).toBe('=Summary!A1');
+  });
+
+  it('supports SUMIFS, COUNTIFS, AVERAGEIF, XLOOKUP, IFS, IFNA, ISERROR, ISNA, ISTEXT and SUBSTITUTE', () => {
+    const data: SheetCells = {
+      A1: 'L1', B1: 'R', C1: 'Lighting', D1: 1.2,
+      A2: 'L2', B2: 'Y', C2: 'Lighting', D2: 1.8,
+      A3: 'P1', B3: 'R', C3: 'Power', D3: 3.5,
+      A4: 'P2', B4: 'R', C4: 'Lighting', D4: 2.4
+    };
+    const cases: [string, unknown][] = [
+      ['=SUMIFS(D1:D4,B1:B4,"R",C1:C4,"Lighting")', 3.6],
+      ['=COUNTIFS(B1:B4,"R",C1:C4,"Lighting")', 2],
+      ['=AVERAGEIF(C1:C4,"Lighting",D1:D4)', 1.8],
+      ['=XLOOKUP("P1",A1:A4,D1:D4)', 3.5],
+      ['=XLOOKUP("Z9",A1:A4,D1:D4,"none")', 'none'],
+      ['=XLOOKUP("Z9",A1:A4,D1:D4)', '#N/A'],
+      ['=IFS(D1>5,"high",D1>1,"med",TRUE,"low")', 'med'],
+      ['=IFS(FALSE,1)', '#N/A'],
+      ['=IFNA(XLOOKUP("Z9",A1:A4,D1:D4),0)', 0],
+      ['=IFNA(1/0,0)', '#DIV/0!'],
+      ['=ISERROR(1/0)', true],
+      ['=ISERROR(1+1)', false],
+      ['=ISNA(XLOOKUP("Z9",A1:A4,D1:D4))', true],
+      ['=ISNA(1/0)', false],
+      ['=ISTEXT(A1)', true],
+      ['=ISTEXT(D1)', false],
+      ['=SUBSTITUTE("MDB-1-GF","-","_")', 'MDB_1_GF'],
+      ['=SUBSTITUTE("MDB-1-GF","-","_",2)', 'MDB-1_GF']
+    ];
+    for (const [f, want] of cases) {
+      const r = evaluateSheet({ ...data, Z99: f }).Z99;
+      expect([f, r.error ?? r.value]).toEqual([f, want]);
+    }
   });
 });

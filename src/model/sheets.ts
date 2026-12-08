@@ -1,4 +1,4 @@
-import { cellAt, cellName, colIndex, colName, evaluateSheet, shiftFormula, type CellResult, type CellValue } from '../calc/sheetFormula';
+import { cellAt, cellName, colIndex, colName, evaluateSheet, renameSheetInFormula, shiftFormula, type CellResult, type CellValue, type SheetLookup } from '../calc/sheetFormula';
 
 /** The built-in sheets (Sheets page): what a sheet holds and the edits the page makes to it. Every edit returns a
  * new sheet, so one edit is one undo step. Rows and columns are counted from 1, cells are named as in Excel. */
@@ -66,11 +66,50 @@ export interface Area { r0: number; c0: number; r1: number; c1: number }
 export const DEFAULT_ROWS = 40, DEFAULT_COLS = 12, DEFAULT_WIDTH = 96, MAX_ROWS = 2000, MAX_COLS = 60;
 export const WIDTH_STEPS = [64, 96, 140, 200, 280];
 
-/** Every cell's value: formulas worked out, and the file's last value for one the app cannot work out. */
-export function sheetValues(s: Sheet): Record<string, CellResult> {
-  const cached: Record<string, CellValue> = {};
-  for (const [k, e] of Object.entries(s.kept ?? {})) if (s.cells[k] === e.f) cached[k] = e.v;
-  return evaluateSheet(s.cells, cached);
+/** Every cell's value: formulas worked out, and the file's last value for one the app cannot work out.
+ * Pass `allSheets` so cross-sheet references (`Sheet2!A1`, `'MDB-1'!B4:B12`) evaluate live across the workbook. */
+export function sheetValues(s: Sheet, allSheets?: Sheet[]): Record<string, CellResult> {
+  const cachedOf = (sh: Sheet): Record<string, CellValue> => {
+    const c: Record<string, CellValue> = {};
+    for (const [k, e] of Object.entries(sh.kept ?? {})) if (sh.cells[k] === e.f) c[k] = e.v;
+    return c;
+  };
+  let others: Record<string, SheetLookup> | undefined;
+  if (allSheets) {
+    others = {};
+    for (const sh of allSheets) if (sh.id !== s.id) others[sh.name] = { cells: sh.cells, cached: cachedOf(sh) };
+  }
+  return evaluateSheet(s.cells, cachedOf(s), others, s.name);
+}
+
+/** Rename a sheet in a workbook and update any cross-sheet formulas referencing its old name. */
+export function renameSheetInBook(sheets: Sheet[], id: string, nextName: string): Sheet[] {
+  const target = sheets.find((s) => s.id === id);
+  const trimmed = nextName.trim();
+  if (!target || !trimmed || target.name === trimmed) return sheets;
+  const oldName = target.name;
+  return sheets.map((s) => {
+    let changed = s.id === id;
+    const cells: Record<string, string> = {};
+    for (const [k, v] of Object.entries(s.cells)) {
+      const nv = renameSheetInFormula(v, oldName, trimmed);
+      if (nv !== v) changed = true;
+      cells[k] = nv;
+    }
+    let kept = s.kept;
+    if (kept) {
+      let keptChanged = false;
+      const nextKept: NonNullable<Sheet['kept']> = {};
+      for (const [k, e] of Object.entries(kept)) {
+        const nf = renameSheetInFormula(e.f, oldName, trimmed);
+        if (nf !== e.f) keptChanged = true;
+        nextKept[k] = nf !== e.f ? { ...e, f: nf } : e;
+      }
+      if (keptChanged) { kept = nextKept; changed = true; }
+    }
+    if (!changed) return s;
+    return { ...s, ...(s.id === id ? { name: trimmed } : {}), cells, ...(kept ? { kept } : {}) };
+  });
 }
 
 export const area = (a: { r: number; c: number }, b: { r: number; c: number }): Area => ({ r0: Math.min(a.r, b.r), c0: Math.min(a.c, b.c), r1: Math.max(a.r, b.r), c1: Math.max(a.c, b.c) });
@@ -184,9 +223,10 @@ export function edgesOf(s: Sheet, r: number, c: number): Record<Side, 0 | 1 | 2>
 // ---- rows and columns: the cells move, and every formula's references follow
 
 const ONE = /(\$?)([A-Za-z]{1,3})(\$?)([1-9][0-9]{0,6})/;
-const REFS = new RegExp(`"(?:[^"]|"")*"|${ONE.source}(?::${ONE.source})?(?![A-Za-z0-9_(.])`, 'g');
+const REFS = new RegExp(`"(?:[^"]|"")*"|'(?:[^']|'')*'!|${ONE.source}(?::${ONE.source})?(?![A-Za-z0-9_(.!])`, 'g');
 /** A formula after rows (or columns) were inserted (count > 0) or deleted (count < 0) at `at`. A reference to a
- * deleted cell becomes #REF!; a range loses the deleted part and is #REF! only when nothing of it is left. */
+ * deleted cell becomes #REF!; a range loses the deleted part and is #REF! only when nothing of it is left.
+ * Cross-sheet references (`Sheet2!A1`) are left untouched because they point to another sheet. */
 export function adjustFormula(formula: string, axis: 'row' | 'col', at: number, count: number): string {
   if (!formula.startsWith('=')) return formula;
   const gone = (v: number) => count < 0 && v >= at && v < at - count;
@@ -196,7 +236,7 @@ export function adjustFormula(formula: string, axis: 'row' | 'col', at: number, 
     const [ac, col, ar, row, bc, col2, br, row2] = g as (string | undefined)[];
     const offset = g[8] as number;
     if (col === undefined) return m;
-    if (offset > 0 && /[A-Za-z0-9_.]/.test(formula[offset - 1])) return m;
+    if (offset > 0 && /[A-Za-z0-9_.!]/.test(formula[offset - 1])) return m;
     const a = { c: colIndex(col.toUpperCase()), r: Number(row) };
     const pick = (p: { c: number; r: number }) => (axis === 'row' ? p.r : p.c);
     const put = (p: { c: number; r: number }, v: number) => (axis === 'row' ? { c: p.c, r: v } : { c: v, r: p.r });

@@ -94,7 +94,7 @@ describe('sheet formulas — electrical functions', () => {
     expect(err('=CPC(0)')).toBe('#VALUE!');
   });
 
-  it('TXSIZE, FAULTKA and KVAR: transformer rating and fault level, capacitor kvar', () => {
+  it('TXSIZE, FAULTKA, KVAR and PHASEIMBAL: transformer rating, fault level, capacitor kvar and phase imbalance', () => {
     expect(v('=TXSIZE(900)')).toBe(1000);
     expect(v('=TXSIZE(1000)')).toBe(1000);
     expect(err('=TXSIZE(3200)')).toBe('#N/A');
@@ -103,6 +103,10 @@ describe('sheet formulas — electrical functions', () => {
     expect(v('=KVAR(100,0.8,0.95)')).toBeCloseTo(42.13, 2); // 100 · (0.75 − 0.329)
     expect(v('=KVAR(100,0.96,0.95)')).toBe(0);
     expect(err('=KVAR(100,0,0.95)')).toBe('#VALUE!');
+    expect(v('=PHASEIMBAL(10,10,10)')).toBe(0);
+    expect(v('=PHASEIMBAL(0,0,0)')).toBe(0);
+    expect(v('=PHASEIMBAL(3.75,1.75,0.75)')).toBeCloseTo(((3.75 - 0.75) / (6.25 / 3)) * 100, 6);
+    expect(err('=PHASEIMBAL(-1,10,10)')).toBe('#VALUE!');
   });
 
   it('wrong arguments: too few or many, a range, a text, an unknown phase count', () => {

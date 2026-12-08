@@ -8,7 +8,8 @@ import {
   addClause, addDetail, addSection, fieldUses, indentClause, maxLevel, withAppendix, moveClause, moveSection, removeClause, removeDetail, removeSection, slotText, specFields, specRevisionRows, specSetup, specView, starterSpec, withClause, withContents, withCover, withDetail,
   withInfo, withSectionIncluded, withSectionTitle, withSetup, withTitle, fieldKeys, captionText, SPEC_PARTIES, SPEC_SETUP, type SpecClause, type SpecDoc, type SpecKind, type SpecLogoPlace, type SpecMargins, type SpecPaper, type SpecSlots
 } from '../../model/specDoc';
-import { addCol, addRow, deleteCol, deleteRow, imageFromDataUrl, setCell, tableFromSheet, tableFromText, tableSize, IMAGE_MAX_BYTES } from '../../model/specBlocks';
+import { addCol, addRow, boardScheduleRows, deleteCol, deleteRow, imageFromDataUrl, setCell, tableFromSheet, tableFromText, tableSize, IMAGE_MAX_BYTES } from '../../model/specBlocks';
+import { syncSpecScope } from '../../model/specScope';
 import { Big, Group, Icons, IconTool, PageRibbon, RIBBON_CSS, Rows, Small } from '../pageRibbon';
 import { buildSpecHtml, specPdfPage } from '../../docs/specReport';
 import { safeFileName, saveBinary, savePdf, saveText } from '../../util/files';
@@ -190,10 +191,23 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
     void read.then((text) => { if (!addCells(text, 'the copied cells')) onStatus?.('Paste cells: nothing copied from a sheet — copy two or more cells in Sheets or Excel first'); }).catch(() => onStatus?.('Paste cells: click the page and press Ctrl+V'));
   };
   const fromSheet = (id: string) => {
-    const sheet = project.sheets?.sheets.find((x) => x.id === id), rows = sheet && tableFromSheet(sheet);
+    const allSheets = project.sheets?.sheets ?? [];
+    const sheet = allSheets.find((x) => x.id === id), rows = sheet && tableFromSheet(sheet, allSheets);
     if (!sheet) return;
     if (!rows) { onStatus?.(`Table from sheet: ${sheet.name} is empty`); return; }
-    addBlock('table', { table: { rows } }, `Table added from sheet ${sheet.name}: ${rows.length} × ${rows[0].length} (a copy — it does not follow the sheet)`);
+    addBlock('table', { table: { rows, source: { kind: 'sheet', sheetId: sheet.id } } }, `Live table linked to sheet ${sheet.name}: ${rows.length} × ${rows[0].length}`);
+  };
+  const addBoardSchedule = () => {
+    if (!project.boards.length) { onStatus?.('Board schedule: this project has no boards yet'); return; }
+    const rows = boardScheduleRows(project);
+    addBlock('table', { table: { rows, source: { kind: 'boards' } } }, `Live board schedule table added: ${project.boards.length} board${project.boards.length === 1 ? '' : 's'}`);
+  };
+  const syncScope = () => {
+    const r = syncSpecScope(doc, project);
+    if (r.unchanged) { onStatus?.('Specification sections already match the project equipment'); return; }
+    save(r.doc);
+    const parts = [r.added.length ? `added ${r.added.join(', ')}` : '', r.enabled.length ? `enabled ${r.enabled.join(', ')}` : ''].filter(Boolean);
+    onStatus?.(`Synced with project: ${parts.join('; ')} (undo to revert)`);
   };
   // ---- templates and the specification's own file
   const keepTemplates = (list: SpecTemplate[]): boolean => {
@@ -447,16 +461,20 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
               <Rows>
                 <Small icon={ClipboardPaste} label="Paste cells" onClick={pasteCells} />
                 <Small icon={ImageIcon} label="Add picture" onClick={() => picFile.current?.click()} />
+                <Small icon={ListChecks} label="Board schedule" onClick={addBoardSchedule} disabled={!project.boards.length} />
               </Rows>
               {(project.sheets?.sheets.length ?? 0) > 0 && (
-                <select className="spx-insert" aria-label="Table from sheet" value="" title="Copy one of the project's sheets into the text as a table" onChange={(e) => fromSheet(e.target.value)}>
+                <select className="spx-insert" aria-label="Table from sheet" value="" title="Link one of the project's sheets into the specification as a live table" onChange={(e) => fromSheet(e.target.value)}>
                   <option value="">Table from sheet…</option>
                   {project.sheets!.sheets.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
                 </select>
               )}
             </Group>
             <Group name="Project data">
-              <Rows><Small icon={Link2} label="Link values" onClick={() => { setLinkOff(new Set()); setPanel(panel === 'link' ? null : 'link'); }} pressed={panel === 'link'} /></Rows>
+              <Rows>
+                <Small icon={Link2} label="Link values" onClick={() => { setLinkOff(new Set()); setPanel(panel === 'link' ? null : 'link'); }} pressed={panel === 'link'} />
+                <Small icon={ListChecks} label="Sync with project" onClick={syncScope} />
+              </Rows>
               <Braces size={26} aria-hidden style={{ color: 'var(--acc)' }} />
               <select className="spx-insert" aria-label="Insert field" value="" disabled={!clause || isBlock} title={clause ? 'Put a project value in the clause being edited' : 'Click a clause first'} onChange={(e) => insertField(e.target.value)}>
                 <option value="">Insert field…</option>

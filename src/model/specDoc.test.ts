@@ -281,4 +281,64 @@ describe('specification — tables and pictures in the text', () => {
     const wide = withClause(d, 'S2', d.sections[1].clauses[0].id, { image: { ...pic, widthPct: 400 } });
     expect(specView(wide, sampleProject).blocks[1].lines[0].image!.widthPct).toBe(100);
   });
+
+  it('resolves project design parameters and live spreadsheet cells in clauses and table cells', () => {
+    const p = {
+      ...sampleProject,
+      ambientC: 50,
+      vdLimitPct: 4,
+      info: { ...sampleProject.info, plotNo: 'PLOT-101', area: 'Dubai, UAE', projectNo: 'P-2026' },
+      sheets: {
+        sheets: [
+          { id: 'S1', name: 'MDB-1', rows: 10, cols: 5, cells: { A1: '100', A2: '50', A3: '=A1+A2' } as Record<string, string>, styles: { A3: { fmt: 'dec2' as const } } },
+          { id: 'S2', name: 'Summary', rows: 10, cols: 5, cells: { B2: "='MDB-1'!A3*0.8" } as Record<string, string> }
+        ]
+      }
+    };
+    const doc: SpecDoc = {
+      title: 'LV Spec',
+      sections: [{
+        id: 'S1', title: 'Basis', included: true, clauses: [
+          { id: 'C1', kind: 'clause', text: 'Design ambient is {{project.ambient}}, VD limit {{project.vdLimit}}, plot {{project.plot}}, site {{project.location}}, job {{project.number}}.' },
+          { id: 'C2', kind: 'clause', text: 'MDB-1 total is {{sheet.MDB-1.A3}} kW and demand is {{sheet.Summary.B2}} kW.' },
+          { id: 'C3', kind: 'table', text: 'Design summary', table: { rows: [['Parameter', 'Value'], ['Ambient', '{{project.ambient}}'], ['Demand (kW)', '{{sheet.Summary.B2}}'], ['Missing', '{{sheet.NoSheet.A1}}']] } }
+        ]
+      }]
+    };
+    const res = specView(doc, p);
+    expect(lineText(res.blocks[0].lines[0])).toBe('Design ambient is 50 °C, VD limit 4 %, plot PLOT-101, site Dubai, UAE, job P-2026.');
+    expect(lineText(res.blocks[0].lines[1])).toBe('MDB-1 total is 150.00 kW and demand is 120 kW.');
+    expect(res.blocks[0].lines[2].table!.rows).toEqual([
+      ['Parameter', 'Value'],
+      ['Ambient', '50 °C'],
+      ['Demand (kW)', '120'],
+      ['Missing', 'DATA REQUIRED: NoSheet!A1']
+    ]);
+    expect(res.missing).toEqual([{ sectionNo: '1', clauseNo: 'Table 1', key: 'sheet.NoSheet.A1', label: 'NoSheet!A1' }]);
+  });
+
+  it('refreshes live-linked sheet tables and board schedule tables in specView', () => {
+    const p = {
+      ...sampleProject,
+      sheets: {
+        sheets: [
+          { id: 'S1', name: 'Rates', rows: 5, cols: 3, cells: { A1: '10' } as Record<string, string> },
+          { id: 'S2', name: 'BOQ', rows: 5, cols: 3, cells: { A1: 'Item', B1: 'Total', A2: 'Cable', B2: '=Rates!A1*5' } as Record<string, string> }
+        ]
+      }
+    };
+    const doc: SpecDoc = {
+      title: 'LV Spec',
+      sections: [{
+        id: 'S1', title: 'Schedules', included: true, clauses: [
+          { id: 'C1', kind: 'table', text: 'BOQ extract', table: { rows: [['stale']], source: { kind: 'sheet', sheetId: 'S2' } } },
+          { id: 'C2', kind: 'table', text: 'Board schedule', table: { rows: [['stale']], source: { kind: 'boards' } } }
+        ]
+      }]
+    };
+    const res = specView(doc, p);
+    expect(res.blocks[0].lines[0].table!.rows).toEqual([['Item', 'Total'], ['Cable', '50']]);
+    expect(res.blocks[0].lines[1].table!.rows[0]).toEqual(['Board', 'Name', 'Type', 'Rated (A)', 'Icw (kA)', 'IP', 'Location']);
+    expect(res.blocks[0].lines[1].table!.rows.length).toBe(sampleProject.boards.length + 1);
+  });
 });

@@ -28,6 +28,8 @@ async function officeFile(): Promise<ArrayBuffer> {
   ws.getCell('B9').value = { formula: 'Rates!B2*2', result: 14 };
   ws.getCell('B10').value = { formula: 'B8+B9', result: 15.2 };
   ws.getCell('B11').value = { formula: 'IF(A12,"yes!","no")', result: 'yes!' };
+  ws.getCell('B12').value = { formula: 'NPV(0.1,H2:H4)', result: 6.3 };
+  ws.getCell('B13').value = { formula: 'B12+1', result: 7.3 };
   ws.mergeCells('D8:F8');
   ws.getCell('D8').value = 'Merged heading';
   wb.addWorksheet('Rates').getCell('B2').value = 7;
@@ -71,17 +73,19 @@ describe('Sheets — opening an Excel file', () => {
     expect(v.B11.value).toBe('yes!');
   });
 
-  it('a formula the app cannot work out keeps the file\'s value, is marked, and the cells using it still work', async () => {
+  it('evaluates XLOOKUP and cross-sheet formulas live, while keeping unsupported Excel-only formulas with their file value', async () => {
     const { sheets, report } = await readXlsx(await officeFile(), 'f.xlsx');
-    const s = sheets[0], v = sheetValues(s);
+    const s = sheets[0], v = sheetValues(s, sheets);
     expect(s.cells.B8).toBe('=XLOOKUP(A2,A2:A4,H2:H4)');
-    expect(v.B8).toEqual({ value: 1.2, unsupported: true });
-    expect(v.B9).toEqual({ value: 14, unsupported: true });
+    expect(v.B8).toEqual({ value: 1.2 });
+    expect(v.B9).toEqual({ value: 14 });
     expect(v.B10).toEqual({ value: 15.2 });
-    expect(Object.keys(s.kept!).sort()).toEqual(['B8', 'B9']);
-    expect(report).toMatchObject({ sheets: 2, formulas: 12, keptFormulas: 2, keptBecause: ['XLOOKUP', 'another sheet'], mergedAreas: 1, cut: [] });
+    expect(v.B12).toEqual({ value: 6.3, unsupported: true });
+    expect(v.B13).toEqual({ value: 7.3 });
+    expect(Object.keys(s.kept!).sort()).toEqual(['B12']);
+    expect(report).toMatchObject({ sheets: 2, formulas: 14, keptFormulas: 1, keptBecause: ['NPV'], mergedAreas: 1, cut: [] });
     expect(s.merges).toEqual([{ r0: 8, c0: 4, r1: 8, c1: 6 }]);
-    expect(reportText('f.xlsx', report)).toBe("Opened f.xlsx: 2 sheets, 56 cells, 12 formulas · 2 kept with the file's value (XLOOKUP; another sheet) · 1 merged area.");
+    expect(reportText('f.xlsx', report)).toBe("Opened f.xlsx: 2 sheets, 58 cells, 14 formulas · 1 kept with the file's value (NPV) · 1 merged area.");
   });
 
   it('once the engineer retypes such a cell, the file\'s old value is no longer used', async () => {
@@ -218,10 +222,11 @@ describe('Sheets — saving an Excel file', () => {
   });
 
   it('a formula kept from a file goes back into the saved file unchanged, with its value', async () => {
-    const s = (await readXlsx(await officeFile(), 'f.xlsx')).sheets[0];
-    const ws = buildXlsx([s]).getWorksheet('DB-GF-01')!;
+    const { sheets } = await readXlsx(await officeFile(), 'f.xlsx');
+    const ws = buildXlsx(sheets).getWorksheet('DB-GF-01')!;
     expect(ws.getCell('B8').value).toEqual({ formula: 'XLOOKUP(A2,A2:A4,H2:H4)', result: 1.2 });
     expect(ws.getCell('B9').value).toEqual({ formula: 'Rates!B2*2', result: 14 });
+    expect(ws.getCell('B12').value).toEqual({ formula: 'NPV(0.1,H2:H4)', result: 6.3 });
     expect(ws.getCell('H5').value).toEqual({ formula: 'SUM(H2:H4)', result: 8 });
   });
 

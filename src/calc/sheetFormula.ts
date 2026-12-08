@@ -19,6 +19,7 @@ export interface CellResult {
   unsupported?: boolean;
 }
 export type SheetCells = Record<string, string | number | boolean | null | undefined>;
+export interface SheetLookup { cells: SheetCells; cached?: Record<string, CellValue> }
 
 // ---- cell names
 
@@ -40,12 +41,17 @@ export const cellName = (col: number, row: number) => `${colName(col)}${row}`;
 
 type Node =
   | { t: 'num'; v: number } | { t: 'str'; v: string } | { t: 'bool'; v: boolean }
-  | { t: 'ref'; name: string } | { t: 'range'; a: string; b: string }
+  | { t: 'ref'; name: string; sheet?: string } | { t: 'range'; a: string; b: string; sheet?: string }
   | { t: 'neg'; x: Node } | { t: 'pct'; x: Node }
   | { t: 'op'; op: string; l: Node; r: Node }
   | { t: 'fn'; name: string; args: Node[] };
 
-type Tok = { k: 'num'; v: number } | { k: 'str'; v: string } | { k: 'id'; v: string } | { k: 'op'; v: string };
+type Tok =
+  | { k: 'num'; v: number }
+  | { k: 'str'; v: string }
+  | { k: 'sheet'; v: string }
+  | { k: 'id'; v: string; raw: string }
+  | { k: 'op'; v: string };
 
 class FormulaError extends Error {
   constructor(public code: SheetError) { super(code); }
@@ -67,13 +73,25 @@ function tokens(src: string): Tok[] {
       out.push({ k: 'str', v: s });
       continue;
     }
+    if (c === "'") {
+      let s = '';
+      for (i++; ; i++) {
+        if (i >= src.length) throw new FormulaError('#ERROR!');
+        if (src[i] === "'") { if (src[i + 1] === "'") { s += "'"; i++; } else break; } else s += src[i];
+      }
+      i++;
+      if (src[i] !== '!') throw new FormulaError('#ERROR!');
+      i++;
+      out.push({ k: 'sheet', v: s });
+      continue;
+    }
     const num = /^(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?/.exec(src.slice(i));
     if (num) { out.push({ k: 'num', v: Number(num[0]) }); i += num[0].length; continue; }
     const id = /^[$A-Za-z_][$A-Za-z0-9_.]*/.exec(src.slice(i));
-    if (id) { out.push({ k: 'id', v: id[0].toUpperCase() }); i += id[0].length; continue; }
+    if (id) { out.push({ k: 'id', v: id[0].toUpperCase(), raw: id[0] }); i += id[0].length; continue; }
     const two = src.slice(i, i + 2);
     if (two === '<>' || two === '<=' || two === '>=') { out.push({ k: 'op', v: two }); i += 2; continue; }
-    if ('+-*/^&=<>(),:%'.includes(c)) { out.push({ k: 'op', v: c }); i++; continue; }
+    if ('+-*/^&=<>(),:%!'.includes(c)) { out.push({ k: 'op', v: c }); i++; continue; }
     throw new FormulaError('#ERROR!');
   }
   return out;
@@ -90,13 +108,26 @@ function parse(src: string): Node {
     for (let o = peek(); o !== undefined && ops.includes(o); o = peek()) { p++; l = { t: 'op', op: o, l, r: next() }; }
     return l;
   };
+  const refOrRange = (first: Tok | undefined, sheet?: string): Node => {
+    if (!first || first.k !== 'id' || !REF.test(first.v)) throw new FormulaError(sheet ? '#ERROR!' : '#NAME?');
+    const a = first.v.replace(/\$/g, '');
+    if (peek(':')) {
+      p++;
+      const b = ts[p++];
+      if (!b || b.k !== 'id' || !REF.test(b.v)) throw new FormulaError('#ERROR!');
+      return { t: 'range', a, b: b.v.replace(/\$/g, ''), ...(sheet ? { sheet } : {}) };
+    }
+    return { t: 'ref', name: a, ...(sheet ? { sheet } : {}) };
+  };
   const primary = (): Node => {
     const t = ts[p++];
     if (!t) throw new FormulaError('#ERROR!');
     if (t.k === 'num') return { t: 'num', v: t.v };
     if (t.k === 'str') return { t: 'str', v: t.v };
+    if (t.k === 'sheet') return refOrRange(ts[p++], t.v);
     if (t.k === 'op' && t.v === '(') { const x = compare(); take(')'); return x; }
     if (t.k === 'id') {
+      if (peek('!')) { p++; return refOrRange(ts[p++], t.raw); }
       if (peek('(')) {
         p++;
         const args: Node[] = [];
@@ -108,15 +139,7 @@ function parse(src: string): Node {
         return { t: 'fn', name: t.v, args };
       }
       if (t.v === 'TRUE' || t.v === 'FALSE') return { t: 'bool', v: t.v === 'TRUE' };
-      if (!REF.test(t.v)) throw new FormulaError('#NAME?');
-      const a = t.v.replace(/\$/g, '');
-      if (peek(':')) {
-        p++;
-        const b = ts[p++];
-        if (!b || b.k !== 'id' || !REF.test(b.v)) throw new FormulaError('#ERROR!');
-        return { t: 'range', a, b: b.v.replace(/\$/g, '') };
-      }
-      return { t: 'ref', name: a };
+      return refOrRange(t);
     }
     throw new FormulaError('#ERROR!');
   };
@@ -274,7 +297,47 @@ Object.assign(FUNCTIONS, {
     const keys = table(r).flat(), vals = s === undefined ? keys : table(s).flat(), ok = criterion(c);
     return keys.reduce<number>((sum, k, i) => sum + (ok(k) && typeof vals[i] === 'number' ? (vals[i] as number) : 0), 0);
   },
+  SUMIFS: (a) => {
+    if (a.length < 3 || a.length % 2 === 0) throw new FormulaError('#VALUE!');
+    const vals = table(a[0]).flat();
+    const pairs: { keys: CellValue[]; ok: (v: CellValue) => boolean }[] = [];
+    for (let i = 1; i < a.length; i += 2) {
+      const keys = table(a[i]).flat();
+      if (keys.length !== vals.length) throw new FormulaError('#VALUE!');
+      pairs.push({ keys, ok: criterion(a[i + 1]) });
+    }
+    return vals.reduce<number>((sum, v, idx) => sum + (typeof v === 'number' && pairs.every((p) => p.ok(p.keys[idx])) ? v : 0), 0);
+  },
   COUNTIF: (a) => { const [r, c] = scalar(a, 2); const ok = criterion(c); return table(r).flat().filter((k) => ok(k)).length; },
+  COUNTIFS: (a) => {
+    if (a.length < 2 || a.length % 2 !== 0) throw new FormulaError('#VALUE!');
+    const pairs: { keys: CellValue[]; ok: (v: CellValue) => boolean }[] = [];
+    for (let i = 0; i < a.length; i += 2) {
+      const keys = table(a[i]).flat();
+      if (pairs.length && keys.length !== pairs[0].keys.length) throw new FormulaError('#VALUE!');
+      pairs.push({ keys, ok: criterion(a[i + 1]) });
+    }
+    let n = 0;
+    for (let idx = 0; idx < pairs[0].keys.length; idx++) if (pairs.every((p) => p.ok(p.keys[idx]))) n++;
+    return n;
+  },
+  AVERAGEIF: (a) => {
+    const [r, c, s] = scalar(a, 2, 3);
+    const keys = table(r).flat(), vals = s === undefined ? keys : table(s).flat(), ok = criterion(c);
+    let sum = 0, count = 0;
+    for (let i = 0; i < keys.length; i++) if (ok(keys[i]) && typeof vals[i] === 'number') { sum += vals[i] as number; count++; }
+    if (!count) throw new FormulaError('#DIV/0!');
+    return sum / count;
+  },
+  XLOOKUP: (a) => {
+    const [want, keysArg, retArg, ifMissing] = scalar(a, 3, 4);
+    if (isRange(want)) throw new FormulaError('#VALUE!');
+    const keys = line(keysArg), ret = line(retArg);
+    if (keys.length !== ret.length) throw new FormulaError('#VALUE!');
+    for (let i = 0; i < keys.length; i++) if (keys[i] !== null && compareValues(keys[i], want) === 0) return ret[i];
+    if (ifMissing !== undefined) { if (isRange(ifMissing)) throw new FormulaError('#VALUE!'); return ifMissing; }
+    throw new FormulaError('#N/A');
+  },
   SUMPRODUCT: (a) => {
     if (!a.length) throw new FormulaError('#VALUE!');
     const ts = a.map((x) => table(x).flat());
@@ -319,8 +382,19 @@ Object.assign(FUNCTIONS, {
   UPPER: (a) => text(scalar(a, 1)[0]).toUpperCase(),
   LOWER: (a) => text(scalar(a, 1)[0]).toLowerCase(),
   TRIM: (a) => text(scalar(a, 1)[0]).trim().replace(/ +/g, ' '),
+  SUBSTITUTE: (a) => {
+    const [srcArg, oldArg, newArg, instArg] = scalar(a, 3, 4);
+    const src = text(srcArg), oldT = text(oldArg), newT = text(newArg);
+    if (oldT === '') return src;
+    if (instArg === undefined) return src.split(oldT).join(newT);
+    const inst = whole(instArg, 1);
+    let at = -1, n = 0;
+    while (n < inst) { at = src.indexOf(oldT, at + 1); if (at < 0) return src; n++; }
+    return src.slice(0, at) + newT + src.slice(at + oldT.length);
+  },
   ISBLANK: (a) => { const v = scalar(a, 1)[0]; return !isRange(v) && v === null; },
-  ISNUMBER: (a) => typeof scalar(a, 1)[0] === 'number'
+  ISNUMBER: (a) => typeof scalar(a, 1)[0] === 'number',
+  ISTEXT: (a) => typeof scalar(a, 1)[0] === 'string'
 } satisfies Record<string, Fn>);
 // The electrical and ELV functions (sheetElectrical.ts, sheetElv.ts): numbers in (texts where a function takes a word);
 // NaN out is #VALUE!, nothing out (no size or rating fits) is #N/A.
@@ -336,8 +410,8 @@ for (const [name, f] of Object.entries(OWN_FUNCTIONS)) {
 }
 /** The app's own functions, which Excel does not have (a saved .xlsx gets their values: sheetXlsx.ts). */
 export const APP_FUNCTIONS: string[] = Object.keys(OWN_FUNCTIONS).sort();
-/** The functions a sheet formula can use (IF and IFERROR are worked out apart: only the branch taken is evaluated). */
-export const SHEET_FUNCTIONS: string[] = [...Object.keys(FUNCTIONS), 'IF', 'IFERROR'].sort();
+/** The functions a sheet formula can use (IF, IFS, IFERROR, IFNA, ISERROR, ISNA are worked out apart). */
+export const SHEET_FUNCTIONS: string[] = [...Object.keys(FUNCTIONS), 'IF', 'IFS', 'IFERROR', 'IFNA', 'ISERROR', 'ISNA'].sort();
 
 /** Every function a formula calls, upper case — to tell an engineer which of a file's formulas the sheet cannot work out. */
 export function formulaFunctions(formula: string): string[] {
@@ -365,53 +439,100 @@ function literal(v: string | number | boolean | null | undefined): CellValue {
 }
 
 /** Every cell's value. `cached`: last values from the file a sheet was opened from, used for a formula the
- * evaluator cannot work out (a function it does not have), which is then marked `unsupported`. */
-export function evaluateSheet(cells: SheetCells, cached: Record<string, CellValue> = {}): Record<string, CellResult> {
-  const input = new Map<string, string | number | boolean | null | undefined>();
-  for (const [k, v] of Object.entries(cells)) input.set(k.toUpperCase().replace(/\$/g, ''), v);
+ * evaluator cannot work out (a function it does not have), which is then marked `unsupported`. `others`: other
+ * sheets in the same workbook, keyed by sheet name, so cross-sheet references (`Sheet2!A1`, `'MDB-1'!B4:B12`)
+ * evaluate live. */
+export function evaluateSheet(
+  cells: SheetCells,
+  cached: Record<string, CellValue> = {},
+  others?: Record<string, SheetLookup>,
+  selfName?: string
+): Record<string, CellResult> {
+  const norm = (c: SheetCells) => {
+    const m = new Map<string, string | number | boolean | null | undefined>();
+    for (const [k, v] of Object.entries(c)) m.set(k.toUpperCase().replace(/\$/g, ''), v);
+    return m;
+  };
+  const selfKey = selfName ? selfName.toLowerCase() : '';
+  const books = new Map<string, { input: Map<string, string | number | boolean | null | undefined>; cached: Record<string, CellValue> }>();
+  if (others) for (const [name, s] of Object.entries(others)) books.set(name.toLowerCase(), { input: norm(s.cells), cached: s.cached ?? {} });
+  const selfInput = norm(cells);
+  books.set(selfKey, { input: selfInput, cached });
   const done = new Map<string, CellResult>();
   const busy = new Set<string>();
 
-  const valueOf = (name: string): CellValue => {
-    const r = cell(name);
+  const targetKey = (sheet: string | undefined, curKey: string): string => {
+    if (!sheet) return curKey;
+    const k = sheet.toLowerCase();
+    if (k === selfKey && selfKey !== '') return selfKey;
+    if (books.has(k)) return k;
+    throw new FormulaError(others ? '#REF!' : '#NAME?');
+  };
+  const valueOf = (sheetKey: string, name: string): CellValue => {
+    const r = cell(sheetKey, name);
     if (r.error) throw new FormulaError(r.error);
     return r.value;
   };
-  const range = (a: string, b: string): CellValue[][] => {
+  const range = (sheetKey: string, a: string, b: string): CellValue[][] => {
     const p = cellAt(a)!, q = cellAt(b)!;
     const [c0, c1] = [Math.min(p.col, q.col), Math.max(p.col, q.col)], [r0, r1] = [Math.min(p.row, q.row), Math.max(p.row, q.row)];
     if ((c1 - c0 + 1) * (r1 - r0 + 1) > 200000) throw new FormulaError('#REF!');
     const out: CellValue[][] = [];
-    for (let r = r0; r <= r1; r++) { const row: CellValue[] = []; for (let c = c0; c <= c1; c++) row.push(valueOf(cellName(c, r))); out.push(row); }
+    for (let r = r0; r <= r1; r++) { const row: CellValue[] = []; for (let c = c0; c <= c1; c++) row.push(valueOf(sheetKey, cellName(c, r))); out.push(row); }
     return out;
   };
-  const ev = (n: Node): Arg => {
+  const ev = (n: Node, curKey: string): Arg => {
     switch (n.t) {
       case 'num': case 'str': case 'bool': return n.v;
-      case 'ref': return valueOf(n.name);
-      case 'range': return range(n.a, n.b);
-      case 'neg': return -num(ev(n.x));
-      case 'pct': return num(ev(n.x)) / 100;
+      case 'ref': return valueOf(targetKey(n.sheet, curKey), n.name);
+      case 'range': return range(targetKey(n.sheet, curKey), n.a, n.b);
+      case 'neg': return -num(ev(n.x, curKey));
+      case 'pct': return num(ev(n.x, curKey)) / 100;
       case 'fn': {
         if (n.name === 'IFERROR') {
           if (n.args.length !== 2) throw new FormulaError('#VALUE!');
           let out: Arg;
-          try { out = ev(n.args[0]); } catch (e) { if (!(e instanceof FormulaError) || e.code === '#CYCLE!') throw e; out = ev(n.args[1]); }
+          try { out = ev(n.args[0], curKey); } catch (e) { if (!(e instanceof FormulaError) || e.code === '#CYCLE!') throw e; out = ev(n.args[1], curKey); }
           if (isRange(out)) throw new FormulaError('#VALUE!');
           return out;
+        }
+        if (n.name === 'IFNA') {
+          if (n.args.length !== 2) throw new FormulaError('#VALUE!');
+          let out: Arg;
+          try { out = ev(n.args[0], curKey); } catch (e) { if (!(e instanceof FormulaError) || e.code !== '#N/A') throw e; out = ev(n.args[1], curKey); }
+          if (isRange(out)) throw new FormulaError('#VALUE!');
+          return out;
+        }
+        if (n.name === 'ISERROR' || n.name === 'ISNA') {
+          if (n.args.length !== 1) throw new FormulaError('#VALUE!');
+          try { ev(n.args[0], curKey); return false; } catch (e) {
+            if (!(e instanceof FormulaError) || e.code === '#CYCLE!') throw e;
+            return n.name === 'ISERROR' ? true : e.code === '#N/A';
+          }
         }
         if (n.name === 'IF') {
           if (n.args.length < 2 || n.args.length > 3) throw new FormulaError('#VALUE!');
-          const out = truth(ev(n.args[0])) ? ev(n.args[1]) : n.args[2] ? ev(n.args[2]) : false;
+          const out = truth(ev(n.args[0], curKey)) ? ev(n.args[1], curKey) : n.args[2] ? ev(n.args[2], curKey) : false;
           if (isRange(out)) throw new FormulaError('#VALUE!');
           return out;
         }
+        if (n.name === 'IFS') {
+          if (n.args.length < 2 || n.args.length % 2 !== 0) throw new FormulaError('#VALUE!');
+          for (let i = 0; i < n.args.length; i += 2) {
+            if (truth(ev(n.args[i], curKey))) {
+              const out = ev(n.args[i + 1], curKey);
+              if (isRange(out)) throw new FormulaError('#VALUE!');
+              return out;
+            }
+          }
+          throw new FormulaError('#N/A');
+        }
         const f = FUNCTIONS[n.name];
         if (!f) throw new FormulaError('#NAME?');
-        return f(n.args.map(ev));
+        return f(n.args.map((a) => ev(a, curKey)));
       }
       case 'op': {
-        const l = ev(n.l), r = ev(n.r);
+        const l = ev(n.l, curKey), r = ev(n.r, curKey);
         if (isRange(l) || isRange(r)) throw new FormulaError('#VALUE!');
         switch (n.op) {
           case '+': return num(l) + num(r);
@@ -430,18 +551,20 @@ export function evaluateSheet(cells: SheetCells, cached: Record<string, CellValu
       }
     }
   };
-  function cell(name: string): CellResult {
-    const got = done.get(name);
+  function cell(sheetKey: string, name: string): CellResult {
+    const id = `${sheetKey}!${name}`;
+    const got = done.get(id);
     if (got) return got;
-    const raw = input.get(name);
+    const book = books.get(sheetKey);
+    const raw = book?.input.get(name);
     let out: CellResult;
     if (!isFormula(raw)) out = { value: literal(raw) };
-    else if (busy.has(name)) return { value: null, error: '#CYCLE!' };
+    else if (busy.has(id)) return { value: null, error: '#CYCLE!' };
     else {
-      busy.add(name);
+      busy.add(id);
       try {
         if (raw.includes('#REF!')) throw new FormulaError('#REF!');
-        const v = ev(parse(raw.slice(1)));
+        const v = ev(parse(raw.slice(1)), sheetKey);
         if (isRange(v)) throw new FormulaError('#VALUE!');
         if (typeof v === 'number' && !Number.isFinite(v)) throw new FormulaError('#VALUE!');
         out = { value: typeof v === 'number' ? tidy(v) : v };
@@ -450,27 +573,48 @@ export function evaluateSheet(cells: SheetCells, cached: Record<string, CellValu
         const unknown = error === '#NAME?' && formulaFunctions(raw).some((f) => !SHEET_FUNCTIONS.includes(f));
         // A formula the evaluator cannot read or has no function for keeps the file's last value, when there is one.
         const beyond = unknown || error === '#ERROR!' || error === '#NAME?';
-        out = beyond && name in cached ? { value: cached[name], unsupported: true } : { value: null, error, ...(unknown ? { unsupported: true } : {}) };
+        const sheetCached = book?.cached ?? {};
+        out = beyond && name in sheetCached ? { value: sheetCached[name], unsupported: true } : { value: null, error, ...(unknown ? { unsupported: true } : {}) };
       }
-      busy.delete(name);
+      busy.delete(id);
     }
-    done.set(name, out);
+    done.set(id, out);
     return out;
   }
   const result: Record<string, CellResult> = {};
-  for (const k of input.keys()) result[k] = cell(k);
+  for (const k of selfInput.keys()) result[k] = cell(selfKey, k);
   return result;
 }
 
 /** A formula moved by rows and columns, as fill down and paste do: A1 follows, $A$1 stays, $A1 and A$1 follow one
- * way. A reference pushed off the sheet becomes #REF!. Text in quotes is left alone. */
+ * way. A reference pushed off the sheet becomes #REF!. Text in quotes and sheet names are left alone. */
 export function shiftFormula(formula: string, dRow: number, dCol: number): string {
   if (!isFormula(formula)) return formula;
-  return formula.replace(/"(?:[^"]|"")*"|(\$?)([A-Za-z]{1,3})(\$?)([1-9][0-9]{0,6})(?![A-Za-z0-9_(.])/g, (m, ac: string | undefined, col: string | undefined, ar: string, row: string, at: number) => {
+  return formula.replace(/"(?:[^"]|"")*"|'(?:[^']|'')*'!|(\$?)([A-Za-z]{1,3})(\$?)([1-9][0-9]{0,6})(?![A-Za-z0-9_(.!])/g, (m, ac: string | undefined, col: string | undefined, ar: string, row: string, at: number) => {
     if (col === undefined) return m;
     // Part of a longer name (a function such as LOG10, or a name): not a cell.
     if (at > 0 && /[A-Za-z0-9_.]/.test(formula[at - 1])) return m;
     const c = ac ? colIndex(col.toUpperCase()) : colIndex(col.toUpperCase()) + dCol, r = ar ? Number(row) : Number(row) + dRow;
     return c < 1 || r < 1 ? '#REF!' : `${ac ?? ''}${colName(c)}${ar}${r}`;
+  });
+}
+
+/** Format a sheet name for use before "!" in a formula (quoted when it has spaces/symbols or looks like a cell name). */
+export function formatSheetPrefix(name: string): string {
+  const simple = /^[A-Za-z_][A-Za-z0-9_.]*$/.test(name) && !REF.test(name.toUpperCase());
+  return simple ? `${name}!` : `'${name.replace(/'/g, "''")}'!`;
+}
+
+/** Updates cross-sheet references in a formula when a sheet is renamed from `oldName` to `newName`. */
+export function renameSheetInFormula(formula: string, oldName: string, newName: string): string {
+  if (!isFormula(formula) || oldName.toLowerCase() === newName.toLowerCase()) return formula;
+  const target = oldName.toLowerCase(), next = formatSheetPrefix(newName);
+  return formula.replace(/"(?:[^"]|"")*"|'((?:[^']|'')*)'!|([A-Za-z_][A-Za-z0-9_.]*)!/g, (m, q: string | undefined, bare: string | undefined, at: number) => {
+    if (q !== undefined) return q.replace(/''/g, "'").toLowerCase() === target ? next : m;
+    if (bare !== undefined) {
+      if (at > 0 && /[A-Za-z0-9_.]/.test(formula[at - 1])) return m;
+      return bare.toLowerCase() === target ? next : m;
+    }
+    return m;
   });
 }

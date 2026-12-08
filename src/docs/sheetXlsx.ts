@@ -90,6 +90,7 @@ export async function readXlsx(data: ArrayBuffer, fileName: string, existing: Sh
   const wb = new ExcelJS.Workbook();
   await wb.xlsx.load(data);
   const out: Sheet[] = [];
+  const rawResults: Record<string, CellValue>[] = [];
   const report: XlsxReport = { sheets: 0, cells: 0, formulas: 0, keptFormulas: 0, keptBecause: [], mergedAreas: 0, cut: [] };
   const why = new Set<string>();
   for (const ws of wb.worksheets) {
@@ -153,16 +154,24 @@ export async function readXlsx(data: ArrayBuffer, fileName: string, existing: Sh
       const w = ws.getColumn(c).width;
       if (w) { const px = Math.round(Math.min(400, Math.max(40, w * PX_PER_CHAR + PX_PAD))); if (px !== DEFAULT_WIDTH) widths[colName(c)] = px; }
     }
-    // Formulas the app cannot read or has no function for keep the file's value. Found by working the sheet out:
-    // first with every file value at hand, then keeping only the ones that were needed.
-    const all0: NonNullable<Sheet['kept']> = Object.fromEntries(Object.entries(results).map(([k, v]) => [k, { f: cells[k], v }]));
-    const tried = sheetValues({ ...s, cells, kept: all0 });
-    const kept: NonNullable<Sheet['kept']> = {};
-    for (const [k, r] of Object.entries(tried)) if (r.unsupported && all0[k]) { kept[k] = all0[k]; report.keptFormulas++; why.add(beyond(cells[k])); }
     report.mergedAreas += merges.length;
     if (cut) report.cut.push(name);
-    out.push({ ...s, cells, ...(Object.keys(styles).length ? { styles } : {}), ...(Object.keys(widths).length ? { widths } : {}), ...(Object.keys(kept).length ? { kept } : {}), ...(merges.length ? { merges } : {}),
+    const all0: NonNullable<Sheet['kept']> = Object.fromEntries(Object.entries(results).map(([k, v]) => [k, { f: cells[k], v }]));
+    out.push({ ...s, cells, ...(Object.keys(styles).length ? { styles } : {}), ...(Object.keys(widths).length ? { widths } : {}), ...(Object.keys(all0).length ? { kept: all0 } : {}), ...(merges.length ? { merges } : {}),
       rows: Math.max(DEFAULT_ROWS, rows + 5), cols: Math.max(DEFAULT_COLS, Math.min(MAX_COLS, cols + 2)) });
+    rawResults.push(results);
+  }
+  // Evaluate all sheets together so cross-sheet formulas (`Sheet2!A1`, `'MDB-1'!B4:B12`) resolve live;
+  // only formulas the evaluator still cannot compute keep their file cached value.
+  const allDrafts = [...existing, ...out];
+  for (let i = 0; i < out.length; i++) {
+    const s = out[i], results = rawResults[i];
+    const all0: NonNullable<Sheet['kept']> = Object.fromEntries(Object.entries(results).map(([k, v]) => [k, { f: s.cells[k], v }]));
+    const tried = sheetValues(s, allDrafts);
+    const kept: NonNullable<Sheet['kept']> = {};
+    for (const [k, r] of Object.entries(tried)) if (r.unsupported && all0[k]) { kept[k] = all0[k]; report.keptFormulas++; why.add(beyond(s.cells[k])); }
+    const { kept: _drop, ...bare } = s;
+    out[i] = Object.keys(kept).length ? { ...bare, kept } : bare;
   }
   report.sheets = out.length;
   report.keptBecause = [...why].sort();
@@ -195,7 +204,7 @@ export function buildXlsx(sheets: Sheet[]): ExcelJS.Workbook {
       const paper = s.paper ?? 'A4', h = headingRows(s);
       ws.pageSetup = { ...ws.pageSetup, paperSize: (paper.startsWith('A3') ? 8 : 9) as ExcelJS.PaperSize, orientation: paper.includes('portrait') ? 'portrait' : 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, ...(h ? { printTitlesRow: `${h.top}:${h.bottom}` } : {}) };
     }
-    const values = sheetValues(s);
+    const values = sheetValues(s, sheets);
     for (const [k, typed] of Object.entries(s.cells)) {
       const c = ws.getCell(k), r = values[k];
       if (typed.startsWith('=') && typed.length > 1) {

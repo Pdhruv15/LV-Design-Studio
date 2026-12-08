@@ -282,7 +282,7 @@ describe('Sheets page', () => {
     const wb = new ExcelJS.Workbook(), ws = wb.addWorksheet('DB-GF-01');
     ws.addRow(['Ckt', 'W', 'Qty', 'kW']);
     ws.addRow(['L1', 60, 20, { formula: 'B2*C2/1000', result: 1.2 }]);
-    ws.addRow(['', '', '', { formula: 'XLOOKUP("L1",A2:A2,D2:D2)', result: 1.2 }]);
+    ws.addRow(['', '', '', { formula: 'NPV(0.1,D2:D2)', result: 1.2 }]);
     const file = new File([(await wb.xlsx.writeBuffer()) as ArrayBuffer], 'Load schedule.xlsx');
     if (!file.arrayBuffer) Object.defineProperty(file, 'arrayBuffer', { value: async () => (await wb.xlsx.writeBuffer()) as ArrayBuffer });
     render(book({ A1: 'mine' }));
@@ -294,7 +294,7 @@ describe('Sheets page', () => {
     expect(td('D2').textContent).toBe('1.2');
     expect(td('D3').className).toContain('shx-keep');
     expect(td('D3').title).toContain('Kept from the Excel file');
-    expect(status[status.length - 1]).toContain("1 kept with the file's value (XLOOKUP)");
+    expect(status[status.length - 1]).toContain("1 kept with the file's value (NPV)");
     saved.length = 0;
     await act(async () => { tool('Save as .xlsx').click(); await vi.waitFor(() => expect(saved.length).toBe(1)); });
     expect(saved[0].name).toBe('Load-schedule.xlsx');
@@ -302,7 +302,7 @@ describe('Sheets page', () => {
     await back.xlsx.load(saved[0].bytes.buffer as ArrayBuffer);
     expect(back.worksheets.map((x) => x.name)).toEqual(['Sheet 1', 'DB-GF-01']);
     expect(back.getWorksheet('DB-GF-01')!.getCell('D2').value).toEqual({ formula: 'B2*C2/1000', result: 1.2 });
-    expect(back.getWorksheet('DB-GF-01')!.getCell('D3').value).toEqual({ formula: 'XLOOKUP("L1",A2:A2,D2:D2)', result: 1.2 });
+    expect(back.getWorksheet('DB-GF-01')!.getCell('D3').value).toEqual({ formula: 'NPV(0.1,D2:D2)', result: 1.2 });
   });
 
   it('a file that is not an Excel workbook says so and changes nothing', async () => {

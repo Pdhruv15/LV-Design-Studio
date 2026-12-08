@@ -1,5 +1,6 @@
 import { AMBIENT_RANGE_C, ambientCorrectionFactor, cables, defaultCpcMm2, getCable } from './cableTable';
 import { groupFactor } from './electrical';
+import { imbalancePct } from './loadSchedule';
 import { currentFromPower, nextBreaker, pfCorrection, powerFromCurrent, transformer, voltageDrop, type Phases } from './quick';
 import { STANDARD_TRANSFORMER_KVA } from './sizing';
 
@@ -71,5 +72,7 @@ export const ELECTRICAL_FUNCTIONS: Record<string, SheetFunction> = {
   /** FAULTKA(kVA, impedance %, [V]): the fault at a transformer's LV terminals (infinite MV source, c = 1.05), kA. */
   FAULTKA: { min: 2, max: 3, fn: (a) => transformer(a[0], a[2] ?? 400, a[1]).faultKA },
   /** KVAR(kW, pf now, pf target): the capacitor kvar to raise the power factor; 0 when it is already there. */
-  KVAR: { min: 3, max: 3, fn: (a) => pfCorrection(a[0], a[1], a[2]).kvar }
+  KVAR: { min: 3, max: 3, fn: (a) => pfCorrection(a[0], a[1], a[2]).kvar },
+  /** PHASEIMBAL(R, Y, B): three-phase load imbalance ((max − min) / average, in %). */
+  PHASEIMBAL: { min: 3, max: 3, fn: (a) => (a[0] >= 0 && a[1] >= 0 && a[2] >= 0 ? imbalancePct({ R: a[0], Y: a[1], B: a[2] }) : NaN) }
 };

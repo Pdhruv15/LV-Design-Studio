@@ -1,5 +1,6 @@
 import { cellAt } from '../calc/sheetFormula';
-import { shownRows, type Sheet } from './sheets';
+import type { Project } from '../types';
+import { sheetValues, shownRows, type Sheet } from './sheets';
 import type { SpecImage, SpecTable } from './specDoc';
 
 /**
@@ -41,12 +42,27 @@ export function tableFromText(text: string): string[][] | undefined {
   return tidy(rows);
 }
 
-/** One of the project's sheets as a table: its filled cells as they show (a copy — it does not follow the sheet). */
-export function tableFromSheet(sheet: Sheet): string[][] | undefined {
+/** One of the project's sheets as a table: its filled cells as they show (pass `allSheets` so cross-sheet formulas evaluate live). */
+export function tableFromSheet(sheet: Sheet, allSheets?: Sheet[]): string[][] | undefined {
   let r1 = 0, c1 = 0;
   for (const [k, v] of Object.entries(sheet.cells)) { const at = v === '' ? undefined : cellAt(k); if (at) { r1 = Math.max(r1, at.row); c1 = Math.max(c1, at.col); } }
   if (!r1) return undefined;
-  return tidy(shownRows(sheet, { r0: 1, c0: 1, r1: Math.min(r1, TABLE_MAX_ROWS), c1: Math.min(c1, TABLE_MAX_COLS) }));
+  return tidy(shownRows(sheet, { r0: 1, c0: 1, r1: Math.min(r1, TABLE_MAX_ROWS), c1: Math.min(c1, TABLE_MAX_COLS) }, sheetValues(sheet, allSheets)));
+}
+
+/** A submittal-ready board schedule table built directly from the project's boards. */
+export function boardScheduleRows(p: Project): string[][] {
+  const header = ['Board', 'Name', 'Type', 'Rated (A)', 'Icw (kA)', 'IP', 'Location'];
+  const rows = p.boards.slice(0, TABLE_MAX_ROWS - 1).map((b) => [
+    b.id,
+    b.name || '',
+    b.kind ?? '',
+    b.ratedCurrentA ? String(b.ratedCurrentA) : '–',
+    b.busbarIcwKa ? String(b.busbarIcwKa) : '–',
+    b.ipRating || '–',
+    b.location || '–'
+  ]);
+  return [header, ...rows];
 }
 
 export const tableSize = (t: SpecTable): [number, number] => [t.rows.length, t.rows[0]?.length ?? 0];

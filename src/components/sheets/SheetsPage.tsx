@@ -7,7 +7,7 @@ import {
 import type { Project } from '../../types';
 import { cellAt, cellName, colName } from '../../calc/sheetFormula';
 import {
-  allBordered, allStyled, area, DEFAULT_WIDTH, deleteCols, deleteRows, edgesOf, fillDownEdits, insertCols, insertRows, mergeArea, mergeAt, newSheet, pasteEdits, rawRows, sheetNameError, sheetValues, shown, shownRows, sumFormula,
+  allBordered, allStyled, area, DEFAULT_WIDTH, deleteCols, deleteRows, edgesOf, fillDownEdits, insertCols, insertRows, mergeArea, mergeAt, newSheet, pasteEdits, rawRows, renameSheetInBook, sheetNameError, sheetValues, shown, shownRows, sumFormula,
   unmergeArea, withNextWidth, withStyle, type Area, type Sheet, type SheetAlign, type SheetBook, type SheetNumberFormat, type SheetStyle
 } from '../../model/sheets';
 import { addCircuitRow, discardPending, fillLinked, linkAt, linkFields, linkMode, pendingCount, typeLinked, typeRefusal } from '../../docs/sheetLink';
@@ -101,9 +101,9 @@ export default function SheetsPage({ project, onChange, onStatus, onUndo, openSh
   const book = useMemo(() => (project.sheets?.sheets.length ? project.sheets : EMPTY_BOOK()), [project.sheets]);
   const [sheetId, setSheetId] = useState(() => (book.sheets.some((s) => s.id === openSheetId) ? openSheetId! : book.sheets[0].id));
   useEffect(() => { if (openSheetId && book.sheets.some((s) => s.id === openSheetId)) setSheetId(openSheetId); }, [openSheetId]); // eslint-disable-line react-hooks/exhaustive-deps -- picks the sheet when the id arrives or changes, not on later edits
-  const stored = book.sheets.find((s) => s.id === sheetId) ?? book.sheets[0];
-  /** The shown sheet is live: a linked sheet is filled from the project, and saving stores the filled sheet. */
-  const sheet = useMemo(() => fillLinked(project, stored), [project, stored]);
+  /** Every sheet in the book is live: linked sheets are filled from the project so cross-sheet formulas stay current. */
+  const filledSheets = useMemo(() => book.sheets.map((x) => fillLinked(project, x)), [project, book.sheets]);
+  const sheet = filledSheets.find((s) => s.id === sheetId) ?? filledSheets[0];
   const [panel, setPanel] = useState<'link' | 'formats' | null>(null);
   const [showLinks, setShowLinks] = useState(true);
   const [tab, setTab] = useState<Tab>('home');
@@ -120,7 +120,7 @@ export default function SheetsPage({ project, onChange, onStatus, onUndo, openSh
   const tabStrip = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
 
-  const values = useMemo(() => sheetValues(sheet), [sheet]);
+  const values = useMemo(() => sheetValues(sheet, filledSheets), [sheet, filledSheets]);
   const sel: Area = useMemo(() => area(act, anchor), [act, anchor]);
   const name = cellName(act.c, act.r);
   const raw = sheet.cells[name] ?? '';
@@ -256,7 +256,8 @@ export default function SheetsPage({ project, onChange, onStatus, onUndo, openSh
     setRenaming(null);
     if (v.trim() === sheet.name) return;
     const e = sheetNameError(v, book.sheets.filter((s) => s.id !== sheet.id));
-    if (e) onStatus?.(e); else save({ ...sheet, name: v.trim() });
+    if (e) onStatus?.(e);
+    else onChange({ ...project, sheets: { ...book, sheets: renameSheetInBook(book.sheets, sheet.id, v) } }, true);
   };
 
   const onKey = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -308,7 +309,7 @@ export default function SheetsPage({ project, onChange, onStatus, onUndo, openSh
     <div className="shx">
       <style>{CSS}</style>
       <h3>Sheets</h3>
-      <p className="shx-note">Your own schedules in an Excel-style grid, saved with the project. Formulas: + − × ÷, SUM, AVERAGE, MIN, MAX, COUNT, ROUND, ROUNDUP, ROUNDDOWN, IF, AND, OR, NOT, ABS, SQRT, VLOOKUP. Open an Excel file from the File tab: its formulas, bold, alignment, number formats and widths are kept, and a formula the app cannot work out keeps its value from the file (shown with a dotted underline). Linking columns to the project comes in the next stage.</p>
+      <p className="shx-note">Your own schedules in an Excel-style grid, saved with the project. Formulas: + − × ÷, cross-sheet refs (Sheet2!A1, &apos;MDB-1&apos;!B4:B12), SUM, SUMIF/SUMIFS, COUNTIF/COUNTIFS, AVERAGE/AVERAGEIF, MIN, MAX, ROUND, IF/IFS/IFERROR/IFNA, VLOOKUP, XLOOKUP, plus electrical functions (AMPS, VD, BREAKER, CABLESIZE, CPC, PHASEIMBAL). Open an Excel file from the File tab: its formulas, bold, alignment, number formats and widths are kept, and any Excel-only formula keeps its file value (shown with a dotted underline).</p>
 
       <div className="shx-ribbon">
         <div className="shx-tabs" role="tablist" aria-label="Sheet tools">
