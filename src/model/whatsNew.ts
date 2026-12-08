@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.437', date: '2026-12-08',
+    items: [
+      { title: 'Short circuit: running cases', text: 'The fault points table now takes Ik″ max from the strongest running case and Ik min from the weakest, each with the case name. A row of chips above the table lists the cases (All sources and Weakest supply alone to start with); click one to tick which supplies, generators and motors run, or use + Add case, for example Generator only (island).' }
+    ]
+  },
+  {
     version: '2.435', date: '2026-12-08',
     items: [
       { title: 'Short circuit: Turn into full project', text: 'Turn into full project (SLD ribbon, Project group, or Project settings) now opens a preview first: what stays as drawn, which tabs and fields come back, and what is left as to-do. A fault-duty table lists the Icu, Icm and Icw each incomer and outgoing breaker must meet (an isolator is checked on Icw, never Icu). Optionally suggest breakers from the fault level, marked suggested, and keep a copy of the study. Undo turns it back.' }

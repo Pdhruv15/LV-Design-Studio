@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import type Ribbon from './components/Ribbon';
 import { faultPointResults } from './calc/faultPoints';
+import { faultByCase } from './calc/runningCases';
 import { sampleProject } from './data/sampleProject';
 import { faultRowCells } from './components/FaultPointsTable';
 
@@ -63,7 +64,11 @@ describe('short circuit study: fault table under the SLD', () => {
     await act(async () => button('Fault points')!.click());
     const rows = () => [...host.querySelectorAll<HTMLTableRowElement>('.res-drawer tbody tr')];
     expect(rows()).toHaveLength(2);
-    const expected = faultPointResults(sampleProject).map((r) => faultRowCells(r));
+    const byCase = faultByCase(sampleProject);
+    const expected = faultPointResults(sampleProject).map((r) => {
+      const fig = byCase[r.point.id], c = faultRowCells(r, fig); // the Ik″ max and Ik min cells carry the name of their running case
+      return c.map((v, i) => (i === 3 ? v + fig.maxCase : i === 4 ? v + (fig.minCase ?? '') : v));
+    });
     expect(rows().map((tr) => [...tr.cells].map((c) => c.textContent))).toEqual(expected);
     // The marks carry their Ik″ on the drawing.
     const labels = [...host.querySelectorAll('g.fault-mark')].map((g) => [g.getAttribute('data-lv-id'), g.querySelector('text.res')?.textContent]).sort();

@@ -372,6 +372,13 @@ export interface ExistingInfo {
 
 /** A fault point marked on the SLD: on a board's busbar (`boardId`), or on a circuit's cable (`feederId`) at
  * `distanceM` from the board it leaves (absent = the far end, 0 = the start). `id` is the mark's number, F1, F2… */
+/** One running case of a short circuit study: `sources` are the ticked sources, as keys of `runningSources` (`<board>:supply`, `<board>:gen`, `motors`). */
+export interface RunningCase {
+  id: string;
+  name: string;
+  sources: string[];
+}
+
 export interface FaultPoint {
   id: string;
   name?: string;
@@ -811,6 +818,8 @@ export interface Project {
   purpose?: 'shortCircuit';
   /** Fault points placed on the SLD (F1, F2…), listed in the short circuit report. */
   faultPoints?: FaultPoint[];
+  /** Short circuit study: the running cases (which sources run). Absent: the two automatic cases, all sources and the weakest supply alone. */
+  runningCases?: RunningCase[];
   /** Base power of the per-unit tables in the short circuit report, MVA (absent = 100). */
   baseMva?: number;
   /** Cable data by type: each cable is calculated with the R, X, rating, temperature limits and k of its own
