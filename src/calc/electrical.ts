@@ -13,6 +13,7 @@ import { tapBoostPct } from './transformerVoltage';
 import { fmtFixed } from '../util/format';
 import { checkLimits, type LimitCheck } from './authorityLimits';
 import { buswayTapOf } from './busway';
+import { txTag } from '../model/transformers';
 
 const SQRT3 = Math.sqrt(3);
 
@@ -618,6 +619,9 @@ export function impedanceToBoard(project: Project, boardId: string, seen = new S
 export const MOTOR_LOCKED_ROTOR_MULTIPLE = 5;
 export const MOTOR_RX = 0.42;
 
+/** Whether running motors add to the fault levels: the project's own choice, else on in a short circuit study and off otherwise. */
+export const motorsRun = (p: Pick<Project, 'motorContribution' | 'purpose'>): boolean => p.motorContribution ?? p.purpose === 'shortCircuit';
+
 /** A source of fault current on a board other than its supply: a standby set running in parallel with the supply,
  * or a running motor (one row per motor, behind its own cable). `z` is its impedance up to the busbar. */
 export interface LocalSource { kind: 'generator' | 'motor'; label: string; kva: number; z: Impedance }
@@ -627,7 +631,7 @@ export function localSources(project: Project, board: Board): LocalSource[] {
   if (sb?.parallel && positiveNum(sb.kva)) {
     out.push({ kind: 'generator', label: `Generator at ${board.id}, in parallel`, kva: sb.kva, z: standbyMaxZ(board, v)! });
   }
-  if (project.motorContribution) {
+  if (motorsRun(project)) {
     for (const f of feedersOn(project, board.id)) {
       // A drive feeds no fault current back; every other starter is bypassed or closed once the motor runs.
       if (!isMotor(f) || starterOf(f) === 'VFD' || !(f.loadKw > 0)) continue;
@@ -640,7 +644,7 @@ export function localSources(project: Project, board: Board): LocalSource[] {
 }
 /** Whether any board has such a source (none: the fault levels are the supply path alone, as before). */
 const hasLocalSources = (project: Project): boolean =>
-  memoized(project, 'localSources', () => project.boards.some((b) => b.standby?.parallel && positiveNum(b.standby.kva)) || (!!project.motorContribution && project.feeders.some((f) => isMotor(f) && starterOf(f) !== 'VFD')));
+  memoized(project, 'localSources', () => project.boards.some((b) => b.standby?.parallel && positiveNum(b.standby.kva)) || (motorsRun(project) && project.feeders.some((f) => isMotor(f) && starterOf(f) !== 'VFD')));
 
 /** The supply path alone to a board's busbar (no source at or below the board itself). */
 const supplyPathZ = (project: Project, board: Board, seen: Set<string>): Impedance => memoized(project, `zSupply:${board.id}`, () => impedanceToBoardOf(project, board, seen));
@@ -685,6 +689,29 @@ function downSourcesZ(project: Project, board: Board, seen: Set<string>): Impeda
     }
     return branches.length ? parallelZ(branches) : undefined;
   });
+}
+
+/** One of the parallel branches that meet at a board's busbar in a fault: the supply path, a generator in parallel, the running
+ * motors (all as one), or the sources below the board through their cable. Their parallel combination is `impedanceToBoard`. */
+export interface FaultBranch { label: string; kind: 'supply' | 'generator' | 'motors' | 'below'; z: Impedance }
+
+/** The branches that feed a fault on a board's busbar, mirroring `impedanceToBoard` / `downSourcesZ` (so their parallel is exactly it). */
+export function faultBranches(project: Project, boardId: string): FaultBranch[] {
+  const board = boardOf(project, boardId);
+  if (!board) return [];
+  const incomer = board.upstreamId ? findIncomer(project, board) : undefined;
+  const out: FaultBranch[] = [{ label: board.upstreamId ? `through ${incomer?.id ?? board.upstreamId}` : txTag(project, board.id) ?? 'Source', kind: 'supply', z: supplyPathZ(project, board, new Set([boardId])) }];
+  if (!hasLocalSources(project)) return out;
+  const locals = localSources(project, board), motors = locals.filter((s) => s.kind === 'motor');
+  for (const g of locals) if (g.kind === 'generator') out.push({ label: 'Generator', kind: 'generator', z: g.z });
+  if (motors.length) out.push({ label: 'motors', kind: 'motors', z: motors.length > 1 ? parallelZ(motors.map((s) => s.z)) : motors[0].z });
+  const seen = new Set([board.id]);
+  for (const f of feedersOn(project, board.id)) {
+    const child = f.feedsBoardId ? boardOf(project, f.feedsBoardId) : undefined;
+    const d = child && child.upstreamId === board.id ? downSourcesZ(project, child, seen) : undefined;
+    if (d) out.push({ label: `from ${child!.id}`, kind: 'below', z: viaFeeder(project, f, child!, d) });
+  }
+  return out;
 }
 
 /** True when the fault level at a board rests on the placeholder source: the first board at the top of its supply

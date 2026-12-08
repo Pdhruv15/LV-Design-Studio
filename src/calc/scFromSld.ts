@@ -1,7 +1,8 @@
-import { C_MV, GENERATOR_XR, gridFaultMva, gridSourceOf, parallelGroup, runsOf, standbyXdPct, supplySourceLevel, DEFAULT_TRANSFORMER_XR } from './electrical';
+import { C_MV, GENERATOR_XR, motorsRun, gridFaultMva, gridSourceOf, parallelGroup, runsOf, standbyXdPct, supplySourceLevel, DEFAULT_TRANSFORMER_XR } from './electrical';
 import { boardVoltageV } from './boardVoltage';
 import { DEFAULT_FAMILY, feederFamily } from './cableFamily';
 import { isMotor, runningKva, starterOf } from './motor';
+import { supplyMinZ } from './minFault';
 import { baseMvaOf, peakFactor } from './perUnit';
 import { solveSketch, SC_MOTOR_PF, type ScBus, type ScFaultPoint, type ScResult, type ScSketch, type ScSolution } from './scSketch';
 import { transformerPrimaryKv } from './transformerVoltage';
@@ -109,12 +110,12 @@ function sketchOf(project: Project): Built {
         // A supply with a stated, calculated or assumed level, and its incoming cable: the level's own impedance gives its fault MVA.
         const z = supplySourceLevel(project, b).z, zAbs = Math.hypot(z.r, z.x), v = boardVoltageV(project, b.id);
         const cable = supplyIncomerFeeder(b), from = cable ? bus(`SRC:${b.id}`, `Source of ${b.id}`) : here;
-        sketch.sources.push({ id: `S:${b.id}`, busId: from, kv: v / 1000, faultMva: (C_MV * v * v) / zAbs / 1e6, xr: z.r > 0 ? z.x / z.r : XR_REACTIVE });
+        sketch.sources.push({ id: `S:${b.id}`, busId: from, kv: v / 1000, faultMva: (C_MV * v * v) / zAbs / 1e6, xr: z.r > 0 ? z.x / z.r : XR_REACTIVE, zMinOhm: supplyMinZ(project, b) });
         if (cable) sketch.cables.push({ id: `${b.id}:supply`, fromBusId: from, toBusId: here, csaMm2: cable.cableCsaMm2, family: DEFAULT_FAMILY, lengthM: cable.lengthM, runs: runsOf(cable) });
       }
     }
     if (b.standby?.parallel && positive(b.standby.kva)) {
-      sketch.generators.push({ id: `G:${b.id}`, name: `Generator at ${b.id}`, busId: here, kva: b.standby.kva, xdSubPct: standbyXdPct(b), ...(positive(b.standby.xdTransientPct) ? { xdTransPct: b.standby.xdTransientPct } : {}), ...(positive(b.standby.raPct) ? { raPct: b.standby.raPct } : {}), xr: GENERATOR_XR });
+      sketch.generators.push({ id: `G:${b.id}`, name: `Generator at ${b.id}`, busId: here, kva: b.standby.kva, xdSubPct: standbyXdPct(b), ...(positive(b.standby.xdTransientPct) ? { xdTransPct: b.standby.xdTransientPct } : {}), ...(positive(b.standby.raPct) ? { raPct: b.standby.raPct } : {}), xr: GENERATOR_XR, minOff: true });
     }
   }
 
@@ -132,11 +133,11 @@ function sketchOf(project: Project): Built {
         sketch.transformers.push({ id: `T:${f.id}`, name: `Transformer on ${f.id}`, fromBusId: a, toBusId: tx, kva: t.sourceKva!, primaryKv: positive(t.sourcePrimaryKv) ? t.sourcePrimaryKv : kvOf(from), secondaryKv: secKv, zPct: t.sourceImpedancePct!, xr: t.sourceXr ?? DEFAULT_TRANSFORMER_XR, pkKw: t.sourcePkKw, vectorGroup: t.vectorGroup, tapPct: t.sourceTapPct });
         if (f.lengthM > 0) cable(b, tx);
       } else cable(b, a);
-    } else if (!f.feedsBoardId && (marked.has(f.id) || (project.motorContribution && isMotor(f) && starterOf(f) !== 'VFD' && f.loadKw > 0))) {
+    } else if (!f.feedsBoardId && (marked.has(f.id) || (motorsRun(project) && isMotor(f) && starterOf(f) !== 'VFD' && f.loadKw > 0))) {
       // A load circuit: a dead end for a fault point on its cable, and a motor's contribution when it runs.
       const end = bus(`END:${f.id}`, f.id);
       cable(end, boardBus(from));
-      if (project.motorContribution && isMotor(f) && starterOf(f) !== 'VFD' && f.loadKw > 0) sketch.motors.push({ id: `M:${f.id}`, busId: end, kw: runningKva(f) * SC_MOTOR_PF });
+      if (motorsRun(project) && isMotor(f) && starterOf(f) !== 'VFD' && f.loadKw > 0) sketch.motors.push({ id: `M:${f.id}`, busId: end, kw: runningKva(f) * SC_MOTOR_PF });
     }
   }
 

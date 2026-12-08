@@ -7,6 +7,7 @@ import { RuleRows, newRule } from './docs/RuleRows';
 import { ruleIssues } from '../model/designRules';
 import { fmtDate } from '../util/format';
 import { DEFAULT_BASE_MVA } from '../calc/perUnit';
+import { motorsRun } from '../calc/electrical';
 import { LV_VOLTAGES_V } from '../calc/transformerVoltage';
 import { canTurnIntoFull, isShortCircuit, SEVERAL_VOLTAGES_NOTE, turnIntoFull } from '../model/shortCircuitMode';
 
@@ -102,7 +103,7 @@ export default function ProjectSettings({ project, onSave, onClose }: { project:
           Cable data by type: calculate each cable with the data of its own type (copper or aluminium, XLPE or PVC, single-core or multicore). Off: every cable is calculated as copper / XLPE / multicore.
         </label>
         <label className="row" style={{ gridColumn: '1 / -1' }}>
-          <input type="checkbox" checked={!!p.motorContribution} onChange={(e) => set('motorContribution', e.target.checked || undefined)} />
+          <input type="checkbox" checked={motorsRun(p)} onChange={(e) => set('motorContribution', e.target.checked || (p.purpose === 'shortCircuit' ? false : undefined))} />
           Fault levels: include the contribution of running motors (5 × rated current each, behind its cable; motors on a variable speed drive are left out). Off: neglected.
         </label>
         <label className="row" style={{ gridColumn: '1 / -1' }}>

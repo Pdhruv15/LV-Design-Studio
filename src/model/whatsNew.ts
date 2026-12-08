@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.432', date: '2026-12-07',
+    items: [
+      { title: 'Short circuit: what feeds each fault', text: 'The fault points table has a new Fed by column: the transformer, generator and motors, each with its share of the fault current, in kA. Generators and motors at the LV board now also add to a fault on the MV side, through the transformer.' },
+      { title: 'Short circuit: motors and minimum fault', text: 'Running motors now count in a short circuit study unless you switch them off in the project settings. The minimum fault current is worked out the same way on every network: motors off, a generator in parallel with the supply off.' }
+    ]
+  },
+  {
     version: '2.429', date: '2026-12-07',
     items: [
       { title: 'Design CAD: Rescale annotation (RESCALE)', text: 'Moving a plan from 1:100 to 1:200? RESCALE resizes the texts, notes, dimensions, leaders, tags, keynotes and clouds already drawn so they print the same size, and sets the new annotation scale. Walls, trays and devices are left as they are.', action: 'cad', actionLabel: 'Open Design CAD' },

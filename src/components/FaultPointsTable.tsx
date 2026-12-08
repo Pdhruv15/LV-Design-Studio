@@ -10,10 +10,10 @@ const pu3 = (v: number): string => (Number.isFinite(v) ? v.toFixed(3) : '—');
 export function faultRowCells(r: FaultPointResult): string[] {
   const place = `${r.point.name ? `${r.point.name}: ` : ''}${r.place}`;
   if (r.problem) return [r.point.id, place, `No result: ${r.problem}`];
-  return [r.point.id, place, String(+r.kv.toFixed(3)), txt.fault(r.ikKa), r.ikMinKa !== undefined ? txt.fault(r.ikMinKa) : '—', txt.fault(r.ipKa), Number.isFinite(r.xr) ? r.xr.toFixed(1) : '—', pu3(r.pu.z), r.earthKa !== undefined ? txt.fault(r.earthKa) : '—'];
+  return [r.point.id, place, String(+r.kv.toFixed(3)), txt.fault(r.ikKa), r.ikMinKa !== undefined ? txt.fault(r.ikMinKa) : '—', txt.fault(r.ipKa), Number.isFinite(r.xr) ? r.xr.toFixed(1) : '—', pu3(r.pu.z), r.earthKa !== undefined ? txt.fault(r.earthKa) : '—', r.fedBy?.length ? r.fedBy.map((b) => `${b.label} ${b.ka.toFixed(1)}`).join(' · ') : '—'];
 }
 
-const HEADERS = ['Point', 'Place', 'kV', 'Ik″ 3-phase (kA)', 'Ik min (kA)', 'ip (kA)', 'X/R', 'Z (p.u.)', 'Line-earth, minimum (kA)'];
+const HEADERS = ['Point', 'Place', 'kV', 'Ik″ 3-phase (kA)', 'Ik min (kA)', 'ip (kA)', 'X/R', 'Z (p.u.)', 'Line-earth, minimum (kA)', 'Fed by'];
 const NUM = [2, 3, 4, 5, 6, 7, 8];
 
 /** Fault table of a short circuit study project, under the SLD: one row per fault mark; a click on a row selects the
@@ -34,7 +34,7 @@ export function FaultPointsTable({ project, selectedId, onSelect }: { project: P
               <tr key={r.point.id} className={selectedId === r.point.id ? 'sel' : ''} onClick={() => onSelect(r.point.id)}>
                 <td>{c[0]}</td>
                 <td>{c[1]}</td>
-                {r.problem ? <td className="st warn" colSpan={HEADERS.length - 2}>{c[2]}</td> : c.slice(2).map((v, i) => <td key={i} className="num">{v}</td>)}
+                {r.problem ? <td className="st warn" colSpan={HEADERS.length - 2}>{c[2]}</td> : c.slice(2).map((v, i) => <td key={i} className={NUM.includes(i + 2) ? 'num' : undefined}>{v}</td>)}
               </tr>
             );
           })}
