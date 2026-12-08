@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.437', date: '2026-12-08',
+    items: [
+      { title: 'Short circuit: running cases', text: 'The fault points table now takes Ik″ max from the strongest running case and Ik min from the weakest, each with the case name. A row of chips above the table lists the cases (All sources and Weakest supply alone to start with); click one to tick which supplies, generators and motors run, or use + Add case, for example Generator only (island).' }
+    ]
+  },
+  {
     version: '2.436', date: '2026-12-08',
     items: [
       { title: 'Short circuit: devices still to choose', text: 'After a study is turned into a full project, each breaker or isolator still to be chosen shows as a dashed ? on the System diagram tab, with the duty it must meet (for example MCCB, Icu 35.9 kA, Icm 86.6 kA) as its tooltip, and as a line in the project to-do list. Click it to open the circuit or board as before; typing the Icu or Icm of a suggested breaker accepts it.' }

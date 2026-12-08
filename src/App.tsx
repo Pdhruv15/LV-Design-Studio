@@ -2097,7 +2097,7 @@ export default function App() {
                 {resTabEff && (
                   <div className="rd-body">
                     {resTabEff === 'faults' ? (
-                      <FaultPointsTable project={project} selectedId={faultSel} onSelect={setFaultSel} />
+                      <FaultPointsTable project={project} selectedId={faultSel} onSelect={setFaultSel} onChange={setProject} />
                     ) : resTabEff !== 'feeders' ? (
                       <SystemSummaryCards
                         only={resTabEff}
