@@ -4,10 +4,10 @@ import { useOwnerWindow } from '../detached/ownerWindow';
 import { leavesFrom, type ScreenPoint } from '../detached/tabDrag';
 import { useTabDrag } from '../detached/useTabDrag';
 
-export type SldMode = 'system' | 'board' | 'earthing' | 'riser' | 'shortCircuit' | 'voltageDrop';
+export type SldMode = 'system' | 'board' | 'earthing' | 'riser' | 'shortCircuit' | 'voltageDrop' | 'motorStarting';
 
 /** The name of an SLD tab (the window title and the notice use it). */
-export const SLD_TAB_LABEL: Record<SldMode, string> = { system: 'System diagram', board: 'Board', earthing: 'Earthing', riser: 'Riser', shortCircuit: 'Short circuit', voltageDrop: 'Voltage drop' };
+export const SLD_TAB_LABEL: Record<SldMode, string> = { system: 'System diagram', board: 'Board', earthing: 'Earthing', riser: 'Riser', shortCircuit: 'Short circuit', voltageDrop: 'Voltage drop', motorStarting: 'Motor starting' };
 
 const TIPS = (mod: string): Record<SldMode, string> => ({
   system: `Every board on one diagram (${mod}1)`,
@@ -15,10 +15,11 @@ const TIPS = (mod: string): Record<SldMode, string> => ({
   earthing: `Earth pits: earthing schematic, pit tests and checks (${mod}3)`,
   riser: `Riser diagram of a building: each board on its level (${mod}4)`,
   shortCircuit: `Fault levels on cables and busbars, no switchgear (${mod}6)`,
-  voltageDrop: `Voltage drop on each cable and at each busbar, no switchgear (${mod}7)`
+  voltageDrop: `Voltage drop on each cable and at each busbar, no switchgear (${mod}7)`,
+  motorStarting: `Voltage dip at each busbar and at each motor while it starts, no switchgear (${mod}8)`
 });
 
-/** The row of SLD tabs (System diagram, Board, Earthing, Riser, Short circuit, Voltage drop). One tab can run in a window of its own: the main window
+/** The row of SLD tabs (System diagram, Board, Earthing, Riser, Short circuit, Voltage drop, Motor starting). One tab can run in a window of its own: the main window
  * shows a small mark after it and offers Move to new window on its right-click menu and at the end of the row; that
  * window (`inWindow`) shows the one tab and Put back in main window. A tab dragged out of the window (or well below the
  * row) moves to a window of its own; in that window it goes back when dropped on the main window's row (`onDragBack`).
@@ -55,7 +56,7 @@ export default function SldTabs({ mode, onMode, boardId, mod, out, onDetach, onD
   });
   const tips = TIPS(mod);
   const label = (m: SldMode) => (m === 'board' && !inWindow ? `Board: ${boardId}` : SLD_TAB_LABEL[m]);
-  const modes: SldMode[] = inWindow ? [mode] : ['system', 'board', 'earthing', 'riser', 'shortCircuit', 'voltageDrop'];
+  const modes: SldMode[] = inWindow ? [mode] : ['system', 'board', 'earthing', 'riser', 'shortCircuit', 'voltageDrop', 'motorStarting'];
   // The tab asked about: a tab that is out is put back, another moves out (one at a time).
   const outHere = menu ? out === menu.mode : false;
   const busy = !!out && !inWindow && !outHere;

@@ -97,7 +97,7 @@ export default function ProjectsDashboard({ list, recent, currentFile, currentNa
             {recentCards.map((m) => (
               <button key={m.file} className={`project-card${m.file === currentFile ? ' on' : ''}`} onClick={() => onOpen(m.file)} title={`Open ${m.name}`}>
                 <b>{m.name}</b>
-                {m.purpose ? <span className="pstat">{m.purpose === 'voltageDrop' ? 'Voltage drop study' : 'Short circuit study'}</span> : <span className={`pstat s-${m.status ?? 'design'}`}>{statusLabel(m.status)}</span>}
+                {m.purpose ? <span className="pstat">{m.purpose === 'voltageDrop' ? 'Voltage drop study' : m.purpose === 'motorStarting' ? 'Motor starting study' : 'Short circuit study'}</span> : <span className={`pstat s-${m.status ?? 'design'}`}>{statusLabel(m.status)}</span>}
                 <span className="m">{[m.owner, m.plotNo && `Plot ${m.plotNo}`].filter(Boolean).join(' · ') || '—'}</span>
                 <span className="m">{m.revision ? `Rev ${m.revision} · ` : ''}{whenText(m.updatedAt)}{m.updatedBy ? ` · ${m.updatedBy}` : ''}</span>
               </button>

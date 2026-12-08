@@ -268,7 +268,7 @@ function metaFromProject(file, p, updatedAt) {
     createdAt: p.createdAt,
     archivedAt: p.archivedAt,
     tags: Array.isArray(p.tags) && p.tags.length ? p.tags : undefined,
-    purpose: p.purpose === 'shortCircuit' || p.purpose === 'voltageDrop' ? p.purpose : undefined
+    purpose: p.purpose === 'shortCircuit' || p.purpose === 'voltageDrop' || p.purpose === 'motorStarting' ? p.purpose : undefined
   };
 }
 

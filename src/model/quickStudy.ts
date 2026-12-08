@@ -3,11 +3,11 @@ import { applyStartLevel } from './startLevel';
 import { setFedFrom } from './supplyEdit';
 import { withUids } from './stableIds';
 
-/** Quick study on Projects home: one study, no project setup. Short circuit and Voltage drop are built; Motor starting is listed, not selectable. */
+/** Quick study on Projects home: one study, no project setup. All three are built. */
 export const QUICK_STUDIES = [
   { id: 'shortCircuit', label: 'Short circuit', ready: true },
   { id: 'voltageDrop', label: 'Voltage drop', ready: true },
-  { id: 'motorStarting', label: 'Motor starting', ready: false }
+  { id: 'motorStarting', label: 'Motor starting', ready: true }
 ] as const;
 
 /** Where the start network comes from: the grid, transformer and main board; an LV supply with its declared fault level; or a copy of another project's network. */
@@ -46,7 +46,7 @@ export function copyNetwork(base: Project, from: Project): Project {
   return withUids({ ...base, boards, feeders, ...(from.gridSources?.length ? { gridSources: from.gridSources } : {}), ...(from.rmus?.length ? { rmus: from.rmus } : {}) });
 }
 
-/** The project of a quick study (short circuit, or voltage drop): `base` (a new project with the user's defaults) with the chosen
+/** The project of a quick study (short circuit, voltage drop or motor starting): `base` (a new project with the user's defaults) with the chosen
  * name and voltage, the start network placed and the purpose set. No client, scope, deliverables or folder template. */
 export function buildQuickStudy(base: Project, spec: QuickStudySpec, from?: Project): Project {
   const purpose: QuickStudyId = spec.study ?? 'shortCircuit';

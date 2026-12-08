@@ -11,7 +11,9 @@ import { itemKey } from './sldEdit';
 export const isShortCircuit = (p: Pick<Project, 'purpose'>): boolean => p.purpose === 'shortCircuit';
 /** A voltage drop study project: the SLD with its Voltage drop tab, the drop table and report only. */
 export const isVoltageDrop = (p: Pick<Project, 'purpose'>): boolean => p.purpose === 'voltageDrop';
-/** Any quick study project (short circuit or voltage drop): what a study hides (pages, tabs, fields, strip items) is hidden for both. */
+/** A motor starting study project: the SLD with its Motor starting tab, the dip table and the study reports only. */
+export const isMotorStarting = (p: Pick<Project, 'purpose'>): boolean => p.purpose === 'motorStarting';
+/** Any quick study project (short circuit, voltage drop or motor starting): what a study hides (pages, tabs, fields, strip items) is hidden for all. */
 export const isStudyProject = (p: Pick<Project, 'purpose'>): boolean => p.purpose !== undefined;
 
 /** Pages a short circuit study can show: Project, SLD (with the MV supply page) and the study with its report.
@@ -37,6 +39,11 @@ export const scStripItem = (i: PaletteItem): boolean => SC_STRIP_KEYS.includes(i
 /** Equipment strip items of a voltage drop study: transformer, boards, cable, load point, PV and battery. */
 const VD_STRIP_KEYS = ['transformer', 'board:MDB', 'board:SMDB', 'board:DB', 'cable', 'load:loadPoint', 'load:pv', 'load:battery'];
 export const vdStripItem = (i: PaletteItem): boolean => VD_STRIP_KEYS.includes(itemKey(i));
+/** Equipment strip items of a motor starting study: transformer, generator, boards, cable, motor and Other load (the source is placed by the start). */
+const MS_STRIP_KEYS = ['transformer', 'generator', 'board:MDB', 'board:SMDB', 'cable', 'load:motor', 'load:otherLoad'];
+export const msStripItem = (i: PaletteItem): boolean => MS_STRIP_KEYS.includes(itemKey(i));
+/** Strip items that belong to one study only and stay out of every other project's strip. */
+export const STUDY_ONLY_ITEMS: Record<string, 'voltageDrop' | 'motorStarting'> = { 'load:loadPoint': 'voltageDrop', 'load:otherLoad': 'motorStarting' };
 
 /** Distinct LV voltage levels of the drawing, V: the project voltage and any board's own voltage (set by an in-line transformer). */
 export function voltageLevelsV(p: Project): number[] {
@@ -71,6 +78,17 @@ export function shortCircuitDrawing(p: Project): Project {
 export function voltageDropDrawing(p: Project, fig?: Pick<VdFigures, 'worst'>): Project {
   const worst = new Set((fig ? Object.values(fig.worst) : worstFinalCircuits(p)).map((r) => r.feeder.id));
   const feeders = p.feeders.filter((f) => !isScheduleCircuit(f) || f.generation || worst.has(f.id));
+  const hasSpare = p.boards.some((b) => b.spareWays !== undefined);
+  if (feeders.length === p.feeders.length && !hasSpare) return p;
+  const boards = hasSpare ? p.boards.map((b) => { const { spareWays: _s, ...rest } = b; return b.spareWays === undefined ? b : rest; }) : p.boards;
+  return { ...p, feeders, boards };
+}
+
+/** The project as the Motor starting tab draws it: boards, sources, transformers and generators, the cables between boards, the
+ * motors with their cables, and the other load circuits (equipment cables and load points); no final circuits of a load schedule
+ * but the motors, and no spare or space ways. Nothing is changed in `p`. */
+export function motorStartingDrawing(p: Project): Project {
+  const feeders = p.feeders.filter((f) => !!f.feedsBoardId || isMotor(f) || (!isScheduleCircuit(f) && !f.generation));
   const hasSpare = p.boards.some((b) => b.spareWays !== undefined);
   if (feeders.length === p.feeders.length && !hasSpare) return p;
   const boards = hasSpare ? p.boards.map((b) => { const { spareWays: _s, ...rest } = b; return b.spareWays === undefined ? b : rest; }) : p.boards;

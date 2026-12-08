@@ -36,6 +36,7 @@ import { earthPitsByDefault, supplyMode, supplyPoint } from '../diagram/supplyPo
 import { SourceSym } from '../diagram/sourceSymbol';
 import { cableSizeText, faultWithUnits, impedanceToBoard, runsOf, sourceAssumed, upstreamVoltageDropPct } from '../calc/electrical';
 import type { VdFigures, VdRow } from '../calc/voltageDrop';
+import type { MotorStartFigures, StartOn } from '../calc/motorStarting';
 import { faultPointDistanceM, faultPointResults } from '../calc/faultPoints';
 import { boardVoltageV } from '../calc/scFromSld';
 import { FaultMark } from '../diagram/FaultMark';
@@ -429,7 +430,8 @@ export default function SystemDiagram({
   screenMarks = false,
   shown,
   study,
-  voltageDrop: vdView
+  voltageDrop: vdView,
+  motorStarting: msView
 }: {
   project: Project;
   /** The project the results were calculated for (the last run). */
@@ -438,9 +440,11 @@ export default function SystemDiagram({
    * tee-offs and the transformer numbers come from it. */
   wholeProject?: Project;
   /** The Short circuit tab: only what a fault study needs is drawn (no breakers, isolators, meters, ratings or instruments). */
-  study?: 'shortCircuit' | 'voltageDrop';
+  study?: 'shortCircuit' | 'voltageDrop' | 'motorStarting';
   /** The Voltage drop tab: the figures it draws (cable ΔU, ΔU at each busbar, the worst final circuit stubs) and which of its two layers are on. */
   voltageDrop?: { fig: VdFigures; du: boolean; worst: boolean };
+  /** The Motor starting tab: the figures it draws (the dip at each busbar and at each motor's terminals when it starts), the source the motors start on and whether the dip layer is on. */
+  motorStarting?: { fig: MotorStartFigures; on: StartOn; dip: boolean };
   /** Results out of date: labels, dots and colours are shown faded. */
   stale?: boolean;
   results: FeederResult[];
@@ -560,7 +564,8 @@ export default function SystemDiagram({
   };
   const sc = !!study; // the Short circuit and Voltage drop tabs: no switching devices or ratings
   const vd = study === 'voltageDrop'; // the Voltage drop tab: no fault marks either
-  const faultPoints = vd ? undefined : project.faultPoints;
+  const ms = study === 'motorStarting'; // the Motor starting tab: nor does it draw fault marks
+  const faultPoints = vd || ms ? undefined : project.faultPoints;
   // Voltage drop tab labels. The status of a total against the limit: over it fails, within 15 % of it is to check.
   const vdCls = (pct: number, limit: number) => (!Number.isFinite(pct) || pct > limit ? 'bad' : pct > limit * 0.85 ? 'warn' : 'ok');
   const vdRowOf = (id: string): VdRow | undefined => vdView?.fig.rows[id];
@@ -576,6 +581,24 @@ export default function SystemDiagram({
         { text: `${w.feeder.id} worst final · ${w.feeder.cableCsaMm2} mm² · ${w.feeder.lengthM} m · ${fmtFixed(w.ib, 0)} A · ${fmtFixed(w.vdPct, 2)} %`, cls: 'm' },
         ...(w.totalPct > w.limitPct ? [{ text: `Total ${fmtFixed(w.totalPct, 2)} % > ${+w.limitPct.toFixed(2)} % ✕`, cls: 'bad' }] : [{ text: `Total ${fmtFixed(w.totalPct, 2)} %`, cls: vdCls(w.totalPct, w.limitPct) }])
       ] : [])
+    ];
+  };
+  // Motor starting tab labels: a dip against its limit is over it: fails, within 15 % of it: to check.
+  const msCls = (pct: number, limit: number) => (pct > limit ? 'bad' : pct > limit * 0.85 ? 'warn' : 'ok');
+  /** At a busbar: the largest dip while a motor starts (what the other loads on it see), and the limit. */
+  const msBoardLines = (boardId: string): Tag[] => {
+    const at = msView?.dip ? msView.fig.busbar[msView.on][boardId] : undefined;
+    if (!msView || !at) return [];
+    const limit = msView.fig.limits.busbarPct;
+    return [{ text: `Dip ${fmtFixed(at.dipPct, 1)} % when ${at.motorId} starts`, cls: msCls(at.dipPct, limit) }, { text: `${at.dipPct > limit ? '>' : '≤'} ${+limit.toFixed(1)} % ${at.dipPct > limit ? '✕' : '✓'}`, cls: at.dipPct > limit ? 'bad' : 'm' }];
+  };
+  /** Under a motor: its start current and the dip at its terminals while it starts, against the limit. */
+  const msMotorLines = (f: Feeder): Tag[] => {
+    const row = msView?.fig.byFeeder[f.id]?.find((r) => r.on === msView.on);
+    if (!msView || !row) return [];
+    return [
+      { text: `Ist ${fmtFixed(row.startA, 0)} A · ${+row.multiple.toFixed(2)} × Ir`, cls: 'm' },
+      ...(msView.dip ? [{ text: `Dip ${fmtFixed(row.terminalDipPct, 1)} % ${row.terminalDipPct > row.terminalLimitPct ? '>' : '≤'} ${+row.terminalLimitPct.toFixed(1)} % ${row.terminalDipPct > row.terminalLimitPct ? '✕' : '✓'}`, cls: msCls(row.terminalDipPct, row.terminalLimitPct) }] : [])
     ];
   };
   // Devices still to be chosen after a study was turned into a full project: a dashed "?" in place of the symbol.
@@ -610,9 +633,9 @@ export default function SystemDiagram({
   const whole = wholeProject ?? project;
   // A short circuit study prints each fault mark's Ik″ beside its flag, with the fault layer.
   const faultIk = useMemo(() => {
-    if (vd || (whole.purpose !== 'shortCircuit' && !sc) || !layers?.fault || !whole.faultPoints?.length) return undefined;
+    if (vd || ms || (whole.purpose !== 'shortCircuit' && !sc) || !layers?.fault || !whole.faultPoints?.length) return undefined;
     return Object.fromEntries(faultPointResults(whole).filter((r) => !r.problem).map((r) => [r.point.id, r.ikKa]));
-  }, [whole, sc, vd, layers?.fault]);
+  }, [whole, sc, vd, ms, layers?.fault]);
   const stubTies = !!shown && !shown.overview;
   const { layout, earthLead, mvRing, tieStubs } = useMemo(() => sldLayout(project, dewa, cableRefs, earthLift, earthPits, !!layers?.location, whole, stubTies), [project, dewa, cableRefs, earthLift, earthPits, layers?.location, whole, stubTies]);
   // The ring arrangement draws the transformers (and every main board's supply rows) this much lower.
@@ -2047,7 +2070,13 @@ export default function SystemDiagram({
                   {feederTags(f.id).map((t, i) => (
                     <text key={t.text} x={n.x} y={y + 177 + demX + ex + (panelPlace ? 13 : 0) + i * 13} textAnchor="middle" className={`res ${t.cls}`}>{t.text}</text>
                   ))}
+                  {!panel && msMotorLines(f).map((t, i) => <text key={t.text} x={n.x} y={y + 177 + ex + (feederTags(f.id).length + i) * 13} textAnchor="middle" className={`res ${t.cls}`}>{t.text}</text>)}
                   {screenMarks && f.lengthToCheck && lenMark(n.x, y + 177 + demX + ex + (panelPlace ? 13 : 0) + feederTags(f.id).length * 13, true)}
+                  {panel && msView && (() => {
+                    // The board's dip while the largest motor on it starts.
+                    const by = y + 177 + demX + ex + (panelPlace ? 13 : 0) + feederTags(f.id).length * 13;
+                    return msBoardLines(panel.id).map((t, i) => <text key={t.text} x={n.x} y={by + i * 13} textAnchor="middle" className={`res ${t.cls}`}>{t.text}</text>);
+                  })()}
                   {panel && vdView && (() => {
                     // The board's drop from the transformer, then its worst final circuit as a dashed stub with its total against the limit.
                     const by = y + 177 + demX + ex + (panelPlace ? 13 : 0) + feederTags(f.id).length * 13;
@@ -2370,6 +2399,7 @@ export default function SystemDiagram({
                 ...(!dewa && b.existing && recordedText(project, b) && !(!b.upstreamId && b.sourceKva) ? [{ text: recordedText(project, b)!, cls: 'm' }] : []),
                 ...boardTags(b.id),
                 ...vdBoardLines(b.id),
+                ...msBoardLines(b.id),
                 ...(s.loadingPct !== undefined ? [{ text: `${fmtFixed(s.loadingPct, 0)}% loaded`, cls: layers?.loading ? s.loadingStatus ?? 'm' : 'm' }] : [])
               ];
               if (n.terminal) {

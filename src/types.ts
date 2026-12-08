@@ -314,6 +314,12 @@ export interface Feeder {
   remarks?: string;
   manualSize?: boolean; // MCB / wire / ECC set by hand — don't auto-size on load changes
   starter?: StarterType; // motors: default direct on line
+  /** The starter was filled in by Suggest starters (Motor starting tab) and is not accepted yet: editing the starter clears it. */
+  starterSuggested?: boolean;
+  /** Motors: the starting current as a multiple of the rated current (absent: the starter's own multiple). */
+  startMultiple?: number;
+  /** Motors: the power factor while starting (absent: 0.3). */
+  startPf?: number;
   kvar?: number; // capacitor bank rating (loadType 'capacitor'); its current comes from this, not loadKw
   // Connected load & maximum demand form (authority submission)
   device?: SwitchDevice; // ACB / MCCB / ISOL column; default from the breaker type
@@ -833,8 +839,12 @@ export interface Project {
   motorContribution?: boolean;
   /** Running case only (never saved): the boards whose PV / battery / wind circuits are off and add no fault current. Absent: they count. */
   invertersOff?: string[];
-  /** A quick study (short circuit or voltage drop): the board, source and feeder forms and the to-do list leave out ratings and devices, and only the study's pages show. Absent: a full project. */
-  purpose?: 'shortCircuit' | 'voltageDrop';
+  /** A quick study (short circuit, voltage drop or motor starting): the board, source and feeder forms and the to-do list leave out ratings and devices, and only the study's pages show. Absent: a full project. */
+  purpose?: 'shortCircuit' | 'voltageDrop' | 'motorStarting';
+  /** Motor starting: the largest dip at a motor's terminals while it starts, % (absent: 15). */
+  motorStartTerminalLimitPct?: number;
+  /** Motor starting: the largest dip at a busbar, what the other loads see while a motor starts, % (absent: 10). */
+  motorStartBusbarLimitPct?: number;
   /** Fault points placed on the SLD (F1, F2…), listed in the short circuit report. */
   faultPoints?: FaultPoint[];
   /** Short circuit study: the running cases (which sources run). Absent: the two automatic cases, all sources and the weakest supply alone. */

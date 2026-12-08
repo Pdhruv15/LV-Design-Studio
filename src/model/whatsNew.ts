@@ -18,6 +18,14 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.440', date: '2026-12-08',
+    items: [
+      { title: 'Motor starting tab on the SLD', text: 'A seventh SLD tab (⌘8) draws the sources, transformers, generators, busbars, the cables to the motors, the motors with their starters and the other load, with no switchgear. It shows the start current of each motor and the voltage dip when it starts: at its terminals (can it start) and at the busbars (what the other loads see). The dip is worked from the impedances of the source and transformer, or of the generator on its transient reactance X′d, the cables, and the motor at standstill at its start power factor. Each motor starts alone with the others running; Start on switches between the grid and the generator alone when a generator is drawn. A Motor starting table under the diagram lists each motor on each source, worst first, and the inspector of a motor sets its starter, its start current (× Ir) and its start power factor. Limits: 15 % at the terminals and 10 % at the busbar, both in Project settings.' },
+      { title: 'Suggest starters', text: 'For each motor that does not start within the limits and has no starter typed, Suggest starters marks the first of direct on line, star-delta, soft starter and drive that passes on every source. It is marked as suggested until you choose the starter yourself; a starter you typed is never changed. One undo step.' },
+      { title: 'Quick study: Motor starting', text: 'The Quick study dialog now offers Motor starting beside Short circuit and Voltage drop. It opens on the Motor starting tab with the transformer, generator, boards, cable, motor and a new Other load item (kW, power factor) on the strip. Turn into full project brings every tab back, and Recent shows a Motor starting study badge.' }
+    ]
+  },
+  {
     version: '2.439', date: '2026-12-08',
     items: [
       { title: 'Voltage drop tab on the SLD', text: 'A sixth SLD tab draws the network for a voltage drop check: each cable to a board shows its size, length, design current and own drop, each board shows its drop from the transformer terminals, and each board\'s worst final circuit hangs under it with its total against the limit. A Voltage drop table under the diagram lists the worst path first; a selected board shows the path, the room left for final circuits, and Suggest cable sizes marks the smallest size that meets the limit, never changing a size you typed. Nothing in the project changes.' },

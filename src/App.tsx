@@ -110,9 +110,13 @@ import { generatorScenario, transformerOutage, type SupplyMode } from './calc/sc
 import { removeTie, TIE_OPERATION, tieRatings, updateTie } from './model/sldEdit';
 import type { ColorBy } from './diagram/heatmap';
 import { buildQuickStudy, type QuickStudySpec } from './model/quickStudy';
-import { isShortCircuit, isStudyProject, isVoltageDrop, shortCircuitDrawing, voltageDropDrawing, SC_FALLBACK_VIEW, studyTabs, studyViewOk } from './model/shortCircuitMode';
+import { isMotorStarting, isShortCircuit, isStudyProject, isVoltageDrop, motorStartingDrawing, shortCircuitDrawing, voltageDropDrawing, SC_FALLBACK_VIEW, studyTabs, studyViewOk } from './model/shortCircuitMode';
 import { suggestCableSizes, voltageDropFigures, vdTableRows } from './calc/voltageDrop';
 import { VoltageDropTable } from './components/VoltageDropTable';
+import { motorStartFigures, START_ON_LABEL, suggestStarters, type StartOn } from './calc/motorStarting';
+import { isMotor } from './calc/motor';
+import { MotorStartingTable } from './components/MotorStartingTable';
+import MotorStartingPanel from './components/MotorStartingPanel';
 import { setLevelVoltage } from './calc/scFromSld';
 import { applyStartLevel, DEFAULT_START, startOpensMv, type StartChoice } from './model/startLevel';
 import { applyMove, armHint, boardTakes, dropMany, libraryEntries, stayOnBoard, type DropResult, type DropTarget, type MoveItem, type PaletteItem } from './model/sldEdit';
@@ -200,7 +204,7 @@ import { openDetachedWindow } from './components/detached/detachedDoc';
 import { overElement, placeAt, type ScreenPoint } from './components/detached/tabDrag';
 import { windowRefusedMessage } from './components/detached/windowPlace';
 import SldTabs, { SLD_TAB_LABEL } from './components/sld/SldTabs';
-type DiagramMode = 'system' | 'board' | 'earthing' | 'riser' | 'shortCircuit' | 'voltageDrop';
+type DiagramMode = 'system' | 'board' | 'earthing' | 'riser' | 'shortCircuit' | 'voltageDrop' | 'motorStarting';
 
 /** Fixed, read-only start position used only by the offline manual capture command. */
 const MANUAL_CAPTURE = (() => {
@@ -284,7 +288,7 @@ export default function App() {
     onLegend: () => setProject({ ...project, drawing: { ...project.drawing, legend: project.drawing?.legend === false } }, { step: true })
   };
   // Results under the SLD: open / closed (remembered); a row click centres the drawing on it.
-  const [resTab, setResTab] = useState<'summary' | 'buses' | 'feeders' | 'faults' | 'voltage' | null>(() => { try { const v = localStorage.getItem('lvds.resTab'); return v === 'summary' || v === 'buses' || v === 'feeders' || v === 'faults' || v === 'voltage' ? v : null; } catch { return null; } });
+  const [resTab, setResTab] = useState<'summary' | 'buses' | 'feeders' | 'faults' | 'voltage' | 'motors' | null>(() => { try { const v = localStorage.getItem('lvds.resTab'); return v === 'summary' || v === 'buses' || v === 'feeders' || v === 'faults' || v === 'voltage' || v === 'motors' ? v : null; } catch { return null; } });
   const [sldFocus, setSldFocus] = useState<{ kind: 'board' | 'feeder'; id: string; n: number } | undefined>();
   // SLD ribbon: Fit asked for (a new number each time), and Panels opened on its Transformers tab.
   const [sldFit, setSldFit] = useState(0);
@@ -626,7 +630,13 @@ export default function App() {
   const vdTab = diagramMode === 'voltageDrop' || sldWin?.mode === 'voltageDrop';
   const vdShown = vdTab || vdStudy;
   const [vdLayers, setVdLayers] = useState({ du: true, worst: true });
-  const resTabEff = resTab === 'faults' && !scStudy ? null : resTab === 'voltage' && !vdShown ? null : resTab;
+  // The Motor starting tab (in this window or its own): the figures it draws, the dip table, the dip layer and the source the motors start on.
+  const msTab = diagramMode === 'motorStarting' || sldWin?.mode === 'motorStarting';
+  const msStudy = isMotorStarting(project); // a motor starting study: the dip table under the SLD, its own tab
+  const msShown = msTab || msStudy;
+  const [msDip, setMsDip] = useState(true);
+  const [msOn, setMsOn] = useState<StartOn>('grid');
+  const resTabEff = resTab === 'faults' && !scStudy ? null : resTab === 'voltage' && !vdShown ? null : resTab === 'motors' && !msShown ? null : resTab;
   useEffect(() => { closeSldWin(); }, [project.id]); // eslint-disable-line react-hooks/exhaustive-deps -- another project opens
   useEffect(() => { if (view === 'projects') closeSldWin(); }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
   const [sheetsMenu, setSheetsMenu] = useState(false); // the Sheets menu after the diagram tabs (⌘5)
@@ -673,6 +683,20 @@ export default function App() {
     setProject(r.project, { step: true });
     setStatus(`Suggested a bigger size for ${r.changed.map((c) => `${c.id} ${c.fromMm2} → ${c.toMm2} mm²`).join(', ')}${left ? ` (${left})` : ''} (undo with ⌘Z)`);
   }
+  /** Motor starting tab, Motor starting: opens the dip table under the diagram (the figures are live, there is nothing to wait for). */
+  function showMsTable() {
+    setResTab('motors'); try { localStorage.setItem('lvds.resTab', 'motors'); } catch { /* ignore */ }
+    const failing = msFig ? new Set(msFig.rows.filter((r) => !r.ok).map((r) => r.feeder.id)).size : 0;
+    setStatus(failing ? `Motor starting: ${failing} motor${failing > 1 ? 's' : ''} outside the limits` : 'Motor starting: every motor starts within the limits');
+  }
+  /** Motor starting tab, Suggest starters: each failing motor without a typed starter gets the first starter that passes, as one undo step. */
+  function suggestMotorStarters() {
+    const r = suggestStarters(project);
+    const left = [r.typed.length && `${r.typed.length} typed starter${r.typed.length > 1 ? 's' : ''} left`, r.none.length && `${r.none.length} with no starter that passes`].filter(Boolean).join(', ');
+    if (!r.changed.length) { setStatus(left ? `No starters suggested: ${left}` : 'Every motor starts within the limits'); return; }
+    setProject(r.project, { step: true });
+    setStatus(`Suggested a starter for ${r.changed.map((c) => `${c.id} ${c.from} → ${c.to}`).join(', ')}${left ? ` (${left})` : ''} (undo with ⌘Z)`);
+  }
   const allResults = useMemo(() => {
     const live = new Map(project.feeders.map((f) => [f.id, f]));
     return (run?.results ?? []).map((r) => ({ ...r, feeder: live.get(r.feeder.id) ?? r.feeder }));
@@ -691,6 +715,10 @@ export default function App() {
   const scDrawn = useMemo(() => shortCircuitDrawing(sldDrawn), [sldDrawn]);
   const vdFig = useMemo(() => (vdShown ? voltageDropFigures(sldDrawn) : undefined), [vdShown, sldDrawn]);
   const vdDrawn = useMemo(() => (vdTab && vdFig ? voltageDropDrawing(sldDrawn, vdFig) : sldDrawn), [vdTab, vdFig, sldDrawn]);
+  const msFig = useMemo(() => (msShown ? motorStartFigures(sldDrawn) : undefined), [msShown, sldDrawn]);
+  const msDrawn = useMemo(() => (msTab ? motorStartingDrawing(sldDrawn) : sldDrawn), [msTab, sldDrawn]);
+  // The source asked for stays only while a generator is drawn.
+  const msOnEff: StartOn = msFig?.hasGenerator ? msOn : 'grid';
   const pickPart = useCallback((p: SldPart) => setSldShow({ part: p, sel: selBoard }), [selBoard]);
   /** Show a part on the system diagram (Show list, right-click, panel tree). */
   const showPartKey = (key: string) => { const p = parsePart(key); if (p) { setView('design'); setDiagramMode('system'); pickPart(p); } };
@@ -1389,6 +1417,7 @@ export default function App() {
     cmd('System diagram', () => { design(); setDiagramMode('system'); }, `${mod}1`, 'SLD');
     cmd('Short circuit diagram', () => { design(); setDiagramMode('shortCircuit'); }, `${mod}6`, 'SLD fault levels cables busbars');
     cmd('Voltage drop diagram', () => { design(); setDiagramMode('voltageDrop'); }, `${mod}7`, 'SLD voltage drop cables busbars limit');
+    cmd('Motor starting diagram', () => { design(); setDiagramMode('motorStarting'); }, `${mod}8`, 'SLD motor starting voltage dip busbars motors starter generator');
     cmd('Riser diagram', () => { design(); setDiagramMode('riser'); }, `${mod}4`, 'riser schematic building levels');
     if (board) cmd(`Board diagram — ${board.id}`, () => { design(); setDiagramMode('board'); }, `${mod}2`);
     cmd('Project settings…', () => setShowSettings(true));
@@ -1594,9 +1623,9 @@ export default function App() {
         setHelpOpen((o) => !o);
         return;
       }
-      if (mod && !e.shiftKey && !e.altKey && (e.key === '1' || e.key === '2' || e.key === '3' || e.key === '4' || e.key === '6' || e.key === '7') && here === 'design' && !inSldWin) { // a tab's own window shows one tab
+      if (mod && !e.shiftKey && !e.altKey && (e.key === '1' || e.key === '2' || e.key === '3' || e.key === '4' || e.key === '6' || e.key === '7' || e.key === '8') && here === 'design' && !inSldWin) { // a tab's own window shows one tab
         e.preventDefault();
-        setDiagramMode(e.key === '1' ? 'system' : e.key === '2' ? 'board' : e.key === '3' ? 'earthing' : e.key === '4' ? 'riser' : e.key === '6' ? 'shortCircuit' : 'voltageDrop');
+        setDiagramMode(e.key === '1' ? 'system' : e.key === '2' ? 'board' : e.key === '3' ? 'earthing' : e.key === '4' ? 'riser' : e.key === '6' ? 'shortCircuit' : e.key === '7' ? 'voltageDrop' : 'motorStarting');
         return;
       }
       if (mod && !e.shiftKey && !e.altKey && e.key === '5' && here === 'design' && !inSldWin) {
@@ -1696,7 +1725,7 @@ export default function App() {
   const boardAcceptsFor = (mode: DiagramMode, b: Board | undefined) => (b && mode === 'board' ? (item: PaletteItem) => boardTakes(project, item, b.id) : undefined);
   const equipmentDocked = (accepts?: (item: PaletteItem) => boolean) => equipment(accepts, true);
   const equipment = (accepts?: (item: PaletteItem) => boolean, docked = false) => (
-    <EquipmentPalette docked={docked} shortCircuit={isShortCircuit(project)} voltageDrop={vdStudy} accepts={accepts} onHint={setStatus} library={libraryEntries(db.loads)} presets={userPresets} qty={dropQty} onQty={setDropQty}
+    <EquipmentPalette docked={docked} shortCircuit={isShortCircuit(project)} voltageDrop={vdStudy} motorStarting={msStudy} accepts={accepts} onHint={setStatus} library={libraryEntries(db.loads)} presets={userPresets} qty={dropQty} onQty={setDropQty}
                     onDeletePreset={(id) => savePresets(userPresets.filter((p) => p.id !== id), 'Deleted the preset')}
                     onEditPreset={openPresetEditor} onExportPresets={exportPresets} onImportPresets={importPresets}
                     components={componentPresets}
@@ -1794,6 +1823,13 @@ export default function App() {
           inboxCount: inboxHere.length,
           shortCircuit: isShortCircuit(project),
           voltageDropStudy: vdStudy,
+          motorStartingStudy: msStudy,
+          ms: view === 'design' && msShown ? {
+            onTab: diagramMode === 'motorStarting', dip: msDip, onDip: () => setMsDip((v) => !v), on: msOnEff, hasGenerator: !!msFig?.hasGenerator,
+            onStartOn: () => setMsOn(msOnEff === 'grid' ? 'generator' : 'grid'),
+            over: msFig ? new Set(msFig.rows.filter((r) => !r.ok).map((r) => r.feeder.id)).size : 0,
+            onRun: showMsTable, onSuggest: suggestMotorStarters, onReport: () => setView('study-reports')
+          } : undefined,
           vd: view === 'design' && vdShown ? {
             onTab: diagramMode === 'voltageDrop', du: vdLayers.du, onDu: () => setVdLayers((v) => ({ ...v, du: !v.du })), worst: vdLayers.worst, onWorst: () => setVdLayers((v) => ({ ...v, worst: !v.worst })),
             over: vdFig ? vdTableRows(vdFig).filter((r) => r.totalPct > r.limitPct).length : 0,
@@ -1836,6 +1872,13 @@ export default function App() {
           )}
         </MenuButton>
       )}
+      {mode === 'motorStarting' && msFig?.hasGenerator && (
+        <span className="m">Start on:{' '}
+          <span className="seg" role="radiogroup" aria-label="Start on">
+            {(['grid', 'generator'] as const).map((k) => <button key={k} type="button" role="radio" aria-checked={msOnEff === k} className={msOnEff === k ? 'on' : ''} onClick={() => setMsOn(k)}>{START_ON_LABEL[k]}</button>)}
+          </span>
+        </span>
+      )}
       {mode === 'system' && (
         <DiagramResultsBar
           source={resultSource}
@@ -1851,10 +1894,10 @@ export default function App() {
     </div>
   );
   // The equipment library is the Equipment tab of the right-hand panel; the SLD in its own window, or with that panel hidden, keeps the strip.
-  const libInPanel = (mode: DiagramMode) => mode === 'system' || mode === 'board' || mode === 'shortCircuit' || mode === 'voltageDrop';
+  const libInPanel = (mode: DiagramMode) => mode === 'system' || mode === 'board' || mode === 'shortCircuit' || mode === 'voltageDrop' || mode === 'motorStarting';
   const showLib = inspTab === 'equipment' && libInPanel(diagramMode);
   const sldBody = (mode: DiagramMode, board: Board, inWindow = false) => (
-    mode === 'system' || mode === 'board' || mode === 'shortCircuit' || mode === 'voltageDrop' ? (
+    mode === 'system' || mode === 'board' || mode === 'shortCircuit' || mode === 'voltageDrop' || mode === 'motorStarting' ? (
       <div className={`sld-edit${mode !== 'board' && sldFull ? ' full' : ''}${mode === 'board' ? ' board-edit' : ''}`}>
       {(inWindow || inspHidden) && equipment(boardAcceptsFor(mode, board))}
       {mode === 'board' ? (
@@ -1866,9 +1909,10 @@ export default function App() {
       ) : (
       <SystemDiagram
         {...canvasDrawing(showExport)}
-        project={mode === 'shortCircuit' ? scDrawn : mode === 'voltageDrop' ? vdDrawn : sldDrawn}
-        study={mode === 'shortCircuit' || mode === 'voltageDrop' ? mode : undefined}
+        project={mode === 'shortCircuit' ? scDrawn : mode === 'voltageDrop' ? vdDrawn : mode === 'motorStarting' ? msDrawn : sldDrawn}
+        study={mode === 'shortCircuit' || mode === 'voltageDrop' || mode === 'motorStarting' ? mode : undefined}
         voltageDrop={mode === 'voltageDrop' && vdFig ? { fig: vdFig, du: vdLayers.du, worst: vdLayers.worst } : undefined}
+        motorStarting={mode === 'motorStarting' && msFig ? { fig: msFig, on: msOnEff, dip: msDip } : undefined}
         wholeProject={sldShown ? project : undefined}
         shown={sldShown}
         calcProject={calcProject}
@@ -1881,7 +1925,7 @@ export default function App() {
         onSelectNone={() => setInspTab('equipment')}
         tool={tool}
         annotations={genAnnotations ?? annotations}
-        layers={mode === 'shortCircuit' && !sldLayers.fault ? { ...sldLayers, fault: true } : mode === 'voltageDrop' ? { ...sldLayers, fault: false, vd: false, current: false } : sldLayers}
+        layers={mode === 'shortCircuit' && !sldLayers.fault ? { ...sldLayers, fault: true } : mode === 'voltageDrop' ? { ...sldLayers, fault: false, vd: false, current: false } : mode === 'motorStarting' ? { ...sldLayers, fault: false, vd: false } : sldLayers}
         selectedFaultId={scStudy ? faultSel : null}
         onEditFeeder={editFeeder}
         onEditBoard={(id) => { selectBoard(id); setEditBoardId(id); }}
@@ -2001,7 +2045,7 @@ export default function App() {
           setRibbonTab(t);
           // Design CAD in its own window: its tab brings the window forward; this window shows the notice.
           if (t === 'cad' && cadWinRef.current) { cadWinRef.current.focus(); setViewState('cad'); return; }
-          const v = viewForTab(t, view, isShortCircuit(project) || (vdStudy ? 'voltageDrop' : false)); if (v !== view) setViewState(v);
+          const v = viewForTab(t, view, isShortCircuit(project) || msStudy || (vdStudy ? 'voltageDrop' : false)); if (v !== view) setViewState(v);
         }}
         a={cadWin ? { ...ribbonA(view), cad: { ...ribbonA(view).cad!, out: true, onFocusWindow: () => cadWin.focus() } } : ribbonA(view)}
       />}
@@ -2087,7 +2131,7 @@ export default function App() {
                     <MenuButton open={sheetsMenu} onOpen={setSheetsMenu} label={<><Files size={14} strokeWidth={1.8} aria-hidden />Sheets</>}
                       title={`Sheets of this diagram and the sheet set, in Design CAD → Sheets (${MOD}5). Paper, scale and pens: Page setups there`}>
                       {(close) => (
-                        <SldSheetsMenu project={project} mode={diagramMode === 'shortCircuit' || diagramMode === 'voltageDrop' ? 'system' : diagramMode} boardId={board.id} close={close}
+                        <SldSheetsMenu project={project} mode={diagramMode === 'shortCircuit' || diagramMode === 'voltageDrop' || diagramMode === 'motorStarting' ? 'system' : diagramMode} boardId={board.id} close={close}
                           onOpen={(id) => { setSheetTab(id); setView('drawings'); }} onTab={sheetRibbon.onTab} onMakeBoardSheet={makeBoardSheet} />
                       )}
                     </MenuButton>
@@ -2108,7 +2152,7 @@ export default function App() {
               </section>
               <section className={`res-drawer${resTabEff ? ' open' : ''}`} data-doc-id="sld-results">
                 <div className="rd-tabs" role="tablist" aria-label="Results">
-                  {([['summary', 'System summary'], ['buses', 'Bus voltages & loading'], ['feeders', `Feeders on ${board.id}`], ...(scStudy ? [['faults', 'Fault points'] as const] : []), ...(vdShown ? [['voltage', 'Voltage drop'] as const] : [])] as const).map(([k, label]) => (
+                  {([['summary', 'System summary'], ['buses', 'Bus voltages & loading'], ['feeders', `Feeders on ${board.id}`], ...(scStudy ? [['faults', 'Fault points'] as const] : []), ...(vdShown ? [['voltage', 'Voltage drop'] as const] : []), ...(msShown ? [['motors', 'Motor starting'] as const] : [])] as const).map(([k, label]) => (
                     <button key={k} role="tab" aria-selected={resTabEff === k} className={resTabEff === k ? 'on' : ''}
                       onClick={() => setResTab((t) => { const v = t === k ? null : k; try { localStorage.setItem('lvds.resTab', v ?? ''); } catch { /* ignore */ } return v; })}>{label}</button>
                   ))}
@@ -2131,6 +2175,9 @@ export default function App() {
                       <FaultPointsTable project={project} selectedId={faultSel} onSelect={setFaultSel} onChange={setProject} />
                     ) : resTabEff === 'voltage' ? (
                       vdFig && <VoltageDropTable project={sldDrawn} figures={vdFig} selectedFeederId={panel === 'feeder' ? selected : null} selectedBoardId={panel === 'board' ? board.id : null}
+                        onSelectFeeder={(id) => { selectFeeder(id); setSldFocus({ kind: 'feeder', id, n: Date.now() }); }} />
+                    ) : resTabEff === 'motors' ? (
+                      msFig && <MotorStartingTable figures={msFig} selectedFeederId={panel === 'feeder' ? selected : null}
                         onSelectFeeder={(id) => { selectFeeder(id); setSldFocus({ kind: 'feeder', id, n: Date.now() }); }} />
                     ) : resTabEff !== 'feeders' ? (
                       <SystemSummaryCards
@@ -2161,6 +2208,10 @@ export default function App() {
                 <BoardPanel project={calcProject.boards.some((b) => b.id === board.id) ? calcProject : project} board={board} results={allResults} onChange={updateBoard} onSelectFeeder={selectFeeder} tab={boardTab} onTab={setBoardTab} onEnclosure={() => setView('enclosure')} main={mainOfSelected()} />
               ) : (
                 <>
+                  {msTab && msFig && selectedFeeder && isMotor(selectedFeeder) && (
+                    <MotorStartingPanel project={sldDrawn} feeder={selectedFeeder} figures={msFig}
+                      onChange={(patch) => { setProject((p) => ({ ...p, feeders: p.feeders.map((f) => (f.id === selectedFeeder.id ? { ...f, ...patch } : f)) }), { step: true }); setStatus(`${selectedFeeder.id}: motor starting settings changed`); }} />
+                  )}
                   <SidePanel results={boardResults} selected={selected} />
                   {staleKeys.length > 0 && <StaleBanner stale={stale} onRun={runNow} what="the feeder results" />}
                   {selectedFeeder && calcProject.feeders.some((f) => f.id === selectedFeeder.id) && (

@@ -22,13 +22,13 @@ describe('QuickStudyDialog', () => {
     return onCreate;
   };
 
-  it('shows the mockup wording; Short circuit and Voltage drop can be chosen, Motor starting not', () => {
+  it('shows the mockup wording; the three studies can be chosen', () => {
     mount();
     const t = document.body.textContent!;
     for (const w of ['New quick study', 'Grid, transformer and main board', 'LV supply and main board', 'Copy the network of a project', 'Create and draw', 'No client, scope, deliverables or folder template.']) expect(t).toContain(w);
     expect(button('Short circuit').disabled).toBe(false);
     expect(button('Voltage drop').disabled).toBe(false);
-    expect(button('Motor starting').disabled).toBe(true);
+    expect(button('Motor starting').disabled).toBe(false);
   });
 
   it('Create and draw sends the grid start with the name and voltage', () => {
@@ -59,6 +59,18 @@ describe('QuickStudyDialog', () => {
     expect(document.body.textContent).not.toContain('Declared fault level');
     act(() => button('Create and draw').click());
     expect(onCreate).toHaveBeenLastCalledWith({ study: 'voltageDrop', name: 'Voltage drop study', voltageV: 415, start: 'lvSupply' });
+  });
+
+  it('choosing Motor starting renames the study, hides the fault level and sends the study', () => {
+    const onCreate = mount(vi.fn());
+    act(() => button('Motor starting').click());
+    expect(button('Motor starting').getAttribute('aria-checked')).toBe('true');
+    expect(button('Voltage drop').getAttribute('aria-checked')).toBe('false');
+    expect((document.querySelector('input') as HTMLInputElement).value).toBe('Motor starting study');
+    act(() => radio('LV supply and main board').click());
+    expect(document.body.textContent).not.toContain('Declared fault level');
+    act(() => button('Create and draw').click());
+    expect(onCreate).toHaveBeenLastCalledWith({ study: 'motorStarting', name: 'Motor starting study', voltageV: 415, start: 'lvSupply' });
   });
 
   it('copy with nothing to copy from cannot be created', () => {
@@ -93,6 +105,12 @@ describe('Projects home', () => {
   it('the Voltage drop study badge shows on its cards', () => {
     home([meta('c.lvds', 'Feeder check', 'voltageDrop')]);
     expect(document.querySelector('.project-card')!.textContent).toContain('Voltage drop study');
+    expect(document.querySelector('.project-card')!.textContent).not.toContain('Short circuit study');
+  });
+
+  it('the Motor starting study badge shows on its cards', () => {
+    home([meta('d.lvds', 'Pump house', 'motorStarting')]);
+    expect(document.querySelector('.project-card')!.textContent).toContain('Motor starting study');
     expect(document.querySelector('.project-card')!.textContent).not.toContain('Short circuit study');
   });
 });

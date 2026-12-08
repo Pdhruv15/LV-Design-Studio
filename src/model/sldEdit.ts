@@ -37,7 +37,9 @@ export const LOAD_PRESETS: LoadPreset[] = [
   { id: 'it', label: 'IT / data', name: 'IT room', loadType: 'it', loadKw: 10, powerFactor: 0.95, demandFactor: 1 },
   { id: 'general', label: 'General load', name: 'Load', loadType: 'general', loadKw: 10, powerFactor: 0.9, demandFactor: 1 },
   /** Voltage drop study: a plain load at the end of a cable (kW, power factor, cable size, length); an ordinary load circuit. */
-  { id: 'loadPoint', label: 'Load point', name: 'Load point', loadType: 'general', loadKw: 10, powerFactor: 0.9, demandFactor: 1 }
+  { id: 'loadPoint', label: 'Load point', name: 'Load point', loadType: 'general', loadKw: 10, powerFactor: 0.9, demandFactor: 1 },
+  /** Motor starting study: the load already running on a busbar while a motor starts (kW, power factor); an ordinary load circuit. */
+  { id: 'otherLoad', label: 'Other load', name: 'Other load', loadType: 'general', loadKw: 100, powerFactor: 0.9, demandFactor: 1 }
 ];
 
 export type ProtectionDevice = 'ACB' | 'MCCB' | 'MCB' | 'ISOL';
@@ -522,7 +524,7 @@ export function applyDrop(project: Project, item: PaletteItem, target: DropTarge
   if (item.kind === 'starter' && target.type === 'feeder') {
     const f = project.feeders.find((x) => x.id === target.feederId)!;
     const s = STARTERS.find((x) => x.value === item.starter)!;
-    const next = { ...f, starter: item.starter };
+    const next = { ...f, starter: item.starter, starterSuggested: undefined };
     return {
       project: { ...project, feeders: project.feeders.map((x) => (x.id === f.id ? next : x)) },
       select: { type: 'feeder', id: f.id },

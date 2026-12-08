@@ -23,8 +23,19 @@ function fullProject(): Project {
 }
 
 describe('quick study', () => {
-  it('lists three studies; Short circuit and Voltage drop are ready', () => {
-    expect(QUICK_STUDIES.map((s) => [s.label, s.ready])).toEqual([['Short circuit', true], ['Voltage drop', true], ['Motor starting', false]]);
+  it('lists three studies, all ready', () => {
+    expect(QUICK_STUDIES.map((s) => [s.label, s.ready])).toEqual([['Short circuit', true], ['Voltage drop', true], ['Motor starting', true]]);
+  });
+
+  it('a motor starting study builds the same start network with the purpose motorStarting, for every start', () => {
+    const grid = buildQuickStudy(newProject('x'), spec({ study: 'motorStarting' }));
+    expect(grid).toMatchObject({ purpose: 'motorStarting', name: 'Substation B', voltageV: 400 });
+    expect(grid.gridSources).toHaveLength(1);
+    expect(grid.boards).toHaveLength(1);
+    expect(grid.boards[0].sourceKva).toBeGreaterThan(0);
+    expect(grid.feeders).toEqual([]);
+    expect(buildQuickStudy(newProject('x'), spec({ study: 'motorStarting', start: 'lvSupply' })).purpose).toBe('motorStarting');
+    expect(buildQuickStudy(newProject('x'), spec({ study: 'motorStarting', start: 'copy' }), fullProject()).purpose).toBe('motorStarting');
   });
 
   it('a voltage drop study builds the same start network with the purpose voltageDrop, for every start', () => {
