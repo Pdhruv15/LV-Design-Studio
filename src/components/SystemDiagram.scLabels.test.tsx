@@ -27,14 +27,14 @@ const texts = (h: Element) => [...h.querySelectorAll('text.res')].map((t) => t.t
 const FAULT = { ...DEFAULT_LAYERS, fault: true };
 
 describe('short circuit study: Ik″ and ip on the drawing', () => {
-  it('a board shows Ik″ and ip, the mark shows its Ik″ in kA beside the flag', () => {
+  it('a board shows Ik″ and ip, the mark shows its Ik″ in kA beside its number', () => {
     const p = study(marked), host = draw(p, FAULT), b = puFaultAt(p, main);
     const t = texts(host);
     expect(t).toContain(`Ik″ ${b.ikKa.toFixed(1)} kA`);
     expect(t).toContain(`ip ${b.ipKa.toFixed(1)} kA`);
     for (const r of faultPointResults(p)) {
       const g = host.querySelector(`g.fault-mark[data-lv-id="fault:${r.point.id}"]`)!;
-      expect(g.querySelector('text.res.r-fault')!.textContent).toBe(`Ik″ ${r.ikKa.toFixed(1)} kA`);
+      expect(g.querySelector('text.res.r-fault')!.textContent).toBe(`${r.ikKa.toFixed(1)} kA`);
     }
     // Printed in the sheet's own fault layer too (the SLD sheet and the study report draw the same way).
     expect(draw(p, SHEET_LAYERS).querySelector('g.fault-mark text.res')).not.toBeNull();
