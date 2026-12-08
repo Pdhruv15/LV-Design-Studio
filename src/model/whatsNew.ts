@@ -24,6 +24,12 @@ export const RELEASES: Release[] = [
     ]
   },
   {
+    version: '2.436', date: '2026-12-08',
+    items: [
+      { title: 'Short circuit: devices still to choose', text: 'After a study is turned into a full project, each breaker or isolator still to be chosen shows as a dashed ? on the System diagram tab, with the duty it must meet (for example MCCB, Icu 35.9 kA, Icm 86.6 kA) as its tooltip, and as a line in the project to-do list. Click it to open the circuit or board as before; typing the Icu or Icm of a suggested breaker accepts it.' }
+    ]
+  },
+  {
     version: '2.435', date: '2026-12-08',
     items: [
       { title: 'Short circuit: Turn into full project', text: 'Turn into full project (SLD ribbon, Project group, or Project settings) now opens a preview first: what stays as drawn, which tabs and fields come back, and what is left as to-do. A fault-duty table lists the Icu, Icm and Icw each incomer and outgoing breaker must meet (an isolator is checked on Icw, never Icu). Optionally suggest breakers from the fault level, marked suggested, and keep a copy of the study. Undo turns it back.' }

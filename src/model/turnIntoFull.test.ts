@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { scReferenceSample } from './scReferenceSample';
 import { removeInlineTx } from '../calc/scFromSld';
-import { applyTurnIntoFull, faultDutyRows, fittingBreaker, icmOfIcu, suggestBreakers, turnIntoFullPreview } from './turnIntoFull';
+import { applyTurnIntoFull, faultDutyRows, fittingBreaker, icmOfIcu, suggestBreakers, switchgearTodos, turnIntoFullPreview } from './turnIntoFull';
 import { isShortCircuit } from './shortCircuitMode';
 import { icuSteps } from '../calc/sizing';
 import type { Project } from '../types';
@@ -117,5 +117,38 @@ describe('applyTurnIntoFull', () => {
     expect(plain.feeders).toEqual(p.feeders);
     expect(isShortCircuit(withSug)).toBe(false);
     expect(withSug.feeders.some((f) => f.breakerSuggested)).toBe(true);
+  });
+});
+
+describe('switchgearTodos', () => {
+  const full = () => applyTurnIntoFull(two(), false);
+
+  it('a study project has none; a full project lists every blank device with its duty', () => {
+    expect(switchgearTodos(two())).toEqual([]);
+    const t = switchgearTodos(full());
+    expect(t.map((x) => x.item)).toEqual(['MDB-1 incomer', 'INC-SMDB-1 outgoing', 'SMDB-1 incomer', 'INC-MCC-1 outgoing', 'MCC-1 incomer', 'INC-DB-IT outgoing', 'DB-IT incomer']);
+    const out = t.find((x) => x.item === 'INC-SMDB-1 outgoing')!;
+    expect(out).toMatchObject({ part: 'outgoing', boardId: 'MDB-1', feederId: 'INC-SMDB-1', suggested: false });
+    expect(out.needs).toMatch(/^MCCB · Icu ≥ \d+\.\d kA · Icm ≥ \d+\.\d kA$/);
+    expect(t.find((x) => x.item === 'SMDB-1 incomer')!.needs).toMatch(/^Isolator · Icw ≥ \d+\.\d kA · Icm ≥ \d+\.\d kA$/);
+  });
+
+  it('a full project without fault marks has none', () => {
+    expect(switchgearTodos({ ...full(), faultPoints: [] })).toEqual([]);
+  });
+
+  it('a device with its rating typed is not listed', () => {
+    const p = full();
+    const done: Project = { ...p, feeders: p.feeders.map((f) => (f.id === 'INC-SMDB-1' ? { ...f, breakerIcmKa: 90 } : f)) };
+    expect(switchgearTodos(done).map((x) => x.item)).not.toContain('INC-SMDB-1 outgoing');
+    expect(switchgearTodos(done)).toHaveLength(6);
+  });
+
+  it('a suggested breaker stays listed, marked suggested, until it is accepted', () => {
+    const p = applyTurnIntoFull(two(), true);
+    const t = switchgearTodos(p);
+    expect(t.find((x) => x.item === 'INC-SMDB-1 outgoing')).toMatchObject({ suggested: true });
+    const accepted: Project = { ...p, feeders: p.feeders.map((f) => (f.id === 'INC-SMDB-1' ? { ...f, breakerSuggested: undefined } : f)) };
+    expect(switchgearTodos(accepted).map((x) => x.item)).not.toContain('INC-SMDB-1 outgoing');
   });
 });

@@ -31,7 +31,8 @@ export default function BoardFields({ board, onChange, section, building, groups
   };
   const numOrU = (v: string) => (v.trim() === '' || Number.isNaN(+v) ? undefined : +v);
   const setInc = (patch: Partial<NonNullable<Board['incomerBreaker']>>) => {
-    const p = { ...board.incomerBreaker, ...patch };
+    // Typing the incomer's Icu or Icm accepts the suggested value: the "suggested" marker goes.
+    const p = { ...board.incomerBreaker, ...patch, ...('icuKa' in patch || 'icmKa' in patch ? { suggested: undefined } : {}) };
     set('incomerBreaker', Object.values(p).some((v) => v !== undefined) ? p : undefined);
   };
   const inc = board.incomerBreaker;

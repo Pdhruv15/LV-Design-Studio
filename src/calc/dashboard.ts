@@ -4,6 +4,7 @@ import { ambientCheck, cableDataFindings } from './cableTable';
 import { groundChecks } from './installation';
 import { projectInputIssues } from '../model/projectValidate';
 import { proposalOutstanding } from '../model/proposalStatus';
+import { boardsWithoutLoads, switchgearTodos } from '../model/turnIntoFull';
 import type { BoardKind, Project } from '../types';
 import { BOARD_KINDS, LOAD_TYPES, PROJECT_STATUSES, settingsOf } from '../types';
 import { sourceRatingHint, supplySourceLevel, type Status } from './electrical';
@@ -162,6 +163,13 @@ export function buildDashboard(project: Project, run?: CalcRun, stale: StudyKey[
   // A short circuit study has no ratings, devices, loads or circuits to check: only the fault-study lines stay.
   const full = project.purpose !== 'shortCircuit';
   if (full) todo.push(...proposalOutstanding(project, run).todo);
+  if (full) {
+    // Devices a short circuit study left blank (or suggested, not yet accepted): each says what it must meet and opens its place on the diagram.
+    const sg = switchgearTodos(project);
+    for (const t of sg) todo.push({ status: 'warn', text: `${t.item}: ${t.needs.replace(/ · /g, ', ')}${t.suggested ? ' (suggested, check)' : ''}`, go: { view: 'design', boardId: t.boardId, feederId: t.feederId } });
+    const bare = sg.length ? boardsWithoutLoads(project).length : 0;
+    if (bare) todo.push({ status: 'warn', text: `${bare} board${bare > 1 ? 's have' : ' has'} no load schedule`, go: { view: 'load-schedule' } });
+  }
   if (stale.length) todo.push({ status: 'warn', text: `Results out of date (${stale.map((k) => STUDY_LABEL[k]).join(', ')}) — press Run (F5)` });
   if (run && full) {
     const fails = run.results.filter((r) => r.status === 'bad');
