@@ -18,9 +18,15 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.430', date: '2026-12-07',
+    version: '2.434', date: '2026-12-08',
     items: [
       { title: 'Short circuit tab on the SLD', text: 'A fifth SLD tab draws the network for a fault study: sources, transformers, busbars, cables and fault points, without breakers, isolators or ratings. Nothing in the project changes.' }
+    ]
+  },
+  {
+    version: '2.431', date: '2026-12-07',
+    items: [
+      { title: 'SLD: a clearer fault point mark', text: 'A fault point is now a small solid bolt at the place of the fault, with its number and Ik″ on one line beside it ("F2 35.9 kA"), no box. On a cable it leans left so the cable text stays clear.' }
     ]
   },
   {

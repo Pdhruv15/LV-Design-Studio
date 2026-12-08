@@ -1,20 +1,32 @@
 import type { FaultPoint } from '../types';
+import { textWidth } from './panelLabels';
 
-/** A fault point mark on the SLD: an arrow whose tip is at the place of the fault, and a tag with the mark's
- * number (F1, F2…). It leans right on a busbar and left (`left`) on a cable, where the cable's own text is on the
- * right. `ikBelow` puts the Ik″ under the tag, where the mark stands between two end boards. Colours come from the theme variables, which print as black on white. */
+/** The bolt's outline from its tip (0, 0), leaning right: 12 wide, 18 high. */
+const BOLT: readonly (readonly [number, number])[] = [[0, 0], [10, -9], [6, -9], [12, -18], [5, -18], [1, -8], [5, -8]];
+/** From the place of the fault to the start of the mark's text, and the gap between the number and its Ik″. */
+const TEXT_IN = 16, GAP = 5;
+const ID_PX = 11, IK_PX = 10.5;
+
+/** A fault point mark on the SLD: a small solid bolt whose tip is at the place of the fault, with the mark's number
+ * (F1, F2…) and its Ik″ on one line beside it, no box. It leans right on a busbar and left (`left`) on a cable, where
+ * the cable's own text is on the right. `ikBelow` puts the Ik″ under the number, where the mark stands between two
+ * end boards. Colours come from the theme variables, which print as black on white. */
 export function FaultMark({ point, x, y, left, ik, sel, ikBelow }: { point: FaultPoint; x: number; y: number; left?: boolean; ik?: number; sel?: boolean; ikBelow?: boolean }) {
-  const w = Math.max(26, 10 + point.id.length * 8), k = left ? -1 : 1;
-  const line = { stroke: 'var(--tx)', strokeWidth: 1.6, fill: 'none' } as const;
+  const k = left ? -1 : 1, anchor = left ? 'end' : 'start';
+  const d = BOLT.map(([px, py], i) => `${i ? 'L' : 'M'}${x + k * px} ${y + py}`).join(' ') + ' Z';
+  const ikText = ik !== undefined && Number.isFinite(ik) ? `${ik.toFixed(1)} kA` : undefined;
+  const idW = textWidth(point.id, ID_PX, true), ikW = ikText ? textWidth(ikText, IK_PX, true) : 0;
+  const tx = x + k * TEXT_IN, ty = y - 7;
+  // One line reads "F2 35.9 kA" both ways: on the left the Ik″ ends at the text start and the number stands before it.
+  const idX = ikText && !ikBelow && left ? tx - ikW - GAP : tx;
+  const ikX = ikBelow || left ? tx : tx + idW + GAP;
   return (
     <g className="fault-mark" data-lv-id={`fault:${point.id}`} pointerEvents="none">
-      {sel && <circle className="sel-ring" cx={x} cy={y - 20} r={Math.max(34, w / 2 + 40)} />}
+      {sel && <circle className="sel-ring" cx={x + k * (TEXT_IN + idW / 2)} cy={y - 10} r={Math.max(30, (idW + ikW) / 2 + 24)} />}
       <title>{`Fault point ${point.id}${point.name ? ` — ${point.name}` : ''}`}</title>
-      <path d={`M${x} ${y} L${x + k * 26} ${y - 22} L${x + k * 20} ${y - 10} L${x + k * 44} ${y - 26}`} style={line} />
-      <path d={`M${x} ${y} l${k * 10} -3 l${k * -5} -6 z`} style={{ fill: 'var(--tx)', stroke: 'none' }} />
-      <rect x={left ? x - 46 - w : x + 46} y={y - 38} width={w} height={18} style={{ ...line, strokeWidth: 1.3, fill: 'var(--panel)' }} />
-      <text x={x + k * (46 + w / 2)} y={y - 25} textAnchor="middle" style={{ fill: 'var(--tx)', fontSize: 11, fontWeight: 600 }}>{point.id}</text>
-      {ik !== undefined && Number.isFinite(ik) && <text className="res r-fault" x={ikBelow ? x + k * (46 + w / 2) : x + k * (46 + w + 6)} y={ikBelow ? y - 6 : y - 25} textAnchor={ikBelow ? 'middle' : left ? 'end' : 'start'}>{`Ik″ ${ik.toFixed(1)} kA`}</text>}
+      <path d={d} style={{ fill: 'var(--tx)', stroke: 'none' }} />
+      <text x={idX} y={ty} textAnchor={anchor} style={{ fill: 'var(--tx)', fontSize: ID_PX, fontWeight: 700 }}>{point.id}</text>
+      {ikText && <text className="res r-fault" x={ikX} y={ikBelow ? ty + 13 : ty} textAnchor={anchor}>{ikText}</text>}
     </g>
   );
 }

@@ -67,7 +67,7 @@ describe('short circuit study: fault table under the SLD', () => {
     expect(rows().map((tr) => [...tr.cells].map((c) => c.textContent))).toEqual(expected);
     // The marks carry their Ik″ on the drawing.
     const labels = [...host.querySelectorAll('g.fault-mark')].map((g) => [g.getAttribute('data-lv-id'), g.querySelector('text.res')?.textContent]).sort();
-    expect(labels).toEqual(faultPointResults(sampleProject).map((r) => [`fault:${r.point.id}`, `Ik″ ${r.ikKa.toFixed(1)} kA`]).sort());
+    expect(labels).toEqual(faultPointResults(sampleProject).map((r) => [`fault:${r.point.id}`, `${r.ikKa.toFixed(1)} kA`]).sort());
     // A row selects its mark.
     expect(host.querySelector('g.fault-mark .sel-ring')).toBeNull();
     await act(async () => rows()[1].click());
