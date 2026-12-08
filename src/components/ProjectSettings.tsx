@@ -9,7 +9,7 @@ import { fmtDate } from '../util/format';
 import { DEFAULT_BASE_MVA } from '../calc/perUnit';
 import { motorsRun } from '../calc/electrical';
 import { LV_VOLTAGES_V } from '../calc/transformerVoltage';
-import { canTurnIntoFull, isShortCircuit, SEVERAL_VOLTAGES_NOTE } from '../model/shortCircuitMode';
+import { canTurnIntoFull, isStudyProject, SEVERAL_VOLTAGES_NOTE } from '../model/shortCircuitMode';
 import TurnIntoFullDialog from './TurnIntoFullDialog';
 
 type SettingsTab = 'system' | 'targets' | 'forms' | 'schedule';
@@ -58,9 +58,9 @@ export default function ProjectSettings({ project, onSave, onClose, onKeepCopy }
       <h3>Project settings and design basis</h3>
       <label className="settings-name">Project name<input value={p.name} required onChange={(e) => set('name', e.target.value)} /></label>
       {p.origin && <p className="m">{p.origin.kind === 'duplicate' ? 'Duplicated' : 'Saved as a copy'} from {p.origin.copiedFromName ? <b>{p.origin.copiedFromName}</b> : 'another project'} on {fmtDate(p.origin.copiedAt)}.</p>}
-      {isShortCircuit(project) && (
+      {isStudyProject(project) && (
         <p className="m">
-          {isShortCircuit(p)
+          {isStudyProject(p)
             ? <><button type="button" className="chip" disabled={!canTurnIntoFull(p)} title="Show the hidden tabs, fields and strip items again; everything drawn stays" onClick={() => setTurning(true)}>Turn into a full project</button>{!canTurnIntoFull(p) && <> {SEVERAL_VOLTAGES_NOTE}</>}</>
             : 'Turned into a full project: Save settings to apply it.'}
         </p>

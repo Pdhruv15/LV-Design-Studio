@@ -55,7 +55,7 @@ export default function BoardPanel({
   const s = useMemo(() => boardSummary(project, board), [project, board]);
   const incomerResult = s.incomer ? results.find((r) => r.feeder.id === s.incomer!.id) : undefined;
   const isMain = !board.upstreamId;
-  const sc = project.purpose === 'shortCircuit'; // a short circuit study: no ratings, devices, loads or location
+  const sc = !!project.purpose; // a study (short circuit or voltage drop): no ratings, devices, loads or location
   const tabs = sc ? TABS.filter(([t]) => t !== 'location') : TABS;
   // Transformer → main board → … → this board.
   const chain = useMemo(() => {

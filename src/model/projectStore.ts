@@ -29,8 +29,8 @@ export interface ProjectMeta {
   createdAt?: string;
   archivedAt?: string;
   tags?: string[];
-  /** 'shortCircuit': a short circuit study (Recent shows a badge). */
-  purpose?: 'shortCircuit';
+  /** A quick study: 'shortCircuit' or 'voltageDrop' (Recent shows a badge). */
+  purpose?: 'shortCircuit' | 'voltageDrop';
 }
 
 /** What the dashboard shows about a project (also written by the desktop

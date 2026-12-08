@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.439', date: '2026-12-08',
+    items: [
+      { title: 'Voltage drop tab on the SLD', text: 'A sixth SLD tab draws the network for a voltage drop check: each cable to a board shows its size, length, design current and own drop, each board shows its drop from the transformer terminals, and each board\'s worst final circuit hangs under it with its total against the limit. A Voltage drop table under the diagram lists the worst path first; a selected board shows the path, the room left for final circuits, and Suggest cable sizes marks the smallest size that meets the limit, never changing a size you typed. Nothing in the project changes.' },
+      { title: 'Quick study: Voltage drop', text: 'The Quick study dialog now offers Voltage drop beside Short circuit. It opens on the Voltage drop tab with the transformer, boards, cable and a new Load point item (kW, power factor, cable size, length). Turn into full project brings every tab back, and Recent shows a Voltage drop study badge.' }
+    ]
+  },
+  {
     version: '2.437', date: '2026-12-08',
     items: [
       { title: 'Short circuit: running cases', text: 'The fault points table now takes Ik″ max from the strongest running case and Ik min from the weakest, each with the case name. A row of chips above the table lists the cases (All sources and Weakest supply alone to start with); click one to tick which supplies, generators and motors run, or use + Add case, for example Generator only (island).' }

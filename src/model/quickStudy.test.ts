@@ -23,8 +23,19 @@ function fullProject(): Project {
 }
 
 describe('quick study', () => {
-  it('lists three studies; only Short circuit is ready', () => {
-    expect(QUICK_STUDIES.map((s) => [s.label, s.ready])).toEqual([['Short circuit', true], ['Voltage drop', false], ['Motor starting', false]]);
+  it('lists three studies; Short circuit and Voltage drop are ready', () => {
+    expect(QUICK_STUDIES.map((s) => [s.label, s.ready])).toEqual([['Short circuit', true], ['Voltage drop', true], ['Motor starting', false]]);
+  });
+
+  it('a voltage drop study builds the same start network with the purpose voltageDrop, for every start', () => {
+    const grid = buildQuickStudy(newProject('x'), spec({ study: 'voltageDrop' }));
+    expect(grid).toMatchObject({ purpose: 'voltageDrop', name: 'Substation B', voltageV: 400 });
+    expect(grid.gridSources).toHaveLength(1);
+    expect(grid.boards).toHaveLength(1);
+    expect(grid.boards[0].sourceKva).toBeGreaterThan(0);
+    expect(buildQuickStudy(newProject('x'), spec({ study: 'voltageDrop', start: 'lvSupply' })).purpose).toBe('voltageDrop');
+    expect(buildQuickStudy(newProject('x'), spec({ study: 'voltageDrop', start: 'copy' }), fullProject()).purpose).toBe('voltageDrop');
+    expect(buildQuickStudy(newProject('x'), spec({ study: 'shortCircuit' })).purpose).toBe('shortCircuit');
   });
 
   it('grid start: source, RMU, transformer and main board, name and voltage as chosen, no brief or folder', () => {

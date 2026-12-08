@@ -1,12 +1,18 @@
 import type { Project } from '../types';
 import { isMotor } from '../calc/motor';
 import { motorsRun } from '../calc/electrical';
+import { isScheduleCircuit } from '../calc/loadSchedule';
+import { worstFinalCircuits, type VdFigures } from '../calc/voltageDrop';
 import type { MainView } from '../views';
 import type { PaletteItem } from './sldEdit';
 import { itemKey } from './sldEdit';
 
 /** A short circuit study project: the SLD, its fault results and report only (see `project.purpose`). */
 export const isShortCircuit = (p: Pick<Project, 'purpose'>): boolean => p.purpose === 'shortCircuit';
+/** A voltage drop study project: the SLD with its Voltage drop tab, the drop table and report only. */
+export const isVoltageDrop = (p: Pick<Project, 'purpose'>): boolean => p.purpose === 'voltageDrop';
+/** Any quick study project (short circuit or voltage drop): what a study hides (pages, tabs, fields, strip items) is hidden for both. */
+export const isStudyProject = (p: Pick<Project, 'purpose'>): boolean => p.purpose !== undefined;
 
 /** Pages a short circuit study can show: Project, SLD (with the MV supply page) and the study with its report.
  * Everything else is hidden, not deleted, until the project is turned into a full project. */
@@ -16,11 +22,21 @@ export const scViewOk = (v: MainView): boolean => SC_VIEWS.includes(v);
 /** Ribbon tabs a short circuit study shows: Project, SLD and Short circuit (the study and its report; the Documents tab, narrowed). */
 export const SC_TABS = ['home', 'sld', 'reports'];
 export const SC_FALLBACK_VIEW: MainView = 'design';
+/** Pages a voltage drop study can show: those of a short circuit study and the voltage drop study page. */
+export const VD_VIEWS: MainView[] = [...SC_VIEWS, 'voltage-drop'];
+/** Ribbon tabs of a voltage drop study: the same three (the Documents tab, narrowed, is named Voltage drop). */
+export const VD_TABS = SC_TABS;
+/** The pages and ribbon tabs of a study project, by its purpose. */
+export const studyViewOk = (purpose: Project['purpose'], v: MainView): boolean => (purpose === 'voltageDrop' ? VD_VIEWS : SC_VIEWS).includes(v);
+export const studyTabs = (purpose: Project['purpose']): string[] => (purpose === 'voltageDrop' ? VD_TABS : SC_TABS);
 
 /** Equipment strip items of a short circuit study: transformer, in-line transformer, generator, board, cable and motor (the
  * Source is placed by the start and the MV supply; the fault point has its own ribbon tool). */
 const SC_STRIP_KEYS = ['transformer', 'inlineTx', 'generator', 'board:MDB', 'board:SMDB', 'cable', 'load:motor'];
 export const scStripItem = (i: PaletteItem): boolean => SC_STRIP_KEYS.includes(itemKey(i));
+/** Equipment strip items of a voltage drop study: transformer, boards, cable, load point, PV and battery. */
+const VD_STRIP_KEYS = ['transformer', 'board:MDB', 'board:SMDB', 'board:DB', 'cable', 'load:loadPoint', 'load:pv', 'load:battery'];
+export const vdStripItem = (i: PaletteItem): boolean => VD_STRIP_KEYS.includes(itemKey(i));
 
 /** Distinct LV voltage levels of the drawing, V: the project voltage and any board's own voltage (set by an in-line transformer). */
 export function voltageLevelsV(p: Project): number[] {
@@ -43,6 +59,18 @@ export function turnIntoFull(p: Project): Project {
 export function shortCircuitDrawing(p: Project): Project {
   const marked = new Set((p.faultPoints ?? []).map((x) => x.feederId));
   const feeders = p.feeders.filter((f) => !!f.feedsBoardId || marked.has(f.id) || (motorsRun(p) && isMotor(f)));
+  const hasSpare = p.boards.some((b) => b.spareWays !== undefined);
+  if (feeders.length === p.feeders.length && !hasSpare) return p;
+  const boards = hasSpare ? p.boards.map((b) => { const { spareWays: _s, ...rest } = b; return b.spareWays === undefined ? b : rest; }) : p.boards;
+  return { ...p, feeders, boards };
+}
+
+/** The project as the Voltage drop tab draws it: boards, sources, transformers, cables between boards, generation circuits and
+ * equipment cables (load points), and of each board's final circuits only the worst one; no spare or space ways. Nothing is
+ * changed in `p`. `fig` is the tab's figures when they are at hand (they hold the worst final circuits). */
+export function voltageDropDrawing(p: Project, fig?: Pick<VdFigures, 'worst'>): Project {
+  const worst = new Set((fig ? Object.values(fig.worst) : worstFinalCircuits(p)).map((r) => r.feeder.id));
+  const feeders = p.feeders.filter((f) => !isScheduleCircuit(f) || f.generation || worst.has(f.id));
   const hasSpare = p.boards.some((b) => b.spareWays !== undefined);
   if (feeders.length === p.feeders.length && !hasSpare) return p;
   const boards = hasSpare ? p.boards.map((b) => { const { spareWays: _s, ...rest } = b; return b.spareWays === undefined ? b : rest; }) : p.boards;

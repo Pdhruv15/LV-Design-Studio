@@ -33,7 +33,9 @@ export const LOAD_PRESETS: LoadPreset[] = [
   { id: 'pv', label: 'Solar PV', name: 'Solar PV inverter', loadType: 'pv', loadKw: 50, powerFactor: 1, demandFactor: 1, generation: true },
   { id: 'lighting', label: 'Lighting', name: 'Lighting', loadType: 'lighting', loadKw: 10, powerFactor: 0.9, demandFactor: 0.9 },
   { id: 'it', label: 'IT / data', name: 'IT room', loadType: 'it', loadKw: 10, powerFactor: 0.95, demandFactor: 1 },
-  { id: 'general', label: 'General load', name: 'Load', loadType: 'general', loadKw: 10, powerFactor: 0.9, demandFactor: 1 }
+  { id: 'general', label: 'General load', name: 'Load', loadType: 'general', loadKw: 10, powerFactor: 0.9, demandFactor: 1 },
+  /** Voltage drop study: a plain load at the end of a cable (kW, power factor, cable size, length); an ordinary load circuit. */
+  { id: 'loadPoint', label: 'Load point', name: 'Load point', loadType: 'general', loadKw: 10, powerFactor: 0.9, demandFactor: 1 }
 ];
 
 export type ProtectionDevice = 'ACB' | 'MCCB' | 'MCB' | 'ISOL';

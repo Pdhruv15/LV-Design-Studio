@@ -266,6 +266,8 @@ export interface Feeder {
   breakerIcmKa?: number;
   /** Icu and Icm were filled in by Turn into full project (Suggest breakers) and are not accepted yet. */
   breakerSuggested?: boolean;
+  /** The cable size was filled in by Suggest cable sizes (Voltage drop tab) and is not accepted yet: editing the size clears it. */
+  cableSuggested?: boolean;
   generation?: boolean; // true for PV / generator feeders
   /** Already installed (an extension / retrofit): its breaker and cable are checked against the new load,
    * drawn dashed and tagged EXISTING, and left out of the BOQ. Under a board with a recorded maximum
@@ -814,8 +816,8 @@ export interface Project {
   strictCableData?: boolean;
   /** Running motors add to the maximum fault levels (off: neglected, as before). */
   motorContribution?: boolean;
-  /** Short circuit study only: the board, source and feeder forms and the to-do list leave out ratings, devices, loads and circuits. Absent: a full project. */
-  purpose?: 'shortCircuit';
+  /** A quick study (short circuit or voltage drop): the board, source and feeder forms and the to-do list leave out ratings and devices, and only the study's pages show. Absent: a full project. */
+  purpose?: 'shortCircuit' | 'voltageDrop';
   /** Fault points placed on the SLD (F1, F2…), listed in the short circuit report. */
   faultPoints?: FaultPoint[];
   /** Short circuit study: the running cases (which sources run). Absent: the two automatic cases, all sources and the weakest supply alone. */

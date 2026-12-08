@@ -12,7 +12,7 @@ let root: Root, host: HTMLDivElement;
 beforeEach(() => { host = document.createElement('div'); document.body.appendChild(host); root = createRoot(host); });
 afterEach(() => { act(() => root.unmount()); document.body.innerHTML = ''; });
 
-const meta = (file: string, name: string, purpose?: 'shortCircuit'): ProjectMeta => ({ file, name, updatedAt: Date.now(), purpose });
+const meta = (file: string, name: string, purpose?: ProjectMeta['purpose']): ProjectMeta => ({ file, name, updatedAt: Date.now(), purpose });
 const button = (text: string) => [...document.querySelectorAll('button')].find((b) => b.textContent === text)!;
 const radio = (label: string) => document.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
 
@@ -22,12 +22,12 @@ describe('QuickStudyDialog', () => {
     return onCreate;
   };
 
-  it('shows the mockup wording; only Short circuit can be chosen', () => {
+  it('shows the mockup wording; Short circuit and Voltage drop can be chosen, Motor starting not', () => {
     mount();
     const t = document.body.textContent!;
     for (const w of ['New quick study', 'Grid, transformer and main board', 'LV supply and main board', 'Copy the network of a project', 'Create and draw', 'No client, scope, deliverables or folder template.']) expect(t).toContain(w);
     expect(button('Short circuit').disabled).toBe(false);
-    expect(button('Voltage drop').disabled).toBe(true);
+    expect(button('Voltage drop').disabled).toBe(false);
     expect(button('Motor starting').disabled).toBe(true);
   });
 
@@ -47,6 +47,18 @@ describe('QuickStudyDialog', () => {
     expect(document.body.textContent).toContain('Open one (open now)');
     act(() => button('Create and draw').click());
     expect(onCreate).toHaveBeenLastCalledWith({ name: 'Short circuit study', voltageV: 415, start: 'copy', copyFrom: '' });
+  });
+
+  it('choosing Voltage drop renames the study, hides the fault level and sends the study', () => {
+    const onCreate = mount(vi.fn());
+    act(() => button('Voltage drop').click());
+    expect(button('Voltage drop').getAttribute('aria-checked')).toBe('true');
+    expect(button('Short circuit').getAttribute('aria-checked')).toBe('false');
+    expect((document.querySelector('input') as HTMLInputElement).value).toBe('Voltage drop study');
+    act(() => radio('LV supply and main board').click());
+    expect(document.body.textContent).not.toContain('Declared fault level');
+    act(() => button('Create and draw').click());
+    expect(onCreate).toHaveBeenLastCalledWith({ study: 'voltageDrop', name: 'Voltage drop study', voltageV: 415, start: 'lvSupply' });
   });
 
   it('copy with nothing to copy from cannot be created', () => {
@@ -76,5 +88,11 @@ describe('Projects home', () => {
     const withBadge = cards.filter((c) => c.textContent!.includes('Short circuit study'));
     expect(withBadge).toHaveLength(1);
     expect(withBadge[0].textContent).toContain('Substation B');
+  });
+
+  it('the Voltage drop study badge shows on its cards', () => {
+    home([meta('c.lvds', 'Feeder check', 'voltageDrop')]);
+    expect(document.querySelector('.project-card')!.textContent).toContain('Voltage drop study');
+    expect(document.querySelector('.project-card')!.textContent).not.toContain('Short circuit study');
   });
 });

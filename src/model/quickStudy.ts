@@ -3,10 +3,10 @@ import { applyStartLevel } from './startLevel';
 import { setFedFrom } from './supplyEdit';
 import { withUids } from './stableIds';
 
-/** Quick study on Projects home: one study, no project setup. Only Short circuit is built; the other two are listed, not selectable. */
+/** Quick study on Projects home: one study, no project setup. Short circuit and Voltage drop are built; Motor starting is listed, not selectable. */
 export const QUICK_STUDIES = [
   { id: 'shortCircuit', label: 'Short circuit', ready: true },
-  { id: 'voltageDrop', label: 'Voltage drop', ready: false },
+  { id: 'voltageDrop', label: 'Voltage drop', ready: true },
   { id: 'motorStarting', label: 'Motor starting', ready: false }
 ] as const;
 
@@ -14,7 +14,12 @@ export const QUICK_STUDIES = [
 export type QuickStart = 'grid' | 'lvSupply' | 'copy';
 export const QUICK_VOLTAGES = [380, 400, 415, 480, 690];
 
+/** The studies that can be started as a project of their own (the project's `purpose`). */
+export type QuickStudyId = NonNullable<Project['purpose']>;
+
 export interface QuickStudySpec {
+  /** The study: short circuit when absent. */
+  study?: QuickStudyId;
   name: string;
   voltageV: number;
   start: QuickStart;
@@ -41,17 +46,18 @@ export function copyNetwork(base: Project, from: Project): Project {
   return withUids({ ...base, boards, feeders, ...(from.gridSources?.length ? { gridSources: from.gridSources } : {}), ...(from.rmus?.length ? { rmus: from.rmus } : {}) });
 }
 
-/** The project of a quick short circuit study: `base` (a new project with the user's defaults) with the chosen name and voltage,
- * the start network placed and the purpose set. No client, scope, deliverables or folder template. */
+/** The project of a quick study (short circuit, or voltage drop): `base` (a new project with the user's defaults) with the chosen
+ * name and voltage, the start network placed and the purpose set. No client, scope, deliverables or folder template. */
 export function buildQuickStudy(base: Project, spec: QuickStudySpec, from?: Project): Project {
+  const purpose: QuickStudyId = spec.study ?? 'shortCircuit';
   const sized: Project = { ...base, name: spec.name.trim(), voltageV: spec.voltageV };
   if (spec.start === 'copy') {
     if (!from) throw new Error('Choose a project to copy the network from.');
-    return { ...copyNetwork(sized, from), purpose: 'shortCircuit' };
+    return { ...copyNetwork(sized, from), purpose };
   }
-  if (spec.start === 'grid') return applyStartLevel(sized, { level: 'shortCircuit' });
+  if (spec.start === 'grid') return { ...applyStartLevel(sized, { level: 'shortCircuit' }), purpose };
   const p = applyStartLevel(sized, { level: 'source' });
   const first = setFedFrom(p, p.boards[0], 'source');
   const supply = { ...first.supply, ...(spec.faultKa && spec.faultKa > 0 ? { faultKa: spec.faultKa } : {}) };
-  return withUids({ ...p, boards: [{ ...first, supply }], purpose: 'shortCircuit' });
+  return withUids({ ...p, boards: [{ ...first, supply }], purpose });
 }
