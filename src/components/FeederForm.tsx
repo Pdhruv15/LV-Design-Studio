@@ -1,4 +1,5 @@
-import { STARTERS } from '../calc/motor';
+import { STARTERS, starterInfo } from '../calc/motor';
+import { DEFAULT_START_PF } from '../calc/motorStarting';
 import { useState } from 'react';
 import { BREAKER_TYPES, LOAD_TYPES, METER_TYPES, RCD_MA, type BreakerType, type Feeder, type LoadType, type MeterType, type Project } from '../types';
 import { breakerTypeOf, defaultCpcMm2 } from '../calc/earthing';
@@ -81,13 +82,14 @@ export default function FeederForm({
   const isNew = !initial;
   const sc = project.purpose === 'shortCircuit'; // a short circuit study: only the cable and, for a motor, its kW and starter
   const vd = project.purpose === 'voltageDrop'; // a voltage drop study: the load, power factor and cable; no breaker
-  const study = sc || vd;
+  const ms = project.purpose === 'motorStarting'; // a motor starting study: the load, power factor, starter and start current, and the cable; no breaker
+  const study = sc || vd || ms;
   const tabs = study ? FEEDER_TABS.filter(([k]) => k === 'general' || k === 'cable') : FEEDER_TABS;
 
   function set<K extends keyof Feeder>(key: K, val: Feeder[K]) {
     // Typing a breaker's Icu or Icm accepts the suggested value: the "suggested" marker goes.
-    // Typing a cable size accepts the size Suggest cable sizes filled in: its marker goes too.
-    setF((prev) => ({ ...prev, [key]: val, ...(key === 'breakerIcuKa' || key === 'breakerIcmKa' ? { breakerSuggested: undefined } : {}), ...(key === 'cableCsaMm2' ? { cableSuggested: undefined } : {}) }));
+    // Typing a cable size accepts the size Suggest cable sizes filled in: its marker goes too; so does choosing a starter (Suggest starters).
+    setF((prev) => ({ ...prev, [key]: val, ...(key === 'breakerIcuKa' || key === 'breakerIcmKa' ? { breakerSuggested: undefined } : {}), ...(key === 'cableCsaMm2' ? { cableSuggested: undefined } : {}), ...(key === 'starter' ? { starterSuggested: undefined } : {}) }));
   }
 
   function suggestCable() {
@@ -174,7 +176,7 @@ export default function FeederForm({
           <label>Connected load (kW)<input type="number" step="0.1" value={f.loadKw} onChange={(e) => set('loadKw', +e.target.value)} /></label>
         )}
         {!study && <label>Demand factor<input type="number" step="0.01" min="0" max="1" value={f.demandFactor} onChange={(e) => set('demandFactor', +e.target.value)} /></label>}
-        {(!study || vd) && <>
+        {(!study || vd || ms) && <>
         {f.feedsBoardId && project.boards.some((b) => b.id === f.feedsBoardId)
           ? <label title="An incomer's PF comes from the loads below it (P and Q per phase); the stored value is not used">Power factor<input value={`${incomerBasis(f, project).current.pf.toFixed(3)} (from the loads below)`} readOnly /></label>
           : <label>Power factor<input type="number" step="0.01" min="0" max="1" value={f.powerFactor} onChange={(e) => set('powerFactor', +e.target.value)} /></label>}
@@ -186,6 +188,10 @@ export default function FeederForm({
             </select>
           </label>
         )}
+        {ms && (f.loadType === 'motor' || f.loadType === 'fire-pump') && <>
+          <label title="Starting current as a multiple of the rated current. Blank: the starter's own multiple">Start current (× Ir)<input type="number" step="0.1" min="0.5" max="12" placeholder={String(starterInfo(f.starter ?? 'DOL').multiple)} value={f.startMultiple ?? ''} onChange={(e) => set('startMultiple', e.target.value === '' ? undefined : +e.target.value)} /></label>
+          <label title="Power factor while the motor starts. Blank: 0.3">Start power factor<input type="number" step="0.05" min="0.1" max="1" placeholder={String(DEFAULT_START_PF)} value={f.startPf ?? ''} onChange={(e) => set('startPf', e.target.value === '' ? undefined : +e.target.value)} /></label>
+        </>}
       </div>
       {f.generation && (
         <div className="grid2">

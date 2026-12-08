@@ -3,7 +3,7 @@ import { Modal } from './ui';
 import type { ProjectMeta } from '../model/projectStore';
 import { QUICK_STUDIES, QUICK_VOLTAGES, type QuickStart, type QuickStudyId, type QuickStudySpec } from '../model/quickStudy';
 
-const NAME: Record<QuickStudyId, string> = { shortCircuit: 'Short circuit study', voltageDrop: 'Voltage drop study' };
+const NAME: Record<QuickStudyId, string> = { shortCircuit: 'Short circuit study', voltageDrop: 'Voltage drop study', motorStarting: 'Motor starting study' };
 const slugOf = (s: string) => s.trim().replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 const STARTS: { id: QuickStart; title: string; note: string }[] = [

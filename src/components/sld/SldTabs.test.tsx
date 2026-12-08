@@ -33,7 +33,7 @@ describe('SLD tabs: moving a tab to its own window', () => {
   it('the tab menu has one row, Move to new window, and a button ends the row for the tab showing', () => {
     const onDetach = vi.fn();
     show({ onDetach, mode: 'board' });
-    expect([...host.querySelectorAll('[role="tab"]')].map((b) => b.textContent)).toEqual(['System diagram', 'Board: MDB-1', 'Earthing', 'Riser', 'Short circuit', 'Voltage drop']);
+    expect([...host.querySelectorAll('[role="tab"]')].map((b) => b.textContent)).toEqual(['System diagram', 'Board: MDB-1', 'Earthing', 'Riser', 'Short circuit', 'Voltage drop', 'Motor starting']);
     rightClick('Earthing');
     expect(rows()).toEqual(['Move to new window']);
     act(() => (document.querySelector('.cad-tab-menu [role="menuitem"]') as HTMLButtonElement).click());

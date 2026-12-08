@@ -17,8 +17,8 @@ export default function TurnIntoFullDialog({ project, onConfirm, onStay, onKeepC
 }) {
   const preview = useMemo(() => turnIntoFullPreview(project), [project]);
   const rows = useMemo(() => faultDutyRows(project), [project]);
-  // The fault duty table is for a study with fault points: a voltage drop study has none unless some were marked.
-  const showDuty = project.purpose !== 'voltageDrop' || !!project.faultPoints?.length;
+  // The fault duty table is for a study with fault points: a voltage drop or motor starting study has none unless some were marked.
+  const showDuty = project.purpose === 'shortCircuit' || !!project.faultPoints?.length;
   const [suggest, setSuggest] = useState(false);
   const [keep, setKeep] = useState(false);
   const [busy, setBusy] = useState(false);

@@ -89,6 +89,8 @@ export interface RibbonActions {
   shortCircuit?: boolean;
   /** A voltage drop study: the same narrowing (Project, SLD and Voltage drop tabs); its Documents tab is named Voltage drop. */
   voltageDropStudy?: boolean;
+  /** A motor starting study: the same narrowing (Project, SLD and Motor starting tabs); its Documents tab is named Motor starting. */
+  motorStartingStudy?: boolean;
   /** A quick study (short circuit or voltage drop): opens the Turn into full project dialog (the SLD tab's Project group). */
   onTurnIntoFull?: () => void;
   /** The SLD tab's voltage drop groups, while the Voltage drop tab is on screen (or in a voltage drop study): the study layers,
@@ -99,6 +101,20 @@ export interface RibbonActions {
     du: boolean; onDu: () => void;
     worst: boolean; onWorst: () => void;
     /** Cables over the limit now. */
+    over: number;
+    onRun: () => void;
+    onSuggest: () => void;
+    onReport: () => void;
+  };
+  /** The SLD tab's motor starting groups, while the Motor starting tab is on screen (or in a motor starting study): the dip layer,
+   * the source the motors start on, run, suggest starters and report. */
+  ms?: {
+    /** The Motor starting tab is the one shown: the layer and Start on buttons act on it. */
+    onTab: boolean;
+    dip: boolean; onDip: () => void;
+    /** The source the motors start on; Generator only is offered when a generator is drawn. */
+    on: 'grid' | 'generator'; hasGenerator: boolean; onStartOn: () => void;
+    /** Motors that do not start within the limits now. */
     over: number;
     onRun: () => void;
     onSuggest: () => void;
@@ -1338,8 +1354,10 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
     ]
   };
   const vdStudy = !!a.voltageDropStudy;
-  const sc = !!a.shortCircuit || vdStudy;
+  const msStudy = !!a.motorStartingStudy;
+  const sc = !!a.shortCircuit || vdStudy || msStudy;
   const vd = a.vd;
+  const ms = a.ms;
   // A short circuit study: the SLD tab leaves out the tools that open pages of the hidden tabs (the groups keep their places,
   // so each caption stays with its group), and the Short circuit tab is the Documents tab with the study and its report.
   const SC_OFF_SLD = ['Sheets', 'Schedule', 'Enclosure', 'Add load'];
@@ -1358,10 +1376,19 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
         { label: 'Suggest cable sizes', icon: Cable, title: 'Every cable over the limit gets the smallest size that meets it, marked as suggested until you accept it; sizes you typed are never changed. One undo step', onClick: vd.onSuggest },
         { label: 'Report', icon: FileText, title: 'The voltage drop report: choose it on the Study reports page and export it', onClick: vd.onReport }
       ]] : []),
+      // The Motor starting tab: its layer and source, then the study (run, suggest starters, report).
+      ...(ms ? [[
+        sm({ label: 'Dip layer', icon: TrendingDown, title: ms.onTab ? 'The voltage dip at each busbar and at each motor\'s terminals while a motor starts, against the limits' : 'On the Motor starting tab', onClick: ms.onDip, active: ms.dip, disabled: !ms.onTab }),
+        sm({ label: 'Start on', icon: Clock, sub: ms.on === 'generator' ? 'Generator only' : 'Grid', title: ms.hasGenerator ? (ms.onTab ? 'Start the motors on the grid, or on the generator alone' : 'On the Motor starting tab') : 'Draw a generator to start the motors on it', onClick: ms.onStartOn, disabled: !ms.onTab || !ms.hasGenerator })
+      ], [
+        { label: 'Motor starting', icon: Play, sub: ms.over ? `${ms.over} fail` : undefined, title: 'Show the motor starting table under the diagram, the worst start first', onClick: ms.onRun },
+        { label: 'Suggest starters', icon: CircleArrowRight, title: 'Every motor that does not start within the limits and has no starter typed gets the first starter that does (direct on line, star-delta, soft starter, drive), marked as suggested until you accept it; starters you typed are never changed. One undo step', onClick: ms.onSuggest },
+        { label: 'Report', icon: FileText, title: 'The study report: choose it on the Study reports page and export it', onClick: ms.onReport }
+      ]] : []),
       // A study project: one more group at the end, to leave the study for the full project.
       ...(sc ? [[{ label: 'Turn into full project', icon: Network, title: 'Show the hidden tabs, fields and strip items again; everything drawn stays. A preview says what stays, what comes back and what is left to do', onClick: () => a.onTurnIntoFull?.(), disabled: !a.onTurnIntoFull }]] : [])]
   };
-  const tabs = sc ? TABS.filter((t) => (vdStudy ? VD_TABS : SC_TABS).includes(t.id)).map((t) => (t.id === 'reports' ? { ...t, label: vdStudy ? 'Voltage drop' : 'Short circuit', icon: vdStudy ? TrendingDown : Zap } : t)) : TABS;
+  const tabs = sc ? TABS.filter((t) => (vdStudy ? VD_TABS : SC_TABS).includes(t.id)).map((t) => (t.id === 'reports' ? { ...t, label: vdStudy ? 'Voltage drop' : msStudy ? 'Motor starting' : 'Short circuit', icon: vdStudy ? TrendingDown : msStudy ? Gauge : Zap } : t)) : TABS;
   const onStage = isStageTab(tab);
   const now = <span className="stage-now" title={`The project is at ${STAGE_INFO[a.stage].label}`}>Now</span>;
   /** Arrow keys move between the tabs of a row; Home / End to the first / last. */
@@ -1744,7 +1771,7 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
         {groups[tab].map((group, gi) => {
           if (tab === 'cad' && !shown.includes(gi)) return null;
           if (sc && !group.length) return null;
-          const extras = tab === 'sld' ? [...(vd ? ['Study layers', 'Study'] : []), ...(sc ? ['Project'] : [])] : [];
+          const extras = tab === 'sld' ? [...(vd || ms ? ['Study layers', 'Study'] : []), ...(sc ? ['Project'] : [])] : [];
           const caption = sc && tab === 'reports' ? 'Study' : tab === 'sld' && gi >= CAPTIONS.sld.length ? extras[gi - CAPTIONS.sld.length] : CAPTIONS[tab]?.[gi];
           const order = tab === 'cad' ? { order: shown.indexOf(gi) + 1 } : undefined;
           const canReorder = tab === 'cad' && shown.length > 1 && !!a.cad?.onPanelOrder;
