@@ -264,6 +264,8 @@ export interface Feeder {
   breakerIcuKa: number; // breaking capacity
   /** Making capacity Icm (kA peak), IEC 60947-2; checked against the peak current ip at the breaker when typed. */
   breakerIcmKa?: number;
+  /** Icu and Icm were filled in by Turn into full project (Suggest breakers) and are not accepted yet. */
+  breakerSuggested?: boolean;
   generation?: boolean; // true for PV / generator feeders
   /** Already installed (an extension / retrofit): its breaker and cable are checked against the new load,
    * drawn dashed and tagged EXISTING, and left out of the BOQ. Under a board with a recorded maximum
@@ -504,7 +506,13 @@ export interface Board {
   incomerDevice?: IncomerDevice;
   /** Incomer breaker data (automatic breaker or ACB): breaking and making capacity and the short-time / instantaneous
    * settings, as multiples of Ir (In × the Ir setting). Ii 'off': no instantaneous release. Blank: no check. */
-  incomerBreaker?: { icuKa?: number; icmKa?: number; isdMultiple?: number; tsdS?: number; iiMultiple?: number | 'off' };
+  incomerBreaker?: {
+    icuKa?: number; icmKa?: number; isdMultiple?: number; tsdS?: number; iiMultiple?: number | 'off';
+    /** Isolator incomer: short-time withstand current Icw for 1 s (kA), and the conditional short-circuit rating with its upstream breaker (kA). Never checked on Icu. */
+    icwKa?: number; conditionalKa?: number;
+    /** Icu / Icm were filled in by Turn into full project (Suggest breakers) and are not accepted yet. */
+    suggested?: boolean;
+  };
   protection?: { ctRatio?: string; irSetting?: number; relays?: RelayType[]; apfc?: boolean };
   /** Ammeter and voltmeter with selector switches and R-Y-B indicating lamps (default: on for main boards). */
   instruments?: boolean;

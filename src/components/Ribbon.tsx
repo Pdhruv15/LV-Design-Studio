@@ -87,6 +87,8 @@ interface Tool {
 export interface RibbonActions {
   /** A short circuit study: only the Project, SLD and Short circuit tabs, and the tools of those that a fault level needs. */
   shortCircuit?: boolean;
+  /** A short circuit study: opens the Turn into full project dialog (the SLD tab's Project group). */
+  onTurnIntoFull?: () => void;
   view: MainView;
   onView: (v: MainView) => void;
   /** The sheets pages of Design CAD: the register tab shown when no sheet is open, and choosing one; with a sheet open, its tools
@@ -1328,7 +1330,9 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
     ...stageGroups,
     ...(sc ? { reports: [stageGroups.reports.flat().filter((t) => t.label === 'Study reports' || t.label === 'Calc report')] } : {}),
     schedule: [lsRun, lsSchedule, lsCircuits, lsRows, lsBalance, lsCopyUndo, lsOutput],
-    sld: [sldRun, canvas, boards, sldEquipment, selection, results, copyUndo, sldView, output].map(scTools)
+    sld: [...[sldRun, canvas, boards, sldEquipment, selection, results, copyUndo, sldView, output].map(scTools),
+      // A short circuit study: one more group at the end, to leave the study for the full project.
+      ...(sc ? [[{ label: 'Turn into full project', icon: Network, title: 'Show the hidden tabs, fields and strip items again; everything drawn stays. A preview says what stays, what comes back and what is left to do', onClick: () => a.onTurnIntoFull?.(), disabled: !a.onTurnIntoFull }]] : [])]
   };
   const tabs = sc ? TABS.filter((t) => SC_TABS.includes(t.id)).map((t) => (t.id === 'reports' ? { ...t, label: 'Short circuit', icon: Zap } : t)) : TABS;
   const onStage = isStageTab(tab);
@@ -1713,7 +1717,7 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
         {groups[tab].map((group, gi) => {
           if (tab === 'cad' && !shown.includes(gi)) return null;
           if (sc && !group.length) return null;
-          const caption = sc && tab === 'reports' ? 'Study' : CAPTIONS[tab]?.[gi];
+          const caption = sc && tab === 'reports' ? 'Study' : sc && tab === 'sld' && gi === CAPTIONS.sld.length ? 'Project' : CAPTIONS[tab]?.[gi];
           const order = tab === 'cad' ? { order: shown.indexOf(gi) + 1 } : undefined;
           const canReorder = tab === 'cad' && shown.length > 1 && !!a.cad?.onPanelOrder;
           const shownAt = shown.indexOf(gi);

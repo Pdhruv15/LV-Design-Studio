@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.435', date: '2026-12-08',
+    items: [
+      { title: 'Short circuit: Turn into full project', text: 'Turn into full project (SLD ribbon, Project group, or Project settings) now opens a preview first: what stays as drawn, which tabs and fields come back, and what is left as to-do. A fault-duty table lists the Icu, Icm and Icw each incomer and outgoing breaker must meet (an isolator is checked on Icw, never Icu). Optionally suggest breakers from the fault level, marked suggested, and keep a copy of the study. Undo turns it back.' }
+    ]
+  },
+  {
     version: '2.434', date: '2026-12-08',
     items: [
       { title: 'Short circuit tab on the SLD', text: 'A fifth SLD tab draws the network for a fault study: sources, transformers, busbars, cables and fault points, without breakers, isolators or ratings. Nothing in the project changes.' }
