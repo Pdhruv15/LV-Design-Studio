@@ -18,7 +18,7 @@ import { PROJECT_CLASS } from '../model/changeClass';
 let root: Root, host: HTMLDivElement;
 beforeEach(() => { host = document.createElement('div'); document.body.appendChild(host); root = createRoot(host); });
 afterEach(() => { act(() => root.unmount()); document.body.innerHTML = ''; });
-const sc = (p: Project): Project => ({ ...p, purpose: 'shortCircuit' });
+const sc = (p: Project): Project => ({ ...p, purpose: 'shortCircuit', motorContribution: false });
 const text = () => host.textContent ?? '';
 const noop = () => {};
 

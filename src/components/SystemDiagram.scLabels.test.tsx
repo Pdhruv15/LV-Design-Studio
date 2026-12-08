@@ -13,7 +13,7 @@ const noop = () => {};
 const main = sampleProject.boards.find((b) => !b.upstreamId)!;
 const incomer = sampleProject.feeders.find((f) => f.boardId === main.id && f.feedsBoardId)!;
 const marked: Project = { ...sampleProject, faultPoints: [{ id: 'F1', boardId: main.id }, { id: 'F2', feederId: incomer.id, distanceM: incomer.lengthM / 2 }] };
-const study = (p: Project): Project => ({ ...p, purpose: 'shortCircuit' });
+const study = (p: Project): Project => ({ ...p, purpose: 'shortCircuit', motorContribution: false });
 const draw = (project: Project, layers: ResultLayers, selectedFaultId?: string) => {
   const run = evaluateProject(project);
   const host = document.createElement('div');
