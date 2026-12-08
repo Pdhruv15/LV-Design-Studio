@@ -1,6 +1,7 @@
 import { Grid3x3, Grip, Maximize2, Minimize2, Scan, Square, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { withNetwork } from '../calc/network';
 import { txName } from '../model/transformers';
+import { switchgearTodos, type SwitchgearTodo } from '../model/turnIntoFull';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react';
 import { STATUS_TEXT } from '../calc/statusText';
 import { componentLabel } from '../model/components';
@@ -365,6 +366,17 @@ function BoardSymbol({ project, board: b, x, top, status, sel, place, tint }: { 
  * select it, double-click to edit it. Optional result labels (current,
  * voltage, voltage drop, fault level, power factor, loading) are printed
  * next to each board and feeder. */
+/** A device still to be chosen (a blank breaker or isolator after a study was turned into a full project): a dashed square with "?" where its symbol goes. */
+function DevicePlaceholder({ x, y, todo }: { x: number; y: number; todo: SwitchgearTodo }) {
+  return (
+    <g className="todo-device" data-todo-device={todo.part === 'incomer' ? `i:${todo.boardId}` : `o:${todo.feederId}`}>
+      <title>{`${todo.item}: ${todo.needs}${todo.suggested ? ' (suggested, check)' : ''}`}</title>
+      <rect x={x - 6} y={y} width="12" height="16" className="ln" style={{ fill: 'none', strokeDasharray: '3 2' }} />
+      <text x={x} y={y + 12} textAnchor="middle" className="m">?</text>
+    </g>
+  );
+}
+
 export default function SystemDiagram({
   project,
   calcProject,
@@ -543,6 +555,8 @@ export default function SystemDiagram({
     return [...t.filter((x): x is Tag => !!x), ...earthTag];
   };
   const sc = study === 'shortCircuit'; // the Short circuit tab: no switching devices or ratings
+  // Devices still to be chosen after a study was turned into a full project: a dashed "?" in place of the symbol.
+  const todoOf = useMemo(() => new Map<string, SwitchgearTodo>(sc ? [] : switchgearTodos(project).map((t) => [t.part === 'incomer' ? `i:${t.boardId}` : `o:${t.feederId}`, t])), [project, sc]);
   // Breaking capacity below the fault level at the board the breaker is on.
   const icuShort = (id: string): Tag | false => {
     const f = project.feeders.find((x) => x.id === id);
@@ -1820,7 +1834,8 @@ export default function SystemDiagram({
             >
               <title>{`${f.id} — double-click to edit`}</title>
               {sc ? <line x1={n.x} y1={y} x2={n.x} y2={y + 34} className="ln" /> : <line x1={n.x} y1={y} x2={n.x} y2={y + (iec ? 10 : 18)} className="ln" />}
-              {!sc && (iec ? <FeederSwitchSym x={n.x} y={y + 10} f={f} s={SYM_SCALE.switch} /> : <rect x={n.x - 6} y={y + 18} width="12" height="16" className="sym" />)}
+              {!sc && (todoOf.get(`o:${f.id}`) ? <DevicePlaceholder x={n.x} y={iec ? y + 10 : y + 18} todo={todoOf.get(`o:${f.id}`)!} />
+                : iec ? <FeederSwitchSym x={n.x} y={y + 10} f={f} s={SYM_SCALE.switch} /> : <rect x={n.x - 6} y={y + 18} width="12" height="16" className="sym" />)}
               {!sc && chain?.has(f.id) && (
                 <rect x={n.x - (iec ? 12 : 11)} y={y + (iec ? 6 : 13)} width={iec ? 24 : 22} height={iec ? 32 : 26} rx="4" className={`disc-ring ${chain.get(f.id)}`}>
                   <title>{`Discrimination: ${chain.get(f.id) === 'ok' ? 'selective' : chain.get(f.id) === 'warn' ? 'partial' : 'not selective'}`}</title>
@@ -2189,7 +2204,8 @@ export default function SystemDiagram({
                   </g>
                 );
               })()}
-              {!sc && incomerDeviceOf(b) && !b.standby && (() => {
+              {!sc && !b.standby && todoOf.get(`i:${b.id}`) && <DevicePlaceholder x={n.x} y={n.busY - (protectionOf(b) ? 92 : 84)} todo={todoOf.get(`i:${b.id}`)!} />}
+              {!sc && !todoOf.get(`i:${b.id}`) && incomerDeviceOf(b) && !b.standby && (() => {
                 const dev = incomerDeviceOf(b)!;
                 // Incomer switching device on the line above the name box.
                 const kind = dev === 'ISOL' ? 'isolator' : dev === 'ACB' ? 'acb' : dev === 'MCCB-NA' ? 'nonauto' : 'breaker';

@@ -5,6 +5,9 @@ import { buildDashboard, sizesText } from './dashboard';
 import { buildDashboardHtml } from '../docs/dashboardPdf';
 import { newRiser } from './busbar';
 import type { Project } from '../types';
+import { scReferenceSample } from '../model/scReferenceSample';
+import { removeInlineTx } from './scFromSld';
+import { applyTurnIntoFull } from '../model/turnIntoFull';
 
 describe('project dashboard', () => {
   const run = runCalculations(sampleProject);
@@ -130,5 +133,25 @@ describe('project dashboard: a source with its rating typed', () => {
   it('demand above the rating of a 20 kVA generator (20 000 ÷ (√3 × 415) = 27.8 A) is listed: 37.1 A is 133.3 %', () => {
     expect(todo(lv({ kind: 'generator', ratedKva: 20 }))).toContain('bad: MDB: demand 37.1 A is above the 27.8 A the supply can give (133.3 %)');
     expect(todo(lv({ kind: 'generator', ratedKva: 250 })).filter((x) => /supply can give/.test(x))).toEqual([]);
+  });
+});
+
+describe('dashboard: devices a study left blank', () => {
+  const study = removeInlineTx(removeInlineTx(scReferenceSample(), 'INC-MCC-1'), 'INC-DB-IT');
+
+  it('a full project from a study lists each blank device with its duty and where to go', () => {
+    const t = buildDashboard(applyTurnIntoFull(study, false)).todo;
+    const line = t.find((x) => x.text.startsWith('INC-SMDB-1 outgoing: MCCB, Icu ≥'))!;
+    expect(line).toMatchObject({ status: 'warn', go: { view: 'design', boardId: 'MDB-1', feederId: 'INC-SMDB-1' } });
+    expect(line.text).toMatch(/Icm ≥ \d+\.\d kA$/);
+    expect(t.find((x) => x.text.startsWith('MDB-1 incomer:'))!.go).toMatchObject({ view: 'design', boardId: 'MDB-1' });
+    expect(t.filter((x) => x.text.endsWith('no load schedule'))).toHaveLength(1);
+    expect(t.find((x) => x.text.endsWith('no load schedule'))!.go).toEqual({ view: 'load-schedule' });
+  });
+
+  it('a suggested breaker says so; a study project and a finished design list none', () => {
+    expect(buildDashboard(applyTurnIntoFull(study, true)).todo.find((x) => x.text.startsWith('INC-SMDB-1 outgoing'))!.text).toMatch(/\(suggested, check\)$/);
+    expect(buildDashboard(study).todo.some((x) => x.text.includes('Icm ≥'))).toBe(false);
+    expect(buildDashboard(sampleProject).todo.some((x) => x.text.includes('Icm ≥') || x.text.endsWith('no load schedule'))).toBe(false);
   });
 });
