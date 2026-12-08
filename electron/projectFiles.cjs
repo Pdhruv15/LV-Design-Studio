@@ -267,7 +267,8 @@ function metaFromProject(file, p, updatedAt) {
     boards: Array.isArray(p.boards) ? p.boards.length : undefined,
     createdAt: p.createdAt,
     archivedAt: p.archivedAt,
-    tags: Array.isArray(p.tags) && p.tags.length ? p.tags : undefined
+    tags: Array.isArray(p.tags) && p.tags.length ? p.tags : undefined,
+    purpose: p.purpose === 'shortCircuit' ? 'shortCircuit' : undefined
   };
 }
 

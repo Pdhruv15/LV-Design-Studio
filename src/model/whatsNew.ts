@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.433', date: '2026-12-08',
+    items: [
+      { title: 'Projects: Quick study', text: 'A Quick study button on Projects home starts a short circuit study without project setup: name, LV voltage, then the grid, transformer and main board, an LV supply with its fault level, or a copy of the sources, transformers, boards and cables of another project. It opens on the SLD, and the Recent card is marked Short circuit study.' }
+    ]
+  },
+  {
     version: '2.429', date: '2026-12-07',
     items: [
       { title: 'Design CAD: Rescale annotation (RESCALE)', text: 'Moving a plan from 1:100 to 1:200? RESCALE resizes the texts, notes, dimensions, leaders, tags, keynotes and clouds already drawn so they print the same size, and sets the new annotation scale. Walls, trays and devices are left as they are.', action: 'cad', actionLabel: 'Open Design CAD' },

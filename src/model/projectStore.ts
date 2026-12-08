@@ -29,6 +29,8 @@ export interface ProjectMeta {
   createdAt?: string;
   archivedAt?: string;
   tags?: string[];
+  /** 'shortCircuit': a short circuit study (Recent shows a badge). */
+  purpose?: 'shortCircuit';
 }
 
 /** What the dashboard shows about a project (also written by the desktop
@@ -49,7 +51,8 @@ export const metaOf = (file: string, p: Project, updatedAt = Date.parse(p.update
   boards: p.boards?.length,
   createdAt: p.createdAt,
   archivedAt: p.archivedAt,
-  tags: p.tags?.length ? p.tags : undefined
+  tags: p.tags?.length ? p.tags : undefined,
+  purpose: p.purpose
 });
 
 const bridge = () => (typeof window !== 'undefined' && window.lvds ? window.lvds : undefined);
