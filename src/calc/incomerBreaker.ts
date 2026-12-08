@@ -1,5 +1,5 @@
-import { boardVoltageV } from './boardVoltage';
-import { faultCurrentKA, impedanceToBoard, peakFactor, sourceAssumed, type Status } from './electrical';
+
+import { faultWithUnits, impedanceToBoard, peakFactor, sourceAssumed, type Status } from './electrical';
 import { sensitivityMarginOf } from './earthing';
 import { minFaultAtBoardKa } from './minFault';
 import type { Board, Project } from '../types';
@@ -24,8 +24,8 @@ const worst = (s: Status[]): Status => (s.includes('bad') ? 'bad' : s.includes('
 export function incomerBreakerCheck(project: Project, board: Board): IncomerBreakerCheck | undefined {
   const d = board.incomerBreaker;
   if (!d || Object.values(d).every((v) => v === undefined)) return undefined;
-  const z = impedanceToBoard(project, board.id), faultKa = faultCurrentKA(z, boardVoltageV(project, board.id));
-  const ipKa = peakFactor(z.r, z.x) * Math.SQRT2 * faultKa, assumed = sourceAssumed(project, board.id);
+  const z = impedanceToBoard(project, board.id), units = faultWithUnits(project, board.id, z), faultKa = units.ikKa;
+  const ipKa = peakFactor(z.r, z.x) * Math.SQRT2 * units.ikV + Math.SQRT2 * units.sumKa, assumed = sourceAssumed(project, board.id);
   const vs = (cap: number | undefined, duty: number) => (cap !== undefined && cap > 0 ? { ka: cap, status: (assumed ? 'warn' : cap >= duty ? 'ok' : 'bad') as Status } : undefined);
   const icu = vs(d.icuKa, faultKa), icm = vs(d.icmKa, ipKa);
   const ir = (board.ratedCurrentA ?? 0) * (board.protection?.irSetting ?? 1);

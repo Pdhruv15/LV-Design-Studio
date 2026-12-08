@@ -1,4 +1,4 @@
-import { calculatedLevelCell, faultCurrentKA, impedanceToBoard } from '../calc/electrical';
+import { calculatedLevelCell, faultWithUnits, impedanceToBoard } from '../calc/electrical';
 import { boardLocation } from '../model/levels';
 import { supplyAuthorityOf } from '../model/designReference';
 import { STANDARD_ICU_KA } from '../calc/sizing';
@@ -79,7 +79,7 @@ export function buildTxSummary(project: Project): TxSummary {
     const ratingA = b.supply?.ratingA ?? b.ratedCurrentA;
     const device = b.supply?.device === 'MCCB' || (!b.supply?.device && (ratingA ?? 0) < 800) ? 'MCCB' : 'ACB';
     const setting = breakerSetting(project, b, ratingA);
-    const fault = faultCurrentKA(impedanceToBoard(project, b.id), boardVoltageV(project, b.id));
+    const fault = faultWithUnits(project, b.id, impedanceToBoard(project, b.id)).ikKa;
     const faultKa = b.supply?.faultKa ?? (Number.isFinite(fault) && b.sourceKva ? STANDARD_ICU_KA.find((k) => k >= fault - 1e-6) : undefined);
     const manual = !project.feeders.some((f) => f.boardId === b.id);
     const phases = manual ? { ...ZERO, ...b.summaryLoad } : connectedPhaseKw(project, b.id);

@@ -5,7 +5,7 @@ import { cableDataNotice } from '../calc/cableTable';
 import { CALC_DISCLAIMER } from '../calc/statusText';
 import { REPORT_STATUS_TEXT, STATUS_TEXT, statusOfText, type ReportStatus } from '../calc/statusText';
 import type { FeederResult, Status } from '../calc/electrical';
-import { cableSizeText } from '../calc/electrical';
+import { cableSizeText, feedsFault } from '../calc/electrical';
 import type { EarthingResult } from '../calc/earthing';
 import { phaseBalance, PHASE_UNBALANCE_CHECK_PCT } from '../calc/phaseBalance';
 import { unbalancedFlow, VOLTAGE_UNBALANCE_LIMIT_PCT } from '../calc/unbalancedFlow';
@@ -226,6 +226,7 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
         'Phase-neutral fault Ik1 (simplified loop): the 3-phase source impedance at the busbar plus the neutral of each cable from the transformer or supply point (neutral the size of the phase), and for a 2-core circuit its phase and neutral to the far end; maximum with c max 1.05 and cable R at 20 °C, minimum with c min 0.95 and cable R at 80 °C. No result where a cable on the way has no neutral (3-core) or the source fault level is assumed.',
         motorsRun(p) ? `Running motors add to the fault: each as ${MOTOR_LOCKED_ROTOR_MULTIPLE} × its rated current (R/X ${MOTOR_RX}) behind its own cable; motors on a variable speed drive are left out.` : 'Motor contribution is neglected.',
         p.boards.some((b) => b.standby?.parallel) ? 'A generator marked as running in parallel with the supply adds to the fault at its board through its sub-transient reactance (X″d 15 %, X/R 10, or the armature resistance ra when typed). KG = c max / (1 + x″d sin φ), with cos φ 0.8, is applied to its impedance (IEC 60909-0 eq. 18); other generation is neglected.' : 'Generation is neglected.',
+        ...(p.feeders.some(feedsFault) ? ['PV, battery and wind converter units are current sources (IEC 60909-0:2016): each adds k × its rated current (k 1.2 unless set) to the fault, times the ratio of the impedance of the path it shares with the fault to the fault\'s own (1 at its own busbar), and ip adds √2 × that current. They are left out of the minimum fault while the supply runs.'] : []),
         `Per-unit tables: base ${String(+baseMvaOf(p).toFixed(2))} MVA; at ${String(+p.voltageV.toFixed(1))} V the base current is ${base.ika.toFixed(2)} kA and the base impedance ${(base.zOhm * 1000).toFixed(3)} mΩ. Ik″ = c × base current ÷ Z (p.u.), the same current as the ohm method above. Peak current ip = κ × √2 × Ik″, with κ = 1.02 + 0.98 e^(−3R/X) (IEC 60909-0).`
       ],
       summary: [

@@ -23,8 +23,8 @@ import FeederRiserDiagram from './FeederRiserDiagram';
 import RiserDiagram from './RiserDiagram';
 
 const noop = () => {};
-/** The sample with its loads ×40, so thousands show. */
-const project: Project = { ...sampleProject, feeders: sampleProject.feeders.map((f) => ({ ...f, loadKw: f.loadKw * 40 })) };
+/** The sample with its loads ×40, so thousands show (the PV circuit stays 50 kW: a 2 MW inverter would add fault current and warnings). */
+const project: Project = { ...sampleProject, feeders: sampleProject.feeders.map((f) => ({ ...f, loadKw: f.generation ? f.loadKw : f.loadKw * 40 })) };
 const results = evaluateProject(project);
 const LAYERS = { current: true, voltage: true, vd: true, fault: true, pf: true, loading: true };
 

@@ -87,7 +87,7 @@ export function buildAnnotations(project: Project, results: FeederResult[], engi
       voltageV: (boardVoltageV(project, b.id) * voltagePct) / 100,
       voltageStatus: vdStatus(100 - voltagePct, limit),
       faultKA: e?.faultKA ?? sc?.ikMaxKa ?? s.faultKA,
-      ...(project.purpose === 'shortCircuit' ? { ipKA: sc ? sc.ipKa : peakKa(project, b, e?.faultKA ?? s.faultKA) } : {}),
+      ...(project.purpose === 'shortCircuit' ? { ipKA: sc ? sc.ipKa : e?.faultKA !== undefined ? peakKa(project, b, e.faultKA) : puFaultAt(project, b).ipKa } : {}),
       pf: s.demandKva > 0 ? s.powerFactor : undefined
     };
   }

@@ -6,7 +6,7 @@ import { boardVoltageV } from './boardVoltage';
 import { getCable } from './cableTable';
 import { feederFamily } from './cableFamily';
 import { C_MIN, disconnectionBasis, earthFaultAtA, earthLoopToBoard, evaluateEarthingAll } from './earthing';
-import { cableImpedance, designCurrentA, evaluateFeeder, evaluateProject, faultCurrentKA, impedanceToBoard, rOperatingOhmPerKm, runsOf, voltageDropPct } from './electrical';
+import { cableImpedance, designCurrentA, evaluateFeeder, evaluateProject, faultCurrentKA, faultWithUnits, impedanceToBoard, rOperatingOhmPerKm, runsOf, voltageDropPct } from './electrical';
 import { minFaultAtBoardKa } from './minFault';
 import { boardSummary } from './summary';
 
@@ -86,8 +86,10 @@ describe('a sub-board with its own voltage (project 415 V, board 690 V)', () => 
   it('the fault level at the board is c · 690 V over the impedance referred to 690 V', () => {
     const k2 = (690 / 415) ** 2, up = impedanceToBoard(p, 'MDB-1'), inc = p.feeders.find((f) => f.id === 'INC-690')!, c = cableImpedance(inc.cableCsaMm2, inc.lengthM, runsOf(inc), feederFamily(p, inc));
     const z = { r: up.r * k2 + c.r, x: up.x * k2 + c.x };
-    expect(evaluateFeeder(p, f690).breakerFaultKA).toBeCloseTo(faultCurrentKA(z, 690), 9);
-    expect(boardSummary(p, p.boards.find((b) => b.id === 'SUB-690')!).faultKA).toBeCloseTo(faultCurrentKA(z, 690), 9);
+    // plus the demonstration project's PV circuit on MDB-1 (a current source: 15.93 → 15.95 kA at SUB-690)
+    expect(evaluateFeeder(p, f690).breakerFaultKA).toBeCloseTo(faultWithUnits(p, 'SUB-690', z, 690).ikKa, 9);
+    expect(boardSummary(p, p.boards.find((b) => b.id === 'SUB-690')!).faultKA).toBeCloseTo(faultWithUnits(p, 'SUB-690', z, 690).ikKa, 9);
+    expect(faultWithUnits(p, 'SUB-690', z, 690).ikKa).toBeGreaterThan(faultCurrentKA(z, 690));
   });
   it('the earth fault current and the disconnection check use the board\'s U0', () => {
     const z = earthLoopToBoard(p, 'SUB-690');

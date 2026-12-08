@@ -9,8 +9,8 @@ import { supplyIncomerFeeder, supplyXr, type Board, type Feeder, type Project } 
 
 // Minimum three-phase fault current at a board's busbar in the board-by-board study (IEC 60909-0): c min = 0.95,
 // cable R at 80 °C (R20 × 1.24, as the network solver takes it), a generator source on its sustained current or
-// X′d (generatorMinSource), an LV supply on its typed minimum fault level, and no running motors or sets in
-// parallel with the supply (they may be off). An MV grid source on its minimum fault level when given (c min 1.0),
+// X′d (generatorMinSource), an LV supply on its typed minimum fault level, and no running motors, sets or inverters in
+// parallel with the supply (they may be off; with the supply out, the inverters alone run, at k · I_rated: faultPoints.ts). An MV grid source on its minimum fault level when given (c min 1.0),
 // else on its maximum; the transformers as in the maximum case.
 
 /** A cable's phase impedance in the minimum case: R20 × 1.24, X unchanged. */
@@ -44,6 +44,7 @@ export function supplyMinZ(project: Project, board: Board): Impedance {
 
 function pathOf(project: Project, board: Board, seen: Set<string>): { z: Impedance; missing?: string } {
   if (!board.upstreamId) {
+    if (board.supplyOff) return { z: { r: 0, x: 0 }, missing: `the supply of ${board.id} is not running` }; // an island: the inverters give k · I_rated (faultPoints.ts)
     if (board.sourceKva && board.sourceImpedancePct) return { z: mainSourceImpedance(project, board, gridImpedanceMin, 'min') };
     const level = supplySourceLevel(project, board);
     if (level.basis === 'assumed') return { z: { r: 0, x: 0 }, missing: `no source data at ${board.id}` };

@@ -79,7 +79,7 @@ describe('Short circuit study: equipment strip', () => {
     const rows = (c: string) => { act(() => document.querySelector<HTMLButtonElement>(`.eq-cat[aria-label^="${c}"]`)!.click()); return [...document.querySelectorAll('.eq-rname')].map((t) => t.textContent); };
     expect(rows('Supply')).toEqual(['Transformer', 'Generator + ATS']);
     expect(rows('Boards')).toEqual(['MDB', 'SMDB']);
-    expect(rows('Loads')).toEqual(['Motor / pump']);
+    expect(rows('Loads')).toEqual(['Motor / pump', 'Solar PV', 'Battery (BESS)']);
   });
 });
 

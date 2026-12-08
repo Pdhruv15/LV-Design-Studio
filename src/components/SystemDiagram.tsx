@@ -34,7 +34,7 @@ import { sldDevices } from '../diagram/sldDevices';
 import { breakerText, cableLines, fireRatedWarning, icuText, incomerReach, incomerTexts, isolatorText, busbarLines, sparePoles, spareText, supplyReach, textWidth, demandLines } from '../diagram/panelLabels';
 import { earthPitsByDefault, supplyMode, supplyPoint } from '../diagram/supplyPoint';
 import { SourceSym } from '../diagram/sourceSymbol';
-import { cableSizeText, faultCurrentKA, impedanceToBoard, runsOf, sourceAssumed, upstreamVoltageDropPct } from '../calc/electrical';
+import { cableSizeText, faultWithUnits, impedanceToBoard, runsOf, sourceAssumed, upstreamVoltageDropPct } from '../calc/electrical';
 import { faultPointDistanceM, faultPointResults } from '../calc/faultPoints';
 import { boardVoltageV } from '../calc/scFromSld';
 import { FaultMark } from '../diagram/FaultMark';
@@ -620,7 +620,7 @@ export default function SystemDiagram({
     const w = Math.max(96, Math.min(139, n.x - x1 - 14));
     const max = Math.floor((w - 12) / 5);
     const sm = panelSummary(project, b);
-    const iscRaw = faultCurrentKA(impedanceToBoard(project, b.id), boardVoltageV(project, b.id));
+    const iscRaw = faultWithUnits(project, b.id, impedanceToBoard(project, b.id)).ikKa;
     const isc = Number.isFinite(iscRaw) ? iscRaw : undefined;
     const loc = wrapText(`LOC : ${boardLocation(project, b) || '—'}`, max, 2);
     const rows = [

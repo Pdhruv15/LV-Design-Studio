@@ -487,6 +487,10 @@ export const PLACEHOLDER_SOURCE_Z: Impedance = { r: 0, x: 0.01 };
 /** The fault level (kA) of that placeholder source at the project voltage, as the SLD prints it ("assumed"). */
 export const assumedSourceFaultKa = (project: Pick<Project, 'voltageV'> & Partial<Pick<Project, 'boards'>>, board?: Board): number => faultCurrentKA(PLACEHOLDER_SOURCE_Z, board ? boardVoltageV(project, board.id) : project.voltageV);
 
+/** An inverter (converter unit, IEC 60909-0:2016) as an impedance: a current source of k · I_rated, carried as the resistive
+ * |Z| = c · U ÷ (√3 · k · I_rated) that gives exactly that current at its terminals (c: C_MAX, or C_MIN in the minimum case). */
+export const inverterZ = (kva: number, voltageV: number, k: number, c = C_MAX): Impedance => ({ r: (c * voltageV) / (SQRT3 * k * ((kva * 1000) / (SQRT3 * voltageV))), x: 0 });
+
 export type SourceBasis = 'given' | 'calculated' | 'assumed';
 export interface SourceLevel { basis: SourceBasis; ka: number; z: Impedance; text?: string }
 const n2 = (v: number): string => String(+v.toFixed(2));
@@ -521,8 +525,7 @@ export function supplySourceLevel(project: Pick<Project, 'voltageV'> & Partial<P
     }
     if (kind === 'pv' || kind === 'battery' || kind === 'wind') {
       const k = positiveNum(s.faultMultiple) ? s.faultMultiple : INVERTER_FAULT_MULTIPLE;
-      const zAbs = (C_MAX * v) / (SQRT3 * k * iRated);
-      return { basis: 'calculated', ka: (k * iRated) / 1000, z: { r: zAbs, x: 0 }, text: `${kva} · ${n2(k)} × rated` };
+      return { basis: 'calculated', ka: (k * iRated) / 1000, z: inverterZ(s.ratedKva, v, k), text: `${kva} · ${n2(k)} × rated` };
     }
   }
   return { basis: 'assumed', ka: assumedSourceFaultKa(project, board), z: PLACEHOLDER_SOURCE_Z };
@@ -622,9 +625,60 @@ export const MOTOR_RX = 0.42;
 /** Whether running motors add to the fault levels: the project's own choice, else on in a short circuit study and off otherwise. */
 export const motorsRun = (p: Pick<Project, 'motorContribution' | 'purpose'>): boolean => p.motorContribution ?? p.purpose === 'shortCircuit';
 
+/** Rating (kVA) of a generation circuit's inverter: typed, else the connected kW ÷ PF (the kW when the PF is blank). */
+export const inverterKvaOf = (f: Feeder): number => (positiveNum(f.inverterKva) ? f.inverterKva : f.loadKw > 0 ? f.loadKw / (f.powerFactor > 0 ? f.powerFactor : 1) : 0);
+/** What a generation circuit is: PV unless set to a battery or a wind turbine. */
+export const genKindOf = (f: Feeder): 'pv' | 'battery' | 'wind' => f.genKind ?? 'pv';
+/** Whether a circuit is an inverter or turbine that can feed a fault (a generation circuit with a rating). */
+export const feedsFault = (f: Feeder): boolean => !!f.generation && inverterKvaOf(f) > 0;
+/** Whether the generation circuits on a board count in this project (a running case can switch a board's off). */
+export const invertersOn = (project: Pick<Project, 'invertersOff'>, boardId: string): boolean => !project.invertersOff?.includes(boardId);
+/** The first board a board hangs from (itself when it has no board above). */
+function rootBoardOf(project: Project, board: Board): Board {
+  let b = board;
+  for (const seen = new Set([b.id]); b.upstreamId; ) { const up = boardOf(project, b.upstreamId); if (!up || seen.has(up.id)) break; seen.add(up.id); b = up; }
+  return b;
+}
+/** True when the board's network runs on its inverters alone: the supply of its first board is off in this running case. */
+export const inIsland = (project: Project, board: Board): boolean => !!rootBoardOf(project, board).supplyOff;
+/** Ik″ (kA) of a fault with impedance `z` on a board, with the converter units added (`inverterShares`): the voltage sources' `ikV`,
+ * the units' `sumKa`, and their total `ikKa`. The peak is κ · √2 · ikV + √2 · sumKa. Nothing is added when no circuit feeds a fault. */
+export function faultWithUnits(project: Project, boardId: string, z: Impedance, voltageV: number = boardVoltageV(project, boardId)): { ikKa: number; ikV: number; sumKa: number } {
+  const ikV = faultCurrentKA(z, voltageV), board = boardOf(project, boardId);
+  const sumKa = board ? inverterShares(project, board, z).reduce((s, x) => s + x.ka, 0) : 0;
+  return { ikKa: ikV + sumKa, ikV, sumKa };
+}
+
+/** True when the board's network is an island fed by inverters only: its first board's supply is off and no wind turbine on X″d (a machine) runs in it. */
+export function inverterOnlyIsland(project: Project, board: Board): boolean {
+  if (!inIsland(project, board)) return false;
+  const root = rootBoardOf(project, board).id;
+  const inverters = project.feeders.filter((f) => feedsFault(f) && invertersOn(project, f.boardId) && rootBoardOf(project, boardOf(project, f.boardId) ?? board).id === root);
+  return inverters.length > 0 && !inverters.some((f) => genKindOf(f) === 'wind' && positiveNum(f.xdPct));
+}
+
+/** What one generation circuit feeds into a fault: the current k · I_rated (kA) it would drive into a fault at its own terminals. A
+ * full converter is a current source (IEC 60909-0:2016): it is added to the voltage-source fault current by superposition
+ * (`inverterShares`), its cable does not reduce it. A wind turbine with X″d typed is a machine instead (its X″d, no KG, behind its
+ * cable: `z`), a voltage source in parallel with the others. In an island a grid-forming battery gives its surge multiple. */
+export interface InverterContribution { kind: 'pv' | 'battery' | 'wind'; kva: number; k: number; machine: boolean; ka: number; z: Impedance }
+export function inverterContribution(project: Project, f: Feeder, island = false): InverterContribution | undefined {
+  if (!feedsFault(f)) return undefined;
+  const kind = genKindOf(f), kva = inverterKvaOf(f), v = boardVoltageV(project, f.boardId);
+  const cable = busductZ(f, 'max') ?? cableImpedance(f.cableCsaMm2, f.lengthM, runsOf(f), feederFamily(project, f));
+  if (kind === 'wind' && positiveNum(f.xdPct)) {
+    const z = generatorMinZ(kva, v, GENERATOR_XR, f.xdPct), ka = faultCurrentKA(z, v);
+    return { kind, kva, k: (ka * SQRT3 * v) / kva, machine: true, ka, z: addZ(z, cable) };
+  }
+  const k = island && kind === 'battery' && f.gridForming && positiveNum(f.surgeMultiple) ? f.surgeMultiple : positiveNum(f.faultMultiple) ? f.faultMultiple : INVERTER_FAULT_MULTIPLE;
+  return { kind, kva, k, machine: false, ka: (k * kva) / (SQRT3 * v), z: cable };
+}
+const genLabel = (kind: 'pv' | 'battery' | 'wind', id: string): string => `${kind === 'pv' ? 'PV' : kind === 'battery' ? 'Battery' : 'Wind'} ${id}`;
+
 /** A source of fault current on a board other than its supply: a standby set running in parallel with the supply,
- * or a running motor (one row per motor, behind its own cable). `z` is its impedance up to the busbar. */
-export interface LocalSource { kind: 'generator' | 'motor'; label: string; kva: number; z: Impedance }
+ * a running motor (one row per motor, behind its own cable), or a wind turbine on its X″d (a machine, behind its cable).
+ * `z` is its impedance up to the busbar. The converter units (PV, battery, wind with no X″d) are current sources: `inverterShares`. */
+export interface LocalSource { kind: 'generator' | 'motor' | 'wind'; label: string; kva: number; z: Impedance }
 export function localSources(project: Project, board: Board): LocalSource[] {
   const v = boardVoltageV(project, board.id), out: LocalSource[] = [];
   const sb = board.standby;
@@ -640,11 +694,47 @@ export function localSources(project: Project, board: Board): LocalSource[] {
       out.push({ kind: 'motor', label: `Motor ${f.id}`, kva, z: addZ({ r: x * MOTOR_RX, x }, busductZ(f, 'max') ?? cableImpedance(f.cableCsaMm2, f.lengthM, runsOf(f), feederFamily(project, f))) });
     }
   }
+  if (invertersOn(project, board.id)) {
+    for (const f of feedersOn(project, board.id)) {
+      const c = windMachine(f) ? inverterContribution(project, f) : undefined;
+      if (c) out.push({ kind: 'wind', label: genLabel('wind', f.id), kva: c.kva, z: c.z });
+    }
+  }
   return out;
 }
+const windMachine = (f: Feeder): boolean => feedsFault(f) && genKindOf(f) === 'wind' && positiveNum(f.xdPct);
+
+/** The fault current the converter units add to a fault with impedance `zFault` (the voltage-source network's, at a board or on a
+ * cable) on `board`, by superposition (IEC 60909-0:2016): each unit adds |Z_ij| ÷ |Z_ii| · k · I_rated, where Z_ij is the impedance of
+ * the path the two share from the voltage sources (the network at the nearest board above both) and Z_ii the fault's own. At the unit's
+ * own board, or upstream of it on its path, the factor is 1; downstream it is below 1. In an island fed by the units alone the
+ * factor is 1. One entry per unit, kA. */
+export function inverterShares(project: Project, board: Board, zFault: Impedance): { label: string; ka: number }[] {
+  const out: { label: string; ka: number }[] = [];
+  const units = memoized(project, 'unitFeeders', () => project.feeders.filter(feedsFault)); // one scan per project, not per board
+  if (!units.length) return out;
+  const chain = (b: Board): string[] => { const ids = [b.id]; for (let x = b; x.upstreamId && !ids.includes(x.upstreamId); ) { const up = boardOf(project, x.upstreamId); if (!up) break; ids.push(up.id); x = up; } return ids; };
+  const mine = chain(board), zi = Math.hypot(zFault.r, zFault.x);
+  for (const f of units) {
+    if (windMachine(f) || !invertersOn(project, f.boardId)) continue;
+    const jb = boardOf(project, f.boardId);
+    if (!jb) continue;
+    const c = inverterContribution(project, f, inIsland(project, jb));
+    if (!c) continue;
+    const common = chain(jb).find((id) => mine.includes(id));
+    let factor = 0;
+    if (common) { const zc = impedanceToBoard(project, common); factor = zi > 0 ? Math.min(1, Math.hypot(zc.r, zc.x) / zi) : 1; }
+    else if (parallelGroup(project, board.id).some((g) => g.id === rootBoardOf(project, jb).id)) factor = 1; // joined by a closed coupler: the unit feeds the same busbar
+    if (factor > 0) out.push({ label: genLabel(c.kind, f.id), ka: factor * c.ka });
+  }
+  return out;
+}
+
+/** The supply of a first board that is not running (an island): an open circuit, so only the sources on the boards feed the fault. */
+export const OPEN_SUPPLY_Z: Impedance = { r: 1e9, x: 0 };
 /** Whether any board has such a source (none: the fault levels are the supply path alone, as before). */
 const hasLocalSources = (project: Project): boolean =>
-  memoized(project, 'localSources', () => project.boards.some((b) => b.standby?.parallel && positiveNum(b.standby.kva)) || (motorsRun(project) && project.feeders.some((f) => isMotor(f) && starterOf(f) !== 'VFD')));
+  memoized(project, 'localSources', () => project.boards.some((b) => b.standby?.parallel && positiveNum(b.standby.kva)) || (motorsRun(project) && project.feeders.some((f) => isMotor(f) && starterOf(f) !== 'VFD')) || project.feeders.some((f) => windMachine(f) && invertersOn(project, f.boardId)));
 
 /** The supply path alone to a board's busbar (no source at or below the board itself). */
 const supplyPathZ = (project: Project, board: Board, seen: Set<string>): Impedance => memoized(project, `zSupply:${board.id}`, () => impedanceToBoardOf(project, board, seen));
@@ -701,9 +791,11 @@ export function faultBranches(project: Project, boardId: string): FaultBranch[] 
   if (!board) return [];
   const incomer = board.upstreamId ? findIncomer(project, board) : undefined;
   const out: FaultBranch[] = [{ label: board.upstreamId ? `through ${incomer?.id ?? board.upstreamId}` : txTag(project, board.id) ?? 'Source', kind: 'supply', z: supplyPathZ(project, board, new Set([boardId])) }];
+  if (board.supplyOff) out.pop(); // an island: no supply branch
   if (!hasLocalSources(project)) return out;
   const locals = localSources(project, board), motors = locals.filter((s) => s.kind === 'motor');
   for (const g of locals) if (g.kind === 'generator') out.push({ label: 'Generator', kind: 'generator', z: g.z });
+  for (const g of locals) if (g.kind === 'wind') out.push({ label: g.label, kind: 'generator', z: g.z });
   if (motors.length) out.push({ label: 'motors', kind: 'motors', z: motors.length > 1 ? parallelZ(motors.map((s) => s.z)) : motors[0].z });
   const seen = new Set([board.id]);
   for (const f of feedersOn(project, board.id)) {
@@ -756,6 +848,7 @@ export function parallelZ(zs: Impedance[]): Impedance {
 
 function impedanceToBoardOf(project: Project, board: Board, seen: Set<string>): Impedance {
   if (!board.upstreamId) {
+    if (board.supplyOff) return OPEN_SUPPLY_Z;
     // No transformer: a supply with a stated fault level (authority, or a neighbouring building's main board).
     if (!board.sourceKva || !board.sourceImpedancePct) {
       // An assumed level is the placeholder source at the supply point: the typed incoming cable still counts.
@@ -888,7 +981,7 @@ function evaluateFeederOf(project: Project, feeder: Feeder): FeederResult {
 
   const zBoard = feederStartZ(project, feeder);
   const vBoard = boardVoltageV(project, feeder.boardId);
-  const breakerFaultKA = faultCurrentKA(zBoard, vBoard);
+  const breakerUnits = faultWithUnits(project, feeder.boardId, zBoard, vBoard), breakerFaultKA = breakerUnits.ikKa;
   // Single-phase circuits: the fault at the far end is line-to-neutral, so
   // it flows through the phase and neutral conductors (2 × cable Z).
   const zCable = boardCable(project, feeder);
@@ -896,7 +989,7 @@ function evaluateFeederOf(project: Project, feeder: Feeder): FeederResult {
   // Behind an in-line transformer the cable end is on the secondary side: that fault, referred to the breaker's side (× Vs / Vp).
   const endFaultKA = breakerRatio !== 1 && feeder.feedsBoardId
     ? faultCurrentKA(addZ(impedanceToBoard(project, feeder.feedsBoardId), { r: zCable.r * (loop - 1), x: zCable.x * (loop - 1) }), boardVoltageV(project, feeder.feedsBoardId)) * breakerRatio
-    : faultCurrentKA(addZ(zBoard, { r: zCable.r * loop, x: zCable.x * loop }), vBoard);
+    : faultWithUnits(project, feeder.boardId, addZ(zBoard, { r: zCable.r * loop, x: zCable.x * loop }), vBoard).ikKa;
 
   // No drop (this cable's or an incomer's length is missing): it cannot be shown to meet the limit.
   const vdStatus: Status = !Number.isFinite(vdTotalPct) || vdTotalPct > project.vdLimitPct ? 'bad' : vdTotalPct > project.vdLimitPct * 0.85 ? 'warn' : 'ok';
@@ -905,7 +998,7 @@ function evaluateFeederOf(project: Project, feeder: Feeder): FeederResult {
   const faultAssumed = sourceAssumed(project, feeder.boardId);
   const icuStatus: Status = faultAssumed ? 'warn' : feeder.breakerIcuKa >= breakerFaultKA ? 'ok' : 'bad';
   const icm = feeder.breakerIcmKa !== undefined && feeder.breakerIcmKa > 0 ? feeder.breakerIcmKa : undefined;
-  const making = icm !== undefined ? ((ipKa: number) => ({ ipKa, status: (faultAssumed ? 'warn' : icm >= ipKa ? 'ok' : 'bad') as Status }))(peakFactor(zBoard.r, zBoard.x) * Math.SQRT2 * breakerFaultKA) : undefined;
+  const making = icm !== undefined ? ((ipKa: number) => ({ ipKa, status: (faultAssumed ? 'warn' : icm >= ipKa ? 'ok' : 'bad') as Status }))(peakFactor(zBoard.r, zBoard.x) * Math.SQRT2 * breakerUnits.ikV + Math.SQRT2 * breakerUnits.sumKa) : undefined;
   const loadingStatus: Status = loadingPct > 100 ? 'bad' : loadingPct > 85 ? 'warn' : 'ok';
 
   const limits = checkLimits(project, feeder, ib, runsOf(feeder));

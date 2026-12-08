@@ -9,7 +9,7 @@ import SystemDiagram from './SystemDiagram';
 import { sampleProject } from '../data/sampleProject';
 import { startSamples } from '../model/startSamples';
 import { boardVoltageV } from '../calc/boardVoltage';
-import { evaluateProject, faultCurrentKA, impedanceToBoard } from '../calc/electrical';
+import { evaluateProject, faultCurrentKA, faultWithUnits, impedanceToBoard } from '../calc/electrical';
 import { buildAnnotations, DEFAULT_LAYERS } from '../diagram/annotations';
 import { equipmentSchedule } from '../docs/schedules';
 import { exportDss } from '../engines/opendss/exportDss';
@@ -67,7 +67,8 @@ describe('a 415 V main board with a 500 kVA, 6 % in-line transformer to a 690 V 
     const a = buildAnnotations(p, run);
     const kA = faultCurrentKA(impedanceToBoard(p, 'SUB'), 690);
     expect(Math.round(kA * 100) / 100).toBe(4.81);
-    expect(a.boards.SUB.faultKA).toBeCloseTo(kA, 9);
+    expect(a.boards.SUB.faultKA).toBeCloseTo(faultWithUnits(p, 'SUB', impedanceToBoard(p, 'SUB')).ikKa, 9); // 4.81 + the PV circuit on MDB-1 (4.82 kA)
+    expect(Math.round(a.boards.SUB.faultKA! * 100) / 100).toBe(4.82);
     expect(a.boards.SUB.voltageV).toBeCloseTo((690 * a.boards.SUB.voltagePct!) / 100, 9);
   });
 

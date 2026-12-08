@@ -1,4 +1,4 @@
-import { C_MV, GENERATOR_XR, motorsRun, gridFaultMva, gridSourceOf, parallelGroup, runsOf, standbyXdPct, supplySourceLevel, DEFAULT_TRANSFORMER_XR } from './electrical';
+import { C_MV, GENERATOR_XR, feedsFault, inIsland, inverterContribution, inverterOnlyIsland, invertersOn, motorsRun, gridFaultMva, gridSourceOf, parallelGroup, runsOf, standbyXdPct, supplySourceLevel, DEFAULT_TRANSFORMER_XR } from './electrical';
 import { boardVoltageV } from './boardVoltage';
 import { DEFAULT_FAMILY, feederFamily } from './cableFamily';
 import { isMotor, runningKva, starterOf } from './motor';
@@ -90,14 +90,14 @@ function busOf(project: Project, boardId: string): string {
 
 function sketchOf(project: Project): Built {
   const buses: ScBus[] = [], ids = new Set<string>(), problems = new Map<string, string>();
-  const sketch: ScSketch = { id: 'sld', name: project.name, baseMva: baseMvaOf(project), buses, sources: [], transformers: [], cables: [], generators: [], motors: [], faultPoints: [] };
+  const sketch: ScSketch = { id: 'sld', name: project.name, baseMva: baseMvaOf(project), buses, sources: [], transformers: [], cables: [], generators: [], motors: [], inverters: [], faultPoints: [] };
   const bus = (id: string, name = id): string => { if (!ids.has(id)) { ids.add(id); buses.push({ id, name }); } return id; };
   const boardBus = (b: Board): string => bus(busOf(project, b.id), b.id);
   const kvOf = (b: Board): number => boardVoltageV(project, b.id) / 1000;
 
   for (const b of project.boards) {
     const here = boardBus(b);
-    if (!b.upstreamId) {
+    if (!b.upstreamId && !b.supplyOff) {
       if (b.sourceKva && b.sourceImpedancePct) {
         // Grid source (its fault level, else an infinite MV network), then the transformer to the main board.
         const g = gridSourceOf(project, b), mva = g ? gridFaultMva(g) : undefined, gid = g?.id ?? `none:${b.id}`;
@@ -133,11 +133,13 @@ function sketchOf(project: Project): Built {
         sketch.transformers.push({ id: `T:${f.id}`, name: `Transformer on ${f.id}`, fromBusId: a, toBusId: tx, kva: t.sourceKva!, primaryKv: positive(t.sourcePrimaryKv) ? t.sourcePrimaryKv : kvOf(from), secondaryKv: secKv, zPct: t.sourceImpedancePct!, xr: t.sourceXr ?? DEFAULT_TRANSFORMER_XR, pkKw: t.sourcePkKw, vectorGroup: t.vectorGroup, tapPct: t.sourceTapPct });
         if (f.lengthM > 0) cable(b, tx);
       } else cable(b, a);
-    } else if (!f.feedsBoardId && (marked.has(f.id) || (motorsRun(project) && isMotor(f) && starterOf(f) !== 'VFD' && f.loadKw > 0))) {
+    } else if (!f.feedsBoardId && (marked.has(f.id) || (motorsRun(project) && isMotor(f) && starterOf(f) !== 'VFD' && f.loadKw > 0) || (feedsFault(f) && invertersOn(project, f.boardId)))) {
       // A load circuit: a dead end for a fault point on its cable, and a motor's contribution when it runs.
       const end = bus(`END:${f.id}`, f.id);
       cable(end, boardBus(from));
       if (motorsRun(project) && isMotor(f) && starterOf(f) !== 'VFD' && f.loadKw > 0) sketch.motors.push({ id: `M:${f.id}`, busId: end, kw: runningKva(f) * SC_MOTOR_PF });
+      const island = inIsland(project, from), inv = invertersOn(project, from.id) ? inverterContribution(project, f, island) : undefined;
+      if (inv) sketch.inverters!.push({ id: `I:${f.id}`, name: `${inv.kind === 'pv' ? 'PV' : inv.kind === 'battery' ? 'Battery' : 'Wind'} ${f.id}`, busId: end, kva: inv.kva, k: inv.k, kv: boardVoltageV(project, from.id) / 1000, ...(inv.machine ? { xdPct: f.xdPct } : {}), ...(island ? { minOn: true } : {}) });
     }
   }
 
@@ -197,8 +199,9 @@ export function scFaultPointResult(project: Project, point: FaultPoint): FaultPo
     const d = point.distanceM ?? f.lengthM;
     place = d <= 0 ? `${f.id} cable, at ${boardId}` : d >= f.lengthM ? `${f.id} cable, far end (${m(f.lengthM)} m)` : `${f.id} cable, ${m(d)} m from ${boardId}`;
   }
+  const board = boardId ? project.boards.find((b) => b.id === boardId) : undefined;
   const r = study.solution.faultPoints.find((x) => x.id === point.id);
   if (!r) return { point, place, problem: 'no source reaches it (check the supply and the voltages)', ...NONE };
   const kappa = peakFactor(r.rPu, r.xPu);
-  return { point, place, kv: r.kv, pu: { r: r.rPu, x: r.xPu, z: r.zPu }, xr: r.xr, ikKa: r.ikMaxKa, kappa, ipKa: r.ipKa, ...(Number.isFinite(r.ikMinKa) ? { ikMinKa: r.ikMinKa } : {}) };
+  return { point, place, kv: r.kv, pu: { r: r.rPu, x: r.xPu, z: r.zPu }, xr: r.xr, ikKa: r.ikMaxKa, kappa, ipKa: r.ipKa, ...(Number.isFinite(r.ikMinKa) ? { ikMinKa: r.ikMinKa } : {}), ...(board && inverterOnlyIsland(project, board) ? { inverterOnly: true } : {}) };
 }
