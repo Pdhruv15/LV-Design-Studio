@@ -82,7 +82,8 @@ export default function FeederForm({
   const tabs = sc ? FEEDER_TABS.filter(([k]) => k === 'general' || k === 'cable') : FEEDER_TABS;
 
   function set<K extends keyof Feeder>(key: K, val: Feeder[K]) {
-    setF((prev) => ({ ...prev, [key]: val }));
+    // Typing a breaker's Icu or Icm accepts the suggested value: the "suggested" marker goes.
+    setF((prev) => ({ ...prev, [key]: val, ...(key === 'breakerIcuKa' || key === 'breakerIcmKa' ? { breakerSuggested: undefined } : {}) }));
   }
 
   function suggestCable() {

@@ -2,7 +2,7 @@ import type { Board, Feeder, Project } from '../types';
 import { faultPointResult } from '../calc/faultPoints';
 import { scBoardFault, scNeedsSolver } from '../calc/scFromSld';
 import { icuSteps } from '../calc/sizing';
-import { SC_TABS, turnIntoFull } from './shortCircuitMode';
+import { isShortCircuit, SC_TABS, turnIntoFull } from './shortCircuitMode';
 import { txTag } from './transformers';
 
 // Turn into full project: what the dialog previews (what stays, what comes back, what is left to do) and the fault duty
@@ -158,6 +158,10 @@ export function busbarDuty(p: Project): { boardId: string; icwKa?: number; blank
 
 const list = (a: string[], max = 6) => (a.length > max ? `${a.slice(0, max).join(', ')} and ${a.length - max} more` : a.join(', '));
 
+/** Boards with no load typed on any circuit of their own. */
+export const boardsWithoutLoads = (p: Project): Board[] =>
+  p.boards.filter((b) => !p.feeders.some((f) => f.boardId === b.id && !f.feedsBoardId && !f.generation && f.loadKw > 0));
+
 export function turnIntoFullPreview(p: Project): TurnIntoFullPreview {
   const rows = faultDutyRows(p);
   const sources = [...(p.gridSources ?? []).map((g) => g.name || 'Source'), ...(p.rmus ?? []).map((r) => r.name), ...p.boards.filter((b) => b.sourceKva).map((b) => txTag(p, b.id) ?? b.id),
@@ -168,7 +172,6 @@ export function turnIntoFullPreview(p: Project): TurnIntoFullPreview {
     sources.length ? list(sources) : '', p.boards.length ? `${list(p.boards.map((b) => b.id))} and their voltages` : '',
     cables.length ? `${list(cables)}: type, size, length, runs` : '', marks.length ? `${marks.length > 1 ? `${marks[0]}–${marks[marks.length - 1]}` : marks[0]} and the fault report` : ''
   ].filter(Boolean);
-  const hasLoad = (b: Board) => p.feeders.some((f) => f.boardId === b.id && !f.feedsBoardId && !f.generation && f.loadKw > 0);
   return {
     kept,
     comesBack: { tabs: HIDDEN_TABS.filter((t) => !SC_TABS.includes(t.id) || t.id === 'reports').map((t) => t.label), fields: COMES_BACK_FIELDS },
@@ -176,7 +179,7 @@ export function turnIntoFullPreview(p: Project): TurnIntoFullPreview {
       outgoing: rows.filter((r) => r.role === 'outgoing' && r.blank).length,
       incomers: rows.filter((r) => r.role === 'incomer' && r.blank).length,
       busbars: p.boards.filter((b) => b.busbarIcwKa === undefined).length,
-      boardsWithoutLoads: p.boards.filter((b) => !hasLoad(b)).length
+      boardsWithoutLoads: boardsWithoutLoads(p).length
     }
   };
 }
@@ -212,3 +215,35 @@ export function suggestBreakers(p: Project, rows: FaultDutyRow[] = faultDutyRows
 
 /** The change the dialog applies, as one project: breakers suggested from the fault level when asked, then the purpose cleared. */
 export const applyTurnIntoFull = (p: Project, suggest: boolean): Project => turnIntoFull(suggest ? suggestBreakers(p) : p);
+
+export interface SwitchgearTodo {
+  /** "C1 outgoing", "MDB-1 incomer". */
+  item: string;
+  boardId: string;
+  feederId?: string;
+  part: 'incomer' | 'outgoing';
+  /** What the device must meet, 1 decimal: "MCCB · Icu ≥ 35.9 kA · Icm ≥ 86.6 kA", "Isolator · Icw ≥ 20.5 kA · Icm ≥ 35.5 kA". */
+  needs: string;
+  /** A suggested rating is in place but the user has not accepted it (edited it) yet. */
+  suggested: boolean;
+}
+
+const kA = (v: number) => v.toFixed(1);
+
+/** The devices of a full project still to be chosen: blank ones, and suggested ones not yet accepted, each with the fault duty it must meet.
+ * Only a full project that has fault results (fault marks, kept when a study is turned into a full project) and a fault level at the device:
+ * a short circuit study has no devices to choose, and an ordinary design without fault marks is not nagged for every Icm. */
+export function switchgearTodos(p: Project): SwitchgearTodo[] {
+  if (isShortCircuit(p) || !p.faultPoints?.length) return [];
+  const out: SwitchgearTodo[] = [];
+  for (const r of faultDutyRows(p)) {
+    if (r.icmKa === undefined || (r.icuKa === undefined && r.icwKa === undefined)) continue;
+    const suggested = r.role === 'outgoing'
+      ? !!p.feeders.find((f) => f.id === r.feederId)?.breakerSuggested
+      : !!boardOf(p, r.boardId)?.incomerBreaker?.suggested;
+    if (!r.blank && !suggested) continue;
+    const duty = r.kind === 'Isolator' ? `Icw ≥ ${kA(r.icwKa ?? 0)} kA · Icm ≥ ${kA(r.icmKa)} kA` : `Icu ≥ ${kA(r.icuKa ?? 0)} kA · Icm ≥ ${kA(r.icmKa)} kA`;
+    out.push({ item: r.item, boardId: r.boardId, feederId: r.feederId, part: r.role, needs: `${r.kind} · ${duty}`, suggested });
+  }
+  return out;
+}
