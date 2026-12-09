@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.444', date: '2026-12-09',
+    items: [
+      { title: 'Short circuit tab: only what a fault study needs', text: 'The Short circuit tab of the SLD now leaves out the earth pits, the TCL, MDL and location lines of the board box, the demand of the loads (motors and generation keep their kW), the current, voltage, ΔV, PF and loading figures whatever layers are on, the earth loop figures, the status dots, and the legend entries for breakers, isolators, meters and instruments it does not draw. Ik″, Isc, the fault marks and the cable labels stay. Nothing is taken out of the project: the System diagram tab draws all of it as before.' }
+    ]
+  },
+  {
     version: '2.442', date: '2026-12-09',
     items: [
       { title: 'Short circuit: Fed by on a cable fault', text: 'The Fed by shares of a fault point on a cable now split the fault current between the two ends of the cable: the board it leaves (its supply, generators and the other circuits\' sources) and what lies beyond the cable (a motor on it, or the sources below the board it feeds). The share from the far end grows as the fault moves along the cable towards it, and the shares add up to Ik″.' }
