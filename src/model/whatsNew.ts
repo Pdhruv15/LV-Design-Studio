@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.441', date: '2026-12-09',
+    items: [
+      { title: 'Short circuit: a fault on a cable is fed from both ends', text: 'A fault point on a cable now counts the running motors, generators and wind machines beyond it feeding in from the far end of the cable, not back through the board it leaves. The fault points table and the network solver now agree on every cable (before, a fault on the cable to a board with a large motor read up to 1.5 % low).' }
+    ]
+  },
+  {
     version: '2.440', date: '2026-12-08',
     items: [
       { title: 'Motor starting tab on the SLD', text: 'A seventh SLD tab (⌘8) draws the sources, transformers, generators, busbars, the cables to the motors, the motors with their starters and the other load, with no switchgear. It shows the start current of each motor and the voltage dip when it starts: at its terminals (can it start) and at the busbars (what the other loads see). The dip is worked from the impedances of the source and transformer, or of the generator on its transient reactance X′d, the cables, and the motor at standstill at its start power factor. Each motor starts alone with the others running; Start on switches between the grid and the generator alone when a generator is drawn. A Motor starting table under the diagram lists each motor on each source, worst first, and the inspector of a motor sets its starter, its start current (× Ir) and its start power factor. Limits: 15 % at the terminals and 10 % at the busbar, both in Project settings.' },

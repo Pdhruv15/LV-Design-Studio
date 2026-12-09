@@ -130,6 +130,25 @@ describe('one voltage level: the adapter matches today\'s board-by-board study t
     const p = single({ ...sampleProject, motorContribution: true, boards: sampleProject.boards.map((b) => (b.id === base.id ? { ...b, standby: { kva: 800, parallel: true } } : b)) });
     for (const b of p.boards) expect(Math.abs(scBoardFault(p, b.id)!.ikMaxKa / puFaultAt(p, b).ikKa - 1), b.id).toBeLessThan(0.005);
   });
+  it('fault points on cables with running motors and a generator in parallel: the far-end sources feed in on both paths', () => {
+    const base = sampleProject.boards.find((b) => !b.upstreamId)!;
+    const cables = sampleProject.feeders.filter((f) => f.cores >= 3 && (f.feedsBoardId || f.loadType === 'motor'));
+    const points = cables.flatMap((f) => [0, 0.5, 1].map((t, i) => ({ id: `F${f.id}-${i}`, feederId: f.id, distanceM: f.lengthM * t })));
+    for (const p of [
+      { ...sampleProject, purpose: 'shortCircuit' as const, motorContribution: true, faultPoints: points },
+      { ...sampleProject, purpose: 'shortCircuit' as const, motorContribution: true, faultPoints: points, boards: sampleProject.boards.map((b) => (b.id === base.id ? { ...b, standby: { kva: 800, parallel: true } } : b)) }
+    ]) {
+      expect(scNeedsSolver(p)).toBe(false);
+      const study = scStudyOf(p).solution.faultPoints;
+      for (const point of points) expect(Math.abs(study.find((r) => r.id === point.id)!.ikMaxKa / faultPointResult(p, point).ikKa - 1), point.id).toBeLessThan(0.001);
+    }
+  });
+  it('a cable fault at either end equals the fault on the busbar there', () => {
+    const p = { ...sampleProject, purpose: 'shortCircuit' as const, motorContribution: true };
+    const f = p.feeders.find((x) => x.id === 'INC-MCC')!;
+    expect(faultPointResult(p, { id: 'A', feederId: f.id, distanceM: 0 }).ikKa).toBeCloseTo(faultPointResult(p, { id: 'B', boardId: f.boardId }).ikKa, 6);
+    expect(faultPointResult(p, { id: 'A', feederId: f.id, distanceM: f.lengthM }).ikKa).toBeCloseTo(faultPointResult(p, { id: 'B', boardId: f.feedsBoardId! }).ikKa, 6);
+  });
   it('a main board on a given supply level', () => {
     const b = sampleProject.boards.find((x) => !x.upstreamId)!;
     const p = single({ ...sampleProject, boards: sampleProject.boards.map((x) => (x.id === b.id ? { id: b.id, name: b.name, supply: { faultKa: 25, xr: 6 } } : x)) });

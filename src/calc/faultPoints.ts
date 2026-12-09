@@ -1,5 +1,5 @@
 import { busductZ } from './busduct';
-import { C_MAX, C_MV, DEFAULT_GRID_XR, cableImpedance, faultBranches, gridFaultMva, gridSourceOf, impedanceToBoard, inIsland, inverterOnlyIsland, inverterShares, parallelZ, runsOf, transformerZ } from './electrical';
+import { C_MAX, C_MV, DEFAULT_GRID_XR, cableFaultSides, cableImpedance, faultBranches, gridFaultMva, gridSourceOf, impedanceToBoard, inIsland, inverterOnlyIsland, inverterShares, parallelZ, runsOf, transformerZ } from './electrical';
 import { boardVoltageV } from './boardVoltage';
 import { rmuRecord, rmuSource } from './hvSupply';
 import { txTag } from '../model/transformers';
@@ -105,7 +105,10 @@ export function faultPointResult(project: Project, point: FaultPoint): FaultPoin
     fraction = f.lengthM > 0 ? d / f.lengthM : 0;
     const zc = busductZ(f, 'max') ?? cableImpedance(f.cableCsaMm2, f.lengthM, runsOf(f), feederFamily(project, f));
     const loop = (f.cores >= 3 ? 1 : 2) * fraction; // a 2-core circuit: the fault returns in the neutral
-    z = { r: z.r + zc.r * loop, x: z.x + zc.x * loop };
+    // A three-phase fault: the sources beyond the circuit (a motor on it, the boards it feeds) feed in from the far end too.
+    const sides = f.cores >= 3 ? cableFaultSides(project, f) : { near: z };
+    const near = { r: sides.near.r + zc.r * loop, x: sides.near.x + zc.x * loop };
+    z = sides.far ? parallelZ([near, { r: sides.far.r + zc.r * (1 - fraction), x: sides.far.x + zc.x * (1 - fraction) }]) : near;
   }
   const base = lvBaseAt(project, board.id), pu = toPu(z, base);
   // The voltage sources (supply, sets, motors) as before; the PV / battery / wind converter units are current sources added on top
