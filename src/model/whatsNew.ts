@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.449', date: '2026-12-09',
+    items: [
+      { title: 'Voltage drop: PV, battery and wind are no longer counted as load', text: 'The voltage drop of a cable above a PV, battery or wind circuit is now worked at full load with the generation off, as it is at night. Before, the generation circuit\'s kW was added to the load, which overstated the drop on projects with PV. The design current used for cable sizing still counts it.' }
+    ]
+  },
+  {
     version: '2.448', date: '2026-12-09',
     items: [
       { title: 'Sheets on the SLD tab', text: 'SLD, riser and earthing sheets open and print without leaving the SLD tab; plan sheets stay in Design CAD → Sheets.' }

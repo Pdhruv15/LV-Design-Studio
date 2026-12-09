@@ -116,13 +116,18 @@ export interface PhaseBasis { phase: 'R' | 'Y' | 'B'; a: number; pf: number; sin
 export function incomerBasis(feeder: Feeder, project: Project, csaMm2 = feeder.cableCsaMm2, runs = runsOf(feeder)): { phases: PhasePQ; current: PhaseBasis; vd: PhaseBasis & { pct: number }; totalP: number; totalQ: number } {
   const u0 = feederVoltageV(project, feeder) / SQRT3;
   const phases = boardPhasePQ(project, feeder.feedsBoardId!);
-  const basis = (ph: 'R' | 'Y' | 'B'): PhaseBasis => {
-    const { p, q } = phases[ph];
+  // The drop is worked at full load with generation off (PV at night, battery idle): a generation circuit is not a load, and its
+  // export only lowers the drop. The current keeps generation counted, as cable sizing always has.
+  const loads = boardPhasePQ(project, feeder.feedsBoardId!, new Set(), false, true);
+  const basisOf = (pq: PhasePQ) => (ph: 'R' | 'Y' | 'B'): PhaseBasis => {
+    const { p, q } = pq[ph];
     const s = Math.hypot(p, q);
     return { phase: ph, a: (s * 1000) / u0, pf: s > 0 ? p / s : 1, sin: s > 0 ? q / s : 0, p, q };
   };
-  const all = (['R', 'Y', 'B'] as const).map(basis);
+  const all = (['R', 'Y', 'B'] as const).map(basisOf(phases));
   const current = all.reduce((m, x) => (x.a > m.a ? x : m), all[0]);
+  const vdAll = (['R', 'Y', 'B'] as const).map(basisOf(loads));
+  const vdCurrent = vdAll.reduce((m, x) => (x.a > m.a ? x : m), vdAll[0]);
   const family = feederFamily(project, feeder);
   const bd = busductPerKm(feeder, 'op'), runsU = bd ? 1 : runs; // a busduct has no parallel runs
   const r = bd?.r ?? rOperatingOhmPerKm(csaMm2, project.vdTempC, family), x = bd?.x ?? getCable(csaMm2, family).xOhmPerKm;
@@ -131,10 +136,10 @@ export function incomerBasis(feeder: Feeder, project: Project, csaMm2 = feeder.c
   if (feeder.cores >= 3) {
     // Each phase conductor: ΔV = L × (R·Ip + X·Iq) ÷ runs, against U0 (equals √3·I·Z ÷ U when balanced).
     const pct = (b: PhaseBasis) => (km * (r * (b.p * 1000) / u0 + x * (b.q * 1000) / u0) / runsU / u0) * 100;
-    vd = all.map((b) => ({ ...b, pct: pct(b) })).reduce((m, b) => (b.pct > m.pct ? b : m));
+    vd = vdAll.map((b) => ({ ...b, pct: pct(b) })).reduce((m, b) => (b.pct > m.pct ? b : m));
   } else {
     // Single-phase supply: the phase + neutral loop (2·I·Z) against U0, on the current phase.
-    vd = { ...current, pct: ((2 * current.a * km * (r * current.pf + x * current.sin)) / runsU / u0) * 100 };
+    vd = { ...vdCurrent, pct: ((2 * vdCurrent.a * km * (r * vdCurrent.pf + x * vdCurrent.sin)) / runsU / u0) * 100 };
   }
   const totalP = all.reduce((a, b) => a + b.p, 0), totalQ = all.reduce((a, b) => a + b.q, 0);
   return { phases, current, vd, totalP, totalQ };

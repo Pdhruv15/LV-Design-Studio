@@ -176,16 +176,18 @@ export function dominantLoadType(f: Feeder, board: Board | undefined): LoadType 
  * PF; capacitor banks give negative kvar; incomers add the board they feed (their own loadKw / PF
  * are placeholders, not loads). Phase allocation as boardPhaseKw: labelled single-phase circuits
  * on their phase, three-phase and older unlabelled single-phase feeders spread evenly. Generation
- * and standby units are treated exactly as boardPhaseKw treats them (counted like loads). */
+ * and standby units are treated exactly as boardPhaseKw treats them (counted like loads), unless
+ * `loadsOnly`: then generation circuits (PV, battery, wind) are left out, the voltage drop case (full
+ * load, generation off). */
 export type PhasePQ = Record<'R' | 'Y' | 'B', { p: number; q: number }>;
-export function boardPhasePQ(project: Project, boardId: string, seen = new Set<string>(), covered = false): PhasePQ {
+export function boardPhasePQ(project: Project, boardId: string, seen = new Set<string>(), covered = false, loadsOnly = false): PhasePQ {
   if (seen.has(boardId)) return { R: { p: 0, q: 0 }, Y: { p: 0, q: 0 }, B: { p: 0, q: 0 } };
   seen.add(boardId);
-  return memoized(project, `phasePQ:${boardId}${covered ? ':covered' : ''}`, () => boardPhasePQOf(project, boardId, seen, covered));
+  return memoized(project, `phasePQ:${boardId}${covered ? ':covered' : ''}${loadsOnly ? ':loads' : ''}`, () => boardPhasePQOf(project, boardId, seen, covered, loadsOnly));
 }
 
 /** `covered`: a recorded maximum demand above (or on) this board already includes its existing load. */
-function boardPhasePQOf(project: Project, boardId: string, seen: Set<string>, covered: boolean): PhasePQ {
+function boardPhasePQOf(project: Project, boardId: string, seen: Set<string>, covered: boolean, loadsOnly: boolean): PhasePQ {
   const board = boardOf(project, boardId);
   const rec = !covered && board ? recordedPQ(project, board) : undefined;
   const cov = covered || !!rec?.covers;
@@ -197,11 +199,12 @@ function boardPhasePQOf(project: Project, boardId: string, seen: Set<string>, co
   const caps: Feeder[] = [];
   for (const f of feedersOn(project, boardId)) {
     if (f.feedsBoardId) {
-      const sub = boardPhasePQ(project, f.feedsBoardId, seen, cov);
+      const sub = boardPhasePQ(project, f.feedsBoardId, seen, cov, loadsOnly);
       for (const ph of ['R', 'Y', 'B'] as const) { out[ph].p += sub[ph].p; out[ph].q += sub[ph].q; }
       continue;
     }
     if (cov && f.existing) continue;
+    if (loadsOnly && f.generation) continue;
     if (f.kvar) { caps.push(f); continue; }
     const kw = f.loadKw * f.demandFactor;
     const pf = Math.min(Math.max(f.powerFactor, 0.01), 1);
