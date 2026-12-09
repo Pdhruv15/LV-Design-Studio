@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.446', date: '2026-12-09',
+    items: [
+      { title: 'Plan sheets apart from the SLD', text: 'On a plan sheet Side by side is off (it showed the one-line diagram), the Cable text and Values printed settings are hidden where they change nothing (plan, riser, earthing and legend sheets), and the + New sheet menu now has SLD, Riser, Earthing and Plans headings.' }
+    ]
+  },
+  {
     version: '2.445', date: '2026-12-09',
     items: [
       { title: 'PV rise case on the Voltage drop tab', text: 'When a PV, battery or wind circuit is drawn, a small table under the Voltage drop table gives two cases: the drop with full load and the generation off, and the rise with light load (10 % of full by default, editable there) and every generation circuit at full output. Rise shows as +x.xx, drop as −x.xx, to each busbar and at the generation circuit. The generation circuit carries a small rise case note on the drawing.' },

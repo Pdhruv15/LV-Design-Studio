@@ -28,6 +28,19 @@ const open = (project: Project) => {
   act(() => button('+ New sheet')!.click());
 };
 
+describe('+ New sheet → headings', () => {
+  it('groups the entries as SLD, Riser, Earthing and Plans, Split with the SLDs', () => {
+    open(villa);
+    const items = [...document.querySelectorAll('.st-menu-down > *')].map((e) => (e.classList.contains('st-menu-h') ? `# ${e.textContent}` : e.textContent?.trim() ?? ''));
+    const heads = items.filter((t) => t.startsWith('# '));
+    expect(heads).toEqual(['# SLD', ...(villa.building?.buildings?.length ? ['# Riser'] : []), '# Earthing', '# Plans']);
+    const at = (t: string) => items.findIndex((x) => x.startsWith(t));
+    expect(at('Split all panels')).toBeGreaterThan(at('# SLD'));
+    expect(at('Split all panels')).toBeLessThan(at('# Earthing'));
+    expect(at('Lighting layouts')).toBeGreaterThan(at('# Plans'));
+  });
+});
+
 describe('+ New sheet → Plans', () => {
   it('offers the four layouts in order', () => {
     open(villa);

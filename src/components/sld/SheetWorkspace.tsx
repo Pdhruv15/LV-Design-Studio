@@ -102,6 +102,7 @@ export function SheetList({ project, active, selectedBoardId, onActive, onChange
         <button className="chip" onClick={() => setAddOpen(!addOpen)} title="Add a sheet">+ New sheet</button>
         {addOpen && (
           <div className="dw-menu st-menu-down">
+            <div className="st-menu-h">SLD</div>
             <button onClick={() => void newFromSelection()}>Panel and its branch{selectedBoardId ? ` (${selectedBoardId})` : '…'}</button>
             <button onClick={() => { close(); const r = addSheet(set, [], `SLD — sheet ${set.sheets.length + 1}`); save(r.set); onActive(r.id); }}>Empty sheet (tick panels)</button>
             {(() => {
@@ -116,6 +117,8 @@ export function SheetList({ project, active, selectedBoardId, onActive, onChange
               const r = addBoardSheets(set, dbs.map((b) => b.id), true);
               save(r.set); if (r.ids[0]) onActive(r.ids[0]); onStatus(`${r.ids.length} board sheet(s) with schedule added`);
             }}>Board sheet with schedule{selectedBoardId ? ` (${selectedBoardId})` : ' — every DB'}</button>
+            <button onClick={async () => { close(); const n = Math.round(Number(await askText('Split all panels into sheets', { label: 'Panels per sheet', initial: '10', required: true, confirmLabel: 'Split' }))); if (!(n > 0)) return; const next = sheetsByCount(project, n, set.prefix); const k = replacedSldSheets(set, next).length; if (k && !(await ask(`Replace the ${k} SLD sheet(s)? Plan, riser and earthing sheets are kept.`))) return; save(replaceSldSheets(set, next)); }}>Split all panels into sheets…</button>
+            {(project.building?.buildings ?? []).length > 0 && <div className="st-menu-h">Riser</div>}
             {(project.building?.buildings ?? []).map((b) => (
               <button key={b.id} onClick={() => { close(); const r = addRiserSheet(set, b.id, b.name); save(r.set); onActive(r.id); }}>Riser diagram — {b.name}</button>
             ))}
@@ -125,6 +128,7 @@ export function SheetList({ project, active, selectedBoardId, onActive, onChange
             {(project.building?.buildings ?? []).filter((b) => dbRiserOffered(project, b.id)).map((b) => (
               <button key={`l${b.id}`} title="Boards counted on each level, typical floors on one row, continuing over sheets when tall" onClick={() => { close(); const r = addDbRiserSheets(set, project, b.id); save(r.set); onActive(r.id); }}>DB riser (boards by level) — {b.name}</button>
             ))}
+            <div className="st-menu-h">Earthing</div>
             {(project.building?.buildings ?? []).map((b) => (
               <button key={`e${b.id}`} title="Floor earth bar on every level and the earth cable bar to bar up the riser" onClick={() => { close(); const r = addEarthRiserSheet(set, project, b.id); save(r.set); if (r.id) onActive(r.id); }}>Earthing riser diagram — {b.name}</button>
             ))}
@@ -136,6 +140,7 @@ export function SheetList({ project, active, selectedBoardId, onActive, onChange
               const earthing = set.sheets.find((x) => x.kind === 'earthing');
               return <button title="The earthing schematic from Design → Earth pits, as a drawing sheet" onClick={() => { close(); if (earthing) { onActive(earthing.id); return; } const r = addEarthingSheet(set, project); save(r.set); onActive(r.id); }}>{earthing ? 'Earthing schematic (open)' : 'Earthing schematic'}</button>;
             })()}
+            <div className="st-menu-h">Plans</div>
             {PLAN_TYPES.map((t) => (
               <button key={`p${t}`} title="A sheet at 1:100 for every level with something on this layout; a level too big for A1 goes over several sheets with a key plan" onClick={() => {
                 close();
@@ -144,7 +149,6 @@ export function SheetList({ project, active, selectedBoardId, onActive, onChange
                 save(r.set); onActive(r.ids[0]); onStatus(`${r.ids.length} ${PLAN_LABEL[t].toLowerCase()} sheet(s) added`);
               }}>{PLAN_LABEL[t]}s — all levels</button>
             ))}
-            <button onClick={async () => { close(); const n = Math.round(Number(await askText('Split all panels into sheets', { label: 'Panels per sheet', initial: '10', required: true, confirmLabel: 'Split' }))); if (!(n > 0)) return; const next = sheetsByCount(project, n, set.prefix); const k = replacedSldSheets(set, next).length; if (k && !(await ask(`Replace the ${k} SLD sheet(s)? Plan, riser and earthing sheets are kept.`))) return; save(replaceSldSheets(set, next)); }}>Split all panels into sheets…</button>
           </div>
         )}
       </div>
@@ -206,7 +210,9 @@ export function SheetWorkspace({ project, run, sheetId, design, settingsHost, ui
   const s = set.sheets.find((x) => x.id === sheetId);
   const [page, setPage] = useState<{ html: string; size: SheetSize; fits: boolean; refs: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
-  const { zoom, setZoom, side, tool, setTool, color: mColor, setColor: setMColor, size: mSize, setSize: setMSize, selId, setSelId } = ui;
+  const { zoom, setZoom, side: sidePref, tool, setTool, color: mColor, setColor: setMColor, size: mSize, setSize: setMSize, selId, setSelId } = ui;
+  // Side by side shows the SLD design: not beside a plan sheet (the stored preference stays).
+  const side = sidePref && s?.kind !== 'plan';
   const [publish, setPublish] = useState(false);
   const [plotDlg, setPlotDlg] = useState<'page' | 'pens' | 'preview' | null>(null);
   const host = useRef<HTMLDivElement>(null);
@@ -327,6 +333,8 @@ export function SheetWorkspace({ project, run, sheetId, design, settingsHost, ui
   const boards = boardsInSupplyOrder(project);
   const depth = (id: string) => { let n = 0, x = project.boards.find((b) => b.id === id); while (x?.upstreamId && n < 20) { n++; x = project.boards.find((b) => b.id === x!.upstreamId); } return n; };
   const tags = s.tags ?? set.tags ?? SHEET_LAYERS;
+  // Cable text and the printed values only change SLD and board sheets (system: cable numbers; both read by the project's drawing).
+  const sldOnly = s.kind === 'system' || s.kind === 'board';
   const templates = loadSheetTemplates();
   const rev = currentRevision(project);
 
@@ -386,9 +394,9 @@ export function SheetWorkspace({ project, run, sheetId, design, settingsHost, ui
               <label>Status<select value={s.status ?? ''} onChange={(e) => patch({ status: e.target.value || undefined })}><option value="">{set.status ? `As the set (${set.status})` : 'Not set'}</option>{SHEET_STATUSES.map((x) => <option key={x}>{x}</option>)}</select></label>
               <label>Revision<input className="bi-text" defaultValue={s.rev ?? ''} key={`r${s.rev}`} placeholder={sheetRev(s, rev?.id) || 'Not issued — first issue is A'} onBlur={(e) => e.target.value !== (s.rev ?? '') && patch({ rev: e.target.value.trim() || undefined })} /></label>
               {s.kind === 'board' && <label className="row"><input type="checkbox" checked={!!s.schedule} onChange={(e) => patch({ schedule: e.target.checked || undefined })} /> Load schedule under the diagram</label>}
-              <label>Cable text<select value={s.cableLabels ?? ''} onChange={(e) => patch({ cableLabels: (e.target.value || undefined) as DrawingSheet['cableLabels'] })}>
+              {sldOnly && <label>Cable text<select value={s.cableLabels ?? ''} onChange={(e) => patch({ cableLabels: (e.target.value || undefined) as DrawingSheet['cableLabels'] })}>
                 <option value="">As the project ({project.drawing?.cableLabels ?? 'auto'})</option><option value="auto">Auto (numbers when crowded)</option><option value="ref">Numbers + cable schedule</option><option value="full">Full description</option>
-              </select></label>
+              </select></label>}
             </div>
           </details>
           {(s.kind === 'riser' || s.kind === 'earthRiser' || s.kind === 'earthFloor') && (
@@ -434,17 +442,17 @@ export function SheetWorkspace({ project, run, sheetId, design, settingsHost, ui
               </div>
             </details>
           )}
-          <details><summary>Values printed (view)</summary>
+          {sldOnly && <details><summary>Values printed (view)</summary>
             <div className="ds-tools">
               {VIEWS.map(([name, v]) => <button key={name} className={`chip${isView(tags, v) ? ' on' : ''}`} onClick={() => patch({ tags: withView(tags, v) })}>{name}</button>)}
               {s.tags && <button className="linkish" onClick={() => patch({ tags: undefined })}>As the set</button>}
             </div>
             {LAYER_LABELS.map(([k, label]) => <label key={k} className="row"><input type="checkbox" checked={!!tags[k]} onChange={(e) => patch({ tags: { ...tags, [k]: e.target.checked } })} /> {label}</label>)}
-          </details>
+          </details>}
           <details><summary>Notes on this sheet ({(s.notes ?? []).length})</summary>
             <textarea className="sheet-notes" rows={4} defaultValue={(s.notes ?? []).join('\n')} key={(s.notes ?? []).join('|')} placeholder={'One note per line, e.g.\nRefer to E-SLD-002 for SMDB-FF.'}
               onBlur={(e) => { const n = e.target.value.split('\n').map((x) => x.trim()).filter(Boolean); if (n.join('|') !== (s.notes ?? []).join('|')) patch({ notes: n.length ? n : undefined }); }} />
-            <p className="m">Printed in the NOTES box after the project's SLD notes.</p>
+            <p className="m">{s.kind === 'plan' ? "Printed in the NOTES box after the project's notes." : "Printed in the NOTES box after the project's SLD notes."}</p>
           </details>
           <details><summary>Sheet furniture{s.furniture ? ' (this sheet)' : ''}</summary>
             <div className="form-kv">
