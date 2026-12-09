@@ -75,4 +75,31 @@ describe('revisions', () => {
     expect(back.feeders.find((f) => f.id === 'DB-GF1-R3')!.points).toEqual({ cooker: 1 });
     expect(back.revisions!.map((r) => r.id)).toEqual(['A', 'B']);
   });
+
+  it('restoreRevision keeps admin/bookkeeping fields and restores engineering info fields', () => {
+    const start = { ...sampleProject, id: 'p-1', status: 'design' as const, tags: ['old'], info: { owner: 'Old owner', mdDemandFactor: 0.75, builtUpAreaM2: 400 } };
+    const revA = issueRevision(start, { description: 'A' });
+    const later = { ...revA, status: 'approved' as const, tags: ['final'], notes: 'Approved', info: { owner: 'New owner', mdDemandFactor: 0.9, builtUpAreaM2: 500 } };
+    const restored = restoreRevision(later, 'A');
+    expect(restored.id).toBe('p-1');
+    expect(restored.status).toBe('approved');
+    expect(restored.tags).toEqual(['final']);
+    expect(restored.notes).toBe('Approved');
+    expect(restored.info).toEqual({ owner: 'New owner', mdDemandFactor: 0.75, builtUpAreaM2: 400 });
+    // When the restored revision had no engineering info fields, they are cleared while admin info stays.
+    const noEng = issueRevision({ ...sampleProject, info: { owner: 'Old owner' } }, { description: 'A' });
+    const withEng = { ...noEng, info: { owner: 'Current owner', mdDemandFactor: 0.8 } };
+    expect(restoreRevision(withEng, 'A').info).toEqual({ owner: 'Current owner' });
+  });
+
+  it('formats loadItems and spareWays field changes cleanly', () => {
+    const edited = {
+      ...sampleProject,
+      boards: sampleProject.boards.map((b) => (b.id === 'DB-GF1' ? { ...b, spareWays: [{ id: 'sp1', kind: 'spare' as const, phase: 'R' as const, way: 3, ratingA: 20 }, { id: 'sp2', kind: 'space' as const, phase: 'RYB' as const, ratingA: 63 }] } : b)),
+      feeders: sampleProject.feeders.map((f) => (f.id === 'DB-GF1-R1' ? { ...f, loadItems: [{ pointType: 'ltg' as const, quantity: 6, unitWatts: 10, name: 'L1' }] } : f))
+    };
+    const d = diffProjects(snapshotOf(sampleProject), edited);
+    expect(d.changes.find((c) => c.id === 'DB-GF1')!.fields).toContainEqual({ field: 'Spares and spaces', from: '—', to: 'SPARE R3 20 A, SPACE TP' });
+    expect(d.changes.find((c) => c.id === 'DB-GF1-R1')!.fields.find((f) => f.field === 'Load items')).toMatchObject({ from: '—' });
+  });
 });

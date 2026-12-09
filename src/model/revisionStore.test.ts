@@ -84,6 +84,10 @@ describe('revisions in the project file', () => {
     expect(() => unpackRevisions({ ...packed, feeders: packed.feeders.slice(0, 1) })).toThrow(/revision history cannot be read/);
     expect(() => unpackRevisions({ ...packed, revisionStore: undefined })).toThrow(/revision history cannot be read/);
     expect(() => unpackRevisions({ ...packed, revisionStore: { ...packed.revisionStore, format: 2 } })).toThrow(/newer version/);
+    expect(() => unpackRevisions({ ...packed, revisions: undefined })).toThrow(/revision history cannot be read/);
+    expect(() => unpackRevisions({ ...packed, revisions: 'not-a-list' })).toThrow(/revision history cannot be read/);
+    const revs = packed.revisions as { snapshot: Record<string, unknown> }[];
+    expect(() => unpackRevisions({ ...packed, revisions: [{ ...revs[0], snapshot: { ...revs[0].snapshot, $packed: 2 } }] })).toThrow(/newer version/);
   });
 
   it('an app of the version before reads a version 4 file as newer (read-only)', () => {
