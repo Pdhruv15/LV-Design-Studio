@@ -16,6 +16,10 @@ import { earthingLayout } from '../model/earthingPlan';
 import { autoSize, drawable, earthingSheetCount, earthingSheetOf, setOf, sheetRev, type DrawingSheet } from '../model/drawingSet';
 import { numberBom } from '../model/boqRevisions';
 import { priceBom } from '../model/priceList';
+import { specView, starterSpec } from '../model/specDoc';
+import { changedSinceIssue, specChanges } from '../model/specRevisions';
+import { missingList } from '../docs/specReport';
+import { specDocxBytes } from '../docs/specWord';
 import { safeFileName } from '../util/files';
 import { roomsExport } from '../exchange/inbox';
 import { bcfExport } from '../exchange/bcf';
@@ -168,6 +172,7 @@ export const EXPORT_TOOLS: Tool[] = [
       return {
         reports: CATALOGUE.map((e) => ({ report: e.key, title: e.title, group: e.category, ...(unavailable(e, c) ? { unavailable: unavailable(e, c) } : {}) })),
         workbooks: [{ tool: 'export_forms_xlsx', title: 'DEWA connected load, MD, TCL and DB schedule forms (.xlsx)' }, { tool: 'export_boq_xlsx', title: 'Bill of quantities (.xlsx)' }, { tool: 'export_schedule_template', title: 'DB load schedules in your own Excel template (.xlsx)' }],
+        documents: [{ tool: 'export_spec_docx', title: 'Specification as a Word document (.docx)' }],
         drawings: [
           { tool: 'export_dxf', drawing: 'earthing', title: 'Earthing schematic (.dxf)', ...(earthingLayout(p).items.length ? {} : { unavailable: 'No equipment to earth' }) },
           { tool: 'export_dxf', drawing: 'sld', title: `SLD, panel and riser sheets of Reports → Drawings (.dxf, ${setOf(p).sheets.filter(drawable).length} sheet(s))`, ...(!setOf(p).sheets.length ? { unavailable: 'No drawing sheets yet: create them in the app (Reports → Drawings)' } : 'missing' in r ? { unavailable: `Needs Electron: ${r.missing}` } : {}) }
@@ -338,5 +343,47 @@ export const EXPORT_TOOLS: Tool[] = [
       const kW = Math.round(pkg.items.reduce((t, x) => t + x.kW, 0) * 100) / 100;
       return [{ name: `${safeFileName(p.name || 'project')}-elv-loads.json`, data: JSON.stringify(pkg, null, 2), about: `ELV loads package, ${pkg.items.length} supplies, ${kW} kW (estimate, typical values to verify)` }];
     })
+  },
+  {
+    name: 'spec_check',
+    title: 'Check the specification',
+    description: 'Checks the project specification (or the starter wording if the project has none): included sections and clauses, missing project values, and issued revisions and changes since the last issue. Read-only.',
+    input: { project },
+    usesProject: true,
+    run: async (a, ctx) => {
+      const { project: p } = await openProjectFull({ ref: String(a.project ?? ''), folder: ctx.folder, anywhere: ctx.anywhere });
+      const doc = p.spec ?? starterSpec();
+      const view = specView(doc, p);
+      const ch = specChanges(doc);
+      return {
+        source: p.spec ? 'project' : 'starter',
+        title: doc.title,
+        sections: view.blocks.length,
+        clauses: view.blocks.reduce((n, b) => n + b.lines.length, 0),
+        missing: missingList(view),
+        revisions: {
+          issued: (doc.revisions ?? []).map((r) => r.id),
+          changed: changedSinceIssue(doc),
+          count: ch.count
+        }
+      };
+    }
+  },
+  {
+    name: 'export_spec_docx',
+    title: 'Export specification (Word)',
+    description: 'The project specification (or the starter wording if the project has none) as a Word document (.docx), as the Specification page makes it. Preview first; exporting needs approvedBy.',
+    input: { project, approvedBy, exportAnyway, mode },
+    usesProject: true, writes: true,
+    run: async (a, ctx) => {
+      let bytes = 0;
+      const res = await runExport(a, ctx, 'export_spec_docx', async (p) => {
+        const doc = p.spec ?? starterSpec();
+        const data = await specDocxBytes(p, doc);
+        bytes = data.byteLength;
+        return [{ name: `${safeFileName(p.name || 'project')} - ${safeFileName(doc.title)}.docx`, data, about: `Word document: ${doc.title} (${bytes} bytes)` }];
+      });
+      return res.written ? { ...res, path: (res.files as string[])[0], bytes } : res;
+    }
   }
 ];

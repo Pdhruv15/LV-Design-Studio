@@ -19,7 +19,8 @@ const ALIASES: Record<string, string> = {
   'delete-panel': 'delete_panel', 'delete-circuit': 'delete_circuit', 'add-building': 'add_building', 'add-level': 'add_level',
   'exchange-check': 'exchange_check', 'exchange-review': 'exchange_review', 'exchange-apply': 'exchange_apply', 'rooms-package': 'export_rooms_package', elv: 'elv_estimate', 'elv-package': 'export_elv_loads_package', 'elv-place': 'elv_place_loads', 'elv-devices': 'elv_devices', 'elv-place-devices': 'elv_place_devices', 'elv-schedules': 'elv_schedules',
   'cad-plan': 'cad_plan', 'rooms-from-cad': 'rooms_from_cad',
-  exports: 'list_exports', 'project-json': 'export_project_json', report: 'export_report', 'forms-xlsx': 'export_forms_xlsx', 'boq-xlsx': 'export_boq_xlsx', 'schedule-xlsx': 'export_schedule_template', dxf: 'export_dxf'
+  exports: 'list_exports', 'project-json': 'export_project_json', report: 'export_report', 'forms-xlsx': 'export_forms_xlsx', 'boq-xlsx': 'export_boq_xlsx', 'schedule-xlsx': 'export_schedule_template', dxf: 'export_dxf',
+  'spec-check': 'spec_check', 'spec-docx': 'export_spec_docx'
 };
 
 /** Flags that never take a value. */
