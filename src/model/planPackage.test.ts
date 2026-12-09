@@ -114,6 +114,26 @@ describe('.lvplan split and merge', () => {
     expect(() => mergePlan(project, { ...plan!, manifest: { ...plan!.manifest, version: 2 } })).toThrow(/newer version/);
     expect(() => readManifest({ format: 'lvds.project' })).toThrow(PlanError);
   });
+
+  it('throws PlanError on corrupt or non-object part JSON and out-of-range drawing indexes', async () => {
+    const { project, plan } = await splitPlan(base());
+    const drawingPath = plan!.manifest.parts[plan!.manifest.live!.drawings[0].part].path;
+    expect(() => mergePlan(project, { ...plan!, parts: { ...plan!.parts, [drawingPath]: '{not valid json' } })).toThrow(PlanError);
+    expect(() => mergePlan(project, { ...plan!, parts: { ...plan!.parts, [drawingPath]: 'null' } })).toThrow(PlanError);
+    expect(() => mergePlan(project, { ...plan!, parts: { ...plan!.parts, [drawingPath]: '[]' } })).toThrow(PlanError);
+    const badOrder = { ...plan!.manifest, live: { ...plan!.manifest.live!, order: { ...plan!.manifest.live!.order, cadSketch: [99] } } };
+    expect(() => mergePlan(project, { ...plan!, manifest: badOrder })).toThrow(PlanError);
+  });
+
+  it('copies only shared drawing fields from the shared part so non-drawing fields cannot be overwritten', async () => {
+    const { project, plan } = await splitPlan(base());
+    const sharedPath = plan!.manifest.parts[plan!.manifest.live!.shared!].path;
+    const poisoned = JSON.stringify({ ...JSON.parse(plan!.parts[sharedPath]), boards: [], feeders: [] });
+    const merged = mergePlan(project, { ...plan!, parts: { ...plan!.parts, [sharedPath]: poisoned } });
+    expect(merged.boards).toEqual(project.boards);
+    expect(merged.feeders).toEqual(project.feeders);
+    expect(merged.cadAnno).toEqual(drawn.cadAnno);
+  });
 });
 
 describe('.lvplan file', () => {
@@ -137,12 +157,19 @@ describe('.lvplan file', () => {
     } finally { vi.useRealTimers(); }
   });
 
-  it('refuses a file that is not a .lvplan, or has lost a part', async () => {
+  it('refuses a file that is not a .lvplan, has lost a part, or has corrupt compressed part bytes', async () => {
     await expect(readPlanZip(new TextEncoder().encode('not a zip'))).rejects.toThrow(PlanError);
     const { plan } = await splitPlan(base());
     const first = Object.keys(plan!.parts)[0];
     const { [first]: _gone, ...rest } = plan!.parts;
     await expect(readPlanZip(await planZip({ ...plan!, parts: rest }))).rejects.toThrow(/missing/);
+    // Write an invalid DEFLATE block header (BTYPE=11, RFC 1951) at the start of a part's stream so decompression fails with PlanError.
+    const zipBytes = (await planZip(plan!)).slice();
+    const drawingPath = Object.keys(plan!.parts).find((k) => k.startsWith('drawings/'))!;
+    const pos = Buffer.from(zipBytes).indexOf(new TextEncoder().encode(drawingPath));
+    expect(pos).toBeGreaterThan(0);
+    zipBytes[pos + drawingPath.length] = 0x06;
+    await expect(readPlanZip(zipBytes)).rejects.toThrow(PlanError);
   });
 });
 

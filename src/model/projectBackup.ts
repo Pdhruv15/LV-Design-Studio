@@ -5,8 +5,8 @@ import type { Checkpoint } from './checkpoints';
 /** A portable backup of one project: the project, its checkpoints (which otherwise stay on one computer) and a manifest
  * with a SHA-256 check of every file, in one zip named "<project>.lvds-backup". Import verifies everything before
  * anything is opened. */
-export const BACKUP_FORMAT = 'lvds-backup';
-export const BACKUP_FORMAT_VERSION = 1;
+const BACKUP_FORMAT = 'lvds-backup' as const;
+const BACKUP_FORMAT_VERSION = 1;
 export const BACKUP_EXT = 'lvds-backup';
 const MB = 1024 * 1024;
 const MAX_BACKUP_BYTES = 200 * MB;
@@ -29,8 +29,8 @@ export interface BackupManifest {
 export interface ReadBackup { manifest: BackupManifest; project: Project; checkpoints: Checkpoint[] }
 
 const enc = new TextEncoder();
-async function sha256(bytes: Uint8Array): Promise<string> {
-  const digest = await crypto.subtle.digest('SHA-256', bytes as BufferSource);
+async function sha256(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 const safe = (s: string) => s.replace(/[^A-Za-z0-9._-]+/g, '-').slice(0, 80) || 'file';
@@ -57,6 +57,16 @@ export async function buildBackup(project: Project, checkpoints: Checkpoint[], a
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const isManifestBase = (v: unknown): v is BackupManifest => isObj(v) && v.format === BACKUP_FORMAT && Array.isArray(v.files);
+const isProject = (v: unknown): v is Project => isObj(v) && Array.isArray(v.boards) && Array.isArray(v.feeders);
+const isCheckpoint = (c: unknown, projectId: string | undefined): c is Checkpoint =>
+  isObj(c) && typeof c.id === 'string' && typeof c.at === 'string' && isObj(c.project) && c.projectId === projectId;
+
+interface StreamableZipEntry extends JSZip.JSZipObject {
+  internalStream(type: 'uint8array'): JSZip.JSZipStreamHelper<Uint8Array>;
+}
+const isStreamable = (e: JSZip.JSZipObject): e is StreamableZipEntry =>
+  'internalStream' in e && typeof (e as Partial<StreamableZipEntry>).internalStream === 'function';
 
 /** How many entries the zip's central directory lists, counted as JSZip will read them, before JSZip reads them: a
  * crafted zip can list millions of tiny entries. Only plain zips as buildBackup writes them (no zip64, nothing
@@ -80,11 +90,12 @@ function checkZipDirectory(bytes: Uint8Array, max: number): void {
 
 /** An entry's bytes, unpacked piece by piece: undefined as soon as it holds more than `max`, before the rest is
  * unpacked. */
-function unpack(entry: JSZip.JSZipObject, max: number): Promise<Uint8Array | undefined> {
+function unpack(entry: JSZip.JSZipObject, max: number): Promise<Uint8Array<ArrayBuffer> | undefined> {
+  if (!isStreamable(entry)) return Promise.reject(new Error('Zip entry cannot be streamed.'));
   return new Promise((resolve, reject) => {
     const parts: Uint8Array[] = [];
     let n = 0;
-    const stream = (entry as JSZip.JSZipObject & { internalStream(type: 'uint8array'): JSZip.JSZipStreamHelper<Uint8Array> }).internalStream('uint8array');
+    const stream = entry.internalStream('uint8array');
     stream
       .on('data', (chunk) => {
         if (n > max) return;
@@ -93,6 +104,7 @@ function unpack(entry: JSZip.JSZipObject, max: number): Promise<Uint8Array | und
       })
       .on('error', reject)
       .on('end', () => {
+        if (n > max) return;
         const out = new Uint8Array(n);
         let at = 0;
         for (const p of parts) { out.set(p, at); at += p.length; }
@@ -120,21 +132,23 @@ export async function readBackup(bytes: Uint8Array): Promise<ReadBackup> {
   if (Object.keys(zip.files).length > MAX_FILES + 1) throw new Error('The backup holds too many files.');
   const mf = zip.file('manifest.json');
   if (!mf) throw new Error('This is not an LV Design Studio backup (no manifest).');
-  let manifest: BackupManifest;
+  let rawManifest: unknown;
   try {
     const m = await unpack(mf, MAX_MANIFEST_BYTES);
     if (!m) throw new Error('too large');
-    manifest = JSON.parse(new TextDecoder().decode(m));
+    rawManifest = JSON.parse(new TextDecoder().decode(m));
   } catch { throw new Error('The backup manifest is damaged.'); }
-  if (!isObj(manifest) || manifest.format !== BACKUP_FORMAT || !Array.isArray(manifest.files)) throw new Error('This is not an LV Design Studio backup.');
+  if (!isManifestBase(rawManifest)) throw new Error('This is not an LV Design Studio backup.');
+  const manifest: BackupManifest = rawManifest;
   if (typeof manifest.formatVersion !== 'number' || manifest.formatVersion > BACKUP_FORMAT_VERSION) {
     throw new Error(`This backup was made by a newer LV Design Studio (${String(manifest.appVersion)}); update the app to open it.`);
   }
   // Every listed file once, with a whole-number size; all of them together within the limits.
   const listed = new Set<string>();
   let total = 0;
-  for (const f of manifest.files) {
-    if (!isObj(f) || typeof f.path !== 'string' || typeof f.sha256 !== 'string' || !Number.isSafeInteger(f.bytes) || f.bytes < 0 || listed.has(f.path)) throw new Error('The backup manifest is damaged.');
+  const rawFiles: readonly unknown[] = manifest.files;
+  for (const f of rawFiles) {
+    if (!isObj(f) || typeof f.path !== 'string' || typeof f.sha256 !== 'string' || typeof f.bytes !== 'number' || !Number.isSafeInteger(f.bytes) || f.bytes < 0 || listed.has(f.path)) throw new Error('The backup manifest is damaged.');
     listed.add(f.path);
     total += f.bytes;
   }
@@ -145,18 +159,18 @@ export async function readBackup(bytes: Uint8Array): Promise<ReadBackup> {
   for (const f of manifest.files) {
     const entry = zip.file(f.path);
     if (!entry) throw new Error(`The backup is missing ${f.path}.`);
-    let data: Uint8Array | undefined;
+    let data: Uint8Array<ArrayBuffer> | undefined;
     try { data = await unpack(entry, f.bytes); } catch { data = undefined; }
     if (!data || data.length !== f.bytes || (await sha256(data)) !== f.sha256) throw new Error(`${f.path} in the backup is damaged (its check does not match).`);
     try { contents.set(f.path, JSON.parse(new TextDecoder().decode(data))); } catch { throw new Error(`${f.path} in the backup is not readable.`); }
   }
   const project = contents.get('project.json');
-  if (!isObj(project) || !Array.isArray(project.boards) || !Array.isArray(project.feeders)) throw new Error('The backup holds no LV Design Studio project.');
+  if (!isProject(project)) throw new Error('The backup holds no LV Design Studio project.');
   const checkpoints = [...contents.entries()]
     .filter(([path]) => path.startsWith('checkpoints/'))
     .map(([, c]) => c)
-    .filter((c): c is Checkpoint => isObj(c) && typeof c.id === 'string' && typeof c.at === 'string' && isObj(c.project) && c.projectId === (project as unknown as Project).id);
-  return { manifest, project: project as unknown as Project, checkpoints };
+    .filter((c): c is Checkpoint => isCheckpoint(c, project.id));
+  return { manifest, project, checkpoints };
 }
 
 /** Copies of the checkpoints for another project id (a backup opened as a new project keeps its history). Each copy gets

@@ -65,6 +65,30 @@ describe('portable project backup', () => {
     const r = await readBackup(await buildBackup(project, [...checkpoints, other], '1.69'));
     expect(r.checkpoints.map((c) => c.label)).toEqual(['Before client comments', 'Before issuing']);
   });
+
+  it('round-trips an older project without id or schemaVersion and rejects unreadable or non-project project.json', async () => {
+    const legacy: Project = { ...sampleProject, id: undefined, schemaVersion: undefined };
+    const r = await readBackup(await buildBackup(legacy, [], '1.69', at(6)));
+    expect(r.project).toEqual(legacy);
+    expect(r.manifest.project).toEqual({ name: legacy.name });
+
+    const enc = new TextEncoder();
+    const sha = (b: Uint8Array<ArrayBuffer>) => crypto.subtle.digest('SHA-256', b).then((d) => [...new Uint8Array(d)].map((x) => x.toString(16).padStart(2, '0')).join(''));
+    const zipWith = async (files: { path: string; text: string }[]) => {
+      const z = new JSZip();
+      const entries = [];
+      for (const f of files) {
+        const b = enc.encode(f.text);
+        z.file(f.path, b);
+        entries.push({ path: f.path, bytes: b.length, sha256: await sha(b) });
+      }
+      z.file('manifest.json', JSON.stringify({ format: 'lvds-backup', formatVersion: 1, appVersion: '1.69', exportedAt: at(0).toISOString(), project: { name: 'P' }, files: entries }));
+      return z.generateAsync({ type: 'uint8array' });
+    };
+    await expect(readBackup(await zipWith([{ path: 'project.json', text: '{corrupt' }]))).rejects.toThrow('project.json in the backup is not readable');
+    await expect(readBackup(await zipWith([{ path: 'project.json', text: JSON.stringify({ name: 'Empty' }) }]))).rejects.toThrow('holds no LV Design Studio project');
+    await expect(readBackup(await zipWith([]))).rejects.toThrow('holds no LV Design Studio project');
+  });
 });
 
 describe('a crafted backup cannot fill memory before it is checked', () => {

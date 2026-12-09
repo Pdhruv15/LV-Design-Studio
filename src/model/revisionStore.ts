@@ -1,4 +1,4 @@
-import type { Project } from '../types';
+import type { Project, Revision } from '../types';
 
 /** Issued revisions in the project file (file format version 4).
  *
@@ -29,6 +29,7 @@ const INLINE_BELOW = 64;
 type Rec = Record<string, unknown>;
 type Packed = ['a', number[]] | ['s'] | ['r', number] | ['v', unknown];
 interface PackedSnapshot { $packed: number; sections: Record<string, Packed> }
+type PackedRevision = Omit<Revision, 'snapshot'> & { snapshot: PackedSnapshot };
 interface Store { format: number; items: unknown[] }
 
 const isObj = (v: unknown): v is Rec => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -52,16 +53,17 @@ export const hasPackedRevisions = (p: unknown): boolean => isObj(p) && (isObj(p.
 export function packRevisions<T extends Project>(project: T): T {
   const revisions = project.revisions;
   if (!revisions?.length || hasPackedRevisions(project)) return project;
-  const live = project as unknown as Rec;
+  const live = new Map<string, unknown>(Object.entries(project));
   // Where each record of the design as it is now sits, by section.
   const liveAt = new Map<string, Map<string, number>>();
   const liveIndex = (key: string): Map<string, number> | undefined => {
-    let m = liveAt.get(key);
-    if (!m && recordList(live[key])) {
-      m = new Map();
-      (live[key] as Rec[]).forEach((x, i) => { const t = textOf(x); if (!m!.has(t)) m!.set(t, i); });
-      liveAt.set(key, m);
-    }
+    const existing = liveAt.get(key);
+    if (existing) return existing;
+    const list = live.get(key);
+    if (!recordList(list)) return undefined;
+    const m = new Map<string, number>();
+    list.forEach((x, i) => { const t = textOf(x); if (!m.has(t)) m.set(t, i); });
+    liveAt.set(key, m);
     return m;
   };
   const items: unknown[] = [];
@@ -71,11 +73,9 @@ export function packRevisions<T extends Project>(project: T): T {
     if (n === undefined) { n = items.length; items.push(v); itemAt.set(t, n); }
     return n;
   };
-  const packed = revisions.map((rev) => {
-    const snap = rev.snapshot as unknown as Rec;
+  const packed: PackedRevision[] = revisions.map((rev) => {
     const sections: Record<string, Packed> = {};
-    for (const key of Object.keys(snap)) {
-      const v = snap[key];
+    for (const [key, v] of Object.entries(rev.snapshot)) {
       if (v === undefined) continue;
       if (recordList(v)) {
         const at = liveIndex(key);
@@ -83,14 +83,15 @@ export function packRevisions<T extends Project>(project: T): T {
         continue;
       }
       const t = textOf(v);
+      const liveVal = live.get(key);
       if (t.length < INLINE_BELOW) sections[key] = ['v', v];
-      else if (live[key] !== undefined && textOf(live[key]) === t) sections[key] = ['s'];
+      else if (liveVal !== undefined && textOf(liveVal) === t) sections[key] = ['s'];
       else sections[key] = ['r', item(v, t)];
     }
-    return { ...rev, snapshot: { $packed: FORMAT, sections } satisfies PackedSnapshot };
+    return { ...rev, snapshot: { $packed: FORMAT, sections } };
   });
   const store: Store = { format: FORMAT, items };
-  return { ...project, revisions: packed, revisionStore: store } as unknown as T;
+  return Object.assign({ ...project }, { revisions: packed, revisionStore: store });
 }
 
 const damaged = (what: string) => new Error(`This project's revision history cannot be read (${what}). Open the backup copy of the file (.bak) or an earlier backup.`);
@@ -98,28 +99,34 @@ const damaged = (what: string) => new Error(`This project's revision history can
 /** The project as the app uses it: every revision with its whole snapshot again. The same object when nothing in
  * it is packed. Call it on what was read from a file before anything else changes the project. */
 export function unpackRevisions<T>(project: T): T {
-  if (!hasPackedRevisions(project)) return project;
-  const { revisionStore, ...rest } = project as unknown as Rec & { revisionStore?: unknown };
-  const live = rest as Rec;
-  const store = revisionStore as Partial<Store> | undefined;
-  if (store !== undefined && (!isObj(store) || !Array.isArray(store.items))) throw damaged('its store is not a list');
-  if (store && typeof store.format === 'number' && store.format > FORMAT) throw new Error('This project was saved by a newer version of LV Design Studio. Update the app to read it.');
-  const items = store?.items ?? [];
+  if (!isObj(project) || !hasPackedRevisions(project)) return project;
+  const out: T & Rec = { ...project };
+  const revisionStore = out.revisionStore;
+  delete out.revisionStore;
+  const live = new Map<string, unknown>(Object.entries(out));
+  let items: unknown[] = [];
+  if (revisionStore !== undefined) {
+    if (!isObj(revisionStore) || !Array.isArray(revisionStore.items)) throw damaged('its store is not a list');
+    if (typeof revisionStore.format === 'number' && revisionStore.format > FORMAT) throw new Error('This project was saved by a newer version of LV Design Studio. Update the app to read it.');
+    items = revisionStore.items;
+  }
   const itemOf = (n: unknown): unknown => {
     if (typeof n !== 'number' || !Number.isInteger(n) || n < 0 || n >= items.length) throw damaged('a revision points outside its store');
     return items[n];
   };
-  const revisions = (live.revisions as unknown[]).map((rev) => {
+  const rawRevisions = live.get('revisions');
+  if (!Array.isArray(rawRevisions)) throw damaged('its revisions are not a list');
+  const revisions = rawRevisions.map((rev) => {
     if (!isObj(rev) || !isPacked(rev.snapshot)) return rev;
     if (rev.snapshot.$packed > FORMAT) throw new Error('This project was saved by a newer version of LV Design Studio. Update the app to read it.');
     const snapshot: Rec = {};
     for (const [key, p] of Object.entries(rev.snapshot.sections)) {
       if (!Array.isArray(p)) throw damaged(`section ${key}`);
       if (p[0] === 'v') snapshot[key] = p[1];
-      else if (p[0] === 's') { if (live[key] === undefined) throw damaged(`section ${key} is missing`); snapshot[key] = live[key]; }
+      else if (p[0] === 's') { const cur = live.get(key); if (cur === undefined) throw damaged(`section ${key} is missing`); snapshot[key] = cur; }
       else if (p[0] === 'r') snapshot[key] = itemOf(p[1]);
       else if (p[0] === 'a' && Array.isArray(p[1])) {
-        const now = live[key];
+        const now = live.get(key);
         snapshot[key] = p[1].map((n) => {
           if (typeof n === 'number' && n < 0) {
             const x = Array.isArray(now) ? now[-n - 1] : undefined;
@@ -132,5 +139,6 @@ export function unpackRevisions<T>(project: T): T {
     }
     return { ...rev, snapshot };
   });
-  return { ...live, revisions } as unknown as T;
+  Object.assign(out, { revisions });
+  return out;
 }

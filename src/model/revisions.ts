@@ -1,6 +1,6 @@
 import { boardDemandKw } from '../calc/electrical';
 import { circuitRef, isScheduleCircuit, loadItemsText } from '../calc/loadSchedule';
-import type { Board, Feeder, Project, Revision } from '../types';
+import type { Board, CircuitLoadItem, Feeder, Project, ProjectInfo, Revision, SpareWay } from '../types';
 import { fmtDate } from '../util/format';
 import { BOARD_CLASS, CLASS_LABEL, DESIGN_CLASSES, FEEDER_CLASS, INFO_ENGINEERING, PROJECT_CLASS, type ChangeClass } from './changeClass';
 import { leafChanges, pairText, same, type FieldChange } from './datasetDiff';
@@ -13,9 +13,11 @@ import { withEarthPitIds } from './earthingPlan';
  * histories themselves (design and BOQ), the variation account and the submissions. */
 export type Snapshot = Omit<Project, 'revisions' | 'boqRevisions' | 'variations' | 'submissions' | 'submissionDays'>;
 
+const jsonClone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
+
 export const snapshotOf = (p: Project): Snapshot => {
   const { revisions: _omit, boqRevisions: _boq, variations: _vo, submissions: _sub, submissionDays: _days, ...rest } = p;
-  return JSON.parse(JSON.stringify(rest));
+  return jsonClone(rest);
 };
 
 /** A, B, … Z, then AA, AB… */
@@ -62,16 +64,24 @@ export function changeCountsSinceRevision(p: Project): Record<ChangeClass, numbe
 export function restoreRevision(project: Project, id: string): Project {
   const rev = project.revisions?.find((r) => r.id === id);
   if (!rev) return project;
-  const snap = JSON.parse(JSON.stringify(rev.snapshot)) as Record<string, unknown>;
-  const now = project as unknown as Record<string, unknown>;
-  const out: Record<string, unknown> = { ...snap };
-  for (const k of Object.keys(PROJECT_CLASS) as (keyof Project)[]) if (PROJECT_CLASS[k] === 'admin' || PROJECT_CLASS[k] === 'bookkeeping') out[k] = now[k];
-  const info: Record<string, unknown> = { ...(project.info ?? {}) };
-  const was = (snap.info ?? {}) as Record<string, unknown>;
-  for (const k of INFO_ENGINEERING) { if (was[k] === undefined) delete info[k]; else info[k] = was[k]; }
+  const snap = jsonClone(rev.snapshot);
+  const kept: Partial<Record<keyof Project, unknown>> = {};
+  for (const k of Object.keys(PROJECT_CLASS) as (keyof Project)[]) {
+    if (PROJECT_CLASS[k] === 'admin' || PROJECT_CLASS[k] === 'bookkeeping') kept[k] = project[k];
+  }
+  const info: ProjectInfo = { ...(project.info ?? {}) };
+  const was: ProjectInfo = snap.info ?? {};
+  const infoUpdates: Partial<Record<keyof ProjectInfo, unknown>> = {};
+  for (const k of INFO_ENGINEERING) {
+    if (was[k] === undefined) delete info[k];
+    else infoUpdates[k] = was[k];
+  }
+  Object.assign(info, infoUpdates);
+  const out: Project = { ...snap, revisions: project.revisions };
+  Object.assign(out, kept);
   out.info = Object.keys(info).length ? info : undefined;
   out.revisions = project.revisions;
-  return out as unknown as Project;
+  return out;
 }
 
 /** Text for the form headers, e.g. "REV B · 2026-09-27". */
@@ -82,8 +92,6 @@ export function revisionStamp(p: Project): string {
 }
 
 // ---- Comparison ----
-
-export type { FieldChange };
 
 export interface Change {
   kind: 'added' | 'removed' | 'changed';
@@ -154,18 +162,26 @@ export const DATA_SETS: Fields<Snapshot> = [
 ];
 const sizeOf = (v: unknown) => (Array.isArray(v) ? `${v.length} item(s)` : v === undefined || v === null ? '—' : 'set');
 
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+// The same tests as before the typing: the fields are there, whatever their values.
+const isLoadItem = (x: unknown): x is CircuitLoadItem => isObj(x) && 'quantity' in x && 'unitWatts' in x;
+const isSpareWay = (x: unknown): x is SpareWay => isObj(x) && (x.kind === 'spare' || x.kind === 'space') && 'phase' in x;
+
 /** Plain text for a field value; objects list their non-empty entries. */
 function show(v: unknown, digits = 3): string {
   if (v === undefined || v === null || v === '') return '—';
   if (typeof v === 'number') return String(+v.toFixed(digits));
-  // Circuit load items read as on the schedule: "6×L1 10 W + 4×L2 20 W".
-  if (Array.isArray(v) && v.every((x) => x && typeof x === 'object' && 'quantity' in x && 'unitWatts' in x)) return v.length ? loadItemsText({ loadItems: v }) : '—';
-  // Spares and spaces of a board: "SPARE R3 20 A, SPACE TP".
-  if (Array.isArray(v) && v.every((x) => x && typeof x === 'object' && (x.kind === 'spare' || x.kind === 'space') && 'phase' in x)) {
-    return v.length ? v.map((x) => `${x.kind === 'spare' ? 'SPARE' : 'SPACE'} ${x.way ? `${x.phase}${x.way}` : x.phase === 'RYB' ? 'TP' : 'SP'}${x.kind === 'spare' ? ` ${x.ratingA} A` : ''}`).join(', ') : '—';
+  if (Array.isArray(v)) {
+    if (!v.length) return '—';
+    // Circuit load items read as on the schedule: "6×L1 10 W + 4×L2 20 W".
+    if (v.every(isLoadItem)) return loadItemsText({ loadItems: v });
+    // Spares and spaces of a board: "SPARE R3 20 A, SPACE TP".
+    if (v.every(isSpareWay)) {
+      return v.map((x) => `${x.kind === 'spare' ? 'SPARE' : 'SPACE'} ${x.way ? `${x.phase}${x.way}` : x.phase === 'RYB' ? 'TP' : 'SP'}${x.kind === 'spare' ? ` ${x.ratingA} A` : ''}`).join(', ');
+    }
   }
   if (typeof v === 'object') {
-    const parts = Object.entries(v as Record<string, unknown>).filter(([, x]) => x !== undefined && x !== '' && x !== 0).map(([k, x]) => `${k} ${show(x, digits)}`);
+    const parts = Object.entries(v).filter(([, x]) => x !== undefined && x !== '' && x !== 0).map(([k, x]) => `${k} ${show(x, digits)}`);
     return parts.length ? parts.join(', ') : '—';
   }
   return String(v);
@@ -190,26 +206,25 @@ const feederLabel = (f: Feeder) => {
 };
 
 /** An item's class: engineering when any changed field is engineering, else drawing (names, rooms, remarks). */
-function classOfFields<T extends string>(fields: FieldChange[], table: [string, string][], classes: Record<T, ChangeClass>): ChangeClass {
-  const byLabel = new Map(table.map(([k, label]) => [label, classes[k as T]]));
+function classOfFields<T extends string>(fields: FieldChange[], table: [T, string][], classes: Record<T, ChangeClass>): ChangeClass {
+  const byLabel = new Map(table.map(([k, label]) => [label, classes[k]]));
   return fields.some((f) => (byLabel.get(f.field) ?? 'engineering') === 'engineering') ? 'engineering' : 'drawing';
 }
 
-const without = <T extends object>(o: T | undefined, keys: string[]): Partial<T> | undefined => {
+const without = <T extends object, K extends keyof T>(o: T | undefined, keys: readonly K[]): Partial<T> | undefined => {
   if (!o) return o;
-  const r = { ...o } as Record<string, unknown>;
+  const r: Partial<T> = { ...o };
   for (const k of keys) delete r[k];
-  return r as Partial<T>;
+  return r;
 };
 
 /** Everything that differs between two versions of a project, each difference classed as engineering, drawings and
  * documents, commercial or project details. Identifiers, dates and numbers the app assigns by itself are not changes. */
 export function diffProjects(before: Snapshot, after: Snapshot): Diff {
   const changes: Change[] = [];
-  const A = before as Record<string, unknown>, B = after as Record<string, unknown>;
   const group: Record<'engineering' | 'drawing' | 'commercial' | 'admin', FieldChange[]> = { engineering: [], drawing: [], commercial: [], admin: [] };
-  const cls = (k: string): 'engineering' | 'drawing' | 'commercial' | 'admin' => {
-    const c = PROJECT_CLASS[k as keyof Project];
+  const cls = (k: keyof Snapshot): 'engineering' | 'drawing' | 'commercial' | 'admin' => {
+    const c = PROJECT_CLASS[k];
     return c === 'bookkeeping' ? 'admin' : c;
   };
 
@@ -219,14 +234,14 @@ export function diffProjects(before: Snapshot, after: Snapshot): Diff {
   group.admin.push(...fieldChanges({ info: without(infoA, INFO_ENGINEERING) }, { info: without(infoB, INFO_ENGINEERING) }, [['info', 'Form details']]));
   for (const k of INFO_ENGINEERING) group.engineering.push(...fieldChanges(infoA, infoB, [[k, k === 'mdDemandFactor' ? 'MD demand factor (project)' : 'Built-up area (m²)']]));
   for (const [k, label] of DATA_SETS) {
-    const a = A[k], b = B[k];
+    const a = before[k], b = after[k];
     if (JSON.stringify(a ?? null) === JSON.stringify(b ?? null)) continue;
     group[cls(k)].push({ field: label, from: sizeOf(a), to: a === undefined ? sizeOf(b) : `changed${Array.isArray(b) ? ` (${b.length} item(s))` : ''}` });
     if (typeof a === 'object' || typeof b === 'object') for (const f of leafChanges(a, b)) group[cls(k)].push({ ...f, field: `${label} › ${f.field}` });
   }
   // Pricing: the BOQ and the rates. These never make the electrical design "changed".
   for (const [k, label] of [['boq', 'BOQ'], ['priceList', 'Price list']] as const)
-    for (const f of leafChanges(A[k], B[k])) group.commercial.push({ ...f, field: `${label} › ${f.field}` });
+    for (const f of leafChanges(before[k], after[k])) group.commercial.push({ ...f, field: `${label} › ${f.field}` });
   // The drawing set: set-level options here, each sheet below as an item of its own.
   const setA = without(before.drawingSet, ['sheets', 'issues']), setB = without(after.drawingSet, ['sheets', 'issues']);
   for (const f of leafChanges(setA, setB)) group.drawing.push({ ...f, field: `Drawing set › ${f.field}` });
@@ -249,7 +264,7 @@ export function diffProjects(before: Snapshot, after: Snapshot): Diff {
 
   const fBefore = new Map(before.feeders.map((f) => [f.id, f]));
   const fAfter = new Map(after.feeders.map((f) => [f.id, f]));
-  const what = (f: Feeder) => (isScheduleCircuit(f) ? 'circuit' : 'feeder') as Change['what'];
+  const what = (f: Feeder): Change['what'] => (isScheduleCircuit(f) ? 'circuit' : 'feeder');
   for (const f of after.feeders) {
     const old = fBefore.get(f.id);
     if (!old) changes.push({ kind: 'added', what: what(f), id: f.id, label: feederLabel(f), boardId: f.boardId, fields: [], class: 'engineering' });
@@ -271,7 +286,7 @@ export function diffProjects(before: Snapshot, after: Snapshot): Diff {
 
   // The earthing plan, compared after the same normalisation the app applies on opening (so a file from before the
   // pit IDs existed does not look edited), without the pit ID bookkeeping itself.
-  const earth = (s: Snapshot) => withEarthPitIds(s as Project).earthingPlan;
+  const earth = (s: Snapshot) => withEarthPitIds(s).earthingPlan;
   const earthFields = leafChanges(earth(before), earth(after));
   if (earthFields.length) changes.push({ kind: 'changed', what: 'earthing', id: 'earthing', label: 'Earthing plan', fields: earthFields, class: 'engineering' });
 
@@ -287,7 +302,7 @@ export function diffProjects(before: Snapshot, after: Snapshot): Diff {
   for (const c of order.slice(1)) changes.push(...projectChange(c));
 
   const ids = [...new Set([...before.boards.map((b) => b.id), ...after.boards.map((b) => b.id)])];
-  const kw = (s: Snapshot, id: string) => (s.boards.some((b) => b.id === id) ? boardDemandKw(s as Project, id) : 0);
+  const kw = (s: Snapshot, id: string) => (s.boards.some((b) => b.id === id) ? boardDemandKw(s, id) : 0);
   const boardKw = ids.map((id) => ({ boardId: id, from: kw(before, id), to: kw(after, id) }));
   return { changes, boardKw };
 }
