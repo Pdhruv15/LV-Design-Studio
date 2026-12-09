@@ -18,10 +18,34 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.441', date: '2026-12-08',
+    version: '2.445', date: '2026-12-09',
     items: [
       { title: 'PV rise case on the Voltage drop tab', text: 'When a PV, battery or wind circuit is drawn, a small table under the Voltage drop table gives two cases: the drop with full load and the generation off, and the rise with light load (10 % of full by default, editable there) and every generation circuit at full output. Rise shows as +x.xx, drop as −x.xx, to each busbar and at the generation circuit. The generation circuit carries a small rise case note on the drawing.' },
       { title: 'Voltage rise limit on the Source', text: 'A free figure on the first board\'s Source (Voltage rise limit, %), also typed from the table. With none set the table says no limit set and shows no tick or cross.' }
+    ]
+  },
+  {
+    version: '2.444', date: '2026-12-09',
+    items: [
+      { title: 'Short circuit tab: only what a fault study needs', text: 'The Short circuit tab of the SLD now leaves out the earth pits, the TCL, MDL and location lines of the board box, the demand of the loads (motors and generation keep their kW), the current, voltage, ΔV, PF and loading figures whatever layers are on, the earth loop figures, the status dots, and the legend entries for breakers, isolators, meters and instruments it does not draw. Ik″, Isc, the fault marks and the cable labels stay. Nothing is taken out of the project: the System diagram tab draws all of it as before.' }
+    ]
+  },
+  {
+    version: '2.443', date: '2026-12-09',
+    items: [
+      { title: 'Automatic SLD sets keep your other sheets', text: 'Splitting panels into sheets, or making an automatic SLD set, now keeps your plan, riser, earthing and legend sheets — only the SLD sheets are replaced.' }
+    ]
+  },
+  {
+    version: '2.442', date: '2026-12-09',
+    items: [
+      { title: 'Short circuit: Fed by on a cable fault', text: 'The Fed by shares of a fault point on a cable now split the fault current between the two ends of the cable: the board it leaves (its supply, generators and the other circuits\' sources) and what lies beyond the cable (a motor on it, or the sources below the board it feeds). The share from the far end grows as the fault moves along the cable towards it, and the shares add up to Ik″.' }
+    ]
+  },
+  {
+    version: '2.441', date: '2026-12-09',
+    items: [
+      { title: 'Short circuit: a fault on a cable is fed from both ends', text: 'A fault point on a cable now counts the running motors, generators and wind machines beyond it feeding in from the far end of the cable, not back through the board it leaves. The fault points table and the network solver now agree on every cable (before, a fault on the cable to a board with a large motor read up to 1.5 % low).' }
     ]
   },
   {

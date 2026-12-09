@@ -678,7 +678,7 @@ const genLabel = (kind: 'pv' | 'battery' | 'wind', id: string): string => `${kin
 /** A source of fault current on a board other than its supply: a standby set running in parallel with the supply,
  * a running motor (one row per motor, behind its own cable), or a wind turbine on its X″d (a machine, behind its cable).
  * `z` is its impedance up to the busbar. The converter units (PV, battery, wind with no X″d) are current sources: `inverterShares`. */
-export interface LocalSource { kind: 'generator' | 'motor' | 'wind'; label: string; kva: number; z: Impedance }
+export interface LocalSource { kind: 'generator' | 'motor' | 'wind'; label: string; kva: number; z: Impedance; /** The circuit it is on (a motor or a wind turbine). */ feederId?: string; /** The machine alone, without its cable. */ own?: Impedance }
 export function localSources(project: Project, board: Board): LocalSource[] {
   const v = boardVoltageV(project, board.id), out: LocalSource[] = [];
   const sb = board.standby;
@@ -690,14 +690,17 @@ export function localSources(project: Project, board: Board): LocalSource[] {
       // A drive feeds no fault current back; every other starter is bypassed or closed once the motor runs.
       if (!isMotor(f) || starterOf(f) === 'VFD' || !(f.loadKw > 0)) continue;
       const kva = runningKva(f);
-      const zm = (v * v) / (MOTOR_LOCKED_ROTOR_MULTIPLE * kva * 1000), x = zm / Math.sqrt(1 + MOTOR_RX * MOTOR_RX);
-      out.push({ kind: 'motor', label: `Motor ${f.id}`, kva, z: addZ({ r: x * MOTOR_RX, x }, busductZ(f, 'max') ?? cableImpedance(f.cableCsaMm2, f.lengthM, runsOf(f), feederFamily(project, f))) });
+      const zm = (v * v) / (MOTOR_LOCKED_ROTOR_MULTIPLE * kva * 1000), x = zm / Math.sqrt(1 + MOTOR_RX * MOTOR_RX), own = { r: x * MOTOR_RX, x };
+      out.push({ kind: 'motor', label: `Motor ${f.id}`, kva, z: addZ(own, busductZ(f, 'max') ?? cableImpedance(f.cableCsaMm2, f.lengthM, runsOf(f), feederFamily(project, f))), feederId: f.id, own });
     }
   }
   if (invertersOn(project, board.id)) {
     for (const f of feedersOn(project, board.id)) {
       const c = windMachine(f) ? inverterContribution(project, f) : undefined;
-      if (c) out.push({ kind: 'wind', label: genLabel('wind', f.id), kva: c.kva, z: c.z });
+      if (c) {
+        const cable = busductZ(f, 'max') ?? cableImpedance(f.cableCsaMm2, f.lengthM, runsOf(f), feederFamily(project, f));
+        out.push({ kind: 'wind', label: genLabel('wind', f.id), kva: c.kva, z: c.z, feederId: f.id, own: { r: c.z.r - cable.r, x: c.z.x - cable.x } });
+      }
     }
   }
   return out;
@@ -781,24 +784,53 @@ function downSourcesZ(project: Project, board: Board, seen: Set<string>): Impeda
   });
 }
 
+/** A fault on the cable of circuit `f` splits the network there. `near`: the board the circuit leaves, without what lies beyond the
+ * circuit (the supply, the board's other sources and its other sub-boards). `far`: what lies beyond it, at the far end of the cable
+ * (the sources at and below the board it feeds, behind any busway tap-off, or the motor or wind machine on the circuit itself).
+ * `far` is undefined when nothing beyond the circuit feeds a fault; `near` is then the board's own `impedanceToBoard`. */
+export function cableFaultSides(project: Project, f: Feeder): { near: Impedance; far?: Impedance; farBranches?: FaultBranch[] } {
+  const board = boardOf(project, f.boardId);
+  if (!board) return { near: PLACEHOLDER_SOURCE_Z };
+  const whole = { near: impedanceToBoard(project, board.id) };
+  if (!hasLocalSources(project) || f.inlineTx) return whole;
+  const locals = localSources(project, board);
+  const child = f.feedsBoardId ? boardOf(project, f.feedsBoardId) : undefined;
+  const below = child && child.upstreamId === board.id ? downSourcesZ(project, child, new Set([board.id])) : undefined;
+  const tap = child ? buswayTapOf(project, child.id) : undefined;
+  const farBranches: FaultBranch[] = locals.filter((s) => s.feederId === f.id && s.own).map((s) => ({ label: s.label, kind: s.kind === 'motor' ? 'motors' : 'generator', z: s.own! }));
+  if (below) { const d = referredZ(project, below, child!.id, board.id); farBranches.push({ label: `from ${child!.id}`, kind: 'below', z: tap ? addZ(tap.zMax, d) : d }); }
+  if (!farBranches.length) return whole;
+  const far = farBranches.map((b) => b.z);
+  const near: Impedance[] = [supplyPathZ(project, board, new Set([board.id])), ...locals.filter((s) => s.feederId !== f.id).map((s) => s.z)];
+  for (const g of feedersOn(project, board.id)) {
+    if (g.id === f.id) continue;
+    const c = g.feedsBoardId ? boardOf(project, g.feedsBoardId) : undefined;
+    const d = c && c.upstreamId === board.id ? downSourcesZ(project, c, new Set([board.id])) : undefined;
+    if (d) near.push(viaFeeder(project, g, c!, d));
+  }
+  return { near: parallelZ(near), far: parallelZ(far), farBranches };
+}
+
 /** One of the parallel branches that meet at a board's busbar in a fault: the supply path, a generator in parallel, the running
  * motors (all as one), or the sources below the board through their cable. Their parallel combination is `impedanceToBoard`. */
 export interface FaultBranch { label: string; kind: 'supply' | 'generator' | 'motors' | 'below'; z: Impedance }
 
-/** The branches that feed a fault on a board's busbar, mirroring `impedanceToBoard` / `downSourcesZ` (so their parallel is exactly it). */
-export function faultBranches(project: Project, boardId: string): FaultBranch[] {
+/** The branches that feed a fault on a board's busbar, mirroring `impedanceToBoard` / `downSourcesZ` (so their parallel is exactly it).
+ * With `except`, a circuit with a fault on its cable: what feeds in beyond that circuit is left out (the near side of `cableFaultSides`). */
+export function faultBranches(project: Project, boardId: string, except?: string): FaultBranch[] {
   const board = boardOf(project, boardId);
   if (!board) return [];
   const incomer = board.upstreamId ? findIncomer(project, board) : undefined;
   const out: FaultBranch[] = [{ label: board.upstreamId ? `through ${incomer?.id ?? board.upstreamId}` : txTag(project, board.id) ?? 'Source', kind: 'supply', z: supplyPathZ(project, board, new Set([boardId])) }];
   if (board.supplyOff) out.pop(); // an island: no supply branch
   if (!hasLocalSources(project)) return out;
-  const locals = localSources(project, board), motors = locals.filter((s) => s.kind === 'motor');
+  const locals = localSources(project, board).filter((s) => !except || s.feederId !== except), motors = locals.filter((s) => s.kind === 'motor');
   for (const g of locals) if (g.kind === 'generator') out.push({ label: 'Generator', kind: 'generator', z: g.z });
   for (const g of locals) if (g.kind === 'wind') out.push({ label: g.label, kind: 'generator', z: g.z });
   if (motors.length) out.push({ label: 'motors', kind: 'motors', z: motors.length > 1 ? parallelZ(motors.map((s) => s.z)) : motors[0].z });
   const seen = new Set([board.id]);
   for (const f of feedersOn(project, board.id)) {
+    if (f.id === except) continue;
     const child = f.feedsBoardId ? boardOf(project, f.feedsBoardId) : undefined;
     const d = child && child.upstreamId === board.id ? downSourcesZ(project, child, seen) : undefined;
     if (d) out.push({ label: `from ${child!.id}`, kind: 'below', z: viaFeeder(project, f, child!, d) });

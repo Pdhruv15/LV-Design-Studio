@@ -1,5 +1,6 @@
 import { busductZ } from './busduct';
-import { C_MAX, C_MV, DEFAULT_GRID_XR, cableImpedance, faultBranches, gridFaultMva, gridSourceOf, impedanceToBoard, inIsland, inverterOnlyIsland, inverterShares, parallelZ, runsOf, transformerZ } from './electrical';
+import { C_MAX, C_MV, DEFAULT_GRID_XR, cableFaultSides, cableImpedance, faultBranches, gridFaultMva, gridSourceOf, impedanceToBoard, inIsland, inverterOnlyIsland, inverterShares, parallelZ, runsOf, transformerZ } from './electrical';
+import type { FaultBranch, Impedance } from './electrical';
 import { boardVoltageV } from './boardVoltage';
 import { rmuRecord, rmuSource } from './hvSupply';
 import { txTag } from '../model/transformers';
@@ -98,6 +99,7 @@ export function faultPointResult(project: Project, point: FaultPoint): FaultPoin
   if (point.feederId && !f) return { point, place: `circuit ${point.feederId}`, problem: `circuit ${point.feederId} is not in the project`, ...NONE };
   if (!board) return { point, place: boardId ? `${boardId} busbar` : 'not placed', problem: boardId ? `board ${boardId} is not in the project` : 'the mark is on no board or circuit', ...NONE };
   let z = impedanceToBoard(project, board.id), place = `${board.id} busbar`, fraction = 0;
+  let split: { near: Impedance; far: Impedance; nearZ: Impedance; farZ: Impedance; farBranches: FaultBranch[] } | undefined;
   if (f) {
     const d = faultPointDistanceM(point, f);
     place = d <= 0 ? `${f.id} cable, at ${board.id}` : d >= f.lengthM ? `${f.id} cable, far end (${m(f.lengthM)} m)` : `${f.id} cable, ${m(d)} m from ${board.id}`;
@@ -105,7 +107,14 @@ export function faultPointResult(project: Project, point: FaultPoint): FaultPoin
     fraction = f.lengthM > 0 ? d / f.lengthM : 0;
     const zc = busductZ(f, 'max') ?? cableImpedance(f.cableCsaMm2, f.lengthM, runsOf(f), feederFamily(project, f));
     const loop = (f.cores >= 3 ? 1 : 2) * fraction; // a 2-core circuit: the fault returns in the neutral
-    z = { r: z.r + zc.r * loop, x: z.x + zc.x * loop };
+    // A three-phase fault: the sources beyond the circuit (a motor on it, the boards it feeds) feed in from the far end too.
+    const sides = f.cores >= 3 ? cableFaultSides(project, f) : { near: z };
+    const near = { r: sides.near.r + zc.r * loop, x: sides.near.x + zc.x * loop };
+    if (sides.far) {
+      const far = { r: sides.far.r + zc.r * (1 - fraction), x: sides.far.x + zc.x * (1 - fraction) };
+      split = { near, far, nearZ: sides.near, farZ: sides.far, farBranches: sides.farBranches ?? [] };
+      z = parallelZ([near, far]);
+    } else z = near;
   }
   const base = lvBaseAt(project, board.id), pu = toPu(z, base);
   // The voltage sources (supply, sets, motors) as before; the PV / battery / wind converter units are current sources added on top
@@ -127,7 +136,12 @@ export function faultPointResult(project: Project, point: FaultPoint): FaultPoin
   const icus = (f ? [f] : feedersOn(project, board.id)).map((x) => x.breakerIcuKa).filter((v) => v > 0);
   const icuKa = icus.length ? Math.min(...icus) : undefined;
   const zUp = impedanceToBoard(project, board.id);
-  const fedBy = [...faultBranches(project, board.id).map((x) => ({ label: x.label, ka: (ikV * Math.hypot(zUp.r, zUp.x)) / Math.hypot(x.z.r, x.z.x) })), ...shares];
+  // Each branch's share: its side's current (the fault current split between the two ends of a cable), then split at the busbar.
+  const branchKa = (bs: FaultBranch[], sideKa: number, atBus: Impedance) => bs.map((x) => ({ label: x.label, ka: (sideKa * Math.hypot(atBus.r, atBus.x)) / Math.hypot(x.z.r, x.z.x) }));
+  const zAbs = Math.hypot(z.r, z.x);
+  const fedBy = split
+    ? [...branchKa(faultBranches(project, board.id, f!.id), (ikV * zAbs) / Math.hypot(split.near.r, split.near.x), split.nearZ), ...branchKa(split.farBranches, (ikV * zAbs) / Math.hypot(split.far.r, split.far.x), split.farZ), ...shares]
+    : [...branchKa(faultBranches(project, board.id), ikV, zUp), ...shares];
   const atBreakerKa = (C_MAX * base.ika) / toPu(impedanceToBoard(project, board.id), base).z + inverterShares(project, board, impedanceToBoard(project, board.id)).reduce((s, x) => s + x.ka, 0);
   return {
     point, place, kv: base.kv, pu, xr: pu.r > 0 ? pu.x / pu.r : Infinity, ikKa, kappa, ipKa: kappa * Math.SQRT2 * ikV + Math.SQRT2 * sumKa,

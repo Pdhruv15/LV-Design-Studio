@@ -411,6 +411,26 @@ export function sheetsByCount(p: Project, n: number, prefix = 'E-SLD-'): Drawing
   });
 }
 
+/** Sheets of the old set that an automatic SLD set replaces: its system sheets, and its board sheets when the new set has some. */
+export function replacedSldSheets(old: DrawingSet, next: DrawingSet): DrawingSheet[] {
+  const nextBoards = next.sheets.some((s) => s.kind === 'board');
+  return old.sheets.filter((s) => s.kind === 'system' || (s.kind === 'board' && nextBoards));
+}
+
+/** Swaps the SLD sheets of a set for those of an automatic set, keeping plan, riser, earthing and legend
+ * sheets (and the set's register, status, issues and numbering) as they are. */
+export function replaceSldSheets(old: DrawingSet, next: DrawingSet): DrawingSet {
+  const gone = new Set(replacedSldSheets(old, next).map((s) => s.id));
+  const kept = old.sheets.filter((s) => !gone.has(s.id));
+  const keptKinds = new Set(kept.map((s) => s.kind));
+  const fresh = next.sheets.filter((s) => s.kind === 'system' || s.kind === 'board' || !keptKinds.has(s.kind));
+  let at = old.sheets.findIndex((s) => gone.has(s.id));
+  if (at >= 0) at = old.sheets.slice(0, at).filter((s) => !gone.has(s.id)).length;
+  else { const lg = kept.findIndex((s) => s.kind === 'legend'); at = lg >= 0 ? lg + 1 : 0; }
+  const sheets = [...kept.slice(0, at), ...fresh, ...kept.slice(at)];
+  return renumber({ ...old, prefix: next.prefix, sheets });
+}
+
 /** Where each board is drawn in full (its first system sheet, or its DB sheet). */
 export function sheetOfBoard(set: DrawingSet): Map<string, DrawingSheet> {
   const m = new Map<string, DrawingSheet>();
