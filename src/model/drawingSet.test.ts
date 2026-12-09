@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../data/sampleProject';
-import { addEarthingSheet, earthingSheetCount, earthingSheetOf, sheetChecks, addRiserSheet, addSheet, autoSheets, autoSize, issueSheets, renumber, sheetProject, sheetsByCount, furnitureOf, minMmPerPx, MIN_MM_PER_PX, scaleOn, addLegendSheet, addBoardSheets, drawable, sheetType, sheetHash, sheetsOfView, statusText, type DrawingSet, type DrawingSheet } from './drawingSet';
+import { addEarthingSheet, earthingSheetCount, earthingSheetOf, sheetChecks, addRiserSheet, addSheet, autoSheets, autoSize, issueSheets, renumber, replaceSldSheets, sheetProject, sheetsByCount, furnitureOf, minMmPerPx, MIN_MM_PER_PX, scaleOn, addLegendSheet, addBoardSheets, drawable, sheetType, sheetHash, sheetsOfView, statusText, type DrawingSet, type DrawingSheet } from './drawingSet';
 import type { Project } from '../types';
 import { applyTransformers, planTransformers } from './transformers';
 
@@ -211,5 +211,46 @@ describe('SLD page → Sheets menu', () => {
   it('a main board with no supply set is titled by its id alone in the per-substation set', () => {
     const p: Project = { ...sampleProject, boards: [...sampleProject.boards, { id: 'MDB-U', name: 'MDB-U', kind: 'MDB', ratedCurrentA: 200 }] };
     expect(autoSheets(p, 'perSubstation').sheets.map((x) => x.title)).toContain('SLD — MDB-U');
+  });
+});
+
+describe('replaceSldSheets', () => {
+  const mk = (id: string, kind: DrawingSheet['kind'], number: string, extra: Partial<DrawingSheet> = {}): DrawingSheet => ({ id, number, title: id, kind, boards: [], size: 'auto', ...extra });
+  const plan = mk('p1', 'plan', 'E-LTG-001', { viewports: [{ id: 'v1' }], markups: [{ id: 'm1' }] } as unknown as Partial<DrawingSheet>);
+  const riser = mk('r1', 'riser', 'E-RSR-001');
+  const earth = mk('e1', 'earthing', 'E-ERT-001');
+  const legend = mk('l1', 'legend', 'E-LEG-001');
+  const old: DrawingSet = { prefix: 'E-SLD-', register: true, status: 'IFC', digits: 3, issues: [{ id: 'i1' }] as unknown as DrawingSet['issues'], sheets: [legend, mk('s1', 'system', 'E-SLD-001'), plan, mk('s2', 'system', 'E-SLD-002'), riser, earth] };
+
+  it('keeps plan, riser, earthing and legend sheets and replaces the SLD sheets', () => {
+    const next = sheetsByCount(sampleProject, 1);
+    const r = replaceSldSheets(old, next);
+    for (const k of [plan, riser, earth]) expect(r.sheets.find((s) => s.id === k.id)).toEqual(k);
+    expect(r.sheets.find((s) => s.id === 'l1')).toEqual({ ...legend, number: expect.any(String) }); // the legend is renumbered ahead of the SLDs
+    expect(r.sheets.some((s) => s.id === 's1' || s.id === 's2')).toBe(false);
+    for (const s of next.sheets.filter((x) => x.kind === 'system')) expect(r.sheets.some((x) => x.id === s.id)).toBe(true);
+    expect(r.sheets.filter((s) => s.kind === 'earthing')).toHaveLength(1);
+    expect(r.sheets[0].id).toBe('l1');
+    expect(r.sheets[1].kind).toBe('system');
+    expect(r.status).toBe('IFC');
+    expect(r.digits).toBe(3);
+    expect(r.issues).toEqual(old.issues);
+  });
+  it('keeps board sheets unless the new set has some', () => {
+    const withBoard: DrawingSet = { ...old, sheets: [...old.sheets, mk('b1', 'board', 'E-SLD-003', { boards: ['DB-GF1'] })] };
+    const kept = replaceSldSheets(withBoard, sheetsByCount(sampleProject, 1));
+    expect(kept.sheets.some((s) => s.id === 'b1')).toBe(true);
+    const nb = { ...sheetsByCount(sampleProject, 1) };
+    nb.sheets = [...nb.sheets, mk('nb1', 'board', '', { boards: ['DB-GF1'] })];
+    const rep = replaceSldSheets(withBoard, nb);
+    expect(rep.sheets.some((s) => s.id === 'b1')).toBe(false);
+    expect(rep.sheets.some((s) => s.id === 'nb1')).toBe(true);
+  });
+  it('puts new sheets after the legend when no SLD sheet was there', () => {
+    const none: DrawingSet = { ...old, sheets: [plan, legend] };
+    const r = replaceSldSheets(none, sheetsByCount(sampleProject, 1));
+    expect(r.sheets[0].id).toBe('p1');
+    expect(r.sheets[1].id).toBe('l1');
+    expect(r.sheets[2].kind).toBe('system');
   });
 });

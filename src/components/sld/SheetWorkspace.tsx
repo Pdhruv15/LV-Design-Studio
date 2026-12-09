@@ -12,7 +12,7 @@ import { boardsInSupplyOrder } from '../../calc/summary';
 import { subtree } from '../../calc/pfc';
 import { evaluateProject } from '../../calc/electrical';
 import {
-  addBoardSheets, addLegendSheet, addDbRiserSheets, PAPERS, addEarthingSheet, addEarthRiserSheet, addRiserSheet, toggleRiserBreak, addSheet, applyTemplate, drawable, isMvView, issueSheets, loadSheetTemplates, nextRev, renumber, saveSheetTemplates, setOf, SHEET_STATUSES, sheetChecks, sheetHash, sheetRev, sheetsByCount, statusColor, templateFromSheet,
+  addBoardSheets, addLegendSheet, addDbRiserSheets, PAPERS, addEarthingSheet, addEarthRiserSheet, addRiserSheet, toggleRiserBreak, addSheet, applyTemplate, drawable, isMvView, issueSheets, loadSheetTemplates, nextRev, renumber, replacedSldSheets, replaceSldSheets, saveSheetTemplates, setOf, SHEET_STATUSES, sheetChecks, sheetHash, sheetRev, sheetsByCount, statusColor, templateFromSheet,
   type DrawingSet, type DrawingSheet, type SheetCheck, type SheetSize,
   sheetRefs, type SheetRef
 } from '../../model/drawingSet';
@@ -144,7 +144,7 @@ export function SheetList({ project, active, selectedBoardId, onActive, onChange
                 save(r.set); onActive(r.ids[0]); onStatus(`${r.ids.length} ${PLAN_LABEL[t].toLowerCase()} sheet(s) added`);
               }}>{PLAN_LABEL[t]}s — all levels</button>
             ))}
-            <button onClick={async () => { close(); const n = Math.round(Number(await askText('Split all panels into sheets', { label: 'Panels per sheet', initial: '10', required: true, confirmLabel: 'Split' }))); if (!(n > 0)) return; if (set.sheets.length && !(await ask('Replace all sheets?'))) return; save({ ...sheetsByCount(project, n, set.prefix), register: set.register, tags: set.tags, status: set.status, issues: set.issues }); }}>Split all panels into sheets…</button>
+            <button onClick={async () => { close(); const n = Math.round(Number(await askText('Split all panels into sheets', { label: 'Panels per sheet', initial: '10', required: true, confirmLabel: 'Split' }))); if (!(n > 0)) return; const next = sheetsByCount(project, n, set.prefix); const k = replacedSldSheets(set, next).length; if (k && !(await ask(`Replace the ${k} SLD sheet(s)? Plan, riser and earthing sheets are kept.`))) return; save(replaceSldSheets(set, next)); }}>Split all panels into sheets…</button>
           </div>
         )}
       </div>
