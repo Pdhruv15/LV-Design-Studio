@@ -333,8 +333,8 @@ export function SheetWorkspace({ project, run, sheetId, design, settingsHost, ui
   const boards = boardsInSupplyOrder(project);
   const depth = (id: string) => { let n = 0, x = project.boards.find((b) => b.id === id); while (x?.upstreamId && n < 20) { n++; x = project.boards.find((b) => b.id === x!.upstreamId); } return n; };
   const tags = s.tags ?? set.tags ?? SHEET_LAYERS;
-  // Cable text and the printed values only change SLD and board sheets (system: cable numbers; both read by the project's drawing).
-  const sldOnly = s.kind === 'system' || s.kind === 'board';
+  // Cable text and the printed values only change SLD system sheets (board sheets draw the single-board diagram with full cable text).
+  const sldOnly = s.kind === 'system';
   const templates = loadSheetTemplates();
   const rev = currentRevision(project);
 
