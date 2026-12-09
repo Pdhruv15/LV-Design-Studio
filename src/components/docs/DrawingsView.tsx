@@ -7,7 +7,7 @@ import type { CalcRun } from '../../calc/runs';
 import { LAYER_LABELS, SHEET_LAYERS } from '../../diagram/annotations';
 import { boardsInSupplyOrder } from '../../calc/summary';
 import {
-  addEarthingSheet, addEarthRiserSheet, addRiserSheet, autoSheets, drawable, isMvView, PAPERS, filterSheets, sheetHash, issueSheets, moveSheet, nextRev, renumber, setOf, SHEET_STATUSES, sheetNumber, sheetRev, sheetsByCount, statusColor,
+  addEarthingSheet, addEarthRiserSheet, addRiserSheet, autoSheets, drawable, isMvView, PAPERS, filterSheets, sheetHash, issueSheets, moveSheet, nextRev, renumber, replacedSldSheets, replaceSldSheets, setOf, SHEET_STATUSES, sheetNumber, sheetRev, sheetsByCount, statusColor,
   type DrawingIssue, type DrawingSet, type DrawingSheet, type SheetFilter, type SheetSize, type SheetSort
 } from '../../model/drawingSet';
 import { currentRevision } from '../../model/revisions';
@@ -104,8 +104,9 @@ export default function DrawingsView({ project, run, initialTab = 'sheets', onCh
     onStatus(`Next revision on ${ids.size} sheet(s) — use Issue to record it with a date and transmittal`);
   };
   const replaceSet = async (next: DrawingSet) => {
-    if (set.sheets.length && !(await ask('Replace the sheets with a new automatic set? (Status, revisions and issues of the old sheets are dropped.)'))) return;
-    save({ ...next, register: set.register, tags: set.tags, status: set.status, start: set.start, digits: set.digits, suffix: set.suffix, issues: set.issues });
+    const k = replacedSldSheets(set, next).length;
+    if (k && !(await ask(`Replace the ${k} SLD sheet(s) with a new automatic set? Their status, revisions and issues are dropped; plan, riser and earthing sheets are kept.`))) return;
+    save(replaceSldSheets(set, next));
     setTab('sheets');
   };
   const add = (kind: DrawingSheet['kind'], boardId?: string) => {

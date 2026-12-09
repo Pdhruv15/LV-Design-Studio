@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.443', date: '2026-12-09',
+    items: [
+      { title: 'Automatic SLD sets keep your other sheets', text: 'Splitting panels into sheets, or making an automatic SLD set, now keeps your plan, riser, earthing and legend sheets — only the SLD sheets are replaced.' }
+    ]
+  },
+  {
     version: '2.441', date: '2026-12-09',
     items: [
       { title: 'Short circuit: a fault on a cable is fed from both ends', text: 'A fault point on a cable now counts the running motors, generators and wind machines beyond it feeding in from the far end of the cable, not back through the board it leaves. The fault points table and the network solver now agree on every cable (before, a fault on the cable to a board with a large motor read up to 1.5 % low).' }
