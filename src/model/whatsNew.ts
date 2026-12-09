@@ -24,6 +24,12 @@ export const RELEASES: Release[] = [
     ]
   },
   {
+    version: '2.443', date: '2026-12-09',
+    items: [
+      { title: 'Automatic SLD sets keep your other sheets', text: 'Splitting panels into sheets, or making an automatic SLD set, now keeps your plan, riser, earthing and legend sheets — only the SLD sheets are replaced.' }
+    ]
+  },
+  {
     version: '2.442', date: '2026-12-09',
     items: [
       { title: 'Short circuit: Fed by on a cable fault', text: 'The Fed by shares of a fault point on a cable now split the fault current between the two ends of the cable: the board it leaves (its supply, generators and the other circuits\' sources) and what lies beyond the cable (a motor on it, or the sources below the board it feeds). The share from the far end grows as the fault moves along the cable towards it, and the shares add up to Ik″.' }
