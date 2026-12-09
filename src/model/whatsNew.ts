@@ -18,7 +18,7 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.450', date: '2026-12-09',
+    version: '2.450', date: '2026-12-10',
     items: [
       { title: 'Command-line tools can check and export the specification', text: 'Headless CLI and MCP tools now include spec_check (included sections, missing project values, revisions and changes) and export_spec_docx (Word export of the specification).' }
     ]
