@@ -1,6 +1,6 @@
 # UI UX proposals — 2026-12-09 — CAD sheets apart from SLD
 
-Status: **approved 2026-12-09 (1 = B, 2 and 3 as proposed); built in v2.446.**
+Status: **approved 2026-12-09 (1 = B, 2 and 3 as proposed); built in v2.446; board sheets too, v2.447.**
 
 Reported by the user: in Design CAD → Sheets, creating CAD sheets is mixed up with SLD sheets. The data-loss part (automatic SLD sets deleted plan, riser and earthing sheets) is fixed separately (fix/split-keeps-plan-sheets, v2.443). The three items below change what is on screen, so they wait for a decision.
 

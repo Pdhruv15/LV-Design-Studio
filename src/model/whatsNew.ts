@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.447', date: '2026-12-09',
+    items: [
+      { title: 'Board sheets: fewer settings', text: 'Board sheets no longer show Cable text and Values printed, which do not change them.' }
+    ]
+  },
+  {
     version: '2.446', date: '2026-12-09',
     items: [
       { title: 'Plan sheets apart from the SLD', text: 'On a plan sheet Side by side is off (it showed the one-line diagram), the Cable text and Values printed settings are hidden where they change nothing (plan, riser, earthing and legend sheets), and the + New sheet menu now has SLD, Riser, Earthing and Plans headings.' }
