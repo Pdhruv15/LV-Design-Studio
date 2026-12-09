@@ -24,6 +24,12 @@ export const RELEASES: Release[] = [
     ]
   },
   {
+    version: '2.442', date: '2026-12-09',
+    items: [
+      { title: 'Short circuit: Fed by on a cable fault', text: 'The Fed by shares of a fault point on a cable now split the fault current between the two ends of the cable: the board it leaves (its supply, generators and the other circuits\' sources) and what lies beyond the cable (a motor on it, or the sources below the board it feeds). The share from the far end grows as the fault moves along the cable towards it, and the shares add up to Ik″.' }
+    ]
+  },
+  {
     version: '2.441', date: '2026-12-09',
     items: [
       { title: 'Short circuit: a fault on a cable is fed from both ends', text: 'A fault point on a cable now counts the running motors, generators and wind machines beyond it feeding in from the far end of the cable, not back through the board it leaves. The fault points table and the network solver now agree on every cable (before, a fault on the cable to a board with a large motor read up to 1.5 % low).' }
