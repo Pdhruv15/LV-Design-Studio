@@ -32,7 +32,7 @@ import { mvRingOn } from '../../diagram/mvArrangement';
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 type Col = 'status' | 'rev' | 'date' | 'drawnBy' | 'checkedBy' | 'approvedBy' | 'scale';
 export type DrawingsTab = 'sheets' | 'layout' | 'titleblock' | 'issues';
-const TABS: [DrawingsTab, string][] = [['sheets', 'Sheets'], ['layout', 'Layout'], ['titleblock', 'Title block & numbering'], ['issues', 'Issues & transmittals']];
+const TABS: [DrawingsTab, string][] = [['sheets', 'Sheets'], ['layout', 'SLD layout'], ['titleblock', 'Title block & numbering'], ['issues', 'Issues & transmittals']];
 
 
 /** The earthing schematic goes with the SLDs (once per set). */
@@ -41,8 +41,10 @@ const withEarthing = (st: DrawingSet, project: Project): DrawingSet => (st.sheet
  * filters, bulk changes, thumbnails and a side panel per sheet), Layout (how
  * sheets are made and what they show), Title block & numbering, and Issues
  * (revisions and transmittals). Export is the same on every tab. */
-export default function DrawingsView({ project, run, initialTab = 'sheets', onChange, onStatus, onOpen }: {
-  project: Project; run?: CalcRun; initialTab?: DrawingsTab; onChange: (p: Project) => void; onStatus: (m: string) => void; onOpen: (v: MainView) => void;
+export default function DrawingsView({ project, run, initialTab = 'sheets', scope: workspace = 'all', onChange, onStatus, onOpen }: {
+  project: Project; run?: CalcRun; initialTab?: DrawingsTab;
+  /** 'schematic' (opened from the SLD tab) shows and exports the non-plan sheets only; plan sheets stay in Design CAD. */
+  scope?: 'schematic' | 'all'; onChange: (p: Project) => void; onStatus: (m: string) => void; onOpen: (v: MainView) => void;
 }) {
   const set = setOf(project);
   const d = project.drawing ?? {};
@@ -74,13 +76,17 @@ export default function DrawingsView({ project, run, initialTab = 'sheets', onCh
   const setPerson = (k: 'drawnBy' | 'checkedBy' | 'approvedBy', v: string) => onChange({ ...project, drawing: { ...d, [k]: v || undefined }, params: { ...pp, [k]: undefined } });
   const setNumbering = (patch: Partial<DrawingSet>) => save(renumber({ ...set, ...patch }, !(patch.manualNumbers ?? set.manualNumbers)));
 
-  const visible = useMemo(() => filterSheets(set, filter, sort, rev?.id), [set, filter, sort, rev?.id]);
+  const schematic = workspace === 'schematic';
+  // The sheets of this workspace; numbers stay those of the whole set.
+  const scoped = useMemo(() => (schematic ? set.sheets.filter((s) => s.kind !== 'plan') : set.sheets), [set, schematic]);
+  const scopedSet = useMemo(() => (schematic ? { ...set, sheets: scoped } : set), [set, schematic, scoped]);
+  const visible = useMemo(() => filterSheets(set, filter, sort, rev?.id).filter((s) => !schematic || s.kind !== 'plan'), [set, filter, sort, rev?.id, schematic]);
   // Every sheet of the earthing schematic in the set (it can continue over several).
   const earthingComplete = useMemo(() => set.sheets.some((x) => x.kind === 'earthing') && addEarthingSheet(set, project).set.sheets.length === set.sheets.length, [set, project]);
   const filtered = !!(filter.q || filter.status || filter.rev || filter.type);
-  const revs = [...new Set(set.sheets.map((s) => sheetRev(s, rev?.id)).filter(Boolean))].sort();
-  const statuses = [...new Set([...SHEET_STATUSES, ...set.sheets.map((s) => s.status || set.status || '').filter(Boolean)])];
-  const chosen = set.sheets.filter((s) => selected.has(s.id));
+  const revs = [...new Set(scoped.map((s) => sheetRev(s, rev?.id)).filter(Boolean))].sort();
+  const statuses = [...new Set([...SHEET_STATUSES, ...scoped.map((s) => s.status || set.status || '').filter(Boolean)])];
+  const chosen = scoped.filter((s) => selected.has(s.id));
   // What Set / Next revision / Issue act on: the ticked sheets, or every sheet shown.
   const [scope, setScope] = useState<'selected' | 'shown'>('shown');
   const anyChosen = chosen.length > 0;
@@ -121,9 +127,9 @@ export default function DrawingsView({ project, run, initialTab = 'sheets', onCh
   );
 
   async function run1(key: string, f: () => Promise<void>) { setBusy(key); setExportOpen(false); try { await f(); } finally { setBusy(''); } }
-  const exportSet = (each: boolean, only?: string[]) => run1('set', () => exportDrawingSet(project, set, run, each, onStatus, only, true));
-  const exportRegisterPdf = () => run1('reg', async () => { const m = await savePdf(`${safeFileName(project.name)} - drawing register.pdf`, registerHtml(project, registerRows(set, [], rev?.id), rev?.id ?? '—', rev?.date ?? new Date().toISOString().slice(0, 10), set.issues, company), { pageSize: 'A4', cssPages: true, selfNumbered: true }, { output: 'drawingRegister', project }); if (m) onStatus(m); });
-  const exportRegisterXlsx = () => run1('reg', async () => { const m = await saveBinary(`${safeFileName(project.name)} - drawing register.xlsx`, await excel().then((x) => x.workbookBytes(x.buildRegisterWorkbook(project, set))), 'Excel', 'xlsx', XLSX, { output: 'drawingRegister', project }); if (m) onStatus(m); });
+  const exportSet = (each: boolean, only?: string[]) => run1('set', () => exportDrawingSet(project, set, run, each, onStatus, only ?? (schematic ? scoped.map((s) => s.id) : undefined), true));
+  const exportRegisterPdf = () => run1('reg', async () => { const m = await savePdf(`${safeFileName(project.name)} - drawing register.pdf`, registerHtml(project, registerRows(scopedSet, [], rev?.id), rev?.id ?? '—', rev?.date ?? new Date().toISOString().slice(0, 10), set.issues, company), { pageSize: 'A4', cssPages: true, selfNumbered: true }, { output: 'drawingRegister', project }); if (m) onStatus(m); });
+  const exportRegisterXlsx = () => run1('reg', async () => { const m = await saveBinary(`${safeFileName(project.name)} - drawing register.xlsx`, await excel().then((x) => x.workbookBytes(x.buildRegisterWorkbook(project, scopedSet))), 'Excel', 'xlsx', XLSX, { output: 'drawingRegister', project }); if (m) onStatus(m); });
   async function transmittalPdf(x: DrawingIssue) { const m = await savePdf(`${safeFileName(`${project.name} - transmittal ${x.id}`)}.pdf`, buildTransmittalHtml(project, submissionForIssue(project, x)), { pageSize: 'A4', cssPages: true, selfNumbered: true }, { output: 'transmittal', project, values: { TrNo: x.id, Seq: x.id } }); if (m) onStatus(m); }
   async function transmittalExcel(x: DrawingIssue) { const m = await saveBinary(`${safeFileName(`${project.name} - transmittal ${x.id}`)}.xlsx`, await excel().then((e) => e.workbookBytes(e.buildTransmittalWorkbook(project, x))), 'Excel', 'xlsx', XLSX, { output: 'transmittal', project, values: { TrNo: x.id, Seq: x.id } }); if (m) onStatus(m); }
   async function preview1(s: DrawingSheet) {
@@ -148,8 +154,8 @@ export default function DrawingsView({ project, run, initialTab = 'sheets', onCh
 
   return (
     <Page
-      title="Drawings — SLD sheets"
-      intro="Create, organize, revise and export your SLD drawing set."
+      title={schematic ? 'Drawings — SLD sheets' : 'Drawings — sheet set'}
+      intro={schematic ? 'Create, organize, revise and export your SLD drawing set.' : 'Create, organize, revise and export the drawing set: SLD, riser, earthing and plan sheets.'}
       actions={
         <div className="dw-export">
           {none && <span className="m dw-hint">Create sheets to enable export</span>}
@@ -158,8 +164,8 @@ export default function DrawingsView({ project, run, initialTab = 'sheets', onCh
           {exportOpen && (
             <div className="dw-menu" onMouseLeave={() => setExportOpen(false)}>
               <button onClick={() => exportSet(true)}>PDF per sheet</button>
-              <button onClick={() => run1('set', () => exportSheetsDxf(project, set, run, onStatus, chosen.length ? chosen.map((s) => s.id) : undefined))}>DXF per sheet{chosen.length ? ` (${chosen.length} selected)` : ' (ZIP)'}</button>
-              <button onClick={() => run1('set', () => exportEverythingZip(project, set, run, onStatus))}>Everything as ZIP (PDF + DXF + register)</button>
+              <button onClick={() => run1('set', () => exportSheetsDxf(project, set, run, onStatus, chosen.length ? chosen.map((s) => s.id) : schematic ? scoped.map((s) => s.id) : undefined))}>DXF per sheet{chosen.length ? ` (${chosen.length} selected)` : ' (ZIP)'}</button>
+              <button onClick={() => run1('set', () => exportEverythingZip(project, scopedSet, run, onStatus))}>Everything as ZIP (PDF + DXF + register)</button>
               <button onClick={exportRegisterXlsx}>Drawing register (Excel)</button>
               <button onClick={exportRegisterPdf}>Drawing register (PDF)</button>
               {chosen.length > 0 && <button onClick={() => exportSet(false, chosen.map((s) => s.id))}>Selected sheets only ({chosen.length})</button>}
@@ -172,7 +178,7 @@ export default function DrawingsView({ project, run, initialTab = 'sheets', onCh
         {TABS.map(([k, label]) => (
           <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>
             {label}
-            {k === 'sheets' && <span className="m"> ({set.sheets.length})</span>}
+            {k === 'sheets' && <span className="m"> ({scoped.length})</span>}
             {k === 'issues' && (set.issues ?? []).length > 0 && <span className="m"> ({set.issues!.length})</span>}
           </button>
         ))}
@@ -207,10 +213,10 @@ export default function DrawingsView({ project, run, initialTab = 'sheets', onCh
             <input className="bi-text dr-search" type="search" placeholder="Search number, title, panel…" value={filter.q ?? ''} onChange={(e) => setFilter({ ...filter, q: e.target.value })} />
             <select className="chip" value={filter.status ?? ''} onChange={(e) => setFilter({ ...filter, status: e.target.value || undefined })}><option value="">All statuses</option>{statuses.map((x) => <option key={x}>{x}</option>)}</select>
             <select className="chip" value={filter.rev ?? ''} onChange={(e) => setFilter({ ...filter, rev: e.target.value || undefined })}><option value="">All revisions</option>{revs.map((x) => <option key={x} value={x}>Rev {x}</option>)}</select>
-            <select className="chip" value={filter.type ?? ''} onChange={(e) => setFilter({ ...filter, type: (e.target.value || undefined) as SheetFilter['type'] })}><option value="">All sheet types</option><option value="sld">SLD sheets</option><option value="db">DB circuit diagrams</option><option value="riser">Riser diagrams</option><option value="earthing">Earthing schematic</option><option value="plan">Plan layouts</option></select>
+            <select className="chip" value={filter.type ?? ''} onChange={(e) => setFilter({ ...filter, type: (e.target.value || undefined) as SheetFilter['type'] })}><option value="">All sheet types</option><option value="sld">SLD sheets</option><option value="db">DB circuit diagrams</option><option value="riser">Riser diagrams</option><option value="earthing">Earthing schematic</option>{!schematic && <option value="plan">Plan layouts</option>}</select>
             {(filtered || sort.key !== 'order') && <button className="linkish" onClick={() => { setFilter({}); setSort({ key: 'order' }); }}>Clear filters</button>}
             <span className="sp" />
-            <span className="m">{visible.length} of {set.sheets.length} sheets</span>
+            <span className="m">{visible.length} of {scoped.length} sheets</span>
           </div>
 
           <div className={`dr-bulk${chosen.length ? ' on' : ''}`}>
@@ -457,7 +463,7 @@ export default function DrawingsView({ project, run, initialTab = 'sheets', onCh
           <table className="ds-table">
             <thead><tr><th>Drawing no.</th><th>Title</th><th>Revisions</th></tr></thead>
             <tbody>
-              {set.sheets.map((s) => (
+              {scoped.map((s) => (
                 <tr key={s.id}><td><b>{s.number}</b></td><td>{s.title}</td>
                   <td>{(s.history ?? []).length ? s.history!.map((h) => <div key={`${h.rev}${h.date}`}><b>{h.rev}</b> · {fmtDate(h.date)} · {h.description}{h.issueId ? <span className="m"> ({h.issueId})</span> : null}</div>) : <span className="m">not issued</span>}</td>
                 </tr>

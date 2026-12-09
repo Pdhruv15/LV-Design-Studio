@@ -564,6 +564,12 @@ export default function App() {
     setRibbonTab((t) => tabForView(v, t));
   };
   setViewRef.current = setView;
+  // The sheets page shows the sheets of the tab it is open on: the SLD and Schematic tabs the SLD, riser and earthing
+  // sheets, Design CAD the whole set. A plan sheet asked for on the SLD tab opens in Design CAD instead.
+  const sheetsScope: 'schematic' | 'all' = ribbonTab === 'sld' || ribbonTab === 'schematic' ? 'schematic' : 'all';
+  useEffect(() => {
+    if ((view === 'drawings' || view === 'drawing-register') && sheetsScope === 'schematic' && openSheet?.kind === 'plan') setRibbonTab('cad');
+  }, [view, sheetsScope, openSheet]);
   // A study project (a project opened, or one just set) never rests on a page or ribbon tab it hides.
   const studyNow = project.purpose;
   useEffect(() => {
@@ -1638,7 +1644,7 @@ export default function App() {
       }
       if (!mod && !e.altKey && (e.key === '[' || e.key === ']') && here === 'drawings') {
         // Previous / next sheet in Design CAD → Sheets (All sheets first).
-        const ids = [null, ...setOf(project).sheets.map((x) => x.id)];
+        const ids = [null, ...setOf(project).sheets.filter((x) => sheetsScope === 'all' || x.kind !== 'plan').map((x) => x.id)];
         const i = Math.max(0, ids.indexOf(sheetTab));
         const next = ids[Math.min(ids.length - 1, Math.max(0, i + (e.key === ']' ? 1 : -1)))];
         if (next !== sheetTab) { e.preventDefault(); setSheetTab(next); }
@@ -2272,7 +2278,8 @@ export default function App() {
             {view === 'sizing' && <TransformerGeneratorStudy project={project} onStatus={setStatus} onOpen={(v, kva) => { if (v === 'panels') setEmgKva(kva); setView(v); }} onChange={(p) => setProject(p, { step: true })} />}
             {(view === 'drawings' || view === 'drawing-register') && (
               <CadSheets project={project} calcProject={calcProject} results={allResults} annotations={annotations} run={run} sheetId={sheetTab} tab={drawingsTab} ui={sheetUi}
-                onActive={setSheetTab} onChange={(p) => setProject(p, { step: true })} onStatus={setStatus} onOpen={setView} />
+                onActive={setSheetTab} onChange={(p) => setProject(p, { step: true })} onStatus={setStatus} onOpen={setView}
+                scope={sheetsScope} onOpenCad={() => setRibbonTab('cad')} />
             )}
             {view === 'parameters' && <ParametersView project={project} onChange={(p) => setProject(p, { step: true })} onStatus={setStatus} onTitleBlock={() => setView('titleblock')} />}
             {view === 'titleblock' && <TitleBlockDesigner project={project} onChange={(p) => setProject(p, { step: true })} onStatus={setStatus} onParams={() => setView('parameters')}
