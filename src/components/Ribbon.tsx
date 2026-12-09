@@ -294,7 +294,9 @@ export interface RibbonActions {
 const G = {
   draw: 0, modify: 1, annotate: 2, blocks: 3, layers: 4, props: 5, measure: 6, markup: 7, onPanels: 8, sheet: 9,
   rooms: 10, cables: 11, devices: 12, level: 13, editDevices: 14, wiring: 15, reference: 16, sheetSet: 17, layouts: 18, viewports: 19, plot: 20, publish: 21, export: 22,
-  dims: 23, centre: 24, leaders: 25, tags: 26, tables: 27, drawnMarkup: 28
+  dims: 23, centre: 24, leaders: 25, tags: 26, tables: 27, drawnMarkup: 28,
+  /** SLD / Schematic tab, sheets page: SLD and Sheets; no caption in CAPTIONS.cad (not a Design CAD panel). */
+  canvas: 29
 } as const;
 /** Stable IDs kept in Preferences for the user's Design CAD panel order. New panels append to an older saved order,
  * or go beside a neighbour (PANEL_AFTER). */
@@ -500,10 +502,10 @@ export const tabForStage = (s: DesignStage): RibbonTab => STAGE_TABS.find((t) =>
  * Project and Schematic) keeps the tab you are on. */
 const TAB_VIEWS: Record<RibbonTab, MainView[]> = {
   schedule: ['load-schedule', 'enclosure'],
-  sld: ['design', 'panels', 'enclosure', 'engines', 'calculators'],
+  sld: ['design', 'panels', 'enclosure', 'engines', 'calculators', 'drawings', 'drawing-register'],
   home: ['projects', 'dashboard', 'help', 'parameters', 'titleblock', 'building', 'design'],
   concept: ['building', 'load-assessment', 'sizing', 'substation-area', 'space-planning', 'dashboard'],
-  schematic: ['panels', 'design', 'busbar', 'pfc', 'ups', 'solar', 'lightning', 'earth-schematic', 'elv', 'inbox'],
+  schematic: ['panels', 'design', 'busbar', 'pfc', 'ups', 'solar', 'lightning', 'earth-schematic', 'elv', 'inbox', 'drawings', 'drawing-register'],
   detailed: ['selection', 'voltage-drop', 'earthing', 'coordination'],
   cad: ['cad', 'drawings', 'drawing-register'],
   // Sheets has its own Excel-style ribbon on the page, so this tab has no tools of its own.
@@ -514,7 +516,8 @@ const TAB_VIEWS: Record<RibbonTab, MainView[]> = {
   cost: ['boq'],
   standards: ['database', 'design-references']
 };
-const HOME_TAB: Partial<Record<MainView, RibbonTab>> = { building: 'concept', dashboard: 'home', design: 'sld', panels: 'sld', 'load-schedule': 'schedule' };
+// Sheets opened from a page of no tab that lists them (Documents, the menu) belong to Design CAD, the whole set.
+const HOME_TAB: Partial<Record<MainView, RibbonTab>> = { building: 'concept', dashboard: 'home', design: 'sld', panels: 'sld', 'load-schedule': 'schedule', drawings: 'cad', 'drawing-register': 'cad' };
 
 /** The page a tab shows when it is chosen and the page on screen is not one of its own. */
 const TAB_PAGE: Record<RibbonTab, MainView> = {
@@ -537,8 +540,12 @@ export function tabForView(v: MainView, current?: RibbonTab): RibbonTab {
   return HOME_TAB[v] ?? (Object.keys(TAB_VIEWS) as RibbonTab[]).find((t) => TAB_VIEWS[t].includes(v)) ?? 'reports';
 }
 
-export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab: (t: RibbonTab) => void; a: RibbonActions; only?: 'cad' }) {
+export default function Ribbon({ tab: tabProp, onTab, a, only }: { tab: RibbonTab; onTab: (t: RibbonTab) => void; a: RibbonActions; only?: 'cad' }) {
   const ow = useOwnerWindow();
+  // The sheets page opened on the SLD or Schematic tab keeps that tab; its row shows the sheet tools (the Design CAD
+  // panels of the sheets pages, after Canvas) in place of the tab's own, so everything below reads `tab` as 'cad'.
+  const sheetsHere = !only && SHEET_VIEWS.includes(a.view) && (tabProp === 'sld' || tabProp === 'schematic');
+  const tab: RibbonTab = sheetsHere ? 'cad' : tabProp;
   const [moreOpen, setMoreOpen] = useState(false);
   const [menuLeft, setMenuLeft] = useState(0);
   const [splitOpen, setSplitOpen] = useState<string | null>(null);
@@ -570,10 +577,10 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
     if (a.cad?.inLayout && t.layout) g.splice(g.indexOf(G.layouts) + 1 || g.length, 0, ...t.layout);
     return g;
   };
-  const baseShown = tab === 'cad' ? cadGroups(sub) : [];
+  const baseShown = sheetsHere ? [G.canvas, G.sheetSet, G.markup, G.onPanels, G.sheet, G.publish] : tab === 'cad' ? cadGroups(sub) : [];
   const savedPanelOrder = a.cad?.panelOrder;
   const panelOrder = normaliseCadPanelOrder(savedPanelOrder);
-  const shown = tab === 'cad' ? orderedCadGroups(baseShown, panelOrder) : [];
+  const shown = sheetsHere ? baseShown : tab === 'cad' ? orderedCadGroups(baseShown, panelOrder) : [];
   const panelOrderKey = panelOrder.join('|');
   const customPanelOrder = panelOrder.some((id, i) => id !== CAD_PANEL_IDS[i]);
   const [dragPanel, setDragPanel] = useState<number | null>(null);
@@ -773,7 +780,7 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
     [{ label: 'Run', icon: Play, title: a.staleCount ? `Run calculations (F5) — ${a.staleCount} out of date` : 'Run calculations (F5) — up to date', onClick: a.onRun, stale: a.staleCount > 0 }],
     [
       { label: 'SLD', icon: Network, title: 'Single line diagram', onClick: go('design'), active: a.view === 'design', page: true },
-      view('drawings', 'Sheets', Files, 'The submission sheets of this design (Design CAD → Sheet set): SLDs, risers and earthing, with title blocks, clouds and notes'),
+      view('drawings', 'Sheets', Files, 'The SLD, riser and earthing sheets of this design, opened here on this tab: title blocks, clouds and notes; plan sheets are in Design CAD → Sheets'),
       { label: 'Select', icon: MousePointer2, title: 'Select tool — click boards and loads to select them (V)', onClick: () => { a.onView('design'); a.onTool('select'); }, active: a.view === 'design' && a.tool === 'select' },
       { label: 'Pan', icon: Hand, title: 'Pan tool — drag to move around the diagram without selecting (H)', onClick: () => { a.onView('design'); a.onTool('pan'); }, active: a.view === 'design' && a.tool === 'pan' }
     ],
@@ -990,7 +997,7 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
         { label: 'Boards', icon: AddBoardIcon, title: `Add a board fed from ${a.boardId || 'an existing board'} — the arrow beside it for an SMDB, MCC or EMDB with its usual rating, or Build hierarchy to create many at once`, onClick: () => a.onAddBoard(), page: true, menu: boardMenu },
         view('panels', 'Build hierarchy', ListTree, 'Panels: create by count, edit levels and connections in one list, rename by level; typical floors, repeat group, templates'),
         view('design', 'SLD', Network, 'Single line diagram — main boards and risers at this stage'),
-        view('drawings', 'Sheets', Files, 'The submission sheets of this design (Design CAD → Sheet set): SLDs, risers and earthing, with title blocks, clouds and notes'),
+        view('drawings', 'Sheets', Files, 'The SLD, riser and earthing sheets of this design, opened here on this tab: title blocks, clouds and notes; plan sheets are in Design CAD → Sheets'),
         view('busbar', 'Busbar riser', AlignVerticalSpaceAround, 'Busbar trunking risers for high-rise buildings: rating (Cu / Al), area, voltage drop per floor, size and weight')
       ],
       [
@@ -1183,7 +1190,7 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
       // The sheet set, layouts and viewports; the open sheet's page setup and export.
       [
         { label: 'All sheets', icon: Files, title: 'Every submission sheet: the register with filters, bulk changes, thumbnails and export (PDF, DXF, Excel)', onClick: () => a.sheets?.onTab('sheets'), active: SHEET_VIEWS.includes(a.view) && !a.sheets?.open && a.sheets?.tab === 'sheets', page: true },
-        sm({ label: 'Layout', icon: LayoutGrid, title: 'How sheets are made and what they show: panels per sheet, values printed, legend', onClick: () => a.sheets?.onTab('layout'), active: SHEET_VIEWS.includes(a.view) && !a.sheets?.open && a.sheets?.tab === 'layout', page: true }),
+        sm({ label: 'SLD layout', icon: LayoutGrid, title: 'How sheets are made and what they show: panels per sheet, values printed, legend', onClick: () => a.sheets?.onTab('layout'), active: SHEET_VIEWS.includes(a.view) && !a.sheets?.open && a.sheets?.tab === 'layout', page: true }),
         sm({ label: 'Title block', icon: PanelBottom, title: 'Title block and drawing numbering of the set', onClick: () => a.sheets?.onTab('titleblock'), active: SHEET_VIEWS.includes(a.view) && !a.sheets?.open && a.sheets?.tab === 'titleblock', page: true }),
         sm({ label: 'Issues', icon: Stamp, title: 'Issue sheets: revisions and transmittals', onClick: () => a.sheets?.onTab('issues'), active: SHEET_VIEWS.includes(a.view) && !a.sheets?.open && a.sheets?.tab === 'issues', page: true })
       ],
@@ -1292,6 +1299,11 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
         cadTool('wipeout', 'Mask', BoxSelect, 'Mask (MASK, WIPEOUT): two corners, or P and its points; the paper colour over what is under it, to keep tags readable over trays and the underlay. TEXTTOFRONT brings texts back over it', 'MASK'),
         cadTool('revcloud', 'Revision cloud', Cloud, 'Revision cloud (REVCLOUD): two corners, or P and the points round the change; arcs 15 mm long on paper, or type a length'),
         sm(cadTool('north', 'North arrow', Navigation, 'North arrow (NORTH): click where it goes'))
+      ],
+      // Canvas (SLD and Schematic tabs, sheets page only): back to the diagram, or the sheets on show.
+      [
+        { label: 'SLD', icon: Network, title: 'Single line diagram', onClick: go('design'), page: true },
+        { label: 'Sheets', icon: Files, title: 'The sheets of this design, here on this tab', onClick: go('drawings'), active: true, page: true }
       ]
     ],
     reports: [
@@ -1390,7 +1402,7 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
       ...(sc ? [[{ label: 'Turn into full project', icon: Network, title: 'Show the hidden tabs, fields and strip items again; everything drawn stays. A preview says what stays, what comes back and what is left to do', onClick: () => a.onTurnIntoFull?.(), disabled: !a.onTurnIntoFull }]] : [])]
   };
   const tabs = sc ? TABS.filter((t) => (vdStudy ? VD_TABS : SC_TABS).includes(t.id)).map((t) => (t.id === 'reports' ? { ...t, label: vdStudy ? 'Voltage drop' : msStudy ? 'Motor starting' : 'Short circuit', icon: vdStudy ? TrendingDown : msStudy ? Gauge : Zap } : t)) : TABS;
-  const onStage = isStageTab(tab);
+  const onStage = isStageTab(tabProp);
   const now = <span className="stage-now" title={`The project is at ${STAGE_INFO[a.stage].label}`}>Now</span>;
   /** Arrow keys move between the tabs of a row; Home / End to the first / last. */
   const tabKeys = (e: KeyEvent<HTMLButtonElement>, i: number, count: number, pick: (k: number) => void) => {
@@ -1402,7 +1414,7 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
     (e.currentTarget.closest('[role="tablist"]')?.querySelectorAll('[role="tab"]')[to] as HTMLElement | undefined)?.focus();
   };
   /** Stages shows the stage the project is at, or stays on the stage already showing. */
-  const tabOf = (id: typeof TABS[number]['id']): RibbonTab => (id !== 'stages' ? id : onStage ? tab : tabForStage(a.stage));
+  const tabOf = (id: typeof TABS[number]['id']): RibbonTab => (id !== 'stages' ? id : onStage ? tabProp : tabForStage(a.stage));
   /** A Design CAD sub-tab chosen: on the sheets pages one with sheet tools stays there; the others show the drawing. */
   const pickSub = (t: CadTab) => { setCadSub(t.id); if (!(onSheets && t.sheet?.length) && a.view !== 'cad' && !only) a.onView('cad'); };
   /** The tooltip of the tool `el` (its name and command in data-tip-head, what it does in data-tip-text). */
@@ -1704,7 +1716,7 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
     <div className={`ribbon${collapsed ? ' collapsed' : ''}${cadNamed ? ' cad-named' : ''}${smallNamed ? ' small-named' : ''}`} ref={rootRef} data-doc-id="main-ribbon">
       {!only && <div className="ribbon-tabs" role="tablist" aria-label="Ribbon">
         {tabs.map(({ id, label, icon: I, sep }, ti) => {
-          const on = id === 'stages' ? onStage : tab === id;
+          const on = id === 'stages' ? onStage : tabProp === id;
           return (
             <Fragment key={id}>
               {sep && <span className="tab-sep" aria-hidden="true" />}
@@ -1731,7 +1743,7 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
           <button type="button" role="tab" aria-selected="true" tabIndex={-1} className="on hatch-strip-tab" title="The Hatch strip is shown while Hatch or Edit hatch runs; Done leaves it">Hatch</button>
         </div>
       )}
-      {tab === 'cad' && !hatching && !cadOut && (!collapsed || peek) && (
+      {tab === 'cad' && !sheetsHere && !hatching && !cadOut && (!collapsed || peek) && (
         <div className="ribbon-subtabs">
           <div className="ribbon-file" ref={fileRef}>
             <button type="button" className={fileOpen ? 'on' : ''} aria-haspopup="menu" aria-expanded={fileOpen} title="Open, save and close drawings; the level and units of the drawing"
@@ -1755,7 +1767,7 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
       {onStage && (!collapsed || peek) && (
         <div className="ribbon-subtabs" role="tablist" aria-label="Stages">
           {STAGE_TABS.map(({ id, label, stages }, si) => (
-            <button key={id} id={`ribbon-tab-${id}`} role="tab" aria-selected={tab === id} aria-controls="ribbon-tools" tabIndex={tab === id ? 0 : -1} className={tab === id ? 'on' : ''}
+            <button key={id} id={`ribbon-tab-${id}`} role="tab" aria-selected={tabProp === id} aria-controls="ribbon-tools" tabIndex={tabProp === id ? 0 : -1} className={tabProp === id ? 'on' : ''}
               onClick={() => onTab(id)} onKeyDown={(e) => tabKeys(e, si, STAGE_TABS.length, (k) => onTab(STAGE_TABS[k].id))}>
               {label}
               {stages.includes(a.stage) && now}
@@ -1768,12 +1780,13 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
         // A tool was used: put the dropped-down tools away (not for buttons that open a menu of their own).
         const b = (e.target as HTMLElement).closest('button');
         if (collapsed && b && !b.hasAttribute('aria-haspopup') && !b.hasAttribute('aria-expanded')) setPeek(false);
-      }} role="toolbar" aria-label={`${[...tabs, ...STAGE_TABS].find((t) => t.id === tab)?.label} tools`}>
-        {groups[tab].map((group, gi) => {
+      }} role="toolbar" aria-label={`${[...tabs, ...STAGE_TABS].find((t) => t.id === tabProp)?.label} tools`}>
+        {(sheetsHere ? shown : groups[tab].map((_, i) => i)).map((gi) => {
+          const group = groups[tab][gi];
           if (tab === 'cad' && !shown.includes(gi)) return null;
           if (sc && !group.length) return null;
           const extras = tab === 'sld' ? [...(vd || ms ? ['Study layers', 'Study'] : []), ...(sc ? ['Project'] : [])] : [];
-          const caption = sc && tab === 'reports' ? 'Study' : tab === 'sld' && gi >= CAPTIONS.sld.length ? extras[gi - CAPTIONS.sld.length] : CAPTIONS[tab]?.[gi];
+          const caption = sc && tab === 'reports' ? 'Study' : tab === 'sld' && gi >= CAPTIONS.sld.length ? extras[gi - CAPTIONS.sld.length] : gi === G.canvas && tab === 'cad' ? 'Canvas' : CAPTIONS[tab]?.[gi];
           const order = tab === 'cad' ? { order: shown.indexOf(gi) + 1 } : undefined;
           const canReorder = tab === 'cad' && shown.length > 1 && !!a.cad?.onPanelOrder;
           const shownAt = shown.indexOf(gi);

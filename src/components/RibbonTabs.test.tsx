@@ -136,8 +136,6 @@ describe('which tab a tool leaves you on', () => {
       'home: cad → cad',
       'reports: drawings → cad',
       'reports: load-schedule → schedule',
-      'schematic: drawings → cad',
-      'sld: drawings → cad',
       'sld: load-schedule → schedule'
     ]);
   });

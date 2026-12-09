@@ -24,6 +24,12 @@ export const RELEASES: Release[] = [
     ]
   },
   {
+    version: '2.448', date: '2026-12-09',
+    items: [
+      { title: 'Sheets on the SLD tab', text: 'SLD, riser and earthing sheets open and print without leaving the SLD tab; plan sheets stay in Design CAD → Sheets.' }
+    ]
+  },
+  {
     version: '2.447', date: '2026-12-09',
     items: [
       { title: 'Board sheets: fewer settings', text: 'Board sheets no longer show Cable text and Values printed, which do not change them.' }

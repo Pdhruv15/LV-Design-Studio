@@ -1,6 +1,6 @@
 # UI UX proposal: Sheets by workspace (2026-12-09)
 
-**Status:** proposed, awaiting approval. Nothing is built.
+**Status:** Approved 2026-12-09 as recommended (A, B, C); built in v2.448.
 
 Mockup: [sheets-by-workspace-mockup.html](../../mockups/sheets-by-workspace-mockup.html) (PNG: [sheets-by-workspace-mockup.png](../../mockups/sheets-by-workspace-mockup.png)).
 

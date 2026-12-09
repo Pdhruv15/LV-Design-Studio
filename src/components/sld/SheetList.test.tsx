@@ -64,3 +64,45 @@ describe('+ New sheet → Plans', () => {
     expect(onStatus).toHaveBeenCalledWith('Nothing placed for the containment layout yet (Design CAD → Cables and boards)');
   });
 });
+
+describe('SheetList scope', () => {
+  const sh = (id: string, number: string, title: string, kind: 'system' | 'earthing' | 'plan', extra = {}) => ({ id, number, title, kind, boards: [] as string[], size: 'auto' as const, ...extra });
+  const mixed: Project = { ...villa, drawingSet: { prefix: 'E-SLD-', register: true, sheets: [sh('s1', 'E-SLD-001', 'SLD — MDB-1', 'system'), sh('e1', 'E-ERT-001', 'Earthing schematic', 'earthing'), sh('p1', 'E-LTG-001', 'Lighting layout — GF', 'plan', { plan: 'lighting' })] } };
+  const noPlans: Project = { ...mixed, drawingSet: { ...mixed.drawingSet!, sheets: mixed.drawingSet!.sheets.slice(0, 2) } };
+  const render = (project: Project, scope: 'schematic' | 'all', onOpenCad = vi.fn()) => {
+    act(() => root.render(<SheetList project={project} active={null} selectedBoardId={null} scope={scope} onOpenCad={onOpenCad} onActive={onActive} onChange={onChange} onStatus={onStatus} />));
+    return onOpenCad;
+  };
+  const text = () => document.body.textContent ?? '';
+
+  it('schematic scope hides the plan sheets and the Plans group, and counts the rest', () => {
+    render(mixed, 'schematic');
+    expect(text()).toContain('2 schematic sheets');
+    expect(text()).toContain('E-SLD-001');
+    expect(text()).toContain('E-ERT-001');
+    expect(text()).not.toContain('E-LTG-001');
+    expect(document.querySelector('section[aria-label="Plans"]')).toBeNull();
+  });
+
+  it('shows the plan-sheets line at the foot, its link opens Design CAD; none without plan sheets', () => {
+    const onOpenCad = render(mixed, 'schematic');
+    expect(text()).toContain('1 plan sheet —');
+    act(() => button('open in Design CAD → Sheets')!.click());
+    expect(onOpenCad).toHaveBeenCalledTimes(1);
+    render(noPlans, 'schematic');
+    expect(text()).not.toContain('plan sheet');
+  });
+
+  it('the + New sheet menu has no Plans in schematic scope, and all four headings in all scope', () => {
+    render(mixed, 'schematic');
+    act(() => button('+ New sheet')!.click());
+    const heads = () => [...document.querySelectorAll('.st-menu-h')].map((e) => e.textContent);
+    expect(heads()).not.toContain('Plans');
+    expect(document.body.textContent).not.toContain('Lighting layouts');
+    render(mixed, 'all');
+    expect(text()).toContain('3 in the set');
+    expect(heads()).toContain('Plans');
+    expect(text()).toContain('E-LTG-001');
+    expect(text()).not.toContain('plan sheet —');
+  });
+});
