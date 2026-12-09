@@ -149,6 +149,26 @@ describe('one voltage level: the adapter matches today\'s board-by-board study t
     expect(faultPointResult(p, { id: 'A', feederId: f.id, distanceM: 0 }).ikKa).toBeCloseTo(faultPointResult(p, { id: 'B', boardId: f.boardId }).ikKa, 6);
     expect(faultPointResult(p, { id: 'A', feederId: f.id, distanceM: f.lengthM }).ikKa).toBeCloseTo(faultPointResult(p, { id: 'B', boardId: f.feedsBoardId! }).ikKa, 6);
   });
+  it('a cable fault is fed by the near board and by what lies beyond the cable, and the shares add up to Ik″', () => {
+    const base = sampleProject.boards.find((b) => !b.upstreamId)!;
+    const cables = sampleProject.feeders.filter((f) => f.cores >= 3 && (f.feedsBoardId || f.loadType === 'motor'));
+    for (const p of [
+      { ...sampleProject, purpose: 'shortCircuit' as const, motorContribution: true },
+      { ...sampleProject, purpose: 'shortCircuit' as const, motorContribution: true, boards: sampleProject.boards.map((b) => (b.id === base.id ? { ...b, standby: { kva: 800, parallel: true } } : b)) }
+    ]) {
+      for (const f of cables) for (const t of [0, 0.5, 1]) {
+        const r = faultPointResult(p, { id: 'A', feederId: f.id, distanceM: f.lengthM * t }), sum = r.fedBy!.reduce((s, b) => s + b.ka, 0);
+        expect(Math.abs(sum / r.ikKa - 1), `${f.id} at ${t}`).toBeLessThan(0.02);
+        expect(r.fedBy!.filter((b) => b.label === `from ${f.feedsBoardId}`).length, f.id).toBeLessThanOrEqual(1);
+      }
+    }
+    const p = { ...sampleProject, purpose: 'shortCircuit' as const, motorContribution: true };
+    const f = p.feeders.find((x) => x.id === 'INC-MCC')!;
+    const at = (t: number) => faultPointResult(p, { id: 'A', feederId: f.id, distanceM: f.lengthM * t }).fedBy!;
+    const far = (t: number) => at(t).find((b) => b.label === `from ${f.feedsBoardId}`)!.ka;
+    expect(far(1)).toBeGreaterThan(far(0.5));
+    expect(far(0.5)).toBeGreaterThan(far(0));
+  });
   it('a main board on a given supply level', () => {
     const b = sampleProject.boards.find((x) => !x.upstreamId)!;
     const p = single({ ...sampleProject, boards: sampleProject.boards.map((x) => (x.id === b.id ? { id: b.id, name: b.name, supply: { faultKa: 25, xr: 6 } } : x)) });
