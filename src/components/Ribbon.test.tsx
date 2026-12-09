@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import Ribbon, { CAPTIONS, normaliseCadPanelOrder, orderedCadGroups, placeCadPanel, tipOf, type RibbonActions, type RibbonTab } from './Ribbon';
+import Ribbon, { CAPTIONS, normaliseCadPanelOrder, orderedCadGroups, placeCadPanel, tabForView, tipOf, viewForTab, type RibbonActions, type RibbonTab } from './Ribbon';
 
 const noop = () => {};
 const actions = (over: Partial<RibbonActions> = {}): RibbonActions => ({
@@ -186,12 +186,35 @@ describe('Ribbon', () => {
     expect(html).toMatch(/title="More layers tools: Layer roles, New layer, Layers panel"/);
   });
 
+  it('sheets on the SLD and Schematic tabs keep the tab: Canvas and the sheet tools, no Design CAD sub-tabs or File menu', () => {
+    const sheets = { tab: 'sheets', open: false, onTab: noop } as RibbonActions['sheets'];
+    for (const tab of ['sld', 'schematic'] as const) {
+      const html = render(tab, { view: 'drawings', cad: cad(), sheets });
+      expect(groupsOf(html), tab).toEqual(['Canvas', 'Sheet set', 'Markup', 'On panels', 'Sheet', 'Publish']);
+      expect(html).toMatch(new RegExp(`id="ribbon-tab-${tab}"[^>]*aria-selected="true"`));
+      expect(html).not.toContain('id="ribbon-cad-elec"');
+      expect(html).not.toContain('Show labels');
+      for (const label of ['SLD', 'Sheets', 'All sheets', 'SLD layout']) expect(html, label).toContain(`aria-label="${label}"`);
+    }
+    // The SLD page itself keeps the SLD tab's own tools.
+    expect(groupsOf(render('sld', { view: 'design', cad: cad(), sheets }))).toContain('Boards');
+  });
+
+  it('tabForView keeps the tab the sheets are opened from; Design CAD keeps the whole set', () => {
+    expect(tabForView('drawings', 'sld')).toBe('sld');
+    expect(tabForView('drawing-register', 'schematic')).toBe('schematic');
+    expect(tabForView('drawings', 'cad')).toBe('cad');
+    expect(tabForView('drawings', 'reports')).toBe('cad'); // from Documents: the whole set
+    expect(viewForTab('cad', 'drawings')).toBe('drawings');
+    expect(viewForTab('sld', 'cable-schedule')).toBe('design');
+  });
+
   it('on the sheets pages shows every sheet tool on the sheets\' sub-tab; with labels, Annotate has the markup', () => {
     const sheets = { tab: 'layout', open: false, onTab: noop } as RibbonActions['sheets'];
     const html = render('cad', { view: 'drawings', cad: cad(), sheets });
     expect(html).toMatch(/id="ribbon-cad-elec"[^>]*aria-selected="true"/);
     expect(groupsOf(html)).toEqual(['Markup', 'On panels', 'Sheet', 'Sheet set']);
-    for (const label of ['All sheets', 'Layout', 'Title block', 'Issues']) expect(html, label).toContain(`aria-label="${label}"`);
+    for (const label of ['All sheets', 'SLD layout', 'Title block', 'Issues']) expect(html, label).toContain(`aria-label="${label}"`);
     // With labels LVCAD has no sheet tools, so a sheets page opens on Sheets (the markup is on Annotate, RibbonDraw.test).
     const all = render('cad', { view: 'drawings', cad: cad({ labels: true }), sheets });
     expect(all).toMatch(/id="ribbon-cad-sheets"[^>]*aria-selected="true"/);
@@ -199,7 +222,7 @@ describe('Ribbon', () => {
   });
 
   it('opens the sheets from the SLD tabs', () => {
-    for (const tab of ['schematic', 'sld'] as const) expect(render(tab), tab).toContain('(Design CAD → Sheet set)');
+    for (const tab of ['schematic', 'sld'] as const) expect(render(tab), tab).toContain('opened here on this tab');
   });
 
   it('gives an icon-only tool a tooltip: its name and command in bold, then what it does', () => {
