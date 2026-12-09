@@ -489,6 +489,8 @@ export interface Board {
   sourceKva?: number; // only set on the main board (transformer rating)
   sourceImpedancePct?: number; // transformer impedance %, only on main board
   sourceXr?: number; // transformer X/R ratio, only on main board (default 5)
+  /** The Source's voltage-rise limit (D9), %: the most a PV, battery or wind circuit at full export may raise the voltage (Voltage drop tab). Read on a first board only; a free figure, no default (absent = no limit set). */
+  riseLimitPct?: number;
   sourcePkKw?: number; // rated load loss Pk of the transformer at 75 °C, kW: gives R (R20 for maximum faults, R75 for minimum); absent = from the X/R
   vectorGroup?: string; // transformer vector group, e.g. "Dyn11" (default)
   sourcePrimaryKv?: number; // transformer primary voltage, kV; absent = the grid source's voltage, else 11
@@ -841,6 +843,8 @@ export interface Project {
   invertersOff?: string[];
   /** A quick study (short circuit, voltage drop or motor starting): the board, source and feeder forms and the to-do list leave out ratings and devices, and only the study's pages show. Absent: a full project. */
   purpose?: 'shortCircuit' | 'voltageDrop' | 'motorStarting';
+  /** Light load of the PV rise case on the Voltage drop tab, % of full load (absent = 10; 0 = no load). */
+  vdRiseLightLoadPct?: number;
   /** Motor starting: the largest dip at a motor's terminals while it starts, % (absent: 15). */
   motorStartTerminalLimitPct?: number;
   /** Motor starting: the largest dip at a busbar, what the other loads see while a motor starts, % (absent: 10). */

@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.445', date: '2026-12-09',
+    items: [
+      { title: 'PV rise case on the Voltage drop tab', text: 'When a PV, battery or wind circuit is drawn, a small table under the Voltage drop table gives two cases: the drop with full load and the generation off, and the rise with light load (10 % of full by default, editable there) and every generation circuit at full output. Rise shows as +x.xx, drop as −x.xx, to each busbar and at the generation circuit. The generation circuit carries a small rise case note on the drawing.' },
+      { title: 'Voltage rise limit on the Source', text: 'A free figure on the first board\'s Source (Voltage rise limit, %), also typed from the table. With none set the table says no limit set and shows no tick or cross.' }
+    ]
+  },
+  {
     version: '2.444', date: '2026-12-09',
     items: [
       { title: 'Short circuit tab: only what a fault study needs', text: 'The Short circuit tab of the SLD now leaves out the earth pits, the TCL, MDL and location lines of the board box, the demand of the loads (motors and generation keep their kW), the current, voltage, ΔV, PF and loading figures whatever layers are on, the earth loop figures, the status dots, and the legend entries for breakers, isolators, meters and instruments it does not draw. Ik″, Isc, the fault marks and the cable labels stay. Nothing is taken out of the project: the System diagram tab draws all of it as before.' }

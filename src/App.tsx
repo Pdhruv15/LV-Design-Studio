@@ -113,6 +113,9 @@ import { buildQuickStudy, type QuickStudySpec } from './model/quickStudy';
 import { isMotorStarting, isShortCircuit, isStudyProject, isVoltageDrop, motorStartingDrawing, shortCircuitDrawing, voltageDropDrawing, SC_FALLBACK_VIEW, studyTabs, studyViewOk } from './model/shortCircuitMode';
 import { suggestCableSizes, voltageDropFigures, vdTableRows } from './calc/voltageDrop';
 import { VoltageDropTable } from './components/VoltageDropTable';
+import { PvRiseCases } from './components/PvRiseCases';
+import { riseLimitBoardId } from './calc/voltageRise';
+import { setRiseLimit } from './model/supplyEdit';
 import { motorStartFigures, START_ON_LABEL, suggestStarters, type StartOn } from './calc/motorStarting';
 import { isMotor } from './calc/motor';
 import { MotorStartingTable } from './components/MotorStartingTable';
@@ -2174,8 +2177,13 @@ export default function App() {
                     {resTabEff === 'faults' ? (
                       <FaultPointsTable project={project} selectedId={faultSel} onSelect={setFaultSel} onChange={setProject} />
                     ) : resTabEff === 'voltage' ? (
-                      vdFig && <VoltageDropTable project={sldDrawn} figures={vdFig} selectedFeederId={panel === 'feeder' ? selected : null} selectedBoardId={panel === 'board' ? board.id : null}
-                        onSelectFeeder={(id) => { selectFeeder(id); setSldFocus({ kind: 'feeder', id, n: Date.now() }); }} />
+                      vdFig && <>
+                        <VoltageDropTable project={sldDrawn} figures={vdFig} selectedFeederId={panel === 'feeder' ? selected : null} selectedBoardId={panel === 'board' ? board.id : null}
+                          onSelectFeeder={(id) => { selectFeeder(id); setSldFocus({ kind: 'feeder', id, n: Date.now() }); }} />
+                        <PvRiseCases project={sldDrawn}
+                          onLightLoad={(pct) => setProject((p) => { const { vdRiseLightLoadPct: _l, ...rest } = p; return pct === undefined ? rest : { ...rest, vdRiseLightLoadPct: pct }; })}
+                          onRiseLimit={(pct) => { const id = riseLimitBoardId(sldDrawn); if (id) setProject((p) => ({ ...p, boards: p.boards.map((b) => (b.id === id ? setRiseLimit(b, pct) : b)) })); }} />
+                      </>
                     ) : resTabEff === 'motors' ? (
                       msFig && <MotorStartingTable figures={msFig} selectedFeederId={panel === 'feeder' ? selected : null}
                         onSelectFeeder={(id) => { selectFeeder(id); setSldFocus({ kind: 'feeder', id, n: Date.now() }); }} />
