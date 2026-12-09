@@ -41,6 +41,21 @@ function choose(el: HTMLSelectElement, value: string) {
 const T = 'Transformer', S = 'LV source (utility, supplier, own generation)', B = 'A board outside this project', U = 'Not set yet';
 
 describe('SupplyFields', () => {
+  it('the voltage rise limit is typed on a transformer first board and a source, saved, and cleared again', () => {
+    show(first({ sourceKva: 800, sourceImpedancePct: 5 }));
+    expect(input('Voltage rise limit (%)').value).toBe('');
+    type(input('Voltage rise limit (%)'), '3');
+    expect(last!.riseLimitPct).toBe(3);
+    expect(last!.supply).toBeUndefined();
+    type(input('Voltage rise limit (%)'), '');
+    expect(last!.riseLimitPct).toBeUndefined();
+    expect(last!.supply).toBeUndefined();
+    show(first({ supply: {} }));
+    type(input('Voltage rise limit (%)'), '2.5');
+    expect(last!.riseLimitPct).toBe(2.5);
+    expect(last!.supply).toEqual({});
+  });
+
   it('shows the radio of each mode as checked', () => {
     const cases: [Board, string][] = [[first({ sourceKva: 800 }), T], [first({ supply: {} }), S], [first({ supply: { fedBy: 'board' } }), B], [first(), U]];
     for (const [b, label] of cases) {

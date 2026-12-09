@@ -2070,6 +2070,7 @@ export default function SystemDiagram({
                   {feederTags(f.id).map((t, i) => (
                     <text key={t.text} x={n.x} y={y + 177 + demX + ex + (panelPlace ? 13 : 0) + i * 13} textAnchor="middle" className={`res ${t.cls}`}>{t.text}</text>
                   ))}
+                  {!panel && vdView && f.generation && <text className="m" x={n.x} y={y + 177 + demX + ex + feederTags(f.id).length * 13} textAnchor="middle" data-fit-width={cadSlot - 6}>{f.genKind === 'wind' ? 'turbine' : 'inverter'} · rise case</text>}
                   {!panel && msMotorLines(f).map((t, i) => <text key={t.text} x={n.x} y={y + 177 + ex + (feederTags(f.id).length + i) * 13} textAnchor="middle" className={`res ${t.cls}`}>{t.text}</text>)}
                   {screenMarks && f.lengthToCheck && lenMark(n.x, y + 177 + demX + ex + (panelPlace ? 13 : 0) + feederTags(f.id).length * 13, true)}
                   {panel && msView && (() => {

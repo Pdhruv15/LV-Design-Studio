@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.441', date: '2026-12-08',
+    items: [
+      { title: 'PV rise case on the Voltage drop tab', text: 'When a PV, battery or wind circuit is drawn, a small table under the Voltage drop table gives two cases: the drop with full load and the generation off, and the rise with light load (10 % of full by default, editable there) and every generation circuit at full output. Rise shows as +x.xx, drop as −x.xx, to each busbar and at the generation circuit. The generation circuit carries a small rise case note on the drawing.' },
+      { title: 'Voltage rise limit on the Source', text: 'A free figure on the first board\'s Source (Voltage rise limit, %), also typed from the table. With none set the table says no limit set and shows no tick or cross.' }
+    ]
+  },
+  {
     version: '2.440', date: '2026-12-08',
     items: [
       { title: 'Motor starting tab on the SLD', text: 'A seventh SLD tab (⌘8) draws the sources, transformers, generators, busbars, the cables to the motors, the motors with their starters and the other load, with no switchgear. It shows the start current of each motor and the voltage dip when it starts: at its terminals (can it start) and at the busbars (what the other loads see). The dip is worked from the impedances of the source and transformer, or of the generator on its transient reactance X′d, the cables, and the motor at standstill at its start power factor. Each motor starts alone with the others running; Start on switches between the grid and the generator alone when a generator is drawn. A Motor starting table under the diagram lists each motor on each source, worst first, and the inspector of a motor sets its starter, its start current (× Ir) and its start power factor. Limits: 15 % at the terminals and 10 % at the busbar, both in Project settings.' },

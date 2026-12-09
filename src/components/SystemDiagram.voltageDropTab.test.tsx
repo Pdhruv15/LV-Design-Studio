@@ -76,6 +76,14 @@ describe('Voltage drop tab drawing', () => {
     expect(noWorst.text).toMatch(/ΔU /);
   });
 
+  it('a PV, battery or wind circuit carries the small "rise case" note under its name, on this tab only', () => {
+    expect(p.feeders.some((f) => f.generation)).toBe(true);
+    expect(tab(p).text).toContain('inverter · rise case');
+    const wind = tab({ ...p, feeders: p.feeders.map((f) => (f.generation ? { ...f, genKind: 'wind' as const } : f)) });
+    expect(wind.text).toContain('turbine · rise case');
+    expect(tab({ ...p, feeders: p.feeders.filter((f) => !f.generation) }).text).not.toContain('rise case');
+  });
+
   it('the data of the project is not changed by drawing it', () => {
     const copy = structuredClone(p);
     tab(p);
