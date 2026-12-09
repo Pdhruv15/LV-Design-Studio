@@ -5,7 +5,7 @@ import { DEFAULT_TRANSFORMER_XR, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XD_TRA
 import { supplyAllowedA } from '../calc/summary';
 import { fmtFixed } from '../util/format';
 import { supplyNameSuggestion } from '../model/designReference';
-import { FED_FROM, fedFromOfBoard, hasSupplyValues, losesValues, setFedFrom, setIncomerValue, setSupplyValue, type FedFrom } from '../model/supplyEdit';
+import { FED_FROM, fedFromOfBoard, hasSupplyValues, losesValues, setFedFrom, setIncomerValue, setRiseLimit, setSupplyValue, type FedFrom } from '../model/supplyEdit';
 import { METER_TYPES, SOURCE_KINDS, SWITCH_DEVICES, type Board, type MeterType, type Project, type SourceKind, type SupplyIncomer, type SwitchDevice } from '../types';
 import BoardFields from './BoardFields';
 
@@ -49,6 +49,11 @@ export default function SupplyFields({ project, board, onChange, shortCircuit }:
       <input type="number" aria-label={label} step={step} min="0" placeholder={placeholder} value={s[key] ?? ''} onChange={(e) => onChange(setSupplyValue(board, key, numOrU(e.target.value)))} />
     </label>
   );
+  const riseLimit = (
+    <label title="Voltage rise allowed when PV, a battery or wind exports at full output (Voltage drop tab). Blank = no limit set">Voltage rise limit (%)
+      <input type="number" aria-label="Voltage rise limit (%)" step="0.5" min="0" placeholder="no limit set" value={board.riseLimitPct ?? ''} onChange={(e) => onChange(setRiseLimit(board, numOrU(e.target.value)))} />
+    </label>
+  );
   const text = (label: string, key: 'fedFrom' | 'ref', placeholder: string, list?: string) => (
     <label>{label}
       <input aria-label={label} list={list} placeholder={placeholder} value={s[key] ?? ''} onChange={(e) => onChange(setSupplyValue(board, key, e.target.value || undefined))} />
@@ -76,6 +81,7 @@ export default function SupplyFields({ project, board, onChange, shortCircuit }:
         {num('X/R', 'xr', 0.5, level.basis === 'calculated' ? (level.z.x === 0 ? 'not used' : String(GENERATOR_XR)) : String(DEFAULT_TRANSFORMER_XR))}
         {num('Minimum Ik (kA)', 'faultKaMin', 0.1, 'not given')}
         {!shortCircuit && <>{num('Drop already used (%)', 'vdUsedPct', 0.1, '0')}
+        {riseLimit}
         {num('Earth loop Ze (Ω)', 'zeOhm', 0.01, 'estimated from Ik')}
         {num('Allowed load (A)', 'allowedA', 1, allowedFromRating !== undefined ? `${fmtFixed(allowedFromRating, 1)} from the rating` : 'not given')}
         <h4 className="kv-head">Upstream device</h4>
@@ -146,6 +152,7 @@ export default function SupplyFields({ project, board, onChange, shortCircuit }:
           <div className="form-kv"><h4 className="kv-head">Transformer</h4></div>
           {!board.sourceKva && <p className="m warn">No transformer rating yet — enter it below.</p>}
           <BoardFields board={board} onChange={(nb) => { if (!nb.sourceKva) setHeld(nb.id); onChange(nb); }} section="source" sourceKv={gridSourceOf(project, board)?.kv} />
+          {!shortCircuit && board.sourceKva ? <div className="form-kv">{riseLimit}</div> : null}
         </>
       )}
       {mode === 'source' && (

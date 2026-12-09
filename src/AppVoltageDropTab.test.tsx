@@ -71,7 +71,7 @@ describe('voltage drop study: the Voltage drop tab', () => {
     // Folded at first: the Voltage drop tab under the drawing opens the table.
     expect(host.querySelector('.res-drawer table')).toBeNull();
     await act(async () => [...host.querySelectorAll<HTMLButtonElement>('.rd-tabs button')].find((b) => b.textContent === 'Voltage drop')!.click());
-    const rows = () => [...host.querySelectorAll<HTMLTableRowElement>('.res-drawer tbody tr')];
+    const rows = () => [...host.querySelectorAll<HTMLTableRowElement>('.res-drawer .tw:first-child tbody tr')];
     const fig = voltageDropFigures({ ...sampleProject, purpose: 'voltageDrop' });
     expect(rows().map((tr) => [...tr.cells].map((c) => c.textContent))).toEqual(vdTableRows(fig).map(vdRowCells));
     expect(rows().length).toBeGreaterThan(3);
@@ -81,6 +81,30 @@ describe('voltage drop study: the Voltage drop tab', () => {
     expect(rows()[1].className).toBe('sel');
     // Its settings, hidden pages and tabs are those of a study: no Load schedule page.
     expect(ribbon!.a.view).toBe('design');
+  });
+
+  it('the PV rise cases sit under the table: the light load and the rise limit are typed there, saved, and undone in one step each', async () => {
+    study.on = true;
+    await openSample();
+    await until('the ribbon tools', () => !!ribbon?.a.vd);
+    await act(async () => [...host.querySelectorAll<HTMLButtonElement>('.rd-tabs button')].find((b) => b.textContent === 'Voltage drop')!.click());
+    const input = (label: string) => host.querySelector<HTMLInputElement>(`.res-drawer input[aria-label="${label}"]`)!;
+    const type = async (label: string, v: string) => act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input(label), v); input(label).dispatchEvent(new Event('input', { bubbles: true })); });
+    expect(host.querySelector('.res-drawer [aria-label="PV rise cases"]')).not.toBeNull();
+    expect(input('Light load (% of full)').value).toBe('');
+    const rise = () => host.querySelector('.res-drawer [aria-label="PV rise cases"] tbody tr:nth-child(2)')!.textContent!;
+    expect(rise()).toContain('no limit set');
+    const before = rise();
+    await type('Light load (% of full)', '0');
+    await until('0 % light load', () => input('Light load (% of full)').value === '0');
+    await type('Rise limit (%)', '0.01');
+    await until('a limit', () => input('Rise limit (%)').value === '0.01');
+    expect(rise()).toContain('✕');
+    await act(async () => ribbon!.a.onUndo());
+    await until('the limit undone', () => input('Rise limit (%)').value === '');
+    await act(async () => ribbon!.a.onUndo());
+    await until('the light load undone', () => input('Light load (% of full)').value === '');
+    expect(rise()).toBe(before);
   });
 
   it('Suggest cable sizes is one undo step and marks the sizes; the ribbon button reports what was left', async () => {

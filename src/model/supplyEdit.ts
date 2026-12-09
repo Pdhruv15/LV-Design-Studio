@@ -57,6 +57,12 @@ export function setSupplyValue<K extends keyof Supply>(b: Board, key: K, value: 
   return { ...b, supply };
 }
 
+/** The rise limit of the Source (D9): set, or cleared when blank. Kept on the board, not in the supply block. */
+export function setRiseLimit(b: Board, pct: number | undefined): Board {
+  if (pct === undefined || Number.isNaN(pct)) { const { riseLimitPct: _r, ...rest } = b; return rest; }
+  return { ...b, riseLimitPct: pct };
+}
+
 /** The same inside the incoming cable. A half-typed cable stores 0 for the missing size or length (the
  * calculations ignore it until both are above 0); a cable with no size, no length and no other value is removed. */
 export function setIncomerValue<K extends keyof SupplyIncomer>(b: Board, key: K, value: SupplyIncomer[K] | undefined): Board {
