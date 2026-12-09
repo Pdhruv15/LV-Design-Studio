@@ -1300,6 +1300,7 @@ td.gx-sel,.ls td.gx-sel{background:color-mix(in srgb,var(--acc) 22%,transparent)
 .sl-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .st-add{position:relative}
 .st-menu-down{top:calc(100% + 4px);bottom:auto;left:0;right:auto}
+.st-menu-h{padding:var(--space-1) var(--space-2) 0;font-size:var(--fs-xs);font-weight:600;letter-spacing:.03em;color:var(--mut)}
 .st-cover{position:fixed;inset:0;z-index:40}
 .st-ctx{position:fixed;z-index:41;right:auto;top:auto}
 .st-sub{display:flex;flex-wrap:wrap;gap:2px;padding:4px 10px;font-size:12px}

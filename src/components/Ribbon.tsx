@@ -731,6 +731,7 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
   // layout's paper.
   const sh = a.sheets, ui = sh?.ui, act = () => ui!.actions.current;
   const onSheet = !!ui && (SHEET_VIEWS.includes(a.view) ? !!sh?.open : a.view === 'cad' && !!a.cad?.onPaper);
+  const onPlan = onSheet && (a.view === 'cad' || sh?.kind === 'plan'); // a Design CAD layout is a plan sheet
   const noSheet = SHEET_VIEWS.includes(a.view) || !a.cad?.inLayout ? 'Open a sheet first' : 'On the paper: PS returns to it from the model';
   // Output in Design CAD: a layout tab plots with its page setup; model space with a drawing open has its own forms.
   const onLayout = onSheet || (a.view === 'cad' && !!a.cad?.inLayout), inModel = a.view === 'cad' && !a.cad?.inLayout && !!a.cad?.hasDrawing;
@@ -1129,7 +1130,7 @@ export default function Ribbon({ tab, onTab, a, only }: { tab: RibbonTab; onTab:
         sm({ label: 'Zoom in', icon: ZoomIn, title: onSheet ? 'Zoom in' : noSheet, onClick: () => act().zoomIn(), disabled: !onSheet }),
         sm({ label: 'Zoom out', icon: ZoomOut, title: onSheet ? 'Zoom out' : noSheet, onClick: () => act().zoomOut(), disabled: !onSheet }),
         sm({ label: 'Legend', icon: BookImage, title: onSheet ? 'Symbol legend in the sheets\' legend column (and on SLD exports)' : noSheet, onClick: () => sh?.onLegend?.(), active: onSheet && !!sh?.legend?.on, disabled: !onSheet || !sh?.legend?.shown }),
-        sm({ label: 'Side by side', icon: Columns2, title: onSheet ? 'The design on the left with each sheet\'s panels outlined, this sheet on the right' : noSheet, onClick: () => ui?.setSide(!ui.side), active: onSheet && !!ui?.side, disabled: !onSheet })
+        sm({ label: 'Side by side', icon: Columns2, title: !onSheet ? noSheet : onPlan ? 'Only for SLD sheets' : 'The design on the left with each sheet\'s panels outlined, this sheet on the right', onClick: () => ui?.setSide(!ui.side), active: onSheet && !onPlan && !!ui?.side, disabled: !onSheet || onPlan })
       ],
       // Electrical & ELV: how the plan feeds the design (rooms, cables and trays, devices, wiring).
       [

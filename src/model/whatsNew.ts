@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.445', date: '2026-12-09',
+    items: [
+      { title: 'Plan sheets apart from the SLD', text: 'On a plan sheet Side by side is off (it showed the one-line diagram), the Cable text and Values printed settings are hidden where they change nothing (plan, riser, earthing and legend sheets), and the + New sheet menu now has SLD, Riser, Earthing and Plans headings.' }
+    ]
+  },
+  {
     version: '2.444', date: '2026-12-09',
     items: [
       { title: 'Short circuit tab: only what a fault study needs', text: 'The Short circuit tab of the SLD now leaves out the earth pits, the TCL, MDL and location lines of the board box, the demand of the loads (motors and generation keep their kW), the current, voltage, ΔV, PF and loading figures whatever layers are on, the earth loop figures, the status dots, and the legend entries for breakers, isolators, meters and instruments it does not draw. Ik″, Isc, the fault marks and the cable labels stay. Nothing is taken out of the project: the System diagram tab draws all of it as before.' }
