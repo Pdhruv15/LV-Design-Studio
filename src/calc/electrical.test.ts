@@ -1,24 +1,34 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buswayVdPct,
   cableImpedance,
   designCurrentA,
   evaluateFeeder,
   faultCurrentKA,
+  feederStartVdPct,
+  feederVdPctAt,
   generatorKg,
   generatorMinSource,
   impedanceToBoard,
   levelKaText,
   localSources,
+  resistanceFactor,
+  rOperatingOhmPerKm,
   sourceRatingHint,
   selectCable,
+  selectCableRuns,
   sourceAssumed,
   standbyMinSource,
   supplySourceLevel,
+  supplyVdUsedPct,
+  supplyVoltageDropPct,
   transformerImpedance,
   upstreamVoltageDropPct,
+  vdEvaluator,
   voltageDropPct,
   zMagnitude
 } from './electrical';
+import { ALUMINIUM_ALPHA, COPPER_ALPHA } from './cableFamily';
 import { suggestCable } from './voltageDrop';
 import { runCalculations } from './runs';
 import { sampleProject } from '../data/sampleProject';
@@ -466,4 +476,231 @@ describe('a source with its rating typed (first board on an LV supply, no fault 
     expect(res('FF-LTG').vdTotalPct).toBeCloseTo(2.57, 2);
     expect(earth('FF-LTG').zsOhm).toBeCloseTo(0.2991, 4);
   });
+});
+
+// Hand-calculated regression & edge-case tests for the VD engine in src/calc/electrical.ts:
+// vdPctFor (via voltageDropPct / feederVdPctAt / selectCable / selectCableRuns), rOperatingOhmPerKm,
+// resistanceFactor, vdEvaluator, upstream/supply drop helpers (lines 150-245), and VD budget checks (line 330).
+// Cable data cited from source:
+// - Copper multicore XLPE/SWA: REFERENCE_CABLE_TABLE in src/calc/cableTable.ts:62-79
+// - Aluminium multicore XLPE: AL_R20_OHM_PER_KM in src/calc/cableFamily.ts:50-52 (X from REFERENCE_CABLE_TABLE)
+// - Base voltage used by vdPctFor: 3-phase (cores >= 3) uses k = sqrt(3) against line-to-line U;
+//   1-phase (cores === 2) uses k = 2 against line-to-neutral U0 = U / sqrt(3).
+describe('voltage drop engine edge cases and hand-calculated regression', () => {
+  const U = 400; // U0 = 400 / sqrt(3) = 230.9401 V
+  const kw3 = (amps: number, pf: number, v = U) => (SQRT3 * v * amps * pf) / 1000;
+  const kw1 = (amps: number, pf: number, v = U) => ((v / SQRT3) * amps * pf) / 1000;
+
+  const mkProj = (feeders: Feeder[], boards: Project['boards'] = [{ id: 'MDB', name: 'Main', sourceKva: 1000, sourceImpedancePct: 5 }], over: Partial<Project> = {}): Project => ({
+    name: 'VD Electrical', voltageV: U, frequencyHz: 50, ambientC: 30, vdLimitPct: 4, updatedAt: '',
+    boards, feeders, ...over
+  });
+
+  it('rOperatingOhmPerKm, resistanceFactor and voltageDropPct: 20 °C / 70 °C / 90 °C / unset (1.2) for Cu and Al', () => {
+    // Copper 50 mm² (R20 = 0.387, cableTable.ts:71, alpha = 0.00393):
+    //   20 °C: factor 1.0000 -> R = 0.387 -> VD(100 A, 100 m, 400 V, PF 1) = 1.68 %
+    //   70 °C: factor 1.1965 -> R = 0.463 -> 2.01 %; unset: factor 1.2000 -> R = 0.464 -> 2.01 %
+    //   90 °C: factor 1.2751 -> R = 0.493 -> 2.14 %
+    // Aluminium 50 mm² (AL_R20 = 0.641, cableFamily.ts:51, alpha = 0.00403):
+    //   20 °C: factor 1.0000 -> R = 0.641 -> 2.78 %; 70 °C: factor 1.2015 -> R = 0.770 -> 3.33 %
+    //   unset: factor 1.2000 -> R = 0.769 -> 3.33 %; 90 °C: factor 1.2821 -> R = 0.822 -> 3.56 %
+    const alFam = { conductor: 'al' as const, insulation: 'xlpe' as const, form: 'multi' as const };
+    const fCu = feeder({ cableCsaMm2: 50, loadKw: kw3(100, 1), powerFactor: 1, lengthM: 100 });
+    const fAl = feeder({ cableCsaMm2: 50, loadKw: kw3(100, 1), powerFactor: 1, lengthM: 100, cableType: 'AL/XLPE/SWA/PVC' });
+
+    for (const [t, cuF, alF, cuVd, alVd] of [
+      [20, 1.0, 1.0, 1.68, 2.78],
+      [70, 1.1965, 1.2015, 2.01, 3.33],
+      [undefined, 1.2, 1.2, 2.01, 3.33],
+      [90, 1.2751, 1.2821, 2.14, 3.56]
+    ] as const) {
+      expect(resistanceFactor(t, COPPER_ALPHA)).toBeCloseTo(cuF, 2);
+      expect(resistanceFactor(t, ALUMINIUM_ALPHA)).toBeCloseTo(alF, 2);
+      expect(rOperatingOhmPerKm(50, t)).toBeCloseTo(0.387 * cuF, 2);
+      expect(rOperatingOhmPerKm(50, t, alFam)).toBeCloseTo(0.641 * alF, 2);
+      expect(voltageDropPct(fCu, mkProj([fCu], undefined, { vdTempC: t }))).toBeCloseTo(cuVd, 2);
+      expect(voltageDropPct(fAl, mkProj([fAl], undefined, { vdTempC: t, cableDataByType: true }))).toBeCloseTo(alVd, 2);
+    }
+  });
+
+  it('voltageDropPct: length 0, current 0, PF 1 vs 0.5, small (1.5, 2.5 mm²) and large (240, 300 mm²) conductors', () => {
+    const fLen0 = feeder({ lengthM: 0, loadKw: 20 });
+    const fCur0 = feeder({ lengthM: 50, loadKw: 0 });
+    expect(voltageDropPct(fLen0, mkProj([fLen0], undefined, { vdTempC: 20 }))).toBeCloseTo(0, 2);
+    expect(voltageDropPct(fCur0, mkProj([fCur0], undefined, { vdTempC: 20 }))).toBeCloseTo(0, 2);
+
+    // 1-phase (cores: 2, U0 = 230.94 V, k = 2):
+    //   1.5 mm² (R20 = 12.1), 20 °C, 10 A, 20 m, PF 1 -> 2 * 10 * 0.02 * 12.1 / 230.94 * 100 = 2.10 %.
+    //   2.5 mm² (R20 = 7.41, X = 0.1), 70 °C (R70 = 8.866), 3 kW (15.28 A), 30 m, PF 0.85 -> 3.01 %.
+    const f15 = feeder({ cores: 2, cableCsaMm2: 1.5, loadKw: kw1(10, 1), powerFactor: 1, lengthM: 20 });
+    const f25 = feeder({ cores: 2, cableCsaMm2: 2.5, loadKw: 3, powerFactor: 0.85, lengthM: 30 });
+    expect(voltageDropPct(f15, mkProj([f15], undefined, { vdTempC: 20 }))).toBeCloseTo(2.1, 2);
+    expect(voltageDropPct(f25, mkProj([f25], undefined, { vdTempC: 70 }))).toBeCloseTo(3.01, 2);
+
+    // Large 3-phase conductors at 20 °C, 100 m, U = 400 V (X dominates at PF 0.5, sin = 0.8660):
+    //   240 mm² (R20 = 0.0754, X = 0.07), 300 A: PF 1 -> 0.98 %, PF 0.5 -> 1.28 %.
+    //   300 mm² (R20 = 0.0601, X = 0.07), 400 A: PF 1 -> 1.04 %, PF 0.5 -> 1.57 %.
+    const f240_1 = feeder({ cableCsaMm2: 240, loadKw: kw3(300, 1), powerFactor: 1, lengthM: 100 });
+    const f240_05 = feeder({ cableCsaMm2: 240, loadKw: kw3(300, 0.5), powerFactor: 0.5, lengthM: 100 });
+    const f300_1 = feeder({ cableCsaMm2: 300, loadKw: kw3(400, 1), powerFactor: 1, lengthM: 100 });
+    const f300_05 = feeder({ cableCsaMm2: 300, loadKw: kw3(400, 0.5), powerFactor: 0.5, lengthM: 100 });
+    const p20 = mkProj([f240_1, f240_05, f300_1, f300_05], undefined, { vdTempC: 20 });
+    expect(voltageDropPct(f240_1, p20)).toBeCloseTo(0.98, 2);
+    expect(voltageDropPct(f240_05, p20)).toBeCloseTo(1.28, 2);
+    expect(voltageDropPct(f300_1, p20)).toBeCloseTo(1.04, 2);
+    expect(voltageDropPct(f300_05, p20)).toBeCloseTo(1.57, 2);
+  });
+
+  it('voltageDropPct and feederVdPctAt: parallel runs (2, 3) and busduct segment', () => {
+    // 240 mm² Cu (R20 = 0.0754, X = 0.07), 70 °C (R70 = 0.09022), 600 A, PF 0.85, 80 m, 400 V:
+    //   1 run = 2.36 %, 2 runs = 1.18 %, 3 runs = 0.79 %.
+    const f = feeder({ cableCsaMm2: 240, loadKw: kw3(600, 0.85), powerFactor: 0.85, lengthM: 80 });
+    const p = mkProj([f], undefined, { vdTempC: 70 });
+    expect(feederVdPctAt(f, p, 240, 1)).toBeCloseTo(2.36, 2);
+    expect(feederVdPctAt(f, p, 240, 2)).toBeCloseTo(1.18, 2);
+    expect(feederVdPctAt(f, p, 240, 3)).toBeCloseTo(0.79, 2);
+    expect(voltageDropPct({ ...f, parallel: 3 }, p)).toBeCloseTo(0.79, 2);
+
+    // Busduct (r = 0.05 * 1.2 = 0.06, x = 0.03), 500 A, PF 0.85, 60 m, 400 V, parallel: 3 ignored -> 0.87 %.
+    const bd = feeder({
+      loadKw: kw3(500, 0.85), powerFactor: 0.85, lengthM: 60, parallel: 3,
+      busduct: { rMohmPerM: 0.05, xMohmPerM: 0.03, ratingA: 800 }
+    });
+    expect(voltageDropPct(bd, mkProj([bd], undefined, { vdTempC: 90 }))).toBeCloseTo(0.87, 2);
+    // Non-incomer busduct with negative length passes through vdPctFor -> cableLengthM -> NaN.
+    expect(Number.isNaN(voltageDropPct({ ...bd, lengthM: -20 }, mkProj([bd])))).toBe(true);
+  });
+
+  it('upstream/supply drop helpers: 3-level chain, tap credit/debit, LV supply guards, missing/circular boards, missing cable', () => {
+    // 3-level chain MDB -> SMDB -> DB -> final at 400 V, 20 °C, 20 A/phase PF 1.0:
+    //   INC-SMDB (35 mm², 80 m) = 0.36 %, INC-DB (16 mm², 50 m) = 0.50 %, DB-B1 (2.5 mm², 25 m, 1-ph) = 3.21 %.
+    //   Upstream: MDB 0 %, SMDB 0.36 %, DB 0.86 %; final total = 4.07 % -> bad.
+    const boards: Project['boards'] = [
+      { id: 'MDB', name: 'Main', sourceKva: 1000, sourceImpedancePct: 5 },
+      { id: 'SMDB', name: 'Sub', upstreamId: 'MDB' },
+      { id: 'DB', name: 'Final', upstreamId: 'SMDB' }
+    ];
+    const inc1 = feeder({ id: 'INC-SMDB', boardId: 'MDB', feedsBoardId: 'SMDB', loadKw: 0, cableCsaMm2: 35, lengthM: 80, powerFactor: 1 });
+    const inc2 = feeder({ id: 'INC-DB', boardId: 'SMDB', feedsBoardId: 'DB', loadKw: 0, cableCsaMm2: 16, lengthM: 50, powerFactor: 1 });
+    const finR = feeder({ id: 'DB-R1', boardId: 'DB', phase: 'R', way: 1, cores: 2, cableCsaMm2: 4, lengthM: 30, loadKw: kw1(20, 1), powerFactor: 1 });
+    const finY = feeder({ id: 'DB-Y1', boardId: 'DB', phase: 'Y', way: 1, cores: 2, cableCsaMm2: 4, lengthM: 15, loadKw: kw1(20, 1), powerFactor: 1 });
+    const finB = feeder({ id: 'DB-B1', boardId: 'DB', phase: 'B', way: 1, cores: 2, cableCsaMm2: 2.5, lengthM: 25, loadKw: kw1(20, 1), powerFactor: 1 });
+    const p3 = mkProj([inc1, inc2, finR, finY, finB], boards, { vdTempC: 20 });
+
+    expect(upstreamVoltageDropPct(p3, 'MDB')).toBeCloseTo(0, 2);
+    expect(upstreamVoltageDropPct(p3, 'SMDB')).toBeCloseTo(0.36, 2);
+    expect(upstreamVoltageDropPct(p3, 'DB')).toBeCloseTo(0.86, 2);
+    expect(buswayVdPct(p3, 'DB')).toBe(0);
+    expect(feederStartVdPct(p3, finB)).toBeCloseTo(0.86, 2);
+    const evFin = evaluateFeeder(p3, finB);
+    expect(evFin.vdTotalPct).toBeCloseTo(4.07, 2);
+    expect(evFin.vdStatus).toBe('bad');
+
+    // Transformer tap credit / debit: -(1 / (1 + tap/100) - 1) * 100.
+    //   tap -2.5 % -> -2.56 % at MDB, -2.56 + 0.36 = -2.20 % at SMDB; tap +2.5 % -> +2.44 % at MDB.
+    const pTapMinus = mkProj([inc1, inc2, finR, finY, finB], [{ ...boards[0], sourceTapPct: -2.5 }, boards[1], boards[2]], { vdTempC: 20 });
+    const pTapPlus = mkProj([inc1, inc2, finR, finY, finB], [{ ...boards[0], sourceTapPct: 2.5 }, boards[1], boards[2]], { vdTempC: 20 });
+    expect(upstreamVoltageDropPct(pTapMinus, 'MDB')).toBeCloseTo(-2.56, 2);
+    expect(upstreamVoltageDropPct(pTapMinus, 'SMDB')).toBeCloseTo(-2.2, 2);
+    expect(upstreamVoltageDropPct(pTapPlus, 'MDB')).toBeCloseTo(2.44, 2);
+
+    // supplyVdUsedPct guards non-positive and NaN values.
+    expect(supplyVdUsedPct({ id: 'M', name: 'M', supply: { vdUsedPct: 1.5 } })).toBeCloseTo(1.5, 2);
+    expect(supplyVdUsedPct({ id: 'M', name: 'M', supply: { vdUsedPct: 0 } })).toBe(0);
+    expect(supplyVdUsedPct({ id: 'M', name: 'M', supply: { vdUsedPct: -2 } })).toBe(0);
+    expect(supplyVdUsedPct({ id: 'M', name: 'M', supply: { vdUsedPct: NaN } })).toBe(0);
+    expect(supplyVdUsedPct({ id: 'M', name: 'M' })).toBe(0);
+
+    // supplyVoltageDropPct with vdUsedPct alone vs with incoming cable (415 V, 24 kW, PF 0.9, 16 mm², 25 m -> 0.50 %).
+    const fLv = feeder({ loadKw: 24, powerFactor: 0.9, cableCsaMm2: 10, lengthM: 20 });
+    const bAlone = { id: 'MDB', name: 'M', supply: { faultKa: 12, vdUsedPct: 1.6 } };
+    const bCable = { id: 'MDB', name: 'M', supply: { faultKa: 12, vdUsedPct: 1.6, incomer: { cableCsaMm2: 16, lengthM: 25 } } };
+    expect(supplyVoltageDropPct(mkProj([fLv], [bAlone], { voltageV: 415 }), bAlone)).toBeCloseTo(1.6, 2);
+    expect(supplyVoltageDropPct(mkProj([fLv], [bCable], { voltageV: 415 }), bCable)).toBeCloseTo(2.1, 2);
+
+    // Missing board -> 0; circular boards -> finite without stack overflow; missing cable -> throws.
+    expect(upstreamVoltageDropPct(p3, 'NOPE')).toBe(0);
+    expect(feederStartVdPct(p3, feeder({ boardId: 'NOPE' }))).toBe(0);
+    const loopBoards: Project['boards'] = [{ id: 'A', name: 'A', upstreamId: 'B' }, { id: 'B', name: 'B', upstreamId: 'A' }];
+    const loopP = mkProj([feeder({ id: 'AB', boardId: 'A', feedsBoardId: 'B', loadKw: 0 }), feeder({ id: 'BA', boardId: 'B', feedsBoardId: 'A', loadKw: 0 })], loopBoards);
+    expect(Number.isFinite(upstreamVoltageDropPct(loopP, 'A'))).toBe(true);
+    expect(() => voltageDropPct(feeder({ cableCsaMm2: 999 }), mkProj([]))).toThrow('No cable data for 999 mm²');
+  });
+
+  it('evaluateFeeder: VD status boundaries clearly on each side of warn (85 %) and limit (100 %), plus invalid lengths', () => {
+    // 10 mm² Cu (R20 = 1.83), 20 °C, 50 A, PF 1.0, 400 V, vdLimitPct = 4 % (warn > 3.40 %, bad > 4.00 %):
+    //   85 m -> 3.37 % (ok), 86 m -> 3.41 % (warn), 100 m -> 3.96 % (warn), 102 m -> 4.04 % (bad).
+    const evalLen = (lengthM: number) => {
+      const f = feeder({ cableCsaMm2: 10, loadKw: kw3(50, 1), powerFactor: 1, lengthM, breakerRatingA: 63 });
+      return evaluateFeeder(mkProj([f], undefined, { vdTempC: 20, vdLimitPct: 4 }), f);
+    };
+    expect(evalLen(85).vdTotalPct).toBeCloseTo(3.37, 2);
+    expect(evalLen(85).vdStatus).toBe('ok');
+    expect(evalLen(86).vdTotalPct).toBeCloseTo(3.41, 2);
+    expect(evalLen(86).vdStatus).toBe('warn');
+    expect(evalLen(100).vdTotalPct).toBeCloseTo(3.96, 2);
+    expect(evalLen(100).vdStatus).toBe('warn');
+    expect(evalLen(102).vdTotalPct).toBeCloseTo(4.04, 2);
+    expect(evalLen(102).vdStatus).toBe('bad');
+
+    for (const badLen of [-5, NaN]) {
+      const r = evalLen(badLen);
+      expect(Number.isNaN(r.vdPct)).toBe(true);
+      expect(r.vdStatus).toBe('bad');
+      expect(r.lengthMissing).toBe(true);
+    }
+  });
+
+  it('selectCable / selectCableRuns: VD budget boundary, temp 20 vs 90 °C, low PF parallel step-up (2 & 3 runs), vdAt, and 0/negative/NaN budgets', () => {
+    // Budget clearly above vs below 50 mm² drop (100 A, 100 m, 400 V, PF 1.0, 30 °C ambient, flat 1.2):
+    //   50 mm² = 2.01 %, 70 mm² = 1.39 %. Budget 2.05 % -> 50 mm²; budget 1.98 % -> 70 mm².
+    expect(selectCable(100, 100, 400, 4, 1, 30, 2.05, 100)).toBe(50);
+    expect(selectCable(100, 100, 400, 4, 1, 30, 1.98, 100)).toBe(70);
+
+    // Conductor temperature changes VD budget fit (100 A, 100 m, 400 V, PF 1.0, budget 1.8 %):
+    //   20 °C: 50 mm² = 1.68 % <= 1.8 % -> 50 mm².
+    //   90 °C: 50 mm² = 2.14 % > 1.8 %, 70 mm² = 1.48 % <= 1.8 % -> 70 mm².
+    expect(selectCable(100, 100, 400, 4, 1, 30, 1.8, 100, 20)).toBe(50);
+    expect(selectCable(100, 100, 400, 4, 1, 30, 1.8, 100, 90)).toBe(70);
+
+    // Parallel step-up at low PF 0.5 (400 A, 200 m, 400 V, 30 °C ambient, flat 1.2):
+    //   1 run 300 mm² = 3.35 % (vs 2.50 % at PF 1.0).
+    //   Budget 2.0 % -> 2 runs: 185 mm² = 2.08 % (fail), 240 mm² = 1.83 % (Iz 528*2*0.88 = 929 A) -> 2 x 240 mm².
+    //   Budget 1.5 % -> 2x300 = 1.67 % (fail); 3 runs: 150 mm² = 1.61 % (fail), 185 mm² = 1.39 % (Iz 448*3*0.82 = 1102 A) -> 3 x 185 mm².
+    expect(selectCableRuns(400, 200, 400, 4, 0.5, 30, 2.0, 400)).toEqual({ csaMm2: 240, runs: 2 });
+    expect(selectCableRuns(400, 200, 400, 4, 0.5, 30, 1.5, 400)).toEqual({ csaMm2: 185, runs: 3 });
+
+    // Parallel runs never use sizes < 50 mm² (100 A, 900 m, 400 V, PF 1, budget 1.5 %: 1x300 = 2.81 %, 2x300 = 1.41 %).
+    const par = selectCableRuns(100, 900, 400, 4, 1, 30, 1.5, 100)!;
+    expect(par).toEqual({ csaMm2: 300, runs: 2 });
+    expect(par.csaMm2).toBeGreaterThanOrEqual(50);
+
+    // Custom vdAt (vdEvaluator for an incomer): feeder's stored PF 0.5 at 20 °C gives 25 mm² = 1.89 %, 35 mm² = 1.43 % <= 1.5 % -> 35 mm²,
+    // but downstream load is 100 A at PF 1.0 so vdEvaluator sees 50 mm² = 1.68 % > 1.5 % -> picks 70 mm² (1.16 %).
+    const boards: Project['boards'] = [{ id: 'MDB', name: 'M', sourceKva: 1000, sourceImpedancePct: 5 }, { id: 'SUB', name: 'S', upstreamId: 'MDB' }];
+    const inc = feeder({ id: 'INC', boardId: 'MDB', feedsBoardId: 'SUB', loadKw: 0, powerFactor: 0.5, lengthM: 100, cableCsaMm2: 50 });
+    const load = feeder({ id: 'L', boardId: 'SUB', loadKw: kw3(100, 1), powerFactor: 1, lengthM: 10, cableCsaMm2: 50 });
+    const pInc = mkProj([inc, load], boards, { vdTempC: 20 });
+    expect(selectCableRuns(100, 100, 400, 4, 0.5, 30, 1.5, 100, 4, undefined, 20)).toEqual({ csaMm2: 35, runs: 1 });
+    expect(selectCableRuns(100, 100, 400, 4, 0.5, 30, 1.5, 100, 4, undefined, 20, vdEvaluator(inc, pInc))).toEqual({ csaMm2: 70, runs: 1 });
+
+    // Zero, negative, and NaN budgets / inputs.
+    expect(selectCable(0, 50, 400, 4, 0.85, 30, 0)).toBe(1.5);
+    expect(selectCable(10, 0, 400, 4, 0.85, 30, 0)).toBe(1.5);
+    expect(selectCable(10, 10, 400, 4, 0.85, 30, 0)).toBeNull();
+    expect(selectCable(10, 10, 400, 4, 0.85, 30, -1)).toBeNull();
+    expect(selectCable(10, 10, 400, 4, 0.85, 30, NaN)).toBeNull();
+    expect(selectCable(100, -10, 400, 4, 0.85, 30, 4)).toBeNull();
+    expect(selectCable(100, NaN, 400, 4, 0.85, 30, 4)).toBeNull();
+    expect(selectCable(NaN, 50, 400, 4, 0.85, 30, 4)).toBeNull();
+    expect(selectCable(100, 50, 400, 4, NaN, 30, 4)).toBeNull();
+    expect(selectCable(100, 50, 0, 4, 0.85, 30, 4)).toBeNull();
+    expect(selectCable(100, 50, NaN, 4, 0.85, 30, 4)).toBeNull();
+  });
+
+  // Suspected bugs documented in docs/notes/Future development/VD suspected bugs - 2026-12-10.md
+  it.todo('vdEvaluator + selectCableRuns: non-incomer aluminium cable (cableDataByType true, AL/XLPE/SWA/PVC, 100 A, 100 m, 415 V, PF 1, budget 2.0 %) — expected 95 mm² (Al VD 1.60 % <= 2.0 %), actual vdEvaluator returns undefined so selectCableRuns checks copper VD and recommends 50 mm² (actual Al VD 3.21 % > 2.0 %)');
+  it.todo('voltageDropPct: incomer busduct with negative lengthM (-20 m, r 0.05, x 0.03, 500 A, 400 V, PF 0.85) — expected NaN (matching cableLengthM), actual returns -0.29 % because incomerBasis skips cableLengthM for busducts');
+  it.todo('voltageDropPct: negative loadKw (-50 kW), invalid powerFactor (-0.8 or 1.5), or negative project.voltageV (-400 V) — expected NaN (or 0 for negative load), actual returns -0.80 % for -50 kW, bogus +0.12 % (R*0.8 - X*0.6) for PF -0.8, and positive drop for -400 V');
+  it.todo('selectCable: negative ib (-100 A), negative cosPhi (-0.8), or negative systemVoltageV (-415 V) — expected null, actual computes negative vdPct <= vdBudgetPct and returns a cable size (1.5 mm² / 25 mm²)');
 });
