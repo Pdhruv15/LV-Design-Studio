@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.454', date: '2026-12-10',
+    items: [
+      { title: 'The specification change list shows a clause moved to another place as Moved, with the number it had', text: 'A clause moved to another section or reordered within its section is marked as Moved with its previous clause number; a clause that was both moved and reworded stays Changed and notes where it moved from.' }
+    ]
+  },
+  {
     version: '2.452', date: '2026-12-10',
     items: [
       { title: 'The power factor study no longer over-corrects small boards', text: 'When one capacitor step is bigger than the board needs, the study now counts only the steps the automatic bank would really switch in without going leading, as the board totals already do. PF, kVA and released capacity after correction follow that, and the row warns and suggests a smaller step.' }
