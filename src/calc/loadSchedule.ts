@@ -176,9 +176,9 @@ export function dominantLoadType(f: Feeder, board: Board | undefined): LoadType 
  * PF; capacitor banks give negative kvar; incomers add the board they feed (their own loadKw / PF
  * are placeholders, not loads). Phase allocation as boardPhaseKw: labelled single-phase circuits
  * on their phase, three-phase and older unlabelled single-phase feeders spread evenly. Generation
- * and standby units are treated exactly as boardPhaseKw treats them (counted like loads), unless
- * `loadsOnly`: then generation circuits (PV, battery, wind) are left out, the voltage drop case (full
- * load, generation off). */
+ * circuits are counted like loads (an incomer's design current: its cable carries their export too),
+ * unless `loadsOnly`: then generation circuits (PV, battery, wind) are left out, the voltage drop,
+ * load flow and phase balance case (full load, generation off). */
 export type PhasePQ = Record<'R' | 'Y' | 'B', { p: number; q: number }>;
 export function boardPhasePQ(project: Project, boardId: string, seen = new Set<string>(), covered = false, loadsOnly = false): PhasePQ {
   if (seen.has(boardId)) return { R: { p: 0, q: 0 }, Y: { p: 0, q: 0 }, B: { p: 0, q: 0 } };
@@ -223,7 +223,8 @@ function boardPhasePQOf(project: Project, boardId: string, seen: Set<string>, co
 
 /** Demand kW on each phase of a board, including everything downstream.
  * Single-phase circuits load their own phase; 3-phase circuits, and older
- * single-phase feeders with no phase set, are spread evenly. */
+ * single-phase feeders with no phase set, are spread evenly. Generation
+ * circuits (PV, battery, wind) are not load and are left out. */
 export function boardPhaseKw(project: Project, boardId: string, seen = new Set<string>(), covered = false): PhaseKw {
   const out: PhaseKw = { R: 0, Y: 0, B: 0 };
   if (seen.has(boardId)) return out;
@@ -235,6 +236,7 @@ export function boardPhaseKw(project: Project, boardId: string, seen = new Set<s
   if (rec) { out.R += rec.p / 3; out.Y += rec.p / 3; out.B += rec.p / 3; }
   for (const f of project.feeders.filter((x) => x.boardId === boardId)) {
     if (cov && f.existing && !f.feedsBoardId) continue;
+    if (f.generation && !f.feedsBoardId) continue;
     if (f.feedsBoardId) {
       const sub = boardPhaseKw(project, f.feedsBoardId, seen, cov);
       out.R += sub.R;

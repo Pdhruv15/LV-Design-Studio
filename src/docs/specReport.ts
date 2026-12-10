@@ -133,7 +133,7 @@ ${c.note ? `<div class="cnote">${esc(c.note)}</div>` : ''}</section>`;
   }
   // What changed against the revision before: shown as the engineer chose (highlight, cloud, revision mark, the
   // deleted words struck through), each mark carrying the revision it belongs to.
-  const ch = specChanges(doc), mk = marksOf(doc), on = ch.base !== undefined, gone = on && mk.deleted ? deletedBySection(ch) : new Map<string, Map<string, { text: string; kind: string; level?: number }[]>>();
+  const ch = specChanges(doc, project), mk = marksOf(doc), on = ch.base !== undefined, gone = on && mk.deleted ? deletedBySection(ch) : new Map<string, Map<string, { text: string; kind: string; level?: number }[]>>();
   const tri = on && mk.triangle ? `<svg class="rv" viewBox="0 0 24 21"><path d="M12 1.5 22.5 19.5h-21z" fill="none" stroke="#000" stroke-width="1.2"/><text x="12" y="16.5" text-anchor="middle" font-size="9" font-family="Arial, sans-serif">${esc(ch.rev)}</text></svg>` : '';
   const marked = (changed: boolean) => (on && changed ? { cls: `${mk.highlight ? ' chg' : ''}${mk.cloud ? ' cld' : ''}`, tri } : { cls: '', tri: '' });
   const struck = (sectionId: string, after: string) => (gone.get(sectionId)?.get(after) ?? []).map((l) => `<div class="cl del${l.level ? ` l${l.level}` : ''}"><span>${tri}</span><span><s>${esc(l.text.replace(/\{\{\s*([^}\s]+)\s*\}\}/g, (_, k: string) => fields.get(k) ?? k) || (l.kind === 'table' ? 'Table' : 'Picture'))}</s></span></div>`).join('');
@@ -146,7 +146,7 @@ ${c.note ? `<div class="cnote">${esc(c.note)}</div>` : ''}</section>`;
       return `<div${anchored ? ` id="${id}"` : ''} class="cl ${l.kind === 'heading' ? 'h' : l.kind === 'note' ? 'n' : ''}${l.level ? ` l${l.level}` : ''}${l.breakBefore ? ' brk' : ''}${m.cls}"><span>${anchored ? `<a class="dest" href="#${id}"></a>` : ''}${m.tri}${esc(l.no)}</span><span>${lineHtml(l)}</span></div>${struck(b.id, l.id)}`;
     }).join('')}</section>`;
   }).join('');
-  const rows = on && mk.list ? changeRows(doc, v, ch) : [];
+  const rows = on && mk.list ? changeRows(doc, v, ch, project) : [];
   const list = on && mk.list ? `<section><h2>Changes in revision ${esc(ch.rev)}${ch.issued ? '' : ' (draft)'}</h2><div class="meta">Compared with revision ${esc(ch.base!)}.</div>${rows.length ? `<table class="rev"><tr><th>Clause</th><th>Change</th><th>Text</th></tr>${rows.map((r) => `<tr><td>${esc(r.ref)}</td><td>${esc(r.what)}</td><td>${esc(r.text)}</td></tr>`).join('')}</table>` : '<p>No changes.</p>'}</section>` : '';
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(project.name)} — ${esc(doc.title)}</title><style>${pageCss(doc, project, setup)}${CSS}</style></head><body>${mark}${front}${list}${sections}</body></html>`;
 }

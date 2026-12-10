@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Project } from '../types';
 import { addBuilding, addLevel } from '../model/buildingEdit';
+import { floorList } from '../model/levels';
+import { renameByLevel } from '../model/renamePanels';
 import { readCommand, type SetupCommand } from './reader';
 import { floorsForLevels, previewSetup, type SetupOptions } from './setup';
 
@@ -519,5 +521,142 @@ describe('previewSetup — safety', () => {
     const bad = { kind: 'boards', groups: [] } as SetupCommand;
     expect(() => previewSetup(p, bad)).not.toThrow();
     expect(previewSetup(p, bad).kind).toBe('ask');
+  });
+});
+
+describe('previewSetup — rename', () => {
+  function projectForRename(): Project {
+    let p = emptyProject({ name: 'Rename Project' });
+    const b = addBuilding(p, { name: 'Building A' });
+    p = b.project;
+    p = addLevel(p, b.building.id, { name: 'Ground floor', kind: 'ground' }).project;
+    p = addLevel(p, b.building.id, { name: '1st floor', kind: 'typical' }).project;
+    const floors = floorList(p.building);
+    const gf = floors.find((f) => f.name === 'Ground floor')!.ref;
+    const l1 = floors.find((f) => f.name === '1st floor')!.ref;
+    p = {
+      ...p,
+      boards: [
+        { id: 'MDB-01', name: 'MDB-01', kind: 'MDB', level: gf },
+        { id: 'SMDB-01', name: 'SMDB-01', kind: 'SMDB', upstreamId: 'MDB-01', level: gf },
+        { id: 'SMDB-02', name: 'SMDB-02', kind: 'SMDB', upstreamId: 'MDB-01', level: l1 },
+        { id: 'DB-01', name: 'DB-01', kind: 'DB', upstreamId: 'SMDB-01', level: gf },
+        { id: 'DB-02', name: 'DB-02', kind: 'DB', upstreamId: 'SMDB-01', level: gf },
+        { id: 'DB-03', name: 'DB-03', kind: 'DB', upstreamId: 'SMDB-02', level: l1 },
+        { id: 'DB-04', name: 'DB-04', kind: 'DB', upstreamId: 'SMDB-02' },
+      ],
+      feeders: [
+        {
+          id: 'INC-SMDB-01',
+          boardId: 'MDB-01',
+          feedsBoardId: 'SMDB-01',
+          name: 'To SMDB-01',
+          lengthM: 10,
+          cableCsaMm2: 35,
+          breakerRatingA: 100,
+          breakerIcuKa: 25,
+          loadKw: 0,
+          demandFactor: 1,
+          powerFactor: 0.9,
+          cores: 4,
+        },
+        {
+          id: 'INC-DB-03',
+          boardId: 'SMDB-02',
+          feedsBoardId: 'DB-03',
+          name: 'To DB-03',
+          lengthM: 10,
+          cableCsaMm2: 16,
+          breakerRatingA: 63,
+          breakerIcuKa: 10,
+          loadKw: 0,
+          demandFactor: 1,
+          powerFactor: 0.9,
+          cores: 4,
+        },
+      ],
+    };
+    return p;
+  }
+
+  it('renames panels by level matching renameByLevel, reports skipped = 1, and updates INC feeders', () => {
+    const p = projectForRename();
+    const res = runViaReader(p, 'rename panels by level');
+    expect(res.kind).toBe('rename');
+    if (res.kind !== 'rename') return;
+
+    expect(res.pairs).toEqual(renameByLevel(p));
+    expect(res.skipped).toBe(1);
+    expect(res.problems).toEqual([]);
+    expect(res.next).toBeDefined();
+    expect(res.summary).toBe(`Rename ${res.pairs.length} panels`);
+
+    // INC-<board> feeders follow the renamed panel ids
+    const db03Pair = res.pairs.find((pair) => pair.from === 'DB-03')!;
+    const smdb01Pair = res.pairs.find((pair) => pair.from === 'SMDB-01')!;
+    expect(res.next!.feeders.some((f) => f.id === `INC-${db03Pair.to}`)).toBe(true);
+    expect(res.next!.feeders.some((f) => f.id === `INC-${smdb01Pair.to}`)).toBe(true);
+  });
+
+  it('counts skipped panels without a level when a building filter is set without a level', () => {
+    const p = projectForRename();
+    const res = runViaReader(p, 'rename all DBs in Building A by level');
+    expect(res.kind).toBe('rename');
+    if (res.kind !== 'rename') return;
+
+    expect(res.skipped).toBe(1);
+    expect(res.pairs.every((pair) => pair.from.startsWith('DB-'))).toBe(true);
+    expect(res.pairs.some((pair) => pair.from === 'DB-04')).toBe(false);
+  });
+
+  it('renumbers SMDBs from 5 to SMDB-05 and SMDB-06', () => {
+    const p = projectForRename();
+    const res = runViaReader(p, 'renumber SMDBs from 5');
+    expect(res.kind).toBe('rename');
+    if (res.kind !== 'rename') return;
+
+    expect(res.pairs.map((x) => [x.from, x.to])).toEqual([
+      ['SMDB-01', 'SMDB-05'],
+      ['SMDB-02', 'SMDB-06'],
+    ]);
+    expect(res.problems).toEqual([]);
+    expect(res.next).toBeDefined();
+    expect(res.next!.feeders.some((f) => f.id === 'INC-SMDB-05')).toBe(true);
+  });
+
+  it('reports a problem and omits next when single-panel rename clashes with an existing name', () => {
+    const p = projectForRename();
+    const res = runViaReader(p, 'rename DB-03 to DB-01');
+    expect(res.kind).toBe('rename');
+    if (res.kind !== 'rename') return;
+
+    expect(res.problems.length).toBeGreaterThan(0);
+    expect(res.next).toBeUndefined();
+  });
+
+  it('refuses when renaming more than 200 panels', () => {
+    const boards = Array.from({ length: 205 }, (_, i) => ({
+      id: `DB-${String(i + 1).padStart(3, '0')}`,
+      name: `DB-${String(i + 1).padStart(3, '0')}`,
+      kind: 'DB' as const,
+      upstreamId: 'MDB-01',
+    }));
+    const p = emptyProject({
+      boards: [{ id: 'MDB-01', name: 'MDB-01', kind: 'MDB' }, ...boards],
+    });
+    const res = runViaReader(p, 'renumber DBs from 500');
+    expect(res).toEqual({
+      kind: 'refused',
+      message: 'That renames 205 panels; narrow it by type or level.',
+    });
+  });
+
+  it('refuses when nothing needs renaming', () => {
+    const p = projectForRename();
+    const res = runViaReader(p, 'rename DB-03 to DB-03');
+    expect(res).toEqual({
+      kind: 'refused',
+      message: 'Nothing to rename: the names already match.',
+    });
   });
 });

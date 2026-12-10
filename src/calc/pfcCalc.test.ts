@@ -272,10 +272,67 @@ describe('standalone PFC edge cases and regression', () => {
     expect(r.breakerA).toBe(125);
   });
 
-  it.todo('calcPfc: negative kw (-100 kW @ 0.80) — expected p = 0, pf1 = 1, bankKvar = 0 (non-negative PF magnitude), actual p = -100, q1 = -75, pf1 = -0.80');
-  it.todo('calcPfc: bill with negative kwh (-72000 kWh, 54000 kvarh, 720 h) — expected requiredKvar = 0, bankKvar = 0, actual requiredKvar = 107.87, bankKvar = 125');
-  it.todo('calcPfc: negative pf (100 kW @ pf -0.80) — expected rejected or 0 kvar, actual clamped to 0.05 lagging -> q1 = 1997.50 kvar, bankKvar = 1975');
-  it.todo('calcPfc/operatingState: NaN inputs (kw/pf/targetPf/stepKvar/voltageV = NaN) — expected finite 0/fallback, actual propagates NaN and operatingState(100, 75, 4, 25, NaN) switches k = 3');
+  it('calcPfc: negative kw (-100 kW @ 0.80) counts as 0 demand', () => {
+    // Hand working: negative kw -> p = 0, q1 = 0, s1 = 0, pf1 = 1.00, Qc = 0, bank = 0, pf2 = 1.00.
+    const r = calcPfc({ ...base, kw: -100, pf: 0.8 });
+    expect(r.p).toBeCloseTo(0, 2);
+    expect(r.q1).toBeCloseTo(0, 2);
+    expect(r.pf1).toBeCloseTo(1, 2);
+    expect(r.requiredKvar).toBeCloseTo(0, 2);
+    expect(r.bankKvar).toBe(0);
+    expect(r.pf2).toBeCloseTo(1, 2);
+    expect(r.leading1).toBe(false);
+  });
+
+  it('calcPfc: bill with negative kwh (-72000 kWh, 54000 kvarh, 720 h) needs no bank', () => {
+    // Hand working: kwh <= 0 counts as no demand (p = 0, q1 = 0, pf1 = 1.00) -> requiredKvar = 0, bankKvar = 0.
+    const r = calcPfc({ ...base, mode: 'bill', kwh: -72000, kvarh: 54000, hours: 720 });
+    expect(r.p).toBeCloseTo(0, 2);
+    expect(r.q1).toBeCloseTo(0, 2);
+    expect(r.pf1).toBeCloseTo(1, 2);
+    expect(r.requiredKvar).toBeCloseTo(0, 2);
+    expect(r.bankKvar).toBe(0);
+  });
+
+  it('calcPfc: negative or zero pf falls back to default 0.80', () => {
+    // Hand working: pf <= 0 counts as not given -> default 0.80 on 100 kW -> Q1 = 75.00, Q2t = 32.87, Qc = 42.13 -> bank = 50 (2 x 25), Q2 = 25.00, PF2 = 0.97.
+    for (const pf of [-0.8, 0]) {
+      const r = calcPfc({ ...base, kw: 100, pf, targetPf: 0.95, stepKvar: 25, voltageV: 400 });
+      expect(r.q1).toBeCloseTo(75.0, 2);
+      expect(r.pf1).toBeCloseTo(0.8, 2);
+      expect(r.requiredKvar).toBeCloseTo(42.13, 2);
+      expect(r.bankKvar).toBe(50);
+      expect(r.pf2).toBeCloseTo(0.97, 2);
+    }
+  });
+
+  it('calcPfc/operatingState: NaN inputs use finite 0 / default fallbacks', () => {
+    // Hand working: kw = NaN -> p = 0, bank = 0.
+    // 100 kW with pf/targetPf/stepKvar/voltageV = NaN -> defaults 0.80 / 0.95 / 25 / 400 V:
+    // Q1 = 75.00, Qc = 42.13 -> bank = 50 (2 x 25), PF2 = 0.97, capV = 460 (7% detuning), Ib = 72.17 A -> 125 A.
+    // operatingState(100, 75, 4, 25, NaN): target = 0.95 -> k = 2 (Q = 25, PF = 0.97 >= 0.95); q1 = NaN -> 0 -> k = 0.
+    const z = calcPfc({ ...base, kw: Number.NaN });
+    expect(z.p).toBeCloseTo(0, 2);
+    expect(z.q1).toBeCloseTo(0, 2);
+    expect(z.pf1).toBeCloseTo(1, 2);
+    expect(z.bankKvar).toBe(0);
+
+    const r = calcPfc({ ...base, kw: 100, pf: Number.NaN, targetPf: Number.NaN, stepKvar: Number.NaN, voltageV: Number.NaN });
+    expect(r.q1).toBeCloseTo(75.0, 2);
+    expect(r.targetPf).toBeCloseTo(0.95, 2);
+    expect(r.stepKvar).toBe(25);
+    expect(r.requiredKvar).toBeCloseTo(42.13, 2);
+    expect(r.bankKvar).toBe(50);
+    expect(r.steps).toBe(2);
+    expect(r.activeKvar).toBe(50);
+    expect(r.pf2).toBeCloseTo(0.97, 2);
+    expect(r.capVoltageV).toBe(460);
+    expect(r.bankCurrentA).toBeCloseTo(72.17, 2);
+    expect(r.breakerA).toBe(125);
+
+    expect(operatingState(100, 75, 4, 25, Number.NaN)).toEqual({ k: 2, reached: true });
+    expect(operatingState(100, Number.NaN, 4, 25, 0.95)).toEqual({ k: 0, reached: true });
+  });
 });
 
 describe('power factor report', async () => {

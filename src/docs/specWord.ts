@@ -104,7 +104,7 @@ export function buildSpecDocx(project: Project, doc: SpecDoc): Document {
   const marked = setup.contents.on && setup.contents.headings;
   // What changed against the revision before, shown as chosen: grey shading (highlight), a box round the line (Word
   // has no cloud border), the revision mark after the line, the deleted words struck through.
-  const ch = specChanges(doc), mk = marksOf(doc), on = ch.base !== undefined, gone = on && mk.deleted ? deletedBySection(ch) : undefined;
+  const ch = specChanges(doc, project), mk = marksOf(doc), on = ch.base !== undefined, gone = on && mk.deleted ? deletedBySection(ch) : undefined;
   const edge = { style: BorderStyle.SINGLE, size: 8, color: '000000', space: 2 };
   const shade = { shading: { type: ShadingType.CLEAR, fill: 'D9D9D9', color: 'auto' } };
   const marks = (changed: boolean) => {
@@ -113,7 +113,7 @@ export function buildSpecDocx(project: Project, doc: SpecDoc): Document {
   };
   const struck = (sectionId: string, after: string) => { for (const l of gone?.get(sectionId)?.get(after) ?? []) body.push(new Paragraph({ indent: { left: INDENT + (l.level ?? 0) * STEP }, spacing: { after: 100 }, children: [new TextRun({ text: l.text.replace(/\{\{\s*([^}\s]+)\s*\}\}/g, (_, k: string) => fields.get(k) ?? k) || (l.kind === 'table' ? 'Table' : 'Picture'), strike: true }), ...(mk.triangle ? [new TextRun({ text: `  △${ch.rev}`, bold: true, size: 16 })] : [])] })); };
   if (on && mk.list) {
-    const rows = changeRows(doc, v, ch), line = { style: BorderStyle.SINGLE, size: 4, color: '000000' }, box = { top: line, bottom: line, left: line, right: line };
+    const rows = changeRows(doc, v, ch, project), line = { style: BorderStyle.SINGLE, size: 4, color: '000000' }, box = { top: line, bottom: line, left: line, right: line };
     const cell = (text: string, bold = false) => new TableCell({ borders: box, margins: { top: 40, bottom: 40, left: 90, right: 90 }, children: [new Paragraph({ children: [new TextRun({ text, bold, size: 18 })] })] });
     body.push(new Paragraph({ pageBreakBefore: true, spacing: { after: 80 }, children: [new TextRun({ text: `Changes in revision ${ch.rev}${ch.issued ? '' : ' (draft)'}`, bold: true, size: 26 })] }),
       new Paragraph({ spacing: { after: 160 }, children: [new TextRun({ text: `Compared with revision ${ch.base}.`, size: 18 })] }));

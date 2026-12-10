@@ -371,6 +371,7 @@ export default function App() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [assistantInitial, setAssistantInitial] = useState<string | undefined>(undefined);
+  const [assistantGhost, setAssistantGhost] = useState<{ project: Project; ids: string[] } | undefined>(undefined);
   const [helpOpen, setHelpOpen] = useState(false);
   const [editBoardId, setEditBoardId] = useState<string | null>(null);
   const [layers, setLayers] = useState<ResultLayers>(DEFAULT_LAYERS);
@@ -726,6 +727,7 @@ export default function App() {
   const sldPartKey = useMemo(() => partKey(shownPart(project, sldShow.part, sldShow.sel, selBoard)), [project, sldShow, selBoard]);
   const sldPart = useMemo(() => parsePart(sldPartKey) ?? WHOLE_NETWORK, [sldPartKey]);
   const sldDrawn = useMemo(() => partProject(project, sldPart), [project, sldPart]);
+  const sldGhostDrawn = useMemo(() => (assistantGhost ? partProject(assistantGhost.project, sldPart) : undefined), [assistantGhost, sldPart]);
   const scDrawn = useMemo(() => shortCircuitDrawing(sldDrawn), [sldDrawn]);
   const vdFig = useMemo(() => (vdShown ? voltageDropFigures(sldDrawn) : undefined), [vdShown, sldDrawn]);
   const vdDrawn = useMemo(() => (vdTab && vdFig ? voltageDropDrawing(sldDrawn, vdFig) : sldDrawn), [vdTab, vdFig, sldDrawn]);
@@ -1047,6 +1049,7 @@ export default function App() {
     setCreatedPanelIds([]);
     setAssistantOpen(false);
     setAssistantInitial(undefined);
+    setAssistantGhost(undefined);
     setSelected(null);
     setStatus(isFutureSchema(p) ? `${message} — read-only (saved by a newer version)` : drawnWorkMissing ? `${message} — read-only (drawn work missing)` : message);
     setView('dashboard'); // a project opens on its dashboard
@@ -1925,7 +1928,8 @@ export default function App() {
       ) : (
       <SystemDiagram
         {...canvasDrawing(showExport)}
-        project={mode === 'shortCircuit' ? scDrawn : mode === 'voltageDrop' ? vdDrawn : mode === 'motorStarting' ? msDrawn : sldDrawn}
+        project={mode === 'shortCircuit' ? scDrawn : mode === 'voltageDrop' ? vdDrawn : mode === 'motorStarting' ? msDrawn : (sldGhostDrawn ?? sldDrawn)}
+        ghostIds={mode === 'system' ? assistantGhost?.ids : undefined}
         study={mode === 'shortCircuit' || mode === 'voltageDrop' || mode === 'motorStarting' ? mode : undefined}
         voltageDrop={mode === 'voltageDrop' && vdFig ? { fig: vdFig, du: vdLayers.du, worst: vdLayers.worst } : undefined}
         motorStarting={mode === 'motorStarting' && msFig ? { fig: msFig, on: msOnEff, dip: msDip } : undefined}
@@ -2027,7 +2031,7 @@ export default function App() {
           ? <button className="chip" onClick={() => setView('help')} title="Help">Help</button>
           : <>
             <button className="chip cmdk-open" onClick={() => setPaletteOpen(true)} title="Find a board, sheet or page, or run a command (? lists every shortcut)">Search <kbd>{MOD}K</kbd></button>
-            <button className="chip" aria-pressed={assistantOpen} onClick={() => { setAssistantInitial(undefined); setAssistantOpen((o) => !o); }} title="Set up boards, levels and details, or ask about the project — runs on this computer">Assistant</button>
+            <button className="chip" aria-pressed={assistantOpen} onClick={() => { setAssistantInitial(undefined); setAssistantOpen((o) => { if (o) setAssistantGhost(undefined); return !o; }); }} title="Set up boards, levels and details, or ask about the project — runs on this computer">Assistant</button>
             {saveState.kind === 'failed' && <span className="save-failed" role="alert" title={saveState.msg}>Not saved — {saveState.msg && saveState.msg.length > 60 ? `${saveState.msg.slice(0, 60)}…` : saveState.msg}</span>}
             <button className="chip" disabled={saveState.kind === 'saving'} onClick={() => saveProject()} title="Save (Ctrl+S / ⌘S) — New, Open and Save as are on the Project tab">{saveState.kind === 'saving' ? 'Saving…' : saveState.kind === 'failed' ? 'Retry save' : <>Save{dirty && <span className="dirty-dot" role="img" aria-label="unsaved changes" />}</>}</button>
           </>}
@@ -2624,7 +2628,8 @@ export default function App() {
           }}
           onEditBoard={(id) => setEditBoardId(id)}
           onOpenBuildHierarchy={() => { setRepeatRoot(undefined); setPanelsTx(undefined); setView('panels'); }}
-          onClose={() => { setAssistantOpen(false); setAssistantInitial(undefined); }}
+          onPreview={setAssistantGhost}
+          onClose={() => { setAssistantOpen(false); setAssistantInitial(undefined); setAssistantGhost(undefined); }}
         />
       )}
       {helpOpen && <ShortcutHelp onClose={() => setHelpOpen(false)} />}

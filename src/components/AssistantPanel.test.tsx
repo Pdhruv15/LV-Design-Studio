@@ -283,4 +283,118 @@ describe('AssistantPanel', () => {
     renderPanel({ ...baseProps, project: { ...applied } });
     expect(buttonWithText('Undo')).toBeUndefined();
   });
+
+  it('calls onPreview with 5 boards + 4 incomers on pending board setup and clears on Create', async () => {
+    const onPreview = vi.fn();
+    const baseProps = makeProps({ onPreview });
+    renderPanel(baseProps);
+
+    submitText('1 MDB feeding 3 SMDBs, and 1 DB under SMDB-02');
+    await findByText('Ready to create 5 boards');
+
+    expect(onPreview).toHaveBeenCalledTimes(1);
+    const preview = onPreview.mock.calls[0][0] as { project: Project; ids: string[] };
+    expect(preview.project.boards).toHaveLength(baseProps.project.boards.length + 5);
+    expect(preview.ids).toHaveLength(9);
+    const boardIds = preview.project.boards.map((b) => b.id);
+    const feederIds = preview.project.feeders.map((f) => f.id);
+    expect(boardIds).toHaveLength(5);
+    expect(feederIds).toHaveLength(4);
+    expect(preview.ids).toEqual([...boardIds, ...feederIds]);
+
+    act(() => buttonWithText('Create 5 boards')!.click());
+    expect(onPreview).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it('clears onPreview on Cancel, on unmount, and on a non-board reply', async () => {
+    const onPreview = vi.fn();
+    const run = runCalculations(sampleProject);
+    renderPanel(makeProps({ project: sampleProject, run, onPreview }));
+
+    submitText('1 MDB feeding 3 SMDBs, and 1 DB under SMDB-02');
+    await findByText('Ready to create 5 boards');
+    expect(onPreview.mock.calls[onPreview.mock.calls.length - 1]?.[0]).toBeDefined();
+
+    act(() => buttonWithText('Cancel')!.click());
+    expect(onPreview).toHaveBeenLastCalledWith(undefined);
+
+    submitText('1 MDB feeding 2 SMDBs');
+    await findByText('Ready to create 3 boards');
+    expect(onPreview.mock.calls[onPreview.mock.calls.length - 1]?.[0]).toBeDefined();
+
+    submitText('what feeds DB-GF1');
+    await findByText('Supply chain for DB-GF1');
+    expect(onPreview).toHaveBeenLastCalledWith(undefined);
+
+    submitText('1 MDB feeding 2 SMDBs');
+    await findByText('Ready to create 3 boards');
+    expect(onPreview.mock.calls[onPreview.mock.calls.length - 1]?.[0]).toBeDefined();
+
+    act(() => root.unmount());
+    expect(onPreview).toHaveBeenLastCalledWith(undefined);
+    root = createRoot(host);
+  });
+
+  it('renders rename preview card, applies once with Undo, and calls onPreview(undefined)', async () => {
+    const onApply = vi.fn();
+    const onUndo = vi.fn();
+    const onPreview = vi.fn();
+    const proj: Project = {
+      ...emptyProject(),
+      boards: [
+        { id: 'MDB-01', name: 'MDB-01', kind: 'MDB' },
+        { id: 'SMDB-01', name: 'SMDB-01', kind: 'SMDB', upstreamId: 'MDB-01' },
+        { id: 'SMDB-02', name: 'SMDB-02', kind: 'SMDB', upstreamId: 'MDB-01' },
+      ],
+    };
+    const baseProps = makeProps({ project: proj, onApply, onUndo, onPreview });
+    renderPanel(baseProps);
+
+    submitText('renumber SMDBs from 5');
+
+    await findByText('Ready to rename 2 panels');
+    expect(host.textContent).toContain('SMDB-01 → SMDB-05');
+    expect(host.textContent).toContain('SMDB-02 → SMDB-06');
+    expect(onPreview).not.toHaveBeenCalledWith(expect.anything());
+
+    const renameBtn = buttonWithText('Rename 2 panels');
+    expect(renameBtn).toBeDefined();
+    expect(renameBtn!.disabled).toBe(false);
+    act(() => renameBtn!.click());
+
+    expect(onApply).toHaveBeenCalledTimes(1);
+    const [next, message, addedIds] = onApply.mock.calls[0] as [Project, string, string[] | undefined];
+    expect(message).toBe('Renamed 2 panels by the assistant');
+    expect(addedIds).toBeUndefined();
+    expect(next.boards.map((b) => b.id)).toEqual(['MDB-01', 'SMDB-05', 'SMDB-06']);
+
+    renderPanel({ ...baseProps, project: { ...next } });
+    await findByText('Renamed 2 panels');
+    const undoBtn = buttonWithText('Undo');
+    expect(undoBtn).toBeDefined();
+    act(() => undoBtn!.click());
+    expect(onUndo).toHaveBeenCalledTimes(1);
+  });
+
+  it('disables the Rename button when rename problems exist', async () => {
+    const onApply = vi.fn();
+    const proj: Project = {
+      ...emptyProject(),
+      boards: [
+        { id: 'DB-01', name: 'DB-01', kind: 'DB' },
+        { id: 'DB-03', name: 'DB-03', kind: 'DB' },
+      ],
+    };
+    renderPanel(makeProps({ project: proj, onApply }));
+
+    submitText('rename DB-03 to DB-01');
+
+    await findByText('Ready to rename 1 panel');
+    expect(host.textContent).toContain('DB-01 already exists');
+    const renameBtn = buttonWithText('Rename 1 panel');
+    expect(renameBtn).toBeDefined();
+    expect(renameBtn!.disabled).toBe(true);
+    act(() => renameBtn!.click());
+    expect(onApply).not.toHaveBeenCalled();
+  });
 });

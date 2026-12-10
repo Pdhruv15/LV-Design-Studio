@@ -178,3 +178,43 @@ describe('SLD Show: an RMU that feeds nothing yet', () => {
     expect(s.innerHTML).not.toContain('NaN');
   });
 });
+
+describe('SLD ghost preview', () => {
+  it('marks ghost boards and feeders with sld-ghost and shows the preview label', () => {
+    const incomer = whole.feeders.find((f) => f.feedsBoardId === 'SMDB-GF')!;
+    const h = document.createElement('div');
+    h.innerHTML = renderToStaticMarkup(
+      <SystemDiagram
+        project={whole}
+        results={results}
+        hideLegend
+        selectedFeederId={null}
+        selectedBoardId={null}
+        onSelectFeeder={noop}
+        onSelectBoard={noop}
+        ghostIds={['SMDB-GF', 'DB-GF1', incomer.id]}
+      />
+    );
+    expect(h.querySelector('g.bd[data-lv-id="board:SMDB-GF"]')?.classList.contains('sld-ghost')).toBe(true);
+    expect(h.querySelector(`g.fd[data-lv-id="feeder:${incomer.id}"]`)?.classList.contains('sld-ghost')).toBe(true);
+    expect(h.querySelector('g.bd[data-lv-id="board:MDB-1"]')?.classList.contains('sld-ghost')).toBe(false);
+    expect(h.querySelector('.sld-ghost-label')?.textContent).toBe('Preview · 2 boards · not created yet');
+  });
+
+  it('renders no preview label or ghost classes when ghostIds is absent', () => {
+    const h = document.createElement('div');
+    h.innerHTML = renderToStaticMarkup(
+      <SystemDiagram
+        project={whole}
+        results={results}
+        hideLegend
+        selectedFeederId={null}
+        selectedBoardId={null}
+        onSelectFeeder={noop}
+        onSelectBoard={noop}
+      />
+    );
+    expect(h.querySelector('.sld-ghost-label')).toBeNull();
+    expect(h.querySelector('.sld-ghost')).toBeNull();
+  });
+});

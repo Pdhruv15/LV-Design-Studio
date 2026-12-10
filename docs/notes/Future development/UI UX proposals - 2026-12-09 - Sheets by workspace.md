@@ -67,7 +67,7 @@ Each step is one PR; tests for the tab mapping, the filtered list and menu, and 
 2. Does the SLD-side list show the muted line "3 plan sheets — open in Design CAD → Sheets"? Recommended: yes.
 3. Should "Export set" from the SLD side include plan sheets? Recommended: no, schematic sheets only; the whole set is exported from Design CAD.
 
-## Follow-up 2026-12-10: Design CAD sheets = plan sheets only (user: don't mix the CAD sheet manager with SLD); built in v2.455
+## Follow-up 2026-12-10: Design CAD sheets = plan sheets only (user: don't mix the CAD sheet manager with SLD); built in v2.463
 
 - The sheets scope is now `'schematic' | 'plans'` (was `'schematic' | 'all'`); any tab other than SLD / Schematic is `'plans'`.
 - Design CAD → Sheets lists, counts, filters (plan types only), revision-tracks and exports (one PDF, per sheet, DXF, ZIP, register Excel / PDF) the plan sheets only; sheet numbers are unchanged.

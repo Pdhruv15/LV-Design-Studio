@@ -18,9 +18,63 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.455', date: '2026-12-10',
+    version: '2.463', date: '2026-12-10',
     items: [
       { title: 'Design CAD → Sheets shows plan sheets only', text: 'The Design CAD sheet manager now lists, counts, filters and exports the plan sheets (lighting, power, ELV and containment layouts). SLD, riser and earthing sheets stay in SLD → Sheets, with a link at the foot of the list.', action: 'sheets', actionLabel: 'Open Sheets' }
+    ]
+  },
+  {
+    version: '2.462', date: '2026-12-10',
+    items: [
+      { title: 'The assistant renames panels', text: 'Type "rename panels by level" (or "rename SMDBs on L1 by level"), "renumber SMDBs from 5" or "rename DB-03 to DB-KITCHEN". The assistant lists every old and new name first and stops on a name that is already taken; Rename applies it as one Undo step, and feeders, sheets and earthing follow the new names as they do on the Panels page. Delete and move stay on the board\'s menu.' }
+    ]
+  },
+  {
+    version: '2.461', date: '2026-12-10',
+    items: [
+      { title: 'PV rise case: busbar risers and in-line transformers count the export', text: 'In the rise case of the Voltage drop tab, the export of PV, battery and wind now also lowers the drop on a busbar riser, section by section with the export of every floor tapped at or above it, and through an in-line transformer. Before, only the cables on the path were corrected, so boards on a riser or below an in-line transformer showed less rise than they get.' }
+    ]
+  },
+  {
+    version: '2.460', date: '2026-12-10',
+    items: [
+      { title: 'The specification change list shows a clause whose project value changed since the issue as Value changed, with the old and new value', text: 'Issuing a specification revision records the project values filling its clauses, so when a linked project value changes later, the clause gets a revision mark and appears in the change list as Value changed with the old and new value.' }
+    ]
+  },
+  {
+    version: '2.459', date: '2026-12-10',
+    items: [
+      { title: 'The assistant shows new boards faded on the SLD before you create them', text: 'While the Assistant shows "Create N boards", the single-line diagram draws the result with the new boards and their incomers faded and a "Preview · N boards · not created yet" label. Nothing is added until you press Create; Cancel, a new command or closing the panel clears the preview. The preview is never exported or printed.' }
+    ]
+  },
+  {
+    version: '2.458', date: '2026-12-10',
+    items: [
+      { title: 'Transformer sizing counts only the capacitor steps that switch in', text: 'With power factor correction included, transformer sizing now takes off the kvar the automatic capacitor banks actually switch in at the design load, not their full installed rating. On small boards, where a step would make the board leading, the transformer is no longer sized as if the correction were there.' }
+    ]
+  },
+  {
+    version: '2.457', date: '2026-12-10',
+    items: [
+      { title: 'Board demand and phase balance: PV, battery and wind are no longer counted as load', text: 'A board\'s demand kW, the R / Y / B demand totals on load schedules and the SLD, and the phase currents and neutral current of the phase balance now leave generation circuits out, as the board totals and transformer sizing already did. This changes the board rows of the Voltage drop table, the per-board kW in the revision comparison and the total in the OpenDSS export on projects with PV. A generation circuit\'s own row still shows its kW.' }
+    ]
+  },
+  {
+    version: '2.456', date: '2026-12-10',
+    items: [
+      { title: 'The specification change list shows a clause moved to another place as Moved, with the number it had', text: 'A clause moved to another section or reordered within its section is marked as Moved with its previous clause number; a clause that was both moved and reworded stays Changed and notes where it moved from.' }
+    ]
+  },
+  {
+    version: '2.455', date: '2026-12-10',
+    items: [
+      { title: 'Power factor calculations ignore bad numbers instead of giving odd results', text: 'Negative or empty kW, kVA, kWh, kvar and step values from Excel imports or the command-line tools now count as zero, an invalid power factor falls back to the default, and a board that needs no capacitor bank shows exactly 0 kvar. Valid inputs give the same results as before.' }
+    ]
+  },
+  {
+    version: '2.454', date: '2026-12-10',
+    items: [
+      { title: 'Load flow: PV, battery and wind are no longer counted as load', text: 'The per-phase load flow now works each board at full load with the generation off, as the voltage drop study does. Before, a PV, battery or wind circuit\'s kW was added to the load, which overstated the drop, the neutral current and the unbalance.' }
     ]
   },
   {
