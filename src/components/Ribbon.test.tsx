@@ -200,11 +200,11 @@ describe('Ribbon', () => {
     expect(groupsOf(render('sld', { view: 'design', cad: cad(), sheets }))).toContain('Boards');
   });
 
-  it('tabForView keeps the tab the sheets are opened from; Design CAD keeps the whole set', () => {
+  it('tabForView keeps the tab the sheets are opened from; Design CAD lists the plan sheets', () => {
     expect(tabForView('drawings', 'sld')).toBe('sld');
     expect(tabForView('drawing-register', 'schematic')).toBe('schematic');
     expect(tabForView('drawings', 'cad')).toBe('cad');
-    expect(tabForView('drawings', 'reports')).toBe('cad'); // from Documents: the whole set
+    expect(tabForView('drawings', 'reports')).toBe('cad'); // from Documents: Design CAD's plan sheets
     expect(viewForTab('cad', 'drawings')).toBe('drawings');
     expect(viewForTab('sld', 'cable-schedule')).toBe('design');
   });
@@ -214,7 +214,8 @@ describe('Ribbon', () => {
     const html = render('cad', { view: 'drawings', cad: cad(), sheets });
     expect(html).toMatch(/id="ribbon-cad-elec"[^>]*aria-selected="true"/);
     expect(groupsOf(html)).toEqual(['Markup', 'On panels', 'Sheet', 'Sheet set']);
-    for (const label of ['All sheets', 'SLD layout', 'Title block', 'Issues']) expect(html, label).toContain(`aria-label="${label}"`);
+    for (const label of ['All sheets', 'Title block', 'Issues']) expect(html, label).toContain(`aria-label="${label}"`);
+    expect(html).not.toContain('aria-label="SLD layout"'); // the SLD layout belongs to the SLD tab
     // With labels LVCAD has no sheet tools, so a sheets page opens on Sheets (the markup is on Annotate, RibbonDraw.test).
     const all = render('cad', { view: 'drawings', cad: cad({ labels: true }), sheets });
     expect(all).toMatch(/id="ribbon-cad-sheets"[^>]*aria-selected="true"/);

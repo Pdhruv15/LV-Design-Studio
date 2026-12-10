@@ -49,12 +49,14 @@ const GROUP_OF: Record<DrawingSheet['kind'], string> = { legend: 'SLD', system: 
 
 /** Design CAD → Sheets, on the left: All sheets (the drawing register) and every sheet of the set grouped as SLD,
  * riser, earthing and plans. Click a sheet to open it; right-click for more. */
-export function SheetList({ project, active, selectedBoardId, onActive, onChange, onStatus, run, scope = 'all', onOpenCad }: {
+export function SheetList({ project, active, selectedBoardId, onActive, onChange, onStatus, run, scope = 'plans', onOpenCad, onOpenSld }: {
   project: Project; active: string | null; selectedBoardId: string | null; run?: CalcRun;
-  /** 'schematic' (opened from the SLD tab) lists SLD, riser and earthing sheets only; plan sheets stay in Design CAD. */
-  scope?: 'schematic' | 'all';
+  /** 'schematic' (SLD tab) lists SLD, riser and earthing sheets only; 'plans' (Design CAD) the plan sheets only. */
+  scope?: 'schematic' | 'plans';
   /** Switches the ribbon to Design CAD (the link to the plan sheets). */
   onOpenCad?: () => void;
+  /** Switches the ribbon to the SLD tab (the other sheets live there). */
+  onOpenSld?: () => void;
   onActive: (id: string | null) => void; onChange: (p: Project) => void; onStatus: (m: string) => void;
 }) {
   const ow = useOwnerWindow();
@@ -97,18 +99,20 @@ export function SheetList({ project, active, selectedBoardId, onActive, onChange
   const rev = currentRevision(project)?.id;
   const schematic = scope === 'schematic';
   const planCount = set.sheets.filter((x) => x.kind === 'plan').length;
-  const shown = schematic ? set.sheets.filter((x) => x.kind !== 'plan') : set.sheets;
+  const shown = set.sheets.filter((x) => (x.kind === 'plan') !== schematic);
+  const otherCount = set.sheets.length - shown.length;
   const groups = ['SLD', 'Riser', 'Earthing', 'Plans'].map((g) => [g, shown.filter((x) => GROUP_OF[x.kind] === g)] as const).filter(([, list]) => list.length);
 
   return (
     <nav className="sheet-list" aria-label="Sheets" onMouseLeave={() => setAddOpen(false)}>
       <button className={`sl-item${active === null ? ' on' : ''}`} onClick={() => onActive(null)} title="The drawing register: every sheet with filters, bulk changes, layout, title block and numbering, issues and export">
-        <b>All sheets</b><span className="m">{schematic ? `${shown.length} schematic sheets` : `${set.sheets.length} in the set`}</span>
+        <b>All sheets</b><span className="m">{schematic ? `${shown.length} schematic sheets` : `${shown.length} plan sheets`}</span>
       </button>
       <div className="st-add">
         <button className="chip" onClick={() => setAddOpen(!addOpen)} title="Add a sheet">+ New sheet</button>
         {addOpen && (
           <div className="dw-menu st-menu-down">
+            {schematic && (<>
             <div className="st-menu-h">SLD</div>
             <button onClick={() => void newFromSelection()}>Panel and its branch{selectedBoardId ? ` (${selectedBoardId})` : '…'}</button>
             <button onClick={() => { close(); const r = addSheet(set, [], `SLD — sheet ${set.sheets.length + 1}`); save(r.set); onActive(r.id); }}>Empty sheet (tick panels)</button>
@@ -147,6 +151,7 @@ export function SheetList({ project, active, selectedBoardId, onActive, onChange
               const earthing = set.sheets.find((x) => x.kind === 'earthing');
               return <button title="The earthing schematic from Design → Earth pits, as a drawing sheet" onClick={() => { close(); if (earthing) { onActive(earthing.id); return; } const r = addEarthingSheet(set, project); save(r.set); onActive(r.id); }}>{earthing ? 'Earthing schematic (open)' : 'Earthing schematic'}</button>;
             })()}
+            </>)}
             {!schematic && <div className="st-menu-h">Plans</div>}
             {!schematic && PLAN_TYPES.map((t) => (
               <button key={`p${t}`} title="A sheet at 1:100 for every level with something on this layout; a level too big for A1 goes over several sheets with a key plan" onClick={() => {
@@ -174,6 +179,9 @@ export function SheetList({ project, active, selectedBoardId, onActive, onChange
       ))}
       {schematic && planCount > 0 && (
         <p className="m sl-plans">{planCount} plan sheet{planCount === 1 ? '' : 's'} — <button className="linkish" onClick={() => onOpenCad?.()}>open in Design CAD → Sheets</button></p>
+      )}
+      {!schematic && otherCount > 0 && (
+        <p className="m sl-plans">{otherCount} SLD sheet{otherCount === 1 ? '' : 's'} — <button className="linkish" onClick={() => onOpenSld?.()}>open in SLD → Sheets</button></p>
       )}
       {menu && (
         <>
