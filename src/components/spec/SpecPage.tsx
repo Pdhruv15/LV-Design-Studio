@@ -253,7 +253,7 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
   // ---- the specification's own revisions
   const changes = useMemo(() => specChanges(doc), [doc]);
   const marks = marksOf(doc), revs = doc.revisions ?? [], lastRev = revs[revs.length - 1];
-  const changeList = useMemo(() => changeRows(doc, view, changes), [doc, view, changes]);
+  const changeList = useMemo(() => changeRows(doc, view, changes, project), [doc, view, changes, project]);
   const [revId, setRevId] = useState(''), [revNote, setRevNote] = useState(''), [revBy, setRevBy] = useState('');
   const idToIssue = revId.trim() || nextRevisionId(revs);
   const issueError = revisionIdError(doc, idToIssue) ?? (!revNote.trim() ? 'Say what this revision is (e.g. Issued for tender).' : !changedSinceIssue(doc) ? `Nothing has changed since revision ${lastRev?.id}.` : !included ? 'Include a section first.' : undefined);

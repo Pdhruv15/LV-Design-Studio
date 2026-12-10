@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.456', date: '2026-12-10',
+    items: [
+      { title: 'The specification change list shows a clause moved to another place as Moved, with the number it had', text: 'A clause moved to another section or reordered within its section is marked as Moved with its previous clause number; a clause that was both moved and reworded stays Changed and notes where it moved from.' }
+    ]
+  },
+  {
     version: '2.455', date: '2026-12-10',
     items: [
       { title: 'Power factor calculations ignore bad numbers instead of giving odd results', text: 'Negative or empty kW, kVA, kWh, kvar and step values from Excel imports or the command-line tools now count as zero, an invalid power factor falls back to the default, and a board that needs no capacitor bank shows exactly 0 kvar. Valid inputs give the same results as before.' }
