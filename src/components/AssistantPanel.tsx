@@ -18,7 +18,10 @@ const SETUP_EXAMPLES = [
   '1 MDB feeding 3 SMDBs',
   'Building A with basement, ground, 1st to 3rd floor and roof',
   'Use the consultant job folder',
+  'Rename SMDBs by level',
 ] as const;
+
+const RENAME_PREVIEW_LIMIT = 50;
 
 const ASK_EXAMPLES = [
   'What is failing?',
@@ -178,7 +181,7 @@ export default function AssistantPanel({
         const alreadyHasFolder = preview.kind === 'jobFolder' && Boolean(curProject.folder);
         reply = { kind: 'setup', command: r.command, preview, alreadyHasFolder };
         if (
-          (preview.kind === 'boards' || preview.kind === 'building' || preview.kind === 'details') ||
+          (preview.kind === 'boards' || preview.kind === 'building' || preview.kind === 'details' || preview.kind === 'rename') ||
           (preview.kind === 'jobFolder' && !alreadyHasFolder)
         ) {
           status = 'pending';
@@ -284,17 +287,23 @@ export default function AssistantPanel({
   const refreshAndCheck = (
     ex: Exchange,
     command: SetupCommand,
-    shown: Extract<SetupPreview, { kind: 'boards' | 'building' | 'details' | 'jobFolder' }>,
+    shown: Extract<SetupPreview, { kind: 'boards' | 'building' | 'details' | 'jobFolder' | 'rename' }>,
   ): SetupPreview | null => {
     const fresh = previewSetup(project, command);
     const alreadyHasFolder = fresh.kind === 'jobFolder' && Boolean(project.folder);
+    const pairsChanged =
+      fresh.kind === 'rename' &&
+      shown.kind === 'rename' &&
+      (fresh.pairs.length !== shown.pairs.length ||
+        fresh.pairs.some((p, i) => p.from !== shown.pairs[i]?.from || p.to !== shown.pairs[i]?.to));
     const changed =
       fresh.kind !== shown.kind ||
       fresh.summary !== shown.summary ||
+      pairsChanged ||
       (fresh.kind === 'jobFolder' && alreadyHasFolder);
     if (changed) {
       const nextStatus: Exchange['status'] =
-        (fresh.kind === 'boards' || fresh.kind === 'building' || fresh.kind === 'details') ||
+        (fresh.kind === 'boards' || fresh.kind === 'building' || fresh.kind === 'details' || fresh.kind === 'rename') ||
         (fresh.kind === 'jobFolder' && !alreadyHasFolder)
           ? 'pending'
           : undefined;
@@ -365,6 +374,26 @@ export default function AssistantPanel({
     });
   };
 
+  const applyRename = (
+    ex: Exchange,
+    command: SetupCommand,
+    preview: Extract<SetupPreview, { kind: 'rename' }>,
+  ) => {
+    const fresh = refreshAndCheck(ex, command, preview);
+    if (!fresh || fresh.kind !== 'rename' || !fresh.next || fresh.problems.length > 0) return;
+    const count = fresh.pairs.length;
+    const noun = count === 1 ? 'panel' : 'panels';
+    const message = `Renamed ${count} ${noun} by the assistant`;
+    onApply(fresh.next, message, undefined);
+    setLastAppliedId(ex.id);
+    pendingCapture.current = { id: ex.id, before: project };
+    markExchange(ex.id, {
+      reply: { kind: 'setup', command, preview: fresh },
+      status: 'applied',
+      appliedMessage: message,
+    });
+  };
+
   const handleUndo = (exId: number) => {
     onUndo();
     setLastAppliedId(null);
@@ -380,8 +409,9 @@ export default function AssistantPanel({
     alreadyHasFolder?: boolean,
     updatedNotice?: boolean,
   ) => {
+    const staleAction = preview.kind === 'rename' ? 'Rename' : 'Create';
     const staleNotice = updatedNotice ? (
-      <p className="asst-note">The project changed, so the preview was updated. Check it and press Create again.</p>
+      <p className="asst-note">The project changed, so the preview was updated. Check it and press {staleAction} again.</p>
     ) : null;
 
     if (preview.kind === 'boards') {
@@ -446,6 +476,70 @@ export default function AssistantPanel({
           <div className="asst-actions">
             <button type="button" className="chip primary sm" onClick={() => applyBoards(ex, command, preview)}>
               Create {count} {noun}
+            </button>
+            <button type="button" className="chip sm" onClick={() => markExchange(ex.id, { status: 'cancelled' })}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    if (preview.kind === 'rename') {
+      const count = preview.pairs.length;
+      const noun = count === 1 ? 'panel' : 'panels';
+
+      if (ex.status === 'applied') {
+        return (
+          <div className="asst-card">
+            <div className="asst-card-title">Renamed {count} {noun}</div>
+            <p className="asst-note">{ex.appliedMessage ?? preview.summary}</p>
+            {canUndo(ex) && (
+              <div className="asst-actions">
+                <button type="button" className="chip sm" onClick={() => handleUndo(ex.id)}>Undo</button>
+              </div>
+            )}
+          </div>
+        );
+      }
+
+      if (ex.status === 'cancelled') {
+        return <div className="asst-card"><p className="asst-note">Cancelled.</p></div>;
+      }
+
+      const shownPairs = preview.pairs.slice(0, RENAME_PREVIEW_LIMIT);
+      const remaining = preview.pairs.length - shownPairs.length;
+
+      return (
+        <div className="asst-card">
+          {staleNotice}
+          <div className="asst-card-title">Ready to rename {count} {noun}</div>
+          <div className="asst-tree">
+            {shownPairs.map((p) => (
+              <div key={p.from} className="asst-tree-row">
+                <b>{p.from} → {p.to}</b>
+                {p.level && <span className="m">{p.level}</span>}
+              </div>
+            ))}
+          </div>
+          {remaining > 0 && <p className="asst-more">+{remaining} more</p>}
+          {preview.skipped > 0 && (
+            <p className="asst-note">
+              {preview.skipped} {preview.skipped === 1 ? 'panel has' : 'panels have'} no level and{' '}
+              {preview.skipped === 1 ? 'keeps its name' : 'keep their names'}.
+            </p>
+          )}
+          {preview.problems.map((p, i) => (
+            <p key={i} className="asst-note">{p}</p>
+          ))}
+          <div className="asst-actions">
+            <button
+              type="button"
+              className="chip primary sm"
+              disabled={preview.problems.length > 0 || !preview.next}
+              onClick={() => applyRename(ex, command, preview)}
+            >
+              Rename {count} {noun}
             </button>
             <button type="button" className="chip sm" onClick={() => markExchange(ex.id, { status: 'cancelled' })}>
               Cancel
@@ -528,7 +622,7 @@ export default function AssistantPanel({
     }
 
     if (preview.kind === 'ask') {
-      const tags = extractAskTags(preview.ask);
+      const tags = command.kind === 'boards' ? extractAskTags(preview.ask) : [];
       return (
         <div className="asst-card">
           {staleNotice}

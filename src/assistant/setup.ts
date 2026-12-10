@@ -1,15 +1,22 @@
-import type { LevelKind, Project, ProjectInfo } from '../types';
+import type { Board, LevelKind, Project, ProjectInfo } from '../types';
 import {
   planBatchHierarchy,
   type BatchHierarchyPlan,
   type BatchHierarchySpec,
   type PanelDraftEdits,
 } from '../model/hierarchyBuilder';
-import { floorList, type Floor } from '../model/levels';
+import { findFloor, floorList, type Floor } from '../model/levels';
 import { addBuilding, addLevel, type NewLevel } from '../model/buildingEdit';
 import { BUILT_IN_TEMPLATES } from '../model/folderTemplateBuiltins';
+import {
+  proposeNumbers,
+  renameByLevel,
+  renamePanels,
+  renameProblems,
+} from '../model/renamePanels';
+import { roleOf } from '../model/emergency';
 import type { BoardGroup, SetupCommand } from './reader';
-import { levelRank, parseLevel, type BoardType } from './terms';
+import { levelRank, normalizeBoardTag, parseLevel, type BoardType } from './terms';
 
 export type SetupPreview =
   | {
@@ -27,6 +34,14 @@ export type SetupPreview =
     }
   | { kind: 'details'; next: Project; changed: string[]; summary: string }
   | { kind: 'jobFolder'; templateId: string; templateName: string; summary: string }
+  | {
+      kind: 'rename';
+      pairs: { from: string; to: string; level?: string }[];
+      problems: string[];
+      skipped: number;
+      summary: string;
+      next?: Project;
+    }
   | { kind: 'ask'; ask: string }
   | { kind: 'refused'; message: string };
 
@@ -36,6 +51,7 @@ export interface SetupOptions {
 }
 
 const DEFAULT_MAX_BOARDS = 50;
+const MAX_RENAME_PAIRS = 200;
 const SUPPORTED_BOARD_TYPES = new Set<BoardType>(['MDB', 'SMDB', 'DB']);
 const ALL_BOARD_TYPES = new Set<string>([
   'MDB',
@@ -571,6 +587,152 @@ function previewJobFolder(
   };
 }
 
+function matchesBoardTypes(project: Project, board: Board, types: BoardType[]): boolean {
+  const role = roleOf(project, board);
+  return types.some(
+    (t) =>
+      role === t ||
+      (t === 'MDB' && role === 'LV-MDB') ||
+      (t === 'EMDB' && role === 'LV-EMDB'),
+  );
+}
+
+function findCloseBoardIds(project: Project, target: string): string[] {
+  const lower = target.toLowerCase();
+  const dashIdx = lower.indexOf('-');
+  const prefix = dashIdx > 0 ? lower.slice(0, dashIdx + 1) : '';
+  const digits = lower.replace(/\D+/g, '');
+  const scored: { id: string; score: number }[] = [];
+  for (const b of project.boards) {
+    const idLower = b.id.toLowerCase();
+    let score = 0;
+    if (prefix && idLower.startsWith(prefix)) score += 2;
+    if (digits && idLower.includes(digits)) score += 2;
+    if (idLower.includes(lower) || lower.includes(idLower)) score += 1;
+    if (score > 0) scored.push({ id: b.id, score });
+  }
+  scored.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
+  return scored.slice(0, 5).map((s) => s.id);
+}
+
+function previewRename(
+  project: Project,
+  command: Extract<SetupCommand, { kind: 'rename' }>,
+): SetupPreview {
+  let pairs: { from: string; to: string; level?: string }[] = [];
+  let skipped = 0;
+
+  if (command.mode === 'byLevel') {
+    const typeMatched =
+      command.types && command.types.length > 0
+        ? project.boards.filter((b) => matchesBoardTypes(project, b, command.types!))
+        : project.boards;
+
+    let buildingId: string | undefined;
+    if (command.building) {
+      const targetName = command.building.trim().toLowerCase();
+      const bldg = (project.building?.buildings ?? []).find(
+        (b) => b.name.trim().toLowerCase() === targetName,
+      );
+      if (!bldg) {
+        return { kind: 'ask', ask: `There is no building named ${command.building}.` };
+      }
+      buildingId = bldg.id;
+    }
+
+    if (command.level) {
+      const floors = floorList(project.building).filter(
+        (f) => !buildingId || f.buildingId === buildingId,
+      );
+      const hasLevel = floors.some(
+        (f) => parseLevel(f.tag) === command.level || parseLevel(f.name) === command.level,
+      );
+      if (!hasLevel) {
+        return { kind: 'ask', ask: `No level ${command.level} found.` };
+      }
+    }
+
+    const eligible: Board[] = [];
+    for (const b of typeMatched) {
+      const f = findFloor(project.building, b.level);
+      if (!f) {
+        if (!command.level) skipped++;
+        continue;
+      }
+      if (buildingId && f.buildingId !== buildingId) continue;
+      if (
+        command.level &&
+        parseLevel(f.tag) !== command.level &&
+        parseLevel(f.name) !== command.level
+      ) {
+        continue;
+      }
+      eligible.push(b);
+    }
+
+    const only = new Set(eligible.map((b) => b.id));
+    pairs = renameByLevel(project, only);
+  } else if (command.mode === 'number') {
+    const { names } = proposeNumbers(project, command.type, 'incremental', command.start);
+    const byId = new Map(project.boards.map((b) => [b.id, b]));
+    for (const [from, to] of Object.entries(names)) {
+      if (from === to) continue;
+      const b = byId.get(from);
+      const lvl = b ? findFloor(project.building, b.level)?.tag : undefined;
+      pairs.push({ from, to, ...(lvl ? { level: lvl } : {}) });
+    }
+  } else {
+    const lowerFrom = command.from.toLowerCase();
+    const board =
+      project.boards.find((b) => b.id.toLowerCase() === lowerFrom) ??
+      project.boards.find((b) => normalizeBoardTag(b.id) === command.from);
+    if (!board) {
+      const close = findCloseBoardIds(project, command.from);
+      if (close.length > 0) {
+        return {
+          kind: 'ask',
+          ask: `No panel named ${command.from}. Did you mean ${formatOrList(close)}?`,
+        };
+      }
+      return { kind: 'refused', message: `No panel named ${command.from}.` };
+    }
+    if (board.id !== command.to) {
+      const lvl = findFloor(project.building, board.level)?.tag;
+      pairs = [{ from: board.id, to: command.to, ...(lvl ? { level: lvl } : {}) }];
+    }
+  }
+
+  if (pairs.length === 0) {
+    if (skipped > 0) {
+      return {
+        kind: 'refused',
+        message: `Nothing to rename: ${skipped} ${skipped === 1 ? 'panel has' : 'panels have'} no level and ${skipped === 1 ? 'keeps its name' : 'keep their names'}.`,
+      };
+    }
+    return { kind: 'refused', message: 'Nothing to rename: the names already match.' };
+  }
+
+  if (pairs.length > MAX_RENAME_PAIRS) {
+    return {
+      kind: 'refused',
+      message: `That renames ${pairs.length} panels; narrow it by type or level.`,
+    };
+  }
+
+  const problems = renameProblems(project, pairs);
+  const next = problems.length === 0 ? renamePanels(project, pairs) : undefined;
+  const summary = `Rename ${pairs.length} ${pairs.length === 1 ? 'panel' : 'panels'}`;
+
+  return {
+    kind: 'rename',
+    pairs,
+    problems,
+    skipped,
+    summary,
+    ...(next ? { next } : {}),
+  };
+}
+
 export function previewSetup(
   project: Project,
   command: SetupCommand,
@@ -589,6 +751,8 @@ export function previewSetup(
         return previewDetails(project, command);
       case 'jobFolder':
         return previewJobFolder(command.template, templates);
+      case 'rename':
+        return previewRename(project, command);
       default:
         return { kind: 'ask', ask: 'Unsupported setup command.' };
     }

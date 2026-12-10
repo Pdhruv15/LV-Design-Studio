@@ -4,7 +4,7 @@ import { readCommand, type Reading } from './reader';
 const MSG_ENG =
   "I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit.";
 const MSG_EDIT =
-  "Version 1 only adds and finds. Rename and delete are on the board's menu.";
+  "I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu.";
 const MSG_HELP =
   'I can set up boards, levels, project details and the job folder, or find boards, schedules and results. Try: 1 MDB feeding 3 SMDBs.';
 
@@ -673,11 +673,17 @@ const CASES: [string, Reading][] = [
     { v: 1, type: 'refused', reason: 'engineering-value', message: MSG_ENG },
   ],
 
-  // --- Refused: Edits ---
+  // --- Setup: Rename ---
   [
     'rename DB-01 to DB-L1',
-    { v: 1, type: 'refused', reason: 'edit', message: MSG_EDIT },
+    {
+      v: 1,
+      type: 'setup',
+      command: { kind: 'rename', mode: 'one', from: 'DB-01', to: 'DB-L1' },
+    },
   ],
+
+  // --- Refused: Edits ---
   [
     'delete SMDB-02',
     { v: 1, type: 'refused', reason: 'edit', message: MSG_EDIT },

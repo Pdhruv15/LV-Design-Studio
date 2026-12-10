@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.461', date: '2026-12-10',
+    items: [
+      { title: 'The assistant renames panels', text: 'Type "rename panels by level" (or "rename SMDBs on L1 by level"), "renumber SMDBs from 5" or "rename DB-03 to DB-KITCHEN". The assistant lists every old and new name first and stops on a name that is already taken; Rename applies it as one Undo step, and feeders, sheets and earthing follow the new names as they do on the Panels page. Delete and move stay on the board\'s menu.' }
+    ]
+  },
+  {
     version: '2.459', date: '2026-12-10',
     items: [
       { title: 'The assistant shows new boards faded on the SLD before you create them', text: 'While the Assistant shows "Create N boards", the single-line diagram draws the result with the new boards and their incomers faded and a "Preview · N boards · not created yet" label. Nothing is added until you press Create; Cancel, a new command or closing the panel clears the preview. The preview is never exported or printed.' }
