@@ -4,7 +4,7 @@ import type { Project } from '../../types';
 import { cables } from '../../calc/cableTable';
 import { cableSizeText } from '../../calc/electrical';
 import { boardsInSupplyOrder } from '../../calc/summary';
-import { addVdCable, editVdCable, groupByPanel, motorStartVdLimit, suggestCable, vdCandidates, vdFormula, vdPath, vdRow, worstFinalCircuits, type VdEdit, type VdRow } from '../../calc/voltageDrop';
+import { addVdCable, editVdCable, groupByPanel, motorStartVdLimit, suggestCable, vdCandidates, vdDropTooltip, vdFormula, vdPath, vdRow, worstFinalCircuits, type VdEdit, type VdRow } from '../../calc/voltageDrop';
 import { riserVd, type RiserVd } from '../../calc/busbar';
 import { resistanceFactor } from '../../calc/electrical';
 import { buildVdReportHtml, scopeLabel, startText, VD_HEADERS, vdCsvCells } from '../../docs/voltageDropReport';
@@ -238,6 +238,7 @@ export default function VoltageDropStudy({ project, calcProject = project, stale
                   ...rs.map((r) => {
                     const fix = r.status !== 'ok' && !r.finalCircuit ? suggestCable(calcProject, calcProject.feeders.find((f) => f.id === r.feeder.id) ?? r.feeder) : undefined;
                     const fc = r.finalCircuit;
+                    const dropTip = vdDropTooltip(calcProject, r);
                     return (
                     <Fragment key={r.feeder.id}>
                     <tr className={`${focus?.feeder.id === r.feeder.id ? 'vd-focus' : ''}${fc ? ' vd-final' : ''}`} onClick={() => setFocusId(r.feeder.id)}>
@@ -257,9 +258,9 @@ export default function VoltageDropStudy({ project, calcProject = project, stale
                       {fc ? <td>{r.feeder.lengthM.toFixed(0)}</td> : <EditCell kind="number" min={1} value={r.feeder.lengthM} display={r.feeder.lengthM.toFixed(0)} onCommit={(v) => edit(r.feeder.id, { lengthM: v })} />}
                       <td>{r.mvPerAm.toFixed(3)}</td>
                       <td>{r.vdV.toFixed(2)}</td>
-                      <td>{txt.pct(r.vdPct)}</td>
-                      <td>{txt.pct(r.upstreamPct)}</td>
-                      <td className={r.status}><b>{txt.pct(r.totalPct)}</b></td>
+                      <td title={dropTip}>{txt.pct(r.vdPct)}</td>
+                      <td title={dropTip}>{txt.pct(r.upstreamPct)}</td>
+                      <td className={r.status} title={dropTip}><b>{txt.pct(r.totalPct)}</b></td>
                       <td>{r.limitPct.toFixed(1)}</td>
                       <td className={r.startPct !== undefined && r.startPct > motorStartVdLimit() ? 'bad' : ''} title={r.startPct !== undefined ? `Drop while starting (running drop × starting current), limit ${motorStartVdLimit()} %` : undefined}>{startText(r)}</td>
                       <StatusCell status={r.status} />

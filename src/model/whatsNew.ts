@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.467', date: '2026-12-10',
+    items: [
+      { title: 'Busbar riser stacks, downstream panels and tap-off details', text: 'On the Busbar riser drawing, panels fed by an SMDB on its own floor now stack vertically on one branch with non-overlapping cable labels, growing only the rows that hold a stack. The Busbar riser page adds a Boards on this riser card naming the panels behind each tap-off and its floor MD, plus an editable tap-off cable warning length (default 15 m). Voltage drop board rows split upstream, busway and own cable drops in their tooltip, and Board properties → Supply shows the tap-off riser, floor, cable and long-cable warning.' }
+    ]
+  },
+  {
     version: '2.465', date: '2026-12-10',
     items: [
       { title: 'Earth riser cables are checked', text: 'Earth pits → Checks now lists an Earth riser group. The riser cable is checked against the most onerous panel above the LV room floor, and the LV room cable against every panel on the riser (IEC 60364-5-54: the larger of Table 54.2 and the adiabatic size, with k from the cable\'s insulation and the project ambient). A cable that is too small shows "needs … mm²" in the settings drawer with a Use button, and a to-do on the Dashboard.' }

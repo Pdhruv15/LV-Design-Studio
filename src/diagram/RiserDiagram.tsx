@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { Project } from '../types';
-import { riserLayout, U, ROW_H, type RiserLayout } from './riserLayout';
+import { riserLayout, U, type RiserLayout } from './riserLayout';
 import { PANEL_SYMBOL_IDS, Sym, SYM_SCALE, SYMBOLS } from './symbolLibrary';
 import { legendLineY, legendPxFor, legendRows } from './legendLayout';
 
@@ -65,7 +65,7 @@ export default function RiserDiagram({ project, buildingId, layout: given }: { p
       <svg viewBox={`0 0 ${L.width} ${L.height}`} width={L.width} height={L.height} data-w={L.width} data-h={L.height}>
         {L.rows.map((r, i) => (
           <g key={i}>
-            <line x1={0} y1={r.y + ROW_H / 2} x2={L.width} y2={r.y + ROW_H / 2} className="riser-floor" />
+            <line x1={0} y1={r.y + r.height / 2} x2={L.width} y2={r.y + r.height / 2} className="riser-floor" />
             <text x={0.3 * U} y={r.y - 2} className="b">{r.label}</text>
             <text x={0.3 * U} y={r.y + 0.65 * U} className="m">{r.sub}</text>
           </g>

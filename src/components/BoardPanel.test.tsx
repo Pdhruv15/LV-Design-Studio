@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import BoardPanel, { type BoardTab } from './BoardPanel';
 import BoardEditForm from './BoardEditForm';
 import { sampleProject } from '../data/sampleProject';
+import { addG10RiserMockup } from '../model/riserMockup';
 import { evaluateProject } from '../calc/electrical';
 import type { Board, Project } from '../types';
 
@@ -144,5 +145,31 @@ describe('BoardEditForm: the Supply tab', () => {
     open(sub);
     expect(host.textContent).toContain('Supplied from MDB-A.');
     expect(tab('Supply')).toBeUndefined();
+  });
+});
+
+describe('BoardPanel: board on a busbar riser tap-off (B2)', () => {
+  it('shows the tap-off line, cable text and length warning against tapOffCableWarnM', () => {
+    const r = addG10RiserMockup(sampleProject, 'MDB-1');
+    const l10Id = r.panelIds[r.panelIds.length - 1];
+    const l10 = r.project.boards.find((b) => b.id === l10Id)!;
+    const mdb = r.project.boards.find((b) => b.id === 'MDB-1')!;
+    panel(r.project, l10, 'supply', mdb);
+    expect(host.textContent).toContain('Fed from MDB-1 through G+10 Main Busbar Riser, tap-off at Level 10');
+    expect(dd('Tap-off cable')).toContain('4C 70 mm² · 8 m');
+    expect(host.querySelector('.warn')).toBeNull();
+
+    // Long tap-off cable triggers warning above default 15 m; custom tapOffCableWarnM raises or lowers threshold.
+    const inc = r.project.feeders.find((f) => f.feedsBoardId === l10Id)!;
+    const pLong: Project = { ...r.project, feeders: r.project.feeders.map((f) => (f.id === inc.id ? { ...f, lengthM: 20 } : f)) };
+    panel(pLong, l10, 'supply', mdb);
+    expect(host.textContent).toContain('Tap-off cable 20 m (above 15 m)');
+    expect(dd('Tap-off cable')).toContain('4C 70 mm² · 20 m');
+
+    panel({ ...pLong, tapOffCableWarnM: 25 }, l10, 'supply', mdb);
+    expect(host.textContent).not.toContain('Tap-off cable 20 m');
+
+    panel({ ...r.project, tapOffCableWarnM: 5 }, l10, 'supply', mdb);
+    expect(host.textContent).toContain('Tap-off cable 8 m (above 5 m)');
   });
 });

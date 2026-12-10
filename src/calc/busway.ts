@@ -1,4 +1,4 @@
-import type { Project } from '../types';
+import type { Board, Feeder, Project } from '../types';
 import { BUSWAY_R_OPERATING_FACTOR, sizeRiser, type BusRiser, type BusbarType } from './busbar';
 import { boardOf, memoized } from './network';
 import { K_THETA_MIN } from './scSketch';
@@ -55,5 +55,50 @@ function tapOf(project: Project, riser: BusRiser, boardId: string): BuswayTap | 
     zMax: { r: r20, x },
     zMin: { r: r20 * K_THETA_MIN, x },
     loop: { r: (r20 + buswayPeMohmPerM(type) * km) * BUSWAY_R_OPERATING_FACTOR, x }
+  };
+}
+
+/** Default length (m) above which a busbar tap-off cable warns that the busway is counted separately. */
+export const DEFAULT_TAP_OFF_CABLE_WARN_M = 15;
+
+/** Editable tap-off cable warning length for the project (m): the typed positive value, else 15 m. */
+export const tapOffCableWarnM = (project: Pick<Project, 'tapOffCableWarnM'>): number => {
+  const v = project.tapOffCableWarnM;
+  return v !== undefined && Number.isFinite(v) && v > 0 ? v : DEFAULT_TAP_OFF_CABLE_WARN_M;
+};
+
+export interface TapOffInfo {
+  riser: BusRiser;
+  sourceBoardId: string;
+  floor: string;
+  tap?: BuswayTap;
+  incomer?: Feeder;
+  cableText?: string;
+  warnM: number;
+  longCableWarning?: string;
+}
+
+/** Supply details for a board fed from a busbar riser's tap-off (riser proposal B2), or undefined when not on a riser. */
+export function boardTapOffInfo(project: Project, board: Board): TapOffInfo | undefined {
+  if (!board.upstreamId || !project.busRisers?.length) return undefined;
+  const riser = project.busRisers.find((r) => r.sourceBoardId === board.upstreamId && r.floors.some((f) => f.boardId === board.id));
+  if (!riser) return undefined;
+  const floorEntry = riser.floors.find((f) => f.boardId === board.id)!;
+  const incomer = project.feeders.find((f) => f.boardId === board.upstreamId && f.feedsBoardId === board.id);
+  const runs = incomer ? Math.max(1, Math.round(incomer.parallel ?? 1)) : 1;
+  const cableText = incomer ? `${runs > 1 ? `${runs}× ` : ''}${incomer.cores}C ${incomer.cableCsaMm2} mm² · ${incomer.lengthM} m` : undefined;
+  const warnM = tapOffCableWarnM(project);
+  const longCableWarning = incomer && incomer.lengthM > warnM
+    ? `Tap-off cable ${incomer.lengthM} m (above ${warnM} m) — is this the cable from the tap-off box? The busway up to ${floorEntry.name} is counted separately.`
+    : undefined;
+  return {
+    riser,
+    sourceBoardId: board.upstreamId,
+    floor: floorEntry.name,
+    tap: buswayTapOf(project, board.id),
+    incomer,
+    cableText,
+    warnM,
+    longCableWarning
   };
 }
