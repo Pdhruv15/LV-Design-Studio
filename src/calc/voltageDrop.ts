@@ -3,7 +3,8 @@ import { feederVoltageV } from './boardVoltage';
 import { feederFamily } from './cableFamily';
 import { rule } from '../database/catalog';
 import { busductPerKm } from './busduct';
-import { boardDemandKw, cableLengthM, designCurrentA, feederStartVdPct, incomerBasis, rOperatingOhmPerKm, runsOf, upstreamVoltageDropPct, validLoadKw, validPowerFactor, validVoltageV, type Status } from './electrical';
+import { buswayTapOf } from './busway';
+import { boardDemandKw, buswayVdPct, cableLengthM, designCurrentA, feederStartVdPct, incomerBasis, rOperatingOhmPerKm, runsOf, upstreamVoltageDropPct, validLoadKw, validPowerFactor, validVoltageV, type Status } from './electrical';
 import { isScheduleCircuit, scheduleCircuits } from './loadSchedule';
 import { boardsInSupplyOrder, loadTypeOf } from './summary';
 import { isMotor, starterInfo, starterOf } from './motor';
@@ -238,6 +239,18 @@ export function worstFinalCircuits(project: Project): VdRow[] {
   });
 }
 
+/** Tooltip splitting a board row's voltage drop into upstream, busway (when fed from a tap-off) and own cable. */
+export function vdDropTooltip(project: Project, r: VdRow): string | undefined {
+  if (!r.toBoard) return undefined;
+  const tap = buswayTapOf(project, r.toBoard.id);
+  const bw = buswayVdPct(project, r.toBoard.id);
+  if (tap) {
+    const up = r.upstreamPct - bw;
+    return `${r.from.id} (upstream) ${fmtFixed(up, 2)} % + busway (${tap.riser.name}, ${tap.floor}) ${fmtFixed(bw, 2)} % + own cable ${fmtFixed(r.vdPct, 2)} % = ${fmtFixed(r.totalPct, 2)} %`;
+  }
+  return `${r.from.id} (upstream) ${fmtFixed(r.upstreamPct, 2)} % + own cable ${fmtFixed(r.vdPct, 2)} % = ${fmtFixed(r.totalPct, 2)} %`;
+}
+
 /** The row's calculation written out, for the page and the report. */
 export function vdFormula(project: Project, r: VdRow): string {
   const runs = runsOf(r.feeder);
@@ -249,7 +262,12 @@ export function vdFormula(project: Project, r: VdRow): string {
   const basis = b
     ? `Incomer, from the downstream P and Q: drop on phase ${b.phase} (${fmtFixed(a, 1)} A, PF ${pf.toFixed(3)}${b.leading ? ' leading' : ''})${b.phase !== b.currentPhase ? `; the current ${fmtFixed(r.ib, 1)} A is on phase ${b.currentPhase}` : ''}. `
     : '';
-  return `${basis}ΔV = ${k} × I × L × (R cosφ + X sinφ)${runs > 1 ? ` ÷ ${runs} runs` : ''} = ${k} × ${fmtFixed(a, 1)} A × ${(r.feeder.lengthM / 1000).toFixed(3)} km × (${r.rOhmPerKm.toFixed(3)} × ${pf.toFixed(3)} + ${r.xOhmPerKm.toFixed(3)} × ${sin.toFixed(3)}) Ω/km = ${r.vdV.toFixed(2)} V = ${fmtFixed(r.vdPct, 2)} % of ${base.toFixed(0)} V; + ${fmtFixed(r.upstreamPct, 2)} % upstream = ${fmtFixed(r.totalPct, 2)} %`;
+  const tap = r.toBoard ? buswayTapOf(project, r.toBoard.id) : undefined;
+  const bw = tap ? buswayVdPct(project, r.toBoard!.id) : 0;
+  const upText = tap
+    ? `+ ${fmtFixed(r.upstreamPct - bw, 2)} % upstream + ${fmtFixed(bw, 2)} % busway`
+    : `+ ${fmtFixed(r.upstreamPct, 2)} % upstream`;
+  return `${basis}ΔV = ${k} × I × L × (R cosφ + X sinφ)${runs > 1 ? ` ÷ ${runs} runs` : ''} = ${k} × ${fmtFixed(a, 1)} A × ${(r.feeder.lengthM / 1000).toFixed(3)} km × (${r.rOhmPerKm.toFixed(3)} × ${pf.toFixed(3)} + ${r.xOhmPerKm.toFixed(3)} × ${sin.toFixed(3)}) Ω/km = ${r.vdV.toFixed(2)} V = ${fmtFixed(r.vdPct, 2)} % of ${base.toFixed(0)} V; ${upText} = ${fmtFixed(r.totalPct, 2)} %`;
 }
 
 /** Rows for the selected cables, in supply order. Ids that no longer exist

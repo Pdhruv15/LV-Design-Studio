@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.467', date: '2026-12-10',
+    items: [
+      { title: 'Busbar riser stacks, downstream panels and tap-off details', text: 'On the Busbar riser drawing, panels fed by an SMDB on its own floor now stack vertically on one branch with non-overlapping cable labels, growing only the rows that hold a stack. The Busbar riser page adds a Boards on this riser card naming the panels behind each tap-off and its floor MD, plus an editable tap-off cable warning length (default 15 m). Voltage drop board rows split upstream, busway and own cable drops in their tooltip, and Board properties → Supply shows the tap-off riser, floor, cable and long-cable warning.' }
+    ]
+  },
+  {
     version: '2.466', date: '2026-12-10',
     items: [
       { title: 'Busbar riser sheet: tap-off schedule and load box', text: 'The busbar riser sheet now prints a load box at the top of each riser (TCL, DF, MD and Ib, the feeding breaker and the busway) and a tap-off schedule under the drawing: each floor\'s board with the panels it feeds, TCL, DF, MD, tap-off unit, MCCB, the fault level at the tap-off and the voltage drop at the board. The main panel shows its TCL, DF and MDL.' }
