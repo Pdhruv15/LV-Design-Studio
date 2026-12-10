@@ -527,10 +527,138 @@ describe('DB riser by level', () => {
     expect(svg).toContain('<line x1="20" y1="260" x2="900" y2="260"');
     expect(svg).toContain('<line x1="20" y1="442" x2="900" y2="442"');
     // Exact main enclosure and entry box coordinates (x1=110, runX=134/192, areaX=250, headW=76, x2=334).
+    // Highest-floor riser (Roof, y=134) is leftmost at x=134; Podium (y=218) is rightmost at x=192 so branches do not cross.
     expect(svg).toContain('<rect x="110" y="278" width="224" height="84"');
     expect(svg).toContain('<rect x="250" y="118" width="76" height="32"');
     expect(svg).toContain('<rect x="250" y="202" width="76" height="32"');
+    expect(svg).toContain('<line x1="134" y1="278" x2="134" y2="134"');
+    expect(svg).toContain('<line x1="192" y1="278" x2="192" y2="218"');
+    expect(svg).toContain('<text x="140" y="299" font-size="7">160 A</text>');
+    expect(svg).toContain('<text x="198" y="299" font-size="7">125 A</text>');
+  });
+
+  it('orders risers highest-floor leftmost so no horizontal branch crosses another riser (G+10 cable + busbar/cable mix + basements)', () => {
+    const branchRiserCrossings = (svg: string) => {
+      const dots = new Set<string>();
+      const riserXs = new Set<number>();
+      for (const m of svg.matchAll(/<circle cx="([^"]+)" cy="([^"]+)" r="3" fill="#111"\/>/g)) {
+        const cx = Number(m[1]), cy = Number(m[2]);
+        dots.add(`${cx},${cy}`);
+        riserXs.add(cx);
+      }
+      const lines = [...svg.matchAll(/<line x1="([^"]+)" y1="([^"]+)" x2="([^"]+)" y2="([^"]+)"/g)].map((m) => ({
+        x1: Number(m[1]), y1: Number(m[2]), x2: Number(m[3]), y2: Number(m[4])
+      }));
+      const verts = lines.filter((l) => l.x1 === l.x2 && l.y1 !== l.y2 && riserXs.has(l.x1))
+        .map((l) => ({ x: l.x1, yMin: Math.min(l.y1, l.y2), yMax: Math.max(l.y1, l.y2) }));
+      const branches = lines.filter((l) => l.y1 === l.y2 && l.x2 > l.x1 && dots.has(`${l.x1},${l.y1}`));
+      expect(branches.length).toBeGreaterThan(0);
+      const hits: string[] = [];
+      for (const b of branches) {
+        for (const v of verts) {
+          if (b.x1 < v.x && v.x < b.x2 && v.yMin <= b.y1 && b.y1 <= v.yMax) {
+            hits.push(`branch (${b.x1},${b.y1})->(${b.x2},${b.y1}) crosses riser x=${v.x} [${v.yMin},${v.yMax}]`);
+          }
+        }
+      }
+      return hits;
+    };
+
+    // G+10 cable sample with L07 upsized -> runs L08–L10 ×3 (left), L07 (middle), L01–L06 ×6 (right).
+    const m = addG10RiserMockup(sampleProject, 'MDB-1');
+    const cableL07: Project = {
+      ...m.project,
+      busRisers: [],
+      feeders: m.project.feeders.map((f) => (f.feedsBoardId === m.panelIds[7] ? { ...f, cableCsaMm2: 95 } : f))
+    };
+    const L = dbRiserLayout(cableL07, m.buildingId);
+    expect(L.runs.map((r) => r.serves)).toEqual(['L08–L10 ×3', 'L07', 'L01–L06 ×6']);
+    const svg = dbRiserDrawing(cableL07, m.buildingId).svg;
+    expect(branchRiserCrossings(svg)).toEqual([]);
+    // Outgoing breakers stay under their own risers (x=134 -> 3× 100 A, x=192 -> 100 A, x=250 -> 6× 100 A).
+    expect(svg).toContain('<rect x="130" y="');
+    expect(svg).toContain('<text x="140" y="');
+    expect(svg).toMatch(/<text x="140" y="\d+" font-size="7">3× 100 A<\/text>/);
+    expect(svg).toMatch(/<text x="198" y="\d+" font-size="7">100 A<\/text>/);
+    expect(svg).toMatch(/<text x="256" y="\d+" font-size="7">6× 100 A<\/text>/);
+
+    // Busbar + cable mix from one main panel: Roof cable leftmost, busbar middle, Podium cable rightmost.
+    const mix: Project = {
+      ...tower(),
+      busRisers: [{ id: 'BR1', name: 'BR-1', sourceBoardId: 'MDB-1', material: 'cu', feedM: 5, floorHeightM: 3.5, offsetFloors: 0, elementM: 3, elbows: 0, floors: [0, 1, 2, 3].map((i) => ({ id: `f${i}`, name: `L${i}`, boardId: `SMDB-${i}` })) }]
+    };
+    const LM = dbRiserLayout(mix, B);
+    const mdbRuns = LM.mains.find((x) => x.board.id === 'MDB-1')!.runs;
+    expect(mdbRuns.map((r) => [r.kind, r.serves])).toEqual([['cable', 'Roof'], ['bus', 'L01–L04 ×4'], ['cable', 'Podium']]);
+    expect(branchRiserCrossings(dbRiserDrawing(mix, B).svg)).toEqual([]);
+
+    // Basements below main panel (3 runs <= MAX_CABLE_LINES): upward L1, deeper B2 leftmost of downward, shallower B1 rightmost.
+    const bsmt: Project = {
+      ...sampleProject,
+      boards: [
+        { id: 'MDB-1', name: 'Main', kind: 'MDB', ratedCurrentA: 1600, sourceKva: 1000, level: lv('G') },
+        { id: 'SMDB-B2', name: 'B2', kind: 'SMDB', upstreamId: 'MDB-1', ratedCurrentA: 100, level: lv('B2') },
+        { id: 'SMDB-B1', name: 'B1', kind: 'SMDB', upstreamId: 'MDB-1', ratedCurrentA: 125, level: lv('B1') },
+        { id: 'SMDB-L1', name: 'L1', kind: 'SMDB', upstreamId: 'MDB-1', ratedCurrentA: 160, level: lv('L1') }
+      ],
+      feeders: [
+        feeder('MDB-1', 'SMDB-B2', 100),
+        feeder('MDB-1', 'SMDB-B1', 125),
+        feeder('MDB-1', 'SMDB-L1', 160)
+      ],
+      busRisers: [],
+      ties: [],
+      building: {
+        rooms: [],
+        buildings: [{
+          id: B, name: 'Tower', levels: [
+            { id: 'B2', name: 'Basement 2', kind: 'basement', heightM: 3.5 },
+            { id: 'B1', name: 'Basement 1', kind: 'basement', heightM: 3.5 },
+            { id: 'G', name: 'Ground floor', kind: 'ground', heightM: 4.5 },
+            { id: 'L1', name: 'Level 1', kind: 'other', heightM: 3.5 }
+          ]
+        }]
+      }
+    };
+    expect(dbRiserLayout(bsmt, B).runs.map((r) => r.serves)).toEqual(['Level 1', 'Basement 2', 'Basement 1']);
+    expect(branchRiserCrossings(dbRiserDrawing(bsmt, B).svg)).toEqual([]);
+  });
+
+  it('a single-run sheet keeps identical drawing coordinates', () => {
+    const p: Project = {
+      ...sampleProject,
+      boards: [
+        { id: 'MDB-1', name: 'Main', kind: 'MDB', ratedCurrentA: 1600, sourceKva: 1000, level: lv('G') },
+        { id: 'SMDB-P', name: 'Podium', kind: 'SMDB', upstreamId: 'MDB-1', ratedCurrentA: 125, level: lv('P') }
+      ],
+      feeders: [feeder('MDB-1', 'SMDB-P', 125)],
+      busRisers: [],
+      ties: [],
+      building: {
+        rooms: [],
+        buildings: [{
+          id: B, name: 'Tower', levels: [
+            { id: 'G', name: 'Ground floor', kind: 'ground', heightM: 4.5 },
+            { id: 'P', name: 'Podium', kind: 'podium', heightM: 6 },
+            { id: 'R', name: 'Roof', kind: 'roof', heightM: 3 }
+          ]
+        }]
+      }
+    };
+    const L = dbRiserLayout(p, B);
+    expect(L.runs).toHaveLength(1);
+    const { svg, w } = dbRiserDrawing(p, B);
+    expect(w).toBe(920);
+    // Exact band separators, enclosure, riser, branch, breaker and board box coordinates (x1=110, runX=134, areaX=192, headW=76, x2=276).
+    expect(svg).toContain('<line x1="20" y1="92" x2="900" y2="92"');
+    expect(svg).toContain('<line x1="20" y1="176" x2="900" y2="176"');
+    expect(svg).toContain('<line x1="20" y1="260" x2="900" y2="260"');
+    expect(svg).toContain('<line x1="20" y1="442" x2="900" y2="442"');
+    expect(svg).toContain('<rect x="110" y="278" width="166" height="84"');
     expect(svg).toContain('<line x1="134" y1="278" x2="134" y2="218"');
-    expect(svg).toContain('<line x1="192" y1="278" x2="192" y2="134"');
+    expect(svg).toContain('<line x1="134" y1="218" x2="192" y2="218"');
+    expect(svg).toContain('<rect x="130" y="290" width="8" height="10"');
+    expect(svg).toContain('<text x="140" y="299" font-size="7">125 A</text>');
+    expect(svg).toContain('<rect x="192" y="202" width="76" height="32"');
   });
 });
