@@ -61,7 +61,7 @@ export default function RiserView({ project, onChange, onStatus, onOpenSheet }: 
         </div>
         <div className="earth-canvas"><div style={{ zoom }}>
           {ll ? (ll.empty ? <p className="m">No panels on this building's levels yet — set each panel's Level (panel properties → Level).</p> : ll.pages.map((_, i) => (
-            <div key={i} dangerouslySetInnerHTML={{ __html: dbRiserDrawing(project, b.id, { sheetNos: dbRiserSheetNos(setOf(project), b.id) }, i, ll).svg }} />
+            <div key={i} dangerouslySetInnerHTML={{ __html: dbRiserDrawing(project, b.id, { sheetNos: dbRiserSheetNos(setOf(project), b.id), drawingSet: setOf(project) }, i, ll).svg }} />
           )).concat(<div key="legend" dangerouslySetInnerHTML={{ __html: dbRiserLegend(ll, 0) }} />)) : style === 'feeders' ? <FeederRiserDiagram project={project} buildingId={b.id} layout={fl} /> : <RiserDiagram project={project} buildingId={b.id} layout={bl} />}
         </div></div>
         {ll && !ll.empty && <p className="m earth-key">{dbRiserSummary(ll).rows.map(([a, v]) => `${a}: ${v}`).join(' · ')}</p>}

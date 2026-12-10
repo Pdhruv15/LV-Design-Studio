@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.468', date: '2026-12-10',
+    items: [
+      { title: 'Boards by level sheet: SMDB branches, grouping and cable feeder schedule', text: 'The Boards by level riser sheet now shows each SMDB outgoing and floor feeder with its own breaker and cable label plus panel rating, groups floors or panels only when kind, breaker and cable all match (giving an upsized floor its own row), adds a feeder schedule under cable risers (floor, board, breaker, cable, length, voltage drop and fault level at the board), and references the panel schedule sheets and earth riser sheet in the notes.' }
+    ]
+  },
+  {
     version: '2.466', date: '2026-12-10',
     items: [
       { title: 'Busbar riser sheet: tap-off schedule and load box', text: 'The busbar riser sheet now prints a load box at the top of each riser (TCL, DF, MD and Ib, the feeding breaker and the busway) and a tap-off schedule under the drawing: each floor\'s board with the panels it feeds, TCL, DF, MD, tap-off unit, MCCB, the fault level at the tap-off and the voltage drop at the board. The main panel shows its TCL, DF and MDL.' }

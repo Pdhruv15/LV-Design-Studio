@@ -4,8 +4,9 @@ import { sampleProject } from '../data/sampleProject';
 import type { Board, Feeder, Project } from '../types';
 import { cablesAtGap, countCol, countTotal, dbRiserLayout, dbRiserOffered, dbRiserSummary, dbRiserTitles, flagLetter, refLines, rowsTotal } from './dbRiser';
 import { dbRiserDrawing, dbRiserSheetNos } from '../diagram/dbRiserDrawing';
-import { addDbRiserSheets, autoSize, drawable, setOf, sheetChecks, toggleRiserBreak, type DrawingSet } from './drawingSet';
+import { addBoardSheets, addDbRiserSheets, addEarthRiserSheet, autoSize, drawable, renumber, setOf, sheetChecks, toggleRiserBreak, type DrawingSet } from './drawingSet';
 import { addG10RiserMockup } from './riserMockup';
+import { faultWithUnits, impedanceToBoard, upstreamVoltageDropPct } from '../calc/electrical';
 import { SHEET_MM } from '../docs/sldSheet';
 import { buildSheetDxfPages } from '../docs/sheetDxf';
 import { clearOfFlags, dbRiserLegend } from '../diagram/dbRiserDrawing';
@@ -324,5 +325,212 @@ describe('DB riser by level', () => {
     const y = clearOfFlags([139, 197, 600], 200, 1000); // the gap between 197 and 600 takes it
     expect(y).toBeGreaterThanOrEqual(197 + 9);
     expect(y + 200).toBeLessThanOrEqual(600 - 9);
+  });
+
+  it('C2: notes reference the panel schedule sheets and earth riser sheet (actual numbers when in set)', () => {
+    const m = addG10RiserMockup(sampleProject, 'MDB-1');
+    // Without board/earth riser sheets in the set: generic cross-reference note is present.
+    const generic = dbRiserDrawing(m.project, m.buildingId);
+    expect(generic.svg).toContain('Panel schedules: see panel schedule sheets; earthing: see earth riser sheet.');
+    // With board sheets and earth riser sheet added and numbered: note prints their sheet numbers.
+    let set = setOf(m.project);
+    set = addBoardSheets(set, m.panelIds.slice(0, 4)).set;
+    set = addEarthRiserSheet(set, m.project, m.buildingId).set;
+    set = addDbRiserSheets(set, m.project, m.buildingId).set;
+    set = renumber(set, true);
+    const p = { ...m.project, drawingSet: set };
+    const boardNos = set.sheets.filter((x) => x.kind === 'board').map((x) => x.number);
+    const earthNos = set.sheets.filter((x) => x.kind === 'earthRiser' && x.buildingId === m.buildingId).map((x) => x.number);
+    const drawn = dbRiserDrawing(p, m.buildingId, { sheetNos: dbRiserSheetNos(set, m.buildingId), drawingSet: set });
+    expect(drawn.svg).toContain(`Panel schedule sheets: ${boardNos[0]}–${boardNos[boardNos.length - 1]}`);
+    expect(drawn.svg).toContain(`earth riser sheet`);
+    expect(drawn.svg).toContain(earthNos[0]);
+    const col = dbRiserDrawing(p, m.buildingId, { drawingSet: set, furniture: 'column' });
+    expect(col.notes!.some((n) => n.includes(boardNos[0]) && n.includes(earthNos[0]))).toBe(true);
+    // Feeding breaker (not busway rating) is printed even under IEC diversity.
+    const iec: Project = { ...p, busRisers: p.busRisers!.map((r) => ({ ...r, diversityRule: 'iec' as const })) };
+    const bus = dbRiserLayout(iec, m.buildingId).runs.find((r) => r.kind === 'bus')!;
+    expect(bus.breaker).toBe('500 A');
+    expect(bus.type).toBe('Busbar 630 A Cu');
+    expect(dbRiserDrawing(iec, m.buildingId).svg).toContain('>500 A<');
+  });
+
+  it('D1: SMDB outgoings show breaker + cable and rating; group only when kind + breaker + cable match', () => {
+    const m = addG10RiserMockup(sampleProject, 'MDB-1');
+    const smdbL05 = m.panelIds[5]; // Level 5 SMDB
+    const l05 = m.project.boards.find((b) => b.id === smdbL05)!.level;
+    const mk = (id: string, kind: Board['kind'], a: number, csa: number): { b: Board; f: Feeder } => ({
+      b: { id, name: id, kind, upstreamId: smdbL05, ratedCurrentA: a, level: l05 },
+      f: { id: `F-${id}`, boardId: smdbL05, feedsBoardId: id, name: `To ${id}`, loadKw: 0, demandFactor: 1, powerFactor: 0.9, lengthM: 12, cableCsaMm2: csa, cores: 4, breakerRatingA: a, breakerIcuKa: 25, breakerType: 'MCCB' }
+    });
+    const items = [
+      mk('DB-L05-1', 'DB', 63, 16),
+      mk('DB-L05-2', 'DB', 63, 16), // matches DB-L05-1 (kind + breaker + cable) -> grouped
+      mk('DB-L05-3', 'DB', 40, 10), // different breaker & cable -> separate box
+      mk('DB-L05-4', 'DB', 63, 25), // same kind & breaker, different cable -> separate box
+      mk('MCC-L05', 'MCC', 63, 16),
+      mk('UPS-L05', 'UPS', 40, 10)
+    ];
+    const p: Project = {
+      ...m.project,
+      boards: [...m.project.boards, ...items.map((x) => x.b)],
+      feeders: [...m.project.feeders, ...items.map((x) => x.f)]
+    };
+    const L = dbRiserLayout(p, m.buildingId);
+    const l05Row = L.rows.find((r) => r.floors.length === 1 && r.entries.some((e) => e.board.id === smdbL05))!;
+    const entry = l05Row.entries.find((e) => e.board.id === smdbL05)!;
+    // Tap-off board carries its feeder from the tap-off MCCB.
+    expect(entry.tapOff).toBe(true);
+    expect(entry.branchLabel).toBe('100 A · 4C 70 mm²');
+    // 5 distinct branches: DB ×2 (63A/16mm²), DB (40A/10mm²), DB (63A/25mm²), MCC (63A/16mm²), UPS (40A/10mm²).
+    expect(entry.kids).toHaveLength(5);
+    expect(entry.kids[0]).toMatchObject({ kind: 'DB', ids: ['DB-L05-1', 'DB-L05-2'], ratings: [63], branchLabel: '63 A · 4C 16 mm²' });
+    expect(entry.kids[1]).toMatchObject({ kind: 'DB', ids: ['DB-L05-3'], ratings: [40], branchLabel: '40 A · 4C 10 mm²' });
+    expect(entry.kids[2]).toMatchObject({ kind: 'DB', ids: ['DB-L05-4'], ratings: [63], branchLabel: '63 A · 4C 25 mm²' });
+    expect(entry.kids[3]).toMatchObject({ kind: 'MCC', ids: ['MCC-L05'], ratings: [63], branchLabel: '63 A · 4C 16 mm²' });
+    expect(entry.kids[4]).toMatchObject({ kind: 'UPS', ids: ['UPS-L05'], ratings: [40], branchLabel: '40 A · 4C 10 mm²' });
+
+    const { svg } = dbRiserDrawing(p, m.buildingId);
+    expect(svg).toContain('63 A · 4C 16 mm²');
+    expect(svg).toContain('40 A · 4C 10 mm²');
+    expect(svg).toContain('63 A · 4C 25 mm²');
+    expect(svg).toContain('100 A · 4C 70 mm²');
+    expect(svg).toContain('DB ×2 · 63 A');
+    expect(svg).toContain('>40 A<');
+    const colours = new Set([...svg.matchAll(/#[0-9a-f]{3,6}/gi)].map((x) => x[0].toLowerCase()));
+    expect([...colours].sort()).toEqual(['#111', '#fff']);
+    expect(svg).not.toContain('NaN');
+  });
+
+  it('E2: typical floors group only when kind + breaker + cable match; upsized floor gets its own row', () => {
+    const m = addG10RiserMockup(sampleProject, 'MDB-1');
+    // Remove busbar so MDB-1 feeds each floor SMDB by cable.
+    const cableBase: Project = { ...m.project, busRisers: [] };
+    // All 10 typical floors match (100 A, 4C 70 mm²) -> one typical row L01–L10 ×10.
+    const L0 = dbRiserLayout(cableBase, m.buildingId);
+    const typ0 = L0.rows.find((r) => r.floors.length === 10)!;
+    expect(typ0.label).toBe('L01–L10');
+    expect(typ0.sub).toBe('typical ×10');
+    expect(L0.runs[0].serves).toBe('L01–L10 ×10');
+
+    // Upsize L01 & L02 cables to 95 mm² and L10 breaker to 160 A -> L03–L09 groups as ×7, L10 gets its own row.
+    const upsized: Project = {
+      ...cableBase,
+      feeders: cableBase.feeders.map((f) => {
+        if (f.feedsBoardId === m.panelIds[1] || f.feedsBoardId === m.panelIds[2]) return { ...f, cableCsaMm2: 95 };
+        if (f.feedsBoardId === m.panelIds[10]) return { ...f, breakerRatingA: 160 };
+        return f;
+      })
+    };
+    const L1 = dbRiserLayout(upsized, m.buildingId);
+    expect(L1.rows.map((r) => [r.label, r.sub])).toEqual([
+      ['Ground floor', '±0.00'],
+      ['L01–L02', 'typical ×2'],
+      ['L03–L09', 'typical ×7'],
+      ['L10', '+36.90']
+    ]);
+    expect(L1.runs.some((r) => r.serves.includes('L03–L09 ×7'))).toBe(true);
+
+    // Upsize a single middle floor (L05 cable to 95 mm²) -> splits into L01–L04 ×4, L05, L06–L10 ×5.
+    const midUpsized: Project = {
+      ...cableBase,
+      feeders: cableBase.feeders.map((f) => (f.feedsBoardId === m.panelIds[5] ? { ...f, cableCsaMm2: 95 } : f))
+    };
+    const L2 = dbRiserLayout(midUpsized, m.buildingId);
+    expect(L2.rows.map((r) => `${r.label}:${r.floors.length}`)).toEqual(['Ground floor:1', 'L01–L04:4', 'L05:1', 'L06–L10:5']);
+  });
+
+  it('E1: cable risers render a feeder schedule under the drawing (Floor, Board, Breaker, Cable, Length, Vd, Isc)', () => {
+    const m = addG10RiserMockup(sampleProject, 'MDB-1');
+    // With busbar only: no cable feeder schedule.
+    expect(dbRiserLayout(m.project, m.buildingId).feederSchedules).toEqual([]);
+    expect(dbRiserDrawing(m.project, m.buildingId).svg).not.toContain('FEEDER SCHEDULE');
+
+    // Remove busbar and assign realistic rising cable lengths (15 m + elevation + 3 m), plus a downstream DB on L05.
+    const l05Board = m.project.boards.find((b) => b.id === m.panelIds[5])!;
+    const cableOnly: Project = {
+      ...m.project,
+      busRisers: [],
+      boards: [...m.project.boards, { id: 'DB-L05-A', name: 'DB L05 A', kind: 'DB', upstreamId: l05Board.id, ratedCurrentA: 63, level: l05Board.level }],
+      feeders: [
+        ...m.project.feeders.map((f) => {
+          const idx = m.panelIds.indexOf(f.feedsBoardId ?? '');
+          if (idx < 0) return f;
+          const elev = idx === 0 ? 0 : 4.5 + (idx - 1) * 3.6;
+          return { ...f, lengthM: 15 + elev + 3, breakerRatingA: 160, cableCsaMm2: idx === 0 ? 120 : 70 };
+        }),
+        feeder(l05Board.id, 'DB-L05-A', 63)
+      ]
+    };
+    const L = dbRiserLayout(cableOnly, m.buildingId);
+    expect(L.feederSchedules).toHaveLength(1);
+    const sched = L.feederSchedules[0];
+    expect(sched.title).toBe('FEEDER SCHEDULE — FROM MDB-1');
+    expect(sched.rows).toHaveLength(11);
+    expect(sched.rows[0].floor).toBe('L10');
+    expect(sched.rows[10].floor).toBe('Ground floor');
+
+    // Downstream summary is included in Board column.
+    const l05Row = sched.rows.find((r) => r.boardId === l05Board.id)!;
+    expect(l05Row.board).toBe(`${l05Board.id} + 1 panel (DB)`);
+
+    // Vd increases with floor height and matches upstreamVoltageDropPct; Isc decreases and matches faultWithUnits(impedanceToBoard).
+    const top = sched.rows[0], l01 = sched.rows[9];
+    expect(top.vdPct).toBeCloseTo(upstreamVoltageDropPct(cableOnly, top.boardId), 9);
+    expect(top.iscKa).toBeCloseTo(faultWithUnits(cableOnly, top.boardId, impedanceToBoard(cableOnly, top.boardId)).ikKa, 9);
+    expect(top.vdPct!).toBeGreaterThan(l01.vdPct!);
+    expect(top.iscKa!).toBeLessThan(l01.iscKa!);
+    expect(top.lengthM).toBeCloseTo(54.9, 5);
+    expect(l01.lengthM).toBeCloseTo(22.5, 5);
+
+    const { svg } = dbRiserDrawing(cableOnly, m.buildingId);
+    expect(svg).toContain('FEEDER SCHEDULE — FROM MDB-1');
+    for (const hdr of ['Floor', 'Board', 'Breaker', 'Cable', 'Length', 'Vd at board', 'Isc at board']) expect(svg).toContain(`>${hdr}<`);
+    // D1 also applies to the Ground floor SMDB local branch from MDB-1.
+    expect(svg).toContain('160 A · 4C 120 mm²');
+    expect(svg).toContain('54.9 m');
+    expect(svg).not.toContain('NaN');
+    const colours = new Set([...svg.matchAll(/#[0-9a-f]{3,6}/gi)].map((x) => x[0].toLowerCase()));
+    expect([...colours].sort()).toEqual(['#111', '#fff']);
+  });
+
+  it('sheets with nothing to group keep identical drawing coordinates', () => {
+    const p: Project = {
+      ...sampleProject,
+      boards: [
+        { id: 'MDB-1', name: 'Main', kind: 'MDB', ratedCurrentA: 1600, sourceKva: 1000, level: lv('G') },
+        { id: 'SMDB-P', name: 'Podium', kind: 'SMDB', upstreamId: 'MDB-1', ratedCurrentA: 125, level: lv('P') },
+        { id: 'SMDB-R', name: 'Roof', kind: 'SMDB', upstreamId: 'MDB-1', ratedCurrentA: 160, level: lv('R') }
+      ],
+      feeders: [feeder('MDB-1', 'SMDB-P', 125), feeder('MDB-1', 'SMDB-R', 160)],
+      busRisers: [],
+      ties: [],
+      building: {
+        rooms: [],
+        buildings: [{
+          id: B, name: 'Tower', levels: [
+            { id: 'G', name: 'Ground floor', kind: 'ground', heightM: 4.5 },
+            { id: 'P', name: 'Podium', kind: 'podium', heightM: 6 },
+            { id: 'R', name: 'Roof', kind: 'roof', heightM: 3 }
+          ]
+        }]
+      }
+    };
+    const L = dbRiserLayout(p, B);
+    expect(L.rows.every((r) => r.floors.length === 1)).toBe(true);
+    expect(L.rows.every((r) => r.entries.every((e) => e.ids.length === 1 && !e.kids.length))).toBe(true);
+    const { svg, w } = dbRiserDrawing(p, B);
+    expect(w).toBe(920);
+    // Exact band separators (TOP=92, ROW_MIN_H=84, Ground h=182 -> 442).
+    expect(svg).toContain('<line x1="20" y1="92" x2="900" y2="92"');
+    expect(svg).toContain('<line x1="20" y1="176" x2="900" y2="176"');
+    expect(svg).toContain('<line x1="20" y1="260" x2="900" y2="260"');
+    expect(svg).toContain('<line x1="20" y1="442" x2="900" y2="442"');
+    // Exact main enclosure and entry box coordinates (x1=110, runX=134/192, areaX=250, headW=76, x2=334).
+    expect(svg).toContain('<rect x="110" y="278" width="224" height="84"');
+    expect(svg).toContain('<rect x="250" y="118" width="76" height="32"');
+    expect(svg).toContain('<rect x="250" y="202" width="76" height="32"');
+    expect(svg).toContain('<line x1="134" y1="278" x2="134" y2="218"');
+    expect(svg).toContain('<line x1="192" y1="278" x2="192" y2="134"');
   });
 });

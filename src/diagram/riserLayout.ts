@@ -97,7 +97,7 @@ function rowsOf(project: Project, buildingId: string, boards: Board[], topMargin
 const fmtA = (b: Board) => (b.ratedCurrentA ? `${b.ratedCurrentA} A` : '');
 
 /** Count all boards downstream of `boardId` at any depth, grouped by kind in order of first appearance. */
-function downstreamSummary(project: Project, boardId: string): string {
+export function downstreamSummary(project: Project, boardId: string): string {
   const seen = new Set<string>([boardId]);
   const queue = [boardId];
   const counts = new Map<string, number>();
