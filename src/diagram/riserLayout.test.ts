@@ -1,6 +1,13 @@
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { Board, BuildingInfo, Feeder, Project } from '../types';
 import { sampleProject } from '../data/sampleProject';
+import { sizeRiser } from '../calc/busbar';
+import { buswayTapOf } from '../calc/busway';
+import { upstreamVoltageDropPct } from '../calc/electrical';
+import { addG10RiserMockup } from '../model/riserMockup';
+import RiserDiagram from './RiserDiagram';
 import { riserLayout, ROW_H, U } from './riserLayout';
 import { addRiserSheet, renumber, sheetsByCount } from '../model/drawingSet';
 
@@ -59,5 +66,124 @@ describe('riser diagram', () => {
     const set = addRiserSheet(sheetsByCount(project, 10), 'A', 'Tower A').set;
     const r = renumber(set, true);
     expect(r.sheets.map((s) => s.number)).toEqual(['E-SLD-001', 'E-RSR-001']);
+  });
+  it('keeps identical coordinates and height for a building with no busbar riser', () => {
+    const cableOnly: Project = { ...project, busRisers: [] };
+    const C = riserLayout(cableOnly, 'A');
+    expect(C.schedules).toEqual([]);
+    expect(C.buses).toEqual([]);
+    expect(C.height).toBe(1.5 * U * 2 + C.rows.length * ROW_H);
+    expect(C.rows[C.rows.length - 1].y).toBe(1.5 * U + ROW_H / 2);
+  });
+});
+
+describe('busbar riser schedule, load box and F3 header', () => {
+  const g10 = addG10RiserMockup(sampleProject, 'MDB-1');
+  const riser = g10.project.busRisers!.find((r) => r.id === g10.riserId)!;
+  const res = sizeRiser(g10.project, riser);
+  const L = riserLayout(g10.project, g10.buildingId);
+
+  it('builds G+10 tap-off schedule top floor first with Isc, Vd, load box and bounds', () => {
+    expect(L.schedules).toHaveLength(1);
+    const s = L.schedules[0];
+    expect(s.title).toBe(`TAP-OFF SCHEDULE — ${riser.name}`);
+    expect(s.rows).toHaveLength(11);
+    expect(s.rows[0].floor).toBe('Level 10');
+    expect(s.rows[10].floor).toBe('Ground floor');
+
+    for (const fr of res.floors) {
+      const row = s.rows.find((r) => r.floor === fr.floor.name)!;
+      expect(row.tapOffA).toBe(fr.tapOffA);
+      expect(row.mccbA).toBe(fr.mccbA);
+      const tap = buswayTapOf(g10.project, fr.floor.boardId!)!;
+      expect(row.vdPct).toBeCloseTo(upstreamVoltageDropPct(g10.project, fr.floor.boardId!), 9);
+      expect(row.vdPct!).toBeGreaterThanOrEqual(tap.vdPct);
+    }
+
+    // Isc at the top tap-off is strictly lower than at the lowest tap-off
+    expect(s.rows[0].iscKa!).toBeLessThan(s.rows[10].iscKa!);
+
+    // Load box uses true riser TCL (625 kW) and effective DF (0.80), not res.connectedKw (500 kW)
+    expect(s.loadBox[0]).toContain('TCL 625.0 kW');
+    expect(s.loadBox[0]).toContain('DF 0.80');
+    expect(s.loadBox[0]).toContain('MD 500.0 kW');
+    expect(s.loadBox[1]).toContain(`${res.feederBreakerA} A ACB`);
+    expect(s.loadBox[1]).toContain(`busway ${res.type!.ratingA} A Cu`);
+    expect(s.loadBoxGeom.y).toBeGreaterThanOrEqual(0);
+    expect(s.loadBoxGeom.y + s.loadBoxGeom.h).toBeLessThan(L.buses[0].y2);
+
+    // Geometry: schedule below every node, bus and source; L.height covers the last row and notes
+    for (const n of L.nodes) expect(s.y).toBeGreaterThan(n.y);
+    for (const b of L.buses) expect(s.y).toBeGreaterThan(b.y1);
+    for (const src of L.sources) expect(s.y).toBeGreaterThan(src.y);
+    expect(L.height).toBeGreaterThanOrEqual(s.y + s.height);
+
+    // Root panel (MDB-1) F3 header has TCL / DF / MDL
+    const root = L.nodes.find((n) => n.board.id === 'MDB-1')!;
+    const rootText = `${root.sub} ${root.sub2 ?? ''}`;
+    expect(rootText).toContain('TCL');
+    expect(rootText).toContain('DF');
+    expect(rootText).toContain('MDL');
+    expect(s.notes).toContain('PANELS WITH NO LEVEL: MDB-1');
+  });
+
+  it('D4: counts all downstream panels grouped by kind in order of first appearance', () => {
+    const smdbId = g10.panelIds[2]; // L02 SMDB
+    const extraBoards: Board[] = [
+      { id: 'DB-L02-1', name: 'DB 1', kind: 'DB', upstreamId: smdbId },
+      { id: 'DB-L02-2', name: 'DB 2', kind: 'DB', upstreamId: smdbId },
+      { id: 'DB-L02-3', name: 'DB 3', kind: 'DB', upstreamId: 'DB-L02-2' }, // nested depth
+      { id: 'MCC-L02', name: 'MCC', kind: 'MCC', upstreamId: smdbId },
+      { id: 'UPS-L02', name: 'UPS', kind: 'UPS', upstreamId: smdbId }
+    ];
+    const p: Project = { ...g10.project, boards: [...g10.project.boards, ...extraBoards] };
+    const R = riserLayout(p, g10.buildingId);
+    const row = R.schedules[0].rows.find((r) => r.board.startsWith(smdbId))!;
+    expect(row.board).toBe(`${smdbId} + 5 panels (DB ×3, MCC, UPS)`);
+  });
+
+  it('typed-load floor without a board shows —, MD, blank Vd and note', () => {
+    const p: Project = {
+      ...g10.project,
+      busRisers: g10.project.busRisers!.map((r) =>
+        r.id === g10.riserId ? { ...r, floors: [...r.floors, { id: 'F-TYPED', name: 'Level 11', kw: 40, pf: 0.9 }] } : r
+      )
+    };
+    const R = riserLayout(p, g10.buildingId);
+    const s = R.schedules[0];
+    const row = s.rows.find((r) => r.floor === 'Level 11')!;
+    expect(row.board).toBe('—');
+    expect(row.mdKw).toBe(40);
+    expect(row.tclKw).toBeUndefined();
+    expect(row.df).toBeUndefined();
+    expect(row.vdPct).toBeUndefined();
+    expect(row.iscKa).toBeGreaterThan(0);
+    expect(s.notes).toContain('TAP-OFF Level 11 HAS A LOAD BUT NO BOARD.');
+  });
+
+  it('shows riser diversity line for IEC rule and honours the typed device of the feeding feeder', () => {
+    const feedingFeeder: Feeder = {
+      ...base, id: g10.riserId, boardId: 'MDB-1', name: 'Riser feeder',
+      breakerRatingA: 1000, device: 'MCCB'
+    };
+    const p: Project = {
+      ...g10.project,
+      feeders: [...g10.project.feeders, feedingFeeder],
+      busRisers: g10.project.busRisers!.map((r) => (r.id === g10.riserId ? { ...r, diversityRule: 'iec' as const } : r))
+    };
+    const R = riserLayout(p, g10.buildingId);
+    const lb = R.schedules[0].loadBox;
+    expect(lb).toHaveLength(3);
+    expect(lb[1]).toContain('A MCCB');
+    expect(lb[2]).toMatch(/^Riser diversity 0\.60 → MD /);
+  });
+
+  it('renders load box, schedule headers and sheet sizing attributes in SVG', () => {
+    const html = renderToStaticMarkup(createElement(RiserDiagram, { project: g10.project, buildingId: g10.buildingId, layout: L }));
+    expect(html).toContain(`data-w="${L.width}"`);
+    expect(html).toContain(`data-h="${L.height}"`);
+    expect(html).toContain('TAP-OFF SCHEDULE — G+10 Main Busbar Riser');
+    expect(html).toContain('TAP-OFF A');
+    expect(html).toContain('TCL 625.0 kW');
   });
 });
