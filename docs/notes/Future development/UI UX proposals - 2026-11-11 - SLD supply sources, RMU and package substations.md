@@ -1,6 +1,6 @@
 # SLD supply sources, RMU and package substations — proposal (2026-11-11)
 
-Status: **step 1 approved 2026-11-11 and built in v2.107** (PR 529: grid source with its fault level in the LV fault levels, RMU records and checks, labels on the SLD). Steps 2–5 and decisions D2–D8 still wait. For step 1 the defaults were taken for D1 (drawn on the same SLD: the existing utility symbol and RMU box carry the new labels) and D5 (symbols unchanged until the legend is decided).
+Status: **step 1 approved 2026-11-11 and built in v2.107**; section E (mixed-source MV bus) added 2026-12-10, awaiting decisions E1–E8 (PR 529: grid source with its fault level in the LV fault levels, RMU records and checks, labels on the SLD). Steps 2–5 and decisions D2–D8 still wait. For step 1 the defaults were taken for D1 (drawn on the same SLD: the existing utility symbol and RMU box carry the new labels) and D5 (symbols unchanged until the legend is decided).
 Mockup with the legend symbols and typical arrangements: `docs/mockups/sld-supply-sources-mockup.html` (black-and-white, IEC 60617 style).
 
 ## Why
@@ -84,3 +84,76 @@ Each step: model + calculations + tests first, then the SLD symbol and the prope
 - **D6** — Ownership boundary drawn on the SLD, with everything above it left out of the BOQ (proposed).
 - **D7** — Authority defaults: DEWA values first; ADDC, SEWA, FEWA, EtihadWE copied and marked "to verify" (as the design references do today).
 - **D8** — Which step to start with (proposed: step 1).
+
+## E. Mixed-source MV bus (added 2026-12-10)
+
+Large sites take power from more than one source on one MV switchboard: the utility grid, MV generator sets (usually
+through a synchronising panel), solar PV, wind and battery storage (each inverter plant through its own step-up
+transformer), with the RMU ring on the outgoing feeders. Today a source is only the supply point of a first LV board
+(`Board.supply.kind`: utility, generator, PV, wind, battery, other), so this arrangement cannot be drawn or calculated.
+The per-unit solver (`src/calc/scSketch.ts`) already handles several sources in parallel, meshes and in-line
+transformers; what is missing is the MV bus and the source records that feed it.
+
+### Worked example
+
+Grid 11 kV + 3 × 2000 kVA MV gensets on a sync panel + 5 MWp PV + 2 MW / 4 MWh BESS + 1.5 MW wind, all on one 11 kV
+switchboard (two bus sections, coupler), feeding a ring of 5 RMUs (RRTT) and 10 transformers with their MDBs.
+
+### Mockup (description, nothing built)
+
+```
+ GRID 11 kV        SYNC PANEL (G1 G2 G3, N+1)    PV 5 MWp      BESS 2 MW/4 MWh   WIND 1.5 MW
+   │ Sk″, X/R        │ common bus, kW/kvar share   │ inv + TX↑   │ inv + TX↑       │ conv + TX↑
+ ┌─┴──────────────────┴────────────┐ ┌────────────┴─────────────┴─────────────────┴──┐
+ │ MV SWB  bus A          [incomer] │═│ coupler │ bus B                    [incomer] │
+ └──┬───────────────────────────┬───┘ └──┬─────────────────────────────────────┬────┘
+    │ ring feeder 1             │ spare  │ ring feeder 2                       │ spare
+   RMU-1 ── RMU-2 ── RMU-3 ── N/O ── RMU-4 ── RMU-5   (each RRTT → 2 TX → 2 MDB)
+```
+
+- Each source is one block above the MV switchboard with its rating label (kVA / kWp / kWh), kind symbol (the existing
+  source symbols) and its step-up transformer where it has one.
+- The MV switchboard is drawn as panels in a row (incomer, coupler, feeder, metering), black-and-white in print.
+- The ring starts at a feeder panel and returns to the other bus section; the normally open point stays as today.
+- View → Show gains "MV switchboard" beside the MV overview.
+
+### Model sketch
+
+- `project.sources[]` (from the model sketch above) gets `kind` (utility, generator, pv, wind, battery, other),
+  rating, fault data (X″d / X′d / X/R for machines, fault multiple × In for inverters), step-up transformer data and
+  `connectsTo` (an MV switchboard panel, a sync panel, an RMU or a board).
+- `project.mvBoards[]`: an MV switchboard with bus sections, couplers (open / closed) and panels (incomer, feeder,
+  coupler, metering). A ring feeder names its panel; `project.rmus[]` keeps the ring order.
+- A sync panel is a source group: sets, N+1, priority, parallel with mains (no / short-time / continuous).
+- Old projects open unchanged: the single grid source becomes the only incomer of an implied MV bus.
+
+### Calculations
+
+| Case | What it gives |
+|---|---|
+| All sources on (maximum fault) | Ik″ and ip on the MV bus and every board; MV switchgear and LV ACB Icu / Icm checks |
+| Grid off (island) | Fault level from gensets + inverters only; minimum fault current and disconnection times; BESS / gensets as the forming source |
+| N−1 | Largest genset or one transformer out: capacity left against the essential demand |
+| Generation share | PV + wind + BESS against demand at the bus; reverse power when generation exceeds load (export limit) |
+| Load flow | Bus voltage and feeder loading with the sources dispatched (the existing engines, one more source type) |
+
+### Build order (after step 1, replacing steps 3–5 above where they overlap)
+
+- **E-a** Model: sources list, MV switchboard, sync panel; load / save; old projects migrate. Tests only.
+- **E-b** Short circuit: MV bus with several sources into `scSketchOfProject`; all-on and island cases; tests against
+  a hand-worked example.
+- **E-c** SLD drawing of the MV switchboard and source blocks (needs E1–E3 below).
+- **E-d** N−1, generation share and reverse power checks; report rows.
+- **E-e** Relay grading at MV (the old step 5), later.
+
+### Decisions needed
+
+- **E1** — Draw the MV switchboard on the same SLD above the ring (recommended) or on its own MV sheet.
+- **E2** — Inverter sources (PV, BESS, wind) at MV through their own step-up transformer (recommended), and also at
+  LV on a board (the existing PV feeder stays).
+- **E3** — Sync panel drawn as one block with the set count (recommended) or each set drawn.
+- **E4** — Island case: which source forms the grid when the utility is off (recommended: gensets, else BESS).
+- **E5** — Inverter fault contribution default 1.2 × In (as today) or per kind (PV 1.1, BESS 1.5, wind 1.2).
+- **E6** — Two bus sections with a coupler as the default MV switchboard (recommended) or one bus.
+- **E7** — Source names stay neutral ("Source", free-text name); no authority name printed by default.
+- **E8** — Start with E-a + E-b (calculations first, no screen change) (recommended).
