@@ -95,3 +95,104 @@ describe('reading a Word document — files', () => {
     expect(() => specFromWordXml(body(p('')))).toThrow('No text was found');
   });
 });
+
+describe('reading a Word document — edge cases', () => {
+  it('leaves out tracked moveFrom text and keeps moveTo text, inline and at body level', () => {
+    const { doc } = specFromWordXml(body([
+      styled('H1', '1. GENERAL'),
+      `<w:moveFrom><w:p><w:r><w:t>Old moved paragraph.</w:t></w:r></w:p></w:moveFrom>`,
+      `<w:p><w:r><w:t>Keep </w:t></w:r><w:moveFrom><w:r><w:t>old </w:t></w:r></w:moveFrom><w:moveTo><w:r><w:t>moved</w:t></w:r></w:moveTo><w:r><w:t> text.</w:t></w:r></w:p>`,
+      `<w:moveTo><w:p><w:r><w:t>New moved paragraph.</w:t></w:r></w:p></w:moveTo>`,
+    ].join('')), STYLES);
+    expect(shape(doc)).toEqual([
+      ['GENERAL', 'c0:Keep moved text.', 'c0:New moved paragraph.']
+    ]);
+  });
+
+  it('maps common electrical Symbol font characters to Unicode and ignores other fonts or codes', () => {
+    const sym = (char: string, font = 'Symbol') => `<w:r><w:sym w:font="${font}" w:char="${char}"/></w:r>`;
+    const { doc } = specFromWordXml(body([
+      styled('H1', '1. SYMBOLS'),
+      `<w:p><w:r><w:t>10 </w:t></w:r>${sym('F057')}<w:r><w:t> / </w:t></w:r>${sym('0057')}<w:r><w:t> and 5 </w:t></w:r>${sym('F06D')}<w:r><w:t>F</w:t></w:r></w:p>`,
+      `<w:p><w:r><w:t>25</w:t></w:r>${sym('F0B0')}<w:r><w:t>C </w:t></w:r>${sym('F0B1')}<w:r><w:t>5 </w:t></w:r>${sym('F0A3')}<w:r><w:t> </w:t></w:r>${sym('F0B3')}<w:r><w:t> </w:t></w:r>${sym('F0B4')}<w:r><w:t> </w:t></w:r>${sym('F0AE')}<w:r><w:t> </w:t></w:r>${sym('F0D6')}<w:r><w:t> </w:t></w:r>${sym('F044')}<w:r><w:t> </w:t></w:r>${sym('F066')}</w:p>`,
+      `<w:p><w:r><w:t>Ignore </w:t></w:r>${sym('F057', 'Wingdings')}${sym('F0FF')}<w:r><w:t>other</w:t></w:r></w:p>`,
+    ].join('')), STYLES);
+    expect(shape(doc)).toEqual([
+      ['SYMBOLS', 'c0:10 Ω / Ω and 5 μF', 'c0:25°C ±5 ≤ ≥ × → √ Δ φ', 'c0:Ignore other']
+    ]);
+  });
+
+  it('aligns horizontally merged table cells with gridSpan, keeps vMerge continuations empty, and caps width', () => {
+    const { doc } = specFromWordXml(body([
+      styled('H1', '1. SCHEDULE'),
+      `<w:tbl>` +
+        `<w:tr><w:tc><w:tcPr><w:gridSpan w:val="2"/></w:tcPr><w:p><w:r><w:t>Supply</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Notes</w:t></w:r></w:p></w:tc></w:tr>` +
+        `<w:tr><w:tc><w:tcPr><w:vMerge w:val="restart"/></w:tcPr><w:p><w:r><w:t>MDB-1</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>400 V</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Main</w:t></w:r></w:p></w:tc></w:tr>` +
+        `<w:tr><w:tc><w:tcPr><w:vMerge/></w:tcPr><w:p/></w:tc><w:tc><w:p><w:r><w:t>230 V</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Aux</w:t></w:r></w:p></w:tc></w:tr>` +
+      `</w:tbl>`,
+    ].join('')), STYLES);
+    expect(shape(doc)).toEqual([
+      ['SCHEDULE', 't0:[["Supply","","Notes"],["MDB-1","400 V","Main"],["","230 V","Aux"]]']
+    ]);
+    const wide = specFromWordXml(body(
+      `<w:tbl><w:tr><w:tc><w:tcPr><w:gridSpan w:val="50"/></w:tcPr><w:p><w:r><w:t>Wide</w:t></w:r></w:p></w:tc></w:tr></w:tbl>`
+    ));
+    expect(wide.doc.sections[0].clauses[0].table!.rows[0].length).toBe(30);
+  });
+
+  it('keeps lines starting with a numeric value and unit as clauses rather than headings', () => {
+    const { doc } = specFromWordXml(body([
+      p('1.0 GENERAL'),
+      p('400 V supply'),
+      p('2.5 mm² cables'),
+      p('11 kV ring main unit'),
+      p('100 A main switch'),
+      p('50 Hz frequency'),
+      p('25 °C ambient'),
+      p('10 Ω earthing'),
+      p('30 ms trip'),
+      p('2.5mm2 flex'),
+      p('100% load'),
+      p('1.1 Scope'),
+    ].join('')));
+    expect(shape(doc)).toEqual([
+      ['GENERAL', 'c0:400 V supply', 'c0:2.5 mm² cables', 'c0:11 kV ring main unit', 'c0:100 A main switch',
+        'c0:50 Hz frequency', 'c0:25 °C ambient', 'c0:10 Ω earthing', 'c0:30 ms trip', 'c0:2.5mm2 flex', 'c0:100% load', 'h0:Scope']
+    ]);
+  });
+
+  it('keeps a current rating in a sentence, and reads a small number before the word "A" as a clause number', () => {
+    const { doc } = specFromWordXml(body([
+      p('1.0 GENERAL'),
+      p('16 A breakers shall be used.'),
+      p('2 A contractor shall provide the test certificates.'),
+    ].join('')));
+    expect(shape(doc)).toEqual([
+      ['GENERAL', 'c0:16 A breakers shall be used.', 'c0:A contractor shall provide the test certificates.']
+    ]);
+  });
+
+  it('joins a nested table into its outer cell without counting or reading inner paragraphs twice', () => {
+    const { doc, report } = specFromWordXml(body([
+      styled('H1', '1. BOARDS'),
+      `<w:tbl><w:tr>` +
+        `<w:tc><w:p><w:r><w:t>Outer</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t>Inner 1</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Inner 2</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:tc>` +
+        `<w:tc><w:p><w:r><w:t>Right</w:t></w:r></w:p></w:tc>` +
+      `</w:tr></w:tbl>`,
+    ].join('')), STYLES);
+    expect(shape(doc)).toEqual([
+      ['BOARDS', 't0:[["Outer Inner 1 Inner 2","Right"]]']
+    ]);
+    expect(report).toMatchObject({ sections: 1, lines: 0, tables: 1, pictures: 0 });
+  });
+
+  it('reads 2,000 plain paragraphs into 2,000 lines', () => {
+    const { doc, report } = specFromWordXml(body(
+      Array.from({ length: 2000 }, (_, i) => p(`Clause line ${i + 1}.`)).join('')
+    ));
+    expect(report.lines).toBe(2000);
+    expect(doc.sections).toHaveLength(1);
+    expect(doc.sections[0].clauses).toHaveLength(2000);
+  });
+});
+
