@@ -5,6 +5,7 @@ import { earthingLayout, kindInfo, patchEarthing, pitStatus, setPitTest, DEFAULT
 import { earthingDrawing } from '../diagram/earthingDrawing';
 import { earthFloorDrawing, earthRiserDrawing, earthSheetRefs } from '../diagram/earthRiserDrawing';
 import { DEFAULT_LV_ROOM_CABLE, DEFAULT_RISER_NAME, DEFAULT_RISER_TAPE, earthRiserLayout, floorGroups, newRiserId, nextRiserName, riserPages, risersOf, setRisers } from '../model/earthRiser';
+import { earthRiserChecks, withEarthCableSize, type EarthRiserCheck } from '../calc/earthRiserCheck';
 import { floorList } from '../model/levels';
 import type { EarthRiserDef } from '../types';
 import { setOf } from '../model/drawingSet';
@@ -96,7 +97,8 @@ export default function EarthingView({ project, onChange, onSheets, embedded = f
   const pickRiser = (id: string) => { setRiserPick(id); store('earth.riserBuilding', id); };
   // Sheet of the riser (tall buildings, style 'sheets') or floor group shown, per building.
   const [partPick, setPartPick] = useState<{ riser: number; floor: number }>({ riser: 0, floor: 0 });
-  const RL = useMemo(() => (riserB && (tab === 'riser' || tab === 'floor') ? earthRiserLayout(project, riserB.id) : undefined), [tab, project, riserB]);
+  const RL = useMemo(() => (riserB ? earthRiserLayout(project, riserB.id, L) : undefined), [project, riserB, L]);
+  const riserChecks = useMemo(() => (RL ? earthRiserChecks(project, RL) : []), [project, RL]);
   const riserCount = RL ? riserPages(RL).length : 0, groups = useMemo(() => (RL ? floorGroups(RL) : []), [RL]);
   const part = tab === 'floor' ? Math.min(partPick.floor, Math.max(0, groups.length - 1)) : Math.min(partPick.riser, Math.max(0, riserCount - 1));
   const refs = () => (riserB ? earthSheetRefs(project, setOf(project), riserB.id, RL) : {});
@@ -119,7 +121,15 @@ export default function EarthingView({ project, onChange, onSheets, embedded = f
   const itemOf = (key: string) => L.items.find((i) => i.key === key)!;
   const netOf = (id: string) => L.nets.find((n) => n.pits.includes(id));
   const counts = { tested: L.pits.filter((p) => p.measured !== undefined).length, fail: L.pits.filter((p) => pitStatus(p) === 'fail').length };
-  const issues = L.checks.filter((c) => c.level !== 'ok').length;
+  const issues = L.checks.filter((c) => c.level !== 'ok').length + riserChecks.filter((c) => c.status !== 'ok').length;
+  const governingRiserCheck = (kind: 'riser' | 'lvRoom'): EarthRiserCheck | undefined => {
+    const rank = { bad: 2, ok: 1, warn: 0 } as const;
+    return riserChecks
+      .filter((c) => c.conductor === kind)
+      .sort((a, b) => rank[b.status] - rank[a.status] || b.requiredMm2 - a.requiredMm2)[0];
+  };
+  const riserCheck = governingRiserCheck('riser');
+  const lvRoomCheck = governingRiserCheck('lvRoom');
 
   // Pit status on the drawing (screen only): the inspection pit square filled pass / fail / untested.
   const pitFill = useMemo(() => new Map(L.pits.map((p) => [p.id, PIT_FILL[pitStatus(p)]])), [L]);
@@ -233,7 +243,15 @@ export default function EarthingView({ project, onChange, onSheets, embedded = f
           )}
 
           {tab === 'checks' && (
-            <ul className="bh-checks earth-checks">{L.checks.map((c, i) => <li key={i} className={c.level}>{c.level === 'ok' ? '✓' : c.level === 'warn' ? '!' : '✕'} {c.text}</li>)}</ul>
+            <>
+              <ul className="bh-checks earth-checks">{L.checks.map((c, i) => <li key={i} className={c.level}>{c.level === 'ok' ? '✓' : c.level === 'warn' ? '!' : '✕'} {c.text}</li>)}</ul>
+              {riserChecks.length > 0 && (
+                <>
+                  <h4>Earth riser</h4>
+                  <ul className="bh-checks earth-checks">{riserChecks.map((c, i) => <li key={i} className={c.status}>{c.status === 'ok' ? '✓' : c.status === 'warn' ? '!' : '✕'} {c.message}</li>)}</ul>
+                </>
+              )}
+            </>
           )}
         </div>
 
@@ -257,8 +275,8 @@ export default function EarthingView({ project, onChange, onSheets, embedded = f
             </table>
             <div className="form-kv">
               <label>Electrode<span className="pfcc-in"><input className="bi-num" style={{ width: 50 }} inputMode="decimal" value={L.electrodeM} onChange={(e) => onChange(patchEarthing(project, (p) => ({ ...p, electrodeM: Number(e.target.value) || undefined })))} /><span className="m">m Cu-bonded rod</span></span></label>
-              <label>Riser cable<span className="pfcc-in"><input className="bi-text" style={{ width: 190 }} key={plan.riserTape ?? ''} defaultValue={plan.riserTape ?? ''} placeholder={DEFAULT_RISER_TAPE} onBlur={(e) => { const v = e.target.value.trim() || undefined; if (v !== plan.riserTape) onChange(patchEarthing(project, (p) => ({ ...p, riserTape: v }))); }} /><span className="m">bar to bar</span></span></label>
-              <label>LV room cable<span className="pfcc-in"><input className="bi-text" style={{ width: 190 }} key={plan.lvRoomCable ?? ''} defaultValue={plan.lvRoomCable ?? ''} placeholder={DEFAULT_LV_ROOM_CABLE} onBlur={(e) => { const v = e.target.value.trim() || undefined; if (v !== plan.lvRoomCable) onChange(patchEarthing(project, (p) => ({ ...p, lvRoomCable: v }))); }} /><span className="m">to the riser</span></span></label>
+              <label>Riser cable<span className="pfcc-in"><input className="bi-text" style={{ width: 190 }} key={plan.riserTape ?? ''} defaultValue={plan.riserTape ?? ''} placeholder={DEFAULT_RISER_TAPE} onBlur={(e) => { const v = e.target.value.trim() || undefined; if (v !== plan.riserTape) onChange(patchEarthing(project, (p) => ({ ...p, riserTape: v }))); }} /><span className="m">bar to bar{riserCheck?.status === 'bad' ? ` · needs ${riserCheck.suggestMm2} mm²` : riserCheck?.status === 'ok' ? ` · needs ${riserCheck.requiredMm2.toFixed(1)} mm²` : ''}</span>{riserCheck?.status === 'bad' && <button type="button" className="chip" onClick={() => onChange(patchEarthing(project, (p) => ({ ...p, riserTape: withEarthCableSize(p.riserTape?.trim() || DEFAULT_RISER_TAPE, riserCheck.suggestMm2) })))}>Use {riserCheck.suggestMm2} mm²</button>}</span></label>
+              <label>LV room cable<span className="pfcc-in"><input className="bi-text" style={{ width: 190 }} key={plan.lvRoomCable ?? ''} defaultValue={plan.lvRoomCable ?? ''} placeholder={DEFAULT_LV_ROOM_CABLE} onBlur={(e) => { const v = e.target.value.trim() || undefined; if (v !== plan.lvRoomCable) onChange(patchEarthing(project, (p) => ({ ...p, lvRoomCable: v }))); }} /><span className="m">to the riser{lvRoomCheck?.status === 'bad' ? ` · needs ${lvRoomCheck.suggestMm2} mm²` : lvRoomCheck?.status === 'ok' ? ` · needs ${lvRoomCheck.requiredMm2.toFixed(1)} mm²` : ''}</span>{lvRoomCheck?.status === 'bad' && <button type="button" className="chip" onClick={() => onChange(patchEarthing(project, (p) => ({ ...p, lvRoomCable: withEarthCableSize(p.lvRoomCable?.trim() || DEFAULT_LV_ROOM_CABLE, lvRoomCheck.suggestMm2) })))}>Use {lvRoomCheck.suggestMm2} mm²</button>}</span></label>
               <label>Riser name<span className="pfcc-in"><input className="bi-text" style={{ width: 70 }} key={plan.riserName ?? ''} defaultValue={plan.riserName ?? ''} placeholder={DEFAULT_RISER_NAME} onBlur={(e) => { const v = e.target.value.trim() || undefined; if (v !== plan.riserName) onChange(patchEarthing(project, (p) => ({ ...p, riserName: v }))); }} /><span className="m">bar tags EB-{plan.riserName || DEFAULT_RISER_NAME}-L03</span></span></label>
               <label>Tall buildings<select value={plan.riserStyle ?? 'sheets'} onChange={(e) => onChange(patchEarthing(project, (p) => ({ ...p, riserStyle: e.target.value === 'typical' ? 'typical' : undefined })))}>
                 <option value="sheets">Every level, over several sheets</option>
