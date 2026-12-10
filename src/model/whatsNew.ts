@@ -24,6 +24,12 @@ export const RELEASES: Release[] = [
     ]
   },
   {
+    version: '2.466', date: '2026-12-10',
+    items: [
+      { title: 'Busbar riser sheet: tap-off schedule and load box', text: 'The busbar riser sheet now prints a load box at the top of each riser (TCL, DF, MD and Ib, the feeding breaker and the busway) and a tap-off schedule under the drawing: each floor\'s board with the panels it feeds, TCL, DF, MD, tap-off unit, MCCB, the fault level at the tap-off and the voltage drop at the board. The main panel shows its TCL, DF and MDL.' }
+    ]
+  },
+  {
     version: '2.465', date: '2026-12-10',
     items: [
       { title: 'Earth riser cables are checked', text: 'Earth pits → Checks now lists an Earth riser group. The riser cable is checked against the most onerous panel above the LV room floor, and the LV room cable against every panel on the riser (IEC 60364-5-54: the larger of Table 54.2 and the adiabatic size, with k from the cable\'s insulation and the project ambient). A cable that is too small shows "needs … mm²" in the settings drawer with a Use button, and a to-do on the Dashboard.' }
