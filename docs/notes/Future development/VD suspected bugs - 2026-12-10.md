@@ -1,8 +1,8 @@
 # VD suspected bugs - 2026-12-10
 
-The voltage-drop edge-case tests (`src/calc/voltageDrop.test.ts`, `src/calc/electrical.test.ts`) found these. Each one is recorded as an `it.todo` in those files. Because a fix changes results the user can see, each waits for a decision before changing source code.
+The voltage-drop edge-case tests (`src/calc/voltageDrop.test.ts`, `src/calc/electrical.test.ts`) found these. All four are fixed, and all 9 `it.todo` entries have been replaced with hand-calculated regression tests.
 
-## 1. Cable sizer ignores aluminium cable data for non-incomer feeders (engineering)
+## 1. Cable sizer ignores aluminium cable data for non-incomer feeders (engineering) — Fixed
 
 `vdEvaluator` (`src/calc/electrical.ts:151-152`) only returns a feeder-aware evaluator when `feeder.feedsBoardId` is set, returning `undefined` for all non-incomer feeders. When `selectCableRuns` (`src/calc/electrical.ts:330`) receives `vdAt = undefined`, it falls back to `vdPctFor(...)` without `family`, which uses copper `R20` and `COPPER_ALPHA` (`0.00393`) instead of aluminium `AL_R20_OHM_PER_KM` and `ALUMINIUM_ALPHA` (`0.00403`).
 
@@ -15,7 +15,9 @@ Example: non-incomer aluminium feeder (`project.cableDataByType = true`, `cableT
 
 Proposed fix: return `(csa, runs) => feederVdPctAt(feeder, project, csa, runs)` from `vdEvaluator` whenever `feeder.feedsBoardId` is set, `!isDefaultFamily(feederFamily(project, feeder))`, or `feeder.busduct` is present (or pass `family` into `vdPctFor` from `selectCableRuns`).
 
-## 2. `suggestCable` ignores motor starting drop limit (minor)
+Fixed: `vdEvaluator` (`src/calc/electrical.ts`) now returns a `feederVdPctAt`-backed evaluator whenever `feeder.feedsBoardId` is set, `!isDefaultFamily(feederFamily(project, feeder))`, or `feeder.busduct` is present (returning `NaN` for sizes missing in `resolveCable` so copper table sizes without aluminium data are skipped rather than throwing), keeping `undefined` for default-family copper non-incomers.
+
+## 2. `suggestCable` ignores motor starting drop limit (minor) — Fixed
 
 `suggestCable` (`src/calc/voltageDrop.ts:142-149`) checks only `r.totalPct <= r.limitPct` and ignores `r.startPct > motorStartVdLimit()` (10 %). On the Voltage Drop study page (`VoltageDropStudy.tsx:239`), the Fix button calls `suggestCable` whenever `r.status !== 'ok'`, so for a motor failing starting drop it can suggest a cable that is still `'bad'`.
 
@@ -25,11 +27,13 @@ Example: `30 kW` DOL motor (`multiple = 6`), `415 V` 3-phase, `PF = 0.85`, `70 m
 |---|---|---|
 | Suggested size | `16 mm²` | `25 mm²` |
 | Running VD (`totalPct`) | `1.75 %` | `1.13 %` |
-| Starting VD (`startPct`) | `10.49 %` (`> 10 %`, still `'bad'`) | `6.76 %` (`<= 10 %`, `'ok'`) |
+| Starting VD (`startPct`) | `10.48 %` (`> 10 %`, still `'bad'`) | `6.77 %` (`<= 10 %`, `'ok'`) |
 
 Proposed fix: require `r.totalPct <= r.limitPct && (r.startPct === undefined || r.startPct <= motorStartVdLimit())` in `suggestCable` (and optionally in `suggestCableSizes` when checking whether a motor needs upsizing).
 
-## 3. Negative length on a busduct bypasses `cableLengthM()` (minor)
+Fixed: `suggestCable` and `suggestCableSizes` (`src/calc/voltageDrop.ts`) now also enforce `r.startPct <= motorStartVdLimit()` when `r.startPct` is present, and `suggestCable` skips cable sizes without data for the feeder's family.
+
+## 3. Negative length on a busduct bypasses `cableLengthM()` (minor) — Fixed
 
 `vdRow` (`src/calc/voltageDrop.ts:89`) and `incomerBasis` (`src/calc/electrical.ts:135`) use `bd ? f.lengthM : cableLengthM(f.lengthM)`, skipping the negative-length guard for busduct feeders, whereas `vdPctFor` (`src/calc/electrical.ts:195`) always calls `cableLengthM(lengthM)`.
 
@@ -43,7 +47,9 @@ Example: busduct (`rMohmPerM: 0.05, xMohmPerM: 0.03, ratingA: 800`), `500 A`, `4
 
 Proposed fix: apply `cableLengthM(f.lengthM)` to busduct feeders as well in `vdRow` and `incomerBasis`, so all three paths agree and reject negative/non-finite lengths with `NaN` and `'bad'`.
 
-## 4. Unguarded negative or out-of-range inputs (`loadKw`, `powerFactor`, `voltageV`, `ib`) (minor)
+Fixed: `incomerBasis` (`src/calc/electrical.ts`) and `vdRow` (`src/calc/voltageDrop.ts`) now always apply `cableLengthM()` to busduct lengths too, returning `NaN` and status `'bad'` for negative or non-finite lengths.
+
+## 4. Unguarded negative or out-of-range inputs (`loadKw`, `powerFactor`, `voltageV`, `ib`) (minor) — Fixed
 
 Forms restrict these values, but imported Excel files and the headless CLI can pass them directly:
 
@@ -56,6 +62,8 @@ Forms restrict these values, but imported Excel files and the headless CLI can p
 | `selectCable(-100, ...)` / `cosPhi = -0.8` / `systemVoltageV = -415` | negative `vdPct <= vdBudgetPct` → returns `1.5 mm²` / `25 mm²` | `null` |
 
 Proposed fix: guard `vdPctFor`, `designCurrentA`, `vdRow`, `boardVoltageV`, and `selectCableRuns` so `voltageV <= 0`, `powerFactor <= 0` or `powerFactor > 1`, and negative `loadKw`/`ib` return `NaN` (with `status: 'bad'`) in VD calculations and `null` in cable selection.
+
+Fixed: guarded `designCurrentA`, `incomerBasis`, `vdPctFor`, `selectCableRuns` (`src/calc/electrical.ts`) and `vdRow` (`src/calc/voltageDrop.ts`) so finite negative `loadKw`/`demandFactor`/`kvar` count as `+0` (non-finite stays `NaN` / `'bad'`), `powerFactor <= 0` / `> 1` / non-finite and `voltageV <= 0` / non-finite return `NaN` and `'bad'`, and `selectCable` / `selectCableRuns` return `null` for negative or non-finite `ib`, invalid `cosPhi`, or non-positive/non-finite `systemVoltageV`.
 
 ## Decision needed
 

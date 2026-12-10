@@ -10,6 +10,7 @@ import {
   generatorKg,
   generatorMinSource,
   impedanceToBoard,
+  izEvaluator,
   levelKaText,
   localSources,
   resistanceFactor,
@@ -698,9 +699,84 @@ describe('voltage drop engine edge cases and hand-calculated regression', () => 
     expect(selectCable(100, 50, NaN, 4, 0.85, 30, 4)).toBeNull();
   });
 
-  // Suspected bugs documented in docs/notes/Future development/VD suspected bugs - 2026-12-10.md
-  it.todo('vdEvaluator + selectCableRuns: non-incomer aluminium cable (cableDataByType true, AL/XLPE/SWA/PVC, 100 A, 100 m, 415 V, PF 1, budget 2.0 %) — expected 95 mm² (Al VD 1.60 % <= 2.0 %), actual vdEvaluator returns undefined so selectCableRuns checks copper VD and recommends 50 mm² (actual Al VD 3.21 % > 2.0 %)');
-  it.todo('voltageDropPct: incomer busduct with negative lengthM (-20 m, r 0.05, x 0.03, 500 A, 400 V, PF 0.85) — expected NaN (matching cableLengthM), actual returns -0.29 % because incomerBasis skips cableLengthM for busducts');
-  it.todo('voltageDropPct: negative loadKw (-50 kW), invalid powerFactor (-0.8 or 1.5), or negative project.voltageV (-400 V) — expected NaN (or 0 for negative load), actual returns -0.80 % for -50 kW, bogus +0.12 % (R*0.8 - X*0.6) for PF -0.8, and positive drop for -400 V');
-  it.todo('selectCable: negative ib (-100 A), negative cosPhi (-0.8), or negative systemVoltageV (-415 V) — expected null, actual computes negative vdPct <= vdBudgetPct and returns a cable size (1.5 mm² / 25 mm²)');
+  // Fixed regressions from docs/notes/Future development/VD suspected bugs - 2026-12-10.md
+  it('vdEvaluator + selectCableRuns uses aluminium cable data for non-incomer feeders and skips sizes without Al data', () => {
+    // AL/XLPE/SWA/PVC (cableDataByType: true), 100 A, 100 m, 415 V 3-ph, PF = 1.0, ambient 30 °C, default 1.2x, budget 2.0 %:
+    //   Al 50 mm² (R20 0.641) = 3.21 %, Al 70 mm² (0.443) = 2.22 %, Al 95 mm² (0.320, Iz 227 A) = 1.60 % <= 2.0 % -> 95 mm².
+    const fAl = feeder({ loadKw: kw3(100, 1, 415), powerFactor: 1, lengthM: 100, cableCsaMm2: 50, cableType: 'AL/XLPE/SWA/PVC' });
+    const pAl = mkProj([fAl], undefined, { voltageV: 415, ambientC: 30, cableDataByType: true });
+    expect(vdEvaluator(fAl, pAl)).toBeDefined();
+    expect(vdEvaluator(feeder({ cableCsaMm2: 50 }), pAl)).toBeUndefined(); // default copper non-incomer keeps old path
+    const sel = selectCableRuns(100, 100, 415, 4, 1, 30, 2.0, 100, 4, undefined, undefined, vdEvaluator(fAl, pAl), izEvaluator(fAl, pAl));
+    expect(sel).toEqual({ csaMm2: 95, runs: 1 });
+    expect(voltageDropPct({ ...fAl, cableCsaMm2: 50 }, pAl)).toBeCloseTo(3.21, 2);
+    expect(voltageDropPct({ ...fAl, cableCsaMm2: 70 }, pAl)).toBeCloseTo(2.22, 2);
+    expect(voltageDropPct({ ...fAl, cableCsaMm2: 95 }, pAl)).toBeCloseTo(1.6, 2);
+
+    // Small Al load (10 A): copper sizes 1.5–10 mm² have no Al data and are skipped without throwing (with or without izEvaluator).
+    const fSmall = feeder({ loadKw: kw3(10, 1, 415), powerFactor: 1, lengthM: 20, cableCsaMm2: 16, cableType: 'AL/XLPE/SWA/PVC' });
+    const pSmall = mkProj([fSmall], undefined, { voltageV: 415, ambientC: 30, cableDataByType: true });
+    expect(selectCableRuns(10, 20, 415, 4, 1, 30, 4, 16, 4, undefined, undefined, vdEvaluator(fSmall, pSmall), izEvaluator(fSmall, pSmall))).toEqual({ csaMm2: 16, runs: 1 });
+    expect(selectCableRuns(10, 20, 415, 4, 1, 30, 4, 16, 4, undefined, undefined, vdEvaluator(fSmall, pSmall))).toEqual({ csaMm2: 16, runs: 1 });
+  });
+
+  it('voltageDropPct returns NaN for incomer busduct with negative or non-finite lengthM', () => {
+    const boards: Project['boards'] = [
+      { id: 'MDB', name: 'Main', sourceKva: 1000, sourceImpedancePct: 5 },
+      { id: 'SUB', name: 'Sub', upstreamId: 'MDB' }
+    ];
+    for (const badLen of [-20, NaN]) {
+      const inc = feeder({
+        id: 'INC', boardId: 'MDB', feedsBoardId: 'SUB', loadKw: 0, lengthM: badLen,
+        busduct: { rMohmPerM: 0.05, xMohmPerM: 0.03, ratingA: 800 }
+      });
+      const sub = feeder({ id: 'L', boardId: 'SUB', loadKw: kw3(500, 0.85), powerFactor: 0.85, cableCsaMm2: 240, lengthM: 10 });
+      const p = mkProj([inc, sub], boards);
+      expect(Number.isNaN(voltageDropPct(inc, p))).toBe(true);
+      expect(evaluateFeeder(p, inc).vdStatus).toBe('bad');
+    }
+  });
+
+  it('voltageDropPct and designCurrentA handle negative loadKw (0), invalid powerFactor (NaN), and negative voltageV (NaN)', () => {
+    // Negative loadKw -> 0 current, 0 % drop, ok.
+    const fNeg = feeder({ loadKw: -50, cableCsaMm2: 50, lengthM: 50, powerFactor: 0.85 });
+    const pNeg = mkProj([fNeg]);
+    expect(Object.is(designCurrentA(fNeg, pNeg), 0)).toBe(true);
+    expect(Object.is(voltageDropPct(fNeg, pNeg), 0)).toBe(true);
+    expect(evaluateFeeder(pNeg, fNeg).vdStatus).toBe('ok');
+
+    // Invalid powerFactor (-0.8, 1.5) -> NaN and vdStatus 'bad'.
+    for (const pf of [-0.8, 1.5]) {
+      const fPf = feeder({ loadKw: 50, cableCsaMm2: 240, lengthM: 100, powerFactor: pf });
+      const pPf = mkProj([fPf]);
+      expect(Number.isNaN(designCurrentA(fPf, pPf))).toBe(true);
+      expect(Number.isNaN(voltageDropPct(fPf, pPf))).toBe(true);
+      expect(evaluateFeeder(pPf, fPf).vdStatus).toBe('bad');
+    }
+
+    // Negative project.voltageV (-400 V) -> NaN and vdStatus 'bad'.
+    const fV = feeder({ loadKw: 50, cableCsaMm2: 50, lengthM: 50, powerFactor: 0.85 });
+    const pV = mkProj([fV], undefined, { voltageV: -400 });
+    expect(Number.isNaN(designCurrentA(fV, pV))).toBe(true);
+    expect(Number.isNaN(voltageDropPct(fV, pV))).toBe(true);
+    expect(evaluateFeeder(pV, fV).vdStatus).toBe('bad');
+  });
+
+  it('selectCable and selectCableRuns return null for negative/invalid ib, cosPhi, or systemVoltageV', () => {
+    expect(selectCable(-100, 50, 415, 4, 0.85, 30, 4)).toBeNull();
+    expect(selectCable(Infinity, 50, 415, 4, 0.85, 30, 4)).toBeNull();
+    expect(selectCable(100, 50, 415, 4, -0.8, 30, 4)).toBeNull();
+    expect(selectCable(100, 50, 415, 4, 0, 30, 4)).toBeNull();
+    expect(selectCable(100, 50, 415, 4, 1.5, 30, 4)).toBeNull();
+    expect(selectCable(100, 50, 415, 4, Infinity, 30, 4)).toBeNull();
+    expect(selectCable(100, 50, -415, 4, 0.85, 30, 4)).toBeNull();
+    expect(selectCable(100, 50, Infinity, 4, 0.85, 30, 4)).toBeNull();
+
+    expect(selectCableRuns(-100, 50, 415, 4, 0.85, 30, 4)).toBeNull();
+    expect(selectCableRuns(100, 50, 415, 4, -0.8, 30, 4)).toBeNull();
+    expect(selectCableRuns(100, 50, -415, 4, 0.85, 30, 4)).toBeNull();
+    // An own evaluator (an incomer's downstream basis) does not use the passed cos φ / U: an unset stored PF still sizes.
+    // 100 A breaker: 16 mm² (Iz 105 A at 30 °C) is the first size, and the evaluator's 1 % is within 4 %.
+    expect(selectCableRuns(100, 50, 415, 4, 0, 30, 4, 100, 4, undefined, undefined, () => 1)).toEqual({ csaMm2: 16, runs: 1 });
+  });
 });

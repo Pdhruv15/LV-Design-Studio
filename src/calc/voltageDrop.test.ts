@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../data/sampleProject';
 import { boardDemandKw, evaluateFeeder } from './electrical';
-import { addVdCable, boardVdPanel, editVdCable, groupByPanel, motorStartVdLimit, suggestCable, vdCandidates, vdFormula, vdPath, vdRow, vdRows, voltageDropFigures, worstFinalCircuits } from './voltageDrop';
+import { addVdCable, boardVdPanel, editVdCable, groupByPanel, motorStartVdLimit, suggestCable, suggestCableSizes, vdCandidates, vdFormula, vdPath, vdRow, vdRows, voltageDropFigures, worstFinalCircuits } from './voltageDrop';
 import type { Board, Feeder, Project } from '../types';
 
 describe('voltage drop calculation', () => {
@@ -519,10 +519,89 @@ describe('voltage drop edge cases and hand-calculated regression', () => {
     }
   });
 
-  // Suspected bugs documented in docs/notes/Future development/VD suspected bugs - 2026-12-10.md
-  it.todo('suggestCable: 30 kW DOL motor (415 V, PF 0.85, 70 m, 10 mm² Cu) — expected 25 mm² (startPct 6.76 % <= 10 %), actual suggests 16 mm² whose startPct is 10.49 % > 10 % (still bad)');
-  it.todo('vdRow: negative lengthM (-20 m) on busduct (r 0.05, x 0.03, 500 A, 400 V, PF 0.85) — expected NaN and status bad (matching cableLengthM), actual gives vdPct -0.29 % and status ok');
-  it.todo('vdRow: negative loadKw (-50 kW, 50 mm², 50 m, 400 V, PF 0.85) — expected 0 or NaN/bad, actual gives negative vdPct -0.80 % and status ok');
-  it.todo('vdRow: invalid powerFactor (-0.8 or 1.5, 50 kW, 240 mm², 100 m, 400 V) — expected NaN/bad, actual gives bogus +0.12 % (R*0.8 - X*0.6) for -0.8 and understated Ib / overstated mV/A/m for 1.5 with status ok');
-  it.todo('vdRow: negative project.voltageV (-400 V) — expected NaN/bad, actual divides negative vdV by -400 V to give positive vdPct and status ok');
+  // Fixed regressions from docs/notes/Future development/VD suspected bugs - 2026-12-10.md
+  it('suggestCable and suggestCableSizes require motor starting drop <= 10 %', () => {
+    // 30 kW DOL motor (6x), 415 V 3-ph, PF 0.85, 70 m, 10 mm² Cu, default 1.2x, limit 4 %:
+    //   Ib = 49.10 A; 16 mm² -> run 1.75 %, start 10.48 % (> 10 %, still bad);
+    //   25 mm² -> run 1.13 %, start 6.77 % (<= 10 %, ok).
+    const m10 = mkFeeder({ id: 'M1', loadKw: 30, powerFactor: 0.85, lengthM: 70, cableCsaMm2: 10, loadType: 'motor', starter: 'DOL' });
+    const p10 = mkProject([m10], undefined, { voltageV: 415, vdLimitPct: 4 });
+    const r16 = vdRow(p10, { ...m10, cableCsaMm2: 16 });
+    expect(r16.totalPct).toBeCloseTo(1.75, 2);
+    expect(r16.startPct).toBeCloseTo(10.48, 2);
+    expect(r16.status).toBe('bad');
+
+    const s = suggestCable(p10, m10)!;
+    expect(s.csaMm2).toBe(25);
+    expect(s.totalPct).toBeCloseTo(1.13, 2);
+    const r25 = vdRow(p10, { ...m10, cableCsaMm2: 25 });
+    expect(r25.startPct).toBeCloseTo(6.77, 2);
+    expect(r25.status).toBe('ok');
+
+    // suggestCableSizes upsizes a 16 mm² motor that passes running drop (1.75 %) but fails starting drop (10.48 %).
+    const m16 = { ...m10, cableCsaMm2: 16 };
+    const res = suggestCableSizes(mkProject([m16], undefined, { voltageV: 415, vdLimitPct: 4 }));
+    expect(res.changed).toHaveLength(1);
+    expect(res.changed[0].toMm2).toBe(25);
+    expect(res.changed[0].totalPct).toBeCloseTo(1.13, 2);
+  });
+
+  it('vdRow rejects negative or non-finite lengthM on busduct with NaN and status bad', () => {
+    for (const badLen of [-20, NaN, Infinity]) {
+      const f = mkFeeder({
+        id: 'BD', loadKw: kw3(500, 0.85), powerFactor: 0.85, lengthM: badLen,
+        busduct: { rMohmPerM: 0.05, xMohmPerM: 0.03, ratingA: 800 }
+      });
+      const r = vdRow(mkProject([f]), f);
+      expect(Number.isNaN(r.vdV)).toBe(true);
+      expect(Number.isNaN(r.vdPct)).toBe(true);
+      expect(Number.isNaN(r.totalPct)).toBe(true);
+      expect(r.status).toBe('bad');
+    }
+  });
+
+  it('vdRow treats finite negative loadKw as 0 (no current, +0 % drop, status ok)', () => {
+    const f = mkFeeder({ loadKw: -50, cableCsaMm2: 50, lengthM: 50, powerFactor: 0.85 });
+    const r = vdRow(mkProject([f]), f);
+    expect(Object.is(r.loadKw, 0)).toBe(true);
+    expect(Object.is(r.ib, 0)).toBe(true);
+    expect(Object.is(r.vdV, 0)).toBe(true);
+    expect(Object.is(r.vdPct, 0)).toBe(true);
+    expect(Object.is(r.totalPct, 0)).toBe(true);
+    expect(r.status).toBe('ok');
+  });
+
+  it('vdRow rejects invalid powerFactor (-0.8, 1.5, Infinity) with NaN and status bad', () => {
+    for (const pf of [-0.8, 1.5, Infinity]) {
+      const f = mkFeeder({ loadKw: 50, cableCsaMm2: 240, lengthM: 100, powerFactor: pf });
+      const p = mkProject([f]);
+      const r = vdRow(p, f);
+      expect(Number.isNaN(r.ib)).toBe(true);
+      expect(Number.isNaN(r.vdPct)).toBe(true);
+      expect(Number.isNaN(r.totalPct)).toBe(true);
+      expect(r.status).toBe('bad');
+      expect(suggestCable(p, f)).toBeUndefined();
+    }
+  });
+
+  it('vdRow rejects negative or non-finite project.voltageV (-400, -Infinity, Infinity) with NaN and status bad', () => {
+    const boards: Board[] = [{ id: 'MDB', name: 'MDB', sourceKva: 1000, sourceImpedancePct: 5 }, { id: 'SUB', name: 'SUB', upstreamId: 'MDB' }];
+    for (const v of [-400, -Infinity, Infinity]) {
+      const f = mkFeeder({ loadKw: 50, cableCsaMm2: 50, lengthM: 50 });
+      const p = mkProject([f], undefined, { voltageV: v });
+      const r = vdRow(p, f);
+      expect(Number.isNaN(r.ib)).toBe(true);
+      expect(Number.isNaN(r.vdPct)).toBe(true);
+      expect(Number.isNaN(r.totalPct)).toBe(true);
+      expect(r.status).toBe('bad');
+      expect(suggestCable(p, f)).toBeUndefined();
+
+      const inc = mkFeeder({ id: 'INC', boardId: 'MDB', feedsBoardId: 'SUB', loadKw: 0, cableCsaMm2: 50, lengthM: 50 });
+      const sub = mkFeeder({ id: 'L', boardId: 'SUB', loadKw: 50, cableCsaMm2: 50, lengthM: 20 });
+      const rInc = vdRow(mkProject([inc, sub], boards, { voltageV: v }), inc);
+      expect(Number.isNaN(rInc.ib)).toBe(true);
+      expect(Number.isNaN(rInc.vdPct)).toBe(true);
+      expect(rInc.status).toBe('bad');
+    }
+  });
 });
