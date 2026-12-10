@@ -1,5 +1,5 @@
 import type { Project } from '../types';
-import { captionText, lineText, specView, type SpecClause, type SpecDoc, type SpecMarks, type SpecRevision, type SpecSnapLine, type SpecSnapSection, type SpecView } from './specDoc';
+import { captionText, fieldKeys, lineText, specFields, specView, type SpecClause, type SpecDoc, type SpecMarks, type SpecRevision, type SpecSnapLine, type SpecSnapSection, type SpecView } from './specDoc';
 
 /**
  * The specification's own revisions — apart from the project's, because a specification is revised on its own. A
@@ -37,24 +37,46 @@ export function revisionIdError(doc: SpecDoc, id: string): string | undefined {
   if ((doc.revisions ?? []).some((r) => r.id.trim().toLowerCase() === t.toLowerCase())) return `Revision ${t} is already issued.`;
   return undefined;
 }
-/** Whether the wording differs from the last issued revision (true before the first issue). */
-export function changedSinceIssue(doc: SpecDoc): boolean {
+/** The project values currently filling the fields used by the included sections; empty fields are left out. */
+function valuesNow(doc: SpecDoc, p: Project): Record<string, string> {
+  const fields = new Map(specFields(p, doc).map((f) => [f.key, f.value]));
+  const out: Record<string, string> = {};
+  for (const s of doc.sections) {
+    if (!s.included) continue;
+    for (const c of s.clauses) {
+      for (const k of fieldKeys(c.text)) {
+        const v = fields.get(k);
+        if (v !== undefined) out[k] = v;
+      }
+    }
+  }
+  return out;
+}
+const sameValues = (a: Record<string, string>, b: Record<string, string>): boolean => {
+  const ak = Object.keys(a), bk = Object.keys(b);
+  return ak.length === bk.length && ak.every((k) => Object.prototype.hasOwnProperty.call(b, k) && a[k] === b[k]);
+};
+/** Whether the wording (or, when checked against a project, any used field value) differs from the last issued revision. */
+export function changedSinceIssue(doc: SpecDoc, p?: Project): boolean {
   const last = doc.revisions?.[doc.revisions.length - 1];
-  return !last || last.title !== doc.title || JSON.stringify(last.sections) !== JSON.stringify(snapshot(doc));
+  if (!last || last.title !== doc.title || JSON.stringify(last.sections) !== JSON.stringify(snapshot(doc))) return true;
+  return Boolean(p && last.values && !sameValues(last.values, valuesNow(doc, p)));
 }
 /** Issues the wording as it stands as a revision. */
-export function issueRevision(doc: SpecDoc, rev: { id: string; description: string; by?: string }, when = new Date()): SpecDoc {
+export function issueRevision(doc: SpecDoc, rev: { id: string; description: string; by?: string }, when = new Date(), p?: Project): SpecDoc {
   const by = rev.by?.trim();
   const { against: _reset, ...marks } = doc.marks ?? {}; // a new issue is compared with the one before it again
-  return {
-    ...doc, ...(doc.marks ? { marks } : {}),
-    revisions: [...(doc.revisions ?? []), { id: rev.id.trim(), date: when.toISOString().slice(0, 10), description: rev.description.trim(), ...(by ? { by } : {}), title: doc.title, sections: snapshot(doc) }]
-  };
+  const entry: SpecRevision = { id: rev.id.trim(), date: when.toISOString().slice(0, 10), description: rev.description.trim(), ...(by ? { by } : {}), title: doc.title, sections: snapshot(doc) };
+  const next: SpecDoc = { ...doc, ...(doc.marks ? { marks } : {}), revisions: [...(doc.revisions ?? []), entry] };
+  if (p) entry.values = valuesNow(next, p);
+  return next;
 }
 /** Takes back the last issued revision (issued by mistake); the wording stays. */
 export const withdrawLast = (doc: SpecDoc): SpecDoc => ({ ...doc, revisions: (doc.revisions ?? []).slice(0, -1) });
 
-export type LineChange = 'new' | 'changed' | 'moved';
+export type LineChange = 'new' | 'changed' | 'moved' | 'value';
+/** A field value that changed on an otherwise unchanged line since the baseline revision. */
+export interface ValueChange { key: string; label: string; was?: string; now?: string }
 /** A line that stood at the baseline and is gone: where it stood (after which line of which section still there). */
 export interface DeletedLine { sectionId: string; sectionTitle: string; after?: string; line: SpecSnapLine }
 export interface SpecChanges {
@@ -62,7 +84,7 @@ export interface SpecChanges {
   rev: string; issued: boolean;
   /** The revision compared with; none when there is nothing to compare with (no marks then). */
   base?: string;
-  lines: Map<string, LineChange>; moved: Map<string, string>; titles: Set<string>; newSections: Set<string>;
+  lines: Map<string, LineChange>; moved: Map<string, string>; values: Map<string, ValueChange[]>; titles: Set<string>; newSections: Set<string>;
   deleted: DeletedLine[]; removedSections: string[];
   count: number;
 }
@@ -86,9 +108,9 @@ function lcsIds(a: string[], b: string[]): Set<string> {
 /** What has changed. The wording is compared with the revision before the current one: while it is as issued, the
  * changes are those of that issue (B against A); once it is edited, those since the issue (the next revision against
  * B). `marks.against` compares with a chosen revision instead. */
-export function specChanges(doc: SpecDoc): SpecChanges {
-  const revs = doc.revisions ?? [], issued = revs.length > 0 && !changedSinceIssue(doc);
-  const out: SpecChanges = { rev: issued ? revs[revs.length - 1].id : nextRevisionId(revs), issued, lines: new Map(), moved: new Map(), titles: new Set(), newSections: new Set(), deleted: [], removedSections: [], count: 0 };
+export function specChanges(doc: SpecDoc, p?: Project): SpecChanges {
+  const revs = doc.revisions ?? [], issued = revs.length > 0 && !changedSinceIssue(doc, p);
+  const out: SpecChanges = { rev: issued ? revs[revs.length - 1].id : nextRevisionId(revs), issued, lines: new Map(), moved: new Map(), values: new Map(), titles: new Set(), newSections: new Set(), deleted: [], removedSections: [], count: 0 };
   const chosen = revs.find((r) => r.id === doc.marks?.against && !(issued && r === revs[revs.length - 1]));
   const base = chosen ?? (issued ? revs[revs.length - 2] : revs[revs.length - 1]);
   if (!base) return out;
@@ -97,6 +119,7 @@ export function specChanges(doc: SpecDoc): SpecChanges {
   const wasLines = new Map(base.sections.flatMap((s) => s.lines.map((l) => [l.id, l] as const)));
   const wasSec = new Map(base.sections.flatMap((s) => s.lines.map((l) => [l.id, s.id] as const)));
   const nowLines = new Set(now.flatMap((s) => s.lines.map((l) => l.id)));
+  const fields = p && base.values ? new Map(specFields(p, doc).map((f) => [f.key, f])) : undefined;
   for (const s of now) {
     const old = was.get(s.id);
     if (!old) out.newSections.add(s.id); else if (old.title !== s.title || !!old.appendix !== !!s.appendix) out.titles.add(s.id);
@@ -111,8 +134,19 @@ export function specChanges(doc: SpecDoc): SpecChanges {
       const fromSec = wasSec.get(l.id)!;
       const isMoved = fromSec !== s.id || !kept?.has(l.id);
       if (isMoved) out.moved.set(l.id, fromSec);
-      if (!same(o, l)) out.lines.set(l.id, 'changed');
-      else if (isMoved) out.lines.set(l.id, 'moved');
+      if (!same(o, l)) { out.lines.set(l.id, 'changed'); continue; }
+      const diffs: ValueChange[] = [];
+      if (fields && base.values) {
+        for (const key of new Set(fieldKeys(l.text))) {
+          const f = fields.get(key);
+          const prev = Object.prototype.hasOwnProperty.call(base.values, key) ? base.values[key] : undefined;
+          const cur = f?.value;
+          if (prev !== cur) diffs.push({ key, label: f?.label ?? key, ...(prev !== undefined ? { was: prev } : {}), ...(cur !== undefined ? { now: cur } : {}) });
+        }
+      }
+      if (diffs.length) out.values.set(l.id, diffs);
+      if (isMoved) out.lines.set(l.id, 'moved');
+      else if (diffs.length) out.lines.set(l.id, 'value');
     }
   }
   const nowIds = new Set(now.map((s) => s.id));
@@ -129,9 +163,10 @@ export function specChanges(doc: SpecDoc): SpecChanges {
   return out;
 }
 
-export type ChangeKind = 'New' | 'Changed' | 'Moved' | 'Deleted' | 'Section added' | 'Section removed' | 'Title changed';
+export type ChangeKind = 'New' | 'Changed' | 'Moved' | 'Value changed' | 'Deleted' | 'Section added' | 'Section removed' | 'Title changed';
 export interface ChangeRow { ref: string; what: ChangeKind; text: string; sectionId?: string }
 const brief = (t: string) => { const x = t.replace(/\{\{\s*([^}\s]+)\s*\}\}/g, '[$1]').replace(/\s+/g, ' ').trim(); return x.length > 110 ? `${x.slice(0, 107)}…` : x; };
+const valueText = (diffs: ValueChange[]): string => diffs.map((d) => `${d.label}: ${d.was ?? 'DATA REQUIRED'} → ${d.now ?? 'DATA REQUIRED'}`).join('; ');
 // Clause numbers do not depend on project values, so a bare project numbers the base when none is given.
 const EMPTY_PROJECT = { boards: [] } as unknown as Project;
 function baseRefs(doc: SpecDoc, baseId: string, p?: Project): Map<string, string> {
@@ -161,24 +196,30 @@ export function deletedBySection(ch: SpecChanges): Map<string, Map<string, SpecS
   }
   return out;
 }
-/** The change list in document order: each changed, new, moved or deleted line by its clause number, and the sections
- * added, renamed or removed. */
-export function changeRows(doc: SpecDoc, v: SpecView, ch: SpecChanges = specChanges(doc), p?: Project): ChangeRow[] {
-  if (!ch.base) return [];
-  const rows: ChangeRow[] = [], gone = deletedBySection(ch);
-  const oldRefs = ch.moved.size ? baseRefs(doc, ch.base, p) : undefined;
+/** The change list in document order: each changed, new, moved, value-changed or deleted line by its clause number, and
+ * the sections added, renamed or removed. */
+export function changeRows(doc: SpecDoc, v: SpecView, ch?: SpecChanges, p?: Project): ChangeRow[] {
+  const diff = ch ?? specChanges(doc, p);
+  if (!diff.base) return [];
+  const rows: ChangeRow[] = [], gone = deletedBySection(diff);
+  const oldRefs = diff.moved.size ? baseRefs(doc, diff.base, p) : undefined;
   const deleted = (sectionId: string, after: string, where: string) => { for (const l of gone.get(sectionId)?.get(after) ?? []) rows.push({ ref: where, what: 'Deleted', text: brief(l.text) || (l.kind === 'table' ? 'Table' : l.kind === 'image' ? 'Picture' : ''), sectionId }); };
   const shown = new Set(v.blocks.map((b) => b.id));
   for (const b of v.blocks) {
-    if (ch.newSections.has(b.id)) rows.push({ ref: b.no, what: 'Section added', text: b.title, sectionId: b.id });
-    else if (ch.titles.has(b.id)) rows.push({ ref: b.no, what: 'Title changed', text: b.heading, sectionId: b.id });
+    if (diff.newSections.has(b.id)) rows.push({ ref: b.no, what: 'Section added', text: b.title, sectionId: b.id });
+    else if (diff.titles.has(b.id)) rows.push({ ref: b.no, what: 'Title changed', text: b.heading, sectionId: b.id });
     deleted(b.id, '', `${b.no}, at the top`);
     for (const l of b.lines) {
-      const c = ch.newSections.has(b.id) && !ch.moved.has(l.id) ? undefined : ch.lines.get(l.id);
+      const c = diff.newSections.has(b.id) && !diff.moved.has(l.id) ? undefined : diff.lines.get(l.id);
       if (c) {
-        const ref = l.label ?? (l.ref || b.no), from = ch.moved.has(l.id) ? oldRefs?.get(l.id) : undefined;
-        if (c === 'moved') rows.push({ ref, what: 'Moved', text: from ? `moved from ${from}` : 'moved', sectionId: b.id });
-        else {
+        const ref = l.label ?? (l.ref || b.no), from = diff.moved.has(l.id) ? oldRefs?.get(l.id) : undefined;
+        const vals = diff.values.get(l.id);
+        if (c === 'moved') {
+          const baseText = from ? `moved from ${from}` : 'moved';
+          rows.push({ ref, what: 'Moved', text: vals?.length ? `${baseText}; ${valueText(vals)}` : baseText, sectionId: b.id });
+        } else if (c === 'value') {
+          rows.push({ ref, what: 'Value changed', text: vals?.length ? valueText(vals) : '', sectionId: b.id });
+        } else {
           const t = brief(l.label ? captionText(l) : lineText(l));
           rows.push({ ref, what: c === 'new' ? 'New' : 'Changed', text: c === 'changed' && from ? `${t} (moved from ${from})` : t, sectionId: b.id });
         }
@@ -187,7 +228,7 @@ export function changeRows(doc: SpecDoc, v: SpecView, ch: SpecChanges = specChan
     }
   }
   // Lines of a section that is no longer shown, but not wholly gone (some of its lines live on elsewhere).
-  for (const d of ch.deleted) if (!shown.has(d.sectionId)) rows.push({ ref: d.sectionTitle, what: 'Deleted', text: brief(d.line.text) });
-  for (const t of ch.removedSections) rows.push({ ref: '—', what: 'Section removed', text: t });
+  for (const d of diff.deleted) if (!shown.has(d.sectionId)) rows.push({ ref: d.sectionTitle, what: 'Deleted', text: brief(d.line.text) });
+  for (const t of diff.removedSections) rows.push({ ref: '—', what: 'Section removed', text: t });
   return rows;
 }

@@ -104,7 +104,7 @@ export function buildSpecDocx(project: Project, doc: SpecDoc): Document {
   const marked = setup.contents.on && setup.contents.headings;
   // What changed against the revision before, shown as chosen: grey shading (highlight), a box round the line (Word
   // has no cloud border), the revision mark after the line, the deleted words struck through.
-  const ch = specChanges(doc), mk = marksOf(doc), on = ch.base !== undefined, gone = on && mk.deleted ? deletedBySection(ch) : undefined;
+  const ch = specChanges(doc, project), mk = marksOf(doc), on = ch.base !== undefined, gone = on && mk.deleted ? deletedBySection(ch) : undefined;
   const edge = { style: BorderStyle.SINGLE, size: 8, color: '000000', space: 2 };
   const shade = { shading: { type: ShadingType.CLEAR, fill: 'D9D9D9', color: 'auto' } };
   const marks = (changed: boolean) => {

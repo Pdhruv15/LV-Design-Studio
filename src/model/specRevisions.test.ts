@@ -202,4 +202,72 @@ describe('specification revisions — what changed', () => {
     expect(marksOf(base)).toEqual(SPEC_MARKS);
     expect(marksOf(withMarks(base, { cloud: true, highlight: false, against: 'A' }))).toEqual({ ...SPEC_MARKS, cloud: true, highlight: false });
   });
+
+  it('issueRevision with a project stores values for the fields the clauses use, and nothing for a field with no value', () => {
+    const withMissing: SpecDoc = { ...base, sections: [
+      sec([...base.sections[0].clauses, { id: 'C6', kind: 'clause', text: 'Document ref {{doc.number}}.' }]),
+      base.sections[1], base.sections[2]
+    ] };
+    const issued = issueRevision(withMissing, { id: 'A', description: 'Issued' }, d1, sampleProject);
+    expect(issued.revisions![0].values).toEqual({ 'main.rated': '1,600 A' });
+    expect('doc.number' in issued.revisions![0].values!).toBe(false);
+  });
+
+  it('detects a project value change and lists it as Value changed with old and new values', () => {
+    const issued = issueRevision(base, { id: 'A', description: 'Issued' }, d1, sampleProject);
+    const p2 = { ...sampleProject, boards: sampleProject.boards.map((b, i) => (i === 0 ? { ...b, ratedCurrentA: 2000 } : b)) };
+    expect(changedSinceIssue(issued, p2)).toBe(true);
+    expect(changedSinceIssue(issued)).toBe(false);
+    const ch = specChanges(issued, p2);
+    expect([...ch.lines]).toEqual([['C3', 'value']]);
+    expect(ch.count).toBe(1);
+    const rows = changeRows(issued, specView(issued, p2), ch, p2);
+    expect(rows.map((r) => `${r.ref} | ${r.what} | ${r.text}`)).toEqual(['1.1.2 | Value changed | Rated current: 1,600 A → 2,000 A']);
+  });
+
+  it('a value that became empty shows → DATA REQUIRED', () => {
+    const issued = issueRevision(base, { id: 'A', description: 'Issued' }, d1, sampleProject);
+    const pEmpty = { ...sampleProject, boards: sampleProject.boards.map((b, i) => (i === 0 ? { ...b, ratedCurrentA: 0 } : b)) };
+    const ch = specChanges(issued, pEmpty);
+    const rows = changeRows(issued, specView(issued, pEmpty), ch, pEmpty);
+    expect(rows.map((r) => `${r.ref} | ${r.what} | ${r.text}`)).toEqual(['1.1.2 | Value changed | Rated current: 1,600 A → DATA REQUIRED']);
+  });
+
+  it('a reworded line whose value also changed stays Changed with no Value changed row', () => {
+    const issued = issueRevision(base, { id: 'A', description: 'Issued' }, d1, sampleProject);
+    const reworded: SpecDoc = { ...issued, sections: [
+      { ...issued.sections[0], clauses: issued.sections[0].clauses.map((c) => (c.id === 'C3' ? { ...c, text: 'Tinned copper busbars rated {{main.rated}}.' } : c)) },
+      issued.sections[1], issued.sections[2]
+    ] };
+    const p2 = { ...sampleProject, boards: sampleProject.boards.map((b, i) => (i === 0 ? { ...b, ratedCurrentA: 2000 } : b)) };
+    const ch = specChanges(reworded, p2);
+    expect([...ch.lines]).toEqual([['C3', 'changed']]);
+    expect(ch.values.size).toBe(0);
+    const rows = changeRows(reworded, specView(reworded, p2), ch, p2);
+    expect(rows.map((r) => r.what)).toEqual(['Changed']);
+  });
+
+  it('a revision with no values gives no value changes', () => {
+    const p2 = { ...sampleProject, boards: sampleProject.boards.map((b, i) => (i === 0 ? { ...b, ratedCurrentA: 2000 } : b)) };
+    expect(changedSinceIssue(a, p2)).toBe(false);
+    const ch = specChanges(a, p2);
+    expect(ch.count).toBe(0);
+    expect(ch.values.size).toBe(0);
+    expect(changeRows(a, specView(a, p2), ch, p2)).toEqual([]);
+  });
+
+  it('a moved line whose value changed appends the value change to its Moved row', () => {
+    const issued = issueRevision(base, { id: 'A', description: 'Issued' }, d1, sampleProject);
+    const moved: SpecDoc = { ...issued, sections: [
+      { ...issued.sections[0], clauses: issued.sections[0].clauses.filter((c) => c.id !== 'C3') },
+      { ...issued.sections[1], clauses: [...issued.sections[1].clauses, issued.sections[0].clauses[2]] },
+      issued.sections[2]
+    ] };
+    const p2 = { ...sampleProject, boards: sampleProject.boards.map((b, i) => (i === 0 ? { ...b, ratedCurrentA: 2000 } : b)) };
+    const ch = specChanges(moved, p2);
+    expect([...ch.lines]).toEqual([['C3', 'moved']]);
+    expect(ch.count).toBe(1);
+    const rows = changeRows(moved, specView(moved, p2), ch, p2);
+    expect(rows.map((r) => `${r.ref} | ${r.what} | ${r.text}`)).toEqual(['2.2 | Moved | moved from 1.1.2; Rated current: 1,600 A → 2,000 A']);
+  });
 });

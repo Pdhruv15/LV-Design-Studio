@@ -90,6 +90,18 @@ describe('spec_check and export_spec_docx', () => {
     expect(exported()).toEqual([]);
   });
 
+  it('reports revisions.changed true when a project value changes after issuing', async () => {
+    const base: SpecDoc = {
+      title: 'LV Electrical Specification',
+      sections: [{ id: 'S1', title: 'General', included: true, clauses: [{ id: 'c1', kind: 'clause', text: 'System voltage: {{project.voltage}}.' }] }]
+    };
+    const issued = issueRevision(base, { id: 'A', description: 'Issued for tender', by: 'A. Engineer' }, new Date('2026-01-15'), sampleProject);
+    const updated: Project = { ...sampleProject, id: 'proj-val', name: 'Villa Val', voltageV: 400, spec: issued };
+    fs.writeFileSync(file('ValChanged'), JSON.stringify(updated, null, 2));
+    const r = await run('spec_check', { project: 'ValChanged' });
+    expect(r.revisions).toEqual({ issued: ['A'], changed: true, count: 1 });
+  });
+
   it('exports a valid Word (.docx) file and returns its path and byte size', async () => {
     const pre = await run('export_spec_docx', { project: 'WithSpec' });
     expect(pre).toMatchObject({ mode: 'preview', written: false });
