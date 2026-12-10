@@ -18,7 +18,7 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.457', date: '2026-12-10',
+    version: '2.459', date: '2026-12-10',
     items: [
       { title: 'The specification change list shows a clause whose project value changed since the issue as Value changed, with the old and new value', text: 'Issuing a specification revision records the project values filling its clauses, so when a linked project value changes later, the clause gets a revision mark and appears in the change list as Value changed with the old and new value.' }
     ]
