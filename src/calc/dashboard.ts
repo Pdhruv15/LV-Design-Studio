@@ -18,6 +18,9 @@ import { patchStatus } from './quickFix';
 import { planPfc } from './pfc';
 import { sizeRiser } from './busbar';
 import { busbarIcwChecks } from './busbarIcw';
+import { earthRiserChecks } from './earthRiserCheck';
+import { earthingLayout } from '../model/earthingPlan';
+import { earthRiserLayout } from '../model/earthRiser';
 import { sizeUps } from './ups';
 import { sizePv } from './solar';
 import { fireRatingIssues } from '../model/cableTypes';
@@ -176,6 +179,13 @@ export function buildDashboard(project: Project, run?: CalcRun, stale: StudyKey[
     if (fails.length) todo.push({ status: 'bad', text: `${fails.length} circuit${fails.length > 1 ? 's' : ''} fail cable / breaker / voltage drop (${fails.slice(0, 3).map((r) => r.feeder.id).join(', ')}${fails.length > 3 ? '…' : ''})`, go: { view: 'selection' } });
     const ef = run.earthing.filter((r) => r.status === 'bad');
     if (ef.length) todo.push({ status: 'bad', text: `${ef.length} circuit${ef.length > 1 ? 's' : ''} fail earth fault disconnection`, go: { view: 'earthing' } });
+    const riserBuildings = (project.building?.buildings ?? []).filter((b) => b.levels.length > 0);
+    if (riserBuildings.length) {
+      const el = earthingLayout(project);
+      let riserBad = 0;
+      for (const b of riserBuildings) riserBad += earthRiserChecks(project, earthRiserLayout(project, b.id, el), run.earthing).filter((c) => c.status === 'bad').length;
+      if (riserBad) todo.push({ status: 'bad', text: `Earth riser cable too small (${riserBad})`, go: { view: 'earth-schematic' } });
+    }
     const sf = run.selectivity.filter((r) => r.status === 'bad');
     if (sf.length) todo.push({ status: 'warn', text: `${sf.length} breaker pair${sf.length > 1 ? 's are' : ' is'} not selective`, go: { view: 'coordination' } });
     const fw = run.results.filter((r) => r.status === 'warn' && patchStatus(r) !== 'ok'); // not a circuit that is only 'not verified' on an assumed fault level
