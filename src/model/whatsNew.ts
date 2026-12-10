@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.457', date: '2026-12-10',
+    items: [
+      { title: 'Board demand and phase balance: PV, battery and wind are no longer counted as load', text: 'A board\'s demand kW, the R / Y / B demand totals on load schedules and the SLD, and the phase currents and neutral current of the phase balance now leave generation circuits out, as the board totals and transformer sizing already did. This changes the board rows of the Voltage drop table, the per-board kW in the revision comparison and the total in the OpenDSS export on projects with PV. A generation circuit\'s own row still shows its kW.' }
+    ]
+  },
+  {
     version: '2.456', date: '2026-12-10',
     items: [
       { title: 'The specification change list shows a clause moved to another place as Moved, with the number it had', text: 'A clause moved to another section or reordered within its section is marked as Moved with its previous clause number; a clause that was both moved and reworded stays Changed and notes where it moved from.' }

@@ -7,7 +7,8 @@ import type { Status } from './electrical';
 /** Phase balance of each board from the demand allocated to R / Y / B — a
  * step before an unbalanced load flow, not one. Basis and limits:
  * - demand P and Q per phase from boardPhasePQ (single-phase circuits on their
- *   labelled phase, 3-phase loads spread evenly, downstream boards included);
+ *   labelled phase, 3-phase loads spread evenly, downstream boards included;
+ *   generation circuits (PV, battery, wind) left out: they are not load);
  * - phase current I = S_phase ÷ U0 at nominal voltage (no voltage drop, no
  *   voltage unbalance — that needs a load flow);
  * - neutral current = phasor sum of the three phase currents, phases 120° apart
@@ -34,7 +35,7 @@ export interface PhaseBalance {
 const ANGLE = { R: 0, Y: (-2 * Math.PI) / 3, B: (2 * Math.PI) / 3 } as const;
 
 export function phaseBalance(project: Project, boardId: string): PhaseBalance {
-  const pq = boardPhasePQ(project, boardId);
+  const pq = boardPhasePQ(project, boardId, new Set(), false, true);
   const u0 = boardVoltageV(project, boardId) / Math.sqrt(3);
   const phases = ['R', 'Y', 'B'] as const;
   const currentA = { R: 0, Y: 0, B: 0 }, kw = { R: 0, Y: 0, B: 0 };

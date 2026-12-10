@@ -73,7 +73,8 @@ export const groupFactor = (runs: number) => PARALLEL_GROUP_FACTOR[Math.min(runs
 
 /** Total demand (kW) flowing through a board: the sum of its own end-load
  * feeders' demand, plus (recursively) the demand of every downstream board
- * fed through an incomer feeder on this board. A board already on the path
+ * fed through an incomer feeder on this board. Generation circuits (PV,
+ * battery, wind) are not load and are left out, as in boardTotals. A board already on the path
  * (a supply loop, or a board feeding itself) is not counted again — the loop
  * is invalid data, reported by checkReferences ("is fed in a loop"). */
 export function boardDemandKw(project: Project, boardId: string, path = new Set<string>(), covered = false): number {
@@ -84,7 +85,7 @@ export function boardDemandKw(project: Project, boardId: string, path = new Set<
   const rec = !covered && board ? recordedPQ(project, board) : undefined;
   const cov = covered || !!rec?.covers;
   const kw = feedersOn(project, boardId)
-    .reduce((sum, f) => sum + (f.feedsBoardId ? boardDemandKw(project, f.feedsBoardId, path, cov) : cov && f.existing ? 0 : f.loadKw * f.demandFactor), rec?.p ?? 0);
+    .reduce((sum, f) => sum + (f.feedsBoardId ? boardDemandKw(project, f.feedsBoardId, path, cov) : (cov && f.existing) || f.generation ? 0 : f.loadKw * f.demandFactor), rec?.p ?? 0);
   path.delete(boardId);
   return kw * boardDiversity(project, board);
 }
