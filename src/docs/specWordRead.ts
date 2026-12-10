@@ -152,7 +152,8 @@ export function specFromWordXml(documentXml: string, stylesXml?: string): { doc:
     // A typed number tells the depth when the document has no heading styles: "3 CABLES" a section, "3.1 General" a
     // heading — but only for a short line that does not end as a sentence, and not a value with a unit ("400 V supply").
     const value = VALUE.exec(raw.text);
-    const isValue = !!value && !(value[0].endsWith(' A') && /[.;:,]$/.test(raw.text));
+    // "2.2 A line …" is clause 2.2 and the word "a"; a rated current is a whole 6 A and up, so "16 A breakers" keeps 16.
+    const isValue = !!value && (!value[0].endsWith(' A') || (/^\d+ A$/.test(value[0]) && Number(value[0].slice(0, -2)) >= 6));
     const num = isValue ? null : NUMBER.exec(raw.text), text = num ? raw.text.slice(num[0].length) : raw.text;
     const short = text.length <= 90 && !/[.;:,]$/.test(text);
     if (level === undefined && num && short) { const depth = num[1].replace(/\.0$/, '').split('.').length; if (depth <= 2) level = depth - 1; }

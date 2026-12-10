@@ -161,6 +161,17 @@ describe('reading a Word document — edge cases', () => {
     ]);
   });
 
+  it('keeps a current rating in a sentence, and reads a small number before the word "A" as a clause number', () => {
+    const { doc } = specFromWordXml(body([
+      p('1.0 GENERAL'),
+      p('16 A breakers shall be used.'),
+      p('2 A contractor shall provide the test certificates.'),
+    ].join('')));
+    expect(shape(doc)).toEqual([
+      ['GENERAL', 'c0:16 A breakers shall be used.', 'c0:A contractor shall provide the test certificates.']
+    ]);
+  });
+
   it('joins a nested table into its outer cell without counting or reading inner paragraphs twice', () => {
     const { doc, report } = specFromWordXml(body([
       styled('H1', '1. BOARDS'),
