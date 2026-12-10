@@ -1,0 +1,286 @@
+// @vitest-environment jsdom
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import AssistantPanel, { type AssistantPanelProps } from './AssistantPanel';
+import { runCalculations } from '../calc/runs';
+import { sampleProject } from '../data/sampleProject';
+import { newProject, type Project } from '../types';
+import type { Command } from './CommandPalette';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let host: HTMLDivElement;
+let root: Root;
+
+beforeEach(() => {
+  host = document.createElement('div');
+  document.body.appendChild(host);
+  root = createRoot(host);
+});
+
+afterEach(() => {
+  act(() => root.unmount());
+  host.remove();
+});
+
+function emptyProject(): Project {
+  return { ...newProject('Empty'), boards: [], feeders: [] };
+}
+
+function makeProps(overrides: Partial<AssistantPanelProps> = {}): AssistantPanelProps {
+  const project = overrides.project ?? emptyProject();
+  return {
+    project,
+    run: overrides.run ?? runCalculations(project),
+    resultsStale: false,
+    commands: [],
+    onApply: vi.fn(),
+    onUndo: vi.fn(),
+    onOpenBoard: vi.fn(),
+    onGo: vi.fn(),
+    onEditBoard: vi.fn(),
+    onOpenBuildHierarchy: vi.fn(),
+    onClose: vi.fn(),
+    ...overrides,
+  };
+}
+
+function renderPanel(props: AssistantPanelProps) {
+  act(() => {
+    root.render(<AssistantPanel {...props} />);
+  });
+}
+
+function getInput(): HTMLInputElement {
+  return host.querySelector('input.asst-input') as HTMLInputElement;
+}
+
+function setInputValue(value: string) {
+  const input = getInput();
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+
+function submitText(value: string) {
+  setInputValue(value);
+  const form = host.querySelector('form.asst-foot') as HTMLFormElement;
+  act(() => {
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  });
+}
+
+function buttonWithText(text: string): HTMLButtonElement | undefined {
+  return [...host.querySelectorAll('button')].find((b) => b.textContent?.trim() === text);
+}
+
+async function findByText(needle: string | RegExp): Promise<HTMLElement> {
+  return vi.waitFor(() => {
+    const match = [...host.querySelectorAll('*')].find((el) => {
+      const txt = el.textContent?.trim() ?? '';
+      return typeof needle === 'string' ? txt.includes(needle) : needle.test(txt);
+    });
+    if (!match) throw new Error(`Text not found: ${String(needle)}`);
+    return match as HTMLElement;
+  });
+}
+
+describe('AssistantPanel', () => {
+  it('plans and creates 5 boards with DB-01 under SMDB-02 from the mockup sentence', async () => {
+    const onApply = vi.fn();
+    const onOpenBoard = vi.fn();
+    const onUndo = vi.fn();
+    const baseProps = makeProps({ onApply, onOpenBoard, onUndo });
+    renderPanel(baseProps);
+
+    submitText('1 MDB feeding 3 SMDBs, and 1 DB under SMDB-02');
+
+    await findByText('Ready to create 5 boards');
+    expect(host.textContent).toContain('Main distribution board');
+    expect(host.textContent).toContain('Sub-main board');
+    expect(host.textContent).toContain('Distribution board');
+    expect(host.textContent).toContain('Cable and breaker sizes stay as placeholders.');
+
+    const createBtn = buttonWithText('Create 5 boards');
+    expect(createBtn).toBeDefined();
+    act(() => createBtn!.click());
+
+    expect(onApply).toHaveBeenCalledTimes(1);
+    const [next, message, addedIds] = onApply.mock.calls[0] as [Project, string, string[]];
+    expect(next.boards).toHaveLength(5);
+    expect(addedIds).toHaveLength(5);
+    expect(message).toBe(
+      'Created 5 panels and 4 incomers by the assistant — loads and sizing pending. One Undo removes this batch.',
+    );
+    const db = next.boards.find((b) => b.kind === 'DB');
+    expect(db?.id).toBe('DB-01');
+    expect(db?.upstreamId).toBe('SMDB-02');
+
+    // The app stores its own copy of an applied project (it adds ids), so pass a new object back.
+    renderPanel({ ...baseProps, project: { ...next } });
+    await findByText('Created 5 boards');
+    expect(host.textContent).toContain('Next, by you');
+    expect(host.textContent).toContain('Set the supply on');
+    expect(buttonWithText('Undo')).toBeDefined();
+
+    const openBtn = buttonWithText(`Open ${next.boards[0].id}`);
+    expect(openBtn).toBeDefined();
+    act(() => openBtn!.click());
+    expect(onOpenBoard).toHaveBeenCalledWith(next.boards[0].id);
+
+    act(() => buttonWithText('Undo')!.click());
+    expect(onUndo).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows board tag chips on an ambiguous ask and re-submits under the chosen board', async () => {
+    const twoMains: Project = {
+      ...emptyProject(),
+      boards: [
+        { id: 'MDB-01', name: 'Main 1', kind: 'MDB' },
+        { id: 'MDB-02', name: 'Main 2', kind: 'MDB' },
+      ],
+    };
+    renderPanel(makeProps({ project: twoMains }));
+
+    submitText('2 SMDBs');
+
+    await findByText('Which main board: MDB-01 or MDB-02?');
+    expect(host.textContent).toContain("Or type the board's name.");
+
+    const chip = buttonWithText('MDB-02');
+    expect(chip).toBeDefined();
+    act(() => chip!.click());
+
+    await findByText('Ready to create 2 boards');
+    expect(host.textContent).toContain('2 SMDBs under MDB-02');
+  });
+
+  it('shows properties button when an edit refusal names an existing board', async () => {
+    const onEditBoard = vi.fn();
+    const proj: Project = {
+      ...emptyProject(),
+      boards: [{ id: 'SMDB-02', name: 'Sub-main 2', kind: 'SMDB' }],
+    };
+    renderPanel(makeProps({ project: proj, onEditBoard }));
+
+    submitText('Change SMDB-02 to 400 A');
+
+    await findByText('Open SMDB-02 properties');
+    act(() => buttonWithText('Open SMDB-02 properties')!.click());
+    expect(onEditBoard).toHaveBeenCalledWith('SMDB-02');
+  });
+
+  it('answers "what feeds DB-GF1" on sampleProject with 3 rows and navigates on click', async () => {
+    const onGo = vi.fn();
+    const run = runCalculations(sampleProject);
+    renderPanel(makeProps({ project: sampleProject, run, onGo }));
+
+    submitText('what feeds DB-GF1');
+
+    await findByText('Supply chain for DB-GF1');
+    const rows = [...host.querySelectorAll('button.asst-row-btn')] as HTMLButtonElement[];
+    expect(rows).toHaveLength(3);
+
+    act(() => rows[0].click());
+    expect(onGo).toHaveBeenCalledWith({ panel: 'DB-GF1' });
+  });
+
+  it('shows the stale note when resultsStale is true', async () => {
+    const run = runCalculations(sampleProject);
+    renderPanel(makeProps({ project: sampleProject, run, resultsStale: true }));
+
+    submitText('what feeds DB-GF1');
+
+    await findByText('Results are older than the last change. Press Run (F5) for current figures.');
+  });
+
+  it('runs the picked command on goto and reports it opened', async () => {
+    const runCmd = vi.fn();
+    const commands: Command[] = [
+      { id: 'p:boq', group: 'Pages', label: 'Bill of quantities (BOQ)', run: runCmd },
+      { id: 'p:cad', group: 'Pages', label: 'Design CAD', run: vi.fn() },
+    ];
+    renderPanel(makeProps({ project: sampleProject, commands }));
+
+    submitText('open boq');
+
+    await findByText('Opened Bill of quantities (BOQ)');
+    expect(runCmd).toHaveBeenCalledTimes(1);
+  });
+
+  it('fills the input without submitting when an example button is clicked', async () => {
+    renderPanel(makeProps());
+
+    await findByText('Also at setup');
+    const exampleBtn = buttonWithText('1 MDB feeding 3 SMDBs');
+    expect(exampleBtn).toBeDefined();
+    act(() => exampleBtn!.click());
+
+    expect(getInput().value).toBe('1 MDB feeding 3 SMDBs');
+    expect(host.querySelectorAll('.asst-turn')).toHaveLength(0);
+  });
+
+  it('submits initialText once on open', async () => {
+    const run = runCalculations(sampleProject);
+    renderPanel(makeProps({ project: sampleProject, run, initialText: 'what feeds DB-GF1' }));
+
+    await findByText('Supply chain for DB-GF1');
+    expect(host.querySelectorAll('.asst-turn')).toHaveLength(1);
+  });
+
+  it('updates the preview instead of applying when the project changed before Create', async () => {
+    const onApply = vi.fn();
+    const baseProps = makeProps({ onApply });
+    renderPanel(baseProps);
+
+    submitText('1 MDB feeding 3 SMDBs');
+    await findByText('Ready to create 4 boards');
+
+    const changedProject: Project = {
+      ...baseProps.project,
+      boards: [{ id: 'SMDB-01', name: 'Existing SMDB', kind: 'SMDB' }],
+    };
+    renderPanel({ ...baseProps, project: changedProject });
+
+    act(() => buttonWithText('Create 4 boards')!.click());
+
+    expect(onApply).not.toHaveBeenCalled();
+    await findByText('The project changed, so the preview was updated. Check it and press Create again.');
+    expect(host.textContent).toContain('SMDB-04');
+  });
+
+  it('closes on Escape inside the panel but ignores Escape fired on document.body', () => {
+    const onClose = vi.fn();
+    renderPanel(makeProps({ onClose }));
+
+    act(() => {
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    });
+    expect(onClose).not.toHaveBeenCalled();
+
+    act(() => {
+      getInput().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('hides the Undo button once the project prop changes to a different object', async () => {
+    const onApply = vi.fn();
+    const baseProps = makeProps({ onApply });
+    renderPanel(baseProps);
+
+    submitText('1 MDB feeding 2 SMDBs');
+    await findByText('Ready to create 3 boards');
+    act(() => buttonWithText('Create 3 boards')!.click());
+
+    const applied = onApply.mock.calls[0][0] as Project;
+    renderPanel({ ...baseProps, project: applied });
+    await findByText('Created 3 boards');
+    expect(buttonWithText('Undo')).toBeDefined();
+
+    renderPanel({ ...baseProps, project: { ...applied } });
+    expect(buttonWithText('Undo')).toBeUndefined();
+  });
+});

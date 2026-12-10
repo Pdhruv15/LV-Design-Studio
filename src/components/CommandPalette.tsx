@@ -30,10 +30,21 @@ export function filterCommands(commands: Command[], q: string): Command[] {
 }
 
 /** ⌘K: type to find a board, a sheet, a page or an action, Enter to go. */
-export default function CommandPalette({ commands, onClose }: { commands: Command[]; onClose: () => void }) {
+export default function CommandPalette({ commands, onClose, onAsk }: { commands: Command[]; onClose: () => void; onAsk?: (q: string) => void }) {
   const [q, setQ] = useState('');
   const [at, setAt] = useState(0);
   const list = useMemo(() => filterCommands(commands, q), [commands, q]);
+  const items = useMemo(() => {
+    const trimmed = q.trim();
+    if (!trimmed || !onAsk) return list;
+    const askCmd: Command = {
+      id: '__assistant_ask',
+      group: 'Assistant',
+      label: `Ask the assistant: “${trimmed}”`,
+      run: () => onAsk(trimmed),
+    };
+    return [...list, askCmd];
+  }, [list, q, onAsk]);
   const listRef = useRef<HTMLDivElement>(null);
   useEffect(() => setAt(0), [q]);
   useEffect(() => { listRef.current?.querySelector(`[data-i="${at}"]`)?.scrollIntoView({ block: 'nearest' }); }, [at]);
@@ -41,19 +52,19 @@ export default function CommandPalette({ commands, onClose }: { commands: Comman
   return (
     <Modal onClose={onClose} className="cmdk" backdropClassName="cmdk-backdrop" label="Command palette">
       <input autoFocus className="cmdk-input" placeholder="Go to a board, sheet or page, or run a command…" value={q} aria-label="Search commands"
-        role="combobox" aria-expanded aria-controls="cmdk-list" aria-activedescendant={list[at] ? `cmdk-${at}` : undefined}
+        role="combobox" aria-expanded aria-controls="cmdk-list" aria-activedescendant={items[at] ? `cmdk-${at}` : undefined}
         onChange={(e) => setQ(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'ArrowDown') { e.preventDefault(); setAt((i) => Math.min(list.length - 1, i + 1)); }
+          if (e.key === 'ArrowDown') { e.preventDefault(); setAt((i) => Math.min(items.length - 1, i + 1)); }
           else if (e.key === 'ArrowUp') { e.preventDefault(); setAt((i) => Math.max(0, i - 1)); }
-          else if (e.key === 'Enter') { e.preventDefault(); run(list[at]); }
+          else if (e.key === 'Enter') { e.preventDefault(); run(items[at]); }
           else if (e.key === 'Escape') { e.preventDefault(); onClose(); }
         }} />
       <div className="cmdk-list" id="cmdk-list" role="listbox" ref={listRef}>
         {!list.length && <p className="m cmdk-empty">Nothing matches “{q}”.</p>}
-        {list.map((c, i) => (
+        {items.map((c, i) => (
           <div key={c.id}>
-            {(i === 0 || list[i - 1].group !== c.group) && <div className="cmdk-group">{c.group}</div>}
+            {(i === 0 || items[i - 1].group !== c.group) && <div className="cmdk-group">{c.group}</div>}
             <button id={`cmdk-${i}`} data-i={i} role="option" aria-selected={i === at} className={`cmdk-item${i === at ? ' on' : ''}`}
               onMouseMove={() => i !== at && setAt(i)} onClick={() => run(c)}>
               <span className="cmdk-label">{c.label}</span>

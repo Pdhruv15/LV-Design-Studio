@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.453', date: '2026-12-10',
+    items: [
+      { title: 'Project Assistant: set up boards and ask about the project by typing', text: 'Press Assistant in the top bar and type, for example, "1 MDB feeding 3 SMDBs, and 1 DB under SMDB-02" or "Building A with ground, 1st to 3rd floor and roof". It shows what it would add and changes nothing until you press Create; one Undo removes it. You can also ask "What is failing?" or "What feeds DB-03?" and click a row to go there. It runs on this computer and reads only what you type. In Search ⌘K, "Ask the assistant" sends your text to it.' }
+    ]
+  },
+  {
     version: '2.452', date: '2026-12-10',
     items: [
       { title: 'The power factor study no longer over-corrects small boards', text: 'When one capacitor step is bigger than the board needs, the study now counts only the steps the automatic bank would really switch in without going leading, as the board totals already do. PF, kVA and released capacity after correction follow that, and the row warns and suggests a smaller step.' }
