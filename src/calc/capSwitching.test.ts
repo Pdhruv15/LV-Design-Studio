@@ -141,7 +141,27 @@ describe('capacitor banks on the SLD switch by steps (automatic) or stay on (fix
     expect(boardTotals(p, 'DB').demandKvar).toBeCloseTo(-25.0, 2);
   });
 
-  it.todo('switchedKvar: negative bankKvar (switchedKvar(100, 75, -100, 4, 0.95)) — expected 0 kvar, actual -100 kvar (adds inductive kvar)');
-  it.todo('switchedKvar: NaN inputs (bankKvar/steps/targetPf = NaN) — expected 0 kvar, actual NaN for bankKvar/steps and 75 kvar (all non-leading steps) for targetPf = NaN');
-  it.todo('switchedKvar: negative p (switchedKvar(-100, 75, 100, 4, 0.95)) — expected 0 kvar, actual 75 kvar (switches 3 steps)');
+  it('switchedKvar: negative bankKvar counts as 0 kvar', () => {
+    // Hand working: negative bankKvar (-100) counts as 0 -> step = 0 -> 0 kvar switched (never adds inductive kvar).
+    expect(switchedKvar(100, 75, -100, 4, 0.95)).toBe(0);
+    const m = switchedOnBoard([cap('F', -25), cap('A', -100, 4)], 100, 75, 0.95);
+    expect(m.get('F')).toBe(0);
+    expect(m.get('A')).toBe(0);
+  });
+
+  it('switchedKvar: NaN inputs fall back cleanly (bank/q -> 0, steps -> 1, targetPf -> 0.95)', () => {
+    // Hand working: bank = NaN -> 0; q = NaN -> 0; steps = NaN -> 1 (100 > Q = 75 stays off -> 0; 50 <= 75 switches 50).
+    // Rule: non-finite targetPf counts as 0.95 (supersedes old todo "expected 0"), so target = NaN equals target = 0.95 -> 2 x 25 = 50 kvar.
+    expect(switchedKvar(100, 75, Number.NaN, 4, 0.95)).toBe(0);
+    expect(switchedKvar(100, 75, 100, Number.NaN, 0.95)).toBe(0);
+    expect(switchedKvar(100, 75, 50, Number.NaN, 0.95)).toBe(50);
+    expect(switchedKvar(100, 75, 100, 4, Number.NaN)).toBe(50);
+    expect(switchedKvar(100, Number.NaN, 100, 4, 0.95)).toBe(0);
+  });
+
+  it('switchedKvar: negative or NaN p switches 0 kvar', () => {
+    // Hand working: negative or non-finite active power p returns 0 immediately (valid p = 0 keeps existing behavior).
+    expect(switchedKvar(-100, 75, 100, 4, 0.95)).toBe(0);
+    expect(switchedKvar(Number.NaN, 75, 100, 4, 0.95)).toBe(0);
+  });
 });

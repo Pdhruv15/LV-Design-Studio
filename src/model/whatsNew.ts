@@ -24,6 +24,16 @@ export const RELEASES: Release[] = [
     ]
   },
   {
+      { title: 'Power factor calculations ignore bad numbers instead of giving odd results', text: 'Negative or empty kW, kVA, kWh, kvar and step values from Excel imports or the command-line tools now count as zero, an invalid power factor falls back to the default, and a board that needs no capacitor bank shows exactly 0 kvar. Valid inputs give the same results as before.' }
+    ]
+  },
+  {
+    version: '2.454', date: '2026-12-10',
+    items: [
+      { title: 'Load flow: PV, battery and wind are no longer counted as load', text: 'The per-phase load flow now works each board at full load with the generation off, as the voltage drop study does. Before, a PV, battery or wind circuit\'s kW was added to the load, which overstated the drop, the neutral current and the unbalance.' }
+    ]
+  },
+  {
     version: '2.453', date: '2026-12-10',
     items: [
       { title: 'Project Assistant: set up boards and ask about the project by typing', text: 'Press Assistant in the top bar and type, for example, "1 MDB feeding 3 SMDBs, and 1 DB under SMDB-02" or "Building A with ground, 1st to 3rd floor and roof". It shows what it would add and changes nothing until you press Create; one Undo removes it. You can also ask "What is failing?" or "What feeds DB-03?" and click a row to go there. It runs on this computer and reads only what you type. In Search ⌘K, "Ask the assistant" sends your text to it.' }

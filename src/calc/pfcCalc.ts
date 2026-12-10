@@ -35,16 +35,18 @@ export const PFC_CALC_DEFAULT: PfcCalcInput = {
 };
 
 const SQRT3 = Math.sqrt(3);
-const tan = (pf: number) => Math.tan(Math.acos(Math.min(Math.max(pf, 0.05), 1)));
+const nn = (x: number | undefined) => (Number.isFinite(x) && (x as number) > 0 ? (x as number) : 0);
+const tan = (pf: number) => Math.tan(Math.acos(Math.min(Math.max(nn(pf) || 0.8, 0.05), 1)));
 const STANDARD_BANKS = [25, 50, 75, 100, 125, 150, 175, 200, 250, 300, 350, 400, 450, 500, 600, 700, 800, 900, 1000, 1200];
 
 /** The switching state at this load: k whole steps (0…steps). The fewest steps that reach the target with
  * Q ≥ 0 (no leading); if none does, the most steps that keep Q ≥ 0 (the best non-leading PF). */
 export function operatingState(p: number, q1: number, steps: number, step: number, target: number): { k: number; reached: boolean } {
-  const pfAt = (k: number) => { const q = q1 - k * step; const s = Math.hypot(p, q); return { q, pf: s > 0 ? p / s : 1 }; };
-  for (let k = 0; k <= steps; k++) { const x = pfAt(k); if (x.q >= -1e-9 && x.pf >= target - 1e-9) return { k, reached: true }; }
+  const kw = nn(p), q0 = Number.isFinite(q1) ? q1 : 0, n = Math.floor(nn(steps)), st = nn(step), tgt = Number.isFinite(target) ? target : 0.95;
+  const pfAt = (k: number) => { const q = q0 - k * st; const s = Math.hypot(kw, q); return { q, pf: s > 0 ? kw / s : 1 }; };
+  for (let k = 0; k <= n; k++) { const x = pfAt(k); if (x.q >= -1e-9 && x.pf >= tgt - 1e-9) return { k, reached: true }; }
   let best = 0;
-  for (let k = 0; k <= steps; k++) if (pfAt(k).q >= -1e-9) best = k;
+  for (let k = 0; k <= n; k++) if (pfAt(k).q >= -1e-9) best = k;
   return { k: best, reached: false };
 }
 
@@ -82,22 +84,22 @@ export interface PfcCalcResult {
 
 /** P (kW) and Q (kvar) from what was entered. */
 export function loadOf(i: PfcCalcInput): { p: number; q: number; how: string[] } {
-  const pf = Math.min(Math.max(i.pf ?? 0.8, 0.05), 1);
+  const pf = Math.min(Math.max(nn(i.pf) || 0.8, 0.05), 1);
   switch (i.mode) {
-    case 'kva-pf': { const s = i.kva ?? 0; return { p: s * pf, q: s * Math.sin(Math.acos(pf)), how: [`P = S × PF = ${s} × ${pf} = ${fig.power(s * pf)} kW`] }; }
-    case 'vi-pf': { const s = (SQRT3 * i.voltageV * (i.currentA ?? 0)) / 1000; return { p: s * pf, q: s * Math.sin(Math.acos(pf)), how: [`S = √3 × U × I = √3 × ${i.voltageV} × ${i.currentA ?? 0} = ${fig.power(s)} kVA`, `P = S × PF = ${fig.power(s * pf)} kW`] }; }
+    case 'kva-pf': { const s = nn(i.kva); return { p: s * pf, q: s * Math.sin(Math.acos(pf)), how: [`P = S × PF = ${s} × ${pf} = ${fig.power(s * pf)} kW`] }; }
+    case 'vi-pf': { const v = nn(i.voltageV) || 400, cur = nn(i.currentA), s = (SQRT3 * v * cur) / 1000; return { p: s * pf, q: s * Math.sin(Math.acos(pf)), how: [`S = √3 × U × I = √3 × ${v} × ${cur} = ${fig.power(s)} kVA`, `P = S × PF = ${fig.power(s * pf)} kW`] }; }
     case 'bill': {
-      const h = Math.max(1, i.hours ?? 720);
-      const kwh = i.kwh ?? 0, kvarh = i.kvarh ?? 0;
+      const h = Math.max(1, Number.isFinite(i.hours) ? (i.hours as number) : 720);
+      const kwh = nn(i.kwh), kvarh = kwh > 0 && Number.isFinite(i.kvarh) ? (i.kvarh as number) : 0;
       const pfAvg = kwh > 0 ? kwh / Math.hypot(kwh, kvarh) : 1;
       return { p: kwh / h, q: kvarh / h, how: [`Average PF = kWh ÷ √(kWh² + kvarh²) = ${kwh} ÷ √(${kwh}² + ${kvarh}²) = ${pfAvg.toFixed(3)}`, `Average P = ${kwh} kWh ÷ ${h} h = ${fig.power(kwh / h)} kW (Q = ${fig.power(kvarh / h)} kvar)`] };
     }
     case 'loads': {
       let p = 0, q = 0;
-      for (const r of i.loads ?? []) { const kw = r.kw * Math.max(0, r.qty); p += kw; q += kw * tan(r.pf); }
+      for (const r of i.loads ?? []) { const kw = nn(r.kw) * nn(r.qty); p += kw; q += kw * tan(r.pf); }
       return { p, q, how: [`P = Σ kW = ${fig.power(p)} kW; Q = Σ kW × tan φ = ${fig.power(q)} kvar (${(i.loads ?? []).length} loads)`] };
     }
-    default: { const p = i.kw ?? 0; return { p, q: p * tan(pf), how: [`Q = P × tan φ1 = ${p} × tan(acos ${pf}) = ${fig.power(p * tan(pf))} kvar`] }; }
+    default: { const p = nn(i.kw); return { p, q: p * tan(pf), how: [`Q = P × tan φ1 = ${p} × tan(acos ${pf}) = ${fig.power(p * tan(pf))} kvar`] }; }
   }
 }
 
@@ -106,11 +108,12 @@ export function calcPfc(i: PfcCalcInput): PfcCalcResult {
   const warnings: string[] = [];
   const s1 = Math.hypot(p, q1);
   const pf1 = s1 > 0 ? p / s1 : 1;
-  const I = (kva: number) => (kva * 1000) / (SQRT3 * i.voltageV);
-  const target = Math.min(Math.max(i.targetPf, 0.8), 1);
+  const v = nn(i.voltageV) || 400;
+  const I = (kva: number) => (kva * 1000) / (SQRT3 * v);
+  const target = Math.min(Math.max(Number.isFinite(i.targetPf) ? i.targetPf : 0.95, 0.8), 1);
   const q2Target = p * tan(target);
   const requiredKvar = Math.max(0, q1 - q2Target);
-  const step = Math.max(1, i.stepKvar);
+  const step = Number.isFinite(i.stepKvar) ? Math.max(1, i.stepKvar) : 25;
   // Next standard bank at or above the need, in whole steps.
   const std = STANDARD_BANKS.find((b) => b >= requiredKvar - 1e-6 && b % step === 0) ?? Math.ceil(requiredKvar / step) * step;
   const bankKvar = requiredKvar > 0 ? std : 0;
@@ -130,15 +133,15 @@ export function calcPfc(i: PfcCalcInput): PfcCalcResult {
   const i1 = I(s1), i2 = I(s2);
   const lossReductionPct = i1 > 0 ? (1 - (i2 / i1) ** 2) * 100 : 0;
 
-  const thd = i.thdIPct;
+  const thd = Number.isFinite(i.thdIPct) ? i.thdIPct : undefined;
   const detunedPct: 0 | 7 | 14 = (thd !== undefined ? thd > 40 : i.harmonics === 'high') ? 14 : (thd !== undefined ? thd > 10 : i.harmonics !== 'none') ? 7 : 0;
   const detuneReason = thd !== undefined
     ? `Measured current THD ${thd} %: ${detunedPct ? `${detunedPct} % detuned reactors (tuned to ${detunedPct === 7 ? 189 : 134} Hz)` : 'plain capacitors'}`
     : i.harmonics === 'none' ? 'No significant non-linear load: plain capacitors'
       : i.harmonics === 'some' ? 'Some non-linear load (VFDs, UPS, LED): 7 % detuned reactors (189 Hz) to avoid resonance'
         : 'High non-linear load: 14 % detuned reactors (134 Hz) — confirm with a harmonic survey';
-  const capV = capVoltage(i.voltageV, detunedPct);
-  const bankCurrentA = (bankKvar * 1000) / (SQRT3 * i.voltageV);
+  const capV = capVoltage(v, detunedPct);
+  const bankCurrentA = (bankKvar * 1000) / (SQRT3 * v);
   const breakerA = bankKvar ? breakerRatings().find((r) => r >= bankCurrentA * 1.43) : undefined;
   const stepTable = Array.from({ length: steps + 1 }, (_, k) => {
     const kvar = k * step;
@@ -150,13 +153,13 @@ export function calcPfc(i: PfcCalcInput): PfcCalcResult {
   else if (pf1 >= target) warnings.push(`The power factor is already ${pf1.toFixed(3)} — at or above the target ${target}`);
   if (i.mode === 'bill') warnings.push('From a bill, P and Q are averages over the period (net kvarh): they can hide times of leading and lagging operation. Check a switched bank against measured load conditions before relying on it.');
   if (pf1 < rule('pfMinimum')) warnings.push(`PF ${pf1.toFixed(2)} is below the authority's ${rule('pfMinimum').toFixed(2)} minimum (Rules.xlsx)`);
-  const t = i.transformerKva;
+  const t = nn(i.transformerKva);
   return {
     p, q1, s1, pf1, phi1Deg: angleDeg(p, q1), i1, leading1: q1 < -1e-9, leading2: q2 < -1e-9,
     targetPf: target, q2Target, requiredKvar, bankKvar, steps, stepKvar: step,
     q2, s2, pf2, phi2Deg: angleDeg(p, q2), i2,
     releasedKva: s1 - s2, currentReductionPct: i1 > 0 ? (1 - i2 / i1) * 100 : 0, lossReductionPct,
-    lossSavedKw: i.lossesKw !== undefined ? (i.lossesKw * lossReductionPct) / 100 : undefined,
+    lossSavedKw: i.lossesKw !== undefined ? (nn(i.lossesKw) * lossReductionPct) / 100 : undefined,
     detunedPct, detuneReason, capVoltageV: capV, bankCurrentA, breakerA, stepTable,
     transformer: t ? { kva: t, before: (s1 / t) * 100, after: (s2 / t) * 100 } : undefined,
     compare: [0.9, 0.95, 0.98, 1].map((pf) => {

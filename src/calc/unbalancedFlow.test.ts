@@ -74,6 +74,27 @@ describe('unbalanced load flow', () => {
     expect(f.circuits.find((x) => x.feeder.id === 'm')!.endV).toBeLessThan(U0);
   });
 
+  it('generation (PV, battery, wind) is not a load: the flow is worked at full load with generation off', () => {
+    const loads = [load('a', 'R', 20), load('b', 'Y', 10)];
+    const base = board(unbalancedFlow(net(loads)), 'DB');
+    for (const gen of [
+      { ...load('pv', 'B', 15), generation: true, loadType: 'pv' as const },
+      { ...load('bat', 'R', 15, 0.95), generation: true, genKind: 'battery' as const },
+      { ...load('wt', 'RYB', 30, 0.9, 4), generation: true, genKind: 'wind' as const }
+    ]) {
+      const f = unbalancedFlow(net([...loads, gen]));
+      const db = board(f, 'DB');
+      for (const ph of ['R', 'Y', 'B'] as const) expect(db.vdPct[ph]).toBeCloseTo(base.vdPct[ph], 9);
+      expect(db.neutralA).toBeCloseTo(base.neutralA, 9);
+      expect(board(f, 'MDB').voltageV.R).toBeCloseTo(board(unbalancedFlow(net(loads)), 'MDB').voltageV.R, 9);
+      expect(f.circuits.some((x) => x.feeder.id === gen.id)).toBe(false);
+    }
+    // Only generation on the board: no drop, no neutral current.
+    const only = board(unbalancedFlow(net([{ ...load('pv', 'R', 20), generation: true, loadType: 'pv' }])), 'DB');
+    expect(only.neutralA).toBeLessThan(1e-6);
+    expect(Math.abs(only.vdPct.R)).toBeLessThan(1e-6);
+  });
+
   it('boards without a source or an incomer are listed as not energised', () => {
     const p = net([load('a', 'R', 5)]);
     const cut = { ...p, feeders: p.feeders.filter((x) => x.id !== 'INC') };
