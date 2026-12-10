@@ -1,6 +1,7 @@
 import { busductZ } from './busduct';
-import { C_MAX, C_MV, DEFAULT_GRID_XR, cableFaultSides, cableImpedance, faultBranches, gridFaultMva, gridSourceOf, impedanceToBoard, inIsland, inverterOnlyIsland, inverterShares, parallelZ, runsOf, transformerZ } from './electrical';
+import { C_MAX, C_MV, DEFAULT_GRID_XR, cableFaultSides, cableImpedance, faultBranches, gridFaultMva, gridSourceOf, impedanceToBoard, inIsland, inverterOnlyIsland, inverterShares, mvBusSources, mvInverterKa, mvInverterShares, mvMachineImpedance, parallelZ, runsOf, transformerZ } from './electrical';
 import type { FaultBranch, Impedance } from './electrical';
+import { mvSourceIsMachine } from './mvSources';
 import { boardVoltageV } from './boardVoltage';
 import { rmuRecord, rmuSource } from './hvSupply';
 import { txTag } from '../model/transformers';
@@ -66,11 +67,26 @@ function mvFaultPointResult(project: Project, point: FaultPoint): FaultPointResu
   if (rmu && !rmuRecord(project, rmu) && !project.boards.some((b) => b.rmu?.trim() === rmu)) return { point, place: `${rmu} (MV)`, problem: `${rmu} is not in the project`, ...NONE };
   const place = board ? `${txTag(project, board.id) ?? 'Transformer'} primary (MV), ${board.id}` : `${rmu} busbar (MV)`;
   const g: GridSource | undefined = board ? gridSourceOf(project, board) : rmuSource(project, rmu!);
-  const s = g ? gridFaultMva(g) : undefined;
-  if (!g || !s) return { point, place, problem: 'no MV supply fault level is entered (MV supply and RMUs)', ...NONE };
-  const kv = g.kv, mva = baseMvaOf(project);
-  const zPu = (C_MV * mva) / s, xr = g.xr && g.xr > 0 ? g.xr : DEFAULT_GRID_XR;
-  const r = zPu / Math.sqrt(1 + xr * xr), grid = { r, x: r * xr, z: zPu };
+  const s = g && !g.off ? gridFaultMva(g) : undefined;
+  if (!g || (!s && !g.off)) return { point, place, problem: 'no MV supply fault level is entered (MV supply and RMUs)', ...NONE };
+  const kv = g.kv, mva = baseMvaOf(project), mvBase = puBase(mva, kv);
+  const xrGrid = g.xr && g.xr > 0 ? g.xr : DEFAULT_GRID_XR;
+  const mvBranches: { label: string; z: { r: number; x: number } }[] = [];
+  if (s) {
+    const zPu = (C_MV * mva) / s, r = zPu / Math.sqrt(1 + xrGrid * xrGrid);
+    mvBranches.push({ label: g.name || 'Source', z: { r, x: r * xrGrid } });
+  }
+  const activeMv = mvBusSources(project, g);
+  const invShares: { label: string; ka: number }[] = [];
+  for (const ms of activeMv) {
+    if (mvSourceIsMachine(ms)) {
+      const zOhm = mvMachineImpedance(ms, kv, kv * 1000, 'max');
+      mvBranches.push({ label: ms.name || ms.id, z: { r: zOhm.r / mvBase.zOhm, x: zOhm.x / mvBase.zOhm } });
+    } else {
+      const ka = mvInverterKa(ms, kv * 1000);
+      if (ka > 0) invShares.push({ label: ms.name || ms.id, ka });
+    }
+  }
   // Generators and running motors at the LV boards fed by the transformer(s) below the point feed the MV fault through them.
   const lvBoards = board ? [board] : project.boards.filter((b) => !b.upstreamId && b.sourceKva && b.sourceImpedancePct && b.rmu?.trim() === rmu);
   const lv: { label: string; z: { r: number; x: number } }[] = [];
@@ -80,11 +96,18 @@ function mvFaultPointResult(project: Project, point: FaultPoint): FaultPointResu
     const tb = lvBaseAt(project, b.id), zt = transformerZ(b.sourceKva, b.sourceImpedancePct, boardVoltageV(project, b.id), b.sourceXr, b.sourcePkKw, 'max'), zl = parallelZ(local);
     lv.push({ label: `through ${txTag(project, b.id) ?? b.id}`, z: { r: (zl.r + zt.r) / tb.zOhm, x: (zl.x + zt.x) / tb.zOhm } });
   }
-  const pu = lv.length ? puOf(parallelZ([grid, ...lv.map((b) => b.z)])) : grid;
-  const ikKa = (C_MV * puBase(mva, kv).ika) / pu.z, kappa = peakFactor(pu.r, pu.x);
+  const all = [...mvBranches, ...lv];
+  const sumInv = invShares.reduce((a, x) => a + x.ka, 0);
   const rated = rmu ? rmuRecord(project, rmu)?.ikKa : undefined;
-  const fedBy = lv.length ? [{ label: g.name || 'Source', z: grid }, ...lv].map((b) => ({ label: b.label, ka: (ikKa * pu.z) / Math.hypot(b.z.r, b.z.x) })) : undefined;
-  return { point, place, kv, pu, xr: lv.length ? (pu.r > 0 ? pu.x / pu.r : Infinity) : xr, ikKa, kappa, ipKa: kappa * Math.SQRT2 * ikKa, ...(rated && rated > 0 ? { icuKa: rated, icuOk: rated >= ikKa } : {}), ...(fedBy ? { fedBy } : {}) };
+  if (!all.length) {
+    if (sumInv > 0) return { point, place, kv, pu: NONE.pu, xr: NaN, ikKa: sumInv, kappa: NaN, ipKa: Math.SQRT2 * sumInv, ...(rated && rated > 0 ? { icuKa: rated, icuOk: rated >= sumInv } : {}), fedBy: invShares };
+    return { point, place, problem: 'no MV supply is running', ...NONE };
+  }
+  const pu = all.length > 1 ? puOf(parallelZ(all.map((b) => b.z))) : puOf(all[0].z);
+  const ikV = (C_MV * mvBase.ika) / pu.z, ikKa = ikV + sumInv, kappa = peakFactor(pu.r, pu.x);
+  const gridOnly = all.length === 1 && !!s && !invShares.length;
+  const fedBy = gridOnly ? undefined : [...all.map((b) => ({ label: b.label, ka: (ikV * pu.z) / Math.hypot(b.z.r, b.z.x) })), ...invShares];
+  return { point, place, kv, pu, xr: gridOnly ? xrGrid : (pu.r > 0 ? pu.x / pu.r : Infinity), ikKa, kappa, ipKa: kappa * Math.SQRT2 * ikV + Math.SQRT2 * sumInv, ...(rated && rated > 0 ? { icuKa: rated, icuOk: rated >= ikKa } : {}), ...(fedBy ? { fedBy } : {}) };
 }
 
 const puOf = (z: { r: number; x: number }): PuValue => ({ r: z.r, x: z.x, z: Math.hypot(z.r, z.x) });
@@ -130,7 +153,11 @@ export function faultPointResult(project: Project, point: FaultPoint): FaultPoin
   if (inIsland(project, board)) ikMinKa = inverterShares(project, board, z).reduce((s, x) => s + x.ka, 0) || undefined; // an island: the inverters alone, k · I_rated
   else if (!minPath.missing) {
     const zc = f ? minCableImpedance(project, f) : { r: 0, x: 0 }, loop = f ? (f.cores >= 3 ? 1 : 2) * fraction : 0;
-    ikMinKa = minFaultKa({ r: minPath.z.r + zc.r * loop, x: minPath.z.x + zc.x * loop }, boardVoltageV(project, board.id));
+    const zMin = { r: minPath.z.r + zc.r * loop, x: minPath.z.x + zc.x * loop };
+    const mvInv = mvInverterShares(project, board, zMin, 'min').reduce((s, x) => s + x.ka, 0);
+    ikMinKa = minFaultKa(zMin, boardVoltageV(project, board.id)) + mvInv;
+  } else if (minPath.missing.startsWith('the MV supply of ')) {
+    ikMinKa = mvInverterShares(project, board, { r: 0, x: 0 }, 'min').reduce((s, x) => s + x.ka, 0) || undefined;
   }
   // The device that clears it: the circuit's breaker (it sees the fault at its own terminals at most), or the weakest on the board.
   const icus = (f ? [f] : feedersOn(project, board.id)).map((x) => x.breakerIcuKa).filter((v) => v > 0);

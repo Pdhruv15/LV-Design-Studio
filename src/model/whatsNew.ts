@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.471', date: '2026-12-10',
+    items: [
+      { title: 'Fault levels: MV sources in every project', text: 'MV generator sets, solar PV, battery storage and wind on the MV switchboard now count in the fault levels of full projects too (board by board), including the grid-off island case and MV fault points.' }
+    ]
+  },
+  {
     version: '2.469', date: '2026-12-10',
     items: [
       { title: 'Short circuit: MV sources', text: 'Short circuit: MV sources (generator sets on a sync panel, solar PV, battery storage, wind) on the MV switchboard, with the grid-off island case and an open MV bus coupler (calculation groundwork; the drawing follows).' }
