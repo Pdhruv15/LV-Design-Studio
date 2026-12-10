@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.452', date: '2026-12-10',
+    items: [
+      { title: 'The power factor study no longer over-corrects small boards', text: 'When one capacitor step is bigger than the board needs, the study now counts only the steps the automatic bank would really switch in without going leading, as the board totals already do. PF, kVA and released capacity after correction follow that, and the row warns and suggests a smaller step.' }
+    ]
+  },
+  {
     version: '2.451', date: '2026-12-10',
     items: [
       { title: 'Opening a Word specification reads symbols, merged table cells and tracked moves correctly', text: 'Word import now maps common electrical Symbol characters to Unicode, aligns horizontally merged table cells, omits tracked moved-from text, and keeps lines starting with a value and unit as clauses.' }

@@ -49,7 +49,7 @@ export function operatingState(p: number, q1: number, steps: number, step: numbe
 }
 
 /** A smaller standard step that has a whole number of steps between the need and Q1 (reaches the target, not leading). */
-function suggestStep(q1: number, need: number, step: number): number | undefined {
+export function suggestStep(q1: number, need: number, step: number): number | undefined {
   return [50, 40, 30, 25, 20, 15, 12.5, 10, 7.5, 5, 2.5].filter((s) => s < step).find((s) => Math.ceil(need / s - 1e-9) * s <= q1 + 1e-9);
 }
 

@@ -353,7 +353,100 @@ describe('PFC design study edge cases and hand-calculated regression', () => {
     expect(f.breakerRatingA).toBe(315);
   });
 
-  it.todo('planPfc: 10 kW @ 0.80 (Q = 7.50 kvar) with 25 kvar step — expected 0 kvar switched (non-leading: pfAfter 0.80, kvaAfter 12.50, releasedKva 0), actual subtracts full 25 kvar -> qAfter -17.50, pfAfter 0.50, kvaAfter 20.16, releasedKva -7.66');
+  it('small board (10 kW @ 0.80, 25 kvar step): APFC switches 0 of 1 step without going leading and suggests a smaller step', () => {
+    // Hand working: 10 kW @ 0.80 -> Q = 7.50 kvar, S1 = 12.50 kVA, I1 = 18.04 A.
+    // Q2t = 10 * tan(acos(0.95)) = 3.29 -> need = 4.21 kvar -> bank = 25 (1 x 25), Ib = 36.08 A -> breaker = 63 A.
+    // 1 step (25) > Q (7.50), so APFC switches 0 of 1 step (0 kvar): qAfter = 7.50, pfAfter = 0.80, kvaAfter = 12.50, released = 0.
+    // suggestStep(7.50, 4.21, 25) = 7.5 because ceil(4.21 / 7.5) * 7.5 = 7.5 <= 7.50.
+    const res = planPfc(singleBoard([mkFeeder('L1', 'MDB-1', 10, 0.8)]), PFC_DEFAULTS);
+    const row = res.rows[0];
+    const main = res.mains[0];
+    expect(row.bankKvar).toBe(25);
+    expect(row.steps).toBe(1);
+    expect(row.switchedKvar).toBe(0);
+    expect(row.pfAfter).toBeCloseTo(0.8, 2);
+    expect(row.kvaAfter).toBeCloseTo(12.5, 2);
+    expect(row.currentAfterA).toBeCloseTo(18.04, 2);
+    expect(row.breakerA).toBe(63);
+    expect(row.warn).toBe(true);
+    expect(row.notes.join(' ')).toMatch(/switches 0 of 1 step /);
+    expect(row.notes.join(' ')).toMatch(/A (\d|\.)+ kvar step would reach/);
+    expect(main.plannedKvar).toBe(25);
+    expect(main.switchedKvar).toBe(0);
+    expect(main.pfAfter).toBeCloseTo(0.8, 2);
+    expect(main.kvaAfter).toBeCloseTo(12.5, 2);
+    expect(main.releasedKva).toBeCloseTo(0, 2);
+    expect(res.totalKvar).toBe(25);
+  });
+
+  it('partial switching (40 kW @ 0.50, 25 kvar step): APFC switches 2 of 3 steps and suggests a 20 kvar step', () => {
+    // Hand working: 40 kW @ 0.50 -> Q = 69.28 kvar, S1 = 80.00 kVA, I1 = 115.47 A.
+    // Q2t = 40 * tan(acos(0.95)) = 13.15 -> need = 56.13 -> bank = 75 (3 x 25), Ib = 108.25 A -> breaker = 160 A.
+    // k = 2 -> Q_after = 69.28 - 50 = 19.28 >= 0 (PF = 0.9008); k = 3 -> -5.72 < 0 (blocked) => switchedKvar = 50.
+    // S2 = hypot(40, 19.28) = 44.40 kVA, I2 = 64.09 A, released = 80.00 - 44.40 = 35.60 kVA, loadingAfter = 44.40 / 500 = 8.88%.
+    // suggestStep(69.28, 56.13, 25) = 20 because ceil(56.13 / 20) * 20 = 60 <= 69.28.
+    const res = planPfc(singleBoard([mkFeeder('L1', 'MDB-1', 40, 0.5)]), PFC_DEFAULTS);
+    const row = res.rows[0];
+    const main = res.mains[0];
+    expect(row.requiredKvar).toBeCloseTo(56.13, 2);
+    expect(row.bankKvar).toBe(75);
+    expect(row.steps).toBe(3);
+    expect(row.switchedKvar).toBe(50);
+    expect(row.pfAfter).toBeCloseTo(0.9, 2);
+    expect(row.kvaAfter).toBeCloseTo(44.4, 2);
+    expect(row.currentAfterA).toBeCloseTo(64.09, 2);
+    expect(row.bankCurrentA).toBeCloseTo(108.25, 2);
+    expect(row.breakerA).toBe(160);
+    expect(row.warn).toBe(true);
+    expect(row.notes.join(' ')).toMatch(/switches 2 of 3 steps \(50\.00 kvar\)/);
+    expect(row.notes.join(' ')).toMatch(/PF 0\.901/);
+    expect(row.notes.join(' ')).toMatch(/A 20 kvar step would reach/);
+    expect(main.plannedKvar).toBe(75);
+    expect(main.switchedKvar).toBe(50);
+    expect(main.pfAfter).toBeCloseTo(0.9, 2);
+    expect(main.kvaAfter).toBeCloseTo(44.4, 2);
+    expect(main.releasedKva).toBeCloseTo(35.6, 2);
+    expect(main.loadingAfterPct).toBeCloseTo(8.88, 2);
+  });
+
+  it('group: upper board downstreamKvar uses lower board switchedKvar when lower switches less than installed', () => {
+    // Hand working (400 V, target 0.95, step 25):
+    // SMDB-1: 40 kW @ 0.50 -> Q = 69.28, need = 56.13 -> bank = 75 (3 x 25), switches 2 of 3 steps = 50 kvar (PF 0.90).
+    // MDB-1: G1 100 kW @ 0.80 (Q = 75.00) + SMDB-1 -> total P = 140 kW, Q = 144.28, S1 = 201.04 kVA.
+    // downstream = SMDB-1 switchedKvar = 50 (not 75) -> q = 94.28; Q2t = 140 * tan(acos(0.95)) = 46.02 -> need = 48.27 -> bank = 50 (2 x 25).
+    // MDB-1 switches all 50 kvar -> Q_after = 44.28, S2 = 146.84 kVA, PF2 = 0.953, released = 54.20 kVA.
+    // Main: plannedKvar = 75 + 50 = 125, switchedKvar = 50 + 50 = 100, totalKvar = 125.
+    const proj = mkProject(
+      [
+        { id: 'MDB-1', name: 'MDB-1', kind: 'MDB', sourceKva: 500, sourceImpedancePct: 5 },
+        { id: 'SMDB-1', name: 'SMDB-1', kind: 'SMDB', upstreamId: 'MDB-1' }
+      ],
+      [
+        mkFeeder('INC-SMDB', 'MDB-1', 0, 1, { feedsBoardId: 'SMDB-1' }),
+        mkFeeder('G1', 'MDB-1', 100, 0.8, { loadType: 'general' }),
+        mkFeeder('S1', 'SMDB-1', 40, 0.5, { loadType: 'general' })
+      ]
+    );
+    const res = planPfc(proj, { ...PFC_DEFAULTS, strategy: 'group', boards: ['SMDB-1'], remainder: true, stepKvar: 25 });
+    const sub = res.rows.find((r) => r.boardId === 'SMDB-1')!;
+    const mdbRow = res.rows.find((r) => r.boardId === 'MDB-1')!;
+    const main = res.mains[0];
+    expect(sub.bankKvar).toBe(75);
+    expect(sub.switchedKvar).toBe(50);
+    expect(sub.pfAfter).toBeCloseTo(0.9, 2);
+    expect(mdbRow.downstreamKvar).toBe(sub.switchedKvar);
+    expect(mdbRow.remainder).toBe(true);
+    expect(mdbRow.requiredKvar).toBeCloseTo(48.27, 2);
+    expect(mdbRow.bankKvar).toBe(50);
+    expect(mdbRow.switchedKvar).toBe(50);
+    expect(mdbRow.pfAfter).toBeCloseTo(0.95, 2);
+    expect(main.plannedKvar).toBe(125);
+    expect(main.switchedKvar).toBe(100);
+    expect(main.pfAfter).toBeCloseTo(0.95, 2);
+    expect(main.kvaAfter).toBeCloseTo(146.84, 2);
+    expect(main.releasedKva).toBeCloseTo(54.2, 2);
+    expect(res.totalKvar).toBe(125);
+  });
   it.todo('planPfc: negative loadKw (-100 kW) or NaN loadKw/powerFactor — expected clamped 0 demand (pfBefore 1, bankKvar 0), actual gives pfBefore -0.80 for negative loadKw and NaN requiredKvar/bankKvar/totalKvar for NaN');
   it.todo('capVoltage: negative detuning (capVoltage(400, -7)) or NaN (capVoltage(400, NaN)) — expected >= 440 V / finite fallback, actual returns 400 V (below 1.05 * 400 = 420 V) and NaN');
   it.todo('planPfc: P = 0 or PF >= target (requiredKvar = 0) — expected bankKvar = +0 (Object.is 0), actual -0 from Math.ceil(0 / step - 1e-9) * step');
