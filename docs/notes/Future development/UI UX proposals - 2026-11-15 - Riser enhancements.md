@@ -5,6 +5,14 @@ Status, 2026-11-15:
 - They then asked about risers with no busbar, about diversity on the riser schematic, and about the link with the Load schedule: Parts E and F.
 - Decision 1 was answered with "Go ahead … keep in mind it should work [for] different electrical panel load and bus bar size". The first build (F1, F2, B1's diversity choice and typical-data line, A2, C2 and the demo's tap-off breakers) is in PR 608, branch `feat/riser-one-maximum-demand` (v2.159).
 - The other steps wait.
+- **2026-12-10: decisions 2–8 answered** ("go as recommended", after Claude and Gemini debated them over two rounds):
+  - 2: yes, the floor board's feeder is the cable from the tap-off MCCB; 15 m is an editable warning length, not a rule (no DEWA or IEC clause sets it).
+  - 4: rule A (most onerous panel; larger of Table 54.2 and the adiabatic size). Busway faults are not counted (the busway's integral PE carries most of them and its Icw is already checked), except later for a busway the user marks as having no integral PE (adiabatic only). k comes from the riser cable's insulation and the project ambient (PVC at 45 °C 132.7, XLPE 167.6), not a fixed 143; LSZH alone counts as PVC (the safe side).
+  - 6: riser cable = height from the levels + an editable 0.5 m at each bar.
+  - 8: group only when kind, breaker and cable match, with the floor range and count ("L01–L04, L06–L10 (9×)").
+  - 3: B4 is built last, after a mockup.
+  - 7: order 1 earth riser checks (A4, B3) → 2 busbar riser sheet (C1, D3, D4, F3, B2) → 3 Boards by level (C2, D1, E1, E2) → 4 earth riser sheet + BOQ (C3, C4) → 5 B4.
+- **Step 1 (A4, B3) built in v2.464** (`src/calc/earthRiserCheck.ts`).
 
 Mockup: `docs/mockups/riser-enhancements-mockup.html` (image: `riser-enhancements-mockup.png`). Its figures come from the app's G+10 mock-up (Busbar riser page → G+10 mock-up: MDB-1 on a 1500 kVA transformer, 415 V, 45 °C, eleven SMDBs, a 630 A copper busway). They were worked out with the app's own functions. Rows marked "example" are added only to show a check.
 
