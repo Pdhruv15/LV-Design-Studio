@@ -438,6 +438,45 @@ export interface GridSource {
   faultDurationS?: number;
   /** X/R of the network (default 10, RQ = 0.1 XQ per IEC 60909-0). */
   xr?: number;
+  /** Grid out of service: the island case (no grid infeed; MV sources supply the MV bus). */
+  off?: boolean;
+  /** MV switchboard coupler between section A (grid incomer and RMU ring) and section B; default closed. */
+  couplerOpen?: boolean;
+}
+
+/** Kinds of generation or storage on an MV switchboard. */
+export type MvSourceKind = 'generator' | 'pv' | 'wind' | 'battery' | 'other';
+
+/** A generation or storage source on an MV switchboard (generator sets on a sync panel, solar PV, battery, wind).
+ * Section A carries the grid incomer and the RMU ring; section B separates when `GridSource.couplerOpen` is true. */
+export interface MvSource {
+  id: string;
+  name: string;
+  kind: MvSourceKind;
+  /** Grid source whose MV bus this source joins (default the project's first). */
+  gridSourceId?: string;
+  /** MV bus section: 'A' (grid incomer and RMU ring, default) or 'B'. */
+  section?: 'A' | 'B';
+  /** Rated power per unit / set (kVA). */
+  kva: number;
+  /** Sets on a synchronising panel (default 1). */
+  units?: number;
+  /** One set is standby: excluded from N−1 firm capacity, but all sets run for the maximum fault. */
+  nPlusOne?: boolean;
+  /** Sub-transient reactance X″d (%), for rotating machines. */
+  xdPct?: number;
+  /** Transient reactance X′d (%), for rotating machines. */
+  xdTransientPct?: number;
+  /** Armature resistance ra (% on rating), for rotating machines. */
+  raPct?: number;
+  /** X/R ratio of a rotating machine. */
+  xr?: number;
+  /** Fault current multiple (× In) for inverter sources. */
+  faultMultiple?: number;
+  /** Step-up transformer to the MV bus; absent = connected directly at MV. */
+  stepUp?: { kva: number; zPct: number; xr?: number; lvKv: number };
+  /** Out of service: excluded from capacity and fault calculations. */
+  off?: boolean;
 }
 
 /** RMU switching ways: R ring load-break switch, T transformer tee-off. */
@@ -877,6 +916,8 @@ export interface Project {
   ties?: BusTie[]; // bus couplers between main boards (normally open unless closed)
   /** Authority MV supplies feeding the RMUs (Panels → Transformers → MV supply and RMUs). */
   gridSources?: GridSource[];
+  /** MV generation and storage sources on the MV switchboards. */
+  mvSources?: MvSource[];
   /** RMU details by name (main boards name their RMU in `Board.rmu`). */
   rmus?: Rmu[];
   earthingPlan?: EarthingPlan; // earthing schematic: pits per equipment, links, measured values

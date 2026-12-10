@@ -43,7 +43,7 @@ export function copyNetwork(base: Project, from: Project): Project {
   const boards = from.boards.map((b) => { const c = pick(b, BOARD_KEEP); delete c.uid; return c; });
   const ids = new Set(boards.map((b) => b.id));
   const feeders = from.feeders.filter((f) => isNetworkCable(f) && ids.has(f.boardId)).map((f) => { const c = pick(f, FEEDER_KEEP); delete c.uid; return c; });
-  return withUids({ ...base, boards, feeders, ...(from.gridSources?.length ? { gridSources: from.gridSources } : {}), ...(from.rmus?.length ? { rmus: from.rmus } : {}) });
+  return withUids({ ...base, boards, feeders, ...(from.gridSources?.length ? { gridSources: from.gridSources } : {}), ...(from.mvSources?.length ? { mvSources: from.mvSources } : {}), ...(from.rmus?.length ? { rmus: from.rmus } : {}) });
 }
 
 /** The project of a quick study (short circuit, voltage drop or motor starting): `base` (a new project with the user's defaults) with the chosen

@@ -166,7 +166,8 @@ function build(sketch: ScSketch, mode: ScMode): Network {
     const base = baseAt(i.busId);
     if (!base || !pos(i.kva) || !pos(i.k)) { if (bus(i.busId) !== undefined) warnings.push(`Inverter ${i.name || i.id} is incomplete or on a bus without voltage.`); continue; }
     const v = base.kv * 1000, machine = pos(i.xdPct);
-    const z = machine ? generatorMinZ(i.kva, v, GENERATOR_XR, i.xdPct!) : inverterZ(i.kva, v, i.k, mode === 'min' ? C_MIN_LV : C_MAX);
+    const c = mode === 'min' ? (isLv(base.kv) ? C_MIN_LV : C_MIN_MV) : (isLv(base.kv) ? C_MAX : C_MV);
+    const z = machine ? generatorMinZ(i.kva, v, GENERATOR_XR, i.xdPct!) : inverterZ(i.kva, v, i.k, c);
     const pu = asPu(z, base.zOhm);
     element({ id: i.id, kind: 'inverter', name: i.name || i.id, data: `${n(i.kva)} kVA, ${machine ? `X″d ${n(i.xdPct!)} %` : `current source ${n(i.k)} × rated`}`, baseKv: base.kv }, pu);
     if (machine) shunt(i.busId, pu); // a converter unit is a current source: added after the solve, not part of the network
@@ -296,19 +297,20 @@ export function solveSketch(sketch: ScSketch): ScSolution {
   // fault node (an island on the units alone) every unit connected to it adds in full.
   const units = (sketch.inverters ?? []).filter((u) => !pos(u.xdPct) && pos(u.kva) && pos(u.k)).map((u) => {
     const node = max.busNode.get(u.busId), kv = node !== undefined ? max.nodes[node].kv : NaN;
-    return { node, minOn: !!u.minOn, ka: pos(kv) ? (u.k * u.kva) / (SQRT3 * kv * 1000) : NaN };
-  }).filter((u): u is { node: number; minOn: boolean; ka: number } => u.node !== undefined && Number.isFinite(u.ka));
+    return { node, minOn: !!u.minOn, kv, ka: pos(kv) ? (u.k * u.kva) / (SQRT3 * kv * 1000) : NaN };
+  }).filter((u): u is { node: number; minOn: boolean; kv: number; ka: number } => u.node !== undefined && Number.isFinite(u.ka));
   const comp = (() => { // connected components of the network (by its branches)
     const id = max.nodes.map((_, i) => i), find = (i: number): number => (id[i] === i ? i : (id[i] = find(id[i])));
     for (const br of max.branches) id[find(br.a)] = find(br.b);
     return (i: number) => find(i);
   })();
-  const add = (net: typeof tMax, z: (PuValue | undefined)[], k: number, minCase: boolean): number => {
+  const kaAt = (u: { kv: number; ka: number }, kv: number): number => u.ka * (u.kv / kv);
+  const add = (net: typeof tMax, z: (PuValue | undefined)[], k: number, kv: number, minCase: boolean): number => {
     let sum = 0;
     for (const u of units) {
       if (minCase && !u.minOn) continue;
       const zk = z[k], t = net.transfer(k, u.node);
-      if (zk && t !== undefined) sum += u.ka * Math.min(1, t / zk.z);
+      if (zk && t !== undefined) sum += kaAt(u, kv) * Math.min(1, t / zk.z);
     }
     return sum;
   };
@@ -319,12 +321,12 @@ export function solveSketch(sketch: ScSketch): ScSolution {
     if (!zx || !zn) {
       const alive = units.filter((u) => comp(u.node) === comp(nodeIdx));
       if (!zx && !zn && alive.length) { // an island: the units alone
-        const sum = alive.reduce((a, u) => a + u.ka, 0), sumMin = alive.filter((u) => u.minOn).reduce((a, u) => a + u.ka, 0);
+        const sum = alive.reduce((a, u) => a + kaAt(u, kv), 0), sumMin = alive.filter((u) => u.minOn).reduce((a, u) => a + kaAt(u, kv), 0);
         return { id, name, place, kv, zPu: NaN, rPu: NaN, xPu: NaN, xr: NaN, ikMaxKa: sum, ipKa: Math.SQRT2 * sum, ikMinKa: sumMin > 0 ? sumMin : NaN };
       }
       warnings.push(`${name}: no result, no source reaches it.`); return undefined;
     }
-    const ikV = (cMax * ibase) / zx.z, kappa = peakFactor(zx.r, zx.x), sum = add(tMax, zMax, nodeIdx, false), sumMin = add(tMin, zMin, nodeIdx, true);
+    const ikV = (cMax * ibase) / zx.z, kappa = peakFactor(zx.r, zx.x), sum = add(tMax, zMax, nodeIdx, kv, false), sumMin = add(tMin, zMin, nodeIdx, kv, true);
     return { id, name, place, kv, zPu: zx.z, rPu: zx.r, xPu: zx.x, xr: zx.r > 0 ? zx.x / zx.r : Infinity, ikMaxKa: ikV + sum, ipKa: kappa * Math.SQRT2 * ikV + Math.SQRT2 * sum, ikMinKa: (cMin * ibase) / zn.z + sumMin };
   };
   const buses: ScResult[] = [];

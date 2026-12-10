@@ -29,6 +29,8 @@ export const standbyXdPct = (b: Pick<Board, 'standby'>): number => (positiveNum(
 export const GENERATOR_XR = 10;
 /** Fault current of an inverter source as a multiple of its rated current, when none is given (inverters limit it to about 1.1 to 1.5 × In). */
 export const INVERTER_FAULT_MULTIPLE = 1.2;
+/** Fault current multiple (× In) per MV inverter kind (IEC 60909-0 converter unit), used only for MvSource. */
+export const MV_INVERTER_FAULT_MULTIPLE: Record<'pv' | 'wind' | 'battery', number> = { pv: 1.1, wind: 1.2, battery: 1.5 };
 
 /** Complex impedance in ohms. Series impedances are added as R+jX phasors
  * (not as scalar magnitudes), which matters once cable R dominates. */

@@ -1,4 +1,5 @@
-import { C_MV, GENERATOR_XR, feedsFault, inIsland, inverterContribution, inverterOnlyIsland, invertersOn, motorsRun, gridFaultMva, gridSourceOf, parallelGroup, runsOf, standbyXdPct, supplySourceLevel, DEFAULT_TRANSFORMER_XR } from './electrical';
+import { C_MV, DEFAULT_TRANSFORMER_XR, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XR, INVERTER_FAULT_MULTIPLE, MV_INVERTER_FAULT_MULTIPLE, feedsFault, inIsland, inverterContribution, inverterOnlyIsland, invertersOn, motorsRun, gridFaultMva, gridSourceOf, parallelGroup, runsOf, standbyXdPct, supplySourceLevel } from './electrical';
+import { mvRatedKva, mvSourceIsMachine, mvSourcesOf } from './mvSources';
 import { boardVoltageV } from './boardVoltage';
 import { DEFAULT_FAMILY, feederFamily } from './cableFamily';
 import { isMotor, runningKva, starterOf } from './motor';
@@ -25,10 +26,12 @@ const m = (v: number): string => String(+v.toFixed(1));
 /** Whether any circuit has an in-line transformer. */
 export const hasInlineTx = (p: Pick<Project, 'feeders'>): boolean => p.feeders.some((f) => !!f.inlineTx);
 
-/** True for a short circuit study that the sketch solver reads: an in-line transformer, or a board voltage that differs from the project's. */
+/** True for a short circuit study that the sketch solver reads: an in-line transformer, active MV sources, an off/split grid source, or multiple board voltages. */
 export function scNeedsSolver(p: Project): boolean {
   if (p.purpose !== 'shortCircuit') return false;
   if (hasInlineTx(p)) return true;
+  if (mvSourcesOf(p).some((s) => !s.off)) return true;
+  if ((p.gridSources ?? []).some((g) => g.off || g.couplerOpen)) return true;
   return new Set([p.voltageV, ...p.boards.map((b) => b.voltageV).filter(positive)]).size > 1;
 }
 
@@ -99,10 +102,10 @@ function sketchOf(project: Project): Built {
     const here = boardBus(b);
     if (!b.upstreamId && !b.supplyOff) {
       if (b.sourceKva && b.sourceImpedancePct) {
-        // Grid source (its fault level, else an infinite MV network), then the transformer to the main board.
+        // Grid source (its fault level, else an infinite MV network; omitted when off), then the transformer to the main board.
         const g = gridSourceOf(project, b), mva = g ? gridFaultMva(g) : undefined, gid = g?.id ?? `none:${b.id}`;
         const mv = bus(`MV:${gid}`, g?.name || 'MV supply');
-        if (!sketch.sources.some((s) => s.id === gid)) {
+        if (!g?.off && !sketch.sources.some((s) => s.id === gid)) {
           sketch.sources.push({ id: gid, busId: mv, kv: g?.kv ?? transformerPrimaryKv(project, b), faultMva: mva ?? INFINITE_MVA, ...(mva ? { faultMvaMin: g!.faultMvaMin, faultKaMin: g!.faultKaMin, xr: g!.xr } : {}) });
         }
         sketch.transformers.push({ id: `T:${b.id}`, name: `Transformer at ${b.id}`, fromBusId: mv, toBusId: here, kva: b.sourceKva, primaryKv: transformerPrimaryKv(project, b), secondaryKv: kvOf(b), zPct: b.sourceImpedancePct, xr: b.sourceXr, pkKw: b.sourcePkKw, vectorGroup: b.vectorGroup, tapPct: b.sourceTapPct });
@@ -116,6 +119,37 @@ function sketchOf(project: Project): Built {
     }
     if (b.standby?.parallel && positive(b.standby.kva)) {
       sketch.generators.push({ id: `G:${b.id}`, name: `Generator at ${b.id}`, busId: here, kva: b.standby.kva, xdSubPct: standbyXdPct(b), ...(positive(b.standby.xdTransientPct) ? { xdTransPct: b.standby.xdTransientPct } : {}), ...(positive(b.standby.raPct) ? { raPct: b.standby.raPct } : {}), xr: GENERATOR_XR, minOff: true });
+    }
+  }
+
+  // MV sources on the MV switchboards (section A = MV:<gid>, section B = MV:<gid>:B when couplerOpen, else section A).
+  for (const s of mvSourcesOf(project)) {
+    if (s.off) continue;
+    const kva = mvRatedKva(s);
+    if (!positive(kva)) continue;
+    const g = s.gridSourceId ? (project.gridSources ?? []).find((x) => x.id === s.gridSourceId) : project.gridSources?.[0];
+    if (!g || !positive(g.kv)) continue;
+    const onB = s.section === 'B' && !!g.couplerOpen;
+    const mvBus = onB ? bus(`MV:${g.id}:B`, `${g.name || g.id} (section B)`) : bus(`MV:${g.id}`, g.name || 'MV supply');
+    let srcBus = mvBus, srcKv = g.kv;
+    if (s.stepUp && positive(s.stepUp.kva) && positive(s.stepUp.zPct) && positive(s.stepUp.lvKv)) {
+      srcBus = bus(`MVS:${s.id}`, `${s.name || s.id} LV`);
+      srcKv = s.stepUp.lvKv;
+      sketch.transformers.push({ id: `T:MVS:${s.id}`, name: `Step-up ${s.name || s.id}`, fromBusId: mvBus, toBusId: srcBus, kva: s.stepUp.kva, primaryKv: g.kv, secondaryKv: s.stepUp.lvKv, zPct: s.stepUp.zPct, xr: positive(s.stepUp.xr) ? s.stepUp.xr : DEFAULT_TRANSFORMER_XR });
+    }
+    const island = !!g.off || onB;
+    if (mvSourceIsMachine(s)) {
+      sketch.generators.push({
+        id: `MVG:${s.id}`, name: s.name || s.id, busId: srcBus, kva, kv: srcKv,
+        xdSubPct: positive(s.xdPct) ? s.xdPct : GENERATOR_XD_SUBTRANSIENT_PCT,
+        ...(positive(s.xdTransientPct) ? { xdTransPct: s.xdTransientPct } : {}),
+        ...(positive(s.raPct) ? { raPct: s.raPct } : {}),
+        xr: positive(s.xr) ? s.xr : GENERATOR_XR,
+        ...(island ? {} : { minOff: true })
+      });
+    } else {
+      const k = positive(s.faultMultiple) ? s.faultMultiple : (s.kind === 'pv' || s.kind === 'wind' || s.kind === 'battery' ? MV_INVERTER_FAULT_MULTIPLE[s.kind] : INVERTER_FAULT_MULTIPLE);
+      sketch.inverters!.push({ id: `MVI:${s.id}`, name: s.name || s.id, busId: srcBus, kva, k, kv: srcKv, ...(island ? { minOn: true } : {}) });
     }
   }
 
