@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { sizeRiser, type BusRiser } from './busbar';
 import { getCable } from './cableTable';
 import { upstreamVoltageDropPct } from './electrical';
 import { voltageDropFigures } from './voltageDrop';
@@ -117,5 +118,34 @@ describe('PV rise case: the two cases', () => {
     const a = anonymizeProject(p).project;
     expect(a.vdRiseLightLoadPct).toBe(25);
     expect(a.boards[0].riseLimitPct).toBe(2.5);
+  });
+});
+
+describe('PV rise case: busbar risers and in-line transformers on the path', () => {
+  it('an in-line transformer takes (P·uR + Q·uX) ÷ Sn of the export off its regulation', () => {
+    const inc = { ...C1, inlineTx: { sourceKva: 500, sourceImpedancePct: 6, sourceXr: 4 } };
+    const c = vdCases(project({ vdRiseLightLoadPct: 0 }, [inc, PV]))!;
+    const uR = 6 / Math.sqrt(1 + 4 * 4);
+    expect(c.rise.boardPct['SMDB-1']).toBeCloseTo(pct(240, 50, 100) + (100 * uR) / 500, 6);
+    // Without the transformer, only the cable.
+    expect(vdCases(project({ vdRiseLightLoadPct: 0 }, [C1, PV]))!.rise.boardPct['SMDB-1']).toBeCloseTo(pct(240, 50, 100), 6);
+  });
+
+  it('a busbar riser: each section carries the export of every board tapped at or above it', () => {
+    const bs: Board[] = [{ id: 'MDB-1', name: 'Main', sourceKva: 1000, sourceImpedancePct: 6 }, { id: 'DB-1', name: 'L1', upstreamId: 'MDB-1' }, { id: 'DB-2', name: 'L2', upstreamId: 'MDB-1' }];
+    const tap = (id: string) => feeder({ id: `T-${id}`, boardId: 'MDB-1', feedsBoardId: id, cableCsaMm2: 35, lengthM: 5 });
+    const pv = feeder({ id: 'PV-2', boardId: 'DB-2', loadKw: 50, powerFactor: 1, generation: true, loadType: 'pv', lengthM: 10, cableCsaMm2: 16 });
+    const riser: BusRiser = { id: 'R1', name: 'R1', sourceBoardId: 'MDB-1', material: 'cu', feedM: 10, floorHeightM: 3, offsetFloors: 0, floorHeights: 'one', elementM: 3, elbows: 0,
+      floors: [{ id: 'F1', name: 'L1', boardId: 'DB-1', kw: 0, pf: 0.9 }, { id: 'F2', name: 'L2', boardId: 'DB-2', kw: 0, pf: 0.9 }] };
+    const p = project({ vdRiseLightLoadPct: 0, boards: bs, busRisers: [riser] }, [tap('DB-1'), tap('DB-2'), pv]);
+    const type = sizeRiser(p, riser).type!;
+    const bus = (m: number, kw: number) => (100 * 1000 * m * ((type.rMohmPerM * 1.2) / 1000) * kw) / (U * U);
+    const c = vdCases(p)!;
+    // DB-2: the feed (10 m) and the rise to L2 (0 m to L1, 3 m on) carry its 50 kW; then its own tap-off cable.
+    expect(c.rise.boardPct['DB-2']).toBeCloseTo(bus(13, 50) + pct(35, 5, 50), 6);
+    // DB-1, below the PV floor: only the feed carries the export; its own cable carries none.
+    expect(c.rise.boardPct['DB-1']).toBeCloseTo(bus(10, 50), 6);
+    // Without the riser, only the tap-off cable.
+    expect(vdCases({ ...p, busRisers: [] })!.rise.boardPct['DB-2']).toBeCloseTo(pct(35, 5, 50), 6);
   });
 });

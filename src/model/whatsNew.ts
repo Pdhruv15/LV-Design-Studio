@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.461', date: '2026-12-10',
+    items: [
+      { title: 'PV rise case: busbar risers and in-line transformers count the export', text: 'In the rise case of the Voltage drop tab, the export of PV, battery and wind now also lowers the drop on a busbar riser, section by section with the export of every floor tapped at or above it, and through an in-line transformer. Before, only the cables on the path were corrected, so boards on a riser or below an in-line transformer showed less rise than they get.' }
+    ]
+  },
+  {
     version: '2.460', date: '2026-12-10',
     items: [
       { title: 'The specification change list shows a clause whose project value changed since the issue as Value changed, with the old and new value', text: 'Issuing a specification revision records the project values filling its clauses, so when a linked project value changes later, the clause gets a revision mark and appears in the change list as Value changed with the old and new value.' }

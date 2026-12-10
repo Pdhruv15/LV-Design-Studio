@@ -263,12 +263,20 @@ export function inlineTxDropPct(project: Project, incomer: Feeder): number {
   if (!t?.sourceKva || !t.sourceImpedancePct) return 0;
   const { totalP, totalQ } = incomerBasis(incomer, project), s = Math.hypot(totalP, totalQ);
   const cos = s > 0 ? totalP / s : 0.85, sin = s > 0 ? totalQ / s : Math.sqrt(1 - 0.85 * 0.85);
-  let uR = t.sourceImpedancePct / Math.sqrt(1 + (t.sourceXr ?? DEFAULT_TRANSFORMER_XR) ** 2), uX = uR * (t.sourceXr ?? DEFAULT_TRANSFORMER_XR);
-  if (t.sourcePkKw) { // the load loss gives R (at 75 °C, the running temperature); X from |Z|
-    const z = transformerZ(t.sourceKva, t.sourceImpedancePct, 1000, t.sourceXr, t.sourcePkKw, 'min');
-    uR = (z.r / Math.hypot(z.r, z.x)) * t.sourceImpedancePct; uX = (z.x / Math.hypot(z.r, z.x)) * t.sourceImpedancePct;
-  }
+  const { uR, uX } = inlineTxUrUx(t);
   return (s / t.sourceKva) * (uR * cos + uX * sin) - tapBoostPct(t);
+}
+
+/** An in-line transformer's resistive and reactive impedance, % (uR, uX): from its Z % and X/R, or R from its load loss
+ * (at 75 °C, the running temperature) and X from |Z| when the load loss is given. */
+export function inlineTxUrUx(t: NonNullable<Feeder['inlineTx']>): { uR: number; uX: number } {
+  const zPct = t.sourceImpedancePct ?? 0;
+  if (t.sourcePkKw && t.sourceKva && zPct) {
+    const z = transformerZ(t.sourceKva, zPct, 1000, t.sourceXr, t.sourcePkKw, 'min');
+    return { uR: (z.r / Math.hypot(z.r, z.x)) * zPct, uX: (z.x / Math.hypot(z.r, z.x)) * zPct };
+  }
+  const uR = zPct / Math.sqrt(1 + (t.sourceXr ?? DEFAULT_TRANSFORMER_XR) ** 2);
+  return { uR, uX: uR * (t.sourceXr ?? DEFAULT_TRANSFORMER_XR) };
 }
 
 /** Picks the smallest standard cable size whose derated ampacity covers both
