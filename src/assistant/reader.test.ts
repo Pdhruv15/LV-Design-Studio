@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readCommand, READING_VERSION, type Reading } from './reader';
-import { BOARD_TERMS, LEVEL_TERMS } from './terms';
+import { BOARD_TERMS, LEVEL_TERMS, normalizeBoardTag } from './terms';
 
 function assertValidReading(r: Reading): void {
   expect(r.v).toBe(READING_VERSION);
@@ -57,6 +57,19 @@ describe('readCommand — contract and safety', () => {
     expect(LEVEL_TERMS['sf']).toBe('2F');
     expect(LEVEL_TERMS['40f']).toBe('40F');
     expect(LEVEL_TERMS['urf']).toBe('URF');
+  });
+
+  it('normalizes bare board tags while preserving prefixed hyphenated tags', () => {
+    expect(normalizeBoardTag('DB-GF1')).toBe('DB-GF1');
+    expect(normalizeBoardTag('db-gf1')).toBe('DB-GF1');
+    expect(normalizeBoardTag('SMDB-FF')).toBe('SMDB-FF');
+    expect(normalizeBoardTag('SMDB-GF')).toBe('SMDB-GF');
+    expect(normalizeBoardTag('MDB-1')).toBe('MDB-1');
+    expect(normalizeBoardTag('MCC-1')).toBe('MCC-1');
+    expect(normalizeBoardTag('DB-L1-02')).toBe('DB-L1-02');
+    expect(normalizeBoardTag('db 3')).toBe('DB-03');
+    expect(normalizeBoardTag('DB3')).toBe('DB-03');
+    expect(normalizeBoardTag('smdb2')).toBe('SMDB-02');
   });
 });
 

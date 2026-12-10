@@ -598,6 +598,54 @@ const CASES: [string, Reading][] = [
     'show changes this week',
     { v: 1, type: 'question', question: { tool: 'list_changes', since: 'week' } },
   ],
+  [
+    'what feeds DB-GF1?',
+    { v: 1, type: 'question', question: { tool: 'list_panels', feeds: 'DB-GF1' } },
+  ],
+  [
+    'what feeds SMDB-FF?',
+    { v: 1, type: 'question', question: { tool: 'list_panels', feeds: 'SMDB-FF' } },
+  ],
+  [
+    'what feeds MDB-1?',
+    { v: 1, type: 'question', question: { tool: 'list_panels', feeds: 'MDB-1' } },
+  ],
+  [
+    'what feeds MCC-1?',
+    { v: 1, type: 'question', question: { tool: 'list_panels', feeds: 'MCC-1' } },
+  ],
+  [
+    'what feeds DB-L1-02?',
+    { v: 1, type: 'question', question: { tool: 'list_panels', feeds: 'DB-L1-02' } },
+  ],
+  [
+    'show circuits of SMDB-GF',
+    { v: 1, type: 'question', question: { tool: 'get_panel', panel: 'SMDB-GF' } },
+  ],
+  [
+    'circuits on DB-GF1',
+    { v: 1, type: 'question', question: { tool: 'get_panel', panel: 'DB-GF1' } },
+  ],
+  [
+    'circuits in SMDB-FF',
+    { v: 1, type: 'question', question: { tool: 'get_panel', panel: 'SMDB-FF' } },
+  ],
+  [
+    'show SMDB-02',
+    { v: 1, type: 'goto', panel: 'SMDB-02', words: [] },
+  ],
+  [
+    'anything to check',
+    { v: 1, type: 'question', question: { tool: 'run_checks', failing: false } },
+  ],
+  [
+    'what needs checking',
+    { v: 1, type: 'question', question: { tool: 'run_checks', failing: false } },
+  ],
+  [
+    'any warnings',
+    { v: 1, type: 'question', question: { tool: 'run_checks', failing: false } },
+  ],
 
   // --- Refused: Engineering values ---
   [

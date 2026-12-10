@@ -279,6 +279,10 @@ export function levelRank(code: string): number {
 
 export function normalizeBoardTag(raw: string): string | null {
   const cleaned = normalizeSpaces(raw).replace(/[.,;:!?]+$/g, '');
+  // Keep tags that already have a board-type prefix and a hyphenated suffix as typed (uppercase).
+  if (/^(?:lv-mdb|lv-emdb|esmdb|emdb|emcc|smdb|mdb|mcc|edb|db)-[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(cleaned)) {
+    return cleaned.toUpperCase();
+  }
   const m = /^([a-z]{1,6})([\s-]?)(\d{1,4})([a-z])?$/i.exec(cleaned);
   if (!m) return null;
   const prefix = m[1].toUpperCase();
