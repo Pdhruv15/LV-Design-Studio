@@ -1022,6 +1022,8 @@ export interface Project {
   containmentCalc?: import('./calc/containment').ContainmentInput; // custom tray / trunking / conduit / buried calculation // standalone power factor calculator (existing installation) // rates used for this project's BOQ (a copy)
   busRisers?: import('./calc/busbar').BusRiser[]; // busbar trunking risers (high-rise)
   busbarData?: import('./calc/busbar').BusbarData; // manufacturer busway data (typical when absent)
+  /** Tap-off cable length (m) above which Board properties and Busbar riser warn that the busway is counted separately. Default 15 m. */
+  tapOffCableWarnM?: number;
   txGen?: Partial<import('./calc/txGen').TxGenPlan>; // transformer & generator sizing choices
   pfc?: Partial<import('./calc/pfc').PfcPlan>; // power factor correction: strategy, boards, bank design
   status?: ProjectStatus; // where the job is (projects dashboard)

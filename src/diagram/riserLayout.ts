@@ -4,7 +4,6 @@ import { floorList, type Floor } from '../model/levels';
 import { cableTypeOf } from '../model/cableTypes';
 import { addZ, faultWithUnits, feederStartZ, impedanceToBoard, runsOf, upstreamVoltageDropPct } from '../calc/electrical';
 import { buswayZMax } from '../calc/busway';
-import { feedersOn } from '../calc/network';
 import { panelSummary } from '../calc/panelDemand';
 import { boardSymbolOf } from './panelBox';
 import type { SymbolId } from './symbolLibrary';
@@ -18,6 +17,7 @@ import { fmtFixed } from '../util/format';
 
 export const U = 20; // symbol unit (px): DB 1.6U × 0.9U, transformer circles r 0.5U, generator r 0.6U, tap-off 0.6U
 export const ROW_H = 3.4 * U; // one level
+export const STACK_STEP = 2.2 * U; // vertical pitch between stacked panels on one floor (D3)
 const COL_W = 7.5 * U; // one column (symbol + its text)
 const LEFT = 4.2 * U; // level names
 const TOP = 1.5 * U;
@@ -26,7 +26,7 @@ const SCHED_X = 0.3 * U;
 const SCHED_ROW_H = 1.1 * U;
 const SCHED_COL_W = [5.5, 16.0, 3.8, 2.6, 3.8, 4.6, 3.8, 3.6, 3.3].map((w) => w * U);
 
-export interface RiserRow { label: string; sub: string; y: number; floors: Floor[] }
+export interface RiserRow { label: string; sub: string; y: number; height: number; floors: Floor[] }
 /** panel: the board's symbol. */
 export interface RiserNode { board: Board; x: number; y: number; title: string; sub: string; sub2?: string; count?: number; panel: SymbolId }
 export interface RiserBus { id: string; label: string; x: number; y1: number; y2: number; taps: number[] }
@@ -70,7 +70,7 @@ export function truncateScheduleText(text: string, maxChars = 48): string {
   return text.length > maxChars ? `${text.slice(0, maxChars - 1)}…` : text;
 }
 
-/** Floors of the building as rows (top row first). Tall buildings: a
+/** Floors of the building as rows (bottom row first; y positions are filled once row heights are known). Tall buildings: a
  * typical group with no different panels on it is one row ("L01–L14 ×14"). */
 function rowsOf(project: Project, buildingId: string, boards: Board[], topMargin: number): { rows: RiserRow[]; rowOfFloor: Map<string, number> } {
   const floors = floorList(project.building).filter((f) => f.buildingId === buildingId);
@@ -87,7 +87,7 @@ function rowsOf(project: Project, buildingId: string, boards: Board[], topMargin
     const y = topMargin + (n - 1 - i) * ROW_H + ROW_H / 2;
     const e = g[0].elevationM;
     const label = g.length > 1 ? `${g[0].tag}–${g[g.length - 1].tag}` : g[0].name.includes('(') ? g[0].tag : g[0].name;
-    rows.push({ label, sub: g.length > 1 ? `typical ×${g.length}` : `${e >= 0 ? (e === 0 ? '±' : '+') : '−'}${Math.abs(e).toFixed(2)}`, y, floors: g });
+    rows.push({ label, sub: g.length > 1 ? `typical ×${g.length}` : `${e >= 0 ? (e === 0 ? '±' : '+') : '−'}${Math.abs(e).toFixed(2)}`, y, height: ROW_H, floors: g });
     for (const f of g) rowOfFloor.set(f.key, rows.length - 1);
   });
   void boards;
@@ -96,33 +96,29 @@ function rowsOf(project: Project, buildingId: string, boards: Board[], topMargin
 
 const fmtA = (b: Board) => (b.ratedCurrentA ? `${b.ratedCurrentA} A` : '');
 
-/** Count all boards downstream of `boardId` at any depth, grouped by kind in order of first appearance. */
-function downstreamSummary(project: Project, boardId: string): string {
+/** Names the panels behind a board (e.g. a busbar tap-off's SMDB) in the same words on the riser schedule and the
+ * Busbar riser page: "BLD-G10-SMDB-L05 + 5 panels (DB ×3, MCC, UPS)", or just the board id when none sit below it. */
+export function downstreamSummary(project: Project, boardId: string): string {
+  const order = boardsInSupplyOrder(project);
   const seen = new Set<string>([boardId]);
-  const queue = [boardId];
+  const below: Board[] = [];
+  const collect = (parentId: string) => {
+    for (const b of order) {
+      if (b.upstreamId !== parentId || seen.has(b.id)) continue;
+      seen.add(b.id);
+      below.push(b);
+      collect(b.id);
+    }
+  };
+  collect(boardId);
+  if (!below.length) return boardId;
   const counts = new Map<string, number>();
-  let total = 0;
-  while (queue.length) {
-    const cur = queue.shift()!;
-    const children: Board[] = [];
-    for (const b of project.boards) if (b.upstreamId === cur && !seen.has(b.id)) children.push(b);
-    for (const f of feedersOn(project, cur)) {
-      if (f.feedsBoardId && !seen.has(f.feedsBoardId)) {
-        const b = project.boards.find((x) => x.id === f.feedsBoardId);
-        if (b && !children.includes(b)) children.push(b);
-      }
-    }
-    for (const child of children) {
-      seen.add(child.id);
-      total++;
-      const k = child.kind ?? 'DB';
-      counts.set(k, (counts.get(k) ?? 0) + 1);
-      queue.push(child.id);
-    }
+  for (const b of below) {
+    const kind = (b.kind ?? 'DB').replace(/^LV-/, '');
+    counts.set(kind, (counts.get(kind) ?? 0) + 1);
   }
-  if (!total) return '';
   const parts = [...counts.entries()].map(([k, n]) => (n > 1 ? `${k} ×${n}` : k));
-  return ` + ${total} ${total === 1 ? 'panel' : 'panels'} (${parts.join(', ')})`;
+  return `${boardId} + ${below.length} panel${below.length === 1 ? '' : 's'} (${parts.join(', ')})`;
 }
 
 /** True riser TCL (matching riserForm.ts buildRiserForm): sum of board TCLs (typed floors use their kW), times count. */
@@ -185,7 +181,7 @@ function buildScheduleRows(project: Project, r: BusRiser, res: RiserResult | und
         const vd = upstreamVoltageDropPct(project, b.id);
         rows.push({
           floor: fr.floor.name,
-          board: `${b.id}${downstreamSummary(project, b.id)}`,
+          board: downstreamSummary(project, b.id),
           tclKw: ps.tclKw,
           df: ps.df,
           mdKw: ps.mdlKw,
@@ -211,7 +207,7 @@ function buildScheduleRows(project: Project, r: BusRiser, res: RiserResult | und
       if (b) {
         const ps = panelSummary(project, b);
         const vd = upstreamVoltageDropPct(project, b.id);
-        rows.push({ floor: fl.name, board: `${b.id}${downstreamSummary(project, b.id)}`, tclKw: ps.tclKw, df: ps.df, mdKw: ps.mdlKw, vdPct: Number.isFinite(vd) ? vd : undefined });
+        rows.push({ floor: fl.name, board: downstreamSummary(project, b.id), tclKw: ps.tclKw, df: ps.df, mdKw: ps.mdlKw, vdPct: Number.isFinite(vd) ? vd : undefined });
       } else {
         rows.push({ floor: fl.name, board: '—', mdKw: fl.kw });
         notes.push(`TAP-OFF ${fl.name} HAS A LOAD BUT NO BOARD.`);
@@ -248,19 +244,48 @@ export function riserLayout(project: Project, buildingId: string): RiserLayout {
   };
   const yOf = (b: Board) => rows[rowIdx(b)].y;
 
+  // D3: rows that hold a vertical stack of same-floor panels grow to fit the stack; all other rows stay ROW_H.
+  const isBusChild = (parentId: string, childId: string) => {
+    const rid = onBus.get(childId);
+    return !!(rid && risers.find((x) => x.id === rid)?.sourceBoardId === parentId);
+  };
+  const localKidsOf = (b: Board): Board[] => {
+    const r = rowIdx(b);
+    if (rows[r].floors.length > 1) return [];
+    return boards.filter((c) => c.upstreamId === b.id && rowIdx(c) === r && !isBusChild(b.id, c.id));
+  };
+  const stackSlots = (b: Board, seen = new Set<string>()): number => {
+    if (seen.has(b.id)) return 1;
+    seen.add(b.id);
+    const lk = localKidsOf(b);
+    if (lk.length <= 1) return 1;
+    return lk.reduce((s, c) => s + stackSlots(c, seen), 0);
+  };
+  for (let i = 0; i < rows.length; i++) {
+    let maxSlots = 1;
+    for (const b of boards) if (rowIdx(b) === i) maxSlots = Math.max(maxSlots, stackSlots(b));
+    rows[i].height = maxSlots > 1 ? Math.max(ROW_H, maxSlots * STACK_STEP + 1.2 * U) : ROW_H;
+  }
+  let curY = topMargin;
+  for (let i = rows.length - 1; i >= 0; i--) {
+    rows[i].y = curY + rows[i].height / 2;
+    curY += rows[i].height;
+  }
+  const totalHeight = curY + TOP;
+
   const nodes: RiserNode[] = [], buses: RiserBus[] = [], links: RiserLink[] = [], sources: RiserSource[] = [], ats: { x: number; y: number }[] = [];
   const pendingSchedules: { riser: BusRiser; res: RiserResult | undefined; bus: RiserBus }[] = [];
   let cursor = LEFT + 4.4 * U; // room for the transformer / generator left of the first main board
   // Typical groups: boards on a collapsed row with the same parent are drawn once, "×n".
   const placed = new Set<string>();
 
-  const place = (b: Board, x: number) => {
+  const place = (b: Board, x: number, y = yOf(b)) => {
     const sm = boardSummary(project, b);
     const row = rows[rowIdx(b)];
     const twins = row.floors.length > 1 ? boards.filter((o) => o.id !== b.id && o.upstreamId === b.upstreamId && rowIdx(o) === rowIdx(b) && !placed.has(o.id)) : [];
     twins.forEach((t) => placed.add(t.id));
     placed.add(b.id);
-    const node: RiserNode = { board: b, x, y: yOf(b), title: twins.length ? `${b.id} …` : b.id, sub: [fmtA(b), sm.demandKw ? `${fmtFixed(sm.demandKw, 0)} kW` : ''].filter(Boolean).join(' · '), count: twins.length ? twins.length + 1 : undefined, panel: boardSymbolOf(project, b) };
+    const node: RiserNode = { board: b, x, y, title: twins.length ? `${b.id} …` : b.id, sub: [fmtA(b), sm.demandKw ? `${fmtFixed(sm.demandKw, 0)} kW` : ''].filter(Boolean).join(' · '), count: twins.length ? twins.length + 1 : undefined, panel: boardSymbolOf(project, b) };
     nodes.push(node);
     used.add(node.panel);
     return node;
@@ -292,9 +317,15 @@ export function riserLayout(project: Project, buildingId: string): RiserLayout {
       for (const n of childNodes) walk(n);
     }
     // Cables.
-    for (const c of kids.filter((k) => !placed.has(k.id))) {
-      const sameRow = rowIdx(c) === rowIdx(parent.board);
-      const x = sameRow ? cursor + 0.8 * U : cursor + 0.8 * U;
+    const cableKids = kids.filter((k) => !placed.has(k.id));
+    const pRow = rowIdx(parent.board);
+    const localKids = rows[pRow].floors.length > 1 ? [] : cableKids.filter((c) => rowIdx(c) === pRow);
+    const hasStack = localKids.length >= 2;
+    const otherKids = hasStack ? cableKids.filter((c) => rowIdx(c) !== pRow) : cableKids;
+    for (const c of otherKids) {
+      if (placed.has(c.id)) continue;
+      const sameRow = rowIdx(c) === pRow;
+      const x = cursor + 0.8 * U;
       cursor += COL_W;
       const n = place(c, x);
       const f = feederTo(c);
@@ -306,6 +337,50 @@ export function riserLayout(project: Project, buildingId: string): RiserLayout {
       const midY = (parent.y + n.y) / 2;
       links.push({ points: pts, label: cableText(c), fireRated: fr, labelAt: sameRow ? [(parent.x + n.x) / 2, parent.y - 0.4 * U] : [n.x - 0.35 * U, midY], vertical: !sameRow });
       walk(n);
+    }
+    if (hasStack) {
+      // D3: panels on the parent's own floor drawn as a short vertical stack on one branch, each with its cable text.
+      const stackList = localKids.filter((c) => !placed.has(c.id));
+      if (stackList.length) {
+        const labels = stackList.map((c) => cableText(c));
+        const maxLabelW = Math.max(0, ...labels.map((s) => s.length * 6.0));
+        const parentTitle = `${parent.title}${parent.count ? ` ×${parent.count}` : ''}`;
+        const parentTextRight = parent.x + 1.0 * U + Math.max(parentTitle.length * 7.2, parent.sub.length * 6.0);
+        const branchX = Math.max(cursor, parentTextRight + 0.6 * U);
+        const spurW = Math.max(2.6 * U, maxLabelW + 1.0 * U);
+        const stackX = branchX + spurW + 0.8 * U;
+        const slots = stackList.map((c) => stackSlots(c));
+        const totalSlots = slots.reduce((a, b) => a + b, 0);
+        let offset = -((totalSlots - 1) / 2) * STACK_STEP;
+        const ys: number[] = [];
+        const stackNodes: RiserNode[] = [];
+        stackList.forEach((c, idx) => {
+          const span = slots[idx];
+          const ny = parent.y + offset + ((span - 1) / 2) * STACK_STEP;
+          offset += span * STACK_STEP;
+          ys.push(ny);
+          stackNodes.push(place(c, stackX, ny));
+        });
+        const topY = Math.min(...ys, parent.y), botY = Math.max(...ys, parent.y);
+        links.push({ points: [[parent.x + 0.8 * U, parent.y], [branchX, parent.y]], label: '', labelAt: [0, 0], vertical: false });
+        links.push({ points: [[branchX, topY], [branchX, botY]], label: '', labelAt: [0, 0], vertical: false });
+        stackNodes.forEach((n, idx) => {
+          const c = stackList[idx];
+          const f = feederTo(c);
+          const fr = !!(f && cableTypeOf(project, f).fireRated);
+          used.add(fr ? 'fr' : 'cable');
+          links.push({
+            points: [[branchX, n.y], [stackX - 0.8 * U, n.y]],
+            label: labels[idx],
+            fireRated: fr,
+            labelAt: [(branchX + stackX - 0.8 * U) / 2, n.y - 0.35 * U],
+            vertical: false
+          });
+        });
+        const maxNodeRight = Math.max(...stackNodes.map((n) => n.x + 1.0 * U + Math.max(`${n.title}${n.count ? ` ×${n.count}` : ''}`.length * 7.2, n.sub.length * 6.0)));
+        cursor = Math.max(stackX + COL_W - 0.8 * U, maxNodeRight + 1.0 * U);
+        for (const n of stackNodes) walk(n);
+      }
     }
   };
 
@@ -342,7 +417,7 @@ export function riserLayout(project: Project, buildingId: string): RiserLayout {
   const tableW = cx - SCHED_X;
 
   const diagramBottom = Math.max(
-    topMargin + rows.length * ROW_H,
+    curY,
     ...nodes.map((n) => n.y + (n.sub2 ? 1.5 : 1.0) * U),
     ...buses.map((b) => b.y1 + 0.4 * U),
     ...sources.map((s) => s.y + (s.kind === 'gen' ? 2.0 : 1.3) * U)
@@ -388,7 +463,7 @@ export function riserLayout(project: Project, buildingId: string): RiserLayout {
   );
   const height = schedules.length
     ? schedules[schedules.length - 1].y + schedules[schedules.length - 1].height + U
-    : TOP * 2 + rows.length * ROW_H;
+    : totalHeight;
 
   return { width, height, rows, nodes, buses, links, sources, ats, schedules, used, notOnLevel, empty };
 }

@@ -2,8 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../data/sampleProject';
 import { addG10RiserMockup } from '../model/riserMockup';
 import { BUSWAY_R_OPERATING_FACTOR, sizeRiser } from './busbar';
-import { BUSWAY_R_DATA_TO_20C, buswayPeMohmPerM, buswayTapOf } from './busway';
-import { evaluateFeeder, faultCurrentKA, impedanceToBoard, upstreamVoltageDropPct } from './electrical';
+import { BUSWAY_R_DATA_TO_20C, boardTapOffInfo, buswayPeMohmPerM, buswayTapOf, DEFAULT_TAP_OFF_CABLE_WARN_M, tapOffCableWarnM } from './busway';
+import { evaluateFeeder, evaluateProject, faultCurrentKA, impedanceToBoard, levelKaText, upstreamVoltageDropPct } from './electrical';
+import { boardSummary } from './summary';
+import { vdDropTooltip, vdFormula, vdRow } from './voltageDrop';
+import { buildAnnotations } from '../diagram/annotations';
+import { boardSheetSvg } from '../diagram/boardSheet';
 import { minFaultAtBoardKa } from './minFault';
 import { earthLoopPath } from './earthing';
 import { K_THETA_MIN } from './scSketch';
@@ -71,5 +75,45 @@ describe('busway tap-off segment (riser proposal A1)', () => {
     expect([k(p, gf), k(p, l05), k(p, l10)]).toEqual([24.79, 21.81, 20.11]);
     expect([gf, l05, l10].map((i) => Math.round(earthLoopPath(p, i).z.r * 1e5) / 100)).toEqual([8.07, 14.58, 17.39]); // R of Zs, mΩ
     expect([gf, l05, l10].map((i) => Math.round(minFaultAtBoardKa(p, i)! * 100) / 100)).toEqual([21.97, 18.79, 17.09]);
+  });
+
+  it('B2: tap-off info, warning length, VD tooltip split, and SLD / board-sheet fault levels', () => {
+    const r = g10(), p = r.project, q = noRiser(p);
+    const l10Id = r.panelIds[r.panelIds.length - 1];
+    const l10Board = p.boards.find((b) => b.id === l10Id)!;
+    const inc = p.feeders.find((f) => f.feedsBoardId === l10Id)!;
+
+    // B2b: tap-off info & editable warning threshold (default 15 m).
+    expect(tapOffCableWarnM(p)).toBe(DEFAULT_TAP_OFF_CABLE_WARN_M);
+    const info = boardTapOffInfo(p, l10Board)!;
+    expect(info.sourceBoardId).toBe('MDB-1');
+    expect(info.riser.name).toBe('G+10 Main Busbar Riser');
+    expect(info.floor).toBe('Level 10');
+    expect(info.cableText).toBe('4C 70 mm² · 8 m');
+    expect(info.longCableWarning).toBeUndefined();
+    const pLong: Project = { ...p, feeders: p.feeders.map((f) => (f.id === inc.id ? { ...f, lengthM: 22 } : f)) };
+    expect(boardTapOffInfo(pLong, l10Board)!.longCableWarning).toContain('22 m');
+    expect(boardTapOffInfo({ ...pLong, tapOffCableWarnM: 25 }, l10Board)!.longCableWarning).toBeUndefined();
+    expect(boardTapOffInfo(q, l10Board)).toBeUndefined();
+
+    // B2a: VD tooltip splits upstream / busway / own cable.
+    const row = vdRow(p, inc);
+    const tip = vdDropTooltip(p, row)!;
+    expect(tip).toContain('MDB-1 (upstream)');
+    expect(tip).toContain('busway (G+10 Main Busbar Riser, Level 10)');
+    expect(tip).toContain('own cable');
+    expect(vdFormula(p, row)).toContain('busway');
+
+    // B2c: SLD annotations and board sheet fault levels already include the busway.
+    const smWith = boardSummary(p, l10Board), smWithout = boardSummary(q, l10Board);
+    expect(smWith.faultKA).toBeLessThan(smWithout.faultKA - 5);
+    const annWith = buildAnnotations(p, evaluateProject(p));
+    const annWithout = buildAnnotations(q, evaluateProject(q));
+    expect(annWith.boards[l10Id].faultKA!).toBeCloseTo(smWith.faultKA, 6);
+    expect(annWithout.boards[l10Id].faultKA!).toBeCloseTo(smWithout.faultKA, 6);
+    const sheetWith = boardSheetSvg(p, l10Board, evaluateProject(p)).svg;
+    const sheetWithout = boardSheetSvg(q, l10Board, evaluateProject(q)).svg;
+    expect(sheetWith).toContain(`Isc ${levelKaText(smWith.faultKA)} kA`);
+    expect(sheetWithout).toContain(`Isc ${levelKaText(smWithout.faultKA)} kA`);
   });
 });
