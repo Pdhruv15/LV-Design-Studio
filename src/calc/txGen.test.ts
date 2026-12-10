@@ -53,6 +53,29 @@ describe('transformer per main board', () => {
     const b = applyTransformer(twoMdbs, r).boards.find((x) => x.id === 'MDB-2')!;
     expect([b.sourceKva, b.sourceImpedancePct, b.ratedCurrentA]).toEqual([1500, 6, 2500]);
   });
+
+  it('counts switched APFC kvar rather than installed bank kvar', () => {
+    const single = (loadKw: number): Project => ({
+      ...sampleProject,
+      voltageV: 400,
+      studySettings: { ...sampleProject.studySettings, pfTarget: 0.95 },
+      boards: [{ id: 'MDB-1', name: 'MDB-1', kind: 'MDB', sourceKva: 500, sourceImpedancePct: 4, ratedCurrentA: 800 }],
+      feeders: [{ id: 'L1', boardId: 'MDB-1', name: 'Load', loadKw, demandFactor: 1, powerFactor: 0.8, lengthM: 20, cableCsaMm2: 95, cores: 4, breakerRatingA: 250, breakerIcuKa: 36 }],
+      ties: undefined, pfc: undefined, busRisers: undefined
+    });
+    // 10 kW at PF 0.80 (7.50 kvar), 25 kvar step: planPfc installs 25 kvar but switches 0 (1 step would go leading).
+    const small = sizeTransformers(single(10), { ...plan, includePfc: true })[0];
+    expect(small.pfcKvar).toBe(0);
+    expect(small.demandKvar).toBeCloseTo(7.5, 2);
+    expect(small.demandKva).toBeCloseTo(12.5, 2);
+    expect(small.pf).toBeCloseTo(0.8, 2);
+
+    // 100 kW at PF 0.80 (75 kvar), need 42.13 kvar -> 50 kvar bank (2 x 25), both steps switch: Q = 25.00, PF = 0.97.
+    const normal = sizeTransformers(single(100), { ...plan, includePfc: true })[0];
+    expect(normal.pfcKvar).toBe(50);
+    expect(normal.demandKvar).toBeCloseTo(25.0, 2);
+    expect(normal.pf).toBeCloseTo(0.97, 2);
+  });
 });
 
 describe('generator from boards', () => {

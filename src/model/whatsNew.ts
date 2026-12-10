@@ -18,9 +18,21 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.457', date: '2026-12-10',
+    version: '2.459', date: '2026-12-10',
     items: [
       { title: 'The assistant shows new boards faded on the SLD before you create them', text: 'While the Assistant shows "Create N boards", the single-line diagram draws the result with the new boards and their incomers faded and a "Preview · N boards · not created yet" label. Nothing is added until you press Create; Cancel, a new command or closing the panel clears the preview. The preview is never exported or printed.' }
+    ]
+  },
+  {
+    version: '2.458', date: '2026-12-10',
+    items: [
+      { title: 'Transformer sizing counts only the capacitor steps that switch in', text: 'With power factor correction included, transformer sizing now takes off the kvar the automatic capacitor banks actually switch in at the design load, not their full installed rating. On small boards, where a step would make the board leading, the transformer is no longer sized as if the correction were there.' }
+    ]
+  },
+  {
+    version: '2.457', date: '2026-12-10',
+    items: [
+      { title: 'Board demand and phase balance: PV, battery and wind are no longer counted as load', text: 'A board\'s demand kW, the R / Y / B demand totals on load schedules and the SLD, and the phase currents and neutral current of the phase balance now leave generation circuits out, as the board totals and transformer sizing already did. This changes the board rows of the Voltage drop table, the per-board kW in the revision comparison and the total in the OpenDSS export on projects with PV. A generation circuit\'s own row still shows its kW.' }
     ]
   },
   {
