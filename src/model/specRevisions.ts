@@ -132,6 +132,7 @@ export function specChanges(doc: SpecDoc): SpecChanges {
 export type ChangeKind = 'New' | 'Changed' | 'Moved' | 'Deleted' | 'Section added' | 'Section removed' | 'Title changed';
 export interface ChangeRow { ref: string; what: ChangeKind; text: string; sectionId?: string }
 const brief = (t: string) => { const x = t.replace(/\{\{\s*([^}\s]+)\s*\}\}/g, '[$1]').replace(/\s+/g, ' ').trim(); return x.length > 110 ? `${x.slice(0, 107)}…` : x; };
+// Clause numbers do not depend on project values, so a bare project numbers the base when none is given.
 const EMPTY_PROJECT = { boards: [] } as unknown as Project;
 function baseRefs(doc: SpecDoc, baseId: string, p?: Project): Map<string, string> {
   const rev = doc.revisions?.find((r) => r.id === baseId);
