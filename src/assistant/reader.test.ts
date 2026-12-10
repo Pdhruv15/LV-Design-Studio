@@ -185,10 +185,10 @@ describe('readCommand — rules 5 & 6 (refusals vs questions)', () => {
 
   it('refuses edit verbs with the exact message, while allowing change-history questions', () => {
     const edits = [
-      'rename DB-01 to DB-A',
       'delete SMDB-02',
       'remove DB-03',
       'move DB-01 to 2F',
+      'move DB-03 under SMDB-02',
       'change MDB-01',
       'replace DB-02',
       'swap SMDB-01 and SMDB-02',
@@ -201,7 +201,7 @@ describe('readCommand — rules 5 & 6 (refusals vs questions)', () => {
         v: 1,
         type: 'refused',
         reason: 'edit',
-        message: "Version 1 only adds and finds. Rename and delete are on the board's menu.",
+        message: "I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu.",
       });
     }
 
@@ -348,5 +348,110 @@ describe('readCommand — rules 11, 12, 13 (goto, questions, fallback)', () => {
       type: 'unclear',
       ask: 'I can set up boards, levels, project details and the job folder, or find boards, schedules and results. Try: 1 MDB feeding 3 SMDBs.',
     });
+  });
+});
+
+describe('readCommand — safe rename commands', () => {
+  it('parses byLevel rename forms with optional types, level, building, and extraTerms', () => {
+    expect(readCommand('rename panels by level')).toEqual({
+      v: 1,
+      type: 'setup',
+      command: { kind: 'rename', mode: 'byLevel' },
+    });
+    expect(readCommand('name the boards by floor')).toEqual({
+      v: 1,
+      type: 'setup',
+      command: { kind: 'rename', mode: 'byLevel' },
+    });
+    expect(readCommand('rename SMDBs by level')).toEqual({
+      v: 1,
+      type: 'setup',
+      command: { kind: 'rename', mode: 'byLevel', types: ['SMDB'] },
+    });
+    expect(readCommand('rename DBs on L3 by level')).toEqual({
+      v: 1,
+      type: 'setup',
+      command: { kind: 'rename', mode: 'byLevel', types: ['DB'], level: '3F' },
+    });
+    expect(readCommand('rename all DBs in Building A by level')).toEqual({
+      v: 1,
+      type: 'setup',
+      command: { kind: 'rename', mode: 'byLevel', types: ['DB'], building: 'Building A' },
+    });
+    expect(readCommand('rename LPBs by level', { extraTerms: { lpb: 'DB' } })).toEqual({
+      v: 1,
+      type: 'setup',
+      command: { kind: 'rename', mode: 'byLevel', types: ['DB'] },
+    });
+  });
+
+  it('parses renumber forms and asks when type is missing or multiple', () => {
+    expect(readCommand('renumber SMDBs')).toEqual({
+      v: 1,
+      type: 'setup',
+      command: { kind: 'rename', mode: 'number', type: 'SMDB', start: 1 },
+    });
+    expect(readCommand('renumber DBs from 1')).toEqual({
+      v: 1,
+      type: 'setup',
+      command: { kind: 'rename', mode: 'number', type: 'DB', start: 1 },
+    });
+    expect(readCommand('number the SMDBs from 5')).toEqual({
+      v: 1,
+      type: 'setup',
+      command: { kind: 'rename', mode: 'number', type: 'SMDB', start: 5 },
+    });
+
+    const missingType = readCommand('renumber panels');
+    assertValidReading(missingType);
+    expect(missingType.type).toBe('unclear');
+
+    const multiType = readCommand('renumber SMDBs and DBs');
+    assertValidReading(multiType);
+    expect(multiType.type).toBe('unclear');
+  });
+
+  it('parses single-panel rename forms and does not trigger engineering-value refusal', () => {
+    expect(readCommand('rename DB-03 to DB-KITCHEN')).toEqual({
+      v: 1,
+      type: 'setup',
+      command: { kind: 'rename', mode: 'one', from: 'DB-03', to: 'DB-KITCHEN' },
+    });
+    expect(readCommand('rename DB-03 as DB-GF-01')).toEqual({
+      v: 1,
+      type: 'setup',
+      command: { kind: 'rename', mode: 'one', from: 'DB-03', to: 'DB-GF-01' },
+    });
+    expect(readCommand('call db 3 DB-GF-01')).toEqual({
+      v: 1,
+      type: 'setup',
+      command: { kind: 'rename', mode: 'one', from: 'DB-03', to: 'DB-GF-01' },
+    });
+    expect(readCommand('rename DB-95 to DB-95A')).toEqual({
+      v: 1,
+      type: 'setup',
+      command: { kind: 'rename', mode: 'one', from: 'DB-95', to: 'DB-95A' },
+    });
+  });
+
+  it('handles missing target and refuses invalid characters or overly long names', () => {
+    const missing = readCommand('rename DB-03 to');
+    assertValidReading(missing);
+    expect(missing.type).toBe('unclear');
+
+    const badChar = readCommand('rename DB-03 to DB/01@!');
+    assertValidReading(badChar);
+    expect(badChar.type).toBe('refused');
+
+    const tooLong = readCommand(`rename DB-03 to ${'A'.repeat(41)}`);
+    assertValidReading(tooLong);
+    expect(tooLong.type).toBe('refused');
+  });
+});
+
+describe('rename: emergency boards', () => {
+  it('reads "emergency boards" as the three emergency types', () => {
+    const r = readCommand('rename emergency boards by level');
+    expect(r).toEqual({ v: 1, type: 'setup', command: { kind: 'rename', mode: 'byLevel', types: ['EMDB', 'ESMDB', 'EDB'] } });
   });
 });

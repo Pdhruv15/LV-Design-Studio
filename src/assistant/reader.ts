@@ -38,7 +38,26 @@ export type SetupCommand =
     }
   | { kind: 'building'; name: string; levels: string[] }
   | { kind: 'boards'; groups: BoardGroup[] }
-  | { kind: 'jobFolder'; template: string };
+  | { kind: 'jobFolder'; template: string }
+  | {
+      kind: 'rename';
+      mode: 'byLevel';
+      types?: BoardType[];
+      level?: string;
+      building?: string;
+    }
+  | {
+      kind: 'rename';
+      mode: 'number';
+      type: BoardType;
+      start: number;
+    }
+  | {
+      kind: 'rename';
+      mode: 'one';
+      from: string;
+      to: string;
+    };
 
 export type QuestionTool =
   | 'list_panels'
@@ -88,7 +107,7 @@ const MAX_LINE_SCAN = 2000;
 const MSG_ENGINEERING_VALUE =
   "I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit.";
 const MSG_EDIT =
-  "Version 1 only adds and finds. Rename and delete are on the board's menu.";
+  "I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu.";
 const MSG_DEFAULT_UNCLEAR =
   'I can set up boards, levels, project details and the job folder, or find boards, schedules and results. Try: 1 MDB feeding 3 SMDBs.';
 
@@ -110,6 +129,172 @@ function cleanValue(s: string): string {
 
 function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+const MAX_PANEL_NAME_LEN = 40;
+const VALID_PANEL_NAME_RE = /^[A-Z0-9\-_.\s]+$/;
+
+function parseRenameTypes(
+  raw: string,
+  lookup: Array<[string, BoardType]>,
+): BoardType[] | 'all' | null {
+  const cleaned = stripTrailingPunct(normalizeSpaces(raw))
+    .replace(/^(?:all\s+)?(?:the\s+)?/i, '')
+    .trim();
+  if (!cleaned) return null;
+  if (/^(?:panels?|boards?)$/i.test(cleaned)) return 'all';
+  if (/^emergency\s+(?:panels?|boards?)$/i.test(cleaned)) return ['EMDB', 'ESMDB', 'EDB'];
+
+  const parts = cleaned
+    .split(/\s*(?:,|&|\band\b)\s*/i)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (parts.length === 0) return null;
+
+  const types: BoardType[] = [];
+  for (const part of parts) {
+    const t = matchBoardType(part, lookup);
+    if (!t) return null;
+    if (!types.includes(t)) types.push(t);
+  }
+  return types;
+}
+
+function validateRenameTarget(from: string, rawTo: string): Reading {
+  const to = rawTo.trim().toUpperCase();
+  if (!to) {
+    return { v: 1, type: 'unclear', ask: `What should ${from} be renamed to?` };
+  }
+  if (to.length > MAX_PANEL_NAME_LEN) {
+    return {
+      v: 1,
+      type: 'refused',
+      reason: 'not-supported',
+      message: `Panel names can be at most ${MAX_PANEL_NAME_LEN} characters.`,
+    };
+  }
+  if (!VALID_PANEL_NAME_RE.test(to)) {
+    return {
+      v: 1,
+      type: 'refused',
+      reason: 'not-supported',
+      message: 'Panel names can only use letters, digits, spaces, -, _ and .',
+    };
+  }
+  return {
+    v: 1,
+    type: 'setup',
+    command: { kind: 'rename', mode: 'one', from, to },
+  };
+}
+
+function tryParseRename(
+  norm: string,
+  lookup: Array<[string, BoardType]>,
+): Reading | null {
+  const stripped = stripTrailingPunct(norm);
+
+  // 1. byLevel: "rename panels by level", "name the boards by floor",
+  //    "rename SMDBs by level", "rename DBs on L3 by level", "rename all DBs in Building A by level"
+  const byLevelMatch =
+    /^(?:rename|name)\s+(?:all\s+)?(?:the\s+)?(.+?)\s+by\s+(?:level|floor)$/i.exec(stripped);
+  if (byLevelMatch) {
+    let target = byLevelMatch[1].trim();
+    let level: string | undefined;
+    let building: string | undefined;
+
+    const scopeMatch = /^(.+?)\s+(?:on|at|in)\s+(?:the\s+)?(.+)$/i.exec(target);
+    if (scopeMatch) {
+      const scope = scopeMatch[2].trim();
+      const lvl = parseLevel(scope);
+      if (lvl) {
+        level = lvl;
+        target = scopeMatch[1].trim();
+      } else if (/^(?:building|tower|block|villa|wing|podium)\s+.+$/i.test(scope)) {
+        building = cleanValue(scope);
+        target = scopeMatch[1].trim();
+      }
+    }
+
+    const parsedTypes = parseRenameTypes(target, lookup);
+    if (!parsedTypes) return null;
+
+    const cmd: Extract<SetupCommand, { kind: 'rename'; mode: 'byLevel' }> = {
+      kind: 'rename',
+      mode: 'byLevel',
+      ...(parsedTypes !== 'all' ? { types: parsedTypes } : {}),
+      ...(level ? { level } : {}),
+      ...(building ? { building } : {}),
+    };
+    return { v: 1, type: 'setup', command: cmd };
+  }
+
+  // 2. number: "renumber SMDBs", "renumber DBs from 1", "number the SMDBs from 5"
+  const numMatch =
+    /^(?:renumber|re-number|number)\s+(?:all\s+)?(?:the\s+)?(.+?)(?:\s+(?:from|starting(?:\s+at|\s+from)?)\s+(\S+))?$/i.exec(
+      stripped,
+    );
+  if (numMatch) {
+    const subject = numMatch[1].trim();
+    const startRaw = numMatch[2];
+    let start = 1;
+    if (startRaw !== undefined) {
+      const parsedStart = parseWholeCount(startRaw);
+      if (parsedStart === null || parsedStart === 'invalid') {
+        return {
+          v: 1,
+          type: 'unclear',
+          ask: 'Starting number must be a whole number of at least 1.',
+        };
+      }
+      start = parsedStart;
+    }
+
+    const parsedTypes = parseRenameTypes(subject, lookup);
+    if (parsedTypes === 'all' || (Array.isArray(parsedTypes) && parsedTypes.length !== 1)) {
+      return {
+        v: 1,
+        type: 'unclear',
+        ask: 'Which panel type should I renumber (for example, SMDBs or DBs)?',
+      };
+    }
+    if (!parsedTypes) return null;
+
+    return {
+      v: 1,
+      type: 'setup',
+      command: { kind: 'rename', mode: 'number', type: parsedTypes[0], start },
+    };
+  }
+
+  // 3. one: "rename DB-03 to DB-KITCHEN", "rename DB-03 as DB-GF-01", "call DB-03 DB-GF-01"
+  const renameOneMatch = /^rename\s+(.+?)\s+(?:to|as)(?:\s+(.*))?$/i.exec(norm);
+  if (renameOneMatch) {
+    const rawFrom = renameOneMatch[1]
+      .trim()
+      .replace(/^(?:the\s+)?(?:panel|board)\s+/i, '')
+      .trim();
+    const from = normalizeBoardTag(rawFrom);
+    if (!from) return null;
+    return validateRenameTarget(from, renameOneMatch[2] ?? '');
+  }
+
+  const callMatch = /^call\s+(?:(?:the\s+)?(?:panel|board)\s+)?(.+)$/i.exec(norm);
+  if (callMatch) {
+    const rest = callMatch[1].trim();
+    const leadTag =
+      /^((?:lv-mdb|lv-emdb|esmdb|emdb|emcc|smdb|mdb|mcc|edb|db)-[a-z0-9]+(?:-[a-z0-9]+)*|[a-z]{1,6}(?:[\s-]\d{1,4}[a-z]?|\d{1,4}[a-z]?))\s+(.+)$/i.exec(
+        rest,
+      );
+    if (leadTag) {
+      const from = normalizeBoardTag(leadTag[1]);
+      if (from) {
+        return validateRenameTarget(from, leadTag[2]);
+      }
+    }
+  }
+
+  return null;
 }
 
 function isEditCommand(lower: string): boolean {
@@ -931,6 +1116,12 @@ export function readCommand(text: string, opts?: ReaderOptions): Reading {
     const norm = normalizeSpaces(rawLine);
     const lower = norm.toLowerCase();
     const lookup = buildBoardLookup(opts?.extraTerms);
+
+    // 0. Safe rename commands (parsed before edit and engineering-value refusals)
+    const rename = tryParseRename(norm, lookup);
+    if (rename) {
+      return rename;
+    }
 
     // 1. Edit refusal (Rule 6)
     if (isEditCommand(lower)) {
