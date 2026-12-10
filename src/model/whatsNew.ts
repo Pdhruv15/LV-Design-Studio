@@ -18,7 +18,7 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.467', date: '2026-12-10',
+    version: '2.468', date: '2026-12-10',
     items: [
       { title: 'Short circuit: MV sources', text: 'Short circuit: MV sources (generator sets on a sync panel, solar PV, battery storage, wind) on the MV switchboard, with the grid-off island case and an open MV bus coupler (calculation groundwork; the drawing follows).' }
     ]
