@@ -12,6 +12,9 @@ import { sizeRiser } from './busbar';
 import { earthPitsByDefault } from '../diagram/supplyPoint';
 import { spareRmus } from '../diagram/mvArrangement';
 import { earthingLayout, kindInfo, txUnits } from '../model/earthingPlan';
+import { earthRiserLayout, earthRiserQuantities } from '../model/earthRiser';
+import { parseEarthCable } from './earthRiserCheck';
+import { fmtUpTo } from '../util/format';
 import { BRAND_DEVICES } from '../data/brandDevices';
 import { matchDevice, type DeviceKind } from '../model/enclosureLibrary';
 import { scheduleGroupOf } from '../model/scheduleGroups';
@@ -201,6 +204,31 @@ export function buildBom(project: Pick<Project, 'boards' | 'feeders'> & Partial<
     const bodies = L.items.filter((i) => i.sharesPitsOf && i.pits === 0).length;
     if (bodies) add('I', `earth-body:${L.conductorMm2}`, `Earth conductor 1C × ${L.conductorMm2} mm² Cu/PVC G/Y, transformer tank / body earth bar to the RMU earth bar (length to site)`, 'no', bodies, 'Earthing schematic');
     if (L.links.length) add('I', `earth-link:${L.conductorMm2}`, `Earth pit interconnection 1C × ${L.conductorMm2} mm² Cu (length to site)`, 'no', L.links.length, 'Earthing schematic');
+  }
+
+  // Building earth risers: floor earth bars, riser cable (vertical + allowance per bar), LV room cable and panel earth conductors.
+  const riserBuildings = p.building?.buildings ?? [];
+  if (riserBuildings.length) {
+    const EL = earthingLayout(p);
+    for (const bld of riserBuildings) {
+      const RL = earthRiserLayout(p, bld.id, EL);
+      if (RL.empty) continue;
+      const q = earthRiserQuantities(p, RL);
+      const where = RL.buildingName;
+      if (q.bars > 0) add('I', 'earth-feb', 'Floor earth bar with two test links', 'no', q.bars, where, { quantitySource: 'Earth riser' });
+      if (q.riserCableM > 0) {
+        const mm2 = parseEarthCable(RL.tape).mm2;
+        add('I', `earth-riser-cable:${mm2 ?? '-'}:${encodeURIComponent(RL.tape)}`, `Earth riser cable — ${RL.tape}`, 'm', q.riserCableM, where, {
+          quantitySource: `Earth riser: ${fmtUpTo(q.verticalM, 2)} m vertical + ${q.riserBars} × ${fmtUpTo(q.allowanceM, 2)} m allowance = ${fmtUpTo(q.riserCableM, 2)} m (rounded up after aggregation)`
+        });
+      }
+      if (q.lvRoomRuns > 0) {
+        add('I', `earth-lv-cable:${encodeURIComponent(RL.lvRoomCable)}`, `Earth cable, LV room earth bar to riser — ${RL.lvRoomCable} (length to site)`, 'no', q.lvRoomRuns, where, { quantitySource: 'Earth riser' });
+      }
+      for (const pc of q.panelConductors) {
+        add('I', `earth-panel-cpc:${pc.mm2}`, `Panel earth conductor 1C × ${pc.mm2} mm² Cu/PVC G/Y, panel earth bar to floor earth bar (length to site)`, 'no', pc.count, where, { quantitySource: 'Earth riser' });
+      }
+    }
   }
 
   // RMUs feeding the transformers (one line per RMU with a new transformer; normally DEWA supply). Its ways, tee-off

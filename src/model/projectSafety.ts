@@ -29,7 +29,7 @@ const isNum = (v: unknown) => typeof v === 'number';
 const okNum = (v: unknown) => v === undefined || v === null || isNum(v);
 
 /** Numeric fields that are drawn or printed. Out-of-range numbers go to the To do list; text in them is refused. */
-const PROJECT_NUM = ['schemaVersion', 'voltageV', 'frequencyHz', 'ambientC', 'vdLimitPct', 'vdTempC', 'groundTempC', 'soilResistivityKmW', 'sensitivityMargin', 'motorStartTerminalLimitPct', 'motorStartBusbarLimitPct', 'vdRiseLightLoadPct', 'tapOffCableWarnM'];
+const PROJECT_NUM = ['schemaVersion', 'voltageV', 'frequencyHz', 'ambientC', 'vdLimitPct', 'vdTempC', 'groundTempC', 'soilResistivityKmW', 'sensitivityMargin', 'motorStartTerminalLimitPct', 'motorStartBusbarLimitPct', 'vdRiseLightLoadPct', 'tapOffCableWarnM', 'earthRiserAllowanceM'];
 const BOARD_NUM = ['voltageV', 'sourceKva', 'sourceImpedancePct', 'sourceXr', 'riseLimitPct', 'sourcePkKw', 'sourcePrimaryKv', 'sourceTapPct', 'ratedCurrentA', 'upsKva', 'mdDemandFactor', 'elcbRatingA', 'elcbSensitivityMa'];
 const FEEDER_NUM = ['loadKw', 'demandFactor', 'powerFactor', 'lengthM', 'cableCsaMm2', 'parallel', 'breakerRatingA', 'breakerIcuKa', 'breakerImMultiple', 'breakerIcmKa', 'breakerClearingS', 'breakerI2tA2s', 'cpcMm2', 'way', 'kvar', 'rcdMa', 'capSteps', 'detunedPct', 'cores', 'startMultiple', 'startPf'];
 const MARKUP_NUM = ['x', 'y', 'w', 'h', 'x2', 'y2', 'size'];

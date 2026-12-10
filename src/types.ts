@@ -1024,6 +1024,8 @@ export interface Project {
   busbarData?: import('./calc/busbar').BusbarData; // manufacturer busway data (typical when absent)
   /** Tap-off cable length (m) above which Board properties and Busbar riser warn that the busway is counted separately. Default 15 m. */
   tapOffCableWarnM?: number;
+  /** Earth riser cable length allowance (m) per floor earth bar in the BOQ. Default 0.5 m. */
+  earthRiserAllowanceM?: number;
   txGen?: Partial<import('./calc/txGen').TxGenPlan>; // transformer & generator sizing choices
   pfc?: Partial<import('./calc/pfc').PfcPlan>; // power factor correction: strategy, boards, bank design
   status?: ProjectStatus; // where the job is (projects dashboard)

@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.471', date: '2026-12-10',
+    items: [
+      { title: 'Earth riser sheet conductors, vertical length and BOQ earthing items', text: 'The earthing riser diagram now adds a Panel conductors column to the floor earth bar schedule (showing each bar\'s incoming protective conductor sizes) and states the riser cable\'s vertical length from the level heights in the notes. BOQ section I (Earthing) now includes floor earth bars with two test links, the earth riser cable (vertical length plus an editable allowance per bar, default 0.5 m, in the Earthing settings drawer), the LV room earth cable and panel earth conductors grouped by size.' }
+    ]
+  },
+  {
     version: '2.470', date: '2026-12-10',
     items: [
       { title: 'Boards by level sheet: SMDB branches, grouping and cable feeder schedule', text: 'The Boards by level riser sheet now shows each SMDB outgoing and floor feeder with its own breaker and cable label plus panel rating, groups floors or panels only when kind, breaker and cable all match (giving an upsized floor its own row), adds a feeder schedule under cable risers (floor, board, breaker, cable, length, voltage drop and fault level at the board), and references the panel schedule sheets and earth riser sheet in the notes.' }

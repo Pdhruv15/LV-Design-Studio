@@ -11,6 +11,7 @@ import { buildBoqWorkbook, buildPriceTemplate, readPriceWorkbook } from '../docs
 import { workbookBytes } from '../docs/formWorkbook';
 import { runsOf } from './electrical';
 import { BUILTIN_CATALOGUES, selectionFrom, sizeEnclosure } from './enclosure';
+import { addG10RiserMockup } from '../model/riserMockup';
 import { PV_DEFAULTS, sizePv } from './solar';
 import type { Board, Feeder, Project, Rmu } from '../types';
 
@@ -471,5 +472,69 @@ describe('BOQ: earth pits by supply of a first board, spare RMUs', () => {
   it('a project with no RMU records and the sample project are unchanged', () => {
     expect(rmuLines(sampleProject)).toEqual([['rmu:11kV', 1, ['RMU (TX-1)']]]);
     expect(rmuLines({ ...sampleProject, rmus: [] })).toEqual([['rmu:11kV', 1, ['RMU (TX-1)']]]);
+  });
+});
+
+describe('BOQ group I: earth riser items (C4)', () => {
+  const isEarthRiserKey = (k: string) => /^earth-(feb|riser-cable|lv-cable|panel-cpc)(:|$)/.test(k);
+
+  it('adds no earth riser lines for a project with no earth riser', () => {
+    expect(buildBom(sampleProject).filter((i) => isEarthRiserKey(i.key))).toEqual([]);
+    const emptyBld: Project = {
+      ...sampleProject,
+      building: { buildings: [{ id: 'EMPTY', name: 'Empty', levels: [{ id: 'G', name: 'Ground', kind: 'ground', heightM: 4 }] }], rooms: [] }
+    };
+    expect(buildBom(emptyBld).filter((i) => isEarthRiserKey(i.key))).toEqual([]);
+  });
+
+  it('adds floor earth bars, riser cable (default 0.5 m and editable 0.8 m allowance), LV room cable and grouped panel conductors for G+10', () => {
+    const m = addG10RiserMockup(sampleProject, 'MDB-1');
+    const bom = buildBom(m.project);
+    const er = bom.filter((i) => isEarthRiserKey(i.key));
+    expect(er.every((i) => i.section === 'I')).toBe(true);
+
+    const feb = er.find((i) => i.key === 'earth-feb')!;
+    expect(feb).toMatchObject({ unit: 'no', qty: 11, description: 'Floor earth bar with two test links' });
+
+    const riser = er.find((i) => i.key.startsWith('earth-riser-cable:'))!;
+    expect(riser.unit).toBe('m');
+    expect(riser.qty).toBe(43); // Math.ceil(36.9 + 11 × 0.5 = 42.4)
+    expect(riser.description).toContain('1C 95 mm² G/Y PVC earth cable');
+    expect(riser.quantitySource).toContain('36.9 m vertical');
+    expect(riser.quantitySource).toContain('42.4 m');
+
+    const lv = er.find((i) => i.key.startsWith('earth-lv-cable:'))!;
+    expect(lv).toMatchObject({ unit: 'no', qty: 1 });
+    expect(lv.description).toContain('1C 150 mm² G/Y PVC earth cable');
+    expect(lv.description).toContain('length to site');
+
+    const cpc70 = er.find((i) => i.key === 'earth-panel-cpc:70')!;
+    const cpc35 = er.find((i) => i.key === 'earth-panel-cpc:35')!;
+    expect(cpc70).toMatchObject({ unit: 'no', qty: 1 });
+    expect(cpc70.description).toContain('70 mm²');
+    expect(cpc70.description).toContain('length to site');
+    expect(cpc35).toMatchObject({ unit: 'no', qty: 10 });
+    expect(cpc35.description).toContain('35 mm²');
+    expect(cpc35.description).toContain('length to site');
+
+    // Editable earthRiserAllowanceM = 0.8 m → 36.9 + 11 × 0.8 = 45.7 m (rounded to 46 m in BOQ).
+    const bom08 = buildBom({ ...m.project, earthRiserAllowanceM: 0.8 });
+    const riser08 = bom08.find((i) => i.key.startsWith('earth-riser-cable:'))!;
+    expect(riser08.qty).toBe(46);
+    expect(riser08.quantitySource).toContain('45.7 m');
+  });
+
+  it('uses the user-typed riser cable and LV room cable text in BOQ descriptions', () => {
+    const m = addG10RiserMockup(sampleProject, 'MDB-1');
+    const custom: Project = {
+      ...m.project,
+      earthingPlan: {
+        riserTape: '1C 120 mm² G/Y XLPE earth cable',
+        lvRoomCable: '1C 185 mm² G/Y XLPE earth cable'
+      }
+    };
+    const bom = buildBom(custom);
+    expect(bom.find((i) => i.key.startsWith('earth-riser-cable:'))!.description).toBe('Earth riser cable — 1C 120 mm² G/Y XLPE earth cable');
+    expect(bom.find((i) => i.key.startsWith('earth-lv-cable:'))!.description).toBe('Earth cable, LV room earth bar to riser — 1C 185 mm² G/Y XLPE earth cable (length to site)');
   });
 });
