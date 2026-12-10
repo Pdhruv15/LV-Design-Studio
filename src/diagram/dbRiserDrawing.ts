@@ -1,6 +1,8 @@
 import type { Project } from '../types';
 import type { DrawingSet } from '../model/drawingSet';
 import { plainNotes, stringLegendSvg, type LegendItem } from './legendLayout';
+import { truncateScheduleText } from './riserLayout';
+import { fmtFixed } from '../util/format';
 import { cablesAtGap, dbRiserLayout, entryHeight, ENTRY_H, hasSourceBand, MAIN_H, refLines, ROW_MIN_H, SOURCE_H, type DbRiserLayout, type DbRiserMain, type DbRiserRun, type KindCount, type RowEntry } from '../model/dbRiser';
 
 /** One sheet of a building's "Boards by level" riser (printable SVG, black and white).
@@ -43,19 +45,24 @@ const LEFT = 110, RUN_W = 58, GROUP_GAP = 22, TIE_GAP = 104, AREA_MIN = 120, TOB
 const textW = (lines: string[], size = 9) => Math.max(0, ...lines.map((l) => l.length)) * size * 0.56 + 12;
 /** A box with its references. */
 const refBox = (x: number, y: number, w: number, lines: string[], sub = '') => {
-  const h = Math.max(30, 10 + lines.length * 12 + (sub ? 10 : 0)), top = y - h / 2, first = y - ((lines.length - 1) * 12 + (sub ? 10 : 0)) / 2 + 3;
+  const tight = lines.length > 1 && !!sub;
+  const pitch = tight ? 11 : 12;
+  const h = Math.max(30, (tight ? 8 : 10) + lines.length * pitch + (sub ? 10 : 0)), top = y - h / 2, first = y - ((lines.length - 1) * pitch + (sub ? 10 : 0)) / 2 + 3;
   return `<rect x="${x}" y="${top}" width="${w}" height="${h}" fill="#fff" stroke="#111" stroke-width="1.2"/>` +
-    lines.map((l, i) => text(x + w / 2, first + i * 12, l, 'text-anchor="middle" font-size="9" font-weight="bold"')).join('') +
-    (sub ? text(x + w / 2, first + lines.length * 12 - 2, sub, 'text-anchor="middle" font-size="8"') : '');
+    lines.map((l, i) => text(x + w / 2, first + i * pitch, l, 'text-anchor="middle" font-size="9" font-weight="bold"')).join('') +
+    (sub ? text(x + w / 2, first + lines.length * pitch - 2, sub, 'text-anchor="middle" font-size="8"') : '');
 };
 const tapBox = (x: number, y: number, amps?: number) => box(x, y - 13, TOB_W, 26, 'TOB', amps ? `${amps} A` : '');
 const breakerBox = (x: number, y: number) => `<rect x="${x - 4}" y="${y}" width="8" height="10" fill="#fff" stroke="#111" stroke-width="1"/>`;
+const horizBreaker = (cx: number, cy: number) => `<rect x="${cx - 5}" y="${cy - 4}" width="10" height="8" fill="#fff" stroke="#111" stroke-width="1"/>`;
+const kidSub = (k: KindCount) => [k.ids.length > 1 ? `${k.kind} ×${k.ids.length}` : '', ampsText(k.ratings, false)].filter(Boolean).join(' · ');
+const entrySub = (e: RowEntry) => [e.ids.length > 1 ? `${e.kind} ×${e.ids.length}` : '', ampsText(e.ratings, false)].filter(Boolean).join(' · ');
 const transformer = (cx: number, cy: number) => `<circle cx="${cx}" cy="${cy - 6}" r="10" fill="none" stroke="#111" stroke-width="1.2"/><circle cx="${cx}" cy="${cy + 6}" r="10" fill="none" stroke="#111" stroke-width="1.2"/>`;
 const generator = (cx: number, cy: number) => `<circle cx="${cx}" cy="${cy}" r="11" fill="#fff" stroke="#111" stroke-width="1.2"/>${text(cx, cy + 4, 'G', 'text-anchor="middle" font-weight="bold"')}`;
 const dashed = (x1: number, y1: number, x2: number, y2: number) => ln(x1, y1, x2, y2, 1.4).replace('/>', ' stroke-dasharray="5 3"/>');
 const TOP = 92, MATCH_H = 34;
 
-interface Group { main: DbRiserMain; x1: number; x2: number; areaX: number; runX: Map<string, number>; headW: number; kidW: number; tobW: number }
+interface Group { main: DbRiserMain; x1: number; x2: number; areaX: number; runX: Map<string, number>; headW: number; kidW: number; kidGap: number; tobW: number; tobGap: number; localGap: number }
 
 /** The same columns on every sheet. */
 function groupsOf(L: DbRiserLayout): { groups: Group[]; right: number } {
@@ -66,12 +73,25 @@ function groupsOf(L: DbRiserLayout): { groups: Group[]; right: number } {
     const runX = new Map(main.runs.map((r, i) => [r.id, x1 + 24 + i * RUN_W]));
     const entries = L.rows.flatMap((r) => r.entries).filter((e) => e.board.upstreamId === main.board.id);
     const kids = entries.flatMap((e) => e.kids);
-    const headW = Math.max(MIN_HEAD_W, textW(entries.flatMap((e) => (e.kids.length ? [headTitle(e)] : refLines(e))), 10));
-    const kidW = kids.length ? Math.max(MIN_KID_W, textW(kids.flatMap((k) => refLines(k)))) : 0;
-    const tobW = entries.some((e) => e.tapOff) ? TOB_W + BOX_GAP : 0;
+    const headW = Math.max(
+      MIN_HEAD_W,
+      textW(entries.flatMap((e) => (e.kids.length ? [headTitle(e)] : refLines(e))), 10),
+      textW(entries.map((e) => (e.kids.length ? ampsText(e.ratings, false) : entrySub(e))).filter(Boolean), 8)
+    );
+    const kidW = kids.length ? Math.max(MIN_KID_W, textW(kids.flatMap((k) => refLines(k)), 9), textW(kids.map(kidSub).filter(Boolean), 8)) : 0;
+    const kidLabels = kids.map((k) => k.branchLabel).filter((s): s is string => !!s);
+    const kidGap = kids.length ? (kidLabels.length ? Math.max(BOX_GAP, 24 + textW(kidLabels, 7.5)) : BOX_GAP) : 0;
+    const tapEntries = entries.filter((e) => e.tapOff);
+    const tapLabels = tapEntries.map((e) => e.branchLabel).filter((s): s is string => !!s);
+    const tobGap = tapEntries.length ? (tapLabels.length ? Math.max(BOX_GAP, 10 + textW(tapLabels, 7.5)) : BOX_GAP) : 0;
+    const tobW = tapEntries.length ? TOB_W + tobGap : 0;
+    const localEntries = entries.filter((e) => !e.runId && !e.tapOff);
+    const localLabels = localEntries.map((e) => e.branchLabel).filter((s): s is string => !!s);
+    const localNeed = localEntries.length && localLabels.length ? 14 + textW(localLabels, 7.5) : 0;
+    const localGap = Math.max(0, localNeed - tobW);
     const areaX = x1 + 24 + Math.max(main.runs.length, main.localEntries ? 1 : 0) * RUN_W;
-    const areaW = entries.length ? tobW + headW + (kidW ? BOX_GAP + kidW : 0) : AREA_MIN;
-    const g: Group = { main, x1, x2: Math.max(areaX + areaW + main.feedsChangeover.length * FEED_W + 8, main.hasStandby ? areaX + GEN_DX + 70 : 0), areaX, runX, headW, kidW, tobW };
+    const areaW = entries.length ? localGap + tobW + headW + (kidW ? kidGap + kidW : 0) : AREA_MIN;
+    const g: Group = { main, x1, x2: Math.max(areaX + areaW + main.feedsChangeover.length * FEED_W + 8, main.hasStandby ? areaX + GEN_DX + 70 : 0), areaX, runX, headW, kidW, kidGap, tobW, tobGap, localGap };
     x = g.x2 + (tieWith(main.board.id, L.mains[gi + 1]?.board.id) ? TIE_GAP : GROUP_GAP);
     return g;
   });
@@ -111,25 +131,58 @@ function rowGeometry(L: DbRiserLayout, page: number[], y0: number): { geom: Map<
 }
 
 function entryBoxes(e: RowEntry, g: Group, y: number): string {
-  let x = g.areaX, s = '';
-  if (e.tapOff) { s += tapBox(x, y, e.tapOffA) + ln(x + TOB_W, y, x + TOB_W + BOX_GAP, y); x += TOB_W + BOX_GAP; } else x += g.tobW;
+  let x = g.areaX + g.localGap, s = '';
+  if (e.tapOff) {
+    s += tapBox(x, y, e.tapOffA) + ln(x + TOB_W, y, x + TOB_W + g.tobGap, y);
+    if (e.branchLabel) s += text(x + TOB_W + g.tobGap / 2, y - 5, e.branchLabel, 'text-anchor="middle" font-size="7.5"');
+    x += g.tobW;
+  } else x += g.tobW;
   const kidY = (i: number) => y - entryHeight(e) / 2 + ENTRY_H * (i + 0.5);
-  if (!e.kids.length) return s + refBox(x, y, g.headW, refLines(e), ampsText(e.ratings, e.ids.length > 1));
+  if (!e.kids.length) return s + refBox(x, y, g.headW, refLines(e), entrySub(e));
   s += box(x, y - 18, g.headW, 36, headTitle(e), ampsText(e.ratings, false));
-  const kx = x + g.headW + BOX_GAP;
-  const kid = (k: KindCount, i: number) => refBox(kx, kidY(i), g.kidW, refLines(k));
-  if (e.kids.length === 1) return s + ln(x + g.headW, y, kx, y) + kid(e.kids[0], 0);
-  const bx = x + g.headW + BOX_GAP / 2;
+  const kx = x + g.headW + g.kidGap;
+  const kid = (k: KindCount, i: number) => refBox(kx, kidY(i), g.kidW, refLines(k), kidSub(k));
+  const branch = (fromX: number, ky: number, k: KindCount) => {
+    let b = ln(fromX, ky, kx, ky);
+    if (k.branchLabel) {
+      b += horizBreaker(fromX + 10, ky);
+      b += text((fromX + 18 + kx - 4) / 2, ky - 6, k.branchLabel, 'text-anchor="middle" font-size="7.5"');
+    }
+    return b;
+  };
+  if (e.kids.length === 1) return s + branch(x + g.headW, y, e.kids[0]) + kid(e.kids[0], 0);
+  const bx = x + g.headW + (g.kidGap > BOX_GAP ? 8 : BOX_GAP / 2);
   s += ln(x + g.headW, y, bx, y) + ln(bx, kidY(0), bx, kidY(e.kids.length - 1));
-  e.kids.forEach((k, i) => { s += ln(bx, kidY(i), kx, kidY(i)) + kid(k, i); });
+  e.kids.forEach((k, i) => { s += branch(bx, kidY(i), k) + kid(k, i); });
   return s;
 }
 
 export interface DbRiserOpts {
   /** Sheet numbers of the riser's sheets (bottom first), for the match lines and riser table. */
   sheetNos?: string[];
+  /** Drawing set for sheet cross-references (panel schedule sheets and earth riser sheet); falls back to project.drawingSet. */
+  drawingSet?: DrawingSet;
   /** The sheet's legend column takes the notes (returned, not drawn); the riser table stays in the drawing. */
   furniture?: 'column';
+}
+
+function crossRefNote(project: Project, L: DbRiserLayout, buildingId: string, set?: DrawingSet): string {
+  const ds = set ?? project.drawingSet;
+  const bldgBoardIds = new Set<string>([
+    ...L.mains.map((m) => m.board.id),
+    ...project.boards.filter((b) => b.level?.building === buildingId).map((b) => b.id)
+  ]);
+  const allBoardSheets = (ds?.sheets ?? []).filter((x) => x.kind === 'board' && x.number);
+  const bldgBoardSheets = allBoardSheets.filter((x) => x.boards.some((id) => bldgBoardIds.has(id)));
+  const panelNos = (bldgBoardSheets.length ? bldgBoardSheets : allBoardSheets).map((x) => x.number);
+  const earthNos = (ds?.sheets ?? [])
+    .filter((x) => x.kind === 'earthRiser' && x.buildingId === buildingId && x.number)
+    .sort((a, b) => (a.part ?? 0) - (b.part ?? 0))
+    .map((x) => x.number);
+  const fmtRange = (nos: string[]) => (nos.length <= 2 ? nos.join(', ') : `${nos[0]}–${nos[nos.length - 1]}`);
+  const panelsPart = panelNos.length ? `Panel schedule sheets: ${fmtRange(panelNos)}` : 'Panel schedules: see panel schedule sheets';
+  const earthPart = earthNos.length ? `earth riser sheet${earthNos.length > 1 ? 's' : ''}: ${fmtRange(earthNos)}` : 'earthing: see earth riser sheet';
+  return `${panelsPart}; ${earthPart}.`;
 }
 /** A drawing whose legend items and notes the sheet may print in its column instead. */
 export interface DrawnFurniture { legendItems?: LegendItem[]; notes?: string[] }
@@ -212,7 +265,7 @@ export function dbRiserDrawing(project: Project, buildingId: string, opts: DbRis
       // Dots and taps.
       for (const i of page) {
         const rg = geom.get(i)!;
-        for (const [e, y] of rg.entryY) if (e.runId === run.id) { lines.push(ln(x, y, g.areaX + (e.tapOff ? 0 : g.tobW), y)); over.push(dot(x, y)); }
+        for (const [e, y] of rg.entryY) if (e.runId === run.id) { lines.push(ln(x, y, g.areaX + g.localGap + (e.tapOff ? 0 : g.tobW), y)); over.push(dot(x, y)); }
         for (const id of run.mains.get(i) ?? []) {
           const child = groups.find((c) => c.main.board.id === id), ce = rg.encl?.get(id);
           if (child && ce) {
@@ -261,10 +314,19 @@ export function dbRiserDrawing(project: Project, buildingId: string, opts: DbRis
       over.push(text(nameX, encl.y2 - 19, main.board.id, 'text-anchor="end" font-weight="bold"'));
       over.push(text(nameX, encl.y2 - 7, [main.board.ratedCurrentA ? `${main.board.ratedCurrentA} A` : '', main.fromLocal ? `from ${main.fromLocal}` : ''].filter(Boolean).join(' · '), 'text-anchor="end" font-size="8"'));
       if (main.localEntries) {
-        const ys = [...rg.entryY].filter(([e]) => e.board.upstreamId === main.board.id && !e.runId).map(([, y]) => y);
+        const localEs = [...rg.entryY].filter(([e]) => e.board.upstreamId === main.board.id && !e.runId);
+        const ys = localEs.map(([, y]) => y);
         const lx = g.areaX - 10;
-        over.push(ln(lx, busY, lx, Math.min(...ys)), breakerBox(lx, encl.y1 + 12));
-        for (const y of ys) over.push(ln(lx, y, g.areaX + g.tobW, y));
+        const boxX = g.areaX + g.localGap + g.tobW;
+        over.push(ln(lx, busY, lx, Math.min(...ys)));
+        if (!localEs.some(([e]) => e.branchLabel)) over.push(breakerBox(lx, encl.y1 + 12));
+        for (const [e, y] of localEs) {
+          over.push(ln(lx, y, boxX, y));
+          if (e.branchLabel) {
+            over.push(horizBreaker(lx + 12, y));
+            over.push(text((lx + 20 + boxX - 4) / 2, y - 6, e.branchLabel, 'text-anchor="middle" font-size="7.5"'));
+          }
+        }
       }
       // Incomers: transformer, mains from another panel and generator, through the changeover.
       const inX = g.areaX + 12, genX = g.areaX + GEN_DX, top = encl.y2, srcY = top + 44;
@@ -349,9 +411,60 @@ export function dbRiserDrawing(project: Project, buildingId: string, opts: DbRis
     });
     y += 19 + onPage.length * 15 + 14;
   }
+  // Cable riser feeder schedules (E1): one per main panel with cable risers, filtered to rows on this sheet.
+  for (const sched of L.feederSchedules) {
+    const sRows = sched.rows.filter((r) => r.rowIndex >= rowLo && r.rowIndex <= rowHi);
+    if (!sRows.length) continue;
+    lines.push(text(20, y, sched.title, 'font-size="9" font-weight="bold"'));
+    y += 14;
+    const cols = [
+      { label: 'Floor', w: 92, right: false },
+      { label: 'Board', w: 280, right: false },
+      { label: 'Breaker', w: 100, right: false },
+      { label: 'Cable', w: 130, right: false },
+      { label: 'Length', w: 68, right: true },
+      { label: 'Vd at board', w: 72, right: true },
+      { label: 'Isc at board', w: 74, right: true }
+    ];
+    const colX: number[] = [];
+    let cx = 20;
+    for (const c of cols) { colX.push(cx); cx += c.w; }
+    const tableW = cx - 20;
+    const rowH = 16;
+    const tableH = (1 + sRows.length) * rowH;
+    const topY = y;
+    lines.push(`<rect x="20" y="${topY}" width="${tableW}" height="${tableH}" fill="none" stroke="#111" stroke-width="0.9"/>`);
+    lines.push(ln(20, topY + rowH, 20 + tableW, topY + rowH, 0.9));
+    for (let c = 1; c < cols.length; c++) lines.push(ln(colX[c], topY, colX[c], topY + tableH, 0.5));
+    cols.forEach((c, j) => {
+      const tx = c.right ? colX[j] + c.w - 4 : colX[j] + 4;
+      lines.push(text(tx, topY + 11.5, c.label, `font-size="8.5" font-weight="bold"${c.right ? ' text-anchor="end"' : ''}`));
+    });
+    sRows.forEach((r, i) => {
+      const ry = topY + (i + 1) * rowH;
+      if (i < sRows.length - 1) lines.push(ln(20, ry + rowH, 20 + tableW, ry + rowH, 0.4));
+      const cells = [
+        r.floor,
+        truncateScheduleText(r.board, 50),
+        r.breaker || '—',
+        r.cable || '—',
+        r.lengthM !== undefined ? `${fmtFixed(r.lengthM, 1)} m` : '—',
+        r.vdPct !== undefined ? `${fmtFixed(r.vdPct, 2)} %` : '—',
+        r.iscKa !== undefined ? `${fmtFixed(r.iscKa, 2)} kA` : '—'
+      ];
+      cells.forEach((t, j) => {
+        const c = cols[j];
+        const tx = c.right ? colX[j] + c.w - 4 : colX[j] + 4;
+        lines.push(text(tx, ry + 11.5, t, `font-size="8.5"${c.right ? ' text-anchor="end"' : ''}`));
+      });
+    });
+    y = topY + tableH + 16;
+  }
+
   const notes = [
     'Boxes give the board references: a typical row shows its first and last floors; a long list shortens to first … last.',
     'A riser line that crosses a floor without a dot passes that floor and does not feed it.',
+    crossRefNote(project, L, buildingId, opts.drawingSet),
     ...(L.pages.length > 1 ? ['Flags with the same letter are the same riser on another sheet; the riser table gives the sheet.'] : []),
     ...(L.notOnLevel.length ? [`No level in this building, drawn on the lowest level: ${L.notOnLevel.join(', ')}.`] : []),
     ...(L.unplaced.length ? [`No level, not counted or drawn: ${L.unplaced.slice(0, 12).join(', ')}${L.unplaced.length > 12 ? ` and ${L.unplaced.length - 12} more` : ''}.`] : []),
@@ -378,6 +491,7 @@ function usedOn(L: DbRiserLayout, part: number): Set<string> {
   const rows = page.map((i) => L.rows[i]);
   if (rows.some((r) => r.entries.length)) used.add('board');
   if (rows.some((r) => r.entries.some((e) => e.tapOff))) used.add('tob');
+  if (rows.some((r) => r.entries.some((e) => e.kids.some((k) => k.branchLabel) || (!e.runId && !e.tapOff && e.branchLabel)))) used.add('breaker');
   for (const m of L.mains.filter((x) => page.includes(x.row))) {
     used.add('panel').add('breaker');
     if (m.sourceKva) used.add('tx');
