@@ -335,10 +335,20 @@ function tryParseFilteredQuestion(norm: string, lower: string): Question | null 
 }
 
 function tryParseJobFolder(rawLine: string): SetupCommand | null {
+  if (!/\b(?:job\s+folder|folder\s+template)\b/i.test(rawLine)) return null;
+  if (/^(?:open|show|go\s+to|goto|take\s+me\s+to|jump\s+to)\b/i.test(rawLine)) return null;
+
   const m =
-    /^(?:(?:make|create|set\s*up|generate|new|build)\s+)?(?:the\s+)?job\s+folder\s+(?:from|using|with)\s+(?:the\s+)?(.+)$/i.exec(
+    /^(?:(?:make|create|set\s*up|setup|generate|new|build|use)\s+)?(?:the\s+)?job\s+folder\s+(?:from|using|with|as)\s+(?:the\s+)?(.+)$/i.exec(
       rawLine,
-    ) || /^job\s+folder\s+template\s*:?\s*(.+)$/i.exec(rawLine);
+    ) ||
+    /^(?:(?:make|create|set\s*up|setup|generate|new|build|use)\s+)?(?:the\s+)?(?:job\s+folder(?:\s+template)?|folder\s+template)\s*:\s*(.+)$/i.exec(
+      rawLine,
+    ) ||
+    /^job\s+folder\s+template\s+(.+)$/i.exec(rawLine) ||
+    /^(?:(?:make|create|set\s*up|setup|generate|new|build|use)\s+)?(?:the\s+)?(.+?)\s+(?:job\s+folder(?:\s+template)?|folder\s+template)$/i.exec(
+      rawLine,
+    );
   if (!m) return null;
   let tpl = stripTrailingPunct(normalizeSpaces(m[1]));
   tpl = tpl.replace(/\s+template$/i, '').trim();
@@ -432,6 +442,57 @@ function tryParseProjectDetails(rawLine: string): SetupCommand | null {
   return matchedAny ? cmd : null;
 }
 
+function expandBuildingLevelPart(part: string): string[] | null {
+  const single = parseLevel(part);
+  if (single) return [single];
+
+  // "floors 1 to 3", "levels 1-3", "floor 1 through 3"
+  const numRange = /^(?:floors?|levels?)\s+(\d{1,2})\s*(?:\b(?:to|through)\b|-)\s*(\d{1,2})$/i.exec(
+    part,
+  );
+  if (numRange) {
+    const a = Number(numRange[1]);
+    const b = Number(numRange[2]);
+    if (a >= 1 && a <= 40 && b >= 1 && b <= 40) {
+      const lo = Math.min(a, b);
+      const hi = Math.max(a, b);
+      const out: string[] = [];
+      for (let i = lo; i <= hi; i++) out.push(`${i}F`);
+      return out;
+    }
+  }
+
+  // "1st to 3rd floor", "1F to 3F", "first to third floor", "B3 to B1"
+  const rangeMatch =
+    /^(.+?)\s*(?:\b(?:to|through)\b|-)\s*(.+?)(?:\s+(?:floors?|levels?))?$/i.exec(part);
+  if (rangeMatch) {
+    const fromCode = parseLevel(rangeMatch[1]);
+    const toCode = parseLevel(rangeMatch[2]);
+    if (fromCode && toCode) {
+      const fromF = /^(\d{1,2})F$/.exec(fromCode);
+      const toF = /^(\d{1,2})F$/.exec(toCode);
+      if (fromF && toF) {
+        const lo = Math.min(Number(fromF[1]), Number(toF[1]));
+        const hi = Math.max(Number(fromF[1]), Number(toF[1]));
+        const out: string[] = [];
+        for (let i = lo; i <= hi; i++) out.push(`${i}F`);
+        return out;
+      }
+      const fromB = /^B([1-3])$/.exec(fromCode);
+      const toB = /^B([1-3])$/.exec(toCode);
+      if (fromB && toB) {
+        const lo = Math.min(Number(fromB[1]), Number(toB[1]));
+        const hi = Math.max(Number(fromB[1]), Number(toB[1]));
+        const out: string[] = [];
+        for (let i = hi; i >= lo; i--) out.push(`B${i}`);
+        return out;
+      }
+    }
+  }
+
+  return null;
+}
+
 function tryParseBuilding(rawLine: string): Reading | null {
   const m =
     /^(?:(?:add|create|new|set\s*up)\s+)?((?:building|tower|block|villa|wing|podium)\s+[^,:]+?)\s+(?:with|has|levels?|floors?)\s*:?\s*(.+)$/i.exec(
@@ -455,16 +516,18 @@ function tryParseBuilding(rawLine: string): Reading | null {
 
   const codes: string[] = [];
   for (const part of parts) {
-    const code = parseLevel(part);
-    if (!code) {
+    const expanded = expandBuildingLevelPart(part);
+    if (!expanded) {
       return {
         v: 1,
         type: 'unclear',
         ask: `Unknown level "${part}". Use codes like B1, GF, 1F, RF or words like basement, ground, first, roof.`,
       };
     }
-    if (!codes.includes(code)) {
-      codes.push(code);
+    for (const code of expanded) {
+      if (!codes.includes(code)) {
+        codes.push(code);
+      }
     }
   }
 

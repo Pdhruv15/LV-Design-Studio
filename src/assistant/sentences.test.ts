@@ -652,6 +652,40 @@ const CASES: [string, Reading][] = [
     'something completely unrelated',
     { v: 1, type: 'unclear', ask: MSG_HELP },
   ],
+
+  // --- Setup: Building ranges & job folder phrasings ---
+  [
+    'Building A with basement, ground, 1st to 3rd floor and roof',
+    {
+      v: 1,
+      type: 'setup',
+      command: {
+        kind: 'building',
+        name: 'Building A',
+        levels: ['B1', 'GF', '1F', '2F', '3F', 'RF'],
+      },
+    },
+  ],
+  [
+    'use the villa job folder',
+    { v: 1, type: 'setup', command: { kind: 'jobFolder', template: 'villa' } },
+  ],
+  [
+    'use the contractor folder template',
+    { v: 1, type: 'setup', command: { kind: 'jobFolder', template: 'contractor' } },
+  ],
+  [
+    'job folder: villa',
+    { v: 1, type: 'setup', command: { kind: 'jobFolder', template: 'villa' } },
+  ],
+  [
+    'villa job folder',
+    { v: 1, type: 'setup', command: { kind: 'jobFolder', template: 'villa' } },
+  ],
+  [
+    'set up the job folder as consultant',
+    { v: 1, type: 'setup', command: { kind: 'jobFolder', template: 'consultant' } },
+  ],
 ];
 
 describe('sentences regression table', () => {

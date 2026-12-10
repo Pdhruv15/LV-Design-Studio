@@ -250,6 +250,50 @@ describe('readCommand — rules 7, 8, 9, 10 (setup commands)', () => {
       command: { kind: 'jobFolder', template: 'Villa' },
     });
   });
+
+  it('expands level ranges in building setup and handles basement', () => {
+    for (const s of [
+      'Building A with basement, ground, 1st to 3rd floor and roof',
+      'Building A with basement, ground, 1F to 3F and roof',
+      'Building A with basement, ground, floors 1 to 3 and roof',
+      'Building A with basement, ground, first to third floor and roof',
+    ]) {
+      const r = readCommand(s);
+      assertValidReading(r);
+      expect(r).toEqual({
+        v: 1,
+        type: 'setup',
+        command: {
+          kind: 'building',
+          name: 'Building A',
+          levels: ['B1', 'GF', '1F', '2F', '3F', 'RF'],
+        },
+      });
+    }
+  });
+
+  it('parses natural job folder phrasings without catching unrelated sentences', () => {
+    const cases: [string, string][] = [
+      ['use the villa job folder', 'villa'],
+      ['use the contractor folder template', 'contractor'],
+      ['job folder: villa', 'villa'],
+      ['villa job folder', 'villa'],
+      ['set up the job folder as consultant', 'consultant'],
+    ];
+    for (const [input, template] of cases) {
+      const r = readCommand(input);
+      assertValidReading(r);
+      expect(r).toEqual({
+        v: 1,
+        type: 'setup',
+        command: { kind: 'jobFolder', template },
+      });
+    }
+
+    const unrelated = readCommand('use the villa template');
+    assertValidReading(unrelated);
+    expect(unrelated.type).toBe('unclear');
+  });
 });
 
 describe('readCommand — rules 11, 12, 13 (goto, questions, fallback)', () => {
