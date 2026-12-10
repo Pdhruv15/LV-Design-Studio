@@ -37,7 +37,7 @@ export interface Impedance {
   x: number;
 }
 
-const addZ = (a: Impedance, b: Impedance): Impedance => ({ r: a.r + b.r, x: a.x + b.x });
+export const addZ = (a: Impedance, b: Impedance): Impedance => ({ r: a.r + b.r, x: a.x + b.x });
 export const zMagnitude = (z: Impedance): number => Math.hypot(z.r, z.x);
 
 /** AC resistance at operating temperature, approximated with a flat 1.2x

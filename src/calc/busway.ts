@@ -41,19 +41,24 @@ export function buswayTapOf(project: Project, boardId: string): BuswayTap | unde
   return memoized(project, `busTap:${boardId}`, () => tapOf(project, riser, boardId));
 }
 
+/** Phase impedance of a busway run for the maximum fault (R at 20 °C, Ω). */
+export function buswayZMax(type: BusbarType, lengthM: number): { r: number; x: number } {
+  const km = lengthM / 1000; // mΩ/m × m ÷ 1000 = Ω; per km: mΩ/m = Ω/km
+  return { r: (type.rMohmPerM * km) / BUSWAY_R_DATA_TO_20C, x: type.xMohmPerM * km };
+}
+
 function tapOf(project: Project, riser: BusRiser, boardId: string): BuswayTap | undefined {
   const s = memoized(project, `riserSize:${riser.id}`, () => sizeRiser(project, riser));
   const type = s.type;
   const fr = s.floors.find((x) => x.floor.boardId === boardId);
   if (!type || !fr) return undefined;
   const lengthM = riser.feedM + fr.heightM;
-  const km = lengthM / 1000; // mΩ/m × m ÷ 1000 = Ω; per km: mΩ/m = Ω/km
-  const rData = type.rMohmPerM * km, x = type.xMohmPerM * km;
-  const r20 = rData / BUSWAY_R_DATA_TO_20C;
+  const km = lengthM / 1000;
+  const zMax = buswayZMax(type, lengthM);
   return {
     riser, type, floor: fr.floor.name, lengthM, vdPct: fr.vdPct,
-    zMax: { r: r20, x },
-    zMin: { r: r20 * K_THETA_MIN, x },
-    loop: { r: (r20 + buswayPeMohmPerM(type) * km) * BUSWAY_R_OPERATING_FACTOR, x }
+    zMax,
+    zMin: { r: zMax.r * K_THETA_MIN, x: zMax.x },
+    loop: { r: (zMax.r + buswayPeMohmPerM(type) * km) * BUSWAY_R_OPERATING_FACTOR, x: zMax.x }
   };
 }

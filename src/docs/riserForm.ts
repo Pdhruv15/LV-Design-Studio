@@ -1,5 +1,5 @@
 import type { Feeder, MeterType, Project } from '../types';
-import { sizeRiser } from '../calc/busbar';
+import { riserIncomerBreakerType, sizeRiser } from '../calc/busbar';
 import { STANDARD_ICU_KA } from '../calc/sizing';
 import { subtree } from '../calc/pfc';
 import { cpcOf } from '../calc/earthing';
@@ -81,10 +81,11 @@ export function buildRiserForm(project: Project, riserId: string): RiserForm | n
   const diverse = res.diversity < 1 - 1e-9;
   const md = diverse ? sumMd * res.diversity : sumMd;
   const fault = res.faultKa !== undefined ? STANDARD_ICU_KA.find((k) => k >= res.faultKa! - 1e-6) : undefined;
+  const incType = riserIncomerBreakerType(project, r);
   return {
     ref: r.name, fedFrom: r.sourceBoardId ?? '',
     incomer: {
-      name: 'INCOMER', sptp: 'TP', acb: res.feederBreakerA, faultKa: fault, phases, tcl, meters: Z(),
+      name: 'INCOMER', sptp: 'TP', acb: incType === 'ACB' ? res.feederBreakerA : undefined, mccb: incType !== 'ACB' ? res.feederBreakerA : undefined, faultKa: fault, phases, tcl, meters: Z(),
       busway: res.type ? `${res.type.ratingA}A TPN+E DISTRIBUTED BUS RISER` : 'BUS RISER'
     },
     rows, totals: { phases, tcl, md, meters }, df: tcl > 0 ? md / tcl : project.info?.mdDemandFactor ?? 0.8,

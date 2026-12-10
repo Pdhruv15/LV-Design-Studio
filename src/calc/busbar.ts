@@ -196,6 +196,15 @@ export function riserDiversityOf(project: Project, r: BusRiser, tapOffs: number)
 /** The voltage of a riser, V: its source board's, else the project's. */
 export const riserVoltageV = (project: Project, r: BusRiser): number => (r.sourceBoardId ? boardVoltageV(project, r.sourceBoardId) : project.voltageV);
 
+/** Device of a busbar riser's feeding breaker: the feeding feeder's typed device (ACB or MCCB) when one exists, else 'ACB'
+ * (as on the busbar riser form). The breaker type is the trip curve, not the device, so it is not used here. */
+export function riserIncomerBreakerType(project: Project, r: BusRiser): 'ACB' | 'MCCB' {
+  const f = r.sourceBoardId
+    ? project.feeders.find((x) => x.boardId === r.sourceBoardId && (x.id === r.id || x.feedsBoardId === r.id) && (x.device === 'ACB' || x.device === 'MCCB'))
+    : undefined;
+  return f?.device === 'MCCB' ? 'MCCB' : 'ACB';
+}
+
 export function sizeRiser(project: Project, r: BusRiser, data: BusbarData = project.busbarData ?? TYPICAL_BUSBAR_DATA): RiserResult {
   const ambientC = r.ambientC ?? project.ambientC;
   // Each floor's load: the board's maximum demand on its MD form (TCL × DF), or the kW entered.

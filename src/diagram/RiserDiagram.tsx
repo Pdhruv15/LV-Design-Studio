@@ -1,8 +1,23 @@
 import { useMemo } from 'react';
 import type { Project } from '../types';
-import { riserLayout, U, ROW_H, type RiserLayout } from './riserLayout';
+import { riserLayout, truncateScheduleText, U, ROW_H, type RiserLayout, type RiserScheduleRow } from './riserLayout';
 import { PANEL_SYMBOL_IDS, Sym, SYM_SCALE, SYMBOLS } from './symbolLibrary';
 import { legendLineY, legendPxFor, legendRows } from './legendLayout';
+import { fmtFixed } from '../util/format';
+
+const SCHEDULE_HEADERS = ['FLOOR', 'BOARD', 'TCL kW', 'DF', 'MD kW', 'TAP-OFF A', 'MCCB A', 'Isc kA', 'Vd %'] as const;
+
+const scheduleCells = (r: RiserScheduleRow): string[] => [
+  r.floor,
+  truncateScheduleText(r.board, 48),
+  fmtFixed(r.tclKw, 1),
+  fmtFixed(r.df, 2),
+  fmtFixed(r.mdKw, 1),
+  fmtFixed(r.tapOffA, 0),
+  fmtFixed(r.mccbA, 0),
+  fmtFixed(r.iscKa, 2),
+  fmtFixed(r.vdPct, 2)
+];
 
 /** IEC 60617 symbols for the riser diagram, all from one unit U so they
  * scale together (none bigger or smaller than the others). */
@@ -99,8 +114,49 @@ export default function RiserDiagram({ project, buildingId, layout: given }: { p
             <Sym id={n.panel} x={n.x} y={n.y} s={SYM_SCALE.legend} existing={!!n.board.existing} />
             <text x={n.x + 1.0 * U} y={n.y - 2} className="b">{n.title}{n.count ? ` ×${n.count}` : ''}</text>
             <text x={n.x + 1.0 * U} y={n.y + 0.6 * U} className="m">{n.sub}</text>
+            {n.sub2 && <text x={n.x + 1.0 * U} y={n.y + 1.2 * U} className="m">{n.sub2}</text>}
           </g>
         ))}
+        {L.schedules.map((s) => s.loadBox.length > 0 && (
+          <g key={`lb-${s.riserId}`}>
+            <rect x={s.loadBoxGeom.x} y={s.loadBoxGeom.y} width={s.loadBoxGeom.w} height={s.loadBoxGeom.h} className="sym" />
+            {s.loadBox.map((line, j) => (
+              <text key={j} x={s.loadBoxGeom.x + 0.4 * U} y={s.loadBoxGeom.y + 0.85 * U + j * s.loadBoxGeom.lineH} className="m">{line}</text>
+            ))}
+          </g>
+        ))}
+        {L.schedules.map((s) => {
+          const tableH = (1 + s.rows.length) * s.rowH;
+          const tableBottom = s.headerY + tableH;
+          return (
+            <g key={`sch-${s.riserId}`}>
+              <text x={s.x} y={s.y + 0.7 * U} className="b">{s.title}</text>
+              <rect x={s.x} y={s.headerY} width={s.width} height={tableH} className="ln" />
+              <line x1={s.x} y1={s.headerY + s.rowH} x2={s.x + s.width} y2={s.headerY + s.rowH} className="ln" />
+              {s.colX.slice(1).map((cx, c) => (
+                <line key={c} x1={cx} y1={s.headerY} x2={cx} y2={tableBottom} className="ln" />
+              ))}
+              {SCHEDULE_HEADERS.map((h, c) => (
+                <text key={h} x={c >= 2 ? s.colX[c] + s.colW[c] - 0.3 * U : s.colX[c] + 0.3 * U} y={s.headerY + 0.75 * U} textAnchor={c >= 2 ? 'end' : undefined} className="b">{h}</text>
+              ))}
+              {s.rows.map((r, i) => {
+                const ry = s.headerY + (i + 1) * s.rowH;
+                const cells = scheduleCells(r);
+                return (
+                  <g key={i}>
+                    {i < s.rows.length - 1 && <line x1={s.x} y1={ry + s.rowH} x2={s.x + s.width} y2={ry + s.rowH} className="ln" />}
+                    {cells.map((txt, c) => (
+                      <text key={c} x={c >= 2 ? s.colX[c] + s.colW[c] - 0.3 * U : s.colX[c] + 0.3 * U} y={ry + 0.75 * U} textAnchor={c >= 2 ? 'end' : undefined} className="m">{txt}</text>
+                    ))}
+                  </g>
+                );
+              })}
+              {s.notes.map((note, j) => (
+                <text key={j} x={s.x} y={s.notesY + j * 0.75 * U} className="m">{note}</text>
+              ))}
+            </g>
+          );
+        })}
       </svg>
     </div>
   );
