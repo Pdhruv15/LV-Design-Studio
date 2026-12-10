@@ -1,9 +1,9 @@
 import { boardVoltageV, breakerSideRatio, feederVoltageV } from './boardVoltage';
 import { boardDiversity, boardOf, feedersOn, memoized, networkOf, withNetwork } from './network';
 import { recordedPQ } from '../model/existing';
-import { ambientCorrectionFactor, cables, getCable, methodOf } from './cableTable';
+import { ambientCorrectionFactor, cables, getCable, methodOf, resolveCable } from './cableTable';
 import { busductPerKm, busductZ } from './busduct';
-import { alphaOf, COPPER_ALPHA, feederFamily, type CableFamily } from './cableFamily';
+import { alphaOf, COPPER_ALPHA, feederFamily, isDefaultFamily, type CableFamily } from './cableFamily';
 import { isMotor, runningKva, starterOf } from './motor';
 import { trayGrouping } from './cableTray';
 import { feederRatingBasis, type RatingBasis } from './installation';
@@ -58,6 +58,12 @@ export const resistanceFactor = (tempC?: number, alpha = COPPER_ALPHA) => (tempC
 export const cableLengthM = (lengthM: number): number => (Number.isFinite(lengthM) && lengthM >= 0 ? lengthM : NaN);
 /** The cable length is missing or invalid (negative, blank or infinite). */
 export const lengthMissing = (f: Pick<Feeder, 'lengthM'>): boolean => Number.isNaN(cableLengthM(f.lengthM));
+/** Finite negative load / demand factor / kvar counts as 0; non-finite stays NaN (bad input). */
+export const validLoadKw = (kw: number): number => (Number.isFinite(kw) ? Math.max(0, kw) : NaN);
+/** Power factor usable in a calculation: (0, 1], else NaN (bad input). */
+export const validPowerFactor = (pf: number): number => (Number.isFinite(pf) && pf > 0 && pf <= 1 ? pf : NaN);
+/** System / board voltage usable in a calculation (V): finite > 0, else NaN (bad input). */
+export const validVoltageV = (v: number): number => (Number.isFinite(v) && v > 0 ? v : NaN);
 
 /** Number of cable runs in parallel (at least 1). */
 export const runsOf = (f: Pick<Feeder, 'parallel'>) => Math.max(1, Math.round(f.parallel ?? 1));
@@ -97,13 +103,14 @@ export function boardDemandKw(project: Project, boardId: string, path = new Set<
  * formula when the board's phases are balanced. */
 export function designCurrentA(feeder: Feeder, project: Project): number {
   if (feeder.feedsBoardId) return incomerBasis(feeder, project).current.a;
-  const v = boardVoltageV(project, feeder.boardId), u0 = v / SQRT3;
+  const v = validVoltageV(boardVoltageV(project, feeder.boardId)), u0 = v / SQRT3;
   // Capacitor bank: I = Q ÷ (√3 · U), from its kvar rating.
-  if (feeder.kvar) return (feeder.kvar * 1000) / (SQRT3 * v);
-  const demandKw = feeder.loadKw * feeder.demandFactor;
+  if (feeder.kvar) return (validLoadKw(feeder.kvar) * 1000) / (SQRT3 * v);
+  const demandKw = validLoadKw(feeder.loadKw) * validLoadKw(feeder.demandFactor);
+  const pf = validPowerFactor(feeder.powerFactor);
   return feeder.cores >= 3
-    ? (demandKw * 1000) / (SQRT3 * v * feeder.powerFactor)
-    : (demandKw * 1000) / (u0 * feeder.powerFactor);
+    ? (demandKw * 1000) / (SQRT3 * v * pf)
+    : (demandKw * 1000) / (u0 * pf);
 }
 
 /** One phase's current and power factor (sin φ signed: negative when the phase is capacitive). */
@@ -115,7 +122,7 @@ export interface PhaseBasis { phase: 'R' | 'Y' | 'B'; a: number; pf: number; sin
  * L × (R·P + X·Q) ÷ (U0 · runs), chosen on its own (it can differ from the current phase).
  * This is a phase-conductor approximation, not a neutral-displacement / unbalanced load flow. */
 export function incomerBasis(feeder: Feeder, project: Project, csaMm2 = feeder.cableCsaMm2, runs = runsOf(feeder)): { phases: PhasePQ; current: PhaseBasis; vd: PhaseBasis & { pct: number }; totalP: number; totalQ: number } {
-  const u0 = feederVoltageV(project, feeder) / SQRT3;
+  const u0 = validVoltageV(feederVoltageV(project, feeder)) / SQRT3;
   const phases = boardPhasePQ(project, feeder.feedsBoardId!);
   // The drop is worked at full load with generation off (PV at night, battery idle): a generation circuit is not a load, and its
   // export only lowers the drop. The current keeps generation counted, as cable sizing always has.
@@ -132,7 +139,7 @@ export function incomerBasis(feeder: Feeder, project: Project, csaMm2 = feeder.c
   const family = feederFamily(project, feeder);
   const bd = busductPerKm(feeder, 'op'), runsU = bd ? 1 : runs; // a busduct has no parallel runs
   const r = bd?.r ?? rOperatingOhmPerKm(csaMm2, project.vdTempC, family), x = bd?.x ?? getCable(csaMm2, family).xOhmPerKm;
-  const km = (bd ? feeder.lengthM : cableLengthM(feeder.lengthM)) / 1000; // a busduct has no blank-length guard of the cable
+  const km = cableLengthM(feeder.lengthM) / 1000;
   let vd: PhaseBasis & { pct: number };
   if (feeder.cores >= 3) {
     // Each phase conductor: ΔV = L × (R·Ip + X·Iq) ÷ runs, against U0 (equals √3·I·Z ÷ U when balanced).
@@ -146,10 +153,13 @@ export function incomerBasis(feeder: Feeder, project: Project, csaMm2 = feeder.c
   return { phases, current, vd, totalP, totalQ };
 }
 
-/** The voltage-drop evaluator for cable selection: an incomer's downstream P / Q basis; undefined for
- * other feeders (their Ib and cos φ are used, as before). */
-export const vdEvaluator = (feeder: Feeder, project: Project): ((csaMm2: number, runs: number) => number) | undefined =>
-  feeder.feedsBoardId ? (csa, runs) => feederVdPctAt(feeder, project, csa, runs) : undefined;
+/** The voltage-drop evaluator for cable selection: an incomer's downstream P / Q basis, a non-default
+ * cable family (e.g. aluminium, single-core, PVC) or a busduct; undefined for default copper non-incomer cables. */
+export const vdEvaluator = (feeder: Feeder, project: Project): ((csaMm2: number, runs: number) => number) | undefined => {
+  const family = feederFamily(project, feeder);
+  if (!feeder.feedsBoardId && isDefaultFamily(family) && !feeder.busduct) return undefined;
+  return (csa, runs) => (!feeder.busduct && !resolveCable(csa, family) ? NaN : feederVdPctAt(feeder, project, csa, runs));
+};
 
 /** Voltage drop (%) of a feeder at a given cable size and runs, on the same basis as voltageDropPct —
  * used for the actual cable and for every candidate size (Fix / Optimise, suggestions). */
@@ -186,13 +196,16 @@ export const trayFactorOf = (project: Project, feeder: Feeder) => trayGrouping(p
  * √3·I·Z against the line-to-line voltage; single-phase circuits use the
  * phase + neutral loop (2·I·Z) against the phase-to-neutral voltage. */
 function vdPctFor(ib: number, csaMm2: number, lengthM: number, cores: 2 | 3 | 4, cosPhi: number, voltageV: number, runs = 1, tempC?: number, family?: CableFamily, busduct?: { r: number; x: number }): number {
+  const cur = Number.isFinite(ib) && ib >= 0 ? ib : NaN;
+  const pf = validPowerFactor(cosPhi);
+  const v = validVoltageV(voltageV);
   const rOhmPerKm = (busduct?.r ?? rOperatingOhmPerKm(csaMm2, tempC, family)) / runs;
   const xOhmPerKm = (busduct?.x ?? getCable(csaMm2, family).xOhmPerKm) / runs;
-  const sinPhi = Math.sqrt(Math.max(0, 1 - cosPhi * cosPhi));
+  const sinPhi = Math.sqrt(Math.max(0, 1 - pf * pf));
   const threePhase = cores >= 3;
   const multiplier = threePhase ? SQRT3 : 2;
-  const baseV = threePhase ? voltageV : voltageV / SQRT3;
-  const vdVolts = (multiplier * ib * cableLengthM(lengthM) * (rOhmPerKm * cosPhi + xOhmPerKm * sinPhi)) / 1000;
+  const baseV = threePhase ? v : v / SQRT3;
+  const vdVolts = (multiplier * cur * cableLengthM(lengthM) * (rOhmPerKm * pf + xOhmPerKm * sinPhi)) / 1000;
   return (vdVolts / baseV) * 100;
 }
 
@@ -328,6 +341,9 @@ export function selectCableRuns(
   /** Extra rule a size must also meet (an authority's cable / breaker limits, src/calc/authorityLimits.ts). */
   allowAt?: (csaMm2: number, runs: number) => boolean
 ): { csaMm2: number; runs: number } | null {
+  // Bad input gives no size. cos φ and U only feed the default drop; an own evaluator (vdAt) brings its basis.
+  if (!(Number.isFinite(ib) && ib >= 0)) return null;
+  if (!vdAt && !(Number.isFinite(cosPhi) && cosPhi > 0 && cosPhi <= 1 && Number.isFinite(systemVoltageV) && systemVoltageV > 0)) return null;
   const requiredIz = Math.max(ib, breakerRatingA);
   for (let runs = 1; runs <= maxRuns; runs++) {
     for (const c of cables()) {
