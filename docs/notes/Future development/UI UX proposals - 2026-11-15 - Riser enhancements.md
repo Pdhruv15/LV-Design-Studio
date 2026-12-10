@@ -12,7 +12,7 @@ Status, 2026-11-15:
   - 8: group only when kind, breaker and cable match, with the floor range and count ("L01–L04, L06–L10 (9×)").
   - 3: B4 is built last, after a mockup.
   - 7: order 1 earth riser checks (A4, B3) → 2 busbar riser sheet (C1, D3, D4, F3, B2) → 3 Boards by level (C2, D1, E1, E2) → 4 earth riser sheet + BOQ (C3, C4) → 5 B4.
-- **Step 1 (A4, B3) built in v2.464** (`src/calc/earthRiserCheck.ts`).
+- **Step 1 (A4, B3) built in v2.465** (`src/calc/earthRiserCheck.ts`).
 
 Mockup: `docs/mockups/riser-enhancements-mockup.html` (image: `riser-enhancements-mockup.png`). Its figures come from the app's G+10 mock-up (Busbar riser page → G+10 mock-up: MDB-1 on a 1500 kVA transformer, 415 V, 45 °C, eleven SMDBs, a 630 A copper busway). They were worked out with the app's own functions. Rows marked "example" are added only to show a check.
 

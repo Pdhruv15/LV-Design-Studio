@@ -23,21 +23,20 @@ beforeEach(() => { root = createRoot(document.body.appendChild(document.createEl
 afterEach(() => { act(() => root.unmount()); document.body.innerHTML = ''; });
 
 const button = (text: string) => [...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === text);
-const open = (project: Project) => {
-  act(() => root.render(<SheetList project={project} active={null} selectedBoardId={null} onActive={onActive} onChange={onChange} onStatus={onStatus} />));
+const open = (project: Project, scope: 'schematic' | 'plans' = 'plans') => {
+  act(() => root.render(<SheetList project={project} active={null} selectedBoardId={null} scope={scope} onActive={onActive} onChange={onChange} onStatus={onStatus} />));
   act(() => button('+ New sheet')!.click());
 };
 
 describe('+ New sheet → headings', () => {
-  it('groups the entries as SLD, Riser, Earthing and Plans, Split with the SLDs', () => {
-    open(villa);
+  it('groups the SLD entries as SLD, Riser and Earthing, Split with the SLDs', () => {
+    open(villa, 'schematic');
     const items = [...document.querySelectorAll('.st-menu-down > *')].map((e) => (e.classList.contains('st-menu-h') ? `# ${e.textContent}` : e.textContent?.trim() ?? ''));
     const heads = items.filter((t) => t.startsWith('# '));
-    expect(heads).toEqual(['# SLD', ...(villa.building?.buildings?.length ? ['# Riser'] : []), '# Earthing', '# Plans']);
+    expect(heads).toEqual(['# SLD', ...(villa.building?.buildings?.length ? ['# Riser'] : []), '# Earthing']);
     const at = (t: string) => items.findIndex((x) => x.startsWith(t));
     expect(at('Split all panels')).toBeGreaterThan(at('# SLD'));
     expect(at('Split all panels')).toBeLessThan(at('# Earthing'));
-    expect(at('Lighting layouts')).toBeGreaterThan(at('# Plans'));
   });
 });
 
@@ -69,7 +68,7 @@ describe('SheetList scope', () => {
   const sh = (id: string, number: string, title: string, kind: 'system' | 'earthing' | 'plan', extra = {}) => ({ id, number, title, kind, boards: [] as string[], size: 'auto' as const, ...extra });
   const mixed: Project = { ...villa, drawingSet: { prefix: 'E-SLD-', register: true, sheets: [sh('s1', 'E-SLD-001', 'SLD — MDB-1', 'system'), sh('e1', 'E-ERT-001', 'Earthing schematic', 'earthing'), sh('p1', 'E-LTG-001', 'Lighting layout — GF', 'plan', { plan: 'lighting' })] } };
   const noPlans: Project = { ...mixed, drawingSet: { ...mixed.drawingSet!, sheets: mixed.drawingSet!.sheets.slice(0, 2) } };
-  const render = (project: Project, scope: 'schematic' | 'all', onOpenCad = vi.fn()) => {
+  const render = (project: Project, scope: 'schematic' | 'plans', onOpenCad = vi.fn()) => {
     act(() => root.render(<SheetList project={project} active={null} selectedBoardId={null} scope={scope} onOpenCad={onOpenCad} onActive={onActive} onChange={onChange} onStatus={onStatus} />));
     return onOpenCad;
   };
@@ -93,16 +92,29 @@ describe('SheetList scope', () => {
     expect(text()).not.toContain('plan sheet');
   });
 
-  it('the + New sheet menu has no Plans in schematic scope, and all four headings in all scope', () => {
+  it('the + New sheet menu has no Plans in schematic scope, and only Plans in plans scope', () => {
     render(mixed, 'schematic');
     act(() => button('+ New sheet')!.click());
     const heads = () => [...document.querySelectorAll('.st-menu-h')].map((e) => e.textContent);
     expect(heads()).not.toContain('Plans');
     expect(document.body.textContent).not.toContain('Lighting layouts');
-    render(mixed, 'all');
-    expect(text()).toContain('3 in the set');
-    expect(heads()).toContain('Plans');
+    render(mixed, 'plans');
+    expect(heads()).toEqual(['Plans']);
+    expect(document.body.textContent).not.toContain('Riser diagram');
+    expect(document.body.textContent).toContain('Lighting layouts — all levels');
+  });
+
+  it('plans scope lists the plan sheets only, counts them, and links the SLD sheets to SLD → Sheets', () => {
+    const onOpenSld = vi.fn();
+    act(() => root.render(<SheetList project={mixed} active={null} selectedBoardId={null} scope="plans" onOpenSld={onOpenSld} onActive={onActive} onChange={onChange} onStatus={onStatus} />));
+    expect(text()).toContain('1 plan sheets');
     expect(text()).toContain('E-LTG-001');
-    expect(text()).not.toContain('plan sheet —');
+    expect(text()).not.toContain('E-SLD-001');
+    expect(text()).not.toContain('E-ERT-001');
+    expect(text()).toContain('2 SLD sheets —');
+    act(() => button('open in SLD → Sheets')!.click());
+    expect(onOpenSld).toHaveBeenCalledTimes(1);
+    act(() => root.render(<SheetList project={{ ...mixed, drawingSet: { ...mixed.drawingSet!, sheets: [mixed.drawingSet!.sheets[2]] } }} active={null} selectedBoardId={null} scope="plans" onActive={onActive} onChange={onChange} onStatus={onStatus} />));
+    expect(text()).not.toContain('SLD sheet');
   });
 });

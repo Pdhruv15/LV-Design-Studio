@@ -15,7 +15,7 @@ import type { SheetUi } from '../sld/sheetUi';
  * the open sheet (page, markup, publish) with its settings on the right, or with none open the drawing register
  * (layout, title block and numbering, issues, export). Sheets are made from the design, so a design change shows on
  * them; nothing here changes the design except which panels go on which sheet. */
-export default function CadSheets({ project, calcProject, results, annotations, run, sheetId, tab, ui, onActive, onChange, onStatus, onOpen, scope = 'all', onOpenCad }: {
+export default function CadSheets({ project, calcProject, results, annotations, run, sheetId, tab, ui, onActive, onChange, onStatus, onOpen, scope = 'plans', onOpenCad, onOpenSld }: {
   project: Project;
   calcProject: Project;
   results: FeederResult[];
@@ -31,10 +31,12 @@ export default function CadSheets({ project, calcProject, results, annotations, 
   onChange: (p: Project) => void;
   onStatus: (m: string) => void;
   onOpen: (v: MainView) => void;
-  /** 'schematic' on the SLD tab: SLD, riser and earthing sheets only; 'all' on Design CAD. */
-  scope?: 'schematic' | 'all';
+  /** 'schematic' on the SLD tab: SLD, riser and earthing sheets only; 'plans' on Design CAD: plan sheets only. */
+  scope?: 'schematic' | 'plans';
   /** Switches the ribbon to Design CAD (plan sheets live there). */
   onOpenCad?: () => void;
+  /** Switches the ribbon to the SLD tab (SLD, riser and earthing sheets live there). */
+  onOpenSld?: () => void;
 }) {
   const [host, setHost] = useState<HTMLElement | null>(null);
   // A panel picked on the design beside the sheet: "Panel and its branch" starts from it.
@@ -53,7 +55,7 @@ export default function CadSheets({ project, calcProject, results, annotations, 
   );
   return (
     <div className="cad-sheets">
-      <SheetList project={project} run={run} active={open ? sheetId : null} selectedBoardId={panel} onActive={onActive} onChange={onChange} onStatus={onStatus} scope={scope} onOpenCad={onOpenCad} />
+      <SheetList project={project} run={run} active={open ? sheetId : null} selectedBoardId={panel} onActive={onActive} onChange={onChange} onStatus={onStatus} scope={scope} onOpenCad={onOpenCad} onOpenSld={onOpenSld} />
       {open ? (
         <>
           <div className="cs-main">
