@@ -141,6 +141,8 @@ export interface RiserSection {
   currentA: number;
   vdPct: number; // this section only: 100 × 1000 × L × (R·P + X·Q) ÷ U²
   floor?: string;
+  /** The board tapped at the top of this section (a board-linked floor). */
+  boardId?: string;
 }
 
 export interface RiserResult {
@@ -192,7 +194,7 @@ export function riserDiversityOf(project: Project, r: BusRiser, tapOffs: number)
 }
 
 /** The voltage of a riser, V: its source board's, else the project's. */
-const riserVoltageV = (project: Project, r: BusRiser): number => (r.sourceBoardId ? boardVoltageV(project, r.sourceBoardId) : project.voltageV);
+export const riserVoltageV = (project: Project, r: BusRiser): number => (r.sourceBoardId ? boardVoltageV(project, r.sourceBoardId) : project.voltageV);
 
 export function sizeRiser(project: Project, r: BusRiser, data: BusbarData = project.busbarData ?? TYPICAL_BUSBAR_DATA): RiserResult {
   const ambientC = r.ambientC ?? project.ambientC;
@@ -250,15 +252,15 @@ export function sizeRiser(project: Project, r: BusRiser, data: BusbarData = proj
   const heightsFrom: 'levels' | 'one' = fromLevels ? 'levels' : 'one';
   const heights = levels.map((l) => l.h);
   const sections: RiserSection[] = [];
-  const section = (label: string, kind: RiserSection['kind'], lengthM: number, from: number, floor?: string) => {
+  const section = (label: string, kind: RiserSection['kind'], lengthM: number, from: number, floor?: string, boardId?: string) => {
     const pp = levels.slice(from).reduce((a, y) => a + y.x.kw, 0) * diversity;
     const qq = levels.slice(from).reduce((a, y) => a + y.x.kvar, 0) * diversity;
-    sections.push({ label, kind, lengthM, p: pp, q: qq, currentA: I(Math.hypot(pp, qq)), vdPct: drop(lengthM, pp, qq), floor });
+    sections.push({ label, kind, lengthM, p: pp, q: qq, currentA: I(Math.hypot(pp, qq)), vdPct: drop(lengthM, pp, qq), floor, ...(boardId ? { boardId } : {}) });
   };
   section(`Feed: ${r.sourceBoardId ?? 'board'} → riser foot`, 'concentrated', r.feedM, 0);
   let prevH = 0, prevName = 'riser foot';
   levels.forEach((l, i) => {
-    section(`${prevName} → ${l.name}`, i === 0 ? 'concentrated' : 'distributed', heights[i] - prevH, i, l.name);
+    section(`${prevName} → ${l.name}`, i === 0 ? 'concentrated' : 'distributed', heights[i] - prevH, i, l.name, l.x.f.boardId);
     prevH = heights[i]; prevName = l.name;
   });
   let vdAcc = 0;

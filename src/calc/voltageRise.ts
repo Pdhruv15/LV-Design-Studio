@@ -2,7 +2,9 @@ import { getCable } from './cableTable';
 import { feederVoltageV, boardVoltageV } from './boardVoltage';
 import { feederFamily } from './cableFamily';
 import { busductPerKm } from './busduct';
-import { cableLengthM, rOperatingOhmPerKm, runsOf, upstreamVoltageDropPct } from './electrical';
+import { BUSWAY_R_OPERATING_FACTOR, riserVoltageV, sizeRiser, type BusRiser } from './busbar';
+import { buswayTapOf } from './busway';
+import { cableLengthM, inlineTxUrUx, rOperatingOhmPerKm, runsOf, upstreamVoltageDropPct } from './electrical';
 import { subtree } from './pfc';
 import { boardsInSupplyOrder } from './summary';
 import { worstFinalCircuits } from './voltageDrop';
@@ -93,13 +95,46 @@ const feedCable = (p: Project, boardId: string): Feeder | undefined => {
 
 const finite = (v: number) => Number.isFinite(v);
 
+type Flow = { p: number; q: number };
+
+/** The drop (%) the export takes off a busbar riser from its source board up to a board's tap-off: section by section,
+ * (R·P + X·Q) ÷ U² as the riser's own drop, each section carrying the export of every board tapped at or above it (no
+ * diversity: generation at full output). 0 when the riser has no busway type or the board is not on it. */
+function riserExportPct(project: Project, riser: BusRiser, boardId: string, exportBelow: (id: string) => Flow): number {
+  const s = sizeRiser(project, riser);
+  if (!s.type) return 0;
+  const secs = s.sections;
+  const last = new Map<string, number>(); // a board's tap-off: its last section
+  secs.forEach((x, i) => { if (i > 0 && x.boardId) last.set(x.boardId, i); });
+  const top = last.get(boardId);
+  if (top === undefined) return 0;
+  const at = secs.map((x, i): Flow => (x.boardId && last.get(x.boardId) === i ? exportBelow(x.boardId) : { p: 0, q: 0 }));
+  const r = (s.type.rMohmPerM * BUSWAY_R_OPERATING_FACTOR) / 1000, xx = s.type.xMohmPerM / 1000, u = riserVoltageV(project, riser);
+  let pct = 0;
+  for (let i = 0; i <= top; i++) {
+    let p = 0, q = 0;
+    for (let k = Math.max(i, 1); k < secs.length; k++) { p += at[k].p; q += at[k].q; } // the feed carries every tap-off
+    pct += (100 * 1000 * secs[i].lengthM * (r * p + xx * q)) / (u * u);
+  }
+  return pct;
+}
+
+/** The drop (%) the export takes off an in-line transformer's regulation: (P·uR + Q·uX) ÷ Sn. */
+function inlineTxExportPct(cable: Feeder, flow: Flow): number {
+  const t = cable.inlineTx;
+  if (!t?.sourceKva || !t.sourceImpedancePct) return 0;
+  const { uR, uX } = inlineTxUrUx(t);
+  return (flow.p * uR + flow.q * uX) / t.sourceKva;
+}
+
 /** The two cases of the Voltage drop tab when a PV, battery or wind circuit is drawn; undefined when none is.
  *
  * Drop: full load (demand factors), every generation circuit off: the figures of the voltage drop calculation, signed negative.
  * Rise: light load (`vdRiseLightLoadPct`, 10 % by default), every generation circuit at its full output. The signed drop to each
  * busbar is the drop of the light load (the same calculation) less, for each cable on the way, (R·P + X·Q) ÷ U² of what the
  * generation below it exports; the rise is its negative. A generation circuit's own cable counts too: its terminals are the
- * worst point of that circuit. A busway or an in-line transformer on the path is not corrected for the export. */
+ * worst point of that circuit. A busbar riser on the path (from its source board to the tap-off, each section carrying the
+ * export of every board tapped at or above it) and an in-line transformer ((P·uR + Q·uX) ÷ Sn) are corrected the same way. */
 export function vdCases(project: Project): VdCases | undefined {
   const gens = project.feeders.filter((f) => f.generation);
   if (!gens.length) return undefined;
@@ -132,7 +167,12 @@ export function vdCases(project: Project): VdCases | undefined {
       seen.add(a);
       const cable = feedCable(project, a);
       const flow = belowOf(a);
-      if (cable && (flow.p || flow.q)) { const c = cablePct(project, cable, flow.p, flow.q); if (finite(c)) pct += c; }
+      if (cable && (flow.p || flow.q)) {
+        const c = cablePct(project, cable, flow.p, flow.q); if (finite(c)) pct += c;
+        pct += inlineTxExportPct(cable, flow);
+      }
+      const tap = buswayTapOf(project, a);
+      if (tap) { const c = riserExportPct(project, tap.riser, a, belowOf); if (finite(c)) pct += c; }
     }
     risePct[b.id] = pct;
   }
