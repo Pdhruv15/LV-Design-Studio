@@ -54,7 +54,7 @@ export interface SpecSnapLine { id: string; kind: SpecKind; text: string; level?
 export interface SpecSnapSection { id: string; title: string; appendix?: boolean; lines: SpecSnapLine[] }
 /** An issued revision of the specification — its own, apart from the project's: the wording of the included
  * sections as issued. */
-export interface SpecRevision { id: string; date: string; description: string; by?: string; title: string; sections: SpecSnapSection[] } // date: yyyy-mm-dd
+export interface SpecRevision { id: string; date: string; description: string; by?: string; title: string; sections: SpecSnapSection[]; values?: Record<string, string> } // date: yyyy-mm-dd
 /** How the changes of a revision show in the document. `against`: the revision the wording is compared with (none:
  * the one before the current revision). */
 export interface SpecMarks { highlight?: boolean; cloud?: boolean; triangle?: boolean; deleted?: boolean; list?: boolean; against?: string }
