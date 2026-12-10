@@ -46,6 +46,7 @@ export const STRATEGY_LABEL: Record<PfcStrategy, string> = {
 };
 
 const SQRT3 = Math.sqrt(3);
+const nn = (x: number | undefined) => (Number.isFinite(x) && (x as number) > 0 ? (x as number) : 0);
 const CAP_VOLTAGES = [400, 415, 440, 460, 480, 525, 550, 690, 800, 880];
 /** Share of non-linear load above which a detuned bank is recommended. */
 const DETUNE_AT = 0.25;
@@ -110,8 +111,8 @@ export interface PfcResult {
   totalKvar: number;
 }
 
-const kvarOf = (p: number, pf: number) => p * Math.tan(Math.acos(Math.min(Math.max(pf, 0.01), 1)));
-const pfOf = (p: number, q: number) => (Math.hypot(p, q) > 0 ? p / Math.hypot(p, q) : 1);
+const kvarOf = (p: number, pf: number) => (Number.isFinite(pf) ? nn(p) * Math.tan(Math.acos(Math.min(Math.max(pf, 0.01), 1))) : 0);
+const pfOf = (p: number, q: number) => { const kw = nn(p), s = Number.isFinite(q) ? Math.hypot(kw, q) : kw; return s > 0 ? kw / s : 1; };
 
 /** The board and everything below it. */
 export function subtree(project: Project, boardId: string): Set<string> {
@@ -138,7 +139,8 @@ export function harmonicShare(project: Project, boards: Set<string>): number {
 /** Capacitor rating: 1.05 × U ÷ (1 − p) for the reactor's voltage rise, next standard. Above the largest standard
  * rating: the requirement itself, rounded up to 10 V (never a rating below what is needed). */
 export const capVoltage = (systemV: number, detunedPct: number) => {
-  const needV = (1.05 * systemV) / (1 - detunedPct / 100);
+  const u = nn(systemV) || 400;
+  const needV = (1.05 * u) / (1 - nn(detunedPct) / 100);
   return CAP_VOLTAGES.find((v) => v >= needV - 1e-6) ?? Math.ceil(needV / 10 - 1e-9) * 10;
 };
 
@@ -156,12 +158,13 @@ export function capacitorFeeder(project: Project, boardId: string, id: string, n
 const cableText = (f: Feeder) => `${(f.parallel ?? 1) > 1 ? `${f.parallel} × ` : ''}${f.cores}C × ${f.cableCsaMm2} mm²`;
 
 export function planPfc(project: Project, plan: PfcPlan = pfcPlanOf(project)): PfcResult {
-  const target = settingsOf(project).pfTarget;
+  const rawTarget = settingsOf(project).pfTarget;
+  const target = Number.isFinite(rawTarget) ? rawTarget : 0.95;
   const order = boardsInSupplyOrder(project);
   const mains = order.filter((b) => !b.upstreamId);
   const known = new Set(project.boards.map((b) => b.id));
   const chosen = plan.boards.filter((id) => known.has(id));
-  const step = plan.stepKvar > 0 ? plan.stepKvar : 25;
+  const step = nn(plan.stepKvar) || 25;
   const trees = new Map(project.boards.map((b) => [b.id, subtree(project, b.id)]));
   const tree = (id: string) => trees.get(id) ?? new Set([id]);
 
@@ -180,16 +183,21 @@ export function planPfc(project: Project, plan: PfcPlan = pfcPlanOf(project)): P
   const rows: PfcRow[] = [];
   const i = (kva: number, boardId: string) => (kva * 1000) / (SQRT3 * boardVoltageV(project, boardId));
   const existingIn = (boards: Set<string>) => project.feeders.filter((f) => boards.has(f.boardId) && isCap(f)).reduce((s, f) => s + (f.kvar ?? 0), 0);
+  const demandOf = (id: string) => {
+    const t = boardTotals(project, id);
+    const bad = !Number.isFinite(t.demandKw) || t.demandKw < 0;
+    return { p: bad ? 0 : t.demandKw, q: !bad && Number.isFinite(t.demandKvar) ? t.demandKvar : 0 };
+  };
 
   // Individual capacitors first (fixed, at the load; rounded down so the
   // motor is never over-corrected).
   for (const f of loads) {
-    const p = f.loadKw * f.demandFactor;
+    const p = nn(f.loadKw) * nn(f.demandFactor);
     const q = kvarOf(p, f.powerFactor);
     const vfd = f.starter === 'VFD';
     const need = vfd ? 0 : Math.max(0, q - kvarOf(p, target));
     const unit = step <= 5 ? step : 2.5;
-    const bank = Math.floor(need / unit + 1e-9) * unit;
+    const bank = Math.max(0, Math.floor(need / unit + 1e-9) * unit);
     const notes = [
       ...(vfd ? ['VFD: the drive keeps the supply PF ≈ 0.95 — no capacitor at a drive output'] : []),
       ...(bank ? ['Fixed capacitor switched with the motor; keep it ≤ 90 % of the motor’s no-load kvar (maker’s data) to avoid self-excitation'] : []),
@@ -201,13 +209,13 @@ export function planPfc(project: Project, plan: PfcPlan = pfcPlanOf(project)): P
   // Board banks, deepest first, each after the planned banks below it.
   const byDepth = [...boardBanks].sort((a, b) => order.findIndex((x) => x.id === b) - order.findIndex((x) => x.id === a));
   for (const id of byDepth) {
-    const t = boardTotals(project, id);
+    const d = demandOf(id);
     const below = tree(id);
     const downstream = rows.filter((r) => below.has(r.boardId)).reduce((s, r) => s + r.switchedKvar, 0);
-    const p = t.demandKw;
-    const q = t.demandKvar - downstream;
+    const p = d.p;
+    const q = d.q - downstream;
     const need = Math.max(0, q - kvarOf(p, target));
-    const bank = Math.ceil(need / step - 1e-9) * step;
+    const bank = Math.max(0, Math.ceil(need / step - 1e-9) * step);
     const steps = bank ? Math.round(bank / step) : 0;
     const switched = bank ? switchedKvar(p, q, bank, steps, target) : 0;
     const harmonic = harmonicShare(project, below);
@@ -253,15 +261,15 @@ export function planPfc(project: Project, plan: PfcPlan = pfcPlanOf(project)): P
   rows.sort((a, b) => (rank.get(a.boardId)! - rank.get(b.boardId)!) || (a.kind === b.kind ? 0 : a.kind === 'board' ? -1 : 1));
 
   const mainsOut: PfcMain[] = mains.map((b) => {
-    const t = boardTotals(project, b.id);
+    const { p, q } = demandOf(b.id);
     const below = tree(b.id);
     const inTree = rows.filter((r) => below.has(r.boardId));
     const planned = inTree.reduce((s, r) => s + r.bankKvar, 0);
     const switched = inTree.reduce((s, r) => s + r.switchedKvar, 0);
-    const kvaBefore = Math.hypot(t.demandKw, t.demandKvar);
-    const kvaAfter = Math.hypot(t.demandKw, t.demandKvar - switched);
+    const kvaBefore = Math.hypot(p, q);
+    const kvaAfter = Math.hypot(p, q - switched);
     return {
-      boardId: b.id, demandKw: t.demandKw, pfBefore: pfOf(t.demandKw, t.demandKvar), pfAfter: pfOf(t.demandKw, t.demandKvar - switched),
+      boardId: b.id, demandKw: p, pfBefore: pfOf(p, q), pfAfter: pfOf(p, q - switched),
       kvaBefore, kvaAfter, releasedKva: kvaBefore - kvaAfter, plannedKvar: planned, switchedKvar: switched, existingKvar: existingIn(below),
       transformerKva: b.sourceKva, loadingBeforePct: b.sourceKva ? (kvaBefore / b.sourceKva) * 100 : undefined, loadingAfterPct: b.sourceKva ? (kvaAfter / b.sourceKva) * 100 : undefined
     };
