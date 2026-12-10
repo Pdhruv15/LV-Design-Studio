@@ -283,4 +283,55 @@ describe('AssistantPanel', () => {
     renderPanel({ ...baseProps, project: { ...applied } });
     expect(buttonWithText('Undo')).toBeUndefined();
   });
+
+  it('calls onPreview with 5 boards + 4 incomers on pending board setup and clears on Create', async () => {
+    const onPreview = vi.fn();
+    const baseProps = makeProps({ onPreview });
+    renderPanel(baseProps);
+
+    submitText('1 MDB feeding 3 SMDBs, and 1 DB under SMDB-02');
+    await findByText('Ready to create 5 boards');
+
+    expect(onPreview).toHaveBeenCalledTimes(1);
+    const preview = onPreview.mock.calls[0][0] as { project: Project; ids: string[] };
+    expect(preview.project.boards).toHaveLength(baseProps.project.boards.length + 5);
+    expect(preview.ids).toHaveLength(9);
+    const boardIds = preview.project.boards.map((b) => b.id);
+    const feederIds = preview.project.feeders.map((f) => f.id);
+    expect(boardIds).toHaveLength(5);
+    expect(feederIds).toHaveLength(4);
+    expect(preview.ids).toEqual([...boardIds, ...feederIds]);
+
+    act(() => buttonWithText('Create 5 boards')!.click());
+    expect(onPreview).toHaveBeenLastCalledWith(undefined);
+  });
+
+  it('clears onPreview on Cancel, on unmount, and on a non-board reply', async () => {
+    const onPreview = vi.fn();
+    const run = runCalculations(sampleProject);
+    renderPanel(makeProps({ project: sampleProject, run, onPreview }));
+
+    submitText('1 MDB feeding 3 SMDBs, and 1 DB under SMDB-02');
+    await findByText('Ready to create 5 boards');
+    expect(onPreview.mock.calls[onPreview.mock.calls.length - 1]?.[0]).toBeDefined();
+
+    act(() => buttonWithText('Cancel')!.click());
+    expect(onPreview).toHaveBeenLastCalledWith(undefined);
+
+    submitText('1 MDB feeding 2 SMDBs');
+    await findByText('Ready to create 3 boards');
+    expect(onPreview.mock.calls[onPreview.mock.calls.length - 1]?.[0]).toBeDefined();
+
+    submitText('what feeds DB-GF1');
+    await findByText('Supply chain for DB-GF1');
+    expect(onPreview).toHaveBeenLastCalledWith(undefined);
+
+    submitText('1 MDB feeding 2 SMDBs');
+    await findByText('Ready to create 3 boards');
+    expect(onPreview.mock.calls[onPreview.mock.calls.length - 1]?.[0]).toBeDefined();
+
+    act(() => root.unmount());
+    expect(onPreview).toHaveBeenLastCalledWith(undefined);
+    root = createRoot(host);
+  });
 });

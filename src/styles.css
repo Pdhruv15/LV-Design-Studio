@@ -2787,3 +2787,6 @@ input.cad-dlg-ali{width:64px}
 .asst-label{font-size:var(--fs-xs);color:var(--mut);font-weight:500}
 .asst-input{width:100%;min-height:var(--control-h)}
 .asst-privacy{margin:2px 0 0;font-size:var(--fs-xs);color:var(--mut)}
+.sld-ghost{opacity:.4;pointer-events:none}
+.sld-ghost-label{position:absolute;top:8px;left:8px;z-index:1;padding:3px 8px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--panel);color:var(--mut);font-size:var(--fs-xs);white-space:nowrap;pointer-events:none}
+.sysdiag.shown .sld-ghost-label{top:44px}
