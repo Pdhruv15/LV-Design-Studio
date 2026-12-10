@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.458', date: '2026-12-10',
+    items: [
+      { title: 'Transformer sizing counts only the capacitor steps that switch in', text: 'With power factor correction included, transformer sizing now takes off the kvar the automatic capacitor banks actually switch in at the design load, not their full installed rating. On small boards, where a step would make the board leading, the transformer is no longer sized as if the correction were there.' }
+    ]
+  },
+  {
     version: '2.456', date: '2026-12-10',
     items: [
       { title: 'The specification change list shows a clause moved to another place as Moved, with the number it had', text: 'A clause moved to another section or reordered within its section is marked as Moved with its previous clause number; a clause that was both moved and reworded stays Changed and notes where it moved from.' }
