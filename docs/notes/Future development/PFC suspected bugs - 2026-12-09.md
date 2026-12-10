@@ -14,7 +14,7 @@ The PFC edge-case tests (src/calc/pfc.test.ts, pfcCalc.test.ts, capSwitching.tes
 | Released kVA | -7.66 | 0 |
 
 Fixed: `planPfc` now computes board `switchedKvar` via `switchedKvar()` from `capSwitching.ts` (and `switchedKvar = bank` for fixed individual capacitors), uses switched kvar for row/main after-values and upper-board `downstreamKvar`, keeps installed ratings on `bankKvar`/`plannedKvar`/`totalKvar`, and adds a warning note with `suggestStep()` when `switchedKvar < bankKvar`.
-Follow-up (not fixed): txGen.ts subtracts mains.plannedKvar (installed) from the transformer kvar; it clamps at 0 so it cannot go leading, but on small boards it is optimistic. Decision needed.
+Follow-up fixed (v2.458): transformer sizing (txGen.ts) now takes off the switched kvar (PfcMain.switchedKvar), not the installed kvar.
 
 ## 2. Input guards (minor) — Fixed
 

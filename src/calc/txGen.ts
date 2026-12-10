@@ -65,7 +65,7 @@ export interface TxRow {
   board: Board;
   demandKw: number;
   demandKvar: number;
-  pfcKvar: number; // planned capacitors taken off
+  pfcKvar: number; // planned capacitors' switched kvar taken off (installed rating may be larger)
   demandKva: number;
   pf: number;
   designKva: number;
@@ -117,7 +117,7 @@ export function sizeTransformers(project: Project, plan: TxGenPlan = txGenPlanOf
   const pfc = plan.includePfc ? planPfc(project) : undefined;
   const pq = (id: string) => {
     const t = boardTotals(project, id);
-    const cap = pfc?.mains.find((m) => m.boardId === id)?.plannedKvar ?? 0;
+    const cap = pfc?.mains.find((m) => m.boardId === id)?.switchedKvar ?? 0;
     return { p: t.demandKw, q: Math.max(0, t.demandKvar - cap), cap };
   };
   return (chosen.length ? chosen : defaultTxBoards(project)).map((b) => {

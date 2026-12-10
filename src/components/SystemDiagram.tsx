@@ -435,7 +435,8 @@ export default function SystemDiagram({
   shown,
   study,
   voltageDrop: vdView,
-  motorStarting: msView
+  motorStarting: msView,
+  ghostIds
 }: {
   project: Project;
   /** The project the results were calculated for (the last run). */
@@ -534,7 +535,14 @@ export default function SystemDiagram({
   /** Show (SLD ribbon → View → Show): the part drawn, named on a chip at the drawing's top left. The page passes that
    * part as `project` and the whole project as `wholeProject`; a bus coupler to a main board not drawn becomes a stub. */
   shown?: ShownPart;
+  /** Preview-only board and feeder ids (shown faded and non-interactive before creation). */
+  ghostIds?: string[];
 }) {
+  const ghostSet = useMemo(() => (ghostIds?.length ? new Set(ghostIds) : undefined), [ghostIds]);
+  const ghostBoardCount = useMemo(
+    () => (ghostSet ? project.boards.filter((b) => ghostSet.has(b.id)).length : 0),
+    [ghostSet, project.boards],
+  );
   // The Short circuit tab draws what a fault study needs: no currents, voltages, ΔV, PF or loading, whatever layers are on;
   // no earth pits, load demand (TCL, MDL, kW of a load), location or sizing status dots. Nothing is taken out of the project.
   const scTab = study === 'shortCircuit';
@@ -629,7 +637,7 @@ export default function SystemDiagram({
     return t.filter((x): x is Tag => !!x);
   };
   const edit = (fn?: (id: string) => void, id?: string) => () => {
-    if (tool !== 'pan' && fn && id) fn(id);
+    if (tool !== 'pan' && fn && id && !ghostSet?.has(id)) fn(id);
   };
   // Cable text as reference numbers: on the drawing sheets when chosen there, on screen with Always numbers.
   const cableRefs = cableRefsProp ?? project.drawing?.cableLabels === 'ref';
@@ -788,7 +796,7 @@ export default function SystemDiagram({
   const [card, setCard] = useState<{ kind: 'board' | 'feeder'; id: string; x: number; y: number } | null>(null);
   const hideCard = useRef<ReturnType<typeof setTimeout>>();
   const showCard = (kind: 'board' | 'feeder', id: string) => (e: React.MouseEvent) => {
-    if (pick.current || drag.current?.moved) return;
+    if (pick.current || drag.current?.moved || ghostSet?.has(id)) return;
     clearTimeout(hideCard.current);
     const r = svgRef.current?.parentElement?.getBoundingClientRect();
     if (!r) return;
@@ -1033,6 +1041,7 @@ export default function SystemDiagram({
   };
   /** A click on a load or a board: Shift adds or takes it away from the picks; a plain click selects it and ends the picks. */
   const itemClick = (item: PickItem, select: () => void) => (e: React.MouseEvent) => {
+    if (ghostSet?.has(item.id)) return;
     if (e.shiftKey && !moveTool && !armed && tool !== 'pan' && !drag.current?.moved) {
       e.stopPropagation(); // picking: not the plain click on the drawing that clears the picks
       togglePick(item);
@@ -1067,7 +1076,7 @@ export default function SystemDiagram({
     setCableEdit(null);
   };
   const startPick = (item: MoveItem, label: string) => (e: React.PointerEvent) => {
-    if (!onMoveItem || moveTool || tool === 'pan' || e.button !== 0 || space.current) return;
+    if (!onMoveItem || moveTool || tool === 'pan' || e.button !== 0 || space.current || ghostSet?.has(item.id)) return;
     pick.current = { item, label, px: e.clientX, py: e.clientY };
   };
   function onPointerDown(e: React.PointerEvent) {
@@ -1177,7 +1186,7 @@ export default function SystemDiagram({
     return { boardId, x: gx, before: next?.feeder.id };
   };
   const dnd = (target: DropTarget, key: string) =>
-    onDropItem
+    onDropItem && !((target.type === 'bus' && ghostSet?.has(target.boardId)) || (target.type === 'feeder' && ghostSet?.has(target.feederId)))
       ? {
           onDragOver: (e: React.DragEvent) => {
             const item = getDragItem();
@@ -1431,6 +1440,11 @@ export default function SystemDiagram({
             <button className="chip" disabled={!shown.next} onClick={shown.next?.go} aria-label="Next" title={shown.next ? `Show ${shown.next.name}` : undefined}>▶</button>
           </>}
           <button className="chip" onClick={shown.onShowAll} title="Draw the whole network">Show all</button>
+        </div>
+      )}
+      {ghostBoardCount > 0 && (
+        <div className="sld-ghost-label" role="status">
+          Preview · {ghostBoardCount} {ghostBoardCount === 1 ? 'board' : 'boards'} · not created yet
         </div>
       )}
       <div className="sysdiag-tools" role="toolbar" aria-label="Diagram tools" data-doc-id="sld-display-tools">
@@ -1874,7 +1888,7 @@ export default function SystemDiagram({
           return (
             <g
               key={f.id}
-              className={`fd ${sel ? 'sel' : ''}${dropCls(`fd:${f.id}`)}${off(f.boardId) ? ' off' : ''}${f.existing ? ' existing' : ''}`}
+              className={`fd ${sel ? 'sel' : ''}${dropCls(`fd:${f.id}`)}${off(f.boardId) ? ' off' : ''}${f.existing ? ' existing' : ''}${ghostSet?.has(f.id) ? ' sld-ghost' : ''}`}
               onMouseEnter={showCard('feeder', f.id)}
               onMouseLeave={leaveCard}
               {...dnd({ type: 'feeder', feederId: f.id }, `fd:${f.id}`)}
@@ -2150,7 +2164,7 @@ export default function SystemDiagram({
           return (
             <g
               key={b.id}
-              className={`bd ${sel ? 'sel' : ''}${dropCls(`bus:${b.id}`)}${off(b.id) ? ' off' : ''}${b.existing ? ' existing' : ''}`}
+              className={`bd ${sel ? 'sel' : ''}${dropCls(`bus:${b.id}`)}${off(b.id) ? ' off' : ''}${b.existing ? ' existing' : ''}${ghostSet?.has(b.id) ? ' sld-ghost' : ''}`}
               onMouseEnter={showCard('board', b.id)}
               onMouseLeave={leaveCard}
               {...dnd({ type: 'bus', boardId: b.id }, `bus:${b.id}`)}
