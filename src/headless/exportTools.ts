@@ -354,7 +354,7 @@ export const EXPORT_TOOLS: Tool[] = [
       const { project: p } = await openProjectFull({ ref: String(a.project ?? ''), folder: ctx.folder, anywhere: ctx.anywhere });
       const doc = p.spec ?? starterSpec();
       const view = specView(doc, p);
-      const ch = specChanges(doc);
+      const ch = specChanges(doc, p);
       return {
         source: p.spec ? 'project' : 'starter',
         title: doc.title,
@@ -363,7 +363,7 @@ export const EXPORT_TOOLS: Tool[] = [
         missing: missingList(view),
         revisions: {
           issued: (doc.revisions ?? []).map((r) => r.id),
-          changed: changedSinceIssue(doc),
+          changed: changedSinceIssue(doc, p),
           count: ch.count
         }
       };
