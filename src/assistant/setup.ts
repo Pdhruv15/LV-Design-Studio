@@ -1,0 +1,601 @@
+import type { LevelKind, Project, ProjectInfo } from '../types';
+import {
+  planBatchHierarchy,
+  type BatchHierarchyPlan,
+  type BatchHierarchySpec,
+  type PanelDraftEdits,
+} from '../model/hierarchyBuilder';
+import { floorList, type Floor } from '../model/levels';
+import { addBuilding, addLevel, type NewLevel } from '../model/buildingEdit';
+import { BUILT_IN_TEMPLATES } from '../model/folderTemplateBuiltins';
+import type { BoardGroup, SetupCommand } from './reader';
+import { levelRank, parseLevel, type BoardType } from './terms';
+
+export type SetupPreview =
+  | {
+      kind: 'boards';
+      spec: BatchHierarchySpec;
+      edits: PanelDraftEdits;
+      plan: BatchHierarchyPlan;
+      summary: string;
+    }
+  | {
+      kind: 'building';
+      next: Project;
+      added: { building: string; levels: string[] };
+      summary: string;
+    }
+  | { kind: 'details'; next: Project; changed: string[]; summary: string }
+  | { kind: 'jobFolder'; templateId: string; templateName: string; summary: string }
+  | { kind: 'ask'; ask: string }
+  | { kind: 'refused'; message: string };
+
+export interface SetupOptions {
+  maxBoards?: number;
+  templates?: readonly { id: string; name: string }[];
+}
+
+const DEFAULT_MAX_BOARDS = 50;
+const SUPPORTED_BOARD_TYPES = new Set<BoardType>(['MDB', 'SMDB', 'DB']);
+const ALL_BOARD_TYPES = new Set<string>([
+  'MDB',
+  'SMDB',
+  'EMDB',
+  'ESMDB',
+  'DB',
+  'EDB',
+  'MCC',
+  'EMCC',
+]);
+
+function ordinalSuffix(n: number): string {
+  const mod100 = n % 100;
+  if (mod100 >= 11 && mod100 <= 13) return 'th';
+  const mod10 = n % 10;
+  if (mod10 === 1) return 'st';
+  if (mod10 === 2) return 'nd';
+  if (mod10 === 3) return 'rd';
+  return 'th';
+}
+
+function formatOrList(items: string[]): string {
+  if (items.length === 0) return '';
+  if (items.length === 1) return items[0];
+  if (items.length === 2) return `${items[0]} or ${items[1]}`;
+  return `${items.slice(0, -1).join(', ')} or ${items[items.length - 1]}`;
+}
+
+function isSpecificBoardTag(ref: string | undefined): ref is string {
+  return Boolean(ref) && !ALL_BOARD_TYPES.has(ref as string);
+}
+
+function summarizeBoardIds(ids: string[]): string {
+  const tokens: string[] = [];
+  let i = 0;
+  while (i < ids.length) {
+    const m = /^(.*)-(\d+)$/.exec(ids[i]);
+    if (m) {
+      const stem = m[1];
+      let end = i;
+      let prevNum = Number(m[2]);
+      while (end + 1 < ids.length) {
+        const nextM = /^(.*)-(\d+)$/.exec(ids[end + 1]);
+        if (nextM && nextM[1] === stem && Number(nextM[2]) === prevNum + 1) {
+          prevNum = Number(nextM[2]);
+          end++;
+        } else {
+          break;
+        }
+      }
+      if (end - i >= 2) {
+        tokens.push(`${ids[i]} to ${ids[end]}`);
+        i = end + 1;
+        continue;
+      }
+    }
+    tokens.push(ids[i]);
+    i++;
+  }
+  return tokens.join(', ');
+}
+
+export function floorsForLevels(
+  project: Project,
+  buildingId: string,
+  sel: { from: string; to: string } | { list: string[] },
+): Floor[] | { ask: string } {
+  const building = project.building?.buildings.find((b) => b.id === buildingId);
+  const buildingName = building?.name ?? buildingId;
+  const floors = floorList(project.building).filter((f) => f.buildingId === buildingId);
+
+  const matchFloor = (code: string): Floor | undefined =>
+    floors.find((f) => parseLevel(f.tag) === code || parseLevel(f.name) === code);
+
+  if ('from' in sel) {
+    const fromFloor = matchFloor(sel.from);
+    if (!fromFloor) {
+      return { ask: `${buildingName} has no level ${sel.from}.` };
+    }
+    const toFloor = matchFloor(sel.to);
+    if (!toFloor) {
+      return { ask: `${buildingName} has no level ${sel.to}.` };
+    }
+    const lo = Math.min(fromFloor.order, toFloor.order);
+    const hi = Math.max(fromFloor.order, toFloor.order);
+    return floors
+      .filter((f) => f.order >= lo && f.order <= hi)
+      .sort((a, b) => a.order - b.order);
+  }
+
+  const matched: Floor[] = [];
+  const seen = new Set<string>();
+  for (const code of sel.list) {
+    const f = matchFloor(code);
+    if (!f) {
+      return { ask: `${buildingName} has no level ${code}.` };
+    }
+    if (!seen.has(f.key)) {
+      seen.add(f.key);
+      matched.push(f);
+    }
+  }
+  return matched;
+}
+
+function previewBoards(
+  project: Project,
+  groups: BoardGroup[],
+  maxBoards: number,
+): SetupPreview {
+  if (!groups.length) {
+    return { kind: 'ask', ask: 'Specify at least one board to add, e.g. 1 MDB feeding 3 SMDBs.' };
+  }
+
+  for (const g of groups) {
+    if (!SUPPORTED_BOARD_TYPES.has(g.type)) {
+      return { kind: 'ask', ask: `${g.type} boards are added from the board form for now.` };
+    }
+  }
+
+  const mdbGroups = groups.filter((g) => g.type === 'MDB');
+  const smdbGroups = groups.filter((g) => g.type === 'SMDB');
+  const dbGroups = groups.filter((g) => g.type === 'DB');
+
+  // Resolve main boards (mdbs)
+  let mdbs: BatchHierarchySpec['mdbs'];
+  if (mdbGroups.length > 0) {
+    const totalMdb = mdbGroups.reduce((sum, g) => sum + g.count, 0);
+    mdbs = { create: totalMdb };
+  } else {
+    const mainBoards = project.boards.filter((b) => !b.upstreamId);
+    if (mainBoards.length === 0) {
+      return {
+        kind: 'ask',
+        ask: 'Which main board feeds these? Add an MDB first, e.g. 1 MDB feeding 3 SMDBs.',
+      };
+    }
+    if (mainBoards.length === 1) {
+      mdbs = { existing: [mainBoards[0].id] };
+    } else {
+      const underMain = groups
+        .map((g) => g.under)
+        .filter(isSpecificBoardTag)
+        .map((tag) =>
+          mainBoards.find((b) => b.id.toLowerCase() === tag.toLowerCase()),
+        )
+        .find((b): b is NonNullable<typeof b> => Boolean(b));
+
+      if (underMain) {
+        mdbs = { existing: [underMain.id] };
+      } else {
+        const listed = mainBoards.slice(0, 5).map((b) => b.id);
+        return { kind: 'ask', ask: `Which main board: ${formatOrList(listed)}?` };
+      }
+    }
+  }
+
+  // Resolve mode, building, and floors
+  const floorSel = groups.find((g) => g.floors)?.floors;
+  const needsFloors = Boolean(floorSel) || groups.some((g) => g.basis === 'floor');
+
+  let mode: BatchHierarchySpec['mode'] = 'quantity';
+  let buildingId: string | undefined;
+  let floorKeys: string[] | undefined;
+
+  if (needsFloors) {
+    const buildings = project.building?.buildings ?? [];
+    if (buildings.length === 0) {
+      return {
+        kind: 'ask',
+        ask: 'Add the building and its levels first, e.g. Building A with ground, first and roof.',
+      };
+    }
+    if (buildings.length > 1) {
+      const names = buildings.map((b) => b.name);
+      return { kind: 'ask', ask: `Which building: ${formatOrList(names)}?` };
+    }
+    const onlyBuilding = buildings[0];
+    buildingId = onlyBuilding.id;
+    mode = 'floors';
+
+    if (floorSel) {
+      const resolved = floorsForLevels(project, buildingId, floorSel);
+      if (!Array.isArray(resolved)) {
+        return { kind: 'ask', ask: resolved.ask };
+      }
+      floorKeys = resolved.map((f) => f.key);
+    } else {
+      const allForBuilding = floorList(project.building).filter(
+        (f) => f.buildingId === buildingId,
+      );
+      if (allForBuilding.length === 0) {
+        return {
+          kind: 'ask',
+          ask: 'Add the building and its levels first, e.g. Building A with ground, first and roof.',
+        };
+      }
+      floorKeys = allForBuilding.map((f) => f.key);
+    }
+  }
+
+  const smdbGroup = smdbGroups[0];
+  const dbGroup = dbGroups[0];
+
+  const smdbSpec = smdbGroup
+    ? {
+        count: smdbGroups.reduce((sum, g) => sum + g.count, 0),
+        basis: smdbGroup.basis,
+      }
+    : { count: 0, basis: 'total' as const };
+
+  const dbSpec = dbGroup
+    ? {
+        count: dbGroups.reduce((sum, g) => sum + g.count, 0),
+        basis: dbGroup.basis,
+      }
+    : { count: 0, basis: 'total' as const };
+
+  const spec: BatchHierarchySpec = {
+    mode,
+    ...(buildingId ? { buildingId } : {}),
+    ...(floorKeys ? { floors: floorKeys } : {}),
+    mdbs,
+    smdb: smdbSpec,
+    db: dbSpec,
+    incomers: true,
+  };
+
+  let edits: PanelDraftEdits = {};
+  let plan = planBatchHierarchy(project, spec, edits);
+
+  if (!plan.ok) {
+    const firstBad = plan.checks.find((c) => c.level === 'bad');
+    return { kind: 'ask', ask: firstBad?.text ?? 'Cannot plan these boards.' };
+  }
+
+  // Apply explicit `under` board tag overrides (e.g. "1 DB under SMDB-02")
+  const explicitUnderTargets = groups.filter(
+    (g) => (g.type === 'DB' || g.type === 'SMDB') && isSpecificBoardTag(g.under),
+  );
+
+  if (explicitUnderTargets.length > 0) {
+    const nextEdits: PanelDraftEdits = {};
+    for (const g of explicitUnderTargets) {
+      const tag = g.under!;
+      const draftMatch = plan.draft.find(
+        (d) => d.board.id.toLowerCase() === tag.toLowerCase(),
+      );
+      const existingMatch = project.boards.find(
+        (b) => b.id.toLowerCase() === tag.toLowerCase(),
+      );
+
+      if (!draftMatch && !existingMatch) {
+        return {
+          kind: 'ask',
+          ask: `There is no ${tag}. Which board feeds the ${g.type}s?`,
+        };
+      }
+
+      const parentKey = draftMatch ? draftMatch.key : existingMatch!.id;
+      for (const d of plan.draft) {
+        if (d.board.kind === g.type) {
+          nextEdits[d.key] = { ...nextEdits[d.key], parentKey };
+        }
+      }
+    }
+    edits = nextEdits;
+    plan = planBatchHierarchy(project, spec, edits);
+    if (!plan.ok) {
+      const firstBad = plan.checks.find((c) => c.level === 'bad');
+      return { kind: 'ask', ask: firstBad?.text ?? 'Cannot plan these boards.' };
+    }
+  }
+
+  if (plan.boards.length > maxBoards) {
+    return {
+      kind: 'refused',
+      message: `That makes ${plan.boards.length} boards; the limit is ${maxBoards} per command.`,
+    };
+  }
+
+  const count = plan.boards.length;
+  const noun = count === 1 ? 'board' : 'boards';
+  const idsText = summarizeBoardIds(plan.boards.map((b) => b.id));
+  const summary = `Create ${count} ${noun}: ${idsText}.`;
+
+  return { kind: 'boards', spec, edits, plan, summary };
+}
+
+function levelSpecFromCode(code: string): NewLevel | null {
+  switch (code) {
+    case 'B1':
+      return { name: 'Basement 1', kind: 'basement' };
+    case 'B2':
+      return { name: 'Basement 2', kind: 'basement' };
+    case 'B3':
+      return { name: 'Basement 3', kind: 'basement' };
+    case 'LG':
+      return { name: 'Lower ground', kind: 'basement' };
+    case 'GF':
+      return { name: 'Ground floor', kind: 'ground' };
+    case 'M':
+      return { name: 'Mezzanine', kind: 'other' };
+    case 'RF':
+      return { name: 'Roof', kind: 'roof' };
+    case 'URF':
+      return { name: 'Upper roof', kind: 'roof' };
+    default: {
+      const m = /^(\d+)F$/.exec(code);
+      if (m) {
+        const n = Number(m[1]);
+        const kind: LevelKind = 'typical';
+        return { name: `${n}${ordinalSuffix(n)} floor`, kind };
+      }
+      return null;
+    }
+  }
+}
+
+function previewBuilding(
+  project: Project,
+  name: string,
+  levels: string[],
+): SetupPreview {
+  try {
+    const trimmedName = name.trim();
+    const existingBuildings = project.building?.buildings ?? [];
+    const existing = existingBuildings.find(
+      (b) => b.name.trim().toLowerCase() === trimmedName.toLowerCase(),
+    );
+
+    let working = project;
+    let buildingRef: string;
+    let buildingName: string;
+
+    if (existing) {
+      buildingRef = existing.id;
+      buildingName = existing.name;
+    } else {
+      const addedB = addBuilding(working, { name: trimmedName });
+      working = addedB.project;
+      buildingRef = addedB.building.id;
+      buildingName = addedB.building.name;
+    }
+
+    const sortedCodes = [...levels].sort((a, b) => levelRank(a) - levelRank(b));
+    const addedLevelNames: string[] = [];
+    let prevBasementId: string | undefined;
+
+    for (const code of sortedCodes) {
+      const spec = levelSpecFromCode(code);
+      if (!spec) {
+        return { kind: 'ask', ask: `Unknown level "${code}".` };
+      }
+
+      const currentBuilding = working.building?.buildings.find(
+        (b) => b.id === buildingRef,
+      );
+      const alreadyHas = currentBuilding?.levels.find(
+        (l) => l.name.trim().toLowerCase() === spec.name.toLowerCase(),
+      );
+      if (alreadyHas) {
+        if (spec.kind === 'basement') {
+          prevBasementId = alreadyHas.id;
+        }
+        continue;
+      }
+
+      const levelSpec: NewLevel =
+        spec.kind === 'basement' && prevBasementId
+          ? { ...spec, above: prevBasementId }
+          : spec;
+
+      const addedL = addLevel(working, buildingRef, levelSpec);
+      working = addedL.project;
+      addedLevelNames.push(addedL.level.name);
+      if (spec.kind === 'basement') {
+        prevBasementId = addedL.level.id;
+      }
+    }
+
+    if (existing && addedLevelNames.length === 0) {
+      return { kind: 'ask', ask: `${buildingName} already has those levels.` };
+    }
+
+    const summary = existing
+      ? `Add ${addedLevelNames.length} ${addedLevelNames.length === 1 ? 'level' : 'levels'} to ${buildingName}: ${addedLevelNames.join(', ')}.`
+      : addedLevelNames.length > 0
+        ? `Add ${buildingName} with ${addedLevelNames.length} ${addedLevelNames.length === 1 ? 'level' : 'levels'}: ${addedLevelNames.join(', ')}.`
+        : `Add ${buildingName}.`;
+
+    return {
+      kind: 'building',
+      next: working,
+      added: { building: buildingName, levels: addedLevelNames },
+      summary,
+    };
+  } catch (err) {
+    return {
+      kind: 'ask',
+      ask: err instanceof Error ? err.message : String(err),
+    };
+  }
+}
+
+function previewDetails(
+  project: Project,
+  command: Extract<SetupCommand, { kind: 'projectDetails' }>,
+): SetupPreview {
+  const changed: string[] = [];
+  const setItems: string[] = [];
+  const kept: string[] = [];
+
+  let nextName = project.name;
+  let nameChanged = false;
+  const nextInfo: ProjectInfo = { ...(project.info ?? {}) };
+  let infoChanged = false;
+
+  if (command.name?.trim()) {
+    const incoming = command.name.trim();
+    const current = project.name?.trim() ?? '';
+    if (!current) {
+      nextName = incoming;
+      nameChanged = true;
+      changed.push('name');
+      setItems.push(`project name ${incoming}`);
+    } else if (current !== incoming) {
+      kept.push(`project name (${current})`);
+    }
+  }
+
+  const infoFields: Array<{
+    cmdVal: string | undefined;
+    infoKey: keyof Pick<
+      ProjectInfo,
+      'projectNo' | 'plotNo' | 'owner' | 'consultant' | 'contractor'
+    >;
+    label: string;
+  }> = [
+    { cmdVal: command.number, infoKey: 'projectNo', label: 'project number' },
+    { cmdVal: command.plot, infoKey: 'plotNo', label: 'plot number' },
+    { cmdVal: command.owner, infoKey: 'owner', label: 'owner' },
+    { cmdVal: command.consultant, infoKey: 'consultant', label: 'consultant' },
+    { cmdVal: command.contractor, infoKey: 'contractor', label: 'contractor' },
+  ];
+
+  for (const { cmdVal, infoKey, label } of infoFields) {
+    const incoming = cmdVal?.trim();
+    if (!incoming) continue;
+    const current = nextInfo[infoKey]?.trim() ?? '';
+    if (!current) {
+      nextInfo[infoKey] = incoming;
+      infoChanged = true;
+      changed.push(infoKey);
+      setItems.push(`${label} ${incoming}`);
+    } else if (current !== incoming) {
+      kept.push(`${label} (${current})`);
+    }
+  }
+
+  if (changed.length === 0) {
+    return { kind: 'ask', ask: 'Those details are already set.' };
+  }
+
+  const next: Project = {
+    ...project,
+    ...(nameChanged ? { name: nextName } : {}),
+    ...(infoChanged ? { info: nextInfo } : {}),
+  };
+
+  const keptPart = kept.length > 0 ? ` (kept: ${kept.join(', ')})` : '';
+  const summary = `Set project details: ${setItems.join(', ')}${keptPart}.`;
+
+  return { kind: 'details', next, changed, summary };
+}
+
+function previewJobFolder(
+  templateQuery: string,
+  templates: readonly { id: string; name: string }[],
+): SetupPreview {
+  const q = templateQuery.trim().toLowerCase();
+  const names = templates.map((t) => t.name);
+
+  if (!q || templates.length === 0) {
+    return {
+      kind: 'ask',
+      ask: `Which folder template: ${formatOrList(names)}?`,
+    };
+  }
+
+  const exact = templates.filter(
+    (t) => t.id.toLowerCase() === q || t.name.toLowerCase() === q,
+  );
+  if (exact.length === 1) {
+    const m = exact[0];
+    return {
+      kind: 'jobFolder',
+      templateId: m.id,
+      templateName: m.name,
+      summary: `Set up job folder using the ${m.name} template.`,
+    };
+  }
+
+  const qWords = q.split(/[^a-z0-9]+/).filter(Boolean);
+  const wordMatches = templates.filter((t) => {
+    const nameWords = t.name.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+    const idWords = t.id.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+    const allWords = new Set([...nameWords, ...idWords]);
+    return qWords.length > 0 && qWords.every((w) => allWords.has(w));
+  });
+
+  if (wordMatches.length === 1) {
+    const m = wordMatches[0];
+    return {
+      kind: 'jobFolder',
+      templateId: m.id,
+      templateName: m.name,
+      summary: `Set up job folder using the ${m.name} template.`,
+    };
+  }
+
+  if (wordMatches.length > 1) {
+    return {
+      kind: 'ask',
+      ask: `Which folder template: ${formatOrList(wordMatches.map((t) => t.name))}?`,
+    };
+  }
+
+  return {
+    kind: 'ask',
+    ask: `No matching folder template. Available: ${names.join(', ')}.`,
+  };
+}
+
+export function previewSetup(
+  project: Project,
+  command: SetupCommand,
+  opts?: SetupOptions,
+): SetupPreview {
+  try {
+    const maxBoards = opts?.maxBoards ?? DEFAULT_MAX_BOARDS;
+    const templates = opts?.templates ?? BUILT_IN_TEMPLATES;
+
+    switch (command.kind) {
+      case 'boards':
+        return previewBoards(project, command.groups, maxBoards);
+      case 'building':
+        return previewBuilding(project, command.name, command.levels);
+      case 'projectDetails':
+        return previewDetails(project, command);
+      case 'jobFolder':
+        return previewJobFolder(command.template, templates);
+      default:
+        return { kind: 'ask', ask: 'Unsupported setup command.' };
+    }
+  } catch (err) {
+    return {
+      kind: 'ask',
+      ask: err instanceof Error ? err.message : 'Could not preview setup.',
+    };
+  }
+}
