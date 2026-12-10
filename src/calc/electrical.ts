@@ -7,7 +7,8 @@ import { alphaOf, COPPER_ALPHA, feederFamily, isDefaultFamily, type CableFamily 
 import { isMotor, runningKva, starterOf } from './motor';
 import { trayGrouping } from './cableTray';
 import { feederRatingBasis, type RatingBasis } from './installation';
-import { SOURCE_KINDS, lvSupplied, supplyFaultKa, supplyIncomerFeeder, supplyXr, type Board, type Feeder, type GridSource, type Project } from '../types';
+import { SOURCE_KINDS, lvSupplied, supplyFaultKa, supplyIncomerFeeder, supplyXr, type Board, type Feeder, type GridSource, type MvSource, type Project } from '../types';
+import { mvRatedKva, mvSourceGridId, mvSourceIsMachine, mvSourcesOf } from './mvSources';
 import { boardPhasePQ, type PhasePQ } from './loadSchedule';
 import { tapBoostPct } from './transformerVoltage';
 import { fmtFixed } from '../util/format';
@@ -484,14 +485,61 @@ function gridZ(g: GridSource, c: number, mva: number, voltageV: number): Impedan
   return { r, x: r * xr };
 }
 
+/** Active MV sources on a grid source's MV bus (section A, plus section B unless `couplerOpen`). */
+export function mvBusSources(project: Pick<Project, 'mvSources' | 'gridSources'>, g: GridSource | undefined): MvSource[] {
+  if (!g || !positiveNum(g.kv)) return [];
+  return mvSourcesOf(project).filter((s) =>
+    !s.off && mvRatedKva(s) > 0 && mvSourceGridId(project, s) === g.id && (!g.couplerOpen || (s.section ?? 'A') === 'A')
+  );
+}
+
+/** Impedance of one rotating MV source (plus its step-up transformer when given), referred to `voltageV` (V),
+ * mirroring the sketch solver (`scSketch.ts`): KG uses the source's own voltage level (MV or step-up LV). */
+export function mvMachineImpedance(s: MvSource, gridKv: number, voltageV: number, mode: 'max' | 'min' = 'max'): Impedance {
+  const kva = mvRatedKva(s);
+  const step = s.stepUp && positiveNum(s.stepUp.kva) && positiveNum(s.stepUp.zPct) && positiveNum(s.stepUp.lvKv) ? s.stepUp : undefined;
+  const vGen = (step ? step.lvKv : gridKv) * 1000;
+  const xr = positiveNum(s.xr) ? s.xr : GENERATOR_XR;
+  const ra = positiveNum(s.raPct) ? s.raPct : undefined;
+  const zAtSrc = mode === 'min'
+    ? generatorMinZ(kva, vGen, xr, positiveNum(s.xdTransientPct) ? s.xdTransientPct : GENERATOR_XD_TRANSIENT_DEFAULT_PCT, ra)
+    : generatorMaxZ(kva, positiveNum(s.xdPct) ? s.xdPct : GENERATOR_XD_SUBTRANSIENT_PCT, vGen, xr, ra);
+  const k = voltageV / vGen;
+  const zGen = k === 1 ? zAtSrc : { r: zAtSrc.r * k * k, x: zAtSrc.x * k * k };
+  return step ? addZ(zGen, transformerZ(step.kva, step.zPct, voltageV, positiveNum(step.xr) ? step.xr : undefined, undefined, mode)) : zGen;
+}
+
+/** MV network impedance on a grid source's MV bus (grid in parallel with rotating MV sources on section A, plus section B
+ * unless `couplerOpen`), referred to `voltageV` (V). Undefined for an infinite grid (on, no fault level); OPEN_SUPPLY_Z when
+ * the grid is off and no rotating MV source is on. Min case leaves machines off while the grid is on (as the solver's `minOff`). */
+export function mvNetworkImpedance(project: Pick<Project, 'mvSources' | 'gridSources'>, g: GridSource | undefined, voltageV: number, mode: 'max' | 'min' = 'max'): Impedance | undefined {
+  if (!g) return undefined;
+  const gridOn = !g.off;
+  const zq = gridOn ? (mode === 'min' ? gridImpedanceMin(g, voltageV) : gridImpedance(g, voltageV)) : undefined;
+  if (gridOn && !zq) return undefined;
+  const machines = mode === 'min' && gridOn ? [] : mvBusSources(project, g).filter(mvSourceIsMachine).map((s) => mvMachineImpedance(s, g.kv, voltageV, mode));
+  if (!gridOn) return machines.length > 1 ? parallelZ(machines) : machines[0] ?? OPEN_SUPPLY_Z;
+  return machines.length ? parallelZ([zq!, ...machines]) : zq;
+}
+
+/** Fault current multiple (× In) of an MV inverter source (IEC 60909-0 converter unit). */
+export const mvInverterMultiple = (s: Pick<MvSource, 'kind' | 'faultMultiple'>): number =>
+  positiveNum(s.faultMultiple) ? s.faultMultiple : (s.kind === 'pv' || s.kind === 'wind' || s.kind === 'battery' ? MV_INVERTER_FAULT_MULTIPLE[s.kind] : INVERTER_FAULT_MULTIPLE);
+
+/** Fault current (kA) of one MV inverter source referred to `voltageV` (V): k · S ÷ (√3 · U). */
+export const mvInverterKa = (s: Pick<MvSource, 'kind' | 'kva' | 'units' | 'faultMultiple'>, voltageV: number): number => {
+  const kva = mvRatedKva(s);
+  return kva > 0 && voltageV > 0 ? (mvInverterMultiple(s) * kva) / (SQRT3 * voltageV) : 0;
+};
+
 /** Source impedance at a main board with a transformer: the transformers joined by closed couplers in
- * parallel, each in series with its grid source; transformers on one source share its impedance. */
-export function mainSourceImpedance(project: Project, board: Board, grid: (g: GridSource | undefined, voltageV: number) => Impedance | undefined = gridImpedance, mode: 'max' | 'min' = 'max'): Impedance {
+ * parallel, each in series with its MV network (grid + rotating MV sources); transformers on one source share its impedance. */
+export function mainSourceImpedance(project: Project, board: Board, grid?: (g: GridSource | undefined, voltageV: number) => Impedance | undefined, mode: 'max' | 'min' = 'max'): Impedance {
   const group = parallelGroup(project, board.id), v = boardVoltageV(project, board.id);
   const bySource = new Map<string, { zq?: Impedance; zt: Impedance[] }>();
   for (const b of group.length ? group : [board]) {
     const g = gridSourceOf(project, b);
-    const e = bySource.get(g?.id ?? '') ?? { zq: grid(g, v), zt: [] };
+    const e = bySource.get(g?.id ?? '') ?? { zq: grid ? grid(g, v) : mvNetworkImpedance(project, g, v, mode), zt: [] };
     e.zt.push(transformerZ(b.sourceKva!, b.sourceImpedancePct!, v, b.sourceXr, b.sourcePkKw, mode));
     bySource.set(g?.id ?? '', e);
   }
@@ -744,10 +792,52 @@ const windMachine = (f: Feeder): boolean => feedsFault(f) && genKindOf(f) === 'w
  * the path the two share from the voltage sources (the network at the nearest board above both) and Z_ii the fault's own. At the unit's
  * own board, or upstream of it on its path, the factor is 1; downstream it is below 1. In an island fed by the units alone the
  * factor is 1. One entry per unit, kA. */
+/** Fault current shares (kA) from MV inverter sources on the MV bus(es) feeding `board` through its main transformer(s),
+ * referred to `board`'s voltage and weighted by the superposition transfer ratio |Z_transfer| ÷ |Z_ii| (matching `scSketch.ts`).
+ * Max case: all active MV inverters. Min case: only when the grid source is off (as `minOn`). */
+export function mvInverterShares(project: Project, board: Board, zFault: Impedance, mode: 'max' | 'min' = 'max'): { label: string; ka: number }[] {
+  if (!project.mvSources?.length) return [];
+  const root = rootBoardOf(project, board);
+  if (root.supplyOff || !root.sourceKva || !root.sourceImpedancePct) return [];
+  const group = parallelGroup(project, root.id);
+  const vRoot = boardVoltageV(project, root.id), vBoard = boardVoltageV(project, board.id);
+  const bySource = new Map<string, { g: GridSource; zt: Impedance[] }>();
+  for (const b of group.length ? group : [root]) {
+    const g = gridSourceOf(project, b);
+    if (!g) continue;
+    const e = bySource.get(g.id) ?? { g, zt: [] };
+    e.zt.push(transformerZ(b.sourceKva!, b.sourceImpedancePct!, vRoot, b.sourceXr, b.sourcePkKw, mode));
+    bySource.set(g.id, e);
+  }
+  const zi = zMagnitude(zFault);
+  const zRootAtBoard = mode === 'min'
+    ? referredZ(project, mainSourceImpedance(project, root, undefined, 'min'), root.id, board.id)
+    : referredZ(project, impedanceToBoard(project, root.id), root.id, board.id);
+  const rDown = zi > 0 ? Math.min(1, zMagnitude(zRootAtBoard) / zi) : 1;
+  const out: { label: string; ka: number }[] = [];
+  for (const { g, zt: zts } of bySource.values()) {
+    if (mode === 'min' && !g.off) continue;
+    const invs = mvBusSources(project, g).filter((s) => !mvSourceIsMachine(s));
+    if (!invs.length) continue;
+    const zMv = mvNetworkImpedance(project, g, vRoot, mode);
+    if (!zMv) continue;
+    const zt = zts.length > 1 ? parallelZ(zts) : zts[0];
+    const zSupplyAbs = zMagnitude(addZ(zMv, zt));
+    const rTx = zSupplyAbs > 0 ? Math.min(1, zMagnitude(zMv) / zSupplyAbs) : 0;
+    const factor = rTx * rDown;
+    if (!(factor > 0)) continue;
+    for (const s of invs) {
+      const ka = mvInverterKa(s, vBoard);
+      if (ka > 0) out.push({ label: s.name || s.id, ka: factor * ka });
+    }
+  }
+  return out;
+}
+
 export function inverterShares(project: Project, board: Board, zFault: Impedance): { label: string; ka: number }[] {
   const out: { label: string; ka: number }[] = [];
   const units = memoized(project, 'unitFeeders', () => project.feeders.filter(feedsFault)); // one scan per project, not per board
-  if (!units.length) return out;
+  if (!units.length) return mvInverterShares(project, board, zFault);
   const chain = (b: Board): string[] => { const ids = [b.id]; for (let x = b; x.upstreamId && !ids.includes(x.upstreamId); ) { const up = boardOf(project, x.upstreamId); if (!up) break; ids.push(up.id); x = up; } return ids; };
   const mine = chain(board), zi = Math.hypot(zFault.r, zFault.x);
   for (const f of units) {
@@ -762,6 +852,7 @@ export function inverterShares(project: Project, board: Board, zFault: Impedance
     else if (parallelGroup(project, board.id).some((g) => g.id === rootBoardOf(project, jb).id)) factor = 1; // joined by a closed coupler: the unit feeds the same busbar
     if (factor > 0) out.push({ label: genLabel(c.kind, f.id), ka: factor * c.ka });
   }
+  if (project.mvSources?.length) out.push(...mvInverterShares(project, board, zFault));
   return out;
 }
 
@@ -853,8 +944,9 @@ export function faultBranches(project: Project, boardId: string, except?: string
   const board = boardOf(project, boardId);
   if (!board) return [];
   const incomer = board.upstreamId ? findIncomer(project, board) : undefined;
-  const out: FaultBranch[] = [{ label: board.upstreamId ? `through ${incomer?.id ?? board.upstreamId}` : txTag(project, board.id) ?? 'Source', kind: 'supply', z: supplyPathZ(project, board, new Set([boardId])) }];
-  if (board.supplyOff) out.pop(); // an island: no supply branch
+  const supplyZ = supplyPathZ(project, board, new Set([boardId]));
+  const out: FaultBranch[] = [{ label: board.upstreamId ? `through ${incomer?.id ?? board.upstreamId}` : txTag(project, board.id) ?? 'Source', kind: 'supply', z: supplyZ }];
+  if (board.supplyOff || supplyZ.r >= OPEN_SUPPLY_Z.r / 2) out.pop(); // an island: no supply branch
   if (!hasLocalSources(project)) return out;
   const locals = localSources(project, board).filter((s) => !except || s.feederId !== except), motors = locals.filter((s) => s.kind === 'motor');
   for (const g of locals) if (g.kind === 'generator') out.push({ label: 'Generator', kind: 'generator', z: g.z });
