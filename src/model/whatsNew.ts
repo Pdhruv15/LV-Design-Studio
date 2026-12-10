@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.463', date: '2026-12-10',
+    items: [
+      { title: 'Cable sizing uses aluminium data for voltage drop', text: 'Fix and recommended sizes now check voltage drop with the cable\'s own data (aluminium, single-core, busduct) on every circuit, not copper; a motor\'s suggested size also keeps the starting drop within its limit. Copper circuits size as before. Bad numbers (negative load or length, a power factor outside 0 to 1, a missing voltage) now show as an error instead of a plausible result.' }
+    ]
+  },
+  {
     version: '2.462', date: '2026-12-10',
     items: [
       { title: 'The assistant renames panels', text: 'Type "rename panels by level" (or "rename SMDBs on L1 by level"), "renumber SMDBs from 5" or "rename DB-03 to DB-KITCHEN". The assistant lists every old and new name first and stops on a name that is already taken; Rename applies it as one Undo step, and feeders, sheets and earthing follow the new names as they do on the Panels page. Delete and move stay on the board\'s menu.' }

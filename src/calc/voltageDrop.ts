@@ -1,9 +1,9 @@
-import { cables, getCable } from './cableTable';
+import { cables, getCable, resolveCable } from './cableTable';
 import { feederVoltageV } from './boardVoltage';
 import { feederFamily } from './cableFamily';
 import { rule } from '../database/catalog';
 import { busductPerKm } from './busduct';
-import { boardDemandKw, cableLengthM, designCurrentA, feederStartVdPct, incomerBasis, rOperatingOhmPerKm, runsOf, upstreamVoltageDropPct, type Status } from './electrical';
+import { boardDemandKw, cableLengthM, designCurrentA, feederStartVdPct, incomerBasis, rOperatingOhmPerKm, runsOf, upstreamVoltageDropPct, validLoadKw, validPowerFactor, validVoltageV, type Status } from './electrical';
 import { isScheduleCircuit, scheduleCircuits } from './loadSchedule';
 import { boardsInSupplyOrder, loadTypeOf } from './summary';
 import { isMotor, starterInfo, starterOf } from './motor';
@@ -73,7 +73,7 @@ export function vdRow(project: Project, f: Feeder): VdRow {
   // Incomers: P and Q of everything downstream (not the stored PF). The current and the drop can be
   // governed by different phases; the drop is derived from its own phase's current and PF.
   const inc = f.feedsBoardId ? incomerBasis(f, project) : undefined;
-  const pf = inc ? inc.current.pf : f.powerFactor;
+  const pf = inc ? inc.current.pf : validPowerFactor(f.powerFactor);
   const vdA = inc ? inc.vd.a : ib;
   const vdPf = inc ? inc.vd.pf : pf;
   const sin = inc ? inc.vd.sin : Math.sqrt(Math.max(0, 1 - pf * pf));
@@ -86,8 +86,8 @@ export function vdRow(project: Project, f: Feeder): VdRow {
   const xOhmPerKm = bd?.x ?? getCable(f.cableCsaMm2, family).xOhmPerKm;
   const z = (rOhmPerKm * vdPf + xOhmPerKm * sin) / (bd ? 1 : runsOf(f));
   const mvPerAm = (threePhase ? SQRT3 : 2) * z;
-  const vdV = (mvPerAm * vdA * (bd ? f.lengthM : cableLengthM(f.lengthM))) / 1000;
-  const boardV = feederVoltageV(project, f);
+  const vdV = (mvPerAm * vdA * cableLengthM(f.lengthM)) / 1000;
+  const boardV = validVoltageV(feederVoltageV(project, f));
   const baseV = threePhase ? boardV : boardV / SQRT3;
   const vdPct = (vdV / baseV) * 100;
   const upstreamPct = feederStartVdPct(project, f); // a riser tap-off board's incomer starts at its tap-off
@@ -100,7 +100,7 @@ export function vdRow(project: Project, f: Feeder): VdRow {
     toBoard,
     toName: toBoard ? toBoard.id : f.name || f.id,
     toType: toBoard ? toBoard.kind ?? 'DB' : isMotor(f) ? `${typeLabel(f)} (${starterInfo(starterOf(f)).short})` : typeLabel(f),
-    loadKw: f.feedsBoardId ? boardDemandKw(project, f.feedsBoardId) : f.loadKw * f.demandFactor,
+    loadKw: f.feedsBoardId ? boardDemandKw(project, f.feedsBoardId) : validLoadKw(f.loadKw) * validLoadKw(f.demandFactor),
     scheduleCircuits: f.feedsBoardId ? scheduleCircuits(project, f.feedsBoardId).length : 0,
     pf,
     ib,
@@ -137,13 +137,15 @@ export function vdPath(project: Project, f: Feeder): VdRow[] {
   return chain.map((x) => vdRow(project, x));
 }
 
-/** Smallest cable size (same runs) that brings the total drop within the
- * limit, never smaller than now; undefined when none does. */
+/** Smallest cable size (same runs) that brings the total drop (and motor starting
+ * drop, if applicable) within limits, never smaller than now; undefined when none does. */
 export function suggestCable(project: Project, f: Feeder): { csaMm2: number; totalPct: number } | undefined {
+  const family = feederFamily(project, f), startLimit = motorStartVdLimit();
   for (const c of cables()) {
     if (c.csaMm2 <= f.cableCsaMm2) continue;
+    if (!f.busduct && !resolveCable(c.csaMm2, family)) continue;
     const r = vdRow(project, { ...f, cableCsaMm2: c.csaMm2 });
-    if (r.totalPct <= r.limitPct) return { csaMm2: c.csaMm2, totalPct: r.totalPct };
+    if (r.totalPct <= r.limitPct && (r.startPct === undefined || r.startPct <= startLimit)) return { csaMm2: c.csaMm2, totalPct: r.totalPct };
   }
   return undefined;
 }
@@ -202,6 +204,7 @@ export interface CableSuggestions {
 export function suggestCableSizes(project: Project): CableSuggestions {
   let cur = project;
   const out: CableSuggestions = { project, changed: [], typed: [], none: [] };
+  const startLimit = motorStartVdLimit();
   const first = (list: string[], id: string) => { if (!list.includes(id)) list.push(id); };
   // A bigger final circuit can make another one the worst of its board, so the worst ones are looked at again until none changes.
   for (let pass = 0; pass < 20; pass++) {
@@ -211,7 +214,7 @@ export function suggestCableSizes(project: Project): CableSuggestions {
       const f = cur.feeders.find((x) => x.id === id);
       if (!f) continue;
       const r = vdRow(cur, f);
-      if (!(r.totalPct > r.limitPct)) continue;
+      if (!(r.totalPct > r.limitPct || (r.startPct !== undefined && r.startPct > startLimit))) continue;
       if (f.manualSize) { first(out.typed, id); continue; }
       const s = suggestCable(cur, f);
       if (!s) { first(out.none, id); continue; }
