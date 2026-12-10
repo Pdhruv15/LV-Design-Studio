@@ -568,10 +568,12 @@ export default function App() {
   };
   setViewRef.current = setView;
   // The sheets page shows the sheets of the tab it is open on: the SLD and Schematic tabs the SLD, riser and earthing
-  // sheets, Design CAD the whole set. A plan sheet asked for on the SLD tab opens in Design CAD instead.
-  const sheetsScope: 'schematic' | 'all' = ribbonTab === 'sld' || ribbonTab === 'schematic' ? 'schematic' : 'all';
+  // sheets, Design CAD the plan sheets. A sheet of the other kind asked for opens on its own tab instead.
+  const sheetsScope: 'schematic' | 'plans' = ribbonTab === 'sld' || ribbonTab === 'schematic' ? 'schematic' : 'plans';
   useEffect(() => {
-    if ((view === 'drawings' || view === 'drawing-register') && sheetsScope === 'schematic' && openSheet?.kind === 'plan') setRibbonTab('cad');
+    if (view !== 'drawings' && view !== 'drawing-register') return;
+    if (sheetsScope === 'schematic' && openSheet?.kind === 'plan') setRibbonTab('cad');
+    else if (sheetsScope === 'plans' && openSheet && openSheet.kind !== 'plan') setRibbonTab('sld');
   }, [view, sheetsScope, openSheet]);
   // A study project (a project opened, or one just set) never rests on a page or ribbon tab it hides.
   const studyNow = project.purpose;
@@ -1649,7 +1651,7 @@ export default function App() {
       }
       if (!mod && !e.altKey && (e.key === '[' || e.key === ']') && here === 'drawings') {
         // Previous / next sheet in Design CAD → Sheets (All sheets first).
-        const ids = [null, ...setOf(project).sheets.filter((x) => sheetsScope === 'all' || x.kind !== 'plan').map((x) => x.id)];
+        const ids = [null, ...setOf(project).sheets.filter((x) => (x.kind === 'plan') === (sheetsScope === 'plans')).map((x) => x.id)];
         const i = Math.max(0, ids.indexOf(sheetTab));
         const next = ids[Math.min(ids.length - 1, Math.max(0, i + (e.key === ']' ? 1 : -1)))];
         if (next !== sheetTab) { e.preventDefault(); setSheetTab(next); }
@@ -2285,7 +2287,7 @@ export default function App() {
             {(view === 'drawings' || view === 'drawing-register') && (
               <CadSheets project={project} calcProject={calcProject} results={allResults} annotations={annotations} run={run} sheetId={sheetTab} tab={drawingsTab} ui={sheetUi}
                 onActive={setSheetTab} onChange={(p) => setProject(p, { step: true })} onStatus={setStatus} onOpen={setView}
-                scope={sheetsScope} onOpenCad={() => setRibbonTab('cad')} />
+                scope={sheetsScope} onOpenCad={() => setRibbonTab('cad')} onOpenSld={() => setRibbonTab('sld')} />
             )}
             {view === 'parameters' && <ParametersView project={project} onChange={(p) => setProject(p, { step: true })} onStatus={setStatus} onTitleBlock={() => setView('titleblock')} />}
             {view === 'titleblock' && <TitleBlockDesigner project={project} onChange={(p) => setProject(p, { step: true })} onStatus={setStatus} onParams={() => setView('parameters')}

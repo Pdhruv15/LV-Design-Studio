@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.455', date: '2026-12-10',
+    items: [
+      { title: 'Design CAD → Sheets shows plan sheets only', text: 'The Design CAD sheet manager now lists, counts, filters and exports the plan sheets (lighting, power, ELV and containment layouts). SLD, riser and earthing sheets stay in SLD → Sheets, with a link at the foot of the list.', action: 'sheets', actionLabel: 'Open Sheets' }
+    ]
+  },
+  {
     version: '2.453', date: '2026-12-10',
     items: [
       { title: 'Project Assistant: set up boards and ask about the project by typing', text: 'Press Assistant in the top bar and type, for example, "1 MDB feeding 3 SMDBs, and 1 DB under SMDB-02" or "Building A with ground, 1st to 3rd floor and roof". It shows what it would add and changes nothing until you press Create; one Undo removes it. You can also ask "What is failing?" or "What feeds DB-03?" and click a row to go there. It runs on this computer and reads only what you type. In Search ⌘K, "Ask the assistant" sends your text to it.' }

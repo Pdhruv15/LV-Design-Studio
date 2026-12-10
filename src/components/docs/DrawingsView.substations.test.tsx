@@ -16,7 +16,7 @@ describe('Design CAD → Sheets: One sheet per substation', () => {
   const change = vi.fn();
   beforeEach(() => { change.mockReset(); host = document.body.appendChild(document.createElement('div')); root = createRoot(host); });
   afterEach(() => { act(() => root.unmount()); document.body.innerHTML = ''; });
-  const draw = (p: Project, tab: DrawingsTab) => act(() => root.render(<DrawingsView project={p} initialTab={tab} onChange={change} onStatus={() => {}} onOpen={() => {}} />));
+  const draw = (p: Project, tab: DrawingsTab) => act(() => root.render(<DrawingsView project={p} initialTab={tab} scope="schematic" onChange={change} onStatus={() => {}} onOpen={() => {}} />));
   const button = () => [...host.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === 'One sheet per substation');
 
   it('is offered once a main board names its substation or RMU, and makes the MV overview first', async () => {
