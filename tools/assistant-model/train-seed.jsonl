@@ -1,0 +1,1005 @@
+{"text":"determine cable cross section for SMDB-41","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"select protective device trip curve for DB-42","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"calculate short circuit withstand rating for MDB-41","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"propose incomer fuse size for MCC-41","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"strip out DB-43 from the schedule","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"transfer SMDB-43 to Wing Quartz","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"detach EDB-42 from ESMDB-41","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"discard all spare circuits in DB-44","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"insert ninety distribution boards across campus","expected":{"v":1,"type":"refused","reason":"too-many","message":"Too many boards (limit is 50). Split this into smaller steps."}}
+{"text":"provision sixty five sub-main panels","expected":{"v":1,"type":"refused","reason":"too-many","message":"Too many boards (limit is 50). Split this into smaller steps."}}
+{"text":"send this workbook by fax to site office","expected":{"v":1,"type":"refused","reason":"not-supported","message":"I can't do that here. I only help with board setup, navigation, and project questions."}}
+{"text":"render a photorealistic walkthrough of the plant room","expected":{"v":1,"type":"refused","reason":"not-supported","message":"I can't do that here. I only help with board setup, navigation, and project questions."}}
+{"text":"schedule a meeting with the structural team","expected":{"v":1,"type":"refused","reason":"not-supported","message":"I can't do that here. I only help with board setup, navigation, and project questions."}}
+{"text":"sync my local files with remote storage","expected":{"v":1,"type":"refused","reason":"not-supported","message":"I can't do that here. I only help with board setup, navigation, and project questions."}}
+{"text":"generate an invoice for phase one consultancy","expected":{"v":1,"type":"refused","reason":"not-supported","message":"I can't do that here. I only help with board setup, navigation, and project questions."}}
+{"text":"project name: Onyx Galleria; client: Solstice Corp; contractor: Foundry Works","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","name":"Onyx Galleria","owner":"Solstice Corp","contractor":"Foundry Works"}}}
+{"text":"plot number: 36-FF; contractor: Ironclad Group; project name: Linden Quarters","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","plot":"36-FF","contractor":"Ironclad Group","name":"Linden Quarters"}}}
+{"text":"project name: Linden Quarters; client: Veridian Estates; contractor: Ironclad Group","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","name":"Linden Quarters","owner":"Veridian Estates","contractor":"Ironclad Group"}}}
+{"text":"client: Meridian Trust; project number: J-956; consultant: Vector Advisory","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","owner":"Meridian Trust","number":"J-956","consultant":"Vector Advisory"}}}
+{"text":"project name: Cobalt Plaza; client: Meridian Trust; contractor: Ironclad Group","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","name":"Cobalt Plaza","owner":"Meridian Trust","contractor":"Ironclad Group"}}}
+{"text":"project name: Maple Studios; client: Calder Ventures; contractor: Redwood Civil","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","name":"Maple Studios","owner":"Calder Ventures","contractor":"Redwood Civil"}}}
+{"text":"project name: Maple Studios; client: Boreal Assets; contractor: Beacon Build","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","name":"Maple Studios","owner":"Boreal Assets","contractor":"Beacon Build"}}}
+{"text":"plot number: 14-DD; contractor: Beacon Build; project name: Amber Gardens","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","plot":"14-DD","contractor":"Beacon Build","name":"Amber Gardens"}}}
+{"text":"plot number: 25-EE; contractor: Beacon Build; project name: Cobalt Plaza","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","plot":"25-EE","contractor":"Beacon Build","name":"Cobalt Plaza"}}}
+{"text":"plot number: 36-FF; contractor: Redwood Civil; project name: Indigo Suites","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","plot":"36-FF","contractor":"Redwood Civil","name":"Indigo Suites"}}}
+{"text":"plot number: 25-EE; contractor: Redwood Civil; project name: Cobalt Plaza","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","plot":"25-EE","contractor":"Redwood Civil","name":"Cobalt Plaza"}}}
+{"text":"plot number: 25-EE; contractor: Foundry Works; project name: Linden Quarters","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","plot":"25-EE","contractor":"Foundry Works","name":"Linden Quarters"}}}
+{"text":"project name: Linden Quarters; client: Solstice Corp; contractor: Ironclad Group","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","name":"Linden Quarters","owner":"Solstice Corp","contractor":"Ironclad Group"}}}
+{"text":"plot number: 14-DD; contractor: Redwood Civil; project name: Indigo Suites","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","plot":"14-DD","contractor":"Redwood Civil","name":"Indigo Suites"}}}
+{"text":"project name: Saffron Commons; client: Veridian Estates; contractor: Ironclad Group","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","name":"Saffron Commons","owner":"Veridian Estates","contractor":"Ironclad Group"}}}
+{"text":"plot number: 36-FF; contractor: Beacon Build; project name: Quartz Lofts","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","plot":"36-FF","contractor":"Beacon Build","name":"Quartz Lofts"}}}
+{"text":"project name: Maple Studios; client: Calder Ventures; contractor: Foundry Works","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","name":"Maple Studios","owner":"Calder Ventures","contractor":"Foundry Works"}}}
+{"text":"project name: Jasper Terrace; client: Veridian Estates; contractor: Ironclad Group","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","name":"Jasper Terrace","owner":"Veridian Estates","contractor":"Ironclad Group"}}}
+{"text":"plot number: 36-FF; contractor: Ironclad Group; project name: Amber Gardens","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","plot":"36-FF","contractor":"Ironclad Group","name":"Amber Gardens"}}}
+{"text":"project name: Birch Pavilion; client: Veridian Estates; contractor: Beacon Build","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","name":"Birch Pavilion","owner":"Veridian Estates","contractor":"Beacon Build"}}}
+{"text":"plot number: 71-AA; contractor: Foundry Works; project name: Linden Quarters","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","plot":"71-AA","contractor":"Foundry Works","name":"Linden Quarters"}}}
+{"text":"project name: Maple Studios; client: Veridian Estates; contractor: Beacon Build","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","name":"Maple Studios","owner":"Veridian Estates","contractor":"Beacon Build"}}}
+{"text":"client: Meridian Trust; project number: J-945; consultant: Strata Design","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","owner":"Meridian Trust","number":"J-945","consultant":"Strata Design"}}}
+{"text":"client: Boreal Assets; project number: J-923; consultant: Vector Advisory","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","owner":"Boreal Assets","number":"J-923","consultant":"Vector Advisory"}}}
+{"text":"plot number: 71-AA; contractor: Ironclad Group; project name: Cobalt Plaza","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","plot":"71-AA","contractor":"Ironclad Group","name":"Cobalt Plaza"}}}
+{"text":"plot number: 93-CC; contractor: Ironclad Group; project name: Cobalt Plaza","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","plot":"93-CC","contractor":"Ironclad Group","name":"Cobalt Plaza"}}}
+{"text":"plot number: 71-AA; contractor: Beacon Build; project name: Jasper Terrace","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","plot":"71-AA","contractor":"Beacon Build","name":"Jasper Terrace"}}}
+{"text":"project name: Quartz Lofts; client: Calder Ventures; contractor: Ironclad Group","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","name":"Quartz Lofts","owner":"Calder Ventures","contractor":"Ironclad Group"}}}
+{"text":"client: Veridian Estates; project number: J-956; consultant: Vector Advisory","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","owner":"Veridian Estates","number":"J-956","consultant":"Vector Advisory"}}}
+{"text":"project name: Saffron Commons; client: Boreal Assets; contractor: Foundry Works","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","name":"Saffron Commons","owner":"Boreal Assets","contractor":"Foundry Works"}}}
+{"text":"plot number: 82-BB; contractor: Foundry Works; project name: Cobalt Plaza","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","plot":"82-BB","contractor":"Foundry Works","name":"Cobalt Plaza"}}}
+{"text":"client: Vanguard Realty; project number: J-945; consultant: Helix Partners","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","owner":"Vanguard Realty","number":"J-945","consultant":"Helix Partners"}}}
+{"text":"plot number: 36-FF; contractor: Redwood Civil; project name: Flint Workshops","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","plot":"36-FF","contractor":"Redwood Civil","name":"Flint Workshops"}}}
+{"text":"project name: Cobalt Plaza; client: Meridian Trust; contractor: Redwood Civil","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","name":"Cobalt Plaza","owner":"Meridian Trust","contractor":"Redwood Civil"}}}
+{"text":"plot number: 14-DD; contractor: Foundry Works; project name: Linden Quarters","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","plot":"14-DD","contractor":"Foundry Works","name":"Linden Quarters"}}}
+{"text":"client: Veridian Estates; project number: J-901; consultant: Strata Design","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","owner":"Veridian Estates","number":"J-901","consultant":"Strata Design"}}}
+{"text":"client: Vanguard Realty; project number: J-945; consultant: Strata Design","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","owner":"Vanguard Realty","number":"J-945","consultant":"Strata Design"}}}
+{"text":"plot number: 25-EE; contractor: Redwood Civil; project name: Amber Gardens","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","plot":"25-EE","contractor":"Redwood Civil","name":"Amber Gardens"}}}
+{"text":"plot number: 82-BB; contractor: Ironclad Group; project name: Saffron Commons","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","plot":"82-BB","contractor":"Ironclad Group","name":"Saffron Commons"}}}
+{"text":"plot number: 36-FF; contractor: Redwood Civil; project name: Cobalt Plaza","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","plot":"36-FF","contractor":"Redwood Civil","name":"Cobalt Plaza"}}}
+{"text":"client: Vanguard Realty; project number: J-923; consultant: Helix Partners","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","owner":"Vanguard Realty","number":"J-923","consultant":"Helix Partners"}}}
+{"text":"plot number: 25-EE; contractor: Foundry Works; project name: Granite Arcade","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","plot":"25-EE","contractor":"Foundry Works","name":"Granite Arcade"}}}
+{"text":"project name: Kestrel Depot; client: Vanguard Realty; contractor: Foundry Works","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","name":"Kestrel Depot","owner":"Vanguard Realty","contractor":"Foundry Works"}}}
+{"text":"plot number: 71-AA; contractor: Ironclad Group; project name: Birch Pavilion","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","plot":"71-AA","contractor":"Ironclad Group","name":"Birch Pavilion"}}}
+{"text":"client: Veridian Estates; project number: J-901; consultant: Vector Advisory","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","owner":"Veridian Estates","number":"J-901","consultant":"Vector Advisory"}}}
+{"text":"project name: Granite Arcade; client: Vanguard Realty; contractor: Beacon Build","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","name":"Granite Arcade","owner":"Vanguard Realty","contractor":"Beacon Build"}}}
+{"text":"client: Solstice Corp; project number: J-945; consultant: Strata Design","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","owner":"Solstice Corp","number":"J-945","consultant":"Strata Design"}}}
+{"text":"plot number: 82-BB; contractor: Ironclad Group; project name: Kestrel Depot","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","plot":"82-BB","contractor":"Ironclad Group","name":"Kestrel Depot"}}}
+{"text":"client: Veridian Estates; project number: J-923; consultant: Vector Advisory","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","owner":"Veridian Estates","number":"J-923","consultant":"Vector Advisory"}}}
+{"text":"project name: Flint Workshops; client: Boreal Assets; contractor: Beacon Build","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","name":"Flint Workshops","owner":"Boreal Assets","contractor":"Beacon Build"}}}
+{"text":"plot number: 36-FF; contractor: Redwood Civil; project name: Driftwood Lodge","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","plot":"36-FF","contractor":"Redwood Civil","name":"Driftwood Lodge"}}}
+{"text":"project name: Cobalt Plaza; client: Calder Ventures; contractor: Redwood Civil","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","name":"Cobalt Plaza","owner":"Calder Ventures","contractor":"Redwood Civil"}}}
+{"text":"project name: Jasper Terrace; client: Solstice Corp; contractor: Foundry Works","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","name":"Jasper Terrace","owner":"Solstice Corp","contractor":"Foundry Works"}}}
+{"text":"project name: Amber Gardens; client: Meridian Trust; contractor: Ironclad Group","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","name":"Amber Gardens","owner":"Meridian Trust","contractor":"Ironclad Group"}}}
+{"text":"plot number: 82-BB; contractor: Foundry Works; project name: Jasper Terrace","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","plot":"82-BB","contractor":"Foundry Works","name":"Jasper Terrace"}}}
+{"text":"plot number: 93-CC; contractor: Foundry Works; project name: Flint Workshops","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","plot":"93-CC","contractor":"Foundry Works","name":"Flint Workshops"}}}
+{"text":"project name: Saffron Commons; client: Vanguard Realty; contractor: Redwood Civil","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","name":"Saffron Commons","owner":"Vanguard Realty","contractor":"Redwood Civil"}}}
+{"text":"project name: Kestrel Depot; client: Meridian Trust; contractor: Foundry Works","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","name":"Kestrel Depot","owner":"Meridian Trust","contractor":"Foundry Works"}}}
+{"text":"client: Meridian Trust; project number: J-945; consultant: Keystone Systems","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","owner":"Meridian Trust","number":"J-945","consultant":"Keystone Systems"}}}
+{"text":"client: Solstice Corp; project number: J-956; consultant: Helix Partners","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","owner":"Solstice Corp","number":"J-956","consultant":"Helix Partners"}}}
+{"text":"client: Vanguard Realty; project number: J-912; consultant: Helix Partners","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","owner":"Vanguard Realty","number":"J-912","consultant":"Helix Partners"}}}
+{"text":"project name: Jasper Terrace; client: Calder Ventures; contractor: Ironclad Group","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","name":"Jasper Terrace","owner":"Calder Ventures","contractor":"Ironclad Group"}}}
+{"text":"plot number: 93-CC; contractor: Redwood Civil; project name: Amber Gardens","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","plot":"93-CC","contractor":"Redwood Civil","name":"Amber Gardens"}}}
+{"text":"project name: Cobalt Plaza; client: Veridian Estates; contractor: Ironclad Group","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","name":"Cobalt Plaza","owner":"Veridian Estates","contractor":"Ironclad Group"}}}
+{"text":"plot number: 71-AA; contractor: Redwood Civil; project name: Linden Quarters","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","plot":"71-AA","contractor":"Redwood Civil","name":"Linden Quarters"}}}
+{"text":"client: Solstice Corp; project number: J-923; consultant: Strata Design","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","owner":"Solstice Corp","number":"J-923","consultant":"Strata Design"}}}
+{"text":"plot number: 93-CC; contractor: Ironclad Group; project name: Amber Gardens","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","plot":"93-CC","contractor":"Ironclad Group","name":"Amber Gardens"}}}
+{"text":"create Podium Westgate has GF, M, L1, L2, L3, L4, URF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Podium Westgate","levels":["GF","M","1F","2F","3F","4F","URF"]}}}
+{"text":"create Tower Solstice has B3, B2, LG, GF, floors 1 to 3, URF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Tower Solstice","levels":["B3","B2","LG","GF","1F","2F","3F","URF"]}}}
+{"text":"create Block Meridian has LG, GF, floors 1 to 6, RF, URF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Block Meridian","levels":["LG","GF","1F","2F","3F","4F","5F","6F","RF","URF"]}}}
+{"text":"set up Podium Eastgate floors: LG, GF, L1, L3, L5, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Podium Eastgate","levels":["LG","GF","1F","3F","5F","RF"]}}}
+{"text":"create Podium Westgate has B3, B1, GF, L1, L2, L5, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Podium Westgate","levels":["B3","B1","GF","1F","2F","5F","RF"]}}}
+{"text":"create Block Horizon has B2, B1, GF, floors 2 to 5, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Block Horizon","levels":["B2","B1","GF","2F","3F","4F","5F","RF"]}}}
+{"text":"create Wing Quartz has GF, M, L1, L2, L3, L4, URF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Wing Quartz","levels":["GF","M","1F","2F","3F","4F","URF"]}}}
+{"text":"set up Wing Quartz floors: LG, GF, L1, L3, L5, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Wing Quartz","levels":["LG","GF","1F","3F","5F","RF"]}}}
+{"text":"set up Tower Zenith floors: B3 to B1, GF, L1, L2, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Tower Zenith","levels":["B3","B2","B1","GF","1F","2F","RF"]}}}
+{"text":"set up Block Horizon floors: GF, floors 1 to 5, URF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Block Horizon","levels":["GF","1F","2F","3F","4F","5F","URF"]}}}
+{"text":"create Podium Eastgate has B3, B2, LG, GF, floors 1 to 3, URF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Podium Eastgate","levels":["B3","B2","LG","GF","1F","2F","3F","URF"]}}}
+{"text":"set up Tower Solstice floors: GF, floors 1 to 5, URF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Tower Solstice","levels":["GF","1F","2F","3F","4F","5F","URF"]}}}
+{"text":"create Podium Westgate has B2, B1, GF, floors 2 to 5, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Podium Westgate","levels":["B2","B1","GF","2F","3F","4F","5F","RF"]}}}
+{"text":"create Tower Solstice has B3, B1, GF, L1, L2, L5, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Tower Solstice","levels":["B3","B1","GF","1F","2F","5F","RF"]}}}
+{"text":"create Block Meridian has B2, B1, GF, floors 2 to 5, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Block Meridian","levels":["B2","B1","GF","2F","3F","4F","5F","RF"]}}}
+{"text":"set up Block Meridian floors: B2, LG, GF, M, L1, L2, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Block Meridian","levels":["B2","LG","GF","M","1F","2F","RF"]}}}
+{"text":"create Podium Eastgate has LG, GF, floors 1 to 6, RF, URF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Podium Eastgate","levels":["LG","GF","1F","2F","3F","4F","5F","6F","RF","URF"]}}}
+{"text":"set up Tower Solstice floors: LG, GF, L1, L3, L5, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Tower Solstice","levels":["LG","GF","1F","3F","5F","RF"]}}}
+{"text":"set up Podium Westgate floors: B3 to B1, GF, L1, L2, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Podium Westgate","levels":["B3","B2","B1","GF","1F","2F","RF"]}}}
+{"text":"create Wing Cobalt has B2, B1, GF, floors 2 to 5, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Wing Cobalt","levels":["B2","B1","GF","2F","3F","4F","5F","RF"]}}}
+{"text":"create Block Meridian has GF, M, L1, L2, L3, L4, URF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Block Meridian","levels":["GF","M","1F","2F","3F","4F","URF"]}}}
+{"text":"create Tower Zenith has B2, B1, GF, floors 2 to 5, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Tower Zenith","levels":["B2","B1","GF","2F","3F","4F","5F","RF"]}}}
+{"text":"set up Tower Solstice floors: B3 to B1, GF, L1, L2, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Tower Solstice","levels":["B3","B2","B1","GF","1F","2F","RF"]}}}
+{"text":"set up Wing Cobalt floors: B2, LG, GF, M, L1, L2, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Wing Cobalt","levels":["B2","LG","GF","M","1F","2F","RF"]}}}
+{"text":"set up Block Meridian floors: LG, GF, L1, L3, L5, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Block Meridian","levels":["LG","GF","1F","3F","5F","RF"]}}}
+{"text":"set up Wing Quartz floors: B3 to B1, GF, L1, L2, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Wing Quartz","levels":["B3","B2","B1","GF","1F","2F","RF"]}}}
+{"text":"create Podium Eastgate has B3, B1, GF, L1, L2, L5, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Podium Eastgate","levels":["B3","B1","GF","1F","2F","5F","RF"]}}}
+{"text":"set up Tower Zenith floors: B2, LG, GF, M, L1, L2, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Tower Zenith","levels":["B2","LG","GF","M","1F","2F","RF"]}}}
+{"text":"create Tower Zenith has B3, B2, LG, GF, floors 1 to 3, URF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Tower Zenith","levels":["B3","B2","LG","GF","1F","2F","3F","URF"]}}}
+{"text":"set up Podium Westgate floors: B2, LG, GF, M, L1, L2, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Podium Westgate","levels":["B2","LG","GF","M","1F","2F","RF"]}}}
+{"text":"create Wing Cobalt has LG, GF, M, floors 1 to 4, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Wing Cobalt","levels":["LG","GF","M","1F","2F","3F","4F","RF"]}}}
+{"text":"create Block Horizon has B3, B2, LG, GF, floors 1 to 3, URF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Block Horizon","levels":["B3","B2","LG","GF","1F","2F","3F","URF"]}}}
+{"text":"create Block Horizon has B3, B1, GF, L1, L2, L5, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Block Horizon","levels":["B3","B1","GF","1F","2F","5F","RF"]}}}
+{"text":"set up Block Horizon floors: LG, GF, L1, L3, L5, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Block Horizon","levels":["LG","GF","1F","3F","5F","RF"]}}}
+{"text":"create Wing Quartz has B3, B1, GF, L1, L2, L5, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Wing Quartz","levels":["B3","B1","GF","1F","2F","5F","RF"]}}}
+{"text":"create Podium Westgate has LG, GF, floors 1 to 6, RF, URF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Podium Westgate","levels":["LG","GF","1F","2F","3F","4F","5F","6F","RF","URF"]}}}
+{"text":"create Tower Zenith has GF, M, L1, L2, L3, L4, URF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Tower Zenith","levels":["GF","M","1F","2F","3F","4F","URF"]}}}
+{"text":"create Block Horizon has GF, M, L1, L2, L3, L4, URF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Block Horizon","levels":["GF","M","1F","2F","3F","4F","URF"]}}}
+{"text":"create Tower Solstice has LG, GF, floors 1 to 6, RF, URF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Tower Solstice","levels":["LG","GF","1F","2F","3F","4F","5F","6F","RF","URF"]}}}
+{"text":"set up Block Horizon floors: B3 to B1, GF, L1, L2, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Block Horizon","levels":["B3","B2","B1","GF","1F","2F","RF"]}}}
+{"text":"create Podium Eastgate has LG, GF, M, floors 1 to 4, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Podium Eastgate","levels":["LG","GF","M","1F","2F","3F","4F","RF"]}}}
+{"text":"create Tower Zenith has B3, B1, GF, L1, L2, L5, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Tower Zenith","levels":["B3","B1","GF","1F","2F","5F","RF"]}}}
+{"text":"create Podium Westgate has LG, GF, M, floors 1 to 4, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Podium Westgate","levels":["LG","GF","M","1F","2F","3F","4F","RF"]}}}
+{"text":"create Block Horizon has LG, GF, M, floors 1 to 4, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Block Horizon","levels":["LG","GF","M","1F","2F","3F","4F","RF"]}}}
+{"text":"create Podium Eastgate has B2, B1, GF, floors 2 to 5, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Podium Eastgate","levels":["B2","B1","GF","2F","3F","4F","5F","RF"]}}}
+{"text":"set up Wing Cobalt floors: LG, GF, L1, L3, L5, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Wing Cobalt","levels":["LG","GF","1F","3F","5F","RF"]}}}
+{"text":"create Block Meridian has LG, GF, M, floors 1 to 4, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Block Meridian","levels":["LG","GF","M","1F","2F","3F","4F","RF"]}}}
+{"text":"create Tower Zenith has LG, GF, floors 1 to 6, RF, URF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Tower Zenith","levels":["LG","GF","1F","2F","3F","4F","5F","6F","RF","URF"]}}}
+{"text":"set up Wing Quartz floors: B2, LG, GF, M, L1, L2, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Wing Quartz","levels":["B2","LG","GF","M","1F","2F","RF"]}}}
+{"text":"set up Wing Cobalt floors: B3 to B1, GF, L1, L2, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Wing Cobalt","levels":["B3","B2","B1","GF","1F","2F","RF"]}}}
+{"text":"set up Block Horizon floors: B2, LG, GF, M, L1, L2, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Block Horizon","levels":["B2","LG","GF","M","1F","2F","RF"]}}}
+{"text":"set up Podium Westgate floors: LG, GF, L1, L3, L5, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Podium Westgate","levels":["LG","GF","1F","3F","5F","RF"]}}}
+{"text":"set up Block Meridian floors: GF, floors 1 to 5, URF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Block Meridian","levels":["GF","1F","2F","3F","4F","5F","URF"]}}}
+{"text":"create Tower Solstice has LG, GF, M, floors 1 to 4, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Tower Solstice","levels":["LG","GF","M","1F","2F","3F","4F","RF"]}}}
+{"text":"create Wing Quartz has LG, GF, floors 1 to 6, RF, URF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Wing Quartz","levels":["LG","GF","1F","2F","3F","4F","5F","6F","RF","URF"]}}}
+{"text":"create Wing Quartz has B3, B2, LG, GF, floors 1 to 3, URF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Wing Quartz","levels":["B3","B2","LG","GF","1F","2F","3F","URF"]}}}
+{"text":"create Wing Cobalt has GF, M, L1, L2, L3, L4, URF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Wing Cobalt","levels":["GF","M","1F","2F","3F","4F","URF"]}}}
+{"text":"create Tower Zenith has LG, GF, M, floors 1 to 4, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Tower Zenith","levels":["LG","GF","M","1F","2F","3F","4F","RF"]}}}
+{"text":"create Wing Quartz has LG, GF, M, floors 1 to 4, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Wing Quartz","levels":["LG","GF","M","1F","2F","3F","4F","RF"]}}}
+{"text":"set up Tower Zenith floors: LG, GF, L1, L3, L5, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Tower Zenith","levels":["LG","GF","1F","3F","5F","RF"]}}}
+{"text":"create Wing Cobalt has B3, B2, LG, GF, floors 1 to 3, URF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Wing Cobalt","levels":["B3","B2","LG","GF","1F","2F","3F","URF"]}}}
+{"text":"create Block Meridian has B3, B2, LG, GF, floors 1 to 3, URF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Block Meridian","levels":["B3","B2","LG","GF","1F","2F","3F","URF"]}}}
+{"text":"set up Podium Eastgate floors: GF, floors 1 to 5, URF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Podium Eastgate","levels":["GF","1F","2F","3F","4F","5F","URF"]}}}
+{"text":"create Tower Solstice has B2, B1, GF, floors 2 to 5, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Tower Solstice","levels":["B2","B1","GF","2F","3F","4F","5F","RF"]}}}
+{"text":"create Wing Cobalt has LG, GF, floors 1 to 6, RF, URF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Wing Cobalt","levels":["LG","GF","1F","2F","3F","4F","5F","6F","RF","URF"]}}}
+{"text":"set up Wing Cobalt floors: GF, floors 1 to 5, URF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Wing Cobalt","levels":["GF","1F","2F","3F","4F","5F","URF"]}}}
+{"text":"set up Podium Eastgate floors: B3 to B1, GF, L1, L2, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Podium Eastgate","levels":["B3","B2","B1","GF","1F","2F","RF"]}}}
+{"text":"each SMDB-41 has six emergency DBs","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EDB","count":6,"basis":"parent","under":"SMDB-41"}]}}}
+{"text":"each SMDB-42 has seven emergency DBs","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EDB","count":7,"basis":"parent","under":"SMDB-42"}]}}}
+{"text":"create three final distribution boards fed by SMDB-42","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":3,"basis":"total","under":"SMDB-42"}]}}}
+{"text":"each ESMDB-41 has five emergency DBs","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EDB","count":5,"basis":"parent","under":"ESMDB-41"}]}}}
+{"text":"create four emergency distribution boards fed by SMDB-42","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EDB","count":4,"basis":"total","under":"SMDB-42"}]}}}
+{"text":"each SMDB-44 has five distribution boards","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":5,"basis":"parent","under":"SMDB-44"}]}}}
+{"text":"each ESMDB-41 has four final boards","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":4,"basis":"parent","under":"ESMDB-41"}]}}}
+{"text":"each SMDB-41 has four distribution boards","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":4,"basis":"parent","under":"SMDB-41"}]}}}
+{"text":"create six emergency distribution boards fed by SMDB-41","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EDB","count":6,"basis":"total","under":"SMDB-41"}]}}}
+{"text":"create seven final distribution boards fed by SMDB-41","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":7,"basis":"total","under":"SMDB-41"}]}}}
+{"text":"create five final distribution boards fed by MDB-41","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":5,"basis":"total","under":"MDB-41"}]}}}
+{"text":"each SMDB-44 has five final boards","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":5,"basis":"parent","under":"SMDB-44"}]}}}
+{"text":"create five motor control centres fed by MDB-41","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"MCC","count":5,"basis":"total","under":"MDB-41"}]}}}
+{"text":"create seven emergency distribution boards fed by MDB-41","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EDB","count":7,"basis":"total","under":"MDB-41"}]}}}
+{"text":"create two motor control centres fed by SMDB-41","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"MCC","count":2,"basis":"total","under":"SMDB-41"}]}}}
+{"text":"each SMDB-42 has six final boards","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":6,"basis":"parent","under":"SMDB-42"}]}}}
+{"text":"each MDB-41 has four distribution boards","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":4,"basis":"parent","under":"MDB-41"}]}}}
+{"text":"each SMDB-41 has eight final boards","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":8,"basis":"parent","under":"SMDB-41"}]}}}
+{"text":"create seven final distribution boards fed by MDB-41","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":7,"basis":"total","under":"MDB-41"}]}}}
+{"text":"each MDB-42 has seven final boards","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":7,"basis":"parent","under":"MDB-42"}]}}}
+{"text":"each SMDB-43 has seven distribution boards","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":7,"basis":"parent","under":"SMDB-43"}]}}}
+{"text":"create six motor control centres fed by ESMDB-41","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"MCC","count":6,"basis":"total","under":"ESMDB-41"}]}}}
+{"text":"create two motor control centres fed by ESMDB-41","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"MCC","count":2,"basis":"total","under":"ESMDB-41"}]}}}
+{"text":"create three motor control centres fed by SMDB-42","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"MCC","count":3,"basis":"total","under":"SMDB-42"}]}}}
+{"text":"each MDB-41 has eight distribution boards","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":8,"basis":"parent","under":"MDB-41"}]}}}
+{"text":"each SMDB-42 has three distribution boards","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":3,"basis":"parent","under":"SMDB-42"}]}}}
+{"text":"each SMDB-41 has five emergency DBs","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EDB","count":5,"basis":"parent","under":"SMDB-41"}]}}}
+{"text":"each SMDB-43 has three final boards","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":3,"basis":"parent","under":"SMDB-43"}]}}}
+{"text":"each ESMDB-41 has eight emergency DBs","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EDB","count":8,"basis":"parent","under":"ESMDB-41"}]}}}
+{"text":"each SMDB-42 has five distribution boards","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":5,"basis":"parent","under":"SMDB-42"}]}}}
+{"text":"each MDB-41 has three emergency DBs","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EDB","count":3,"basis":"parent","under":"MDB-41"}]}}}
+{"text":"each MDB-41 has three final boards","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":3,"basis":"parent","under":"MDB-41"}]}}}
+{"text":"each MDB-42 has four distribution boards","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":4,"basis":"parent","under":"MDB-42"}]}}}
+{"text":"each SMDB-41 has seven emergency DBs","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EDB","count":7,"basis":"parent","under":"SMDB-41"}]}}}
+{"text":"each SMDB-44 has three emergency DBs","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EDB","count":3,"basis":"parent","under":"SMDB-44"}]}}}
+{"text":"each SMDB-44 has six final boards","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":6,"basis":"parent","under":"SMDB-44"}]}}}
+{"text":"each SMDB-41 has three emergency DBs","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EDB","count":3,"basis":"parent","under":"SMDB-41"}]}}}
+{"text":"create three final distribution boards fed by ESMDB-41","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":3,"basis":"total","under":"ESMDB-41"}]}}}
+{"text":"each ESMDB-41 has six emergency DBs","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EDB","count":6,"basis":"parent","under":"ESMDB-41"}]}}}
+{"text":"create four final distribution boards fed by SMDB-41","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":4,"basis":"total","under":"SMDB-41"}]}}}
+{"text":"create four motor control centres fed by SMDB-42","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"MCC","count":4,"basis":"total","under":"SMDB-42"}]}}}
+{"text":"create five emergency distribution boards fed by SMDB-42","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EDB","count":5,"basis":"total","under":"SMDB-42"}]}}}
+{"text":"create three emergency distribution boards fed by ESMDB-41","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EDB","count":3,"basis":"total","under":"ESMDB-41"}]}}}
+{"text":"each SMDB-44 has three distribution boards","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":3,"basis":"parent","under":"SMDB-44"}]}}}
+{"text":"create four motor control centres fed by ESMDB-41","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"MCC","count":4,"basis":"total","under":"ESMDB-41"}]}}}
+{"text":"each SMDB-43 has eight final boards","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":8,"basis":"parent","under":"SMDB-43"}]}}}
+{"text":"each SMDB-44 has four emergency DBs","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EDB","count":4,"basis":"parent","under":"SMDB-44"}]}}}
+{"text":"each SMDB-43 has three emergency DBs","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EDB","count":3,"basis":"parent","under":"SMDB-43"}]}}}
+{"text":"each SMDB-43 has four emergency DBs","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EDB","count":4,"basis":"parent","under":"SMDB-43"}]}}}
+{"text":"create four final distribution boards fed by ESMDB-41","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":4,"basis":"total","under":"ESMDB-41"}]}}}
+{"text":"create five final distribution boards fed by ESMDB-41","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":5,"basis":"total","under":"ESMDB-41"}]}}}
+{"text":"each ESMDB-41 has six final boards","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":6,"basis":"parent","under":"ESMDB-41"}]}}}
+{"text":"each SMDB-44 has three final boards","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":3,"basis":"parent","under":"SMDB-44"}]}}}
+{"text":"each SMDB-44 has eight emergency DBs","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EDB","count":8,"basis":"parent","under":"SMDB-44"}]}}}
+{"text":"each SMDB-41 has seven final boards","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":7,"basis":"parent","under":"SMDB-41"}]}}}
+{"text":"create two final distribution boards fed by MDB-41","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":2,"basis":"total","under":"MDB-41"}]}}}
+{"text":"create three motor control centres fed by ESMDB-41","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"MCC","count":3,"basis":"total","under":"ESMDB-41"}]}}}
+{"text":"each SMDB-41 has six distribution boards","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":6,"basis":"parent","under":"SMDB-41"}]}}}
+{"text":"each SMDB-41 has seven distribution boards","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":7,"basis":"parent","under":"SMDB-41"}]}}}
+{"text":"create six motor control centres fed by SMDB-42","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"MCC","count":6,"basis":"total","under":"SMDB-42"}]}}}
+{"text":"each MDB-42 has five final boards","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":5,"basis":"parent","under":"MDB-42"}]}}}
+{"text":"each MDB-41 has three distribution boards","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":3,"basis":"parent","under":"MDB-41"}]}}}
+{"text":"each SMDB-44 has seven distribution boards","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":7,"basis":"parent","under":"SMDB-44"}]}}}
+{"text":"create seven final distribution boards fed by ESMDB-41","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":7,"basis":"total","under":"ESMDB-41"}]}}}
+{"text":"create two final distribution boards fed by ESMDB-41","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":2,"basis":"total","under":"ESMDB-41"}]}}}
+{"text":"each MDB-41 has six final boards","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":6,"basis":"parent","under":"MDB-41"}]}}}
+{"text":"each MDB-42 has five distribution boards","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":5,"basis":"parent","under":"MDB-42"}]}}}
+{"text":"build the Museum Gallery folder template","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Museum Gallery"}}}
+{"text":"new job folder with Library Annex","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Library Annex"}}}
+{"text":"new job folder with Cinema Multiplex","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Cinema Multiplex"}}}
+{"text":"build the Food Court folder template","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Food Court"}}}
+{"text":"generate folder template: Cold Storage","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Cold Storage"}}}
+{"text":"generate folder template: Harbor Customs","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Harbor Customs"}}}
+{"text":"new job folder with Solar Substation","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Solar Substation"}}}
+{"text":"new job folder with Sports Arena","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Sports Arena"}}}
+{"text":"job folder template Ferry Terminal","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Ferry Terminal"}}}
+{"text":"new job folder with Botanical Dome","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Botanical Dome"}}}
+{"text":"generate folder template: Coastguard Base","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Coastguard Base"}}}
+{"text":"job folder template Coastguard Base","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Coastguard Base"}}}
+{"text":"generate folder template: University Hall","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"University Hall"}}}
+{"text":"new job folder with Opera Theatre","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Opera Theatre"}}}
+{"text":"generate folder template: Print Works","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Print Works"}}}
+{"text":"build the Harbor Customs folder template","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Harbor Customs"}}}
+{"text":"job folder template Fire Station","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Fire Station"}}}
+{"text":"generate folder template: Bakery Factory","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Bakery Factory"}}}
+{"text":"generate folder template: Sports Arena","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Sports Arena"}}}
+{"text":"build the Cold Storage folder template","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Cold Storage"}}}
+{"text":"build the Fire Station folder template","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Fire Station"}}}
+{"text":"new job folder with University Hall","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"University Hall"}}}
+{"text":"generate folder template: Metro Station","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Metro Station"}}}
+{"text":"generate folder template: Botanical Dome","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Botanical Dome"}}}
+{"text":"generate folder template: Solar Substation","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Solar Substation"}}}
+{"text":"new job folder with Museum Gallery","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Museum Gallery"}}}
+{"text":"job folder template Textile Mill","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Textile Mill"}}}
+{"text":"new job folder with Food Court","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Food Court"}}}
+{"text":"generate folder template: Airport Concourse","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Airport Concourse"}}}
+{"text":"build the Botanical Dome folder template","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Botanical Dome"}}}
+{"text":"job folder template Research Lab","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Research Lab"}}}
+{"text":"job folder template Metro Station","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Metro Station"}}}
+{"text":"new job folder with Cold Storage","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Cold Storage"}}}
+{"text":"job folder template Print Works","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Print Works"}}}
+{"text":"job folder template Solar Substation","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Solar Substation"}}}
+{"text":"new job folder with Bakery Factory","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Bakery Factory"}}}
+{"text":"generate folder template: Library Annex","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Library Annex"}}}
+{"text":"generate folder template: Museum Gallery","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Museum Gallery"}}}
+{"text":"job folder template University Hall","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"University Hall"}}}
+{"text":"job folder template Sports Arena","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Sports Arena"}}}
+{"text":"generate folder template: Textile Mill","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Textile Mill"}}}
+{"text":"build the Cinema Multiplex folder template","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Cinema Multiplex"}}}
+{"text":"build the Library Annex folder template","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Library Annex"}}}
+{"text":"build the Print Works folder template","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Print Works"}}}
+{"text":"job folder template Museum Gallery","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Museum Gallery"}}}
+{"text":"generate folder template: Opera Theatre","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Opera Theatre"}}}
+{"text":"new job folder with Ferry Terminal","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Ferry Terminal"}}}
+{"text":"generate folder template: Research Lab","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Research Lab"}}}
+{"text":"generate folder template: Cinema Multiplex","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Cinema Multiplex"}}}
+{"text":"build the Textile Mill folder template","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Textile Mill"}}}
+{"text":"new job folder with Textile Mill","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Textile Mill"}}}
+{"text":"job folder template Library Annex","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Library Annex"}}}
+{"text":"build the Sports Arena folder template","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Sports Arena"}}}
+{"text":"build the University Hall folder template","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"University Hall"}}}
+{"text":"job folder template Opera Theatre","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Opera Theatre"}}}
+{"text":"new job folder with Metro Station","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Metro Station"}}}
+{"text":"build the Research Lab folder template","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Research Lab"}}}
+{"text":"generate folder template: Food Court","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Food Court"}}}
+{"text":"job folder template Botanical Dome","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Botanical Dome"}}}
+{"text":"new job folder with Research Lab","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Research Lab"}}}
+{"text":"new job folder with Airport Concourse","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Airport Concourse"}}}
+{"text":"new job folder with Coastguard Base","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Coastguard Base"}}}
+{"text":"build the Airport Concourse folder template","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Airport Concourse"}}}
+{"text":"new job folder with Print Works","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Print Works"}}}
+{"text":"build the Solar Substation folder template","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Solar Substation"}}}
+{"text":"job folder template Cinema Multiplex","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Cinema Multiplex"}}}
+{"text":"new job folder with Harbor Customs","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Harbor Customs"}}}
+{"text":"name the boards in Block Meridian by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","building":"Block Meridian"}}}
+{"text":"name boards at L1 by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","level":"1F"}}}
+{"text":"name sub-main boards at L3 by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["SMDB"],"level":"3F"}}}
+{"text":"name boards at L8 by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","level":"8F"}}}
+{"text":"name final boards at L6 by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["DB"],"level":"6F"}}}
+{"text":"name the sub-main boards in Podium Westgate by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["SMDB"],"building":"Podium Westgate"}}}
+{"text":"name the distribution boards by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["DB"]}}}
+{"text":"name distribution boards at L5 by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["DB"],"level":"5F"}}}
+{"text":"name emergency DBs at L7 by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["EDB"],"level":"7F"}}}
+{"text":"name the boards in Podium Eastgate by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","building":"Podium Eastgate"}}}
+{"text":"name the distribution boards in Block Horizon by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["DB"],"building":"Block Horizon"}}}
+{"text":"name the emergency sub-main boards by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["ESMDB"]}}}
+{"text":"name boards at L5 by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","level":"5F"}}}
+{"text":"name the emergency motor control centres by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["EMCC"]}}}
+{"text":"name final boards at LG by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["DB"],"level":"LG"}}}
+{"text":"name sub-main boards at URF by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["SMDB"],"level":"URF"}}}
+{"text":"name the boards in Block Horizon by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","building":"Block Horizon"}}}
+{"text":"name the boards in Tower Zenith by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","building":"Tower Zenith"}}}
+{"text":"name sub-main boards at L6 by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["SMDB"],"level":"6F"}}}
+{"text":"name distribution boards at L3 by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["DB"],"level":"3F"}}}
+{"text":"name sub-main boards at L1 by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["SMDB"],"level":"1F"}}}
+{"text":"name the boards in Podium Westgate by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","building":"Podium Westgate"}}}
+{"text":"name distribution boards at M by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["DB"],"level":"M"}}}
+{"text":"name sub-main boards at L8 by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["SMDB"],"level":"8F"}}}
+{"text":"name distribution boards at L6 by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["DB"],"level":"6F"}}}
+{"text":"name boards at M by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","level":"M"}}}
+{"text":"name emergency DBs at L3 by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["EDB"],"level":"3F"}}}
+{"text":"name the sub-main boards in Block Horizon by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["SMDB"],"building":"Block Horizon"}}}
+{"text":"name the motor control centres by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["MCC"]}}}
+{"text":"name final boards at B3 by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["DB"],"level":"B3"}}}
+{"text":"name distribution boards at L2 by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["DB"],"level":"2F"}}}
+{"text":"name the sub-main boards in Wing Quartz by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["SMDB"],"building":"Wing Quartz"}}}
+{"text":"name emergency DBs at L1 by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["EDB"],"level":"1F"}}}
+{"text":"name the distribution boards in Wing Quartz by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["DB"],"building":"Wing Quartz"}}}
+{"text":"name emergency DBs at L4 by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["EDB"],"level":"4F"}}}
+{"text":"name final boards at L3 by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["DB"],"level":"3F"}}}
+{"text":"name the boards by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel"}}}
+{"text":"name sub-main boards at L4 by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["SMDB"],"level":"4F"}}}
+{"text":"name the distribution boards in Tower Solstice by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["DB"],"building":"Tower Solstice"}}}
+{"text":"name boards at URF by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","level":"URF"}}}
+{"text":"name emergency DBs at B3 by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["EDB"],"level":"B3"}}}
+{"text":"name emergency DBs at M by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["EDB"],"level":"M"}}}
+{"text":"name sub-main boards at L7 by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["SMDB"],"level":"7F"}}}
+{"text":"name sub-main boards at B3 by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["SMDB"],"level":"B3"}}}
+{"text":"name final boards at M by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["DB"],"level":"M"}}}
+{"text":"name boards at B3 by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","level":"B3"}}}
+{"text":"name distribution boards at URF by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["DB"],"level":"URF"}}}
+{"text":"name the distribution boards in Wing Cobalt by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["DB"],"building":"Wing Cobalt"}}}
+{"text":"name boards at L6 by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","level":"6F"}}}
+{"text":"name distribution boards at LG by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["DB"],"level":"LG"}}}
+{"text":"name distribution boards at L7 by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["DB"],"level":"7F"}}}
+{"text":"name final boards at L4 by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["DB"],"level":"4F"}}}
+{"text":"name the emergency main boards by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["EMDB"]}}}
+{"text":"name the boards in Wing Quartz by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","building":"Wing Quartz"}}}
+{"text":"name the sub-main boards by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["SMDB"]}}}
+{"text":"name emergency DBs at L2 by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["EDB"],"level":"2F"}}}
+{"text":"name final boards at URF by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["DB"],"level":"URF"}}}
+{"text":"name boards at LG by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","level":"LG"}}}
+{"text":"name the distribution boards in Podium Westgate by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["DB"],"building":"Podium Westgate"}}}
+{"text":"name emergency DBs at URF by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["EDB"],"level":"URF"}}}
+{"text":"name final boards at L2 by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["DB"],"level":"2F"}}}
+{"text":"name sub-main boards at L2 by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["SMDB"],"level":"2F"}}}
+{"text":"name the distribution boards in Tower Zenith by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["DB"],"building":"Tower Zenith"}}}
+{"text":"name final boards at L5 by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["DB"],"level":"5F"}}}
+{"text":"name the sub-main boards in Tower Solstice by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["SMDB"],"building":"Tower Solstice"}}}
+{"text":"name the sub-main boards in Tower Zenith by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["SMDB"],"building":"Tower Zenith"}}}
+{"text":"name distribution boards at L1 by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["DB"],"level":"1F"}}}
+{"text":"number the emergency sub-main boards starting at nine","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"ESMDB","start":9}}}
+{"text":"number the emergency sub-main boards starting at six","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"ESMDB","start":6}}}
+{"text":"number the emergency sub-main boards starting at seven","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"ESMDB","start":7}}}
+{"text":"re-number the main boards starting from 40","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"MDB","start":40}}}
+{"text":"number the emergency DBs starting at eight","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"EDB","start":8}}}
+{"text":"number the sub-main boards starting at sixteen","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"SMDB","start":16}}}
+{"text":"number the distribution boards starting at seven","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"DB","start":7}}}
+{"text":"re-number the emergency DBs starting from 25","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"EDB","start":25}}}
+{"text":"re-number the final boards starting from 25","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"DB","start":25}}}
+{"text":"re-number the sub-main boards starting from 35","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"SMDB","start":35}}}
+{"text":"re-number the main boards starting from 30","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"MDB","start":30}}}
+{"text":"number the final boards starting at sixteen","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"DB","start":16}}}
+{"text":"re-number the motor control centres starting from 25","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"MCC","start":25}}}
+{"text":"number the final boards starting at nine","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"DB","start":9}}}
+{"text":"number the final boards starting at six","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"DB","start":6}}}
+{"text":"re-number the sub-main boards starting from 30","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"SMDB","start":30}}}
+{"text":"number the final boards starting at eight","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"DB","start":8}}}
+{"text":"number the emergency sub-main boards starting at eight","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"ESMDB","start":8}}}
+{"text":"number the distribution boards starting at twelve","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"DB","start":12}}}
+{"text":"number the emergency DBs starting at twelve","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"EDB","start":12}}}
+{"text":"number the motor control centres starting at six","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"MCC","start":6}}}
+{"text":"re-number the distribution boards starting from 35","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"DB","start":35}}}
+{"text":"re-number the main boards starting from 22","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"MDB","start":22}}}
+{"text":"number the main boards starting at six","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"MDB","start":6}}}
+{"text":"number the emergency DBs starting at fourteen","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"EDB","start":14}}}
+{"text":"number the emergency main boards starting at fourteen","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"EMDB","start":14}}}
+{"text":"number the emergency main boards starting at twelve","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"EMDB","start":12}}}
+{"text":"number the final boards starting at eighteen","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"DB","start":18}}}
+{"text":"number the main boards starting at eighteen","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"MDB","start":18}}}
+{"text":"re-number the emergency DBs starting from 22","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"EDB","start":22}}}
+{"text":"number the distribution boards starting at nine","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"DB","start":9}}}
+{"text":"number the emergency main boards starting at sixteen","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"EMDB","start":16}}}
+{"text":"re-number the distribution boards starting from 30","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"DB","start":30}}}
+{"text":"re-number the emergency DBs starting from 30","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"EDB","start":30}}}
+{"text":"number the sub-main boards starting at six","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"SMDB","start":6}}}
+{"text":"number the emergency main boards starting at eight","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"EMDB","start":8}}}
+{"text":"number the distribution boards starting at sixteen","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"DB","start":16}}}
+{"text":"re-number the main boards starting from 25","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"MDB","start":25}}}
+{"text":"number the emergency DBs starting at seven","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"EDB","start":7}}}
+{"text":"number the emergency DBs starting at sixteen","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"EDB","start":16}}}
+{"text":"number the emergency main boards starting at six","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"EMDB","start":6}}}
+{"text":"number the sub-main boards starting at nine","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"SMDB","start":9}}}
+{"text":"re-number the final boards starting from 30","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"DB","start":30}}}
+{"text":"number the emergency DBs starting at six","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"EDB","start":6}}}
+{"text":"re-number the distribution boards starting from 22","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"DB","start":22}}}
+{"text":"re-number the distribution boards starting from 25","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"DB","start":25}}}
+{"text":"number the sub-main boards starting at eight","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"SMDB","start":8}}}
+{"text":"number the sub-main boards starting at seven","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"SMDB","start":7}}}
+{"text":"number the main boards starting at twelve","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"MDB","start":12}}}
+{"text":"number the motor control centres starting at sixteen","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"MCC","start":16}}}
+{"text":"re-number the final boards starting from 35","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"DB","start":35}}}
+{"text":"re-number the motor control centres starting from 22","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"MCC","start":22}}}
+{"text":"re-number the emergency DBs starting from 35","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"EDB","start":35}}}
+{"text":"re-number the motor control centres starting from 40","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"MCC","start":40}}}
+{"text":"number the main boards starting at seven","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"MDB","start":7}}}
+{"text":"number the emergency sub-main boards starting at sixteen","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"ESMDB","start":16}}}
+{"text":"number the motor control centres starting at nine","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"MCC","start":9}}}
+{"text":"re-number the motor control centres starting from 30","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"MCC","start":30}}}
+{"text":"number the emergency DBs starting at eighteen","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"EDB","start":18}}}
+{"text":"number the emergency sub-main boards starting at twelve","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"ESMDB","start":12}}}
+{"text":"number the final boards starting at fourteen","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"DB","start":14}}}
+{"text":"number the sub-main boards starting at twelve","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"SMDB","start":12}}}
+{"text":"re-number the final boards starting from 40","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"DB","start":40}}}
+{"text":"number the final boards starting at twelve","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"DB","start":12}}}
+{"text":"number the emergency sub-main boards starting at eighteen","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"ESMDB","start":18}}}
+{"text":"number the emergency main boards starting at seven","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"EMDB","start":7}}}
+{"text":"re-number the sub-main boards starting from 25","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"SMDB","start":25}}}
+{"text":"call board DB-43 EDB-EXIT-41","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-43","to":"EDB-EXIT-41"}}}
+{"text":"rename board DB-M-44 as DB-VAULT-45","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-M-44","to":"DB-VAULT-45"}}}
+{"text":"call board DB-47 DB-ATRIUM-43","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-47","to":"DB-ATRIUM-43"}}}
+{"text":"rename board MDB-41 as EDB-EXIT-41","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"MDB-41","to":"EDB-EXIT-41"}}}
+{"text":"rename board ESMDB-41 as DB-VAULT-45","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"ESMDB-41","to":"DB-VAULT-45"}}}
+{"text":"rename board MDB-41 as MDB-NORTH-41","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"MDB-41","to":"MDB-NORTH-41"}}}
+{"text":"rename board DB-M-44 as DB-DECK-47","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-M-44","to":"DB-DECK-47"}}}
+{"text":"rename board SMDB-L1-43 as MCC-AHU-41","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"SMDB-L1-43","to":"MCC-AHU-41"}}}
+{"text":"call board DB-42 DB-PANTRY-41","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-42","to":"DB-PANTRY-41"}}}
+{"text":"call board MDB-42 EDB-EXIT-41","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"MDB-42","to":"EDB-EXIT-41"}}}
+{"text":"call board DB-42 EDB-EXIT-41","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-42","to":"EDB-EXIT-41"}}}
+{"text":"call board SMDB-44 SMDB-RING-42","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"SMDB-44","to":"SMDB-RING-42"}}}
+{"text":"call board DB-44 SMDB-CORE-41","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-44","to":"SMDB-CORE-41"}}}
+{"text":"rename board EDB-42 as DB-DECK-47","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"EDB-42","to":"DB-DECK-47"}}}
+{"text":"call board SMDB-41 MDB-NORTH-41","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"SMDB-41","to":"MDB-NORTH-41"}}}
+{"text":"call board DB-45 DB-SERVER-42","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-45","to":"DB-SERVER-42"}}}
+{"text":"call board SMDB-43 DB-ATRIUM-43","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"SMDB-43","to":"DB-ATRIUM-43"}}}
+{"text":"call board DB-44 DB-PANTRY-41","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-44","to":"DB-PANTRY-41"}}}
+{"text":"rename board MCC-42 as MCC-AHU-41","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"MCC-42","to":"MCC-AHU-41"}}}
+{"text":"call board SMDB-41 DB-ATRIUM-43","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"SMDB-41","to":"DB-ATRIUM-43"}}}
+{"text":"call board DB-43 DB-FOYER-44","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-43","to":"DB-FOYER-44"}}}
+{"text":"call board DB-46 DB-FOYER-44","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-46","to":"DB-FOYER-44"}}}
+{"text":"call board DB-46 DB-SERVER-42","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-46","to":"DB-SERVER-42"}}}
+{"text":"call board SMDB-42 MDB-NORTH-41","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"SMDB-42","to":"MDB-NORTH-41"}}}
+{"text":"call board DB-41 SMDB-CORE-41","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-41","to":"SMDB-CORE-41"}}}
+{"text":"rename board DB-L3-42 as DB-VAULT-45","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-L3-42","to":"DB-VAULT-45"}}}
+{"text":"call board DB-48 DB-PANTRY-41","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-48","to":"DB-PANTRY-41"}}}
+{"text":"call board DB-41 DB-PANTRY-41","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-41","to":"DB-PANTRY-41"}}}
+{"text":"call board MDB-41 SMDB-RING-42","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"MDB-41","to":"SMDB-RING-42"}}}
+{"text":"rename board MDB-41 as MCC-AHU-41","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"MDB-41","to":"MCC-AHU-41"}}}
+{"text":"call board DB-48 DB-SERVER-42","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-48","to":"DB-SERVER-42"}}}
+{"text":"rename board DB-L2-41 as DB-DECK-47","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-L2-41","to":"DB-DECK-47"}}}
+{"text":"rename board MCC-41 as EDB-EXIT-41","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"MCC-41","to":"EDB-EXIT-41"}}}
+{"text":"call board SMDB-43 EDB-EXIT-41","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"SMDB-43","to":"EDB-EXIT-41"}}}
+{"text":"call board DB-43 SMDB-CORE-41","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-43","to":"SMDB-CORE-41"}}}
+{"text":"call board DB-44 EDB-EXIT-41","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-44","to":"EDB-EXIT-41"}}}
+{"text":"call board MDB-42 DB-ATRIUM-43","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"MDB-42","to":"DB-ATRIUM-43"}}}
+{"text":"rename board MCC-42 as DB-STUDIO-46","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"MCC-42","to":"DB-STUDIO-46"}}}
+{"text":"call board MDB-41 DB-SERVER-42","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"MDB-41","to":"DB-SERVER-42"}}}
+{"text":"call board DB-42 DB-ATRIUM-43","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-42","to":"DB-ATRIUM-43"}}}
+{"text":"call board SMDB-41 DB-SERVER-42","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"SMDB-41","to":"DB-SERVER-42"}}}
+{"text":"rename board EDB-41 as MCC-AHU-41","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"EDB-41","to":"MCC-AHU-41"}}}
+{"text":"rename board EMDB-41 as DB-DECK-47","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"EMDB-41","to":"DB-DECK-47"}}}
+{"text":"call board DB-47 EDB-EXIT-41","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-47","to":"EDB-EXIT-41"}}}
+{"text":"rename board ESMDB-41 as MDB-NORTH-41","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"ESMDB-41","to":"MDB-NORTH-41"}}}
+{"text":"call board SMDB-42 SMDB-CORE-41","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"SMDB-42","to":"SMDB-CORE-41"}}}
+{"text":"rename board DB-L2-41 as DB-STUDIO-46","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-L2-41","to":"DB-STUDIO-46"}}}
+{"text":"call board DB-45 SMDB-CORE-41","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-45","to":"SMDB-CORE-41"}}}
+{"text":"call board DB-43 DB-SERVER-42","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-43","to":"DB-SERVER-42"}}}
+{"text":"call board DB-46 MDB-NORTH-41","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-46","to":"MDB-NORTH-41"}}}
+{"text":"call board SMDB-42 EDB-EXIT-41","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"SMDB-42","to":"EDB-EXIT-41"}}}
+{"text":"call board SMDB-44 SMDB-CORE-41","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"SMDB-44","to":"SMDB-CORE-41"}}}
+{"text":"rename board EDB-42 as DB-VAULT-45","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"EDB-42","to":"DB-VAULT-45"}}}
+{"text":"rename board DB-L3-42 as MCC-AHU-41","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-L3-42","to":"MCC-AHU-41"}}}
+{"text":"call board DB-42 MDB-NORTH-41","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-42","to":"MDB-NORTH-41"}}}
+{"text":"rename board DB-L2-41 as MCC-AHU-41","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-L2-41","to":"MCC-AHU-41"}}}
+{"text":"call board SMDB-43 SMDB-CORE-41","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"SMDB-43","to":"SMDB-CORE-41"}}}
+{"text":"rename board DB-M-44 as EDB-EXIT-41","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-M-44","to":"EDB-EXIT-41"}}}
+{"text":"call board DB-46 DB-PANTRY-41","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-46","to":"DB-PANTRY-41"}}}
+{"text":"rename board EDB-41 as MDB-NORTH-41","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"EDB-41","to":"MDB-NORTH-41"}}}
+{"text":"rename board EMDB-41 as EDB-EXIT-41","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"EMDB-41","to":"EDB-EXIT-41"}}}
+{"text":"call board DB-42 DB-FOYER-44","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-42","to":"DB-FOYER-44"}}}
+{"text":"call board SMDB-44 DB-ATRIUM-43","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"SMDB-44","to":"DB-ATRIUM-43"}}}
+{"text":"rename board EDB-41 as DB-DECK-47","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"EDB-41","to":"DB-DECK-47"}}}
+{"text":"call board DB-44 SMDB-RING-42","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-44","to":"SMDB-RING-42"}}}
+{"text":"rename board EMDB-41 as DB-VAULT-45","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"EMDB-41","to":"DB-VAULT-45"}}}
+{"text":"rename board DB-L3-42 as DB-DECK-47","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-L3-42","to":"DB-DECK-47"}}}
+{"text":"take me to SMDB-44","expected":{"v":1,"type":"goto","words":[],"panel":"SMDB-44"}}
+{"text":"take me to MCC-42","expected":{"v":1,"type":"goto","words":[],"panel":"MCC-42"}}
+{"text":"jump to DB-42 CAD drawing","expected":{"v":1,"type":"goto","words":[],"panel":"DB-42","view":"cad"}}
+{"text":"take me to EDB-42","expected":{"v":1,"type":"goto","words":[],"panel":"EDB-42"}}
+{"text":"jump to cooling tower schedules","expected":{"v":1,"type":"goto","words":["cooling","tower"],"view":"schedule"}}
+{"text":"jump to atrium skylight CAD drawing","expected":{"v":1,"type":"goto","words":["atrium","skylight"],"view":"cad"}}
+{"text":"jump to SMDB-42 CAD drawing","expected":{"v":1,"type":"goto","words":[],"panel":"SMDB-42","view":"cad"}}
+{"text":"take me to DB-45","expected":{"v":1,"type":"goto","words":[],"panel":"DB-45"}}
+{"text":"take me to DB-48","expected":{"v":1,"type":"goto","words":[],"panel":"DB-48"}}
+{"text":"jump to exhaust fan schedules","expected":{"v":1,"type":"goto","words":["exhaust","fan"],"view":"schedule"}}
+{"text":"take me to EDB-41","expected":{"v":1,"type":"goto","words":[],"panel":"EDB-41"}}
+{"text":"jump to DB-41 schedules","expected":{"v":1,"type":"goto","words":[],"panel":"DB-41","view":"schedule"}}
+{"text":"jump to water tank CAD drawing","expected":{"v":1,"type":"goto","words":["water","tank"],"view":"cad"}}
+{"text":"take me to DB-42","expected":{"v":1,"type":"goto","words":[],"panel":"DB-42"}}
+{"text":"jump to DB-43 schedules","expected":{"v":1,"type":"goto","words":[],"panel":"DB-43","view":"schedule"}}
+{"text":"jump to DB-46 schedules","expected":{"v":1,"type":"goto","words":[],"panel":"DB-46","view":"schedule"}}
+{"text":"jump to DB-47 schedules","expected":{"v":1,"type":"goto","words":[],"panel":"DB-47","view":"schedule"}}
+{"text":"jump to booster pump CAD drawing","expected":{"v":1,"type":"goto","words":["booster","pump"],"view":"cad"}}
+{"text":"jump to server rack single-line diagram","expected":{"v":1,"type":"goto","words":["server","rack"],"view":"sld"}}
+{"text":"jump to DB-46 single-line diagram","expected":{"v":1,"type":"goto","words":[],"panel":"DB-46","view":"sld"}}
+{"text":"jump to DB-43 single-line diagram","expected":{"v":1,"type":"goto","words":[],"panel":"DB-43","view":"sld"}}
+{"text":"jump to SMDB-42 schedules","expected":{"v":1,"type":"goto","words":[],"panel":"SMDB-42","view":"schedule"}}
+{"text":"take me to DB-46","expected":{"v":1,"type":"goto","words":[],"panel":"DB-46"}}
+{"text":"jump to SMDB-43 CAD drawing","expected":{"v":1,"type":"goto","words":[],"panel":"SMDB-43","view":"cad"}}
+{"text":"jump to diesel generator single-line diagram","expected":{"v":1,"type":"goto","words":["diesel","generator"],"view":"sld"}}
+{"text":"jump to exhaust fan CAD drawing","expected":{"v":1,"type":"goto","words":["exhaust","fan"],"view":"cad"}}
+{"text":"jump to server rack schedules","expected":{"v":1,"type":"goto","words":["server","rack"],"view":"schedule"}}
+{"text":"jump to DB-41 CAD drawing","expected":{"v":1,"type":"goto","words":[],"panel":"DB-41","view":"cad"}}
+{"text":"jump to DB-45 schedules","expected":{"v":1,"type":"goto","words":[],"panel":"DB-45","view":"schedule"}}
+{"text":"jump to DB-43 CAD drawing","expected":{"v":1,"type":"goto","words":[],"panel":"DB-43","view":"cad"}}
+{"text":"jump to DB-44 CAD drawing","expected":{"v":1,"type":"goto","words":[],"panel":"DB-44","view":"cad"}}
+{"text":"jump to SMDB-41 single-line diagram","expected":{"v":1,"type":"goto","words":[],"panel":"SMDB-41","view":"sld"}}
+{"text":"jump to DB-44 schedules","expected":{"v":1,"type":"goto","words":[],"panel":"DB-44","view":"schedule"}}
+{"text":"jump to DB-47 CAD drawing","expected":{"v":1,"type":"goto","words":[],"panel":"DB-47","view":"cad"}}
+{"text":"take me to SMDB-42","expected":{"v":1,"type":"goto","words":[],"panel":"SMDB-42"}}
+{"text":"jump to server rack CAD drawing","expected":{"v":1,"type":"goto","words":["server","rack"],"view":"cad"}}
+{"text":"jump to DB-45 CAD drawing","expected":{"v":1,"type":"goto","words":[],"panel":"DB-45","view":"cad"}}
+{"text":"jump to DB-48 CAD drawing","expected":{"v":1,"type":"goto","words":[],"panel":"DB-48","view":"cad"}}
+{"text":"jump to DB-42 single-line diagram","expected":{"v":1,"type":"goto","words":[],"panel":"DB-42","view":"sld"}}
+{"text":"jump to DB-48 single-line diagram","expected":{"v":1,"type":"goto","words":[],"panel":"DB-48","view":"sld"}}
+{"text":"take me to ESMDB-41","expected":{"v":1,"type":"goto","words":[],"panel":"ESMDB-41"}}
+{"text":"jump to security gate single-line diagram","expected":{"v":1,"type":"goto","words":["security","gate"],"view":"sld"}}
+{"text":"jump to DB-47 single-line diagram","expected":{"v":1,"type":"goto","words":[],"panel":"DB-47","view":"sld"}}
+{"text":"take me to MDB-42","expected":{"v":1,"type":"goto","words":[],"panel":"MDB-42"}}
+{"text":"jump to SMDB-41 CAD drawing","expected":{"v":1,"type":"goto","words":[],"panel":"SMDB-41","view":"cad"}}
+{"text":"jump to diesel generator CAD drawing","expected":{"v":1,"type":"goto","words":["diesel","generator"],"view":"cad"}}
+{"text":"take me to MDB-41","expected":{"v":1,"type":"goto","words":[],"panel":"MDB-41"}}
+{"text":"jump to SMDB-41 schedules","expected":{"v":1,"type":"goto","words":[],"panel":"SMDB-41","view":"schedule"}}
+{"text":"jump to SMDB-44 schedules","expected":{"v":1,"type":"goto","words":[],"panel":"SMDB-44","view":"schedule"}}
+{"text":"jump to security gate schedules","expected":{"v":1,"type":"goto","words":["security","gate"],"view":"schedule"}}
+{"text":"jump to cooling tower single-line diagram","expected":{"v":1,"type":"goto","words":["cooling","tower"],"view":"sld"}}
+{"text":"take me to SMDB-41","expected":{"v":1,"type":"goto","words":[],"panel":"SMDB-41"}}
+{"text":"take me to DB-L3-42","expected":{"v":1,"type":"goto","words":[],"panel":"DB-L3-42"}}
+{"text":"jump to SMDB-43 schedules","expected":{"v":1,"type":"goto","words":[],"panel":"SMDB-43","view":"schedule"}}
+{"text":"jump to water tank single-line diagram","expected":{"v":1,"type":"goto","words":["water","tank"],"view":"sld"}}
+{"text":"jump to cooling tower CAD drawing","expected":{"v":1,"type":"goto","words":["cooling","tower"],"view":"cad"}}
+{"text":"jump to exhaust fan single-line diagram","expected":{"v":1,"type":"goto","words":["exhaust","fan"],"view":"sld"}}
+{"text":"jump to elevator shaft single-line diagram","expected":{"v":1,"type":"goto","words":["elevator","shaft"],"view":"sld"}}
+{"text":"take me to DB-44","expected":{"v":1,"type":"goto","words":[],"panel":"DB-44"}}
+{"text":"jump to DB-46 CAD drawing","expected":{"v":1,"type":"goto","words":[],"panel":"DB-46","view":"cad"}}
+{"text":"take me to DB-43","expected":{"v":1,"type":"goto","words":[],"panel":"DB-43"}}
+{"text":"jump to water tank schedules","expected":{"v":1,"type":"goto","words":["water","tank"],"view":"schedule"}}
+{"text":"jump to DB-42 schedules","expected":{"v":1,"type":"goto","words":[],"panel":"DB-42","view":"schedule"}}
+{"text":"take me to DB-41","expected":{"v":1,"type":"goto","words":[],"panel":"DB-41"}}
+{"text":"jump to DB-48 schedules","expected":{"v":1,"type":"goto","words":[],"panel":"DB-48","view":"schedule"}}
+{"text":"jump to diesel generator schedules","expected":{"v":1,"type":"goto","words":["diesel","generator"],"view":"schedule"}}
+{"text":"jump to DB-45 single-line diagram","expected":{"v":1,"type":"goto","words":[],"panel":"DB-45","view":"sld"}}
+{"text":"find all distribution boards at L7","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"7F","boardType":"DB"}}}
+{"text":"find all emergency DBs at B3","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"B3","boardType":"EDB"}}}
+{"text":"find all emergency DBs at URF","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"URF","boardType":"EDB"}}}
+{"text":"find all emergency DBs at L5","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"5F","boardType":"EDB"}}}
+{"text":"find all sub-main boards at L7","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"7F","boardType":"SMDB"}}}
+{"text":"panels under 20% utilization","expected":{"v":1,"type":"question","question":{"tool":"list_panels","filter":{"field":"loadingPct","op":"<","value":20}}}}
+{"text":"find all distribution boards at L4","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"4F","boardType":"DB"}}}
+{"text":"panels under 45% utilization","expected":{"v":1,"type":"question","question":{"tool":"list_panels","filter":{"field":"loadingPct","op":"<","value":45}}}}
+{"text":"upstream of DB-46","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"DB-46"}}}
+{"text":"upstream of SMDB-41","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"SMDB-41"}}}
+{"text":"panels under 30% utilization","expected":{"v":1,"type":"question","question":{"tool":"list_panels","filter":{"field":"loadingPct","op":"<","value":30}}}}
+{"text":"upstream of EMDB-41","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"EMDB-41"}}}
+{"text":"find all distribution boards at L2","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"2F","boardType":"DB"}}}
+{"text":"find all panels at L1","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"1F"}}}
+{"text":"find all sub-main boards at L6","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"6F","boardType":"SMDB"}}}
+{"text":"upstream of EDB-42","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"EDB-42"}}}
+{"text":"upstream of DB-L2-41","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"DB-L2-41"}}}
+{"text":"find all sub-main boards at L5","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"5F","boardType":"SMDB"}}}
+{"text":"upstream of DB-M-44","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"DB-M-44"}}}
+{"text":"upstream of EDB-41","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"EDB-41"}}}
+{"text":"find all sub-main boards at L3","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"3F","boardType":"SMDB"}}}
+{"text":"find all sub-main boards at L4","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"4F","boardType":"SMDB"}}}
+{"text":"find all distribution boards at L3","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"3F","boardType":"DB"}}}
+{"text":"find all emergency DBs at L4","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"4F","boardType":"EDB"}}}
+{"text":"panels under 55% utilization","expected":{"v":1,"type":"question","question":{"tool":"list_panels","filter":{"field":"loadingPct","op":"<","value":55}}}}
+{"text":"upstream of SMDB-L1-43","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"SMDB-L1-43"}}}
+{"text":"find all panels at L3","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"3F"}}}
+{"text":"upstream of DB-44","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"DB-44"}}}
+{"text":"find all panels at L7","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"7F"}}}
+{"text":"find all emergency DBs at L6","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"6F","boardType":"EDB"}}}
+{"text":"upstream of SMDB-44","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"SMDB-44"}}}
+{"text":"find all distribution boards at L6","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"6F","boardType":"DB"}}}
+{"text":"find all panels at B3","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"B3"}}}
+{"text":"find all emergency DBs at L8","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"8F","boardType":"EDB"}}}
+{"text":"find all distribution boards at L1","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"1F","boardType":"DB"}}}
+{"text":"upstream of DB-42","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"DB-42"}}}
+{"text":"find all sub-main boards at LG","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"LG","boardType":"SMDB"}}}
+{"text":"upstream of DB-45","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"DB-45"}}}
+{"text":"upstream of DB-47","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"DB-47"}}}
+{"text":"panels under 35% utilization","expected":{"v":1,"type":"question","question":{"tool":"list_panels","filter":{"field":"loadingPct","op":"<","value":35}}}}
+{"text":"upstream of DB-43","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"DB-43"}}}
+{"text":"find all sub-main boards at M","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"M","boardType":"SMDB"}}}
+{"text":"find all distribution boards at L8","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"8F","boardType":"DB"}}}
+{"text":"find all panels at URF","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"URF"}}}
+{"text":"find all emergency DBs at L2","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"2F","boardType":"EDB"}}}
+{"text":"find all emergency DBs at M","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"M","boardType":"EDB"}}}
+{"text":"find all sub-main boards at B3","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"B3","boardType":"SMDB"}}}
+{"text":"find all panels at L5","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"5F"}}}
+{"text":"upstream of MDB-41","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"MDB-41"}}}
+{"text":"find all panels at L6","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"6F"}}}
+{"text":"find all distribution boards at LG","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"LG","boardType":"DB"}}}
+{"text":"find all panels at M","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"M"}}}
+{"text":"find all panels at L2","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"2F"}}}
+{"text":"upstream of DB-48","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"DB-48"}}}
+{"text":"find all emergency DBs at L3","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"3F","boardType":"EDB"}}}
+{"text":"find all sub-main boards at L1","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"1F","boardType":"SMDB"}}}
+{"text":"find all sub-main boards at L2","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"2F","boardType":"SMDB"}}}
+{"text":"find all emergency DBs at L7","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"7F","boardType":"EDB"}}}
+{"text":"find all panels at LG","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"LG"}}}
+{"text":"find all distribution boards at URF","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"URF","boardType":"DB"}}}
+{"text":"upstream of MCC-42","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"MCC-42"}}}
+{"text":"find all distribution boards at B3","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"B3","boardType":"DB"}}}
+{"text":"upstream of DB-41","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"DB-41"}}}
+{"text":"panels under 40% utilization","expected":{"v":1,"type":"question","question":{"tool":"list_panels","filter":{"field":"loadingPct","op":"<","value":40}}}}
+{"text":"upstream of SMDB-43","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"SMDB-43"}}}
+{"text":"find all panels at L4","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"4F"}}}
+{"text":"upstream of SMDB-42","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"SMDB-42"}}}
+{"text":"info about SMDB-42","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-42"}}}
+{"text":"describe SMDB-43","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-43"}}}
+{"text":"describe DB-41","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-41"}}}
+{"text":"inspect DB-42","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-42"}}}
+{"text":"info about DB-44","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-44"}}}
+{"text":"info about EDB-42","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-42"}}}
+{"text":"describe DB-46","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-46"}}}
+{"text":"info about DB-L3-42","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-L3-42"}}}
+{"text":"describe SMDB-L1-43","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-L1-43"}}}
+{"text":"inspect SMDB-42","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-42"}}}
+{"text":"describe ESMDB-41","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"ESMDB-41"}}}
+{"text":"describe DB-47","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-47"}}}
+{"text":"inspect DB-47","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-47"}}}
+{"text":"info about MCC-41","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MCC-41"}}}
+{"text":"describe SMDB-44","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-44"}}}
+{"text":"describe EMDB-41","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EMDB-41"}}}
+{"text":"info about SMDB-44","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-44"}}}
+{"text":"inspect MDB-42","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-42"}}}
+{"text":"inspect DB-41","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-41"}}}
+{"text":"info about SMDB-L1-43","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-L1-43"}}}
+{"text":"describe DB-43","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-43"}}}
+{"text":"describe MDB-41","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-41"}}}
+{"text":"info about SMDB-43","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-43"}}}
+{"text":"inspect DB-44","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-44"}}}
+{"text":"info about EMDB-41","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EMDB-41"}}}
+{"text":"info about DB-L2-41","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-L2-41"}}}
+{"text":"info about MDB-41","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-41"}}}
+{"text":"describe DB-45","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-45"}}}
+{"text":"info about DB-45","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-45"}}}
+{"text":"describe DB-L2-41","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-L2-41"}}}
+{"text":"describe SMDB-42","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-42"}}}
+{"text":"info about SMDB-41","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-41"}}}
+{"text":"inspect EDB-41","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-41"}}}
+{"text":"inspect SMDB-41","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-41"}}}
+{"text":"inspect SMDB-44","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-44"}}}
+{"text":"info about DB-42","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-42"}}}
+{"text":"info about DB-43","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-43"}}}
+{"text":"inspect SMDB-L1-43","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-L1-43"}}}
+{"text":"describe DB-44","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-44"}}}
+{"text":"inspect DB-L3-42","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-L3-42"}}}
+{"text":"describe MDB-42","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-42"}}}
+{"text":"inspect EDB-42","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-42"}}}
+{"text":"info about DB-M-44","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-M-44"}}}
+{"text":"inspect DB-45","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-45"}}}
+{"text":"info about MDB-42","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-42"}}}
+{"text":"info about DB-48","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-48"}}}
+{"text":"describe DB-L3-42","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-L3-42"}}}
+{"text":"inspect SMDB-43","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-43"}}}
+{"text":"inspect EMDB-41","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EMDB-41"}}}
+{"text":"inspect MCC-41","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MCC-41"}}}
+{"text":"inspect ESMDB-41","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"ESMDB-41"}}}
+{"text":"describe EDB-41","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-41"}}}
+{"text":"describe DB-42","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-42"}}}
+{"text":"inspect DB-48","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-48"}}}
+{"text":"describe MCC-42","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MCC-42"}}}
+{"text":"inspect DB-43","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-43"}}}
+{"text":"describe MCC-41","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MCC-41"}}}
+{"text":"info about MCC-42","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MCC-42"}}}
+{"text":"info about DB-41","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-41"}}}
+{"text":"describe DB-M-44","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-M-44"}}}
+{"text":"describe DB-48","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-48"}}}
+{"text":"info about ESMDB-41","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"ESMDB-41"}}}
+{"text":"info about EDB-41","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-41"}}}
+{"text":"inspect DB-M-44","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-M-44"}}}
+{"text":"inspect MDB-41","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-41"}}}
+{"text":"inspect MCC-42","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MCC-42"}}}
+{"text":"info about DB-47","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-47"}}}
+{"text":"feeders below 40 amps for DB-45","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":"<","value":40},"panel":"DB-45"}}}
+{"text":"feeders exceeding 4.2% vdrop","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"vdPct","op":">","value":4.2}}}}
+{"text":"feeders exceeding 6.5% vdrop","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"vdPct","op":">","value":6.5}}}}
+{"text":"feeders below 50 amps for DB-47","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":"<","value":50},"panel":"DB-47"}}}
+{"text":"feeders below 10 amps for DB-46","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":"<","value":10},"panel":"DB-46"}}}
+{"text":"find feeders with isc greater than 14 kA","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"faultKa","op":">","value":14}}}}
+{"text":"feeders below 25 amps for DB-41","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":"<","value":25},"panel":"DB-41"}}}
+{"text":"feeders below 50 amps for DB-45","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":"<","value":50},"panel":"DB-45"}}}
+{"text":"feeders below 25 amps for SMDB-41","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":"<","value":25},"panel":"SMDB-41"}}}
+{"text":"feeders below 140 amps for DB-45","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":"<","value":140},"panel":"DB-45"}}}
+{"text":"feeders below 140 amps for SMDB-41","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":"<","value":140},"panel":"SMDB-41"}}}
+{"text":"feeders below 25 amps for DB-43","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":"<","value":25},"panel":"DB-43"}}}
+{"text":"list circuit for ESMDB-41","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"ESMDB-41"}}}
+{"text":"feeders below 90 amps for DB-46","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":"<","value":90},"panel":"DB-46"}}}
+{"text":"feeders below 40 amps for SMDB-41","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":"<","value":40},"panel":"SMDB-41"}}}
+{"text":"feeders exceeding 1.5% vdrop","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"vdPct","op":">","value":1.5}}}}
+{"text":"feeders below 140 amps for SMDB-44","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":"<","value":140},"panel":"SMDB-44"}}}
+{"text":"feeders below 10 amps for SMDB-43","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":"<","value":10},"panel":"SMDB-43"}}}
+{"text":"list circuit for MDB-42","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"MDB-42"}}}
+{"text":"feeders below 90 amps for DB-48","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":"<","value":90},"panel":"DB-48"}}}
+{"text":"feeders below 140 amps for DB-41","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":"<","value":140},"panel":"DB-41"}}}
+{"text":"feeders below 140 amps for DB-46","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":"<","value":140},"panel":"DB-46"}}}
+{"text":"feeders below 50 amps for DB-48","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":"<","value":50},"panel":"DB-48"}}}
+{"text":"list circuit for DB-43","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"DB-43"}}}
+{"text":"feeders exceeding 2.2% vdrop","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"vdPct","op":">","value":2.2}}}}
+{"text":"list circuit for MDB-41","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"MDB-41"}}}
+{"text":"list circuit for DB-41","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"DB-41"}}}
+{"text":"list circuit for EMDB-41","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"EMDB-41"}}}
+{"text":"list circuit for DB-L3-42","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"DB-L3-42"}}}
+{"text":"feeders below 90 amps for DB-43","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":"<","value":90},"panel":"DB-43"}}}
+{"text":"list circuit for DB-M-44","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"DB-M-44"}}}
+{"text":"feeders below 10 amps for DB-45","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":"<","value":10},"panel":"DB-45"}}}
+{"text":"list circuit for SMDB-L1-43","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"SMDB-L1-43"}}}
+{"text":"feeders below 40 amps for DB-43","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":"<","value":40},"panel":"DB-43"}}}
+{"text":"feeders below 40 amps for DB-46","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":"<","value":40},"panel":"DB-46"}}}
+{"text":"feeders below 40 amps for SMDB-42","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":"<","value":40},"panel":"SMDB-42"}}}
+{"text":"feeders exceeding 3.2% vdrop","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"vdPct","op":">","value":3.2}}}}
+{"text":"feeders below 10 amps for SMDB-41","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":"<","value":10},"panel":"SMDB-41"}}}
+{"text":"feeders below 50 amps for SMDB-42","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":"<","value":50},"panel":"SMDB-42"}}}
+{"text":"list circuit for MCC-42","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"MCC-42"}}}
+{"text":"feeders below 90 amps for DB-42","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":"<","value":90},"panel":"DB-42"}}}
+{"text":"feeders below 40 amps for DB-41","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":"<","value":40},"panel":"DB-41"}}}
+{"text":"list circuit for MCC-41","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"MCC-41"}}}
+{"text":"feeders below 50 amps for SMDB-41","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":"<","value":50},"panel":"SMDB-41"}}}
+{"text":"feeders below 50 amps for SMDB-44","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":"<","value":50},"panel":"SMDB-44"}}}
+{"text":"feeders below 90 amps for SMDB-42","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":"<","value":90},"panel":"SMDB-42"}}}
+{"text":"feeders below 25 amps for DB-42","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":"<","value":25},"panel":"DB-42"}}}
+{"text":"list circuit for DB-48","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"DB-48"}}}
+{"text":"feeders below 90 amps for DB-41","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":"<","value":90},"panel":"DB-41"}}}
+{"text":"feeders below 25 amps for SMDB-43","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":"<","value":25},"panel":"SMDB-43"}}}
+{"text":"list circuit for SMDB-41","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"SMDB-41"}}}
+{"text":"feeders below 10 amps for DB-42","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":"<","value":10},"panel":"DB-42"}}}
+{"text":"feeders below 10 amps for DB-43","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":"<","value":10},"panel":"DB-43"}}}
+{"text":"list circuit for DB-44","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"DB-44"}}}
+{"text":"find feeders with isc greater than 30 kA","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"faultKa","op":">","value":30}}}}
+{"text":"list circuit for DB-L2-41","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"DB-L2-41"}}}
+{"text":"list circuit for SMDB-44","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"SMDB-44"}}}
+{"text":"feeders below 50 amps for DB-41","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":"<","value":50},"panel":"DB-41"}}}
+{"text":"list circuit for DB-45","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"DB-45"}}}
+{"text":"feeders below 25 amps for DB-48","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":"<","value":25},"panel":"DB-48"}}}
+{"text":"feeders below 10 amps for DB-44","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":"<","value":10},"panel":"DB-44"}}}
+{"text":"list circuit for EDB-41","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"EDB-41"}}}
+{"text":"feeders below 140 amps for SMDB-43","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":"<","value":140},"panel":"SMDB-43"}}}
+{"text":"feeders below 50 amps for DB-46","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":"<","value":50},"panel":"DB-46"}}}
+{"text":"find feeders with isc greater than 8 kA","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"faultKa","op":">","value":8}}}}
+{"text":"feeders below 10 amps for SMDB-42","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":"<","value":10},"panel":"SMDB-42"}}}
+{"text":"feeders below 40 amps for DB-42","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":"<","value":40},"panel":"DB-42"}}}
+{"text":"compute max demand for the complex","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"read out max demand for the whole campus","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"fetch max demand for the complex","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"pull up connected load across every tower","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"compute total demand across all risers","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"summarize max demand at main intake","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"compute total demand across every tower","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"pull up connected load in kilovolt-amps","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"pull up connected load for the complex","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"pull up connected load at main intake","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"summarize connected load in kilovolt-amps","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"summarize connected load across every tower","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"compute max demand for the whole campus","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"pull up total demand at main intake","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"fetch max demand across all risers","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"fetch total demand for the complex","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"pull up total demand for the complex","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"compute connected load across all risers","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"summarize connected load at main intake","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"compute connected load for the complex","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"compute total demand at main intake","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"compute max demand across all risers","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"compute connected load at main intake","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"summarize connected load for the whole campus","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"fetch total demand across every tower","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"read out total demand across all risers","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"fetch max demand across every tower","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"fetch total demand at main intake","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"read out connected load across every tower","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"pull up total demand across every tower","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"fetch connected load for the complex","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"inspect connected load for the whole campus","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"read out connected load across all risers","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"inspect total demand for the whole campus","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"read out total demand for the whole campus","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"compute connected load for the whole campus","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"read out max demand across every tower","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"summarize max demand across all risers","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"pull up connected load across all risers","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"fetch connected load at main intake","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"read out connected load at main intake","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"summarize max demand across every tower","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"pull up max demand across every tower","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"pull up total demand across all risers","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"inspect connected load for the complex","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"read out connected load for the whole campus","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"read out connected load in kilovolt-amps","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"pull up max demand across all risers","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"fetch connected load in kilovolt-amps","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"compute total demand for the whole campus","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"summarize connected load across all risers","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"compute connected load across every tower","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"inspect connected load at main intake","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"inspect total demand for the complex","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"inspect total demand across every tower","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"pull up max demand for the complex","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"fetch max demand at main intake","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"read out total demand across every tower","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"fetch total demand across all risers","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"summarize max demand for the whole campus","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"inspect connected load across all risers","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"inspect connected load in kilovolt-amps","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"inspect total demand across all risers","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"inspect total demand at main intake","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"read out connected load for the complex","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"read out total demand at main intake","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"pull up connected load for the whole campus","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"review and show warnings for the whole campus","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"inspect failing checks for the whole campus","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"audit and show warnings for the whole campus","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"quickly show warnings across every tower","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"fetch failed checks before submission","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"fetch failing checks across every tower","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"pull up failed checks across all risers","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"pull up and show warnings for the whole campus","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"fetch failing checks before submission","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"audit failed checks for the complex","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"review and show warnings across every tower","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"audit and show warnings across every tower","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"quickly show warnings for the whole campus","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"fetch failed checks for the complex","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"display failing checks for the whole campus","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"review and show warnings across all risers","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"inspect failed checks across all risers","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"audit failed checks across all risers","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"audit failed checks across every tower","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"pull up failing checks across every tower","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"inspect failing checks across all risers","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"inspect and show warnings for the whole campus","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"pull up failing checks before submission","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"inspect failing checks before submission","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"quickly show warnings before submission","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"review failing checks in this revision","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"inspect failing checks in this revision","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"review failed checks for the complex","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"inspect failed checks for the complex","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"fetch failed checks for the whole campus","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"pull up failed checks for the whole campus","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"pull up failed checks before submission","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"quickly show warnings across all risers","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"display failing checks before submission","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"inspect and show warnings across all risers","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"pull up and show warnings in this revision","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"review failed checks across every tower","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"pull up failing checks across all risers","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"pull up failed checks for the complex","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"inspect and show warnings before submission","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"audit failed checks before submission","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"pull up and show warnings before submission","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"inspect and show warnings across every tower","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"review failing checks before submission","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"display failed checks for the whole campus","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"display failed checks across every tower","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"review failed checks before submission","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"fetch failing checks for the whole campus","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"fetch failed checks across every tower","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"review and show warnings before submission","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"display failed checks across all risers","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"review failed checks across all risers","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"display failed checks before submission","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"audit failed checks for the whole campus","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"fetch failing checks across all risers","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"pull up failing checks in this revision","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"review failing checks across all risers","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"pull up and show warnings across all risers","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"display failing checks across every tower","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"review and show warnings in this revision","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"inspect and show warnings in this revision","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"fetch failing checks in this revision","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"display failed checks for the complex","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"audit and show warnings in this revision","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"inspect failing checks across every tower","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"pull up and show warnings across every tower","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"inspect failed checks for the whole campus","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"review and list changes from last week","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"week"}}}
+{"text":"fetch and list changes from last week","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"week"}}}
+{"text":"summarize recent changes over the past week","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"week"}}}
+{"text":"summarize recent changes for the complex","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"inspect recent changes for the complex","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"kindly list changes over the past week","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"week"}}}
+{"text":"fetch and list changes in this revision","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"quickly list changes from last week","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"week"}}}
+{"text":"kindly list changes from last week","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"week"}}}
+{"text":"display recent changes in this revision","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"please list changes over the past week","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"week"}}}
+{"text":"summarize recent changes across the whole campus","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"fetch recent changes before submission","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"audit and list changes before submission","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"fetch recent changes across all risers","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"audit recent changes for the complex","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"inspect recent changes from last week","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"week"}}}
+{"text":"review and list changes for the complex","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"audit and list changes for the complex","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"audit recent changes over the past week","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"week"}}}
+{"text":"review recent changes for the complex","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"summarize recent changes before submission","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"inspect recent changes in this revision","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"audit and list changes in this revision","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"check recent changes from last week","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"week"}}}
+{"text":"review and list changes across the whole campus","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"summarize recent changes from last week","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"week"}}}
+{"text":"review recent changes across the whole campus","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"kindly list changes before submission","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"pull up recent changes before submission","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"check recent changes before submission","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"please list changes before submission","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"pull up recent changes across all risers","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"review recent changes before submission","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"audit recent changes from last week","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"week"}}}
+{"text":"quickly list changes before submission","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"pull up recent changes across the whole campus","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"check recent changes for the complex","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"display recent changes across all risers","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"inspect recent changes across every tower","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"quickly list changes for the complex","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"display recent changes from last week","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"week"}}}
+{"text":"fetch recent changes from last week","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"week"}}}
+{"text":"please list changes in this revision","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"fetch and list changes across the whole campus","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"review and list changes over the past week","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"week"}}}
+{"text":"audit recent changes before submission","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"review recent changes from last week","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"week"}}}
+{"text":"kindly list changes in this revision","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"kindly list changes for the complex","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"audit recent changes in this revision","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"check recent changes across the whole campus","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"pull up recent changes over the past week","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"week"}}}
+{"text":"fetch and list changes before submission","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"review recent changes over the past week","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"week"}}}
+{"text":"fetch recent changes for the complex","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"summarize recent changes across all risers","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"please list changes across the whole campus","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"display recent changes for the complex","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"display recent changes across every tower","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"check recent changes in this revision","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"pull up recent changes across every tower","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"summarize recent changes in this revision","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"inspect recent changes over the past week","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"week"}}}
+{"text":"check recent changes over the past week","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"week"}}}
+{"text":"review recent changes across all risers","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"inspect recent changes across the whole campus","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"fit MCB 400A inside DB-41","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"install 10 sqmm feeder for DB-48","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"fit ACB 400A inside DB-43","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"assign 60 kVA on DB-46","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"install 300 sqmm feeder for DB-43","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"create 64 final distribution boards","expected":{"v":1,"type":"refused","reason":"too-many","message":"Too many boards (limit is 50). Split this into smaller steps."}}
+{"text":"create 72 final distribution boards","expected":{"v":1,"type":"refused","reason":"too-many","message":"Too many boards (limit is 50). Split this into smaller steps."}}
+{"text":"install 35 sqmm feeder for DB-47","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"swap DB-48 and MDB-42","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"rate SMDB-42 at 160 amps","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"assign 300 kVA on DB-43","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"assign 500 kVA on DB-43","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"rate DB-45 at 315 amps","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"install 240 sqmm feeder for DB-47","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"assign 500 kVA on DB-44","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"fit MCB 40A inside DB-46","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"fit MCB 40A inside DB-42","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"rate DB-47 at 160 amps","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"fit MCCB 40A inside DB-41","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"rate DB-42 at 160 amps","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"fit MCCB 40A inside DB-44","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"rename DB-42 to WRONG#TAG!42","expected":{"v":1,"type":"refused","reason":"not-supported","message":"Panel names can only use letters, digits, spaces, -, _ and ."}}
+{"text":"fit MCB 20A inside DB-43","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"fit MCB 20A inside DB-46","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"fit MCCB 400A inside DB-45","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"fit RCBO 125A inside DB-41","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"rate DB-42 at 2000 amps","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"fit ACB 40A inside DB-44","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"rate DB-45 at 160 amps","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"rate DB-43 at 315 amps","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"swap SMDB-42 and MDB-42","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"fit MCCB 125A inside DB-42","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"fit RCBO 40A inside DB-41","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"assign 500 kVA on DB-46","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"rename SMDB-41 to NO$SPACES*43","expected":{"v":1,"type":"refused","reason":"not-supported","message":"Panel names can only use letters, digits, spaces, -, _ and ."}}
+{"text":"assign 300 kVA on DB-42","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"assign 150 kVA on DB-41","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"fit RCBO 400A inside DB-45","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"fit MCCB 400A inside DB-46","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"rename SMDB-41 to WRONG#TAG!42","expected":{"v":1,"type":"refused","reason":"not-supported","message":"Panel names can only use letters, digits, spaces, -, _ and ."}}
+{"text":"install 95 sqmm feeder for DB-48","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"install 10 sqmm feeder for DB-45","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"fit MCCB 40A inside DB-46","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"assign 300 kVA on DB-46","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"rate DB-41 at 315 amps","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"rate DB-43 at 500 amps","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"rate DB-44 at 160 amps","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"install 95 sqmm feeder for DB-42","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"install 95 sqmm feeder for DB-44","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"install 10 sqmm feeder for DB-47","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"fit ACB 125A inside DB-45","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"install 10 sqmm feeder for DB-44","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}

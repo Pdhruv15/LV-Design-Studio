@@ -16,7 +16,7 @@ Status, 2026-11-15:
 - **Step 2b (D3, D4 card, B2) built in v2.467**.
 - **Step 2a (C1, D4, F3 on the busbar riser sheet) built in v2.466** (`schedules` in `src/diagram/riserLayout.ts`). Step 2b (D3 stack, B2 screens, D4 on the Boards on this riser card) follows.
 - **Step 3 (C2, D1, E1, E2) built in v2.470** (`src/model/dbRiser.ts`, `src/diagram/dbRiserDrawing.ts`).
-- **Step 4 (C3, C4) built in v2.471** (`src/model/earthRiser.ts`, `src/diagram/earthRiserDrawing.ts`, `src/calc/bom.ts`, `src/components/EarthingView.tsx`).
+- **Step 4 (C3, C4) built in v2.472** (`src/model/earthRiser.ts`, `src/diagram/earthRiserDrawing.ts`, `src/calc/bom.ts`, `src/components/EarthingView.tsx`).
 
 Mockup: `docs/mockups/riser-enhancements-mockup.html` (image: `riser-enhancements-mockup.png`). Its figures come from the app's G+10 mock-up (Busbar riser page → G+10 mock-up: MDB-1 on a 1500 kVA transformer, 415 V, 45 °C, eleven SMDBs, a 630 A copper busway). They were worked out with the app's own functions. Rows marked "example" are added only to show a check.
 
