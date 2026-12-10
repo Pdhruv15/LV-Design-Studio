@@ -1,0 +1,912 @@
+import {
+  buildBoardLookup,
+  levelRank,
+  matchBoardType,
+  normalizeBoardTag,
+  normalizeSpaces,
+  PARENT_HIERARCHY,
+  parseLevel,
+  parseWholeCount,
+  STOP_WORDS,
+  VIEW_TERMS,
+  type BoardType,
+  type GotoView,
+} from './terms';
+
+export const READING_VERSION = 1;
+
+export type { BoardType };
+export type Basis = 'total' | 'floor' | 'parent';
+
+export interface BoardGroup {
+  type: BoardType;
+  count: number;
+  basis: Basis;
+  under?: string;
+  floors?: { from: string; to: string } | { list: string[] };
+}
+
+export type SetupCommand =
+  | {
+      kind: 'projectDetails';
+      name?: string;
+      number?: string;
+      plot?: string;
+      owner?: string;
+      consultant?: string;
+      contractor?: string;
+    }
+  | { kind: 'building'; name: string; levels: string[] }
+  | { kind: 'boards'; groups: BoardGroup[] }
+  | { kind: 'jobFolder'; template: string };
+
+export type QuestionTool =
+  | 'list_panels'
+  | 'get_panel'
+  | 'circuit_results'
+  | 'project_summary'
+  | 'run_checks'
+  | 'list_changes';
+
+export interface Question {
+  tool: QuestionTool;
+  panel?: string;
+  level?: string;
+  boardType?: BoardType;
+  feeds?: string;
+  filter?: {
+    field: 'vdPct' | 'loadingPct' | 'currentA' | 'faultKa';
+    op: '>' | '<';
+    value?: number;
+    overLimit?: boolean;
+  };
+  failing?: boolean;
+  since?: 'today' | 'yesterday' | 'week';
+}
+
+export type Reading =
+  | { v: 1; type: 'setup'; command: SetupCommand }
+  | { v: 1; type: 'goto'; words: string[]; panel?: string; view?: GotoView }
+  | { v: 1; type: 'question'; question: Question }
+  | { v: 1; type: 'unclear'; ask: string }
+  | {
+      v: 1;
+      type: 'refused';
+      reason: 'engineering-value' | 'edit' | 'too-many' | 'not-supported';
+      message: string;
+    };
+
+export interface ReaderOptions {
+  extraTerms?: Record<string, BoardType>;
+  maxBoards?: number;
+}
+
+const DEFAULT_MAX_BOARDS = 50;
+const MAX_VALUE_LEN = 120;
+const MAX_LINE_SCAN = 2000;
+
+const MSG_ENGINEERING_VALUE =
+  "I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit.";
+const MSG_EDIT =
+  "Version 1 only adds and finds. Rename and delete are on the board's menu.";
+const MSG_DEFAULT_UNCLEAR =
+  'I can set up boards, levels, project details and the job folder, or find boards, schedules and results. Try: 1 MDB feeding 3 SMDBs.';
+
+function firstLineOnly(text: unknown): string {
+  if (typeof text !== 'string') return '';
+  const nl = text.search(/[\r\n]/);
+  const line = nl >= 0 ? text.slice(0, nl) : text;
+  return line.trim();
+}
+
+function stripTrailingPunct(s: string): string {
+  return s.replace(/[.,;:!?]+$/g, '').trim();
+}
+
+function cleanValue(s: string): string {
+  const trimmed = stripTrailingPunct(normalizeSpaces(s));
+  return trimmed.length > MAX_VALUE_LEN ? trimmed.slice(0, MAX_VALUE_LEN).trim() : trimmed;
+}
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function isEditCommand(lower: string): boolean {
+  // Past-tense / noun change-history questions are not edits.
+  if (/\b(?:what|which|show|list|any)\b.*\bchanges?\b/.test(lower)) return false;
+  if (/\bchanged\b/.test(lower)) return false;
+  return /\b(?:rename|delete|remove|move|change|replace|swap|resize)\b/.test(lower);
+}
+
+function isEngineeringValue(lower: string): boolean {
+  // Cable sizes: 4C 95, 4C x 95, 95 mm², 95mm2, 95 sqmm, 95 sq mm
+  if (/\b\d+\s*c\s*(?:x\s*)?\d+(?:\.\d+)?\b/.test(lower)) return true;
+  if (/\b\d+(?:\.\d+)?\s*(?:mm²|mm2\b|sq\s*mm\b|sqmm\b)/.test(lower)) return true;
+  // Breaker words with a rating (before or after)
+  if (/\b\d+(?:\.\d+)?\s*a?\s*(?:mccb|mcb|acb|rcbo)\b/.test(lower)) return true;
+  if (/\b(?:mccb|mcb|acb|rcbo)\s*\d+(?:\.\d+)?\s*a?\b/.test(lower)) return true;
+  // Power / load phrases
+  if (/\b\d+(?:\.\d+)?\s*(?:kw|kva)\b/.test(lower)) return true;
+  if (/\b(?:kw|kva)\b/.test(lower)) return true;
+  if (/\bload\s+of\b/.test(lower)) return true;
+  // Ampere rating (exclude hyphenated board tags like DB-101A)
+  if (/(?<![a-z-])\b\d+(?:\.\d+)?\s*(?:amps?|amperes?)\b/.test(lower)) return true;
+  if (/(?<![a-z-])\b\d+(?:\.\d+)?\s+a\b/.test(lower)) return true;
+  if (/(?<![a-z-])\b\d{2,5}(?:\.\d+)?a\b/.test(lower)) return true;
+  return false;
+}
+
+function extractFirstBoardTag(text: string): { tag: string; matched: string } | null {
+  // Match two-token tags like "db 03" or single-token tags like "DB-03", "smdb2", "DB-101A".
+  const re = /\b([a-z]{1,6}(?:[\s-]\d{1,4}[a-z]?|\d{1,4}[a-z]?))\b/gi;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text)) !== null) {
+    const raw = m[1];
+    const tag = normalizeBoardTag(raw);
+    if (tag) return { tag, matched: raw };
+  }
+  return null;
+}
+
+function tryParseQuestion(
+  norm: string,
+  lookup: Array<[string, BoardType]>,
+): Question | null {
+  const lower = stripTrailingPunct(norm.toLowerCase());
+
+  // 1. list_changes
+  if (
+    /\b(?:changed|changes)\b/.test(lower) &&
+    (/\b(?:what|which|show|list|any|recent)\b/.test(lower) ||
+      /\b(?:today|yesterday|week)\b/.test(lower) ||
+      norm.endsWith('?'))
+  ) {
+    const q: Question = { tool: 'list_changes' };
+    if (/\btoday\b/.test(lower)) q.since = 'today';
+    else if (/\byesterday\b/.test(lower)) q.since = 'yesterday';
+    else if (/\b(?:this\s+|last\s+|past\s+)?week\b/.test(lower)) q.since = 'week';
+    return q;
+  }
+
+  // 2. run_checks
+  if (
+    /\b(?:what(?:'s|\s+is|\s+are)?\s+failing|is\s+anything\s+failing|anything\s+failing|are\s+there\s+(?:any\s+)?failures?|failing\s+checks?|failed\s+checks?|any\s+failures?|show\s+failures?|list\s+failures?|which\s+checks?\s+(?:are\s+)?failing)\b/.test(
+      lower,
+    )
+  ) {
+    return { tool: 'run_checks', failing: true };
+  }
+  if (
+    /^(?:run\s+checks?|run\s+compliance(?:\s+checks?)?|check\s+project|compliance\s+checks?|run\s+all\s+checks?)$/.test(
+      lower,
+    )
+  ) {
+    return { tool: 'run_checks' };
+  }
+
+  // 3. project_summary
+  if (
+    /\b(?:total\s+connected\s+load|connected\s+load|maximum\s+demand|max\s+demand|project\s+summary|total\s+demand)\b/.test(
+      lower,
+    )
+  ) {
+    return { tool: 'project_summary' };
+  }
+
+  // 4. filtered questions (list_panels for boards/panels, circuit_results for cables/circuits/feeders)
+  const filterQ = tryParseFilteredQuestion(norm, lower);
+  if (filterQ) return filterQ;
+
+  // 5. list_panels: "what feeds DB-03?" / "which board feeds DB-03" / "upstream of DB-03"
+  const feedsMatch =
+    /^(?:what|which\s+(?:board|panel))\s+feeds\s+(.+)$/.exec(lower) ||
+    /^(?:upstream|parent|feeder)\s+(?:of|for)\s+(.+)$/.exec(lower);
+  if (feedsMatch) {
+    const found = extractFirstBoardTag(feedsMatch[1]);
+    if (found) {
+      return { tool: 'list_panels', feeds: found.tag };
+    }
+  }
+
+  // 6. list_panels by level: "boards on the first floor", "which DBs are on the roof?", "list panels on GF"
+  const levelBoardsMatch =
+    /^(?:(?:list|show|which|what|find)\s+)?(?:all\s+)?(.+?)\s+(?:are\s+)?(?:on|at|in)\s+(?:the\s+)?(.+)$/.exec(
+      lower,
+    );
+  if (levelBoardsMatch) {
+    const subjectRaw = levelBoardsMatch[1].trim();
+    const lvl = parseLevel(levelBoardsMatch[2]);
+    if (lvl) {
+      if (/^(?:boards?|panels?)$/.test(subjectRaw)) {
+        return { tool: 'list_panels', level: lvl };
+      }
+      const btype = matchBoardType(subjectRaw, lookup);
+      if (btype) {
+        return { tool: 'list_panels', level: lvl, boardType: btype };
+      }
+    }
+  }
+
+  // 7. get_panel: "details of DB-03", "tell me about DB-03", "info on DB-03", "inspect DB-03"
+  const getPanelMatch =
+    /^(?:details\s+(?:of|for)|tell\s+me\s+about|info\s+(?:on|about|for)|about|inspect|describe)\s+(.+)$/.exec(
+      lower,
+    );
+  if (getPanelMatch) {
+    const found = extractFirstBoardTag(getPanelMatch[1]);
+    if (found) {
+      return { tool: 'get_panel', panel: found.tag };
+    }
+  }
+
+  // 8. list_panels general: "list boards", "list panels", "how many boards", "what boards are there"
+  if (
+    /^(?:(?:list|show)\s+(?:all\s+)?(?:boards|panels)|how\s+many\s+(?:boards|panels)(?:\s+are\s+there)?|which\s+(?:boards|panels)(?:\s+are\s+there)?|what\s+(?:boards|panels)(?:\s+are\s+there)?|all\s+(?:boards|panels))$/.test(
+      lower,
+    )
+  ) {
+    return { tool: 'list_panels' };
+  }
+
+  // 9. circuit_results by panel: "circuits in DB-03", "list circuits on DB-03"
+  const panelCircuitsMatch =
+    /^(?:(?:list|show|what\s+are\s+the)\s+)?circuits?\s+(?:in|on|for|of)\s+(.+)$/.exec(lower);
+  if (panelCircuitsMatch) {
+    const found = extractFirstBoardTag(panelCircuitsMatch[1]);
+    if (found) {
+      return { tool: 'circuit_results', panel: found.tag };
+    }
+  }
+
+  return null;
+}
+
+function tryParseFilteredQuestion(norm: string, lower: string): Question | null {
+  const isCircuitSubject = /\b(?:cables?|circuits?|feeders?)\b/.test(lower);
+  const isPanelSubject =
+    /\b(?:boards?|panels?|mdbs?|smdbs?|emdbs?|esmdbs?|dbs?|edbs?|mccs?|emccs?)\b/.test(lower);
+  const hasSubject = isCircuitSubject || isPanelSubject;
+  const hasQuestionCue =
+    /\b(?:list|show|which|what|how\s+many|is|are|any|find)\b/.test(lower) || norm.endsWith('?');
+  if (!hasSubject && !hasQuestionCue) return null;
+
+  // Determine operator
+  let op: '>' | '<' | null = null;
+  if (/\b(?:over|above|exceeding|exceeds|greater\s+than|more\s+than)\b|>/.test(lower)) {
+    op = '>';
+  } else if (/\b(?:under|below|less\s+than)\b|</.test(lower)) {
+    op = '<';
+  }
+  if (!op) return null;
+
+  // Determine metric field
+  let field: 'vdPct' | 'loadingPct' | 'currentA' | 'faultKa' | null = null;
+  if (/\b(?:vd|vdrop|voltage\s+drop)\b/.test(lower)) {
+    field = 'vdPct';
+  } else if (/\b(?:loading|loaded|load\s*%|utilization|utilisation)\b/.test(lower)) {
+    field = 'loadingPct';
+  } else if (/\b(?:fault(?:\s+(?:level|current))?|isc|ka)\b/.test(lower)) {
+    field = 'faultKa';
+  } else if (/\b(?:current|amps?|amperes?)\b|\b\d+(?:\.\d+)?\s*a\b/.test(lower)) {
+    field = 'currentA';
+  }
+  if (!field) return null;
+
+  const tool: QuestionTool = isPanelSubject && !isCircuitSubject ? 'list_panels' : 'circuit_results';
+
+  const isOverLimit = /\b(?:the\s+)?(?:vd\s+|voltage\s+drop\s+|loading\s+|fault\s+)?limit\b/.test(
+    lower,
+  );
+
+  // Extract optional panel scope (e.g., "in DB-03" / "on DB-03")
+  let panel: string | undefined;
+  const scopeMatch = /\b(?:in|on|for|of)\s+([a-z]{1,6}[\s-]?\d{1,4}[a-z]?)\b/i.exec(lower);
+  if (scopeMatch) {
+    const tag = normalizeBoardTag(scopeMatch[1]);
+    if (tag) panel = tag;
+  }
+
+  if (isOverLimit) {
+    const q: Question = {
+      tool,
+      filter: { field, op, overLimit: true },
+    };
+    if (panel) q.panel = panel;
+    return q;
+  }
+
+  // Extract numeric threshold
+  const numMatch =
+    /(?:over|above|exceeding|exceeds|greater\s+than|more\s+than|under|below|less\s+than|>|<)\s*(\d+(?:\.\d+)?)\s*(?:%|a|amps?|ka)?\b/.exec(
+      lower,
+    ) || /\b(\d+(?:\.\d+)?)\s*(?:%|a\b|amps?\b|ka\b)/.exec(lower);
+  if (!numMatch) return null;
+
+  const value = Number(numMatch[1]);
+  if (!Number.isFinite(value)) return null;
+
+  const q: Question = {
+    tool,
+    filter: { field, op, value },
+  };
+  if (panel) q.panel = panel;
+  return q;
+}
+
+function tryParseJobFolder(rawLine: string): SetupCommand | null {
+  const m =
+    /^(?:(?:make|create|set\s*up|generate|new|build)\s+)?(?:the\s+)?job\s+folder\s+(?:from|using|with)\s+(?:the\s+)?(.+)$/i.exec(
+      rawLine,
+    ) || /^job\s+folder\s+template\s*:?\s*(.+)$/i.exec(rawLine);
+  if (!m) return null;
+  let tpl = stripTrailingPunct(normalizeSpaces(m[1]));
+  tpl = tpl.replace(/\s+template$/i, '').trim();
+  tpl = stripTrailingPunct(tpl);
+  if (!tpl) return null;
+  return { kind: 'jobFolder', template: cleanValue(tpl) };
+}
+
+function tryParseProjectDetails(rawLine: string): SetupCommand | null {
+  const lower = rawLine.toLowerCase();
+  const startsWithProject = /^(?:new\s+)?project\b/.test(lower);
+  const hasDetailKey =
+    /\b(?:project\s+(?:no\.?|number|#)|plot\b|owner\b|client\b|consultant\b|contractor\b)/.test(
+      lower,
+    );
+  if (!startsWithProject && !hasDetailKey) return null;
+
+  // Avoid catching goto commands like "open project settings"
+  if (/^(?:open|show|go\s+to|goto|take\s+me\s+to|jump\s+to)\b/.test(lower)) return null;
+
+  const segments = rawLine
+    .split(/[,;]/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const cmd: Extract<SetupCommand, { kind: 'projectDetails' }> = { kind: 'projectDetails' };
+  let matchedAny = false;
+
+  for (let i = 0; i < segments.length; i++) {
+    const seg = segments[i];
+
+    // Check explicit keys first
+    let m: RegExpExecArray | null;
+    if ((m = /^(?:project\s+)?(?:no\.?|number|#)\s*:?\s*(.+)$/i.exec(seg))) {
+      const v = cleanValue(m[1]);
+      if (v) {
+        cmd.number = v;
+        matchedAny = true;
+      }
+      continue;
+    }
+    if ((m = /^plot(?:\s+(?:no\.?|number|#))?\s*:?\s*(.+)$/i.exec(seg))) {
+      const v = cleanValue(m[1]);
+      if (v) {
+        cmd.plot = v;
+        matchedAny = true;
+      }
+      continue;
+    }
+    if ((m = /^(?:owner|client)\s*:?\s*(.+)$/i.exec(seg))) {
+      const v = cleanValue(m[1]);
+      if (v) {
+        cmd.owner = v;
+        matchedAny = true;
+      }
+      continue;
+    }
+    if ((m = /^consultant\s*:?\s*(.+)$/i.exec(seg))) {
+      const v = cleanValue(m[1]);
+      if (v) {
+        cmd.consultant = v;
+        matchedAny = true;
+      }
+      continue;
+    }
+    if ((m = /^contractor\s*:?\s*(.+)$/i.exec(seg))) {
+      const v = cleanValue(m[1]);
+      if (v) {
+        cmd.contractor = v;
+        matchedAny = true;
+      }
+      continue;
+    }
+    if ((m = /^(?:project\s+name|name)\s*:?\s*(.+)$/i.exec(seg))) {
+      const v = cleanValue(m[1]);
+      if (v) {
+        cmd.name = v;
+        matchedAny = true;
+      }
+      continue;
+    }
+    if (i === 0 && (m = /^(?:new\s+)?project\s*:?\s*(.+)$/i.exec(seg))) {
+      const v = cleanValue(m[1]);
+      if (v) {
+        cmd.name = v;
+        matchedAny = true;
+      }
+    }
+  }
+
+  return matchedAny ? cmd : null;
+}
+
+function tryParseBuilding(rawLine: string): Reading | null {
+  const m =
+    /^(?:(?:add|create|new|set\s*up)\s+)?((?:building|tower|block|villa|wing|podium)\s+[^,:]+?)\s+(?:with|has|levels?|floors?)\s*:?\s*(.+)$/i.exec(
+      rawLine,
+    ) ||
+    /^(?:(?:add|create|new|set\s*up)\s+)?((?:building|tower|block)\s+[^,:]+?)\s*:\s*(.+)$/i.exec(
+      rawLine,
+    );
+  if (!m) return null;
+
+  const name = cleanValue(m[1]);
+  const levelsRaw = stripTrailingPunct(m[2]).replace(/\s+(?:floors?|levels?)$/i, '');
+  if (!name || !levelsRaw) return null;
+
+  // Split by comma, &, and
+  const parts = levelsRaw
+    .split(/\s*(?:,|&|\band\b)\s*/i)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (parts.length === 0) return null;
+
+  const codes: string[] = [];
+  for (const part of parts) {
+    const code = parseLevel(part);
+    if (!code) {
+      return {
+        v: 1,
+        type: 'unclear',
+        ask: `Unknown level "${part}". Use codes like B1, GF, 1F, RF or words like basement, ground, first, roof.`,
+      };
+    }
+    if (!codes.includes(code)) {
+      codes.push(code);
+    }
+  }
+
+  codes.sort((a, b) => levelRank(a) - levelRank(b));
+  return {
+    v: 1,
+    type: 'setup',
+    command: { kind: 'building', name, levels: codes },
+  };
+}
+
+interface FloorSpec {
+  floors: { from: string; to: string } | { list: string[] };
+  rest: string;
+}
+
+function extractFloorClause(line: string): FloorSpec | null {
+  // Pattern 1: "... , ground to roof" or "... from ground to roof" or "... on ground to roof"
+  const rangeMatch =
+    /(?:,\s*|\s+(?:from|on)\s+)([a-z0-9\s]+?)\s+(?:to|through|-)\s+([a-z0-9\s]+?)$/i.exec(line);
+  if (rangeMatch) {
+    const fromCode = parseLevel(rangeMatch[1]);
+    const toCode = parseLevel(rangeMatch[2]);
+    if (fromCode && toCode) {
+      const rest = line.slice(0, rangeMatch.index).trim();
+      return { floors: { from: fromCode, to: toCode }, rest };
+    }
+  }
+
+  // Pattern 2: "... on 1F, 2F and 3F" or "..., 1F, 2F and 3F"
+  const listMatch = /(?:,\s*|\s+on\s+)([a-z0-9,\s&]+)$/i.exec(line);
+  if (listMatch) {
+    const candidate = listMatch[1].trim();
+    const parts = candidate
+      .split(/\s*(?:,|&|\band\b)\s*/i)
+      .map((p) => p.trim())
+      .filter(Boolean);
+    if (parts.length >= 1) {
+      const codes: string[] = [];
+      let allValid = true;
+      for (const p of parts) {
+        const code = parseLevel(p);
+        if (!code) {
+          allValid = false;
+          break;
+        }
+        if (!codes.includes(code)) codes.push(code);
+      }
+      if (allValid && codes.length > 0) {
+        const rest = line.slice(0, listMatch.index).trim();
+        return { floors: { list: codes }, rest };
+      }
+    }
+  }
+
+  return null;
+}
+
+function parseParentRef(raw: string, lookup: Array<[string, BoardType]>): string | null {
+  const cleaned = stripTrailingPunct(normalizeSpaces(raw)).replace(/^(?:the|each|every)\s+/i, '');
+  if (!cleaned) return null;
+  const tag = normalizeBoardTag(cleaned);
+  if (tag) return tag;
+  const btype = matchBoardType(cleaned, lookup);
+  if (btype) return btype;
+  return null;
+}
+
+interface ParsedBoardClause {
+  type: BoardType;
+  count: number;
+  basis: Basis;
+  under?: string;
+}
+
+function parseBoardTermAndCount(
+  raw: string,
+  lookup: Array<[string, BoardType]>,
+): { count: number; type: BoardType; trailing: string } | 'invalid-count' | null {
+  const s = normalizeSpaces(raw).replace(/^(?:add|create|with|and|then|plus)\s+/i, '');
+  if (!s) return null;
+
+  // Look for a leading count token (digit, decimal, fraction, number word, or "a"/"an")
+  const countMatch = /^(\d+\s*\/\s*\d+|\d+\.\d+|\d+|[a-z]+)\s+(.+)$/i.exec(s);
+  if (!countMatch) return null;
+
+  const countToken = countMatch[1];
+  const rest = countMatch[2];
+
+  let count: number;
+  if (/^(?:a|an)$/i.test(countToken)) {
+    count = 1;
+  } else {
+    const parsed = parseWholeCount(countToken);
+    if (parsed === null) return null;
+    if (parsed === 'invalid') {
+      // Only treat as invalid count if the rest starts with a board term
+      if (matchLeadingBoardType(rest, lookup)) return 'invalid-count';
+      return null;
+    }
+    count = parsed;
+  }
+
+  const matched = matchLeadingBoardType(rest, lookup);
+  if (!matched) return null;
+
+  return { count, type: matched.type, trailing: matched.rest };
+}
+
+function matchLeadingBoardType(
+  raw: string,
+  lookup: Array<[string, BoardType]>,
+): { type: BoardType; rest: string } | null {
+  const lower = raw.toLowerCase();
+  for (const [term, btype] of lookup) {
+    const escaped = escapeRegExp(term);
+    const re = new RegExp(`^${escaped}(?:['’]s|es|s)?(?=$|\\s|[,.;:])`, 'i');
+    const m = re.exec(lower);
+    if (m) {
+      const rest = raw.slice(m[0].length).trim();
+      return { type: btype, rest };
+    }
+  }
+  return null;
+}
+
+function tryParseBoards(
+  rawLine: string,
+  opts?: ReaderOptions,
+): Reading | null {
+  const lookup = buildBoardLookup(opts?.extraTerms);
+  const maxBoards = opts?.maxBoards ?? DEFAULT_MAX_BOARDS;
+
+  let working = stripTrailingPunct(normalizeSpaces(rawLine));
+  if (!working) return null;
+
+  // Strip optional leading setup verbs ("add ", "create ", "set up ")
+  working = working.replace(/^(?:add|create|set\s*up|setup)\s+/i, '').trim();
+
+  // Check for trailing floor range/list
+  let floors: { from: string; to: string } | { list: string[] } | undefined;
+  const floorSpec = extractFloorClause(working);
+  if (floorSpec) {
+    floors = floorSpec.floors;
+    working = floorSpec.rest;
+  }
+
+  // Detect "per floor" / "on each floor" anywhere in working
+  let isPerFloor = false;
+  if (/\b(?:per\s+floor|on\s+each\s+floor|each\s+floor)\b/i.test(working)) {
+    isPerFloor = true;
+    working = normalizeSpaces(
+      working.replace(/\b(?:per\s+floor|on\s+each\s+floor|each\s+floor)\b/gi, ''),
+    );
+  }
+
+  // Pattern A: "each <PARENT> feeds/has <COUNT> <CHILD>"
+  const eachMatch =
+    /^each\s+(.+?)\s+(?:feeds?|has|with)\s+(.+)$/i.exec(working);
+  if (eachMatch) {
+    const parentRef = parseParentRef(eachMatch[1], lookup);
+    const child = parseBoardTermAndCount(eachMatch[2], lookup);
+    if (child === 'invalid-count') {
+      return {
+        v: 1,
+        type: 'unclear',
+        ask: 'Board counts must be whole numbers of at least 1. How many boards do you want?',
+      };
+    }
+    if (parentRef && child && !child.trailing) {
+      const group: BoardGroup = {
+        type: child.type,
+        count: child.count,
+        basis: 'parent',
+        under: parentRef,
+      };
+      if (floors) group.floors = floors;
+      return finalizeBoardGroups([group], maxBoards);
+    }
+  }
+
+  // Pattern B: "<COUNT> <CHILD> per <PARENT>"
+  const perParentMatch = /^(.+?)\s+per\s+(.+)$/i.exec(working);
+  if (perParentMatch && !isPerFloor) {
+    const parentRef = parseParentRef(perParentMatch[2], lookup);
+    const child = parseBoardTermAndCount(perParentMatch[1], lookup);
+    if (child === 'invalid-count') {
+      return {
+        v: 1,
+        type: 'unclear',
+        ask: 'Board counts must be whole numbers of at least 1. How many boards do you want?',
+      };
+    }
+    if (parentRef && child && !child.trailing) {
+      const group: BoardGroup = {
+        type: child.type,
+        count: child.count,
+        basis: 'parent',
+        under: parentRef,
+      };
+      if (floors) group.floors = floors;
+      return finalizeBoardGroups([group], maxBoards);
+    }
+  }
+
+  // Pattern C: General clauses separated by ",", "and", "feeding", "feeds"
+  // Split while preserving the "feeding"/"feeds" relationship
+  const tokens = splitBoardClauses(working);
+  if (tokens.length === 0) return null;
+
+  const parsed: ParsedBoardClause[] = [];
+  let prevType: BoardType | null = null;
+
+  for (const tok of tokens) {
+    const clauseText = tok.text.trim();
+    if (!clauseText) continue;
+
+    // Check trailing "under <PARENT>" / "from <PARENT>" / "fed by <PARENT>" / "fed from <PARENT>"
+    let explicitUnder: string | undefined;
+    let body = clauseText;
+    const underMatch = /^(.+?)\s+(?:under|from|fed\s+(?:by|from))\s+(.+)$/i.exec(clauseText);
+    if (underMatch) {
+      const pRef = parseParentRef(underMatch[2], lookup);
+      if (pRef) {
+        explicitUnder = pRef;
+        body = underMatch[1].trim();
+      }
+    }
+
+    const res = parseBoardTermAndCount(body, lookup);
+    if (res === 'invalid-count') {
+      return {
+        v: 1,
+        type: 'unclear',
+        ask: 'Board counts must be whole numbers of at least 1. How many boards do you want?',
+      };
+    }
+    if (!res || res.trailing) {
+      return null;
+    }
+
+    const basis: Basis = tok.eachFromPrev ? 'parent' : isPerFloor ? 'floor' : 'total';
+    const under =
+      explicitUnder ?? ((tok.fedByPrev || tok.eachFromPrev) && prevType ? prevType : undefined);
+    parsed.push({
+      type: res.type,
+      count: res.count,
+      basis,
+      ...(under ? { under } : {}),
+    });
+    prevType = res.type;
+  }
+
+  if (parsed.length === 0) return null;
+
+  // Infer parent or detect ambiguity for DB/EDB without explicit parent
+  const presentTypes = new Set<BoardType>(parsed.map((p) => p.type));
+  for (const item of parsed) {
+    if (item.under) continue;
+    const possibleParents = PARENT_HIERARCHY[item.type].filter((pt) => presentTypes.has(pt));
+    if ((item.type === 'DB' || item.type === 'EDB') && possibleParents.length > 1) {
+      return {
+        v: 1,
+        type: 'unclear',
+        ask: 'Which board feeds the DBs?',
+      };
+    }
+    if (possibleParents.length === 1) {
+      item.under = possibleParents[0];
+    }
+  }
+
+  const groups: BoardGroup[] = parsed.map((p) => {
+    const g: BoardGroup = {
+      type: p.type,
+      count: p.count,
+      basis: p.basis,
+    };
+    if (p.under) g.under = p.under;
+    if (floors) g.floors = floors;
+    return g;
+  });
+
+  return finalizeBoardGroups(groups, maxBoards);
+}
+
+function splitBoardClauses(
+  text: string,
+): Array<{ text: string; fedByPrev: boolean; eachFromPrev: boolean }> {
+  const result: Array<{ text: string; fedByPrev: boolean; eachFromPrev: boolean }> = [];
+  const re =
+    /\s*(?:,\s*(?:and\s+)?|\s+\beach\s+(?:feeding|feeds|with|has|having)\b\s+|\s+\band\b\s+|\s+\b(?:feeding|feeds)\b\s+)/gi;
+  let lastIndex = 0;
+  let fedByPrev = false;
+  let eachFromPrev = false;
+  let m: RegExpExecArray | null;
+
+  while ((m = re.exec(text)) !== null) {
+    const chunk = text.slice(lastIndex, m.index).trim();
+    if (chunk) {
+      result.push({ text: chunk, fedByPrev, eachFromPrev });
+    }
+    eachFromPrev = /\beach\s+(?:feeding|feeds|with|has|having)\b/i.test(m[0]);
+    fedByPrev = !eachFromPrev && /\b(?:feeding|feeds)\b/i.test(m[0]);
+    lastIndex = re.lastIndex;
+  }
+
+  const tail = text.slice(lastIndex).trim();
+  if (tail) {
+    result.push({ text: tail, fedByPrev, eachFromPrev });
+  }
+  return result;
+}
+
+function finalizeBoardGroups(groups: BoardGroup[], maxBoards: number): Reading {
+  const total = groups.reduce((sum, g) => sum + g.count, 0);
+  if (total > maxBoards) {
+    return {
+      v: 1,
+      type: 'refused',
+      reason: 'too-many',
+      message: `Too many boards (limit is ${maxBoards}). Split this into smaller steps.`,
+    };
+  }
+  return {
+    v: 1,
+    type: 'setup',
+    command: { kind: 'boards', groups },
+  };
+}
+
+function tryParseGoto(rawLine: string): Reading | null {
+  const m = /^(?:open|show|go\s+to|goto|take\s+me\s+to|jump\s+to)\s+(.+)$/i.exec(rawLine);
+  const hasVerb = Boolean(m);
+  let remainder = stripTrailingPunct(normalizeSpaces(m ? m[1] : rawLine));
+  if (!remainder) return null;
+
+  // 1. Extract board tag if present
+  let panel: string | undefined;
+  const tagFound = extractFirstBoardTag(remainder);
+  if (tagFound) {
+    panel = tagFound.tag;
+    const tagRe = new RegExp(`\\b${escapeRegExp(tagFound.matched)}\\b`, 'i');
+    remainder = normalizeSpaces(remainder.replace(tagRe, ' '));
+  }
+
+  // 2. Extract view if present (longest match first)
+  let view: GotoView | undefined;
+  for (const [phrase, v] of VIEW_TERMS) {
+    const viewRe = new RegExp(`\\b${escapeRegExp(phrase)}\\b`, 'i');
+    if (viewRe.test(remainder)) {
+      view = v;
+      remainder = normalizeSpaces(remainder.replace(viewRe, ' '));
+      break;
+    }
+  }
+
+  // Without a navigation verb, require both a board tag and a view word.
+  if (!hasVerb && !(panel && view)) return null;
+
+  // 3. Remaining lower-case words without stop words
+  const words = remainder
+    .toLowerCase()
+    .split(/[^a-z0-9-]+/)
+    .map((w) => w.replace(/^-+|-+$/g, ''))
+    .filter((w) => w.length > 0 && !STOP_WORDS.has(w));
+
+  const reading: Extract<Reading, { type: 'goto' }> = {
+    v: 1,
+    type: 'goto',
+    words,
+  };
+  if (panel) reading.panel = panel;
+  if (view) reading.view = view;
+  return reading;
+}
+
+export function readCommand(text: string, opts?: ReaderOptions): Reading {
+  try {
+    const rawLine = firstLineOnly(text);
+    if (!rawLine || rawLine.length > MAX_LINE_SCAN) {
+      return { v: 1, type: 'unclear', ask: MSG_DEFAULT_UNCLEAR };
+    }
+
+    const norm = normalizeSpaces(rawLine);
+    const lower = norm.toLowerCase();
+    const lookup = buildBoardLookup(opts?.extraTerms);
+
+    // 1. Edit refusal (Rule 6)
+    if (isEditCommand(lower)) {
+      return { v: 1, type: 'refused', reason: 'edit', message: MSG_EDIT };
+    }
+
+    // 2. Questions (Rule 12 — evaluated before engineering-value refusal so filtered queries work)
+    const question = tryParseQuestion(norm, lookup);
+    if (question) {
+      return { v: 1, type: 'question', question };
+    }
+
+    // 3. Engineering-value refusal (Rule 5)
+    if (isEngineeringValue(lower)) {
+      return {
+        v: 1,
+        type: 'refused',
+        reason: 'engineering-value',
+        message: MSG_ENGINEERING_VALUE,
+      };
+    }
+
+    // 4. Setup: Job folder (Rule 10)
+    const jobFolder = tryParseJobFolder(norm);
+    if (jobFolder) {
+      return { v: 1, type: 'setup', command: jobFolder };
+    }
+
+    // 5. Setup: Project details (Rule 8)
+    const projectDetails = tryParseProjectDetails(norm);
+    if (projectDetails) {
+      return { v: 1, type: 'setup', command: projectDetails };
+    }
+
+    // 6. Setup: Building & levels (Rule 9)
+    const building = tryParseBuilding(norm);
+    if (building) {
+      return building;
+    }
+
+    // 7. Setup: Boards (Rules 1, 2, 3, 4, 7)
+    const boards = tryParseBoards(norm, opts);
+    if (boards) {
+      return boards;
+    }
+
+    // 8. Go-to (Rule 11)
+    const goto = tryParseGoto(norm);
+    if (goto) {
+      return goto;
+    }
+
+    // 9. Fallback (Rule 13)
+    return { v: 1, type: 'unclear', ask: MSG_DEFAULT_UNCLEAR };
+  } catch {
+    return { v: 1, type: 'unclear', ask: MSG_DEFAULT_UNCLEAR };
+  }
+}
