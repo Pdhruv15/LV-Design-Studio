@@ -1,7 +1,8 @@
 import { incomerDeviceOf, type Board, type BoardKind, type BusTie, type Feeder, type Project } from '../types';
 import { boardsInSupplyOrder } from '../calc/summary';
-import { runsOf } from '../calc/electrical';
+import { faultWithUnits, impedanceToBoard, runsOf, upstreamVoltageDropPct } from '../calc/electrical';
 import { sizeRiser } from '../calc/busbar';
+import { downstreamSummary } from '../diagram/riserLayout';
 import { cableTypeOf } from './cableTypes';
 import { floorList, type Floor } from './levels';
 
@@ -29,10 +30,27 @@ export function countCol(k: BoardKind): CountCol {
 const zero = (): RowCounts => ({ mdb: 0, smdb: 0, db: 0, edb: 0, mcc: 0, ups: 0 });
 export const countTotal = (c: RowCounts) => COUNT_COLS.reduce((s, k) => s + c[k], 0);
 
-/** Boards of one kind on a row, by reference: `ids` on the row's first floor, `lastIds` on its last when it has several floors. */
-export interface KindCount { kind: string; ids: string[]; lastIds?: string[]; ratings: number[] }
+/** Boards of one kind (with matching breaker and cable) on a row, by reference: `ids` on the row's first floor, `lastIds` on its last when it has several floors. */
+export interface KindCount { kind: string; ids: string[]; lastIds?: string[]; ratings: number[]; breaker?: string; cable?: string; branchLabel?: string }
 /** One box (with what it feeds on the same floor) of a row, on a run of a main. tapOffA: it hangs on a busbar riser through a tap-off box. */
 export interface RowEntry extends KindCount { board: Board; kids: KindCount[]; runId?: string; tapOff: boolean; tapOffA?: number }
+/** One floor row of a cable riser's feeder schedule (E1), mirroring RiserScheduleRow for busbar risers. */
+export interface DbFeederScheduleRow {
+  rowIndex: number;
+  floor: string;
+  boardId: string;
+  board: string;
+  breaker: string;
+  cable: string;
+  lengthM?: number;
+  vdPct?: number;
+  iscKa?: number;
+}
+export interface DbFeederSchedule {
+  mainId: string;
+  title: string;
+  rows: DbFeederScheduleRow[];
+}
 export interface DbRiserRow {
   index: number; label: string; sub: string; floors: Floor[]; counts: RowCounts; entries: RowEntry[];
   mainIds: string[]; page: number; /** Tap-off boxes on each of its floors. */ tapOffs: number
@@ -50,6 +68,8 @@ export interface DbRiserMain {
 }
 export interface DbRiserLayout {
   buildingName: string; rows: DbRiserRow[]; mains: DbRiserMain[]; runs: DbRiserRun[]; pages: number[][];
+  /** Feeder schedules under the drawing for cable risers (E1), one per main panel with cable runs. */
+  feederSchedules: DbFeederSchedule[];
   /** In the supply chain with no level here: drawn on the lowest level. */ notOnLevel: string[];
   /** Fed from this building with no level: not counted. */ unplaced: string[]; /** Tap-offs entered with a load and no board. */ looseTapOffs: string[];
   ties: BusTie[]; empty: boolean
@@ -78,7 +98,7 @@ export function dbRiserOffered(project: Project, buildingId: string): boolean {
 export function dbRiserLayout(project: Project, buildingId: string): DbRiserLayout {
   const building = project.building?.buildings.find((b) => b.id === buildingId);
   const floors = floorList(project.building).filter((f) => f.buildingId === buildingId);
-  const none: DbRiserLayout = { buildingName: building?.name ?? buildingId, rows: [], mains: [], runs: [], pages: [], notOnLevel: [], unplaced: [], looseTapOffs: [], ties: [], empty: true };
+  const none: DbRiserLayout = { buildingName: building?.name ?? buildingId, rows: [], mains: [], runs: [], pages: [], feederSchedules: [], notOnLevel: [], unplaced: [], looseTapOffs: [], ties: [], empty: true };
   if (!floors.length) return none;
   const floorIx = new Map(floors.map((f, i) => [f.key, i]));
   const byId = new Map(project.boards.map((b) => [b.id, b]));
@@ -120,8 +140,27 @@ export function dbRiserLayout(project: Project, buildingId: string): DbRiserLayo
     const r = risers.find((x) => x.sourceBoardId === b.upstreamId && x.floors.some((f) => f.boardId === b.id));
     return r?.id;
   };
-  const feederTo = (b: Board): Feeder | undefined => project.feeders.find((f) => f.feedsBoardId === b.id);
+  const feederTo = (b: Board): Feeder | undefined =>
+    project.feeders.find((f) => f.feedsBoardId === b.id && f.boardId === b.upstreamId)
+    ?? project.feeders.find((f) => f.feedsBoardId === b.id);
   const isFr = (b: Board) => { const f = feederTo(b); return !!(f && cableTypeOf(project, f).fireRated); };
+  const cableLabelOf = (f: Feeder | undefined): string => {
+    if (!f) return '';
+    const runs = runsOf(f);
+    const fr = cableTypeOf(project, f).fireRated ? ' FR' : '';
+    return `${runs > 1 ? `${runs}× ` : ''}${f.cores}C ${f.cableCsaMm2} mm²${fr}`;
+  };
+  const breakerLabelOf = (f: Feeder | undefined): string => (f?.breakerRatingA ? `${f.breakerRatingA} A` : '');
+  const breakerWithTypeOf = (f: Feeder | undefined): string => {
+    if (!f) return '';
+    // The device (ACB/MCCB) when typed; else the breaker type, with B/C/D read as an MCB's trip curve.
+    const t = f.breakerType;
+    return [breakerLabelOf(f), f.device ?? (t === 'B' || t === 'C' || t === 'D' ? `MCB ${t}` : t ?? '')].filter(Boolean).join(' ');
+  };
+  const branchLabelOf = (f: Feeder | undefined): string => [breakerLabelOf(f), cableLabelOf(f)].filter(Boolean).join(' · ');
+  /** Grouping key for a board's incoming feeder: breaker + cable (D1 / E2). */
+  const feederMatchKey = (f: Feeder | undefined): string =>
+    f ? `${f.breakerRatingA}|${f.device ?? f.breakerType ?? ''}|${runsOf(f)}|${f.cores}|${f.cableCsaMm2}|${cableTypeOf(project, f).fireRated ? 'fr' : ''}` : '';
   const sameFloor = (b: Board) => place.get(b.id) === place.get(b.upstreamId ?? '');
   /** How a board is fed: a bus riser, a cable of its main, or from the main on its floor. */
   const feedKey = (b: Board) => {
@@ -134,13 +173,27 @@ export function dbRiserLayout(project: Project, buildingId: string): DbRiserLayo
   for (const b of boards) onFloor.set(place.get(b.id)!, [...(onFloor.get(place.get(b.id)!) ?? []), b]);
   const headsOf = (i: number) => (onFloor.get(i) ?? []).filter((b) => !mainSet.has(b.id) && mainSet.has(b.upstreamId ?? ''));
   const kindCounts = (list: Board[]): KindCount[] => {
-    const m = new Map<string, Board[]>();
-    for (const b of list) m.set(shortKind(kindOf(b)), [...(m.get(shortKind(kindOf(b))) ?? []), b]);
-    return [...m.entries()].map(([kind, l]) => ({ kind, ids: l.map((b) => b.id), ratings: ratingsOf(l) }));
+    const m = new Map<string, { kind: string; boards: Board[]; f?: Feeder }>();
+    for (const b of list) {
+      const k = shortKind(kindOf(b)), f = feederTo(b);
+      const gk = `${k}|${feederMatchKey(f)}`;
+      const cur = m.get(gk);
+      if (cur) cur.boards.push(b);
+      else m.set(gk, { kind: k, boards: [b], f });
+    }
+    return [...m.values()].map(({ kind, boards: l, f }) => ({
+      kind,
+      ids: l.map((b) => b.id),
+      ratings: ratingsOf(l),
+      ...(breakerLabelOf(f) ? { breaker: breakerLabelOf(f) } : {}),
+      ...(cableLabelOf(f) ? { cable: cableLabelOf(f) } : {}),
+      ...(branchLabelOf(f) ? { branchLabel: branchLabelOf(f) } : {})
+    }));
   };
+  const kidSig = (k: KindCount) => `${k.kind}|${k.breaker ?? ''}|${k.cable ?? ''}|${k.ids.length}`;
   const signature = (i: number) => {
     const list = (onFloor.get(i) ?? []).filter((b) => mainSet.has(b.id)).map((b) => `M:${b.id}`);
-    for (const h of headsOf(i)) list.push(`${kindOf(h)}|${feedKey(h)}|${kindCounts(sameFloorKids(h)).map((k) => `${k.kind}${k.ids.length}`).sort().join(',')}`);
+    for (const h of headsOf(i)) list.push(`${kindOf(h)}|${feedKey(h)}|${feederMatchKey(feederTo(h))}|${kindCounts(sameFloorKids(h)).map(kidSig).sort().join(',')}`);
     return list.sort().join(';');
   };
 
@@ -227,11 +280,79 @@ export function dbRiserLayout(project: Project, buildingId: string): DbRiserLayo
     fedBoards.set(id, [...(fedBoards.get(id) ?? []), b]);
   }
 
+  // Row entries, by reference. Every tap-off and every panel feeding others has its own box; other boards share one only when kind, breaker and cable match (D1/E2).
+  const entriesOf = (floor: number): { key: string; entry: RowEntry }[] => {
+    const out: { key: string; entry: RowEntry }[] = [];
+    let n = 0;
+    for (const h of headsOf(floor)) {
+      const ks = kindCounts(sameFloorKids(h)), tapOff = !!busOf(h);
+      const runId = !tapOff && sameFloor(h) ? undefined : runIdOf(h);
+      const f = feederTo(h);
+      const key = `${h.upstreamId}|${runId ?? 'local'}|${kindOf(h)}|${feederMatchKey(f)}|${ks.map(kidSig).join(',')}`;
+      const had = !tapOff && !ks.length ? out.find((x) => x.key === key) : undefined;
+      if (had) { had.entry.ids.push(h.id); had.entry.ratings = [...new Set([...had.entry.ratings, ...ratingsOf([h])])].sort((a, b) => a - b); continue; }
+      out.push({
+        key: tapOff || ks.length ? `${key}#${n++}` : key,
+        entry: {
+          board: h,
+          kind: shortKind(kindOf(h)),
+          ids: [h.id],
+          ratings: ratingsOf([h]),
+          ...(breakerLabelOf(f) ? { breaker: breakerLabelOf(f) } : {}),
+          ...(cableLabelOf(f) ? { cable: cableLabelOf(f) } : {}),
+          ...(branchLabelOf(f) ? { branchLabel: branchLabelOf(f) } : {}),
+          kids: ks,
+          runId,
+          tapOff
+        }
+      });
+    }
+    return out;
+  };
+  const kidKey = (k: KindCount) => `${k.kind}|${k.breaker ?? ''}|${k.cable ?? ''}`;
+  rows.forEach((r) => {
+    const first = entriesOf(floorIx.get(r.floors[0].key)!);
+    if (r.floors.length > 1) {
+      const last = entriesOf(floorIx.get(r.floors[r.floors.length - 1].key)!);
+      first.forEach((x, i) => {
+        const y = last.find((l) => l.key === x.key) ?? last[i];
+        if (!y) return;
+        x.entry.lastIds = y.entry.ids;
+        x.entry.kids.forEach((k, j) => {
+          const match = y.entry.kids.find((yk) => kidKey(yk) === kidKey(k)) ?? y.entry.kids[j];
+          k.lastIds = match?.ids;
+        });
+      });
+    }
+    r.entries = first.map((x) => x.entry);
+  });
+
   const ordered: DbRiserRun[] = [];
   const mains: DbRiserMain[] = allMains.map((board) => {
     const row = rowOf(board);
-    const own = [...runs.values()].filter((r) => r.mainId === board.id)
-      .sort((a, b) => Number(b.kind === 'bus') - Number(a.kind === 'bus') || Number(b.id.startsWith('far')) - Number(a.id.startsWith('far')) || a.rowMax - b.rowMax);
+    const topPos = (r: DbRiserRun) => {
+      const es = rows[r.rowMax].entries.filter((e) => e.board.upstreamId === board.id);
+      const ix = es.findIndex((e) => e.runId === r.id);
+      return ix >= 0 ? ix : es.length;
+    };
+    const botPos = (r: DbRiserRun) => {
+      const es = rows[r.rowMin].entries.filter((e) => e.board.upstreamId === board.id);
+      if ((r.mains.get(r.rowMin) ?? []).length) return es.length;
+      let last = -1;
+      es.forEach((e, ix) => { if (e.runId === r.id) last = ix; });
+      return last >= 0 ? last : es.length;
+    };
+    // Order risers highest-floor leftmost to lowest-floor rightmost (nearest the board boxes),
+    // so horizontal branches leave to the right without crossing taller risers.
+    const own = [...runs.values()].filter((r) => r.mainId === board.id).sort((a, b) =>
+      b.rowMax - a.rowMax
+      || (a.rowMax > row ? topPos(a) - topPos(b) : 0)
+      || a.rowMin - b.rowMin
+      || (a.rowMin < row ? botPos(b) - botPos(a) : 0)
+      || Number(b.kind === 'bus') - Number(a.kind === 'bus')
+      || Number(b.heavy) - Number(a.heavy)
+      || Number(b.id.startsWith('far')) - Number(a.id.startsWith('far'))
+    );
     ordered.push(...own);
     const parent = board.upstreamId && place.has(board.upstreamId) ? board.upstreamId : undefined;
     const device = incomerDeviceOf(board);
@@ -254,7 +375,7 @@ export function dbRiserLayout(project: Project, buildingId: string): DbRiserLayo
     const fed = fedBoards.get(run.id) ?? [];
     const main = byId.get(run.mainId)!;
     const rowsFed = [...run.fed.keys()].sort((a, b) => a - b);
-    run.serves = rowsFed.map((r) => rows[r].label).join(', ');
+    run.serves = rowsFed.map((r) => (rows[r].floors.length > 1 ? `${rows[r].label} ×${rows[r].floors.length}` : rows[r].label)).join(', ');
     const reach = Math.max(...rowsFed.map((r) => Math.abs(topElevation(r) - rows[rowOf(main)].floors[0].elevationM)));
     run.verticalM = reach;
     if (run.kind === 'bus') {
@@ -274,42 +395,59 @@ export function dbRiserLayout(project: Project, buildingId: string): DbRiserLayo
       run.breaker = !amps.length ? '' : `${fed.length > 1 ? `${fed.length}× ` : ''}${amps.length === 1 ? amps[0] : `${amps[0]}–${amps[amps.length - 1]}`} A`;
     }
   }
-
-  // Row entries, by reference. Every tap-off and every panel feeding others has its own box; other boards of one kind share one.
-  const entriesOf = (floor: number): { key: string; entry: RowEntry }[] => {
-    const out: { key: string; entry: RowEntry }[] = [];
-    let n = 0;
-    for (const h of headsOf(floor)) {
-      const ks = kindCounts(sameFloorKids(h)), tapOff = !!busOf(h);
-      const runId = !tapOff && sameFloor(h) ? undefined : runIdOf(h);
-      const key = `${h.upstreamId}|${runId ?? 'local'}|${kindOf(h)}|${ks.map((k) => `${k.kind}${k.ids.length}`).join(',')}`;
-      const had = !tapOff && !ks.length ? out.find((x) => x.key === key) : undefined;
-      if (had) { had.entry.ids.push(h.id); had.entry.ratings = [...new Set([...had.entry.ratings, ...ratingsOf([h])])].sort((a, b) => a - b); continue; }
-      out.push({ key: tapOff || ks.length ? `${key}#${n++}` : key, entry: { board: h, kind: shortKind(kindOf(h)), ids: [h.id], ratings: ratingsOf([h]), kids: ks, runId, tapOff, tapOffA: runId ? runs.get(runId)?.tapOffA.get(h.id) : undefined } });
-    }
-    return out;
-  };
-  rows.forEach((r) => {
-    const first = entriesOf(floorIx.get(r.floors[0].key)!);
-    if (r.floors.length > 1) {
-      const last = entriesOf(floorIx.get(r.floors[r.floors.length - 1].key)!);
-      first.forEach((x, i) => {
-        const y = last.find((l) => l.key === x.key) ?? last[i];
-        if (!y) return;
-        x.entry.lastIds = y.entry.ids;
-        x.entry.kids.forEach((k, j) => { k.lastIds = y.entry.kids[j]?.ids; });
-      });
-    }
-    r.entries = first.map((x) => x.entry);
-  });
+  for (const r of rows) for (const e of r.entries) if (e.runId) e.tapOffA = runs.get(e.runId)?.tapOffA.get(e.board.id);
   const looseTapOffs = risers.filter((r) => r.sourceBoardId && place.has(r.sourceBoardId)).flatMap((r) => { const n = r.floors.filter((f) => !f.boardId).reduce((s, f) => s + Math.max(1, f.count ?? 1), 0); return n ? [`${r.name} (${n})`] : []; });
   for (const m of mains) m.localEntries = rows[m.row].entries.some((e) => e.board.upstreamId === m.board.id && !e.runId);
+
+  // Cable riser feeder schedules (E1): one per main panel with cable risers, top floor first.
+  const feederSchedules: DbFeederSchedule[] = [];
+  for (const main of mains) {
+    const cableRunIds = new Set(main.runs.filter((r) => r.kind === 'cable').map((r) => r.id));
+    if (!cableRunIds.size) continue;
+    const seen = new Set<string>();
+    const scheduled: Board[] = [];
+    for (const rid of cableRunIds) {
+      for (const b of fedBoards.get(rid) ?? []) {
+        if (!seen.has(b.id)) { seen.add(b.id); scheduled.push(b); }
+      }
+    }
+    for (const b of boards) {
+      if (b.upstreamId === main.board.id && !seen.has(b.id) && !busOf(b) && sameFloor(b) && !mainSet.has(b.id)) {
+        seen.add(b.id);
+        scheduled.push(b);
+      }
+    }
+    if (!scheduled.length) continue;
+    scheduled.sort((a, b) => (place.get(b.id)! - place.get(a.id)!) || (order.indexOf(a) - order.indexOf(b)));
+    const schedRows: DbFeederScheduleRow[] = scheduled.map((b) => {
+      const fl = floors[place.get(b.id)!];
+      const f = feederTo(b);
+      const vd = upstreamVoltageDropPct(project, b.id);
+      const isc = faultWithUnits(project, b.id, impedanceToBoard(project, b.id)).ikKa;
+      return {
+        rowIndex: rowOf(b),
+        floor: fl.name.includes('(') ? fl.tag : fl.name,
+        boardId: b.id,
+        board: downstreamSummary(project, b.id),
+        breaker: breakerWithTypeOf(f),
+        cable: cableLabelOf(f),
+        lengthM: f && Number.isFinite(f.lengthM) ? f.lengthM : undefined,
+        vdPct: Number.isFinite(vd) ? vd : undefined,
+        iscKa: Number.isFinite(isc) ? isc : undefined
+      };
+    });
+    feederSchedules.push({
+      mainId: main.board.id,
+      title: `FEEDER SCHEDULE — FROM ${main.board.id}`,
+      rows: schedRows
+    });
+  }
 
   // Flags for the runs that cross a sheet break.
   let n = 0;
   for (const run of ordered) if (rows[run.rowMin].page !== rows[run.rowMax].page) run.letter = flagLetter(n++);
 
-  return { buildingName: building?.name ?? buildingId, rows, mains, runs: ordered, pages, notOnLevel, unplaced, looseTapOffs, ties, empty: false };
+  return { buildingName: building?.name ?? buildingId, rows, mains, runs: ordered, pages, feederSchedules, notOnLevel, unplaced, looseTapOffs, ties, empty: false };
 }
 
 /** A, B … Z, AA, AB … */

@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.470', date: '2026-12-10',
+    items: [
+      { title: 'Boards by level sheet: SMDB branches, grouping and cable feeder schedule', text: 'The Boards by level riser sheet now shows each SMDB outgoing and floor feeder with its own breaker and cable label plus panel rating, groups floors or panels only when kind, breaker and cable all match (giving an upsized floor its own row), adds a feeder schedule under cable risers (floor, board, breaker, cable, length, voltage drop and fault level at the board), and references the panel schedule sheets and earth riser sheet in the notes.' }
+    ]
+  },
+  {
     version: '2.469', date: '2026-12-10',
     items: [
       { title: 'Short circuit: MV sources', text: 'Short circuit: MV sources (generator sets on a sync panel, solar PV, battery storage, wind) on the MV switchboard, with the grid-off island case and an open MV bus coupler (calculation groundwork; the drawing follows).' }
