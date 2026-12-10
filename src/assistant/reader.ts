@@ -138,8 +138,9 @@ function isEngineeringValue(lower: string): boolean {
 }
 
 function extractFirstBoardTag(text: string): { tag: string; matched: string } | null {
-  // Match two-token tags like "db 03" or single-token tags like "DB-03", "smdb2", "DB-101A".
-  const re = /\b([a-z]{1,6}(?:[\s-]\d{1,4}[a-z]?|\d{1,4}[a-z]?))\b/gi;
+  // Match hyphenated board-type tags (e.g. DB-GF1, SMDB-FF, MDB-1, DB-L1-02) before bare forms ("db 03", "smdb2").
+  const re =
+    /\b((?:lv-mdb|lv-emdb|esmdb|emdb|emcc|smdb|mdb|mcc|edb|db)-[a-z0-9]+(?:-[a-z0-9]+)*|[a-z]{1,6}(?:[\s-]\d{1,4}[a-z]?|\d{1,4}[a-z]?))\b/gi;
   let m: RegExpExecArray | null;
   while ((m = re.exec(text)) !== null) {
     const raw = m[1];
@@ -176,6 +177,13 @@ function tryParseQuestion(
     )
   ) {
     return { tool: 'run_checks', failing: true };
+  }
+  if (
+    /\b(?:(?:is\s+)?anything\s+to\s+check|what(?:'s|\s+is)?\s+(?:to\s+check|needs?\s+checking)|needs?\s+checking|any\s+warnings?|show\s+warnings?|list\s+warnings?|are\s+there\s+(?:any\s+)?warnings?)\b/.test(
+      lower,
+    )
+  ) {
+    return { tool: 'run_checks', failing: false };
   }
   if (
     /^(?:run\s+checks?|run\s+compliance(?:\s+checks?)?|check\s+project|compliance\s+checks?|run\s+all\s+checks?)$/.test(
@@ -249,13 +257,21 @@ function tryParseQuestion(
     return { tool: 'list_panels' };
   }
 
-  // 9. circuit_results by panel: "circuits in DB-03", "list circuits on DB-03"
+  // 9. panel circuits: "list circuits in DB-03" -> circuit_results;
+  // "show circuits of SMDB-GF", "circuits on DB-GF1", "circuits in SMDB-FF" -> get_panel
+  const listPanelCircuitsMatch = /^list\s+circuits?\s+(?:in|on|for|of)\s+(.+)$/.exec(lower);
+  if (listPanelCircuitsMatch) {
+    const found = extractFirstBoardTag(listPanelCircuitsMatch[1]);
+    if (found) {
+      return { tool: 'circuit_results', panel: found.tag };
+    }
+  }
   const panelCircuitsMatch =
-    /^(?:(?:list|show|what\s+are\s+the)\s+)?circuits?\s+(?:in|on|for|of)\s+(.+)$/.exec(lower);
+    /^(?:(?:show|what\s+are\s+the)\s+)?circuits?\s+(?:in|on|for|of)\s+(.+)$/.exec(lower);
   if (panelCircuitsMatch) {
     const found = extractFirstBoardTag(panelCircuitsMatch[1]);
     if (found) {
-      return { tool: 'circuit_results', panel: found.tag };
+      return { tool: 'get_panel', panel: found.tag };
     }
   }
 
@@ -299,12 +315,12 @@ function tryParseFilteredQuestion(norm: string, lower: string): Question | null 
     lower,
   );
 
-  // Extract optional panel scope (e.g., "in DB-03" / "on DB-03")
+  // Extract optional panel scope (e.g., "in DB-03" / "on DB-GF1")
   let panel: string | undefined;
-  const scopeMatch = /\b(?:in|on|for|of)\s+([a-z]{1,6}[\s-]?\d{1,4}[a-z]?)\b/i.exec(lower);
+  const scopeMatch = /\b(?:in|on|for|of)\s+(.+)$/i.exec(lower);
   if (scopeMatch) {
-    const tag = normalizeBoardTag(scopeMatch[1]);
-    if (tag) panel = tag;
+    const found = extractFirstBoardTag(scopeMatch[1]);
+    if (found) panel = found.tag;
   }
 
   if (isOverLimit) {
