@@ -12,6 +12,8 @@ import { feederRating, rOperatingOhmPerKm, runsOf, transformerZ, type Status } f
  * - each board's demand per phase (boardPhasePQ: single-phase circuits on their
  *   phase, 3-phase loads spread evenly) taken at constant power at that
  *   board's own phase-to-neutral voltage; cable losses are not added upstream;
+ *   generation circuits (PV, battery, wind) left out: full load, generation off,
+ *   as the balanced voltage-drop study;
  * - source: the transformer (Dyn, Z0 ≈ Z1) as its own impedance in each phase,
  *   neutral earthed at the main board (TN-S), MV network infinite;
  * - each incomer: phase and neutral conductors with the cable's R at the
@@ -98,7 +100,7 @@ function flow(project: Project, maxIterations: number): UnbalancedFlow {
 
   // Demand per phase (VA) of everything on and below each board.
   const demand = new Map<string, Three>();
-  for (const b of order) { const pq = boardPhasePQ(project, b.id); demand.set(b.id, { R: c(pq.R.p * 1000, pq.R.q * 1000), Y: c(pq.Y.p * 1000, pq.Y.q * 1000), B: c(pq.B.p * 1000, pq.B.q * 1000) }); }
+  for (const b of order) { const pq = boardPhasePQ(project, b.id, new Set(), false, true); demand.set(b.id, { R: c(pq.R.p * 1000, pq.R.q * 1000), Y: c(pq.Y.p * 1000, pq.Y.q * 1000), B: c(pq.B.p * 1000, pq.B.q * 1000) }); }
 
   // Which boards the flow reaches, each with its root (main board).
   const root = new Map<string, Board>();
