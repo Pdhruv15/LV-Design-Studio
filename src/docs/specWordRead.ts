@@ -17,9 +17,16 @@ export interface WordReadReport { sections: number; lines: number; tables: numbe
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
 const kids = (el: Element, name: string): Element[] => [...el.children].filter((c) => c.namespaceURI === W && c.localName === name);
 const kid = (el: Element | undefined, name: string): Element | undefined => (el ? kids(el, name)[0] : undefined);
-const val = (el: Element | undefined): string | undefined => el?.getAttributeNS(W, 'val') ?? el?.getAttribute('w:val') ?? undefined;
+const attr = (el: Element | undefined, name: string): string | undefined => el?.getAttributeNS(W, name) ?? el?.getAttribute(`w:${name}`) ?? undefined;
+const val = (el: Element | undefined): string | undefined => attr(el, 'val');
 
-/** The text of a paragraph: its runs in order, a tab as a space, a line break as a space; deleted text left out. */
+/** Symbol font codes common in electrical specifications, mapped to Unicode. */
+const SYMBOL: Record<number, string> = {
+  0x57: 'Ω', 0x6d: 'μ', 0xb0: '°', 0xb1: '±', 0xa3: '≤', 0xb3: '≥',
+  0xb4: '×', 0xae: '→', 0xd6: '√', 0x44: 'Δ', 0x66: 'φ',
+};
+
+/** The text of a paragraph: its runs in order, a tab as a space, a line break as a space; deleted and moved-from text left out. */
 function paraText(p: Element): { text: string; pictures: number } {
   let text = '', pictures = 0;
   const walk = (el: Element) => {
@@ -28,8 +35,15 @@ function paraText(p: Element): { text: string; pictures: number } {
       if (c.localName === 't') text += c.textContent ?? '';
       else if (c.localName === 'tab' || c.localName === 'br' || c.localName === 'cr') text += ' ';
       else if (c.localName === 'noBreakHyphen') text += '-';
+      else if (c.localName === 'sym') {
+        const ch = (attr(c, 'char') ?? '').trim();
+        if (attr(c, 'font')?.toLowerCase() === 'symbol' && /^[0-9a-f]{1,4}$/i.test(ch)) {
+          const code = parseInt(ch, 16);
+          text += SYMBOL[code >= 0xf000 && code <= 0xf0ff ? code - 0xf000 : code] ?? '';
+        }
+      }
       else if (c.localName === 'drawing' || c.localName === 'pict') pictures++;
-      else if (c.localName === 'del' || c.localName === 'pPr' || c.localName === 'rPr' || c.localName === 'instrText') continue;
+      else if (c.localName === 'del' || c.localName === 'moveFrom' || c.localName === 'pPr' || c.localName === 'rPr' || c.localName === 'instrText') continue;
       else walk(c);
     }
   };
@@ -67,6 +81,7 @@ function styleLevel(id: string | undefined, styles: Map<string, Style>): number 
 /** The section that takes what stands before the first heading (a cover's lines, an introduction). */
 export const FRONT = 'Before the first heading';
 const NUMBER = /^(?:(?:section|clause|part)\s+)?(\d+(?:\.\d+)*)\.?\s+(?=\S)/i;
+const VALUE = /^\d+(?:\.\d+)?\s?(?:MVA|kVA|VA|MW|kW|W|kV|V|kA|mA|A|Hz|mm²|mm2|mm|km|ms|m|°C|%|Ω|s)(?=$|[\s,.;:)/–-])/;
 const ITEM = /^\(?([a-z]|[ivx]{1,4})[).]\s+(?=\S)/;
 const BULLET = /^[•·▪■□○●◦–—-]\s+(?=\S)/;
 
@@ -84,14 +99,39 @@ export function specFromWordXml(documentXml: string, stylesXml?: string): { doc:
   const current = () => sections[sections.length - 1] ?? section(FRONT);
   const add = (c: Omit<SpecClause, 'id'>) => { current().clauses.push({ id: `C${++n}`, ...c }); };
 
-  const blocks = (el: Element): Element[] => [...el.children].flatMap((c) => (c.namespaceURI === W && (c.localName === 'sdt' || c.localName === 'sdtContent' || c.localName === 'ins' || c.localName === 'customXml' || c.localName === 'smartTag') ? blocks(c) : [c]));
+  const blocks = (el: Element): Element[] => [...el.children].flatMap((c) => {
+    if (c.namespaceURI !== W) return [c];
+    if (c.localName === 'moveFrom' || c.localName === 'del') return [];
+    if (c.localName === 'sdt' || c.localName === 'sdtContent' || c.localName === 'ins' || c.localName === 'moveTo' || c.localName === 'customXml' || c.localName === 'smartTag') return blocks(c);
+    return [c];
+  });
+  const cellParas = (el: Element): Element[] => {
+    const out: Element[] = [];
+    for (const c of el.children) {
+      if (c.namespaceURI !== W) continue;
+      if (c.localName === 'p') out.push(c);
+      else if (c.localName === 'del' || c.localName === 'moveFrom' || c.localName === 'tcPr' || c.localName === 'tblPr' || c.localName === 'trPr') continue;
+      else out.push(...cellParas(c));
+    }
+    return out;
+  };
   for (const el of blocks(body)) {
     if (el.namespaceURI !== W) continue;
     if (el.localName === 'tbl') {
-      const rows = kids(el, 'tr').slice(0, TABLE_MAX_ROWS).map((tr) => blocks(tr).filter((c) => c.localName === 'tc').slice(0, TABLE_MAX_COLS).map((tc) => {
-        const parts = [...tc.getElementsByTagNameNS(W, 'p')].map((p) => { const t = paraText(p); report.pictures += t.pictures; return t.text; });
-        return parts.filter(Boolean).join(' ');
-      }));
+      const rows = kids(el, 'tr').slice(0, TABLE_MAX_ROWS).map((tr) => {
+        const row: string[] = [];
+        for (const tc of blocks(tr)) {
+          if (tc.namespaceURI !== W || tc.localName !== 'tc') continue;
+          if (row.length >= TABLE_MAX_COLS) break;
+          const tcPr = kid(tc, 'tcPr'), vMerge = kid(tcPr, 'vMerge');
+          const mergedCont = !!vMerge && val(vMerge) !== 'restart';
+          const text = mergedCont ? '' : cellParas(tc).map((p) => { const t = paraText(p); report.pictures += t.pictures; return t.text; }).filter(Boolean).join(' ');
+          const span = Math.min(Math.max(1, Math.floor(Number(val(kid(tcPr, 'gridSpan')) ?? 1)) || 1), TABLE_MAX_COLS - row.length);
+          row.push(text);
+          for (let i = 1; i < span; i++) row.push('');
+        }
+        return row;
+      });
       const cols = Math.max(0, ...rows.map((r) => r.length));
       if (!cols || rows.every((r) => r.every((c) => !c))) continue;
       add({ kind: 'table', text: '', table: { rows: rows.map((r) => Array.from({ length: cols }, (_, i) => r[i] ?? '')) } });
@@ -110,8 +150,10 @@ export function specFromWordXml(documentXml: string, stylesXml?: string): { doc:
     const listLevel = kid(pPr, 'numPr') ? Number(val(kid(kid(pPr, 'numPr'), 'ilvl')) ?? 0) : undefined;
     let level: number | 'title' | undefined = styled ?? (own !== undefined && Number(own) < 9 ? Number(own) : undefined);
     // A typed number tells the depth when the document has no heading styles: "3 CABLES" a section, "3.1 General" a
-    // heading — but only for a short line that does not end as a sentence.
-    const num = NUMBER.exec(raw.text), text = num ? raw.text.slice(num[0].length) : raw.text;
+    // heading — but only for a short line that does not end as a sentence, and not a value with a unit ("400 V supply").
+    const value = VALUE.exec(raw.text);
+    const isValue = !!value && !(value[0].endsWith(' A') && /[.;:,]$/.test(raw.text));
+    const num = isValue ? null : NUMBER.exec(raw.text), text = num ? raw.text.slice(num[0].length) : raw.text;
     const short = text.length <= 90 && !/[.;:,]$/.test(text);
     if (level === undefined && num && short) { const depth = num[1].replace(/\.0$/, '').split('.').length; if (depth <= 2) level = depth - 1; }
 

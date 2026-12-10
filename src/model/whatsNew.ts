@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.451', date: '2026-12-10',
+    items: [
+      { title: 'Opening a Word specification reads symbols, merged table cells and tracked moves correctly', text: 'Word import now maps common electrical Symbol characters to Unicode, aligns horizontally merged table cells, omits tracked moved-from text, and keeps lines starting with a value and unit as clauses.' }
+    ]
+  },
+  {
     version: '2.450', date: '2026-12-10',
     items: [
       { title: 'Command-line tools can check and export the specification', text: 'Headless CLI and MCP tools now include spec_check (included sections, missing project values, revisions and changes) and export_spec_docx (Word export of the specification).' }
