@@ -37,6 +37,7 @@ export interface AssistantPanelProps {
   onEditBoard: (id: string) => void;
   onOpenBuildHierarchy: () => void;
   onClose: () => void;
+  onPreview?: (p: { project: Project; ids: string[] } | undefined) => void;
   initialText?: string;
 }
 
@@ -134,6 +135,7 @@ export default function AssistantPanel({
   onEditBoard,
   onOpenBuildHierarchy,
   onClose,
+  onPreview,
   initialText,
 }: AssistantPanelProps) {
   const [draft, setDraft] = useState('');
@@ -152,13 +154,15 @@ export default function AssistantPanel({
   const inputRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const submittedInitialRef = useRef<string | undefined>(undefined);
+  const previewKeyRef = useRef<string | undefined>(undefined);
+  const previewProjectRef = useRef<Project | undefined>(undefined);
   const inputId = useId();
 
   const commandMap = useMemo(() => new Map(commands.map((c) => [c.id, c])), [commands]);
 
   // Keep latest props available for submitting without stale closures
-  const latestRef = useRef({ project, run, resultsStale, commands, commandMap });
-  latestRef.current = { project, run, resultsStale, commands, commandMap };
+  const latestRef = useRef({ project, run, resultsStale, commands, commandMap, onPreview });
+  latestRef.current = { project, run, resultsStale, commands, commandMap, onPreview };
 
   const submit = useCallback((raw: string) => {
     const text = raw.trim();
@@ -233,6 +237,40 @@ export default function AssistantPanel({
     const el = bodyRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [exchanges]);
+
+  useEffect(() => {
+    const last = exchanges[exchanges.length - 1];
+    let nextPreview: { project: Project; ids: string[] } | undefined;
+    let nextKey: string | undefined;
+    if (
+      last &&
+      last.reply.kind === 'setup' &&
+      last.reply.preview.kind === 'boards' &&
+      last.status === 'pending'
+    ) {
+      const fresh = previewSetup(project, last.reply.command);
+      if (fresh.kind === 'boards' && fresh.plan.ok) {
+        const ids = [
+          ...fresh.plan.boards.map((b) => b.id),
+          ...fresh.plan.feeders.map((f) => f.id),
+        ];
+        nextKey = `${last.id}|${ids.join(',')}`;
+        nextPreview = { project: applyHierarchy(project, fresh.plan), ids };
+      }
+    }
+    if (nextKey === previewKeyRef.current && (nextKey === undefined || previewProjectRef.current === project)) {
+      return;
+    }
+    previewKeyRef.current = nextKey;
+    previewProjectRef.current = nextKey === undefined ? undefined : project;
+    latestRef.current.onPreview?.(nextPreview);
+  }, [project, exchanges]);
+
+  useEffect(() => () => {
+    previewKeyRef.current = undefined;
+    previewProjectRef.current = undefined;
+    latestRef.current.onPreview?.(undefined);
+  }, []);
 
   const fillExample = (text: string) => {
     setDraft(text);

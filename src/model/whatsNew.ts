@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.457', date: '2026-12-10',
+    items: [
+      { title: 'The assistant shows new boards faded on the SLD before you create them', text: 'While the Assistant shows "Create N boards", the single-line diagram draws the result with the new boards and their incomers faded and a "Preview · N boards · not created yet" label. Nothing is added until you press Create; Cancel, a new command or closing the panel clears the preview. The preview is never exported or printed.' }
+    ]
+  },
+  {
     version: '2.456', date: '2026-12-10',
     items: [
       { title: 'The specification change list shows a clause moved to another place as Moved, with the number it had', text: 'A clause moved to another section or reordered within its section is marked as Moved with its previous clause number; a clause that was both moved and reworded stays Changed and notes where it moved from.' }
