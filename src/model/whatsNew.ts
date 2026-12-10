@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.461', date: '2026-12-10',
+    items: [
+      { title: 'PV rise case: busbar risers and in-line transformers count the export', text: 'In the rise case of the Voltage drop tab, the export of PV, battery and wind now also lowers the drop on a busbar riser, section by section with the export of every floor tapped at or above it, and through an in-line transformer. Before, only the cables on the path were corrected, so boards on a riser or below an in-line transformer showed less rise than they get.' }
+    ]
+  },
+  {
     version: '2.459', date: '2026-12-10',
     items: [
       { title: 'The assistant shows new boards faded on the SLD before you create them', text: 'While the Assistant shows "Create N boards", the single-line diagram draws the result with the new boards and their incomers faded and a "Preview · N boards · not created yet" label. Nothing is added until you press Create; Cancel, a new command or closing the panel clears the preview. The preview is never exported or printed.' }
