@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { form4SizeText } from '../calc/form4';
 import type { Board, Project } from '../types';
 import { gridSourceOf, izText, type FeederResult } from '../calc/electrical';
+import { boardTapOffInfo } from '../calc/busway';
 import { boardRatedA, boardSummary } from '../calc/summary';
 import { boardVoltageV } from '../calc/boardVoltage';
 import BoardFields from './BoardFields';
@@ -53,6 +54,7 @@ export default function BoardPanel({
   const tab = tabProp ?? localTab;
   const setTab = onTab ?? setLocalTab;
   const s = useMemo(() => boardSummary(project, board), [project, board]);
+  const tapOff = useMemo(() => boardTapOffInfo(project, board), [project, board]);
   const incomerResult = s.incomer ? results.find((r) => r.feeder.id === s.incomer!.id) : undefined;
   const isMain = !board.upstreamId;
   const sc = !!project.purpose; // a study (short circuit or voltage drop): no ratings, devices, loads or location
@@ -115,9 +117,15 @@ export default function BoardPanel({
               )
             ) : <p className="m">No main board found above {board.id}.</p>}
             <h4>At this board</h4>
+            {tapOff && (
+              <>
+                <p className="m">Fed from {tapOff.sourceBoardId} through {tapOff.riser.name}, tap-off at {tapOff.floor}</p>
+                {tapOff.longCableWarning && <p className="m warn">{tapOff.longCableWarning}</p>}
+              </>
+            )}
             <dl className="kv">
-              <dt>Incoming feeder</dt>
-              <dd>{s.incomer ? <><button className="linkish" onClick={() => onSelectFeeder(s.incomer!.id)}>{s.incomer.id}</button> · {s.incomer.cableCsaMm2} mm² × {s.incomer.lengthM} m</> : isMain ? firstIncomer : '—'}</dd>
+              <dt>{tapOff ? 'Tap-off cable' : 'Incoming feeder'}</dt>
+              <dd>{s.incomer ? <><button className="linkish" onClick={() => onSelectFeeder(s.incomer!.id)}>{s.incomer.id}</button> · {tapOff?.cableText ?? `${s.incomer.cableCsaMm2} mm² × ${s.incomer.lengthM} m`}</> : isMain ? firstIncomer : '—'}</dd>
               <dt>Fault level Ik″</dt>
               <dd>{txt.fault(s.faultKA)} kA{s.faultAssumed ? ' (assumed source)' : ''}</dd>
               <dt>Voltage drop</dt>

@@ -3,8 +3,10 @@ import { ask } from '../ConfirmDialog';
 import { useMemo, useState } from 'react';
 import { boardLocation } from '../../model/levels';
 import type { Project } from '../../types';
-import { boardsInSupplyOrder } from '../../calc/summary';
+import { boardsInSupplyOrder, boardSummary } from '../../calc/summary';
 import { iecDiversity, MATERIAL_LABEL, riserFromBuilding, newRiser, sizeRiser, TYPICAL_BUSBAR_DATA, type BusbarData, type BusbarType, type BusMaterial, type BusRiser, type RiserFloor, type RiserResult } from '../../calc/busbar';
+import { boardTapOffInfo, DEFAULT_TAP_OFF_CABLE_WARN_M, tapOffCableWarnM } from '../../calc/busway';
+import { downstreamSummary } from '../../diagram/riserLayout';
 import { buildSection, buildStudyReportHtml, scopeOf, setupOf } from '../../docs/studyReport';
 import { buildStudyWorkbook } from '../../docs/studyWorkbook';
 import { workbookBytes } from '../../docs/formWorkbook';
@@ -34,6 +36,26 @@ export default function BusbarStudy({ project, onChange, onStatus }: { project: 
   const res = useMemo(() => (riser ? sizeRiser(project, riser) : undefined), [project, riser]);
   const atOne = useMemo(() => (riser && res?.allBoards && res.diversity < 1 ? sizeRiser(project, { ...riser, diversity: 1 }) : undefined), [project, riser, res]);
   const alt = useMemo(() => (riser ? sizeRiser(project, { ...riser, material: riser.material === 'cu' ? 'al' : 'cu' }) : undefined), [project, riser]);
+  const warnM = tapOffCableWarnM(project);
+  const boardRows = useMemo(() => {
+    if (!res) return [];
+    return res.floors.flatMap((fr) => {
+      const board = fr.floor.boardId ? project.boards.find((b) => b.id === fr.floor.boardId) : undefined;
+      if (!board) return [];
+      const summary = boardSummary(project, board);
+      const vdPct = 100 - summary.voltagePct;
+      return [{
+        floor: fr.floor,
+        board,
+        kw: fr.kw,
+        label: downstreamSummary(project, board.id),
+        vdPct,
+        vdStatus: vdPct > project.vdLimitPct ? 'bad' : vdPct > project.vdLimitPct * 0.85 ? 'warn' : '',
+        faultKA: summary.faultKA,
+        tapInfo: boardTapOffInfo(project, board)
+      }];
+    });
+  }, [project, res]);
 
   const setRisers = (next: BusRiser[]) => onChange({ ...project, busRisers: next });
   const setRiser = (patch: Partial<BusRiser>) => riser && setRisers(risers.map((r) => (r.id === riser.id ? { ...r, ...patch } : r)));
@@ -143,6 +165,7 @@ export default function BusbarStudy({ project, onChange, onStatus }: { project: 
               <label>Ambient (°C)<input inputMode="decimal" value={riser.ambientC ?? ''} placeholder={String(project.ambientC)} onChange={(e) => setRiser({ ambientC: num(e.target.value) })} /></label>
               <label>Straight length (m)<input inputMode="decimal" value={riser.elementM} onChange={(e) => setRiser({ elementM: num(e.target.value) ?? 3 })} /></label>
               <label>Elbows<input inputMode="numeric" value={riser.elbows} onChange={(e) => setRiser({ elbows: Math.max(0, Math.round(num(e.target.value) ?? 0)) })} /></label>
+              <label title="Warn when a board's tap-off cable is longer than this (default 15 m)">Tap-off cable warn (m)<input inputMode="decimal" value={project.tapOffCableWarnM ?? ''} placeholder={String(DEFAULT_TAP_OFF_CABLE_WARN_M)} onChange={(e) => { const v = num(e.target.value); onChange({ ...project, tapOffCableWarnM: v !== undefined && v > 0 ? v : undefined }); }} /></label>
             </div>
             <div className="bb-row-actions">
               <button className="linkish bad" style={{ marginLeft: 0 }} onClick={async () => { if (await ask(`Delete ${riser.name}?`)) { setRisers(risers.filter((r) => r.id !== riser.id)); setSel(''); } }}>Delete this riser</button>
@@ -250,6 +273,32 @@ export default function BusbarStudy({ project, onChange, onStatus }: { project: 
                 </section>
               )}
             </div>
+          )}
+          {res && boardRows.length > 0 && (
+            <section className="card bb-setup">
+              <h4>Boards on this riser</h4>
+              <p className="m">Calculated through the busway: its drop and impedance up to each tap-off are in the board's voltage drop, fault level and earth loop.</p>
+              <table className="bb-compare">
+                <thead><tr><th>Floor</th><th>Board</th><th>Vd at the board</th><th>Fault at the board</th></tr></thead>
+                <tbody>
+                  {boardRows.map((row) => (
+                    <tr key={row.floor.id}>
+                      <td>{row.floor.name}</td>
+                      <td>{row.label} · {txt.power(row.kw)} kW</td>
+                      <td className={row.vdStatus}>{txt.pct(row.vdPct)} %</td>
+                      <td>{txt.fault(row.faultKA)} kA</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {(() => {
+                const longRows = boardRows.filter((row) => row.tapInfo?.longCableWarning);
+                const withCable = boardRows.filter((row) => row.tapInfo?.incomer);
+                if (longRows.length) return <ul className="bb-notes">{longRows.map((row) => <li key={row.board.id} className="warn">{row.board.id}: {row.tapInfo!.longCableWarning}</li>)}</ul>;
+                if (withCable.length) return <p className="m">Tap-off cables: {withCable.length} ≤ {warnM} m <span className="ok">✓</span></p>;
+                return null;
+              })()}
+            </section>
           )}
           {res && res.notes.length > 0 && <ul className="bb-notes">{res.notes.map((n) => <li key={n} className={/above|Above/.test(n) ? 'warn' : 'm'}>{n}</li>)}</ul>}
         </>

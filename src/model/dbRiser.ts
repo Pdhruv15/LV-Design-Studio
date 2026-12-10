@@ -428,7 +428,7 @@ export function dbRiserLayout(project: Project, buildingId: string): DbRiserLayo
         rowIndex: rowOf(b),
         floor: fl.name.includes('(') ? fl.tag : fl.name,
         boardId: b.id,
-        board: `${b.id}${downstreamSummary(project, b.id)}`,
+        board: downstreamSummary(project, b.id),
         breaker: breakerWithTypeOf(f),
         cable: cableLabelOf(f),
         lengthM: f && Number.isFinite(f.lengthM) ? f.lengthM : undefined,

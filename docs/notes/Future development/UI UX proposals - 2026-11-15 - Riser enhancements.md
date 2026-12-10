@@ -13,6 +13,7 @@ Status, 2026-11-15:
   - 3: B4 is built last, after a mockup.
   - 7: order 1 earth riser checks (A4, B3) → 2 busbar riser sheet (C1, D3, D4, F3, B2) → 3 Boards by level (C2, D1, E1, E2) → 4 earth riser sheet + BOQ (C3, C4) → 5 B4.
 - **Step 1 (A4, B3) built in v2.465** (`src/calc/earthRiserCheck.ts`).
+- **Step 2b (D3, D4 card, B2) built in v2.467**.
 - **Step 2a (C1, D4, F3 on the busbar riser sheet) built in v2.466** (`schedules` in `src/diagram/riserLayout.ts`). Step 2b (D3 stack, B2 screens, D4 on the Boards on this riser card) follows.
 - **Step 3 (C2, D1, E1, E2) built in v2.468** (`src/model/dbRiser.ts`, `src/diagram/dbRiserDrawing.ts`).
 
