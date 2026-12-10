@@ -447,7 +447,60 @@ describe('PFC design study edge cases and hand-calculated regression', () => {
     expect(main.releasedKva).toBeCloseTo(54.2, 2);
     expect(res.totalKvar).toBe(125);
   });
-  it.todo('planPfc: negative loadKw (-100 kW) or NaN loadKw/powerFactor — expected clamped 0 demand (pfBefore 1, bankKvar 0), actual gives pfBefore -0.80 for negative loadKw and NaN requiredKvar/bankKvar/totalKvar for NaN');
-  it.todo('capVoltage: negative detuning (capVoltage(400, -7)) or NaN (capVoltage(400, NaN)) — expected >= 440 V / finite fallback, actual returns 400 V (below 1.05 * 400 = 420 V) and NaN');
-  it.todo('planPfc: P = 0 or PF >= target (requiredKvar = 0) — expected bankKvar = +0 (Object.is 0), actual -0 from Math.ceil(0 / step - 1e-9) * step');
+  it('planPfc: negative loadKw (-100 kW) or NaN loadKw/powerFactor gives finite clamped demand and 0 bank', () => {
+    // Hand working: negative or NaN demandKw -> p = 0, q = 0 -> pfBefore = 1, requiredKvar = 0, bankKvar = 0, totalKvar = 0.
+    // 100 kW with NaN powerFactor -> boardTotals has demandKvar = NaN -> p = 100, q = 0 -> pfBefore = 1, kvaBefore = 100, bankKvar = 0.
+    // Individual motor with negative loadKw -> p = 0, q = 0 -> pfBefore = 1, bankKvar = 0.
+    for (const badKw of [-100, Number.NaN]) {
+      const res = planPfc(singleBoard([mkFeeder('L1', 'MDB-1', badKw, 0.8)]), PFC_DEFAULTS);
+      const row = res.rows[0];
+      expect(row.demandKw).toBeCloseTo(0, 2);
+      expect(row.demandKvar).toBeCloseTo(0, 2);
+      expect(row.pfBefore).toBeCloseTo(1, 2);
+      expect(row.requiredKvar).toBeCloseTo(0, 2);
+      expect(row.bankKvar).toBe(0);
+      expect(res.totalKvar).toBe(0);
+      expect(res.mains[0].demandKw).toBeCloseTo(0, 2);
+      expect(res.mains[0].pfBefore).toBeCloseTo(1, 2);
+      expect(res.mains[0].kvaBefore).toBeCloseTo(0, 2);
+    }
+
+    const nanPf = planPfc(singleBoard([mkFeeder('L1', 'MDB-1', 100, Number.NaN)]), PFC_DEFAULTS);
+    expect(nanPf.rows[0].demandKw).toBeCloseTo(100, 2);
+    expect(nanPf.rows[0].demandKvar).toBeCloseTo(0, 2);
+    expect(nanPf.rows[0].pfBefore).toBeCloseTo(1, 2);
+    expect(nanPf.rows[0].requiredKvar).toBeCloseTo(0, 2);
+    expect(nanPf.rows[0].bankKvar).toBe(0);
+    expect(nanPf.totalKvar).toBe(0);
+    expect(nanPf.mains[0].kvaBefore).toBeCloseTo(100, 2);
+
+    const indNeg = planPfc(
+      singleBoard([mkFeeder('M1', 'MDB-1', -50, 0.8, { loadType: 'motor' })]),
+      { ...PFC_DEFAULTS, strategy: 'individual', minKw: -100, remainder: false }
+    );
+    expect(indNeg.rows[0].demandKw).toBeCloseTo(0, 2);
+    expect(indNeg.rows[0].demandKvar).toBeCloseTo(0, 2);
+    expect(indNeg.rows[0].pfBefore).toBeCloseTo(1, 2);
+    expect(indNeg.rows[0].bankKvar).toBe(0);
+  });
+
+  it('capVoltage: negative or NaN detuning counts as 0, non-positive or NaN voltage counts as 400 V', () => {
+    // Hand working: detuning <= 0 or NaN -> 0%: 1.05 * 400 = 420.00 -> 440 V (= capVoltage(400, 0)).
+    // systemV <= 0 or NaN -> 400 V: 400 V @ 0% -> 440 V; 400 V @ 7% -> 420 / 0.93 = 451.61 -> 460 V.
+    expect(capVoltage(400, -7)).toBe(capVoltage(400, 0));
+    expect(capVoltage(400, Number.NaN)).toBe(capVoltage(400, 0));
+    expect(capVoltage(400, -7)).toBe(440);
+    expect(capVoltage(Number.NaN, 0)).toBe(440);
+    expect(capVoltage(-400, 7)).toBe(460);
+  });
+
+  it('planPfc: P = 0 or PF >= target gives +0 bankKvar (Object.is 0)', () => {
+    // Hand working: need = 0 -> Math.max(0, Math.ceil(0 / 25 - 1e-9) * 25) = +0 (not -0).
+    for (const [kw, pf] of [[0, 0.8], [100, 0.95], [100, 0.98]] as const) {
+      const res = planPfc(singleBoard([mkFeeder('L1', 'MDB-1', kw, pf)]), PFC_DEFAULTS);
+      expect(Object.is(res.rows[0].bankKvar, 0)).toBe(true);
+      expect(Object.is(res.mains[0].plannedKvar, 0)).toBe(true);
+      expect(Object.is(res.totalKvar, 0)).toBe(true);
+    }
+  });
 });
