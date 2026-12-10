@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.469', date: '2026-12-10',
+    items: [
+      { title: 'Short circuit: MV sources', text: 'Short circuit: MV sources (generator sets on a sync panel, solar PV, battery storage, wind) on the MV switchboard, with the grid-off island case and an open MV bus coupler (calculation groundwork; the drawing follows).' }
+    ]
+  },
+  {
     version: '2.467', date: '2026-12-10',
     items: [
       { title: 'Busbar riser stacks, downstream panels and tap-off details', text: 'On the Busbar riser drawing, panels fed by an SMDB on its own floor now stack vertically on one branch with non-overlapping cable labels, growing only the rows that hold a stack. The Busbar riser page adds a Boards on this riser card naming the panels behind each tap-off and its floor MD, plus an editable tap-off cable warning length (default 15 m). Voltage drop board rows split upstream, busway and own cable drops in their tooltip, and Board properties → Supply shows the tap-off riser, floor, cable and long-cable warning.' }
