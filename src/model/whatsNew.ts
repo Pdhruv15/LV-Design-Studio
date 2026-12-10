@@ -18,6 +18,18 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.465', date: '2026-12-10',
+    items: [
+      { title: 'Earth riser cables are checked', text: 'Earth pits → Checks now lists an Earth riser group. The riser cable is checked against the most onerous panel above the LV room floor, and the LV room cable against every panel on the riser (IEC 60364-5-54: the larger of Table 54.2 and the adiabatic size, with k from the cable\'s insulation and the project ambient). A cable that is too small shows "needs … mm²" in the settings drawer with a Use button, and a to-do on the Dashboard.' }
+    ]
+  },
+  {
+    version: '2.464', date: '2026-12-10',
+    items: [
+      { title: 'Design CAD → Sheets shows plan sheets only', text: 'The Design CAD sheet manager now lists, counts, filters and exports the plan sheets (lighting, power, ELV and containment layouts). SLD, riser and earthing sheets stay in SLD → Sheets, with a link at the foot of the list.', action: 'sheets', actionLabel: 'Open Sheets' }
+    ]
+  },
+  {
     version: '2.463', date: '2026-12-10',
     items: [
       { title: 'Cable sizing uses aluminium data for voltage drop', text: 'Fix and recommended sizes now check voltage drop with the cable\'s own data (aluminium, single-core, busduct) on every circuit, not copper; a motor\'s suggested size also keeps the starting drop within its limit. Copper circuits size as before. Bad numbers (negative load or length, a power factor outside 0 to 1, a missing voltage) now show as an error instead of a plausible result.' }

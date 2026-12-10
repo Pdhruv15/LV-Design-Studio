@@ -21,12 +21,15 @@ describe('Design CAD → Sheets', () => {
   const set = setOf(project);
   const earthing = set.sheets.find((s) => s.kind === 'earthing')!;
 
-  it('lists every sheet by group, with the register when none is open', () => {
+  it('lists no SLD or earthing sheets in Design CAD, only a link to them, with the register when none is open', () => {
     const html = render(null);
     expect(html).toContain('All sheets');
-    expect(html).toContain('<h4>SLD</h4>');
-    expect(html).toContain('<h4>Earthing</h4>');
-    for (const s of set.sheets) expect(html).toContain(s.number);
+    expect(html).not.toContain('<h4>SLD</h4>');
+    expect(html).not.toContain('<h4>Earthing</h4>');
+    const list = html.slice(html.indexOf('<nav'), html.indexOf('</nav>'));
+    for (const s of set.sheets) expect(list).not.toContain(s.number);
+    expect(html).toContain(`${set.sheets.length} SLD sheets`);
+    expect(html).toContain('open in SLD → Sheets');
     expect(html).toContain('Title block &amp; numbering'); // the register, on the tab chosen in the ribbon
     expect(html).not.toContain('<h4>Plans</h4>');
   });

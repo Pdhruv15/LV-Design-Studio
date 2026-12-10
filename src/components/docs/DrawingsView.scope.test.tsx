@@ -29,7 +29,7 @@ describe('Drawings register by scope', () => {
   let host: HTMLDivElement, root: Root;
   beforeEach(() => { vi.clearAllMocks(); host = document.body.appendChild(document.createElement('div')); root = createRoot(host); });
   afterEach(() => { act(() => root.unmount()); document.body.innerHTML = ''; });
-  const draw = (scope: 'schematic' | 'all', tab: 'sheets' | 'layout' = 'sheets') => act(() => root.render(<DrawingsView project={project} initialTab={tab} scope={scope} onChange={() => {}} onStatus={() => {}} onOpen={() => {}} />));
+  const draw = (scope: 'schematic' | 'plans', tab: 'sheets' | 'layout' = 'sheets') => act(() => root.render(<DrawingsView project={project} initialTab={tab} scope={scope} onChange={() => {}} onStatus={() => {}} onOpen={() => {}} />));
   const text = () => host.textContent ?? '';
   const button = (t: string) => [...host.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim().startsWith(t))!;
   const options = () => [...host.querySelectorAll('select.chip option')].map((o) => o.textContent);
@@ -47,26 +47,47 @@ describe('Drawings register by scope', () => {
     expect(options()).not.toContain('Plan layouts');
   });
 
-  it('all scope shows every sheet under "Drawings — sheet set"', () => {
-    draw('all');
-    expect(text()).toContain('Drawings — sheet set');
-    expect(text()).toContain('Create, organize, revise and export the drawing set: SLD, riser, earthing and plan sheets.');
-    for (const n of ['E-SLD-001', 'E-ERT-001', 'E-LTG-001', 'E-PWR-001']) expect(text()).toContain(n);
-    expect(text()).toContain('Sheets (4)');
-    expect(text()).toContain('4 of 4 sheets');
+  it('plans scope lists the plan sheets only, counts them, filters plan types and has no SLD layout tab', () => {
+    draw('plans');
+    expect(text()).toContain('Drawings — plan sheets');
+    expect(text()).toContain('Create, organize, revise and export the plan sheets: lighting, power, ELV and containment layouts.');
+    for (const n of ['E-LTG-001', 'E-PWR-001']) expect(text()).toContain(n);
+    for (const n of ['E-SLD-001', 'E-ERT-001']) expect(text()).not.toContain(n);
+    expect(text()).toContain('Sheets (2)');
+    expect(text()).toContain('2 of 2 sheets');
     expect(options()).toContain('Plan layouts');
+    expect(options()).not.toContain('SLD sheets');
+    expect(options()).not.toContain('Riser diagrams');
+    expect(options()).not.toContain('Earthing schematic');
+    expect(text()).not.toContain('Add blank sheet');
+    const tabs = [...host.querySelectorAll('.dw-tabs [role="tab"]')].map((b) => b.textContent ?? '');
+    expect(tabs.some((t) => t.startsWith('SLD layout'))).toBe(false);
+    expect(tabs.some((t) => t.startsWith('Title block'))).toBe(true);
+    expect(tabs.some((t) => t.startsWith('Issues'))).toBe(true);
   });
 
-  it('names the layout tab "SLD layout" in both scopes', () => {
-    for (const scope of ['schematic', 'all'] as const) {
-      draw(scope);
-      const tabs = [...host.querySelectorAll('.dw-tabs [role="tab"]')].map((b) => b.textContent);
-      expect(tabs.some((t) => t?.startsWith('SLD layout')), scope).toBe(true);
-      expect(tabs).not.toContain('Layout');
-    }
+  it('a stored layout tab shows the sheets in plans scope', () => {
+    draw('plans', 'layout');
+    expect(text()).toContain('E-LTG-001');
+    expect(text()).not.toContain('Make the sheets automatically');
   });
 
-  it('exports only the non-plan sheets in schematic scope, the whole set otherwise', async () => {
+  it('plans scope with no plan sheets points to + New sheet and offers no SLD set creation', () => {
+    act(() => root.render(<DrawingsView project={{ ...project, drawingSet: { ...project.drawingSet!, sheets: project.drawingSet!.sheets.slice(0, 2) } }} scope="plans" onChange={() => {}} onStatus={() => {}} onOpen={() => {}} />));
+    expect(text()).toContain('No plan sheets yet');
+    expect(text()).toContain('+ New sheet → Plans');
+    expect(text()).not.toContain('Create your drawing sheets');
+    expect(text()).not.toContain('Panels per sheet');
+  });
+
+  it('names the layout tab "SLD layout" in the schematic scope', () => {
+    draw('schematic');
+    const tabs = [...host.querySelectorAll('.dw-tabs [role="tab"]')].map((b) => b.textContent);
+    expect(tabs.some((t) => t?.startsWith('SLD layout'))).toBe(true);
+    expect(tabs).not.toContain('Layout');
+  });
+
+  it('exports only the own sheets of the scope: non-plan in schematic scope, plan in plans scope', async () => {
     draw('schematic');
     await act(async () => button('Export set (one PDF)').click());
     expect(vi.mocked(exportDrawingSet).mock.calls[0][5]).toEqual(['s1', 'e1']);
@@ -78,8 +99,14 @@ describe('Drawings register by scope', () => {
     expect(vi.mocked(exportEverythingZip).mock.calls[0][1].sheets.map((s) => s.number)).toEqual(['E-SLD-001', 'E-ERT-001']);
 
     vi.clearAllMocks();
-    draw('all');
+    draw('plans');
     await act(async () => button('Export set (one PDF)').click());
-    expect(vi.mocked(exportDrawingSet).mock.calls[0][5]).toBeUndefined();
+    expect(vi.mocked(exportDrawingSet).mock.calls[0][5]).toEqual(['p1', 'p2']);
+    act(() => button('More exports').click());
+    await act(async () => button('DXF per sheet').click());
+    expect(vi.mocked(exportSheetsDxf).mock.calls[0][4]).toEqual(['p1', 'p2']);
+    act(() => button('More exports').click());
+    await act(async () => button('Everything as ZIP').click());
+    expect(vi.mocked(exportEverythingZip).mock.calls[0][1].sheets.map((s) => s.number)).toEqual(['E-LTG-001', 'E-PWR-001']);
   });
 });

@@ -155,3 +155,35 @@ describe('dashboard: devices a study left blank', () => {
     expect(buildDashboard(sampleProject).todo.some((x) => x.text.includes('Icm ≥') || x.text.endsWith('no load schedule'))).toBe(false);
   });
 });
+
+describe('dashboard: earth riser checks', () => {
+  it('adds a bad to-do linking to earth-schematic when an earth riser cable is too small and run exists', () => {
+    const buildingId = 'BLD-1';
+    const base: Project = {
+      ...sampleProject,
+      building: {
+        buildings: [{
+          id: buildingId, name: 'Tower', levels: [
+            { id: 'G', name: 'Ground', kind: 'ground', heightM: 4 },
+            { id: 'T', name: 'Typical', kind: 'typical', heightM: 3.5, count: 2 }
+          ]
+        }],
+        rooms: []
+      },
+      boards: sampleProject.boards.map((b) =>
+        b.id === 'MDB-1' ? { ...b, level: { building: buildingId, level: 'G' } }
+          : b.id === 'SMDB-GF' ? { ...b, level: { building: buildingId, level: 'G' } }
+            : b.id === 'SMDB-FF' ? { ...b, level: { building: buildingId, level: 'T' } }
+              : b
+      ),
+      earthingPlan: { riserTape: '1C 16 mm² G/Y PVC earth cable', lvRoomCable: '1C 150 mm² G/Y PVC earth cable' }
+    };
+    const withRun = buildDashboard(base, runCalculations(base)).todo;
+    expect(withRun).toContainEqual({ status: 'bad', text: 'Earth riser cable too small (1)', go: { view: 'earth-schematic' } });
+    // Without a calc run, no earth riser to-do is emitted.
+    expect(buildDashboard(base).todo.some((t) => /Earth riser cable too small/.test(t.text))).toBe(false);
+    // Adequate riser cable clears the to-do.
+    const ok: Project = { ...base, earthingPlan: { riserTape: '1C 95 mm² G/Y PVC earth cable', lvRoomCable: '1C 150 mm² G/Y PVC earth cable' } };
+    expect(buildDashboard(ok, runCalculations(ok)).todo.some((t) => /Earth riser cable too small/.test(t.text))).toBe(false);
+  });
+});
