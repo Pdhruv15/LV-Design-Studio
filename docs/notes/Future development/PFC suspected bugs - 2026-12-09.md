@@ -1,8 +1,8 @@
 # PFC suspected bugs - 2026-12-09
 
-The PFC edge-case tests (src/calc/pfc.test.ts, pfcCalc.test.ts, capSwitching.test.ts) found these. Each one is an `it.todo` in those files. Nothing is fixed yet: a fix changes results the user can see, so each waits for a decision.
+The PFC edge-case tests (src/calc/pfc.test.ts, pfcCalc.test.ts, capSwitching.test.ts) found these. Each one is an `it.todo` in those files. A fix changes results the user can see, so each waits for a decision. Section 1 is fixed (v2.452); 2 and 3 are not.
 
-## 1. The design study over-corrects when one step is bigger than the demand (engineering)
+## 1. The design study over-corrects when one step is bigger than the demand (engineering) — Fixed
 
 `planPfc`, central or group bank. Example: a board with 10 kW at PF 0.80 (7.50 kvar), target 0.95, 25 kvar steps.
 
@@ -13,7 +13,8 @@ The PFC edge-case tests (src/calc/pfc.test.ts, pfcCalc.test.ts, capSwitching.tes
 | kVA after | 20.16 | 12.50 |
 | Released kVA | -7.66 | 0 |
 
-The board totals already follow this rule (`switchedOnBoard` in capSwitching.ts). Only the study table subtracts the whole nameplate kvar. Proposed fix: let `planPfc` use the same rule, `operatingState` or `switchedKvar`, for the "after" values, and suggest a smaller step, as the standalone calculator already does.
+Fixed: `planPfc` now computes board `switchedKvar` via `switchedKvar()` from `capSwitching.ts` (and `switchedKvar = bank` for fixed individual capacitors), uses switched kvar for row/main after-values and upper-board `downstreamKvar`, keeps installed ratings on `bankKvar`/`plannedKvar`/`totalKvar`, and adds a warning note with `suggestStep()` when `switchedKvar < bankKvar`.
+Follow-up (not fixed): txGen.ts subtracts mains.plannedKvar (installed) from the transformer kvar; it clamps at 0 so it cannot go leading, but on small boards it is optimistic. Decision needed.
 
 ## 2. Input guards (minor)
 
