@@ -90,6 +90,7 @@ const hasDatabase = hasBridge && !!window.lvds.database;
 
 import type { MainView } from './views';
 import CommandPalette, { ShortcutHelp, type Command } from './components/CommandPalette';
+import AssistantPanel from './components/AssistantPanel';
 import SldSheetsMenu from './components/sld/SldSheetsMenu';
 import Ribbon, { type BomCommand, tabForStage, tabForView, viewForTab, type DiagramTool, type RibbonActions, type RibbonTab } from './components/Ribbon';
 import { advanceStage, ifcIssued, nextStage, prevStage, setTenderRoute, STAGE_INFO, stageOf, stepBackStage, tenderRoute } from './model/designStage';
@@ -368,6 +369,8 @@ export default function App() {
   const [showTurnFull, setShowTurnFull] = useState(false);
   const [showAnonymized, setShowAnonymized] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const [assistantInitial, setAssistantInitial] = useState<string | undefined>(undefined);
   const [helpOpen, setHelpOpen] = useState(false);
   const [editBoardId, setEditBoardId] = useState<string | null>(null);
   const [layers, setLayers] = useState<ResultLayers>(DEFAULT_LAYERS);
@@ -1040,6 +1043,8 @@ export default function App() {
     setCurrentFile(file);
     setActiveBoardId(p.boards[0]?.id ?? '');
     setCreatedPanelIds([]);
+    setAssistantOpen(false);
+    setAssistantInitial(undefined);
     setSelected(null);
     setStatus(isFutureSchema(p) ? `${message} — read-only (saved by a newer version)` : drawnWorkMissing ? `${message} — read-only (drawn work missing)` : message);
     setView('dashboard'); // a project opens on its dashboard
@@ -2020,6 +2025,7 @@ export default function App() {
           ? <button className="chip" onClick={() => setView('help')} title="Help">Help</button>
           : <>
             <button className="chip cmdk-open" onClick={() => setPaletteOpen(true)} title="Find a board, sheet or page, or run a command (? lists every shortcut)">Search <kbd>{MOD}K</kbd></button>
+            <button className="chip" aria-pressed={assistantOpen} onClick={() => { setAssistantInitial(undefined); setAssistantOpen((o) => !o); }} title="Set up boards, levels and details, or ask about the project — runs on this computer">Assistant</button>
             {saveState.kind === 'failed' && <span className="save-failed" role="alert" title={saveState.msg}>Not saved — {saveState.msg && saveState.msg.length > 60 ? `${saveState.msg.slice(0, 60)}…` : saveState.msg}</span>}
             <button className="chip" disabled={saveState.kind === 'saving'} onClick={() => saveProject()} title="Save (Ctrl+S / ⌘S) — New, Open and Save as are on the Project tab">{saveState.kind === 'saving' ? 'Saving…' : saveState.kind === 'failed' ? 'Retry save' : <>Save{dirty && <span className="dirty-dot" role="img" aria-label="unsaved changes" />}</>}</button>
           </>}
@@ -2587,7 +2593,38 @@ export default function App() {
           onOk={(n) => { const then = nameAsk.then; setNameAsk(null); then(n); }}
         />
       )}
-      {paletteOpen && <CommandPalette commands={commands()} onClose={() => setPaletteOpen(false)} />}
+      {paletteOpen && (
+        <CommandPalette
+          commands={commands()}
+          onClose={() => setPaletteOpen(false)}
+          onAsk={(q) => { setAssistantInitial(q); setAssistantOpen(true); }}
+        />
+      )}
+      {!home && assistantOpen && (
+        <AssistantPanel
+          project={project}
+          run={run}
+          resultsStale={!run || stale.length > 0}
+          commands={commands()}
+          initialText={assistantInitial}
+          onApply={(next, m, added) => { setProject(next, { step: true }); if (added?.length) setCreatedPanelIds(added); setStatus(m); }}
+          onUndo={() => history.undo()}
+          onOpenBoard={(id) => { setView('design'); setSheetTab(null); selectBoard(id); setSldFocus({ kind: 'board', id, n: Date.now() }); }}
+          onGo={(go) => {
+            if (go.view === 'schedule') { if (go.panel) setActiveBoardId(go.panel); setView('load-schedule'); return; }
+            if (go.view === 'sld') { setView('design'); setDiagramMode('system'); if (go.panel) selectBoard(go.panel); return; }
+            if (go.view === 'documents') { setView('modifications'); return; }
+            if (go.view === 'boq') { setView('boq'); return; }
+            if (go.view === 'cad') { setView('cad'); return; }
+            if (go.view === 'settings') { setShowSettings(true); return; }
+            if (go.panel && go.circuit) { setView('design'); setSheetTab(null); selectFeeder(go.circuit); setSldFocus({ kind: 'feeder', id: go.circuit, n: Date.now() }); return; }
+            if (go.panel) { setView('design'); setSheetTab(null); selectBoard(go.panel); setSldFocus({ kind: 'board', id: go.panel, n: Date.now() }); }
+          }}
+          onEditBoard={(id) => setEditBoardId(id)}
+          onOpenBuildHierarchy={() => { setRepeatRoot(undefined); setPanelsTx(undefined); setView('panels'); }}
+          onClose={() => { setAssistantOpen(false); setAssistantInitial(undefined); }}
+        />
+      )}
       {helpOpen && <ShortcutHelp onClose={() => setHelpOpen(false)} />}
       {showAnonymized && <AnonymizedSampleDialog project={project} onClose={() => setShowAnonymized(false)} onStatus={setStatus} />}
       {showSettings && (
