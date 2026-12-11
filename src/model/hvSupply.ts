@@ -1,4 +1,4 @@
-import type { GridSource, Project, Rmu } from '../types';
+import type { GridSource, MvSource, MvSourceKind, Project, Rmu } from '../types';
 
 /** Edits of the MV supply (grid sources) and the RMU records. */
 
@@ -28,6 +28,53 @@ export function removeGridSource(project: Project, id: string): Project {
   const mvSources = (project.mvSources ?? []).map((s) => (s.gridSourceId === id ? clean({ ...s, gridSourceId: undefined }) : s));
   const { gridSources: _g, rmus: _r, mvSources: _m, ...rest } = project;
   return { ...rest, ...(gridSources.length ? { gridSources } : {}), ...(rmus.length ? { rmus } : {}), ...(mvSources.length ? { mvSources } : {}) };
+}
+
+/** Next free "MVS-n" id. */
+export function nextMvSourceId(project: Project): string {
+  const used = new Set((project.mvSources ?? []).map((s) => s.id));
+  let n = 0, id;
+  do { id = `MVS-${++n}`; } while (used.has(id));
+  return id;
+}
+
+const MV_SOURCE_DEFAULTS: Record<MvSourceKind, { label: string; kva: number; units?: number; xdPct?: number }> = {
+  generator: { label: 'Genset', kva: 2000, units: 1, xdPct: 15 },
+  pv: { label: 'PV', kva: 1000 },
+  wind: { label: 'Wind', kva: 2000 },
+  battery: { label: 'BESS', kva: 1000 },
+  other: { label: 'Source', kva: 1000 },
+};
+
+/** Add an MV generation or storage source with defaults for its kind. */
+export function addMvSource(project: Project, kind: MvSourceKind = 'generator'): Project {
+  const id = nextMvSourceId(project);
+  const d = MV_SOURCE_DEFAULTS[kind];
+  const usedNames = new Set((project.mvSources ?? []).map((s) => s.name));
+  let n = 0, name;
+  do { name = `${d.label} ${++n}`; } while (usedNames.has(name));
+  const src: MvSource = {
+    id,
+    name,
+    kind,
+    kva: d.kva,
+    ...(d.units !== undefined ? { units: d.units } : {}),
+    ...(d.xdPct !== undefined ? { xdPct: d.xdPct } : {}),
+  };
+  return { ...project, mvSources: [...(project.mvSources ?? []), src] };
+}
+
+/** Change an MV source; blank optional values are dropped. */
+export function updateMvSource(project: Project, id: string, patch: Partial<MvSource>): Project {
+  if (!project.mvSources?.length) return project;
+  return { ...project, mvSources: project.mvSources.map((s) => (s.id === id ? clean({ ...s, ...patch, id }) : s)) };
+}
+
+/** Remove an MV source; drops the mvSources key when none remain. */
+export function removeMvSource(project: Project, id: string): Project {
+  const mvSources = (project.mvSources ?? []).filter((s) => s.id !== id);
+  const { mvSources: _m, ...rest } = project;
+  return mvSources.length ? { ...rest, mvSources } : rest;
 }
 
 /** Change an RMU's details (made on the first change); a record left with only its name is removed. */

@@ -1,5 +1,5 @@
 import { C_MV, DEFAULT_TRANSFORMER_XR, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XR, INVERTER_FAULT_MULTIPLE, MV_INVERTER_FAULT_MULTIPLE, feedsFault, inIsland, inverterContribution, inverterOnlyIsland, invertersOn, motorsRun, gridFaultMva, gridSourceOf, parallelGroup, runsOf, standbyXdPct, supplySourceLevel } from './electrical';
-import { mvRatedKva, mvSourceIsMachine, mvSourcesOf } from './mvSources';
+import { mvRatedKva, mvSourceFormsIsland, mvSourceIsMachine, mvSourcesOf } from './mvSources';
 import { boardVoltageV } from './boardVoltage';
 import { DEFAULT_FAMILY, feederFamily } from './cableFamily';
 import { isMotor, runningKva, starterOf } from './motor';
@@ -7,7 +7,7 @@ import { supplyMinZ } from './minFault';
 import { baseMvaOf, peakFactor } from './perUnit';
 import { solveSketch, SC_MOTOR_PF, type ScBus, type ScFaultPoint, type ScResult, type ScSketch, type ScSolution } from './scSketch';
 import { transformerPrimaryKv } from './transformerVoltage';
-import { supplyIncomerFeeder, type Board, type Feeder, type FaultPoint, type Project } from '../types';
+import { supplyIncomerFeeder, type Board, type Feeder, type FaultPoint, type GridSource, type Project } from '../types';
 import type { FaultPointResult } from './faultPoints';
 
 // The short circuit study on the SLD with several voltage levels. A short circuit project with an in-line transformer
@@ -123,13 +123,20 @@ function sketchOf(project: Project): Built {
   }
 
   // MV sources on the MV switchboards (section A = MV:<gid>, section B = MV:<gid>:B when couplerOpen, else section A).
-  for (const s of mvSourcesOf(project)) {
-    if (s.off) continue;
+  const activeMv = mvSourcesOf(project).filter((s) => !s.off && positive(mvRatedKva(s)));
+  const busFormed = (g: GridSource, onB: boolean): boolean => {
+    if (!onB && !g.off) return true;
+    return activeMv.some((s) => {
+      const sg = s.gridSourceId ? (project.gridSources ?? []).find((x) => x.id === s.gridSourceId) : project.gridSources?.[0];
+      return sg?.id === g.id && (s.section === 'B' && !!g.couplerOpen) === onB && mvSourceFormsIsland(s);
+    });
+  };
+  for (const s of activeMv) {
     const kva = mvRatedKva(s);
-    if (!positive(kva)) continue;
     const g = s.gridSourceId ? (project.gridSources ?? []).find((x) => x.id === s.gridSourceId) : project.gridSources?.[0];
     if (!g || !positive(g.kv)) continue;
     const onB = s.section === 'B' && !!g.couplerOpen;
+    if (!busFormed(g, onB)) continue;
     const mvBus = onB ? bus(`MV:${g.id}:B`, `${g.name || g.id} (section B)`) : bus(`MV:${g.id}`, g.name || 'MV supply');
     let srcBus = mvBus, srcKv = g.kv;
     if (s.stepUp && positive(s.stepUp.kva) && positive(s.stepUp.zPct) && positive(s.stepUp.lvKv)) {

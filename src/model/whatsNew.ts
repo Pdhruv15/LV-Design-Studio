@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.474', date: '2026-12-11',
+    items: [
+      { title: 'MV sources on the MV switchboard', text: 'Panels → Transformers → MV supply and RMUs has a new MV sources table: gensets, solar PV, wind, battery (BESS) or other sources on the MV switchboard, each with its section (A or B), kVA per set, number of sets, N+1, X″d or fault multiple (× In), grid-forming tick and step-up transformer. Each grid source takes Off (the island case) and Coupler open ticks. Below the table the card gives the total generation, the firm (N−1) capacity and which sources hold the island.' },
+      { title: 'Grid-forming solar PV and wind', text: 'Solar PV and wind on the MV switchboard take a Grid-forming tick. A ticked plant can hold the island alone, as a battery does. Unticked PV and wind follow the grid, a genset or a battery: with the grid off and nothing else to hold the island, they give no fault level instead of an overstated one.' }
+    ]
+  },
+  {
     version: '2.472', date: '2026-12-10',
     items: [
       { title: 'Earth riser sheet conductors, vertical length and BOQ earthing items', text: 'The earthing riser diagram now adds a Panel conductors column to the floor earth bar schedule (showing each bar\'s incoming protective conductor sizes) and states the riser cable\'s vertical length from the level heights in the notes. BOQ section I (Earthing) now includes floor earth bars with two test links, the earth riser cable (vertical length plus an editable allowance per bar, default 0.5 m, in the Earthing settings drawer), the LV room earth cable and panel earth conductors grouped by size.' }
