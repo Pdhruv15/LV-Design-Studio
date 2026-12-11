@@ -1,0 +1,1522 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>MV switchboard and mixed sources — SLD drawing and entry mockup (E-c)</title>
+<style>
+:root {
+  /* Graphite dark (default app palette) */
+  --bg: #15171A;
+  --panel: #1D2024;
+  --p2: #26292E;
+  --line: #353A41;
+  --line-strong: #4A5058;
+  --tx: #E6E8EB;
+  --mut: #A3ABB5;
+  --acc: #F5B301;
+  --on-acc: #1D2024;
+  --bus: #ffb347;
+  --ok: #37d67a;
+  --warn: #f5c04a;
+  --bad: #ff5d6c;
+  --field-line: #6C7580;
+  --res-cur: #7fd1ff;
+  --res-fault: #ff9f43;
+  --sel: #4aa8ff;
+  --new: #b784ff;
+  --canvas-bg: var(--bg);
+  --canvas-grid: #272a2f;
+  --canvas-grid-major: var(--line);
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, .4);
+  --shadow-paper: 0 2px 10px rgba(0, 0, 0, .35);
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --radius-sm: 6px;
+  --radius-md: 9px;
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  width: 1464px;
+  background: var(--bg);
+  color: var(--tx);
+  padding: 28px 32px 48px;
+  font: 13px/18px -apple-system, "Segoe UI", system-ui, sans-serif;
+}
+
+h1 { font-size: 18px; line-height: 24px; margin: 0 0 6px; font-weight: 600; }
+.lead { font-size: 12px; line-height: 18px; color: var(--mut); max-width: 1260px; margin: 0 0 14px; }
+
+.legend {
+  display: flex;
+  gap: 20px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--mut);
+  margin-bottom: 18px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.li { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+.sw-new { width: 12px; height: 12px; border: 1.5px dashed var(--new); display: inline-block; border-radius: 2px; }
+.lbar { width: 3px; height: 15px; border-radius: 2px; background: var(--sel); display: inline-block; }
+.lk { font-size: 11px; border: 1px solid var(--line-strong); border-radius: 4px; padding: 0 4px; color: var(--tx); }
+
+h2 {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  margin: 24px 0 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+h2 .n {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--acc);
+  color: var(--on-acc);
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+h2 .sub { color: var(--mut); font-weight: 400; font-size: 12px; }
+
+.w {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--mut);
+  margin: 8px 0 0;
+  max-width: 1380px;
+}
+.w b { color: var(--tx); }
+.cn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--new);
+  color: #1D2024;
+  font-weight: 700;
+  font-size: 10px;
+  margin: 0 3px 0 8px;
+  vertical-align: -1px;
+}
+.cn:first-child { margin-left: 0; }
+
+.panel-wrap {
+  position: relative;
+  width: 1400px;
+}
+
+/* Callout badges overlaid on panels */
+.badge {
+  position: absolute;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: var(--new);
+  color: #1D2024;
+  font-weight: 700;
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 6;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .45);
+}
+
+/* SLD Canvas */
+.sysdiag {
+  position: relative;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  background: var(--canvas-bg);
+  overflow: hidden;
+}
+.sysdiag > svg { display: block; width: 100%; height: auto; }
+.sysdiag .grid-minor { fill: none; stroke: var(--canvas-grid); stroke-width: .6; }
+.sysdiag .grid-major { fill: none; stroke: var(--canvas-grid-major); stroke-width: 1; }
+.sysdiag svg text { fill: var(--tx); font: 11px -apple-system, "Segoe UI", system-ui, sans-serif; }
+.sysdiag svg .m { fill: var(--mut); font-size: 10.5px; }
+.sysdiag svg .b { font-weight: 600; font-size: 11.5px; }
+.sysdiag svg .s { font-size: 9.5px; fill: var(--mut); }
+.sysdiag .ln { stroke: var(--mut); stroke-width: 1.5; fill: none; }
+.sysdiag .ln.mv { stroke: var(--acc); opacity: .82; stroke-width: 1.6; }
+.sysdiag .ln.live { stroke: var(--ok); stroke-width: 1.8; }
+.sysdiag .ln.off-ln { stroke: var(--mut); stroke-width: 1.4; stroke-dasharray: 5 4; opacity: .55; }
+.sysdiag .sym { fill: var(--panel); stroke: var(--mut); stroke-width: 1.5; }
+.sysdiag .sym-open { fill: none; stroke: var(--tx); stroke-width: 1.5; }
+.sysdiag .bus { stroke: var(--bus); stroke-width: 4; stroke-linecap: round; fill: none; }
+.sysdiag .rmu-box { fill: color-mix(in srgb, var(--acc) 12%, var(--p2)); stroke: var(--mut); stroke-width: 1.3; }
+.sysdiag .swb-box { fill: var(--panel); stroke: var(--line-strong); stroke-width: 1.2; }
+.sysdiag .swb-panel { fill: color-mix(in srgb, var(--p2) 70%, var(--panel)); stroke: var(--line); stroke-width: 1; }
+.sysdiag .sync-box { fill: color-mix(in srgb, var(--p2) 55%, transparent); stroke: var(--line-strong); stroke-width: 1.1; stroke-dasharray: 5 3; }
+.sysdiag .frame-ln { fill: none; stroke: var(--mut); stroke-width: 1; stroke-dasharray: 12 4 2 4; opacity: .75; }
+.sysdiag .mdb-box { fill: var(--p2); stroke: var(--line-strong); stroke-width: 1.1; }
+.sysdiag .dot { fill: var(--tx); }
+.sysdiag text.res { font-size: 10.5px; font-weight: 600; paint-order: stroke; stroke: var(--bg); stroke-width: 3px; stroke-linejoin: round; }
+.sysdiag text.res.r-fault { fill: var(--res-fault); }
+.sysdiag text.res.ok { fill: var(--ok); }
+.sysdiag text.res.warn { fill: var(--warn); }
+.sysdiag .off-grp { opacity: .38; }
+
+.tag-pill {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--panel) 94%, transparent);
+  border: 1px solid var(--warn);
+  color: var(--tx);
+  font-size: 12px;
+  font-weight: 600;
+  box-shadow: var(--shadow-pop);
+}
+.tag-pill .dot-w { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
+.tag-pill .sub { font-weight: 400; color: var(--mut); }
+
+.sysdiag-tools {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  display: flex;
+  gap: 8px;
+  z-index: 4;
+}
+.sd-group {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 6px 3px 8px;
+  background: color-mix(in srgb, var(--panel) 92%, transparent);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
+.sd-cap { font-size: 11px; color: var(--mut); margin-right: 2px; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 26px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--p2);
+  color: var(--tx);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.chip.on { border-color: var(--acc); color: var(--acc); }
+.chip.sm { min-height: 24px; padding: 0 8px; font-size: 11.5px; }
+
+/* Panel C: Entry form (HvSupplyCard look) */
+.card {
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  padding: 16px 18px 18px;
+}
+.card-crumb {
+  font-size: 11px;
+  color: var(--mut);
+  margin: 0 0 4px;
+  letter-spacing: .02em;
+}
+.card h4 {
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--tx);
+}
+.card h5 {
+  margin: 14px 0 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--tx);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.card p.m {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: var(--mut);
+}
+.new-pill {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--new);
+  border: 1px dashed var(--new);
+  border-radius: 4px;
+  padding: 0 5px;
+  line-height: 16px;
+}
+.pp-table {
+  overflow: auto;
+  margin-bottom: 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+}
+.pp-table.new-box {
+  outline: 1.5px dashed var(--new);
+  outline-offset: 2px;
+}
+.bi-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+.bi-table th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--mut);
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+  padding: 5px 7px;
+  white-space: nowrap;
+  font-size: 11px;
+}
+.bi-table td {
+  padding: 4px 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.bi-table tr:last-child td { border-bottom: 0; }
+.bi-table th.new-col, .bi-table td.new-col {
+  background: color-mix(in srgb, var(--new) 9%, transparent);
+}
+.bi-table th.new-col { color: var(--tx); }
+
+.fi {
+  display: inline-block;
+  background: var(--p2);
+  border: 1px solid var(--field-line);
+  border-radius: 5px;
+  padding: 2px 6px;
+  color: var(--tx);
+  font-size: 12px;
+  line-height: 18px;
+}
+.fi.mut { color: var(--mut); }
+.fi.num { text-align: right; font-variant-numeric: tabular-nums; }
+.fi.sel { padding-right: 16px; position: relative; }
+.fi.sel::after {
+  content: "▾";
+  position: absolute;
+  right: 5px;
+  top: 2px;
+  color: var(--mut);
+  font-size: 10px;
+}
+.chk {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 3px;
+  border: 1.4px solid var(--field-line);
+  background: var(--p2);
+  vertical-align: middle;
+}
+.chk.on {
+  background: var(--acc);
+  border-color: var(--acc);
+  color: var(--on-acc);
+  font-weight: 700;
+  font-size: 11px;
+  line-height: 1;
+}
+.ok-t { color: var(--ok); font-size: 11.5px; }
+.card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+}
+.sum-line { font-size: 12px; color: var(--mut); }
+.sum-line b { color: var(--tx); }
+
+/* Panel D: Right-click menus (exact sld-right-click-menu-mockup.html style) */
+.mrow {
+  display: flex;
+  gap: 28px;
+  align-items: flex-start;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  padding: 18px 20px 22px;
+}
+.mcell { flex: 1 1 0; min-width: 0; }
+.ct { font-size: 13px; line-height: 18px; font-weight: 600; margin-bottom: 3px; }
+.cw { font-size: 12px; line-height: 17px; color: var(--mut); margin-bottom: 12px; }
+.mc { position: relative; height: 275px; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 14px; }
+
+.cad-ctx {
+  position: absolute;
+  z-index: 5;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-pop);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.cad-ctx.vert { flex-direction: column; align-items: stretch; }
+.cad-menu { min-width: 248px; }
+.cad-menu-hd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 0 8px;
+  border-bottom: 1px solid var(--line);
+  color: var(--mut);
+  font-size: 11px;
+  margin-bottom: 2px;
+}
+.cad-menu-hd b { color: var(--tx); font-size: 12px; font-weight: 600; }
+.cad-ctx-bar { height: 1px; margin: 3px 0; background: var(--line); }
+.mitem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 25px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--tx);
+  position: relative;
+}
+.mitem.hov { background: var(--p2); border-color: var(--line); }
+.mitem.new::before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  top: 4px;
+  bottom: 4px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--sel);
+}
+.mitem .ic { display: inline-flex; width: 15px; height: 15px; align-items: center; justify-content: center; color: var(--mut); flex: none; }
+.mitem.hov .ic { color: var(--tx); }
+.mitem.bad .ic { color: var(--bad); }
+.mitem.bad .lb { color: var(--tx); }
+.mitem .ic.now { color: var(--acc); }
+.mitem .lb { flex: 1; text-align: left; }
+.mitem .k { margin-left: auto; color: var(--mut); font-size: 11px; }
+.mitem .ch { display: inline-flex; color: var(--mut); margin-left: 8px; }
+
+.cad-ctx-list {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 196px;
+  padding: 4px;
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-pop);
+  font-size: 12px;
+  z-index: 6;
+}
+
+/* Panel E: Print (black-and-white) */
+.paper {
+  background: #ffffff;
+  color: #000000;
+  border: 1px solid #888;
+  border-radius: 4px;
+  box-shadow: var(--shadow-paper);
+  overflow: hidden;
+}
+.paper svg { display: block; width: 100%; height: auto; }
+.paper svg text { fill: #000000; font: 10.5px Arial, Helvetica, sans-serif; }
+.paper svg .b { font-weight: 700; font-size: 11px; }
+.paper svg .m { fill: #222222; font-size: 9.5px; }
+.paper svg .s { fill: #333333; font-size: 8.5px; }
+.paper .ln { stroke: #000000; stroke-width: 1.2; fill: none; }
+.paper .ln.thin { stroke: #000000; stroke-width: .8; fill: none; }
+.paper .bus { stroke: #000000; stroke-width: 3.2; stroke-linecap: square; fill: none; }
+.paper .sym { fill: #ffffff; stroke: #000000; stroke-width: 1.2; }
+.paper .sym-open { fill: none; stroke: #000000; stroke-width: 1.2; }
+.paper .box { fill: #ffffff; stroke: #000000; stroke-width: 1; }
+.paper .dash { fill: none; stroke: #000000; stroke-width: .9; stroke-dasharray: 5 3; }
+.paper .dot { fill: #000000; }
+</style>
+</head>
+<body>
+
+<!-- Shared SVG symbols (exact geometry from src/diagram/sourceSymbol.tsx and src/diagram/symbolLibrary.tsx) -->
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <pattern id="grid-minor" width="20" height="20" patternUnits="userSpaceOnUse">
+      <path d="M20 0H0V20" class="grid-minor"/>
+    </pattern>
+    <pattern id="grid-major" width="100" height="100" patternUnits="userSpaceOnUse">
+      <rect width="100" height="100" fill="url(#grid-minor)"/>
+      <path d="M100 0H0V100" class="grid-major"/>
+    </pattern>
+  </defs>
+</svg>
+
+<h1>MV switchboard and mixed sources — SLD drawing and entry (proposal E-c, 2026-12-11)</h1>
+<p class="lead">
+  Proposal mockup, not built. Model and short-circuit calculations already exist (<code>MvSource</code>, <code>GridSource.off</code>, <code>GridSource.couplerOpen</code>).
+  Approved structure: MV switchboard on the same SLD above the RMU ring (E1), inverter/wind sources through step-up transformers (E2), sync panel as one block with set count (E3), two bus sections + coupler (E6), neutral source names (E7).
+</p>
+<div class="legend">
+  <div class="li"><span class="sw-new"></span>New UI / table area</div>
+  <div class="li"><span class="lbar"></span>New menu action</div>
+  <div class="li"><span class="cn" style="margin:0">1</span>Callout reference</div>
+  <div class="li"><span class="lk">F2</span>Shortcut</div>
+  <div class="li">Worked example: Grid 11 kV + 3 × 2000 kVA gensets (N+1) + 5 MWp PV + 2 MW / 4 MWh BESS + 1.5 MW wind → 2-section MV SWB → 5 × RMU (RRTT, N/O) → 10 TX / MDB</div>
+</div>
+
+<!-- ====================================================================== -->
+<!-- PANEL A: WHOLE NETWORK SLD                                             -->
+<!-- ====================================================================== -->
+<h2><span class="n">A</span>SLD — whole network <span class="sub">All sources in service · coupler closed · short-circuit study labels on Bus A / B</span></h2>
+<div class="panel-wrap">
+  <div class="badge" style="left:16px;top:44px">1</div>
+  <div class="badge" style="left:16px;top:194px">2</div>
+  <div class="badge" style="left:498px;top:174px">3</div>
+  <div class="badge" style="left:16px;top:364px">4</div>
+  <div class="sysdiag">
+    <div class="sysdiag-tools">
+      <div class="sd-group">
+        <span class="sd-cap">Show</span>
+        <span class="chip on">MV switchboard</span>
+        <span class="chip on">SC fault levels</span>
+        <span class="chip">IEC</span>
+      </div>
+    </div>
+    <svg viewBox="0 0 1400 548" role="img" aria-label="Whole network SLD with MV switchboard, five mixed sources, and five RMUs">
+      <rect x="0" y="0" width="1400" height="548" fill="url(#grid-major)"/>
+
+      <!-- ===== TOP ROW: 5 SOURCES ===== -->
+      <!-- 1. Grid 11 kV (utility: circle r=11 + sine) at x=120, y=54 -->
+      <g>
+        <circle cx="120" cy="54" r="11" class="sym"/>
+        <path d="M115 54 q2.5 -6 5 0 t5 0" class="ln"/>
+        <text class="b" x="139" y="45">Source 1 · 11 kV</text>
+        <text class="m" x="139" y="59">S″k 350 MVA · X/R 10</text>
+        <text class="s" x="139" y="72">Primary SS-1 · Fdr 4</text>
+        <line x1="120" y1="65" x2="120" y2="176" class="ln mv"/>
+      </g>
+
+      <!-- 2. Sync panel (3 x 2000 kVA, N+1) at x=360, y=54 -->
+      <g>
+        <rect x="314" y="24" width="236" height="62" rx="4" class="sync-box"/>
+        <circle cx="344" cy="54" r="11" class="sym"/>
+        <text class="b" x="344" y="58" text-anchor="middle" style="font-size:11px">G</text>
+        <line x1="344" y1="65" x2="344" y2="76" class="ln"/>
+        <line x1="328" y1="76" x2="360" y2="76" class="ln" style="stroke-width:2.4"/>
+        <text class="b" x="366" y="44">Sync panel · G1–G3</text>
+        <text class="m" x="366" y="58">3 × 2000 kVA, N+1</text>
+        <text class="s" x="366" y="71">11 kV · X″d 14 % · 4000 kVA firm</text>
+        <line x1="344" y1="76" x2="344" y2="176" class="ln mv"/>
+      </g>
+
+      <!-- 3. PV 5 MWp + step-up at x=755 -->
+      <g>
+        <!-- PV symbol (converter square + diagonal + = / ~ + sun arrows) centred (755, 48) -->
+        <g transform="translate(755 48)">
+          <rect x="-11" y="-11" width="22" height="22" class="sym"/>
+          <path d="M-11 11 L11 -11 M-8 -6.5 h7 M-8 -3 h7 M1 5 q1.75 -4 3.5 0 t3.5 0" class="ln"/>
+          <path d="M-26 -16 L-20 -10 M-20 -10 l-1 -5 M-20 -10 l-5 -1" class="ln" style="stroke-width:1"/>
+          <path d="M-20 -19 L-14 -13 M-14 -13 l-1 -5 M-14 -13 l-5 -1" class="ln" style="stroke-width:1"/>
+        </g>
+        <text class="b" x="774" y="41">PV Plant · 5 MWp</text>
+        <text class="m" x="774" y="54">5000 kVA · 1.2 × In</text>
+        <line x1="755" y1="59" x2="755" y2="96" class="ln"/>
+        <!-- Step-up transformer at (755, 112) -->
+        <circle cx="755" cy="105" r="8" class="sym-open"/>
+        <circle cx="755" cy="117" r="8" class="sym-open"/>
+        <text class="m" x="771" y="109">TX-PV · 5500 kVA</text>
+        <text class="s" x="771" y="121">6.0 % Z · 0.69 / 11 kV</text>
+        <line x1="755" y1="125" x2="755" y2="176" class="ln mv"/>
+      </g>
+
+      <!-- 4. BESS 2 MW / 4 MWh + step-up at x=990 -->
+      <g>
+        <!-- Battery symbol (converter square + cell plates) centred (990, 48) -->
+        <g transform="translate(990 48)">
+          <rect x="-11" y="-11" width="22" height="22" class="sym"/>
+          <path d="M-11 11 L11 -11 M-8 -6.5 h7 M-8 -3 h7 M1 5 q1.75 -4 3.5 0 t3.5 0" class="ln"/>
+          <path d="M-17 -6 V6 M-20 -3 V3 M-17 0 H-11" class="ln"/>
+        </g>
+        <text class="b" x="1009" y="41">BESS · 2 MW / 4 MWh</text>
+        <text class="m" x="1009" y="54">2000 kVA · 1.5 × In</text>
+        <line x1="990" y1="59" x2="990" y2="96" class="ln"/>
+        <!-- Step-up transformer -->
+        <circle cx="990" cy="105" r="8" class="sym-open"/>
+        <circle cx="990" cy="117" r="8" class="sym-open"/>
+        <text class="m" x="1006" y="109">TX-BESS · 2500 kVA</text>
+        <text class="s" x="1006" y="121">6.0 % Z · 0.69 / 11 kV</text>
+        <line x1="990" y1="125" x2="990" y2="176" class="ln mv"/>
+      </g>
+
+      <!-- 5. Wind 1.5 MW + step-up at x=1215 -->
+      <g>
+        <!-- Wind symbol (circle + G + 3-blade turbine) centred (1215, 48) -->
+        <g transform="translate(1215 48)">
+          <circle cx="0" cy="0" r="11" class="sym"/>
+          <text class="b" x="0" y="4" text-anchor="middle" style="font-size:11px">G</text>
+          <path d="M-23 0 V-7 M-23 0 L-29.06 3.5 M-23 0 L-16.94 3.5 M-23 0 H-11" class="ln"/>
+        </g>
+        <text class="b" x="1234" y="41">Wind · 1.5 MW</text>
+        <text class="m" x="1234" y="54">1600 kVA · 1.2 × In</text>
+        <line x1="1215" y1="59" x2="1215" y2="96" class="ln"/>
+        <!-- Step-up transformer -->
+        <circle cx="1215" cy="105" r="8" class="sym-open"/>
+        <circle cx="1215" cy="117" r="8" class="sym-open"/>
+        <text class="m" x="1231" y="109">TX-WTG · 2000 kVA</text>
+        <text class="s" x="1231" y="121">6.0 % Z · 0.69 / 11 kV</text>
+        <line x1="1215" y1="125" x2="1215" y2="176" class="ln mv"/>
+      </g>
+
+      <!-- ===== MIDDLE BAND: MV SWITCHBOARD (BUS A + COUPLER + BUS B) ===== -->
+      <g>
+        <!-- Outer switchboard enclosure -->
+        <rect x="64" y="168" width="1296" height="122" rx="4" class="swb-box"/>
+        <text class="b" x="76" y="160">MV SWB · 11 kV · 1250 A · 25 kA (3 s)</text>
+
+        <!-- Panel cubicles (10 panels across) -->
+        <!-- P1: Grid Incomer (x=72..168, cx=120) -->
+        <rect x="72" y="176" width="96" height="106" rx="2" class="swb-panel"/>
+        <!-- P2: Ring Feeder 1 (x=172..268, cx=220) -->
+        <rect x="172" y="176" width="96" height="106" rx="2" class="swb-panel"/>
+        <!-- P3: Sync Incomer (x=296..392, cx=344) -->
+        <rect x="296" y="176" width="96" height="106" rx="2" class="swb-panel"/>
+        <!-- P4: Metering A (x=396..480, cx=438) -->
+        <rect x="396" y="176" width="84" height="106" rx="2" class="swb-panel"/>
+        <!-- P5: Bus Coupler (x=592..692, cx=642) -->
+        <rect x="592" y="176" width="100" height="106" rx="2" class="swb-panel" style="stroke:var(--acc);stroke-opacity:.55"/>
+        <!-- P6: PV Incomer (x=707..803, cx=755) -->
+        <rect x="707" y="176" width="96" height="106" rx="2" class="swb-panel"/>
+        <!-- P7: Ring Feeder 2 (x=807..903, cx=855) -->
+        <rect x="807" y="176" width="96" height="106" rx="2" class="swb-panel"/>
+        <!-- P8: BESS Incomer (x=942..1038, cx=990) -->
+        <rect x="942" y="176" width="96" height="106" rx="2" class="swb-panel"/>
+        <!-- P9: Wind Incomer (x=1167..1263, cx=1215) -->
+        <rect x="1167" y="176" width="96" height="106" rx="2" class="swb-panel"/>
+        <!-- P10: Metering B (x=1267..1352, cx=1310) -->
+        <rect x="1267" y="176" width="85" height="106" rx="2" class="swb-panel"/>
+
+        <!-- Busbar A (y=226) and Busbar B (y=226) -->
+        <line x1="84" y1="226" x2="622" y2="226" class="bus"/>
+        <line x1="662" y1="226" x2="1342" y2="226" class="bus"/>
+        <text class="b" x="494" y="216" style="fill:var(--bus)">BUS A</text>
+        <text class="b" x="1064" y="216" style="fill:var(--bus)">BUS B</text>
+
+        <!-- Fault marks on Bus A and Bus B (FaultMark bolt + Ik″ max / min) -->
+        <g transform="translate(502 226)">
+          <path d="M0 0 L10 -9 L6 -9 L12 -18 L5 -18 L1 -8 L5 -8 Z" fill="var(--tx)"/>
+          <text x="16" y="-8" style="fill:var(--tx);font-size:10.5px;font-weight:700">F1</text>
+          <text x="34" y="-8" class="res r-fault">Ik″ 21.5 / 18.4 kA</text>
+        </g>
+        <g transform="translate(1056 226)">
+          <path d="M0 0 L10 -9 L6 -9 L12 -18 L5 -18 L1 -8 L5 -8 Z" fill="var(--tx)"/>
+          <text x="16" y="-8" style="fill:var(--tx);font-size:10.5px;font-weight:700">F2</text>
+          <text x="34" y="-8" class="res r-fault">Ik″ 21.5 / 18.4 kA</text>
+        </g>
+
+        <!-- P1: Grid incomer VCB (top to bus A) -->
+        <line x1="120" y1="176" x2="120" y2="190" class="ln mv"/>
+        <path d="M120 190 V193 M117 190 L123 196 M123 190 L117 196 M120 214 V208 L113.5 194.5" class="ln"/>
+        <line x1="120" y1="214" x2="120" y2="226" class="ln"/>
+        <text class="s" x="120" y="264" text-anchor="middle">P1 · Grid incomer</text>
+        <text class="s" x="120" y="275" text-anchor="middle">VCB 1250 A</text>
+
+        <!-- P2: Ring feeder 1 VCB (bus A down to ring) -->
+        <line x1="220" y1="226" x2="220" y2="236" class="ln"/>
+        <path d="M220 236 V239 M217 236 L223 242 M223 236 L217 242 M220 260 V254 L213.5 240.5" class="ln"/>
+        <line x1="220" y1="260" x2="220" y2="290" class="ln mv"/>
+        <text class="s" x="220" y="191" text-anchor="middle">P2 · Ring feeder 1</text>
+        <text class="s" x="220" y="202" text-anchor="middle">VCB 630 A</text>
+
+        <!-- P3: Sync panel incomer VCB -->
+        <line x1="344" y1="176" x2="344" y2="190" class="ln mv"/>
+        <path d="M344 190 V193 M341 190 L347 196 M347 190 L341 196 M344 214 V208 L337.5 194.5" class="ln"/>
+        <line x1="344" y1="214" x2="344" y2="226" class="ln"/>
+        <text class="s" x="344" y="264" text-anchor="middle">P3 · Sync incomer</text>
+        <text class="s" x="344" y="275" text-anchor="middle">VCB 630 A</text>
+
+        <!-- P4: Metering A (VT + M) -->
+        <line x1="438" y1="226" x2="438" y2="240" class="ln"/>
+        <circle cx="438" cy="246" r="5.5" class="sym-open"/>
+        <circle cx="438" cy="255" r="5.5" class="sym-open"/>
+        <rect x="449" y="242" width="22" height="16" rx="2" class="sym"/>
+        <text class="s" x="460" y="253" text-anchor="middle" style="fill:var(--tx);font-weight:600">M</text>
+        <text class="s" x="438" y="191" text-anchor="middle">P4 · Metering</text>
+        <text class="s" x="438" y="202" text-anchor="middle">VT / kWh</text>
+
+        <!-- P5: Bus Coupler (CLOSED) -->
+        <line x1="622" y1="226" x2="662" y2="226" class="ln live" style="stroke-width:2.6"/>
+        <path d="M636 221 L648 231 M648 221 L636 231" class="ln" style="stroke:var(--tx);stroke-width:1.6"/>
+        <text class="s" x="642" y="191" text-anchor="middle" style="fill:var(--tx);font-weight:600">P5 · Coupler</text>
+        <text class="s" x="642" y="202" text-anchor="middle">VCB 1250 A</text>
+        <text class="res ok" x="642" y="268" text-anchor="middle">CLOSED</text>
+
+        <!-- P6: PV incomer VCB -->
+        <line x1="755" y1="176" x2="755" y2="190" class="ln mv"/>
+        <path d="M755 190 V193 M752 190 L758 196 M758 190 L752 196 M755 214 V208 L748.5 194.5" class="ln"/>
+        <line x1="755" y1="214" x2="755" y2="226" class="ln"/>
+        <text class="s" x="755" y="264" text-anchor="middle">P6 · PV incomer</text>
+        <text class="s" x="755" y="275" text-anchor="middle">VCB 630 A</text>
+
+        <!-- P7: Ring feeder 2 VCB (bus B down to ring) -->
+        <line x1="855" y1="226" x2="855" y2="236" class="ln"/>
+        <path d="M855 236 V239 M852 236 L858 242 M858 236 L852 242 M855 260 V254 L848.5 240.5" class="ln"/>
+        <line x1="855" y1="260" x2="855" y2="290" class="ln mv"/>
+        <text class="s" x="855" y="191" text-anchor="middle">P7 · Ring feeder 2</text>
+        <text class="s" x="855" y="202" text-anchor="middle">VCB 630 A</text>
+
+        <!-- P8: BESS incomer VCB -->
+        <line x1="990" y1="176" x2="990" y2="190" class="ln mv"/>
+        <path d="M990 190 V193 M987 190 L993 196 M993 190 L987 196 M990 214 V208 L983.5 194.5" class="ln"/>
+        <line x1="990" y1="214" x2="990" y2="226" class="ln"/>
+        <text class="s" x="990" y="264" text-anchor="middle">P8 · BESS incomer</text>
+        <text class="s" x="990" y="275" text-anchor="middle">VCB 630 A</text>
+
+        <!-- P9: Wind incomer VCB -->
+        <line x1="1215" y1="176" x2="1215" y2="190" class="ln mv"/>
+        <path d="M1215 190 V193 M1212 190 L1218 196 M1218 190 L1212 196 M1215 214 V208 L1208.5 194.5" class="ln"/>
+        <line x1="1215" y1="214" x2="1215" y2="226" class="ln"/>
+        <text class="s" x="1215" y="264" text-anchor="middle">P9 · Wind incomer</text>
+        <text class="s" x="1215" y="275" text-anchor="middle">VCB 630 A</text>
+
+        <!-- P10: Metering B -->
+        <line x1="1310" y1="226" x2="1310" y2="240" class="ln"/>
+        <circle cx="1310" cy="246" r="5.5" class="sym-open"/>
+        <circle cx="1310" cy="255" r="5.5" class="sym-open"/>
+        <rect x="1321" y="242" width="22" height="16" rx="2" class="sym"/>
+        <text class="s" x="1332" y="253" text-anchor="middle" style="fill:var(--tx);font-weight:600">M</text>
+        <text class="s" x="1310" y="191" text-anchor="middle">P10 · Metering</text>
+        <text class="s" x="1310" y="202" text-anchor="middle">VT / kWh</text>
+      </g>
+
+      <!-- ===== LOWER BAND: 11 kV RING + RMU-1..RMU-5 (RRTT) + 10 TX / MDB ===== -->
+      <!-- Ring feeders dropping from P2 (x=220) and P7 (x=855) to ring line y=342 -->
+      <path d="M220 290 V312 H112 V342 H738" class="ln mv"/>
+      <!-- N/O break between RMU-3 (R2 at x=738) and RMU-4 (R1 at x=872) -->
+      <line x1="738" y1="342" x2="872" y2="342" class="ln mv" style="stroke-dasharray:6 5;opacity:.45"/>
+      <rect x="786" y="331" width="38" height="20" rx="3" fill="var(--panel)" stroke="var(--warn)" stroke-width="1.2"/>
+      <text class="b" x="805" y="345" text-anchor="middle" style="fill:var(--warn);font-size:10.5px">N/O</text>
+      <path d="M872 342 H1302 V312 H855 V290" class="ln mv"/>
+
+      <text class="s" x="122" y="308">11 kV ring feeder 1 (3C 240 mm² Cu/XLPE)</text>
+      <text class="s" x="1294" y="308" text-anchor="end">11 kV ring feeder 2 (return to Bus B)</text>
+
+      <!-- RMU-1 .. RMU-5 + Substation frames + 10 small TX / MDB -->
+      <!-- RMU 1: x center 168 -->
+      <g>
+        <rect x="74" y="322" width="188" height="206" class="frame-ln"/>
+        <text class="s" x="82" y="335">SS-1</text>
+        <rect x="92" y="352" width="152" height="72" rx="3" class="rmu-box"/>
+        <line x1="112" y1="386" x2="224" y2="386" class="ln" style="stroke-width:2.2"/>
+        <!-- R1, R2 ring isolators -->
+        <line x1="112" y1="342" x2="112" y2="360" class="ln mv"/><circle cx="112" cy="342" r="2.2" class="dot"/>
+        <path d="M112 360 V363 M108 363 H116 M112 386 V378 L107 365" class="ln"/>
+        <line x1="224" y1="342" x2="224" y2="360" class="ln mv"/><circle cx="224" cy="342" r="2.2" class="dot"/>
+        <path d="M224 360 V363 M220 363 H228 M224 386 V378 L219 365" class="ln"/>
+        <!-- T1, T2 fuse-switches -->
+        <line x1="140" y1="386" x2="140" y2="394" class="ln"/><path d="M140 394 V397 M137 397 H143 M140 424 V414 L135 399" class="ln"/>
+        <line x1="196" y1="386" x2="196" y2="394" class="ln"/><path d="M196 394 V397 M193 397 H199 M196 424 V414 L191 399" class="ln"/>
+        <text class="b" x="168" y="368" text-anchor="middle" style="font-size:10.5px">RMU-1</text>
+        <text class="s" x="168" y="379" text-anchor="middle">RRTT</text>
+        <!-- TX-1 & MDB-1 -->
+        <line x1="140" y1="424" x2="140" y2="444" class="ln mv"/>
+        <circle cx="140" cy="451" r="6" class="sym-open"/><circle cx="140" cy="460" r="6" class="sym-open"/>
+        <text class="s" x="116" y="458" text-anchor="end">TX-1</text>
+        <line x1="140" y1="466" x2="140" y2="486" class="ln"/>
+        <rect x="115" y="486" width="50" height="22" rx="2" class="mdb-box"/>
+        <text class="s" x="140" y="500" text-anchor="middle" style="fill:var(--tx)">MDB-1</text>
+        <!-- TX-2 & MDB-2 -->
+        <line x1="196" y1="424" x2="196" y2="444" class="ln mv"/>
+        <circle cx="196" cy="451" r="6" class="sym-open"/><circle cx="196" cy="460" r="6" class="sym-open"/>
+        <text class="s" x="220" y="458">TX-2</text>
+        <line x1="196" y1="466" x2="196" y2="486" class="ln"/>
+        <rect x="171" y="486" width="50" height="22" rx="2" class="mdb-box"/>
+        <text class="s" x="196" y="500" text-anchor="middle" style="fill:var(--tx)">MDB-2</text>
+      </g>
+
+      <!-- RMU 2: x center 425 -->
+      <g transform="translate(257 0)">
+        <rect x="74" y="322" width="188" height="206" class="frame-ln"/>
+        <text class="s" x="82" y="335">SS-2</text>
+        <rect x="92" y="352" width="152" height="72" rx="3" class="rmu-box"/>
+        <line x1="112" y1="386" x2="224" y2="386" class="ln" style="stroke-width:2.2"/>
+        <line x1="112" y1="342" x2="112" y2="360" class="ln mv"/><circle cx="112" cy="342" r="2.2" class="dot"/>
+        <path d="M112 360 V363 M108 363 H116 M112 386 V378 L107 365" class="ln"/>
+        <line x1="224" y1="342" x2="224" y2="360" class="ln mv"/><circle cx="224" cy="342" r="2.2" class="dot"/>
+        <path d="M224 360 V363 M220 363 H228 M224 386 V378 L219 365" class="ln"/>
+        <line x1="140" y1="386" x2="140" y2="394" class="ln"/><path d="M140 394 V397 M137 397 H143 M140 424 V414 L135 399" class="ln"/>
+        <line x1="196" y1="386" x2="196" y2="394" class="ln"/><path d="M196 394 V397 M193 397 H199 M196 424 V414 L191 399" class="ln"/>
+        <text class="b" x="168" y="368" text-anchor="middle" style="font-size:10.5px">RMU-2</text>
+        <text class="s" x="168" y="379" text-anchor="middle">RRTT</text>
+        <line x1="140" y1="424" x2="140" y2="444" class="ln mv"/>
+        <circle cx="140" cy="451" r="6" class="sym-open"/><circle cx="140" cy="460" r="6" class="sym-open"/>
+        <text class="s" x="116" y="458" text-anchor="end">TX-3</text>
+        <line x1="140" y1="466" x2="140" y2="486" class="ln"/>
+        <rect x="115" y="486" width="50" height="22" rx="2" class="mdb-box"/>
+        <text class="s" x="140" y="500" text-anchor="middle" style="fill:var(--tx)">MDB-3</text>
+        <line x1="196" y1="424" x2="196" y2="444" class="ln mv"/>
+        <circle cx="196" cy="451" r="6" class="sym-open"/><circle cx="196" cy="460" r="6" class="sym-open"/>
+        <text class="s" x="220" y="458">TX-4</text>
+        <line x1="196" y1="466" x2="196" y2="486" class="ln"/>
+        <rect x="171" y="486" width="50" height="22" rx="2" class="mdb-box"/>
+        <text class="s" x="196" y="500" text-anchor="middle" style="fill:var(--tx)">MDB-4</text>
+      </g>
+
+      <!-- RMU 3: x center 682 -->
+      <g transform="translate(514 0)">
+        <rect x="74" y="322" width="188" height="206" class="frame-ln"/>
+        <text class="s" x="82" y="335">SS-3</text>
+        <rect x="92" y="352" width="152" height="72" rx="3" class="rmu-box"/>
+        <line x1="112" y1="386" x2="224" y2="386" class="ln" style="stroke-width:2.2"/>
+        <line x1="112" y1="342" x2="112" y2="360" class="ln mv"/><circle cx="112" cy="342" r="2.2" class="dot"/>
+        <path d="M112 360 V363 M108 363 H116 M112 386 V378 L107 365" class="ln"/>
+        <line x1="224" y1="342" x2="224" y2="360" class="ln mv"/><circle cx="224" cy="342" r="2.2" class="dot"/>
+        <path d="M224 360 V363 M220 363 H228 M224 386 V378 L219 365" class="ln"/>
+        <line x1="140" y1="386" x2="140" y2="394" class="ln"/><path d="M140 394 V397 M137 397 H143 M140 424 V414 L135 399" class="ln"/>
+        <line x1="196" y1="386" x2="196" y2="394" class="ln"/><path d="M196 394 V397 M193 397 H199 M196 424 V414 L191 399" class="ln"/>
+        <text class="b" x="168" y="368" text-anchor="middle" style="font-size:10.5px">RMU-3</text>
+        <text class="s" x="168" y="379" text-anchor="middle">RRTT</text>
+        <line x1="140" y1="424" x2="140" y2="444" class="ln mv"/>
+        <circle cx="140" cy="451" r="6" class="sym-open"/><circle cx="140" cy="460" r="6" class="sym-open"/>
+        <text class="s" x="116" y="458" text-anchor="end">TX-5</text>
+        <line x1="140" y1="466" x2="140" y2="486" class="ln"/>
+        <rect x="115" y="486" width="50" height="22" rx="2" class="mdb-box"/>
+        <text class="s" x="140" y="500" text-anchor="middle" style="fill:var(--tx)">MDB-5</text>
+        <line x1="196" y1="424" x2="196" y2="444" class="ln mv"/>
+        <circle cx="196" cy="451" r="6" class="sym-open"/><circle cx="196" cy="460" r="6" class="sym-open"/>
+        <text class="s" x="220" y="458">TX-6</text>
+        <line x1="196" y1="466" x2="196" y2="486" class="ln"/>
+        <rect x="171" y="486" width="50" height="22" rx="2" class="mdb-box"/>
+        <text class="s" x="196" y="500" text-anchor="middle" style="fill:var(--tx)">MDB-6</text>
+      </g>
+
+      <!-- RMU 4: x center 928 -->
+      <g transform="translate(760 0)">
+        <rect x="74" y="322" width="188" height="206" class="frame-ln"/>
+        <text class="s" x="82" y="335">SS-4</text>
+        <rect x="92" y="352" width="152" height="72" rx="3" class="rmu-box"/>
+        <line x1="112" y1="386" x2="224" y2="386" class="ln" style="stroke-width:2.2"/>
+        <line x1="112" y1="342" x2="112" y2="360" class="ln mv"/><circle cx="112" cy="342" r="2.2" class="dot"/>
+        <path d="M112 360 V363 M108 363 H116 M112 386 V378 L107 365" class="ln"/>
+        <line x1="224" y1="342" x2="224" y2="360" class="ln mv"/><circle cx="224" cy="342" r="2.2" class="dot"/>
+        <path d="M224 360 V363 M220 363 H228 M224 386 V378 L219 365" class="ln"/>
+        <line x1="140" y1="386" x2="140" y2="394" class="ln"/><path d="M140 394 V397 M137 397 H143 M140 424 V414 L135 399" class="ln"/>
+        <line x1="196" y1="386" x2="196" y2="394" class="ln"/><path d="M196 394 V397 M193 397 H199 M196 424 V414 L191 399" class="ln"/>
+        <text class="b" x="168" y="368" text-anchor="middle" style="font-size:10.5px">RMU-4</text>
+        <text class="s" x="168" y="379" text-anchor="middle">RRTT</text>
+        <line x1="140" y1="424" x2="140" y2="444" class="ln mv"/>
+        <circle cx="140" cy="451" r="6" class="sym-open"/><circle cx="140" cy="460" r="6" class="sym-open"/>
+        <text class="s" x="116" y="458" text-anchor="end">TX-7</text>
+        <line x1="140" y1="466" x2="140" y2="486" class="ln"/>
+        <rect x="115" y="486" width="50" height="22" rx="2" class="mdb-box"/>
+        <text class="s" x="140" y="500" text-anchor="middle" style="fill:var(--tx)">MDB-7</text>
+        <line x1="196" y1="424" x2="196" y2="444" class="ln mv"/>
+        <circle cx="196" cy="451" r="6" class="sym-open"/><circle cx="196" cy="460" r="6" class="sym-open"/>
+        <text class="s" x="220" y="458">TX-8</text>
+        <line x1="196" y1="466" x2="196" y2="486" class="ln"/>
+        <rect x="171" y="486" width="50" height="22" rx="2" class="mdb-box"/>
+        <text class="s" x="196" y="500" text-anchor="middle" style="fill:var(--tx)">MDB-8</text>
+      </g>
+
+      <!-- RMU 5: x center 1190 -->
+      <g transform="translate(1022 0)">
+        <rect x="74" y="322" width="188" height="206" class="frame-ln"/>
+        <text class="s" x="82" y="335">SS-5</text>
+        <rect x="92" y="352" width="152" height="72" rx="3" class="rmu-box"/>
+        <line x1="112" y1="386" x2="224" y2="386" class="ln" style="stroke-width:2.2"/>
+        <line x1="112" y1="342" x2="112" y2="360" class="ln mv"/><circle cx="112" cy="342" r="2.2" class="dot"/>
+        <path d="M112 360 V363 M108 363 H116 M112 386 V378 L107 365" class="ln"/>
+        <line x1="224" y1="342" x2="224" y2="360" class="ln mv"/><circle cx="224" cy="342" r="2.2" class="dot"/>
+        <path d="M224 360 V363 M220 363 H228 M224 386 V378 L219 365" class="ln"/>
+        <line x1="140" y1="386" x2="140" y2="394" class="ln"/><path d="M140 394 V397 M137 397 H143 M140 424 V414 L135 399" class="ln"/>
+        <line x1="196" y1="386" x2="196" y2="394" class="ln"/><path d="M196 394 V397 M193 397 H199 M196 424 V414 L191 399" class="ln"/>
+        <text class="b" x="168" y="368" text-anchor="middle" style="font-size:10.5px">RMU-5</text>
+        <text class="s" x="168" y="379" text-anchor="middle">RRTT</text>
+        <line x1="140" y1="424" x2="140" y2="444" class="ln mv"/>
+        <circle cx="140" cy="451" r="6" class="sym-open"/><circle cx="140" cy="460" r="6" class="sym-open"/>
+        <text class="s" x="116" y="458" text-anchor="end">TX-9</text>
+        <line x1="140" y1="466" x2="140" y2="486" class="ln"/>
+        <rect x="115" y="486" width="50" height="22" rx="2" class="mdb-box"/>
+        <text class="s" x="140" y="500" text-anchor="middle" style="fill:var(--tx)">MDB-9</text>
+        <line x1="196" y1="424" x2="196" y2="444" class="ln mv"/>
+        <circle cx="196" cy="451" r="6" class="sym-open"/><circle cx="196" cy="460" r="6" class="sym-open"/>
+        <text class="s" x="220" y="458">TX-10</text>
+        <line x1="196" y1="466" x2="196" y2="486" class="ln"/>
+        <rect x="171" y="486" width="50" height="22" rx="2" class="mdb-box"/>
+        <text class="s" x="196" y="500" text-anchor="middle" style="fill:var(--tx)">MDB-10</text>
+      </g>
+    </svg>
+  </div>
+</div>
+<p class="w">
+  <span class="cn">1</span>Five mixed sources across the top using the app's existing <code>SourceKind</code> symbols: utility sine, generator sync panel as one block (E3), and PV, BESS and wind each with a step-up transformer (E2).
+  <span class="cn">2</span>11 kV switchboard drawn as panels in a row: Bus A and Bus B linked by a coupler (E6), with incomers, ring feeders and metering.
+  <span class="cn">3</span>Short-circuit fault levels on Bus A and Bus B (<code>Ik″ max / min kA</code>) using the SC study's fault mark style.
+  <span class="cn">4</span>Existing 11 kV ring through RMU-1…RMU-5 (RRTT each, N/O between RMU-3 and RMU-4) down to 10 transformers and MDBs.
+</p>
+
+<!-- ====================================================================== -->
+<!-- PANEL B: ISLAND CASE (GRID OFF)                                        -->
+<!-- ====================================================================== -->
+<h2><span class="n">B</span>SLD — island case (grid off) <span class="sub">Grid incomer open &amp; dashed · island forming by 3 generator sets + BESS</span></h2>
+<div class="panel-wrap">
+  <div class="badge" style="left:86px;top:172px">1</div>
+  <div class="badge" style="left:238px;top:6px">2</div>
+  <div class="badge" style="left:498px;top:164px">3</div>
+  <div class="sysdiag">
+    <div class="tag-pill"><span class="dot-w"></span>Island: 3 sets + BESS <span class="sub">· Grid OFF</span></div>
+    <svg viewBox="0 0 1400 296" role="img" aria-label="Island mode SLD with grid incomer open and dashed">
+      <rect x="0" y="0" width="1400" height="296" fill="url(#grid-major)"/>
+
+      <!-- 1. Grid 11 kV — OFF (dimmed + dashed line + open breaker + OFF tag) -->
+      <g class="off-grp">
+        <circle cx="120" cy="64" r="11" class="sym"/>
+        <path d="M115 64 q2.5 -6 5 0 t5 0" class="ln"/>
+        <text class="b" x="139" y="55">Source 1 · 11 kV</text>
+        <text class="m" x="139" y="69">S″k 350 MVA · X/R 10</text>
+        <line x1="120" y1="75" x2="120" y2="176" class="ln off-ln"/>
+      </g>
+      <rect x="132" y="114" width="38" height="18" rx="3" fill="var(--panel)" stroke="var(--bad)" stroke-width="1.3"/>
+      <text class="b" x="151" y="127" text-anchor="middle" style="fill:var(--bad);font-size:10px">OFF</text>
+
+      <!-- 2. Sync panel (forming) -->
+      <g>
+        <rect x="314" y="34" width="236" height="62" rx="4" class="sync-box" style="stroke:var(--ok)"/>
+        <circle cx="344" cy="64" r="11" class="sym" style="stroke:var(--ok)"/>
+        <text class="b" x="344" y="68" text-anchor="middle" style="font-size:11px">G</text>
+        <line x1="344" y1="75" x2="344" y2="86" class="ln"/>
+        <line x1="328" y1="86" x2="360" y2="86" class="ln" style="stroke-width:2.4"/>
+        <text class="b" x="366" y="54">Sync panel · G1–G3</text>
+        <text class="m" x="366" y="68">3 × 2000 kVA, N+1</text>
+        <text class="res ok" x="366" y="82">Grid-forming (island)</text>
+        <line x1="344" y1="86" x2="344" y2="176" class="ln live"/>
+      </g>
+
+      <!-- 3. PV -->
+      <g>
+        <g transform="translate(755 56)">
+          <rect x="-11" y="-11" width="22" height="22" class="sym"/>
+          <path d="M-11 11 L11 -11 M-8 -6.5 h7 M-8 -3 h7 M1 5 q1.75 -4 3.5 0 t3.5 0" class="ln"/>
+          <path d="M-26 -16 L-20 -10 M-20 -10 l-1 -5 M-20 -10 l-5 -1" class="ln" style="stroke-width:1"/>
+          <path d="M-20 -19 L-14 -13 M-14 -13 l-1 -5 M-14 -13 l-5 -1" class="ln" style="stroke-width:1"/>
+        </g>
+        <text class="b" x="774" y="51">PV Plant · 5 MWp</text>
+        <text class="m" x="774" y="64">Following · 1.2 × In</text>
+        <line x1="755" y1="67" x2="755" y2="96" class="ln"/>
+        <circle cx="755" cy="105" r="7.5" class="sym-open"/>
+        <circle cx="755" cy="116" r="7.5" class="sym-open"/>
+        <line x1="755" y1="124" x2="755" y2="176" class="ln mv"/>
+      </g>
+
+      <!-- 4. BESS (island support) -->
+      <g>
+        <g transform="translate(990 56)">
+          <rect x="-11" y="-11" width="22" height="22" class="sym" style="stroke:var(--ok)"/>
+          <path d="M-11 11 L11 -11 M-8 -6.5 h7 M-8 -3 h7 M1 5 q1.75 -4 3.5 0 t3.5 0" class="ln"/>
+          <path d="M-17 -6 V6 M-20 -3 V3 M-17 0 H-11" class="ln"/>
+        </g>
+        <text class="b" x="1009" y="51">BESS · 2 MW / 4 MWh</text>
+        <text class="res ok" x="1009" y="65">Island support · 1.5 × In</text>
+        <line x1="990" y1="67" x2="990" y2="96" class="ln"/>
+        <circle cx="990" cy="105" r="7.5" class="sym-open"/>
+        <circle cx="990" cy="116" r="7.5" class="sym-open"/>
+        <line x1="990" y1="124" x2="990" y2="176" class="ln live"/>
+      </g>
+
+      <!-- 5. Wind -->
+      <g>
+        <g transform="translate(1215 56)">
+          <circle cx="0" cy="0" r="11" class="sym"/>
+          <text class="b" x="0" y="4" text-anchor="middle" style="font-size:11px">G</text>
+          <path d="M-23 0 V-7 M-23 0 L-29.06 3.5 M-23 0 L-16.94 3.5 M-23 0 H-11" class="ln"/>
+        </g>
+        <text class="b" x="1234" y="51">Wind · 1.5 MW</text>
+        <text class="m" x="1234" y="64">Following · 1.2 × In</text>
+        <line x1="1215" y1="67" x2="1215" y2="96" class="ln"/>
+        <circle cx="1215" cy="105" r="7.5" class="sym-open"/>
+        <circle cx="1215" cy="116" r="7.5" class="sym-open"/>
+        <line x1="1215" y1="124" x2="1215" y2="176" class="ln mv"/>
+      </g>
+
+      <!-- MV Switchboard in Island Mode -->
+      <rect x="64" y="162" width="1296" height="104" rx="4" class="swb-box"/>
+      <rect x="72" y="170" width="96" height="88" rx="2" class="swb-panel" style="stroke-dasharray:4 3;stroke:var(--bad);stroke-opacity:.7"/>
+      <rect x="172" y="170" width="96" height="88" rx="2" class="swb-panel"/>
+      <rect x="296" y="170" width="96" height="88" rx="2" class="swb-panel"/>
+      <rect x="396" y="170" width="84" height="88" rx="2" class="swb-panel"/>
+      <rect x="592" y="170" width="100" height="88" rx="2" class="swb-panel" style="stroke:var(--ok);stroke-opacity:.6"/>
+      <rect x="707" y="170" width="96" height="88" rx="2" class="swb-panel"/>
+      <rect x="807" y="170" width="96" height="88" rx="2" class="swb-panel"/>
+      <rect x="942" y="170" width="96" height="88" rx="2" class="swb-panel"/>
+      <rect x="1167" y="170" width="96" height="88" rx="2" class="swb-panel"/>
+      <rect x="1267" y="170" width="85" height="88" rx="2" class="swb-panel"/>
+
+      <line x1="84" y1="216" x2="622" y2="216" class="bus"/>
+      <line x1="662" y1="216" x2="1342" y2="216" class="bus"/>
+      <text class="b" x="494" y="206" style="fill:var(--bus)">BUS A</text>
+      <text class="b" x="1064" y="206" style="fill:var(--bus)">BUS B</text>
+
+      <!-- Island fault marks (sharply reduced Ik″) -->
+      <g transform="translate(502 216)">
+        <path d="M0 0 L10 -9 L6 -9 L12 -18 L5 -18 L1 -8 L5 -8 Z" fill="var(--tx)"/>
+        <text x="16" y="-8" style="fill:var(--tx);font-size:10.5px;font-weight:700">F1</text>
+        <text x="34" y="-8" class="res warn">Ik″ 2.9 / 1.9 kA</text>
+      </g>
+      <g transform="translate(1056 216)">
+        <path d="M0 0 L10 -9 L6 -9 L12 -18 L5 -18 L1 -8 L5 -8 Z" fill="var(--tx)"/>
+        <text x="16" y="-8" style="fill:var(--tx);font-size:10.5px;font-weight:700">F2</text>
+        <text x="34" y="-8" class="res warn">Ik″ 2.9 / 1.9 kA</text>
+      </g>
+
+      <!-- P1 Grid incomer OPEN / dashed -->
+      <line x1="120" y1="170" x2="120" y2="184" class="ln off-ln"/>
+      <path d="M117 182 L123 188 M123 182 L117 188 M120 206 V202 L106 189" class="ln" style="stroke:var(--bad);stroke-dasharray:3 2"/>
+      <line x1="120" y1="206" x2="120" y2="216" class="ln off-ln"/>
+      <text class="s" x="120" y="242" text-anchor="middle" style="fill:var(--bad);font-weight:600">OPEN · OFF</text>
+      <text class="s" x="120" y="253" text-anchor="middle">P1 · Grid incomer</text>
+
+      <!-- P2 Ring feeder 1 -->
+      <line x1="220" y1="216" x2="220" y2="296" class="ln mv"/>
+      <text class="s" x="220" y="186" text-anchor="middle">P2 · Ring 1</text>
+      <text class="s" x="228" y="286">to RMU-1…RMU-3</text>
+
+      <!-- P3 Sync incomer -->
+      <line x1="344" y1="170" x2="344" y2="216" class="ln live"/>
+      <text class="s" x="344" y="248" text-anchor="middle">P3 · Sync</text>
+
+      <!-- P5 Coupler CLOSED -->
+      <line x1="622" y1="216" x2="662" y2="216" class="ln live" style="stroke-width:2.6"/>
+      <path d="M636 211 L648 221 M648 211 L636 221" class="ln" style="stroke:var(--tx);stroke-width:1.6"/>
+      <text class="s" x="642" y="186" text-anchor="middle" style="fill:var(--tx);font-weight:600">P5 · Coupler</text>
+      <text class="res ok" x="642" y="248" text-anchor="middle">CLOSED</text>
+
+      <!-- P6 PV, P7 Ring 2, P8 BESS, P9 Wind -->
+      <line x1="755" y1="170" x2="755" y2="216" class="ln mv"/>
+      <text class="s" x="755" y="248" text-anchor="middle">P6 · PV</text>
+      <line x1="855" y1="216" x2="855" y2="296" class="ln mv"/>
+      <text class="s" x="855" y="186" text-anchor="middle">P7 · Ring 2</text>
+      <text class="s" x="863" y="286">to RMU-4…RMU-5</text>
+      <line x1="990" y1="170" x2="990" y2="216" class="ln live"/>
+      <text class="s" x="990" y="248" text-anchor="middle">P8 · BESS</text>
+      <line x1="1215" y1="170" x2="1215" y2="216" class="ln mv"/>
+      <text class="s" x="1215" y="248" text-anchor="middle">P9 · Wind</text>
+    </svg>
+  </div>
+</div>
+<p class="w">
+  <span class="cn">1</span>When <code>GridSource.off</code> is ticked, the grid source and incomer P1 dim, the breaker draws open/dashed, and an <b>OFF</b> badge marks the isolated infeed.
+  <span class="cn">2</span>Canvas status pill names the island forming sources (<code>Island: 3 sets + BESS</code>).
+  <span class="cn">3</span>Bus A / B fault labels switch to the island fault levels (<code>Ik″ 2.9 / 1.9 kA</code>) so minimum-fault protection checks are visible immediately.
+</p>
+
+<!-- ====================================================================== -->
+<!-- PANEL C: ENTRY FORM (Panels → Transformers → MV supply and RMUs)       -->
+<!-- ====================================================================== -->
+<h2><span class="n">C</span>Entry form <span class="sub">Panels → Transformers → "MV supply and RMUs" card with new MV sources table and grid Off / Coupler open ticks</span></h2>
+<div class="panel-wrap">
+  <div class="badge" style="left:1182px;top:64px">1</div>
+  <div class="badge" style="left:1374px;top:292px">2</div>
+  <div class="badge" style="left:94px;top:492px">3</div>
+  <div class="card">
+    <div class="card-crumb">Panels → Transformers</div>
+    <h4>MV supply and RMUs</h4>
+    <p class="m">The grid fault level sets the network impedance in front of each transformer. Without one the MV network is taken as infinite.</p>
+
+    <!-- Table 1: Grid sources (existing + Off & Coupler open) -->
+    <div class="pp-table">
+      <table class="bi-table">
+        <thead>
+          <tr>
+            <th>Grid source</th>
+            <th>Operator</th>
+            <th>kV</th>
+            <th>Fault MVA</th>
+            <th>or kA</th>
+            <th>Min MVA</th>
+            <th>or kA</th>
+            <th>Duration s</th>
+            <th>X/R</th>
+            <th>Ik″ kA</th>
+            <th>Primary substation</th>
+            <th>Feeder</th>
+            <th class="new-col" style="text-align:center">Off</th>
+            <th class="new-col" style="text-align:center">Coupler open</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="fi" style="width:78px">Source 1</span></td>
+            <td><span class="fi mut" style="width:104px">—</span></td>
+            <td><span class="fi num" style="width:42px">11</span></td>
+            <td><span class="fi num" style="width:52px">350</span></td>
+            <td><span class="fi mut num" style="width:42px">—</span></td>
+            <td><span class="fi num" style="width:52px">300</span></td>
+            <td><span class="fi mut num" style="width:42px">—</span></td>
+            <td><span class="fi sel" style="width:46px">3</span></td>
+            <td><span class="fi num" style="width:38px">10</span></td>
+            <td style="font-variant-numeric:tabular-nums">18.4</td>
+            <td><span class="fi" style="width:94px">Primary SS-1</span></td>
+            <td><span class="fi" style="width:58px">Fdr 4</span></td>
+            <td class="new-col" style="text-align:center"><span class="chk"></span></td>
+            <td class="new-col" style="text-align:center"><span class="chk"></span></td>
+            <td><span class="chip sm">Remove</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div style="margin-bottom:12px"><span class="chip sm">Add grid source</span></div>
+
+    <!-- Table 2: Existing RMUs (compact) -->
+    <div class="pp-table">
+      <table class="bi-table">
+        <thead>
+          <tr>
+            <th>RMU</th><th>Ways</th><th>Rated kV</th><th>A</th><th>Ik kA</th><th>s</th><th>Insulation</th><th>T-off</th><th>Fuse A</th><th>Owner</th><th>Checks</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>RMU-1</td><td><span class="fi sel" style="width:68px">RRTT</span></td><td><span class="fi sel" style="width:48px">12</span></td><td><span class="fi num" style="width:46px">630</span></td><td><span class="fi num" style="width:44px">25</span></td><td><span class="fi sel" style="width:40px">3</span></td><td><span class="fi sel" style="width:62px">SF6</span></td><td><span class="fi sel" style="width:96px">Switch-fuse</span></td><td><span class="fi num" style="width:44px">100</span></td><td><span class="fi sel" style="width:82px">Consumer</span></td><td class="ok-t">25 kA 3 s ≥ 21.5 kA · 2 / 2 ways</td>
+          </tr>
+          <tr>
+            <td colspan="11" style="color:var(--mut);font-size:11.5px;padding:4px 8px">RMU-2 … RMU-5 (4 more RRTT units, same ratings · N/O between RMU-3 and RMU-4 · all within limits)</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Table 3: NEW MV sources -->
+    <h5>MV sources <span class="new-pill">New table</span></h5>
+    <div class="pp-table new-box">
+      <table class="bi-table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Kind</th>
+            <th>Section</th>
+            <th>kVA per set</th>
+            <th>Sets</th>
+            <th style="text-align:center">N+1</th>
+            <th>X″d % / × In</th>
+            <th>Step-up (kVA · Z % · LV kV)</th>
+            <th style="text-align:center">Off</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="fi" style="width:128px">Sync panel</span></td>
+            <td><span class="fi sel" style="width:106px">Generator</span></td>
+            <td><span class="fi sel" style="width:48px">A</span></td>
+            <td><span class="fi num" style="width:72px">2000</span></td>
+            <td><span class="fi num" style="width:44px">3</span></td>
+            <td style="text-align:center"><span class="chk on">✓</span></td>
+            <td><span class="fi num" style="width:60px">14.0</span> <span style="color:var(--mut);font-size:11px">% X″d</span></td>
+            <td><span style="color:var(--mut);font-size:11.5px">Direct at 11 kV</span> <span class="chip sm" style="margin-left:6px">+ Step-up</span></td>
+            <td style="text-align:center"><span class="chk"></span></td>
+            <td><span class="chip sm">Remove</span></td>
+          </tr>
+          <tr>
+            <td><span class="fi" style="width:128px">PV Plant</span></td>
+            <td><span class="fi sel" style="width:106px">Solar PV</span></td>
+            <td><span class="fi sel" style="width:48px">B</span></td>
+            <td><span class="fi num" style="width:72px">5000</span></td>
+            <td><span class="fi num" style="width:44px">1</span></td>
+            <td style="text-align:center"><span class="chk"></span></td>
+            <td><span class="fi num" style="width:60px">1.2</span> <span style="color:var(--mut);font-size:11px">× In</span></td>
+            <td>
+              <span class="fi num" style="width:58px">5500</span> <span style="color:var(--mut);font-size:11px">kVA</span>
+              <span class="fi num" style="width:46px;margin-left:4px">6.0</span> <span style="color:var(--mut);font-size:11px">%</span>
+              <span class="fi num" style="width:48px;margin-left:4px">0.69</span> <span style="color:var(--mut);font-size:11px">kV</span>
+            </td>
+            <td style="text-align:center"><span class="chk"></span></td>
+            <td><span class="chip sm">Remove</span></td>
+          </tr>
+          <tr>
+            <td><span class="fi" style="width:128px">BESS</span></td>
+            <td><span class="fi sel" style="width:106px">Battery</span></td>
+            <td><span class="fi sel" style="width:48px">B</span></td>
+            <td><span class="fi num" style="width:72px">2000</span></td>
+            <td><span class="fi num" style="width:44px">1</span></td>
+            <td style="text-align:center"><span class="chk"></span></td>
+            <td><span class="fi num" style="width:60px">1.5</span> <span style="color:var(--mut);font-size:11px">× In</span></td>
+            <td>
+              <span class="fi num" style="width:58px">2500</span> <span style="color:var(--mut);font-size:11px">kVA</span>
+              <span class="fi num" style="width:46px;margin-left:4px">6.0</span> <span style="color:var(--mut);font-size:11px">%</span>
+              <span class="fi num" style="width:48px;margin-left:4px">0.69</span> <span style="color:var(--mut);font-size:11px">kV</span>
+            </td>
+            <td style="text-align:center"><span class="chk"></span></td>
+            <td><span class="chip sm">Remove</span></td>
+          </tr>
+          <tr>
+            <td><span class="fi" style="width:128px">Wind</span></td>
+            <td><span class="fi sel" style="width:106px">Wind</span></td>
+            <td><span class="fi sel" style="width:48px">B</span></td>
+            <td><span class="fi num" style="width:72px">1600</span></td>
+            <td><span class="fi num" style="width:44px">1</span></td>
+            <td style="text-align:center"><span class="chk"></span></td>
+            <td><span class="fi num" style="width:60px">1.2</span> <span style="color:var(--mut);font-size:11px">× In</span></td>
+            <td>
+              <span class="fi num" style="width:58px">2000</span> <span style="color:var(--mut);font-size:11px">kVA</span>
+              <span class="fi num" style="width:46px;margin-left:4px">6.0</span> <span style="color:var(--mut);font-size:11px">%</span>
+              <span class="fi num" style="width:48px;margin-left:4px">0.69</span> <span style="color:var(--mut);font-size:11px">kV</span>
+            </td>
+            <td style="text-align:center"><span class="chk"></span></td>
+            <td><span class="chip sm">Remove</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="card-foot">
+      <span class="chip sm" style="border-color:var(--acc);color:var(--acc)">+ Source</span>
+      <span class="sum-line">Total MV generation: <b>14,600 kVA</b> · Firm (N−1): <b>12,600 kVA</b> · Island forming: <b>Sync panel (3 sets) + BESS</b></span>
+    </div>
+  </div>
+</div>
+<p class="w">
+  <span class="cn">1</span>The existing grid source row gains <b>Off</b> (runs the island case) and <b>Coupler open</b> (separates Bus B from Bus A and the RMU ring).
+  <span class="cn">2</span>A third compact table <b>MV sources</b> reuses <code>bi-table</code> styling: rotating machines enter <code>X″d %</code>, inverter sources enter <code>× In</code>, and each row optionally carries a step-up transformer (<code>kVA</code>, <code>Z %</code>, <code>LV kV</code>).
+  <span class="cn">3</span><code>+ Source</code> appends a new MV source row and adds its block on the SLD.
+</p>
+
+<!-- ====================================================================== -->
+<!-- PANEL D: RIGHT-CLICK MENUS ON THE SLD                                  -->
+<!-- ====================================================================== -->
+<h2><span class="n">D</span>Right-click menus on the SLD <span class="sub">Same menu pattern as the SLD right-click proposal (header, icons, flyout lists, blue bar for new actions)</span></h2>
+<div class="panel-wrap">
+  <div class="badge" style="left:454px;top:76px">1</div>
+  <div class="badge" style="left:256px;top:174px">2</div>
+  <div class="badge" style="left:1148px;top:76px">3</div>
+  <div class="mrow">
+    <!-- Left cell: Right-click on the MV switchboard -->
+    <div class="mcell">
+      <div class="ct">Right-click the MV switchboard</div>
+      <div class="cw">Add any MV source directly on the drawing, toggle the bus coupler, or switch the grid off to inspect the island case.</div>
+      <div class="mc">
+        <div class="cad-ctx vert cad-menu" style="left:16px;top:14px">
+          <div class="cad-menu-hd">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10M15 10v10"/></svg>
+            <b>MV SWB</b><span> · 11 kV · Bus A / B</span>
+          </div>
+          <div class="mitem new">
+            <span class="ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></span>
+            <span class="lb">Edit MV switchboard…</span><span class="k">F2</span>
+          </div>
+          <div class="mitem new hov">
+            <span class="ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg></span>
+            <span class="lb">Add source</span>
+            <span class="ch">▸</span>
+          </div>
+          <span class="cad-ctx-bar"></span>
+          <div class="mitem new">
+            <span class="ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 17H7a5 5 0 0 1 0-10h2M15 7h2a5 5 0 1 1 0 10h-2M8 12h8"/></svg></span>
+            <span class="lb">Coupler: Open / Close</span><span class="k">Closed</span>
+          </div>
+          <div class="mitem new">
+            <span class="ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2v10M18.4 6.6a9 9 0 1 1-12.77.04"/></svg></span>
+            <span class="lb">Grid: In service / Off</span><span class="k">In service</span>
+          </div>
+          <span class="cad-ctx-bar"></span>
+          <div class="mitem">
+            <span class="ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 9h18M3 15h18M9 3v18"/></svg></span>
+            <span class="lb">MV supply and RMUs…</span>
+          </div>
+          <div class="mitem">
+            <span class="ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M11 8v6M8 11h6"/></svg></span>
+            <span class="lb">Zoom to MV SWB</span><span class="k">Z</span>
+          </div>
+        </div>
+
+        <!-- Flyout submenu: Add source -->
+        <div class="cad-ctx-list" style="left:270px;top:66px">
+          <div class="mitem new hov">
+            <span class="ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><text x="12" y="16" text-anchor="middle" fill="currentColor" stroke="none" font-size="11" font-weight="700">G</text></svg></span>
+            <span class="lb">Generator sets</span>
+          </div>
+          <div class="mitem new">
+            <span class="ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="6" width="16" height="12" rx="1"/><path d="M4 12h16M10 6v12M15 6v12"/></svg></span>
+            <span class="lb">Solar PV</span>
+          </div>
+          <div class="mitem new">
+            <span class="ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="7" width="16" height="10" rx="2"/><path d="M21 10v4M7 11v2M11 11v2"/></svg></span>
+            <span class="lb">Battery</span>
+          </div>
+          <div class="mitem new">
+            <span class="ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="2"/><path d="M12 10V3M13.7 13l6 3.5M10.3 13l-6 3.5"/></svg></span>
+            <span class="lb">Wind</span>
+          </div>
+          <div class="mitem new">
+            <span class="ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/></svg></span>
+            <span class="lb">Other</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right cell: Right-click on a source block -->
+    <div class="mcell">
+      <div class="ct">Right-click a source block</div>
+      <div class="cw">Edit ratings or step-up transformer, adjust set count on a sync panel, take a source out of service, or remove it.</div>
+      <div class="mc">
+        <div class="cad-ctx vert cad-menu" style="left:16px;top:14px">
+          <div class="cad-menu-hd">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><text x="12" y="16" text-anchor="middle" fill="currentColor" stroke="none" font-size="11" font-weight="700">G</text></svg>
+            <b>Sync panel</b><span> · 3 × 2000 kVA · Bus A</span>
+          </div>
+          <div class="mitem new">
+            <span class="ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></span>
+            <span class="lb">Edit…</span><span class="k">F2</span>
+          </div>
+          <div class="mitem new hov">
+            <span class="ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="7" height="7" rx="1"/><rect x="14" y="4" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg></span>
+            <span class="lb">Sets</span>
+            <span class="ch">▸</span>
+          </div>
+          <div class="mitem new">
+            <span class="ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2v10M18.4 6.6a9 9 0 1 1-12.77.04"/></svg></span>
+            <span class="lb">Off</span><span class="k">In service</span>
+          </div>
+          <span class="cad-ctx-bar"></span>
+          <div class="mitem new bad">
+            <span class="ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></span>
+            <span class="lb">Remove</span><span class="k">Del</span>
+          </div>
+          <span class="cad-ctx-bar"></span>
+          <div class="mitem">
+            <span class="ic"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3M11 8v6M8 11h6"/></svg></span>
+            <span class="lb">Zoom to Sync panel</span><span class="k">Z</span>
+          </div>
+        </div>
+
+        <!-- Flyout submenu: Sets -->
+        <div class="cad-ctx-list" style="left:270px;top:66px;min-width:170px">
+          <div class="mitem new"><span class="ic"></span><span class="lb">1 set</span></div>
+          <div class="mitem new"><span class="ic"></span><span class="lb">2 sets</span></div>
+          <div class="mitem new hov"><span class="ic now">✓</span><span class="lb">3 sets</span><span class="k">now</span></div>
+          <div class="mitem new"><span class="ic"></span><span class="lb">4 sets</span></div>
+          <div class="mitem new"><span class="ic"></span><span class="lb">5 sets</span></div>
+          <span class="cad-ctx-bar"></span>
+          <div class="mitem new"><span class="ic now">✓</span><span class="lb">N+1 standby</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<p class="w">
+  <span class="cn">1</span>Right-clicking the MV switchboard offers <b>Add source ▸</b> for all five source kinds.
+  <span class="cn">2</span><b>Coupler: Open / Close</b> and <b>Grid: In service / Off</b> toggle the same flags as the form without leaving the drawing.
+  <span class="cn">3</span>Right-clicking a source block gives quick access to <b>Edit…</b>, <b>Sets ▸</b> (with N+1), <b>Off</b> and <b>Remove</b>.
+</p>
+
+<!-- ====================================================================== -->
+<!-- PANEL E: PRINT (BLACK-AND-WHITE) STRIP OF PANEL A                      -->
+<!-- ====================================================================== -->
+<h2><span class="n">E</span>Print (black-and-white) strip of panel A <span class="sub">Monochrome PDF sheet rendering — black ink only, no colour dependency</span></h2>
+<div class="panel-wrap">
+  <div class="badge" style="left:16px;top:16px">1</div>
+  <div class="badge" style="left:634px;top:140px">2</div>
+  <div class="paper">
+    <svg viewBox="0 0 1400 320" role="img" aria-label="Black and white print preview of MV switchboard and sources">
+      <!-- Outer sheet border -->
+      <rect x="8" y="8" width="1384" height="304" fill="none" stroke="#000" stroke-width="1.2"/>
+      <line x1="8" y1="286" x2="1392" y2="286" stroke="#000" stroke-width=".8"/>
+      <text class="b" x="20" y="302" style="font-size:10px">MV SINGLE LINE DIAGRAM — 11 kV SWITCHBOARD, SOURCES &amp; RMU RING</text>
+      <text class="m" x="1380" y="302" text-anchor="end" style="font-size:9.5px">ALL SOURCES IN SERVICE · COUPLER CLOSED · SHEET MV-01</text>
+
+      <!-- 1. Grid 11 kV -->
+      <g>
+        <circle cx="120" cy="46" r="10" class="sym"/>
+        <path d="M115 46 q2.5 -5 5 0 t5 0" class="ln"/>
+        <text class="b" x="137" y="40">SOURCE 1 · 11 kV</text>
+        <text class="m" x="137" y="52">S″k 350 MVA · X/R 10</text>
+        <line x1="120" y1="56" x2="120" y2="148" class="ln"/>
+      </g>
+
+      <!-- 2. Sync panel -->
+      <g>
+        <rect x="316" y="20" width="218" height="54" class="dash"/>
+        <circle cx="344" cy="46" r="10" class="sym"/>
+        <text class="b" x="344" y="50" text-anchor="middle">G</text>
+        <line x1="344" y1="56" x2="344" y2="66" class="ln"/>
+        <line x1="330" y1="66" x2="358" y2="66" class="ln" style="stroke-width:2.2"/>
+        <text class="b" x="364" y="39">SYNC PANEL · G1–G3</text>
+        <text class="m" x="364" y="51">3 × 2000 kVA, N+1</text>
+        <text class="s" x="364" y="62">11 kV · X″d 14 %</text>
+        <line x1="344" y1="66" x2="344" y2="148" class="ln"/>
+      </g>
+
+      <!-- 3. PV + step-up -->
+      <g>
+        <g transform="translate(755 42)">
+          <rect x="-10" y="-10" width="20" height="20" class="sym"/>
+          <path d="M-10 10 L10 -10 M-7 -6 h6 M-7 -3 h6 M1 4.5 q1.5 -3.5 3 0 t3 0" class="ln"/>
+          <path d="M-23 -14 L-17 -8 M-17 -8 l-1 -4 M-17 -8 l-4 -1" class="ln thin"/>
+        </g>
+        <text class="b" x="772" y="37">PV PLANT · 5 MWp</text>
+        <text class="m" x="772" y="49">5000 kVA · 1.2 × In</text>
+        <line x1="755" y1="52" x2="755" y2="82" class="ln"/>
+        <circle cx="755" cy="90" r="7" class="sym-open"/><circle cx="755" cy="100" r="7" class="sym-open"/>
+        <text class="s" x="769" y="94">5500 kVA · 6 % Z</text>
+        <text class="s" x="769" y="104">0.69 / 11 kV</text>
+        <line x1="755" y1="107" x2="755" y2="148" class="ln"/>
+      </g>
+
+      <!-- 4. BESS + step-up -->
+      <g>
+        <g transform="translate(990 42)">
+          <rect x="-10" y="-10" width="20" height="20" class="sym"/>
+          <path d="M-10 10 L10 -10 M-7 -6 h6 M-7 -3 h6 M1 4.5 q1.5 -3.5 3 0 t3 0" class="ln"/>
+          <path d="M-16 -5 V5 M-19 -2.5 V2.5 M-16 0 H-10" class="ln"/>
+        </g>
+        <text class="b" x="1007" y="37">BESS · 2 MW / 4 MWh</text>
+        <text class="m" x="1007" y="49">2000 kVA · 1.5 × In</text>
+        <line x1="990" y1="52" x2="990" y2="82" class="ln"/>
+        <circle cx="990" cy="90" r="7" class="sym-open"/><circle cx="990" cy="100" r="7" class="sym-open"/>
+        <text class="s" x="1004" y="94">2500 kVA · 6 % Z</text>
+        <text class="s" x="1004" y="104">0.69 / 11 kV</text>
+        <line x1="990" y1="107" x2="990" y2="148" class="ln"/>
+      </g>
+
+      <!-- 5. Wind + step-up -->
+      <g>
+        <g transform="translate(1215 42)">
+          <circle cx="0" cy="0" r="10" class="sym"/>
+          <text class="b" x="0" y="4" text-anchor="middle">G</text>
+          <path d="M-21 0 V-6.5 M-21 0 L-26.5 3.2 M-21 0 L-15.5 3.2 M-21 0 H-10" class="ln"/>
+        </g>
+        <text class="b" x="1232" y="37">WIND · 1.5 MW</text>
+        <text class="m" x="1232" y="49">1600 kVA · 1.2 × In</text>
+        <line x1="1215" y1="52" x2="1215" y2="82" class="ln"/>
+        <circle cx="1215" cy="90" r="7" class="sym-open"/><circle cx="1215" cy="100" r="7" class="sym-open"/>
+        <text class="s" x="1229" y="94">2000 kVA · 6 % Z</text>
+        <text class="s" x="1229" y="104">0.69 / 11 kV</text>
+        <line x1="1215" y1="107" x2="1215" y2="148" class="ln"/>
+      </g>
+
+      <!-- MV Switchboard B&W -->
+      <rect x="64" y="140" width="1296" height="86" class="box"/>
+      <text class="b" x="72" y="133" style="font-size:10px">MV SWB · 11 kV · 1250 A · 25 kA (3 s)</text>
+      <!-- Cubicle dividers -->
+      <line x1="170" y1="140" x2="170" y2="226" class="ln thin"/>
+      <line x1="270" y1="140" x2="270" y2="226" class="ln thin"/>
+      <line x1="394" y1="140" x2="394" y2="226" class="ln thin"/>
+      <line x1="482" y1="140" x2="482" y2="226" class="ln thin"/>
+      <line x1="592" y1="140" x2="592" y2="226" class="ln thin"/>
+      <line x1="692" y1="140" x2="692" y2="226" class="ln thin"/>
+      <line x1="805" y1="140" x2="805" y2="226" class="ln thin"/>
+      <line x1="905" y1="140" x2="905" y2="226" class="ln thin"/>
+      <line x1="1040" y1="140" x2="1040" y2="226" class="ln thin"/>
+      <line x1="1165" y1="140" x2="1165" y2="226" class="ln thin"/>
+      <line x1="1265" y1="140" x2="1265" y2="226" class="ln thin"/>
+
+      <!-- Bus A & Bus B -->
+      <line x1="80" y1="184" x2="622" y2="184" class="bus"/>
+      <line x1="662" y1="184" x2="1346" y2="184" class="bus"/>
+      <text class="b" x="492" y="176" style="font-size:9.5px">BUS A · Ik″ 21.5 / 18.4 kA</text>
+      <text class="b" x="1050" y="176" style="font-size:9.5px">BUS B · Ik″ 21.5 / 18.4 kA</text>
+
+      <!-- Breakers + coupler -->
+      <line x1="120" y1="148" x2="120" y2="184" class="ln"/>
+      <path d="M117 156 L123 162 M123 156 L117 162 M120 176 L115 162" class="ln"/>
+      <text class="s" x="120" y="218" text-anchor="middle">P1 INCOMER</text>
+
+      <line x1="220" y1="184" x2="220" y2="226" class="ln"/>
+      <path d="M217 194 L223 200 M223 194 L217 200 M220 214 L215 200" class="ln"/>
+      <text class="s" x="220" y="155" text-anchor="middle">P2 RING 1</text>
+
+      <line x1="344" y1="148" x2="344" y2="184" class="ln"/>
+      <path d="M341 156 L347 162 M347 156 L341 162 M344 176 L339 162" class="ln"/>
+      <text class="s" x="344" y="218" text-anchor="middle">P3 SYNC</text>
+
+      <line x1="438" y1="184" x2="438" y2="206" class="ln"/>
+      <rect x="428" y="206" width="20" height="13" class="box"/>
+      <text class="s" x="438" y="216" text-anchor="middle">M</text>
+      <text class="s" x="438" y="155" text-anchor="middle">P4 METER</text>
+
+      <line x1="622" y1="184" x2="662" y2="184" class="ln" style="stroke-width:2"/>
+      <path d="M637 179 L647 189 M647 179 L637 189" class="ln"/>
+      <text class="s" x="642" y="155" text-anchor="middle">P5 COUPLER</text>
+      <text class="s" x="642" y="218" text-anchor="middle">CLOSED</text>
+
+      <line x1="755" y1="148" x2="755" y2="184" class="ln"/>
+      <path d="M752 156 L758 162 M758 156 L752 162 M755 176 L750 162" class="ln"/>
+      <text class="s" x="755" y="218" text-anchor="middle">P6 PV</text>
+
+      <line x1="855" y1="184" x2="855" y2="226" class="ln"/>
+      <path d="M852 194 L858 200 M858 194 L852 200 M855 214 L850 200" class="ln"/>
+      <text class="s" x="855" y="155" text-anchor="middle">P7 RING 2</text>
+
+      <line x1="990" y1="148" x2="990" y2="184" class="ln"/>
+      <path d="M987 156 L993 162 M993 156 L987 162 M990 176 L985 162" class="ln"/>
+      <text class="s" x="990" y="218" text-anchor="middle">P8 BESS</text>
+
+      <line x1="1215" y1="148" x2="1215" y2="184" class="ln"/>
+      <path d="M1212 156 L1218 162 M1218 156 L1212 162 M1215 176 L1210 162" class="ln"/>
+      <text class="s" x="1215" y="218" text-anchor="middle">P9 WIND</text>
+
+      <line x1="1310" y1="184" x2="1310" y2="206" class="ln"/>
+      <rect x="1300" y="206" width="20" height="13" class="box"/>
+      <text class="s" x="1310" y="216" text-anchor="middle">M</text>
+      <text class="s" x="1310" y="155" text-anchor="middle">P10 METER</text>
+
+      <!-- Compact 11 kV ring strip with RMU-1..RMU-5 -->
+      <path d="M220 226 V244 H120 V256 H740" class="ln"/>
+      <line x1="740" y1="256" x2="860" y2="256" class="dash"/>
+      <rect x="783" y="247" width="34" height="16" class="box"/>
+      <text class="b" x="800" y="258" text-anchor="middle" style="font-size:9px">N/O</text>
+      <path d="M860 256 H1280 V244 H855 V226" class="ln"/>
+
+      <rect x="138" y="250" width="96" height="26" class="box"/><text class="b" x="186" y="266" text-anchor="middle" style="font-size:9px">RMU-1 · RRTT</text>
+      <rect x="378" y="250" width="96" height="26" class="box"/><text class="b" x="426" y="266" text-anchor="middle" style="font-size:9px">RMU-2 · RRTT</text>
+      <rect x="618" y="250" width="96" height="26" class="box"/><text class="b" x="666" y="266" text-anchor="middle" style="font-size:9px">RMU-3 · RRTT</text>
+      <rect x="888" y="250" width="96" height="26" class="box"/><text class="b" x="936" y="266" text-anchor="middle" style="font-size:9px">RMU-4 · RRTT</text>
+      <rect x="1148" y="250" width="96" height="26" class="box"/><text class="b" x="1196" y="266" text-anchor="middle" style="font-size:9px">RMU-5 · RRTT</text>
+    </svg>
+  </div>
+</div>
+<p class="w">
+  <span class="cn">1</span>PDF print output stays strictly black-and-white: monochrome IEC source symbols, dashed sync-panel frame and solid busbars.
+  <span class="cn">2</span>Cubicle dividers, coupler state and bus fault levels read cleanly without screen colours.
+</p>
+
+<script>document.head.appendChild(document.createElement("style")).textContent="@page{size:1464px "+(Math.ceil(document.documentElement.scrollHeight)+4)+"px;margin:0}"</script></body>
+</html>
