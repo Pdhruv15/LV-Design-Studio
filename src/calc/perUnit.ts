@@ -1,5 +1,6 @@
 import { busductZ } from './busduct';
-import { C_MAX, C_MV, peakFactor, generatorKg, inverterShares, localSources, standbyXdPct, MOTOR_LOCKED_ROTOR_MULTIPLE, cableImpedance, cableSizeText, DEFAULT_GRID_XR, DEFAULT_TRANSFORMER_XR, faultWithUnits, gridFaultMva, gridImpedance, gridSourceOf, impedanceToBoard, runsOf, supplySourceLevel, transformerZ, type Impedance } from './electrical';
+import { C_MAX, C_MV, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XR, peakFactor, generatorKg, inverterShares, inverterZ, localSources, mvBusSources, mvInverterMultiple, mvMachineImpedance, standbyXdPct, MOTOR_LOCKED_ROTOR_MULTIPLE, cableImpedance, cableSizeText, DEFAULT_GRID_XR, DEFAULT_TRANSFORMER_XR, faultWithUnits, gridFaultMva, gridImpedance, gridSourceOf, impedanceToBoard, runsOf, supplySourceLevel, transformerZ, type Impedance } from './electrical';
+import { mvRatedKva, mvSourceIsMachine } from './mvSources';
 import { boardVoltageV } from './boardVoltage';
 import { transformerPrimaryKv } from './transformerVoltage';
 import { feederFamily } from './cableFamily';
@@ -47,10 +48,32 @@ export function puElements(project: Project, boardIds?: Set<string>): PuElement[
   for (const b of project.boards) {
     if (b.upstreamId || !inScope(b.id)) continue;
     if (b.sourceKva && b.sourceImpedancePct) {
-      const g = gridSourceOf(project, b), zq = gridImpedance(g, project.voltageV);
-      if (g && zq && !grids.has(g.id)) {
+      const g = gridSourceOf(project, b), zq = g && !g.off ? gridImpedance(g, project.voltageV) : undefined;
+      if (g && !grids.has(g.id)) {
         grids.add(g.id);
-        out.push({ element: `Source ${g.name || g.id}`, data: `${n(g.kv)} kV, ${n(gridFaultMva(g)!)} MVA, X/R ${n(g.xr && g.xr > 0 ? g.xr : DEFAULT_GRID_XR)}`, baseKv: n(g.kv), pu: toPu(zq, base), how: `c (${C_MV}) × base MVA ÷ fault MVA` });
+        if (zq) {
+          out.push({ element: `Source ${g.name || g.id}`, data: `${n(g.kv)} kV, ${n(gridFaultMva(g)!)} MVA, X/R ${n(g.xr && g.xr > 0 ? g.xr : DEFAULT_GRID_XR)}`, baseKv: n(g.kv), pu: toPu(zq, base), how: `c (${C_MV}) × base MVA ÷ fault MVA` });
+        }
+        if (zq || g.off) {
+          for (const s of mvBusSources(project, g)) {
+            const kva = mvRatedKva(s);
+            const step = s.stepUp && s.stepUp.kva > 0 && s.stepUp.zPct > 0 && s.stepUp.lvKv > 0 ? s.stepUp : undefined;
+            const srcKv = step ? step.lvKv : g.kv;
+            if (mvSourceIsMachine(s)) {
+              const xd = s.xdPct && s.xdPct > 0 ? s.xdPct : GENERATOR_XD_SUBTRANSIENT_PCT;
+              const xr = s.xr && s.xr > 0 ? s.xr : GENERATOR_XR;
+              const ra = s.raPct && s.raPct > 0 ? s.raPct : undefined;
+              const zGen = mvMachineImpedance({ ...s, stepUp: undefined }, srcKv, project.voltageV, 'max');
+              out.push({ element: s.name || s.id, data: `${n(kva)} kVA, X″d ${n(xd)} %, KG ${n(generatorKg(xd, srcKv * 1000))}, ${ra ? `ra ${n(ra)} %` : `X/R ${n(xr)}`}`, baseKv: n(srcKv), pu: toPu(zGen, base), how: 'X″d × base MVA ÷ rated MVA' });
+              if (step) {
+                out.push({ element: `Step-up ${s.name || s.id}`, data: `${n(step.kva)} kVA, ${n(step.zPct)} %, X/R ${n(step.xr && step.xr > 0 ? step.xr : DEFAULT_TRANSFORMER_XR)}`, baseKv: `${n(g.kv)} / ${n(step.lvKv)}`, pu: toPu(transformerZ(step.kva, step.zPct, project.voltageV, step.xr && step.xr > 0 ? step.xr : undefined, undefined, 'max'), base), how: 'Z % × base MVA ÷ rated MVA' });
+              }
+            } else {
+              const k = mvInverterMultiple(s), c = srcKv > 1 ? C_MV : C_MAX;
+              out.push({ element: s.name || s.id, data: `${n(kva)} kVA, current source ${n(k)} × rated`, baseKv: n(srcKv), pu: toPu(inverterZ(kva, project.voltageV, k, c), base), how: 'current source (k × rated)' });
+            }
+          }
+        }
       }
       out.push({
         element: `Transformer at ${b.id}`, data: `${n(b.sourceKva)} kVA, ${n(b.sourceImpedancePct)} %, ${b.sourcePkKw ? `Pk ${n(b.sourcePkKw)} kW` : `X/R ${n(b.sourceXr ?? DEFAULT_TRANSFORMER_XR)}`}`, baseKv: `${n(transformerPrimaryKv(project, b))} / ${lvKv}`,

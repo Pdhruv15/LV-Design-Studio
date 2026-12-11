@@ -1,4 +1,4 @@
-import { C_MAX, C_MIN, cableImpedance, generatorMinSource, gridImpedanceMin, inlineTxImpedance, mainSourceImpedance, referredZ, runsOf, supplyImpedance, supplySourceLevel, type Impedance } from './electrical';
+import { C_MAX, C_MIN, OPEN_SUPPLY_Z, cableImpedance, generatorMinSource, inlineTxImpedance, mainSourceImpedance, mvInverterShares, referredZ, runsOf, supplyImpedance, supplySourceLevel, type Impedance } from './electrical';
 import { busductZ } from './busduct';
 import { boardVoltageV } from './boardVoltage';
 import { buswayTapOf } from './busway';
@@ -45,7 +45,10 @@ export function supplyMinZ(project: Project, board: Board): Impedance {
 function pathOf(project: Project, board: Board, seen: Set<string>): { z: Impedance; missing?: string } {
   if (!board.upstreamId) {
     if (board.supplyOff) return { z: { r: 0, x: 0 }, missing: `the supply of ${board.id} is not running` }; // an island: the inverters give k · I_rated (faultPoints.ts)
-    if (board.sourceKva && board.sourceImpedancePct) return { z: mainSourceImpedance(project, board, gridImpedanceMin, 'min') };
+    if (board.sourceKva && board.sourceImpedancePct) {
+      const z = mainSourceImpedance(project, board, undefined, 'min');
+      return z.r >= OPEN_SUPPLY_Z.r / 2 ? { z: { r: 0, x: 0 }, missing: `the MV supply of ${board.id} is not running` } : { z };
+    }
     const level = supplySourceLevel(project, board);
     if (level.basis === 'assumed') return { z: { r: 0, x: 0 }, missing: `no source data at ${board.id}` };
     const zs = supplyMinZ(project, board);
@@ -71,6 +74,12 @@ export const minFaultKa = (z: Impedance, voltageV: number): number => {
 
 /** Minimum three-phase fault current (kA) at a board's busbar; undefined when there is no result (see minImpedanceToBoard). */
 export function minFaultAtBoardKa(project: Project, boardId: string): number | undefined {
-  const p = minImpedanceToBoard(project, boardId);
-  return p.missing ? undefined : minFaultKa(p.z, boardVoltageV(project, boardId));
+  const p = minImpedanceToBoard(project, boardId), board = boardOf(project, boardId);
+  if (p.missing) {
+    if (!board || !p.missing.startsWith('the MV supply of ')) return undefined;
+    const inv = mvInverterShares(project, board, { r: 0, x: 0 }, 'min').reduce((s, x) => s + x.ka, 0);
+    return inv > 0 ? inv : undefined;
+  }
+  const inv = board ? mvInverterShares(project, board, p.z, 'min').reduce((s, x) => s + x.ka, 0) : 0;
+  return minFaultKa(p.z, boardVoltageV(project, boardId)) + inv;
 }

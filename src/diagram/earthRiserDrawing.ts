@@ -1,7 +1,8 @@
 import type { Project } from '../types';
 import { plainNotes } from './legendLayout';
 import type { DrawnFurniture } from './dbRiserDrawing';
-import { earthRiserLayout, floorGroups, floorIndex, riserPages, type EarthRiserBoard, type EarthRiserFloor, type EarthRiserLayout, type RiserRow } from '../model/earthRiser';
+import { earthRiserLayout, floorGroups, floorIndex, formatPanelConductors, riserLaneVerticalM, riserPages, type EarthRiserBoard, type EarthRiserFloor, type EarthRiserLayout, type RiserRow } from '../model/earthRiser';
+import { fmtUpTo } from '../util/format';
 import { earthSheetNo } from '../model/boardEarth';
 import { earthingLayout } from '../model/earthingPlan';
 import { pitTags } from './earthingDrawing';
@@ -119,7 +120,7 @@ export function earthRiserDrawing(project: Project, buildingId: string, opts: Ea
   const lanes = L.risers.length ? L.risers : [{ id: '', name: L.riserName, lo: 0, hi: L.floors.length - 1, lvFloor: L.lvFloor ?? '' }];
   const LANE = 340, CX0 = lanes.length === 1 ? 660 : 480;
   const cxOf = (i: number) => CX0 + i * LANE;
-  const X0 = 40, X1 = Math.max(1010, cxOf(lanes.length - 1) + 260), W = X1 + 550, FH = 62, TOP = 120;
+  const X0 = 40, X1 = Math.max(1010, cxOf(lanes.length - 1) + 260), W = X1 + 640, FH = 62, TOP = 120;
   const slots = pages.length > 1 ? Math.max(page.length, ...pages.map((p) => p.length)) : page.length;
   const lineY = (k: number) => TOP + (slots - k) * FH; // slab line of row k (0 = bottom of the sheet)
   const barTop = (k: number) => lineY(k) - 46;
@@ -235,11 +236,18 @@ export function earthRiserDrawing(project: Project, buildingId: string, opts: Ea
       ry += ly + 28;
     }
     const pits = L.mains.map((m) => `${m.meb} → ${m.pits.map(tagOf).join(', ') || 'NO PIT'}`).join('; ');
+    const laneVerts = lanes.map((x) => ({ name: x.name, verticalM: riserLaneVerticalM(L, x) })).filter((v) => v.verticalM > 0);
+    const totalVerticalM = Math.round(laneVerts.reduce((s, v) => s + v.verticalM, 0) * 100) / 100;
+    const verticalNote = laneVerts.length > 1
+      ? ` VERTICAL LENGTH FROM LEVEL HEIGHTS: ${laneVerts.map((v) => `${v.name.toUpperCase()} ${fmtUpTo(v.verticalM, 2)} m`).join(', ')} (TOTAL ${fmtUpTo(totalVerticalM, 2)} m).`
+      : totalVerticalM > 0
+        ? ` VERTICAL LENGTH FROM LEVEL HEIGHTS: ${fmtUpTo(totalVerticalM, 2)} m.`
+        : '';
     const notes = [
       lanes.length > 1
         ? `1. A FLOOR EARTH BAR WITH TWO TEST LINKS ON EVERY LEVEL EACH RISER SERVES: ${lanes.map((x) => `${x.name.toUpperCase()} ${shortOf(L, x.lo)} TO ${shortOf(L, x.hi)}`).join(', ')}.`
         : `1. A FLOOR EARTH BAR WITH TWO TEST LINKS ON EVERY LEVEL OF RISER ${lanes[0].name.toUpperCase()}.`,
-      `2. RISER EARTH CABLE ${L.tape.toUpperCase()}, CONTINUOUS BAR TO BAR: IN THROUGH ONE TEST LINK, OUT THROUGH THE OTHER, SO EACH BAR CAN BE ISOLATED FOR TESTING.`,
+      `2. RISER EARTH CABLE ${L.tape.toUpperCase()}, CONTINUOUS BAR TO BAR: IN THROUGH ONE TEST LINK, OUT THROUGH THE OTHER, SO EACH BAR CAN BE ISOLATED FOR TESTING.${verticalNote}`,
       `3. LV ROOM EARTH BAR TO ${lanes.length > 1 ? 'EACH RISER' : 'THE RISER'}: ${L.lvRoomCable.toUpperCase()}.`,
       `4. LV EARTH PITS: SEE EARTHING SCHEMATIC ${schematicNo.toUpperCase()}${pits ? ` (${pits})` : ''}.`,
       `5. SMDB / DB EARTH BARS TO THE FLOOR EARTH BAR: SEE THE FLOOR EARTHING SHEETS.`,
@@ -259,15 +267,18 @@ export function earthRiserDrawing(project: Project, buildingId: string, opts: Ea
       ry += 16 + notes.length * 14 + 24;
     }
     out.push(text(RX, ry, 'FLOOR EARTH BAR SCHEDULE', 'font-weight="bold"'));
-    const cols = [0.3, 0.3, 0.18, 0.22].map((f) => f * RW);
-    const rows = [['Level', 'Floor earth bar', 'Panels', 'Floor sheet']];
+    const cols = [0.21, 0.21, 0.14, 0.3, 0.14].map((f) => f * RW);
+    const rows = [['Level', 'Floor earth bar', 'Panels', 'Panel conductors', 'Floor sheet']];
     for (const r of [...page].reverse()) {
       const fno = r.floors.map((f) => opts.floorNo?.(f.floor.key)).find(Boolean);
       r.bars.forEach((bar, n) => {
         const panels = r.floors.reduce((s, f) => s + f.boards.filter((b) => riserOfBoard(f, b) === bar.riser).length, 0);
-        rows.push([n ? '' : r.typical ? r.label.replace(/^TYPICAL /, '') : r.label, bar.tag, r.typical ? `${panels} (${r.floors.length} levels)` : String(panels), panels ? fno ?? '—' : '—']);
+        const landingOnBar = r.floors[0].boards.filter((b) => !b.toBoard && b.riser === bar.riser);
+        const cond = formatPanelConductors(landingOnBar);
+        const conductors = r.typical && cond !== '—' ? `${cond} / level` : cond;
+        rows.push([n ? '' : r.typical ? r.label.replace(/^TYPICAL /, '') : r.label, bar.tag, r.typical ? `${panels} (${r.floors.length} levels)` : String(panels), conductors, panels ? fno ?? '—' : '—']);
       });
-      if (!r.bars.length) rows.push([r.typical ? r.label.replace(/^TYPICAL /, '') : r.label, '— no riser', '—', '—']);
+      if (!r.bars.length) rows.push([r.typical ? r.label.replace(/^TYPICAL /, '') : r.label, '— no riser', '—', '—', '—']);
     }
     ry = table(out, RX, ry + 8, cols, rows) + 10;
   }

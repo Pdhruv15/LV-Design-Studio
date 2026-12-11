@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../data/sampleProject';
 import type { Board, Feeder, Project } from '../types';
-import { DEFAULT_RISER_TAPE, earthRiserLayout, floorGroups, newRiserId, nextRiserName, riserPages, riserRows, risersOf, setRisers } from './earthRiser';
+import { DEFAULT_RISER_TAPE, earthRiserLayout, earthRiserQuantities, floorGroups, formatPanelConductors, newRiserId, nextRiserName, riserPages, riserRows, risersOf, setRisers } from './earthRiser';
+import { addG10RiserMockup } from './riserMockup';
 import { earthFloorDrawing, earthRiserDrawing, earthSheetRefs } from '../diagram/earthRiserDrawing';
 import { earthingDrawing, pitTags } from '../diagram/earthingDrawing';
 import { addEarthRiserSheet, drawable, earthSheetFor, earthSheetGaps, renumber, setOf, sheetChecks, sheetType } from './drawingSet';
@@ -241,6 +242,75 @@ describe('earthing riser', () => {
       expect(risersOf(setRisers(q, buildingId, []), buildingId)).toEqual([{ id: '', buildingId, name: 'EL-A' }]);
       expect(newRiserId(q)).toBe('er-3');
       expect(nextRiserName(['EL-A', 'EL-B'])).toBe('EL-C');
+    });
+  });
+
+  describe('earth riser sheet schedule, vertical length and quantities (C3, C4)', () => {
+    it('computes G+10 quantities: 11 bars, 36.9 m vertical, 42.4 m cable at 0.5 m and 45.7 m at 0.8 m', () => {
+      const m = addG10RiserMockup(sampleProject, 'MDB-1');
+      const L = earthRiserLayout(m.project, m.buildingId);
+      const q = earthRiserQuantities(m.project, L);
+      expect(q).toEqual({
+        bars: 11,
+        riserBars: 11,
+        verticalM: 36.9,
+        allowanceM: 0.5,
+        riserCableM: 42.4,
+        lvRoomRuns: 1,
+        panelConductors: [{ mm2: 70, count: 1 }, { mm2: 35, count: 10 }]
+      });
+      const q08 = earthRiserQuantities({ ...m.project, earthRiserAllowanceM: 0.8 }, L);
+      expect(q08.allowanceM).toBe(0.8);
+      expect(q08.riserCableM).toBe(45.7);
+    });
+
+    it('prints Panel conductors column and 36.9 m vertical length in notes on the G+10 earth riser sheet', () => {
+      const m = addG10RiserMockup(sampleProject, 'MDB-1');
+      const drawn = earthRiserDrawing(m.project, m.buildingId, { mono: true });
+      expect(drawn.svg).toContain('>Panel conductors<');
+      expect(drawn.svg).toContain('>1 × 70 mm²<');
+      expect(drawn.svg).toContain('>1 × 35 mm²<');
+      const plainSvg = drawn.svg.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+      expect(plainSvg).toContain('VERTICAL LENGTH FROM LEVEL HEIGHTS: 36.9 m.');
+      expect(drawn.svg).not.toMatch(/#1a7f37|#5b6b82|#c0392b/i);
+      const col = earthRiserDrawing(m.project, m.buildingId, { mono: true, furniture: 'column' });
+      expect(col.notes!.some((n) => n.includes('VERTICAL LENGTH FROM LEVEL HEIGHTS: 36.9 m.'))).toBe(true);
+    });
+
+    it('groups multiple panel conductors landing on the same floor bar (descending by size) and ignores same-floor child panels', () => {
+      const m = addG10RiserMockup(sampleProject, 'MDB-1');
+      const gfBoard = m.project.boards.find((b) => b.id === m.panelIds[0])!;
+      const p: Project = {
+        ...m.project,
+        boards: [
+          ...m.project.boards,
+          { id: 'SMDB-G-2', name: 'GF SMDB 2', kind: 'SMDB', upstreamId: 'MDB-1', ratedCurrentA: 250, level: gfBoard.level },
+          { id: 'SMDB-G-3', name: 'GF SMDB 3', kind: 'SMDB', upstreamId: 'MDB-1', ratedCurrentA: 250, level: gfBoard.level },
+          { id: 'DB-G-CHILD', name: 'GF Child DB', kind: 'DB', upstreamId: gfBoard.id, ratedCurrentA: 63, level: gfBoard.level }
+        ],
+        feeders: [
+          ...m.project.feeders,
+          { id: 'F-G2', boardId: 'MDB-1', feedsBoardId: 'SMDB-G-2', name: 'To SMDB-G-2', loadKw: 0, demandFactor: 1, powerFactor: 0.9, lengthM: 8, cableCsaMm2: 70, cores: 4, breakerRatingA: 100, breakerIcuKa: 36, breakerType: 'MCCB' },
+          { id: 'F-G3', boardId: 'MDB-1', feedsBoardId: 'SMDB-G-3', name: 'To SMDB-G-3', loadKw: 0, demandFactor: 1, powerFactor: 0.9, lengthM: 8, cableCsaMm2: 70, cores: 4, breakerRatingA: 100, breakerIcuKa: 36, breakerType: 'MCCB' },
+          { id: 'F-GCHILD', boardId: gfBoard.id, feedsBoardId: 'DB-G-CHILD', name: 'To DB-G-CHILD', loadKw: 0, demandFactor: 1, powerFactor: 0.9, lengthM: 10, cableCsaMm2: 16, cores: 4, breakerRatingA: 63, breakerIcuKa: 10, breakerType: 'C' }
+        ]
+      };
+      const L = earthRiserLayout(p, m.buildingId);
+      const gfLanding = L.floors[0].boards.filter((b) => !b.toBoard);
+      expect(formatPanelConductors(gfLanding)).toBe('1 × 70 mm², 2 × 35 mm²');
+      const svg = earthRiserDrawing(p, m.buildingId, { mono: true }).svg;
+      expect(svg).toContain('>1 × 70 mm², 2 × 35 mm²<');
+    });
+
+    it('prints per-riser and total vertical length when a building has multiple risers', () => {
+      const m = addG10RiserMockup(sampleProject, 'MDB-1');
+      const floors = earthRiserLayout(m.project, m.buildingId).floors;
+      const p = setRisers(m.project, m.buildingId, [
+        { id: 'er-1', buildingId: m.buildingId, name: 'EL-A' },
+        { id: 'er-2', buildingId: m.buildingId, name: 'EL-B', to: floors[3].floor.key }
+      ]);
+      const col = earthRiserDrawing(p, m.buildingId, { mono: true, furniture: 'column' });
+      expect(col.notes!.some((n) => n.includes('EL-A 36.9 m, EL-B 11.7 m (TOTAL 48.6 m)'))).toBe(true);
     });
   });
 });
