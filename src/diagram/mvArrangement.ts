@@ -1,10 +1,12 @@
 import { lvSupplied, type Board, type GridSource, type Project, type Rmu } from '../types';
 import { gridLabel, rmuRecord, rmuSource, rmuWays, txRatio } from '../calc/hvSupply';
+import { mvSourcesOf } from '../calc/mvSources';
 import { DM_TYPES } from '../calc/dmSubstation';
 import { txName, txTag } from '../model/transformers';
 import { recordedText } from '../model/existing';
 import { textWidth } from './panelLabels';
 import { supplyMode } from './supplyPoint';
+import { MV_SWB_DY, SWB_LEFT_OFFSET, mvBusFaults, mvSourcesForGrid, mvSwitchboardGeom, mvSwitchboardSheetKey, type MvSwitchboardGeom } from './mvSwitchboardLayout';
 
 /** The 11 kV side of the system SLD once a main board names its RMU or substation (proposal 2026-11-18, part 1):
  * one ring per grid source through its RMUs, each RMU drawn with its ring switches and tee-offs, and a dash-dot
@@ -188,9 +190,15 @@ export interface RunGeom {
   segs: [number, number][];
   /** Junctions on the ring line: taps, and an RT unit's ring switch where the ring runs on. */
   dots: number[];
+  /** MV switchboard between the grid source and the ring, when this grid source has MV sources. */
+  switchboard?: MvSwitchboardGeom;
 }
 export interface MvGeom {
   frameBottom: number;
+  /** Vertical shift of the ring and everything below it (MV_SWB_DY when any switchboard is drawn, else 0). */
+  swbDy: number;
+  /** MV switchboards drawn above the ring runs. */
+  switchboards: MvSwitchboardGeom[];
   runs: RunGeom[];
   rmus: RmuGeom[];
   taps: TapGeom[];
@@ -229,10 +237,29 @@ const itemName = (project: Project, it: RingItem) => (it.kind === 'rmu' ? it.nam
  * the main board whose lead moves it. Used to keep them apart (mvLeads). */
 interface Block { root: string; left: number; right: number; level: 0 | 1; frame?: number; /** Stands where the block before it leaves room (an RMU feeding nothing yet), so no lead moves it. */ fixed?: boolean }
 
+/** Vertical shift (MV_SWB_DY or 0) for the MV switchboard on this drawing. */
+export function mvSwitchboardDy(drawn: Project, whole: Project, plan: MvPlan, ring: boolean): number {
+  if (!mvSourcesOf(whole).length) return 0;
+  if (!ring) {
+    return drawn.boards.some((b) => onMvSide(b) && !!b.sourceKva) && mvSourcesForGrid(whole, whole.gridSources?.[0]).length > 0 ? MV_SWB_DY : 0;
+  }
+  const ids = new Set(drawn.boards.filter(onMvSide).map((b) => b.id));
+  const spareOnly = (it: RingItem) => it.kind === 'rmu' && it.tees.every((t) => !t);
+  const allDrawn = plan.rings.every((r) => r.items.every((it) => (it.kind === 'tap' ? ids.has(it.boardId) : it.tees.every((t) => !t || ids.has(t)))));
+  for (const r of plan.rings) {
+    if (!r.items.length || !mvSourcesForGrid(whole, r.source).length) continue;
+    const own = (it: RingItem) => (it.kind === 'tap' ? ids.has(it.boardId) : it.tees.some((t) => t && ids.has(t)));
+    const first = r.items[0];
+    const firstDrawn = own(first) || (spareOnly(first) && (allDrawn || (first.substation !== undefined && r.items.some((o) => o !== first && o.substation === first.substation && own(o)))));
+    if (firstDrawn) return MV_SWB_DY;
+  }
+  return 0;
+}
+
 /** Where everything on the 11 kV side goes, for the main boards drawn at `x` (board id → incomer x). */
 export function mvGeometry(project: Project, plan: MvPlan, x: Map<string, number>, opts: MvOptions): MvGeom & { blocks: Block[] } {
   const byId = new Map(project.boards.map((b) => [b.id, b]));
-  const runs: RunGeom[] = [], rmus: RmuGeom[] = [], taps: TapGeom[] = [], frames: FrameGeom[] = [], blocks: Block[] = [];
+  const runs: RunGeom[] = [], rmus: RmuGeom[] = [], taps: TapGeom[] = [], frames: FrameGeom[] = [], blocks: Block[] = [], switchboards: MvSwitchboardGeom[] = [];
   let right = -Infinity;
   /** Right end of everything placed on the rings before (a ring that starts with a spare RMU stands right of it). */
   let placed = -Infinity;
@@ -243,13 +270,18 @@ export function mvGeometry(project: Project, plan: MvPlan, x: Map<string, number
   const allDrawn = plan.rings.every((r) => r.items.every((it) => (it.kind === 'tap' ? x.has(it.boardId) : it.tees.every((t) => !t || x.has(t)))));
   const txLeft = (id: string) => x.get(id)! - (opts.earth ? 70 : 24);
   const txRight = (id: string) => x.get(id)! + txLabelReach(project, byId.get(id)!);
-  for (const ring of plan.rings) {
+  const ringStretches = plan.rings.map((ring) => {
     const own = (it: RingItem) => (it.kind === 'tap' ? x.has(it.boardId) : it.tees.some((t) => t && x.has(t)));
     // ... and where another item of its substation is drawn on this ring (a part showing that substation).
     const drawn = (it: RingItem) => own(it) || (spareOnly(it) && (allDrawn || (it.substation !== undefined && ring.items.some((o) => o !== it && o.substation === it.substation && own(o)))));
     // Stretches of consecutive drawn items: a gap (items drawn elsewhere) breaks the ring into stubs.
     const stretches: number[][] = [];
     ring.items.forEach((it, i) => { if (!drawn(it)) return; const last = stretches[stretches.length - 1]; if (last && last[last.length - 1] === i - 1) last.push(i); else stretches.push([i]); });
+    return { ring, stretches };
+  });
+  const swbDy = ringStretches.some(({ ring, stretches }) => stretches.some((st) => st[0] === 0) && mvSourcesForGrid(project, ring.source).length > 0) ? MV_SWB_DY : 0;
+  for (const { ring, stretches } of ringStretches) {
+    const hasRingSwb = mvSourcesForGrid(project, ring.source).length > 0;
     for (const st of stretches) {
       const mark = blocks.length;
       // Each item: its geometry, extent and the board whose lead moves it (an RMU feeding nothing yet has none: it
@@ -267,7 +299,7 @@ export function mvGeometry(project: Project, plan: MvPlan, x: Map<string, number
       /** Left edge for the RMU feeding nothing yet that comes after `items`: clear of what is before it by the usual gaps. */
       const spareLeft = (it: RmuItem, first: number) => {
         const k = items.length, prev = items[k - 1], pad = it.substation !== undefined ? FRAME_PAD : 0;
-        if (!prev) return Math.max(8, placed + GAP_OUT) + pad + (first === 0 ? 13 + Math.max(31, sourceLabelWidth(ring.source) - 3) : 4 + textWidth(`from ${itemName(project, ring.items[first - 1])}`, M) + 20);
+        if (!prev) return Math.max(8, placed + GAP_OUT) + pad + (first === 0 ? (hasRingSwb ? SWB_LEFT_OFFSET : 13 + Math.max(31, sourceLabelWidth(ring.source) - 3)) : 4 + textWidth(`from ${itemName(project, ring.items[first - 1])}`, M) + 20);
         if (it.substation !== undefined && prev.it.substation === it.substation) return reach(prev) + GAP_IN;
         let right = reach(prev);
         if (prev.it.substation !== undefined) {
@@ -322,11 +354,24 @@ export function mvGeometry(project: Project, plan: MvPlan, x: Map<string, number
         }
         k = e;
       }
-      // The head: the grid source with its labels, or a stub from the item before this stretch.
+      // The head: the grid source (or MV switchboard when the grid source has MV sources), or a stub from the item before this stretch.
       const L = outer[0].left, R = outer[outer.length - 1].right;
       const first = st[0], last = st[st.length - 1];
-      let head: RunGeom['head'], headLeft: number, start: number;
-      if (first === 0) {
+      let head: RunGeom['head'], headLeft: number, start: number, swb: MvSwitchboardGeom | undefined;
+      if (first === 0 && hasRingSwb) {
+        swb = mvSwitchboardGeom(project, ring.source, L - 24, RING_Y + swbDy, sourceLabels(ring.source), mvBusFaults(project, ring.source));
+        if (swb) {
+          switchboards.push(swb);
+          head = { kind: 'source', x: swb.ringFeedX };
+          headLeft = swb.x1;
+          start = swb.ringFeedX;
+        } else {
+          const sx = L - Math.max(31, sourceLabelWidth(ring.source) - 3);
+          head = { kind: 'source', x: sx };
+          headLeft = sx - 13;
+          start = sx + 11;
+        }
+      } else if (first === 0) {
         const sx = L - Math.max(31, sourceLabelWidth(ring.source) - 3);
         head = { kind: 'source', x: sx };
         headLeft = sx - 13;
@@ -344,22 +389,23 @@ export function mvGeometry(project: Project, plan: MvPlan, x: Map<string, number
       const tailText = atEnd ? 'ring continues' : `to ${itemName(project, ring.items[last + 1])}`;
       const end = stops ? R : R + Math.max(24, textWidth(tailText, M) + 10);
       const tail: RunGeom['tail'] = stops ? undefined : { kind: atEnd ? 'end' : 'to', x: end, text: tailText };
+      const runRight = Math.max(end + 4, swb ? swb.right + 4 : -Infinity);
       // The head and tail widen the first and last level-0 blocks of the stretch.
       const level0 = blocks.slice(mark).filter((b) => b.level === 0);
       level0[0].left = headLeft;
-      level0[level0.length - 1].right = end + 4;
+      level0[level0.length - 1].right = runRight;
       const segs: [number, number][] = [];
       let from = start;
       for (const p of items) { segs.push([from, p.inX]); from = p.outX; }
       if (tail) segs.push([from, end]);
       // Junctions: taps, and an RT unit's ring switch where the ring runs on past it.
       const dots = items.filter((p, k) => p.dot !== undefined && (p.it.kind === 'tap' || k < items.length - 1 || !!tail)).map((p) => p.dot!);
-      runs.push({ source: ring.source, head, tail, segs: segs.filter(([a, b]) => b - a > 0.5), dots });
-      right = Math.max(right, end + 4);
+      runs.push({ source: ring.source, head, tail, segs: segs.filter(([a, b]) => b - a > 0.5), dots, ...(swb ? { switchboard: swb } : {}) });
+      right = Math.max(right, runRight);
       placed = Math.max(placed, right, ...items.map(reach));
     }
   }
-  return { frameBottom: MV_DY + (opts.earth ? 156 : 138), runs, rmus, taps, frames, right, blocks };
+  return { frameBottom: MV_DY + swbDy + (opts.earth ? 156 : 138), swbDy, switchboards, runs, rmus, taps, frames, right, blocks };
 }
 
 /** Width of the grid source's labels (left-aligned 11 left of its symbol). */
@@ -466,7 +512,11 @@ export function mvLeads(project: Project, plan: MvPlan, roots: { id: string; x: 
  * sheetHash, version 4) follows it, so a change elsewhere in the project that the sheet shows flags it as changed.
  * Undefined when the ring arrangement is not drawn. */
 export function mvSheetKey(project: Project, drawn: Board[]): unknown {
-  if (!mvRingOn(project)) return undefined;
+  if (!mvRingOn(project)) {
+    const hvGrid = project.gridSources?.[0];
+    if (!mvSourcesForGrid(project, hvGrid).length || !drawn.some(onMvSide)) return undefined;
+    return ['swb', mvSwitchboardSheetKey(project, hvGrid)];
+  }
   const plan = mvPlan(project);
   const ids = new Set(drawn.filter(onMvSide).map((b) => b.id));
   const order = plan.order.filter((id) => ids.has(id));
@@ -474,12 +524,15 @@ export function mvSheetKey(project: Project, drawn: Board[]): unknown {
   const spares = spareRmus(project).length > 0 && project.boards.filter((b) => !b.upstreamId).every((b) => drawn.some((d) => d.id === b.id));
   if (!order.length && !spares) return undefined;
   const g = mvGeometry(project, plan, new Map(order.map((id, i) => [id, i * 1000])), { earth: false });
+  const swbKeys = g.runs.map((r) => (r.head.kind === 'source' ? mvSwitchboardSheetKey(project, r.source) : undefined));
+  const hasSwbKey = swbKeys.some((k) => k !== undefined);
   return [
     g.runs.map((r) => [r.source?.id ?? null, r.head.kind === 'from' ? r.head.text : 'source', r.tail?.text ?? null]),
     // The normally open switch only where one is entered: sheets issued before it keep their fingerprint.
     g.rmus.map((m) => [m.item.name, m.item.config ?? null, m.item.ringWays, m.item.tOff ?? null, m.item.fuseA ?? null, m.item.tees.map((t) => t ?? null), m.stubs.map((t) => t.text), ...(m.item.normallyOpen ? [m.item.normallyOpen] : [])]),
     g.frames.map((f) => [f.name, f.sub ?? null]),
     g.taps.map((t) => t.boardId),
-    order.map((id) => txTag(project, id) ?? null)
+    order.map((id) => txTag(project, id) ?? null),
+    ...(hasSwbKey ? [swbKeys] : [])
   ];
 }
