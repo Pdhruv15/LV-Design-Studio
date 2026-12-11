@@ -264,3 +264,5 @@ Open decisions before building B4:
 - **A. Totals and transformer sizing:** keep MDB-1 TCL, DF, MD, Ib, and TX-1 loading identical to today — diversity applied once, with any explicit riser diversity shown as a single line everywhere **(recommended)**.
 - **B. Initial state of the 11 tap-off sub-rows on MDB-1's on-screen MD form:** start **collapsed** (`▸ 11 tap-offs` toggle to expand inline) **(recommended)**, or start expanded by default?
 - **C. PDF / Excel MD form for MDB-1:** print **one outgoing line** for the busbar riser plus a footnote pointing to the Busbar Riser MD form **(recommended)**, or also print all 11 indented sub-rows on MDB-1's PDF?
+
+**Decisions (user, 2026-12-11): A, B, C go as recommended.** Build = step 5 PR (v2.473).
