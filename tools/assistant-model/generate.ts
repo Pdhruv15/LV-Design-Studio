@@ -11,6 +11,9 @@ import {
   type TemplateDef,
 } from './templates-test';
 import {
+  generateRound2ClassCandidates,
+  generateRound2OtherRefusalCandidates,
+  generateRound2TooManyCandidates,
   TRAIN_EXTRA_REFUSAL_TEMPLATES,
   TRAIN_EXTRA_TEMPLATES,
   TRAIN_HAND_REFUSALS,
@@ -58,18 +61,34 @@ const TEST_REFUSED_TARGET = 138;
 const TRAIN_PER_CLASS = 67;
 const MAX_JACCARD_OVERLAP = 0.8;
 
-// Fine-tuning dataset targets:
-// train.jsonl: 14 * (193 clear + 87 loose) + 585 refused = 4505 lines (60.0% clear, 27.0% loose, 13.0% refused)
+// Fine-tuning dataset targets (Round 2):
+// train.jsonl: 6960 non-refused (4801 clear + 2159 loose) + 1040 refused = 8000 lines
+//              (60.0% clear, 27.0% loose, 13.0% refused), weighted toward weak classes.
 // valid.jsonl: 14 * (13 clear + 6 loose) + 39 refused = 305 lines
-const FT_TRAIN_CLEAR_PER_CLASS = 193;
-const FT_TRAIN_LOOSE_PER_CLASS = 87;
+type NonRefusedClass = Exclude<ClassName, 'refused'>;
+const FT_TRAIN_TARGETS: Record<NonRefusedClass, { clear: number; loose: number }> = {
+  'setup.boards': { clear: 759, loose: 341 },
+  goto: { clear: 552, loose: 248 },
+  'setup.building': { clear: 483, loose: 217 },
+  'setup.projectDetails': { clear: 483, loose: 217 },
+  'question.list_panels': { clear: 448, loose: 202 },
+  'question.get_panel': { clear: 380, loose: 170 },
+  'setup.jobFolder': { clear: 276, loose: 124 },
+  'setup.rename.one': { clear: 276, loose: 124 },
+  'question.circuit_results': { clear: 207, loose: 93 },
+  'setup.rename.byLevel': { clear: 193, loose: 87 },
+  'setup.rename.number': { clear: 193, loose: 87 },
+  'question.list_changes': { clear: 193, loose: 87 },
+  'question.project_summary': { clear: 179, loose: 81 },
+  'question.run_checks': { clear: 179, loose: 81 },
+};
 const FT_VALID_CLEAR_PER_CLASS = 13;
 const FT_VALID_LOOSE_PER_CLASS = 6;
 const FT_TRAIN_REFUSED_BY_REASON: Record<RefusedReason, number> = {
-  'engineering-value': 147,
-  edit: 147,
-  'too-many': 145,
-  'not-supported': 146,
+  'engineering-value': 240,
+  edit: 240,
+  'too-many': 320,
+  'not-supported': 240,
 };
 const FT_VALID_REFUSED_BY_REASON: Record<RefusedReason, number> = {
   'engineering-value': 10,
@@ -197,6 +216,13 @@ function extractProtectedWords(expected: Reading): Set<string> {
   };
   for (const s of extractRequiredSubstrings(expected)) {
     addText(s);
+    // Also protect unhyphenated/unpadded forms of normalized board tags (e.g. SMDB-02 -> smdb, 2, smdb2)
+    const m = /^([a-z]+)-0*(\d+)([a-z]?)$/.exec(s);
+    if (m) {
+      words.add(m[1]);
+      words.add(m[2]);
+      words.add(`${m[1]}${m[2]}${m[3]}`);
+    }
   }
   return words;
 }
@@ -355,8 +381,18 @@ function loosePreservesExpected(
 ): boolean {
   if (!variant || variant === cleanText) return false;
   const vLower = variant.toLowerCase();
+  const cLower = cleanText.toLowerCase();
   for (const req of extractRequiredSubstrings(expected)) {
-    if (!vLower.includes(req)) return false;
+    if (cLower.includes(req)) {
+      if (!vLower.includes(req)) return false;
+    } else {
+      // Normalized board tags (e.g. "smdb 2" -> "SMDB-02" or "db03" -> "DB-03")
+      const m = /^([a-z]+)-0*(\d+)([a-z]?)$/.exec(req);
+      if (m) {
+        const re = new RegExp(`\\b${m[1]}[\\s-]*0*${m[2]}${m[3]}\\b`, 'i');
+        if (!re.test(vLower)) return false;
+      }
+    }
   }
   const cleanNums = cleanText.match(/\b\d+(?:\.\d+)?\b/g) ?? [];
   const varNums = variant.match(/\b\d+(?:\.\d+)?\b/g) ?? [];
@@ -777,19 +813,32 @@ export function generateAll(): GeneratedBundle {
   for (const cls of ALL_CLASSES) {
     if (cls === 'refused') continue;
 
+    const targetTrainClear = FT_TRAIN_TARGETS[cls].clear;
+    const targetTrainLoose = FT_TRAIN_TARGETS[cls].loose;
+
     const defs = allTrainTemplates.filter((t) => t.cls === cls);
-    const rawCandidates: string[] = [];
+    const tplCandidates: string[] = [];
     for (const def of defs) {
-      rawCandidates.push(...expandTemplate(def));
+      tplCandidates.push(...expandTemplate(def));
     }
-    shuffleInPlace(rawCandidates, ftRng);
+    shuffleInPlace(tplCandidates, ftRng);
+
+    const r2Candidates = generateRound2ClassCandidates(cls, ftRng);
+    shuffleInPlace(r2Candidates, ftRng);
+
+    // Prioritize high-variety Round 2 programmatic candidates when available,
+    // blending in a capped slice of static template expansions.
+    const rawCandidates =
+      r2Candidates.length > 0
+        ? shuffleInPlace([...r2Candidates, ...tplCandidates.slice(0, 250)], ftRng)
+        : tplCandidates;
 
     // Pre-parse unique valid clean sentences for this class
     const cleanPool: Array<{ text: string; expected: Reading }> = [];
     const poolNorms = new Set<string>();
     const needTotal =
-      FT_TRAIN_CLEAR_PER_CLASS +
-      FT_TRAIN_LOOSE_PER_CLASS +
+      targetTrainClear +
+      targetTrainLoose +
       FT_VALID_CLEAR_PER_CLASS +
       FT_VALID_LOOSE_PER_CLASS;
 
@@ -823,7 +872,7 @@ export function generateAll(): GeneratedBundle {
       }
     }
 
-    for (; cursor < cleanPool.length && trainClear < FT_TRAIN_CLEAR_PER_CLASS; cursor++) {
+    for (; cursor < cleanPool.length && trainClear < targetTrainClear; cursor++) {
       const item = cleanPool[cursor];
       if (
         tryAcceptFt(
@@ -837,9 +886,9 @@ export function generateAll(): GeneratedBundle {
 
     // Generate loose variants from remaining clean sentences (and wrap around if needed)
     const looseSources = [...cleanPool.slice(cursor), ...cleanPool.slice(0, cursor)];
-    for (let pass = 0; pass < 4 && (validLoose < FT_VALID_LOOSE_PER_CLASS || trainLoose < FT_TRAIN_LOOSE_PER_CLASS); pass++) {
+    for (let pass = 0; pass < 4 && (validLoose < FT_VALID_LOOSE_PER_CLASS || trainLoose < targetTrainLoose); pass++) {
       for (const item of looseSources) {
-        if (validLoose >= FT_VALID_LOOSE_PER_CLASS && trainLoose >= FT_TRAIN_LOOSE_PER_CLASS) break;
+        if (validLoose >= FT_VALID_LOOSE_PER_CLASS && trainLoose >= targetTrainLoose) break;
         const variant = makeLooseVariant(item.text, item.expected, cls, ftRng);
         if (!variant) continue;
         if (validLoose < FT_VALID_LOOSE_PER_CLASS) {
@@ -851,7 +900,7 @@ export function generateAll(): GeneratedBundle {
           ) {
             validLoose++;
           }
-        } else if (trainLoose < FT_TRAIN_LOOSE_PER_CLASS) {
+        } else if (trainLoose < targetTrainLoose) {
           if (
             tryAcceptFt(
               { text: variant, expected: item.expected, cls, source: 'loose' },
@@ -866,12 +915,12 @@ export function generateAll(): GeneratedBundle {
 
     if (
       validClear < FT_VALID_CLEAR_PER_CLASS ||
-      trainClear < FT_TRAIN_CLEAR_PER_CLASS ||
+      trainClear < targetTrainClear ||
       validLoose < FT_VALID_LOOSE_PER_CLASS ||
-      trainLoose < FT_TRAIN_LOOSE_PER_CLASS
+      trainLoose < targetTrainLoose
     ) {
       throw new Error(
-        `FT class ${cls} short: train=${trainClear}c/${trainLoose}l (need ${FT_TRAIN_CLEAR_PER_CLASS}/${FT_TRAIN_LOOSE_PER_CLASS}), valid=${validClear}c/${validLoose}l`,
+        `FT class ${cls} short: train=${trainClear}c/${trainLoose}l (need ${targetTrainClear}/${targetTrainLoose}), valid=${validClear}c/${validLoose}l`,
       );
     }
   }
@@ -912,7 +961,7 @@ export function generateAll(): GeneratedBundle {
     }
   }
 
-  // Rule-caught refusal templates
+  // Rule-caught refusal templates + Round 2 programmatic refusal candidates
   for (const def of allTrainTemplates.filter((t) => t.cls === 'refused')) {
     const expanded = expandTemplate(def);
     for (const text of expanded) {
@@ -924,6 +973,20 @@ export function generateAll(): GeneratedBundle {
           source: 'template',
         });
       }
+    }
+  }
+
+  for (const text of [
+    ...generateRound2TooManyCandidates(ftRng),
+    ...generateRound2OtherRefusalCandidates(ftRng),
+  ]) {
+    const reading = readCommand(text);
+    if (reading.type === 'refused') {
+      refusedByReason.get(reading.reason)!.push({
+        text,
+        expected: reading,
+        source: 'template',
+      });
     }
   }
 

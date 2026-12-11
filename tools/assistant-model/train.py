@@ -15,7 +15,7 @@ import os
 import sys
 import types
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 # Enforce strictly offline execution before importing model libraries.
 os.environ["HF_HUB_OFFLINE"] = "1"
@@ -31,7 +31,8 @@ ADAPTERS_ROOT = HERE / ".venv" / "adapters"
 
 MAX_PROMPT_TOKENS = 200
 DEFAULT_BATCH_SIZE = 4
-DEFAULT_ITERS = 3600
+DEFAULT_ITERS = 4800
+DEFAULT_SAVE_EVERY = 400
 DEFAULT_NUM_LAYERS = 12
 DEFAULT_LEARNING_RATE = 1e-4
 DEFAULT_SEED = 42
@@ -159,6 +160,13 @@ def main() -> int:
         help="Path to the local base model directory (default: tools/assistant-model/.venv/model).",
     )
     parser.add_argument(
+        "--resume",
+        type=Path,
+        default=None,
+        metavar="ADAPTER_FILE",
+        help="Path to an existing adapter .safetensors file to resume LoRA training from.",
+    )
+    parser.add_argument(
         "--prepare-only",
         action="store_true",
         help="Only write .venv/ft-data/{train,valid}.jsonl and exit without training.",
@@ -173,6 +181,14 @@ def main() -> int:
     if not model_dir.exists() or not model_dir.is_dir():
         print(f"Error: local model folder not found: {model_dir}", file=sys.stderr)
         return 1
+
+    resume_adapter: Optional[str] = None
+    if args.resume is not None:
+        resume_path = args.resume.resolve()
+        if not resume_path.exists() or not resume_path.is_file():
+            print(f"Error: resume adapter file not found: {resume_path}", file=sys.stderr)
+            return 1
+        resume_adapter = str(resume_path)
 
     train_n, valid_n, prompt_toks, max_toks, max_seq_len = prepare_data(model_dir)
     adapter_dir = ADAPTERS_ROOT / f"round{args.round}"
@@ -217,9 +233,9 @@ def main() -> int:
             },
             "steps_per_report": 50,
             "steps_per_eval": 200,
-            "resume_adapter_file": None,
+            "resume_adapter_file": resume_adapter,
             "adapter_path": str(adapter_dir),
-            "save_every": 400,
+            "save_every": DEFAULT_SAVE_EVERY,
             "test_batches": 0,
             "max_seq_length": max_seq_len,
             "grad_checkpoint": False,
@@ -231,10 +247,11 @@ def main() -> int:
         }
     )
 
+    resume_note = f", resume={resume_adapter}" if resume_adapter else ""
     print(
         f"Starting offline LoRA training: round={args.round}, iters={args.iters}, "
         f"batch_size={args.batch_size}, num_layers={args.num_layers}, "
-        f"adapters={adapter_dir}"
+        f"save_every={DEFAULT_SAVE_EVERY}, adapters={adapter_dir}{resume_note}"
     )
     mlx_lora.run(types.SimpleNamespace(**cfg))
     print(f"Saved adapters to {adapter_dir}")

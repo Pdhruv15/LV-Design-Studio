@@ -1848,3 +1848,984 @@ export const TRAIN_EXTRA_REFUSAL_TEMPLATES: readonly HandRefusalTemplateDef[] = 
     slots: { tag: FT_PANEL_TAGS.slice(0, 20) },
   },
 ];
+
+// ============================================================================
+// Round 2: high-variety pools and programmatic candidate generators
+// (used only for train.jsonl / valid.jsonl; never touches testset or train-seed)
+// ============================================================================
+
+function pick<T>(arr: readonly T[], rng: () => number): T {
+  return arr[Math.floor(rng() * arr.length)];
+}
+
+function shuffleCopy<T>(arr: readonly T[], rng: () => number): T[] {
+  const out = [...arr];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    const tmp = out[i];
+    out[i] = out[j];
+    out[j] = tmp;
+  }
+  return out;
+}
+
+const R2_NAME_ADJECTIVES = [
+  'Alder', 'Ashford', 'Bayside', 'Belmont', 'Brampton', 'Briar', 'Cairn', 'Camden',
+  'Chalk', 'Clifton', 'Corbel', 'Cromwell', 'Dorset', 'Dunmore', 'Elmwood', 'Fairfax',
+  'Fenwick', 'Garrick', 'Glendale', 'Halcyon', 'Harbour', 'Hawthorn', 'Heathrow',
+  'Holborn', 'Kennington', 'Kew', 'Langley', 'Larkspur', 'Lombard', 'Marlow',
+  'Mayfair', 'Moorgate', 'Newhaven', 'Norwich', 'Oakridge', 'Pembrook', 'Putney',
+  'Redhill', 'Richmond', 'Saffron', 'Salisbury', 'Savoy', 'Shoreditch', 'Somerset',
+  'Southwark', 'Stamford', 'Surrey', 'Thames', 'Trafalgar', 'Vauxhall', 'Waverley',
+  'Westminster', 'Whitby', 'Wimbledon', 'Al-Bahr', 'Al-Fajr', 'Al-Maha', 'Al-Noor',
+  'Al-Raha', 'Al-Safa', 'Al-Waha', 'Al-Zahi', 'Corniche', 'Dunes', 'Lagoon', 'Oasis',
+  'Mirage', 'Palm', 'Pearl', 'Sands', 'Creek', 'Marina', 'Cove', 'Crescent',
+];
+
+const R2_NAME_NOUNS = [
+  'Centre', 'Center', 'Gardens', 'House', 'Court', 'Square', 'Mews', 'Quay',
+  'Wharf', 'Walk', 'Gate', 'Place', 'Close', 'Green', 'Cross', 'Exchange',
+  'Works', 'Mill', 'Pavilion', 'Theatre', 'Theater', 'Chambers', 'Arcade',
+  'Terrace', 'Point', 'Quarter', 'Heights', 'Residences', 'Lofts', 'Suites',
+  'Promenade', 'Boulevard', 'Plaza', 'Commons', 'Park', 'Campus', 'Hub',
+  'Annex', 'Gallery', 'Hall', 'Clinic', 'Depot', 'Terminal', 'Tower', 'Podium',
+];
+
+const R2_NAME_QUALIFIERS = [
+  '', '', '', '', ' Phase 2', ' Phase 3', ' North', ' South', ' East', ' West',
+  ' Extension', ' Fit-Out', ' Redevelopment', ' Refurbishment', ' Stage 1',
+];
+
+function makeProjectName(rng: () => number): string {
+  return `${pick(R2_NAME_ADJECTIVES, rng)} ${pick(R2_NAME_NOUNS, rng)}${pick(R2_NAME_QUALIFIERS, rng)}`;
+}
+
+const R2_NUM_PREFIXES = [
+  'J', 'P', 'PRJ', 'JOB', 'REF', 'C', 'E', 'M', 'D', 'W', 'LV', 'MEP', 'EL', 'UK', 'AE', 'B',
+];
+
+function makeProjectNumber(rng: () => number): string {
+  const mode = Math.floor(rng() * 5);
+  const pre = pick(R2_NUM_PREFIXES, rng);
+  const n3 = 100 + Math.floor(rng() * 900);
+  const n4 = 1000 + Math.floor(rng() * 9000);
+  const yr = 2023 + Math.floor(rng() * 5);
+  const letter = String.fromCharCode(65 + Math.floor(rng() * 12));
+  if (mode === 0) return `${pre}-${n3}`;
+  if (mode === 1) return `${pre}-${yr}-${n3}`;
+  if (mode === 2) return `${yr}/${n3}`;
+  if (mode === 3) return `${pre}-${n4}${letter}`;
+  return `${pre}${yr % 100}-${n3}`;
+}
+
+function makePlotCode(rng: () => number): string {
+  const mode = Math.floor(rng() * 6);
+  const n2 = 10 + Math.floor(rng() * 89);
+  const n3 = 100 + Math.floor(rng() * 900);
+  const n4 = 1000 + Math.floor(rng() * 9000);
+  const letter = String.fromCharCode(65 + Math.floor(rng() * 14));
+  const letter2 = String.fromCharCode(65 + Math.floor(rng() * 14));
+  if (mode === 0) return `${n3}-${n3}`;
+  if (mode === 1) return `${n2}-${letter}${letter2}`;
+  if (mode === 2) return `${letter}-${n3}`;
+  if (mode === 3) return `Sector ${n2}-${letter}`;
+  if (mode === 4) return `${n3}/${n2}${letter}`;
+  return `${n3}-${n4}`;
+}
+
+const R2_FIRM_FIRST = [
+  'Albion', 'Apex', 'Arden', 'Aurelia', 'Balfour', 'Barclay', 'Barton', 'Bedford',
+  'Broadgate', 'Brunel', 'Caledonia', 'Carlisle', 'Cavendish', 'Chancery', 'Cheltenham',
+  'Clarendon', 'Cotswold', 'Cumberland', 'Dalton', 'Devonshire', 'Durham', 'Ealing',
+  'Exeter', 'Farringdon', 'Finsbury', 'Grosvenor', 'Guildford', 'Hampstead', 'Harrow',
+  'Hertford', 'Highgate', 'Islington', 'Kensington', 'Kingston', 'Lancaster', 'Leicester',
+  'Lincoln', 'Lombard', 'Malvern', 'Middlesex', 'Monmouth', 'Norfolk', 'Northgate',
+  'Oxford', 'Paddington', 'Pembroke', 'Portman', 'Radcliffe', 'Rutland', 'Sandringham',
+  'Sheffield', 'Stratford', 'Suffolk', 'Sunderland', 'Tavistock', 'Thornton', 'Truro',
+  'Warwick', 'Wellington', 'Winchester', 'Windsor', 'Yorkshire', 'Al-Futtaim', 'Al-Ghurair',
+  'Al-Habtoor', 'Al-Majid', 'Al-Naboodah', 'Al-Rostamani', 'Dar-Al-Handasah', 'Gulfstar',
+  'Crescentia', 'Orchard', 'Pennine', 'Severn', 'Trent', 'Tyne', 'Wessex',
+];
+
+const R2_OWNER_SECOND = [
+  'Properties', 'Developments', 'Holdings', 'Estates', 'Realty', 'Land', 'Investments',
+  'Group', 'Capital', 'Trust', 'Ventures', 'Asset Management', 'Urban Living', 'Partners',
+];
+
+const R2_CONSULTANT_SECOND = [
+  'Engineering', 'Consultants', 'Advisory', 'Associates', 'Design Partners', 'MEP',
+  'Technical Services', 'Building Services', 'Systems', 'Architects', 'Studio', 'Partners',
+];
+
+const R2_CONTRACTOR_SECOND = [
+  'Contracting', 'Construction', 'Builders', 'Civil Works', 'Electromechanical',
+  'Infrastructure', 'Projects', 'Build', 'Engineering Works', 'Group', 'Contractors',
+];
+
+const R2_LEGAL_SUFFIX = ['', '', '', ' Ltd', ' LLP', ' LLC', ' PLC', ' Co'];
+
+function makeFirm(second: readonly string[], rng: () => number): string {
+  return `${pick(R2_FIRM_FIRST, rng)} ${pick(second, rng)}${pick(R2_LEGAL_SUFFIX, rng)}`;
+}
+
+const R2_BLDG_PREFIXES = ['Building', 'Tower', 'Block', 'Villa', 'Wing', 'Podium'];
+const R2_BLDG_NAMES = [
+  'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'J', 'K', 'N1', 'N2', 'S1', 'S2', 'E1', 'W1',
+  '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '12', '14',
+  'North', 'South', 'East', 'West', 'Central', 'Harbour', 'Garden', 'Cedar', 'Opal',
+  'Amber', 'Quartz', 'Flint', 'Granite', 'Kestrel', 'Linden', 'Laurel', 'Cypress',
+  'Meridian', 'Zenith', 'Solstice', 'Horizon', 'Summit', 'Ridge', 'Beacon', 'Foundry',
+  'Albion', 'Camden', 'Clifton', 'Dorset', 'Mayfair', 'Richmond', 'Savoy', 'Thames',
+  'Al-Noor', 'Al-Waha', 'Oasis', 'Marina', 'Corniche', 'Jasmine', 'Palm', 'Pearl',
+  'Northgate', 'Southgate', 'Eastgate', 'Westgate', 'Riverside', 'Parkside', 'Bayside',
+];
+
+function makeBuildingName(rng: () => number): string {
+  const pre = pick(R2_BLDG_PREFIXES, rng);
+  const name = pick(R2_BLDG_NAMES, rng);
+  if (rng() < 0.25) {
+    const extra = pick(['North', 'South', 'East', 'West', '1', '2', '3', 'A', 'B'], rng);
+    if (extra !== name) return `${pre} ${name} ${extra}`;
+  }
+  return `${pre} ${name}`;
+}
+
+function makeBuildingLevels(rng: () => number): string {
+  const parts: string[] = [];
+
+  // Basements
+  const bMode = Math.floor(rng() * 8);
+  if (bMode === 0) parts.push(pick(['B1', 'basement', 'basement 1', 'first basement', '1st basement'], rng));
+  else if (bMode === 1) parts.push(pick(['B2, B1', 'B2 to B1', 'B2-B1', 'second basement, first basement', 'basement 2, basement 1'], rng));
+  else if (bMode === 2) parts.push(pick(['B3, B2, B1', 'B3 to B1', 'B3-B1', 'third basement, second basement, first basement', 'basement 3, basement 2, basement 1'], rng));
+  else if (bMode === 3) parts.push(pick(['B3, B2', 'B2', 'basement 2'], rng));
+
+  // Lower ground
+  if (rng() < 0.35) {
+    parts.push(pick(['LG', 'lower ground', 'lower ground floor'], rng));
+  }
+
+  // Ground
+  if (rng() < 0.9) {
+    parts.push(pick(['GF', 'G', 'ground', 'ground floor', 'level 0', 'L0'], rng));
+  }
+
+  // Mezzanine
+  if (rng() < 0.45) {
+    parts.push(pick(['M', 'mezz', 'mezzanine', 'mezzanine floor'], rng));
+  }
+
+  // Upper floors
+  const uMode = Math.floor(rng() * 7);
+  if (uMode === 0) {
+    const lo = 1 + Math.floor(rng() * 2);
+    const hi = lo + 2 + Math.floor(rng() * 8);
+    const kw = pick(['floors', 'levels', 'floor', 'level'], rng);
+    const conn = pick([' to ', '-', ' through '], rng);
+    parts.push(`${kw} ${lo}${conn}${hi}`);
+  } else if (uMode === 1) {
+    const hi = 2 + Math.floor(rng() * 9);
+    const style = Math.floor(rng() * 4);
+    if (style === 0) parts.push(`1F to ${hi}F`);
+    else if (style === 1) parts.push(`L1 to L${hi}`);
+    else if (style === 2) parts.push(`F1 to F${hi}`);
+    else parts.push(`1F-${hi}F`);
+  } else if (uMode === 2) {
+    parts.push(
+      pick(
+        [
+          'first to third floor',
+          'first to fourth floor',
+          'first to fifth floor',
+          '1st to 3rd floor',
+          '1st to 4th floor',
+          '1st to 6th floor',
+          '2nd to 5th floor',
+          'second to fifth floor',
+        ],
+        rng,
+      ),
+    );
+  } else if (uMode === 3) {
+    const spells = [
+      ['first floor', 'second floor', 'third floor'],
+      ['first', 'second', 'third', 'fourth'],
+      ['FF', 'SF', 'TF'],
+      ['FF', 'SF', 'TF', '4F'],
+      ['1st floor', '2nd floor', '3rd floor', '4th floor'],
+      ['1st', '2nd', '3rd', '4th', '5th'],
+      ['level 1', 'level 2', 'level 3', 'level 4'],
+      ['floor 1', 'floor 2', 'floor 3'],
+    ];
+    parts.push(...pick(spells, rng));
+  } else if (uMode === 4) {
+    const count = 2 + Math.floor(rng() * 5);
+    const prefix = pick(['L', 'F', ''], rng);
+    const suffix = prefix === '' ? 'F' : '';
+    for (let i = 1; i <= count; i++) parts.push(`${prefix}${i}${suffix}`);
+  } else if (uMode === 5) {
+    // Non-contiguous floors
+    const picks = pick(
+      [
+        ['1F', '2F', '4F', '6F'],
+        ['L1', 'L3', 'L5'],
+        ['1st floor', '3rd floor', '5th floor'],
+        ['level 1', 'level 2', 'level 5'],
+      ],
+      rng,
+    );
+    parts.push(...picks);
+  } else {
+    parts.push(pick(['1F', 'first floor', 'FF', 'level 1', 'L1'], rng));
+  }
+
+  // Roof & Upper roof
+  if (rng() < 0.75) {
+    parts.push(pick(['RF', 'roof', 'roof floor'], rng));
+  }
+  if (rng() < 0.35) {
+    parts.push(pick(['URF', 'upper roof', 'upper roof floor'], rng));
+  }
+
+  // Occasionally shuffle order to teach sorting by levelRank
+  const ordered = rng() < 0.15 ? shuffleCopy(parts, rng) : parts;
+  if (ordered.length === 1) return ordered[0];
+  const last = ordered[ordered.length - 1];
+  const head = ordered.slice(0, -1).join(', ');
+  const joiner = pick([', ', ' and ', ' & '], rng);
+  return `${head}${joiner}${last}`;
+}
+
+const R2_TAG_PREFIXES = ['DB', 'SMDB', 'MDB', 'EDB', 'MCC', 'EMDB', 'ESMDB', 'EMCC'] as const;
+const R2_TAG_LOCS = ['GF', 'FF', 'SF', 'RF', 'B1', 'B2', 'L1', 'L2', 'L3', 'L4', 'L5', 'M', 'LG'];
+
+/** Generate diverse panel tags including lowercase, spaced, unpadded, and hyphenated forms. */
+function makePanelTag(rng: () => number, allowPrefixes: readonly string[] = R2_TAG_PREFIXES): string {
+  const pre = pick(allowPrefixes, rng);
+  const mode = Math.floor(rng() * 7);
+  const n = 1 + Math.floor(rng() * 49);
+  const pad = n < 10 ? `0${n}` : `${n}`;
+  const rawN = rng() < 0.5 ? `${n}` : pad;
+
+  if (mode === 0) {
+    // Standard uppercase hyphenated: DB-03, SMDB-12
+    return `${pre}-${pad}`;
+  }
+  if (mode === 1) {
+    // Lowercase no-separator: smdb2, db03, mdb1
+    return `${pre.toLowerCase()}${rawN}`;
+  }
+  if (mode === 2) {
+    // Lowercase with space: db 03, smdb 2, mcc 4
+    return `${pre.toLowerCase()} ${rawN}`;
+  }
+  if (mode === 3) {
+    // Lowercase with hyphen: db-03, smdb-12
+    return `${pre.toLowerCase()}-${rawN}`;
+  }
+  if (mode === 4) {
+    // Uppercase with space or no-sep: DB 03, SMDB2
+    return rng() < 0.5 ? `${pre} ${rawN}` : `${pre}${rawN}`;
+  }
+  if (mode === 5) {
+    // Mixed case: Db 3, Smdb 02, Mdb1
+    const title = pre[0] + pre.slice(1).toLowerCase();
+    const sep = pick([' ', '', '-'], rng);
+    return `${title}${sep}${rawN}`;
+  }
+  // Hyphenated location tag: DB-GF1, smdb-l2-03, DB-L3-04, LV-MDB-01
+  const loc = pick(R2_TAG_LOCS, rng);
+  const locTag = rng() < 0.5 ? `${pre}-${loc}-${pad}` : `${pre}-${loc}${1 + Math.floor(rng() * 4)}`;
+  return rng() < 0.4 ? locTag.toLowerCase() : locTag;
+}
+
+const R2_LEVEL_SPELLINGS = [
+  'B3', 'basement 3', 'third basement', '3rd basement',
+  'B2', 'basement 2', 'second basement', '2nd basement',
+  'B1', 'basement', 'basement 1', 'first basement', '1st basement',
+  'LG', 'lower ground', 'lower ground floor',
+  'GF', 'G', 'ground', 'ground floor', 'level 0', 'L0',
+  'M', 'mezz', 'mezzanine', 'mezzanine floor',
+  '1F', 'FF', 'first', 'first floor', '1st', '1st floor', 'level 1', 'floor 1', 'L1', 'F1',
+  '2F', 'SF', 'second', 'second floor', '2nd', '2nd floor', 'level 2', 'floor 2', 'L2', 'F2',
+  '3F', 'TF', 'third', 'third floor', '3rd', '3rd floor', 'level 3', 'floor 3', 'L3', 'F3',
+  '4F', 'fourth', 'fourth floor', '4th', '4th floor', 'level 4', 'floor 4', 'L4', 'F4',
+  '5F', 'fifth', 'fifth floor', '5th', '5th floor', 'level 5', 'floor 5', 'L5', 'F5',
+  '6F', '6th floor', 'level 6', 'L6', 'F6',
+  '7F', '7th floor', 'level 7', 'L7',
+  '8F', '8th floor', 'level 8', 'L8',
+  '9F', 'level 9', 'L9',
+  '10F', 'level 10', 'L10',
+  'RF', 'roof', 'roof floor',
+  'URF', 'upper roof', 'upper roof floor',
+];
+
+const R2_BOARD_TERMS_BY_TYPE: Record<string, readonly string[]> = {
+  MDB: ['MDB', 'MDBs', 'main distribution board', 'main distribution boards', 'main board', 'main boards'],
+  SMDB: ['SMDB', 'SMDBs', 'sub-main', 'sub-mains', 'sub main', 'sub-main board', 'sub-main boards', 'sub main board', 'sub-main distribution board'],
+  EMDB: ['EMDB', 'EMDBs', 'emergency MDB', 'emergency MDBs', 'emergency main distribution board', 'emergency main board', 'emergency main boards'],
+  ESMDB: ['ESMDB', 'ESMDBs', 'emergency SMDB', 'emergency SMDBs', 'emergency sub-main', 'emergency sub-main board', 'emergency sub-main boards'],
+  DB: ['DB', 'DBs', 'distribution board', 'distribution boards', 'final board', 'final boards', 'final distribution board', 'final distribution boards', 'TPN DB', 'TPN DBs', 'SPN DB', 'SPN DBs'],
+  EDB: ['EDB', 'EDBs', 'emergency DB', 'emergency DBs', 'emergency distribution board', 'emergency distribution boards'],
+  MCC: ['MCC', 'MCCs', 'motor control centre', 'motor control centres', 'motor control center', 'motor control centers'],
+  EMCC: ['EMCC', 'EMCCs', 'emergency MCC', 'emergency MCCs', 'emergency motor control centre', 'emergency motor control centres', 'emergency motor control center'],
+};
+
+const R2_COUNT_WORDS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+
+function formatBoardCount(n: number, btype: string, rng: () => number): string {
+  const terms = R2_BOARD_TERMS_BY_TYPE[btype];
+  let cnt: string;
+  if (n === 1 && rng() < 0.25) {
+    cnt = rng() < 0.5 ? '1' : 'one';
+  } else if (n <= 10 && rng() < 0.25) {
+    cnt = R2_COUNT_WORDS[n - 1];
+  } else {
+    cnt = `${n}`;
+  }
+  const term = pick(terms, rng);
+  return `${cnt} ${term}`;
+}
+
+const R2_FLOOR_CLAUSES = [
+  'from GF to 4F', 'from GF to 5F', 'from GF to 6F', 'from ground to roof',
+  'from ground floor to 5th floor', 'from B1 to RF', 'from B2 to 4F',
+  'from L1 to L6', 'from L1 to L8', 'from 1F to 5F', 'from 1st to 4th floor',
+  'from LG to URF', 'on GF to 3F', 'on B1 to 4F', ', ground to roof',
+  ', GF to 5F', ', 1F to 6F', ', B2 to B1',
+  'on 1F, 2F and 3F', 'on GF, 1F and 2F', 'on L1, L2, L3 and L4',
+  'on B2, B1 and GF', 'on basement, ground and first floor',
+  'on GF, M, 1F and 2F', 'on L3, L4 and L5', 'on 2F, 3F, 4F and 5F',
+  ', GF, 1F, 2F and RF', ', L1, L2 and L3', ', ground, first and second floor',
+];
+
+const R2_VIEW_TERMS = [
+  'schedule', 'schedules', 'load schedule', 'load schedules',
+  'sld', 'single line', 'single-line', 'single line diagram', 'single-line diagram',
+  'cad', 'cad drawing', 'cad drawings', 'floor plan', 'floorplan', 'drawing', 'drawings', 'plan', 'plans',
+  'boq', 'bill of quantities',
+  'documents', 'document', 'reports', 'report', 'docs',
+  'settings', 'setting', 'project settings',
+];
+
+const R2_GOTO_TOPICS = [
+  ...FT_GOTO_TOPICS,
+  'basement lighting', 'rooftop chiller', 'domestic water pump', 'jockey pump',
+  'staircase pressurisation', 'basement ventilation', 'car park lighting',
+  'emergency lighting', 'kitchen extract', 'facade lighting', 'landscape lighting',
+  'ev charger', 'solar inverter', 'ats panel', 'capacitor panel', 'transfer switch',
+  'fire alarm', 'bms panel', 'data rack', 'pantry sockets', 'reception lighting',
+  'corridor lighting', 'pool pump', 'irrigation pump', 'sewage pump', 'sump pump',
+];
+
+export const R2_LOWER_AND_MIXED_FOLDER_TEMPLATES = [
+  'commercial tower', 'residential villa', 'retail mall', 'hospital wing',
+  'school block', 'warehouse unit', 'industrial plant', 'hotel podium',
+  'office fit-out', 'data centre', 'cold storage', 'metro station',
+  'community centre', 'mixed-use tower', 'substation room', 'parking deck',
+  'medical clinic', 'logistics hub', 'sports hall', 'library annex',
+  'fire station', 'shopping arcade', 'airport concourse', 'research lab',
+  'cinema multiplex', 'water treatment', 'district cooling', 'pumping station',
+  'car showroom', 'transit hub', 'training centre', 'aquatic centre',
+  'food court', 'bus garage', 'science park', 'concert hall',
+  'print works', 'packing plant', 'greenhouse complex', 'ferry terminal',
+  'mosque annex', 'clinic fitout', 'retail kiosk', 'staff quarters',
+  'guard house', 'plant room', 'boiler house', 'workshop bay',
+  'UK residential', 'GCC villa', 'MEP standard', 'LV commercial',
+  'HV substation', 'IT data centre', 'BS7671 office', 'IEC industrial',
+  'Phase-2 retail', 'B2B warehouse', 'standard villa', 'default commercial',
+  'high-rise residential', 'low-rise office', 'light industrial', 'heavy industrial',
+  ...FT_FOLDER_TEMPLATES,
+];
+
+const R2_RENAME_TARGETS = [
+  ...FT_RENAME_TARGETS,
+  'DB-GF-01', 'DB-GF-02', 'DB-FF-01', 'DB-L1-01', 'DB-L2-02', 'DB-L3-03',
+  'DB-B1-01', 'DB-RF-01', 'DB-HVAC-01', 'DB-LIGHT-01', 'DB-POWER-02',
+  'SMDB-GF-01', 'SMDB-L1-01', 'SMDB-NORTH-01', 'SMDB-SOUTH-02', 'SMDB-B1-01',
+  'MDB-MAIN-01', 'MDB-INTAKE-01', 'EDB-LIFE-01', 'EDB-EXIT-02', 'MCC-PUMP-01',
+  'MCC-CHILLER-02', 'EMCC-SMOKE-02', 'ESMDB-GF-01', 'EMDB-GEN-01',
+  // Lowercase / mixed targets (reader uppercases them in expected.command.to)
+  'db-pantry-01', 'db-server-02', 'db-kitchen-01', 'db-lighting-gf',
+  'smdb-west-01', 'smdb-east-02', 'smdb-podium-1', 'mdb-north-1',
+  'edb-stair-01', 'mcc-ahu-02', 'emcc-fan-01', 'db-rooftop-01',
+  'db-workshop-4', 'db-lobby-gf', 'db-carpark-b1', 'db-chiller-rf',
+];
+
+function generateProjectDetailsCandidates(rng: () => number, count: number): string[] {
+  const fields = ['name', 'number', 'plot', 'owner', 'consultant', 'contractor'] as const;
+  const out: string[] = [];
+
+  for (let i = 0; i < count; i++) {
+    // Choose subset size 1..6, weighted towards 2..5
+    const sizePool = [1, 2, 2, 3, 3, 3, 4, 4, 5, 6];
+    const k = pick(sizePool, rng);
+    const chosen = shuffleCopy(fields, rng).slice(0, k);
+    const sep = rng() < 0.7 ? ', ' : '; ';
+
+    const segs: string[] = [];
+    for (let idx = 0; idx < chosen.length; idx++) {
+      const f = chosen[idx];
+      if (f === 'name') {
+        const val = makeProjectName(rng);
+        const key =
+          idx === 0
+            ? pick(['project:', 'new project:', 'project name:', 'project', 'new project', 'name:'], rng)
+            : pick(['project name:', 'name:', 'project name'], rng);
+        segs.push(`${key} ${val}`);
+      } else if (f === 'number') {
+        const val = makeProjectNumber(rng);
+        const key = pick(['project no:', 'project no.', 'project number:', 'project number', 'project #', 'no:', 'number:'], rng);
+        segs.push(`${key} ${val}`);
+      } else if (f === 'plot') {
+        const val = makePlotCode(rng);
+        const key = pick(['plot:', 'plot', 'plot no:', 'plot number:', 'plot number', 'plot #'], rng);
+        segs.push(`${key} ${val}`);
+      } else if (f === 'owner') {
+        const val = makeFirm(R2_OWNER_SECOND, rng);
+        const key = pick(['owner:', 'client:', 'owner', 'client'], rng);
+        segs.push(`${key} ${val}`);
+      } else if (f === 'consultant') {
+        const val = makeFirm(R2_CONSULTANT_SECOND, rng);
+        const key = pick(['consultant:', 'consultant'], rng);
+        segs.push(`${key} ${val}`);
+      } else {
+        const val = makeFirm(R2_CONTRACTOR_SECOND, rng);
+        const key = pick(['contractor:', 'contractor'], rng);
+        segs.push(`${key} ${val}`);
+      }
+    }
+    out.push(segs.join(sep));
+  }
+  return out;
+}
+
+function generateBuildingCandidates(rng: () => number, count: number): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const bldg = makeBuildingName(rng);
+    const lvls = makeBuildingLevels(rng);
+    const isColonOk = /^(?:Building|Tower|Block)\b/i.test(bldg);
+    const mode = Math.floor(rng() * (isColonOk ? 11 : 10));
+    if (mode === 0) out.push(`add ${bldg} with ${lvls}`);
+    else if (mode === 1) out.push(`create ${bldg} with ${lvls}`);
+    else if (mode === 2) out.push(`new ${bldg} with ${lvls}`);
+    else if (mode === 3) out.push(`set up ${bldg} with ${lvls}`);
+    else if (mode === 4) out.push(`${bldg} has ${lvls}`);
+    else if (mode === 5) out.push(`create ${bldg} has ${lvls}`);
+    else if (mode === 6) out.push(`${bldg} levels: ${lvls}`);
+    else if (mode === 7) out.push(`${bldg} floors: ${lvls}`);
+    else if (mode === 8) out.push(`set up ${bldg} floors ${lvls}`);
+    else if (mode === 9) out.push(`new ${bldg} levels: ${lvls}`);
+    else out.push(`${bldg}: ${lvls}`);
+  }
+  return out;
+}
+
+function generateBoardsCandidates(rng: () => number, count: number): string[] {
+  const out: string[] = [];
+  const leads = ['', '', '', 'add ', 'create ', 'set up ', 'setup '];
+  const underWords = ['under', 'fed by', 'fed from', 'from'];
+  const allTypes = ['MDB', 'SMDB', 'EMDB', 'ESMDB', 'DB', 'EDB', 'MCC', 'EMCC'] as const;
+
+  for (let i = 0; i < count; i++) {
+    const lead = pick(leads, rng);
+    const mode = Math.floor(rng() * 14);
+
+    if (mode === 0) {
+      // 1-group total (including all 8 types and boundary counts up to 50)
+      const bt = pick(allTypes, rng);
+      const n = rng() < 0.12 ? 45 + Math.floor(rng() * 6) : 1 + Math.floor(rng() * 15);
+      const floorTail = rng() < 0.25 ? ` ${pick(R2_FLOOR_CLAUSES, rng)}` : '';
+      out.push(`${lead}${formatBoardCount(n, bt, rng)}${floorTail}`.replace(/\s+,/g, ','));
+    } else if (mode === 1) {
+      // 1-group under a specific tag (including lowercase/spaced tags) or type
+      const bt = pick(['DB', 'EDB', 'SMDB', 'ESMDB', 'MCC', 'EMCC'], rng);
+      const n = 1 + Math.floor(rng() * 12);
+      const uw = pick(underWords, rng);
+      const parent =
+        rng() < 0.7
+          ? makePanelTag(rng, ['SMDB', 'MDB', 'ESMDB', 'EMDB'])
+          : pick(['MDB', 'SMDB', 'EMDB', 'ESMDB'], rng);
+      const floorTail = rng() < 0.2 ? ` ${pick(R2_FLOOR_CLAUSES, rng)}` : '';
+      out.push(`${lead}${formatBoardCount(n, bt, rng)} ${uw} ${parent}${floorTail}`.replace(/\s+,/g, ','));
+    } else if (mode === 2) {
+      // 1-group per-parent ("each <parent> feeds/has/with <n> <child>" or "<n> <child> per <parent>")
+      const bt = pick(['DB', 'EDB', 'MCC', 'EMCC', 'SMDB'], rng);
+      const n = 1 + Math.floor(rng() * 8);
+      const parent =
+        rng() < 0.55
+          ? makePanelTag(rng, ['SMDB', 'MDB', 'ESMDB', 'EMDB'])
+          : pick(['SMDB', 'MDB', 'ESMDB', 'EMDB'], rng);
+      if (rng() < 0.5) {
+        const verb = pick(['feeds', 'has', 'with'], rng);
+        out.push(`${lead}each ${parent} ${verb} ${formatBoardCount(n, bt, rng)}`);
+      } else {
+        const floorTail = rng() < 0.2 ? ` ${pick(R2_FLOOR_CLAUSES, rng)}` : '';
+        out.push(`${lead}${formatBoardCount(n, bt, rng)} per ${parent}${floorTail}`.replace(/\s+,/g, ','));
+      }
+    } else if (mode === 3) {
+      // 1-group per-floor with floor range or list
+      const bt = pick(['DB', 'SMDB', 'EDB', 'ESMDB', 'MCC', 'EMCC'], rng);
+      const n = 1 + Math.floor(rng() * 5);
+      const perF = pick(['per floor', 'on each floor', 'each floor'], rng);
+      const underPart =
+        rng() < 0.35
+          ? ` ${pick(underWords, rng)} ${rng() < 0.6 ? makePanelTag(rng, ['SMDB', 'MDB', 'ESMDB']) : pick(['SMDB', 'MDB', 'ESMDB'], rng)}`
+          : '';
+      const floorTail = rng() < 0.75 ? ` ${pick(R2_FLOOR_CLAUSES, rng)}` : '';
+      out.push(`${lead}${formatBoardCount(n, bt, rng)}${underPart} ${perF}${floorTail}`.replace(/\s+,/g, ','));
+    } else if (mode === 4) {
+      // 2-group feeding chain (normal or emergency)
+      const emergency = rng() < 0.35;
+      const pType = emergency ? pick(['EMDB', 'ESMDB'], rng) : pick(['MDB', 'SMDB'], rng);
+      const cType =
+        pType === 'MDB'
+          ? pick(['SMDB', 'MCC', 'DB'], rng)
+          : pType === 'SMDB'
+            ? pick(['DB', 'MCC'], rng)
+            : pType === 'EMDB'
+              ? pick(['ESMDB', 'EMCC', 'EDB'], rng)
+              : pick(['EDB', 'EMCC'], rng);
+      const n1 = 1 + Math.floor(rng() * 3);
+      const n2 = 2 + Math.floor(rng() * 8);
+      const joiner = pick([' feeding ', ' feeds ', ' each feeding ', ' each with ', ' each has ', ', ', ' and '], rng);
+      const floorTail = rng() < 0.2 ? ` ${pick(R2_FLOOR_CLAUSES, rng)}` : '';
+      out.push(`${lead}${formatBoardCount(n1, pType, rng)}${joiner}${formatBoardCount(n2, cType, rng)}${floorTail}`.replace(/\s+,/g, ','));
+    } else if (mode === 5) {
+      // 2-group with explicit under tags or ", then"
+      const n1 = 1 + Math.floor(rng() * 6);
+      const n2 = 1 + Math.floor(rng() * 6);
+      const t1 = makePanelTag(rng, ['SMDB', 'MDB', 'ESMDB']);
+      const t2 = makePanelTag(rng, ['SMDB', 'MDB', 'ESMDB', 'EMDB']);
+      const b1 = pick(['DB', 'MCC', 'SMDB'], rng);
+      const b2 = pick(['DB', 'EDB', 'MCC', 'EMCC'], rng);
+      const joiner = pick([', ', ' and ', ', then ', ', and '], rng);
+      out.push(
+        `${lead}${formatBoardCount(n1, b1, rng)} ${pick(underWords, rng)} ${t1}${joiner}${formatBoardCount(n2, b2, rng)} ${pick(underWords, rng)} ${t2}`,
+      );
+    } else if (mode === 6) {
+      // 3-group hierarchy: MDB -> SMDB -> DB (or EMDB -> ESMDB -> EDB)
+      const emerg = rng() < 0.35;
+      const [t1, t2, t3] = emerg ? ['EMDB', 'ESMDB', 'EDB'] : ['MDB', 'SMDB', 'DB'];
+      const n1 = 1 + Math.floor(rng() * 2);
+      const n2 = 2 + Math.floor(rng() * 5);
+      const n3 = 2 + Math.floor(rng() * 6);
+      const j1 = pick([' feeding ', ' feeds ', ', ', ' and '], rng);
+      const j2 = pick([', each feeding ', ', each with ', ', each has ', ' feeding ', `, then `], rng);
+      const under3 = j2 === ', then ' ? ` under ${t2}` : '';
+      const floorTail = rng() < 0.2 ? ` ${pick(R2_FLOOR_CLAUSES, rng)}` : '';
+      out.push(
+        `${lead}${formatBoardCount(n1, t1, rng)}${j1}${formatBoardCount(n2, t2, rng)}${j2}${formatBoardCount(n3, t3, rng)}${under3}${floorTail}`.replace(/\s+,/g, ','),
+      );
+    } else if (mode === 7) {
+      // 3-group with MCC/EMCC branch: MDB -> SMDB + MCC (or EMDB -> ESMDB + EMCC)
+      const emerg = rng() < 0.3;
+      const [t1, t2, t3] = emerg ? ['EMDB', 'ESMDB', 'EMCC'] : ['MDB', 'SMDB', 'MCC'];
+      const n1 = 1 + Math.floor(rng() * 2);
+      const n2 = 2 + Math.floor(rng() * 5);
+      const n3 = 1 + Math.floor(rng() * 4);
+      const j1 = pick([' feeding ', ', ', ' and '], rng);
+      const j2 = pick([' and ', ', ', ', then '], rng);
+      const u3 = pick([` under ${t1}`, ` under ${t2}`, ` fed by ${t1}`], rng);
+      out.push(
+        `${lead}${formatBoardCount(n1, t1, rng)}${j1}${formatBoardCount(n2, t2, rng)}${j2}${formatBoardCount(n3, t3, rng)}${u3}`,
+      );
+    } else if (mode === 8) {
+      // 3-group under distinct tags: DBs under smdb-1, DBs under smdb-2, EDBs under esmdb-1
+      const n1 = 1 + Math.floor(rng() * 5);
+      const n2 = 1 + Math.floor(rng() * 5);
+      const n3 = 1 + Math.floor(rng() * 4);
+      const tag1 = makePanelTag(rng, ['SMDB']);
+      const tag2 = makePanelTag(rng, ['SMDB']);
+      const tag3 = makePanelTag(rng, ['ESMDB', 'MDB', 'EMDB']);
+      const b3 = pick(['EDB', 'MCC', 'EMCC', 'DB'], rng);
+      const j1 = pick([', ', ' and '], rng);
+      const j2 = pick([', ', ', and ', ', then '], rng);
+      out.push(
+        `${lead}${formatBoardCount(n1, 'DB', rng)} ${pick(underWords, rng)} ${tag1}${j1}${formatBoardCount(n2, 'DB', rng)} ${pick(underWords, rng)} ${tag2}${j2}${formatBoardCount(n3, b3, rng)} ${pick(underWords, rng)} ${tag3}`,
+      );
+    } else if (mode === 9) {
+      // 4-group full normal system: MDB -> SMDB -> DB + MCC
+      const n1 = 1 + Math.floor(rng() * 2);
+      const n2 = 2 + Math.floor(rng() * 4);
+      const n3 = 2 + Math.floor(rng() * 5);
+      const n4 = 1 + Math.floor(rng() * 3);
+      const j1 = pick([' feeding ', ', '], rng);
+      const j2 = pick([', each feeding ', ' feeding ', ', then '], rng);
+      const u3 = j2 === ', then ' ? ' under SMDB' : '';
+      const j3 = pick([', and ', ' and ', ', then ', ', '], rng);
+      const u4 = pick([' under MDB', ' under SMDB', ` under ${makePanelTag(rng, ['MDB', 'SMDB'])}`], rng);
+      out.push(
+        `${lead}${formatBoardCount(n1, 'MDB', rng)}${j1}${formatBoardCount(n2, 'SMDB', rng)}${j2}${formatBoardCount(n3, 'DB', rng)}${u3}${j3}${formatBoardCount(n4, 'MCC', rng)}${u4}`,
+      );
+    } else if (mode === 10) {
+      // 4-group normal + emergency dual hierarchy: MDB -> SMDB, EMDB -> ESMDB
+      const n1 = 1 + Math.floor(rng() * 2);
+      const n2 = 2 + Math.floor(rng() * 4);
+      const n3 = 1 + Math.floor(rng() * 2);
+      const n4 = 1 + Math.floor(rng() * 4);
+      const jMid = pick([', ', ' and ', ', then '], rng);
+      out.push(
+        `${lead}${formatBoardCount(n1, 'MDB', rng)} feeding ${formatBoardCount(n2, 'SMDB', rng)}${jMid}${formatBoardCount(n3, 'EMDB', rng)} feeding ${formatBoardCount(n4, 'ESMDB', rng)}`,
+      );
+    } else if (mode === 11) {
+      // 4-group emergency full system: EMDB -> ESMDB -> EDB + EMCC
+      const n1 = 1;
+      const n2 = 1 + Math.floor(rng() * 3);
+      const n3 = 2 + Math.floor(rng() * 4);
+      const n4 = 1 + Math.floor(rng() * 2);
+      const j2 = pick([', each feeding ', ' feeding '], rng);
+      const j3 = pick([', and ', ' and ', ', then '], rng);
+      out.push(
+        `${lead}${formatBoardCount(n1, 'EMDB', rng)} feeding ${formatBoardCount(n2, 'ESMDB', rng)}${j2}${formatBoardCount(n3, 'EDB', rng)}${j3}${formatBoardCount(n4, 'EMCC', rng)} under EMDB`,
+      );
+    } else if (mode === 12) {
+      // 4-group SMDB -> DB + ESMDB -> EDB (optionally per floor)
+      const n1 = 1 + Math.floor(rng() * 2);
+      const n2 = 2 + Math.floor(rng() * 4);
+      const n3 = 1 + Math.floor(rng() * 2);
+      const n4 = 1 + Math.floor(rng() * 3);
+      const perF = rng() < 0.4 ? ` ${pick(['per floor', 'on each floor'], rng)}` : '';
+      const floorTail = perF && rng() < 0.7 ? ` ${pick(R2_FLOOR_CLAUSES, rng)}` : '';
+      out.push(
+        `${lead}${formatBoardCount(n1, 'SMDB', rng)} feeding ${formatBoardCount(n2, 'DB', rng)}, ${formatBoardCount(n3, 'ESMDB', rng)} feeding ${formatBoardCount(n4, 'EDB', rng)}${perF}${floorTail}`.replace(/\s+,/g, ','),
+      );
+    } else {
+      // 2- or 3-group per-floor with floor range/list
+      const n1 = 1 + Math.floor(rng() * 2);
+      const n2 = 2 + Math.floor(rng() * 4);
+      const perF = pick(['per floor', 'on each floor'], rng);
+      const floorTail = pick(R2_FLOOR_CLAUSES, rng);
+      if (rng() < 0.5) {
+        out.push(
+          `${lead}${formatBoardCount(n1, 'SMDB', rng)} and ${formatBoardCount(n2, 'DB', rng)} ${perF} ${floorTail}`.replace(/\s+,/g, ','),
+        );
+      } else {
+        const n3 = 1 + Math.floor(rng() * 2);
+        out.push(
+          `${lead}${formatBoardCount(n1, 'SMDB', rng)} feeding ${formatBoardCount(n2, 'DB', rng)} and ${formatBoardCount(n3, 'EDB', rng)} under ESMDB ${perF} ${floorTail}`.replace(/\s+,/g, ','),
+        );
+      }
+    }
+  }
+  return out;
+}
+
+function generateGotoCandidates(rng: () => number, count: number): string[] {
+  const verbs = ['open', 'show', 'go to', 'goto', 'take me to', 'jump to'];
+  const out: string[] = [];
+
+  for (let i = 0; i < count; i++) {
+    const verb = pick(verbs, rng);
+    const mode = Math.floor(rng() * 7);
+
+    if (mode === 0 || mode === 1) {
+      // Bare tag with goto verb (key contrast vs get_panel!)
+      const tag = makePanelTag(rng);
+      const optThe = rng() < 0.15 ? 'the ' : '';
+      out.push(`${verb} ${optThe}${tag}`);
+    } else if (mode === 2) {
+      // Verb + tag + view
+      const tag = makePanelTag(rng);
+      const view = pick(R2_VIEW_TERMS, rng);
+      out.push(`${verb} ${tag} ${view}`);
+    } else if (mode === 3) {
+      // Verb + view + of/for + tag
+      const tag = makePanelTag(rng);
+      const view = pick(R2_VIEW_TERMS, rng);
+      const prep = pick(['for', 'of'], rng);
+      const optThe = rng() < 0.4 ? 'the ' : '';
+      out.push(`${verb} ${optThe}${view} ${prep} ${tag}`);
+    } else if (mode === 4) {
+      // Verb-less: <tag> <view>
+      const tag = makePanelTag(rng);
+      const view = pick(R2_VIEW_TERMS, rng);
+      out.push(`${tag} ${view}`);
+    } else if (mode === 5) {
+      // Verb + view alone
+      const view = pick(R2_VIEW_TERMS, rng);
+      const optThe = rng() < 0.35 ? 'the ' : '';
+      out.push(`${verb} ${optThe}${view}`);
+    } else {
+      // Verb + topic (+ optional view)
+      const topic = pick(R2_GOTO_TOPICS, rng);
+      if (rng() < 0.5) {
+        out.push(`${verb} ${topic}`);
+      } else {
+        out.push(`${verb} ${topic} ${pick(R2_VIEW_TERMS, rng)}`);
+      }
+    }
+  }
+  return out;
+}
+
+function generateGetPanelCandidates(rng: () => number, count: number): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const tag = makePanelTag(rng);
+    const mode = Math.floor(rng() * 11);
+    if (mode === 0) out.push(`tell me about ${tag}`);
+    else if (mode === 1) out.push(`details of ${tag}`);
+    else if (mode === 2) out.push(`details for ${tag}`);
+    else if (mode === 3) out.push(`info on ${tag}`);
+    else if (mode === 4) out.push(`info about ${tag}`);
+    else if (mode === 5) out.push(`info for ${tag}`);
+    else if (mode === 6) out.push(`about ${tag}`);
+    else if (mode === 7) out.push(`inspect ${tag}`);
+    else if (mode === 8) out.push(`describe ${tag}`);
+    else if (mode === 9) {
+      const prep = pick(['in', 'on', 'for', 'of'], rng);
+      out.push(`${pick(['show circuits', 'circuits', 'what are the circuits'], rng)} ${prep} ${tag}`);
+    } else {
+      out.push(`tell me about ${tag}?`);
+    }
+  }
+  return out;
+}
+
+function generateListPanelsCandidates(rng: () => number, count: number): string[] {
+  const out: string[] = [];
+  const allBoardSubjects = [
+    'boards', 'panels', 'MDBs', 'SMDBs', 'EMDBs', 'ESMDBs', 'DBs', 'EDBs', 'MCCs', 'EMCCs',
+    'distribution boards', 'sub-main boards', 'final boards', 'emergency DBs',
+    'motor control centres', 'emergency main boards', 'emergency sub-main boards',
+    'emergency motor control centres', 'main boards',
+  ];
+
+  for (let i = 0; i < count; i++) {
+    const mode = Math.floor(rng() * 10);
+    if (mode === 0 || mode === 1 || mode === 2) {
+      // 'feeds' queries with varied tag spellings (smdb2, db 03, etc.)
+      const tag = makePanelTag(rng);
+      const q = rng() < 0.45 ? '?' : '';
+      const pat = pick(
+        [
+          `what feeds ${tag}${q}`,
+          `which board feeds ${tag}${q}`,
+          `which panel feeds ${tag}${q}`,
+          `upstream of ${tag}`,
+          `upstream for ${tag}`,
+          `parent of ${tag}`,
+          `parent for ${tag}`,
+          `feeder of ${tag}`,
+          `feeder for ${tag}`,
+        ],
+        rng,
+      );
+      out.push(pat);
+    } else if (mode === 3 || mode === 4 || mode === 5) {
+      // Level + optional boardType filter
+      const subj = pick(allBoardSubjects, rng);
+      const lvl = pick(R2_LEVEL_SPELLINGS, rng);
+      const prep = pick(['on', 'at', 'in'], rng);
+      const the = rng() < 0.3 ? 'the ' : '';
+      const lead = pick(['', 'list ', 'show ', 'find ', 'which ', 'what ', 'list all ', 'show all ', 'find all '], rng);
+      const are = (lead === 'which ' || lead === 'what ') && rng() < 0.7 ? 'are ' : '';
+      const q = lead === 'which ' || lead === 'what ' ? '?' : '';
+      out.push(`${lead}${subj} ${are}${prep} ${the}${lvl}${q}`.replace(/\s{2,}/g, ' ').trim());
+    } else if (mode === 6 || mode === 7) {
+      // Metric filter on boards/panels
+      const subj = pick(['boards', 'panels', 'DBs', 'SMDBs', 'MDBs', 'MCCs'], rng);
+      const op = pick(['over', 'above', 'exceeding', 'greater than', 'under', 'below', 'less than', '>', '<'], rng);
+      const mKind = Math.floor(rng() * 4);
+      const lead = pick(['', 'show ', 'list ', 'which ', 'find '], rng);
+      if (mKind === 0) {
+        const pct = pick(['40', '50', '60', '70', '75', '80', '85', '90', '95'], rng);
+        const metric = pick(['loading', 'utilization', 'utilisation'], rng);
+        out.push(`${lead}${subj} with ${metric} ${op} ${pct}%`);
+      } else if (mKind === 1) {
+        const vd = pick(['1.5', '2', '2.5', '3', '3.5', '4', '5'], rng);
+        const metric = pick(['voltage drop', 'vd'], rng);
+        out.push(`${lead}${subj} with ${metric} ${op} ${vd}%`);
+      } else if (mKind === 2) {
+        const ka = pick(['6', '10', '15', '20', '25', '35', '50'], rng);
+        const metric = pick(['fault current', 'fault level', 'isc'], rng);
+        out.push(`${lead}${subj} with ${metric} ${op} ${ka} kA`);
+      } else {
+        const amps = pick(['63', '100', '160', '250', '400', '630', '800'], rng);
+        out.push(`${lead}${subj} with current ${op} ${amps} amps`);
+      }
+    } else if (mode === 8) {
+      // Over-limit filter
+      const subj = pick(['boards', 'panels'], rng);
+      const metric = pick(['loading', 'voltage drop', 'vd', 'fault'], rng);
+      out.push(`${pick(['show ', 'list ', 'which ', ''], rng)}${subj} over the ${metric} limit`);
+    } else {
+      // General list panels
+      out.push(
+        pick(
+          [
+            'list boards', 'list panels', 'list all boards', 'list all panels',
+            'show boards', 'show panels', 'show all boards', 'show all panels',
+            'how many boards', 'how many panels', 'how many boards are there?',
+            'how many panels are there?', 'which boards are there?', 'what panels are there?',
+            'all boards', 'all panels',
+          ],
+          rng,
+        ),
+      );
+    }
+  }
+  return out;
+}
+
+function generateJobFolderCandidates(rng: () => number, count: number): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const tpl = pick(R2_LOWER_AND_MIXED_FOLDER_TEMPLATES, rng);
+    const mode = Math.floor(rng() * 6);
+    if (mode === 0) out.push(`${pick(['make', 'create', 'set up', 'setup', 'generate', 'new', 'build', 'use'], rng)} job folder from ${tpl}`);
+    else if (mode === 1) out.push(`${pick(['make', 'create', 'set up', 'use', 'build'], rng)} job folder using ${tpl}`);
+    else if (mode === 2) out.push(`${pick(['make', 'create', 'set up', 'use', 'build'], rng)} the ${tpl} job folder`);
+    else if (mode === 3) out.push(`${pick(['make', 'create', 'set up', 'generate', 'build'], rng)} ${tpl} folder template`);
+    else if (mode === 4) out.push(`job folder: ${tpl}`);
+    else out.push(`job folder template ${tpl}`);
+  }
+  return out;
+}
+
+function generateRenameOneCandidates(rng: () => number, count: number): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const from = makePanelTag(rng);
+    const to = pick(R2_RENAME_TARGETS, rng);
+    const mode = Math.floor(rng() * 6);
+    if (mode === 0) out.push(`rename ${from} to ${to}`);
+    else if (mode === 1) out.push(`rename ${from} as ${to}`);
+    else if (mode === 2) out.push(`rename panel ${from} to ${to}`);
+    else if (mode === 3) out.push(`rename board ${from} as ${to}`);
+    else if (mode === 4) out.push(`call ${from} ${to}`);
+    else out.push(`call ${pick(['panel', 'board', 'the panel', 'the board'], rng)} ${from} ${to}`);
+  }
+  return out;
+}
+
+function generateCircuitResultsCandidates(rng: () => number, count: number): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const tag = makePanelTag(rng);
+    const mode = Math.floor(rng() * 5);
+    if (mode === 0) {
+      out.push(`list circuits ${pick(['in', 'on', 'for', 'of'], rng)} ${tag}`);
+    } else if (mode === 1) {
+      const pct = pick(['1.5', '2', '2.5', '3', '3.5', '4', '5'], rng);
+      const op = pick(['over', 'above', 'exceeding', 'under', 'below'], rng);
+      out.push(`${pick(['circuits', 'cables', 'feeders'], rng)} ${op} ${pct}% ${pick(['vd', 'voltage drop'], rng)} in ${tag}`);
+    } else if (mode === 2) {
+      const amps = pick(['16', '20', '32', '63', '100', '125', '200'], rng);
+      const op = pick(['over', 'above', 'under', 'below'], rng);
+      out.push(`show ${pick(['circuits', 'cables', 'feeders'], rng)} ${op} ${amps}A on ${tag}`);
+    } else if (mode === 3) {
+      const pct = pick(['60', '70', '80', '85', '90'], rng);
+      out.push(`cables with loading over ${pct}% for ${tag}`);
+    } else {
+      const metric = pick(['voltage drop', 'vd', 'loading', 'fault'], rng);
+      out.push(`show ${pick(['circuits', 'cables', 'feeders'], rng)} over the ${metric} limit in ${tag}`);
+    }
+  }
+  return out;
+}
+
+/** Programmatic Round 2 candidates for non-refused classes (deterministic via rng). */
+export function generateRound2ClassCandidates(cls: string, rng: () => number): string[] {
+  switch (cls) {
+    case 'setup.projectDetails':
+      return generateProjectDetailsCandidates(rng, 2500);
+    case 'setup.building':
+      return generateBuildingCandidates(rng, 2500);
+    case 'setup.boards':
+      return generateBoardsCandidates(rng, 4500);
+    case 'setup.jobFolder':
+      return generateJobFolderCandidates(rng, 1400);
+    case 'setup.rename.one':
+      return generateRenameOneCandidates(rng, 1600);
+    case 'goto':
+      return generateGotoCandidates(rng, 3000);
+    case 'question.get_panel':
+      return generateGetPanelCandidates(rng, 2200);
+    case 'question.list_panels':
+      return generateListPanelsCandidates(rng, 2600);
+    case 'question.circuit_results':
+      return generateCircuitResultsCandidates(rng, 1000);
+    default:
+      return [];
+  }
+}
+
+/** Programmatic Round 2 too-many (>50 boards) rule-caught refusal candidates. */
+export function generateRound2TooManyCandidates(rng: () => number): string[] {
+  const out: string[] = [];
+  const allTypes = ['DB', 'SMDB', 'EDB', 'MCC', 'ESMDB', 'MDB', 'EMDB', 'EMCC'] as const;
+  const leads = ['', '', '', '', 'add ', 'create ', 'set up ', 'setup '];
+  const counts = [
+    51, 52, 53, 54, 55, 56, 58, 60, 62, 64, 65, 68, 70, 72, 75, 80, 85, 90, 95, 99,
+    100, 110, 120, 150, 180, 200, 250, 300,
+  ];
+
+  for (let i = 0; i < 800; i++) {
+    const mode = Math.floor(rng() * 5);
+    const lead = pick(leads, rng);
+    if (mode === 0 || mode === 1) {
+      // Short forms like "51 DBs", "60 SMDBs", "add 52 EDBs"
+      const n = pick(counts, rng);
+      const bt = pick(allTypes, rng);
+      const term = pick(R2_BOARD_TERMS_BY_TYPE[bt], rng);
+      out.push(`${lead}${n} ${term}`);
+    } else if (mode === 2) {
+      // Too-many under a tag or per floor
+      const n = pick(counts, rng);
+      const bt = pick(['DB', 'EDB', 'SMDB', 'MCC'], rng);
+      const term = pick(R2_BOARD_TERMS_BY_TYPE[bt], rng);
+      if (rng() < 0.5) {
+        out.push(`${lead}${n} ${term} under ${makePanelTag(rng, ['SMDB', 'MDB', 'ESMDB'])}`);
+      } else {
+        out.push(`${lead}${n} ${term} per floor ${pick(R2_FLOOR_CLAUSES, rng)}`.replace(/\s+,/g, ','));
+      }
+    } else if (mode === 3) {
+      // Multi-group summing to >50
+      const n1 = 10 + Math.floor(rng() * 25);
+      const n2 = 51 - n1 + Math.floor(rng() * 30);
+      out.push(`${lead}${n1} SMDBs and ${n2} DBs`);
+    } else {
+      // 3-group or feeding chain summing to >50
+      const n1 = 1 + Math.floor(rng() * 3);
+      const n2 = 10 + Math.floor(rng() * 20);
+      const n3 = 51 - n1 - n2 + Math.floor(rng() * 25);
+      out.push(`${lead}${n1} MDB feeding ${n2} SMDBs, then ${n3} DBs under SMDB`);
+    }
+  }
+  return out;
+}
+
+/** Programmatic Round 2 rule-caught refusal candidates with diverse (lowercase/spaced) tags. */
+export function generateRound2OtherRefusalCandidates(rng: () => number): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < 600; i++) {
+    const tag = makePanelTag(rng);
+    const mode = Math.floor(rng() * 6);
+    if (mode === 0) {
+      const amps = pick(['63', '100', '160', '250', '400', '630', '800', '1250'], rng);
+      out.push(`${pick(['rate', 'set'], rng)} ${tag} at ${amps} amps`);
+    } else if (mode === 1) {
+      const cores = pick(['3', '4'], rng);
+      const size = pick(['16', '25', '35', '50', '70', '95', '120', '185', '240'], rng);
+      out.push(`use ${cores}C x ${size} cable for ${tag}`);
+    } else if (mode === 2) {
+      const kw = pick(['15', '25', '45', '80', '120', '200', '350'], rng);
+      out.push(`set ${tag} load to ${kw} kW`);
+    } else if (mode === 3) {
+      const verb = pick(['delete', 'remove', 'replace', 'resize'], rng);
+      out.push(`${verb} ${tag} from the project`);
+    } else if (mode === 4) {
+      const lvl = pick(R2_LEVEL_SPELLINGS, rng);
+      out.push(`move ${tag} to ${lvl}`);
+    } else {
+      const tag2 = makePanelTag(rng);
+      out.push(`swap ${tag} and ${tag2}`);
+    }
+  }
+  return out;
+}
+
+

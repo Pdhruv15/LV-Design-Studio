@@ -189,8 +189,8 @@ describe('assistant-model datasets and reports', () => {
     const ftTrainRows = loadJsonl('train.jsonl');
     const ftValidRows = loadJsonl('valid.jsonl');
 
-    expect(ftTrainRows.length).toBeGreaterThanOrEqual(4000);
-    expect(ftTrainRows.length).toBeLessThanOrEqual(5000);
+    expect(ftTrainRows.length).toBeGreaterThanOrEqual(7000);
+    expect(ftTrainRows.length).toBeLessThanOrEqual(9000);
     expect(ftValidRows.length).toBeGreaterThanOrEqual(250);
     expect(ftValidRows.length).toBeLessThanOrEqual(350);
 
