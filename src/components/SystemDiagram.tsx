@@ -8,7 +8,7 @@ import { componentLabel } from '../model/components';
 import type { DrawingInfo, GridSource, Project } from '../types';
 import { autoCableTypeOf, cableTypeOf, CABLE_TYPE_DEFS, labelCode } from '../model/cableTypes';
 import { cableRefOf } from '../model/cableRefs';
-import { dbSpares, spareBreaker } from '../model/spareWays';
+import { dbSpares, isDbBoard, spareBreaker } from '../model/spareWays';
 import { besideScaleOf, FeederSwitchSym, LEGEND_ROW, LEGEND_SYM_X, LEGEND_TEXT_X, elcbUnitOf, legendEntries, legendWidth, LoadSym, polesText, rcdInSwitch, starterSymbolOf, SwitchSym, switchKindOf } from '../diagram/IecSymbols';
 import { legendLineY, legendPxFor, legendRows } from '../diagram/legendLayout';
 import { Sym, SYM_BOX, SYM_SCALE, type SymbolId } from '../diagram/symbolLibrary';
@@ -18,7 +18,7 @@ import { boardSummary, loadTypeOf } from '../calc/summary';
 import { failReasons, patchStatus, quickFixes } from '../calc/quickFix';
 import { boardLocation } from '../model/levels';
 import { boardPhaseKw } from '../calc/loadSchedule';
-import { DEWA_EXTRA_Y, ELCB_ROW, LEAF_W, layoutSystem } from '../diagram/layout';
+import { BUSWAY_BOX_DY, DEWA_EXTRA_Y, ELCB_ROW, LEAF_W, layoutSystem } from '../diagram/layout';
 import MvRing from '../diagram/MvRing';
 import { MV_DY, drawsRing, mvGeometry, mvLeads, mvPlan, onMvSide, type MvGeom } from '../diagram/mvArrangement';
 import { partKey } from '../diagram/mvShow';
@@ -720,7 +720,10 @@ export default function SystemDiagram({
     const x1 = Math.min(...ns.map((n) => (n.terminal ? n.x - BOARD_FRAME_IN - 4 : n.busX1 - 12))) - pad;
     const x2 = Math.max(...ns.map((n) => (n.terminal ? n.x + 135 : Math.max(n.busX2 + 12, n.x + 135, n.genX !== undefined ? n.genX + CO_GEN_REACH + 5 : -Infinity)))) + pad;
     const y1 = Math.min(...ns.map((n) => n.headY - (dewa ? 165 : 70))) - pad;
-    const y2 = Math.max(...ns.map((n) => n.busY + (n.terminal ? 10 + (showPlace && placeOf(n.board) ? 13 : 0) : 120 + (n.elcbRow ?? 0)))) + pad;
+    const y2 = Math.max(...ns.map((n) => {
+      const hasRiser = layout.risers.some((r) => r.boardId === n.board.id);
+      return n.busY + (n.terminal ? 10 + (showPlace && placeOf(n.board) ? 13 : 0) : (hasRiser ? 52 : 120) + (n.elcbRow ?? 0));
+    })) + pad;
     return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
   };
   /** The sheet outline under a screen point (the smallest one), for dropping a panel on a sheet. */
@@ -735,7 +738,19 @@ export default function SystemDiagram({
   };
   const [overOutline, setOverOutline] = useState<string | null>(null);
   // Way numbers along each busbar (DEWA style).
-  const wayNo = useMemo(() => { const m = new Map<string, number>(), c = new Map<string, number>(); for (const n of [...layout.feeders].sort((a, b) => a.x - b.x)) { const k = (c.get(n.feeder.boardId) ?? 0) + 1; c.set(n.feeder.boardId, k); m.set(n.feeder.id, k); } return m; }, [layout]);
+  const wayNo = useMemo(() => {
+    const m = new Map<string, number>(), c = new Map<string, number>();
+    const items = [
+      ...layout.feeders.map((n) => ({ boardId: n.feeder.boardId, key: n.feeder.id, x: n.x })),
+      ...layout.risers.map((r) => ({ boardId: r.boardId, key: `riser:${r.group.riser.id}`, x: r.x }))
+    ].sort((a, b) => a.x - b.x);
+    for (const it of items) {
+      const k = (c.get(it.boardId) ?? 0) + 1;
+      c.set(it.boardId, k);
+      m.set(it.key, k);
+    }
+    return m;
+  }, [layout]);
   const byFeeder = useMemo(() => new Map(results.map((r) => [r.feeder.id, r])), [results]);
   const feedersOn = useMemo(() => { const m = new Map<string, Feeder[]>(); for (const f of project.feeders) (m.get(f.boardId) ?? m.set(f.boardId, []).get(f.boardId)!).push(f); return m; }, [project.feeders]);
   // Board loading and voltage come from the network that is running: the
@@ -969,7 +984,15 @@ export default function SystemDiagram({
     lastFocus.current = focus.n;
     const pt = focus.kind === 'board'
       ? layout.boards.find((n) => n.board.id === focus.id) && (() => { const n = layout.boards.find((m) => m.board.id === focus.id)!; return { x: n.x, y: n.busY - 30 }; })()
-      : layout.feeders.find((n) => n.feeder.id === focus.id) && (() => { const n = layout.feeders.find((m) => m.feeder.id === focus.id)!; return { x: n.x, y: n.busY + 40 }; })();
+      : layout.feeders.find((n) => n.feeder.id === focus.id)
+        ? (() => { const n = layout.feeders.find((m) => m.feeder.id === focus.id)!; return { x: n.x, y: n.busY + 40 }; })()
+        : (() => {
+            for (const r of layout.risers) {
+              const t = r.taps.find((m) => m.feeder.id === focus.id);
+              if (t) return { x: t.x, y: r.buswayY + 34 };
+            }
+            return undefined;
+          })();
     if (!pt) return;
     setVb((v) => { const w = Math.min(v.w, 1400), h = (w / v.w) * v.h; return { x: pt.x - w / 2, y: pt.y - h / 2, w, h }; });
   }, [focus, layout, setVb]);
@@ -2127,6 +2150,123 @@ export default function SystemDiagram({
           );
         })}
 
+        {/* Busbar riser ways: one outgoing breaker on the source board → busway trunk → tap-off units → floor boards */}
+        {layout.risers.map((rn) => {
+          const g = rn.group;
+          const y = rn.busY;
+          const by = rn.buswayY;
+          const ex = elcbRowOf.get(rn.boardId) ?? 0;
+          const brkLabel = `${g.breakerRatingA !== undefined ? `${g.breakerRatingA} A ` : ''}TP ${g.breakerDevice}`;
+          const titleLabel = `${g.riser.name} · ${g.buswayRatingA !== undefined ? `${g.buswayRatingA} A ` : ''}${g.materialLabel} Busway · ${g.lengthM.toFixed(1)} m`;
+          const dataLabel = `${g.icwKa !== undefined ? `Icw ${g.icwKa} kA · ` : ''}MD ${g.mdlKw.toFixed(1)} kW · Ib ${g.designA.toFixed(1)} A · ${g.tapOffCount} tap-off${g.tapOffCount === 1 ? '' : 's'}`;
+          const tapCableKey = (f: Feeder) => `${runsOf(f)}|${f.cores}|${f.cableCsaMm2}|${cableTypeOf(project, f).code}|${cpcOf(f)}|${f.lengthM}`;
+          const tapY = by + 22;
+          return (
+            <g key={`riser:${g.riser.id}`} className={`riser-way${off(rn.boardId) ? ' off' : ''}`} data-riser-way={g.riser.id}>
+              {/* One outgoing breaker on the source board's busbar */}
+              <g data-riser-breaker={g.riser.id} data-lv-id={`riser:${g.riser.id}`} style={{ cursor: 'pointer' }} onClick={() => onSelectBoard(rn.boardId)}>
+                <title>{`${g.riser.name}: ${brkLabel}${g.faultKa !== undefined ? ` · ${g.faultKa} kA` : ''}`}</title>
+                {sc ? <line x1={rn.x} y1={y} x2={rn.x} y2={y + 34} className="ln" /> : <line x1={rn.x} y1={y} x2={rn.x} y2={y + (iec ? 10 : 18)} className="ln" />}
+                {!sc && (iec
+                  ? <SwitchSym x={rn.x} y={y + 10} kind={g.breakerDevice === 'ACB' ? 'acb' : 'breaker'} s={SYM_SCALE.switch} />
+                  : (
+                    <>
+                      <rect x={rn.x - 6} y={y + 18} width="12" height="16" className="sym" />
+                      <line x1={rn.x - 5} y1={y + 32} x2={rn.x + 5} y2={y + 20} className="ln" />
+                    </>
+                  ))}
+                {!sc && dewa && <text x={rn.x - (iec ? 12 : 5)} y={y + (iec ? 12 : 13)} textAnchor="end" className="acc-t way-no">{wayNo.get(`riser:${g.riser.id}`)}</text>}
+                {!sc && <text x={rn.x + 10} y={y + (dewa ? 26 : 30)} className={dewa ? 'dev' : 'b'}>{brkLabel}</text>}
+                {!sc && g.faultKa !== undefined && <text x={rn.x + 10} y={y + (dewa ? 37 : 41)} className={dewa ? 'dev-k' : 'acc-t'}>{g.faultKa} kA</text>}
+                <line x1={rn.x} y1={y + 34} x2={rn.x} y2={by} className="ln" />
+                {g.feedM > 0 && <text x={rn.x + 8} y={y + 62 + ex} className="acc-t">{`Feed · ${g.feedM} m`}</text>}
+              </g>
+
+              {/* Busway trunk symbol */}
+              <g className="riser-busway" data-riser-busway={g.riser.id} data-lv-id={`riser:${g.riser.id}`} style={{ cursor: 'pointer' }} onClick={() => onSelectBoard(rn.boardId)}>
+                <title>{`${g.riser.name} — ${g.buswaySummary} (${g.tapOffCount} tap-off${g.tapOffCount === 1 ? '' : 's'})`}</title>
+                <rect x={rn.x - 12} y={by - 5} width="24" height="5" style={{ fill: 'var(--acc)' }} />
+                <rect x={rn.buswayX1} y={by} width={rn.buswayX2 - rn.buswayX1} height="10" rx="2" className="sum-box" style={{ stroke: 'var(--acc)', strokeWidth: 1.4 }} />
+                <line x1={rn.buswayX1} y1={by + 5} x2={rn.buswayX2} y2={by + 5} style={{ stroke: 'var(--acc)', strokeWidth: 1, strokeDasharray: '10 6' }} />
+                <text x={rn.x + 18} y={by - 21} textAnchor="start" className="dev" style={{ fill: 'var(--acc)' }}>{titleLabel}</text>
+                <text x={rn.x + 18} y={by - 8} textAnchor="start" className="acc-t" data-busway-data={g.riser.id}>{dataLabel}</text>
+              </g>
+
+              {/* Tap-off units along the busway → floor boards */}
+              {rn.taps.map((t, idx) => {
+                if (cull && (t.x < viewX1 || t.x > viewX2)) return null;
+                const f = t.feeder;
+                const r = byFeeder.get(f.id);
+                const status = r?.status ?? 'ok';
+                const supplyC = supply && SUPPLY_COLOR[supply.feeder(f)];
+                const sel = f.id === selectedFeederId || (f.feedsBoardId ? pickedBoards.has(f.feedsBoardId) && (!!t.panelBoardId || boxedBoards.has(f.feedsBoardId)) : pickedLoads.has(f.id));
+                const endY = t.childBoardId ? (headOf.get(t.childBoardId) ?? y + layout.levelH) - 58 : by + BUSWAY_BOX_DY - 11;
+                const cable = cableLines(project, f, cableRefs);
+                const key = tapCableKey(f);
+                const samePrev = idx > 0 && tapCableKey(rn.taps[idx - 1].feeder) === key;
+                const sameNext = idx + 1 < rn.taps.length && tapCableKey(rn.taps[idx + 1].feeder) === key;
+                const showCable = !samePrev;
+                const showTyp = !samePrev && sameNext;
+                const tapRating = t.tapOff.tapOffA ?? f.breakerRatingA;
+                const panel = t.panelBoardId ? project.boards.find((b) => b.id === t.panelBoardId) : undefined;
+                const sym = panel && boardSymbolOf(project, panel);
+                const dem = panel && !scTab ? (() => { const ps = panelSummary(project, panel); return demandLines(fmtFixed(ps.tclKw, 2), fmtFixed(ps.mdlKw, 2), LEAF_W - 6); })() : undefined;
+                const demX = dem && dem.length > 1 ? 13 : 0;
+                return (
+                  <g
+                    key={f.id}
+                    className={`fd ${sel ? 'sel' : ''}${dropCls(`fd:${f.id}`)}${off(f.boardId) ? ' off' : ''}${f.existing ? ' existing' : ''}${ghostSet?.has(f.id) ? ' sld-ghost' : ''}`}
+                    data-tap-off={f.id}
+                    data-lv-id={`feeder:${f.id}`}
+                    onMouseEnter={showCard('feeder', f.id)}
+                    onMouseLeave={leaveCard}
+                    onPointerDown={startPick(t.childBoardId ? { kind: 'board', id: t.childBoardId } : { kind: 'feeder', id: f.id }, t.childBoardId ?? f.name ?? f.id)}
+                    onClick={itemClick(f.feedsBoardId ? { kind: 'board', id: f.feedsBoardId } : { kind: 'feeder', id: f.id }, () => onSelectFeeder(f.id))}
+                    onDoubleClick={edit(onEditFeeder, f.id)}
+                    tabIndex={0}
+                    onKeyDown={(e) => (e.key === 'Enter' ? onSelectFeeder(f.id) : e.key === 'F2' && edit(onEditFeeder, f.id)())}
+                  >
+                    <title>{`${t.tapOff.floorLabel} tap-off (${tapRating} A) → ${t.tapOff.board.id} — double-click to edit`}</title>
+                    <line x1={t.x} y1={by + 10} x2={t.x} y2={tapY} className="ln" />
+                    <rect x={t.x - 20} y={tapY} width="40" height="24" rx="3" className="sym" />
+                    <text x={t.x} y={tapY + 10} textAnchor="middle" className="acc-t b">{trunc(t.tapOff.floorLabel, 7)}</text>
+                    <text x={t.x} y={tapY + 20} textAnchor="middle" className="acc-t">{tapRating} A</text>
+                    <line x1={t.x} y1={tapY + 24} x2={t.x} y2={endY} className={`ln ${status !== 'ok' ? status : ''}${cableTypeOf(project, f).fireRated ? ' fr' : ''}${supplyC ? ' screen-c' : ''}`}
+                      style={supplyC ? { stroke: supplyC } : feederHeat(f.id) ? { stroke: feederHeat(f.id), strokeWidth: 3.5 } : undefined} />
+                    {showCable && (
+                      <>
+                        <text x={t.x + 7} y={tapY + 38} className={dewa ? 'acc-t' : 'm'} style={dewa ? { fontSize: 9 } : undefined} data-tap-cable={f.id}>
+                          {cableRefs || dewa ? `${cable[0]}${cableRefs && showTyp ? ' · TYP.' : ''}` : `${runsOf(f) > 1 ? `${runsOf(f)}×` : ''}${f.cores}C × ${f.cableCsaMm2}mm² · ${f.lengthM}m${showTyp ? ' · TYP.' : ''}`}
+                        </text>
+                        {dewa && !cableRefs && <text x={t.x + 7} y={tapY + 48} className="acc-t" style={{ fontSize: 9 }} data-tap-cable-sub={f.id}>{`${cable[1]}${showTyp ? ' · TYP.' : ''}`}</text>}
+                      </>
+                    )}
+                    {t.childBoardId && feederTags(f.id).map((tg, i) => (
+                      <text key={tg.text} x={t.x + 7} y={tapY + (dewa ? 60 : 52) + i * 13} className={`res ${tg.cls}`}>{tg.text}</text>
+                    ))}
+                    {panel && sym && (
+                      <>
+                        <g className="sched" onDoubleClick={(e) => { e.stopPropagation(); edit(isDbBoard(panel) ? onOpenSchedule : onEditBoard, panel.id)(); }}>
+                          <title>{isDbBoard(panel) ? `${panel.id}: its final circuits are on the load schedule — double-click to open it` : `${panel.id} (${panel.name}) — double-click to edit`}</title>
+                          <Sym id={sym} x={t.x} y={by + BUSWAY_BOX_DY} s={SYM_SCALE.load} existing={!!panel.existing} tint={supply && supplyTint(supply.board(panel))} />
+                        </g>
+                        <text className="b lod-name" x={t.x} y={by + BUSWAY_BOX_DY + 38} textAnchor="middle">{trunc(panel.id, 16)}</text>
+                        <text className="m" x={t.x} y={by + BUSWAY_BOX_DY + 52} textAnchor="middle">{trunc(panel.name, 19)}</text>
+                        {dem && <text x={t.x} y={by + BUSWAY_BOX_DY + 66} textAnchor="middle">{dem[0]}</text>}
+                        {dem && dem.length > 1 && <text x={t.x} y={by + BUSWAY_BOX_DY + 79} textAnchor="middle">{dem[1]}</text>}
+                        {feederTags(f.id).map((tg, i) => (
+                          <text key={tg.text} x={t.x} y={by + BUSWAY_BOX_DY + 83 + demX + i * 13} textAnchor="middle" className={`res ${tg.cls}`}>{tg.text}</text>
+                        ))}
+                      </>
+                    )}
+                    {sel && <rect x={t.x - 28} y={tapY - 4} width="56" height="44" rx="6" className="sel-ring" />}
+                  </g>
+                );
+              })}
+            </g>
+          );
+        })}
+
         {/* Boards: box on the incoming line, then the busbar */}
         {layout.boards.map((real) => {
           if (real.boxed) return null; // drawn as a panel box on its feeder
@@ -2282,7 +2422,10 @@ export default function SystemDiagram({
                 const nb = nameBox(b, n);
                 const y1 = nb.top;
                 const gland = (x: number, gy: number) => <path key={`${x}-${gy}`} d={`M${x - 5} ${gy - 4} q3 4 0 8 M${x + 5} ${gy - 4} q-3 4 0 8`} className="ln" />;
-                const outs = layout.feeders.filter((f) => f.feeder.boardId === b.id);
+                const outs = [
+                  ...layout.feeders.filter((f) => f.feeder.boardId === b.id).map((f) => f.x),
+                  ...layout.risers.filter((r) => r.boardId === b.id).map((r) => r.x)
+                ];
                 const { sm, rows } = nb;
                 return (
                   <g className="panel-frame">
@@ -2292,7 +2435,7 @@ export default function SystemDiagram({
                     <rect x={x1 + 5} y={y1 + 5} width={nb.w} height={18 + rows.length * 11} className="sum-box" style={sel ? { stroke: 'var(--acc)', strokeWidth: 2 } : undefined} />
                     <text x={x1 + 11} y={y1 + 18} className="acc-t b lod-name">{trunc(b.id, Math.floor((nb.w - 12) / 5.5))}</text>
                     {rows.map((t, i) => <text key={i} x={x1 + 11} y={y1 + 29 + i * 11} className="acc-t" data-dxf-max-width={nb.w - 12} xmlSpace="preserve">{t}</text>)}
-                    {outs.map((f) => gland(f.x, y2))}
+                    {outs.map((ox) => gland(ox, y2))}
                   </g>
                 );
               })()}
@@ -2343,9 +2486,12 @@ export default function SystemDiagram({
                   (the layout runs the busbar far enough right for the two lines).
                   The way count and full description are in the tooltip (and the panel schedule). */}
               {!sc && !n.terminal && b.ratedCurrentA && (() => {
-                const ways = layout.feeders.filter((f) => f.feeder.boardId === b.id).length + layout.spares.filter((x) => x.boardId === b.id).length;
+                const hasBoardRiser = layout.risers.some((r) => r.boardId === b.id);
+                const ways = layout.feeders.filter((f) => f.feeder.boardId === b.id).length
+                  + layout.risers.filter((r) => r.boardId === b.id).length
+                  + layout.spares.filter((x) => x.boardId === b.id).length;
                 const al = b.busbarMaterial === 'aluminium';
-                const full = `${ways} WAY ${b.ratedCurrentA} A TPN+E ${al ? 'ALUMINIUM' : 'COPPER'} BUSBAR`;
+                const full = `${hasBoardRiser && ways === 1 ? '' : `${ways} WAY `}${b.ratedCurrentA} A TPN+E ${al ? 'ALUMINIUM' : 'COPPER'} BUSBAR`;
                 const [head, tail] = busbarLines(b)!;
                 // On a changeover both ends carry an incomer: the label goes under the busbar's left end,
                 // where no outgoing way drops.
@@ -2490,11 +2636,16 @@ export default function SystemDiagram({
           <g className="sheet-anchors" style={{ opacity: 0 }} pointerEvents="none">
             {layout.boards.map((n) => { const r = boardsBox([n.board.id], 0); return r && <rect key={n.board.id} data-anchor={n.board.id} x={r.x} y={r.y} width={r.w} height={r.h} />; })}
             {layout.feeders.map((n) => <rect key={n.feeder.id} data-anchor={`f:${n.feeder.id}`} x={n.x - 10} y={n.busY + 8} width={20} height={84} />)}
+            {layout.risers.flatMap((r) => r.taps.map((t) => <rect key={t.feeder.id} data-anchor={`f:${t.feeder.id}`} x={t.x - 10} y={r.buswayY + 22} width={20} height={84} />))}
           </g>
         )}
         {(clouds ?? []).map((c, i) => {
           // A circuit's cloud goes round its breaker and cable, as its callout anchor.
-          const boxes = [boardsBox(c.boards, 12), ...layout.feeders.filter((n) => c.feeders?.includes(n.feeder.id)).map((n) => ({ x: n.x - 22, y: n.busY - 4, w: 44, h: 108 }))].filter((b): b is NonNullable<typeof b> => !!b);
+          const boxes = [
+            boardsBox(c.boards, 12),
+            ...layout.feeders.filter((n) => c.feeders?.includes(n.feeder.id)).map((n) => ({ x: n.x - 22, y: n.busY - 4, w: 44, h: 108 })),
+            ...layout.risers.flatMap((r) => r.taps.filter((t) => c.feeders?.includes(t.feeder.id)).map((t) => ({ x: t.x - 22, y: r.buswayY + 18, w: 44, h: 80 })))
+          ].filter((b): b is NonNullable<typeof b> => !!b);
           if (!boxes.length) return null;
           const x1 = Math.min(...boxes.map((b) => b.x)), y1 = Math.min(...boxes.map((b) => b.y));
           const r = { x: x1, y: y1, w: Math.max(...boxes.map((b) => b.x + b.w)) - x1, h: Math.max(...boxes.map((b) => b.y + b.h)) - y1 };
@@ -2509,8 +2660,15 @@ export default function SystemDiagram({
         {(arrows ?? []).map((a, i) => {
           let ax: number | undefined, ay: number | undefined;
           if (a.target.startsWith('f:')) {
-            const fn = layout.feeders.find((n) => n.feeder.id === a.target.slice(2));
+            const tid = a.target.slice(2);
+            const fn = layout.feeders.find((n) => n.feeder.id === tid);
             if (fn) { ax = fn.x; ay = fn.busY + 46; }
+            else {
+              for (const r of layout.risers) {
+                const t = r.taps.find((m) => m.feeder.id === tid);
+                if (t) { ax = t.x; ay = r.buswayY + 34; break; }
+              }
+            }
           } else {
             const bn = layout.boards.find((n) => n.board.id === a.target);
             if (bn) { ax = bn.x + (a.dir.endsWith('e') ? 62 : -62); ay = bn.busY - 40; }
