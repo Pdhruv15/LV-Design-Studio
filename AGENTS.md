@@ -15,6 +15,14 @@ LV Design Studio is an offline desktop app for LV electrical design and calculat
 - Record proposed UI/UX improvements in `docs/notes/Future development/UI UX proposals - <date>.md` and wait for approval.
 - Keep PDF and report output black-and-white. Describe a mockup and wait for approval before implementing a new report format.
 
+## No copyrighted material
+
+- Never copy copyrighted material into the app's code, data, docs, reports, templates or model training data: text, clauses, tables, figures or worked examples from standards (IEC, BS EN, IEEE, NFPA and others), manufacturer catalogues and datasheets, books, courses or other people's documents.
+- Name a standard, clause or table only to identify the method (see `NOTICE.md`, Standards). Write the method in our own words and work out the values ourselves.
+- Build model training data (`tools/assistant-model`) only from the app's own data and our own templates and examples, and record where each dataset comes from. Use data made with an AI tool (for example Gemini CLI or Claude) only within that tool's terms.
+- Use third-party code, fonts, icons and data only under a licence that keeps the app MIT OR Apache-2.0, and list anything new in `NOTICE.md`.
+- Look for copyright risk in every task, in new and existing files. If something may be copyrighted or its licence is unclear, do not use it: flag it in the PR description and wait for the user's decision.
+
 ## Allowed improvements
 
 - Improve calculation engines in `src/calc`, `src/engines`, and `engines/python`: correctness, standards compliance, edge cases, and validation.
