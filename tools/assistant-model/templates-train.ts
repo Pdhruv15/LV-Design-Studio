@@ -1894,32 +1894,78 @@ const R2_NAME_NOUNS = [
 const R2_NAME_QUALIFIERS = [
   '', '', '', '', ' Phase 2', ' Phase 3', ' North', ' South', ' East', ' West',
   ' Extension', ' Fit-Out', ' Redevelopment', ' Refurbishment', ' Stage 1',
+  ' Wing B', ' Block C', ' Tower 2', ' Annex', ' Upgrade', ' Complex',
+];
+
+const R3_EXTRA_PROJECT_NAMES = [
+  'Metro Line 4 Station', 'Royal Palms Villa 12', 'Jebel Ali Cold Store',
+  'Harbour Hotel & Spa', 'Downtown Retail Fit-Out', 'Northgate Logistics Hub',
+  'Tech Park Building 3', 'St Marys Medical Clinic', 'East Ring Substation',
+  'Mid-Town Commercial', 'Al-Reem Mixed-Use', 'G+12 Commercial Tower',
+  'B+G+8 Residential', 'HQ Annex Refurbishment', 'Airport Cargo Terminal 2',
+  'Port Rashid Warehouse', 'Greenfield Solar Farm', 'Westside Data Centre',
+  'Civic Arts & Science Hall', 'Riverside Office Fitout', 'Palm View Villas',
+  'Marina Creek Promenade', 'Old Town Boutique Hotel', 'Central Rail Depot',
+  'Industrial Zone Plot 45', 'Southbank Student Housing', 'Kingsway Retail Park',
+  'Newhaven Ferry Terminal', 'Highland Water Treatment', 'Oakwood Care Home',
+  'Bayside Sports Complex', 'Crown Plaza Extension', 'Silverstone Workshop',
+  'Harbourview Apartments', 'Meadowbrook Primary School', 'Clearwater Filtration Plant',
+  'WESTGATE DEPOT', 'NORTH PIER TERMINAL', 'EAST BAY SUBSTATION', 'SOUTH CAMPUS LAB',
+  'new warehouse block', 'westside clinic fitout', 'downtown office tower', 'marina retail podium',
 ];
 
 function makeProjectName(rng: () => number): string {
+  const mode = Math.floor(rng() * 6);
+  if (mode === 0) {
+    const base = pick(R3_EXTRA_PROJECT_NAMES, rng);
+    return rng() < 0.35 ? `${base} ${1 + Math.floor(rng() * 19)}` : base;
+  }
+  if (mode === 1) {
+    // 3-word or alphanumeric project name
+    const n = 1 + Math.floor(rng() * 40);
+    return `${pick(R2_NAME_ADJECTIVES, rng)} ${pick(R2_NAME_NOUNS, rng)} ${n}`;
+  }
+  if (mode === 2) {
+    // Lowercase or ALL CAPS variant
+    const raw = `${pick(R2_NAME_ADJECTIVES, rng)} ${pick(R2_NAME_NOUNS, rng)}${pick(R2_NAME_QUALIFIERS, rng)}`;
+    return rng() < 0.5 ? raw.toLowerCase() : raw.toUpperCase();
+  }
+  if (mode === 3) {
+    // Hyphenated or ampersand style
+    return rng() < 0.5
+      ? `${pick(R2_NAME_ADJECTIVES, rng)}-${pick(R2_NAME_NOUNS, rng)} ${pick(['Hub', 'Tower', 'Park', 'Wing', 'Phase 1'], rng)}`
+      : `${pick(R2_NAME_ADJECTIVES, rng)} & ${pick(R2_NAME_ADJECTIVES, rng)} ${pick(R2_NAME_NOUNS, rng)}`;
+  }
   return `${pick(R2_NAME_ADJECTIVES, rng)} ${pick(R2_NAME_NOUNS, rng)}${pick(R2_NAME_QUALIFIERS, rng)}`;
 }
 
 const R2_NUM_PREFIXES = [
   'J', 'P', 'PRJ', 'JOB', 'REF', 'C', 'E', 'M', 'D', 'W', 'LV', 'MEP', 'EL', 'UK', 'AE', 'B',
+  'ENG', 'PR', 'BLD', 'MOD', 'REV',
 ];
 
 function makeProjectNumber(rng: () => number): string {
-  const mode = Math.floor(rng() * 5);
+  const mode = Math.floor(rng() * 9);
   const pre = pick(R2_NUM_PREFIXES, rng);
+  const n2 = 10 + Math.floor(rng() * 90);
   const n3 = 100 + Math.floor(rng() * 900);
   const n4 = 1000 + Math.floor(rng() * 9000);
-  const yr = 2023 + Math.floor(rng() * 5);
-  const letter = String.fromCharCode(65 + Math.floor(rng() * 12));
+  const n5 = 10000 + Math.floor(rng() * 90000);
+  const yr = 2022 + Math.floor(rng() * 6);
+  const letter = String.fromCharCode(65 + Math.floor(rng() * 14));
   if (mode === 0) return `${pre}-${n3}`;
   if (mode === 1) return `${pre}-${yr}-${n3}`;
   if (mode === 2) return `${yr}/${n3}`;
   if (mode === 3) return `${pre}-${n4}${letter}`;
-  return `${pre}${yr % 100}-${n3}`;
+  if (mode === 4) return `${pre}${yr % 100}-${n3}`;
+  if (mode === 5) return `${n5}`;
+  if (mode === 6) return `${pre}/${yr % 100}/${n3}`;
+  if (mode === 7) return `${pre}.${n4}`;
+  return `${yr}-${n2}-${n3}${letter}`;
 }
 
 function makePlotCode(rng: () => number): string {
-  const mode = Math.floor(rng() * 6);
+  const mode = Math.floor(rng() * 10);
   const n2 = 10 + Math.floor(rng() * 89);
   const n3 = 100 + Math.floor(rng() * 900);
   const n4 = 1000 + Math.floor(rng() * 9000);
@@ -1930,7 +1976,11 @@ function makePlotCode(rng: () => number): string {
   if (mode === 2) return `${letter}-${n3}`;
   if (mode === 3) return `Sector ${n2}-${letter}`;
   if (mode === 4) return `${n3}/${n2}${letter}`;
-  return `${n3}-${n4}`;
+  if (mode === 5) return `${n3}-${n4}`;
+  if (mode === 6) return `Zone ${n2}${letter}-${n3}`;
+  if (mode === 7) return `${n4}${letter}`;
+  if (mode === 8) return `Block ${1 + Math.floor(rng() * 15)} Lot ${n2}`;
+  return `${letter}${letter2}-${n3}-${n2}`;
 }
 
 const R2_FIRM_FIRST = [
@@ -1962,9 +2012,35 @@ const R2_CONTRACTOR_SECOND = [
   'Infrastructure', 'Projects', 'Build', 'Engineering Works', 'Group', 'Contractors',
 ];
 
-const R2_LEGAL_SUFFIX = ['', '', '', ' Ltd', ' LLP', ' LLC', ' PLC', ' Co'];
+const R2_LEGAL_SUFFIX = ['', '', '', ' Ltd', ' LLP', ' LLC', ' PLC', ' Co', ' Inc', ' Corp', ' WLL'];
 
-function makeFirm(second: readonly string[], rng: () => number): string {
+const R3_ACRONYMS = [
+  'ABC', 'BDP', 'K&M', 'GTC', 'NRE', 'M&E', 'B&R', 'A&H', 'HOK', 'AEC', 'VTA', 'JSC', 'DGC',
+  'EMG', 'RKP', 'SBL', 'UHC', 'PWC-M', 'TRG', 'KRA',
+];
+
+const R3_PERSON_OR_PUBLIC_OWNERS = [
+  'M. Al-Mansoori', 'R. K. Patel', 'J. Smith & Sons', 'H. Al-Qasimi', 'A. Rahman',
+  'City Council', 'Ministry of Health', 'National Rail Authority', 'Port Authority',
+  'Metro Transit Corp', 'University of Leeds', 'Regional Hospital Trust',
+  'Municipal Water Board', 'Civil Aviation Authority', 'Private Villa Owner',
+];
+
+function makeFirm(second: readonly string[], rng: () => number, allowOwnerExtras = false): string {
+  const mode = Math.floor(rng() * 7);
+  if (allowOwnerExtras && mode === 0) {
+    return pick(R3_PERSON_OR_PUBLIC_OWNERS, rng);
+  }
+  if (mode === 1) {
+    return `${pick(R3_ACRONYMS, rng)} ${pick(second, rng)}${pick(R2_LEGAL_SUFFIX, rng)}`;
+  }
+  if (mode === 2) {
+    return `${pick(R2_FIRM_FIRST, rng)} & ${pick(R2_FIRM_FIRST, rng)} ${pick(second, rng)}`;
+  }
+  if (mode === 3) {
+    const raw = `${pick(R2_FIRM_FIRST, rng)} ${pick(second, rng)}`;
+    return rng() < 0.5 ? raw.toLowerCase() : raw;
+  }
   return `${pick(R2_FIRM_FIRST, rng)} ${pick(second, rng)}${pick(R2_LEGAL_SUFFIX, rng)}`;
 }
 
@@ -1993,43 +2069,89 @@ function makeBuildingName(rng: () => number): string {
 function makeBuildingLevels(rng: () => number): string {
   const parts: string[] = [];
 
-  // Basements
-  const bMode = Math.floor(rng() * 8);
-  if (bMode === 0) parts.push(pick(['B1', 'basement', 'basement 1', 'first basement', '1st basement'], rng));
-  else if (bMode === 1) parts.push(pick(['B2, B1', 'B2 to B1', 'B2-B1', 'second basement, first basement', 'basement 2, basement 1'], rng));
-  else if (bMode === 2) parts.push(pick(['B3, B2, B1', 'B3 to B1', 'B3-B1', 'third basement, second basement, first basement', 'basement 3, basement 2, basement 1'], rng));
-  else if (bMode === 3) parts.push(pick(['B3, B2', 'B2', 'basement 2'], rng));
+  // Basements (all spellings + ranges + reversed ranges)
+  const bMode = Math.floor(rng() * 10);
+  if (bMode === 0) {
+    parts.push(
+      pick(
+        ['B1', 'basement', 'the basement', 'basement 1', 'first basement', '1st basement'],
+        rng,
+      ),
+    );
+  } else if (bMode === 1) {
+    parts.push(
+      pick(
+        [
+          'B2, B1',
+          'B2 to B1',
+          'B2-B1',
+          'B2 through B1',
+          'B1 to B2',
+          'second basement, first basement',
+          '2nd basement to 1st basement',
+          'basement 2 to basement 1',
+          'basement 2, basement 1',
+        ],
+        rng,
+      ),
+    );
+  } else if (bMode === 2) {
+    parts.push(
+      pick(
+        [
+          'B3, B2, B1',
+          'B3 to B1',
+          'B3-B1',
+          'B3 through B1',
+          'B1 to B3',
+          'third basement, second basement, first basement',
+          '3rd basement to 1st basement',
+          'basement 3 to basement 1',
+          'basement 3, basement 2, basement 1',
+        ],
+        rng,
+      ),
+    );
+  } else if (bMode === 3) {
+    parts.push(pick(['B3, B2', 'B2', 'basement 2', '2nd basement', 'B3', '3rd basement'], rng));
+  }
 
   // Lower ground
   if (rng() < 0.35) {
-    parts.push(pick(['LG', 'lower ground', 'lower ground floor'], rng));
+    parts.push(pick(['LG', 'lower ground', 'lower ground floor', 'the lower ground floor'], rng));
   }
 
   // Ground
   if (rng() < 0.9) {
-    parts.push(pick(['GF', 'G', 'ground', 'ground floor', 'level 0', 'L0'], rng));
+    parts.push(
+      pick(['GF', 'G', 'ground', 'ground floor', 'the ground floor', 'level 0', 'L0'], rng),
+    );
   }
 
   // Mezzanine
-  if (rng() < 0.45) {
-    parts.push(pick(['M', 'mezz', 'mezzanine', 'mezzanine floor'], rng));
+  if (rng() < 0.5) {
+    parts.push(pick(['M', 'mezz', 'mezzanine', 'mezzanine floor', 'the mezzanine'], rng));
   }
 
-  // Upper floors
-  const uMode = Math.floor(rng() * 7);
+  // Upper floors (all spellings, ranges, reversed ranges, non-contiguous)
+  const uMode = Math.floor(rng() * 9);
   if (uMode === 0) {
     const lo = 1 + Math.floor(rng() * 2);
-    const hi = lo + 2 + Math.floor(rng() * 8);
+    const hi = lo + 2 + Math.floor(rng() * 10);
     const kw = pick(['floors', 'levels', 'floor', 'level'], rng);
     const conn = pick([' to ', '-', ' through '], rng);
     parts.push(`${kw} ${lo}${conn}${hi}`);
   } else if (uMode === 1) {
-    const hi = 2 + Math.floor(rng() * 9);
-    const style = Math.floor(rng() * 4);
-    if (style === 0) parts.push(`1F to ${hi}F`);
-    else if (style === 1) parts.push(`L1 to L${hi}`);
-    else if (style === 2) parts.push(`F1 to F${hi}`);
-    else parts.push(`1F-${hi}F`);
+    const lo = 1 + Math.floor(rng() * 2);
+    const hi = lo + 2 + Math.floor(rng() * 12);
+    const style = Math.floor(rng() * 7);
+    if (style === 0) parts.push(`${lo}F to ${hi}F`);
+    else if (style === 1) parts.push(`L${lo} to L${hi}`);
+    else if (style === 2) parts.push(`F${lo} to F${hi}`);
+    else if (style === 3) parts.push(`${lo}F-${hi}F`);
+    else if (style === 4) parts.push(`L${lo}-L${hi}`);
+    else if (style === 5) parts.push(`F${lo}-F${hi}`);
+    else parts.push(`level ${lo} to level ${hi}`);
   } else if (uMode === 2) {
     parts.push(
       pick(
@@ -2037,11 +2159,21 @@ function makeBuildingLevels(rng: () => number): string {
           'first to third floor',
           'first to fourth floor',
           'first to fifth floor',
+          'first to fifth',
           '1st to 3rd floor',
           '1st to 4th floor',
+          '1st to 5th',
           '1st to 6th floor',
+          '1st-5th',
+          '1st-8th floor',
           '2nd to 5th floor',
+          '2nd through 7th floor',
           'second to fifth floor',
+          'FF to 4F',
+          'FF-5F',
+          'SF to 6F',
+          '5F to 1F',
+          '4th to 1st floor',
         ],
         rng,
       ),
@@ -2050,16 +2182,18 @@ function makeBuildingLevels(rng: () => number): string {
     const spells = [
       ['first floor', 'second floor', 'third floor'],
       ['first', 'second', 'third', 'fourth'],
+      ['first', 'second', 'third', 'fourth', 'fifth'],
       ['FF', 'SF', 'TF'],
       ['FF', 'SF', 'TF', '4F'],
       ['1st floor', '2nd floor', '3rd floor', '4th floor'],
       ['1st', '2nd', '3rd', '4th', '5th'],
       ['level 1', 'level 2', 'level 3', 'level 4'],
       ['floor 1', 'floor 2', 'floor 3'],
+      ['F1', 'F2', 'F3', 'F4'],
     ];
     parts.push(...pick(spells, rng));
   } else if (uMode === 4) {
-    const count = 2 + Math.floor(rng() * 5);
+    const count = 2 + Math.floor(rng() * 6);
     const prefix = pick(['L', 'F', ''], rng);
     const suffix = prefix === '' ? 'F' : '';
     for (let i = 1; i <= count; i++) parts.push(`${prefix}${i}${suffix}`);
@@ -2071,24 +2205,36 @@ function makeBuildingLevels(rng: () => number): string {
         ['L1', 'L3', 'L5'],
         ['1st floor', '3rd floor', '5th floor'],
         ['level 1', 'level 2', 'level 5'],
+        ['FF', 'TF', '5F', '7F'],
+        ['F1', 'F2', 'F4', 'F8'],
       ],
       rng,
     );
     parts.push(...picks);
+  } else if (uMode === 6) {
+    parts.push(pick(['1F', 'first floor', 'FF', 'level 1', 'L1', 'F1', '1st floor'], rng));
+  } else if (uMode === 7) {
+    // High-rise range
+    const hi = 10 + Math.floor(rng() * 16);
+    parts.push(pick([`1F to ${hi}F`, `L1-${hi === 10 ? 'L10' : `L${hi}`}`, `floors 1 to ${hi}`, `levels 1-${hi}`], rng));
   } else {
-    parts.push(pick(['1F', 'first floor', 'FF', 'level 1', 'L1'], rng));
+    // No upper floors (e.g. basement + ground + mezzanine + roof)
   }
 
   // Roof & Upper roof
-  if (rng() < 0.75) {
-    parts.push(pick(['RF', 'roof', 'roof floor'], rng));
+  if (rng() < 0.8) {
+    parts.push(pick(['RF', 'roof', 'roof floor', 'the roof'], rng));
   }
-  if (rng() < 0.35) {
-    parts.push(pick(['URF', 'upper roof', 'upper roof floor'], rng));
+  if (rng() < 0.45) {
+    parts.push(pick(['URF', 'upper roof', 'upper roof floor', 'the upper roof'], rng));
   }
 
-  // Occasionally shuffle order to teach sorting by levelRank
-  const ordered = rng() < 0.15 ? shuffleCopy(parts, rng) : parts;
+  if (parts.length === 0) {
+    parts.push('GF', '1F', 'RF');
+  }
+
+  // Frequently shuffle order (40%) so model learns canonical levelRank sorting
+  const ordered = rng() < 0.4 ? shuffleCopy(parts, rng) : parts;
   if (ordered.length === 1) return ordered[0];
   const last = ordered[ordered.length - 1];
   const head = ordered.slice(0, -1).join(', ');
@@ -2257,11 +2403,11 @@ function generateProjectDetailsCandidates(rng: () => number, count: number): str
   const out: string[] = [];
 
   for (let i = 0; i < count; i++) {
-    // Choose subset size 1..6, weighted towards 2..5
-    const sizePool = [1, 2, 2, 3, 3, 3, 4, 4, 5, 6];
+    // Choose subset size 1..6, well distributed across all sizes and orders
+    const sizePool = [1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 5, 5, 6];
     const k = pick(sizePool, rng);
     const chosen = shuffleCopy(fields, rng).slice(0, k);
-    const sep = rng() < 0.7 ? ', ' : '; ';
+    const sepMode = Math.floor(rng() * 4);
 
     const segs: string[] = [];
     for (let idx = 0; idx < chosen.length; idx++) {
@@ -2270,19 +2416,24 @@ function generateProjectDetailsCandidates(rng: () => number, count: number): str
         const val = makeProjectName(rng);
         const key =
           idx === 0
-            ? pick(['project:', 'new project:', 'project name:', 'project', 'new project', 'name:'], rng)
-            : pick(['project name:', 'name:', 'project name'], rng);
+            ? k === 1
+              ? pick(['project:', 'new project:', 'project name:', 'project', 'new project', 'project name'], rng)
+              : pick(['project:', 'new project:', 'project name:', 'project', 'new project', 'name:', 'project name'], rng)
+            : pick(['project name:', 'name:', 'project name', 'name'], rng);
         segs.push(`${key} ${val}`);
       } else if (f === 'number') {
         const val = makeProjectNumber(rng);
-        const key = pick(['project no:', 'project no.', 'project number:', 'project number', 'project #', 'no:', 'number:'], rng);
+        const key =
+          k === 1
+            ? pick(['project no:', 'project no.', 'project no', 'project number:', 'project number', 'project #', 'project #:'], rng)
+            : pick(['project no:', 'project no.', 'project no', 'project number:', 'project number', 'project #', 'no:', 'no.', 'no', 'number:', 'number', '#'], rng);
         segs.push(`${key} ${val}`);
       } else if (f === 'plot') {
         const val = makePlotCode(rng);
-        const key = pick(['plot:', 'plot', 'plot no:', 'plot number:', 'plot number', 'plot #'], rng);
+        const key = pick(['plot:', 'plot', 'plot no:', 'plot no.', 'plot no', 'plot number:', 'plot number', 'plot #', 'plot #:'], rng);
         segs.push(`${key} ${val}`);
       } else if (f === 'owner') {
-        const val = makeFirm(R2_OWNER_SECOND, rng);
+        const val = makeFirm(R2_OWNER_SECOND, rng, true);
         const key = pick(['owner:', 'client:', 'owner', 'client'], rng);
         segs.push(`${key} ${val}`);
       } else if (f === 'consultant') {
@@ -2295,7 +2446,18 @@ function generateProjectDetailsCandidates(rng: () => number, count: number): str
         segs.push(`${key} ${val}`);
       }
     }
-    out.push(segs.join(sep));
+
+    if (sepMode === 0) out.push(segs.join(', '));
+    else if (sepMode === 1) out.push(segs.join('; '));
+    else if (sepMode === 2) out.push(segs.join(rng() < 0.5 ? ',' : ';'));
+    else {
+      // Mixed commas and semicolons in the same sentence
+      let line = segs[0];
+      for (let j = 1; j < segs.length; j++) {
+        line += (rng() < 0.5 ? ', ' : '; ') + segs[j];
+      }
+      out.push(line);
+    }
   }
   return out;
 }
@@ -2306,18 +2468,23 @@ function generateBuildingCandidates(rng: () => number, count: number): string[] 
     const bldg = makeBuildingName(rng);
     const lvls = makeBuildingLevels(rng);
     const isColonOk = /^(?:Building|Tower|Block)\b/i.test(bldg);
-    const mode = Math.floor(rng() * (isColonOk ? 11 : 10));
-    if (mode === 0) out.push(`add ${bldg} with ${lvls}`);
-    else if (mode === 1) out.push(`create ${bldg} with ${lvls}`);
-    else if (mode === 2) out.push(`new ${bldg} with ${lvls}`);
-    else if (mode === 3) out.push(`set up ${bldg} with ${lvls}`);
-    else if (mode === 4) out.push(`${bldg} has ${lvls}`);
-    else if (mode === 5) out.push(`create ${bldg} has ${lvls}`);
-    else if (mode === 6) out.push(`${bldg} levels: ${lvls}`);
-    else if (mode === 7) out.push(`${bldg} floors: ${lvls}`);
-    else if (mode === 8) out.push(`set up ${bldg} floors ${lvls}`);
-    else if (mode === 9) out.push(`new ${bldg} levels: ${lvls}`);
-    else out.push(`${bldg}: ${lvls}`);
+    const tail = rng() < 0.12 ? ` ${pick(['floors', 'levels'], rng)}` : '';
+    const mode = Math.floor(rng() * (isColonOk ? 15 : 13));
+    if (mode === 0) out.push(`add ${bldg} with ${lvls}${tail}`);
+    else if (mode === 1) out.push(`create ${bldg} with ${lvls}${tail}`);
+    else if (mode === 2) out.push(`new ${bldg} with ${lvls}${tail}`);
+    else if (mode === 3) out.push(`set up ${bldg} with ${lvls}${tail}`);
+    else if (mode === 4) out.push(`setup ${bldg} with ${lvls}${tail}`);
+    else if (mode === 5) out.push(`${bldg} with ${lvls}${tail}`);
+    else if (mode === 6) out.push(`${bldg} has ${lvls}${tail}`);
+    else if (mode === 7) out.push(`create ${bldg} has ${lvls}${tail}`);
+    else if (mode === 8) out.push(`${bldg} levels: ${lvls}`);
+    else if (mode === 9) out.push(`${bldg} floors: ${lvls}`);
+    else if (mode === 10) out.push(`set up ${bldg} floors ${lvls}`);
+    else if (mode === 11) out.push(`new ${bldg} levels: ${lvls}`);
+    else if (mode === 12) out.push(`add ${bldg} levels ${lvls}`);
+    else if (mode === 13) out.push(`${bldg}: ${lvls}`);
+    else out.push(`${pick(['add', 'create', 'new', 'set up'], rng)} ${bldg}: ${lvls}`);
   }
   return out;
 }
@@ -2703,51 +2870,716 @@ function generateRenameOneCandidates(rng: () => number, count: number): string[]
 
 function generateCircuitResultsCandidates(rng: () => number, count: number): string[] {
   const out: string[] = [];
+  const subjects = ['circuits', 'circuit', 'cables', 'cable', 'feeders', 'feeder'];
+  const leads = ['', 'show ', 'list ', 'find ', 'which ', 'what ', 'any ', 'are there any ', 'how many '];
+  const gtOps = ['over', 'above', 'exceeding', 'exceeds', 'greater than', 'more than', '>'];
+  const ltOps = ['under', 'below', 'less than', '<'];
+  const allOps = [...gtOps, ...ltOps];
+  const preps = ['in', 'on', 'for', 'of'];
+
   for (let i = 0; i < count; i++) {
     const tag = makePanelTag(rng);
-    const mode = Math.floor(rng() * 5);
-    if (mode === 0) {
-      out.push(`list circuits ${pick(['in', 'on', 'for', 'of'], rng)} ${tag}`);
-    } else if (mode === 1) {
-      const pct = pick(['1.5', '2', '2.5', '3', '3.5', '4', '5'], rng);
-      const op = pick(['over', 'above', 'exceeding', 'under', 'below'], rng);
-      out.push(`${pick(['circuits', 'cables', 'feeders'], rng)} ${op} ${pct}% ${pick(['vd', 'voltage drop'], rng)} in ${tag}`);
+    const subj = pick(subjects, rng);
+    const lead = pick(leads, rng);
+    const qMark = (lead === 'which ' || lead === 'what ' || lead === 'any ' || lead === 'are there any ' || lead === 'how many ') && rng() < 0.7 ? '?' : '';
+    const mode = Math.floor(rng() * 12);
+
+    if (mode === 0 || mode === 1) {
+      // Panel only
+      out.push(`list ${pick(['circuits', 'circuit'], rng)} ${pick(preps, rng)} ${tag}`);
     } else if (mode === 2) {
-      const amps = pick(['16', '20', '32', '63', '100', '125', '200'], rng);
-      const op = pick(['over', 'above', 'under', 'below'], rng);
-      out.push(`show ${pick(['circuits', 'cables', 'feeders'], rng)} ${op} ${amps}A on ${tag}`);
+      // VD filter + panel (panel after or before filter)
+      const pct = pick(['1', '1.5', '2', '2.2', '2.5', '3', '3.5', '4', '4.5', '5', '6'], rng);
+      const op = pick(allOps, rng);
+      const metric = pick(['vd', 'vdrop', 'voltage drop'], rng);
+      const prep = pick(preps, rng);
+      if (rng() < 0.5) {
+        out.push(`${lead}${subj} ${op} ${pct}% ${metric} ${prep} ${tag}${qMark}`.trim());
+      } else {
+        out.push(`${lead}${subj} ${prep} ${tag} with ${metric} ${op} ${pct}%${qMark}`.trim());
+      }
     } else if (mode === 3) {
-      const pct = pick(['60', '70', '80', '85', '90'], rng);
-      out.push(`cables with loading over ${pct}% for ${tag}`);
-    } else {
+      // Current filter + panel (both orders)
+      const amps = pick(['10', '16', '20', '25', '32', '40', '50', '63', '80', '100', '125', '160', '200', '250'], rng);
+      const op = pick(allOps, rng);
+      const unit = pick(['A', ' amps', ' amp', ' amperes'], rng);
+      const prep = pick(preps, rng);
+      if (rng() < 0.5) {
+        out.push(`${lead}${subj} ${op} ${amps}${unit} ${prep} ${tag}${qMark}`.trim());
+      } else {
+        out.push(`${lead}${subj} ${prep} ${tag} with current ${op} ${amps}${unit}${qMark}`.trim());
+      }
+    } else if (mode === 4) {
+      // Loading filter + panel (both orders)
+      const pct = pick(['30', '40', '50', '60', '70', '75', '80', '85', '90', '95'], rng);
+      const op = pick(allOps, rng);
+      const metric = pick(['loading', 'loaded', 'utilization', 'utilisation'], rng);
+      const prep = pick(preps, rng);
+      if (rng() < 0.5) {
+        out.push(`${lead}${subj} with ${metric} ${op} ${pct}% ${prep} ${tag}${qMark}`.trim());
+      } else {
+        out.push(`${lead}${subj} ${prep} ${tag} with ${metric} ${op} ${pct}%${qMark}`.trim());
+      }
+    } else if (mode === 5) {
+      // Fault kA filter + panel (both orders)
+      const ka = pick(['4.5', '6', '8', '10', '12', '15', '18', '20', '25', '30', '35', '50'], rng);
+      const op = pick(allOps, rng);
+      const metric = pick(['fault current', 'fault level', 'fault', 'isc'], rng);
+      const prep = pick(preps, rng);
+      if (rng() < 0.5) {
+        out.push(`${lead}${subj} with ${metric} ${op} ${ka} kA ${prep} ${tag}${qMark}`.trim());
+      } else {
+        out.push(`${lead}${subj} ${prep} ${tag} with ${metric} ${op} ${ka} kA${qMark}`.trim());
+      }
+    } else if (mode === 6) {
+      // Over-limit filter (with or without panel)
       const metric = pick(['voltage drop', 'vd', 'loading', 'fault'], rng);
-      out.push(`show ${pick(['circuits', 'cables', 'feeders'], rng)} over the ${metric} limit in ${tag}`);
+      const op = pick(gtOps, rng);
+      const the = rng() < 0.7 ? 'the ' : '';
+      if (rng() < 0.65) {
+        const prep = pick(preps, rng);
+        out.push(`${lead}${subj} ${op} ${the}${metric} limit ${prep} ${tag}${qMark}`.trim());
+      } else {
+        out.push(`${lead}${subj} ${op} ${the}${metric} limit${qMark}`.trim());
+      }
+    } else if (mode === 7) {
+      // Filter only (no panel): VD / loading / current / fault
+      const kind = Math.floor(rng() * 4);
+      const op = pick(allOps, rng);
+      if (kind === 0) {
+        const pct = pick(['1.5', '2', '2.5', '3', '3.5', '4', '5'], rng);
+        out.push(`${lead}${subj} with ${pick(['vd', 'vdrop', 'voltage drop'], rng)} ${op} ${pct}%${qMark}`.trim());
+      } else if (kind === 1) {
+        const pct = pick(['40', '50', '60', '70', '75', '80', '85', '90'], rng);
+        out.push(`${lead}${subj} with ${pick(['loading', 'utilization', 'utilisation'], rng)} ${op} ${pct}%${qMark}`.trim());
+      } else if (kind === 2) {
+        const amps = pick(['16', '20', '32', '50', '63', '100', '125', '160', '250'], rng);
+        out.push(`${lead}${subj} with current ${op} ${amps}${pick(['A', ' amps'], rng)}${qMark}`.trim());
+      } else {
+        const ka = pick(['6', '10', '15', '20', '25', '35', '50'], rng);
+        out.push(`${lead}${subj} with ${pick(['fault current', 'fault level', 'isc'], rng)} ${op} ${ka} kA${qMark}`.trim());
+      }
+    } else if (mode === 8 || mode === 9) {
+      // Level + filter (parsed by readCommand without bogus panel extraction)
+      const lvl = pick(R2_LEVEL_SPELLINGS, rng);
+      const lvlPrep = pick(['on', 'at', 'in'], rng);
+      const kind = Math.floor(rng() * 4);
+      const op = pick(allOps, rng);
+      if (kind === 0) {
+        const pct = pick(['1.5', '2', '2.5', '3', '4', '5'], rng);
+        out.push(`${lead}${subj} ${lvlPrep} ${lvl} with ${pick(['vd', 'voltage drop'], rng)} ${op} ${pct}%${qMark}`.trim());
+      } else if (kind === 1) {
+        const pct = pick(['60', '70', '80', '85', '90'], rng);
+        out.push(`${lead}${subj} ${lvlPrep} ${lvl} with ${pick(['loading', 'utilization'], rng)} ${op} ${pct}%${qMark}`.trim());
+      } else if (kind === 2) {
+        const amps = pick(['16', '32', '63', '100', '160'], rng);
+        out.push(`${lead}${subj} ${lvlPrep} ${lvl} with current ${op} ${amps}${pick(['A', ' amps'], rng)}${qMark}`.trim());
+      } else {
+        const metric = pick(['vd', 'voltage drop', 'loading', 'fault'], rng);
+        out.push(`${lead}${subj} ${lvlPrep} ${lvl} ${pick(gtOps, rng)} the ${metric} limit${qMark}`.trim());
+      }
+    } else if (mode === 10) {
+      // Panel + level + filter
+      const lvl = pick(R2_LEVEL_SPELLINGS, rng);
+      const pct = pick(['2', '2.5', '3', '4', '5'], rng);
+      const op = pick(allOps, rng);
+      out.push(`${lead}${subj} in ${tag} on ${lvl} with ${pick(['vd', 'voltage drop'], rng)} ${op} ${pct}%${qMark}`.trim());
+    } else {
+      // Bare metric-first filter
+      const op = pick(allOps, rng);
+      const pct = pick(['2', '3', '4', '5'], rng);
+      out.push(`${subj} ${op} ${pct}% ${pick(['vd', 'vdrop', 'voltage drop'], rng)}`);
     }
   }
   return out;
 }
 
-/** Programmatic Round 2 candidates for non-refused classes (deterministic via rng). */
+function generateListChangesCandidates(rng: () => number, count: number): string[] {
+  const out: string[] = [];
+  const leads = [
+    'what changed', 'what has changed', 'show changes', 'show all changes', 'show recent changes',
+    'list changes', 'list all changes', 'list recent changes', 'any changes', 'any recent changes',
+    'which changes were made', 'show me what changed', 'list what changed', 'recent changes',
+    'audit changes', 'review changes', 'check what changed', 'display recent changes',
+    'summarize changes', 'fetch recent changes', 'pull up recent changes', 'show the changes',
+  ];
+  const scopes = [
+    '', '', '', ' in the project', ' across the project', ' in this revision',
+    ' before submission', ' across all risers', ' across every tower', ' for the complex',
+    ' in the model', ' on the schedules', ' so far', ' recently',
+  ];
+  const todayPhrases = [
+    'today', 'from today', 'made today', 'since today', 'happened today',
+  ];
+  const yesterdayPhrases = [
+    'yesterday', 'since yesterday', 'from yesterday', 'made since yesterday',
+  ];
+  const weekPhrases = [
+    'this week', 'last week', 'over the past week', 'in the past week',
+    'from last week', 'from this week', 'in the last week', 'since last week',
+    'during this week', 'for the past week',
+  ];
+
+  for (let i = 0; i < count; i++) {
+    const bucket = Math.floor(rng() * 10);
+    const scope = pick(scopes, rng);
+    const q = rng() < 0.45 ? '?' : '';
+
+    if (bucket < 3) {
+      // No since
+      const lead = pick(leads, rng);
+      const extra = rng() < 0.25 ? pick(['?', '', ' please'], rng) : q;
+      out.push(`${lead}${scope}${extra}`.replace(/\s{2,}/g, ' ').trim());
+    } else if (bucket < 6) {
+      // since: 'today'
+      const mode = Math.floor(rng() * 4);
+      if (mode === 0) {
+        out.push(`${pick(leads, rng)} ${pick(todayPhrases, rng)}${scope}${q}`.replace(/\s{2,}/g, ' ').trim());
+      } else if (mode === 1) {
+        out.push(`${pick(['show', 'list', 'review', 'check', 'summarize', 'display'], rng)} today's changes${scope}${q}`.trim());
+      } else if (mode === 2) {
+        out.push(`changes ${pick(todayPhrases, rng)}${scope}${q}`.trim());
+      } else {
+        out.push(`${pick(['what', 'which'], rng)} panels changed ${pick(todayPhrases, rng)}${q}`.trim());
+      }
+    } else if (bucket < 8) {
+      // since: 'yesterday'
+      const mode = Math.floor(rng() * 4);
+      if (mode === 0) {
+        out.push(`${pick(leads, rng)} ${pick(yesterdayPhrases, rng)}${scope}${q}`.replace(/\s{2,}/g, ' ').trim());
+      } else if (mode === 1) {
+        out.push(`${pick(['show', 'list', 'review', 'check', 'summarize'], rng)} yesterday's changes${scope}${q}`.trim());
+      } else if (mode === 2) {
+        out.push(`changes ${pick(yesterdayPhrases, rng)}${scope}${q}`.trim());
+      } else {
+        out.push(`${pick(['what', 'which'], rng)} items changed ${pick(yesterdayPhrases, rng)}${q}`.trim());
+      }
+    } else {
+      // since: 'week'
+      const mode = Math.floor(rng() * 4);
+      if (mode === 0) {
+        out.push(`${pick(leads, rng)} ${pick(weekPhrases, rng)}${scope}${q}`.replace(/\s{2,}/g, ' ').trim());
+      } else if (mode === 1) {
+        out.push(`${pick(['show', 'list', 'review', 'check', 'summarize', 'audit'], rng)} this week's changes${scope}${q}`.trim());
+      } else if (mode === 2) {
+        out.push(`changes ${pick(weekPhrases, rng)}${scope}${q}`.trim());
+      } else {
+        out.push(`${pick(['what', 'which'], rng)} schedules changed ${pick(weekPhrases, rng)}${q}`.trim());
+      }
+    }
+  }
+  return out;
+}
+
+function generateRenameByLevelCandidates(rng: () => number, count: number): string[] {
+  const out: string[] = [];
+  const verbs = ['rename', 'name'];
+  const allTargets = [
+    'panels', 'boards', 'emergency panels', 'emergency boards',
+    'DBs', 'SMDBs', 'EDBs', 'MCCs', 'MDBs', 'EMDBs', 'ESMDBs', 'EMCCs',
+    'distribution boards', 'sub-main boards', 'final boards', 'emergency DBs',
+    'motor control centres', 'main boards', 'DBs and SMDBs', 'DBs and EDBs',
+    'SMDBs and MCCs', 'DBs, SMDBs and EDBs',
+  ];
+  for (let i = 0; i < count; i++) {
+    const verb = pick(verbs, rng);
+    const optAll = pick(['', 'all ', 'the ', 'all the '], rng);
+    const target = pick(allTargets, rng);
+    const byWord = pick(['by level', 'by floor'], rng);
+    const mode = Math.floor(rng() * 3);
+    if (mode === 0) {
+      out.push(`${verb} ${optAll}${target} ${byWord}`);
+    } else if (mode === 1) {
+      const lvl = pick(R2_LEVEL_SPELLINGS, rng);
+      const prep = pick(['on', 'at', 'in'], rng);
+      out.push(`${verb} ${optAll}${target} ${prep} ${lvl} ${byWord}`);
+    } else {
+      const bldg = makeBuildingName(rng);
+      const prep = pick(['in', 'at', 'on'], rng);
+      out.push(`${verb} ${optAll}${target} ${prep} ${bldg} ${byWord}`);
+    }
+  }
+  return out;
+}
+
+function generateRenameNumberCandidates(rng: () => number, count: number): string[] {
+  const out: string[] = [];
+  const verbs = ['renumber', 're-number', 'number'];
+  const btypes = [
+    'DBs', 'SMDBs', 'EDBs', 'MCCs', 'MDBs', 'EMDBs', 'ESMDBs', 'EMCCs',
+    'distribution boards', 'sub-main boards', 'final boards', 'emergency DBs',
+    'motor control centres', 'main boards', 'emergency main boards', 'emergency sub-main boards',
+  ];
+  const starts = ['1', '2', '3', '5', '10', '11', '15', '20', '25', '30', '40', '50', '100', 'one', 'two', 'three', 'five', 'ten', 'twelve', 'fifteen'];
+  for (let i = 0; i < count; i++) {
+    const verb = pick(verbs, rng);
+    const optAll = pick(['', 'all ', 'the ', 'all the '], rng);
+    const bt = pick(btypes, rng);
+    if (rng() < 0.25) {
+      out.push(`${verb} ${optAll}${bt}`);
+    } else {
+      const kw = pick(['from', 'starting at', 'starting from', 'starting'], rng);
+      out.push(`${verb} ${optAll}${bt} ${kw} ${pick(starts, rng)}`);
+    }
+  }
+  return out;
+}
+
+function generateProjectSummaryCandidates(rng: () => number, count: number): string[] {
+  const out: string[] = [];
+  const leads = [
+    'show', 'get', 'give me', 'what is the', 'compute', 'fetch', 'pull up',
+    'read out', 'summarize', 'inspect', 'display', 'check', 'print', 'view', '',
+  ];
+  const cores = [
+    'project summary', 'total connected load', 'connected load',
+    'maximum demand', 'max demand', 'total demand',
+  ];
+  const tails = [
+    '', '', ' for the project', ' across all buildings', ' across every tower',
+    ' for the whole campus', ' at main intake', ' across all risers',
+    ' for the complex', ' in this revision', ' right now', ' please',
+  ];
+  for (let i = 0; i < count; i++) {
+    const lead = pick(leads, rng);
+    const core = pick(cores, rng);
+    const tail = pick(tails, rng);
+    const q = lead.startsWith('what') ? '?' : '';
+    out.push(`${lead ? `${lead} ` : ''}${core}${tail}${q}`.trim());
+  }
+  return out;
+}
+
+function generateRunChecksCandidates(rng: () => number, count: number): string[] {
+  const out: string[] = [];
+  const tails = [
+    '', '', ' across the project', ' across every tower', ' for the whole campus',
+    ' across all risers', ' before submission', ' in this revision', ' right now',
+  ];
+  for (let i = 0; i < count; i++) {
+    const bucket = Math.floor(rng() * 3);
+    const tail = pick(tails, rng);
+    if (bucket === 0) {
+      // failing: true
+      const core = pick(
+        [
+          'what is failing', "what's failing", 'is anything failing', 'anything failing',
+          'are there any failures', 'show failing checks', 'list failing checks',
+          'show failed checks', 'list failed checks', 'any failures', 'show failures',
+          'list failures', 'which checks are failing', 'audit failed checks',
+          'review failing checks', 'inspect failed checks', 'pull up failing checks',
+        ],
+        rng,
+      );
+      const q = /^(?:what|is|are|which|any)/.test(core) && rng() < 0.7 ? '?' : '';
+      out.push(`${core}${tail}${q}`.trim());
+    } else if (bucket === 1) {
+      // failing: false (warnings)
+      const core = pick(
+        [
+          'is anything to check', 'anything to check', "what's to check", 'what needs checking',
+          'needs checking', 'any warnings', 'show warnings', 'list warnings',
+          'are there any warnings', 'review and show warnings', 'audit and show warnings',
+          'pull up and show warnings', 'quickly show warnings', 'check any warnings',
+        ],
+        rng,
+      );
+      const q = /^(?:what|is|are|any)/.test(core) && rng() < 0.7 ? '?' : '';
+      out.push(`${core}${tail}${q}`.trim());
+    } else {
+      // failing: undefined (run all checks)
+      out.push(
+        pick(
+          [
+            'run checks', 'run check', 'run compliance', 'run compliance checks',
+            'check project', 'compliance checks', 'compliance check', 'run all checks',
+          ],
+          rng,
+        ),
+      );
+    }
+  }
+  return out;
+}
+
+/** Programmatic Round 2/3 candidates for non-refused classes (deterministic via rng). */
 export function generateRound2ClassCandidates(cls: string, rng: () => number): string[] {
   switch (cls) {
     case 'setup.projectDetails':
-      return generateProjectDetailsCandidates(rng, 2500);
+      return generateProjectDetailsCandidates(rng, 5500);
     case 'setup.building':
-      return generateBuildingCandidates(rng, 2500);
+      return generateBuildingCandidates(rng, 5500);
     case 'setup.boards':
-      return generateBoardsCandidates(rng, 4500);
+      return generateBoardsCandidates(rng, 5500);
     case 'setup.jobFolder':
-      return generateJobFolderCandidates(rng, 1400);
+      return generateJobFolderCandidates(rng, 2000);
+    case 'setup.rename.byLevel':
+      return generateRenameByLevelCandidates(rng, 1800);
+    case 'setup.rename.number':
+      return generateRenameNumberCandidates(rng, 1800);
     case 'setup.rename.one':
-      return generateRenameOneCandidates(rng, 1600);
+      return generateRenameOneCandidates(rng, 2000);
     case 'goto':
-      return generateGotoCandidates(rng, 3000);
+      return generateGotoCandidates(rng, 4000);
     case 'question.get_panel':
-      return generateGetPanelCandidates(rng, 2200);
+      return generateGetPanelCandidates(rng, 2800);
     case 'question.list_panels':
-      return generateListPanelsCandidates(rng, 2600);
+      return generateListPanelsCandidates(rng, 3500);
     case 'question.circuit_results':
-      return generateCircuitResultsCandidates(rng, 1000);
+      return generateCircuitResultsCandidates(rng, 3500);
+    case 'question.list_changes':
+      return generateListChangesCandidates(rng, 3000);
+    case 'question.project_summary':
+      return generateProjectSummaryCandidates(rng, 1600);
+    case 'question.run_checks':
+      return generateRunChecksCandidates(rng, 1600);
+    default:
+      return [];
+  }
+}
+
+export interface LoosePair {
+  cleanText: string;
+  text: string;
+}
+
+function generateProjectDetailsLoosePairs(rng: () => number, count: number): LoosePair[] {
+  const fields = ['name', 'number', 'plot', 'owner', 'consultant', 'contractor'] as const;
+  const out: LoosePair[] = [];
+  const kvDelims = [': ', ':', ' = ', '=', ' - ', ' '];
+  const segSeps = [' | ', ' / ', ' - ', ' ', ', ', '; ', ' & '];
+  const prefixes = ['', '', '', 'set project details ', 'project details: ', 'project info - ', 'update project ', 'pls set ', 'proj details '];
+
+  const looseKeys: Record<(typeof fields)[number], readonly string[]> = {
+    name: ['proj', 'proj.', 'prj', 'proj name', 'prj name', 'project title', 'title', 'job name', 'projct', 'project'],
+    number: ['proj no', 'proj num', 'proj #', 'prj no', 'job no', 'job #', 'ref', 'ref no', 'no.', 'num', 'projct no', 'number'],
+    plot: ['plot', 'plt', 'plot no', 'plt no', 'plot #', 'lot', 'lot no', 'site no', 'plot num'],
+    owner: ['ownr', 'clnt', 'client name', 'owner name', 'developer', 'employer', 'clinet', 'owner', 'client'],
+    consultant: ['cons', 'cons.', 'cnslt', 'mep cons', 'mep consultant', 'design consultant', 'consutant', 'eng consultant'],
+    contractor: ['contr', 'cntr', 'cont', 'cont.', 'main contractor', 'mep contractor', 'contractr', 'builder'],
+  };
+
+  for (let i = 0; i < count; i++) {
+    const sizePool = [1, 2, 2, 3, 3, 3, 4, 4, 5, 6];
+    const k = pick(sizePool, rng);
+    const chosen = shuffleCopy(fields, rng).slice(0, k);
+    const sep = pick(segSeps, rng);
+    const kv = pick(kvDelims, rng);
+    const pre = pick(prefixes, rng);
+
+    const cleanSegs: string[] = [];
+    const looseSegs: string[] = [];
+
+    for (const f of chosen) {
+      let val: string;
+      let cleanKey: string;
+      if (f === 'name') {
+        val = makeProjectName(rng);
+        cleanKey = 'project name:';
+      } else if (f === 'number') {
+        val = makeProjectNumber(rng);
+        cleanKey = 'project number:';
+      } else if (f === 'plot') {
+        val = makePlotCode(rng);
+        cleanKey = 'plot:';
+      } else if (f === 'owner') {
+        val = makeFirm(R2_OWNER_SECOND, rng, true);
+        cleanKey = 'owner:';
+      } else if (f === 'consultant') {
+        val = makeFirm(R2_CONSULTANT_SECOND, rng);
+        cleanKey = 'consultant:';
+      } else {
+        val = makeFirm(R2_CONTRACTOR_SECOND, rng);
+        cleanKey = 'contractor:';
+      }
+      cleanSegs.push(`${cleanKey} ${val}`);
+      const lk = pick(looseKeys[f], rng);
+      looseSegs.push(`${lk}${kv}${val}`);
+    }
+
+    out.push({
+      cleanText: cleanSegs.join(', '),
+      text: `${pre}${looseSegs.join(sep)}`.replace(/\s{2,}/g, ' ').trim(),
+    });
+  }
+  return out;
+}
+
+function generateBuildingLoosePairs(rng: () => number, count: number): LoosePair[] {
+  const out: LoosePair[] = [];
+
+  for (let i = 0; i < count; i++) {
+    const bldg = makeBuildingName(rng);
+    const cleanParts: string[] = [];
+    const looseParts: string[] = [];
+
+    const rangeMode = Math.floor(rng() * 8);
+    if (rangeMode === 0) {
+      // ground to Nth (e.g. 'ground to 5th', 'GF-5F', 'ground floor to 4th floor')
+      const hi = 2 + Math.floor(rng() * 9);
+      const ord = hi === 2 ? '2nd' : hi === 3 ? '3rd' : `${hi}th`;
+      cleanParts.push('GF', `1F to ${hi}F`);
+      looseParts.push(
+        pick(
+          [
+            `ground to ${ord}`,
+            `ground to ${ord} floor`,
+            `ground floor to ${ord} floor`,
+            `GF to ${hi}F`,
+            `GF-${hi}F`,
+            `G to ${ord}`,
+            `G-${hi}F`,
+            `ground to L${hi}`,
+          ],
+          rng,
+        ),
+      );
+      if (rng() < 0.4) {
+        cleanParts.push('B1');
+        looseParts.push(pick(['B1', 'bsmt', 'basement'], rng));
+      }
+      if (rng() < 0.45) {
+        cleanParts.push('M');
+        looseParts.push(pick(['M', 'mezz', 'mezzanine'], rng));
+      }
+      if (rng() < 0.75) {
+        cleanParts.push('RF');
+        looseParts.push(pick(['RF', 'roof'], rng));
+      }
+      if (rng() < 0.35) {
+        cleanParts.push('URF');
+        looseParts.push(pick(['URF', 'upper roof'], rng));
+      }
+    } else if (rangeMode === 1) {
+      // B1/B2/B3 to NF (e.g. 'B2 to 5F', 'B1-4F', 'basement to 3rd floor')
+      const bCount = 1 + Math.floor(rng() * 2);
+      const hi = 2 + Math.floor(rng() * 7);
+      const ord = hi === 2 ? '2nd' : hi === 3 ? '3rd' : `${hi}th`;
+      if (bCount === 1) cleanParts.push('B1', 'GF', `1F to ${hi}F`);
+      else cleanParts.push('B2', 'B1', 'GF', `1F to ${hi}F`);
+      const bLabel = bCount === 1 ? pick(['B1', 'basement'], rng) : 'B2';
+      looseParts.push(
+        pick([`${bLabel} to ${hi}F`, `${bLabel}-${hi}F`, `${bLabel} to ${ord}`, `${bLabel} to ${ord} floor`], rng),
+      );
+      if (rng() < 0.4) {
+        cleanParts.push('M');
+        looseParts.push(pick(['M', 'mezz', 'mezzanine'], rng));
+      }
+      if (rng() < 0.8) {
+        cleanParts.push('RF');
+        looseParts.push(pick(['RF', 'roof'], rng));
+      }
+      if (rng() < 0.3) {
+        cleanParts.push('URF');
+        looseParts.push(pick(['URF', 'upper roof'], rng));
+      }
+    } else if (rangeMode === 2) {
+      // B2-RF / B1-RF / GF-RF (no intermediate upper floors: e.g. podium/villa/substation)
+      const kind = Math.floor(rng() * 3);
+      if (kind === 0) {
+        cleanParts.push('B2', 'B1', 'GF', 'RF');
+        looseParts.push(pick(['B2-RF', 'B2 to RF', 'B2 to roof'], rng));
+      } else if (kind === 1) {
+        cleanParts.push('B1', 'GF', 'RF');
+        looseParts.push(pick(['B1-RF', 'B1 to RF', 'basement to roof'], rng));
+      } else {
+        cleanParts.push('GF', 'RF');
+        looseParts.push(pick(['GF-RF', 'GF to RF', 'ground to roof'], rng));
+      }
+      if (rng() < 0.4) {
+        cleanParts.push('M');
+        looseParts.push(pick(['M', 'mezz'], rng));
+      }
+      if (rng() < 0.4) {
+        cleanParts.push('URF');
+        looseParts.push(pick(['URF', 'upper roof'], rng));
+      }
+    } else if (rangeMode === 3) {
+      // B2-GF / B3-GF / LG to NF
+      const kind = Math.floor(rng() * 3);
+      if (kind === 0) {
+        cleanParts.push('B2', 'B1', 'GF');
+        looseParts.push(pick(['B2-GF', 'B2 to GF', 'B2 to ground'], rng));
+      } else if (kind === 1) {
+        cleanParts.push('B3', 'B2', 'B1', 'GF');
+        looseParts.push(pick(['B3-GF', 'B3 to GF', 'B3 to ground'], rng));
+      } else {
+        const hi = 2 + Math.floor(rng() * 5);
+        cleanParts.push('LG', 'GF', `1F to ${hi}F`);
+        looseParts.push(pick([`LG to ${hi}F`, `LG-${hi}F`, `lower ground to ${hi}F`], rng));
+      }
+      if (rng() < 0.6) {
+        const hi = 2 + Math.floor(rng() * 6);
+        cleanParts.push(`1F to ${hi}F`);
+        looseParts.push(`1F-${hi}F`);
+      }
+      if (rng() < 0.7) {
+        cleanParts.push('RF');
+        looseParts.push(pick(['RF', 'roof'], rng));
+      }
+    } else {
+      // Standard levels with messy separators, abbreviations, and alternative word order
+      const cleanLvls = makeBuildingLevels(rng);
+      const messyLvls = cleanLvls
+        .replace(/,\s*/g, pick([' + ', ' / ', ' ', '; ', ', '], rng))
+        .replace(/\band\b/gi, pick(['+', '&', ''], rng))
+        .replace(/\bfloors?\b/gi, pick(['flr', 'flrs', 'lvl', 'lvls'], rng))
+        .replace(/\blevels?\b/gi, pick(['lvl', 'lvls', 'flrs'], rng));
+      const orderMode = Math.floor(rng() * 6);
+      let text: string;
+      if (orderMode === 0) text = `levels for ${bldg}: ${messyLvls}`;
+      else if (orderMode === 1) text = `floors of ${bldg} ${messyLvls}`;
+      else if (orderMode === 2) text = `${messyLvls} for ${bldg}`;
+      else if (orderMode === 3) text = `pls add ${bldg} w/ ${messyLvls}`;
+      else if (orderMode === 4) text = `${bldg} flrs ${messyLvls}`;
+      else text = `${bldg} lvls: ${messyLvls}`;
+      out.push({
+        cleanText: `add ${bldg} with ${cleanLvls}`,
+        text: text.replace(/\s{2,}/g, ' ').trim(),
+      });
+      continue;
+    }
+
+    const orderedLoose = rng() < 0.45 ? shuffleCopy(looseParts, rng) : looseParts;
+    const sep = pick([', ', ' + ', ' / ', ' ', ' & ', ' and '], rng);
+    const looseLvls = orderedLoose.join(sep);
+    const frame = Math.floor(rng() * 7);
+    let text: string;
+    if (frame === 0) text = `add ${bldg} with ${looseLvls}`;
+    else if (frame === 1) text = `${bldg} has ${looseLvls}`;
+    else if (frame === 2) text = `${bldg} flrs: ${looseLvls}`;
+    else if (frame === 3) text = `levels for ${bldg}: ${looseLvls}`;
+    else if (frame === 4) text = `${looseLvls} for ${bldg}`;
+    else if (frame === 5) text = `pls setup ${bldg} ${looseLvls}`;
+    else text = `${bldg}: ${looseLvls}`;
+
+    out.push({
+      cleanText: `add ${bldg} with ${cleanParts.join(', ')}`,
+      text: text.replace(/\s{2,}/g, ' ').trim(),
+    });
+  }
+  return out;
+}
+
+function generateListChangesLoosePairs(rng: () => number, count: number): LoosePair[] {
+  const out: LoosePair[] = [];
+  const noSince = [
+    'changelog', 'change log', 'show changelog', 'pls show change log', 'whats changed',
+    'whats new in project', 'recent edits', 'audit log', 'revision history', 'log of edits',
+    'any updates made', 'any chgs', 'shw chgs', 'list chgs', 'what did we modify',
+    'modifications made so far', 'diff log', 'recent modifications', 'history of changes',
+  ];
+  const todayLoose = [
+    'whats changed today', 'any chgs today', 'chgs today', 'edits today', 'updates today',
+    'modifications today', 'changelog today', 'what did we change today', 'shw chgs tday',
+    'whats new today', 'recent edits today', 'log for today', 'pls show chgs today',
+    'todays changes', 'todays edits', 'any updates today',
+  ];
+  const yestLoose = [
+    'whats changed since yesterday', 'chgs since yesterday', 'edits since yesterday',
+    'updates since yesterday', 'modifications since yesterday', 'diff since yesterday',
+    'any chgs yest', 'shw chgs since yest', 'yesterdays changes', 'yesterdays edits',
+    'what did we change yesterday', 'changelog since yesterday', 'pls show edits since yesterday',
+  ];
+  const weekLoose = [
+    'whats changed this week', 'chgs this week', 'chgs last week', 'chgs this wk',
+    'edits this week', 'edits over past week', 'updates this week', 'updates last week',
+    'modifications this week', 'changelog this week', 'diff last week', 'any chgs past wk',
+    'what did we modify this week', 'weekly changes', 'pls show chgs past week',
+    'this weeks changes', 'last weeks edits',
+  ];
+  const tails = ['', '', '', ' pls', ' plz', ' in project', ' across campus', ' before sub', ' for model'];
+
+  for (let i = 0; i < count; i++) {
+    const bucket = Math.floor(rng() * 4);
+    const tail = pick(tails, rng);
+    if (bucket === 0) {
+      out.push({ cleanText: 'list recent changes', text: `${pick(noSince, rng)}${tail}`.trim() });
+    } else if (bucket === 1) {
+      out.push({ cleanText: 'list changes today', text: `${pick(todayLoose, rng)}${tail}`.trim() });
+    } else if (bucket === 2) {
+      out.push({ cleanText: 'list changes since yesterday', text: `${pick(yestLoose, rng)}${tail}`.trim() });
+    } else {
+      out.push({ cleanText: 'list changes this week', text: `${pick(weekLoose, rng)}${tail}`.trim() });
+    }
+  }
+  return out;
+}
+
+function generateCircuitResultsLoosePairs(rng: () => number, count: number): LoosePair[] {
+  const out: LoosePair[] = [];
+  const cktWords = ['ckts', 'crcts', 'circuts', 'cbls', 'fdrs', 'circuits', 'cables', 'feeders'];
+  const leads = ['', 'pls ', 'shw ', 'lst ', 'chk ', 'find ', 'which ', 'show '];
+
+  for (let i = 0; i < count; i++) {
+    const tag = makePanelTag(rng);
+    const cw = pick(cktWords, rng);
+    const lead = pick(leads, rng);
+    const mode = Math.floor(rng() * 5);
+
+    if (mode === 0) {
+      out.push({
+        cleanText: `list circuits in ${tag}`,
+        text: `${lead}${cw} ${pick(['in', 'on', 'for', ''], rng)} ${tag}`.replace(/\s{2,}/g, ' ').trim(),
+      });
+    } else if (mode === 1) {
+      const pct = pick(['1.5', '2', '2.5', '3', '3.5', '4', '5'], rng);
+      const opClean = rng() < 0.7 ? 'over' : 'under';
+      const opLoose = opClean === 'over' ? pick(['>', 'over', 'abv', 'excd'], rng) : pick(['<', 'under', 'blw'], rng);
+      const withPanel = rng() < 0.65;
+      const cleanText = withPanel
+        ? `circuits with vd ${opClean} ${pct}% in ${tag}`
+        : `circuits with vd ${opClean} ${pct}%`;
+      const text = withPanel
+        ? `${lead}${cw} ${tag} vd ${opLoose} ${pct}%`
+        : `${lead}${cw} vd ${opLoose} ${pct}%`;
+      out.push({ cleanText, text: text.replace(/\s{2,}/g, ' ').trim() });
+    } else if (mode === 2) {
+      const amps = pick(['16', '20', '32', '50', '63', '100', '125', '200'], rng);
+      const opClean = rng() < 0.7 ? 'over' : 'under';
+      const opLoose = opClean === 'over' ? pick(['>', 'over', 'abv'], rng) : pick(['<', 'under', 'blw'], rng);
+      const withPanel = rng() < 0.65;
+      const cleanText = withPanel
+        ? `circuits with current ${opClean} ${amps}A in ${tag}`
+        : `circuits with current ${opClean} ${amps}A`;
+      const text = withPanel
+        ? `${lead}${cw} ${opLoose} ${amps}a ${pick(['in', 'on', ''], rng)} ${tag}`
+        : `${lead}${cw} ${opLoose} ${amps}a`;
+      out.push({ cleanText, text: text.replace(/\s{2,}/g, ' ').trim() });
+    } else if (mode === 3) {
+      const pct = pick(['60', '70', '80', '85', '90'], rng);
+      const opClean = rng() < 0.75 ? 'over' : 'under';
+      const opLoose = opClean === 'over' ? pick(['>', 'over', 'abv'], rng) : pick(['<', 'under', 'blw'], rng);
+      const lvl = pick(R2_LEVEL_SPELLINGS, rng);
+      const cleanText = `circuits with loading ${opClean} ${pct}%`;
+      const text = `${lead}${cw} on ${lvl} load ${opLoose} ${pct}%`;
+      out.push({ cleanText, text: text.replace(/\s{2,}/g, ' ').trim() });
+    } else {
+      const metric = pick(['vd', 'voltage drop', 'loading', 'fault'], rng);
+      const withPanel = rng() < 0.6;
+      const cleanText = withPanel
+        ? `circuits over the ${metric} limit in ${tag}`
+        : `circuits over the ${metric} limit`;
+      const text = withPanel
+        ? `${lead}${cw} ${tag} over ${metric} lmt`
+        : `${lead}${cw} exceeding ${metric} lmt`;
+      out.push({ cleanText, text: text.replace(/\s{2,}/g, ' ').trim() });
+    }
+  }
+  return out;
+}
+
+/** Programmatic Round 3 paired loose candidates (cleanText parsed by readCommand, text is messy). */
+export function generateRound3LoosePairs(cls: string, rng: () => number): LoosePair[] {
+  switch (cls) {
+    case 'setup.projectDetails':
+      return generateProjectDetailsLoosePairs(rng, 1400);
+    case 'setup.building':
+      return generateBuildingLoosePairs(rng, 1400);
+    case 'question.list_changes':
+      return generateListChangesLoosePairs(rng, 700);
+    case 'question.circuit_results':
+      return generateCircuitResultsLoosePairs(rng, 800);
     default:
       return [];
   }
@@ -2763,7 +3595,7 @@ export function generateRound2TooManyCandidates(rng: () => number): string[] {
     100, 110, 120, 150, 180, 200, 250, 300,
   ];
 
-  for (let i = 0; i < 800; i++) {
+  for (let i = 0; i < 1200; i++) {
     const mode = Math.floor(rng() * 5);
     const lead = pick(leads, rng);
     if (mode === 0 || mode === 1) {
@@ -2801,7 +3633,7 @@ export function generateRound2TooManyCandidates(rng: () => number): string[] {
 /** Programmatic Round 2 rule-caught refusal candidates with diverse (lowercase/spaced) tags. */
 export function generateRound2OtherRefusalCandidates(rng: () => number): string[] {
   const out: string[] = [];
-  for (let i = 0; i < 600; i++) {
+  for (let i = 0; i < 1000; i++) {
     const tag = makePanelTag(rng);
     const mode = Math.floor(rng() * 6);
     if (mode === 0) {

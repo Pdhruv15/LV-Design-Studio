@@ -548,6 +548,12 @@ def main() -> int:
         description="Run the offline evaluation on testset.jsonl."
     )
     parser.add_argument(
+        "--testset",
+        type=Path,
+        default=TESTSET_PATH,
+        help="Path to the evaluation JSONL file (default: tools/assistant-model/testset.jsonl).",
+    )
+    parser.add_argument(
         "--limit",
         type=int,
         default=None,
@@ -569,7 +575,7 @@ def main() -> int:
         "--report",
         type=Path,
         default=None,
-        help="Path to write the markdown report (default: baseline-report.md, or finetune-report.md with --adapter).",
+        help="Path to write the markdown report (default: baseline-report.md, finetune-report.md with --adapter, or <testset>-{baseline,finetune}-report.md for another --testset).",
     )
     parser.add_argument(
         "--max-tokens",
@@ -584,6 +590,12 @@ def main() -> int:
     )
     args = parser.parse_args()
 
+    testset_path = args.testset.resolve()
+    if not testset_path.exists() or not testset_path.is_file():
+        print(f"Error: testset file not found: {testset_path}", file=sys.stderr)
+        return 1
+    is_custom_testset = testset_path != TESTSET_PATH.resolve()
+
     model_dir = args.model.resolve()
     if not model_dir.exists() or not model_dir.is_dir():
         print(f"Error: local model folder not found: {model_dir}", file=sys.stderr)
@@ -596,19 +608,35 @@ def main() -> int:
             print(f"Error: adapter folder not found: {adapter_dir}", file=sys.stderr)
             return 1
 
-    if adapter_dir is not None:
-        report_path = (
-            args.report.resolve() if args.report is not None else FINETUNE_REPORT_PATH
-        )
-        if report_path.resolve() == REPORT_PATH.resolve():
+    if args.report is not None:
+        report_path = args.report.resolve()
+        if (
+            not is_custom_testset
+            and adapter_dir is not None
+            and report_path == REPORT_PATH.resolve()
+        ):
             print(
                 f"Error: refusing to overwrite {REPORT_PATH} during an --adapter run.",
                 file=sys.stderr,
             )
             return 1
         raw_out_path = HERE / ".venv" / f"{report_path.stem}-raw.jsonl"
-    elif args.report is not None:
-        report_path = args.report.resolve()
+    elif is_custom_testset:
+        suffix = "finetune-report.md" if adapter_dir is not None else "baseline-report.md"
+        report_path = (HERE / f"{testset_path.stem}-{suffix}").resolve()
+        if (
+            report_path == REPORT_PATH.resolve()
+            or report_path == FINETUNE_REPORT_PATH.resolve()
+            or (report_path.name.startswith("finetune-report") and report_path.exists())
+        ):
+            print(
+                f"Error: refusing to overwrite {report_path} for custom --testset; pass --report explicitly.",
+                file=sys.stderr,
+            )
+            return 1
+        raw_out_path = HERE / ".venv" / f"{report_path.stem}-raw.jsonl"
+    elif adapter_dir is not None:
+        report_path = FINETUNE_REPORT_PATH
         raw_out_path = HERE / ".venv" / f"{report_path.stem}-raw.jsonl"
     else:
         report_path = REPORT_PATH
@@ -626,8 +654,8 @@ def main() -> int:
     )
     from mlx_lm.sample_utils import make_sampler
 
-    test_rows = load_jsonl(TESTSET_PATH)
-    review_sentences = load_review_sentences(REVIEW_MD_PATH)
+    test_rows = load_jsonl(testset_path)
+    review_sentences = set() if is_custom_testset else load_review_sentences(REVIEW_MD_PATH)
     eval_rows = select_subset(test_rows, args.limit)
 
     if adapter_dir is not None:

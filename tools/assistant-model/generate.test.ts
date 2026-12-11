@@ -11,15 +11,15 @@ describe('assistant-model generator', () => {
       const bundle = writeAll(HERE);
       expect(bundle.testset.length).toBeGreaterThanOrEqual(800);
       expect(bundle.trainSeed.length).toBeGreaterThanOrEqual(800);
-      expect(bundle.train.length).toBeGreaterThanOrEqual(7000);
-      expect(bundle.train.length).toBeLessThanOrEqual(9000);
+      expect(bundle.train.length).toBeGreaterThanOrEqual(10500);
+      expect(bundle.train.length).toBeLessThanOrEqual(11500);
       expect(bundle.valid.length).toBeGreaterThanOrEqual(250);
     } else {
       const bundle = generateAll();
       expect(bundle.testset.length).toBeGreaterThanOrEqual(800);
       expect(bundle.trainSeed.length).toBeGreaterThanOrEqual(800);
-      expect(bundle.train.length).toBeGreaterThanOrEqual(7000);
-      expect(bundle.train.length).toBeLessThanOrEqual(9000);
+      expect(bundle.train.length).toBeGreaterThanOrEqual(10500);
+      expect(bundle.train.length).toBeLessThanOrEqual(11500);
       expect(bundle.valid.length).toBeGreaterThanOrEqual(250);
     }
   });

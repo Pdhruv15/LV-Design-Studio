@@ -14,6 +14,7 @@ import {
   generateRound2ClassCandidates,
   generateRound2OtherRefusalCandidates,
   generateRound2TooManyCandidates,
+  generateRound3LoosePairs,
   TRAIN_EXTRA_REFUSAL_TEMPLATES,
   TRAIN_EXTRA_TEMPLATES,
   TRAIN_HAND_REFUSALS,
@@ -61,34 +62,34 @@ const TEST_REFUSED_TARGET = 138;
 const TRAIN_PER_CLASS = 67;
 const MAX_JACCARD_OVERLAP = 0.8;
 
-// Fine-tuning dataset targets (Round 2):
-// train.jsonl: 6960 non-refused (4801 clear + 2159 loose) + 1040 refused = 8000 lines
-//              (60.0% clear, 27.0% loose, 13.0% refused), weighted toward weak classes.
-// valid.jsonl: 14 * (13 clear + 6 loose) + 39 refused = 305 lines
+// Fine-tuning dataset targets (Round 3):
+// train.jsonl: 9570 non-refused (5713 clear + 3857 loose) + 1430 refused = 11000 lines
+//              (51.9% clear, 35.1% loose, 13.0% refused), weighted toward weak classes.
+// valid.jsonl: 14 * (12 clear + 7 loose) + 39 refused = 305 lines
 type NonRefusedClass = Exclude<ClassName, 'refused'>;
 const FT_TRAIN_TARGETS: Record<NonRefusedClass, { clear: number; loose: number }> = {
-  'setup.boards': { clear: 759, loose: 341 },
-  goto: { clear: 552, loose: 248 },
-  'setup.building': { clear: 483, loose: 217 },
-  'setup.projectDetails': { clear: 483, loose: 217 },
-  'question.list_panels': { clear: 448, loose: 202 },
-  'question.get_panel': { clear: 380, loose: 170 },
-  'setup.jobFolder': { clear: 276, loose: 124 },
-  'setup.rename.one': { clear: 276, loose: 124 },
-  'question.circuit_results': { clear: 207, loose: 93 },
-  'setup.rename.byLevel': { clear: 193, loose: 87 },
-  'setup.rename.number': { clear: 193, loose: 87 },
-  'question.list_changes': { clear: 193, loose: 87 },
-  'question.project_summary': { clear: 179, loose: 81 },
-  'question.run_checks': { clear: 179, loose: 81 },
+  'setup.projectDetails': { clear: 745, loose: 505 },
+  'setup.building': { clear: 715, loose: 485 },
+  'setup.boards': { clear: 715, loose: 485 },
+  goto: { clear: 508, loose: 342 },
+  'question.list_panels': { clear: 448, loose: 302 },
+  'question.circuit_results': { clear: 448, loose: 302 },
+  'question.list_changes': { clear: 388, loose: 262 },
+  'question.get_panel': { clear: 358, loose: 242 },
+  'setup.jobFolder': { clear: 269, loose: 181 },
+  'setup.rename.one': { clear: 269, loose: 181 },
+  'setup.rename.byLevel': { clear: 221, loose: 149 },
+  'setup.rename.number': { clear: 221, loose: 149 },
+  'question.project_summary': { clear: 204, loose: 136 },
+  'question.run_checks': { clear: 204, loose: 136 },
 };
-const FT_VALID_CLEAR_PER_CLASS = 13;
-const FT_VALID_LOOSE_PER_CLASS = 6;
+const FT_VALID_CLEAR_PER_CLASS = 12;
+const FT_VALID_LOOSE_PER_CLASS = 7;
 const FT_TRAIN_REFUSED_BY_REASON: Record<RefusedReason, number> = {
-  'engineering-value': 240,
-  edit: 240,
-  'too-many': 320,
-  'not-supported': 240,
+  'engineering-value': 340,
+  edit: 340,
+  'too-many': 410,
+  'not-supported': 340,
 };
 const FT_VALID_REFUSED_BY_REASON: Record<RefusedReason, number> = {
   'engineering-value': 10,
@@ -147,6 +148,32 @@ function normaliseTrainingReading(reading: Reading): Reading {
     };
   }
   return reading;
+}
+
+/** Collect literal free-text values whose exact text (including casing) appears in expected JSON. */
+function extractExactCopiedValues(expected: Reading): string[] {
+  const vals: string[] = [];
+  const push = (val: string | undefined): void => {
+    if (val && val.trim().length > 0) vals.push(val.trim());
+  };
+  if (expected.type === 'setup') {
+    const cmd = expected.command;
+    if (cmd.kind === 'projectDetails') {
+      push(cmd.name);
+      push(cmd.number);
+      push(cmd.plot);
+      push(cmd.owner);
+      push(cmd.consultant);
+      push(cmd.contractor);
+    } else if (cmd.kind === 'building') {
+      push(cmd.name);
+    } else if (cmd.kind === 'jobFolder') {
+      push(cmd.template);
+    } else if (cmd.kind === 'rename' && cmd.mode === 'byLevel') {
+      push(cmd.building);
+    }
+  }
+  return vals;
 }
 
 /** Collect literal strings from expected Reading that must remain verbatim in loose variants. */
@@ -233,15 +260,24 @@ const SAFE_WORD_TYPOS: ReadonlyArray<readonly [string, string]> = [
   ['distribution', 'distrbution'],
   ['emergency', 'emrgency'],
   ['boards', 'baords'],
+  ['board', 'baord'],
   ['panels', 'panles'],
+  ['panel', 'panle'],
   ['circuits', 'circuts'],
+  ['circuit', 'circut'],
   ['feeders', 'feders'],
+  ['feeder', 'feder'],
+  ['cables', 'cabls'],
   ['schedule', 'scheudle'],
   ['schedules', 'scheudles'],
   ['summary', 'sumary'],
   ['warnings', 'warnigs'],
   ['changes', 'chages'],
+  ['changed', 'changd'],
   ['floors', 'flors'],
+  ['floor', 'flor'],
+  ['levels', 'levls'],
+  ['level', 'levl'],
   ['starting', 'startng'],
   ['folder', 'foldr'],
   ['template', 'templat'],
@@ -273,6 +309,13 @@ const SAFE_WORD_TYPOS: ReadonlyArray<readonly [string, string]> = [
   ['generate', 'genrate'],
   ['maximum', 'maxmum'],
   ['client', 'clinet'],
+  ['owner', 'ownr'],
+  ['ground', 'grnd'],
+  ['basement', 'basemnt'],
+  ['mezzanine', 'mezanine'],
+  ['yesterday', 'yestrday'],
+  ['feeding', 'feedng'],
+  ['checks', 'chcks'],
 ];
 
 const SAFE_SHORT_FORMS: ReadonlyArray<readonly [RegExp, string]> = [
@@ -281,8 +324,11 @@ const SAFE_SHORT_FORMS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bdistribution boards\b/gi, 'DBs'],
   [/\bsub-main boards\b/gi, 'SMDBs'],
   [/\bmotor control centres\b/gi, 'MCCs'],
+  [/\bmotor control centers\b/gi, 'MCCs'],
   [/\bsingle-line diagram\b/gi, 'SLD'],
+  [/\bsingle line diagram\b/gi, 'SLD'],
   [/\bCAD drawing\b/gi, 'cad dwg'],
+  [/\bfloor plan\b/gi, 'flr plan'],
   [/\bbill of quantities\b/gi, 'BOQ'],
   [/\bproject number\b/gi, 'proj no'],
   [/\bproject name\b/gi, 'proj name'],
@@ -292,16 +338,96 @@ const SAFE_SHORT_FORMS: ReadonlyArray<readonly [RegExp, string]> = [
   [/\bstarting from\b/gi, 'from'],
   [/\bstarting at\b/gi, 'from'],
   [/\bgreater than\b/gi, '>'],
+  [/\bmore than\b/gi, '>'],
   [/\bless than\b/gi, '<'],
   [/\bexceeding\b/gi, 'over'],
   [/\bplease\b/gi, 'pls'],
   [/\binfo about\b/gi, 'info'],
   [/\btell me about\b/gi, 'about'],
-  [/\bper floor\b/gi, '/floor'],
+  [/\bdetails of\b/gi, 'dtls'],
+  [/\bper floor\b/gi, '/flr'],
+  [/\bon each floor\b/gi, '/flr'],
+  [/\bfloors\b/gi, 'flrs'],
+  [/\bfloor\b/gi, 'flr'],
+  [/\bbuilding\b/gi, 'bldg'],
+  [/\bbuildings\b/gi, 'bldgs'],
+  [/\blevels\b/gi, 'lvls'],
+  [/\blevel\b/gi, 'lvl'],
+  [/\bcircuits\b/gi, 'ckts'],
+  [/\bfeeders\b/gi, 'fdrs'],
+  [/\bcables\b/gi, 'cbls'],
+  [/\bpanels\b/gi, 'pnls'],
+  [/\bboards\b/gi, 'brds'],
+  [/\bchanges\b/gi, 'chgs'],
+  [/\bchecks\b/gi, 'chks'],
+  [/\bwarnings\b/gi, 'wrngs'],
+  [/\bschedule\b/gi, 'sched'],
+  [/\bschedules\b/gi, 'scheds'],
+  [/\bconsultant\b/gi, 'cons'],
+  [/\bcontractor\b/gi, 'contr'],
+  [/\bclient\b/gi, 'clnt'],
+  [/\byesterday\b/gi, 'yest'],
+  [/\bwith\b/gi, 'w/'],
 ];
 
-const LOOSE_PREFIXES = ['pls ', 'can u ', 'hi ', 'quick ', 'need ', 'plz ', 'check: '];
-const LOOSE_SUFFIXES = [' pls', ' plz', ' thanks', ' asap', ' now', ' ..'];
+const CHAR_TYPO_NEVER_TOUCH = new Set([
+  'mdb', 'smdb', 'emdb', 'esmdb', 'db', 'edb', 'mcc', 'emcc',
+  'mdbs', 'smdbs', 'emdbs', 'esmdbs', 'dbs', 'edbs', 'mccs', 'emccs',
+  'gf', 'lg', 'rf', 'urf', 'ff', 'sf', 'tf', 'b1', 'b2', 'b3',
+  'over', 'under', 'above', 'below', 'greater', 'less', 'more',
+  'today', 'yesterday', 'week', 'sld', 'cad', 'boq', 'vd', 'vdrop', 'isc', 'ka',
+  'kva', 'kw', 'mcb', 'mccb', 'acb', 'rcbo', 'sqmm',
+]);
+
+const LOOSE_PREFIXES = ['pls ', 'plz ', 'can u ', 'hi ', 'quick ', 'need ', 'hey ', 'check: '];
+const LOOSE_SUFFIXES = [' pls', ' plz', ' thx', ' thanks', ' asap', ' now', ' ..'];
+
+/** Programmatic char-level typo on a safe non-protected alphabetic word (dropped vowel / swap / delete / double). */
+function applyCharTypo(text: string, protectedWords: Set<string>, rng: () => number): string {
+  const tokenRe = /\b[A-Za-z]{4,}\b/g;
+  const spans: Array<{ word: string; start: number; end: number }> = [];
+  let m: RegExpExecArray | null;
+  while ((m = tokenRe.exec(text)) !== null) {
+    const w = m[0];
+    const wl = w.toLowerCase();
+    if (protectedWords.has(wl) || CHAR_TYPO_NEVER_TOUCH.has(wl)) continue;
+    spans.push({ word: w, start: m.index, end: m.index + w.length });
+  }
+  if (spans.length === 0) return text;
+  const pick = spans[Math.floor(rng() * spans.length)];
+  const w = pick.word;
+  const kind = Math.floor(rng() * 4);
+  let mutated = w;
+
+  if (kind === 0) {
+    // Dropped interior vowel (e.g. "circuits" -> "crcuits", "floors" -> "flors")
+    const vowelIdx: number[] = [];
+    for (let i = 1; i < w.length - 1; i++) {
+      if (/[aeiou]/i.test(w[i])) vowelIdx.push(i);
+    }
+    if (vowelIdx.length > 0) {
+      const idx = vowelIdx[Math.floor(rng() * vowelIdx.length)];
+      mutated = w.slice(0, idx) + w.slice(idx + 1);
+    }
+  } else if (kind === 1) {
+    // Swapped adjacent interior letters (e.g. "show" -> "shwo", "panels" -> "panles")
+    const idx = 1 + Math.floor(rng() * (w.length - 2));
+    if (w[idx] !== w[idx + 1]) {
+      mutated = w.slice(0, idx) + w[idx + 1] + w[idx] + w.slice(idx + 2);
+    }
+  } else if (kind === 2) {
+    // Missing interior letter
+    const idx = 1 + Math.floor(rng() * (w.length - 2));
+    mutated = w.slice(0, idx) + w.slice(idx + 1);
+  } else {
+    // Doubled interior letter (e.g. "boards" -> "boarrds")
+    const idx = 1 + Math.floor(rng() * (w.length - 2));
+    mutated = w.slice(0, idx) + w[idx] + w.slice(idx);
+  }
+
+  if (mutated === w) return text;
+  return text.slice(0, pick.start) + mutated + text.slice(pick.end);
+}
 
 function applyWordTypo(text: string, protectedWords: Set<string>, rng: () => number): string {
   const matches: Array<readonly [string, string]> = [];
@@ -319,15 +445,13 @@ function applyWordTypo(text: string, protectedWords: Set<string>, rng: () => num
 function applyShortForm(text: string, protectedWords: Set<string>, rng: () => number): string {
   const matches: Array<readonly [RegExp, string]> = [];
   for (const pair of SAFE_SHORT_FORMS) {
-    if (pair[0].test(text)) {
-      pair[0].lastIndex = 0;
-      const m = pair[0].exec(text);
-      pair[0].lastIndex = 0;
-      if (m) {
-        const toks = m[0].toLowerCase().split(/[^a-z0-9-]+/).filter(Boolean);
-        if (toks.some((t) => protectedWords.has(t))) continue;
-        matches.push(pair);
-      }
+    pair[0].lastIndex = 0;
+    const m = pair[0].exec(text);
+    pair[0].lastIndex = 0;
+    if (m) {
+      const toks = m[0].toLowerCase().split(/[^a-z0-9-]+/).filter(Boolean);
+      if (toks.some((t) => protectedWords.has(t))) continue;
+      matches.push(pair);
     }
   }
   if (matches.length === 0) return text;
@@ -336,7 +460,7 @@ function applyShortForm(text: string, protectedWords: Set<string>, rng: () => nu
 }
 
 function applyNosInsertion(text: string, cls: ClassName): string {
-  if (cls !== 'setup.boards') return text;
+  if (cls !== 'setup.boards' && cls !== 'refused') return text;
   const m = /\b(\d+|two|three|four|five|six|seven|eight)\s+(DBs|SMDBs|EDBs|MCCs|EMCCs|MDBs|ESMDBs|EMDBs|distribution|sub-main|final|emergency|motor)\b/i.exec(
     text,
   );
@@ -344,22 +468,64 @@ function applyNosInsertion(text: string, cls: ClassName): string {
   return text.replace(m[0], `${m[1]} nos ${m[2]}`);
 }
 
-function applyRunOnOrDrop(text: string, protectedWords: Set<string>, rng: () => number): string {
+/** Drop 1 or 2 non-protected small words (articles, prepositions, filler). */
+function applyDropSmallWords(text: string, protectedWords: Set<string>, rng: () => number): string {
   let out = text;
-  // Strip semicolons/colons/commas into run-on spacing when present
-  if (/[;:,]/.test(out)) {
-    out = out.replace(/[;:,]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
-    if (out !== text) return out;
-  }
-  // Drop a safe filler word that is not protected
-  const droppables = ['the', 'all', 'please', 'kindly', 'me', 'about', 'for', 'of'];
-  const candidates = droppables.filter(
-    (w) => !protectedWords.has(w) && new RegExp(`\\b${w}\\b`, 'i').test(out),
-  );
-  if (candidates.length > 0) {
+  const droppables = [
+    'the', 'a', 'an', 'all', 'please', 'kindly', 'me', 'my', 'about', 'for', 'of',
+    'in', 'on', 'at', 'are', 'is', 'there', 'with',
+  ];
+  const count = rng() < 0.35 ? 2 : 1;
+  for (let k = 0; k < count; k++) {
+    const candidates = droppables.filter(
+      (w) => !protectedWords.has(w) && new RegExp(`\\b${w}\\b`, 'i').test(out),
+    );
+    if (candidates.length === 0) break;
     const w = candidates[Math.floor(rng() * candidates.length)];
     out = out.replace(new RegExp(`\\b${w}\\b\\s*`, 'i'), '').replace(/\s{2,}/g, ' ').trim();
-    return out;
+  }
+  return out;
+}
+
+/** Strip punctuation outside exact copied values to create run-on / no-punctuation wording. */
+function applyNoPunctOrRunOn(text: string, exactCopied: readonly string[]): string {
+  if (exactCopied.length === 0) {
+    return text.replace(/[;:,?!]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
+  }
+  // Protect exact copied spans with placeholders before stripping punctuation
+  let out = text;
+  const tokens: Array<[string, string]> = [];
+  exactCopied.forEach((val, i) => {
+    const ph = `__KEEP${i}__`;
+    if (out.includes(val)) {
+      out = out.split(val).join(ph);
+      tokens.push([ph, val]);
+    }
+  });
+  out = out.replace(/[;:,?!]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
+  for (const [ph, val] of tokens) {
+    out = out.split(ph).join(val);
+  }
+  return out;
+}
+
+/** Lowercase text while keeping exact-case copied JSON values verbatim. */
+function applyLowercaseSafe(text: string, exactCopied: readonly string[]): string {
+  if (exactCopied.length === 0) {
+    return text.toLowerCase();
+  }
+  let out = text;
+  const tokens: Array<[string, string]> = [];
+  exactCopied.forEach((val, i) => {
+    const ph = `__case${i}__`;
+    if (out.includes(val)) {
+      out = out.split(val).join(ph);
+      tokens.push([ph, val]);
+    }
+  });
+  out = out.toLowerCase();
+  for (const [ph, val] of tokens) {
+    out = out.split(ph).join(val);
   }
   return out;
 }
@@ -380,6 +546,12 @@ function loosePreservesExpected(
   expected: Reading,
 ): boolean {
   if (!variant || variant === cleanText) return false;
+  // Exact-case check for copied free-text names/values in expected JSON
+  for (const exact of extractExactCopiedValues(expected)) {
+    if (cleanText.includes(exact) && !variant.includes(exact)) {
+      return false;
+    }
+  }
   const vLower = variant.toLowerCase();
   const cLower = cleanText.toLowerCase();
   for (const req of extractRequiredSubstrings(expected)) {
@@ -411,33 +583,42 @@ function makeLooseVariant(
   rng: () => number,
 ): string | null {
   const protectedWords = extractProtectedWords(expected);
-  const modes = [0, 1, 2, 3, 4, 5];
+  const exactCopied = extractExactCopiedValues(expected);
+  const modes = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
   shuffleInPlace(modes, rng);
+
+  const applyOne = (s: string, op: number): string => {
+    if (op === 0) return applyCharTypo(s, protectedWords, rng);
+    if (op === 1) return applyWordTypo(s, protectedWords, rng);
+    if (op === 2) return applyShortForm(s, protectedWords, rng);
+    if (op === 3) return applyNosInsertion(s, cls);
+    if (op === 4) return applyDropSmallWords(s, protectedWords, rng);
+    if (op === 5) return applyNoPunctOrRunOn(s, exactCopied);
+    if (op === 6) return applyLowercaseSafe(s, exactCopied);
+    return applyWrapper(s, rng);
+  };
 
   for (const mode of modes) {
     let out = cleanText;
-    if (mode === 0) {
-      out = applyWordTypo(out, protectedWords, rng);
-    } else if (mode === 1) {
-      out = applyShortForm(out, protectedWords, rng);
-    } else if (mode === 2) {
-      out = applyNosInsertion(out, cls);
-      if (out === cleanText) out = applyRunOnOrDrop(out, protectedWords, rng);
-    } else if (mode === 3) {
-      out = applyRunOnOrDrop(out, protectedWords, rng);
-    } else if (mode === 4) {
-      out = applyWrapper(out, rng);
+    if (mode <= 7) {
+      out = applyOne(out, mode);
+      // Often chain a second transform for richer realistic messiness
+      if (rng() < 0.6) {
+        const secondOp = Math.floor(rng() * 8);
+        if (secondOp !== mode) {
+          out = applyOne(out, secondOp);
+        }
+      }
+    } else if (mode === 8) {
+      // Triple combo: typo/short-form + drop/no-punct + lowercase/wrapper
+      out = rng() < 0.5 ? applyCharTypo(out, protectedWords, rng) : applyShortForm(out, protectedWords, rng);
+      out = rng() < 0.5 ? applyDropSmallWords(out, protectedWords, rng) : applyNoPunctOrRunOn(out, exactCopied);
+      out = rng() < 0.5 ? applyLowercaseSafe(out, exactCopied) : applyWrapper(out, rng);
     } else {
-      // Combine two safe transforms (e.g. typo/short-form + run-on/wrapper)
-      const step1 =
-        rng() < 0.5
-          ? applyWordTypo(out, protectedWords, rng)
-          : applyShortForm(out, protectedWords, rng);
-      const step2 =
-        rng() < 0.5
-          ? applyRunOnOrDrop(step1, protectedWords, rng)
-          : applyWrapper(step1, rng);
-      out = step2;
+      // Lowercase + no punctuation + typo/short-form
+      out = applyLowercaseSafe(out, exactCopied);
+      out = applyNoPunctOrRunOn(out, exactCopied);
+      out = rng() < 0.5 ? applyCharTypo(out, protectedWords, rng) : applyWordTypo(out, protectedWords, rng);
     }
 
     out = out.replace(/\s{2,}/g, ' ').trim();
@@ -884,9 +1065,36 @@ export function generateAll(): GeneratedBundle {
       }
     }
 
-    // Generate loose variants from remaining clean sentences (and wrap around if needed)
+    // Generate loose variants: blend Round 3 paired loose candidates (when available)
+    // with rich makeLooseVariant transforms on remaining clean sentences.
+    const r3Pairs = generateRound3LoosePairs(cls, ftRng);
+    shuffleInPlace(r3Pairs, ftRng);
+    const pairValidTarget = r3Pairs.length > 0 ? Math.floor(FT_VALID_LOOSE_PER_CLASS * 0.5) : 0;
+    const pairTrainTarget = r3Pairs.length > 0 ? Math.floor(targetTrainLoose * 0.55) : 0;
+
+    for (const pair of r3Pairs) {
+      if (validLoose >= pairValidTarget && trainLoose >= pairTrainTarget) break;
+      if (!pair.text || pair.text === pair.cleanText) continue;
+      const expected = readCommand(pair.cleanText);
+      if (classOf(expected) !== cls) continue;
+      // Ensure exact copied free-text names/values remain verbatim in pair.text
+      const exactOk = extractExactCopiedValues(expected).every(
+        (v) => !pair.cleanText.includes(v) || pair.text.includes(v),
+      );
+      if (!exactOk) continue;
+      if (validLoose < pairValidTarget) {
+        if (tryAcceptFt({ text: pair.text, expected, cls, source: 'loose' }, ftValidEntries)) {
+          validLoose++;
+        }
+      } else if (trainLoose < pairTrainTarget) {
+        if (tryAcceptFt({ text: pair.text, expected, cls, source: 'loose' }, ftTrainEntries)) {
+          trainLoose++;
+        }
+      }
+    }
+
     const looseSources = [...cleanPool.slice(cursor), ...cleanPool.slice(0, cursor)];
-    for (let pass = 0; pass < 4 && (validLoose < FT_VALID_LOOSE_PER_CLASS || trainLoose < targetTrainLoose); pass++) {
+    for (let pass = 0; pass < 6 && (validLoose < FT_VALID_LOOSE_PER_CLASS || trainLoose < targetTrainLoose); pass++) {
       for (const item of looseSources) {
         if (validLoose >= FT_VALID_LOOSE_PER_CLASS && trainLoose >= targetTrainLoose) break;
         const variant = makeLooseVariant(item.text, item.expected, cls, ftRng);
@@ -996,12 +1204,14 @@ export function generateAll(): GeneratedBundle {
 
     const needValid = FT_VALID_REFUSED_BY_REASON[reason];
     const needTrain = FT_TRAIN_REFUSED_BY_REASON[reason];
+    const directValidTarget = Math.ceil(needValid * 0.7);
+    const directTrainTarget = Math.ceil(needTrain * 0.7);
     let gotValid = 0;
     let gotTrain = 0;
 
-    // Direct refusal sentences first
+    // Direct refusal sentences (~70%)
     for (const item of pool) {
-      if (gotValid < needValid) {
+      if (gotValid < directValidTarget) {
         if (
           tryAcceptFt(
             { text: item.text, expected: item.expected, cls: 'refused', source: item.source },
@@ -1010,7 +1220,7 @@ export function generateAll(): GeneratedBundle {
         ) {
           gotValid++;
         }
-      } else if (gotTrain < needTrain) {
+      } else if (gotTrain < directTrainTarget) {
         if (
           tryAcceptFt(
             { text: item.text, expected: item.expected, cls: 'refused', source: item.source },
@@ -1024,8 +1234,8 @@ export function generateAll(): GeneratedBundle {
       }
     }
 
-    // If a reason still needs more, add loose variants of its refusal sentences
-    for (let pass = 0; pass < 3 && (gotValid < needValid || gotTrain < needTrain); pass++) {
+    // Loose refusal variants (~30%) so messy/typoed refusal requests are also refused
+    for (let pass = 0; pass < 4 && (gotValid < needValid || gotTrain < needTrain); pass++) {
       for (const item of pool) {
         if (gotValid >= needValid && gotTrain >= needTrain) break;
         const variant = makeLooseVariant(item.text, item.expected, 'refused', ftRng);

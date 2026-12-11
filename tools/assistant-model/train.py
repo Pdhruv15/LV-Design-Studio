@@ -31,8 +31,10 @@ ADAPTERS_ROOT = HERE / ".venv" / "adapters"
 
 MAX_PROMPT_TOKENS = 200
 DEFAULT_BATCH_SIZE = 4
-DEFAULT_ITERS = 4800
-DEFAULT_SAVE_EVERY = 400
+DEFAULT_ITERS = 3500
+DEFAULT_SAVE_EVERY = 500
+DEFAULT_STEPS_PER_EVAL = 500
+DEFAULT_VAL_BATCHES = 25
 DEFAULT_NUM_LAYERS = 12
 DEFAULT_LEARNING_RATE = 1e-4
 DEFAULT_SEED = 42
@@ -223,7 +225,7 @@ def main() -> int:
             "num_layers": args.num_layers,
             "batch_size": args.batch_size,
             "iters": args.iters,
-            "val_batches": -1,
+            "val_batches": DEFAULT_VAL_BATCHES,
             "learning_rate": args.learning_rate,
             "lr_schedule": {
                 "name": "cosine_decay",
@@ -232,7 +234,7 @@ def main() -> int:
                 "arguments": [args.learning_rate, decay_steps, 1e-5],
             },
             "steps_per_report": 50,
-            "steps_per_eval": 200,
+            "steps_per_eval": DEFAULT_STEPS_PER_EVAL,
             "resume_adapter_file": resume_adapter,
             "adapter_path": str(adapter_dir),
             "save_every": DEFAULT_SAVE_EVERY,
