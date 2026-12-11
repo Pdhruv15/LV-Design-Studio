@@ -157,3 +157,28 @@ switchboard (two bus sections, coupler), feeding a ring of 5 RMUs (RRTT) and 10 
 - **E6** — Two bus sections with a coupler as the default MV switchboard (recommended) or one bus.
 - **E7** — Source names stay neutral ("Source", free-text name); no authority name printed by default.
 - **E8** — Start with E-a + E-b (calculations first, no screen change) (recommended).
+
+### E-c drawing and entry — mockup (2026-12-11)
+
+Mockup: `docs/mockups/mv-switchboard-sources-mockup.html` (PNG preview: `docs/mockups/mv-switchboard-sources-mockup.png`).
+
+The model (`MvSource`, `GridSource.off`, `GridSource.couplerOpen`) and short-circuit calculations (`src/calc/mvSources.ts`) are already in place under approved decisions E1 (MV switchboard on the same SLD above the RMU ring), E2 (PV, BESS and wind at MV through step-up transformers), E3 (sync panel drawn as one block with the set count), E6 (two bus sections with a coupler) and E7 (neutral source names). The mockup shows how the user sees and enters them across five panels:
+
+- **A. SLD, whole network** — All five sources sit in a row across the top using the app's existing `SourceKind` symbols (utility sine, generator sync panel as one dashed block for `3 × 2000 kVA, N+1`, and PV, BESS and wind each above its own step-up transformer). Below them sits the 11 kV switchboard drawn as panels in a row (incomers, coupler closed between Bus A and Bus B, two ring feeders and metering) with Bus A / B short-circuit labels (`Ik″ max / min kA`), feeding the existing 11 kV ring through `RMU-1`…`RMU-5` (`RRTT` each, `N/O` between `RMU-3` and `RMU-4`) down to 10 transformers and MDBs.
+- **B. Island case (grid off)** — The same MV bus with `GridSource.off` ticked: the grid source and incomer dim, the incomer breaker draws open and dashed with an `OFF` tag, a status pill shows `Island: 3 sets + BESS`, and Bus A / B fault labels switch to the reduced island fault levels.
+- **C. Entry form** — The existing **Panels → Transformers → MV supply and RMUs** card gains **Off** and **Coupler open** ticks on the grid source row, plus a third compact table **MV sources** (Name, Kind, Section, kVA per set, Sets, N+1, X″d % / × In, Step-up kVA / Z % / LV kV, Off) with a **+ Source** button and a firm-capacity summary line.
+- **D. Right-click menus on the SLD** — Follows the SLD right-click menu pattern: right-clicking the MV switchboard offers **Add source ▸** (Generator sets, Solar PV, Battery, Wind, Other), **Coupler: Open / Close** and **Grid: In service / Off**; right-clicking a source block offers **Edit…**, **Sets ▸** (with N+1), **Off** and **Remove**.
+- **E. Print (black-and-white) strip** — Monochrome PDF rendering of panel A (black ink only, no colour dependency) showing the sources, switchboard cubicles, coupler state, bus fault labels and top of the RMU ring.
+
+#### Decisions needed
+
+- **C1 — Where the entry form lives:** inside the existing **Panels → Transformers → MV supply and RMUs** card (recommended) or a separate MV switchboard tab.
+- **C2 — Adding sources on the SLD:** allow dropping MV sources from the SLD equipment strip as well as the MV switchboard right-click menu (recommended: both), or right-click only.
+- **C3 — Per-source fault contribution labels on the SLD:** show bus totals (`Ik″ max / min kA`) on the main SLD and keep per-source fault contribution labels only in the Short circuit study tab (recommended), or show per-source labels on the main SLD too.
+- **C4 — Switching to the island case:** drive it from the grid source **Off** tick (mirrored in the MV switchboard right-click menu) plus an island case in the Short circuit study tab (recommended), or add a separate **View → Show** island toggle.
+- **C5 — MV sources in the BOQ:** include MV sources and their step-up transformers in the BOQ as lines per kind (recommended: yes), or omit them until equipment pricing is added.
+- **C6 — Build order:** entry form first, then SLD drawing (screen and black-and-white print), then right-click menus and equipment strip drops (recommended).
+
+- **C7 — Grid-forming PV and wind:** a "Grid-forming" tick on PV and wind rows; a ticked plant can hold the island alone (like a BESS, fault level from its × In). Unticked PV and wind follow a grid, genset or BESS (recommended: add the tick, off by default).
+
+**Decided 2026-12-11:** C1–C6 as recommended; C7 added (tick, off by default).
