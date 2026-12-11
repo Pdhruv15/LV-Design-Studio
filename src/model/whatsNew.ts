@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.475', date: '2026-12-11',
+    items: [
+      { title: 'MV switchboard and sources on the SLD', text: 'When MV sources are entered (Panels → Transformers → MV supply and RMUs), the system SLD draws the MV switchboard between the grid source and the RMU ring: bus A, and bus B with the bus coupler (closed or open) when a source is on section B. Above the bus each source has its own column: genset (sets and N+1), solar PV, wind, battery or other, its step-up transformer and its breaker. Each bus shows its Ik″ max / min. With the grid off, the incomer is drawn open with an OFF mark and the bus levels are those of the island. Off sources are drawn dashed. The print is black and white like the rest of the sheet. Projects without MV sources draw as before.' }
+    ]
+  },
+  {
     version: '2.472', date: '2026-12-10',
     items: [
       { title: 'Earth riser sheet conductors, vertical length and BOQ earthing items', text: 'The earthing riser diagram now adds a Panel conductors column to the floor earth bar schedule (showing each bar\'s incoming protective conductor sizes) and states the riser cable\'s vertical length from the level heights in the notes. BOQ section I (Earthing) now includes floor earth bars with two test links, the earth riser cable (vertical length plus an editable allowance per bar, default 0.5 m, in the Earthing settings drawer), the LV room earth cable and panel earth conductors grouped by size.' }

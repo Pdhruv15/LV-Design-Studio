@@ -20,7 +20,9 @@ import { boardLocation } from '../model/levels';
 import { boardPhaseKw } from '../calc/loadSchedule';
 import { DEWA_EXTRA_Y, ELCB_ROW, LEAF_W, layoutSystem } from '../diagram/layout';
 import MvRing from '../diagram/MvRing';
-import { MV_DY, drawsRing, mvGeometry, mvLeads, mvPlan, onMvSide, type MvGeom } from '../diagram/mvArrangement';
+import MvSwitchboard from '../diagram/MvSwitchboard';
+import { MV_DY, drawsRing, mvGeometry, mvLeads, mvPlan, mvSwitchboardDy, onMvSide, sourceLabels, type MvGeom } from '../diagram/mvArrangement';
+import { mvBusFaults, mvSwitchboardGeom, type MvSwitchboardGeom } from '../diagram/mvSwitchboardLayout';
 import { partKey } from '../diagram/mvShow';
 import { panelSummary } from '../docs/mdSheet';
 import { cpcOf } from '../calc/cableTable';
@@ -126,7 +128,9 @@ export function sldLayout(project: Project, dewa: boolean, cableRefs = false, ro
   // Only a drawing that holds a board on the MV side draws the ring (not a meter cabinet's part or sheet on its own), or
   // every main board when RMUs feed nothing yet.
   const ring = drawsRing(project, whole);
-  if (ring) rootExtraY += MV_DY + mvFrameRoom(project, dewa);
+  const swbDy = mvSwitchboardDy(project, whole, plan, ring);
+  if (ring) rootExtraY += MV_DY + swbDy + mvFrameRoom(project, dewa);
+  else if (swbDy) rootExtraY += swbDy;
   const rootOrder = plan.order;
   let base = layoutSystem(project, extraY, { frames: dewa, cableRefs, rootExtraY, iec, rootOrder });
   // A DEWA main board with no outgoing panels has no frame head to hold its earth pits: it
@@ -176,6 +180,7 @@ export function sldLayout(project: Project, dewa: boolean, cableRefs = false, ro
   const final = () => layoutSystem(project, extraY, { frames: dewa, cableRefs, rootExtraY, iec, rootLeadX: rootLead, rootReachX: rootReach, endFrameX: endFrames, rootOrder });
   let layout = rootLead.size || rootReach.size || endFrames.size ? final() : base;
   let mvRing: MvGeom | undefined;
+  let mvSwb: MvSwitchboardGeom | undefined;
   if (ring) {
     // The transformer's neutral and body earth labels stand under it: the frame goes below them.
     const opts = { earth: layout.roots.some((r) => !!r.board.sourceKva && !r.board.upstreamId && hasEarthPits(r.board) && lvPitCount(r.board, planned) > 0) };
@@ -186,12 +191,18 @@ export function sldLayout(project: Project, dewa: boolean, cableRefs = false, ro
     }
     mvRing = mvGeometry(whole, plan, new Map(layout.roots.filter((r) => onMvSide(r.board)).map((r) => [r.board.id, r.x])), opts);
     layout = { ...layout, width: Math.max(layout.width, mvRing.right + 36) };
+  } else if (swbDy) {
+    const mvRoots = layout.roots.filter((r) => onMvSide(r.board) && !!r.board.sourceKva);
+    const hvGrid = whole.gridSources?.[0];
+    const anchorX = Math.max(44, (mvRoots[0]?.x ?? layout.utilityX) - 24);
+    mvSwb = mvSwitchboardGeom(whole, hvGrid, anchorX, 50 + swbDy, sourceLabels(hvGrid), mvBusFaults(whole, hvGrid));
+    if (mvSwb) layout = { ...layout, width: Math.max(layout.width, mvSwb.right + 36) };
   }
   for (const t of tieStubs.filter((x) => x.dir > 0)) {
     const r = layout.roots.find((x) => x.board.id === t.boardId);
     if (r) layout = { ...layout, width: Math.max(layout.width, (r.frame?.x2 ?? r.busX2) + TIE_STUB + Math.max(...t.text.map((x) => textWidth(x, 10))) + 12) };
   }
-  return { layout, earthLead, mvRing, tieStubs };
+  return { layout, earthLead, mvRing, mvSwb, swbDy, tieStubs };
 }
 
 /** A bus coupler from a drawn main board to one not drawn (Show): the drawn board, the side the other stands on in the
@@ -655,9 +666,9 @@ export default function SystemDiagram({
     return Object.fromEntries(faultPointResults(whole).filter((r) => !r.problem).map((r) => [r.point.id, r.ikKa]));
   }, [whole, sc, vd, ms, layers?.fault]);
   const stubTies = !!shown && !shown.overview;
-  const { layout, earthLead, mvRing, tieStubs } = useMemo(() => sldLayout(pitsProject, dewa, cableRefs, earthLift, earthPits, !!layers?.location, whole, stubTies), [pitsProject, dewa, cableRefs, earthLift, earthPits, layers?.location, whole, stubTies]);
-  // The ring arrangement draws the transformers (and every main board's supply rows) this much lower.
-  const mvDy = mvRing ? MV_DY : 0;
+  const { layout, earthLead, mvRing, mvSwb, swbDy, tieStubs } = useMemo(() => sldLayout(pitsProject, dewa, cableRefs, earthLift, earthPits, !!layers?.location, whole, stubTies), [pitsProject, dewa, cableRefs, earthLift, earthPits, layers?.location, whole, stubTies]);
+  // The ring arrangement (and MV switchboard, when drawn) draws the transformers and every main board's supply rows this much lower.
+  const mvDy = (mvRing ? MV_DY : 0) + swbDy;
   // Without it, one 11 kV line over the main boards on the 11 kV side, the utility above their middle.
   const mvRoots = layout.roots.filter((r) => onMvSide(r.board));
   const utilityX = mvRoots.length ? (mvRoots[0].x + mvRoots[mvRoots.length - 1].x) / 2 : layout.utilityX;
@@ -1523,7 +1534,15 @@ export default function SystemDiagram({
             line over the transformers (a main board on an authority LV supply has its own source). */}
         {main && mvRing && <MvRing geom={mvRing} faultPoints={faultPoints} faultIk={faultIk} selectedFault={selectedFaultId} rmuTitle={rmuTitle} sourceTitle={(g) => (g ? gridTitle(g) : undefined)}
           onFrameOpen={shown?.overview && onMenu ? (name) => onMenu({ kind: 'substation', name }, 'part', partKey({ kind: 'substation', name })) : undefined} />}
-        {main && !mvRing && mvRoots.some((r) => r.board.sourceKva) && (
+        {main && !mvRing && mvSwb && mvRoots.some((r) => r.board.sourceKva) && (
+          <g>
+            <MvSwitchboard geom={mvSwb} sourceTitle={(g) => (g ? gridTitle(g) : undefined)} />
+            {Math.max(mvSwb.ringFeedX, mvRoots[mvRoots.length - 1].x) - Math.min(mvSwb.ringFeedX, mvRoots[0].x) > 0.5 && (
+              <line x1={Math.min(mvSwb.ringFeedX, mvRoots[0].x)} y1={50 + swbDy} x2={Math.max(mvSwb.ringFeedX, mvRoots[mvRoots.length - 1].x)} y2={50 + swbDy} className="ln mv" />
+            )}
+          </g>
+        )}
+        {main && !mvRing && !mvSwb && mvRoots.some((r) => r.board.sourceKva) && (
           <g>
             <circle cx={utilityX} cy="22" r="11" className="sym" />
             <path d={`M${utilityX - 5} 22 q2.5 -6 5 0 t5 0`} className="ln" />
@@ -1601,7 +1620,7 @@ export default function SystemDiagram({
         })() : (
           <g key={`tx-${r.board.id}`} className={`tx${r.board.existing ? ' existing' : ''}`} data-lv-id={`board:${r.board.id}`} data-drop={mvRing ? `tx:${r.board.id}` : undefined} onDoubleClick={edit(onEditBoard, r.board.id)}>
             <title>Double-click to edit the transformer</title>
-            {!mvRing && <line x1={r.x} y1="50" x2={r.x} y2="78" className="ln mv" />}
+            {!mvRing && <line x1={r.x} y1={50 + swbDy} x2={r.x} y2={78 + mvDy} className="ln mv" />}
             <Sym id="tx" x={r.x} y={92 + mvDy} s={SYM_SCALE.load} />
             <text className="b" x={r.x + 24} y={86 + mvDy}>{`${txName(whole, r.board.id) ?? 'Transformer'}${r.board.existing ? ' — EXISTING' : ''}`}</text>
             <text className="m" x={r.x + 24} y={100 + mvDy}>
