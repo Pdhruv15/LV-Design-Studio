@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { readCommand, type Reading } from '../../src/assistant/reader';
-import { generateAll } from './generate';
+import { buildLeakChecker, generateAll } from './generate';
 import { jaccard, normalise, wordSet } from './normalise';
 import {
   ALL_CLASSES,
@@ -179,7 +179,78 @@ describe('assistant-model datasets and reports', () => {
   it('regenerates byte-identical files without writing', () => {
     expect(readFileSync(join(HERE, 'testset.jsonl'), 'utf8')).toBe(generated.testsetJsonl);
     expect(readFileSync(join(HERE, 'train-seed.jsonl'), 'utf8')).toBe(generated.trainSeedJsonl);
+    expect(readFileSync(join(HERE, 'train.jsonl'), 'utf8')).toBe(generated.trainJsonl);
+    expect(readFileSync(join(HERE, 'valid.jsonl'), 'utf8')).toBe(generated.validJsonl);
     expect(readFileSync(join(HERE, 'review.md'), 'utf8')).toBe(generated.reviewMd);
     expect(readFileSync(join(HERE, 'rules-score.md'), 'utf8')).toBe(generated.rulesScoreMd);
+  });
+
+  it('has valid sizes, class counts, shares, and refusal coverage for train.jsonl and valid.jsonl', () => {
+    const ftTrainRows = loadJsonl('train.jsonl');
+    const ftValidRows = loadJsonl('valid.jsonl');
+
+    expect(ftTrainRows.length).toBeGreaterThanOrEqual(11500);
+    expect(ftTrainRows.length).toBeLessThanOrEqual(12500);
+    expect(ftValidRows.length).toBeGreaterThanOrEqual(250);
+    expect(ftValidRows.length).toBeLessThanOrEqual(350);
+
+    // Every one of the 15 classes has at least 200 lines in train.jsonl
+    const counts = new Map<ClassName, number>();
+    for (const cls of ALL_CLASSES) counts.set(cls, 0);
+    const reasonCounts = new Map<string, number>();
+
+    for (const row of ftTrainRows) {
+      const cls = classOf(row.expected);
+      expect(cls).not.toBe('unclear');
+      counts.set(cls as ClassName, (counts.get(cls as ClassName) ?? 0) + 1);
+      if (row.expected.type === 'refused') {
+        reasonCounts.set(row.expected.reason, (reasonCounts.get(row.expected.reason) ?? 0) + 1);
+      }
+    }
+
+    for (const cls of ALL_CLASSES) {
+      expect(counts.get(cls) ?? 0, `train class ${cls} min count`).toBeGreaterThanOrEqual(200);
+    }
+
+    // All four refusal reasons are well covered
+    for (const reason of ['engineering-value', 'edit', 'too-many', 'not-supported']) {
+      expect(reasonCounts.get(reason) ?? 0, `refused reason ${reason}`).toBeGreaterThanOrEqual(100);
+    }
+
+    // Shares in generated.train: ~50% clear, ~32% loose, ~18% refused
+    const total = generated.train.length;
+    const refusedCount = generated.train.filter((e) => e.cls === 'refused').length;
+    const looseCount = generated.train.filter(
+      (e) => e.cls !== 'refused' && e.source === 'loose',
+    ).length;
+    const clearCount = generated.train.filter(
+      (e) => e.cls !== 'refused' && e.source === 'template',
+    ).length;
+
+    expect(clearCount / total).toBeGreaterThanOrEqual(0.45);
+    expect(clearCount / total).toBeLessThanOrEqual(0.55);
+    expect(looseCount / total).toBeGreaterThanOrEqual(0.28);
+    expect(looseCount / total).toBeLessThanOrEqual(0.36);
+    expect(refusedCount / total).toBeGreaterThanOrEqual(0.16);
+    expect(refusedCount / total).toBeLessThanOrEqual(0.20);
+  });
+
+  it('has no duplicates and no train/valid leak into testset (normalised or Jaccard > 0.8)', () => {
+    const ftTrainRows = loadJsonl('train.jsonl');
+    const ftValidRows = loadJsonl('valid.jsonl');
+    const leaks = buildLeakChecker(testRows.map((r) => r.text));
+
+    const seen = new Set<string>();
+    for (const [label, rows] of [
+      ['train.jsonl', ftTrainRows],
+      ['valid.jsonl', ftValidRows],
+    ] as const) {
+      for (const row of rows) {
+        const norm = normalise(row.text);
+        expect(seen.has(norm), `duplicate norm in ${label}: "${row.text}"`).toBe(false);
+        seen.add(norm);
+        expect(leaks(row.text), `leak into testset from ${label}: "${row.text}"`).toBe(false);
+      }
+    }
   });
 });

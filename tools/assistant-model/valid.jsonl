@@ -1,0 +1,325 @@
+{"text":"spawn ninety MCCs","expected":{"v":1,"type":"refused","reason":"too-many","message":"Limit is 50 boards per command."}}
+{"text":"contractor Pembroke Builders; consultant Wessex Building Services LLP; plot # Sector 45-D","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","contractor":"Pembroke Builders","consultant":"Wessex Building Services LLP","plot":"Sector 45-D"}}}
+{"text":"generate office fit-out folder template","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"office fit-out"}}}
+{"text":"number all the distribution boards","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"DB","start":1}}}
+{"text":"can you size a cable cross section for Db-11","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"Engineering values are not set here."}}
+{"text":"number EMCCs","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"EMCC","start":1}}}
+{"text":"circuits with fault level over 10 kA in MCC-41","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"faultKa","op":">","value":10},"panel":"MCC-41"}}}
+{"text":"are there any failures before submission","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"reposition DB-48 to L2","expected":{"v":1,"type":"refused","reason":"edit","message":"Delete and move are not supported here."}}
+{"text":"re-number all the MCCs starting 40","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"MCC","start":40}}}
+{"text":"contractor: ealing projects; client Caledonia Properties; consultant Al-Rostamani & Winchester Consultants; projct no: 78627","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","contractor":"ealing projects","owner":"Caledonia Properties","consultant":"Al-Rostamani & Winchester Consultants","number":"78627"}}}
+{"text":"Villa Marina lvls: basement 2 + urf + lvl 1 to 7 + GF + the roof","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Villa Marina","levels":["B2","GF","1F","2F","3F","4F","5F","6F","7F","RF","URF"]}}}
+{"text":"take me to fresh air unit","expected":{"v":1,"type":"goto","words":["fresh","air","unit"]}}
+{"text":"sync the BOQ to the client","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"project details: developer - Balfour & Chancery Asset Management & contr - Yorkshire & Cheltenham Group & cnslt - Kensington MEP","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","owner":"Balfour & Chancery Asset Management","contractor":"Yorkshire & Cheltenham Group","consultant":"Kensington MEP"}}}
+{"text":"add Tower W1 A levels G, third basement, 6th floor, F2, RF, the 4f, 5th level, l3, L7","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Tower W1 A","levels":["B3","GF","2F","3F","4F","5F","6F","7F","RF"]}}}
+{"text":"quickly show warnings across all risers","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"project info - consutant=Al-Habtoor Systems; contr=Rutland Infrastructure LLC","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","consultant":"Al-Habtoor Systems","contractor":"Rutland Infrastructure LLC"}}}
+{"text":"info for emcc 17","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EMCC-17"}}}
+{"text":"pull up recent changes over the past week across the project?","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"week"}}}
+{"text":"print max demand across every tower","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"details of Db32","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-32"}}}
+{"text":"client Ealing Capital LLC consutant Orchard Architects Ltd project name Oakwood Care Home 18 contractor Barton Build","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","owner":"Ealing Capital LLC","consultant":"Orchard Architects Ltd","name":"Oakwood Care Home 18","contractor":"Barton Build"}}}
+{"text":"inspect maximum demand accross every tower","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"2 MDBs feeds 2 SMDB feeding two SPN DB on basement, ground and first floor","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"MDB","count":2,"basis":"total","floors":{"list":["B1","GF","1F"]}},{"type":"SMDB","count":2,"basis":"total","under":"MDB","floors":{"list":["B1","GF","1F"]}},{"type":"DB","count":2,"basis":"total","under":"SMDB","floors":{"list":["B1","GF","1F"]}}]}}}
+{"text":"80 EMCCs","expected":{"v":1,"type":"refused","reason":"too-many","message":"Limit is 50 boards per command."}}
+{"text":"quick which panel feeds EDB22?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"EDB-22"}}}
+{"text":"swap Emdb-42 and db33","expected":{"v":1,"type":"refused","reason":"edit","message":"Delete and move are not supported here."}}
+{"text":"name main boards by flor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["MDB"]}}}
+{"text":"6 emergency sub-main board under MDB","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"ESMDB","count":6,"basis":"total","under":"MDB"}]}}}
+{"text":"job folder template Botanical Dome","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Botanical Dome"}}}
+{"text":"plz list circuit of mcc 48","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"MCC-48"}}}
+{"text":"create Tower Marina with b3, b2, b1, lg, L0, the second floor, f3, floor 4, L5, the roof & urf","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Tower Marina","levels":["B3","B2","B1","LG","GF","2F","3F","4F","5F","RF","URF"]}}}
+{"text":"quick inspet DB-11","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-11"}}}
+{"text":"display maximum demand across all risers","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"check whhat changed yesterday","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"yesterday"}}}
+{"text":"check projct summary across every tower asap","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"create one sub-main and 7 distribution board","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"SMDB","count":1,"basis":"total"},{"type":"DB","count":7,"basis":"total","under":"SMDB"}]}}}
+{"text":"show boards","expected":{"v":1,"type":"question","question":{"tool":"list_panels"}}}
+{"text":"print the single-line diagram to the site office","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"emcc-29?","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EMCC-29"}}}
+{"text":"set up the Cold Storage job folder","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Cold Storage"}}}
+{"text":"check total connected laod across every tower","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"all panels","expected":{"v":1,"type":"question","question":{"tool":"list_panels"}}}
+{"text":"about MDB-40","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-40"}}}
+{"text":"could you share panel schedules to CSV","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"renmae MDB-46 to mdb-north-1 ..","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"MDB-46","to":"MDB-NORTH-1"}}}
+{"text":"project name: Granite Arcade, owner: Vanguard Realty, consultant: Vector Advisory, contractor: Redwood Civil","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","name":"Granite Arcade","owner":"Vanguard Realty","consultant":"Vector Advisory","contractor":"Redwood Civil"}}}
+{"text":"whats feeding mcc 20?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"MCC-20"}}}
+{"text":"client: City Council,plot no Zone 21N-356","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","owner":"City Council","plot":"Zone 21N-356"}}}
+{"text":"could you import BIM model for Tower Pearl","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"set up 12 sub-mains frm SMDB29","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"SMDB","count":12,"basis":"total","under":"SMDB-29"}]}}}
+{"text":"no 44973;consultant Finsbury Partners;owner Al-Rostamani Realty Corp","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","number":"44973","consultant":"Finsbury Partners","owner":"Al-Rostamani Realty Corp"}}}
+{"text":"use 3C x 185 cable for SMDB-48","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"Engineering values are not set here."}}
+{"text":"inspect project summary right now","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"hey set power factr of emcc 38 to 0.88","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"Engineering values are not set here."}}
+{"text":"open settings","expected":{"v":1,"type":"goto","words":[],"view":"settings"}}
+{"text":"project details: cnslt - caledonia advisory, proj - Clifton Court 4, owner - Barton Trust Co","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","consultant":"caledonia advisory","name":"Clifton Court 4","owner":"Barton Trust Co"}}}
+{"text":"rename board MCC-SF2 as ESMDB-GF-01","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"MCC-SF2","to":"ESMDB-GF-01"}}}
+{"text":"contractor oxford engineering works,plot no: I-233,clint Private Villa Owner plz","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","contractor":"oxford engineering works","plot":"I-233","owner":"Private Villa Owner"}}}
+{"text":"number all EMCCs starting from 3","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"EMCC","start":3}}}
+{"text":"move Emcc 24 to TF","expected":{"v":1,"type":"refused","reason":"edit","message":"Delete and move are not supported here."}}
+{"text":"show me what changd acrooss every tower","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"edits this week across campus","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"week"}}}
+{"text":"print max demand for the project","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"info for esmdb22","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"ESMDB-22"}}}
+{"text":"renumber sub-main boards from 50","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"SMDB","start":50}}}
+{"text":"set power factor of emcc 38 to 0.88","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"Engineering values are not set here."}}
+{"text":"project no: PR-2022-219","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","number":"PR-2022-219"}}}
+{"text":"set DB-46 load to 80 kW","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"Engineering values are not set here."}}
+{"text":"setup Podium Laurel 2 with the mezz, floors 5-7, lower ground, 1F to 3F, basement 1 level","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Podium Laurel 2","levels":["B1","LG","M","1F","2F","3F","5F","6F","7F"]}}}
+{"text":"mke the Switchgear Room job folder","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Switchgear Room"}}}
+{"text":"audit changes?","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"number EDBs starting at two","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"EDB","start":2}}}
+{"text":"project: NORTH PIER TERMINAL; no M26-967; client Highgate & Trent Capital; contractor Ealing Infrastructure LLC, plot 526-526, consultant TRG Associates PLC","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","name":"NORTH PIER TERMINAL","number":"M26-967","owner":"Highgate & Trent Capital","contractor":"Ealing Infrastructure LLC","plot":"526-526","consultant":"TRG Associates PLC"}}}
+{"text":"create job folder using Art Pavilion","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Art Pavilion"}}}
+{"text":"build the Aquarium Wing job folder","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Aquarium Wing"}}}
+{"text":"quick crreate transit hub job folder","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"transit hub"}}}
+{"text":"add Podium Southgate with GF, 1F to 5F, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Podium Southgate","levels":["GF","1F","2F","3F","4F","5F","RF"]}}}
+{"text":"new job folder from BS7671 office","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"BS7671 office"}}}
+{"text":"replace Mdb 21 with an SMDB","expected":{"v":1,"type":"refused","reason":"edit","message":"Delete and move are not supported here."}}
+{"text":"set SMDB 33 load to 15 kW","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"Engineering values are not set here."}}
+{"text":"upstream for db 19","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"DB-19"}}}
+{"text":"nme edbs third by level","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["EDB"],"level":"3F"}}}
+{"text":"info for EDB-FF-47","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-FF-47"}}}
+{"text":"info for edb-11","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-11"}}}
+{"text":"renumber sub-main bards","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"SMDB","start":1}}}
+{"text":"what changed today across all risers","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"today"}}}
+{"text":"make job folder using Tennis Pavilion","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Tennis Pavilion"}}}
+{"text":"details of Smdb-45","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-45"}}}
+{"text":"quick sync the boq to the client","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"check yestrday's chgs recently?","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"yesterday"}}}
+{"text":"can you sync floor plans to the contractor","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"rename panel DB-49 to DB-ROOF-55","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-49","to":"DB-ROOF-55"}}}
+{"text":"which MCCs are on ground flr thanks","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"GF","boardType":"MCC"}}}
+{"text":"please pick ratings for mcc 45","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"Engineering values are not set here."}}
+{"text":"four sub main board per EMDB19","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"SMDB","count":4,"basis":"parent","under":"EMDB-19"}]}}}
+{"text":"Wing A lvls: 1st lvls to 3rd lvls + the roof + the upper roof","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Wing A","levels":["1F","2F","3F","RF","URF"]}}}
+{"text":"list this week's changes for the complex","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"week"}}}
+{"text":"number main boards","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"MDB","start":1}}}
+{"text":"show DBs in 6F","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"6F","boardType":"DB"}}}
+{"text":"hey can you size a cable cross section for Db-11","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"Engineering values are not set here."}}
+{"text":"need set SMDB 33 load to 15 kW","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"Engineering values are not set here."}}
+{"text":"can you upload all drawins to csv","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"2 MDB feeding 13 SMDBs, then 46 DBs under SMDB","expected":{"v":1,"type":"refused","reason":"too-many","message":"Limit is 50 boards per command."}}
+{"text":"rename DBs and EDBs on Podium Oasis by level","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["DB","EDB"],"building":"Podium Oasis"}}}
+{"text":"project Marlow & Kennington Clinic;number 2023/102;consultant: Severn Advisory Co;contractor Arden Projects;owner: Arden Partners Inc;plot number: Block 12 Lot 36","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","name":"Marlow & Kennington Clinic","number":"2023/102","consultant":"Severn Advisory Co","contractor":"Arden Projects","owner":"Arden Partners Inc","plot":"Block 12 Lot 36"}}}
+{"text":"set up sixty MCCs","expected":{"v":1,"type":"refused","reason":"too-many","message":"Limit is 50 boards per command."}}
+{"text":"rename panel smdb-24 to db-lighting-gf","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"SMDB-24","to":"DB-LIGHTING-GF"}}}
+{"text":"find cable voltage drop < 4%","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"vdPct","op":"<","value":4}}}}
+{"text":"what is the conected load","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"fetch projct summary before issue","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"show me all boards on L0?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"GF"}}}
+{"text":"add 56 sub main","expected":{"v":1,"type":"refused","reason":"too-many","message":"Limit is 50 boards per command."}}
+{"text":"1 MDB feeding 16 SMDBs, then 53 DBs under SMDB plz","expected":{"v":1,"type":"refused","reason":"too-many","message":"Limit is 50 boards per command."}}
+{"text":"add Block Summit with B3, B2, B1, GF, floors 1 to 4, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Block Summit","levels":["B3","B2","B1","GF","1F","2F","3F","4F","RF"]}}}
+{"text":"which checks are failing in this revision?","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"number all ESMDBs starting from 3","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"ESMDB","start":3}}}
+{"text":"help me suggest a feeder cable for MDB 33","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"Engineering values are not set here."}}
+{"text":"please sync the project to the client","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"quick changes made sicne yesterday the schedules?","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"yesterday"}}}
+{"text":"what MCB should I use for Db 36?","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"Engineering values are not set here."}}
+{"text":"view max demand across all buildings","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"need check for any failures before issue","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"pls make job foldr from medical clinic","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"medical clinic"}}}
+{"text":"contractor: Oxford Engineering Works, plot number: 965-8353, number JOB/24/665","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","contractor":"Oxford Engineering Works","plot":"965-8353","number":"JOB/24/665"}}}
+{"text":"list circuits of Emdb 41","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"EMDB-41"}}}
+{"text":"job folder: Subway Depot","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Subway Depot"}}}
+{"text":"1 MDB feeding 16 SMDBs, then 53 DBs under SMDB","expected":{"v":1,"type":"refused","reason":"too-many","message":"Limit is 50 boards per command."}}
+{"text":"purrge SMDB-43 from Podium Eastgate","expected":{"v":1,"type":"refused","reason":"edit","message":"Delete and move are not supported here."}}
+{"text":"Villa 4 floors: level 0, ff to f4 and the roof floor","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Villa 4","levels":["GF","1F","2F","3F","4F","RF"]}}}
+{"text":"edb-l31 single line thx","expected":{"v":1,"type":"goto","words":[],"panel":"EDB-L31","view":"sld"}}
+{"text":"what MCB should I use Db 36?","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"Engineering values are not set here."}}
+{"text":"run compliance","expected":{"v":1,"type":"question","question":{"tool":"run_checks"}}}
+{"text":"1 sub main board feeding five TPN DB and 2 emergency DB under ESMDB per floor on 1F, 2F and 3F","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"SMDB","count":1,"basis":"floor","floors":{"list":["1F","2F","3F"]}},{"type":"DB","count":5,"basis":"floor","under":"SMDB","floors":{"list":["1F","2F","3F"]}},{"type":"EDB","count":2,"basis":"floor","under":"ESMDB","floors":{"list":["1F","2F","3F"]}}]}}}
+{"text":"contr: RKP Contractors Ltd, owner: Clarendon & Tyne Asset Management, consultant: Tyne & Islington Associates, plot #: BM-625-55 pls","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","contractor":"RKP Contractors Ltd","owner":"Clarendon & Tyne Asset Management","consultant":"Tyne & Islington Associates","plot":"BM-625-55"}}}
+{"text":"replace Mdb 21 w/ an SMDB","expected":{"v":1,"type":"refused","reason":"edit","message":"Delete and move are not supported here."}}
+{"text":"name all ESMDBs in 7F by levl ..","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["ESMDB"],"level":"7F"}}}
+{"text":"tell me abbout mcc33","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MCC-33"}}}
+{"text":"put 51 nos DBs for Villa Meridian","expected":{"v":1,"type":"refused","reason":"too-many","message":"Limit is 50 boards per command."}}
+{"text":"renmae panel edb 34 to smdb-east-02","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"EDB-34","to":"SMDB-EAST-02"}}}
+{"text":"create 200 nos boards","expected":{"v":1,"type":"refused","reason":"too-many","message":"Limit is 50 boards per command."}}
+{"text":"liist ckts on esmdb10","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"ESMDB-10"}}}
+{"text":"what items changed from yesterday?","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"yesterday"}}}
+{"text":"one main boards feeding 4 sub-main board, then two emergency main boards feeding 4 emergency sub-main board","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"MDB","count":1,"basis":"total"},{"type":"SMDB","count":4,"basis":"total","under":"MDB"},{"type":"EMDB","count":2,"basis":"total"},{"type":"ESMDB","count":4,"basis":"total","under":"EMDB"}]}}}
+{"text":"choose breaker rating for SMDB-42","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"Engineering values are not set here."}}
+{"text":"info about mcc 16","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MCC-16"}}}
+{"text":"check connected load across all risers","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"re-numbr EDBs","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"EDB","start":1}}}
+{"text":"create the Food Court job folder","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Food Court"}}}
+{"text":"can you export DB 49","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"build job folder ussing industrial plant","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"industrial plant"}}}
+{"text":"add 200 emrgency dbs for podium horizon","expected":{"v":1,"type":"refused","reason":"too-many","message":"Limit is 50 boards per command."}}
+{"text":"goto the floorplan","expected":{"v":1,"type":"goto","words":[],"view":"cad"}}
+{"text":"needs checking in this revision","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"call board SMDB-36 db-pantry-01","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"SMDB-36","to":"DB-PANTRY-01"}}}
+{"text":"moe emcc 24 to tf","expected":{"v":1,"type":"refused","reason":"edit","message":"Delete and move are not supported here."}}
+{"text":"new Villa Quartz levels: the ground floor, the mezz, 1st level, the second floor, 3rd, fourth, the roof & urf","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Villa Quartz","levels":["GF","M","1F","2F","3F","4F","RF","URF"]}}}
+{"text":"rename the distribution boards on Tower S2 by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["DB"],"building":"Tower S2"}}}
+{"text":"new Tower N2 levels: basement, l0, mezzanine, L1, L3, L5, upper roof","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Tower N2","levels":["B1","GF","M","1F","3F","5F","URF"]}}}
+{"text":"please replace db42 with an MDB","expected":{"v":1,"type":"refused","reason":"edit","message":"Delete and move are not supported here."}}
+{"text":"show circuit in EMCC16 on 2nd floor with voltage drop exceeding 5%","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"vdPct","op":">","value":5},"panel":"EMCC-16"}}}
+{"text":"one hundred and ten DBs on level 8","expected":{"v":1,"type":"refused","reason":"too-many","message":"Limit is 50 boards per command."}}
+{"text":"generate mosque annex folder template","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"mosque annex"}}}
+{"text":"dscribe smdb 25","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-25"}}}
+{"text":"history of changes","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"upsteam of db25","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"DB-25"}}}
+{"text":"goto facade lighting cad drawing","expected":{"v":1,"type":"goto","words":["facade","lighting"],"view":"cad"}}
+{"text":"hey create two main distribution boards feeding 3 nos sub-main, then 4 distribution board under SMDB and 1 motor control centres under MDB","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"MDB","count":2,"basis":"total"},{"type":"SMDB","count":3,"basis":"total","under":"MDB"},{"type":"DB","count":4,"basis":"total","under":"SMDB"},{"type":"MCC","count":1,"basis":"total","under":"MDB"}]}}}
+{"text":"changes from yesterday across every tower?","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"yesterday"}}}
+{"text":"what panels changed from today?","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"today"}}}
+{"text":"cables with fault greater than 50 kA on smdb22","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"faultKa","op":">","value":50},"panel":"SMDB-22"}}}
+{"text":"settup 7 spn dbs per mdb 8 l1 l2 and l3","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":7,"basis":"parent","under":"MDB-08","floors":{"list":["1F","2F","3F"]}}]}}}
+{"text":"info emcc-37","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EMCC-37"}}}
+{"text":"rename all the MCCs in fourth floor by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["MCC"],"level":"4F"}}}
+{"text":"gotto db44","expected":{"v":1,"type":"goto","words":[],"panel":"DB-44"}}
+{"text":"rename all the EMCCs by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["EMCC"]}}}
+{"text":"fetch recent changes from last week in the model?","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"week"}}}
+{"text":"project number: REF-9116J; contractor: UHC Electromechanical Co; project name: Dorset Theater Refurbishment","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","number":"REF-9116J","contractor":"UHC Electromechanical Co","name":"Dorset Theater Refurbishment"}}}
+{"text":"set up 2 MDB each feeding 9 sub-main","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"MDB","count":2,"basis":"total"},{"type":"SMDB","count":9,"basis":"parent","under":"MDB"}]}}}
+{"text":"consultant Cumberland Studio LLP;project name: Mayfair-Court Wing;owner KRA Developments Co","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","consultant":"Cumberland Studio LLP","name":"Mayfair-Court Wing","owner":"KRA Developments Co"}}}
+{"text":"which checks are failing across every tower?","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"re-number all the main brds starting ten","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"MDB","start":10}}}
+{"text":"connected load across every tower","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"setup 2 main boards, 3 sub-mains and 2 MCCs under MDB","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"MDB","count":2,"basis":"total"},{"type":"SMDB","count":3,"basis":"total","under":"MDB"},{"type":"MCC","count":2,"basis":"total","under":"MDB"}]}}}
+{"text":"jump to settings for SMDB-14","expected":{"v":1,"type":"goto","words":[],"panel":"SMDB-14","view":"settings"}}
+{"text":"renmae panel esmdb-27 to edb-exit-41","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"ESMDB-27","to":"EDB-EXIT-41"}}}
+{"text":"Podium Riverside South with g basement 1 second thorugh fourth floor and rf","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Podium Riverside South","levels":["B1","GF","2F","3F","4F","RF"]}}}
+{"text":"lits failed checks across the project","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"call board esmdb-b2-28 DB-GF-01","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"ESMDB-B2-28","to":"DB-GF-01"}}}
+{"text":"Podium Marina lvls: 1st basement + lower ground + G + 1st lvl + 2nd lvl + 3rd lvl + 4th lvl + 5th lvl + 6th lvl + 7th lvl + 8th lvl + roof + the upper roof","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Podium Marina","levels":["B1","LG","GF","1F","2F","3F","4F","5F","6F","7F","8F","RF","URF"]}}}
+{"text":"rename db-11 to DB-GF-01","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-11","to":"DB-GF-01"}}}
+{"text":"edb-19 single line daigram","expected":{"v":1,"type":"goto","words":[],"panel":"EDB-19","view":"sld"}}
+{"text":"move EDB-41 to L8","expected":{"v":1,"type":"refused","reason":"edit","message":"Delete and move are not supported here."}}
+{"text":"list circuit above 4% vd of EMCC-27","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"vdPct","op":">","value":4},"panel":"EMCC-27"}}}
+{"text":"calculate lighting lux for Podium N1 3","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"create Villa Kestrel has second basement to basement, LG, l0, the mezzanine, floors 1 to 16, RF levels","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Villa Kestrel","levels":["B2","B1","LG","GF","M","1F","2F","3F","4F","5F","6F","7F","8F","9F","10F","11F","12F","13F","14F","15F","16F","RF"]}}}
+{"text":"list failing chcks before submission","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"add 200 emergency DBs for Podium Horizon","expected":{"v":1,"type":"refused","reason":"too-many","message":"Limit is 50 boards per command."}}
+{"text":"build Greenhouse Complex folder templat","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Greenhouse Complex"}}}
+{"text":"call SMDB 38 db-carpark-b1","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"SMDB-38","to":"DB-CARPARK-B1"}}}
+{"text":"tell me abotu EMCC-18?","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EMCC-18"}}}
+{"text":"Wing Corniche levels: b3, b2, b1, LG, the ground floor, mezzanine floor, 1st floor, 2nd floor, RF, URF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Wing Corniche","levels":["B3","B2","B1","LG","GF","M","1F","2F","RF","URF"]}}}
+{"text":"renumber sub-main boards startng at 5","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"SMDB","start":5}}}
+{"text":"list ESMDBs on level 7","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"7F","boardType":"ESMDB"}}}
+{"text":"anything failing?","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"reconect SMDB-41 under MDB-41","expected":{"v":1,"type":"refused","reason":"edit","message":"Delete and move are not supported here."}}
+{"text":"pls renumber the ESMDBs starting at 3","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"ESMDB","start":3}}}
+{"text":"find cable with fault current greater than 25 kA","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"faultKa","op":">","value":25}}}}
+{"text":"name all the emergency panels on Block Northgate by level","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["EMDB","ESMDB","EDB"],"building":"Block Northgate"}}}
+{"text":"calculate cable size for DB-44","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"Engineering values are not set here."}}
+{"text":"descrbe esmdb 16","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"ESMDB-16"}}}
+{"text":"feeder for esmdb37","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"ESMDB-37"}}}
+{"text":"show all EDBs at 2nd","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"2F","boardType":"EDB"}}}
+{"text":"find circuits with utilization under 75% on Esmdb-31","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"loadingPct","op":"<","value":75},"panel":"ESMDB-31"}}}
+{"text":"any feeders in ESMDB 04 wtih fault exceeding 20 kA?","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"faultKa","op":">","value":20},"panel":"ESMDB-04"}}}
+{"text":"pull up failed checks across every tower","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"set up 2 emergency smdbs under esmdb each floor 1f, 2f and 3f","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"ESMDB","count":2,"basis":"floor","under":"ESMDB","floors":{"list":["1F","2F","3F"]}}]}}}
+{"text":"consultant Lincoln Advisory Corp","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","consultant":"Lincoln Advisory Corp"}}}
+{"text":"are there any warnigs right now","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"ESMDB27 setting ..","expected":{"v":1,"type":"goto","words":[],"panel":"ESMDB-27","view":"settings"}}
+{"text":"re-number the emergency main boards starting at 10","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"EMDB","start":10}}}
+{"text":"number the SMDBs","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"SMDB","start":1}}}
+{"text":"could you write a tender cover letter pls","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"show me what changed so far","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"show MCCs in first","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"1F","boardType":"MCC"}}}
+{"text":"get maximum demand for all wings","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"re-number emergency sub-main boards starting at 2","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"ESMDB","start":2}}}
+{"text":"show all EMCCs on F2","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"2F","boardType":"EMCC"}}}
+{"text":"name the emergency boards on Tower Cypress by level","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["EMDB","ESMDB","EDB"],"building":"Tower Cypress"}}}
+{"text":"view connected load","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"show circuits in EMCC04","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EMCC-04"}}}
+{"text":"name all the panels in level 3 by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","level":"3F"}}}
+{"text":"about DB33","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-33"}}}
+{"text":"anything failing right now?","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"inspect failed checks for the whole campus","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"emdb 13 settings","expected":{"v":1,"type":"goto","words":[],"panel":"EMDB-13","view":"settings"}}
+{"text":"add 2 MDB feeding 15 SMDBs, then 57 DBs under SMDB","expected":{"v":1,"type":"refused","reason":"too-many","message":"Limit is 50 boards per command."}}
+{"text":"Villa 12 1 leevels lg ground floor 1st to 5th floor & rf","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Villa 12 1","levels":["LG","GF","1F","2F","3F","4F","5F","RF"]}}}
+{"text":"read out connected load across all risers","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"rename panel EMDB 42 to DB-LIGHT-01","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"EMDB-42","to":"DB-LIGHT-01"}}}
+{"text":"what MCCs are at the 2nd floor?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"2F","boardType":"MCC"}}}
+{"text":"pull up project summary wings","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"name all SMDBs on Building A by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["SMDB"],"building":"Building A"}}}
+{"text":"set up Tower Flint floors basement 1, SF to 6F & rf","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Tower Flint","levels":["B1","2F","3F","4F","5F","6F","RF"]}}}
+{"text":"number all EMCCs starrting at 3","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"EMCC","start":3}}}
+{"text":"new Tower Oasis with first floor to l4, l0, m, roof","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Tower Oasis","levels":["GF","M","1F","2F","3F","4F","RF"]}}}
+{"text":"make job folder from ferry terminal","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"ferry terminal"}}}
+{"text":"pls what's to check before submission?","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"print total connected load for the whole campus","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"reame board smdb-21 as emdb-gen-43","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"SMDB-21","to":"EMDB-GEN-43"}}}
+{"text":"setup 5 sub-mains fed from smdb39, 1 emergency MCCs fed from ESMDB-42","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"SMDB","count":5,"basis":"total","under":"SMDB-39"},{"type":"EMCC","count":1,"basis":"total","under":"ESMDB-42"}]}}}
+{"text":"rename all the SMDBs and MCCs at Building 4 by level","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["SMDB","MCC"],"building":"Building 4"}}}
+{"text":"contractor: orchard electromechanical, client: Suffolk Estates Corp, plot no Block 4 Lot 29, project name: Newhaven Tower Wing B, consultant A&H Associates Co","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","contractor":"orchard electromechanical","owner":"Suffolk Estates Corp","plot":"Block 4 Lot 29","name":"Newhaven Tower Wing B","consultant":"A&H Associates Co"}}}
+{"text":"setup one emergency main distribution board, seven emergency distribution board","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EMDB","count":1,"basis":"total"},{"type":"EDB","count":7,"basis":"total","under":"EMDB"}]}}}
+{"text":"circuits under 2% vdrop","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"vdPct","op":"<","value":2}}}}
+{"text":"take me to cooling tower","expected":{"v":1,"type":"goto","words":["cooling","tower"]}}
+{"text":"reconnect SMDB-41 under MDB-41","expected":{"v":1,"type":"refused","reason":"edit","message":"Delete and move are not supported here."}}
+{"text":"pls split edb-15 into two boards","expected":{"v":1,"type":"refused","reason":"edit","message":"Delete and move are not supported here."}}
+{"text":"use 3C x 16 cable for DB-45","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"Engineering values are not set here."}}
+{"text":"hi name all the main boards by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["MDB"]}}}
+{"text":"which circuits on smdb-l3-26 with current > 250 amps?","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":">","value":250},"panel":"SMDB-L3-26"}}}
+{"text":"display connected load right now","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"mdb25 scheudles","expected":{"v":1,"type":"goto","words":[],"panel":"MDB-25","view":"schedule"}}
+{"text":"fetch recent changes today before submission","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"today"}}}
+{"text":"rename board EDB42 as db-lighting-gf","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"EDB-42","to":"DB-LIGHTING-GF"}}}
+{"text":"info on mdb 33","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-33"}}}
+{"text":"name all the emergency panels in Block E1 by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["EMDB","ESMDB","EDB"],"building":"Block E1"}}}
+{"text":"create one sub-main from smdb-b1-30, then five motor control centres from ESMDB-48","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"SMDB","count":1,"basis":"total","under":"SMDB-B1-30"},{"type":"MCC","count":5,"basis":"total","under":"ESMDB-48"}]}}}
+{"text":"show warnings across all risers","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"name the DBs, SMDBs and EDBs at 7th floor by level","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["DB","SMDB","EDB"],"level":"7F"}}}
+{"text":"open db-m-44 sched","expected":{"v":1,"type":"goto","words":[],"panel":"DB-M-44","view":"schedule"}}
+{"text":"job folder template bus garage","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"bus garage"}}}
+{"text":"needs checking across all risers","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"circuits for ESMDB 41","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"ESMDB-41"}}}
+{"text":"show circuits below 5% voltage drop of mcc 25","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"vdPct","op":"<","value":5},"panel":"MCC-25"}}}
+{"text":"create Podium S2 1 has the lower ground floor, L0, 2nd level, the roof, upper roof","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Podium S2 1","levels":["LG","GF","2F","RF","URF"]}}}
+{"text":"show warnings for all wings plz","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"13 MDB, B2 to B1","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"MDB","count":13,"basis":"total","floors":{"from":"B2","to":"B1"}}]}}}
+{"text":"need 1 main board, 2 sub-main distribution board, then 3 SPN DB under SMDB, then 1 motor control centers under SMDB","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"MDB","count":1,"basis":"total"},{"type":"SMDB","count":2,"basis":"total","under":"MDB"},{"type":"DB","count":3,"basis":"total","under":"SMDB"},{"type":"MCC","count":1,"basis":"total","under":"SMDB"}]}}}
+{"text":"lst crcts in EMDB44","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"EMDB-44"}}}
+{"text":"what schedules changed from last week","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"week"}}}
+{"text":"call MCC-GF4 db-rooftop-01","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"MCC-GF4","to":"DB-ROOFTOP-01"}}}
+{"text":"show me pnls above vd limit","expected":{"v":1,"type":"question","question":{"tool":"list_panels","filter":{"field":"vdPct","op":">","overLimit":true}}}}
+{"text":"rename ESMDB 34 to DB-L2-02","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"ESMDB-34","to":"DB-L2-02"}}}
+{"text":"Villa F floors: f3, f4, f5, f2, f1, the roof floor, f6, mezzanine floor, f8 and f7","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Villa F","levels":["M","1F","2F","3F","4F","5F","6F","7F","8F","RF"]}}}
+{"text":"give me total demnd please","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"job floder: Steel Depot ..","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Steel Depot"}}}
+{"text":"quick could you share panel schhedules to CSV","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"review today's changes across all risers?","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"today"}}}
+{"text":"todays changes across campus","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"today"}}}
+{"text":"mdb-11 reports","expected":{"v":1,"type":"goto","words":[],"panel":"MDB-11","view":"documents"}}
+{"text":"can you upload all drawings to CSV","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"pls get rid of EDB18","expected":{"v":1,"type":"refused","reason":"edit","message":"Delete and move are not supported here."}}
+{"text":"transfer SMDB-41 to L3","expected":{"v":1,"type":"refused","reason":"edit","message":"Delete and move are not supported here."}}
+{"text":"name all emergency panels in L3 by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["EMDB","ESMDB","EDB"],"level":"3F"}}}
+{"text":"any cables in ESMDB39 on level 10 with vd greater than 2%","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"vdPct","op":">","value":2},"panel":"ESMDB-39"}}}
+{"text":"find feeder on basement 1 over the vd limit","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"vdPct","op":">","overLimit":true}}}}
+{"text":"put 51 DBs for Villa Meridian","expected":{"v":1,"type":"refused","reason":"too-many","message":"Limit is 50 boards per command."}}
+{"text":"call mdb-24 mcc-pump-01","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"MDB-24","to":"MCC-PUMP-01"}}}
+{"text":"MDB-41 schedules","expected":{"v":1,"type":"goto","words":[],"panel":"MDB-41","view":"schedule"}}
+{"text":"open booster pump settings","expected":{"v":1,"type":"goto","words":["booster","pump"],"view":"settings"}}
+{"text":"renumber all the motor control centres starting 15","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"MCC","start":15}}}
+{"text":"hi three DBs per SMDB-41","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":3,"basis":"parent","under":"SMDB-41"}]}}}
+{"text":"print single-line diagram to the site office","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"find ESMDBs on the level 8","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"8F","boardType":"ESMDB"}}}
+{"text":"which MDBs with isc under 10 kA","expected":{"v":1,"type":"question","question":{"tool":"list_panels","filter":{"field":"faultKa","op":"<","value":10}}}}
+{"text":"set up sixty MCCs thanks","expected":{"v":1,"type":"refused","reason":"too-many","message":"Limit is 50 boards per command."}}
+{"text":"rename mdb 9 as DB-STUDIO-46","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"MDB-09","to":"DB-STUDIO-46"}}}
+{"text":"one final distribution board under smdb 5 and 1 spn dbs from smdb 38, 1 mcc fed from emdb-b2-12","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":1,"basis":"total","under":"SMDB-05"},{"type":"DB","count":1,"basis":"total","under":"SMDB-38"},{"type":"MCC","count":1,"basis":"total","under":"EMDB-B2-12"}]}}}
+{"text":"name main boards Building G by level","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["MDB"],"building":"Building G"}}}
+{"text":"purge SMDB-43 from Podium Eastgate","expected":{"v":1,"type":"refused","reason":"edit","message":"Delete and move are not supported here."}}
+{"text":"quick show ESMDB-44 single-line diagrma","expected":{"v":1,"type":"goto","words":[],"panel":"ESMDB-44","view":"sld"}}
+{"text":"show circuts on F5 load abv 90%","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"loadingPct","op":">","value":90}}}}
+{"text":"pls rename all ESMDBs on Podium Richmond by lvel","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["ESMDB"],"building":"Podium Richmond"}}}
+{"text":"name the dbs, smdbs and edbs by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["DB","SMDB","EDB"]}}}
+{"text":"list all MCCs in F6","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"6F","boardType":"MCC"}}}
+{"text":"jump to EMCC18","expected":{"v":1,"type":"goto","words":[],"panel":"EMCC-18"}}
+{"text":"renumber distribution baords from fifteen","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"DB","start":15}}}
+{"text":"can u list faild checks across all risers","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"rename board mcc-26 as EDB-EXIT-02","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"MCC-26","to":"EDB-EXIT-02"}}}
+{"text":"rename smdb-24 to db-chiller-52","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"SMDB-24","to":"DB-CHILLER-52"}}}
+{"text":"lst crcts on L3 load under 60%","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"loadingPct","op":"<","value":60}}}}
+{"text":"go to Emdb 23 setting","expected":{"v":1,"type":"goto","words":[],"panel":"EMDB-23","view":"settings"}}
+{"text":"make job folder using Print Works pls","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Print Works"}}}
