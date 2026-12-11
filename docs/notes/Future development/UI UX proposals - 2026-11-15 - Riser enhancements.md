@@ -255,3 +255,12 @@ Each step is one PR with tests.
 8. **Grouping on the Boards by level sheet** (panels in D1, floors in E2):
    - Group only when the kind, breaker and cable match, with a count (suggested).
    - Or keep grouping by kind, with the range of ratings.
+
+## B4 mockup (2026-12-11)
+
+Mockup: [riser-one-way-source-board-mockup.html](../../mockups/riser-one-way-source-board-mockup.html) (G+10 sample: MDB-1, 800 A ACB, 1000 A Cu busway, 11 tap-offs, TCL 625.0 kW, DF 0.80, MD 500.0 kW, Ib 772.9 A, TX-1 555.6 kVA / 37.0 %). Shows Today vs Proposed for MDB-1's MD form (plus a black-and-white PDF export preview) and MDB-1's SLD.
+
+Open decisions before building B4:
+- **A. Totals and transformer sizing:** keep MDB-1 TCL, DF, MD, Ib, and TX-1 loading identical to today — diversity applied once, with any explicit riser diversity shown as a single line everywhere **(recommended)**.
+- **B. Initial state of the 11 tap-off sub-rows on MDB-1's on-screen MD form:** start **collapsed** (`▸ 11 tap-offs` toggle to expand inline) **(recommended)**, or start expanded by default?
+- **C. PDF / Excel MD form for MDB-1:** print **one outgoing line** for the busbar riser plus a footnote pointing to the Busbar Riser MD form **(recommended)**, or also print all 11 indented sub-rows on MDB-1's PDF?
