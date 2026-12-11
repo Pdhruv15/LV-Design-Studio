@@ -35,12 +35,20 @@ export function mvGenerationKva(project: Pick<Project, 'mvSources' | 'gridSource
   return sum;
 }
 
-/** True when the grid source is off and at least one generator set (else battery) on its MV bus is on. */
-export function mvIslandFormed(project: Pick<Project, 'mvSources' | 'gridSources'>, gridId?: string): boolean {
+/** True when an MV source can hold an islanded MV bus on its own (generator, battery, or grid-forming PV/wind). */
+export const mvSourceFormsIsland = (s: Pick<MvSource, 'kind' | 'gridForming'>): boolean =>
+  s.kind === 'generator' || s.kind === 'battery' || ((s.kind === 'pv' || s.kind === 'wind') && !!s.gridForming);
+
+/** Active MV sources that hold the island on a grid source's MV bus when the grid is off. */
+export function mvIslandHolders(project: Pick<Project, 'mvSources' | 'gridSources'>, gridId?: string): MvSource[] {
   const g = gridId !== undefined ? (project.gridSources ?? []).find((x) => x.id === gridId) : project.gridSources?.[0];
-  if (!g?.off) return false;
-  const on = mvSourcesOf(project).filter((s) =>
-    !s.off && mvRatedKva(s) > 0 && mvSourceGridId(project, s) === g.id && (!g.couplerOpen || (s.section ?? 'A') === 'A')
+  if (!g?.off) return [];
+  return mvSourcesOf(project).filter((s) =>
+    !s.off && mvRatedKva(s) > 0 && mvSourceGridId(project, s) === g.id && (!g.couplerOpen || (s.section ?? 'A') === 'A') && mvSourceFormsIsland(s)
   );
-  return on.some((s) => s.kind === 'generator') || on.some((s) => s.kind === 'battery');
+}
+
+/** True when the grid source is off and at least one generator set, battery or grid-forming PV/wind on its MV bus is on. */
+export function mvIslandFormed(project: Pick<Project, 'mvSources' | 'gridSources'>, gridId?: string): boolean {
+  return mvIslandHolders(project, gridId).length > 0;
 }

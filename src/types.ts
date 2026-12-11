@@ -473,6 +473,8 @@ export interface MvSource {
   xr?: number;
   /** Fault current multiple (× In) for inverter sources. */
   faultMultiple?: number;
+  /** PV or wind with grid-forming inverters: can hold the island alone, like a battery. Unticked PV and wind follow a grid, genset or battery. */
+  gridForming?: boolean;
   /** Step-up transformer to the MV bus; absent = connected directly at MV. */
   stepUp?: { kva: number; zPct: number; xr?: number; lvKv: number };
   /** Out of service: excluded from capacity and fault calculations. */
