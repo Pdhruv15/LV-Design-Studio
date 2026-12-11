@@ -20,6 +20,8 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
+from checks import guard, tidy
+
 # Enforce strictly offline execution before importing model libraries.
 os.environ["HF_HUB_OFFLINE"] = "1"
 os.environ["TRANSFORMERS_OFFLINE"] = "1"
@@ -424,6 +426,7 @@ def build_report(
     records: List[Dict[str, Any]],
     latencies: List[float],
     is_adapter: bool = False,
+    checks: bool = False,
 ) -> str:
     total = len(records)
     exact_total = sum(1 for r in records if r["exact"])
@@ -486,10 +489,12 @@ def build_report(
         "",
         finetune_line,
         "",
+        *(["Code checks (`checks.py`: `guard` + `tidy`): **on**.", ""] if checks else []),
         "## Summary",
         "",
         "| Metric | Result |",
         "|---|---|",
+        *(["| Code checks (`checks.py`) | on |"] if checks else []),
         f"| Overall exact match | {exact_total} / {total} ({overall_pct}%) |",
         f"| Loose / hand-checked lines (`review.md`) | {loose_exact} / {len(loose_recs)} ({pct_int(loose_exact, len(loose_recs))}%) |",
         f"| Clear / rule-matched lines | {other_exact} / {len(other_recs)} ({pct_int(other_exact, len(other_recs))}%) |",
@@ -587,6 +592,11 @@ def main() -> int:
         "--no-cache",
         action="store_true",
         help="Disable shared prefix KV cache reuse.",
+    )
+    parser.add_argument(
+        "--checks",
+        action="store_true",
+        help="Apply checks.guard() before using the model and checks.tidy() after.",
     )
     args = parser.parse_args()
 
@@ -744,44 +754,51 @@ def main() -> int:
             cls = class_of(expected)
             in_review = text in review_sentences
 
-            full_ids = list(
-                tokenizer.apply_chat_template(
-                    prefix_messages + [{"role": "user", "content": text}],
-                    add_generation_prompt=True,
-                    tokenize=True,
-                )
-            )
-
             t0 = time.perf_counter()
-            if (
-                prefix_cache is not None
-                and len(full_ids) > prefix_len
-                and full_ids[:prefix_len] == prefix_ids
-            ):
-                suffix_ids = full_ids[prefix_len:]
-                raw_out = generate(
-                    model,
-                    tokenizer,
-                    prompt=suffix_ids,
-                    max_tokens=args.max_tokens,
-                    sampler=sampler,
-                    prompt_cache=prefix_cache,
-                )
-                extra = cache_length(prefix_cache) - prefix_len
-                if extra > 0:
-                    trim_prompt_cache(prefix_cache, extra)
+            guarded = guard(text) if args.checks else None
+            if guarded is not None:
+                raw_out = json.dumps(guarded, separators=(",", ":"), ensure_ascii=False)
+                parsed = guarded
+                elapsed = time.perf_counter() - t0
             else:
-                raw_out = generate(
-                    model,
-                    tokenizer,
-                    prompt=full_ids,
-                    max_tokens=args.max_tokens,
-                    sampler=sampler,
+                full_ids = list(
+                    tokenizer.apply_chat_template(
+                        prefix_messages + [{"role": "user", "content": text}],
+                        add_generation_prompt=True,
+                        tokenize=True,
+                    )
                 )
-            elapsed = time.perf_counter() - t0
+                if (
+                    prefix_cache is not None
+                    and len(full_ids) > prefix_len
+                    and full_ids[:prefix_len] == prefix_ids
+                ):
+                    suffix_ids = full_ids[prefix_len:]
+                    raw_out = generate(
+                        model,
+                        tokenizer,
+                        prompt=suffix_ids,
+                        max_tokens=args.max_tokens,
+                        sampler=sampler,
+                        prompt_cache=prefix_cache,
+                    )
+                    extra = cache_length(prefix_cache) - prefix_len
+                    if extra > 0:
+                        trim_prompt_cache(prefix_cache, extra)
+                else:
+                    raw_out = generate(
+                        model,
+                        tokenizer,
+                        prompt=full_ids,
+                        max_tokens=args.max_tokens,
+                        sampler=sampler,
+                    )
+                elapsed = time.perf_counter() - t0
+                parsed = parse_first_json_object(raw_out)
+                if args.checks and parsed is not None:
+                    parsed = tidy(parsed)
             latencies.append(elapsed)
 
-            parsed = parse_first_json_object(raw_out)
             invalid_json = parsed is None
             exact = parsed is not None and readings_equal(parsed, expected)
             refused_at_all = parsed is not None and parsed.get("type") == "refused"
@@ -816,7 +833,12 @@ def main() -> int:
                     f"last {elapsed:.2f}s)"
                 )
 
-    report_md = build_report(records, latencies, is_adapter=(adapter_dir is not None))
+    report_md = build_report(
+        records,
+        latencies,
+        is_adapter=(adapter_dir is not None),
+        checks=args.checks,
+    )
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(report_md, encoding="utf-8")
     print(f"Wrote report: {report_path}")

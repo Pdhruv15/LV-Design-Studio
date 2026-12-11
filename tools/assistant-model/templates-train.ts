@@ -2066,15 +2066,52 @@ function makeBuildingName(rng: () => number): string {
   return `${pre} ${name}`;
 }
 
+function ordinalSuffixR4(n: number): string {
+  const mod100 = n % 100;
+  if (mod100 >= 11 && mod100 <= 13) return 'th';
+  const mod10 = n % 10;
+  if (mod10 === 1) return 'st';
+  if (mod10 === 2) return 'nd';
+  if (mod10 === 3) return 'rd';
+  return 'th';
+}
+
+function spellUpperLevelR4(n: number, rng: () => number): string {
+  const ord = `${n}${ordinalSuffixR4(n)}`;
+  const forms: string[] = [
+    `${n}F`,
+    `${n}f`,
+    ord,
+    `${ord} floor`,
+    `${ord} level`,
+    `level ${n}`,
+    `floor ${n}`,
+    `L${n}`,
+    `l${n}`,
+    `F${n}`,
+    `f${n}`,
+  ];
+  if (n === 1) forms.push('FF', 'ff', 'first', 'first floor', 'the first floor');
+  else if (n === 2) forms.push('SF', 'sf', 'second', 'second floor', 'the second floor');
+  else if (n === 3) forms.push('TF', 'tf', 'third', 'third floor', 'the third floor');
+  else if (n === 4) forms.push('fourth', 'fourth floor', 'the fourth floor');
+  else if (n === 5) forms.push('fifth', 'fifth floor', 'the fifth floor');
+  const chosen = pick(forms, rng);
+  return rng() < 0.12 && !chosen.startsWith('the ') ? `the ${chosen}` : chosen;
+}
+
 function makeBuildingLevels(rng: () => number): string {
   const parts: string[] = [];
 
-  // Basements (all spellings + ranges + reversed ranges)
-  const bMode = Math.floor(rng() * 10);
+  // Basements (every spelling + ranges + reversed ranges)
+  const bMode = Math.floor(rng() * 11);
   if (bMode === 0) {
     parts.push(
       pick(
-        ['B1', 'basement', 'the basement', 'basement 1', 'first basement', '1st basement'],
+        [
+          'B1', 'b1', 'basement', 'the basement', 'basement 1', 'basement 1 level',
+          'first basement', '1st basement', '1st basement floor',
+        ],
         rng,
       ),
     );
@@ -2083,13 +2120,18 @@ function makeBuildingLevels(rng: () => number): string {
       pick(
         [
           'B2, B1',
+          'b2, b1',
           'B2 to B1',
           'B2-B1',
+          'b2-b1',
           'B2 through B1',
           'B1 to B2',
+          'B1-B2',
           'second basement, first basement',
           '2nd basement to 1st basement',
+          'second basement to basement',
           'basement 2 to basement 1',
+          'basement 2 through basement 1',
           'basement 2, basement 1',
         ],
         rng,
@@ -2100,59 +2142,84 @@ function makeBuildingLevels(rng: () => number): string {
       pick(
         [
           'B3, B2, B1',
+          'b3, b2, b1',
           'B3 to B1',
           'B3-B1',
+          'b3-b1',
           'B3 through B1',
           'B1 to B3',
+          'B1-B3',
           'third basement, second basement, first basement',
           '3rd basement to 1st basement',
+          'third basement to first basement',
           'basement 3 to basement 1',
+          'basement 3 through basement 1',
           'basement 3, basement 2, basement 1',
         ],
         rng,
       ),
     );
   } else if (bMode === 3) {
-    parts.push(pick(['B3, B2', 'B2', 'basement 2', '2nd basement', 'B3', '3rd basement'], rng));
+    parts.push(
+      pick(
+        [
+          'B3, B2', 'B3 to B2', 'B2', 'basement 2', '2nd basement', 'second basement',
+          'B3', '3rd basement', 'third basement', 'basement 3',
+        ],
+        rng,
+      ),
+    );
   }
 
   // Lower ground
   if (rng() < 0.35) {
-    parts.push(pick(['LG', 'lower ground', 'lower ground floor', 'the lower ground floor'], rng));
+    parts.push(
+      pick(['LG', 'lg', 'lower ground', 'lower ground floor', 'the lower ground', 'the lower ground floor'], rng),
+    );
   }
 
   // Ground
-  if (rng() < 0.9) {
+  if (rng() < 0.88) {
     parts.push(
-      pick(['GF', 'G', 'ground', 'ground floor', 'the ground floor', 'level 0', 'L0'], rng),
+      pick(
+        ['GF', 'gf', 'G', 'g', 'ground', 'ground floor', 'the ground', 'the ground floor', 'level 0', 'L0', 'l0'],
+        rng,
+      ),
     );
   }
 
   // Mezzanine
   if (rng() < 0.5) {
-    parts.push(pick(['M', 'mezz', 'mezzanine', 'mezzanine floor', 'the mezzanine'], rng));
+    parts.push(
+      pick(['M', 'm', 'mezz', 'mezzanine', 'mezzanine floor', 'the mezzanine', 'the mezz'], rng),
+    );
   }
 
-  // Upper floors (all spellings, ranges, reversed ranges, non-contiguous)
-  const uMode = Math.floor(rng() * 9);
+  // Upper floors (every spelling, ranges, reversed ranges, mixed-style ranges, multi-range, high-rise up to 40F)
+  const uMode = Math.floor(rng() * 11);
   if (uMode === 0) {
-    const lo = 1 + Math.floor(rng() * 2);
-    const hi = lo + 2 + Math.floor(rng() * 10);
+    const lo = 1 + Math.floor(rng() * 3);
+    const hi = lo + 2 + Math.floor(rng() * 12);
     const kw = pick(['floors', 'levels', 'floor', 'level'], rng);
     const conn = pick([' to ', '-', ' through '], rng);
-    parts.push(`${kw} ${lo}${conn}${hi}`);
+    if (rng() < 0.2) parts.push(`${kw} ${hi}${conn}${lo}`);
+    else parts.push(`${kw} ${lo}${conn}${hi}`);
   } else if (uMode === 1) {
-    const lo = 1 + Math.floor(rng() * 2);
-    const hi = lo + 2 + Math.floor(rng() * 12);
-    const style = Math.floor(rng() * 7);
-    if (style === 0) parts.push(`${lo}F to ${hi}F`);
-    else if (style === 1) parts.push(`L${lo} to L${hi}`);
-    else if (style === 2) parts.push(`F${lo} to F${hi}`);
-    else if (style === 3) parts.push(`${lo}F-${hi}F`);
-    else if (style === 4) parts.push(`L${lo}-L${hi}`);
-    else if (style === 5) parts.push(`F${lo}-F${hi}`);
-    else parts.push(`level ${lo} to level ${hi}`);
+    const lo = 1 + Math.floor(rng() * 3);
+    const hi = lo + 2 + Math.floor(rng() * 14);
+    const conn = pick([' to ', '-', ' through '], rng);
+    const style = Math.floor(rng() * 9);
+    if (style === 0) parts.push(`${lo}F${conn}${hi}F`);
+    else if (style === 1) parts.push(`L${lo}${conn}L${hi}`);
+    else if (style === 2) parts.push(`F${lo}${conn}F${hi}`);
+    else if (style === 3) parts.push(`${lo}f${conn}${hi}f`);
+    else if (style === 4) parts.push(`l${lo}${conn}l${hi}`);
+    else if (style === 5) parts.push(`level ${lo}${conn}level ${hi}`);
+    else if (style === 6) parts.push(`floor ${lo}${conn}floor ${hi}`);
+    else if (style === 7) parts.push(`${lo}${ordinalSuffixR4(lo)}${conn}${hi}${ordinalSuffixR4(hi)} floor`);
+    else parts.push(`${lo}${ordinalSuffixR4(lo)}${conn}${hi}${ordinalSuffixR4(hi)}`);
   } else if (uMode === 2) {
+    // Mixed-style or named-ordinal ranges accepted by expandBuildingLevelPart
     parts.push(
       pick(
         [
@@ -2160,6 +2227,10 @@ function makeBuildingLevels(rng: () => number): string {
           'first to fourth floor',
           'first to fifth floor',
           'first to fifth',
+          'first through fifth floor',
+          'second to fifth floor',
+          'second through fourth floor',
+          'third to fifth floor',
           '1st to 3rd floor',
           '1st to 4th floor',
           '1st to 5th',
@@ -2168,35 +2239,40 @@ function makeBuildingLevels(rng: () => number): string {
           '1st-8th floor',
           '2nd to 5th floor',
           '2nd through 7th floor',
-          'second to fifth floor',
           'FF to 4F',
           'FF-5F',
+          'ff to 6f',
+          'FF to TF',
           'SF to 6F',
+          'TF to 8F',
+          'L1 to 5F',
+          'F1 to L6',
+          'first floor to 6th floor',
           '5F to 1F',
           '4th to 1st floor',
+          'fifth to first floor',
+          '10F to 1F',
         ],
         rng,
       ),
     );
   } else if (uMode === 3) {
-    const spells = [
-      ['first floor', 'second floor', 'third floor'],
-      ['first', 'second', 'third', 'fourth'],
-      ['first', 'second', 'third', 'fourth', 'fifth'],
-      ['FF', 'SF', 'TF'],
-      ['FF', 'SF', 'TF', '4F'],
-      ['1st floor', '2nd floor', '3rd floor', '4th floor'],
-      ['1st', '2nd', '3rd', '4th', '5th'],
-      ['level 1', 'level 2', 'level 3', 'level 4'],
-      ['floor 1', 'floor 2', 'floor 3'],
-      ['F1', 'F2', 'F3', 'F4'],
-    ];
-    parts.push(...pick(spells, rng));
+    // Enumerated upper floors with varied spellings
+    const count = 2 + Math.floor(rng() * 5);
+    const start = rng() < 0.7 ? 1 : 2;
+    for (let i = start; i < start + count; i++) {
+      parts.push(spellUpperLevelR4(i, rng));
+    }
   } else if (uMode === 4) {
-    const count = 2 + Math.floor(rng() * 6);
-    const prefix = pick(['L', 'F', ''], rng);
-    const suffix = prefix === '' ? 'F' : '';
-    for (let i = 1; i <= count; i++) parts.push(`${prefix}${i}${suffix}`);
+    const count = 2 + Math.floor(rng() * 7);
+    const style = Math.floor(rng() * 5);
+    for (let i = 1; i <= count; i++) {
+      if (style === 0) parts.push(`${i}F`);
+      else if (style === 1) parts.push(`L${i}`);
+      else if (style === 2) parts.push(`F${i}`);
+      else if (style === 3) parts.push(`level ${i}`);
+      else parts.push(`${i}${ordinalSuffixR4(i)} floor`);
+    }
   } else if (uMode === 5) {
     // Non-contiguous floors
     const picks = pick(
@@ -2207,34 +2283,65 @@ function makeBuildingLevels(rng: () => number): string {
         ['level 1', 'level 2', 'level 5'],
         ['FF', 'TF', '5F', '7F'],
         ['F1', 'F2', 'F4', 'F8'],
+        ['first', 'third', 'fifth', '8F'],
+        ['2nd floor', '4th floor', '6th floor'],
       ],
       rng,
     );
     parts.push(...picks);
   } else if (uMode === 6) {
-    parts.push(pick(['1F', 'first floor', 'FF', 'level 1', 'L1', 'F1', '1st floor'], rng));
+    parts.push(spellUpperLevelR4(1 + Math.floor(rng() * 5), rng));
   } else if (uMode === 7) {
-    // High-rise range
-    const hi = 10 + Math.floor(rng() * 16);
-    parts.push(pick([`1F to ${hi}F`, `L1-${hi === 10 ? 'L10' : `L${hi}`}`, `floors 1 to ${hi}`, `levels 1-${hi}`], rng));
+    // High-rise range up to 40F
+    const lo = rng() < 0.7 ? 1 : 1 + Math.floor(rng() * 5);
+    const hi = 10 + Math.floor(rng() * 31);
+    const ordLo = `${lo}${ordinalSuffixR4(lo)}`;
+    const ordHi = `${hi}${ordinalSuffixR4(hi)}`;
+    parts.push(
+      pick(
+        [
+          `${lo}F to ${hi}F`,
+          `${lo}F-${hi}F`,
+          `L${lo}-L${hi}`,
+          `L${lo} to L${hi}`,
+          `F${lo} to F${hi}`,
+          `floors ${lo} to ${hi}`,
+          `levels ${lo}-${hi}`,
+          `levels ${lo} through ${hi}`,
+          `${ordLo} to ${ordHi} floor`,
+        ],
+        rng,
+      ),
+    );
+  } else if (uMode === 8) {
+    // Two disjoint ranges (e.g. podium + tower floors)
+    const a2 = 2 + Math.floor(rng() * 4);
+    const b1 = a2 + 2;
+    const b2 = b1 + 2 + Math.floor(rng() * 6);
+    parts.push(pick([`1F to ${a2}F`, `L1-L${a2}`, `floors 1 to ${a2}`], rng));
+    parts.push(pick([`${b1}F to ${b2}F`, `L${b1}-L${b2}`, `floors ${b1}-${b2}`], rng));
+  } else if (uMode === 9) {
+    // Single short range 1F..3F/4F/5F in diverse spellings
+    const hi = 2 + Math.floor(rng() * 4);
+    parts.push(`${spellUpperLevelR4(1, rng)} to ${spellUpperLevelR4(hi, rng)}`);
   } else {
     // No upper floors (e.g. basement + ground + mezzanine + roof)
   }
 
   // Roof & Upper roof
   if (rng() < 0.8) {
-    parts.push(pick(['RF', 'roof', 'roof floor', 'the roof'], rng));
+    parts.push(pick(['RF', 'rf', 'roof', 'roof floor', 'the roof', 'the roof floor'], rng));
   }
   if (rng() < 0.45) {
-    parts.push(pick(['URF', 'upper roof', 'upper roof floor', 'the upper roof'], rng));
+    parts.push(pick(['URF', 'urf', 'upper roof', 'upper roof floor', 'the upper roof', 'the upper roof floor'], rng));
   }
 
   if (parts.length === 0) {
     parts.push('GF', '1F', 'RF');
   }
 
-  // Frequently shuffle order (40%) so model learns canonical levelRank sorting
-  const ordered = rng() < 0.4 ? shuffleCopy(parts, rng) : parts;
+  // Frequently shuffle order (45%) so model learns canonical levelRank sorting
+  const ordered = rng() < 0.45 ? shuffleCopy(parts, rng) : parts;
   if (ordered.length === 1) return ordered[0];
   const last = ordered[ordered.length - 1];
   const head = ordered.slice(0, -1).join(', ');
@@ -3206,9 +3313,9 @@ function generateRunChecksCandidates(rng: () => number, count: number): string[]
 export function generateRound2ClassCandidates(cls: string, rng: () => number): string[] {
   switch (cls) {
     case 'setup.projectDetails':
-      return generateProjectDetailsCandidates(rng, 5500);
+      return generateProjectDetailsCandidates(rng, 6800);
     case 'setup.building':
-      return generateBuildingCandidates(rng, 5500);
+      return generateBuildingCandidates(rng, 7800);
     case 'setup.boards':
       return generateBoardsCandidates(rng, 5500);
     case 'setup.jobFolder':
@@ -3224,7 +3331,7 @@ export function generateRound2ClassCandidates(cls: string, rng: () => number): s
     case 'question.get_panel':
       return generateGetPanelCandidates(rng, 2800);
     case 'question.list_panels':
-      return generateListPanelsCandidates(rng, 3500);
+      return generateListPanelsCandidates(rng, 5200);
     case 'question.circuit_results':
       return generateCircuitResultsCandidates(rng, 3500);
     case 'question.list_changes':
@@ -3569,13 +3676,154 @@ function generateCircuitResultsLoosePairs(rng: () => number, count: number): Loo
   return out;
 }
 
-/** Programmatic Round 3 paired loose candidates (cleanText parsed by readCommand, text is messy). */
+function generateListPanelsLoosePairs(rng: () => number, count: number): LoosePair[] {
+  const out: LoosePair[] = [];
+  const allBoardTypes: ReadonlyArray<readonly [string, string]> = [
+    ['boards', 'boards'],
+    ['panels', 'panels'],
+    ['brds', 'boards'],
+    ['pnls', 'panels'],
+    ['DBs', 'DBs'],
+    ['dbs', 'DBs'],
+    ['final dbs', 'DBs'],
+    ['SMDBs', 'SMDBs'],
+    ['smdbs', 'SMDBs'],
+    ['sub-mains', 'SMDBs'],
+    ['MDBs', 'MDBs'],
+    ['mdbs', 'MDBs'],
+    ['main boards', 'MDBs'],
+    ['EDBs', 'EDBs'],
+    ['edbs', 'EDBs'],
+    ['emerg dbs', 'EDBs'],
+    ['MCCs', 'MCCs'],
+    ['mccs', 'MCCs'],
+    ['EMDBs', 'EMDBs'],
+    ['ESMDBs', 'ESMDBs'],
+    ['EMCCs', 'EMCCs'],
+  ];
+  const leads = ['', 'pls ', 'shw ', 'lst ', 'find ', 'chk ', 'show me ', 'give me ', 'which ', 'any '];
+
+  for (let i = 0; i < count; i++) {
+    const mode = Math.floor(rng() * 10);
+    const lead = pick(leads, rng);
+
+    if (mode <= 2) {
+      // Upstream / feeds loose phrasings
+      const tag = makePanelTag(rng);
+      const q = rng() < 0.5 ? '?' : '';
+      const pat = pick(
+        [
+          `who feeds ${tag}${q}`,
+          `what supplies ${tag}${q}`,
+          `which board is feeding ${tag}${q}`,
+          `which panel supplies ${tag}${q}`,
+          `parent board of ${tag}${q}`,
+          `upstream panel for ${tag}${q}`,
+          `upstream board of ${tag}${q}`,
+          `source board for ${tag}${q}`,
+          `feeder panel of ${tag}${q}`,
+          `pls show feeder of ${tag}`,
+          `find upstream of ${tag}`,
+          `whats feeding ${tag}${q}`,
+        ],
+        rng,
+      );
+      out.push({ cleanText: `what feeds ${tag}`, text: pat });
+    } else if (mode <= 5) {
+      // Level + optional boardType loose phrasings
+      const [looseSubj, cleanSubj] = pick(allBoardTypes, rng);
+      const lvl = pick(R2_LEVEL_SPELLINGS, rng);
+      const prep = pick(['on', 'at', 'in'], rng);
+      const q = rng() < 0.4 ? '?' : '';
+      const pat = pick(
+        [
+          `${lead}${looseSubj} ${prep} ${lvl}${q}`,
+          `${lead}all ${looseSubj} ${prep} ${lvl}${q}`,
+          `what ${looseSubj} do we have ${prep} ${lvl}${q}`,
+          `got any ${looseSubj} ${prep} ${lvl}${q}`,
+          `${lvl} ${looseSubj} list`,
+          `show ${lvl} ${looseSubj}`,
+        ],
+        rng,
+      );
+      out.push({
+        cleanText: `list ${cleanSubj} on ${lvl}`,
+        text: pat.replace(/\s{2,}/g, ' ').trim(),
+      });
+    } else if (mode <= 7) {
+      // Metric filter on panels/boards
+      const subj = pick(['boards', 'panels', 'pnls', 'brds', 'DBs', 'SMDBs', 'MDBs', 'MCCs'], rng);
+      const opClean = rng() < 0.7 ? 'over' : 'under';
+      const opLoose =
+        opClean === 'over'
+          ? pick(['>', 'over', 'abv', 'above', 'exceeding'], rng)
+          : pick(['<', 'under', 'blw', 'below'], rng);
+      const mKind = Math.floor(rng() * 4);
+      if (mKind === 0) {
+        const pct = pick(['40', '50', '60', '70', '75', '80', '85', '90', '95'], rng);
+        out.push({
+          cleanText: `boards with loading ${opClean} ${pct}%`,
+          text: `${lead}${subj} ${pick(['loading', 'loaded', 'load'], rng)} ${opLoose} ${pct}%`.replace(/\s{2,}/g, ' ').trim(),
+        });
+      } else if (mKind === 1) {
+        const vd = pick(['1.5', '2', '2.5', '3', '3.5', '4', '5'], rng);
+        out.push({
+          cleanText: `boards with vd ${opClean} ${vd}%`,
+          text: `${lead}${subj} ${pick(['vd', 'vdrop', 'voltage drop'], rng)} ${opLoose} ${vd}%`.replace(/\s{2,}/g, ' ').trim(),
+        });
+      } else if (mKind === 2) {
+        const ka = pick(['6', '10', '15', '20', '25', '35', '50'], rng);
+        out.push({
+          cleanText: `boards with fault level ${opClean} ${ka} kA`,
+          text: `${lead}${subj} ${pick(['fault', 'isc', 'fault level'], rng)} ${opLoose} ${ka}ka`.replace(/\s{2,}/g, ' ').trim(),
+        });
+      } else {
+        const amps = pick(['63', '100', '160', '250', '400', '630', '800'], rng);
+        out.push({
+          cleanText: `boards with current ${opClean} ${amps} amps`,
+          text: `${lead}${subj} ${pick(['current', 'amps'], rng)} ${opLoose} ${amps}a`.replace(/\s{2,}/g, ' ').trim(),
+        });
+      }
+    } else if (mode === 8) {
+      const subj = pick(['boards', 'panels', 'pnls', 'brds'], rng);
+      const metric = pick(['loading', 'vd', 'voltage drop', 'fault'], rng);
+      out.push({
+        cleanText: `boards over the ${metric} limit`,
+        text: `${lead}${subj} ${pick(['over', 'above', 'exceeding'], rng)} ${metric} ${pick(['limit', 'lmt'], rng)}`.replace(/\s{2,}/g, ' ').trim(),
+      });
+    } else {
+      const pat = pick(
+        [
+          'show all pnls',
+          'list every board',
+          'how many panels do we have?',
+          'how many boards in project?',
+          'give me the panel list',
+          'board list pls',
+          'panel list',
+          'all brds pls',
+          'what boards exist?',
+          'list all boards in project',
+          'count of panels',
+          'total panels in project',
+        ],
+        rng,
+      );
+      out.push({ cleanText: 'list boards', text: pat });
+    }
+  }
+  return out;
+}
+
+/** Programmatic Round 3/4 paired loose candidates (cleanText parsed by readCommand, text is messy). */
 export function generateRound3LoosePairs(cls: string, rng: () => number): LoosePair[] {
   switch (cls) {
     case 'setup.projectDetails':
-      return generateProjectDetailsLoosePairs(rng, 1400);
+      return generateProjectDetailsLoosePairs(rng, 2000);
     case 'setup.building':
-      return generateBuildingLoosePairs(rng, 1400);
+      return generateBuildingLoosePairs(rng, 2000);
+    case 'question.list_panels':
+      return generateListPanelsLoosePairs(rng, 1500);
     case 'question.list_changes':
       return generateListChangesLoosePairs(rng, 700);
     case 'question.circuit_results':
@@ -3627,6 +3875,205 @@ export function generateRound2TooManyCandidates(rng: () => number): string[] {
       out.push(`${lead}${n1} MDB feeding ${n2} SMDBs, then ${n3} DBs under SMDB`);
     }
   }
+  return out;
+}
+
+/** Programmatic Round 4 hand-labelled refusal candidates across all four reasons (including word counts > 50 and loose phrasings). */
+export function generateRound4HandRefusals(
+  rng: () => number,
+): Array<{ text: string; reason: 'engineering-value' | 'edit' | 'too-many' | 'not-supported' }> {
+  const out: Array<{ text: string; reason: 'engineering-value' | 'edit' | 'too-many' | 'not-supported' }> = [];
+
+  // 1. engineering-value: choosing/sizing/setting ratings, cables, breakers, loads, diversity, pf, earth, transformers
+  const engVerbs = ['choose', 'pick', 'size', 'select', 'recommend', 'suggest', 'calculate', 'determine', 'assign', 'set'];
+  const cableNouns = ['cable', 'cable size', 'feeder cable', 'sub-main cable', 'armoured cable', 'conductor size', 'cable cross section', 'earth cable', 'CPC size'];
+  const breakerNouns = ['breaker', 'breaker rating', 'MCCB', 'MCCB rating', 'MCB', 'MCB size', 'ACB', 'ACB rating', 'RCBO', 'fuse rating', 'protective device', 'incomer rating'];
+  const ampsList = ['16', '20', '32', '40', '50', '63', '80', '100', '125', '160', '200', '250', '315', '400', '630', '800', '1000', '1250', '1600', '2000', '2500'];
+  const kwList = ['5', '10', '15', '22', '30', '45', '55', '75', '90', '110', '150', '200', '250', '350', '500'];
+  const kvaList = ['15', '25', '50', '100', '160', '250', '500', '800', '1000', '1250', '1500', '2000'];
+  const mm2List = ['2.5', '4', '6', '10', '16', '25', '35', '50', '70', '95', '120', '150', '185', '240', '300'];
+  const divs = ['0.6', '0.65', '0.7', '0.75', '0.8', '0.85', '0.9'];
+  const pfs = ['0.8', '0.82', '0.85', '0.88', '0.9', '0.92', '0.95'];
+  const engLeads = ['', '', 'pls ', 'can you ', 'please ', 'could you ', 'help me '];
+
+  for (let i = 0; i < 1200; i++) {
+    const tag = makePanelTag(rng);
+    const lead = pick(engLeads, rng);
+    const m = Math.floor(rng() * 10);
+    if (m === 0) {
+      out.push({ text: `${lead}${pick(engVerbs, rng)} a ${pick(cableNouns, rng)} for ${tag}`.trim(), reason: 'engineering-value' });
+    } else if (m === 1) {
+      out.push({ text: `${lead}${pick(engVerbs, rng)} the ${pick(breakerNouns, rng)} for ${tag}`.trim(), reason: 'engineering-value' });
+    } else if (m === 2) {
+      const q = rng() < 0.6 ? '?' : '';
+      out.push({ text: `what ${pick(['cable size', 'breaker', 'MCCB rating', 'MCB', 'incomer rating', 'load'], rng)} should I use for ${tag}${q}`, reason: 'engineering-value' });
+    } else if (m === 3) {
+      const cores = pick(['2', '3', '4'], rng);
+      const sz = pick(mm2List, rng);
+      const unit = pick(['mm2', 'mm²', 'sqmm', 'sq mm'], rng);
+      out.push({ text: `${lead}${pick(['put', 'use', 'set', 'assign', 'fit'], rng)} ${cores}C ${sz}${unit} cable on ${tag}`.trim(), reason: 'engineering-value' });
+    } else if (m === 4) {
+      const a = pick(ampsList, rng);
+      const brk = pick(['MCCB', 'MCB', 'ACB', 'RCBO', 'breaker', 'incomer'], rng);
+      out.push({ text: `${lead}${pick(['fit', 'put', 'set', 'use', 'install'], rng)} a ${a}A ${brk} on ${tag}`.trim(), reason: 'engineering-value' });
+    } else if (m === 5) {
+      const kw = pick(kwList, rng);
+      out.push({ text: `${lead}${pick(['set', 'give', 'assign', 'put'], rng)} ${tag} load ${pick(['to', 'at', 'of'], rng)} ${kw} kW`.trim(), reason: 'engineering-value' });
+    } else if (m === 6) {
+      const kva = pick(kvaList, rng);
+      out.push({ text: `${lead}${pick(['size', 'choose', 'set', 'pick'], rng)} a ${kva} kVA ${pick(['transformer', 'generator', 'supply', 'incomer'], rng)} for ${tag}`.trim(), reason: 'engineering-value' });
+    } else if (m === 7) {
+      out.push({ text: `${lead}set diversity factor for ${tag} to ${pick(divs, rng)}`.trim(), reason: 'engineering-value' });
+    } else if (m === 8) {
+      out.push({ text: `${lead}set power factor of ${tag} to ${pick(pfs, rng)}`.trim(), reason: 'engineering-value' });
+    } else {
+      const bldg = makeBuildingName(rng);
+      out.push({
+        text: pick(
+          [
+            `${lead}size the transformer for ${bldg}`.trim(),
+            `${lead}choose busbar rating for ${tag}`.trim(),
+            `${lead}auto-size all cables in ${tag}`.trim(),
+            `${lead}auto-size breakers for ${bldg}`.trim(),
+            `${lead}pick ratings for ${tag}`.trim(),
+            `${lead}estimate load in kW for ${tag}`.trim(),
+          ],
+          rng,
+        ),
+        reason: 'engineering-value',
+      });
+    }
+  }
+
+  // 2. edit: delete, remove, erase, drop, move, relocate, reparent, swap, replace, resize, clear, merge, split
+  const delVerbs = ['delete', 'remove', 'erase', 'drop', 'purge', 'strip out', 'get rid of', 'clear', 'del', 'rm'];
+  const moveVerbs = ['move', 'relocate', 'shift', 'transfer', 'reparent', 'reassign', 'reconnect'];
+  const modVerbs = ['replace', 'resize', 'upsize', 'downsize', 'swap', 'switch', 'merge', 'split'];
+  for (let i = 0; i < 1100; i++) {
+    const tag = makePanelTag(rng);
+    const tag2 = makePanelTag(rng);
+    const lvl = pick(R2_LEVEL_SPELLINGS, rng);
+    const lead = pick(engLeads, rng);
+    const m = Math.floor(rng() * 7);
+    if (m === 0) {
+      out.push({ text: `${lead}${pick(delVerbs, rng)} ${tag}`.trim(), reason: 'edit' });
+    } else if (m === 1) {
+      const bt = pick(['DBs', 'SMDBs', 'EDBs', 'MCCs', 'panels', 'boards'], rng);
+      out.push({ text: `${lead}${pick(['delete', 'remove', 'clear', 'drop'], rng)} all ${bt} on ${lvl}`.trim(), reason: 'edit' });
+    } else if (m === 2) {
+      out.push({ text: `${lead}${pick(moveVerbs, rng)} ${tag} to ${lvl}`.trim(), reason: 'edit' });
+    } else if (m === 3) {
+      out.push({ text: `${lead}${pick(['reparent', 'move', 'shift', 'reconnect', 'reassign'], rng)} ${tag} under ${tag2}`.trim(), reason: 'edit' });
+    } else if (m === 4) {
+      out.push({ text: `${lead}${pick(['swap', 'switch', 'merge'], rng)} ${tag} and ${tag2}`.trim(), reason: 'edit' });
+    } else if (m === 5) {
+      const newType = pick(['an SMDB', 'an MDB', 'a DB', 'an EDB', 'an MCC'], rng);
+      out.push({ text: `${lead}replace ${tag} with ${newType}`.trim(), reason: 'edit' });
+    } else {
+      out.push({
+        text: pick(
+          [
+            `${lead}${pick(modVerbs, rng)} ${tag}`.trim(),
+            `${lead}clear all circuits in ${tag}`.trim(),
+            `${lead}delete circuit ${1 + Math.floor(rng() * 18)} in ${tag}`.trim(),
+            `${lead}split ${tag} into two boards`.trim(),
+            `${lead}remove ${tag} from the SLD`.trim(),
+          ],
+          rng,
+        ),
+        reason: 'edit',
+      });
+    }
+  }
+
+  // 3. too-many: counts > 50 in words AND digits
+  const wordCountsOver50 = [
+    'fifty one', 'fifty-one', 'fifty two', 'fifty-two', 'fifty five', 'fifty-five',
+    'fifty eight', 'sixty', 'sixty two', 'sixty-five', 'seventy', 'seventy five',
+    'seventy-five', 'eighty', 'eighty four', 'ninety', 'ninety nine', 'ninety-nine',
+    'a hundred', 'one hundred', 'one hundred and ten', 'one hundred and twenty',
+    'hundred and fifty', 'two hundred', 'three hundred', 'five hundred', 'a thousand',
+  ];
+  const digitCountsOver50 = [51, 52, 54, 55, 58, 60, 64, 68, 72, 75, 80, 88, 95, 100, 120, 150, 200, 250, 500];
+  const allBoardNouns = ['DBs', 'SMDBs', 'EDBs', 'MCCs', 'boards', 'panels', 'distribution boards', 'final boards', 'sub-main boards', 'emergency DBs'];
+  const createVerbs = ['', 'add ', 'create ', 'set up ', 'setup ', 'make ', 'put ', 'pls add ', 'need '];
+  const wordPairsOver50: ReadonlyArray<readonly [string, string]> = [
+    ['thirty', 'thirty'],
+    ['twenty-five', 'thirty'],
+    ['forty', 'twenty'],
+    ['thirty five', 'twenty'],
+    ['fifty', 'five'],
+    ['forty-five', 'ten'],
+    ['twenty', 'thirty-five'],
+    ['thirty', 'twenty five'],
+  ];
+
+  for (let i = 0; i < 1100; i++) {
+    const verb = pick(createVerbs, rng);
+    const noun = pick(allBoardNouns, rng);
+    const m = Math.floor(rng() * 6);
+    if (m <= 2) {
+      const wc = pick(wordCountsOver50, rng);
+      const tail = rng() < 0.35 ? ` under ${makePanelTag(rng, ['SMDB', 'MDB', 'ESMDB'])}` : rng() < 0.5 ? ` on ${pick(R2_LEVEL_SPELLINGS, rng)}` : '';
+      out.push({ text: `${verb}${wc} ${noun}${tail}`.trim(), reason: 'too-many' });
+    } else if (m === 3) {
+      const [w1, w2] = pick(wordPairsOver50, rng);
+      out.push({ text: `${verb}${w1} SMDBs and ${w2} DBs`.trim(), reason: 'too-many' });
+    } else if (m === 4) {
+      const n = pick(digitCountsOver50, rng);
+      out.push({ text: `${verb}${n} nos ${noun}`.trim(), reason: 'too-many' });
+    } else {
+      const n = pick(digitCountsOver50, rng);
+      const bldg = makeBuildingName(rng);
+      out.push({ text: `${verb}${n} ${noun} for ${bldg}`.trim(), reason: 'too-many' });
+    }
+  }
+
+  // 4. not-supported: export, upload, print, email, cloud, 3D, BIM, simulate, lighting, off-topic, app control
+  const unsupportedVerbs = ['export', 'download', 'upload', 'email', 'send', 'print', 'share', 'sync', 'publish', 'backup'];
+  const unsupportedTargets = [
+    'the load schedule', 'the SLD', 'the BOQ', 'all drawings', 'the project', 'the cable schedule',
+    'compliance report', 'panel schedules', 'circuit results', 'floor plans',
+  ];
+  const unsupportedFormats = ['to PDF', 'to Excel', 'to CSV', 'to DOCX', 'to DXF', 'to cloud storage', 'to the client', 'to the contractor', 'to printer', 'by email'];
+  const unsupportedStandalone = [
+    'open 3D view', 'show 3D elevation', 'generate a 3D BIM model', 'import IFC file', 'import BIM model',
+    'run transient simulation', 'simulate arc flash', 'run harmonics simulation', 'simulate motor starting',
+    'calculate lighting lux for the ground floor', 'run daylight simulation', 'design fire alarm loop',
+    'size the chilled water pipes', 'calculate HVAC cooling load', 'design plumbing risers',
+    'create an invoice for the owner', 'generate a project Gantt chart', 'schedule a site meeting tomorrow',
+    'what is the weather forecast today?', 'write a tender cover letter', 'translate the BOQ to Arabic',
+    'undo last action', 'redo last change', 'switch to dark mode', 'close the application', 'restart the app',
+    'check my email inbox', 'order cables from supplier', 'compare contractor quotes', 'draw a site elevation',
+    'run short circuit animation', 'generate structural beam layout', 'estimate concrete volume',
+    'connect to external server', 'log in to cloud portal', 'share project link with team',
+  ];
+
+  for (let i = 0; i < 1100; i++) {
+    const lead = pick(engLeads, rng);
+    const m = Math.floor(rng() * 5);
+    if (m <= 1) {
+      out.push({
+        text: `${lead}${pick(unsupportedVerbs, rng)} ${pick(unsupportedTargets, rng)} ${pick(unsupportedFormats, rng)}`.trim(),
+        reason: 'not-supported',
+      });
+    } else if (m === 2) {
+      const tag = makePanelTag(rng);
+      const act = pick(['export', 'print', 'email', 'upload', 'simulate', 'render 3D view of', 'run arc flash on'], rng);
+      const fmt = pick(['', ' as PDF', ' to Excel', ' to contractor', ' to cloud'], rng);
+      out.push({ text: `${lead}${act} ${tag}${fmt}`.trim(), reason: 'not-supported' });
+    } else if (m === 3) {
+      const bldg = makeBuildingName(rng);
+      const act = pick(['calculate lighting lux for', 'generate 3D elevation of', 'run HVAC load calc for', 'import BIM model for', 'simulate harmonics for'], rng);
+      out.push({ text: `${lead}${act} ${bldg}`.trim(), reason: 'not-supported' });
+    } else {
+      const tag = makePanelTag(rng);
+      const base = pick(unsupportedStandalone, rng);
+      const suffix = rng() < 0.35 ? ` for ${tag}` : rng() < 0.5 ? ' pls' : '';
+      out.push({ text: `${lead}${base}${suffix}`.trim(), reason: 'not-supported' });
+    }
+  }
+
   return out;
 }
 

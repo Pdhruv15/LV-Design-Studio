@@ -40,3 +40,6 @@ Train a local LoRA adapter (saves to `.venv/adapters/round1`; add `--prepare-onl
 `tools/assistant-model/.venv/bin/python tools/assistant-model/train.py --round 1`
 Score a trained adapter (writes `finetune-report.md` and `.venv/finetune-report-raw.jsonl`):
 `tools/assistant-model/.venv/bin/python tools/assistant-model/score.py --adapter tools/assistant-model/.venv/adapters/round1`
+- `checks.py` — pure-Python `guard()` (pre-model refusal checks) and `tidy()` (post-model level/tag normalisation).
+- `checks_test.py` — standard-library tests for `checks.py`, including zero false refusals over `train.jsonl` (`python3 tools/assistant-model/checks_test.py`).
+- Pass `--checks` to `score.py` to apply `guard()` before model inference and `tidy()` after (recorded in the report).

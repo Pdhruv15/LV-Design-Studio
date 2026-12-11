@@ -189,8 +189,8 @@ describe('assistant-model datasets and reports', () => {
     const ftTrainRows = loadJsonl('train.jsonl');
     const ftValidRows = loadJsonl('valid.jsonl');
 
-    expect(ftTrainRows.length).toBeGreaterThanOrEqual(10500);
-    expect(ftTrainRows.length).toBeLessThanOrEqual(11500);
+    expect(ftTrainRows.length).toBeGreaterThanOrEqual(11500);
+    expect(ftTrainRows.length).toBeLessThanOrEqual(12500);
     expect(ftValidRows.length).toBeGreaterThanOrEqual(250);
     expect(ftValidRows.length).toBeLessThanOrEqual(350);
 
@@ -217,7 +217,7 @@ describe('assistant-model datasets and reports', () => {
       expect(reasonCounts.get(reason) ?? 0, `refused reason ${reason}`).toBeGreaterThanOrEqual(100);
     }
 
-    // Shares in generated.train: ~52% clear, ~35% loose, ~13% refused
+    // Shares in generated.train: ~50% clear, ~32% loose, ~18% refused
     const total = generated.train.length;
     const refusedCount = generated.train.filter((e) => e.cls === 'refused').length;
     const looseCount = generated.train.filter(
@@ -227,12 +227,12 @@ describe('assistant-model datasets and reports', () => {
       (e) => e.cls !== 'refused' && e.source === 'template',
     ).length;
 
-    expect(clearCount / total).toBeGreaterThanOrEqual(0.47);
-    expect(clearCount / total).toBeLessThanOrEqual(0.57);
-    expect(looseCount / total).toBeGreaterThanOrEqual(0.32);
-    expect(looseCount / total).toBeLessThanOrEqual(0.38);
-    expect(refusedCount / total).toBeGreaterThanOrEqual(0.11);
-    expect(refusedCount / total).toBeLessThanOrEqual(0.16);
+    expect(clearCount / total).toBeGreaterThanOrEqual(0.45);
+    expect(clearCount / total).toBeLessThanOrEqual(0.55);
+    expect(looseCount / total).toBeGreaterThanOrEqual(0.28);
+    expect(looseCount / total).toBeLessThanOrEqual(0.36);
+    expect(refusedCount / total).toBeGreaterThanOrEqual(0.16);
+    expect(refusedCount / total).toBeLessThanOrEqual(0.20);
   });
 
   it('has no duplicates and no train/valid leak into testset (normalised or Jaccard > 0.8)', () => {

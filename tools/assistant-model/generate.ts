@@ -15,6 +15,7 @@ import {
   generateRound2OtherRefusalCandidates,
   generateRound2TooManyCandidates,
   generateRound3LoosePairs,
+  generateRound4HandRefusals,
   TRAIN_EXTRA_REFUSAL_TEMPLATES,
   TRAIN_EXTRA_TEMPLATES,
   TRAIN_HAND_REFUSALS,
@@ -62,40 +63,40 @@ const TEST_REFUSED_TARGET = 138;
 const TRAIN_PER_CLASS = 67;
 const MAX_JACCARD_OVERLAP = 0.8;
 
-// Fine-tuning dataset targets (Round 3):
-// train.jsonl: 9570 non-refused (5713 clear + 3857 loose) + 1430 refused = 11000 lines
-//              (51.9% clear, 35.1% loose, 13.0% refused), weighted toward weak classes.
-// valid.jsonl: 14 * (12 clear + 7 loose) + 39 refused = 305 lines
+// Fine-tuning dataset targets (Round 4):
+// train.jsonl: 9840 non-refused (6020 clear + 3820 loose) + 2160 refused = 12000 lines
+//              (50.2% clear, 31.8% loose, 18.0% refused), weighted toward weak classes & refusals.
+// valid.jsonl: 14 * (12 clear + 7 loose) + 59 refused = 325 lines
 type NonRefusedClass = Exclude<ClassName, 'refused'>;
 const FT_TRAIN_TARGETS: Record<NonRefusedClass, { clear: number; loose: number }> = {
-  'setup.projectDetails': { clear: 745, loose: 505 },
-  'setup.building': { clear: 715, loose: 485 },
-  'setup.boards': { clear: 715, loose: 485 },
-  goto: { clear: 508, loose: 342 },
-  'question.list_panels': { clear: 448, loose: 302 },
-  'question.circuit_results': { clear: 448, loose: 302 },
-  'question.list_changes': { clear: 388, loose: 262 },
-  'question.get_panel': { clear: 358, loose: 242 },
-  'setup.jobFolder': { clear: 269, loose: 181 },
-  'setup.rename.one': { clear: 269, loose: 181 },
-  'setup.rename.byLevel': { clear: 221, loose: 149 },
-  'setup.rename.number': { clear: 221, loose: 149 },
-  'question.project_summary': { clear: 204, loose: 136 },
-  'question.run_checks': { clear: 204, loose: 136 },
+  'setup.building': { clear: 860, loose: 540 },
+  'setup.projectDetails': { clear: 780, loose: 500 },
+  'setup.boards': { clear: 680, loose: 420 },
+  'question.list_panels': { clear: 560, loose: 360 },
+  goto: { clear: 470, loose: 300 },
+  'question.circuit_results': { clear: 450, loose: 290 },
+  'question.list_changes': { clear: 360, loose: 240 },
+  'question.get_panel': { clear: 340, loose: 220 },
+  'setup.jobFolder': { clear: 270, loose: 170 },
+  'setup.rename.one': { clear: 270, loose: 170 },
+  'setup.rename.byLevel': { clear: 260, loose: 160 },
+  'setup.rename.number': { clear: 260, loose: 160 },
+  'question.project_summary': { clear: 230, loose: 145 },
+  'question.run_checks': { clear: 230, loose: 145 },
 };
 const FT_VALID_CLEAR_PER_CLASS = 12;
 const FT_VALID_LOOSE_PER_CLASS = 7;
 const FT_TRAIN_REFUSED_BY_REASON: Record<RefusedReason, number> = {
-  'engineering-value': 340,
-  edit: 340,
-  'too-many': 410,
-  'not-supported': 340,
+  'engineering-value': 550,
+  edit: 540,
+  'too-many': 550,
+  'not-supported': 520,
 };
 const FT_VALID_REFUSED_BY_REASON: Record<RefusedReason, number> = {
-  'engineering-value': 10,
-  edit: 10,
-  'too-many': 9,
-  'not-supported': 10,
+  'engineering-value': 15,
+  edit: 15,
+  'too-many': 15,
+  'not-supported': 14,
 };
 
 /** Deterministic Mulberry32 PRNG (no Math.random, no dates). */
@@ -1167,6 +1168,20 @@ export function generateAll(): GeneratedBundle {
         source: 'hand-refused',
       });
     }
+  }
+
+  // Round 4 programmatic hand-labelled refusals (varied wording, word counts > 50, loose forms)
+  for (const item of generateRound4HandRefusals(ftRng)) {
+    refusedByReason.get(item.reason)!.push({
+      text: item.text,
+      expected: {
+        v: 1,
+        type: 'refused',
+        reason: item.reason,
+        message: TRAIN_REFUSAL_MESSAGES[item.reason],
+      },
+      source: 'hand-refused',
+    });
   }
 
   // Rule-caught refusal templates + Round 2 programmatic refusal candidates
