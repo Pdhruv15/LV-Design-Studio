@@ -144,6 +144,7 @@ export function addMdSheet(wb: ExcelJS.Workbook, project: Project, boardId: stri
     line.forEach((v, x) => put(ws, r, x + 1, isLoad(s.keys[x]) ? load(v) : v, { border: true, align: x === 0 || s.keys[x] === 'remarks' ? 'left' : 'center', numFmt: isLoad(s.keys[x]) ? TWO : undefined }));
     if (row.type === 'label') merge(ws, r, 1, r, n);
     if (row.type === 'incomer' && !row.feeder) merge(ws, r, at('cores'), r, at('size'));
+    if (row.type === 'riser') merge(ws, r, at('cores'), r, at('ecc'));
     ws.getRow(r).height = 20;
     r++;
   });
@@ -170,6 +171,12 @@ export function addMdSheet(wb: ExcelJS.Workbook, project: Project, boardId: stri
     put(ws, r, 1, 'Type of Meter (Rating of incomer) :  (1) Up to 60A (1 Phase)     (2) Up to 125A (3 Phase)     (3) LV CT / HV CT', { align: 'left' });
     merge(ws, r, 1, r, n);
     ws.getRow(r).height = 22;
+  }
+  for (const note of f.notes) {
+    r++;
+    put(ws, r, 1, note, { align: 'left', wrap: true, size: 8.5 });
+    merge(ws, r, 1, r, n);
+    ws.getRow(r).height = Math.max(24, Math.ceil(note.length / 135) * 14);
   }
   frame(ws, 1, 1, r, n);
   ws.pageSetup.printArea = `A1:${ws.getColumn(n).letter}${r}`;

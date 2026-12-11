@@ -11,6 +11,7 @@ import { roleOf } from '../model/emergency';
 import { supplyAuthorityOf } from '../model/designReference';
 import { cellName, parseCount, parsePositive, STYLE, type SheetEdit, type SheetModel } from './sheet';
 import { add, connectedPhaseKw, feederConnected, panelDf, panelSummary, sum, ZERO } from '../calc/panelDemand';
+import { groupBoardWays, type RiserTapOffItem, type RiserWayGroup } from '../model/boardRiserWays';
 
 export { connectedPhaseKw, panelDf, panelSummary };
 
@@ -29,10 +30,21 @@ export type MdRow =
   | { type: 'incomer'; feeder?: Feeder }
   | { type: 'label' }
   | { type: 'feeder'; feeder: Feeder; toBoard?: Board }
+  /** A busbar riser grouped as one outgoing way on its source board. */
+  | { type: 'riser'; group: RiserWayGroup }
+  /** A read-only tap-off breakdown row shown when a riser way is expanded on screen (never adds to totals). */
+  | { type: 'riserTap'; group: RiserWayGroup; tapOff: RiserTapOffItem; isLast: boolean }
   /** A spare breaker or a space on the panel. */
   | { type: 'way'; way: SpareWay }
   /** The blank line at the end of the form. */
   | { type: 'spare' };
+
+export interface MdSheetOptions {
+  /** Riser IDs expanded on screen to show their read-only tap-off sub-rows. */
+  expandedRisers?: ReadonlySet<string>;
+  /** 'screen' shows Ib in remarks and mixed-case riser name; 'print' (default, Excel/PDF) shows "See Note n". */
+  mode?: 'screen' | 'print';
+}
 
 export interface MdSheet extends SheetModel {
   board: Board;
@@ -60,6 +72,8 @@ export interface MdSheet extends SheetModel {
     contractor: string;
     tel: string;
     fax: string;
+    /** Footnotes for busbar riser outgoing ways ("Note 1: ..."); empty when the board feeds no busbar riser. */
+    notes: string[];
   };
 }
 
@@ -97,12 +111,13 @@ export function mdFormOf(project: Project, board: Board): { title: string; meter
   return { title: metering ? MD_TITLE_METERING : MD_TITLE, metering };
 }
 
-export function buildMdSheet(project: Project, boardId: string): MdSheet {
+export function buildMdSheet(project: Project, boardId: string, opts?: MdSheetOptions): MdSheet {
   const board = project.boards.find((b) => b.id === boardId)!;
   const authority = supplyAuthorityOf(project);
   const upstream = board.upstreamId ? project.boards.find((b) => b.id === board.upstreamId) : undefined;
   const incomer = project.feeders.find((f) => f.feedsBoardId === boardId && f.boardId === board.upstreamId);
   const outgoing = project.feeders.filter((f) => f.boardId === boardId && !isScheduleCircuit(f));
+  const grouped = groupBoardWays(project, boardId);
   const df = panelDf(project, board);
   const { title, metering } = mdFormOf(project, board);
   const sizes = cables().map((c) => String(c.csaMm2));
@@ -119,7 +134,18 @@ export function buildMdSheet(project: Project, boardId: string): MdSheet {
   const widths: Partial<Record<MdColKey, number>> = { name: 190, type: 104, remarks: 150, tcl: 84, mdl: 84, cores: 64, length: 64 };
 
   const rows: MdRow[] = [{ type: 'incomer', feeder: incomer }, { type: 'label' }];
-  for (const f of outgoing) rows.push({ type: 'feeder', feeder: f, toBoard: f.feedsBoardId ? project.boards.find((b) => b.id === f.feedsBoardId) : undefined });
+  for (const entry of grouped.ways) {
+    if (entry.kind === 'feeder') {
+      rows.push({ type: 'feeder', feeder: entry.feeder, toBoard: entry.toBoard });
+    } else {
+      rows.push({ type: 'riser', group: entry.group });
+      if (opts?.expandedRisers?.has(entry.group.riser.id)) {
+        entry.group.tapOffs.forEach((tapOff, idx) => {
+          rows.push({ type: 'riserTap', group: entry.group, tapOff, isLast: idx === entry.group.tapOffs.length - 1 });
+        });
+      }
+    }
+  }
   if (!isDbBoard(board)) for (const w of spareWaysOf(board)) rows.push({ type: 'way', way: w });
   rows.push({ type: 'spare' });
 
@@ -178,6 +204,47 @@ export function buildMdSheet(project: Project, boardId: string): MdSheet {
       if (m && metering) { line[at(m)] = 1; meters[m]++; }
       return line;
     }
+    if (row.type === 'riser') {
+      const g = row.group;
+      total = add(total, g.phases);
+      line[at('name')] = opts?.mode === 'screen'
+        ? g.riser.name
+        : `${g.riser.name.toUpperCase()} (${g.tapOffCount} TAP-OFF${g.tapOffCount === 1 ? '' : 'S'})`;
+      line[at('sptp')] = 'TP';
+      if (g.breakerRatingA !== undefined) line[at(g.breakerDevice)] = g.breakerRatingA;
+      if (g.faultKa !== undefined) line[at('fault')] = g.faultKa;
+      line[at('cores')] = g.buswayText;
+      merges[cellName(at('cores'), y)] = [4, 1];
+      line[at('length')] = Number(g.lengthM.toFixed(1));
+      line[at('R')] = kw(g.phases.R);
+      line[at('Y')] = kw(g.phases.Y);
+      line[at('B')] = kw(g.phases.B);
+      line[at('tcl')] = kw(g.tclKw);
+      line[at('mdl')] = kw(g.mdlKw);
+      if (metering) {
+        const rm: Record<MeterType, number> = { '1-PH': 0, '3-PH': 0, CT: 0 };
+        for (const t of g.tapOffs) if (t.feeder.kwhMeter) rm[t.feeder.kwhMeter]++;
+        (['1-PH', '3-PH', 'CT'] as MeterType[]).forEach((m) => {
+          if (rm[m]) { line[at(m)] = rm[m]; meters[m] += rm[m]; }
+        });
+      }
+      line[at('remarks')] = opts?.mode === 'screen' ? `Ib ${g.designA.toFixed(1)} A` : `See Note ${g.noteIndex}`;
+      return line;
+    }
+    if (row.type === 'riserTap') {
+      // Read-only tap-off sub-row: never adds to total or meters (already counted in the riser row above).
+      const t = row.tapOff;
+      line[at('name')] = `${row.isLast ? '└─ ' : '├─ '}${t.floorLabel} · ${t.boardSummaryLabel}`;
+      cableCells(line, t.feeder);
+      line[at('R')] = kw(t.phases.R);
+      line[at('Y')] = kw(t.phases.Y);
+      line[at('B')] = kw(t.phases.B);
+      line[at('tcl')] = kw(t.tclKw);
+      line[at('mdl')] = kw(t.mdlKw);
+      if (t.feeder.kwhMeter && metering) line[at(t.feeder.kwhMeter)] = 1;
+      line[at('remarks')] = `${t.tapOffA !== undefined ? `${t.tapOffA} A tap-off · ` : ''}Ib ${t.currentA.toFixed(1)} A`;
+      return line;
+    }
     const f = row.feeder;
     const p = row.toBoard ? connectedPhaseKw(project, row.toBoard.id) : feederConnected(f);
     total = add(total, p);
@@ -205,7 +272,7 @@ export function buildMdSheet(project: Project, boardId: string): MdSheet {
   const editable = (y: number, x: number): boolean => {
     const row = rows[y];
     const k = keys[x];
-    if (!row || !k || row.type === 'label' || row.type === 'spare') return false;
+    if (!row || !k || row.type === 'label' || row.type === 'spare' || row.type === 'riser' || row.type === 'riserTap') return false;
     // A spare takes its breaker, fault duty and remarks; a space only remarks.
     if (row.type === 'way') return k === 'remarks' || (row.way.kind === 'spare' && ['ACB', 'MCCB', 'ISOL', 'fault'].includes(k));
     if (k === 'tcl') return ownLoad(row);
@@ -223,7 +290,7 @@ export function buildMdSheet(project: Project, boardId: string): MdSheet {
     if (row.type === 'label') styles[name] = STYLE.label;
     else if (row.type === 'spare') styles[name] = STYLE.muted;
     else styles[name] = editable(y, x) ? STYLE.input : STYLE.calc;
-    if ((row.type === 'incomer' || row.type === 'way') && k === 'name') styles[name] += ';font-weight:700';
+    if ((row.type === 'incomer' || row.type === 'way' || row.type === 'riser') && k === 'name') styles[name] += ';font-weight:700';
   }));
 
   const kids = outgoing.filter((f) => f.feedsBoardId).map((f) => f.feedsBoardId!);
@@ -260,7 +327,7 @@ export function buildMdSheet(project: Project, boardId: string): MdSheet {
       wrap: k === 'name' || k === 'remarks',
       source: k === 'size' ? undefined : k === 'ecc' ? sizes : k === 'cores' ? ['2C', '3C', '4C'] : k === 'type' ? CABLE_TYPES : ['ACB', 'MCCB', 'ISOL'].includes(k) ? ratings : undefined
     })),
-    shape: JSON.stringify([keys, rows.map((r) => (r.type === 'feeder' ? r.feeder.id : r.type === 'way' ? `way:${r.way.id}:${r.way.kind}` : r.type)), merges]),
+    shape: JSON.stringify([keys, rows.map((r) => (r.type === 'feeder' ? r.feeder.id : r.type === 'way' ? `way:${r.way.id}:${r.way.kind}` : r.type === 'riser' ? `riser:${r.group.riser.id}` : r.type === 'riserTap' ? `riserTap:${r.group.riser.id}:${r.tapOff.feeder.id}` : r.type)), merges]),
     form: {
       title,
       metering,
@@ -279,7 +346,8 @@ export function buildMdSheet(project: Project, boardId: string): MdSheet {
       builtUpArea: builtUpAreaOf(project) ? String(builtUpAreaOf(project)) : '',
       contractor: info.contractor ?? '',
       tel: info.tel ?? '',
-      fax: info.fax ?? ''
+      fax: info.fax ?? '',
+      notes: grouped.risers.map((g) => g.noteText)
     }
   };
   return sheet;

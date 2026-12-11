@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.473', date: '2026-12-11',
+    items: [
+      { title: 'Busbar riser as one outgoing way on its source board', text: 'A busbar riser now appears as a single outgoing way (feeding ACB/MCCB, busway rating and length, combined phase kW, TCL, MD and Ib) on its source board\'s Connected load & MD form, PDF/Excel export and system SLD, keeping all board totals and transformer sizing unchanged. On screen the riser row starts collapsed and expands read-only indented tap-off sub-rows; PDF and Excel print one riser line with a Note listing the tap-offs; the SLD draws one outgoing breaker feeding a busway trunk with individual tap-off units to each floor board.' }
+    ]
+  },
+  {
     version: '2.472', date: '2026-12-10',
     items: [
       { title: 'Earth riser sheet conductors, vertical length and BOQ earthing items', text: 'The earthing riser diagram now adds a Panel conductors column to the floor earth bar schedule (showing each bar\'s incoming protective conductor sizes) and states the riser cable\'s vertical length from the level heights in the notes. BOQ section I (Earthing) now includes floor earth bars with two test links, the earth riser cable (vertical length plus an editable allowance per bar, default 0.5 m, in the Earthing settings drawer), the LV room earth cable and panel earth conductors grouped by size.' }

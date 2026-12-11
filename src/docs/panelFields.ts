@@ -29,7 +29,7 @@ export function panelData(project: Project, boardId: string, at = new Date()): {
   };
   const rows: Fields[] = [];
   t.rows.forEach((r, y) => {
-    if (r.type !== 'feeder' && r.type !== 'way') return;
+    if (r.type !== 'feeder' && r.type !== 'way' && r.type !== 'riser') return;
     const d = held(y, DEVICES), m = held(y, METERS);
     rows.push({
       'row.sl': rows.length + 1, 'row.name': cell(y, 'name'), 'row.to': r.type === 'feeder' ? r.toBoard?.id ?? '' : '', 'row.poles': cell(y, 'sptp'), 'row.device': d ?? '', 'row.rating': d ? cell(y, d) : '',
@@ -42,5 +42,5 @@ export function panelData(project: Project, boardId: string, at = new Date()): {
 
 /** One stable key per row of panelData(...).rows, same order: a feeder's uid (else its id), a spare way's id with "spare:" before it. */
 export function panelRowKeys(project: Project, boardId: string): string[] {
-  return buildMdSheet(project, boardId).rows.flatMap((r) => (r.type === 'feeder' ? [r.feeder.uid ?? r.feeder.id] : r.type === 'way' ? [`spare:${r.way.id}`] : []));
+  return buildMdSheet(project, boardId).rows.flatMap((r) => (r.type === 'feeder' ? [r.feeder.uid ?? r.feeder.id] : r.type === 'way' ? [`spare:${r.way.id}`] : r.type === 'riser' ? [`riser:${r.group.riser.id}`] : []));
 }

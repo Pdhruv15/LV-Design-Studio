@@ -42,6 +42,7 @@ export function sheetItems(p: Project, set: DrawingSet, s: DrawingSheet): SheetI
     out[`b:${b.id}`] = { ...pick(b, BOARD_LABELS), ...(isDbBoard(b) ? { circuits: p.feeders.filter((f) => f.boardId === b.id && isScheduleCircuit(f)).length, connectedKw: tidy(boardTotals(p, b.id).connectedKw) } : {}) };
   }
   for (const n of layout.feeders) out[`f:${n.feeder.id}`] = pick(n.feeder, FEEDER_LABELS);
+  for (const r of layout.risers) for (const t of r.taps) out[`f:${t.feeder.id}`] = pick(t.feeder, FEEDER_LABELS);
   return out;
 }
 
