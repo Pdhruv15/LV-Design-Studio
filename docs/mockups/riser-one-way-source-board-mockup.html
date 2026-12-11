@@ -1,0 +1,858 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>B4 mockup — Busbar riser as one outgoing way on the source board</title>
+<style>
+/* App tokens (src/theme/tokens.css), Blueprint light — matches load-schedule-board-picker-mockup.html */
+:root{--bg:#EDF3FA;--panel:#ffffff;--p2:#E4EDF6;--line:#C9D8E8;--line-strong:#A7BED6;--tx:#142D4A;--mut:#4A647F;--acc:#1D5FBF;--ok:#177336;--warn:#8a5d00;--new:#7a3fd1;--sub:#F6F9FD}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:13px/18px -apple-system,"Segoe UI",system-ui,sans-serif;width:1952px;padding:16px 20px 24px}
+h1{font-size:17px;margin:0 0 4px}
+h2{font-size:13px;margin:18px 0 6px;font-weight:600}
+h2 .hm{font-weight:400;color:var(--mut);margin-left:8px}
+.n{display:inline-block;width:18px;height:18px;line-height:18px;border-radius:50%;background:var(--new);color:#fff;text-align:center;font-size:11px;font-weight:700;margin-right:6px;vertical-align:1px}
+p.lead{margin:0 0 8px;color:var(--mut);max-width:1760px}
+.legend{color:var(--mut);font-size:12px;margin:0;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:5px;border:1.5px dashed var(--new)}
+.inv-bar{margin:10px 0 0;padding:8px 14px;border:1px solid #9DC7AA;border-radius:7px;background:#EFF8F2;color:#125128;font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:16px}
+.inv-bar b{font-weight:600}
+.inv-pills{display:flex;gap:10px;flex-wrap:wrap}
+.inv-pill{background:#fff;border:1px solid #9DC7AA;border-radius:5px;padding:2px 8px;font-size:11.5px;color:#125128;white-space:nowrap}
+
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:18px;align-items:start}
+.col-head{display:flex;align-items:baseline;justify-content:space-between;margin:0 0 6px}
+.col-head .tag{display:inline-block;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;padding:2px 7px;border-radius:4px;margin-right:7px}
+.tag.today{background:var(--p2);color:var(--mut);border:1px solid var(--line-strong)}
+.tag.prop{background:#F1EAFC;color:var(--new);border:1px solid #C8B0EE}
+.col-head .cap{font-size:12px;color:var(--mut)}
+
+.frame{border:1px solid var(--line-strong);border-radius:8px;background:var(--panel);padding:12px 14px 14px;position:relative}
+.ph{display:flex;align-items:center;justify-content:space-between;min-height:28px;gap:10px}
+.tl{display:flex;align-items:center;gap:8px;min-width:0}
+.tl h3{font-size:14px;font-weight:600;margin:0;white-space:nowrap}
+.vsep{display:inline-block;width:1px;height:16px;background:var(--line)}
+.crumb{font-size:11.5px;color:var(--mut);white-space:nowrap}
+.sel{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line-strong);border-radius:6px;padding:4px 8px;background:var(--panel);font-size:11.5px;white-space:nowrap}
+.nav{display:flex;align-items:center;gap:8px;margin:7px 0 9px;flex-wrap:wrap}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;font-size:11.5px;flex:none}
+.seg span{padding:4px 9px;white-space:nowrap;color:var(--mut)}
+.seg span.on{background:var(--acc);color:#fff;font-weight:600}
+.chip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line-strong);border-radius:6px;padding:4px 9px;font-size:11.5px;background:var(--panel);white-space:nowrap}
+.chip.on{border-color:var(--acc);color:var(--acc);background:#EAF1FB;font-weight:600}
+.nw{outline:1.5px dashed var(--new);outline-offset:2px;border-radius:4px}
+
+/* MD form header & table */
+.md-head{display:grid;grid-template-columns:1fr 1.3fr 1fr;gap:3px 10px;padding:7px 10px;background:var(--sub);border:1px solid var(--line);border-radius:6px;font-size:11px;margin-bottom:8px}
+.md-head span{color:var(--mut)}
+.md-title{text-align:center;font-weight:700;font-size:11px;letter-spacing:.02em}
+table.md{border-collapse:collapse;width:100%;font-size:11px;table-layout:fixed}
+table.md th,table.md td{border:1px solid var(--line);padding:3px 4px;text-align:center;vertical-align:middle;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+table.md th{background:var(--p2);color:var(--tx);font-weight:600;font-size:10px;line-height:12px;white-space:normal}
+table.md th.grp{background:#D9E6F4;font-size:9.5px;letter-spacing:.02em}
+table.md td.l{text-align:left;padding-left:6px}
+table.md td.r{text-align:right;padding-right:5px;font-variant-numeric:tabular-nums}
+table.md td.calc{background:#F8FAFD;color:var(--tx)}
+table.md td.inp{background:#fff}
+table.md tr.sec td{background:var(--p2);text-align:left;font-weight:700;font-size:10.5px;padding:3px 6px;letter-spacing:.03em}
+table.md tr.inc td{font-weight:600;background:#F3F7FC}
+table.md tr.riser-way td{background:#F4EEFC;font-weight:600;border-top:1.5px dashed var(--new);border-bottom:1.5px dashed var(--new)}
+table.md tr.riser-way td:first-child{border-left:1.5px dashed var(--new)}
+table.md tr.riser-way td:last-child{border-right:1.5px dashed var(--new)}
+table.md tr.tap td{background:#FAFBFD;color:var(--mut);font-size:10.5px;border-color:#DCE6F2}
+table.md tr.tap td.l{padding-left:18px;color:var(--tx)}
+table.md tr.tap.last-tap td{border-bottom:1.5px dashed var(--new)}
+table.md tr.tap-note td{background:#F6F3FC;color:var(--mut);font-size:10.5px;text-align:left;padding:4px 8px;border-left:1.5px dashed var(--new);border-right:1.5px dashed var(--new);border-bottom:1.5px dashed var(--new)}
+table.md tfoot td{background:#E8F0FA;font-weight:700;border-top:1.5px solid var(--line-strong);font-variant-numeric:tabular-nums}
+.twisty{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:4px;border:1px solid #B69CE4;background:#fff;color:var(--new);font-size:10px;cursor:pointer;margin-right:5px;padding:0;vertical-align:middle}
+.twisty:hover{background:#EAE0FA}
+.badge-n{display:inline-block;font-size:10px;font-weight:600;color:var(--new);background:#fff;border:1px solid #C8B0EE;border-radius:10px;padding:0 6px;margin-left:5px}
+.tree{color:#9BB0C9;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;margin-right:4px}
+.md-foot{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px;padding:7px 10px;background:var(--sub);border:1px solid var(--line);border-radius:6px;font-size:11.5px;align-items:center;justify-content:space-between}
+.md-foot .kv{display:flex;gap:14px;flex-wrap:wrap}
+.md-foot .kv b{font-weight:700;color:var(--tx)}
+.md-foot .eq{color:var(--ok);font-weight:600;font-size:11px}
+.note-line{margin:7px 0 0;font-size:11.5px;color:var(--mut)}
+.hidden-tap{display:none}
+
+/* Black-and-white PDF export preview */
+.pdf-wrap{margin-top:14px;border:1px solid var(--line-strong);border-radius:8px;background:var(--panel);padding:12px 16px 14px}
+.pdf-bar{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px}
+.pdf-bar b{font-size:12.5px}
+.pdf-bar span{font-size:11.5px;color:var(--mut)}
+.paper{background:#fff;color:#111;border:1px solid #111;padding:12px 14px;font:10px/14px Arial,Helvetica,sans-serif}
+.paper-head{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid #111;padding-bottom:4px;margin-bottom:6px}
+.paper-head .pt{font-weight:700;font-size:11px;letter-spacing:.02em}
+.paper table{border-collapse:collapse;width:100%;font-size:9.5px}
+.paper th,.paper td{border:.6px solid #111;padding:3px 5px;text-align:center}
+.paper th{background:#eee;font-weight:700}
+.paper td.l{text-align:left}
+.paper td.r{text-align:right;font-variant-numeric:tabular-nums}
+.paper tr.p-tot td{font-weight:700;background:#f4f4f4}
+.paper .p-note{margin-top:6px;font-size:9.5px;line-height:13px;border-top:.5px solid #555;padding-top:4px}
+
+/* SLD SVG panels */
+.sld-canvas{background:#FAFCFF;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.sld-canvas svg{display:block;width:100%;height:auto}
+
+/* Bottom lists (same pattern as load-schedule-board-picker-mockup.html) */
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:16px}
+.box{border:1px solid var(--line-strong);border-radius:8px;background:var(--panel);padding:12px 16px}
+.box h4{margin:0 0 8px;font-size:13px}
+.box ol,.box ul{margin:0;padding-left:20px}
+.box li{margin:0 0 6px}
+.box li b{font-weight:600}
+.rec{color:var(--ok);font-weight:600}
+.subh{margin:10px 0 6px;font-size:12px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.03em}
+</style>
+</head>
+<body>
+<h1>B4 mockup — Busbar riser as one outgoing way on the source board</h1>
+<p class="lead">Step 5 of the riser enhancements proposal (Decision 3). Illustrated with the app's G+10 riser sample: <b>MDB-1</b> on a 1500 kVA, 6 % Z, 415 V transformer at 45 °C feeding <b>G+10 Main Busbar Riser</b> (800 A TP ACB, 1000 A Cu busway, 52.9 m, 11 tap-offs to Ground floor SMDB and L01–L10 SMDBs).</p>
+<div class="legend">
+  <span><i></i>New or changed in B4</span>
+  <span><b>Click the ▾ button</b> on the proposed MDB-1 row to test collapsing / expanding the 11 tap-offs</span>
+  <span><b>PDF preview below</b> is black-and-white, matching report exports</span>
+</div>
+
+<div class="inv-bar">
+  <div><b>Invariant — Totals do not change:</b> MDB-1 connected load, demand factor, maximum demand, design current, and TX-1 loading are identical in Today and Proposed. Diversity is applied once.</div>
+  <div class="inv-pills">
+    <span class="inv-pill">TCL: <b>625.0 kW</b></span>
+    <span class="inv-pill">DF: <b>0.80</b> (riser div. 1.00)</span>
+    <span class="inv-pill">MD: <b>500.0 kW</b></span>
+    <span class="inv-pill">I<sub>b</sub>: <b>772.9 A</b></span>
+    <span class="inv-pill">TX-1: <b>555.6 kVA</b> (37.0 % of 1500 kVA)</span>
+  </div>
+</div>
+
+<!-- ==================== PAIR 1: MDB-1 MD FORM / LOAD SCHEDULE ==================== -->
+<h2><span class="n">1</span>MDB-1 MD form / Load schedule <span class="hm">Eleven separate feeder rows today vs. one busway outgoing way with an expandable tap-off list</span></h2>
+<div class="pair">
+  <!-- TODAY -->
+  <div>
+    <div class="col-head">
+      <div><span class="tag today">Today</span><b>MDB-1 lists 11 separate outgoing ways</b></div>
+      <span class="cap">800 A ACB &amp; 1000 A Cu busway do not appear on MDB-1</span>
+    </div>
+    <div class="frame">
+      <div class="ph">
+        <div class="tl"><h3>Connected load, maximum demand &amp; kWh metering</h3><span class="vsep"></span><span class="crumb">Supply TX-1 (1500 kVA) → MDB-1</span></div>
+        <span class="sel">MDB-1 — G+10 LV MDB ▾</span>
+      </div>
+      <div class="nav">
+        <span class="seg"><span>TCL summary</span><span class="on">MDB (1)</span><span>Busbar riser</span><span>SMDB (11)</span></span>
+        <span class="vsep"></span>
+        <span class="chip on">MDB-1</span>
+      </div>
+      <div class="md-head">
+        <div><span>PROJECT:</span> <b>G+10 Riser Mock-up</b></div>
+        <div class="md-title">DETAILS OF CONNECTED LOAD, MAX. DEMAND &amp; kWh METERING</div>
+        <div style="text-align:right"><span>LOCATION:</span> Ground-floor LV room</div>
+        <div><b>MDB-1 (FED FROM TX-1)</b></div>
+        <div style="text-align:center"><span>BUSBAR:</span> 2500 A TPN+E Cu</div>
+        <div style="text-align:right"><span>DF:</span> 0.80</div>
+      </div>
+      <table class="md">
+        <colgroup>
+          <col style="width:24%"><col style="width:5%"><col style="width:6%"><col style="width:6%"><col style="width:5%">
+          <col style="width:17%"><col style="width:6%"><col style="width:6%"><col style="width:6%"><col style="width:7%"><col style="width:7%"><col style="width:5%">
+        </colgroup>
+        <thead>
+          <tr>
+            <th rowspan="2">CIRCUIT / FEEDER / SMDB NO.</th>
+            <th rowspan="2">SP/TP</th>
+            <th colspan="2" class="grp">RATING (A)</th>
+            <th rowspan="2">FAULT kA</th>
+            <th rowspan="2">CABLE / FEEDER</th>
+            <th colspan="3" class="grp">CONNECTED kW</th>
+            <th rowspan="2">TCL kW</th>
+            <th rowspan="2">MDL kW</th>
+            <th rowspan="2">REM.</th>
+          </tr>
+          <tr><th>ACB</th><th>MCCB</th><th>R</th><th>Y</th><th>B</th></tr>
+        </thead>
+        <tbody>
+          <tr class="inc">
+            <td class="l">INCOMER</td><td>TP</td><td>2500</td><td></td><td>50</td><td>BY AUTHORITY</td>
+            <td></td><td></td><td></td><td></td><td></td><td></td>
+          </tr>
+          <tr class="sec"><td colspan="12">OUT GOING (11 separate rows — one per tap-off board)</td></tr>
+          <tr><td class="l calc">BLD-G10-SMDB-G (G FLOOR SMDB)</td><td class="calc">TP</td><td class="inp"></td><td class="inp">125</td><td class="inp">36</td><td class="inp l">4C 120 mm² XLPE · 8 m</td><td class="r calc">25.00</td><td class="r calc">25.00</td><td class="r calc">25.00</td><td class="r calc">75.00</td><td class="r calc">60.00</td><td class="inp"></td></tr>
+          <tr><td class="l calc">BLD-G10-SMDB-L01 (L01 FLOOR SMDB)</td><td class="calc">TP</td><td class="inp"></td><td class="inp">100</td><td class="inp">36</td><td class="inp l">4C 70 mm² XLPE · 8 m</td><td class="r calc">18.33</td><td class="r calc">18.33</td><td class="r calc">18.33</td><td class="r calc">55.00</td><td class="r calc">44.00</td><td class="inp"></td></tr>
+          <tr><td class="l calc">BLD-G10-SMDB-L02 (L02 FLOOR SMDB)</td><td class="calc">TP</td><td class="inp"></td><td class="inp">100</td><td class="inp">36</td><td class="inp l">4C 70 mm² XLPE · 8 m</td><td class="r calc">18.33</td><td class="r calc">18.33</td><td class="r calc">18.33</td><td class="r calc">55.00</td><td class="r calc">44.00</td><td class="inp"></td></tr>
+          <tr><td class="l calc">BLD-G10-SMDB-L03 (L03 FLOOR SMDB)</td><td class="calc">TP</td><td class="inp"></td><td class="inp">100</td><td class="inp">36</td><td class="inp l">4C 70 mm² XLPE · 8 m</td><td class="r calc">18.33</td><td class="r calc">18.33</td><td class="r calc">18.33</td><td class="r calc">55.00</td><td class="r calc">44.00</td><td class="inp"></td></tr>
+          <tr><td class="l calc">BLD-G10-SMDB-L04 (L04 FLOOR SMDB)</td><td class="calc">TP</td><td class="inp"></td><td class="inp">100</td><td class="inp">36</td><td class="inp l">4C 70 mm² XLPE · 8 m</td><td class="r calc">18.33</td><td class="r calc">18.33</td><td class="r calc">18.33</td><td class="r calc">55.00</td><td class="r calc">44.00</td><td class="inp"></td></tr>
+          <tr><td class="l calc">BLD-G10-SMDB-L05 (L05 FLOOR SMDB)</td><td class="calc">TP</td><td class="inp"></td><td class="inp">100</td><td class="inp">36</td><td class="inp l">4C 70 mm² XLPE · 8 m</td><td class="r calc">18.33</td><td class="r calc">18.33</td><td class="r calc">18.33</td><td class="r calc">55.00</td><td class="r calc">44.00</td><td class="inp"></td></tr>
+          <tr><td class="l calc">BLD-G10-SMDB-L06 (L06 FLOOR SMDB)</td><td class="calc">TP</td><td class="inp"></td><td class="inp">100</td><td class="inp">36</td><td class="inp l">4C 70 mm² XLPE · 8 m</td><td class="r calc">18.33</td><td class="r calc">18.33</td><td class="r calc">18.33</td><td class="r calc">55.00</td><td class="r calc">44.00</td><td class="inp"></td></tr>
+          <tr><td class="l calc">BLD-G10-SMDB-L07 (L07 FLOOR SMDB)</td><td class="calc">TP</td><td class="inp"></td><td class="inp">100</td><td class="inp">36</td><td class="inp l">4C 70 mm² XLPE · 8 m</td><td class="r calc">18.33</td><td class="r calc">18.33</td><td class="r calc">18.33</td><td class="r calc">55.00</td><td class="r calc">44.00</td><td class="inp"></td></tr>
+          <tr><td class="l calc">BLD-G10-SMDB-L08 (L08 FLOOR SMDB)</td><td class="calc">TP</td><td class="inp"></td><td class="inp">100</td><td class="inp">36</td><td class="inp l">4C 70 mm² XLPE · 8 m</td><td class="r calc">18.33</td><td class="r calc">18.33</td><td class="r calc">18.33</td><td class="r calc">55.00</td><td class="r calc">44.00</td><td class="inp"></td></tr>
+          <tr><td class="l calc">BLD-G10-SMDB-L09 (L09 FLOOR SMDB)</td><td class="calc">TP</td><td class="inp"></td><td class="inp">100</td><td class="inp">36</td><td class="inp l">4C 70 mm² XLPE · 8 m</td><td class="r calc">18.33</td><td class="r calc">18.33</td><td class="r calc">18.33</td><td class="r calc">55.00</td><td class="r calc">44.00</td><td class="inp"></td></tr>
+          <tr><td class="l calc">BLD-G10-SMDB-L10 (L10 FLOOR SMDB)</td><td class="calc">TP</td><td class="inp"></td><td class="inp">100</td><td class="inp">36</td><td class="inp l">4C 70 mm² XLPE · 8 m</td><td class="r calc">18.33</td><td class="r calc">18.33</td><td class="r calc">18.33</td><td class="r calc">55.00</td><td class="r calc">44.00</td><td class="inp"></td></tr>
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="6" class="r">TOTAL PER PHASE</td>
+            <td class="r">208.33</td><td class="r">208.33</td><td class="r">208.33</td><td class="r">625.00</td><td class="r">500.00</td><td></td>
+          </tr>
+        </tfoot>
+      </table>
+      <div class="md-foot">
+        <div class="kv">
+          <span>DEMAND FACTOR: <b>0.80</b></span>
+          <span>MAX. DEMAND: <b>500.0 kW</b></span>
+          <span>TCL: <b>625.0 kW</b></span>
+          <span>I<sub>b</sub>: <b>772.9 A</b></span>
+        </div>
+        <span class="cap">11 outgoing ways on MDB-1</span>
+      </div>
+      <p class="note-line">Today each floor SMDB sits as its own feeder row on MDB-1, with its 8 m tap-off cable and 100/125 A MCCB listed as if it left MDB-1 directly.</p>
+    </div>
+  </div>
+
+  <!-- PROPOSED -->
+  <div>
+    <div class="col-head">
+      <div><span class="tag prop">Proposed</span><b>MDB-1 lists ONE busbar riser way + expandable tap-offs</b></div>
+      <span class="cap">800 A ACB · 1000 A Cu busway · 11 tap-offs indented under it</span>
+    </div>
+    <div class="frame">
+      <div class="ph">
+        <div class="tl"><h3>Connected load, maximum demand &amp; kWh metering</h3><span class="vsep"></span><span class="crumb">Supply TX-1 (1500 kVA) → MDB-1</span></div>
+        <span class="sel">MDB-1 — G+10 LV MDB ▾</span>
+      </div>
+      <div class="nav">
+        <span class="seg"><span>TCL summary</span><span class="on">MDB (1)</span><span>Busbar riser</span><span>SMDB (11)</span></span>
+        <span class="vsep"></span>
+        <span class="chip on">MDB-1</span>
+      </div>
+      <div class="md-head">
+        <div><span>PROJECT:</span> <b>G+10 Riser Mock-up</b></div>
+        <div class="md-title">DETAILS OF CONNECTED LOAD, MAX. DEMAND &amp; kWh METERING</div>
+        <div style="text-align:right"><span>LOCATION:</span> Ground-floor LV room</div>
+        <div><b>MDB-1 (FED FROM TX-1)</b></div>
+        <div style="text-align:center"><span>BUSBAR:</span> 2500 A TPN+E Cu</div>
+        <div style="text-align:right"><span>DF:</span> 0.80</div>
+      </div>
+      <table class="md">
+        <colgroup>
+          <col style="width:24%"><col style="width:5%"><col style="width:6%"><col style="width:6%"><col style="width:5%">
+          <col style="width:17%"><col style="width:6%"><col style="width:6%"><col style="width:6%"><col style="width:7%"><col style="width:7%"><col style="width:5%">
+        </colgroup>
+        <thead>
+          <tr>
+            <th rowspan="2">CIRCUIT / FEEDER / SMDB NO.</th>
+            <th rowspan="2">SP/TP</th>
+            <th colspan="2" class="grp">RATING (A)</th>
+            <th rowspan="2">FAULT kA</th>
+            <th rowspan="2">CABLE / BUSWAY</th>
+            <th colspan="3" class="grp">CONNECTED kW</th>
+            <th rowspan="2">TCL kW</th>
+            <th rowspan="2">MDL kW</th>
+            <th rowspan="2">REM.</th>
+          </tr>
+          <tr><th>ACB</th><th>MCCB</th><th>R</th><th>Y</th><th>B</th></tr>
+        </thead>
+        <tbody>
+          <tr class="inc">
+            <td class="l">INCOMER</td><td>TP</td><td>2500</td><td></td><td>50</td><td>BY AUTHORITY</td>
+            <td></td><td></td><td></td><td></td><td></td><td></td>
+          </tr>
+          <tr class="sec"><td colspan="12">OUT GOING (1 busbar riser way — click ▾ to collapse/expand tap-offs)</td></tr>
+          <tr class="riser-way">
+            <td class="l"><button class="twisty" id="toggleTap" title="Expand or collapse 11 tap-offs">▾</button>G+10 Main Busbar Riser<span class="badge-n">11 tap-offs</span></td>
+            <td>TP</td><td>800</td><td></td><td>50</td><td class="l">1000 A Cu busway · 52.9 m</td>
+            <td class="r">208.33</td><td class="r">208.33</td><td class="r">208.33</td><td class="r">625.00</td><td class="r">500.00</td><td>I<sub>b</sub> 773 A</td>
+          </tr>
+          <tr class="tap"><td class="l"><span class="tree">├─</span>G · BLD-G10-SMDB-G</td><td>TP</td><td></td><td>125</td><td>36</td><td class="l">125 A tap-off · 4C 120 · 8 m</td><td class="r">25.00</td><td class="r">25.00</td><td class="r">25.00</td><td class="r">75.00</td><td class="r">60.00</td><td>92.8 A</td></tr>
+          <tr class="tap"><td class="l"><span class="tree">├─</span>L01 · BLD-G10-SMDB-L01</td><td>TP</td><td></td><td>100</td><td>36</td><td class="l">100 A tap-off · 4C 70 · 8 m</td><td class="r">18.33</td><td class="r">18.33</td><td class="r">18.33</td><td class="r">55.00</td><td class="r">44.00</td><td>68.0 A</td></tr>
+          <tr class="tap"><td class="l"><span class="tree">├─</span>L02 · BLD-G10-SMDB-L02</td><td>TP</td><td></td><td>100</td><td>36</td><td class="l">100 A tap-off · 4C 70 · 8 m</td><td class="r">18.33</td><td class="r">18.33</td><td class="r">18.33</td><td class="r">55.00</td><td class="r">44.00</td><td>68.0 A</td></tr>
+          <tr class="tap"><td class="l"><span class="tree">├─</span>L03 · BLD-G10-SMDB-L03</td><td>TP</td><td></td><td>100</td><td>36</td><td class="l">100 A tap-off · 4C 70 · 8 m</td><td class="r">18.33</td><td class="r">18.33</td><td class="r">18.33</td><td class="r">55.00</td><td class="r">44.00</td><td>68.0 A</td></tr>
+          <tr class="tap"><td class="l"><span class="tree">├─</span>L04 · BLD-G10-SMDB-L04</td><td>TP</td><td></td><td>100</td><td>36</td><td class="l">100 A tap-off · 4C 70 · 8 m</td><td class="r">18.33</td><td class="r">18.33</td><td class="r">18.33</td><td class="r">55.00</td><td class="r">44.00</td><td>68.0 A</td></tr>
+          <tr class="tap"><td class="l"><span class="tree">├─</span>L05 · BLD-G10-SMDB-L05</td><td>TP</td><td></td><td>100</td><td>36</td><td class="l">100 A tap-off · 4C 70 · 8 m</td><td class="r">18.33</td><td class="r">18.33</td><td class="r">18.33</td><td class="r">55.00</td><td class="r">44.00</td><td>68.0 A</td></tr>
+          <tr class="tap"><td class="l"><span class="tree">├─</span>L06 · BLD-G10-SMDB-L06</td><td>TP</td><td></td><td>100</td><td>36</td><td class="l">100 A tap-off · 4C 70 · 8 m</td><td class="r">18.33</td><td class="r">18.33</td><td class="r">18.33</td><td class="r">55.00</td><td class="r">44.00</td><td>68.0 A</td></tr>
+          <tr class="tap"><td class="l"><span class="tree">├─</span>L07 · BLD-G10-SMDB-L07</td><td>TP</td><td></td><td>100</td><td>36</td><td class="l">100 A tap-off · 4C 70 · 8 m</td><td class="r">18.33</td><td class="r">18.33</td><td class="r">18.33</td><td class="r">55.00</td><td class="r">44.00</td><td>68.0 A</td></tr>
+          <tr class="tap"><td class="l"><span class="tree">├─</span>L08 · BLD-G10-SMDB-L08</td><td>TP</td><td></td><td>100</td><td>36</td><td class="l">100 A tap-off · 4C 70 · 8 m</td><td class="r">18.33</td><td class="r">18.33</td><td class="r">18.33</td><td class="r">55.00</td><td class="r">44.00</td><td>68.0 A</td></tr>
+          <tr class="tap"><td class="l"><span class="tree">├─</span>L09 · BLD-G10-SMDB-L09</td><td>TP</td><td></td><td>100</td><td>36</td><td class="l">100 A tap-off · 4C 70 · 8 m</td><td class="r">18.33</td><td class="r">18.33</td><td class="r">18.33</td><td class="r">55.00</td><td class="r">44.00</td><td>68.0 A</td></tr>
+          <tr class="tap last-tap"><td class="l"><span class="tree">└─</span>L10 · BLD-G10-SMDB-L10</td><td>TP</td><td></td><td>100</td><td>36</td><td class="l">100 A tap-off · 4C 70 · 8 m</td><td class="r">18.33</td><td class="r">18.33</td><td class="r">18.33</td><td class="r">55.00</td><td class="r">44.00</td><td>68.0 A</td></tr>
+          <tr class="tap-note">
+            <td colspan="12">Sub-rows are a read-only breakdown (already included in the 625.00 / 500.00 kW riser way above — never double-counted). Edit tap-off loads on each SMDB or open the <b>Busbar riser</b> tab.</td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="6" class="r">TOTAL PER PHASE</td>
+            <td class="r">208.33</td><td class="r">208.33</td><td class="r">208.33</td><td class="r">625.00</td><td class="r">500.00</td><td></td>
+          </tr>
+        </tfoot>
+      </table>
+      <div class="md-foot">
+        <div class="kv">
+          <span>DEMAND FACTOR: <b>0.80</b></span>
+          <span>MAX. DEMAND: <b>500.0 kW</b></span>
+          <span>TCL: <b>625.0 kW</b></span>
+          <span>I<sub>b</sub>: <b>772.9 A</b></span>
+        </div>
+        <span class="eq">✓ Same totals as Today</span>
+      </div>
+      <p class="note-line">Shown expanded here so all 11 tap-offs are visible (see Decision B for default collapsed/expanded state). Non-riser feeders on MDB-1 stay as normal rows beside the riser way.</p>
+    </div>
+  </div>
+</div>
+
+<!-- BLACK AND WHITE PDF PREVIEW FOR MDB-1 MD FORM -->
+<div class="pdf-wrap">
+  <div class="pdf-bar">
+    <b>PDF / Print export preview — MDB-1 MD form (Proposed, black-and-white)</b>
+    <span>Prints one compact outgoing line for the riser plus a note pointing to the Busbar Riser MD form (Decision C)</span>
+  </div>
+  <div class="paper">
+    <div class="paper-head">
+      <div><b>PROJECT:</b> G+10 Riser Mock-up &nbsp;|&nbsp; <b>MDB-1</b> (FED FROM TX-1, 1500 kVA, 415 V)</div>
+      <div class="pt">DETAILS OF CONNECTED LOAD, MAX. DEMAND &amp; kWh METERING</div>
+      <div><b>LOCATION:</b> Ground-floor LV room</div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th style="width:24%">CIRCUIT / FEEDER / SMDB NO.</th>
+          <th style="width:5%">SP/TP</th>
+          <th style="width:5%">ACB</th>
+          <th style="width:5%">MCCB</th>
+          <th style="width:6%">FAULT kA</th>
+          <th style="width:19%">CABLE / BUSWAY</th>
+          <th style="width:6%">R-PH kW</th>
+          <th style="width:6%">Y-PH kW</th>
+          <th style="width:6%">B-PH kW</th>
+          <th style="width:6%">TCL kW</th>
+          <th style="width:6%">MDL kW</th>
+          <th style="width:6%">REMARKS</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td class="l"><b>INCOMER</b></td><td>TP</td><td>2500</td><td></td><td>50</td><td>BY AUTHORITY</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+        <tr><td colspan="12" class="l" style="background:#f4f4f4"><b>OUT GOING</b></td></tr>
+        <tr><td class="l">G+10 MAIN BUSBAR RISER (11 TAP-OFFS)</td><td>TP</td><td>800</td><td></td><td>50</td><td class="l">1000 A TPN+E Cu BUSWAY (52.9 m)</td><td class="r">208.33</td><td class="r">208.33</td><td class="r">208.33</td><td class="r">625.00</td><td class="r">500.00</td><td class="l">See Note 1</td></tr>
+        <tr class="p-tot"><td colspan="6" class="r">TOTAL CONNECTED LOAD PER PHASE</td><td class="r">208.33</td><td class="r">208.33</td><td class="r">208.33</td><td class="r">625.00</td><td class="r">500.00</td><td>TOTAL</td></tr>
+      </tbody>
+    </table>
+    <div class="p-note">
+      <b>DEMAND FACTOR:</b> 0.80 &nbsp;&nbsp;|&nbsp;&nbsp; <b>MAX. DEMAND:</b> 500.00 kW &nbsp;&nbsp;|&nbsp;&nbsp; <b>TOTAL CONNECTED LOAD:</b> 625.00 kW &nbsp;&nbsp;|&nbsp;&nbsp; <b>DESIGN CURRENT I<sub>b</sub>:</b> 772.9 A &nbsp;&nbsp;|&nbsp;&nbsp; <b>TX-1 LOAD:</b> 555.6 kVA (37.0 % of 1500 kVA)<br>
+      <b>Note 1:</b> G+10 Main Busbar Riser (800 A TP ACB, 1000 A Cu busway, I<sub>cw</sub> 50 kA) supplies 11 floor tap-offs: BLD-G10-SMDB-G (125 A, 60.00 kW MD) and BLD-G10-SMDB-L01 to L10 (10 × 100 A, 44.00 kW MD each). Refer to the Busbar Riser MD form for the per-floor schedule.
+    </div>
+  </div>
+</div>
+
+<!-- ==================== PAIR 2: SLD AT MDB-1 ==================== -->
+<h2><span class="n">2</span>Single-line diagram (SLD) at MDB-1 <span class="hm">Eleven parallel cables off MDB-1 today vs. one outgoing ACB → busway symbol → tap-off units → floor SMDBs</span></h2>
+<div class="pair">
+  <!-- SLD TODAY -->
+  <div>
+    <div class="col-head">
+      <div><span class="tag today">Today</span><b>11 outgoing breakers on MDB-1's busbar; busway absent</b></div>
+      <span class="cap">Wide panel frame; feeding 800 A ACB and 1000 A Cu busway not drawn</span>
+    </div>
+    <div class="frame">
+      <div class="sld-canvas">
+        <svg viewBox="0 0 920 440" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,Segoe UI,system-ui,sans-serif">
+          <defs>
+            <style>
+              .ln{stroke:#142D4A;stroke-width:1.4;fill:none}
+              .bus{stroke:#142D4A;stroke-width:3.8;fill:none}
+              .frm{stroke:#4A647F;stroke-width:1.1;stroke-dasharray:5 3;fill:#ffffff}
+              .bx{stroke:#142D4A;stroke-width:1.3;fill:#ffffff}
+              .sb{stroke:#A7BED6;stroke-width:1;fill:#F5F9FE}
+              .t{fill:#142D4A;font-size:10px}
+              .tb{fill:#142D4A;font-size:10.5px;font-weight:700}
+              .tm{fill:#4A647F;font-size:9px}
+              .ts{fill:#4A647F;font-size:8.5px}
+            </style>
+          </defs>
+          <!-- TX-1 -->
+          <circle cx="460" cy="24" r="11" class="ln"/>
+          <circle cx="460" cy="36" r="11" class="ln"/>
+          <text x="478" y="26" class="tb">TX-1 · 1500 kVA</text>
+          <text x="478" y="38" class="tm">6 % Z · 415 V · 555.6 kVA (37.0 %)</text>
+          <line x1="460" y1="47" x2="460" y2="70" class="ln"/>
+
+          <!-- MDB-1 panel frame (very wide because of 11 outgoing ways) -->
+          <rect x="24" y="70" width="872" height="122" rx="3" class="frm"/>
+          <!-- Panel summary box -->
+          <rect x="34" y="78" width="232" height="48" rx="3" class="sb"/>
+          <text x="42" y="92" class="tb">MDB-1 (LV-MDB)</text>
+          <text x="42" y="104" class="tm">TCL 625.0 kW · DF 0.80 · MDL 500.0 kW</text>
+          <text x="42" y="116" class="tm">I<tspan baseline-shift="sub" font-size="7.5">b</tspan> 772.9 A · Ground-floor LV room</text>
+
+          <!-- Incomer 2500 A ACB -->
+          <line x1="460" y1="70" x2="460" y2="86" class="ln"/>
+          <rect x="453" y="86" width="14" height="18" class="bx"/>
+          <line x1="455" y1="102" x2="465" y2="88" class="ln"/>
+          <text x="474" y="95" class="tb">2500 A TP ACB</text>
+          <text x="474" y="106" class="tm">50 kA</text>
+          <line x1="460" y1="104" x2="460" y2="136" class="ln"/>
+
+          <!-- MDB-1 Busbar -->
+          <line x1="42" y1="136" x2="878" y2="136" class="bus"/>
+          <text x="876" y="128" text-anchor="end" class="tb">11 WAY · 2500 A TPN+E Cu BUSBAR</text>
+
+          <!-- 11 outgoing ways across MDB-1 -->
+          <g id="today-ways">
+            <!-- Generated cleanly below via static SVG elements for zero dependency on JS -->
+            <!-- Way 1: G -->
+            <line x1="68" y1="136" x2="68" y2="152" class="ln"/>
+            <rect x="63" y="152" width="10" height="14" class="bx"/>
+            <line x1="64" y1="165" x2="72" y2="153" class="ln"/>
+            <text x="58" y="149" text-anchor="end" class="ts">W1</text>
+            <text x="76" y="160" class="ts">125 A</text>
+            <text x="76" y="170" class="ts">MCCB</text>
+            <line x1="68" y1="166" x2="68" y2="262" class="ln"/>
+            <text x="72" y="218" class="ts">4C 120</text>
+            <text x="72" y="228" class="ts">8 m</text>
+            <rect x="34" y="262" width="68" height="44" rx="4" class="bx"/>
+            <text x="68" y="278" text-anchor="middle" class="tb" font-size="9">SMDB-G</text>
+            <text x="68" y="290" text-anchor="middle" class="ts">60.0 kW</text>
+            <text x="68" y="300" text-anchor="middle" class="ts">24.8 kA</text>
+
+            <!-- Way 2: L01 -->
+            <line x1="146" y1="136" x2="146" y2="152" class="ln"/>
+            <rect x="141" y="152" width="10" height="14" class="bx"/>
+            <line x1="142" y1="165" x2="150" y2="153" class="ln"/>
+            <text x="136" y="149" text-anchor="end" class="ts">W2</text>
+            <text x="154" y="160" class="ts">100 A</text>
+            <line x1="146" y1="166" x2="146" y2="262" class="ln"/>
+            <text x="150" y="218" class="ts">4C 70</text>
+            <text x="150" y="228" class="ts">8 m</text>
+            <rect x="112" y="262" width="68" height="44" rx="4" class="bx"/>
+            <text x="146" y="278" text-anchor="middle" class="tb" font-size="9">SMDB-L01</text>
+            <text x="146" y="290" text-anchor="middle" class="ts">44.0 kW</text>
+            <text x="146" y="300" text-anchor="middle" class="ts">23.6 kA</text>
+
+            <!-- Way 3: L02 -->
+            <line x1="224" y1="136" x2="224" y2="152" class="ln"/>
+            <rect x="219" y="152" width="10" height="14" class="bx"/>
+            <line x1="220" y1="165" x2="228" y2="153" class="ln"/>
+            <text x="214" y="149" text-anchor="end" class="ts">W3</text>
+            <text x="232" y="160" class="ts">100 A</text>
+            <line x1="224" y1="166" x2="224" y2="262" class="ln"/>
+            <rect x="190" y="262" width="68" height="44" rx="4" class="bx"/>
+            <text x="224" y="278" text-anchor="middle" class="tb" font-size="9">SMDB-L02</text>
+            <text x="224" y="290" text-anchor="middle" class="ts">44.0 kW</text>
+            <text x="224" y="300" text-anchor="middle" class="ts">23.1 kA</text>
+
+            <!-- Way 4: L03 -->
+            <line x1="302" y1="136" x2="302" y2="152" class="ln"/>
+            <rect x="297" y="152" width="10" height="14" class="bx"/>
+            <line x1="298" y1="165" x2="306" y2="153" class="ln"/>
+            <text x="292" y="149" text-anchor="end" class="ts">W4</text>
+            <text x="310" y="160" class="ts">100 A</text>
+            <line x1="302" y1="166" x2="302" y2="262" class="ln"/>
+            <rect x="268" y="262" width="68" height="44" rx="4" class="bx"/>
+            <text x="302" y="278" text-anchor="middle" class="tb" font-size="9">SMDB-L03</text>
+            <text x="302" y="290" text-anchor="middle" class="ts">44.0 kW</text>
+            <text x="302" y="300" text-anchor="middle" class="ts">22.7 kA</text>
+
+            <!-- Way 5: L04 -->
+            <line x1="380" y1="136" x2="380" y2="152" class="ln"/>
+            <rect x="375" y="152" width="10" height="14" class="bx"/>
+            <line x1="376" y1="165" x2="384" y2="153" class="ln"/>
+            <text x="370" y="149" text-anchor="end" class="ts">W5</text>
+            <text x="388" y="160" class="ts">100 A</text>
+            <line x1="380" y1="166" x2="380" y2="262" class="ln"/>
+            <rect x="346" y="262" width="68" height="44" rx="4" class="bx"/>
+            <text x="380" y="278" text-anchor="middle" class="tb" font-size="9">SMDB-L04</text>
+            <text x="380" y="290" text-anchor="middle" class="ts">44.0 kW</text>
+            <text x="380" y="300" text-anchor="middle" class="ts">22.2 kA</text>
+
+            <!-- Way 6: L05 -->
+            <line x1="458" y1="136" x2="458" y2="152" class="ln"/>
+            <rect x="453" y="152" width="10" height="14" class="bx"/>
+            <line x1="454" y1="165" x2="462" y2="153" class="ln"/>
+            <text x="448" y="149" text-anchor="end" class="ts">W6</text>
+            <text x="466" y="160" class="ts">100 A</text>
+            <line x1="458" y1="166" x2="458" y2="262" class="ln"/>
+            <rect x="424" y="262" width="68" height="44" rx="4" class="bx"/>
+            <text x="458" y="278" text-anchor="middle" class="tb" font-size="9">SMDB-L05</text>
+            <text x="458" y="290" text-anchor="middle" class="ts">44.0 kW</text>
+            <text x="458" y="300" text-anchor="middle" class="ts">21.8 kA</text>
+
+            <!-- Way 7: L06 -->
+            <line x1="536" y1="136" x2="536" y2="152" class="ln"/>
+            <rect x="531" y="152" width="10" height="14" class="bx"/>
+            <line x1="532" y1="165" x2="540" y2="153" class="ln"/>
+            <text x="526" y="149" text-anchor="end" class="ts">W7</text>
+            <text x="544" y="160" class="ts">100 A</text>
+            <line x1="536" y1="166" x2="536" y2="262" class="ln"/>
+            <rect x="502" y="262" width="68" height="44" rx="4" class="bx"/>
+            <text x="536" y="278" text-anchor="middle" class="tb" font-size="9">SMDB-L06</text>
+            <text x="536" y="290" text-anchor="middle" class="ts">44.0 kW</text>
+            <text x="536" y="300" text-anchor="middle" class="ts">21.4 kA</text>
+
+            <!-- Way 8: L07 -->
+            <line x1="614" y1="136" x2="614" y2="152" class="ln"/>
+            <rect x="609" y="152" width="10" height="14" class="bx"/>
+            <line x1="610" y1="165" x2="618" y2="153" class="ln"/>
+            <text x="604" y="149" text-anchor="end" class="ts">W8</text>
+            <text x="622" y="160" class="ts">100 A</text>
+            <line x1="614" y1="166" x2="614" y2="262" class="ln"/>
+            <rect x="580" y="262" width="68" height="44" rx="4" class="bx"/>
+            <text x="614" y="278" text-anchor="middle" class="tb" font-size="9">SMDB-L07</text>
+            <text x="614" y="290" text-anchor="middle" class="ts">44.0 kW</text>
+            <text x="614" y="300" text-anchor="middle" class="ts">21.1 kA</text>
+
+            <!-- Way 9: L08 -->
+            <line x1="692" y1="136" x2="692" y2="152" class="ln"/>
+            <rect x="687" y="152" width="10" height="14" class="bx"/>
+            <line x1="688" y1="165" x2="696" y2="153" class="ln"/>
+            <text x="682" y="149" text-anchor="end" class="ts">W9</text>
+            <text x="700" y="160" class="ts">100 A</text>
+            <line x1="692" y1="166" x2="692" y2="262" class="ln"/>
+            <rect x="658" y="262" width="68" height="44" rx="4" class="bx"/>
+            <text x="692" y="278" text-anchor="middle" class="tb" font-size="9">SMDB-L08</text>
+            <text x="692" y="290" text-anchor="middle" class="ts">44.0 kW</text>
+            <text x="692" y="300" text-anchor="middle" class="ts">20.7 kA</text>
+
+            <!-- Way 10: L09 -->
+            <line x1="770" y1="136" x2="770" y2="152" class="ln"/>
+            <rect x="765" y="152" width="10" height="14" class="bx"/>
+            <line x1="766" y1="165" x2="774" y2="153" class="ln"/>
+            <text x="760" y="149" text-anchor="end" class="ts">W10</text>
+            <text x="778" y="160" class="ts">100 A</text>
+            <line x1="770" y1="166" x2="770" y2="262" class="ln"/>
+            <rect x="736" y="262" width="68" height="44" rx="4" class="bx"/>
+            <text x="770" y="278" text-anchor="middle" class="tb" font-size="9">SMDB-L09</text>
+            <text x="770" y="290" text-anchor="middle" class="ts">44.0 kW</text>
+            <text x="770" y="300" text-anchor="middle" class="ts">20.4 kA</text>
+
+            <!-- Way 11: L10 -->
+            <line x1="848" y1="136" x2="848" y2="152" class="ln"/>
+            <rect x="843" y="152" width="10" height="14" class="bx"/>
+            <line x1="844" y1="165" x2="852" y2="153" class="ln"/>
+            <text x="838" y="149" text-anchor="end" class="ts">W11</text>
+            <text x="856" y="160" class="ts">100 A</text>
+            <line x1="848" y1="166" x2="848" y2="262" class="ln"/>
+            <rect x="814" y="262" width="68" height="44" rx="4" class="bx"/>
+            <text x="848" y="278" text-anchor="middle" class="tb" font-size="9">SMDB-L10</text>
+            <text x="848" y="290" text-anchor="middle" class="ts">44.0 kW</text>
+            <text x="848" y="300" text-anchor="middle" class="ts">20.1 kA</text>
+          </g>
+
+          <!-- Sample sub-load under SMDB-G and SMDB-L01 to show they expand below -->
+          <line x1="68" y1="306" x2="68" y2="332" class="ln"/>
+          <line x1="48" y1="332" x2="88" y2="332" class="bus" style="stroke-width:2.4"/>
+          <line x1="68" y1="332" x2="68" y2="360" class="ln"/>
+          <text x="68" y="374" text-anchor="middle" class="ts">Common</text>
+          <text x="68" y="384" text-anchor="middle" class="ts">75 kW</text>
+
+          <line x1="146" y1="306" x2="146" y2="332" class="ln"/>
+          <line x1="126" y1="332" x2="166" y2="332" class="bus" style="stroke-width:2.4"/>
+          <line x1="146" y1="332" x2="146" y2="360" class="ln"/>
+          <text x="146" y="374" text-anchor="middle" class="ts">Res. L01</text>
+          <text x="146" y="384" text-anchor="middle" class="ts">55 kW</text>
+
+          <!-- Problem callout -->
+          <rect x="240" y="352" width="540" height="58" rx="6" fill="#FFF8EB" stroke="#DFC07A"/>
+          <text x="256" y="372" class="tb" fill="#8a5d00">What is misleading today:</text>
+          <text x="256" y="388" class="tm">1. MDB-1 looks like an 11-way cable panel — the 800 A feeding ACB and 1000 A Cu busway are missing.</text>
+          <text x="256" y="401" class="tm">2. Tap-off MCCBs (100 / 125 A) are drawn inside MDB-1's frame instead of on the busway tap-off units.</text>
+        </svg>
+      </div>
+      <p class="note-line">Today's SLD has no busway element on MDB-1; every floor board is drawn as a direct outgoing way from MDB-1's busbar.</p>
+    </div>
+  </div>
+
+  <!-- SLD PROPOSED -->
+  <div>
+    <div class="col-head">
+      <div><span class="tag prop">Proposed</span><b>1 outgoing ACB → busway symbol → 11 tap-offs → floor SMDBs</b></div>
+      <span class="cap">Boards below keep their own SLD drawing, fault levels and loads</span>
+    </div>
+    <div class="frame">
+      <div class="sld-canvas">
+        <svg viewBox="0 0 920 440" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system,Segoe UI,system-ui,sans-serif">
+          <defs>
+            <style>
+              .ln{stroke:#142D4A;stroke-width:1.4;fill:none}
+              .bus{stroke:#142D4A;stroke-width:3.8;fill:none}
+              .bway{stroke:#142D4A;stroke-width:2.2;fill:none}
+              .bway-fill{fill:#EAF1FB;stroke:#1D5FBF;stroke-width:1.4}
+              .frm{stroke:#4A647F;stroke-width:1.1;stroke-dasharray:5 3;fill:#ffffff}
+              .bx{stroke:#142D4A;stroke-width:1.3;fill:#ffffff}
+              .sb{stroke:#A7BED6;stroke-width:1;fill:#F5F9FE}
+              .nbox{stroke:#7a3fd1;stroke-width:1.5;stroke-dasharray:5 3;fill:rgba(122,63,209,.04)}
+              .t{fill:#142D4A;font-size:10px}
+              .tb{fill:#142D4A;font-size:10.5px;font-weight:700}
+              .tm{fill:#4A647F;font-size:9px}
+              .ts{fill:#4A647F;font-size:8.5px}
+              .tp{fill:#7a3fd1;font-size:9px;font-weight:700}
+              .to{stroke:#7a3fd1;stroke-width:1.2;fill:#F6F1FD}
+            </style>
+          </defs>
+          <!-- TX-1 -->
+          <circle cx="458" cy="24" r="11" class="ln"/>
+          <circle cx="458" cy="36" r="11" class="ln"/>
+          <text x="476" y="26" class="tb">TX-1 · 1500 kVA</text>
+          <text x="476" y="38" class="tm">6 % Z · 415 V · 555.6 kVA (37.0 %)</text>
+          <line x1="458" y1="47" x2="458" y2="66" class="ln"/>
+
+          <!-- Compact MDB-1 panel frame (1 outgoing way for the riser) -->
+          <rect x="210" y="66" width="500" height="106" rx="3" class="frm"/>
+          <!-- Panel summary box -->
+          <rect x="220" y="74" width="218" height="44" rx="3" class="sb"/>
+          <text x="228" y="87" class="tb">MDB-1 (LV-MDB)</text>
+          <text x="228" y="98" class="tm">TCL 625.0 kW · DF 0.80 · MDL 500.0 kW</text>
+          <text x="228" y="109" class="tm">I<tspan baseline-shift="sub" font-size="7.5">b</tspan> 772.9 A · Ground-floor LV room</text>
+
+          <!-- Incomer 2500 A ACB -->
+          <line x1="458" y1="66" x2="458" y2="79" class="ln"/>
+          <rect x="451" y="79" width="14" height="17" class="bx"/>
+          <line x1="453" y1="94" x2="463" y2="81" class="ln"/>
+          <text x="472" y="88" class="tb">2500 A TP ACB</text>
+          <text x="472" y="99" class="tm">50 kA</text>
+          <line x1="458" y1="96" x2="458" y2="122" class="ln"/>
+
+          <!-- MDB-1 Busbar -->
+          <line x1="230" y1="122" x2="690" y2="122" class="bus"/>
+          <text x="688" y="114" text-anchor="end" class="tb">1 WAY · 2500 A TPN+E Cu BUSBAR</text>
+
+          <!-- Highlight box for NEW one-way riser assembly -->
+          <rect x="18" y="130" width="884" height="134" rx="6" class="nbox"/>
+          <text x="28" y="145" class="tp">NEW: ONE OUTGOING WAY</text>
+          <text x="28" y="157" class="ts" style="fill:#7a3fd1">ACB → busway → 11 tap-offs</text>
+
+          <!-- ONE outgoing breaker on MDB-1: 800 A TP ACB -->
+          <line x1="458" y1="122" x2="458" y2="138" class="ln"/>
+          <rect x="450" y="138" width="16" height="19" class="bx" style="stroke:#7a3fd1;stroke-width:1.6"/>
+          <line x1="452" y1="155" x2="464" y2="140" class="ln" style="stroke:#7a3fd1"/>
+          <text x="442" y="150" text-anchor="end" class="ts">W1</text>
+          <text x="474" y="148" class="tb">800 A TP ACB · 50 kA</text>
+          <text x="474" y="160" class="tm">Feed to riser foot · 15 m</text>
+
+          <!-- Feed into busway trunk -->
+          <line x1="458" y1="157" x2="458" y2="196" class="ln"/>
+          <!-- End-feed flange -->
+          <rect x="446" y="191" width="24" height="5" fill="#1D5FBF"/>
+
+          <!-- Busway trunk symbol (double-rail busbar trunking with centerline dashes) -->
+          <rect x="44" y="196" width="832" height="10" rx="2" class="bway-fill"/>
+          <line x1="44" y1="201" x2="876" y2="201" stroke="#1D5FBF" stroke-width="1" stroke-dasharray="10 6"/>
+          <!-- Busway label left and right of feed line -->
+          <text x="46" y="188" class="tb" fill="#1D5FBF">G+10 Main Busbar Riser · 1000 A Cu Busway · 52.9 m</text>
+          <text x="876" y="188" text-anchor="end" class="tm">I<tspan baseline-shift="sub" font-size="7.5">cw</tspan> 50 kA · MD 500.0 kW · I<tspan baseline-shift="sub" font-size="7.5">b</tspan> 772.9 A · 11 tap-offs</text>
+
+          <!-- Tap-off units along the busway (evenly spaced at x = 68 + 78*i, matching Today's SMDB positions) -->
+          <!-- Tap-off 1: G (68) -->
+          <line x1="68" y1="206" x2="68" y2="218" class="ln"/>
+          <rect x="51" y="218" width="34" height="22" rx="3" class="to"/>
+          <text x="68" y="228" text-anchor="middle" class="ts" style="fill:#142D4A;font-weight:700">TO-G</text>
+          <text x="68" y="237" text-anchor="middle" class="ts" style="fill:#7a3fd1">125 A</text>
+          <line x1="68" y1="240" x2="68" y2="282" class="ln"/>
+          <text x="73" y="261" class="ts">4C 120</text>
+          <text x="73" y="271" class="ts">8 m</text>
+
+          <!-- Tap-off 2: L01 (146) -->
+          <line x1="146" y1="206" x2="146" y2="218" class="ln"/>
+          <rect x="129" y="218" width="34" height="22" rx="3" class="to"/>
+          <text x="146" y="228" text-anchor="middle" class="ts" style="fill:#142D4A;font-weight:700">L01</text>
+          <text x="146" y="237" text-anchor="middle" class="ts" style="fill:#7a3fd1">100 A</text>
+          <line x1="146" y1="240" x2="146" y2="282" class="ln"/>
+          <text x="151" y="261" class="ts">4C 70</text>
+          <text x="151" y="271" class="ts">8 m</text>
+
+          <!-- Tap-off 3: L02 (224) -->
+          <line x1="224" y1="206" x2="224" y2="218" class="ln"/>
+          <rect x="207" y="218" width="34" height="22" rx="3" class="to"/>
+          <text x="224" y="228" text-anchor="middle" class="ts" style="fill:#142D4A;font-weight:700">L02</text>
+          <text x="224" y="237" text-anchor="middle" class="ts" style="fill:#7a3fd1">100 A</text>
+          <line x1="224" y1="240" x2="224" y2="282" class="ln"/>
+
+          <!-- Tap-off 4: L03 (302) -->
+          <line x1="302" y1="206" x2="302" y2="218" class="ln"/>
+          <rect x="285" y="218" width="34" height="22" rx="3" class="to"/>
+          <text x="302" y="228" text-anchor="middle" class="ts" style="fill:#142D4A;font-weight:700">L03</text>
+          <text x="302" y="237" text-anchor="middle" class="ts" style="fill:#7a3fd1">100 A</text>
+          <line x1="302" y1="240" x2="302" y2="282" class="ln"/>
+
+          <!-- Tap-off 5: L04 (380) -->
+          <line x1="380" y1="206" x2="380" y2="218" class="ln"/>
+          <rect x="363" y="218" width="34" height="22" rx="3" class="to"/>
+          <text x="380" y="228" text-anchor="middle" class="ts" style="fill:#142D4A;font-weight:700">L04</text>
+          <text x="380" y="237" text-anchor="middle" class="ts" style="fill:#7a3fd1">100 A</text>
+          <line x1="380" y1="240" x2="380" y2="282" class="ln"/>
+
+          <!-- Tap-off 6: L05 (458) -->
+          <line x1="458" y1="206" x2="458" y2="218" class="ln"/>
+          <rect x="441" y="218" width="34" height="22" rx="3" class="to"/>
+          <text x="458" y="228" text-anchor="middle" class="ts" style="fill:#142D4A;font-weight:700">L05</text>
+          <text x="458" y="237" text-anchor="middle" class="ts" style="fill:#7a3fd1">100 A</text>
+          <line x1="458" y1="240" x2="458" y2="282" class="ln"/>
+
+          <!-- Tap-off 7: L06 (536) -->
+          <line x1="536" y1="206" x2="536" y2="218" class="ln"/>
+          <rect x="519" y="218" width="34" height="22" rx="3" class="to"/>
+          <text x="536" y="228" text-anchor="middle" class="ts" style="fill:#142D4A;font-weight:700">L06</text>
+          <text x="536" y="237" text-anchor="middle" class="ts" style="fill:#7a3fd1">100 A</text>
+          <line x1="536" y1="240" x2="536" y2="282" class="ln"/>
+
+          <!-- Tap-off 8: L07 (614) -->
+          <line x1="614" y1="206" x2="614" y2="218" class="ln"/>
+          <rect x="597" y="218" width="34" height="22" rx="3" class="to"/>
+          <text x="614" y="228" text-anchor="middle" class="ts" style="fill:#142D4A;font-weight:700">L07</text>
+          <text x="614" y="237" text-anchor="middle" class="ts" style="fill:#7a3fd1">100 A</text>
+          <line x1="614" y1="240" x2="614" y2="282" class="ln"/>
+
+          <!-- Tap-off 9: L08 (692) -->
+          <line x1="692" y1="206" x2="692" y2="218" class="ln"/>
+          <rect x="675" y="218" width="34" height="22" rx="3" class="to"/>
+          <text x="692" y="228" text-anchor="middle" class="ts" style="fill:#142D4A;font-weight:700">L08</text>
+          <text x="692" y="237" text-anchor="middle" class="ts" style="fill:#7a3fd1">100 A</text>
+          <line x1="692" y1="240" x2="692" y2="282" class="ln"/>
+
+          <!-- Tap-off 10: L09 (770) -->
+          <line x1="770" y1="206" x2="770" y2="218" class="ln"/>
+          <rect x="753" y="218" width="34" height="22" rx="3" class="to"/>
+          <text x="770" y="228" text-anchor="middle" class="ts" style="fill:#142D4A;font-weight:700">L09</text>
+          <text x="770" y="237" text-anchor="middle" class="ts" style="fill:#7a3fd1">100 A</text>
+          <line x1="770" y1="240" x2="770" y2="282" class="ln"/>
+
+          <!-- Tap-off 11: L10 (848) -->
+          <line x1="848" y1="206" x2="848" y2="218" class="ln"/>
+          <rect x="831" y="218" width="34" height="22" rx="3" class="to"/>
+          <text x="848" y="228" text-anchor="middle" class="ts" style="fill:#142D4A;font-weight:700">L10</text>
+          <text x="848" y="237" text-anchor="middle" class="ts" style="fill:#7a3fd1">100 A</text>
+          <line x1="848" y1="240" x2="848" y2="282" class="ln"/>
+
+          <!-- Floor boards below (unchanged, aligned identically with Today) -->
+          <rect x="34" y="282" width="68" height="44" rx="4" class="bx"/>
+          <text x="68" y="298" text-anchor="middle" class="tb" font-size="9">SMDB-G</text>
+          <text x="68" y="310" text-anchor="middle" class="ts">60.0 kW</text>
+          <text x="68" y="320" text-anchor="middle" class="ts">24.8 kA</text>
+
+          <rect x="112" y="282" width="68" height="44" rx="4" class="bx"/>
+          <text x="146" y="298" text-anchor="middle" class="tb" font-size="9">SMDB-L01</text>
+          <text x="146" y="310" text-anchor="middle" class="ts">44.0 kW</text>
+          <text x="146" y="320" text-anchor="middle" class="ts">23.6 kA</text>
+
+          <rect x="190" y="282" width="68" height="44" rx="4" class="bx"/>
+          <text x="224" y="298" text-anchor="middle" class="tb" font-size="9">SMDB-L02</text>
+          <text x="224" y="310" text-anchor="middle" class="ts">44.0 kW</text>
+          <text x="224" y="320" text-anchor="middle" class="ts">23.1 kA</text>
+
+          <rect x="268" y="282" width="68" height="44" rx="4" class="bx"/>
+          <text x="302" y="298" text-anchor="middle" class="tb" font-size="9">SMDB-L03</text>
+          <text x="302" y="310" text-anchor="middle" class="ts">44.0 kW</text>
+          <text x="302" y="320" text-anchor="middle" class="ts">22.7 kA</text>
+
+          <rect x="346" y="282" width="68" height="44" rx="4" class="bx"/>
+          <text x="380" y="298" text-anchor="middle" class="tb" font-size="9">SMDB-L04</text>
+          <text x="380" y="310" text-anchor="middle" class="ts">44.0 kW</text>
+          <text x="380" y="320" text-anchor="middle" class="ts">22.2 kA</text>
+
+          <rect x="424" y="282" width="68" height="44" rx="4" class="bx"/>
+          <text x="458" y="298" text-anchor="middle" class="tb" font-size="9">SMDB-L05</text>
+          <text x="458" y="310" text-anchor="middle" class="ts">44.0 kW</text>
+          <text x="458" y="320" text-anchor="middle" class="ts">21.8 kA</text>
+
+          <rect x="502" y="282" width="68" height="44" rx="4" class="bx"/>
+          <text x="536" y="298" text-anchor="middle" class="tb" font-size="9">SMDB-L06</text>
+          <text x="536" y="310" text-anchor="middle" class="ts">44.0 kW</text>
+          <text x="536" y="320" text-anchor="middle" class="ts">21.4 kA</text>
+
+          <rect x="580" y="282" width="68" height="44" rx="4" class="bx"/>
+          <text x="614" y="298" text-anchor="middle" class="tb" font-size="9">SMDB-L07</text>
+          <text x="614" y="310" text-anchor="middle" class="ts">44.0 kW</text>
+          <text x="614" y="320" text-anchor="middle" class="ts">21.1 kA</text>
+
+          <rect x="658" y="282" width="68" height="44" rx="4" class="bx"/>
+          <text x="692" y="298" text-anchor="middle" class="tb" font-size="9">SMDB-L08</text>
+          <text x="692" y="310" text-anchor="middle" class="ts">44.0 kW</text>
+          <text x="692" y="320" text-anchor="middle" class="ts">20.7 kA</text>
+
+          <rect x="736" y="282" width="68" height="44" rx="4" class="bx"/>
+          <text x="770" y="298" text-anchor="middle" class="tb" font-size="9">SMDB-L09</text>
+          <text x="770" y="310" text-anchor="middle" class="ts">44.0 kW</text>
+          <text x="770" y="320" text-anchor="middle" class="ts">20.4 kA</text>
+
+          <rect x="814" y="282" width="68" height="44" rx="4" class="bx"/>
+          <text x="848" y="298" text-anchor="middle" class="tb" font-size="9">SMDB-L10</text>
+          <text x="848" y="310" text-anchor="middle" class="ts">44.0 kW</text>
+          <text x="848" y="320" text-anchor="middle" class="ts">20.1 kA</text>
+
+          <!-- Sub-drawings below SMDB-G and SMDB-L01 kept intact -->
+          <line x1="68" y1="326" x2="68" y2="348" class="ln"/>
+          <line x1="48" y1="348" x2="88" y2="348" class="bus" style="stroke-width:2.4"/>
+          <line x1="68" y1="348" x2="68" y2="374" class="ln"/>
+          <text x="68" y="388" text-anchor="middle" class="ts">Common</text>
+          <text x="68" y="398" text-anchor="middle" class="ts">75 kW</text>
+
+          <line x1="146" y1="326" x2="146" y2="348" class="ln"/>
+          <line x1="126" y1="348" x2="166" y2="348" class="bus" style="stroke-width:2.4"/>
+          <line x1="146" y1="348" x2="146" y2="374" class="ln"/>
+          <text x="146" y="388" text-anchor="middle" class="ts">Res. L01</text>
+          <text x="146" y="398" text-anchor="middle" class="ts">55 kW</text>
+
+          <!-- Unchanged boards note -->
+          <rect x="240" y="352" width="626" height="58" rx="6" fill="#EFF8F2" stroke="#9DC7AA"/>
+          <text x="256" y="372" class="tb" fill="#125128">Boards below keep their own drawing, fault levels and voltage drop:</text>
+          <text x="256" y="388" class="tm">1. MDB-1 has 1 outgoing way (800 A TP ACB) feeding the 1000 A Cu busway; other MDB-1 ways sit cleanly beside it.</text>
+          <text x="256" y="401" class="tm">2. Each tap-off box (125 / 100 A) feeds its floor SMDB over its 8 m tap-off cable; every SMDB and DB below is unchanged.</text>
+        </svg>
+      </div>
+      <p class="note-line">Clicking the busway selects the riser; clicking a tap-off selects its incoming feeder; clicking an SMDB selects the board as today.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== SECTION 3: WHAT CHANGES / WHAT STAYS THE SAME & OPEN DECISIONS ==================== -->
+<div class="cols">
+  <div class="box">
+    <h4>What changes &amp; what stays the same</h4>
+    <div class="subh">What changes</div>
+    <ol>
+      <li><b>Source board MD form (on screen):</b> All floor boards belonging to a busbar riser collapse into <b>one outgoing way</b> showing the riser name, feeding breaker (800 A TP ACB, 50 kA), busway (1000 A Cu, 52.9 m), combined phase loads, TCL (625.0 kW), DF (0.80), MD (500.0 kW), and I<sub>b</sub> (772.9 A).</li>
+      <li><b>Expandable tap-off breakdown:</b> A toggle on that row reveals the 11 indented tap-off sub-rows (floor, board, tap-off unit &amp; MCCB, cable, TCL, MD, I<sub>b</sub>) as read-only reference rows that never double-count into totals.</li>
+      <li><b>SLD at the source board:</b> MDB-1 shows <b>one outgoing breaker</b> (800 A TP ACB) → a <b>busway symbol</b> (1000 A Cu) → the <b>11 tap-off units</b> → the floor SMDBs. Non-riser ways on MDB-1 stay beside it unchanged.</li>
+      <li><b>Way count &amp; switchgear schedule:</b> MDB-1's outgoing way count reflects the 1 busway feeder (800 A ACB) instead of 11 separate 100/125 A MCCBs.</li>
+    </ol>
+    <div class="subh">What stays the same</div>
+    <ul>
+      <li><b>All electrical totals are unchanged:</b> MDB-1 TCL (625.0 kW), DF (0.80), MD (500.0 kW), I<sub>b</sub> (772.9 A), and TX-1 loading (555.6 kVA / 37.0 % of 1500 kVA) stay identical to today.</li>
+      <li><b>Existing calculations (A1–A4) and riser sheets (C1–C4):</b> Voltage drop, fault levels at tap-offs/boards, earth riser checks, the Busbar riser page, the Busbar riser MD form, and every floor SMDB's own schedule and SLD sub-tree stay as built.</li>
+      <li><b>Saved project files:</b> Projects open without migration prompts; no tap-off feeder data is lost.</li>
+    </ul>
+  </div>
+
+  <div class="box">
+    <h4>Open decisions (3)</h4>
+    <ul>
+      <li>
+        <b>Decision A — Source board totals &amp; transformer sizing:</b>
+        Keep MDB-1 totals, I<sub>b</sub>, and TX-1 sizing <b>identical to today</b> (diversity applied once; if an extra riser diversity &lt; 1.0 is explicitly set on the Busbar riser page, show it as a single line so MDB-1 MD, the Busbar riser form, and TX-1 all agree) <span class="rec">(recommended)</span>.
+        <br><span style="color:var(--mut)">Alternative: apply MDB-1's demand factor again on top of the riser's MD (not recommended — double-counts diversity).</span>
+      </li>
+      <li>
+        <b>Decision B — Initial state of the tap-off sub-list on MDB-1's on-screen MD form:</b>
+        Start <b>collapsed</b> (one clean riser row with a <code>▸ 11 tap-offs</code> button to expand inline; keeps MDB-1 scannable when a board feeds multiple risers and equipment) <span class="rec">(recommended)</span>.
+        <br><span style="color:var(--mut)">Alternative: start expanded by default (shows every tap-off immediately, as drawn in panel 1 above, at the cost of a taller table).</span>
+      </li>
+      <li>
+        <b>Decision C — PDF &amp; Excel export of MDB-1's MD form:</b>
+        Keep <b>one outgoing line</b> for the busbar riser plus a footnote listing the tap-off count and referring to the Busbar Riser MD form (black-and-white preview above) <span class="rec">(recommended)</span>.
+        <br><span style="color:var(--mut)">Alternative: also print all 11 indented sub-rows on MDB-1's PDF MD form (duplicates the Busbar Riser MD form and makes MDB-1 multi-page).</span>
+      </li>
+    </ul>
+  </div>
+</div>
+
+<script>
+const btn = document.getElementById('toggleTap');
+const taps = document.querySelectorAll('tr.tap, tr.tap-note');
+let open = true;
+btn.addEventListener('click', () => {
+  open = !open;
+  btn.textContent = open ? '▾' : '▸';
+  taps.forEach((tr) => tr.classList.toggle('hidden-tap', !open));
+});
+document.head.appendChild(document.createElement('style')).textContent = '@page{size:1952px ' + (Math.ceil(document.documentElement.scrollHeight) + 4) + 'px;margin:0}';
+</script>
+</body>
+</html>
