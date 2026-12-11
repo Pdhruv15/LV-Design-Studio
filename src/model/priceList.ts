@@ -82,7 +82,9 @@ function typicalRate(kind: string, a: string[]): number | undefined {
     case 'tx': return 30000 + 65 * (n(0) || 0);
     case 'rmu': return 85000;
     case 'earth-pit': return 1800;
+    case 'earth-feb': return 450;
     case 'earth-link': return 450;
+    case 'earth-riser-cable': return perM(n(0));
     case 'met': return 900;
     case 'luminaire': return 40 + 8 * (n(1) || 0); // by watts
     case 'em': return a[0] === 'fitting' ? 180 : 250;

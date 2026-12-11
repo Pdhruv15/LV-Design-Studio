@@ -16,10 +16,18 @@ import { earthingLayout, type EarthLayout } from './earthingPlan';
 export const DEFAULT_RISER_TAPE = '1C 95 mm² G/Y PVC earth cable';
 export const DEFAULT_LV_ROOM_CABLE = '1C 150 mm² G/Y PVC earth cable';
 export const DEFAULT_RISER_NAME = 'EL-A';
+/** Default extra cable allowance (m) added per floor earth bar in the BOQ. */
+export const DEFAULT_EARTH_RISER_ALLOWANCE_M = 0.5;
 /** Levels drawn on one earth riser sheet (style 'sheets'). */
 export const LEVELS_PER_SHEET = 20;
 /** Fewest floors in a run that style 'typical' draws as one "typical" row. */
 export const TYPICAL_MIN = 3;
+
+/** Earth riser cable allowance (m) per floor earth bar in the BOQ (default 0.5 m). */
+export const earthRiserAllowanceM = (project: Pick<Project, 'earthRiserAllowanceM'>): number => {
+  const v = project.earthRiserAllowanceM;
+  return typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : DEFAULT_EARTH_RISER_ALLOWANCE_M;
+};
 
 export interface EarthRiserBoard {
   board: Board;
@@ -253,5 +261,84 @@ export function earthSheetTitles(project: Project, buildingId: string): { riser:
   return {
     riser: pages.map((_, i) => `Earthing riser diagram — ${L.buildingName}${pages.length > 1 ? ` (${i + 1} of ${pages.length})` : ''}`),
     floors: floorGroups(L).map((g) => `Floor earthing — ${L.buildingName} — ${g.label}`)
+  };
+}
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/** Vertical height (m) between a riser lane's lowest and highest floor earth bar, from level elevations. */
+export function riserLaneVerticalM(L: EarthRiserLayout, lane: RiserLane): number {
+  if (!L.floors.length || lane.hi <= lane.lo) return 0;
+  const lo = L.floors[Math.max(0, lane.lo)]?.floor.elevationM ?? 0;
+  const hi = L.floors[Math.min(L.floors.length - 1, lane.hi)]?.floor.elevationM ?? 0;
+  return round2(Math.max(0, hi - lo));
+}
+
+export interface PanelConductorGroup { mm2: number; count: number }
+
+/** Group protective conductor sizes (mm², descending) across the given earth-riser boards. */
+export function groupPanelConductors(boards: readonly EarthRiserBoard[]): PanelConductorGroup[] {
+  const counts = new Map<number, number>();
+  for (const b of boards) {
+    if (b.cpcMm2 === undefined || !(b.cpcMm2 > 0)) continue;
+    counts.set(b.cpcMm2, (counts.get(b.cpcMm2) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .sort((a, b) => b[0] - a[0])
+    .map(([mm2, count]) => ({ mm2, count }));
+}
+
+/** Format grouped panel protective conductors: e.g. "1 × 70 mm², 2 × 35 mm²" (or "—" when none). */
+export function formatPanelConductors(boards: readonly EarthRiserBoard[]): string {
+  const groups = groupPanelConductors(boards);
+  return groups.length ? groups.map((g) => `${g.count} × ${g.mm2} mm²`).join(', ') : '—';
+}
+
+export interface EarthRiserQuantities {
+  /** Total floor earth bars across every riser of the building. */
+  bars: number;
+  /** Floor earth bars on risers spanning at least two levels (which have a bar-to-bar riser cable). */
+  riserBars: number;
+  /** Total vertical length (m) of bar-to-bar riser cables from level elevations. */
+  verticalM: number;
+  /** Allowance per floor earth bar (m) used for the riser cable length. */
+  allowanceM: number;
+  /** Total earth riser cable length (m) = verticalM + riserBars × allowanceM (before BOQ whole-metre rounding). */
+  riserCableM: number;
+  /** Number of LV room-to-riser earth cables (one per riser lane). */
+  lvRoomRuns: number;
+  /** Panel earth conductors grouped by CPC size (mm², descending), excluding existing boards. */
+  panelConductors: PanelConductorGroup[];
+}
+
+/** BOQ quantities of a building's earth riser(s). Returns all zeros when the layout is empty. */
+export function earthRiserQuantities(project: Pick<Project, 'earthRiserAllowanceM'>, L: EarthRiserLayout): EarthRiserQuantities {
+  const allowanceM = earthRiserAllowanceM(project);
+  if (L.empty || !L.floors.length || !L.risers.length) {
+    return { bars: 0, riserBars: 0, verticalM: 0, allowanceM, riserCableM: 0, lvRoomRuns: 0, panelConductors: [] };
+  }
+  let bars = 0, riserBars = 0, verticalM = 0;
+  for (const lane of L.risers) {
+    const lo = Math.max(0, lane.lo);
+    const hi = Math.min(L.floors.length - 1, lane.hi);
+    if (hi < lo) continue;
+    const n = hi - lo + 1;
+    bars += n;
+    if (hi > lo) {
+      riserBars += n;
+      verticalM += riserLaneVerticalM(L, lane);
+    }
+  }
+  verticalM = round2(verticalM);
+  const riserCableM = riserBars > 0 ? round2(verticalM + riserBars * allowanceM) : 0;
+  const newBoards = L.floors.flatMap((f) => f.boards).filter((b) => !b.board.existing);
+  return {
+    bars,
+    riserBars,
+    verticalM,
+    allowanceM,
+    riserCableM,
+    lvRoomRuns: L.risers.length,
+    panelConductors: groupPanelConductors(newBoards)
   };
 }
