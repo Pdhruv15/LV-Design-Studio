@@ -1,0 +1,245 @@
+#!/usr/bin/env python3
+"""Offline LoRA fine-tuning script for the sentence-to-command translator.
+
+Converts tools/assistant-model/train.jsonl and valid.jsonl into the chat JSONL
+format expected by mlx_lm under tools/assistant-model/.venv/ft-data/, then runs
+offline LoRA fine-tuning from tools/assistant-model/.venv/model and writes
+adapters to tools/assistant-model/.venv/adapters/round<N>.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+import types
+from pathlib import Path
+from typing import Any, Dict, List, Tuple
+
+# Enforce strictly offline execution before importing model libraries.
+os.environ["HF_HUB_OFFLINE"] = "1"
+os.environ["TRANSFORMERS_OFFLINE"] = "1"
+
+HERE = Path(__file__).resolve().parent
+DEFAULT_MODEL_DIR = HERE / ".venv" / "model"
+PROMPT_PATH = HERE / "prompt.txt"
+TRAIN_IN_PATH = HERE / "train.jsonl"
+VALID_IN_PATH = HERE / "valid.jsonl"
+FT_DATA_DIR = HERE / ".venv" / "ft-data"
+ADAPTERS_ROOT = HERE / ".venv" / "adapters"
+
+MAX_PROMPT_TOKENS = 200
+DEFAULT_BATCH_SIZE = 4
+DEFAULT_ITERS = 3600
+DEFAULT_NUM_LAYERS = 12
+DEFAULT_LEARNING_RATE = 1e-4
+DEFAULT_SEED = 42
+
+
+def load_jsonl(path: Path) -> List[Dict[str, Any]]:
+    rows: List[Dict[str, Any]] = []
+    with path.open("r", encoding="utf-8") as fh:
+        for line in fh:
+            line = line.strip()
+            if not line:
+                continue
+            rows.append(json.loads(line))
+    return rows
+
+
+def to_chat_record(system_prompt: str, row: Dict[str, Any]) -> Dict[str, Any]:
+    target = json.dumps(row["expected"], separators=(",", ":"), ensure_ascii=False)
+    return {
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": row["text"]},
+            {"role": "assistant", "content": target},
+        ]
+    }
+
+
+def write_chat_jsonl(path: Path, records: List[Dict[str, Any]]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8") as fh:
+        for rec in records:
+            fh.write(json.dumps(rec, separators=(",", ":"), ensure_ascii=False) + "\n")
+
+
+def measure_token_lengths(
+    model_dir: Path,
+    system_prompt: str,
+    records: List[Dict[str, Any]],
+) -> Tuple[int, int]:
+    from transformers import AutoTokenizer
+
+    tokenizer = AutoTokenizer.from_pretrained(str(model_dir), local_files_only=True)
+    prompt_tokens = len(tokenizer.encode(system_prompt))
+    max_seq = 0
+    for rec in records:
+        ids = tokenizer.apply_chat_template(rec["messages"], tokenize=True)
+        if len(ids) > max_seq:
+            max_seq = len(ids)
+    return prompt_tokens, max_seq
+
+
+def choose_max_seq_length(max_tokens: int) -> int:
+    # Pad up to a multiple of 64 with generous headroom so no line is truncated.
+    padded = ((max_tokens + 32 + 63) // 64) * 64
+    return max(512, padded)
+
+
+def prepare_data(model_dir: Path) -> Tuple[int, int, int, int, int]:
+    if not PROMPT_PATH.exists():
+        raise FileNotFoundError(f"Missing shared prompt file: {PROMPT_PATH}")
+    if not TRAIN_IN_PATH.exists():
+        raise FileNotFoundError(f"Missing training file: {TRAIN_IN_PATH}")
+    if not VALID_IN_PATH.exists():
+        raise FileNotFoundError(f"Missing validation file: {VALID_IN_PATH}")
+
+    system_prompt = PROMPT_PATH.read_text(encoding="utf-8").strip()
+    train_rows = load_jsonl(TRAIN_IN_PATH)
+    valid_rows = load_jsonl(VALID_IN_PATH)
+
+    train_chat = [to_chat_record(system_prompt, r) for r in train_rows]
+    valid_chat = [to_chat_record(system_prompt, r) for r in valid_rows]
+
+    write_chat_jsonl(FT_DATA_DIR / "train.jsonl", train_chat)
+    write_chat_jsonl(FT_DATA_DIR / "valid.jsonl", valid_chat)
+
+    prompt_tokens, max_seq_tokens = measure_token_lengths(
+        model_dir, system_prompt, train_chat + valid_chat
+    )
+    if prompt_tokens >= MAX_PROMPT_TOKENS:
+        raise ValueError(
+            f"prompt.txt is {prompt_tokens} tokens, must be under {MAX_PROMPT_TOKENS}."
+        )
+    max_seq_length = choose_max_seq_length(max_seq_tokens)
+    return len(train_chat), len(valid_chat), prompt_tokens, max_seq_tokens, max_seq_length
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Prepare chat fine-tuning data and run offline LoRA training."
+    )
+    parser.add_argument(
+        "--round",
+        type=int,
+        default=1,
+        help="Training round number; adapters save to .venv/adapters/round<N> (default: 1).",
+    )
+    parser.add_argument(
+        "--iters",
+        type=int,
+        default=DEFAULT_ITERS,
+        help=f"Number of LoRA training iterations (default: {DEFAULT_ITERS}).",
+    )
+    parser.add_argument(
+        "--batch-size",
+        type=int,
+        default=DEFAULT_BATCH_SIZE,
+        help=f"Training minibatch size (default: {DEFAULT_BATCH_SIZE}).",
+    )
+    parser.add_argument(
+        "--num-layers",
+        type=int,
+        default=DEFAULT_NUM_LAYERS,
+        help=f"Number of transformer layers to adapt (default: {DEFAULT_NUM_LAYERS}).",
+    )
+    parser.add_argument(
+        "--learning-rate",
+        type=float,
+        default=DEFAULT_LEARNING_RATE,
+        help=f"Peak learning rate (default: {DEFAULT_LEARNING_RATE}).",
+    )
+    parser.add_argument(
+        "--model",
+        type=Path,
+        default=DEFAULT_MODEL_DIR,
+        help="Path to the local base model directory (default: tools/assistant-model/.venv/model).",
+    )
+    parser.add_argument(
+        "--prepare-only",
+        action="store_true",
+        help="Only write .venv/ft-data/{train,valid}.jsonl and exit without training.",
+    )
+    args = parser.parse_args()
+
+    if args.round < 1:
+        print("Error: --round must be >= 1", file=sys.stderr)
+        return 1
+
+    model_dir = args.model.resolve()
+    if not model_dir.exists() or not model_dir.is_dir():
+        print(f"Error: local model folder not found: {model_dir}", file=sys.stderr)
+        return 1
+
+    train_n, valid_n, prompt_toks, max_toks, max_seq_len = prepare_data(model_dir)
+    adapter_dir = ADAPTERS_ROOT / f"round{args.round}"
+
+    print(f"Prepared {train_n} train and {valid_n} valid rows in {FT_DATA_DIR}")
+    print(
+        f"Prompt tokens: {prompt_toks} (< {MAX_PROMPT_TOKENS}); "
+        f"longest sample: {max_toks} tokens; max_seq_length: {max_seq_len}"
+    )
+
+    if args.prepare_only:
+        return 0
+
+    from mlx_lm import lora as mlx_lora
+
+    warmup = min(100, max(args.iters // 20, 1))
+    decay_steps = max(args.iters - warmup, 1)
+
+    cfg: Dict[str, Any] = dict(mlx_lora.CONFIG_DEFAULTS)
+    cfg.update(
+        {
+            "model": str(model_dir),
+            "train": True,
+            "test": False,
+            "fine_tune_type": "lora",
+            "optimizer": "adamw",
+            "optimizer_config": {
+                "adamw": {"weight_decay": 0.01},
+            },
+            "data": str(FT_DATA_DIR),
+            "seed": DEFAULT_SEED,
+            "num_layers": args.num_layers,
+            "batch_size": args.batch_size,
+            "iters": args.iters,
+            "val_batches": -1,
+            "learning_rate": args.learning_rate,
+            "lr_schedule": {
+                "name": "cosine_decay",
+                "warmup": warmup,
+                "warmup_init": 1e-6,
+                "arguments": [args.learning_rate, decay_steps, 1e-5],
+            },
+            "steps_per_report": 50,
+            "steps_per_eval": 200,
+            "resume_adapter_file": None,
+            "adapter_path": str(adapter_dir),
+            "save_every": 400,
+            "test_batches": 0,
+            "max_seq_length": max_seq_len,
+            "grad_checkpoint": False,
+            "grad_accumulation_steps": 1,
+            "lora_parameters": {"rank": 8, "dropout": 0.05, "scale": 20.0},
+            "mask_prompt": True,
+            "report_to": None,
+            "project_name": None,
+        }
+    )
+
+    print(
+        f"Starting offline LoRA training: round={args.round}, iters={args.iters}, "
+        f"batch_size={args.batch_size}, num_layers={args.num_layers}, "
+        f"adapters={adapter_dir}"
+    )
+    mlx_lora.run(types.SimpleNamespace(**cfg))
+    print(f"Saved adapters to {adapter_dir}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

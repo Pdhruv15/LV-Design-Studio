@@ -35,3 +35,8 @@ Run the offline baseline scorer (writes `baseline-report.md` and `.venv/baseline
 ```bash
 tools/assistant-model/.venv/bin/python tools/assistant-model/score.py
 ```
+
+Train a local LoRA adapter (saves to `.venv/adapters/round1`; add `--prepare-only` to only build `.venv/ft-data/`):
+`tools/assistant-model/.venv/bin/python tools/assistant-model/train.py --round 1`
+Score a trained adapter (writes `finetune-report.md` and `.venv/finetune-report-raw.jsonl`):
+`tools/assistant-model/.venv/bin/python tools/assistant-model/score.py --adapter tools/assistant-model/.venv/adapters/round1`

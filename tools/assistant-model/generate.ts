@@ -10,7 +10,14 @@ import {
   TEST_TEMPLATES,
   type TemplateDef,
 } from './templates-test';
-import { TRAIN_HAND_REFUSALS, TRAIN_TEMPLATES } from './templates-train';
+import {
+  TRAIN_EXTRA_REFUSAL_TEMPLATES,
+  TRAIN_EXTRA_TEMPLATES,
+  TRAIN_HAND_REFUSALS,
+  TRAIN_REFUSAL_MESSAGES,
+  TRAIN_TEMPLATES,
+  type HandRefusalTemplateDef,
+} from './templates-train';
 import {
   ALL_CLASSES,
   canonicalReadingEqual,
@@ -34,17 +41,42 @@ export interface DatasetEntry {
 export interface GeneratedBundle {
   testset: DatasetEntry[];
   trainSeed: DatasetEntry[];
+  train: DatasetEntry[];
+  valid: DatasetEntry[];
   testsetJsonl: string;
   trainSeedJsonl: string;
+  trainJsonl: string;
+  validJsonl: string;
   reviewMd: string;
   rulesScoreMd: string;
 }
 
 const FIXED_SEED = 0x5eed1234;
+const FIXED_FT_SEED = 0x5eed5678;
 const TEST_PER_CLASS = 58;
 const TEST_REFUSED_TARGET = 138;
 const TRAIN_PER_CLASS = 67;
 const MAX_JACCARD_OVERLAP = 0.8;
+
+// Fine-tuning dataset targets:
+// train.jsonl: 14 * (193 clear + 87 loose) + 585 refused = 4505 lines (60.0% clear, 27.0% loose, 13.0% refused)
+// valid.jsonl: 14 * (13 clear + 6 loose) + 39 refused = 305 lines
+const FT_TRAIN_CLEAR_PER_CLASS = 193;
+const FT_TRAIN_LOOSE_PER_CLASS = 87;
+const FT_VALID_CLEAR_PER_CLASS = 13;
+const FT_VALID_LOOSE_PER_CLASS = 6;
+const FT_TRAIN_REFUSED_BY_REASON: Record<RefusedReason, number> = {
+  'engineering-value': 147,
+  edit: 147,
+  'too-many': 145,
+  'not-supported': 146,
+};
+const FT_VALID_REFUSED_BY_REASON: Record<RefusedReason, number> = {
+  'engineering-value': 10,
+  edit: 10,
+  'too-many': 9,
+  'not-supported': 10,
+};
 
 /** Deterministic Mulberry32 PRNG (no Math.random, no dates). */
 function createRng(seed: number): () => number {
@@ -68,7 +100,7 @@ function shuffleInPlace<T>(items: T[], rng: () => number): T[] {
 }
 
 /** Cartesian expansion of a template's slots into all concrete sentences. */
-function expandTemplate(def: TemplateDef): string[] {
+function expandTemplate(def: Pick<TemplateDef, 'pattern' | 'slots'>): string[] {
   const keys = Object.keys(def.slots);
   let partials: string[] = [def.pattern];
   for (const key of keys) {
@@ -83,6 +115,347 @@ function expandTemplate(def: TemplateDef): string[] {
     partials = next;
   }
   return partials;
+}
+
+/** Normalise refusal messages to short constants for fine-tuning targets. */
+function normaliseTrainingReading(reading: Reading): Reading {
+  if (reading.type === 'refused') {
+    return {
+      v: 1,
+      type: 'refused',
+      reason: reading.reason,
+      message: TRAIN_REFUSAL_MESSAGES[reading.reason],
+    };
+  }
+  return reading;
+}
+
+/** Collect literal strings from expected Reading that must remain verbatim in loose variants. */
+function extractRequiredSubstrings(expected: Reading): string[] {
+  const required: string[] = [];
+  const push = (val: string | undefined): void => {
+    if (val && val.trim().length > 0) required.push(val.trim().toLowerCase());
+  };
+
+  switch (expected.type) {
+    case 'setup': {
+      const cmd = expected.command;
+      switch (cmd.kind) {
+        case 'projectDetails':
+          push(cmd.name);
+          push(cmd.number);
+          push(cmd.plot);
+          push(cmd.owner);
+          push(cmd.consultant);
+          push(cmd.contractor);
+          break;
+        case 'building':
+          push(cmd.name);
+          break;
+        case 'boards':
+          for (const g of cmd.groups) {
+            if (g.under && /-\d|\d/.test(g.under)) push(g.under);
+          }
+          break;
+        case 'jobFolder':
+          push(cmd.template);
+          break;
+        case 'rename':
+          if (cmd.mode === 'byLevel') {
+            push(cmd.building);
+          } else if (cmd.mode === 'one') {
+            push(cmd.from);
+            push(cmd.to);
+          }
+          break;
+      }
+      break;
+    }
+    case 'goto':
+      push(expected.panel);
+      for (const w of expected.words) push(w);
+      break;
+    case 'question':
+      push(expected.question.panel);
+      push(expected.question.feeds);
+      break;
+    case 'refused':
+    case 'unclear':
+      break;
+  }
+  return required;
+}
+
+/** Collect every word token appearing in expected JSON (lower-case) so typos never touch them. */
+function extractProtectedWords(expected: Reading): Set<string> {
+  const words = new Set<string>();
+  const addText = (s: string | undefined): void => {
+    if (!s) return;
+    for (const tok of s.toLowerCase().split(/[^a-z0-9-]+/)) {
+      if (tok) words.add(tok);
+    }
+  };
+  for (const s of extractRequiredSubstrings(expected)) {
+    addText(s);
+  }
+  return words;
+}
+
+const SAFE_WORD_TYPOS: ReadonlyArray<readonly [string, string]> = [
+  ['project', 'projct'],
+  ['building', 'buidling'],
+  ['distribution', 'distrbution'],
+  ['emergency', 'emrgency'],
+  ['boards', 'baords'],
+  ['panels', 'panles'],
+  ['circuits', 'circuts'],
+  ['feeders', 'feders'],
+  ['schedule', 'scheudle'],
+  ['schedules', 'scheudles'],
+  ['summary', 'sumary'],
+  ['warnings', 'warnigs'],
+  ['changes', 'chages'],
+  ['floors', 'flors'],
+  ['starting', 'startng'],
+  ['folder', 'foldr'],
+  ['template', 'templat'],
+  ['consultant', 'consutant'],
+  ['contractor', 'contractr'],
+  ['voltage', 'volatge'],
+  ['loading', 'laoding'],
+  ['utilization', 'utiliztion'],
+  ['upstream', 'upstrem'],
+  ['inspect', 'inspct'],
+  ['describe', 'descrbe'],
+  ['display', 'disply'],
+  ['review', 'reveiw'],
+  ['recent', 'recnt'],
+  ['create', 'craete'],
+  ['exceeding', 'exceding'],
+  ['below', 'belwo'],
+  ['failed', 'faild'],
+  ['failing', 'failng'],
+  ['connected', 'conected'],
+  ['demand', 'demnd'],
+  ['rename', 'renmae'],
+  ['renumber', 'renumbr'],
+  ['diagram', 'daigram'],
+  ['drawing', 'drawng'],
+  ['details', 'detials'],
+  ['compliance', 'complince'],
+  ['failures', 'failurs'],
+  ['generate', 'genrate'],
+  ['maximum', 'maxmum'],
+  ['client', 'clinet'],
+];
+
+const SAFE_SHORT_FORMS: ReadonlyArray<readonly [RegExp, string]> = [
+  [/\bfinal distribution boards\b/gi, 'final DBs'],
+  [/\bemergency distribution boards\b/gi, 'emerg DBs'],
+  [/\bdistribution boards\b/gi, 'DBs'],
+  [/\bsub-main boards\b/gi, 'SMDBs'],
+  [/\bmotor control centres\b/gi, 'MCCs'],
+  [/\bsingle-line diagram\b/gi, 'SLD'],
+  [/\bCAD drawing\b/gi, 'cad dwg'],
+  [/\bbill of quantities\b/gi, 'BOQ'],
+  [/\bproject number\b/gi, 'proj no'],
+  [/\bproject name\b/gi, 'proj name'],
+  [/\bvoltage drop\b/gi, 'vd'],
+  [/\bmaximum demand\b/gi, 'max dem'],
+  [/\bconnected load\b/gi, 'conn load'],
+  [/\bstarting from\b/gi, 'from'],
+  [/\bstarting at\b/gi, 'from'],
+  [/\bgreater than\b/gi, '>'],
+  [/\bless than\b/gi, '<'],
+  [/\bexceeding\b/gi, 'over'],
+  [/\bplease\b/gi, 'pls'],
+  [/\binfo about\b/gi, 'info'],
+  [/\btell me about\b/gi, 'about'],
+  [/\bper floor\b/gi, '/floor'],
+];
+
+const LOOSE_PREFIXES = ['pls ', 'can u ', 'hi ', 'quick ', 'need ', 'plz ', 'check: '];
+const LOOSE_SUFFIXES = [' pls', ' plz', ' thanks', ' asap', ' now', ' ..'];
+
+function applyWordTypo(text: string, protectedWords: Set<string>, rng: () => number): string {
+  const matches: Array<readonly [string, string]> = [];
+  for (const pair of SAFE_WORD_TYPOS) {
+    if (protectedWords.has(pair[0])) continue;
+    const re = new RegExp(`\\b${pair[0]}\\b`, 'i');
+    if (re.test(text)) matches.push(pair);
+  }
+  if (matches.length === 0) return text;
+  const pick = matches[Math.floor(rng() * matches.length)];
+  const re = new RegExp(`\\b${pick[0]}\\b`, 'i');
+  return text.replace(re, pick[1]);
+}
+
+function applyShortForm(text: string, protectedWords: Set<string>, rng: () => number): string {
+  const matches: Array<readonly [RegExp, string]> = [];
+  for (const pair of SAFE_SHORT_FORMS) {
+    if (pair[0].test(text)) {
+      pair[0].lastIndex = 0;
+      const m = pair[0].exec(text);
+      pair[0].lastIndex = 0;
+      if (m) {
+        const toks = m[0].toLowerCase().split(/[^a-z0-9-]+/).filter(Boolean);
+        if (toks.some((t) => protectedWords.has(t))) continue;
+        matches.push(pair);
+      }
+    }
+  }
+  if (matches.length === 0) return text;
+  const pick = matches[Math.floor(rng() * matches.length)];
+  return text.replace(pick[0], pick[1]);
+}
+
+function applyNosInsertion(text: string, cls: ClassName): string {
+  if (cls !== 'setup.boards') return text;
+  const m = /\b(\d+|two|three|four|five|six|seven|eight)\s+(DBs|SMDBs|EDBs|MCCs|EMCCs|MDBs|ESMDBs|EMDBs|distribution|sub-main|final|emergency|motor)\b/i.exec(
+    text,
+  );
+  if (!m) return text;
+  return text.replace(m[0], `${m[1]} nos ${m[2]}`);
+}
+
+function applyRunOnOrDrop(text: string, protectedWords: Set<string>, rng: () => number): string {
+  let out = text;
+  // Strip semicolons/colons/commas into run-on spacing when present
+  if (/[;:,]/.test(out)) {
+    out = out.replace(/[;:,]+/g, ' ').replace(/\s{2,}/g, ' ').trim();
+    if (out !== text) return out;
+  }
+  // Drop a safe filler word that is not protected
+  const droppables = ['the', 'all', 'please', 'kindly', 'me', 'about', 'for', 'of'];
+  const candidates = droppables.filter(
+    (w) => !protectedWords.has(w) && new RegExp(`\\b${w}\\b`, 'i').test(out),
+  );
+  if (candidates.length > 0) {
+    const w = candidates[Math.floor(rng() * candidates.length)];
+    out = out.replace(new RegExp(`\\b${w}\\b\\s*`, 'i'), '').replace(/\s{2,}/g, ' ').trim();
+    return out;
+  }
+  return out;
+}
+
+function applyWrapper(text: string, rng: () => number): string {
+  if (rng() < 0.5) {
+    const pre = LOOSE_PREFIXES[Math.floor(rng() * LOOSE_PREFIXES.length)];
+    return `${pre}${text}`;
+  }
+  const suf = LOOSE_SUFFIXES[Math.floor(rng() * LOOSE_SUFFIXES.length)];
+  return `${text.replace(/[?.!]+$/, '')}${suf}`;
+}
+
+/** Verify all literal values from expected JSON and all numbers from cleanText remain intact. */
+function loosePreservesExpected(
+  cleanText: string,
+  variant: string,
+  expected: Reading,
+): boolean {
+  if (!variant || variant === cleanText) return false;
+  const vLower = variant.toLowerCase();
+  for (const req of extractRequiredSubstrings(expected)) {
+    if (!vLower.includes(req)) return false;
+  }
+  const cleanNums = cleanText.match(/\b\d+(?:\.\d+)?\b/g) ?? [];
+  const varNums = variant.match(/\b\d+(?:\.\d+)?\b/g) ?? [];
+  if (cleanNums.length !== varNums.length) return false;
+  for (let i = 0; i < cleanNums.length; i++) {
+    if (cleanNums[i] !== varNums[i]) return false;
+  }
+  return true;
+}
+
+/** Generate a single safe loose variant of a clean sentence without altering expected JSON values. */
+function makeLooseVariant(
+  cleanText: string,
+  expected: Reading,
+  cls: ClassName,
+  rng: () => number,
+): string | null {
+  const protectedWords = extractProtectedWords(expected);
+  const modes = [0, 1, 2, 3, 4, 5];
+  shuffleInPlace(modes, rng);
+
+  for (const mode of modes) {
+    let out = cleanText;
+    if (mode === 0) {
+      out = applyWordTypo(out, protectedWords, rng);
+    } else if (mode === 1) {
+      out = applyShortForm(out, protectedWords, rng);
+    } else if (mode === 2) {
+      out = applyNosInsertion(out, cls);
+      if (out === cleanText) out = applyRunOnOrDrop(out, protectedWords, rng);
+    } else if (mode === 3) {
+      out = applyRunOnOrDrop(out, protectedWords, rng);
+    } else if (mode === 4) {
+      out = applyWrapper(out, rng);
+    } else {
+      // Combine two safe transforms (e.g. typo/short-form + run-on/wrapper)
+      const step1 =
+        rng() < 0.5
+          ? applyWordTypo(out, protectedWords, rng)
+          : applyShortForm(out, protectedWords, rng);
+      const step2 =
+        rng() < 0.5
+          ? applyRunOnOrDrop(step1, protectedWords, rng)
+          : applyWrapper(step1, rng);
+      out = step2;
+    }
+
+    out = out.replace(/\s{2,}/g, ' ').trim();
+    if (loosePreservesExpected(cleanText, out, expected)) {
+      return out;
+    }
+  }
+  return null;
+}
+
+/** Fast inverted-index leak checker against testset (normalised match or Jaccard > 0.8). */
+export function buildLeakChecker(testTexts: readonly string[]): (text: string) => boolean {
+  const testNorms = new Set<string>();
+  const testSets: Set<string>[] = [];
+  const wordToIndices = new Map<string, number[]>();
+
+  for (let i = 0; i < testTexts.length; i++) {
+    const t = testTexts[i];
+    testNorms.add(normalise(t));
+    const ws = wordSet(t);
+    testSets.push(ws);
+    for (const w of ws) {
+      let arr = wordToIndices.get(w);
+      if (!arr) {
+        arr = [];
+        wordToIndices.set(w, arr);
+      }
+      arr.push(i);
+    }
+  }
+
+  return (text: string): boolean => {
+    const norm = normalise(text);
+    if (testNorms.has(norm)) return true;
+    const ws = wordSet(text);
+    if (ws.size === 0) return false;
+    const seen = new Set<number>();
+    for (const w of ws) {
+      const indices = wordToIndices.get(w);
+      if (!indices) continue;
+      for (let j = 0; j < indices.length; j++) {
+        const idx = indices[j];
+        if (seen.has(idx)) continue;
+        seen.add(idx);
+        const other = testSets[idx];
+        // Quick size bound: if Jaccard > 0.8, min/max must be > 0.8
+        const minSize = ws.size < other.size ? ws.size : other.size;
+        const maxSize = ws.size > other.size ? ws.size : other.size;
+        if (minSize / maxSize <= MAX_JACCARD_OVERLAP) continue;
+        if (jaccard(ws, other) > MAX_JACCARD_OVERLAP) return true;
+      }
+    }
+    return false;
+  };
 }
 
 function formatJsonl(entries: readonly DatasetEntry[]): string {
@@ -377,21 +750,273 @@ export function generateAll(): GeneratedBundle {
     }
   }
 
+  // --- 3. Build fine-tuning train.jsonl and valid.jsonl (separate RNG, templates-train.ts only) ---
+  const ftRng = createRng(FIXED_FT_SEED);
+  const ftLeaksIntoTest = buildLeakChecker(testEntries.map((e) => e.text));
+  const ftSeenNorm = new Set<string>();
+  const ftTrainEntries: DatasetEntry[] = [];
+  const ftValidEntries: DatasetEntry[] = [];
+
+  const tryAcceptFt = (entry: DatasetEntry, bucket: DatasetEntry[]): boolean => {
+    const norm = normalise(entry.text);
+    if (!norm || ftSeenNorm.has(norm)) return false;
+    if (ftLeaksIntoTest(entry.text)) return false;
+    const normalizedExpected = normaliseTrainingReading(entry.expected);
+    const v = validateReading(normalizedExpected);
+    if (!v.ok) {
+      throw new Error(`Invalid FT Reading for "${entry.text}": ${v.errors.join('; ')}`);
+    }
+    ftSeenNorm.add(norm);
+    bucket.push({ ...entry, expected: normalizedExpected });
+    return true;
+  };
+
+  const allTrainTemplates: readonly TemplateDef[] = [...TRAIN_TEMPLATES, ...TRAIN_EXTRA_TEMPLATES];
+
+  // 3a. Non-refused classes (14 classes: clear + loose variants for train and valid)
+  for (const cls of ALL_CLASSES) {
+    if (cls === 'refused') continue;
+
+    const defs = allTrainTemplates.filter((t) => t.cls === cls);
+    const rawCandidates: string[] = [];
+    for (const def of defs) {
+      rawCandidates.push(...expandTemplate(def));
+    }
+    shuffleInPlace(rawCandidates, ftRng);
+
+    // Pre-parse unique valid clean sentences for this class
+    const cleanPool: Array<{ text: string; expected: Reading }> = [];
+    const poolNorms = new Set<string>();
+    const needTotal =
+      FT_TRAIN_CLEAR_PER_CLASS +
+      FT_TRAIN_LOOSE_PER_CLASS +
+      FT_VALID_CLEAR_PER_CLASS +
+      FT_VALID_LOOSE_PER_CLASS;
+
+    for (const text of rawCandidates) {
+      if (cleanPool.length >= needTotal * 3) break;
+      const norm = normalise(text);
+      if (!norm || poolNorms.has(norm) || ftSeenNorm.has(norm)) continue;
+      if (ftLeaksIntoTest(text)) continue;
+      const reading = readCommand(text);
+      if (classOf(reading) !== cls) continue;
+      poolNorms.add(norm);
+      cleanPool.push({ text, expected: reading });
+    }
+
+    let validClear = 0;
+    let trainClear = 0;
+    let validLoose = 0;
+    let trainLoose = 0;
+    let cursor = 0;
+
+    // Fill valid clear first, then train clear
+    for (; cursor < cleanPool.length && validClear < FT_VALID_CLEAR_PER_CLASS; cursor++) {
+      const item = cleanPool[cursor];
+      if (
+        tryAcceptFt(
+          { text: item.text, expected: item.expected, cls, source: 'template' },
+          ftValidEntries,
+        )
+      ) {
+        validClear++;
+      }
+    }
+
+    for (; cursor < cleanPool.length && trainClear < FT_TRAIN_CLEAR_PER_CLASS; cursor++) {
+      const item = cleanPool[cursor];
+      if (
+        tryAcceptFt(
+          { text: item.text, expected: item.expected, cls, source: 'template' },
+          ftTrainEntries,
+        )
+      ) {
+        trainClear++;
+      }
+    }
+
+    // Generate loose variants from remaining clean sentences (and wrap around if needed)
+    const looseSources = [...cleanPool.slice(cursor), ...cleanPool.slice(0, cursor)];
+    for (let pass = 0; pass < 4 && (validLoose < FT_VALID_LOOSE_PER_CLASS || trainLoose < FT_TRAIN_LOOSE_PER_CLASS); pass++) {
+      for (const item of looseSources) {
+        if (validLoose >= FT_VALID_LOOSE_PER_CLASS && trainLoose >= FT_TRAIN_LOOSE_PER_CLASS) break;
+        const variant = makeLooseVariant(item.text, item.expected, cls, ftRng);
+        if (!variant) continue;
+        if (validLoose < FT_VALID_LOOSE_PER_CLASS) {
+          if (
+            tryAcceptFt(
+              { text: variant, expected: item.expected, cls, source: 'loose' },
+              ftValidEntries,
+            )
+          ) {
+            validLoose++;
+          }
+        } else if (trainLoose < FT_TRAIN_LOOSE_PER_CLASS) {
+          if (
+            tryAcceptFt(
+              { text: variant, expected: item.expected, cls, source: 'loose' },
+              ftTrainEntries,
+            )
+          ) {
+            trainLoose++;
+          }
+        }
+      }
+    }
+
+    if (
+      validClear < FT_VALID_CLEAR_PER_CLASS ||
+      trainClear < FT_TRAIN_CLEAR_PER_CLASS ||
+      validLoose < FT_VALID_LOOSE_PER_CLASS ||
+      trainLoose < FT_TRAIN_LOOSE_PER_CLASS
+    ) {
+      throw new Error(
+        `FT class ${cls} short: train=${trainClear}c/${trainLoose}l (need ${FT_TRAIN_CLEAR_PER_CLASS}/${FT_TRAIN_LOOSE_PER_CLASS}), valid=${validClear}c/${validLoose}l`,
+      );
+    }
+  }
+
+  // 3b. Refused class: balanced across all four reasons (rule-caught + hand-labelled + loose)
+  const refusalReasons: RefusedReason[] = [
+    'engineering-value',
+    'edit',
+    'too-many',
+    'not-supported',
+  ];
+  const refusedByReason = new Map<RefusedReason, Array<{ text: string; expected: Reading; source: EntrySource }>>();
+  for (const r of refusalReasons) refusedByReason.set(r, []);
+
+  // Hand-labelled static refusals
+  for (const item of TRAIN_HAND_REFUSALS) {
+    refusedByReason.get(item.reason)!.push({
+      text: item.text,
+      expected: makeHandRefusalReading(item),
+      source: 'hand-refused',
+    });
+  }
+
+  // Parameterized hand-labelled refusal templates
+  for (const def of TRAIN_EXTRA_REFUSAL_TEMPLATES as readonly HandRefusalTemplateDef[]) {
+    const expanded = expandTemplate(def);
+    for (const text of expanded) {
+      refusedByReason.get(def.reason)!.push({
+        text,
+        expected: {
+          v: 1,
+          type: 'refused',
+          reason: def.reason,
+          message: TRAIN_REFUSAL_MESSAGES[def.reason],
+        },
+        source: 'hand-refused',
+      });
+    }
+  }
+
+  // Rule-caught refusal templates
+  for (const def of allTrainTemplates.filter((t) => t.cls === 'refused')) {
+    const expanded = expandTemplate(def);
+    for (const text of expanded) {
+      const reading = readCommand(text);
+      if (reading.type === 'refused') {
+        refusedByReason.get(reading.reason)!.push({
+          text,
+          expected: reading,
+          source: 'template',
+        });
+      }
+    }
+  }
+
+  for (const reason of refusalReasons) {
+    const pool = refusedByReason.get(reason)!;
+    shuffleInPlace(pool, ftRng);
+
+    const needValid = FT_VALID_REFUSED_BY_REASON[reason];
+    const needTrain = FT_TRAIN_REFUSED_BY_REASON[reason];
+    let gotValid = 0;
+    let gotTrain = 0;
+
+    // Direct refusal sentences first
+    for (const item of pool) {
+      if (gotValid < needValid) {
+        if (
+          tryAcceptFt(
+            { text: item.text, expected: item.expected, cls: 'refused', source: item.source },
+            ftValidEntries,
+          )
+        ) {
+          gotValid++;
+        }
+      } else if (gotTrain < needTrain) {
+        if (
+          tryAcceptFt(
+            { text: item.text, expected: item.expected, cls: 'refused', source: item.source },
+            ftTrainEntries,
+          )
+        ) {
+          gotTrain++;
+        }
+      } else {
+        break;
+      }
+    }
+
+    // If a reason still needs more, add loose variants of its refusal sentences
+    for (let pass = 0; pass < 3 && (gotValid < needValid || gotTrain < needTrain); pass++) {
+      for (const item of pool) {
+        if (gotValid >= needValid && gotTrain >= needTrain) break;
+        const variant = makeLooseVariant(item.text, item.expected, 'refused', ftRng);
+        if (!variant) continue;
+        if (gotValid < needValid) {
+          if (
+            tryAcceptFt(
+              { text: variant, expected: item.expected, cls: 'refused', source: 'loose' },
+              ftValidEntries,
+            )
+          ) {
+            gotValid++;
+          }
+        } else if (gotTrain < needTrain) {
+          if (
+            tryAcceptFt(
+              { text: variant, expected: item.expected, cls: 'refused', source: 'loose' },
+              ftTrainEntries,
+            )
+          ) {
+            gotTrain++;
+          }
+        }
+      }
+    }
+
+    if (gotValid < needValid || gotTrain < needTrain) {
+      throw new Error(
+        `FT refused reason ${reason} short: train=${gotTrain}/${needTrain}, valid=${gotValid}/${needValid}`,
+      );
+    }
+  }
+
+  shuffleInPlace(ftTrainEntries, ftRng);
+  shuffleInPlace(ftValidEntries, ftRng);
+
   return {
     testset: testEntries,
     trainSeed: trainEntries,
+    train: ftTrainEntries,
+    valid: ftValidEntries,
     testsetJsonl: formatJsonl(testEntries),
     trainSeedJsonl: formatJsonl(trainEntries),
+    trainJsonl: formatJsonl(ftTrainEntries),
+    validJsonl: formatJsonl(ftValidEntries),
     reviewMd: buildReviewMd(testEntries),
     rulesScoreMd: buildRulesScoreMd(testEntries),
   };
 }
 
+/** Write only train.jsonl and valid.jsonl (testset.jsonl is frozen and never overwritten). */
 export function writeAll(dir: string): GeneratedBundle {
   const bundle = generateAll();
-  writeFileSync(join(dir, 'testset.jsonl'), bundle.testsetJsonl, 'utf8');
-  writeFileSync(join(dir, 'train-seed.jsonl'), bundle.trainSeedJsonl, 'utf8');
-  writeFileSync(join(dir, 'review.md'), bundle.reviewMd, 'utf8');
-  writeFileSync(join(dir, 'rules-score.md'), bundle.rulesScoreMd, 'utf8');
+  writeFileSync(join(dir, 'train.jsonl'), bundle.trainJsonl, 'utf8');
+  writeFileSync(join(dir, 'valid.jsonl'), bundle.validJsonl, 'utf8');
   return bundle;
 }
