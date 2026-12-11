@@ -179,3 +179,6 @@ The model (`MvSource`, `GridSource.off`, `GridSource.couplerOpen`) and short-cir
 - **C5 — MV sources in the BOQ:** include MV sources and their step-up transformers in the BOQ as lines per kind (recommended: yes), or omit them until equipment pricing is added.
 - **C6 — Build order:** entry form first, then SLD drawing (screen and black-and-white print), then right-click menus and equipment strip drops (recommended).
 
+- **C7 — Grid-forming PV and wind:** a "Grid-forming" tick on PV and wind rows; a ticked plant can hold the island alone (like a BESS, fault level from its × In). Unticked PV and wind follow a grid, genset or BESS (recommended: add the tick, off by default).
+
+**Decided 2026-12-11:** C1–C6 as recommended; C7 added (tick, off by default).
