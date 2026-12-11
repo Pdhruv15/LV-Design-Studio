@@ -29,3 +29,9 @@ Run all checks:
 ```bash
 npx vitest run tools/assistant-model --reporter=dot
 ```
+
+Run the offline baseline scorer (writes `baseline-report.md` and `.venv/baseline-raw.jsonl`; use `--limit N` for a quick sample):
+
+```bash
+tools/assistant-model/.venv/bin/python tools/assistant-model/score.py
+```

@@ -27,3 +27,6 @@ api-token
 
 # OpenCADStudio lock files next to opened drawings
 *.ocs.lock
+
+# Local offline model venv and raw outputs
+tools/assistant-model/.venv/
