@@ -32,7 +32,7 @@ export default function MvRing({ geom, rmuTitle, sourceTitle, onFrameOpen, fault
         </g>
       ))}
       {geom.runs.map((r, i) => (
-        <g key={`run-${i}`} className="mvRing-run">
+        <g key={`run-${i}`} className="mvRing-run" data-loop={r.loop?.id}>
           {r.segs.map(([a, b]) => <line key={`${a}-${b}`} x1={a} y1={RING_Y} x2={b} y2={RING_Y} className="ln mv" />)}
           {r.dots.map((x) => <circle key={x} cx={x} cy={RING_Y} r="2.5" className="dot" />)}
           {r.head.kind === 'source' ? (
@@ -41,7 +41,7 @@ export default function MvRing({ geom, rmuTitle, sourceTitle, onFrameOpen, fault
               <circle cx={r.head.x} cy={RING_Y} r="11" className="sym" />
               <path d={`M${r.head.x - 5} ${RING_Y} q2.5 -6 5 0 t5 0`} className="ln" />
               {(() => {
-                const rows = sourceLabels(r.source);
+                const rows = sourceLabels(r.source, r.loop);
                 const above = rows.filter((t) => !t.below), below = rows.filter((t) => t.below);
                 return [
                   ...above.map((t, k) => <text key={`a${k}`} className={t.b ? 'b' : 'm'} x={r.head.x - 11} y={RING_Y - 17 - (above.length - 1 - k) * 13}>{t.text}</text>),

@@ -21,13 +21,20 @@ export function updateGridSource(project: Project, id: string, patch: Partial<Gr
   return { ...project, gridSources: (project.gridSources ?? []).map((g) => (g.id === id ? clean({ ...g, ...patch, id }) : g)) };
 }
 
-/** Remove a grid source and the RMU / MV source links to it. */
+/** Remove a grid source and the RMU / MV loop / MV source links to it. */
 export function removeGridSource(project: Project, id: string): Project {
   const gridSources = (project.gridSources ?? []).filter((g) => g.id !== id);
   const rmus = (project.rmus ?? []).map((r) => (r.sourceId === id ? clean({ ...r, sourceId: undefined }) : r));
+  const mvLoops = (project.mvLoops ?? []).map((l) => (l.sourceId === id ? clean({ ...l, sourceId: undefined }) : l));
   const mvSources = (project.mvSources ?? []).map((s) => (s.gridSourceId === id ? clean({ ...s, gridSourceId: undefined }) : s));
-  const { gridSources: _g, rmus: _r, mvSources: _m, ...rest } = project;
-  return { ...rest, ...(gridSources.length ? { gridSources } : {}), ...(rmus.length ? { rmus } : {}), ...(mvSources.length ? { mvSources } : {}) };
+  const { gridSources: _g, rmus: _r, mvLoops: _l, mvSources: _m, ...rest } = project;
+  return {
+    ...rest,
+    ...(gridSources.length ? { gridSources } : {}),
+    ...(rmus.length ? { rmus } : {}),
+    ...(mvLoops.length ? { mvLoops } : {}),
+    ...(mvSources.length ? { mvSources } : {})
+  };
 }
 
 /** Change an RMU's details (made on the first change); a record left with only its name is removed. */

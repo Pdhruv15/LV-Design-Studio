@@ -1,4 +1,4 @@
-import { lvSupplied, type Board, type GridSource, type Project, type Rmu } from '../types';
+import { lvSupplied, type Board, type GridSource, type MvLoop, type Project, type Rmu } from '../types';
 import { gridLabel, rmuRecord, rmuSource, rmuWays, txRatio } from '../calc/hvSupply';
 import { DM_TYPES } from '../calc/dmSubstation';
 import { txName, txTag } from '../model/transformers';
@@ -72,7 +72,7 @@ export interface RmuItem {
 /** A transformer with no RMU entered: teed straight off the ring, as before. */
 export interface TapItem { kind: 'tap'; boardId: string; substation?: string }
 export type RingItem = RmuItem | TapItem;
-export interface Ring { source?: GridSource; items: RingItem[] }
+export interface Ring { source?: GridSource; loop?: MvLoop; items: RingItem[] }
 export interface MvPlan {
   rings: Ring[];
   /** Main boards left to right: by ring, then substation, then RMU (inside a group in project order); main boards on
@@ -94,7 +94,24 @@ export function ssRank(project: Project): (name: string) => number {
 export function mvPlan(project: Project): MvPlan {
   const mains = project.boards.filter(onMvSide);
   const sources = project.gridSources ?? [];
-  const ringOfRmu = (name: string) => { const s = rmuSource(project, name); return s ? Math.max(0, sources.indexOf(s)) : 0; };
+  const loops = project.mvLoops ?? [];
+  const loopById = new Map(loops.map((l) => [l.id, l]));
+  // Ring slots: each grid source's default ring (0..sources.length-1, or 0 when none), followed by named MV loops
+  // in project.mvLoops order. Without loopId on any RMU this matches the single-ring-per-source indexing exactly.
+  const baseRings = Math.max(1, sources.length);
+  const loopSlot = new Map(loops.map((l, i) => [l.id, baseRings + i]));
+  const ringOfRmu = (name: string) => {
+    const rec = rmuRecord(project, name);
+    if (rec?.loopId && loopSlot.has(rec.loopId)) return loopSlot.get(rec.loopId)!;
+    const s = rmuSource(project, name);
+    return s ? Math.max(0, sources.indexOf(s)) : 0;
+  };
+  const slotMeta = (i: number): { source?: GridSource; loop?: MvLoop } => {
+    if (i < baseRings) return { source: sources[i] };
+    const loop = loops[i - baseRings];
+    const source = (loop?.sourceId && sources.find((g) => g.id === loop.sourceId)) || sources[0];
+    return { source, ...(loop ? { loop } : {}) };
+  };
   const rmuSs = new Map<string, string | undefined>();
   for (const b of mains) { const r = clean(b.rmu); if (r && !rmuSs.has(r)) rmuSs.set(r, clean(b.substation) ?? clean(rmuRecord(project, r)?.substation)); }
   const ssRing = new Map<string, number>();
@@ -121,8 +138,8 @@ export function mvPlan(project: Project): MvPlan {
       g.items.push(item);
     } else g.items.push({ kind: 'tap', boardId: b.id, substation: ss });
   }
-  // RMU records that feed nothing yet: drawn with every tee-off spare, on the ring of their grid source (as an RMU
-  // with a board), in their substation's group there, after the RMUs that feed transformers.
+  // RMU records that feed nothing yet: drawn with every tee-off spare, on the ring of their loop or grid source,
+  // in their substation's group there, after the RMUs that feed transformers.
   for (const rec of [...spareRmus(project)].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))) {
     const name = rec.name.trim(), ss = clean(rec.substation);
     const ri = ringOfRmu(name);
@@ -148,7 +165,12 @@ export function mvPlan(project: Project): MvPlan {
     slots.forEach((i, k) => { r.groups[i] = sorted[k]; });
   }
   const out: Ring[] = [];
-  rings.forEach((r, i) => { if (r) out.push({ source: sources[i], items: r.groups.flatMap((g) => g.items) }); });
+  rings.forEach((r, i) => {
+    if (!r) return;
+    const meta = slotMeta(i);
+    if (meta.loop && !loopById.has(meta.loop.id)) return;
+    out.push({ ...meta, items: r.groups.flatMap((g) => g.items) });
+  });
   const boardsOf = (it: RingItem) => (it.kind === 'tap' ? [it.boardId] : it.tees.filter((t): t is string => !!t));
   const order = [...out.flatMap((r) => r.items.flatMap(boardsOf)), ...project.boards.filter(offMvSide).map((b) => b.id)];
   return { rings: out, order };
@@ -181,6 +203,7 @@ export interface FrameGeom { name: string; sub?: string; x1: number; x2: number 
 /** One drawn stretch of a ring: from its source (or a stub from the RMU before it) to its end (or a stub to the next). */
 export interface RunGeom {
   source?: GridSource;
+  loop?: MvLoop;
   head: { kind: 'source'; x: number } | { kind: 'from'; x: number; text: string };
   /** None where the ring ends at an RT unit. */
   tail?: { kind: 'end' | 'to'; x: number; text: string };
@@ -327,7 +350,7 @@ export function mvGeometry(project: Project, plan: MvPlan, x: Map<string, number
       const first = st[0], last = st[st.length - 1];
       let head: RunGeom['head'], headLeft: number, start: number;
       if (first === 0) {
-        const sx = L - Math.max(31, sourceLabelWidth(ring.source) - 3);
+        const sx = L - Math.max(31, sourceLabelWidth(ring.source, ring.loop, project) - 3);
         head = { kind: 'source', x: sx };
         headLeft = sx - 13;
         start = sx + 11;
@@ -354,7 +377,7 @@ export function mvGeometry(project: Project, plan: MvPlan, x: Map<string, number
       if (tail) segs.push([from, end]);
       // Junctions: taps, and an RT unit's ring switch where the ring runs on past it.
       const dots = items.filter((p, k) => p.dot !== undefined && (p.it.kind === 'tap' || k < items.length - 1 || !!tail)).map((p) => p.dot!);
-      runs.push({ source: ring.source, head, tail, segs: segs.filter(([a, b]) => b - a > 0.5), dots });
+      runs.push({ source: ring.source, ...(ring.loop ? { loop: ring.loop } : {}), head, tail, segs: segs.filter(([a, b]) => b - a > 0.5), dots });
       right = Math.max(right, end + 4);
       placed = Math.max(placed, right, ...items.map(reach));
     }
@@ -363,13 +386,32 @@ export function mvGeometry(project: Project, plan: MvPlan, x: Map<string, number
 }
 
 /** Width of the grid source's labels (left-aligned 11 left of its symbol). */
-function sourceLabelWidth(g?: GridSource): number {
-  const rows = sourceLabels(g);
+function sourceLabelWidth(g?: GridSource, loop?: MvLoop, project?: Project): number {
+  const rows = sourceLabels(g, loop, project);
   return Math.max(...rows.map((r) => textWidth(r.text, r.b ? B : M, r.b)));
 }
 
-/** The grid source's labels: name or operator and voltage above the ring, primary substation and feeder below. */
-export function sourceLabels(g?: GridSource): { text: string; b?: boolean; below?: boolean }[] {
+/** The grid source's (or MV loop's) labels: name or operator and voltage above the ring, primary substation / cable below. */
+export function sourceLabels(g?: GridSource, loop?: MvLoop, project?: Project): { text: string; b?: boolean; below?: boolean }[] {
+  if (loop) {
+    const kv = loop.kv && loop.kv > 0 ? loop.kv : g?.kv && g.kv > 0 ? g.kv : 11;
+    const fk = loop.feedKind ?? (loop.mvSourceId ? 'mv-source' : loop.txBoardId ? 'transformer' : 'grid');
+    let feed = g ? `${g.operator || g.name} · ${gridLabel(g)}` : `${kv} kV`;
+    if (fk === 'mv-switchboard') feed = `${g ? g.operator || g.name : 'MV SWB'} · Bus ${loop.section ?? 'A'} · ${kv} kV`;
+    else if (fk === 'mv-source') {
+      const src = project?.mvSources?.find((s) => s.id === loop.mvSourceId);
+      feed = src ? `${src.name} (${src.kva * (src.units ?? 1)} kVA) · ${kv} kV` : `MV source · ${kv} kV`;
+    } else if (fk === 'transformer') {
+      const b = project?.boards.find((x) => x.id === loop.txBoardId);
+      feed = b ? `${b.id}${b.sourceKva ? ` (${b.sourceKva} kVA)` : ''} · ${kv} kV` : `Transformer · ${kv} kV`;
+    }
+    const spec = [loop.cable, loop.ratedA ? `${loop.ratedA} A` : undefined].filter(Boolean).join(' · ');
+    return [
+      { text: loop.name || loop.id, b: true },
+      { text: feed },
+      ...(spec ? [{ text: spec, below: true }] : [])
+    ];
+  }
   if (!g) return [{ text: 'MV source', b: true }, { text: '11 kV' }];
   return [
     { text: g.operator || g.name, b: true },

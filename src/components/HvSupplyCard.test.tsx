@@ -60,3 +60,32 @@ describe('HvSupplyCard: minimum fault level', () => {
     expect(last.gridSources![0].faultMvaMin).toBeUndefined();
   });
 });
+
+describe('HvSupplyCard: MV loops and RMU N/O', () => {
+  const pick = (el: HTMLSelectElement, v: string) => act(() => {
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value')!.set!.call(el, v);
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+
+  it('adds a loop, switches its feed type to MV source, assigns an RMU to it, and sets N/O in the RMU table', () => {
+    const initial: Project = {
+      ...base,
+      mvSources: [{ id: 'PV-1', name: 'Solar Plant', kind: 'pv', kva: 3000 }],
+      boards: [{ id: 'MDB-1', name: 'MDB-1', kind: 'MDB', sourceKva: 1000, sourceImpedancePct: 6, rmu: 'RMU-1' }],
+      rmus: [{ name: 'RMU-1', config: 'RRT' }]
+    };
+    act(() => root.render(<Harness initial={initial} />));
+    const addLoopBtn = [...document.querySelectorAll('button')].find((b) => b.textContent === 'Add loop')!;
+    act(() => addLoopBtn.click());
+    expect(last.mvLoops).toHaveLength(1);
+    const loopId = last.mvLoops![0].id;
+
+    pick(document.querySelector<HTMLSelectElement>(`select[aria-label="${loopId} feed type"]`)!, 'mv-source');
+    pick(document.querySelector<HTMLSelectElement>(`select[aria-label="${loopId} source"]`)!, 'PV-1');
+    expect(last.mvLoops![0]).toMatchObject({ feedKind: 'mv-source', mvSourceId: 'PV-1' });
+
+    pick(document.querySelector<HTMLSelectElement>('select[aria-label="RMU-1 loop"]')!, loopId);
+    pick(document.querySelector<HTMLSelectElement>('select[aria-label="RMU-1 normally open"]')!, 'R2');
+    expect(last.rmus?.find((r) => r.name === 'RMU-1')).toMatchObject({ loopId, normallyOpen: 'R2' });
+  });
+});

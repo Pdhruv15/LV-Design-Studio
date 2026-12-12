@@ -52,7 +52,17 @@ export function checkReferences(p: Project): RefIssue[] {
   for (const u of p.upsSystems ?? []) need(boards, u.boardId, `UPS ${u.name || u.id}`, 'UPS panel', 'ups');
   for (const r of p.busRisers ?? []) need(boards, r.sourceBoardId, `Busbar riser ${r.name || r.id}`, 'Source panel', 'busbar');
   const grids = new Set((p.gridSources ?? []).map((g) => g.id));
-  for (const r of p.rmus ?? []) need(grids, r.sourceId, `RMU ${r.name}`, 'Grid source');
+  const mvSrcs = new Set((p.mvSources ?? []).map((s) => s.id));
+  const loops = new Set((p.mvLoops ?? []).map((l) => l.id));
+  for (const l of p.mvLoops ?? []) {
+    need(grids, l.sourceId, `MV loop ${l.name || l.id}`, 'Grid source');
+    need(mvSrcs, l.mvSourceId, `MV loop ${l.name || l.id}`, 'MV source');
+    need(boards, l.txBoardId, `MV loop ${l.name || l.id}`, 'Transformer board');
+  }
+  for (const r of p.rmus ?? []) {
+    need(grids, r.sourceId, `RMU ${r.name}`, 'Grid source');
+    need(loops, r.loopId, `RMU ${r.name}`, 'MV loop');
+  }
   for (const s of p.mvSources ?? []) need(grids, s.gridSourceId, `MV source ${s.name || s.id}`, 'Grid source');
   for (const id of p.studyReport?.boards ?? []) need(boards, id, 'Study report', 'Selected panel');
   for (const id of p.pfc?.boards ?? []) need(boards, id, 'Power factor plan', 'Panel', 'pfc');

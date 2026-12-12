@@ -11,6 +11,7 @@ import { offMvSide, mvPlan, mvRingOn, onMvSide, spareRmus, substationTitle } fro
 export type SldPart =
   | { kind: 'all' }
   | { kind: 'mv' }
+  | { kind: 'loop'; id: string }
   | { kind: 'substation'; name: string }
   | { kind: 'rmu'; name: string }
   | { kind: 'tx'; id: string }
@@ -23,6 +24,7 @@ export function partKey(p: SldPart): string {
   switch (p.kind) {
     case 'all': return 'all';
     case 'mv': return 'mv';
+    case 'loop': return `loop:${p.id}`;
     case 'substation': return `ss:${p.name}`;
     case 'rmu': return `rmu:${p.name}`;
     case 'tx': return `tx:${p.id}`;
@@ -36,6 +38,7 @@ export function parsePart(key: string): SldPart | undefined {
   const i = key.indexOf(':'), k = key.slice(0, i), v = key.slice(i + 1);
   if (i < 0 || !v) return undefined;
   if (k === 'ss') return { kind: 'substation', name: v };
+  if (k === 'loop') return { kind: 'loop', id: v };
   if (k === 'rmu') return { kind: 'rmu', name: v };
   if (k === 'tx') return { kind: 'tx', id: v };
   if (k === 'supply') return { kind: 'supply', id: v };
@@ -72,6 +75,11 @@ const mainsOf = (n: SupplyNode): string[] => (n.part.kind === 'tx' || n.part.kin
 /** The main boards (no upstream board) a part draws; none when the part is gone (renamed or deleted). */
 export function partMains(project: Project, part: SldPart): string[] {
   if (part.kind === 'all' || part.kind === 'mv') return project.boards.filter((b) => !b.upstreamId).map((b) => b.id);
+  if (part.kind === 'loop') {
+    const ring = mvPlan(project).rings.find((r) => r.loop?.id === part.id);
+    if (!ring) return [];
+    return ring.items.flatMap((it) => (it.kind === 'tap' ? [it.boardId] : it.tees.filter((t): t is string => !!t)));
+  }
   const node = flat(supplyTree(project)).find((n) => same(n.part, part));
   return node ? mainsOf(node) : [];
 }
@@ -159,6 +167,10 @@ export function partInfo(project: Project, part: SldPart): PartInfo {
       const ss = supplyTree(project).filter((n) => n.part.kind === 'substation').length;
       return { name: 'MV overview', counts: [ss ? plural(ss, 'substation') : '', plural(tx, 'transformer')].filter(Boolean).join(' · ') };
     }
+    case 'loop': {
+      const lp = project.mvLoops?.find((l) => l.id === part.id);
+      return { name: lp?.name ?? part.id, detail: lp?.cable, counts: `${plural(tx, 'transformer')} · ${plural(boards, 'board')}` };
+    }
     case 'substation': return { name: part.name, detail: substationTitle(project, part.name).sub, counts: `${plural(tx, 'transformer')} · ${plural(boards, 'board')}` };
     case 'rmu': {
       const it = rmuNode(project, part.name);
@@ -244,6 +256,21 @@ export function showRows(project: Project, current: SldPart, selected?: string):
     for (const c of n.children) walk(c, Math.min(depth + 1, 2) as 1 | 2);
   };
   const mvNodes = tree.filter((n) => n.part.kind !== 'supply');
+  const mvLoops = project.mvLoops ?? [];
+  if (mvLoops.length) {
+    rows.push({ key: 'head:loops', label: 'MV loops', depth: 0, head: true, sep: true, title: '' });
+    for (const lp of mvLoops) {
+      const p: SldPart = { kind: 'loop', id: lp.id };
+      const k = partKey(p);
+      const mains = partMains(project, p);
+      rows.push({
+        key: k, part: k, label: lp.name, detail: lp.cable,
+        note: `${txCount(project, mains)} TX · ${plural(count(mains), 'board')}`,
+        depth: 0, checked: k === now, ...(mains.length ? {} : { disabled: true }),
+        title: mains.length ? `Show ${lp.name} only: its substations, RMUs and transformers` : `${lp.name} feeds no main board yet: nothing to show`
+      });
+    }
+  }
   if (mvNodes.length) {
     rows.push({ key: 'head:mv', label: named ? 'Substations, RMUs and transformers' : 'Transformers', depth: 0, head: true, sep: true, title: '' });
     for (const n of mvNodes) walk(n, 0);

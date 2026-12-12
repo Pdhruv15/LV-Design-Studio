@@ -479,6 +479,34 @@ export interface MvSource {
   off?: boolean;
 }
 
+/** What feeds an MV loop / ring: utility grid, shared MV switchboard bus, dedicated MV source (solar/DG/BESS), or a transformer. */
+export type MvLoopFeedKind = 'grid' | 'mv-switchboard' | 'mv-source' | 'transformer';
+
+/** An MV ring / loop fed from a grid source, MV switchboard section, dedicated MV source (solar PV, generator, BESS)
+ * or transformer, carrying a set of RMUs / substations with its own normally open point and ring cable rating. */
+export interface MvLoop {
+  id: string;
+  name: string;
+  /** Feed arrangement for this loop (default 'grid'). */
+  feedKind?: MvLoopFeedKind;
+  /** Grid source feeding this loop (for 'grid' or 'mv-switchboard'; default the project's first). */
+  sourceId?: string;
+  /** Dedicated MV source feeding this loop (for 'mv-source', e.g. Solar PV, DG sync panel, BESS). */
+  mvSourceId?: string;
+  /** Interconnecting / step-up transformer board feeding this loop (for 'transformer'). */
+  txBoardId?: string;
+  /** MV bus section feeding this loop ('A' or 'B', default 'A'). */
+  section?: 'A' | 'B';
+  /** Nominal loop voltage (kV), when fed by a dedicated source/transformer without a grid source (default 11). */
+  kv?: number;
+  /** Rated ring cable / loop current (A), e.g. 400 or 630 A, for loop loading checks. */
+  ratedA?: number;
+  /** Ring cable description / size (e.g. "3C × 240 mm² XLPE Cu 11 kV"). */
+  cable?: string;
+  /** Total ring cable length (m), optional. */
+  lengthM?: number;
+}
+
 /** RMU switching ways: R ring load-break switch, T transformer tee-off. */
 export const RMU_CONFIGS = ['RRT', 'RRTT', 'RRRT', 'RT', 'RRTTT'];
 /** Ring main unit details, by the name main boards carry in `Board.rmu`. */
@@ -488,6 +516,8 @@ export interface Rmu {
   config?: string;
   /** Grid source feeding the ring (default the project's first). */
   sourceId?: string;
+  /** MV loop / ring this RMU belongs to (`MvLoop.id`); absent = the grid source's default ring. */
+  loopId?: string;
   ratedKv?: number; // 12, 24 or 36
   ratedA?: number; // ring busbar / switch rating, typically 630
   /** Rated short-time withstand current (kA) for `ikDurationS`. */
@@ -918,6 +948,8 @@ export interface Project {
   gridSources?: GridSource[];
   /** MV generation and storage sources on the MV switchboards. */
   mvSources?: MvSource[];
+  /** Named MV rings / loops (e.g. Loop 1, Loop 2) grouping substations and RMUs. */
+  mvLoops?: MvLoop[];
   /** RMU details by name (main boards name their RMU in `Board.rmu`). */
   rmus?: Rmu[];
   earthingPlan?: EarthingPlan; // earthing schematic: pits per equipment, links, measured values

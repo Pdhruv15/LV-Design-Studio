@@ -45,6 +45,7 @@ describe('the SLD menu runner', () => {
       case 'txrmu': return [{ kind: 'supply', boardId: 'MDB-1' }, '+'];
       case 'rmuconfig': return [{ kind: 'rmu', name: 'RMU-1' }, 'RRTT'];
       case 'rmunop': return [{ kind: 'rmu', name: 'RMU-1' }, 'R2'];
+      case 'rmuloop': return [{ kind: 'rmu', name: 'RMU-1' }, ''];
       case 'inltxremove': return [{ kind: 'inlinetx', feederId: 'FF-LAB' }, undefined];
       case 'addtx': case 'rmuremove': return [{ kind: 'rmu', name: 'RMU-1' }, undefined];
       default: return [{ kind: 'canvas' }, undefined];
