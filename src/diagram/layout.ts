@@ -4,8 +4,9 @@ import { isScheduleCircuit } from '../calc/loadSchedule';
 import { isInterlocked } from '../model/changeover';
 import { boxedBoardIds } from './panelBox';
 import { elcbUnitOf } from './IecSymbols';
-import { busbarReach, incomerReach, spareReach, wayReach } from './panelLabels';
+import { busbarReach, incomerReach, spareReach, textWidth, wayReach } from './panelLabels';
 import { CO_GEN_REACH } from './ChangeoverSym';
+import { groupBoardWays, type RiserTapOffItem, type RiserWayGroup } from '../model/boardRiserWays';
 
 /** Horizontal slot per load, vertical distance between board levels. */
 export const LEAF_W = 132;
@@ -16,6 +17,12 @@ const MARGIN_X = 36;
 export const BOX_DY = 94;
 /** Extra height a panel takes under its busbar for each device row its ways need: an ELCB unit, a kWh meter (the standard style's text rows sit lower). */
 export const ELCB_ROW = { dewa: 30, standard: 34 } as const;
+/** Extra vertical room below a board's busbar when it feeds a busbar riser (feed + busway trunk + tap-off units). */
+export const BUSWAY_EXTRA_Y = 120;
+/** Vertical offset from a source board's busbar to the top of its busway trunk (before board.elcbRow). */
+export const BUSWAY_OFFSET_Y = 112;
+/** Vertical offset from the busway trunk top to the centre of a boxed panel hanging from a tap-off unit. */
+export const BUSWAY_BOX_DY = 108;
 
 /** Device rows a way needs between its breaker's text and its cable text: the ELCB unit (IEC symbols), then a kWh
  * meter. A meter on a sub-board's incomer is drawn lower, below the incomer's result labels, so it needs none. */
@@ -57,6 +64,28 @@ export interface FeederNode {
   panelBoardId?: string; // feeds a sub-board drawn as one panel box, in a load's slot
 }
 
+/** One tap-off drop leaving a busway trunk toward a floor board. */
+export interface RiserTapNode {
+  feeder: Feeder;
+  tapOff: RiserTapOffItem;
+  x: number;
+  childBoardId?: string;
+  panelBoardId?: string;
+}
+
+/** One busbar riser represented as a single outgoing way on its source board:
+ * one outgoing breaker on the busbar → horizontal busway trunk → tap-off units. */
+export interface RiserWayNode {
+  boardId: string;
+  group: RiserWayGroup;
+  x: number;
+  busY: number;
+  buswayY: number;
+  buswayX1: number;
+  buswayX2: number;
+  taps: RiserTapNode[];
+}
+
 /** A spare breaker or a space on a panel's busbar (DB spares stay on the load schedule, like its circuits). */
 export interface SpareNode {
   boardId: string;
@@ -68,6 +97,7 @@ export interface SpareNode {
 export interface SystemLayout {
   boards: BoardNode[];
   feeders: FeederNode[];
+  risers: RiserWayNode[];
   spares: SpareNode[];
   roots: BoardNode[];
   utilityX: number;
@@ -138,28 +168,63 @@ export function layoutSystem(project: Project, extraY = 0, opts: LayoutOptions =
   // has no room there, so it keeps a slot free on its left (as a changeover does for its mains instruments).
   const instrumentSlot = (b: Board) => (b.instruments ?? !b.upstreamId) && !isInterlocked(b) && children(b.id).length + busSpares(b.id).length === 1;
 
+  const riserGroupings = new Map<string, ReturnType<typeof groupBoardWays>>();
+  for (const r of project.busRisers ?? []) {
+    if (r.sourceBoardId && !riserGroupings.has(r.sourceBoardId)) {
+      const g = groupBoardWays(project, r.sourceBoardId);
+      if (g.risers.length > 0) riserGroupings.set(r.sourceBoardId, g);
+    }
+  }
+  const byUpstream = new Map<string, Board[]>();
+  for (const b of project.boards) {
+    if (b.upstreamId) (byUpstream.get(b.upstreamId) ?? byUpstream.set(b.upstreamId, []).get(b.upstreamId)!).push(b);
+  }
+
   const unitsCache = new Map<string, number>();
   const units = (boardId: string, path: Set<string>): number => {
     if (unitsCache.has(boardId)) return unitsCache.get(boardId)!;
     if (path.has(boardId)) return 1; // cycle guard
     path.add(boardId);
-    const n = children(boardId).reduce((sum, f) => {
-      const child = subBoard(f);
-      return sum + (child && !boxed.has(child.id) ? units(child.id, path) : 1);
-    }, busSpares(boardId).length);
+    const rg = riserGroupings.get(boardId);
+    const n = rg
+      ? rg.ways.reduce((sum, w) => {
+          if (w.kind === 'riser') return sum + Math.max(1, w.group.tapOffs.length);
+          const child = subBoard(w.feeder);
+          return sum + (child && !boxed.has(child.id) ? units(child.id, path) : 1);
+        }, busSpares(boardId).length)
+      : children(boardId).reduce((sum, f) => {
+          const child = subBoard(f);
+          return sum + (child && !boxed.has(child.id) ? units(child.id, path) : 1);
+        }, busSpares(boardId).length);
     path.delete(boardId);
     const b = byId.get(boardId);
-    const u = Math.max(1, n) + (b && isInterlocked(b) ? CHANGEOVER_LEFT + CHANGEOVER_RIGHT : 0) + (b && instrumentSlot(b) ? 1 : 0);
+    const leftSlot = rg
+      ? !!b && !isInterlocked(b) && rg.ways.length + busSpares(boardId).length === 1
+      : !!b && instrumentSlot(b);
+    const u = Math.max(1, n) + (b && isInterlocked(b) ? CHANGEOVER_LEFT + CHANGEOVER_RIGHT : 0) + (leftSlot ? 1 : 0);
     unitsCache.set(boardId, u);
     return u;
   };
 
   const boards: BoardNode[] = [];
   const feeders: FeederNode[] = [];
+  const risers: RiserWayNode[] = [];
   const spares: SpareNode[] = [];
   const placed = new Set<string>();
+  const skipSubtree = (boardId: string) => {
+    if (placed.has(boardId)) return;
+    placed.add(boardId);
+    for (const f of children(boardId)) if (f.feedsBoardId) skipSubtree(f.feedsBoardId);
+    for (const b of byUpstream.get(boardId) ?? []) skipSubtree(b.id);
+  };
   // DEWA: where the last panel frame on each level (by depth) ends.
   const frameEnd: number[] = [];
+
+  const riserWayReach = (g: RiserWayGroup) => Math.max(
+    10 + textWidth(`${g.breakerRatingA ? `${g.breakerRatingA} A ` : ''}TP ${g.breakerDevice}`, 11, true),
+    g.faultKa !== undefined ? 10 + textWidth(`${g.faultKa} kA`, 10) : 0,
+    10 + textWidth(`Feed · ${g.feedM} m`, 9)
+  );
 
   /** Places a board and everything below it from `left`; returns the board and where the next one may start. */
   const place = (board: Board, left: number, depth: number): { node: BoardNode; right: number } => {
@@ -170,14 +235,20 @@ export function layoutSystem(project: Project, extraY = 0, opts: LayoutOptions =
     if (opts.frames) left = Math.max(left, (frameEnd[depth] ?? -Infinity) + FRAME_INSET + (end ? FRAME_INSET + end.left - LEAF_W / 2 : 0));
     const busY = rootY + depth * levelH;
     const co = isInterlocked(board), inst = instrumentSlot(board);
+    const grouping = riserGroupings.get(board.id);
+    const hasRiser = !!grouping;
+    const riserSlot = hasRiser && !co && grouping.ways.length + busSpares(board.id).length === 1;
+    const directChildren = hasRiser
+      ? grouping.ways.filter((w): w is { kind: 'feeder'; feeder: Feeder; toBoard?: Board } => w.kind === 'feeder').map((w) => w.feeder)
+      : children(board.id);
     // A way to a sub-board drawn below is that board's incomer (see the loop below).
-    const rows = Math.max(0, ...children(board.id).map((f) => { const child = subBoard(f); return deviceRows(f, opts.iec, !!child && !boxed.has(child.id) && !placed.has(child.id)); }));
+    const rows = Math.max(0, ...directChildren.map((f) => { const child = subBoard(f); return deviceRows(f, opts.iec, !!child && !boxed.has(child.id) && !placed.has(child.id)); }));
     const row = rows * (opts.frames ? ELCB_ROW.dewa : ELCB_ROW.standard);
-    let cursor = left + (co ? CHANGEOVER_LEFT * LEAF_W : 0) + (inst ? LEAF_W : 0);
+    let cursor = left + (co ? CHANGEOVER_LEFT * LEAF_W : 0) + (inst || riserSlot ? LEAF_W : 0);
     const xs: number[] = [];
     // Right-hand end of the labels on this panel's ways (DEWA frames only).
     let reach = -Infinity;
-    for (const f of children(board.id)) {
+    const placeFeederWay = (f: Feeder) => {
       const child = subBoard(f);
       if (child && boxed.has(child.id) && !placed.has(child.id)) {
         placed.add(child.id);
@@ -202,6 +273,42 @@ export function layoutSystem(project: Project, extraY = 0, opts: LayoutOptions =
         if (opts.frames) reach = Math.max(reach, x + wayReach(project, f, true, opts.cableRefs, opts.iec));
         cursor += LEAF_W;
       }
+    };
+    if (!grouping || !hasRiser) {
+      for (const f of children(board.id)) placeFeederWay(f);
+    } else {
+      for (const entry of grouping.ways) {
+        if (entry.kind === 'feeder') {
+          placeFeederWay(entry.feeder);
+          continue;
+        }
+        const g = entry.group;
+        const tapNodes: RiserTapNode[] = [];
+        const tapXs: number[] = [];
+        const buswayY = busY + BUSWAY_OFFSET_Y + row;
+        for (const tapOff of g.tapOffs) {
+          const f = tapOff.feeder;
+          const child = subBoard(f);
+          const tx = cursor + LEAF_W / 2;
+          if (child && !placed.has(child.id)) {
+            // Floor boards on a busbar riser render as boxed panel symbols; downstream DBs stay on each SMDB's own drawing.
+            skipSubtree(child.id);
+            tapNodes.push({ feeder: f, tapOff, x: tx, panelBoardId: child.id });
+            boards.push({ board: child, circuits: scheduled(child.id), terminal: true, boxed: true, depth: depth + 1, x: tx, busY: buswayY + BUSWAY_BOX_DY, headY: buswayY + BUSWAY_BOX_DY, busX1: tx, busX2: tx });
+          } else {
+            tapNodes.push({ feeder: f, tapOff, x: tx });
+          }
+          tapXs.push(tx);
+          cursor += LEAF_W;
+        }
+        // Feeding breaker drops onto the busway at its left end (foot, lowest floor = first tap-off).
+        const rx = tapXs.length ? tapXs[0] : cursor + LEAF_W / 2;
+        const buswayX1 = Math.min(rx, ...tapXs) - 24;
+        const buswayX2 = Math.max(rx, ...tapXs) + 24;
+        risers.push({ boardId: board.id, group: g, x: rx, busY, buswayY, buswayX1, buswayX2, taps: tapNodes });
+        xs.push(rx);
+        if (opts.frames) reach = Math.max(reach, rx + riserWayReach(g));
+      }
     }
     for (const w of busSpares(board.id)) {
       const x = cursor + LEAF_W / 2;
@@ -225,7 +332,7 @@ export function layoutSystem(project: Project, extraY = 0, opts: LayoutOptions =
       elcbRow: row || undefined,
       genX,
       // A changeover's busbar runs under its mains instruments too, as on DEWA drawings.
-      busX1: co || inst ? left + 12 : Math.min(x - half, xs.length ? Math.min(...xs) - half : x - half),
+      busX1: co || inst || riserSlot ? left + 12 : Math.min(x - half, xs.length ? Math.min(...xs) - half : x - half),
       // Long enough on the right for the busbar description, so it never reaches back over the incoming line.
       busX2: Math.max(x + half, xs.length ? Math.max(...xs) + half : x + half, genX !== undefined ? genX + 14 : -Infinity, co || !xs.length ? -Infinity : x + busbarReach(board))
     };
@@ -266,9 +373,11 @@ export function layoutSystem(project: Project, extraY = 0, opts: LayoutOptions =
   const maxDepth = boards.reduce((m, b) => (b.boxed ? m : Math.max(m, b.depth)), 0);
   const level = (b: BoardNode) => (b.boxed ? b.depth - 1 : b.depth);
   // A level with a changeover board is taller by CHANGEOVER_H; the levels below move down with it. A level with
-  // device rows (ELCB unit, kWh meter) moves only the levels below it.
+  // device rows (ELCB unit, kWh meter) or a busbar riser moves only the levels below it.
+  const depthOf = new Map(boards.map((b) => [b.board.id, b.depth]));
   const shift: number[] = [];
-  const rowAt = (d: number) => boards.reduce((m, b) => (!b.boxed && b.depth === d ? Math.max(m, b.elcbRow ?? 0) : m), 0);
+  const rowAt = (d: number) => boards.reduce((m, b) => (!b.boxed && b.depth === d ? Math.max(m, b.elcbRow ?? 0) : m), 0)
+    + (risers.some((r) => depthOf.get(r.boardId) === d) ? BUSWAY_EXTRA_Y : 0);
   let rows = 0;
   for (let d = 0, sum = 0; d <= maxDepth; d++) {
     sum += boards.some((b) => b.depth === d && isInterlocked(b.board)) ? CHANGEOVER_H : 0;
@@ -276,22 +385,27 @@ export function layoutSystem(project: Project, extraY = 0, opts: LayoutOptions =
     rows += rowAt(d);
   }
   if (shift.some((v) => v)) {
-    const depthOf = new Map(boards.map((b) => [b.board.id, b.depth]));
     for (const b of boards) {
       b.busY += shift[level(b)];
       b.headY = b.busY - (!b.boxed && isInterlocked(b.board) ? CHANGEOVER_H : 0);
     }
     for (const f of feeders) f.busY += shift[depthOf.get(f.feeder.boardId) ?? 0];
+    for (const r of risers) {
+      const s = shift[depthOf.get(r.boardId) ?? 0];
+      r.busY += s;
+      r.buswayY += s;
+    }
     for (const w of spares) w.busY += shift[depthOf.get(w.boardId) ?? 0];
   }
   const utilityX = roots.length ? (roots[0].x + roots[roots.length - 1].x) / 2 : MARGIN_X + LEAF_W / 2;
   return {
     boards,
     feeders,
+    risers,
     spares,
     roots,
     utilityX,
-    width: Math.max(left + MARGIN_X, 480),
+    width: Math.max(left + MARGIN_X, ...risers.map((r) => Math.max(r.buswayX2, r.x + 320) + MARGIN_X), 480),
     height: rootY + maxDepth * levelH + (shift[maxDepth] ?? 0) + rowAt(maxDepth) + 250, // room for load labels and result tags
     levelH,
     rootY

@@ -40,8 +40,46 @@ export default function MdSheetView({ project, boardId, onChange, onStatus, onSe
   /** Tells the ribbon what its Load schedule tools can do now (undefined when this form goes away). */
   onTools?: (t: MdTools | undefined) => void;
 }) {
-  const sheet = useMemo(() => buildMdSheet(project, boardId), [project, boardId]);
+  const [expandedRisers, setExpandedRisers] = useState<ReadonlySet<string>>(() => new Set());
+  useEffect(() => { setExpandedRisers(new Set()); }, [boardId]);
+  const toggleRiser = (riserId: string) => {
+    setExpandedRisers((prev) => {
+      const next = new Set(prev);
+      if (next.has(riserId)) next.delete(riserId);
+      else next.add(riserId);
+      return next;
+    });
+  };
+  const sheet = useMemo(() => buildMdSheet(project, boardId, { expandedRisers, mode: 'screen' }), [project, boardId, expandedRisers]);
   const f = sheet.form;
+  const renderCell = (y: number, x: number, value: string) => {
+    if (x !== 0) return undefined;
+    const r = sheet.rows[y];
+    if (r?.type === 'riser') {
+      const id = r.group.riser.id;
+      const open = expandedRisers.has(id);
+      const n = r.group.tapOffCount;
+      return (
+        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 600 }}>
+          <button
+            type="button"
+            className="chip"
+            aria-expanded={open}
+            title={open ? `Collapse ${n} tap-off${n === 1 ? '' : 's'}` : `Expand ${n} tap-off${n === 1 ? '' : 's'}`}
+            onClick={(e) => { e.stopPropagation(); toggleRiser(id); }}
+            style={{ padding: '1px 6px', fontSize: '0.85em', lineHeight: 1.3 }}
+          >
+            {open ? '▾' : '▸'} {n} tap-off{n === 1 ? '' : 's'}
+          </button>
+          <span>{r.group.riser.name}</span>
+        </span>
+      );
+    }
+    if (r?.type === 'riserTap') {
+      return <span style={{ paddingLeft: 18 }}>{value}</span>;
+    }
+    return undefined;
+  };
   const blank = (v: string) => v || <span className="md-blank" title="Set in Project settings">—</span>;
   const add = () => {
     const r = addOutgoingFeeder(project, boardId);
@@ -173,6 +211,7 @@ export default function MdSheetView({ project, boardId, onChange, onStatus, onSe
       <ClassicGrid
         model={sheet}
         rowAction={rowAction}
+        renderCell={renderCell}
         handle={grid}
         onActive={(y) => setActive((q) => (q === y ? q : y))}
         onStatus={onStatus}
@@ -196,6 +235,7 @@ export default function MdSheetView({ project, boardId, onChange, onStatus, onSe
           <span>FAX: {blank(f.fax)}</span>
           <button className="chip" onClick={onSettings}>Edit form details…</button>
         </div>
+        {f.notes.map((n) => <p key={n} className="m">{n}</p>)}
         <p className="m">
           {f.metering && <>Type of meter (rating of incomer): (1) up to 60 A, 1-phase · (2) up to 125 A, 3-phase · (3) LV CT / HV CT.
           Type 1 in a meter column to propose that meter. </>}An equipment feeder's load is typed in its TCL column (its breaker and cable are re-sized); a panel's load comes from the boards and load schedules below — edit them there.

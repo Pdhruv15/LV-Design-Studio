@@ -3,6 +3,7 @@ import { sampleProject } from '../data/sampleProject';
 import { applyRecommendation, recommend } from '../calc/sizing';
 import { addOutgoingFeeder } from '../model/mdFeeders';
 import { applyReference, BUILT_IN_REFERENCES } from '../model/designReference';
+import { addG10RiserMockup } from '../model/riserMockup';
 import { applyMdEdits, buildMdSheet, connectedPhaseKw, panelDf, hasMdSheet, suggestedMeter, type MdSheet } from './mdSheet';
 
 const col = (s: MdSheet, k: string) => s.keys.indexOf(k as never);
@@ -185,5 +186,52 @@ describe('connected load & maximum demand sheet', () => {
     expect(inc(on({ kind: 'generator', ratingA: 400 }))).toEqual(['', '']);
     expect(inc(on({ kind: 'generator', ratedKva: 250, fedBy: 'board' }))).toEqual(['', '']);
     expect(inc(on({ kind: 'generator', ratedKva: 250 }, true))).toEqual(['', '']);
+  });
+
+  it('groups a busbar riser as one outgoing way with read-only expandable tap-offs and invariant totals', () => {
+    const g10 = addG10RiserMockup({ ...sampleProject, boards: [], feeders: [], busRisers: [], building: undefined });
+    const collapsed = buildMdSheet(g10.project, g10.sourceBoardId);
+    const riserRows = collapsed.rows.filter((r) => r.type === 'riser');
+    expect(riserRows).toHaveLength(1);
+    expect(collapsed.rows.filter((r) => r.type === 'feeder')).toHaveLength(0);
+    expect(collapsed.rows.filter((r) => r.type === 'riserTap')).toHaveLength(0);
+
+    const ry = collapsed.rows.findIndex((r) => r.type === 'riser');
+    expect(collapsed.data[ry][col(collapsed, 'name')]).toBe('G+10 MAIN BUSBAR RISER (11 TAP-OFFS)');
+    expect(collapsed.data[ry][col(collapsed, 'ACB')]).toBe(800);
+    expect(collapsed.data[ry][col(collapsed, 'fault')]).toBe(50);
+    expect(collapsed.data[ry][col(collapsed, 'cores')]).toBe('1000 A TPN+E Cu BUSWAY');
+    expect(collapsed.data[ry][col(collapsed, 'length')]).toBe(52.9);
+    expect(collapsed.data[ry][col(collapsed, 'R')]).toBe('208.33');
+    expect(collapsed.data[ry][col(collapsed, 'tcl')]).toBe('625.00');
+    expect(collapsed.data[ry][col(collapsed, 'mdl')]).toBe('500.00');
+    expect(collapsed.data[ry][col(collapsed, 'remarks')]).toBe('See Note 1');
+    expect(collapsed.totals[col(collapsed, 'tcl')]).toBe('625.00');
+    expect(collapsed.totals[col(collapsed, 'mdl')]).toBe('500.00');
+    expect(collapsed.form.notes).toHaveLength(1);
+    expect(collapsed.form.notes[0]).toContain('Note 1:');
+    expect(collapsed.form.notes[0]).toContain('BLD-G10-SMDB-G');
+
+    const expanded = buildMdSheet(g10.project, g10.sourceBoardId, { expandedRisers: new Set([g10.riserId]), mode: 'screen' });
+    const tapRows = expanded.rows.filter((r) => r.type === 'riserTap');
+    expect(tapRows).toHaveLength(11);
+    // Totals stay identical when expanded (sub-rows never double-count).
+    expect(expanded.totals).toEqual(collapsed.totals);
+    // Riser and sub-rows are strictly read-only.
+    expanded.rows.forEach((row, y) => {
+      if (row.type === 'riser' || row.type === 'riserTap') {
+        expanded.keys.forEach((_, x) => expect(expanded.editable(y, x)).toBe(false));
+      }
+    });
+  });
+
+  it('produces identical MD sheet output for sampleProject boards with no busbar risers', () => {
+    const s = buildMdSheet(sampleProject, 'MDB-1');
+    expect(s.rows.some((r) => r.type === 'riser' || r.type === 'riserTap')).toBe(false);
+    expect(s.form.notes).toEqual([]);
+    const withoutRisers = buildMdSheet({ ...sampleProject, busRisers: [] }, 'MDB-1');
+    expect(s.data).toEqual(withoutRisers.data);
+    expect(s.totals).toEqual(withoutRisers.totals);
+    expect(s.merges).toEqual(withoutRisers.merges);
   });
 });

@@ -24,7 +24,7 @@ export interface ClassicGridHandle {
  * Excel-style keys, paste, selection, copy and fill down (useExcelGrid).
  * Typing commits on Enter / leaving the cell; onEdits validates and applies,
  * returning messages for values that don't fit. */
-export default function ClassicGrid({ model, onEdits, onStatus, children, className, rowAction, onActive, handle }: {
+export default function ClassicGrid({ model, onEdits, onStatus, children, className, rowAction, renderCell, onActive, handle }: {
   model: SheetModel;
   onEdits: (edits: SheetEdit[]) => { changed: boolean; rejected: string[] };
   onStatus: (m: string) => void;
@@ -32,6 +32,8 @@ export default function ClassicGrid({ model, onEdits, onStatus, children, classN
   className?: string;
   /** Optional control at the end of each row (e.g. delete), outside the sheet's cells. */
   rowAction?: (y: number) => ReactNode;
+  /** Optional custom content for a non-editable cell (return undefined to render plain text). */
+  renderCell?: (y: number, x: number, value: string) => ReactNode | undefined;
   /** Told the row of the active cell whenever it changes (null: none). */
   onActive?: (y: number | null) => void;
   /** Filled with the grid's commands and its row editor, for the ribbon. */
@@ -86,7 +88,8 @@ export default function ClassicGrid({ model, onEdits, onStatus, children, classN
                 const cls = `${cellClass(model.styles[cellName(x, y)])} ${col.align === 'left' ? 'l' : ''}`.trim();
                 const value = v === undefined || v === null ? '' : String(v);
                 if (!model.editable(y, x)) {
-                  return <td key={x} colSpan={cs} rowSpan={rs} className={cls} data-cell={k}>{value}</td>;
+                  const custom = renderCell?.(y, x, value);
+                  return <td key={x} colSpan={cs} rowSpan={rs} className={cls} data-cell={k}>{custom !== undefined ? custom : value}</td>;
                 }
                 return (
                   <td key={x} colSpan={cs} rowSpan={rs} className={`gx-in ${cls}`}>
