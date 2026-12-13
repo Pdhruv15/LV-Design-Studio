@@ -4,7 +4,9 @@ import { sampleProject } from '../data/sampleProject';
 import { buildFormWorkbook, workbookBytes } from './formWorkbook';
 import { buildMdSheet } from './mdSheet';
 import { buildDbSheet } from './dbSheet';
+import { workbookHtml } from './sheetPdf';
 import { applyReference, BUILT_IN_REFERENCES } from '../model/designReference';
+import { addG10RiserMockup } from '../model/riserMockup';
 
 async function roundTrip(wb: ExcelJS.Workbook) {
   const back = new ExcelJS.Workbook();
@@ -62,5 +64,43 @@ describe('submission workbook (Excel)', () => {
     expect(t).toContain('Living lighting');
     expect(ws.pageSetup.orientation).toBe('portrait');
     expect(ws.headerFooter.oddHeader).toContain('REV A (draft)');
+  });
+
+  it('MD form Excel and PDF print one riser line plus Note 1 listing tap-offs', async () => {
+    const g10 = addG10RiserMockup({ ...sampleProject, boards: [], feeders: [], busRisers: [], building: undefined });
+    const wbOrig = buildFormWorkbook(g10.project, { boardIds: [g10.sourceBoardId], forms: ['md'] });
+    const wb = await roundTrip(wbOrig);
+    const ws = wb.worksheets[0];
+    const t = text(ws);
+
+    // One riser line (name, ACB 800, busway rating + length, phase kW, TCL, MD, See Note 1)
+    expect(t).toContain('G+10 MAIN BUSBAR RISER (11 TAP-OFFS)');
+    expect(t).toContain('800');
+    expect(t).toContain('1000 A TPN+E Cu BUSWAY');
+    expect(t).toContain('52.9');
+    expect(t).toContain('See Note 1');
+    expect(t.some((v) => v.startsWith('Note 1:') && v.includes('BLD-G10-SMDB-G') && v.includes('BLD-G10-SMDB-L01 to BLD-G10-SMDB-L10'))).toBe(true);
+    // Individual SMDBs do not appear as separate outgoing feeder rows on MDB MD form.
+    expect(t).not.toContain('BLD-G10-SMDB-G (G FLOOR SMDB)');
+    expect(t.some((v) => v.includes('MAX. DEMAND:  500.00  KW'))).toBe(true);
+    expect(t.some((v) => v.includes('TOTAL CONNECTED LOAD :  625.00  KW'))).toBe(true);
+
+    // PDF HTML matches Excel: black-and-white, one riser line + Note 1
+    const html = workbookHtml(g10.project, wbOrig, `${g10.sourceBoardId} MD`);
+    expect(html).toContain('G+10 MAIN BUSBAR RISER (11 TAP-OFFS)');
+    expect(html).toContain('1000 A TPN+E Cu BUSWAY');
+    expect(html).toContain('52.9');
+    expect(html).toContain('625.00');
+    expect(html).toContain('500.00');
+    expect(html).toContain('See Note 1');
+    expect(html).toContain('Note 1:');
+    expect(html).toContain('Refer to the Busbar Riser MD form for the per-floor schedule.');
+  });
+
+  it('keeps sampleProject MD Excel and PDF identical when no busbar riser exists', async () => {
+    const wbA = buildFormWorkbook(sampleProject, { boardIds: ['MDB-1'], forms: ['md'] });
+    const wbB = buildFormWorkbook({ ...sampleProject, busRisers: [] }, { boardIds: ['MDB-1'], forms: ['md'] });
+    expect(workbookHtml(sampleProject, wbA, 'MDB-1')).toBe(workbookHtml(sampleProject, wbB, 'MDB-1'));
+    expect(text(wbA.worksheets[0]).some((v) => v.startsWith('Note 1:'))).toBe(false);
   });
 });

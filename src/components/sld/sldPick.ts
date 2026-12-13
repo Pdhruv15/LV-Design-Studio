@@ -13,6 +13,13 @@ export function pickPoints(layout: SystemLayout, elcbRowOf: Map<string, number>)
     const incomer = !!n.childBoardId && !n.panelBoardId;
     out.push({ item: board ? { kind: 'board', id: board } : { kind: 'feeder', id: f.id }, x: n.x, y: n.busY + (incomer ? 34 : 94 + ex) });
   }
+  for (const r of layout.risers) {
+    for (const t of r.taps) {
+      const f = t.feeder;
+      const board = t.childBoardId ?? f.feedsBoardId;
+      out.push({ item: board ? { kind: 'board', id: board } : { kind: 'feeder', id: f.id }, x: t.x, y: r.buswayY + 34 });
+    }
+  }
   for (const b of layout.boards) if (!b.boxed && !b.terminal) out.push({ item: { kind: 'board', id: b.board.id }, x: (b.busX1 + b.busX2) / 2, y: b.busY });
   return out;
 }
