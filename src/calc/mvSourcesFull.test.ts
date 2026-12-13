@@ -158,4 +158,29 @@ describe('MV sources in full projects (board-by-board)', () => {
     expect(islandEls.some((e) => e.element.startsWith('Source '))).toBe(false);
     expect(islandEls.map((e) => e.element)).toContain('Sync Panel');
   });
+
+  it('8. grid-forming PV island gives a fault level matching the solver; unticked PV off-grid does not form an island', () => {
+    const pvForm: MvSource = { ...pv5, gridForming: true };
+    const offForm = makeFullProject({ mvSources: [pvForm] }, { off: true });
+    const offFollow = makeFullProject({ mvSources: [pv5] }, { off: true });
+    const dead = makeFullProject({}, { off: true });
+
+    // Grid-forming PV holds the island: full study, min fault, RMU fault point and solver all agree.
+    const ikFull = mdbIkFull(offForm);
+    const ikSolver = scBoardFault(asShortCircuit(offForm), 'MDB-1')!.ikMaxKa;
+    expect(ikFull).toBeGreaterThan(1);
+    expect(Math.abs(ikFull / ikSolver - 1)).toBeLessThan(0.01);
+    expect(minFaultAtBoardKa(offForm, 'MDB-1')!).toBeCloseTo(scBoardFault(asShortCircuit(offForm), 'MDB-1')!.ikMinKa, 4);
+    const rmuForm = faultPointResult(offForm, { id: 'F1', rmuName: 'RMU-1' });
+    expect(rmuForm.problem).toBeUndefined();
+    expect(rmuForm.ikKa).toBeGreaterThan(0);
+
+    // Unticked PV off-grid: same as dead bus (no fault level, RMU reports no supply running).
+    expect(evaluateProject(offFollow)).toEqual(evaluateProject(dead));
+    expect(minFaultAtBoardKa(offFollow, 'MDB-1')).toBeUndefined();
+    expect(faultPointResult(offFollow, { id: 'F1', rmuName: 'RMU-1' }).problem).toBeTruthy();
+
+    // Grid on: unticked PV result is unchanged.
+    expect(evaluateProject(makeFullProject({ mvSources: [pv5] }))).toEqual(evaluateProject(makeFullProject({ mvSources: [pvForm] })));
+  });
 });

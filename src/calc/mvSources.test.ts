@@ -146,4 +146,41 @@ describe('MV sources: model, helpers and short circuit', () => {
     const dangling = makeRingProject({ mvSources: [{ ...src, gridSourceId: 'MISSING' }] });
     expect(checkReferences(dangling).some((i) => i.ref === 'MISSING')).toBe(true);
   });
+
+  it('8. gridForming: PV/wind alone off-grid does not form an island; with gridForming it holds the island and gives a fault level', () => {
+    const pvFollow: MvSource = { id: 'PV-1', name: 'Solar PV', kind: 'pv', kva: 5000, stepUp: { kva: 5000, zPct: 6, lvKv: 0.4 } };
+    const pvForm: MvSource = { ...pvFollow, gridForming: true };
+    const windFollow: MvSource = { id: 'W-1', name: 'Wind', kind: 'wind', kva: 2000, faultMultiple: 1.2 };
+    const windForm: MvSource = { ...windFollow, gridForming: true };
+
+    const pvOffFollow = makeRingProject({ mvSources: [pvFollow] }, { off: true });
+    const pvOffForm = makeRingProject({ mvSources: [pvForm] }, { off: true });
+    const windOffFollow = makeRingProject({ mvSources: [windFollow] }, { off: true });
+    const windOffForm = makeRingProject({ mvSources: [windForm] }, { off: true });
+
+    expect(mvIslandFormed(pvOffFollow, 'GRID-1')).toBe(false);
+    expect(mvIslandFormed(pvOffForm, 'GRID-1')).toBe(true);
+    expect(mvIslandFormed(windOffFollow, 'GRID-1')).toBe(false);
+    expect(mvIslandFormed(windOffForm, 'GRID-1')).toBe(true);
+
+    // Unticked PV off-grid: island not formed (no fault level, warns like dead bus).
+    const studyFollow = scStudyOf(pvOffFollow);
+    expect(studyFollow.solution.buses).toEqual([]);
+    expect(studyFollow.solution.warnings.length).toBeGreaterThan(0);
+
+    // Grid-forming PV off-grid: forms the island and gives k * In at MV and referred at MDB-1.
+    const iRatedMvKa = 5000 / (SQRT3 * 11 * 1000);
+    const pvHand = MV_INVERTER_FAULT_MULTIPLE.pv * iRatedMvKa;
+    const mvForm = mvBus(pvOffForm)!;
+    expect(mvForm).toBeDefined();
+    expect(mvForm.ikMaxKa).toBeCloseTo(pvHand, 4);
+    expect(mvForm.ikMinKa).toBeCloseTo(pvHand, 4);
+    expect(scBoardFault(pvOffForm, 'MDB-1')!.ikMaxKa).toBeGreaterThan(0);
+    expect(scStudyOf(pvOffForm).solution.warnings).toEqual([]);
+
+    // Unticked PV with grid on or following a genset produces unchanged results.
+    const onGridUnticked = makeRingProject({ mvSources: [pvFollow] });
+    const onGridForming = makeRingProject({ mvSources: [pvForm] });
+    expect(mvBus(onGridUnticked)!.ikMaxKa).toBeCloseTo(mvBus(onGridForming)!.ikMaxKa, 9);
+  });
 });
