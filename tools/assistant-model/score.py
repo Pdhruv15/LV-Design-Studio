@@ -20,6 +20,8 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
+from checks import guard, tidy
+
 # Enforce strictly offline execution before importing model libraries.
 os.environ["HF_HUB_OFFLINE"] = "1"
 os.environ["TRANSFORMERS_OFFLINE"] = "1"
@@ -29,7 +31,9 @@ DEFAULT_MODEL_DIR = HERE / ".venv" / "model"
 TESTSET_PATH = HERE / "testset.jsonl"
 TRAIN_SEED_PATH = HERE / "train-seed.jsonl"
 REVIEW_MD_PATH = HERE / "review.md"
+PROMPT_PATH = HERE / "prompt.txt"
 REPORT_PATH = HERE / "baseline-report.md"
+FINETUNE_REPORT_PATH = HERE / "finetune-report.md"
 RAW_OUT_PATH = HERE / ".venv" / "baseline-raw.jsonl"
 
 ALL_CLASSES: Tuple[str, ...] = (
@@ -388,9 +392,41 @@ def escape_md(s: str) -> str:
     return s.replace("|", "\\|").replace("\n", " ").replace("\r", " ")
 
 
+def select_failures_spread(
+    records: List[Dict[str, Any]], limit: int = 15
+) -> List[Dict[str, Any]]:
+    """Select up to `limit` failed records spread evenly across classes."""
+    buckets: Dict[str, List[Dict[str, Any]]] = defaultdict(list)
+    for rec in records:
+        if not rec["exact"]:
+            buckets[rec["cls"]].append(rec)
+
+    picked: List[Dict[str, Any]] = []
+    idx = 0
+    while len(picked) < limit:
+        added_any = False
+        for cls in ALL_CLASSES:
+            bucket = buckets[cls]
+            if idx < len(bucket):
+                picked.append(bucket[idx])
+                added_any = True
+                if len(picked) >= limit:
+                    break
+        if not added_any:
+            break
+        idx += 1
+    return picked
+
+
+def format_json_compact(obj: Any) -> str:
+    return json.dumps(obj, separators=(",", ":"), ensure_ascii=False)
+
+
 def build_report(
     records: List[Dict[str, Any]],
     latencies: List[float],
+    is_adapter: bool = False,
+    checks: bool = False,
 ) -> str:
     total = len(records)
     exact_total = sum(1 for r in records if r["exact"])
@@ -429,25 +465,36 @@ def build_report(
     p95_sec = percentile(latencies, 0.95)
 
     verdict = "PASS" if passed else "FAIL"
-    finetune_line = (
-        "Fine-tuning is not needed; the prompt-only baseline meets the pass mark."
-        if passed
-        else "Fine-tuning looks needed because the prompt-only baseline missed the pass mark."
-    )
+    if is_adapter:
+        title = "# Offline Command Model Fine-Tuned Report"
+        finetune_line = (
+            "The fine-tuned adapter meets the pass mark."
+            if passed
+            else "The fine-tuned adapter missed the pass mark; inspect failures for the next round."
+        )
+    else:
+        title = "# Offline Command Model Baseline Report"
+        finetune_line = (
+            "Fine-tuning is not needed; the prompt-only baseline meets the pass mark."
+            if passed
+            else "Fine-tuning looks needed because the prompt-only baseline missed the pass mark."
+        )
 
-    failures = [r for r in records if not r["exact"]][:5]
+    failures = select_failures_spread(records, limit=15)
 
     lines: List[str] = [
-        "# Offline Command Model Baseline Report",
+        title,
         "",
         f"**Result: {verdict}** (pass mark: overall >= 95%, every class >= 90%, refusals 100%).",
         "",
         finetune_line,
         "",
+        *(["Code checks (`checks.py`: `guard` + `tidy`): **on**.", ""] if checks else []),
         "## Summary",
         "",
         "| Metric | Result |",
         "|---|---|",
+        *(["| Code checks (`checks.py`) | on |"] if checks else []),
         f"| Overall exact match | {exact_total} / {total} ({overall_pct}%) |",
         f"| Loose / hand-checked lines (`review.md`) | {loose_exact} / {len(loose_recs)} ({pct_int(loose_exact, len(loose_recs))}%) |",
         f"| Clear / rule-matched lines | {other_exact} / {len(other_recs)} ({pct_int(other_exact, len(other_recs))}%) |",
@@ -486,14 +533,16 @@ def build_report(
     if not failures:
         lines.append("No failures recorded.")
     else:
-        lines.append("| # | Sentence | Expected | Got |")
-        lines.append("|---|---|---|---|")
         for i, fail in enumerate(failures, start=1):
-            exp_str = summarise_reading_short(fail["expected"])
-            got_str = summarise_reading_short(fail["parsed"])
-            lines.append(
-                f"| {i} | {escape_md(fail['text'])} | {escape_md(exp_str)} | {escape_md(got_str)} |"
-            )
+            exp_json = format_json_compact(fail["expected"])
+            if fail["parsed"] is not None:
+                got_json = format_json_compact(fail["parsed"])
+            else:
+                raw_snippet = str(fail.get("raw_output", "")).replace("\n", " ").strip()[:160]
+                got_json = f"invalid JSON ({raw_snippet})"
+            lines.append(f"{i}. **[{fail['cls']}]** {escape_md(fail['text'])}")
+            lines.append(f"   - Expected: `{exp_json}`")
+            lines.append(f"   - Got: `{got_json}`")
 
     lines.append("")
     return "\n".join(lines)
@@ -501,7 +550,13 @@ def build_report(
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Run the offline baseline evaluation on testset.jsonl."
+        description="Run the offline evaluation on testset.jsonl."
+    )
+    parser.add_argument(
+        "--testset",
+        type=Path,
+        default=TESTSET_PATH,
+        help="Path to the evaluation JSONL file (default: tools/assistant-model/testset.jsonl).",
     )
     parser.add_argument(
         "--limit",
@@ -516,6 +571,18 @@ def main() -> int:
         help="Path to the local model directory (default: tools/assistant-model/.venv/model).",
     )
     parser.add_argument(
+        "--adapter",
+        type=Path,
+        default=None,
+        help="Path to a fine-tuned LoRA adapter directory (uses prompt.txt with no examples).",
+    )
+    parser.add_argument(
+        "--report",
+        type=Path,
+        default=None,
+        help="Path to write the markdown report (default: baseline-report.md, finetune-report.md with --adapter, or <testset>-{baseline,finetune}-report.md for another --testset).",
+    )
+    parser.add_argument(
         "--max-tokens",
         type=int,
         default=250,
@@ -526,12 +593,64 @@ def main() -> int:
         action="store_true",
         help="Disable shared prefix KV cache reuse.",
     )
+    parser.add_argument(
+        "--checks",
+        action="store_true",
+        help="Apply checks.guard() before using the model and checks.tidy() after.",
+    )
     args = parser.parse_args()
+
+    testset_path = args.testset.resolve()
+    if not testset_path.exists() or not testset_path.is_file():
+        print(f"Error: testset file not found: {testset_path}", file=sys.stderr)
+        return 1
+    is_custom_testset = testset_path != TESTSET_PATH.resolve()
 
     model_dir = args.model.resolve()
     if not model_dir.exists() or not model_dir.is_dir():
         print(f"Error: local model folder not found: {model_dir}", file=sys.stderr)
         return 1
+
+    adapter_dir: Optional[Path] = None
+    if args.adapter is not None:
+        adapter_dir = args.adapter.resolve()
+        if not adapter_dir.exists() or not adapter_dir.is_dir():
+            print(f"Error: adapter folder not found: {adapter_dir}", file=sys.stderr)
+            return 1
+
+    if args.report is not None:
+        report_path = args.report.resolve()
+        if (
+            not is_custom_testset
+            and adapter_dir is not None
+            and report_path == REPORT_PATH.resolve()
+        ):
+            print(
+                f"Error: refusing to overwrite {REPORT_PATH} during an --adapter run.",
+                file=sys.stderr,
+            )
+            return 1
+        raw_out_path = HERE / ".venv" / f"{report_path.stem}-raw.jsonl"
+    elif is_custom_testset:
+        suffix = "finetune-report.md" if adapter_dir is not None else "baseline-report.md"
+        report_path = (HERE / f"{testset_path.stem}-{suffix}").resolve()
+        if (
+            report_path == REPORT_PATH.resolve()
+            or report_path == FINETUNE_REPORT_PATH.resolve()
+            or (report_path.name.startswith("finetune-report") and report_path.exists())
+        ):
+            print(
+                f"Error: refusing to overwrite {report_path} for custom --testset; pass --report explicitly.",
+                file=sys.stderr,
+            )
+            return 1
+        raw_out_path = HERE / ".venv" / f"{report_path.stem}-raw.jsonl"
+    elif adapter_dir is not None:
+        report_path = FINETUNE_REPORT_PATH
+        raw_out_path = HERE / ".venv" / f"{report_path.stem}-raw.jsonl"
+    else:
+        report_path = REPORT_PATH
+        raw_out_path = RAW_OUT_PATH
 
     # Import local inference packages after setting offline env vars.
     import mlx.core as mx
@@ -545,29 +664,44 @@ def main() -> int:
     )
     from mlx_lm.sample_utils import make_sampler
 
-    train_rows = load_jsonl(TRAIN_SEED_PATH)
-    test_rows = load_jsonl(TESTSET_PATH)
-    review_sentences = load_review_sentences(REVIEW_MD_PATH)
-
-    examples = select_few_shot_examples(train_rows)
+    test_rows = load_jsonl(testset_path)
+    review_sentences = set() if is_custom_testset else load_review_sentences(REVIEW_MD_PATH)
     eval_rows = select_subset(test_rows, args.limit)
 
-    print(
-        f"Loading local model from {model_dir} "
-        f"({len(examples)} few-shot examples, {len(eval_rows)} test sentences)..."
-    )
-    model, tokenizer = load(str(model_dir))
-    sampler = make_sampler(temp=0.0)
-
-    prefix_messages: List[Dict[str, str]] = [{"role": "system", "content": SYSTEM_PROMPT}]
-    for ex in examples:
-        prefix_messages.append({"role": "user", "content": ex["text"]})
-        prefix_messages.append(
-            {
-                "role": "assistant",
-                "content": json.dumps(ex["expected"], separators=(",", ":"), ensure_ascii=False),
-            }
+    if adapter_dir is not None:
+        if not PROMPT_PATH.exists():
+            print(f"Error: shared prompt file not found: {PROMPT_PATH}", file=sys.stderr)
+            return 1
+        system_prompt = PROMPT_PATH.read_text(encoding="utf-8").strip()
+        prefix_messages: List[Dict[str, str]] = [
+            {"role": "system", "content": system_prompt}
+        ]
+        print(
+            f"Loading local model from {model_dir} with adapter {adapter_dir} "
+            f"(0 few-shot examples, {len(eval_rows)} test sentences)..."
         )
+        model, tokenizer = load(str(model_dir), adapter_path=str(adapter_dir))
+    else:
+        train_rows = load_jsonl(TRAIN_SEED_PATH)
+        examples = select_few_shot_examples(train_rows)
+        prefix_messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+        for ex in examples:
+            prefix_messages.append({"role": "user", "content": ex["text"]})
+            prefix_messages.append(
+                {
+                    "role": "assistant",
+                    "content": json.dumps(
+                        ex["expected"], separators=(",", ":"), ensure_ascii=False
+                    ),
+                }
+            )
+        print(
+            f"Loading local model from {model_dir} "
+            f"({len(examples)} few-shot examples, {len(eval_rows)} test sentences)..."
+        )
+        model, tokenizer = load(str(model_dir))
+
+    sampler = make_sampler(temp=0.0)
 
     # Prepare shared prefix KV cache if the chat template tokenises cleanly as a strict prefix.
     prefix_cache = None
@@ -609,55 +743,62 @@ def main() -> int:
         else:
             print("Shared prefix cache skipped (chat template prefix or cache not trimmable).")
 
-    RAW_OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
+    raw_out_path.parent.mkdir(parents=True, exist_ok=True)
     records: List[Dict[str, Any]] = []
     latencies: List[float] = []
 
-    with RAW_OUT_PATH.open("w", encoding="utf-8") as raw_fh:
+    with raw_out_path.open("w", encoding="utf-8") as raw_fh:
         for idx, row in enumerate(eval_rows, start=1):
             text = row["text"]
             expected = row["expected"]
             cls = class_of(expected)
             in_review = text in review_sentences
 
-            full_ids = list(
-                tokenizer.apply_chat_template(
-                    prefix_messages + [{"role": "user", "content": text}],
-                    add_generation_prompt=True,
-                    tokenize=True,
-                )
-            )
-
             t0 = time.perf_counter()
-            if (
-                prefix_cache is not None
-                and len(full_ids) > prefix_len
-                and full_ids[:prefix_len] == prefix_ids
-            ):
-                suffix_ids = full_ids[prefix_len:]
-                raw_out = generate(
-                    model,
-                    tokenizer,
-                    prompt=suffix_ids,
-                    max_tokens=args.max_tokens,
-                    sampler=sampler,
-                    prompt_cache=prefix_cache,
-                )
-                extra = cache_length(prefix_cache) - prefix_len
-                if extra > 0:
-                    trim_prompt_cache(prefix_cache, extra)
+            guarded = guard(text) if args.checks else None
+            if guarded is not None:
+                raw_out = json.dumps(guarded, separators=(",", ":"), ensure_ascii=False)
+                parsed = guarded
+                elapsed = time.perf_counter() - t0
             else:
-                raw_out = generate(
-                    model,
-                    tokenizer,
-                    prompt=full_ids,
-                    max_tokens=args.max_tokens,
-                    sampler=sampler,
+                full_ids = list(
+                    tokenizer.apply_chat_template(
+                        prefix_messages + [{"role": "user", "content": text}],
+                        add_generation_prompt=True,
+                        tokenize=True,
+                    )
                 )
-            elapsed = time.perf_counter() - t0
+                if (
+                    prefix_cache is not None
+                    and len(full_ids) > prefix_len
+                    and full_ids[:prefix_len] == prefix_ids
+                ):
+                    suffix_ids = full_ids[prefix_len:]
+                    raw_out = generate(
+                        model,
+                        tokenizer,
+                        prompt=suffix_ids,
+                        max_tokens=args.max_tokens,
+                        sampler=sampler,
+                        prompt_cache=prefix_cache,
+                    )
+                    extra = cache_length(prefix_cache) - prefix_len
+                    if extra > 0:
+                        trim_prompt_cache(prefix_cache, extra)
+                else:
+                    raw_out = generate(
+                        model,
+                        tokenizer,
+                        prompt=full_ids,
+                        max_tokens=args.max_tokens,
+                        sampler=sampler,
+                    )
+                elapsed = time.perf_counter() - t0
+                parsed = parse_first_json_object(raw_out)
+                if args.checks and parsed is not None:
+                    parsed = tidy(parsed)
             latencies.append(elapsed)
 
-            parsed = parse_first_json_object(raw_out)
             invalid_json = parsed is None
             exact = parsed is not None and readings_equal(parsed, expected)
             refused_at_all = parsed is not None and parsed.get("type") == "refused"
@@ -692,10 +833,16 @@ def main() -> int:
                     f"last {elapsed:.2f}s)"
                 )
 
-    report_md = build_report(records, latencies)
-    REPORT_PATH.write_text(report_md, encoding="utf-8")
-    print(f"Wrote report: {REPORT_PATH}")
-    print(f"Wrote raw outputs: {RAW_OUT_PATH}")
+    report_md = build_report(
+        records,
+        latencies,
+        is_adapter=(adapter_dir is not None),
+        checks=args.checks,
+    )
+    report_path.parent.mkdir(parents=True, exist_ok=True)
+    report_path.write_text(report_md, encoding="utf-8")
+    print(f"Wrote report: {report_path}")
+    print(f"Wrote raw outputs: {raw_out_path}")
     return 0
 
 
