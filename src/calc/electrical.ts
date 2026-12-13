@@ -8,7 +8,7 @@ import { isMotor, runningKva, starterOf } from './motor';
 import { trayGrouping } from './cableTray';
 import { feederRatingBasis, type RatingBasis } from './installation';
 import { SOURCE_KINDS, lvSupplied, supplyFaultKa, supplyIncomerFeeder, supplyXr, type Board, type Feeder, type GridSource, type MvSource, type Project } from '../types';
-import { mvRatedKva, mvSourceGridId, mvSourceIsMachine, mvSourcesOf } from './mvSources';
+import { mvRatedKva, mvSourceFormsIsland, mvSourceGridId, mvSourceIsMachine, mvSourcesOf } from './mvSources';
 import { boardPhasePQ, type PhasePQ } from './loadSchedule';
 import { tapBoostPct } from './transformerVoltage';
 import { fmtFixed } from '../util/format';
@@ -485,12 +485,16 @@ function gridZ(g: GridSource, c: number, mva: number, voltageV: number): Impedan
   return { r, x: r * xr };
 }
 
-/** Active MV sources on a grid source's MV bus (section A, plus section B unless `couplerOpen`). */
+/** Active MV sources on a grid source's MV bus (section A, plus section B unless `couplerOpen`).
+ * When the grid is off and no source on the bus can hold an island (generator, battery, or grid-forming PV/wind),
+ * grid-following sources cannot run so none are active. */
 export function mvBusSources(project: Pick<Project, 'mvSources' | 'gridSources'>, g: GridSource | undefined): MvSource[] {
   if (!g || !positiveNum(g.kv)) return [];
-  return mvSourcesOf(project).filter((s) =>
+  const on = mvSourcesOf(project).filter((s) =>
     !s.off && mvRatedKva(s) > 0 && mvSourceGridId(project, s) === g.id && (!g.couplerOpen || (s.section ?? 'A') === 'A')
   );
+  if (g.off && !on.some(mvSourceFormsIsland)) return [];
+  return on;
 }
 
 /** Impedance of one rotating MV source (plus its step-up transformer when given), referred to `voltageV` (V),

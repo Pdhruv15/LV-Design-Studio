@@ -60,3 +60,63 @@ describe('HvSupplyCard: minimum fault level', () => {
     expect(last.gridSources![0].faultMvaMin).toBeUndefined();
   });
 });
+
+describe('HvSupplyCard: MV sources and grid Off / Coupler open', () => {
+  const tables = () => [...document.querySelectorAll('table')];
+  const mvTable = () => tables()[1];
+  const addMvSelect = () => document.querySelector<HTMLSelectElement>('select[aria-label="Add MV source"]')!;
+  const pickKind = (kind: string) => act(() => {
+    const sel = addMvSelect();
+    const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!;
+    set.call(sel, kind);
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+
+  it('renders the MV sources table, Add adds a row, and Off tick sets grid off with island status', () => {
+    const initial: Project = { ...base, gridSources: [{ id: 'GRID-1', name: 'Source 1', kv: 11, faultMva: 250 }] };
+    act(() => root.render(<Harness initial={initial} />));
+
+    // Grid table has Off and Coupler open columns after Feeder
+    const gridHeaders = [...tables()[0].querySelectorAll('thead th')].map((t) => t.textContent);
+    expect(gridHeaders.slice(11, 14)).toEqual(['Feeder', 'Off', 'Coupler open']);
+
+    // MV sources table renders with expected headers and 0 rows initially
+    const mvHeaders = [...mvTable().querySelectorAll('thead th')].map((t) => t.textContent);
+    expect(mvHeaders).toContain('Name');
+    expect(mvHeaders).toContain('Kind');
+    expect(mvHeaders).toContain('Grid-forming');
+    expect(mvTable().querySelectorAll('tbody tr')).toHaveLength(0);
+
+    // Adding a PV source adds a row with default kVA and shows generation summary
+    pickKind('pv');
+    expect(last.mvSources).toHaveLength(1);
+    expect(last.mvSources![0]).toMatchObject({ id: 'MVS-1', name: 'PV 1', kind: 'pv', kva: 1000 });
+    expect(mvTable().querySelectorAll('tbody tr')).toHaveLength(1);
+    expect(host.textContent).toContain('Generation 1,000 kVA · firm (N−1) 1,000 kVA');
+
+    // Ticking grid Off sets gridSources[0].off and reports island not formed (unticked PV alone)
+    const gridChecks = [...tables()[0].querySelectorAll<HTMLInputElement>('tbody tr input[type="checkbox"]')];
+    expect(gridChecks).toHaveLength(2);
+    act(() => gridChecks[0].click());
+    expect(last.gridSources![0].off).toBe(true);
+    expect(host.textContent).toContain('Island not formed: no genset, battery or grid-forming PV/wind in service.');
+
+    // Ticking Grid-forming on the PV row holds the island
+    const mvChecks = [...mvTable().querySelectorAll<HTMLInputElement>('tbody tr input[type="checkbox"]')];
+    // For PV: N+1 is '—', so checkboxes are [Grid-forming, Off]
+    expect(mvChecks).toHaveLength(2);
+    act(() => mvChecks[0].click());
+    expect(last.mvSources![0].gridForming).toBe(true);
+    expect(host.textContent).toContain('Island held by: PV 1');
+
+    // Ticking Coupler open sets gridSources[0].couplerOpen
+    act(() => gridChecks[1].click());
+    expect(last.gridSources![0].couplerOpen).toBe(true);
+
+    // Removing the MV source removes the row and drops mvSources
+    const removeMvBtn = mvTable().querySelector<HTMLButtonElement>('tbody tr button')!;
+    act(() => removeMvBtn.click());
+    expect(last.mvSources).toBeUndefined();
+    expect(mvTable().querySelectorAll('tbody tr')).toHaveLength(0);
+  });
+});

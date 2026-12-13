@@ -1,26 +1,50 @@
 import { useMemo } from 'react';
-import type { GridSource, Project, Rmu } from '../types';
+import type { GridSource, MvSource, MvSourceKind, Project, Rmu } from '../types';
 import { RMU_CONFIGS } from '../types';
-import { gridFaultMva } from '../calc/electrical';
+import { INVERTER_FAULT_MULTIPLE, MV_INVERTER_FAULT_MULTIPLE, gridFaultMva } from '../calc/electrical';
 import { gridFaultKa, rmuChecks } from '../calc/hvSupply';
+import { mvFirmKva, mvGenerationKva, mvIslandFormed, mvIslandHolders, mvRatedKva, mvSourcesOf } from '../calc/mvSources';
 import { supplyNameSuggestion } from '../model/designReference';
-import { addGridSource, removeGridSource, updateGridSource, updateRmu } from '../model/hvSupply';
+import { addGridSource, addMvSource, removeGridSource, removeMvSource, updateGridSource, updateMvSource, updateRmu } from '../model/hvSupply';
 
 const num = (v: string) => (v.trim() === '' ? undefined : Number(v));
 const shown = (v: number | undefined, d = 1) => (v === undefined ? '—' : v.toLocaleString('en-US', { maximumFractionDigits: d }));
+const MV_KINDS: { value: MvSourceKind; label: string }[] = [
+  { value: 'generator', label: 'Genset' },
+  { value: 'pv', label: 'PV' },
+  { value: 'wind', label: 'Wind' },
+  { value: 'battery', label: 'BESS' },
+  { value: 'other', label: 'Other' },
+];
 
 /** Panels → Transformers: the authority MV supply (its fault level sets the LV fault levels) and each RMU's details. */
 export default function HvSupplyCard({ project, onChange }: { project: Project; onChange: (p: Project) => void }) {
   const grids = project.gridSources ?? [];
+  const mvSources = mvSourcesOf(project);
   // Operator suggestions: the design reference's authority, and the operators already typed on this project.
   const operators = [...new Set([supplyNameSuggestion(project), ...grids.map((x) => x.operator)].filter((o): o is string => !!o))];
   const checks = useMemo(() => rmuChecks(project), [project]);
   const g = (s: GridSource, patch: Partial<GridSource>) => onChange(updateGridSource(project, s.id, patch));
+  const m = (s: MvSource, patch: Partial<MvSource>) => onChange(updateMvSource(project, s.id, patch));
   const r = (name: string, patch: Partial<Rmu>) => onChange(updateRmu(project, name, patch));
   const rec = (name: string) => project.rmus?.find((x) => x.name === name);
+  const setKind = (s: MvSource, kind: MvSourceKind) => m(s, {
+    kind,
+    ...(kind === 'generator' ? { xdPct: s.xdPct ?? 15, faultMultiple: undefined, gridForming: undefined } : { nPlusOne: undefined }),
+    ...(kind === 'pv' || kind === 'battery' ? { xdPct: undefined } : {}),
+    ...(kind !== 'pv' && kind !== 'wind' ? { gridForming: undefined } : {}),
+  });
+  const setStepUp = (s: MvSource, field: 'kva' | 'zPct' | 'lvKv', v: number | undefined) => {
+    if (v === undefined) {
+      if (field === 'kva' || !s.stepUp) m(s, { stepUp: undefined });
+      return;
+    }
+    const base = s.stepUp ?? { kva: mvRatedKva(s) || s.kva, zPct: 6, lvKv: +(project.voltageV / 1000).toFixed(3) };
+    m(s, { stepUp: { ...base, [field]: v } });
+  };
   // Typed values commit on blur, like the substation names.
-  const numIn = (value: number | undefined, key: string, set: (v: number | undefined) => void, width = 60) => (
-    <input className="bi-num" style={{ width }} inputMode="decimal" defaultValue={value ?? ''} key={`${key}-${value ?? ''}`} placeholder="—"
+  const numIn = (value: number | undefined, key: string, set: (v: number | undefined) => void, width = 60, placeholder = '—') => (
+    <input className="bi-num" style={{ width }} inputMode="decimal" defaultValue={value ?? ''} key={`${key}-${value ?? ''}`} placeholder={placeholder}
       onBlur={(e) => { const v = num(e.target.value); if (v !== value && (v === undefined || (Number.isFinite(v) && v > 0))) set(v); }} />
   );
   const textIn = (value: string | undefined, key: string, set: (v: string | undefined) => void, width = 90, list?: string) => (
@@ -28,13 +52,24 @@ export default function HvSupplyCard({ project, onChange }: { project: Project; 
       onBlur={(e) => { const v = e.target.value.trim() || undefined; if (v !== value) set(v); }} />
   );
 
+  const genKva = mvGenerationKva(project);
+  const firmKva = mvSources.filter((s) => !s.off).reduce((sum, s) => sum + mvFirmKva(s), 0);
+  const offGrids = grids.filter((x) => x.off);
+  const islandNote = offGrids.map((og) => {
+    const formed = mvIslandFormed(project, og.id);
+    const msg = formed
+      ? `Island held by: ${mvIslandHolders(project, og.id).map((s) => s.name || s.id).join(', ')}`
+      : 'Island not formed: no genset, battery or grid-forming PV/wind in service.';
+    return offGrids.length > 1 ? `${og.name}: ${msg}` : msg;
+  }).join(' · ');
+
   return (
     <section className="card">
       <h4>MV supply and RMUs</h4>
       <p className="m">The grid fault level from the authority sets the network impedance in front of each transformer. Without one the MV network is taken as infinite.</p>
       <div className="pp-table">
         <table className="bi-table compact">
-          <thead><tr><th>Grid source</th><th>Operator</th><th>kV</th><th>Fault MVA</th><th>or kA</th><th>Min MVA</th><th>or kA</th><th>Duration s</th><th>X/R</th><th>Ik″ kA</th><th>Primary substation</th><th>Feeder</th><th></th></tr></thead>
+          <thead><tr><th>Grid source</th><th>Operator</th><th>kV</th><th>Fault MVA</th><th>or kA</th><th>Min MVA</th><th>or kA</th><th>Duration s</th><th>X/R</th><th>Ik″ kA</th><th>Primary substation</th><th>Feeder</th><th title="Grid out of service: the island case">Off</th><th title="MV switchboard coupler open: section B separates">Coupler open</th><th></th></tr></thead>
           <tbody>{grids.map((s) => (
             <tr key={s.id}>
               <td>{textIn(s.name, `${s.id}-name`, (v) => g(s, { name: v ?? s.id }), 80)}</td>
@@ -49,6 +84,8 @@ export default function HvSupplyCard({ project, onChange }: { project: Project; 
               <td title={gridFaultMva(s) ? `${shown(gridFaultMva(s))} MVA at ${shown(s.kv)} kV` : 'Enter the fault level (MVA or kA) from the authority'}>{shown(gridFaultKa(s))}</td>
               <td>{textIn(s.primarySubstation, `${s.id}-pss`, (v) => g(s, { primarySubstation: v }))}</td>
               <td>{textIn(s.feederRef, `${s.id}-fdr`, (v) => g(s, { feederRef: v }), 70)}</td>
+              <td title="Grid out of service: the island case"><input type="checkbox" checked={!!s.off} onChange={(e) => g(s, { off: e.target.checked || undefined })} /></td>
+              <td title="MV switchboard coupler open: section B separates"><input type="checkbox" checked={!!s.couplerOpen} onChange={(e) => g(s, { couplerOpen: e.target.checked || undefined })} /></td>
               <td><button className="chip" onClick={() => onChange(removeGridSource(project, s.id))} title={`Remove ${s.name}`}>Remove</button></td>
             </tr>
           ))}</tbody>
@@ -56,6 +93,42 @@ export default function HvSupplyCard({ project, onChange }: { project: Project; 
       </div>
       <datalist id="grid-operators">{operators.map((o) => <option key={o} value={o} />)}</datalist>
       <button className="chip" onClick={() => onChange(addGridSource(project))}>Add grid source</button>
+
+      <h5>MV sources</h5>
+      <div className="pp-table">
+        <table className="bi-table compact">
+          <thead><tr><th>Name</th><th>Kind</th>{grids.length > 1 && <th>Grid source</th>}<th>Section</th><th>kVA per set</th><th>Sets</th><th title="One set is standby: excluded from N−1 firm capacity, all sets run for max fault">N+1</th><th>X″d % / × In</th><th title="PV or wind with grid-forming inverters: can hold the island alone, like a battery">Grid-forming</th><th title="Step-up transformer kVA (blank = connected directly at MV)">Step-up kVA</th><th title="Step-up transformer impedance Z %">Z %</th><th title="Step-up transformer LV voltage (kV)">LV kV</th><th title="Out of service: excluded from capacity and fault calculations">Off</th><th></th></tr></thead>
+          <tbody>{mvSources.map((s) => (
+            <tr key={s.id}>
+              <td>{textIn(s.name, `${s.id}-name`, (v) => m(s, { name: v ?? s.id }), 110)}</td>
+              <td><select value={s.kind} onChange={(e) => setKind(s, e.target.value as MvSourceKind)}>{MV_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}</select></td>
+              {grids.length > 1 && <td><select value={s.gridSourceId ?? ''} onChange={(e) => m(s, { gridSourceId: e.target.value || undefined })}><option value="">{grids[0].name}</option>{grids.slice(1).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></td>}
+              <td><select value={s.section ?? 'A'} onChange={(e) => m(s, { section: e.target.value === 'B' ? 'B' : undefined })}><option value="A">A</option><option value="B">B</option></select></td>
+              <td>{numIn(s.kva, `${s.id}-kva`, (v) => v && m(s, { kva: v }), 60)}</td>
+              <td>{numIn(s.units, `${s.id}-units`, (v) => m(s, { units: v ? Math.max(1, Math.round(v)) : undefined }), 42, '1')}</td>
+              <td>{s.kind === 'generator' ? <input type="checkbox" checked={!!s.nPlusOne} onChange={(e) => m(s, { nPlusOne: e.target.checked || undefined })} /> : '—'}</td>
+              <td>
+                {s.kind === 'generator'
+                  ? <>{numIn(s.xdPct, `${s.id}-xd`, (v) => m(s, { xdPct: v }), 50, '15')} <span className="m">%</span></>
+                  : s.kind === 'pv' || s.kind === 'battery'
+                    ? <>{numIn(s.faultMultiple, `${s.id}-fm`, (v) => m(s, { faultMultiple: v }), 50, String(MV_INVERTER_FAULT_MULTIPLE[s.kind]))} <span className="m">× In</span></>
+                    : <>{numIn(s.xdPct ? undefined : s.faultMultiple, `${s.id}-fm`, (v) => m(s, { faultMultiple: v, ...(v ? { xdPct: undefined } : {}) }), 45, String(s.kind === 'wind' ? MV_INVERTER_FAULT_MULTIPLE.wind : INVERTER_FAULT_MULTIPLE))} <span className="m">× In / </span>{numIn(s.faultMultiple ? undefined : s.xdPct, `${s.id}-xd`, (v) => m(s, { xdPct: v, ...(v ? { faultMultiple: undefined } : {}) }), 45)} <span className="m">%</span></>}
+              </td>
+              <td>{s.kind === 'pv' || s.kind === 'wind' ? <input type="checkbox" checked={!!s.gridForming} onChange={(e) => m(s, { gridForming: e.target.checked || undefined })} /> : '—'}</td>
+              <td>{numIn(s.stepUp?.kva, `${s.id}-sukva`, (v) => setStepUp(s, 'kva', v), 55)}</td>
+              <td>{numIn(s.stepUp?.zPct, `${s.id}-suz`, (v) => setStepUp(s, 'zPct', v), 45)}</td>
+              <td>{numIn(s.stepUp?.lvKv, `${s.id}-sulv`, (v) => setStepUp(s, 'lvKv', v), 45)}</td>
+              <td><input type="checkbox" checked={!!s.off} onChange={(e) => m(s, { off: e.target.checked || undefined })} /></td>
+              <td><button className="chip" onClick={() => onChange(removeMvSource(project, s.id))} title={`Remove ${s.name}`}>Remove</button></td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </div>
+      <select className="chip" aria-label="Add MV source" value="" onChange={(e) => { const k = e.target.value as MvSourceKind; if (k) onChange(addMvSource(project, k)); }}>
+        <option value="">Add MV source…</option>
+        {MV_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
+      </select>
+      <p className="m">Generation {shown(genKva)} kVA · firm (N−1) {shown(firmKva)} kVA{islandNote ? ` · ${islandNote}` : ''}</p>
 
       {checks.length > 0 && <>
         <div className="pp-table">
