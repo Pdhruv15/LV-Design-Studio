@@ -170,7 +170,7 @@ describe('MV switchboard SLD render and print', () => {
   vi.stubGlobal('SVGTextElement', class {});
 
   it('renders every MV source name, ratings, step-up, plain S for other, bus labels, and OFF marks', () => {
-    const p = makeProject([syncGen, otherSrc, pvSrc, { ...bessSrc, off: true }, windSrc], { off: true, couplerOpen: true });
+    const p = makeProject([syncGen, otherSrc, { ...pvSrc, gridForming: true }, { ...bessSrc, off: true }, windSrc], { off: true, couplerOpen: true });
     const h = renderSld(p);
     const text = [...h.querySelectorAll('text')].map((t) => t.textContent ?? '');
 
