@@ -1,6 +1,7 @@
 import type { Board, Feeder, Project } from '../types';
 import type { PhaseKw } from './loadSchedule';
-import { feedersOn } from './network';
+import { boardOf, feedersOn } from './network';
+import { recordedPQ } from '../model/existing';
 import { boardTotals } from './summary';
 
 /** Connected load and maximum demand of a panel (TCL, DF, MDL = TCL × DF) —
@@ -18,12 +19,21 @@ export function feederConnected(f: Feeder): PhaseKw {
   return { R: f.loadKw / 3, Y: f.loadKw / 3, B: f.loadKw / 3 };
 }
 
-/** Connected load per phase of everything fed from a board, kW. */
-export function connectedPhaseKw(project: Project, boardId: string, seen = new Set<string>()): PhaseKw {
+/** Connected load per phase of everything fed from a board, kW. A recorded
+ * existing maximum demand counts as connected load, balanced over the phases,
+ * as in boardTotals; when it covers the existing load, the existing circuits
+ * drawn at and below it are not counted again. `covered`: a recorded maximum
+ * demand above this board already includes its existing load. */
+export function connectedPhaseKw(project: Project, boardId: string, seen = new Set<string>(), covered = false): PhaseKw {
   if (seen.has(boardId)) return ZERO;
   seen.add(boardId);
+  const board = boardOf(project, boardId);
+  const rec = !covered && board ? recordedPQ(project, board) : undefined;
+  const cov = covered || !!rec?.covers;
+  const recorded: PhaseKw = rec ? { R: rec.p / 3, Y: rec.p / 3, B: rec.p / 3 } : ZERO;
   return feedersOn(project, boardId)
-    .reduce((acc, f) => add(acc, f.feedsBoardId ? connectedPhaseKw(project, f.feedsBoardId, seen) : feederConnected(f)), ZERO);
+    .filter((f) => !(cov && f.existing && !f.feedsBoardId))
+    .reduce((acc, f) => add(acc, f.feedsBoardId ? connectedPhaseKw(project, f.feedsBoardId, seen, cov) : feederConnected(f)), recorded);
 }
 
 /** The panel's own diversity factor: typed on the panel, else its own loads'
