@@ -427,8 +427,10 @@ def build_report(
     latencies: List[float],
     is_adapter: bool = False,
     checks: bool = False,
+    rules_first: bool = False,
 ) -> str:
     total = len(records)
+    model_answered = sum(1 for r in records if r.get("used_model", True))
     exact_total = sum(1 for r in records if r["exact"])
     invalid_json = sum(1 for r in records if r["invalid_json"])
     wrong_valid = sum(1 for r in records if r["wrong_but_valid"])
@@ -489,11 +491,24 @@ def build_report(
         "",
         finetune_line,
         "",
+        *(
+            [
+                f"Rules first (`readCommand` cache): **on** (model answered {model_answered} / {total} sentences).",
+                "",
+            ]
+            if rules_first
+            else []
+        ),
         *(["Code checks (`checks.py`: `guard` + `tidy`): **on**.", ""] if checks else []),
         "## Summary",
         "",
         "| Metric | Result |",
         "|---|---|",
+        *(
+            [f"| Rules first | on (model answered {model_answered} / {total}) |"]
+            if rules_first
+            else []
+        ),
         *(["| Code checks (`checks.py`) | on |"] if checks else []),
         f"| Overall exact match | {exact_total} / {total} ({overall_pct}%) |",
         f"| Loose / hand-checked lines (`review.md`) | {loose_exact} / {len(loose_recs)} ({pct_int(loose_exact, len(loose_recs))}%) |",
@@ -598,6 +613,11 @@ def main() -> int:
         action="store_true",
         help="Apply checks.guard() before using the model and checks.tidy() after.",
     )
+    parser.add_argument(
+        "--rules-first",
+        action="store_true",
+        help="Use cached rule-reader output (.venv/rules-<testset>.jsonl) unless its type is 'unclear', asking the model only for unclear lines.",
+    )
     args = parser.parse_args()
 
     testset_path = args.testset.resolve()
@@ -605,6 +625,19 @@ def main() -> int:
         print(f"Error: testset file not found: {testset_path}", file=sys.stderr)
         return 1
     is_custom_testset = testset_path != TESTSET_PATH.resolve()
+
+    rules_by_text: Dict[str, Dict[str, Any]] = {}
+    if args.rules_first:
+        rules_cache_path = HERE / ".venv" / f"rules-{testset_path.stem}.jsonl"
+        if not rules_cache_path.exists() or not rules_cache_path.is_file():
+            print(
+                f"Error: rules cache not found: {rules_cache_path} "
+                "(generate with: WRITE=1 npx vitest run tools/assistant-model/rules-readings.test.ts)",
+                file=sys.stderr,
+            )
+            return 1
+        for cached_row in load_jsonl(rules_cache_path):
+            rules_by_text[cached_row["text"]] = cached_row["reading"]
 
     model_dir = args.model.resolve()
     if not model_dir.exists() or not model_dir.is_dir():
@@ -755,48 +788,56 @@ def main() -> int:
             in_review = text in review_sentences
 
             t0 = time.perf_counter()
-            guarded = guard(text) if args.checks else None
-            if guarded is not None:
-                raw_out = json.dumps(guarded, separators=(",", ":"), ensure_ascii=False)
-                parsed = guarded
+            cached_rule = rules_by_text.get(text) if args.rules_first else None
+            used_model = False
+            if cached_rule is not None and cached_rule.get("type") != "unclear":
+                raw_out = json.dumps(cached_rule, separators=(",", ":"), ensure_ascii=False)
+                parsed = cached_rule
                 elapsed = time.perf_counter() - t0
             else:
-                full_ids = list(
-                    tokenizer.apply_chat_template(
-                        prefix_messages + [{"role": "user", "content": text}],
-                        add_generation_prompt=True,
-                        tokenize=True,
-                    )
-                )
-                if (
-                    prefix_cache is not None
-                    and len(full_ids) > prefix_len
-                    and full_ids[:prefix_len] == prefix_ids
-                ):
-                    suffix_ids = full_ids[prefix_len:]
-                    raw_out = generate(
-                        model,
-                        tokenizer,
-                        prompt=suffix_ids,
-                        max_tokens=args.max_tokens,
-                        sampler=sampler,
-                        prompt_cache=prefix_cache,
-                    )
-                    extra = cache_length(prefix_cache) - prefix_len
-                    if extra > 0:
-                        trim_prompt_cache(prefix_cache, extra)
+                guarded = guard(text) if args.checks else None
+                if guarded is not None:
+                    raw_out = json.dumps(guarded, separators=(",", ":"), ensure_ascii=False)
+                    parsed = guarded
+                    elapsed = time.perf_counter() - t0
                 else:
-                    raw_out = generate(
-                        model,
-                        tokenizer,
-                        prompt=full_ids,
-                        max_tokens=args.max_tokens,
-                        sampler=sampler,
+                    used_model = True
+                    full_ids = list(
+                        tokenizer.apply_chat_template(
+                            prefix_messages + [{"role": "user", "content": text}],
+                            add_generation_prompt=True,
+                            tokenize=True,
+                        )
                     )
-                elapsed = time.perf_counter() - t0
-                parsed = parse_first_json_object(raw_out)
-                if args.checks and parsed is not None:
-                    parsed = tidy(parsed)
+                    if (
+                        prefix_cache is not None
+                        and len(full_ids) > prefix_len
+                        and full_ids[:prefix_len] == prefix_ids
+                    ):
+                        suffix_ids = full_ids[prefix_len:]
+                        raw_out = generate(
+                            model,
+                            tokenizer,
+                            prompt=suffix_ids,
+                            max_tokens=args.max_tokens,
+                            sampler=sampler,
+                            prompt_cache=prefix_cache,
+                        )
+                        extra = cache_length(prefix_cache) - prefix_len
+                        if extra > 0:
+                            trim_prompt_cache(prefix_cache, extra)
+                    else:
+                        raw_out = generate(
+                            model,
+                            tokenizer,
+                            prompt=full_ids,
+                            max_tokens=args.max_tokens,
+                            sampler=sampler,
+                        )
+                    elapsed = time.perf_counter() - t0
+                    parsed = parse_first_json_object(raw_out)
+                    if args.checks and parsed is not None:
+                        parsed = tidy(parsed, text)
             latencies.append(elapsed)
 
             invalid_json = parsed is None
@@ -820,6 +861,7 @@ def main() -> int:
                 "refused_at_all": refused_at_all,
                 "invalid_json": invalid_json,
                 "wrong_but_valid": wrong_but_valid,
+                "used_model": used_model,
                 "seconds": round(elapsed, 4),
             }
             records.append(rec)
@@ -838,6 +880,7 @@ def main() -> int:
         latencies,
         is_adapter=(adapter_dir is not None),
         checks=args.checks,
+        rules_first=args.rules_first,
     )
     report_path.parent.mkdir(parents=True, exist_ok=True)
     report_path.write_text(report_md, encoding="utf-8")
