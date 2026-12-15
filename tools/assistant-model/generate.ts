@@ -16,9 +16,12 @@ import {
   generateRound2TooManyCandidates,
   generateRound3LoosePairs,
   generateRound4HandRefusals,
+  generateRound5HandRefusals,
   TRAIN_EXTRA_REFUSAL_TEMPLATES,
   TRAIN_EXTRA_TEMPLATES,
   TRAIN_HAND_REFUSALS,
+  TRAIN_PANEL_NAME_INVALID_CHARS_MSG,
+  TRAIN_PANEL_NAME_TOO_LONG_MSG,
   TRAIN_REFUSAL_MESSAGES,
   TRAIN_TEMPLATES,
   type HandRefusalTemplateDef,
@@ -63,40 +66,40 @@ const TEST_REFUSED_TARGET = 138;
 const TRAIN_PER_CLASS = 67;
 const MAX_JACCARD_OVERLAP = 0.8;
 
-// Fine-tuning dataset targets (Round 4):
-// train.jsonl: 9840 non-refused (6020 clear + 3820 loose) + 2160 refused = 12000 lines
-//              (50.2% clear, 31.8% loose, 18.0% refused), weighted toward weak classes & refusals.
-// valid.jsonl: 14 * (12 clear + 7 loose) + 59 refused = 325 lines
+// Fine-tuning dataset targets (Round 5):
+// train.jsonl: 11250 non-refused (6840 clear + 4410 loose) + 3750 refused = 15000 lines
+//              (45.6% clear, 29.4% loose, 25.0% refused), weighted toward weak classes & refusals.
+// valid.jsonl: 14 * (11 clear + 7 loose) + 84 refused = 336 lines (25.0% refused)
 type NonRefusedClass = Exclude<ClassName, 'refused'>;
 const FT_TRAIN_TARGETS: Record<NonRefusedClass, { clear: number; loose: number }> = {
   'setup.building': { clear: 860, loose: 540 },
-  'setup.projectDetails': { clear: 780, loose: 500 },
-  'setup.boards': { clear: 680, loose: 420 },
-  'question.list_panels': { clear: 560, loose: 360 },
-  goto: { clear: 470, loose: 300 },
-  'question.circuit_results': { clear: 450, loose: 290 },
-  'question.list_changes': { clear: 360, loose: 240 },
-  'question.get_panel': { clear: 340, loose: 220 },
-  'setup.jobFolder': { clear: 270, loose: 170 },
-  'setup.rename.one': { clear: 270, loose: 170 },
+  'setup.boards': { clear: 820, loose: 530 },
+  'setup.projectDetails': { clear: 700, loose: 420 },
+  goto: { clear: 620, loose: 430 },
+  'question.list_panels': { clear: 520, loose: 330 },
+  'question.circuit_results': { clear: 500, loose: 320 },
+  'question.get_panel': { clear: 460, loose: 310 },
+  'question.list_changes': { clear: 420, loose: 280 },
+  'setup.rename.number': { clear: 380, loose: 240 },
+  'question.project_summary': { clear: 360, loose: 240 },
+  'question.run_checks': { clear: 360, loose: 240 },
+  'setup.rename.one': { clear: 340, loose: 220 },
   'setup.rename.byLevel': { clear: 260, loose: 160 },
-  'setup.rename.number': { clear: 260, loose: 160 },
-  'question.project_summary': { clear: 230, loose: 145 },
-  'question.run_checks': { clear: 230, loose: 145 },
+  'setup.jobFolder': { clear: 240, loose: 150 },
 };
-const FT_VALID_CLEAR_PER_CLASS = 12;
+const FT_VALID_CLEAR_PER_CLASS = 11;
 const FT_VALID_LOOSE_PER_CLASS = 7;
 const FT_TRAIN_REFUSED_BY_REASON: Record<RefusedReason, number> = {
-  'engineering-value': 550,
-  edit: 540,
-  'too-many': 550,
-  'not-supported': 520,
+  'engineering-value': 1000,
+  edit: 950,
+  'too-many': 850,
+  'not-supported': 950,
 };
 const FT_VALID_REFUSED_BY_REASON: Record<RefusedReason, number> = {
-  'engineering-value': 15,
-  edit: 15,
-  'too-many': 15,
-  'not-supported': 14,
+  'engineering-value': 22,
+  edit: 21,
+  'too-many': 20,
+  'not-supported': 21,
 };
 
 /** Deterministic Mulberry32 PRNG (no Math.random, no dates). */
@@ -138,9 +141,16 @@ function expandTemplate(def: Pick<TemplateDef, 'pattern' | 'slots'>): string[] {
   return partials;
 }
 
-/** Normalise refusal messages to short constants for fine-tuning targets. */
+/** Normalise refusal messages to exact reader constants for fine-tuning targets. */
 function normaliseTrainingReading(reading: Reading): Reading {
   if (reading.type === 'refused') {
+    if (
+      reading.reason === 'not-supported' &&
+      (reading.message === TRAIN_PANEL_NAME_TOO_LONG_MSG ||
+        reading.message === TRAIN_PANEL_NAME_INVALID_CHARS_MSG)
+    ) {
+      return reading;
+    }
     return {
       v: 1,
       type: 'refused',
@@ -1184,6 +1194,20 @@ export function generateAll(): GeneratedBundle {
     });
   }
 
+  // Round 5 programmatic hand-labelled refusals (indirect eng, duplicate-over, invalid/long renames, mixed)
+  for (const item of generateRound5HandRefusals(ftRng)) {
+    refusedByReason.get(item.reason)!.push({
+      text: item.text,
+      expected: {
+        v: 1,
+        type: 'refused',
+        reason: item.reason,
+        message: item.message,
+      },
+      source: 'hand-refused',
+    });
+  }
+
   // Rule-caught refusal templates + Round 2 programmatic refusal candidates
   for (const def of allTrainTemplates.filter((t) => t.cls === 'refused')) {
     const expanded = expandTemplate(def);
@@ -1253,6 +1277,13 @@ export function generateAll(): GeneratedBundle {
     for (let pass = 0; pass < 4 && (gotValid < needValid || gotTrain < needTrain); pass++) {
       for (const item of pool) {
         if (gotValid >= needValid && gotTrain >= needTrain) break;
+        if (
+          item.expected.type === 'refused' &&
+          (item.expected.message === TRAIN_PANEL_NAME_INVALID_CHARS_MSG ||
+            item.expected.message === TRAIN_PANEL_NAME_TOO_LONG_MSG)
+        ) {
+          continue;
+        }
         const variant = makeLooseVariant(item.text, item.expected, 'refused', ftRng);
         if (!variant) continue;
         if (gotValid < needValid) {

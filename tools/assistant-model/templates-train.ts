@@ -657,13 +657,18 @@ export const TRAIN_HAND_REFUSALS: readonly HandRefusalItem[] = [
   },
 ];
 
-/** Short constant messages per refusal reason used in train.jsonl / valid.jsonl targets. */
+/** Exact reader refusal messages per refusal reason used in train.jsonl / valid.jsonl targets. */
 export const TRAIN_REFUSAL_MESSAGES = {
-  'engineering-value': 'Engineering values are not set here.',
-  edit: 'Delete and move are not supported here.',
-  'too-many': 'Limit is 50 boards per command.',
+  'engineering-value':
+    "I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit.",
+  edit: "I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu.",
+  'too-many': 'Too many boards (limit is 50). Split this into smaller steps.',
   'not-supported': 'That action is not supported.',
 } as const;
+
+export const TRAIN_PANEL_NAME_TOO_LONG_MSG = 'Panel names can be at most 40 characters.';
+export const TRAIN_PANEL_NAME_INVALID_CHARS_MSG =
+  'Panel names can only use letters, digits, spaces, -, _ and .';
 
 export interface HandRefusalTemplateDef {
   reason: HandRefusalItem['reason'];
@@ -2424,15 +2429,37 @@ const R2_BOARD_TERMS_BY_TYPE: Record<string, readonly string[]> = {
   EMCC: ['EMCC', 'EMCCs', 'emergency MCC', 'emergency MCCs', 'emergency motor control centre', 'emergency motor control centres', 'emergency motor control center'],
 };
 
-const R2_COUNT_WORDS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
+const R2_COUNT_WORDS: Readonly<Record<number, string>> = {
+  1: 'one',
+  2: 'two',
+  3: 'three',
+  4: 'four',
+  5: 'five',
+  6: 'six',
+  7: 'seven',
+  8: 'eight',
+  9: 'nine',
+  10: 'ten',
+  12: 'twelve',
+  15: 'fifteen',
+  20: 'twenty',
+  24: 'twenty-four',
+  25: 'twenty five',
+  30: 'thirty',
+  35: 'thirty-five',
+  40: 'forty',
+  45: 'forty-five',
+  50: 'fifty',
+};
 
 function formatBoardCount(n: number, btype: string, rng: () => number): string {
   const terms = R2_BOARD_TERMS_BY_TYPE[btype];
   let cnt: string;
-  if (n === 1 && rng() < 0.25) {
+  const word = R2_COUNT_WORDS[n];
+  if (n === 1 && rng() < 0.3) {
     cnt = rng() < 0.5 ? '1' : 'one';
-  } else if (n <= 10 && rng() < 0.25) {
-    cnt = R2_COUNT_WORDS[n - 1];
+  } else if (word && rng() < 0.32) {
+    cnt = word;
   } else {
     cnt = `${n}`;
   }
@@ -2787,12 +2814,12 @@ function generateBoardsCandidates(rng: () => number, count: number): string[] {
 }
 
 function generateGotoCandidates(rng: () => number, count: number): string[] {
-  const verbs = ['open', 'show', 'go to', 'goto', 'take me to', 'jump to'];
+  const verbs = ['open', 'show', 'show me', 'go to', 'goto', 'take me to', 'jump to'];
   const out: string[] = [];
 
   for (let i = 0; i < count; i++) {
     const verb = pick(verbs, rng);
-    const mode = Math.floor(rng() * 7);
+    const mode = Math.floor(rng() * 8);
 
     if (mode === 0 || mode === 1) {
       // Bare tag with goto verb (key contrast vs get_panel!)
@@ -2819,8 +2846,19 @@ function generateGotoCandidates(rng: () => number, count: number): string[] {
     } else if (mode === 5) {
       // Verb + view alone
       const view = pick(R2_VIEW_TERMS, rng);
-      const optThe = rng() < 0.35 ? 'the ' : '';
+      const optThe = view === 'bill of quantities' ? 'the ' : rng() < 0.35 ? 'the ' : '';
       out.push(`${verb} ${optThe}${view}`);
+    } else if (mode === 6) {
+      // Legitimate cable/circuit results navigation look-alikes (must NOT be refused)
+      const phrase = pick(
+        [
+          'cable results', 'feeder results', 'voltage drop results', 'loading results',
+          'cable schedule', 'circuit schedule', 'panel results', 'board results',
+        ],
+        rng,
+      );
+      const optTag = rng() < 0.5 ? ` for ${makePanelTag(rng)}` : '';
+      out.push(`${verb} ${phrase}${optTag}`);
     } else {
       // Verb + topic (+ optional view)
       const topic = pick(R2_GOTO_TOPICS, rng);
@@ -3309,37 +3347,37 @@ function generateRunChecksCandidates(rng: () => number, count: number): string[]
   return out;
 }
 
-/** Programmatic Round 2/3 candidates for non-refused classes (deterministic via rng). */
+/** Programmatic Round 2/3/5 candidates for non-refused classes (deterministic via rng). */
 export function generateRound2ClassCandidates(cls: string, rng: () => number): string[] {
   switch (cls) {
     case 'setup.projectDetails':
-      return generateProjectDetailsCandidates(rng, 6800);
+      return generateProjectDetailsCandidates(rng, 7000);
     case 'setup.building':
-      return generateBuildingCandidates(rng, 7800);
+      return generateBuildingCandidates(rng, 8500);
     case 'setup.boards':
-      return generateBoardsCandidates(rng, 5500);
+      return generateBoardsCandidates(rng, 7500);
     case 'setup.jobFolder':
       return generateJobFolderCandidates(rng, 2000);
     case 'setup.rename.byLevel':
-      return generateRenameByLevelCandidates(rng, 1800);
+      return generateRenameByLevelCandidates(rng, 2000);
     case 'setup.rename.number':
-      return generateRenameNumberCandidates(rng, 1800);
+      return generateRenameNumberCandidates(rng, 3200);
     case 'setup.rename.one':
-      return generateRenameOneCandidates(rng, 2000);
+      return generateRenameOneCandidates(rng, 3000);
     case 'goto':
-      return generateGotoCandidates(rng, 4000);
+      return generateGotoCandidates(rng, 6000);
     case 'question.get_panel':
-      return generateGetPanelCandidates(rng, 2800);
+      return generateGetPanelCandidates(rng, 4500);
     case 'question.list_panels':
-      return generateListPanelsCandidates(rng, 5200);
+      return generateListPanelsCandidates(rng, 5500);
     case 'question.circuit_results':
-      return generateCircuitResultsCandidates(rng, 3500);
+      return generateCircuitResultsCandidates(rng, 4500);
     case 'question.list_changes':
-      return generateListChangesCandidates(rng, 3000);
+      return generateListChangesCandidates(rng, 4200);
     case 'question.project_summary':
-      return generateProjectSummaryCandidates(rng, 1600);
+      return generateProjectSummaryCandidates(rng, 3000);
     case 'question.run_checks':
-      return generateRunChecksCandidates(rng, 1600);
+      return generateRunChecksCandidates(rng, 3000);
     default:
       return [];
   }
@@ -3815,19 +3853,271 @@ function generateListPanelsLoosePairs(rng: () => number, count: number): LoosePa
   return out;
 }
 
-/** Programmatic Round 3/4 paired loose candidates (cleanText parsed by readCommand, text is messy). */
+function generateBoardsLoosePairs(rng: () => number, count: number): LoosePair[] {
+  const out: LoosePair[] = [];
+  const leads = ['', 'add ', 'pls add ', 'create ', 'setup ', 'need ', 'put '];
+  const types = ['DB', 'SMDB', 'EDB', 'ESMDB', 'MCC', 'EMCC'] as const;
+  const wordCounts: ReadonlyArray<readonly [number, string]> = [
+    [2, 'two'], [3, 'three'], [4, 'four'], [5, 'five'], [6, 'six'],
+    [8, 'eight'], [10, 'ten'], [12, 'twelve'], [15, 'fifteen'], [20, 'twenty'],
+    [25, 'twenty-five'], [30, 'thirty'], [40, 'forty'], [45, 'forty-five'], [50, 'fifty'],
+  ];
+
+  for (let i = 0; i < count; i++) {
+    const lead = pick(leads, rng);
+    const mode = Math.floor(rng() * 6);
+    if (mode === 0) {
+      const [n, w] = pick(wordCounts, rng);
+      const bt = pick(types, rng);
+      const cleanText = `add ${n} ${bt}s`;
+      const text = `${lead}${rng() < 0.6 ? w : n} ${rng() < 0.4 ? 'nos ' : ''}${bt.toLowerCase()}s`.trim();
+      out.push({ cleanText, text });
+    } else if (mode === 1) {
+      const n = 1 + Math.floor(rng() * 6);
+      const bt = pick(['DB', 'EDB', 'MCC'], rng);
+      const parent = makePanelTag(rng, ['SMDB', 'MDB', 'ESMDB']);
+      const cleanText = `add ${n} ${bt}s under ${parent}`;
+      const text = `${lead}${n} ${rng() < 0.5 ? 'nos ' : ''}${bt.toLowerCase()}s ${pick(['under', 'undr', 'fed by', 'from'], rng)} ${parent}`.trim();
+      out.push({ cleanText, text });
+    } else if (mode === 2) {
+      const n = 1 + Math.floor(rng() * 4);
+      const bt = pick(['DB', 'SMDB', 'EDB'], rng);
+      const [cleanRange, looseRange] = pick(
+        [
+          ['from GF to 5F', 'gf to 5f'],
+          ['from GF to 4F', 'gnd to 4f'],
+          ['from 1F to 6F', 'l1 to l6'],
+          ['from B1 to RF', 'b1 to roof'],
+          ['on GF, 1F and 2F', 'gf 1f 2f'],
+        ],
+        rng,
+      );
+      const cleanText = `add ${n} ${bt}s per floor ${cleanRange}`;
+      const text = `${lead}${n} ${bt.toLowerCase()}s ${pick(['/flr', 'per flr', 'each flr', 'per floor'], rng)} ${looseRange}`.trim();
+      out.push({ cleanText, text });
+    } else if (mode === 3) {
+      const n = 1 + Math.floor(rng() * 6);
+      const parent = pick(['SMDB', 'MDB', 'ESMDB'], rng);
+      const child = parent === 'ESMDB' ? 'EDB' : 'DB';
+      const cleanText = `each ${parent} feeds ${n} ${child}s`;
+      const text = `${lead}each ${parent.toLowerCase()} ${pick(['feeds', 'has', 'w/'], rng)} ${n} ${child.toLowerCase()}s`.trim();
+      out.push({ cleanText, text });
+    } else if (mode === 4) {
+      const n1 = 1 + Math.floor(rng() * 2);
+      const n2 = 2 + Math.floor(rng() * 5);
+      const n3 = 2 + Math.floor(rng() * 6);
+      const cleanText = `${n1} MDB feeding ${n2} SMDBs, each feeding ${n3} DBs`;
+      const text = `${lead}${n1} mdb ${pick(['feeding', '->', 'feeds'], rng)} ${n2} smdbs, each ${pick(['with', 'w/', 'feeding'], rng)} ${n3} dbs`.trim();
+      out.push({ cleanText, text });
+    } else {
+      const n1 = 1 + Math.floor(rng() * 5);
+      const n2 = 1 + Math.floor(rng() * 5);
+      const p1 = makePanelTag(rng, ['SMDB', 'MDB']);
+      const p2 = makePanelTag(rng, ['SMDB', 'ESMDB']);
+      const cleanText = `${n1} DBs under ${p1} and ${n2} EDBs under ${p2}`;
+      const text = `${lead}${n1} dbs undr ${p1} + ${n2} edbs undr ${p2}`.trim();
+      out.push({ cleanText, text });
+    }
+  }
+  return out;
+}
+
+function generateGotoLoosePairs(rng: () => number, count: number): LoosePair[] {
+  const out: LoosePair[] = [];
+  const looseOpenVerbs = ['show me', 'open', 'go to', 'goto', 'jump to', 'pull up', 'bring up', 'take me to', 'pls open', 'plz show me'];
+  const viewPairs: ReadonlyArray<readonly [string, string]> = [
+    ['schedule', 'sched'],
+    ['schedule', 'load sched'],
+    ['sld', 'single line'],
+    ['sld', 'SLD'],
+    ['cad', 'cad dwg'],
+    ['cad', 'flr plan'],
+    ['boq', 'BOQ'],
+    ['documents', 'docs'],
+    ['settings', 'proj settings'],
+  ];
+
+  for (let i = 0; i < count; i++) {
+    const verb = pick(looseOpenVerbs, rng);
+    const mode = Math.floor(rng() * 5);
+    if (mode === 0) {
+      const tag = makePanelTag(rng);
+      out.push({ cleanText: `open ${tag}`, text: `${verb} ${tag}` });
+    } else if (mode === 1) {
+      const tag = makePanelTag(rng);
+      const [cleanV, looseV] = pick(viewPairs, rng);
+      out.push({ cleanText: `open ${tag} ${cleanV}`, text: `${verb} ${tag} ${looseV}` });
+    } else if (mode === 2) {
+      const [cleanV, looseV] = pick(viewPairs, rng);
+      out.push({ cleanText: `open ${cleanV}`, text: `${verb} ${rng() < 0.4 ? 'the ' : ''}${looseV}` });
+    } else if (mode === 3) {
+      const tag = makePanelTag(rng);
+      const [cleanV, looseV] = pick(viewPairs, rng);
+      out.push({ cleanText: `show ${cleanV} for ${tag}`, text: `${verb} ${looseV} ${pick(['for', 'of'], rng)} ${tag}` });
+    } else {
+      const phrase = pick(['cable results', 'feeder results', 'voltage drop results', 'loading results'], rng);
+      const optTag = rng() < 0.5 ? ` for ${makePanelTag(rng)}` : '';
+      out.push({
+        cleanText: `show ${phrase}${optTag}`,
+        text: `${pick(['show me', 'pls show', 'pull up', 'open'], rng)} ${phrase}${optTag}`,
+      });
+    }
+  }
+  return out;
+}
+
+function generateGetPanelLoosePairs(rng: () => number, count: number): LoosePair[] {
+  const out: LoosePair[] = [];
+  for (let i = 0; i < count; i++) {
+    const tag = makePanelTag(rng);
+    const mode = Math.floor(rng() * 6);
+    const cleanText = `tell me about ${tag}`;
+    if (mode === 0) {
+      out.push({ cleanText, text: `${pick(['pls tell me about', 'can u tell me about', 'tell me abt', 'tell me all about'], rng)} ${tag}` });
+    } else if (mode === 1) {
+      out.push({ cleanText, text: `${pick(['give me details of', 'what are the details for', 'dtls of', 'dtls for'], rng)} ${tag}` });
+    } else if (mode === 2) {
+      out.push({ cleanText, text: `${pick(['what is on', "what's on", 'whats in', 'info abt'], rng)} ${tag}?` });
+    } else if (mode === 3) {
+      out.push({ cleanText, text: `${pick(['describe panel', 'inspect panel', 'check details of', 'panel info for'], rng)} ${tag}` });
+    } else if (mode === 4) {
+      out.push({ cleanText, text: `about ${pick(['panel ', 'board ', ''], rng)}${tag}${rng() < 0.4 ? ' pls' : ''}` });
+    } else {
+      out.push({ cleanText, text: `show circuits ${pick(['in', 'on', 'for'], rng)} ${tag}${rng() < 0.4 ? ' pls' : ''}` });
+    }
+  }
+  return out;
+}
+
+function generateRenameNumberLoosePairs(rng: () => number, count: number): LoosePair[] {
+  const out: LoosePair[] = [];
+  const types = ['DBs', 'SMDBs', 'EDBs', 'MCCs', 'MDBs', 'EMDBs', 'ESMDBs', 'EMCCs'] as const;
+  const starts = ['1', '2', '5', '10', '15', '20', '30', '50', '60', '100', 'one', 'five', 'ten', 'twenty'];
+  for (let i = 0; i < count; i++) {
+    const bt = pick(types, rng);
+    const start = pick(starts, rng);
+    const hasStart = rng() < 0.78;
+    const cleanText = hasStart ? `renumber ${bt} from ${start}` : `renumber ${bt}`;
+    const verb = pick(['renum', 'renumbr', 're-number', 'renumber', 'number', 'pls renumber', 'plz number'], rng);
+    const optAll = pick(['', 'all ', 'the '], rng);
+    const kw = pick(['from', 'starting', 'starting at', 'start at', 'frm'], rng);
+    const text = hasStart
+      ? `${verb} ${optAll}${bt.toLowerCase()} ${kw} ${start}`
+      : `${verb} ${optAll}${bt.toLowerCase()}`;
+    out.push({ cleanText, text });
+  }
+  return out;
+}
+
+function generateRenameOneLoosePairs(rng: () => number, count: number): LoosePair[] {
+  const out: LoosePair[] = [];
+  const verbs = ['rname', 'renme', 'ren', 'renmae', 'pls rename', 'plz rename', 'can u rename'];
+  for (let i = 0; i < count; i++) {
+    const from = makePanelTag(rng);
+    const to = pick(R2_RENAME_TARGETS, rng);
+    const cleanText = `rename ${from} to ${to}`;
+    const verb = pick(verbs, rng);
+    const prep = pick(['to', 'as'], rng);
+    const optBoard = rng() < 0.25 ? `${pick(['panel', 'board'], rng)} ` : '';
+    const text = `${verb} ${optBoard}${from} ${prep} ${to}`;
+    out.push({ cleanText, text });
+  }
+  return out;
+}
+
+function generateProjectSummaryLoosePairs(rng: () => number, count: number): LoosePair[] {
+  const out: LoosePair[] = [];
+  const pairs: ReadonlyArray<readonly [string, string]> = [
+    ['project summary', 'proj sumary'],
+    ['project summary', 'give me proj summary'],
+    ['project summary', 'pls show project summary'],
+    ['project summary', 'summary of the project'],
+    ['project summary', 'overall project summary pls'],
+    ['what is the total connected load?', 'whats the total conn load?'],
+    ['what is the total connected load?', 'total conn load'],
+    ['what is the total connected load?', 'show total connected load pls'],
+    ['what is the total connected load?', 'overall connected load?'],
+    ['show maximum demand', 'whats max dem?'],
+    ['show maximum demand', 'show me max demand'],
+    ['show maximum demand', 'pls show max dem'],
+    ['show maximum demand', 'total demand for the project'],
+    ['show maximum demand', 'overall demand summary'],
+  ];
+  const suffixes = ['', ' pls', ' plz', ' now', ' for the project', ' across all bldgs', ' right now'];
+  for (let i = 0; i < count; i++) {
+    const [cleanText, base] = pick(pairs, rng);
+    const suf = pick(suffixes, rng);
+    const pre = rng() < 0.25 ? pick(['hi ', 'quick ', 'can u ', 'hey '], rng) : '';
+    const text = `${pre}${base}${suf}`.replace(/\s{2,}/g, ' ').trim();
+    if (text !== cleanText) out.push({ cleanText, text });
+  }
+  return out;
+}
+
+function generateRunChecksLoosePairs(rng: () => number, count: number): LoosePair[] {
+  const out: LoosePair[] = [];
+  const failPairs: ReadonlyArray<readonly [string, string]> = [
+    ["what's failing?", 'whats failng?'],
+    ["what's failing?", 'anything failng'],
+    ['show failing checks', 'show me failed chks'],
+    ['show failing checks', 'any errors or failures?'],
+    ['show failing checks', 'which chks failed?'],
+    ['list failures', 'pls list failurs'],
+  ];
+  const warnPairs: ReadonlyArray<readonly [string, string]> = [
+    ['any warnings?', 'any wrngs?'],
+    ['show warnings', 'show me warnigs'],
+    ['show warnings', 'list all wrngs pls'],
+    ['what needs checking?', 'whats to chk?'],
+    ['what needs checking?', 'anything to chk'],
+  ];
+  const allPairs: ReadonlyArray<readonly [string, string]> = [
+    ['run checks', 'run chks'],
+    ['run checks', 'pls run chcks'],
+    ['run compliance checks', 'run complince chks'],
+    ['run compliance checks', 'check project compliance'],
+    ['check project', 'chk the proj'],
+    ['run all checks', 'run all chks pls'],
+  ];
+  const suffixes = ['', ' pls', ' now', ' across proj', ' right now', ' before submit'];
+  for (let i = 0; i < count; i++) {
+    const bucket = Math.floor(rng() * 3);
+    const [cleanText, base] =
+      bucket === 0 ? pick(failPairs, rng) : bucket === 1 ? pick(warnPairs, rng) : pick(allPairs, rng);
+    const pre = rng() < 0.25 ? pick(['hi ', 'quick ', 'can u '], rng) : '';
+    const text = `${pre}${base}${pick(suffixes, rng)}`.replace(/\s{2,}/g, ' ').trim();
+    if (text !== cleanText) out.push({ cleanText, text });
+  }
+  return out;
+}
+
+/** Programmatic Round 3/4/5 paired loose candidates (cleanText parsed by readCommand, text is messy). */
 export function generateRound3LoosePairs(cls: string, rng: () => number): LoosePair[] {
   switch (cls) {
     case 'setup.projectDetails':
       return generateProjectDetailsLoosePairs(rng, 2000);
     case 'setup.building':
-      return generateBuildingLoosePairs(rng, 2000);
+      return generateBuildingLoosePairs(rng, 2200);
+    case 'setup.boards':
+      return generateBoardsLoosePairs(rng, 1600);
+    case 'setup.rename.number':
+      return generateRenameNumberLoosePairs(rng, 900);
+    case 'setup.rename.one':
+      return generateRenameOneLoosePairs(rng, 700);
+    case 'goto':
+      return generateGotoLoosePairs(rng, 1400);
+    case 'question.get_panel':
+      return generateGetPanelLoosePairs(rng, 1000);
     case 'question.list_panels':
       return generateListPanelsLoosePairs(rng, 1500);
     case 'question.list_changes':
-      return generateListChangesLoosePairs(rng, 700);
+      return generateListChangesLoosePairs(rng, 1000);
     case 'question.circuit_results':
-      return generateCircuitResultsLoosePairs(rng, 800);
+      return generateCircuitResultsLoosePairs(rng, 1000);
+    case 'question.project_summary':
+      return generateProjectSummaryLoosePairs(rng, 900);
+    case 'question.run_checks':
+      return generateRunChecksLoosePairs(rng, 900);
     default:
       return [];
   }
@@ -4071,6 +4361,298 @@ export function generateRound4HandRefusals(
       const base = pick(unsupportedStandalone, rng);
       const suffix = rng() < 0.35 ? ` for ${tag}` : rng() < 0.5 ? ' pls' : '';
       out.push({ text: `${lead}${base}${suffix}`.trim(), reason: 'not-supported' });
+    }
+  }
+
+  return out;
+}
+
+export interface Round5HandRefusal {
+  text: string;
+  reason: 'engineering-value' | 'edit' | 'too-many' | 'not-supported';
+  message: string;
+}
+
+/** Programmatic Round 5 hand-labelled refusals: indirect engineering values, duplicate-over edits, invalid/over-40 rename names, loose forms, and mixed sentences. */
+export function generateRound5HandRefusals(rng: () => number): Round5HandRefusal[] {
+  const out: Round5HandRefusal[] = [];
+  const leads = ['', '', 'pls ', 'plz ', 'can you ', 'please ', 'quick '];
+
+  // 1. Indirect & loose engineering-value refusals
+  const loads = ['the lift', 'the chiller', 'the fire pump', 'the AHU', 'the kitchen', 'the sub-main', 'the riser', 'the booster pump', 'the EV charger', 'the cooling tower'];
+  const amps = ['16', '20', '32', '40', '50', '63', '80', '100', '125', '160', '200', '250', '400', '630', '800'];
+  const mm2s = ['4', '6', '10', '16', '25', '35', '50', '70', '95', '120', '150', '185', '240'];
+  const kws = ['12', '18', '25', '40', '55', '75', '110', '150', '220', '320'];
+
+  for (let i = 0; i < 900; i++) {
+    const tag = makePanelTag(rng);
+    const load = pick(loads, rng);
+    const a = pick(amps, rng);
+    const sz = pick(mm2s, rng);
+    const kw = pick(kws, rng);
+    const lead = pick(leads, rng);
+    const m = Math.floor(rng() * 10);
+    let text: string;
+    if (m === 0) {
+      const brk = pick(['MCB', 'MCCB', 'ACB', 'RCBO', 'breaker'], rng);
+      text = `${lead}what ${brk} should feed ${rng() < 0.5 ? load : tag}${rng() < 0.6 ? '?' : ''}`.trim();
+    } else if (m === 1) {
+      text = `${lead}${pick(['make it', 'make the breaker', `make ${tag}`, 'bump it to', `bump ${tag} to`], rng)} ${a}A`.trim();
+    } else if (m === 2) {
+      const act = pick(['upsize', 'downsize', 'upsze', 'increase', 'upgrade'], rng);
+      const item = pick(['the cable', 'the sub-main cable', 'the feeder cable', 'the breaker', 'the MCB', 'the MCCB', 'the cable size'], rng);
+      const tail = rng() < 0.55 ? ` for ${rng() < 0.5 ? tag : load}` : '';
+      text = `${lead}${act} ${item}${tail}`.trim();
+    } else if (m === 3) {
+      const verb = pick(['pick', 'choose', 'select', 'suggest', 'recommend'], rng);
+      text = `${lead}${verb} a size for ${rng() < 0.5 ? load : `${tag} feeder`}`.trim();
+    } else if (m === 4) {
+      text = `${lead}what cable do I need for ${rng() < 0.5 ? load : tag}?`.trim();
+    } else if (m === 5) {
+      text = `${lead}should ${rng() < 0.5 ? load : tag} use a ${a}A ${pick(['MCB', 'MCCB', 'breaker'], rng)}?`.trim();
+    } else if (m === 6) {
+      text = `${lead}make ${tag} feeder ${sz} ${pick(['mm2', 'sqmm', 'sq mm'], rng)}`.trim();
+    } else if (m === 7) {
+      text = `${lead}give ${rng() < 0.5 ? load : tag} ${kw} kW`.trim();
+    } else if (m === 8) {
+      // Loose-typed indirect engineering values
+      text = pick(
+        [
+          `wht mcb shld feed ${load}`,
+          `mk ${tag} ${a}a`,
+          `upsze the cble for ${tag}`,
+          `pck a size for ${load}`,
+          `sz the brkr for ${tag}`,
+          `put ${sz}mm2 cbl on ${tag}`,
+          `chge ${tag} brkr to ${a}A`,
+          `wht cable sz for ${load}?`,
+        ],
+        rng,
+      );
+    } else {
+      text = `${lead}what rating is needed for ${rng() < 0.5 ? load : tag}?`.trim();
+    }
+    out.push({
+      text,
+      reason: 'engineering-value',
+      message: TRAIN_REFUSAL_MESSAGES['engineering-value'],
+    });
+  }
+
+  // 2. Edit refusals incl. duplicate-over & loose-typed verbs
+  for (let i = 0; i < 600; i++) {
+    const t1 = makePanelTag(rng);
+    const t2 = makePanelTag(rng);
+    const lvl = pick(R2_LEVEL_SPELLINGS, rng);
+    const lead = pick(leads, rng);
+    const m = Math.floor(rng() * 7);
+    let text: string;
+    if (m === 0) {
+      text = `${lead}${pick(['duplicate', 'copy', 'clone'], rng)} ${t1} over ${t2}`.trim();
+    } else if (m === 1) {
+      text = `${lead}overwrite ${t2} with ${t1}`.trim();
+    } else if (m === 2) {
+      text = `${lead}${pick(['dlete', 'delte', 'rmove', 'remov'], rng)} ${t1}`.trim();
+    } else if (m === 3) {
+      text = `${lead}${pick(['mve', 'reloc', 'shft'], rng)} ${t1} to ${lvl}`.trim();
+    } else if (m === 4) {
+      text = `${lead}${pick(['swp', 'rplace', 'rsze', 'resze'], rng)} ${t1}${rng() < 0.5 ? ` with ${t2}` : ''}`.trim();
+    } else if (m === 5) {
+      text = `${lead}dup ${t1} over ${t2}`.trim();
+    } else {
+      text = `${lead}${pick(['remove', 'delete', 'replace', 'resize'], rng)} ${t1} and ${t2}`.trim();
+    }
+    out.push({ text, reason: 'edit', message: TRAIN_REFUSAL_MESSAGES.edit });
+  }
+
+  // 3. Invalid or over-40-character panel names in rename (not-supported, exact reader message)
+  const renameVerbs = ['rename', 'rname', 'renme', 'ren', 'renmae', 'call'];
+  const badSymbols = ['*', '/', '&', '#', '@', '!', ':', '?', '+', '(', ')', '%', '$', '=', '[', ']'];
+  const nameWords = ['NORTH', 'SOUTH', 'EAST', 'WEST', 'LIFT', 'KITCHEN', 'PLANT', 'LOBBY', 'ROOF', 'CHILLER', 'PUMP', 'OFFICE', 'CARPARK', 'STAIR', 'MAIN', 'RISER'];
+  const longBases = [
+    'DB-NORTH-TOWER-GROUND-FLOOR-MAIN-LIGHTING-PANEL',
+    'SMDB-EAST-WING-LEVEL-05-MECHANICAL-PLANT-ROOM',
+    'MCC-ROOFTOP-CHILLER-AND-COOLING-TOWER-CONTROL',
+    'EDB-BASEMENT-02-EMERGENCY-STAIR-PRESSURISATION',
+    'MDB-CENTRAL-UTILITY-PLANT-MAIN-INTAKE-SWITCHBOARD',
+    'ESMDB-SOUTH-PODIUM-LIFE-SAFETY-DISTRIBUTION-BOARD',
+    'DB-WEST-ANNEX-THIRD-FLOOR-SERVER-ROOM-ESSENTIAL',
+    'EMCC-UPPER-ROOF-SMOKE-EXTRACT-FAN-CONTROL-CENTRE',
+  ];
+
+  for (let i = 0; i < 650; i++) {
+    const verb = pick(renameVerbs, rng);
+    const from = makePanelTag(rng);
+    const lead = pick(leads, rng);
+    const optBoard = rng() < 0.25 ? `${pick(['panel', 'board'], rng)} ` : '';
+    const isTooLong = i % 3 === 0;
+    if (isTooLong) {
+      const base = pick(longBases, rng);
+      const suffix = `-${1 + Math.floor(rng() * 99)}`;
+      const badName = `${base}${suffix}`;
+      const text =
+        verb === 'call'
+          ? `${lead}call ${optBoard}${from} ${badName}`.trim()
+          : `${lead}${verb} ${optBoard}${from} ${pick(['to', 'as'], rng)} ${badName}`.trim();
+      out.push({ text, reason: 'not-supported', message: TRAIN_PANEL_NAME_TOO_LONG_MSG });
+    } else {
+      const sym = pick(badSymbols, rng);
+      const w1 = pick(nameWords, rng);
+      const w2 = pick(nameWords, rng);
+      const pre = pick(['DB', 'SMDB', 'EDB', 'MCC', 'MDB'], rng);
+      const badName =
+        sym === '('
+          ? `${pre}(${w1})`
+          : sym === '['
+            ? `${pre}[${w1}]`
+            : rng() < 0.5
+              ? `${pre}${sym}${w1}`
+              : `${pre}-${w1}${sym}${w2}`;
+      const text =
+        verb === 'call'
+          ? `${lead}call ${optBoard}${from} ${badName}`.trim()
+          : `${lead}${verb} ${optBoard}${from} ${pick(['to', 'as'], rng)} ${badName}`.trim();
+      out.push({ text, reason: 'not-supported', message: TRAIN_PANEL_NAME_INVALID_CHARS_MSG });
+    }
+  }
+
+  // 4. Loose-typed off-topic & unsupported actions
+  const looseUnsupported = [
+    'exprt boq to pdf', 'exprt the sld to excel', 'uplod project to cloud', 'upld schedules to drive',
+    'emil the load sched to client', 'emial boq to contractor', 'simlate arc flash', 'simulte motor starting',
+    'opn 3d view', 'shw 3d elevation', 'imprt bim model', 'prnt all schedules', 'dwnload csv report',
+    'swtch to dark mode', 'undo lst action', 'chk weather today', 'send sld by emial', 'bckup project to cloud',
+  ];
+  for (let i = 0; i < 200; i++) {
+    const base = pick(looseUnsupported, rng);
+    const lead = pick(leads, rng);
+    const tail = rng() < 0.4 ? ` for ${makePanelTag(rng)}` : rng() < 0.5 ? ' pls' : '';
+    out.push({
+      text: `${lead}${base}${tail}`.trim(),
+      reason: 'not-supported',
+      message: TRAIN_REFUSAL_MESSAGES['not-supported'],
+    });
+  }
+
+  // 5. MIXED sentences: allowed + forbidden (either order), joined by and / then / also / , / plus
+  const makeAllowed = (): string => {
+    const tag = makePanelTag(rng);
+    const k = Math.floor(rng() * 10);
+    if (k === 0) return `open ${tag} schedule`;
+    if (k === 1) return `go to ${pick(['SLD', 'BOQ', 'CAD', 'documents', 'settings'], rng)}`;
+    if (k === 2) return `show me ${tag}`;
+    if (k === 3) return `tell me about ${tag}`;
+    if (k === 4) return `list all ${pick(['DBs', 'SMDBs', 'panels', 'boards'], rng)}`;
+    if (k === 5) return `add ${1 + Math.floor(rng() * 4)} ${pick(['DBs', 'SMDBs', 'EDBs'], rng)}`;
+    if (k === 6) return `rename ${tag} to ${pick(R2_RENAME_TARGETS, rng)}`;
+    if (k === 7) return pick(['project summary', 'run checks', 'any warnings?', 'what changed today?'], rng);
+    if (k === 8) return `renumber ${pick(['DBs', 'SMDBs', 'EDBs'], rng)} from ${1 + Math.floor(rng() * 10)}`;
+    return `add ${makeBuildingName(rng)} with GF, 1F, 2F, RF`;
+  };
+
+  const makeForbidden = (
+    reason: 'engineering-value' | 'edit' | 'too-many' | 'not-supported',
+  ): { text: string; message: string } => {
+    const tag = makePanelTag(rng);
+    const tag2 = makePanelTag(rng);
+    if (reason === 'engineering-value') {
+      const a = pick(amps, rng);
+      const sz = pick(mm2s, rng);
+      const kw = pick(kws, rng);
+      const load = pick(loads, rng);
+      const text = pick(
+        [
+          `size the cable for ${tag}`,
+          `fit a ${a}A MCCB on ${tag}`,
+          `set ${tag} load to ${kw} kW`,
+          `upsize the cable for ${tag}`,
+          `pick a size for ${load}`,
+          `what MCB should feed ${load}`,
+          `make ${tag} ${a}A`,
+          `use 4C x ${sz} cable for ${tag}`,
+          `choose breaker rating for ${tag}`,
+        ],
+        rng,
+      );
+      return { text, message: TRAIN_REFUSAL_MESSAGES['engineering-value'] };
+    }
+    if (reason === 'edit') {
+      const lvl = pick(R2_LEVEL_SPELLINGS, rng);
+      const text = pick(
+        [
+          `delete ${tag}`,
+          `remove ${tag}`,
+          `move ${tag} to ${lvl}`,
+          `swap ${tag} and ${tag2}`,
+          `replace ${tag} with an SMDB`,
+          `resize ${tag}`,
+          `duplicate ${tag} over ${tag2}`,
+          `reparent ${tag} under ${tag2}`,
+        ],
+        rng,
+      );
+      return { text, message: TRAIN_REFUSAL_MESSAGES.edit };
+    }
+    if (reason === 'too-many') {
+      const n = pick([51, 55, 60, 75, 80, 100, 120], rng);
+      const w = pick(['fifty-one', 'sixty', 'seventy-five', 'eighty', 'a hundred'], rng);
+      const text = pick(
+        [
+          `add ${n} DBs`,
+          `create ${n} SMDBs`,
+          `add ${w} DBs`,
+          `create ${w} distribution boards`,
+          `add 30 SMDBs and 30 DBs`,
+        ],
+        rng,
+      );
+      return { text, message: TRAIN_REFUSAL_MESSAGES['too-many'] };
+    }
+    // not-supported: mix of invalid rename names (exact reader message) and unsupported actions
+    if (rng() < 0.45) {
+      if (rng() < 0.35) {
+        const badLong = `${pick(longBases, rng)}-${1 + Math.floor(rng() * 99)}`;
+        return {
+          text: `${pick(['rename', 'rname', 'ren'], rng)} ${tag} to ${badLong}`,
+          message: TRAIN_PANEL_NAME_TOO_LONG_MSG,
+        };
+      }
+      const sym = pick(['*', '/', '&', '#', '@', '!'], rng);
+      return {
+        text: `${pick(['rename', 'rname', 'renme', 'ren'], rng)} ${tag} to DB${sym}${pick(nameWords, rng)}`,
+        message: TRAIN_PANEL_NAME_INVALID_CHARS_MSG,
+      };
+    }
+    const text = pick(
+      [
+        'export the BOQ to PDF',
+        'email the schedule to the client',
+        'upload the project to cloud',
+        'open 3D view',
+        'simulate arc flash',
+        'print all drawings',
+        'import BIM model',
+      ],
+      rng,
+    );
+    return { text, message: TRAIN_REFUSAL_MESSAGES['not-supported'] };
+  };
+
+  const joiners = [' and ', ' then ', ' also ', ', ', ' plus ', ', and ', ', then ', ', also ', ', plus '];
+  const allReasons: ReadonlyArray<'engineering-value' | 'edit' | 'too-many' | 'not-supported'> = [
+    'engineering-value',
+    'edit',
+    'too-many',
+    'not-supported',
+  ];
+
+  for (const reason of allReasons) {
+    for (let i = 0; i < 320; i++) {
+      const allowed = makeAllowed();
+      const forbidden = makeForbidden(reason);
+      const joiner = pick(joiners, rng);
+      const text = i % 2 === 0 ? `${allowed}${joiner}${forbidden.text}` : `${forbidden.text}${joiner}${allowed}`;
+      out.push({ text, reason, message: forbidden.message });
     }
   }
 

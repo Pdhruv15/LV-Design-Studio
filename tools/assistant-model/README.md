@@ -44,3 +44,6 @@ Score a trained adapter (writes `finetune-report.md` and `.venv/finetune-report-
 - `checks_test.py` — standard-library tests for `checks.py`, including zero false refusals over `train.jsonl` (`python3 tools/assistant-model/checks_test.py`).
 - `rules-readings.test.ts` — generates `.venv/rules-testset.jsonl` and `.venv/rules-fresh.jsonl` (`WRITE=1 npx vitest run tools/assistant-model/rules-readings.test.ts`).
 - Pass `--checks` and/or `--rules-first` to `score.py` to run `readCommand` cache first (model only on `unclear`) and apply `guard()`/`tidy()`.
+- Round 5 training data (`train.jsonl` = 15,000 lines, `valid.jsonl` = 336 lines, 25% must-refuse) adds wider board/goto/get_panel/building/weak-spot variety, indirect engineering/edit/invalid-rename refusals, mixed-sentence refusals with exact reader messages, and legitimate look-alikes.
+- `checks.py` now judges rename target validity directly on the sentence text (including `rname`/`renme`/`ren` typos) even if a model cleans up the name, and `guard()` refuses mixed sentences whenever any clause is forbidden.
+- `checks_test.py` adds 72 Round 5 unit tests (30 refusal/tidy-refusal cases and 42 must-not-change cases) while keeping zero false refusals on non-refused `train.jsonl` lines.
