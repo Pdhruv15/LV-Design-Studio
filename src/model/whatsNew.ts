@@ -18,9 +18,15 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.476', date: '2026-12-15',
+    version: '2.477', date: '2026-12-15',
     items: [
       { title: 'MV switchboard and source menus on the SLD', text: 'SLD: right-click the MV switchboard to add generator sets (in parallel on a synchronising panel), solar PV, battery or wind, open or close the coupler, or switch the grid off; right-click a source to change its sets, N+1, Off or remove it. MV sources can also be dropped from the equipment strip.' }
+    ]
+  },
+  {
+    version: '2.476', date: '2026-12-15',
+    items: [
+      { title: 'MV loops for RMUs', text: 'RMUs can be grouped into MV loops (Panels → Transformers → MV supply and RMUs), each with its own feed (grid, MV switchboard, MV source or transformer), cable and rating. The SLD draws each loop as its own ring, right-click an RMU for Loop ▸, and View → Show can show one loop. The check keeps one normally open point per loop and tests each loop with the full load on one leg.' }
     ]
   },
   {

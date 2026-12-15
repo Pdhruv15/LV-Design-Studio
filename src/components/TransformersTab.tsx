@@ -2,14 +2,14 @@ import { useMemo, useState } from 'react';
 import type { Project } from '../types';
 import { settingsOf } from '../types';
 import { sizeTransformers } from '../calc/txGen';
-import { applyTransformers, DEWA_TRANSFORMER_KVA, mainBoards, mainOf, moveUnder, planTransformers, setSubstation, setTransformer, txTag } from '../model/transformers';
+import { applyTransformers, DEWA_TRANSFORMER_KVA, mainBoards, mainOf, moveUnder, planTransformers, setTransformer, txTag } from '../model/transformers';
 import { toggleIn } from '../util/sets';
 import { txUnits } from '../model/earthingPlan';
 import { fmtFixed as fmt, txt } from '../util/format';
 import HvSupplyCard from './HvSupplyCard';
 import SubstationsCard from './SubstationsCard';
 import { SupplyConceptTable } from './docs/SupplyConcept';
-import { rmuChoices, rmuChoiceText, txRmu } from '../model/substations';
+import { rmuChoices, rmuChoiceText, txRmu, txSubstation } from '../model/substations';
 
 
 /** Panels → Transformers: DEWA transformers (one MDB each), their loading, and which panels each one feeds. */
@@ -30,6 +30,11 @@ export default function TransformersTab({ project, onChange, onCreate, onStatus 
   const units = useMemo(() => txUnits(project), [project]);
   function putOnRmu(mainId: string, value: string) {
     const r = txRmu(project, mainId, value);
+    if (r.project !== project) onChange(r.project);
+    if (r.message) onStatus(r.message);
+  }
+  function putInSubstation(mainId: string, value: string) {
+    const r = txSubstation(project, mainId, value);
     if (r.project !== project) onChange(r.project);
     if (r.message) onStatus(r.message);
   }
@@ -88,7 +93,7 @@ export default function TransformersTab({ project, onChange, onCreate, onStatus 
                   <td>{txTag(project, m.id) ?? <span className="warn">none</span>}</td>
                   <td>{m.id}</td>
                   <td><select value={m.sourceKva ?? ''} onChange={(e) => onChange(setTransformer(project, m.id, e.target.value ? Number(e.target.value) : undefined))}><option value="">—</option>{[...new Set([...DEWA_TRANSFORMER_KVA, ...(m.sourceKva ? [m.sourceKva] : [])])].sort((a, b) => a - b).map((v) => <option key={v} value={v}>{v}</option>)}</select></td>
-                  <td><input className="bi-text" style={{ width: 90 }} defaultValue={m.substation ?? ''} key={`${m.id}-${m.substation ?? ''}`} placeholder="—" onBlur={(e) => e.target.value.trim() !== (m.substation ?? '') && onChange(setSubstation(project, m.id, e.target.value))} /></td>
+                  <td><input className="bi-text" style={{ width: 90 }} defaultValue={m.substation ?? ''} key={`${m.id}-${m.substation ?? ''}`} placeholder="—" onBlur={(e) => e.target.value.trim() !== (m.substation ?? '') && putInSubstation(m.id, e.target.value)} /></td>
                   <td><select value={m.rmu?.trim() ?? ''} onChange={(e) => putOnRmu(m.id, e.target.value)}><option value="">—</option>{rmuChoices(project, m.id, units).map((c) => <option key={c.name} value={c.name} disabled={c.full && !c.grow && !c.current}>{rmuChoiceText(c)}</option>)}<option value="+">New RMU (starts as RRT)</option></select></td>
                   <td>{txt.power(r?.demandKva)}</td>
                   <td className={pct === undefined ? 'm' : pct > limit ? 'bad' : 'ok'}>{pct === undefined ? '—' : `${fmt(pct, 1)} %`}</td>

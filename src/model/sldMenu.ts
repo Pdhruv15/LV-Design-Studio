@@ -71,7 +71,7 @@ export interface SldMenuState {
 export const SLD_MENU_ACTIONS: readonly string[] = [
   'edit', 'schedule', 'diagram', 'add', 'copy', 'paste', 'duplicate', 'repeat', 'move', 'supplyfrom', 'addupstream', 'connectto', 'moveto', 'order', 'rename', 'cabletype', 'lengthchecked', 'delete', 'plan', 'zoom', 'properties',
   'quickfix', 'editcable', 'change', 'together', 'similar', 'below', 'select', 'deselect', 'txsizing', 'hv', 'addsupply', 'scenario', 'tieop', 'tierating', 'tieremove',
-  'undo', 'redo', 'branch', 'showall', 'fit', 'grid', 'text', 'values', 'colour', 'export', 'part', 'txsubstation', 'txrmu', 'rmuconfig', 'rmunop', 'addtx', 'rmuremove', 'faultadd', 'faultmv', 'faultat', 'faultremove', 'inltxremove',
+  'undo', 'redo', 'branch', 'showall', 'fit', 'grid', 'text', 'values', 'colour', 'export', 'part', 'txsubstation', 'txrmu', 'rmuconfig', 'rmunop', 'rmuloop', 'addtx', 'rmuremove', 'faultadd', 'faultmv', 'faultat', 'faultremove', 'inltxremove',
   'mvadd', 'mvcoupler', 'mvgrid', 'mvsets', 'mvnplus1', 'mvoff', 'mvremove'
 ];
 
@@ -320,8 +320,18 @@ function rmuRows(project: Project, name: string): CtxItem[] {
   const config = rec?.config?.trim().toUpperCase() || undefined;
   const used = rmuUsed(project, name);
   const nop = rec?.normallyOpen;
+  const loops = project.mvLoops ?? [];
+  const loopId = rec?.loopId;
+  const loopName = loopId ? loops.find((l) => l.id === loopId)?.name ?? loopId : undefined;
   const ways: [string, 'R1' | 'R2' | ''][] = [['None', ''], ['R1 (ring in)', 'R1'], ['R2 (ring out)', 'R2']];
   return [
+    ...(loops.length ? [{
+      label: 'Loop', icon: 'hv' as const, key: loopName ?? 'none',
+      sub: [
+        row('None', 'rmuloop|', { now: !loopId, off: !loopId }),
+        ...loops.map((l) => row(l.name, `rmuloop|${l.id}`, { now: loopId === l.id, off: loopId === l.id }))
+      ]
+    }] : []),
     {
       label: 'Configuration', icon: 'sliders', key: config ?? '—',
       sub: [...new Set([...RMU_CONFIGS, ...(config ? [config] : [])])].map((c) => {

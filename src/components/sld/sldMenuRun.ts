@@ -10,6 +10,8 @@ import type { SldTarget } from '../../model/sldMenu';
 import { changeFeeder, changeFeeders, duplicateBoard, duplicateFeeder, duplicateMany, moveMany, orderTarget, pasteFeeders, type PickItem } from '../../model/sldMenuEdit';
 import { addGridSource, removeMvSource, updateGridSource, updateMvSource } from '../../model/hvSupply';
 import { addRmu, removeRmu } from '../../model/mvGrow';
+import { assignRmuLoop, setLoopNormallyOpen } from '../../model/mvLoops';
+import { rmuRecord } from '../../calc/hvSupply';
 import { removeInlineTx } from '../../calc/scFromSld';
 import { newSubstationName, rmuConfig, rmuNormallyOpen, txRmu, txSubstation } from '../../model/substations';
 import type { Feeder, MvSource, MvSourceKind, Project } from '../../types';
@@ -242,7 +244,26 @@ export function runSldMenu(ctx: SldMenuCtx, t: SldTarget, action: string, value?
     case 'addtx': if (t.kind === 'rmu') ctx.addTxOnRmu(t.name); return;
     case 'rmuconfig': if (t.kind === 'rmu' && value) applyEdit(ctx, rmuConfig(project, t.name, value)); return;
     case 'rmuremove': if (t.kind === 'rmu') applyEdit(ctx, removeRmu(project, t.name)); return;
-    case 'rmunop': if (t.kind === 'rmu') applyEdit(ctx, rmuNormallyOpen(project, t.name, value === 'R1' || value === 'R2' ? value : undefined)); return;
+    case 'rmunop': {
+      if (t.kind !== 'rmu') return;
+      const way = value === 'R1' || value === 'R2' ? value : undefined;
+      const loopId = rmuRecord(project, t.name)?.loopId;
+      if (loopId) {
+        const next = setLoopNormallyOpen(project, loopId, t.name, way);
+        applyEdit(ctx, { project: next, message: way ? `${t.name}: ${way} normally open` : `${t.name}: no normally open switch` });
+      } else {
+        applyEdit(ctx, rmuNormallyOpen(project, t.name, way));
+      }
+      return;
+    }
+    case 'rmuloop': {
+      if (t.kind !== 'rmu') return;
+      const lid = value?.trim() || undefined;
+      const next = assignRmuLoop(project, t.name, lid);
+      const lp = lid ? project.mvLoops?.find((l) => l.id === lid) : undefined;
+      applyEdit(ctx, { project: next, message: lp ? `${t.name} is now on ${lp.name}` : `${t.name} removed from loop` });
+      return;
+    }
     case 'mvadd': {
       if (t.kind !== 'mvswb' || !value || !MV_SOURCE_KINDS.includes(value as MvSourceKind)) return;
       applyEdit(ctx, applyDrop(project, { kind: 'mvsource', source: value as MvSourceKind }, { type: 'mvswb', gridId: t.gridId }));
