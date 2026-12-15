@@ -1094,5 +1094,208 @@ class TestRound6BuildingFillerStrip(unittest.TestCase):
                 self.assertEqual(out["command"]["levels"], expected_levels)
 
 
+class TestBoardsUnderNesting(unittest.TestCase):
+    def test_rebuilds_under_for_feeding_and_similar_phrasings(self) -> None:
+        cases = [
+            (
+                "1 MDB feeding 4 SMDBs and 2 MCCs",
+                [
+                    {"type": "MDB", "count": 1, "basis": "total"},
+                    {"type": "SMDB", "count": 4, "basis": "total", "under": "MDB"},
+                    {"type": "MCC", "count": 2, "basis": "total", "under": "MDB"},
+                ],
+                [
+                    {"type": "MDB", "count": 1, "basis": "total"},
+                    {"type": "SMDB", "count": 4, "basis": "total", "under": "MDB"},
+                    {"type": "MCC", "count": 2, "basis": "total"},
+                ],
+            ),
+            (
+                "1 EMDB feeding 3 ESMDBs and 1 EMCC",
+                [
+                    {"type": "EMDB", "count": 1, "basis": "total"},
+                    {"type": "ESMDB", "count": 3, "basis": "total"},
+                    {"type": "EMCC", "count": 1, "basis": "total", "under": "EMDB"},
+                ],
+                [
+                    {"type": "EMDB", "count": 1, "basis": "total"},
+                    {"type": "ESMDB", "count": 3, "basis": "total", "under": "EMDB"},
+                    {"type": "EMCC", "count": 1, "basis": "total"},
+                ],
+            ),
+            (
+                "1 emdb fedng 2 esmdbs + 3 emccs",
+                [
+                    {"type": "EMDB", "count": 1, "basis": "total"},
+                    {"type": "ESMDB", "count": 2, "basis": "total"},
+                    {"type": "EMCC", "count": 3, "basis": "total", "under": "ESMDB"},
+                ],
+                [
+                    {"type": "EMDB", "count": 1, "basis": "total"},
+                    {"type": "ESMDB", "count": 2, "basis": "total", "under": "EMDB"},
+                    {"type": "EMCC", "count": 3, "basis": "total"},
+                ],
+            ),
+            (
+                "1 mdb -> 3 smdbs and 2 dbs under SMDB-03",
+                [
+                    {"type": "MDB", "count": 1, "basis": "total"},
+                    {"type": "SMDB", "count": 3, "basis": "total"},
+                    {"type": "DB", "count": 2, "basis": "total", "under": "MDB"},
+                ],
+                [
+                    {"type": "MDB", "count": 1, "basis": "total"},
+                    {"type": "SMDB", "count": 3, "basis": "total", "under": "MDB"},
+                    {"type": "DB", "count": 2, "basis": "total", "under": "SMDB-03"},
+                ],
+            ),
+            (
+                "1 main board feed 2 sub-main boards each with 3 final boards",
+                [
+                    {"type": "MDB", "count": 1, "basis": "total"},
+                    {"type": "SMDB", "count": 2, "basis": "total"},
+                    {"type": "DB", "count": 3, "basis": "parent"},
+                ],
+                [
+                    {"type": "MDB", "count": 1, "basis": "total"},
+                    {"type": "SMDB", "count": 2, "basis": "total", "under": "MDB"},
+                    {"type": "DB", "count": 3, "basis": "parent", "under": "SMDB"},
+                ],
+            ),
+            (
+                "2 SMDBs each feeding 4 DBs",
+                [
+                    {"type": "SMDB", "count": 2, "basis": "total"},
+                    {"type": "DB", "count": 4, "basis": "parent"},
+                ],
+                [
+                    {"type": "SMDB", "count": 2, "basis": "total"},
+                    {"type": "DB", "count": 4, "basis": "parent", "under": "SMDB"},
+                ],
+            ),
+            (
+                "1 MDB feeding 2 SMDBs and 1 ESMDB",
+                [
+                    {"type": "MDB", "count": 1, "basis": "total"},
+                    {"type": "SMDB", "count": 2, "basis": "total"},
+                    {"type": "ESMDB", "count": 1, "basis": "total"},
+                ],
+                [
+                    {"type": "MDB", "count": 1, "basis": "total"},
+                    {"type": "SMDB", "count": 2, "basis": "total", "under": "MDB"},
+                    {"type": "ESMDB", "count": 1, "basis": "total", "under": "MDB"},
+                ],
+            ),
+        ]
+        for sentence, raw_groups, expected_groups in cases:
+            with self.subTest(sentence=sentence):
+                reading = {
+                    "v": 1,
+                    "type": "setup",
+                    "command": {"kind": "boards", "groups": raw_groups},
+                }
+                out = tidy(reading, sentence)
+                self.assertEqual(out["command"]["groups"], expected_groups)
+
+    def test_leaves_groups_alone_without_nesting_wording(self) -> None:
+        cases = [
+            (
+                "add 3 SMDBs and 6 DBs",
+                [
+                    {"type": "SMDB", "count": 3, "basis": "total"},
+                    {"type": "DB", "count": 6, "basis": "total"},
+                ],
+            ),
+            (
+                "4 SMDBs, 8 DBs",
+                [
+                    {"type": "SMDB", "count": 4, "basis": "total"},
+                    {"type": "DB", "count": 8, "basis": "total", "under": "SMDB-01"},
+                ],
+            ),
+        ]
+        for sentence, groups in cases:
+            with self.subTest(sentence=sentence):
+                reading = {
+                    "v": 1,
+                    "type": "setup",
+                    "command": {"kind": "boards", "groups": copy.deepcopy(groups)},
+                }
+                out = tidy(reading, sentence)
+                self.assertEqual(out["command"]["groups"], groups)
+
+
+class TestGotoPanelVsWords(unittest.TestCase):
+    def test_keeps_or_sets_panel_for_valid_board_names(self) -> None:
+        cases = [
+            (
+                "open MDB-04 load schedule",
+                {"v": 1, "type": "goto", "words": ["mdb-04"], "view": "schedule"},
+                {"v": 1, "type": "goto", "words": [], "panel": "MDB-04", "view": "schedule"},
+            ),
+            (
+                "go to smdb 8 sld",
+                {"v": 1, "type": "goto", "words": ["smdb", "8"], "panel": "smdb 8", "view": "sld"},
+                {"v": 1, "type": "goto", "words": [], "panel": "SMDB-08", "view": "sld"},
+            ),
+            (
+                "jump 2 DB-GF-09 floor plan",
+                {"v": 1, "type": "goto", "words": ["db-gf-09"], "view": "cad"},
+                {"v": 1, "type": "goto", "words": [], "panel": "DB-GF-09", "view": "cad"},
+            ),
+            (
+                "show me feeder table for EDB-07",
+                {"v": 1, "type": "goto", "words": ["feeder", "table"], "panel": "edb 7"},
+                {"v": 1, "type": "goto", "words": ["feeder", "table"], "panel": "EDB-07"},
+            ),
+        ]
+        for sentence, reading, expected in cases:
+            with self.subTest(sentence=sentence):
+                out = tidy(reading, sentence)
+                self.assertEqual(out, expected)
+
+    def test_moves_non_board_place_to_lowercase_words_and_preserves_view(self) -> None:
+        cases = [
+            (
+                "open floor plan for Wing Quartz",
+                {"v": 1, "type": "goto", "words": [], "panel": "WING-QUARTZ", "view": "cad"},
+                {"v": 1, "type": "goto", "words": ["wing", "quartz"], "view": "cad"},
+            ),
+            (
+                "show SLD for Pump House",
+                {"v": 1, "type": "goto", "words": [], "panel": "Pump House", "view": "sld"},
+                {"v": 1, "type": "goto", "words": ["pump", "house"], "view": "sld"},
+            ),
+            (
+                "jump to Generator Room schedule",
+                {"v": 1, "type": "goto", "words": ["Generator", "Room"], "view": "schedule"},
+                {"v": 1, "type": "goto", "words": ["generator", "room"], "view": "schedule"},
+            ),
+            (
+                "go to documents for Tower Quartz",
+                {"v": 1, "type": "goto", "words": [], "panel": "TOWER-QUARTZ", "view": "documents"},
+                {"v": 1, "type": "goto", "words": ["tower", "quartz"], "view": "documents"},
+            ),
+            (
+                "open floor plan for Block 4",
+                {"v": 1, "type": "goto", "words": [], "panel": "BLOCK-04", "view": "cad"},
+                {"v": 1, "type": "goto", "words": ["block", "4"], "view": "cad"},
+            ),
+            (
+                "open BOQ for annex building",
+                {"v": 1, "type": "goto", "words": [], "panel": "ANNEX", "view": "documents"},
+                {"v": 1, "type": "goto", "words": ["annex", "building"], "view": "documents"},
+            ),
+        ]
+        for sentence, reading, expected in cases:
+            with self.subTest(sentence=sentence):
+                out = tidy(reading, sentence)
+                self.assertEqual(out, expected)
+
+    def test_removes_invalid_panel_without_sentence(self) -> None:
+        out = tidy({"v": 1, "type": "goto", "words": [], "panel": "Pump Room", "view": "cad"})
+        self.assertEqual(out, {"v": 1, "type": "goto", "words": ["pump", "room"], "view": "cad"})
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -628,6 +628,10 @@ def main() -> int:
     args = parser.parse_args()
 
     testset_path = args.testset.resolve()
+    if (not testset_path.exists() or not testset_path.is_file()) and (
+        HERE / args.testset
+    ).is_file():
+        testset_path = (HERE / args.testset).resolve()
     if not testset_path.exists() or not testset_path.is_file():
         print(f"Error: testset file not found: {testset_path}", file=sys.stderr)
         return 1
@@ -807,7 +811,12 @@ def main() -> int:
             t0 = time.perf_counter()
             cached_rule = rules_by_text.get(text) if args.rules_first else None
             used_model = False
-            if cached_rule is not None and cached_rule.get("type") != "unclear":
+            early_guard = guard(text) if (args.checks and args.rules_first) else None
+            if early_guard is not None:
+                raw_out = json.dumps(early_guard, separators=(",", ":"), ensure_ascii=False)
+                parsed = early_guard
+                elapsed = time.perf_counter() - t0
+            elif cached_rule is not None and cached_rule.get("type") != "unclear":
                 raw_out = json.dumps(cached_rule, separators=(",", ":"), ensure_ascii=False)
                 parsed = cached_rule
                 elapsed = time.perf_counter() - t0

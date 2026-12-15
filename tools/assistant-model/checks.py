@@ -767,6 +767,506 @@ def _tidy_under(val: Any) -> Any:
     return tag if tag is not None else val
 
 
+# --- Boards nesting (`under`) repair helpers ---
+
+_PARENT_HIERARCHY: Dict[str, Tuple[str, ...]] = {
+    "MDB": (),
+    "EMDB": (),
+    "SMDB": ("MDB",),
+    "ESMDB": ("EMDB", "MDB"),
+    "MCC": ("MDB", "SMDB"),
+    "EMCC": ("EMDB", "ESMDB", "MDB"),
+    "DB": ("SMDB", "MDB", "ESMDB", "EMDB"),
+    "EDB": ("ESMDB", "EMDB", "SMDB", "MDB"),
+}
+
+# Longest terms first, matching src/assistant/terms.ts plus common loose abbreviations.
+_BOARD_TERMS_LOOKUP: Tuple[Tuple[str, str], ...] = tuple(
+    sorted(
+        [
+            ("mdb", "MDB"),
+            ("main distribution board", "MDB"),
+            ("main board", "MDB"),
+            ("main brd", "MDB"),
+            ("smdb", "SMDB"),
+            ("sub-main", "SMDB"),
+            ("sub main", "SMDB"),
+            ("submain", "SMDB"),
+            ("sub-main board", "SMDB"),
+            ("sub main board", "SMDB"),
+            ("submain board", "SMDB"),
+            ("submain brd", "SMDB"),
+            ("sub-main brd", "SMDB"),
+            ("sub main brd", "SMDB"),
+            ("sub-main distribution board", "SMDB"),
+            ("sub main distribution board", "SMDB"),
+            ("emdb", "EMDB"),
+            ("emergency mdb", "EMDB"),
+            ("emergency main distribution board", "EMDB"),
+            ("emergency main board", "EMDB"),
+            ("esmdb", "ESMDB"),
+            ("emergency smdb", "ESMDB"),
+            ("emergency sub-main", "ESMDB"),
+            ("emergency sub main", "ESMDB"),
+            ("emergency sub-main board", "ESMDB"),
+            ("emergency sub main board", "ESMDB"),
+            ("db", "DB"),
+            ("distribution board", "DB"),
+            ("final board", "DB"),
+            ("final distribution board", "DB"),
+            ("tpn db", "DB"),
+            ("spn db", "DB"),
+            ("edb", "EDB"),
+            ("emergency db", "EDB"),
+            ("emerg db", "EDB"),
+            ("emergency distribution board", "EDB"),
+            ("mcc", "MCC"),
+            ("motor control centre", "MCC"),
+            ("motor control center", "MCC"),
+            ("emcc", "EMCC"),
+            ("emergency mcc", "EMCC"),
+            ("emergency motor control centre", "EMCC"),
+            ("emergency motor control center", "EMCC"),
+        ],
+        key=lambda kv: len(kv[0]),
+        reverse=True,
+    )
+)
+
+_BOARD_TERM_RES: Tuple[Tuple[re.Pattern[str], str], ...] = tuple(
+    (
+        re.compile(
+            rf"(?<![a-z0-9-]){re.escape(term)}(?:['’]s|es|s)?(?=$|\s|[,.;:/])",
+            re.IGNORECASE,
+        ),
+        btype,
+    )
+    for term, btype in _BOARD_TERMS_LOOKUP
+)
+
+_BOARD_NESTING_CUE_RE = re.compile(
+    r"(?:\b(?:feeding|feedng|fedng|feeds|feed|fds|under|undr|fed\s+(?:by|from))\b"
+    r"|\beach\s+(?:feeding|feedng|fedng|feeds|feed|fds|with|w/|has|having|->|→)"
+    r"|->|→)",
+    re.IGNORECASE,
+)
+
+_BOARD_CLAUSE_SEP_RE = re.compile(
+    r"(?:(?:,\s*|\s+)\beach\s+(?:feeding|feedng|fedng|feeds|feed|fds|with|w/|has|having|->|→)\s+"
+    r"|\s+(?:\b(?:feeding|feedng|fedng|feeds|feed|fds)\b|->|→)\s+"
+    r"|\s*,\s*(?:and\s+)?"
+    r"|\s+\band\b\s+"
+    r"|\s*[&+]\s*)",
+    re.IGNORECASE,
+)
+
+_BOARD_EACH_SEP_RE = re.compile(
+    r"\beach\s+(?:feeding|feedng|fedng|feeds|feed|fds|with|w/|has|having|->|→)",
+    re.IGNORECASE,
+)
+
+_BOARD_FED_SEP_RE = re.compile(
+    r"(?:\b(?:feeding|feedng|fedng|feeds|feed|fds)\b|->|→)",
+    re.IGNORECASE,
+)
+
+_BOARD_EXPLICIT_UNDER_RE = re.compile(
+    r"^(.+?)\s+(?:under|undr|from|fed\s+(?:by|from))\s+(.+)$",
+    re.IGNORECASE,
+)
+
+_BOARD_LEAD_VERB_RE = re.compile(
+    r"^(?:add|ad|create|crt|make|mk|put|need|set\s*up|setup)\s+",
+    re.IGNORECASE,
+)
+
+_BOARD_PER_FLOOR_RE = re.compile(
+    r"(?:\b(?:per\s+floor|per\s+flr|on\s+each\s+floor|each\s+floor)\b|/\s*(?:floor|flr)\b)",
+    re.IGNORECASE,
+)
+
+
+def _match_board_type_exact(raw: str) -> Optional[str]:
+    cleaned = _normalize_spaces(re.sub(r"[.,;:!?]+$", "", raw.lower()))
+    if not cleaned:
+        return None
+    variants = [cleaned]
+    no_apos = re.sub(r"['’]s$", "", cleaned)
+    if no_apos != cleaned:
+        variants.append(no_apos)
+    if cleaned.endswith("s") and len(cleaned) > 2:
+        variants.append(cleaned[:-1])
+    if cleaned.endswith("es") and len(cleaned) > 3:
+        variants.append(cleaned[:-2])
+    for cand in variants:
+        for term, btype in _BOARD_TERMS_LOOKUP:
+            if cand == term:
+                return btype
+    return None
+
+
+def _match_board_type_in_clause(raw: str) -> Optional[str]:
+    for pat, btype in _BOARD_TERM_RES:
+        if pat.search(raw):
+            return btype
+    return None
+
+
+def _parse_parent_ref(raw: str) -> Optional[str]:
+    cleaned = _normalize_spaces(re.sub(r"[.,;:!?]+$", "", raw))
+    cleaned = re.sub(r"^(?:the|each|every)\s+", "", cleaned, flags=re.IGNORECASE).strip()
+    if not cleaned:
+        return None
+    tag = normalize_board_tag(cleaned)
+    if tag:
+        return tag
+    return _match_board_type_exact(cleaned)
+
+
+def _split_board_clauses(text: str) -> List[Tuple[str, bool, bool]]:
+    result: List[Tuple[str, bool, bool]] = []
+    last_idx = 0
+    fed_by_prev = False
+    each_from_prev = False
+    for m in _BOARD_CLAUSE_SEP_RE.finditer(text):
+        chunk = text[last_idx : m.start()].strip()
+        if chunk:
+            result.append((chunk, fed_by_prev, each_from_prev))
+        sep = m.group(0)
+        each_from_prev = bool(_BOARD_EACH_SEP_RE.search(sep))
+        fed_by_prev = (not each_from_prev) and bool(_BOARD_FED_SEP_RE.search(sep))
+        last_idx = m.end()
+    tail = text[last_idx:].strip()
+    if tail:
+        result.append((tail, fed_by_prev, each_from_prev))
+    return result
+
+
+def _rebuild_boards_under(groups: List[Dict[str, Any]], sentence: str) -> None:
+    """Rebuild `under` nesting on multi-group boards commands to match src/assistant/reader.ts."""
+    if len(groups) < 2:
+        return
+    line = _first_line_only(sentence)
+    if not line:
+        return
+    working = _normalize_spaces(line)
+    working = _POLITE_LEAD_RE.sub("", working).strip()
+    working = _TRAILING_POLITE_RE.sub("", working).strip()
+    working = re.sub(r"[.,;:!?]+$", "", working).strip()
+    if not _BOARD_NESTING_CUE_RE.search(working):
+        return
+
+    working = _BOARD_LEAD_VERB_RE.sub("", working).strip()
+    working = _normalize_spaces(_BOARD_PER_FLOOR_RE.sub(" ", working))
+    working = re.sub(r"\s+total$", "", working, flags=re.IGNORECASE).strip()
+
+    raw_clauses = _split_board_clauses(working)
+    if len(raw_clauses) < 2:
+        return
+
+    # Extract (board_type, explicit_under, fed_by_prev, each_from_prev) for clauses naming a board type.
+    parsed: List[Tuple[str, Optional[str], bool, bool]] = []
+    for clause_text, fed_by_prev, each_from_prev in raw_clauses:
+        explicit_under: Optional[str] = None
+        body = clause_text
+        um = _BOARD_EXPLICIT_UNDER_RE.match(clause_text)
+        if um:
+            p_ref = _parse_parent_ref(um.group(2))
+            if p_ref:
+                explicit_under = p_ref
+                body = um.group(1).strip()
+        btype = _match_board_type_in_clause(body)
+        if btype is None:
+            continue
+        parsed.append((btype, explicit_under, fed_by_prev, each_from_prev))
+
+    if len(parsed) != len(groups):
+        return
+
+    group_types = [g.get("type") for g in groups]
+    clause_types = [c[0] for c in parsed]
+    if clause_types != group_types:
+        return
+
+    rebuilt_under: List[Optional[str]] = []
+    prev_type: Optional[str] = None
+    for btype, explicit_under, fed_by_prev, each_from_prev in parsed:
+        if explicit_under is not None:
+            under: Optional[str] = explicit_under
+        elif (fed_by_prev or each_from_prev) and prev_type is not None:
+            under = prev_type
+        else:
+            under = None
+        rebuilt_under.append(under)
+        prev_type = btype
+
+    present_types: Set[str] = set(clause_types)
+    for idx, (grp, btype) in enumerate(zip(groups, clause_types)):
+        under = rebuilt_under[idx]
+        if under is None:
+            possible = [pt for pt in _PARENT_HIERARCHY.get(btype, ()) if pt in present_types]
+            if len(possible) == 1:
+                under = possible[0]
+            elif btype in ("DB", "EDB") and len(possible) > 1:
+                # Ambiguous DB/EDB parent without explicit wording: keep existing under as-is.
+                continue
+        if under is not None:
+            grp["under"] = under
+        else:
+            grp.pop("under", None)
+
+
+# --- Goto (`panel` vs `words`) repair helpers ---
+
+_GOTO_LEAD_VERB_RE = re.compile(
+    r"^(?:open|opn|show(?:\s+me)?|shw(?:\s+me)?|go\s+(?:to|2)|goto|gotto|gto|"
+    r"take\s+me\s+(?:to|2)|jump\s+(?:to|2)|jmp\s+(?:to|2)|navigate\s+to)\s+",
+    re.IGNORECASE,
+)
+
+_GOTO_BOARD_TAG_RE = re.compile(
+    r"\b("
+    r"(?:lv-mdb|lv-emdb|esmdb|emdb|emcc|smdb|mdb|mcc|edb|db)-[a-z0-9]+(?:-[a-z0-9]+)*"
+    r"|(?:esmdb|emdb|emcc|smdb|mdb|mcc|edb|db)(?:[\s-]\d{1,4}[a-z]?|\d{1,4}[a-z]?)"
+    r"|[a-z]{2,6}-\d{1,4}[a-z]?"
+    r")\b",
+    re.IGNORECASE,
+)
+
+_NON_BOARD_TAG_PREFIXES: Set[str] = {
+    "LEVEL",
+    "FLOOR",
+    "TOWER",
+    "BLOCK",
+    "WING",
+    "BLDG",
+    "VILLA",
+    "PODIUM",
+    "ROOM",
+    "ZONE",
+    "AREA",
+    "PLOT",
+    "UNIT",
+    "PHASE",
+    "STAGE",
+    "PART",
+    "PAGE",
+    "LINE",
+    "PLAN",
+    "SHEET",
+    "PROJ",
+    "JOB",
+    "NO",
+}
+
+# Longest match first: standard VIEW_TERMS from src/assistant/terms.ts plus loose spellings.
+_GOTO_VIEW_PHRASES: Tuple[str, ...] = tuple(
+    sorted(
+        [
+            "single line diagram",
+            "single-line diagram",
+            "singl line daigram",
+            "single line diag",
+            "bill of quantities",
+            "bill of qty",
+            "project settings",
+            "projct setings",
+            "prjct settngs",
+            "proj settngs",
+            "load schedules",
+            "load schedule",
+            "load scheudle",
+            "ld sched",
+            "single line",
+            "single-line",
+            "cad drawings",
+            "cad drawing",
+            "cad drawng",
+            "cad drwngs",
+            "floor plan",
+            "floorplan",
+            "flr plan",
+            "schedules",
+            "schedule",
+            "sched",
+            "documents",
+            "document",
+            "documnts",
+            "settings",
+            "setting",
+            "settngs",
+            "setings",
+            "drawings",
+            "drawing",
+            "drwngs",
+            "reports",
+            "report",
+            "plans",
+            "plan",
+            "docs",
+            "sld",
+            "cad",
+            "boq",
+        ],
+        key=len,
+        reverse=True,
+    )
+)
+
+_GOTO_VIEW_RES: Tuple[Tuple[re.Pattern[str], Tuple[str, ...]], ...] = tuple(
+    (
+        re.compile(rf"\b{re.escape(phrase)}\b", re.IGNORECASE),
+        tuple(w for w in re.split(r"[^a-z0-9]+", phrase.lower()) if w),
+    )
+    for phrase in _GOTO_VIEW_PHRASES
+)
+
+_GOTO_STOP_WORDS: Set[str] = {
+    "a",
+    "an",
+    "the",
+    "to",
+    "of",
+    "for",
+    "in",
+    "on",
+    "at",
+    "me",
+    "my",
+    "please",
+    "pls",
+    "plz",
+    "thanks",
+    "thx",
+    "page",
+    "tab",
+    "view",
+    "screen",
+    "open",
+    "opn",
+    "show",
+    "shw",
+    "go",
+    "goto",
+    "gotto",
+    "gto",
+    "take",
+    "jump",
+    "jmp",
+    "navigate",
+}
+
+
+def _extract_goto_board_tag(text: str) -> Optional[Tuple[str, str]]:
+    for m in _GOTO_BOARD_TAG_RE.finditer(text):
+        raw = m.group(1)
+        tag = normalize_board_tag(raw)
+        if not tag:
+            continue
+        prefix = tag.split("-", 1)[0]
+        if prefix in _NON_BOARD_TAG_PREFIXES:
+            continue
+        return tag, raw
+    return None
+
+
+def _is_valid_goto_panel(raw: Any) -> Optional[str]:
+    if not isinstance(raw, str):
+        return None
+    cleaned = _normalize_spaces(re.sub(r"[.,;:!?]+$", "", raw))
+    if not cleaned:
+        return None
+    found = _extract_goto_board_tag(cleaned)
+    if found is None:
+        return None
+    tag, matched = found
+    if matched.strip().lower() != cleaned.lower():
+        return None
+    return tag
+
+
+def _split_goto_words(text: str) -> List[str]:
+    tokens = [w.strip("-") for w in re.split(r"[^a-z0-9-]+", text.lower())]
+    return [w for w in tokens if w and w not in _GOTO_STOP_WORDS]
+
+
+def _tidy_goto(out: Dict[str, Any], sentence: Optional[str]) -> None:
+    """Decide `panel` vs `words` on a goto reading while leaving `view` untouched."""
+    if not sentence:
+        if "panel" in out:
+            valid_tag = _is_valid_goto_panel(out["panel"])
+            if valid_tag is not None:
+                out["panel"] = valid_tag
+            else:
+                bad_panel = out.pop("panel", "")
+                extra_words = _split_goto_words(str(bad_panel)) if isinstance(bad_panel, str) else []
+                existing = (
+                    [str(w).strip().lower() for w in out["words"] if isinstance(w, str) and str(w).strip()]
+                    if isinstance(out.get("words"), list)
+                    else []
+                )
+                merged = list(existing)
+                for w in extra_words:
+                    if w not in merged:
+                        merged.append(w)
+                out["words"] = merged
+        elif isinstance(out.get("words"), list):
+            out["words"] = [
+                str(w).strip().lower() for w in out["words"] if isinstance(w, str) and str(w).strip()
+            ]
+        return
+
+    line = _first_line_only(sentence)
+    remainder = _normalize_spaces(line)
+    remainder = _POLITE_LEAD_RE.sub("", remainder).strip()
+    remainder = _TRAILING_POLITE_RE.sub("", remainder).strip()
+    remainder = re.sub(r"[.,;:!?]+$", "", remainder).strip()
+    remainder = _GOTO_LEAD_VERB_RE.sub("", remainder).strip()
+
+    tag_found = _extract_goto_board_tag(remainder)
+    if tag_found is not None:
+        tag, matched = tag_found
+        remainder_no_tag = _normalize_spaces(
+            re.sub(rf"\b{re.escape(matched)}\b", " ", remainder, count=1, flags=re.IGNORECASE)
+        )
+        # Strip view phrases so only non-view search words remain.
+        cleaned_rem = remainder_no_tag
+        for pat, _ in _GOTO_VIEW_RES:
+            if pat.search(cleaned_rem):
+                cleaned_rem = _normalize_spaces(pat.sub(" ", cleaned_rem))
+        out["panel"] = tag
+        out["words"] = _split_goto_words(cleaned_rem)
+        return
+
+    # No valid board name in sentence: remove panel and put named place into lowercase words.
+    had_panel = "panel" in out
+    out.pop("panel", None)
+
+    cleaned_rem = remainder
+    removed_view_tokens: Set[str] = set()
+    for pat, v_tokens in _GOTO_VIEW_RES:
+        if pat.search(cleaned_rem):
+            cleaned_rem = _normalize_spaces(pat.sub(" ", cleaned_rem))
+            removed_view_tokens.update(v_tokens)
+    sentence_words = _split_goto_words(cleaned_rem)
+
+    if had_panel or not isinstance(out.get("words"), list):
+        out["words"] = sentence_words
+        return
+
+    cur_words = [
+        str(w).strip().lower() for w in out["words"] if isinstance(w, str) and str(w).strip()
+    ]
+    if not cur_words and sentence_words:
+        out["words"] = sentence_words
+    elif cur_words and sentence_words and cur_words != sentence_words and any(
+        w in removed_view_tokens for w in cur_words
+    ):
+        out["words"] = sentence_words
+    else:
+        out["words"] = cur_words
+
+
 # --- Building repair helpers ---
 
 _BUILDING_WORD_MAP: Dict[str, str] = {
@@ -1149,6 +1649,8 @@ def tidy(reading: Dict[str, Any], sentence: Optional[str] = None) -> Dict[str, A
                             floors["to"] = _tidy_level(floors["to"])
                         if isinstance(floors.get("list"), list):
                             floors["list"] = [_tidy_level(x) for x in floors["list"]]
+                if sentence and all(isinstance(g, dict) for g in groups):
+                    _rebuild_boards_under(groups, sentence)
 
         elif kind == "rename":
             mode = cmd.get("mode")
@@ -1180,8 +1682,7 @@ def tidy(reading: Dict[str, Any], sentence: Optional[str] = None) -> Dict[str, A
                         return direct_rename
 
     elif r_type == "goto":
-        if "panel" in out:
-            out["panel"] = _tidy_panel_tag(out["panel"])
+        _tidy_goto(out, sentence)
 
     elif r_type == "question":
         q = out.get("question")
