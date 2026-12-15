@@ -16,6 +16,8 @@ import { partInfo, partKey, partMains, type SldPart } from '../diagram/mvShow';
 import { supplyPoint } from '../diagram/supplyPoint';
 import { isScheduleCircuit } from '../calc/loadSchedule';
 import { rmuRecord, rmuTeeOffs, rmuWays } from '../calc/hvSupply';
+import { mvGenerationKva, mvSourceGridId, mvSourcesOf } from '../calc/mvSources';
+import { mvSourceRatingText } from '../diagram/mvSwitchboardLayout';
 import { rmuAddPlan } from './mvGrow';
 import { rmuChoices, rmuUsed, substationNames, type RmuChoice } from './substations';
 import { METER_TYPES, RMU_CONFIGS, type Board, type Feeder, type Project } from '../types';
@@ -36,6 +38,8 @@ export type SldTarget =
   | { kind: 'several'; items: PickItem[] }
   | { kind: 'rmu'; name: string }
   | { kind: 'substation'; name: string }
+  | { kind: 'mvswb'; gridId: string }
+  | { kind: 'mvsrc'; id: string }
   | { kind: 'canvas' };
 
 export interface SldMenuState {
@@ -67,7 +71,8 @@ export interface SldMenuState {
 export const SLD_MENU_ACTIONS: readonly string[] = [
   'edit', 'schedule', 'diagram', 'add', 'copy', 'paste', 'duplicate', 'repeat', 'move', 'supplyfrom', 'addupstream', 'connectto', 'moveto', 'order', 'rename', 'cabletype', 'lengthchecked', 'delete', 'plan', 'zoom', 'properties',
   'quickfix', 'editcable', 'change', 'together', 'similar', 'below', 'select', 'deselect', 'txsizing', 'hv', 'addsupply', 'scenario', 'tieop', 'tierating', 'tieremove',
-  'undo', 'redo', 'branch', 'showall', 'fit', 'grid', 'text', 'values', 'colour', 'export', 'part', 'txsubstation', 'txrmu', 'rmuconfig', 'rmunop', 'addtx', 'rmuremove', 'faultadd', 'faultmv', 'faultat', 'faultremove', 'inltxremove'
+  'undo', 'redo', 'branch', 'showall', 'fit', 'grid', 'text', 'values', 'colour', 'export', 'part', 'txsubstation', 'txrmu', 'rmuconfig', 'rmunop', 'addtx', 'rmuremove', 'faultadd', 'faultmv', 'faultat', 'faultremove', 'inltxremove',
+  'mvadd', 'mvcoupler', 'mvgrid', 'mvsets', 'mvnplus1', 'mvoff', 'mvremove'
 ];
 
 /** Actions the drawing does itself (its view, its cable editor); the page is not told of them. */
@@ -451,6 +456,53 @@ function canvasMenu(s: SldMenuState) {
   return { head: { icon: 'sld', title: 'System diagram', detail: project.name } satisfies CtxHead, items, label: 'Diagram menu' };
 }
 
+/** MV switchboard menu: add generation/storage sources, bus coupler, grid in/out of service, and MV supply card. */
+function mvSwbMenu(s: SldMenuState, gridId: string) {
+  const { project } = s;
+  const grid = (project.gridSources ?? []).find((g) => g.id === gridId) ?? (!gridId ? project.gridSources?.[0] : undefined);
+  if (gridId && !grid) return null;
+  const sources = mvSourcesOf(project).filter((x) => (mvSourceGridId(project, x) ?? '') === (grid?.id ?? ''));
+  if (!grid && !sources.length) return null;
+  const totalKva = mvGenerationKva(project, grid?.id);
+  const title = grid?.name || grid?.id || 'MV switchboard';
+  const detail = sources.length ? `${sources.length} ${sources.length === 1 ? 'source' : 'sources'} · ${totalKva} kVA` : 'No MV sources';
+  const addSub: CtxEntry[] = [
+    row('Generator sets', 'mvadd|generator'),
+    row('Solar PV', 'mvadd|pv'),
+    row('Battery', 'mvadd|battery'),
+    row('Wind', 'mvadd|wind'),
+    row('Other', 'mvadd|other')
+  ];
+  const items = groups(
+    [
+      { label: 'Add source', icon: 'plus', sub: addSub },
+      { label: 'Coupler', icon: 'join', sub: [row('Closed', 'mvcoupler|closed', { now: !grid?.couplerOpen }), row('Open', 'mvcoupler|open', { now: !!grid?.couplerOpen })] },
+      { label: 'Grid', icon: 'power', sub: [row('In service', 'mvgrid|on', { now: !grid?.off }), row('Off', 'mvgrid|off', { now: !!grid?.off })] }
+    ],
+    [row('MV supply and RMUs…', 'hv', { icon: 'hv' })]
+  );
+  return { head: { icon: 'hv', title, detail } satisfies CtxHead, items, label: `${title} menu` };
+}
+
+/** MV source column menu: edit, sets and N+1 standby (generators only), off toggle, and remove. */
+function mvSrcMenu(s: SldMenuState, id: string) {
+  const src = (s.project.mvSources ?? []).find((x) => x.id === id);
+  if (!src) return null;
+  const sets = typeof src.units === 'number' && Number.isFinite(src.units) && src.units >= 1 ? Math.round(src.units) : 1;
+  const detail = src.kind === 'generator' ? mvSourceRatingText(src) : `${src.kva} kVA`;
+  const genRows: CtxEntry[] = src.kind === 'generator'
+    ? [
+      { label: 'Sets', icon: 'gauge', sub: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => row(String(n), `mvsets|${n}`, { now: sets === n })) },
+      row('N+1 standby', 'mvnplus1', { on: !!src.nPlusOne, off: sets <= 1 })
+    ]
+    : [];
+  const items = groups(
+    [row('Edit…', 'hv', { icon: 'edtext' }), ...genRows, row('Off', 'mvoff', { on: !!src.off })],
+    [row(`Remove ${src.name}`, 'mvremove', { icon: 'delete', bad: true })]
+  );
+  return { head: { icon: 'hv', title: src.name, detail } satisfies CtxHead, items, label: `${src.name} menu` };
+}
+
 /** The menu of a target: its header, its rows and the label of the menu; null when the target is gone. `here` is the board
  * on screen on the Board tab (its own Board diagram row is left off). */
 export function sldMenu(s: SldMenuState, t: SldTarget, where: SldWhere = 'system', here?: string): { head: CtxHead; items: CtxEntry[]; label: string } | null {
@@ -462,6 +514,8 @@ export function sldMenu(s: SldMenuState, t: SldTarget, where: SldWhere = 'system
     case 'tie': return tieMenu(s, t.id);
     case 'several': return severalMenu(s, t.items);
     case 'rmu': case 'substation': return mvMenu(s, t);
+    case 'mvswb': return mvSwbMenu(s, t.gridId);
+    case 'mvsrc': return mvSrcMenu(s, t.id);
     case 'canvas': return canvasMenu(s);
   }
 }

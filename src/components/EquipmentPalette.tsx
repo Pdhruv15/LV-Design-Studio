@@ -53,7 +53,7 @@ const CATS: { id: string; label: string; groups: string[]; sym?: string; icon?: 
   { id: 'components', label: 'Components', groups: ['My components'], icon: Box },
   { id: 'equipment', label: 'My equipment', groups: ['My equipment'], icon: Database }
 ];
-const WHERE: Record<DropTarget['type'], string> = { bus: 'Busbar', feeder: 'Feeder', canvas: 'Canvas', rmu: 'RMU', tx: 'Transformer' };
+const WHERE: Record<DropTarget['type'], string> = { bus: 'Busbar', feeder: 'Feeder', canvas: 'Canvas', rmu: 'RMU', tx: 'Transformer', mvswb: 'MV switchboard' };
 const STRIP = 8;
 
 /** Equipment library for building the SLD, a thin strip beside the
@@ -245,7 +245,7 @@ export default function EquipmentPalette({ docked, shortCircuit, voltageDrop, mo
     <span className="palette-dots" aria-hidden>{dropsOn(item).map((t) => <i key={t} className={t} />)}</span>
   );
   const symbol = (item: PaletteItem, size?: number) => {
-    const key = itemKey(item);
+    const key = item.kind === 'mvsource' ? 'generator' : itemKey(item);
     if (hasSymbol(key)) return <PaletteSymbol k={key} size={size} />;
     const Icon = iconOf(item);
     return <Icon size={size ?? 20} strokeWidth={1.6} className="palette-ic" aria-hidden />;

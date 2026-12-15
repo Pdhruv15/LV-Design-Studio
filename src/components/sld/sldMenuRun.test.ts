@@ -47,13 +47,23 @@ describe('the SLD menu runner', () => {
       case 'rmunop': return [{ kind: 'rmu', name: 'RMU-1' }, 'R2'];
       case 'inltxremove': return [{ kind: 'inlinetx', feederId: 'FF-LAB' }, undefined];
       case 'addtx': case 'rmuremove': return [{ kind: 'rmu', name: 'RMU-1' }, undefined];
+      case 'mvadd': return [{ kind: 'mvswb', gridId: 'GRID-1' }, 'generator'];
+      case 'mvcoupler': return [{ kind: 'mvswb', gridId: 'GRID-1' }, 'open'];
+      case 'mvgrid': return [{ kind: 'mvswb', gridId: 'GRID-1' }, 'off'];
+      case 'mvsets': return [{ kind: 'mvsrc', id: 'MVS-1' }, '3'];
+      case 'mvnplus1': case 'mvoff': case 'mvremove': return [{ kind: 'mvsrc', id: 'MVS-1' }, undefined];
       default: return [{ kind: 'canvas' }, undefined];
     }
   };
   it.each(SLD_MENU_ACTIONS.filter((a) => !SLD_VIEW_ACTIONS.includes(a)))('%s reaches the page', (action) => {
     const [t, v] = target(action);
     // A failing circuit, so Quick fix has something to run; the order target is the second way, so it moves.
-    const failing: Project = { ...project, feeders: project.feeders.map((f) => (f.id === 'FF-LAB' ? { ...f, cableCsaMm2: 4 } : f)) };
+    const failing: Project = {
+      ...project,
+      gridSources: [{ id: 'GRID-1', name: 'GRID-1', kv: 11 }],
+      mvSources: [{ id: 'MVS-1', name: 'G1', kind: 'generator', gridSourceId: 'GRID-1', kva: 2000, units: 2, xdPct: 15 }],
+      feeders: project.feeders.map((f) => (f.id === 'FF-LAB' ? { ...f, cableCsaMm2: 4 } : f))
+    };
     const calls = run(t, action, v, { project: failing, calcProject: failing });
     expect(calls.length, action).toBeGreaterThan(0);
   });
@@ -215,6 +225,64 @@ describe('the SLD menu runner', () => {
       const calls = run(board, 'paste', undefined, { copiedBoard: undefined, copiedLoads: ['GF-HVAC', 'GF-LTG'] });
       expect(calls).toHaveLength(1);
       expect((calls[0][1] as { message: string }).message).toBe('Pasted 2 loads at the end of SMDB-FF');
+    });
+  });
+  describe('MV switchboard and MV source actions', () => {
+    const base: Project = {
+      ...project,
+      gridSources: [{ id: 'GRID-1', name: 'GRID-1', kv: 11 }],
+      mvSources: [{ id: 'MVS-1', name: 'G1', kind: 'generator', gridSourceId: 'GRID-1', kva: 2000, units: 2, nPlusOne: true, xdPct: 15 }]
+    };
+    const swb: SldTarget = { kind: 'mvswb', gridId: 'GRID-1' };
+    const src: SldTarget = { kind: 'mvsrc', id: 'MVS-1' };
+    const oneStep = (t: SldTarget, action: string, value?: string, p: Project = base) => {
+      const calls = run(t, action, value, { project: p, calcProject: p });
+      expect(calls).toHaveLength(1);
+      expect(calls[0][0]).toBe('apply');
+      return calls[0][1] as { project: Project; message: string };
+    };
+    it('mvadd adds generator sets (units 2) or PV tied to the switchboard grid in one undo step', () => {
+      const g = oneStep(swb, 'mvadd', 'generator');
+      const addedG = g.project.mvSources![g.project.mvSources!.length - 1];
+      expect(addedG).toMatchObject({ kind: 'generator', units: 2, gridSourceId: 'GRID-1' });
+      expect(g.message).toContain('(undo with ⌘Z)');
+      const pv = oneStep(swb, 'mvadd', 'pv');
+      const addedPv = pv.project.mvSources![pv.project.mvSources!.length - 1];
+      expect(addedPv).toMatchObject({ kind: 'pv', gridSourceId: 'GRID-1' });
+    });
+    it('mvcoupler and mvgrid toggle couplerOpen and off in one undo step', () => {
+      const opened = oneStep(swb, 'mvcoupler', 'open');
+      expect(opened.project.gridSources?.[0].couplerOpen).toBe(true);
+      expect(opened.message).toBe('Coupler open (undo with ⌘Z)');
+      const closed = oneStep(swb, 'mvcoupler', 'closed', opened.project);
+      expect(closed.project.gridSources?.[0].couplerOpen).toBeUndefined();
+      expect(closed.message).toBe('Coupler closed (undo with ⌘Z)');
+      const off = oneStep(swb, 'mvgrid', 'off');
+      expect(off.project.gridSources?.[0].off).toBe(true);
+      expect(off.message).toBe('Grid off: island case (undo with ⌘Z)');
+      const on = oneStep(swb, 'mvgrid', 'on', off.project);
+      expect(on.project.gridSources?.[0].off).toBeUndefined();
+      expect(on.message).toBe('Grid in service (undo with ⌘Z)');
+    });
+    it('mvsets clamps 1..8, clears nPlusOne at 1; mvnplus1, mvoff and mvremove each take one undo step', () => {
+      const three = oneStep(src, 'mvsets', '3');
+      expect(three.project.mvSources?.[0].units).toBe(3);
+      expect(three.message).toBe('G1: 3 sets on the synchronising panel (undo with ⌘Z)');
+      const clamped = oneStep(src, 'mvsets', '99');
+      expect(clamped.project.mvSources?.[0].units).toBe(8);
+      const single = oneStep(src, 'mvsets', '1');
+      expect(single.project.mvSources?.[0].units).toBe(1);
+      expect(single.project.mvSources?.[0].nPlusOne).toBeUndefined();
+      // N+1 ignored when sets = 1.
+      expect(run(src, 'mvnplus1', undefined, { project: single.project, calcProject: single.project })).toEqual([]);
+      const npOff = oneStep(src, 'mvnplus1');
+      expect(npOff.project.mvSources?.[0].nPlusOne).toBeUndefined();
+      const npOn = oneStep(src, 'mvnplus1', undefined, npOff.project);
+      expect(npOn.project.mvSources?.[0].nPlusOne).toBe(true);
+      const off = oneStep(src, 'mvoff');
+      expect(off.project.mvSources?.[0].off).toBe(true);
+      const removed = oneStep(src, 'mvremove');
+      expect(removed.project.mvSources).toBeUndefined();
     });
   });
 });

@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.476', date: '2026-12-15',
+    items: [
+      { title: 'MV switchboard and source menus on the SLD', text: 'SLD: right-click the MV switchboard to add generator sets (in parallel on a synchronising panel), solar PV, battery or wind, open or close the coupler, or switch the grid off; right-click a source to change its sets, N+1, Off or remove it. MV sources can also be dropped from the equipment strip.' }
+    ]
+  },
+  {
     version: '2.475', date: '2026-12-11',
     items: [
       { title: 'MV switchboard and sources on the SLD', text: 'When MV sources are entered (Panels → Transformers → MV supply and RMUs), the system SLD draws the MV switchboard between the grid source and the RMU ring: bus A, and bus B with the bus coupler (closed or open) when a source is on section B. Above the bus each source has its own column: genset (sets and N+1), solar PV, wind, battery or other, its step-up transformer and its breaker. Each bus shows its Ik″ max / min. With the grid off, the incomer is drawn open with an OFF mark and the bus levels are those of the island. Off sources are drawn dashed. The print is black and white like the rest of the sheet. Projects without MV sources draw as before.' }

@@ -1353,7 +1353,7 @@ export default function SystemDiagram({
     e.preventDefault();
     const inl = (e.target as Element).closest('g.inltx')?.getAttribute('data-lv-id')?.split(':').slice(1).join(':');
     if (inl && project.feeders.some((x) => x.id === inl && x.inlineTx)) { openMenu({ kind: 'inlinetx', feederId: inl }, e.clientX, e.clientY); return; }
-    const hit = (e.target as Element).closest('g.tie, g.tx, g.fd, g.bd, g.rmu, g.ss-frame');
+    const hit = (e.target as Element).closest('g.mvSwb-src, g.mvSwb, g.tie, g.tx, g.fd, g.bd, g.rmu, g.ss-frame');
     const id = hit?.getAttribute('data-lv-id')?.split(':').slice(1).join(':');
     if (hit && id && (hit.classList.contains('fd') || hit.classList.contains('bd'))) {
       // On one of two or more picked: the menu of all of them. On anything else the picks end.
@@ -1363,7 +1363,9 @@ export default function SystemDiagram({
     }
     if (hit && picked.length) setPicked([]);
     let t: SldTarget = { kind: 'canvas' };
-    if (hit?.classList.contains('tie') && hit.getAttribute('data-tie')) t = { kind: 'tie', id: hit.getAttribute('data-tie')! };
+    if (hit?.classList.contains('mvSwb-src') && hit.getAttribute('data-mv-src')) t = { kind: 'mvsrc', id: hit.getAttribute('data-mv-src')! };
+    else if (hit?.classList.contains('mvSwb')) t = { kind: 'mvswb', gridId: hit.getAttribute('data-grid') || project.gridSources?.[0]?.id || '' };
+    else if (hit?.classList.contains('tie') && hit.getAttribute('data-tie')) t = { kind: 'tie', id: hit.getAttribute('data-tie')! };
     else if (hit?.classList.contains('rmu') && hit.getAttribute('data-rmu')) t = { kind: 'rmu', name: hit.getAttribute('data-rmu')! };
     else if (hit?.classList.contains('ss-frame') && hit.getAttribute('data-ss')) t = { kind: 'substation', name: hit.getAttribute('data-ss')! };
     else if (hit?.classList.contains('tx') && id) { t = { kind: 'supply', boardId: id }; onSelectBoard(id); }
