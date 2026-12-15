@@ -30,6 +30,7 @@ export interface SldMenuCtx {
   selectFeeder: (id: string) => void;
   editBoard: (id: string) => void;
   editFeeder: (id: string) => void;
+  editRmu: (name: string) => void;
   openSchedule: (boardId: string) => void;
   openBoardDiagram: (boardId: string) => void;
   addLoad: (boardId: string, preset: Partial<Feeder>) => void;
@@ -130,7 +131,9 @@ export function runSldMenu(ctx: SldMenuCtx, t: SldTarget, action: string, value?
   const item: MoveItem | undefined = picked;
   switch (action) {
     case 'edit':
-      if (boardId) { ctx.selectBoard(boardId); ctx.editBoard(boardId); } else if (feederId) ctx.editFeeder(feederId);
+      if (t.kind === 'rmu') ctx.editRmu(t.name);
+      else if (boardId) { ctx.selectBoard(boardId); ctx.editBoard(boardId); }
+      else if (feederId) ctx.editFeeder(feederId);
       return;
     case 'schedule': if (boardId) ctx.openSchedule(boardId); return;
     case 'diagram': if (boardId) { ctx.selectBoard(boardId); ctx.openBoardDiagram(boardId); } return;
