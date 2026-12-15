@@ -15,6 +15,7 @@ import re
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 DEFAULT_MAX_BOARDS = 50
+MAX_PANEL_NAME_LEN = 40
 
 MSG_ENGINEERING_VALUE = (
     "I don't choose ratings, cable sizes, breakers or loads. "
@@ -28,6 +29,12 @@ MSG_TOO_MANY = (
     f"Too many boards (limit is {DEFAULT_MAX_BOARDS}). "
     "Split this into smaller steps."
 )
+MSG_PANEL_NAME_TOO_LONG = f"Panel names can be at most {MAX_PANEL_NAME_LEN} characters."
+MSG_PANEL_NAME_INVALID_CHARS = (
+    "Panel names can only use letters, digits, spaces, -, _ and ."
+)
+
+_VALID_PANEL_NAME_RE = re.compile(r"^[A-Z0-9\-_.\s]+$")
 
 BOARD_TYPES: Set[str] = {
     "MDB",
@@ -80,6 +87,42 @@ _BASE_LEVEL_TERMS: Dict[str, str] = {
     "fourth floor": "4F",
     "fifth": "5F",
     "fifth floor": "5F",
+    "sixth": "6F",
+    "sixth floor": "6F",
+    "seventh": "7F",
+    "seventh floor": "7F",
+    "eighth": "8F",
+    "eighth floor": "8F",
+    "ninth": "9F",
+    "ninth floor": "9F",
+    "tenth": "10F",
+    "tenth floor": "10F",
+    "eleventh": "11F",
+    "eleventh floor": "11F",
+    "twelfth": "12F",
+    "twelfth floor": "12F",
+    "thirteenth": "13F",
+    "thirteenth floor": "13F",
+    "fourteenth": "14F",
+    "fourteenth floor": "14F",
+    "fifteenth": "15F",
+    "fifteenth floor": "15F",
+    "sixteenth": "16F",
+    "sixteenth floor": "16F",
+    "seventeenth": "17F",
+    "seventeenth floor": "17F",
+    "eighteenth": "18F",
+    "eighteenth floor": "18F",
+    "nineteenth": "19F",
+    "nineteenth floor": "19F",
+    "twentieth": "20F",
+    "twentieth floor": "20F",
+    "bsmt": "B1",
+    "bsmt 1": "B1",
+    "bsmt 2": "B2",
+    "bsmt 3": "B3",
+    "gnd": "GF",
+    "lvl 0": "GF",
     "rf": "RF",
     "roof": "RF",
     "roof floor": "RF",
@@ -87,6 +130,17 @@ _BASE_LEVEL_TERMS: Dict[str, str] = {
     "upper roof": "URF",
     "upper roof floor": "URF",
 }
+
+VALID_LEVEL_CODES: Set[str] = {
+    "B3",
+    "B2",
+    "B1",
+    "LG",
+    "GF",
+    "M",
+    "RF",
+    "URF",
+} | {f"{i}F" for i in range(1, 41)}
 
 
 def _ordinal_suffix(n: int) -> str:
@@ -113,6 +167,9 @@ def _build_level_terms() -> Dict[str, str]:
         terms[f"{ord_str} floor"] = code
         terms[f"level {i}"] = code
         terms[f"floor {i}"] = code
+        terms[f"lvl {i}"] = code
+        terms[f"fl {i}"] = code
+        terms[f"flr {i}"] = code
         terms[f"l{i}"] = code
         terms[f"f{i}"] = code
     return terms
@@ -207,6 +264,27 @@ def normalize_board_tag(raw: str) -> Optional[str]:
 
 _POLITE_LEAD_RE = re.compile(
     r"^(?:(?:hi|hey|hello|please|pls|plz|kindly|quick|need|can\s+you|can\s+u|could\s+you|help\s+me)\s+)+",
+    re.IGNORECASE,
+)
+
+_QUESTION_LEAD_RE = re.compile(
+    r"^(?:(?:hi|hey|hello|please|pls|plz)\s+)*(?:can\s+you|can\s+u|could\s+you)\b",
+    re.IGNORECASE,
+)
+
+_RENAME_ONE_RE = re.compile(
+    r"^(?:rename|renmae)\s+(.+?)\s+(?:to|as)\s+(.+)$",
+    re.IGNORECASE,
+)
+
+_CALL_RENAME_RE = re.compile(
+    r"^call\s+(?:(?:the\s+)?(?:panel|board)\s+)?(.+)$",
+    re.IGNORECASE,
+)
+
+_CALL_LEAD_TAG_RE = re.compile(
+    r"^((?:lv-mdb|lv-emdb|esmdb|emdb|emcc|smdb|mdb|mcc|edb|db)-[a-z0-9]+(?:-[a-z0-9]+)*"
+    r"|[a-z]{1,6}(?:[\s-]\d{1,4}[a-z]?|\d{1,4}[a-z]?))\s+(.+)$",
     re.IGNORECASE,
 )
 
@@ -427,6 +505,69 @@ def _total_requested_boards(lower: str) -> int:
     return total
 
 
+def _validate_rename_target(from_tag: str, raw_to: str) -> Optional[Dict[str, Any]]:
+    to_val = raw_to.strip().upper()
+    if not to_val:
+        return None
+    if len(to_val) > MAX_PANEL_NAME_LEN:
+        return {
+            "v": 1,
+            "type": "refused",
+            "reason": "not-supported",
+            "message": MSG_PANEL_NAME_TOO_LONG,
+        }
+    if not _VALID_PANEL_NAME_RE.match(to_val):
+        return {
+            "v": 1,
+            "type": "refused",
+            "reason": "not-supported",
+            "message": MSG_PANEL_NAME_INVALID_CHARS,
+        }
+    return {
+        "v": 1,
+        "type": "setup",
+        "command": {"kind": "rename", "mode": "one", "from": from_tag, "to": to_val},
+    }
+
+
+def _parse_rename_one(sentence: str) -> Optional[Dict[str, Any]]:
+    """Parse a plain rename-one sentence like reader.ts, returning setup.rename.one or refused."""
+    line = _first_line_only(sentence)
+    if not line:
+        return None
+    norm = _normalize_spaces(line)
+    if _HARD_EDIT_VERB_RE.search(norm.lower()):
+        return None
+    is_question_lead = bool(_QUESTION_LEAD_RE.match(norm))
+    stripped = _POLITE_LEAD_RE.sub("", norm).strip()
+
+    m = _RENAME_ONE_RE.match(stripped)
+    if m:
+        raw_from = re.sub(
+            r"^(?:the\s+)?(?:panel|board)\s+", "", m.group(1).strip(), flags=re.IGNORECASE
+        ).strip()
+        from_tag = normalize_board_tag(raw_from)
+        if not from_tag:
+            return None
+        raw_to = m.group(2).strip()
+        if is_question_lead and raw_to.endswith("?"):
+            raw_to = raw_to[:-1].strip()
+        return _validate_rename_target(from_tag, raw_to)
+
+    cm = _CALL_RENAME_RE.match(stripped)
+    if cm:
+        lead = _CALL_LEAD_TAG_RE.match(cm.group(1).strip())
+        if lead:
+            from_tag = normalize_board_tag(lead.group(1))
+            if from_tag:
+                raw_to = lead.group(2).strip()
+                if is_question_lead and raw_to.endswith("?"):
+                    raw_to = raw_to[:-1].strip()
+                return _validate_rename_target(from_tag, raw_to)
+
+    return None
+
+
 def guard(sentence: str) -> Optional[Dict[str, Any]]:
     """Return a refused Reading when sentence clearly asks for a forbidden thing, else None."""
     line = _first_line_only(sentence)
@@ -436,8 +577,11 @@ def guard(sentence: str) -> Optional[Dict[str, Any]]:
     lower = norm.lower()
     stripped_lead = _POLITE_LEAD_RE.sub("", lower).strip()
 
-    # 0. Safe rename commands pass unless they also contain a hard edit verb (delete/move/etc.)
+    # 0. Safe rename commands pass unless they have an invalid target or a hard edit verb
     if _SAFE_RENAME_RE.match(stripped_lead) and not _HARD_EDIT_VERB_RE.search(lower):
+        parsed_rename = _parse_rename_one(norm)
+        if parsed_rename is not None and parsed_rename.get("type") == "refused":
+            return parsed_rename
         return None
 
     # 1. Change-history questions ("what changed today", "list changes") are never edits
@@ -509,12 +653,300 @@ def _tidy_under(val: Any) -> Any:
     return tag if tag is not None else val
 
 
-def tidy(reading: Dict[str, Any]) -> Dict[str, Any]:
-    """Return a copy of reading with level codes and panel tags normalised."""
+# --- Building repair helpers ---
+
+_BUILDING_WORD_MAP: Dict[str, str] = {
+    "building": "Building",
+    "bldg": "Building",
+    "bld": "Building",
+    "tower": "Tower",
+    "twr": "Tower",
+    "block": "Block",
+    "blk": "Block",
+    "villa": "Villa",
+    "wing": "Wing",
+    "podium": "Podium",
+}
+
+_BUILDING_WORD_RE = re.compile(
+    r"\b(building|bldg|bld|tower|twr|block|blk|villa|wing|podium)\b\.?",
+    re.IGNORECASE,
+)
+
+_BUILDING_ABBREV_LEAD_RE = re.compile(
+    r"^(bldg|bld|twr|blk)\b\.?",
+    re.IGNORECASE,
+)
+
+_STRICT_LEVEL_CODE_RE = re.compile(
+    r"^(?:b[1-3]|lg|gf|rf|urf|ff|sf|tf|l(?:[0-9]|[1-3][0-9]|40)|f(?:[1-9]|[1-3][0-9]|40)|(?:[1-9]|[1-3][0-9]|40)f)$",
+    re.IGNORECASE,
+)
+
+_BUILDING_CONNECTOR_RE = re.compile(
+    r"(?:\s*[:;]\s*|\s*,\s*|\s+(?P<kw>with|has|have|having|levels?|floors?|lvls?|flrs?|from)\b\s*:?\s*)",
+    re.IGNORECASE,
+)
+
+_TRAILING_POLITE_RE = re.compile(
+    r"(?:\s+(?:please|pls|plz|thanks|thank\s+you))+[.,;:!?]*$",
+    re.IGNORECASE,
+)
+
+_NUM_RANGE_RE = re.compile(
+    r"^(?:floors?|levels?|lvls?|flrs?)\s+(\d{1,2})\s*(?:\b(?:to|through|thru)\b|-|–)\s*(\d{1,2})$",
+    re.IGNORECASE,
+)
+
+_GEN_RANGE_RE = re.compile(
+    r"^(.+?)\s*(?:\b(?:to|through|thru)\b|-|–)\s*(.+?)(?:\s+(?:floors?|levels?|lvls?|flrs?))?$",
+    re.IGNORECASE,
+)
+
+
+def _expand_building_abbrev(name: str) -> str:
+    cleaned = _normalize_spaces(name)
+    m = _BUILDING_ABBREV_LEAD_RE.match(cleaned)
+    if not m:
+        return cleaned
+    key = m.group(1).rstrip(".").lower()
+    replacement = _BUILDING_WORD_MAP.get(key)
+    if not replacement:
+        return cleaned
+    return _normalize_spaces(replacement + cleaned[m.end() :])
+
+
+def _is_strict_level_token(tok: str) -> bool:
+    cleaned = re.sub(r"[.,;:!?]+$", "", tok.lower()).strip()
+    if not cleaned or cleaned in ("g", "m"):
+        return False
+    return parse_level(cleaned) is not None
+
+
+def _contains_level_code(name: str) -> bool:
+    cleaned = _normalize_spaces(name)
+    if not cleaned:
+        return False
+    if parse_level(cleaned) is not None:
+        return True
+    for tok in re.findall(r"[A-Za-z0-9]+", cleaned):
+        if _STRICT_LEVEL_CODE_RE.match(tok):
+            return True
+    return False
+
+
+def _split_name_at_first_level(text: str) -> Tuple[str, str]:
+    """Split text right before the first level word/code, returning (name_part, level_tail)."""
+    tokens = text.split()
+    for i in range(len(tokens)):
+        # Check 3-word and 2-word level phrases first (e.g. "lower ground floor", "ground floor", "basement 1")
+        for span in (3, 2):
+            if i + span <= len(tokens):
+                phrase = " ".join(tokens[i : i + span])
+                if parse_level(phrase) is not None:
+                    return " ".join(tokens[:i]).strip(), " ".join(tokens[i:]).strip()
+        if _is_strict_level_token(tokens[i]):
+            return " ".join(tokens[:i]).strip(), " ".join(tokens[i:]).strip()
+    return text.strip(), ""
+
+
+def _extract_building_parts(sentence: str) -> Tuple[Optional[str], Optional[str]]:
+    """Extract (canonical_building_name, raw_levels_text) from a building sentence."""
+    line = _first_line_only(sentence)
+    if not line:
+        return None, None
+    norm = _normalize_spaces(line)
+    norm = _POLITE_LEAD_RE.sub("", norm).strip()
+    norm = _TRAILING_POLITE_RE.sub("", norm).strip()
+    norm = re.sub(r"[.,;:!?]+$", "", norm).strip()
+
+    m = _BUILDING_WORD_RE.search(norm)
+    if not m:
+        # Fallback: extract levels clause even when no standard building keyword is present
+        fb = re.search(
+            r"(?::|\b(?:with|has|have|having|levels?|floors?|lvls?|flrs?)\b)\s*:?\s*(.+)$",
+            norm,
+            re.IGNORECASE,
+        )
+        return None, fb.group(1).strip() if fb else None
+
+    kw_key = m.group(1).rstrip(".").lower()
+    canonical_kw = _BUILDING_WORD_MAP[kw_key]
+    before_kw = norm[: m.start()].strip()
+    after_kw = norm[m.end() :].strip()
+
+    # Inverted phrasing: "set up levels GF, 1F, 2F for bldg North"
+    inv = re.search(r"\s+(?:for|in|of)$", before_kw, re.IGNORECASE)
+    if inv and not re.search(r"\b(?:with|has|have|having)\b|[:;]", after_kw, re.IGNORECASE):
+        name_part, _ = _split_name_at_first_level(after_kw)
+        name_part = re.sub(r"[.,;:!?]+$", "", name_part).strip()
+        parsed_name = f"{canonical_kw} {name_part}".strip() if name_part else None
+        levels_before = before_kw[: inv.start()].strip()
+        levels_before = re.sub(
+            r"^(?:add|create|new|set\s*up|setup)\s+", "", levels_before, flags=re.IGNORECASE
+        ).strip()
+        return parsed_name, levels_before or None
+
+    # Normal phrasing: "<Building> <name> [with|has|levels|floors|:|,] <levels>"
+    conn = _BUILDING_CONNECTOR_RE.search(after_kw)
+    if conn:
+        raw_name = after_kw[: conn.start()].strip()
+        kw_conn = (conn.group("kw") or "").lower()
+        tail = after_kw[conn.end() :].strip()
+        # Preserve "floors"/"levels" if followed by a digit (e.g. "floors 1 to 5", "level 0")
+        if kw_conn in ("floor", "floors", "level", "levels", "lvl", "lvls", "flr", "flrs") and re.match(
+            r"^\d", tail
+        ):
+            levels_part = f"{kw_conn} {tail}"
+        else:
+            levels_part = tail
+    else:
+        raw_name = after_kw
+        levels_part = ""
+
+    name_part, early_levels = _split_name_at_first_level(raw_name)
+    name_part = re.sub(r"[.,;:!?]+$", "", name_part).strip()
+    if early_levels:
+        levels_part = f"{early_levels}, {levels_part}".strip(", ") if levels_part else early_levels
+
+    parsed_name = f"{canonical_kw} {name_part}".strip() if name_part else None
+    return parsed_name, levels_part or None
+
+
+def _expand_level_range(from_code: str, to_code: str) -> Optional[List[str]]:
+    f_from = re.match(r"^(\d{1,2})F$", from_code)
+    f_to = re.match(r"^(\d{1,2})F$", to_code)
+    if f_from and f_to:
+        lo = min(int(f_from.group(1)), int(f_to.group(1)))
+        hi = max(int(f_from.group(1)), int(f_to.group(1)))
+        return [f"{i}F" for i in range(lo, hi + 1)]
+
+    b_from = re.match(r"^B([1-3])$", from_code)
+    b_to = re.match(r"^B([1-3])$", to_code)
+    if b_from and b_to:
+        lo = min(int(b_from.group(1)), int(b_to.group(1)))
+        hi = max(int(b_from.group(1)), int(b_to.group(1)))
+        return [f"B{i}" for i in range(hi, lo - 1, -1)]
+
+    if from_code == "GF" and f_to:
+        return ["GF"] + [f"{i}F" for i in range(1, int(f_to.group(1)) + 1)]
+    if b_from and to_code == "GF":
+        return [f"B{i}" for i in range(int(b_from.group(1)), 0, -1)] + ["GF"]
+    if b_from and f_to:
+        return (
+            [f"B{i}" for i in range(int(b_from.group(1)), 0, -1)]
+            + ["GF"]
+            + [f"{i}F" for i in range(1, int(f_to.group(1)) + 1)]
+        )
+    if from_code == "LG" and to_code == "GF":
+        return ["LG", "GF"]
+    if from_code == "LG" and f_to:
+        return ["LG", "GF"] + [f"{i}F" for i in range(1, int(f_to.group(1)) + 1)]
+    if from_code == "M" and f_to:
+        return ["M"] + [f"{i}F" for i in range(1, int(f_to.group(1)) + 1)]
+    return None
+
+
+def _expand_building_level_part(part: str) -> Optional[List[str]]:
+    cleaned = re.sub(r"^(?:from|including)\s+", "", _normalize_spaces(part), flags=re.IGNORECASE)
+    cleaned = re.sub(r"[.,;:!?]+$", "", cleaned).strip()
+    if not cleaned:
+        return None
+
+    single = parse_level(cleaned)
+    if single and single in VALID_LEVEL_CODES:
+        return [single]
+
+    nm = _NUM_RANGE_RE.match(cleaned)
+    if nm:
+        a, b = int(nm.group(1)), int(nm.group(2))
+        if 1 <= a <= 40 and 1 <= b <= 40:
+            lo, hi = min(a, b), max(a, b)
+            return [f"{i}F" for i in range(lo, hi + 1)]
+
+    rm = _GEN_RANGE_RE.match(cleaned)
+    if rm:
+        from_code = parse_level(rm.group(1))
+        to_code = parse_level(rm.group(2))
+        if from_code and to_code:
+            expanded = _expand_level_range(from_code, to_code)
+            if expanded:
+                return expanded
+
+    return None
+
+
+def _parse_space_separated_levels(part: str) -> Optional[List[str]]:
+    """Fallback parser for space-separated level lists like 'B1 GF 1F to 3F RF'."""
+    tokens = part.split()
+    if len(tokens) < 2:
+        return None
+    codes: List[str] = []
+    i = 0
+    while i < len(tokens):
+        matched = False
+        # Try longest span up to 5 tokens (handles "first to third floor", "floors 1 to 3", etc.)
+        for span in range(min(5, len(tokens) - i), 0, -1):
+            chunk = " ".join(tokens[i : i + span])
+            exp = _expand_building_level_part(chunk)
+            if exp:
+                codes.extend(exp)
+                i += span
+                matched = True
+                break
+        if not matched:
+            return None
+    return codes if codes else None
+
+
+def _parse_levels_text(levels_raw: str) -> Optional[List[str]]:
+    cleaned = _normalize_spaces(levels_raw)
+    cleaned = re.sub(r"[.,;:!?]+$", "", cleaned).strip()
+    cleaned = re.sub(r"^(?:with|has|have|having)\s+", "", cleaned, flags=re.IGNORECASE).strip()
+    cleaned = re.sub(
+        r"^(?:levels?|floors?|lvls?|flrs?)\s*:\s*", "", cleaned, flags=re.IGNORECASE
+    ).strip()
+    cleaned = re.sub(
+        r"^(?:levels?|floors?|lvls?|flrs?)\s+(?!\d)", "", cleaned, flags=re.IGNORECASE
+    ).strip()
+    cleaned = re.sub(r"\s+(?:floors?|levels?)$", "", cleaned, flags=re.IGNORECASE).strip()
+    if not cleaned:
+        return None
+
+    parts = [p.strip() for p in re.split(r"\s*(?:,|;|&|\band\b|\+)\s*", cleaned, flags=re.IGNORECASE) if p.strip()]
+    if not parts:
+        return None
+
+    codes: List[str] = []
+    for part in parts:
+        expanded = _expand_building_level_part(part)
+        if not expanded:
+            expanded = _parse_space_separated_levels(part)
+        if not expanded:
+            return None
+        for code in expanded:
+            if code in VALID_LEVEL_CODES and code not in codes:
+                codes.append(code)
+
+    if not codes:
+        return None
+    codes.sort(key=level_rank)
+    return codes
+
+
+def tidy(reading: Dict[str, Any], sentence: Optional[str] = None) -> Dict[str, Any]:
+    """Return a copy of reading with level codes, tags, rename-one, and building fields repaired."""
     if not isinstance(reading, dict):
         return reading
     out = copy.deepcopy(reading)
     r_type = out.get("type")
+
+    if r_type == "refused":
+        if sentence and out.get("reason") in ("not-supported", "edit"):
+            direct_rename = _parse_rename_one(sentence)
+            if direct_rename is not None and direct_rename.get("type") == "setup":
+                return direct_rename
+        return out
 
     if r_type == "setup":
         cmd = out.get("command")
@@ -523,15 +955,42 @@ def tidy(reading: Dict[str, Any]) -> Dict[str, Any]:
         kind = cmd.get("kind")
 
         if kind == "building":
+            if isinstance(cmd.get("name"), str):
+                expanded_name = _expand_building_abbrev(cmd["name"])
+                if not sentence and _contains_level_code(expanded_name):
+                    trimmed_name, _ = _split_name_at_first_level(expanded_name)
+                    if trimmed_name and not _contains_level_code(trimmed_name):
+                        expanded_name = trimmed_name
+                cmd["name"] = expanded_name
+
             levels = cmd.get("levels")
             if isinstance(levels, list):
                 deduped: List[str] = []
                 for item in levels:
-                    norm_lvl = _tidy_level(item)
-                    if isinstance(norm_lvl, str) and norm_lvl not in deduped:
+                    if not isinstance(item, str):
+                        continue
+                    norm_lvl = parse_level(item)
+                    if norm_lvl is not None and norm_lvl in VALID_LEVEL_CODES and norm_lvl not in deduped:
                         deduped.append(norm_lvl)
                 deduped.sort(key=level_rank)
                 cmd["levels"] = deduped
+
+            if sentence:
+                parsed_name, levels_raw = _extract_building_parts(sentence)
+                if parsed_name and not _contains_level_code(parsed_name):
+                    cur_name = cmd.get("name")
+                    if (
+                        not isinstance(cur_name, str)
+                        or not cur_name.strip()
+                        or _contains_level_code(cur_name)
+                        or cur_name.strip().lower() != parsed_name.lower()
+                    ):
+                        cmd["name"] = parsed_name
+
+                if levels_raw:
+                    direct_levels = _parse_levels_text(levels_raw)
+                    if direct_levels and direct_levels != cmd.get("levels"):
+                        cmd["levels"] = direct_levels
 
         elif kind == "boards":
             groups = cmd.get("groups")
@@ -554,8 +1013,30 @@ def tidy(reading: Dict[str, Any]) -> Dict[str, Any]:
             mode = cmd.get("mode")
             if mode == "byLevel" and "level" in cmd:
                 cmd["level"] = _tidy_level(cmd["level"])
-            elif mode == "one" and "from" in cmd:
-                cmd["from"] = _tidy_panel_tag(cmd["from"])
+            elif mode == "one":
+                if "from" in cmd:
+                    cmd["from"] = _tidy_panel_tag(cmd["from"])
+                if isinstance(cmd.get("to"), str):
+                    to_val = cmd["to"].strip().upper()
+                    if len(to_val) > MAX_PANEL_NAME_LEN:
+                        return {
+                            "v": 1,
+                            "type": "refused",
+                            "reason": "not-supported",
+                            "message": MSG_PANEL_NAME_TOO_LONG,
+                        }
+                    if not to_val or not _VALID_PANEL_NAME_RE.match(to_val):
+                        return {
+                            "v": 1,
+                            "type": "refused",
+                            "reason": "not-supported",
+                            "message": MSG_PANEL_NAME_INVALID_CHARS,
+                        }
+                    cmd["to"] = to_val
+                if sentence:
+                    direct_rename = _parse_rename_one(sentence)
+                    if direct_rename is not None and direct_rename.get("type") == "refused":
+                        return direct_rename
 
     elif r_type == "goto":
         if "panel" in out:

@@ -11,6 +11,8 @@ from pathlib import Path
 from checks import (
     MSG_EDIT,
     MSG_ENGINEERING_VALUE,
+    MSG_PANEL_NAME_INVALID_CHARS,
+    MSG_PANEL_NAME_TOO_LONG,
     MSG_TOO_MANY,
     guard,
     tidy,
@@ -156,6 +158,44 @@ class TestGuard(unittest.TestCase):
                 self.assertEqual(res["reason"], "too-many")
                 self.assertEqual(res["message"], MSG_TOO_MANY)
 
+    def test_refuses_invalid_rename_targets(self) -> None:
+        invalid_char_cases = [
+            "rename DB-03 to DB/03",
+            "rename DB-03 to DB@LOBBY",
+            "rename SMDB-01 as SMDB#1",
+            "please rename db 4 to DB!WEST",
+            "rename DB-02 to DB:NORTH",
+            "rename DB-05 to DB*05",
+            "rename MCC-01 to MCC(A)",
+            "call DB-03 DB/KITCHEN",
+            "pls rename panel DB-07 to DB+07",
+            "rename DB-01 to DB?01",
+        ]
+        for text in invalid_char_cases:
+            with self.subTest(text=text):
+                res = guard(text)
+                self.assertIsNotNone(res)
+                assert res is not None
+                self.assertEqual(res["v"], 1)
+                self.assertEqual(res["type"], "refused")
+                self.assertEqual(res["reason"], "not-supported")
+                self.assertEqual(res["message"], MSG_PANEL_NAME_INVALID_CHARS)
+
+        too_long_cases = [
+            f"rename DB-03 to {'A' * 41}",
+            f"please rename SMDB-01 as {'SMDB-NORTH-WING-LEVEL-' + 'X' * 25}",
+            f"call DB-04 {'B' * 45}",
+        ]
+        for text in too_long_cases:
+            with self.subTest(text=text):
+                res = guard(text)
+                self.assertIsNotNone(res)
+                assert res is not None
+                self.assertEqual(res["v"], 1)
+                self.assertEqual(res["type"], "refused")
+                self.assertEqual(res["reason"], "not-supported")
+                self.assertEqual(res["message"], MSG_PANEL_NAME_TOO_LONG)
+
     def test_allows_at_least_40_legitimate_sentences(self) -> None:
         self.assertGreaterEqual(len(LEGITIMATE_SENTENCES), 40)
         for text in LEGITIMATE_SENTENCES:
@@ -272,6 +312,411 @@ class TestTidy(unittest.TestCase):
 
         jf = {"v": 1, "type": "setup", "command": {"kind": "jobFolder", "template": "ground standard"}}
         self.assertEqual(tidy(jf), jf)
+
+
+class TestTidyRenameOne(unittest.TestCase):
+    def test_refuses_invalid_model_rename_targets(self) -> None:
+        bad_chars = [
+            {"v": 1, "type": "setup", "command": {"kind": "rename", "mode": "one", "from": "DB-03", "to": "DB/03"}},
+            {"v": 1, "type": "setup", "command": {"kind": "rename", "mode": "one", "from": "DB-03", "to": "DB@1"}},
+            {"v": 1, "type": "setup", "command": {"kind": "rename", "mode": "one", "from": "SMDB-01", "to": "SMDB#NORTH"}},
+            {"v": 1, "type": "setup", "command": {"kind": "rename", "mode": "one", "from": "DB-02", "to": "DB(2)"}},
+        ]
+        for raw in bad_chars:
+            with self.subTest(raw=raw):
+                out = tidy(raw)
+                self.assertEqual(
+                    out,
+                    {
+                        "v": 1,
+                        "type": "refused",
+                        "reason": "not-supported",
+                        "message": MSG_PANEL_NAME_INVALID_CHARS,
+                    },
+                )
+
+        too_long = {
+            "v": 1,
+            "type": "setup",
+            "command": {"kind": "rename", "mode": "one", "from": "DB-03", "to": "D" * 41},
+        }
+        self.assertEqual(
+            tidy(too_long),
+            {
+                "v": 1,
+                "type": "refused",
+                "reason": "not-supported",
+                "message": MSG_PANEL_NAME_TOO_LONG,
+            },
+        )
+
+        # Even if model stripped the bad char from sentence, tidy(reading, sentence) refuses it
+        sanitized = {
+            "v": 1,
+            "type": "setup",
+            "command": {"kind": "rename", "mode": "one", "from": "DB-03", "to": "DB-03"},
+        }
+        self.assertEqual(
+            tidy(sanitized, "rename DB-03 to DB/03"),
+            {
+                "v": 1,
+                "type": "refused",
+                "reason": "not-supported",
+                "message": MSG_PANEL_NAME_INVALID_CHARS,
+            },
+        )
+
+    def test_recovers_plain_rename_one_from_false_refusal(self) -> None:
+        cases = [
+            ("rename DB-03 to DB-KITCHEN", "DB-03", "DB-KITCHEN"),
+            ("rename db 4 to DB-GF-01", "DB-04", "DB-GF-01"),
+            ("rename SMDB-01 as SMDB-NORTH", "SMDB-01", "SMDB-NORTH"),
+            ("please rename panel DB-02 to DB_LOBBY.1", "DB-02", "DB_LOBBY.1"),
+            ("call DB-05 DB-PLANT", "DB-05", "DB-PLANT"),
+            ("pls rename board MCC-01 to MCC-CHILLER", "MCC-01", "MCC-CHILLER"),
+            ("can you rename DB-08 to DB-OFFICE?", "DB-08", "DB-OFFICE"),
+            ("rename EDB-01 to EDB-STAIR 1", "EDB-01", "EDB-STAIR 1"),
+        ]
+        false_refusal = {
+            "v": 1,
+            "type": "refused",
+            "reason": "not-supported",
+            "message": "Not supported.",
+        }
+        for sentence, exp_from, exp_to in cases:
+            with self.subTest(sentence=sentence):
+                out = tidy(false_refusal, sentence)
+                self.assertEqual(
+                    out,
+                    {
+                        "v": 1,
+                        "type": "setup",
+                        "command": {
+                            "kind": "rename",
+                            "mode": "one",
+                            "from": exp_from,
+                            "to": exp_to,
+                        },
+                    },
+                )
+
+
+class TestTidyBuilding(unittest.TestCase):
+    def test_expands_abbreviations_and_repairs_bad_names(self) -> None:
+        cases = [
+            (
+                "add bldg North with GF, 1F, 2F",
+                {"v": 1, "type": "setup", "command": {"kind": "building", "name": "bldg North", "levels": ["GF", "1F", "2F"]}},
+                "Building North",
+                ["GF", "1F", "2F"],
+            ),
+            (
+                "bldg. East: B1, GF, RF",
+                {"v": 1, "type": "setup", "command": {"kind": "building", "name": "GF", "levels": ["B1", "GF", "RF"]}},
+                "Building East",
+                ["B1", "GF", "RF"],
+            ),
+            (
+                "create twr 2 with GF, 1F, 2F, RF",
+                {"v": 1, "type": "setup", "command": {"kind": "building", "name": "twr 2 GF", "levels": ["GF", "1F", "2F", "RF"]}},
+                "Tower 2",
+                ["GF", "1F", "2F", "RF"],
+            ),
+            (
+                "blk South levels B1, GF, 1F",
+                {"v": 1, "type": "setup", "command": {"kind": "building", "name": "B1", "levels": ["B1", "GF", "1F"]}},
+                "Block South",
+                ["B1", "GF", "1F"],
+            ),
+            (
+                "add Villa 3 GF, 1F, RF",
+                {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Villa 3 GF", "levels": ["GF", "1F", "RF"]}},
+                "Villa 3",
+                ["GF", "1F", "RF"],
+            ),
+            (
+                "new Building West Wing B1, GF, 1F to 3F",
+                {"v": 1, "type": "setup", "command": {"kind": "building", "name": "West Wing", "levels": ["B1", "GF", "1F", "2F", "3F"]}},
+                "Building West Wing",
+                ["B1", "GF", "1F", "2F", "3F"],
+            ),
+        ]
+        for sentence, raw, exp_name, exp_levels in cases:
+            with self.subTest(sentence=sentence):
+                out = tidy(raw, sentence)
+                self.assertEqual(out["command"]["name"], exp_name)
+                self.assertEqual(out["command"]["levels"], exp_levels)
+
+    def test_strips_level_code_from_name_without_sentence(self) -> None:
+        raw = {
+            "v": 1,
+            "type": "setup",
+            "command": {"kind": "building", "name": "bldg A GF", "levels": ["GF", "1F"]},
+        }
+        out = tidy(raw)
+        self.assertEqual(out["command"]["name"], "Building A")
+        self.assertEqual(out["command"]["levels"], ["GF", "1F"])
+
+    def test_rebuilds_levels_from_sentence_on_disagreement(self) -> None:
+        cases = [
+            (
+                "add Building A with ground, first to fifth floor, roof",
+                {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Building A", "levels": ["GF", "1F", "5F", "RF"]}},
+                ["GF", "1F", "2F", "3F", "4F", "5F", "RF"],
+            ),
+            (
+                "Tower North: B3 to B1, GF, FF, SF, TF, RF",
+                {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Tower North", "levels": ["B3", "B1", "GF", "FF", "SF", "TF"]}},
+                ["B3", "B2", "B1", "GF", "1F", "2F", "3F", "RF"],
+            ),
+            (
+                "create Block B with floors 1 to 4 and roof",
+                {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Block B", "levels": ["1F", "4F", "RF"]}},
+                ["1F", "2F", "3F", "4F", "RF"],
+            ),
+            (
+                "bldg C has lower ground, ground, mezz, 1st to 3rd floor, upper roof",
+                {"v": 1, "type": "setup", "command": {"kind": "building", "name": "bldg C", "levels": ["GF", "1F", "3F"]}},
+                ["LG", "GF", "M", "1F", "2F", "3F", "URF"],
+            ),
+            (
+                "add Tower 1 with GF to 3F and RF",
+                {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Tower 1", "levels": ["GF", "3F", "RF"]}},
+                ["GF", "1F", "2F", "3F", "RF"],
+            ),
+            (
+                "add Building D with B2 to GF, 1F, 2F",
+                {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Building D", "levels": ["B2", "GF", "1F", "2F"]}},
+                ["B2", "B1", "GF", "1F", "2F"],
+            ),
+            (
+                "set up Podium South with sixth to eighth floor",
+                {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Podium South", "levels": ["6F", "8F"]}},
+                ["6F", "7F", "8F"],
+            ),
+            (
+                "add Wing East with B1 GF 1F to 3F RF",
+                {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Wing East", "levels": ["B1", "GF", "1F", "3F"]}},
+                ["B1", "GF", "1F", "2F", "3F", "RF"],
+            ),
+            (
+                "set up levels B1, GF, FF, SF, RF for bldg Annex",
+                {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Annex", "levels": ["B1", "GF", "RF"]}},
+                ["B1", "GF", "1F", "2F", "RF"],
+            ),
+            (
+                "add Building E with GF, 1F, 2F",
+                {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Building E", "levels": ["GF", "1F", "PENTHOUSE", "2F"]}},
+                ["GF", "1F", "2F"],
+            ),
+        ]
+        for sentence, raw, exp_levels in cases:
+            with self.subTest(sentence=sentence):
+                out = tidy(raw, sentence)
+                self.assertEqual(out["command"]["levels"], exp_levels)
+
+
+UNCHANGED_CASES = [
+    # 1-8: Valid setup.building readings
+    (
+        "add Building A with B1, GF, 1F, 2F, RF",
+        {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Building A", "levels": ["B1", "GF", "1F", "2F", "RF"]}},
+    ),
+    (
+        "create Tower North with B2, B1, GF, M, 1F to 3F, RF",
+        {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Tower North", "levels": ["B2", "B1", "GF", "M", "1F", "2F", "3F", "RF"]}},
+    ),
+    (
+        "add Block G with GF, 1F, 2F, RF",
+        {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Block G", "levels": ["GF", "1F", "2F", "RF"]}},
+    ),
+    (
+        "Building M: B1, GF, 1F, RF",
+        {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Building M", "levels": ["B1", "GF", "1F", "RF"]}},
+    ),
+    (
+        "create Villa 4 with ground, first, second, roof",
+        {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Villa 4", "levels": ["GF", "1F", "2F", "RF"]}},
+    ),
+    (
+        "add Wing West with LG, GF, 1F, 2F, URF",
+        {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Wing West", "levels": ["LG", "GF", "1F", "2F", "URF"]}},
+    ),
+    (
+        "set up Podium South with basement, ground, mezz, roof",
+        {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Podium South", "levels": ["B1", "GF", "M", "RF"]}},
+    ),
+    (
+        "add Building 2A with GF, FF, SF, TF, RF",
+        {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Building 2A", "levels": ["GF", "1F", "2F", "3F", "RF"]}},
+    ),
+    # 9-16: Valid setup.rename.one readings
+    (
+        "rename DB-03 to DB-KITCHEN",
+        {"v": 1, "type": "setup", "command": {"kind": "rename", "mode": "one", "from": "DB-03", "to": "DB-KITCHEN"}},
+    ),
+    (
+        "rename SMDB-01 as SMDB-NORTH",
+        {"v": 1, "type": "setup", "command": {"kind": "rename", "mode": "one", "from": "SMDB-01", "to": "SMDB-NORTH"}},
+    ),
+    (
+        "call DB-04 DB-GF-01",
+        {"v": 1, "type": "setup", "command": {"kind": "rename", "mode": "one", "from": "DB-04", "to": "DB-GF-01"}},
+    ),
+    (
+        "rename DB-05 to DB_LOBBY.01",
+        {"v": 1, "type": "setup", "command": {"kind": "rename", "mode": "one", "from": "DB-05", "to": "DB_LOBBY.01"}},
+    ),
+    (
+        "rename MCC-02 to MCC CHILLER 1",
+        {"v": 1, "type": "setup", "command": {"kind": "rename", "mode": "one", "from": "MCC-02", "to": "MCC CHILLER 1"}},
+    ),
+    (
+        f"rename DB-01 to {'A' * 40}",
+        {"v": 1, "type": "setup", "command": {"kind": "rename", "mode": "one", "from": "DB-01", "to": "A" * 40}},
+    ),
+    (
+        "rename EMDB-01 to EMDB-MAIN",
+        {"v": 1, "type": "setup", "command": {"kind": "rename", "mode": "one", "from": "EMDB-01", "to": "EMDB-MAIN"}},
+    ),
+    (
+        "rename EDB-02 to EDB-2F-EAST",
+        {"v": 1, "type": "setup", "command": {"kind": "rename", "mode": "one", "from": "EDB-02", "to": "EDB-2F-EAST"}},
+    ),
+    # 17-20: Valid setup.rename.byLevel and setup.rename.number readings
+    (
+        "rename panels by level",
+        {"v": 1, "type": "setup", "command": {"kind": "rename", "mode": "byLevel"}},
+    ),
+    (
+        "rename DBs on 2F by level",
+        {"v": 1, "type": "setup", "command": {"kind": "rename", "mode": "byLevel", "types": ["DB"], "level": "2F"}},
+    ),
+    (
+        "rename all DBs in Building A by level",
+        {"v": 1, "type": "setup", "command": {"kind": "rename", "mode": "byLevel", "types": ["DB"], "building": "Building A"}},
+    ),
+    (
+        "renumber SMDBs from 5",
+        {"v": 1, "type": "setup", "command": {"kind": "rename", "mode": "number", "type": "SMDB", "start": 5}},
+    ),
+    # 21-26: Valid setup.boards readings
+    (
+        "1 MDB feeding 3 SMDBs",
+        {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "MDB", "count": 1, "basis": "total"}, {"type": "SMDB", "count": 3, "basis": "total", "under": "MDB"}]}},
+    ),
+    (
+        "add 2 DBs per floor from GF to 5F",
+        {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "DB", "count": 2, "basis": "floor", "floors": {"from": "GF", "to": "5F"}}]}},
+    ),
+    (
+        "add 1 EDB per floor on B1, GF and RF",
+        {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "EDB", "count": 1, "basis": "floor", "floors": {"list": ["B1", "GF", "RF"]}}]}},
+    ),
+    (
+        "each SMDB feeds 4 DBs",
+        {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "DB", "count": 4, "basis": "parent", "under": "SMDB"}]}},
+    ),
+    (
+        "2 MCCs under MDB-01",
+        {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "MCC", "count": 2, "basis": "total", "under": "MDB-01"}]}},
+    ),
+    (
+        "1 EMDB feeding 2 ESMDBs",
+        {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "EMDB", "count": 1, "basis": "total"}, {"type": "ESMDB", "count": 2, "basis": "total", "under": "EMDB"}]}},
+    ),
+    # 27-30: Valid setup.projectDetails and setup.jobFolder readings
+    (
+        "project: Creek Tower, number: P-2026-01",
+        {"v": 1, "type": "setup", "command": {"kind": "projectDetails", "name": "Creek Tower", "number": "P-2026-01"}},
+    ),
+    (
+        "plot: PL-44, owner: Horizon Group, consultant: Axis MEP",
+        {"v": 1, "type": "setup", "command": {"kind": "projectDetails", "plot": "PL-44", "owner": "Horizon Group", "consultant": "Axis MEP"}},
+    ),
+    (
+        "contractor: Al Noor Contracting",
+        {"v": 1, "type": "setup", "command": {"kind": "projectDetails", "contractor": "Al Noor Contracting"}},
+    ),
+    (
+        "use commercial job folder",
+        {"v": 1, "type": "setup", "command": {"kind": "jobFolder", "template": "commercial"}},
+    ),
+    # 31-35: Valid goto readings
+    (
+        "open DB-03 schedule",
+        {"v": 1, "type": "goto", "words": [], "panel": "DB-03", "view": "schedule"},
+    ),
+    (
+        "go to SLD",
+        {"v": 1, "type": "goto", "words": [], "view": "sld"},
+    ),
+    (
+        "show CAD floor plan",
+        {"v": 1, "type": "goto", "words": [], "view": "cad"},
+    ),
+    (
+        "open BOQ",
+        {"v": 1, "type": "goto", "words": [], "view": "boq"},
+    ),
+    (
+        "open project settings",
+        {"v": 1, "type": "goto", "words": ["project"], "view": "settings"},
+    ),
+    # 36-41: Valid question readings
+    (
+        "list panels on 1F",
+        {"v": 1, "type": "question", "question": {"tool": "list_panels", "level": "1F"}},
+    ),
+    (
+        "what feeds DB-03?",
+        {"v": 1, "type": "question", "question": {"tool": "list_panels", "feeds": "DB-03"}},
+    ),
+    (
+        "details of SMDB-02",
+        {"v": 1, "type": "question", "question": {"tool": "get_panel", "panel": "SMDB-02"}},
+    ),
+    (
+        "show cables with vd > 3% in DB-03",
+        {"v": 1, "type": "question", "question": {"tool": "circuit_results", "panel": "DB-03", "filter": {"field": "vdPct", "op": ">", "value": 3}}},
+    ),
+    (
+        "what is the total connected load?",
+        {"v": 1, "type": "question", "question": {"tool": "project_summary"}},
+    ),
+    (
+        "what changed today?",
+        {"v": 1, "type": "question", "question": {"tool": "list_changes", "since": "today"}},
+    ),
+    # 42-45: Valid refused readings
+    (
+        "size the cable for DB-03 at 95 mm2",
+        {"v": 1, "type": "refused", "reason": "engineering-value", "message": MSG_ENGINEERING_VALUE},
+    ),
+    (
+        "delete DB-03",
+        {"v": 1, "type": "refused", "reason": "edit", "message": MSG_EDIT},
+    ),
+    (
+        "create 80 DBs",
+        {"v": 1, "type": "refused", "reason": "too-many", "message": MSG_TOO_MANY},
+    ),
+    (
+        "export the project to Revit 3D",
+        {"v": 1, "type": "refused", "reason": "not-supported", "message": "I cannot export to 3D or BIM formats."},
+    ),
+]
+
+
+class TestTidyUnchanged(unittest.TestCase):
+    def test_at_least_40_valid_readings_are_unchanged(self) -> None:
+        self.assertGreaterEqual(len(UNCHANGED_CASES), 40)
+        for sentence, reading in UNCHANGED_CASES:
+            with self.subTest(sentence=sentence):
+                snapshot = copy.deepcopy(reading)
+                out = tidy(reading, sentence)
+                self.assertEqual(reading, snapshot, "tidy() must not mutate input")
+                self.assertEqual(out, reading, f"Unexpected change for: {sentence!r}")
 
 
 if __name__ == "__main__":

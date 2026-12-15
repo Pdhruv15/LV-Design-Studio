@@ -1,0 +1,53 @@
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it } from 'vitest';
+import { readCommand } from '../../src/assistant/reader';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const VENV_DIR = join(HERE, '.venv');
+
+interface InputRow {
+  text: string;
+}
+
+function readInputTexts(filename: string): string[] {
+  const raw = readFileSync(join(HERE, filename), 'utf8');
+  const texts: string[] = [];
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    const row = JSON.parse(trimmed) as InputRow;
+    texts.push(row.text);
+  }
+  return texts;
+}
+
+function buildRulesLines(texts: string[]): string[] {
+  return texts.map((text) => JSON.stringify({ text, reading: readCommand(text) }));
+}
+
+describe('rules-first cached readings', () => {
+  it('computes readCommand outputs for testset and fresh (writes .venv caches when WRITE=1)', () => {
+    const pairs: Array<[string, string]> = [
+      ['testset.jsonl', 'rules-testset.jsonl'],
+      ['fresh.jsonl', 'rules-fresh.jsonl'],
+    ];
+
+    const shouldWrite = process.env.WRITE === '1';
+    if (shouldWrite) {
+      mkdirSync(VENV_DIR, { recursive: true });
+    }
+
+    for (const [srcName, outName] of pairs) {
+      const texts = readInputTexts(srcName);
+      expect(texts.length).toBeGreaterThan(0);
+      const lines = buildRulesLines(texts);
+      expect(lines.length).toBe(texts.length);
+
+      if (shouldWrite) {
+        writeFileSync(join(VENV_DIR, outName), `${lines.join('\n')}\n`, 'utf8');
+      }
+    }
+  });
+});
