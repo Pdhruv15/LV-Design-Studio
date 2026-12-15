@@ -18,7 +18,7 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.477', date: '2026-12-15',
+    version: '2.478', date: '2026-12-15',
     items: [
       { title: 'MV switchboard and source menus on the SLD', text: 'SLD: right-click the MV switchboard to add generator sets (in parallel on a synchronising panel), solar PV, battery or wind, open or close the coupler, or switch the grid off; right-click a source to change its sets, N+1, Off or remove it. MV sources can also be dropped from the equipment strip.' }
     ]
