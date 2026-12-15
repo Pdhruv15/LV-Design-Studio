@@ -1,0 +1,225 @@
+{"text":"Project: Kestrel Marina Hotel, project number KM-308, plot 142-B","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","name":"Kestrel Marina Hotel","number":"KM-308","plot":"142-B"}}}
+{"text":"New project Banyan Civic Library; client Municipality Estates; consultant Oriole MEP","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","name":"Banyan Civic Library","owner":"Municipality Estates","consultant":"Oriole MEP"}}}
+{"text":"Project name: Dune Valley Polyclinic, contractor Redstone Electromechanical","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","name":"Dune Valley Polyclinic","contractor":"Redstone Electromechanical"}}}
+{"text":"Owner: Saltmarsh Cold Storage Co, consultant Beacon Building Services, plot no. 517","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","owner":"Saltmarsh Cold Storage Co","consultant":"Beacon Building Services","plot":"517"}}}
+{"text":"Project # CF-619; name: Copperfield Data Hall; contractor: Spire Power Works","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","number":"CF-619","name":"Copperfield Data Hall","contractor":"Spire Power Works"}}}
+{"text":"New project: Saffron Gate Residences, plot # 29-D, owner Albatross Properties","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","name":"Saffron Gate Residences","plot":"29-D","owner":"Albatross Properties"}}}
+{"text":"Project no. 27-814, consultant: Stratus Engineering Group, contractor: Ironbark Contracting","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","number":"27-814","consultant":"Stratus Engineering Group","contractor":"Ironbark Contracting"}}}
+{"text":"Client: Osprey Aviation Authority, project name: Hangar Four Annex","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","owner":"Osprey Aviation Authority","name":"Hangar Four Annex"}}}
+{"text":"Plot number 84-F; owner: Tamarind Leisure Trust; project no. TL-405","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","plot":"84-F","owner":"Tamarind Leisure Trust","number":"TL-405"}}}
+{"text":"Project: Lantern Wharf Offices, contractor: Gridline Technical, consultant: Rowan Associates","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","name":"Lantern Wharf Offices","contractor":"Gridline Technical","consultant":"Rowan Associates"}}}
+{"text":"proj Juniper Research Park, proj no JR-512, plt 63B","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","name":"Juniper Research Park","number":"JR-512","plot":"63B"}}}
+{"text":"nw proj Pelagic Freight Hub, ownr Harborline Logistics","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","name":"Pelagic Freight Hub","owner":"Harborline Logistics"}}}
+{"text":"cnsltnt Finch MEP Partners, cntrctr Solis Electrical","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","consultant":"Finch MEP Partners","contractor":"Solis Electrical"}}}
+{"text":"prj name Maple Grove School, plot# 91-E","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","name":"Maple Grove School","plot":"91-E"}}}
+{"text":"proj # 28-304, clnt Verbena Healthcare, contrctr Cairn Power","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","number":"28-304","owner":"Verbena Healthcare","contractor":"Cairn Power"}}}
+{"text":"Add Tower Falcon with B2, B1, ground, mezzanine, floors 1 to 9 and roof","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Tower Falcon","levels":["B2","B1","GF","M","1F","2F","3F","4F","5F","6F","7F","8F","9F","RF"]}}}
+{"text":"Building Foundry: basement, lower ground, ground floor, 1F, 2F, 3F and roof","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Building Foundry","levels":["B1","LG","GF","1F","2F","3F","RF"]}}}
+{"text":"Create Block Amber with ground, 1st to 5th floor and upper roof","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Block Amber","levels":["GF","1F","2F","3F","4F","5F","URF"]}}}
+{"text":"Villa Coral has B1, GF, 1F, 2F, 3F and RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Villa Coral","levels":["B1","GF","1F","2F","3F","RF"]}}}
+{"text":"Set up Wing Cobalt levels: B3 to B1, GF, M, 1F-4F, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Wing Cobalt","levels":["B3","B2","B1","GF","M","1F","2F","3F","4F","RF"]}}}
+{"text":"New Podium Terrace with lower ground, ground, mezzanine and 1F to 4F","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Podium Terrace","levels":["LG","GF","M","1F","2F","3F","4F"]}}}
+{"text":"Tower Sapphire floors: basement 2, basement 1, ground, floors 1 to 11, roof, upper roof","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Tower Sapphire","levels":["B2","B1","GF","1F","2F","3F","4F","5F","6F","7F","8F","9F","10F","11F","RF","URF"]}}}
+{"text":"Block Cedar: GF, 1F, 2F, 3F, 4F, 5F and RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Block Cedar","levels":["GF","1F","2F","3F","4F","5F","RF"]}}}
+{"text":"Add Building Substation with B1, ground floor, 1F and roof floor","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Building Substation","levels":["B1","GF","1F","RF"]}}}
+{"text":"Villa Acacia with basement, ground, first floor, second floor and upper roof","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Villa Acacia","levels":["B1","GF","1F","2F","URF"]}}}
+{"text":"ad Tower Quartz w/ b1 gf 1f 2f 3f rf","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Tower Quartz","levels":["B1","GF","1F","2F","3F","RF"]}}}
+{"text":"Building Annex B: gnd, mezz, 1f-4f & rf","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Building Annex B","levels":["GF","M","1F","2F","3F","4F","RF"]}}}
+{"text":"mk Block Garnet w/ b2 b1 gf 1f 2f rf","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Block Garnet","levels":["B2","B1","GF","1F","2F","RF"]}}}
+{"text":"Villa Olive hs gf 1f 2f + rf","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Villa Olive","levels":["GF","1F","2F","RF"]}}}
+{"text":"setup Wing Ivory lvls lg gf 1f-5f urf","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Wing Ivory","levels":["LG","GF","1F","2F","3F","4F","5F","URF"]}}}
+{"text":"1 MDB feeding 5 SMDBs each feeding 2 DBs","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"MDB","count":1,"basis":"total"},{"type":"SMDB","count":5,"basis":"total","under":"MDB"},{"type":"DB","count":2,"basis":"parent","under":"SMDB"}]}}}
+{"text":"Add 3 DBs per floor from 2F to 8F","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":3,"basis":"floor","floors":{"from":"2F","to":"8F"}}]}}}
+{"text":"1 EMDB feeding 3 ESMDBs and 2 EMCCs","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EMDB","count":1,"basis":"total"},{"type":"ESMDB","count":3,"basis":"total","under":"EMDB"},{"type":"EMCC","count":2,"basis":"total"}]}}}
+{"text":"Each SMDB has 5 final distribution boards","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":5,"basis":"parent","under":"SMDB"}]}}}
+{"text":"2 EDBs per ESMDB on LG, GF and 2F","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EDB","count":2,"basis":"parent","under":"ESMDB","floors":{"list":["LG","GF","2F"]}}]}}}
+{"text":"Create 3 motor control centres under MDB-02","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"MCC","count":3,"basis":"total","under":"MDB-02"}]}}}
+{"text":"2 sub-main boards per floor, 1F to 6F","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"SMDB","count":2,"basis":"floor","floors":{"from":"1F","to":"6F"}}]}}}
+{"text":"Add 1 MDB feeding 3 SMDBs and 3 MCCs","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"MDB","count":1,"basis":"total"},{"type":"SMDB","count":3,"basis":"total","under":"MDB"},{"type":"MCC","count":3,"basis":"total"}]}}}
+{"text":"Four emergency distribution boards fed from ESMDB-03","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EDB","count":4,"basis":"total","under":"ESMDB-03"}]}}}
+{"text":"Add 2 DBs per floor on B2, B1 and RF","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":2,"basis":"floor","floors":{"list":["B2","B1","RF"]}}]}}}
+{"text":"1 mdb -> 4 smdbs each w/ 2 dbs","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"MDB","count":1,"basis":"total"},{"type":"SMDB","count":4,"basis":"total","under":"MDB"},{"type":"DB","count":2,"basis":"parent","under":"SMDB"}]}}}
+{"text":"ad 2 dbs/flr 1f-6f","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":2,"basis":"floor","floors":{"from":"1F","to":"6F"}}]}}}
+{"text":"1 emdb fedng 2 esmdbs + 2 emccs","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EMDB","count":1,"basis":"total"},{"type":"ESMDB","count":2,"basis":"total","under":"EMDB"},{"type":"EMCC","count":2,"basis":"total"}]}}}
+{"text":"add 2 mccs undr mdb-03 pls","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"MCC","count":2,"basis":"total","under":"MDB-03"}]}}}
+{"text":"ad 3 edbs/flr on gf 1f & 2f","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EDB","count":3,"basis":"floor","floors":{"list":["GF","1F","2F"]}}]}}}
+{"text":"Create job folder from Healthcare MEP","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Healthcare MEP"}}}
+{"text":"Set up the job folder using Hospitality Tower template","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Hospitality Tower"}}}
+{"text":"Job folder template: Industrial Warehouse","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Industrial Warehouse"}}}
+{"text":"Use the Civic Infrastructure job folder","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Civic Infrastructure"}}}
+{"text":"Generate job folder with Airport Terminal","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Airport Terminal"}}}
+{"text":"Build the Retail Mall folder template","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Retail Mall"}}}
+{"text":"New job folder as Campus Lab","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Campus Lab"}}}
+{"text":"Folder template: District Cooling","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"District Cooling"}}}
+{"text":"Make the Marine Berth job folder template","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Marine Berth"}}}
+{"text":"Setup job folder from Residential Compound","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Residential Compound"}}}
+{"text":"mk job fldr frm Clinic Standard","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Clinic Standard"}}}
+{"text":"job fldr tmpl: Transit Depot","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Transit Depot"}}}
+{"text":"use Cold Chain job fldr pls","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Cold Chain"}}}
+{"text":"setup job foldr w/ Data Campus","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Data Campus"}}}
+{"text":"gen job fldr usng Civic Hall","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Civic Hall"}}}
+{"text":"Rename all boards on 4F by level","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","level":"4F"}}}
+{"text":"Name all SMDBs in Tower Falcon by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["SMDB"],"building":"Tower Falcon"}}}
+{"text":"Rename DBs and EDBs on 2F by level","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["DB","EDB"],"level":"2F"}}}
+{"text":"Rename emergency panels in Block Amber by level","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["EMDB","ESMDB","EDB"],"building":"Block Amber"}}}
+{"text":"Name MCCs on B2 by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["MCC"],"level":"B2"}}}
+{"text":"Rename all panels in Wing Cobalt by level","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","building":"Wing Cobalt"}}}
+{"text":"Rename ESMDBs on lower ground by level","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["ESMDB"],"level":"LG"}}}
+{"text":"Name the MDBs and SMDBs in Podium Terrace by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["MDB","SMDB"],"building":"Podium Terrace"}}}
+{"text":"Rename EDBs on upper roof by level","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["EDB"],"level":"URF"}}}
+{"text":"Rename final distribution boards in Villa Coral by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["DB"],"building":"Villa Coral"}}}
+{"text":"rname all pnls by lvl","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel"}}}
+{"text":"renm smdbs on 3f by flr","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["SMDB"],"level":"3F"}}}
+{"text":"rname dbs in Tower Falcon by lvl","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["DB"],"building":"Tower Falcon"}}}
+{"text":"rname emrgncy brds by lvl","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["EMDB","ESMDB","EDB"]}}}
+{"text":"renm mccs on b1 by flr","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["MCC"],"level":"B1"}}}
+{"text":"Renumber DBs starting at 11","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"DB","start":11}}}
+{"text":"Number the SMDBs from 7","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"SMDB","start":7}}}
+{"text":"Re-number EDBs starting from 4","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"EDB","start":4}}}
+{"text":"Renumber all MCCs from 8","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"MCC","start":8}}}
+{"text":"Number EMDBs starting at 3","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"EMDB","start":3}}}
+{"text":"Renumber ESMDBs from 14","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"ESMDB","start":14}}}
+{"text":"Re-number EMCCs starting from 6","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"EMCC","start":6}}}
+{"text":"Number all MDBs from 4","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"MDB","start":4}}}
+{"text":"Renumber final distribution boards from 15","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"DB","start":15}}}
+{"text":"Number sub-main distribution boards starting at 9","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"SMDB","start":9}}}
+{"text":"renum dbs frm 12","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"DB","start":12}}}
+{"text":"renmbr smdbs strt 4","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"SMDB","start":4}}}
+{"text":"numbr edbs frm 6","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"EDB","start":6}}}
+{"text":"renum mccs frm 3 pls","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"MCC","start":3}}}
+{"text":"renum esmdbs strting 2","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"ESMDB","start":2}}}
+{"text":"Rename DB-12 to DB-LAUNDRY","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-12","to":"DB-LAUNDRY"}}}
+{"text":"Rename SMDB-06 as SMDB-CHILLER","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"SMDB-06","to":"SMDB-CHILLER"}}}
+{"text":"Call MCC-04 MCC-AHU-02","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"MCC-04","to":"MCC-AHU-02"}}}
+{"text":"Rename panel EDB-07 to EDB-STAIR-N","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"EDB-07","to":"EDB-STAIR-N"}}}
+{"text":"Call board MDB-03 MDB-WEST-01","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"MDB-03","to":"MDB-WEST-01"}}}
+{"text":"Rename DB-09 to DB-CAFE-GF","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-09","to":"DB-CAFE-GF"}}}
+{"text":"Rename ESMDB-04 as ESMDB-LIFE-01","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"ESMDB-04","to":"ESMDB-LIFE-01"}}}
+{"text":"Call EMCC-02 EMCC-SMOKE-01","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"EMCC-02","to":"EMCC-SMOKE-01"}}}
+{"text":"Rename board DB-15 to DB-GYM-3F","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-15","to":"DB-GYM-3F"}}}
+{"text":"Rename SMDB-11 to SMDB-PARKING-B2","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"SMDB-11","to":"SMDB-PARKING-B2"}}}
+{"text":"rname db-16 -> db-pantry","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-16","to":"DB-PANTRY"}}}
+{"text":"renm smdb-09 to smdb-roof-w","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"SMDB-09","to":"SMDB-ROOF-W"}}}
+{"text":"cal mcc-05 mcc-pump-02","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"MCC-05","to":"MCC-PUMP-02"}}}
+{"text":"rname edb-08 as edb-lobby-gf","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"EDB-08","to":"EDB-LOBBY-GF"}}}
+{"text":"renm mdb-04 -> mdb-north-01","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"MDB-04","to":"MDB-NORTH-01"}}}
+{"text":"Open DB-23 load schedule","expected":{"v":1,"type":"goto","words":[],"panel":"DB-23","view":"schedule"}}
+{"text":"Go to SMDB-06 single line diagram","expected":{"v":1,"type":"goto","words":[],"panel":"SMDB-06","view":"sld"}}
+{"text":"Jump to the floor plan for Wing Cobalt","expected":{"v":1,"type":"goto","words":["wing","cobalt"],"view":"cad"}}
+{"text":"Take me to bill of quantities","expected":{"v":1,"type":"goto","words":[],"view":"boq"}}
+{"text":"Show project settings for this job","expected":{"v":1,"type":"goto","words":["this","job"],"view":"settings"}}
+{"text":"Open MCC-04 schedule","expected":{"v":1,"type":"goto","words":[],"panel":"MCC-04","view":"schedule"}}
+{"text":"EDB-07 single-line diagram","expected":{"v":1,"type":"goto","words":[],"panel":"EDB-07","view":"sld"}}
+{"text":"Go to documents for Tower Falcon","expected":{"v":1,"type":"goto","words":["tower","falcon"],"view":"documents"}}
+{"text":"Show CAD drawings for Block Amber","expected":{"v":1,"type":"goto","words":["block","amber"],"view":"cad"}}
+{"text":"Jump to ESMDB-04 load schedules","expected":{"v":1,"type":"goto","words":[],"panel":"ESMDB-04","view":"schedule"}}
+{"text":"opn db-16 sched","expected":{"v":1,"type":"goto","words":[],"panel":"DB-16","view":"schedule"}}
+{"text":"goto smdb-09 sld pls","expected":{"v":1,"type":"goto","words":[],"panel":"SMDB-09","view":"sld"}}
+{"text":"shw cad drwngs","expected":{"v":1,"type":"goto","words":[],"view":"cad"}}
+{"text":"opn prjct settngs pls","expected":{"v":1,"type":"goto","words":[],"view":"settings"}}
+{"text":"jmp to boq pls","expected":{"v":1,"type":"goto","words":[],"view":"boq"}}
+{"text":"What feeds DB-23?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"DB-23"}}}
+{"text":"Which board feeds EDB-07?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"EDB-07"}}}
+{"text":"Upstream of SMDB-06","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"SMDB-06"}}}
+{"text":"Which DBs are on 5F?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"5F","boardType":"DB"}}}
+{"text":"List panels on lower ground","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"LG"}}}
+{"text":"Show SMDBs on mezzanine","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"M","boardType":"SMDB"}}}
+{"text":"Find EDBs on upper roof","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"URF","boardType":"EDB"}}}
+{"text":"Which SMDBs have loading above 78%?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","filter":{"field":"loadingPct","op":">","value":78}}}}
+{"text":"Show boards with voltage drop over 3.5%","expected":{"v":1,"type":"question","question":{"tool":"list_panels","filter":{"field":"vdPct","op":">","value":3.5}}}}
+{"text":"Parent of MCC-04","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"MCC-04"}}}
+{"text":"wht fds db-16?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"DB-16"}}}
+{"text":"whch dbs on 6f?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"6F","boardType":"DB"}}}
+{"text":"lst pnls on b2","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"B2"}}}
+{"text":"shw smdbs loadng > 85%","expected":{"v":1,"type":"question","question":{"tool":"list_panels","filter":{"field":"loadingPct","op":">","value":85}}}}
+{"text":"upstrm of edb-08?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"EDB-08"}}}
+{"text":"Details of SMDB-06","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-06"}}}
+{"text":"Tell me about DB-14","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-14"}}}
+{"text":"Info on MCC-04","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MCC-04"}}}
+{"text":"Inspect EMDB-02","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EMDB-02"}}}
+{"text":"Describe EDB-07","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-07"}}}
+{"text":"About MDB-03","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-03"}}}
+{"text":"Show circuits of DB-24","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-24"}}}
+{"text":"Circuits in SMDB-11","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-11"}}}
+{"text":"What are the circuits on ESMDB-04?","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"ESMDB-04"}}}
+{"text":"Details for EMCC-02","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EMCC-02"}}}
+{"text":"dtls of smdb-09","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-09"}}}
+{"text":"tel me abt db-16","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-16"}}}
+{"text":"nfo on mcc-05 pls","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MCC-05"}}}
+{"text":"inspct edb-08","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-08"}}}
+{"text":"ckts in mdb-04?","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-04"}}}
+{"text":"List circuits in DB-12","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"DB-12"}}}
+{"text":"Which cables have voltage drop over 3.2%?","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"vdPct","op":">","value":3.2}}}}
+{"text":"Show circuits exceeding the voltage drop limit in SMDB-06","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"vdPct","op":">","overLimit":true},"panel":"SMDB-06"}}}
+{"text":"Feeders with loading above 82%","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"loadingPct","op":">","value":82}}}}
+{"text":"Cables above 4.2% voltage drop in DB-14","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"vdPct","op":">","value":4.2},"panel":"DB-14"}}}
+{"text":"Which circuits have current over 80A?","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":">","value":80}}}}
+{"text":"Show feeders with fault level above 18 kA","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"faultKa","op":">","value":18}}}}
+{"text":"Circuits below 15% loading in DB-09","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"loadingPct","op":"<","value":15},"panel":"DB-09"}}}
+{"text":"Which cables are over the vd limit on MDB-03?","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"vdPct","op":">","overLimit":true},"panel":"MDB-03"}}}
+{"text":"List circuits for EDB-07","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"EDB-07"}}}
+{"text":"lst ckts in db-16","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"DB-16"}}}
+{"text":"whch cbls vd > 3.8%?","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"vdPct","op":">","value":3.8}}}}
+{"text":"ckts ovr vd lmt in smdb-09","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"vdPct","op":">","overLimit":true},"panel":"SMDB-09"}}}
+{"text":"fdrs currnt > 125a","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":">","value":125}}}}
+{"text":"cbls loadng > 88% in db-12","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"loadingPct","op":">","value":88},"panel":"DB-12"}}}
+{"text":"What is our total connected load across the job?","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"Could you show the project summary right now?","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"Report the maximum demand for this building","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"What is the overall max demand figure?","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"Give me the total demand for the site","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"Please pull up the project summary","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"Tell me the connected load for the whole site","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"How high is our maximum demand right now?","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"Check the total connected load figure","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"Give me a quick project summary please","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"whts tot conncted ld?","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"shw proj summry pls","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"whts our mx dmnd?","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"shw tot dmnd now","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"prj summry pls","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"Is anything failing across the design?","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"Show any failed checks right now","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"Which checks are failing at the moment?","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"Are there any warnings left to review?","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"What needs checking across the whole building?","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"Show failures right now please","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"List warnings for the current job","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"Are there any failures in this calculation?","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"Is anything to check on the boards today?","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"Show me failing checks on this job","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"anythng failng rite now?","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"shw warnngs pls","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"rn complnce chks","expected":{"v":1,"type":"question","question":{"tool":"run_checks"}}}
+{"text":"lst failurs now","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"wht nds chcking?","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"What changed on the job today?","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"today"}}}
+{"text":"Show all changes recorded yesterday","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"yesterday"}}}
+{"text":"List all changes made this week","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"week"}}}
+{"text":"Are there any changes from today?","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"today"}}}
+{"text":"Which panels changed yesterday afternoon?","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"yesterday"}}}
+{"text":"Show recent changes over the past week","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"week"}}}
+{"text":"What has changed in this file?","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"List any recent changes on the project","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"Show me what changed last week","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"week"}}}
+{"text":"Which changes happened today?","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"today"}}}
+{"text":"wht chngd tdy?","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"today"}}}
+{"text":"shw chngs ystrday","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"yesterday"}}}
+{"text":"lst chngs ths wk","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"week"}}}
+{"text":"any rcnt chngs pls?","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"wht chngd ths wk?","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"week"}}}
+{"text":"Size the feeder to SMDB-06 with 4C x 150 mm2 copper","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"Use a 400A MCCB on the incomer of MDB-03","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"Assign a load of 95 kVA to chiller circuit C4","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"Delete DB-14 from the third floor","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"Move SMDB-06 to the basement plant room","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"Replace MCC-04 with a larger switchboard","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"Add 64 DBs under SMDB-06","expected":{"v":1,"type":"refused","reason":"too-many","message":"Too many boards (limit is 50). Split this into smaller steps."}}
+{"text":"Create 58 SMDBs under MDB-03","expected":{"v":1,"type":"refused","reason":"too-many","message":"Too many boards (limit is 50). Split this into smaller steps."}}
+{"text":"Rename DB-14 to DB/14$WEST","expected":{"v":1,"type":"refused","reason":"not-supported","message":"Panel names can only use letters, digits, spaces, -, _ and ."}}
+{"text":"Rename SMDB-08 to SMDB-EAST-PODIUM-MECHANICAL-PLANT-DISTRIBUTION-01","expected":{"v":1,"type":"refused","reason":"not-supported","message":"Panel names can be at most 40 characters."}}
+{"text":"put 250a mccb on db-16 pls","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"delte edb-08 frm rf","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"add sixty five dbs for the east wing","expected":{"v":1,"type":"refused","reason":"too-many","message":"Too many boards (limit is 50). Split this into smaller steps."}}
+{"text":"make eighty smdbs in total","expected":{"v":1,"type":"refused","reason":"too-many","message":"Too many boards (limit is 50). Split this into smaller steps."}}
+{"text":"rname db-19 to db*19/west","expected":{"v":1,"type":"refused","reason":"not-supported","message":"Panel names can only use letters, digits, spaces, -, _ and ."}}
