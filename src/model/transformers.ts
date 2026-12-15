@@ -1,4 +1,4 @@
-import type { Board, BusTie, Project } from '../types';
+import type { Board, BusTie, Project, Rmu } from '../types';
 import { DEWA_TRANSFORMER_KVA, typicalImpedancePct } from '../calc/txGen';
 import { STANDARD_BREAKER_A } from '../calc/sizing';
 import { sequence } from './hierarchyBuilder';
@@ -61,7 +61,7 @@ export function withTransformer(b: Board, kva: number | undefined, voltageV: num
 }
 
 export interface TxSpec { kva: number }
-export interface TxPlan { boards: Board[]; ties: BusTie[]; problems: string[] }
+export interface TxPlan { boards: Board[]; rmus: Rmu[]; ties: BusTie[]; problems: string[] }
 
 /** New transformers, each with its own MDB; optional normally-open bus ties between pairs (TX-1/TX-2, TX-3/TX-4 …). */
 /** RMU names in use (from the transformers), in order. */
@@ -85,8 +85,13 @@ export function planTransformers(project: Project, specs: TxSpec[], ties: boolea
   if (specs.length > 15) problems.push('15 transformers at most');
   const M = prefixOf(project, 'MDB');
   const seq = sequence({ ...project, boards: project.boards }, M, specs.length);
-  const rmus = nextRmus(project, Math.ceil(specs.length / perRmu));
-  const boards = specs.map((s, i) => withTransformer({ id: `${M}-${seq(i + 1)}`, name: `${M}-${seq(i + 1)}`, kind: 'MDB', rmu: rmus[Math.floor(i / perRmu)], ...(substation?.trim() ? { substation: substation.trim() } : {}) }, s.kva, project.voltageV));
+  const rmuIds = nextRmus(project, Math.ceil(specs.length / perRmu));
+  const ss = substation?.trim() || undefined;
+  const boards = specs.map((s, i) => withTransformer({ id: `${M}-${seq(i + 1)}`, name: `${M}-${seq(i + 1)}`, kind: 'MDB', rmu: rmuIds[Math.floor(i / perRmu)], ...(ss ? { substation: ss } : {}) }, s.kva, project.voltageV));
+  const rmus: Rmu[] = rmuIds.map((name, ri) => {
+    const count = Math.min(perRmu, specs.length - ri * perRmu);
+    return { name, config: count >= 2 ? 'RRTT' : 'RRT', ...(ss ? { substation: ss } : {}) };
+  });
   const taken = new Set(project.boards.map((b) => b.id));
   const clash = boards.filter((b) => taken.has(b.id));
   if (clash.length) problems.push(`Already in the project: ${clash.map((b) => b.id).join(', ')}`);
@@ -95,12 +100,20 @@ export function planTransformers(project: Project, specs: TxSpec[], ties: boolea
     const a = boards[i], b = boards[i + 1];
     tieList.push({ id: `BC-${a.id}-${b.id}`, a: a.id, b: b.id, ratingA: Math.min(a.ratedCurrentA ?? 0, b.ratedCurrentA ?? 0) });
   }
-  return { boards, ties: tieList, problems };
+  return { boards, rmus, ties: tieList, problems };
 }
 
 export function applyTransformers(project: Project, plan: TxPlan): Project {
   if (plan.problems.length) throw new Error(plan.problems[0]);
-  return { ...project, boards: [...project.boards, ...plan.boards], ...(plan.ties.length ? { ties: [...(project.ties ?? []), ...plan.ties] } : {}) };
+  const existing = project.rmus ?? [];
+  const added = plan.rmus.filter((r) => !existing.some((e) => e.name === r.name));
+  const rmus = added.length ? [...existing, ...added].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })) : existing;
+  return {
+    ...project,
+    boards: [...project.boards, ...plan.boards],
+    ...(rmus.length ? { rmus } : {}),
+    ...(plan.ties.length ? { ties: [...(project.ties ?? []), ...plan.ties] } : {})
+  };
 }
 
 /** Set (or clear) the transformer of a main board. */

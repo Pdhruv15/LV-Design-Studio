@@ -62,4 +62,22 @@ describe('transformers', () => {
     const p = { ...sampleProject, boards: sampleProject.boards.map((b) => (b.id === 'MDB-1' ? { ...b, rmu: 'RMU-1' } : b)), rmus: [{ name: 'RMU-2', substation: 'SS-1' }] };
     expect(nextRmus(p, 2)).toEqual(['RMU-3', 'RMU-4']);
   });
+
+  it('creates matching Rmu records (RRT / RRTT) with substation when planning and applying transformers', () => {
+    const plan = planTransformers(sampleProject, [{ kva: 1500 }, { kva: 1500 }, { kva: 1000 }], false, 2, 'SS-01');
+    expect(plan.rmus).toEqual([
+      { name: 'RMU-1', config: 'RRTT', substation: 'SS-01' },
+      { name: 'RMU-2', config: 'RRT', substation: 'SS-01' }
+    ]);
+    const next = applyTransformers(sampleProject, plan);
+    expect(next.rmus).toEqual(plan.rmus);
+    // Preserves existing RMU records and sorts naturally
+    const plan2 = planTransformers(next, [{ kva: 1000 }], false, 1, 'SS-02');
+    const next2 = applyTransformers(next, plan2);
+    expect(next2.rmus).toEqual([
+      { name: 'RMU-1', config: 'RRTT', substation: 'SS-01' },
+      { name: 'RMU-2', config: 'RRT', substation: 'SS-01' },
+      { name: 'RMU-3', config: 'RRT', substation: 'SS-02' }
+    ]);
+  });
 });

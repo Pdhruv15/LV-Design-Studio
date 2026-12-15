@@ -17,10 +17,16 @@ export function gridFaultKa(g: GridSource): number | undefined {
 /** The RMU record for a name used on the main boards. */
 export const rmuRecord = (project: Project, name: string): Rmu | undefined => project.rmus?.find((r) => r.name === name.trim());
 
-/** Grid source feeding an RMU: the one it names, else the project's first. */
+/** The MV loop record an RMU belongs to, if any. */
+export function rmuLoop(project: Project, name: string) {
+  const id = rmuRecord(project, name)?.loopId;
+  return id ? project.mvLoops?.find((l) => l.id === id) : undefined;
+}
+
+/** Grid source feeding an RMU: its loop's source, else its own, else the project's first. */
 export function rmuSource(project: Project, name: string): GridSource | undefined {
   const list = project.gridSources ?? [];
-  const id = rmuRecord(project, name)?.sourceId;
+  const id = rmuLoop(project, name)?.sourceId ?? rmuRecord(project, name)?.sourceId;
   return (id && list.find((g) => g.id === id)) || list[0];
 }
 

@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.476', date: '2026-12-15',
+    items: [
+      { title: 'MV loops for RMUs', text: 'RMUs can be grouped into MV loops (Panels → Transformers → MV supply and RMUs), each with its own feed (grid, MV switchboard, MV source or transformer), cable and rating. The SLD draws each loop as its own ring, right-click an RMU for Loop ▸, and View → Show can show one loop. The check keeps one normally open point per loop and tests each loop with the full load on one leg.' }
+    ]
+  },
+  {
     version: '2.475', date: '2026-12-11',
     items: [
       { title: 'MV switchboard and sources on the SLD', text: 'When MV sources are entered (Panels → Transformers → MV supply and RMUs), the system SLD draws the MV switchboard between the grid source and the RMU ring: bus A, and bus B with the bus coupler (closed or open) when a source is on section B. Above the bus each source has its own column: genset (sets and N+1), solar PV, wind, battery or other, its step-up transformer and its breaker. Each bus shows its Ik″ max / min. With the grid off, the incomer is drawn open with an OFF mark and the bus levels are those of the island. Off sources are drawn dashed. The print is black and white like the rest of the sheet. Projects without MV sources draw as before.' }

@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MV RMU Loop Management &amp; Source Segregation — Mockup (B&amp;W)</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #111; background: #fff; margin: 24px; line-height: 1.4; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  h2 { font-size: 14px; margin: 24px 0 8px; border-bottom: 1.5px solid #111; padding-bottom: 3px; text-transform: uppercase; letter-spacing: 0.4px; }
+  h3 { font-size: 12px; margin: 12px 0 6px; }
+  .sub { font-size: 12px; color: #444; margin: 0 0 16px; }
+  .panel { border: 1px solid #111; padding: 14px; margin-bottom: 18px; }
+  table { width: 100%; border-collapse: collapse; font-size: 11px; margin-top: 6px; }
+  th, td { border: 1px solid #222; padding: 4px 6px; text-align: left; vertical-align: top; }
+  th { background: #f2f2f2; font-weight: 600; }
+  .pill { display: inline-block; border: 1px solid #111; padding: 1px 6px; font-size: 10px; font-weight: 600; margin-right: 4px; }
+  .pill-dash { border-style: dashed; }
+  .btn { display: inline-block; border: 1px solid #111; padding: 3px 8px; font-size: 11px; font-weight: 600; background: #fff; margin-top: 8px; margin-right: 6px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .menu { border: 1.5px solid #111; width: 250px; font-size: 11px; background: #fff; }
+  .menu-head { background: #f2f2f2; padding: 5px 8px; font-weight: 700; border-bottom: 1px solid #111; }
+  .menu-row { padding: 4px 8px; display: flex; justify-content: space-between; }
+  .menu-sep { border-top: 1px solid #ccc; margin: 2px 0; }
+  .menu-active { background: #111; color: #fff; }
+  svg { width: 100%; height: auto; display: block; }
+  .note { font-size: 11px; color: #333; margin-top: 6px; }
+</style>
+</head>
+<body>
+
+<h1>MV RMU Loop Management &amp; Source Segregation — Conceptual Mockup</h1>
+<p class="sub">Black-and-white IEC-style layout for multi-loop RMU rings, segregated sources (Utility, Solar PV, Generator Sync, Transformer), normally open (N/O) points, and loop reference tracking.</p>
+
+<h2>Panel A — System SLD: Multi-Loop Arrangement with Segregated Sources</h2>
+<div class="panel">
+  <svg viewBox="0 0 980 310" xmlns="http://www.w3.org/2000/svg" font-family="system-ui, sans-serif" font-size="10" fill="#111" stroke="#111">
+    <!-- LOOP 1: Utility / MV Switchboard Bus A -->
+    <rect x="12" y="10" width="350" height="288" fill="none" stroke-dasharray="6,3" stroke-width="1"/>
+    <text x="20" y="25" font-weight="700" stroke="none">LOOP-1 · Utility Main Ring (11 kV · 3C×240 mm² · 400 A)</text>
+    <!-- Grid Source -->
+    <circle cx="187" cy="48" r="11" fill="none" stroke-width="1.3"/>
+    <path d="M181 48 q3 -5 6 0 t6 0" fill="none" stroke-width="1.2"/>
+    <text x="205" y="46" font-weight="700" stroke="none">GRID-1 · 11 kV · 500 MVA</text>
+    <text x="205" y="57" stroke="none">MV Switchboard Bus A</text>
+    <!-- Loop 1 Ring Line -->
+    <line x1="187" y1="59" x2="187" y2="76" stroke-width="1.3"/>
+    <line x1="40" y1="76" x2="335" y2="76" stroke-width="1.8"/>
+    <line x1="40" y1="76" x2="40" y2="96" stroke-width="1.2"/>
+    <line x1="335" y1="76" x2="335" y2="96" stroke-width="1.2"/>
+    <!-- SS-1 / RMU-1 -->
+    <rect x="26" y="96" width="145" height="104" fill="none" stroke-dasharray="4,2" stroke-width="1"/>
+    <text x="32" y="109" font-weight="700" stroke="none">SS-1 · Conventional</text>
+    <rect x="44" y="116" width="110" height="44" fill="#fff" stroke-width="1.3"/>
+    <text x="52" y="131" font-weight="700" stroke="none">RMU-1 · RRTT</text>
+    <text x="52" y="144" stroke="none">11 kV · Fuse 100 A</text>
+    <line x1="74" y1="160" x2="74" y2="215" stroke-width="1.2"/>
+    <line x1="124" y1="160" x2="124" y2="215" stroke-width="1.2"/>
+    <circle cx="74" cy="224" r="9" fill="none"/><circle cx="74" cy="235" r="9" fill="none"/>
+    <text x="55" y="258" font-weight="700" stroke="none">TX-1 (1500)</text>
+    <text x="58" y="270" stroke="none">MDB-1</text>
+    <circle cx="124" cy="224" r="9" fill="none"/><circle cx="124" cy="235" r="9" fill="none"/>
+    <text x="106" y="258" font-weight="700" stroke="none">TX-2 (1500)</text>
+    <text x="108" y="270" stroke="none">MDB-2</text>
+    <!-- Link RMU-1 to RMU-2 -->
+    <line x1="154" y1="138" x2="212" y2="138" stroke-width="1.4"/>
+    <!-- SS-2 / RMU-2 with N/O R2 -->
+    <rect x="195" y="96" width="152" height="104" fill="none" stroke-dasharray="4,2" stroke-width="1"/>
+    <text x="201" y="109" font-weight="700" stroke="none">SS-2 · Pocket</text>
+    <rect x="212" y="116" width="116" height="44" fill="#fff" stroke-width="1.3"/>
+    <text x="220" y="131" font-weight="700" stroke="none">RMU-2 · RRT</text>
+    <text x="220" y="144" stroke="none">N/O at R2</text>
+    <text x="312" y="128" font-weight="700" stroke="none">N/O</text>
+    <line x1="270" y1="160" x2="270" y2="215" stroke-width="1.2"/>
+    <circle cx="270" cy="224" r="9" fill="none"/><circle cx="270" cy="235" r="9" fill="none"/>
+    <text x="248" y="258" font-weight="700" stroke="none">TX-3 (1000)</text>
+    <text x="253" y="270" stroke="none">MDB-3</text>
+
+    <!-- LOOP 2: Solar PV + BESS (Segregated Renewable Loop) -->
+    <rect x="378" y="10" width="320" height="288" fill="none" stroke-dasharray="6,3" stroke-width="1"/>
+    <text x="386" y="25" font-weight="700" stroke="none">LOOP-2 · Solar PV Ring (11 kV · 3C×185 mm² · 350 A)</text>
+    <!-- Solar PV Symbol -->
+    <rect x="518" y="37" width="24" height="18" fill="none" stroke-width="1.3"/>
+    <line x1="518" y1="55" x2="542" y2="37" stroke-width="1"/>
+    <text x="550" y="45" font-weight="700" stroke="none">PV-1 · Solar Plant (3000 kVA)</text>
+    <text x="550" y="56" stroke="none">Step-up 0.4 / 11 kV (Z 6 %)</text>
+    <line x1="530" y1="55" x2="530" y2="76" stroke-width="1.3"/>
+    <line x1="406" y1="76" x2="670" y2="76" stroke-width="1.8"/>
+    <line x1="406" y1="76" x2="406" y2="96" stroke-width="1.2"/>
+    <line x1="670" y1="76" x2="670" y2="96" stroke-width="1.2"/>
+    <!-- SS-3 / RMU-3 -->
+    <rect x="392" y="96" width="136" height="104" fill="none" stroke-dasharray="4,2" stroke-width="1"/>
+    <text x="398" y="109" font-weight="700" stroke="none">SS-3 · Solar East</text>
+    <rect x="406" y="116" width="108" height="44" fill="#fff" stroke-width="1.3"/>
+    <text x="414" y="131" font-weight="700" stroke="none">RMU-3 · RRT</text>
+    <text x="414" y="144" stroke="none">11 kV · VCB</text>
+    <line x1="460" y1="160" x2="460" y2="215" stroke-width="1.2"/>
+    <circle cx="460" cy="224" r="9" fill="none"/><circle cx="460" cy="235" r="9" fill="none"/>
+    <text x="438" y="258" font-weight="700" stroke="none">TX-4 (1000)</text>
+    <text x="444" y="270" stroke="none">MDB-4</text>
+    <!-- Link RMU-3 to RMU-4 -->
+    <line x1="514" y1="138" x2="562" y2="138" stroke-width="1.4"/>
+    <!-- SS-4 / RMU-4 with N/O R1 -->
+    <rect x="548" y="96" width="136" height="104" fill="none" stroke-dasharray="4,2" stroke-width="1"/>
+    <text x="554" y="109" font-weight="700" stroke="none">SS-4 · Solar West</text>
+    <rect x="562" y="116" width="108" height="44" fill="#fff" stroke-width="1.3"/>
+    <text x="570" y="131" font-weight="700" stroke="none">RMU-4 · RRT</text>
+    <text x="570" y="144" stroke="none">N/O at R1</text>
+    <text x="540" y="128" font-weight="700" stroke="none">N/O</text>
+    <line x1="616" y1="160" x2="616" y2="215" stroke-width="1.2"/>
+    <circle cx="616" cy="224" r="9" fill="none"/><circle cx="616" cy="235" r="9" fill="none"/>
+    <text x="594" y="258" font-weight="700" stroke="none">TX-5 (1000)</text>
+    <text x="600" y="270" stroke="none">MDB-5</text>
+
+    <!-- LOOP 3: Generator Sync / Dedicated Transformer Loop -->
+    <rect x="714" y="10" width="254" height="288" fill="none" stroke-dasharray="6,3" stroke-width="1"/>
+    <text x="722" y="25" font-weight="700" stroke="none">LOOP-3 · Essential / Gen Sync (11 kV)</text>
+    <circle cx="840" cy="48" r="11" fill="none" stroke-width="1.3"/>
+    <text x="836" y="52" font-weight="700" stroke="none">G</text>
+    <text x="858" y="46" font-weight="700" stroke="none">DG-1 · 3×2000 kVA</text>
+    <text x="858" y="57" stroke="none">Sync Panel (N+1)</text>
+    <line x1="840" y1="59" x2="840" y2="76" stroke-width="1.3"/>
+    <line x1="750" y1="76" x2="930" y2="76" stroke-width="1.8"/>
+    <line x1="750" y1="76" x2="750" y2="96" stroke-width="1.2"/>
+    <line x1="930" y1="76" x2="930" y2="96" stroke-width="1.2"/>
+    <rect x="740" y="96" width="200" height="104" fill="none" stroke-dasharray="4,2" stroke-width="1"/>
+    <text x="748" y="109" font-weight="700" stroke="none">SS-5 · Essential Plant</text>
+    <rect x="772" y="116" width="136" height="44" fill="#fff" stroke-width="1.3"/>
+    <text x="782" y="131" font-weight="700" stroke="none">RMU-5 · RRTT</text>
+    <text x="782" y="144" stroke="none">11 kV · VCB · Radial/Loop</text>
+    <line x1="812" y1="160" x2="812" y2="215" stroke-width="1.2"/>
+    <line x1="868" y1="160" x2="868" y2="215" stroke-width="1.2"/>
+    <circle cx="812" cy="224" r="9" fill="none"/><circle cx="812" cy="235" r="9" fill="none"/>
+    <text x="790" y="258" font-weight="700" stroke="none">TX-6 (1500)</text>
+    <text x="794" y="270" stroke="none">EMDB-1</text>
+    <circle cx="868" cy="224" r="9" fill="none"/><circle cx="868" cy="235" r="9" fill="none"/>
+    <text x="846" y="258" font-weight="700" stroke="none">TX-7 (1500)</text>
+    <text x="850" y="270" stroke="none">EMDB-2</text>
+  </svg>
+  <p class="note">Each loop is drawn as its own ring block with its feed source at the top, its substations in ring order, and its single N/O marker.</p>
+</div>
+
+<h2>Panel B — Entry &amp; Management: Panels → Transformers → MV Loops &amp; Substations</h2>
+<div class="panel">
+  <h3>1. MV Loops table (inside MV supply and RMUs card)</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>Loop ID</th><th>Name</th><th>Feed type</th><th>Source / Bus</th><th>kV</th><th>Cable / Rated A</th><th>Substations &amp; RMUs</th><th>N/O point</th><th>N−1 Loading</th><th>Checks</th><th></th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><b>LOOP-1</b></td>
+        <td>Utility Main Ring</td>
+        <td>MV switchboard</td>
+        <td>GRID-1 · Bus A</td>
+        <td>11</td>
+        <td>3C×240 Cu · 400 A</td>
+        <td>SS-1 (RMU-1), SS-2 (RMU-2)</td>
+        <td>RMU-2 · R2</td>
+        <td>209.9 A (52.5 %)</td>
+        <td><span class="pill">OK</span> N/O at RMU-2 (R2)</td>
+        <td>[Remove]</td>
+      </tr>
+      <tr>
+        <td><b>LOOP-2</b></td>
+        <td>Solar PV Ring</td>
+        <td>MV source</td>
+        <td>PV-1 (Solar 3000 kVA)</td>
+        <td>11</td>
+        <td>3C×185 Cu · 350 A</td>
+        <td>SS-3 (RMU-3), SS-4 (RMU-4)</td>
+        <td>RMU-4 · R1</td>
+        <td>105.0 A (30.0 %)</td>
+        <td><span class="pill">OK</span> N/O at RMU-4 (R1)</td>
+        <td>[Remove]</td>
+      </tr>
+      <tr>
+        <td><b>LOOP-3</b></td>
+        <td>Essential Loop</td>
+        <td>MV source</td>
+        <td>DG-1 (Sync 3×2000 kVA)</td>
+        <td>11</td>
+        <td>3C×240 Cu · 400 A</td>
+        <td>SS-5 (RMU-5)</td>
+        <td>— (1 RMU)</td>
+        <td>157.5 A (39.4 %)</td>
+        <td><span class="pill">OK</span> 39.4 % of 400 A</td>
+        <td>[Remove]</td>
+      </tr>
+    </tbody>
+  </table>
+  <span class="btn">+ Add Loop</span>
+
+  <h3>2. Substations &amp; RMUs tables gain Loop &amp; N/O selectors</h3>
+  <table>
+    <thead>
+      <tr><th>Order</th><th>Substation</th><th>Loop</th><th>RMUs</th><th>N/O Switch</th><th>Transformers</th><th>Checks</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>▲ ▼</td><td>SS-1</td><td>[ LOOP-1 ▾ ]</td><td>RMU-1 · RRTT</td><td>[ None ▾ ]</td><td>TX-1, TX-2</td><td>2 of 2 tee-offs used</td></tr>
+      <tr><td>▲ ▼</td><td>SS-2</td><td>[ LOOP-1 ▾ ]</td><td>RMU-2 · RRT</td><td>[ R2 (ring out) ▾ ]</td><td>TX-3</td><td>N/O R2 · 1 of 1 used</td></tr>
+      <tr><td>▲ ▼</td><td>SS-3</td><td>[ LOOP-2 ▾ ]</td><td>RMU-3 · RRT</td><td>[ None ▾ ]</td><td>TX-4</td><td>1 of 1 used</td></tr>
+      <tr><td>▲ ▼</td><td>SS-4</td><td>[ LOOP-2 ▾ ]</td><td>RMU-4 · RRT</td><td>[ R1 (ring in) ▾ ]</td><td>TX-5</td><td>N/O R1 · 1 of 1 used</td></tr>
+      <tr><td>▲ ▼</td><td>SS-5</td><td>[ LOOP-3 ▾ ]</td><td>RMU-5 · RRTT</td><td>[ None ▾ ]</td><td>TX-6, TX-7</td><td>2 of 2 used</td></tr>
+    </tbody>
+  </table>
+  <p class="note">Changing a substation's <b>Loop</b> dropdown moves all RMUs in that substation to the chosen loop. Setting N/O on one RMU offers automatic clearing of any previous N/O on the same loop.</p>
+</div>
+
+<h2>Panel C — SLD Right-Click Menu &amp; Where Loop References Are Tracked</h2>
+<div class="panel grid-2">
+  <div>
+    <h3>SLD right-click on RMU-2 or SS-2</h3>
+    <div class="menu">
+      <div class="menu-head">RMU-2 · RRT · SS-2 · LOOP-1</div>
+      <div class="menu-row"><span>Show RMU-2 only</span><span></span></div>
+      <div class="menu-sep"></div>
+      <div class="menu-row"><span>Add transformer and main board</span><span>→ RRTT</span></div>
+      <div class="menu-row menu-active"><span>Loop ▸</span><span>LOOP-1</span></div>
+      <div class="menu-row"><span>Normally open ▸</span><span>R2</span></div>
+      <div class="menu-row"><span>Configuration ▸</span><span>RRT</span></div>
+      <div class="menu-sep"></div>
+      <div class="menu-row"><span>MV supply, loops and RMUs…</span><span></span></div>
+    </div>
+  </div>
+  <div>
+    <h3>Loop Reference Tracking Matrix</h3>
+    <table>
+      <thead><tr><th>Module / View</th><th>What is tracked &amp; updated</th></tr></thead>
+      <tbody>
+        <tr><td><b>Project Data (`MvLoop`, `Rmu.loopId`)</b></td><td>Loop ID, name, feed kind, source ref, section, cable, rated A; integrity checked on delete/rename</td></tr>
+        <tr><td><b>Panels → Transformers</b></td><td>MV Loops table, RMU table (Loop &amp; N/O columns), Substations card (Loop column &amp; per-loop ring order)</td></tr>
+        <tr><td><b>System SLD</b></td><td>Separate ring per loop, loop title header, source symbol per loop, N/O tag, Show → Loop filter</td></tr>
+        <tr><td><b>Calculations</b></td><td>N−1 full-loop current &amp; % loading, per-loop single-N/O check, fault impedance from each loop's assigned source</td></tr>
+        <tr><td><b>Revisions &amp; Reports</b></td><td>`mvLoops` tracked as Engineering change in Revision diff; loop schedule &amp; N/O summary in Calc/Study reports</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+</body>
+</html>
