@@ -302,6 +302,7 @@ export default function App() {
   // What the Load schedule page says its ribbon tools can do (it clears this when it goes away).
   const [scheduleRibbon, setScheduleRibbon] = useState<RibbonActions['schedule']>();
   const [panelsTx, setPanelsTx] = useState<number | undefined>();
+  const [focusMvSourceId, setFocusMvSourceId] = useState<string | undefined>();
   const [emgKva, setEmgKva] = useState<number>();
   const [dbTab, setDbTab] = useState<string>(); // the Database tab the Load assessment's Edit standards… opens
   // The SLD menu's Repeat branch on other floors: Panels opens on that tab with this board picked.
@@ -1576,7 +1577,7 @@ export default function App() {
     zoomTo: (kind, id) => setSldFocus({ kind, id, n: Date.now() }),
     properties: (kind, id) => { if (kind === 'board') { selectBoard(id); setBoardTab('general'); } else selectFeeder(id); setInspectorShown(Date.now()); },
     txSizing: () => setView('sizing'),
-    hvSupply: () => { setRepeatRoot(undefined); setPanelsTx(Date.now()); setView('panels'); },
+    hvSupply: (mvSourceId?: string) => { setRepeatRoot(undefined); setFocusMvSourceId(mvSourceId); setPanelsTx(Date.now()); setView('panels'); },
     dropItem: (item, target) => showResult(dropMany(project, item, target, 1, db.loads)),
     setSupply, toggleLayer: (k) => setLayers({ ...layers, [k]: !layers[k] }), setColorBy,
     exportSld: () => { setView('design'); setDiagramMode('system'); setShowExport(true); },
@@ -2359,7 +2360,7 @@ export default function App() {
             )}
             {view === 'study-reports' && <StudyReportsView project={project} me={{ preparedBy: signature(prefs.profile), checkedBy: prefs.profile.checkedBy }} run={run} stale={stale} onRun={runNow} onChange={setProject} onStatus={setStatus} />}
             {view === 'calculators' && <QuickCalcs project={project} />}
-            {view === 'panels' && <PanelsPage key={`${panelsTx ?? 0}-${emgKva ?? ''}`} emergencyKva={emgKva} initialTab={repeatRoot ? 'repeat' : panelsTx ? 'tx' : undefined} repeatRoot={repeatRoot} project={project} onChange={(p) => setProject(p, { step: true })} onStatus={setStatus} onBuilding={() => setView('building')}
+            {view === 'panels' && <PanelsPage key={`${panelsTx ?? 0}-${emgKva ?? ''}`} emergencyKva={emgKva} initialTab={repeatRoot ? 'repeat' : panelsTx ? 'tx' : undefined} repeatRoot={repeatRoot} focusMvSourceId={focusMvSourceId} project={project} onChange={(p) => setProject(p, { step: true })} onStatus={setStatus} onBuilding={() => setView('building')}
               onCreated={(next, m, added) => { setProject(next, { step: true }); setCreatedPanelIds(added); setStatus(m); }} />}
             {view === 'earth-schematic' && <EarthingView project={project} onChange={(p) => setProject(p, { step: true })} onSheets={openEarthSheet} />}
             {view === 'enclosure' && <EnclosureSizing key={board?.id} project={project} boardId={board?.id} onChange={(p) => setProject(p, { step: true })} onStatus={setStatus} />}

@@ -220,10 +220,22 @@ describe('every menu', () => {
     { kind: 'board', id: 'MDB-1' }, { kind: 'board', id: 'SMDB-FF' }, { kind: 'board', id: 'DB-GF1' }, { kind: 'feeder', id: 'FF-LAB' }, { kind: 'feeder', id: 'FF-LTG' },
     { kind: 'feeder', id: 'GF-HVAC' }, { kind: 'supply', boardId: 'MDB-1' }, { kind: 'canvas' }
   ];
+  const withMv: Project = {
+    ...project,
+    gridSources: [{ id: 'GRID-1', name: 'Source 1', kv: 11, faultMva: 250 }],
+    mvSources: [
+      { id: 'MVS-1', name: 'Genset 1', kind: 'generator', kva: 2000, units: 3, nPlusOne: true, xdPct: 15 },
+      { id: 'MVS-2', name: 'PV 1', kind: 'pv', section: 'B', kva: 1000 }
+    ]
+  };
   const all = [
     ...targets.map((t) => menu(t, state(project, { copiedBoard: 'SMDB-GF', outages: ['MDB-1'], hasGenerator: true }))),
     menu({ kind: 'feeder', id: 'FF-LAB' }, state(failing)),
-    menu({ kind: 'tie', id: 'BC-1' }, state({ ...withTwoTx, ties: [{ id: 'BC-1', a: 'MDB-1', b: 'MDB-2', ratingA: 1250 }] }))
+    menu({ kind: 'tie', id: 'BC-1' }, state({ ...withTwoTx, ties: [{ id: 'BC-1', a: 'MDB-1', b: 'MDB-2', ratingA: 1250 }] })),
+    menu({ kind: 'mvswb', gridId: 'GRID-1' }, state(withMv)),
+    menu({ kind: 'mvsource', id: 'MVS-1' }, state(withMv)),
+    menu({ kind: 'mvsource', id: 'MVS-2' }, state(withMv)),
+    menu({ kind: 'grid', gridId: 'GRID-1' }, state(withMv))
   ];
   it('every row runs an action the page handles', () => {
     for (const m of all) {
@@ -483,5 +495,72 @@ describe('Fault point ▸', () => {
     expect(labels(list)).toEqual(['Mark at the far end of the cable', '-', 'F2: at the board', 'F2: quarter way', 'F2: half way', 'F2: three quarters', 'F2: far end', 'Remove F2']);
     expect(list.filter((x): x is CtxItem => x !== '-' && !!x.now).map((x) => x.label)).toEqual(['F2: at the board']);
     expect(args(list)[3]).toBe('faultat|F2:0.5');
+  });
+});
+
+describe('MV switchboard, source block and grid source menus', () => {
+  const mvBase: Project = {
+    ...project,
+    gridSources: [{ id: 'GRID-1', name: 'Source 1', operator: 'Utility', kv: 11, faultMva: 350 }],
+    mvSources: [
+      { id: 'MVS-1', name: 'Sync panel', kind: 'generator', kva: 2000, units: 3, nPlusOne: true, xdPct: 15 }
+    ]
+  };
+  const withBusB: Project = {
+    ...mvBase,
+    mvSources: [...mvBase.mvSources!, { id: 'MVS-2', name: 'PV 1', kind: 'pv', section: 'B', kva: 1000 }]
+  };
+
+  it('MV switchboard: Add source ▸ (5 kinds), Grid: In service / Off, MV supply and RMUs…; Coupler only when Bus B exists', () => {
+    const busAOnly = menu({ kind: 'mvswb', gridId: 'GRID-1' }, state(mvBase));
+    expect(busAOnly.head).toEqual({ icon: 'hv', title: 'MV Switchboard', detail: 'Utility · 11 kV · Bus A' });
+    expect(labels(busAOnly.items)).toEqual(['Add source', '-', 'Grid: In service / Off', '-', 'MV supply and RMUs…']);
+    expect(labels(sub(busAOnly.items, 'Add source'))).toEqual(['Generator sets', 'Solar PV', 'Battery', 'Wind', 'Other']);
+    expect((sub(busAOnly.items, 'Add source') as CtxItem[]).map((x) => x.arg)).toEqual(['mvadd|generator', 'mvadd|pv', 'mvadd|battery', 'mvadd|wind', 'mvadd|other']);
+    expect(find(busAOnly.items, 'Grid: In service / Off')).toMatchObject({ arg: 'mvgridoff', key: 'In service' });
+    expect(find(busAOnly.items, 'MV supply and RMUs…')).toMatchObject({ arg: 'hv' });
+
+    const twoBus = menu({ kind: 'mvswb', gridId: 'GRID-1' }, state(withBusB));
+    expect(twoBus.head.detail).toBe('Utility · 11 kV · Bus A / B');
+    expect(labels(twoBus.items)).toEqual(['Add source', '-', 'Coupler: Open / Close', 'Grid: In service / Off', '-', 'MV supply and RMUs…']);
+    expect(find(twoBus.items, 'Coupler: Open / Close')).toMatchObject({ arg: 'mvcoupler', key: 'Closed' });
+
+    const islandOpen: Project = { ...withBusB, gridSources: [{ ...withBusB.gridSources![0], off: true, couplerOpen: true }] };
+    const mOpen = menu({ kind: 'mvswb', gridId: 'GRID-1' }, state(islandOpen));
+    expect(find(mOpen.items, 'Coupler: Open / Close')?.key).toBe('Open');
+    expect(find(mOpen.items, 'Grid: In service / Off')?.key).toBe('Off');
+
+    expect(sldMenu(state(project), { kind: 'mvswb' })).toBeNull();
+    expect(sldMenu(state(mvBase), { kind: 'mvswb', gridId: 'MISSING' })).toBeNull();
+  });
+
+  it('source block: Edit…, Sets ▸ (1–8 + N+1) for generators only, Off toggle and Remove (bad)', () => {
+    const gen = menu({ kind: 'mvsource', id: 'MVS-1' }, state(withBusB));
+    expect(gen.head).toEqual({ icon: 'power', title: 'Sync panel', detail: '3 × 2000 kVA, N+1 · Bus A' });
+    expect(labels(gen.items)).toEqual(['Edit…', 'Sets', 'Off', '-', 'Remove']);
+    expect(find(gen.items, 'Edit…')).toMatchObject({ arg: 'edit' });
+    expect(find(gen.items, 'Off')).toMatchObject({ arg: 'mvoff', on: false, key: 'In service' });
+    expect(find(gen.items, 'Remove')).toMatchObject({ arg: 'mvremove', bad: true });
+    const sets = sub(gen.items, 'Sets');
+    expect(labels(sets)).toEqual(['1 set', '2 sets', '3 sets', '4 sets', '5 sets', '6 sets', '7 sets', '8 sets', '-', 'N+1 standby']);
+    expect(sets.filter((x): x is CtxItem => x !== '-' && !!x.now).map((x) => x.label)).toEqual(['3 sets']);
+    expect(find(sets, 'N+1 standby')).toMatchObject({ arg: 'mvnplus1', on: true });
+
+    const pvOff: Project = { ...withBusB, mvSources: withBusB.mvSources!.map((s) => (s.id === 'MVS-2' ? { ...s, off: true } : s)) };
+    const pv = menu({ kind: 'mvsource', id: 'MVS-2' }, state(pvOff));
+    expect(pv.head).toEqual({ icon: 'power', title: 'PV 1', detail: '1000 kVA · Bus B · Off' });
+    expect(labels(pv.items)).toEqual(['Edit…', 'Off', '-', 'Remove']);
+    expect(find(pv.items, 'Off')).toMatchObject({ on: true, key: 'Off' });
+    expect(sldMenu(state(withBusB), { kind: 'mvsource', id: 'MISSING' })).toBeNull();
+  });
+
+  it('grid source / RMU ring head: Add MV source ▸ with all five kinds and MV supply and RMUs…', () => {
+    const g = menu({ kind: 'grid', gridId: 'GRID-1' }, state({ ...mvBase, mvSources: undefined }));
+    expect(g.head).toEqual({ icon: 'hv', title: 'Utility', detail: '11 kV · 350 MVA' });
+    expect(labels(g.items)).toEqual(['Add MV source', '-', 'MV supply and RMUs…']);
+    expect(labels(sub(g.items, 'Add MV source'))).toEqual(['Generator sets', 'Solar PV', 'Battery', 'Wind', 'Other']);
+    const implicit = menu({ kind: 'grid' }, state(project));
+    expect(implicit.head).toEqual({ icon: 'hv', title: 'MV source', detail: '11 kV' });
+    expect(sldMenu(state(project), { kind: 'grid', gridId: 'MISSING' })).toBeNull();
   });
 });

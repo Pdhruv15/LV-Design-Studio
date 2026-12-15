@@ -11,9 +11,12 @@ import { changeFeeder, changeFeeders, duplicateBoard, duplicateFeeder, duplicate
 import { addRmu, removeRmu } from '../../model/mvGrow';
 import { assignRmuLoop, setLoopNormallyOpen } from '../../model/mvLoops';
 import { rmuRecord } from '../../calc/hvSupply';
+import { mvSourcesOf } from '../../calc/mvSources';
 import { removeInlineTx } from '../../calc/scFromSld';
+import { mvSourceRatingText } from '../../diagram/mvSwitchboardLayout';
+import { addSldMvSource, removeMvSource, updateMvSource, updateOrCreateGridSource } from '../../model/hvSupply';
 import { newSubstationName, rmuConfig, rmuNormallyOpen, txRmu, txSubstation } from '../../model/substations';
-import type { Feeder, Project } from '../../types';
+import type { Feeder, MvSourceKind, Project } from '../../types';
 
 /** What the SLD menus' rows do (sldMenu.ts lists them): each action calls the page through this interface, so the page
  * keeps its one way of doing each thing (the Panels tree, the ribbon and the hover card use the same functions). The
@@ -59,7 +62,8 @@ export interface SldMenuCtx {
   zoomTo: (kind: 'board' | 'feeder', id: string) => void;
   properties: (kind: 'board' | 'feeder', id: string) => void;
   txSizing: () => void;
-  hvSupply: () => void;
+  /** Opens Panels → Transformers → MV supply and RMUs (optional source id focuses that MV source row). */
+  hvSupply: (focusMvSourceId?: string) => void;
   dropItem: (item: PaletteItem, target: DropTarget) => void;
   setSupply: (m: SupplyMode) => void;
   toggleLayer: (k: keyof ResultLayers) => void;
@@ -115,6 +119,8 @@ function runSeveral(ctx: SldMenuCtx, items: PickItem[], action: string, value?: 
   }
 }
 
+const MV_SOURCE_KINDS = new Set<MvSourceKind>(['generator', 'pv', 'wind', 'battery', 'other']);
+
 /** Runs a picked row. `t` is what was right-clicked, `value` what follows the action in the row's arg. */
 export function runSldMenu(ctx: SldMenuCtx, t: SldTarget, action: string, value?: string): void {
   const { project } = ctx;
@@ -122,6 +128,61 @@ export function runSldMenu(ctx: SldMenuCtx, t: SldTarget, action: string, value?
   if (t.kind === 'inlinetx') {
     if (action === 'edit') ctx.editFeeder(t.feederId);
     else if (action === 'inltxremove') ctx.apply({ project: removeInlineTx(project, t.feederId), select: { type: 'feeder', id: t.feederId }, message: `Transformer in line on ${t.feederId} removed (undo with ⌘Z)` });
+    return;
+  }
+  if (t.kind === 'mvswb' || t.kind === 'grid') {
+    if (action === 'hv') { ctx.hvSupply(); return; }
+    if (action === 'mvadd' && value && MV_SOURCE_KINDS.has(value as MvSourceKind)) {
+      const next = addSldMvSource(project, value as MvSourceKind, t.gridId);
+      const made = next.mvSources![next.mvSources!.length - 1];
+      applyEdit(ctx, { project: next, message: `Added ${made.name} (${mvSourceRatingText(made)}) on the MV switchboard` });
+      return;
+    }
+    if (t.kind === 'mvswb' && action === 'mvcoupler') {
+      const g = t.gridId ? (project.gridSources ?? []).find((x) => x.id === t.gridId) : project.gridSources?.[0];
+      const nextOpen = !g?.couplerOpen;
+      const next = updateOrCreateGridSource(project, t.gridId, { couplerOpen: nextOpen || undefined });
+      applyEdit(ctx, { project: next, message: `MV switchboard coupler ${nextOpen ? 'opened' : 'closed'}` });
+      return;
+    }
+    if (t.kind === 'mvswb' && action === 'mvgridoff') {
+      const g = t.gridId ? (project.gridSources ?? []).find((x) => x.id === t.gridId) : project.gridSources?.[0];
+      const nextOff = !g?.off;
+      const next = updateOrCreateGridSource(project, t.gridId, { off: nextOff || undefined });
+      applyEdit(ctx, { project: next, message: `Grid source ${nextOff ? 'off (island)' : 'in service'}` });
+      return;
+    }
+    return;
+  }
+  if (t.kind === 'mvsource') {
+    const src = mvSourcesOf(project).find((x) => x.id === t.id);
+    if (!src) return;
+    if (action === 'edit') { ctx.hvSupply(t.id); return; }
+    if (action === 'mvsets') {
+      const n = Number(value);
+      if (src.kind !== 'generator' || !Number.isInteger(n) || n < 1 || n > 8) return;
+      const next = updateMvSource(project, t.id, { units: n });
+      applyEdit(ctx, { project: next, message: `${src.name}: ${n === 1 ? '1 set' : `${n} sets`}` });
+      return;
+    }
+    if (action === 'mvnplus1') {
+      if (src.kind !== 'generator') return;
+      const nextN1 = !src.nPlusOne;
+      const next = updateMvSource(project, t.id, { nPlusOne: nextN1 || undefined });
+      applyEdit(ctx, { project: next, message: `${src.name}: N+1 ${nextN1 ? 'on' : 'off'}` });
+      return;
+    }
+    if (action === 'mvoff') {
+      const nextOff = !src.off;
+      const next = updateMvSource(project, t.id, { off: nextOff || undefined });
+      applyEdit(ctx, { project: next, message: `${src.name}: ${nextOff ? 'off' : 'in service'}` });
+      return;
+    }
+    if (action === 'mvremove') {
+      const next = removeMvSource(project, t.id);
+      applyEdit(ctx, { project: next, message: `Removed ${src.name}` });
+      return;
+    }
     return;
   }
   const boardId = t.kind === 'board' ? t.id : t.kind === 'supply' ? t.boardId : undefined;

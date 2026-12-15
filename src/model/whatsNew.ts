@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.478', date: '2026-12-15',
+    items: [
+      { title: 'Add generators and MV sources on the SLD', text: 'Right-click the MV switchboard (or the grid source when there is none yet) and choose Add source ▸ Generator sets, Solar PV, Battery, Wind or Other. Generator sets start as 3 sets with N+1 on a synchronising panel, running in parallel on the MV bus. The same items are on the equipment strip under MV: drop one on the MV switchboard or grid source. The switchboard menu also has Coupler: Open / Close and Grid: In service / Off (island). Right-click a source for Edit…, Sets ▸ (1 to 8, N+1 standby), Off and Remove. Fault levels update at once.' }
+    ]
+  },
+  {
     version: '2.476', date: '2026-12-15',
     items: [
       { title: 'MV loops for RMUs', text: 'RMUs can be grouped into MV loops (Panels → Transformers → MV supply and RMUs), each with its own feed (grid, MV switchboard, MV source or transformer), cable and rating. The SLD draws each loop as its own ring, right-click an RMU for Loop ▸, and View → Show can show one loop. The check keeps one normally open point per loop and tests each loop with the full load on one leg.' }

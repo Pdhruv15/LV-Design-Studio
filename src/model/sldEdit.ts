@@ -1,12 +1,14 @@
 import { selectCable } from '../calc/electrical';
 import { applyRecommendation, generatorForBoard, generatorChoiceForBoard, recommend, sizePfc, STANDARD_BREAKER_A } from '../calc/sizing';
 import type { LibraryLoad } from '../database/database';
-import { BOARD_KINDS, settingsOf, type Board, type BoardKind, type Feeder, type LoadType, type Project, type StarterType } from '../types';
+import { BOARD_KINDS, settingsOf, type Board, type BoardKind, type Feeder, type LoadType, type MvSourceKind, type Project, type StarterType } from '../types';
 import { isMotor, STARTERS } from '../calc/motor';
 import { applyPreset, canDropPreset, type FeederPreset } from './presets';
 import { fedFromOf } from './designReference';
+import { addSldMvSource } from './hvSupply';
 import { addFaultPoint, faultPointResult } from '../calc/faultPoints';
 import { addInlineTx } from '../calc/scFromSld';
+import { mvSourceRatingText } from '../diagram/mvSwitchboardLayout';
 
 /** Building the SLD by drag and drop: what each library item does when it
  * is dropped on a busbar, on a feeder, or on the empty canvas. Every drop
@@ -60,7 +62,9 @@ export type PaletteItem =
   | { kind: 'preset'; preset: FeederPreset }
   | { kind: 'cable' }
   /** A fault point mark (F1, F2…): on a busbar, an RMU or a transformer primary, or at the far end of a circuit's cable. */
-  | { kind: 'faultPoint' };
+  | { kind: 'faultPoint' }
+  /** An MV generation or storage source dropped on an MV switchboard or grid source / ring head. */
+  | { kind: 'mvSource'; mvKind: MvSourceKind };
 
 /** Devices added to a feeder or a busbar without changing its breaker. */
 export type Accessory = 'meter' | 'ct-meter' | 'rcd' | 'isolator' | 'spd' | 'pmu' | 'cable-fr' | 'cable-lszh';
@@ -71,7 +75,9 @@ const BUS_ACCESSORIES: Accessory[] = ['spd', 'pmu'];
  * way goes in front of (from where it was dropped); none = at the end. */
 export type DropTarget = { type: 'bus'; boardId: string; before?: string } | { type: 'feeder'; feederId: string } | { type: 'canvas' }
   /** An RMU, or a transformer (its primary, MV side): only a fault point goes on these. */
-  | { type: 'rmu'; name: string } | { type: 'tx'; boardId: string };
+  | { type: 'rmu'; name: string } | { type: 'tx'; boardId: string }
+  /** An MV switchboard, or the grid source / RMU ring head when no MV switchboard exists yet. */
+  | { type: 'mvswb'; gridId?: string };
 
 /** Items that add a way on a busbar, so where they're dropped along it matters. */
 export const addsWay = (i: PaletteItem) => ['load', 'library', 'capacitor', 'preset', 'board'].includes(i.kind);
@@ -91,6 +97,15 @@ export const PALETTE: { group: string; entries: PaletteEntry[] }[] = [
       { item: { kind: 'tie' }, label: 'Bus coupler / tie', title: 'Drop on a main board: a normally-open tie to the other transformer-fed main board, for the “transformer failed” scenario' },
       { item: { kind: 'generator' }, label: 'Generator + ATS', title: 'Drop on a board (e.g. an EMDB): a standby generator through an ATS (4P, switched neutral), sized for that board; everything below it becomes essential load' },
       { item: { kind: 'generator', changeover: 'ACB' }, label: 'Generator + interlocked ACBs', title: 'Drop on a board (e.g. an EMDB): mains and generator incomers, each with its own breaker, ammeters, R-Y-B lamps, PMU to BMS and voltmeter, electro-mechanically interlocked; the generator is sized for that board' }
+    ]
+  },
+  {
+    group: 'MV',
+    entries: [
+      { item: { kind: 'mvSource', mvKind: 'generator' }, label: 'Generator sets', title: 'Drop on the MV switchboard or grid source: 3 × 2000 kVA MV generator sets (N+1) on a synchronising panel' },
+      { item: { kind: 'mvSource', mvKind: 'pv' }, label: 'Solar PV', title: 'Drop on the MV switchboard or grid source: 1000 kVA solar PV plant on the MV bus' },
+      { item: { kind: 'mvSource', mvKind: 'battery' }, label: 'Battery', title: 'Drop on the MV switchboard or grid source: 1000 kVA battery storage (BESS) on the MV bus' },
+      { item: { kind: 'mvSource', mvKind: 'wind' }, label: 'Wind', title: 'Drop on the MV switchboard or grid source: 2000 kVA wind plant on the MV bus' }
     ]
   },
   {
@@ -183,7 +198,7 @@ export function libraryLoadType(l: LibraryLoad): LoadType {
 }
 
 export const itemKey = (i: PaletteItem) =>
-  i.kind === 'board' ? `board:${i.board}` : i.kind === 'load' ? `load:${i.preset}` : i.kind === 'device' ? `device:${i.device}` : i.kind === 'library' ? `library:${i.name}` : i.kind === 'starter' ? `starter:${i.starter}` : i.kind === 'accessory' ? `acc:${i.accessory}` : i.kind === 'preset' ? `preset:${i.preset.id}` : i.kind === 'generator' && i.changeover ? `generator:${i.changeover}` : i.kind;
+  i.kind === 'board' ? `board:${i.board}` : i.kind === 'load' ? `load:${i.preset}` : i.kind === 'device' ? `device:${i.device}` : i.kind === 'library' ? `library:${i.name}` : i.kind === 'starter' ? `starter:${i.starter}` : i.kind === 'accessory' ? `acc:${i.accessory}` : i.kind === 'preset' ? `preset:${i.preset.id}` : i.kind === 'generator' && i.changeover ? `generator:${i.changeover}` : i.kind === 'mvSource' ? `mvSource:${i.mvKind}` : i.kind;
 
 /** Typical rating (A) of a new board by type; its incomer breaker and cable
  * are sized for it until real loads are added. */
@@ -230,6 +245,8 @@ export function canDrop(project: Project, item: PaletteItem, target: DropTarget)
       const f = target.type === 'feeder' ? project.feeders.find((x) => x.id === target.feederId) : undefined;
       return !!f && isMotor(f);
     }
+    case 'mvSource':
+      return target.type === 'mvswb' && (!target.gridId || (project.gridSources ?? []).some((g) => g.id === target.gridId));
   }
 }
 
@@ -237,7 +254,7 @@ export function canDrop(project: Project, item: PaletteItem, target: DropTarget)
  * drop-target marks. canDrop still decides each actual target. */
 /** The hint while an item chosen from the library (or the SLD ribbon) waits for its click on the drawing. */
 export const armHint = (item: PaletteItem, label: string) =>
-  `${label}: click a ${dropsOn(item).map((t) => (t === 'bus' ? 'busbar' : t === 'rmu' ? 'RMU' : t === 'tx' ? 'transformer' : t)).join(' or ')} on the drawing to place it — Esc cancels`;
+  `${label}: click a ${dropsOn(item).map((t) => (t === 'bus' ? 'busbar' : t === 'rmu' ? 'RMU' : t === 'tx' ? 'transformer' : t === 'mvswb' ? 'MV switchboard or grid source' : t)).join(' or ')} on the drawing to place it — Esc cancels`;
 
 export function dropsOn(item: PaletteItem): DropTarget['type'][] {
   switch (item.kind) {
@@ -253,6 +270,8 @@ export function dropsOn(item: PaletteItem): DropTarget['type'][] {
       return ['feeder'];
     case 'faultPoint':
       return ['bus', 'feeder', 'rmu', 'tx'];
+    case 'mvSource':
+      return ['mvswb'];
     case 'accessory':
       return BUS_ACCESSORIES.includes(item.accessory) ? ['bus'] : ['feeder'];
     default:
@@ -329,6 +348,12 @@ export function applyDrop(project: Project, item: PaletteItem, target: DropTarge
     const next = addFaultPoint(project, target.type === 'bus' ? { boardId: target.boardId } : target.type === 'rmu' ? { rmuName: target.name } : target.type === 'tx' ? { txBoardId: target.boardId } : { feederId: (target as { feederId: string }).feederId });
     const made = next.faultPoints![next.faultPoints!.length - 1];
     return { project: next, message: `Fault point ${made.id} on ${faultPointResult(next, made).place} — its values are in the short circuit report` };
+  }
+
+  if (item.kind === 'mvSource' && target.type === 'mvswb') {
+    const next = addSldMvSource(project, item.mvKind, target.gridId);
+    const made = next.mvSources![next.mvSources!.length - 1];
+    return { project: next, message: `Added ${made.name} (${mvSourceRatingText(made)}) on the MV switchboard` };
   }
 
   if (item.kind === 'board') {
@@ -626,6 +651,8 @@ export function dropHint(item: PaletteItem): string {
       return item.accessory === 'spd' ? 'Drop the surge protection on a busbar' : item.accessory === 'pmu' ? 'Drop the power meter on a busbar' : 'Drop it on a feeder (the cable below a breaker)';
     case 'preset':
       return item.preset.boardKind === 'MDB' ? 'Drop an MDB preset on a meter cabinet busbar' : `Drop “${item.preset.name}” on a busbar`;
+    case 'mvSource':
+      return 'Drop the MV source on the MV switchboard or grid source';
   }
 }
 
@@ -653,7 +680,7 @@ function movingFeeder(project: Project, m: MoveItem): Feeder | undefined {
 
 export function canMove(project: Project, m: MoveItem, target: DropTarget): boolean {
   const f = movingFeeder(project, m);
-  if (!f || target.type === 'canvas' || target.type === 'rmu' || target.type === 'tx') return false;
+  if (!f || target.type === 'canvas' || target.type === 'rmu' || target.type === 'tx' || target.type === 'mvswb') return false;
   const toBoard = target.type === 'bus' ? target.boardId : project.feeders.find((x) => x.id === target.feederId)?.boardId;
   if (!toBoard) return false;
   if (target.type === 'feeder' && target.feederId === f.id) return false;

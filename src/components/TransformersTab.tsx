@@ -13,11 +13,12 @@ import { rmuChoices, rmuChoiceText, txRmu, txSubstation } from '../model/substat
 
 
 /** Panels → Transformers: DEWA transformers (one MDB each), their loading, and which panels each one feeds. */
-export default function TransformersTab({ project, onChange, onCreate, onStatus }: {
+export default function TransformersTab({ project, onChange, onCreate, onStatus, focusMvSourceId }: {
   project: Project;
   onChange: (p: Project) => void;
   onCreate: (next: Project, message: string) => void;
   onStatus: (m: string) => void;
+  focusMvSourceId?: string;
 }) {
   const [kvas, setKvas] = useState<number[]>([1500, 1500]);
   const [ties, setTies] = useState(false);
@@ -107,7 +108,7 @@ export default function TransformersTab({ project, onChange, onCreate, onStatus 
         <p className="m">Loading limit {limit} % (Project settings). DEWA size needed includes future growth and that limit.</p>
       </section>
 
-      <HvSupplyCard project={project} onChange={onChange} />
+      <HvSupplyCard project={project} onChange={onChange} focusMvSourceId={focusMvSourceId} />
 
       <section className="card">
         <h4>Move panels to another transformer</h4>

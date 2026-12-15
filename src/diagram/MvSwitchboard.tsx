@@ -15,7 +15,7 @@ export default function MvSwitchboard({ geom, sourceTitle }: {
   const s = SYM_SCALE.switch;
   const gTitle = sourceTitle?.(geom.source);
   return (
-    <g className="mvSwb" data-grid={geom.source?.id ?? ''}>
+    <g className="mvSwb" data-grid={geom.source?.id ?? ''} data-drop={`mvswb:${geom.source?.id ?? ''}`}>
       {/* Switchboard enclosure */}
       <rect x={geom.x1} y={R.boxTop} width={geom.x2 - geom.x1} height={R.boxBottom - R.boxTop} rx={4} className="sym mvSwb-box" />
       <text className="m" x={geom.ringFeedX + 10} y={R.titleY} style={{ fontSize: 10 }}>{geom.title}</text>
@@ -78,6 +78,7 @@ function SourceColumn({ col, s }: { col: MvSourceColGeom; s: number }) {
   const hasTx = col.stepUpLines.length > 0;
   return (
     <g className={col.off ? 'mvSwb-src mvSwb-off' : 'mvSwb-src'} data-mv-src={col.source.id}>
+      <rect x={col.x1} y={24} width={col.x2 - col.x1} height={R.busY - 24} fill="none" stroke="none" pointerEvents="all" />
       <title>{`${col.name} · ${col.ratingText}${col.off ? ' (OFF)' : ''}`}</title>
       {col.syncBox && (
         <rect x={col.syncBox.x1} y={col.syncBox.y1} width={col.syncBox.x2 - col.syncBox.x1} height={col.syncBox.y2 - col.syncBox.y1} rx={3} className="frame-ln" />

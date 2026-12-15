@@ -23,7 +23,7 @@ const ROWS = 300; // panel list rows drawn at once; search narrows it
 /** Design → Panels: create panels quickly by count (levels later), then edit
  * levels, parents and locations in one list and rename by level. Typical
  * floors, repeat group and templates are the same builders as before. */
-export default function PanelsPage({ project, onChange, onCreated, onStatus, onBuilding, initialTab, repeatRoot, emergencyKva }: {
+export default function PanelsPage({ project, onChange, onCreated, onStatus, onBuilding, initialTab, repeatRoot, emergencyKva, focusMvSourceId }: {
   project: Project;
   onChange: (p: Project) => void;
   /** A batch was added: highlight it in the panel tree. */
@@ -36,6 +36,8 @@ export default function PanelsPage({ project, onChange, onCreated, onStatus, onB
   repeatRoot?: string;
   /** The Transformers and generator page asked for emergency boards with this generator: the section starts open with it. */
   emergencyKva?: number;
+  /** MV source row to focus in HvSupplyCard (from the SLD source block's Edit… menu). */
+  focusMvSourceId?: string;
 }) {
   const [tab, setTab] = useState<Tab>(initialTab ?? 'quick');
   const created = (next: Project, message: string) => {
@@ -46,7 +48,7 @@ export default function PanelsPage({ project, onChange, onCreated, onStatus, onB
     <Page title="Panels" intro="Create panels by count first, push them to the SLD and load schedules, then add levels, locations and connections later in Panel list. Names stay incremental (MDB-01, SMDB-01, DB-001) until a panel has a level; Rename by level then applies type – level – number (SMDB-L1, DB-L3-07).">
       <div className="seg pp-tabs">{TABS.map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
       {tab === 'quick' && <QuickCreate project={project} emergencyKva={emergencyKva} onCreate={created} onList={() => setTab('list')} onChange={onChange} />}
-      {tab === 'tx' && <TransformersTab project={project} onChange={onChange} onCreate={created} onStatus={onStatus} />}
+      {tab === 'tx' && <TransformersTab project={project} onChange={onChange} onCreate={created} onStatus={onStatus} focusMvSourceId={focusMvSourceId} />}
       {tab === 'naming' && <NamingTab project={project} onChange={onChange} onStatus={onStatus} />}
       {tab === 'list' && <PanelList project={project} onChange={onChange} onStatus={onStatus} onBuilding={onBuilding} />}
       {tab === 'floors' && <BuildHierarchyDialog embedded project={project} onCreate={created} onClose={() => setTab('quick')} onBuilding={onBuilding} />}

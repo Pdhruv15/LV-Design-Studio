@@ -15,12 +15,19 @@ const BREAKER = <><path d="M12 3v5M12 16v5M12 8l5 5" /><circle cx="12" cy="8" r=
 const MOTOR = <><circle cx="12" cy="12" r="8" /><path d="M8.5 15V9l3.5 4 3.5-4v6" /></>;
 const CABLE = 'M4 16c4-8 6 8 10 0 1.5-3 3-3 6 0';
 
+const GENERATOR = <><circle cx="12" cy="12" r="8" /><path d="M14.5 9.5A3.5 3.5 0 1 0 15 13h-3" /></>;
+const PV_PANEL = <><rect x="4" y="6" width="16" height="10" rx="1" /><path d="M4 11h16M9 6v10M15 6v10" /></>;
+
 const SYMBOLS: Record<string, ReactNode> = {
   transformer: <><circle cx="12" cy="8.5" r="5" /><circle cx="12" cy="15.5" r="5" /></>,
   inlineTx: <><path d="M12 2v2" /><circle cx="12" cy="8.5" r="4.5" /><circle cx="12" cy="15.5" r="4.5" /><path d="M12 20v2" /></>,
   tie: <><path d="M3 12h6M15 12h6M9 12l5-4" /><circle cx="9" cy="12" r="1.2" /><circle cx="15" cy="12" r="1.2" /></>,
-  generator: <><circle cx="12" cy="12" r="8" /><path d="M14.5 9.5A3.5 3.5 0 1 0 15 13h-3" /></>,
+  generator: GENERATOR,
   'generator:ACB': <><circle cx="9" cy="12" r="5" /><path d="M17 7v10M17 12l3-3" /><circle cx="17" cy="7" r="1" /></>,
+  'mvSource:generator': GENERATOR,
+  'mvSource:pv': PV_PANEL,
+  'mvSource:battery': <><rect x="4" y="7" width="14" height="10" rx="1.5" /><path d="M18 10h2v4h-2M8 10v4M11 11v2" /></>,
+  'mvSource:wind': <><circle cx="12" cy="12" r="1.8" /><path d="M12 10V3M13.5 13l6 3.5M10.5 13l-6 3.5" /></>,
   'board:MC': BOARD_CODE('MC'),
   'board:MDB': MAIN_ICON,
   'board:LV-MDB': MAIN_ICON,
@@ -57,7 +64,7 @@ const SYMBOLS: Record<string, ReactNode> = {
   'load:chiller': <path d="M12 3v18M5 7.5l14 9M5 16.5l14-9" />,
   'load:fire-pump': <><circle cx="12" cy="13" r="7" /><path d="M12 6V3M9 13l3-3 3 3-3 3z" /></>,
   'load:ev': <><rect x="5" y="4" width="12" height="16" rx="2" /><path d="M11 8l-2 4h3l-2 4M17 9h2v5" /></>,
-  'load:pv': <><rect x="4" y="6" width="16" height="10" rx="1" /><path d="M4 11h16M9 6v10M15 6v10" /></>,
+  'load:pv': PV_PANEL,
   'load:lighting': <><circle cx="12" cy="12" r="6" /><path d="M8 8l8 8M16 8l-8 8" /></>,
   'load:it': <><rect x="4" y="5" width="16" height="11" rx="1.5" /><path d="M8 20h8M12 16v4" /></>,
   'load:general': <path d="M12 3v5M7 8h10l-5 13z" />,

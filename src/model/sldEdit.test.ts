@@ -4,9 +4,9 @@ import { evaluateFeeder } from '../calc/electrical';
 import { layoutSystem } from '../diagram/layout';
 import { newProject, type Project } from '../types';
 import { BOARD_KINDS } from '../types';
-import { runCalculations } from '../calc/runs';
+import { fingerprint, runCalculations } from '../calc/runs';
 import { supplyMode } from '../diagram/supplyPoint';
-import { applyDrop, applyMove, armHint, boardTakes, canDrop, canMove, dropHint, stayOnBoard, type PaletteItem } from './sldEdit';
+import { applyDrop, applyMove, armHint, boardTakes, canDrop, canMove, dropHint, dropMany, dropsOn, PALETTE, stayOnBoard, type PaletteItem } from './sldEdit';
 import { applyReference, BUILT_IN_REFERENCES } from './designReference';
 
 const bus = (boardId: string) => ({ type: 'bus' as const, boardId });
@@ -298,5 +298,54 @@ describe('the supply name of a dropped first board', () => {
     const withRef = applyReference(empty(), BUILT_IN_REFERENCES.find((r) => r.id === 'builtin-addc')!);
     expect(applyDrop(withRef, { kind: 'board', board: 'MDB' }, canvas).project.boards[0].supply).toEqual({ fedFrom: 'ADDC' });
     expect(applyDrop(withRef, { kind: 'board', board: 'MC' }, canvas).project.boards[0].supply?.fedFrom).toBe('ADDC');
+  });
+});
+
+describe('MV source equipment strip drops', () => {
+  const mvGroup = PALETTE.find((g) => g.group === 'MV')!;
+  const mvswb = (gridId?: string) => ({ type: 'mvswb' as const, ...(gridId ? { gridId } : {}) });
+
+  it('lists Generator sets, Solar PV, Battery and Wind in the MV group and allows drops only on an MV switchboard / grid source', () => {
+    expect(mvGroup.entries.map((e) => e.label)).toEqual(['Generator sets', 'Solar PV', 'Battery', 'Wind']);
+    const withGrid: Project = { ...sampleProject, gridSources: [{ id: 'GRID-1', name: 'Source 1', kv: 11, faultMva: 250 }] };
+    for (const { item, label } of mvGroup.entries) {
+      expect(dropsOn(item)).toEqual(['mvswb']);
+      expect(armHint(item, label)).toContain('MV switchboard or grid source');
+      expect(canDrop(withGrid, item, mvswb())).toBe(true);
+      expect(canDrop(withGrid, item, mvswb('GRID-1'))).toBe(true);
+      expect(canDrop(withGrid, item, mvswb('MISSING'))).toBe(false);
+      expect(canDrop(withGrid, item, bus('MDB-1'))).toBe(false);
+      expect(canDrop(withGrid, item, canvas)).toBe(false);
+      expect(boardTakes(withGrid, item, 'MDB-1')).toBe(false);
+    }
+    expect(canMove(sampleProject, { kind: 'feeder', id: 'FF-LAB' }, mvswb())).toBe(false);
+  });
+
+  it('dropping adds an MvSource with HvSupplyCard defaults (3 sets N+1 sync panel for Generator sets) and updates fault fingerprints', () => {
+    const withGrid: Project = { ...sampleProject, gridSources: [{ id: 'GRID-1', name: 'Source 1', kv: 11, faultMva: 250 }] };
+    const beforeFp = fingerprint(withGrid, 'fault');
+    const rGen = dropMany(withGrid, { kind: 'mvSource', mvKind: 'generator' }, mvswb('GRID-1'), 3);
+    // MV sources do not repeat by qty
+    expect(rGen.project.mvSources).toEqual([
+      { id: 'MVS-1', name: 'Genset 1', kind: 'generator', kva: 2000, units: 3, nPlusOne: true, xdPct: 15 }
+    ]);
+    expect(rGen.message).toContain('3 × 2000 kVA, N+1');
+    expect(fingerprint(rGen.project, 'fault')).not.toBe(beforeFp);
+    expect(runCalculations(rGen.project).results.find((x) => x.feeder.id === 'INC-GF')!.breakerFaultKA).toBeGreaterThan(
+      runCalculations(withGrid).results.find((x) => x.feeder.id === 'INC-GF')!.breakerFaultKA
+    );
+
+    const rPv = applyDrop(rGen.project, { kind: 'mvSource', mvKind: 'pv' }, mvswb('GRID-1'));
+    const rBat = applyDrop(rPv.project, { kind: 'mvSource', mvKind: 'battery' }, mvswb('GRID-1'));
+    const rWind = applyDrop(rBat.project, { kind: 'mvSource', mvKind: 'wind' }, mvswb('GRID-1'));
+    expect(rWind.project.mvSources!.slice(1)).toEqual([
+      { id: 'MVS-2', name: 'PV 1', kind: 'pv', kva: 1000 },
+      { id: 'MVS-3', name: 'BESS 1', kind: 'battery', kva: 1000 },
+      { id: 'MVS-4', name: 'Wind 1', kind: 'wind', kva: 2000 }
+    ]);
+
+    const rejected = applyDrop(withGrid, { kind: 'mvSource', mvKind: 'pv' }, bus('MDB-1'));
+    expect(rejected.project).toBe(withGrid);
+    expect(rejected.message).toBe(dropHint({ kind: 'mvSource', mvKind: 'pv' }));
   });
 });

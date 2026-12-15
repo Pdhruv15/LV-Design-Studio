@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import EquipmentPalette from './EquipmentPalette';
 import SystemDiagram from './SystemDiagram';
-import { getArmedItem, setArmedItem, subscribeArmedItem } from '../diagram/dragItem';
+import { getArmedItem, setArmedItem, setDragItem, subscribeArmedItem } from '../diagram/dragItem';
 import { sampleProject } from '../data/sampleProject';
 import { evaluateProject } from '../calc/electrical';
 import { canDrop, dropsOn, itemKey, PALETTE, type DropTarget, type PaletteItem } from '../model/sldEdit';
@@ -67,8 +67,10 @@ describe('<EquipmentPalette>', () => {
 
   it('has one button per category; each opens its list, another switches, a second click closes', () => {
     render();
-    expect([...document.querySelectorAll('.eq-cat')].map(catLabel)).toEqual(['Supply', 'Boards', 'Protection', 'Metering', 'Cable', 'Starters', 'Loads', 'Presets', 'My presets', 'Components']);
+    expect([...document.querySelectorAll('.eq-cat')].map(catLabel)).toEqual(['Supply', 'MV', 'Boards', 'Protection', 'Metering', 'Cable', 'Starters', 'Loads', 'Presets', 'My presets', 'Components']);
     expect(document.querySelector('.eq-list')).toBeNull();
+    click(cat('MV'));
+    expect(rowNames()).toEqual(['Generator sets', 'Solar PV', 'Battery', 'Wind']);
     click(cat('Loads'));
     expect(cat('Loads').getAttribute('aria-expanded')).toBe('true');
     expect(row('Fire pump')).toBeTruthy();
@@ -213,6 +215,46 @@ describe('click to place on the drawing', () => {
     under(null);
     click(svg);
     expect(drop).not.toHaveBeenCalled();
+  });
+
+  it('places an armed or dragged MV source on the grid source / ring head and on the MV switchboard, and hit-tests right-click menus', () => {
+    const drop = vi.fn();
+    const menuFor = vi.fn(() => null);
+    const withGrid = { ...sampleProject, gridSources: [{ id: 'GRID-1', name: 'Source 1', kv: 11, faultMva: 250 }] };
+    act(() => root.render(<SystemDiagram project={withGrid} calcProject={withGrid} results={evaluateProject(withGrid)} selectedFeederId={null} selectedBoardId={null} onSelectFeeder={() => {}} onSelectBoard={() => {}} onDropItem={drop} menuFor={menuFor} />));
+    const gridEl = host.querySelector('g.mvRing-source[data-drop="mvswb:GRID-1"]')!;
+    expect(gridEl).not.toBeNull();
+
+    // Armed click on grid source / ring head
+    act(() => setArmedItem({ kind: 'mvSource', mvKind: 'generator' }));
+    under(gridEl);
+    click(gridEl);
+    expect(drop).toHaveBeenLastCalledWith({ kind: 'mvSource', mvKind: 'generator' }, { type: 'mvswb', gridId: 'GRID-1' });
+
+    // Right-click grid source opens grid target menu
+    act(() => { gridEl.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); });
+    expect(menuFor).toHaveBeenLastCalledWith({ kind: 'grid', gridId: 'GRID-1' }, expect.anything());
+
+    // Now render with an MV switchboard and source block
+    const withSwb = { ...withGrid, mvSources: [{ id: 'MVS-1', name: 'Genset 1', kind: 'generator' as const, kva: 2000, units: 3, nPlusOne: true, xdPct: 15 }] };
+    act(() => root.render(<SystemDiagram project={withSwb} calcProject={withSwb} results={evaluateProject(withSwb)} selectedFeederId={null} selectedBoardId={null} onSelectFeeder={() => {}} onSelectBoard={() => {}} onDropItem={drop} menuFor={menuFor} />));
+    const swbBox = host.querySelector('g.mvSwb rect.mvSwb-box')!;
+    const srcEl = host.querySelector('g.mvSwb-src[data-mv-src="MVS-1"]')!;
+    expect(swbBox).not.toBeNull();
+    expect(srcEl).not.toBeNull();
+
+    // HTML5 drag-and-drop onto MV switchboard
+    setDragItem({ kind: 'mvSource', mvKind: 'pv' });
+    const dropEvt = new Event('drop', { bubbles: true, cancelable: true });
+    act(() => { swbBox.dispatchEvent(dropEvt); });
+    expect(drop).toHaveBeenLastCalledWith({ kind: 'mvSource', mvKind: 'pv' }, { type: 'mvswb', gridId: 'GRID-1' });
+    setDragItem(null);
+
+    // Right-click MV switchboard vs right-click source column
+    act(() => { swbBox.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); });
+    expect(menuFor).toHaveBeenLastCalledWith({ kind: 'mvswb', gridId: 'GRID-1' }, expect.anything());
+    act(() => { srcEl.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); });
+    expect(menuFor).toHaveBeenLastCalledWith({ kind: 'mvsource', id: 'MVS-1' }, expect.anything());
   });
 });
 

@@ -47,7 +47,7 @@ import { boardRatio, COLOR_BY, earthRatio, feederRatio, heatColor, supplyOf, sup
 import { evaluateEarthingAll } from '../calc/earthing';
 import { earthingLayout } from '../model/earthingPlan';
 import { INCOMER_DEVICES, incomerDeviceOf, type Board, type Feeder } from '../types';
-import { dropTargetAt, getArmedItem, getDragItem, setArmedItem, setDragItem, subscribeArmedItem } from '../diagram/dragItem';
+import { dropTargetAt, getArmedItem, getDragItem, parseDropKey, setArmedItem, setDragItem, subscribeArmedItem } from '../diagram/dragItem';
 import { recordedKva, recordedText } from '../model/existing';
 import { fmtDate, fmtFixed, txt } from '../util/format';
 import { CO_GEN_REACH, ChangeoverIncomers } from '../diagram/ChangeoverSym';
@@ -1226,15 +1226,17 @@ export default function SystemDiagram({
             const item = getDragItem();
             if (!item) return;
             e.stopPropagation(); // the nearest target decides; never fall through to the canvas
-            if (!canDrop(project, item, target)) {
+            const dk = target.type === 'canvas' ? (e.target as Element | null)?.closest?.('[data-drop]')?.getAttribute('data-drop') : null;
+            const hit = dk ? { target: parseDropKey(dk), key: dk } : { target, key };
+            if (!canDrop(project, item, hit.target)) {
               if (hover) setHover(null);
               return;
             }
             e.preventDefault();
             e.dataTransfer.dropEffect = 'copy';
-            if (hover !== key) setHover(key);
-            if (target.type === 'bus' && addsWay(item)) {
-              const ins = busInsert(target.boardId, e.clientX);
+            if (hover !== hit.key) setHover(hit.key);
+            if (hit.target.type === 'bus' && addsWay(item)) {
+              const ins = busInsert(hit.target.boardId, e.clientX);
               if (ins && (ins.boardId !== insertAt?.boardId || ins.before !== insertAt?.before)) setInsertAt(ins);
             } else if (insertAt) setInsertAt(null);
           },
@@ -1243,11 +1245,14 @@ export default function SystemDiagram({
             if (!item) return;
             e.preventDefault();
             e.stopPropagation();
+            const dk = target.type === 'canvas' ? (e.target as Element | null)?.closest?.('[data-drop]')?.getAttribute('data-drop') : null;
+            const hit = dk ? { target: parseDropKey(dk), key: dk } : { target, key };
             setHover(null);
             setDragItem(null);
-            const ins = target.type === 'bus' && addsWay(item) ? busInsert(target.boardId, e.clientX) : undefined;
+            if (!canDrop(project, item, hit.target)) return;
+            const ins = hit.target.type === 'bus' && addsWay(item) ? busInsert(hit.target.boardId, e.clientX) : undefined;
             setInsertAt(null);
-            onDropItem(item, ins?.before && target.type === 'bus' ? { ...target, before: ins.before } : target);
+            onDropItem(item, ins?.before && hit.target.type === 'bus' ? { ...hit.target, before: ins.before } : hit.target);
           }
         }
       : {};
@@ -1353,7 +1358,7 @@ export default function SystemDiagram({
     e.preventDefault();
     const inl = (e.target as Element).closest('g.inltx')?.getAttribute('data-lv-id')?.split(':').slice(1).join(':');
     if (inl && project.feeders.some((x) => x.id === inl && x.inlineTx)) { openMenu({ kind: 'inlinetx', feederId: inl }, e.clientX, e.clientY); return; }
-    const hit = (e.target as Element).closest('g.tie, g.tx, g.fd, g.bd, g.rmu, g.ss-frame');
+    const hit = (e.target as Element).closest('g.tie, g.tx, g.fd, g.bd, g.rmu, g.ss-frame, g.mvSwb-src, g.mvSwb, g.mvRing-source');
     const id = hit?.getAttribute('data-lv-id')?.split(':').slice(1).join(':');
     if (hit && id && (hit.classList.contains('fd') || hit.classList.contains('bd'))) {
       // On one of two or more picked: the menu of all of them. On anything else the picks end.
@@ -1364,6 +1369,9 @@ export default function SystemDiagram({
     if (hit && picked.length) setPicked([]);
     let t: SldTarget = { kind: 'canvas' };
     if (hit?.classList.contains('tie') && hit.getAttribute('data-tie')) t = { kind: 'tie', id: hit.getAttribute('data-tie')! };
+    else if (hit?.classList.contains('mvSwb-src') && hit.getAttribute('data-mv-src')) t = { kind: 'mvsource', id: hit.getAttribute('data-mv-src')! };
+    else if (hit?.classList.contains('mvSwb')) { const gid = hit.getAttribute('data-grid') || undefined; t = { kind: 'mvswb', ...(gid ? { gridId: gid } : {}) }; }
+    else if (hit?.classList.contains('mvRing-source')) { const gid = hit.getAttribute('data-grid') || undefined; t = { kind: 'grid', ...(gid ? { gridId: gid } : {}) }; }
     else if (hit?.classList.contains('rmu') && hit.getAttribute('data-rmu')) t = { kind: 'rmu', name: hit.getAttribute('data-rmu')! };
     else if (hit?.classList.contains('ss-frame') && hit.getAttribute('data-ss')) t = { kind: 'substation', name: hit.getAttribute('data-ss')! };
     else if (hit?.classList.contains('tx') && id) { t = { kind: 'supply', boardId: id }; onSelectBoard(id); }
@@ -1566,7 +1574,8 @@ export default function SystemDiagram({
           </g>
         )}
         {main && !mvRing && !mvSwb && mvRoots.some((r) => r.board.sourceKva) && (
-          <g>
+          <g className="mvRing-source" data-grid={hvGrid?.id ?? ''} data-drop={`mvswb:${hvGrid?.id ?? ''}`}>
+            <rect x={utilityX - 14} y={8} width={28} height={30} fill="none" stroke="none" pointerEvents="all" />
             <circle cx={utilityX} cy="22" r="11" className="sym" />
             <path d={`M${utilityX - 5} 22 q2.5 -6 5 0 t5 0`} className="ln" />
             {hvGrid && <title>{gridTitle(hvGrid)}</title>}

@@ -16,6 +16,7 @@ const ICON: Record<string, LucideIcon> = {
   tie: Link2, transformer: Waves, inlineTx: Waves, 'board:MC': Gauge, cable: Cable, generator: Power, 'generator:ACB': Power, capacitor: BatteryCharging, 'board:UPS': BatteryFull,
   'load:motor': Cog, 'load:ahu': Fan, 'load:chiller': Snowflake, 'load:fire-pump': Flame, 'load:ev': Car,
   'load:pv': Sun, 'load:lighting': Lightbulb, 'load:it': Cpu, 'load:general': Zap,
+  'mvSource:generator': Power, 'mvSource:pv': Sun, 'mvSource:battery': BatteryFull, 'mvSource:wind': Fan,
   'acc:meter': Gauge, 'acc:ct-meter': CircleDot, 'acc:rcd': ShieldAlert, 'acc:isolator': ToggleLeft, 'acc:spd': ZapOff, 'acc:pmu': Activity, 'acc:cable-fr': Flame, 'acc:cable-lszh': Cable
 };
 /** A preset's icon from what it feeds: plug for sockets, heater, snowflake for AC / chillers, fan for AHU / FCU, panel for boards. */
@@ -42,6 +43,7 @@ function useStored<T>(key: string, initial: T): [T, (v: T) => void] {
 /** Palette categories: one list open at a time, each one or more PALETTE groups. */
 const CATS: { id: string; label: string; groups: string[]; sym?: string; icon?: LucideIcon }[] = [
   { id: 'supply', label: 'Supply', groups: ['Supply'], sym: 'transformer' },
+  { id: 'mv', label: 'MV', groups: ['MV'], sym: 'mvSource:generator' },
   { id: 'boards', label: 'Boards', groups: ['Distribution boards', 'Package panels'], sym: 'board:MDB' },
   { id: 'protection', label: 'Protection', groups: ['Protection'], sym: 'device:MCCB' },
   { id: 'metering', label: 'Metering', groups: ['Metering & accessories'], sym: 'acc:meter' },
@@ -53,7 +55,7 @@ const CATS: { id: string; label: string; groups: string[]; sym?: string; icon?: 
   { id: 'components', label: 'Components', groups: ['My components'], icon: Box },
   { id: 'equipment', label: 'My equipment', groups: ['My equipment'], icon: Database }
 ];
-const WHERE: Record<DropTarget['type'], string> = { bus: 'Busbar', feeder: 'Feeder', canvas: 'Canvas', rmu: 'RMU', tx: 'Transformer' };
+const WHERE: Record<DropTarget['type'], string> = { bus: 'Busbar', feeder: 'Feeder', canvas: 'Canvas', rmu: 'RMU', tx: 'Transformer', mvswb: 'MV switchboard' };
 const STRIP = 8;
 
 /** Equipment library for building the SLD, a thin strip beside the
@@ -309,11 +311,13 @@ export default function EquipmentPalette({ docked, shortCircuit, voltageDrop, mo
     );
   };
 
+  const whereList = (item: PaletteItem): readonly DropTarget['type'][] =>
+    dropsOn(item).includes('mvswb') ? ['mvswb'] : ['bus', 'feeder', 'canvas'];
   const tipCard = tip && (
     <div className="palette-tipcard" role="tooltip" style={{ left: tip.x, top: tip.y }}>
       <b>{tip.entry.label}</b>
       <span>{tip.entry.title}</span>
-      <span className="palette-where">{(['bus', 'feeder', 'canvas'] as const).map((t) => <span key={t} className={dropsOn(tip.entry.item).includes(t) ? 'yes' : ''}>{WHERE[t]}</span>)}</span>
+      <span className="palette-where">{whereList(tip.entry.item).map((t) => <span key={t} className={dropsOn(tip.entry.item).includes(t) ? 'yes' : ''}>{WHERE[t]}</span>)}</span>
       <span className="m">Drag it there, or click it then click the drawing. Shift-click: × 3.</span>
     </div>
   );
@@ -469,7 +473,7 @@ export default function EquipmentPalette({ docked, shortCircuit, voltageDrop, mo
         <div className="palette-tipcard" role="tooltip" style={{ left: tip.x, top: tip.y }}>
           <b>{tip.entry.label}</b>
           <span>{tip.entry.title}</span>
-          <span className="palette-where">{(['bus', 'feeder', 'canvas'] as const).map((t) => <span key={t} className={dropsOn(tip.entry.item).includes(t) ? 'yes' : ''}>{WHERE[t]}</span>)}</span>
+          <span className="palette-where">{whereList(tip.entry.item).map((t) => <span key={t} className={dropsOn(tip.entry.item).includes(t) ? 'yes' : ''}>{WHERE[t]}</span>)}</span>
           <span className="m">Drag it there, or click it then click the drawing. Shift-click: × 3.</span>
         </div>
       )}

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type { GridSource, MvLoop, MvLoopFeedKind, MvSource, MvSourceKind, Project, Rmu } from '../types';
 import { RMU_CONFIGS } from '../types';
 import { INVERTER_FAULT_MULTIPLE, MV_INVERTER_FAULT_MULTIPLE, gridFaultMva } from '../calc/electrical';
@@ -20,7 +20,14 @@ const MV_KINDS: { value: MvSourceKind; label: string }[] = [
 ];
 
 /** Panels → Transformers: the authority MV supply (its fault level sets the LV fault levels) and each RMU's details. */
-export default function HvSupplyCard({ project, onChange }: { project: Project; onChange: (p: Project) => void }) {
+export default function HvSupplyCard({ project, onChange, focusMvSourceId }: { project: Project; onChange: (p: Project) => void; focusMvSourceId?: string }) {
+  const sectionRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!focusMvSourceId) return;
+    const row = Array.from(sectionRef.current?.querySelectorAll<HTMLTableRowElement>('tr[data-mv-src]') ?? []).find((el) => el.getAttribute('data-mv-src') === focusMvSourceId);
+    row?.scrollIntoView?.({ block: 'center' });
+    row?.querySelector<HTMLInputElement>('input')?.focus();
+  }, [focusMvSourceId]);
   const grids = project.gridSources ?? [];
   const mvSources = mvSourcesOf(project);
   const loops = project.mvLoops ?? [];
@@ -70,7 +77,7 @@ export default function HvSupplyCard({ project, onChange }: { project: Project; 
   }).join(' · ');
 
   return (
-    <section className="card">
+    <section className="card" ref={sectionRef}>
       <h4>MV supply and RMUs</h4>
       <p className="m">The grid fault level from the authority sets the network impedance in front of each transformer. Without one the MV network is taken as infinite.</p>
       <div className="pp-table">
@@ -178,7 +185,7 @@ export default function HvSupplyCard({ project, onChange }: { project: Project; 
         <table className="bi-table compact">
           <thead><tr><th>Name</th><th>Kind</th>{grids.length > 1 && <th>Grid source</th>}<th>Section</th><th>kVA per set</th><th>Sets</th><th title="One set is standby: excluded from N−1 firm capacity, all sets run for max fault">N+1</th><th>X″d % / × In</th><th title="PV or wind with grid-forming inverters: can hold the island alone, like a battery">Grid-forming</th><th title="Step-up transformer kVA (blank = connected directly at MV)">Step-up kVA</th><th title="Step-up transformer impedance Z %">Z %</th><th title="Step-up transformer LV voltage (kV)">LV kV</th><th title="Out of service: excluded from capacity and fault calculations">Off</th><th></th></tr></thead>
           <tbody>{mvSources.map((s) => (
-            <tr key={s.id}>
+            <tr key={s.id} data-mv-src={s.id} className={focusMvSourceId === s.id ? 'on' : undefined}>
               <td>{textIn(s.name, `${s.id}-name`, (v) => m(s, { name: v ?? s.id }), 110)}</td>
               <td><select value={s.kind} onChange={(e) => setKind(s, e.target.value as MvSourceKind)}>{MV_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}</select></td>
               {grids.length > 1 && <td><select value={s.gridSourceId ?? ''} onChange={(e) => m(s, { gridSourceId: e.target.value || undefined })}><option value="">{grids[0].name}</option>{grids.slice(1).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></td>}

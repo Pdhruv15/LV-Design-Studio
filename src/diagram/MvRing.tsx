@@ -41,7 +41,8 @@ export default function MvRing({ geom, rmuTitle, sourceTitle, onFrameOpen, fault
           {r.dots.map((x) => <circle key={x} cx={x} cy={ringY} r="2.5" className="dot" />)}
           {r.head.kind === 'source' ? (
             !r.switchboard && (
-              <g className="mvRing-source">
+              <g className="mvRing-source" data-grid={r.source?.id ?? ''} data-drop={`mvswb:${r.source?.id ?? ''}`}>
+                <rect x={r.head.x - 14} y={ringY - 16} width={28} height={32} fill="none" stroke="none" pointerEvents="all" />
                 {sourceTitle(r.source) && <title>{sourceTitle(r.source)}</title>}
                 <circle cx={r.head.x} cy={ringY} r="11" className="sym" />
                 <path d={`M${r.head.x - 5} ${ringY} q2.5 -6 5 0 t5 0`} className="ln" />

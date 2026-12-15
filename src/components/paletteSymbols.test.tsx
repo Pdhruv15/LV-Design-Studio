@@ -25,4 +25,16 @@ describe('equipment strip board icons', () => {
     expect(renderToStaticMarkup(<PaletteSymbol k="board:UPS" />)).toContain('>UPS</text>');
     expect(renderToStaticMarkup(<PaletteSymbol k="board:MC" />)).toContain('>MC</text>');
   });
+
+  it('has a valid line symbol for each MV source strip item', () => {
+    const mvItems = PALETTE.find((g) => g.group === 'MV')!.entries.map((e) => e.item);
+    expect(mvItems.map(itemKey)).toEqual(['mvSource:generator', 'mvSource:pv', 'mvSource:battery', 'mvSource:wind']);
+    for (const i of mvItems) {
+      const k = itemKey(i);
+      expect(hasSymbol(k), k).toBe(true);
+      const svg = renderToStaticMarkup(<PaletteSymbol k={k} />);
+      expect(svg, k).toContain('<svg');
+      expect(svg).not.toMatch(/NaN|undefined/);
+    }
+  });
 });

@@ -148,4 +148,18 @@ describe('HvSupplyCard: MV sources and grid Off / Coupler open', () => {
     expect(last.mvSources).toBeUndefined();
     expect(mvTable().querySelectorAll('tbody tr')).toHaveLength(0);
   });
+
+  it('highlights and focuses the MV source row named by focusMvSourceId', () => {
+    const initial: Project = {
+      ...base,
+      mvSources: [
+        { id: 'MVS-1', name: 'Genset 1', kind: 'generator', kva: 2000, units: 3, nPlusOne: true, xdPct: 15 },
+        { id: 'MVS-2', name: 'PV 1', kind: 'pv', kva: 1000 }
+      ]
+    };
+    act(() => root.render(<HvSupplyCard project={initial} onChange={() => {}} focusMvSourceId="MVS-2" />));
+    const row = document.querySelector<HTMLTableRowElement>('tr[data-mv-src="MVS-2"]')!;
+    expect(row.classList.contains('on')).toBe(true);
+    expect(document.activeElement).toBe(row.querySelector('input'));
+  });
 });

@@ -53,22 +53,43 @@ const MV_SOURCE_DEFAULTS: Record<MvSourceKind, { label: string; kva: number; uni
   other: { label: 'Source', kva: 1000 },
 };
 
-/** Add an MV generation or storage source with defaults for its kind. */
-export function addMvSource(project: Project, kind: MvSourceKind = 'generator'): Project {
+/** Add an MV generation or storage source with defaults for its kind (optional patch overrides defaults). */
+export function addMvSource(project: Project, kind: MvSourceKind = 'generator', patch?: Partial<Omit<MvSource, 'id' | 'kind'>>): Project {
   const id = nextMvSourceId(project);
   const d = MV_SOURCE_DEFAULTS[kind];
   const usedNames = new Set((project.mvSources ?? []).map((s) => s.name));
   let n = 0, name;
   do { name = `${d.label} ${++n}`; } while (usedNames.has(name));
-  const src: MvSource = {
+  const src: MvSource = clean({
     id,
     name,
     kind,
     kva: d.kva,
     ...(d.units !== undefined ? { units: d.units } : {}),
     ...(d.xdPct !== undefined ? { xdPct: d.xdPct } : {}),
-  };
+    ...patch,
+  });
   return { ...project, mvSources: [...(project.mvSources ?? []), src] };
+}
+
+/** Add an MV source from the SLD (menu or equipment strip): same defaults as HvSupplyCard, with generator sets
+ * starting as 3 sets N+1 on a synchronising panel. Links to `gridId` when targeting a non-first grid source. */
+export function addSldMvSource(project: Project, kind: MvSourceKind, gridId?: string): Project {
+  const firstId = project.gridSources?.[0]?.id;
+  const gridSourceId = gridId && gridId !== firstId ? gridId : undefined;
+  return addMvSource(project, kind, {
+    ...(kind === 'generator' ? { units: 3, nPlusOne: true } : {}),
+    ...(gridSourceId ? { gridSourceId } : {}),
+  });
+}
+
+/** Update a grid source (creating the default 11 kV grid source first when the project has none yet). */
+export function updateOrCreateGridSource(project: Project, gridId: string | undefined, patch: Partial<GridSource>): Project {
+  const existing = gridId ? (project.gridSources ?? []).find((g) => g.id === gridId) : project.gridSources?.[0];
+  if (existing) return updateGridSource(project, existing.id, patch);
+  const withGrid = addGridSource(project);
+  const id = withGrid.gridSources![withGrid.gridSources!.length - 1].id;
+  return updateGridSource(withGrid, id, patch);
 }
 
 /** Change an MV source; blank optional values are dropped. */

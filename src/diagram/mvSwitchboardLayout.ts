@@ -48,6 +48,9 @@ export interface MvBusFault {
 export interface MvSourceColGeom {
   source: MvSource;
   x: number;
+  /** Left and right horizontal extent of the column (for non-overlapping hit testing). */
+  x1: number;
+  x2: number;
   section: 'A' | 'B';
   name: string;
   ratingText: string;
@@ -203,7 +206,7 @@ export function mvSwitchboardGeom(
     const m = measureSource(s);
     const x = prevX + prevRight + COL_GAP + m.left;
     sources.push({
-      source: s, x, section: 'A', name: m.name, ratingText: m.ratingText, stepUpLines: m.stepUpLines, off: !!s.off,
+      source: s, x, x1: x - m.left, x2: x + m.rightReach, section: 'A', name: m.name, ratingText: m.ratingText, stepUpLines: m.stepUpLines, off: !!s.off,
       ...(m.multiGen ? { syncBox: { x1: x - 16, x2: x + 18 + m.topW + 8, y1: 24, y2: 68 } } : {})
     });
     prevX = x;
@@ -237,7 +240,7 @@ export function mvSwitchboardGeom(
     measuredB.forEach((m, i) => {
       if (i > 0) bx = bx + bPrevRight + COL_GAP + m.left;
       sources.push({
-        source: m.source, x: bx, section: 'B', name: m.name, ratingText: m.ratingText, stepUpLines: m.stepUpLines, off: !!m.source.off,
+        source: m.source, x: bx, x1: bx - m.left, x2: bx + m.rightReach, section: 'B', name: m.name, ratingText: m.ratingText, stepUpLines: m.stepUpLines, off: !!m.source.off,
         ...(m.multiGen ? { syncBox: { x1: bx - 16, x2: bx + 18 + m.topW + 8, y1: 24, y2: 68 } } : {})
       });
       bPrevRight = m.rightReach;
