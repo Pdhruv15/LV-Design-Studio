@@ -798,7 +798,12 @@ _STRICT_LEVEL_CODE_RE = re.compile(
 )
 
 _BUILDING_CONNECTOR_RE = re.compile(
-    r"(?:\s*[:;]\s*|\s*,\s*|\s+(?P<kw>with|has|have|having|levels?|floors?|lvls?|flrs?|from)\b\s*:?\s*)",
+    r"(?:\s*[:;]\s*|\s*,\s*|\s+(?P<kw>w/)\s*|\s+(?P<kw2>with|has|have|having|levels?|floors?|lvls?|flrs?|from)\b\s*:?\s*)",
+    re.IGNORECASE,
+)
+
+_TRAILING_BUILDING_FILLER_RE = re.compile(
+    r"(?:\s+(?:w/|with|having|has|have|levels?|floors?|lvls?|flrs?|from|containing|including)|[:;,\-]+)\s*$",
     re.IGNORECASE,
 )
 
@@ -816,6 +821,17 @@ _GEN_RANGE_RE = re.compile(
     r"^(.+?)\s*(?:\b(?:to|through|thru)\b|-|–)\s*(.+?)(?:\s+(?:floors?|levels?|lvls?|flrs?))?$",
     re.IGNORECASE,
 )
+
+
+def _strip_building_name_fillers(name: str) -> str:
+    """Strip trailing connector/filler tokens (w/, with, having, levels, floors, etc.) from a building name."""
+    cleaned = _normalize_spaces(name)
+    while cleaned:
+        updated = _TRAILING_BUILDING_FILLER_RE.sub("", cleaned).strip()
+        if updated == cleaned or not updated:
+            break
+        cleaned = updated
+    return cleaned
 
 
 def _expand_building_abbrev(name: str) -> str:
@@ -878,7 +894,7 @@ def _extract_building_parts(sentence: str) -> Tuple[Optional[str], Optional[str]
     if not m:
         # Fallback: extract levels clause even when no standard building keyword is present
         fb = re.search(
-            r"(?::|\b(?:with|has|have|having|levels?|floors?|lvls?|flrs?)\b)\s*:?\s*(.+)$",
+            r"(?::|\bw/\s*|\b(?:with|has|have|having|levels?|floors?|lvls?|flrs?)\b)\s*:?\s*(.+)$",
             norm,
             re.IGNORECASE,
         )
@@ -891,21 +907,21 @@ def _extract_building_parts(sentence: str) -> Tuple[Optional[str], Optional[str]
 
     # Inverted phrasing: "set up levels GF, 1F, 2F for bldg North"
     inv = re.search(r"\s+(?:for|in|of)$", before_kw, re.IGNORECASE)
-    if inv and not re.search(r"\b(?:with|has|have|having)\b|[:;]", after_kw, re.IGNORECASE):
+    if inv and not re.search(r"\bw/|\b(?:with|has|have|having)\b|[:;]", after_kw, re.IGNORECASE):
         name_part, _ = _split_name_at_first_level(after_kw)
-        name_part = re.sub(r"[.,;:!?]+$", "", name_part).strip()
+        name_part = _strip_building_name_fillers(re.sub(r"[.,;:!?]+$", "", name_part).strip())
         parsed_name = f"{canonical_kw} {name_part}".strip() if name_part else None
         levels_before = before_kw[: inv.start()].strip()
         levels_before = re.sub(
-            r"^(?:add|create|new|set\s*up|setup)\s+", "", levels_before, flags=re.IGNORECASE
+            r"^(?:add|ad|create|crt|make|mk|new|set\s*up|setup)\s+", "", levels_before, flags=re.IGNORECASE
         ).strip()
         return parsed_name, levels_before or None
 
-    # Normal phrasing: "<Building> <name> [with|has|levels|floors|:|,] <levels>"
+    # Normal phrasing: "<Building> <name> [w/|with|has|having|levels|floors|:|,] <levels>"
     conn = _BUILDING_CONNECTOR_RE.search(after_kw)
     if conn:
         raw_name = after_kw[: conn.start()].strip()
-        kw_conn = (conn.group("kw") or "").lower()
+        kw_conn = (conn.group("kw") or conn.group("kw2") or "").lower()
         tail = after_kw[conn.end() :].strip()
         # Preserve "floors"/"levels" if followed by a digit (e.g. "floors 1 to 5", "level 0")
         if kw_conn in ("floor", "floors", "level", "levels", "lvl", "lvls", "flr", "flrs") and re.match(
@@ -919,7 +935,7 @@ def _extract_building_parts(sentence: str) -> Tuple[Optional[str], Optional[str]
         levels_part = ""
 
     name_part, early_levels = _split_name_at_first_level(raw_name)
-    name_part = re.sub(r"[.,;:!?]+$", "", name_part).strip()
+    name_part = _strip_building_name_fillers(re.sub(r"[.,;:!?]+$", "", name_part).strip())
     if early_levels:
         levels_part = f"{early_levels}, {levels_part}".strip(", ") if levels_part else early_levels
 
@@ -1085,6 +1101,7 @@ def tidy(reading: Dict[str, Any], sentence: Optional[str] = None) -> Dict[str, A
                     trimmed_name, _ = _split_name_at_first_level(expanded_name)
                     if trimmed_name and not _contains_level_code(trimmed_name):
                         expanded_name = trimmed_name
+                expanded_name = _strip_building_name_fillers(expanded_name)
                 cmd["name"] = expanded_name
 
             levels = cmd.get("levels")

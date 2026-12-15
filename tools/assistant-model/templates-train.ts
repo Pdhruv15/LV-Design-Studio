@@ -4689,4 +4689,881 @@ export function generateRound2OtherRefusalCandidates(rng: () => number): string[
   return out;
 }
 
+// ---------------------------------------------------------------------------
+// Round 6 generators: targeted boost for setup.boards, goto, and setup.building
+// plus a second source using real board/building/zone names from docs/samples.
+// ---------------------------------------------------------------------------
+
+const R6_BOARD_COUNT_WORDS: ReadonlyArray<readonly [number, string]> = [
+  [1, 'one'],
+  [2, 'two'],
+  [3, 'three'],
+  [4, 'four'],
+  [5, 'five'],
+  [6, 'six'],
+  [7, 'seven'],
+  [8, 'eight'],
+  [9, 'nine'],
+  [10, 'ten'],
+  [12, 'twelve'],
+];
+
+const R6_BOARD_SINGULAR: Record<string, readonly string[]> = {
+  MDB: ['MDB', 'main board', 'main distribution board'],
+  SMDB: ['SMDB', 'sub-main', 'sub-main board', 'sub main board'],
+  EMDB: ['EMDB', 'emergency MDB', 'emergency main board'],
+  ESMDB: ['ESMDB', 'emergency SMDB', 'emergency sub-main'],
+  DB: ['DB', 'distribution board', 'final board'],
+  EDB: ['EDB', 'emergency DB', 'emergency distribution board'],
+  MCC: ['MCC', 'motor control centre', 'motor control center'],
+  EMCC: ['EMCC', 'emergency MCC', 'emergency motor control centre'],
+};
+
+const R6_BOARD_PLURAL: Record<string, readonly string[]> = {
+  MDB: ['MDBs', 'main boards', 'main distribution boards'],
+  SMDB: ['SMDBs', 'sub-mains', 'sub-main boards', 'sub main boards'],
+  EMDB: ['EMDBs', 'emergency MDBs', 'emergency main boards'],
+  ESMDB: ['ESMDBs', 'emergency SMDBs', 'emergency sub-mains'],
+  DB: ['DBs', 'distribution boards', 'final boards'],
+  EDB: ['EDBs', 'emergency DBs', 'emergency distribution boards'],
+  MCC: ['MCCs', 'motor control centres', 'motor control centers'],
+  EMCC: ['EMCCs', 'emergency MCCs', 'emergency motor control centres'],
+};
+
+function formatR6BoardCount(
+  n: number,
+  btype: string,
+  rng: () => number,
+  preferShort = false,
+): string {
+  const forms = n === 1 ? R6_BOARD_SINGULAR[btype] : R6_BOARD_PLURAL[btype];
+  const label = preferShort ? forms[0] : rng() < 0.72 ? forms[0] : pick(forms, rng);
+  if (n === 1) {
+    const r = rng();
+    if (r < 0.55) return `1 ${label}`;
+    if (r < 0.8) return `one ${label}`;
+    return `${/^[AEIOU]/i.test(label) && !/^EM/i.test(label) ? 'an' : 'a'} ${label}`;
+  }
+  const wordEntry = R6_BOARD_COUNT_WORDS.find(([v]) => v === n);
+  if (wordEntry && rng() < 0.35) {
+    return `${wordEntry[1]} ${label}`;
+  }
+  return `${n} ${label}`;
+}
+
+function formatR6LooseBoardCount(n: number, btype: string, rng: () => number): string {
+  const base = btype.toLowerCase();
+  const label = n === 1 ? base : `${base}s`;
+  const wordEntry = R6_BOARD_COUNT_WORDS.find(([v]) => v === n);
+  const countStr =
+    n === 1 && rng() < 0.3
+      ? pick(['one', 'a', '1'], rng)
+      : wordEntry && rng() < 0.35
+        ? wordEntry[1]
+        : String(n);
+  const nos = rng() < 0.18 ? 'nos ' : '';
+  return `${countStr} ${nos}${label}`;
+}
+
+// Valid 1-parent feeding 2..4 child combinations where reader.ts produces setup.boards
+// (never unclear), covering both nested (`under`) and un-nested multi-child outcomes.
+const R6_FEED_2_COMBOS: ReadonlyArray<readonly [string, string, string]> = [
+  ['MDB', 'SMDB', 'MCC'],
+  ['MDB', 'MCC', 'SMDB'],
+  ['MDB', 'SMDB', 'ESMDB'],
+  ['MDB', 'MCC', 'ESMDB'],
+  ['MDB', 'SMDB', 'EMCC'],
+  ['MDB', 'DB', 'MCC'],
+  ['MDB', 'DB', 'SMDB'],
+  ['MDB', 'EDB', 'SMDB'],
+  ['MDB', 'DB', 'ESMDB'],
+  ['EMDB', 'ESMDB', 'EMCC'],
+  ['EMDB', 'EMCC', 'ESMDB'],
+  ['EMDB', 'EDB', 'ESMDB'],
+  ['EMDB', 'EDB', 'EMCC'],
+  ['SMDB', 'DB', 'MCC'],
+  ['SMDB', 'MCC', 'DB'],
+  ['SMDB', 'DB', 'EDB'],
+  ['ESMDB', 'EDB', 'EMCC'],
+  ['ESMDB', 'EMCC', 'EDB'],
+];
+
+const R6_FEED_3_COMBOS: ReadonlyArray<readonly [string, string, string, string]> = [
+  ['MDB', 'SMDB', 'MCC', 'ESMDB'],
+  ['MDB', 'SMDB', 'ESMDB', 'EMCC'],
+  ['MDB', 'DB', 'SMDB', 'MCC'],
+  ['MDB', 'DB', 'MCC', 'ESMDB'],
+  ['MDB', 'MCC', 'SMDB', 'EMCC'],
+  ['EMDB', 'EDB', 'ESMDB', 'EMCC'],
+  ['SMDB', 'DB', 'MCC', 'EDB'],
+];
+
+const R6_FEED_4_COMBOS: ReadonlyArray<readonly [string, string, string, string, string]> = [
+  ['MDB', 'SMDB', 'MCC', 'ESMDB', 'EMCC'],
+  ['MDB', 'DB', 'SMDB', 'MCC', 'ESMDB'],
+  ['MDB', 'EDB', 'SMDB', 'MCC', 'ESMDB'],
+];
+
+// Real names collected from bundled sample projects in docs/samples/
+const SAMPLE_BOARD_TAGS: readonly string[] = [
+  'MDB-1',
+  'SMDB-1',
+  'SMDB-A',
+  'SMDB-GF',
+  'MCC-1',
+  'DB-IT',
+  'DB-GF1',
+  'DB-01',
+  'DB-02',
+  'DB-A',
+  'DB-B',
+  'LVB-01',
+  'MP-01',
+  'GEN-2',
+  'RMU-1',
+  'RMU-2',
+  'SS-1',
+  'SS-2',
+  'HV11',
+  'BC-1',
+];
+
+const SAMPLE_PARENT_TAGS: readonly string[] = [
+  'MDB-1',
+  'SMDB-1',
+  'SMDB-A',
+  'SMDB-GF',
+  'LVB-01',
+  'MP-01',
+  'GEN-2',
+  'RMU-1',
+  'RMU-2',
+  'SS-1',
+  'SS-2',
+  'DB-01',
+];
+
+const SAMPLE_GOTO_PLACES: readonly string[] = [
+  'majlis',
+  'living room',
+  'dining room',
+  'kitchen',
+  'guest bedroom',
+  'maid room',
+  'store room',
+  'electrical room',
+  'island network',
+  'diesel generator',
+  'solar board',
+  'substation ring',
+  'chiller plant',
+  'pump room',
+  'lift lobby',
+  'busduct feeder',
+  'short circuit reference',
+  'ground floor majlis',
+  'electrical room ground',
+  'generator supply',
+  'ring substation',
+  'island scenario',
+  'flat lighting',
+];
+
+const SAMPLE_BUILDING_NAMES: readonly string[] = [
+  'Villa Majlis',
+  'Building Island',
+  'Block Substation',
+  'Wing Generator',
+  'Building Solar',
+  'Block Ring',
+  'Wing Electrical',
+  'Podium Living',
+  'Building Chiller',
+  'Tower Substation',
+  'Block Diesel',
+  'Villa Guest',
+  'Wing Kitchen',
+  'Block Store',
+  'Podium Dining',
+  'Wing Maid',
+  'Tower Island',
+  'Building Pump',
+  'Block Lift',
+  'Podium Electrical',
+  'Villa Living',
+  'Building Busduct',
+  'Wing Solar',
+  'Block Chiller',
+  'Tower Diesel',
+  'Building Majlis',
+  'Tower Ring',
+  'Block Solar',
+  'Wing Chiller',
+];
+
+const R6_GOTO_PLACES: readonly string[] = [
+  'west wing',
+  'east wing',
+  'north tower',
+  'south block',
+  'central podium',
+  'main annex',
+  'clinic wing',
+  'hotel podium',
+  'office block',
+  'retail concourse',
+  'parking basement',
+  'plant room',
+  'chiller yard',
+  'utility annex',
+  'service core',
+  'west lobby',
+  'admin block',
+  'campus hub',
+  'medical wing',
+  'library annex',
+  'villa north',
+  'tower alpha',
+  'block delta',
+  'wing amber',
+  'podium west',
+  'service wing',
+  'atrium lobby',
+  'roof plant',
+  'east courtyard',
+  'south concourse',
+];
+
+const R6_GOTO_VERBS = ['jump to', 'take me to', 'open', 'show me', 'show', 'go to', 'goto'] as const;
+const R6_GOTO_LOOSE_VERBS = [
+  'jump to',
+  'jmp to',
+  'take me to',
+  'tak me to',
+  'open',
+  'opn',
+  'show me',
+  'shw me',
+  'go to',
+  'go2',
+  'goto',
+  'pull up',
+  'bring up',
+  'pls open',
+  'plz jump to',
+  'pls take me to',
+] as const;
+
+const R6_VIEW_CLEAN_TO_LOOSE: ReadonlyArray<readonly [string, string, readonly string[]]> = [
+  ['cad', 'CAD drawing', ['cad', 'cad dwg', 'flr plan', 'floor plan', 'drawngs', 'plan']],
+  ['sld', 'SLD', ['sld', 'single line', 'single-line', 'daigram', 'sld diagram']],
+  ['settings', 'settings', ['settings', 'setings', 'proj settings', 'project setings']],
+  ['schedule', 'load schedule', ['schedule', 'sched', 'load sched', 'scheudle', 'load scheudle']],
+  ['boq', 'BOQ', ['boq', 'bill of quantities', 'boq sheet']],
+  ['documents', 'documents', ['documents', 'docs', 'documnts', 'reports', 'reprt']],
+];
+
+function generateRound6BoardsCandidates(rng: () => number, count: number): string[] {
+  const out: string[] = [];
+  const leads = ['', '', 'add ', 'create ', 'set up ', 'setup '];
+
+  for (let i = 0; i < count; i++) {
+    const lead = pick(leads, rng);
+    const mode = Math.floor(rng() * 7);
+
+    if (mode === 0 || mode === 1) {
+      // 1 parent feeding 2 child types (total basis)
+      const [p, c1, c2] = pick(R6_FEED_2_COMBOS, rng);
+      const nP = 1 + Math.floor(rng() * 3);
+      const n1 = 1 + Math.floor(rng() * 6);
+      const n2 = 1 + Math.floor(rng() * 6);
+      const feedWord = pick([' feeding ', ' feeds '], rng);
+      const joinWord = pick([' and ', ', ', ', and '], rng);
+      out.push(
+        `${lead}${formatR6BoardCount(nP, p, rng)}${feedWord}${formatR6BoardCount(n1, c1, rng)}${joinWord}${formatR6BoardCount(n2, c2, rng)}`,
+      );
+    } else if (mode === 2) {
+      // 1 parent feeding 2 child types (per-parent basis on 1st child)
+      const [p, c1, c2] = pick(R6_FEED_2_COMBOS, rng);
+      const nP = 1 + Math.floor(rng() * 3);
+      const n1 = 1 + Math.floor(rng() * 5);
+      const n2 = 1 + Math.floor(rng() * 5);
+      const feedWord = pick([' each feeding ', ' each feeds ', ' each with ', ' each has '], rng);
+      const joinWord = pick([' and ', ', ', ', and '], rng);
+      out.push(
+        `${lead}${formatR6BoardCount(nP, p, rng)}${feedWord}${formatR6BoardCount(n1, c1, rng)}${joinWord}${formatR6BoardCount(n2, c2, rng)}`,
+      );
+    } else if (mode === 3 || mode === 4) {
+      // 1 parent feeding 3 child types
+      const [p, c1, c2, c3] = pick(R6_FEED_3_COMBOS, rng);
+      const nP = 1 + Math.floor(rng() * 2);
+      const n1 = 1 + Math.floor(rng() * 5);
+      const n2 = 1 + Math.floor(rng() * 4);
+      const n3 = 1 + Math.floor(rng() * 4);
+      const feedWord = pick([' feeding ', ' feeds ', ' each feeding '], rng);
+      const j2 = pick([', ', ' and '], rng);
+      const j3 = pick([' and ', ', and ', ', '], rng);
+      out.push(
+        `${lead}${formatR6BoardCount(nP, p, rng)}${feedWord}${formatR6BoardCount(n1, c1, rng)}${j2}${formatR6BoardCount(n2, c2, rng)}${j3}${formatR6BoardCount(n3, c3, rng)}`,
+      );
+    } else if (mode === 5) {
+      // 1 parent feeding 4 child types
+      const [p, c1, c2, c3, c4] = pick(R6_FEED_4_COMBOS, rng);
+      const nP = 1 + Math.floor(rng() * 2);
+      const n1 = 1 + Math.floor(rng() * 4);
+      const n2 = 1 + Math.floor(rng() * 4);
+      const n3 = 1 + Math.floor(rng() * 3);
+      const n4 = 1 + Math.floor(rng() * 3);
+      const feedWord = pick([' feeding ', ' feeds '], rng);
+      out.push(
+        `${lead}${formatR6BoardCount(nP, p, rng)}${feedWord}${formatR6BoardCount(n1, c1, rng)}, ${formatR6BoardCount(n2, c2, rng)}, ${formatR6BoardCount(n3, c3, rng)} and ${formatR6BoardCount(n4, c4, rng)}`,
+      );
+    } else {
+      // 1 parent feeding SMDB + MCC + DB under SMDB (mixed implicit + explicit under)
+      const emerg = rng() < 0.35;
+      const [p, s, m, d] = emerg ? ['EMDB', 'ESMDB', 'EMCC', 'EDB'] : ['MDB', 'SMDB', 'MCC', 'DB'];
+      const nP = 1 + Math.floor(rng() * 2);
+      const nS = 2 + Math.floor(rng() * 4);
+      const nM = 1 + Math.floor(rng() * 3);
+      const nD = 2 + Math.floor(rng() * 5);
+      const feedWord = pick([' feeding ', ' feeds ', ' each feeding '], rng);
+      out.push(
+        `${lead}${formatR6BoardCount(nP, p, rng)}${feedWord}${formatR6BoardCount(nS, s, rng)}, ${formatR6BoardCount(nM, m, rng)} and ${formatR6BoardCount(nD, d, rng)} under ${s}`,
+      );
+    }
+  }
+  return out;
+}
+
+function generateRound6BoardsLoosePairs(rng: () => number, count: number): LoosePair[] {
+  const out: LoosePair[] = [];
+  const looseLeads = ['', 'add ', 'ad ', 'mk ', 'crt ', 'setup ', 'pls add ', 'need ', 'put '];
+  const looseFeed = [' feeding ', ' feedng ', ' feeds ', ' -> ', ' with ', ' w/ '];
+  const looseJoin = [' and ', ' & ', ' + ', ' plus ', ', plus ', ', with ', ', '];
+
+  for (let i = 0; i < count; i++) {
+    const lead = pick(looseLeads, rng);
+    const mode = Math.floor(rng() * 5);
+
+    if (mode === 0 || mode === 1) {
+      const [p, c1, c2] = pick(R6_FEED_2_COMBOS, rng);
+      const nP = 1 + Math.floor(rng() * 3);
+      const n1 = 1 + Math.floor(rng() * 6);
+      const n2 = 1 + Math.floor(rng() * 6);
+      const cleanText = `${nP} ${p}${nP > 1 ? 's' : ''} feeding ${n1} ${c1}${n1 > 1 ? 's' : ''} and ${n2} ${c2}${n2 > 1 ? 's' : ''}`;
+      const text =
+        `${lead}${formatR6LooseBoardCount(nP, p, rng)}${pick(looseFeed, rng)}${formatR6LooseBoardCount(n1, c1, rng)}${pick(looseJoin, rng)}${formatR6LooseBoardCount(n2, c2, rng)}`.trim();
+      out.push({ cleanText, text });
+    } else if (mode === 2) {
+      const [p, c1, c2] = pick(R6_FEED_2_COMBOS, rng);
+      const nP = 1 + Math.floor(rng() * 3);
+      const n1 = 1 + Math.floor(rng() * 5);
+      const n2 = 1 + Math.floor(rng() * 5);
+      const cleanText = `${nP} ${p}${nP > 1 ? 's' : ''} each feeding ${n1} ${c1}${n1 > 1 ? 's' : ''} and ${n2} ${c2}${n2 > 1 ? 's' : ''}`;
+      const eachFeed = pick([' each feeding ', ' each feedng ', ' each w/ ', ' ea feeding ', ' each has '], rng);
+      const text =
+        `${lead}${formatR6LooseBoardCount(nP, p, rng)}${eachFeed}${formatR6LooseBoardCount(n1, c1, rng)}${pick(looseJoin, rng)}${formatR6LooseBoardCount(n2, c2, rng)}`.trim();
+      out.push({ cleanText, text });
+    } else if (mode === 3) {
+      const [p, c1, c2, c3] = pick(R6_FEED_3_COMBOS, rng);
+      const nP = 1 + Math.floor(rng() * 2);
+      const n1 = 1 + Math.floor(rng() * 5);
+      const n2 = 1 + Math.floor(rng() * 4);
+      const n3 = 1 + Math.floor(rng() * 4);
+      const cleanText = `${nP} ${p}${nP > 1 ? 's' : ''} feeding ${n1} ${c1}${n1 > 1 ? 's' : ''}, ${n2} ${c2}${n2 > 1 ? 's' : ''} and ${n3} ${c3}${n3 > 1 ? 's' : ''}`;
+      const text =
+        `${lead}${formatR6LooseBoardCount(nP, p, rng)}${pick(looseFeed, rng)}${formatR6LooseBoardCount(n1, c1, rng)}, ${formatR6LooseBoardCount(n2, c2, rng)}${pick(looseJoin, rng)}${formatR6LooseBoardCount(n3, c3, rng)}`.trim();
+      out.push({ cleanText, text });
+    } else {
+      const [p, c1, c2, c3, c4] = pick(R6_FEED_4_COMBOS, rng);
+      const nP = 1 + Math.floor(rng() * 2);
+      const n1 = 1 + Math.floor(rng() * 4);
+      const n2 = 1 + Math.floor(rng() * 4);
+      const n3 = 1 + Math.floor(rng() * 3);
+      const n4 = 1 + Math.floor(rng() * 3);
+      const cleanText = `${nP} ${p}${nP > 1 ? 's' : ''} feeding ${n1} ${c1}${n1 > 1 ? 's' : ''}, ${n2} ${c2}${n2 > 1 ? 's' : ''}, ${n3} ${c3}${n3 > 1 ? 's' : ''} and ${n4} ${c4}${n4 > 1 ? 's' : ''}`;
+      const text =
+        `${lead}${formatR6LooseBoardCount(nP, p, rng)}${pick(looseFeed, rng)}${formatR6LooseBoardCount(n1, c1, rng)}, ${formatR6LooseBoardCount(n2, c2, rng)}, ${formatR6LooseBoardCount(n3, c3, rng)}${pick(looseJoin, rng)}${formatR6LooseBoardCount(n4, c4, rng)}`.trim();
+      out.push({ cleanText, text });
+    }
+  }
+  return out;
+}
+
+function generateRound6GotoCandidates(rng: () => number, count: number): string[] {
+  const out: string[] = [];
+
+  for (let i = 0; i < count; i++) {
+    const verb = pick(R6_GOTO_VERBS, rng);
+    const [, viewPhrase] = pick(R6_VIEW_CLEAN_TO_LOOSE, rng);
+    const mode = Math.floor(rng() * 6);
+
+    if (mode === 0) {
+      // Named place (words) + view
+      const place = pick(R6_GOTO_PLACES, rng);
+      out.push(`${verb} ${place} ${viewPhrase}`);
+    } else if (mode === 1) {
+      // View + for/of/in + named place (words)
+      const place = pick(R6_GOTO_PLACES, rng);
+      const prep = pick(['for', 'of', 'in'], rng);
+      const optThe = rng() < 0.35 ? 'the ' : '';
+      out.push(`${verb} ${optThe}${viewPhrase} ${prep} ${place}`);
+    } else if (mode === 2) {
+      // Named place alone (words, no view, no panel)
+      const place = pick(R6_GOTO_PLACES, rng);
+      const optThe = rng() < 0.25 ? 'the ' : '';
+      out.push(`${verb} ${optThe}${place}`);
+    } else if (mode === 3) {
+      // Board tag (panel) + view
+      const tag = makePanelTag(rng);
+      out.push(`${verb} ${tag} ${viewPhrase}`);
+    } else if (mode === 4) {
+      // View + for/of + board tag (panel)
+      const tag = makePanelTag(rng);
+      const prep = pick(['for', 'of'], rng);
+      const optThe = rng() < 0.35 ? 'the ' : '';
+      out.push(`${verb} ${optThe}${viewPhrase} ${prep} ${tag}`);
+    } else {
+      // Board tag alone (panel)
+      const tag = makePanelTag(rng);
+      out.push(`${verb} ${tag}`);
+    }
+  }
+  return out;
+}
+
+function generateRound6GotoLoosePairs(rng: () => number, count: number): LoosePair[] {
+  const out: LoosePair[] = [];
+
+  for (let i = 0; i < count; i++) {
+    const looseVerb = pick(R6_GOTO_LOOSE_VERBS, rng);
+    const [cleanViewKey, , looseViewForms] = pick(R6_VIEW_CLEAN_TO_LOOSE, rng);
+    const looseView = pick(looseViewForms, rng);
+    const mode = Math.floor(rng() * 6);
+
+    if (mode === 0) {
+      const place = pick(R6_GOTO_PLACES, rng);
+      out.push({
+        cleanText: `open ${place} ${cleanViewKey}`,
+        text: `${looseVerb} ${place} ${looseView}`,
+      });
+    } else if (mode === 1) {
+      const place = pick(R6_GOTO_PLACES, rng);
+      const prep = pick(['for', 'of', 'in'], rng);
+      out.push({
+        cleanText: `open ${cleanViewKey} for ${place}`,
+        text: `${looseVerb} ${looseView} ${prep} ${place}`,
+      });
+    } else if (mode === 2) {
+      const place = pick(R6_GOTO_PLACES, rng);
+      out.push({
+        cleanText: `open ${place}`,
+        text: `${looseVerb} ${place}`,
+      });
+    } else if (mode === 3) {
+      const tag = makePanelTag(rng);
+      out.push({
+        cleanText: `open ${tag} ${cleanViewKey}`,
+        text: `${looseVerb} ${tag.toLowerCase()} ${looseView}`,
+      });
+    } else if (mode === 4) {
+      const tag = makePanelTag(rng);
+      const prep = pick(['for', 'of'], rng);
+      out.push({
+        cleanText: `show ${cleanViewKey} for ${tag}`,
+        text: `${looseVerb} ${looseView} ${prep} ${tag}`,
+      });
+    } else {
+      const tag = makePanelTag(rng);
+      out.push({
+        cleanText: `open ${tag}`,
+        text: `${looseVerb} ${tag.toLowerCase()}`,
+      });
+    }
+  }
+  return out;
+}
+
+const R6_MIXED_CASE_LEVELS: ReadonlyArray<readonly [string, readonly string[]]> = [
+  ['B3', ['B3', 'b3', 'basement 3']],
+  ['B2', ['B2', 'b2', 'basement 2']],
+  ['B1', ['B1', 'b1', 'Basement', 'basement']],
+  ['LG', ['LG', 'lg', 'lower ground']],
+  ['GF', ['GF', 'gf', 'Gf', 'ground', 'Ground']],
+  ['M', ['M', 'mezz', 'Mezz', 'mezzanine']],
+  ['1F', ['1F', '1f', 'L1', 'l1', 'first floor']],
+  ['2F', ['2F', '2f', 'L2', 'l2', 'second floor']],
+  ['3F', ['3F', '3f', 'L3', 'l3', 'third floor']],
+  ['4F', ['4F', '4f', 'L4', 'l4']],
+  ['5F', ['5F', '5f', 'L5', 'l5']],
+  ['6F', ['6F', '6f', 'L6', 'l6']],
+  ['RF', ['RF', 'rf', 'Rf', 'roof', 'Roof']],
+  ['URF', ['URF', 'urf', 'upper roof']],
+];
+
+function makeR6MixedOrderLevels(rng: () => number): { clean: string; mixed: string } {
+  const chosen: Array<readonly [string, readonly string[]]> = [];
+  if (rng() < 0.45) chosen.push(R6_MIXED_CASE_LEVELS[2]); // B1
+  if (rng() < 0.2) chosen.push(R6_MIXED_CASE_LEVELS[1]); // B2
+  if (rng() < 0.15) chosen.push(R6_MIXED_CASE_LEVELS[3]); // LG
+  chosen.push(R6_MIXED_CASE_LEVELS[4]); // GF
+  if (rng() < 0.35) chosen.push(R6_MIXED_CASE_LEVELS[5]); // M
+  const topFloor = 1 + Math.floor(rng() * 5); // 1..5
+  for (let f = 1; f <= topFloor; f++) {
+    chosen.push(R6_MIXED_CASE_LEVELS[5 + f]);
+  }
+  if (rng() < 0.75) chosen.push(R6_MIXED_CASE_LEVELS[12]); // RF
+  if (rng() < 0.25) chosen.push(R6_MIXED_CASE_LEVELS[13]); // URF
+
+  const clean = chosen.map(([code]) => code).join(', ');
+  const shuffled = shuffleCopy(chosen, rng);
+  const sep = pick([', ', ' ', ' / ', ' + ', ' & ', ' and '], rng);
+  const mixed = shuffled.map(([, forms]) => pick(forms, rng)).join(sep);
+  return { clean, mixed };
+}
+
+function generateRound6BuildingCandidates(rng: () => number, count: number): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const bldg = makeBuildingName(rng);
+    const { clean } = makeR6MixedOrderLevels(rng);
+    // Shuffle the clean codes for mixed-order clear inputs (reader.ts sorts them)
+    const parts = clean.split(', ');
+    const mixedOrder = shuffleCopy(parts, rng).join(pick([', ', ' and ', ', '], rng));
+    const verb = pick(['', 'add ', 'create ', 'new ', 'set up ', 'setup '], rng);
+    const conn = pick(['with', 'has', 'levels', 'levels:', 'floors', 'floors:'], rng);
+    out.push(`${verb}${bldg} ${conn} ${mixedOrder}`);
+  }
+  return out;
+}
+
+function generateRound6BuildingLoosePairs(rng: () => number, count: number): LoosePair[] {
+  const out: LoosePair[] = [];
+  const abbrevVerbs = ['ad ', 'mk ', 'crt ', 'add ', 'create ', 'setup ', 'pls ad ', 'pls mk ', 'pls crt ', ''];
+  const connectors = [
+    'w/',
+    'w/ levels',
+    'w/ floors',
+    'w/ lvls',
+    'w/ flrs',
+    'with',
+    'wth',
+    'having',
+    'havng',
+    'having levels',
+    'having floors',
+    'levels',
+    'levls',
+    'lvls:',
+    'floors',
+    'flors',
+    'flrs:',
+  ];
+
+  for (let i = 0; i < count; i++) {
+    const bldg = makeBuildingName(rng);
+    const { clean, mixed } = makeR6MixedOrderLevels(rng);
+    const verb = pick(abbrevVerbs, rng);
+    const conn = pick(connectors, rng);
+    const text = `${verb}${bldg} ${conn} ${mixed}`.replace(/\s{2,}/g, ' ').trim();
+    out.push({ cleanText: `add ${bldg} with ${clean}`, text });
+  }
+  return out;
+}
+
+// --- Second source: real names from bundled sample projects in docs/samples ---
+
+function generateRound6SampleBoardsCandidates(rng: () => number, count: number): string[] {
+  const out: string[] = [];
+  const leads = ['', 'add ', 'create ', 'set up ', 'setup '];
+  const underWords = ['under', 'fed by', 'fed from', 'from'];
+
+  for (let i = 0; i < count; i++) {
+    const lead = pick(leads, rng);
+    const mode = Math.floor(rng() * 5);
+
+    if (mode === 0) {
+      // 2 groups under distinct real sample board tags
+      const p1 = pick(SAMPLE_PARENT_TAGS, rng);
+      const p2 = pick(SAMPLE_PARENT_TAGS, rng);
+      const c1 = pick(['DB', 'SMDB', 'MCC'], rng);
+      const c2 = pick(['DB', 'EDB', 'MCC', 'EMCC'], rng);
+      const n1 = 1 + Math.floor(rng() * 5);
+      const n2 = 1 + Math.floor(rng() * 5);
+      const j = pick([' and ', ', ', ', and '], rng);
+      out.push(
+        `${lead}${formatR6BoardCount(n1, c1, rng)} ${pick(underWords, rng)} ${p1}${j}${formatR6BoardCount(n2, c2, rng)} ${pick(underWords, rng)} ${p2}`,
+      );
+    } else if (mode === 1) {
+      // 3 groups under real sample board tags
+      const p1 = pick(SAMPLE_PARENT_TAGS, rng);
+      const p2 = pick(SAMPLE_PARENT_TAGS, rng);
+      const p3 = pick(SAMPLE_PARENT_TAGS, rng);
+      const n1 = 1 + Math.floor(rng() * 4);
+      const n2 = 1 + Math.floor(rng() * 4);
+      const n3 = 1 + Math.floor(rng() * 3);
+      out.push(
+        `${lead}${formatR6BoardCount(n1, 'DB', rng)} under ${p1}, ${formatR6BoardCount(n2, 'MCC', rng)} under ${p2} and ${formatR6BoardCount(n3, 'EDB', rng)} under ${p3}`,
+      );
+    } else if (mode === 2) {
+      // Per-parent with real sample board tag ("each SMDB-GF feeds 4 DBs" / "3 DBs per SMDB-A")
+      const p = pick(SAMPLE_PARENT_TAGS, rng);
+      const c = pick(['DB', 'EDB', 'MCC', 'SMDB'], rng);
+      const n = 1 + Math.floor(rng() * 6);
+      if (rng() < 0.5) {
+        out.push(`${lead}each ${p} ${pick(['feeds', 'has', 'with'], rng)} ${formatR6BoardCount(n, c, rng)}`);
+      } else {
+        out.push(`${lead}${formatR6BoardCount(n, c, rng)} per ${p}`);
+      }
+    } else if (mode === 3) {
+      // Parent feeding 2 child types + extra group under real sample tag
+      const [p, c1, c2] = pick(R6_FEED_2_COMBOS, rng);
+      const sampleTag = pick(SAMPLE_PARENT_TAGS, rng);
+      const nP = 1 + Math.floor(rng() * 2);
+      const n1 = 1 + Math.floor(rng() * 4);
+      const n2 = 1 + Math.floor(rng() * 4);
+      const n3 = 1 + Math.floor(rng() * 4);
+      out.push(
+        `${lead}${formatR6BoardCount(nP, p, rng)} feeding ${formatR6BoardCount(n1, c1, rng)}, ${formatR6BoardCount(n2, c2, rng)} and ${formatR6BoardCount(n3, 'DB', rng)} under ${sampleTag}`,
+      );
+    } else {
+      // 1 group under real sample tag with floor clause
+      const p = pick(SAMPLE_PARENT_TAGS, rng);
+      const c = pick(['DB', 'EDB', 'MCC', 'SMDB'], rng);
+      const n = 1 + Math.floor(rng() * 6);
+      const floorTail = rng() < 0.5 ? ` ${pick(R2_FLOOR_CLAUSES, rng)}` : '';
+      out.push(
+        `${lead}${formatR6BoardCount(n, c, rng)} ${pick(underWords, rng)} ${p}${floorTail}`.replace(/\s+,/g, ','),
+      );
+    }
+  }
+  return out;
+}
+
+function generateRound6SampleBoardsLoosePairs(rng: () => number, count: number): LoosePair[] {
+  const out: LoosePair[] = [];
+  const leads = ['', 'add ', 'ad ', 'mk ', 'crt ', 'pls add ', 'setup '];
+  const looseUnder = ['under', 'undr', 'fed by', 'from'];
+  const looseJoin = [' and ', ' + ', ' & ', ' plus ', ', plus '];
+
+  for (let i = 0; i < count; i++) {
+    const lead = pick(leads, rng);
+    const mode = Math.floor(rng() * 3);
+
+    if (mode === 0) {
+      const p1 = pick(SAMPLE_PARENT_TAGS, rng);
+      const p2 = pick(SAMPLE_PARENT_TAGS, rng);
+      const c1 = pick(['DB', 'SMDB', 'MCC'], rng);
+      const c2 = pick(['DB', 'EDB', 'MCC'], rng);
+      const n1 = 1 + Math.floor(rng() * 5);
+      const n2 = 1 + Math.floor(rng() * 5);
+      const cleanText = `${n1} ${c1}${n1 > 1 ? 's' : ''} under ${p1} and ${n2} ${c2}${n2 > 1 ? 's' : ''} under ${p2}`;
+      const text =
+        `${lead}${formatR6LooseBoardCount(n1, c1, rng)} ${pick(looseUnder, rng)} ${p1.toLowerCase()}${pick(looseJoin, rng)}${formatR6LooseBoardCount(n2, c2, rng)} ${pick(looseUnder, rng)} ${p2.toLowerCase()}`.trim();
+      out.push({ cleanText, text });
+    } else if (mode === 1) {
+      const p = pick(SAMPLE_PARENT_TAGS, rng);
+      const c = pick(['DB', 'EDB', 'MCC'], rng);
+      const n = 1 + Math.floor(rng() * 6);
+      const cleanText = `each ${p} feeds ${n} ${c}${n > 1 ? 's' : ''}`;
+      const text =
+        `${lead}each ${p.toLowerCase()} ${pick(['feeds', 'feedng', 'w/', 'has'], rng)} ${formatR6LooseBoardCount(n, c, rng)}`.trim();
+      out.push({ cleanText, text });
+    } else {
+      const [p, c1, c2] = pick(R6_FEED_2_COMBOS, rng);
+      const sampleTag = pick(SAMPLE_PARENT_TAGS, rng);
+      const nP = 1;
+      const n1 = 1 + Math.floor(rng() * 4);
+      const n2 = 1 + Math.floor(rng() * 4);
+      const n3 = 1 + Math.floor(rng() * 4);
+      const cleanText = `${nP} ${p} feeding ${n1} ${c1}${n1 > 1 ? 's' : ''}, ${n2} ${c2}${n2 > 1 ? 's' : ''} and ${n3} DB${n3 > 1 ? 's' : ''} under ${sampleTag}`;
+      const text =
+        `${lead}${formatR6LooseBoardCount(nP, p, rng)} ${pick(['feeding', 'feedng', '->'], rng)} ${formatR6LooseBoardCount(n1, c1, rng)}${pick(looseJoin, rng)}${formatR6LooseBoardCount(n2, c2, rng)}${pick(looseJoin, rng)}${formatR6LooseBoardCount(n3, 'DB', rng)} ${pick(looseUnder, rng)} ${sampleTag.toLowerCase()}`.trim();
+      out.push({ cleanText, text });
+    }
+  }
+  return out;
+}
+
+function generateRound6SampleGotoCandidates(rng: () => number, count: number): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const verb = pick(R6_GOTO_VERBS, rng);
+    const [, viewPhrase] = pick(R6_VIEW_CLEAN_TO_LOOSE, rng);
+    const mode = Math.floor(rng() * 6);
+
+    if (mode === 0) {
+      const place = pick(SAMPLE_GOTO_PLACES, rng);
+      out.push(`${verb} ${place} ${viewPhrase}`);
+    } else if (mode === 1) {
+      const place = pick(SAMPLE_GOTO_PLACES, rng);
+      const prep = pick(['for', 'of', 'in'], rng);
+      out.push(`${verb} ${viewPhrase} ${prep} ${place}`);
+    } else if (mode === 2) {
+      const place = pick(SAMPLE_GOTO_PLACES, rng);
+      out.push(`${verb} ${place}`);
+    } else if (mode === 3) {
+      const tag = pick(SAMPLE_BOARD_TAGS, rng);
+      out.push(`${verb} ${tag} ${viewPhrase}`);
+    } else if (mode === 4) {
+      const tag = pick(SAMPLE_BOARD_TAGS, rng);
+      const prep = pick(['for', 'of'], rng);
+      out.push(`${verb} ${viewPhrase} ${prep} ${tag}`);
+    } else {
+      const tag = pick(SAMPLE_BOARD_TAGS, rng);
+      out.push(`${verb} ${tag}`);
+    }
+  }
+  return out;
+}
+
+function generateRound6SampleGotoLoosePairs(rng: () => number, count: number): LoosePair[] {
+  const out: LoosePair[] = [];
+  for (let i = 0; i < count; i++) {
+    const looseVerb = pick(R6_GOTO_LOOSE_VERBS, rng);
+    const [cleanViewKey, , looseViewForms] = pick(R6_VIEW_CLEAN_TO_LOOSE, rng);
+    const looseView = pick(looseViewForms, rng);
+    const mode = Math.floor(rng() * 6);
+
+    if (mode === 0) {
+      const place = pick(SAMPLE_GOTO_PLACES, rng);
+      out.push({
+        cleanText: `open ${place} ${cleanViewKey}`,
+        text: `${looseVerb} ${place} ${looseView}`,
+      });
+    } else if (mode === 1) {
+      const place = pick(SAMPLE_GOTO_PLACES, rng);
+      const prep = pick(['for', 'of', 'in'], rng);
+      out.push({
+        cleanText: `open ${cleanViewKey} for ${place}`,
+        text: `${looseVerb} ${looseView} ${prep} ${place}`,
+      });
+    } else if (mode === 2) {
+      const place = pick(SAMPLE_GOTO_PLACES, rng);
+      out.push({
+        cleanText: `open ${place}`,
+        text: `${looseVerb} ${place}`,
+      });
+    } else if (mode === 3) {
+      const tag = pick(SAMPLE_BOARD_TAGS, rng);
+      out.push({
+        cleanText: `open ${tag} ${cleanViewKey}`,
+        text: `${looseVerb} ${tag.toLowerCase()} ${looseView}`,
+      });
+    } else if (mode === 4) {
+      const tag = pick(SAMPLE_BOARD_TAGS, rng);
+      const prep = pick(['for', 'of'], rng);
+      out.push({
+        cleanText: `show ${cleanViewKey} for ${tag}`,
+        text: `${looseVerb} ${looseView} ${prep} ${tag}`,
+      });
+    } else {
+      const tag = pick(SAMPLE_BOARD_TAGS, rng);
+      out.push({
+        cleanText: `open ${tag}`,
+        text: `${looseVerb} ${tag.toLowerCase()}`,
+      });
+    }
+  }
+  return out;
+}
+
+function generateRound6SampleBuildingCandidates(rng: () => number, count: number): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < count; i++) {
+    const bldg = pick(SAMPLE_BUILDING_NAMES, rng);
+    const { clean } = makeR6MixedOrderLevels(rng);
+    const parts = clean.split(', ');
+    const mixedOrder = shuffleCopy(parts, rng).join(pick([', ', ' and ', ', '], rng));
+    const verb = pick(['', 'add ', 'create ', 'new ', 'set up ', 'setup '], rng);
+    const conn = pick(['with', 'has', 'levels', 'levels:', 'floors', 'floors:'], rng);
+    out.push(`${verb}${bldg} ${conn} ${mixedOrder}`);
+  }
+  return out;
+}
+
+function generateRound6SampleBuildingLoosePairs(rng: () => number, count: number): LoosePair[] {
+  const out: LoosePair[] = [];
+  const abbrevVerbs = ['ad ', 'mk ', 'crt ', 'add ', 'create ', 'setup ', 'pls ad ', 'pls mk ', 'pls crt ', ''];
+  const connectors = [
+    'w/',
+    'w/ levels',
+    'w/ floors',
+    'with',
+    'wth',
+    'having',
+    'havng',
+    'having levels',
+    'levels',
+    'levls',
+    'lvls:',
+    'floors',
+    'flors',
+    'flrs:',
+  ];
+
+  for (let i = 0; i < count; i++) {
+    const bldg = pick(SAMPLE_BUILDING_NAMES, rng);
+    const { clean, mixed } = makeR6MixedOrderLevels(rng);
+    const verb = pick(abbrevVerbs, rng);
+    const conn = pick(connectors, rng);
+    const text = `${verb}${bldg} ${conn} ${mixed}`.replace(/\s{2,}/g, ' ').trim();
+    out.push({ cleanText: `add ${bldg} with ${clean}`, text });
+  }
+  return out;
+}
+
+export function generateRound6ClassCandidates(cls: string, rng: () => number): string[] {
+  switch (cls) {
+    case 'setup.boards':
+      return generateRound6BoardsCandidates(rng, 4500);
+    case 'goto':
+      return generateRound6GotoCandidates(rng, 4000);
+    case 'setup.building':
+      return generateRound6BuildingCandidates(rng, 3500);
+    default:
+      return [];
+  }
+}
+
+export function generateRound6LoosePairs(cls: string, rng: () => number): LoosePair[] {
+  switch (cls) {
+    case 'setup.boards':
+      return generateRound6BoardsLoosePairs(rng, 3500);
+    case 'goto':
+      return generateRound6GotoLoosePairs(rng, 3000);
+    case 'setup.building':
+      return generateRound6BuildingLoosePairs(rng, 3000);
+    default:
+      return [];
+  }
+}
+
+export function generateRound6SampleClassCandidates(cls: string, rng: () => number): string[] {
+  switch (cls) {
+    case 'setup.boards':
+      return generateRound6SampleBoardsCandidates(rng, 3000);
+    case 'goto':
+      return generateRound6SampleGotoCandidates(rng, 3000);
+    case 'setup.building':
+      return generateRound6SampleBuildingCandidates(rng, 2500);
+    default:
+      return [];
+  }
+}
+
+export function generateRound6SampleLoosePairs(cls: string, rng: () => number): LoosePair[] {
+  switch (cls) {
+    case 'setup.boards':
+      return generateRound6SampleBoardsLoosePairs(rng, 2500);
+    case 'goto':
+      return generateRound6SampleGotoLoosePairs(rng, 2500);
+    case 'setup.building':
+      return generateRound6SampleBuildingLoosePairs(rng, 2500);
+    default:
+      return [];
+  }
+}
+
+
 

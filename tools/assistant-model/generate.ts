@@ -17,6 +17,10 @@ import {
   generateRound3LoosePairs,
   generateRound4HandRefusals,
   generateRound5HandRefusals,
+  generateRound6ClassCandidates,
+  generateRound6LoosePairs,
+  generateRound6SampleClassCandidates,
+  generateRound6SampleLoosePairs,
   TRAIN_EXTRA_REFUSAL_TEMPLATES,
   TRAIN_EXTRA_TEMPLATES,
   TRAIN_HAND_REFUSALS,
@@ -66,9 +70,12 @@ const TEST_REFUSED_TARGET = 138;
 const TRAIN_PER_CLASS = 67;
 const MAX_JACCARD_OVERLAP = 0.8;
 
-// Fine-tuning dataset targets (Round 5):
-// train.jsonl: 11250 non-refused (6840 clear + 4410 loose) + 3750 refused = 15000 lines
-//              (45.6% clear, 29.4% loose, 25.0% refused), weighted toward weak classes & refusals.
+// Fine-tuning dataset targets (Round 6):
+// Round 5 base loop runs unchanged on ftRng so the other 11 classes stay identical to Round 5;
+// then setup.boards, goto, and setup.building are topped up with ~1500 Round 6 general lines
+// and ~1000 docs/samples real-name lines (using a separate r6Rng), and refused is scaled to 25.0%.
+// train.jsonl: 12375 non-refused (7495 clear + 4880 loose) + 4125 refused = 16500 lines
+//              (45.4% clear, 29.6% loose, 25.0% refused).
 // valid.jsonl: 14 * (11 clear + 7 loose) + 84 refused = 336 lines (25.0% refused)
 type NonRefusedClass = Exclude<ClassName, 'refused'>;
 const FT_TRAIN_TARGETS: Record<NonRefusedClass, { clear: number; loose: number }> = {
@@ -87,6 +94,44 @@ const FT_TRAIN_TARGETS: Record<NonRefusedClass, { clear: number; loose: number }
   'setup.rename.byLevel': { clear: 260, loose: 160 },
   'setup.jobFolder': { clear: 240, loose: 150 },
 };
+const FT_ROUND6_QUOTAS: Partial<
+  Record<
+    NonRefusedClass,
+    {
+      keepBaseClear: number;
+      keepBaseLoose: number;
+      r6Clear: number;
+      r6Loose: number;
+      sampleClear: number;
+      sampleLoose: number;
+    }
+  >
+> = {
+  'setup.boards': {
+    keepBaseClear: 540,
+    keepBaseLoose: 360,
+    r6Clear: 330,
+    r6Loose: 220,
+    sampleClear: 210,
+    sampleLoose: 140,
+  },
+  goto: {
+    keepBaseClear: 390,
+    keepBaseLoose: 260,
+    r6Clear: 300,
+    r6Loose: 200,
+    sampleClear: 210,
+    sampleLoose: 140,
+  },
+  'setup.building': {
+    keepBaseClear: 525,
+    keepBaseLoose: 350,
+    r6Clear: 270,
+    r6Loose: 180,
+    sampleClear: 180,
+    sampleLoose: 120,
+  },
+};
 const FT_VALID_CLEAR_PER_CLASS = 11;
 const FT_VALID_LOOSE_PER_CLASS = 7;
 const FT_TRAIN_REFUSED_BY_REASON: Record<RefusedReason, number> = {
@@ -94,6 +139,12 @@ const FT_TRAIN_REFUSED_BY_REASON: Record<RefusedReason, number> = {
   edit: 950,
   'too-many': 850,
   'not-supported': 950,
+};
+const FT_ROUND6_EXTRA_REFUSED_BY_REASON: Record<RefusedReason, number> = {
+  'engineering-value': 100,
+  edit: 95,
+  'too-many': 85,
+  'not-supported': 95,
 };
 const FT_VALID_REFUSED_BY_REASON: Record<RefusedReason, number> = {
   'engineering-value': 22,
@@ -980,6 +1031,7 @@ export function generateAll(): GeneratedBundle {
 
   // --- 3. Build fine-tuning train.jsonl and valid.jsonl (separate RNG, templates-train.ts only) ---
   const ftRng = createRng(FIXED_FT_SEED);
+  const r6Rng = createRng(0x5eed9abc);
   const ftLeaksIntoTest = buildLeakChecker(testEntries.map((e) => e.text));
   const ftSeenNorm = new Set<string>();
   const ftTrainEntries: DatasetEntry[] = [];
@@ -1313,6 +1365,122 @@ export function generateAll(): GeneratedBundle {
         `FT refused reason ${reason} short: train=${gotTrain}/${needTrain}, valid=${gotValid}/${needValid}`,
       );
     }
+
+    // Round 6 proportional refusal top-up (keeps refusal share at 25.0% of 16,500)
+    const extraNeed = FT_ROUND6_EXTRA_REFUSED_BY_REASON[reason];
+    let extraGot = 0;
+    for (const item of pool) {
+      if (extraGot >= extraNeed) break;
+      if (
+        tryAcceptFt(
+          { text: item.text, expected: item.expected, cls: 'refused', source: item.source },
+          ftTrainEntries,
+        )
+      ) {
+        extraGot++;
+      }
+    }
+    for (let pass = 0; pass < 4 && extraGot < extraNeed; pass++) {
+      for (const item of pool) {
+        if (extraGot >= extraNeed) break;
+        if (
+          item.expected.type === 'refused' &&
+          (item.expected.message === TRAIN_PANEL_NAME_INVALID_CHARS_MSG ||
+            item.expected.message === TRAIN_PANEL_NAME_TOO_LONG_MSG)
+        ) {
+          continue;
+        }
+        const variant = makeLooseVariant(item.text, item.expected, 'refused', r6Rng);
+        if (!variant) continue;
+        if (
+          tryAcceptFt(
+            { text: variant, expected: item.expected, cls: 'refused', source: 'loose' },
+            ftTrainEntries,
+          )
+        ) {
+          extraGot++;
+        }
+      }
+    }
+    if (extraGot < extraNeed) {
+      throw new Error(`FT Round 6 extra refused reason ${reason} short: ${extraGot}/${extraNeed}`);
+    }
+  }
+
+  // 3c. Round 6 targeted upgrade for setup.boards, goto, and setup.building:
+  // trim their base Round 5 slice to keepBaseClear/keepBaseLoose, then add ~1500 Round 6 general
+  // lines + ~1000 docs/samples real-name lines using r6Rng.
+  const keptTrain: DatasetEntry[] = [];
+  const keptCounts = new Map<string, number>();
+  for (const entry of ftTrainEntries) {
+    const q = entry.cls !== 'refused' ? FT_ROUND6_QUOTAS[entry.cls] : undefined;
+    if (!q) {
+      keptTrain.push(entry);
+      continue;
+    }
+    const key = `${entry.cls}:${entry.source}`;
+    const cur = keptCounts.get(key) ?? 0;
+    const limit = entry.source === 'template' ? q.keepBaseClear : q.keepBaseLoose;
+    if (cur < limit) {
+      keptCounts.set(key, cur + 1);
+      keptTrain.push(entry);
+    } else {
+      ftSeenNorm.delete(normalise(entry.text));
+    }
+  }
+  ftTrainEntries.length = 0;
+  ftTrainEntries.push(...keptTrain);
+
+  for (const cls of ['setup.boards', 'goto', 'setup.building'] as const) {
+    const q = FT_ROUND6_QUOTAS[cls]!;
+    const addClear = (rawList: string[], target: number, label: string): void => {
+      shuffleInPlace(rawList, r6Rng);
+      let got = 0;
+      for (const text of rawList) {
+        if (got >= target) break;
+        const norm = normalise(text);
+        if (!norm || ftSeenNorm.has(norm)) continue;
+        if (ftLeaksIntoTest(text)) continue;
+        const reading = readCommand(text);
+        if (classOf(reading) !== cls) continue;
+        if (tryAcceptFt({ text, expected: reading, cls, source: 'template' }, ftTrainEntries)) {
+          got++;
+        }
+      }
+      if (got < target) {
+        throw new Error(`FT Round 6 ${label} clear for ${cls} short: ${got}/${target}`);
+      }
+    };
+
+    const addLoose = (
+      pairs: Array<{ cleanText: string; text: string }>,
+      target: number,
+      label: string,
+    ): void => {
+      shuffleInPlace(pairs, r6Rng);
+      let got = 0;
+      for (const pair of pairs) {
+        if (got >= target) break;
+        if (!pair.text || pair.text === pair.cleanText) continue;
+        const expected = readCommand(pair.cleanText);
+        if (classOf(expected) !== cls) continue;
+        const exactOk = extractExactCopiedValues(expected).every(
+          (v) => !pair.cleanText.includes(v) || pair.text.includes(v),
+        );
+        if (!exactOk) continue;
+        if (tryAcceptFt({ text: pair.text, expected, cls, source: 'loose' }, ftTrainEntries)) {
+          got++;
+        }
+      }
+      if (got < target) {
+        throw new Error(`FT Round 6 ${label} loose for ${cls} short: ${got}/${target}`);
+      }
+    };
+
+    addClear(generateRound6ClassCandidates(cls, r6Rng), q.r6Clear, 'general');
+    addClear(generateRound6SampleClassCandidates(cls, r6Rng), q.sampleClear, 'samples');
+    addLoose(generateRound6LoosePairs(cls, r6Rng), q.r6Loose, 'general');
+    addLoose(generateRound6SampleLoosePairs(cls, r6Rng), q.sampleLoose, 'samples');
   }
 
   shuffleInPlace(ftTrainEntries, ftRng);

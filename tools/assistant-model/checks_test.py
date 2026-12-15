@@ -1007,5 +1007,92 @@ class TestTidyUnchanged(unittest.TestCase):
                 self.assertEqual(out, reading, f"Unexpected change for: {sentence!r}")
 
 
+class TestRound6BuildingFillerStrip(unittest.TestCase):
+    def test_strips_trailing_fillers_from_building_name_without_sentence(self) -> None:
+        cases = [
+            ("Building A w/", "Building A"),
+            ("Tower North with", "Tower North"),
+            ("Block C having", "Block C"),
+            ("Villa 2 has", "Villa 2"),
+            ("Wing East have", "Wing East"),
+            ("Podium South levels", "Podium South"),
+            ("Building 2A floors", "Building 2A"),
+            ("Tower Beta lvls:", "Tower Beta"),
+            ("Block Ridge flrs", "Block Ridge"),
+            ("bldg West w/ levels", "Building West"),
+            ("twr 3 with floors:", "Tower 3"),
+            ("blk 4 having lvls", "Block 4"),
+            ("Villa Majlis w/", "Villa Majlis"),
+            ("Building Island from", "Building Island"),
+        ]
+        for raw_name, expected_name in cases:
+            with self.subTest(raw_name=raw_name):
+                reading = {
+                    "v": 1,
+                    "type": "setup",
+                    "command": {"kind": "building", "name": raw_name, "levels": ["GF", "1F", "RF"]},
+                }
+                out = tidy(reading)
+                self.assertEqual(out["command"]["name"], expected_name)
+                self.assertEqual(out["command"]["levels"], ["GF", "1F", "RF"])
+
+    def test_extracts_clean_building_name_with_w_slash_and_abbreviated_verbs(self) -> None:
+        cases = [
+            (
+                "ad Building North w/ rf, gf, b1, 1f",
+                "Building North w/",
+                "Building North",
+                ["B1", "GF", "1F", "RF"],
+            ),
+            (
+                "mk Tower Cedar having 2F, GF, B1, RF",
+                "Tower Cedar having",
+                "Tower Cedar",
+                ["B1", "GF", "2F", "RF"],
+            ),
+            (
+                "crt bldg Substation w/GF, 1F, 2F, RF",
+                "bldg Substation w/",
+                "Building Substation",
+                ["GF", "1F", "2F", "RF"],
+            ),
+            (
+                "ad Villa Majlis w/ levels rf, 1f, gf",
+                "Villa Majlis w/ levels",
+                "Villa Majlis",
+                ["GF", "1F", "RF"],
+            ),
+            (
+                "mk Block Diesel with floors b2, gf, 1f to 3f, rf",
+                "Block Diesel with",
+                "Block Diesel",
+                ["B2", "GF", "1F", "2F", "3F", "RF"],
+            ),
+            (
+                "crt Wing Solar having levels gf, m, rf",
+                "Wing Solar having",
+                "Wing Solar",
+                ["GF", "M", "RF"],
+            ),
+            (
+                "GF, 1F, RF for bldg Annex",
+                "bldg Annex",
+                "Building Annex",
+                ["GF", "1F", "RF"],
+            ),
+        ]
+        for sentence, bad_name, expected_name, expected_levels in cases:
+            with self.subTest(sentence=sentence):
+                self.assertIsNone(guard(sentence))
+                reading = {
+                    "v": 1,
+                    "type": "setup",
+                    "command": {"kind": "building", "name": bad_name, "levels": ["GF"]},
+                }
+                out = tidy(reading, sentence)
+                self.assertEqual(out["command"]["name"], expected_name)
+                self.assertEqual(out["command"]["levels"], expected_levels)
+
+
 if __name__ == "__main__":
     unittest.main()
