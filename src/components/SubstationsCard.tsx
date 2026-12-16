@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp } from 'lucide-react';
 import type { Project, Rmu } from '../types';
 import { DM_TYPES, type DmSubstationType } from '../calc/dmSubstation';
 import { addRmuTo, addSubstation, canMoveSubstation, moveSubstation, renameSubstation, setSubstationOwner, substationRows, updateSubstation, type SubstationRmu } from '../model/substations';
+import { assignSubstationLoop } from '../model/mvLoops';
 import { txTags } from '../model/transformers';
 
 /** One RMU on the card: name, configuration, tee-off protection and its normally open switch. */
@@ -15,6 +16,8 @@ export default function SubstationsCard({ project, onChange, onStatus }: { proje
   const rows = useMemo(() => substationRows(project), [project]);
   const tags = useMemo(() => txTags(project), [project]);
   const byId = useMemo(() => new Map(project.boards.map((b) => [b.id, b])), [project]);
+  const loops = project.mvLoops ?? [];
+  const rmuByName = useMemo(() => new Map((project.rmus ?? []).map((r) => [r.name, r])), [project.rmus]);
   function add() {
     const r = addSubstation(project);
     onChange(r.project);
@@ -40,10 +43,12 @@ export default function SubstationsCard({ project, onChange, onStatus }: { proje
       {rows.length ? (
         <div className="pp-table">
           <table className="bi-table compact">
-            <thead><tr><th></th><th>Substation</th><th>Type (DM-D-013)</th><th>Location</th><th>RMUs</th><th>Transformers</th><th>Owner</th><th>Checks</th></tr></thead>
+            <thead><tr><th></th><th>Substation</th>{loops.length > 0 && <th>Loop</th>}<th>Type (DM-D-013)</th><th>Location</th><th>RMUs</th><th>Transformers</th><th>Owner</th><th>Checks</th></tr></thead>
             <tbody>{rows.map((r, i) => {
               const owners = new Set(r.rmus.map((m) => m.owner ?? ''));
               const owner = owners.size === 1 ? [...owners][0] : 'mixed';
+              const loopIds = new Set(r.rmus.map((m) => rmuByName.get(m.name)?.loopId ?? ''));
+              const loopVal = loopIds.size === 1 ? [...loopIds][0] : 'mixed';
               const spares = r.rmus.reduce((s, m) => s + m.spares, 0);
               return (
                 <tr key={r.name.toLowerCase()}>
@@ -52,6 +57,21 @@ export default function SubstationsCard({ project, onChange, onStatus }: { proje
                     <button className="icon-btn" disabled={!canMoveSubstation(rows, i, 1)} title="One place later on the ring" aria-label={`Move ${r.name} down`} onClick={() => onChange(moveSubstation(project, r.name, 1))}><ArrowDown size={14} /></button>
                   </td>
                   <td><input className="bi-text" style={{ width: 80 }} defaultValue={r.name} key={`${r.name}-name`} aria-label="Substation name" onBlur={(e) => rename(e.target, r.name)} /></td>
+                  {loops.length > 0 && (
+                    <td>{r.rmus.length ? (
+                      <select aria-label={`${r.name} loop`} value={loopVal} onChange={(e) => {
+                        if (e.target.value === 'mixed') return;
+                        const lid = e.target.value || undefined;
+                        onChange(assignSubstationLoop(project, r.name, lid));
+                        const lp = loops.find((x) => x.id === lid);
+                        onStatus(lp ? `${r.name} assigned to ${lp.name}` : `${r.name} removed from loop`);
+                      }}>
+                        <option value="">—</option>
+                        {loops.map((lp) => <option key={lp.id} value={lp.id}>{lp.name}</option>)}
+                        {loopVal === 'mixed' && <option value="mixed" disabled>Mixed</option>}
+                      </select>
+                    ) : <span className="m">—</span>}</td>
+                  )}
                   <td><select value={r.record?.type ?? ''} aria-label={`${r.name} type`} onChange={(e) => e.target.value && onChange(updateSubstation(project, r.name, { type: e.target.value as DmSubstationType }))}>
                     {!r.record && <option value="">—</option>}
                     {DM_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}

@@ -7,7 +7,7 @@ import { MV_ROWS as Y, MV_SLOT, RING_Y, sourceLabels, type MvGeom, type RmuGeom 
 /** The 11 kV side of the system SLD in its ring arrangement (see mvArrangement.ts): substation frames, the ring from each
  * grid source through the RMUs' ring switches, each RMU's tee-offs down to its transformers, and stubs to what is
  * drawn elsewhere. The transformers themselves are drawn with their main boards, under the tee-offs. */
-export default function MvRing({ geom, rmuTitle, sourceTitle, onFrameOpen, faultPoints, faultIk, selectedFault }: {
+export default function MvRing({ geom, rmuTitle, sourceTitle, onFrameOpen, onEditRmu, faultPoints, faultIk, selectedFault }: {
   geom: MvGeom;
   /** Tooltip of an RMU: its label, what it feeds and its ratings. */
   rmuTitle: (name: string) => string;
@@ -15,6 +15,8 @@ export default function MvRing({ geom, rmuTitle, sourceTitle, onFrameOpen, fault
   sourceTitle: (g?: GridSource) => string | undefined;
   /** Double-click a substation frame (the MV overview: show that substation). */
   onFrameOpen?: (name: string) => void;
+  /** Double-click or F2 on an RMU symbol: open the RMU edit dialog. */
+  onEditRmu?: (name: string) => void;
   /** Fault points on an RMU or on a transformer's primary, marked as on a busbar. */
   faultPoints?: FaultPoint[];
   /** Ik″ (kA) printed beside each mark, by mark number, and the mark picked in the fault table. */
@@ -35,7 +37,7 @@ export default function MvRing({ geom, rmuTitle, sourceTitle, onFrameOpen, fault
         </g>
       ))}
       {geom.runs.map((r, i) => (
-        <g key={`run-${i}`} className="mvRing-run">
+        <g key={`run-${i}`} className="mvRing-run" data-loop={r.loop?.id}>
           {r.switchboard && <MvSwitchboard geom={r.switchboard} sourceTitle={sourceTitle} />}
           {r.segs.map(([a, b]) => <line key={`${a}-${b}`} x1={a} y1={ringY} x2={b} y2={ringY} className="ln mv" />)}
           {r.dots.map((x) => <circle key={x} cx={x} cy={ringY} r="2.5" className="dot" />)}
@@ -46,7 +48,7 @@ export default function MvRing({ geom, rmuTitle, sourceTitle, onFrameOpen, fault
                 <circle cx={r.head.x} cy={ringY} r="11" className="sym" />
                 <path d={`M${r.head.x - 5} ${ringY} q2.5 -6 5 0 t5 0`} className="ln" />
                 {(() => {
-                  const rows = sourceLabels(r.source);
+                  const rows = sourceLabels(r.source, r.loop);
                   const above = rows.filter((t) => !t.below), below = rows.filter((t) => t.below);
                   return [
                     ...above.map((t, k) => <text key={`a${k}`} className={t.b ? 'b' : 'm'} x={r.head.x - 11} y={ringY - 17 - (above.length - 1 - k) * 13}>{t.text}</text>),
@@ -72,7 +74,7 @@ export default function MvRing({ geom, rmuTitle, sourceTitle, onFrameOpen, fault
         </g>
       ))}
       {geom.taps.map((t) => <line key={`tap-${t.boardId}`} x1={t.x} y1={ringY} x2={t.x} y2={Y.txTop + dy} className="ln mv" />)}
-      {geom.rmus.map((g) => <Rmu key={`rmu-${g.item.name}`} g={g} s={s} dy={dy} title={rmuTitle(g.item.name)} />)}
+      {geom.rmus.map((g) => <Rmu key={`rmu-${g.item.name}`} g={g} s={s} dy={dy} title={rmuTitle(g.item.name)} onEditRmu={onEditRmu} />)}
       {geom.rmus.flatMap((g) => (faultPoints ?? []).filter((p) => p.rmuName?.trim() === g.item.name).map((p, i) => <FaultMark key={p.id} point={p} x={g.x1 + 14 + i * 80} y={Y.bus + dy} ik={faultIk?.[p.id]} sel={selectedFault === p.id} />))}
       {geom.taps.flatMap((t) => (faultPoints ?? []).filter((p) => p.txBoardId === t.boardId).map((p) => <FaultMark key={p.id} point={p} x={t.x} y={Y.txTop + dy} ik={faultIk?.[p.id]} sel={selectedFault === p.id} />))}
     </g>
@@ -82,12 +84,19 @@ export default function MvRing({ geom, rmuTitle, sourceTitle, onFrameOpen, fault
 /** One RMU: its box, ring switches from the ring line down to its busbar (N/O beside the normally open one), and the
  * tee-offs below with the cable to each transformer (a jog where the transformer is not right under it), a stub to one
  * drawn elsewhere, or SPARE. */
-function Rmu({ g, s, dy, title }: { g: RmuGeom; s: number; dy: number; title: string }) {
+function Rmu({ g, s, dy, title, onEditRmu }: { g: RmuGeom; s: number; dy: number; title: string; onEditRmu?: (name: string) => void }) {
   const it = g.item;
   const last = g.ways[g.ways.length - 1].x;
   const teeSym = it.tOff === 'vcb' ? 'cb' : 'fusesw';
   return (
-    <g className="rmu" data-rmu={it.name} data-drop={`rmu:${it.name}`}>
+    <g
+      className="rmu"
+      data-rmu={it.name}
+      data-drop={`rmu:${it.name}`}
+      onDoubleClick={onEditRmu ? () => onEditRmu(it.name) : undefined}
+      tabIndex={onEditRmu ? 0 : undefined}
+      onKeyDown={onEditRmu ? (e) => { if (e.key === 'F2') { e.preventDefault(); onEditRmu(it.name); } } : undefined}
+    >
       <title>{title}</title>
       <rect x={g.x1} y={Y.boxTop + dy} width={g.x2 - g.x1} height={Y.boxBottom - Y.boxTop} rx="3" className="sym rmu-box" />
       <line x1={g.ways[0].x} y1={Y.bus + dy} x2={g.outX === g.inX ? Math.max(last, g.ways[0].x) : g.outX} y2={Y.bus + dy} className="ln" style={{ strokeWidth: 2.2 }} />

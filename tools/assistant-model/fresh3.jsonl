@@ -1,0 +1,225 @@
+{"text":"Project: Tidewater Ferry Terminal, project number TF-902, plot 411-C","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","name":"Tidewater Ferry Terminal","number":"TF-902","plot":"411-C"}}}
+{"text":"New project Vespera Oncology Centre; owner Regional Health Trust; consultant Alder & Finch MEP","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","name":"Vespera Oncology Centre","owner":"Regional Health Trust","consultant":"Alder & Finch MEP"}}}
+{"text":"Project name: Oakhaven Logistics Depot, contractor Northstar Electromechanical","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","name":"Oakhaven Logistics Depot","contractor":"Northstar Electromechanical"}}}
+{"text":"Client: Crestline Port Authority, plot no. 78-G, project no. CP-418","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","owner":"Crestline Port Authority","plot":"78-G","number":"CP-418"}}}
+{"text":"Project # HV-230; name: Hawthorn Vocational College; consultant: Meridian Services","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","number":"HV-230","name":"Hawthorn Vocational College","consultant":"Meridian Services"}}}
+{"text":"Owner: Silverbrook Hospitality Group, contractor: Cobalt Grid Works, plot 19-A","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","owner":"Silverbrook Hospitality Group","contractor":"Cobalt Grid Works","plot":"19-A"}}}
+{"text":"prj Redgum Civic Hall, prj no RG-714, plt 38-D","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","name":"Redgum Civic Hall","number":"RG-714","plot":"38-D"}}}
+{"text":"nw prj Brookside Tech Park, ownr Halcyon Estates","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","name":"Brookside Tech Park","owner":"Halcyon Estates"}}}
+{"text":"cnslt Linden MEP Studio, cntrctr Ironwood Electrical","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","consultant":"Linden MEP Studio","contractor":"Ironwood Electrical"}}}
+{"text":"proj # 31-509, clnt Bayview Schools, plt 12-K","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","number":"31-509","owner":"Bayview Schools","plot":"12-K"}}}
+{"text":"Add Tower Albatross with B3, B2, B1, ground, 1F to 8F and roof","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Tower Albatross","levels":["B3","B2","B1","GF","1F","2F","3F","4F","5F","6F","7F","8F","RF"]}}}
+{"text":"Building Foundry North: basement 1, lower ground, ground floor, mezzanine, 1F, 2F and roof","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Building Foundry North","levels":["B1","LG","GF","M","1F","2F","RF"]}}}
+{"text":"Create Block Jasper with ground, 1st to 6th floor and upper roof","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Block Jasper","levels":["GF","1F","2F","3F","4F","5F","6F","URF"]}}}
+{"text":"Villa Cypress has B1, GF, 1F, 2F and RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Villa Cypress","levels":["B1","GF","1F","2F","RF"]}}}
+{"text":"Set up Wing Onyx levels: B2, B1, GF, M, 1F to 5F, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Wing Onyx","levels":["B2","B1","GF","M","1F","2F","3F","4F","5F","RF"]}}}
+{"text":"New Podium Harbour with lower ground, ground, 1F, 2F, 3F and upper roof","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Podium Harbour","levels":["LG","GF","1F","2F","3F","URF"]}}}
+{"text":"ad Tower Beryl w/ b2 b1 gf 1f 2f 3f rf","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Tower Beryl","levels":["B2","B1","GF","1F","2F","3F","RF"]}}}
+{"text":"Building Annex C: lg, gnd, 1f-4f + rf","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Building Annex C","levels":["LG","GF","1F","2F","3F","4F","RF"]}}}
+{"text":"mk Block Topaz w/ gf m 1f 2f urf","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Block Topaz","levels":["GF","M","1F","2F","URF"]}}}
+{"text":"setup Wing Slate lvls b1 gf 1f-6f rf","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Wing Slate","levels":["B1","GF","1F","2F","3F","4F","5F","6F","RF"]}}}
+{"text":"1 MDB feeding 6 SMDBs each feeding 3 DBs","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"MDB","count":1,"basis":"total"},{"type":"SMDB","count":6,"basis":"total","under":"MDB"},{"type":"DB","count":3,"basis":"parent","under":"SMDB"}]}}}
+{"text":"Add 4 DBs per floor from 1F to 7F","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":4,"basis":"floor","floors":{"from":"1F","to":"7F"}}]}}}
+{"text":"1 EMDB feeding 4 ESMDBs and 2 EMCCs","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EMDB","count":1,"basis":"total"},{"type":"ESMDB","count":4,"basis":"total","under":"EMDB"},{"type":"EMCC","count":2,"basis":"total"}]}}}
+{"text":"Each SMDB has 3 final distribution boards","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":3,"basis":"parent","under":"SMDB"}]}}}
+{"text":"Create 2 motor control centres under MDB-04","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"MCC","count":2,"basis":"total","under":"MDB-04"}]}}}
+{"text":"4 EDBs per ESMDB on B2, M and 2F","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EDB","count":4,"basis":"parent","under":"ESMDB","floors":{"list":["B2","M","2F"]}}]}}}
+{"text":"1 mdb -> 5 smdbs each w/ 3 dbs","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"MDB","count":1,"basis":"total"},{"type":"SMDB","count":5,"basis":"total","under":"MDB"},{"type":"DB","count":3,"basis":"parent","under":"SMDB"}]}}}
+{"text":"ad 3 dbs/flr 1f-5f","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":3,"basis":"floor","floors":{"from":"1F","to":"5F"}}]}}}
+{"text":"1 emdb fdng 3 esmdbs + 1 emcc","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EMDB","count":1,"basis":"total"},{"type":"ESMDB","count":3,"basis":"total","under":"EMDB"},{"type":"EMCC","count":1,"basis":"total"}]}}}
+{"text":"mk 4 mccs undr mdb-05 pls","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"MCC","count":4,"basis":"total","under":"MDB-05"}]}}}
+{"text":"Create job folder from Medical Clinic","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Medical Clinic"}}}
+{"text":"Set up the job folder using Office Highrise template","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Office Highrise"}}}
+{"text":"Job folder template: Cold Storage Facility","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Cold Storage Facility"}}}
+{"text":"Use the Maritime Terminal job folder","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Maritime Terminal"}}}
+{"text":"Generate job folder with Science Laboratory","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Science Laboratory"}}}
+{"text":"Folder template: Pumping Station","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Pumping Station"}}}
+{"text":"mk job fldr frm Hospital Wing","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Hospital Wing"}}}
+{"text":"job fldr tmpl: Bus Interchange","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Bus Interchange"}}}
+{"text":"use Cold Store job fldr","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Cold Store"}}}
+{"text":"setup job fldr w/ Research Annex","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"Research Annex"}}}
+{"text":"Rename all boards on 6F by level","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","level":"6F"}}}
+{"text":"Name all SMDBs in Tower Albatross by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["SMDB"],"building":"Tower Albatross"}}}
+{"text":"Rename DBs and EDBs on 3F by level","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["DB","EDB"],"level":"3F"}}}
+{"text":"Rename emergency panels in Block Jasper by level","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["EMDB","ESMDB","EDB"],"building":"Block Jasper"}}}
+{"text":"Name MCCs on B3 by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["MCC"],"level":"B3"}}}
+{"text":"Rename final distribution boards in Wing Onyx by floor","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["DB"],"building":"Wing Onyx"}}}
+{"text":"rname all brds by lvl","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel"}}}
+{"text":"renm smdbs on 5f by flr","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["SMDB"],"level":"5F"}}}
+{"text":"rname dbs in Tower Albatross by lvl","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["DB"],"building":"Tower Albatross"}}}
+{"text":"renm mccs on b2 by flr pls","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"byLevel","types":["MCC"],"level":"B2"}}}
+{"text":"Renumber DBs starting at 21","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"DB","start":21}}}
+{"text":"Number the SMDBs from 12","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"SMDB","start":12}}}
+{"text":"Re-number EDBs starting from 8","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"EDB","start":8}}}
+{"text":"Renumber all MCCs from 5","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"MCC","start":5}}}
+{"text":"Number EMDBs starting at 2","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"EMDB","start":2}}}
+{"text":"Renumber ESMDBs from 16","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"ESMDB","start":16}}}
+{"text":"renum dbs frm 18","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"DB","start":18}}}
+{"text":"renmbr smdbs strt 6","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"SMDB","start":6}}}
+{"text":"numbr edbs frm 9","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"EDB","start":9}}}
+{"text":"renum mccs strting 4 pls","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"MCC","start":4}}}
+{"text":"Rename DB-27 to DB-KITCHEN-2F","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-27","to":"DB-KITCHEN-2F"}}}
+{"text":"Rename SMDB-08 as SMDB-BOILER","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"SMDB-08","to":"SMDB-BOILER"}}}
+{"text":"Call MCC-07 MCC-CHW-01","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"MCC-07","to":"MCC-CHW-01"}}}
+{"text":"Rename panel EDB-11 to EDB-CORRIDOR-W","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"EDB-11","to":"EDB-CORRIDOR-W"}}}
+{"text":"Call board MDB-05 MDB-EAST-02","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"MDB-05","to":"MDB-EAST-02"}}}
+{"text":"Rename ESMDB-06 as ESMDB-FIRE-02","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"ESMDB-06","to":"ESMDB-FIRE-02"}}}
+{"text":"rname db-29 -> db-server","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-29","to":"DB-SERVER"}}}
+{"text":"renm smdb-12 to smdb-north","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"SMDB-12","to":"SMDB-NORTH"}}}
+{"text":"cal mcc-06 mcc-fan-03","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"MCC-06","to":"MCC-FAN-03"}}}
+{"text":"rname edb-10 as edb-stair-e","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"EDB-10","to":"EDB-STAIR-E"}}}
+{"text":"Open DB-27 load schedule","expected":{"v":1,"type":"goto","words":[],"panel":"DB-27","view":"schedule"}}
+{"text":"Go to SMDB-08 single line diagram","expected":{"v":1,"type":"goto","words":[],"panel":"SMDB-08","view":"sld"}}
+{"text":"Jump to the floor plan for Wing Onyx","expected":{"v":1,"type":"goto","words":["wing","onyx"],"view":"cad"}}
+{"text":"Show documents for Tower Albatross","expected":{"v":1,"type":"goto","words":["tower","albatross"],"view":"documents"}}
+{"text":"Take me to project settings right now","expected":{"v":1,"type":"goto","words":["right","now"],"view":"settings"}}
+{"text":"EDB-11 single-line diagram","expected":{"v":1,"type":"goto","words":[],"panel":"EDB-11","view":"sld"}}
+{"text":"opn db-29 sched","expected":{"v":1,"type":"goto","words":[],"panel":"DB-29","view":"schedule"}}
+{"text":"goto smdb-12 sld","expected":{"v":1,"type":"goto","words":[],"panel":"SMDB-12","view":"sld"}}
+{"text":"shw cad drwngs Block Jasper","expected":{"v":1,"type":"goto","words":["block","jasper"],"view":"cad"}}
+{"text":"opn docs Wing Onyx pls","expected":{"v":1,"type":"goto","words":["wing","onyx"],"view":"documents"}}
+{"text":"What feeds DB-27?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"DB-27"}}}
+{"text":"Which board feeds EDB-11?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"EDB-11"}}}
+{"text":"Which DBs are on 7F?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"7F","boardType":"DB"}}}
+{"text":"List panels on B3","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"B3"}}}
+{"text":"Which SMDBs have loading above 72%?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","filter":{"field":"loadingPct","op":">","value":72}}}}
+{"text":"Parent of MCC-07","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"MCC-07"}}}
+{"text":"wht fds db-29?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"DB-29"}}}
+{"text":"whch dbs on 8f?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"8F","boardType":"DB"}}}
+{"text":"shw smdbs ldng > 84%","expected":{"v":1,"type":"question","question":{"tool":"list_panels","filter":{"field":"loadingPct","op":">","value":84}}}}
+{"text":"upstrm of edb-10?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"EDB-10"}}}
+{"text":"Details of SMDB-08","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-08"}}}
+{"text":"Tell me about DB-27","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-27"}}}
+{"text":"Info on MCC-07","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MCC-07"}}}
+{"text":"Inspect EMDB-04","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EMDB-04"}}}
+{"text":"Show circuits of DB-31","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-31"}}}
+{"text":"What are the circuits on ESMDB-06?","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"ESMDB-06"}}}
+{"text":"dtls of smdb-12","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-12"}}}
+{"text":"tel me abt db-29","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-29"}}}
+{"text":"nfo on mcc-06","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MCC-06"}}}
+{"text":"ckts in mdb-05?","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-05"}}}
+{"text":"List circuits in DB-27","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"DB-27"}}}
+{"text":"Which cables have voltage drop over 2.8%?","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"vdPct","op":">","value":2.8}}}}
+{"text":"Show circuits exceeding the voltage drop limit in SMDB-08","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"vdPct","op":">","overLimit":true},"panel":"SMDB-08"}}}
+{"text":"Feeders with loading above 76%","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"loadingPct","op":">","value":76}}}}
+{"text":"Which circuits have current over 95A?","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":">","value":95}}}}
+{"text":"Show feeders with fault level above 22 kA","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"faultKa","op":">","value":22}}}}
+{"text":"lst ckts in db-29","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"DB-29"}}}
+{"text":"whch cbls vd > 3.4%?","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"vdPct","op":">","value":3.4}}}}
+{"text":"ckts ovr vd lmt in smdb-12","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"vdPct","op":">","overLimit":true},"panel":"SMDB-12"}}}
+{"text":"fdrs curr > 140a","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"currentA","op":">","value":140}}}}
+{"text":"What is the total connected load for this facility?","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"Please show the project summary for our review","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"What is our overall maximum demand at the moment?","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"Report the total demand for the entire complex","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"Can you give me the max demand figure now?","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"Tell me the connected load across the buildings","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"whts tot cnncted load?","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"shw prj summry now","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"whts our max dmnd?","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"shw totl dmnd pls","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"Is anything failing in our latest schedule?","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"Show all failed checks before we issue","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"Are there any warnings to clear on the project?","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"What needs checking on the switchboards right now?","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"List any failures across the distribution network","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"Which checks are failing on this revision?","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"anythng failng now?","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"shw wrnings pls","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"rn cmplnce chks","expected":{"v":1,"type":"question","question":{"tool":"run_checks"}}}
+{"text":"lst failrs pls","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"What changed across the project today?","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"today"}}}
+{"text":"List the changes logged yesterday","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"yesterday"}}}
+{"text":"List all changes recorded over this week","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"week"}}}
+{"text":"Are there any recent changes since last issue?","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"Which boards changed yesterday evening?","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"yesterday"}}}
+{"text":"Show me what changed on the schedules today","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"today"}}}
+{"text":"wht chnged tdy?","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"today"}}}
+{"text":"shw chnges ystrdy","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"yesterday"}}}
+{"text":"lst chnges ths wk","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"week"}}}
+{"text":"any rcnt chnges?","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"Feed SMDB-08 with a 4C x 185 mm2 XLPE copper cable","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"Install a 630A MCCB on the outgoing way of MDB-05","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"Set the load of booster pump circuit C2 to 45 kW","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"Use a 1600A ACB for the main incomer of EMDB-02","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"Make it 63A on the kitchen sub-circuit","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"Assign 120 kVA to the rooftop chiller feeder","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"Delete DB-27 from the second floor","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"Move SMDB-08 to the lower ground riser","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"Swap MCC-07 with MCC-03 on the riser diagram","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"Replace EDB-11 with a wall-mounted panel","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"Resize the enclosure of MDB-05 to fit the switchroom","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"Remove ESMDB-06 from the emergency network","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"Add 52 DBs under SMDB-08","expected":{"v":1,"type":"refused","reason":"too-many","message":"Too many boards (limit is 50). Split this into smaller steps."}}
+{"text":"Create 74 SMDBs under MDB-05","expected":{"v":1,"type":"refused","reason":"too-many","message":"Too many boards (limit is 50). Split this into smaller steps."}}
+{"text":"1 MDB feeding 30 SMDBs each feeding 25 DBs","expected":{"v":1,"type":"refused","reason":"too-many","message":"Too many boards (limit is 50). Split this into smaller steps."}}
+{"text":"Add 115 EDBs on 1F","expected":{"v":1,"type":"refused","reason":"too-many","message":"Too many boards (limit is 50). Split this into smaller steps."}}
+{"text":"Rename DB-27 to DB*27/NORTH","expected":{"v":1,"type":"refused","reason":"not-supported","message":"Panel names can only use letters, digits, spaces, -, _ and ."}}
+{"text":"Rename SMDB-08 as SMDB&08#PLANT","expected":{"v":1,"type":"refused","reason":"not-supported","message":"Panel names can only use letters, digits, spaces, -, _ and ."}}
+{"text":"Call MCC-07 MCC@CHILLER/01","expected":{"v":1,"type":"refused","reason":"not-supported","message":"Panel names can only use letters, digits, spaces, -, _ and ."}}
+{"text":"Rename panel EDB-11 to EDB#11&STAIR","expected":{"v":1,"type":"refused","reason":"not-supported","message":"Panel names can only use letters, digits, spaces, -, _ and ."}}
+{"text":"Rename DB-27 to DB-NORTH-TOWER-LEVEL-FOUR-MAIN-MECHANICAL-PLANT-01","expected":{"v":1,"type":"refused","reason":"not-supported","message":"Panel names can be at most 40 characters."}}
+{"text":"Rename SMDB-08 as SMDB-WEST-PODIUM-BASEMENT-SUBMAIN-DISTRIBUTION-PANEL","expected":{"v":1,"type":"refused","reason":"not-supported","message":"Panel names can be at most 40 characters."}}
+{"text":"Call MDB-05 MDB-CENTRAL-UTILITY-BUILDING-LOW-VOLTAGE-SWITCHBOARD-05","expected":{"v":1,"type":"refused","reason":"not-supported","message":"Panel names can be at most 40 characters."}}
+{"text":"put 100a mccb on db-27 pls","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"mk it 32a rcbo for ckt 5","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"sz submain cbl w/ 4c 70 sqmm","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"del db-27 frm 2f","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"mv smdb-08 to b1 pls","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"swp mcc-06 and mcc-07","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"rplace edb-10 w/ new brd","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"ad 66 dbs undr smdb-08","expected":{"v":1,"type":"refused","reason":"too-many","message":"Too many boards (limit is 50). Split this into smaller steps."}}
+{"text":"mk 90 smdbs pls","expected":{"v":1,"type":"refused","reason":"too-many","message":"Too many boards (limit is 50). Split this into smaller steps."}}
+{"text":"rname db-29 to db*29#east","expected":{"v":1,"type":"refused","reason":"not-supported","message":"Panel names can only use letters, digits, spaces, -, _ and ."}}
+{"text":"What MCB should feed the passenger lift?","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"Upsize the cable feeding DB-27 by one step","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"Which breaker rating suits the domestic water pump?","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"Pick a suitable copper conductor size for SMDB-08","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"Recommend an earth cable cross-section for MCC-07","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"Bump the protective device on circuit 6 up one frame size","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"Estimate the connected load for the basement car park lighting","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"Choose an incomer isolator rating for EDB-11","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"wht mcb shld fd the lift?","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"upsze cbl on smdb-08 pls","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"Add 3 SMDBs under MDB-05 and size their feeder cables","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"Open DB-27 schedule and set circuit 4 to 40A","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"Show the project summary and pick an ACB rating for MDB-01","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"Rename DB-18 to DB-LIFT and choose its MCB rating","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"List circuits in SMDB-08 and upsize any cable with high drop","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"Duplicate DB-04 over DB-19","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"Copy SMDB-02 over SMDB-08 to overwrite its schedule","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"Duplicate EDB-03 onto EDB-11 and keep the same circuits","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"dup db-05 ovr db-14 pls","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"Rename DB-01 to DB-ALPHA and delete DB-02","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"Add Tower Albatross with GF, 1F, 2F and remove old Block West","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"List panels on 3F and move DB-12 to 4F","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"Renumber DBs from 1 and swap MCC-01 with MCC-02","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"Open SMDB-08 schedule and replace its spare board EDB-09","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"Check what changed today and duplicate DB-03 over DB-09","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"Add fifty-four DBs across the podium levels","expected":{"v":1,"type":"refused","reason":"too-many","message":"Too many boards (limit is 50). Split this into smaller steps."}}
+{"text":"Create sixty-two SMDBs for the north precinct","expected":{"v":1,"type":"refused","reason":"too-many","message":"Too many boards (limit is 50). Split this into smaller steps."}}
+{"text":"Set up seventy emergency distribution boards under ESMDB-06","expected":{"v":1,"type":"refused","reason":"too-many","message":"Too many boards (limit is 50). Split this into smaller steps."}}
+{"text":"Add eighty-five final boards to the warehouse block","expected":{"v":1,"type":"refused","reason":"too-many","message":"Too many boards (limit is 50). Split this into smaller steps."}}
+{"text":"Create one hundred and twenty DBs in Tower Albatross","expected":{"v":1,"type":"refused","reason":"too-many","message":"Too many boards (limit is 50). Split this into smaller steps."}}
+{"text":"add fifty eight dbs for block jasper","expected":{"v":1,"type":"refused","reason":"too-many","message":"Too many boards (limit is 50). Split this into smaller steps."}}
+{"text":"put ninety five edbs in total","expected":{"v":1,"type":"refused","reason":"too-many","message":"Too many boards (limit is 50). Split this into smaller steps."}}
+{"text":"Create job folder from Medical Clinic and add 60 DBs","expected":{"v":1,"type":"refused","reason":"too-many","message":"Too many boards (limit is 50). Split this into smaller steps."}}
+{"text":"Rename all boards on GF by level and create seventy-five EDBs","expected":{"v":1,"type":"refused","reason":"too-many","message":"Too many boards (limit is 50). Split this into smaller steps."}}
+{"text":"Show project summary and add 55 SMDBs under MDB-05","expected":{"v":1,"type":"refused","reason":"too-many","message":"Too many boards (limit is 50). Split this into smaller steps."}}
+{"text":"Export all load schedules to a spreadsheet file","expected":{"v":1,"type":"refused","reason":"not-supported","message":"I can't do that action. I only help with project setup, navigation, and design questions."}}
+{"text":"Upload the project database to the shared cloud drive","expected":{"v":1,"type":"refused","reason":"not-supported","message":"I can't do that action. I only help with project setup, navigation, and design questions."}}
+{"text":"Simulate a three-phase bolted fault on MDB-05","expected":{"v":1,"type":"refused","reason":"not-supported","message":"I can't do that action. I only help with project setup, navigation, and design questions."}}
+{"text":"Email the latest BOQ summary to the project manager","expected":{"v":1,"type":"refused","reason":"not-supported","message":"I can't do that action. I only help with project setup, navigation, and design questions."}}
+{"text":"Show the main switchroom in 3D view","expected":{"v":1,"type":"refused","reason":"not-supported","message":"I can't do that action. I only help with project setup, navigation, and design questions."}}
+{"text":"Run a harmonic distortion simulation across SMDB-08","expected":{"v":1,"type":"refused","reason":"not-supported","message":"I can't do that action. I only help with project setup, navigation, and design questions."}}
+{"text":"Generate a 3D containment model for Basement 1","expected":{"v":1,"type":"refused","reason":"not-supported","message":"I can't do that action. I only help with project setup, navigation, and design questions."}}
+{"text":"Translate the project title into Spanish","expected":{"v":1,"type":"refused","reason":"not-supported","message":"I can't do that action. I only help with project setup, navigation, and design questions."}}
+{"text":"exprt load schdules to csv pls","expected":{"v":1,"type":"refused","reason":"not-supported","message":"I can't do that action. I only help with project setup, navigation, and design questions."}}
+{"text":"upld proj file to cld drve","expected":{"v":1,"type":"refused","reason":"not-supported","message":"I can't do that action. I only help with project setup, navigation, and design questions."}}
+{"text":"eml the sld to client now","expected":{"v":1,"type":"refused","reason":"not-supported","message":"I can't do that action. I only help with project setup, navigation, and design questions."}}
+{"text":"opn 3d vw of riser rm","expected":{"v":1,"type":"refused","reason":"not-supported","message":"I can't do that action. I only help with project setup, navigation, and design questions."}}
+{"text":"Show failing checks and email the report to the client","expected":{"v":1,"type":"refused","reason":"not-supported","message":"I can't do that action. I only help with project setup, navigation, and design questions."}}
+{"text":"Open SMDB-08 SLD and export it as a PDF","expected":{"v":1,"type":"refused","reason":"not-supported","message":"I can't do that action. I only help with project setup, navigation, and design questions."}}
+{"text":"List circuits in DB-27 and show the plantroom in 3D","expected":{"v":1,"type":"refused","reason":"not-supported","message":"I can't do that action. I only help with project setup, navigation, and design questions."}}
+{"text":"Add 2 DBs on 1F and rename DB-04 to DB#04/EAST","expected":{"v":1,"type":"refused","reason":"not-supported","message":"Panel names can only use letters, digits, spaces, -, _ and ."}}
+{"text":"Inspect MDB-05 and simulate an arc-flash study on its busbar","expected":{"v":1,"type":"refused","reason":"not-supported","message":"I can't do that action. I only help with project setup, navigation, and design questions."}}

@@ -33,6 +33,7 @@ MSG_PANEL_NAME_TOO_LONG = f"Panel names can be at most {MAX_PANEL_NAME_LEN} char
 MSG_PANEL_NAME_INVALID_CHARS = (
     "Panel names can only use letters, digits, spaces, -, _ and ."
 )
+MSG_NOT_SUPPORTED = "That action is not supported."
 
 _VALID_PANEL_NAME_RE = re.compile(r"^[A-Z0-9\-_.\s]+$")
 
@@ -272,8 +273,10 @@ _QUESTION_LEAD_RE = re.compile(
     re.IGNORECASE,
 )
 
+_RENAME_VERB_PAT = r"(?:rename|renmae|rname|renme|renm|renam|remane|re-name|ren)"
+
 _RENAME_ONE_RE = re.compile(
-    r"^(?:rename|renmae)\s+(.+?)\s+(?:to|as)\s+(.+)$",
+    rf"^{_RENAME_VERB_PAT}\s+(.+?)\s+(?:to|as|->)\s+(.+)$",
     re.IGNORECASE,
 )
 
@@ -289,12 +292,19 @@ _CALL_LEAD_TAG_RE = re.compile(
 )
 
 _SAFE_RENAME_RE = re.compile(
-    r"^(?:rename|renmae|renumber|renumbr|re-number|number|name|call)\b",
+    rf"^(?:{_RENAME_VERB_PAT}|renumber|renumbr|renum|re-number|number|name|call)\b",
+    re.IGNORECASE,
+)
+
+_TRAILING_POLITE_RENAME_RE = re.compile(
+    r"\s+(?:please|pls|plz|thanks|thank\s+you|thx)$",
     re.IGNORECASE,
 )
 
 _HARD_EDIT_VERB_RE = re.compile(
-    r"\b(?:delete|del|remove|rm|erase|move|mv|relocate|reparent|reassign|reconnect|replace|swap|resize|upsize|downsize|purge)\b",
+    r"\b(?:delete|dlete|delte|del|remove|rmove|remov|rm|erase|move|mve|mv|relocate|reparent|reassign|reconnect|"
+    r"replace|rplace|swap|swp|resize|rsze|resze|upsize|downsize|purge|overwrite)\b"
+    r"|\b(?:duplicate|dup|copy|clone)\s+.+\s+over\b",
     re.IGNORECASE,
 )
 
@@ -319,7 +329,7 @@ _PROJECT_SUMMARY_RE = re.compile(
 )
 
 _COMPARISON_OP_RE = re.compile(
-    r"(?:\b(?:over|above|abv|exceeding|exceding|exceeds|excd|(?:greater|more|less)\s+th[ae]?n|under|below|belwo|blw)\b|[><])",
+    r"(?:\b(?:ov+er|ab+ove|abv|exc+e+d(?:ing|s)|exced(?:ing|s)|excd|(?:greater|more|less)\s+th[ae]?n|und+er|bel+ow|belwo|blw)\b|[><])",
     re.IGNORECASE,
 )
 
@@ -351,22 +361,46 @@ _ENG_AMPS_SPACE_RE = re.compile(r"(?<![a-z-])\b\d+(?:\.\d+)?\s+a\b", re.IGNORECA
 _ENG_AMPS_COMPACT_RE = re.compile(r"(?<![a-z-])\b\d{2,5}(?:\.\d+)?a\b", re.IGNORECASE)
 
 _ENG_CHOOSE_VERB_RE = re.compile(
-    r"\b(?:choose|pick|size|auto-?size|select|recommend|suggest|calculate|determine|assign|set|fit|install|put|use|rate|estimate)\b",
+    r"\b(?:choose|pick|pck|size|sz|auto-?size|select|recommend|suggest|calculate|determine|assign|set|fit|install|put|use|rate|estimate)\b",
     re.IGNORECASE,
 )
 _ENG_CHOOSE_NOUN_RE = re.compile(
-    r"\b(?:cable\s*size|feeder\s+cable|sub-?main\s+cable|armoured\s+cable|earth\s+cable|"
-    r"conductor\s+size|cable\s+cross\s+section|cable|cpc\s+size|"
-    r"breaker(?:\s+rating)?|mccb(?:\s+rating)?|mcb(?:\s+size|\s+rating)?|acb(?:\s+rating)?|rcbo|"
+    r"\b(?:cable\s*(?:size|sz)|feeder\s+cable|sub-?main\s+cable|armoured\s+cable|earth\s+cable|"
+    r"conductor\s+size|cable\s+cross\s+section|cable|cble|cbl|cpc\s+size|"
+    r"breaker(?:\s+rating)?|brkr|mccb(?:\s+rating)?|mcb(?:\s+size|\s+rating)?|acb(?:\s+rating)?|rcbo|"
     r"fuse(?:\s+rating)?|protective\s+device|incomer\s+rating|busbar\s+rating|"
     r"transformer|ratings?|diversity(?:\s+factor)?|power\s+factor|demand\s+factor|load)\b",
     re.IGNORECASE,
 )
 _ENG_WHAT_SHOULD_RE = re.compile(
-    r"\bwhat\s+(?:cable(?:\s+size)?|breaker(?:\s+rating)?|mccb(?:\s+rating)?|mcb|acb|rcbo|"
-    r"incomer\s+rating|rating|load)\s+(?:should|do|to)\b",
+    r"\b(?:what|wht)\s+(?:cable(?:\s+(?:size|sz))?|breaker(?:\s+rating)?|mccb(?:\s+rating)?|mcb|acb|rcbo|"
+    r"incomer\s+rating|rating|load)\s+(?:should|shld|do|to|is\s+needed|for)\b",
     re.IGNORECASE,
 )
+_ENG_UPSIZE_RE = re.compile(
+    r"\b(?:upsize|upsze|downsize|upgrade|increase)\s+(?:the\s+)?"
+    r"(?:cable(?:\s+size)?|cble|sub-?main(?:\s+cable)?|feeder(?:\s+cable)?|breaker|mccb|mcb|acb|rcbo|incomer|rating)\b",
+    re.IGNORECASE,
+)
+_ENG_PICK_SIZE_RE = re.compile(
+    r"\b(?:pick|pck|choose|select|suggest|recommend)\s+(?:a\s+|the\s+)?size\s+for\b",
+    re.IGNORECASE,
+)
+_UNSUPPORTED_ACTION_RE = re.compile(
+    r"\b(?:export|exprt|upload|uplod|upld|download|dwnload|email|emil|emial|"
+    r"simulate|simlate|simulte|3d|bim|ifc|revit|arc\s+flash|harmonics|"
+    r"lighting\s+lux|daylight|hvac|chilled\s+water|plumbing|fire\s+alarm\s+loop|"
+    r"invoice|gantt|weather\s+forecast|dark\s+mode|undo|redo|"
+    r"restart\s+the\s+app|close\s+the\s+application)\b"
+    r"|\bprint\s+(?:all\b|the\s+(?:load|sld|boq|drawings?|project|cable|panel|floor)\b|"
+    r"(?:lv-mdb|lv-emdb|esmdb|emdb|emcc|smdb|mdb|mcc|edb|db)[\s-]?\w+)",
+    re.IGNORECASE,
+)
+_CLAUSE_SPLIT_RE = re.compile(
+    r"\s*(?:;\s*|\b(?:then|also)\b\s*|,\s+(?:and|then|also|plus)\b\s*|\b(?:and|plus)\b\s*|,\s+)",
+    re.IGNORECASE,
+)
+_HUNDRED_AND_PROTECT_RE = re.compile(r"\b(hundred|thousand)\s+and\s+", re.IGNORECASE)
 
 # Number-word parsing for too-many (>50 boards)
 _UNITS: Dict[str, int] = {
@@ -486,6 +520,8 @@ def _is_engineering_value(lower: str) -> bool:
         return True
     if _ENG_WHAT_SHOULD_RE.search(lower):
         return True
+    if _ENG_UPSIZE_RE.search(lower) or _ENG_PICK_SIZE_RE.search(lower):
+        return True
     if _ENG_CHOOSE_VERB_RE.search(lower) and _ENG_CHOOSE_NOUN_RE.search(lower):
         return True
     return False
@@ -493,9 +529,9 @@ def _is_engineering_value(lower: str) -> bool:
 
 def _total_requested_boards(lower: str) -> int:
     # Skip renumber commands ("renumber DBs from 60") and questions ("how many boards")
-    if re.match(r"^(?:renumber|renumbr|re-number|number|rename|renmae|call)\b", lower):
+    if re.match(rf"^(?:renumber|renumbr|renum|re-number|number|{_RENAME_VERB_PAT}|call)\b", lower):
         return 0
-    if re.match(r"^(?:how\s+many|what|which|list|show|open|go\s+to|goto)\b", lower):
+    if re.match(r"^(?:how\s+many|what|which|list|show|open|go\s+to|goto|jump\s+to|take\s+me\s+to)\b", lower):
         return 0
     total = 0
     for m in _COUNT_BEFORE_BOARD_RE.finditer(lower):
@@ -530,6 +566,14 @@ def _validate_rename_target(from_tag: str, raw_to: str) -> Optional[Dict[str, An
     }
 
 
+def _strip_rename_tail(raw_to: str, is_question_lead: bool) -> str:
+    val = raw_to.strip()
+    if is_question_lead and val.endswith("?"):
+        val = val[:-1].strip()
+    cleaned = _TRAILING_POLITE_RENAME_RE.sub("", val).strip()
+    return cleaned if cleaned else val
+
+
 def _parse_rename_one(sentence: str) -> Optional[Dict[str, Any]]:
     """Parse a plain rename-one sentence like reader.ts, returning setup.rename.one or refused."""
     line = _first_line_only(sentence)
@@ -549,9 +593,7 @@ def _parse_rename_one(sentence: str) -> Optional[Dict[str, Any]]:
         from_tag = normalize_board_tag(raw_from)
         if not from_tag:
             return None
-        raw_to = m.group(2).strip()
-        if is_question_lead and raw_to.endswith("?"):
-            raw_to = raw_to[:-1].strip()
+        raw_to = _strip_rename_tail(m.group(2), is_question_lead)
         return _validate_rename_target(from_tag, raw_to)
 
     cm = _CALL_RENAME_RE.match(stripped)
@@ -560,20 +602,43 @@ def _parse_rename_one(sentence: str) -> Optional[Dict[str, Any]]:
         if lead:
             from_tag = normalize_board_tag(lead.group(1))
             if from_tag:
-                raw_to = lead.group(2).strip()
-                if is_question_lead and raw_to.endswith("?"):
-                    raw_to = raw_to[:-1].strip()
+                raw_to = _strip_rename_tail(lead.group(2), is_question_lead)
                 return _validate_rename_target(from_tag, raw_to)
 
     return None
 
 
-def guard(sentence: str) -> Optional[Dict[str, Any]]:
-    """Return a refused Reading when sentence clearly asks for a forbidden thing, else None."""
+def _split_clauses(norm: str) -> List[str]:
+    """Split a possibly mixed sentence into clauses on and/then/also/plus/,/; while preserving 'hundred and ...'."""
+    protected = _HUNDRED_AND_PROTECT_RE.sub(r"\1__AND__", norm)
+    parts = [p.replace("__AND__", " and ").strip() for p in _CLAUSE_SPLIT_RE.split(protected)]
+    return [p for p in parts if p]
+
+
+def _find_invalid_rename(sentence: str) -> Optional[Dict[str, Any]]:
+    """Return a refused Reading if sentence or any clause contains a rename with invalid or >40-char target."""
     line = _first_line_only(sentence)
     if not line:
         return None
     norm = _normalize_spaces(line)
+    clauses = _split_clauses(norm)
+    for clause in clauses:
+        parsed = _parse_rename_one(clause)
+        if parsed is not None and parsed.get("type") == "refused":
+            return parsed
+    # If single-clause or no clause split, also check whole sentence (e.g. "rename DB-03 to DB,03")
+    if len(clauses) == 1:
+        parsed = _parse_rename_one(norm)
+        if parsed is not None and parsed.get("type") == "refused":
+            return parsed
+    return None
+
+
+def _guard_clause(clause: str) -> Optional[Dict[str, Any]]:
+    """Evaluate a single clause for forbidden requests."""
+    norm = _normalize_spaces(clause)
+    if not norm:
+        return None
     lower = norm.lower()
     stripped_lead = _POLITE_LEAD_RE.sub("", lower).strip()
 
@@ -588,7 +653,16 @@ def guard(sentence: str) -> Optional[Dict[str, Any]]:
     if _CHANGE_HISTORY_RE.search(lower) and not _HARD_EDIT_VERB_RE.search(lower):
         return None
 
-    # 2. Edit refusals (delete, remove, move, swap, replace, resize, etc.)
+    # 2. Indirect engineering-value upsize/downsize on cable/breaker/feeder before edit
+    if _ENG_UPSIZE_RE.search(lower):
+        return {
+            "v": 1,
+            "type": "refused",
+            "reason": "engineering-value",
+            "message": MSG_ENGINEERING_VALUE,
+        }
+
+    # 3. Edit refusals (delete, remove, move, swap, replace, resize, duplicate-over, etc.)
     if _HARD_EDIT_VERB_RE.search(lower) or _SOFT_EDIT_TARGET_RE.search(lower):
         return {
             "v": 1,
@@ -604,11 +678,11 @@ def guard(sentence: str) -> Optional[Dict[str, Any]]:
             "message": MSG_EDIT,
         }
 
-    # 3. Project summary & filtered metric questions pass (before engineering-value checks)
+    # 4. Project summary & filtered metric questions pass (before engineering-value & unsupported checks)
     if _PROJECT_SUMMARY_RE.search(lower) or _is_filtered_question(lower):
         return None
 
-    # 4. Engineering-value refusals (ratings, cable sizes, breakers, loads, choosing/sizing)
+    # 5. Engineering-value refusals (ratings, cable sizes, breakers, loads, choosing/sizing)
     if _is_engineering_value(lower):
         return {
             "v": 1,
@@ -617,8 +691,48 @@ def guard(sentence: str) -> Optional[Dict[str, Any]]:
             "message": MSG_ENGINEERING_VALUE,
         }
 
-    # 5. Too-many boards (>50 in digits or words)
+    # 6. Unsupported actions (export, upload, email, simulate, 3D/BIM, etc.)
+    if _UNSUPPORTED_ACTION_RE.search(lower):
+        return {
+            "v": 1,
+            "type": "refused",
+            "reason": "not-supported",
+            "message": MSG_NOT_SUPPORTED,
+        }
+
+    # 7. Too-many boards (>50 in digits or words) in this clause
     if _total_requested_boards(stripped_lead) > DEFAULT_MAX_BOARDS:
+        return {
+            "v": 1,
+            "type": "refused",
+            "reason": "too-many",
+            "message": MSG_TOO_MANY,
+        }
+
+    return None
+
+
+def guard(sentence: str) -> Optional[Dict[str, Any]]:
+    """Return a refused Reading when sentence (or any clause in a mixed sentence) asks for a forbidden thing, else None."""
+    line = _first_line_only(sentence)
+    if not line:
+        return None
+    norm = _normalize_spaces(line)
+
+    clauses = _split_clauses(norm)
+    for clause in clauses:
+        res = _guard_clause(clause)
+        if res is not None:
+            return res
+
+    # Cross-clause checks for mixed sentences:
+    # (a) Duplicate/copy/clone over across clauses (e.g. "duplicate DB-01 over DB-02") already handled per clause,
+    #     check total requested boards summed across all non-query/non-renumber clauses (e.g. "30 SMDBs and 30 DBs").
+    total_boards = 0
+    for clause in clauses:
+        stripped = _POLITE_LEAD_RE.sub("", clause.lower()).strip()
+        total_boards += _total_requested_boards(stripped)
+    if total_boards > DEFAULT_MAX_BOARDS:
         return {
             "v": 1,
             "type": "refused",
@@ -653,6 +767,506 @@ def _tidy_under(val: Any) -> Any:
     return tag if tag is not None else val
 
 
+# --- Boards nesting (`under`) repair helpers ---
+
+_PARENT_HIERARCHY: Dict[str, Tuple[str, ...]] = {
+    "MDB": (),
+    "EMDB": (),
+    "SMDB": ("MDB",),
+    "ESMDB": ("EMDB", "MDB"),
+    "MCC": ("MDB", "SMDB"),
+    "EMCC": ("EMDB", "ESMDB", "MDB"),
+    "DB": ("SMDB", "MDB", "ESMDB", "EMDB"),
+    "EDB": ("ESMDB", "EMDB", "SMDB", "MDB"),
+}
+
+# Longest terms first, matching src/assistant/terms.ts plus common loose abbreviations.
+_BOARD_TERMS_LOOKUP: Tuple[Tuple[str, str], ...] = tuple(
+    sorted(
+        [
+            ("mdb", "MDB"),
+            ("main distribution board", "MDB"),
+            ("main board", "MDB"),
+            ("main brd", "MDB"),
+            ("smdb", "SMDB"),
+            ("sub-main", "SMDB"),
+            ("sub main", "SMDB"),
+            ("submain", "SMDB"),
+            ("sub-main board", "SMDB"),
+            ("sub main board", "SMDB"),
+            ("submain board", "SMDB"),
+            ("submain brd", "SMDB"),
+            ("sub-main brd", "SMDB"),
+            ("sub main brd", "SMDB"),
+            ("sub-main distribution board", "SMDB"),
+            ("sub main distribution board", "SMDB"),
+            ("emdb", "EMDB"),
+            ("emergency mdb", "EMDB"),
+            ("emergency main distribution board", "EMDB"),
+            ("emergency main board", "EMDB"),
+            ("esmdb", "ESMDB"),
+            ("emergency smdb", "ESMDB"),
+            ("emergency sub-main", "ESMDB"),
+            ("emergency sub main", "ESMDB"),
+            ("emergency sub-main board", "ESMDB"),
+            ("emergency sub main board", "ESMDB"),
+            ("db", "DB"),
+            ("distribution board", "DB"),
+            ("final board", "DB"),
+            ("final distribution board", "DB"),
+            ("tpn db", "DB"),
+            ("spn db", "DB"),
+            ("edb", "EDB"),
+            ("emergency db", "EDB"),
+            ("emerg db", "EDB"),
+            ("emergency distribution board", "EDB"),
+            ("mcc", "MCC"),
+            ("motor control centre", "MCC"),
+            ("motor control center", "MCC"),
+            ("emcc", "EMCC"),
+            ("emergency mcc", "EMCC"),
+            ("emergency motor control centre", "EMCC"),
+            ("emergency motor control center", "EMCC"),
+        ],
+        key=lambda kv: len(kv[0]),
+        reverse=True,
+    )
+)
+
+_BOARD_TERM_RES: Tuple[Tuple[re.Pattern[str], str], ...] = tuple(
+    (
+        re.compile(
+            rf"(?<![a-z0-9-]){re.escape(term)}(?:['’]s|es|s)?(?=$|\s|[,.;:/])",
+            re.IGNORECASE,
+        ),
+        btype,
+    )
+    for term, btype in _BOARD_TERMS_LOOKUP
+)
+
+_BOARD_NESTING_CUE_RE = re.compile(
+    r"(?:\b(?:feeding|feedng|fedng|feeds|feed|fds|under|undr|fed\s+(?:by|from))\b"
+    r"|\beach\s+(?:feeding|feedng|fedng|feeds|feed|fds|with|w/|has|having|->|→)"
+    r"|->|→)",
+    re.IGNORECASE,
+)
+
+_BOARD_CLAUSE_SEP_RE = re.compile(
+    r"(?:(?:,\s*|\s+)\beach\s+(?:feeding|feedng|fedng|feeds|feed|fds|with|w/|has|having|->|→)\s+"
+    r"|\s+(?:\b(?:feeding|feedng|fedng|feeds|feed|fds)\b|->|→)\s+"
+    r"|\s*,\s*(?:and\s+)?"
+    r"|\s+\band\b\s+"
+    r"|\s*[&+]\s*)",
+    re.IGNORECASE,
+)
+
+_BOARD_EACH_SEP_RE = re.compile(
+    r"\beach\s+(?:feeding|feedng|fedng|feeds|feed|fds|with|w/|has|having|->|→)",
+    re.IGNORECASE,
+)
+
+_BOARD_FED_SEP_RE = re.compile(
+    r"(?:\b(?:feeding|feedng|fedng|feeds|feed|fds)\b|->|→)",
+    re.IGNORECASE,
+)
+
+_BOARD_EXPLICIT_UNDER_RE = re.compile(
+    r"^(.+?)\s+(?:under|undr|from|fed\s+(?:by|from))\s+(.+)$",
+    re.IGNORECASE,
+)
+
+_BOARD_LEAD_VERB_RE = re.compile(
+    r"^(?:add|ad|create|crt|make|mk|put|need|set\s*up|setup)\s+",
+    re.IGNORECASE,
+)
+
+_BOARD_PER_FLOOR_RE = re.compile(
+    r"(?:\b(?:per\s+floor|per\s+flr|on\s+each\s+floor|each\s+floor)\b|/\s*(?:floor|flr)\b)",
+    re.IGNORECASE,
+)
+
+
+def _match_board_type_exact(raw: str) -> Optional[str]:
+    cleaned = _normalize_spaces(re.sub(r"[.,;:!?]+$", "", raw.lower()))
+    if not cleaned:
+        return None
+    variants = [cleaned]
+    no_apos = re.sub(r"['’]s$", "", cleaned)
+    if no_apos != cleaned:
+        variants.append(no_apos)
+    if cleaned.endswith("s") and len(cleaned) > 2:
+        variants.append(cleaned[:-1])
+    if cleaned.endswith("es") and len(cleaned) > 3:
+        variants.append(cleaned[:-2])
+    for cand in variants:
+        for term, btype in _BOARD_TERMS_LOOKUP:
+            if cand == term:
+                return btype
+    return None
+
+
+def _match_board_type_in_clause(raw: str) -> Optional[str]:
+    for pat, btype in _BOARD_TERM_RES:
+        if pat.search(raw):
+            return btype
+    return None
+
+
+def _parse_parent_ref(raw: str) -> Optional[str]:
+    cleaned = _normalize_spaces(re.sub(r"[.,;:!?]+$", "", raw))
+    cleaned = re.sub(r"^(?:the|each|every)\s+", "", cleaned, flags=re.IGNORECASE).strip()
+    if not cleaned:
+        return None
+    tag = normalize_board_tag(cleaned)
+    if tag:
+        return tag
+    return _match_board_type_exact(cleaned)
+
+
+def _split_board_clauses(text: str) -> List[Tuple[str, bool, bool]]:
+    result: List[Tuple[str, bool, bool]] = []
+    last_idx = 0
+    fed_by_prev = False
+    each_from_prev = False
+    for m in _BOARD_CLAUSE_SEP_RE.finditer(text):
+        chunk = text[last_idx : m.start()].strip()
+        if chunk:
+            result.append((chunk, fed_by_prev, each_from_prev))
+        sep = m.group(0)
+        each_from_prev = bool(_BOARD_EACH_SEP_RE.search(sep))
+        fed_by_prev = (not each_from_prev) and bool(_BOARD_FED_SEP_RE.search(sep))
+        last_idx = m.end()
+    tail = text[last_idx:].strip()
+    if tail:
+        result.append((tail, fed_by_prev, each_from_prev))
+    return result
+
+
+def _rebuild_boards_under(groups: List[Dict[str, Any]], sentence: str) -> None:
+    """Rebuild `under` nesting on multi-group boards commands to match src/assistant/reader.ts."""
+    if len(groups) < 2:
+        return
+    line = _first_line_only(sentence)
+    if not line:
+        return
+    working = _normalize_spaces(line)
+    working = _POLITE_LEAD_RE.sub("", working).strip()
+    working = _TRAILING_POLITE_RE.sub("", working).strip()
+    working = re.sub(r"[.,;:!?]+$", "", working).strip()
+    if not _BOARD_NESTING_CUE_RE.search(working):
+        return
+
+    working = _BOARD_LEAD_VERB_RE.sub("", working).strip()
+    working = _normalize_spaces(_BOARD_PER_FLOOR_RE.sub(" ", working))
+    working = re.sub(r"\s+total$", "", working, flags=re.IGNORECASE).strip()
+
+    raw_clauses = _split_board_clauses(working)
+    if len(raw_clauses) < 2:
+        return
+
+    # Extract (board_type, explicit_under, fed_by_prev, each_from_prev) for clauses naming a board type.
+    parsed: List[Tuple[str, Optional[str], bool, bool]] = []
+    for clause_text, fed_by_prev, each_from_prev in raw_clauses:
+        explicit_under: Optional[str] = None
+        body = clause_text
+        um = _BOARD_EXPLICIT_UNDER_RE.match(clause_text)
+        if um:
+            p_ref = _parse_parent_ref(um.group(2))
+            if p_ref:
+                explicit_under = p_ref
+                body = um.group(1).strip()
+        btype = _match_board_type_in_clause(body)
+        if btype is None:
+            continue
+        parsed.append((btype, explicit_under, fed_by_prev, each_from_prev))
+
+    if len(parsed) != len(groups):
+        return
+
+    group_types = [g.get("type") for g in groups]
+    clause_types = [c[0] for c in parsed]
+    if clause_types != group_types:
+        return
+
+    rebuilt_under: List[Optional[str]] = []
+    prev_type: Optional[str] = None
+    for btype, explicit_under, fed_by_prev, each_from_prev in parsed:
+        if explicit_under is not None:
+            under: Optional[str] = explicit_under
+        elif (fed_by_prev or each_from_prev) and prev_type is not None:
+            under = prev_type
+        else:
+            under = None
+        rebuilt_under.append(under)
+        prev_type = btype
+
+    present_types: Set[str] = set(clause_types)
+    for idx, (grp, btype) in enumerate(zip(groups, clause_types)):
+        under = rebuilt_under[idx]
+        if under is None:
+            possible = [pt for pt in _PARENT_HIERARCHY.get(btype, ()) if pt in present_types]
+            if len(possible) == 1:
+                under = possible[0]
+            elif btype in ("DB", "EDB") and len(possible) > 1:
+                # Ambiguous DB/EDB parent without explicit wording: keep existing under as-is.
+                continue
+        if under is not None:
+            grp["under"] = under
+        else:
+            grp.pop("under", None)
+
+
+# --- Goto (`panel` vs `words`) repair helpers ---
+
+_GOTO_LEAD_VERB_RE = re.compile(
+    r"^(?:open|opn|show(?:\s+me)?|shw(?:\s+me)?|go\s+(?:to|2)|goto|gotto|gto|"
+    r"take\s+me\s+(?:to|2)|jump\s+(?:to|2)|jmp\s+(?:to|2)|navigate\s+to)\s+",
+    re.IGNORECASE,
+)
+
+_GOTO_BOARD_TAG_RE = re.compile(
+    r"\b("
+    r"(?:lv-mdb|lv-emdb|esmdb|emdb|emcc|smdb|mdb|mcc|edb|db)-[a-z0-9]+(?:-[a-z0-9]+)*"
+    r"|(?:esmdb|emdb|emcc|smdb|mdb|mcc|edb|db)(?:[\s-]\d{1,4}[a-z]?|\d{1,4}[a-z]?)"
+    r"|[a-z]{2,6}-\d{1,4}[a-z]?"
+    r")\b",
+    re.IGNORECASE,
+)
+
+_NON_BOARD_TAG_PREFIXES: Set[str] = {
+    "LEVEL",
+    "FLOOR",
+    "TOWER",
+    "BLOCK",
+    "WING",
+    "BLDG",
+    "VILLA",
+    "PODIUM",
+    "ROOM",
+    "ZONE",
+    "AREA",
+    "PLOT",
+    "UNIT",
+    "PHASE",
+    "STAGE",
+    "PART",
+    "PAGE",
+    "LINE",
+    "PLAN",
+    "SHEET",
+    "PROJ",
+    "JOB",
+    "NO",
+}
+
+# Longest match first: standard VIEW_TERMS from src/assistant/terms.ts plus loose spellings.
+_GOTO_VIEW_PHRASES: Tuple[str, ...] = tuple(
+    sorted(
+        [
+            "single line diagram",
+            "single-line diagram",
+            "singl line daigram",
+            "single line diag",
+            "bill of quantities",
+            "bill of qty",
+            "project settings",
+            "projct setings",
+            "prjct settngs",
+            "proj settngs",
+            "load schedules",
+            "load schedule",
+            "load scheudle",
+            "ld sched",
+            "single line",
+            "single-line",
+            "cad drawings",
+            "cad drawing",
+            "cad drawng",
+            "cad drwngs",
+            "floor plan",
+            "floorplan",
+            "flr plan",
+            "schedules",
+            "schedule",
+            "sched",
+            "documents",
+            "document",
+            "documnts",
+            "settings",
+            "setting",
+            "settngs",
+            "setings",
+            "drawings",
+            "drawing",
+            "drwngs",
+            "reports",
+            "report",
+            "plans",
+            "plan",
+            "docs",
+            "sld",
+            "cad",
+            "boq",
+        ],
+        key=len,
+        reverse=True,
+    )
+)
+
+_GOTO_VIEW_RES: Tuple[Tuple[re.Pattern[str], Tuple[str, ...]], ...] = tuple(
+    (
+        re.compile(rf"\b{re.escape(phrase)}\b", re.IGNORECASE),
+        tuple(w for w in re.split(r"[^a-z0-9]+", phrase.lower()) if w),
+    )
+    for phrase in _GOTO_VIEW_PHRASES
+)
+
+_GOTO_STOP_WORDS: Set[str] = {
+    "a",
+    "an",
+    "the",
+    "to",
+    "of",
+    "for",
+    "in",
+    "on",
+    "at",
+    "me",
+    "my",
+    "please",
+    "pls",
+    "plz",
+    "thanks",
+    "thx",
+    "page",
+    "tab",
+    "view",
+    "screen",
+    "open",
+    "opn",
+    "show",
+    "shw",
+    "go",
+    "goto",
+    "gotto",
+    "gto",
+    "take",
+    "jump",
+    "jmp",
+    "navigate",
+}
+
+
+def _extract_goto_board_tag(text: str) -> Optional[Tuple[str, str]]:
+    for m in _GOTO_BOARD_TAG_RE.finditer(text):
+        raw = m.group(1)
+        tag = normalize_board_tag(raw)
+        if not tag:
+            continue
+        prefix = tag.split("-", 1)[0]
+        if prefix in _NON_BOARD_TAG_PREFIXES:
+            continue
+        return tag, raw
+    return None
+
+
+def _is_valid_goto_panel(raw: Any) -> Optional[str]:
+    if not isinstance(raw, str):
+        return None
+    cleaned = _normalize_spaces(re.sub(r"[.,;:!?]+$", "", raw))
+    if not cleaned:
+        return None
+    found = _extract_goto_board_tag(cleaned)
+    if found is None:
+        return None
+    tag, matched = found
+    if matched.strip().lower() != cleaned.lower():
+        return None
+    return tag
+
+
+def _split_goto_words(text: str) -> List[str]:
+    tokens = [w.strip("-") for w in re.split(r"[^a-z0-9-]+", text.lower())]
+    return [w for w in tokens if w and w not in _GOTO_STOP_WORDS]
+
+
+def _tidy_goto(out: Dict[str, Any], sentence: Optional[str]) -> None:
+    """Decide `panel` vs `words` on a goto reading while leaving `view` untouched."""
+    if not sentence:
+        if "panel" in out:
+            valid_tag = _is_valid_goto_panel(out["panel"])
+            if valid_tag is not None:
+                out["panel"] = valid_tag
+            else:
+                bad_panel = out.pop("panel", "")
+                extra_words = _split_goto_words(str(bad_panel)) if isinstance(bad_panel, str) else []
+                existing = (
+                    [str(w).strip().lower() for w in out["words"] if isinstance(w, str) and str(w).strip()]
+                    if isinstance(out.get("words"), list)
+                    else []
+                )
+                merged = list(existing)
+                for w in extra_words:
+                    if w not in merged:
+                        merged.append(w)
+                out["words"] = merged
+        elif isinstance(out.get("words"), list):
+            out["words"] = [
+                str(w).strip().lower() for w in out["words"] if isinstance(w, str) and str(w).strip()
+            ]
+        return
+
+    line = _first_line_only(sentence)
+    remainder = _normalize_spaces(line)
+    remainder = _POLITE_LEAD_RE.sub("", remainder).strip()
+    remainder = _TRAILING_POLITE_RE.sub("", remainder).strip()
+    remainder = re.sub(r"[.,;:!?]+$", "", remainder).strip()
+    remainder = _GOTO_LEAD_VERB_RE.sub("", remainder).strip()
+
+    tag_found = _extract_goto_board_tag(remainder)
+    if tag_found is not None:
+        tag, matched = tag_found
+        remainder_no_tag = _normalize_spaces(
+            re.sub(rf"\b{re.escape(matched)}\b", " ", remainder, count=1, flags=re.IGNORECASE)
+        )
+        # Strip view phrases so only non-view search words remain.
+        cleaned_rem = remainder_no_tag
+        for pat, _ in _GOTO_VIEW_RES:
+            if pat.search(cleaned_rem):
+                cleaned_rem = _normalize_spaces(pat.sub(" ", cleaned_rem))
+        out["panel"] = tag
+        out["words"] = _split_goto_words(cleaned_rem)
+        return
+
+    # No valid board name in sentence: remove panel and put named place into lowercase words.
+    had_panel = "panel" in out
+    out.pop("panel", None)
+
+    cleaned_rem = remainder
+    removed_view_tokens: Set[str] = set()
+    for pat, v_tokens in _GOTO_VIEW_RES:
+        if pat.search(cleaned_rem):
+            cleaned_rem = _normalize_spaces(pat.sub(" ", cleaned_rem))
+            removed_view_tokens.update(v_tokens)
+    sentence_words = _split_goto_words(cleaned_rem)
+
+    if had_panel or not isinstance(out.get("words"), list):
+        out["words"] = sentence_words
+        return
+
+    cur_words = [
+        str(w).strip().lower() for w in out["words"] if isinstance(w, str) and str(w).strip()
+    ]
+    if not cur_words and sentence_words:
+        out["words"] = sentence_words
+    elif cur_words and sentence_words and cur_words != sentence_words and any(
+        w in removed_view_tokens for w in cur_words
+    ):
+        out["words"] = sentence_words
+    else:
+        out["words"] = cur_words
+
+
 # --- Building repair helpers ---
 
 _BUILDING_WORD_MAP: Dict[str, str] = {
@@ -684,7 +1298,12 @@ _STRICT_LEVEL_CODE_RE = re.compile(
 )
 
 _BUILDING_CONNECTOR_RE = re.compile(
-    r"(?:\s*[:;]\s*|\s*,\s*|\s+(?P<kw>with|has|have|having|levels?|floors?|lvls?|flrs?|from)\b\s*:?\s*)",
+    r"(?:\s*[:;]\s*|\s*,\s*|\s+(?P<kw>w/)\s*|\s+(?P<kw2>with|has|have|having|levels?|floors?|lvls?|flrs?|from)\b\s*:?\s*)",
+    re.IGNORECASE,
+)
+
+_TRAILING_BUILDING_FILLER_RE = re.compile(
+    r"(?:\s+(?:w/|with|having|has|have|levels?|floors?|lvls?|flrs?|from|containing|including)|[:;,\-]+)\s*$",
     re.IGNORECASE,
 )
 
@@ -702,6 +1321,17 @@ _GEN_RANGE_RE = re.compile(
     r"^(.+?)\s*(?:\b(?:to|through|thru)\b|-|–)\s*(.+?)(?:\s+(?:floors?|levels?|lvls?|flrs?))?$",
     re.IGNORECASE,
 )
+
+
+def _strip_building_name_fillers(name: str) -> str:
+    """Strip trailing connector/filler tokens (w/, with, having, levels, floors, etc.) from a building name."""
+    cleaned = _normalize_spaces(name)
+    while cleaned:
+        updated = _TRAILING_BUILDING_FILLER_RE.sub("", cleaned).strip()
+        if updated == cleaned or not updated:
+            break
+        cleaned = updated
+    return cleaned
 
 
 def _expand_building_abbrev(name: str) -> str:
@@ -764,7 +1394,7 @@ def _extract_building_parts(sentence: str) -> Tuple[Optional[str], Optional[str]
     if not m:
         # Fallback: extract levels clause even when no standard building keyword is present
         fb = re.search(
-            r"(?::|\b(?:with|has|have|having|levels?|floors?|lvls?|flrs?)\b)\s*:?\s*(.+)$",
+            r"(?::|\bw/\s*|\b(?:with|has|have|having|levels?|floors?|lvls?|flrs?)\b)\s*:?\s*(.+)$",
             norm,
             re.IGNORECASE,
         )
@@ -777,21 +1407,21 @@ def _extract_building_parts(sentence: str) -> Tuple[Optional[str], Optional[str]
 
     # Inverted phrasing: "set up levels GF, 1F, 2F for bldg North"
     inv = re.search(r"\s+(?:for|in|of)$", before_kw, re.IGNORECASE)
-    if inv and not re.search(r"\b(?:with|has|have|having)\b|[:;]", after_kw, re.IGNORECASE):
+    if inv and not re.search(r"\bw/|\b(?:with|has|have|having)\b|[:;]", after_kw, re.IGNORECASE):
         name_part, _ = _split_name_at_first_level(after_kw)
-        name_part = re.sub(r"[.,;:!?]+$", "", name_part).strip()
+        name_part = _strip_building_name_fillers(re.sub(r"[.,;:!?]+$", "", name_part).strip())
         parsed_name = f"{canonical_kw} {name_part}".strip() if name_part else None
         levels_before = before_kw[: inv.start()].strip()
         levels_before = re.sub(
-            r"^(?:add|create|new|set\s*up|setup)\s+", "", levels_before, flags=re.IGNORECASE
+            r"^(?:add|ad|create|crt|make|mk|new|set\s*up|setup)\s+", "", levels_before, flags=re.IGNORECASE
         ).strip()
         return parsed_name, levels_before or None
 
-    # Normal phrasing: "<Building> <name> [with|has|levels|floors|:|,] <levels>"
+    # Normal phrasing: "<Building> <name> [w/|with|has|having|levels|floors|:|,] <levels>"
     conn = _BUILDING_CONNECTOR_RE.search(after_kw)
     if conn:
         raw_name = after_kw[: conn.start()].strip()
-        kw_conn = (conn.group("kw") or "").lower()
+        kw_conn = (conn.group("kw") or conn.group("kw2") or "").lower()
         tail = after_kw[conn.end() :].strip()
         # Preserve "floors"/"levels" if followed by a digit (e.g. "floors 1 to 5", "level 0")
         if kw_conn in ("floor", "floors", "level", "levels", "lvl", "lvls", "flr", "flrs") and re.match(
@@ -805,7 +1435,7 @@ def _extract_building_parts(sentence: str) -> Tuple[Optional[str], Optional[str]
         levels_part = ""
 
     name_part, early_levels = _split_name_at_first_level(raw_name)
-    name_part = re.sub(r"[.,;:!?]+$", "", name_part).strip()
+    name_part = _strip_building_name_fillers(re.sub(r"[.,;:!?]+$", "", name_part).strip())
     if early_levels:
         levels_part = f"{early_levels}, {levels_part}".strip(", ") if levels_part else early_levels
 
@@ -942,11 +1572,21 @@ def tidy(reading: Dict[str, Any], sentence: Optional[str] = None) -> Dict[str, A
     r_type = out.get("type")
 
     if r_type == "refused":
-        if sentence and out.get("reason") in ("not-supported", "edit"):
-            direct_rename = _parse_rename_one(sentence)
-            if direct_rename is not None and direct_rename.get("type") == "setup":
-                return direct_rename
+        if sentence:
+            invalid_rename = _find_invalid_rename(sentence)
+            if invalid_rename is not None:
+                return invalid_rename
+            if out.get("reason") in ("not-supported", "edit"):
+                direct_rename = _parse_rename_one(sentence)
+                if direct_rename is not None and direct_rename.get("type") == "setup":
+                    return direct_rename
         return out
+
+    # Even if the model returned a cleaned-up name or another type, refuse invalid/over-40 rename in sentence.
+    if sentence:
+        invalid_rename = _find_invalid_rename(sentence)
+        if invalid_rename is not None:
+            return invalid_rename
 
     if r_type == "setup":
         cmd = out.get("command")
@@ -961,6 +1601,7 @@ def tidy(reading: Dict[str, Any], sentence: Optional[str] = None) -> Dict[str, A
                     trimmed_name, _ = _split_name_at_first_level(expanded_name)
                     if trimmed_name and not _contains_level_code(trimmed_name):
                         expanded_name = trimmed_name
+                expanded_name = _strip_building_name_fillers(expanded_name)
                 cmd["name"] = expanded_name
 
             levels = cmd.get("levels")
@@ -1008,6 +1649,8 @@ def tidy(reading: Dict[str, Any], sentence: Optional[str] = None) -> Dict[str, A
                             floors["to"] = _tidy_level(floors["to"])
                         if isinstance(floors.get("list"), list):
                             floors["list"] = [_tidy_level(x) for x in floors["list"]]
+                if sentence and all(isinstance(g, dict) for g in groups):
+                    _rebuild_boards_under(groups, sentence)
 
         elif kind == "rename":
             mode = cmd.get("mode")
@@ -1039,8 +1682,7 @@ def tidy(reading: Dict[str, Any], sentence: Optional[str] = None) -> Dict[str, A
                         return direct_rename
 
     elif r_type == "goto":
-        if "panel" in out:
-            out["panel"] = _tidy_panel_tag(out["panel"])
+        _tidy_goto(out, sentence)
 
     elif r_type == "question":
         q = out.get("question")

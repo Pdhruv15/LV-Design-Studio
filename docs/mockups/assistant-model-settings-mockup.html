@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Project Assistant - offline language model (Settings mockup)</title>
+<!--
+  Static mockup of the Settings section "Project Assistant - offline language model"
+  in the app's Graphite dark theme (tokens from src/theme/tokens.css).
+  Three states shown side by side: Not installed, Downloading 62%, and Ready / Off.
+  No external resources.
+-->
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #15171A;
+    --panel: #1D2024;
+    --p2: #26292E;
+    --line: #353A41;
+    --line-strong: #4A5058;
+    --tx: #E6E8EB;
+    --mut: #A3ABB5;
+    --acc: #F5B301;
+    --on-acc: #1D2024;
+    --ok: #46C37B;
+    --ok-bg: rgba(70, 195, 123, 0.12);
+    --warn: #F5C04A;
+    --warn-bg: rgba(245, 192, 74, 0.12);
+    --danger: #E56B6F;
+    --danger-line: rgba(229, 107, 111, 0.45);
+    --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.38);
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--tx);
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  .mock-banner {
+    background: #0B0C0E;
+    border-bottom: 1px solid var(--line);
+    color: var(--mut);
+    font: 12px/18px ui-monospace, Menlo, Consolas, monospace;
+    padding: 8px 24px;
+  }
+
+  .mock-banner strong {
+    color: var(--tx);
+  }
+
+  .page {
+    max-width: 1260px;
+    margin: 0 auto;
+    padding: 28px 24px 40px;
+  }
+
+  .page-head {
+    margin-bottom: 22px;
+  }
+
+  .page-head h1 {
+    margin: 0 0 4px;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+  }
+
+  .page-head p {
+    margin: 0;
+    color: var(--mut);
+    font-size: 13.5px;
+  }
+
+  .states-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+    align-items: start;
+  }
+
+  .state-col {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .state-label {
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--acc);
+    padding-left: 2px;
+  }
+
+  .settings-card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 18px;
+    box-shadow: var(--shadow-card);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .card-title {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--tx);
+    line-height: 1.3;
+  }
+
+  .status-line {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 6px;
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 2px 9px;
+    border-radius: 999px;
+    border: 1px solid var(--line-strong);
+    background: var(--p2);
+    color: var(--mut);
+  }
+
+  .status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--mut);
+    flex: none;
+  }
+
+  .status-downloading {
+    color: var(--warn);
+    border-color: rgba(245, 192, 74, 0.45);
+    background: var(--warn-bg);
+  }
+
+  .status-downloading .status-dot {
+    background: var(--warn);
+  }
+
+  .status-ready {
+    color: var(--ok);
+    border-color: rgba(70, 195, 123, 0.45);
+    background: var(--ok-bg);
+  }
+
+  .status-ready .status-dot {
+    background: var(--ok);
+  }
+
+  /* Toggle switch */
+  .toggle-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+    user-select: none;
+  }
+
+  .toggle-text {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--mut);
+  }
+
+  .switch {
+    position: relative;
+    display: inline-block;
+    width: 38px;
+    height: 22px;
+  }
+
+  .switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+  }
+
+  .slider {
+    position: absolute;
+    inset: 0;
+    background: var(--p2);
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    transition: background 0.15s ease, border-color 0.15s ease;
+    cursor: pointer;
+  }
+
+  .slider::before {
+    content: "";
+    position: absolute;
+    width: 16px;
+    height: 16px;
+    left: 2px;
+    top: 2px;
+    border-radius: 50%;
+    background: var(--mut);
+    transition: transform 0.15s ease, background 0.15s ease;
+  }
+
+  .switch input:checked + .slider {
+    background: var(--acc);
+    border-color: var(--acc);
+  }
+
+  .switch input:checked + .slider::before {
+    transform: translateX(16px);
+    background: var(--on-acc);
+  }
+
+  .switch input:disabled + .slider {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .explain {
+    margin: 0;
+    font-size: 13px;
+    color: var(--mut);
+  }
+
+  .control-box {
+    background: var(--p2);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .row-between {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .meta-text {
+    font-size: 12.5px;
+    color: var(--mut);
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 34px;
+    padding: 0 14px;
+    border-radius: 7px;
+    font-size: 13px;
+    font-weight: 650;
+    border: 1px solid var(--line-strong);
+    background: var(--panel);
+    color: var(--tx);
+    cursor: pointer;
+  }
+
+  .btn-primary {
+    background: var(--acc);
+    border-color: var(--acc);
+    color: var(--on-acc);
+  }
+
+  .btn-danger {
+    color: var(--danger);
+    border-color: var(--danger-line);
+    background: transparent;
+  }
+
+  .btn-full {
+    width: 100%;
+  }
+
+  .progress-track {
+    width: 100%;
+    height: 8px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: var(--acc);
+    border-radius: 999px;
+  }
+
+  .verified-line {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ok);
+  }
+
+  .verified-mark {
+    display: inline-grid;
+    place-items: center;
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    background: var(--ok-bg);
+    border: 1px solid rgba(70, 195, 123, 0.5);
+    font-size: 11px;
+    line-height: 1;
+  }
+
+  .off-hint {
+    font-size: 12px;
+    color: var(--mut);
+    border-top: 1px dashed var(--line);
+    padding-top: 8px;
+  }
+
+  .small-note {
+    margin: 0;
+    font-size: 12px;
+    color: var(--mut);
+    line-height: 1.45;
+  }
+
+  @media (max-width: 980px) {
+    .states-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="mock-banner">
+  <strong>MOCKUP</strong> · Settings · Project Assistant - offline language model · Graphite theme · Three states side by side
+</div>
+
+<main class="page">
+  <header class="page-head">
+    <h1>Settings &rsaquo; Project Assistant</h1>
+    <p>Optional offline language model for loose sentences. Shown in three states side by side.</p>
+  </header>
+
+  <section class="states-grid" aria-label="Offline language model settings states">
+    <!-- State 1: Not installed -->
+    <div class="state-col">
+      <div class="state-label">1. Not installed</div>
+      <article class="settings-card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">Project Assistant - offline language model</h2>
+            <div class="status-line">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span>Not installed</span>
+            </div>
+          </div>
+          <label class="toggle-wrap" title="Download the model first">
+            <span class="toggle-text">Off</span>
+            <span class="switch">
+              <input type="checkbox" disabled aria-label="Use offline language model">
+              <span class="slider"></span>
+            </span>
+          </label>
+        </div>
+
+        <p class="explain">
+          Reads loose wording; works offline; asks before applying anything; rules still validate and you can undo.
+        </p>
+
+        <div class="control-box">
+          <div class="row-between">
+            <span class="meta-text">Model package (6-bit, merged)</span>
+            <span class="meta-text">411 MB</span>
+          </div>
+          <button type="button" class="btn btn-primary btn-full">Download model (411 MB)</button>
+        </div>
+
+        <p class="small-note">
+          Only unclear sentences go to the model; nothing leaves this computer. One download from the project's release page.
+        </p>
+      </article>
+    </div>
+
+    <!-- State 2: Downloading 62% -->
+    <div class="state-col">
+      <div class="state-label">2. Downloading</div>
+      <article class="settings-card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">Project Assistant - offline language model</h2>
+            <div class="status-line status-downloading">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span>Downloading 62%</span>
+            </div>
+          </div>
+          <label class="toggle-wrap" title="Waiting for download to finish">
+            <span class="toggle-text">Off</span>
+            <span class="switch">
+              <input type="checkbox" disabled aria-label="Use offline language model">
+              <span class="slider"></span>
+            </span>
+          </label>
+        </div>
+
+        <p class="explain">
+          Reads loose wording; works offline; asks before applying anything; rules still validate and you can undo.
+        </p>
+
+        <div class="control-box">
+          <div class="row-between">
+            <span class="meta-text">Downloading release asset…</span>
+            <span class="meta-text">257 / 411 MB</span>
+          </div>
+          <div class="progress-track" role="progressbar" aria-valuenow="62" aria-valuemin="0" aria-valuemax="100">
+            <div class="progress-fill" style="width: 62%;"></div>
+          </div>
+          <div class="row-between">
+            <span class="meta-text">SHA-256 will be checked after download</span>
+            <button type="button" class="btn">Cancel</button>
+          </div>
+        </div>
+
+        <p class="small-note">
+          Only unclear sentences go to the model; nothing leaves this computer. One download from the project's release page.
+        </p>
+      </article>
+    </div>
+
+    <!-- State 3: Ready / Off -->
+    <div class="state-col">
+      <div class="state-label">3. Ready / Off</div>
+      <article class="settings-card">
+        <div class="card-head">
+          <div>
+            <h2 class="card-title">Project Assistant - offline language model</h2>
+            <div id="ready-status" class="status-line status-ready">
+              <span class="status-dot" aria-hidden="true"></span>
+              <span id="ready-status-text">Ready</span>
+            </div>
+          </div>
+          <label class="toggle-wrap">
+            <span id="ready-toggle-label" class="toggle-text">On</span>
+            <span class="switch">
+              <input id="ready-toggle" type="checkbox" checked aria-label="Use offline language model">
+              <span class="slider"></span>
+            </span>
+          </label>
+        </div>
+
+        <p class="explain">
+          Reads loose wording; works offline; asks before applying anything; rules still validate and you can undo.
+        </p>
+
+        <div class="control-box">
+          <div class="verified-line">
+            <span class="verified-mark" aria-hidden="true">&#10003;</span>
+            <span>Verified (hash matches)</span>
+          </div>
+          <div class="row-between">
+            <span class="meta-text">Stored locally · 411 MB</span>
+            <button type="button" class="btn btn-danger">Delete model</button>
+          </div>
+          <div class="off-hint">
+            When switched off, status shows <strong>Off</strong> and only the built-in rules run.
+          </div>
+        </div>
+
+        <p class="small-note">
+          Only unclear sentences go to the model; nothing leaves this computer. One download from the project's release page.
+        </p>
+      </article>
+    </div>
+  </section>
+</main>
+
+<script>
+  (function () {
+    var toggle = document.getElementById('ready-toggle');
+    var badge = document.getElementById('ready-status');
+    var statusText = document.getElementById('ready-status-text');
+    var label = document.getElementById('ready-toggle-label');
+    if (!toggle || !badge || !statusText || !label) return;
+    toggle.addEventListener('change', function () {
+      if (toggle.checked) {
+        badge.className = 'status-line status-ready';
+        statusText.textContent = 'Ready';
+        label.textContent = 'On';
+      } else {
+        badge.className = 'status-line';
+        statusText.textContent = 'Off';
+        label.textContent = 'Off';
+      }
+    });
+  })();
+</script>
+</body>
+</html>

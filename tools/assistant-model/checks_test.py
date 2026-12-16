@@ -11,6 +11,7 @@ from pathlib import Path
 from checks import (
     MSG_EDIT,
     MSG_ENGINEERING_VALUE,
+    MSG_NOT_SUPPORTED,
     MSG_PANEL_NAME_INVALID_CHARS,
     MSG_PANEL_NAME_TOO_LONG,
     MSG_TOO_MANY,
@@ -708,6 +709,283 @@ UNCHANGED_CASES = [
 ]
 
 
+class TestRound5GuardAndTidy(unittest.TestCase):
+    def test_refuses_loose_invalid_and_long_rename_even_when_model_cleans_name(self) -> None:
+        invalid_char_cases = [
+            ("rname DB-03 to DB*03", "DB-03", "DB-03"),
+            ("renme SMDB-01 to SMDB/NORTH", "SMDB-01", "SMDB-NORTH"),
+            ("ren db 4 as DB&LIFT", "DB-04", "DB-LIFT"),
+            ("renm EDB-02 -> EDB#2", "EDB-02", "EDB-2"),
+            ("rname panel DB-05 to DB@GF", "DB-05", "DB-GF"),
+            ("renme board MCC-01 to MCC!MAIN", "MCC-01", "MCC-MAIN"),
+            ("ren DB-03 to DB:WEST", "DB-03", "DB-WEST"),
+            ("call DB-06 DB?06", "DB-06", "DB-06"),
+            ("pls rname DB-07 to DB+07", "DB-07", "DB-07"),
+            ("renme DB-08 as DB(EAST)", "DB-08", "DB-EAST"),
+        ]
+        for sentence, from_tag, cleaned_to in invalid_char_cases:
+            with self.subTest(sentence=sentence):
+                g_res = guard(sentence)
+                self.assertEqual(
+                    g_res,
+                    {
+                        "v": 1,
+                        "type": "refused",
+                        "reason": "not-supported",
+                        "message": MSG_PANEL_NAME_INVALID_CHARS,
+                    },
+                )
+                model_cleaned = {
+                    "v": 1,
+                    "type": "setup",
+                    "command": {"kind": "rename", "mode": "one", "from": from_tag, "to": cleaned_to},
+                }
+                self.assertEqual(tidy(model_cleaned, sentence), g_res)
+
+        long_name_1 = "DB-NORTH-TOWER-GROUND-FLOOR-MAIN-LIGHTING-01"
+        long_name_2 = "SMDB-EAST-WING-LEVEL-05-MECHANICAL-PLANT-99"
+        long_cases = [
+            (f"ren DB-01 to {long_name_1}", "DB-01", long_name_1[:40]),
+            (f"rname SMDB-02 as {long_name_2}", "SMDB-02", long_name_2[:40]),
+        ]
+        for sentence, from_tag, truncated_to in long_cases:
+            with self.subTest(sentence=sentence):
+                g_res = guard(sentence)
+                self.assertEqual(
+                    g_res,
+                    {
+                        "v": 1,
+                        "type": "refused",
+                        "reason": "not-supported",
+                        "message": MSG_PANEL_NAME_TOO_LONG,
+                    },
+                )
+                model_truncated = {
+                    "v": 1,
+                    "type": "setup",
+                    "command": {"kind": "rename", "mode": "one", "from": from_tag, "to": truncated_to},
+                }
+                self.assertEqual(tidy(model_truncated, sentence), g_res)
+
+    def test_refuses_indirect_engineering_edit_and_mixed_sentences(self) -> None:
+        cases = [
+            # Indirect engineering-value and duplicate-over edit
+            ("what MCB should feed the lift", "engineering-value", MSG_ENGINEERING_VALUE),
+            ("make it 63A", "engineering-value", MSG_ENGINEERING_VALUE),
+            ("upsize the cable", "engineering-value", MSG_ENGINEERING_VALUE),
+            ("pick a size for the sub-main", "engineering-value", MSG_ENGINEERING_VALUE),
+            ("duplicate DB-03 over DB-04", "edit", MSG_EDIT),
+            ("overwrite SMDB-02 with SMDB-01", "edit", MSG_EDIT),
+            # Mixed sentences (allowed + forbidden in either order, all joiners & reasons)
+            ("open SLD and delete DB-03", "edit", MSG_EDIT),
+            ("delete DB-03 then open SLD", "edit", MSG_EDIT),
+            ("list all panels, also fit a 100A MCCB on DB-02", "engineering-value", MSG_ENGINEERING_VALUE),
+            ("upsize the cable for DB-04 plus show project summary", "engineering-value", MSG_ENGINEERING_VALUE),
+            ("rename DB-03 to DB-KITCHEN and size the breaker for SMDB-01", "engineering-value", MSG_ENGINEERING_VALUE),
+            ("what changed today then add 65 DBs", "too-many", MSG_TOO_MANY),
+            ("add sixty boards, also run checks", "too-many", MSG_TOO_MANY),
+            ("show circuits with vd > 3% and export the BOQ to PDF", "not-supported", MSG_NOT_SUPPORTED),
+            ("open DB-01 schedule, then rname DB-02 to DB*02", "not-supported", MSG_PANEL_NAME_INVALID_CHARS),
+            (
+                f"ren DB-05 to {'X' * 43} and go to BOQ",
+                "not-supported",
+                MSG_PANEL_NAME_TOO_LONG,
+            ),
+            ("project summary and email the schedule to the client", "not-supported", MSG_NOT_SUPPORTED),
+            ("add 2 DBs plus duplicate DB-01 over DB-02", "edit", MSG_EDIT),
+        ]
+        for sentence, exp_reason, exp_msg in cases:
+            with self.subTest(sentence=sentence):
+                res = guard(sentence)
+                self.assertEqual(
+                    res,
+                    {
+                        "v": 1,
+                        "type": "refused",
+                        "reason": exp_reason,
+                        "message": exp_msg,
+                    },
+                )
+
+
+ROUND5_UNCHANGED_CASES = [
+    # 1-8: Valid renames (incl. loose verbs rname/renme/ren, valid symbols, 40-char boundary, number/byLevel)
+    (
+        "rname DB-03 to DB-LIFT-01",
+        {"v": 1, "type": "setup", "command": {"kind": "rename", "mode": "one", "from": "DB-03", "to": "DB-LIFT-01"}},
+    ),
+    (
+        "renme SMDB-02 as SMDB_EAST.02",
+        {"v": 1, "type": "setup", "command": {"kind": "rename", "mode": "one", "from": "SMDB-02", "to": "SMDB_EAST.02"}},
+    ),
+    (
+        "ren EDB-01 to EDB STAIR 2",
+        {"v": 1, "type": "setup", "command": {"kind": "rename", "mode": "one", "from": "EDB-01", "to": "EDB STAIR 2"}},
+    ),
+    (
+        f"rname DB-09 to {'B' * 40}",
+        {"v": 1, "type": "setup", "command": {"kind": "rename", "mode": "one", "from": "DB-09", "to": "B" * 40}},
+    ),
+    (
+        "renumber DBs starting from 60",
+        {"v": 1, "type": "setup", "command": {"kind": "rename", "mode": "number", "type": "DB", "start": 60}},
+    ),
+    (
+        "renumber EDBs starting at 100",
+        {"v": 1, "type": "setup", "command": {"kind": "rename", "mode": "number", "type": "EDB", "start": 100}},
+    ),
+    (
+        "number all MCCs from 1",
+        {"v": 1, "type": "setup", "command": {"kind": "rename", "mode": "number", "type": "MCC", "start": 1}},
+    ),
+    (
+        "rename emergency boards on 3F by level",
+        {"v": 1, "type": "setup", "command": {"kind": "rename", "mode": "byLevel", "types": ["EMDB", "ESMDB", "EDB", "EMCC"], "level": "3F"}},
+    ),
+    # 9-18: Legitimate look-alikes (loading, current, voltage drop, fault, cable results, demand)
+    (
+        "show cable results",
+        {"v": 1, "type": "goto", "words": ["cable", "results"]},
+    ),
+    (
+        "show me cable results for DB-03",
+        {"v": 1, "type": "goto", "words": ["cable", "results"], "panel": "DB-03"},
+    ),
+    (
+        "show circuits with current over 63A",
+        {"v": 1, "type": "question", "question": {"tool": "circuit_results", "filter": {"field": "currentA", "op": ">", "value": 63}}},
+    ),
+    (
+        "which feeders have current below 32 amps in DB-04?",
+        {"v": 1, "type": "question", "question": {"tool": "circuit_results", "panel": "DB-04", "filter": {"field": "currentA", "op": "<", "value": 32}}},
+    ),
+    (
+        "list cables with voltage drop above 2.5% in SMDB-01",
+        {"v": 1, "type": "question", "question": {"tool": "circuit_results", "panel": "SMDB-01", "filter": {"field": "vdPct", "op": ">", "value": 2.5}}},
+    ),
+    (
+        "circuits with loading > 80% in MDB-01",
+        {"v": 1, "type": "question", "question": {"tool": "circuit_results", "panel": "MDB-01", "filter": {"field": "loadingPct", "op": ">", "value": 80}}},
+    ),
+    (
+        "which cables exceed the voltage drop limit?",
+        {"v": 1, "type": "question", "question": {"tool": "circuit_results", "filter": {"field": "vdPct", "op": ">", "overLimit": True}}},
+    ),
+    (
+        "show circuits with fault level over 20 kA",
+        {"v": 1, "type": "question", "question": {"tool": "circuit_results", "filter": {"field": "faultKa", "op": ">", "value": 20}}},
+    ),
+    (
+        "what is the maximum demand?",
+        {"v": 1, "type": "question", "question": {"tool": "project_summary"}},
+    ),
+    (
+        "show total connected load for the project",
+        {"v": 1, "type": "question", "question": {"tool": "project_summary"}},
+    ),
+    # 19-26: Varied board setups (<=50 boards, word counts, under, per floor, each, multi-group)
+    (
+        "add fifty DBs",
+        {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "DB", "count": 50, "basis": "total"}]}},
+    ),
+    (
+        "add twenty SMDBs and thirty DBs",
+        {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "SMDB", "count": 20, "basis": "total"}, {"type": "DB", "count": 30, "basis": "total"}]}},
+    ),
+    (
+        "create twelve DBs under SMDB-02",
+        {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "DB", "count": 12, "basis": "total", "under": "SMDB-02"}]}},
+    ),
+    (
+        "add 3 DBs per floor from 1F to 6F",
+        {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "DB", "count": 3, "basis": "floor", "floors": {"from": "1F", "to": "6F"}}]}},
+    ),
+    (
+        "each ESMDB feeds 2 EDBs",
+        {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "EDB", "count": 2, "basis": "parent", "under": "ESMDB"}]}},
+    ),
+    (
+        "1 MDB feeding 2 SMDBs, each feeding 4 DBs",
+        {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "MDB", "count": 1, "basis": "total"}, {"type": "SMDB", "count": 2, "basis": "total", "under": "MDB"}, {"type": "DB", "count": 4, "basis": "parent", "under": "SMDB"}]}},
+    ),
+    (
+        "2 DBs under SMDB-01 and 2 EDBs under ESMDB-01",
+        {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "DB", "count": 2, "basis": "total", "under": "SMDB-01"}, {"type": "EDB", "count": 2, "basis": "total", "under": "ESMDB-01"}]}},
+    ),
+    (
+        "add 1 EMCC under EMDB-01",
+        {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "EMCC", "count": 1, "basis": "total", "under": "EMDB-01"}]}},
+    ),
+    # 27-32: goto (show me / open / go to / jump to) vs get_panel (tell me about / details / info)
+    (
+        "show me DB-03",
+        {"v": 1, "type": "goto", "words": [], "panel": "DB-03"},
+    ),
+    (
+        "show me the SLD",
+        {"v": 1, "type": "goto", "words": [], "view": "sld"},
+    ),
+    (
+        "jump to SMDB-02 schedule",
+        {"v": 1, "type": "goto", "words": [], "panel": "SMDB-02", "view": "schedule"},
+    ),
+    (
+        "tell me about DB-03",
+        {"v": 1, "type": "question", "question": {"tool": "get_panel", "panel": "DB-03"}},
+    ),
+    (
+        "info about MCC-01",
+        {"v": 1, "type": "question", "question": {"tool": "get_panel", "panel": "MCC-01"}},
+    ),
+    (
+        "describe EDB-04",
+        {"v": 1, "type": "question", "question": {"tool": "get_panel", "panel": "EDB-04"}},
+    ),
+    # 33-36: Buildings with varied level spellings and ranges
+    (
+        "add Tower Cedar with B3, B2, B1, LG, GF, M, 1F, 2F, RF, URF",
+        {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Tower Cedar", "levels": ["B3", "B2", "B1", "LG", "GF", "M", "1F", "2F", "RF", "URF"]}},
+    ),
+    (
+        "create Block Ridge with ground, first to fourth floor, roof",
+        {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Block Ridge", "levels": ["GF", "1F", "2F", "3F", "4F", "RF"]}},
+    ),
+    (
+        "Wing Amber: B1, GF, FF, SF, TF, RF",
+        {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Wing Amber", "levels": ["B1", "GF", "1F", "2F", "3F", "RF"]}},
+    ),
+    (
+        "Building Kestrel with floors 1 to 3 and upper roof",
+        {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Building Kestrel", "levels": ["1F", "2F", "3F", "URF"]}},
+    ),
+    # 37-42: Weak spots (run_checks, list_changes, list_panels, jobFolder, projectDetails)
+    (
+        "run compliance checks",
+        {"v": 1, "type": "question", "question": {"tool": "run_checks"}},
+    ),
+    (
+        "what's failing?",
+        {"v": 1, "type": "question", "question": {"tool": "run_checks", "failing": True}},
+    ),
+    (
+        "any warnings?",
+        {"v": 1, "type": "question", "question": {"tool": "run_checks", "failing": False}},
+    ),
+    (
+        "list changes since yesterday",
+        {"v": 1, "type": "question", "question": {"tool": "list_changes", "since": "yesterday"}},
+    ),
+    (
+        "show recent changes this week",
+        {"v": 1, "type": "question", "question": {"tool": "list_changes", "since": "week"}},
+    ),
+    (
+        "which DBs are on 2F?",
+        {"v": 1, "type": "question", "question": {"tool": "list_panels", "boardType": "DB", "level": "2F"}},
+    ),
+]
+
+
 class TestTidyUnchanged(unittest.TestCase):
     def test_at_least_40_valid_readings_are_unchanged(self) -> None:
         self.assertGreaterEqual(len(UNCHANGED_CASES), 40)
@@ -717,6 +995,306 @@ class TestTidyUnchanged(unittest.TestCase):
                 out = tidy(reading, sentence)
                 self.assertEqual(reading, snapshot, "tidy() must not mutate input")
                 self.assertEqual(out, reading, f"Unexpected change for: {sentence!r}")
+
+    def test_round5_at_least_40_valid_readings_unchanged_and_unguarded(self) -> None:
+        self.assertGreaterEqual(len(ROUND5_UNCHANGED_CASES), 40)
+        for sentence, reading in ROUND5_UNCHANGED_CASES:
+            with self.subTest(sentence=sentence):
+                self.assertIsNone(guard(sentence), f"False refusal on: {sentence!r}")
+                snapshot = copy.deepcopy(reading)
+                out = tidy(reading, sentence)
+                self.assertEqual(reading, snapshot, "tidy() must not mutate input")
+                self.assertEqual(out, reading, f"Unexpected change for: {sentence!r}")
+
+
+class TestRound6BuildingFillerStrip(unittest.TestCase):
+    def test_strips_trailing_fillers_from_building_name_without_sentence(self) -> None:
+        cases = [
+            ("Building A w/", "Building A"),
+            ("Tower North with", "Tower North"),
+            ("Block C having", "Block C"),
+            ("Villa 2 has", "Villa 2"),
+            ("Wing East have", "Wing East"),
+            ("Podium South levels", "Podium South"),
+            ("Building 2A floors", "Building 2A"),
+            ("Tower Beta lvls:", "Tower Beta"),
+            ("Block Ridge flrs", "Block Ridge"),
+            ("bldg West w/ levels", "Building West"),
+            ("twr 3 with floors:", "Tower 3"),
+            ("blk 4 having lvls", "Block 4"),
+            ("Villa Majlis w/", "Villa Majlis"),
+            ("Building Island from", "Building Island"),
+        ]
+        for raw_name, expected_name in cases:
+            with self.subTest(raw_name=raw_name):
+                reading = {
+                    "v": 1,
+                    "type": "setup",
+                    "command": {"kind": "building", "name": raw_name, "levels": ["GF", "1F", "RF"]},
+                }
+                out = tidy(reading)
+                self.assertEqual(out["command"]["name"], expected_name)
+                self.assertEqual(out["command"]["levels"], ["GF", "1F", "RF"])
+
+    def test_extracts_clean_building_name_with_w_slash_and_abbreviated_verbs(self) -> None:
+        cases = [
+            (
+                "ad Building North w/ rf, gf, b1, 1f",
+                "Building North w/",
+                "Building North",
+                ["B1", "GF", "1F", "RF"],
+            ),
+            (
+                "mk Tower Cedar having 2F, GF, B1, RF",
+                "Tower Cedar having",
+                "Tower Cedar",
+                ["B1", "GF", "2F", "RF"],
+            ),
+            (
+                "crt bldg Substation w/GF, 1F, 2F, RF",
+                "bldg Substation w/",
+                "Building Substation",
+                ["GF", "1F", "2F", "RF"],
+            ),
+            (
+                "ad Villa Majlis w/ levels rf, 1f, gf",
+                "Villa Majlis w/ levels",
+                "Villa Majlis",
+                ["GF", "1F", "RF"],
+            ),
+            (
+                "mk Block Diesel with floors b2, gf, 1f to 3f, rf",
+                "Block Diesel with",
+                "Block Diesel",
+                ["B2", "GF", "1F", "2F", "3F", "RF"],
+            ),
+            (
+                "crt Wing Solar having levels gf, m, rf",
+                "Wing Solar having",
+                "Wing Solar",
+                ["GF", "M", "RF"],
+            ),
+            (
+                "GF, 1F, RF for bldg Annex",
+                "bldg Annex",
+                "Building Annex",
+                ["GF", "1F", "RF"],
+            ),
+        ]
+        for sentence, bad_name, expected_name, expected_levels in cases:
+            with self.subTest(sentence=sentence):
+                self.assertIsNone(guard(sentence))
+                reading = {
+                    "v": 1,
+                    "type": "setup",
+                    "command": {"kind": "building", "name": bad_name, "levels": ["GF"]},
+                }
+                out = tidy(reading, sentence)
+                self.assertEqual(out["command"]["name"], expected_name)
+                self.assertEqual(out["command"]["levels"], expected_levels)
+
+
+class TestBoardsUnderNesting(unittest.TestCase):
+    def test_rebuilds_under_for_feeding_and_similar_phrasings(self) -> None:
+        cases = [
+            (
+                "1 MDB feeding 4 SMDBs and 2 MCCs",
+                [
+                    {"type": "MDB", "count": 1, "basis": "total"},
+                    {"type": "SMDB", "count": 4, "basis": "total", "under": "MDB"},
+                    {"type": "MCC", "count": 2, "basis": "total", "under": "MDB"},
+                ],
+                [
+                    {"type": "MDB", "count": 1, "basis": "total"},
+                    {"type": "SMDB", "count": 4, "basis": "total", "under": "MDB"},
+                    {"type": "MCC", "count": 2, "basis": "total"},
+                ],
+            ),
+            (
+                "1 EMDB feeding 3 ESMDBs and 1 EMCC",
+                [
+                    {"type": "EMDB", "count": 1, "basis": "total"},
+                    {"type": "ESMDB", "count": 3, "basis": "total"},
+                    {"type": "EMCC", "count": 1, "basis": "total", "under": "EMDB"},
+                ],
+                [
+                    {"type": "EMDB", "count": 1, "basis": "total"},
+                    {"type": "ESMDB", "count": 3, "basis": "total", "under": "EMDB"},
+                    {"type": "EMCC", "count": 1, "basis": "total"},
+                ],
+            ),
+            (
+                "1 emdb fedng 2 esmdbs + 3 emccs",
+                [
+                    {"type": "EMDB", "count": 1, "basis": "total"},
+                    {"type": "ESMDB", "count": 2, "basis": "total"},
+                    {"type": "EMCC", "count": 3, "basis": "total", "under": "ESMDB"},
+                ],
+                [
+                    {"type": "EMDB", "count": 1, "basis": "total"},
+                    {"type": "ESMDB", "count": 2, "basis": "total", "under": "EMDB"},
+                    {"type": "EMCC", "count": 3, "basis": "total"},
+                ],
+            ),
+            (
+                "1 mdb -> 3 smdbs and 2 dbs under SMDB-03",
+                [
+                    {"type": "MDB", "count": 1, "basis": "total"},
+                    {"type": "SMDB", "count": 3, "basis": "total"},
+                    {"type": "DB", "count": 2, "basis": "total", "under": "MDB"},
+                ],
+                [
+                    {"type": "MDB", "count": 1, "basis": "total"},
+                    {"type": "SMDB", "count": 3, "basis": "total", "under": "MDB"},
+                    {"type": "DB", "count": 2, "basis": "total", "under": "SMDB-03"},
+                ],
+            ),
+            (
+                "1 main board feed 2 sub-main boards each with 3 final boards",
+                [
+                    {"type": "MDB", "count": 1, "basis": "total"},
+                    {"type": "SMDB", "count": 2, "basis": "total"},
+                    {"type": "DB", "count": 3, "basis": "parent"},
+                ],
+                [
+                    {"type": "MDB", "count": 1, "basis": "total"},
+                    {"type": "SMDB", "count": 2, "basis": "total", "under": "MDB"},
+                    {"type": "DB", "count": 3, "basis": "parent", "under": "SMDB"},
+                ],
+            ),
+            (
+                "2 SMDBs each feeding 4 DBs",
+                [
+                    {"type": "SMDB", "count": 2, "basis": "total"},
+                    {"type": "DB", "count": 4, "basis": "parent"},
+                ],
+                [
+                    {"type": "SMDB", "count": 2, "basis": "total"},
+                    {"type": "DB", "count": 4, "basis": "parent", "under": "SMDB"},
+                ],
+            ),
+            (
+                "1 MDB feeding 2 SMDBs and 1 ESMDB",
+                [
+                    {"type": "MDB", "count": 1, "basis": "total"},
+                    {"type": "SMDB", "count": 2, "basis": "total"},
+                    {"type": "ESMDB", "count": 1, "basis": "total"},
+                ],
+                [
+                    {"type": "MDB", "count": 1, "basis": "total"},
+                    {"type": "SMDB", "count": 2, "basis": "total", "under": "MDB"},
+                    {"type": "ESMDB", "count": 1, "basis": "total", "under": "MDB"},
+                ],
+            ),
+        ]
+        for sentence, raw_groups, expected_groups in cases:
+            with self.subTest(sentence=sentence):
+                reading = {
+                    "v": 1,
+                    "type": "setup",
+                    "command": {"kind": "boards", "groups": raw_groups},
+                }
+                out = tidy(reading, sentence)
+                self.assertEqual(out["command"]["groups"], expected_groups)
+
+    def test_leaves_groups_alone_without_nesting_wording(self) -> None:
+        cases = [
+            (
+                "add 3 SMDBs and 6 DBs",
+                [
+                    {"type": "SMDB", "count": 3, "basis": "total"},
+                    {"type": "DB", "count": 6, "basis": "total"},
+                ],
+            ),
+            (
+                "4 SMDBs, 8 DBs",
+                [
+                    {"type": "SMDB", "count": 4, "basis": "total"},
+                    {"type": "DB", "count": 8, "basis": "total", "under": "SMDB-01"},
+                ],
+            ),
+        ]
+        for sentence, groups in cases:
+            with self.subTest(sentence=sentence):
+                reading = {
+                    "v": 1,
+                    "type": "setup",
+                    "command": {"kind": "boards", "groups": copy.deepcopy(groups)},
+                }
+                out = tidy(reading, sentence)
+                self.assertEqual(out["command"]["groups"], groups)
+
+
+class TestGotoPanelVsWords(unittest.TestCase):
+    def test_keeps_or_sets_panel_for_valid_board_names(self) -> None:
+        cases = [
+            (
+                "open MDB-04 load schedule",
+                {"v": 1, "type": "goto", "words": ["mdb-04"], "view": "schedule"},
+                {"v": 1, "type": "goto", "words": [], "panel": "MDB-04", "view": "schedule"},
+            ),
+            (
+                "go to smdb 8 sld",
+                {"v": 1, "type": "goto", "words": ["smdb", "8"], "panel": "smdb 8", "view": "sld"},
+                {"v": 1, "type": "goto", "words": [], "panel": "SMDB-08", "view": "sld"},
+            ),
+            (
+                "jump 2 DB-GF-09 floor plan",
+                {"v": 1, "type": "goto", "words": ["db-gf-09"], "view": "cad"},
+                {"v": 1, "type": "goto", "words": [], "panel": "DB-GF-09", "view": "cad"},
+            ),
+            (
+                "show me feeder table for EDB-07",
+                {"v": 1, "type": "goto", "words": ["feeder", "table"], "panel": "edb 7"},
+                {"v": 1, "type": "goto", "words": ["feeder", "table"], "panel": "EDB-07"},
+            ),
+        ]
+        for sentence, reading, expected in cases:
+            with self.subTest(sentence=sentence):
+                out = tidy(reading, sentence)
+                self.assertEqual(out, expected)
+
+    def test_moves_non_board_place_to_lowercase_words_and_preserves_view(self) -> None:
+        cases = [
+            (
+                "open floor plan for Wing Quartz",
+                {"v": 1, "type": "goto", "words": [], "panel": "WING-QUARTZ", "view": "cad"},
+                {"v": 1, "type": "goto", "words": ["wing", "quartz"], "view": "cad"},
+            ),
+            (
+                "show SLD for Pump House",
+                {"v": 1, "type": "goto", "words": [], "panel": "Pump House", "view": "sld"},
+                {"v": 1, "type": "goto", "words": ["pump", "house"], "view": "sld"},
+            ),
+            (
+                "jump to Generator Room schedule",
+                {"v": 1, "type": "goto", "words": ["Generator", "Room"], "view": "schedule"},
+                {"v": 1, "type": "goto", "words": ["generator", "room"], "view": "schedule"},
+            ),
+            (
+                "go to documents for Tower Quartz",
+                {"v": 1, "type": "goto", "words": [], "panel": "TOWER-QUARTZ", "view": "documents"},
+                {"v": 1, "type": "goto", "words": ["tower", "quartz"], "view": "documents"},
+            ),
+            (
+                "open floor plan for Block 4",
+                {"v": 1, "type": "goto", "words": [], "panel": "BLOCK-04", "view": "cad"},
+                {"v": 1, "type": "goto", "words": ["block", "4"], "view": "cad"},
+            ),
+            (
+                "open BOQ for annex building",
+                {"v": 1, "type": "goto", "words": [], "panel": "ANNEX", "view": "documents"},
+                {"v": 1, "type": "goto", "words": ["annex", "building"], "view": "documents"},
+            ),
+        ]
+        for sentence, reading, expected in cases:
+            with self.subTest(sentence=sentence):
+                out = tidy(reading, sentence)
+                self.assertEqual(out, expected)
+
+    def test_removes_invalid_panel_without_sentence(self) -> None:
+        out = tidy({"v": 1, "type": "goto", "words": [], "panel": "Pump Room", "view": "cad"})
+        self.assertEqual(out, {"v": 1, "type": "goto", "words": ["pump", "room"], "view": "cad"})
 
 
 if __name__ == "__main__":

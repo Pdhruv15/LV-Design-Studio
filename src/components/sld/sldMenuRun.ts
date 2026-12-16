@@ -9,6 +9,8 @@ import { addFaultPoint, faultPointResult, removeFaultPoint, updateFaultPoint } f
 import type { SldTarget } from '../../model/sldMenu';
 import { changeFeeder, changeFeeders, duplicateBoard, duplicateFeeder, duplicateMany, moveMany, orderTarget, pasteFeeders, type PickItem } from '../../model/sldMenuEdit';
 import { addRmu, removeRmu } from '../../model/mvGrow';
+import { assignRmuLoop, setLoopNormallyOpen } from '../../model/mvLoops';
+import { rmuRecord } from '../../calc/hvSupply';
 import { removeInlineTx } from '../../calc/scFromSld';
 import { newSubstationName, rmuConfig, rmuNormallyOpen, txRmu, txSubstation } from '../../model/substations';
 import type { Feeder, Project } from '../../types';
@@ -28,6 +30,7 @@ export interface SldMenuCtx {
   selectFeeder: (id: string) => void;
   editBoard: (id: string) => void;
   editFeeder: (id: string) => void;
+  editRmu: (name: string) => void;
   openSchedule: (boardId: string) => void;
   openBoardDiagram: (boardId: string) => void;
   addLoad: (boardId: string, preset: Partial<Feeder>) => void;
@@ -128,7 +131,9 @@ export function runSldMenu(ctx: SldMenuCtx, t: SldTarget, action: string, value?
   const item: MoveItem | undefined = picked;
   switch (action) {
     case 'edit':
-      if (boardId) { ctx.selectBoard(boardId); ctx.editBoard(boardId); } else if (feederId) ctx.editFeeder(feederId);
+      if (t.kind === 'rmu') ctx.editRmu(t.name);
+      else if (boardId) { ctx.selectBoard(boardId); ctx.editBoard(boardId); }
+      else if (feederId) ctx.editFeeder(feederId);
       return;
     case 'schedule': if (boardId) ctx.openSchedule(boardId); return;
     case 'diagram': if (boardId) { ctx.selectBoard(boardId); ctx.openBoardDiagram(boardId); } return;
@@ -230,6 +235,25 @@ export function runSldMenu(ctx: SldMenuCtx, t: SldTarget, action: string, value?
     case 'addtx': if (t.kind === 'rmu') ctx.addTxOnRmu(t.name); return;
     case 'rmuconfig': if (t.kind === 'rmu' && value) applyEdit(ctx, rmuConfig(project, t.name, value)); return;
     case 'rmuremove': if (t.kind === 'rmu') applyEdit(ctx, removeRmu(project, t.name)); return;
-    case 'rmunop': if (t.kind === 'rmu') applyEdit(ctx, rmuNormallyOpen(project, t.name, value === 'R1' || value === 'R2' ? value : undefined)); return;
+    case 'rmunop': {
+      if (t.kind !== 'rmu') return;
+      const way = value === 'R1' || value === 'R2' ? value : undefined;
+      const loopId = rmuRecord(project, t.name)?.loopId;
+      if (loopId) {
+        const next = setLoopNormallyOpen(project, loopId, t.name, way);
+        applyEdit(ctx, { project: next, message: way ? `${t.name}: ${way} normally open` : `${t.name}: no normally open switch` });
+      } else {
+        applyEdit(ctx, rmuNormallyOpen(project, t.name, way));
+      }
+      return;
+    }
+    case 'rmuloop': {
+      if (t.kind !== 'rmu') return;
+      const lid = value?.trim() || undefined;
+      const next = assignRmuLoop(project, t.name, lid);
+      const lp = lid ? project.mvLoops?.find((l) => l.id === lid) : undefined;
+      applyEdit(ctx, { project: next, message: lp ? `${t.name} is now on ${lp.name}` : `${t.name} removed from loop` });
+      return;
+    }
   }
 }

@@ -67,7 +67,7 @@ export interface SldMenuState {
 export const SLD_MENU_ACTIONS: readonly string[] = [
   'edit', 'schedule', 'diagram', 'add', 'copy', 'paste', 'duplicate', 'repeat', 'move', 'supplyfrom', 'addupstream', 'connectto', 'moveto', 'order', 'rename', 'cabletype', 'lengthchecked', 'delete', 'plan', 'zoom', 'properties',
   'quickfix', 'editcable', 'change', 'together', 'similar', 'below', 'select', 'deselect', 'txsizing', 'hv', 'addsupply', 'scenario', 'tieop', 'tierating', 'tieremove',
-  'undo', 'redo', 'branch', 'showall', 'fit', 'grid', 'text', 'values', 'colour', 'export', 'part', 'txsubstation', 'txrmu', 'rmuconfig', 'rmunop', 'addtx', 'rmuremove', 'faultadd', 'faultmv', 'faultat', 'faultremove', 'inltxremove'
+  'undo', 'redo', 'branch', 'showall', 'fit', 'grid', 'text', 'values', 'colour', 'export', 'part', 'txsubstation', 'txrmu', 'rmuconfig', 'rmunop', 'rmuloop', 'addtx', 'rmuremove', 'faultadd', 'faultmv', 'faultat', 'faultremove', 'inltxremove'
 ];
 
 /** Actions the drawing does itself (its view, its cable editor); the page is not told of them. */
@@ -315,8 +315,18 @@ function rmuRows(project: Project, name: string): CtxItem[] {
   const config = rec?.config?.trim().toUpperCase() || undefined;
   const used = rmuUsed(project, name);
   const nop = rec?.normallyOpen;
+  const loops = project.mvLoops ?? [];
+  const loopId = rec?.loopId;
+  const loopName = loopId ? loops.find((l) => l.id === loopId)?.name ?? loopId : undefined;
   const ways: [string, 'R1' | 'R2' | ''][] = [['None', ''], ['R1 (ring in)', 'R1'], ['R2 (ring out)', 'R2']];
   return [
+    ...(loops.length ? [{
+      label: 'Loop', icon: 'hv' as const, key: loopName ?? 'none',
+      sub: [
+        row('None', 'rmuloop|', { now: !loopId, off: !loopId }),
+        ...loops.map((l) => row(l.name, `rmuloop|${l.id}`, { now: loopId === l.id, off: loopId === l.id }))
+      ]
+    }] : []),
     {
       label: 'Configuration', icon: 'sliders', key: config ?? '—',
       sub: [...new Set([...RMU_CONFIGS, ...(config ? [config] : [])])].map((c) => {
@@ -387,15 +397,18 @@ function tieMenu(s: SldMenuState, id: string) {
 }
 
 /** An RMU on the ring, or a substation frame (Show, proposal 2026-11-18 part 2): show that part only; an RMU also has
- * Add transformer and main board (start at the 11 kV side), its Configuration and Normally open (part 4). An RMU that
- * feeds nothing yet has a menu too, without Show. Ratings are entered in Panels → Transformers (MV supply and RMUs…). */
+ * Edit RMU…, Add transformer and main board (start at the 11 kV side), its Configuration and Normally open (part 4).
+ * An RMU that feeds nothing yet has a menu too, without Show. */
 function mvMenu(s: SldMenuState, t: { kind: 'rmu' | 'substation'; name: string }) {
   const part: SldPart = t.kind === 'rmu' ? { kind: 'rmu', name: t.name } : { kind: 'substation', name: t.name };
   const feeds = partMains(s.project, part).length > 0;
   if (!feeds && !(t.kind === 'rmu' && rmuRecord(s.project, t.name))) return null;
   const info = partInfo(s.project, part), key = partKey(part);
   const items = groups(
-    feeds ? [row(`Show ${t.name} only`, `part|${key}`, { icon: 'isolate', now: s.part === key }), ...(s.part ? [row('Show all', 'part|all', { icon: 'isolate' })] : [])] : [],
+    [
+      ...(t.kind === 'rmu' ? [row('Edit RMU…', 'edit', { key: 'F2', icon: 'edtext' })] : []),
+      ...(feeds ? [row(`Show ${t.name} only`, `part|${key}`, { icon: 'isolate', now: s.part === key }), ...(s.part ? [row('Show all', 'part|all', { icon: 'isolate' })] : [])] : [])
+    ],
     t.kind === 'rmu' ? [addTxRow(s.project, t.name), mvFaultPointList(s.project, { rmuName: t.name }), ...rmuRows(s.project, t.name), ...(feeds ? [] : [row(`Remove ${t.name}`, 'rmuremove', { icon: 'delete', bad: true })])] : [],
     [row('MV supply and RMUs…', 'hv', { icon: 'hv' })]
   );

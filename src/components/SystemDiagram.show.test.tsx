@@ -160,7 +160,7 @@ describe('SLD Show: an RMU that feeds nothing yet', () => {
     act(() => { spare.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 100, clientY: 60 })); });
     expect(host.querySelector('.cad-menu-hd b')?.textContent).toBe('RMU-2');
     const labels = [...host.querySelectorAll<HTMLButtonElement>('.cad-menu button')].map((b) => b.querySelector('.lb')?.textContent);
-    expect(labels.slice(0, 3)).toEqual(['Add transformer and main board', 'Fault point', 'Configuration']);
+    expect(labels.slice(0, 4)).toEqual(['Edit RMU…', 'Add transformer and main board', 'Fault point', 'Configuration']);
     act(() => [...host.querySelectorAll<HTMLButtonElement>('.cad-menu button')].find((b) => b.querySelector('.lb')?.textContent === 'Add transformer and main board')!.click());
     expect(menus).toEqual([[{ kind: 'rmu', name: 'RMU-2' }, 'addtx', undefined]]);
   });
