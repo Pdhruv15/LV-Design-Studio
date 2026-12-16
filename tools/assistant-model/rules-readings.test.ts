@@ -28,10 +28,12 @@ function buildRulesLines(texts: string[]): string[] {
 }
 
 describe('rules-first cached readings', () => {
-  it('computes readCommand outputs for testset and fresh (writes .venv caches when WRITE=1)', () => {
+  it('computes readCommand outputs for testset and fresh sets (writes .venv caches when WRITE=1)', () => {
     const pairs: Array<[string, string]> = [
       ['testset.jsonl', 'rules-testset.jsonl'],
       ['fresh.jsonl', 'rules-fresh.jsonl'],
+      ['fresh2.jsonl', 'rules-fresh2.jsonl'],
+      ['fresh3.jsonl', 'rules-fresh3.jsonl'],
     ];
 
     const shouldWrite = process.env.WRITE === '1';
