@@ -14,6 +14,13 @@
       "scope": "prod",
       "reason": "Two copies are present. electron-builder's app-builder-lib uses unzipper 0.12.5, which is fixed (patched in 0.12.4), at build time only. exceljs 4.4.0 pins unzipper ^0.10.11 (0.10.14 installed) and loads it only in its streaming WorkbookReader (lib/stream/xlsx/workbook-reader.js), which parses entries in memory and never writes files to disk; the flaw is in path validation when extracting entries to disk (Extract). The app does not use the streaming reader or require unzipper anywhere in src, electron or scripts; Excel import goes through exceljs's in-memory workbook load. No compatible exceljs release uses unzipper 0.12.x.",
       "expires": "2027-01-17"
+    },
+    {
+      "id": "GHSA-rfgr-cjwv-66j6",
+      "package": "semver",
+      "scope": "dev",
+      "reason": "Only semver 7.7.4 under electron-builder's app-builder-lib is affected, at build time only; every other copy is 7.8.6 (fixed). The flaw is a ReDoS when parsing a crafted version range; app-builder-lib parses only ranges from this repo's own package.json and lockfile, never user input. app-builder-lib 26.18.0 (latest) pins semver ~7.7.3, so no fix exists in range. Remove this entry once app-builder-lib ships with semver 7.8.6 or later.",
+      "expires": "2027-01-17"
     }
   ]
 }
