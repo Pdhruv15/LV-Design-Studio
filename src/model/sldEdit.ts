@@ -1,10 +1,11 @@
 import { selectCable } from '../calc/electrical';
 import { applyRecommendation, generatorForBoard, generatorChoiceForBoard, recommend, sizePfc, STANDARD_BREAKER_A } from '../calc/sizing';
 import type { LibraryLoad } from '../database/database';
-import { BOARD_KINDS, settingsOf, type Board, type BoardKind, type Feeder, type LoadType, type Project, type StarterType } from '../types';
+import { BOARD_KINDS, settingsOf, type Board, type BoardKind, type Feeder, type LoadType, type MvSource, type MvSourceKind, type Project, type StarterType } from '../types';
 import { isMotor, STARTERS } from '../calc/motor';
 import { applyPreset, canDropPreset, type FeederPreset } from './presets';
 import { fedFromOf } from './designReference';
+import { addMvSource, updateMvSource } from './hvSupply';
 import { addFaultPoint, faultPointResult } from '../calc/faultPoints';
 import { addInlineTx } from '../calc/scFromSld';
 
@@ -50,6 +51,7 @@ export type PaletteItem =
   /** Short circuit study: a transformer on the cable between two boards; the board below takes its secondary voltage. */
   | { kind: 'inlineTx' }
   | { kind: 'generator'; changeover?: 'ACB' }
+  | { kind: 'mvsource'; source: MvSourceKind }
   | { kind: 'capacitor' }
   | { kind: 'library'; name: string }
   | { kind: 'starter'; starter: StarterType }
@@ -71,7 +73,9 @@ const BUS_ACCESSORIES: Accessory[] = ['spd', 'pmu'];
  * way goes in front of (from where it was dropped); none = at the end. */
 export type DropTarget = { type: 'bus'; boardId: string; before?: string } | { type: 'feeder'; feederId: string } | { type: 'canvas' }
   /** An RMU, or a transformer (its primary, MV side): only a fault point goes on these. */
-  | { type: 'rmu'; name: string } | { type: 'tx'; boardId: string };
+  | { type: 'rmu'; name: string } | { type: 'tx'; boardId: string }
+  /** An MV switchboard: MV generation and storage sources drop here. */
+  | { type: 'mvswb'; gridId: string };
 
 /** Items that add a way on a busbar, so where they're dropped along it matters. */
 export const addsWay = (i: PaletteItem) => ['load', 'library', 'capacitor', 'preset', 'board'].includes(i.kind);
@@ -90,7 +94,11 @@ export const PALETTE: { group: string; entries: PaletteEntry[] }[] = [
       { item: { kind: 'board', board: 'MC' }, label: 'Meter cabinet', title: 'Authority supply (e.g. utility meter cabinet) — drop on the empty canvas' },
       { item: { kind: 'tie' }, label: 'Bus coupler / tie', title: 'Drop on a main board: a normally-open tie to the other transformer-fed main board, for the “transformer failed” scenario' },
       { item: { kind: 'generator' }, label: 'Generator + ATS', title: 'Drop on a board (e.g. an EMDB): a standby generator through an ATS (4P, switched neutral), sized for that board; everything below it becomes essential load' },
-      { item: { kind: 'generator', changeover: 'ACB' }, label: 'Generator + interlocked ACBs', title: 'Drop on a board (e.g. an EMDB): mains and generator incomers, each with its own breaker, ammeters, R-Y-B lamps, PMU to BMS and voltmeter, electro-mechanically interlocked; the generator is sized for that board' }
+      { item: { kind: 'generator', changeover: 'ACB' }, label: 'Generator + interlocked ACBs', title: 'Drop on a board (e.g. an EMDB): mains and generator incomers, each with its own breaker, ammeters, R-Y-B lamps, PMU to BMS and voltmeter, electro-mechanically interlocked; the generator is sized for that board' },
+      { item: { kind: 'mvsource', source: 'generator' }, label: 'MV generator sets', title: 'Drop on the MV switchboard: generator sets in parallel on a synchronising panel' },
+      { item: { kind: 'mvsource', source: 'pv' }, label: 'MV solar PV', title: 'Drop on the MV switchboard: solar PV plant' },
+      { item: { kind: 'mvsource', source: 'battery' }, label: 'MV battery', title: 'Drop on the MV switchboard: battery energy storage (BESS)' },
+      { item: { kind: 'mvsource', source: 'wind' }, label: 'MV wind', title: 'Drop on the MV switchboard: wind turbine plant' }
     ]
   },
   {
@@ -183,7 +191,7 @@ export function libraryLoadType(l: LibraryLoad): LoadType {
 }
 
 export const itemKey = (i: PaletteItem) =>
-  i.kind === 'board' ? `board:${i.board}` : i.kind === 'load' ? `load:${i.preset}` : i.kind === 'device' ? `device:${i.device}` : i.kind === 'library' ? `library:${i.name}` : i.kind === 'starter' ? `starter:${i.starter}` : i.kind === 'accessory' ? `acc:${i.accessory}` : i.kind === 'preset' ? `preset:${i.preset.id}` : i.kind === 'generator' && i.changeover ? `generator:${i.changeover}` : i.kind;
+  i.kind === 'board' ? `board:${i.board}` : i.kind === 'load' ? `load:${i.preset}` : i.kind === 'device' ? `device:${i.device}` : i.kind === 'library' ? `library:${i.name}` : i.kind === 'starter' ? `starter:${i.starter}` : i.kind === 'accessory' ? `acc:${i.accessory}` : i.kind === 'preset' ? `preset:${i.preset.id}` : i.kind === 'mvsource' ? `mvsource:${i.source}` : i.kind === 'generator' && i.changeover ? `generator:${i.changeover}` : i.kind;
 
 /** Typical rating (A) of a new board by type; its incomer breaker and cable
  * are sized for it until real loads are added. */
@@ -212,6 +220,8 @@ export function canDrop(project: Project, item: PaletteItem, target: DropTarget)
       const f = target.type === 'feeder' ? project.feeders.find((x) => x.id === target.feederId) : undefined;
       return !!f?.feedsBoardId && project.boards.some((b) => b.id === f.feedsBoardId);
     }
+    case 'mvsource':
+      return target.type === 'mvswb';
     case 'load':
     case 'library':
     case 'generator':
@@ -237,7 +247,7 @@ export function canDrop(project: Project, item: PaletteItem, target: DropTarget)
  * drop-target marks. canDrop still decides each actual target. */
 /** The hint while an item chosen from the library (or the SLD ribbon) waits for its click on the drawing. */
 export const armHint = (item: PaletteItem, label: string) =>
-  `${label}: click a ${dropsOn(item).map((t) => (t === 'bus' ? 'busbar' : t === 'rmu' ? 'RMU' : t === 'tx' ? 'transformer' : t)).join(' or ')} on the drawing to place it — Esc cancels`;
+  `${label}: click a ${dropsOn(item).map((t) => (t === 'bus' ? 'busbar' : t === 'rmu' ? 'RMU' : t === 'tx' ? 'transformer' : t === 'mvswb' ? 'MV switchboard' : t)).join(' or ')} on the drawing to place it — Esc cancels`;
 
 export function dropsOn(item: PaletteItem): DropTarget['type'][] {
   switch (item.kind) {
@@ -246,6 +256,8 @@ export function dropsOn(item: PaletteItem): DropTarget['type'][] {
       return ['bus', 'canvas'];
     case 'transformer':
       return ['bus', 'canvas'];
+    case 'mvsource':
+      return ['mvswb'];
     case 'device':
     case 'cable':
     case 'inlineTx':
@@ -370,6 +382,20 @@ export function applyDrop(project: Project, item: PaletteItem, target: DropTarge
     }
     const board = { ...newBoard(project, 'MDB'), sourceKva: 1000, sourceImpedancePct: 6 };
     return { project: { ...project, boards: [...project.boards, board] }, select: { type: 'board', id: board.id }, message: `Added a 1000 kVA transformer with ${board.id}` };
+  }
+
+  if (item.kind === 'mvsource' && target.type === 'mvswb') {
+    let next = addMvSource(project, item.source);
+    const added = next.mvSources![next.mvSources!.length - 1];
+    const patch: Partial<MvSource> = {};
+    if (item.source === 'generator') patch.units = 2;
+    if (target.gridId) patch.gridSourceId = target.gridId;
+    if (Object.keys(patch).length) next = updateMvSource(next, added.id, patch);
+    const made = next.mvSources!.find((s) => s.id === added.id)!;
+    return {
+      project: next,
+      message: `Added ${made.name} (${made.kind === 'generator' ? `${made.units} × ${made.kva} kVA` : `${made.kva} kVA`}) on the MV switchboard`
+    };
   }
 
   if (item.kind === 'generator' && target.type === 'bus') {
@@ -611,6 +637,8 @@ export function dropHint(item: PaletteItem): string {
     case 'load':
     case 'library':
       return 'Drop a load on a busbar';
+    case 'mvsource':
+      return 'Drop it on the MV switchboard';
     case 'generator':
       return 'Drop the generator on the board it backs up (e.g. an EMDB)';
     case 'capacitor':
@@ -653,7 +681,7 @@ function movingFeeder(project: Project, m: MoveItem): Feeder | undefined {
 
 export function canMove(project: Project, m: MoveItem, target: DropTarget): boolean {
   const f = movingFeeder(project, m);
-  if (!f || target.type === 'canvas' || target.type === 'rmu' || target.type === 'tx') return false;
+  if (!f || target.type === 'canvas' || target.type === 'rmu' || target.type === 'tx' || target.type === 'mvswb') return false;
   const toBoard = target.type === 'bus' ? target.boardId : project.feeders.find((x) => x.id === target.feederId)?.boardId;
   if (!toBoard) return false;
   if (target.type === 'feeder' && target.feederId === f.id) return false;

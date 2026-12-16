@@ -6,7 +6,7 @@ import { newProject, type Project } from '../types';
 import { BOARD_KINDS } from '../types';
 import { runCalculations } from '../calc/runs';
 import { supplyMode } from '../diagram/supplyPoint';
-import { applyDrop, applyMove, armHint, boardTakes, canDrop, canMove, dropHint, stayOnBoard, type PaletteItem } from './sldEdit';
+import { applyDrop, applyMove, armHint, boardTakes, canDrop, canMove, dropHint, stayOnBoard, type DropTarget, type PaletteItem } from './sldEdit';
 import { applyReference, BUILT_IN_REFERENCES } from './designReference';
 
 const bus = (boardId: string) => ({ type: 'bus' as const, boardId });
@@ -298,5 +298,31 @@ describe('the supply name of a dropped first board', () => {
     const withRef = applyReference(empty(), BUILT_IN_REFERENCES.find((r) => r.id === 'builtin-addc')!);
     expect(applyDrop(withRef, { kind: 'board', board: 'MDB' }, canvas).project.boards[0].supply).toEqual({ fedFrom: 'ADDC' });
     expect(applyDrop(withRef, { kind: 'board', board: 'MC' }, canvas).project.boards[0].supply?.fedFrom).toBe('ADDC');
+  });
+});
+
+describe('MV sources on the equipment strip', () => {
+  const swb: DropTarget = { type: 'mvswb', gridId: 'GRID-1' };
+  const gen: PaletteItem = { kind: 'mvsource', source: 'generator' };
+  const pv: PaletteItem = { kind: 'mvsource', source: 'pv' };
+  it('canDrop allows mvsource only on mvswb and refuses bus, feeder, canvas, rmu and tx', () => {
+    expect(canDrop(sampleProject, gen, swb)).toBe(true);
+    expect(canDrop(sampleProject, pv, swb)).toBe(true);
+    expect(canDrop(sampleProject, gen, bus('MDB-1'))).toBe(false);
+    expect(canDrop(sampleProject, gen, { type: 'feeder', feederId: 'FF-LAB' })).toBe(false);
+    expect(canDrop(sampleProject, gen, canvas)).toBe(false);
+    expect(canDrop(sampleProject, gen, { type: 'rmu', name: 'RMU-1' })).toBe(false);
+    expect(canDrop(sampleProject, gen, { type: 'tx', boardId: 'MDB-1' })).toBe(false);
+  });
+  it('applyDrop adds the MV source on mvswb and refuses a bus', () => {
+    const withGrid: Project = { ...sampleProject, gridSources: [{ id: 'GRID-1', name: 'GRID-1', kv: 11 }] };
+    const rg = applyDrop(withGrid, gen, swb);
+    expect(rg.project.mvSources).toHaveLength(1);
+    expect(rg.project.mvSources?.[0]).toMatchObject({ kind: 'generator', units: 2, gridSourceId: 'GRID-1' });
+    const rp = applyDrop(rg.project, pv, swb);
+    expect(rp.project.mvSources).toHaveLength(2);
+    expect(rp.project.mvSources?.[1]).toMatchObject({ kind: 'pv', gridSourceId: 'GRID-1' });
+    const refused = applyDrop(withGrid, gen, bus('MDB-1'));
+    expect(refused.project).toBe(withGrid);
   });
 });

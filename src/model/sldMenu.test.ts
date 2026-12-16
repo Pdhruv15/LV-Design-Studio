@@ -487,3 +487,59 @@ describe('Fault point ▸', () => {
     expect(args(list)[3]).toBe('faultat|F2:0.5');
   });
 });
+
+describe('MV switchboard and MV source menus', () => {
+  const mvProject: Project = {
+    ...project,
+    gridSources: [{ id: 'GRID-1', name: '11 kV Main Intake', kv: 11, couplerOpen: true, off: true }],
+    mvSources: [
+      { id: 'MVS-1', name: 'G1', kind: 'generator', gridSourceId: 'GRID-1', kva: 2000, units: 3, nPlusOne: true, xdPct: 15 },
+      { id: 'MVS-2', name: 'G2', kind: 'generator', gridSourceId: 'GRID-1', kva: 1500, units: 1, xdPct: 15 },
+      { id: 'MVS-3', name: 'PV 1', kind: 'pv', gridSourceId: 'GRID-1', kva: 1000, off: true }
+    ]
+  };
+  it('mvswb lists Add source, Coupler, Grid (with current ticked) and MV supply and RMUs…', () => {
+    const m = menu({ kind: 'mvswb', gridId: 'GRID-1' }, state(mvProject));
+    expect(m.head).toEqual({ icon: 'hv', title: '11 kV Main Intake', detail: '3 sources · 7500 kVA' });
+    expect(labels(m.items)).toEqual(['Add source', 'Coupler', 'Grid', '-', 'MV supply and RMUs…']);
+    expect(labels(sub(m.items, 'Add source'))).toEqual(['Generator sets', 'Solar PV', 'Battery', 'Wind', 'Other']);
+    expect((sub(m.items, 'Coupler') as CtxItem[]).filter((x) => x.now).map((x) => x.label)).toEqual(['Open']);
+    expect((sub(m.items, 'Grid') as CtxItem[]).filter((x) => x.now).map((x) => x.label)).toEqual(['Off']);
+    const normal: Project = { ...mvProject, gridSources: [{ id: 'GRID-1', name: '11 kV Main Intake', kv: 11 }] };
+    const mn = menu({ kind: 'mvswb', gridId: 'GRID-1' }, state(normal));
+    expect((sub(mn.items, 'Coupler') as CtxItem[]).filter((x) => x.now).map((x) => x.label)).toEqual(['Closed']);
+    expect((sub(mn.items, 'Grid') as CtxItem[]).filter((x) => x.now).map((x) => x.label)).toEqual(['In service']);
+    expect(sldMenu(state(mvProject), { kind: 'mvswb', gridId: 'GRID-NOPE' })).toBeNull();
+  });
+  it('mvsrc for a generator with 3 sets + N+1 reads "3 × 2000 kVA, N+1" and shows Sets + N+1 standby', () => {
+    const m = menu({ kind: 'mvsrc', id: 'MVS-1' }, state(mvProject));
+    expect(m.head).toEqual({ icon: 'hv', title: 'G1', detail: '3 × 2000 kVA, N+1' });
+    expect(labels(m.items)).toEqual(['Edit…', 'Sets', 'N+1 standby', 'Off', '-', 'Remove G1']);
+    const sets = sub(m.items, 'Sets') as CtxItem[];
+    expect(sets.map((x) => x.label)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8']);
+    expect(sets.filter((x) => x.now).map((x) => x.label)).toEqual(['3']);
+    expect(find(m.items, 'N+1 standby')).toMatchObject({ on: true, off: false, arg: 'mvnplus1' });
+    expect(find(m.items, 'Off')).toMatchObject({ on: false, arg: 'mvoff' });
+    expect(find(m.items, 'Remove G1')).toMatchObject({ bad: true, arg: 'mvremove' });
+    // Single-set generator greys out N+1 standby.
+    const m1 = menu({ kind: 'mvsrc', id: 'MVS-2' }, state(mvProject));
+    expect(m1.head.detail).toBe('1500 kVA');
+    expect(find(m1.items, 'N+1 standby')).toMatchObject({ on: false, off: true });
+  });
+  it('mvsrc for PV omits Sets and N+1 standby, shows "<kva> kVA" and ticks Off when off', () => {
+    const m = menu({ kind: 'mvsrc', id: 'MVS-3' }, state(mvProject));
+    expect(m.head).toEqual({ icon: 'hv', title: 'PV 1', detail: '1000 kVA' });
+    expect(labels(m.items)).toEqual(['Edit…', 'Off', '-', 'Remove PV 1']);
+    expect(find(m.items, 'Off')).toMatchObject({ on: true, arg: 'mvoff' });
+    expect(sldMenu(state(mvProject), { kind: 'mvsrc', id: 'MVS-NOPE' })).toBeNull();
+  });
+  it('every row of mvswb and mvsrc runs a declared SLD menu action', () => {
+    for (const m of [menu({ kind: 'mvswb', gridId: 'GRID-1' }, state(mvProject)), menu({ kind: 'mvsrc', id: 'MVS-1' }, state(mvProject))]) {
+      for (const x of allItems(m.items)) {
+        if (x.sub) continue;
+        expect(x.act, x.label).toBe('sld');
+        expect(SLD_MENU_ACTIONS, `${m.label}: ${x.label}`).toContain(sldAction(x)[0]);
+      }
+    }
+  });
+});
