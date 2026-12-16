@@ -1,0 +1,35 @@
+# MV side: editable tables (proposal, 2026-12-16)
+
+Mockup: `docs/mockups/mv-side-tables-mockup.html` (+ `.png`).
+
+## Why
+
+The MV side tab (v2.481) shows the substation schedule as a read-only table, with transformers and RMUs edited in separate cards further down and an RMU side panel. The user found this hard to edit and missed the right-click menus that the load schedule (Summary and SMDB) has.
+
+## Proposal
+
+The MV side page gets four sub-tabs, each one editable grid in the load schedule style:
+
+1. **Substations**: one row per substation (loop, RMU, transformers, installed / firm N−1 kVA, connected and demand kW, PF, demand kVA, loading, N−1 loading, MV current, status), a total row, and four summary cards (load, transformers, MV supply, standby) in place of the load schedule's total summary. A left tree (grid → loop → substation → RMU / transformers) with a right-click menu: rename, add transformer / RMU, move to loop, order in ring, size transformers, duplicate, show on SLD, delete.
+2. **Transformers**: one row per transformer, step-down (RMU) and step-up (generator / PV) alike: substation, RMU way, feeds, kVA from the market list (current size and the smallest size that passes N−1 are marked), ratio, direction, vector, Z %, type and cooling, tap, demand, loading, size needed. Right-click: use size needed, set kVA, same rating for substation, move, connect to RMU way, open the board's load schedule, details (F2).
+3. **RMUs**: one row per RMU: substation, loop, configuration, feeds, kV, busbar A, kA · s, insulation, owner, normally open point, tee-off device and fuse / relay, checks (fault kA, ring current with one leg out, status). Right-click and F2 open the existing Edit RMU window (PR 1012). The RMU side panel goes.
+4. **Grid & generators**: today's grid supply, loops, generators / sync panel and MV sources cards, unchanged.
+
+## Decisions (recommended in brackets)
+
+- D1 sub-tabs or one long page (sub-tabs)
+- D2 left tree with right-click (yes)
+- D3 step-up transformers listed on the Transformers tab (yes, also edited from their source)
+- D4 new transformer fields: ratio, vector, Z %, type, cooling, tap (add now, with the defaults the fault study already uses)
+- D5 RMU side panel (drop it; Edit RMU opens as a window)
+- D6 summary cards under the substation table (four cards)
+
+D3 and D4 overlap the transformer selection review running in another session; its answer may change the Transformers tab columns.
+
+## Build steps (after approval)
+
+1. Sub-tabs + Substations grid (editable name / loop) + summary cards.
+2. Left tree and right-click menus.
+3. Transformers grid with market kVA list; step-up rows.
+4. New transformer fields (data model, fault study, BOQ, export).
+5. RMUs grid; drop the side panel.
