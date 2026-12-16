@@ -8,12 +8,13 @@ import { applyDrop } from '../../model/sldEdit';
 import { addFaultPoint, faultPointResult, removeFaultPoint, updateFaultPoint } from '../../calc/faultPoints';
 import type { SldTarget } from '../../model/sldMenu';
 import { changeFeeder, changeFeeders, duplicateBoard, duplicateFeeder, duplicateMany, moveMany, orderTarget, pasteFeeders, type PickItem } from '../../model/sldMenuEdit';
+import { addGridSource, removeMvSource, updateGridSource, updateMvSource } from '../../model/hvSupply';
 import { addRmu, removeRmu } from '../../model/mvGrow';
 import { assignRmuLoop, setLoopNormallyOpen } from '../../model/mvLoops';
 import { rmuRecord } from '../../calc/hvSupply';
 import { removeInlineTx } from '../../calc/scFromSld';
 import { newSubstationName, rmuConfig, rmuNormallyOpen, txRmu, txSubstation } from '../../model/substations';
-import type { Feeder, Project } from '../../types';
+import type { Feeder, MvSource, MvSourceKind, Project } from '../../types';
 
 /** What the SLD menus' rows do (sldMenu.ts lists them): each action calls the page through this interface, so the page
  * keeps its one way of doing each thing (the Panels tree, the ribbon and the hover card use the same functions). The
@@ -76,6 +77,17 @@ export interface SldMenuCtx {
   askName?: (title: string, initial: string) => Promise<string | null>;
   /** Add transformer and main board on an RMU: asks first when the RMU would grow, then one undo step. */
   addTxOnRmu: (name: string) => void;
+}
+
+const MV_SOURCE_KINDS: readonly MvSourceKind[] = ['generator', 'pv', 'wind', 'battery', 'other'];
+
+/** Resolve the target grid source id; creates a grid source record when an implicit MV switchboard has none yet. */
+function ensureGrid(project: Project, gridId: string): { project: Project; id: string } {
+  const existing = (project.gridSources ?? []).find((g) => g.id === gridId) ?? (!gridId ? project.gridSources?.[0] : undefined);
+  if (existing) return { project, id: existing.id };
+  if (gridId) return { project, id: '' };
+  const next = addGridSource(project);
+  return { project: next, id: next.gridSources![next.gridSources!.length - 1].id };
 }
 
 /** An edit of the MV arrangement: one undo step, or only its message when nothing changed. */
@@ -253,6 +265,66 @@ export function runSldMenu(ctx: SldMenuCtx, t: SldTarget, action: string, value?
       const next = assignRmuLoop(project, t.name, lid);
       const lp = lid ? project.mvLoops?.find((l) => l.id === lid) : undefined;
       applyEdit(ctx, { project: next, message: lp ? `${t.name} is now on ${lp.name}` : `${t.name} removed from loop` });
+      return;
+    }
+    case 'mvadd': {
+      if (t.kind !== 'mvswb' || !value || !MV_SOURCE_KINDS.includes(value as MvSourceKind)) return;
+      applyEdit(ctx, applyDrop(project, { kind: 'mvsource', source: value as MvSourceKind }, { type: 'mvswb', gridId: t.gridId }));
+      return;
+    }
+    case 'mvcoupler': {
+      if (t.kind !== 'mvswb' || (value !== 'open' && value !== 'closed')) return;
+      const { project: base, id } = ensureGrid(project, t.gridId);
+      if (!id) return;
+      const open = value === 'open';
+      const cur = base.gridSources?.find((g) => g.id === id);
+      if (base === project && !!cur?.couplerOpen === open) { ctx.status(open ? 'Coupler is already open' : 'Coupler is already closed'); return; }
+      applyEdit(ctx, { project: updateGridSource(base, id, { couplerOpen: open ? true : undefined }), message: open ? 'Coupler open' : 'Coupler closed' });
+      return;
+    }
+    case 'mvgrid': {
+      if (t.kind !== 'mvswb' || (value !== 'on' && value !== 'off')) return;
+      const { project: base, id } = ensureGrid(project, t.gridId);
+      if (!id) return;
+      const off = value === 'off';
+      const cur = base.gridSources?.find((g) => g.id === id);
+      if (base === project && !!cur?.off === off) { ctx.status(off ? 'Grid is already off' : 'Grid is already in service'); return; }
+      applyEdit(ctx, { project: updateGridSource(base, id, { off: off ? true : undefined }), message: off ? 'Grid off: island case' : 'Grid in service' });
+      return;
+    }
+    case 'mvsets': {
+      if (t.kind !== 'mvsrc') return;
+      const src = project.mvSources?.find((s) => s.id === t.id);
+      const raw = Number(value);
+      if (!src || src.kind !== 'generator' || !Number.isFinite(raw)) return;
+      const n = Math.min(8, Math.max(1, Math.round(raw)));
+      const patch: Partial<MvSource> = n === 1 ? { units: 1, nPlusOne: undefined } : { units: n };
+      applyEdit(ctx, { project: updateMvSource(project, src.id, patch), message: n > 1 ? `${src.name}: ${n} sets on the synchronising panel` : `${src.name}: 1 set` });
+      return;
+    }
+    case 'mvnplus1': {
+      if (t.kind !== 'mvsrc') return;
+      const src = project.mvSources?.find((s) => s.id === t.id);
+      if (!src || src.kind !== 'generator') return;
+      const sets = typeof src.units === 'number' && Number.isFinite(src.units) && src.units >= 1 ? Math.round(src.units) : 1;
+      if (sets <= 1 && !src.nPlusOne) return;
+      const on = !src.nPlusOne;
+      applyEdit(ctx, { project: updateMvSource(project, src.id, { nPlusOne: on ? true : undefined }), message: on ? `${src.name}: N+1 standby on` : `${src.name}: N+1 standby off` });
+      return;
+    }
+    case 'mvoff': {
+      if (t.kind !== 'mvsrc') return;
+      const src = project.mvSources?.find((s) => s.id === t.id);
+      if (!src) return;
+      const off = !src.off;
+      applyEdit(ctx, { project: updateMvSource(project, src.id, { off: off ? true : undefined }), message: off ? `${src.name}: off` : `${src.name}: in service` });
+      return;
+    }
+    case 'mvremove': {
+      if (t.kind !== 'mvsrc') return;
+      const src = project.mvSources?.find((s) => s.id === t.id);
+      if (!src) return;
+      applyEdit(ctx, { project: removeMvSource(project, src.id), message: `Removed ${src.name}` });
       return;
     }
   }

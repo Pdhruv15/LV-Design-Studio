@@ -24,11 +24,11 @@ export const subscribeArmedItem = (l: () => void) => {
   return () => { listeners.delete(l); };
 };
 
-/** The drop target under a screen point: the nearest element marked data-drop ("bus:<board>", "fd:<feeder>", "rmu:<name>" or "tx:<board>"). */
+/** The drop target under a screen point: the nearest element marked data-drop ("bus:<board>", "fd:<feeder>", "rmu:<name>", "tx:<board>" or "mvswb:<grid>"). */
 export function dropTargetAt(x: number, y: number, doc: Document = document): { target: DropTarget; key: string } | undefined {
   const el = doc.elementFromPoint(x, y)?.closest('[data-drop]'); // `doc`: the document of the window the diagram is drawn in
   const key = el?.getAttribute('data-drop');
   if (!key) return undefined;
   const id = key.slice(key.indexOf(':') + 1);
-  return { key, target: key.startsWith('bus:') ? { type: 'bus', boardId: id } : key.startsWith('rmu:') ? { type: 'rmu', name: id } : key.startsWith('tx:') ? { type: 'tx', boardId: id } : { type: 'feeder', feederId: id } };
+  return { key, target: key.startsWith('bus:') ? { type: 'bus', boardId: id } : key.startsWith('rmu:') ? { type: 'rmu', name: id } : key.startsWith('tx:') ? { type: 'tx', boardId: id } : key.startsWith('mvswb:') ? { type: 'mvswb', gridId: id } : { type: 'feeder', feederId: id } };
 }

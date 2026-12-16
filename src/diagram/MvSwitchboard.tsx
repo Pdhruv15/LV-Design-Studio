@@ -15,7 +15,7 @@ export default function MvSwitchboard({ geom, sourceTitle }: {
   const s = SYM_SCALE.switch;
   const gTitle = sourceTitle?.(geom.source);
   return (
-    <g className="mvSwb" data-grid={geom.source?.id ?? ''}>
+    <g className="mvSwb" data-grid={geom.source?.id ?? ''} data-drop={`mvswb:${geom.source?.id ?? ''}`}>
       {/* Switchboard enclosure */}
       <rect x={geom.x1} y={R.boxTop} width={geom.x2 - geom.x1} height={R.boxBottom - R.boxTop} rx={4} className="sym mvSwb-box" />
       <text className="m" x={geom.ringFeedX + 10} y={R.titleY} style={{ fontSize: 10 }}>{geom.title}</text>
