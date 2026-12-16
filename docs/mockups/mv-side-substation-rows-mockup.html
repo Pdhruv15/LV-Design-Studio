@@ -105,12 +105,24 @@ table.mg tr.coll td{background:#F7FAFD}
 table.mg tr.entry td{background:#fff;border-top:1.5px dashed var(--new)}
 .ed.ph{color:var(--mut);font-style:italic;background:#fff}
 .nwt{color:var(--new)}
+table.mg td{vertical-align:middle;height:36px}
+table.mg td.mc{vertical-align:middle}
+table.mg .ed{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:26px;padding:2px 8px;border-radius:4px}
+table.mg .ed:has(svg){background:#fff;border:1px solid var(--line-strong)}
+table.mg .ed:has(svg) svg{width:10px;height:10px;flex:none}
+table.mg td.r .ed{justify-content:flex-end}
+table.mg td.r .ed:has(svg){justify-content:space-between;min-width:78px}
+table.mg .rmu{display:grid;grid-template-columns:auto 1fr;gap:6px;align-items:center}
+table.mg .rmu + .mini,table.mg td.mc .mini{margin-top:4px}
+.legend i.dd{background:#fff;border:1px solid var(--line-strong)}
+.types td:first-child{font-weight:600;white-space:nowrap}
+
 </style>
 </head>
 <body>
 <h1>MV side: Substations tab, one row per transformer with merged substation and RMU cells (mockup)</h1>
 <p class="lead">Follow-up to PR 1027. Each transformer has its own row. The substation, loop and RMU cells are merged down over the transformers they hold, as in a spreadsheet, and so are the substation totals. A second transformer is inserted as a new row under the first, and the substation, loop and RMU stay the same. Numbers are from the island sample.</p>
-<p class="legend"><i class="nw"></i>new <i class="ed"></i>editable cell (click to type, or pick from its list; Tab moves on; ⌘Z undoes)</p>
+<p class="legend"><i class="nw"></i>new <i class="ed"></i>type-in cell <i class="dd"></i>list cell (white box, arrow at the right) · plain text = worked out, not edited · Tab moves on, ⌘Z undoes</p>
 
 <div class="frame">
   <div class="ph"><h3>MV side</h3><span class="info">i</span>
@@ -131,30 +143,30 @@ table.mg tr.entry td{background:#fff;border-top:1.5px dashed var(--new)}
     </thead>
     <tbody>
       <!-- BOH SS1: three equal units, RMU full -->
-      <tr class="g1"><td rowspan="3" class="mc"><span class="ed">BOH SS1</span></td><td rowspan="3" class="mc"><span class="ed">Loop A<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td rowspan="3" class="mc">RMU-1 · <span class="ed">RRTTT<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span><div class="mini">3 of 3 ways · full</div></td>
+      <tr class="g1"><td rowspan="3" class="mc"><span class="ed">BOH SS1</span></td><td rowspan="3" class="mc"><span class="ed">Loop A<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td rowspan="3" class="mc"><div class="rmu"><span class="ed">RMU-1</span><span class="ed">RRTTT<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></div><div class="mini">3 of 3 ways · full</div></td>
         <td>T1</td><td>TX-1</td><td class="r"><span class="ed">1600<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td class="r">1</td><td>MDB-1</td><td class="r">449</td><td><span class="bar"><i style="width:28%"></i><b style="left:80%"></b></span>28.1 %</td>
         <td rowspan="3" class="mc r">3</td><td rowspan="3" class="mc r">4,800</td><td rowspan="3" class="mc r">3,200</td><td rowspan="3" class="mc r">1,347</td><td rowspan="3" class="mc"><span class="ok">28.1 %</span></td><td rowspan="3" class="mc r ok">42.1 %</td><td rowspan="3" class="mc r">70.7</td><td rowspan="3" class="mc ok">✓</td></tr>
       <tr class="g1"><td>T2</td><td>TX-2</td><td class="r"><span class="ed">1600<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td class="r">1</td><td>MDB-2</td><td class="r">449</td><td><span class="bar"><i style="width:28%"></i><b style="left:80%"></b></span>28.1 %</td></tr>
       <tr class="g1 last"><td>T3</td><td>TX-3</td><td class="r"><span class="ed">1600<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td class="r">1</td><td>MDB-2A</td><td class="r">449</td><td><span class="bar"><i style="width:28%"></i><b style="left:80%"></b></span>28.1 %</td></tr>
 
       <!-- GOLF-ISLAND: 2 units + a third being inserted -->
-      <tr class="g2"><td rowspan="3" class="mc"><span class="ed">GOLF-ISLAND</span></td><td rowspan="3" class="mc"><span class="ed">Loop B<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td rowspan="3" class="mc">RMU-10 · <span class="ed">RRTT → RRTTT</span><div class="mini nwt">grows to 3 ways with the new row</div></td>
+      <tr class="g2"><td rowspan="3" class="mc"><span class="ed">GOLF-ISLAND</span></td><td rowspan="3" class="mc"><span class="ed">Loop B<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td rowspan="3" class="mc"><div class="rmu"><span class="ed">RMU-10</span><span class="ed">RRTT → RRTTT</span></div><div class="mini nwt">grows to 3 ways with the new row</div></td>
         <td>T1</td><td>TX-19</td><td class="r"><span class="ed">1000<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td class="r">1</td><td>MDB-19</td><td class="r">449</td><td><span class="bar"><i style="width:45%"></i><b style="left:80%"></b></span>44.9 %</td>
         <td rowspan="3" class="mc r">3</td><td rowspan="3" class="mc r">3,000</td><td rowspan="3" class="mc r">2,000</td><td rowspan="3" class="mc r">1,347</td><td rowspan="3" class="mc"><span class="ok">44.9 %</span></td><td rowspan="3" class="mc r ok">67.4 %</td><td rowspan="3" class="mc r">70.7</td><td rowspan="3" class="mc ok">✓ <span class="mini">(was N−1 134.7 %)</span></td></tr>
       <tr class="g2"><td>T2</td><td>TX-20</td><td class="r"><span class="ed">1000<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td class="r">1</td><td>MDB-20</td><td class="r">449</td><td><span class="bar"><i style="width:45%"></i><b style="left:80%"></b></span>44.9 %</td></tr>
       <tr class="g2 last ins"><td>T3</td><td>TX-35</td><td class="r"><span class="ed focus">1000<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td class="r">1</td><td><span class="ed">New MDB-35<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td class="r">449</td><td><span class="bar"><i style="width:45%"></i><b style="left:80%"></b></span>44.9 %</td></tr>
 
       <!-- RESORT ISLAND 1: four units over two RMUs -->
-      <tr class="g1"><td rowspan="4" class="mc"><span class="ed">RESORT ISLAND 1</span></td><td rowspan="4" class="mc"><span class="ed">Loop B<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td rowspan="3" class="mc">RMU-14 · <span class="ed">RRTTT<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span><div class="mini">3 of 3 ways · full</div></td>
+      <tr class="g1"><td rowspan="4" class="mc"><span class="ed">RESORT ISLAND 1</span></td><td rowspan="4" class="mc"><span class="ed">Loop B<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td rowspan="3" class="mc"><div class="rmu"><span class="ed">RMU-14</span><span class="ed">RRTTT<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></div><div class="mini">3 of 3 ways · full</div></td>
         <td>T1</td><td>TX-27</td><td class="r"><span class="ed">2000<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td class="r">1</td><td>MDB-27</td><td class="r">1,100</td><td><span class="bar"><i style="width:55%"></i><b style="left:80%"></b></span>55.0 %</td>
         <td rowspan="4" class="mc r">4</td><td rowspan="4" class="mc r">7,000</td><td rowspan="4" class="mc r">5,000</td><td rowspan="4" class="mc r">3,520</td><td rowspan="4" class="mc"><span class="ok">50.3 %</span></td><td rowspan="4" class="mc r ok">70.4 %</td><td rowspan="4" class="mc r">184.8</td><td rowspan="4" class="mc ok">✓</td></tr>
       <tr class="g1"><td>T2</td><td>TX-28</td><td class="r"><span class="ed">2000<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td class="r">1</td><td>MDB-28</td><td class="r">1,100</td><td><span class="bar"><i style="width:55%"></i><b style="left:80%"></b></span>55.0 %</td></tr>
       <tr class="g1"><td>T3</td><td>TX-36</td><td class="r"><span class="ed">2000<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td class="r">1</td><td>MDB-36</td><td class="r">900</td><td><span class="bar"><i style="width:45%"></i><b style="left:80%"></b></span>45.0 %</td></tr>
-      <tr class="g1 last"><td class="mc">RMU-14B · <span class="ed">RRT<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span><div class="mini">second RMU, same substation</div></td>
+      <tr class="g1 last"><td class="mc"><div class="rmu"><span class="ed">RMU-14B</span><span class="ed">RRT<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></div><div class="mini">second RMU, same substation</div></td>
         <td>T1</td><td>TX-37</td><td class="r"><span class="ed">1000<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td class="r">1</td><td>MDB-37</td><td class="r">420</td><td><span class="bar"><i style="width:42%"></i><b style="left:80%"></b></span>42.0 %</td></tr>
 
       <!-- One unit, collapsed-quantity example -->
-      <tr class="g2 last"><td class="mc"><span class="ed">PR-ISLAND 3</span></td><td class="mc"><span class="ed">Loop A<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td class="mc">RMU-17 · <span class="ed">RRT<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td>
+      <tr class="g2 last"><td class="mc"><span class="ed">PR-ISLAND 3</span></td><td class="mc"><span class="ed">Loop A<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td class="mc"><div class="rmu"><span class="ed">RMU-17</span><span class="ed">RRT<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></div></td>
         <td>T1</td><td>TX-33</td><td class="r"><span class="ed">1500<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td class="r">1</td><td>MDB-33</td><td class="r">411</td><td><span class="bar"><i style="width:27%"></i><b style="left:80%"></b></span>27.4 %</td>
         <td class="r">1</td><td class="r">1,500</td><td class="r">0</td><td class="r">411</td><td><span class="ok">27.4 %</span></td><td class="r warn">no N−1</td><td class="r">21.6</td><td class="warn">single unit</td></tr>
 
@@ -196,6 +208,23 @@ table.mg tr.entry td{background:#fff;border-top:1.5px dashed var(--new)}
     <li><b>Last row is always blank:</b> type a name to create a substation; its first kVA makes the RMU (RRT) and the main board. There is no "Hide empty substations"; empty ones are removed on leaving the page.</li>
   </ol>
 </div>
+
+
+<h2>Each cell: position and how it is edited</h2>
+<div class="dec types"><table>
+  <tr><th style="width:200px">Column</th><th style="width:170px">Edit</th><th style="width:160px">Position</th><th>Behaviour</th></tr>
+  <tr><td>Substation</td><td>Type-in</td><td>Left, middle of the merged cell</td><td>Rename for all its transformers; a name already used is refused with a note; blank last row creates a new one</td></tr>
+  <tr><td>Loop</td><td>List</td><td>Left, middle</td><td>Loops of the project + New loop…; full cell width so the arrow lines up down the column</td></tr>
+  <tr><td>RMU name</td><td>Type-in</td><td>Left, middle (beside config)</td><td>Rename carries to transformers, fault points and earthing (as Edit RMU)</td></tr>
+  <tr><td>RMU config</td><td>List</td><td>Left, middle</td><td>RRT · RRTT · RRTTT; sizes smaller than the ways in use are greyed; "3 of 3 ways · full" under it</td></tr>
+  <tr><td>Way</td><td>None (worked out)</td><td>Left, middle</td><td>T1, T2, T3 in row order; dragging a row up or down changes it</td></tr>
+  <tr><td>Tag</td><td>Type-in</td><td>Left, middle</td><td>TX-n given by default</td></tr>
+  <tr><td>Rating kVA</td><td>List, can type</td><td>Right, middle</td><td>Market list; current size and the smallest size that passes N−1 are marked; a typed size off the list is kept and flagged</td></tr>
+  <tr><td>Qty</td><td>None</td><td>Right, middle</td><td>1 per row; × n in the collapsed view</td></tr>
+  <tr><td>Feeds</td><td>List</td><td>Left, middle</td><td>Main boards without a transformer + New MDB…</td></tr>
+  <tr><td>Demand, loading, totals, MV A</td><td>None (worked out)</td><td>Numbers right, middle</td><td>Merged totals sit in the middle of the substation's rows</td></tr>
+  <tr><td>Status</td><td>None</td><td>Left, middle</td><td>Hover shows the reason (N−1 over, single unit, RMU full)</td></tr>
+</table></div>
 
 <h2>Decisions</h2>
 <div class="dec"><table>
