@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.477', date: '2026-12-15',
+    items: [
+      { title: 'Edit an RMU on the SLD', text: 'Right-click an RMU on the system SLD and choose Edit RMU… (or double-click it, or press F2) to change its name, configuration, ratings (kV, A, kA for 1 or 3 s), insulation, tee-off fuse or breaker, owner, substation, loop and normally open switch in one window. A new name is carried to its transformers, fault points and earthing. The same values are still in Panels → Transformers → MV supply and RMUs.' }
+    ]
+  },
+  {
     version: '2.476', date: '2026-12-15',
     items: [
       { title: 'MV loops for RMUs', text: 'RMUs can be grouped into MV loops (Panels → Transformers → MV supply and RMUs), each with its own feed (grid, MV switchboard, MV source or transformer), cable and rating. The SLD draws each loop as its own ring, right-click an RMU for Loop ▸, and View → Show can show one loop. The check keeps one normally open point per loop and tests each loop with the full load on one leg.' }

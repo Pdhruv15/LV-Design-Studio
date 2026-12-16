@@ -1,0 +1,146 @@
+import type { Project, Rmu } from '../types';
+import { rmuRecord, rmuWays } from '../calc/hvSupply';
+import { updateRmu } from './hvSupply';
+import { assignRmuLoop, setLoopNormallyOpen } from './mvLoops';
+import { rmuUsed } from './substations';
+import { mainBoards, rmuNames } from './transformers';
+
+/** Pure edits behind the SLD "Edit RMU…" dialog: initial draft, rename across all references, and validated save. */
+
+const sortRmus = (list: Rmu[]) => [...list].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+
+/** Whether an RMU exists in the project (a record in `project.rmus`, or named on any main board). */
+export const rmuExists = (project: Project, name: string): boolean => {
+  const key = name.trim();
+  return !!key && (!!rmuRecord(project, key) || rmuNames(project).includes(key));
+};
+
+/** Initial draft for the RMU edit dialog: the existing record (or a fresh `{ name }` when none exists),
+ * with its effective substation from its first fed main board if present, else the record. */
+export function rmuInitialDraft(project: Project, name: string): Rmu {
+  const key = name.trim();
+  const rec = rmuRecord(project, key);
+  const boardSs = mainBoards(project).find((b) => b.rmu?.trim() === key && b.substation?.trim())?.substation?.trim();
+  const substation = boardSs ?? rec?.substation?.trim() ?? undefined;
+  return { ...(rec ?? { name: key }), name: key, ...(substation ? { substation } : {}) };
+}
+
+/** Rename an RMU everywhere it is referenced: main boards (`Board.rmu`), MV fault points (`FaultPoint.rmuName`),
+ * `project.rmus` (preserving `loopId` and ratings), and earthing pit keys. Refused on empty or clashing names. */
+export function renameRmu(project: Project, from: string, to: string): { project: Project; problem?: string } {
+  const oldName = from.trim();
+  const nextName = to.trim();
+  if (!nextName) return { project, problem: 'Enter a name for the RMU' };
+  if (nextName === oldName) return { project };
+  const existing = [...new Set([...rmuNames(project), ...(project.rmus ?? []).map((r) => r.name.trim())])];
+  if (existing.some((n) => n !== oldName && n.toLowerCase() === nextName.toLowerCase())) {
+    return { project, problem: `${nextName} is already an RMU` };
+  }
+  const earthKey = (k: string) =>
+    k.startsWith('rmu:') && k.endsWith(`:${oldName}`) && !k.endsWith(`:@${oldName}`)
+      ? `${k.slice(0, k.length - oldName.length)}${nextName}`
+      : k;
+  const rekey = <T,>(o: Record<string, T> | undefined) => (o ? Object.fromEntries(Object.entries(o).map(([k, v]) => [earthKey(k), v])) : o);
+  return {
+    project: {
+      ...project,
+      boards: project.boards.map((b) => (b.rmu?.trim() === oldName ? { ...b, rmu: nextName } : b)),
+      ...(project.faultPoints
+        ? { faultPoints: project.faultPoints.map((fp) => (fp.rmuName?.trim() === oldName ? { ...fp, rmuName: nextName } : fp)) }
+        : {}),
+      ...(project.rmus
+        ? { rmus: sortRmus(project.rmus.map((r) => (r.name.trim() === oldName ? { ...r, name: nextName } : r))) }
+        : {}),
+      ...(project.earthingPlan
+        ? {
+            earthingPlan: {
+              ...project.earthingPlan,
+              ...(project.earthingPlan.pits ? { pits: rekey(project.earthingPlan.pits) } : {}),
+              ...(project.earthingPlan.unlinked ? { unlinked: project.earthingPlan.unlinked.map(earthKey) } : {})
+            }
+          }
+        : {}),
+      ...(project.earthPitIds ? { earthPitIds: rekey(project.earthPitIds) } : {})
+    }
+  };
+}
+
+const badPositive = (v: number | undefined): boolean => v !== undefined && (!Number.isFinite(v) || v <= 0);
+
+/** Save edits from the RMU dialog as one pure project transition: validates name, tee-off count and positive ratings,
+ * renames references if needed, syncs substation changes to fed main boards, updates the RMU record (creating it if
+ * absent), aligns loop source and keeps a single normally open switch per loop. */
+export function saveRmu(project: Project, originalName: string, draft: Rmu): { project: Project; name: string; problem?: string } {
+  const oldName = originalName.trim();
+  const nextName = draft.name.trim();
+  if (!nextName) return { project, name: oldName, problem: 'Enter a name for the RMU' };
+
+  const prevRec = rmuRecord(project, oldName);
+  const prevConfig = prevRec?.config?.trim().toUpperCase() || undefined;
+  const config = draft.config?.trim().toUpperCase() || undefined;
+  const used = rmuUsed(project, oldName);
+  if (config && config !== prevConfig && rmuWays(config).tOff < used) {
+    return { project, name: oldName, problem: `${config} has too few tee-offs for ${used} transformer${used === 1 ? '' : 's'}` };
+  }
+  if (badPositive(draft.ratedKv)) return { project, name: oldName, problem: 'Rated voltage must be more than 0' };
+  if (badPositive(draft.ratedA)) return { project, name: oldName, problem: 'Rated current must be more than 0' };
+  if (badPositive(draft.ikKa)) return { project, name: oldName, problem: 'Short-time rating must be more than 0' };
+  const tOff = draft.tOff || undefined;
+  const fuseA = tOff === 'fuse' ? draft.fuseA : undefined;
+  if (badPositive(fuseA)) return { project, name: oldName, problem: 'Fuse rating must be more than 0' };
+
+  let p = project;
+  if (nextName !== oldName) {
+    const renamed = renameRmu(project, oldName, nextName);
+    if (renamed.problem) return { project, name: oldName, problem: renamed.problem };
+    p = renamed.project;
+  }
+
+  const prevSubstation = rmuInitialDraft(project, oldName).substation;
+  const substation = draft.substation?.trim() || undefined;
+  const substationChanged = substation !== prevSubstation;
+  if (substationChanged) {
+    p = {
+      ...p,
+      boards: p.boards.map((b) => {
+        if (b.upstreamId || b.rmu?.trim() !== nextName) return b;
+        const { substation: _s, ...rest } = b;
+        return substation ? { ...rest, substation } : rest;
+      })
+    };
+  }
+
+  const canNop = (config ? rmuWays(config).ring : 2) >= 2;
+  const normallyOpen = canNop ? draft.normallyOpen || undefined : undefined;
+  const rawLoopId = draft.loopId?.trim() || undefined;
+  const loopId = rawLoopId && (p.mvLoops ?? []).some((l) => l.id === rawLoopId) ? rawLoopId : undefined;
+  const recordSubstation = substationChanged ? substation : prevRec?.substation;
+
+  p = updateRmu(p, nextName, {
+    config,
+    ratedKv: draft.ratedKv,
+    ratedA: draft.ratedA,
+    ikKa: draft.ikKa,
+    ikDurationS: draft.ikDurationS,
+    insulation: draft.insulation || undefined,
+    tOff,
+    fuseA,
+    owner: draft.owner || undefined,
+    substation: recordSubstation,
+    loopId,
+    normallyOpen
+  });
+
+  if (loopId && loopId !== prevRec?.loopId) {
+    p = assignRmuLoop(p, nextName, loopId);
+  }
+  if (normallyOpen) {
+    p = setLoopNormallyOpen(p, loopId, nextName, normallyOpen);
+  }
+  // A spare RMU (feeding no board) stays in project.rmus even if every optional field was cleared.
+  if (!p.boards.some((b) => b.rmu?.trim() === nextName) && !rmuRecord(p, nextName)) {
+    p = { ...p, rmus: sortRmus([...(p.rmus ?? []), { name: nextName }]) };
+  }
+
+  return { project: p, name: nextName };
+}

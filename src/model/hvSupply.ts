@@ -2,6 +2,28 @@ import type { GridSource, MvSource, MvSourceKind, Project, Rmu } from '../types'
 
 /** Edits of the MV supply (grid sources) and the RMU records. */
 
+/** Shared option lists for RMU ratings (HvSupplyCard RMU table and the SLD RMU edit dialog). */
+export const RMU_RATED_KVS = [12, 24, 36] as const;
+export const RMU_IK_DURATIONS = [1, 3] as const;
+export const RMU_NORMALLY_OPEN: readonly { value: NonNullable<Rmu['normallyOpen']>; label: string }[] = [
+  { value: 'R1', label: 'R1' },
+  { value: 'R2', label: 'R2' }
+];
+export const RMU_INSULATIONS: readonly { value: NonNullable<Rmu['insulation']>; label: string }[] = [
+  { value: 'SF6', label: 'SF6' },
+  { value: 'solid', label: 'Solid' },
+  { value: 'air', label: 'Air' },
+  { value: 'eco-gas', label: 'Eco-gas' }
+];
+export const RMU_TOFFS: readonly { value: NonNullable<Rmu['tOff']>; label: string }[] = [
+  { value: 'fuse', label: 'Switch-fuse' },
+  { value: 'vcb', label: 'Breaker + relay' }
+];
+export const RMU_OWNERS: readonly { value: NonNullable<Rmu['owner']>; label: string }[] = [
+  { value: 'authority', label: 'Authority' },
+  { value: 'consumer', label: 'Consumer' }
+];
+
 /** Next free "GRID-n" id. */
 export function nextGridId(project: Project): string {
   const used = new Set((project.gridSources ?? []).map((g) => g.id));
