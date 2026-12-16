@@ -10,14 +10,13 @@ import { namesOf, PANEL_ROLES, planEmergency, prefixOf, roleOf, type PanelRole }
 import { levelRef } from '../model/hierarchy';
 import BuildHierarchyDialog from './BuildHierarchyDialog';
 import BranchPanel from './BranchPanel';
-import TransformersTab from './TransformersTab';
 import { mainOf, txTag } from '../model/transformers';
 import { toggleIn } from '../util/sets';
 import { useStable } from '../util/useStable';
 import { suggestedGeneratorKva } from '../calc/txGen';
 
-type Tab = 'quick' | 'tx' | 'list' | 'naming' | 'floors' | 'repeat' | 'templates';
-const TABS: [Tab, string][] = [['quick', 'Quick create'], ['tx', 'Transformers'], ['list', 'Panel list'], ['naming', 'Naming'], ['floors', 'Typical floors'], ['repeat', 'Repeat group'], ['templates', 'Templates']];
+type Tab = 'quick' | 'list' | 'naming' | 'floors' | 'repeat' | 'templates';
+const TABS: [Tab, string][] = [['quick', 'Quick create'], ['list', 'Panel list'], ['naming', 'Naming'], ['floors', 'Typical floors'], ['repeat', 'Repeat group'], ['templates', 'Templates']];
 const ROWS = 300; // panel list rows drawn at once; search narrows it
 
 /** Design → Panels: create panels quickly by count (levels later), then edit
@@ -31,7 +30,7 @@ export default function PanelsPage({ project, onChange, onCreated, onStatus, onB
   onStatus: (m: string) => void;
   onBuilding: () => void;
   /** The tab to open on (the SLD ribbon's MV supply and RMUs opens Transformers); Quick create without one. */
-  initialTab?: 'tx' | 'repeat';
+  initialTab?: 'repeat';
   /** With the Repeat group tab: the board it starts on (the SLD's right-click menu). */
   repeatRoot?: string;
   /** The Transformers and generator page asked for emergency boards with this generator: the section starts open with it. */
@@ -46,7 +45,6 @@ export default function PanelsPage({ project, onChange, onCreated, onStatus, onB
     <Page title="Panels" intro="Create panels by count first, push them to the SLD and load schedules, then add levels, locations and connections later in Panel list. Names stay incremental (MDB-01, SMDB-01, DB-001) until a panel has a level; Rename by level then applies type – level – number (SMDB-L1, DB-L3-07).">
       <div className="seg pp-tabs">{TABS.map(([k, l]) => <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div>
       {tab === 'quick' && <QuickCreate project={project} emergencyKva={emergencyKva} onCreate={created} onList={() => setTab('list')} onChange={onChange} />}
-      {tab === 'tx' && <TransformersTab project={project} onChange={onChange} onCreate={created} onStatus={onStatus} />}
       {tab === 'naming' && <NamingTab project={project} onChange={onChange} onStatus={onStatus} />}
       {tab === 'list' && <PanelList project={project} onChange={onChange} onStatus={onStatus} onBuilding={onBuilding} />}
       {tab === 'floors' && <BuildHierarchyDialog embedded project={project} onCreate={created} onClose={() => setTab('quick')} onBuilding={onBuilding} />}

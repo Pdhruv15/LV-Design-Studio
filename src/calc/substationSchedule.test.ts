@@ -3,7 +3,7 @@ import { newProject, type Board, type Feeder, type Project } from '../types';
 import { substationSchedule } from './substationSchedule';
 
 const tx = (id: string, extra: Partial<Board> = {}): Board => ({ id, name: id, kind: 'MDB', sourceKva: 1000, sourceImpedancePct: 6, ...extra });
-const load = (boardId: string, loadKw: number): Feeder => ({ id: `${boardId}-L1`, boardId, name: 'Load', loadKw, demandFactor: 1, powerFactor: 1, lengthM: 20, cableCsaMm2: 240, cores: 4, breakerRatingA: 1600, breakerIcuKa: 50, loadType: 'power' } as Feeder);
+const load = (boardId: string, loadKw: number): Feeder => ({ id: `${boardId}-L1`, boardId, name: 'Load', loadKw, demandFactor: 1, powerFactor: 1, lengthM: 20, cableCsaMm2: 240, cores: 4, breakerRatingA: 1600, breakerIcuKa: 50, loadType: 'hvac' });
 /** SS-1: RMU-1 → MDB-1 + MDB-2 (1000 kVA each). SS-2: RMU-2 → MDB-3 (1500 kVA). MDB-4 (500 kVA) in no substation. */
 const p: Project = {
   ...newProject('SS'), voltageV: 400,

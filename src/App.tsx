@@ -149,6 +149,7 @@ const EnclosureSizing = lazy(() => import('./components/EnclosureSizing'));
 const EarthingView = onDemand(() => import('./components/EarthingView'), <p className="m">Loading…</p>);
 const RiserView = onDemand(() => import('./components/RiserView'), <p className="m">Loading…</p>);
 const PanelsPage = onDemand(() => import('./components/PanelsPage'), <p className="m">Loading…</p>);
+const MvSidePage = onDemand(() => import('./components/MvSidePage'), <p className="m">Loading…</p>);
 import DiscriminationPanel from './components/DiscriminationPanel';
 import { discriminationChain } from './calc/protection';
 import { pasteBoard } from './model/copyBoard';
@@ -296,7 +297,7 @@ export default function App() {
   // Results under the SLD: open / closed (remembered); a row click centres the drawing on it.
   const [resTab, setResTab] = useState<'summary' | 'buses' | 'feeders' | 'faults' | 'voltage' | 'motors' | null>(() => { try { const v = localStorage.getItem('lvds.resTab'); return v === 'summary' || v === 'buses' || v === 'feeders' || v === 'faults' || v === 'voltage' || v === 'motors' ? v : null; } catch { return null; } });
   const [sldFocus, setSldFocus] = useState<{ kind: 'board' | 'feeder'; id: string; n: number } | undefined>();
-  // SLD ribbon: Fit asked for (a new number each time), and Panels opened on its Transformers tab.
+  // SLD ribbon: Fit asked for (a new number each time), and Panels opened afresh (a repeat group).
   const [sldFit, setSldFit] = useState(0);
   // SLD ribbon → View → Show: the part of the network the system diagram draws, and the board selected when it was
   // chosen (selecting another board outside the part then shows that board's part: proposal 2026-11-18, decision 4).
@@ -304,6 +305,7 @@ export default function App() {
   // What the Load schedule page says its ribbon tools can do (it clears this when it goes away).
   const [scheduleRibbon, setScheduleRibbon] = useState<RibbonActions['schedule']>();
   const [panelsTx, setPanelsTx] = useState<number | undefined>();
+  const [mvRmu, setMvRmu] = useState<string | undefined>();
   const [emgKva, setEmgKva] = useState<number>();
   const [dbTab, setDbTab] = useState<string>(); // the Database tab the Load assessment's Edit standards… opens
   // The SLD menu's Repeat branch on other floors: Panels opens on that tab with this board picked.
@@ -1258,7 +1260,7 @@ export default function App() {
     const opensMv = !!start && startOpensMv(start);
     const mvHint = ' Enter the MV supply and the RMUs here.';
     loadIntoApp(PANEL_CATEGORIES.reduce((p, c) => withProjectFormat(p, c.key, formats?.[c.key]), started), undefined, opensMv ? `New project — not saved yet.${mvHint}` : 'New project — not saved yet');
-    if (opensMv) { setRepeatRoot(undefined); setPanelsTx(Date.now()); setView('panels'); }
+    if (opensMv) setView('mv-side');
     const disk = folderDisk();
     if (folder && disk && choiceReady(folder, disk)) {
       createChosenFolders(disk, made.id, folder, folderVars(made), folderBuildings(made, folder.template))
@@ -1593,7 +1595,7 @@ export default function App() {
     zoomTo: (kind, id) => setSldFocus({ kind, id, n: Date.now() }),
     properties: (kind, id) => { if (kind === 'board') { selectBoard(id); setBoardTab('general'); } else selectFeeder(id); setInspectorShown(Date.now()); },
     txSizing: () => setView('sizing'),
-    hvSupply: () => { setRepeatRoot(undefined); setPanelsTx(Date.now()); setView('panels'); },
+    hvSupply: () => setView('mv-side'),
     dropItem: (item, target) => showResult(dropMany(project, item, target, 1, db.loads)),
     setSupply, toggleLayer: (k) => setLayers({ ...layers, [k]: !layers[k] }), setColorBy,
     exportSld: () => { setView('design'); setDiagramMode('system'); setShowExport(true); },
@@ -1799,7 +1801,7 @@ export default function App() {
             return {
               fails: bad.length, warns: warn.length, onCheck: () => { system(); showNextCircuit(bad.length ? bad : warn); },
               onArm: (item: PaletteItem, label: string) => { if (!(view === 'design' && diagramMode === 'board' && board && boardTakes(project, item, board.id))) system(); setArmedItem(item); setDropQty(1); setStatus(armHint(item, label)); },
-              onHvSupply: () => { setPanelsTx(Date.now()); setView('panels'); },
+              onHvSupply: () => setView('mv-side'),
               system: onSld && !!board && diagramMode === 'system',
               layers, onLayers: setLayers, colorBy, onColorBy: setColorBy,
               supply: onGenerator ? 'generator' as const : outageId ? `outage:${outageId}` as const : 'normal' as const, onSupply: setSupply, hasGenerator, outages: tiedRoots,
@@ -2377,8 +2379,10 @@ export default function App() {
             )}
             {view === 'study-reports' && <StudyReportsView project={project} me={{ preparedBy: signature(prefs.profile), checkedBy: prefs.profile.checkedBy }} run={run} stale={stale} onRun={runNow} onChange={setProject} onStatus={setStatus} />}
             {view === 'calculators' && <QuickCalcs project={project} />}
-            {view === 'panels' && <PanelsPage key={`${panelsTx ?? 0}-${emgKva ?? ''}`} emergencyKva={emgKva} initialTab={repeatRoot ? 'repeat' : panelsTx ? 'tx' : undefined} repeatRoot={repeatRoot} project={project} onChange={(p) => setProject(p, { step: true })} onStatus={setStatus} onBuilding={() => setView('building')}
+            {view === 'panels' && <PanelsPage key={`${panelsTx ?? 0}-${emgKva ?? ''}`} emergencyKva={emgKva} initialTab={repeatRoot ? 'repeat' : undefined} repeatRoot={repeatRoot} project={project} onChange={(p) => setProject(p, { step: true })} onStatus={setStatus} onBuilding={() => setView('building')}
               onCreated={(next, m, added) => { setProject(next, { step: true }); setCreatedPanelIds(added); setStatus(m); }} />}
+            {view === 'mv-side' && <MvSidePage project={project} onChange={(p) => setProject(p, { step: true })} onStatus={setStatus} rmu={mvRmu} onRmu={setMvRmu}
+              onCreate={(next, m) => { setProject(next, { step: true }); setStatus(m); }} />}
             {view === 'earth-schematic' && <EarthingView project={project} onChange={(p) => setProject(p, { step: true })} onSheets={openEarthSheet} />}
             {view === 'enclosure' && <EnclosureSizing key={board?.id} project={project} boardId={board?.id} onChange={(p) => setProject(p, { step: true })} onStatus={setStatus} />}
             {view === 'substation-area' && <SubstationAreaView project={project} onChange={(p, step) => setProject(p, step ? { step: true } : undefined)} onStatus={setStatus} />}
