@@ -1,3 +1,4 @@
+import { guardRequest } from './guard';
 import {
   buildBoardLookup,
   levelRank,
@@ -100,14 +101,23 @@ export interface ReaderOptions {
   maxBoards?: number;
 }
 
-const DEFAULT_MAX_BOARDS = 50;
+export const DEFAULT_MAX_BOARDS = 50;
+export const MAX_PANEL_NAME_LEN = 40;
 const MAX_VALUE_LEN = 120;
 const MAX_LINE_SCAN = 2000;
 
-const MSG_ENGINEERING_VALUE =
+export const MSG_ENGINEERING_VALUE =
   "I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit.";
-const MSG_EDIT =
+export const MSG_EDIT =
   "I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu.";
+export const MSG_NOT_SUPPORTED = 'That action is not supported.';
+export const MSG_PANEL_NAME_TOO_LONG = `Panel names can be at most ${MAX_PANEL_NAME_LEN} characters.`;
+export const MSG_PANEL_NAME_INVALID_CHARS =
+  'Panel names can only use letters, digits, spaces, -, _ and .';
+export function tooManyBoardsMessage(maxBoards: number = DEFAULT_MAX_BOARDS): string {
+  return `Too many boards (limit is ${maxBoards}). Split this into smaller steps.`;
+}
+export const MSG_TOO_MANY = tooManyBoardsMessage(DEFAULT_MAX_BOARDS);
 const MSG_DEFAULT_UNCLEAR =
   'I can set up boards, levels, project details and the job folder, or find boards, schedules and results. Try: 1 MDB feeding 3 SMDBs.';
 
@@ -131,7 +141,6 @@ function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-const MAX_PANEL_NAME_LEN = 40;
 const VALID_PANEL_NAME_RE = /^[A-Z0-9\-_.\s]+$/;
 
 function parseRenameTypes(
@@ -170,7 +179,7 @@ function validateRenameTarget(from: string, rawTo: string): Reading {
       v: 1,
       type: 'refused',
       reason: 'not-supported',
-      message: `Panel names can be at most ${MAX_PANEL_NAME_LEN} characters.`,
+      message: MSG_PANEL_NAME_TOO_LONG,
     };
   }
   if (!VALID_PANEL_NAME_RE.test(to)) {
@@ -178,7 +187,7 @@ function validateRenameTarget(from: string, rawTo: string): Reading {
       v: 1,
       type: 'refused',
       reason: 'not-supported',
-      message: 'Panel names can only use letters, digits, spaces, -, _ and .',
+      message: MSG_PANEL_NAME_INVALID_CHARS,
     };
   }
   return {
@@ -1050,7 +1059,7 @@ function finalizeBoardGroups(groups: BoardGroup[], maxBoards: number): Reading {
       v: 1,
       type: 'refused',
       reason: 'too-many',
-      message: `Too many boards (limit is ${maxBoards}). Split this into smaller steps.`,
+      message: tooManyBoardsMessage(maxBoards),
     };
   }
   return {
@@ -1111,6 +1120,11 @@ export function readCommand(text: string, opts?: ReaderOptions): Reading {
     const rawLine = firstLineOnly(text);
     if (!rawLine || rawLine.length > MAX_LINE_SCAN) {
       return { v: 1, type: 'unclear', ask: MSG_DEFAULT_UNCLEAR };
+    }
+
+    const guarded = guardRequest(rawLine, opts?.maxBoards);
+    if (guarded) {
+      return guarded;
     }
 
     const norm = normalizeSpaces(rawLine);

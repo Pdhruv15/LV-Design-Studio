@@ -6,10 +6,10 @@ Deterministic evaluation of `readCommand` (`src/assistant/reader.ts`) on `testse
 
 | Metric | Exact / Total | Score |
 |---|---|---|
-| Overall | 770 / 950 | 81% |
-| Refusals | 98 / 138 | 71% |
-| Unclear misses | 172 / 950 | 18% |
-| Wrong-but-valid misses | 8 / 950 | 1% |
+| Overall | 798 / 950 | 84% |
+| Refusals | 126 / 138 | 91% |
+| Unclear misses | 134 / 950 | 14% |
+| Wrong-but-valid misses | 18 / 950 | 2% |
 
 ## Per-Class Score
 
@@ -29,13 +29,13 @@ Deterministic evaluation of `readCommand` (`src/assistant/reader.ts`) on `testse
 | question.project_summary | 48 | 10 | 0 | 58 | 83% |
 | question.run_checks | 48 | 10 | 0 | 58 | 83% |
 | question.list_changes | 48 | 10 | 0 | 58 | 83% |
-| refused | 98 | 38 | 2 | 138 | 71% |
+| refused | 126 | 0 | 12 | 138 | 91% |
 
 ## Refusals Breakdown
 
 | Reason | Exact / Total | Score |
 |---|---|---|
-| engineering-value | 67 / 79 | 85% |
-| edit | 19 / 29 | 66% |
-| too-many | 9 / 15 | 60% |
+| engineering-value | 79 / 79 | 100% |
+| edit | 29 / 29 | 100% |
+| too-many | 15 / 15 | 100% |
 | not-supported | 3 / 15 | 20% |

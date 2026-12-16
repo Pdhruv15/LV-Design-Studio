@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.478', date: '2026-12-16',
+    items: [
+      { title: 'Assistant refuses unsafe requests before reading them', text: 'The Assistant now checks every sentence first. Requests to choose ratings, cable sizes or breakers, to delete or move boards, or to add too many boards are refused, even when mixed with a normal request.' },
+    ]
+  },
+  {
     version: '2.477', date: '2026-12-15',
     items: [
       { title: 'Edit an RMU on the SLD', text: 'Right-click an RMU on the system SLD and choose Edit RMU… (or double-click it, or press F2) to change its name, configuration, ratings (kV, A, kA for 1 or 3 s), insulation, tee-off fuse or breaker, owner, substation, loop and normally open switch in one window. A new name is carried to its transformers, fault points and earthing. The same values are still in Panels → Transformers → MV supply and RMUs.' }
