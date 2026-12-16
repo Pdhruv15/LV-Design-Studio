@@ -2642,6 +2642,7 @@ export default function App() {
           initialText={assistantInitial}
           onApply={(next, m, added) => { setProject(next, { step: true }); if (added?.length) setCreatedPanelIds(added); setStatus(m); }}
           onUndo={() => history.undo()}
+          onRedo={() => history.redo()}
           onOpenBoard={(id) => { setView('design'); setSheetTab(null); selectBoard(id); setSldFocus({ kind: 'board', id, n: Date.now() }); }}
           onGo={(go) => {
             if (go.view === 'schedule') { if (go.panel) setActiveBoardId(go.panel); setView('load-schedule'); return; }
