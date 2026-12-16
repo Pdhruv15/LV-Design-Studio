@@ -1,6 +1,6 @@
 # UI UX proposal – CAD shortcuts and command files (2026-12-16)
 
-Status: **Proposal. Waiting for approval of D1–D5.** Nothing is built by this note.
+Status: **Approved 2026-12-16** (D1–D5 as recommended, and LAYER N takes a name). To be built in one PR.
 
 Batch 7 of the drafting commands proposal (9 Nov 2026), redrawn on the app of 16 Dec 2026 (v2.481): ALIASEDIT opens the typed-names window that is already built, and SCRIPT plays a plain text file of commands.
 
@@ -23,7 +23,7 @@ Mockup: `docs/mockups/cad-shortcuts-mockup.html` (image: `cad-shortcuts-mockup.p
 | Points | **Yes, `x,y` can be typed at a point prompt today**: `typedPoint` (`cadSketch.ts`) takes `x,y`, `@dx,dy` (from the last point), `@d<angle` and a plain distance. `@` needs a point before it; at the first point it is refused. Values are in the drawing's units. |
 | Esc | Ends the running command (`*Cancel*`). |
 | Undo | Every change is its own undo step; `onChange(next, message, join)` can join a change to the step before it. |
-| New layers | `LAYER N` adds a layer with the next free name (`Layer1`, `Layer2`…); it is renamed in the layer palette. There is no typed way to give it a name yet. `CLAYER Layer2` sets the current layer. |
+| New layers | `LAYER N` adds a layer with the next free name (`Layer1`, `Layer2`…); it is renamed in the layer palette. There is no typed way to give it a name yet (`LAYER N <name>` is added with SCRIPT). `CLAYER E-POWER` sets the current layer. |
 | Text | `TH` then `3.5` sets the height of new text; `T`, a point, height, rotation, the words, then Enter ends it. The prompts depend on the text style (a style with a fixed height skips the height prompt), so a script is tied to the prompts it was written for. |
 | Files | The Open dialog (`cad:openBytes`, `electron/main.cjs`) offers `.dwg` and `.dxf` (and `.dwt`) and starts in the projects folder; it does not remember a folder of its own. There is no picker for text files in Design CAD. The LV Database folder (`DATABASE_FOLDER`, `src/database/database.ts`) holds the workbooks; it has no scripts folder. |
 | Open PRs 1020, 1021 | Both are about the **Project Assistant's** command JSON (checks, then MCP tools `run_command`, `check_command`). Neither touches `run` in `CadPage.tsx` or a Design CAD typed line. See "How the open PRs relate". |
@@ -37,6 +37,7 @@ Item numbers E1 to E3 are those of the drafting proposal (Group E). The decision
 | E1 | **ALIASEDIT** | — | Opens Options at `Shortcuts & aliases`, Typed names tab. Nothing else new: the window is built. |
 | E2 | **SCRIPT**, SCR | A file picker (`.scr`, `.txt`) → runs it | Each line is typed into the command line as if typed: a command, a value, an option letter, `x,y` or `@x,y` for points; an empty line is Enter; `;` starts a comment. The history shows each line as `SCRIPT  12: LAYER` then its message. Stops at the first line refused: `SCRIPT  Stopped at line 14: "LAYR" is not a command.` Esc stops it: `SCRIPT  Stopped by Esc at line 9 of 40.` End: `SCRIPT  layers.scr: 40 lines run · ⌘Z undoes it all`. One undo step for the whole file (D3). Commands that open a file window, save, close or quit are refused in a script (`SCRIPT  Line 3: SAVE is not run from a script.`). |
 | E3 | RECORD / STOP | — | Not in this batch (D1). |
+| E2a | **LAYER N** `<name>` (added on approval) | `LAYER N E-LIGHT` | Adds a drawn layer with that name; the same naming rules and refusals as Rename in the layer palette. Message `LAYER  E-LIGHT added · ⌘Z to undo`. A name already used: `LAYER  E-LIGHT already exists.` `LAYER N` with no name keeps today's behaviour (`Layer1`, `Layer2`…). |
 
 Rules of the file:
 
@@ -45,13 +46,13 @@ Rules of the file:
 - Refused in a script: OPEN, NEW, SAVE (all forms), SAVEAS, CLOSE, CLOSEALL, PLOT, PUBLISH, EXIT and SCRIPT itself. Each is named and the script stops.
 - On a stop, the drawing goes back to what it was before the script (D4). The message for a stop adds a second history line: `SCRIPT  Nothing was changed.`
 
-Sample file, `office-setup.scr` (12 lines: 1 comment, 11 run):
+Sample file, `office-setup.scr` (12 lines: 1 comment, 11 run), with named layers:
 
 ```
- 1  ; office-setup.scr: two layers, a text height, a title note
- 2  LAYER N
- 3  LAYER N
- 4  CLAYER Layer2
+ 1  ; office-setup.scr: two named layers, a text height, a title note
+ 2  LAYER N E-LIGHT
+ 3  LAYER N E-POWER
+ 4  CLAYER E-POWER
  5  TH
  6  3.5
  7  T
@@ -62,7 +63,7 @@ Sample file, `office-setup.scr` (12 lines: 1 comment, 11 run):
 12
 ```
 
-Lines 9 and 10 are Enter (height and rotation kept); line 12 ends TEXT. Result in a blank drawing: layers `Layer1` and `Layer2` (current), new text 3.5 mm on paper, and the note "OFFICE SETUP" at 20,10.
+Lines 9 and 10 are Enter (height and rotation kept); line 12 ends TEXT. Result in a blank drawing: layers `E-LIGHT` and `E-POWER` (current), new text 3.5 mm on paper, and the note "OFFICE SETUP" at 20,10.
 
 History of the run: `SCRIPT  office-setup.scr: 11 lines run · ⌘Z undoes it all`.
 
@@ -89,8 +90,8 @@ One PR. A pure `src/model/cadScript.ts` (`parseScript` for lines and comments, `
 
 ## Decisions
 
-- **D1. Scope:** ALIASEDIT (opens the built page) and SCRIPT now; RECORD later (recommended); or RECORD too.
-- **D2. Where scripts come from:** picked with the file picker each time, the last folder remembered (recommended); or a Scripts folder in the LV Database with a list to pick from.
-- **D3. Undo:** the whole file is one undo step (recommended); or one step per command.
-- **D4. Errors:** stop at the first refused line, the drawing as it was before the script (recommended); or skip the line and go on.
-- **D5. Ribbon:** none; typed commands only (recommended); or a Run script button on the Output or Manage panel.
+- **D1. Scope:** ALIASEDIT (opens the built page) and SCRIPT now; RECORD later (recommended); or RECORD too. **Approved.**
+- **D2. Where scripts come from:** picked with the file picker each time, the last folder remembered (recommended); or a Scripts folder in the LV Database with a list to pick from. **Approved.**
+- **D3. Undo:** the whole file is one undo step (recommended); or one step per command. **Approved.**
+- **D4. Errors:** stop at the first refused line, the drawing as it was before the script (recommended); or skip the line and go on. **Approved.**
+- **D5. Ribbon:** none; typed commands only (recommended); or a Run script button on the Output or Manage panel. **Approved.**

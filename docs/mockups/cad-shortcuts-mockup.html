@@ -63,15 +63,15 @@ th{background:#eef0f2}
 <div class="fl">Filter 221 commands</div>
 <div class="tb"><div class="tr h"><span>Command</span><span>Typed names</span></div><div class="tr"><span>Line</span><span><span class="al">L</span><span class="al">LINE</span><span class="add">+</span></span></div><div class="tr"><span>Copy</span><span><span class="al">CO</span><span class="al">CP</span><span class="al">COPY</span><span class="add">+</span></span></div><div class="tr"><span>Label along a line</span><span><span class="al">LBL</span><span class="al">LINELABEL</span><span class="al own">LL ×</span><span class="add">+</span></span></div><div class="wr">Name already used: LA is the typed name of Layer palette on or off. Choose another.</div><div class="tr"><span>Layer palette on or off</span><span><span class="al">LM</span><span class="al">LAYER</span><span class="al">LAYERMANAGER</span><span class="al">LAYMAN</span><span class="al">LA</span><span class="add">+</span></span></div></div>
 <div class="nt">Add a typed name of your own to any command. The standard names stay.</div></div></div></div><div class="cmd w">Command: ALIASEDIT<span style="color:#A3ABB5">   (new name; the window itself is built)</span></div><p class="cap">Drawn as it is: your own names have an amber edge and ×; standard names have none. A name already taken is refused under its row.</p></div>
-<div class="cell"><h3>2. The file: office-setup.scr<span class="nw">New</span></h3><div class="src"><div><b>1</b><span><i>; office-setup.scr: two layers, a text height, a title note</i></span></div><div><b>2</b><span>LAYER N</span></div><div><b>3</b><span>LAYER N</span></div><div><b>4</b><span>CLAYER Layer2</span></div><div><b>5</b><span>TH</span></div><div><b>6</b><span>3.5</span></div><div><b>7</b><span>T</span></div><div><b>8</b><span>20,10</span></div><div><b>9</b><span>&nbsp;</span></div><div><b>10</b><span>&nbsp;</span></div><div><b>11</b><span>OFFICE SETUP</span></div><div><b>12</b><span>&nbsp;</span></div></div><p class="cap">12 lines: 1 comment (line 1), 11 run. Lines 9 and 10 are empty (Enter for height and rotation); line 12 ends TEXT.</p></div>
+<div class="cell"><h3>2. The file: office-setup.scr<span class="nw">New</span></h3><div class="src"><div><b>1</b><span><i>; office-setup.scr: two named layers, a text height, a title note</i></span></div><div><b>2</b><span>LAYER N E-LIGHT</span></div><div><b>3</b><span>LAYER N E-POWER</span></div><div><b>4</b><span>CLAYER E-POWER</span></div><div><b>5</b><span>TH</span></div><div><b>6</b><span>3.5</span></div><div><b>7</b><span>T</span></div><div><b>8</b><span>20,10</span></div><div><b>9</b><span>&nbsp;</span></div><div><b>10</b><span>&nbsp;</span></div><div><b>11</b><span>OFFICE SETUP</span></div><div><b>12</b><span>&nbsp;</span></div></div><p class="cap">12 lines: 1 comment (line 1), 11 run. Lines 9 and 10 are empty (Enter for height and rotation); line 12 ends TEXT.</p></div>
 <div class="cell wide"><h3>3. Running: the history and the result<span class="nw">New</span></h3><div class="row1"><div class="r1l"><div class="cmd w">Command: SCRIPT
 SCRIPT  Script file: office-setup.scr
-SCRIPT   2: LAYER N
-LAYER  Layer1 added · ⌘Z to undo
-SCRIPT   3: LAYER N
-LAYER  Layer2 added · ⌘Z to undo
-SCRIPT   4: CLAYER Layer2
-CLAYER  Current layer: Layer2 · ⌘Z to undo
+SCRIPT   2: LAYER N E-LIGHT
+LAYER  E-LIGHT added · ⌘Z to undo
+SCRIPT   3: LAYER N E-POWER
+LAYER  E-POWER added · ⌘Z to undo
+SCRIPT   4: CLAYER E-POWER
+CLAYER  Current layer: E-POWER · ⌘Z to undo
 SCRIPT   5: TH
 TXTHEIGHT  Height on paper (mm) for new text 1.8 · 2.5 · 3.5 · 5 · 7 · 10 · 14 · 20 &lt;2.5&gt;:
 SCRIPT   6: 3.5
@@ -87,13 +87,13 @@ TEXT  Enter text:
 SCRIPT  11: OFFICE SETUP
 Text "OFFICE SETUP"
 SCRIPT  12:
-SCRIPT  office-setup.scr: 11 lines run · ⌘Z undoes it all</div></div><div style="width:760px;flex:none"><div class="cv"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 240" style="display:block;flex:1;min-width:0"><rect width="560" height="240" fill="#15171A"/><text x="60" y="180" font-family="-apple-system,Segoe UI,system-ui,sans-serif" font-size="22" fill="#7fd1ff">OFFICE SETUP</text><text x="60" y="200" font-size="11" fill="#8a929b" font-family="-apple-system,system-ui,sans-serif">at 20,10 · 3.5 mm on paper</text></svg><div class="lp"><div class="t">Layers (3)</div><div class="">0</div><div class="">Layer1</div><div class="cur">Layer2 (current)</div></div></div><p class="cap">After the run: 2 layers added (3 in the list), Layer2 current, the note OFFICE SETUP at 20,10. One ⌘Z removes all of it.</p></div></div></div>
+SCRIPT  office-setup.scr: 11 lines run · ⌘Z undoes it all</div></div><div style="width:760px;flex:none"><div class="cv"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 240" style="display:block;flex:1;min-width:0"><rect width="560" height="240" fill="#15171A"/><text x="60" y="180" font-family="-apple-system,Segoe UI,system-ui,sans-serif" font-size="22" fill="#7fd1ff">OFFICE SETUP</text><text x="60" y="200" font-size="11" fill="#8a929b" font-family="-apple-system,system-ui,sans-serif">at 20,10 · 3.5 mm on paper</text></svg><div class="lp"><div class="t">Layers (3)</div><div class="">0</div><div class="">E-LIGHT</div><div class="cur">E-POWER (current)</div></div></div><p class="cap">After the run: 2 layers added (3 in the list), E-POWER current, the note OFFICE SETUP at 20,10. One ⌘Z removes all of it.</p></div></div></div>
 <div class="cell wide"><h3>4. Stopped: line 14 of layers.scr is mistyped<span class="nw">New</span></h3><div class="row1"><div class="r1l"><div class="cmd w">Command: SCRIPT
 SCRIPT  Script file: layers.scr
-SCRIPT  12: LAYER N
-LAYER  Layer11 added · ⌘Z to undo
-SCRIPT  13: LAYER N
-LAYER  Layer12 added · ⌘Z to undo
+SCRIPT  12: LAYER N E-LIGHT
+LAYER  E-LIGHT added · ⌘Z to undo
+SCRIPT  13: LAYER N E-POWER
+LAYER  E-POWER added · ⌘Z to undo
 SCRIPT  14: LAYR
 Unknown command "LAYR". Press F1 for the list.
 SCRIPT  Stopped at line 14: "LAYR" is not a command.
@@ -102,9 +102,10 @@ SCRIPT  Nothing was changed.</div></div><div style="width:760px;flex:none"><div 
 <h2>The commands</h2><table><tr><th>#</th><th>Command (aliases)</th><th>Prompts</th><th>Result</th></tr>
 <tr><td>E1</td><td><b>ALIASEDIT</b> <span class="nw">New</span></td><td>—</td><td>Opens Options at Shortcuts &amp; aliases, Typed names tab. Nothing else new: the window is built (v2.278).</td></tr>
 <tr><td>E2</td><td><b>SCRIPT, SCR</b> <span class="nw">New</span></td><td>A file picker (.scr, .txt) → runs it</td><td>Each line is typed into the command line as if typed: a command, a value, an option letter, x,y or @x,y for points; an empty line is Enter; ; starts a comment. The history shows each line as SCRIPT  12: LAYER then its message. Stops at the first line refused. Esc stops it: SCRIPT  Stopped by Esc at line 9 of 40. End: SCRIPT  layers.scr: 40 lines run · ⌘Z undoes it all. One undo step for the whole file. Commands that open a file window, save, close or quit are refused: SCRIPT  Line 3: SAVE is not run from a script.</td></tr>
-<tr><td>E3</td><td>RECORD / STOP</td><td>—</td><td>Not in this batch (D1).</td></tr></table>
+<tr><td>E3</td><td>RECORD / STOP</td><td>—</td><td>Not in this batch (D1).</td></tr>
+<tr><td>E2a</td><td><b>LAYER N &lt;name&gt;</b> <span class="nw">New</span></td><td>LAYER N E-LIGHT</td><td>Adds a drawn layer with that name; the same naming rules as Rename. Message: LAYER  E-LIGHT added · ⌘Z to undo. A name already used: LAYER  E-LIGHT already exists. LAYER N with no name keeps today's Layer1, Layer2.</td></tr></table>
 <h2>Right-click and ribbon</h2><p>No menu or ribbon change: typed commands only.</p>
-<h2>Decisions</h2><div class="cards"><div class="mk-card"><h3>D1. Scope<span class="rec">Recommended</span></h3><p>ALIASEDIT (opens the built page) and SCRIPT now; RECORD later. Or RECORD too.</p></div><div class="mk-card"><h3>D2. Where scripts come from<span class="rec">Recommended</span></h3><p>Picked with the file picker each time, the last folder remembered. Or a Scripts folder in the LV Database with a list to pick from.</p></div><div class="mk-card"><h3>D3. Undo<span class="rec">Recommended</span></h3><p>The whole file is one undo step. Or one step per command.</p></div><div class="mk-card"><h3>D4. Errors<span class="rec">Recommended</span></h3><p>Stop at the first refused line, the drawing as it was before the script. Or skip the line and go on.</p></div><div class="mk-card"><h3>D5. Ribbon<span class="rec">Recommended</span></h3><p>None; typed commands only. Or a Run script button on the Output or Manage panel.</p></div></div>
+<h2>Decisions</h2><div class="cards"><div class="mk-card"><h3>D1. Scope<span class="rec">Recommended</span></h3><p>ALIASEDIT (opens the built page) and SCRIPT now; RECORD later. Or RECORD too. <b>Approved.</b></p></div><div class="mk-card"><h3>D2. Where scripts come from<span class="rec">Recommended</span></h3><p>Picked with the file picker each time, the last folder remembered. Or a Scripts folder in the LV Database with a list to pick from. <b>Approved.</b></p></div><div class="mk-card"><h3>D3. Undo<span class="rec">Recommended</span></h3><p>The whole file is one undo step. Or one step per command. <b>Approved.</b></p></div><div class="mk-card"><h3>D4. Errors<span class="rec">Recommended</span></h3><p>Stop at the first refused line, the drawing as it was before the script. Or skip the line and go on. <b>Approved.</b></p></div><div class="mk-card"><h3>D5. Ribbon<span class="rec">Recommended</span></h3><p>None; typed commands only. Or a Run script button on the Output or Manage panel. <b>Approved.</b></p></div></div>
 <div class="foot">A script only types what you could type: it adds no new way to change a drawing, and its work is ordinary drawn geometry, black on printed sheets.</div>
 </div>
 <script>document.head.appendChild(document.createElement('style')).textContent='@page{size:1952px '+Math.ceil(document.documentElement.scrollHeight)+'px;margin:0}'</script>
