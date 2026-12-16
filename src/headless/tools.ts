@@ -18,6 +18,8 @@ import { EXPORT_TOOLS } from './exportTools';
 import { EXCHANGE_TOOLS } from './exchangeTools';
 import { ELV_TOOLS } from './elvTools';
 import { BUILDING_TOOLS } from './buildingTools';
+import { ASSISTANT_TOOLS } from './assistantTools';
+import { substationSchedule } from '../calc/substationSchedule';
 import { CAD_TOOLS } from './cadTools';
 
 /** The tools the command line, the MCP server and the local API offer — one list, so the three
@@ -74,6 +76,9 @@ const phases = z.union([z.literal(1), z.literal(3)]).default(3).describe('1 or 3
 const voltage = z.number().positive().default(415).describe('System voltage, V (phase-phase for 3 phase, phase-neutral for 1 phase)');
 const pf = z.number().min(0).max(1).default(0.85).describe('Power factor');
 
+/** Numbers to two decimal places, for results that come straight from a calculation. */
+const rounded = (v: unknown): unknown => (typeof v === 'number' ? Math.round(v * 100) / 100 : Array.isArray(v) ? v.map(rounded) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, rounded(x)])) : v);
+
 async function open(args: Record<string, unknown>, ctx: ToolContext): Promise<{ p: Project; run: CalcRun }> {
   const { project: p } = await openProjectFull({ ref: String(args.project ?? ''), folder: ctx.folder, anywhere: ctx.anywhere });
   return { p, run: runCalculations(p) };
@@ -106,6 +111,17 @@ export const TOOLS: Tool[] = [
     run: async (a, ctx) => {
       const { p, run } = await open(a, ctx);
       return projectSummaryOf(p, run);
+    }
+  },
+  {
+    name: 'mv_schedule',
+    title: 'MV side substation schedule',
+    description: 'The MV side tab\'s substation schedule: per substation its RMUs and transformers, installed and firm (N-1) kVA, demand, loading and MV current, then a total row and the transformer loading limit, %.',
+    input: { project },
+    usesProject: true,
+    run: async (a, ctx) => {
+      const { p } = await open(a, ctx);
+      return rounded(substationSchedule(p));
     }
   },
   {
@@ -240,7 +256,7 @@ export const TOOLS: Tool[] = [
 ];
 
 /** Every tool, read-only ones first. */
-export const allTools = (): Tool[] => [...TOOLS, ...EDIT_TOOLS, ...BUILDING_TOOLS, ...CAD_TOOLS, ...EXCHANGE_TOOLS, ...ELV_TOOLS, ...EXPORT_TOOLS];
+export const allTools = (): Tool[] => [...TOOLS, ...EDIT_TOOLS, ...BUILDING_TOOLS, ...ASSISTANT_TOOLS, ...CAD_TOOLS, ...EXCHANGE_TOOLS, ...ELV_TOOLS, ...EXPORT_TOOLS];
 /** Tool groups a server can leave out (--tools): an AI client reads every offered tool's description and inputs at the
  * start of each conversation, so a session that only designs panels need not pay for the CAD, ELV, exchange and export
  * tools. The core tools (projects, panels, circuits, checks, changes, buildings) are always offered. */
