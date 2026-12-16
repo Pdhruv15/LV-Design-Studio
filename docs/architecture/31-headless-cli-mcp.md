@@ -13,7 +13,7 @@
 
 All three call the same `callTool` (`src/headless/tools.ts:332`), which checks the arguments against the tool's input schema (zod = a library that checks the shape and range of each input; `.strict()` refuses unknown inputs) before the tool runs.
 
-The two servers can offer fewer tools: `lvds mcp --tools cad,export` (also `lvds serve` and `lvds mcp-config`) offers the core tools (projects, panels, circuits, checks, changes, buildings) and only the named groups — `calc`, `cad`, `exchange`, `elv`, `export` (`TOOL_GROUPS`, `groupOf`, `parseGroups` in `src/headless/tools.ts`). An AI client reads every offered tool's description and inputs at the start of each conversation: with `--write`, all 47 tools are about 13,100 tokens, the core tools alone (`--tools core`) about 4,900. Without `--tools`, every group is offered as before.
+The two servers can offer fewer tools: `lvds mcp --tools cad,export` (also `lvds serve` and `lvds mcp-config`) offers the core tools (projects, panels, circuits, checks, changes, buildings) and only the named groups — `calc`, `cad`, `exchange`, `elv`, `export` (`TOOL_GROUPS`, `groupOf`, `parseGroups` in `src/headless/tools.ts`). An AI client reads every offered tool's description and inputs at the start of each conversation: with `--write`, all 50 tools are about 13,100 tokens (measured before run_command, check_command and mv_schedule were added), the core tools alone (`--tools core`) about 4,900. Without `--tools`, every group is offered as before.
 
 **Lists as columns and rows on MCP** (`src/headless/compact.ts` `compactRows`): a list of three or more records is sent once as `{ "columns": [...], "rows": [[...], ...] }` instead of repeating every name in every record; a value a record does not have is `null`, and the server's instructions say how to read it. On a 30-panel network `list_panels` is 47 % smaller, `circuit_results` 40 %, `get_panel` 38 %, `run_checks` 20 %. `lvds mcp --full-rows` sends records; the command line and the local API always do.
 
@@ -35,6 +35,8 @@ The installer carries it in `resources/lvds` (`package.json` `extraResources`) w
 | Short circuit / fault level (06) | Yes | `list_panels` (faultKA), `circuit_results`, `calc_fault_level`, `calc_transformer` | |
 | Discrimination / selectivity (10) | Partly | `run_checks` issues | no TCC curves, no device settings |
 | Load flow engines, OpenDSS, Python (16) | No | — | |
+| MV side substation schedule (12) | Yes (read) | `mv_schedule` | `substationSchedule`, as the MV side tab |
+| Project Assistant commands | Yes | `check_command`, `run_command` | `src/assistant/policy.ts` `checkCommand`, `setup.ts` `previewSetup`; a change to what exists needs `confirm`; no job folder |
 | Enclosure / Form 4 (17) | No | — | |
 | Lighting / emergency lighting (18) | No (except import) | luminaire rows via `exchange_apply` | no lux calc |
 | Cable schedule, tray, containment (19) | Report only | reports `cable-schedule`, `tray-schedule`, `containment` | |
@@ -60,6 +62,7 @@ There is no in-memory store here: each tool call opens the project file, works o
 | `src/headless/api.ts` | server | `createApi` (:59), `startApi`, `tokenMatches`, `writeApiToken`, `fromQuery` (:24), `readBody` | 127.0.0.1-only HTTP JSON API with bearer token, refuses browser requests (Origin / Sec-Fetch-Site), writes only by POST JSON. |
 | `src/headless/tools.ts` | tools (read) | `TOOLS`, `allTools`, `offeredTools`, `toolByName`, `callTool` (:332), `circuitRow` (:287), `circuitIssues` (:306), `clientLabel`, `r` | Read tools and 7 quick calcs; the one input-checking path. |
 | `src/headless/editTools.ts` | tools (write) | `EDIT_TOOLS`, `edit` (:53), `proposal` (:92), `proposeTool`, `supplyOrder`, `BOARD_RATING` (:85), `authorOf` | Proposals, structure changes, `set_supply` (the values given from upstream for a first panel, its source `kind` and the source rating `ratedKva`, `xdPct`, `faultMultiple`: input data, written after a preview; with a rating the fault level is calculated and `get_panel` reports it as `supplyFaultLevel`), delete with `approvedBy`, `list_changes`, `undo_change`; checks before/after every change. |
+| `src/headless/assistantTools.ts` | tools (write) | `ASSISTANT_TOOLS` (`check_command`, `run_command`), `planned` | Project Assistant commands through `checkCommand` and `previewSetup`; two confirmations (`confirm` = preview summary) for a change to what exists. |
 | `src/headless/buildingTools.ts` | tools (write) | `BUILDING_TOOLS` (`add_building`, `add_level`) | Buildings and levels so an exchange rooms package can be placed. |
 | `src/headless/cadTools.ts` | tools | `CAD_TOOLS` (`cad_plan`, `rooms_from_cad`), `readPlan`, `layerMap`, `findLevel`, `withChosenUnits` | DWG/DXF read by the built-in Rust/WASM reader; rooms into Building information. |
 | `src/headless/exchangeTools.ts` | tools | `EXCHANGE_TOOLS`, `readFile`, `checked`, `summary` | Exchange package check, review, apply with hash and approver. |
