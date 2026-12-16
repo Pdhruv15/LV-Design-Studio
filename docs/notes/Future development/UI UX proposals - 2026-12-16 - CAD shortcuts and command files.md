@@ -46,7 +46,7 @@ Rules of the file:
 - Refused in a script: OPEN, NEW, SAVE (all forms), SAVEAS, CLOSE, CLOSEALL, PLOT, PUBLISH, EXIT and SCRIPT itself. Each is named and the script stops.
 - On a stop, the drawing goes back to what it was before the script (D4). The message for a stop adds a second history line: `SCRIPT  Nothing was changed.`
 
-Sample file, `office-setup.scr` (12 lines: 1 comment, 11 run), with named layers:
+Sample file, `office-setup.scr` (13 lines: 1 comment, 12 run), with named layers:
 
 ```
  1  ; office-setup.scr: two named layers, a text height, a title note
@@ -54,18 +54,19 @@ Sample file, `office-setup.scr` (12 lines: 1 comment, 11 run), with named layers
  3  LAYER N E-POWER
  4  CLAYER E-POWER
  5  TH
- 6  3.5
- 7  T
- 8  20,10
- 9
+ 6
+ 7  3.5
+ 8  T
+ 9  20,10
 10
-11  OFFICE SETUP
-12
+11
+12  OFFICE SETUP
+13
 ```
 
-Lines 9 and 10 are Enter (height and rotation kept); line 12 ends TEXT. Result in a blank drawing: layers `E-LIGHT` and `E-POWER` (current), new text 3.5 mm on paper, and the note "OFFICE SETUP" at 20,10.
+Line 6 is Enter: with nothing picked, TH first asks which texts to change and Enter means "the height for new text" (found when the sample was run in the built app; the proposal had left it out). Lines 10 and 11 are Enter (height and rotation kept); line 13 ends TEXT. Result in a drawing without these layers: layers `E-LIGHT` and `E-POWER` (current), new text 3.5 mm on paper, and the note "OFFICE SETUP" at 20,10. (A drawing that already has a layer of that name stops the script at line 2: `LAYER  E-LIGHT already exists.`)
 
-History of the run: `SCRIPT  office-setup.scr: 11 lines run · ⌘Z undoes it all`.
+History of the run: `SCRIPT  office-setup.scr: 12 lines run · ⌘Z undoes it all`.
 
 ## How it would work inside the app
 

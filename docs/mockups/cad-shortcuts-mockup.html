@@ -63,7 +63,7 @@ th{background:#eef0f2}
 <div class="fl">Filter 221 commands</div>
 <div class="tb"><div class="tr h"><span>Command</span><span>Typed names</span></div><div class="tr"><span>Line</span><span><span class="al">L</span><span class="al">LINE</span><span class="add">+</span></span></div><div class="tr"><span>Copy</span><span><span class="al">CO</span><span class="al">CP</span><span class="al">COPY</span><span class="add">+</span></span></div><div class="tr"><span>Label along a line</span><span><span class="al">LBL</span><span class="al">LINELABEL</span><span class="al own">LL ×</span><span class="add">+</span></span></div><div class="wr">Name already used: LA is the typed name of Layer palette on or off. Choose another.</div><div class="tr"><span>Layer palette on or off</span><span><span class="al">LM</span><span class="al">LAYER</span><span class="al">LAYERMANAGER</span><span class="al">LAYMAN</span><span class="al">LA</span><span class="add">+</span></span></div></div>
 <div class="nt">Add a typed name of your own to any command. The standard names stay.</div></div></div></div><div class="cmd w">Command: ALIASEDIT<span style="color:#A3ABB5">   (new name; the window itself is built)</span></div><p class="cap">Drawn as it is: your own names have an amber edge and ×; standard names have none. A name already taken is refused under its row.</p></div>
-<div class="cell"><h3>2. The file: office-setup.scr<span class="nw">New</span></h3><div class="src"><div><b>1</b><span><i>; office-setup.scr: two named layers, a text height, a title note</i></span></div><div><b>2</b><span>LAYER N E-LIGHT</span></div><div><b>3</b><span>LAYER N E-POWER</span></div><div><b>4</b><span>CLAYER E-POWER</span></div><div><b>5</b><span>TH</span></div><div><b>6</b><span>3.5</span></div><div><b>7</b><span>T</span></div><div><b>8</b><span>20,10</span></div><div><b>9</b><span>&nbsp;</span></div><div><b>10</b><span>&nbsp;</span></div><div><b>11</b><span>OFFICE SETUP</span></div><div><b>12</b><span>&nbsp;</span></div></div><p class="cap">12 lines: 1 comment (line 1), 11 run. Lines 9 and 10 are empty (Enter for height and rotation); line 12 ends TEXT.</p></div>
+<div class="cell"><h3>2. The file: office-setup.scr<span class="nw">New</span></h3><div class="src"><div><b>1</b><span><i>; office-setup.scr: two named layers, a text height, a title note</i></span></div><div><b>2</b><span>LAYER N E-LIGHT</span></div><div><b>3</b><span>LAYER N E-POWER</span></div><div><b>4</b><span>CLAYER E-POWER</span></div><div><b>5</b><span>TH</span></div><div><b>6</b><span>&nbsp;</span></div><div><b>7</b><span>3.5</span></div><div><b>8</b><span>T</span></div><div><b>9</b><span>20,10</span></div><div><b>10</b><span>&nbsp;</span></div><div><b>11</b><span>&nbsp;</span></div><div><b>12</b><span>OFFICE SETUP</span></div><div><b>13</b><span>&nbsp;</span></div></div><p class="cap">13 lines: 1 comment (line 1), 12 run. Line 6 is empty (Enter: height for new text); lines 10 and 11 are empty (Enter for height and rotation); line 13 ends TEXT.</p></div>
 <div class="cell wide"><h3>3. Running: the history and the result<span class="nw">New</span></h3><div class="row1"><div class="r1l"><div class="cmd w">Command: SCRIPT
 SCRIPT  Script file: office-setup.scr
 SCRIPT   2: LAYER N E-LIGHT
@@ -73,21 +73,23 @@ LAYER  E-POWER added · ⌘Z to undo
 SCRIPT   4: CLAYER E-POWER
 CLAYER  Current layer: E-POWER · ⌘Z to undo
 SCRIPT   5: TH
+TXTHEIGHT  Select texts and dimensions, then Enter (Enter with none: the height for new text):
+SCRIPT   6:
 TXTHEIGHT  Height on paper (mm) for new text 1.8 · 2.5 · 3.5 · 5 · 7 · 10 · 14 · 20 &lt;2.5&gt;:
-SCRIPT   6: 3.5
+SCRIPT   7: 3.5
 TXTHEIGHT  New text 3.5 mm on paper at 1:100 · ⌘Z to undo
-SCRIPT   7: T
+SCRIPT   8: T
 TEXT  Specify start point of text:
-SCRIPT   8: 20,10
+SCRIPT   9: 20,10
 TEXT  Specify height &lt;3.5 mm&gt;:
-SCRIPT   9:
-TEXT  Specify rotation angle &lt;0&gt;:
 SCRIPT  10:
+TEXT  Specify rotation angle &lt;0&gt;:
+SCRIPT  11:
 TEXT  Enter text:
-SCRIPT  11: OFFICE SETUP
-Text "OFFICE SETUP"
-SCRIPT  12:
-SCRIPT  office-setup.scr: 11 lines run · ⌘Z undoes it all</div></div><div style="width:760px;flex:none"><div class="cv"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 240" style="display:block;flex:1;min-width:0"><rect width="560" height="240" fill="#15171A"/><text x="60" y="180" font-family="-apple-system,Segoe UI,system-ui,sans-serif" font-size="22" fill="#7fd1ff">OFFICE SETUP</text><text x="60" y="200" font-size="11" fill="#8a929b" font-family="-apple-system,system-ui,sans-serif">at 20,10 · 3.5 mm on paper</text></svg><div class="lp"><div class="t">Layers (3)</div><div class="">0</div><div class="">E-LIGHT</div><div class="cur">E-POWER (current)</div></div></div><p class="cap">After the run: 2 layers added (3 in the list), E-POWER current, the note OFFICE SETUP at 20,10. One ⌘Z removes all of it.</p></div></div></div>
+SCRIPT  12: OFFICE SETUP
+Text "OFFICE SETUP" · ⌘Z to undo
+SCRIPT  13:
+SCRIPT  office-setup.scr: 12 lines run · ⌘Z undoes it all</div></div><div style="width:760px;flex:none"><div class="cv"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 240" style="display:block;flex:1;min-width:0"><rect width="560" height="240" fill="#15171A"/><text x="60" y="180" font-family="-apple-system,Segoe UI,system-ui,sans-serif" font-size="22" fill="#7fd1ff">OFFICE SETUP</text><text x="60" y="200" font-size="11" fill="#8a929b" font-family="-apple-system,system-ui,sans-serif">at 20,10 · 3.5 mm on paper</text></svg><div class="lp"><div class="t">Layers (3)</div><div class="">0</div><div class="">E-LIGHT</div><div class="cur">E-POWER (current)</div></div></div><p class="cap">After the run: 2 layers added (3 in the list), E-POWER current, the note OFFICE SETUP at 20,10. One ⌘Z removes all of it.</p></div></div></div>
 <div class="cell wide"><h3>4. Stopped: line 14 of layers.scr is mistyped<span class="nw">New</span></h3><div class="row1"><div class="r1l"><div class="cmd w">Command: SCRIPT
 SCRIPT  Script file: layers.scr
 SCRIPT  12: LAYER N E-LIGHT

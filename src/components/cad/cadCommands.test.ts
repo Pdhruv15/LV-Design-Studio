@@ -35,6 +35,8 @@ const BEFORE: Record<string, string> = {
 };
 // Added since: the text and dimension styles (STYLE, DIMSTYLE).
 const ADDED: Record<string, string> = {
+  // Batch 7: typed names window and command files.
+  ALIASEDIT: '!aliasEdit', SCRIPT: '!script', SCR: '!script',
   // Dimensions panel (v2.273): DIM takes its kind from what is clicked; Aligned has its own tool; DIMLAYER.
   CL: '!copyLevels', COPYLEVELS: '!copyLevels',
   DIMALIGNED: 'dimal', DAL: 'dimal', DIMLAYER: '!dimLayer', QDIM: 'qdim', DIMSPACE: 'dimspace', DIMBREAK: 'dimbreak', DIMTEDIT: 'dimtedit', DIMTED: 'dimtedit',

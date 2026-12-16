@@ -153,7 +153,8 @@ import { readRefFile } from './refFiles';
 import { blockStandIn, standInHandle, standInsFor, takeOverNote, takeOverSummary, type BlockInfo, type TakeOverCtx } from '../../model/cadTakeOver';
 import { drawnLayers, effective, layerStylesOf, LINETYPES, matchedProps, styleOf, withProps, type ObjectProps } from '../../model/cadLayerStyle';
 import { colourCss, colourLabel } from '../../model/cadColours';
-import { applyLayerPatch, archOnOf, currentLayerOf, extentsOf, isolate, layerFileOf, layersToChange, newLayerName, newPropsOf, renameLayer, restoreState, unisolate, withCurrentLayer, withNewLayer, withNewProps, withoutLayer, withoutState, withSavedState, BAD_CHARS, type LayerPatch } from '../../model/cadLayerState';
+import { parseScript, scriptEcho, scriptEnd, scriptEscStop, scriptFailure, scriptRefusal, SCRIPT_UNCHANGED, type ScriptLine } from '../../model/cadScript';
+import { applyLayerPatch, archOnOf, currentLayerOf, extentsOf, isolate, layerFileOf, layersToChange, newLayerName, newLayerRefusal, newPropsOf, renameLayer, restoreState, unisolate, withCurrentLayer, withNewLayer, withNewProps, withoutLayer, withoutState, withSavedState, BAD_CHARS, type LayerPatch } from '../../model/cadLayerState';
 import { annoFindings, fixHeights, isoAtLeast, layoutScaleOf, paperScaleOf, rescaleItems, rescaleTotal, type AnnoCtx, type AnnoFinding } from '../../model/cadRescale';
 import { followLinks, jumpLine, joinTexts, overkill, swlinkItems, textNumbers, tsumLine, tsumTotal, type TextPart } from '../../model/cadCleanup';
 import { angleBetween, copiesToLayer, idMaker, mergeLayers, mergeRefusal, objectsOn, toLayer, walkOrder, walkStep } from '../../model/cadLayerTools';
@@ -432,7 +433,7 @@ const DRAW_TOOLS: CadTool[] = ['point', 'line', 'xline', 'ray', 'pline', 'tray',
 const NO_ALIASES: OwnAliases = {};
 const NO_KEYS: OwnKeys = {};
 
-export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run: calcRun, onSheet, draft = DRAFT_DEFAULTS, autosaveMin = 2, onPrefs, aliases = NO_ALIASES, keys = NO_KEYS, appPrefs, folders, onOutput, onUndo, onRedo, canUndo = false, canRedo = false, undoLabel, redoLabel, onShow, onDetach, onDock, onMoveOut, onMoveBack }: {
+export default function CadPage({ cad, project, onChange: onChangeProp, onStatus, sheetUi, run: calcRun, onSheet, draft = DRAFT_DEFAULTS, autosaveMin = 2, onPrefs, aliases = NO_ALIASES, keys = NO_KEYS, appPrefs, folders, onOutput, onUndo, onRedo, canUndo = false, canRedo = false, undoLabel, redoLabel, onShow, onDetach, onDock, onMoveOut, onMoveBack }: {
   cad: CadState;
   /** Opens a board's load schedule, the SLD, the riser, the cable schedule or the ELV page (the right-click menus). */
   onShow?: (s: CadShow) => void;
@@ -486,6 +487,15 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
   const onPlot = (id: string) => void exportDrawingSet(project, setOf(project), calcRun, false, onStatus, [id], false);
   const { view, tool } = cad;
   const projRef = useRef(project); projRef.current = project;
+  // SCRIPT: the run in progress. Every change it makes after the first joins the first one's undo step (one ⌘Z undoes the run).
+  const scrRef = useRef<{ name: string; lines: ScriptLine[]; total: number; i: number; echo: string; stepped: boolean } | null>(null);
+  const [scrStep, setScrStep] = useState(0);
+  const scrFile = useRef<HTMLInputElement>(null);
+  const onChange = (next: Project, message: string, join?: boolean) => {
+    const s = scrRef.current;
+    onChangeProp(next, message, join || (s?.stepped ? true : undefined));
+    if (s) s.stepped = true;
+  };
   const toolRef = useRef(tool); toolRef.current = tool;
   // Objects of the opened drawing taken over as drawn objects by the first edit (their handles erased, stand-ins added): the
   // edit that follows joins that step, and an edit given up undoes it. `seen`: the project has shown the take-over.
@@ -4904,6 +4914,50 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
     if (!n) { setFindAsk(null); cad.say(`FIND  "${what}" is not in the texts drawn here.`); return; }
     setFindAsk({ step: 'with', what }); cad.say(`FIND  ${n} found for "${what}". Replace with (Enter: leave them):`);
   }
+  // SCRIPT plays one line per render: `run` reads the state of the screen, so the next line waits until this render has taken the last.
+  useEffect(() => {
+    const s = scrRef.current;
+    if (!s) return;
+    const prev = s.lines[s.i - 1];
+    if (prev) {
+      const at = cad.history.lastIndexOf(s.echo);
+      const failed = scriptFailure(prev.n, at < 0 ? [] : cad.history.slice(at + 1));
+      if (failed) { stopScript(failed); return; }
+    }
+    const l = s.lines[s.i];
+    if (!l) {
+      scrRef.current = null;
+      const end = scriptEnd(s.name, s.lines.length, s.stepped);
+      if (s.stepped) onChangeProp(projRef.current, end, true);
+      cad.say(end);
+      return;
+    }
+    const refused = scriptRefusal(l.n, l.text, aliases, tool === 'none');
+    if (refused) { stopScript(refused); return; }
+    s.echo = scriptEcho(l); s.i += 1;
+    cad.say(s.echo);
+    run(l.text);
+    setScrStep((x) => x + 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scrStep]);
+  /** SCRIPT stops: the message, then the drawing as it was (the run's one undo step taken back). */
+  function stopScript(message: string) {
+    const s = scrRef.current;
+    scrRef.current = null;
+    if (!s) return;
+    cad.say(message);
+    if (s.stepped) onUndo?.();
+    cad.say(SCRIPT_UNCHANGED);
+    cad.setTool('none');
+  }
+  function startScript(name: string, text: string) {
+    const { lines, total } = parseScript(text);
+    if (!view) { cad.say('SCRIPT  Open a drawing first.'); return; }
+    if (!lines.length) { cad.say(`SCRIPT  ${name}: no commands in the file.`); return; }
+    cad.say(`SCRIPT  Script file: ${name}`);
+    scrRef.current = { name, lines, total, i: 0, echo: '', stepped: false };
+    setScrStep((x) => x + 1);
+  }
   function run(text: string) {
     const raw = text.trim();
     const typedC = raw.toUpperCase().replace(/\s+/g, ' ');
@@ -5156,6 +5210,15 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
       setDrMode(({ F: 'front', B: 'back', A: 'above', U: 'under' } as Record<string, DrMode>)[dr[1][0].toUpperCase()]);
       cad.setTool('draworder'); return;
     }
+    // LAYER N and a name (LAYER N E-LIGHT): a new drawn layer with that name.
+    const ln = /^-?LAYER\s+N(?:EW)?\s+(.+)$/i.exec(raw.trim());
+    if (ln && view) {
+      setTyped((t) => [...t.filter((x) => x !== c), c].slice(-30));
+      const name = ln[1].trim(), why = newLayerRefusal(name, lRows.map((r) => r.name));
+      cad.say(`Command: LAYER N ${name}`);
+      if (why) cad.say(why); else change(withNewLayer(project, view.file, name), `LAYER  ${name} added · ⌘Z to undo`);
+      return;
+    }
     const cl = /^CLAYER\s+(.+)$/i.exec(raw.trim());
     if (cl && view) {
       setTyped((t) => [...t.filter((x) => x !== c), c].slice(-30));
@@ -5370,6 +5433,8 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
       publish: () => setPublishing(true),
       dsettings: () => setOptAt('snap'),
       options: () => setOptAt('last'),
+      aliasEdit: () => setOptAt('shortcuts'),
+      script: () => { if (!view) cad.say('SCRIPT  Open a drawing first.'); else if (scrRef.current) cad.say('SCRIPT  A script is running: Esc stops it.'); else scrFile.current?.click(); },
       unitsTab: () => setOptAt('drawing'),
       plot: () => { if (!view) cad.say('PLOT  Open a drawing first.'); else if (cad.layout) cad.say('PLOT  Use Output → Plot for this layout.'); else void exportAs('pdfView'); },
       properties: () => { if (!view) cad.say('PROPERTIES  Open a drawing first.'); else { setShowProps(true); cad.say('PROPERTIES  The properties palette is open (Ctrl/Cmd+1 folds it).'); } },
@@ -6345,6 +6410,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
       if (log) { setLog(null); return; }
       if (promptMenu) { setPromptMenu(null); return; }
       if (paperCtx) { setPaperCtx(null); return; }
+      if (scrRef.current) { const s = scrRef.current; stopScript(scriptEscStop(s.lines[s.i - 1]?.n ?? 0, s.total)); return; }
       cancel();
       return;
     }
@@ -7139,6 +7205,7 @@ export default function CadPage({ cad, project, onChange, onStatus, sheetUi, run
       {layoutDlg === 'manager' && view && mgrCtx && managerActs && <LayoutManagerDialog file={view.file} rows={managerRows(project, mgrCtx, view.layouts, units.factor * 1000)} active={cad.layout} setups={setupsOf(project).map((x) => ({ id: x.id, name: x.name }))}
         onOpen={pickLayout} onRename={managerActs.rename} onCopy={managerActs.copy} onMove={managerActs.move} onDelete={managerActs.remove} onApplySetup={managerActs.apply} onNew={() => addDrawingLayout(true)} onClose={() => setLayoutDlg(null)} />}
       {layoutDlg === 'scales' && <ScaleListDialog scales={scalesOf(project)} onClose={() => setLayoutDlg(null)} onSave={(list) => change(withScales(project, list), `SCALELISTEDIT  ${list.length} scales in the list · ⌘Z to undo`)} />}
+      <input ref={scrFile} type="file" accept=".scr,.txt" hidden aria-label="Script file" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) startScript(f.name, await f.text()); }} />
       {publishing && <PublishDialog project={project} run={calcRun} current={sheetL?.id} ticked={layouts.map((x) => x.id)} onClose={() => setPublishing(false)} onChange={(p) => onChange(p, 'Sheets issued · ⌘Z to undo')} onStatus={onStatus} onOpen={(id) => { setPublishing(false); onSheet?.(id); }} />}
       {folderDlg && <PlansFromFolder project={project} folder={folderDlg.folder} files={folderDlg.files} onApply={applyFolder} onClose={() => setFolderDlg(null)} />}
       {showXR && view && <RefManager file={view.file} level={floor ? floorLabel(project.building, floor) : undefined} x={xr} onAttach={() => void startAttach()} onClip={startClip} onBind={() => { setShowXR(false); const c = copyOf(/^DXF/i.test(view.info.format) ? 'dxf' : 'dwg', true); if (c) void writeCopy({ ...c, path: undefined }, false, false); }} onClose={() => setShowXR(false)} />}

@@ -193,7 +193,7 @@ Batch 3 redrawn on the app of 2 Dec 2026, with what already works today: `UI UX 
 Batch 4 redrawn on the app of 4 Dec 2026: `UI UX proposals - 2026-12-04 - CAD linked device tags.md`. DTAG built in v2.369.
 Batch 6 redrawn on the app of 6 Dec 2026: `UI UX proposals - 2026-12-06 - CAD housekeeping commands.md`. LAYCUR, COPYTOLAYER, LAYMRG, LAYWALK, ID, ANGLE built in v2.391. OVERKILL, TSUM, TXT2MTXT, JUMP, SWLINK built in v2.400.
 Batch 5 redrawn on the app of 7 Dec 2026: `UI UX proposals - 2026-12-07 - CAD paper and scale.md`. RESCALE, ANNOCHECK built in v2.418.
-Batch 7 redrawn on the app of 16 Dec 2026: `UI UX proposals - 2026-12-16 - CAD shortcuts and command files.md`.
+Batch 7 redrawn on the app of 16 Dec 2026: `UI UX proposals - 2026-12-16 - CAD shortcuts and command files.md`. ALIASEDIT, SCRIPT built in v2.483.
 
 ## Optional ribbon entries (approval needed; the commands work without them)
 

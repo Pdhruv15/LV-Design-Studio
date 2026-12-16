@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.483', date: '2026-12-16',
+    items: [
+      { title: 'Design CAD: Command files (SCRIPT)', text: 'SCRIPT plays a text file of commands, one per line, as if you typed them: set up an office\'s layers, text heights and standard notes in one go. It stops at the first line that fails and leaves the drawing as it was; one ⌘Z undoes a whole run. LAYER N now takes a name (LAYER N E-LIGHT), and ALIASEDIT opens your own typed names in Options.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
     version: '2.481', date: '2026-12-16',
     items: [
       { title: 'MV side tab', text: 'A new MV side tab next to the SLD holds everything above the LV main boards: a substation schedule (RMUs, transformers, installed and firm N−1 kVA, demand, loading and MV current per substation, with a total row), the grid supply settings in groups, the generators and their sync panel, transformer cards with their loading and the size needed, and the substations. RMUs are listed in a side panel and edit there with the same form as Edit RMU on the SLD. Panels → Transformers has moved here; the LV side stays on the SLD and the load schedules.' },
