@@ -33,3 +33,7 @@ D3 and D4 overlap the transformer selection review running in another session; i
 3. Transformers grid with market kVA list; step-up rows.
 4. New transformer fields (data model, fault study, BOQ, export).
 5. RMUs grid; drop the side panel.
+
+## Follow-up 2026-12-16: one row per transformer
+
+Mockup: `docs/mockups/mv-side-substation-rows-mockup.html` (+ `.png`). The user chose rows over T1 / T2 / T3 columns: each transformer has its own row, and the substation, loop and RMU cells (and the substation totals) are merged over the rows they hold. Insert transformer below (right-click or ⌘↵) adds the next way with the same rating and a new main board, growing the RMU RRT → RRTT → RRTTT. An RMU takes up to 3 transformers (RRTTT, as `rmuWays` in calc/hvSupply.ts); a fourth starts a second RMU in the same substation. A Collapse toggle shows equal units as rating × qty. "Hide empty substations" is dropped: the last row is always blank for a new substation, and empty substations are removed when leaving the page (⌘Z restores). Decisions D7–D11 in the mockup.
