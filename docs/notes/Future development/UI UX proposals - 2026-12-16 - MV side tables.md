@@ -41,3 +41,7 @@ Mockup: `docs/mockups/mv-side-substation-rows-mockup.html` (+ `.png`). The user 
 ## Follow-up 2026-12-16: plain cells and Edit dialogs
 
 Cells read as plain text, vertically centred; hover shows a thin box; typing, double-click or F2 edits in place, and a short list opens only while a list cell is being edited. Full details are edited in Edit substation / Edit transformer / Edit RMU dialogs with input boxes of one size (D12).
+
+## Answer 2026-12-16
+
+D1–D12 approved as recommended. Build in small steps, one PR each, starting with the Substations tab.
