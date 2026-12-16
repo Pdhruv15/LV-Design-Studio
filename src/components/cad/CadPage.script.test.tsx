@@ -113,7 +113,7 @@ describe('SCRIPT, ALIASEDIT and LAYER N <name> (batch 7)', () => {
   it('stops at a mistyped line and leaves the drawing as it was', async () => {
     await start();
     await script('layers.scr', 'LAYER N X-LIGHT\nLAYER N X-POWER\nLAYR\nLAYER N X-OTHER\n');
-    await until(() => said().includes('SCRIPT  Nothing was changed.'));
+    await until(() => said().includes('SCRIPT  Nothing was changed.')).catch((e) => { console.log(said().slice(-6).join('\n')); throw e; });
     expect(said()).toContain('SCRIPT  Stopped at line 3: "LAYR" is not a command.');
     expect(said()).not.toContain('SCRIPT   4: LAYER N X-OTHER');
     await flush();
@@ -124,11 +124,35 @@ describe('SCRIPT, ALIASEDIT and LAYER N <name> (batch 7)', () => {
   it('refuses SAVE in a script, and a script that starts another', async () => {
     await start();
     await script('a.scr', 'LAYER N X-LIGHT\nSAVE\n');
-    await until(() => said().includes('SCRIPT  Nothing was changed.'));
+    await until(() => said().includes('SCRIPT  Nothing was changed.')).catch((e) => { console.log(said().slice(-6).join('\n')); throw e; });
     expect(said()).toContain('SCRIPT  Line 2: SAVE is not run from a script.');
     expect(layers()).toEqual([]);
     await script('b.scr', 'SCRIPT\n');
     await until(() => said().filter((l) => l === 'SCRIPT  Nothing was changed.').length === 2);
     expect(said()).toContain('SCRIPT  Line 1: SCRIPT is not run from a script.');
+  });
+
+  it('stops on Esc and leaves the drawing as it was', async () => {
+    await start();
+    // A long file: Esc comes while it is still playing, after the first layers were added.
+    const lines = Array.from({ length: 400 }, (_, i) => `LAYER N X-L${i + 1}`);
+    // Outside act, so the run plays on its own while the test waits and presses Esc.
+    await command('SCRIPT');
+    const file = document.querySelector('input[aria-label="Script file"]') as HTMLInputElement;
+    Object.defineProperty(file, 'files', { value: [{ name: 'long.scr', text: async () => lines.join('\n') }], configurable: true });
+    const flag = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    flag.IS_REACT_ACT_ENVIRONMENT = false;
+    try {
+      file.dispatchEvent(new Event('change', { bubbles: true }));
+      for (let i = 0; i < 400 && !said().some((l) => /^SCRIPT {2}\d+: LAYER N X-L/.test(l)); i += 1) await new Promise((r) => setTimeout(r, 5));
+      document.querySelector('input[aria-label="Command"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      for (let i = 0; i < 400 && !said().includes('SCRIPT  Nothing was changed.'); i += 1) await new Promise((r) => setTimeout(r, 25));
+    } finally { flag.IS_REACT_ACT_ENVIRONMENT = true; }
+    expect(said()).toContain('SCRIPT  Nothing was changed.');
+    expect(said().some((l) => /^SCRIPT {2}Stopped by Esc at line \d+ of 400\.$/.test(l))).toBe(true);
+    expect(said().some((l) => l.startsWith('SCRIPT  long.scr:'))).toBe(false);
+    await flush();
+    expect(layers()).toEqual([]);
+    expect(project).toBe(villa);
   });
 });

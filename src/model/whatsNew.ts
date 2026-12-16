@@ -18,9 +18,15 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.483', date: '2026-12-16',
+    version: '2.484', date: '2026-12-16',
     items: [
       { title: 'Design CAD: Command files (SCRIPT)', text: 'SCRIPT plays a text file of commands, one per line, as if you typed them: set up an office\'s layers, text heights and standard notes in one go. It stops at the first line that fails and leaves the drawing as it was; one ⌘Z undoes a whole run. LAYER N now takes a name (LAYER N E-LIGHT), and ALIASEDIT opens your own typed names in Options.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.482', date: '2026-12-16',
+    items: [
+      { title: 'Assistant commands on the command line and MCP', text: 'lvds run_command takes the Project Assistant\'s commands (create boards, a building with its levels, project details, rename panels) with the same checks and preview as the Assistant panel, and never sets ratings, cable sizes, breakers or loads. A change to what is already in the project needs the preview\'s summary typed back as a second confirmation. check_command checks a command without a project, and mv_schedule gives the MV side substation schedule.' },
     ]
   },
   {

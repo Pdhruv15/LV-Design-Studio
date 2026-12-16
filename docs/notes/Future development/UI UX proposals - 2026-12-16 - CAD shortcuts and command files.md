@@ -1,6 +1,6 @@
 # UI UX proposal – CAD shortcuts and command files (2026-12-16)
 
-Status: **Approved 2026-12-16** (D1–D5 as recommended, and LAYER N takes a name). To be built in one PR. **Built in PR 1025 (v2.483).**
+Status: **Approved 2026-12-16** (D1–D5 as recommended, and LAYER N takes a name). To be built in one PR. **Built in PR 1025 (v2.484).**
 
 Batch 7 of the drafting commands proposal (9 Nov 2026), redrawn on the app of 16 Dec 2026 (v2.481): ALIASEDIT opens the typed-names window that is already built, and SCRIPT plays a plain text file of commands.
 
