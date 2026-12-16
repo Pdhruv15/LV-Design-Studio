@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.483', date: '2026-12-16',
+    items: [
+      { title: 'Busway PE and the earth riser cable', text: 'Boards fed from a busbar riser\'s tap-off no longer set the size of the earth riser cable: the busway\'s own PE (its housing) carries their earth faults. A busway without an integral PE can be marked on the Busbar riser page (Busway PE → None (separate)); its tap-off boards then count in the earth riser cable size by the adiabatic check.' },
+    ]
+  },
+  {
     version: '2.481', date: '2026-12-16',
     items: [
       { title: 'MV side tab', text: 'A new MV side tab next to the SLD holds everything above the LV main boards: a substation schedule (RMUs, transformers, installed and firm N−1 kVA, demand, loading and MV current per substation, with a total row), the grid supply settings in groups, the generators and their sync panel, transformer cards with their loading and the size needed, and the substations. RMUs are listed in a side panel and edit there with the same form as Edit RMU on the SLD. Panels → Transformers has moved here; the LV side stays on the SLD and the load schedules.' },
