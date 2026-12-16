@@ -84,7 +84,7 @@ describe('the SLD tab', () => {
     click(tool('Supply'));
     expect(s.onArm).toHaveBeenLastCalledWith({ kind: 'transformer' }, 'Transformer');
     click(arrow('Supply'));
-    expect(items().map((b) => b.textContent)).toEqual(['Transformer', 'Meter cabinet', 'Bus coupler / tie', 'Generator + ATS', 'Generator + interlocked ACBs', 'MV supply and RMUs…']);
+    expect(items().map((b) => b.textContent)).toEqual(['Transformer', 'Meter cabinet', 'Bus coupler / tie', 'Generator + ATS', 'Generator + interlocked ACBs', 'MV generator sets', 'MV solar PV', 'MV battery', 'MV wind', 'MV supply and RMUs…']);
     click(item('Generator + interlocked ACBs'));
     expect(s.onArm).toHaveBeenLastCalledWith({ kind: 'generator', changeover: 'ACB' }, 'Generator + interlocked ACBs');
     expect(items()).toEqual([]);

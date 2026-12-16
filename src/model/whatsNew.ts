@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.479', date: '2026-12-16',
+    items: [
+      { title: 'MV switchboard and source menus on the SLD', text: 'SLD: right-click the MV switchboard to add generator sets (in parallel on a synchronising panel), solar PV, battery or wind, open or close the coupler, or switch the grid off; right-click a source to change its sets, N+1, Off or remove it. MV sources can also be dropped from the equipment strip.' }
+    ]
+  },
+  {
     version: '2.478', date: '2026-12-16',
     items: [
       { title: 'Assistant refuses unsafe requests before reading them', text: 'The Assistant now checks every sentence first. Requests to choose ratings, cable sizes or breakers, to delete or move boards, or to add too many boards are refused, even when mixed with a normal request.' },
