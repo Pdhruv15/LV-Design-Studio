@@ -8,7 +8,7 @@ import { CircleCheck, Files, Play, TriangleAlert, X } from 'lucide-react';
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { lazyPage as lazy } from './util/onDemand';
 import { ErrorBoundary, setCrashKeeper } from './components/ErrorBoundary';
-import { Feeder, Board, Project, newProject } from './types';
+import { Feeder, Board, Project, Rmu, newProject } from './types';
 import { choiceReady, copyProjectFileToFolder, createChosenFolders, folderDisk, projectFolderOf, type FolderChoice } from './components/projectFolderActions';
 import { folderBuildings, folderVars } from './model/projectFolderPlan';
 import { sampleProject } from './data/sampleProject';
@@ -98,6 +98,8 @@ const ProjectSettings = onDemand(() => import('./components/ProjectSettings'));
 const TurnIntoFullDialog = onDemand(() => import('./components/TurnIntoFullDialog'));
 import type { BoardTab } from './components/BoardPanel';
 import BoardEditForm from './components/BoardEditForm';
+import RmuEditForm from './components/RmuEditForm';
+import { rmuExists, saveRmu } from './model/rmuEdit';
 import MenuButton from './components/MenuButton';
 import DiagramResultsBar, { type ResultSource } from './components/DiagramResultsBar';
 import { buildAnnotations, DEFAULT_LAYERS, type ResultLayers } from './diagram/annotations';
@@ -374,6 +376,7 @@ export default function App() {
   const [assistantGhost, setAssistantGhost] = useState<{ project: Project; ids: string[] } | undefined>(undefined);
   const [helpOpen, setHelpOpen] = useState(false);
   const [editBoardId, setEditBoardId] = useState<string | null>(null);
+  const [editRmuName, setEditRmuName] = useState<string | null>(null);
   const [layers, setLayers] = useState<ResultLayers>(DEFAULT_LAYERS);
   // A short circuit study draws the fault values (Ik″, ip) on its boards; the fault mark picked in the fault table.
   const scStudy = isShortCircuit(project);
@@ -1356,6 +1359,20 @@ export default function App() {
     setEditBoardId(null);
   }
 
+  function saveRmuEdit(from: string, draft: Rmu): string | undefined {
+    const r = saveRmu(project, from, draft);
+    if (r.problem) { setStatus(r.problem); return r.problem; }
+    if (r.project !== project) {
+      setProject(r.project, { step: true });
+      if (r.name !== from) {
+        setSldShow((v) => (v.part.kind === 'rmu' && v.part.name === from ? { ...v, part: { kind: 'rmu', name: r.name } } : v));
+      }
+      setStatus(r.name !== from ? `Updated RMU ${from} → ${r.name} (undo with ⌘Z)` : `Updated ${r.name} (undo with ⌘Z)`);
+    }
+    setEditRmuName(null);
+    return undefined;
+  }
+
   function removeBoard(id: string) {
     try {
       const next = deleteBoard(project, id);
@@ -1556,7 +1573,7 @@ export default function App() {
   const sldMenuFor = (t: SldTarget, v: { grid: 'lines' | 'dots' | 'off'; detail: 'auto' | 'all'; branch?: string }) => sldMenu(sldMenuState(v), t);
   const sldMenuCtx: SldMenuCtx = {
     project, calcProject, copiedBoard: copiedBoard ?? undefined, copiedLoads,
-    status: setStatus, apply: showResult, selectBoard, selectFeeder, editBoard: setEditBoardId, editFeeder,
+    status: setStatus, apply: showResult, selectBoard, selectFeeder, editBoard: setEditBoardId, editFeeder, editRmu: setEditRmuName,
     openSchedule: (id) => { setActiveBoardId(id); setView('load-schedule'); },
     openBoardDiagram: () => setDiagramMode('board'),
     addLoad: (id, preset) => { setActiveBoardId(id); openAddFeeder(preset); },
@@ -1949,6 +1966,7 @@ export default function App() {
         selectedFaultId={scStudy ? faultSel : null}
         onEditFeeder={editFeeder}
         onEditBoard={(id) => { selectBoard(id); setEditBoardId(id); }}
+        onEditRmu={setEditRmuName}
         onOpenSchedule={(id) => { setActiveBoardId(id); setView('load-schedule'); }}
         onConvertSpare={async (boardId, wayId) => {
           const source = project.boards.find((b) => b.id === boardId)?.spareWays?.find((w) => w.id === wayId);
@@ -2468,6 +2486,15 @@ export default function App() {
           />
         );
       })()}
+      {editRmuName && rmuExists(project, editRmuName) && (
+        <RmuEditForm
+          key={editRmuName}
+          project={project}
+          rmuName={editRmuName}
+          onSave={(draft) => saveRmuEdit(editRmuName, draft)}
+          onClose={() => setEditRmuName(null)}
+        />
+      )}
       {pasteTarget && copiedBoard && project.boards.some((b) => b.id === copiedBoard) && (
         <PasteBoardDialog
           project={project}

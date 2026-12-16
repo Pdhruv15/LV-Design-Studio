@@ -402,15 +402,18 @@ function tieMenu(s: SldMenuState, id: string) {
 }
 
 /** An RMU on the ring, or a substation frame (Show, proposal 2026-11-18 part 2): show that part only; an RMU also has
- * Add transformer and main board (start at the 11 kV side), its Configuration and Normally open (part 4). An RMU that
- * feeds nothing yet has a menu too, without Show. Ratings are entered in Panels → Transformers (MV supply and RMUs…). */
+ * Edit RMU…, Add transformer and main board (start at the 11 kV side), its Configuration and Normally open (part 4).
+ * An RMU that feeds nothing yet has a menu too, without Show. */
 function mvMenu(s: SldMenuState, t: { kind: 'rmu' | 'substation'; name: string }) {
   const part: SldPart = t.kind === 'rmu' ? { kind: 'rmu', name: t.name } : { kind: 'substation', name: t.name };
   const feeds = partMains(s.project, part).length > 0;
   if (!feeds && !(t.kind === 'rmu' && rmuRecord(s.project, t.name))) return null;
   const info = partInfo(s.project, part), key = partKey(part);
   const items = groups(
-    feeds ? [row(`Show ${t.name} only`, `part|${key}`, { icon: 'isolate', now: s.part === key }), ...(s.part ? [row('Show all', 'part|all', { icon: 'isolate' })] : [])] : [],
+    [
+      ...(t.kind === 'rmu' ? [row('Edit RMU…', 'edit', { key: 'F2', icon: 'edtext' })] : []),
+      ...(feeds ? [row(`Show ${t.name} only`, `part|${key}`, { icon: 'isolate', now: s.part === key }), ...(s.part ? [row('Show all', 'part|all', { icon: 'isolate' })] : [])] : [])
+    ],
     t.kind === 'rmu' ? [addTxRow(s.project, t.name), mvFaultPointList(s.project, { rmuName: t.name }), ...rmuRows(s.project, t.name), ...(feeds ? [] : [row(`Remove ${t.name}`, 'rmuremove', { icon: 'delete', bad: true })])] : [],
     [row('MV supply and RMUs…', 'hv', { icon: 'hv' })]
   );

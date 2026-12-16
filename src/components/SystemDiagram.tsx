@@ -425,6 +425,7 @@ export default function SystemDiagram({
   cull = false,
   onEditFeeder,
   onEditBoard,
+  onEditRmu,
   onOpenSchedule,
   onConvertSpare,
   onDropItem,
@@ -509,6 +510,7 @@ export default function SystemDiagram({
   cull?: boolean;
   onEditFeeder?: (id: string) => void;
   onEditBoard?: (id: string) => void;
+  onEditRmu?: (name: string) => void;
   /** Opens a DB's load schedule (double-click on the DB's circuit summary). */
   onOpenSchedule?: (boardId: string) => void;
   /** Converts a panel's spare / space symbol to an active outgoing circuit. */
@@ -1558,6 +1560,7 @@ export default function SystemDiagram({
         {/* Utility and transformers: the ring arrangement once RMUs or substations are named, else one 11 kV
             line over the transformers (a main board on an authority LV supply has its own source). */}
         {main && mvRing && <MvRing geom={mvRing} faultPoints={faultPoints} faultIk={faultIk} selectedFault={selectedFaultId} rmuTitle={rmuTitle} sourceTitle={(g) => (g ? gridTitle(g) : undefined)}
+          onEditRmu={onEditRmu ? (name) => edit(onEditRmu, name)() : undefined}
           onFrameOpen={shown?.overview && onMenu ? (name) => onMenu({ kind: 'substation', name }, 'part', partKey({ kind: 'substation', name })) : undefined} />}
         {main && !mvRing && mvSwb && mvRoots.some((r) => r.board.sourceKva) && (
           <g>

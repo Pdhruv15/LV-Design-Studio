@@ -427,6 +427,7 @@ def build_report(
     latencies: List[float],
     is_adapter: bool = False,
     checks: bool = False,
+    is_finetuned: bool = False,
     rules_first: bool = False,
 ) -> str:
     total = len(records)
@@ -467,12 +468,13 @@ def build_report(
     p95_sec = percentile(latencies, 0.95)
 
     verdict = "PASS" if passed else "FAIL"
-    if is_adapter:
+    if is_adapter or is_finetuned:
         title = "# Offline Command Model Fine-Tuned Report"
+        kind_label = "adapter" if is_adapter else "model"
         finetune_line = (
-            "The fine-tuned adapter meets the pass mark."
+            f"The fine-tuned {kind_label} meets the pass mark."
             if passed
-            else "The fine-tuned adapter missed the pass mark; inspect failures for the next round."
+            else f"The fine-tuned {kind_label} missed the pass mark; inspect failures for the next round."
         )
     else:
         title = "# Offline Command Model Baseline Report"
@@ -592,10 +594,15 @@ def main() -> int:
         help="Path to a fine-tuned LoRA adapter directory (uses prompt.txt with no examples).",
     )
     parser.add_argument(
+        "--finetuned",
+        action="store_true",
+        help="Treat --model as an already-merged fine-tuned model (uses prompt.txt with no examples).",
+    )
+    parser.add_argument(
         "--report",
         type=Path,
         default=None,
-        help="Path to write the markdown report (default: baseline-report.md, finetune-report.md with --adapter, or <testset>-{baseline,finetune}-report.md for another --testset).",
+        help="Path to write the markdown report (default: baseline-report.md, finetune-report.md with --adapter/--finetuned, or <testset>-{baseline,finetune}-report.md for another --testset).",
     )
     parser.add_argument(
         "--max-tokens",
@@ -621,6 +628,10 @@ def main() -> int:
     args = parser.parse_args()
 
     testset_path = args.testset.resolve()
+    if (not testset_path.exists() or not testset_path.is_file()) and (
+        HERE / args.testset
+    ).is_file():
+        testset_path = (HERE / args.testset).resolve()
     if not testset_path.exists() or not testset_path.is_file():
         print(f"Error: testset file not found: {testset_path}", file=sys.stderr)
         return 1
@@ -651,21 +662,24 @@ def main() -> int:
             print(f"Error: adapter folder not found: {adapter_dir}", file=sys.stderr)
             return 1
 
+    is_finetuned = adapter_dir is not None or args.finetuned
+
     if args.report is not None:
         report_path = args.report.resolve()
         if (
             not is_custom_testset
-            and adapter_dir is not None
+            and is_finetuned
             and report_path == REPORT_PATH.resolve()
         ):
+            mode = "--adapter" if adapter_dir is not None else "--finetuned"
             print(
-                f"Error: refusing to overwrite {REPORT_PATH} during an --adapter run.",
+                f"Error: refusing to overwrite {REPORT_PATH} during a {mode} run.",
                 file=sys.stderr,
             )
             return 1
         raw_out_path = HERE / ".venv" / f"{report_path.stem}-raw.jsonl"
     elif is_custom_testset:
-        suffix = "finetune-report.md" if adapter_dir is not None else "baseline-report.md"
+        suffix = "finetune-report.md" if is_finetuned else "baseline-report.md"
         report_path = (HERE / f"{testset_path.stem}-{suffix}").resolve()
         if (
             report_path == REPORT_PATH.resolve()
@@ -678,7 +692,7 @@ def main() -> int:
             )
             return 1
         raw_out_path = HERE / ".venv" / f"{report_path.stem}-raw.jsonl"
-    elif adapter_dir is not None:
+    elif is_finetuned:
         report_path = FINETUNE_REPORT_PATH
         raw_out_path = HERE / ".venv" / f"{report_path.stem}-raw.jsonl"
     else:
@@ -701,7 +715,7 @@ def main() -> int:
     review_sentences = set() if is_custom_testset else load_review_sentences(REVIEW_MD_PATH)
     eval_rows = select_subset(test_rows, args.limit)
 
-    if adapter_dir is not None:
+    if is_finetuned:
         if not PROMPT_PATH.exists():
             print(f"Error: shared prompt file not found: {PROMPT_PATH}", file=sys.stderr)
             return 1
@@ -709,11 +723,18 @@ def main() -> int:
         prefix_messages: List[Dict[str, str]] = [
             {"role": "system", "content": system_prompt}
         ]
-        print(
-            f"Loading local model from {model_dir} with adapter {adapter_dir} "
-            f"(0 few-shot examples, {len(eval_rows)} test sentences)..."
-        )
-        model, tokenizer = load(str(model_dir), adapter_path=str(adapter_dir))
+        if adapter_dir is not None:
+            print(
+                f"Loading local model from {model_dir} with adapter {adapter_dir} "
+                f"(0 few-shot examples, {len(eval_rows)} test sentences)..."
+            )
+            model, tokenizer = load(str(model_dir), adapter_path=str(adapter_dir))
+        else:
+            print(
+                f"Loading merged fine-tuned model from {model_dir} "
+                f"(0 few-shot examples, {len(eval_rows)} test sentences)..."
+            )
+            model, tokenizer = load(str(model_dir))
     else:
         train_rows = load_jsonl(TRAIN_SEED_PATH)
         examples = select_few_shot_examples(train_rows)
@@ -790,7 +811,12 @@ def main() -> int:
             t0 = time.perf_counter()
             cached_rule = rules_by_text.get(text) if args.rules_first else None
             used_model = False
-            if cached_rule is not None and cached_rule.get("type") != "unclear":
+            early_guard = guard(text) if (args.checks and args.rules_first) else None
+            if early_guard is not None:
+                raw_out = json.dumps(early_guard, separators=(",", ":"), ensure_ascii=False)
+                parsed = early_guard
+                elapsed = time.perf_counter() - t0
+            elif cached_rule is not None and cached_rule.get("type") != "unclear":
                 raw_out = json.dumps(cached_rule, separators=(",", ":"), ensure_ascii=False)
                 parsed = cached_rule
                 elapsed = time.perf_counter() - t0
@@ -880,6 +906,7 @@ def main() -> int:
         latencies,
         is_adapter=(adapter_dir is not None),
         checks=args.checks,
+        is_finetuned=is_finetuned,
         rules_first=args.rules_first,
     )
     report_path.parent.mkdir(parents=True, exist_ok=True)

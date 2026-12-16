@@ -103,10 +103,11 @@ describe('the SLD menu runner', () => {
     expect(run(board, 'connectto', 'MDB-1')).toEqual([['connectTo', 'SMDB-FF', 'MDB-1']]);
     expect(run(load, 'addupstream')).toEqual([]);
   });
-  it('Edit selects a board first, a load goes to its form, a transformer to its board', () => {
+  it('Edit selects a board first, a load goes to its form, a transformer to its board, an RMU to editRmu', () => {
     expect(run(board, 'edit')).toEqual([['selectBoard', 'SMDB-FF'], ['editBoard', 'SMDB-FF']]);
     expect(run(load, 'edit')).toEqual([['editFeeder', 'FF-LAB']]);
     expect(run({ kind: 'supply', boardId: 'MDB-1' }, 'edit')).toEqual([['selectBoard', 'MDB-1'], ['editBoard', 'MDB-1']]);
+    expect(run({ kind: 'rmu', name: 'RMU-1' }, 'edit')).toEqual([['editRmu', 'RMU-1']]);
   });
   it('Add uses the ribbon presets', () => {
     expect(run(board, 'add', 'motor')).toEqual([['addLoad', 'SMDB-FF', { loadType: 'motor', powerFactor: 0.86, demandFactor: 1 }]]);

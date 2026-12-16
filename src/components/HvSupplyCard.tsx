@@ -5,7 +5,7 @@ import { INVERTER_FAULT_MULTIPLE, MV_INVERTER_FAULT_MULTIPLE, gridFaultMva } fro
 import { gridFaultKa, rmuChecks, rmuWays } from '../calc/hvSupply';
 import { mvFirmKva, mvGenerationKva, mvIslandFormed, mvIslandHolders, mvRatedKva, mvSourcesOf } from '../calc/mvSources';
 import { supplyNameSuggestion } from '../model/designReference';
-import { addGridSource, addMvSource, removeGridSource, removeMvSource, updateGridSource, updateMvSource, updateRmu } from '../model/hvSupply';
+import { RMU_IK_DURATIONS, RMU_INSULATIONS, RMU_NORMALLY_OPEN, RMU_OWNERS, RMU_RATED_KVS, RMU_TOFFS, addGridSource, addMvSource, removeGridSource, removeMvSource, updateGridSource, updateMvSource, updateRmu } from '../model/hvSupply';
 import { addMvLoop, assignRmuLoop, loopSummaries, removeMvLoop, setLoopNormallyOpen, updateMvLoop } from '../model/mvLoops';
 import { mainBoards } from '../model/transformers';
 
@@ -222,15 +222,15 @@ export default function HvSupplyCard({ project, onChange }: { project: Project; 
                   <td><select value={x?.config ?? ''} onChange={(e) => r(c.rmu, { config: e.target.value || undefined })}><option value="">—</option>{[...new Set([...RMU_CONFIGS, ...(x?.config ? [x.config] : [])])].map((o) => <option key={o} value={o}>{o}</option>)}</select></td>
                   {loops.length > 0 && <td><select aria-label={`${c.rmu} loop`} value={x?.loopId ?? ''} onChange={(e) => onChange(assignRmuLoop(project, c.rmu, e.target.value || undefined))}><option value="">—</option>{loops.map((lp) => <option key={lp.id} value={lp.id}>{lp.name}</option>)}</select></td>}
                   {grids.length > 1 && <td><select value={x?.sourceId ?? ''} onChange={(e) => r(c.rmu, { sourceId: e.target.value || undefined })}><option value="">{grids[0].name}</option>{grids.slice(1).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></td>}
-                  <td><select aria-label={`${c.rmu} normally open`} disabled={!canNop} value={canNop ? (x?.normallyOpen ?? '') : ''} onChange={(e) => onChange(setLoopNormallyOpen(project, x?.loopId, c.rmu, (e.target.value || undefined) as Rmu['normallyOpen']))}><option value="">—</option><option value="R1">R1</option><option value="R2">R2</option></select></td>
-                  <td><select value={x?.ratedKv ?? ''} onChange={(e) => r(c.rmu, { ratedKv: num(e.target.value) })}><option value="">—</option>{[12, 24, 36].map((v) => <option key={v} value={v}>{v}</option>)}</select></td>
+                  <td><select aria-label={`${c.rmu} normally open`} disabled={!canNop} value={canNop ? (x?.normallyOpen ?? '') : ''} onChange={(e) => onChange(setLoopNormallyOpen(project, x?.loopId, c.rmu, (e.target.value || undefined) as Rmu['normallyOpen']))}><option value="">—</option>{RMU_NORMALLY_OPEN.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></td>
+                  <td><select value={x?.ratedKv ?? ''} onChange={(e) => r(c.rmu, { ratedKv: num(e.target.value) })}><option value="">—</option>{RMU_RATED_KVS.map((v) => <option key={v} value={v}>{v}</option>)}</select></td>
                   <td>{numIn(x?.ratedA, `${c.rmu}-a`, (v) => r(c.rmu, { ratedA: v }), 50)}</td>
                   <td>{numIn(x?.ikKa, `${c.rmu}-ik`, (v) => r(c.rmu, { ikKa: v }), 45)}</td>
-                  <td><select value={x?.ikDurationS ?? ''} onChange={(e) => r(c.rmu, { ikDurationS: num(e.target.value) as 1 | 3 | undefined })}><option value="">—</option><option value={1}>1</option><option value={3}>3</option></select></td>
-                  <td><select value={x?.insulation ?? ''} onChange={(e) => r(c.rmu, { insulation: (e.target.value || undefined) as Rmu['insulation'] })}><option value="">—</option><option value="SF6">SF6</option><option value="solid">Solid</option><option value="air">Air</option><option value="eco-gas">Eco-gas</option></select></td>
-                  <td><select value={x?.tOff ?? ''} onChange={(e) => r(c.rmu, { tOff: (e.target.value || undefined) as Rmu['tOff'] })}><option value="">—</option><option value="fuse">Switch-fuse</option><option value="vcb">Breaker + relay</option></select></td>
+                  <td><select value={x?.ikDurationS ?? ''} onChange={(e) => r(c.rmu, { ikDurationS: num(e.target.value) as 1 | 3 | undefined })}><option value="">—</option>{RMU_IK_DURATIONS.map((v) => <option key={v} value={v}>{v}</option>)}</select></td>
+                  <td><select value={x?.insulation ?? ''} onChange={(e) => r(c.rmu, { insulation: (e.target.value || undefined) as Rmu['insulation'] })}><option value="">—</option>{RMU_INSULATIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></td>
+                  <td><select value={x?.tOff ?? ''} onChange={(e) => r(c.rmu, { tOff: (e.target.value || undefined) as Rmu['tOff'] })}><option value="">—</option>{RMU_TOFFS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></td>
                   <td>{x?.tOff === 'vcb' ? '—' : numIn(x?.fuseA, `${c.rmu}-fuse`, (v) => r(c.rmu, { fuseA: v }), 45)}</td>
-                  <td><select value={x?.owner ?? ''} onChange={(e) => r(c.rmu, { owner: (e.target.value || undefined) as Rmu['owner'] })}><option value="">—</option><option value="authority">Authority</option><option value="consumer">Consumer</option></select></td>
+                  <td><select value={x?.owner ?? ''} onChange={(e) => r(c.rmu, { owner: (e.target.value || undefined) as Rmu['owner'] })}><option value="">—</option>{RMU_OWNERS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></td>
                   <td>{c.checks.length ? c.checks.map((k) => <div key={k.label} className={k.status}>{k.text}</div>) : <span className="m">Enter ways and ratings to check</span>}</td>
                 </tr>
               );
