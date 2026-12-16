@@ -82,7 +82,7 @@ export interface MvPlan {
   order: string[];
 }
 
-/** Where a substation stands in ring order: the place of its record (Panels → Transformers → Substations keeps the
+/** Where a substation stands in ring order: the place of its record (MV side → Substations keeps the
  * records in the order it lists them), or after every recorded one when it has none. */
 export function ssRank(project: Project): (name: string) => number {
   const recs = (project.substations ?? []).map((s) => s.name.trim().toLowerCase());

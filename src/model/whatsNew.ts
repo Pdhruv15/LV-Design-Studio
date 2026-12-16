@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.481', date: '2026-12-16',
+    items: [
+      { title: 'MV side tab', text: 'A new MV side tab next to the SLD holds everything above the LV main boards: a substation schedule (RMUs, transformers, installed and firm N−1 kVA, demand, loading and MV current per substation, with a total row), the grid supply settings in groups, the generators and their sync panel, transformer cards with their loading and the size needed, and the substations. RMUs are listed in a side panel and edit there with the same form as Edit RMU on the SLD. Panels → Transformers has moved here; the LV side stays on the SLD and the load schedules.' },
+    ]
+  },
+  {
     version: '2.479', date: '2026-12-16',
     items: [
       { title: 'MV switchboard and source menus on the SLD', text: 'SLD: right-click the MV switchboard to add generator sets (in parallel on a synchronising panel), solar PV, battery or wind, open or close the coupler, or switch the grid off; right-click a source to change its sets, N+1, Off or remove it. MV sources can also be dropped from the equipment strip.' }
