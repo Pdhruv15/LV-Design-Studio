@@ -7,7 +7,7 @@ import path from 'node:path';
 import ExcelJS from 'exceljs';
 import { applyDatabase, databaseSeeds, EMPTY_DATABASE, parseDatabase, type RawDatabase } from './database';
 import { catalog, rule } from './catalog';
-import { STANDARD_TRANSFORMER_KVA } from '../calc/sizing';
+import { MARKET_TX_KVA, transformerSizes } from '../calc/sizeLists';
 import { typicalImpedancePct } from '../calc/txGen';
 import { fallbackRate, loadPriceLists } from '../model/priceList';
 import { roomTypesOf } from '../calc/building';
@@ -33,7 +33,7 @@ describe('database catalogue', () => {
     }));
     expect(db.issues.some((i) => i.includes('transformers.xlsx row 4'))).toBe(true);
     applyDatabase(db);
-    expect(STANDARD_TRANSFORMER_KVA).toEqual([1000, 1500]);
+    expect(transformerSizes()).toEqual([1000, 1500]);
     expect(typicalImpedancePct(1000)).toBe(6);
     expect(catalog().busbar[0].material).toBe('cu');
     expect(rule('pfMinimum')).toBe(0.95);
@@ -91,7 +91,7 @@ describe('database catalogue', () => {
   it('goes back to the built-in values when a workbook is emptied', () => {
     applyDatabase(parseDatabase(raw({ transformers: [{ kva: 1000 }] })));
     applyDatabase(parseDatabase(raw({})));
-    expect(STANDARD_TRANSFORMER_KVA.length).toBeGreaterThan(10);
+    expect(transformerSizes()).toEqual(MARKET_TX_KVA);
   });
 });
 
