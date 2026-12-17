@@ -1,5 +1,5 @@
 import type { Board, BusTie, Project, Rmu } from '../types';
-import { DEWA_TRANSFORMER_KVA, typicalImpedancePct } from '../calc/txGen';
+import { DEWA_TRANSFORMER_KVA, projectTxSizes, typicalImpedancePct } from '../calc/txGen';
 import { STANDARD_BREAKER_A } from '../calc/sizing';
 import { sequence } from './hierarchyBuilder';
 import { boardAndDescendants } from './edit';
@@ -58,6 +58,15 @@ export function withTransformer(b: Board, kva: number | undefined, voltageV: num
   const flcA = (kva * 1000) / (Math.sqrt(3) * voltageV);
   const acbA = STANDARD_BREAKER_A.find((a) => a >= flcA) ?? STANDARD_BREAKER_A[STANDARD_BREAKER_A.length - 1];
   return { ...b, sourceKva: kva, sourceImpedancePct: typicalImpedancePct(kva), ratedCurrentA: Math.max(b.ratedCurrentA ?? 0, acbA) };
+}
+
+/** kVA choices for a transformer: the project's size list, with the rating it already has when that is not in the list. */
+export const txSizeOptions = (project: Project, current?: number): number[] =>
+  [...new Set([...projectTxSizes(project), ...(current ? [current] : [])])].sort((a, b) => a - b);
+/** The size a new transformer starts at: 1,500 kVA when the list has it, else the largest size of the list. */
+export function newTxKva(project: Project): number {
+  const sizes = projectTxSizes(project);
+  return sizes.includes(1500) ? 1500 : sizes[sizes.length - 1];
 }
 
 export interface TxSpec { kva: number }

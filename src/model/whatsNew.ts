@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.486', date: '2026-12-17',
+    items: [
+      { title: 'MV side transformers use the project\'s size list', text: 'The kVA lists in MV side → Transformers (adding transformers and each transformer card) now offer the sizes of the list chosen in Tx & Gen sizing (DEWA, market standard or your catalogue), the same list the "Size needed" figure comes from. DEWA stays the default, so a project that never changed it sees the same 500, 1,000 and 1,500 kVA choices. A rating already on a transformer stays in its list.' }
+    ]
+  },
+  {
     version: '2.485', date: '2026-12-16',
     items: [
       { title: 'Transformer sizes from one list, and 7 % impedance above 2,500 kVA', text: 'The spreadsheet TXSIZE function, the Quick calcs transformer table and the Database template now take their sizes from the same market standard list as Tx & Gen sizing, Load assessment and Space plan (or from your Transformers catalogue), so TXSIZE can now return 1,500 kVA. The typical impedance for a transformer above 2,500 kVA, such as 3,150 kVA, is now 7 % instead of 6 % when the catalogue gives none. Impedances already stored on a project\'s transformers stay as they are.' }

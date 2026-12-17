@@ -44,6 +44,8 @@ const nextStd = (list: number[], v: number) => list.find((x) => x >= v - 1e-9);
 /** The plan's size list, with the earlier 'iec' read as it behaved: the catalogue when it has sizes, else the market standard sizes. */
 export const txGenSizeList = (plan: TxGenPlan): TxSizeList => (plan.sizeList === 'iec' ? (catalogueTxKva().length ? 'catalogue' : 'market') : plan.sizeList);
 export const sizesOf = (plan: TxGenPlan) => txSizeList(txGenSizeList(plan));
+/** The project's transformer sizes: the list Tx & Gen sizing uses (DEWA unless changed there), so the MV side offers what the study recommends from. */
+export const projectTxSizes = (project: Project): number[] => sizesOf(txGenPlanOf(project));
 
 /** Typical impedance: the catalogue's value, else the lowest usual value for the rating (minImpedancePct). */
 export const typicalImpedancePct = (kva: number) => transformerFor(kva)?.zPct ?? minImpedancePct(kva);
