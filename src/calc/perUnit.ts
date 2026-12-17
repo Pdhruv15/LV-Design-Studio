@@ -1,5 +1,5 @@
 import { busductZ } from './busduct';
-import { C_MAX, C_MV, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XR, peakFactor, generatorKg, inverterShares, inverterZ, localSources, mvBusSources, mvInverterMultiple, mvMachineImpedance, standbyXdPct, MOTOR_LOCKED_ROTOR_MULTIPLE, cableImpedance, cableSizeText, DEFAULT_GRID_XR, DEFAULT_TRANSFORMER_XR, faultWithUnits, gridFaultMva, gridImpedance, gridSourceOf, impedanceToBoard, runsOf, supplySourceLevel, transformerZ, type Impedance } from './electrical';
+import { C_MAX, C_MV, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XR, peakFactor, generatorKg, inverterShares, inverterZ, localSources, mvBusSources, mvInverterMultiple, mvMachineImpedance, standbyXdPct, MOTOR_LOCKED_ROTOR_MULTIPLE, cableImpedance, cableSizeText, DEFAULT_TRANSFORMER_XR, faultWithUnits, gridFaultMva, gridImpedance, gridXr, gridSourceOf, impedanceToBoard, runsOf, supplySourceLevel, transformerZ, type Impedance } from './electrical';
 import { mvRatedKva, mvSourceIsMachine, stepUpOf } from './mvSources';
 import { boardVoltageV } from './boardVoltage';
 import { transformerPrimaryKv } from './transformerVoltage';
@@ -52,7 +52,7 @@ export function puElements(project: Project, boardIds?: Set<string>): PuElement[
       if (g && !grids.has(g.id)) {
         grids.add(g.id);
         if (zq) {
-          out.push({ element: `Source ${g.name || g.id}`, data: `${n(g.kv)} kV, ${n(gridFaultMva(g)!)} MVA, X/R ${n(g.xr && g.xr > 0 ? g.xr : DEFAULT_GRID_XR)}`, baseKv: n(g.kv), pu: toPu(zq, base), how: `c (${C_MV}) × base MVA ÷ fault MVA` });
+          out.push({ element: `Source ${g.name || g.id}`, data: `${n(g.kv)} kV, ${n(gridFaultMva(g)!)} MVA, X/R ${n(gridXr(g))}`, baseKv: n(g.kv), pu: toPu(zq, base), how: `c (${C_MV}) × base MVA ÷ fault MVA` });
         }
         if (zq || g.off) {
           for (const s of mvBusSources(project, g)) {

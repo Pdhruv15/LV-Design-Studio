@@ -1,7 +1,7 @@
 import type { Board, GridSource, Project, Rmu } from '../types';
 import { boardVoltageV } from './boardVoltage';
 import { transformerPrimaryKv } from './transformerVoltage';
-import { C_MV, C_MV_MIN, DEFAULT_GRID_XR, gridFaultMva, gridFaultMvaMin, gridSourceOf, type Status } from './electrical';
+import { C_MV, C_MV_MIN, gridFaultMva, gridFaultMvaMin, gridSourceOf, gridXr, intakeTxOf, type Status } from './electrical';
 
 /** MV supply and RMUs: the grid source's fault level and the RMU ratings checked against it. */
 
@@ -85,7 +85,7 @@ export function rmuChecks(project: Project): RmuChecks[] {
 export function mvNetworkText(project: Project): string | undefined {
   const used = (project.gridSources ?? []).filter((g) => gridFaultMva(g));
   if (!used.length) return undefined;
-  const one = (g: GridSource) => `${g.name}${g.operator ? ` (${g.operator})` : ''} ${num(g.kv, 1)} kV, S″kQ ${num(gridFaultMva(g)!, 1)} MVA (${num(gridFaultKa(g)!, 1)} kA), X/R ${num(g.xr && g.xr > 0 ? g.xr : DEFAULT_GRID_XR, 1)}`;
+  const one = (g: GridSource) => { const t = intakeTxOf(g); return `${g.name}${g.operator ? ` (${g.operator})` : ''} ${num(g.kv, 1)} kV${t ? ` (fed from ${num(t.hvKv, 1)} kV through ${(t.units ?? 1) > 1 ? `${t.units} × ` : ''}${num(t.kva / 1000, 2)} MVA, uk ${num(t.zPct, 1)} %)` : ''}, S″kQ ${num(gridFaultMva(g)!, 1)} MVA (${num(gridFaultKa(g)!, 1)} kA), X/R ${num(gridXr(g), 1)}`; };
   return `MV network from the grid fault level: ${used.map(one).join('; ')}; c max = ${C_MV} on the MV side, impedance referred to the LV side through each transformer`;
 }
 

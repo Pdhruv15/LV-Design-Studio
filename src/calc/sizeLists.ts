@@ -32,8 +32,13 @@ export function txSizeList(kind: TxSizeList): number[] {
 export const transformerSizes = (): number[] => txSizeList('catalogue');
 
 /** Lowest usual short-circuit impedance (%) of a two-winding transformer of this rating, by rating band
- * (the method of IEC 60076-5): 4 up to 630 kVA, 5 up to 1,250, 6 up to 2,500, 7 up to 6,300, then 8. */
-export const minImpedancePct = (kva: number): number => (kva <= 630 ? 4 : kva <= 1250 ? 5 : kva <= 2500 ? 6 : kva <= 6300 ? 7 : 8);
+ * (the method of IEC 60076-5): 4 up to 630 kVA, 5 up to 1,250, 6 up to 2,500, 7 up to 6,300, 8 up to 25,000,
+ * 10 up to 40,000, 11 up to 63,000, then 12.5. */
+export const minImpedancePct = (kva: number): number => (kva <= 630 ? 4 : kva <= 1250 ? 5 : kva <= 2500 ? 6 : kva <= 6300 ? 7 : kva <= 25000 ? 8 : kva <= 40000 ? 10 : kva <= 63000 ? 11 : 12.5);
+
+/** Ratings (kVA) offered for an HV/MV or MV/MV intake transformer: the R10 preferred-number series from 3,150 kVA to
+ * 100 MVA (the preferred ratings of IEC 60076-1). */
+export const INTAKE_TX_KVA = [3150, 4000, 5000, 6300, 8000, 10000, 12500, 16000, 20000, 25000, 31500, 40000, 50000, 63000, 80000, 100000];
 
 /** Typical impedance of a new transformer: the catalogue's value, else minImpedancePct. Every place that adds a transformer uses it. */
 export const typicalImpedancePct = (kva: number): number => catalog().transformers.find((t) => t.kva === kva)?.zPct ?? minImpedancePct(kva);
