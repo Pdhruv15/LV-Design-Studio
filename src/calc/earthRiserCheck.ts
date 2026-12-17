@@ -3,11 +3,14 @@ import type { EarthRiserBoard, EarthRiserLayout, RiserLane } from '../model/eart
 import { cables, defaultCpcMm2 } from './cableTable';
 import { evaluateEarthingAll, type EarthingResult } from './earthing';
 import { runsOf } from './electrical';
+import { busRiserOfBoard } from './busway';
 
 /** IEC 60364-5-54 checks for the two shared earth riser conductors of a building:
  * the riser cable (bar to bar up the riser) and the LV room cable (LV room earth
  * bar to the riser). Per 543.1.4, a protective conductor common to several circuits
- * is sized for the most onerous circuit — max(Table 54.2, adiabatic). */
+ * is sized for the most onerous circuit — max(Table 54.2, adiabatic). Panels on a busbar riser's tap-off are left out
+ * (the busway's integral PE carries their faults and its Icw is checked), unless the riser is marked as having no
+ * integral PE: those count by the adiabatic size only. */
 
 export type EarthInsulation = 'pvc' | 'thermoset';
 
@@ -24,6 +27,8 @@ export interface EarthRiserCheck {
   suggestMm2: number;
   governing?: string;
   basis: 'table' | 'adiabatic';
+  /** Panels left out because their busway's integral PE carries the fault. */
+  buswayPanels?: number;
   status: 'ok' | 'warn' | 'bad';
   message: string;
 }
@@ -75,6 +80,7 @@ const suggestSize = (req: number): number =>
 const fmtMm2 = (n: number): string => (Number.isInteger(n) ? String(n) : n.toFixed(1));
 
 function checkConductor(
+  project: Project,
   lane: RiserLane,
   conductor: 'riser' | 'lvRoom',
   text: string,
@@ -91,12 +97,16 @@ function checkConductor(
   let governing: string | undefined;
   let basis: 'table' | 'adiabatic' = 'table';
   let matched = 0;
+  let buswayPanels = 0;
 
   for (const b of panels) {
+    const bus = busRiserOfBoard(project, b.board);
+    if (bus && !bus.noIntegralPe) { buswayPanels++; continue; }
     if (!b.feeder) continue;
     const r = byFeeder.get(b.feeder.id);
     if (!r) continue;
-    const tab = b.feeder.cableCsaMm2 > 0 ? table542Mm2(b.feeder.cableCsaMm2 * runsOf(b.feeder)) : 0;
+    // No integral PE: the earth riser cable is the panel's PE back to the source, sized by the adiabatic only (decision 2).
+    const tab = !bus && b.feeder.cableCsaMm2 > 0 ? table542Mm2(b.feeder.cableCsaMm2 * runsOf(b.feeder)) : 0;
     const adiab = Number.isFinite(r.adiabaticWholeMm2) && Number.isFinite(k) && k > 0
       ? (r.adiabaticWholeMm2 * r.adiabaticK) / k
       : 0;
@@ -121,13 +131,18 @@ function checkConductor(
     requiredMm2,
     suggestMm2,
     ...(governing ? { governing } : {}),
-    basis
+    basis,
+    ...(buswayPanels ? { buswayPanels } : {})
   };
 
+  if (matched === 0 && buswayPanels === panels.length) {
+    return { ...base, status: 'ok', message: `${label} ${lane.name}: every panel is on a busway with an integral PE — not sized from them` };
+  }
   if (matched === 0) {
     return { ...base, status: 'warn', message: `${label} ${lane.name}: no panels with an earth fault result` };
   }
-  const detail = `(${governing}, ${basis}, k ${Number.isFinite(k) ? k.toFixed(1) : '—'})`;
+  const busNote = buswayPanels ? `; ${buswayPanels} on a busway with an integral PE left out` : '';
+  const detail = `(${governing}, ${basis}, k ${Number.isFinite(k) ? k.toFixed(1) : '—'}${busNote})`;
   if (parsed.mm2 === undefined) {
     return {
       ...base,
@@ -184,7 +199,7 @@ export function earthRiserChecks(
         served.push(...panels);
         if (floor.floor.key !== lane.lvFloor) riserPanels.push(...panels);
       }
-      for (const c of [checkConductor(lane, 'riser', layout.tape, riserPanels, byFeeder, project.ambientC), checkConductor(lane, 'lvRoom', layout.lvRoomCable, served, byFeeder, project.ambientC)]) if (c) out.push(c);
+      for (const c of [checkConductor(project, lane, 'riser', layout.tape, riserPanels, byFeeder, project.ambientC), checkConductor(project, lane, 'lvRoom', layout.lvRoomCable, served, byFeeder, project.ambientC)]) if (c) out.push(c);
     }
   }
 

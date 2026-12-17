@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.496', date: '2026-12-17',
+    items: [
+      { title: 'Busway PE and the earth riser cable', text: 'Boards fed from a busbar riser\'s tap-off no longer set the size of the earth riser cable: the busway\'s own PE (its housing) carries their earth faults. A busway without an integral PE can be marked on the Busbar riser page (Busway PE → None (separate)); its tap-off boards then count in the earth riser cable size by the adiabatic check.' },
+    ]
+  },
+  {
     version: '2.495', date: '2026-12-17',
     items: [
       { title: 'MV generation checks', text: 'MV supply and RMUs (MV side tab) now checks the MV sources of each grid source against the demand of the main boards it feeds: N−1 capacity (gensets with the largest set out, batteries and grid-forming PV or wind, against the demand), generation share (PV, wind and battery as a percentage of the demand), reverse power (generation above the demand: export to the grid, or sources must curtail in an island) and, with the grid off, which sources hold the island.' }
