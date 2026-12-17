@@ -24,6 +24,12 @@ export const RELEASES: Release[] = [
     ]
   },
   {
+    version: '2.492', date: '2026-12-17',
+    items: [
+      { title: 'Add an HV/MV or MV/MV transformer to a grid source', text: 'MV side, under the grid sources: pick an intake transformer (HV/MV or MV/MV) for a grid source. It starts at 132 kV (HV/MV) or 33 kV (MV/MV), sized at the next rating above the transformers it feeds, with the typical impedance; change the HV kV, kVA, uk %, units or X/R as needed. The fault level above is then the one at its HV side, and the Ik″ column shows the level at the MV bus. The SLD names it, for example 132/11 kV 40 MVA.' }
+    ]
+  },
+  {
     version: '2.491', date: '2026-12-17',
     items: [
       { title: 'HV/MV and MV/MV intake transformers in the fault calculations', text: 'A grid source on the MV side can now carry an HV/MV or MV/MV transformer, with the fault level entered at its HV side. Fault levels, RMU checks, load flow and the SLD short circuit then use the level at the MV bus through that transformer, and the report names it. Intake ratings run from 3.15 to 100 MVA, and the typical impedance bands now continue above 6.3 MVA. The fields to add one on the MV side are not in a form yet; that change waits for approval.' }
