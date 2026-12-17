@@ -5,6 +5,8 @@ import { DEFAULT_TRANSFORMER_XR, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XD_TRA
 import { LV_VOLTAGES_V, MV_VOLTAGES_KV, TAP_STEPS_PCT, VECTOR_GROUPS, tapBoostPct } from '../calc/transformerVoltage';
 import { txt } from '../util/format';
 import { earthPitsByDefault } from '../diagram/supplyPoint';
+import { txKvaPatch } from '../model/transformers';
+import TxKvaPicker from './TxKvaPicker';
 
 /** Groups of the 'general' fields, so the edit dialog can show them as tabs. */
 export type BoardFieldGroup = 'board' | 'incomer' | 'sld' | 'location';
@@ -13,7 +15,7 @@ export const BOARD_FIELD_GROUPS: [BoardFieldGroup, string][] = [['board', 'Gener
 /** Editable board fields, shared by the properties panel (applied as you
  * type) and the double-click edit dialog (applied on Save).
  * 'general': equipment data (all groups, or only `groups`); 'source': transformer data (main boards). */
-export default function BoardFields({ board, onChange, section, building, groups, earthing, sourceKv, shortCircuit }: { board: Board; onChange: (b: Board) => void; section: 'general' | 'source'; building?: BuildingInfo; groups?: BoardFieldGroup[]; earthing?: EarthingPlan; sourceKv?: number; /** Short circuit study: only the fault data is shown (no ratings, devices, relays, enclosure). */ shortCircuit?: boolean }) {
+export default function BoardFields({ board, onChange, section, building, groups, earthing, sourceKv, shortCircuit, txSizes }: { board: Board; onChange: (b: Board) => void; section: 'general' | 'source'; building?: BuildingInfo; groups?: BoardFieldGroup[]; earthing?: EarthingPlan; sourceKv?: number; /** Short circuit study: only the fault data is shown (no ratings, devices, relays, enclosure). */ shortCircuit?: boolean; /** kVA choices for the 'source' section (the project's size list). */ txSizes?: number[] }) {
   const show = (g: BoardFieldGroup) => !groups || groups.includes(g);
   // A heading over each group when a tab shows more than one (the tab name already says it otherwise).
   const head = (g: BoardFieldGroup) => (!groups || groups.length > 1) && <h4 className="kv-head">{BOARD_FIELD_GROUPS.find(([k]) => k === g)?.[1]}</h4>;
@@ -58,7 +60,7 @@ export default function BoardFields({ board, onChange, section, building, groups
   if (section === 'source') {
     return (
       <div className="form-kv">
-        <label>Transformer (kVA){num('sourceKva', 50)}</label>
+        <label>Transformer (kVA){txSizes ? <TxKvaPicker value={board.sourceKva} sizes={txSizes} onChange={(kva) => onChange({ ...board, ...txKvaPatch(board, kva) })} /> : num('sourceKva', 50)}</label>
         <label>Impedance Z (%){num('sourceImpedancePct', 0.1)}</label>
         <label>X/R ratio{num('sourceXr', 0.5, String(DEFAULT_TRANSFORMER_XR))}</label>
         <label>Pk (kW){num('sourcePkKw', 0.1, 'from X/R')}</label>

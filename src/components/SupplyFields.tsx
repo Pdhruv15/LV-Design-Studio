@@ -1,3 +1,4 @@
+import { txSizeOptions } from '../model/transformers';
 import { useId, useState } from 'react';
 import { ask } from './ConfirmDialog';
 import { INSTALL_METHODS, cables, type InstallMethod } from '../calc/cableTable';
@@ -151,7 +152,7 @@ export default function SupplyFields({ project, board, onChange, shortCircuit }:
         <>
           <div className="form-kv"><h4 className="kv-head">Transformer</h4></div>
           {!board.sourceKva && <p className="m warn">No transformer rating yet — enter it below.</p>}
-          <BoardFields board={board} onChange={(nb) => { if (!nb.sourceKva) setHeld(nb.id); onChange(nb); }} section="source" sourceKv={gridSourceOf(project, board)?.kv} />
+          <BoardFields board={board} onChange={(nb) => { if (!nb.sourceKva) setHeld(nb.id); onChange(nb); }} section="source" sourceKv={gridSourceOf(project, board)?.kv} txSizes={txSizeOptions(project, board.sourceKva)} />
           {!shortCircuit && board.sourceKva ? <div className="form-kv">{riseLimit}</div> : null}
         </>
       )}
