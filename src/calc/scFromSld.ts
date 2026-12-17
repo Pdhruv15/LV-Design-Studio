@@ -1,4 +1,4 @@
-import { C_MV, DEFAULT_TRANSFORMER_XR, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XR, INVERTER_FAULT_MULTIPLE, MV_INVERTER_FAULT_MULTIPLE, feedsFault, inIsland, inverterContribution, inverterOnlyIsland, invertersOn, motorsRun, gridFaultMva, gridSourceOf, parallelGroup, runsOf, standbyXdPct, supplySourceLevel } from './electrical';
+import { C_MV, DEFAULT_TRANSFORMER_XR, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XR, INVERTER_FAULT_MULTIPLE, MV_INVERTER_FAULT_MULTIPLE, feedsFault, inIsland, inverterContribution, inverterOnlyIsland, invertersOn, motorsRun, gridAtMvBus, gridFaultMva, gridSourceOf, parallelGroup, runsOf, standbyXdPct, supplySourceLevel } from './electrical';
 import { mvRatedKva, mvSourceFormsIsland, mvSourceIsMachine, mvSourcesOf, stepUpOf } from './mvSources';
 import { boardVoltageV } from './boardVoltage';
 import { DEFAULT_FAMILY, feederFamily } from './cableFamily';
@@ -107,7 +107,7 @@ function sketchOf(project: Project): Built {
         const g = gridSourceOf(project, b), mva = g ? gridFaultMva(g) : undefined, gid = g?.id ?? `none:${b.id}`;
         const mv = bus(`MV:${gid}`, g?.name || 'MV supply');
         if (!g?.off && !sketch.sources.some((s) => s.id === gid)) {
-          sketch.sources.push({ id: gid, busId: mv, kv: g?.kv ?? transformerPrimaryKv(project, b), faultMva: mva ?? INFINITE_MVA, ...(mva ? { faultMvaMin: g!.faultMvaMin, faultKaMin: g!.faultKaMin, xr: g!.xr } : {}) });
+          sketch.sources.push({ id: gid, busId: mv, kv: g?.kv ?? transformerPrimaryKv(project, b), faultMva: mva ?? INFINITE_MVA, ...(mva ? (({ faultMvaMin, xr }) => ({ faultMvaMin, xr }))(gridAtMvBus(g!)) : {}) });
         }
         sketch.transformers.push({ id: `T:${b.id}`, name: `Transformer at ${b.id}`, fromBusId: mv, toBusId: here, kva: b.sourceKva, primaryKv: transformerPrimaryKv(project, b), secondaryKv: kvOf(b), zPct: b.sourceImpedancePct, xr: b.sourceXr, pkKw: b.sourcePkKw, vectorGroup: b.vectorGroup, tapPct: b.sourceTapPct });
       } else {
