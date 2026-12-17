@@ -4,11 +4,10 @@ import { boardsInSupplyOrder, boardTotals } from './summary';
 import { DEFAULT_TRANSFORMER_XR, faultCurrentKA, gridImpedance, gridSourceOf, parallelGroup, parallelZ, transformerImpedance, transformerZ, type Impedance } from './electrical';
 import { switchedOnBoard } from './capSwitching';
 import { STANDARD_BREAKER_A, chooseGenerator, isEssential, standbyBoards, type GeneratorChoice } from './sizing';
-import { catalogueTxKva, DEWA_TX_KVA, minImpedancePct, TX_SIZE_LISTS, txSizeList, type TxSizeList } from './sizeLists';
+import { catalogueTxKva, DEWA_TX_KVA, TX_SIZE_LISTS, txSizeList, typicalImpedancePct, type TxSizeList } from './sizeLists';
 import { assess, laSizeList } from './loadAssessment';
 import { GENERATOR_XD_TRANSIENT_PCT, isMotor, MOTOR_START_DIP_LIMIT_PCT, motorStartDipPct, runningKva, startingKva } from './motor';
 import { planPfc, subtree } from './pfc';
-import { transformerFor } from '../database/catalog';
 
 /** Transformer and standby generator sizing, done at board level:
  *  - a transformer per main board (the ones chosen), with duty / standby
@@ -44,9 +43,10 @@ const nextStd = (list: number[], v: number) => list.find((x) => x >= v - 1e-9);
 /** The plan's size list, with the earlier 'iec' read as it behaved: the catalogue when it has sizes, else the market standard sizes. */
 export const txGenSizeList = (plan: TxGenPlan): TxSizeList => (plan.sizeList === 'iec' ? (catalogueTxKva().length ? 'catalogue' : 'market') : plan.sizeList);
 export const sizesOf = (plan: TxGenPlan) => txSizeList(txGenSizeList(plan));
+/** The project's transformer sizes: the list Tx & Gen sizing uses (DEWA unless changed there), so the MV side offers what the study recommends from. */
+export const projectTxSizes = (project: Project): number[] => sizesOf(txGenPlanOf(project));
 
-/** Typical impedance: the catalogue's value, else the lowest usual value for the rating (minImpedancePct). */
-export const typicalImpedancePct = (kva: number) => transformerFor(kva)?.zPct ?? minImpedancePct(kva);
+export { typicalImpedancePct };
 
 export interface TxChecks {
   kva: number;

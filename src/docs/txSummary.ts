@@ -8,6 +8,7 @@ import { subtree } from '../calc/pfc';
 import type { PhaseKw } from '../calc/loadSchedule';
 import type { Board, Feeder, MeterType, Project } from '../types';
 import { connectedPhaseKw, panelDf, suggestedMeter } from './mdSheet';
+import { typicalImpedancePct } from '../calc/sizeLists';
 
 /** "Details of connected load, max demand & kWh metering — summary of the
  * TCL at transformer level": one row per transformer (main board), grouped
@@ -144,7 +145,7 @@ export function addTransformerRow(project: Project, substation: string): { proje
   let n = project.boards.filter((b) => !b.upstreamId).length + 1;
   while (taken.has(`MDB-${n}`)) n++;
   const id = `MDB-${n}`;
-  const board: Board = { id, name: 'Main Distribution Board', kind: 'MDB', sourceKva: 1500, sourceImpedancePct: 6, ratedCurrentA: 2500, substation };
+  const board: Board = { id, name: 'Main Distribution Board', kind: 'MDB', sourceKva: 1500, sourceImpedancePct: typicalImpedancePct(1500), ratedCurrentA: 2500, substation };
   return { project: { ...project, boards: [...project.boards, board] }, id };
 }
 

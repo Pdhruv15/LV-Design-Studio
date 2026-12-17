@@ -8,7 +8,7 @@ import { isMotor, runningKva, starterOf } from './motor';
 import { trayGrouping } from './cableTray';
 import { feederRatingBasis, type RatingBasis } from './installation';
 import { SOURCE_KINDS, lvSupplied, supplyFaultKa, supplyIncomerFeeder, supplyXr, type Board, type Feeder, type GridSource, type MvSource, type Project } from '../types';
-import { mvRatedKva, mvSourceFormsIsland, mvSourceGridId, mvSourceIsMachine, mvSourcesOf } from './mvSources';
+import { mvRatedKva, mvSourceFormsIsland, mvSourceGridId, mvSourceIsMachine, mvSourcesOf, stepUpOf } from './mvSources';
 import { boardPhasePQ, type PhasePQ } from './loadSchedule';
 import { tapBoostPct } from './transformerVoltage';
 import { fmtFixed } from '../util/format';
@@ -440,8 +440,43 @@ export const C_MV_MIN = 1.0;
 /** X/R of an MV network feeder when the authority gives none (RQ = 0.1 XQ, IEC 60909-0 §6.2). */
 export const DEFAULT_GRID_XR = 10;
 
-/** Short-circuit power S″kQ (MVA) of a grid source: as stated, else √3 · U · Ik″. */
-export function gridFaultMva(g: GridSource): number | undefined {
+/** X/R of an HV/MV or MV/MV intake transformer when none is entered: a typical value for large units (enter the maker's). */
+export const DEFAULT_INTAKE_TX_XR = 20;
+
+/** The intake transformer of a grid source, when its data is complete. */
+export const intakeTxOf = (g: GridSource): GridSource['intakeTx'] => {
+  const t = g.intakeTx;
+  return t && positiveNum(t.kva) && positiveNum(t.zPct) && positiveNum(t.hvKv) ? t : undefined;
+};
+
+/** A grid source as seen at its MV bus. With an intake transformer, the declared fault level (at the transformer's
+ * HV side, c · U² ÷ S″kQ) in series with the transformer (uk · U² ÷ SrT, parallel units sharing), turned back into
+ * an equivalent S″kQ and X/R at the MV bus; no declared level = an infinite HV bus behind the transformer. The
+ * correction factor KT is not applied, as for the other transformers. Without one: the source as entered. */
+export function gridAtMvBus(g: GridSource): GridSource {
+  const t = intakeTxOf(g);
+  if (!t) return g;
+  const up = (mva?: number, ka?: number) => (mva && mva > 0 ? mva : ka && ka > 0 ? SQRT3 * t.hvKv * ka : undefined);
+  const sMax = up(g.faultMva, g.faultKa), sMin = up(g.faultMvaMin, g.faultKaMin);
+  const xrQ = g.xr && g.xr > 0 ? g.xr : DEFAULT_GRID_XR, xrT = positiveNum(t.xr) ? t.xr : DEFAULT_INTAKE_TX_XR;
+  const split = (z: number, xr: number) => { const r = z / Math.sqrt(1 + xr * xr); return { r, x: r * xr }; };
+  const zt = split(t.zPct / 100 / ((t.kva / 1000) * (positiveNum(t.units) ? Math.round(t.units) : 1)), xrT); // per U², 1/MVA
+  const series = (sq: number | undefined, c: number) => {
+    const q = sq ? split(c / sq, xrQ) : { r: 0, x: 0 }, r = q.r + zt.r, x = q.x + zt.x;
+    return { s: c / Math.hypot(r, x), xr: x / r };
+  };
+  const max = series(sMax, C_MV), min = sMin ? series(sMax ? Math.min(sMin, sMax) : sMin, C_MV_MIN) : undefined;
+  const { intakeTx: _t, faultKa: _k, faultKaMin: _km, faultMvaMin: _m, ...rest } = g;
+  return { ...rest, faultMva: max.s, ...(min ? { faultMvaMin: Math.min(min.s, max.s) } : {}), xr: max.xr };
+}
+
+/** X/R of a grid source at its MV bus: as entered (or through its intake transformer), else DEFAULT_GRID_XR. */
+export const gridXr = (g: GridSource): number => { const e = gridAtMvBus(g); return e.xr && e.xr > 0 ? e.xr : DEFAULT_GRID_XR; };
+
+/** Short-circuit power S″kQ (MVA) of a grid source at its MV bus: as stated, else √3 · U · Ik″ (through its
+ * intake transformer when it has one). */
+export function gridFaultMva(src: GridSource): number | undefined {
+  const g = gridAtMvBus(src);
   if (g.faultMva && g.faultMva > 0) return g.faultMva;
   if (g.faultKa && g.faultKa > 0 && g.kv > 0) return SQRT3 * g.kv * g.faultKa;
   return undefined;
@@ -449,7 +484,8 @@ export function gridFaultMva(g: GridSource): number | undefined {
 
 /** Minimum short-circuit power S″kQ min (MVA) of a grid source: as stated, else √3 · U · Ik″ min; never above the
  * maximum. Undefined when no minimum is given. */
-export function gridFaultMvaMin(g: GridSource): number | undefined {
+export function gridFaultMvaMin(src: GridSource): number | undefined {
+  const g = gridAtMvBus(src);
   const s = g.faultMvaMin && g.faultMvaMin > 0 ? g.faultMvaMin : g.faultKaMin && g.faultKaMin > 0 && g.kv > 0 ? SQRT3 * g.kv * g.faultKaMin : undefined;
   const max = gridFaultMva(g);
   return s !== undefined && max !== undefined ? Math.min(s, max) : s;
@@ -480,7 +516,7 @@ export function gridImpedanceMin(g: GridSource | undefined, voltageV: number): I
 
 function gridZ(g: GridSource, c: number, mva: number, voltageV: number): Impedance {
   const z = (c * voltageV * voltageV) / (mva * 1e6);
-  const xr = g.xr && g.xr > 0 ? g.xr : DEFAULT_GRID_XR;
+  const xr = gridXr(g);
   const r = z / Math.sqrt(1 + xr * xr);
   return { r, x: r * xr };
 }
@@ -501,7 +537,7 @@ export function mvBusSources(project: Pick<Project, 'mvSources' | 'gridSources'>
  * mirroring the sketch solver (`scSketch.ts`): KG uses the source's own voltage level (MV or step-up LV). */
 export function mvMachineImpedance(s: MvSource, gridKv: number, voltageV: number, mode: 'max' | 'min' = 'max'): Impedance {
   const kva = mvRatedKva(s);
-  const step = s.stepUp && positiveNum(s.stepUp.kva) && positiveNum(s.stepUp.zPct) && positiveNum(s.stepUp.lvKv) ? s.stepUp : undefined;
+  const step = stepUpOf(s);
   const vGen = (step ? step.lvKv : gridKv) * 1000;
   const xr = positiveNum(s.xr) ? s.xr : GENERATOR_XR;
   const ra = positiveNum(s.raPct) ? s.raPct : undefined;

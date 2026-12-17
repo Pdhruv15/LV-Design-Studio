@@ -66,7 +66,7 @@ describe('drag and drop SLD', () => {
     const p = { ...newProject('x') };
     const bare = { ...p, boards: [{ ...p.boards[0], sourceKva: undefined, sourceImpedancePct: undefined }] };
     const t = applyDrop(bare, { kind: 'transformer' }, bus('MDB-1'));
-    expect(t.project.boards[0]).toMatchObject({ sourceKva: 1000, sourceImpedancePct: 6 });
+    expect(t.project.boards[0]).toMatchObject({ sourceKva: 1000, sourceImpedancePct: 5 }); // the typical value for 1000 kVA, as everywhere a transformer is added
     const again = applyDrop(sampleProject, { kind: 'transformer' }, bus('MDB-1'));
     expect(again.project).toBe(sampleProject);
     expect(again.message).toMatch(/already has a 1000 kVA transformer/);

@@ -48,7 +48,8 @@ describe('New project with the RMU start', () => {
     for (let i = 0; i < 5; i++) await act(async () => button('Next', modal())!.click());
     await act(async () => button('Skip folders', modal())?.click());
     await act(async () => button('Create project', modal())!.click());
-    await until('the MV side', () => [...document.querySelectorAll('h4')].some((h) => h.textContent === 'Grid supply'));
+    await until('the MV side', () => !!document.querySelector('[role="tablist"][aria-label="MV side"]'));
+    await act(async () => ([...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((t) => t.textContent!.startsWith('Transformers')))!.click());
     await until('the RMU on the transformer row', () => [...document.querySelectorAll('select')].some((s) => s.value === 'RMU-1'));
   });
 });
