@@ -3,7 +3,7 @@ import { parseProject } from '../headless/project';
 import { checkReferences } from '../model/integrity';
 import type { GridSource, MvSource, Project } from '../types';
 import { C_MV, MV_INVERTER_FAULT_MULTIPLE } from './electrical';
-import { mvFirmKva, mvGenerationKva, mvIslandFormed, mvRatedKva, mvSourcesOf } from './mvSources';
+import { mvFirmKva, mvGenerationKva, mvIslandFormed, mvRatedKva, mvSourcesOf, newStepUp, stepUpOf } from './mvSources';
 import { scBoardFault, scNeedsSolver, scSketchOfProject, scStudyOf } from './scFromSld';
 
 const SQRT3 = Math.sqrt(3);
@@ -182,5 +182,20 @@ describe('MV sources: model, helpers and short circuit', () => {
     const onGridUnticked = makeRingProject({ mvSources: [pvFollow] });
     const onGridForming = makeRingProject({ mvSources: [pvForm] });
     expect(mvBus(onGridUnticked)!.ikMaxKa).toBeCloseTo(mvBus(onGridForming)!.ikMaxKa, 9);
+  });
+});
+
+describe('step-up transformers', () => {
+  it('count only when kVA, impedance and LV kV are all given', () => {
+    expect(stepUpOf({ stepUp: { kva: 2500, zPct: 6, lvKv: 0.415 } })).toEqual({ kva: 2500, zPct: 6, lvKv: 0.415 });
+    expect(stepUpOf({ stepUp: { kva: 2500, zPct: 0, lvKv: 0.415 } })).toBeUndefined();
+    expect(stepUpOf({ stepUp: { kva: 2500, zPct: 6, lvKv: Number.NaN } })).toBeUndefined();
+    expect(stepUpOf({})).toBeUndefined();
+  });
+  it('a new one is sized from the source rating: the next standard size, its typical impedance, the project voltage', () => {
+    expect(newStepUp({ kva: 2000 }, 415)).toEqual({ kva: 2000, zPct: 6, lvKv: 0.415 });
+    expect(newStepUp({ kva: 1250, units: 2 }, 400)).toEqual({ kva: 2500, zPct: 6, lvKv: 0.4 }); // 2 × 1250 kVA sets
+    expect(newStepUp({ kva: 2800 }, 415)).toEqual({ kva: 3150, zPct: 7, lvKv: 0.415 });
+    expect(newStepUp({ kva: 5000 }, 690)).toEqual({ kva: 5000, zPct: 7, lvKv: 0.69 }); // above the list: the rating itself
   });
 });

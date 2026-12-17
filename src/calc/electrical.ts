@@ -8,7 +8,7 @@ import { isMotor, runningKva, starterOf } from './motor';
 import { trayGrouping } from './cableTray';
 import { feederRatingBasis, type RatingBasis } from './installation';
 import { SOURCE_KINDS, lvSupplied, supplyFaultKa, supplyIncomerFeeder, supplyXr, type Board, type Feeder, type GridSource, type MvSource, type Project } from '../types';
-import { mvRatedKva, mvSourceFormsIsland, mvSourceGridId, mvSourceIsMachine, mvSourcesOf } from './mvSources';
+import { mvRatedKva, mvSourceFormsIsland, mvSourceGridId, mvSourceIsMachine, mvSourcesOf, stepUpOf } from './mvSources';
 import { boardPhasePQ, type PhasePQ } from './loadSchedule';
 import { tapBoostPct } from './transformerVoltage';
 import { fmtFixed } from '../util/format';
@@ -501,7 +501,7 @@ export function mvBusSources(project: Pick<Project, 'mvSources' | 'gridSources'>
  * mirroring the sketch solver (`scSketch.ts`): KG uses the source's own voltage level (MV or step-up LV). */
 export function mvMachineImpedance(s: MvSource, gridKv: number, voltageV: number, mode: 'max' | 'min' = 'max'): Impedance {
   const kva = mvRatedKva(s);
-  const step = s.stepUp && positiveNum(s.stepUp.kva) && positiveNum(s.stepUp.zPct) && positiveNum(s.stepUp.lvKv) ? s.stepUp : undefined;
+  const step = stepUpOf(s);
   const vGen = (step ? step.lvKv : gridKv) * 1000;
   const xr = positiveNum(s.xr) ? s.xr : GENERATOR_XR;
   const ra = positiveNum(s.raPct) ? s.raPct : undefined;

@@ -1,6 +1,6 @@
 import { busductZ } from './busduct';
 import { C_MAX, C_MV, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XR, peakFactor, generatorKg, inverterShares, inverterZ, localSources, mvBusSources, mvInverterMultiple, mvMachineImpedance, standbyXdPct, MOTOR_LOCKED_ROTOR_MULTIPLE, cableImpedance, cableSizeText, DEFAULT_GRID_XR, DEFAULT_TRANSFORMER_XR, faultWithUnits, gridFaultMva, gridImpedance, gridSourceOf, impedanceToBoard, runsOf, supplySourceLevel, transformerZ, type Impedance } from './electrical';
-import { mvRatedKva, mvSourceIsMachine } from './mvSources';
+import { mvRatedKva, mvSourceIsMachine, stepUpOf } from './mvSources';
 import { boardVoltageV } from './boardVoltage';
 import { transformerPrimaryKv } from './transformerVoltage';
 import { feederFamily } from './cableFamily';
@@ -57,7 +57,7 @@ export function puElements(project: Project, boardIds?: Set<string>): PuElement[
         if (zq || g.off) {
           for (const s of mvBusSources(project, g)) {
             const kva = mvRatedKva(s);
-            const step = s.stepUp && s.stepUp.kva > 0 && s.stepUp.zPct > 0 && s.stepUp.lvKv > 0 ? s.stepUp : undefined;
+            const step = stepUpOf(s);
             const srcKv = step ? step.lvKv : g.kv;
             if (mvSourceIsMachine(s)) {
               const xd = s.xdPct && s.xdPct > 0 ? s.xdPct : GENERATOR_XD_SUBTRANSIENT_PCT;

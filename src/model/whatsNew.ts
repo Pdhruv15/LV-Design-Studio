@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.489', date: '2026-12-17',
+    items: [
+      { title: 'Step-up transformers sized from the source', text: 'When you first enter a step-up transformer for a generator, PV, battery or wind source on the MV side, it now starts at the next standard size at or above the source\'s rated kVA (all its sets together), with the typical impedance for that size (from your Transformers catalogue when it has one), instead of the source\'s exact kVA at 6 %. A step-up is sized from what the source puts out, not from load. Step-ups already entered stay as they are. The fault level, load flow and SLD short-circuit paths now share one check of when a step-up is complete.' }
+    ]
+  },
+  {
     version: '2.487', date: '2026-12-17',
     items: [
       { title: 'One typical impedance for every new transformer', text: 'A transformer added on the SLD, by Fed from → transformer, from the Space plan, as a TCL summary row or in line on a cable now gets its impedance from the same place: your Transformers catalogue, else the typical value for its rating (4 % up to 630 kVA, 5 % up to 1,250, 6 % up to 2,500, 7 % above). A 1,000 kVA transformer dropped on the SLD now starts at 5 % instead of 6 %, and a Space plan transformer up to 630 kVA at 4 % instead of 5 %. Impedances already stored on a project\'s transformers stay as they are.' }

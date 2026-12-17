@@ -3,7 +3,7 @@ import type { GridSource, MvLoop, MvLoopFeedKind, MvSource, MvSourceKind, Projec
 import { RMU_CONFIGS } from '../types';
 import { INVERTER_FAULT_MULTIPLE, MV_INVERTER_FAULT_MULTIPLE, gridFaultMva } from '../calc/electrical';
 import { gridFaultKa, rmuChecks, rmuWays } from '../calc/hvSupply';
-import { mvFirmKva, mvGenerationKva, mvIslandFormed, mvIslandHolders, mvRatedKva, mvSourcesOf } from '../calc/mvSources';
+import { mvFirmKva, mvGenerationKva, mvIslandFormed, mvIslandHolders, mvSourcesOf, newStepUp } from '../calc/mvSources';
 import { supplyNameSuggestion } from '../model/designReference';
 import { RMU_IK_DURATIONS, RMU_INSULATIONS, RMU_NORMALLY_OPEN, RMU_OWNERS, RMU_RATED_KVS, RMU_TOFFS, addGridSource, addMvSource, removeGridSource, removeMvSource, updateGridSource, updateMvSource, updateRmu } from '../model/hvSupply';
 import { addMvLoop, assignRmuLoop, loopSummaries, removeMvLoop, setLoopNormallyOpen, updateMvLoop } from '../model/mvLoops';
@@ -47,7 +47,7 @@ export default function HvSupplyCard({ project, onChange, part }: { project: Pro
       if (field === 'kva' || !s.stepUp) m(s, { stepUp: undefined });
       return;
     }
-    const base = s.stepUp ?? { kva: mvRatedKva(s) || s.kva, zPct: 6, lvKv: +(project.voltageV / 1000).toFixed(3) };
+    const base = s.stepUp ?? newStepUp(s, project.voltageV);
     m(s, { stepUp: { ...base, [field]: v } });
   };
   // Typed values commit on blur, like the substation names.
