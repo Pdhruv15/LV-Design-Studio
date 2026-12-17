@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.500', date: '2026-12-17',
+    items: [
+      { title: 'Results go out of date after MV changes', text: 'Adding, removing or switching off an MV source (gensets, solar PV, battery, wind), or changing the grid source or an RMU, now marks the fault level, cable checks, earthing, protection and sizing results as out of date, so they are run again. Before, they could still show as current with the old fault levels.' }
+    ]
+  },
+  {
     version: '2.497', date: '2026-12-17',
     items: [
       { title: 'Design CAD: Command files (SCRIPT)', text: 'SCRIPT plays a text file of commands, one per line, as if you typed them: set up an office\'s layers, text heights and standard notes in one go. It stops at the first line that fails and leaves the drawing as it was; one ⌘Z undoes a whole run. LAYER N now takes a name (LAYER N E-LIGHT), and ALIASEDIT opens your own typed names in Options.', action: 'cad', actionLabel: 'Open Design CAD' }
