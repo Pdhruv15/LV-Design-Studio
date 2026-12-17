@@ -34,6 +34,7 @@ describe('rules-first cached readings', () => {
       ['fresh.jsonl', 'rules-fresh.jsonl'],
       ['fresh2.jsonl', 'rules-fresh2.jsonl'],
       ['fresh3.jsonl', 'rules-fresh3.jsonl'],
+      ['fresh4.jsonl', 'rules-fresh4.jsonl'],
     ];
 
     const shouldWrite = process.env.WRITE === '1';
