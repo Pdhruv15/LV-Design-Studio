@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.489', date: '2026-12-17',
+    items: [
+      { title: 'MV side: right-click menus and edit windows', text: 'On MV side, right-click any substation, transformer, RMU or generator for a menu of what you can do with it (edit, insert, duplicate, open its load schedule, show it on the SLD, remove). Double-click one to open its edit window, like the Load schedule: change every field, then Save as one undo step, or Esc to leave it as it was. Press F2 or Enter on a grid cell to keep editing it in place.' }
+    ]
+  },
+  {
     version: '2.488', date: '2026-12-17',
     items: [
       { title: 'MV side has tabs and a Substations grid', text: 'MV side has tabs: Substations, Transformers, RMUs, Grid & generators. The Substations tab lists one row per transformer under merged substation, loop and RMU cells; edit names, loop, RMU configuration and kVA in place; Ctrl+Enter inserts a transformer below.' }

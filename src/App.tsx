@@ -2382,6 +2382,7 @@ export default function App() {
             {view === 'panels' && <PanelsPage key={`${panelsTx ?? 0}-${emgKva ?? ''}`} emergencyKva={emgKva} initialTab={repeatRoot ? 'repeat' : undefined} repeatRoot={repeatRoot} project={project} onChange={(p) => setProject(p, { step: true })} onStatus={setStatus} onBuilding={() => setView('building')}
               onCreated={(next, m, added) => { setProject(next, { step: true }); setCreatedPanelIds(added); setStatus(m); }} />}
             {view === 'mv-side' && <MvSidePage project={project} onChange={(p) => setProject(p, { step: true })} onStatus={setStatus} rmu={mvRmu} onRmu={setMvRmu}
+              onOpenSchedule={(id) => { setActiveBoardId(id); setView('load-schedule'); }} onShowOnSld={(id) => { setView('design'); selectBoard(id); }}
               onCreate={(next, m) => { setProject(next, { step: true }); setStatus(m); }} />}
             {view === 'earth-schematic' && <EarthingView project={project} onChange={(p) => setProject(p, { step: true })} onSheets={openEarthSheet} />}
             {view === 'enclosure' && <EnclosureSizing key={board?.id} project={project} boardId={board?.id} onChange={(p) => setProject(p, { step: true })} onStatus={setStatus} />}

@@ -34,14 +34,15 @@ describe('MV side page', () => {
 
   const tab = (name: string) => [...host.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((t) => t.textContent!.startsWith(name))!;
   const open = (name: string) => { draw(); act(() => tab(name).click()); };
-  const dbl = (el: Element) => act(() => { el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); });
   const key = (el: Element, k: string, mods: KeyboardEventInit = {}) => act(() => { el.dispatchEvent(new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...mods })); });
   const type = (input: HTMLInputElement, v: string) => act(() => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, v);
     input.dispatchEvent(new Event('input', { bubbles: true }));
   });
   const cell = (label: string) => host.querySelector(`[data-editable][aria-label="${label}"]`)!;
-  const edit = (label: string, v: string) => { dbl(cell(label)); const i = cell(label).querySelector('input')!; type(i, v); key(i, 'Enter'); };
+  // Double-click opens the row's edit window; F2 starts editing in place.
+  const begin = (label: string) => key(cell(label), 'F2');
+  const edit = (label: string, v: string) => { begin(label); const i = cell(label).querySelector('input')!; type(i, v); key(i, 'Enter'); };
 
   it('has four tabs and opens on Substations', () => {
     draw();
@@ -93,7 +94,7 @@ describe('MV side page', () => {
   it('changes a rating through the popup list, which shows only while editing', () => {
     draw();
     expect(host.querySelector('[role="listbox"]')).toBeNull();
-    dbl(cell('Rating kVA, TX-1'));
+    begin('Rating kVA, TX-1');
     const opt = [...host.querySelectorAll('[role="listbox"] li')].find((li) => li.textContent === '1,500')!;
     act(() => (opt as HTMLElement).click());
     expect(last.boards[0].sourceKva).toBe(1500);
@@ -104,7 +105,7 @@ describe('MV side page', () => {
     draw();
     edit('Rating kVA, TX-2', '1250');
     expect(last.boards[1].sourceKva).toBe(1250);
-    dbl(cell('Rating kVA, TX-1'));
+    begin('Rating kVA, TX-1');
     key(cell('Rating kVA, TX-1').querySelector('input')!, 'Escape');
     expect(host.querySelector('input.mv-ed-in')).toBeNull();
     expect(last.boards[0].sourceKva).toBe(1000);
@@ -112,7 +113,7 @@ describe('MV side page', () => {
 
   it('changes the RMU configuration from its list, greying sizes below the ways in use', () => {
     draw();
-    dbl(cell('RMU configuration, RMU-1'));
+    begin('RMU configuration, RMU-1');
     const items = [...host.querySelectorAll('[role="listbox"] li')];
     expect(items.map((li) => [li.textContent, li.getAttribute('aria-disabled')])).toEqual([['RRT', 'true'], ['RRTT', null], ['RRTTT', null]]);
     act(() => (items[2] as HTMLElement).click());

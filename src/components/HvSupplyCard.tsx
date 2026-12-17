@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { GridSource, MvLoop, MvLoopFeedKind, MvSource, MvSourceKind, Project, Rmu } from '../types';
 import { RMU_CONFIGS } from '../types';
 import { INVERTER_FAULT_MULTIPLE, MV_INVERTER_FAULT_MULTIPLE, gridFaultMva } from '../calc/electrical';
@@ -8,6 +8,8 @@ import { supplyNameSuggestion } from '../model/designReference';
 import { RMU_IK_DURATIONS, RMU_INSULATIONS, RMU_NORMALLY_OPEN, RMU_OWNERS, RMU_RATED_KVS, RMU_TOFFS, addGridSource, addMvSource, removeGridSource, removeMvSource, updateGridSource, updateMvSource, updateRmu } from '../model/hvSupply';
 import { addMvLoop, assignRmuLoop, loopSummaries, removeMvLoop, setLoopNormallyOpen, updateMvLoop } from '../model/mvLoops';
 import { mainBoards } from '../model/transformers';
+import MvMenu, { type MvMenuItem } from './MvMenu';
+import { mvSourceMenu, useMvDialogs } from './MvEditDialogs';
 
 const num = (v: string) => (v.trim() === '' ? undefined : Number(v));
 const shown = (v: number | undefined, d = 1) => (v === undefined ? '—' : v.toLocaleString('en-US', { maximumFractionDigits: d }));
@@ -21,7 +23,9 @@ const MV_KINDS: { value: MvSourceKind; label: string }[] = [
 
 /** MV side: the authority MV supply (its fault level sets the LV fault levels) and each RMU's details. `part` shows one
  * group of it: the grid supply and loops, the MV sources (generators on a sync panel, PV, BESS, wind) or the RMUs. */
-export default function HvSupplyCard({ project, onChange, part }: { project: Project; onChange: (p: Project) => void; part?: 'grid' | 'sources' | 'rmus' }) {
+export default function HvSupplyCard({ project, onChange, onStatus, part }: { project: Project; onChange: (p: Project) => void; onStatus?: (m: string) => void; part?: 'grid' | 'sources' | 'rmus' }) {
+  const dialogs = useMvDialogs({ project, onChange, onStatus: onStatus ?? (() => undefined) });
+  const [menu, setMenu] = useState<{ x: number; y: number; title: string; items: MvMenuItem[] }>();
   const show = (x: 'grid' | 'sources' | 'rmus') => !part || part === x;
   const grids = project.gridSources ?? [];
   const mvSources = mvSourcesOf(project);
@@ -187,7 +191,8 @@ export default function HvSupplyCard({ project, onChange, part }: { project: Pro
         <table className="bi-table compact">
           <thead><tr><th>Name</th><th>Kind</th>{grids.length > 1 && <th>Grid source</th>}<th>Section</th><th>kVA per set</th><th>Sets</th><th title="One set is standby: excluded from N−1 firm capacity, all sets run for max fault">N+1</th><th>X″d % / × In</th><th title="PV or wind with grid-forming inverters: can hold the island alone, like a battery">Grid-forming</th><th title="Step-up transformer kVA (blank = connected directly at MV)">Step-up kVA</th><th title="Step-up transformer impedance Z %">Z %</th><th title="Step-up transformer LV voltage (kV)">LV kV</th><th title="Out of service: excluded from capacity and fault calculations">Off</th><th></th></tr></thead>
           <tbody>{mvSources.map((s) => (
-            <tr key={s.id}>
+            <tr key={s.id} onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, title: s.name, items: mvSourceMenu(project, s.id, onChange, onStatus ?? (() => undefined), dialogs.open) }); }}
+              onDoubleClick={(e) => { if (!(e.target as HTMLElement).closest('select,input,button')) dialogs.open({ kind: 'generator', id: s.id }); }}>
               <td>{textIn(s.name, `${s.id}-name`, (v) => m(s, { name: v ?? s.id }), 110)}</td>
               <td><select value={s.kind} onChange={(e) => setKind(s, e.target.value as MvSourceKind)}>{MV_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}</select></td>
               {grids.length > 1 && <td><select value={s.gridSourceId ?? ''} onChange={(e) => m(s, { gridSourceId: e.target.value || undefined })}><option value="">{grids[0].name}</option>{grids.slice(1).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></td>}
@@ -249,6 +254,8 @@ export default function HvSupplyCard({ project, onChange, part }: { project: Pro
         </div>
         <p className="m">RMUs come from the RMU column above. Short-time ratings are compared at the supply's fault duration (same I²t).</p>
       </>}
+      {menu && <MvMenu x={menu.x} y={menu.y} title={menu.title} items={menu.items} onClose={() => setMenu(undefined)} />}
+      {dialogs.node}
     </section>
   );
 }

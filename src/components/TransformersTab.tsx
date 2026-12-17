@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type MouseEvent } from 'react';
 import type { Project } from '../types';
 import { settingsOf } from '../types';
 import { sizeTransformers } from '../calc/txGen';
@@ -8,16 +8,23 @@ import { txUnits } from '../model/earthingPlan';
 import { fmtFixed as fmt, txt } from '../util/format';
 import { SupplyConceptTable } from './docs/SupplyConcept';
 import { rmuChoices, rmuChoiceText, txRmu, txSubstation } from '../model/substations';
+import { insertTransformerBelow } from '../model/substationGrid';
+import MvMenu, { type MvMenuItem } from './MvMenu';
+import { useMvDialogs } from './MvEditDialogs';
 
 
 /** MV side → Transformers: transformers from the project's size list (one MDB each) as cards with their loading and size, adding them, and
  * which panels each one feeds. */
-export default function TransformersTab({ project, onChange, onCreate, onStatus }: {
+export default function TransformersTab({ project, onChange, onCreate, onStatus, onOpenSchedule, onShowOnSld }: {
   project: Project;
   onChange: (p: Project) => void;
   onCreate: (next: Project, message: string) => void;
   onStatus: (m: string) => void;
+  onOpenSchedule?: (boardId: string) => void;
+  onShowOnSld?: (boardId: string) => void;
 }) {
+  const dialogs = useMvDialogs({ project, onChange, onStatus });
+  const [menu, setMenu] = useState<{ x: number; y: number; title: string; items: MvMenuItem[] }>();
   const [kvas, setKvas] = useState<number[]>(() => [newTxKva(project), newTxKva(project)]);
   const [ties, setTies] = useState(false);
   const [perRmu, setPerRmu] = useState<1 | 2>(1);
@@ -44,6 +51,21 @@ export default function TransformersTab({ project, onChange, onCreate, onStatus 
   const [moveSel, setMoveSel] = useState<Set<string>>(new Set());
   const [target, setTarget] = useState('');
 
+  function cardMenu(e: MouseEvent<HTMLElement>, id: string, tag: string) {
+    e.preventDefault();
+    const insert = () => { const r = insertTransformerBelow(project, id); if (r.project !== project) onChange(r.project); onStatus(r.message); };
+    setMenu({ x: e.clientX, y: e.clientY, title: `${tag} · ${id}`, items: [
+      { label: 'Edit transformer…', onClick: () => dialogs.open({ kind: 'transformer', id }) },
+      { label: 'Insert transformer below', onClick: insert },
+      ...(onOpenSchedule || onShowOnSld ? ['separator' as const] : []),
+      ...(onOpenSchedule ? [{ label: 'Open load schedule', onClick: () => onOpenSchedule(id) }] : []),
+      ...(onShowOnSld ? [{ label: 'Show on SLD', onClick: () => onShowOnSld(id) }] : []),
+      'separator',
+      { label: 'Remove transformer…', danger: true, disabled: !project.boards.find((b) => b.id === id)?.sourceKva, onClick: () => dialogs.open({ kind: 'remove-tx', id }) }
+    ] });
+  }
+  /** Double-click on the card itself (not on its boxes and buttons) opens the edit window. */
+  const cardOpen = (e: MouseEvent<HTMLElement>, id: string) => { if (!(e.target as HTMLElement).closest('select,input,button,label')) dialogs.open({ kind: 'transformer', id }); };
   const setCount = (n: number) => setKvas(Array.from({ length: Math.max(0, Math.min(15, n)) }, (_, i) => kvas[i] ?? kvas[kvas.length - 1] ?? newTxKva(project)));
   function create() {
     if (plan.problems.length) return;
@@ -87,7 +109,7 @@ export default function TransformersTab({ project, onChange, onCreate, onStatus 
           const tag = txTag(project, m.id);
           const need = r?.recommendedKva && r.split === 1 && r.recommendedKva !== m.sourceKva ? r.recommendedKva : undefined;
           return (
-            <article key={m.id} className="mv-tx-card" aria-label={`${tag ?? 'No transformer'} · ${m.id}`}>
+            <article key={m.id} className="mv-tx-card" aria-label={`${tag ?? 'No transformer'} · ${m.id}`} onContextMenu={(e) => cardMenu(e, m.id, tag ?? 'No transformer')} onDoubleClick={(e) => cardOpen(e, m.id)}>
               <header><b>{tag ?? <span className="warn">No transformer</span>}</b> <span className="m">· {m.id}</span></header>
               <div className="form-kv">
                 <label>kVA<select aria-label={`${m.id} kVA`} value={m.sourceKva ?? ''} onChange={(e) => onChange(setTransformer(project, m.id, e.target.value ? Number(e.target.value) : undefined))}><option value="">—</option>{txSizeOptions(project, m.sourceKva).map((v) => <option key={v} value={v}>{v}</option>)}</select></label>
@@ -134,6 +156,8 @@ export default function TransformersTab({ project, onChange, onCreate, onStatus 
       </section>
 
     </div>
+    {menu && <MvMenu x={menu.x} y={menu.y} title={menu.title} items={menu.items} onClose={() => setMenu(undefined)} />}
+    {dialogs.node}
     </>
   );
 }
