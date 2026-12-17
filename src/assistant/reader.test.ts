@@ -340,6 +340,28 @@ describe('readCommand — rules 11, 12, 13 (goto, questions, fallback)', () => {
     });
   });
 
+  it('keeps filler words out of goto words', () => {
+    const cases: Array<[string, string, string]> = [
+      ['Pull up EDB-09 schedule', 'EDB-09', 'schedule'],
+      ['Switch to MCC-03 load schedule please', 'MCC-03', 'schedule'],
+      ["can u pull up DB-33's schedule", 'DB-33', 'schedule'],
+      ['pls take me to DB-19 sld', 'DB-19', 'sld'],
+      ['Show me SMDB-06 on the CAD layout', 'SMDB-06', 'cad'],
+      ['Show me the panel schedule for EMDB-02', 'EMDB-02', 'schedule'],
+    ];
+    for (const [text, panel, view] of cases) {
+      const r = readCommand(text);
+      assertValidReading(r);
+      expect(r, text).toEqual({ v: 1, type: 'goto', panel, view, words: [] });
+    }
+  });
+
+  it('keeps a place name when filler is around it', () => {
+    const r = readCommand("take me to Millrace Plantroom's single line diagram");
+    assertValidReading(r);
+    expect(r).toEqual({ v: 1, type: 'goto', view: 'sld', words: ['millrace', 'plantroom'] });
+  });
+
   it('returns the exact default unclear prompt for unrecognised input', () => {
     const r = readCommand('hello there friend');
     assertValidReading(r);
