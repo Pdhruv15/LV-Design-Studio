@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.488', date: '2026-12-17',
+    items: [
+      { title: 'MV side has tabs and a Substations grid', text: 'MV side has tabs: Substations, Transformers, RMUs, Grid & generators. The Substations tab lists one row per transformer under merged substation, loop and RMU cells; edit names, loop, RMU configuration and kVA in place; Ctrl+Enter inserts a transformer below.' }
+    ]
+  },
+  {
     version: '2.486', date: '2026-12-17',
     items: [
       { title: 'MV side transformers use the project\'s size list', text: 'The kVA lists in MV side → Transformers (adding transformers and each transformer card) now offer the sizes of the list chosen in Tx & Gen sizing (DEWA, market standard or your catalogue), the same list the "Size needed" figure comes from. DEWA stays the default, so a project that never changed it sees the same 500, 1,000 and 1,500 kVA choices. A rating already on a transformer stays in its list.' }

@@ -81,7 +81,7 @@ describe('Add upstream board… in the App', () => {
     await act(async () => button('Create project', modal())!.click());
     await until('the project', () => !document.querySelector('.modal'));
     // The 11 kV starts open the MV side first (grid supply, transformers and RMUs).
-    await until('the MV side', () => [...document.querySelectorAll('h4')].some((h) => h.textContent === 'Grid supply'));
+    await until('the MV side', () => !!document.querySelector('[role="tablist"][aria-label="MV side"]'));
     // The SLD tab's SLD button opens the drawing.
     await act(async () => (document.querySelector('#ribbon-tab-sld') as HTMLButtonElement).click());
     await until('the SLD button', () => !!document.querySelector('button[title="Single line diagram"]'));
