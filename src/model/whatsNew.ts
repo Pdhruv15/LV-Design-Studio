@@ -24,6 +24,12 @@ export const RELEASES: Release[] = [
     ]
   },
   {
+    version: '2.487', date: '2026-12-17',
+    items: [
+      { title: 'One typical impedance for every new transformer', text: 'A transformer added on the SLD, by Fed from → transformer, from the Space plan, as a TCL summary row or in line on a cable now gets its impedance from the same place: your Transformers catalogue, else the typical value for its rating (4 % up to 630 kVA, 5 % up to 1,250, 6 % up to 2,500, 7 % above). A 1,000 kVA transformer dropped on the SLD now starts at 5 % instead of 6 %, and a Space plan transformer up to 630 kVA at 4 % instead of 5 %. Impedances already stored on a project\'s transformers stay as they are.' }
+    ]
+  },
+  {
     version: '2.486', date: '2026-12-17',
     items: [
       { title: 'MV side transformers use the project\'s size list', text: 'The kVA lists in MV side → Transformers (adding transformers and each transformer card) now offer the sizes of the list chosen in Tx & Gen sizing (DEWA, market standard or your catalogue), the same list the "Size needed" figure comes from. DEWA stays the default, so a project that never changed it sees the same 500, 1,000 and 1,500 kVA choices. A rating already on a transformer stays in its list.' }

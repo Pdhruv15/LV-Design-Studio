@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MV side substation rows mockup</title>
+<style>
+/* App tokens (src/theme/tokens.css), Blueprint light; table sizes follow table.ls and .tree-menu in src/styles.css */
+:root{--bg:#EDF3FA;--panel:#ffffff;--p2:#E4EDF6;--line:#C9D8E8;--line-strong:#A7BED6;--tx:#142D4A;--mut:#4A647F;--acc:#1D5FBF;--ok:#177336;--warn:#8a5d00;--bad:#cf222e;--new:#7a3fd1;--mv:#13806f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:13px/18px -apple-system,"Segoe UI",system-ui,sans-serif;width:1952px;padding:16px 20px 20px}
+h1{font-size:17px;margin:0 0 4px}
+h2{font-size:14px;margin:22px 0 8px;font-weight:600}
+p.lead{margin:0 0 8px;color:var(--mut);max-width:1700px}
+.n{display:inline-block;width:18px;height:18px;line-height:18px;border-radius:50%;background:var(--new);color:#fff;text-align:center;font-size:11px;font-weight:700;margin-right:6px;vertical-align:1px}
+.legend{color:var(--mut);font-size:12px;margin:0 0 10px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin:0 5px 0 14px}
+.legend i.nw{border:1.5px dashed var(--new)}
+.legend i.ed{background:#FFFBEA;border:1px solid var(--line-strong)}
+svg{fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+
+.frame{border:1px solid var(--line-strong);border-radius:8px;background:var(--panel);padding:14px 18px 16px;position:relative}
+.ph{display:flex;align-items:center;gap:12px}
+.ph h3{font-size:19px;font-weight:600;margin:0}
+.info{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border:1.5px solid var(--line-strong);border-radius:50%;font:italic 600 12px/1 Georgia,serif;color:var(--acc)}
+.sp{flex:1}
+.m{color:var(--mut)}
+.seg{display:inline-flex;border:1.5px dashed var(--new);border-radius:6px;overflow:hidden;font-size:12px}
+.seg span{padding:6px 14px;border-right:1px solid var(--line)}
+.seg span:last-child{border-right:0}
+.seg span.on{background:var(--acc);color:#fff}
+.seg b{font-weight:600}
+.badge{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--p2);color:var(--tx);font-size:11px;line-height:16px;text-align:center;margin-left:5px}
+.seg span.on .badge{background:rgba(255,255,255,.25);color:#fff}
+.badge.w{background:#FDF1D6;color:var(--warn)}
+
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line-strong);border-radius:6px;padding:5px 11px;font-size:12px;background:var(--panel);white-space:nowrap}
+.chip.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.chip svg{width:14px;height:14px}
+.tools{display:flex;align-items:center;gap:6px;padding:6px 8px;border:1.5px dashed var(--new);border-radius:8px;margin:10px 0 6px;background:#FBF9FE}
+.tools .lbl{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;margin-right:2px}
+.tools .sepv{width:1px;height:22px;background:var(--line);margin:0 4px}
+.search svg{width:13px;height:13px}
+.search{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line-strong);border-radius:6px;padding:4px 9px;font-size:12px;color:var(--mut);width:220px}
+
+.body{display:grid;grid-template-columns:250px 1fr;gap:14px}
+.tree{border:1px solid var(--line);border-radius:8px;padding:8px 6px;font-size:12px;position:relative}
+.tree .t{padding:3px 6px;border-radius:4px;white-space:nowrap;display:flex;align-items:center;gap:6px}
+.tree .t.on{background:#EAF1FB;color:var(--acc);font-weight:600}
+.tree .l1{padding-left:6px}.tree .l2{padding-left:20px}.tree .l3{padding-left:34px}.tree .l4{padding-left:48px}
+.tree .k{font-size:10px;color:var(--mut);border:1px solid var(--line);border-radius:3px;padding:0 4px}
+.tree .ok{color:var(--ok)}.tree .wn{color:var(--warn)}
+.tree svg{width:11px;height:11px}
+
+table.ls{border-collapse:collapse;width:100%;font-size:12px}
+table.ls th{background:var(--p2);font-weight:600;text-align:left;padding:5px 7px;border:1px solid var(--line);white-space:nowrap}
+table.ls th.grp{text-align:center;background:#DCE7F3}
+table.ls td{padding:4px 7px;border:1px solid var(--line);white-space:nowrap}
+table.ls td.r,table.ls th.r{text-align:right}
+table.ls tr.sel td{background:#EAF1FB}
+table.ls tr.sub td{background:#F7FAFD;color:var(--tx)}
+table.ls tr.sub td.ind{padding-left:26px}
+table.ls tfoot td{background:var(--p2);font-weight:600}
+.ed{background:#FFFBEA;border:1px solid var(--line-strong);border-radius:3px;padding:1px 6px;display:inline-flex;align-items:center;gap:6px}
+.ed svg{width:9px;height:9px;color:var(--mut)}
+.ed.focus{outline:2px solid var(--acc);outline-offset:0;background:#fff}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.bar{display:inline-block;width:70px;height:8px;border:1px solid var(--line-strong);border-radius:2px;vertical-align:0;margin-right:6px;position:relative;overflow:hidden}
+.bar i{position:absolute;left:0;top:0;bottom:0;background:var(--line-strong)}
+.bar b{position:absolute;top:-1px;bottom:-1px;width:1.5px;background:var(--tx)}
+.tw{display:inline-flex;align-items:center;gap:4px}
+.tw svg{width:11px;height:11px}
+.mini{font-size:11px;color:var(--mut)}
+
+.menu{position:absolute;background:var(--panel);border:1px solid var(--line-strong);border-radius:6px;box-shadow:0 6px 18px rgba(20,45,74,.18);padding:4px 0;font-size:12px;min-width:230px;z-index:5}
+.menu div{padding:4px 14px;display:flex;justify-content:space-between;gap:18px;white-space:nowrap}
+.menu div.on{background:#EAF1FB;color:var(--acc)}
+.menu div.hd{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;padding-top:6px}
+.menu hr{border:0;border-top:1px solid var(--line);margin:4px 0}
+.menu .k{color:var(--mut)}
+.menu svg{width:10px;height:10px}
+.menu.nw{border:1.5px dashed var(--new)}
+.drop{position:absolute;background:var(--panel);border:1px solid var(--line-strong);border-radius:6px;box-shadow:0 6px 18px rgba(20,45,74,.18);font-size:12px;z-index:5;padding:4px 0;min-width:150px}
+.drop div{padding:3px 12px;display:flex;justify-content:space-between;gap:12px}
+.drop div.on{background:var(--acc);color:#fff}
+.drop .rec{font-size:10px;color:var(--ok)}
+.drop div.on .rec{color:#fff}
+
+.summary{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:10px}
+.card{border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+.card h4{margin:0 0 6px;font-size:12px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.card dl{display:grid;grid-template-columns:1fr auto;gap:2px 10px;margin:0;font-size:12px}
+.card dd{margin:0;text-align:right;font-weight:600}
+
+.note{position:absolute;font-size:11px;color:var(--new);display:flex;align-items:center;gap:4px;z-index:6;background:#fff;padding:1px 4px;border-radius:4px}
+.callouts{margin:10px 0 0;padding:0 0 0 18px;font-size:12px;max-width:1800px}
+.callouts li{margin:2px 0}
+.dec{border:1px solid var(--line-strong);border-radius:8px;background:var(--panel);padding:10px 16px;font-size:12px}
+.dec table{border-collapse:collapse;width:100%}
+.dec td,.dec th{border-top:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}
+.dec th{border-top:0;color:var(--mut);font-weight:600}
+table.mg td.mc{vertical-align:top;background:#FAFCFE}
+table.mg tr.last td{border-bottom:2px solid var(--line-strong)}
+table.mg tr.ins td{background:#F6F1FD;border-top:1.5px dashed var(--new);border-bottom:1.5px dashed var(--new)}
+table.mg tr.coll td{background:#F7FAFD}
+table.mg tr.entry td{background:#fff;border-top:1.5px dashed var(--new)}
+.ed.ph{color:var(--mut);font-style:italic;background:#fff}
+.nwt{color:var(--new)}
+table.mg td{vertical-align:middle;height:36px}
+table.mg td.mc{vertical-align:middle}
+table.mg .ed{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:26px;padding:2px 8px;border-radius:4px}
+table.mg .ed:has(svg){background:#fff;border:1px solid var(--line-strong)}
+table.mg .ed:has(svg) svg{width:10px;height:10px;flex:none}
+table.mg td.r .ed{justify-content:flex-end}
+table.mg td.r .ed:has(svg){justify-content:space-between;min-width:78px}
+table.mg .rmu{display:grid;grid-template-columns:auto 1fr;gap:6px;align-items:center}
+table.mg .rmu + .mini,table.mg td.mc .mini{margin-top:4px}
+.legend i.dd{background:#fff;border:1px solid var(--line-strong)}
+.types td:first-child{font-weight:600;white-space:nowrap}
+
+
+/* plain cells: no boxes; thin box on hover; edit in place; lists only while editing */
+table.ls .ed,table.ls .ed:has(svg){background:none;border:1px solid transparent;padding:2px 6px;min-height:0;border-radius:4px}
+table.ls .ed svg{display:none}
+table.ls .ed.hov{border-color:var(--line-strong);background:#fff}
+table.ls .ed.hov svg{display:inline;width:10px;height:10px}
+table.ls .ed.focus{outline:2px solid var(--acc);outline-offset:-1px;background:#fff;border-color:transparent}
+table.ls .ed.ph{color:var(--mut);font-style:italic}
+.dlg{width:1000px;border:1px solid var(--line-strong);border-radius:10px;background:var(--panel);box-shadow:0 10px 30px rgba(20,45,74,.18);margin:6px 0 0}
+.dlg .hdr{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);font-weight:600;font-size:14px}
+.dlg .bd{padding:12px 16px;display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.dlg fieldset{border:1px solid var(--line);border-radius:8px;padding:8px 12px 10px;margin:0}
+.dlg legend{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;padding:0 4px}
+.dlg .f{display:grid;grid-template-columns:150px 1fr;align-items:center;gap:6px 10px;font-size:12px}
+.dlg .in{border:1px solid var(--line-strong);border-radius:5px;padding:4px 8px;background:#fff;display:flex;justify-content:space-between;align-items:center}
+.dlg .in svg{width:10px;height:10px;color:var(--mut)}
+.dlg .full{grid-column:1/-1}
+.dlg table{border-collapse:collapse;width:100%;font-size:12px}
+.dlg th{text-align:left;color:var(--mut);font-weight:600;padding:4px 6px;border-bottom:1px solid var(--line)}
+.dlg td{padding:3px 6px;border-bottom:1px solid var(--line)}
+.dlg td .in{padding:2px 6px}
+.dlg .ft{display:flex;align-items:center;gap:8px;padding:10px 16px;border-top:1px solid var(--line);font-size:12px}
+</style>
+</head>
+<body>
+<h1>MV side: Substations tab, one row per transformer with merged substation and RMU cells (mockup)</h1>
+<p class="lead">Follow-up to PR 1027. Each transformer has its own row. The substation, loop and RMU cells are merged down over the transformers they hold, as in a spreadsheet, and so are the substation totals. A second transformer is inserted as a new row under the first, and the substation, loop and RMU stay the same. Names and figures are a made-up sample.</p>
+<p class="legend"><i class="nw"></i>new · cells read as plain text; hover shows a thin box (<b>Loop</b> of the first substation); type, double-click or F2 edits in place; a list opens only while editing (<b>Rating kVA</b> of the new row); full details in the Edit dialogs (right-click, or double-click a name) · Tab moves on, ⌘Z undoes</p>
+
+<div class="frame">
+  <div class="ph"><h3>MV side</h3><span class="info">i</span>
+    <span class="seg"><span class="on"><b>Substations</b><span class="badge">5</span></span><span>Transformers<span class="badge">13</span></span><span>RMUs<span class="badge">6</span></span><span>Grid &amp; generators</span></span>
+    <span class="sp"></span><span class="m" style="font-size:12px">Loading limit 80 % · N−1 = largest unit out · up to 3 transformers per RMU (RRTTT)</span></div>
+  <div class="tools"><span class="lbl">Add</span>
+    <span class="chip pri"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>Substation</span>
+    <span class="chip"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>Transformer to selected</span>
+    <span class="sepv"></span><span class="lbl">Tools</span>
+    <span class="chip">Size all transformers</span><span class="chip">Collapse to substations</span>
+    <span class="sp"></span><span class="search"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/></svg>Filter substations</span><span class="chip">Export…</span></div>
+  <div style="position:relative;min-height:560px">
+  <table class="ls mg">
+    <thead>
+      <tr><th class="grp" colspan="3">Substation</th><th class="grp" colspan="7">Transformers (one row each)</th><th class="grp" colspan="8">Substation total</th></tr>
+      <tr><th>Substation</th><th>Loop</th><th>RMU · config</th><th>Way</th><th>Tag</th><th class="r">Rating kVA</th><th class="r">Qty</th><th>Feeds</th><th class="r">Demand kVA</th><th>Loading</th>
+          <th class="r">No.</th><th class="r">Installed kVA</th><th class="r">Firm N−1 kVA</th><th class="r">Demand kVA</th><th>Loading</th><th class="r">N−1 loading</th><th class="r">MV A</th><th>Status</th></tr>
+    </thead>
+    <tbody>
+<tr class="g1"><td rowspan="3" class="mc"><span class="ed">SS-01</span></td><td rowspan="3" class="mc"><span class="ed hov">Loop A<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td rowspan="3" class="mc"><div class="rmu"><span class="ed">RMU-01</span><span class="ed">RRTTT<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></div><div class="mini">3 of 3 ways · full</div></td><td>T1</td><td>TX-01</td><td class="r"><span class="ed">1250<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td class="r">1</td><td>MDB-01</td><td class="r">350</td><td><span class="bar"><i style="width:28%"></i><b style="left:80%"></b></span>28.0 %</td><td rowspan="3" class="mc r">3</td><td rowspan="3" class="mc r">3,750</td><td rowspan="3" class="mc r">2,500</td><td rowspan="3" class="mc r">1,050</td><td rowspan="3" class="mc"><span class="ok">28.0 %</span></td><td rowspan="3" class="mc r ok">42.0 %</td><td rowspan="3" class="mc r">55.1</td><td rowspan="3" class="mc"><span class="ok">✓</span></td></tr>
+<tr class="g1"><td>T2</td><td>TX-02</td><td class="r"><span class="ed">1250<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td class="r">1</td><td>MDB-02</td><td class="r">350</td><td><span class="bar"><i style="width:28%"></i><b style="left:80%"></b></span>28.0 %</td></tr>
+<tr class="g1 last"><td>T3</td><td>TX-03</td><td class="r"><span class="ed">1250<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td class="r">1</td><td>MDB-03</td><td class="r">350</td><td><span class="bar"><i style="width:28%"></i><b style="left:80%"></b></span>28.0 %</td></tr>
+<tr class="g2"><td rowspan="3" class="mc"><span class="ed">SS-03</span></td><td rowspan="3" class="mc"><span class="ed">Loop B<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td rowspan="3" class="mc"><div class="rmu"><span class="ed">RMU-03</span><span class="ed">RRTT → RRTTT<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></div><div class="mini nwt">grows to 3 ways with the new row</div></td><td>T1</td><td>TX-06</td><td class="r"><span class="ed">800<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td class="r">1</td><td>MDB-06</td><td class="r">393</td><td><span class="bar"><i style="width:49%"></i><b style="left:80%"></b></span>49.2 %</td><td rowspan="3" class="mc r">3</td><td rowspan="3" class="mc r">2,400</td><td rowspan="3" class="mc r">1,600</td><td rowspan="3" class="mc r">1,180</td><td rowspan="3" class="mc"><span class="ok">49.2 %</span></td><td rowspan="3" class="mc r ok">73.8 %</td><td rowspan="3" class="mc r">61.9</td><td rowspan="3" class="mc"><span class="ok">✓</span> <span class="mini">(was N−1 147.5 %)</span></td></tr>
+<tr class="g2"><td>T2</td><td>TX-07</td><td class="r"><span class="ed">800<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td class="r">1</td><td>MDB-07</td><td class="r">393</td><td><span class="bar"><i style="width:49%"></i><b style="left:80%"></b></span>49.2 %</td></tr>
+<tr class="g2 last ins"><td>T3</td><td>TX-15</td><td class="r"><span class="ed focus">800<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td class="r">1</td><td><span class="ed">New MDB-15<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td class="r">393</td><td><span class="bar"><i style="width:49%"></i><b style="left:80%"></b></span>49.2 %</td></tr>
+<tr class="g1"><td rowspan="4" class="mc"><span class="ed">SS-04</span></td><td rowspan="4" class="mc"><span class="ed">Loop B<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td rowspan="3" class="mc"><div class="rmu"><span class="ed">RMU-04</span><span class="ed">RRTTT<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></div><div class="mini">3 of 3 ways · full</div></td><td>T1</td><td>TX-08</td><td class="r"><span class="ed">1600<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td class="r">1</td><td>MDB-08</td><td class="r">950</td><td><span class="bar"><i style="width:59%"></i><b style="left:80%"></b></span>59.4 %</td><td rowspan="4" class="mc r">4</td><td rowspan="4" class="mc r">5,600</td><td rowspan="4" class="mc r">4,000</td><td rowspan="4" class="mc r">3,040</td><td rowspan="4" class="mc"><span class="ok">54.3 %</span></td><td rowspan="4" class="mc r ok">76.0 %</td><td rowspan="4" class="mc r">159.6</td><td rowspan="4" class="mc"><span class="ok">✓</span></td></tr>
+<tr class="g1"><td>T2</td><td>TX-09</td><td class="r"><span class="ed">1600<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td class="r">1</td><td>MDB-09</td><td class="r">950</td><td><span class="bar"><i style="width:59%"></i><b style="left:80%"></b></span>59.4 %</td></tr>
+<tr class="g1"><td>T3</td><td>TX-10</td><td class="r"><span class="ed">1600<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td class="r">1</td><td>MDB-10</td><td class="r">780</td><td><span class="bar"><i style="width:49%"></i><b style="left:80%"></b></span>48.8 %</td></tr>
+<tr class="g1 last"><td rowspan="1" class="mc"><div class="rmu"><span class="ed">RMU-04B</span><span class="ed">RRT<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></div><div class="mini">second RMU, same substation</div></td><td>T1</td><td>TX-11</td><td class="r"><span class="ed">800<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td class="r">1</td><td>MDB-11</td><td class="r">360</td><td><span class="bar"><i style="width:45%"></i><b style="left:80%"></b></span>45.0 %</td></tr>
+<tr class="g2 last"><td rowspan="1" class="mc"><span class="ed">SS-05</span></td><td rowspan="1" class="mc"><span class="ed">Loop A<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td rowspan="1" class="mc"><div class="rmu"><span class="ed">RMU-05</span><span class="ed">RRT<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></div><div class="mini">1 of 1 way · full</div></td><td>T1</td><td>TX-12</td><td class="r"><span class="ed">1250<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td class="r">1</td><td>MDB-12</td><td class="r">300</td><td><span class="bar"><i style="width:24%"></i><b style="left:80%"></b></span>24.0 %</td><td rowspan="1" class="mc r">1</td><td rowspan="1" class="mc r">1,250</td><td rowspan="1" class="mc r">0</td><td rowspan="1" class="mc r">300</td><td rowspan="1" class="mc"><span class="ok">24.0 %</span></td><td rowspan="1" class="mc r warn">no N−1</td><td rowspan="1" class="mc r">15.7</td><td rowspan="1" class="mc"><span class="warn">single unit</span></td></tr>
+<tr class="g1 last coll"><td class="mc"><span class="ed">SS-02</span> <span class="mini">(collapsed)</span></td><td class="mc">Loop A</td><td class="mc">RMU-02 · RRTT</td><td>T1–T2</td><td>TX-04, TX-05</td><td class="r"><b>1600</b></td><td class="r"><b>× 2</b></td><td>MDB-04, MDB-05</td><td class="r">1,520</td><td><span class="bar"><i style="width:48%"></i><b style="left:80%"></b></span>47.5 %</td><td class="r">2</td><td class="r">3,200</td><td class="r">1,600</td><td class="r">1,520</td><td><span class="ok">47.5 %</span></td><td class="r ok">95.0 %</td><td class="r">79.8</td><td class="ok">✓</td></tr>
+<tr class="entry"><td><span class="ed ph">Type a new substation…</span></td><td><span class="ed ph">Loop<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td class="m">RMU made with the first transformer</td><td class="m">T1</td><td></td><td class="r"><span class="ed ph">kVA<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td></td><td class="m">new MDB</td><td colspan="10" class="m">Empty substations (no RMU, transformer or board) are removed when you leave the page; ⌘Z brings them back.</td></tr>
+</tbody>
+<tfoot><tr><td>Total · 5 substations</td><td>2 loops</td><td>6 RMUs</td><td></td><td></td><td></td><td class="r">13</td><td></td><td></td><td></td><td class="r">13</td><td class="r">16,200</td><td></td><td class="r">7,090</td><td>43.8 %</td><td></td><td class="r">372.1</td><td class="warn">1 warning</td></tr></tfoot>
+  </table>
+
+  <div class="menu nw" style="left:1330px;top:150px">
+    <div class="hd">TX-07 · SS-03 · RMU-03 T2</div>
+    <div class="on">Insert transformer below<span class="k">⌘↵</span></div>
+    <div>Duplicate transformer (same rating)</div>
+    <div>Set rating<svg viewBox="0 0 10 10"><path d="M3.5 2 6.5 5 3.5 8"/></svg></div>
+    <div>Same rating for all in substation</div>
+    <div>Move to RMU<svg viewBox="0 0 10 10"><path d="M3.5 2 6.5 5 3.5 8"/></svg></div>
+    <div>Move to substation<svg viewBox="0 0 10 10"><path d="M3.5 2 6.5 5 3.5 8"/></svg></div>
+    <hr>
+    <div>Open MDB-07 load schedule</div>
+    <div>Show on SLD</div>
+    <hr>
+    <div class="bad">Delete transformer…</div>
+  </div>
+  <div class="drop" style="left:727px;top:243px">
+    <div>500</div><div>630</div><div class="on">800<span class="rec">same as T1, T2</span></div><div>1000</div><div>1250</div><div>1600</div>
+  </div>
+  </div>
+  <ol class="callouts">
+    <li><b>One row per transformer.</b> Substation, loop and RMU are merged cells over the rows they hold; edit them once for all their transformers.</li>
+    <li><b>Rating</b> is each transformer's own kVA from the market list; <b>Qty</b> is 1 per row. The substation total (No., installed, firm N−1, demand, loading) is merged at the right.</li>
+    <li><b>Insert a second (or third) transformer</b> with right-click → Insert transformer below, or ⌘↵ on a row. The new row takes the next way (T2, T3), the same rating as the row above, and a new main board; the RMU grows RRT → RRTT → RRTTT.</li>
+    <li><b>RMU full at 3 transformers.</b> A fourth row starts a second RMU in the same substation (RMU-04B), merged under the same substation and loop.</li>
+    <li><b>Collapse to substations</b> folds equal units into one row as <b>rating × qty</b> (SS-02: 1600 × 2) for a short overview or print; expand to edit each unit.</li>
+    <li><b>Last row is always blank:</b> type a name to create a substation; its first kVA makes the RMU (RRT) and the main board. There is no "Hide empty substations"; empty ones are removed on leaving the page.</li>
+  </ol>
+</div>
+
+
+<h2>Edit substation dialog: double-click a substation name, or right-click → Edit substation…</h2>
+<div class="dlg">
+  <div class="hdr">Edit substation: SS-03<span class="sp"></span><span class="m" style="font-weight:400;font-size:12px">Esc closes · ⌘↵ saves</span></div>
+  <div class="bd">
+    <fieldset><legend>Substation</legend><div class="f">
+      <span>Name</span><span class="in">SS-03</span>
+      <span>Loop</span><span class="in">Loop B<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span>
+      <span>Place in ring</span><span class="in">2nd of 3 in Loop B<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span>
+      <span>Room / location</span><span class="in"><span class="m">optional</span></span>
+    </div></fieldset>
+    <fieldset><legend>RMU</legend><div class="f">
+      <span>Name</span><span class="in">RMU-03</span>
+      <span>Configuration</span><span class="in">RRTTT (3 transformer ways)<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span>
+      <span>Ratings</span><span class="in">12 kV · 630 A · 20 kA 3 s<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span>
+      <span></span><span><span class="chip">Edit RMU… (all ratings, tee-off, NOP)</span></span>
+    </div></fieldset>
+    <fieldset class="full"><legend>Transformers</legend>
+      <table><tr><th>Way</th><th>Tag</th><th>Rating kVA</th><th>Feeds</th><th>Ratio kV</th><th>Vector</th><th>Z %</th><th>Type · cooling</th><th>Loading</th><th></th></tr>
+      <tr><td>T1</td><td><span class="in">TX-06</span></td><td><span class="in">800<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td><span class="in">MDB-06<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td><span class="in">11 / 0.433</span></td><td><span class="in">Dyn11<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td><span class="in">5.0</span></td><td><span class="in">Cast resin · AN<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td>49.2 %</td><td class="m">remove</td></tr>
+      <tr><td>T2</td><td><span class="in">TX-07</span></td><td><span class="in">800<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td><span class="in">MDB-07<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td><span class="in">11 / 0.433</span></td><td><span class="in">Dyn11<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td><span class="in">5.0</span></td><td><span class="in">Cast resin · AN<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td>49.2 %</td><td class="m">remove</td></tr>
+      <tr style="background:#F6F1FD"><td>T3</td><td><span class="in">TX-15</span></td><td><span class="in">800<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td><span class="in">New MDB-15<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td><span class="in">11 / 0.433</span></td><td><span class="in">Dyn11<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td><span class="in">5.0</span></td><td><span class="in">Cast resin · AN<svg viewBox="0 0 10 10"><path d="M2 3.5 5 6.5 8 3.5"/></svg></span></td><td>49.2 %</td><td class="m">remove</td></tr>
+      </table>
+      <div style="margin-top:8px"><span class="chip"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>Add transformer</span> <span class="m" style="font-size:12px;margin-left:8px">RMU full at 3; a 4th adds a second RMU (RMU-03B)</span></div>
+    </fieldset>
+  </div>
+  <div class="ft"><span>Installed 2,400 kVA · firm N−1 1,600 kVA · demand 1,180 kVA · loading 49.2 % · N−1 73.8 % <span class="ok">✓</span></span><span class="sp"></span><span class="chip">Cancel</span><span class="chip pri">Save</span></div>
+</div>
+<p class="legend" style="margin-top:6px">Edit transformer… and Edit RMU… are the same kind of window for one transformer or one RMU. The table keeps quick edits (name, rating, loop); the dialog holds everything, in input boxes of one size, so nothing stretches with tall merged cells.</p>
+
+<h2>Each cell: position and how it is edited</h2>
+<div class="dec types"><table>
+  <tr><th style="width:200px">Column</th><th style="width:170px">Edit in place</th><th style="width:160px">Position</th><th>Behaviour</th></tr>
+  <tr><td>Substation</td><td>Type-in</td><td>Left, middle of the merged cell</td><td>Rename for all its transformers; a name already used is refused with a note; blank last row creates a new one</td></tr>
+  <tr><td>Loop</td><td>Short list while editing</td><td>Left, middle</td><td>Loops of the project + New loop…</td></tr>
+  <tr><td>RMU name</td><td>Type-in</td><td>Left, middle (beside config)</td><td>Rename carries to transformers, fault points and earthing (as Edit RMU)</td></tr>
+  <tr><td>RMU config</td><td>Short list while editing</td><td>Left, middle</td><td>RRT · RRTT · RRTTT; sizes smaller than the ways in use are greyed; "3 of 3 ways · full" under it</td></tr>
+  <tr><td>Way</td><td>None (worked out)</td><td>Left, middle</td><td>T1, T2, T3 in row order; dragging a row up or down changes it</td></tr>
+  <tr><td>Tag</td><td>Type-in</td><td>Left, middle</td><td>TX-n given by default</td></tr>
+  <tr><td>Rating kVA</td><td>Type, or short list while editing</td><td>Right, middle</td><td>Market list; current size and the smallest size that passes N−1 are marked; a typed size off the list is kept and flagged</td></tr>
+  <tr><td>Qty</td><td>None</td><td>Right, middle</td><td>1 per row; × n in the collapsed view</td></tr>
+  <tr><td>Feeds</td><td>Short list while editing</td><td>Left, middle</td><td>Main boards without a transformer + New MDB…</td></tr>
+  <tr><td>Demand, loading, totals, MV A</td><td>None (worked out)</td><td>Numbers right, middle</td><td>Merged totals sit in the middle of the substation's rows</td></tr>
+  <tr><td>Status</td><td>None</td><td>Left, middle</td><td>Hover shows the reason (N−1 over, single unit, RMU full)</td></tr>
+</table></div>
+
+<h2>Decisions</h2>
+<div class="dec"><table>
+  <tr><th style="width:40px">#</th><th style="width:560px">Question</th><th>Options</th><th style="width:420px">Recommended</th></tr>
+  <tr><td>D7</td><td>Substations tab layout</td><td>A: one row per transformer, merged substation / loop / RMU / totals (this mockup) · B: T1 / T2 / T3 columns</td><td>A (your choice)</td></tr>
+  <tr><td>D8</td><td>Inserting a transformer makes a new main board</td><td>A: yes, named next free MDB-n, editable · B: pick an existing board without a transformer</td><td>A, with B in the Feeds list</td></tr>
+  <tr><td>D9</td><td>A fourth transformer</td><td>A: second RMU in the same substation (RMU-04B) · B: refuse, ask to split the substation</td><td>A</td></tr>
+  <tr><td>D10</td><td>Collapsed rating × qty view</td><td>A: a toolbar toggle, and the form used on the PDF · B: none</td><td>A</td></tr>
+  <tr><td>D12</td><td>How cells are edited</td><td>A: plain text, edit in place (type / double-click / F2), list only while editing, full details in Edit dialogs · B: dialogs only · C: visible dropdown boxes in every cell</td><td>A</td></tr>
+  <tr><td>D11</td><td>Empty substations</td><td>A: removed on leaving the page, ⌘Z restores · B: removed at once</td><td>A</td></tr>
+</table></div>
+
+<script>
+document.head.appendChild(document.createElement('style')).textContent='@page{size:1952px '+(Math.ceil(document.documentElement.scrollHeight)+4)+'px;margin:0}';
+</script>
+</body>
+</html>
