@@ -27,6 +27,8 @@ describe('transformer per main board', () => {
     // IEC list gives the next IEC size instead.
     expect(sizeTransformers(twoMdbs, { ...plan, sizeList: 'iec' })[0].recommendedKva).toBe(800);
     expect([typicalImpedancePct(500), typicalImpedancePct(1000), typicalImpedancePct(1500)]).toEqual([4, 5, 6]);
+    // Above 2,500 kVA the next band: 3,150 kVA is 7 %, not 6 %.
+    expect([typicalImpedancePct(2500), typicalImpedancePct(3150), typicalImpedancePct(8000)]).toEqual([6, 7, 8]);
   });
 
   it('PF correction lowers the demand; too big for one transformer is split', () => {

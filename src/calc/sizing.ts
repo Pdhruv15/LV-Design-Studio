@@ -1,7 +1,7 @@
 import { GENERATOR_KVA } from './sizeLists';
 import { boardVoltageV, breakerSideRatio } from './boardVoltage';
 import { vdEvaluator, feederRating, izEvaluator, designCurrentA, trayFactorOf, evaluateFeeder, faultWithUnits, feederStartZ, runsOf, selectCableRuns, sourceAssumed, upstreamVoltageDropPct, voltageDropPct } from './electrical';
-import { boardTotals, loadTypeOf, systemSummary } from './summary';
+import { boardTotals, loadTypeOf } from './summary';
 import { breakerTypeOf } from './earthing';
 import { isMotor, motorStartDipPct, runningKva, startingKva } from './motor';
 import { generatorFor } from '../database/catalog';
@@ -29,36 +29,10 @@ export function setBreakerLists(ratings: number[] | null, icu: number[] | null):
   icuList = clean(icu, STANDARD_ICU_KA);
   forgetNetworks();
 }
-export const STANDARD_TRANSFORMER_KVA = [100, 160, 200, 250, 315, 400, 500, 630, 800, 1000, 1250, 1600, 2000, 2500, 3150];
 export const STANDARD_GENERATOR_KVA = [...GENERATOR_KVA];
 
 export { settingsOf };
 const nextStandard = (list: number[], v: number) => list.find((x) => x >= v - 1e-9);
-
-// ---------------------------------------------------------------- transformer
-
-export interface TransformerSizing {
-  demandKva: number;
-  designKva: number; // demand × (1 + growth) ÷ max loading
-  recommendedKva?: number; // next standard size, undefined if above the list
-  installedKva: number;
-  loadingPct?: number; // present demand vs installed
-  adequate: boolean;
-}
-
-export function sizeTransformer(project: Project): TransformerSizing {
-  const s = settingsOf(project);
-  const sys = systemSummary(project);
-  const designKva = (sys.demandKva * (1 + s.futureGrowthPct / 100)) / (s.transformerMaxLoadingPct / 100);
-  return {
-    demandKva: sys.demandKva,
-    designKva,
-    recommendedKva: nextStandard(STANDARD_TRANSFORMER_KVA, designKva),
-    installedKva: sys.transformerKva,
-    loadingPct: sys.transformerLoadingPct,
-    adequate: sys.transformerKva >= designKva
-  };
-}
 
 // ------------------------------------------------------------------ generator
 

@@ -28,6 +28,13 @@ export function txSizeList(kind: TxSizeList): number[] {
   return cat.length ? cat : MARKET_TX_KVA;
 }
 
+/** Sizes where no list is chosen (spreadsheet TXSIZE, the Database template): the Transformers catalogue, else the market standard sizes. */
+export const transformerSizes = (): number[] => txSizeList('catalogue');
+
+/** Lowest usual short-circuit impedance (%) of a two-winding transformer of this rating, by rating band
+ * (the method of IEC 60076-5): 4 up to 630 kVA, 5 up to 1,250, 6 up to 2,500, 7 up to 6,300, then 8. */
+export const minImpedancePct = (kva: number): number => (kva <= 630 ? 4 : kva <= 1250 ? 5 : kva <= 2500 ? 6 : kva <= 6300 ? 7 : 8);
+
 /** The lists to offer: the catalogue only when it has sizes, or when it is the one in use. */
 export const txSizeChoices = (inUse?: TxSizeList) => TX_SIZE_LISTS.filter((l) => l.value !== 'catalogue' || inUse === 'catalogue' || catalogueTxKva().length > 0);
 
