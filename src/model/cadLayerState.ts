@@ -100,6 +100,12 @@ export function renameRefusal(r: LayerRef): string | undefined {
   return undefined;
 }
 export const BAD_CHARS = /[<>/\\":;?*|,=`]/;
+/** Why `LAYER N <name>` cannot add a layer with this name, if it cannot: the naming rules of Rename. `taken`: every layer name of the drawing. */
+export function newLayerRefusal(name: string, taken: string[]): string | undefined {
+  if (BAD_CHARS.test(name)) return 'LAYER  A layer name cannot have < > / \\ " : ; ? * | , = or `.';
+  if (isApp(name) || taken.some((t) => same(t, name))) return `LAYER  ${name} already exists.`;
+  return undefined;
+}
 /** A drawn layer renamed: the objects on it, its style, the current layer, the states, Isolate's set and the layouts'
  * viewport freezes follow. `taken`: every layer name of the drawing (the architect's and references' too). */
 export function renameLayer(p: Project, file: string, from: string, to: string, taken: string[]): { project: Project } | { error: string } {

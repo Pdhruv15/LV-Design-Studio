@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.497', date: '2026-12-17',
+    items: [
+      { title: 'Design CAD: Command files (SCRIPT)', text: 'SCRIPT plays a text file of commands, one per line, as if you typed them: set up an office\'s layers, text heights and standard notes in one go. It stops at the first line that fails and leaves the drawing as it was; one ⌘Z undoes a whole run. LAYER N now takes a name (LAYER N E-LIGHT), and ALIASEDIT opens your own typed names in Options.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
     version: '2.496', date: '2026-12-17',
     items: [
       { title: 'Busway PE and the earth riser cable', text: 'Boards fed from a busbar riser\'s tap-off no longer set the size of the earth riser cable: the busway\'s own PE (its housing) carries their earth faults. A busway without an integral PE can be marked on the Busbar riser page (Busway PE → None (separate)); its tap-off boards then count in the earth riser cable size by the adiabatic check.' },
