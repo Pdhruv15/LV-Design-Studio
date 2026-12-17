@@ -18,9 +18,27 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.480', date: '2026-12-16',
+    version: '2.487', date: '2026-12-16',
     items: [
       { title: 'Assistant: two steps to rename, and Undo for each action', text: 'Renaming panels in the Assistant now asks twice (Step 1 of 2, Step 2 of 2) before anything changes. Each approved action keeps its own Undo, in order, with Redo after an Undo. You can also type "undo that".' },
+    ]
+  },
+  {
+    version: '2.485', date: '2026-12-16',
+    items: [
+      { title: 'Transformer sizes from one list, and 7 % impedance above 2,500 kVA', text: 'The spreadsheet TXSIZE function, the Quick calcs transformer table and the Database template now take their sizes from the same market standard list as Tx & Gen sizing, Load assessment and Space plan (or from your Transformers catalogue), so TXSIZE can now return 1,500 kVA. The typical impedance for a transformer above 2,500 kVA, such as 3,150 kVA, is now 7 % instead of 6 % when the catalogue gives none. Impedances already stored on a project\'s transformers stay as they are.' }
+    ]
+  },
+  {
+    version: '2.482', date: '2026-12-16',
+    items: [
+      { title: 'Assistant commands on the command line and MCP', text: 'lvds run_command takes the Project Assistant\'s commands (create boards, a building with its levels, project details, rename panels) with the same checks and preview as the Assistant panel, and never sets ratings, cable sizes, breakers or loads. A change to what is already in the project needs the preview\'s summary typed back as a second confirmation. check_command checks a command without a project, and mv_schedule gives the MV side substation schedule.' },
+    ]
+  },
+  {
+    version: '2.481', date: '2026-12-16',
+    items: [
+      { title: 'MV side tab', text: 'A new MV side tab next to the SLD holds everything above the LV main boards: a substation schedule (RMUs, transformers, installed and firm N−1 kVA, demand, loading and MV current per substation, with a total row), the grid supply settings in groups, the generators and their sync panel, transformer cards with their loading and the size needed, and the substations. RMUs are listed in a side panel and edit there with the same form as Edit RMU on the SLD. Panels → Transformers has moved here; the LV side stays on the SLD and the load schedules.' },
     ]
   },
   {

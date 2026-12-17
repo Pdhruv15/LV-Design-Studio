@@ -33,7 +33,7 @@ const showRibbon = (tab: RibbonTab, over?: Partial<RibbonActions>) => act(() => 
 const tabNames = () => [...document.querySelectorAll('[role="tablist"][aria-label="Ribbon"] > [role="tab"]')].map((t) => t.textContent?.replace(/Now$/, ''));
 const toolLabels = () => [...document.querySelectorAll('#ribbon-tools button')].map((b) => b.textContent ?? '').join('|');
 const sc = (p: Project): Project => ({ ...p, purpose: 'shortCircuit' });
-const FULL = ['Project', 'Load schedule', 'SLD', 'Design CAD', 'Sheets', 'Specification', 'Stages', 'Documents', 'BOM / Cost', 'Standards'];
+const FULL = ['Project', 'Load schedule', 'SLD', 'MV side', 'Design CAD', 'Sheets', 'Specification', 'Stages', 'Documents', 'BOM / Cost', 'Standards'];
 
 describe('Short circuit study: ribbon', () => {
   it('a full project shows every tab, a short circuit study only Project, SLD and Short circuit', () => {

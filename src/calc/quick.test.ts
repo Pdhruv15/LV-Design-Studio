@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   awgToMm2, cableCandidates, cableFor, pfcBank, startingDip, currentFromPower, energy, faultAtCableEnd, faultFromTransformer, kcmilToMm2, mm2ToAwg, motor, nextBreaker, ohm, pfCorrection,
-  powerFromCurrent, transformer, triangle, voltageDrop
+  powerFromCurrent, transformer, triangle, TX_RATINGS_KVA, voltageDrop
 } from './quick';
 
 describe('quick calculators', () => {
@@ -95,5 +95,11 @@ describe('quick calculators', () => {
     expect(startingDip(500, 1000, 5)).toBeCloseTo((500 / (500 + 20000)) * 100, 6); // 2.44 %
     expect(startingDip(500, 500, 15)).toBeCloseTo((500 / (500 + 3333.33)) * 100, 3); // generator, ~13 %
     expect(startingDip(500, 0, 5)).toBeNaN();
+  });
+});
+
+describe('transformer reference table', () => {
+  it('takes its ratings from the shared market list, 250 to 2,500 kVA', () => {
+    expect(TX_RATINGS_KVA).toEqual([250, 315, 400, 500, 630, 800, 1000, 1250, 1500, 1600, 2000, 2500]);
   });
 });

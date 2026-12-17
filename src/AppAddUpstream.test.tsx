@@ -80,9 +80,9 @@ describe('Add upstream board… in the App', () => {
     await act(async () => button('Skip folders', modal())?.click());
     await act(async () => button('Create project', modal())!.click());
     await until('the project', () => !document.querySelector('.modal'));
-    // The 11 kV starts open the MV supply and RMUs card first.
-    await until('the MV supply card', () => document.body.textContent?.includes('MV supply and RMUs') ?? false);
-    // Panels belongs to the SLD tab: its SLD button opens the drawing.
+    // The 11 kV starts open the MV side first (grid supply, transformers and RMUs).
+    await until('the MV side', () => [...document.querySelectorAll('h4')].some((h) => h.textContent === 'Grid supply'));
+    // The SLD tab's SLD button opens the drawing.
     await act(async () => (document.querySelector('#ribbon-tab-sld') as HTMLButtonElement).click());
     await until('the SLD button', () => !!document.querySelector('button[title="Single line diagram"]'));
     await act(async () => (document.querySelector('button[title="Single line diagram"]') as HTMLButtonElement).click());

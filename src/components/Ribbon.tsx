@@ -37,7 +37,7 @@ import CadDeviceGallery from './cad/CadDeviceGallery';
 import { isNode, useOwnerWindow } from './detached/ownerWindow';
 
 export type BomCommand = 'boq' | 'scope' | 'changes' | 'variations' | 'circuits' | 'excel' | 'pdf' | 'summary-pdf' | 'rates-sheet' | 'import' | 'save-list' | 'add-item' | 'add-section' | 'extras' | 'wastage' | 'markup' | 'document' | 'issue-rev';
-export type RibbonTab = 'schedule' | 'sld' | 'home' | 'concept' | 'schematic' | 'detailed' | 'cad' | 'sheets' | 'spec' | 'reports' | 'issue' | 'cost' | 'standards';
+export type RibbonTab = 'schedule' | 'sld' | 'mv' | 'home' | 'concept' | 'schematic' | 'detailed' | 'cad' | 'sheets' | 'spec' | 'reports' | 'issue' | 'cost' | 'standards';
 
 export type DiagramTool = 'select' | 'pan';
 
@@ -451,6 +451,7 @@ export const CAPTIONS: Record<RibbonTab, string[]> = {
   detailed: ['Run', 'Calculate', 'Stage'],
   cad: ['Draw', 'Modify', 'Text', 'Blocks', 'Layers', 'Properties', 'Measure and view', 'Markup', 'On panels', 'Sheet',
     'Rooms', 'Cables and boards', 'Devices', 'Level', 'Edit devices', 'Wiring', 'Reference', 'Sheet set', 'Layout', 'Layout viewports', 'Plot', 'Publish', 'Export', 'Dimensions', 'Centre lines', 'Leaders', 'Tags', 'Tables', 'Markup'],
+  mv: ['MV side'],
   sheets: [],
   spec: [],
   reports: ['Schedules', 'Drawings and reports'],
@@ -486,6 +487,7 @@ const TABS: { id: Exclude<RibbonTab, StageTab> | 'stages'; label: string; icon: 
   { id: 'home', label: 'Project', icon: House },
   { id: 'schedule', label: 'Load schedule', icon: Table2, sep: true },
   { id: 'sld', label: 'SLD', icon: Network },
+  { id: 'mv', label: 'MV side', icon: Zap },
   { id: 'cad', label: 'Design CAD', icon: PenTool },
   { id: 'sheets', label: 'Sheets', icon: Grid3x3 },
   { id: 'spec', label: 'Specification', icon: PenLine },
@@ -503,6 +505,7 @@ export const tabForStage = (s: DesignStage): RibbonTab => STAGE_TABS.find((t) =>
 const TAB_VIEWS: Record<RibbonTab, MainView[]> = {
   schedule: ['load-schedule', 'enclosure'],
   sld: ['design', 'panels', 'enclosure', 'engines', 'calculators', 'drawings', 'drawing-register'],
+  mv: ['mv-side', 'sizing', 'substation-area'],
   home: ['projects', 'dashboard', 'help', 'parameters', 'titleblock', 'building', 'design'],
   concept: ['building', 'load-assessment', 'sizing', 'substation-area', 'space-planning', 'dashboard'],
   schematic: ['panels', 'design', 'busbar', 'pfc', 'ups', 'solar', 'lightning', 'earth-schematic', 'elv', 'inbox', 'drawings', 'drawing-register'],
@@ -517,11 +520,11 @@ const TAB_VIEWS: Record<RibbonTab, MainView[]> = {
   standards: ['database', 'design-references']
 };
 // Sheets opened from a page of no tab that lists them (Documents, the menu) belong to Design CAD, the whole set.
-const HOME_TAB: Partial<Record<MainView, RibbonTab>> = { building: 'concept', dashboard: 'home', design: 'sld', panels: 'sld', 'load-schedule': 'schedule', drawings: 'cad', 'drawing-register': 'cad' };
+const HOME_TAB: Partial<Record<MainView, RibbonTab>> = { building: 'concept', dashboard: 'home', design: 'sld', panels: 'sld', 'mv-side': 'mv', 'load-schedule': 'schedule', drawings: 'cad', 'drawing-register': 'cad' };
 
 /** The page a tab shows when it is chosen and the page on screen is not one of its own. */
 const TAB_PAGE: Record<RibbonTab, MainView> = {
-  schedule: 'load-schedule', sld: 'design', home: 'dashboard', concept: 'building', schematic: 'design', detailed: 'design', cad: 'cad',
+  schedule: 'load-schedule', sld: 'design', mv: 'mv-side', home: 'dashboard', concept: 'building', schematic: 'design', detailed: 'design', cad: 'cad',
   sheets: 'sheets', spec: 'specification', reports: 'cable-schedule', issue: 'revisions', cost: 'boq', standards: 'database'
 };
 /** The page to show when a tab is chosen: the page on screen when it is on that tab (the SLD stays on Schematic), else
@@ -823,7 +826,7 @@ export default function Ribbon({ tab: tabProp, onTab, a, only }: { tab: RibbonTa
     [
       { label: 'Supply', icon: TransformerIcon, title: 'Add a transformer: then click the empty canvas, or a main board to give it one — the arrow beside it for a meter cabinet, a generator, a bus coupler or the MV supply',
         onClick: () => supplyItems[0] && s?.onArm(supplyItems[0].item, supplyItems[0].label), disabled: !s,
-        menu: [...supplyItems.map((e) => armItem(e)), { label: 'MV supply and RMUs…', title: 'Panels → Transformers: the authority MV supply and each RMU', onClick: () => s?.onHvSupply(), sep: true }] },
+        menu: [...supplyItems.map((e) => armItem(e)), { label: 'MV supply and RMUs…', title: 'MV side: the authority MV supply and each RMU', onClick: () => s?.onHvSupply(), sep: true }] },
       ...equipment,
       { label: 'Devices', icon: ShieldCheck, title: 'Protection, metering and a capacitor bank from the equipment library: choose one, then click the feeder or busbar it goes on', onClick: () => {}, menuOnly: true, disabled: !s,
         menu: [...lib('Protection').map((e) => armItem(e)), ...lib('Metering & accessories').map((e, i) => armItem(e, i === 0)), ...lib('Loads').filter((e) => e.item.kind === 'capacitor').map((e) => armItem(e, true))] }
@@ -945,6 +948,11 @@ export default function Ribbon({ tab: tabProp, onTab, a, only }: { tab: RibbonTa
   ];
 
   const stageGroups: Record<Exclude<RibbonTab, 'schedule' | 'sld'>, Tool[][]> = {
+    mv: [[
+      view('mv-side', 'MV side', Zap, 'MV side: substation schedule, grid supply, generators and sync panel, transformers and RMUs'),
+      view('sizing', 'Tx & Gen sizing', TxGenSizingIcon, 'Transformer and generator sizing: size list, duty / standby, generator boards and motor start'),
+      view('substation-area', 'Substation area', Building2, 'Minimum substation, RMU and LV room areas (Dubai Municipality DM-D-013)')
+    ]],
     sheets: [],
     spec: [],
     home: [

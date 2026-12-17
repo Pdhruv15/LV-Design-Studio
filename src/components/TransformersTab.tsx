@@ -6,13 +6,12 @@ import { applyTransformers, DEWA_TRANSFORMER_KVA, mainBoards, mainOf, moveUnder,
 import { toggleIn } from '../util/sets';
 import { txUnits } from '../model/earthingPlan';
 import { fmtFixed as fmt, txt } from '../util/format';
-import HvSupplyCard from './HvSupplyCard';
-import SubstationsCard from './SubstationsCard';
 import { SupplyConceptTable } from './docs/SupplyConcept';
 import { rmuChoices, rmuChoiceText, txRmu, txSubstation } from '../model/substations';
 
 
-/** Panels → Transformers: DEWA transformers (one MDB each), their loading, and which panels each one feeds. */
+/** MV side → Transformers: DEWA transformers (one MDB each) as cards with their loading and size, adding them, and
+ * which panels each one feeds. */
 export default function TransformersTab({ project, onChange, onCreate, onStatus }: {
   project: Project;
   onChange: (p: Project) => void;
@@ -78,36 +77,36 @@ export default function TransformersTab({ project, onChange, onCreate, onStatus 
         <button className="chip primary" disabled={!!plan.problems.length} onClick={create}>Create {kvas.length} transformer{kvas.length === 1 ? '' : 's'} + MDB{kvas.length === 1 ? '' : 's'}</button>
       </section>
 
-      <section className="card">
-        <h4>Transformer loading</h4>
+      <section className="card mv-tx-section">
+        <h4>Transformers</h4>
         {!mains.length && <p className="m">No main boards yet.</p>}
-        <div className="pp-table">
-          <table className="bi-table compact">
-            <thead><tr><th>Transformer</th><th>MDB</th><th>kVA</th><th>Substation</th><th>RMU</th><th>Demand kVA</th><th>Loading</th><th>DEWA size needed</th><th>Feeds</th></tr></thead>
-            <tbody>{mains.map((m) => {
-              const r = rows.find((x) => x.board.id === m.id);
-              const pct = r?.loadingPct;
-              const feeds = project.boards.filter((b) => b.upstreamId === m.id).length;
-              return (
-                <tr key={m.id}>
-                  <td>{txTag(project, m.id) ?? <span className="warn">none</span>}</td>
-                  <td>{m.id}</td>
-                  <td><select value={m.sourceKva ?? ''} onChange={(e) => onChange(setTransformer(project, m.id, e.target.value ? Number(e.target.value) : undefined))}><option value="">—</option>{[...new Set([...DEWA_TRANSFORMER_KVA, ...(m.sourceKva ? [m.sourceKva] : [])])].sort((a, b) => a - b).map((v) => <option key={v} value={v}>{v}</option>)}</select></td>
-                  <td><input className="bi-text" style={{ width: 90 }} defaultValue={m.substation ?? ''} key={`${m.id}-${m.substation ?? ''}`} placeholder="—" onBlur={(e) => e.target.value.trim() !== (m.substation ?? '') && putInSubstation(m.id, e.target.value)} /></td>
-                  <td><select value={m.rmu?.trim() ?? ''} onChange={(e) => putOnRmu(m.id, e.target.value)}><option value="">—</option>{rmuChoices(project, m.id, units).map((c) => <option key={c.name} value={c.name} disabled={c.full && !c.grow && !c.current}>{rmuChoiceText(c)}</option>)}<option value="+">New RMU (starts as RRT)</option></select></td>
-                  <td>{txt.power(r?.demandKva)}</td>
-                  <td className={pct === undefined ? 'm' : pct > limit ? 'bad' : 'ok'}>{pct === undefined ? '—' : `${fmt(pct, 1)} %`}</td>
-                  <td>{r?.recommendedKva ? `${r.split > 1 ? `${r.split} × ` : ''}${r.recommendedKva} kVA` : '—'}</td>
-                  <td>{feeds} panel{feeds === 1 ? '' : 's'}</td>
-                </tr>
-              );
-            })}</tbody>
-          </table>
-        </div>
-        <p className="m">Loading limit {limit} % (Project settings). DEWA size needed includes future growth and that limit.</p>
+        <div className="mv-tx-cards">{mains.map((m) => {
+          const r = rows.find((x) => x.board.id === m.id);
+          const pct = r?.loadingPct;
+          const feeds = project.boards.filter((b) => b.upstreamId === m.id).length;
+          const tag = txTag(project, m.id);
+          const need = r?.recommendedKva && r.split === 1 && r.recommendedKva !== m.sourceKva ? r.recommendedKva : undefined;
+          return (
+            <article key={m.id} className="mv-tx-card" aria-label={`${tag ?? 'No transformer'} · ${m.id}`}>
+              <header><b>{tag ?? <span className="warn">No transformer</span>}</b> <span className="m">· {m.id}</span></header>
+              <div className="form-kv">
+                <label>kVA<select aria-label={`${m.id} kVA`} value={m.sourceKva ?? ''} onChange={(e) => onChange(setTransformer(project, m.id, e.target.value ? Number(e.target.value) : undefined))}><option value="">—</option>{[...new Set([...DEWA_TRANSFORMER_KVA, ...(m.sourceKva ? [m.sourceKva] : [])])].sort((a, b) => a - b).map((v) => <option key={v} value={v}>{v}</option>)}</select></label>
+                <label>Substation<input className="bi-text" style={{ width: 90 }} aria-label={`${m.id} substation`} defaultValue={m.substation ?? ''} key={`${m.id}-${m.substation ?? ''}`} placeholder="—" onBlur={(e) => e.target.value.trim() !== (m.substation ?? '') && putInSubstation(m.id, e.target.value)} /></label>
+                <label>RMU<select aria-label={`${m.id} RMU`} value={m.rmu?.trim() ?? ''} onChange={(e) => putOnRmu(m.id, e.target.value)}><option value="">—</option>{rmuChoices(project, m.id, units).map((c) => <option key={c.name} value={c.name} disabled={c.full && !c.grow && !c.current}>{rmuChoiceText(c)}</option>)}<option value="+">New RMU (starts as RRT)</option></select></label>
+              </div>
+              <dl className="mv-tx-stats">
+                <dt>Demand</dt><dd>{txt.power(r?.demandKva)}</dd>
+                <dt>Loading</dt><dd className={pct === undefined ? 'm' : pct > limit ? 'bad' : 'ok'}>{pct === undefined ? '—' : `${fmt(pct, 1)} %`}</dd>
+                <dt>Size needed</dt><dd>{r?.recommendedKva ? `${r.split > 1 ? `${r.split} × ` : ''}${r.recommendedKva} kVA` : '—'}</dd>
+                <dt>Feeds</dt><dd>{feeds} panel{feeds === 1 ? '' : 's'}</dd>
+              </dl>
+              {need && <button className="chip" onClick={() => onChange(setTransformer(project, m.id, need))} title={`Set ${m.id}'s transformer to ${need} kVA`}>Use {need} kVA</button>}
+            </article>
+          );
+        })}</div>
+        <p className="m">Loading limit {limit} % (Project settings). Size needed includes future growth and that limit.</p>
       </section>
 
-      <HvSupplyCard project={project} onChange={onChange} />
 
       <section className="card">
         <h4>Move panels to another transformer</h4>
@@ -134,7 +133,6 @@ export default function TransformersTab({ project, onChange, onCreate, onStatus 
         </>}
       </section>
 
-      <SubstationsCard project={project} onChange={onChange} onStatus={onStatus} />
     </div>
     </>
   );

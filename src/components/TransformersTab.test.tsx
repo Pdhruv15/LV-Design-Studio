@@ -9,7 +9,7 @@ import { newProject, type Board, type Project } from '../types';
 
 const tx = (id: string, extra: Partial<Board> = {}): Board => ({ id, name: id, kind: 'MDB', sourceKva: 1000, sourceImpedancePct: 6, ...extra });
 
-describe('Panels → Transformers → Transformer loading', () => {
+describe('MV side → Transformers → transformer cards', () => {
   let host: HTMLDivElement, root: Root;
   const change = vi.fn(), create = vi.fn(), status = vi.fn();
   beforeEach(() => {
@@ -25,12 +25,9 @@ describe('Panels → Transformers → Transformer loading', () => {
     Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value')!.set!.call(el, v);
   };
   const blur = (el: HTMLInputElement, v: string) => act(() => { setValue(el, v); el.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); });
-  const subInput = (row: number) => {
-    const card = [...host.querySelectorAll('section.card')].find((s) => s.querySelector('h4')?.textContent === 'Transformer loading')!;
-    return card.querySelectorAll('tbody tr')[row].querySelectorAll('td')[3].querySelector('input') as HTMLInputElement;
-  };
+  const subInput = (row: number) => host.querySelector(`input[aria-label="MDB-${row + 1} substation"]`) as HTMLInputElement;
 
-  it('detaches a shared RMU and moves a dedicated RMU when changing substation in the loading table', () => {
+  it('detaches a shared RMU and moves a dedicated RMU when changing substation on a transformer card', () => {
     const p: Project = {
       ...newProject('TX'), voltageV: 400, feeders: [],
       boards: [
@@ -57,5 +54,21 @@ describe('Panels → Transformers → Transformer loading', () => {
     const afterOwn = change.mock.calls[1][0] as Project;
     expect(afterOwn.boards.find((b) => b.id === 'MDB-3')).toMatchObject({ substation: 'SS-4', rmu: 'RMU-2' });
     expect(afterOwn.rmus?.find((r) => r.name === 'RMU-2')?.substation).toBe('SS-4');
+  });
+
+  it('draws one card per transformer and offers the size needed', () => {
+    const p: Project = {
+      ...newProject('TX'), voltageV: 400,
+      boards: [tx('MDB-1', { sourceKva: 500 })],
+      feeders: [{ id: 'L1', boardId: 'MDB-1', name: 'Load', loadKw: 600, demandFactor: 1, powerFactor: 1, lengthM: 20, cableCsaMm2: 240, cores: 4, breakerRatingA: 1600, breakerIcuKa: 50, loadType: 'hvac' }]
+    };
+    draw(p);
+    const cards = host.querySelectorAll('article.mv-tx-card');
+    expect(cards).toHaveLength(1);
+    expect(cards[0].textContent).toContain('120.0 %');
+    // 600 kVA + 20 % growth at 80 % loading = 900 kVA: the next DEWA size is 1000 kVA.
+    const use = [...cards[0].querySelectorAll('button')].find((b) => b.textContent === 'Use 1000 kVA')!;
+    act(() => use.click());
+    expect((change.mock.calls[0][0] as Project).boards[0].sourceKva).toBe(1000);
   });
 });

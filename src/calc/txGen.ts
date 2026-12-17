@@ -4,7 +4,7 @@ import { boardsInSupplyOrder, boardTotals } from './summary';
 import { DEFAULT_TRANSFORMER_XR, faultCurrentKA, gridImpedance, gridSourceOf, parallelGroup, parallelZ, transformerImpedance, transformerZ, type Impedance } from './electrical';
 import { switchedOnBoard } from './capSwitching';
 import { STANDARD_BREAKER_A, chooseGenerator, isEssential, standbyBoards, type GeneratorChoice } from './sizing';
-import { catalogueTxKva, DEWA_TX_KVA, TX_SIZE_LISTS, txSizeList, type TxSizeList } from './sizeLists';
+import { catalogueTxKva, DEWA_TX_KVA, minImpedancePct, TX_SIZE_LISTS, txSizeList, type TxSizeList } from './sizeLists';
 import { assess, laSizeList } from './loadAssessment';
 import { GENERATOR_XD_TRANSIENT_PCT, isMotor, MOTOR_START_DIP_LIMIT_PCT, motorStartDipPct, runningKva, startingKva } from './motor';
 import { planPfc, subtree } from './pfc';
@@ -45,8 +45,8 @@ const nextStd = (list: number[], v: number) => list.find((x) => x >= v - 1e-9);
 export const txGenSizeList = (plan: TxGenPlan): TxSizeList => (plan.sizeList === 'iec' ? (catalogueTxKva().length ? 'catalogue' : 'market') : plan.sizeList);
 export const sizesOf = (plan: TxGenPlan) => txSizeList(txGenSizeList(plan));
 
-/** Typical impedance (IEC 60076-5 minimum values). */
-export const typicalImpedancePct = (kva: number) => transformerFor(kva)?.zPct ?? (kva <= 630 ? 4 : kva <= 1250 ? 5 : 6);
+/** Typical impedance: the catalogue's value, else the lowest usual value for the rating (minImpedancePct). */
+export const typicalImpedancePct = (kva: number) => transformerFor(kva)?.zPct ?? minImpedancePct(kva);
 
 export interface TxChecks {
   kva: number;

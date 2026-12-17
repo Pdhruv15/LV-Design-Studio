@@ -19,8 +19,10 @@ const MV_KINDS: { value: MvSourceKind; label: string }[] = [
   { value: 'other', label: 'Other' },
 ];
 
-/** Panels → Transformers: the authority MV supply (its fault level sets the LV fault levels) and each RMU's details. */
-export default function HvSupplyCard({ project, onChange }: { project: Project; onChange: (p: Project) => void }) {
+/** MV side: the authority MV supply (its fault level sets the LV fault levels) and each RMU's details. `part` shows one
+ * group of it: the grid supply and loops, the MV sources (generators on a sync panel, PV, BESS, wind) or the RMUs. */
+export default function HvSupplyCard({ project, onChange, part }: { project: Project; onChange: (p: Project) => void; part?: 'grid' | 'sources' | 'rmus' }) {
+  const show = (x: 'grid' | 'sources' | 'rmus') => !part || part === x;
   const grids = project.gridSources ?? [];
   const mvSources = mvSourcesOf(project);
   const loops = project.mvLoops ?? [];
@@ -71,11 +73,15 @@ export default function HvSupplyCard({ project, onChange }: { project: Project; 
 
   return (
     <section className="card">
-      <h4>MV supply and RMUs</h4>
+      <h4>{part === 'grid' ? 'Grid supply' : part === 'sources' ? 'MV sources' : part === 'rmus' ? 'RMUs' : 'MV supply and RMUs'}</h4>
+      {show('grid') && <>
       <p className="m">The grid fault level from the authority sets the network impedance in front of each transformer. Without one the MV network is taken as infinite.</p>
       <div className="pp-table">
         <table className="bi-table compact">
-          <thead><tr><th>Grid source</th><th>Operator</th><th>kV</th><th>Fault MVA</th><th>or kA</th><th>Min MVA</th><th>or kA</th><th>Duration s</th><th>X/R</th><th>Ik″ kA</th><th>Primary substation</th><th>Feeder</th><th title="Grid out of service: the island case">Off</th><th title="MV switchboard coupler open: section B separates">Coupler open</th><th></th></tr></thead>
+          <thead>
+            {part === 'grid' && <tr className="mv-groups"><th colSpan={3}>Source</th><th colSpan={2}>Maximum fault level</th><th colSpan={2}>Minimum fault level</th><th colSpan={3}>Short-time rating</th><th colSpan={2}>Upstream</th><th colSpan={3}>Operation</th></tr>}
+            <tr><th>Grid source</th><th>Operator</th><th>kV</th><th>Fault MVA</th><th>or kA</th><th>Min MVA</th><th>or kA</th><th>Duration s</th><th>X/R</th><th>Ik″ kA</th><th>Primary substation</th><th>Feeder</th><th title="Grid out of service: the island case">Off</th><th title="MV switchboard coupler open: section B separates">Coupler open</th><th></th></tr>
+          </thead>
           <tbody>{grids.map((s) => (
             <tr key={s.id}>
               <td>{textIn(s.name, `${s.id}-name`, (v) => g(s, { name: v ?? s.id }), 80)}</td>
@@ -173,7 +179,10 @@ export default function HvSupplyCard({ project, onChange }: { project: Project; 
         <p className="m">Assign substations or RMUs to a loop to segregate rings by utility, MV switchboard bus, solar PV, generator sync, or transformer.</p>
       </>}
 
-      <h5>MV sources</h5>
+      </>}
+
+      {show('sources') && <>
+      {!part && <h5>MV sources</h5>}
       <div className="pp-table">
         <table className="bi-table compact">
           <thead><tr><th>Name</th><th>Kind</th>{grids.length > 1 && <th>Grid source</th>}<th>Section</th><th>kVA per set</th><th>Sets</th><th title="One set is standby: excluded from N−1 firm capacity, all sets run for max fault">N+1</th><th>X″d % / × In</th><th title="PV or wind with grid-forming inverters: can hold the island alone, like a battery">Grid-forming</th><th title="Step-up transformer kVA (blank = connected directly at MV)">Step-up kVA</th><th title="Step-up transformer impedance Z %">Z %</th><th title="Step-up transformer LV voltage (kV)">LV kV</th><th title="Out of service: excluded from capacity and fault calculations">Off</th><th></th></tr></thead>
@@ -208,8 +217,9 @@ export default function HvSupplyCard({ project, onChange }: { project: Project; 
         {MV_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
       </select>
       <p className="m">Generation {shown(genKva)} kVA · firm (N−1) {shown(firmKva)} kVA{islandNote ? ` · ${islandNote}` : ''}</p>
+      </>}
 
-      {checks.length > 0 && <>
+      {show('rmus') && checks.length > 0 && <>
         <div className="pp-table">
           <table className="bi-table compact">
             <thead><tr><th>RMU</th><th>Ways</th>{loops.length > 0 && <th>Loop</th>}{grids.length > 1 && <th>Fed from</th>}<th>N/O</th><th>Rated kV</th><th>A</th><th>Ik kA</th><th>s</th><th>Insulation</th><th>T-off</th><th>Fuse A</th><th>Owner</th><th>Checks</th></tr></thead>
