@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.493', date: '2026-12-17',
+    items: [
+      { title: 'Transformer kVA picked from the size list', text: 'The transformer rating in the board form (Supply) and in the in-line transformer fields is now a dropdown of the project\'s size list, with Other… to type any rating. A new size moves the impedance to the typical value for that size, unless you typed your own impedance.' }
+    ]
+  },
+  {
     version: '2.491', date: '2026-12-17',
     items: [
       { title: 'HV/MV and MV/MV intake transformers in the fault calculations', text: 'A grid source on the MV side can now carry an HV/MV or MV/MV transformer, with the fault level entered at its HV side. Fault levels, RMU checks, load flow and the SLD short circuit then use the level at the MV bus through that transformer, and the report names it. Intake ratings run from 3.15 to 100 MVA, and the typical impedance bands now continue above 6.3 MVA. The fields to add one on the MV side are not in a form yet; that change waits for approval.' }

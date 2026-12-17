@@ -88,10 +88,10 @@ describe('BoardPanel: supply of a first board', () => {
       return <BoardPanel project={p} board={sub} results={evaluateProject(p)} onChange={(b) => setH(b)} onSelectFeeder={() => {}} tab="supply" main={h} />;
     };
     act(() => root.render(<Wrap />));
-    const kva = [...document.querySelectorAll('label')].find((l) => l.textContent?.startsWith('Transformer (kVA)'))!.querySelector('input')!;
+    const kva = [...document.querySelectorAll('label')].find((l) => l.textContent?.startsWith('Transformer (kVA)'))!.querySelector('select')!;
     act(() => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(kva, '');
-      kva.dispatchEvent(new Event('input', { bubbles: true }));
+      kva.value = '';
+      kva.dispatchEvent(new Event('change', { bubbles: true }));
     });
     expect(host.textContent).toContain('Transformer (supplies MDB-A)');
     expect(host.textContent).toContain('No transformer rating yet');
