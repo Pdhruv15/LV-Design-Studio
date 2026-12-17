@@ -1,11 +1,12 @@
 import { useMemo } from 'react';
-import type { GridSource, MvLoop, MvLoopFeedKind, MvSource, MvSourceKind, Project, Rmu } from '../types';
+import type { GridIntakeTx, GridSource, MvLoop, MvLoopFeedKind, MvSource, MvSourceKind, Project, Rmu } from '../types';
 import { RMU_CONFIGS } from '../types';
 import { INVERTER_FAULT_MULTIPLE, MV_INVERTER_FAULT_MULTIPLE, gridFaultMva } from '../calc/electrical';
+import { INTAKE_TX_KVA, typicalImpedancePct } from '../calc/sizeLists';
 import { gridFaultKa, rmuChecks, rmuWays } from '../calc/hvSupply';
 import { mvFirmKva, mvGenerationKva, mvIslandFormed, mvIslandHolders, mvSourcesOf, newStepUp } from '../calc/mvSources';
 import { supplyNameSuggestion } from '../model/designReference';
-import { RMU_IK_DURATIONS, RMU_INSULATIONS, RMU_NORMALLY_OPEN, RMU_OWNERS, RMU_RATED_KVS, RMU_TOFFS, addGridSource, addMvSource, removeGridSource, removeMvSource, updateGridSource, updateMvSource, updateRmu } from '../model/hvSupply';
+import { RMU_IK_DURATIONS, RMU_INSULATIONS, RMU_NORMALLY_OPEN, RMU_OWNERS, RMU_RATED_KVS, RMU_TOFFS, addGridSource, newIntakeTx, addMvSource, removeGridSource, removeMvSource, updateGridSource, updateMvSource, updateRmu } from '../model/hvSupply';
 import { addMvLoop, assignRmuLoop, loopSummaries, removeMvLoop, setLoopNormallyOpen, updateMvLoop } from '../model/mvLoops';
 import { mainBoards } from '../model/transformers';
 
@@ -103,6 +104,32 @@ export default function HvSupplyCard({ project, onChange, part }: { project: Pro
           ))}</tbody>
         </table>
       </div>
+      {grids.length > 0 && <div className="pp-table">
+        <table className="bi-table compact">
+          <thead><tr><th>Grid source</th><th title="A transformer between the authority's fault level and this MV bus: the fault level above is then at its HV side">Intake transformer</th><th>HV kV</th><th>kVA</th><th>uk %</th><th>Units</th><th>X/R</th></tr></thead>
+          <tbody>{grids.map((s) => {
+            const t = s.intakeTx, it = (patch: Partial<GridIntakeTx>) => t && g(s, { intakeTx: { ...t, ...patch } });
+            return (
+              <tr key={s.id}>
+                <td>{s.name}</td>
+                <td><select aria-label={`${s.name} intake transformer`} value={t?.role ?? ''} onChange={(e) => {
+                  const role = e.target.value as GridIntakeTx['role'] | '';
+                  g(s, { intakeTx: role ? (t ? { ...t, role } : newIntakeTx(project, s.id, role)) : undefined });
+                }}><option value="">None</option><option value="hv-mv">HV/MV</option><option value="mv-mv">MV/MV</option></select></td>
+                {t ? <>
+                  <td>{numIn(t.hvKv, `${s.id}-ihv`, (v) => v && it({ hvKv: v }), 50)}</td>
+                  <td><select aria-label={`${s.name} intake kVA`} value={t.kva} onChange={(e) => { const kva = Number(e.target.value); it({ kva, zPct: typicalImpedancePct(kva) }); }}>
+                    {[...new Set([...INTAKE_TX_KVA, t.kva])].sort((a, b) => a - b).map((k) => <option key={k} value={k}>{k.toLocaleString('en-US')}</option>)}
+                  </select></td>
+                  <td>{numIn(t.zPct, `${s.id}-iz`, (v) => v && it({ zPct: v }), 45)}</td>
+                  <td>{numIn(t.units, `${s.id}-iu`, (v) => it({ units: v && v > 1 ? Math.round(v) : undefined }), 40, '1')}</td>
+                  <td>{numIn(t.xr, `${s.id}-ixr`, (v) => it({ xr: v }), 45, '20')}</td>
+                </> : <td colSpan={5} className="m">Fault level entered at the MV bus</td>}
+              </tr>
+            );
+          })}</tbody>
+        </table>
+      </div>}
       <datalist id="grid-operators">{operators.map((o) => <option key={o} value={o} />)}</datalist>
       <button className="chip" onClick={() => onChange(addGridSource(project))}>Add grid source</button>
       <button className="chip" onClick={() => onChange(addMvLoop(project).project)}>Add loop</button>
