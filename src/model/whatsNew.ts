@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.502', date: '2026-12-17',
+    items: [
+      { title: 'MCP: project pages to read', text: 'lvds mcp now offers read-only resources an AI program can list and attach: the project list, and for each project its summary, panels, open checks and change log. They give the same answers as the read tools, with names hidden in the same way, and never change a project.' }
+    ]
+  },
+  {
     version: '2.497', date: '2026-12-17',
     items: [
       { title: 'Design CAD: Command files (SCRIPT)', text: 'SCRIPT plays a text file of commands, one per line, as if you typed them: set up an office\'s layers, text heights and standard notes in one go. It stops at the first line that fails and leaves the drawing as it was; one ⌘Z undoes a whole run. LAYER N now takes a name (LAYER N E-LIGHT), and ALIASEDIT opens your own typed names in Options.', action: 'cad', actionLabel: 'Open Design CAD' }

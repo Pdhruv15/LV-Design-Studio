@@ -107,6 +107,20 @@ describe('MCP server with names hidden', () => {
     await client.close();
   });
 
+  it('resources list and answer by id, with none of the client\'s words', async () => {
+    const { client } = await connect({ folder, anywhere: false, hideNames: true });
+    const id = projectAlias(FILE);
+    const { resources } = await client.listResources();
+    const texts = [JSON.stringify(resources)];
+    for (const page of ['summary', 'panels', 'checks', 'changes']) texts.push((await client.readResource({ uri: `lvds://project/${id}/${page}` })).contents[0].text as string);
+    texts.push((await client.readResource({ uri: 'lvds://projects' })).contents[0].text as string);
+    const all = texts.join('\n');
+    expect(all).toContain(`lvds://project/${id}/summary`);
+    for (const w of WORDS) expect(all.toLowerCase()).not.toContain(w.toLowerCase());
+    expect(all).not.toContain(folder);
+    await client.close();
+  });
+
   it('without hiding (--show-names, or the other ways in) results are as before', async () => {
     const { client, call } = await connect({ folder, anywhere: false });
     expect((await call('list_projects')).text).toContain('Al Noor Tower for Zenith Holdings');
