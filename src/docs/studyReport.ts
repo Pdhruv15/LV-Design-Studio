@@ -5,7 +5,7 @@ import { cableDataNotice } from '../calc/cableTable';
 import { CALC_DISCLAIMER } from '../calc/statusText';
 import { REPORT_STATUS_TEXT, STATUS_TEXT, statusOfText, type ReportStatus } from '../calc/statusText';
 import type { FeederResult, Status } from '../calc/electrical';
-import { cableSizeText, feedsFault } from '../calc/electrical';
+import { cableSizeText, feedsFault, GENERATOR_XD_SUBTRANSIENT_PCT, INVERTER_FAULT_MULTIPLE, MV_INVERTER_FAULT_MULTIPLE } from '../calc/electrical';
 import type { EarthingResult } from '../calc/earthing';
 import { phaseBalance, PHASE_UNBALANCE_CHECK_PCT } from '../calc/phaseBalance';
 import { unbalancedFlow, VOLTAGE_UNBALANCE_LIMIT_PCT } from '../calc/unbalancedFlow';
@@ -31,7 +31,7 @@ import { GENERATOR_XD_TRANSIENT_PCT, MOTOR_START_DIP_LIMIT_PCT } from '../calc/m
 import type { ResultLayers } from '../diagram/annotations';
 import type { ColorBy } from '../diagram/heatmap';
 import { currentRevision } from '../model/revisions';
-import type { Board, Feeder, Project, StudyReportKind, StudyReportSetup } from '../types';
+import type { Board, Feeder, GridSource, MvSource, MvSourceKind, Project, StudyReportKind, StudyReportSetup } from '../types';
 import { esc, REPORT_CSS } from './report';
 import { PRINT, statusSpan } from './printStyles';
 import { destMarker } from './outline';
@@ -45,7 +45,10 @@ import { numberSubsections, coverPageHtml, documentControlHtml, numberSections, 
 import { cableTypeOf, fireRatingIssues } from '../model/cableTypes';
 import { cableSchedule } from './schedules';
 import { fig, type Figure } from '../util/format';
-import { mvMinNetworkText, mvNetworkText } from '../calc/hvSupply';
+import { mvMinNetworkText, mvNetworkText, rmuSource } from '../calc/hvSupply';
+import { onMvSide } from '../diagram/mvArrangement';
+import { mvBusCases, mvSourceChecks, mvSwitchgearCheck } from '../calc/mvChecks';
+import { mvFirmKva, mvRatedKva, mvSourceFormsIsland, mvSourceGridId, mvSourceIsMachine, mvSourcesOf } from '../calc/mvSources';
 
 /** Submission reports for chosen studies on a chosen part of the network:
  * e.g. only the short circuit study, only for MDB-3 and what it feeds.
@@ -179,6 +182,153 @@ const NOT_CHECKED: Cell = { v: REPORT_STATUS_TEXT.nc, s: 'nc' };
 const worst = (xs: Status[]): Status => (xs.includes('bad') ? 'bad' : xs.includes('warn') ? 'warn' : 'ok');
 const tally = (xs: Status[]) => `${xs.filter((x) => x === 'ok').length} pass · ${xs.filter((x) => x === 'warn').length} warning · ${xs.filter((x) => x === 'bad').length} fail`;
 
+const MV_KIND_LABEL: Record<MvSourceKind, string> = {
+  generator: 'Genset',
+  pv: 'Solar PV',
+  battery: 'Battery',
+  wind: 'Wind',
+  other: 'Other'
+};
+
+/** Grid sources with MV generation that apply to `scope`: all of them when `scope.all`, else those feeding an MV-side board in scope. */
+function mvGridsInScope(p: Project, scope: Scope): GridSource[] {
+  const all = mvSourcesOf(p);
+  if (!all.length) return [];
+  const grids = (p.gridSources ?? []).filter((g) => all.some((s) => mvSourceGridId(p, s) === g.id));
+  if (scope.all) return grids;
+  const fed = new Set(
+    scope.boards
+      .filter(onMvSide)
+      .map((b) => {
+        const rmu = b.rmu?.trim();
+        return rmu ? rmuSource(p, rmu)?.id : p.gridSources?.[0]?.id;
+      })
+      .filter((id): id is string => !!id)
+  );
+  return grids.filter((g) => fed.has(g.id));
+}
+
+function mvSourcesTable(p: Project, grids: GridSource[]): Table | undefined {
+  if (!grids.length) return undefined;
+  const gridById = new Map(grids.map((g) => [g.id, g]));
+  const sources = mvSourcesOf(p).filter((s) => {
+    const gid = mvSourceGridId(p, s);
+    return !!gid && gridById.has(gid);
+  });
+  if (!sources.length) return undefined;
+  const pos = (v: number | undefined): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
+  const showBus = sources.some((s) => s.section === 'B') || grids.some((g) => !!g.couplerOpen);
+  const showFirm = sources.some(mvSourceFormsIsland);
+  const showStepUp = sources.some((s) => !!s.stepUp && pos(s.stepUp.kva));
+  const showKwh = sources.some((s) => s.kind === 'battery' && pos(s.kwh));
+  const showMinLoad = sources.some((s) => s.kind === 'generator' && pos(s.minLoadPct));
+  const allMachine = sources.every(mvSourceIsMachine);
+  const allInverter = sources.every((s) => !mvSourceIsMachine(s));
+  const faultHeader = allMachine ? 'X″d (%)' : allInverter ? '× In' : 'X″d / × In';
+  const stepUpText = (s: MvSource, kv: number): string => {
+    if (!s.stepUp || !pos(s.stepUp.kva)) return '—';
+    const parts = [
+      `${Math.round(s.stepUp.kva).toLocaleString('en-US')} kVA`,
+      Number.isFinite(s.stepUp.zPct) ? `${+s.stepUp.zPct.toFixed(1)} %` : '— %',
+      ...(pos(s.stepUp.lvKv) && pos(kv) ? [`${+s.stepUp.lvKv.toFixed(3)}/${+kv.toFixed(3)} kV`] : [])
+    ];
+    return parts.join(' · ');
+  };
+  const faultParam = (s: MvSource): string => {
+    if (mvSourceIsMachine(s)) {
+      const xd = pos(s.xdPct) ? s.xdPct : GENERATOR_XD_SUBTRANSIENT_PCT;
+      return allMachine ? String(+xd.toFixed(1)) : `${+xd.toFixed(1)} %`;
+    }
+    const k = pos(s.faultMultiple)
+      ? s.faultMultiple
+      : (s.kind === 'pv' || s.kind === 'wind' || s.kind === 'battery' ? MV_INVERTER_FAULT_MULTIPLE[s.kind] : INVERTER_FAULT_MULTIPLE);
+    return allInverter ? String(+k.toFixed(2)) : `${+k.toFixed(2)} × In`;
+  };
+  const headers = [
+    'Grid source', 'Source', 'Kind',
+    ...(showBus ? ['Bus'] : []),
+    'Sets × kVA', 'Rated (kVA)',
+    ...(showFirm ? ['Firm N−1 (kVA)'] : []),
+    ...(showKwh ? ['kWh'] : []),
+    ...(showMinLoad ? ['Min load %'] : []),
+    ...(showStepUp ? ['Step-up transformer'] : []),
+    faultHeader, 'In service'
+  ];
+  const rows: Cell[][] = sources.map((s) => {
+    const g = gridById.get(mvSourceGridId(p, s)!)!;
+    const u = pos(s.units) && s.units > 1 ? Math.round(s.units) : 1;
+    const setsText = `${u} × ${Math.round(s.kva).toLocaleString('en-US')}${s.nPlusOne ? ' (N+1)' : ''}`;
+    return [
+      `${g.name} · ${+g.kv.toFixed(3)} kV`,
+      s.name || s.id,
+      MV_KIND_LABEL[s.kind],
+      ...(showBus ? [s.section === 'B' ? 'B' : 'A'] : []),
+      setsText,
+      fig.fixed(mvRatedKva(s), 0),
+      ...(showFirm ? [mvSourceFormsIsland(s) ? fig.fixed(mvFirmKva(s), 0) : '—'] : []),
+      ...(showKwh ? [s.kind === 'battery' && pos(s.kwh) ? fig.fixed(s.kwh, 0) : '—'] : []),
+      ...(showMinLoad ? [s.kind === 'generator' && pos(s.minLoadPct) ? `${+s.minLoadPct.toFixed(1)} %` : '—'] : []),
+      ...(showStepUp ? [stepUpText(s, g.kv)] : []),
+      faultParam(s),
+      s.off ? 'No' : 'Yes'
+    ];
+  });
+  return { title: 'MV sources', headers, rows };
+}
+
+function mvChecksTable(p: Project, grids: GridSource[]): { table?: Table; statuses: Status[] } {
+  if (!grids.length) return { statuses: [] };
+  const gridById = new Map(grids.map((g) => [g.id, g]));
+  const groups = mvSourceChecks(p).filter((gc) => gridById.has(gc.gridId));
+  const statuses: Status[] = groups.flatMap((gc) =>
+    gc.checks.filter((k) => k.status === 'bad' || k.status === 'warn').map((k) => k.status as Status)
+  );
+  const rows: Cell[][] = [];
+  for (const gc of groups) {
+    const g = gridById.get(gc.gridId)!;
+    const head = `${gc.gridName} · ${+g.kv.toFixed(3)} kV`;
+    const dem = `${Math.round(gc.demandKva).toLocaleString('en-US')} kVA demand`;
+    gc.checks.forEach((k, i) => {
+      const gridCell = i === 0 ? `${head} · ${dem}` : '';
+      rows.push([gridCell, k.label, k.text, k.status === 'info' ? '—' : S(k.status)]);
+    });
+  }
+  return {
+    table: rows.length ? { title: 'MV generation checks', headers: ['Grid source', 'Check', 'Value', 'Result'], rows } : undefined,
+    statuses
+  };
+}
+
+function mvFaultsTable(p: Project, grids: GridSource[]): Table | undefined {
+  if (!grids.length) return undefined;
+  const anySwb = grids.some((g) => typeof g.mvSwbKa === 'number' && Number.isFinite(g.mvSwbKa) && g.mvSwbKa > 0);
+  const rows: Cell[][] = [];
+  for (const g of grids) {
+    const cases = mvBusCases(p, g);
+    if (!cases.length) continue;
+    const swg = mvSwitchgearCheck(p, g);
+    const gLabel = `${g.name} · ${+g.kv.toFixed(3)} kV`;
+    for (const c of cases) {
+      rows.push([
+        gLabel,
+        c.bus,
+        c.caseLabel,
+        c.sourcesIn.length ? c.sourcesIn.join(', ') : '—',
+        fig.fault(c.ikMaxKa),
+        c.ikMinKa !== undefined ? fig.fault(c.ikMinKa) : '—',
+        c.peakKa !== undefined ? fig.fault(c.peakKa) : '—',
+        ...(anySwb ? [swg ? `${swg.ratedKa} / ${swg.durationS} s (peak ${+swg.ratedPeakKa.toFixed(1)})` : '—', swg ? S(swg.caseStatus(c)) : '—'] : [])
+      ]);
+    }
+  }
+  if (!rows.length) return undefined;
+  return {
+    title: 'Fault levels at the MV switchboard',
+    headers: ['Grid source', 'Bus', 'Case', 'Sources in', 'Ik″ max (kA)', 'Ik min (kA)', 'Peak ip (kA)', ...(anySwb ? ['Switchgear (kA)', 'Result'] : [])],
+    rows
+  };
+}
+
 export function buildSection(key: StudyReportKind, data: CalcData, scope: Scope): Section {
   if (key === 'load') return loadSection(data, scope, studyInfo(key).title);
   if (key === 'dist') return distributionSection(data, scope, studyInfo(key).title);
@@ -211,6 +361,7 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
     // Fault points marked on the SLD: those on a board or circuit in scope.
     const inFeeders = new Set([...circuits, ...scope.finals].map((f) => f.id));
     const marks = faultPointResults(p).filter((r) => (r.point.rmuName ? scope.boards.some((b) => b.rmu?.trim() === r.point.rmuName!.trim()) : r.point.txBoardId ? inScope.has(r.point.txBoardId) : r.point.feederId ? inFeeders.has(r.point.feederId) : !!r.point.boardId && inScope.has(r.point.boardId)));
+    const mvFaults = mvFaultsTable(p, mvGridsInScope(p, scope));
     return {
       key, title: info.title, statuses,
       method: [
@@ -237,6 +388,7 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
       tables: [
         { title: 'Fault levels at the busbars', headers: ['Board', 'Type', 'Fed from', 'Busbar rating (A)', 'Ik″ max (kA)', 'Ik min (kA)'],
           rows: sums.map((s) => [s.board.id, s.board.kind ?? (s.board.upstreamId ? 'DB' : 'MDB'), s.board.upstreamId ?? (s.board.sourceKva ? `Transformer ${s.board.sourceKva} kVA, ${s.board.sourceImpedancePct ?? '—'} % Z` : 'Authority supply'), s.board.ratedCurrentA ?? '—', fig.fault(s.faultKA), ((k) => (k !== undefined && Number.isFinite(k) ? fig.fault(k) : '—'))(minFaultAtBoardKa(p, s.board.id))]) },
+        ...(mvFaults ? [mvFaults] : []),
         { title: 'Breaker breaking capacity', headers: ['Circuit', 'Board', 'To', 'Breaker', 'Ik″ at breaker (kA)', 'Icu (kA)', 'Margin', 'Result'],
           rows: rs.map((r) => [tag(r.feeder), r.feeder.boardId, to(r.feeder), `${r.feeder.breakerRatingA} A ${breakerTypeOf(r.feeder)}`, fig.fault(r.breakerFaultKA), r.feeder.breakerIcuKa, `${fig.pct((r.feeder.breakerIcuKa / r.breakerFaultKA - 1) * 100)} %`, r.faultAssumed ? NOT_CHECKED : S(r.icuStatus)]) },
         ...(making.length ? [{ title: 'Breaker making capacity', headers: ['Circuit', 'Board', 'To', 'Breaker', 'Ik″ at breaker (kA)', 'Peak ip (kA)', 'Icm (kA)', 'Result'],
@@ -458,7 +610,10 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
     const genStatus: Status | undefined = !genNeeded ? undefined : genTooBig || gen.installedOk === false ? 'bad' : 'ok';
     const genSize = genTooBig ? `${fig.power(Math.max(gen.runningDesignKva, gen.startDesignKva))} kVA needed (${gen.governing}) — above the largest standard set` : `${gen.recommendedKva} kVA / ${fig.plain(gen.recommendedKw ?? 0)} kW`;
     const genScope = scope.all ? '' : ' (sized for the whole installation — the generator is shared)';
-    const statuses = [...tx.map(txStatus), ...par.map((g) => g.status), ...ex.map((c) => c.status), ...(genStatus ? [genStatus] : [])];
+    const mvGrids = mvGridsInScope(p, scope);
+    const mvSrcTable = mvSourcesTable(p, mvGrids);
+    const mvChk = mvChecksTable(p, mvGrids);
+    const statuses = [...tx.map(txStatus), ...par.map((g) => g.status), ...ex.map((c) => c.status), ...mvChk.statuses, ...(genStatus ? [genStatus] : [])];
     const pfcTaken = tx.some((r) => r.pfcKvar > 0);
     return {
       key, title: info.title, statuses,
@@ -494,6 +649,8 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
           rows: ex.map((c) => [c.item, c.value, c.limit, c.result, S(c.status)]) }] : []),
         ...(tx.some((r) => r.outage) ? [{ title: 'Bus coupler — one transformer out', headers: ['Transformer', 'Also carries', 'Load (kVA)', 'Of its rating', 'Result'],
           rows: tx.filter((r) => r.outage).map((r) => [r.board.id, r.outage!.with, fig.power(r.outage!.kva), r.outage!.pctOfRecommended !== undefined ? `${fig.loading(r.outage!.pctOfRecommended)} %` : '—', S(r.outage!.ok ? 'ok' : 'warn')]) }] : []),
+        ...(mvSrcTable ? [mvSrcTable] : []),
+        ...(mvChk.table ? [mvChk.table] : []),
         ...(genNeeded ? [
           { title: `Standby generator — loads${genScope}`, headers: ['Board / circuit', 'Share', 'Demand (kW)', 'Reactive (kvar)'],
             rows: [...gen.picks.filter((x) => !x.within && x.pct > 0).map((x) => [x.board.id + (x.auto === 'emdb' ? ' (EMDB)' : x.auto === 'standby' ? ' (ATS)' : ''), `${x.pct} %`, fig.power(x.kw), fig.power(x.kvar)]),

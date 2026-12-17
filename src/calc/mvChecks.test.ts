@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Feeder, GridSource, MvSource, Project } from '../types';
-import { mvSourceChecks } from './mvChecks';
+import { mvBusCases, mvSourceChecks, mvSwitchgearCheck } from './mvChecks';
 
 function feeder(id: string, boardId: string, loadKw: number, powerFactor = 0.8, extra: Partial<Feeder> = {}): Feeder {
   return {
@@ -102,14 +102,14 @@ describe('mvSourceChecks', () => {
     });
   });
 
-  it('grid off with gensets: island ok, N−1 ok (4,000 vs 3,250), reverse power warns curtailment', () => {
+  it('grid off with gensets: island ok, N−1 ok (4,000 vs 3,250), reverse power warns curtailment, no share row', () => {
     const [res] = mvSourceChecks(makeProject([DG], { off: true }));
     expect(byLabel(res.checks, 'N−1 capacity')).toEqual({
       label: 'N−1 capacity',
       status: 'ok',
       text: 'Firm 4,000 kVA (largest set out) against 3,250 kVA demand'
     });
-    expect(byLabel(res.checks, 'Generation share')!.text).toContain('0.0 %');
+    expect(byLabel(res.checks, 'Generation share')).toBeUndefined();
     expect(byLabel(res.checks, 'Reverse power')).toEqual({
       label: 'Reverse power',
       status: 'warn',
@@ -122,13 +122,9 @@ describe('mvSourceChecks', () => {
     });
   });
 
-  it('grid off with PV only (not grid-forming): island bad, N−1 info', () => {
+  it('grid off with PV only (not grid-forming): island bad, N−1 omitted', () => {
     const [res] = mvSourceChecks(makeProject([PV], { off: true }));
-    expect(byLabel(res.checks, 'N−1 capacity')).toEqual({
-      label: 'N−1 capacity',
-      status: 'info',
-      text: 'No island capacity: the grid supplies all demand'
-    });
+    expect(byLabel(res.checks, 'N−1 capacity')).toBeUndefined();
     expect(byLabel(res.checks, 'Generation share')!.text).toContain('153.8 %');
     expect(byLabel(res.checks, 'Reverse power')).toEqual({
       label: 'Reverse power',
@@ -188,5 +184,107 @@ describe('mvSourceChecks', () => {
     expect(list).toHaveLength(1);
     expect(list[0].gridId).toBe('GRID-1');
     expect(list[0].demandKva).toBeCloseTo(2000, 6);
+  });
+
+  it('genset-only project omits generation share, battery hours, step-up and switchgear rows, and checks genset min load', () => {
+    const [res] = mvSourceChecks(makeProject([DG]));
+    const labels = res.checks.map((c) => c.label);
+    expect(labels).toEqual(['N−1 capacity', 'Reverse power', 'Genset minimum load']);
+    expect(byLabel(res.checks, 'Genset minimum load')).toEqual({
+      label: 'Genset minimum load',
+      status: 'ok',
+      text: 'Gensets at 81.2 % load in an island (minimum 30 %)'
+    });
+  });
+
+  it('mixed project shows generation share, min load warn, step-up pass/fail and battery hours', () => {
+    const pvStepOk: MvSource = { ...PV, stepUp: { kva: 5000, zPct: 6, lvKv: 0.69 } };
+    const bessStepOver: MvSource = { ...BESS, kwh: 4000, stepUp: { kva: 1600, zPct: 6, lvKv: 0.4 } };
+    const [res] = mvSourceChecks(makeProject([DG, pvStepOk, bessStepOver]));
+
+    expect(byLabel(res.checks, 'Generation share')!.text).toContain('215.4 %');
+    expect(byLabel(res.checks, 'Genset minimum load')).toEqual({
+      label: 'Genset minimum load',
+      status: 'warn',
+      text: 'Gensets at 0.0 % load in an island (minimum 30 %): PV / wind / BESS must curtail'
+    });
+    expect(byLabel(res.checks, 'Step-up Solar PV')).toEqual({
+      label: 'Step-up Solar PV',
+      status: 'ok',
+      text: '5,000 kVA on 5,000 kVA transformer (100.0 %)'
+    });
+    expect(byLabel(res.checks, 'Step-up BESS')).toEqual({
+      label: 'Step-up BESS',
+      status: 'bad',
+      text: '2,000 kVA on 1,600 kVA transformer (125.0 %)'
+    });
+    expect(byLabel(res.checks, 'Battery hours BESS')).toEqual({
+      label: 'Battery hours BESS',
+      status: 'info',
+      text: '2.0 h at full output (4,000 kWh ÷ 2,000 kW)'
+    });
+  });
+
+  it('export limit checks export against agreed limit (ok when ≤ limit, bad when above)', () => {
+    const pass = mvSourceChecks(makeProject([DG, PV, BESS], { exportLimitKva: 10000 }))[0];
+    expect(byLabel(pass.checks, 'Reverse power')).toEqual({
+      label: 'Reverse power',
+      status: 'ok',
+      text: 'Export 9,750 kVA against 10,000 kVA limit'
+    });
+
+    const fail = mvSourceChecks(makeProject([DG, PV, BESS], { exportLimitKva: 5000 }))[0];
+    expect(byLabel(fail.checks, 'Reverse power')).toEqual({
+      label: 'Reverse power',
+      status: 'bad',
+      text: 'Export 9,750 kVA against 5,000 kVA limit'
+    });
+  });
+
+  it('genset custom minLoadPct triggers warn when load drops below it', () => {
+    const highMinDg: MvSource = { ...DG, minLoadPct: 90 };
+    const [res] = mvSourceChecks(makeProject([highMinDg]));
+    expect(byLabel(res.checks, 'Genset minimum load')).toEqual({
+      label: 'Genset minimum load',
+      status: 'warn',
+      text: 'Gensets at 81.2 % load in an island (minimum 90 %)'
+    });
+  });
+
+  it('mvBusCases returns normal, island and bus B cases without mutating input; mvSwitchgearCheck passes and fails', () => {
+    const dgOnB: MvSource = { ...DG, section: 'B' };
+    const proj = makeProject([BESS, dgOnB], { mvSwbKa: 10, mvSwbS: 1 });
+    const grid = proj.gridSources![0];
+    const cases = mvBusCases(proj, grid);
+    // Input project must not be mutated
+    expect(proj.gridSources![0].off).toBeUndefined();
+    expect(proj.gridSources![0].couplerOpen).toBeUndefined();
+
+    expect(cases.map((c) => c.bus)).toEqual(['A + B', 'A + B', 'B']);
+    expect(cases[0].caseLabel).toContain('Normal');
+    expect(cases[1].caseLabel).toContain('Island');
+    expect(cases[2].caseLabel).toContain('Coupler open');
+    expect(cases.every((c) => c.ikMaxKa > 0 && (c.peakKa ?? 0) > c.ikMaxKa)).toBe(true);
+
+    // 10 kA rating fails against ~17 kA fault at 11 kV (250 MVA grid + DG + BESS)
+    const swgFail = mvSwitchgearCheck(proj, grid)!;
+    expect(swgFail.status).toBe('bad');
+    expect(swgFail.ikOk).toBe(false);
+    const [resFail] = mvSourceChecks(proj);
+    expect(byLabel(resFail.checks, 'MV switchgear')!.status).toBe('bad');
+
+    // 25 kA rating passes both Ik″ and default peak (62.5 kA)
+    const projOk = makeProject([BESS, dgOnB], { mvSwbKa: 25, mvSwbS: 3 });
+    const swgOk = mvSwitchgearCheck(projOk, projOk.gridSources![0])!;
+    expect(swgOk.status).toBe('ok');
+    expect(swgOk.durationS).toBe(3);
+    expect(swgOk.ratedPeakKa).toBe(62.5);
+
+    // Peak withstand fail even when Ik″ passes
+    const projPeakFail = makeProject([BESS, dgOnB], { mvSwbKa: 25, mvSwbPeakKa: 20 });
+    const swgPeakFail = mvSwitchgearCheck(projPeakFail, projPeakFail.gridSources![0])!;
+    expect(swgPeakFail.ikOk).toBe(true);
+    expect(swgPeakFail.peakOk).toBe(false);
+    expect(swgPeakFail.status).toBe('bad');
   });
 });

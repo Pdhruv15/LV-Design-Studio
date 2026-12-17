@@ -172,3 +172,87 @@ describe('short circuit report in a short circuit study project (print)', () => 
     expect(html).toContain('<svg id="x">');
   });
 });
+
+describe('MV generation in the study report', () => {
+  const mvBase = {
+    ...sampleProject,
+    gridSources: [{ id: 'GRID-1', name: '11 kV Grid', kv: 11, faultMva: 250 }],
+    rmus: [{ name: 'RMU-1', config: 'RRT', sourceId: 'GRID-1' }],
+    boards: sampleProject.boards.map((b) => (!b.upstreamId ? { ...b, rmu: 'RMU-1', sourcePrimaryKv: 11 } : b))
+  };
+
+  it('omits MV tables when the project has no MV sources', () => {
+    const scope = scopeOf(sampleProject, { boards: [], downstream: true });
+    expect(buildSection('sizing', data, scope).tables.map((t) => t.title)).not.toContain('MV sources');
+    expect(buildSection('sizing', data, scope).tables.map((t) => t.title)).not.toContain('MV generation checks');
+    expect(buildSection('sc', data, scope).tables.map((t) => t.title)).not.toContain('Fault levels at the MV switchboard');
+  });
+
+  it('genset-only project drops unused A1 columns and includes an island row in A3', () => {
+    const p = {
+      ...mvBase,
+      mvSources: [{ id: 'DG-1', name: 'Sync Panel', kind: 'generator' as const, kva: 2000, units: 3, nPlusOne: true, xdPct: 15 }]
+    };
+    const r = runCalculations(p);
+    const d: CalcData = { project: r.project, results: r.results, earthing: r.earthing, selectivity: r.selectivity };
+    const scope = scopeOf(p, { boards: [], downstream: true });
+
+    const sizing = buildSection('sizing', d, scope);
+    const a1 = sizing.tables.find((t) => t.title === 'MV sources')!;
+    expect(a1.headers).toEqual(['Grid source', 'Source', 'Kind', 'Sets × kVA', 'Rated (kVA)', 'Firm N−1 (kVA)', 'X″d (%)', 'In service']);
+    expect(a1.headers).not.toContain('Bus');
+    expect(a1.headers).not.toContain('kWh');
+    expect(a1.headers).not.toContain('Min load %');
+    expect(a1.headers).not.toContain('Step-up transformer');
+    expect(a1.rows[0][2]).toBe('Genset');
+
+    const a2 = sizing.tables.find((t) => t.title === 'MV generation checks')!;
+    expect(a2.rows.map((row) => row[1])).not.toContain('Generation share');
+    expect(a2.rows.map((row) => row[1])).toContain('Genset minimum load');
+
+    const sc = buildSection('sc', d, scope);
+    const busIdx = sc.tables.findIndex((t) => t.title === 'Fault levels at the busbars');
+    const a3 = sc.tables[busIdx + 1];
+    expect(a3.title).toBe('Fault levels at the MV switchboard');
+    expect(a3.headers).toEqual(['Grid source', 'Bus', 'Case', 'Sources in', 'Ik″ max (kA)', 'Ik min (kA)', 'Peak ip (kA)']);
+    expect(a3.rows.some((row) => String(row[2]).includes('Island'))).toBe(true);
+    expect(a3.rows.some((row) => String(row[2]).includes('Normal'))).toBe(true);
+  });
+
+  it('mixed MV project shows applicable A1 columns, counts A2 warns/fails in sizing statuses, and shows switchgear columns in A3', () => {
+    const p = {
+      ...mvBase,
+      gridSources: [{ id: 'GRID-1', name: '11 kV Grid', kv: 11, faultMva: 250, exportLimitKva: 500, mvSwbKa: 25 }],
+      mvSources: [
+        { id: 'DG-1', name: 'Sync Panel', kind: 'generator' as const, kva: 2000, units: 3, nPlusOne: true, xdPct: 15, minLoadPct: 35, section: 'B' as const },
+        { id: 'PV-1', name: 'Solar PV', kind: 'pv' as const, kva: 5000, stepUp: { kva: 5000, zPct: 6, lvKv: 0.69 } },
+        { id: 'B-1', name: 'BESS', kind: 'battery' as const, kva: 1000, kwh: 2000 }
+      ]
+    };
+    const r = runCalculations(p);
+    const d: CalcData = { project: r.project, results: r.results, earthing: r.earthing, selectivity: r.selectivity };
+    const scope = scopeOf(p, { boards: [], downstream: true });
+
+    const sizing = buildSection('sizing', d, scope);
+    const a1 = sizing.tables.find((t) => t.title === 'MV sources')!;
+    expect(a1.headers).toEqual(['Grid source', 'Source', 'Kind', 'Bus', 'Sets × kVA', 'Rated (kVA)', 'Firm N−1 (kVA)', 'kWh', 'Min load %', 'Step-up transformer', 'X″d / × In', 'In service']);
+    const pvRow = a1.rows.find((row) => row[1] === 'Solar PV')!;
+    expect(pvRow[2]).toBe('Solar PV');
+    expect(pvRow[6]).toBe('—'); // grid-following PV has no firm capacity
+    expect(pvRow[9]).toBe('5,000 kVA · 6 % · 0.69/11 kV');
+
+    // A2 has bad reverse power (export > 500 kVA) and warn genset min load — both counted in sizing.statuses
+    expect(sizing.statuses).toContain('bad');
+    expect(sizing.statuses).toContain('warn');
+
+    const sc = buildSection('sc', d, scope);
+    const a3 = sc.tables.find((t) => t.title === 'Fault levels at the MV switchboard')!;
+    expect(a3.headers.slice(-2)).toEqual(['Switchgear (kA)', 'Result']);
+    expect(a3.rows.some((row) => row[1] === 'B')).toBe(true);
+
+    // Scope with only a sub-board (not on MV side): MV tables omitted
+    const subScope = scopeOf(p, { boards: [sub.id], downstream: false });
+    expect(buildSection('sizing', d, subScope).tables.map((t) => t.title)).not.toContain('MV sources');
+    expect(buildSection('sc', d, subScope).tables.map((t) => t.title)).not.toContain('Fault levels at the MV switchboard');
+  });
+});

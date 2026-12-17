@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.501', date: '2026-12-17',
+    items: [
+      { title: 'MV generation in the study report', text: 'With MV sources in the project, the study report adds MV sources and MV generation checks (Transformer and standby generator sizing) and Fault levels at the MV switchboard (Short circuit), with the grid on, in an island and with bus B alone. New checks: export limit, MV switchgear rating, genset minimum load, step-up transformer loading and battery hours. Only what applies to the project\'s generation is shown: a genset-only project gets no battery, PV or step-up rows.' }
+    ]
+  },
+  {
     version: '2.497', date: '2026-12-17',
     items: [
       { title: 'Design CAD: Command files (SCRIPT)', text: 'SCRIPT plays a text file of commands, one per line, as if you typed them: set up an office\'s layers, text heights and standard notes in one go. It stops at the first line that fails and leaves the drawing as it was; one ⌘Z undoes a whole run. LAYER N now takes a name (LAYER N E-LIGHT), and ALIASEDIT opens your own typed names in Options.', action: 'cad', actionLabel: 'Open Design CAD' }
