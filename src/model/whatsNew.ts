@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.495', date: '2026-12-17',
+    items: [
+      { title: 'MV generation checks', text: 'MV supply and RMUs (MV side tab) now checks the MV sources of each grid source against the demand of the main boards it feeds: N−1 capacity (gensets with the largest set out, batteries and grid-forming PV or wind, against the demand), generation share (PV, wind and battery as a percentage of the demand), reverse power (generation above the demand: export to the grid, or sources must curtail in an island) and, with the grid off, which sources hold the island.' }
+    ]
+  },
+  {
     version: '2.494', date: '2026-12-17',
     items: [
       { title: 'Transformer size list in Project settings', text: 'Project settings, Sizing targets: pick the project\'s transformer size list (DEWA, Market standard or My catalogue). It is the same list as Tx & Gen sizing, so both stay in step, and the MV side Transformers tab offers its sizes and names it. Existing projects keep the list they had.' }

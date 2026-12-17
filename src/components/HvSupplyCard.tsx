@@ -4,6 +4,7 @@ import { RMU_CONFIGS } from '../types';
 import { INVERTER_FAULT_MULTIPLE, MV_INVERTER_FAULT_MULTIPLE, gridFaultMva } from '../calc/electrical';
 import { INTAKE_TX_KVA, typicalImpedancePct } from '../calc/sizeLists';
 import { gridFaultKa, rmuChecks, rmuWays } from '../calc/hvSupply';
+import { mvSourceChecks } from '../calc/mvChecks';
 import { mvFirmKva, mvGenerationKva, mvIslandFormed, mvIslandHolders, mvSourcesOf, newStepUp } from '../calc/mvSources';
 import { supplyNameSuggestion } from '../model/designReference';
 import { RMU_IK_DURATIONS, RMU_INSULATIONS, RMU_NORMALLY_OPEN, RMU_OWNERS, RMU_RATED_KVS, RMU_TOFFS, addGridSource, newIntakeTx, addMvSource, removeGridSource, removeMvSource, updateGridSource, updateMvSource, updateRmu } from '../model/hvSupply';
@@ -32,6 +33,7 @@ export default function HvSupplyCard({ project, onChange, part }: { project: Pro
   // Operator suggestions: the design reference's authority, and the operators already typed on this project.
   const operators = [...new Set([supplyNameSuggestion(project), ...grids.map((x) => x.operator)].filter((o): o is string => !!o))];
   const checks = useMemo(() => rmuChecks(project), [project]);
+  const mvChecks = useMemo(() => mvSourceChecks(project), [project]);
   const g = (s: GridSource, patch: Partial<GridSource>) => onChange(updateGridSource(project, s.id, patch));
   const l = (loop: MvLoop, patch: Partial<MvLoop>) => onChange(updateMvLoop(project, loop.id, patch));
   const m = (s: MvSource, patch: Partial<MvSource>) => onChange(updateMvSource(project, s.id, patch));
@@ -244,6 +246,19 @@ export default function HvSupplyCard({ project, onChange, part }: { project: Pro
         {MV_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
       </select>
       <p className="m">Generation {shown(genKva)} kVA · firm (N−1) {shown(firmKva)} kVA{islandNote ? ` · ${islandNote}` : ''}</p>
+      {mvChecks.map((gc) => (
+        <div key={gc.gridId} className="pp-table">
+          <table className="bi-table compact">
+            <thead><tr><th>{gc.gridName} · {Math.round(gc.demandKva).toLocaleString('en-US')} kVA demand</th><th>Checks</th></tr></thead>
+            <tbody>{gc.checks.map((k) => (
+              <tr key={k.label}>
+                <td>{k.label}</td>
+                <td><div className={k.status === 'info' ? 'm' : k.status}>{k.text}</div></td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      ))}
       </>}
 
       {show('rmus') && checks.length > 0 && <>
