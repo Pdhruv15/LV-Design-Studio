@@ -332,7 +332,7 @@ describe('MCP server', () => {
     expect(uris.some((u) => u.includes('notes.json'))).toBe(false); // not a project
     const { resourceTemplates } = await client.listResourceTemplates();
     expect(resourceTemplates.map((t) => t.uriTemplate).sort()).toEqual(['changes', 'checks', 'panels', 'summary'].map((n) => `lvds://project/{project}/${n}`));
-    const text = async (uri: string) => (await client.readResource({ uri })).contents[0].text as string;
+    const text = async (uri: string) => ((await client.readResource({ uri })).contents[0] as { text: string }).text;
     expect((JSON.parse(await text('lvds://projects')) as { projects: unknown[] }).projects.length).toBeGreaterThanOrEqual(2);
     // The same answer as the tool.
     const tool = await client.callTool({ name: 'project_summary', arguments: { project: 'Villa.json' } });

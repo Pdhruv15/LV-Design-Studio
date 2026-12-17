@@ -112,8 +112,8 @@ describe('MCP server with names hidden', () => {
     const id = projectAlias(FILE);
     const { resources } = await client.listResources();
     const texts = [JSON.stringify(resources)];
-    for (const page of ['summary', 'panels', 'checks', 'changes']) texts.push((await client.readResource({ uri: `lvds://project/${id}/${page}` })).contents[0].text as string);
-    texts.push((await client.readResource({ uri: 'lvds://projects' })).contents[0].text as string);
+    for (const page of ['summary', 'panels', 'checks', 'changes']) texts.push(((await client.readResource({ uri: `lvds://project/${id}/${page}` })).contents[0] as { text: string }).text);
+    texts.push(((await client.readResource({ uri: 'lvds://projects' })).contents[0] as { text: string }).text);
     const all = texts.join('\n');
     expect(all).toContain(`lvds://project/${id}/summary`);
     for (const w of WORDS) expect(all.toLowerCase()).not.toContain(w.toLowerCase());
