@@ -1,5 +1,5 @@
-import { C_MV, DEFAULT_TRANSFORMER_XR, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XR, INVERTER_FAULT_MULTIPLE, MV_INVERTER_FAULT_MULTIPLE, feedsFault, inIsland, inverterContribution, inverterOnlyIsland, invertersOn, motorsRun, gridFaultMva, gridSourceOf, parallelGroup, runsOf, standbyXdPct, supplySourceLevel } from './electrical';
-import { mvRatedKva, mvSourceFormsIsland, mvSourceIsMachine, mvSourcesOf } from './mvSources';
+import { C_MV, DEFAULT_TRANSFORMER_XR, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XR, INVERTER_FAULT_MULTIPLE, MV_INVERTER_FAULT_MULTIPLE, feedsFault, inIsland, inverterContribution, inverterOnlyIsland, invertersOn, motorsRun, gridAtMvBus, gridFaultMva, gridSourceOf, parallelGroup, runsOf, standbyXdPct, supplySourceLevel } from './electrical';
+import { mvRatedKva, mvSourceFormsIsland, mvSourceIsMachine, mvSourcesOf, stepUpOf } from './mvSources';
 import { boardVoltageV } from './boardVoltage';
 import { DEFAULT_FAMILY, feederFamily } from './cableFamily';
 import { isMotor, runningKva, starterOf } from './motor';
@@ -9,6 +9,7 @@ import { solveSketch, SC_MOTOR_PF, type ScBus, type ScFaultPoint, type ScResult,
 import { transformerPrimaryKv } from './transformerVoltage';
 import { supplyIncomerFeeder, type Board, type Feeder, type FaultPoint, type GridSource, type Project } from '../types';
 import type { FaultPointResult } from './faultPoints';
+import { typicalImpedancePct } from './sizeLists';
 
 // The short circuit study on the SLD with several voltage levels. A short circuit project with an in-line transformer
 // (a transformer on a feeder between two boards, `Feeder.inlineTx`; the board below it has its own `Board.voltageV`) cannot
@@ -63,7 +64,7 @@ export function setLevelVoltage(project: Project, boardId: string, voltageV: num
 export const inlineDefaultSecondaryV = (primaryV: number): number => (Math.abs(primaryV - 400) < 1 ? 415 : 400);
 
 /** A new in-line transformer's data. */
-export const newInlineTx = (): NonNullable<Feeder['inlineTx']> => ({ sourceKva: 250, sourceImpedancePct: 4 });
+export const newInlineTx = (): NonNullable<Feeder['inlineTx']> => ({ sourceKva: 250, sourceImpedancePct: typicalImpedancePct(250) });
 
 /** Puts an in-line transformer on the incoming cable of a board (its secondary becomes the board's voltage); undefined when the feeder feeds no board. */
 export function addInlineTx(project: Project, feederId: string): Project | undefined {
@@ -106,7 +107,7 @@ function sketchOf(project: Project): Built {
         const g = gridSourceOf(project, b), mva = g ? gridFaultMva(g) : undefined, gid = g?.id ?? `none:${b.id}`;
         const mv = bus(`MV:${gid}`, g?.name || 'MV supply');
         if (!g?.off && !sketch.sources.some((s) => s.id === gid)) {
-          sketch.sources.push({ id: gid, busId: mv, kv: g?.kv ?? transformerPrimaryKv(project, b), faultMva: mva ?? INFINITE_MVA, ...(mva ? { faultMvaMin: g!.faultMvaMin, faultKaMin: g!.faultKaMin, xr: g!.xr } : {}) });
+          sketch.sources.push({ id: gid, busId: mv, kv: g?.kv ?? transformerPrimaryKv(project, b), faultMva: mva ?? INFINITE_MVA, ...(mva ? (({ faultMvaMin, xr }) => ({ faultMvaMin, xr }))(gridAtMvBus(g!)) : {}) });
         }
         sketch.transformers.push({ id: `T:${b.id}`, name: `Transformer at ${b.id}`, fromBusId: mv, toBusId: here, kva: b.sourceKva, primaryKv: transformerPrimaryKv(project, b), secondaryKv: kvOf(b), zPct: b.sourceImpedancePct, xr: b.sourceXr, pkKw: b.sourcePkKw, vectorGroup: b.vectorGroup, tapPct: b.sourceTapPct });
       } else {
@@ -139,10 +140,11 @@ function sketchOf(project: Project): Built {
     if (!busFormed(g, onB)) continue;
     const mvBus = onB ? bus(`MV:${g.id}:B`, `${g.name || g.id} (section B)`) : bus(`MV:${g.id}`, g.name || 'MV supply');
     let srcBus = mvBus, srcKv = g.kv;
-    if (s.stepUp && positive(s.stepUp.kva) && positive(s.stepUp.zPct) && positive(s.stepUp.lvKv)) {
+    const step = stepUpOf(s);
+    if (step) {
       srcBus = bus(`MVS:${s.id}`, `${s.name || s.id} LV`);
-      srcKv = s.stepUp.lvKv;
-      sketch.transformers.push({ id: `T:MVS:${s.id}`, name: `Step-up ${s.name || s.id}`, fromBusId: mvBus, toBusId: srcBus, kva: s.stepUp.kva, primaryKv: g.kv, secondaryKv: s.stepUp.lvKv, zPct: s.stepUp.zPct, xr: positive(s.stepUp.xr) ? s.stepUp.xr : DEFAULT_TRANSFORMER_XR });
+      srcKv = step.lvKv;
+      sketch.transformers.push({ id: `T:MVS:${s.id}`, name: `Step-up ${s.name || s.id}`, fromBusId: mvBus, toBusId: srcBus, kva: step.kva, primaryKv: g.kv, secondaryKv: step.lvKv, zPct: step.zPct, xr: positive(step.xr) ? step.xr : DEFAULT_TRANSFORMER_XR });
     }
     const island = !!g.off || onB;
     if (mvSourceIsMachine(s)) {

@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Design CAD: shortcuts and command files (mockup)</title>
+<style>body{margin:0;width:1952px;background:#fff;color:#2b2f33;font:13px/18px -apple-system,"Segoe UI",system-ui,sans-serif}
+.mk-wrap{padding:24px 60px 40px}
+.mk-wrap h1{font-size:22px;line-height:28px;margin:0 0 4px}
+.mk-wrap h2{font-size:16px;line-height:22px;margin:34px 0 10px}
+.mk-wrap p{margin:0 0 8px;color:#555c63}
+.mk-card{border:1px solid #c9ced3;border-radius:8px;padding:14px 16px}
+.mk-card h3{margin:0 0 8px;font-size:14px}
+.rec{display:inline-block;background:#2b2f33;color:#fff;border-radius:10px;padding:0 8px;font-size:11px;margin-left:6px}
+.nw{display:inline-block;border:1px solid #2b2f33;border-radius:9px;padding:0 6px;font-size:10px;line-height:14px;font-weight:700;margin-left:4px;color:#2b2f33;vertical-align:middle}
+.key{display:flex;gap:24px;align-items:center;margin:8px 0 12px}
+.key .a{border:1px solid #c9ced3;border-radius:4px;padding:2px 10px}
+.key .b{border:1.5px dashed #2b2f33;border-radius:4px;padding:2px 10px}
+table{border-collapse:collapse;margin:6px 0 14px}
+th,td{border:1px solid #c9ced3;padding:5px 10px;text-align:left;vertical-align:top}
+th{background:#eef0f2}
+.cards{display:grid;grid-template-columns:repeat(5,1fr);gap:20px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:28px 32px}
+.cell h3{margin:0 0 6px;font-size:14px}
+.cell.wide{grid-column:span 2}
+.cmd{background:#1D2024;color:#E6E8EB;border:1px solid #353A41;border-radius:6px;font:12px/18px ui-monospace,Menlo,Consolas,monospace;padding:8px 12px;white-space:pre;position:relative;margin-top:6px}
+.cmd .nb{border:1.5px dashed #E6E8EB;border-radius:4px;padding:2px 6px;margin:3px -6px 0;position:relative}
+.cmd .nt{position:absolute;right:6px;top:-9px;background:#1D2024;border:1px solid #E6E8EB;border-radius:9px;font:700 10px/14px -apple-system,system-ui,sans-serif;padding:0 6px}
+.cap{font-size:12px;color:#555c63;margin:4px 0 0}
+.row1{display:flex;gap:28px;align-items:flex-start}.r1l{flex:1}
+.menuwrap{position:relative;width:480px;flex:none;height:470px;color:#e4e6ea}
+.menu{width:270px;padding:4px 0;background:#26292e;border:1px solid #4a4f57;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.35);font-size:12.5px;line-height:18px}
+.menu .it{display:flex;align-items:center;gap:8px;height:22px;padding:0 10px 0 8px;border-left:3px solid transparent;white-space:nowrap}
+.menu .it.n{border-left:3px dashed #e4e6ea}.menu .it.act{background:#33373d}
+.menu .ic{width:16px;text-align:center;color:#9aa0a8}.menu .lb{flex:1}.menu .sc,.menu .ar{color:#9aa0a8;font-size:11.5px}
+.menu .it.dis{color:#6b7078}.menu .sep{height:1px;margin:3px 0;background:#3a3e45}
+.menu .mh{padding:3px 12px;line-height:16px}.menu .mh span{color:#9aa0a8;font-size:11.5px}
+.menuwrap .fly{position:absolute;left:262px;top:300px;width:205px}
+.foot{margin-top:30px;border-top:1px solid #c9ced3;padding-top:10px;color:#555c63}
+
+.dlg{background:#1D2024;border:1px solid #4A5058;border-radius:4px;color:#E6E8EB;font-size:12px;width:560px}
+.dlg .ttl{padding:6px 10px;border-bottom:1px solid #353A41}
+.dlg .bd{display:flex}.dlg .pg{width:140px;border-right:1px solid #353A41;padding:4px 0}
+.dlg .pg div{padding:3px 10px;color:#A3ABB5}.dlg .pg div.on{color:#E6E8EB;box-shadow:inset 2px 0 0 #F5B301}
+.dlg .mn{flex:1;padding:6px 8px}
+.tabs2{display:flex;border-bottom:1px solid #353A41;margin-bottom:6px}.tabs2 span{flex:1;text-align:center;color:#A3ABB5;font-size:11.5px;height:20px;line-height:20px}.tabs2 span.on{color:#E6E8EB;box-shadow:inset 0 -2px 0 #F5B301}
+.fl{border:1px solid #6C7580;border-radius:2px;padding:1px 6px;color:#A3ABB5;font-size:11.5px;margin-bottom:6px}
+.tb{border:1px solid #353A41;background:#15171A;font-size:11.5px}.tr{display:grid;grid-template-columns:1fr 150px;gap:8px;min-height:22px;padding:0 6px 0 10px;border-top:1px solid #353A41;align-items:center}.tr.h{background:#1D2024;color:#A3ABB5;border-top:0}
+.al{display:inline-block;border:1px solid #4A5058;border-radius:3px;padding:0 5px;font:10.5px/14px ui-monospace,Menlo,monospace;margin-right:3px}.al.own{border-color:#F5B301}
+.add{display:inline-block;border:1px dashed #4A5058;border-radius:3px;width:14px;text-align:center;color:#A3ABB5;font:11px/14px ui-monospace,Menlo,monospace}
+.wr{color:#f5c04a;font-size:11px;padding:2px 10px;border-top:1px solid #353A41}
+.nt{color:#A3ABB5;font-size:11px;margin:4px 0}
+.src{background:#fff;border:1px solid #c9ced3;border-radius:6px;font:12px/18px ui-monospace,Menlo,monospace;padding:8px 0;color:#2b2f33}
+.src div{display:flex}.src b{width:34px;text-align:right;padding-right:10px;color:#8a929b;font-weight:400}.src i{color:#6a737d;font-style:normal}
+.cv{display:flex;gap:0;border:1px solid #c9ced3;border-radius:6px;overflow:hidden}
+.lp{width:170px;background:#1D2024;color:#E6E8EB;font-size:11.5px;padding:6px 0;border-left:1px solid #353A41}.lp div{padding:2px 10px}.lp div.cur{background:#33373d}.lp .t{color:#A3ABB5}
+.cmd.w{width:100%;box-sizing:border-box}
+</style></head><body>
+<div class="mk-wrap">
+<h1>Design CAD: shortcuts and command files (batch 7)</h1>
+<p>Two items from the drafting commands proposal (9 Nov): ALIASEDIT opens the typed-names window that is already built, SCRIPT plays a text file of commands. Redrawn on today's app of 16 Dec 2026.</p>
+<div class="key"><span class="a">works today</span><span class="b">new<span class="nw">New</span></span><span class="cap">Colours are the app's own: Graphite dialog and canvas, annotation blue for text. Plots and PDFs stay black-and-white.</span></div>
+<h2>Four views</h2>
+<div class="grid">
+<div class="cell"><h3>1. ALIASEDIT: Options at Shortcuts &amp; aliases <span class="a" style="border:1px solid #c9ced3;border-radius:4px;padding:0 6px;font-size:11px;font-weight:400">works today</span></h3><div class="dlg"><div class="ttl">Options</div><div class="bd"><div class="pg"><div>General</div><div>Files &amp; saving</div><div>Display</div><div>Drafting</div><div>Selection</div><div>Plot &amp; publish</div><div class="on">Shortcuts &amp; aliases</div><div>This drawing</div></div><div class="mn">
+<div class="tabs2"><span class="on">Typed names</span><span>Keys</span></div>
+<div class="fl">Filter 221 commands</div>
+<div class="tb"><div class="tr h"><span>Command</span><span>Typed names</span></div><div class="tr"><span>Line</span><span><span class="al">L</span><span class="al">LINE</span><span class="add">+</span></span></div><div class="tr"><span>Copy</span><span><span class="al">CO</span><span class="al">CP</span><span class="al">COPY</span><span class="add">+</span></span></div><div class="tr"><span>Label along a line</span><span><span class="al">LBL</span><span class="al">LINELABEL</span><span class="al own">LL ×</span><span class="add">+</span></span></div><div class="wr">Name already used: LA is the typed name of Layer palette on or off. Choose another.</div><div class="tr"><span>Layer palette on or off</span><span><span class="al">LM</span><span class="al">LAYER</span><span class="al">LAYERMANAGER</span><span class="al">LAYMAN</span><span class="al">LA</span><span class="add">+</span></span></div></div>
+<div class="nt">Add a typed name of your own to any command. The standard names stay.</div></div></div></div><div class="cmd w">Command: ALIASEDIT<span style="color:#A3ABB5">   (new name; the window itself is built)</span></div><p class="cap">Drawn as it is: your own names have an amber edge and ×; standard names have none. A name already taken is refused under its row.</p></div>
+<div class="cell"><h3>2. The file: office-setup.scr<span class="nw">New</span></h3><div class="src"><div><b>1</b><span><i>; office-setup.scr: two named layers, a text height, a title note</i></span></div><div><b>2</b><span>LAYER N E-LIGHT</span></div><div><b>3</b><span>LAYER N E-POWER</span></div><div><b>4</b><span>CLAYER E-POWER</span></div><div><b>5</b><span>TH</span></div><div><b>6</b><span>&nbsp;</span></div><div><b>7</b><span>3.5</span></div><div><b>8</b><span>T</span></div><div><b>9</b><span>20,10</span></div><div><b>10</b><span>&nbsp;</span></div><div><b>11</b><span>&nbsp;</span></div><div><b>12</b><span>OFFICE SETUP</span></div><div><b>13</b><span>&nbsp;</span></div></div><p class="cap">13 lines: 1 comment (line 1), 12 run. Line 6 is empty (Enter: height for new text); lines 10 and 11 are empty (Enter for height and rotation); line 13 ends TEXT.</p></div>
+<div class="cell wide"><h3>3. Running: the history and the result<span class="nw">New</span></h3><div class="row1"><div class="r1l"><div class="cmd w">Command: SCRIPT
+SCRIPT  Script file: office-setup.scr
+SCRIPT   2: LAYER N E-LIGHT
+LAYER  E-LIGHT added · ⌘Z to undo
+SCRIPT   3: LAYER N E-POWER
+LAYER  E-POWER added · ⌘Z to undo
+SCRIPT   4: CLAYER E-POWER
+CLAYER  Current layer: E-POWER · ⌘Z to undo
+SCRIPT   5: TH
+TXTHEIGHT  Select texts and dimensions, then Enter (Enter with none: the height for new text):
+SCRIPT   6:
+TXTHEIGHT  Height on paper (mm) for new text 1.8 · 2.5 · 3.5 · 5 · 7 · 10 · 14 · 20 &lt;2.5&gt;:
+SCRIPT   7: 3.5
+TXTHEIGHT  New text 3.5 mm on paper at 1:100 · ⌘Z to undo
+SCRIPT   8: T
+TEXT  Specify start point of text:
+SCRIPT   9: 20,10
+TEXT  Specify height &lt;3.5 mm&gt;:
+SCRIPT  10:
+TEXT  Specify rotation angle &lt;0&gt;:
+SCRIPT  11:
+TEXT  Enter text:
+SCRIPT  12: OFFICE SETUP
+Text "OFFICE SETUP" · ⌘Z to undo
+SCRIPT  13:
+SCRIPT  office-setup.scr: 12 lines run · ⌘Z undoes it all</div></div><div style="width:760px;flex:none"><div class="cv"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 240" style="display:block;flex:1;min-width:0"><rect width="560" height="240" fill="#15171A"/><text x="60" y="180" font-family="-apple-system,Segoe UI,system-ui,sans-serif" font-size="22" fill="#7fd1ff">OFFICE SETUP</text><text x="60" y="200" font-size="11" fill="#8a929b" font-family="-apple-system,system-ui,sans-serif">at 20,10 · 3.5 mm on paper</text></svg><div class="lp"><div class="t">Layers (3)</div><div class="">0</div><div class="">E-LIGHT</div><div class="cur">E-POWER (current)</div></div></div><p class="cap">After the run: 2 layers added (3 in the list), E-POWER current, the note OFFICE SETUP at 20,10. One ⌘Z removes all of it.</p></div></div></div>
+<div class="cell wide"><h3>4. Stopped: line 14 of layers.scr is mistyped<span class="nw">New</span></h3><div class="row1"><div class="r1l"><div class="cmd w">Command: SCRIPT
+SCRIPT  Script file: layers.scr
+SCRIPT  12: LAYER N E-LIGHT
+LAYER  E-LIGHT added · ⌘Z to undo
+SCRIPT  13: LAYER N E-POWER
+LAYER  E-POWER added · ⌘Z to undo
+SCRIPT  14: LAYR
+Unknown command "LAYR". Press F1 for the list.
+SCRIPT  Stopped at line 14: "LAYR" is not a command.
+SCRIPT  Nothing was changed.</div></div><div style="width:760px;flex:none"><div class="cv"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 240" style="display:block;flex:1;min-width:0"><rect width="560" height="240" fill="#15171A"/><text x="60" y="130" font-size="12" fill="#8a929b" font-family="-apple-system,system-ui,sans-serif">Blank drawing: nothing drawn</text></svg><div class="lp"><div class="t">Layers (1)</div><div class="cur">0 (current)</div></div></div><p class="cap">The 2 layers the file had added at lines 12 and 13 are taken back: the drawing has only layer 0, as before the script.</p></div></div></div>
+</div>
+<h2>The commands</h2><table><tr><th>#</th><th>Command (aliases)</th><th>Prompts</th><th>Result</th></tr>
+<tr><td>E1</td><td><b>ALIASEDIT</b> <span class="nw">New</span></td><td>—</td><td>Opens Options at Shortcuts &amp; aliases, Typed names tab. Nothing else new: the window is built (v2.278).</td></tr>
+<tr><td>E2</td><td><b>SCRIPT, SCR</b> <span class="nw">New</span></td><td>A file picker (.scr, .txt) → runs it</td><td>Each line is typed into the command line as if typed: a command, a value, an option letter, x,y or @x,y for points; an empty line is Enter; ; starts a comment. The history shows each line as SCRIPT  12: LAYER then its message. Stops at the first line refused. Esc stops it: SCRIPT  Stopped by Esc at line 9 of 40. End: SCRIPT  layers.scr: 40 lines run · ⌘Z undoes it all. One undo step for the whole file. Commands that open a file window, save, close or quit are refused: SCRIPT  Line 3: SAVE is not run from a script.</td></tr>
+<tr><td>E3</td><td>RECORD / STOP</td><td>—</td><td>Not in this batch (D1).</td></tr>
+<tr><td>E2a</td><td><b>LAYER N &lt;name&gt;</b> <span class="nw">New</span></td><td>LAYER N E-LIGHT</td><td>Adds a drawn layer with that name; the same naming rules as Rename. Message: LAYER  E-LIGHT added · ⌘Z to undo. A name already used: LAYER  E-LIGHT already exists. LAYER N with no name keeps today's Layer1, Layer2.</td></tr></table>
+<h2>Right-click and ribbon</h2><p>No menu or ribbon change: typed commands only.</p>
+<h2>Decisions</h2><div class="cards"><div class="mk-card"><h3>D1. Scope<span class="rec">Recommended</span></h3><p>ALIASEDIT (opens the built page) and SCRIPT now; RECORD later. Or RECORD too. <b>Approved.</b></p></div><div class="mk-card"><h3>D2. Where scripts come from<span class="rec">Recommended</span></h3><p>Picked with the file picker each time, the last folder remembered. Or a Scripts folder in the LV Database with a list to pick from. <b>Approved.</b></p></div><div class="mk-card"><h3>D3. Undo<span class="rec">Recommended</span></h3><p>The whole file is one undo step. Or one step per command. <b>Approved.</b></p></div><div class="mk-card"><h3>D4. Errors<span class="rec">Recommended</span></h3><p>Stop at the first refused line, the drawing as it was before the script. Or skip the line and go on. <b>Approved.</b></p></div><div class="mk-card"><h3>D5. Ribbon<span class="rec">Recommended</span></h3><p>None; typed commands only. Or a Run script button on the Output or Manage panel. <b>Approved.</b></p></div></div>
+<div class="foot">A script only types what you could type: it adds no new way to change a drawing, and its work is ordinary drawn geometry, black on printed sheets.</div>
+</div>
+<script>document.head.appendChild(document.createElement('style')).textContent='@page{size:1952px '+Math.ceil(document.documentElement.scrollHeight)+'px;margin:0}'</script>
+</body></html>

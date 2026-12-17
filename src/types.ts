@@ -442,6 +442,24 @@ export interface GridSource {
   off?: boolean;
   /** MV switchboard coupler between section A (grid incomer and RMU ring) and section B; default closed. */
   couplerOpen?: boolean;
+  /** Transformer between the declared fault level and this source's MV bus (an HV/MV intake, or an MV/MV
+   * step-down): the fault level fields are then at the transformer's HV side, `intakeTx.hvKv`. */
+  intakeTx?: GridIntakeTx;
+}
+
+/** An HV/MV or MV/MV transformer feeding a grid source's MV bus (`GridSource.kv` is its MV side). */
+export interface GridIntakeTx {
+  role: 'hv-mv' | 'mv-mv';
+  /** HV side nominal voltage (kV), where the declared fault level applies. */
+  hvKv: number;
+  /** Rating of one transformer (kVA). */
+  kva: number;
+  /** Short-circuit impedance uk (%). */
+  zPct: number;
+  /** Identical transformers in parallel (default 1). */
+  units?: number;
+  /** X/R of the transformer (default DEFAULT_INTAKE_TX_XR). */
+  xr?: number;
 }
 
 /** Kinds of generation or storage on an MV switchboard. */

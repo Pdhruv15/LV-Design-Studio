@@ -1,3 +1,4 @@
+import { txSizeOptions } from '../model/transformers';
 import { useMemo, useState } from 'react';
 import { form4SizeText } from '../calc/form4';
 import type { Board, Project } from '../types';
@@ -106,7 +107,7 @@ export default function BoardPanel({
                 <>
                   <h4>Transformer (supplies {head.id})</h4>
                   {!head.sourceKva && <p className="m warn">No transformer rating yet — enter it below.</p>}
-                  <BoardFields board={head} onChange={(nb) => { if (!nb.sourceKva) setHeadHeld(nb.id); onChange(nb); }} section="source" sourceKv={gridSourceOf(project, head)?.kv} />
+                  <BoardFields board={head} onChange={(nb) => { if (!nb.sourceKva) setHeadHeld(nb.id); onChange(nb); }} section="source" sourceKv={gridSourceOf(project, head)?.kv} txSizes={txSizeOptions(project, head.sourceKva)} />
                   <p className="m">Changes here apply to every board {head.id} supplies.</p>
                 </>
               ) : (

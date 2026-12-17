@@ -102,6 +102,9 @@ export interface BusRiser {
   floorHeights?: 'levels' | 'one';
   elementM: number; // standard straight length (m)
   elbows: number;
+  /** True when the busway has no integral PE (its housing is not the protective conductor): its tap-off panels are then
+   * earthed through the earth riser cable and count in its size (adiabatic only). Absent = integral PE. */
+  noIntegralPe?: boolean;
   floors: RiserFloor[];
 }
 

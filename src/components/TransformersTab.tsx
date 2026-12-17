@@ -1,7 +1,8 @@
 import { useMemo, useState, type MouseEvent } from 'react';
 import type { Project } from '../types';
 import { settingsOf } from '../types';
-import { sizeTransformers } from '../calc/txGen';
+import type { TxSizeList } from '../calc/sizeLists';
+import { sizeTransformers, txGenPlanOf, txGenSizeList } from '../calc/txGen';
 import { applyTransformers, mainBoards, mainOf, moveUnder, newTxKva, planTransformers, setTransformer, txSizeOptions, txTag } from '../model/transformers';
 import { toggleIn } from '../util/sets';
 import { txUnits } from '../model/earthingPlan';
@@ -15,6 +16,9 @@ import { useMvDialogs } from './MvEditDialogs';
 
 /** MV side → Transformers: transformers from the project's size list (one MDB each) as cards with their loading and size, adding them, and
  * which panels each one feeds. */
+
+/** Short name of the project's size list for the Add transformers line. */
+const TX_LIST_NAMES: Record<TxSizeList, string> = { dewa: 'DEWA', market: 'Market standard', catalogue: 'Catalogue' };
 export default function TransformersTab({ project, onChange, onCreate, onStatus, onOpenSchedule, onShowOnSld }: {
   project: Project;
   onChange: (p: Project) => void;
@@ -84,7 +88,7 @@ export default function TransformersTab({ project, onChange, onCreate, onStatus,
     <div className="pp-cols tx-cols">
       <section className="card">
         <h4>Add transformers</h4>
-        <p className="m">DEWA 11 / 0.415 kV. Each transformer feeds its own MDB.</p>
+        <p className="m">{TX_LIST_NAMES[txGenSizeList(txGenPlanOf(project))]} sizes, 11 / 0.415 kV. Each transformer feeds its own MDB.</p>
         <div className="form-kv">
           <label>Transformers<input className="bi-num" style={{ width: 70 }} inputMode="numeric" value={kvas.length} onChange={(e) => setCount(Number(e.target.value) || 0)} /></label>
           {kvas.map((k, i) => (

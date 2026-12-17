@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react';
-import type { GridSource, MvLoop, MvLoopFeedKind, MvSource, MvSourceKind, Project, Rmu } from '../types';
+import type { GridIntakeTx, GridSource, MvLoop, MvLoopFeedKind, MvSource, MvSourceKind, Project, Rmu } from '../types';
 import { RMU_CONFIGS } from '../types';
 import { INVERTER_FAULT_MULTIPLE, MV_INVERTER_FAULT_MULTIPLE, gridFaultMva } from '../calc/electrical';
+import { INTAKE_TX_KVA, typicalImpedancePct } from '../calc/sizeLists';
 import { gridFaultKa, rmuChecks, rmuWays } from '../calc/hvSupply';
-import { mvFirmKva, mvGenerationKva, mvIslandFormed, mvIslandHolders, mvRatedKva, mvSourcesOf } from '../calc/mvSources';
+import { mvSourceChecks } from '../calc/mvChecks';
+import { mvFirmKva, mvGenerationKva, mvIslandFormed, mvIslandHolders, mvSourcesOf, newStepUp } from '../calc/mvSources';
 import { supplyNameSuggestion } from '../model/designReference';
-import { RMU_IK_DURATIONS, RMU_INSULATIONS, RMU_NORMALLY_OPEN, RMU_OWNERS, RMU_RATED_KVS, RMU_TOFFS, addGridSource, addMvSource, removeGridSource, removeMvSource, updateGridSource, updateMvSource, updateRmu } from '../model/hvSupply';
+import { RMU_IK_DURATIONS, RMU_INSULATIONS, RMU_NORMALLY_OPEN, RMU_OWNERS, RMU_RATED_KVS, RMU_TOFFS, addGridSource, newIntakeTx, addMvSource, removeGridSource, removeMvSource, updateGridSource, updateMvSource, updateRmu } from '../model/hvSupply';
 import { addMvLoop, assignRmuLoop, loopSummaries, removeMvLoop, setLoopNormallyOpen, updateMvLoop } from '../model/mvLoops';
 import { mainBoards } from '../model/transformers';
 import MvMenu, { type MvMenuItem } from './MvMenu';
@@ -35,6 +37,7 @@ export default function HvSupplyCard({ project, onChange, onStatus, part }: { pr
   // Operator suggestions: the design reference's authority, and the operators already typed on this project.
   const operators = [...new Set([supplyNameSuggestion(project), ...grids.map((x) => x.operator)].filter((o): o is string => !!o))];
   const checks = useMemo(() => rmuChecks(project), [project]);
+  const mvChecks = useMemo(() => mvSourceChecks(project), [project]);
   const g = (s: GridSource, patch: Partial<GridSource>) => onChange(updateGridSource(project, s.id, patch));
   const l = (loop: MvLoop, patch: Partial<MvLoop>) => onChange(updateMvLoop(project, loop.id, patch));
   const m = (s: MvSource, patch: Partial<MvSource>) => onChange(updateMvSource(project, s.id, patch));
@@ -51,7 +54,7 @@ export default function HvSupplyCard({ project, onChange, onStatus, part }: { pr
       if (field === 'kva' || !s.stepUp) m(s, { stepUp: undefined });
       return;
     }
-    const base = s.stepUp ?? { kva: mvRatedKva(s) || s.kva, zPct: 6, lvKv: +(project.voltageV / 1000).toFixed(3) };
+    const base = s.stepUp ?? newStepUp(s, project.voltageV);
     m(s, { stepUp: { ...base, [field]: v } });
   };
   // Typed values commit on blur, like the substation names.
@@ -107,6 +110,32 @@ export default function HvSupplyCard({ project, onChange, onStatus, part }: { pr
           ))}</tbody>
         </table>
       </div>
+      {grids.length > 0 && <div className="pp-table">
+        <table className="bi-table compact">
+          <thead><tr><th>Grid source</th><th title="A transformer between the authority's fault level and this MV bus: the fault level above is then at its HV side">Intake transformer</th><th>HV kV</th><th>kVA</th><th>uk %</th><th>Units</th><th>X/R</th></tr></thead>
+          <tbody>{grids.map((s) => {
+            const t = s.intakeTx, it = (patch: Partial<GridIntakeTx>) => t && g(s, { intakeTx: { ...t, ...patch } });
+            return (
+              <tr key={s.id}>
+                <td>{s.name}</td>
+                <td><select aria-label={`${s.name} intake transformer`} value={t?.role ?? ''} onChange={(e) => {
+                  const role = e.target.value as GridIntakeTx['role'] | '';
+                  g(s, { intakeTx: role ? (t ? { ...t, role } : newIntakeTx(project, s.id, role)) : undefined });
+                }}><option value="">None</option><option value="hv-mv">HV/MV</option><option value="mv-mv">MV/MV</option></select></td>
+                {t ? <>
+                  <td>{numIn(t.hvKv, `${s.id}-ihv`, (v) => v && it({ hvKv: v }), 50)}</td>
+                  <td><select aria-label={`${s.name} intake kVA`} value={t.kva} onChange={(e) => { const kva = Number(e.target.value); it({ kva, zPct: typicalImpedancePct(kva) }); }}>
+                    {[...new Set([...INTAKE_TX_KVA, t.kva])].sort((a, b) => a - b).map((k) => <option key={k} value={k}>{k.toLocaleString('en-US')}</option>)}
+                  </select></td>
+                  <td>{numIn(t.zPct, `${s.id}-iz`, (v) => v && it({ zPct: v }), 45)}</td>
+                  <td>{numIn(t.units, `${s.id}-iu`, (v) => it({ units: v && v > 1 ? Math.round(v) : undefined }), 40, '1')}</td>
+                  <td>{numIn(t.xr, `${s.id}-ixr`, (v) => it({ xr: v }), 45, '20')}</td>
+                </> : <td colSpan={5} className="m">Fault level entered at the MV bus</td>}
+              </tr>
+            );
+          })}</tbody>
+        </table>
+      </div>}
       <datalist id="grid-operators">{operators.map((o) => <option key={o} value={o} />)}</datalist>
       <button className="chip" onClick={() => onChange(addGridSource(project))}>Add grid source</button>
       <button className="chip" onClick={() => onChange(addMvLoop(project).project)}>Add loop</button>
@@ -222,6 +251,19 @@ export default function HvSupplyCard({ project, onChange, onStatus, part }: { pr
         {MV_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
       </select>
       <p className="m">Generation {shown(genKva)} kVA · firm (N−1) {shown(firmKva)} kVA{islandNote ? ` · ${islandNote}` : ''}</p>
+      {mvChecks.map((gc) => (
+        <div key={gc.gridId} className="pp-table">
+          <table className="bi-table compact">
+            <thead><tr><th>{gc.gridName} · {Math.round(gc.demandKva).toLocaleString('en-US')} kVA demand</th><th>Checks</th></tr></thead>
+            <tbody>{gc.checks.map((k) => (
+              <tr key={k.label}>
+                <td>{k.label}</td>
+                <td><div className={k.status === 'info' ? 'm' : k.status}>{k.text}</div></td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      ))}
       </>}
 
       {show('rmus') && checks.length > 0 && <>

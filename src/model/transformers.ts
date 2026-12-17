@@ -63,6 +63,13 @@ export function withTransformer(b: Board, kva: number | undefined, voltageV: num
 /** kVA choices for a transformer: the project's size list, with the rating it already has when that is not in the list. */
 export const txSizeOptions = (project: Project, current?: number): number[] =>
   [...new Set([...projectTxSizes(project), ...(current ? [current] : [])])].sort((a, b) => a - b);
+/** A new kVA for a transformer form: the impedance follows to the typical value for the new size, unless it was
+ * typed (it differs from the typical value of the old size). */
+export function txKvaPatch(t: { sourceKva?: number; sourceImpedancePct?: number }, kva: number | undefined): { sourceKva?: number; sourceImpedancePct?: number } {
+  const z = t.sourceImpedancePct, typical = z === undefined || (t.sourceKva !== undefined && Math.abs(z - typicalImpedancePct(t.sourceKva)) < 1e-9);
+  return { sourceKva: kva, sourceImpedancePct: kva && typical ? typicalImpedancePct(kva) : z };
+}
+
 /** The size a new transformer starts at: 1,500 kVA when the list has it, else the largest size of the list. */
 export function newTxKva(project: Project): number {
   const sizes = projectTxSizes(project);

@@ -3,6 +3,7 @@ import { reconcilePlanLoads } from '../calc/loadAssessmentLumps';
 import { areaLoad } from '../calc/spacePlan';
 import { STANDARD_BREAKER_A } from '../calc/sizing';
 import type { Board, Feeder, LoadType, Project, SpacePlan } from '../types';
+import { typicalImpedancePct } from '../calc/sizeLists';
 
 /** The SLD from a space plan: per transformer a main LV switchboard (with
  * its transformer and RMU), the planned MDBs and SMDBs below it, and each
@@ -47,7 +48,7 @@ export function planToSld(project: Project, plan: SpacePlan): PlanToSld {
     txBoard.set(t.id, id);
     boards.push({
       id, name: `${t.id} LV switchboard`, kind: 'MDB', rmu: t.rmu,
-      sourceKva: t.kva, sourceImpedancePct: t.kva >= 1500 ? 6 : 5, ratedCurrentA: lvRating(t.kva, project.voltageV)
+      sourceKva: t.kva, sourceImpedancePct: typicalImpedancePct(t.kva), ratedCurrentA: lvRating(t.kva, project.voltageV)
     });
   }
 
@@ -144,7 +145,7 @@ export function updateSupply(project: Project, plan: SpacePlan): SupplyUpdate {
   for (const t of [...plan.transformers].sort((a, b) => (a.rmu ?? '').localeCompare(b.rmu ?? '') || a.id.localeCompare(b.id))) {
     const tag = `${SP_TX}${t.id}`;
     const have = boards.find((b) => b.generated === tag) ?? boards.find((b) => b.id === t.id && !b.generated && !b.upstreamId);
-    const fields = { rmu: t.rmu, sourceKva: t.kva, sourceImpedancePct: t.kva >= 1500 ? 6 : 5, ratedCurrentA: lvRating(t.kva, project.voltageV), generated: tag };
+    const fields = { rmu: t.rmu, sourceKva: t.kva, sourceImpedancePct: typicalImpedancePct(t.kva), ratedCurrentA: lvRating(t.kva, project.voltageV), generated: tag };
     if (have) { patch(have.id, fields); txBoard.set(t.id, have.id); updated.push(have.id); }
     else { const id = unique(t.id); boards.push({ id, name: `${t.id} LV switchboard`, kind: 'MDB', ...fields }); txBoard.set(t.id, id); created.push(id); }
   }
