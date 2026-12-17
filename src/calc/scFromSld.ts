@@ -9,6 +9,7 @@ import { solveSketch, SC_MOTOR_PF, type ScBus, type ScFaultPoint, type ScResult,
 import { transformerPrimaryKv } from './transformerVoltage';
 import { supplyIncomerFeeder, type Board, type Feeder, type FaultPoint, type GridSource, type Project } from '../types';
 import type { FaultPointResult } from './faultPoints';
+import { typicalImpedancePct } from './sizeLists';
 
 // The short circuit study on the SLD with several voltage levels. A short circuit project with an in-line transformer
 // (a transformer on a feeder between two boards, `Feeder.inlineTx`; the board below it has its own `Board.voltageV`) cannot
@@ -63,7 +64,7 @@ export function setLevelVoltage(project: Project, boardId: string, voltageV: num
 export const inlineDefaultSecondaryV = (primaryV: number): number => (Math.abs(primaryV - 400) < 1 ? 415 : 400);
 
 /** A new in-line transformer's data. */
-export const newInlineTx = (): NonNullable<Feeder['inlineTx']> => ({ sourceKva: 250, sourceImpedancePct: 4 });
+export const newInlineTx = (): NonNullable<Feeder['inlineTx']> => ({ sourceKva: 250, sourceImpedancePct: typicalImpedancePct(250) });
 
 /** Puts an in-line transformer on the incoming cable of a board (its secondary becomes the board's voltage); undefined when the feeder feeds no board. */
 export function addInlineTx(project: Project, feederId: string): Project | undefined {
