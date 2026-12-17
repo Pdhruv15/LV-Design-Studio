@@ -18,9 +18,15 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.488', date: '2026-12-17',
+    version: '2.490', date: '2026-12-17',
     items: [
       { title: 'MV side has tabs and a Substations grid', text: 'MV side has tabs: Substations, Transformers, RMUs, Grid & generators. The Substations tab lists one row per transformer under merged substation, loop and RMU cells; edit names, loop, RMU configuration and kVA in place; Ctrl+Enter inserts a transformer below.' }
+    ]
+  },
+  {
+    version: '2.489', date: '2026-12-17',
+    items: [
+      { title: 'Step-up transformers sized from the source', text: 'When you first enter a step-up transformer for a generator, PV, battery or wind source on the MV side, it now starts at the next standard size at or above the source\'s rated kVA (all its sets together), with the typical impedance for that size (from your Transformers catalogue when it has one), instead of the source\'s exact kVA at 6 %. A step-up is sized from what the source puts out, not from load. Step-ups already entered stay as they are. The fault level, load flow and SLD short-circuit paths now share one check of when a step-up is complete.' }
     ]
   },
   {

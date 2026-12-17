@@ -1,5 +1,5 @@
 import { C_MV, DEFAULT_TRANSFORMER_XR, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XR, INVERTER_FAULT_MULTIPLE, MV_INVERTER_FAULT_MULTIPLE, feedsFault, inIsland, inverterContribution, inverterOnlyIsland, invertersOn, motorsRun, gridFaultMva, gridSourceOf, parallelGroup, runsOf, standbyXdPct, supplySourceLevel } from './electrical';
-import { mvRatedKva, mvSourceFormsIsland, mvSourceIsMachine, mvSourcesOf } from './mvSources';
+import { mvRatedKva, mvSourceFormsIsland, mvSourceIsMachine, mvSourcesOf, stepUpOf } from './mvSources';
 import { boardVoltageV } from './boardVoltage';
 import { DEFAULT_FAMILY, feederFamily } from './cableFamily';
 import { isMotor, runningKva, starterOf } from './motor';
@@ -140,10 +140,11 @@ function sketchOf(project: Project): Built {
     if (!busFormed(g, onB)) continue;
     const mvBus = onB ? bus(`MV:${g.id}:B`, `${g.name || g.id} (section B)`) : bus(`MV:${g.id}`, g.name || 'MV supply');
     let srcBus = mvBus, srcKv = g.kv;
-    if (s.stepUp && positive(s.stepUp.kva) && positive(s.stepUp.zPct) && positive(s.stepUp.lvKv)) {
+    const step = stepUpOf(s);
+    if (step) {
       srcBus = bus(`MVS:${s.id}`, `${s.name || s.id} LV`);
-      srcKv = s.stepUp.lvKv;
-      sketch.transformers.push({ id: `T:MVS:${s.id}`, name: `Step-up ${s.name || s.id}`, fromBusId: mvBus, toBusId: srcBus, kva: s.stepUp.kva, primaryKv: g.kv, secondaryKv: s.stepUp.lvKv, zPct: s.stepUp.zPct, xr: positive(s.stepUp.xr) ? s.stepUp.xr : DEFAULT_TRANSFORMER_XR });
+      srcKv = step.lvKv;
+      sketch.transformers.push({ id: `T:MVS:${s.id}`, name: `Step-up ${s.name || s.id}`, fromBusId: mvBus, toBusId: srcBus, kva: step.kva, primaryKv: g.kv, secondaryKv: step.lvKv, zPct: step.zPct, xr: positive(step.xr) ? step.xr : DEFAULT_TRANSFORMER_XR });
     }
     const island = !!g.off || onB;
     if (mvSourceIsMachine(s)) {
