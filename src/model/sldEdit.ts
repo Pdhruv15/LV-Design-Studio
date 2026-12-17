@@ -8,6 +8,7 @@ import { fedFromOf } from './designReference';
 import { addMvSource, updateMvSource } from './hvSupply';
 import { addFaultPoint, faultPointResult } from '../calc/faultPoints';
 import { addInlineTx } from '../calc/scFromSld';
+import { typicalImpedancePct } from '../calc/sizeLists';
 
 /** Building the SLD by drag and drop: what each library item does when it
  * is dropped on a busbar, on a feeder, or on the empty canvas. Every drop
@@ -375,12 +376,12 @@ export function applyDrop(project: Project, item: PaletteItem, target: DropTarge
       const b = project.boards.find((x) => x.id === target.boardId)!;
       if (b.sourceKva) return { project, select: { type: 'board', id: b.id }, message: `${b.id} already has a ${b.sourceKva} kVA transformer — edit it in the properties panel` };
       return {
-        project: { ...project, boards: project.boards.map((x) => (x.id === b.id ? { ...x, sourceKva: 1000, sourceImpedancePct: 6 } : x)) },
+        project: { ...project, boards: project.boards.map((x) => (x.id === b.id ? { ...x, sourceKva: 1000, sourceImpedancePct: typicalImpedancePct(1000) } : x)) },
         select: { type: 'board', id: b.id },
         message: `Added a 1000 kVA transformer to ${b.id} — set kVA and impedance in the properties panel`
       };
     }
-    const board = { ...newBoard(project, 'MDB'), sourceKva: 1000, sourceImpedancePct: 6 };
+    const board = { ...newBoard(project, 'MDB'), sourceKva: 1000, sourceImpedancePct: typicalImpedancePct(1000) };
     return { project: { ...project, boards: [...project.boards, board] }, select: { type: 'board', id: board.id }, message: `Added a 1000 kVA transformer with ${board.id}` };
   }
 

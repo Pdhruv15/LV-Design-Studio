@@ -35,6 +35,9 @@ export const transformerSizes = (): number[] => txSizeList('catalogue');
  * (the method of IEC 60076-5): 4 up to 630 kVA, 5 up to 1,250, 6 up to 2,500, 7 up to 6,300, then 8. */
 export const minImpedancePct = (kva: number): number => (kva <= 630 ? 4 : kva <= 1250 ? 5 : kva <= 2500 ? 6 : kva <= 6300 ? 7 : 8);
 
+/** Typical impedance of a new transformer: the catalogue's value, else minImpedancePct. Every place that adds a transformer uses it. */
+export const typicalImpedancePct = (kva: number): number => catalog().transformers.find((t) => t.kva === kva)?.zPct ?? minImpedancePct(kva);
+
 /** The lists to offer: the catalogue only when it has sizes, or when it is the one in use. */
 export const txSizeChoices = (inUse?: TxSizeList) => TX_SIZE_LISTS.filter((l) => l.value !== 'catalogue' || inUse === 'catalogue' || catalogueTxKva().length > 0);
 
