@@ -58,3 +58,18 @@ Scope trim first: the app creates levels B1-B3, LG, GF, M, RF, URF and 1F-nF onl
 | fresh3 (225) | 196 (older build 93.3% by report) | 212 (94%) |
 
 Still open on fresh4, all in the rules reader (`reader.ts`, the rules answer skips `checks.py`): go-to answers keep filler as words when a panel is given (11 sentences). Model weaknesses left: plain go-to sentences refused as "not supported" (3), boards counts and nesting.
+
+## Update 2: rules reader fixed (PR 1049, app code)
+
+Go-to filler words ("pull up", "switch", "pls", "can u", "layout", "panel") are now stop words in `terms.ts`. Round 4 system with the fix (`sys-r4-fresh4.md`):
+
+| Group | Start | After checks fix | After reader fix |
+|---|---|---|---|
+| Buildings | 62% | 87-97% | 30 / 31 (97%) |
+| Boards | 64% | 69% | 27 / 39 (69%) |
+| Go to | 38% | 60% | 33 / 40 (82%) |
+| All | 55% (of 119) | 74% | 90 / 110 (82%) |
+
+Older sets: main 924 / 950, fresh 220 / 225, fresh2 212 / 225, fresh3 212 / 225; none worse.
+
+Left on fresh4: boards (12 misses: counts, nesting, model refusals of plain sentences), and 7 go-to (typos in view words, plain go-to refused by the model). These are model weaknesses; more code checks help only partly, so training data would be the next lever if wanted.
