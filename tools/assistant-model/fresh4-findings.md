@@ -13,7 +13,24 @@
 
 Comparison: fresh3 gave boards 80%, buildings and go to 100% on the same system. These sentences were written to be harder (typos, filler, odd wording), so lower is expected, but the failures are consistent, not random.
 
-## What to fix first (no training needed for 1-3)
+## Correction: model alone, no rules, no checks (`sys-r4-fresh4-model-only.md`)
+
+| Group | Model alone | Rules + checks + model |
+|---|---|---|
+| Buildings | 33 / 40 (82%) | 25 / 40 (62%) |
+| Boards | 23 / 39 (59%) | 25 / 39 (64%) |
+| Go to | 19 / 40 (48%) | 15 / 40 (38%) |
+| All | 75 / 119 (63%) | 65 / 119 (55%) |
+
+The model alone beats the rules-first system on this set. The first reading below (that the model is at fault for filler words, building names and dropped B4) was wrong. On those sentences the model was right and the surrounding code spoiled its answer:
+- **Rules reader (go to):** keeps filler words as place words; 10 sentences the model alone gets right.
+- **`checks.py` on buildings:** 9 sentences the model alone gets right come out wrong: the name keeps filler ("set up", "runs", "spanning", "- it") and B4 is cut to B3.
+- **`checks.py` on go to:** 3 more sentences where the model's empty `words` is replaced by filler words.
+- The system still wins on 12 sentences (9 go to, 2 boards, 1 building), so the fix is to repair those code paths, not to remove them.
+
+Fix order, corrected: (1) rules reader filler words, (2) `checks.py` building name and level range, (3) `checks.py` go-to words. The checks were tuned on the older sets, which have no such wording. The model's own real misses are boards parent/total, podium levels and go-to refusals (see below).
+
+## What to fix first (first reading, see the correction above) (no training needed for 1-3)
 
 1. **Go to: filler words kept as place words (about 22 of 25 misses).** "pull up", "switch", "bring up", "let's", "pls", "can u" and "layout" end up in `words`. When a panel is also given, the app needs every word in the item label, so these can stop the match. The rules reader does it on 12 sentences, the model on about 10. Fix: a filler-word list in the rules reader (`reader.ts`) and in `checks.py`; drop all words when a panel is given. If the app ignored words next to a panel, the go-to score would be 30 / 40 (75%); I did not run the app flow to confirm which holds.
 2. **Buildings: name picks up filler (8 of 15 misses).** "Tower Pelican set up", "Wing Sorrel runs", "Block Ochre spanning", "building called Sunburst Atrium", "Villa Thyme - it". Fix in `checks.py`: cut the name at the first verb or filler word after the prefix word and the name words. Code only.
