@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.494', date: '2026-12-17',
+    items: [
+      { title: 'Transformer size list in Project settings', text: 'Project settings, Sizing targets: pick the project\'s transformer size list (DEWA, Market standard or My catalogue). It is the same list as Tx & Gen sizing, so both stay in step, and the MV side Transformers tab offers its sizes and names it. Existing projects keep the list they had.' }
+    ]
+  },
+  {
     version: '2.493', date: '2026-12-17',
     items: [
       { title: 'Transformer kVA picked from the size list', text: 'The transformer rating in the board form (Supply) and in the in-line transformer fields is now a dropdown of the project\'s size list, with Other… to type any rating. A new size moves the impedance to the typical value for that size, unless you typed your own impedance.' }
