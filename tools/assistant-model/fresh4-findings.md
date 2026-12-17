@@ -42,3 +42,19 @@ Fix order, corrected: (1) rules reader filler words, (2) `checks.py` building na
 - Labels are one model's reading of each sentence. A few are debatable (for example "1st to 9th floor above ground" adds GF; the podium codes). Check those before using the set as a target.
 - Only 119 sentences: a group score moves by 2.5 points per sentence.
 - Next step if wanted: fixes 1-3 as code, re-score fresh4 and fresh3 together. No training run.
+
+## Update: code checks fixed (checks.py only, round 4 model unchanged)
+
+Scope trim first: the app creates levels B1-B3, LG, GF, M, RF, URF and 1F-nF only (`setup.ts`). Nine fresh4 sentences asked for B4 or podium levels (P, P1, P2); the app cannot make those, so they were removed. fresh4 is now 110 sentences. Podium or a fourth basement would be a feature decision, not a reader fix.
+
+`checks.py` changes: building name cut at filler verbs and dashes ("set up", "runs", "spanning", "called", "- it"); "a building called X" drops the keyword; boards basis `parent` or `total` set from "each" / "under each" / "under <tag>" wording; basis aliases (`storey`, `level`) mapped to `floor`; go-to filler words and more view spellings; split place names.
+
+| Set | Before | After |
+|---|---|---|
+| fresh4 (110) | 55% (system, on 119) | 74% (81 / 110); model alone 65% |
+| main test (950) | 922 | 924 |
+| fresh (225) | 220 | 220 |
+| fresh2 (225) | 211 | 211 |
+| fresh3 (225) | 196 (older build 93.3% by report) | 212 (94%) |
+
+Still open on fresh4, all in the rules reader (`reader.ts`, the rules answer skips `checks.py`): go-to answers keep filler as words when a panel is given (11 sentences). Model weaknesses left: plain go-to sentences refused as "not supported" (3), boards counts and nesting.

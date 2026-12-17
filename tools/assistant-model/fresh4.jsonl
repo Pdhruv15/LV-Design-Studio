@@ -1,119 +1,110 @@
-{"text":"Set up 1 MDB feeding 3 SMDBs, each feeding 4 DBs","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"MDB","count":1,"basis":"total"},{"type":"SMDB","count":3,"basis":"total","under":"MDB"},{"type":"DB","count":4,"basis":"parent","under":"SMDB"}]}}}
-{"text":"1 EMDB feeding 3 ESMDBs each feeding 3 EDBs","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EMDB","count":1,"basis":"total"},{"type":"ESMDB","count":3,"basis":"total","under":"EMDB"},{"type":"EDB","count":3,"basis":"parent","under":"ESMDB"}]}}}
-{"text":"Create 2 MDBs each feeding 3 SMDBs and each SMDB feeding 2 DBs","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"MDB","count":2,"basis":"total"},{"type":"SMDB","count":3,"basis":"parent","under":"MDB"},{"type":"DB","count":2,"basis":"parent","under":"SMDB"}]}}}
-{"text":"please add one EMDB supplying two ESMDBs with four EDBs under each ESMDB","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EMDB","count":1,"basis":"total"},{"type":"ESMDB","count":2,"basis":"total","under":"EMDB"},{"type":"EDB","count":4,"basis":"parent","under":"ESMDB"}]}}}
-{"text":"Add 1 MDB feeding 2 SMDBs, and 2 MCCs under MDB","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"MDB","count":1,"basis":"total"},{"type":"SMDB","count":2,"basis":"total","under":"MDB"},{"type":"MCC","count":2,"basis":"total","under":"MDB"}]}}}
-{"text":"1 emdb feading 2 esmdbs each feading 3 edbs","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EMDB","count":1,"basis":"total"},{"type":"ESMDB","count":2,"basis":"total","under":"EMDB"},{"type":"EDB","count":3,"basis":"parent","under":"ESMDB"}]}}}
-{"text":"Could you set up 1 MDB feeding 5 SMDBs each with 2 final distribution boards?","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"MDB","count":1,"basis":"total"},{"type":"SMDB","count":5,"basis":"total","under":"MDB"},{"type":"DB","count":2,"basis":"parent","under":"SMDB"}]}}}
-{"text":"Add 3 DBs per floor from 1F to 8F","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":3,"basis":"floor","floors":{"from":"1F","to":"8F"}}]}}}
-{"text":"2 EDBs per floor from B2 to 4F","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EDB","count":2,"basis":"floor","floors":{"from":"B2","to":"4F"}}]}}}
-{"text":"Put 2 SMDBs on every floor from 2F to 6F","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"SMDB","count":2,"basis":"floor","floors":{"from":"2F","to":"6F"}}]}}}
-{"text":"please add 1 DB per floor across the building","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":1,"basis":"floor"}]}}}
-{"text":"pls add 2 edbs/flr 1f-9f","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EDB","count":2,"basis":"floor","floors":{"from":"1F","to":"9F"}}]}}}
-{"text":"Three distribution boards per storey from 3F to 7F","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":3,"basis":"floor","floors":{"from":"3F","to":"7F"}}]}}}
-{"text":"ad 2 dbs per flor from GF to 5F","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":2,"basis":"floor","floors":{"from":"GF","to":"5F"}}]}}}
-{"text":"Create 1 EMDB, 3 ESMDBs under EMDB, and 2 EMCCs under EMDB","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EMDB","count":1,"basis":"total"},{"type":"ESMDB","count":3,"basis":"total","under":"EMDB"},{"type":"EMCC","count":2,"basis":"total","under":"EMDB"}]}}}
-{"text":"Add two emergency motor control centres under EMDB-02","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EMCC","count":2,"basis":"total","under":"EMDB-02"}]}}}
-{"text":"Set up 4 EDBs under ESMDB-04","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EDB","count":4,"basis":"total","under":"ESMDB-04"}]}}}
-{"text":"Add 3 emergency sub-main distribution boards and 1 emergency main distribution board","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"ESMDB","count":3,"basis":"total"},{"type":"EMDB","count":1,"basis":"total"}]}}}
-{"text":"mk 2 emccs + 3 esmdbs pls","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EMCC","count":2,"basis":"total"},{"type":"ESMDB","count":3,"basis":"total"}]}}}
-{"text":"Add 5 DBs under SMDB-03","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":5,"basis":"total","under":"SMDB-03"}]}}}
-{"text":"Please create 3 MCCs under MDB-02","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"MCC","count":3,"basis":"total","under":"MDB-02"}]}}}
-{"text":"Put six DBs under SMDB-11","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":6,"basis":"total","under":"SMDB-11"}]}}}
-{"text":"ad 4 smdbs undr mdb-07","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"SMDB","count":4,"basis":"total","under":"MDB-07"}]}}}
-{"text":"add 3 edbs uder esmdb-02","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EDB","count":3,"basis":"total","under":"ESMDB-02"}]}}}
-{"text":"Add six SMDBs in total","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"SMDB","count":6,"basis":"total"}]}}}
-{"text":"Create twelve DBs and three MCCs","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":12,"basis":"total"},{"type":"MCC","count":3,"basis":"total"}]}}}
-{"text":"I need two MDBs and eight SMDBs please","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"MDB","count":2,"basis":"total"},{"type":"SMDB","count":8,"basis":"total"}]}}}
-{"text":"Add 9 final distribtion boards","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":9,"basis":"total"}]}}}
-{"text":"cretae four motor control centres","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"MCC","count":4,"basis":"total"}]}}}
-{"text":"Add 2 DBs per floor on GF, M and RF","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":2,"basis":"floor","floors":{"list":["GF","M","RF"]}}]}}}
-{"text":"1 MCC per floor on B2, B1 and RF","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"MCC","count":1,"basis":"floor","floors":{"list":["B2","B1","RF"]}}]}}}
-{"text":"3 EDBs per ESMDB on B1, GF and 3F","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EDB","count":3,"basis":"parent","under":"ESMDB","floors":{"list":["B1","GF","3F"]}}]}}}
-{"text":"put 2 smdbs per flr on LG, 2F, 5F","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"SMDB","count":2,"basis":"floor","floors":{"list":["LG","2F","5F"]}}]}}}
-{"text":"Have SMDB-09 supply seven final boards","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":7,"basis":"total","under":"SMDB-09"}]}}}
-{"text":"We need a pair of EMDBs, with three ESMDBs hanging off each one","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EMDB","count":2,"basis":"total"},{"type":"ESMDB","count":3,"basis":"parent","under":"EMDB"}]}}}
-{"text":"From 4F through 9F drop two DBs onto every level","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":2,"basis":"floor","floors":{"from":"4F","to":"9F"}}]}}}
-{"text":"Give every SMDB three distribution boards, restricted to B1, GF and 1F","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":3,"basis":"parent","under":"SMDB","floors":{"list":["B1","GF","1F"]}}]}}}
-{"text":"Can we hang four motor control centers off MDB-06, plus two emergency MCCs off EMDB-03","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"MCC","count":4,"basis":"total","under":"MDB-06"},{"type":"EMCC","count":2,"basis":"total","under":"EMDB-03"}]}}}
-{"text":"Install one EMCC per level across B3, LG and URF, and put five EDBs under ESMDB-05","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EMCC","count":1,"basis":"floor","floors":{"list":["B3","LG","URF"]}},{"type":"EDB","count":5,"basis":"total","under":"ESMDB-05"}]}}}
-{"text":"Open DB-14 load schedule","expected":{"v":1,"type":"goto","words":[],"panel":"DB-14","view":"schedule"}}
-{"text":"please take me to the load schedule of SMDB-04","expected":{"v":1,"type":"goto","words":[],"panel":"SMDB-04","view":"schedule"}}
-{"text":"Pull up EDB-09 schedule","expected":{"v":1,"type":"goto","words":[],"panel":"EDB-09","view":"schedule"}}
-{"text":"Switch to MCC-03 load schedule please","expected":{"v":1,"type":"goto","words":[],"panel":"MCC-03","view":"schedule"}}
-{"text":"shw mdb-02 sched","expected":{"v":1,"type":"goto","words":[],"panel":"MDB-02","view":"schedule"}}
-{"text":"open esmdb-05 load scheudle","expected":{"v":1,"type":"goto","words":[],"panel":"ESMDB-05","view":"schedule"}}
-{"text":"Show me the panel schedule for EMDB-02","expected":{"v":1,"type":"goto","words":[],"panel":"EMDB-02","view":"schedule"}}
-{"text":"can u pull up DB-33's schedule","expected":{"v":1,"type":"goto","words":[],"panel":"DB-33","view":"schedule"}}
-{"text":"Go to MDB-03 single line diagram","expected":{"v":1,"type":"goto","words":[],"panel":"MDB-03","view":"sld"}}
-{"text":"Show me the SLD for SMDB-11","expected":{"v":1,"type":"goto","words":[],"panel":"SMDB-11","view":"sld"}}
-{"text":"Switch to EMCC-02 single-line diagram","expected":{"v":1,"type":"goto","words":[],"panel":"EMCC-02","view":"sld"}}
-{"text":"pls take me to DB-19 sld","expected":{"v":1,"type":"goto","words":[],"panel":"DB-19","view":"sld"}}
-{"text":"opn emdb-01 sngl line diag","expected":{"v":1,"type":"goto","words":[],"panel":"EMDB-01","view":"sld"}}
-{"text":"pull up the singel line diagram of MCC-05","expected":{"v":1,"type":"goto","words":[],"panel":"MCC-05","view":"sld"}}
-{"text":"I'd like to inspect the one-line schematic for ESMDB-04","expected":{"v":1,"type":"goto","words":[],"panel":"ESMDB-04","view":"sld"}}
-{"text":"Open the floor plan for DB-22","expected":{"v":1,"type":"goto","words":[],"panel":"DB-22","view":"cad"}}
-{"text":"Show me SMDB-06 on the CAD layout","expected":{"v":1,"type":"goto","words":[],"panel":"SMDB-06","view":"cad"}}
-{"text":"Pull up EDB-07 floor plan please","expected":{"v":1,"type":"goto","words":[],"panel":"EDB-07","view":"cad"}}
-{"text":"swich to cad plan for MDB-04","expected":{"v":1,"type":"goto","words":[],"panel":"MDB-04","view":"cad"}}
-{"text":"Take me to the drawing showing MCC-02","expected":{"v":1,"type":"goto","words":[],"panel":"MCC-02","view":"cad"}}
-{"text":"Please take me to the floor plan for Tower Kestrel","expected":{"v":1,"type":"goto","words":["tower","kestrel"],"view":"cad"}}
-{"text":"Show me the single line diagram for Block Quartz","expected":{"v":1,"type":"goto","words":["block","quartz"],"view":"sld"}}
-{"text":"Switch to Wing Falcon load schedule","expected":{"v":1,"type":"goto","words":["wing","falcon"],"view":"schedule"}}
-{"text":"Pull up the CAD plan of Villa Saffron","expected":{"v":1,"type":"goto","words":["villa","saffron"],"view":"cad"}}
-{"text":"Open Podium Driftwood SLD","expected":{"v":1,"type":"goto","words":["podium","driftwood"],"view":"sld"}}
-{"text":"Jump to Northgate Pavilion floor plan","expected":{"v":1,"type":"goto","words":["northgate","pavilion"],"view":"cad"}}
-{"text":"opn sched for Saltmarsh Hall pls","expected":{"v":1,"type":"goto","words":["saltmarsh","hall"],"view":"schedule"}}
-{"text":"shw flor plan for Briarwood Concourse","expected":{"v":1,"type":"goto","words":["briarwood","concourse"],"view":"cad"}}
-{"text":"Can you bring up the single-line diagram of Sunburst Atrium?","expected":{"v":1,"type":"goto","words":["sunburst","atrium"],"view":"sld"}}
-{"text":"take me over to the load schdule for Copperleaf Depot","expected":{"v":1,"type":"goto","words":["copperleaf","depot"],"view":"schedule"}}
-{"text":"I want to see the layout drawing of Windmill Annex","expected":{"v":1,"type":"goto","words":["windmill","annex"],"view":"cad"}}
-{"text":"Let's jump straight into Millrace Plantroom's single line diagram","expected":{"v":1,"type":"goto","words":["millrace","plantroom"],"view":"sld"}}
-{"text":"Pull up the floor plan for Tower DB Annex","expected":{"v":1,"type":"goto","words":["tower","db","annex"],"view":"cad"}}
-{"text":"Please take me to Block SMDB West single line diagram","expected":{"v":1,"type":"goto","words":["block","smdb","west"],"view":"sld"}}
-{"text":"Show me the load schedule for Wing MCC North","expected":{"v":1,"type":"goto","words":["wing","mcc","north"],"view":"schedule"}}
-{"text":"Switch to the CAD layout of Podium MDB Arcade","expected":{"v":1,"type":"goto","words":["podium","mdb","arcade"],"view":"cad"}}
-{"text":"Open Villa EDB Ridge single-line diagram please","expected":{"v":1,"type":"goto","words":["villa","edb","ridge"],"view":"sld"}}
-{"text":"Can you pull up the floor plan for EMDB Courtyard?","expected":{"v":1,"type":"goto","words":["emdb","courtyard"],"view":"cad"}}
-{"text":"shw me the sched for Block ESMDB Terrace","expected":{"v":1,"type":"goto","words":["block","esmdb","terrace"],"view":"schedule"}}
-{"text":"take me to the sngle line diagrame of Tower EMCC Loft","expected":{"v":1,"type":"goto","words":["tower","emcc","loft"],"view":"sld"}}
-{"text":"Add Tower Kestrel with B3, B2, B1, ground, 1st to 9th floor and roof","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Tower Kestrel","levels":["B3","B2","B1","GF","1F","2F","3F","4F","5F","6F","7F","8F","9F","RF"]}}}
-{"text":"Please create Block Quartz with B2, B1, lower ground, ground floor, mezzanine, 1F to 5F and upper roof","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Block Quartz","levels":["B2","B1","LG","GF","M","1F","2F","3F","4F","5F","URF"]}}}
-{"text":"Can you add Villa Saffron having B1, GF, 1F, 2F and roof?","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Villa Saffron","levels":["B1","GF","1F","2F","RF"]}}}
-{"text":"I need Wing Falcon with lower ground, ground, mezzanine, 1F to 4F, roof and upper roof","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Wing Falcon","levels":["LG","GF","M","1F","2F","3F","4F","RF","URF"]}}}
-{"text":"New Podium Driftwood: B4, B3, B2, B1, GF, 1F, 2F, 3F and RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Podium Driftwood","levels":["B4","B3","B2","B1","GF","1F","2F","3F","RF"]}}}
-{"text":"Add Saltmarsh Hall with ground, mezzanine, 1st to 3rd floor and roof","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Saltmarsh Hall","levels":["GF","M","1F","2F","3F","RF"]}}}
-{"text":"Create Tower Garnet: B2 to B1, GF, P1, P2, 1F to 6F and RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Tower Garnet","levels":["B2","B1","GF","P1","P2","1F","2F","3F","4F","5F","6F","RF"]}}}
-{"text":"Set up Block Basalt levels: LG, GF, M, podium, 1F to 4F, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Block Basalt","levels":["LG","GF","M","P","1F","2F","3F","4F","RF"]}}}
-{"text":"Villa Alder has ground floor, 1F, 2F and upper roof","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Villa Alder","levels":["GF","1F","2F","URF"]}}}
-{"text":"Northgate Pavilion levels: B1, LG, GF, 1F-5F, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Northgate Pavilion","levels":["B1","LG","GF","1F","2F","3F","4F","5F","RF"]}}}
-{"text":"please set up Wing Juniper with B3, B2, B1, GF, M, 1F, 2F, 3F and roof","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Wing Juniper","levels":["B3","B2","B1","GF","M","1F","2F","3F","RF"]}}}
-{"text":"Can you create Podium Lantern with lower ground, ground, 1st to 4th floor, roof and upper roof","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Podium Lantern","levels":["LG","GF","1F","2F","3F","4F","RF","URF"]}}}
-{"text":"I need Tower Pelican set up with B4 to B1, ground, mezzanine, 1F to 8F and URF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Tower Pelican","levels":["B4","B3","B2","B1","GF","M","1F","2F","3F","4F","5F","6F","7F","8F","URF"]}}}
-{"text":"ad Block Cedar w/ b2 b1 gf 1f-5f rf","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Block Cedar","levels":["B2","B1","GF","1F","2F","3F","4F","5F","RF"]}}}
-{"text":"mk Wing Flint lvls lg gf m 1f 2f 3f urf","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Wing Flint","levels":["LG","GF","M","1F","2F","3F","URF"]}}}
-{"text":"setup Cinderblock Court: b1, gnd, 1f to 4f + rf","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Cinderblock Court","levels":["B1","GF","1F","2F","3F","4F","RF"]}}}
-{"text":"add Tower Caldera w/ basemnt 2, basemnt 1, gf, 1f to 7f, rf","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Tower Caldera","levels":["B2","B1","GF","1F","2F","3F","4F","5F","6F","7F","RF"]}}}
-{"text":"pls create Villa Heron with lower groud, ground, 1F, 2F and roof","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Villa Heron","levels":["LG","GF","1F","2F","RF"]}}}
-{"text":"Podium Bramble flors: B1, GF, mezanine, 1F, 2F, 3F, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Podium Bramble","levels":["B1","GF","M","1F","2F","3F","RF"]}}}
-{"text":"Add Redstone Gallery with B2, B1, GF, 1F to 6F and uper roof","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Redstone Gallery","levels":["B2","B1","GF","1F","2F","3F","4F","5F","6F","URF"]}}}
-{"text":"can u ad Block Verbena lvls gf m 1f-3f rf pls","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Block Verbena","levels":["GF","M","1F","2F","3F","RF"]}}}
-{"text":"Tidepool Conservatory: B3, B2, B1, LG, GF, 1F, 2F, RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Tidepool Conservatory","levels":["B3","B2","B1","LG","GF","1F","2F","RF"]}}}
-{"text":"Add Wing Silt with ground, 1st to 7th floor and roof","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Wing Silt","levels":["GF","1F","2F","3F","4F","5F","6F","7F","RF"]}}}
-{"text":"I need a building called Sunburst Atrium with B1, GF, podium, 1F to 5F and roof","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Sunburst Atrium","levels":["B1","GF","P","1F","2F","3F","4F","5F","RF"]}}}
-{"text":"For Tower Solstice, give it roof, 1F to 6F, mezzanine, ground and two basements B1 and B2","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Tower Solstice","levels":["B2","B1","GF","M","1F","2F","3F","4F","5F","6F","RF"]}}}
-{"text":"Please register Block Ochre spanning floors 5 down to 1, plus ground, lower ground and B1","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Block Ochre","levels":["B1","LG","GF","1F","2F","3F","4F","5F"]}}}
-{"text":"Could you define Windmill Annex with four basements B4 to B1, ground level, and upper roof","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Windmill Annex","levels":["B4","B3","B2","B1","GF","URF"]}}}
-{"text":"Briarwood Concourse needs L0, mezz, L1 through L4, and a roof level please","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Briarwood Concourse","levels":["GF","M","1F","2F","3F","4F","RF"]}}}
-{"text":"Can you put in Tower Cobalt from B3 up to B1, then GF, P1, 1F to 9F, RF and URF?","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Tower Cobalt","levels":["B3","B2","B1","GF","P1","1F","2F","3F","4F","5F","6F","7F","8F","9F","RF","URF"]}}}
-{"text":"I need Millrace Plantroom created with just basement 2, basement 1, lower ground and ground","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Millrace Plantroom","levels":["B2","B1","LG","GF"]}}}
-{"text":"Set up Villa Thyme — it has a ground floor, first floor, second floor, third floor and roof","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Villa Thyme","levels":["GF","1F","2F","3F","RF"]}}}
-{"text":"add Podium Quay with B2, B1, G, M, F1 to F5, and both roof and upper roof","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Podium Quay","levels":["B2","B1","GF","M","1F","2F","3F","4F","5F","RF","URF"]}}}
-{"text":"Wing Sorrel runs from 1st to 9th floor above ground and a single basement B1, capped by RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Wing Sorrel","levels":["B1","GF","1F","2F","3F","4F","5F","6F","7F","8F","9F","RF"]}}}
-{"text":"pls add Block Larch, it's got urf, rf, 4f, 3f, 2f, 1f, gf and lg","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Block Larch","levels":["LG","GF","1F","2F","3F","4F","RF","URF"]}}}
-{"text":"We're adding Tower Meridian: levels are B4, B3, B2, B1, LG, GF, M, 1F to 6F and RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Tower Meridian","levels":["B4","B3","B2","B1","LG","GF","M","1F","2F","3F","4F","5F","6F","RF"]}}}
-{"text":"Can you set up Copperleaf Depot having ground, mezz, 2nd to 5th floor and roof?","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Copperleaf Depot","levels":["GF","M","2F","3F","4F","5F","RF"]}}}
-{"text":"cretae Wing Indigo with b1, gf, 1f, 2f, 3f and roof","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Wing Indigo","levels":["B1","GF","1F","2F","3F","RF"]}}}
-{"text":"I need Tower Osprey with B2, B1, lower ground, ground, podium 1, podium 2, 1F to 4F and RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Tower Osprey","levels":["B2","B1","LG","GF","P1","P2","1F","2F","3F","4F","RF"]}}}
-{"text":"ad Villa Pebble w/ gound, 1st to 3rd floor and rf pls","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Villa Pebble","levels":["GF","1F","2F","3F","RF"]}}}
-{"text":"Please add Block Amber — levels include B1, GF, M, 1st to 8th floor, roof and uper roof","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Block Amber","levels":["B1","GF","M","1F","2F","3F","4F","5F","6F","7F","8F","RF","URF"]}}}
+{"text": "Set up 1 MDB feeding 3 SMDBs, each feeding 4 DBs", "expected": {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "MDB", "count": 1, "basis": "total"}, {"type": "SMDB", "count": 3, "basis": "total", "under": "MDB"}, {"type": "DB", "count": 4, "basis": "parent", "under": "SMDB"}]}}}
+{"text": "1 EMDB feeding 3 ESMDBs each feeding 3 EDBs", "expected": {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "EMDB", "count": 1, "basis": "total"}, {"type": "ESMDB", "count": 3, "basis": "total", "under": "EMDB"}, {"type": "EDB", "count": 3, "basis": "parent", "under": "ESMDB"}]}}}
+{"text": "Create 2 MDBs each feeding 3 SMDBs and each SMDB feeding 2 DBs", "expected": {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "MDB", "count": 2, "basis": "total"}, {"type": "SMDB", "count": 3, "basis": "parent", "under": "MDB"}, {"type": "DB", "count": 2, "basis": "parent", "under": "SMDB"}]}}}
+{"text": "please add one EMDB supplying two ESMDBs with four EDBs under each ESMDB", "expected": {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "EMDB", "count": 1, "basis": "total"}, {"type": "ESMDB", "count": 2, "basis": "total", "under": "EMDB"}, {"type": "EDB", "count": 4, "basis": "parent", "under": "ESMDB"}]}}}
+{"text": "Add 1 MDB feeding 2 SMDBs, and 2 MCCs under MDB", "expected": {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "MDB", "count": 1, "basis": "total"}, {"type": "SMDB", "count": 2, "basis": "total", "under": "MDB"}, {"type": "MCC", "count": 2, "basis": "total", "under": "MDB"}]}}}
+{"text": "1 emdb feading 2 esmdbs each feading 3 edbs", "expected": {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "EMDB", "count": 1, "basis": "total"}, {"type": "ESMDB", "count": 2, "basis": "total", "under": "EMDB"}, {"type": "EDB", "count": 3, "basis": "parent", "under": "ESMDB"}]}}}
+{"text": "Could you set up 1 MDB feeding 5 SMDBs each with 2 final distribution boards?", "expected": {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "MDB", "count": 1, "basis": "total"}, {"type": "SMDB", "count": 5, "basis": "total", "under": "MDB"}, {"type": "DB", "count": 2, "basis": "parent", "under": "SMDB"}]}}}
+{"text": "Add 3 DBs per floor from 1F to 8F", "expected": {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "DB", "count": 3, "basis": "floor", "floors": {"from": "1F", "to": "8F"}}]}}}
+{"text": "2 EDBs per floor from B2 to 4F", "expected": {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "EDB", "count": 2, "basis": "floor", "floors": {"from": "B2", "to": "4F"}}]}}}
+{"text": "Put 2 SMDBs on every floor from 2F to 6F", "expected": {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "SMDB", "count": 2, "basis": "floor", "floors": {"from": "2F", "to": "6F"}}]}}}
+{"text": "please add 1 DB per floor across the building", "expected": {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "DB", "count": 1, "basis": "floor"}]}}}
+{"text": "pls add 2 edbs/flr 1f-9f", "expected": {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "EDB", "count": 2, "basis": "floor", "floors": {"from": "1F", "to": "9F"}}]}}}
+{"text": "Three distribution boards per storey from 3F to 7F", "expected": {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "DB", "count": 3, "basis": "floor", "floors": {"from": "3F", "to": "7F"}}]}}}
+{"text": "ad 2 dbs per flor from GF to 5F", "expected": {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "DB", "count": 2, "basis": "floor", "floors": {"from": "GF", "to": "5F"}}]}}}
+{"text": "Create 1 EMDB, 3 ESMDBs under EMDB, and 2 EMCCs under EMDB", "expected": {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "EMDB", "count": 1, "basis": "total"}, {"type": "ESMDB", "count": 3, "basis": "total", "under": "EMDB"}, {"type": "EMCC", "count": 2, "basis": "total", "under": "EMDB"}]}}}
+{"text": "Add two emergency motor control centres under EMDB-02", "expected": {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "EMCC", "count": 2, "basis": "total", "under": "EMDB-02"}]}}}
+{"text": "Set up 4 EDBs under ESMDB-04", "expected": {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "EDB", "count": 4, "basis": "total", "under": "ESMDB-04"}]}}}
+{"text": "Add 3 emergency sub-main distribution boards and 1 emergency main distribution board", "expected": {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "ESMDB", "count": 3, "basis": "total"}, {"type": "EMDB", "count": 1, "basis": "total"}]}}}
+{"text": "mk 2 emccs + 3 esmdbs pls", "expected": {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "EMCC", "count": 2, "basis": "total"}, {"type": "ESMDB", "count": 3, "basis": "total"}]}}}
+{"text": "Add 5 DBs under SMDB-03", "expected": {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "DB", "count": 5, "basis": "total", "under": "SMDB-03"}]}}}
+{"text": "Please create 3 MCCs under MDB-02", "expected": {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "MCC", "count": 3, "basis": "total", "under": "MDB-02"}]}}}
+{"text": "Put six DBs under SMDB-11", "expected": {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "DB", "count": 6, "basis": "total", "under": "SMDB-11"}]}}}
+{"text": "ad 4 smdbs undr mdb-07", "expected": {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "SMDB", "count": 4, "basis": "total", "under": "MDB-07"}]}}}
+{"text": "add 3 edbs uder esmdb-02", "expected": {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "EDB", "count": 3, "basis": "total", "under": "ESMDB-02"}]}}}
+{"text": "Add six SMDBs in total", "expected": {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "SMDB", "count": 6, "basis": "total"}]}}}
+{"text": "Create twelve DBs and three MCCs", "expected": {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "DB", "count": 12, "basis": "total"}, {"type": "MCC", "count": 3, "basis": "total"}]}}}
+{"text": "I need two MDBs and eight SMDBs please", "expected": {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "MDB", "count": 2, "basis": "total"}, {"type": "SMDB", "count": 8, "basis": "total"}]}}}
+{"text": "Add 9 final distribtion boards", "expected": {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "DB", "count": 9, "basis": "total"}]}}}
+{"text": "cretae four motor control centres", "expected": {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "MCC", "count": 4, "basis": "total"}]}}}
+{"text": "Add 2 DBs per floor on GF, M and RF", "expected": {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "DB", "count": 2, "basis": "floor", "floors": {"list": ["GF", "M", "RF"]}}]}}}
+{"text": "1 MCC per floor on B2, B1 and RF", "expected": {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "MCC", "count": 1, "basis": "floor", "floors": {"list": ["B2", "B1", "RF"]}}]}}}
+{"text": "3 EDBs per ESMDB on B1, GF and 3F", "expected": {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "EDB", "count": 3, "basis": "parent", "under": "ESMDB", "floors": {"list": ["B1", "GF", "3F"]}}]}}}
+{"text": "put 2 smdbs per flr on LG, 2F, 5F", "expected": {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "SMDB", "count": 2, "basis": "floor", "floors": {"list": ["LG", "2F", "5F"]}}]}}}
+{"text": "Have SMDB-09 supply seven final boards", "expected": {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "DB", "count": 7, "basis": "total", "under": "SMDB-09"}]}}}
+{"text": "We need a pair of EMDBs, with three ESMDBs hanging off each one", "expected": {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "EMDB", "count": 2, "basis": "total"}, {"type": "ESMDB", "count": 3, "basis": "parent", "under": "EMDB"}]}}}
+{"text": "From 4F through 9F drop two DBs onto every level", "expected": {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "DB", "count": 2, "basis": "floor", "floors": {"from": "4F", "to": "9F"}}]}}}
+{"text": "Give every SMDB three distribution boards, restricted to B1, GF and 1F", "expected": {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "DB", "count": 3, "basis": "parent", "under": "SMDB", "floors": {"list": ["B1", "GF", "1F"]}}]}}}
+{"text": "Can we hang four motor control centers off MDB-06, plus two emergency MCCs off EMDB-03", "expected": {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "MCC", "count": 4, "basis": "total", "under": "MDB-06"}, {"type": "EMCC", "count": 2, "basis": "total", "under": "EMDB-03"}]}}}
+{"text": "Install one EMCC per level across B3, LG and URF, and put five EDBs under ESMDB-05", "expected": {"v": 1, "type": "setup", "command": {"kind": "boards", "groups": [{"type": "EMCC", "count": 1, "basis": "floor", "floors": {"list": ["B3", "LG", "URF"]}}, {"type": "EDB", "count": 5, "basis": "total", "under": "ESMDB-05"}]}}}
+{"text": "Open DB-14 load schedule", "expected": {"v": 1, "type": "goto", "words": [], "panel": "DB-14", "view": "schedule"}}
+{"text": "please take me to the load schedule of SMDB-04", "expected": {"v": 1, "type": "goto", "words": [], "panel": "SMDB-04", "view": "schedule"}}
+{"text": "Pull up EDB-09 schedule", "expected": {"v": 1, "type": "goto", "words": [], "panel": "EDB-09", "view": "schedule"}}
+{"text": "Switch to MCC-03 load schedule please", "expected": {"v": 1, "type": "goto", "words": [], "panel": "MCC-03", "view": "schedule"}}
+{"text": "shw mdb-02 sched", "expected": {"v": 1, "type": "goto", "words": [], "panel": "MDB-02", "view": "schedule"}}
+{"text": "open esmdb-05 load scheudle", "expected": {"v": 1, "type": "goto", "words": [], "panel": "ESMDB-05", "view": "schedule"}}
+{"text": "Show me the panel schedule for EMDB-02", "expected": {"v": 1, "type": "goto", "words": [], "panel": "EMDB-02", "view": "schedule"}}
+{"text": "can u pull up DB-33's schedule", "expected": {"v": 1, "type": "goto", "words": [], "panel": "DB-33", "view": "schedule"}}
+{"text": "Go to MDB-03 single line diagram", "expected": {"v": 1, "type": "goto", "words": [], "panel": "MDB-03", "view": "sld"}}
+{"text": "Show me the SLD for SMDB-11", "expected": {"v": 1, "type": "goto", "words": [], "panel": "SMDB-11", "view": "sld"}}
+{"text": "Switch to EMCC-02 single-line diagram", "expected": {"v": 1, "type": "goto", "words": [], "panel": "EMCC-02", "view": "sld"}}
+{"text": "pls take me to DB-19 sld", "expected": {"v": 1, "type": "goto", "words": [], "panel": "DB-19", "view": "sld"}}
+{"text": "opn emdb-01 sngl line diag", "expected": {"v": 1, "type": "goto", "words": [], "panel": "EMDB-01", "view": "sld"}}
+{"text": "pull up the singel line diagram of MCC-05", "expected": {"v": 1, "type": "goto", "words": [], "panel": "MCC-05", "view": "sld"}}
+{"text": "I'd like to inspect the one-line schematic for ESMDB-04", "expected": {"v": 1, "type": "goto", "words": [], "panel": "ESMDB-04", "view": "sld"}}
+{"text": "Open the floor plan for DB-22", "expected": {"v": 1, "type": "goto", "words": [], "panel": "DB-22", "view": "cad"}}
+{"text": "Show me SMDB-06 on the CAD layout", "expected": {"v": 1, "type": "goto", "words": [], "panel": "SMDB-06", "view": "cad"}}
+{"text": "Pull up EDB-07 floor plan please", "expected": {"v": 1, "type": "goto", "words": [], "panel": "EDB-07", "view": "cad"}}
+{"text": "swich to cad plan for MDB-04", "expected": {"v": 1, "type": "goto", "words": [], "panel": "MDB-04", "view": "cad"}}
+{"text": "Take me to the drawing showing MCC-02", "expected": {"v": 1, "type": "goto", "words": [], "panel": "MCC-02", "view": "cad"}}
+{"text": "Please take me to the floor plan for Tower Kestrel", "expected": {"v": 1, "type": "goto", "words": ["tower", "kestrel"], "view": "cad"}}
+{"text": "Show me the single line diagram for Block Quartz", "expected": {"v": 1, "type": "goto", "words": ["block", "quartz"], "view": "sld"}}
+{"text": "Switch to Wing Falcon load schedule", "expected": {"v": 1, "type": "goto", "words": ["wing", "falcon"], "view": "schedule"}}
+{"text": "Pull up the CAD plan of Villa Saffron", "expected": {"v": 1, "type": "goto", "words": ["villa", "saffron"], "view": "cad"}}
+{"text": "Open Podium Driftwood SLD", "expected": {"v": 1, "type": "goto", "words": ["podium", "driftwood"], "view": "sld"}}
+{"text": "Jump to Northgate Pavilion floor plan", "expected": {"v": 1, "type": "goto", "words": ["northgate", "pavilion"], "view": "cad"}}
+{"text": "opn sched for Saltmarsh Hall pls", "expected": {"v": 1, "type": "goto", "words": ["saltmarsh", "hall"], "view": "schedule"}}
+{"text": "shw flor plan for Briarwood Concourse", "expected": {"v": 1, "type": "goto", "words": ["briarwood", "concourse"], "view": "cad"}}
+{"text": "Can you bring up the single-line diagram of Sunburst Atrium?", "expected": {"v": 1, "type": "goto", "words": ["sunburst", "atrium"], "view": "sld"}}
+{"text": "take me over to the load schdule for Copperleaf Depot", "expected": {"v": 1, "type": "goto", "words": ["copperleaf", "depot"], "view": "schedule"}}
+{"text": "I want to see the layout drawing of Windmill Annex", "expected": {"v": 1, "type": "goto", "words": ["windmill", "annex"], "view": "cad"}}
+{"text": "Let's jump straight into Millrace Plantroom's single line diagram", "expected": {"v": 1, "type": "goto", "words": ["millrace", "plantroom"], "view": "sld"}}
+{"text": "Pull up the floor plan for Tower DB Annex", "expected": {"v": 1, "type": "goto", "words": ["tower", "db", "annex"], "view": "cad"}}
+{"text": "Please take me to Block SMDB West single line diagram", "expected": {"v": 1, "type": "goto", "words": ["block", "smdb", "west"], "view": "sld"}}
+{"text": "Show me the load schedule for Wing MCC North", "expected": {"v": 1, "type": "goto", "words": ["wing", "mcc", "north"], "view": "schedule"}}
+{"text": "Switch to the CAD layout of Podium MDB Arcade", "expected": {"v": 1, "type": "goto", "words": ["podium", "mdb", "arcade"], "view": "cad"}}
+{"text": "Open Villa EDB Ridge single-line diagram please", "expected": {"v": 1, "type": "goto", "words": ["villa", "edb", "ridge"], "view": "sld"}}
+{"text": "Can you pull up the floor plan for EMDB Courtyard?", "expected": {"v": 1, "type": "goto", "words": ["emdb", "courtyard"], "view": "cad"}}
+{"text": "shw me the sched for Block ESMDB Terrace", "expected": {"v": 1, "type": "goto", "words": ["block", "esmdb", "terrace"], "view": "schedule"}}
+{"text": "take me to the sngle line diagrame of Tower EMCC Loft", "expected": {"v": 1, "type": "goto", "words": ["tower", "emcc", "loft"], "view": "sld"}}
+{"text": "Add Tower Kestrel with B3, B2, B1, ground, 1st to 9th floor and roof", "expected": {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Tower Kestrel", "levels": ["B3", "B2", "B1", "GF", "1F", "2F", "3F", "4F", "5F", "6F", "7F", "8F", "9F", "RF"]}}}
+{"text": "Please create Block Quartz with B2, B1, lower ground, ground floor, mezzanine, 1F to 5F and upper roof", "expected": {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Block Quartz", "levels": ["B2", "B1", "LG", "GF", "M", "1F", "2F", "3F", "4F", "5F", "URF"]}}}
+{"text": "Can you add Villa Saffron having B1, GF, 1F, 2F and roof?", "expected": {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Villa Saffron", "levels": ["B1", "GF", "1F", "2F", "RF"]}}}
+{"text": "I need Wing Falcon with lower ground, ground, mezzanine, 1F to 4F, roof and upper roof", "expected": {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Wing Falcon", "levels": ["LG", "GF", "M", "1F", "2F", "3F", "4F", "RF", "URF"]}}}
+{"text": "Add Saltmarsh Hall with ground, mezzanine, 1st to 3rd floor and roof", "expected": {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Saltmarsh Hall", "levels": ["GF", "M", "1F", "2F", "3F", "RF"]}}}
+{"text": "Villa Alder has ground floor, 1F, 2F and upper roof", "expected": {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Villa Alder", "levels": ["GF", "1F", "2F", "URF"]}}}
+{"text": "Northgate Pavilion levels: B1, LG, GF, 1F-5F, RF", "expected": {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Northgate Pavilion", "levels": ["B1", "LG", "GF", "1F", "2F", "3F", "4F", "5F", "RF"]}}}
+{"text": "please set up Wing Juniper with B3, B2, B1, GF, M, 1F, 2F, 3F and roof", "expected": {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Wing Juniper", "levels": ["B3", "B2", "B1", "GF", "M", "1F", "2F", "3F", "RF"]}}}
+{"text": "Can you create Podium Lantern with lower ground, ground, 1st to 4th floor, roof and upper roof", "expected": {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Podium Lantern", "levels": ["LG", "GF", "1F", "2F", "3F", "4F", "RF", "URF"]}}}
+{"text": "ad Block Cedar w/ b2 b1 gf 1f-5f rf", "expected": {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Block Cedar", "levels": ["B2", "B1", "GF", "1F", "2F", "3F", "4F", "5F", "RF"]}}}
+{"text": "mk Wing Flint lvls lg gf m 1f 2f 3f urf", "expected": {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Wing Flint", "levels": ["LG", "GF", "M", "1F", "2F", "3F", "URF"]}}}
+{"text": "setup Cinderblock Court: b1, gnd, 1f to 4f + rf", "expected": {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Cinderblock Court", "levels": ["B1", "GF", "1F", "2F", "3F", "4F", "RF"]}}}
+{"text": "add Tower Caldera w/ basemnt 2, basemnt 1, gf, 1f to 7f, rf", "expected": {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Tower Caldera", "levels": ["B2", "B1", "GF", "1F", "2F", "3F", "4F", "5F", "6F", "7F", "RF"]}}}
+{"text": "pls create Villa Heron with lower groud, ground, 1F, 2F and roof", "expected": {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Villa Heron", "levels": ["LG", "GF", "1F", "2F", "RF"]}}}
+{"text": "Podium Bramble flors: B1, GF, mezanine, 1F, 2F, 3F, RF", "expected": {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Podium Bramble", "levels": ["B1", "GF", "M", "1F", "2F", "3F", "RF"]}}}
+{"text": "Add Redstone Gallery with B2, B1, GF, 1F to 6F and uper roof", "expected": {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Redstone Gallery", "levels": ["B2", "B1", "GF", "1F", "2F", "3F", "4F", "5F", "6F", "URF"]}}}
+{"text": "can u ad Block Verbena lvls gf m 1f-3f rf pls", "expected": {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Block Verbena", "levels": ["GF", "M", "1F", "2F", "3F", "RF"]}}}
+{"text": "Tidepool Conservatory: B3, B2, B1, LG, GF, 1F, 2F, RF", "expected": {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Tidepool Conservatory", "levels": ["B3", "B2", "B1", "LG", "GF", "1F", "2F", "RF"]}}}
+{"text": "Add Wing Silt with ground, 1st to 7th floor and roof", "expected": {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Wing Silt", "levels": ["GF", "1F", "2F", "3F", "4F", "5F", "6F", "7F", "RF"]}}}
+{"text": "For Tower Solstice, give it roof, 1F to 6F, mezzanine, ground and two basements B1 and B2", "expected": {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Tower Solstice", "levels": ["B2", "B1", "GF", "M", "1F", "2F", "3F", "4F", "5F", "6F", "RF"]}}}
+{"text": "Please register Block Ochre spanning floors 5 down to 1, plus ground, lower ground and B1", "expected": {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Block Ochre", "levels": ["B1", "LG", "GF", "1F", "2F", "3F", "4F", "5F"]}}}
+{"text": "Briarwood Concourse needs L0, mezz, L1 through L4, and a roof level please", "expected": {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Briarwood Concourse", "levels": ["GF", "M", "1F", "2F", "3F", "4F", "RF"]}}}
+{"text": "I need Millrace Plantroom created with just basement 2, basement 1, lower ground and ground", "expected": {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Millrace Plantroom", "levels": ["B2", "B1", "LG", "GF"]}}}
+{"text": "Set up Villa Thyme — it has a ground floor, first floor, second floor, third floor and roof", "expected": {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Villa Thyme", "levels": ["GF", "1F", "2F", "3F", "RF"]}}}
+{"text": "add Podium Quay with B2, B1, G, M, F1 to F5, and both roof and upper roof", "expected": {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Podium Quay", "levels": ["B2", "B1", "GF", "M", "1F", "2F", "3F", "4F", "5F", "RF", "URF"]}}}
+{"text": "Wing Sorrel runs from 1st to 9th floor above ground and a single basement B1, capped by RF", "expected": {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Wing Sorrel", "levels": ["B1", "GF", "1F", "2F", "3F", "4F", "5F", "6F", "7F", "8F", "9F", "RF"]}}}
+{"text": "pls add Block Larch, it's got urf, rf, 4f, 3f, 2f, 1f, gf and lg", "expected": {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Block Larch", "levels": ["LG", "GF", "1F", "2F", "3F", "4F", "RF", "URF"]}}}
+{"text": "Can you set up Copperleaf Depot having ground, mezz, 2nd to 5th floor and roof?", "expected": {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Copperleaf Depot", "levels": ["GF", "M", "2F", "3F", "4F", "5F", "RF"]}}}
+{"text": "cretae Wing Indigo with b1, gf, 1f, 2f, 3f and roof", "expected": {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Wing Indigo", "levels": ["B1", "GF", "1F", "2F", "3F", "RF"]}}}
+{"text": "ad Villa Pebble w/ gound, 1st to 3rd floor and rf pls", "expected": {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Villa Pebble", "levels": ["GF", "1F", "2F", "3F", "RF"]}}}
+{"text": "Please add Block Amber — levels include B1, GF, M, 1st to 8th floor, roof and uper roof", "expected": {"v": 1, "type": "setup", "command": {"kind": "building", "name": "Block Amber", "levels": ["B1", "GF", "M", "1F", "2F", "3F", "4F", "5F", "6F", "7F", "8F", "RF", "URF"]}}}
