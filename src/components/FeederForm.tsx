@@ -1,3 +1,5 @@
+import TxKvaPicker from './TxKvaPicker';
+import { txKvaPatch, txSizeOptions } from '../model/transformers';
 import { STARTERS, starterInfo } from '../calc/motor';
 import { DEFAULT_START_PF } from '../calc/motorStarting';
 import { useState } from 'react';
@@ -305,7 +307,7 @@ export default function FeederForm({
         );
         return (
           <div className="grid2">
-            <label>Transformer (kVA){numTx('sourceKva', 50)}</label>
+            <label>Transformer (kVA)<TxKvaPicker value={tx.sourceKva} sizes={txSizeOptions(project, tx.sourceKva)} onChange={(kva) => setTx(txKvaPatch(tx, kva))} /></label>
             <label>Impedance Z (%){numTx('sourceImpedancePct', 0.1)}</label>
             <label>X/R ratio{numTx('sourceXr', 0.5, String(DEFAULT_TRANSFORMER_XR))}</label>
             <label>Pk (kW){numTx('sourcePkKw', 0.1, 'from X/R')}</label>

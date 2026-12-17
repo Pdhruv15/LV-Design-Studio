@@ -147,13 +147,14 @@ describe('SupplyFields', () => {
 
   it('clearing the transformer rating keeps the transformer fields and the choice', () => {
     show(first({ sourceKva: 800, sourceImpedancePct: 6.25 }));
-    const kvaField = () => [...document.querySelectorAll('label')].find((l) => l.textContent?.startsWith('Transformer (kVA)'))!.querySelector('input')!;
+    const kvaField = () => [...document.querySelectorAll('label')].find((l) => l.textContent?.startsWith('Transformer (kVA)'))!.querySelector('select')!;
+    const pick = (v: string) => act(() => { const s = kvaField(); s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })); });
     const kva = kvaField();
-    type(kva, '');
+    pick('');
     expect(kvaField()).toBe(kva);
     expect(radio(T).checked).toBe(true);
     expect(host.textContent).toContain('No transformer rating yet — enter it below.');
-    type(kva, '1500');
+    pick('1500');
     expect(kvaField()).toBe(kva);
     expect(last!.sourceKva).toBe(1500);
     expect(last!.sourceImpedancePct).toBe(6.25);

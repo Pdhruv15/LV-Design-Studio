@@ -92,7 +92,7 @@ describe('HvSupplyCard: MV loops and RMU N/O', () => {
 
 describe('HvSupplyCard: MV sources and grid Off / Coupler open', () => {
   const tables = () => [...document.querySelectorAll('table')];
-  const mvTable = () => tables()[1];
+  const mvTable = () => tables().find((t) => !t.querySelector('select[aria-label$="intake transformer"]') && t !== tables()[0])!;
   const addMvSelect = () => document.querySelector<HTMLSelectElement>('select[aria-label="Add MV source"]')!;
   const pickKind = (kind: string) => act(() => {
     const sel = addMvSelect();
@@ -147,5 +147,27 @@ describe('HvSupplyCard: MV sources and grid Off / Coupler open', () => {
     act(() => removeMvBtn.click());
     expect(last.mvSources).toBeUndefined();
     expect(mvTable().querySelectorAll('tbody tr')).toHaveLength(0);
+  });
+});
+
+describe('HvSupplyCard: intake transformer', () => {
+  const pick = (label: string, value: string) => act(() => {
+    const el = document.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!;
+    el.value = value;
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  it('adds an HV/MV transformer with typical values, changes its size and removes it', () => {
+    act(() => root.render(<Harness initial={base} />));
+    act(() => addButton().click());
+    pick('GRID-1 intake transformer', 'hv-mv');
+    const t = last.gridSources![0].intakeTx!;
+    expect(t).toMatchObject({ role: 'hv-mv', hvKv: 132 });
+    expect(t.kva).toBeGreaterThan(0);
+    pick('GRID-1 intake kVA', '40000');
+    expect(last.gridSources![0].intakeTx).toMatchObject({ kva: 40000, zPct: 10 });
+    pick('GRID-1 intake transformer', 'mv-mv');
+    expect(last.gridSources![0].intakeTx).toMatchObject({ role: 'mv-mv', kva: 40000 });
+    pick('GRID-1 intake transformer', '');
+    expect(last.gridSources![0].intakeTx).toBeUndefined();
   });
 });

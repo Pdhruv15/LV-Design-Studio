@@ -102,8 +102,8 @@ export function mvMinNetworkText(project: Project): string {
 
 /** Short label of a grid source for the SLD: operator, voltage and fault level. */
 export function gridLabel(g: GridSource): string {
-  const s = gridFaultMva(g);
-  return [`${num(g.kv, 1)} kV`, s ? `${num(s, 1)} MVA` : undefined].filter(Boolean).join(' · ');
+  const s = gridFaultMva(g), t = intakeTxOf(g);
+  return [t ? `${num(t.hvKv, 1)}/${num(g.kv, 1)} kV ${num(t.kva / 1000, 2)} MVA` : `${num(g.kv, 1)} kV`, s ? `${num(s, 1)} MVA` : undefined].filter(Boolean).join(' · ');
 }
 
 /** Short label of an RMU for the SLD box: name, configuration and voltage. */
