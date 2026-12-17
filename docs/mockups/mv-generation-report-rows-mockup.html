@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>MV generation report rows — mockup</title>
+<style>
+@page{size:A4 portrait;margin:14mm}
+body{font-family:Arial,Helvetica,sans-serif;color:#000;background:#fff;font-size:9.5pt;margin:0}
+h1{font-size:13pt;margin:0 0 2mm}
+h2{font-size:11pt;margin:6mm 0 1.5mm;border-bottom:1px solid #000;padding-bottom:1mm}
+h3{font-size:9.5pt;margin:4mm 0 1mm}
+p.m{color:#444;margin:0 0 2mm;font-size:8.5pt}
+table{border-collapse:collapse;width:100%;margin-bottom:2mm}
+th,td{border:0.6px solid #000;padding:1.2mm 1.6mm;text-align:left;vertical-align:middle}
+th{font-weight:bold;background:#fff}
+td.n{text-align:right}
+.tag{display:inline-block;border:0.6px solid #000;padding:0 1.4mm;font-size:8pt;margin-left:1.5mm;vertical-align:middle}
+.new{border:1.2px dashed #000;padding:2mm 2.5mm 1mm;margin:1mm 0 3mm}
+.call{font-size:8pt;color:#444;margin:1mm 0 0}
+.ctx{color:#444}
+</style></head><body>
+<h1>Mockup — MV generation in the study report</h1>
+<p class="m">Black and white, as printed. Sample figures (made up). Dashed boxes = new; tables only appear when the project has MV sources.</p>
+
+<h2>Transformer and standby generator sizing</h2>
+<p class="m ctx">… Transformers · Existing installation · Bus coupler — one transformer out (unchanged) …</p>
+
+<div class="new">
+<h3>MV sources <span class="tag">A1</span></h3>
+<table>
+<thead><tr><th>Grid source</th><th>Source</th><th>Kind</th><th>Bus</th><th>Sets × kVA</th><th>Rated (kVA)</th><th>Firm N−1 (kVA)</th><th>Step-up transformer</th><th>X″d / × In</th><th>In service</th></tr></thead>
+<tbody>
+<tr><td>Source 1 · 11 kV</td><td>Sync panel G1–G3</td><td>Genset</td><td>A</td><td>3 × 2,000 (N+1)</td><td class="n">6,000</td><td class="n">4,000</td><td>—</td><td>15 %</td><td>Yes</td></tr>
+<tr><td>Source 1 · 11 kV</td><td>PV plant</td><td>Solar PV</td><td>B</td><td>1 × 5,000</td><td class="n">5,000</td><td class="n">—</td><td>5,000 kVA · 6 % · 0.69/11 kV</td><td>1.1 × In</td><td>Yes</td></tr>
+<tr><td>Source 1 · 11 kV</td><td>BESS</td><td>Battery</td><td>B</td><td>1 × 2,000</td><td class="n">2,000</td><td class="n">2,000</td><td>2,500 kVA · 6 % · 0.69/11 kV</td><td>1.5 × In</td><td>Yes</td></tr>
+<tr><td>Source 1 · 11 kV</td><td>Wind</td><td>Wind</td><td>B</td><td>1 × 1,600</td><td class="n">1,600</td><td class="n">—</td><td>2,000 kVA · 6 % · 0.69/11 kV</td><td>1.2 × In</td><td>Yes</td></tr>
+</tbody></table>
+<p class="call">Firm N−1 counts gensets with the largest set out, batteries and grid-forming PV / wind; "—" = follows the grid.</p>
+
+<h3>MV generation checks <span class="tag">A2</span></h3>
+<table>
+<thead><tr><th>Grid source</th><th>Check</th><th>Value</th><th>Result</th></tr></thead>
+<tbody>
+<tr><td rowspan="3">Source 1 · 11 kV<br>demand 9,850 kVA</td><td>N−1 capacity</td><td>Firm 6,000 kVA (largest set out) against 9,850 kVA demand</td><td>FAIL</td></tr>
+<tr><td>Generation share</td><td>8,600 kVA PV / wind / BESS = 87.3 % of demand</td><td>—</td></tr>
+<tr><td>Reverse power</td><td>Generation exceeds demand by 4,750 kVA: export to the grid; check the export limit</td><td>WARN</td></tr>
+</tbody></table>
+<p class="call">With the grid off an "Island" row is added (held by … / not formed). Result words OK / WARN / FAIL as in the other tables; "—" for information rows.</p>
+</div>
+
+<p class="m ctx">… Standby generator — size (unchanged) …</p>
+
+<h2>Short circuit study</h2>
+<p class="m ctx">Fault levels at the busbars · Breaker breaking capacity … (unchanged)</p>
+<div class="new">
+<h3>Fault levels at the MV switchboard <span class="tag">A3</span></h3>
+<table>
+<thead><tr><th>Grid source</th><th>Bus</th><th>Case</th><th>Sources in</th><th>Ik″ max (kA)</th><th>Ik min (kA)</th><th>Peak ip (kA)</th></tr></thead>
+<tbody>
+<tr><td rowspan="3">Source 1 · 11 kV</td><td>A + B (coupler closed)</td><td>Grid on, all sources</td><td>Grid, G1–G3, PV, BESS, Wind</td><td class="n">15.43</td><td class="n">11.20</td><td class="n">38.10</td></tr>
+<tr><td>A + B (coupler closed)</td><td>Island (grid off)</td><td>G1–G3, PV, BESS, Wind</td><td class="n">3.20</td><td class="n">2.00</td><td class="n">7.95</td></tr>
+<tr><td>B (coupler open)</td><td>Bus B alone</td><td>PV, BESS, Wind</td><td class="n">1.05</td><td class="n">0.95</td><td class="n">2.61</td></tr>
+</tbody></table>
+<p class="call">One row per case the project can run: the drawn state, plus the island and coupler-open cases when they apply.</p>
+</div>
+</body></html>
