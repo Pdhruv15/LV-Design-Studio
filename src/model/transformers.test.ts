@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Board } from '../types';
 import { sampleProject } from '../data/sampleProject';
-import { applyTransformers, mainBoards, mainOf, moveUnder, nextRmus, planTransformers, setTransformer, supplyChain, txTag, txTags } from './transformers';
+import { applyTransformers, mainBoards, mainOf, moveUnder, newTxKva, nextRmus, planTransformers, setTransformer, supplyChain, txSizeOptions, txTag, txTags } from './transformers';
 
 describe('transformers', () => {
   it('creates one MDB per DEWA transformer, numbered after the existing ones, with ties between pairs', () => {
@@ -79,5 +79,18 @@ describe('transformers', () => {
       { name: 'RMU-2', config: 'RRT', substation: 'SS-01' },
       { name: 'RMU-3', config: 'RRT', substation: 'SS-02' }
     ]);
+  });
+});
+
+describe('transformer size choices on the MV side', () => {
+  it("follow Tx & Gen sizing's size list, keeping a rating that is not in it", () => {
+    const p = { ...sampleProject };
+    expect(txSizeOptions(p)).toEqual([500, 1000, 1500]); // DEWA, the study's default
+    expect(txSizeOptions(p, 750)).toEqual([500, 750, 1000, 1500]);
+    expect(newTxKva(p)).toBe(1500);
+    const market = { ...p, txGen: { sizeList: 'market' as const } };
+    expect(txSizeOptions(market)).toContain(800);
+    expect(txSizeOptions(market)[txSizeOptions(market).length - 1]).toBe(3150);
+    expect(newTxKva(market)).toBe(1500);
   });
 });

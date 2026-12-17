@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { builtUpAreaOf } from '../calc/building';
+import { txGenPlanOf, txGenSizeList } from '../calc/txGen';
+import { txSizeChoices, type TxSizeList } from '../calc/sizeLists';
 import { POINT_TEMPLATES, pointTemplateOf, STUDY_DEFAULTS, type Project, type ProjectInfo, type StudySettings } from '../types';
 import { Modal } from './ui';
 import { loadReferences, settingSource, type RefKey } from '../model/designReference';
@@ -121,6 +123,11 @@ export default function ProjectSettings({ project, onSave, onClose, onKeepCopy }
         <div className="grid2">
         <label>Power factor target<input type="number" step="0.01" min="0.8" max="1" value={study.pfTarget} onChange={(e) => setStudy('pfTarget', num(e.target.value, study.pfTarget))} /></label>
         <label>Future load growth (%)<input type="number" min="0" max="100" value={study.futureGrowthPct} onChange={(e) => setStudy('futureGrowthPct', num(e.target.value, study.futureGrowthPct))} /></label>
+        <label title="One list for the project: Tx &amp; Gen sizing and the MV side Transformers tab offer these sizes">Transformer size list
+          <select value={txGenSizeList(txGenPlanOf(p))} onChange={(e) => { const sizeList = e.target.value as TxSizeList; setP((prev) => ({ ...prev, txGen: { ...prev.txGen, sizeList } })); }}>
+            {txSizeChoices(txGenSizeList(txGenPlanOf(p))).map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
+          </select>
+        </label>
         <label>Transformer max loading (%)<input type="number" min="10" max="100" value={study.transformerMaxLoadingPct} onChange={(e) => setStudy('transformerMaxLoadingPct', num(e.target.value, study.transformerMaxLoadingPct))} /></label>
         <label>Generator max loading (%)<input type="number" min="10" max="100" value={study.generatorMaxLoadingPct} onChange={(e) => setStudy('generatorMaxLoadingPct', num(e.target.value, study.generatorMaxLoadingPct))} /></label>
         <label>Per-unit base power (MVA)<input type="number" min="1" step="1" placeholder={String(DEFAULT_BASE_MVA)} value={p.baseMva ?? ''} onChange={(e) => set('baseMva', Number(e.target.value) > 0 ? Number(e.target.value) : undefined)} /></label>

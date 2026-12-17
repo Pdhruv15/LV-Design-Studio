@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import type { Project } from '../types';
 import { settingsOf } from '../types';
-import { sizeTransformers } from '../calc/txGen';
-import { applyTransformers, DEWA_TRANSFORMER_KVA, mainBoards, mainOf, moveUnder, planTransformers, setTransformer, txTag } from '../model/transformers';
+import type { TxSizeList } from '../calc/sizeLists';
+import { sizeTransformers, txGenPlanOf, txGenSizeList } from '../calc/txGen';
+import { applyTransformers, mainBoards, mainOf, moveUnder, newTxKva, planTransformers, setTransformer, txSizeOptions, txTag } from '../model/transformers';
 import { toggleIn } from '../util/sets';
 import { txUnits } from '../model/earthingPlan';
 import { fmtFixed as fmt, txt } from '../util/format';
@@ -10,15 +11,18 @@ import { SupplyConceptTable } from './docs/SupplyConcept';
 import { rmuChoices, rmuChoiceText, txRmu, txSubstation } from '../model/substations';
 
 
-/** MV side → Transformers: DEWA transformers (one MDB each) as cards with their loading and size, adding them, and
+/** MV side → Transformers: transformers from the project's size list (one MDB each) as cards with their loading and size, adding them, and
  * which panels each one feeds. */
+
+/** Short name of the project's size list for the Add transformers line. */
+const TX_LIST_NAMES: Record<TxSizeList, string> = { dewa: 'DEWA', market: 'Market standard', catalogue: 'Catalogue' };
 export default function TransformersTab({ project, onChange, onCreate, onStatus }: {
   project: Project;
   onChange: (p: Project) => void;
   onCreate: (next: Project, message: string) => void;
   onStatus: (m: string) => void;
 }) {
-  const [kvas, setKvas] = useState<number[]>([1500, 1500]);
+  const [kvas, setKvas] = useState<number[]>(() => [newTxKva(project), newTxKva(project)]);
   const [ties, setTies] = useState(false);
   const [perRmu, setPerRmu] = useState<1 | 2>(1);
   const [sub, setSub] = useState('');
@@ -44,7 +48,7 @@ export default function TransformersTab({ project, onChange, onCreate, onStatus 
   const [moveSel, setMoveSel] = useState<Set<string>>(new Set());
   const [target, setTarget] = useState('');
 
-  const setCount = (n: number) => setKvas(Array.from({ length: Math.max(0, Math.min(15, n)) }, (_, i) => kvas[i] ?? kvas[kvas.length - 1] ?? 1500));
+  const setCount = (n: number) => setKvas(Array.from({ length: Math.max(0, Math.min(15, n)) }, (_, i) => kvas[i] ?? kvas[kvas.length - 1] ?? newTxKva(project)));
   function create() {
     if (plan.problems.length) return;
     onCreate(applyTransformers(project, plan), `${plan.boards.length} transformer${plan.boards.length > 1 ? 's' : ''} with ${plan.boards.map((b) => b.id).join(', ')}${plan.ties.length ? ` and ${plan.ties.length} bus tie(s)` : ''}`);
@@ -62,11 +66,11 @@ export default function TransformersTab({ project, onChange, onCreate, onStatus 
     <div className="pp-cols tx-cols">
       <section className="card">
         <h4>Add transformers</h4>
-        <p className="m">DEWA 11 / 0.415 kV. Each transformer feeds its own MDB.</p>
+        <p className="m">{TX_LIST_NAMES[txGenSizeList(txGenPlanOf(project))]} sizes, 11 / 0.415 kV. Each transformer feeds its own MDB.</p>
         <div className="form-kv">
           <label>Transformers<input className="bi-num" style={{ width: 70 }} inputMode="numeric" value={kvas.length} onChange={(e) => setCount(Number(e.target.value) || 0)} /></label>
           {kvas.map((k, i) => (
-            <label key={i}>{plan.boards[i]?.id ?? `TX ${i + 1}`}<select value={k} onChange={(e) => setKvas(kvas.map((x, j) => (j === i ? Number(e.target.value) : x)))}>{DEWA_TRANSFORMER_KVA.map((v) => <option key={v} value={v}>{v} kVA</option>)}</select></label>
+            <label key={i}>{plan.boards[i]?.id ?? `TX ${i + 1}`}<select value={k} onChange={(e) => setKvas(kvas.map((x, j) => (j === i ? Number(e.target.value) : x)))}>{txSizeOptions(project, k).map((v) => <option key={v} value={v}>{v} kVA</option>)}</select></label>
           ))}
         </div>
         <label>Substation<input className="bi-text" style={{ width: 130 }} value={sub} placeholder="e.g. SS-01" onChange={(e) => setSub(e.target.value)} /></label>
@@ -90,7 +94,7 @@ export default function TransformersTab({ project, onChange, onCreate, onStatus 
             <article key={m.id} className="mv-tx-card" aria-label={`${tag ?? 'No transformer'} · ${m.id}`}>
               <header><b>{tag ?? <span className="warn">No transformer</span>}</b> <span className="m">· {m.id}</span></header>
               <div className="form-kv">
-                <label>kVA<select aria-label={`${m.id} kVA`} value={m.sourceKva ?? ''} onChange={(e) => onChange(setTransformer(project, m.id, e.target.value ? Number(e.target.value) : undefined))}><option value="">—</option>{[...new Set([...DEWA_TRANSFORMER_KVA, ...(m.sourceKva ? [m.sourceKva] : [])])].sort((a, b) => a - b).map((v) => <option key={v} value={v}>{v}</option>)}</select></label>
+                <label>kVA<select aria-label={`${m.id} kVA`} value={m.sourceKva ?? ''} onChange={(e) => onChange(setTransformer(project, m.id, e.target.value ? Number(e.target.value) : undefined))}><option value="">—</option>{txSizeOptions(project, m.sourceKva).map((v) => <option key={v} value={v}>{v}</option>)}</select></label>
                 <label>Substation<input className="bi-text" style={{ width: 90 }} aria-label={`${m.id} substation`} defaultValue={m.substation ?? ''} key={`${m.id}-${m.substation ?? ''}`} placeholder="—" onBlur={(e) => e.target.value.trim() !== (m.substation ?? '') && putInSubstation(m.id, e.target.value)} /></label>
                 <label>RMU<select aria-label={`${m.id} RMU`} value={m.rmu?.trim() ?? ''} onChange={(e) => putOnRmu(m.id, e.target.value)}><option value="">—</option>{rmuChoices(project, m.id, units).map((c) => <option key={c.name} value={c.name} disabled={c.full && !c.grow && !c.current}>{rmuChoiceText(c)}</option>)}<option value="+">New RMU (starts as RRT)</option></select></label>
               </div>

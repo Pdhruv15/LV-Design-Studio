@@ -92,7 +92,7 @@ describe('HvSupplyCard: MV loops and RMU N/O', () => {
 
 describe('HvSupplyCard: MV sources and grid Off / Coupler open', () => {
   const tables = () => [...document.querySelectorAll('table')];
-  const mvTable = () => tables()[1];
+  const mvTable = () => tables().find((t) => !t.querySelector('select[aria-label$="intake transformer"]') && t !== tables()[0])!;
   const addMvSelect = () => document.querySelector<HTMLSelectElement>('select[aria-label="Add MV source"]')!;
   const pickKind = (kind: string) => act(() => {
     const sel = addMvSelect();
@@ -147,5 +147,54 @@ describe('HvSupplyCard: MV sources and grid Off / Coupler open', () => {
     act(() => removeMvBtn.click());
     expect(last.mvSources).toBeUndefined();
     expect(mvTable().querySelectorAll('tbody tr')).toHaveLength(0);
+  });
+});
+
+describe('HvSupplyCard: intake transformer', () => {
+  const pick = (label: string, value: string) => act(() => {
+    const el = document.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!;
+    el.value = value;
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  it('adds an HV/MV transformer with typical values, changes its size and removes it', () => {
+    act(() => root.render(<Harness initial={base} />));
+    act(() => addButton().click());
+    pick('GRID-1 intake transformer', 'hv-mv');
+    const t = last.gridSources![0].intakeTx!;
+    expect(t).toMatchObject({ role: 'hv-mv', hvKv: 132 });
+    expect(t.kva).toBeGreaterThan(0);
+    pick('GRID-1 intake kVA', '40000');
+    expect(last.gridSources![0].intakeTx).toMatchObject({ kva: 40000, zPct: 10 });
+    pick('GRID-1 intake transformer', 'mv-mv');
+    expect(last.gridSources![0].intakeTx).toMatchObject({ role: 'mv-mv', kva: 40000 });
+    pick('GRID-1 intake transformer', '');
+    expect(last.gridSources![0].intakeTx).toBeUndefined();
+  });
+});
+
+describe('HvSupplyCard: MV generation checks', () => {
+  it('renders N−1 capacity, generation share, reverse power and island checks under MV sources', () => {
+    const initial: Project = {
+      ...base,
+      gridSources: [{ id: 'GRID-1', name: '11 kV Grid', kv: 11, faultMva: 250, off: true }],
+      rmus: [{ name: 'RMU-1', config: 'RRT', sourceId: 'GRID-1' }],
+      boards: [{ id: 'MDB-1', name: 'MDB-1', kind: 'MDB', rmu: 'RMU-1', sourceKva: 2500, sourceImpedancePct: 6 }],
+      feeders: [{
+        id: 'F-1', boardId: 'MDB-1', name: 'Load', loadKw: 1600, demandFactor: 1, powerFactor: 0.8,
+        lengthM: 25, cableCsaMm2: 240, cores: 4, breakerRatingA: 400, breakerIcuKa: 50
+      }],
+      mvSources: [
+        { id: 'DG-1', name: 'Sync Panel', kind: 'generator', kva: 2000, units: 3, nPlusOne: true, xdPct: 15 },
+        { id: 'PV-1', name: 'Solar PV', kind: 'pv', kva: 5000 }
+      ]
+    };
+    act(() => root.render(<Harness initial={initial} />));
+    expect(host.textContent).toContain('N−1 capacity');
+    expect(host.textContent).toContain('Firm 4,000 kVA (largest set out) against 2,000 kVA demand');
+    expect(host.textContent).toContain('Generation share');
+    expect(host.textContent).toContain('250.0 %');
+    expect(host.textContent).toContain('Reverse power');
+    expect(host.textContent).toContain('Island generation exceeds demand by 9,000 kVA: sources must curtail');
+    expect(host.textContent).toContain('Island held by Sync Panel');
   });
 });

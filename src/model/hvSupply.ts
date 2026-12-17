@@ -1,4 +1,6 @@
-import type { GridSource, MvSource, MvSourceKind, Project, Rmu } from '../types';
+import type { GridIntakeTx, GridSource, MvSource, MvSourceKind, Project, Rmu } from '../types';
+import { gridSourceOf } from '../calc/electrical';
+import { INTAKE_TX_KVA, typicalImpedancePct } from '../calc/sizeLists';
 
 /** Edits of the MV supply (grid sources) and the RMU records. */
 
@@ -36,6 +38,18 @@ export function nextGridId(project: Project): string {
 export function addGridSource(project: Project, operator?: string): Project {
   const id = nextGridId(project);
   return { ...project, gridSources: [...(project.gridSources ?? []), { id, name: id, ...(operator ? { operator } : {}), kv: 11 }] };
+}
+
+/** HV side voltage a new intake transformer starts at: 132 kV for HV/MV, 33 kV for MV/MV. */
+export const INTAKE_HV_KV: Record<GridIntakeTx['role'], number> = { 'hv-mv': 132, 'mv-mv': 33 };
+
+/** A new intake transformer for a grid source: the next intake rating at or above the total kVA of the transformers it
+ * feeds (at least the smallest rating), the typical impedance for that size, one unit. */
+export function newIntakeTx(project: Project, gridId: string, role: GridIntakeTx['role'] = 'hv-mv'): GridIntakeTx {
+  const g = (project.gridSources ?? []).find((s) => s.id === gridId);
+  const fed = g ? project.boards.filter((b) => !b.upstreamId && b.sourceKva && b.sourceKva > 0 && gridSourceOf(project, b)?.id === g.id).reduce((t, b) => t + b.sourceKva!, 0) : 0;
+  const kva = INTAKE_TX_KVA.find((k) => k >= fed - 1e-9) ?? INTAKE_TX_KVA[INTAKE_TX_KVA.length - 1];
+  return { role, hvKv: INTAKE_HV_KV[role], kva, zPct: typicalImpedancePct(kva) };
 }
 
 /** Change a grid source; blank optional values are dropped. */

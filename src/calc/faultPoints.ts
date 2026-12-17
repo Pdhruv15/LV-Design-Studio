@@ -1,5 +1,5 @@
 import { busductZ } from './busduct';
-import { C_MAX, C_MV, DEFAULT_GRID_XR, cableFaultSides, cableImpedance, faultBranches, gridFaultMva, gridSourceOf, impedanceToBoard, inIsland, inverterOnlyIsland, inverterShares, mvBusSources, mvInverterKa, mvInverterShares, mvMachineImpedance, parallelZ, runsOf, transformerZ } from './electrical';
+import { C_MAX, C_MV, cableFaultSides, cableImpedance, faultBranches, gridFaultMva, gridSourceOf, gridXr, impedanceToBoard, inIsland, inverterOnlyIsland, inverterShares, mvBusSources, mvInverterKa, mvInverterShares, mvMachineImpedance, parallelZ, runsOf, transformerZ } from './electrical';
 import type { FaultBranch, Impedance } from './electrical';
 import { mvSourceIsMachine } from './mvSources';
 import { boardVoltageV } from './boardVoltage';
@@ -70,7 +70,7 @@ function mvFaultPointResult(project: Project, point: FaultPoint): FaultPointResu
   const s = g && !g.off ? gridFaultMva(g) : undefined;
   if (!g || (!s && !g.off)) return { point, place, problem: 'no MV supply fault level is entered (MV supply and RMUs)', ...NONE };
   const kv = g.kv, mva = baseMvaOf(project), mvBase = puBase(mva, kv);
-  const xrGrid = g.xr && g.xr > 0 ? g.xr : DEFAULT_GRID_XR;
+  const xrGrid = gridXr(g);
   const mvBranches: { label: string; z: { r: number; x: number } }[] = [];
   if (s) {
     const zPu = (C_MV * mva) / s, r = zPu / Math.sqrt(1 + xrGrid * xrGrid);

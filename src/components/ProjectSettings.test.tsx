@@ -47,3 +47,16 @@ describe('Project settings: motor starting limits', () => {
     expect(onSave.mock.calls[1][0].motorStartBusbarLimitPct).toBeUndefined();
   });
 });
+
+describe('Project settings: transformer size list', () => {
+  it('shows the project list (DEWA by default) and saves the choice as the Tx & Gen list', () => {
+    const onSave = vi.fn();
+    act(() => root.render(<ProjectSettings project={newProject('Tower')} onSave={onSave} onClose={() => {}} />));
+    act(() => { [...document.querySelectorAll('button')].find((b) => b.textContent?.startsWith('Sizing targets'))!.click(); });
+    const sel = [...document.querySelectorAll('label')].find((l) => l.textContent?.startsWith('Transformer size list'))!.querySelector('select')!;
+    expect(sel.value).toBe('dewa');
+    act(() => { sel.value = 'market'; sel.dispatchEvent(new Event('change', { bubbles: true })); });
+    act(() => { [...document.querySelectorAll('button')].find((b) => /^(Save|OK|Apply)/.test(b.textContent ?? ''))!.click(); });
+    expect(onSave.mock.calls[0][0].txGen).toMatchObject({ sizeList: 'market' });
+  });
+});

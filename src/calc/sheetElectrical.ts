@@ -1,7 +1,7 @@
 import { AMBIENT_RANGE_C, ambientCorrectionFactor, cables, defaultCpcMm2, getCable } from './cableTable';
 import { groupFactor } from './electrical';
 import { currentFromPower, nextBreaker, pfCorrection, powerFromCurrent, transformer, voltageDrop, type Phases } from './quick';
-import { STANDARD_TRANSFORMER_KVA } from './sizing';
+import { transformerSizes } from './sizeLists';
 
 /** Electrical functions for the built-in sheets' formulas (Sheets page), worked out with the app's own calculators
  * (src/calc/quick.ts) and data: the cable table (Cables.xlsx or the reference values), the breaker ratings
@@ -67,7 +67,7 @@ export const ELECTRICAL_FUNCTIONS: Record<string, SheetFunction> = {
   /** CPC(mm²): the protective conductor for a line conductor, IEC 60364-5-54 Table 54.2, mm². */
   CPC: { min: 1, max: 1, fn: (a) => (a[0] > 0 ? defaultCpcMm2(a[0]) : NaN) },
   /** TXSIZE(kVA): the next standard transformer rating at or above the load, kVA. */
-  TXSIZE: { min: 1, max: 1, fn: (a) => (a[0] >= 0 ? STANDARD_TRANSFORMER_KVA.find((k) => k >= a[0] - 1e-9) : NaN) },
+  TXSIZE: { min: 1, max: 1, fn: (a) => (a[0] >= 0 ? transformerSizes().find((k) => k >= a[0] - 1e-9) : NaN) },
   /** FAULTKA(kVA, impedance %, [V]): the fault at a transformer's LV terminals (infinite MV source, c = 1.05), kA. */
   FAULTKA: { min: 2, max: 3, fn: (a) => transformer(a[0], a[2] ?? 400, a[1]).faultKA },
   /** KVAR(kW, pf now, pf target): the capacitor kvar to raise the power factor; 0 when it is already there. */

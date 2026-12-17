@@ -10,7 +10,8 @@ import { DEFAULT_SPACES, LA_LOCATIONS } from '../calc/loadAssessment';
 import { DEFAULT_RULES } from '../calc/buildingDesign';
 import { LUMINAIRES } from '../calc/roomLighting';
 import { TYPICAL_BUSBAR_DATA } from '../calc/busbar';
-import { STANDARD_GENERATOR_KVA, STANDARD_TRANSFORMER_KVA } from '../calc/sizing';
+import { STANDARD_GENERATOR_KVA } from '../calc/sizing';
+import { MARKET_TX_KVA } from '../calc/sizeLists';
 import { typicalImpedancePct } from '../calc/txGen';
 import type { RoomType, UnitType } from '../types';
 import type { PriceList } from '../model/priceList';
@@ -301,7 +302,7 @@ function parseCatalog(raw: RawDatabase, bad: (file: string, row: unknown, why: s
 }
 
 // Built-in lists, kept so an emptied workbook goes back to them.
-const BUILT_IN = { tx: [...STANDARD_TRANSFORMER_KVA], gen: [...STANDARD_GENERATOR_KVA], bus: { cu: [...TYPICAL_BUSBAR_DATA.cu], al: [...TYPICAL_BUSBAR_DATA.al] } };
+const BUILT_IN = { gen: [...STANDARD_GENERATOR_KVA], bus: { cu: [...TYPICAL_BUSBAR_DATA.cu], al: [...TYPICAL_BUSBAR_DATA.al] } };
 const replaceAll = <T,>(arr: T[], next: T[]) => { arr.splice(0, arr.length, ...next); };
 
 /** Makes the calculations use the database's cables, breaker ratings and
@@ -315,7 +316,6 @@ export function applyDatabase(db: Database): void {
   setBreakerPrices(db.breakers.filter((b) => b.price !== undefined).map((b) => ({ ratingA: b.ratingA, price: b.price! })));
   const c = db.catalog ?? EMPTY_CATALOG;
   setCatalog(c);
-  replaceAll(STANDARD_TRANSFORMER_KVA, c.transformers.length ? c.transformers.map((t) => t.kva).sort((a, b) => a - b) : BUILT_IN.tx);
   replaceAll(STANDARD_GENERATOR_KVA, c.generators.length ? c.generators.map((g) => g.kva).sort((a, b) => a - b) : BUILT_IN.gen);
   const bus = (m: 'cu' | 'al') => c.busbar.filter((b) => b.material === m).sort((a, b) => a.ratingA - b.ratingA);
   replaceAll(TYPICAL_BUSBAR_DATA.cu, bus('cu').length ? bus('cu') : BUILT_IN.bus.cu);
@@ -333,7 +333,7 @@ export function databaseSeeds(): Record<string, (string | number)[][]> {
     cables: REFERENCE_CABLE_TABLE.map((c) => ['', '', '', c.csaMm2, c.rOhmPerKm20C, c.xOhmPerKm, c.ampacityA, CABLE_RATE_PER_M[c.csaMm2] ?? '', '', '', '', '', 'App reference value — replace with manufacturer data']),
     breakers: STANDARD_BREAKER_A.map((a) => [a, a <= 63 ? 'MCB' : a <= 1600 ? 'MCCB' : 'ACB', '', breakerRateAed(a), '', '']),
     parameters: PARAMETERS.map((p) => [p.label, '', p.unit, p.key]),
-    transformers: BUILT_IN.tx.map((k) => [k, typicalImpedancePct(k), 5, 'Dyn11', '', '', '', '', '', '', 'Typical — replace with your supplier data']),
+    transformers: MARKET_TX_KVA.map((k) => [k, typicalImpedancePct(k), 5, 'Dyn11', '', '', '', '', '', '', 'Typical — replace with your supplier data']),
     generators: BUILT_IN.gen.map((k) => [k, Math.round(k * 0.8), 15, '', '', '', '', '', 'Typical — replace with your supplier data']),
     busbar: (['cu', 'al'] as const).flatMap((m) => BUILT_IN.bus[m].map((b) => [m === 'cu' ? 'Cu' : 'Al', b.ratingA, b.csaMm2, b.rMohmPerM, b.xMohmPerM, b.icwKa, b.widthMm, b.heightMm, b.kgPerM, '', '', 'Typical — replace with your catalogue (e.g. RR)'])),
     equipment: [

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../data/sampleProject';
 import type { Board, Feeder, Project } from '../types';
 import { earthRiserLayout, setRisers } from '../model/earthRiser';
+import { newRiser, type BusRiser } from './busbar';
 import { earthRiserChecks, kSeparateCpc, parseEarthCable, table542Mm2, withEarthCableSize } from './earthRiserCheck';
 
 /** 3-level building (G, L1, L2): MDB-1 on G feeding SMDB-G (2×150 mm²), SMDB-L1 (70 mm²) and SMDB-L2 (95 mm²). */
@@ -191,5 +192,45 @@ describe('earthRiserChecks', () => {
       building: { buildings: [{ id: 'EMPTY', name: 'Empty', levels: [{ id: 'G', name: 'G', kind: 'ground', heightM: 4 }] }], rooms: [] }
     };
     expect(earthRiserChecks(p, earthRiserLayout(p, 'EMPTY'))).toEqual([]);
+  });
+
+  describe('panels on a busbar riser tap-off', () => {
+    const onBusway = (boardIds: string[], extra?: Partial<BusRiser>): Project => {
+      const p = threeLevelProject();
+      const riser: BusRiser = {
+        ...newRiser('B1', 'MDB-1'),
+        floors: boardIds.map((id, i) => ({ id: `F${i + 1}`, name: id, kw: 60, pf: 0.9, boardId: id })),
+        ...extra
+      };
+      return { ...p, busRisers: [riser] };
+    };
+
+    it('leaves out a panel whose busway has an integral PE', () => {
+      const p = onBusway(['SMDB-L2']);
+      const riser = earthRiserChecks(p, earthRiserLayout(p, 'BLD-1')).find((c) => c.conductor === 'riser')!;
+      expect(riser.status).toBe('ok');
+      expect(riser.governing).toBe('SMDB-L1');
+      expect(riser.requiredMm2).toBe(35);
+      expect(riser.buswayPanels).toBe(1);
+      expect(riser.message).toContain('1 on a busway with an integral PE left out');
+    });
+
+    it('is ok without a size when every panel is on a busway with an integral PE', () => {
+      const p = onBusway(['SMDB-L1', 'SMDB-L2']);
+      const riser = earthRiserChecks(p, earthRiserLayout(p, 'BLD-1')).find((c) => c.conductor === 'riser')!;
+      expect(riser.status).toBe('ok');
+      expect(riser.requiredMm2).toBe(0);
+      expect(riser.buswayPanels).toBe(2);
+      expect(riser.message).toContain('every panel is on a busway with an integral PE');
+    });
+
+    it('sizes panels on a busway with no integral PE by the adiabatic only', () => {
+      const p = onBusway(['SMDB-L1', 'SMDB-L2'], { noIntegralPe: true });
+      const riser = earthRiserChecks(p, earthRiserLayout(p, 'BLD-1')).find((c) => c.conductor === 'riser')!;
+      expect(riser.buswayPanels).toBeUndefined();
+      expect(riser.basis).toBe('adiabatic');
+      expect(riser.requiredMm2).toBeGreaterThan(0);
+      expect(riser.requiredMm2).toBeLessThan(50); // below Table 54.2 on the 95 mm² tap-off cable
+    });
   });
 });

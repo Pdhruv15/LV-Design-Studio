@@ -142,6 +142,11 @@ export default function BusbarStudy({ project, onChange, onStatus }: { project: 
                   {(['cu', 'al'] as const).map((m) => <button key={m} className={riser.material === m ? 'on' : ''} onClick={() => setRiser({ material: m })}>{MATERIAL_LABEL[m]}</button>)}
                 </span>
               </label>
+              <label title="No integral PE: a separate earth conductor runs with the busway, and its tap-off panels count in the earth riser cable size (adiabatic)">Busway PE
+                <span className="seg">
+                  {([[false, 'Integral'], [true, 'None (separate)']] as const).map(([v, l]) => <button key={l} className={!!riser.noIntegralPe === v ? 'on' : ''} onClick={() => setRiser({ noIntegralPe: v || undefined })}>{l}</button>)}
+                </span>
+              </label>
               <label>Feed to the riser foot (m)<input inputMode="decimal" value={riser.feedM} onChange={(e) => setRiser({ feedM: num(e.target.value) ?? 0 })} /></label>
               <label title="From the levels: each tap-off at its level's height in Building information">Floor heights
                 <span className="seg">

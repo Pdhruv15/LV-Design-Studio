@@ -83,11 +83,17 @@ export interface TapOffInfo {
   longCableWarning?: string;
 }
 
+/** The busbar riser a board is fed from (a riser whose source is the board's supply board, with a floor on this board),
+ * or undefined. Unlike buswayTapOf, the busway need not be sized. */
+export function busRiserOfBoard(project: Project, board: Board): BusRiser | undefined {
+  if (!board.upstreamId || !project.busRisers?.length) return undefined;
+  return project.busRisers.find((r) => r.sourceBoardId === board.upstreamId && r.floors.some((f) => f.boardId === board.id));
+}
+
 /** Supply details for a board fed from a busbar riser's tap-off (riser proposal B2), or undefined when not on a riser. */
 export function boardTapOffInfo(project: Project, board: Board): TapOffInfo | undefined {
-  if (!board.upstreamId || !project.busRisers?.length) return undefined;
-  const riser = project.busRisers.find((r) => r.sourceBoardId === board.upstreamId && r.floors.some((f) => f.boardId === board.id));
-  if (!riser) return undefined;
+  const riser = busRiserOfBoard(project, board);
+  if (!riser || !board.upstreamId) return undefined;
   const floorEntry = riser.floors.find((f) => f.boardId === board.id)!;
   const incomer = project.feeders.find((f) => f.boardId === board.upstreamId && f.feedsBoardId === board.id);
   const runs = incomer ? Math.max(1, Math.round(incomer.parallel ?? 1)) : 1;

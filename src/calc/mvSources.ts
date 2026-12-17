@@ -1,7 +1,22 @@
 import type { MvSource, Project } from '../types';
+import { transformerSizes, typicalImpedancePct } from './sizeLists';
 
 const pos = (v: number | undefined): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
 const unitsOf = (s: Pick<MvSource, 'units'>): number => (pos(s.units) ? s.units : 1);
+
+/** A source's step-up transformer when it has every value the calculations need (kVA, impedance and LV kV above 0);
+ * undefined otherwise, when the source connects straight to the MV bus. The one check the fault and load-flow paths share. */
+export const stepUpOf = (s: Pick<MvSource, 'stepUp'>): MvSource['stepUp'] =>
+  s.stepUp && pos(s.stepUp.kva) && pos(s.stepUp.zPct) && pos(s.stepUp.lvKv) ? s.stepUp : undefined;
+
+/** A new step-up transformer for a source. A step-up is sized from what it carries out, the source's rating, not from
+ * load: the next size of the transformer list (catalogue, else market standard) at or above the source's rated kVA, or
+ * the rated kVA itself above the list. Impedance is the typical value for that size; the LV side is the project voltage. */
+export function newStepUp(s: Pick<MvSource, 'kva' | 'units'>, voltageV: number): NonNullable<MvSource['stepUp']> {
+  const rated = mvRatedKva(s) || s.kva;
+  const kva = transformerSizes().find((k) => k >= rated - 1e-9) ?? rated;
+  return { kva, zPct: typicalImpedancePct(kva), lvKv: +(voltageV / 1000).toFixed(3) };
+}
 
 /** MV generation / storage sources on the project's MV switchboards. */
 export const mvSourcesOf = (project: Pick<Project, 'mvSources'>): MvSource[] => project.mvSources ?? [];
