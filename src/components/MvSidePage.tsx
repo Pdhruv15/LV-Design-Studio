@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Project, Rmu } from '../types';
-import { Page } from './ui';
-import { substationSchedule, type SubstationScheduleRow } from '../calc/substationSchedule';
+import { Page, ResultCard, ResultCards } from './ui';
+import { substationSchedule } from '../calc/substationSchedule';
 import { rmuChecks } from '../calc/hvSupply';
 import { mvFirmKva, mvRatedKva, mvSourcesOf } from '../calc/mvSources';
 import { saveRmu } from '../model/rmuEdit';
@@ -9,79 +9,71 @@ import { addMvSource } from '../model/hvSupply';
 import { fmtFixed as fmt } from '../util/format';
 import HvSupplyCard from './HvSupplyCard';
 import RmuEditForm from './RmuEditForm';
+import SubstationGrid from './SubstationGrid';
 import SubstationsCard from './SubstationsCard';
 import TransformersTab from './TransformersTab';
 
 const kva = (v?: number) => (v === undefined ? '—' : `${fmt(v, 0)}`);
 const pctText = (v?: number) => (v === undefined ? '—' : `${fmt(v, 1)} %`);
 
-/** MV side: everything above the LV main boards on one page, next to the SLD. The substation schedule, the grid supply,
- * generators and the sync panel, the transformers and the substations, with the RMUs in a side panel (the SLD's Edit RMU
- * form in place). The LV side stays on the SLD and the load schedule. */
+/** MV side: everything above the LV main boards on one page, next to the SLD, in four tabs: the Substations grid (one
+ * row per transformer), the transformers, the RMUs (the SLD's Edit RMU form in place) and the grid supply with the
+ * generators. The LV side stays on the SLD and the load schedules. */
+type Tab = 'subs' | 'tx' | 'rmus' | 'grid';
+
 export default function MvSidePage({ project, onChange, onCreate, onStatus, rmu, onRmu }: {
   project: Project;
   onChange: (p: Project) => void;
   onCreate: (next: Project, message: string) => void;
   onStatus: (m: string) => void;
-  /** The RMU open in the side panel (kept by the app, so the SLD can open one here). */
+  /** The RMU open in the RMUs tab (kept by the app, so the SLD can open one here). */
   rmu?: string;
   onRmu: (name: string | undefined) => void;
 }) {
+  const [tab, setTab] = useState<Tab>(rmu ? 'rmus' : 'subs');
+  useEffect(() => { if (rmu) setTab('rmus'); }, [rmu]);
+  const s = useMemo(() => substationSchedule(project), [project]);
+  const units = s.total.transformers;
+  const rmus = new Set([...(project.rmus ?? []).map((r) => r.name), ...project.boards.map((b) => b.rmu?.trim()).filter(Boolean)]).size;
+  const tabs: [Tab, string][] = [['subs', `Substations (${s.rows.filter((r) => r.named).length})`], ['tx', `Transformers (${units})`], ['rmus', `RMUs (${rmus})`], ['grid', 'Grid & generators']];
   return (
     <Page title="MV side" intro="Substations, the MV supply, generators, transformers and RMUs. The LV side stays on the SLD and the load schedules.">
-      <div className="mv-side">
-        <div className="mv-main">
-          <SubstationScheduleCard project={project} onRmu={onRmu} />
+      <div className="mv-tabs" role="tablist" aria-label="MV side">
+        {tabs.map(([id, label]) => <button key={id} type="button" role="tab" id={`mv-tab-${id}`} aria-selected={tab === id} className={tab === id ? 'on' : undefined} onClick={() => setTab(id)}>{label}</button>)}
+      </div>
+      <div className="mv-main" role="tabpanel" aria-labelledby={`mv-tab-${tab}`}>
+        {tab === 'subs' && <>
+          <SubstationGrid project={project} onChange={onChange} onStatus={onStatus} />
+          <MvSummary project={project} />
+        </>}
+        {tab === 'tx' && <TransformersTab project={project} onChange={onChange} onCreate={onCreate} onStatus={onStatus} />}
+        {tab === 'rmus' && <RmuPanel project={project} onChange={onChange} onStatus={onStatus} rmu={rmu} onRmu={onRmu} />}
+        {tab === 'grid' && <>
           <HvSupplyCard part="grid" project={project} onChange={onChange} />
           <GeneratorsRow project={project} onChange={onChange} />
           <HvSupplyCard part="sources" project={project} onChange={onChange} />
-          <TransformersTab project={project} onChange={onChange} onCreate={onCreate} onStatus={onStatus} />
           <SubstationsCard project={project} onChange={onChange} onStatus={onStatus} />
-        </div>
-        <RmuPanel project={project} onChange={onChange} onStatus={onStatus} rmu={rmu} onRmu={onRmu} />
+        </>}
       </div>
     </Page>
   );
 }
 
-/** One row per substation with a total row, like the load schedule's total summary at substation level. */
-export function SubstationScheduleCard({ project, onRmu }: { project: Project; onRmu: (name: string) => void }) {
+/** Load, transformers, MV supply and standby of the whole MV side, under the Substations grid. */
+function MvSummary({ project }: { project: Project }) {
   const s = useMemo(() => substationSchedule(project), [project]);
-  const firstRmu = (r: SubstationScheduleRow) => r.rmus[0]?.split(' · ')[0];
+  const gens = mvSourcesOf(project).filter((g) => g.kind === 'generator' && !g.off);
+  const sets = gens.reduce((n, g) => n + (g.units ?? 1), 0);
+  const firm = gens.reduce((t, g) => t + mvFirmKva(g), 0);
+  const grid = project.gridSources?.[0];
+  const loops = (project.mvLoops ?? []).length;
   return (
-    <section className="card">
-      <h4>Substation schedule</h4>
-      {!s.rows.length ? <p className="m">No transformers yet. Add them under Transformers below.</p> : (
-        <div className="pp-table">
-          <table className="bi-table compact mv-schedule">
-            <thead><tr>
-              <th>Substation</th><th>RMUs</th><th>Transformers</th><th>Installed kVA</th><th title="With the largest unit out">Firm (N−1) kVA</th>
-              <th>Demand kW</th><th>Demand kVA</th><th>Loading</th><th title="Demand on the firm capacity">N−1 loading</th><th>MV current A</th>
-            </tr></thead>
-            <tbody>{s.rows.map((r) => (
-              <tr key={r.name} className={r.named ? undefined : 'm'} onDoubleClick={() => { const m = firstRmu(r); if (m) onRmu(m); }}>
-                <td>{r.name}</td>
-                <td>{r.rmus.length ? r.rmus.map((m) => <button key={m} type="button" className="link" onClick={() => onRmu(m.split(' · ')[0])}>{m}</button>) : '—'}</td>
-                <td>{r.transformers.map((t) => `${t.tag ?? t.boardId}${t.kva ? ` ${t.units > 1 ? `${t.units} × ` : ''}${t.kva}` : ''}`).join(', ') || '—'}</td>
-                <td>{kva(r.installedKva)}</td>
-                <td>{kva(r.firmKva)}</td>
-                <td>{kva(r.demandKw)}</td>
-                <td>{kva(r.demandKva)}</td>
-                <td className={r.loadingPct === undefined ? 'm' : r.loadingPct > s.limitPct ? 'bad' : 'ok'}>{pctText(r.loadingPct)}</td>
-                <td className={r.n1LoadingPct === undefined ? 'm' : r.n1LoadingPct > 100 ? 'warn' : 'ok'}>{pctText(r.n1LoadingPct)}</td>
-                <td>{r.mvCurrentA === undefined ? '—' : fmt(r.mvCurrentA, 1)}</td>
-              </tr>
-            ))}</tbody>
-            <tfoot><tr>
-              <th>Total</th><th>{s.total.rmus}</th><th>{s.total.transformers}</th><th>{kva(s.total.installedKva)}</th><th></th>
-              <th>{kva(s.total.demandKw)}</th><th>{kva(s.total.demandKva)}</th><th>{pctText(s.total.loadingPct)}</th><th></th>
-              <th>{s.total.mvCurrentA === undefined ? '—' : fmt(s.total.mvCurrentA, 1)}</th>
-            </tr></tfoot>
-          </table>
-        </div>
-      )}
-      <p className="m">Demand of the main boards below each substation (load schedules and SLD feeders). Loading limit {s.limitPct} % (Project settings); N−1 is the substation with its largest unit out.</p>
-    </section>
+    <ResultCards>
+      <ResultCard label="Load" value={`${kva(s.total.demandKva)} kVA`} sub={`${pctText(s.total.loadingPct)} of ${kva(s.total.installedKva)} kVA installed`} />
+      <ResultCard label="Transformers" value={`${s.total.transformers} units`} sub={`${s.total.rmus} RMUs · ${kva(s.total.installedKva)} kVA`} />
+      <ResultCard label="MV supply" value={grid ? `${grid.kv} kV` : '—'} sub={`${loops} loop${loops === 1 ? '' : 's'} · ${s.total.mvCurrentA === undefined ? '—' : fmt(s.total.mvCurrentA, 1)} A`} />
+      <ResultCard label="Standby" value={sets ? `${sets} set${sets === 1 ? '' : 's'}` : '—'} sub={sets ? `Firm N−1 ${kva(firm)} kVA` : 'No generators'} />
+    </ResultCards>
   );
 }
 

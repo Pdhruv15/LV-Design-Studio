@@ -96,6 +96,7 @@ describe('sheet formulas — electrical functions', () => {
 
   it('TXSIZE, FAULTKA and KVAR: transformer rating and fault level, capacitor kvar', () => {
     expect(v('=TXSIZE(900)')).toBe(1000);
+    expect(v('=TXSIZE(1400)')).toBe(1500); // the market list, as Tx & Gen sizing uses
     expect(v('=TXSIZE(1000)')).toBe(1000);
     expect(err('=TXSIZE(3200)')).toBe('#N/A');
     expect(v('=FAULTKA(1000,6)')).toBeCloseTo(25.26, 2); // 1.05 · 1 443 A ÷ 0.06

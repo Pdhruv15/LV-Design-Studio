@@ -18,9 +18,75 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.483', date: '2026-12-16',
+    version: '2.496', date: '2026-12-17',
     items: [
       { title: 'Busway PE and the earth riser cable', text: 'Boards fed from a busbar riser\'s tap-off no longer set the size of the earth riser cable: the busway\'s own PE (its housing) carries their earth faults. A busway without an integral PE can be marked on the Busbar riser page (Busway PE → None (separate)); its tap-off boards then count in the earth riser cable size by the adiabatic check.' },
+    ]
+  },
+  {
+    version: '2.495', date: '2026-12-17',
+    items: [
+      { title: 'MV generation checks', text: 'MV supply and RMUs (MV side tab) now checks the MV sources of each grid source against the demand of the main boards it feeds: N−1 capacity (gensets with the largest set out, batteries and grid-forming PV or wind, against the demand), generation share (PV, wind and battery as a percentage of the demand), reverse power (generation above the demand: export to the grid, or sources must curtail in an island) and, with the grid off, which sources hold the island.' }
+    ]
+  },
+  {
+    version: '2.494', date: '2026-12-17',
+    items: [
+      { title: 'Transformer size list in Project settings', text: 'Project settings, Sizing targets: pick the project\'s transformer size list (DEWA, Market standard or My catalogue). It is the same list as Tx & Gen sizing, so both stay in step, and the MV side Transformers tab offers its sizes and names it. Existing projects keep the list they had.' }
+    ]
+  },
+  {
+    version: '2.493', date: '2026-12-17',
+    items: [
+      { title: 'Transformer kVA picked from the size list', text: 'The transformer rating in the board form (Supply) and in the in-line transformer fields is now a dropdown of the project\'s size list, with Other… to type any rating. A new size moves the impedance to the typical value for that size, unless you typed your own impedance.' }
+    ]
+  },
+  {
+    version: '2.492', date: '2026-12-17',
+    items: [
+      { title: 'Add an HV/MV or MV/MV transformer to a grid source', text: 'MV side, under the grid sources: pick an intake transformer (HV/MV or MV/MV) for a grid source. It starts at 132 kV (HV/MV) or 33 kV (MV/MV), sized at the next rating above the transformers it feeds, with the typical impedance; change the HV kV, kVA, uk %, units or X/R as needed. The fault level above is then the one at its HV side, and the Ik″ column shows the level at the MV bus. The SLD names it, for example 132/11 kV 40 MVA.' }
+    ]
+  },
+  {
+    version: '2.491', date: '2026-12-17',
+    items: [
+      { title: 'HV/MV and MV/MV intake transformers in the fault calculations', text: 'A grid source on the MV side can now carry an HV/MV or MV/MV transformer, with the fault level entered at its HV side. Fault levels, RMU checks, load flow and the SLD short circuit then use the level at the MV bus through that transformer, and the report names it. Intake ratings run from 3.15 to 100 MVA, and the typical impedance bands now continue above 6.3 MVA. The fields to add one on the MV side are not in a form yet; that change waits for approval.' }
+    ]
+  },
+  {
+    version: '2.490', date: '2026-12-17',
+    items: [
+      { title: 'MV side has tabs and a Substations grid', text: 'MV side has tabs: Substations, Transformers, RMUs, Grid & generators. The Substations tab lists one row per transformer under merged substation, loop and RMU cells; edit names, loop, RMU configuration and kVA in place; Ctrl+Enter inserts a transformer below.' }
+    ]
+  },
+  {
+    version: '2.489', date: '2026-12-17',
+    items: [
+      { title: 'Step-up transformers sized from the source', text: 'When you first enter a step-up transformer for a generator, PV, battery or wind source on the MV side, it now starts at the next standard size at or above the source\'s rated kVA (all its sets together), with the typical impedance for that size (from your Transformers catalogue when it has one), instead of the source\'s exact kVA at 6 %. A step-up is sized from what the source puts out, not from load. Step-ups already entered stay as they are. The fault level, load flow and SLD short-circuit paths now share one check of when a step-up is complete.' }
+    ]
+  },
+  {
+    version: '2.487', date: '2026-12-17',
+    items: [
+      { title: 'One typical impedance for every new transformer', text: 'A transformer added on the SLD, by Fed from → transformer, from the Space plan, as a TCL summary row or in line on a cable now gets its impedance from the same place: your Transformers catalogue, else the typical value for its rating (4 % up to 630 kVA, 5 % up to 1,250, 6 % up to 2,500, 7 % above). A 1,000 kVA transformer dropped on the SLD now starts at 5 % instead of 6 %, and a Space plan transformer up to 630 kVA at 4 % instead of 5 %. Impedances already stored on a project\'s transformers stay as they are.' }
+    ]
+  },
+  {
+    version: '2.486', date: '2026-12-17',
+    items: [
+      { title: 'MV side transformers use the project\'s size list', text: 'The kVA lists in MV side → Transformers (adding transformers and each transformer card) now offer the sizes of the list chosen in Tx & Gen sizing (DEWA, market standard or your catalogue), the same list the "Size needed" figure comes from. DEWA stays the default, so a project that never changed it sees the same 500, 1,000 and 1,500 kVA choices. A rating already on a transformer stays in its list.' }
+    ]
+  },
+  {
+    version: '2.485', date: '2026-12-16',
+    items: [
+      { title: 'Transformer sizes from one list, and 7 % impedance above 2,500 kVA', text: 'The spreadsheet TXSIZE function, the Quick calcs transformer table and the Database template now take their sizes from the same market standard list as Tx & Gen sizing, Load assessment and Space plan (or from your Transformers catalogue), so TXSIZE can now return 1,500 kVA. The typical impedance for a transformer above 2,500 kVA, such as 3,150 kVA, is now 7 % instead of 6 % when the catalogue gives none. Impedances already stored on a project\'s transformers stay as they are.' }
+    ]
+  },
+  {
+    version: '2.482', date: '2026-12-16',
+    items: [
+      { title: 'Assistant commands on the command line and MCP', text: 'lvds run_command takes the Project Assistant\'s commands (create boards, a building with its levels, project details, rename panels) with the same checks and preview as the Assistant panel, and never sets ratings, cable sizes, breakers or loads. A change to what is already in the project needs the preview\'s summary typed back as a second confirmation. check_command checks a command without a project, and mv_schedule gives the MV side substation schedule.' },
     ]
   },
   {

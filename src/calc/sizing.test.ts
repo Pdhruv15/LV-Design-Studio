@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyAllRecommendations, recommend, sizeGenerator, sizePfc, sizeTransformer } from './sizing';
+import { applyAllRecommendations, recommend, sizeGenerator, sizePfc } from './sizing';
 import { evaluateProject } from './electrical';
 import { sampleProject } from '../data/sampleProject';
 import type { Feeder, Project } from '../types';
@@ -16,17 +16,6 @@ const project = (feeders: Feeder[], extra: Partial<Project> = {}): Project => ({
   boards: [{ id: 'MDB', name: 'M', sourceKva: 1000, sourceImpedancePct: 5 }],
   feeders,
   ...extra
-});
-
-describe('transformer sizing', () => {
-  it('demand × (1 + growth) ÷ max loading → next standard size', () => {
-    // 400 kW at pf 0.8 = 500 kVA → × 1.2 ÷ 0.8 = 750 kVA → 800 kVA
-    const s = sizeTransformer(project([feeder({ loadKw: 400 })]));
-    expect(s.demandKva).toBeCloseTo(500, 6);
-    expect(s.designKva).toBeCloseTo(750, 6);
-    expect(s.recommendedKva).toBe(800);
-    expect(s.adequate).toBe(true); // 1000 kVA installed
-  });
 });
 
 describe('power factor correction', () => {

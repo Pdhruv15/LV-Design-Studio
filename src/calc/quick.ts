@@ -2,6 +2,7 @@ import { ambientCorrectionFactor, cables, getCable } from './cableTable';
 import { C_MAX, cableImpedance, faultCurrentKA, rOperatingOhmPerKm, selectCableRuns, transformerImpedance, zMagnitude } from './electrical';
 import { STARTERS } from './motor';
 import { breakerRatings } from './sizing';
+import { MARKET_TX_KVA } from './sizeLists';
 import type { StarterType } from '../types';
 
 /** Everyday electrical calculators, independent of the project: current
@@ -244,8 +245,8 @@ export function cableCandidates(currentA: number, opts: { lengthM: number; phase
   });
 }
 
-/** Standard distribution transformer ratings for the reference table. */
-export const TX_RATINGS_KVA = [250, 315, 400, 500, 630, 800, 1000, 1250, 1500, 1600, 2000, 2500];
+/** Distribution transformer ratings for the reference table: the market standard sizes from 250 to 2,500 kVA. */
+export const TX_RATINGS_KVA = MARKET_TX_KVA.filter((k) => k >= 250 && k <= 2500);
 
 /** A capacitor bank in equal standard steps covering the kvar: the smallest
  * step that needs no more than `maxSteps` steps (a typical 6–8 step relay). */

@@ -123,6 +123,7 @@ describe('RMU checks and labels', () => {
     expect(rmuLabel(project([tx('MDB-1', 1000, { rmu: 'RMU-9' })]), 'RMU-9')).toBe('RMU-9 · 11 kV'); // as before
     expect(rmuRatings(p, 'RMU-1')).toBe('12 kV, 630 A, 21 kA 3 s, SF6, T-off switch-fuse 100 A, authority owned');
     expect(gridLabel(p.gridSources![0])).toBe('11 kV · 500 MVA');
+    expect(gridLabel({ id: 'G', name: 'G', kv: 11, intakeTx: { role: 'hv-mv', hvKv: 132, kva: 40000, zPct: 10 } })).toBe('132/11 kV 40 MVA · 440 MVA');
     expect(mvNetworkText(p)).toContain('G (DEWA) 11 kV, S″kQ 500 MVA (26.2 kA), X/R 10');
     expect(mvNetworkText(project([tx('MDB-1', 1000)]))).toBeUndefined();
     expect(mvMinNetworkText(p)).toContain('no minimum MV fault level is entered');

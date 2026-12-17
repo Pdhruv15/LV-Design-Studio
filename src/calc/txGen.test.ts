@@ -3,6 +3,8 @@ import { sampleProject } from '../data/sampleProject';
 import { applyTransformer, defaultTxBoards, sizeGeneratorByBoards, sizeTransformers, TXGEN_DEFAULTS, typicalImpedancePct } from './txGen';
 import { buildSection, scopeOf } from '../docs/studyReport';
 import type { Project } from '../types';
+import { newInlineTx } from './scFromSld';
+import { addTransformerRow } from '../docs/txSummary';
 
 const plan = TXGEN_DEFAULTS;
 const twoMdbs: Project = {
@@ -27,6 +29,8 @@ describe('transformer per main board', () => {
     // IEC list gives the next IEC size instead.
     expect(sizeTransformers(twoMdbs, { ...plan, sizeList: 'iec' })[0].recommendedKva).toBe(800);
     expect([typicalImpedancePct(500), typicalImpedancePct(1000), typicalImpedancePct(1500)]).toEqual([4, 5, 6]);
+    // Above 2,500 kVA the next band: 3,150 kVA is 7 %, not 6 %.
+    expect([typicalImpedancePct(2500), typicalImpedancePct(3150), typicalImpedancePct(8000)]).toEqual([6, 7, 8]);
   });
 
   it('PF correction lowers the demand; too big for one transformer is split', () => {
@@ -184,5 +188,13 @@ describe('transformer sizing list and first boards on an LV supply', () => {
     expect(sizeTransformers(only, plan)).toEqual([]);
     const text = JSON.stringify(buildSection('sizing', { project: only, results: [], earthing: [], selectivity: [] }, scopeOf(only, { boards: [], downstream: true })));
     expect(text).not.toContain('undefined');
+  });
+});
+
+describe('one typical impedance for every new transformer', () => {
+  it('the in-line transformer and the summary-form row take it from typicalImpedancePct', () => {
+    expect(newInlineTx().sourceImpedancePct).toBe(typicalImpedancePct(250));
+    const { project, id } = addTransformerRow(sampleProject, 'SS-1');
+    expect(project.boards.find((b) => b.id === id)!.sourceImpedancePct).toBe(typicalImpedancePct(1500));
   });
 });
