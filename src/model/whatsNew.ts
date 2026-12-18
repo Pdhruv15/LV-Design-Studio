@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.510', date: '2026-12-18',
+    items: [
+      { title: 'MV generation in the study report', text: 'With MV sources in the project, the study report adds MV sources and MV generation checks (Transformer and standby generator sizing) and Fault levels at the MV switchboard (Short circuit), with the grid on, in an island and with bus B alone. New checks: export limit, MV switchgear rating, genset minimum load, step-up transformer loading and battery hours. Only what applies to the project\'s generation is shown: a genset-only project gets no battery, PV or step-up rows.' }
+    ]
+  },
+  {
     version: '2.509', date: '2026-12-18',
     items: [
       { title: 'Results go out of date after MV changes', text: 'Adding, removing or switching off an MV source (gensets, solar PV, battery, wind), or changing the grid source or an RMU, now marks the fault level, cable checks, earthing, protection and sizing results as out of date, so they are run again. Before, they could still show as current with the old fault levels.' }

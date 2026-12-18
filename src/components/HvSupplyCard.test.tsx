@@ -197,4 +197,59 @@ describe('HvSupplyCard: MV generation checks', () => {
     expect(host.textContent).toContain('Island generation exceeds demand by 9,000 kVA: sources must curtail');
     expect(host.textContent).toContain('Island held by Sync Panel');
   });
+
+  it('shows kWh only with a battery, Min load % only with a genset, and Export limit / switchgear only when a grid has MV sources', () => {
+    const tables = () => [...document.querySelectorAll('table')];
+    const mvTable = () => tables().find((t) => [...t.querySelectorAll('thead th')].some((h) => h.textContent === 'kVA per set'))!;
+    const blur = (el: HTMLInputElement, v: string) => act(() => { el.value = v; el.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); });
+
+    // No MV sources: none of the conditional columns appear
+    const noMv: Project = { ...base, gridSources: [{ id: 'GRID-1', name: '11 kV Grid', kv: 11, faultMva: 250 }] };
+    act(() => root.render(<Harness key="no-mv" initial={noMv} />));
+    expect([...tables()[0].querySelectorAll('thead th')].map((h) => h.textContent)).not.toContain('Export limit (kVA)');
+    expect([...tables()[0].querySelectorAll('thead th')].map((h) => h.textContent)).not.toContain('MV switchgear kA / s');
+    expect([...mvTable().querySelectorAll('thead th')].map((h) => h.textContent)).not.toContain('kWh');
+    expect([...mvTable().querySelectorAll('thead th')].map((h) => h.textContent)).not.toContain('Min load %');
+
+    // Genset only: Min load % shown (placeholder 30), kWh hidden; Export limit & switchgear shown on grid row
+    const genOnly: Project = {
+      ...noMv,
+      mvSources: [{ id: 'DG-1', name: 'DG 1', kind: 'generator', kva: 2000 }]
+    };
+    act(() => root.render(<Harness key="gen-only" initial={genOnly} />));
+    expect([...tables()[0].querySelectorAll('thead th')].map((h) => h.textContent)).toContain('Export limit (kVA)');
+    expect([...tables()[0].querySelectorAll('thead th')].map((h) => h.textContent)).toContain('MV switchgear kA / s');
+    const genHeaders = [...mvTable().querySelectorAll('thead th')].map((h) => h.textContent);
+    expect(genHeaders).toContain('Min load %');
+    expect(genHeaders).not.toContain('kWh');
+    const minLoadIn = document.querySelector<HTMLInputElement>('input[aria-label="DG 1 min load %"]')!;
+    expect(minLoadIn.placeholder).toBe('30');
+    blur(minLoadIn, '35');
+    expect(last.mvSources![0].minLoadPct).toBe(35);
+
+    const expIn = document.querySelector<HTMLInputElement>('input[aria-label="11 kV Grid export limit (kVA)"]')!;
+    blur(expIn, '4000');
+    expect(last.gridSources![0].exportLimitKva).toBe(4000);
+    const swbKaIn = document.querySelector<HTMLInputElement>('input[aria-label="11 kV Grid MV switchgear kA"]')!;
+    blur(swbKaIn, '25');
+    expect(last.gridSources![0].mvSwbKa).toBe(25);
+
+    // Battery + genset: both kWh and Min load % columns appear; kWh input only on battery row, Min load % input only on genset row
+    const mixed: Project = {
+      ...noMv,
+      mvSources: [
+        { id: 'DG-1', name: 'DG 1', kind: 'generator', kva: 2000 },
+        { id: 'B-1', name: 'BESS 1', kind: 'battery', kva: 1000 }
+      ]
+    };
+    act(() => root.render(<Harness key="mixed" initial={mixed} />));
+    const mixHeaders = [...mvTable().querySelectorAll('thead th')].map((h) => h.textContent);
+    expect(mixHeaders).toContain('kWh');
+    expect(mixHeaders).toContain('Min load %');
+    expect(document.querySelector('input[aria-label="DG 1 kWh"]')).toBeNull();
+    expect(document.querySelector('input[aria-label="BESS 1 min load %"]')).toBeNull();
+    const kwhIn = document.querySelector<HTMLInputElement>('input[aria-label="BESS 1 kWh"]')!;
+    blur(kwhIn, '2000');
+    expect(last.mvSources![1].kwh).toBe(2000);
+  });
 });
