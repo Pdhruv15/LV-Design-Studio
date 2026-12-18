@@ -49,3 +49,7 @@ The mockup lists how each cell is edited (type-in, list, worked out).
 3. RMUs tab; the RMU list and side form go.
 4. Grid & generators: MV sources and MV loops grids.
 5. Ribbon tools on the MV side (Add, Delete, Fill down, Edit row), as on the load schedule.
+
+## Answer 2026-12-18
+
+N1–N8 approved as recommended ("Go ahead with recommendationed"). The Transformers grid being built in the old table style stops (N7); step 1 (Substations tab on the load schedule grid) starts.
