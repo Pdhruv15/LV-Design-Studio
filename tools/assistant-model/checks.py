@@ -965,9 +965,10 @@ def _rebuild_boards_under(groups: List[Dict[str, Any]], sentence: str) -> None:
         return
 
     # Extract (board_type, explicit_under, fed_by_prev, each_from_prev) for clauses naming a board type.
-    parsed: List[Tuple[str, Optional[str], bool, bool]] = []
+    parsed: List[Tuple[str, Optional[str], bool, bool, Optional[str]]] = []
     for clause_text, fed_by_prev, each_from_prev in raw_clauses:
         explicit_under: Optional[str] = None
+        explicit_basis: Optional[str] = None
         body = clause_text
         um = _BOARD_EXPLICIT_UNDER_RE.match(clause_text)
         if um:
@@ -975,10 +976,14 @@ def _rebuild_boards_under(groups: List[Dict[str, Any]], sentence: str) -> None:
             if p_ref:
                 explicit_under = p_ref
                 body = um.group(1).strip()
+                if re.match(r"^(?:each|every)\b", um.group(2).strip(), re.IGNORECASE):
+                    explicit_basis = "parent"
+                elif "-" in p_ref:
+                    explicit_basis = "total"
         btype = _match_board_type_in_clause(body)
         if btype is None:
             continue
-        parsed.append((btype, explicit_under, fed_by_prev, each_from_prev))
+        parsed.append((btype, explicit_under, fed_by_prev, each_from_prev, explicit_basis))
 
     if len(parsed) != len(groups):
         return
@@ -989,15 +994,20 @@ def _rebuild_boards_under(groups: List[Dict[str, Any]], sentence: str) -> None:
         return
 
     rebuilt_under: List[Optional[str]] = []
+    rebuilt_basis: List[Optional[str]] = []
     prev_type: Optional[str] = None
-    for btype, explicit_under, fed_by_prev, each_from_prev in parsed:
+    for btype, explicit_under, fed_by_prev, each_from_prev, explicit_basis in parsed:
+        basis: Optional[str] = None
         if explicit_under is not None:
             under: Optional[str] = explicit_under
+            basis = explicit_basis
         elif (fed_by_prev or each_from_prev) and prev_type is not None:
             under = prev_type
+            basis = "parent" if each_from_prev else "total"
         else:
             under = None
         rebuilt_under.append(under)
+        rebuilt_basis.append(basis)
         prev_type = btype
 
     present_types: Set[str] = set(clause_types)
@@ -1012,6 +1022,8 @@ def _rebuild_boards_under(groups: List[Dict[str, Any]], sentence: str) -> None:
                 continue
         if under is not None:
             grp["under"] = under
+            if rebuilt_basis[idx] is not None and grp.get("basis") in ("total", "parent"):
+                grp["basis"] = rebuilt_basis[idx]
         else:
             grp.pop("under", None)
 
@@ -1065,6 +1077,20 @@ _GOTO_VIEW_PHRASES: Tuple[str, ...] = tuple(
         [
             "single line diagram",
             "single-line diagram",
+            "single line diagrame",
+            "singel line diagram",
+            "sngle line diagrame",
+            "sngl line diag",
+            "one-line schematic",
+            "one line schematic",
+            "one-line diagram",
+            "one line diagram",
+            "layout drawing",
+            "panel schedule",
+            "load schdule",
+            "flor plan",
+            "layout",
+            "schematic",
             "singl line daigram",
             "single line diag",
             "bill of quantities",
@@ -1154,6 +1180,34 @@ _GOTO_STOP_WORDS: Set[str] = {
     "jump",
     "jmp",
     "navigate",
+    "pull",
+    "up",
+    "bring",
+    "switch",
+    "swich",
+    "over",
+    "straight",
+    "into",
+    "let",
+    "lets",
+    "s",
+    "i",
+    "d",
+    "id",
+    "ll",
+    "like",
+    "want",
+    "see",
+    "inspect",
+    "would",
+    "could",
+    "can",
+    "you",
+    "u",
+    "need",
+    "check",
+    "look",
+    "at",
 }
 
 
@@ -1186,7 +1240,7 @@ def _is_valid_goto_panel(raw: Any) -> Optional[str]:
 
 
 def _split_goto_words(text: str) -> List[str]:
-    tokens = [w.strip("-") for w in re.split(r"[^a-z0-9-]+", text.lower())]
+    tokens = [w.strip("-") for w in re.split(r"[^a-z0-9-]+", re.sub(r"['\u2019]s\b", "", text.lower()))]
     return [w for w in tokens if w and w not in _GOTO_STOP_WORDS]
 
 
@@ -1259,6 +1313,8 @@ def _tidy_goto(out: Dict[str, Any], sentence: Optional[str]) -> None:
     ]
     if not cur_words and sentence_words:
         out["words"] = sentence_words
+    elif sentence_words and any(" " in w for w in cur_words):
+        out["words"] = sentence_words
     elif cur_words and sentence_words and cur_words != sentence_words and any(
         w in removed_view_tokens for w in cur_words
     ):
@@ -1323,9 +1379,20 @@ _GEN_RANGE_RE = re.compile(
 )
 
 
+_BUILDING_NAME_TAIL_RE = re.compile(
+    r"(?:\s*[\u2014\u2013].*|\s+(?:set\s*up|setup|runs?|spanning|spans?|is|has|have|having|with|flors?|floors?|"
+    r"levels?|lvls?|flrs?|created|registered|defined)\b.*)$",
+    re.IGNORECASE,
+)
+
+
 def _strip_building_name_fillers(name: str) -> str:
     """Strip trailing connector/filler tokens (w/, with, having, levels, floors, etc.) from a building name."""
     cleaned = _normalize_spaces(name)
+    # Cut verbs and dashes after the name, but keep at least one word.
+    tail_cut = _BUILDING_NAME_TAIL_RE.sub("", cleaned).strip()
+    if tail_cut:
+        cleaned = tail_cut
     while cleaned:
         updated = _TRAILING_BUILDING_FILLER_RE.sub("", cleaned).strip()
         if updated == cleaned or not updated:
@@ -1404,6 +1471,11 @@ def _extract_building_parts(sentence: str) -> Tuple[Optional[str], Optional[str]
     canonical_kw = _BUILDING_WORD_MAP[kw_key]
     before_kw = norm[: m.start()].strip()
     after_kw = norm[m.end() :].strip()
+    # "a building called North Annex": the keyword is not part of the name.
+    called = re.match(r"^(?:called|named)\s+", after_kw, re.IGNORECASE)
+    if called:
+        after_kw = after_kw[called.end() :].strip()
+        canonical_kw = ""
 
     # Inverted phrasing: "set up levels GF, 1F, 2F for bldg North"
     inv = re.search(r"\s+(?:for|in|of)$", before_kw, re.IGNORECASE)
@@ -1639,6 +1711,8 @@ def tidy(reading: Dict[str, Any], sentence: Optional[str] = None) -> Dict[str, A
                 for grp in groups:
                     if not isinstance(grp, dict):
                         continue
+                    if grp.get("basis") in ("storey", "storeys", "level", "levels", "floors"):
+                        grp["basis"] = "floor"
                     if "under" in grp:
                         grp["under"] = _tidy_under(grp["under"])
                     floors = grp.get("floors")
