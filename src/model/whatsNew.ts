@@ -18,9 +18,15 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.501', date: '2026-12-17',
+    version: '2.505', date: '2026-12-18',
     items: [
       { title: 'MV generation in the study report', text: 'With MV sources in the project, the study report adds MV sources and MV generation checks (Transformer and standby generator sizing) and Fault levels at the MV switchboard (Short circuit), with the grid on, in an island and with bus B alone. New checks: export limit, MV switchgear rating, genset minimum load, step-up transformer loading and battery hours. Only what applies to the project\'s generation is shown: a genset-only project gets no battery, PV or step-up rows.' }
+    ]
+  },
+  {
+    version: '2.502', date: '2026-12-17',
+    items: [
+      { title: 'MCP: project pages to read', text: 'lvds mcp now offers read-only resources an AI program can list and attach: the project list, and for each project its summary, panels, open checks and change log. They give the same answers as the read tools, with names hidden in the same way, and never change a project.' }
     ]
   },
   {

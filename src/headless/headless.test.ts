@@ -320,4 +320,27 @@ describe('MCP server', () => {
     expect((missing.content as { text: string }[])[0].text).not.toContain(folder); // no local folders sent to the AI client
     await client.close();
   });
+
+  it('offers the projects, summary, panels, checks and change log as read-only resources', async () => {
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: 'test', version: '1.0' });
+    await Promise.all([createMcp(ctx, '1.0').connect(a), client.connect(b)]);
+    const { resources } = await client.listResources();
+    const uris = resources.map((r) => r.uri);
+    expect(uris).toContain('lvds://projects');
+    for (const page of ['summary', 'panels', 'checks', 'changes']) expect(uris).toContain(`lvds://project/Failing.json/${page}`);
+    expect(uris.some((u) => u.includes('notes.json'))).toBe(false); // not a project
+    const { resourceTemplates } = await client.listResourceTemplates();
+    expect(resourceTemplates.map((t) => t.uriTemplate).sort()).toEqual(['changes', 'checks', 'panels', 'summary'].map((n) => `lvds://project/{project}/${n}`));
+    const text = async (uri: string) => ((await client.readResource({ uri })).contents[0] as { text: string }).text;
+    expect((JSON.parse(await text('lvds://projects')) as { projects: unknown[] }).projects.length).toBeGreaterThanOrEqual(2);
+    // The same answer as the tool.
+    const tool = await client.callTool({ name: 'project_summary', arguments: { project: 'Villa.json' } });
+    expect(await text('lvds://project/Villa.json/summary')).toBe((tool.content as { text: string }[])[0].text);
+    expect((JSON.parse(await text('lvds://project/Failing.json/checks')) as { fail: number }).fail).toBeGreaterThan(0);
+    await expect(client.readResource({ uri: 'lvds://project/Missing/summary' })).rejects.toThrow();
+    const done = await client.complete({ ref: { type: 'ref/resource', uri: 'lvds://project/{project}/summary' }, argument: { name: 'project', value: 'vi' } });
+    expect(done.completion.values).toContain('Villa.json');
+    await client.close();
+  });
 });

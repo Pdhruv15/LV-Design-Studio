@@ -1,9 +1,9 @@
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { McpServer, ResourceTemplate } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { callTool, clientLabel, offeredTools, type ToolContext } from './tools';
+import { callTool, clientLabel, offeredTools, toolByName, type Tool, type ToolContext } from './tools';
 import path from 'node:path';
 import type { Project } from '../types';
-import { openProject, redactPaths } from './project';
+import { listProjects, openProject, redactPaths } from './project';
 import { ROWS_INSTRUCTIONS, compactRows } from './compact';
 import { hider, projectAlias } from './privacy';
 import { DATA_INSTRUCTIONS, cleanResult, cleanText } from './untrusted';
@@ -40,11 +40,34 @@ function hiding(tool: string, args: Record<string, unknown>, ctx: ToolContext): 
   };
 }
 
+/** Read-only resources: the same answers as the read tools, as pages a client can list and attach. Each one runs
+ * its tool through the same path as a tool call (checks, hidden names, cleaned text, compact rows). */
+const RESOURCES: { name: string; title: string; description: string; tool: string; args?: Record<string, unknown> }[] = [
+  { name: 'summary', title: 'Project summary', description: 'Headline figures: system settings, demand, transformers and their loading, panel and circuit counts, check totals.', tool: 'project_summary' },
+  { name: 'panels', title: 'Panels', description: 'Every panel in supply order with demand, current, busbar loading, voltage and fault level.', tool: 'list_panels' },
+  { name: 'checks', title: 'Open checks', description: 'What fails or needs checking, naming the panel or circuit (first 50).', tool: 'run_checks', args: { status: 'bad', limit: 50 } },
+  { name: 'changes', title: 'Change log', description: 'Changes written by these tools to this project, newest first, and whether each was undone.', tool: 'list_changes' }
+];
+
 export function createMcp(ctx: ToolContext, version: string): McpServer {
   const server = new McpServer(
     { name: 'lv-design-studio', title: 'LV Design Studio', version },
     { instructions: `${ctx.write ? WRITE_INSTRUCTIONS : READ_INSTRUCTIONS}${DATA_INSTRUCTIONS}${ctx.hideNames ? HIDDEN_INSTRUCTIONS : ''}${ctx.compactRows ? ROWS_INSTRUCTIONS : ''}` }
   );
+  /** One tool run as the client sees it: the cleaned result as JSON text, or the cleaned error message. */
+  const answer = async (t: Tool, args: Record<string, unknown>): Promise<{ ok: boolean; text: string }> => {
+    const hide = ctx.hideNames ? hiding(t.name, args, ctx) : undefined;
+    try {
+      const result = await callTool(t, args, { ...ctx, client: clientLabel(server.server.getClientVersion()) ?? 'unnamed MCP client' });
+      // Text in a result is data from project files (src/headless/untrusted.ts).
+      const cleaned = cleanResult(hide ? hide.result(result) : result);
+      // Lists of records without their repeated names (src/headless/compact.ts).
+      return { ok: true, text: JSON.stringify(ctx.compactRows ? compactRows(cleaned) : cleaned) };
+    } catch (e) {
+      const message = redactPaths((e as Error).message, ctx.folder);
+      return { ok: false, text: cleanText(hide ? hide.text(message) : message) };
+    }
+  };
   for (const t of offeredTools(ctx)) {
     server.registerTool(t.name, {
       title: t.title,
@@ -54,17 +77,29 @@ export function createMcp(ctx: ToolContext, version: string): McpServer {
         ? { title: t.title, readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
         : { title: t.title, readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false }
     }, async (args: Record<string, unknown>) => {
-      const hide = ctx.hideNames ? hiding(t.name, args, ctx) : undefined;
-      try {
-        const result = await callTool(t, args, { ...ctx, client: clientLabel(server.server.getClientVersion()) ?? 'unnamed MCP client' });
-        // Text in a result is data from project files (src/headless/untrusted.ts).
-        const cleaned = cleanResult(hide ? hide.result(result) : result);
-        // Lists of records without their repeated names (src/headless/compact.ts).
-        return { content: [{ type: 'text' as const, text: JSON.stringify(ctx.compactRows ? compactRows(cleaned) : cleaned) }] };
-      } catch (e) {
-        const message = redactPaths((e as Error).message, ctx.folder);
-        return { isError: true, content: [{ type: 'text' as const, text: cleanText(hide ? hide.text(message) : message) }] };
-      }
+      const r = await answer(t, args);
+      return r.ok ? { content: [{ type: 'text' as const, text: r.text }] } : { isError: true, content: [{ type: 'text' as const, text: r.text }] };
+    });
+  }
+  const read = async (uri: URL, tool: string, args: Record<string, unknown>) => {
+    const r = await answer(toolByName(tool)!, args);
+    if (!r.ok) throw new Error(r.text);
+    return { contents: [{ uri: uri.href, mimeType: 'application/json', text: r.text }] };
+  };
+  server.registerResource('projects', 'lvds://projects', {
+    title: 'Projects', description: 'The project files in the projects folder, newest first, with panels, circuits and status.', mimeType: 'application/json'
+  }, (uri) => read(uri, 'list_projects', {}));
+  // A project by the id list_projects gives (its file name, or project-… when names are hidden).
+  const refs = () => listProjects(ctx.folder, ctx.anywhere).map((p) => ({ ref: ctx.hideNames ? projectAlias(p.file) : p.file, name: ctx.hideNames ? projectAlias(p.file) : cleanText(p.name) }));
+  for (const r of RESOURCES) {
+    server.registerResource(r.name, new ResourceTemplate(`lvds://project/{project}/${r.name}`, {
+      list: () => ({ resources: refs().map((p) => ({ uri: `lvds://project/${encodeURIComponent(p.ref)}/${r.name}`, name: `${p.name}: ${r.title}`, mimeType: 'application/json' })) }),
+      complete: { project: (value) => refs().map((p) => p.ref).filter((x) => x.toLowerCase().startsWith(value.toLowerCase())) }
+    }), { title: r.title, description: r.description, mimeType: 'application/json' }, (uri, vars) => {
+      const raw = String(Array.isArray(vars.project) ? vars.project[0] : vars.project);
+      let project = raw;
+      try { project = decodeURIComponent(raw); } catch { /* left as given */ }
+      return read(uri, r.tool, { project, ...(r.args ?? {}) });
     });
   }
   return server;
