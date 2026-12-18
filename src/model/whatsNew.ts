@@ -18,9 +18,15 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.499', date: '2026-12-17',
+    version: '2.503', date: '2026-12-18',
     items: [
       { title: 'MV side: right-click menus and edit windows', text: 'On MV side, right-click any substation, transformer, RMU or generator for a menu of what you can do with it (edit, insert, duplicate, open its load schedule, show it on the SLD, remove). Double-click one to open its edit window, like the Load schedule: change every field, then Save as one undo step, or Esc to leave it as it was. Press F2 or Enter on a grid cell to keep editing it in place.' }
+    ]
+  },
+  {
+    version: '2.502', date: '2026-12-17',
+    items: [
+      { title: 'MCP: project pages to read', text: 'lvds mcp now offers read-only resources an AI program can list and attach: the project list, and for each project its summary, panels, open checks and change log. They give the same answers as the read tools, with names hidden in the same way, and never change a project.' }
     ]
   },
   {
