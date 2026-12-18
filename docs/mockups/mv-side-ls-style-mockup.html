@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>MV side tables in the load schedule form style (mockup)</title>
+<!-- Styles: the app's own tokens.css (Graphite dark) and the load schedule form rules from styles.css, then mockup page rules. -->
+<style>
+:root {
+  /* ---- Colour: Graphite dark (default) — neutral charcoal, no blue cast, brand amber ---- */
+  --bg: #15171A;          /* canvas behind panels; diagram background */
+  --panel: #1D2024;       /* header, sidebar, cards, dialogs */
+  --p2: #26292E;          /* raised: inputs, chips, hover rows */
+  --line: #353A41;        /* dividers, card edges */
+  --line-strong: #4A5058; /* hover edges */
+  --tx: #E6E8EB;          /* body text */
+  --mut: #A3ABB5;         /* labels, captions, table headers */
+  --acc: #F5B301;         /* primary action, selection, focus */
+  --on-acc: #1D2024;      /* text on --acc */
+  --bus: #ffb347;         /* SLD busbars */
+  --ok: #37d67a;
+  --warn: #f5c04a;
+  --bad: #ff5d6c;
+  /* Form control edges: at least 3:1 against the panel and the field fill (WCAG non-text contrast) */
+  --field-line: #6C7580;
+  --field-line-hover: #8A939E;
+
+  /* Diagram result labels and phase colours */
+  --res-cur: #7fd1ff;
+  --sel: #4aa8ff;         /* picked objects and grips in Design CAD */
+  --elv-dev: #ff5fa2;     /* ELV devices on the plan: apart from LV yellow and the selection blue */
+  --res-fault: #ff9f43;
+  --res-pf: #b784ff;
+  --ph-r: #ff6b6b;
+  --ph-y: #f5c04a;
+  --ph-b: #4aa8ff;
+  --ph-ryb: #b784ff;
+
+  /* Drawing surfaces: the SLD, riser, earthing, lux plan and Design CAD share one canvas and grid */
+  --canvas-bg: var(--bg);
+  --canvas-ink: var(--tx);         /* lines and text in the drawing's default colour */
+  --canvas-grid: #272a2f;          /* minor grid: --line at 55 % over --bg */
+  --canvas-grid-major: var(--line);
+  /* Earth pit test status on the earthing drawing and its key */
+  --pit-pass: color-mix(in srgb, var(--ok) 70%, var(--bg));
+  --pit-fail: color-mix(in srgb, var(--bad) 70%, var(--bg));
+  --pit-untested: color-mix(in srgb, var(--mut) 35%, var(--bg));
+
+  /* Overlays and elevation */
+  --backdrop: rgba(2, 6, 14, .6);
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, .4);    /* menus, popovers, hover cards */
+  --shadow-modal: 0 12px 32px rgba(0, 0, 0, .35);
+  --shadow-palette: 0 18px 48px rgba(0, 0, 0, .5);
+  --shadow-paper: 0 2px 10px rgba(0, 0, 0, .35); /* white drawing sheets */
+  --shadow-drawer: 0 -6px 18px rgba(0, 0, 0, .25); /* bottom drawers, cast upward */
+  --shadow-side: -8px 0 24px rgba(0, 0, 0, .2);    /* right-hand panels, cast left */
+  --row-sub: rgba(255, 255, 255, .015);         /* indented sub-rows in tables */
+
+  /* Aliases: names some screens used without them ever being defined, which made
+     those screens fall back to a second, light-theme palette. Kept as aliases so
+     every screen resolves to the same tokens. Prefer the short names in new CSS. */
+  --border: var(--line);
+  --accent: var(--acc);
+  --fg: var(--tx);
+  --muted: var(--mut);
+
+  /* ---- Spacing, size, radius, type (theme independent) ---- */
+  /* 4px spacing grid, control sizes and radii shared by every component */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --control-h: 32px;
+  --control-h-sm: 26px;
+  --radius-sm: 6px;
+  --radius-md: 9px;
+  --radius-lg: 12px;
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --gutter: var(--space-4);
+
+  color-scheme: dark;
+  /* Chart series (protection curves): one colour per curve, ≥3:1 on the chart background. */
+  --curve-1: #4aa8ff;
+  --curve-2: #b784ff;
+  --curve-3: #37d6c6;
+  --curve-4: #ff8fb1;
+  --curve-5: #9fd356;
+  --curve-6: #f5c04a;
+  --curve-7: #ff9f43;
+  --curve-8: #7fd1ff;
+}
+*{box-sizing:border-box}
+html,body,#root{height:100%;margin:0}
+body{background:var(--bg);color:var(--tx);font:13px/1.4 -apple-system,"Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+:where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),select,textarea){background:var(--p2);color:var(--tx);border:1px solid var(--field-line);border-radius:var(--radius-sm);padding:var(--space-1) var(--space-2);font:inherit}
+:where(input,textarea)::placeholder{color:var(--mut);opacity:1}
+:where(input,select,textarea):hover:not(:disabled){border-color:var(--field-line-hover)}
+:where(input,select,textarea):focus-visible{outline:2px solid var(--acc);outline-offset:-1px;border-color:var(--acc)}
+:where(input,select,textarea):disabled{opacity:.55;cursor:not-allowed}
+:where(input[type=checkbox],input[type=radio]){accent-color:var(--acc);width:14px;height:14px;margin:0}
+:where(.modal,.form-kv,.tbd-side,.tool-panel,.setting,.engine-controls,.results-bar,.rev-issue,.bh-guided,.pfc-design) :where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),select){min-height:var(--control-h)}
+.chip{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-1);min-height:var(--control-h);padding:0 var(--space-3);border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--p2);color:var(--tx);white-space:nowrap;line-height:1.2;text-decoration:none;transition:border-color .12s,background-color .12s}
+.chip:hover:not(:disabled){border-color:var(--line-strong);background:color-mix(in srgb,var(--p2) 80%,var(--acc))}
+.chip.on,.chip[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
+td .chip,.chip.sm{min-height:var(--control-h-sm);padding:0 var(--space-2);font-size:var(--fs-sm)}
+table{border-collapse:collapse;width:100%;min-width:560px}
+.ok{color:var(--ok)}
+.warn{color:var(--warn)}
+.bad{color:var(--bad)}
+.icon-btn.info-btn:hover{color:var(--acc)}
+.stage-title .ls-supply{font-size:var(--fs-sm);padding-left:var(--space-3);border-left:1px solid var(--line)}
+.chip.primary{background:var(--acc);color:var(--on-acc);font-weight:600;border-color:var(--acc)}
+.chip.primary:hover:not(:disabled){background:color-mix(in srgb,var(--acc) 85%,#fff);border-color:color-mix(in srgb,var(--acc) 85%,#fff)}
+.chip.bad-btn{border-color:color-mix(in srgb,var(--bad) 70%,transparent);color:var(--bad);background:transparent}
+.chip.bad-btn:hover:not(:disabled){border-color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,transparent)}
+.modal-backdrop{position:fixed;inset:0;background:var(--backdrop);display:flex;align-items:center;justify-content:center;z-index:50;padding:var(--space-5)}
+.modal{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-lg);padding:var(--space-5);width:100%;max-width:560px;max-height:calc(100vh - 2 * var(--space-5));overflow-y:auto;display:flex;flex-direction:column;gap:var(--space-3);box-shadow:var(--shadow-modal)}
+.modal h3{margin:0;font-size:16px;font-weight:600;line-height:1.3}
+.modal label{display:flex;flex-direction:column;gap:var(--space-1);font-size:var(--fs-sm);color:var(--mut)}
+.modal label.row{flex-direction:row;align-items:center;gap:var(--space-2);font-size:var(--fs-md);color:var(--tx)}
+.modal-backdrop>[tabindex="-1"]:focus{outline:none}
+input[aria-invalid=true]{border-color:var(--bad) !important;box-shadow:0 0 0 1px var(--bad)}
+.modal .form-field label{display:block;font-size:var(--fs-sm);color:var(--mut)}
+.modal-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:var(--space-2);padding-top:var(--space-3);margin-top:var(--space-1);border-top:1px solid var(--line)}
+.chip:disabled,.chip[aria-disabled=true]{opacity:.55;cursor:not-allowed}
+.sysdiag-tools .chip{padding:0 var(--space-2);min-width:var(--control-h)}
+.sd-shown .chip{padding:0 var(--space-2);min-width:var(--control-h)}
+.ls-spare-add{align-items:center}
+.ls-spare-add label{display:inline-flex;align-items:center;gap:4px;padding:0 10px;font-size:12px;border-left:1px solid var(--line)}
+table.ls tr.ls-spare td{color:var(--mut)}
+select.chip{padding:0 var(--space-2)}
+.modal-sub{margin:var(--space-1) 0 0;font-size:var(--fs-md)}
+.ls-head{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding:8px 10px;margin-bottom:8px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.ls-head label{display:inline-flex;gap:6px;align-items:center}
+.ls-head input,.ls-head select{padding:3px 6px}
+.ls-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+.ls-actions .chip{display:inline-flex;align-items:center;gap:5px}
+.ls-wrap{overflow:auto;max-height:62vh;border:1px solid var(--line);border-radius:8px}
+.icon-btn{display:inline-flex;align-items:center;justify-content:center;min-width:26px;min-height:26px;color:var(--mut);padding:0 var(--space-1);border-radius:var(--radius-sm)}
+.icon-btn:hover{color:var(--bad);background:var(--p2)}
+.icon-btn.md-del-blocked{opacity:.4}
+.ls-missing{margin:0 0 8px;padding:6px 10px;border:1px solid var(--warn);border-radius:6px}
+.db-bar .chip,.stage-head .chip{display:inline-flex;align-items:center;gap:5px}
+.form-tabs{margin:4px 0 10px}
+.form-tabs button:disabled{opacity:.45;cursor:not-allowed}
+.md-form{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.md-head{display:grid;grid-template-columns:1.2fr 1.6fr 1fr;gap:4px 16px;margin-bottom:8px;font-size:var(--fs-sm)}
+.md-head span{color:var(--mut)}
+.md-title{font-weight:700;text-align:center;font-size:var(--fs-md);grid-row:span 1}
+.md-foot{margin-top:8px;font-size:var(--fs-sm);display:grid;gap:6px}
+.md-connected{color:var(--mut)}
+.md-demand{display:flex;gap:22px;flex-wrap:wrap;align-items:center}
+.md-demand .chip{margin-left:auto}
+.md-blank{color:var(--mut)}
+.rev-table td.rev-actions .chip{margin-right:6px}
+.md-rev{margin-left:10px;color:var(--acc);font-weight:600}
+.section-title .chip{margin-left:6px;font-size:var(--fs-sm);padding:0 var(--space-2);min-height:var(--control-h-sm)}
+.sr-type-list .chip.on{background:var(--acc);color:var(--on-acc)}
+.palette-acts .icon-btn{padding:1px 3px;font-size:11px;opacity:0}
+.palette-item:hover .palette-acts .icon-btn,.palette-acts .fav.on{opacity:1}
+.sysdiag-tools .chip.on{border-color:var(--acc);color:var(--acc)}
+.gx-wrap{overflow:auto;max-height:62vh;border:1px solid var(--line);border-radius:8px}
+.gx{border-collapse:collapse;width:100%;font-size:var(--fs-sm)}
+.gx th{position:sticky;top:0;z-index:1;background:var(--panel);color:var(--mut);font-weight:600;font-size:var(--fs-xs);letter-spacing:.02em;padding:6px 6px;border-bottom:1px solid var(--line);border-right:1px solid color-mix(in srgb,var(--line) 60%,transparent);white-space:normal;line-height:1.2;vertical-align:bottom}
+.gx thead tr:first-child th.gx-group{color:var(--tx);text-align:center;border-bottom:1px solid var(--line)}
+.gx thead tr:nth-child(2) th{top:26px}
+.gx thead tr:only-child th{top:0}
+.gx th.gx-blank{border-bottom:none}
+.gx td{padding:0 6px;height:32px;border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent);border-right:1px solid color-mix(in srgb,var(--line) 45%,transparent);text-align:center;white-space:nowrap}
+.gx td.l{text-align:left}
+.gx td.gx-calc{color:var(--mut);background:color-mix(in srgb,var(--p2) 40%,transparent)}
+.gx td.gx-label{font-weight:700;text-align:left;background:var(--p2);color:var(--bus)}
+.gx td.gx-muted{opacity:.5}
+.gx td.gx-act,.gx th.gx-act{padding:0 2px;width:30px;min-width:30px;border-right:none}
+.gx td.gx-in{padding:0}
+.gx td.gx-in input,.gx td.gx-in select{width:100%;min-width:60px;height:32px;border:0;background:transparent;color:var(--tx);font:inherit;padding:0 6px;text-align:inherit;outline:none}
+.gx td.gx-in.l input{text-align:left}
+.gx td.gx-in select{cursor:pointer}
+.gx td.gx-in input:focus,.gx td.gx-in select:focus,.gx td[data-cell]:focus{box-shadow:inset 0 0 0 2px var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent)}
+.gx td[data-cell]{outline:none}
+.gx tbody tr:hover td{background:color-mix(in srgb,var(--p2) 55%,transparent)}
+.gx tfoot td{position:sticky;bottom:0;background:var(--panel);font-weight:700;border-top:1px solid var(--line);height:32px}
+td.gx-sel,.ls td.gx-sel{background:color-mix(in srgb,var(--acc) 22%,transparent) !important}
+.foot .chip{padding:0 var(--space-2);font-size:var(--fs-xs);min-height:22px}
+.modal label.ft-row.tick{flex-direction:row;align-items:center;gap:6px;font-size:12px;color:var(--tx)}
+.logo-row .chip{margin-right:6px}
+.tree-head .icon-btn{min-width:24px;padding:0 2px;flex:none}
+.tree-groupby .seg button{padding:1px 8px}
+.tree-groupby .seg button:disabled,.tree-groupby .seg button:disabled:hover{opacity:.45;cursor:not-allowed;background:transparent}
+.tree-menu{position:fixed;z-index:80;min-width:210px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px;box-shadow:var(--shadow-pop);display:flex;flex-direction:column}
+.tree-menu button{text-align:left;min-height:30px;padding:0 var(--space-3);border-radius:var(--radius-sm);font-size:13px}
+.tree-menu button:hover{background:var(--p2)}
+.tree-menu hr{border:0;border-top:1px solid var(--line);margin:3px 0}
+.tree-menu-field{display:flex;flex-direction:column;gap:3px;padding:4px 10px 6px;font-size:12px;color:var(--mut)}
+.tree-menu-field select{font-size:13px}
+.tree-menu-h{padding:5px 10px 6px;font-size:12px;font-weight:600;border-bottom:1px solid var(--line);margin-bottom:3px}
+.bb-grid .seg{align-self:flex-start}
+.bi-move .icon-btn{font-size:9px;padding:1px 3px}
+.ls-rooms{margin:0 0 8px;font-size:var(--fs-sm);padding:6px 10px;border-radius:6px;background:var(--p2)}
+.ls-rooms.warn{color:var(--warn)}
+.bom-no .icon-btn{margin-left:4px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--radius-sm);overflow:hidden}
+.seg button{border:0;background:transparent;padding:5px 12px;cursor:pointer;color:inherit;font:inherit}
+.seg button:hover:not(.on){background:var(--p2)}
+.seg button.on{background:var(--acc);color:var(--on-acc)}
+.sheet-list .st-add>.chip{width:100%}
+.chip-lite{font-size:11px;padding:1px 8px;border-radius:999px;border:1px solid var(--line)}
+.hc-fix .chip{font-size:var(--fs-xs);padding:0 var(--space-2);min-height:var(--control-h-sm)}
+.hc-fix .chip.ok{border-color:var(--ok)}
+.results-src select.chip{width:auto;max-width:260px;padding:0 26px 0 10px;border-radius:6px;color:var(--tx);background-color:var(--p2);cursor:pointer}
+.results-src select.chip:disabled{opacity:.6;cursor:default}
+.dw-option .chip.primary{align-self:flex-start}
+.palette-acts .icon-btn{opacity:1}
+.palette-item.is-fav:not(:hover):not(:focus-within) .palette-acts .icon-btn:not(.fav){display:none}
+.palette-acts .icon-btn.on{color:var(--acc)}
+.palette-q .icon-btn{padding:0 3px;font-size:11px;line-height:1}
+.eq-lhead .icon-btn.on{color:var(--acc)}
+.tree-move .tree-menu-h{display:flex;align-items:center}
+.dash-actions .chip{padding:0 var(--space-4)}
+.sheet-refs .chip{padding:0 var(--space-2);font-size:var(--fs-xs);min-height:20px}
+.modal.cm{max-width:1300px;width:96vw}
+.modal.bh{max-width:1280px;width:96vw}
+.modal.bh-guided{max-height:94vh;overflow:hidden;gap:14px}
+.mv-pop{position:absolute;left:0;top:100%;z-index:20;margin:2px 0 0;padding:2px 0;list-style:none;min-width:100%;max-height:220px;overflow:auto;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius-sm,4px);box-shadow:var(--shadow-pop);text-align:left}
+.mv-pop li{padding:3px 10px;cursor:pointer;white-space:nowrap}
+.mv-pop li.on,.mv-pop li:hover{background:var(--p2);color:var(--acc)}
+.mv-pop li.off{color:var(--mut);opacity:.55;cursor:not-allowed}
+.ls-panels{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
+.ls-panels .chip.on{border-color:var(--acc);color:var(--acc)}
+.ls-panels .ls-form{margin-left:auto}
+.ls-nav{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:8px 0 10px}
+.ls-nav .form-tabs{margin:0}
+.ls-nav .ls-panels{margin:0;flex:1}
+.ls-panels{position:relative}
+.ls-measure{position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;display:flex;gap:6px;white-space:nowrap}
+.ls-measure .chip{flex:none}
+.ls-fbar{display:inline-flex;align-items:center;gap:6px;flex-wrap:nowrap}
+.ls-fbadge{display:inline-block;min-width:16px;height:16px;line-height:16px;border-radius:8px;background:var(--acc);color:var(--on-acc);font-size:10px;font-weight:700;text-align:center}
+.ls-ftag{display:inline-flex;align-items:center;gap:var(--space-1);border:1px solid var(--acc);border-radius:12px;padding:2px 4px 2px 10px;font-size:var(--fs-sm);color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent);white-space:nowrap}
+.ls-ftag .m{color:var(--mut)}
+.ls-ftag button{display:inline-flex;align-items:center;background:transparent;border:0;color:inherit;padding:2px;border-radius:50%;cursor:pointer}
+.ls-ftag button:hover{background:color-mix(in srgb,var(--acc) 20%,transparent)}
+.ls-more .menu-btn>.chip{border-style:dashed;border-color:var(--acc);color:var(--acc)}
+.ls-fmenu{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(170px,max-content);gap:0 10px;font-size:var(--fs-sm)}
+.ls-fcol{display:flex;flex-direction:column;gap:2px;border-left:1px solid var(--line);padding-left:10px}
+.ls-fcol:first-child{border-left:0;padding-left:0}
+.ls-fopt{display:flex;justify-content:space-between;gap:12px;background:transparent;border:0;color:inherit;font:inherit;text-align:left;padding:5px 8px;border-radius:5px;cursor:pointer;white-space:nowrap}
+.ls-fopt:hover{background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.ls-fopt.on{background:color-mix(in srgb,var(--acc) 14%,transparent);color:var(--acc);font-weight:600}
+.ls-fopt .m{font-weight:400;color:var(--mut)}
+.ls-fmenu-foot{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid var(--line);margin-top:8px;padding:8px 8px 0}
+.ls-list{width:min(930px,70vw);font-size:var(--fs-sm)}
+.ls-search{display:flex;align-items:center;gap:8px;border:1px solid var(--acc);border-radius:6px;padding:4px 9px;padding-left:9px}
+.ls-search input{flex:1;border:0;background:transparent;color:inherit;font:inherit;outline:0}
+.ls-list-body{max-height:min(420px,60vh);overflow:auto;margin-top:6px}
+.ls-grp{display:flex;justify-content:space-between;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);margin:8px 2px 4px}
+.ls-grp .m{text-transform:none;letter-spacing:0}
+.ls-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:5px}
+.ls-grid .chip.kb{box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 40%,transparent)}
+.ls-list-foot{display:flex;justify-content:space-between;margin-top:8px;padding-top:6px;border-top:1px solid var(--line);font-size:11px}
+.ls-nav-sep,.ls-actions .ls-sep{display:inline-block;width:1px;height:20px;background:var(--line)}
+.ls-nav .ls-rooms{margin:0;padding:3px 10px}
+.ls-add-lbl{font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.tool-panel button:not(.link):not(.icon-btn){border:1px solid var(--line);border-radius:6px;padding:4px 10px;background:var(--p2);font-size:13px}
+.tool-panel button.primary:not(.link):not(.icon-btn){background:var(--acc);color:var(--on-acc);font-weight:600;border-color:var(--acc)}
+input[aria-invalid=true],select[aria-invalid=true],textarea[aria-invalid=true]{border-color:var(--bad)}
+.earth-pop-h .icon-btn{margin-left:auto}
+.modal.circuit-edit{max-width:640px}
+.ce-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:var(--space-2) var(--space-3)}
+.ce-grid.ce-pts{grid-template-columns:repeat(auto-fill,minmax(88px,1fr))}
+.ce-items{width:100%;border-collapse:collapse;font-size:var(--fs-sm)}
+.ce-items th{text-align:left;font-weight:500;color:var(--mut);padding:0 4px 2px}
+.ce-items td{padding:2px 4px}
+.ce-items td.num{text-align:right;white-space:nowrap}
+.ce-items input,.ce-items select{width:100%;min-width:0}
+.ce-items td:nth-child(1){width:70px}
+.ce-items td:nth-child(4),.ce-items td:nth-child(5){width:64px}
+.ce-item-add{display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap}
+.modal.row-edit{max-width:720px}
+.ce-grid .ce-wide{grid-column:1/-1}
+.ce-ro output{min-height:var(--control-h);display:flex;align-items:center;padding:0 var(--space-2);border:1px dashed var(--line);border-radius:var(--radius-md,6px);color:var(--tx)}
+.circuit-edit .ce-pane{display:flex;flex-direction:column;gap:var(--space-2);min-height:260px}
+.circuit-edit .ce-pane[hidden]{display:none}
+.chip-lite.warn{border-color:color-mix(in srgb,var(--warn) 60%,transparent)}
+.chip-lite.ok{border-color:color-mix(in srgb,var(--ok) 50%,transparent)}
+.modal .export-bar{margin:var(--space-1) 0 0;padding:var(--space-3) 0 0;border-width:1px 0 0;border-radius:0;background:none}
+.modal.whats-new{max-width:620px}
+.modal.whats-new h4{margin:var(--space-2) 0 0;font-size:var(--fs-md)}
+.cad-vpform .seg{display:flex;flex-wrap:wrap}
+.cad-vpform .seg button{flex:1;padding:4px 6px}
+.cad-dlg-g .chip,.cad-dlg-help .chip{flex:none;min-height:0;height:18px;padding:0 8px;border-radius:3px;font-size:11.5px}
+.cad-dlg-help .chip{margin-left:6px}
+body{height:auto;width:1952px;overflow:visible}
+html{height:auto}
+.m{color:var(--mut)}
+.doc{padding:18px 16px 30px;display:flex;flex-direction:column;gap:10px}
+h1{font-size:20px;margin:0}
+h2{font-size:15px;margin:18px 0 0;color:var(--tx)}
+.lead,.note{margin:0;color:var(--mut);max-width:1500px;line-height:18px}
+code{font-size:12px;color:var(--tx)}
+.notes{margin:0;padding-left:20px;color:var(--mut);line-height:18px}
+.notes b{color:var(--tx)}
+.cmp{display:grid;grid-template-columns:900px 1fr;gap:16px;align-items:start}
+.cmp img{width:900px;border:1px solid var(--line);border-radius:8px;display:block}
+.cmp figure{margin:0}
+figcaption{color:var(--mut);margin-top:6px;line-height:18px}
+table.gap{border-collapse:collapse;width:100%;font-size:12px;min-width:0}
+table.gap th,table.gap td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:middle;line-height:16px}
+table.gap thead th{background:var(--panel);color:var(--mut);font-weight:600}
+table.gap tbody th{color:var(--tx);white-space:nowrap;background:var(--panel)}
+table.gap td:last-child{color:var(--tx)}
+table.gap td{color:var(--mut)}
+table.gap.edit td{color:var(--tx)}
+.tabshot{border:1px dashed var(--line-strong);border-radius:10px;padding:10px 12px;background:var(--bg)}
+.gx-wrap{max-height:none;overflow:visible}
+.gx th{position:static}
+.gx td.b input{font-weight:700}
+.gx td .sub{font-size:11px;padding:0 6px 4px;text-align:left}
+.gx td.gx-in .sub+*{display:none}
+.gx tr.active td{background:color-mix(in srgb,var(--acc) 8%,transparent)}
+.gx td.focus{box-shadow:inset 0 0 0 2px var(--acc)}
+.gx td.st{font-weight:600}
+.gx td.ok{color:var(--ok)}.gx td.warn{color:var(--warn)}.gx td.bad{color:var(--bad)}
+.gx td.gx-calc.warn{color:var(--warn)}.gx td.gx-calc.bad{color:var(--bad)}
+.gx tfoot td.warn{color:var(--warn)}
+.gx tr.sub-tot td{font-weight:600;color:var(--tx)}
+.pop{position:relative;height:0;text-align:left;font-weight:400}
+.pop .mv-pop{top:2px;min-width:250px}
+.mv-pop .ok{color:var(--ok)}
+.tree-menu .hl{background:var(--p2);color:var(--acc)}
+.tree-menu{z-index:5}
+label.chk{display:inline-flex;align-items:center;gap:6px}
+.ls-panels .chip{min-height:28px}
+.seg button.on .m{color:inherit;opacity:.75}
+
+</style></head><body>
+<div class="doc">
+<h1>MV side tables in the load schedule's form style (proposal, 2026-12-18)</h1>
+<p class="lead">The four MV side tabs (Substations, Transformers, RMUs, Grid &amp; generators) are drawn here with the same grid the load schedule's "Connected load &amp; MD" form uses: lined cells, grouped capital headings, list cells that always show their arrow, section rows, a total row, the project header and a footer. This page uses the app's own stylesheet (Graphite dark), so a built tab can be compared with it directly. Names and figures are a made-up sample.</p>
+
+<h2>1 · Earlier mockup, what the app shows today, and this proposal</h2>
+<div class="cmp">
+  <figure><img src="mv-side-tables-today.png" alt="MV side Substations tab as built today"><figcaption>Today (main, v2.512): the Substations tab drawn from the app's code with the same sample. It is a plain table of its own, not the load schedule's grid.</figcaption></figure>
+  <table class="gap">
+    <thead><tr><th></th><th>Earlier mockup (PR 1029)</th><th>App today</th><th>This proposal</th></tr></thead>
+    <tbody>
+      <tr><th>Look</th><td>Light page, blue buttons, its own table style: never the app's look</td><td>Dark, plain table: no cell lines, small grey headings, no section rows</td><td>The load schedule's form grid, cell for cell (lines, capital group headings, amber section rows, bold total row)</td></tr>
+      <tr><th>List cells</th><td>Plain text; list only while editing</td><td>Same: nothing shows which cells can be edited</td><td>Arrow always shown, as in the load schedule (rating, config, feeds, loop…)</td></tr>
+      <tr><th>Keys</th><td>Tab, F2, ⌘Z</td><td>Per cell: Enter, F2, Tab. No copy, paste, fill down or range select</td><td>The load schedule's keys: arrows, range select, copy / paste from Excel, fill down, Delete clears, ⌘Z</td></tr>
+      <tr><th>Header</th><td>None</td><td>None</td><td>Project, owner, consultant, area, plot, location, revision: from the same Form details as the MD form</td></tr>
+      <tr><th>Tabs</th><td>Pill tabs with counts</td><td>Underlined text tabs</td><td>The load schedule's tab row: <i>Substations (5) | Transformers (14) | RMUs (5) | Grid &amp; generators</i>, then loop chips like the board chips</td></tr>
+      <tr><th>Tools</th><td>Add, Size all, Filter, Export</td><td>Add substation, Transformer to selected, Collapse</td><td>Add substation · + Transformer / + RMU / + Loop · Collapse · Size all transformers; ribbon tools work on the active row</td></tr>
+      <tr><th>Transformers</th><td>Editable grid</td><td>Old cards, one per transformer, with an Add transformers form (step 3 being built in another worktree, in the Substations table style)</td><td>One grid, with step-down / step-up / intake section rows</td></tr>
+      <tr><th>RMUs</th><td>Editable grid</td><td>A list and the Edit RMU form beside it</td><td>One grid, a section row per loop, rating and check columns</td></tr>
+      <tr><th>Grid &amp; generators</th><td>Cards, unchanged</td><td>Cards</td><td>Two grids: MV sources and MV loops</td></tr>
+      <tr><th>Totals</th><td>Four cards under the table</td><td>Four cards</td><td>Footer lines, as under the MD form</td></tr>
+      <tr><th>Edit windows, menu</th><td>Edit substation, right-click menu</td><td>Built (PR 1044): Edit substation / transformer / RMU, Insert below, Duplicate, Open load schedule, Show on SLD, Remove</td><td>Kept, plus Set rating ›, Same rating in substation, Use size needed, Move to loop ›, Copy, Paste, Fill down</td></tr>
+    </tbody>
+  </table>
+</div>
+<p class="note">Why the build did not match: the Substations tab was built on a new table component (<code>SubstationGrid</code>, <code>.mv-grid</code>) and not on the load schedule's grid (<code>ClassicGrid</code>, <code>.gx</code>), and the earlier mockup was drawn in a page style the app does not have. From now on each step's PR shows the built tab, rendered from the code the same way as the "today" picture, beside this mockup.</p>
+
+<h2>2 · Substations tab: one row per transformer, merged substation and RMU cells</h2>
+<div id="subs"></div>
+<ol class="notes">
+  <li><b>Tab row and loop chips</b> as in the load schedule (TCL summary | MDB | SMDB … then the board chips). A loop chip shows only that loop; <i>All</i> shows every loop.</li>
+  <li><b>Header</b> from Project settings → Form details, the same fields as the MD form. The bold line names the MV supply.</li>
+  <li><b>Loop section rows</b> (amber, like OUT GOING) carry the loop's feed and ring cable; each loop ends with a grey loop total. The Loop column is gone: move a substation with right-click → Move to loop, or in Edit substation.</li>
+  <li><b>Merged cells</b>: substation, ring order, RMU and the substation totals span their transformers' rows, text vertically centred.</li>
+  <li><b>List cells show their arrow</b>: Ring order, RMU config, Rating kVA, Feeds. Grey cells are worked out and cannot be typed in.</li>
+  <li><b>Rating list</b>: the project's market list; the current size and the smallest size that passes N−1 are marked.</li>
+  <li><b>Last row is blank</b>: type a name to add a substation. The bin at the row end removes the transformer (asks first if it feeds a board).</li>
+</ol>
+
+<h2>3 · Transformers tab: every transformer, step-down, step-up and intake</h2>
+<div id="tx"></div>
+<ol class="notes">
+  <li>Section rows split <b>step-down</b> (RMU tee-offs), <b>step-up</b> (generators, PV) and <b>intake</b> (HV/MV or MV/MV) transformers.</li>
+  <li><b>Size needed</b> uses the loading limit and growth; amber when larger than the fitted size. Right-click → Use size needed.</li>
+  <li>The ratio, vector, Z %, type, cooling and tap cells are lists. They feed the fault study, the BOQ and the exports.</li>
+</ol>
+
+<h2>4 · RMUs tab: one row per RMU, a section row per loop</h2>
+<div id="rmus"></div>
+<ol class="notes">
+  <li>Ring in / ring out show the neighbours in ring order; the <b>N/O</b> list sets the loop's single normally open point.</li>
+  <li><b>Checks</b>: fault kA against the RMU's kA · s rating, ring current with one leg out against the ring cable, tee-off fuse against the transformer. The side panel goes; double-click opens Edit RMU.</li>
+</ol>
+
+<h2>5 · Grid &amp; generators tab: MV sources and MV loops as two grids</h2>
+<div id="grid"></div>
+
+<h2>6 · How each cell is edited</h2>
+<table class="gap edit">
+  <thead><tr><th>Tab</th><th>Type in (text box)</th><th>List, arrow always shown</th><th>Worked out (grey, not typed)</th></tr></thead>
+  <tbody>
+    <tr><th>Substations</th><td>Substation, RMU name, Tag, Remarks</td><td>Ring order, RMU config, Rating kVA, Feeds</td><td>Way, Ratio, TCL, MD, Loading, all substation totals, Status</td></tr>
+    <tr><th>Transformers</th><td>Tag, Z %, Remarks</td><td>Substation, RMU · way, Direction, kVA, Ratio, Vector, Type, Cooling, Tap, Feeds</td><td>Demand, Loading, Size needed, LV fault kA, Status</td></tr>
+    <tr><th>RMUs</th><td>RMU name, Remarks</td><td>Substation, Config, kV, Busbar A, kA · s, Insulation, N/O, Tee-off, Fuse A, Owner</td><td>Ring in, Ring out, Tee-offs used, Fault kA, Ring A one leg out, Status</td></tr>
+    <tr><th>Grid &amp; generators</th><td>Source name, Units, Remarks; loop name, Length m</td><td>Kind, Section, kVA each, N+1, kV, X″d / fault level, Step-up tx, In service; Fed from, Ring cable, Rated A</td><td>Rated, Firm, RMUs, Substations, Demand, Ring currents, N/O at, Status</td></tr>
+  </tbody>
+</table>
+<p class="note">Every tab: cells are lined and vertically centred; merged cells keep the text in the middle of the merged height. Double-click a name opens its Edit window (PR 1044); double-click any other row opens the load schedule's Edit row window.</p>
+
+<h2>7 · Decisions (recommended in brackets)</h2>
+<table class="gap edit">
+  <thead><tr><th>#</th><th>Question</th><th>Options</th><th>Recommended</th></tr></thead>
+  <tbody>
+    <tr><th>N1</th><td>Grid behind the MV tables</td><td>A: the load schedule's grid (ClassicGrid) · B: keep today's table and restyle it</td><td>A: same look and keys everywhere</td></tr>
+    <tr><th>N2</th><td>List cells</td><td>A: arrow always shown, as in the load schedule (replaces D12) · B: plain text until edited</td><td>A</td></tr>
+    <tr><th>N3</th><td>Project header on the MV tables</td><td>A: yes, from Form details · B: none</td><td>A</td></tr>
+    <tr><th>N4</th><td>Loops</td><td>A: section rows + loop chips, no Loop column · B: keep a Loop column</td><td>A</td></tr>
+    <tr><th>N5</th><td>Totals under the Substations grid</td><td>A: footer lines like the MD form · B: keep the four cards</td><td>A</td></tr>
+    <tr><th>N6</th><td>Grid &amp; generators tab</td><td>A: two grids (sources, loops) · B: keep the cards</td><td>A</td></tr>
+    <tr><th>N7</th><td>Transformers grid now being built in the old table style (not yet committed)</td><td>A: stop it and build it on the load schedule grid · B: finish it, convert later</td><td>A: avoids building it twice</td></tr>
+    <tr><th>N8</th><td>Excel / PDF of these four schedules in the same layout</td><td>A: later, own mockup (black and white) · B: now</td><td>A</td></tr>
+  </tbody>
+</table>
+
+<h2>8 · Build steps after approval (one PR each)</h2>
+<ol class="notes">
+  <li>MV schedule models on the load schedule grid; Substations tab with tab row, loop chips, header, loop section rows and footer (replaces today's table, keeps menus and Edit windows).</li>
+  <li>Transformers tab (takes over step 3).</li>
+  <li>RMUs tab; the RMU list and side form go.</li>
+  <li>Grid &amp; generators: MV sources and MV loops grids.</li>
+  <li>Ribbon tools on the MV side (Add, Delete, Fill down, Edit row), as on the load schedule.</li>
+</ol>
+</div>
+
+<script>
+(function () {
+  const bin = '<td class="gx-act"><button class="icon-btn" title="Delete"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button></td>';
+  const noBin = '<td class="gx-act"></td>';
+  const rs = (n) => (n > 1 ? ` rowspan="${n}"` : '');
+  const sel = (v, o = {}) => `<td class="gx-in${o.l ? ' l' : ''}${o.cls ? ' ' + o.cls : ''}"${rs(o.rows)}><select><option>${v}</option></select>${o.pop || ''}</td>`;
+  const inp = (v, o = {}) => `<td class="gx-in l${o.cls ? ' ' + o.cls : ''}"${rs(o.rows)}${o.span ? ` colspan="${o.span}"` : ''}><input value="${v}"${o.ph ? ` placeholder="${o.ph}"` : ''}></td>`;
+  const calc = (v, o = {}) => `<td class="gx-calc${o.l ? ' l' : ''}${o.cls ? ' ' + o.cls : ''}"${rs(o.rows)}>${v}</td>`;
+  const lab = (n, t) => `<tr><td colspan="${n}" class="gx-label l">${t}</td>${noBin}</tr>`;
+  const st = (v, o = {}) => { const c = v === '✓' ? 'ok' : /over|✕/.test(v) ? 'bad' : 'warn'; return `<td class="l st ${c}"${rs(o.rows)}>${v}</td>`; };
+  const head = (groups, cols) => `<thead><tr>${groups.map(([t, n]) => `<th colspan="${n}" class="${t ? 'gx-group' : 'gx-blank'}">${t}</th>`).join('')}<th class="gx-blank"></th></tr><tr>${cols.map((c) => `<th>${c}</th>`).join('')}<th class="gx-act"></th></tr></thead>`;
+  const chip = (t, on) => `<button class="chip${on ? ' on' : ''}">${t}</button>`;
+  const plus = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5v14"/></svg>';
+
+  function nav(active) {
+    const tabs = [['subs', 'Substations', 5], ['tx', 'Transformers', 14], ['rmus', 'RMUs', 5], ['grid', 'Grid &amp; generators']];
+    return `<div class="ls-nav"><div class="seg form-tabs" role="tablist">${tabs.map(([id, t, n]) => `<button class="${id === active ? 'on' : ''}">${t}${n ? ` <span class="m">(${n})</span>` : ''}</button>`).join('')}</div>
+      <span class="ls-nav-sep"></span><div class="ls-panels">${chip('All loops', true)}${chip('Loop A (3)')}${chip('Loop B (2)')}</div></div>`;
+  }
+  function header(title, line) {
+    return `<div class="md-head">
+      <div><span>PROJECT:</span> <b>Demonstration Project — Not for Construction</b></div>
+      <div class="md-title">${title}</div>
+      <div><span>AREA:</span> SAMPLE DISTRICT <span class="md-rev">REV A (draft)</span></div>
+      <div><span>PLANNED COMPLETION DATE:</span> <span class="md-blank">—</span></div>
+      <div><span>OWNER:</span> Demo Owner</div>
+      <div><span>PLOT NO:</span> DEMO-001</div>
+      <div><b>${line}</b></div>
+      <div><span>CONSULTANT:</span> Demo Engineering Consultants</div>
+      <div><span>LOCATION:</span> Site MV network</div></div>`;
+  }
+  const actions = (html) => `<div class="ls-actions">${html}</div>`;
+  const frame = (active, title, line, acts, grid, foot) => `<div class="tabshot">${nav(active)}<div class="md-form">${header(title, line)}${actions(acts)}<div class="gx-wrap"><table class="gx">${grid}</table></div><div class="md-foot">${foot}</div></div></div>`;
+
+  // ---------- Substations ----------
+  const subs = [
+    { loop: 'A', ss: 'SS-01', ring: '1 of 3', rmu: 'RMU-01', cfg: 'RRTTT', used: '3 of 3 ways', tx: [['T1', 'TX-1', 1250, 'MDB-01', 350, 363, '29.0'], ['T2', 'TX-2', 1250, 'MDB-02', 350, 363, '29.0'], ['T3', 'TX-3', 1250, 'MDB-03', 350, 363, '29.0']], tot: ['3,750', '2,500', '1,088', '29.0 %', '43.5 %', '57.1'], s: '✓' },
+    { loop: 'A', ss: 'SS-02', ring: '2 of 3', rmu: 'RMU-02', cfg: 'RRTT', used: '2 of 2 ways', tx: [['T1', 'TX-4', 1600, 'MDB-04', 760, 798, '49.9'], ['T2', 'TX-5', 1600, 'MDB-05', 760, 798, '49.9']], tot: ['3,200', '1,600', '1,596', '49.9 %', '99.7 %', '83.8'], s: '✓' },
+    { loop: 'A', ss: 'SS-05', ring: '3 of 3', rmu: 'RMU-05', cfg: 'RRT', used: '1 of 1 way', tx: [['T1', 'TX-11', 1250, 'MDB-11', 300, 315, '25.2']], tot: ['1,250', '—', '315', '25.2 %', '—', '16.5'], s: 'single unit' },
+    { loop: 'B', ss: 'SS-03', ring: '1 of 2', rmu: 'RMU-03', cfg: 'RRTT', used: '2 of 2 ways', tx: [['T1', 'TX-6', 800, 'MDB-06', 393, 410, '51.2'], ['T2', 'TX-7', 800, 'MDB-07', 393, 410, '51.2']], tot: ['1,600', '800', '819', '51.2 %', '102.4 %', '43.0'], s: 'N−1 over' },
+    { loop: 'B', ss: 'SS-04', ring: '2 of 2', rmu: 'RMU-04', cfg: 'RRTTT', used: '3 of 3 ways', tx: [['T1', 'TX-8', 1600, 'MDB-08', 950, 999, '62.5'], ['T2', 'TX-9', 1600, 'MDB-09', 950, 999, '62.5'], ['T3', 'TX-10', 1600, 'MDB-10', 780, 820, '51.2']], tot: ['4,800', '3,200', '2,819', '58.7 %', '88.1 %', '147.9'], s: '✓' }
+  ];
+  const n0 = (v) => v.toLocaleString('en-US');
+  const ratingPop = `<div class="pop"><ul class="mv-pop" role="listbox"><li>500</li><li>630</li><li class="on">800 <span class="m">· fitted</span></li><li>1,000 <span class="ok">· smallest that passes N−1</span></li><li>1,250</li><li>1,600</li><li>2,000</li></ul></div>`;
+  const menu = `<div class="pop"><div class="tree-menu" style="position:absolute;left:-250px;top:20px"><div class="tree-menu-h">TX-7 · MDB-07 · SS-03</div>
+    <button>Edit transformer…<span class="m"> F2</span></button><button>Edit substation…</button><button>Edit RMU…</button><hr>
+    <button>Insert transformer below<span class="m"> ⌘↵</span></button><button>Duplicate transformer</button><button>Set rating ›</button><button>Same rating in substation</button><button class="hl">Use size needed (1,000 kVA)</button><button>Move to loop ›</button><hr>
+    <button>Copy<span class="m"> ⌘C</span></button><button>Paste<span class="m"> ⌘V</span></button><button>Fill down<span class="m"> ⌘D</span></button><hr>
+    <button>Open load schedule</button><button>Show on SLD</button><hr><button class="bad">Remove transformer…</button></div></div>`;
+  const NSUB = 20;
+  let rows = '';
+  const loops = { A: ['LOOP A — 11 kV RING FROM MV SWITCHBOARD MVS-1, SECTION A · 3C × 240 mm² Cu XLPE · 400 A', ['8,200', '', '2,999', '36.6 %', '', '157.4']], B: ['LOOP B — 11 kV RING FROM MV SWITCHBOARD MVS-1, SECTION B · 3C × 240 mm² Cu XLPE · 400 A', ['6,400', '', '3,636', '56.8 %', '', '190.9']] };
+  for (const L of ['A', 'B']) {
+    rows += lab(NSUB, loops[L][0]);
+    for (const s of subs.filter((x) => x.loop === L)) {
+      const n = s.tx.length;
+      s.tx.forEach((t, i) => {
+        const [way, tag, kva, mdb, tcl, md, ld] = t;
+        const pick = tag === 'TX-7';
+        rows += `<tr${pick ? ' class="active"' : ''}>`;
+        if (i === 0) rows += inp(s.ss, { rows: n, cls: 'b' }) + sel(s.ring, { rows: n }) + `<td class="gx-in l"${rs(n)}><input value="${s.rmu}"><div class="sub m">${s.used}</div></td>` + sel(s.cfg, { rows: n });
+        rows += calc(way) + inp(tag) + sel(n0(kva), { cls: pick ? 'focus' : '', pop: pick ? ratingPop : '' }) + calc('11 / 0.433') + sel(mdb, { l: true }) + calc(n0(tcl)) + calc(n0(md)) + calc(`${ld} %`, { cls: +ld > 80 ? 'bad' : '' });
+        if (i === 0) rows += s.tot.map((v, k) => calc(v, { rows: n, cls: (k === 4 && parseFloat(v) > 100 ? 'warn' : '') })).join('') + st(s.s, { rows: n }) + inp(s.ss === 'SS-05' ? 'Second unit planned' : '', { rows: n });
+        rows += (pick ? `<td class="gx-act">${menu}</td>` : bin) + '</tr>';
+      });
+    }
+    const t = loops[L][1];
+    rows += `<tr class="sub-tot"><td colspan="9" class="gx-calc l"><b>TOTAL LOOP ${L}</b></td><td class="gx-calc">${L === 'A' ? '2,870' : '3,466'}</td><td class="gx-calc">${t[2]}</td><td class="gx-calc"></td>${t.map((v) => calc(v)).join('')}<td class="gx-calc"></td><td class="gx-calc"></td>${noBin}</tr>`;
+  }
+  rows += `<tr>${inp('', { ph: 'Type a new substation…', span: 2 })}${'<td></td>'.repeat(NSUB - 2)}${noBin}</tr>`;
+  const subsGrid = head([['SUBSTATION', 2], ['RING MAIN UNIT', 2], ['TRANSFORMER', 4], ['LOAD', 4], ['SUBSTATION TOTAL', 6], ['', 2]],
+    ['NAME', 'RING ORDER', 'RMU', 'CONFIG', 'WAY', 'TAG', 'RATING kVA', 'RATIO kV', 'FEEDS (LV MAIN BOARD)', 'TCL kW', 'MD kVA', 'LOADING', 'INSTALLED kVA', 'FIRM N−1 kVA', 'DEMAND kVA', 'LOADING', 'N−1 LOADING', 'MV CURRENT A', 'STATUS', 'REMARKS'])
+    + `<tbody>${rows}</tbody><tfoot><tr><td colspan="9" class="l">TOTAL · 2 LOOPS · 5 SUBSTATIONS · 5 RMUs · 11 TRANSFORMERS</td><td>6,336</td><td>6,635</td><td></td><td>14,600</td><td></td><td>6,635</td><td>45.4 %</td><td></td><td>348.3</td><td class="l warn">2 to check</td><td></td><td></td></tr></tfoot>`;
+  const subsActs = `<button class="chip">${plus} Add substation</button><span class="seg"><button>${plus} Transformer</button><button>${plus} RMU</button><button>${plus} Loop</button></span>
+    <label class="m chk"><input type="checkbox"> Collapse to substations</label><span class="ls-sep"></span><button class="chip">Size all transformers</button>`;
+  const subsFoot = `<div class="md-demand"><span>INSTALLED: <b>14,600 kVA</b></span><span>MAX. DEMAND: <b>6,635 kVA</b></span><span>LOADING: <b>45.4 %</b> (limit 80 %)</span><span>MV CURRENT: <b>348.3 A</b></span><span>STANDBY: <b>3 × 2,000 kVA</b> gensets, N+1, firm 4,000 kVA</span></div>
+    <div class="md-demand"><span class="m">N−1 = largest unit out · up to 3 transformers per RMU (RRTTT) · a 4th starts a second RMU in the same substation</span><button class="chip">Edit form details…</button></div>`;
+  document.getElementById('subs').innerHTML = frame('subs', 'SCHEDULE OF MV SUBSTATIONS, TRANSFORMERS &amp; RMUs', '11 kV SUPPLY · SOURCE: UTILITY GRID VIA MVS-1', subsActs, subsGrid, subsFoot);
+
+  // ---------- Transformers ----------
+  const fault = { 1250: '27.8', 1600: '35.6', 800: '17.8', 2500: '—' };
+  const need = { 'TX-1': [1000], 'TX-2': [1000], 'TX-3': [1000], 'TX-4': [1500], 'TX-5': [1500], 'TX-6': [1000, 'up'], 'TX-7': [1000, 'up'], 'TX-8': [1600], 'TX-9': [1600], 'TX-10': [1250], 'TX-11': [500, 'down'] };
+  const NTX = 18;
+  let tr = lab(NTX, 'STEP-DOWN — RMU TEE-OFFS TO LV MAIN BOARDS');
+  for (const s of subs) for (const [way, tag, kva, mdb, , md, ld] of s.tx) {
+    const [nd, flag] = need[tag];
+    tr += `<tr>${inp(tag)}${sel(s.ss)}${sel(`${s.rmu} · ${way}`, { l: true })}${sel('Step-down', { l: true })}${sel(n0(kva))}${sel('11 / 0.433')}${sel('Dyn11')}${inp(kva >= 1600 ? '6.0' : kva >= 1250 ? '5.5' : '5.0')}${sel('Oil · hermetic', { l: true })}${sel('ONAN')}${sel('±2 × 2.5 %')}${sel(mdb, { l: true })}${calc(n0(md))}${calc(`${ld} %`)}${calc(n0(nd), { cls: flag === 'up' ? 'warn' : flag === 'down' ? 'm' : '' })}${calc(fault[kva])}${st(flag === 'up' ? 'size up' : '✓')}${inp(flag === 'down' ? 'Kept for growth' : '')}${bin}</tr>`;
+  }
+  tr += lab(NTX, 'STEP-UP — GENERATORS AND PV TO THE MV SWITCHBOARD');
+  for (const n of [1, 2, 3]) tr += `<tr>${inp(`GT-${n}`)}${sel('MVS-1')}${sel('Section B', { l: true })}${sel('Step-up', { l: true })}${sel('2,500')}${sel('0.415 / 11')}${sel('YNd11')}${inp('6.0')}${sel('Oil · hermetic', { l: true })}${sel('ONAN')}${sel('±2 × 2.5 %')}${sel(`Genset 1 · set ${n}`, { l: true })}${calc('2,000')}${calc('80.0 %')}${calc('2,500')}${calc('—')}${st('✓')}${inp('')}${bin}</tr>`;
+  tr += lab(NTX, 'INTAKE — HV/MV OR MV/MV');
+  tr += `<tr>${inp('', { ph: 'Type to add an intake transformer…', span: 3 })}${'<td></td>'.repeat(NTX - 3)}${noBin}</tr>`;
+  const txGrid = head([['TRANSFORMER', 4], ['RATING', 4], ['CONSTRUCTION', 3], ['LOAD', 4], ['FAULT', 1], ['', 2]],
+    ['TAG', 'SUBSTATION', 'RMU · WAY', 'DIRECTION', 'kVA', 'RATIO kV', 'VECTOR', 'Z %', 'TYPE', 'COOLING', 'TAP', 'FEEDS', 'DEMAND kVA', 'LOADING', 'SIZE NEEDED kVA', 'LV FAULT kA', 'STATUS', 'REMARKS'])
+    + `<tbody>${tr}</tbody><tfoot><tr><td colspan="4" class="l">TOTAL · 11 STEP-DOWN · 3 STEP-UP</td><td>22,100</td><td colspan="7"></td><td>6,635</td><td></td><td></td><td></td><td class="l warn">2 to size up</td><td></td><td></td></tr></tfoot>`;
+  const txActs = `<button class="chip">${plus} Add transformer</button><span class="seg"><button class="on">All</button><button>Step-down</button><button>Step-up</button><button>Intake</button></span><span class="ls-sep"></span><button class="chip">Size all transformers</button><button class="chip">Same rating in substation</button>`;
+  const txFoot = `<div class="md-demand"><span>STEP-DOWN: <b>11 units · 14,600 kVA</b></span><span>STEP-UP: <b>3 × 2,500 kVA</b></span><span class="m">Size needed = demand × growth ÷ loading limit (80 %), next size on the project's list</span><button class="chip">Edit form details…</button></div>`;
+  document.getElementById('tx').innerHTML = frame('tx', 'SCHEDULE OF TRANSFORMERS', '11 kV SUPPLY · SOURCE: UTILITY GRID VIA MVS-1', txActs, txGrid, txFoot);
+
+  // ---------- RMUs ----------
+  const rm = [
+    ['A', 'RMU-01', 'SS-01', 'RRTTT', 'MVS-1 A', 'RMU-02', '—', '3 of 3', '100', '12.4', '157.4', '✓'],
+    ['A', 'RMU-02', 'SS-02', 'RRTT', 'RMU-01', 'RMU-05', '—', '2 of 2', '125', '11.9', '157.4', '✓'],
+    ['A', 'RMU-05', 'SS-05', 'RRT', 'RMU-02', 'MVS-1 A', 'R2', '1 of 1', '100', '11.3', '157.4', '✓'],
+    ['B', 'RMU-03', 'SS-03', 'RRTT', 'MVS-1 B', 'RMU-04', '—', '2 of 2', '63', '12.1', '190.9', '✓'],
+    ['B', 'RMU-04', 'SS-04', 'RRTTT', 'RMU-03', 'MVS-1 B', '—', '3 of 3', '125', '11.6', '190.9', 'no N/O in loop B']
+  ];
+  const NR = 18;
+  let rr = '';
+  for (const L of ['A', 'B']) {
+    rr += lab(NR, loops[L][0]);
+    for (const r of rm.filter((x) => x[0] === L)) rr += `<tr>${inp(r[1])}${sel(r[2])}${sel(r[3])}${sel('12')}${sel('630')}${sel('20 kA · 3 s', { l: true })}${sel('SF6')}${calc(r[4], { l: true })}${calc(r[5], { l: true })}${sel(r[6])}${calc(r[7])}${sel('Fuse', { l: true })}${sel(r[8])}${sel('Utility', { l: true })}${calc(`${r[9]} / 20`)}${calc(`${r[10]} / 400`)}${st(r[11])}${inp('')}${bin}</tr>`;
+  }
+  rr += `<tr>${inp('', { ph: 'Type a new RMU…', span: 2 })}${'<td></td>'.repeat(NR - 2)}${noBin}</tr>`;
+  const rmuGrid = head([['RING MAIN UNIT', 3], ['RATINGS', 4], ['RING', 3], ['TEE-OFFS', 4], ['CHECKS', 3], ['', 1]],
+    ['NAME', 'SUBSTATION', 'CONFIG', 'kV', 'BUSBAR A', 'kA · s', 'INSULATION', 'RING IN', 'RING OUT', 'N/O', 'USED', 'DEVICE', 'FUSE A / RELAY', 'OWNER', 'FAULT kA / RATED', 'RING A ONE LEG OUT / CABLE', 'STATUS', 'REMARKS'])
+    + `<tbody>${rr}</tbody><tfoot><tr><td colspan="10" class="l">TOTAL · 5 RMUs · 11 TEE-OFFS USED</td><td>11 of 11</td><td colspan="5"></td><td class="l warn">1 to check</td><td></td><td></td></tr></tfoot>`;
+  const rmuActs = `<button class="chip">${plus} Add RMU</button><button class="chip">Set normally open point…</button><span class="ls-sep"></span><button class="chip">Same ratings for all RMUs</button>`;
+  const rmuFoot = `<div class="md-demand"><span class="m">Fault kA from the fault study at each RMU; ring current with one leg out = the whole loop's MV current on one cable</span><button class="chip">Edit form details…</button></div>`;
+  document.getElementById('rmus').innerHTML = frame('rmus', 'SCHEDULE OF RING MAIN UNITS', '11 kV · 2 LOOPS · 5 RMUs', rmuActs, rmuGrid, rmuFoot);
+
+  // ---------- Grid & generators ----------
+  const NS = 14;
+  let sr = lab(NS, 'GRID SUPPLY');
+  sr += `<tr>${inp('Utility intake')}${sel('Grid', { l: true })}${sel('A')}${inp('1')}${sel('—')}${sel('—')}${calc('—')}${calc('—')}${sel('11')}${sel('250 MVA', { l: true })}${sel('—', { l: true })}${sel('Yes')}${st('✓')}${inp('')}${bin}</tr>`;
+  sr += lab(NS, 'GENERATORS — SYNC PANEL ON MVS-1, SECTION B');
+  sr += `<tr>${inp('Genset 1')}${sel('Generator', { l: true })}${sel('B')}${inp('3')}${sel('2,000')}${sel('Yes')}${calc('6,000')}${calc('4,000')}${sel('0.415')}${sel('X″d 15 %', { l: true })}${sel('GT-1…GT-3', { l: true })}${sel('Yes')}${st('✓')}${inp('')}${bin}</tr>`;
+  sr += `<tr class="sub-tot"><td colspan="6" class="gx-calc l"><b>SYNC PANEL · 3 SETS</b></td>${calc('6,000')}${calc('4,000')}<td colspan="6" class="gx-calc"></td>${noBin}</tr>`;
+  sr += lab(NS, 'RENEWABLES AND STORAGE');
+  sr += `<tr>${inp('', { ph: 'Type to add PV, BESS or wind…', span: 3 })}${'<td></td>'.repeat(NS - 3)}${noBin}</tr>`;
+  const srcGrid = head([['SOURCE', 3], ['UNITS', 5], ['CONNECTION', 4], ['', 2]],
+    ['NAME', 'KIND', 'SECTION', 'UNITS', 'kVA EACH', 'N+1', 'RATED kVA', 'FIRM kVA', 'kV', 'X″d / FAULT LEVEL', 'STEP-UP TX', 'IN SERVICE', 'STATUS', 'REMARKS']) + `<tbody>${sr}</tbody>`;
+  const NL = 15;
+  let lr = '';
+  lr += `<tr>${inp('Loop A')}${sel('MVS-1', { l: true })}${sel('A')}${sel('11')}${sel('3C × 240 mm² Cu XLPE', { l: true })}${sel('400')}${inp('1,850')}${calc('3')}${calc('3')}${calc('2,999')}${calc('78.7')}${calc('157.4')}${calc('RMU-05 R2', { l: true })}${st('✓')}${inp('')}${bin}</tr>`;
+  lr += `<tr>${inp('Loop B')}${sel('MVS-1', { l: true })}${sel('B')}${sel('11')}${sel('3C × 240 mm² Cu XLPE', { l: true })}${sel('400')}${inp('1,200')}${calc('2')}${calc('2')}${calc('3,636')}${calc('95.5')}${calc('190.9')}${calc('—', { l: true })}${st('no N/O')}${inp('')}${bin}</tr>`;
+  lr += `<tr>${inp('', { ph: 'Type a new loop…', span: 2 })}${'<td></td>'.repeat(NL - 2)}${noBin}</tr>`;
+  const loopGrid = head([['LOOP', 4], ['RING CABLE', 3], ['ON THE LOOP', 3], ['CURRENT A', 2], ['', 3]],
+    ['NAME', 'FED FROM', 'SECTION', 'kV', 'CABLE', 'RATED A', 'LENGTH m', 'RMUs', 'SUBSTATIONS', 'DEMAND kVA', 'BOTH LEGS', 'ONE LEG OUT', 'N/O AT', 'STATUS', 'REMARKS']) + `<tbody>${lr}</tbody>`;
+  const gridActs = `<button class="chip">${plus} Add source</button><span class="seg"><button>${plus} Genset</button><button>${plus} PV</button><button>${plus} BESS</button><button>${plus} Wind</button></span><span class="ls-sep"></span><button class="chip">${plus} Add loop</button>`;
+  const gridFoot = `<div class="md-demand"><span>MV SUPPLY: <b>11 kV, 250 MVA</b></span><span>STANDBY: <b>6,000 kVA rated, 4,000 kVA firm</b></span><span>LOOPS: <b>2</b></span><button class="chip">Edit form details…</button></div>`;
+  document.getElementById('grid').innerHTML = `<div class="tabshot">${nav('grid')}<div class="md-form">${header('MV SOURCES AND LOOPS', '11 kV SUPPLY · SOURCE: UTILITY GRID VIA MVS-1')}${actions(gridActs)}<div class="gx-wrap"><table class="gx">${srcGrid}</table></div><div class="gx-wrap" style="margin-top:10px"><table class="gx">${loopGrid}</table></div><div class="md-foot">${gridFoot}</div></div></div>`;
+
+  document.head.appendChild(document.createElement('style')).textContent = '@page{size:1952px ' + (Math.ceil(document.documentElement.scrollHeight) + 4) + 'px;margin:0}';
+})();
+
+</script>
+</body></html>
