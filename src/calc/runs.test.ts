@@ -124,4 +124,20 @@ describe('values given from upstream in a run', () => {
     expect(staleStudies(run, edit({ incomer: { cableCsaMm2: 185, lengthM: 20 } }))).toEqual(STUDY_KEYS);
     expect(fingerprint(edit({ allowedA: 500 }), 'vd')).not.toBe(fingerprint(base, 'vd'));
   });
+
+  it('marks the fault studies out of date when the grid source or an MV source changes, not voltage drop', () => {
+    const withGrid: Project = { ...sampleProject, gridSources: [{ id: 'GRID-1', name: 'Source 1', kv: 11, faultMva: 250 }] };
+    const run = runCalculations(withGrid);
+    const notVd = STUDY_KEYS.filter((k) => k !== 'vd');
+    const genset: Project = { ...withGrid, mvSources: [{ id: 'MVS-1', name: 'Genset 1', kind: 'generator', kva: 2000, units: 3, nPlusOne: true, xdPct: 15 }] };
+    expect(staleStudies(run, genset)).toEqual(notVd);
+    expect(staleStudies(run, { ...withGrid, gridSources: [{ ...withGrid.gridSources![0], off: true }] })).toEqual(notVd);
+    const runGen = runCalculations(genset);
+    expect(staleStudies(runGen, { ...genset, mvSources: [{ ...genset.mvSources![0], off: true }] })).toEqual(notVd);
+    expect(staleStudies(runGen, { ...genset })).toEqual([]);
+    for (const k of notVd) expect(fingerprint(genset, k)).not.toBe(fingerprint(withGrid, k));
+    // Projects without MV sources keep their fingerprints (older results stay current).
+    expect(fingerprint(withGrid, 'fault')).toContain('GRID-1');
+    expect(fingerprint(sampleProject, 'fault')).toBe(fingerprint({ ...sampleProject, mvSources: [] }, 'fault'));
+  });
 });
