@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type MouseEvent } from 'react';
 import type { Project, Rmu } from '../types';
 import { Page, ResultCard, ResultCards } from './ui';
 import { substationSchedule } from '../calc/substationSchedule';
@@ -6,12 +6,15 @@ import { rmuChecks } from '../calc/hvSupply';
 import { mvFirmKva, mvRatedKva, mvSourcesOf } from '../calc/mvSources';
 import { saveRmu } from '../model/rmuEdit';
 import { addMvSource } from '../model/hvSupply';
+import { addTransformerOnRmu } from '../model/mvGrow';
 import { fmtFixed as fmt } from '../util/format';
 import HvSupplyCard from './HvSupplyCard';
 import RmuEditForm from './RmuEditForm';
 import SubstationGrid from './SubstationGrid';
 import SubstationsCard from './SubstationsCard';
 import TransformersTab from './TransformersTab';
+import MvMenu, { type MvMenuItem } from './MvMenu';
+import { mvSourceMenu, useMvDialogs } from './MvEditDialogs';
 
 const kva = (v?: number) => (v === undefined ? '—' : `${fmt(v, 0)}`);
 const pctText = (v?: number) => (v === undefined ? '—' : `${fmt(v, 1)} %`);
@@ -21,7 +24,7 @@ const pctText = (v?: number) => (v === undefined ? '—' : `${fmt(v, 1)} %`);
  * generators. The LV side stays on the SLD and the load schedules. */
 type Tab = 'subs' | 'tx' | 'rmus' | 'grid';
 
-export default function MvSidePage({ project, onChange, onCreate, onStatus, rmu, onRmu }: {
+export default function MvSidePage({ project, onChange, onCreate, onStatus, rmu, onRmu, onOpenSchedule, onShowOnSld }: {
   project: Project;
   onChange: (p: Project) => void;
   onCreate: (next: Project, message: string) => void;
@@ -29,6 +32,9 @@ export default function MvSidePage({ project, onChange, onCreate, onStatus, rmu,
   /** The RMU open in the RMUs tab (kept by the app, so the SLD can open one here). */
   rmu?: string;
   onRmu: (name: string | undefined) => void;
+  /** Open a main board's load schedule / show it on the SLD (right-click menus); the menu items are left out without them. */
+  onOpenSchedule?: (boardId: string) => void;
+  onShowOnSld?: (boardId: string) => void;
 }) {
   const [tab, setTab] = useState<Tab>(rmu ? 'rmus' : 'subs');
   useEffect(() => { if (rmu) setTab('rmus'); }, [rmu]);
@@ -43,15 +49,15 @@ export default function MvSidePage({ project, onChange, onCreate, onStatus, rmu,
       </div>
       <div className="mv-main" role="tabpanel" aria-labelledby={`mv-tab-${tab}`}>
         {tab === 'subs' && <>
-          <SubstationGrid project={project} onChange={onChange} onStatus={onStatus} />
+          <SubstationGrid project={project} onChange={onChange} onStatus={onStatus} onOpenSchedule={onOpenSchedule} onShowOnSld={onShowOnSld} />
           <MvSummary project={project} />
         </>}
-        {tab === 'tx' && <TransformersTab project={project} onChange={onChange} onCreate={onCreate} onStatus={onStatus} />}
-        {tab === 'rmus' && <RmuPanel project={project} onChange={onChange} onStatus={onStatus} rmu={rmu} onRmu={onRmu} />}
+        {tab === 'tx' && <TransformersTab project={project} onChange={onChange} onCreate={onCreate} onStatus={onStatus} onOpenSchedule={onOpenSchedule} onShowOnSld={onShowOnSld} />}
+        {tab === 'rmus' && <RmuPanel project={project} onChange={onChange} onStatus={onStatus} rmu={rmu} onRmu={onRmu} onShowOnSld={onShowOnSld} />}
         {tab === 'grid' && <>
           <HvSupplyCard part="grid" project={project} onChange={onChange} />
-          <GeneratorsRow project={project} onChange={onChange} />
-          <HvSupplyCard part="sources" project={project} onChange={onChange} />
+          <GeneratorsRow project={project} onChange={onChange} onStatus={onStatus} />
+          <HvSupplyCard part="sources" project={project} onChange={onChange} onStatus={onStatus} />
           <SubstationsCard project={project} onChange={onChange} onStatus={onStatus} />
         </>}
       </div>
@@ -78,7 +84,9 @@ function MvSummary({ project }: { project: Project }) {
 }
 
 /** Generator sets on the MV side, one card each, and the sync panel they run on together. */
-function GeneratorsRow({ project, onChange }: { project: Project; onChange: (p: Project) => void }) {
+function GeneratorsRow({ project, onChange, onStatus }: { project: Project; onChange: (p: Project) => void; onStatus: (m: string) => void }) {
+  const dialogs = useMvDialogs({ project, onChange, onStatus });
+  const [menu, setMenu] = useState<{ x: number; y: number; title: string; items: MvMenuItem[] }>();
   const gens = mvSourcesOf(project).filter((s) => s.kind === 'generator');
   const running = gens.filter((g) => !g.off);
   const sets = running.reduce((n, g) => n + (g.units ?? 1), 0);
@@ -90,7 +98,8 @@ function GeneratorsRow({ project, onChange }: { project: Project; onChange: (p: 
       ) : (
         <div className="mv-tx-cards">
           {gens.map((g) => (
-            <article key={g.id} className="mv-tx-card" aria-label={g.name}>
+            <article key={g.id} className="mv-tx-card" aria-label={g.name} onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, title: g.name, items: mvSourceMenu(project, g.id, onChange, onStatus, dialogs.open) }); }}
+              onDoubleClick={(e: MouseEvent<HTMLElement>) => { if (!(e.target as HTMLElement).closest('select,input,button,label')) dialogs.open({ kind: 'generator', id: g.id }); }}>
               <header><b>{g.name}</b> <span className="m">· section {g.section ?? 'A'}{g.off ? ' · out of service' : ''}</span></header>
               <dl className="mv-tx-stats">
                 <dt>Sets</dt><dd>{g.units ?? 1} × {kva(g.kva)} kVA{g.nPlusOne ? ' (N+1)' : ''}</dd>
@@ -111,14 +120,30 @@ function GeneratorsRow({ project, onChange }: { project: Project; onChange: (p: 
         </div>
       )}
       <p className="m">Edit the sets, X″d, N+1 and step-up transformers in MV sources below.</p>
+      {menu && <MvMenu x={menu.x} y={menu.y} title={menu.title} items={menu.items} onClose={() => setMenu(undefined)} />}
+      {dialogs.node}
     </section>
   );
 }
 
 /** Every RMU with its checks; the chosen one opens the Edit RMU form in place. */
-function RmuPanel({ project, onChange, onStatus, rmu, onRmu }: {
-  project: Project; onChange: (p: Project) => void; onStatus: (m: string) => void; rmu?: string; onRmu: (name: string | undefined) => void;
+function RmuPanel({ project, onChange, onStatus, rmu, onRmu, onShowOnSld }: {
+  project: Project; onChange: (p: Project) => void; onStatus: (m: string) => void; rmu?: string; onRmu: (name: string | undefined) => void; onShowOnSld?: (boardId: string) => void;
 }) {
+  const dialogs = useMvDialogs({ project, onChange, onStatus, onRmuRenamed: onRmu });
+  const [menu, setMenu] = useState<{ x: number; y: number; title: string; items: MvMenuItem[] }>();
+  function rmuMenu(e: MouseEvent<HTMLElement>, name: string) {
+    e.preventDefault();
+    const feeds = project.boards.find((b) => b.rmu?.trim() === name);
+    const add = () => { const r = addTransformerOnRmu(project, name); if (r.project !== project) onChange(r.project); onStatus(r.message); };
+    setMenu({ x: e.clientX, y: e.clientY, title: name, items: [
+      { label: 'Edit RMU…', onClick: () => dialogs.open({ kind: 'rmu', name }) },
+      { label: 'Add transformer', onClick: add },
+      ...(feeds && onShowOnSld ? [{ label: 'Show on SLD', onClick: () => onShowOnSld(feeds.id) }] : []),
+      'separator',
+      { label: 'Delete RMU…', danger: true, disabled: !!feeds, title: feeds ? `${name} feeds ${feeds.id}: it cannot be deleted` : undefined, onClick: () => dialogs.open({ kind: 'delete-rmu', name }) }
+    ] });
+  }
   const checks = useMemo(() => rmuChecks(project), [project]);
   const names = useMemo(() => [...new Set([...checks.map((c) => c.rmu), ...(project.rmus ?? []).map((r) => r.name)])], [checks, project.rmus]);
   const [error, setError] = useState<string>();
@@ -143,7 +168,7 @@ function RmuPanel({ project, onChange, onStatus, rmu, onRmu }: {
         const rec = project.rmus?.find((x) => x.name === n);
         const worst = c?.checks.some((k) => k.status === 'bad') ? 'bad' : c?.checks.some((k) => k.status === 'warn') ? 'warn' : c?.checks.length ? 'ok' : 'm';
         return (
-          <li key={n} className={n === open ? 'on' : undefined}>
+          <li key={n} className={n === open ? 'on' : undefined} onContextMenu={(e) => rmuMenu(e, n)} onDoubleClick={() => dialogs.open({ kind: 'rmu', name: n })}>
             <button type="button" className="link" aria-pressed={n === open} onClick={() => onRmu(n === open ? undefined : n)}>{n}</button>
             <span className="m"> {rec?.config ?? ''}{c?.transformers.length ? ` → ${c.transformers.join(', ')}` : ''}</span>
             <span className={worst}> {worst === 'bad' ? '✕' : worst === 'warn' ? '!' : worst === 'ok' ? '✓' : ''}</span>
@@ -155,6 +180,8 @@ function RmuPanel({ project, onChange, onStatus, rmu, onRmu }: {
         {checks.find((x) => x.rmu === open)?.checks.map((k) => <div key={k.label} className={k.status}>{k.text}</div>)}
       </>}
       {error && !open && <p className="bad" role="alert">{error}</p>}
+      {menu && <MvMenu x={menu.x} y={menu.y} title={menu.title} items={menu.items} onClose={() => setMenu(undefined)} />}
+      {dialogs.node}
     </aside>
   );
 }

@@ -22,5 +22,5 @@ describe('assistant-model generator', () => {
       expect(bundle.train.length).toBeLessThanOrEqual(17000);
       expect(bundle.valid.length).toBeGreaterThanOrEqual(250);
     }
-  });
+  }, 30_000); // builds 16,000+ training lines: past 5 s on a busy CI runner
 });
