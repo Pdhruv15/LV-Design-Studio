@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.514', date: '2026-12-18',
+    items: [
+      { title: 'Earth fault loop on a busway without integral PE', text: 'For a busbar riser marked Busway PE → None (separate), the earth fault loop to each tap-off board now runs back through the earth riser cable (its typed size, 95 mm² when none is readable) instead of the busway housing. Phase faults are unchanged.' },
+    ]
+  },
+  {
     version: '2.512', date: '2026-12-18',
     items: [
       { title: 'MV side: the left tree', text: 'MV side: the left tree shows the grid, loops, substations, RMUs and transformers. Click to find a substation in the grid, double-click to edit, right-click for its menu, drag a substation to another loop or place in the ring.' }
