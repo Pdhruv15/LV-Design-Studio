@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { newProject, type Board, type Project } from '../types';
 import { mvPlan } from '../diagram/mvArrangement';
 import {
-  addRmuTo, addSubstation, canMoveSubstation, moveSubstation, newSubstationName, renameSubstation, rmuChoices, rmuChoiceText, rmuConfig, rmuNormallyOpen,
-  setSubstationOwner, substationNames, substationRows, txRmu, txSubstation, updateSubstation
+  addRmuTo, addSubstation, canMoveSubstation, deleteSubstation, moveSubstation, moveSubstationTo, newSubstationName, renameSubstation, rmuChoices, rmuChoiceText, rmuConfig, rmuNormallyOpen,
+  setSubstationOwner, substationIsEmpty, substationNames, substationRows, txRmu, txSubstation, updateSubstation
 } from './substations';
 
 const tx = (id: string, extra: Partial<Board> = {}): Board => ({ id, name: id, kind: 'MDB', sourceKva: 1000, sourceImpedancePct: 6, ...extra });
@@ -81,6 +81,32 @@ describe('Substations card: edits', () => {
     // SS-3 is on the ring now (its RMU is drawn), so it moves like the others.
     expect(substationNames(moveSubstation(p, 'SS-3', -1))).toEqual(['SS-1', 'SS-3', 'SS-2']);
     expect(moveSubstation(p, 'SS-1', -1)).toBe(p);
+  });
+
+  it('dragging a substation puts it before another one on the same ring', () => {
+    const q = moveSubstationTo(p, 'SS-3', 'SS-1');
+    expect(substationNames(q)).toEqual(['SS-3', 'SS-1', 'SS-2']);
+    expect(mvPlan(q).order.slice(0, 3)).toEqual(expect.arrayContaining(['MDB-1']));
+    expect(substationNames(moveSubstationTo(p, 'SS-1', 'SS-3'))).toEqual(['SS-2', 'SS-1', 'SS-3']);
+    expect(substationNames(moveSubstationTo(p, 'ss-2', 'ss-1'))).toEqual(['SS-2', 'SS-1', 'SS-3']);
+  });
+
+  it('a drop that changes nothing returns the same project', () => {
+    expect(moveSubstationTo(p, 'SS-1', 'SS-2')).toBe(p); // already just before it
+    expect(moveSubstationTo(p, 'SS-1', 'SS-1')).toBe(p);
+    expect(moveSubstationTo(p, 'SS-1', 'SS-9')).toBe(p);
+    expect(moveSubstationTo(p, 'SS-9', 'SS-1')).toBe(p);
+  });
+
+  it('only an empty substation can be deleted, and its record goes', () => {
+    const withRec = { ...p, substations: [rec('SS-7', { building: 'Block' }), rec('SS-1')] };
+    expect(substationIsEmpty(withRec, 'SS-7')).toBe(true);
+    expect(substationIsEmpty(withRec, 'SS-1')).toBe(false);
+    const r = deleteSubstation(withRec, 'SS-7');
+    expect(r.problem).toBeUndefined();
+    expect(r.project.substations!.map((x) => x.name)).toEqual(['SS-1']);
+    expect(substationNames(r.project)).not.toContain('SS-7');
+    expect(deleteSubstation(withRec, 'SS-1')).toEqual({ project: withRec, problem: 'SS-1 still holds an RMU or a transformer' });
   });
 
   it('a rename reaches the main boards, the RMU records and the record; a name in use is refused', () => {

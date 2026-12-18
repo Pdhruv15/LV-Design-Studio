@@ -184,6 +184,7 @@ import { useUnsaved } from './model/unsaved';
 import { CompareDialog, ConflictDialog, ExternalChangeBar } from './components/SaveDialogs';
 const PreferencesDialog = onDemand(() => import('./components/PreferencesDialog'));
 import PanelTree from './components/PanelTree';
+import MvTree from './components/MvTree';
 import { moveBoard, moveSummary, reorderBoard } from './model/moveBoard';
 const ProjectsDashboard = lazy(() => import('./components/ProjectsDashboard'));
 import { NameDialog, UnsavedDialog } from './components/FileDialogs';
@@ -306,6 +307,7 @@ export default function App() {
   const [scheduleRibbon, setScheduleRibbon] = useState<RibbonActions['schedule']>();
   const [panelsTx, setPanelsTx] = useState<number | undefined>();
   const [mvRmu, setMvRmu] = useState<string | undefined>();
+  const [mvFocus, setMvFocus] = useState<{ id: string; n: number }>();
   const [emgKva, setEmgKva] = useState<number>();
   const [dbTab, setDbTab] = useState<string>(); // the Database tab the Load assessment's Edit standards… opens
   // The SLD menu's Repeat branch on other floors: Panels opens on that tab with this board picked.
@@ -2127,7 +2129,14 @@ export default function App() {
       )}
 
       <div className="app">
-        {!showTree ? <span /> : <PanelTree
+        {!showTree ? <span /> : view === 'mv-side' ? <MvTree
+          project={project}
+          onChange={(p) => setProject(p, { step: true })}
+          onStatus={setStatus}
+          onPick={(id) => setMvFocus({ id, n: Date.now() })}
+          onOpenSchedule={(id) => { setActiveBoardId(id); setView('load-schedule'); }}
+          onShowOnSld={(id) => { setView('design'); selectBoard(id); }}
+        /> : <PanelTree
           project={project}
           results={allResults}
           view={view}
@@ -2381,7 +2390,7 @@ export default function App() {
             {view === 'calculators' && <QuickCalcs project={project} />}
             {view === 'panels' && <PanelsPage key={`${panelsTx ?? 0}-${emgKva ?? ''}`} emergencyKva={emgKva} initialTab={repeatRoot ? 'repeat' : undefined} repeatRoot={repeatRoot} project={project} onChange={(p) => setProject(p, { step: true })} onStatus={setStatus} onBuilding={() => setView('building')}
               onCreated={(next, m, added) => { setProject(next, { step: true }); setCreatedPanelIds(added); setStatus(m); }} />}
-            {view === 'mv-side' && <MvSidePage project={project} onChange={(p) => setProject(p, { step: true })} onStatus={setStatus} rmu={mvRmu} onRmu={setMvRmu}
+            {view === 'mv-side' && <MvSidePage project={project} onChange={(p) => setProject(p, { step: true })} onStatus={setStatus} rmu={mvRmu} onRmu={setMvRmu} focus={mvFocus} onFocus={setMvFocus}
               onOpenSchedule={(id) => { setActiveBoardId(id); setView('load-schedule'); }} onShowOnSld={(id) => { setView('design'); selectBoard(id); }}
               onCreate={(next, m) => { setProject(next, { step: true }); setStatus(m); }} />}
             {view === 'earth-schematic' && <EarthingView project={project} onChange={(p) => setProject(p, { step: true })} onSheets={openEarthSheet} />}

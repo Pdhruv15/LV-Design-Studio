@@ -7,7 +7,7 @@ import {
   type EditResult, type GenDraft, type SubstationDraft, type TxDraft
 } from '../model/mvEdit';
 import { saveRmu } from '../model/rmuEdit';
-import { rmuChoiceText, rmuChoices, substationNames, substationRows } from '../model/substations';
+import { deleteSubstation, rmuChoiceText, rmuChoices, substationNames, substationRows } from '../model/substations';
 import { mainBoards, txSizeOptions, txTag } from '../model/transformers';
 import { txUnits } from '../model/earthingPlan';
 import { fmtFixed as fmt } from '../util/format';
@@ -242,7 +242,8 @@ export type MvDlg =
   | { kind: 'generator'; id: string }
   | { kind: 'remove-tx'; id: string }
   | { kind: 'delete-rmu'; name: string }
-  | { kind: 'delete-gen'; id: string };
+  | { kind: 'delete-gen'; id: string }
+  | { kind: 'delete-ss'; name: string };
 
 /** The window a menu or a double-click asked for, and what saving it does: one `onChange` and one status line. */
 export function useMvDialogs({ project, onChange, onStatus, onRmuRenamed }: { project: Project; onChange: (p: Project) => void; onStatus: (m: string) => void; onRmuRenamed?: (name: string) => void }) {
@@ -279,6 +280,8 @@ export function useMvDialogs({ project, onChange, onStatus, onRmuRenamed }: { pr
     if (b) node = <MvConfirm title={`Remove ${txTag(project, b.id) ?? 'the transformer'} from ${b.id}?`} message="The board and its load schedule stay." confirmLabel="Remove transformer" onClose={close} onConfirm={() => commit(removeTransformer(project, dlg.id))} />;
   } else if (dlg?.kind === 'delete-rmu') {
     node = <MvConfirm title={`Delete ${dlg.name}?`} message="It feeds no transformer." confirmLabel="Delete RMU" onClose={close} onConfirm={() => { const r = removeRmu(project, dlg.name); commit({ project: r.project, message: r.message }); }} />;
+  } else if (dlg?.kind === 'delete-ss') {
+    node = <MvConfirm title={`Delete ${dlg.name}?`} message="It holds no RMU or transformer." confirmLabel="Delete substation" onClose={close} onConfirm={() => { const r = deleteSubstation(project, dlg.name); commit({ project: r.project, message: `Deleted ${dlg.name} (undo with ⌘Z)`, problem: r.problem }); }} />;
   } else if (dlg?.kind === 'delete-gen') {
     const s = (project.mvSources ?? []).find((x) => x.id === dlg.id);
     if (s) node = <MvConfirm title={`Delete ${s.name}?`} confirmLabel="Delete" onClose={close} onConfirm={() => commit({ project: removeMvSource(project, dlg.id), message: `Deleted ${s.name} (undo with ⌘Z)` })} />;
