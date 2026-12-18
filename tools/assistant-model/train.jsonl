@@ -166,7 +166,7 @@
 {"text":"Wing Mayfair: B3 to ground & RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Wing Mayfair","levels":["B3","B2","B1","GF","RF"]}}}
 {"text":"purge DB-44 from Podium Eastgate","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
 {"text":"Podium Amber: B2-GF + RF","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Podium Amber","levels":["B2","B1","GF","RF"]}}}
-{"text":"open panel results for emdb46","expected":{"v":1,"type":"goto","words":["panel","results"],"panel":"EMDB-46"}}
+{"text":"open panel results for emdb46","expected":{"v":1,"type":"goto","words":["results"],"panel":"EMDB-46"}}
 {"text":"set Smdb16 load to 350 kW thx","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
 {"text":"drop DB-46 from Podium Westgate","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
 {"text":"need twenty nos emccs","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"EMCC","count":20,"basis":"total"}]}}}
@@ -219,7 +219,7 @@
 {"text":"setup one MDB feeds two sub main boards, 1 MCC and 3 DBs under SMDB","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"MDB","count":1,"basis":"total"},{"type":"SMDB","count":2,"basis":"total","under":"MDB"},{"type":"MCC","count":1,"basis":"total"},{"type":"DB","count":3,"basis":"total","under":"SMDB"}]}}}
 {"text":"4 final distribution boards fed from SMDB-22, 4 DB under smdb-31, then two emergency distribution boards under ESMDB 7","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":4,"basis":"total","under":"SMDB-22"},{"type":"DB","count":4,"basis":"total","under":"SMDB-31"},{"type":"EDB","count":2,"basis":"total","under":"ESMDB-07"}]}}}
 {"text":"setup thirty dbs","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":30,"basis":"total"}]}}}
-{"text":"open panel results","expected":{"v":1,"type":"goto","words":["panel","results"]}}
+{"text":"open panel results","expected":{"v":1,"type":"goto","words":["results"]}}
 {"text":"drp mdb-41 from tower zenith","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
 {"text":"floors of Wing Flint l0, 3f-6f, the roof & upper roof flr","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Wing Flint","levels":["GF","3F","4F","5F","6F","RF","URF"]}}}
 {"text":"pls set mep cons=Clarendon Systems - no.=D-4178B","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","consultant":"Clarendon Systems","number":"D-4178B"}}}
@@ -642,7 +642,7 @@
 {"text":"how many feders on mcc-sf1 with fault current under 25 ka?","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"faultKa","op":"<","value":25},"panel":"MCC-SF1"}}}
 {"text":"set MDB-42 load to 25 kW","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
 {"text":"go to setings of atrium lobby","expected":{"v":1,"type":"goto","words":["atrium","lobby"],"view":"settings"}}
-{"text":"show me panel results","expected":{"v":1,"type":"goto","words":["panel","results"]}}
+{"text":"show me panel results","expected":{"v":1,"type":"goto","words":["results"]}}
 {"text":"edits this week in project","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"week"}}}
 {"text":"create eighty distribution boards, plus renumber EDBs from 5","expected":{"v":1,"type":"refused","reason":"too-many","message":"Too many boards (limit is 50). Split this into smaller steps."}}
 {"text":"find emergency motor control centres in first floor","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"1F","boardType":"EMCC"}}}
@@ -4486,7 +4486,7 @@
 {"text":"show EMDB-17","expected":{"v":1,"type":"goto","words":[],"panel":"EMDB-17"}}
 {"text":"setup fifty-five emergency DBs under ESMDB-13","expected":{"v":1,"type":"refused","reason":"too-many","message":"Too many boards (limit is 50). Split this into smaller steps."}}
 {"text":"set up 2 SMDBs feeding four DBs and one MCC and 4 EDBs","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"SMDB","count":2,"basis":"total"},{"type":"DB","count":4,"basis":"total","under":"SMDB"},{"type":"MCC","count":1,"basis":"total","under":"SMDB"},{"type":"EDB","count":4,"basis":"total","under":"SMDB"}]}}}
-{"text":"take me to transfer switch cad drawings","expected":{"v":1,"type":"goto","words":["transfer","switch"],"view":"cad"}}
+{"text":"take me to transfer switch cad drawings","expected":{"v":1,"type":"goto","words":["transfer"],"view":"cad"}}
 {"text":"B2-GF, roof for Podium Oasis","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Podium Oasis","levels":["B2","B1","GF","RF"]}}}
 {"text":"move MDB-41 to L4","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
 {"text":"upsize the cable for emcc46, run checks","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
@@ -4929,7 +4929,7 @@
 {"text":"job folder template MEP standard","expected":{"v":1,"type":"setup","command":{"kind":"jobFolder","template":"MEP standard"}}}
 {"text":"tell me about Edb15","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-15"}}}
 {"text":"report any failures in this revision","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
-{"text":"jump to panel results for emdb-38","expected":{"v":1,"type":"goto","words":["panel","results"],"panel":"EMDB-38"}}
+{"text":"jump to panel results for emdb-38","expected":{"v":1,"type":"goto","words":["results"],"panel":"EMDB-38"}}
 {"text":"what cable size should I use for Db-44?","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
 {"text":"rename board mdb 34 as DB-LOUNGE-49","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"MDB-34","to":"DB-LOUNGE-49"}}}
 {"text":"re-number the EDBs starting 3 now","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"EDB","start":3}}}
@@ -7793,7 +7793,7 @@
 {"text":"add 6 nos dbs","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"DB","count":6,"basis":"total"}]}}}
 {"text":"take me to rooftop chiller","expected":{"v":1,"type":"goto","words":["rooftop","chiller"]}}
 {"text":"create 105 emergency DBs across Tower Solstice","expected":{"v":1,"type":"refused","reason":"too-many","message":"Too many boards (limit is 50). Split this into smaller steps."}}
-{"text":"jump to panel results","expected":{"v":1,"type":"goto","words":["panel","results"]}}
+{"text":"jump to panel results","expected":{"v":1,"type":"goto","words":["results"]}}
 {"text":"renumbr all esmdbs","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"number","type":"ESMDB","start":1}}}
 {"text":"summarize changes made today on the schedules","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"today"}}}
 {"text":"add 1 MDBs feeding 3 sub-main boards feeding 5 final distribution boards and 3 motor control centre under smdb 17","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"MDB","count":1,"basis":"total"},{"type":"SMDB","count":3,"basis":"total","under":"MDB"},{"type":"DB","count":5,"basis":"total","under":"SMDB"},{"type":"MCC","count":3,"basis":"total","under":"SMDB-17"}]}}}
@@ -8498,7 +8498,7 @@
 {"text":"show SMDBs in the 7th floor","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"7F","boardType":"SMDB"}}}
 {"text":"display failing checks for the whole campus","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
 {"text":"2 MDB feedng 5 sub-mains and one emergency main board feeding three ESMDB","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"MDB","count":2,"basis":"total"},{"type":"SMDB","count":5,"basis":"total","under":"MDB"},{"type":"EMDB","count":1,"basis":"total"},{"type":"ESMDB","count":3,"basis":"total","under":"EMDB"}]}}}
-{"text":"go to bms panel","expected":{"v":1,"type":"goto","words":["bms","panel"]}}
+{"text":"go to bms panel","expected":{"v":1,"type":"goto","words":["bms"]}}
 {"text":"renumber smdbs from 10 pls size the cable for smdb-41","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
 {"text":"go to settings in plant room","expected":{"v":1,"type":"goto","words":["plant","room"],"view":"settings"}}
 {"text":"create each DB-01 has six motor control centres","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"MCC","count":6,"basis":"parent","under":"DB-01"}]}}}
@@ -8617,7 +8617,7 @@
 {"text":"show me panels vd above 1.5%","expected":{"v":1,"type":"question","question":{"tool":"list_panels","filter":{"field":"vdPct","op":">","value":1.5}}}}
 {"text":"what changed today? and use 4c x 6 cable db-b13","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
 {"text":"plot number: Zone 19H-738, owner Cotswold Capital PLC","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","plot":"Zone 19H-738","owner":"Cotswold Capital PLC"}}}
-{"text":"jump to panel results for smdb49","expected":{"v":1,"type":"goto","words":["panel","results"],"panel":"SMDB-49"}}
+{"text":"jump to panel results for smdb49","expected":{"v":1,"type":"goto","words":["results"],"panel":"SMDB-49"}}
 {"text":"show central podium documents","expected":{"v":1,"type":"goto","words":["central","podium"],"view":"documents"}}
 {"text":"ad one nos smdb feeding 3 nos mccs and four dbs, plus 2 dbs from ss-2","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"SMDB","count":1,"basis":"total"},{"type":"MCC","count":3,"basis":"total","under":"SMDB"},{"type":"DB","count":4,"basis":"total","under":"SMDB"},{"type":"DB","count":2,"basis":"total","under":"SS-02"}]}}}
 {"text":"could you generate 3D elevation of Tower E1 B","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
@@ -9774,7 +9774,7 @@
 {"text":"hi what needs checking across the project","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
 {"text":"what panels changed today","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"today"}}}
 {"text":"plot number: 917-917, owner Exeter Properties, consultant: Lombard Design Partners LLP","expected":{"v":1,"type":"setup","command":{"kind":"projectDetails","plot":"917-917","owner":"Exeter Properties","consultant":"Lombard Design Partners LLP"}}}
-{"text":"show transfer switch","expected":{"v":1,"type":"goto","words":["transfer","switch"]}}
+{"text":"show transfer switch","expected":{"v":1,"type":"goto","words":["transfer"]}}
 {"text":"put thirty SMDBs and thirty DBs","expected":{"v":1,"type":"refused","reason":"too-many","message":"Too many boards (limit is 50). Split this into smaller steps."}}
 {"text":"prnt all scheudles","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
 {"text":"how many feeder greater than the fault limit?","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"faultKa","op":">","overLimit":true}}}}
@@ -11982,7 +11982,7 @@
 {"text":"rename panel DB-L5-46 to EMDB-GEN-43","expected":{"v":1,"type":"setup","command":{"kind":"rename","mode":"one","from":"DB-L5-46","to":"EMDB-GEN-43"}}}
 {"text":"resize Edb12 from the project","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
 {"text":"show project summary for the whole campus pls","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
-{"text":"show me ats panel schedule","expected":{"v":1,"type":"goto","words":["ats","panel"],"view":"schedule"}}
+{"text":"show me ats panel schedule","expected":{"v":1,"type":"goto","words":["ats"],"view":"schedule"}}
 {"text":"five mccs undr mp-01 & 1 edb fed by smdb-gf","expected":{"v":1,"type":"setup","command":{"kind":"boards","groups":[{"type":"MCC","count":5,"basis":"total","under":"MP-01"},{"type":"EDB","count":1,"basis":"total","under":"SMDB-GF"}]}}}
 {"text":"setup Tower Palm w/ flrs GF + second floor + Roof + 1f","expected":{"v":1,"type":"setup","command":{"kind":"building","name":"Tower Palm","levels":["GF","1F","2F","RF"]}}}
 {"text":"get total demand for the complex","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}

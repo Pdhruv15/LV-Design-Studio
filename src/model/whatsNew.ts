@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.511', date: '2026-12-18',
+    items: [
+      { title: 'Assistant: go-to ignores filler words', text: 'Typing "pull up DB-33 schedule" or "pls take me to DB-19 sld" now opens the board straight away. Polite and conversational words such as pull up, switch to, can you, pls and layout are no longer treated as part of the name you are looking for.' }
+    ]
+  },
+  {
     version: '2.510', date: '2026-12-18',
     items: [
       { title: 'MV generation in the study report', text: 'With MV sources in the project, the study report adds MV sources and MV generation checks (Transformer and standby generator sizing) and Fault levels at the MV switchboard (Short circuit), with the grid on, in an island and with bus B alone. New checks: export limit, MV switchgear rating, genset minimum load, step-up transformer loading and battery hours. Only what applies to the project\'s generation is shown: a genset-only project gets no battery, PV or step-up rows.' }
