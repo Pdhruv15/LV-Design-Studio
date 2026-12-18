@@ -18,9 +18,15 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.501', date: '2026-12-17',
+    version: '2.506', date: '2026-12-18',
     items: [
       { title: 'Assistant: go-to ignores filler words', text: 'Typing "pull up DB-33 schedule" or "pls take me to DB-19 sld" now opens the board straight away. Polite and conversational words such as pull up, switch to, can you, pls and layout are no longer treated as part of the name you are looking for.' }
+    ]
+  },
+  {
+    version: '2.502', date: '2026-12-17',
+    items: [
+      { title: 'MCP: project pages to read', text: 'lvds mcp now offers read-only resources an AI program can list and attach: the project list, and for each project its summary, panels, open checks and change log. They give the same answers as the read tools, with names hidden in the same way, and never change a project.' }
     ]
   },
   {
