@@ -24,6 +24,12 @@ export const RELEASES: Release[] = [
     ]
   },
   {
+    version: '2.509', date: '2026-12-18',
+    items: [
+      { title: 'Results go out of date after MV changes', text: 'Adding, removing or switching off an MV source (gensets, solar PV, battery, wind), or changing the grid source or an RMU, now marks the fault level, cable checks, earthing, protection and sizing results as out of date, so they are run again. Before, they could still show as current with the old fault levels.' }
+    ]
+  },
+  {
     version: '2.508', date: '2026-12-18',
     items: [
       { title: 'MV side: right-click menus and edit windows', text: 'On MV side, right-click any substation, transformer, RMU or generator for a menu of what you can do with it (edit, insert, duplicate, open its load schedule, show it on the SLD, remove). Double-click one to open its edit window, like the Load schedule: change every field, then Save as one undo step, or Esc to leave it as it was. Press F2 or Enter on a grid cell to keep editing it in place.' }

@@ -61,9 +61,18 @@ export function fingerprint(project: Project, key: StudyKey): string {
     key === 'sizing' || key === 'checks' || key === 'fault' || key === 'protection' ? project.ties ?? null : null,
     // Cable trays set the grouping factor of the cables on them.
     key === 'checks' ? [project.trays ?? null, project.feeders.map((f) => f.trayRoute ?? null)] : null,
-    // The grid fault level sets every fault level behind it (added only when given: older results stay current).
-    ...(key !== 'vd' && project.gridSources?.length ? [[project.gridSources, project.rmus ?? null, project.boards.map((b) => b.rmu ?? null)]] : [])
+    ...mvInputs(project, key)
   ]);
+}
+
+/** The MV side behind the LV boards: the grid fault level and the MV sources (gensets, PV, BESS, wind) set every
+ * fault level behind them. Added only when given, so older results stay current. */
+function mvInputs(project: Project, key: StudyKey): unknown[] {
+  if (key === 'vd') return [];
+  return [
+    ...(project.gridSources?.length ? [[project.gridSources, project.rmus ?? null, project.boards.map((b) => b.rmu ?? null)]] : []),
+    ...(project.mvSources?.length ? [project.mvSources] : [])
+  ];
 }
 
 export interface CalcRun {
@@ -104,7 +113,8 @@ function sameInputs(a: Project, b: Project, key: StudyKey): boolean {
   const i = INPUTS[key];
   return sameJson(pick(a, i.project), pick(b, i.project)) && sameList(a.boards, b.boards, i.boards) && sameList(a.feeders, b.feeders, i.feeders)
     && (!(key === 'sizing' || key === 'checks' || key === 'fault' || key === 'protection') || sameJson(a.ties, b.ties))
-    && (key !== 'checks' || (sameJson(a.trays, b.trays) && sameList(a.feeders, b.feeders, ['trayRoute'])));
+    && (key !== 'checks' || (sameJson(a.trays, b.trays) && sameList(a.feeders, b.feeders, ['trayRoute'])))
+    && sameJson(mvInputs(a, key), mvInputs(b, key));
 }
 
 /** Studies whose inputs changed since the run (all of them before any run). */
