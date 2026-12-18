@@ -179,6 +179,32 @@ export function moveSubstation(project: Project, name: string, dir: -1 | 1): Pro
   return { ...project, substations: pinned(project, order) };
 }
 
+/** Drag in the MV tree: `name` goes just before `before` in ring order; only within one ring (or among the ones not on
+ * the SLD yet), as for ▲ ▼. */
+export function moveSubstationTo(project: Project, name: string, before: string): Project {
+  const rows = substationRows(project);
+  const i = rows.findIndex((r) => key(r.name) === key(name));
+  const j = rows.findIndex((r) => key(r.name) === key(before));
+  if (i < 0 || j < 0 || i === j || rows[i].ring !== rows[j].ring || j === i + 1) return project;
+  const order = rows.filter((_, k) => k !== i);
+  order.splice(order.findIndex((r) => key(r.name) === key(before)), 0, rows[i]);
+  return { ...project, substations: pinned(project, order) };
+}
+
+/** Whether the substation holds nothing: no RMU and no transformer. */
+export function substationIsEmpty(project: Project, name: string): boolean {
+  const r = substationRows(project).find((x) => key(x.name) === key(name));
+  return !!r && !r.rmus.length && !r.transformers.length;
+}
+
+/** Delete an empty substation (its record); refused while it holds an RMU or a transformer. */
+export function deleteSubstation(project: Project, name: string): { project: Project; problem?: string } {
+  if (!substationIsEmpty(project, name)) return { project, problem: `${name.trim()} still holds an RMU or a transformer` };
+  const substations = (project.substations ?? []).filter((s) => key(s.name) !== key(name));
+  const { substations: _s, ...rest } = project;
+  return { project: substations.length ? { ...rest, substations } : rest };
+}
+
 /** Rename a substation on its main boards, its RMU records and its record; refused when another has the name. */
 export function renameSubstation(project: Project, from: string, to: string): { project: Project; problem?: string } {
   const t = to.trim();

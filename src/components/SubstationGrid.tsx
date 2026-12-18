@@ -112,9 +112,11 @@ type Sel = { board?: string; rmu?: string } | undefined;
 
 /** MV side → Substations: one row per transformer under merged substation, loop and RMU cells, with the substation's
  * totals; names, loop, RMU configuration and kVA edit in place. */
-export default function SubstationGrid({ project, onChange, onStatus, onOpenSchedule, onShowOnSld }: {
+export default function SubstationGrid({ project, onChange, onStatus, onOpenSchedule, onShowOnSld, focus, focusKey, onShowAll }: {
   project: Project; onChange: (p: Project) => void; onStatus: (m: string) => void;
   onOpenSchedule?: (boardId: string) => void; onShowOnSld?: (boardId: string) => void;
+  /** The substation the left tree picked: its rows are marked and scrolled to; "Show all" clears it. */
+  focus?: string; focusKey?: number; onShowAll?: () => void;
 }) {
   const data = useMemo(() => substationGrid(project), [project]);
   const [sel, setSel] = useState<Sel>();
@@ -122,6 +124,7 @@ export default function SubstationGrid({ project, onChange, onStatus, onOpenSche
   const [menu, setMenu] = useState<{ x: number; y: number; title: string; items: MvMenuItem[] }>();
   const dialogs = useMvDialogs({ project, onChange, onStatus });
   const host = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (focus) host.current?.querySelector('tr.focus')?.scrollIntoView?.({ block: 'nearest' }); }, [focus, focusKey]);
   const latest = useRef({ project, onChange });
   latest.current = { project, onChange };
   // Substations with nothing in them are dropped when this tab or the page is left (one undo step).
@@ -228,12 +231,13 @@ export default function SubstationGrid({ project, onChange, onStatus, onOpenSche
 
   const body: ReactNode[] = [];
   data.substations.forEach((s, si) => {
+    const isFocus = !!focus && s.named && s.name.trim().toLowerCase() === focus.trim().toLowerCase();
     if (collapsed) {
       const t = s.total;
       const st = statusOf(t, data.limitPct);
       const txs = s.rmus.flatMap((m) => m.txs);
       body.push(
-        <tr key={`c${si}`}>
+        <tr key={`c${si}`} className={isFocus ? 'focus' : undefined}>
           <td><b>{s.name}</b></td><td>{s.loopName ?? '—'}</td><td>{s.rmus.filter((m) => m.name).map((m) => [m.name, m.config].filter(Boolean).join(' · ')).join(', ') || '—'}</td>
           <td />
           <td>{txs.map((x) => x.tag ?? '—').join(', ') || '—'}</td>
@@ -258,7 +262,7 @@ export default function SubstationGrid({ project, onChange, onStatus, onOpenSche
         const t = m.txs[ti];
         const selected = t ? sel?.board === t.boardId : !!m.name && sel?.rmu === m.name && !sel?.board;
         body.push(
-          <tr key={`s${si}-${mi}-${ti}`} tabIndex={-1} className={selected ? 'on' : undefined} aria-selected={selected}
+          <tr key={`s${si}-${mi}-${ti}`} tabIndex={-1} className={[selected ? 'on' : '', isFocus ? 'focus' : ''].filter(Boolean).join(' ') || undefined} aria-selected={selected}
             onClick={() => setSel(t ? { board: t.boardId } : m.name ? { rmu: m.name } : undefined)} onFocus={() => setSel(t ? { board: t.boardId } : m.name ? { rmu: m.name } : undefined)} onKeyDown={rowKey} onContextMenu={(e) => rowMenu(e, s, m, t)} onDoubleClick={(e) => rowOpen(e, s, m, t)}>
             {first && substationCells(s, s.rowCount)}
             {ti === 0 && rmuCell(m, rows)}
@@ -296,6 +300,7 @@ export default function SubstationGrid({ project, onChange, onStatus, onOpenSche
         <button type="button" className="chip" onClick={() => insert()} title="Ctrl+Enter on a selected row">Transformer to selected</button>
         <span className="m">Tools:</span>
         <button type="button" className="chip" aria-pressed={collapsed} onClick={() => setCollapsed(!collapsed)}>{collapsed ? 'Expand' : 'Collapse to substations'}</button>
+        {focus && onShowAll && <button type="button" className="chip" title={`${focus} is marked in the grid`} onClick={onShowAll}>Show all</button>}
       </div>
       <p className="m">Loading limit {data.limitPct} % · N−1 = largest unit out · up to 3 transformers per RMU (RRTTT)</p>
       <div className="pp-table" ref={host}>

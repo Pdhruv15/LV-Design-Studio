@@ -44,6 +44,33 @@ describe('MV side page', () => {
   const begin = (label: string) => key(cell(label), 'F2');
   const edit = (label: string, v: string) => { begin(label); const i = cell(label).querySelector('input')!; type(i, v); key(i, 'Enter'); };
 
+  it('a node picked in the tree marks that substation\'s rows, "Show all" clears it, a generator shows its tab', () => {
+    const two: Project = { ...base, boards: [...base.boards, tx('MDB-3', { rmu: 'RMU-2', substation: 'SS-2' })], rmus: [...base.rmus!, { name: 'RMU-2', config: 'RRT' }] };
+    function Focused() {
+      const [project, setProject] = useState(two);
+      const [focus, setFocus] = useState<{ id: string; n: number }>();
+      return <>
+        <button id="pick-tx" onClick={() => setFocus({ id: 'tx:MDB-3', n: 1 })} />
+        <button id="pick-gen" onClick={() => setFocus({ id: 'gen:MVS-1', n: 2 })} />
+        <MvSidePage project={project} onChange={setProject} onCreate={setProject} onStatus={status} onRmu={() => {}} focus={focus} onFocus={setFocus} />
+      </>;
+    }
+    act(() => root.render(<Focused />));
+    act(() => tab('Transformers').click());
+    act(() => host.querySelector<HTMLButtonElement>('#pick-tx')!.click());
+    expect(tab('Substations').getAttribute('aria-selected')).toBe('true');
+    const marked = () => [...host.querySelectorAll('table[aria-label="Substations"] tbody tr.focus')];
+    expect(marked().length).toBe(1);
+    expect(marked()[0].textContent).toContain('MDB-3');
+    expect(marked().some((r) => r.textContent!.includes('MDB-1'))).toBe(false);
+    const all = [...host.querySelectorAll<HTMLButtonElement>('.mv-toolbar button')].find((b) => b.textContent === 'Show all')!;
+    act(() => all.click());
+    expect(marked().length).toBe(0);
+    expect([...host.querySelectorAll('.mv-toolbar button')].some((b) => b.textContent === 'Show all')).toBe(false);
+    act(() => host.querySelector<HTMLButtonElement>('#pick-gen')!.click());
+    expect(tab('Grid').getAttribute('aria-selected')).toBe('true');
+  });
+
   it('has four tabs and opens on Substations', () => {
     draw();
     const list = host.querySelector('[role="tablist"]')!;

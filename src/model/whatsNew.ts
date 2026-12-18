@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.512', date: '2026-12-18',
+    items: [
+      { title: 'MV side: the left tree', text: 'MV side: the left tree shows the grid, loops, substations, RMUs and transformers. Click to find a substation in the grid, double-click to edit, right-click for its menu, drag a substation to another loop or place in the ring.' }
+    ]
+  },
+  {
     version: '2.511', date: '2026-12-18',
     items: [
       { title: 'Assistant: go-to ignores filler words', text: 'Typing "pull up DB-33 schedule" or "pls take me to DB-19 sld" now opens the board straight away. Polite and conversational words such as pull up, switch to, can you, pls and layout are no longer treated as part of the name you are looking for.' }

@@ -15,6 +15,7 @@ import SubstationsCard from './SubstationsCard';
 import TransformersTab from './TransformersTab';
 import MvMenu, { type MvMenuItem } from './MvMenu';
 import { mvSourceMenu, useMvDialogs } from './MvEditDialogs';
+import { focusSubstation, mvTree } from '../model/mvTree';
 
 const kva = (v?: number) => (v === undefined ? '—' : `${fmt(v, 0)}`);
 const pctText = (v?: number) => (v === undefined ? '—' : `${fmt(v, 1)} %`);
@@ -24,7 +25,7 @@ const pctText = (v?: number) => (v === undefined ? '—' : `${fmt(v, 1)} %`);
  * generators. The LV side stays on the SLD and the load schedules. */
 type Tab = 'subs' | 'tx' | 'rmus' | 'grid';
 
-export default function MvSidePage({ project, onChange, onCreate, onStatus, rmu, onRmu, onOpenSchedule, onShowOnSld }: {
+export default function MvSidePage({ project, onChange, onCreate, onStatus, rmu, onRmu, onOpenSchedule, onShowOnSld, focus, onFocus }: {
   project: Project;
   onChange: (p: Project) => void;
   onCreate: (next: Project, message: string) => void;
@@ -35,9 +36,14 @@ export default function MvSidePage({ project, onChange, onCreate, onStatus, rmu,
   /** Open a main board's load schedule / show it on the SLD (right-click menus); the menu items are left out without them. */
   onOpenSchedule?: (boardId: string) => void;
   onShowOnSld?: (boardId: string) => void;
+  /** The node the left tree picked (`n` tells a second pick of the same node apart): the page shows its tab and marks its substation. */
+  focus?: { id: string; n: number };
+  onFocus?: (f: { id: string; n: number } | undefined) => void;
 }) {
   const [tab, setTab] = useState<Tab>(rmu ? 'rmus' : 'subs');
   useEffect(() => { if (rmu) setTab('rmus'); }, [rmu]);
+  useEffect(() => { if (focus) setTab(/^(gen|grid):|^gens$/.test(focus.id) ? 'grid' : 'subs'); }, [focus]);
+  const focusSs = useMemo(() => (focus ? focusSubstation(mvTree(project), focus.id) : undefined), [focus, project]);
   const s = useMemo(() => substationSchedule(project), [project]);
   const units = s.total.transformers;
   const rmus = new Set([...(project.rmus ?? []).map((r) => r.name), ...project.boards.map((b) => b.rmu?.trim()).filter(Boolean)]).size;
@@ -49,7 +55,7 @@ export default function MvSidePage({ project, onChange, onCreate, onStatus, rmu,
       </div>
       <div className="mv-main" role="tabpanel" aria-labelledby={`mv-tab-${tab}`}>
         {tab === 'subs' && <>
-          <SubstationGrid project={project} onChange={onChange} onStatus={onStatus} onOpenSchedule={onOpenSchedule} onShowOnSld={onShowOnSld} />
+          <SubstationGrid project={project} onChange={onChange} onStatus={onStatus} onOpenSchedule={onOpenSchedule} onShowOnSld={onShowOnSld} focus={focusSs} focusKey={focus?.n} onShowAll={() => onFocus?.(undefined)} />
           <MvSummary project={project} />
         </>}
         {tab === 'tx' && <TransformersTab project={project} onChange={onChange} onCreate={onCreate} onStatus={onStatus} onOpenSchedule={onOpenSchedule} onShowOnSld={onShowOnSld} />}

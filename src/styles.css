@@ -1798,6 +1798,7 @@ td.mv-ed{display:table-cell}
 .mv-pop li.on,.mv-pop li:hover{background:var(--p2);color:var(--acc)}
 .mv-pop li.off{color:var(--mut);opacity:.55;cursor:not-allowed}
 .mv-grid tr:focus{outline:none}
+.mv-grid tr.focus td{background:color-mix(in srgb,var(--acc) 10%,transparent)}
 .bh-embedded .bh-stage{max-height:none}
 @media (max-width:1100px){.pp-cols{grid-template-columns:1fr}}
 .pp-names summary{cursor:pointer}
