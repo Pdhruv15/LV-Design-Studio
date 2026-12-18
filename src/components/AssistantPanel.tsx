@@ -22,6 +22,7 @@ const SETUP_EXAMPLES = [
 ] as const;
 
 const RENAME_PREVIEW_LIMIT = 50;
+const TYPED_UNDO_RE = /^(?:please\s+)?undo(?:\s+(?:that|it|last(?:\s+(?:action|step|change))?))?[.!?]*$/i;
 
 const ASK_EXAMPLES = [
   'What is failing?',
@@ -35,6 +36,7 @@ export interface AssistantPanelProps {
   commands: Command[];
   onApply: (next: Project, message: string, addedIds?: string[]) => void;
   onUndo: () => void;
+  onRedo?: () => void;
   onOpenBoard: (id: string) => void;
   onGo: (go: NonNullable<AnswerRow['go']>) => void;
   onEditBoard: (id: string) => void;
@@ -51,15 +53,21 @@ type Reply =
   | { kind: 'goto-opened'; label: string }
   | { kind: 'goto-choices'; choices: GoItem[] }
   | { kind: 'text'; text: string }
+  | { kind: 'undone'; targetId: number; message: string }
   | { kind: 'refused'; message: string; editBoardId?: string };
 
 interface Exchange {
   id: number;
   input: string;
   reply: Reply;
-  status?: 'pending' | 'applied' | 'cancelled';
+  status?: 'pending' | 'confirm' | 'applied' | 'cancelled' | 'undone';
   appliedMessage?: string;
   appliedProject?: Project;
+  undoneProject?: Project;
+}
+
+function undoneText(message: string): string {
+  return message.replace(/\.+$/, '');
 }
 
 function boardKindName(kind: Board['kind']): string {
@@ -133,6 +141,7 @@ export default function AssistantPanel({
   commands,
   onApply,
   onUndo,
+  onRedo,
   onOpenBoard,
   onGo,
   onEditBoard,
@@ -143,15 +152,21 @@ export default function AssistantPanel({
 }: AssistantPanelProps) {
   const [draft, setDraft] = useState('');
   const [exchanges, setExchanges] = useState<Exchange[]>([]);
-  const [lastAppliedId, setLastAppliedId] = useState<number | null>(null);
   // The app stores an applied project with its own additions (ids), so the project to compare for Undo is the first
   // one received after the apply, not the object that was handed over.
   const pendingCapture = useRef<{ id: number; before: Project } | null>(null);
+  const pendingUndoCapture = useRef<{ id: number; before: Project } | null>(null);
   useEffect(() => {
     const pending = pendingCapture.current;
-    if (!pending || project === pending.before) return;
-    pendingCapture.current = null;
-    setExchanges((prev) => prev.map((ex) => (ex.id === pending.id ? { ...ex, appliedProject: project } : ex)));
+    if (pending && project !== pending.before) {
+      pendingCapture.current = null;
+      setExchanges((prev) => prev.map((ex) => (ex.id === pending.id ? { ...ex, appliedProject: project } : ex)));
+    }
+    const pendingUndo = pendingUndoCapture.current;
+    if (pendingUndo && project !== pendingUndo.before) {
+      pendingUndoCapture.current = null;
+      setExchanges((prev) => prev.map((ex) => (ex.id === pendingUndo.id ? { ...ex, undoneProject: project } : ex)));
+    }
   }, [project]);
   const nextIdRef = useRef(1);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -164,13 +179,57 @@ export default function AssistantPanel({
   const commandMap = useMemo(() => new Map(commands.map((c) => [c.id, c])), [commands]);
 
   // Keep latest props available for submitting without stale closures
-  const latestRef = useRef({ project, run, resultsStale, commands, commandMap, onPreview });
-  latestRef.current = { project, run, resultsStale, commands, commandMap, onPreview };
+  const latestRef = useRef({ project, run, resultsStale, commands, commandMap, onPreview, exchanges, onUndo });
+  latestRef.current = { project, run, resultsStale, commands, commandMap, onPreview, exchanges, onUndo };
 
   const submit = useCallback((raw: string) => {
     const text = raw.trim();
     if (!text) return;
-    const { project: curProject, run: curRun, resultsStale: curStale, commands: curCommands, commandMap: curMap } = latestRef.current;
+    const {
+      project: curProject,
+      run: curRun,
+      resultsStale: curStale,
+      commands: curCommands,
+      commandMap: curMap,
+      exchanges: curExchanges,
+      onUndo: curOnUndo,
+    } = latestRef.current;
+
+    if (TYPED_UNDO_RE.test(text)) {
+      let target: Exchange | undefined;
+      for (let i = curExchanges.length - 1; i >= 0; i--) {
+        const ex = curExchanges[i];
+        if (ex.status === 'applied' && ex.appliedProject !== undefined && curProject === ex.appliedProject) {
+          target = ex;
+          break;
+        }
+      }
+      const id = nextIdRef.current++;
+      if (!target) {
+        setExchanges((prev) => [
+          ...prev.slice(-(MAX_EXCHANGES - 1)),
+          { id, input: text, reply: { kind: 'text', text: 'Nothing to undo.' } },
+        ]);
+        setDraft('');
+        return;
+      }
+      curOnUndo();
+      pendingCapture.current = null;
+      pendingUndoCapture.current = { id, before: curProject };
+      const msg =
+        target.appliedMessage ??
+        (target.reply.kind === 'setup' && 'summary' in target.reply.preview ? target.reply.preview.summary : 'Last action');
+      const targetId = target.id;
+      setExchanges((prev) => [
+        ...prev.slice(-(MAX_EXCHANGES - 1)).map((ex) =>
+          ex.id === targetId ? { ...ex, status: 'undone' as const, undoneProject: undefined } : ex,
+        ),
+        { id, input: text, reply: { kind: 'undone', targetId, message: msg }, status: 'undone' },
+      ]);
+      setDraft('');
+      return;
+    }
+
     const r = readCommand(text);
     let reply: Reply;
     let status: Exchange['status'];
@@ -316,6 +375,22 @@ export default function AssistantPanel({
     return fresh;
   };
 
+  const recordApply = (exId: number, reply: Reply, appliedMessage: string) => {
+    pendingUndoCapture.current = null;
+    pendingCapture.current = { id: exId, before: project };
+    setExchanges((prev) =>
+      prev.map((item) => {
+        if (item.id === exId) {
+          return { ...item, reply, status: 'applied', appliedMessage, undoneProject: undefined };
+        }
+        if (item.undoneProject !== undefined) {
+          return { ...item, undoneProject: undefined };
+        }
+        return item;
+      }),
+    );
+  };
+
   const applyBoards = (
     ex: Exchange,
     command: SetupCommand,
@@ -327,13 +402,7 @@ export default function AssistantPanel({
     const addedIds = fresh.plan.boards.map((b) => b.id);
     const message = `Created ${fresh.plan.boards.length} panels and ${fresh.plan.feeders.length} incomers by the assistant — loads and sizing pending. One Undo removes this batch.`;
     onApply(next, message, addedIds);
-    setLastAppliedId(ex.id);
-    pendingCapture.current = { id: ex.id, before: project };
-    markExchange(ex.id, {
-      reply: { kind: 'setup', command, preview: fresh },
-      status: 'applied',
-      appliedMessage: message,
-    });
+    recordApply(ex.id, { kind: 'setup', command, preview: fresh }, message);
   };
 
   const applyNextProject = (
@@ -344,13 +413,7 @@ export default function AssistantPanel({
     const fresh = refreshAndCheck(ex, command, preview);
     if (!fresh || (fresh.kind !== 'building' && fresh.kind !== 'details')) return;
     onApply(fresh.next, fresh.summary);
-    setLastAppliedId(ex.id);
-    pendingCapture.current = { id: ex.id, before: project };
-    markExchange(ex.id, {
-      reply: { kind: 'setup', command, preview: fresh },
-      status: 'applied',
-      appliedMessage: fresh.summary,
-    });
+    recordApply(ex.id, { kind: 'setup', command, preview: fresh }, fresh.summary);
   };
 
   const applyJobFolder = (
@@ -365,13 +428,7 @@ export default function AssistantPanel({
     const next: Project = { ...project, folder: projectFolderOf(tpl) };
     const message = `Job folder template set: ${tpl.name}. Make the folders from Overview › Project folder.`;
     onApply(next, message);
-    setLastAppliedId(ex.id);
-    pendingCapture.current = { id: ex.id, before: project };
-    markExchange(ex.id, {
-      reply: { kind: 'setup', command, preview: fresh },
-      status: 'applied',
-      appliedMessage: message,
-    });
+    recordApply(ex.id, { kind: 'setup', command, preview: fresh }, message);
   };
 
   const applyRename = (
@@ -385,22 +442,76 @@ export default function AssistantPanel({
     const noun = count === 1 ? 'panel' : 'panels';
     const message = `Renamed ${count} ${noun} by the assistant`;
     onApply(fresh.next, message, undefined);
-    setLastAppliedId(ex.id);
-    pendingCapture.current = { id: ex.id, before: project };
-    markExchange(ex.id, {
-      reply: { kind: 'setup', command, preview: fresh },
-      status: 'applied',
-      appliedMessage: message,
-    });
+    recordApply(ex.id, { kind: 'setup', command, preview: fresh }, message);
   };
 
-  const handleUndo = (exId: number) => {
+  const cancelRename = (ex: Exchange) => {
+    markExchange(ex.id, { status: 'cancelled' });
+    setDraft(ex.input);
+  };
+
+  const handleUndo = (ex: Exchange) => {
     onUndo();
-    setLastAppliedId(null);
-    markExchange(exId, { appliedProject: undefined });
+    pendingCapture.current = null;
+    pendingUndoCapture.current = { id: ex.id, before: project };
+    markExchange(ex.id, { status: 'undone', undoneProject: undefined });
   };
 
-  const canUndo = (ex: Exchange) => lastAppliedId === ex.id && ex.appliedProject !== undefined && project === ex.appliedProject;
+  const handleRedo = (ex: Exchange) => {
+    if (!onRedo) return;
+    onRedo();
+    const targetId = ex.reply.kind === 'undone' ? ex.reply.targetId : ex.id;
+    pendingUndoCapture.current = null;
+    pendingCapture.current = { id: targetId, before: project };
+    setExchanges((prev) =>
+      prev.map((item) => {
+        if (item.id === ex.id && ex.reply.kind === 'undone') {
+          return { ...item, status: 'applied', undoneProject: undefined };
+        }
+        if (item.id === targetId) {
+          return { ...item, status: 'applied', undoneProject: undefined };
+        }
+        return item;
+      }),
+    );
+  };
+
+  const latestUndoableId = useMemo(() => {
+    for (let i = exchanges.length - 1; i >= 0; i--) {
+      const ex = exchanges[i];
+      if (ex.status === 'applied' && ex.appliedProject !== undefined && project === ex.appliedProject) {
+        return ex.id;
+      }
+    }
+    return null;
+  }, [exchanges, project]);
+
+  const latestRedoableId = useMemo(() => {
+    if (!onRedo) return null;
+    for (let i = exchanges.length - 1; i >= 0; i--) {
+      const ex = exchanges[i];
+      if (ex.status === 'undone' && ex.undoneProject !== undefined && project === ex.undoneProject) {
+        return ex.id;
+      }
+    }
+    return null;
+  }, [exchanges, onRedo, project]);
+
+  const canUndo = (ex: Exchange) => latestUndoableId === ex.id;
+  const undoBlocked = (ex: Exchange) =>
+    ex.status === 'applied' && ex.appliedProject !== undefined && latestUndoableId !== ex.id;
+  const canRedo = (ex: Exchange) => latestRedoableId === ex.id;
+
+  const renderUndoneCard = (ex: Exchange, message: string) => (
+    <div className="asst-card">
+      <p className="asst-note">Undone: {undoneText(message)}.</p>
+      {canRedo(ex) && (
+        <div className="asst-actions">
+          <button type="button" className="chip sm" onClick={() => handleRedo(ex)}>Redo</button>
+        </div>
+      )}
+    </div>
+  );
 
   const renderSetupReply = (
     ex: Exchange,
@@ -409,7 +520,7 @@ export default function AssistantPanel({
     alreadyHasFolder?: boolean,
     updatedNotice?: boolean,
   ) => {
-    const staleAction = preview.kind === 'rename' ? 'Rename' : 'Create';
+    const staleAction = preview.kind === 'rename' ? 'Continue' : 'Create';
     const staleNotice = updatedNotice ? (
       <p className="asst-note">The project changed, so the preview was updated. Check it and press {staleAction} again.</p>
     ) : null;
@@ -420,6 +531,10 @@ export default function AssistantPanel({
       const firstBoard = preview.plan.boards[0];
       const firstMdb = preview.plan.boards.find((b) => b.kind === 'MDB' || b.kind === 'LV-MDB');
 
+      if (ex.status === 'undone') {
+        return renderUndoneCard(ex, ex.appliedMessage ?? preview.summary);
+      }
+
       if (ex.status === 'applied') {
         return (
           <div className="asst-card">
@@ -427,7 +542,7 @@ export default function AssistantPanel({
             <p className="asst-note">{ex.appliedMessage ?? preview.summary}</p>
             <div className="asst-actions">
               {canUndo(ex) && (
-                <button type="button" className="chip sm" onClick={() => handleUndo(ex.id)}>Undo</button>
+                <button type="button" className="chip sm" onClick={() => handleUndo(ex)}>Undo</button>
               )}
               {firstBoard && (
                 <button type="button" className="chip sm" onClick={() => onOpenBoard(firstBoard.id)}>
@@ -435,6 +550,7 @@ export default function AssistantPanel({
                 </button>
               )}
             </div>
+            {undoBlocked(ex) && <p className="asst-note">Undo the newer step first</p>}
             <div className="asst-next">
               <div className="asst-ex-title">Next, by you</div>
               <ul>
@@ -489,6 +605,10 @@ export default function AssistantPanel({
       const count = preview.pairs.length;
       const noun = count === 1 ? 'panel' : 'panels';
 
+      if (ex.status === 'undone') {
+        return renderUndoneCard(ex, ex.appliedMessage ?? preview.summary);
+      }
+
       if (ex.status === 'applied') {
         return (
           <div className="asst-card">
@@ -496,9 +616,10 @@ export default function AssistantPanel({
             <p className="asst-note">{ex.appliedMessage ?? preview.summary}</p>
             {canUndo(ex) && (
               <div className="asst-actions">
-                <button type="button" className="chip sm" onClick={() => handleUndo(ex.id)}>Undo</button>
+                <button type="button" className="chip sm" onClick={() => handleUndo(ex)}>Undo</button>
               </div>
             )}
+            {undoBlocked(ex) && <p className="asst-note">Undo the newer step first</p>}
           </div>
         );
       }
@@ -507,12 +628,35 @@ export default function AssistantPanel({
         return <div className="asst-card"><p className="asst-note">Cancelled.</p></div>;
       }
 
+      if (ex.status === 'confirm') {
+        return (
+          <div className="asst-card">
+            <p className="asst-note">Step 2 of 2</p>
+            <p>Rename {count} {noun}? This can be undone.</p>
+            <div className="asst-actions">
+              <button
+                type="button"
+                className="chip primary sm"
+                disabled={preview.problems.length > 0 || !preview.next}
+                onClick={() => applyRename(ex, command, preview)}
+              >
+                Rename {count} {noun}
+              </button>
+              <button type="button" className="chip sm" onClick={() => cancelRename(ex)}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        );
+      }
+
       const shownPairs = preview.pairs.slice(0, RENAME_PREVIEW_LIMIT);
       const remaining = preview.pairs.length - shownPairs.length;
 
       return (
         <div className="asst-card">
           {staleNotice}
+          <p className="asst-note">Step 1 of 2</p>
           <div className="asst-card-title">Ready to rename {count} {noun}</div>
           <div className="asst-tree">
             {shownPairs.map((p) => (
@@ -537,11 +681,11 @@ export default function AssistantPanel({
               type="button"
               className="chip primary sm"
               disabled={preview.problems.length > 0 || !preview.next}
-              onClick={() => applyRename(ex, command, preview)}
+              onClick={() => markExchange(ex.id, { status: 'confirm' })}
             >
-              Rename {count} {noun}
+              Continue
             </button>
-            <button type="button" className="chip sm" onClick={() => markExchange(ex.id, { status: 'cancelled' })}>
+            <button type="button" className="chip sm" onClick={() => cancelRename(ex)}>
               Cancel
             </button>
           </div>
@@ -550,15 +694,19 @@ export default function AssistantPanel({
     }
 
     if (preview.kind === 'building' || preview.kind === 'details') {
+      if (ex.status === 'undone') {
+        return renderUndoneCard(ex, ex.appliedMessage ?? preview.summary);
+      }
       if (ex.status === 'applied') {
         return (
           <div className="asst-card">
             <p>{ex.appliedMessage ?? preview.summary}</p>
             {canUndo(ex) && (
               <div className="asst-actions">
-                <button type="button" className="chip sm" onClick={() => handleUndo(ex.id)}>Undo</button>
+                <button type="button" className="chip sm" onClick={() => handleUndo(ex)}>Undo</button>
               </div>
             )}
+            {undoBlocked(ex) && <p className="asst-note">Undo the newer step first</p>}
           </div>
         );
       }
@@ -590,15 +738,19 @@ export default function AssistantPanel({
           </div>
         );
       }
+      if (ex.status === 'undone') {
+        return renderUndoneCard(ex, ex.appliedMessage ?? preview.summary);
+      }
       if (ex.status === 'applied') {
         return (
           <div className="asst-card">
             <p>{ex.appliedMessage ?? preview.summary}</p>
             {canUndo(ex) && (
               <div className="asst-actions">
-                <button type="button" className="chip sm" onClick={() => handleUndo(ex.id)}>Undo</button>
+                <button type="button" className="chip sm" onClick={() => handleUndo(ex)}>Undo</button>
               </div>
             )}
+            {undoBlocked(ex) && <p className="asst-note">Undo the newer step first</p>}
           </div>
         );
       }
@@ -729,6 +881,11 @@ export default function AssistantPanel({
             )}
           </div>
         );
+      case 'undone':
+        if (ex.status === 'applied') {
+          return <div className="asst-card"><p className="asst-note">Redone: {undoneText(reply.message)}.</p></div>;
+        }
+        return renderUndoneCard(ex, reply.message);
       case 'text':
         return <div className="asst-card"><p>{reply.text}</p></div>;
     }

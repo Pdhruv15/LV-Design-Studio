@@ -18,9 +18,15 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.504', date: '2026-12-18',
+    version: '2.509', date: '2026-12-18',
     items: [
       { title: 'Results go out of date after MV changes', text: 'Adding, removing or switching off an MV source (gensets, solar PV, battery, wind), or changing the grid source or an RMU, now marks the fault level, cable checks, earthing, protection and sizing results as out of date, so they are run again. Before, they could still show as current with the old fault levels.' }
+    ]
+  },
+  {
+    version: '2.507', date: '2026-12-18',
+    items: [
+      { title: 'Assistant: two steps to rename, and Undo for each action', text: 'Renaming panels in the Assistant now asks twice (Step 1 of 2, Step 2 of 2) before anything changes. Each approved action keeps its own Undo, in order, with Redo after an Undo. You can also type "undo that".' },
     ]
   },
   {

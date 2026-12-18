@@ -37,6 +37,7 @@ function makeProps(overrides: Partial<AssistantPanelProps> = {}): AssistantPanel
     commands: [],
     onApply: vi.fn(),
     onUndo: vi.fn(),
+    onRedo: vi.fn(),
     onOpenBoard: vi.fn(),
     onGo: vi.fn(),
     onEditBoard: vi.fn(),
@@ -335,7 +336,7 @@ describe('AssistantPanel', () => {
     root = createRoot(host);
   });
 
-  it('renders rename preview card, applies once with Undo, and calls onPreview(undefined)', async () => {
+  it('renders rename preview card in two steps, applies once with Undo, and calls onPreview(undefined)', async () => {
     const onApply = vi.fn();
     const onUndo = vi.fn();
     const onPreview = vi.fn();
@@ -353,10 +354,19 @@ describe('AssistantPanel', () => {
     submitText('renumber SMDBs from 5');
 
     await findByText('Ready to rename 2 panels');
+    expect(host.textContent).toContain('Step 1 of 2');
     expect(host.textContent).toContain('SMDB-01 → SMDB-05');
     expect(host.textContent).toContain('SMDB-02 → SMDB-06');
     expect(onPreview).not.toHaveBeenCalledWith(expect.anything());
 
+    const continueBtn = buttonWithText('Continue');
+    expect(continueBtn).toBeDefined();
+    expect(continueBtn!.disabled).toBe(false);
+    act(() => continueBtn!.click());
+    expect(onApply).not.toHaveBeenCalled();
+
+    await findByText('Step 2 of 2');
+    expect(host.textContent).toContain('Rename 2 panels? This can be undone.');
     const renameBtn = buttonWithText('Rename 2 panels');
     expect(renameBtn).toBeDefined();
     expect(renameBtn!.disabled).toBe(false);
@@ -376,7 +386,7 @@ describe('AssistantPanel', () => {
     expect(onUndo).toHaveBeenCalledTimes(1);
   });
 
-  it('disables the Rename button when rename problems exist', async () => {
+  it('disables the Continue button when rename problems exist', async () => {
     const onApply = vi.fn();
     const proj: Project = {
       ...emptyProject(),
@@ -391,10 +401,138 @@ describe('AssistantPanel', () => {
 
     await findByText('Ready to rename 1 panel');
     expect(host.textContent).toContain('DB-01 already exists');
-    const renameBtn = buttonWithText('Rename 1 panel');
-    expect(renameBtn).toBeDefined();
-    expect(renameBtn!.disabled).toBe(true);
-    act(() => renameBtn!.click());
+    const continueBtn = buttonWithText('Continue');
+    expect(continueBtn).toBeDefined();
+    expect(continueBtn!.disabled).toBe(true);
+    act(() => continueBtn!.click());
     expect(onApply).not.toHaveBeenCalled();
+  });
+
+  it('cancels rename at step 1 or step 2 without applying and keeps the sentence in the input', async () => {
+    const onApply = vi.fn();
+    const proj: Project = {
+      ...emptyProject(),
+      boards: [
+        { id: 'MDB-01', name: 'MDB-01', kind: 'MDB' },
+        { id: 'SMDB-01', name: 'SMDB-01', kind: 'SMDB', upstreamId: 'MDB-01' },
+      ],
+    };
+    renderPanel(makeProps({ project: proj, onApply }));
+
+    submitText('renumber SMDBs from 5');
+    await findByText('Step 1 of 2');
+    act(() => buttonWithText('Cancel')!.click());
+    expect(onApply).not.toHaveBeenCalled();
+    expect(getInput().value).toBe('renumber SMDBs from 5');
+
+    submitText('renumber SMDBs from 5');
+    await findByText('Step 1 of 2');
+    act(() => buttonWithText('Continue')!.click());
+    await findByText('Step 2 of 2');
+    act(() => buttonWithText('Cancel')!.click());
+    expect(onApply).not.toHaveBeenCalled();
+    expect(getInput().value).toBe('renumber SMDBs from 5');
+  });
+
+  it('keeps creation commands at one confirmation without Step 1 of 2', async () => {
+    const onApply = vi.fn();
+    renderPanel(makeProps({ onApply }));
+
+    submitText('Building A with ground and roof');
+    await findByText('Building A');
+    expect(host.textContent).not.toContain('Step 1 of 2');
+    expect(buttonWithText('Continue')).toBeUndefined();
+
+    const createBtn = buttonWithText('Create');
+    expect(createBtn).toBeDefined();
+    act(() => createBtn!.click());
+    expect(onApply).toHaveBeenCalledTimes(1);
+  });
+
+  it('tracks undo in order across two actions and supports redo while project matches', async () => {
+    const onApply = vi.fn();
+    const onUndo = vi.fn();
+    const onRedo = vi.fn();
+    const p0 = emptyProject();
+    const baseProps = makeProps({ project: p0, onApply, onUndo, onRedo });
+    renderPanel(baseProps);
+
+    // Action 1: create boards
+    submitText('1 MDB feeding 2 SMDBs');
+    await findByText('Ready to create 3 boards');
+    act(() => buttonWithText('Create 3 boards')!.click());
+    const p1: Project = { ...(onApply.mock.calls[0][0] as Project) };
+    renderPanel({ ...baseProps, project: p1 });
+    await findByText('Created 3 boards');
+    expect(buttonWithText('Undo')).toBeDefined();
+
+    // Action 2: add building
+    submitText('Building A with ground and roof');
+    await findByText('Building A');
+    act(() => buttonWithText('Create')!.click());
+    const p2: Project = { ...(onApply.mock.calls[1][0] as Project) };
+    renderPanel({ ...baseProps, project: p2 });
+
+    // Only Action 2 has Undo; Action 1 explains why Undo is unavailable
+    const undoButtons = [...host.querySelectorAll('button')].filter((b) => b.textContent?.trim() === 'Undo');
+    expect(undoButtons).toHaveLength(1);
+    expect(host.textContent).toContain('Undo the newer step first');
+
+    // Undo Action 2 -> restores p1; Action 2 shows Undone + Redo, Action 1 becomes undoable again
+    act(() => undoButtons[0].click());
+    expect(onUndo).toHaveBeenCalledTimes(1);
+    renderPanel({ ...baseProps, project: p1 });
+
+    await findByText(/Undone:/);
+    expect(buttonWithText('Redo')).toBeDefined();
+    expect(buttonWithText('Undo')).toBeDefined();
+
+    // Redo Action 2 -> restores p2
+    act(() => buttonWithText('Redo')!.click());
+    expect(onRedo).toHaveBeenCalledTimes(1);
+    renderPanel({ ...baseProps, project: p2 });
+
+    expect(buttonWithText('Redo')).toBeUndefined();
+    expect(buttonWithText('Undo')).toBeDefined();
+
+    // Undo Action 2 again, then change project elsewhere -> Redo disappears
+    act(() => buttonWithText('Undo')!.click());
+    renderPanel({ ...baseProps, project: p1 });
+    expect(buttonWithText('Redo')).toBeDefined();
+
+    renderPanel({ ...baseProps, project: { ...p1 } });
+    expect(buttonWithText('Redo')).toBeUndefined();
+    expect(buttonWithText('Undo')).toBeUndefined();
+  });
+
+  it('handles typed "undo that" to undo the latest action and says "Nothing to undo." otherwise', async () => {
+    const onApply = vi.fn();
+    const onUndo = vi.fn();
+    const onRedo = vi.fn();
+    const p0 = emptyProject();
+    const baseProps = makeProps({ project: p0, onApply, onUndo, onRedo });
+    renderPanel(baseProps);
+
+    submitText('undo that');
+    await findByText('Nothing to undo.');
+    expect(onUndo).not.toHaveBeenCalled();
+
+    submitText('1 MDB feeding 2 SMDBs');
+    await findByText('Ready to create 3 boards');
+    act(() => buttonWithText('Create 3 boards')!.click());
+    const p1: Project = { ...(onApply.mock.calls[0][0] as Project) };
+    renderPanel({ ...baseProps, project: p1 });
+    await findByText('Created 3 boards');
+
+    submitText('undo that');
+    expect(onUndo).toHaveBeenCalledTimes(1);
+    renderPanel({ ...baseProps, project: p0 });
+    await findByText(/Undone:/);
+    expect(buttonWithText('Redo')).toBeDefined();
+
+    submitText('undo last');
+    expect(onUndo).toHaveBeenCalledTimes(1);
+    const turns = [...host.querySelectorAll('.asst-turn')];
+    expect(turns[turns.length - 1].textContent).toContain('Nothing to undo.');
   });
 });
