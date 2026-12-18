@@ -151,6 +151,37 @@ describe('RECORD and STOP (E3)', () => {
     expect(saved.mock.calls[0][1]).toBe('; recorded.scr: recorded in Design CAD\nJ\n; picked 2 objects (pick them again)\n\n');
   });
 
+  it('writes the object picked for MOVE as the pick comment, keeps the base point as x,y, and SCRIPT pauses at the comment', async () => {
+    const X = 200000, one: Project = { ...villa, cadSketch: [{ file: 'sample-villa-gf.dxf', items: [{ id: 'S1', kind: 'line', layer: 'LV-SKETCH', pts: [[X, 0], [X + 4000, 0]] }] }] };
+    project = one; saved.mockClear();
+    act(() => root.render(<Host start={one} />));
+    await flush();
+    await command('RECORD');
+    await command('MOVE');
+    await clickAt(X + 2000, 0);
+    await until(() => /^MOVE {2}Specify base point/.test(last()));
+    await clickAt(X + 2000, 1000);
+    await command('@2000,0');
+    await command('STOP');
+    await until(() => last().startsWith('STOP  '));
+    const text = saved.mock.calls[0][1];
+    const rows = text.split('\n');
+    expect(rows.slice(0, 4)).toEqual(['; recorded.scr: recorded in Design CAD', 'MOVE', '; picked 1 object (pick them again)', '']);
+    expect(rows[4]).toMatch(/^-?[\d.]+,-?[\d.]+$/);
+    expect(rows[5]).toBe('@2000,0');
+    // Played back, the script waits for the pick.
+    act(() => root.render(<Host key="replay" start={one} />));
+    await flush();
+    await script('recorded.scr', text);
+    await until(() => said().includes('SCRIPT  Line 3: pick the 1 object, then press Enter.'));
+    expect(said().some((l) => l.startsWith('SCRIPT  recorded.scr:'))).toBe(false);
+    await clickAt(X + 2000, 0);
+    await until(() => /^MOVE {2}Specify base point/.test(last()));
+    await command('');
+    await until(() => said().some((l) => l.startsWith('SCRIPT  recorded.scr:')));
+    expect(said().filter((l) => /Stopped|Nothing was changed/.test(l))).toEqual([]);
+  });
+
   it('says so when nothing was recorded, and drops the recording when the save dialog is cancelled', async () => {
     await start();
     await command('RECORD');

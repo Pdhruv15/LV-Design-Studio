@@ -4032,7 +4032,9 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     if (!view) return;
     // RECORD keeps a clicked point (a typed one is kept as typed); clicks that pick objects are counted at the Enter instead.
     const rec = recording();
-    if (rec && pixel !== 1e-9 && tool !== 'none' && !RECORD_VIEW_TOOLS.includes(tool) && !(PICK_FIRST.includes(tool) && edPhase === 'pick') && !(tool === 'qdim' && dq?.step === 'pick')) rec.push(recordPoint(at, units.unit));
+    // MOVE, COPY and ROTATE pick their object by this click while nothing is picked: kept as the pick comment below.
+    const picking = (tool === 'move' || tool === 'copy' || tool === 'rotate') && !points.length && !selSketch && !selectedItem && !many && !pickedDw.length;
+    if (rec && pixel !== 1e-9 && tool !== 'none' && !RECORD_VIEW_TOOLS.includes(tool) && !picking && !(PICK_FIRST.includes(tool) && edPhase === 'pick') && !(tool === 'qdim' && dq?.step === 'pick')) rec.push(recordPoint(at, units.unit));
     setPromptMenu(null);
     if (snapOnce) setSnapOnce(null);
     const last = points[points.length - 1];
@@ -4255,7 +4257,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     }
     if (tool === 'move' || tool === 'copy' || tool === 'rotate') {
       if (!selSketch && !selectedItem) {
-        if (selectAt(at, pixel)) cad.say(tool === 'rotate' && !hitAt(pickable, at, pickR * pixel) ? 'ROTATE  Click where it faces:' : `${tool.toUpperCase()}  Specify base point:`); else cad.say(`${tool.toUpperCase()}  Select object:`);
+        if (selectAt(at, pixel)) { recording()?.push(recordPicked(1), ''); cad.say(tool === 'rotate' && !hitAt(pickable, at, pickR * pixel) ? 'ROTATE  Click where it faces:' : `${tool.toUpperCase()}  Specify base point:`); } else cad.say(`${tool.toUpperCase()}  Select object:`);
         return;
       }
       if (tool === 'rotate' && !selSketch) {
