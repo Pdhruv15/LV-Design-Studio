@@ -24,6 +24,12 @@ export const RELEASES: Release[] = [
     ]
   },
   {
+    version: '2.508', date: '2026-12-18',
+    items: [
+      { title: 'MV side: right-click menus and edit windows', text: 'On MV side, right-click any substation, transformer, RMU or generator for a menu of what you can do with it (edit, insert, duplicate, open its load schedule, show it on the SLD, remove). Double-click one to open its edit window, like the Load schedule: change every field, then Save as one undo step, or Esc to leave it as it was. Press F2 or Enter on a grid cell to keep editing it in place.' }
+    ]
+  },
+  {
     version: '2.507', date: '2026-12-18',
     items: [
       { title: 'Assistant: two steps to rename, and Undo for each action', text: 'Renaming panels in the Assistant now asks twice (Step 1 of 2, Step 2 of 2) before anything changes. Each approved action keeps its own Undo, in order, with Redo after an Undo. You can also type "undo that".' },

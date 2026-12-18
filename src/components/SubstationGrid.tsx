@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react';
 import type { Project } from '../types';
 import { rmuWays } from '../calc/hvSupply';
 import { addTransformerOnRmu } from '../model/mvGrow';
 import { assignSubstationLoop } from '../model/mvLoops';
 import { renameRmu } from '../model/rmuEdit';
-import { createSubstation, insertTransformerBelow, pruneEmptySubstations, ratingText, statusOf, substationGrid, type GridRmu, type GridSubstation } from '../model/substationGrid';
+import MvMenu, { type MvMenuItem } from './MvMenu';
+import { useMvDialogs } from './MvEditDialogs';
+import { createSubstation, insertTransformerBelow, pruneEmptySubstations, ratingText, statusOf, substationGrid, type GridRmu, type GridSubstation, type GridTx } from '../model/substationGrid';
 import { renameSubstation, rmuConfig } from '../model/substations';
 import { setTransformer, txSizeOptions } from '../model/transformers';
 import { fmtFixed as fmt } from '../util/format';
@@ -15,11 +17,13 @@ const CONFIGS = ['RRT', 'RRTT', 'RRTTT'];
 
 interface Opt { value: string; label: string; disabled?: boolean }
 
-/** A cell (or a part of one) that reads as plain text and edits in place: a character, double-click, Enter or F2 starts
+/** A cell (or a part of one) that reads as plain text and edits in place: a character, Enter or F2 starts (double-click too, unless `dbl` opens a window)
  * it; Enter or Tab commits (Tab goes on to the next editable cell), Esc cancels. A list shows only while editing. */
-function Ed({ as: Tag = 'td', display, value, kind, options, label, onCommit, className, rowSpan, blank }: {
+function Ed({ as: Tag = 'td', display, value, kind, options, label, onCommit, className, rowSpan, blank, dbl }: {
   as?: 'td' | 'span'; display: ReactNode; value: string; kind: 'text' | 'number' | 'list'; options?: Opt[]; label: string;
   onCommit: (v: string) => void; className?: string; rowSpan?: number; blank?: boolean;
+  /** A double-click opens the row's edit window (the row handler reads this) instead of editing in place. */
+  dbl?: 'sub' | 'rmu' | 'tx';
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
@@ -83,8 +87,8 @@ function Ed({ as: Tag = 'td', display, value, kind, options, label, onCommit, cl
   return (
     <Tag
       ref={el as never} rowSpan={Tag === 'td' ? rowSpan : undefined} className={`mv-ed${editing ? ' editing' : ''}${className ? ` ${className}` : ''}`}
-      tabIndex={0} data-editable="" data-blank={blank ? '' : undefined} aria-label={label}
-      onKeyDown={cellKey} onDoubleClick={() => { if (!editing) start(); }}
+      tabIndex={0} data-editable="" data-blank={blank ? '' : undefined} data-dbl={dbl} aria-label={label}
+      onKeyDown={cellKey} onDoubleClick={() => { if (!editing && !dbl) start(); }}
     >
       {editing ? (
         <>
@@ -108,10 +112,15 @@ type Sel = { board?: string; rmu?: string } | undefined;
 
 /** MV side → Substations: one row per transformer under merged substation, loop and RMU cells, with the substation's
  * totals; names, loop, RMU configuration and kVA edit in place. */
-export default function SubstationGrid({ project, onChange, onStatus }: { project: Project; onChange: (p: Project) => void; onStatus: (m: string) => void }) {
+export default function SubstationGrid({ project, onChange, onStatus, onOpenSchedule, onShowOnSld }: {
+  project: Project; onChange: (p: Project) => void; onStatus: (m: string) => void;
+  onOpenSchedule?: (boardId: string) => void; onShowOnSld?: (boardId: string) => void;
+}) {
   const data = useMemo(() => substationGrid(project), [project]);
   const [sel, setSel] = useState<Sel>();
   const [collapsed, setCollapsed] = useState(false);
+  const [menu, setMenu] = useState<{ x: number; y: number; title: string; items: MvMenuItem[] }>();
+  const dialogs = useMvDialogs({ project, onChange, onStatus });
   const host = useRef<HTMLDivElement>(null);
   const latest = useRef({ project, onChange });
   latest.current = { project, onChange };
@@ -125,18 +134,48 @@ export default function SubstationGrid({ project, onChange, onStatus }: { projec
   const loopOptions: Opt[] = [{ value: '', label: 'None' }, ...(project.mvLoops ?? []).map((l) => ({ value: l.id, label: l.name }))];
   const apply = (p: Project, message?: string) => { if (p !== project) { onChange(p); if (message) onStatus(message); } };
 
-  function insert() {
-    if (sel?.board) {
-      const r = insertTransformerBelow(project, sel.board);
+  function insert(target: Sel = sel) {
+    if (target?.board) {
+      const r = insertTransformerBelow(project, target.board);
       if (r.project === project) { onStatus(r.message); return; }
       onChange(r.project); onStatus(r.message);
-      setSel(r.select ? { board: r.select.id } : sel);
-    } else if (sel?.rmu) {
-      const r = addTransformerOnRmu(project, sel.rmu);
+      setSel(r.select ? { board: r.select.id } : target);
+    } else if (target?.rmu) {
+      const r = addTransformerOnRmu(project, target.rmu);
       if (r.project === project) { onStatus(r.message); return; }
       onChange(r.project); onStatus(r.message);
-      setSel(r.select ? { board: r.select.id } : sel);
+      setSel(r.select ? { board: r.select.id } : target);
     } else onStatus('Select a transformer row first');
+  }
+  /** Right-click on a row: the row is selected and its menu opens where the pointer is. */
+  function rowMenu(e: MouseEvent<HTMLElement>, s: GridSubstation, m: GridRmu, t?: GridTx) {
+    e.preventDefault();
+    const target: Sel = t ? { board: t.boardId } : m.name ? { rmu: m.name } : undefined;
+    setSel(target);
+    const id = t?.boardId;
+    const items: MvMenuItem[] = [
+      { label: 'Edit substation…', disabled: !s.named, onClick: () => dialogs.open({ kind: 'substation', name: s.name }) },
+      { label: 'Edit transformer…', disabled: !id, onClick: () => id && dialogs.open({ kind: 'transformer', id }) },
+      { label: 'Edit RMU…', disabled: !m.name, onClick: () => m.name && dialogs.open({ kind: 'rmu', name: m.name }) },
+      'separator',
+      { label: 'Insert transformer below', shortcut: '⌘↵', disabled: !target, onClick: () => insert(target) },
+      { label: 'Duplicate transformer', disabled: !id, onClick: () => insert(target) },
+      ...(id && (onOpenSchedule || onShowOnSld) ? ['separator' as const] : []),
+      ...(id && onOpenSchedule ? [{ label: 'Open load schedule', onClick: () => onOpenSchedule(id) }] : []),
+      ...(id && onShowOnSld ? [{ label: 'Show on SLD', onClick: () => onShowOnSld(id) }] : []),
+      'separator',
+      { label: 'Remove transformer…', danger: true, disabled: !id, onClick: () => id && dialogs.open({ kind: 'remove-tx', id }) }
+    ];
+    setMenu({ x: e.clientX, y: e.clientY, title: t ? `${t.tag ?? t.boardId} · ${t.boardId}` : m.name ?? s.name, items });
+  }
+  /** Double-click: the window of the cell's own part of the row (substation, RMU or transformer). */
+  function rowOpen(e: MouseEvent<HTMLElement>, s: GridSubstation, m: GridRmu, t?: GridTx) {
+    const el = e.target as HTMLElement;
+    if (el instanceof HTMLInputElement) return;
+    const part = el.closest('td')?.dataset.dbl;
+    if (part === 'sub' && s.named) dialogs.open({ kind: 'substation', name: s.name });
+    else if (part === 'rmu' && m.name) dialogs.open({ kind: 'rmu', name: m.name });
+    else if (part === 'tx' && t) dialogs.open({ kind: 'transformer', id: t.boardId });
   }
   function rowKey(e: KeyboardEvent<HTMLElement>) {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); insert(); }
@@ -145,26 +184,26 @@ export default function SubstationGrid({ project, onChange, onStatus }: { projec
   function substationCells(s: GridSubstation, rows: number) {
     const named = s.named;
     return [
-      <td key="ss" rowSpan={rows} className="mv-merge">
-        {named ? <Ed as="span" label={`Substation, ${s.name}`} kind="text" value={s.name} display={<b>{s.name}</b>}
+      <td key="ss" rowSpan={rows} className="mv-merge" data-dbl="sub">
+        {named ? <Ed as="span" label={`Substation, ${s.name}`} dbl="sub" kind="text" value={s.name} display={<b>{s.name}</b>}
           onCommit={(v) => { const r = renameSubstation(project, s.name, v); if (r.problem) onStatus(r.problem); else apply(r.project, `Renamed ${s.name} to ${v.trim()} (undo with ⌘Z)`); }} /> : <span className="m">{s.name}</span>}
       </td>,
-      <td key="loop" rowSpan={rows} className="mv-merge">
-        {named && (project.mvLoops ?? []).length ? <Ed as="span" label={`Loop, ${s.name}`} kind="list" options={loopOptions} value={s.loopId ?? ''} display={s.loopName ?? <span className="m">None</span>}
+      <td key="loop" rowSpan={rows} className="mv-merge" data-dbl="sub">
+        {named && (project.mvLoops ?? []).length ? <Ed as="span" label={`Loop, ${s.name}`} dbl="sub" kind="list" options={loopOptions} value={s.loopId ?? ''} display={s.loopName ?? <span className="m">None</span>}
           onCommit={(v) => apply(assignSubstationLoop(project, s.name, v || undefined), `${s.name} is on ${v ? loopOptions.find((o) => o.value === v)?.label : 'no loop'} (undo with ⌘Z)`)} /> : <span className="m">—</span>}
       </td>
     ];
   }
   function rmuCell(m: GridRmu, rows: number) {
-    if (!m.name) return <td rowSpan={rows} className="mv-merge" />;
+    if (!m.name) return <td rowSpan={rows} className="mv-merge" data-dbl="rmu" />;
     const name = m.name;
     const configOptions: Opt[] = CONFIGS.map((c) => ({ value: c, label: c, disabled: rmuWays(c).tOff < m.used }));
     return (
-      <td rowSpan={rows} className="mv-merge">
-        <Ed as="span" label={`RMU, ${name}`} kind="text" value={name} display={<b>{name}</b>}
+      <td rowSpan={rows} className="mv-merge" data-dbl="rmu">
+        <Ed as="span" label={`RMU, ${name}`} dbl="rmu" kind="text" value={name} display={<b>{name}</b>}
           onCommit={(v) => { const r = renameRmu(project, name, v); if (r.problem) onStatus(r.problem); else apply(r.project, `Renamed ${name} to ${v.trim()} (undo with ⌘Z)`); }} />
         {' · '}
-        <Ed as="span" label={`RMU configuration, ${name}`} kind="list" options={configOptions} value={m.config ?? ''} display={m.config ?? <span className="m">—</span>}
+        <Ed as="span" label={`RMU configuration, ${name}`} dbl="rmu" kind="list" options={configOptions} value={m.config ?? ''} display={m.config ?? <span className="m">—</span>}
           onCommit={(v) => apply(rmuConfig(project, name, v).project, `${name} is now ${v} (undo with ⌘Z)`)} />
         {m.tOffs !== undefined && <div className="m mv-sub">{m.used} of {m.tOffs} ways{m.used >= m.tOffs ? ' · full' : ''}</div>}
       </td>
@@ -220,23 +259,23 @@ export default function SubstationGrid({ project, onChange, onStatus }: { projec
         const selected = t ? sel?.board === t.boardId : !!m.name && sel?.rmu === m.name && !sel?.board;
         body.push(
           <tr key={`s${si}-${mi}-${ti}`} tabIndex={-1} className={selected ? 'on' : undefined} aria-selected={selected}
-            onClick={() => setSel(t ? { board: t.boardId } : m.name ? { rmu: m.name } : undefined)} onFocus={() => setSel(t ? { board: t.boardId } : m.name ? { rmu: m.name } : undefined)} onKeyDown={rowKey}>
+            onClick={() => setSel(t ? { board: t.boardId } : m.name ? { rmu: m.name } : undefined)} onFocus={() => setSel(t ? { board: t.boardId } : m.name ? { rmu: m.name } : undefined)} onKeyDown={rowKey} onContextMenu={(e) => rowMenu(e, s, m, t)} onDoubleClick={(e) => rowOpen(e, s, m, t)}>
             {first && substationCells(s, s.rowCount)}
             {ti === 0 && rmuCell(m, rows)}
             {t ? <>
-              <td>{t.way}</td>
-              <td>{t.tag ?? '—'}</td>
-              <Ed label={`Rating kVA, ${t.tag ?? t.boardId}`} kind="number" className="r" value={t.kva ? String(t.kva) : ''} display={kva(t.kva)}
+              <td data-dbl="tx">{t.way}</td>
+              <td data-dbl="tx">{t.tag ?? '—'}</td>
+              <Ed label={`Rating kVA, ${t.tag ?? t.boardId}`} dbl="tx" kind="number" className="r" value={t.kva ? String(t.kva) : ''} display={kva(t.kva)}
                 options={txSizeOptions(project, t.kva).map((k) => ({ value: String(k), label: fmt(k, 0) }))}
                 onCommit={(v) => {
                   const n = Number(v.replace(/,/g, ''));
                   if (!Number.isFinite(n) || n <= 0) { onStatus('Enter a rating in kVA'); return; }
                   apply(setTransformer(project, t.boardId, n), `${t.tag ?? t.boardId} is now ${fmt(n, 0)} kVA (undo with ⌘Z)`);
                 }} />
-              <td className="r">{t.units}</td>
-              <td>{t.feeds}</td>
-              <td className="r">{kva(t.demandKva)}</td>
-              <td className={`r ${t.loadingPct === undefined ? 'm' : t.loadingPct > data.limitPct ? 'bad' : ''}`}>{pctText(t.loadingPct)}</td>
+              <td className="r" data-dbl="tx">{t.units}</td>
+              <td data-dbl="tx">{t.feeds}</td>
+              <td className="r" data-dbl="tx">{kva(t.demandKva)}</td>
+              <td data-dbl="tx" className={`r ${t.loadingPct === undefined ? 'm' : t.loadingPct > data.limitPct ? 'bad' : ''}`}>{pctText(t.loadingPct)}</td>
             </> : <><td /><td /><td /><td /><td /><td /><td /></>}
             {first && totalCells(s, s.rowCount)}
           </tr>
@@ -254,7 +293,7 @@ export default function SubstationGrid({ project, onChange, onStatus }: { projec
       <div className="mv-toolbar" role="toolbar" aria-label="Substation tools">
         <span className="m">Add:</span>
         <button type="button" className="chip" onClick={() => host.current?.querySelector<HTMLElement>('[data-blank]')?.focus()}>Substation</button>
-        <button type="button" className="chip" onClick={insert} title="Ctrl+Enter on a selected row">Transformer to selected</button>
+        <button type="button" className="chip" onClick={() => insert()} title="Ctrl+Enter on a selected row">Transformer to selected</button>
         <span className="m">Tools:</span>
         <button type="button" className="chip" aria-pressed={collapsed} onClick={() => setCollapsed(!collapsed)}>{collapsed ? 'Expand' : 'Collapse to substations'}</button>
       </div>
@@ -290,6 +329,8 @@ export default function SubstationGrid({ project, onChange, onStatus }: { projec
           </tfoot>
         </table>
       </div>
+      {menu && <MvMenu x={menu.x} y={menu.y} title={menu.title} items={menu.items} onClose={() => setMenu(undefined)} />}
+      {dialogs.node}
     </section>
   );
 }
