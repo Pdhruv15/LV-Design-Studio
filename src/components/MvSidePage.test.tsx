@@ -39,12 +39,18 @@ describe('MV side page', () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, v);
     input.dispatchEvent(new Event('input', { bubbles: true }));
   });
-  const cell = (label: string) => host.querySelector(`[data-editable][aria-label="${label}"]`)!;
-  // Double-click opens the row's edit window; F2 starts editing in place.
-  const begin = (label: string) => key(cell(label), 'F2');
-  const edit = (label: string, v: string) => { begin(label); const i = cell(label).querySelector('input')!; type(i, v); key(i, 'Enter'); };
+  /** A grid cell by its row and column: the select / input of an editable one, else the td. */
+  const cell = (y: number, x: number) => host.querySelector<HTMLInputElement & HTMLSelectElement>(`[data-cell="${y}:${x}"]`)!;
+  const setSelect = (el: HTMLSelectElement, v: string) => act(() => {
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(el, v);
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  /** Types into a cell and leaves it, as a person does. */
+  const edit = (y: number, x: number, v: string) => { const i = cell(y, x); act(() => i.focus()); type(i, v); act(() => i.blur()); };
+  const button = (text: string) => [...host.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent!.trim() === text)!;
+  const gridText = () => host.querySelector('table.gx')!.textContent!;
 
-  it('a node picked in the tree marks that substation\'s rows, "Show all" clears it, a generator shows its tab', () => {
+  it('a node picked in the tree focuses that substation\'s first cell, "Show all" clears it, a generator shows its tab', () => {
     const two: Project = { ...base, boards: [...base.boards, tx('MDB-3', { rmu: 'RMU-2', substation: 'SS-2' })], rmus: [...base.rmus!, { name: 'RMU-2', config: 'RRT' }] };
     function Focused() {
       const [project, setProject] = useState(two);
@@ -57,29 +63,25 @@ describe('MV side page', () => {
     }
     act(() => root.render(<Focused />));
     act(() => tab('Transformers').click());
+    expect(button('Show all')).toBeUndefined();
     act(() => host.querySelector<HTMLButtonElement>('#pick-tx')!.click());
     expect(tab('Substations').getAttribute('aria-selected')).toBe('true');
-    const marked = () => [...host.querySelectorAll('table[aria-label="Substations"] tbody tr.focus')];
-    expect(marked().length).toBe(1);
-    expect(marked()[0].textContent).toContain('MDB-3');
-    expect(marked().some((r) => r.textContent!.includes('MDB-1'))).toBe(false);
-    const all = [...host.querySelectorAll<HTMLButtonElement>('.mv-toolbar button')].find((b) => b.textContent === 'Show all')!;
-    act(() => all.click());
-    expect(marked().length).toBe(0);
-    expect([...host.querySelectorAll('.mv-toolbar button')].some((b) => b.textContent === 'Show all')).toBe(false);
+    expect(document.activeElement).toBe(cell(2, 0)); // SS-2 is the third row
+    act(() => button('Show all').click());
+    expect(button('Show all')).toBeUndefined();
     act(() => host.querySelector<HTMLButtonElement>('#pick-gen')!.click());
     expect(tab('Grid').getAttribute('aria-selected')).toBe('true');
   });
 
-  it('has four tabs and opens on Substations', () => {
+  it('has four tabs in the load schedule\'s tab row and opens on Substations', () => {
     draw();
-    const list = host.querySelector('[role="tablist"]')!;
+    const list = host.querySelector('.ls-nav [role="tablist"]')!;
     expect(list.getAttribute('aria-label')).toBe('MV side');
     expect([...list.querySelectorAll('[role="tab"]')].map((t) => t.textContent)).toEqual(['Substations (1)', 'Transformers (2)', 'RMUs (1)', 'Grid & generators']);
     expect(tab('Substations').getAttribute('aria-selected')).toBe('true');
-    expect(host.querySelector('table[aria-label="Substations"]')).toBeTruthy();
+    expect(host.querySelector('table.gx')).toBeTruthy();
     act(() => tab('Transformers').click());
-    expect(host.querySelector('table[aria-label="Substations"]')).toBeNull();
+    expect(host.querySelector('table.gx')).toBeNull();
     expect(card('Transformers')).toBeTruthy();
     act(() => tab('RMUs').click());
     expect(card('RMUs')).toBeTruthy();
@@ -87,107 +89,175 @@ describe('MV side page', () => {
     expect(card('Grid supply')).toBeTruthy();
   });
 
-  it('lists a row per transformer with merged substation, loop and RMU cells, vertically centred', () => {
+  it('draws the form: header, a row per transformer under merged substation and RMU cells, totals under the grid', () => {
     draw();
-    const rows = [...host.querySelectorAll('table[aria-label="Substations"] tbody tr')];
-    expect(rows[0].querySelectorAll('td.mv-merge').length).toBeGreaterThan(8);
-    const merged = [...rows[0].querySelectorAll<HTMLTableCellElement>('td.mv-merge')];
-    expect(merged.every((c) => c.rowSpan === 2)).toBe(true);
-    expect(rows[1].querySelectorAll('td.mv-merge').length).toBe(0);
-    expect(rows[0].textContent).toContain('SS-1');
-    expect(rows[0].textContent).toContain('RMU-1');
-    expect(rows[0].textContent).toContain('2 of 2 ways · full');
+    expect(host.querySelector('.md-head .md-title')!.textContent).toBe('SCHEDULE OF MV SUBSTATIONS, TRANSFORMERS & RMUs');
+    const rows = [...host.querySelectorAll('table.gx tbody tr')];
+    expect(rows.length).toBe(3); // two transformers and the blank row
+    const merged = [...rows[0].querySelectorAll<HTMLTableCellElement>('td')].filter((c) => c.rowSpan === 2);
+    expect(merged.length).toBe(11); // substation, ring order, RMU, config and the seven substation totals
+    expect(rows[1].querySelectorAll('td').length).toBe(8); // the seven transformer cells and the bin
+    expect(cell(0, 0).value).toBe('SS-1');
+    expect(cell(0, 2).value).toBe('RMU-1');
+    expect(cell(0, 3).value).toBe('RRTT');
     expect(rows[0].textContent).toContain('2,000'); // installed
     expect(rows[0].textContent).toContain('25.0 %'); // 500 of 2000 kVA
-    const foot = host.querySelector('table[aria-label="Substations"] tfoot')!.textContent!;
-    expect(foot).toContain('Total · 1 substations');
+    expect(gridText()).toContain('TOTAL · 1 SUBSTATIONS');
+    const foot = host.querySelector('.md-foot')!.textContent!;
+    expect(foot).toContain('INSTALLED: 2,000 kVA');
+    expect(foot).toContain('MAX. DEMAND: 500 kVA');
+    expect(foot).toContain('LOADING: 25.0 %');
+    expect(foot).toContain('STANDBY: 3 × 2,000 kVA gensets, N+1, firm 4,000 kVA');
+    expect(host.querySelector('.mv-tabs, .mv-toolbar, .result-cards')).toBeNull();
   });
 
-  it('renames a substation by typing and Enter', () => {
-    open('Substations');
-    edit('Substation, SS-1', 'North');
+  it('renames a substation by typing in its cell', () => {
+    draw();
+    edit(0, 0, 'North');
     expect(last.boards.map((b) => b.substation)).toEqual(['North', 'North']);
-    expect(cell('Substation, North')).toBeTruthy();
+    expect(status).toHaveBeenCalledWith('Renamed SS-1 to North (undo with ⌘Z)');
+    expect(cell(0, 0).value).toBe('North');
   });
 
   it('refuses a substation name another one has', () => {
     const two = { ...base, boards: [...base.boards, tx('MDB-3', { substation: 'SS-2', rmu: 'RMU-2' })] };
     act(() => root.render(<MvSidePage project={two} onChange={(p) => { last = p; }} onCreate={() => {}} onStatus={status} onRmu={() => {}} />));
-    edit('Substation, SS-2', 'ss-1');
-    expect(status).toHaveBeenCalledWith('ss-1 is already a substation');
+    edit(2, 0, 'ss-1');
+    expect(status).toHaveBeenCalledWith('Not applied — ss-1 is already a substation');
     expect(last).toBe(base);
   });
 
-  it('changes a rating through the popup list, which shows only while editing', () => {
+  it('changes a rating from the size list', () => {
     draw();
-    expect(host.querySelector('[role="listbox"]')).toBeNull();
-    begin('Rating kVA, TX-1');
-    const opt = [...host.querySelectorAll('[role="listbox"] li')].find((li) => li.textContent === '1,500')!;
-    act(() => (opt as HTMLElement).click());
+    setSelect(cell(0, 6), '1500');
     expect(last.boards[0].sourceKva).toBe(1500);
-    expect(host.querySelector('[role="listbox"]')).toBeNull();
+    expect(status).toHaveBeenCalledWith('TX-1 is now 1,500 kVA (undo with ⌘Z)');
   });
 
-  it('keeps a typed rating that is not in the list, and Esc cancels', () => {
+  it('changes the RMU configuration from its list and says why a smaller one is refused', () => {
     draw();
-    edit('Rating kVA, TX-2', '1250');
-    expect(last.boards[1].sourceKva).toBe(1250);
-    begin('Rating kVA, TX-1');
-    key(cell('Rating kVA, TX-1').querySelector('input')!, 'Escape');
-    expect(host.querySelector('input.mv-ed-in')).toBeNull();
-    expect(last.boards[0].sourceKva).toBe(1000);
-  });
-
-  it('changes the RMU configuration from its list, greying sizes below the ways in use', () => {
-    draw();
-    begin('RMU configuration, RMU-1');
-    const items = [...host.querySelectorAll('[role="listbox"] li')];
-    expect(items.map((li) => [li.textContent, li.getAttribute('aria-disabled')])).toEqual([['RRT', 'true'], ['RRTT', null], ['RRTTT', null]]);
-    act(() => (items[2] as HTMLElement).click());
+    expect([...cell(0, 3).options].map((o) => o.value)).toEqual(['RRT', 'RRTT', 'RRTTT']);
+    setSelect(cell(0, 3), 'RRTTT');
     expect(last.rmus?.[0].config).toBe('RRTTT');
+    setSelect(cell(0, 3), 'RRT');
+    expect(status).toHaveBeenCalledWith('Not applied — RMU-1 has 2 transformers: RRT takes 1');
   });
 
   it('Ctrl+Enter inserts a transformer below, growing the RMU, and a fourth goes on RMU-1B', () => {
     draw();
-    const row = () => host.querySelector('tbody tr.on')!;
-    act(() => (host.querySelectorAll('tbody tr')[0] as HTMLElement).click());
-    key(row(), 'Enter', { ctrlKey: true });
+    act(() => cell(0, 6).focus());
+    key(cell(0, 6), 'Enter', { ctrlKey: true });
     expect(last.rmus?.find((r) => r.name === 'RMU-1')?.config).toBe('RRTTT');
     expect(last.boards.length).toBe(3);
     expect(last.boards[2].sourceKva).toBe(1000);
-    key(row(), 'Enter', { ctrlKey: true });
+    act(() => cell(0, 6).focus());
+    key(cell(0, 6), 'Enter', { ctrlKey: true });
     expect(last.boards.length).toBe(4);
     expect(last.boards[3].rmu).toBe('RMU-1B');
     expect(last.boards[3].substation).toBe('SS-1');
   });
 
-  it('the toolbar button inserts under the selected row and says so when none is selected', () => {
+  it('+ Transformer inserts under the active row and says so when none is active', () => {
     draw();
-    const btn = () => [...host.querySelectorAll('button')].find((b) => b.textContent === 'Transformer to selected')!;
-    act(() => btn().click());
+    act(() => button('Transformer').click());
     expect(status).toHaveBeenCalledWith('Select a transformer row first');
-    act(() => (host.querySelectorAll('tbody tr')[1] as HTMLElement).click());
-    act(() => btn().click());
+    act(() => cell(1, 6).focus());
+    act(() => button('Transformer').click());
     expect(last.boards.length).toBe(3);
   });
 
   it('the blank last row makes a substation, and leaving the tab drops it while empty', () => {
     draw();
-    edit('New substation', 'SS-9');
+    act(() => button('Add substation').click());
+    expect(document.activeElement).toBe(cell(2, 0));
+    edit(2, 0, 'SS-9');
     expect(last.substations?.map((s) => s.name)).toContain('SS-9');
-    expect(cell('Substation, SS-9')).toBeTruthy();
+    expect(gridText()).toContain('TOTAL · 2 SUBSTATIONS');
     act(() => tab('Transformers').click());
     expect(last.substations?.map((s) => s.name) ?? []).not.toContain('SS-9');
   });
 
   it('collapses to one row per substation with equal units grouped', () => {
     draw();
-    act(() => [...host.querySelectorAll('button')].find((b) => b.textContent === 'Collapse to substations')!.click());
-    const rows = host.querySelectorAll('table[aria-label="Substations"] tbody tr');
+    const box = host.querySelector<HTMLInputElement>('.ls-actions input[type="checkbox"]')!;
+    act(() => box.click());
+    const rows = host.querySelectorAll('table.gx tbody tr');
     expect(rows.length).toBe(1);
     expect(rows[0].textContent).toContain('1000 × 2');
-    expect(host.querySelector('[data-editable]')).toBeNull();
-    expect([...host.querySelectorAll('button')].some((b) => b.textContent === 'Expand')).toBe(true);
+    expect(host.querySelector('table.gx select')).toBeNull();
+    act(() => box.click());
+    expect(host.querySelectorAll('table.gx tbody tr').length).toBe(3);
+  });
+
+  it('the loop buttons show one loop\'s section, and + Loop adds a loop with its own label and total rows', () => {
+    const looped: Project = { ...base, mvLoops: [{ id: 'LOOP-1', name: 'Loop 1', kv: 11, ratedA: 400 }, { id: 'LOOP-2', name: 'Loop 2' }], rmus: [{ name: 'RMU-1', config: 'RRTT', loopId: 'LOOP-1' }] };
+    function Looped() {
+      const [project, setProject] = useState(looped);
+      const change = (p: Project) => { last = p; setProject(p); };
+      return <MvSidePage project={project} onChange={change} onCreate={change} onStatus={status} onRmu={() => {}} />;
+    }
+    act(() => root.render(<Looped />));
+    const chips = () => [...host.querySelectorAll('.ls-nav .ls-panels .chip')].map((c) => c.textContent);
+    expect(chips()).toEqual(['All loops', 'Loop 1 (1)', 'Loop 2 (0)']);
+    expect(gridText()).toContain('LOOP 1 — 11 kV · 400 A');
+    expect(gridText()).toContain('TOTAL LOOP 1');
+    expect(gridText()).toContain('LOOP 2');
+    act(() => button('Loop 2 (0)').click());
+    expect(button('Loop 2 (0)').className).toContain('on');
+    expect(gridText()).not.toContain('LOOP 1');
+    expect(host.querySelector('table.gx tbody tr td')!.textContent).toBe('LOOP 2');
+    act(() => button('All loops').click());
+    expect(gridText()).toContain('LOOP 1 — 11 kV');
+    act(() => button('Loop').click());
+    expect(last.mvLoops?.length).toBe(3);
+    expect(status).toHaveBeenCalledWith('LOOP-3 added (undo with ⌘Z)');
+    expect(chips()).toContain('LOOP-3 (0)');
+    expect(gridText()).toContain('TOTAL LOOP-3');
+  });
+
+  it('+ RMU adds an RMU to the active row\'s substation', () => {
+    draw();
+    act(() => button('RMU').click());
+    expect(status).toHaveBeenCalledWith('Select a substation row first');
+    act(() => cell(0, 6).focus());
+    act(() => button('RMU').click());
+    expect(last.rmus?.length).toBe(2);
+    expect(last.rmus?.[1].substation).toBe('SS-1');
+  });
+
+  it('Edit form details… shows only when the page can open the settings', () => {
+    draw();
+    expect(button('Edit form details…')).toBeUndefined();
+    const open = vi.fn();
+    act(() => root.render(<MvSidePage project={base} onChange={() => {}} onCreate={() => {}} onStatus={status} onRmu={() => {}} onSettings={open} />));
+    act(() => button('Edit form details…').click());
+    expect(open).toHaveBeenCalled();
+  });
+
+  it('right-click on a transformer row opens its menu, with copy, paste and fill down after Duplicate', () => {
+    draw();
+    act(() => { cell(0, 8).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 10, clientY: 10 })); });
+    const menu = host.querySelector('[role="menu"]')!;
+    expect([...menu.querySelectorAll('[role="menuitem"]')].map((b) => b.textContent!.trim())).toEqual([
+      'Edit substation…', 'Edit transformer…', 'Edit RMU…', 'Insert transformer below ⌘↵', 'Duplicate transformer', 'Copy ⌘C', 'Paste ⌘V', 'Fill down ⌘D', 'Remove transformer…'
+    ]);
+    act(() => ([...menu.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((b) => b.textContent!.startsWith('Insert'))!).click());
+    expect(last.boards.length).toBe(3);
+  });
+
+  it('a double-click opens the Edit window of the cell\'s own part of the row', () => {
+    draw();
+    const dbl = (el: Element) => act(() => { el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); });
+    dbl(cell(0, 0));
+    expect(document.body.textContent).toContain('Edit substation: SS-1');
+    act(() => (document.activeElement as HTMLElement | null)?.blur());
+    document.querySelectorAll('.modal').forEach((m) => m.remove());
+  });
+
+  it('the bin on a transformer row asks to remove it', () => {
+    draw();
+    act(() => host.querySelector<HTMLButtonElement>('button[aria-label="Remove transformer TX-1"]')!.click());
+    expect(document.body.textContent).toContain('Remove TX-1 from MDB-1?');
   });
 
   it('draws a card per generator and the sync panel', () => {

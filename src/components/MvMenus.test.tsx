@@ -45,11 +45,11 @@ describe('MV side right-click menus and edit windows', () => {
   const dialog = () => document.querySelector('[role="dialog"], [role="alertdialog"]');
   const field = (label: string) => [...dialog()!.querySelectorAll('label')].find((l) => l.firstChild?.textContent === label)!.querySelector('input,select') as HTMLInputElement;
   const save = () => act(() => { dialog()!.querySelector<HTMLButtonElement>('button[type="submit"]')!.click(); });
-  const gridRow = (text: string) => [...host.querySelectorAll('table[aria-label="Substations"] tbody tr')].find((r) => r.textContent!.includes(text))!;
+  const gridRow = (text: string) => [...host.querySelectorAll('table.gx tbody tr')].find((r) => r.textContent!.includes(text))!;
 
   it('right-click on a substation row opens a menu; Edit transformer… changes the project once', () => {
     open('Substations');
-    right(gridRow('MDB-2').querySelector('td[data-dbl="tx"]')!);
+    right(gridRow('MDB-2').querySelector('[data-cell$=":8"]')!);
     expect(menu()!.getAttribute('aria-label')).toMatch(/TX-2/);
     expect(items().map((b) => b.textContent)).toEqual(expect.arrayContaining(['Edit substation…', 'Edit transformer…', 'Edit RMU…', 'Open load schedule', 'Show on SLD', 'Remove transformer…']));
     act(() => item('Edit transformer…').click());
@@ -67,13 +67,13 @@ describe('MV side right-click menus and edit windows', () => {
 
   it('Esc cancels the window and a bad impedance stays on screen', () => {
     open('Substations');
-    right(gridRow('MDB-1').querySelector('td[data-dbl="tx"]')!);
+    right(gridRow('MDB-1').querySelector('[data-cell$=":8"]')!);
     act(() => item('Edit transformer…').click());
     type(field('Rating kVA'), '1600');
     esc();
     expect(dialog()).toBeNull();
     expect(changes).not.toHaveBeenCalled();
-    right(gridRow('MDB-1').querySelector('td[data-dbl="tx"]')!);
+    right(gridRow('MDB-1').querySelector('[data-cell$=":8"]')!);
     act(() => item('Edit transformer…').click());
     type(field('Impedance %'), '40');
     save();
@@ -83,25 +83,25 @@ describe('MV side right-click menus and edit windows', () => {
 
   it('Esc and a click elsewhere close the menu', () => {
     open('Substations');
-    right(gridRow('MDB-1').querySelector('td')!);
+    right(gridRow('MDB-1').querySelector('[data-cell$=":0"]')!);
     expect(menu()).toBeTruthy();
     esc();
     expect(menu()).toBeNull();
-    right(gridRow('MDB-1').querySelector('td')!);
+    right(gridRow('MDB-1').querySelector('[data-cell$=":0"]')!);
     act(() => { document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); });
     expect(menu()).toBeNull();
   });
 
   it('leaves out Open load schedule and Show on SLD without the page callbacks, and calls them with them', () => {
     open('Substations', false);
-    right(gridRow('MDB-1').querySelector('td[data-dbl="tx"]')!);
+    right(gridRow('MDB-1').querySelector('[data-cell$=":8"]')!);
     expect(items().map((b) => b.textContent)).not.toContain('Open load schedule');
     esc();
     open('Substations');
-    right(gridRow('MDB-1').querySelector('td[data-dbl="tx"]')!);
+    right(gridRow('MDB-1').querySelector('[data-cell$=":8"]')!);
     act(() => item('Open load schedule').click());
     expect(schedule).toHaveBeenCalledWith('MDB-1');
-    right(gridRow('MDB-1').querySelector('td[data-dbl="tx"]')!);
+    right(gridRow('MDB-1').querySelector('[data-cell$=":8"]')!);
     act(() => item('Show on SLD').click());
     expect(sld).toHaveBeenCalledWith('MDB-1');
   });
@@ -109,14 +109,14 @@ describe('MV side right-click menus and edit windows', () => {
   it('double-click on the substation, RMU and transformer cells opens their windows', () => {
     open('Substations');
     const row = gridRow('MDB-1');
-    dbl(row.querySelector('td[data-dbl="rmu"]')!);
+    dbl(row.querySelector('[data-cell$=":2"]')!);
     expect(dialog()!.textContent).toContain('Edit RMU: RMU-1');
     esc();
-    dbl(row.querySelector('td[data-dbl="sub"]')!);
+    dbl(row.querySelector('[data-cell$=":0"]')!);
     expect(dialog()!.textContent).toContain('Edit substation: SS-1');
     expect(dialog()!.textContent).toMatch(/TX-1 · 1,?000 kVA · MDB-1/);
     esc();
-    dbl(row.querySelector('td[data-dbl="tx"]')!);
+    dbl(row.querySelector('[data-cell$=":8"]')!);
     expect(dialog()!.textContent).toContain('Edit transformer: TX-1');
     esc();
     expect(changes).not.toHaveBeenCalled();
@@ -124,13 +124,13 @@ describe('MV side right-click menus and edit windows', () => {
 
   it('Remove transformer… asks first and keeps the board', () => {
     open('Substations');
-    right(gridRow('MDB-2').querySelector('td[data-dbl="tx"]')!);
+    right(gridRow('MDB-2').querySelector('[data-cell$=":8"]')!);
     act(() => item('Remove transformer…').click());
     expect(dialog()!.textContent).toContain('Remove TX-2 from MDB-2?');
     expect(dialog()!.textContent).toContain('The board and its load schedule stay.');
     act(() => [...dialog()!.querySelectorAll('button')].find((b) => b.textContent === 'Cancel')!.click());
     expect(changes).not.toHaveBeenCalled();
-    right(gridRow('MDB-2').querySelector('td[data-dbl="tx"]')!);
+    right(gridRow('MDB-2').querySelector('[data-cell$=":8"]')!);
     act(() => item('Remove transformer…').click());
     act(() => [...dialog()!.querySelectorAll('button')].find((b) => b.textContent === 'Remove transformer')!.click());
     expect(changes).toHaveBeenCalledTimes(1);
@@ -142,7 +142,7 @@ describe('MV side right-click menus and edit windows', () => {
 
   it('Insert transformer below adds a transformer on the same RMU', () => {
     open('Substations');
-    right(gridRow('MDB-1').querySelector('td[data-dbl="tx"]')!);
+    right(gridRow('MDB-1').querySelector('[data-cell$=":8"]')!);
     act(() => item('Insert transformer below').click());
     expect(last.boards).toHaveLength(3);
     expect(changes).toHaveBeenCalledTimes(1);

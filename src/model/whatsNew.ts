@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.515', date: '2026-12-18',
+    items: [
+      { title: 'MV side: Substations in the load schedule\'s form', text: 'MV side → Substations is now the same table as the load schedule\'s Connected load & MD form: the project header, a tab row with a button for each loop, a section and total row for each loop, and lists with their arrow, copy, paste and fill down in the cells. The totals moved under the table.' }
+    ]
+  },
+  {
     version: '2.512', date: '2026-12-18',
     items: [
       { title: 'MV side: the left tree', text: 'MV side: the left tree shows the grid, loops, substations, RMUs and transformers. Click to find a substation in the grid, double-click to edit, right-click for its menu, drag a substation to another loop or place in the ring.' }
