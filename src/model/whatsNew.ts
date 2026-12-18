@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.507', date: '2026-12-18',
+    items: [
+      { title: 'Assistant: two steps to rename, and Undo for each action', text: 'Renaming panels in the Assistant now asks twice (Step 1 of 2, Step 2 of 2) before anything changes. Each approved action keeps its own Undo, in order, with Redo after an Undo. You can also type "undo that".' },
+    ]
+  },
+  {
     version: '2.502', date: '2026-12-17',
     items: [
       { title: 'MCP: project pages to read', text: 'lvds mcp now offers read-only resources an AI program can list and attach: the project list, and for each project its summary, panels, open checks and change log. They give the same answers as the read tools, with names hidden in the same way, and never change a project.' }

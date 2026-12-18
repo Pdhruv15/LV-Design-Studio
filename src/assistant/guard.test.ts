@@ -33,6 +33,10 @@ const NORMAL_COMMANDS = [
   'rename DB-03 to DB-KITCHEN',
   'total connected load',
   'Building A with basement, ground, 1st to 3rd floor and roof',
+  'undo',
+  'undo that',
+  'undo last',
+  'redo',
 ];
 
 describe('guardRequest and readCommand — fixture suite', () => {
