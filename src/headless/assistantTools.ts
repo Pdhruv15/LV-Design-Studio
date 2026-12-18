@@ -38,6 +38,10 @@ function planned(p: Project, input: unknown, write: boolean, confirm: unknown) {
       next = preview.next;
       details = { changed: preview.changed };
       break;
+    case 'edit':
+      next = preview.next;
+      details = {};
+      break;
     case 'rename':
       if (!preview.next) throw new Error(`Cannot rename: ${preview.problems.join('; ')}`);
       next = preview.next;

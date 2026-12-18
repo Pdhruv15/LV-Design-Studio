@@ -29,6 +29,10 @@ export function policyOf(command: SetupCommand): CommandPolicy {
     case 'boards':
     case 'building':
     case 'jobFolder':
+    case 'addCircuits':
+    case 'copyBoard':
+    case 'addBoard':
+    case 'issueRevision':
       return { effect: 'create', confirmations: 1 };
     case 'projectDetails':
     case 'rename':
@@ -65,6 +69,10 @@ export const setupCommandSchema = z.union([
   z.object({ kind: z.literal('building'), name: text, levels: z.array(text).max(MAX_LEVELS) }).strict(),
   z.object({ kind: z.literal('boards'), groups: z.array(boardGroup).min(1).max(20) }).strict(),
   z.object({ kind: z.literal('jobFolder'), template: text }).strict(),
+  z.object({ kind: z.literal('addCircuits'), panel: text, count: z.number().int().min(1).max(24), spare: z.boolean() }).strict(),
+  z.object({ kind: z.literal('copyBoard'), from: text, to: text }).strict(),
+  z.object({ kind: z.literal('addBoard'), name: text, under: text }).strict(),
+  z.object({ kind: z.literal('issueRevision'), description: text }).strict(),
   z.object({
     kind: z.literal('rename'), mode: z.literal('byLevel'),
     types: z.array(boardType).min(1).optional(), level: text.optional(), building: text.optional(),
@@ -96,6 +104,12 @@ export function checkCommand(input: unknown, maxBoards: number = DEFAULT_MAX_BOA
     if (to.length > MAX_PANEL_NAME_LEN) return { ok: false, message: MSG_PANEL_NAME_TOO_LONG };
     if (!PANEL_NAME_RE.test(to)) return { ok: false, message: MSG_PANEL_NAME_INVALID_CHARS };
     command = { ...command, to };
+  }
+  if (command.kind === 'copyBoard' || command.kind === 'addBoard') {
+    const name = (command.kind === 'copyBoard' ? command.to : command.name).toUpperCase();
+    if (name.length > MAX_PANEL_NAME_LEN) return { ok: false, message: MSG_PANEL_NAME_TOO_LONG };
+    if (!PANEL_NAME_RE.test(name)) return { ok: false, message: MSG_PANEL_NAME_INVALID_CHARS };
+    command = command.kind === 'copyBoard' ? { ...command, to: name } : { ...command, name };
   }
   if (requestedBoards(command) > maxBoards) return { ok: false, message: tooManyBoardsMessage(maxBoards) };
   return { ok: true, command, policy: policyOf(command) };
