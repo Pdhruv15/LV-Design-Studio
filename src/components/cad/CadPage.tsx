@@ -2,7 +2,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 
 import { createPortal } from 'react-dom';
 import CadCanvas, { type CadHover, type CadMarks, type CadToggles, type CanvasDevice, type CanvasWiring } from './CadCanvas';
 import { NO_ACTIONS, rememberedDrawing, SAMPLE_PLANS, type CadRibbonInfo, type CadState, type CadTool } from './cadState';
-import { cadCommand, commandFullName, toolName, type CadAction, type OwnAliases } from './cadCommands';
+import { cadCommand, commandFullName, toolAlias, toolName, type CadAction, type OwnAliases } from './cadCommands';
 import { chordOf, type OwnKeys } from './cadShortcuts';
 import { getClip, hasClip, putClip } from './cadClipboardStore';
 import { hasPreviousView } from './cadViewHistory';
@@ -153,7 +153,8 @@ import { readRefFile } from './refFiles';
 import { blockStandIn, standInHandle, standInsFor, takeOverNote, takeOverSummary, type BlockInfo, type TakeOverCtx } from '../../model/cadTakeOver';
 import { drawnLayers, effective, layerStylesOf, LINETYPES, matchedProps, styleOf, withProps, type ObjectProps } from '../../model/cadLayerStyle';
 import { colourCss, colourLabel } from '../../model/cadColours';
-import { parseScript, scriptEcho, scriptEnd, scriptEscStop, scriptFailure, scriptRefusal, SCRIPT_UNCHANGED, type ScriptLine } from '../../model/cadScript';
+import { parseScript, SCRIPT_CANCEL, scriptEcho, scriptEnd, scriptEscStop, scriptFailure, scriptPickAsk, scriptRefusal, SCRIPT_UNCHANGED, type ScriptLine } from '../../model/cadScript';
+import { recordAlready, recordCancel, recordedText, recordPicked, recordPoint, RECORD_START, recordTyped, RECORD_VIEW_TOOLS, STOP_DROPPED, stopKept, STOP_NOT_RECORDING, STOP_NOTHING } from '../../model/cadRecord';
 import { applyLayerPatch, archOnOf, currentLayerOf, extentsOf, isolate, layerFileOf, layersToChange, newLayerName, newLayerRefusal, newPropsOf, renameLayer, restoreState, unisolate, withCurrentLayer, withNewLayer, withNewProps, withoutLayer, withoutState, withSavedState, BAD_CHARS, type LayerPatch } from '../../model/cadLayerState';
 import { annoFindings, fixHeights, isoAtLeast, layoutScaleOf, paperScaleOf, rescaleItems, rescaleTotal, type AnnoCtx, type AnnoFinding } from '../../model/cadRescale';
 import { followLinks, jumpLine, joinTexts, overkill, swlinkItems, textNumbers, tsumLine, tsumTotal, type TextPart } from '../../model/cadCleanup';
@@ -488,7 +489,11 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   const { view, tool } = cad;
   const projRef = useRef(project); projRef.current = project;
   // SCRIPT: the run in progress. Every change it makes after the first joins the first one's undo step (one ⌘Z undoes the run).
-  const scrRef = useRef<{ name: string; lines: ScriptLine[]; total: number; i: number; echo: string; stepped: boolean } | null>(null);
+  const scrRef = useRef<{ name: string; lines: ScriptLine[]; total: number; i: number; echo: string; stepped: boolean; paused?: boolean } | null>(null);
+  // RECORD: the lines kept so far (not saved with the project), and the tool a typed line has just started (so the tool's own start is not written twice).
+  const recRef = useRef<string[] | null>(null);
+  const recTyped = useRef<CadTool | null>(null);
+  const recording = () => (recRef.current && !scrRef.current ? recRef.current : null);
   const [scrStep, setScrStep] = useState(0);
   const scrFile = useRef<HTMLInputElement>(null);
   const onChange = (next: Project, message: string, join?: boolean) => {
@@ -4025,6 +4030,9 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
 
   async function click(at: Pt, pixel: number, shiftKey = false) {
     if (!view) return;
+    // RECORD keeps a clicked point (a typed one is kept as typed); clicks that pick objects are counted at the Enter instead.
+    const rec = recording();
+    if (rec && pixel !== 1e-9 && tool !== 'none' && !RECORD_VIEW_TOOLS.includes(tool) && !(PICK_FIRST.includes(tool) && edPhase === 'pick') && !(tool === 'qdim' && dq?.step === 'pick')) rec.push(recordPoint(at, units.unit));
     setPromptMenu(null);
     if (snapOnce) setSnapOnce(null);
     const last = points[points.length - 1];
@@ -4914,6 +4922,17 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     if (!n) { setFindAsk(null); cad.say(`FIND  "${what}" is not in the texts drawn here.`); return; }
     setFindAsk({ step: 'with', what }); cad.say(`FIND  ${n} found for "${what}". Replace with (Enter: leave them):`);
   }
+  // RECORD: a tool started from the ribbon or a menu is kept by its typed name (a typed line has been kept as typed already).
+  useEffect(() => {
+    const typed = recTyped.current;
+    recTyped.current = null;
+    const rec = recording();
+    if (!rec || tool === 'none' || typed === tool || RECORD_VIEW_TOOLS.includes(tool)) return;
+    const word = PROMPT[tool].split(' ')[0], c = cadCommand(word);
+    const name = c && 'tool' in c && c.tool === tool ? word : toolAlias(tool);
+    if (name) rec.push(name);
+  }, [tool]);
+  useEffect(() => { recTyped.current = null; });
   // SCRIPT plays one line per render: `run` reads the state of the screen, so the next line waits until this render has taken the last.
   useEffect(() => {
     const s = scrRef.current;
@@ -4927,16 +4946,18 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     const l = s.lines[s.i];
     if (!l) {
       scrRef.current = null;
-      const end = scriptEnd(s.name, s.lines.length, s.stepped);
+      const end = scriptEnd(s.name, s.lines.filter((x) => x.pick === undefined).length, s.stepped);
       if (s.stepped) onChangeProp(projRef.current, end, true);
       cad.say(end);
       return;
     }
+    // `; picked N objects (pick them again)`: the script waits for the user's picks; Enter (which ends the pick) goes on.
+    if (l.pick !== undefined) { s.i += 1; s.echo = ''; s.paused = true; cad.say(scriptPickAsk(l.n, l.pick)); return; }
     const refused = scriptRefusal(l.n, l.text, aliases, tool === 'none');
     if (refused) { stopScript(refused); return; }
     s.echo = scriptEcho(l); s.i += 1;
     cad.say(s.echo);
-    run(l.text);
+    if (l.text === SCRIPT_CANCEL) cancel(); else run(l.text);
     setScrStep((x) => x + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scrStep]);
@@ -4963,6 +4984,18 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     const typedC = raw.toUpperCase().replace(/\s+/g, ' ');
     // PP and PRINT are PLOT everywhere, on layouts and sheets too.
     const c = typedC === 'PP' || typedC === 'PRINT' ? 'PLOT' : typedC;
+    // SCRIPT paused for picks: Enter ends the pick as usual and the script goes on (a recorded Enter after the pause is that Enter).
+    const paused = scrRef.current?.paused ? scrRef.current : null;
+    if (paused && !raw) { paused.paused = false; if (paused.lines[paused.i]?.text === '' && paused.lines[paused.i].pick === undefined) paused.i += 1; setScrStep((x) => x + 1); }
+    // RECORD keeps the line (or, at the Enter that ends a pick, the number of objects picked and that Enter).
+    const rec = recording();
+    if (rec && !RECORD_VIEW_TOOLS.includes(tool)) {
+      const nPicked = PICK_FIRST.includes(tool) && edPhase === 'pick' && !raw ? pickedSk.length + pickedDw.length : 0;
+      if (nPicked) rec.push(recordPicked(nPicked), '');
+      else { const kept = recordTyped(raw, aliases, tool === 'none'); if (kept !== undefined) rec.push(kept); }
+    }
+    const started = cadCommand(c, aliases);
+    recTyped.current = started && 'tool' in started && started.tool !== tool ? started.tool : null;
     setPromptMenu(null);
     if (vpClip) {
       if (c === '' || c === 'C' || c === 'CLOSE') { clipClose(); return; }
@@ -5438,6 +5471,17 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       unitsTab: () => setOptAt('drawing'),
       plot: () => { if (!view) cad.say('PLOT  Open a drawing first.'); else if (cad.layout) cad.say('PLOT  Use Output → Plot for this layout.'); else void exportAs('pdfView'); },
       properties: () => { if (!view) cad.say('PROPERTIES  Open a drawing first.'); else { setShowProps(true); cad.say('PROPERTIES  The properties palette is open (Ctrl/Cmd+1 folds it).'); } },
+      record: () => {
+        if (recRef.current) cad.say(recordAlready(recRef.current.length));
+        else { recRef.current = []; cad.say(RECORD_START); }
+      },
+      stopRecord: () => {
+        const kept = recRef.current;
+        if (!kept) { cad.say(STOP_NOT_RECORDING); return; }
+        recRef.current = null;
+        if (!kept.length) { cad.say(STOP_NOTHING); return; }
+        void saveText('recorded.scr', recordedText(kept), 'Design CAD script (.scr)', 'scr', { output: 'cadScript' }).then((m) => cad.say(m ? stopKept(kept.length, m.replace(/^(Saved|Downloaded) /, '')) : STOP_DROPPED));
+      },
       regen: () => cad.say(`${c}  Nothing to regenerate: the view redraws by itself.`),
       osnapSettings: () => setOptAt('osnap'),
       polar: () => cad.toggle('polar'),
@@ -6334,6 +6378,8 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
 
   /** Esc: the step, then the tool, then what is picked (the history or command list, and a menu, close first). */
   function cancel() {
+    const rec = recording();
+    if (rec && !RECORD_VIEW_TOOLS.includes(tool) && (tool !== 'none' || renaming || renamingLayout || roomAsk || findAsk || beClose || reClose || cmp || vpClip || mv || edNote || mtAsk)) rec.push(recordCancel());
     setCmd(''); input.current?.blur(); setPromptMenu(null);
     if (vpClip) { setVpClip(null); cad.say('VPCLIP  Cancelled.'); return; }
     if (mv) { setMv(false); cad.say('MVIEW  Cancelled.'); return; }

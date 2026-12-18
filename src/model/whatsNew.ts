@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.513', date: '2026-12-18',
+    items: [
+      { title: 'Design CAD: Record a script (RECORD)', text: 'RECORD keeps what you type and the points you click; STOP saves it as a script file that SCRIPT plays back. Picks of objects are left for you to make again when the script reaches them.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
     version: '2.512', date: '2026-12-18',
     items: [
       { title: 'MV side: the left tree', text: 'MV side: the left tree shows the grid, loops, substations, RMUs and transformers. Click to find a substation in the grid, double-click to edit, right-click for its menu, drag a substation to another loop or place in the ring.' }

@@ -7,7 +7,7 @@ import type { CadTool } from './cadState';
 /** Commands that run something on the page rather than start a tool. */
 export type CadAction = 'new' | 'open' | 'close' | 'fit' | 'addRooms' | 'schedules' | 'select' | 'xref' | 'xattach' | 'xclip' | 'layerManager' | 'newLayer' | 'clayer' | 'dimLayer' | 'mleaderLayer' | 'layiso' | 'layuniso'
   | 'layoff' | 'layfrz' | 'laylck' | 'layulk' | 'laymcur' | 'layon' | 'laythw'
-  | 'alignDevices' | 'plot' | 'properties' | 'options' | 'aliasEdit' | 'script' | 'unitsTab' | 'regen' | 'wireAll' | 'wireTags' | 'coverage' | 'copyLevels' | 'erase' | 'restoreDwg' | 'save' | 'saveDwg' | 'layers' | 'osnap' | 'grid' | 'ortho' | 'snap' | 'help'
+  | 'alignDevices' | 'plot' | 'properties' | 'options' | 'aliasEdit' | 'script' | 'record' | 'stopRecord' | 'unitsTab' | 'regen' | 'wireAll' | 'wireTags' | 'coverage' | 'copyLevels' | 'erase' | 'restoreDwg' | 'save' | 'saveDwg' | 'layers' | 'osnap' | 'grid' | 'ortho' | 'snap' | 'help'
   | 'textStyle' | 'dimStyle' | 'mleaderStyle' | 'pointStyle' | 'blockDialog' | 'blocksPalette' | 'attDef' | 'attExport' | 'saveAs' | 'closeOthers' | 'export' | 'exportPdf' | 'pngOut' | 'wblock' | 'publish' | 'dsettings' | 'osnapSettings' | 'polar' | 'otrack' | 'lwt' | 'dyn' | 'history'
   | 'copyClip' | 'cutClip' | 'copyBase' | 'pasteClip' | 'pasteOrig' | 'tbSave' | 'zoomPrev' | 'qselect'
   | 'undo' | 'redo' | 'selectAll' | 'selectInvert' | 'zoomSel' | 'count' | 'isolateObjects' | 'hideObjects' | 'unisolateObjects' | 'addSelected' | 'quickMeasure' | 'find' | 'bedit' | 'bsave' | 'bclose' | 'refedit' | 'refclose' | 'xcompare' | 'detectRooms' | 'levelBelow';
@@ -224,6 +224,8 @@ export const CAD_COMMANDS: readonly CadCommand[] = [
   { aliases: ['OP', 'OPTIONS'], desc: 'Options: every Design CAD setting in one window, at the page last used', action: 'options' },
   { aliases: ['ALIASEDIT'], desc: 'Typed names of your own: Options at Shortcuts & aliases', action: 'aliasEdit' },
   { aliases: ['SCRIPT', 'SCR'], desc: 'Command file: plays a text file of commands, one per line, as if typed', action: 'script' },
+  { aliases: ['RECORD'], desc: 'Record a script: keeps what you type and the points you click until STOP', action: 'record' },
+  { aliases: ['STOP'], desc: 'Stop recording and save the script file that SCRIPT plays', action: 'stopRecord' },
   { aliases: ['UN', 'UNITS'], desc: 'Units: Options at This drawing (this drawing\'s units and level)', action: 'unitsTab' },
   { aliases: ['LAYERS'], desc: 'Layers on or off', action: 'layers' },
   { aliases: ['PR', 'PROPS', 'PROPERTIES', 'CH'], desc: 'The properties palette (Ctrl/Cmd+1)', action: 'properties' },
