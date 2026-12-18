@@ -18,9 +18,15 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.500', date: '2026-12-17',
+    version: '2.504', date: '2026-12-18',
     items: [
       { title: 'Results go out of date after MV changes', text: 'Adding, removing or switching off an MV source (gensets, solar PV, battery, wind), or changing the grid source or an RMU, now marks the fault level, cable checks, earthing, protection and sizing results as out of date, so they are run again. Before, they could still show as current with the old fault levels.' }
+    ]
+  },
+  {
+    version: '2.502', date: '2026-12-17',
+    items: [
+      { title: 'MCP: project pages to read', text: 'lvds mcp now offers read-only resources an AI program can list and attach: the project list, and for each project its summary, panels, open checks and change log. They give the same answers as the read tools, with names hidden in the same way, and never change a project.' }
     ]
   },
   {
