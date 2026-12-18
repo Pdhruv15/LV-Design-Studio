@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.514', date: '2026-12-18',
+    items: [
+      { title: 'MV relay grading', text: 'MV supply and RMUs (MV side tab) takes the protection settings: relay (CT, curve, I>, TMS, I>>, earth) or fuse (rating and points from the maker\'s curve) on each RMU tee-off, the grid\'s upstream relay and MV earth fault current, and the MV incomer relay. For each RMU → transformer → main board chain it checks transformer inrush, through-fault clearing, grading against the LV main breaker and between MV relays, pick-up, fuse rating and earth fault. Margins and inrush are set in Project settings.' }
+    ]
+  },
+  {
     version: '2.512', date: '2026-12-18',
     items: [
       { title: 'MV side: the left tree', text: 'MV side: the left tree shows the grid, loops, substations, RMUs and transformers. Click to find a substation in the grid, double-click to edit, right-click for its menu, drag a substation to another loop or place in the ring.' }
