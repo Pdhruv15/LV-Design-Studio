@@ -18,9 +18,15 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.506', date: '2026-12-18',
+    version: '2.511', date: '2026-12-18',
     items: [
       { title: 'Assistant: go-to ignores filler words', text: 'Typing "pull up DB-33 schedule" or "pls take me to DB-19 sld" now opens the board straight away. Polite and conversational words such as pull up, switch to, can you, pls and layout are no longer treated as part of the name you are looking for.' }
+    ]
+  },
+  {
+    version: '2.507', date: '2026-12-18',
+    items: [
+      { title: 'Assistant: two steps to rename, and Undo for each action', text: 'Renaming panels in the Assistant now asks twice (Step 1 of 2, Step 2 of 2) before anything changes. Each approved action keeps its own Undo, in order, with Redo after an Undo. You can also type "undo that".' },
     ]
   },
   {
