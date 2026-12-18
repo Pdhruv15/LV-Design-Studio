@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.513', date: '2026-12-18',
+    items: [
+      { title: 'MV side: one table of every transformer', text: 'MV side → Transformers is one table of every transformer: RMU transformers, generator and PV step-up transformers and grid intake transformers. Edit kVA, impedance, X/R, tap and vector group in place; see demand, loading and the size needed.' }
+    ]
+  },
+  {
     version: '2.512', date: '2026-12-18',
     items: [
       { title: 'MV side: the left tree', text: 'MV side: the left tree shows the grid, loops, substations, RMUs and transformers. Click to find a substation in the grid, double-click to edit, right-click for its menu, drag a substation to another loop or place in the ring.' }

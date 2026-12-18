@@ -15,6 +15,7 @@ import SubstationsCard from './SubstationsCard';
 import TransformersTab from './TransformersTab';
 import MvMenu, { type MvMenuItem } from './MvMenu';
 import { mvSourceMenu, useMvDialogs } from './MvEditDialogs';
+import { transformerGrid } from '../model/transformerGrid';
 import { focusSubstation, mvTree } from '../model/mvTree';
 
 const kva = (v?: number) => (v === undefined ? '—' : `${fmt(v, 0)}`);
@@ -45,7 +46,8 @@ export default function MvSidePage({ project, onChange, onCreate, onStatus, rmu,
   useEffect(() => { if (focus) setTab(/^(gen|grid):|^gens$/.test(focus.id) ? 'grid' : 'subs'); }, [focus]);
   const focusSs = useMemo(() => (focus ? focusSubstation(mvTree(project), focus.id) : undefined), [focus, project]);
   const s = useMemo(() => substationSchedule(project), [project]);
-  const units = s.total.transformers;
+  const grid = useMemo(() => transformerGrid(project), [project]);
+  const units = grid.rows.length;
   const rmus = new Set([...(project.rmus ?? []).map((r) => r.name), ...project.boards.map((b) => b.rmu?.trim()).filter(Boolean)]).size;
   const tabs: [Tab, string][] = [['subs', `Substations (${s.rows.filter((r) => r.named).length})`], ['tx', `Transformers (${units})`], ['rmus', `RMUs (${rmus})`], ['grid', 'Grid & generators']];
   return (
