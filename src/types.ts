@@ -442,6 +442,14 @@ export interface GridSource {
   off?: boolean;
   /** MV switchboard coupler between section A (grid incomer and RMU ring) and section B; default closed. */
   couplerOpen?: boolean;
+  /** Agreed export limit to the grid (kVA). */
+  exportLimitKva?: number;
+  /** MV switchboard rated short-time withstand current (kA). */
+  mvSwbKa?: number;
+  /** MV switchboard short-time withstand duration (s; default 1 when mvSwbKa is given). */
+  mvSwbS?: number;
+  /** MV switchboard rated making / peak withstand current (kA; default 2.5 × mvSwbKa). */
+  mvSwbPeakKa?: number;
   /** Transformer between the declared fault level and this source's MV bus (an HV/MV intake, or an MV/MV
    * step-down): the fault level fields are then at the transformer's HV side, `intakeTx.hvKv`. */
   intakeTx?: GridIntakeTx;
@@ -495,6 +503,10 @@ export interface MvSource {
   gridForming?: boolean;
   /** Step-up transformer to the MV bus; absent = connected directly at MV. */
   stepUp?: { kva: number; zPct: number; xr?: number; lvKv: number };
+  /** Battery usable energy capacity (kWh), for battery sources. */
+  kwh?: number;
+  /** Genset minimum load in an island (%, default 30), for generator sources. */
+  minLoadPct?: number;
   /** Out of service: excluded from capacity and fault calculations. */
   off?: boolean;
 }
