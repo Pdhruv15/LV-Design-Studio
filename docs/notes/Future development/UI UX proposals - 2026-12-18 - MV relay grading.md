@@ -50,3 +50,5 @@ Relays use the IEC 60255-151 curves (standard, very, extremely and long-time inv
 - **M6** Grading curve chart: yes as step 3 (recommended) / later.
 - **M7** Suggest settings (step 4): yes (recommended) / no.
 - **Out of scope:** generator protection (51V, reverse power 32, 87G), transformer differential (87T), and arc-flash.
+
+**Decided 2026-12-18:** M1–M7 as recommended. Boxes on mockup page 1 mark typed inputs on screen only; the printed report has none.
