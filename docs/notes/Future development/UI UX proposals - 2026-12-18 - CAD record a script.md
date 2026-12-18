@@ -1,6 +1,6 @@
 # UI UX proposal – CAD record a script (2026-12-18)
 
-Status: **Proposal, waiting for approval.** Nothing is built.
+Status: **Approved 2026-12-18** (D1–D5 as recommended). To be built in one PR.
 
 E3 (RECORD and STOP), the last item of the drafting commands proposal (9 Nov 2026), redrawn on the app of 18 Dec 2026. SCRIPT (E2) is built; RECORD writes the file that SCRIPT plays.
 
@@ -86,8 +86,8 @@ One PR. A pure `src/model/cadRecord.ts` (`recordLine`, `recordPoint`, `recordedT
 
 ## Decisions
 
-- **D1. Showing that it records:** a history line at RECORD and STOP only, no new mark on screen (recommended); or a small "Recording" mark in the status bar (a UI change).
-- **D2. View commands:** zoom and pan are not written (recommended); or written too.
-- **D3. Object picks:** write `; picked 3 objects (pick them again)` and SCRIPT stops at that line asking for a pick (recommended; a typed `x,y` cannot pick here, see "Today"); or only typed input is recorded and picks are left out silently.
-- **D4. Where it is saved:** a save dialog at STOP (recommended); or into a Scripts folder in the LV Database.
-- **D5. Ribbon:** none; typed commands only (recommended); or Record / Stop buttons beside Run script.
+- **D1. Showing that it records:** a history line at RECORD and STOP only, no new mark on screen (recommended); or a small "Recording" mark in the status bar (a UI change). **Approved.**
+- **D2. View commands:** zoom and pan are not written (recommended); or written too. **Approved.**
+- **D3. Object picks:** write `; picked 3 objects (pick them again)` and SCRIPT stops at that line asking for a pick (recommended; a typed `x,y` cannot pick here, see "Today"); or only typed input is recorded and picks are left out silently. **Approved.**
+- **D4. Where it is saved:** a save dialog at STOP (recommended); or into a Scripts folder in the LV Database. **Approved.**
+- **D5. Ribbon:** none; typed commands only (recommended); or Record / Stop buttons beside Run script. **Approved.**
