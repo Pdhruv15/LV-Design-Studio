@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.544', date: '2026-12-20',
+    items: [
+      { title: 'MV relay grading curves', text: 'Each RMU → transformer → main board chain on the MV side tab now shows its grading curves under the grading checks: a log-log time-current chart with the LV main breaker (referred to MV), the tee-off relay or fuse, the MV incomer and the upstream relay, the transformer inrush and 2 s withstand points and the LV and MV fault levels. The same chart prints in black and white in the Protection discrimination study after the MV grading tables.' }
+    ]
+  },
+  {
     version: '2.538', date: '2026-12-19',
     items: [
       { title: 'Assistant: delete, move and rename, asked twice', text: 'The Project Assistant now reads: delete DB-12, delete circuit DB-12-C3, move DB-14 under SMDB-02, rename Tower A to Block A and rename level GF in Tower A to Lobby. A change to what is already there asks twice (Continue, then a named button such as Delete DB-12) and can be undone, circuits included. Requests that name more than one board are still declined.' }

@@ -49,6 +49,7 @@ import { mvMinNetworkText, mvNetworkText, rmuSource } from '../calc/hvSupply';
 import { onMvSide } from '../diagram/mvArrangement';
 import { mvBusCases, mvSourceChecks, mvSwitchgearCheck } from '../calc/mvChecks';
 import { mvGradingChains, type MvGradingChain } from '../calc/mvGrading';
+import { gradingChartSvg, mvGradingChart } from '../calc/mvGradingChart';
 import { mvFirmKva, mvRatedKva, mvSourceFormsIsland, mvSourceGridId, mvSourceIsMachine, mvSourcesOf } from '../calc/mvSources';
 
 /** Submission reports for chosen studies on a chosen part of the network:
@@ -168,6 +169,8 @@ export interface Section {
   criteria?: [string, string][];
   cards?: { title: string; rows: [string, Cell][] }[];
   verification?: Table;
+  /** Charts printed after the tables (black-and-white SVG drawn in currentColor). */
+  figures?: { title: string; svg: string }[];
 }
 
 export interface CalcData {
@@ -638,7 +641,9 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
         title: `MV grading checks — ${c.rmu.name} → ${Math.round(c.tx.kva).toLocaleString('en-US')} kVA ${c.tx.vector} → ${c.board.id}`,
         headers: ['Check', 'Device', 'At', 'Value', 'Limit', 'Result'],
         rows: c.checks.map((k): Cell[] => [k.label, k.device, k.at, k.value, k.limit, k.status === 'info' ? '—' : S(k.status)])
-      }))]
+      }))],
+      figures: chains.map((c) => mvGradingChart(p, c)).filter((ch) => ch.curves.length > 0)
+        .map((ch) => ({ title: `MV grading curves — ${ch.title}`, svg: gradingChartSvg(ch) }))
     };
   }
 
@@ -900,6 +905,7 @@ export function buildStudyReportHtml(project: Project, scope: Scope, sections: S
   <h3>Result</h3>
   <div class="grid">${s.summary.map((k) => `<div class="kpi"><span>${esc(k.label)}</span><b class="${k.status ?? ''}">${esc(k.value)}</b></div>`).join('')}</div>
   ${s.tables.filter((t) => !t.appendix).map(tableHtml).join('')}
+  ${(s.figures ?? []).map((g) => `<div style="break-inside:avoid;color:#000"><h3>${esc(g.title)}</h3>${g.svg}</div>`).join('')}
   ${s.cards?.length ? `<h3>Selection — major feeders</h3><div class="cards">${s.cards.map(cardHtml).join('')}</div>` : ''}
   ${s.verification ? tableHtml({ ...s.verification, title: `Verification — ${s.verification.title}` }) : ''}
   ${apps.length ? `<p class="caption">See also ${apps.map((a) => `Appendix ${a.letter} (${a.title.toLowerCase()})`).join(', ')}.</p>` : ''}`, secNo[i].number, tableNo)}

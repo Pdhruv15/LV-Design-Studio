@@ -314,6 +314,7 @@ describe('MV grading in the discrimination study', () => {
     const disc = buildSection('disc', data, scopeOf(sampleProject, { boards: [], downstream: true }));
     expect(disc.tables.map((t) => t.title)).toEqual(['Selectivity']);
     expect(disc.summary.map((s) => s.label)).not.toContain('MV grading checks');
+    expect(disc.figures ?? []).toEqual([]);
   });
 
   it('prints MV protection settings and one checks table per chain, relay columns only', () => {
@@ -328,6 +329,8 @@ describe('MV grading in the discrimination study', () => {
     expect(checks[0].rows.some((r) => String(r[0]).startsWith('G4'))).toBe(true);
     expect(disc.summary.map((s) => s.label)).toContain('MV grading checks');
     expect(disc.method.some((m) => m.includes('IEC 60255-151'))).toBe(true);
+    expect(disc.figures?.map((g) => g.title)).toEqual(['MV grading curves — RMU-1 → 1,000 kVA Dyn11 → ' + checks[0].title!.split('→ ').pop()]);
+    expect(disc.figures![0].svg).toContain('<svg');
   });
 
   it('shows only the fuse column for a fuse tee-off', () => {
