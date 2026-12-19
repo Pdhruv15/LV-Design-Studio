@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.536', date: '2026-12-19',
+    items: [
+      { title: 'SLD printouts in black and white', text: 'Current, fault and power-factor labels, R/Y/B phase tags, pass/warning/fail colours and sheet markups now print black on SLD PDFs, so every mark reads clearly on white paper. The screen keeps its colours.' }
+    ]
+  },
+  {
     version: '2.535', date: '2026-12-19',
     items: [
       { title: 'DWG and DXF sheets: units, zoom extents and headings', text: 'SLD sheets in DXF and DWG are now set in millimetres and zoom to their full extent. Title block values stay inside their cells, and long table headings wrap onto a taller header row.' }

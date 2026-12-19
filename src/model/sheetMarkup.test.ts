@@ -74,6 +74,10 @@ describe('sheet markups', () => {
     expect(withIt).toContain('class="markup"');
     expect(withIt).toContain('viewBox="0 0 420 297"');
     expect(markupLayerHtml([], 420, 297)).toBe('');
+    const red: SheetMarkup = { id: 'm', kind: 'line', x: 0, y: 0, x2: 10, y2: 10, color: 'red' };
+    expect(markupLayerHtml([red], 420, 297)).toContain('#000000');
+    expect(markupLayerHtml([red], 420, 297)).not.toContain('#d00000');
+    expect(markupSvg(red)).toContain('#d00000');
   });
 
   it('counts as a change since the sheet was issued', () => {
