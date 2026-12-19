@@ -35,7 +35,9 @@ function printPalette(): { map: Map<string, string>; muted: string } {
   const map = new Map<string, string>([
     [rgb('--tx'), '#000000'], [rgb('--mut'), '#444444'], [rgb('--line'), '#000000'], [rgb('--bus'), '#000000'],
     [rgb('--acc'), '#000000'], [rgb('--p2'), '#ffffff'], [rgb('--panel'), '#ffffff'], [rgb('--bg'), '#ffffff'],
-    [rgb('--ok'), '#13803d'], [rgb('--warn'), '#a86500'], [rgb('--bad'), '#c21f32']
+    [rgb('--ok'), '#13803d'], [rgb('--warn'), '#a86500'], [rgb('--bad'), '#c21f32'],
+    // Result labels and phase tags are pale on the dark screen and unreadable on white paper: print them black.
+    ...['--res-cur', '--res-fault', '--res-pf', '--ph-r', '--ph-y', '--ph-b', '--ph-ryb'].map((v): [string, string] => [rgb(v), '#000000'])
   ]);
   const muted = rgb('--mut');
   probe.remove();
