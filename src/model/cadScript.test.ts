@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseScript, scriptEcho, scriptEnd, scriptFailure, scriptRefusal } from './cadScript';
+import { parseScript, pickedIn, SCRIPT_CANCEL, scriptEcho, scriptEnd, scriptFailure, scriptPickAsk, scriptRefusal } from './cadScript';
 
 describe('parseScript', () => {
   it('keeps the file\'s line numbers, drops whole-line comments and keeps empty lines as Enter', () => {
@@ -37,6 +37,20 @@ describe('scriptRefusal', () => {
   it('lets ordinary lines through, an empty one included, and follows the user\'s own typed names', () => {
     for (const c of ['', 'LAYER N E-LIGHT', 'CLAYER E-POWER', '20,10', 'TH', 'OFFICE SETUP']) expect(scriptRefusal(1, c)).toBeUndefined();
     expect(scriptRefusal(1, 'SV', { SV: 'SAVE' })).toBe('SCRIPT  Line 1: SV is not run from a script.');
+  });
+});
+
+describe('*Cancel* and the pick pause (RECORD)', () => {
+  it('keeps a *Cancel* line as a line to play, and a pick comment as a pause with its count', () => {
+    const { lines } = parseScript('L\n1,1\n*Cancel*\n; picked 3 objects (pick them again)\n\n; some other comment\nTH\n');
+    expect(lines).toEqual([{ n: 1, text: 'L' }, { n: 2, text: '1,1' }, { n: 3, text: SCRIPT_CANCEL }, { n: 4, text: '; picked 3 objects (pick them again)', pick: 3 }, { n: 5, text: '' }, { n: 7, text: 'TH' }]);
+    expect(scriptRefusal(3, '*Cancel*')).toBeUndefined();
+  });
+  it('reads the pick comment in the forms the recorder writes, and no other comment', () => {
+    expect(pickedIn('; picked 12 objects (pick them again)')).toBe(12);
+    expect(pickedIn('  ;picked 1 object (pick them again)  ')).toBe(1);
+    expect(pickedIn('; picked some objects')).toBeUndefined();
+    expect(scriptPickAsk(9, 3)).toBe('SCRIPT  Line 9: pick the 3 objects, then press Enter.');
   });
 });
 
