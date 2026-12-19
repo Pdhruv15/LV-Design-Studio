@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../data/sampleProject';
 import { addG10RiserMockup } from '../model/riserMockup';
 import { BUSWAY_R_OPERATING_FACTOR, sizeRiser } from './busbar';
-import { BUSWAY_R_DATA_TO_20C, boardTapOffInfo, buswayPeMohmPerM, buswayTapOf, DEFAULT_TAP_OFF_CABLE_WARN_M, tapOffCableWarnM } from './busway';
-import { evaluateFeeder, evaluateProject, faultCurrentKA, impedanceToBoard, levelKaText, upstreamVoltageDropPct } from './electrical';
+import { BUSWAY_R_DATA_TO_20C, boardTapOffInfo, earthRiserCableMm2, buswayPeMohmPerM, buswayTapOf, DEFAULT_TAP_OFF_CABLE_WARN_M, tapOffCableWarnM } from './busway';
+import { evaluateFeeder, evaluateProject, rOperatingOhmPerKm, faultCurrentKA, impedanceToBoard, levelKaText, upstreamVoltageDropPct } from './electrical';
 import { boardSummary } from './summary';
 import { vdDropTooltip, vdFormula, vdRow } from './voltageDrop';
 import { buildAnnotations } from '../diagram/annotations';
@@ -32,6 +32,24 @@ describe('busway tap-off segment (riser proposal A1)', () => {
     expect(tap.zMax.x).toBeCloseTo(s.type!.xMohmPerM * km, 12);
     expect(tap.zMin.r).toBeCloseTo(tap.zMax.r * K_THETA_MIN, 12);
     expect(tap.loop.r).toBeCloseTo((s.type!.rMohmPerM + buswayPeMohmPerM(s.type!)) * km * BUSWAY_R_OPERATING_FACTOR, 12);
+  });
+
+  it('takes the earth riser cable as the PE loop when the busway has no integral PE', () => {
+    const r = g10(), top = r.panelIds[r.panelIds.length - 1];
+    const sep = (tape?: string): Project => ({
+      ...r.project,
+      earthingPlan: { ...r.project.earthingPlan, ...(tape ? { riserTape: tape } : {}) },
+      busRisers: r.project.busRisers!.map((x) => (x.id === r.riserId ? { ...x, noIntegralPe: true } : x))
+    });
+    const integral = buswayTapOf(r.project, top)!, p = sep('1C 50 mm² G/Y PVC'), tap = buswayTapOf(p, top)!;
+    const km = tap.lengthM / 1000;
+    expect(earthRiserCableMm2(p)).toBe(50);
+    expect(earthRiserCableMm2({ earthingPlan: { riserTape: 'G/Y tape' } })).toBe(95);
+    expect(tap.loop.r).toBeCloseTo(tap.zMax.r * BUSWAY_R_OPERATING_FACTOR + rOperatingOhmPerKm(50) * km, 12);
+    expect(tap.loop.r).toBeGreaterThan(integral.loop.r); // a 50 mm² cable is far higher than the housing
+    expect(tap.zMax).toEqual(integral.zMax); // phase faults unchanged
+    expect(earthLoopPath(p, top).z.r).toBeGreaterThan(earthLoopPath(r.project, top).z.r);
+    expect(buswayTapOf(sep(), top)!.loop.r).toBeCloseTo(tap.zMax.r * BUSWAY_R_OPERATING_FACTOR + rOperatingOhmPerKm(95) * km, 12);
   });
 
   it('takes the typed PE resistance, else the phase R', () => {
