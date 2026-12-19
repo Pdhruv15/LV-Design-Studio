@@ -31,8 +31,8 @@ describe('printed SLD colours', () => {
     expect(doc.querySelector('.icon path')?.getAttribute('style')).toMatch(/stroke:#000000.*fill:#000000/);
   });
 
-  it('prints the pale result labels and phase tags black', () => {
-    const tokens: [string, string][] = [['--res-cur', 'rgb(127, 209, 255)'], ['--res-fault', 'rgb(255, 159, 67)'], ['--res-pf', 'rgb(183, 132, 255)'], ['--ph-r', 'rgb(255, 107, 107)'], ['--ph-y', 'rgb(245, 192, 74)'], ['--ph-b', 'rgb(74, 168, 255)'], ['--ph-ryb', 'rgb(183, 132, 254)']];
+  it('prints status colours, result labels and phase tags black', () => {
+    const tokens: [string, string][] = [['--ok', 'rgb(55, 214, 122)'], ['--warn', 'rgb(245, 192, 75)'], ['--bad', 'rgb(255, 93, 108)'], ['--res-cur', 'rgb(127, 209, 255)'], ['--res-fault', 'rgb(255, 159, 67)'], ['--res-pf', 'rgb(183, 132, 255)'], ['--ph-r', 'rgb(255, 107, 107)'], ['--ph-y', 'rgb(245, 192, 74)'], ['--ph-b', 'rgb(74, 168, 255)'], ['--ph-ryb', 'rgb(183, 132, 254)']];
     for (const [v, c] of tokens) document.documentElement.style.setProperty(v, c);
     const seen = (v: string) => getComputedStyle(Object.assign(document.createElement('span'), { style: `color: var(${v})` })).color;
     document.body.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg">${tokens.map(([v], i) => `<text class="t${i}" style="fill: ${seen(v)}">x</text>`).join('')}</svg>`;

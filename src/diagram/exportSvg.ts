@@ -6,8 +6,7 @@ import { withPrintTheme } from '../theme/theme';
 export { pathPoints } from './svgPath';
 
 /** The SLD for printing and CAD: the live diagram copied with its computed
- * styles written in, dark-theme colours turned into black-on-white (heat
- * colours kept), and on-screen-only parts such as the check-status dots and
+ * styles written in, every colour turned into black-on-white, and on-screen-only parts such as the check-status dots and
  * the Colour by → Supply colours removed. */
 
 const STYLE_PROPS = ['stroke', 'stroke-width', 'stroke-dasharray', 'fill', 'opacity', 'font-size', 'font-weight', 'font-family', 'text-anchor', 'display', 'writing-mode'];
@@ -35,9 +34,8 @@ function printPalette(): { map: Map<string, string>; muted: string } {
   const map = new Map<string, string>([
     [rgb('--tx'), '#000000'], [rgb('--mut'), '#444444'], [rgb('--line'), '#000000'], [rgb('--bus'), '#000000'],
     [rgb('--acc'), '#000000'], [rgb('--p2'), '#ffffff'], [rgb('--panel'), '#ffffff'], [rgb('--bg'), '#ffffff'],
-    [rgb('--ok'), '#13803d'], [rgb('--warn'), '#a86500'], [rgb('--bad'), '#c21f32'],
-    // Result labels and phase tags are pale on the dark screen and unreadable on white paper: print them black.
-    ...['--res-cur', '--res-fault', '--res-pf', '--ph-r', '--ph-y', '--ph-b', '--ph-ryb'].map((v): [string, string] => [rgb(v), '#000000'])
+    // Status colours, result labels and phase tags print black: PDFs are black-and-white.
+    ...['--ok', '--warn', '--bad', '--res-cur', '--res-fault', '--res-pf', '--ph-r', '--ph-y', '--ph-b', '--ph-ryb'].map((v): [string, string] => [rgb(v), '#000000'])
   ]);
   const muted = rgb('--mut');
   probe.remove();

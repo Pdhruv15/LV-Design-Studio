@@ -20,7 +20,7 @@ export const RELEASES: Release[] = [
   {
     version: '2.535', date: '2026-12-19',
     items: [
-      { title: 'SLD printouts: result labels and phase tags in black', text: 'Current, fault and power-factor labels and R/Y/B phase tags were printed in their pale screen colours and were hard to read on white paper. They now print black on SLD PDFs and sheets.' }
+      { title: 'SLD printouts in black and white', text: 'Current, fault and power-factor labels, R/Y/B phase tags, pass/warning/fail colours and sheet markups now print black on SLD PDFs, so every mark reads clearly on white paper. The screen keeps its colours.' }
     ]
   },
   {
