@@ -7,6 +7,9 @@ import { UPS_DEFAULTS } from '../../calc/ups';
 import { PV_DEFAULTS } from '../../calc/solar';
 import { CONTAINMENT_DEFAULT } from '../../calc/containment';
 import { emptyTrayPlan } from '../../calc/cableTray';
+import { registerRows } from '../../docs/drawingRegister';
+import { buildRegisterWorkbook } from '../../docs/registerWorkbook';
+import { network } from '../../../tests/fixtures/networks';
 import type { Project } from '../../types';
 
 const run = runCalculations(sampleProject);
@@ -80,5 +83,31 @@ describe('export centre catalogue', () => {
       expect(CATALOGUE.find((x) => x.key === key)!.build(c)[0].page.landscape, `${key}: portrait`).toBe(false);
     }
     expect(CATALOGUE.find((x) => x.key === 'project-summary')!.build(c)[0].page.landscape).toBe(true);
+  });
+
+  it('resolves real paper sizes (never Auto) in the Export Centre drawing register and Excel register workbook', () => {
+    const big = network(12, 'shallow');
+    const set = {
+      prefix: 'E-SLD-', register: true,
+      sheets: [
+        { id: 'small', number: 'E-SLD-001', title: 'Small sheet', kind: 'system' as const, boards: [big.boards[0].id], size: 'auto' as const },
+        { id: 'wide', number: 'E-SLD-002', title: 'Full network', kind: 'system' as const, boards: big.boards.map((b) => b.id), size: 'auto' as const }
+      ]
+    };
+    const p = { ...big, drawingSet: set } as Project;
+    const entry = CATALOGUE.find((x) => x.key === 'drawing-register')!;
+    const html = entry.build({ project: p, run: undefined, stale: [] })[0].html;
+    expect(html).not.toContain('>Auto<');
+    const rows = registerRows(set, [], undefined, p);
+    expect(rows.map((r) => r.size)).not.toContain('Auto');
+    expect(['A2', 'A1']).toContain(rows[1].size);
+    expect(html).toContain(`>${rows[0].size}<`);
+    expect(html).toContain(`>${rows[1].size}<`);
+
+    const wb = buildRegisterWorkbook(p, set);
+    const ws = wb.getWorksheet('Drawing register')!;
+    const xlSizes: string[] = [];
+    ws.eachRow((r) => { if (typeof r.getCell(1).value === 'number') xlSizes.push(String(r.getCell(4).value)); });
+    expect(xlSizes).toEqual(rows.map((r) => r.size));
   });
 });

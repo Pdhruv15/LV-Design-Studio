@@ -47,13 +47,13 @@ export default function SldExportDialog({ project, onSave, onStatus, onClose, st
     setBusy(kind);
     try {
       const p = { ...project, drawing: partDrawing(d, part) };
+      const one = d.cableLabels === 'ref' ? { no: t.number, title: t.title, index: 1, count: 1, cables: cableRefsUsed(p) } : undefined;
       let m: string | null = null;
       if (kind === 'pdf') {
-        m = await savePdf(`${name}.pdf`, buildSldSheetHtml(p, cur.svg, d.sheet ?? 'A3'), { cssPages: true, selfNumbered: true }, { output: 'drawingPdf', project });
+        m = await savePdf(`${name}.pdf`, buildSldSheetHtml(p, cur.svg, d.sheet ?? 'A3', one), { cssPages: true, selfNumbered: true }, { output: 'drawingPdf', project });
       } else if (kind === 'svg') {
         m = await saveText(`${name}.svg`, cur.svg, 'SVG image', 'svg', { output: 'drawingCad', project });
       } else {
-        const one = d.cableLabels === 'ref' ? { no: t.number, title: t.title, index: 1, count: 1, cables: cableRefsUsed(p) } : undefined;
         const files = namedDxfFiles(name, buildSheetDxfPages(p, cur.svg, d.sheet ?? 'A3', one));
         // DWG: the same sheets, each DXF saved as DWG by the CAD engine.
         const dwg = kind === 'dwg' ? await Promise.all(files.map(async (f) => ({ name: f.name.replace(/\.dxf$/i, '.dwg'), data: await dxfToDwg(f.data) }))) : null;

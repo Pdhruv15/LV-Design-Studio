@@ -3,6 +3,7 @@ import type { Project } from '../types';
 import { sheetRev, type DrawingIssue, type DrawingSet } from '../model/drawingSet';
 import { currentRevision } from '../model/revisions';
 import { DATE_NUMFMT, excelDate, fmtDate } from '../util/format';
+import { resolvedSheetSize } from './drawingRegister';
 
 /** The drawing register as a submission-ready Excel workbook: a heading
  * block (project, client, consultant, plot), the sheet table with borders,
@@ -54,17 +55,18 @@ const infoRows = (p: Project): [string, string][] => [
   ['Plot no. / area', [p.info?.plotNo, p.info?.area].filter(Boolean).join(' · ')]
 ];
 
-export function buildRegisterWorkbook(p: Project, set: DrawingSet): ExcelJS.Workbook {
+export function buildRegisterWorkbook(p: Project, set: DrawingSet, sizes: [string, string][] = []): ExcelJS.Workbook {
   const wb = new ExcelJS.Workbook();
   wb.creator = 'LV Design Studio';
   const d = p.drawing ?? {};
   const rev = currentRevision(p);
   const company = d.company ?? p.info?.consultant ?? '';
+  const sizeOf = new Map(sizes);
   const ws = wb.addWorksheet('Drawing register');
   const head = ['#', 'Drawing no.', 'Title', 'Size', 'Rev', 'Date', 'Status', 'Drawn', 'Checked', 'Approved', 'Scale', 'Remarks'];
   const start = heading(ws, 'DRAWING REGISTER — SINGLE LINE DIAGRAMS', head.length, company, [...infoRows(p), ['Sheets', String(set.sheets.length)]]);
   const body = set.sheets.map((s, i) => [
-    i + 1, s.number, s.title, s.size === 'auto' ? 'Auto' : s.size, sheetRev(s, rev?.id), excelDate(s.date || s.history?.[s.history.length - 1]?.date || rev?.date || ''),
+    i + 1, s.number, s.title, sizeOf.get(s.id) ?? resolvedSheetSize(p, set, s), sheetRev(s, rev?.id), excelDate(s.date || s.history?.[s.history.length - 1]?.date || rev?.date || ''),
     s.status || set.status || '', s.drawnBy || d.drawnBy || '', s.checkedBy || d.checkedBy || '', s.approvedBy || d.approvedBy || '', s.scale || 'NTS', s.remarks ?? ''
   ]);
   const end = table(ws, start, head, body);

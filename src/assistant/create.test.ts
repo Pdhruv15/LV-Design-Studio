@@ -45,7 +45,7 @@ describe('create commands: reading', () => {
   });
 
   it('still refuses what is not a create command', () => {
-    expect(readCommand('delete DB-12').type).toBe('refused');
+    expect(readCommand('delete all the DBs').type).toBe('refused');
     expect(readCommand('add a 63 A breaker to DB-12').type).not.toBe('setup');
   });
 });

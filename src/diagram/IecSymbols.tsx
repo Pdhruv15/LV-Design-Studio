@@ -1,11 +1,10 @@
 import type { Feeder, LoadType, Project, StarterType } from '../types';
-import { breakerTypeOf } from '../calc/earthing';
 import { isMotor } from '../calc/motor';
 import { isScheduleCircuit } from '../calc/loadSchedule';
 import { cableTypeDef, cableTypeOf, labelCode } from '../model/cableTypes';
 import { DEFAULT_CABLE_TYPE, incomerDeviceOf } from '../types';
 import { PANEL_SYMBOL_IDS, Sym, SYM_SCALE, SYMBOLS, type SymbolId } from './symbolLibrary';
-import { sldDevices } from './sldDevices';
+import { elcbUnitOf, feederSwitchOf, rcdInSwitch, sldDevices, switchKindOf, type SwitchKind, type SwitchSymbol } from './sldDevices';
 import { earthPitsByDefault } from './supplyPoint';
 import { boardSymbolOf, hiddenBoardIds, symbolBoardIds } from './panelBox';
 
@@ -14,10 +13,7 @@ import { boardSymbolOf, hiddenBoardIds, symbolBoardIds } from './panelBox';
  * print in black. Each symbol is placed by its connection points. */
 
 export type SymbolStyle = 'iec' | 'simple';
-export type SwitchKind = 'breaker' | 'acb' | 'isolator' | 'nonauto';
-
-export const switchKindOf = (f: Feeder): SwitchKind =>
-  f.device === 'ISOL' ? 'isolator' : f.device === 'ACB' || breakerTypeOf(f) === 'ACB' ? 'acb' : 'breaker';
+export { elcbUnitOf, feederSwitchOf, rcdInSwitch, switchKindOf, type SwitchKind, type SwitchSymbol };
 
 /** Switching device in a vertical slot from (x, y) to (x, y + 32 s), drawn
  * from the symbol library: circuit breaker (07-13-05), withdrawable ACB (with
@@ -26,28 +22,6 @@ export const switchKindOf = (f: Feeder): SwitchKind =>
  * follows the scale: 16 units at device scale, 24 at switch scale. */
 export function SwitchSym({ x, y, kind, s = SYM_SCALE.device }: { x: number; y: number; kind: SwitchKind; s?: number }) {
   return <Sym id={kind === 'breaker' ? 'cb' : kind} x={x} y={y + 16 * s} s={s} />;
-}
-
-export type SwitchSymbol = 'cb' | 'acb' | 'nonauto' | 'isolator' | 'rcbo';
-const SWITCH_SYM: Record<SwitchKind, SwitchSymbol> = { breaker: 'cb', acb: 'acb', isolator: 'isolator', nonauto: 'nonauto' };
-
-/** Symbol in a feeder's switching slot: an RCBO (breaker or switch-disconnector)
- * only when the earth leakage is written as RCBO; every other earth leakage
- * (ELCB, RCCB, RCD, ELR) is drawn as the ELCB unit under the breaker's text,
- * so the slot keeps the plain switch. An ACB keeps its own symbol. */
-export function feederSwitchOf(f: Feeder): SwitchSymbol {
-  const kind = switchKindOf(f);
-  return sldDevices(f).elcb?.label === 'RCBO' && (kind === 'breaker' || kind === 'isolator') ? 'rcbo' : SWITCH_SYM[kind];
-}
-
-/** True when the feeder's switching symbol already shows its earth leakage protection (an RCBO). */
-export const rcdInSwitch = (f: Feeder) => feederSwitchOf(f) === 'rcbo';
-
-/** The earth leakage unit drawn under the breaker's text (core-balance CT on the cable, wired to a box with
- * its word, sensitivity above): every earth leakage but an RCBO in the switch. Words: ELCB, RCCB, RCD, ELR. */
-export function elcbUnitOf(f: Feeder): { word: string; ma?: number } | undefined {
-  const e = sldDevices(f).elcb;
-  return e && !rcdInSwitch(f) ? { word: e.label === 'RCBO' ? 'ELCB' : e.label, ma: e.ma } : undefined;
 }
 
 /** A feeder's switching device in the slot from (x, y) to (x, y + 32 s): 16 units at device scale, 24 at switch scale. */

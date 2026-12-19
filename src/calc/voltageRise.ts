@@ -203,4 +203,4 @@ export function vdCases(project: Project): VdCases | undefined {
 }
 
 /** A figure the way the table prints it: "+0.31" for a rise, "−0.64" for a drop (a real minus sign), two decimals. */
-export const signedPct = (v: number): string => (v < 0 ? `−${(-v).toFixed(2)}` : `+${v.toFixed(2)}`);
+export const signedPct = (v: number): string => (!Number.isFinite(v) ? '—' : v < 0 ? `−${(-v).toFixed(2)}` : `+${v.toFixed(2)}`);

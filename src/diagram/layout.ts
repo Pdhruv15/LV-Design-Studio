@@ -1,11 +1,10 @@
 import type { Board, Feeder, Project, SpareWay } from '../types';
 import { isDbBoard, spareWaysOf } from '../model/spareWays';
 import { isScheduleCircuit } from '../calc/loadSchedule';
-import { isInterlocked } from '../model/changeover';
+import { CO_GEN_REACH, isInterlocked } from '../model/changeover';
 import { boxedBoardIds } from './panelBox';
-import { elcbUnitOf } from './IecSymbols';
+import { elcbUnitOf } from './sldDevices';
 import { busbarReach, incomerReach, spareReach, textWidth, wayReach } from './panelLabels';
-import { CO_GEN_REACH } from './ChangeoverSym';
 import { groupBoardWays, type RiserTapOffItem, type RiserWayGroup } from '../model/boardRiserWays';
 
 /** Horizontal slot per load, vertical distance between board levels. */

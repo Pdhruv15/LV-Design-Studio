@@ -2,7 +2,7 @@ import { currentRevision } from '../model/revisions';
 import { cableDataNotice } from '../calc/cableTable';
 import type { DrawingInfo, Project } from '../types';
 import type { SheetFurniture } from '../model/drawingSet';
-import { tableHeightMm, type SheetTable } from './sheetTable';
+import { splitSheetTable, tableHeightMm, wrappedLineCount, type SheetTable } from './sheetTable';
 import { esc } from './report';
 import { borderOf, drawnTitleBlockHtml, MAX_REV_ROWS, PAPER_MM, revRowsIn, revRowValues, templateKindOf, templateOf, templateSize, titleBlockHtml, type Border, type Paper, type TitleTemplate } from '../model/titleBlock';
 import { fillParams } from '../model/params';
@@ -188,13 +188,119 @@ ${rowCss}
     .tb .logo { float: right; max-height: ${mm(5.7)}; max-width: ${mm(45)}; margin-left: ${mm(2)}; }
     .tbx { position: absolute; right: 0; bottom: 0; }
 `;
-  const html = custom ? `<div class="tbx" style="transform:scale(${k});transform-origin:100% 100%">${titleBlockHtml(custom, project, extra, true)}</div>`
+  const html = custom ? `<div class="tbx" style="transform:scale(${k});transform-origin:100% 100%">${titleBlockHtml(custom, project, extra, true, t.history)}</div>`
     : `    <table class="tb"><colgroup>${titleCols(k)}</colgroup>${standardTitleRows(project, t, one, sheet, status).map((r) => `<tr>${r}</tr>`).join('')}</table>`;
   return { css, html };
 }
 
 /** How much heavier (or lighter) the title block and table lines print than their standard 0.25 mm. */
 const lineScale = (one?: SheetInfo) => (one?.plot?.lines ? one.plot.lines / 0.25 : 1);
+
+/** One block flowing in the legend column, legend sheet, or a continuation sheet column. */
+type FlowBlock =
+  | { kind: 'cables'; rows: { ref: number; text: string; fireRated?: boolean }[]; fire: boolean; continued: boolean }
+  | { kind: 'abbr'; rows: [string, string][]; cols: number; continued: boolean }
+  | { kind: 'notes'; items: string[]; start: number; continued: boolean }
+  | { kind: 'summary'; title: string; rows: [string, string][]; continued: boolean };
+
+/** Height (mm at scale 1) of a cable schedule row in a column of width colInnerW. */
+const cableRowMm = (text: string, colInnerW: number, tm: number) =>
+  Math.max(6.2, wrappedLineCount(text, Math.max(20, colInnerW - 10), tm) * 3.5 * (tm / LEGEND_TEXT_MM) + 1.5);
+
+/** Height (mm at scale 1) of a notes item in a column of width colInnerW. */
+const noteItemMm = (text: string, colInnerW: number, tm: number) =>
+  wrappedLineCount(text, Math.max(20, colInnerW - 8), tm) * 3.5 * (tm / LEGEND_TEXT_MM) + 0.5;
+
+/** Height (mm at scale 1) of a summary row in a column of width colInnerW. */
+const summaryRowMm = (label: string, colInnerW: number, tm: number) =>
+  Math.max(4.2 * (tm / LEGEND_TEXT_MM), wrappedLineCount(label, Math.max(20, colInnerW - 20), tm) * 3.5 * (tm / LEGEND_TEXT_MM) + 1.0);
+
+/** Fill a column of height availH (scale-1 mm) from queue, splitting blocks between entries so nothing is clipped. */
+function takeFlowBlocks(queue: FlowBlock[], availH: number, colInnerW: number, tm: number, gapMm: number, abbrCols: number, forceAtLeastOne: boolean): { placed: FlowBlock[]; remaining: FlowBlock[] } {
+  const r = tm / LEGEND_TEXT_MM;
+  const placed: FlowBlock[] = [], remaining: FlowBlock[] = [];
+  let used = 0;
+  for (const b of queue) {
+    if (remaining.length) { remaining.push(b); continue; }
+    const gap = placed.length > 0 ? gapMm : 0;
+    const room = availH - used - gap;
+    const must = forceAtLeastOne && placed.length === 0;
+    if (b.kind === 'cables') {
+      const headH = 6.2 * r + 1;
+      const fireH = b.fire ? wrappedLineCount(`NOTE: ${FIRE_NOTE}`, Math.max(20, colInnerW - 4), tm) * 3.5 * r + 2.5 : 0;
+      const rowHs = b.rows.map((c) => cableRowMm(c.text, colInnerW, tm));
+      const total = headH + rowHs.reduce((a, v) => a + v, 0) + fireH;
+      if (total <= room) { placed.push(b); used += gap + total; continue; }
+      let h = headH, take = 0;
+      for (let i = 0; i < b.rows.length; i++) {
+        if (h + rowHs[i] <= room || (must && i === 0)) { h += rowHs[i]; take++; } else break;
+      }
+      if (take === b.rows.length && b.fire && b.rows.length > 1) take = b.rows.length - 1;
+      if (take === b.rows.length && b.fire && b.rows.length === 1 && !must) { remaining.push(b); continue; }
+      if (take === 0 && !must) { remaining.push(b); continue; }
+      if (take === 0) { placed.push(b); used += gap + total; continue; }
+      placed.push({ ...b, rows: b.rows.slice(0, take), fire: false });
+      remaining.push({ ...b, rows: b.rows.slice(take), fire: b.fire, continued: true });
+      used += gap + h;
+    } else if (b.kind === 'abbr') {
+      const cols = Math.max(1, abbrCols), headH = 6.5 * r + 0.5, rowH = 3.6 * r;
+      const total = headH + Math.ceil(b.rows.length / cols) * rowH;
+      if (total <= room) { placed.push({ ...b, cols }); used += gap + total; continue; }
+      const maxLines = Math.floor((room - headH) / rowH);
+      const take = must ? Math.max(1, maxLines * cols) : maxLines * cols;
+      if (take <= 0) { remaining.push(b); continue; }
+      const n = Math.min(b.rows.length, take);
+      placed.push({ ...b, rows: b.rows.slice(0, n), cols });
+      if (n < b.rows.length) remaining.push({ ...b, rows: b.rows.slice(n), continued: true });
+      used += gap + headH + Math.ceil(n / cols) * rowH;
+    } else if (b.kind === 'notes') {
+      const headH = 6.5 * r + 0.5;
+      const itemHs = b.items.map((s) => noteItemMm(s, colInnerW, tm));
+      const total = headH + itemHs.reduce((a, v) => a + v, 0);
+      if (total <= room) { placed.push(b); used += gap + total; continue; }
+      let h = headH, take = 0;
+      for (let i = 0; i < b.items.length; i++) {
+        if (h + itemHs[i] <= room || (must && i === 0)) { h += itemHs[i]; take++; } else break;
+      }
+      if (take === 0) { remaining.push(b); continue; }
+      placed.push({ ...b, items: b.items.slice(0, take) });
+      if (take < b.items.length) remaining.push({ ...b, items: b.items.slice(take), start: b.start + take, continued: true });
+      used += gap + h;
+    } else {
+      const headH = 6.2 * r + 0.5;
+      const rowHs = b.rows.map(([a]) => summaryRowMm(a, colInnerW, tm));
+      const total = headH + rowHs.reduce((a, v) => a + v, 0);
+      if (total <= room) { placed.push(b); used += gap + total; continue; }
+      let h = headH, take = 0;
+      for (let i = 0; i < b.rows.length; i++) {
+        if (h + rowHs[i] <= room || (must && i === 0)) { h += rowHs[i]; take++; } else break;
+      }
+      if (take === 0) { remaining.push(b); continue; }
+      placed.push({ ...b, rows: b.rows.slice(0, take) });
+      if (take < b.rows.length) remaining.push({ ...b, rows: b.rows.slice(take), continued: true });
+      used += gap + h;
+    }
+  }
+  return { placed, remaining };
+}
+
+/** Render a flow block (cable schedule, abbreviations, notes, summary) as HTML. */
+function flowBlockHtml(b: FlowBlock, extraStyle = ''): string {
+  if (b.kind === 'cables') {
+    const head = `CABLE SCHEDULE${b.continued ? ' (continued)' : ''}`;
+    const rows = b.rows.length ? `<table>${b.rows.map((c) => `<tr><td class="n"><span>${c.ref}</span></td><td>${esc(c.text)}</td></tr>`).join('')}</table>` : '';
+    return `<div class="cs"><h5>${head}</h5>${rows}${b.fire ? `<p><b>NOTE:</b> ${esc(FIRE_NOTE)}</p>` : ''}</div>`;
+  }
+  if (b.kind === 'abbr') {
+    return `<div class="abbr"><b>ABBREVIATIONS${b.continued ? ' (continued)' : ''}</b>${b.rows.map(([a, d]) => `<div><span>${esc(a)}</span>${esc(d)}</div>`).join('')}</div>`;
+  }
+  if (b.kind === 'notes') {
+    return `<div class="notes"${extraStyle ? ` style="${extraStyle}"` : ''}><b>NOTES${b.continued ? ' (continued)' : ''}</b><ol${b.start > 1 ? ` start="${b.start}"` : ''}>${b.items.map((n) => `<li>${esc(n)}</li>`).join('')}</ol></div>`;
+  }
+  return `<div class="sum"><b>${esc(b.title)}${b.continued ? ' (continued)' : ''}</b><table>${b.rows.map(([a, v]) => `<tr><td>${esc(a)}</td><td>${esc(v)}</td></tr>`).join('')}</table></div>`;
+}
+
+const CONT_HDR_MM = 7, CONT_NOTICE_MM = 4.5;
 
 export function buildSldSheetHtml(project: Project, svg: string, sheet: NonNullable<DrawingInfo['sheet']> = 'A3', one?: SheetInfo): string {
   const { w, h } = SHEET_MM[sheet];
@@ -207,9 +313,10 @@ export function buildSldSheetHtml(project: Project, svg: string, sheet: NonNulla
   // A whole-border template for the paper stands in for the frame, the zone strip and the title band; the sheet's
   // furniture then works inside its drawing area (sheetBody), at full size, and the border's own revision rows
   // ({Rev1} …) fill from the issues, newest first.
-  const { border, frame, k, custom } = sheetBody(project, sheet, one?.kind);
+  const { border, frame, body, k, custom } = sheetBody(project, sheet, one?.kind);
   Object.assign(extra, revRowValues(sheetTitleBlock(project, one, MAX_REV_ROWS).history));
   const notes = one?.notesOff ? [] : [...(project.drawing?.notes ?? []), ...(one?.notes ?? [])];
+  const filledNotes = notes.map((n) => fillParams(n, project));
   const abbr = one?.abbreviations ?? (project.drawing?.abbreviations === false ? [] : abbreviationsIn(svg));
   const history = t.history.length ? t.history : [{ id: '—', date: '', description: 'Not issued' }];
   // Sheet furniture (title block, revision table, abbreviations, notes) at its standard size.
@@ -231,18 +338,14 @@ export function buildSldSheetHtml(project: Project, svg: string, sheet: NonNulla
   // The legend in a strip along the foot of the drawing area: as high as the legend was drawn (its data-h at its px per
   // mm), plus its padding; the notes then go in the column, out of its way.
   const strip = !!one?.legendStrip && !!legendSvg;
-  const stripH = strip ? (Number(legendSvg.match(/data-h="([\d.]+)"/)?.[1] ?? 0) / (LEGEND_LABEL_PX / tm)) + 2 * SIDE_PAD_MM : 0;
+  const legendH = legendSvg ? Number(legendSvg.match(/data-h="([\d.]+)"/)?.[1] ?? 0) / (LEGEND_LABEL_PX / tm) : 0;
+  const stripH = strip ? legendH + 2 * SIDE_PAD_MM : 0;
   const revBox = !!border && !revRowsIn(border);
   const notesInColumn = (fz.notesPlace === 'column' || strip || revBox) && side; // the notes join the column above the app's revision table in a border
   const drawW = (frame.w - 6) / k - csW;
   const notesW = Math.min(fz.notesWidthMm ?? tbW, Math.max(40, drawW));
   const notesOutside = notes.length > 0 && !notesInColumn && !legendSheet;
-  // A table under the drawing (a board sheet's load schedule; the MV overview's two schedules side by side): the drawing
-  // moves up by the taller one's height.
-  const table = one?.table, table2 = table ? one?.table2 : undefined;
-  const tableH = table ? Math.max(tableHeightMm(table, tm), table2 ? tableHeightMm(table2, tm) : 0) : 0;
   const fire = cables.some((c) => c.fireRated);
-  const { css: tbCss, html: tbHtml } = titleBlockFragment(project, t, custom, extra, one, sheet, k);
   // The revision table and the title block share the band along the frame's foot, row for row, so each line of one runs
   // on into the other: the standard block in the same table, a template beside a table of its own row heights.
   const gen = `Generated by LV Design Studio${cableDataNotice(project) ? ` — ${esc(cableDataNotice(project))}` : ''}`;
@@ -262,36 +365,202 @@ export function buildSldSheetHtml(project: Project, svg: string, sheet: NonNulla
   // over the body's bottom right corner when the sheet has no column.
   const revH = revBox ? 9 + revLines * 4.5 : 0;
   const revBoxHtml = revBox ? `<div class="rvb"><table><colgroup><col style="width:10%"><col style="width:18%"><col></colgroup>${[5, ...Array<number>(revLines).fill(4.5), 4].map((rh, i, all) => `<tr style="height:${mm(rh)}">${revCells(i, all.length)}</tr>`).join('')}</table></div>` : '';
-  const band = border ? '' : own ? (() => {
-    const { w: cw, h: ch } = custom ? templateSize(custom) : { w: 180, h: STD_TB_H };
-    const n = revLines + 2;
-    const rows = tooShort ? [5, ...Array<number>(revLines).fill(4.5), 4] : custom && custom.rows.length >= n ? custom.rows : Array<number>(n).fill(ch / n);
-    return `<div class="band cb" style="height:${mm(ch + tooShort)}"><table class="rv" style="width:calc(100% - ${mm(cw)})"><colgroup><col style="width:10%"><col style="width:18%"><col></colgroup>${rows.map((rh, i) => `<tr style="height:${mm(num(rh))}">${revCells(i, rows.length)}</tr>`).join('')}</table>${tooShort ? `<div class="rvx" style="left:calc(100% - ${mm(cw + 0.25)});bottom:${mm(ch)};height:${mm(tooShort)}"></div>` : ''}${tbHtml}</div>`;
-  })() : (() => {
+  const { css: tbCss } = titleBlockFragment(project, t, custom, extra, one, sheet, k);
+  const bandFor = (pt: TitleBlock, pe: Record<string, string>) => {
+    if (border) return '';
+    if (own) {
+      const { html: tbHtml } = titleBlockFragment(project, pt, custom, pe, one, sheet, k);
+      const { w: cw, h: ch } = custom ? templateSize(custom) : { w: 180, h: STD_TB_H };
+      const n = revLines + 2;
+      const rows = tooShort ? [5, ...Array<number>(revLines).fill(4.5), 4] : custom && custom.rows.length >= n ? custom.rows : Array<number>(n).fill(ch / n);
+      return `<div class="band cb" style="height:${mm(ch + tooShort)}"><table class="rv" style="width:calc(100% - ${mm(cw)})"><colgroup><col style="width:10%"><col style="width:18%"><col></colgroup>${rows.map((rh, i) => `<tr style="height:${mm(num(rh))}">${revCells(i, rows.length)}</tr>`).join('')}</table>${tooShort ? `<div class="rvx" style="left:calc(100% - ${mm(cw + 0.25)});bottom:${mm(ch)};height:${mm(tooShort)}"></div>` : ''}${tbHtml}</div>`;
+    }
     const revW = w - 31.4 - 180 * k; // inside the frame's 0.7 mm border, less the title block
     const col = (v: number) => `<col style="width:${+v.toFixed(2)}mm">`;
-    return `<table class="tb band"><colgroup>${col(revW * 0.1)}${col(revW * 0.18)}<col>${titleCols(k)}</colgroup>${standardTitleRows(project, t, one, sheet, status).map((r, i, all) => `<tr>${revCells(i, all.length)}${r}</tr>`).join('')}</table>`;
-  })();
-  const notesHtml = notes.length ? `<div class="notes"${notesInColumn || legendSheet ? '' : ` style="width:${mm(notesW)}"`}><b>NOTES</b><ol>${notes.map((n) => `<li>${esc(fillParams(n, project))}</li>`).join('')}</ol></div>` : '';
-  const abbrHtml = `<div class="abbr"><b>ABBREVIATIONS</b>${abbr.map(([a, d]) => `<div><span>${esc(a)}</span>${esc(d)}</div>`).join('')}</div>`;
+    return `<table class="tb band"><colgroup>${col(revW * 0.1)}${col(revW * 0.18)}<col>${titleCols(k)}</colgroup>${standardTitleRows(project, pt, one, sheet, status).map((r, i, all) => `<tr>${revCells(i, all.length)}${r}</tr>`).join('')}</table>`;
+  };
+
+  // Usable body dimensions (scale-1 mm) for overflow detection and continuation sheet layout.
+  const bodyH1 = (body.h - tooShort * k) / k;
+  const drawAreaW1 = (body.w - 6) / k - csW;
+  const contBodyW1 = (body.w - 6) / k;
+  const contBodyH1 = Math.max(20, bodyH1 - 6 / k - CONT_HDR_MM - (revBox ? revH + 2 : 0));
+
+  // Under-drawing schedule table(s): reserve at least 35 % of body height for the diagram and spill overflowing rows
+  // (with repeated headings and totals last) onto continuation sheets.
+  const table = one?.table, table2 = table ? one?.table2 : undefined;
+  const minDrawH1 = 0.35 * bodyH1;
+  const maxTableH1 = Math.max(0, bodyH1 - 6 / k - stripH - minDrawH1);
+  let w1a = drawAreaW1, w1b = drawAreaW1;
+  if (table && table2) {
+    const wa = table.widths.reduce((a, b) => a + b, 0), wb = table2.widths.reduce((a, b) => a + b, 0);
+    w1a = (drawAreaW1 - 4) * wa / (wa + wb);
+    w1b = drawAreaW1 - 4 - w1a;
+  }
+  const fullTableH = table ? Math.max(tableHeightMm(table, tm, w1a), table2 ? tableHeightMm(table2, tm, w1b) : 0) : 0;
+  const tableOverflows = table ? fullTableH > maxTableH1 : false;
+  const tableCapH1 = tableOverflows ? Math.max(0, maxTableH1 - CONT_NOTICE_MM) : maxTableH1;
+  const t1Split = table ? splitSheetTable(table, tm, w1a, tableCapH1, contBodyW1, contBodyH1) : undefined;
+  const t2Split = table2 ? splitSheetTable(table2, tm, w1b, tableCapH1, contBodyW1, contBodyH1) : undefined;
+  const p1Table = t1Split?.first, p1Table2 = t2Split?.first;
+  const tableH = p1Table || p1Table2 ? Math.max(p1Table ? tableHeightMm(p1Table, tm, table2 ? w1a : drawAreaW1) : 0, p1Table2 ? tableHeightMm(p1Table2, tm, w1b) : 0) : 0;
+  const tableConts: SheetTable[] = [...(t1Split?.rest ?? []), ...(t2Split?.rest ?? [])];
+
+  // Legend column, legend sheet, and floating notes/abbreviations: split any blocks that exceed page 1's height onto
+  // multi-column continuation sheets so nothing is clipped by overflow: hidden.
+  let p1SideBlocks: FlowBlock[] = [], p1LgBlocks: FlowBlock[] = [];
+  let p1FloatNotes: FlowBlock | undefined, p1FloatAbbr: FlowBlock | undefined;
+  let legendCapH1 = 0;
+  const flowRem: FlowBlock[] = [];
+
+  if (legendSheet) {
+    const availLgH1 = Math.max(0, bodyH1 - 6 / k - (revBox ? revH + 3 : 0));
+    if (legendSvg && legendH > availLgH1) legendCapH1 = availLgH1;
+    const remLgH1 = Math.max(0, availLgH1 - Math.min(legendH, availLgH1) - (legendH > 0 ? 3 : 0));
+    const lgAbbrCols = abbr.length > 24 ? 3 : abbr.length > 8 ? 2 : 1;
+    const lgQueue: FlowBlock[] = [
+      ...(abbr.length ? [{ kind: 'abbr' as const, rows: abbr, cols: lgAbbrCols, continued: false }] : []),
+      ...(filledNotes.length ? [{ kind: 'notes' as const, items: filledNotes, start: 1, continued: false }] : [])
+    ];
+    const res = takeFlowBlocks(lgQueue, remLgH1, contBodyW1, tm, 3, lgAbbrCols, false);
+    p1LgBlocks = res.placed;
+    flowRem.push(...res.remaining);
+  } else {
+    if (side) {
+      const sideTotalH1 = (tooShort && csW <= tbW ? body.h : body.h - tooShort * k) / k;
+      const availSideH1 = Math.max(0, sideTotalH1 - 2 * SIDE_PAD_MM - (revBox ? revH + 2 : 0));
+      const sideLegendH = legendSvg && !strip ? legendH : 0;
+      if (sideLegendH > availSideH1) legendCapH1 = availSideH1;
+      const remSideH1 = Math.max(0, availSideH1 - Math.min(sideLegendH, availSideH1) - (sideLegendH > 0 ? 2 : 0));
+      const sideAbbrCols = csW >= 150 ? 2 : 1;
+      const sideQueue: FlowBlock[] = [
+        ...(cables.length ? [{ kind: 'cables' as const, rows: cables, fire, continued: false }] : []),
+        ...(abbr.length ? [{ kind: 'abbr' as const, rows: abbr, cols: sideAbbrCols, continued: false }] : []),
+        ...(notesInColumn && filledNotes.length ? [{ kind: 'notes' as const, items: filledNotes, start: 1, continued: false }] : []),
+        ...(summary ? [{ kind: 'summary' as const, title: summary.title, rows: summary.rows, continued: false }] : [])
+      ];
+      const res = takeFlowBlocks(sideQueue, remSideH1, sideInnerMm(csW), tm, 2, sideAbbrCols, false);
+      p1SideBlocks = res.placed;
+      flowRem.push(...res.remaining);
+    } else if (abbr.length) {
+      const floatAbbrCols = abbr.length > 12 ? 2 : 1;
+      const res = takeFlowBlocks([{ kind: 'abbr', rows: abbr, cols: floatAbbrCols, continued: false }], Math.max(0, bodyH1 - 3 / k), contBodyW1 * 0.5, tm, 2, floatAbbrCols, false);
+      p1FloatAbbr = res.placed[0];
+      flowRem.push(...res.remaining);
+    }
+    if (!notesInColumn && filledNotes.length) {
+      const availNotesH1 = Math.max(0, bodyH1 - (3 + stripH + tableH + (revBox && !side ? revH + 2 : 0)) - 3 / k);
+      const res = takeFlowBlocks([{ kind: 'notes', items: filledNotes, start: 1, continued: false }], availNotesH1, notesW, tm, 2, 1, false);
+      p1FloatNotes = res.placed[0];
+      flowRem.push(...res.remaining);
+    }
+  }
+
+  // Flow remaining blocks across multi-column continuation sheets (matching sheetDxf.ts).
+  const flowContPages: FlowBlock[][][] = [];
+  if (flowRem.length) {
+    const colTarget = csW > 0 && csW < SIDE_MM ? csW : SIDE_MM;
+    const contCols = Math.max(1, Math.floor(contBodyW1 / colTarget));
+    const contColW1 = (contBodyW1 - (contCols - 1) * 3) / contCols;
+    let pending = flowRem.slice();
+    while (pending.length) {
+      const pageCols: FlowBlock[][] = [];
+      for (let col = 0; col < contCols && pending.length; col++) {
+        const res = takeFlowBlocks(pending, contBodyH1, contColW1, tm, 2, 1, col === 0);
+        if (res.placed.length) pageCols.push(res.placed);
+        pending = res.remaining;
+      }
+      flowContPages.push(pageCols);
+    }
+  }
+
+  const totalCont = tableConts.length + flowContPages.length;
+  const noticeH = totalCont > 0 ? CONT_NOTICE_MM : 0;
+  const baseNo = t.number.trim();
+  const contNo = (c: number) => (baseNo ? `${baseNo}-C${c}` : `CONT-${c}`);
+  const contNoticeHtml = totalCont > 0 ? `<div class="cont-note">Continued on ${esc(totalCont === 1 ? contNo(1) : `${contNo(1)} – ${contNo(totalCont)}`)}</div>` : '';
+
+  const p1FloatNotesStyle = `width:${mm(notesW)}`;
+  const p1LegendHtml = legendSvg ? `<div class="lg${legendCapH1 > 0 ? ' lg-cap' : ''}">${legendSvg}</div>` : '';
+  const p1TableHtml = p1Table && p1Table2 ? `<div class="tbls">${tableHtml(p1Table, true)}${tableHtml(p1Table2, true)}</div>`
+    : p1Table ? tableHtml(p1Table) : p1Table2 ? tableHtml(p1Table2) : '';
+
+  const p1BodyHtml = `${legendSheet ? `
+    <div class="lgsheet">${p1LegendHtml}${p1LgBlocks.map((b) => flowBlockHtml(b)).join('')}${revBoxHtml}</div>` : `
+    ${notesOutside && p1FloatNotes ? `<div class="main"><div class="drawing">${svg}</div>${flowBlockHtml(p1FloatNotes, p1FloatNotesStyle)}</div>` : `<div class="drawing">${svg}</div>`}${p1TableHtml}${(one?.tables ?? []).map((pt) => `<div class="ptab" data-id="${esc(pt.id)}" style="left:${num(3 + pt.x)}mm;top:${num(3 + pt.y)}mm;width:${num(pt.w)}mm">${pt.svg}</div>`).join('')}`}
+    ${strip ? `<div class="strip"><div class="lg">${legendSvg}</div></div>` : ''}
+    ${side ? `<div class="side">${legendSvg && !strip ? p1LegendHtml : ''}${p1SideBlocks.map((b) => flowBlockHtml(b)).join('')}${revBoxHtml}</div>` : ''}
+    ${!side && !legendSheet && p1FloatAbbr ? flowBlockHtml(p1FloatAbbr) : ''}
+    ${!side && !legendSheet ? revBoxHtml : ''}
+    ${contNoticeHtml}`;
+
+  const renderChrome = (bodyHtml: string, noOverride?: string, withMarkups = true) => {
+    const pt = noOverride ? { ...t, number: noOverride } : t;
+    const pe = noOverride ? { ...extra, SheetNo: noOverride, DrawingNo: noOverride } : extra;
+    return `${border ? `
+  <div class="brd">${drawnTitleBlockHtml(border, project, pe, false)}</div>` : ''}
+  <div class="frame"><div class="body">${bodyHtml}
+  </div>
+    ${bandFor(pt, pe)}
+  </div>
+  ${zones ? `<div class="zn zt">${zoneCells(nx)}</div><div class="zn zb">${zoneCells(nx)}</div><div class="zn zl">${zoneCells(ny, true)}</div><div class="zn zr">${zoneCells(ny, true)}</div>` : ''}${fz.centring && !border ? centringHtml(w, h) : ''}
+  ${withMarkups ? markupLayerHtml(one?.markups ?? [], w, h) : ''}${one?.plot?.stamp ? `
+  <div class="stamp">${esc(one.plot.stamp)}</div>` : ''}`;
+  };
+
+  const contHtmls: string[] = [];
+  let contIdx = 0;
+  for (const ct of tableConts) {
+    contIdx++;
+    const hdr = `<div class="cont-h">${esc(baseNo || t.title)} — CONTINUATION ${contIdx} OF ${totalCont}</div>`;
+    const inner = `${hdr}<div class="cont-body">${tableHtml(ct)}</div>${revBoxHtml}`;
+    contHtmls.push(`<div class="sheet">${renderChrome(inner, contNo(contIdx), false)}</div>`);
+  }
+  for (const cols of flowContPages) {
+    contIdx++;
+    const hdr = `<div class="cont-h">${esc(baseNo || t.title)} — CONTINUATION ${contIdx} OF ${totalCont}</div>`;
+    const colsHtml = `<div class="cont-cols">${cols.map((col) => `<div class="cont-col">${col.map((b) => flowBlockHtml(b)).join('')}</div>`).join('')}</div>`;
+    const inner = `${hdr}<div class="cont-body">${colsHtml}</div>${revBoxHtml}`;
+    contHtmls.push(`<div class="sheet">${renderChrome(inner, contNo(contIdx), false)}</div>`);
+  }
+
+  const legendCapCss = legendCapH1 > 0 ? `
+    .lg-cap svg { max-height: ${mm(legendCapH1)}; width: auto; max-width: 100%; margin: 0 auto; }` : '';
+  const contCss = totalCont > 0 ? `
+    .sheet { position: relative; width: ${w}mm; height: ${h}mm; overflow: hidden; break-inside: avoid; break-after: page; page-break-after: always; }
+    .sheet:last-child { break-after: auto; page-break-after: auto; }
+    @media print { .sheet { height: 100vh; } }
+    .sheet:not(:first-child) .rvb { bottom: 3mm; }
+    .cont-h { position: absolute; left: 3mm; right: 3mm; top: 3mm; height: ${mm(5.5)}; line-height: ${mm(5)}; font-size: ${mm(tm)}; font-weight: 700; border-bottom: ${mm(0.25 * lw)} solid #000; }
+    .cont-body { position: absolute; left: 3mm; right: 3mm; top: calc(3mm + ${mm(CONT_HDR_MM)}); bottom: ${mm(3 + (revBox ? revH + 2 : 0))}; }
+    .cont-body .tbl { position: static; width: 100%; height: auto; overflow: visible; }
+    .cont-cols { display: flex; gap: ${mm(3)}; height: 100%; align-items: stretch; }
+    .cont-col { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: ${mm(2)}; }
+    .cont-col .cs, .cont-col .abbr, .cont-col .notes, .cont-col .sum { position: static; width: auto; max-height: none; overflow: visible; border: ${mm(0.25 * lw)} solid #000; column-count: 1; }
+    .cont-col .sum { margin-top: 0; }
+    .cont-note { position: absolute; left: 3mm; bottom: ${strip ? mm(stripH + 1) : '3mm'}; font-size: ${mm(tm * 0.85)}; line-height: ${mm(3.8)}; font-style: italic; }` : '';
+
+  const pagesMarkup = totalCont > 0
+    ? `<div class="sheet">${renderChrome(p1BodyHtml)}</div>${contHtmls.join('')}`
+    : renderChrome(p1BodyHtml);
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(t.number || t.title)}</title><style>
     @page { size: ${w}mm ${h}mm; margin: 0; }
     * { box-sizing: border-box; }
-    html, body { margin: 0; width: ${w}mm; height: ${h}mm; font: ${px(9)} Arial, sans-serif; color: #000; background: #fff; }
+    html, body { margin: 0; width: ${w}mm;${totalCont > 0 ? '' : ` height: ${h}mm;`} font: ${px(9)} Arial, sans-serif; color: #000; background: #fff; }
     .frame { position: absolute; inset: ${border ? `${num(frame.y)}mm ${+(w - frame.x - frame.w).toFixed(2)}mm ${+(h - frame.y - frame.h).toFixed(2)}mm ${num(frame.x)}mm; border: 0` : `10mm 10mm 10mm 20mm; border: ${+(one?.plot?.frame ?? 0.7).toFixed(2)}mm solid ${one?.plot?.ink ?? '#000'}`}; display: flex; flex-direction: column; }
     .brd { position: absolute; left: 0; top: 0; width: ${w}mm; height: ${h}mm; }
     .stamp { position: absolute; left: ${num(frame.x)}mm; bottom: ${zones ? 1.5 : 4}mm; font-size: 2mm; color: #000; white-space: nowrap; }${one?.plot?.css ? `
     ${one.plot.css}` : ''}
     .body { position: relative; flex: 1; min-height: 0; }
-    .drawing { position: absolute; inset: 3mm; right: calc(3mm + ${mm(csW)}); bottom: ${mm(3 + stripH + tableH)}; display: flex; align-items: center; justify-content: center; }
-    .main { position: absolute; left: 3mm; top: 3mm; right: calc(3mm + ${mm(csW)}); bottom: ${mm(3 + stripH + tableH + (revBox && !side ? revH + 2 : 0))}; display: flex; flex-direction: column; gap: ${mm(2)}; }
+    .drawing { position: absolute; inset: 3mm; right: calc(3mm + ${mm(csW)}); bottom: ${mm(3 + stripH + noticeH + tableH)}; display: flex; align-items: center; justify-content: center; }
+    .main { position: absolute; left: 3mm; top: 3mm; right: calc(3mm + ${mm(csW)}); bottom: ${mm(3 + stripH + noticeH + tableH + (revBox && !side ? revH + 2 : 0))}; display: flex; flex-direction: column; gap: ${mm(2)}; }
     .main .drawing { position: static; flex: 1; min-height: 0; }
     .main .notes { position: static; flex: none; align-self: flex-end; max-width: 100%; border-right: ${mm(0.25 * lw)} solid #000; }
-    .tbl { position: absolute; left: 3mm; right: calc(3mm + ${mm(csW)}); bottom: ${mm(3 + stripH)}; height: ${mm(tableH)}; font-size: ${mm(tm)}; overflow: hidden; }
+    .tbl { position: absolute; left: 3mm; right: calc(3mm + ${mm(csW)}); bottom: ${mm(3 + stripH + noticeH)}; height: ${mm(tableH)}; font-size: ${mm(tm)}; overflow: hidden; }
     .tbl h5 { margin: 0 0 ${mm(1)}; font-size: ${mm(tm)}; font-weight: 700; } .tbl p { margin: 0; line-height: ${mm(3.6 * tm / 2.5)}; }
     .tbl table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: ${mm(1)}; } .tbl th, .tbl td { border: ${mm(0.18 * lw)} solid #000; padding: 0 ${mm(0.8)}; height: ${mm(4.4 * tm / 2.5)}; text-align: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 400; }
     .tbl th { font-weight: 700; white-space: normal; height: auto; line-height: 1.1; padding-top: ${mm(0.4)}; padding-bottom: ${mm(0.4)}; } .tbl td.l { text-align: left; } .tbl tr.f td { font-weight: 700; }
-    .tbls { position: absolute; left: 3mm; right: calc(3mm + ${mm(csW)}); bottom: ${mm(3 + stripH)}; height: ${mm(tableH)}; display: flex; gap: ${mm(4)}; } .tbls .tbl { position: static; flex: 1 1 0; min-width: 0; height: 100%; }
+    .tbls { position: absolute; left: 3mm; right: calc(3mm + ${mm(csW)}); bottom: ${mm(3 + stripH + noticeH)}; height: ${mm(tableH)}; display: flex; gap: ${mm(4)}; } .tbls .tbl { position: static; flex: 1 1 0; min-width: 0; height: 100%; }
     .lgsheet { position: absolute; inset: 3mm; display: flex; flex-direction: column; gap: ${mm(3)}; overflow: hidden; }
     .lgsheet .abbr, .lgsheet .notes { position: static; width: auto; border: ${mm(0.25 * lw)} solid #000; }
     .lgsheet .abbr { column-count: ${abbr.length > 24 ? 3 : abbr.length > 8 ? 2 : 1}; }
@@ -310,11 +579,11 @@ export function buildSldSheetHtml(project: Project, svg: string, sheet: NonNulla
     .band td.u, .rvb td.u { border-bottom: ${mm(0.2)} solid #999; }
     .band td.h, .rvb td.h { font-size: ${px(7)}; font-weight: 700; text-transform: uppercase; }
     .band td.gen, .rvb td.gen { vertical-align: bottom; font-size: ${px(6.5)}; color: #555; }
-    .rvb { position: absolute; right: 0; bottom: ${mm(3 + stripH + tableH)}; width: ${mm(tbW)}; border: ${mm(0.25 * lw)} solid #000; background: #fff; font-size: ${mm(tm)}; }
+    .rvb { position: absolute; right: 0; bottom: ${mm(3 + stripH + noticeH + tableH)}; width: ${mm(tbW)}; border: ${mm(0.25 * lw)} solid #000; background: #fff; font-size: ${mm(tm)}; }
     .rvb table { width: 100%; border-collapse: collapse; table-layout: fixed; }
     .side .rvb, .lgsheet .rvb { position: static; width: auto; margin-top: auto; flex: none; }
     .side .sum + .rvb { margin-top: 0; }
-    .notes { position: absolute; right: 0; bottom: ${mm(3 + stripH + tableH)}; font-size: ${mm(tm)}; border: ${mm(0.25 * lw)} solid #000; border-right: 0; padding: ${mm(1)} ${mm(2)}; background: #fff; overflow-wrap: break-word; }
+    .notes { position: absolute; right: 0; bottom: ${mm(3 + stripH + noticeH + tableH)}; font-size: ${mm(tm)}; border: ${mm(0.25 * lw)} solid #000; border-right: 0; padding: ${mm(1)} ${mm(2)}; background: #fff; overflow-wrap: break-word; }
     .side .notes { position: static; flex: none; border-right: ${mm(0.25 * lw)} solid #000; }
     .notes ol { margin: ${mm(0.5)} 0 0; padding-left: ${mm(4)}; }
     .side { position: absolute; right: 0; top: 0; width: ${mm(csW)}; bottom: ${tooShort && csW <= tbW ? `-${mm(tooShort)}` : 0}; display: flex; flex-direction: column; gap: ${mm(2)}; overflow: hidden; border-left: ${mm(0.25 * lw)} solid #000; padding: ${mm(SIDE_PAD_MM)}; }
@@ -336,26 +605,8 @@ export function buildSldSheetHtml(project: Project, svg: string, sheet: NonNulla
     .zl { top: 10mm; bottom: 10mm; left: ${FRAME_W - 15}mm; width: 5mm; flex-direction: column; border-left: 0.35mm solid #000; } .zr { top: 10mm; bottom: 10mm; right: 5mm; width: 5mm; flex-direction: column; border-right: 0.35mm solid #000; }
     .zn span { flex: 1; display: flex; align-items: center; justify-content: center; border-left: 0.35mm solid #000; } .zn span:first-child { border-left: 0; }
     .zl span, .zr span { border-left: 0; border-top: 0.35mm solid #000; } .zl span:first-child, .zr span:first-child { border-top: 0; }
-    .cm { position: absolute; background: #000; }
-  </style></head><body>${border ? `
-  <div class="brd">${drawnTitleBlockHtml(border, project, extra, false)}</div>` : ''}
-  <div class="frame"><div class="body">${legendSheet ? `
-    <div class="lgsheet">${legendSvg ? `<div class="lg">${legendSvg}</div>` : ''}${abbr.length ? abbrHtml : ''}${notesHtml}${revBoxHtml}</div>` : `
-    ${notesOutside ? `<div class="main"><div class="drawing">${svg}</div>${notesHtml}</div>` : `<div class="drawing">${svg}</div>`}${table ? (table2 ? `<div class="tbls">${tableHtml(table, true)}${tableHtml(table2, true)}</div>` : tableHtml(table)) : ''}${(one?.tables ?? []).map((pt) => `<div class="ptab" data-id="${esc(pt.id)}" style="left:${num(3 + pt.x)}mm;top:${num(3 + pt.y)}mm;width:${num(pt.w)}mm">${pt.svg}</div>`).join('')}`}
-    ${strip ? `<div class="strip"><div class="lg">${legendSvg}</div></div>` : ''}
-    ${side ? `<div class="side">${legendSvg && !strip ? `<div class="lg">${legendSvg}</div>` : ''}` : ''}
-    ${cables.length ? `<div class="cs"><h5>CABLE SCHEDULE</h5><table>${cables.map((c) => `<tr><td class="n"><span>${c.ref}</span></td><td>${esc(c.text)}</td></tr>`).join('')}</table>${fire ? `<p><b>NOTE:</b> ${esc(FIRE_NOTE)}</p>` : ''}</div>` : ''}
-    ${abbr.length && !legendSheet ? abbrHtml : ''}
-    ${notesInColumn ? notesHtml : ''}
-    ${summary ? `<div class="sum"><b>${esc(summary.title)}</b><table>${summary.rows.map(([a, v]) => `<tr><td>${esc(a)}</td><td>${esc(v)}</td></tr>`).join('')}</table></div>` : ''}
-    ${legendSheet ? '' : revBoxHtml}
-    ${side ? '</div>' : ''}
-  </div>
-    ${band}
-  </div>
-  ${zones ? `<div class="zn zt">${zoneCells(nx)}</div><div class="zn zb">${zoneCells(nx)}</div><div class="zn zl">${zoneCells(ny, true)}</div><div class="zn zr">${zoneCells(ny, true)}</div>` : ''}${fz.centring && !border ? centringHtml(w, h) : ''}
-  ${markupLayerHtml(one?.markups ?? [], w, h)}${one?.plot?.stamp ? `
-  <div class="stamp">${esc(one.plot.stamp)}</div>` : ''}
+    .cm { position: absolute; background: #000; }${legendCapCss}${contCss}
+  </style></head><body>${pagesMarkup}
   </body></html>`;
 }
 
