@@ -18,7 +18,7 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.536', date: '2026-12-19',
+    version: '2.538', date: '2026-12-19',
     items: [
       { title: 'MV side: Grid & generators as two tables', text: 'The Grid & generators tab now shows the MV sources and the MV loops as two tables in the load schedule\'s style. The first has the grid supply, the generators on the sync panel with their rated and firm kVA, and the PV, battery and wind sources: edit the name, kind, section, sets, kVA each, N+1, X″d or fault level and in service in the cells; rated and firm kVA and the status are worked out. The second has one row per loop: edit the feed, section, kV, cable, rated A and length; RMUs, substations, demand, the ring currents, the normally open point and the status are worked out. Type a name in a blank row to add a PV source or a loop, and double-click a source for Edit generator (step-up transformer). Relays, intake transformers, grid-forming, kWh and the checks stay in the cards below.' }
     ]
