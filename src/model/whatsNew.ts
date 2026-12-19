@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.520', date: '2026-12-19',
+    items: [
+      { title: 'MV relay grading', text: 'MV supply and RMUs (MV side tab) takes the protection settings: relay (CT, curve, I>, TMS, I>>, earth) or fuse (rating and points from the maker\'s curve) on each RMU tee-off, the grid\'s upstream relay and MV earth fault current, and the MV incomer relay. For each RMU → transformer → main board chain it checks transformer inrush, through-fault clearing, grading against the LV main breaker and between MV relays, pick-up, fuse rating and earth fault. Margins and inrush are set in Project settings.' }
+    ]
+  },
+  {
     version: '2.518', date: '2026-12-19',
     items: [
       { title: 'Design CAD: Record a script (RECORD)', text: 'RECORD keeps what you type and the points you click; STOP saves it as a script file that SCRIPT plays back. Picks of objects are left for you to make again when the script reaches them.', action: 'cad', actionLabel: 'Open Design CAD' }
