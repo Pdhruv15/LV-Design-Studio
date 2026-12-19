@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { readCommand, type Reading } from '../../src/assistant/reader';
+import { readCommand } from './reading';
+import type { Reading } from '../../src/assistant/reader';
 import { jaccard, normalise, wordSet } from './normalise';
 import {
   makeHandRefusalReading,

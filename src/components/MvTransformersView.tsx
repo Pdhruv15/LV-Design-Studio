@@ -9,14 +9,17 @@ import ClassicGrid, { type ClassicGridHandle } from './grid/ClassicGrid';
 import MvFormHead from './MvFormHead';
 import MvMenu, { type MvMenuItem } from './MvMenu';
 import { useMvDialogs } from './MvEditDialogs';
+import { useMvRibbon, type MvRibbonTools } from './mvRibbon';
 
 const KINDS: { kind?: TxGridKind; label: string }[] = [{ label: 'All' }, { kind: 'step-down', label: 'Step-down' }, { kind: 'step-up', label: 'Step-up' }, { kind: 'intake', label: 'Intake' }];
 
 /** MV side → Transformers as a form on the load schedule's grid: project header, the grid (a section per kind: step-down
  * to the LV main boards, step-up of the generators and PV, intake; one row per transformer), then the totals line.
  * Rating, vector group, Z %, X/R and tap edit in the cells; the other parts open in the Edit windows. */
-export default function MvTransformersView({ project, onChange, onStatus, onOpenSchedule, onShowOnSld, onSettings }: {
+export default function MvTransformersView({ project, onChange, onStatus, onOpenSchedule, onShowOnSld, onSettings, onRibbon }: {
   project: Project; onChange: (p: Project) => void; onStatus: (m: string) => void;
+  /** Publishes the ribbon's row tools (MV side tab). */
+  onRibbon?: (t: MvRibbonTools | undefined) => void;
   onOpenSchedule?: (boardId: string) => void; onShowOnSld?: (boardId: string) => void;
   onSettings?: () => void;
 }) {
@@ -106,6 +109,26 @@ export default function MvTransformersView({ project, onChange, onStatus, onOpen
   function rowKey(e: KeyboardEvent<HTMLElement>) {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && (e.target as HTMLElement).closest('[data-cell]')) { e.preventDefault(); e.stopPropagation(); insert(); }
   }
+
+  // The ribbon's row tools act on the active row.
+  const ar = rowAt(active);
+  const act = ar?.type === 'tx' ? ar.row : undefined;
+  useMvRibbon(onRibbon, {
+    row: act ? `${act.tag} · ${act.id}` : undefined,
+    editBlock: act && act.kind === 'intake' ? 'Edit this row in its cells' : undefined,
+    rowBlock: act && act.kind !== 'step-down' ? 'Only a step-down transformer is removed here' : undefined,
+    add: { label: 'Add transformer', title: 'Insert a transformer below the selected step-down transformer, in its substation (Ctrl+Enter)' }
+  }, {
+    onAdd: () => insert(),
+    onFillDown: () => grid.current?.cmds.fillDown(),
+    onEditRow: () => {
+      if (act?.kind === 'step-up') dialogs.open({ kind: 'generator', id: act.id });
+      else if (act?.kind === 'step-down') dialogs.open({ kind: 'transformer', id: act.id });
+    },
+    onDeleteRow: () => { if (act?.kind === 'step-down') dialogs.open({ kind: 'remove-tx', id: act.id }); },
+    onCopy: () => { if (!grid.current?.cmds.copy()) onStatus('Copy: select cells first'); },
+    onPaste: () => void pasteClipboard()
+  });
 
   const renderCell = (y: number, x: number, value: string) => {
     const r = sheet.rows[y];

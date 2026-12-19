@@ -39,6 +39,7 @@ function planned(p: Project, input: unknown, write: boolean, confirm: unknown) {
       details = { changed: preview.changed };
       break;
     case 'edit':
+    case 'change':
       next = preview.next;
       details = {};
       break;

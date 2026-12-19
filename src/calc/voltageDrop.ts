@@ -4,7 +4,7 @@ import { feederFamily } from './cableFamily';
 import { rule } from '../database/catalog';
 import { busductPerKm } from './busduct';
 import { buswayTapOf } from './busway';
-import { boardDemandKw, buswayVdPct, cableLengthM, designCurrentA, feederStartVdPct, incomerBasis, rOperatingOhmPerKm, runsOf, upstreamVoltageDropPct, validLoadKw, validPowerFactor, validVoltageV, type Status } from './electrical';
+import { boardDemandKw, buswayVdPct, cableLengthM, designCurrentA, feederStartVdPct, incomerBasis, inlineTxDropPct, rOperatingOhmPerKm, runsOf, upstreamVoltageDropPct, validLoadKw, validPowerFactor, validVoltageV, type Status } from './electrical';
 import { isScheduleCircuit, scheduleCircuits } from './loadSchedule';
 import { boardsInSupplyOrder, loadTypeOf } from './summary';
 import { isMotor, starterInfo, starterOf } from './motor';
@@ -55,9 +55,10 @@ export interface VdRow {
 /** Drop allowed while a motor starts (source to motor terminals). */
 export const motorStartVdLimit = () => rule('motorStartVdLimitPct');
 
-/** Cables that belong in a voltage drop calculation: every feeder except
- * the final circuits on a DB's load schedule (those end at the DB). */
-export const isVdCable = (f: Feeder) => !isScheduleCircuit(f);
+/** Cables that belong in a voltage drop calculation: every load feeder except
+ * the final circuits on a DB's load schedule (those end at the DB) and generation
+ * circuits (PV, battery, wind — those are assessed for voltage rise, not drop). */
+export const isVdCable = (f: Feeder) => !isScheduleCircuit(f) && !f.generation;
 
 /** Every candidate cable, in supply order (MDB first, then each panel below
  * it), so the calculation reads top-down like the SLD. */
@@ -87,10 +88,12 @@ export function vdRow(project: Project, f: Feeder): VdRow {
   const xOhmPerKm = bd?.x ?? getCable(f.cableCsaMm2, family).xOhmPerKm;
   const z = (rOhmPerKm * vdPf + xOhmPerKm * sin) / (bd ? 1 : runsOf(f));
   const mvPerAm = (threePhase ? SQRT3 : 2) * z;
-  const vdV = (mvPerAm * vdA * cableLengthM(f.lengthM)) / 1000;
   const boardV = validVoltageV(feederVoltageV(project, f));
   const baseV = threePhase ? boardV : boardV / SQRT3;
-  const vdPct = (vdV / baseV) * 100;
+  const cableVdV = (mvPerAm * vdA * cableLengthM(f.lengthM)) / 1000;
+  const txPct = f.inlineTx ? inlineTxDropPct(project, f) : 0;
+  const vdPct = (cableVdV / baseV) * 100 + txPct;
+  const vdV = cableVdV + (txPct / 100) * baseV;
   const upstreamPct = feederStartVdPct(project, f); // a riser tap-off board's incomer starts at its tap-off
   const totalPct = upstreamPct + vdPct;
   const limitPct = project.vdLimitPct;
@@ -267,7 +270,12 @@ export function vdFormula(project: Project, r: VdRow): string {
   const upText = tap
     ? `+ ${fmtFixed(r.upstreamPct - bw, 2)} % upstream + ${fmtFixed(bw, 2)} % busway`
     : `+ ${fmtFixed(r.upstreamPct, 2)} % upstream`;
-  return `${basis}ΔV = ${k} × I × L × (R cosφ + X sinφ)${runs > 1 ? ` ÷ ${runs} runs` : ''} = ${k} × ${fmtFixed(a, 1)} A × ${(r.feeder.lengthM / 1000).toFixed(3)} km × (${r.rOhmPerKm.toFixed(3)} × ${pf.toFixed(3)} + ${r.xOhmPerKm.toFixed(3)} × ${sin.toFixed(3)}) Ω/km = ${r.vdV.toFixed(2)} V = ${fmtFixed(r.vdPct, 2)} % of ${base.toFixed(0)} V; ${upText} = ${fmtFixed(r.totalPct, 2)} %`;
+  const txPct = r.feeder.inlineTx ? inlineTxDropPct(project, r.feeder) : 0;
+  if (r.feeder.inlineTx && r.feeder.lengthM === 0) {
+    return `${basis}Transformer regulation = ${fmtFixed(txPct, 2)} % (${fmtFixed(r.vdV, 2)} V of ${fmtFixed(base, 0)} V); ${upText} = ${fmtFixed(r.totalPct, 2)} %`;
+  }
+  const txNote = txPct ? ` + ${fmtFixed(txPct, 2)} % tx regulation` : '';
+  return `${basis}ΔV = ${k} × I × L × (R cosφ + X sinφ)${runs > 1 ? ` ÷ ${runs} runs` : ''} = ${k} × ${fmtFixed(a, 1)} A × ${fmtFixed(cableLengthM(r.feeder.lengthM) / 1000, 3)} km × (${fmtFixed(r.rOhmPerKm, 3)} × ${fmtFixed(pf, 3)} + ${fmtFixed(r.xOhmPerKm, 3)} × ${fmtFixed(sin, 3)}) Ω/km${txNote} = ${fmtFixed(r.vdV, 2)} V = ${fmtFixed(r.vdPct, 2)} % of ${fmtFixed(base, 0)} V; ${upText} = ${fmtFixed(r.totalPct, 2)} %`;
 }
 
 /** Rows for the selected cables, in supply order. Ids that no longer exist
