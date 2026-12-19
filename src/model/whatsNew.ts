@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.543', date: '2026-12-19',
+    items: [
+      { title: 'SLD exports: cable schedule and drawing register', text: 'A single SLD saved as PDF now includes the cable schedule when cable reference numbers are shown. The drawing register lists each sheet\'s real paper size, and title-block revisions match between PDF and DXF.' }
+    ]
+  },
+  {
     version: '2.542', date: '2026-12-19',
     items: [
       { title: 'SLD sheets: nothing cut off', text: 'Load schedule rows, cables, abbreviations and notes that do not fit on an SLD sheet PDF now continue on extra sheets (numbered -C1, -C2) with the same title block, instead of being cut off.' }

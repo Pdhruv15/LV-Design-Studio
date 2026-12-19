@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { dxfExportProject } from '../../tests/fixtures/dxfExport';
+import { CAP_EM } from '../docs/dxfLayout';
 import { buildSldSheetHtml } from '../docs/sldSheet';
 import {
   cloudPoints, dragHandle, markupBounds, markupDxf, markupFromDrag, markupHandles, markupLayerHtml, markupSvg, MARKUP_LAYERS, moveMarkup, type SheetMarkup
@@ -62,6 +63,9 @@ describe('sheet markups', () => {
     expect(texts.map((t) => t.type === 'text' && t.text)).toEqual(expect.arrayContaining(['B', 'Add 2 no. pits', 'Refer E-ERT-001']));
     const t = texts.find((x) => x.type === 'text' && x.text === 'Add 2 no. pits');
     expect(t && t.type === 'text' && t.y).toBeCloseTo(297 - 50, 5); // y flipped to CAD
+    expect(t && t.type === 'text' && t.height).toBeCloseTo(3.5 * CAP_EM, 5); // DXF cap height from CSS em size
+    const rev = texts.find((x) => x.type === 'text' && x.text === 'B');
+    expect(rev && rev.type === 'text' && rev.height).toBeCloseTo(2.6 * CAP_EM, 5);
     for (const i of items) if (i.type === 'polyline') for (const [x, y] of i.points) { expect(x).toBeGreaterThan(0); expect(y).toBeGreaterThan(0); expect(y).toBeLessThan(297); }
   });
 

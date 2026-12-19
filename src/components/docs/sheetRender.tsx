@@ -339,17 +339,18 @@ export async function exportSheetsDwg(project: Project, set: DrawingSet, run: Ca
 
 /** Everything for a submission in one ZIP: the set as one PDF (desktop),
  * a DXF per sheet, and the drawing register (Excel). */
-export async function exportEverythingZip(project: Project, set: DrawingSet, run: CalcRun | undefined, onStatus: (m: string) => void): Promise<void> {
+export async function exportEverythingZip(project: Project, set: DrawingSet, run: CalcRun | undefined, onStatus: (m: string) => void, prepare = prepareSheets): Promise<void> {
   try {
     const zip = new (await import('jszip')).default();
-    const pages = await prepareSheets(project, set, run);
+    const pages = await prepare(project, set, run);
     const dxf = dxfOf(project, set, pages);
     for (const f of dxf) zip.file(`DXF/${f.name}`, f.data);
+    const sizes = pages.map((p) => [p.s.id, p.size] as [string, string]);
     const toBytes = window.lvds?.files?.pdfBytes;
     if (toBytes) {
       const parts: Uint8Array[] = [], titles: string[] = [];
       const rev = currentRevision(project);
-      if (set.register) { parts.push(await toBytes({ html: registerHtml(project, registerRows(set, [], rev?.id), rev?.id ?? '—', rev?.date ?? new Date().toISOString().slice(0, 10), set.issues, project.drawing?.company ?? project.info?.consultant ?? ''), cssPages: true })); titles.push('Drawing register'); }
+      if (set.register) { parts.push(await toBytes({ html: registerHtml(project, registerRows(set, sizes, rev?.id, project), rev?.id ?? '—', rev?.date ?? new Date().toISOString().slice(0, 10), set.issues, project.drawing?.company ?? project.info?.consultant ?? ''), cssPages: true })); titles.push('Drawing register'); }
       for (const p of pages) {
         const one = await toBytes({ html: p.html, cssPages: true });
         parts.push(one); titles.push(`${p.s.number}  ${p.s.title}`);
@@ -357,7 +358,7 @@ export async function exportEverythingZip(project: Project, set: DrawingSet, run
       }
       zip.file(`${safeFileName(`${project.name} drawing set`)}.pdf`, await (await import('../../docs/mergePdf')).mergePdfs(parts, `${project.name} · drawings · ${revisionStamp(project)}`, titles));
     }
-    zip.file(`${safeFileName(`${project.name} drawing register`)}.xlsx`, await (await import('../../docs/formWorkbook')).workbookBytes((await import('../../docs/registerWorkbook')).buildRegisterWorkbook(project, set)));
+    zip.file(`${safeFileName(`${project.name} drawing register`)}.xlsx`, await (await import('../../docs/formWorkbook')).workbookBytes((await import('../../docs/registerWorkbook')).buildRegisterWorkbook(project, set, sizes)));
     const m = await saveBinary(`${safeFileName(`${project.name} drawings`)}.zip`, await zip.generateAsync({ type: 'uint8array' }), 'ZIP', 'zip', 'application/zip', { output: 'drawingsZip', project });
     const notice = dxfExportNotice(dxf);
     if (m) onStatus(`${m} — ${dxf.length} DXF${toBytes ? ' + PDFs' : ' (PDFs need the desktop app)'} + register${notice ? ` — ${notice}` : ''}`);
@@ -392,7 +393,7 @@ export async function drawingSetPdfParts(project: Project, set: DrawingSet, run:
   const reg = !!set.register && withRegister && pages.length > 0;
   if (reg) {
     const sizes = pages.map((p) => [p.s.id, p.size] as [string, string]);
-    const rows = registerRows(only ? { ...set, sheets: set.sheets.filter((s) => only.includes(s.id)) } : set, sizes, rev?.id);
+    const rows = registerRows(only ? { ...set, sheets: set.sheets.filter((s) => only.includes(s.id)) } : set, sizes, rev?.id, project);
     parts.push(await toBytes({ html: registerHtml(project, rows, rev?.id ?? '—', rev?.date ?? new Date().toISOString().slice(0, 10), set.issues, project.drawing?.company ?? project.info?.consultant ?? ''), cssPages: true }));
   }
   for (const p of pages) parts.push(await toBytes({ html: p.html, cssPages: true }));

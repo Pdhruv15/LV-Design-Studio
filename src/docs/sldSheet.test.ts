@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../data/sampleProject';
+import { issueRevision } from '../model/revisions';
 import { STANDARD_BLOCK, standardTemplate, templateKindOf, templateOf, titleBlockHtml } from '../model/titleBlock';
 import type { Project } from '../types';
+import { buildSheetDxfPages } from './sheetDxf';
 import { buildSldSheetHtml, legendColsFor, legendColumnFits, partDrawing, stripInnerMm, zoneFields } from './sldSheet';
 
 /** The band along a drawing sheet's foot: the revision table and the title block share its rows, and the frame draws
@@ -51,6 +53,27 @@ describe('drawing sheet band', () => {
     const doc = parse(buildSldSheetHtml(withTemplate(t), svg, 'A3', one));
     expect([...doc.querySelectorAll('.band .rv tr')].map((r) => (r as HTMLElement).style.height)).toEqual(t.rows.map((h) => `${h}mm`));
     expect(doc.querySelector('.rvx')).toBeNull();
+  });
+
+  it('a custom title block\'s revisions cell prints the sheet\'s own revision history in PDF, matching DXF', () => {
+    const revTemplate = {
+      id: 'with-revs', name: 'With revisions', cols: [90, 90], rows: [20, 30],
+      cells: [
+        { id: 't', r: 0, c: 0, cs: 2, kind: 'text' as const, text: '{DrawingTitle}' },
+        { id: 'n', r: 1, c: 0, kind: 'text' as const, text: '{DrawingNo}' },
+        { id: 'rev', r: 1, c: 1, kind: 'revisions' as const, text: '', caption: 'REVISIONS' }
+      ]
+    };
+    const p: Project = issueRevision(withTemplate(revTemplate), { date: '2026-09-01', description: 'Project baseline', by: 'QA' });
+    const sheet = { ...one, history: [{ id: 'B', date: '2026-10-12', description: 'Sheet issue B' }] };
+    const doc = parse(buildSldSheetHtml(p, svg, 'A3', sheet));
+    const tbxText = doc.querySelector('.tbx')!.textContent ?? '';
+    expect(tbxText).toContain('Sheet issue B');
+    expect(tbxText).toContain('12 Oct 2026');
+    expect(tbxText).not.toContain('Project baseline');
+    const dxf = buildSheetDxfPages(p, svg, 'A3', sheet)[0].data;
+    expect(dxf).toContain('Sheet issue B');
+    expect(dxf).not.toContain('Project baseline');
   });
 
   it('a template lower than the revision table: the table stands taller, closed down to the template', () => {
