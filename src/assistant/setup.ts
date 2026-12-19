@@ -7,6 +7,11 @@ import {
 } from '../model/hierarchyBuilder';
 import { findFloor, floorList, type Floor } from '../model/levels';
 import { addBuilding, addLevel, type NewLevel } from '../model/buildingEdit';
+import { addCircuit } from '../model/schedule';
+import { addSpareWay } from '../model/spareWays';
+import { pasteBoard } from '../model/copyBoard';
+import { addPanel, panelKindOf } from '../model/addPanel';
+import { issueRevision, nextRevisionId } from '../model/revisions';
 import { BUILT_IN_TEMPLATES } from '../model/folderTemplateBuiltins';
 import {
   proposeNumbers,
@@ -33,6 +38,8 @@ export type SetupPreview =
       summary: string;
     }
   | { kind: 'details'; next: Project; changed: string[]; summary: string }
+  /** Adds to the open project and nothing else: circuits or spare ways, a copied board, a board under a parent, a revision. */
+  | { kind: 'edit'; next: Project; summary: string }
   | { kind: 'jobFolder'; templateId: string; templateName: string; summary: string }
   | {
       kind: 'rename';
@@ -733,6 +740,66 @@ function previewRename(
   };
 }
 
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+function boardOf(project: Project, id: string): Board | undefined {
+  const want = id.trim().toUpperCase();
+  return project.boards.find((b) => b.id.toUpperCase() === want);
+}
+
+function previewAddCircuits(project: Project, panel: string, count: number, spare: boolean): SetupPreview {
+  const board = boardOf(project, panel);
+  if (!board) return { kind: 'ask', ask: `${panel} is not in the project.` };
+  let working = project;
+  for (let i = 0; i < count; i++) {
+    if (spare) {
+      const r = addSpareWay(working, board.id, 'spare');
+      if (r.project === working) return { kind: 'ask', ask: r.message };
+      working = r.project;
+    } else {
+      working = addCircuit(working, board.id).project;
+    }
+  }
+  const summary = spare
+    ? `Add ${plural(count, 'spare way', 'spare ways')} to ${board.id}.`
+    : `Add ${plural(count, 'blank circuit', 'blank circuits')} to ${board.id}. Load, cable and breaker are for you to set.`;
+  return { kind: 'edit', next: working, summary };
+}
+
+function previewCopyBoard(project: Project, from: string, to: string): SetupPreview {
+  const src = boardOf(project, from);
+  if (!src) return { kind: 'ask', ask: `${from} is not in the project.` };
+  if (!src.upstreamId) return { kind: 'ask', ask: `${src.id} has no board above it. Copy it from the board screen.` };
+  const newId = to.trim().toUpperCase();
+  if (boardOf(project, newId) || project.feeders.some((f) => f.id.toUpperCase() === newId)) {
+    return { kind: 'ask', ask: `${newId} already exists in the project.` };
+  }
+  const res = pasteBoard(project, src.id, src.upstreamId, { idFind: src.id, idReplace: newId, nameFind: src.id, nameReplace: newId });
+  const boards = res.project.boards.length - project.boards.length;
+  const circuits = res.project.feeders.length - project.feeders.length;
+  const below = boards > 1 ? ` with ${plural(boards - 1, 'board', 'boards')} below it` : '';
+  return {
+    kind: 'edit',
+    next: res.project,
+    summary: `Copy ${src.id} as ${res.rootId}${below} and ${plural(circuits, 'circuit', 'circuits')}, fed from ${src.upstreamId}.`,
+  };
+}
+
+function previewAddBoard(project: Project, name: string, under: string): SetupPreview {
+  const parent = boardOf(project, under);
+  if (!parent) return { kind: 'ask', ask: `${under} is not in the project.` };
+  const id = name.trim().toUpperCase();
+  const kind = panelKindOf(id);
+  if (!kind) return { kind: 'ask', ask: `${id} does not start with a board type such as MDB, SMDB or DB.` };
+  const next = addPanel(project, id, kind, parent.id);
+  return { kind: 'edit', next, summary: `Add ${id} under ${parent.id}. Its incomer is sized by the app; check it in the schedule.` };
+}
+
+function previewIssueRevision(project: Project, description: string): SetupPreview {
+  const next = issueRevision(project, { description });
+  return { kind: 'edit', next, summary: `Issue revision ${nextRevisionId(project)} "${description}". It keeps the project exactly as it is now.` };
+}
+
 export function previewSetup(
   project: Project,
   command: SetupCommand,
@@ -753,6 +820,14 @@ export function previewSetup(
         return previewJobFolder(command.template, templates);
       case 'rename':
         return previewRename(project, command);
+      case 'addCircuits':
+        return previewAddCircuits(project, command.panel, command.count, command.spare);
+      case 'copyBoard':
+        return previewCopyBoard(project, command.from, command.to);
+      case 'addBoard':
+        return previewAddBoard(project, command.name, command.under);
+      case 'issueRevision':
+        return previewIssueRevision(project, command.description);
       default:
         return { kind: 'ask', ask: 'Unsupported setup command.' };
     }
