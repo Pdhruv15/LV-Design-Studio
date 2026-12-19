@@ -148,15 +148,13 @@ describe('MV side right-click menus and edit windows', () => {
     expect(changes).toHaveBeenCalledTimes(1);
   });
 
-  it('a transformer card has a menu and opens its window on double-click', () => {
+  it('a transformer row on the Transformers tab has a menu and opens its window on double-click', () => {
     open('Transformers');
-    const card = host.querySelector('article[aria-label="TX-1 · MDB-1"]')!;
-    right(card);
-    expect(items().map((b) => b.textContent)).toEqual(['Edit transformer…', 'Insert transformer below', 'Open load schedule', 'Show on SLD', 'Remove transformer…']);
+    const cell = (y: number, x: number) => host.querySelector(`[data-cell="${y}:${x}"]`)!;
+    right(cell(1, 8));
+    expect(items().map((b) => b.textContent!.replace(/⌘\S+$/, '').trim())).toEqual(['Edit transformer…', 'Edit substation…', 'Edit RMU…', 'Insert transformer below', 'Same rating in substation', expect.stringMatching(/^Use size needed/), 'Copy', 'Paste', 'Fill down', 'Open load schedule', 'Show on SLD', 'Remove transformer…']);
     esc();
-    dbl(card.querySelector('select')!);
-    expect(dialog()).toBeNull();
-    dbl(card.querySelector('header')!);
+    dbl(cell(1, 0));
     expect(dialog()!.textContent).toContain('Edit transformer: TX-1');
   });
 

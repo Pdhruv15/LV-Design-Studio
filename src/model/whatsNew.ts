@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.516', date: '2026-12-19',
+    items: [
+      { title: 'MV side: Transformers in the load schedule\'s form', text: 'MV side → Transformers is now one table of every transformer in the project (step-down, step-up and intake), with the rating, vector group, impedance, X/R and tap edited in the cells, and the size needed and the LV fault level beside them. Size all transformers and Same rating in substation are in the tool row.' }
+    ]
+  },
+  {
     version: '2.515', date: '2026-12-18',
     items: [
       { title: 'MV side: Substations in the load schedule\'s form', text: 'MV side → Substations is now the same table as the load schedule\'s Connected load & MD form: the project header, a tab row with a button for each loop, a section and total row for each loop, and lists with their arrow, copy, paste and fill down in the cells. The totals moved under the table.' }

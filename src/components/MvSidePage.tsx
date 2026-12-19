@@ -75,7 +75,7 @@ export default function MvSidePage({ project, onChange, onCreate, onStatus, rmu,
       </div>
       <div className="mv-main" role="tabpanel" aria-labelledby={`mv-tab-${tab}`}>
         {tab === 'subs' && <MvSubstationsView project={project} onChange={onChange} onStatus={onStatus} onOpenSchedule={onOpenSchedule} onShowOnSld={onShowOnSld} focus={focusSs} focusKey={focus?.n} onShowAll={() => onFocus?.(undefined)} loop={shownLoop} onSettings={onSettings} />}
-        {tab === 'tx' && <TransformersTab project={project} onChange={onChange} onCreate={onCreate} onStatus={onStatus} onOpenSchedule={onOpenSchedule} onShowOnSld={onShowOnSld} />}
+        {tab === 'tx' && <TransformersTab project={project} onChange={onChange} onCreate={onCreate} onStatus={onStatus} onOpenSchedule={onOpenSchedule} onShowOnSld={onShowOnSld} onSettings={onSettings} />}
         {tab === 'rmus' && <RmuPanel project={project} onChange={onChange} onStatus={onStatus} rmu={rmu} onRmu={onRmu} onShowOnSld={onShowOnSld} />}
         {tab === 'grid' && <>
           <HvSupplyCard part="grid" project={project} onChange={onChange} />

@@ -81,8 +81,8 @@ describe('MV side page', () => {
     expect(tab('Substations').getAttribute('aria-selected')).toBe('true');
     expect(host.querySelector('table.gx')).toBeTruthy();
     act(() => tab('Transformers').click());
-    expect(host.querySelector('table.gx')).toBeNull();
-    expect(card('Transformers')).toBeTruthy();
+    expect(host.querySelector('.md-title')!.textContent).toBe('SCHEDULE OF TRANSFORMERS');
+    expect(card('Add transformers')).toBeTruthy();
     act(() => tab('RMUs').click());
     expect(card('RMUs')).toBeTruthy();
     act(() => tab('Grid').click());
@@ -175,6 +175,13 @@ describe('MV side page', () => {
     expect(gridText()).toContain('TOTAL · 2 SUBSTATIONS');
     act(() => tab('Transformers').click());
     expect(last.substations?.map((s) => s.name) ?? []).not.toContain('SS-9');
+  });
+
+  it('Size all transformers in the tool row sets every transformer to its single size needed', () => {
+    draw();
+    act(() => button('Size all transformers').click());
+    expect(last.boards.find((b) => b.id === 'MDB-2')!.sourceKva).toBe(500);
+    expect(status).toHaveBeenLastCalledWith(expect.stringMatching(/transformers? sized/));
   });
 
   it('collapses to one row per substation with equal units grouped', () => {
@@ -272,7 +279,7 @@ describe('MV side page', () => {
     for (const t of ['Grid supply', 'MV sources']) expect(card(t)).toBeTruthy();
     expect(card('Grid supply').querySelector('tr.mv-groups')!.textContent).toContain('Maximum fault level');
     act(() => tab('Transformers').click());
-    for (const t of ['Transformers', 'Add transformers']) expect(card(t)).toBeTruthy();
+    for (const t of ['Add transformers', 'Move panels to another transformer']) expect(card(t)).toBeTruthy();
   });
 
   it('opens on the RMUs tab when the SLD opened an RMU', () => {
