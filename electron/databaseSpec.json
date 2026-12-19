@@ -548,7 +548,7 @@
           "width": 11,
           "required": true,
           "number": true,
-          "help": "Phase resistance at operating temperature"
+          "help": "Phase resistance at 20 °C, as the manufacturer gives it (the app raises it for operating temperature)"
         },
         {
           "key": "xMohmPerM",
@@ -556,6 +556,13 @@
           "width": 11,
           "required": true,
           "number": true
+        },
+        {
+          "key": "peMohmPerM",
+          "header": "PE R (mΩ/m)",
+          "width": 12,
+          "number": true,
+          "help": "Protective conductor (housing) resistance at 20 °C, for the earth fault loop; blank = the phase R (typical)"
         },
         {
           "key": "icwKa",
