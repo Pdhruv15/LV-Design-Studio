@@ -45,7 +45,7 @@ Resources (read-only context): the project list, and for one project its summary
 2. Shared policy `src/assistant/policy.ts` with tests. No screen change; the guard and panel adopt it after PR 1018 merges.
 3. `run_command`, `check_command`, `mv_schedule` in file mode, with tests (v2.482).
 4. Wait for PR 1018 (two confirmations and history Undo).
-5. Live link, read side: socket, `app_status`, `run_calculations`, `go_to`, read tools on the open project. Settings switch, off by default. Built in v2.521: `electron/liveLink.cjs`, `src/model/liveLink.ts`, `src/headless/live.ts`, `liveTools.ts`; the read tools take project `@open`.
+5. Live link, read side: socket, `app_status`, `run_calculations`, `go_to`, read tools on the open project. Settings switch, off by default. Built in v2.525: `electron/liveLink.cjs`, `src/model/liveLink.ts`, `src/headless/live.ts`, `liveTools.ts`; the read tools take project `@open`.
 6. Live link, write side: MCP changes as the Assistant's preview card, `undo_last`. Mockup first.
 7. Resources.
 8. Client setup guide and a packaged-app check of a live-mode MCP session in CI.
