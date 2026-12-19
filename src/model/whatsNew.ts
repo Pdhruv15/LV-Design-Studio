@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.542', date: '2026-12-19',
+    items: [
+      { title: 'SLD sheets: nothing cut off', text: 'Load schedule rows, cables, abbreviations and notes that do not fit on an SLD sheet PDF now continue on extra sheets (numbered -C1, -C2) with the same title block, instead of being cut off.' }
+    ]
+  },
+  {
     version: '2.541', date: '2026-12-19',
     items: [
       { title: 'Voltage drop results corrected', text: 'Voltage drop reports now check final circuits too, show solar and battery circuits as voltage rise instead of load, keep part-metre cable lengths, name busducts, in-line transformers and aluminium cables correctly, and show DATA REQUIRED instead of NaN.' }
