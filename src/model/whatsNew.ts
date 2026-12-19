@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.523', date: '2026-12-19',
+    items: [
+      { title: 'Earth fault loop on a busway without integral PE', text: 'For a busbar riser marked Busway PE → None (separate), the earth fault loop to each tap-off board now runs back through the earth riser cable (its typed size, 95 mm² when none is readable) instead of the busway housing. Phase faults are unchanged.' }
+    ]
+  },
+  {
     version: '2.520', date: '2026-12-19',
     items: [
       { title: 'MV relay grading', text: 'MV supply and RMUs (MV side tab) takes the protection settings: relay (CT, curve, I>, TMS, I>>, earth) or fuse (rating and points from the maker\'s curve) on each RMU tee-off, the grid\'s upstream relay and MV earth fault current, and the MV incomer relay. For each RMU → transformer → main board chain it checks transformer inrush, through-fault clearing, grading against the LV main breaker and between MV relays, pick-up, fuse rating and earth fault. Margins and inrush are set in Project settings.' }
