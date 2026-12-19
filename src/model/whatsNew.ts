@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.541', date: '2026-12-19',
+    items: [
+      { title: 'Voltage drop results corrected', text: 'Voltage drop reports now check final circuits too, show solar and battery circuits as voltage rise instead of load, keep part-metre cable lengths, name busducts, in-line transformers and aluminium cables correctly, and show DATA REQUIRED instead of NaN.' }
+    ]
+  },
+  {
     version: '2.540', date: '2026-12-19',
     items: [
       { title: 'MV side: row tools on the ribbon', text: 'The MV side ribbon tab now has the load schedule\'s row tools. Add (Add substation, Add transformer, Add RMU or Add source, with the arrow beside it for the other kinds), Fill down, Edit and Delete act on the active row of the table on screen, and Copy, Paste, Undo and Redo sit beside them. Edit opens the row\'s Edit window and Delete asks first, the same as the right-click menu; a row that cannot be deleted says why. The tools are greyed on the other pages.' }
