@@ -24,6 +24,12 @@ export const RELEASES: Release[] = [
     ]
   },
   {
+    version: '2.518', date: '2026-12-19',
+    items: [
+      { title: 'Design CAD: Record a script (RECORD)', text: 'RECORD keeps what you type and the points you click; STOP saves it as a script file that SCRIPT plays back. Picks of objects are left for you to make again when the script reaches them.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
     version: '2.513', date: '2026-12-18',
     items: [
       { title: 'Assistant: more things you can ask it to add', text: 'The Project Assistant now reads: add 3F to Tower A, add 6 spare ways to DB-12, add 4 circuits to DB-12, copy DB-12 as DB-13, add SMDB-05 under MDB-01 and issue Rev B. Each shows what it will do and waits for your Create button. New circuits start blank and the app sizes the incomer of a new board; you set the loads.' }
