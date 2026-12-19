@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.536', date: '2026-12-19',
+    items: [
+      { title: 'Report: MV relay grading in the Protection discrimination study', text: 'When MV protection is entered on the MV side tab, the Protection discrimination study adds an MV protection settings table (tee-off relays or fuses, MV incomer and upstream relay, with only the columns in use) and one MV grading checks table per RMU → transformer → main board, giving each check with its device, current, value, limit and result. Projects without MV protection print as before.' }
+    ]
+  },
+  {
     version: '2.530', date: '2026-12-19',
     items: [
       { title: 'MV side: RMUs as one table', text: 'The MV side RMUs tab is now one table in the load schedule\'s style, one section per loop with the RMUs in ring order. Edit the configuration, kV, busbar A, kA · s, insulation, normally open point, tee-off device, fuse and owner in the cells; ring in and out, tee-offs used, fault level and status are worked out. Type a name in the blank row to add an RMU, and use Same ratings for all RMUs to copy one RMU\'s ratings to the rest. Double-click a row for Edit RMU.' }

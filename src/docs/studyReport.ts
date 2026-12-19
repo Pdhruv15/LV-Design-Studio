@@ -31,7 +31,7 @@ import { GENERATOR_XD_TRANSIENT_PCT, MOTOR_START_DIP_LIMIT_PCT } from '../calc/m
 import type { ResultLayers } from '../diagram/annotations';
 import type { ColorBy } from '../diagram/heatmap';
 import { currentRevision } from '../model/revisions';
-import type { Board, Feeder, GridSource, MvSource, MvSourceKind, Project, StudyReportKind, StudyReportSetup } from '../types';
+import type { Board, Feeder, GridSource, MvRelay, MvSource, MvSourceKind, Project, StudyReportKind, StudyReportSetup } from '../types';
 import { esc, REPORT_CSS } from './report';
 import { PRINT, statusSpan } from './printStyles';
 import { destMarker } from './outline';
@@ -48,6 +48,7 @@ import { fig, type Figure } from '../util/format';
 import { mvMinNetworkText, mvNetworkText, rmuSource } from '../calc/hvSupply';
 import { onMvSide } from '../diagram/mvArrangement';
 import { mvBusCases, mvSourceChecks, mvSwitchgearCheck } from '../calc/mvChecks';
+import { mvGradingChains, type MvGradingChain } from '../calc/mvGrading';
 import { mvFirmKva, mvRatedKva, mvSourceFormsIsland, mvSourceGridId, mvSourceIsMachine, mvSourcesOf } from '../calc/mvSources';
 
 /** Submission reports for chosen studies on a chosen part of the network:
@@ -329,6 +330,60 @@ function mvFaultsTable(p: Project, grids: GridSource[]): Table | undefined {
   };
 }
 
+/** MV grading chains (RMU → transformer → main board) in `scope` that have at least one check. */
+function mvChainsInScope(p: Project, scope: Scope): MvGradingChain[] {
+  if (!(p.rmus?.length || p.boards.some((b) => b.rmu?.trim()))) return [];
+  return mvGradingChains(p).filter((c) => c.checks.length > 0 && (scope.all || scope.ids.has(c.board.id)));
+}
+
+/** "MV protection settings": the tee-off relays / fuses, MV incomer and upstream relays of the chains; columns only when used. */
+function mvProtectionTable(chains: MvGradingChain[]): Table | undefined {
+  type Dev = { name: string; feeds: string; relay?: MvRelay; fuseA?: number; points?: number };
+  const devs: Dev[] = [];
+  const seen = new Set<string>();
+  const add = (key: string, d: Dev) => { if (!seen.has(key)) { seen.add(key); devs.push(d); } };
+  const pos = (v: number | undefined): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
+  const hasRelay = (r: MvRelay | undefined): r is MvRelay => !!r && (pos(r.pickupA) || pos(r.highSetA) || pos(r.earthPickupA));
+  for (const c of chains) {
+    const feeds = `${Math.round(c.tx.kva).toLocaleString('en-US')} kVA → ${c.board.id}`;
+    if (c.rmu.tOff === 'vcb' && hasRelay(c.rmu.relay)) add(`t:${c.rmu.name}`, { name: `${c.rmu.name} tee-off relay`, feeds, relay: c.rmu.relay });
+    else if (c.rmu.tOff === 'fuse' && (pos(c.rmu.fuseA) || (c.rmu.fusePoints?.length ?? 0) >= 2)) add(`t:${c.rmu.name}`, { name: `${c.rmu.name} tee-off fuse`, feeds, fuseA: c.rmu.fuseA, points: c.rmu.fusePoints?.length });
+  }
+  for (const c of chains) {
+    const g = c.grid;
+    if (!g) continue;
+    if (hasRelay(g.incomerRelay)) add(`i:${g.id}`, { name: 'MV incomer', feeds: `${g.name} MV switchboard`, relay: g.incomerRelay });
+    if (hasRelay(g.upstreamRelay)) add(`u:${g.id}`, { name: `${g.name} upstream`, feeds: `${g.name} supply`, relay: g.upstreamRelay });
+  }
+  if (!devs.length) return undefined;
+  const anyRelay = devs.some((d) => d.relay);
+  const anyHigh = devs.some((d) => pos(d.relay?.highSetA));
+  const anyEarth = devs.some((d) => pos(d.relay?.earthPickupA));
+  const anyFuse = devs.some((d) => d.relay === undefined);
+  const anyPoints = devs.some((d) => pos(d.points));
+  const num = (v: number | undefined, dp = 0) => (pos(v) ? (dp ? String(+v.toFixed(dp)) : Math.round(v).toLocaleString('en-US')) : '—');
+  const headers = [
+    'Device', 'Feeds',
+    ...(anyRelay ? ['CT ratio', 'Curve', 'I> (A)', 'TMS'] : []),
+    ...(anyHigh ? ['I>> (A)', 'I>> delay (s)'] : []),
+    ...(anyEarth ? ['Ie> (A)', 'Ie curve', 'Ie TMS'] : []),
+    ...(anyFuse ? ['Fuse (A)'] : []),
+    ...(anyPoints ? ['Fuse curve'] : [])
+  ];
+  const rows: Cell[][] = devs.map((d) => {
+    const r = d.relay;
+    return [
+      d.name, d.feeds,
+      ...(anyRelay ? [r?.ctRatio?.trim() || '—', r && pos(r.pickupA) ? (r.curve ?? 'SI') : '—', num(r?.pickupA), r && pos(r.pickupA) ? num(r.tms, 2) : '—'] : []),
+      ...(anyHigh ? [num(r?.highSetA), r && pos(r.highSetA) ? String(+(r.highSetDelayS ?? 0.05).toFixed(2)) : '—'] : []),
+      ...(anyEarth ? [num(r?.earthPickupA), r && pos(r.earthPickupA) ? (r.earthCurve ?? r.curve ?? 'SI') : '—', r && pos(r.earthPickupA) ? num(r.earthTms, 2) : '—'] : []),
+      ...(anyFuse ? [r ? '—' : num(d.fuseA)] : []),
+      ...(anyPoints ? [pos(d.points) ? `${d.points} maker's points` : r ? '—' : 'Generic'] : [])
+    ];
+  });
+  return { title: 'MV protection settings', headers, rows };
+}
+
 export function buildSection(key: StudyReportKind, data: CalcData, scope: Scope): Section {
   if (key === 'load') return loadSection(data, scope, studyInfo(key).title);
   if (key === 'dist') return distributionSection(data, scope, studyInfo(key).title);
@@ -553,18 +608,37 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
   if (key === 'disc') {
     const want = new Set(circuits.map((f) => f.id));
     const ss = data.selectivity.filter((s) => want.has(s.downstream.id) || want.has(s.upstream.id));
-    const statuses = ss.map((s) => s.status);
+    const lvStatuses = ss.map((s) => s.status);
+    // MV grading (RMU tee-off, MV incomer, upstream relay against the LV main breaker): only when MV devices are entered.
+    const chains = mvChainsInScope(p, scope);
+    const mvStatuses: Status[] = chains.flatMap((c) => c.checks.map((k) => (k.status === 'info' ? 'ok' : k.status)));
+    const set = settingsOf(p);
+    const statuses = [...lvStatuses, ...mvStatuses];
+    const mvSettings = chains.length ? mvProtectionTable(chains) : undefined;
     return {
       key, title: info.title, statuses,
       method: [
         'Each breaker against the breaker above it. Overload (time) selectivity: In upstream ÷ In downstream ≥ 1.6.',
-        'Short-circuit selectivity: total when the maximum fault at the downstream breaker stays below the upstream magnetic no-trip threshold; otherwise partial up to that current. Confirm with the manufacturer\'s selectivity tables.'
+        'Short-circuit selectivity: total when the maximum fault at the downstream breaker stays below the upstream magnetic no-trip threshold; otherwise partial up to that current. Confirm with the manufacturer\'s selectivity tables.',
+        ...(chains.length ? [
+          `MV grading, per RMU → transformer → main board: relays by the IEC 60255-151 curves (t = TMS × k ÷ ((I/I>)^α − 1)) with the I>> high-set; fuses by the maker's points where typed, else a generic MV fuse curve. LV faults are referred to MV by the voltage ratio. Margins: ${+set.gradingMarginRelayS.toFixed(2)} s relay to relay, ${+set.gradingMarginFuseS.toFixed(2)} s with a fuse or the LV breaker; inrush ${+set.inrushMultiple.toFixed(1)} × FLC for ${+set.inrushTimeS.toFixed(2)} s; through-fault cleared within 2 s (IEC 60076-5).`,
+          'Relay pairs are graded at the maximum MV switchboard fault; the upstream setting comes from the network operator. Dyn transformers: an LV earth fault is not seen on the MV side, so the MV earth relays grade among themselves only.'
+        ] : [])
       ],
-      summary: [{ label: 'Pairs checked', value: tally(statuses), status: worst(statuses) }],
+      summary: [
+        { label: 'Pairs checked', value: tally(lvStatuses), status: worst(lvStatuses) },
+        ...(chains.length ? [{ label: 'MV grading checks', value: tally(mvStatuses), status: worst(mvStatuses) }] : [])
+      ],
       tables: [{
         title: 'Selectivity', headers: ['Upstream', 'Downstream', 'In ratio', 'Fault at downstream (kA)', 'Selectivity limit (kA)', 'Short circuit', 'Result'],
         rows: ss.map((s) => [`${s.upstream.id} (${s.upstream.breakerRatingA} A)`, `${s.downstream.id} (${s.downstream.breakerRatingA} A)`, fig.ratio(s.ratio), fig.fault(s.faultKA), fig.fault(s.limitKA), s.shortCircuit === 'total' ? 'Total' : 'Partial', S(s.status)])
-      }]
+      },
+      ...(mvSettings ? [mvSettings] : []),
+      ...chains.map((c) => ({
+        title: `MV grading checks — ${c.rmu.name} → ${Math.round(c.tx.kva).toLocaleString('en-US')} kVA ${c.tx.vector} → ${c.board.id}`,
+        headers: ['Check', 'Device', 'At', 'Value', 'Limit', 'Result'],
+        rows: c.checks.map((k): Cell[] => [k.label, k.device, k.at, k.value, k.limit, k.status === 'info' ? '—' : S(k.status)])
+      }))]
     };
   }
 

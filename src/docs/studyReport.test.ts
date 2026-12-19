@@ -256,3 +256,44 @@ describe('MV generation in the study report', () => {
     expect(buildSection('sc', d, subScope).tables.map((t) => t.title)).not.toContain('Fault levels at the MV switchboard');
   });
 });
+
+describe('MV grading in the discrimination study', () => {
+  const gradeBase = {
+    ...sampleProject,
+    gridSources: [{ id: 'GRID-1', name: '11 kV Grid', kv: 11, faultMva: 250, upstreamRelay: { curve: 'SI' as const, pickupA: 400, tms: 0.1 } }],
+    rmus: [{ name: 'RMU-1', config: 'RRT', sourceId: 'GRID-1', tOff: 'vcb' as const, relay: { ctRatio: '100/5', curve: 'SI' as const, pickupA: 70, tms: 0.2, highSetA: 1300, highSetDelayS: 0.05 } }],
+    boards: sampleProject.boards.map((b) => (!b.upstreamId ? { ...b, rmu: 'RMU-1', sourcePrimaryKv: 11 } : b))
+  };
+  const dataOf = (p: typeof sampleProject): CalcData => {
+    const r = runCalculations(p);
+    return { project: r.project, results: r.results, earthing: r.earthing, selectivity: r.selectivity };
+  };
+
+  it('adds no MV tables when no MV protection is entered', () => {
+    const disc = buildSection('disc', data, scopeOf(sampleProject, { boards: [], downstream: true }));
+    expect(disc.tables.map((t) => t.title)).toEqual(['Selectivity']);
+    expect(disc.summary.map((s) => s.label)).not.toContain('MV grading checks');
+  });
+
+  it('prints MV protection settings and one checks table per chain, relay columns only', () => {
+    const d = dataOf(gradeBase);
+    const disc = buildSection('disc', d, scopeOf(gradeBase, { boards: [], downstream: true }));
+    const settings = disc.tables.find((t) => t.title === 'MV protection settings')!;
+    expect(settings.headers).toEqual(['Device', 'Feeds', 'CT ratio', 'Curve', 'I> (A)', 'TMS', 'I>> (A)', 'I>> delay (s)']);
+    expect(settings.rows.map((r) => r[0])).toEqual(['RMU-1 tee-off relay', '11 kV Grid upstream']);
+    const checks = disc.tables.filter((t) => (t.title ?? '').startsWith('MV grading checks — RMU-1 →'));
+    expect(checks.length).toBeGreaterThan(0);
+    expect(checks[0].headers).toEqual(['Check', 'Device', 'At', 'Value', 'Limit', 'Result']);
+    expect(checks[0].rows.some((r) => String(r[0]).startsWith('G4'))).toBe(true);
+    expect(disc.summary.map((s) => s.label)).toContain('MV grading checks');
+    expect(disc.method.some((m) => m.includes('IEC 60255-151'))).toBe(true);
+  });
+
+  it('shows only the fuse column for a fuse tee-off', () => {
+    const p = { ...gradeBase, gridSources: [{ id: 'GRID-1', name: '11 kV Grid', kv: 11, faultMva: 250 }], rmus: [{ name: 'RMU-1', config: 'RRT', sourceId: 'GRID-1', tOff: 'fuse' as const, fuseA: 100 }] };
+    const disc = buildSection('disc', dataOf(p), scopeOf(p, { boards: [], downstream: true }));
+    const settings = disc.tables.find((t) => t.title === 'MV protection settings')!;
+    expect(settings.headers).toEqual(['Device', 'Feeds', 'Fuse (A)']);
+    expect(settings.rows[0]).toEqual(['RMU-1 tee-off fuse', expect.stringMatching(/kVA → /), '100']);
+  });
+});
