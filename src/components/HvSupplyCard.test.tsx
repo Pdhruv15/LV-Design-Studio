@@ -315,3 +315,50 @@ describe('HvSupplyCard: MV relay grading inputs and checks table', () => {
     expect(document.querySelector('input[aria-label="GRID-1 incomer CT ratio"]')).toBeNull();
   });
 });
+
+describe('HvSupplyCard: the details left under the Grid & generators grids', () => {
+  const withSources: Project = {
+    ...base,
+    gridSources: [{ id: 'GRID-1', name: 'Source 1', kv: 11, faultMva: 250 }, { id: 'GRID-2', name: 'Source 2', kv: 11, faultMva: 200 }],
+    mvSources: [
+      { id: 'MVS-1', name: 'Genset 1', kind: 'generator', kva: 2000 }, { id: 'MVS-2', name: 'PV 1', kind: 'pv', kva: 1000 }, { id: 'MVS-3', name: 'BESS 1', kind: 'battery', kva: 1000 }
+    ]
+  };
+  function Part({ part, initial }: { part: 'grid-details' | 'source-details'; initial: Project }) {
+    const [p, setP] = useState(initial);
+    return <HvSupplyCard project={p} part={part} onChange={(x) => { last = x; setP(x); }} />;
+  }
+  const change = (el: HTMLSelectElement | HTMLInputElement, v: string) => act(() => {
+    const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+    Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(el, v);
+    el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'focusout', { bubbles: true }));
+  });
+
+  it('grid details keep the sources and intake tables but not the loops table or the add buttons', () => {
+    act(() => root.render(<Part part="grid-details" initial={withSources} />));
+    expect(document.querySelector('h4')!.textContent).toBe('Grid supply details');
+    expect(document.querySelectorAll('table')).toHaveLength(2);
+    expect(document.querySelector('tr.mv-groups')!.textContent).toContain('Maximum fault level');
+    const texts = [...document.querySelectorAll('button')].map((b) => b.textContent);
+    expect(texts).not.toContain('Add loop');
+    expect(texts).not.toContain('Add grid source');
+    expect(texts).toContain('Remove');
+  });
+
+  it('source details edit the grid link, grid-forming, kWh and minimum load, and keep the checks', () => {
+    act(() => root.render(<Part part="source-details" initial={withSources} />));
+    expect(document.querySelector('h4')!.textContent).toBe('MV source details and checks');
+    expect(document.querySelector('select[aria-label="Add MV source"]')).toBeNull();
+    change(document.querySelector<HTMLSelectElement>('select[aria-label="PV 1 grid source"]')!, 'GRID-2');
+    expect(last.mvSources![1].gridSourceId).toBe('GRID-2');
+    act(() => document.querySelector<HTMLInputElement>('input[aria-label="PV 1 grid-forming"]')!.click());
+    expect(last.mvSources![1].gridForming).toBe(true);
+    const kwh = document.querySelector<HTMLInputElement>('input[aria-label="BESS 1 kWh"]')!;
+    change(kwh, '2000');
+    expect(last.mvSources![2].kwh).toBe(2000);
+    change(document.querySelector<HTMLInputElement>('input[aria-label="Genset 1 min load %"]')!, '40');
+    expect(last.mvSources![0].minLoadPct).toBe(40);
+    expect(document.body.textContent).toContain('Generation 4,000 kVA');
+    expect(document.querySelectorAll('thead th')[0].textContent).not.toBe('Kind');
+  });
+});

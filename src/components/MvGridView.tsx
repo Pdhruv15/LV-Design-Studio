@@ -1,0 +1,194 @@
+import { useMemo, useRef, useState, type MouseEvent } from 'react';
+import { Plus, Trash2 } from 'lucide-react';
+import type { MvSourceKind, Project } from '../types';
+import { applyMvSourceEdits, buildMvSourceSheet } from '../docs/mvSourceSheet';
+import { applyMvLoopEdits, buildMvLoopSheet } from '../docs/mvLoopSheet';
+import { addGridSource, addMvSource, nextGridId, removeGridSource } from '../model/hvSupply';
+import { addMvLoop, removeMvLoop } from '../model/mvLoops';
+import { fmtFixed as fmt } from '../util/format';
+import ClassicGrid, { type ClassicGridHandle } from './grid/ClassicGrid';
+import MvFormHead from './MvFormHead';
+import MvMenu, { type MvMenuItem } from './MvMenu';
+import { mvSourceMenu, useMvDialogs } from './MvEditDialogs';
+
+const ADD_KINDS: { kind: MvSourceKind; label: string }[] = [{ kind: 'generator', label: 'Genset' }, { kind: 'pv', label: 'PV' }, { kind: 'battery', label: 'BESS' }, { kind: 'wind', label: 'Wind' }];
+
+/** MV side → Grid & generators as two forms on the load schedule's grid: the MV sources (the grid supply, the generators on
+ * the sync panel, renewables and storage) and the MV loops, then the totals line. Names, sets, ratings, fault levels, cable
+ * and feed edit in the cells; the step-up transformer opens in the Edit generator window. */
+export default function MvGridView({ project, onChange, onStatus, onSettings }: {
+  project: Project; onChange: (p: Project) => void; onStatus: (m: string) => void;
+  onSettings?: () => void;
+}) {
+  const [menu, setMenu] = useState<{ x: number; y: number; title: string; items: MvMenuItem[] }>();
+  const dialogs = useMvDialogs({ project, onChange, onStatus });
+  const srcGrid = useRef<ClassicGridHandle | null>(null);
+  const loopGrid = useRef<ClassicGridHandle | null>(null);
+  const src = useMemo(() => buildMvSourceSheet(project), [project]);
+  const loops = useMemo(() => buildMvLoopSheet(project), [project]);
+  const foot = src.foot;
+
+  const nameOf = (id: string) => (project.mvSources ?? []).find((s) => s.id === id)?.name ?? id;
+  const gridName = (id: string) => (project.gridSources ?? []).find((s) => s.id === id)?.name ?? id;
+  const loopName = (id: string) => (project.mvLoops ?? []).find((s) => s.id === id)?.name ?? id;
+
+  function addSource(kind: MvSourceKind) {
+    const next = addMvSource(project, kind);
+    onChange(next);
+    onStatus(`Added ${next.mvSources![next.mvSources!.length - 1].name} (undo with ⌘Z)`);
+  }
+  function addGrid() {
+    const id = nextGridId(project);
+    onChange(addGridSource(project));
+    onStatus(`Added ${id}: enter its fault level (undo with ⌘Z)`);
+  }
+  function addLoop() {
+    const r = addMvLoop(project);
+    onChange(r.project);
+    onStatus(`Added ${r.loop.name} (undo with ⌘Z)`);
+  }
+  async function pasteClipboard(g: ClassicGridHandle | null) {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (!g?.cmds.paste(text)) onStatus('Paste: click a cell on the grid first');
+    } catch { onStatus('Paste: press Ctrl/⌘ V on the grid'); }
+  }
+  const editItems = (g: ClassicGridHandle | null): MvMenuItem[] => [
+    { label: 'Copy', shortcut: '⌘C', onClick: () => { if (!g?.cmds.copy()) onStatus('Copy: select cells first'); } },
+    { label: 'Paste', shortcut: '⌘V', onClick: () => void pasteClipboard(g) },
+    { label: 'Fill down', shortcut: '⌘D', onClick: () => g?.cmds.fillDown() }
+  ];
+
+  /** Right-click on a cell: the row is selected and its menu opens where the pointer is. */
+  function rowMenu(e: MouseEvent<HTMLElement>, which: 'src' | 'loop') {
+    const at = (e.target as HTMLElement).closest<HTMLElement>('[data-cell]')?.dataset.cell?.split(':').map(Number);
+    if (!at) return;
+    const g = which === 'src' ? srcGrid.current : loopGrid.current;
+    let title: string | undefined;
+    let items: MvMenuItem[] = [];
+    if (which === 'src') {
+      const r = src.rows[at[0]];
+      if (r?.type === 'src') {
+        title = nameOf(r.line.id);
+        items = [...mvSourceMenu(project, r.line.id, onChange, onStatus, dialogs.open), 'separator', ...editItems(g)];
+      } else if (r?.type === 'grid') {
+        const id = r.line.id;
+        title = gridName(id);
+        items = [...editItems(g), 'separator', { label: 'Remove grid source', danger: true, onClick: () => removeGrid(id) }];
+      }
+    } else {
+      const r = loops.rows[at[0]];
+      if (r?.type === 'loop') {
+        const id = r.loop.loopId;
+        title = loopName(id);
+        items = [...editItems(g), 'separator', { label: 'Remove loop', danger: true, onClick: () => removeLoop(id) }];
+      }
+    }
+    if (title === undefined) return;
+    e.preventDefault();
+    g?.cmds.select({ y: at[0], x: at[1] });
+    setMenu({ x: e.clientX, y: e.clientY, title, items });
+  }
+  function removeGrid(id: string) {
+    const name = gridName(id);
+    onChange(removeGridSource(project, id));
+    onStatus(`Removed ${name} (undo with ⌘Z)`);
+  }
+  function removeLoop(id: string) {
+    const name = loopName(id);
+    onChange(removeMvLoop(project, id));
+    onStatus(`Removed ${name}; its RMUs are on no loop (undo with ⌘Z)`);
+  }
+
+  const srcCell = (y: number, x: number, value: string) => {
+    const r = src.rows[y];
+    if (x !== 12 || value === '' || (r?.type !== 'src' && r?.type !== 'grid')) return undefined;
+    const s = r.line.severity;
+    return s === 'none' ? undefined : <span className={s}>{value}</span>;
+  };
+  const loopCell = (y: number, x: number, value: string) => {
+    const r = loops.rows[y];
+    if (x !== 13 || value === '' || r?.type !== 'loop') return undefined;
+    const s = r.loop.severity;
+    return s === 'none' ? undefined : <span className={s}>{value}</span>;
+  };
+  const srcAction = (y: number) => {
+    const r = src.rows[y];
+    if (r?.type === 'src') {
+      const id = r.line.id;
+      return <button className="icon-btn" aria-label={`Delete ${nameOf(id)}`} title={`Delete ${nameOf(id)}…`} onClick={() => dialogs.open({ kind: 'delete-gen', id })}><Trash2 size={14} /></button>;
+    }
+    if (r?.type === 'grid') {
+      const id = r.line.id;
+      return <button className="icon-btn" aria-label={`Remove grid source ${gridName(id)}`} title={`Remove ${gridName(id)}`} onClick={() => removeGrid(id)}><Trash2 size={14} /></button>;
+    }
+    return null;
+  };
+  const loopAction = (y: number) => {
+    const r = loops.rows[y];
+    if (r?.type !== 'loop') return null;
+    const id = r.loop.loopId;
+    return <button className="icon-btn" aria-label={`Remove loop ${loopName(id)}`} title={`Remove ${loopName(id)}`} onClick={() => removeLoop(id)}><Trash2 size={14} /></button>;
+  };
+  /** Double-click on a source row: the Edit generator window (it holds the step-up transformer). */
+  function open(y: number): boolean {
+    const r = src.rows[y];
+    if (r?.type !== 'src') return false;
+    dialogs.open({ kind: 'generator', id: r.line.id });
+    return true;
+  }
+
+  return (
+    <div className="md-form">
+      <MvFormHead project={project} form={src.form} />
+      <div className="ls-actions">
+        <button className="chip" onClick={addGrid}><Plus size={14} /> Add source</button>
+        <span className="seg">
+          {ADD_KINDS.map((k) => <button key={k.kind} onClick={() => addSource(k.kind)}><Plus size={14} /> {k.label}</button>)}
+        </span>
+        <span className="ls-sep" />
+        <button className="chip" onClick={addLoop}><Plus size={14} /> Add loop</button>
+      </div>
+      <div onContextMenu={(e) => rowMenu(e, 'src')}>
+        <ClassicGrid
+          model={src}
+          handle={srcGrid}
+          rowAction={srcAction}
+          renderCell={srcCell}
+          onCellOpen={open}
+          onStatus={onStatus}
+          onEdits={(edits) => {
+            const r = applyMvSourceEdits(project, src, edits);
+            if (r.project !== project) { onChange(r.project); if (r.messages.length) onStatus(r.messages[r.messages.length - 1]); }
+            return { changed: r.project !== project, rejected: r.rejected };
+          }}
+        />
+      </div>
+      <div style={{ marginTop: 10 }} onContextMenu={(e) => rowMenu(e, 'loop')}>
+        <ClassicGrid
+          model={loops}
+          handle={loopGrid}
+          rowAction={loopAction}
+          renderCell={loopCell}
+          onStatus={onStatus}
+          onEdits={(edits) => {
+            const r = applyMvLoopEdits(project, loops, edits);
+            if (r.project !== project) { onChange(r.project); if (r.messages.length) onStatus(r.messages[r.messages.length - 1]); }
+            return { changed: r.project !== project, rejected: r.rejected };
+          }}
+        />
+      </div>
+      <div className="md-foot">
+        <div className="md-demand">
+          <span>MV SUPPLY: <b>{foot.supply}</b></span>
+          <span>STANDBY: <b>{foot.sets ? `${fmt(foot.ratedKva, 0)} kVA rated, ${fmt(foot.firmKva, 0)} kVA firm` : '—'}</b></span>
+          <span>LOOPS: <b>{foot.loops}</b></span>
+          {foot.island && <span className="m">{foot.island}</span>}
+          {onSettings && <button className="chip" onClick={onSettings}>Edit form details…</button>}
+        </div>
+      </div>
+      {menu && <MvMenu x={menu.x} y={menu.y} title={menu.title} items={menu.items} onClose={() => setMenu(undefined)} />}
+      {dialogs.node}
+    </div>
+  );
+}

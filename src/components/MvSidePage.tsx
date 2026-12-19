@@ -1,26 +1,20 @@
-import { useEffect, useMemo, useState, type MouseEvent } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Project } from '../types';
 import { Page } from './ui';
 import { substationSchedule } from '../calc/substationSchedule';
-import { mvFirmKva, mvRatedKva, mvSourcesOf } from '../calc/mvSources';
-import { addMvSource } from '../model/hvSupply';
-import { fmtFixed as fmt } from '../util/format';
 import { substationGrid } from '../model/substationGrid';
 import { rmuSections } from '../docs/mvRmuSheet';
 import HvSupplyCard from './HvSupplyCard';
+import MvGridView from './MvGridView';
 import MvRmusView from './MvRmusView';
 import MvSubstationsView from './MvSubstationsView';
 import SubstationsCard from './SubstationsCard';
 import TransformersTab from './TransformersTab';
-import MvMenu, { type MvMenuItem } from './MvMenu';
-import { mvSourceMenu, useMvDialogs } from './MvEditDialogs';
 import { focusSubstation, mvTree } from '../model/mvTree';
-
-const kva = (v?: number) => (v === undefined ? '—' : `${fmt(v, 0)}`);
 
 /** MV side: everything above the LV main boards on one page, next to the SLD, in four tabs: the Substations grid (one
  * row per transformer), the transformers, the RMUs (one table, like the load schedule) and the grid supply with the
- * generators. The LV side stays on the SLD and the load schedules. */
+ * generators (two tables: the MV sources and the MV loops). The LV side stays on the SLD and the load schedules. */
 type Tab = 'subs' | 'tx' | 'rmus' | 'grid';
 
 export default function MvSidePage({ project, onChange, onCreate, onStatus, rmu, onRmu, onOpenSchedule, onShowOnSld, focus, onFocus, onSettings }: {
@@ -80,55 +74,12 @@ export default function MvSidePage({ project, onChange, onCreate, onStatus, rmu,
         {tab === 'tx' && <TransformersTab project={project} onChange={onChange} onCreate={onCreate} onStatus={onStatus} onOpenSchedule={onOpenSchedule} onShowOnSld={onShowOnSld} onSettings={onSettings} />}
         {tab === 'rmus' && <MvRmusView project={project} onChange={onChange} onStatus={onStatus} onShowOnSld={onShowOnSld} loop={shownLoop} rmu={rmu} onRmu={onRmu} onSettings={onSettings} />}
         {tab === 'grid' && <>
-          <HvSupplyCard part="grid" project={project} onChange={onChange} />
-          <GeneratorsRow project={project} onChange={onChange} onStatus={onStatus} />
-          <HvSupplyCard part="sources" project={project} onChange={onChange} onStatus={onStatus} />
+          <MvGridView project={project} onChange={onChange} onStatus={onStatus} onSettings={onSettings} />
+          {(project.gridSources?.length ?? 0) > 0 && <HvSupplyCard part="grid-details" project={project} onChange={onChange} />}
+          {(project.mvSources?.length ?? 0) > 0 && <HvSupplyCard part="source-details" project={project} onChange={onChange} onStatus={onStatus} />}
           <SubstationsCard project={project} onChange={onChange} onStatus={onStatus} />
         </>}
       </div>
     </Page>
-  );
-}
-
-/** Generator sets on the MV side, one card each, and the sync panel they run on together. */
-function GeneratorsRow({ project, onChange, onStatus }: { project: Project; onChange: (p: Project) => void; onStatus: (m: string) => void }) {
-  const dialogs = useMvDialogs({ project, onChange, onStatus });
-  const [menu, setMenu] = useState<{ x: number; y: number; title: string; items: MvMenuItem[] }>();
-  const gens = mvSourcesOf(project).filter((s) => s.kind === 'generator');
-  const running = gens.filter((g) => !g.off);
-  const sets = running.reduce((n, g) => n + (g.units ?? 1), 0);
-  return (
-    <section className="card">
-      <h4>Generators and sync panel</h4>
-      {!gens.length ? (
-        <p className="m">No generators on the MV side. <button type="button" className="chip" onClick={() => onChange(addMvSource(project, 'generator'))}>Add genset</button></p>
-      ) : (
-        <div className="mv-tx-cards">
-          {gens.map((g) => (
-            <article key={g.id} className="mv-tx-card" aria-label={g.name} onContextMenu={(e) => { e.preventDefault(); setMenu({ x: e.clientX, y: e.clientY, title: g.name, items: mvSourceMenu(project, g.id, onChange, onStatus, dialogs.open) }); }}
-              onDoubleClick={(e: MouseEvent<HTMLElement>) => { if (!(e.target as HTMLElement).closest('select,input,button,label')) dialogs.open({ kind: 'generator', id: g.id }); }}>
-              <header><b>{g.name}</b> <span className="m">· section {g.section ?? 'A'}{g.off ? ' · out of service' : ''}</span></header>
-              <dl className="mv-tx-stats">
-                <dt>Sets</dt><dd>{g.units ?? 1} × {kva(g.kva)} kVA{g.nPlusOne ? ' (N+1)' : ''}</dd>
-                <dt>Rated</dt><dd>{kva(mvRatedKva(g))} kVA</dd>
-                <dt>Firm</dt><dd>{kva(mvFirmKva(g))} kVA</dd>
-                <dt>X″d</dt><dd>{g.xdPct ?? 15} %</dd>
-              </dl>
-            </article>
-          ))}
-          <article className="mv-tx-card" aria-label="Sync panel">
-            <header><b>Sync panel</b> <span className="m">· {running.length} source{running.length === 1 ? '' : 's'} in service</span></header>
-            <dl className="mv-tx-stats">
-              <dt>Sets</dt><dd>{sets}</dd>
-              <dt>Rated</dt><dd>{kva(running.reduce((t, g) => t + mvRatedKva(g), 0))} kVA</dd>
-              <dt>Firm (N−1)</dt><dd>{kva(running.reduce((t, g) => t + mvFirmKva(g), 0))} kVA</dd>
-            </dl>
-          </article>
-        </div>
-      )}
-      <p className="m">Edit the sets, X″d, N+1 and step-up transformers in MV sources below.</p>
-      {menu && <MvMenu x={menu.x} y={menu.y} title={menu.title} items={menu.items} onClose={() => setMenu(undefined)} />}
-      {dialogs.node}
-    </section>
   );
 }

@@ -23,8 +23,8 @@ describe('MV side page', () => {
   beforeEach(() => { status.mockReset(); last = base; host = document.createElement('div'); document.body.appendChild(host); root = createRoot(host); });
   afterEach(() => { act(() => root.unmount()); document.body.innerHTML = ''; });
 
-  function Harness() {
-    const [project, setProject] = useState(base);
+  function Harness({ withGrid = false }: { withGrid?: boolean }) {
+    const [project, setProject] = useState(withGrid ? { ...base, gridSources: [{ id: 'G1', name: 'Grid 1', kv: 11, faultMva: 250 }] } : base);
     const [rmu, setRmu] = useState<string>();
     const change = (p: Project) => { last = p; setProject(p); };
     return <MvSidePage project={project} onChange={change} onCreate={change} onStatus={status} rmu={rmu} onRmu={setRmu} />;
@@ -86,7 +86,8 @@ describe('MV side page', () => {
     act(() => tab('RMUs').click());
     expect(host.querySelector('.md-title')!.textContent).toBe('SCHEDULE OF RING MAIN UNITS');
     act(() => tab('Grid').click());
-    expect(card('Grid supply')).toBeTruthy();
+    expect(host.querySelector('.md-title')!.textContent).toBe('MV SOURCES AND LOOPS');
+    expect(host.querySelectorAll('table.gx')).toHaveLength(2);
   });
 
   it('draws the form: header, a row per transformer under merged substation and RMU cells, totals under the grid', () => {
@@ -267,17 +268,24 @@ describe('MV side page', () => {
     expect(document.body.textContent).toContain('Remove TX-1 from MDB-1?');
   });
 
-  it('draws a card per generator and the sync panel', () => {
+  it('draws the MV sources and the MV loops as two grids, with the sync panel total', () => {
     open('Grid');
-    const gens = card('Generators and sync panel');
-    expect(gens.querySelector('[aria-label="Genset 1"]')!.textContent).toContain('3 × 2,000 kVA (N+1)');
-    expect(gens.querySelector('[aria-label="Sync panel"]')!.textContent).toContain('Firm (N−1)4,000 kVA');
+    const [sources, loops] = [...host.querySelectorAll('table.gx')];
+    expect(sources.textContent).toContain('SYNC PANEL · 3 SETS');
+    expect(sources.textContent).toContain('6,0004,000');
+    expect(loops.textContent).toContain('FED FROM');
+    expect(host.querySelector('.md-foot')!.textContent).toContain('STANDBY: 6,000 kVA rated, 4,000 kVA firm');
   });
 
-  it('keeps the grid supply and MV sources on the Grid tab and the transformers on theirs', () => {
+  it('keeps the source details and the substations on the Grid tab, the grid-side cards when there is a grid source, and the transformers on theirs', () => {
     open('Grid');
-    for (const t of ['Grid supply', 'MV sources']) expect(card(t)).toBeTruthy();
-    expect(card('Grid supply').querySelector('tr.mv-groups')!.textContent).toContain('Maximum fault level');
+    expect(card('MV source details and checks')).toBeTruthy();
+    expect(card('Substations')).toBeTruthy();
+    expect(card('Grid supply details')).toBeUndefined();
+    act(() => root.render(<Harness key="grid" withGrid />));
+    act(() => tab('Grid').click());
+    expect(card('Grid supply details').querySelector('tr.mv-groups')!.textContent).toContain('Maximum fault level');
+    expect(card('Grid supply details').textContent).not.toContain('Add loop');
     act(() => tab('Transformers').click());
     for (const t of ['Add transformers', 'Move panels to another transformer']) expect(card(t)).toBeTruthy();
   });
