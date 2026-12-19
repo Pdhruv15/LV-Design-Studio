@@ -1,6 +1,6 @@
 # UI UX proposal: MCP live link switch
 
-Date: 2026-12-19. Status: **approved** on 2026-12-19, built in v2.525 (MCP plan step 5, decision M5).
+Date: 2026-12-19. Status: **approved** on 2026-12-19, built in v2.529 (MCP plan step 5, decision M5).
 Mockup: `docs/mockups/live-link-switch-mockup.html`.
 
 ## What changes on screen

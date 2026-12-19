@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { newProject, type Board, type Project } from '../types';
 import { mvPlan } from '../diagram/mvArrangement';
 import {
-  addRmuTo, addSubstation, canMoveSubstation, deleteSubstation, moveSubstation, moveSubstationTo, newSubstationName, renameSubstation, rmuChoices, rmuChoiceText, rmuConfig, rmuNormallyOpen,
+  addRmuTo, addSubstation, canMoveSubstation, deleteSubstation, moveSubstation, moveSubstationAmong, moveSubstationTo, newSubstationName, renameSubstation, rmuChoices, rmuChoiceText, rmuConfig, rmuNormallyOpen,
   setSubstationOwner, substationIsEmpty, substationNames, substationRows, txRmu, txSubstation, updateSubstation
 } from './substations';
 
@@ -89,6 +89,15 @@ describe('Substations card: edits', () => {
     expect(mvPlan(q).order.slice(0, 3)).toEqual(expect.arrayContaining(['MDB-1']));
     expect(substationNames(moveSubstationTo(p, 'SS-1', 'SS-3'))).toEqual(['SS-2', 'SS-1', 'SS-3']);
     expect(substationNames(moveSubstationTo(p, 'ss-2', 'ss-1'))).toEqual(['SS-2', 'SS-1', 'SS-3']);
+  });
+
+  it('the ring-order list puts a substation at an exact place among its siblings', () => {
+    const names = ['SS-1', 'SS-2', 'SS-3'];
+    expect(substationNames(moveSubstationAmong(p, 'SS-1', names, 3))).toEqual(['SS-2', 'SS-3', 'SS-1']);
+    expect(substationNames(moveSubstationAmong(p, 'SS-1', names, 2))).toEqual(['SS-2', 'SS-1', 'SS-3']);
+    expect(substationNames(moveSubstationAmong(p, 'SS-3', names, 1))).toEqual(['SS-3', 'SS-1', 'SS-2']);
+    expect(moveSubstationAmong(p, 'SS-2', names, 2)).toBe(p);
+    expect(moveSubstationAmong(p, 'SS-2', names, 9)).toBe(p);
   });
 
   it('a drop that changes nothing returns the same project', () => {

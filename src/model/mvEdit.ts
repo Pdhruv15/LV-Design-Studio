@@ -26,7 +26,7 @@ export const GEN_RULES = {
   lvKv: { min: 0, minExclusive: true, unit: 'kV' }
 } satisfies Record<string, MvRule>;
 
-const within = (v: number | undefined, r: MvRule): boolean =>
+export const within = (v: number | undefined, r: MvRule): boolean =>
   v === undefined || (Number.isFinite(v) && (r.min === undefined || (r.minExclusive ? v > r.min : v >= r.min)) && (r.max === undefined || v <= r.max));
 const clean = (s?: string) => s?.trim() || undefined;
 const key = (s: string) => s.trim().toLowerCase();

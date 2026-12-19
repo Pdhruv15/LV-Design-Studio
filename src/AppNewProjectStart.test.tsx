@@ -50,6 +50,6 @@ describe('New project with the RMU start', () => {
     await act(async () => button('Create project', modal())!.click());
     await until('the MV side', () => !!document.querySelector('[role="tablist"][aria-label="MV side"]'));
     await act(async () => ([...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((t) => t.textContent!.startsWith('Transformers')))!.click());
-    await until('the RMU on the transformer row', () => [...document.querySelectorAll('select')].some((s) => s.value === 'RMU-1'));
+    await until('the RMU on the transformer row', () => !!document.querySelector('table.gx')?.textContent?.includes('RMU-1 · T1'));
   });
 });
