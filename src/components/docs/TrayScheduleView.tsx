@@ -121,7 +121,7 @@ function TrayDesignView({ project, onChange, onStatus, modeSwitch }: {
   async function exportPdf() {
     setBusy(true);
     try {
-      const m = await savePdf(`${safeFileName(project.name)}-cable-tray-schedule.pdf`, buildTrayReportHtml(project, plan, results), undefined, { output: 'cableTraySchedule', project });
+      const m = await savePdf(`${safeFileName(project.name)}-cable-tray-schedule.pdf`, buildTrayReportHtml(project, plan, results), { pageSize: 'A4', landscape: true, cssPages: true }, { output: 'cableTraySchedule', project });
       if (m) onStatus(m);
     } finally {
       setBusy(false);

@@ -163,7 +163,15 @@ export interface MvGradingChain {
     lvMinKaAtMv?: number;
     mvBusMaxKa?: number;
   };
-  checks: MvCheck[];
+  checks: MvGradingCheck[];
+}
+
+/** A grading check with the report columns: device(s), current it is checked at, value and limit. */
+export interface MvGradingCheck extends MvCheck {
+  device: string;
+  at: string;
+  value: string;
+  limit: string;
 }
 
 function hasPhaseRelay(r: MvRelay | undefined): r is MvRelay {
@@ -219,9 +227,11 @@ function gradingPairCheck(
   tDown: number | undefined,
   margin: number,
   faultKa: number,
-  askOperator: boolean
-): MvCheck {
+  askOperator: boolean,
+  device: string
+): MvGradingCheck {
   const suffix = askOperator ? ' — ask the network operator' : '';
+  const cols = { device, at: `${fmtKa(faultKa)} kA`, limit: `≥ ${fmtS(margin)} s` };
   const downFinite = tDown !== undefined && Number.isFinite(tDown);
   const upFinite = tUp !== undefined && Number.isFinite(tUp);
   if (upFinite && downFinite) {
@@ -229,6 +239,8 @@ function gradingPairCheck(
     const ok = diff >= margin - 1e-9;
     return {
       label,
+      ...cols,
+      value: `${fmtS(tUp)} − ${fmtS(tDown)} = ${fmtS(diff)} s${ok ? '' : suffix}`,
       status: ok ? 'ok' : 'bad',
       text: `${upName} ${fmtS(tUp)} s − ${downName} ${fmtS(tDown)} s = ${fmtS(diff)} s (${ok ? '≥' : '<'} ${fmtS(margin)} s) at ${fmtKa(faultKa)} kA${ok ? '' : suffix}`
     };
@@ -236,12 +248,16 @@ function gradingPairCheck(
   if (upFinite && !downFinite) {
     return {
       label,
+      ...cols,
+      value: `${fmtS(tUp)} s · ${downName} no trip${suffix}`,
       status: 'bad',
       text: `${upName} ${fmtS(tUp)} s, ${downName} no trip at ${fmtKa(faultKa)} kA${suffix}`
     };
   }
   return {
     label,
+    ...cols,
+    value: `${upName} no trip${suffix}`,
     status: 'bad',
     text: `${upName} no trip at ${fmtKa(faultKa)} kA${suffix}`
   };
@@ -294,7 +310,10 @@ export function mvGradingChains(
       return Infinity;
     };
 
-    const checks: MvCheck[] = [];
+    const checks: MvGradingCheck[] = [];
+    const teeDev = `${rmu.name} tee-off ${teeKind === 'fuse' ? 'fuse' : 'relay'}`;
+    const incDev = 'MV incomer';
+    const upDev = `${grid?.name ?? 'Grid'} upstream`;
 
     // G1 Transformer inrush (tee-off relay or fuse).
     if (teeKind && flcMvA > 0) {
@@ -304,6 +323,10 @@ export function mvGradingChains(
       const timeStr = Number.isFinite(t) ? `${fmtS(t)} s` : 'no trip';
       checks.push({
         label: 'G1 Transformer inrush',
+        device: teeDev,
+        at: `${fmtA(iInrush)} A (${fmtNum(settings.inrushMultiple)} × FLC)`,
+        value: timeStr,
+        limit: `> ${fmtS(settings.inrushTimeS)} s`,
         status: ok ? 'ok' : 'bad',
         text: `${fmtA(iInrush)} A (${fmtNum(settings.inrushMultiple)} × FLC): ${timeStr} (${ok ? '>' : '≤'} ${fmtS(settings.inrushTimeS)} s)`
       });
@@ -317,6 +340,10 @@ export function mvGradingChains(
       const timeStr = Number.isFinite(t) ? `${fmtS(t)} s` : 'no trip';
       checks.push({
         label: 'G2 Through-fault',
+        device: teeDev,
+        at: `${fmtKa(lvMaxKaAtMv)} kA (LV terminals)`,
+        value: timeStr,
+        limit: '≤ 2 s',
         status: ok ? 'ok' : 'bad',
         text: `${fmtKa(lvMaxKaAtMv)} kA (${fmtA(iFault)} A): ${timeStr} (${ok ? '≤' : '>'} 2 s)`
       });
@@ -332,6 +359,10 @@ export function mvGradingChains(
         const ok = diff >= margin - 1e-9;
         checks.push({
           label: 'G3 MV against LV breaker',
+          device: `${teeDev} / ${board.id} main breaker`,
+          at: `${fmtKa(lvMaxKaAtMv)} kA`,
+          value: Number.isFinite(tMv) ? `${fmtS(tMv)} − ${fmtS(tLv)} = ${fmtS(diff)} s` : `MV no trip · LV ${fmtS(tLv)} s`,
+          limit: `≥ ${fmtS(margin)} s`,
           status: ok ? 'ok' : 'bad',
           text: Number.isFinite(tMv)
             ? `MV ${fmtS(tMv)} s − LV ${fmtS(tLv)} s = ${fmtS(diff)} s (${ok ? '≥' : '<'} ${fmtS(margin)} s) at ${fmtKa(lvMaxKaAtMv)} kA`
@@ -358,7 +389,8 @@ export function mvGradingChains(
           teeTimeAt(iMv),
           margin,
           mvBusMaxKa,
-          false
+          false,
+          `${incDev} / ${teeDev}`
         ));
       }
       if (hasUp && (hasInc || teeKind)) {
@@ -373,7 +405,8 @@ export function mvGradingChains(
           tDown,
           margin,
           mvBusMaxKa,
-          true
+          true,
+          `${upDev} / ${useInc ? incDev : teeDev}`
         ));
       }
     }
@@ -389,12 +422,20 @@ export function mvGradingChains(
         const ok = loadOk && sensOk;
         checks.push({
           label: hasInc ? 'G5 Pick-up (tee-off)' : 'G5 Pick-up',
+          device: teeDev,
+          at: `I> ${fmtA(pickup)} A`,
+          value: `${fmtNum(pickup / flcMvA)} × FLC · min fault ${fmtNum(minFaultA / pickup)} × I>`,
+          limit: '≥ 1.2 × · ≥ 1.5 ×',
           status: ok ? 'ok' : 'bad',
           text: `I> ${fmtA(pickup)} A (${loadOk ? '≥' : '<'} ${fmtA(minPickup)} A [1.2 × FLC]), Ik min ${fmtA(minFaultA)} A (${sensOk ? '≥' : '<'} ${fmtA(1.5 * pickup)} A [1.5 × I>])`
         });
       } else {
         checks.push({
           label: hasInc ? 'G5 Pick-up (tee-off)' : 'G5 Pick-up',
+          device: teeDev,
+          at: `I> ${fmtA(pickup)} A`,
+          value: `${fmtNum(pickup / flcMvA)} × FLC`,
+          limit: '≥ 1.2 ×',
           status: loadOk ? 'ok' : 'bad',
           text: `I> ${fmtA(pickup)} A (${loadOk ? '≥' : '<'} ${fmtA(minPickup)} A [1.2 × FLC])`
         });
@@ -411,12 +452,20 @@ export function mvGradingChains(
         const ok = loadOk && sensOk;
         checks.push({
           label: 'G5 Pick-up (incomer)',
+          device: incDev,
+          at: `I> ${fmtA(pickup)} A`,
+          value: `${fmtNum(pickup / sumFlc)} × FLC · min fault ${fmtNum(minFaultA / pickup)} × I>`,
+          limit: '≥ 1.2 × · ≥ 1.5 ×',
           status: ok ? 'ok' : 'bad',
           text: `I> ${fmtA(pickup)} A (${loadOk ? '≥' : '<'} ${fmtA(minPickup)} A [1.2 × FLC]), Ik min ${fmtA(minFaultA)} A (${sensOk ? '≥' : '<'} ${fmtA(1.5 * pickup)} A [1.5 × I>])`
         });
       } else {
         checks.push({
           label: 'G5 Pick-up (incomer)',
+          device: incDev,
+          at: `I> ${fmtA(pickup)} A`,
+          value: `${fmtNum(pickup / sumFlc)} × FLC`,
+          limit: '≥ 1.2 ×',
           status: loadOk ? 'ok' : 'bad',
           text: `I> ${fmtA(pickup)} A (${loadOk ? '≥' : '<'} ${fmtA(minPickup)} A [1.2 × FLC])`
         });
@@ -430,6 +479,10 @@ export function mvGradingChains(
       const ok = rmu.fuseA >= lo - 1e-9 && rmu.fuseA <= hi + 1e-9;
       checks.push({
         label: 'G6 Fuse rating',
+        device: teeDev,
+        at: `FLC ${fmtNum(flcMvA)} A`,
+        value: `${fmtA(rmu.fuseA)} A = ${fmtNum(rmu.fuseA / flcMvA)} × FLC`,
+        limit: `${fmtA(lo)}–${fmtA(hi)} A`,
         status: ok ? 'ok' : 'warn',
         text: `${fmtA(rmu.fuseA)} A (${ok ? 'within' : 'outside'} ${fmtA(lo)}–${fmtA(hi)} A, 1.5–2.5 × FLC)`
       });
@@ -450,6 +503,10 @@ export function mvGradingChains(
       if (teeEarth) {
         const ok = teeEarth.earthPickupA! <= maxPickup + 1e-9;
         checks.push({
+          device: teeDev,
+          at: `Ie> ${fmtA(teeEarth.earthPickupA!)} A`,
+          value: `${fmtNum(100 * teeEarth.earthPickupA! / efA)} % of ${fmtA(efA)} A`,
+          limit: '≤ 30 %',
           label: incEarth || upEarth ? 'G7 Earth fault pick-up (tee-off)' : 'G7 Earth fault pick-up',
           status: ok ? 'ok' : 'bad',
           text: `Ie> ${fmtA(teeEarth.earthPickupA!)} A (${ok ? '≤' : '>'} ${fmtA(maxPickup)} A, 30 % of ${fmtA(efA)} A)${dynNote}`
@@ -458,6 +515,10 @@ export function mvGradingChains(
       if (incEarth) {
         const ok = incEarth.earthPickupA! <= maxPickup + 1e-9;
         checks.push({
+          device: incDev,
+          at: `Ie> ${fmtA(incEarth.earthPickupA!)} A`,
+          value: `${fmtNum(100 * incEarth.earthPickupA! / efA)} % of ${fmtA(efA)} A`,
+          limit: '≤ 30 %',
           label: 'G7 Earth fault pick-up (incomer)',
           status: ok ? 'ok' : 'bad',
           text: `Ie> ${fmtA(incEarth.earthPickupA!)} A (${ok ? '≤' : '>'} ${fmtA(maxPickup)} A, 30 % of ${fmtA(efA)} A)`
@@ -466,6 +527,10 @@ export function mvGradingChains(
       if (upEarth) {
         const ok = upEarth.earthPickupA! <= maxPickup + 1e-9;
         checks.push({
+          device: upDev,
+          at: `Ie> ${fmtA(upEarth.earthPickupA!)} A`,
+          value: `${fmtNum(100 * upEarth.earthPickupA! / efA)} % of ${fmtA(efA)} A`,
+          limit: '≤ 30 %',
           label: 'G7 Earth fault pick-up (upstream)',
           status: ok ? 'ok' : 'bad',
           text: `Ie> ${fmtA(upEarth.earthPickupA!)} A (${ok ? '≤' : '>'} ${fmtA(maxPickup)} A, 30 % of ${fmtA(efA)} A)`
@@ -486,7 +551,8 @@ export function mvGradingChains(
           relayEarthTimeS(teeEarth!, efA),
           margin,
           efA / 1000,
-          false
+          false,
+          `${incDev} / ${teeDev}`
         ));
       }
       if (upEarthTimed && (incEarthTimed || teeEarthTimed)) {
@@ -499,7 +565,8 @@ export function mvGradingChains(
           relayEarthTimeS(useInc ? incEarth! : teeEarth!, efA),
           margin,
           efA / 1000,
-          true
+          true,
+          `${upDev} / ${useInc ? incDev : teeDev}`
         ));
       }
     }

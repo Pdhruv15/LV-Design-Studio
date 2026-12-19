@@ -135,6 +135,11 @@ describe('mvGradingChains', () => {
     const g5 = ch.checks.find((c) => c.label.startsWith('G5'))!;
     expect(g1.status).toBe('ok');
     expect(g1.text).toBe('630 A (12 × FLC): 0.62 s (> 0.1 s)');
+    expect([g1.device, g1.at, g1.value, g1.limit]).toEqual(['RMU-1 tee-off relay', '630 A (12 × FLC)', '0.62 s', '> 0.1 s']);
+    expect(g3.device).toBe('RMU-1 tee-off relay / MDB-1 main breaker');
+    expect(g3.limit).toBe('≥ 0.4 s');
+    expect(g5.at).toBe('I> 70 A');
+    expect(g5.value).toMatch(/^1\.33 × FLC · min fault \d+(\.\d+)? × I>$/);
     expect(g2.status).toBe('ok');
     expect(g3.status).toBe('ok');
     expect(g5.status).toBe('ok');
@@ -154,6 +159,9 @@ describe('mvGradingChains', () => {
     const g4 = ch.checks.find((c) => c.label.startsWith('G4'))!;
     expect(g4.status).toBe('bad');
     expect(g4.text).toContain('— ask the network operator');
+    expect(g4.device).toBe('GRID-1 upstream / RMU-1 tee-off relay');
+    expect(g4.limit).toBe('≥ 0.3 s');
+    expect(g4.at).toMatch(/ kA$/);
   });
 
   it('checks G4 and G5 with MV incomer relay against sum of FLCs on that grid', () => {

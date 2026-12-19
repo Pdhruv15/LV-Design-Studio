@@ -225,8 +225,39 @@ describe('R12 DXF geometry and text widths', () => {
     expect(value(text, 73)).toBeUndefined();
     expect([number(text, 10), number(text, 20), number(text, 11), number(text, 21)]).toEqual([20, 10, 20, 10]);
     expect(extents(dxf, '$EXTMIN')).toEqual([0, 0]);
-    expect(extents(dxf, '$EXTMAX')).toEqual([40, 10]);
+    expect(extents(dxf, '$EXTMAX')).toEqual([40, 14]);
     expect(dxf).not.toMatch(/NaN|Infinity/);
+  });
+
+  it('includes circle radius, polyline arc bulges, and unmeasured text extents in $EXTMIN/$EXTMAX', () => {
+    const circle = toDxf([{ type: 'circle', layer: 'SYMBOL', x: 100, y: 100, r: 50 }]);
+    expect(extents(circle, '$EXTMIN')).toEqual([50, 50]);
+    expect(extents(circle, '$EXTMAX')).toEqual([150, 150]);
+
+    const downArc = toDxf([{ type: 'polyline', layer: 'SYMBOL', points: [[0, 0], [10, 0]], bulges: [1] }]);
+    expect(extents(downArc, '$EXTMIN')).toEqual([0, -5]);
+    expect(extents(downArc, '$EXTMAX')).toEqual([10, 0]);
+
+    const upArc = toDxf([{ type: 'polyline', layer: 'SYMBOL', points: [[0, 0], [10, 0]], bulges: [-1] }]);
+    expect(extents(upArc, '$EXTMIN')).toEqual([0, 0]);
+    expect(extents(upArc, '$EXTMAX')).toEqual([10, 5]);
+
+    const stadium = toDxf([{ type: 'polyline', layer: 'SYMBOL', closed: true, points: [[0, 0], [10, 0], [10, 4], [0, 4]], bulges: [0, 1, 0, 1] }]);
+    expect(extents(stadium, '$EXTMIN')).toEqual([-2, 0]);
+    expect(extents(stadium, '$EXTMAX')).toEqual([12, 4]);
+
+    // Unmeasured text uses dxfTextWidth (length * height * 0.65): 'FEEDER' at height 4 -> width 15.6.
+    const leftText = toDxf([{ type: 'text', layer: 'TEXT', x: 10, y: 20, height: 4, text: 'FEEDER' }]);
+    expect(extents(leftText, '$EXTMIN')).toEqual([10, 19]);
+    expect(extents(leftText, '$EXTMAX')).toEqual([25.6, 24]);
+
+    const rightText = toDxf([{ type: 'text', layer: 'TEXT', x: 10, y: 20, height: 4, align: 'right', text: 'FEEDER' }]);
+    expect(extents(rightText, '$EXTMIN')).toEqual([-5.6, 19]);
+    expect(extents(rightText, '$EXTMAX')).toEqual([10, 24]);
+
+    const rotText = toDxf([{ type: 'text', layer: 'TEXT', x: 10, y: 20, height: 4, align: 'center', rotation: 90, text: 'FEEDER' }]);
+    expect(extents(rotText, '$EXTMIN')).toEqual([6, 12.2]);
+    expect(extents(rotText, '$EXTMAX')).toEqual([11, 27.8]);
   });
 
   it('caps overflowing manual title cells while keeping short labels unstretched', () => {

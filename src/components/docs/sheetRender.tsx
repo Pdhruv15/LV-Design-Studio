@@ -401,13 +401,13 @@ export async function drawingSetPdfParts(project: Project, set: DrawingSet, run:
 }
 
 /** `issued`: the sheets are being issued; the PDFs go to the issued-drawings folder ({Stage}/Rev-{Rev}, spec F2). */
-export async function exportDrawingSet(project: Project, set: DrawingSet, run: CalcRun | undefined, each: boolean, onStatus: (m: string) => void, only?: string[], withRegister = !only, issued?: SaveValues): Promise<void> {
+export async function exportDrawingSet(project: Project, set: DrawingSet, run: CalcRun | undefined, each: boolean, onStatus: (m: string) => void, only?: string[], withRegister = !only, issued?: SaveValues, prepare = prepareSheets): Promise<void> {
   try {
     const toBytes = window.lvds?.files?.pdfBytes;
     if (each || !toBytes) {
-      const pages = await prepareSheets(project, set, run, only);
+      const pages = await prepare(project, set, run, only);
       let n = 0;
-      for (const p of pages) if (await savePdf(`${safeFileName(`${p.s.number} ${p.s.title}`)}.pdf`, p.html, { pageSize: p.size, landscape: true }, { output: issued ? 'issuedDrawingsPdf' : 'drawingPdf', project, values: { ...issued, Sheet: p.s.number, Seq: p.s.number, Rev: p.s.rev || sheetRev(p.s) || issued?.Rev } })) n++;
+      for (const p of pages) if (await savePdf(`${safeFileName(`${p.s.number} ${p.s.title}`)}.pdf`, p.html, { cssPages: true, selfNumbered: true }, { output: issued ? 'issuedDrawingsPdf' : 'drawingPdf', project, values: { ...issued, Sheet: p.s.number, Seq: p.s.number, Rev: p.s.rev || sheetRev(p.s) || issued?.Rev } })) n++;
       onStatus(`Saved ${n} of ${pages.length} sheets${!toBytes && !each ? ' (one PDF per sheet — the combined set needs the desktop app)' : ''}`);
       return;
     }
