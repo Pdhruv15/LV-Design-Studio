@@ -41,7 +41,7 @@ describe('MV loops sheet', () => {
 
   it('writes the loop: feed, section, cable, what is on it, the ring currents and the N/O', () => {
     const s = buildMvLoopSheet(base);
-    expect(s.data[0].slice(0, 9)).toEqual(['Loop A', 'Grid A', '—', '11', '3C × 240 mm²', '400', '1850', '2', '2']);
+    expect(s.data[0].slice(0, 9)).toEqual(['Loop A', 'Grid A', '—', '11', '3C × 240 mm²', '400', '1,850', '2', '2']);
     expect(s.data[0][9]).toBe('1,000');
     expect(s.data[0][10]).toMatch(/^\d+\.\d \/ \d+\.\d$/);
     expect(s.data[0][11]).toMatch(/^\d+\.\d$/);

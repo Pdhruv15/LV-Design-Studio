@@ -3,7 +3,7 @@ import { mvSourcesOf } from '../calc/mvSources';
 import { MV_SOURCE_KINDS } from '../model/hvSupply';
 import { addMvLoop, loopSummaries, updateMvLoop, type LoopCheck, type LoopSummary } from '../model/mvLoops';
 import { mainBoards } from '../model/transformers';
-import { fmtFixed as fmt } from '../util/format';
+import { fmtFixed as fmt, fmtUpTo } from '../util/format';
 import { mvFormOf, type MvForm } from './mvSubstationSheet';
 import { cellName, STYLE, type SheetEdit, type SheetModel } from './sheet';
 
@@ -90,7 +90,7 @@ export function buildMvLoopSheet(project: Project): MvLoopSheet {
     l[3] = lp.kv ? String(lp.kv) : sum ? String(sum.sourceKv) : '';
     l[4] = lp.cable ?? '';
     l[5] = lp.ratedA ? String(lp.ratedA) : '';
-    l[6] = lp.lengthM ? String(lp.lengthM) : '';
+    l[6] = lp.lengthM ? fmtUpTo(lp.lengthM, 1) : '';
     l[7] = sum ? String(sum.rmus.length) : '0';
     l[8] = sum ? String(sum.substations.length) : '0';
     l[9] = sum && sum.demandKva > 0 ? fmt(sum.demandKva, 0) : '—';

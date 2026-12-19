@@ -126,7 +126,7 @@ export function buildMvSourceSheet(project: Project): MvSourceSheet {
     l[1] = kindLabel(s.kind);
     l[2] = s.section === 'B' ? 'B' : 'A';
     l[3] = String(s.units ?? 1);
-    l[4] = String(s.kva);
+    l[4] = fmtUpTo(s.kva, 2);
     l[5] = s.kind === 'generator' ? (s.nPlusOne ? 'Yes' : 'No') : '—';
     l[6] = fmt(mvRatedKva(s), 0);
     l[7] = fmt(mvFirmKva(s), 0);

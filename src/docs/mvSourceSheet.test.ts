@@ -47,7 +47,7 @@ describe('MV sources sheet', () => {
 
   it('writes a generator row with rated and firm kVA, and the sub-total of the sets in service', () => {
     const s = buildMvSourceSheet(base);
-    expect(s.data[3].slice(0, 12)).toEqual(['Genset 1', 'Genset', 'A', '3', '2000', 'Yes', '6,000', '4,000', '0.415', '15 %', '6,000 kVA · 6 %', 'Yes']);
+    expect(s.data[3].slice(0, 12)).toEqual(['Genset 1', 'Genset', 'A', '3', '2,000', 'Yes', '6,000', '4,000', '0.415', '15 %', '6,000 kVA · 6 %', 'Yes']);
     expect(s.data[4][0]).toBe('SYNC PANEL · 3 SETS');
     expect(s.data[4].slice(6, 8)).toEqual(['6,000', '4,000']);
     expect(s.merges.A5).toEqual([6, 1]);
@@ -56,7 +56,7 @@ describe('MV sources sheet', () => {
 
   it('writes renewable rows: N+1 and step-up as dashes, the default fault multiple muted, out of service as No', () => {
     const s = buildMvSourceSheet(base);
-    expect(s.data[6].slice(0, 12)).toEqual(['PV 1', 'PV', 'A', '1', '1000', '—', '1,000', '1,000', '—', '1.1 × In', '—', 'Yes']);
+    expect(s.data[6].slice(0, 12)).toEqual(['PV 1', 'PV', 'A', '1', '1,000', '—', '1,000', '1,000', '—', '1.1 × In', '—', 'Yes']);
     expect(s.styles[cellName(9, 6)]).toBe(STYLE.muted);
     expect(s.data[7][11]).toBe('No');
     expect(s.data[7][9]).toBe('1.5 × In');
