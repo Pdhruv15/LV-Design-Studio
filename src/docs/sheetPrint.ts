@@ -29,7 +29,7 @@ export function formatSheetsOf(project: Project): Sheet[] {
 }
 
 /** The last row and column that hold a value, a border or a merged area (at least 1 × 1). */
-function usedRange(sheet: Sheet): { rows: number; cols: number } {
+export function usedRange(sheet: Sheet): { rows: number; cols: number } {
   let rows = 1, cols = 1;
   const take = (r: number, c: number) => { rows = Math.max(rows, r); cols = Math.max(cols, c); };
   const at = (k: string) => { const m = /^([A-Z]+)(\d+)$/.exec(k); return m ? { c: [...m[1]].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0), r: +m[2] } : undefined; };
