@@ -10,18 +10,24 @@ import ClassicGrid, { type ClassicGridHandle } from './grid/ClassicGrid';
 import MvFormHead from './MvFormHead';
 import MvMenu, { type MvMenuItem } from './MvMenu';
 import { mvSourceMenu, useMvDialogs } from './MvEditDialogs';
+import { useMvRibbon, type MvRibbonTools } from './mvRibbon';
 
 const ADD_KINDS: { kind: MvSourceKind; label: string }[] = [{ kind: 'generator', label: 'Genset' }, { kind: 'pv', label: 'PV' }, { kind: 'battery', label: 'BESS' }, { kind: 'wind', label: 'Wind' }];
 
 /** MV side → Grid & generators as two forms on the load schedule's grid: the MV sources (the grid supply, the generators on
  * the sync panel, renewables and storage) and the MV loops, then the totals line. Names, sets, ratings, fault levels, cable
  * and feed edit in the cells; the step-up transformer opens in the Edit generator window. */
-export default function MvGridView({ project, onChange, onStatus, onSettings }: {
+export default function MvGridView({ project, onChange, onStatus, onSettings, onRibbon }: {
   project: Project; onChange: (p: Project) => void; onStatus: (m: string) => void;
+  /** Publishes the ribbon's row tools (MV side tab). */
+  onRibbon?: (t: MvRibbonTools | undefined) => void;
   onSettings?: () => void;
 }) {
   const [menu, setMenu] = useState<{ x: number; y: number; title: string; items: MvMenuItem[] }>();
   const dialogs = useMvDialogs({ project, onChange, onStatus });
+  // The grid the ribbon's row tools act on: the one whose row was active last.
+  const [act, setAct] = useState<{ which: 'src' | 'loop'; y: number }>();
+  const onActive = (which: 'src' | 'loop') => (y: number | null) => setAct((q) => (y === null ? (q?.which === which ? undefined : q) : q?.which === which && q.y === y ? q : { which, y }));
   const srcGrid = useRef<ClassicGridHandle | null>(null);
   const loopGrid = useRef<ClassicGridHandle | null>(null);
   const src = useMemo(() => buildMvSourceSheet(project), [project]);
@@ -138,6 +144,32 @@ export default function MvGridView({ project, onChange, onStatus, onSettings }: 
     return true;
   }
 
+  // The ribbon's row tools act on the active row of that grid.
+  const aSrc = act?.which === 'src' ? src.rows[act.y] : undefined;
+  const aLoop = act?.which === 'loop' ? loops.rows[act.y] : undefined;
+  const aGrid = aSrc?.type === 'grid' ? aSrc : undefined, aGen = aSrc?.type === 'src' ? aSrc : undefined, aLp = aLoop?.type === 'loop' ? aLoop : undefined;
+  const activeGrid = () => (act?.which === 'loop' ? loopGrid.current : srcGrid.current);
+  useMvRibbon(onRibbon, {
+    row: aGen ? nameOf(aGen.line.id) : aGrid ? gridName(aGrid.line.id) : aLp ? loopName(aLp.loop.loopId) : undefined,
+    editBlock: aGrid || aLp ? 'Edit this row in its cells' : undefined,
+    add: { label: 'Add source', title: 'Add a grid source — the arrow beside it for a genset, PV, BESS, wind or a loop',
+      menu: [
+        { label: 'Grid source', title: 'Add a grid supply: enter its fault level', kind: 'grid' },
+        { label: 'Genset', title: 'Add a generator on the sync panel', kind: 'generator' },
+        { label: 'PV', title: 'Add a PV plant', kind: 'pv' },
+        { label: 'BESS', title: 'Add a battery storage', kind: 'battery' },
+        { label: 'Wind', title: 'Add a wind plant', kind: 'wind' },
+        { label: 'Loop', title: 'Add an MV ring loop', kind: 'loop' }
+      ] }
+  }, {
+    onAdd: (k) => { if (k === 'loop') addLoop(); else if (k === 'generator' || k === 'pv' || k === 'battery' || k === 'wind') addSource(k); else addGrid(); },
+    onFillDown: () => activeGrid()?.cmds.fillDown(),
+    onEditRow: () => { if (aGen) dialogs.open({ kind: 'generator', id: aGen.line.id }); },
+    onDeleteRow: () => { if (aGen) dialogs.open({ kind: 'delete-gen', id: aGen.line.id }); else if (aGrid) removeGrid(aGrid.line.id); else if (aLp) removeLoop(aLp.loop.loopId); },
+    onCopy: () => { if (!activeGrid()?.cmds.copy()) onStatus('Copy: select cells first'); },
+    onPaste: () => void pasteClipboard(activeGrid())
+  });
+
   return (
     <div className="md-form">
       <MvFormHead project={project} form={src.form} />
@@ -153,6 +185,7 @@ export default function MvGridView({ project, onChange, onStatus, onSettings }: 
         <ClassicGrid
           model={src}
           handle={srcGrid}
+          onActive={onActive('src')}
           rowAction={srcAction}
           renderCell={srcCell}
           onCellOpen={open}
@@ -168,6 +201,7 @@ export default function MvGridView({ project, onChange, onStatus, onSettings }: 
         <ClassicGrid
           model={loops}
           handle={loopGrid}
+          onActive={onActive('loop')}
           rowAction={loopAction}
           renderCell={loopCell}
           onStatus={onStatus}

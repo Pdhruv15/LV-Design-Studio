@@ -11,14 +11,17 @@ import ClassicGrid, { type ClassicGridHandle } from './grid/ClassicGrid';
 import MvFormHead from './MvFormHead';
 import MvMenu, { type MvMenuItem } from './MvMenu';
 import { useMvDialogs } from './MvEditDialogs';
+import { useMvRibbon, type MvRibbonTools } from './mvRibbon';
 
 const key = (s: string) => s.trim().toLowerCase();
 
 /** MV side → Substations as a form on the load schedule's grid: project header, the grid (a section per loop, one row per
  * transformer under merged substation and RMU cells), then the totals line. Names, ring order, RMU name and
  * configuration and the kVA edit in the cells; the other parts open in the Edit windows. */
-export default function MvSubstationsView({ project, onChange, onStatus, onOpenSchedule, onShowOnSld, focus, focusKey, onShowAll, loop, onSettings }: {
+export default function MvSubstationsView({ project, onChange, onStatus, onOpenSchedule, onShowOnSld, focus, focusKey, onShowAll, loop, onSettings, onRibbon }: {
   project: Project; onChange: (p: Project) => void; onStatus: (m: string) => void;
+  /** Publishes the ribbon's row tools (MV side tab). */
+  onRibbon?: (t: MvRibbonTools | undefined) => void;
   onOpenSchedule?: (boardId: string) => void; onShowOnSld?: (boardId: string) => void;
   /** The substation the left tree picked: its first cell is focused and scrolled to; "Show all" clears it. */
   focus?: string; focusKey?: number; onShowAll?: () => void;
@@ -135,6 +138,35 @@ export default function MvSubstationsView({ project, onChange, onStatus, onOpenS
   function rowKey(e: KeyboardEvent<HTMLElement>) {
     if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && (e.target as HTMLElement).closest('[data-cell]')) { e.preventDefault(); e.stopPropagation(); insert(); }
   }
+
+  // The ribbon's row tools act on the active row.
+  const ar = rowAt(active);
+  const act = ar?.type === 'tx' ? ar : undefined;
+  const actId = act?.tx?.boardId;
+  useMvRibbon(onRibbon, {
+    row: act ? (act.tx ? `${act.tx.tag ?? act.tx.boardId} · ${act.tx.boardId}` : act.rmu.name ?? act.sub.name) : undefined,
+    editBlock: act && !act.sub.named && !actId && !act.rmu.name ? 'This row has nothing to edit yet' : undefined,
+    rowBlock: act && !actId ? 'This row has no transformer to remove' : undefined,
+    add: { label: 'Add substation', title: "Add a substation — type its name in the blank row at the end of the grid; the arrow beside it for a transformer, RMU or loop",
+      menu: [
+        { label: 'Substation', title: "Type the new substation's name in the blank row at the end of the grid", kind: 'substation' },
+        { label: 'Transformer', title: 'Insert a transformer below the selected row (Ctrl+Enter)', kind: 'transformer' },
+        { label: 'RMU', title: "Add an RMU to the selected row's substation", kind: 'rmu' },
+        { label: 'Loop', title: 'Add an MV ring loop', kind: 'loop' }
+      ] }
+  }, {
+    onAdd: (k) => { if (k === 'transformer') insert(); else if (k === 'rmu') addRmuHere(); else if (k === 'loop') addLoop(); else addSubstationRow(); },
+    onFillDown: () => grid.current?.cmds.fillDown(),
+    onEditRow: () => {
+      if (!act) return;
+      if (act.sub.named) dialogs.open({ kind: 'substation', name: act.sub.name });
+      else if (actId) dialogs.open({ kind: 'transformer', id: actId });
+      else if (act.rmu.name) dialogs.open({ kind: 'rmu', name: act.rmu.name });
+    },
+    onDeleteRow: () => { if (actId) dialogs.open({ kind: 'remove-tx', id: actId }); },
+    onCopy: () => { if (!grid.current?.cmds.copy()) onStatus('Copy: select cells first'); },
+    onPaste: () => void pasteClipboard()
+  });
 
   const renderCell = (y: number, x: number, value: string) => {
     const r = sheet.rows[y];

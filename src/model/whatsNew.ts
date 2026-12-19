@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.540', date: '2026-12-19',
+    items: [
+      { title: 'MV side: row tools on the ribbon', text: 'The MV side ribbon tab now has the load schedule\'s row tools. Add (Add substation, Add transformer, Add RMU or Add source, with the arrow beside it for the other kinds), Fill down, Edit and Delete act on the active row of the table on screen, and Copy, Paste, Undo and Redo sit beside them. Edit opens the row\'s Edit window and Delete asks first, the same as the right-click menu; a row that cannot be deleted says why. The tools are greyed on the other pages.' }
+    ]
+  },
+  {
     version: '2.539', date: '2026-12-19',
     items: [
       { title: 'MV side: Grid & generators as two tables', text: 'The Grid & generators tab now shows the MV sources and the MV loops as two tables in the load schedule\'s style. The first has the grid supply, the generators on the sync panel with their rated and firm kVA, and the PV, battery and wind sources: edit the name, kind, section, sets, kVA each, N+1, X″d or fault level and in service in the cells; rated and firm kVA and the status are worked out. The second has one row per loop: edit the feed, section, kV, cable, rated A and length; RMUs, substations, demand, the ring currents, the normally open point and the status are worked out. Type a name in a blank row to add a PV source or a loop, and double-click a source for Edit generator (step-up transformer). Relays, intake transformers, grid-forming, kWh and the checks stay in the cards below.' }
