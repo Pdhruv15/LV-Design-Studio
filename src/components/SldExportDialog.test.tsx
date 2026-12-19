@@ -65,6 +65,19 @@ describe('SLD Export dialog', () => {
     for (const b of project.boards) expect(out).toContain(`>${b.id}<`);
   });
 
+  it('exports PDF sheets with CSS page size and self-numbering so A4 keeps zero margins', async () => {
+    draw(true);
+    const select = document.querySelector<HTMLSelectElement>('select')!;
+    flushSync(() => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(select, 'A4');
+      select.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    [...document.querySelectorAll('button')].find((b) => b.textContent === 'PDF A4')!.click();
+    await vi.waitFor(() => expect(savePdf).toHaveBeenCalled());
+    expect(vi.mocked(savePdf).mock.calls[0][1]).toContain('@page { size: 297mm 210mm; margin: 0; }');
+    expect(vi.mocked(savePdf).mock.calls[0][2]).toEqual({ cssPages: true, selfNumbered: true });
+  });
+
   it('is how the App draws its canvas', () => {
     expect(readFileSync(path.resolve(__dirname, '../App.tsx'), 'utf8')).toContain('{...canvasDrawing(showExport)}');
   });

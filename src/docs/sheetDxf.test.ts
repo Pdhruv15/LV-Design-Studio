@@ -1,12 +1,15 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DOMParser } from '@xmldom/xmldom';
 import { dxfExportProject } from '../../tests/fixtures/dxfExport';
+import { sampleProject } from '../data/sampleProject';
 import { FIRE_NOTE } from '../model/cableRefs';
 import { standardTemplate } from '../model/titleBlock';
 import type { Project } from '../types';
 import { dxfText, toDxf, type DxfPrimitive } from './dxf';
 import { svgToDxf } from '../diagram/exportSvg';
+import { scheduleTable } from './loadScheduleDoc';
 import { buildSheetDxf, buildSheetDxfPages } from './sheetDxf';
+import { tableHeightMm } from './sheetTable';
 import { SHEET_MM } from './sldSheet';
 import { dxfExportNotice, namedDxfFiles, uniqueDxfFiles } from './dxfFiles';
 import { templateTitleBlockDxf } from './titleBlockDxf';
@@ -371,6 +374,225 @@ describe('legend sheet and schedule table in DXF', () => {
     const alone = texts({ table: b }).find((e) => e.v.get(1) === 'MDB ACB CT XLPE')!;
     expect(num(find('MDB ACB CT XLPE'), 20)).toBeCloseTo(num(alone, 20), 6);
     expect(lines(buildSheetDxf(dxfExportProject, svg, 'A3', { ...info, table: a, table2: b })).length).toBeGreaterThan(lines(buildSheetDxf(dxfExportProject, svg, 'A3', { ...info, table: b })).length);
+  });
+  it('writes $INSUNITS = 4 (millimetres) in both single-sheet and multi-page DXF headers', () => {
+    const headerVar = (data: string, name: string) => {
+      const headerEnd = data.indexOf('\r\n0\r\nENDSEC');
+      const lines = data.slice(0, headerEnd).split('\r\n');
+      const i = lines.indexOf(name);
+      return i >= 0 ? { code: Number(lines[i + 1]), value: Number(lines[i + 2]) } : undefined;
+    };
+    const [page] = buildSheetDxfPages(dxfExportProject, svg, 'A3', info);
+    const combined = buildSheetDxf(dxfExportProject, svg, 'A3', info);
+    expect(headerVar(page.data, '$INSUNITS')).toEqual({ code: 70, value: 4 });
+    expect(headerVar(combined, '$INSUNITS')).toEqual({ code: 70, value: 4 });
+  });
+  it('wraps multi-word table headers into a two-line header row without overlapping, and keeps single-line headers at 4.4 mm', () => {
+    const horizYs = (data: string) => [...new Set(
+      entities(data)
+        .filter((e) => e.type === 'LINE' && e.v.get(8) === 'E-NOTES' && Math.abs(num(e, 20) - num(e, 21)) < 1e-6)
+        .map((e) => +num(e, 20).toFixed(4))
+    )].sort((a, b) => b - a);
+
+    // Regression: single-line headers stay at one 4.4 mm row.
+    const shortTable = { title: 'SHORT SCHEDULE', lines: [], head: ['Sl.', 'Cct', 'Room / area', 'R (W)'], rows: [['1', 'R1', 'Kitchen', '600']], foot: [], widths: [3, 4, 14, 5], left: [2] };
+    const shortData = buildSheetDxf(dxfExportProject, svg, 'A3', { ...info, table: shortTable });
+    const shortYs = horizYs(shortData);
+    expect(shortYs).toHaveLength(3); // top, under head, under row 1
+    expect(shortYs[0] - shortYs[1]).toBeCloseTo(4.4, 3);
+    expect(shortYs[1] - shortYs[2]).toBeCloseTo(4.4, 3);
+
+    // Narrow columns on an A3 sheet with a sidebar force multi-word headers to wrap into a 2 * 4.4 = 8.8 mm header row.
+    const wrapTable = {
+      title: 'LOAD DISTRIBUTION SCHEDULE',
+      lines: ['DB: DB-1'],
+      head: ['Sl.', 'Cct', 'ELCB', 'MCB A', 'Wire mm²', 'ECC mm²', 'Room / area', 'Water heater', 'Socket 13A', 'Ceiling light', 'Exhaust fan', 'R (W)', 'Y (W)', 'B (W)', 'Remarks'],
+      rows: [['1', 'R1', '30mA', '16', '2.5', '2.5', 'Kitchen', '1', '4', '2', '1', '600', '', '', 'OK']],
+      foot: [['', '', '', '', '', '', 'TOTAL (W)', '', '', '', '', '600', '0', '0', '600 W']],
+      widths: [3, 4, 10, 4, 5, 5, 12, 4.5, 4.5, 4.5, 4.5, 5, 5, 5, 14],
+      left: [2, 6, 14]
+    };
+    const wrapData = buildSheetDxf(dxfExportProject, svg, 'A3', { ...info, cables: [{ ref: 1, text: '4C x 10 mm2 XLPE' }], table: wrapTable });
+    expectPaperBounds(wrapData, SHEET_MM.A3.w, SHEET_MM.A3.h);
+    const wrapYs = horizYs(wrapData);
+    expect(wrapYs).toHaveLength(4); // top, under head, under row 1, under foot
+    const rowH = wrapYs[1] - wrapYs[2];
+    expect(rowH).toBeCloseTo(4.4, 3);
+    expect(wrapYs[0] - wrapYs[1]).toBeCloseTo(8.8, 3); // header row is 2 * rh
+    expect(wrapYs[2] - wrapYs[3]).toBeCloseTo(4.4, 3);
+    const headTexts = entities(wrapData).filter((e) => e.type === 'TEXT' && e.v.get(8) === 'E-NOTES' && num(e, 20) < wrapYs[0] && num(e, 20) > wrapYs[1]);
+    const water = headTexts.find((e) => e.v.get(1) === 'Water')!;
+    const heater = headTexts.find((e) => e.v.get(1) === 'heater')!;
+    expect(water).toBeDefined();
+    expect(heater).toBeDefined();
+    expect(num(water, 20) - num(heater, 20)).toBeGreaterThan(num(water, 40)); // two non-overlapping lines
+  });
+});
+
+describe('tall sheet tables and stacked foot bands in DXF', () => {
+  beforeAll(() => vi.stubGlobal('DOMParser', DOMParser));
+  afterAll(() => vi.unstubAllGlobals());
+  const ySpan = (items: Entity[]) => {
+    const ys = items.flatMap((e) => {
+      if (e.type === 'TEXT') return [num(e, 20), num(e, 20) + num(e, 40)];
+      if (e.type === 'LINE') return [num(e, 20), num(e, 21)];
+      if (e.type === 'VERTEX') return [num(e, 20)];
+      return [];
+    });
+    return { min: Math.min(...ys), max: Math.max(...ys) };
+  };
+  const bandTopOf = (items: Entity[]) => Math.max(...items.filter((e) => e.type === 'LINE' && e.v.get(8) === 'E-TITLE' && Math.abs(num(e, 20) - num(e, 21)) < 1e-6).map((e) => num(e, 20)));
+  const db51Project = (): Project => {
+    const base = sampleProject.feeders.find((f) => f.boardId === 'DB-GF1')!;
+    const phases = ['R', 'Y', 'B'] as const;
+    const extra = Array.from({ length: 30 }, (_, i) => {
+      const n = 22 + i, ph = phases[i % 3], way = 9 + Math.floor(i / 3);
+      return { ...base, id: `DB-GF1-EX-${n}`, name: `Extra circuit ${n}`, room: `Extra room ${n}`, phase: ph, way, points: { ltg: 4 }, loadKw: 0.4 };
+    });
+    return { ...sampleProject, feeders: [...sampleProject.feeders, ...extra] };
+  };
+
+  it('keeps a normal 21-circuit DB-GF1 board sheet unchanged on one A3 page', () => {
+    const table = scheduleTable(sampleProject, 'DB-GF1');
+    const tableH = tableHeightMm(table);
+    expect(table.rows).toHaveLength(21);
+    const pages = buildSheetDxfPages(sampleProject, svg, 'A3', { no: 'E-DB-001', title: 'DB-GF1', index: 1, count: 1, table });
+    expect(pages).toHaveLength(1);
+    expect(pages[0].continuation).toBe(false);
+    expectPaperBounds(pages[0].data, SHEET_MM.A3.w, SHEET_MM.A3.h);
+    const all = entities(pages[0].data);
+    const bodyBottom = bandTopOf(all) + 3, bodyH = 284 - bodyBottom;
+    // Notice band is absent: table starts at bodyBottom and drawing sits directly above bodyBottom + tableH.
+    expect(textOf(pages[0].data, 'E-NOTES')).not.toContain('continuation sheet');
+    const tableLines = all.filter((e) => e.type === 'LINE' && e.v.get(8) === 'E-NOTES');
+    const tableTitle = all.find((e) => e.type === 'TEXT' && e.v.get(8) === 'E-NOTES' && e.v.get(1)?.startsWith('LOAD DISTRIBUTION'))!;
+    const bus = all.find((e) => e.type === 'LINE' && e.v.get(8) === 'E-BUSBAR')!;
+    expect(ySpan(tableLines).min).toBeGreaterThanOrEqual(bodyBottom - 1e-6);
+    expect(num(tableTitle, 20) + num(tableTitle, 40)).toBeLessThanOrEqual(bodyBottom + tableH + 1e-6);
+    expect(num(bus, 20)).toBeGreaterThan(bodyBottom + tableH);
+    // Exact drawing band placement (unchanged): viewBox 400x160 in w=384, h=bodyH-tableH; busbar y=40 -> oy + 120 * s.
+    const drawH = bodyH - tableH, s = Math.min(384 / 400, drawH / 160);
+    const oy = bodyBottom + tableH + (drawH - 160 * s) / 2;
+    expect(num(bus, 20)).toBeCloseTo(oy + 120 * s, 4);
+  });
+
+  it('routes a 51-circuit DB-GF1 tall schedule onto continuation pages without throwing or overflowing', () => {
+    const project = db51Project();
+    const table = scheduleTable(project, 'DB-GF1');
+    expect(table.rows).toHaveLength(51);
+    expect(tableHeightMm(table)).toBeGreaterThan(227);
+    const pages = buildSheetDxfPages(project, svg, 'A3', { no: 'E-DB-001', title: 'DB-GF1', index: 1, count: 1, table });
+    expect(pages.length).toBeGreaterThanOrEqual(3); // drawing sheet + 2 schedule continuation sheets
+    pages.forEach((p, i) => {
+      expectPaperBounds(p.data, SHEET_MM.A3.w, SHEET_MM.A3.h);
+      expect(p.index).toBe(i + 1);
+      expect(p.count).toBe(pages.length);
+      expect(p.continuation).toBe(i > 0);
+    });
+    // Page 1: continuation notice in [bodyBottom, bodyBottom + 5], diagram strictly above notice, no table on page 1.
+    const first = entities(pages[0].data);
+    const bodyBottom = bandTopOf(first) + 3;
+    const notice = first.find((e) => e.type === 'TEXT' && e.v.get(8) === 'E-NOTES' && e.v.get(1)?.includes('continuation sheet'))!;
+    expect(notice).toBeDefined();
+    expect(num(notice, 20)).toBeGreaterThanOrEqual(bodyBottom - 1e-6);
+    expect(num(notice, 20) + num(notice, 40)).toBeLessThanOrEqual(bodyBottom + 5 + 1e-6);
+    const diagram = first.filter((e) => ['E-CABLE', 'E-BUSBAR', 'E-TEXT'].includes(e.v.get(8) ?? ''));
+    expect(ySpan(diagram).min).toBeGreaterThanOrEqual(bodyBottom + 5 - 1e-6);
+    expect(textOf(pages[0].data, 'E-NOTES')).not.toContain('LOAD DISTRIBUTION');
+    // Continuation pages: header in [279, 284], table geometry strictly in [bodyBottom, 279].
+    pages.slice(1).forEach((p, i) => {
+      const ents = entities(p.data);
+      const head = ents.find((e) => e.type === 'TEXT' && e.v.get(8) === 'E-NOTES' && e.v.get(1)?.includes(`CONTINUATION ${i + 1} OF ${pages.length - 1}`))!;
+      expect(head).toBeDefined();
+      expect(num(head, 20)).toBeGreaterThanOrEqual(279 - 1e-6);
+      const tableEnts = ents.filter((e) => e.v.get(8) === 'E-NOTES' && e !== head);
+      expect(tableEnts.length).toBeGreaterThan(0);
+      expect(ySpan(tableEnts).min).toBeGreaterThanOrEqual(bodyBottom - 1e-6);
+      expect(ySpan(tableEnts).max).toBeLessThanOrEqual(279 + 1e-6);
+    });
+    // Every circuit row and both total lines appear across the continuation pages.
+    const allContText = pages.slice(1).map((p) => textOf(p.data, 'E-NOTES')).join(' ');
+    expect(allContText).toContain('LOAD DISTRIBUTION SCHEDULE');
+    expect(allContText).toContain('- continued');
+    expect(allContText).toContain('TOTAL CONNECTED LOAD (W)');
+    expect(allContText).toContain('MAXIMUM DEMAND (W)');
+    for (let n = 22; n <= 51; n++) expect(allContText).toContain(`Extra room ${n}`);
+  });
+
+  it('stacks continuation notice, legend strip, under-drawing table and drawing into disjoint y bands', () => {
+    const notes = Array.from({ length: 45 }, (_, i) => `General requirement ${i + 1}: verify rating, termination and coordination before energising.`);
+    const rmu = { title: 'RMU SCHEDULE', lines: [], head: ['RMU', 'Feeds'], rows: [['RMU-1', 'TX-1, TX-2'], ['RMU-2', 'TX-3']], foot: [], widths: [30, 60], left: [0, 1] };
+    const legend = '<svg viewBox="0 0 1234.8 150" data-w="1234.8" data-h="150"><text x="64" y="53" style="font-size:10.5px">Busbar</text></svg>';
+    const project = { ...dxfExportProject, drawing: { ...dxfExportProject.drawing, notes } };
+
+    // 45 notes + RMU table (without strip): notice strictly below table, table strictly below drawing.
+    const notesAndTable = buildSheetDxfPages(project, svg, 'A3', { ...info, table: rmu });
+    expect(notesAndTable.length).toBeGreaterThan(1);
+    notesAndTable.forEach((p) => expectPaperBounds(p.data, SHEET_MM.A3.w, SHEET_MM.A3.h));
+    {
+      const main = entities(notesAndTable[0].data);
+      const bodyBottom = bandTopOf(main) + 3;
+      const notice = main.find((e) => e.type === 'TEXT' && e.v.get(8) === 'E-NOTES' && e.v.get(1)?.includes('continuation sheet'))!;
+      const tableItems = main.filter((e) => e.v.get(8) === 'E-NOTES' && e !== notice && num(e, 10) < 410 - 92);
+      const diagram = main.filter((e) => ['E-CABLE', 'E-BUSBAR', 'E-TEXT'].includes(e.v.get(8) ?? ''));
+      expect(num(notice, 20) + num(notice, 40)).toBeLessThanOrEqual(bodyBottom + 5 + 1e-6);
+      expect(ySpan(tableItems).min).toBeGreaterThanOrEqual(bodyBottom + 5 - 1e-6);
+      expect(ySpan(diagram).min).toBeGreaterThanOrEqual(ySpan(tableItems).max - 1e-6);
+    }
+
+    // 45 notes + legend strip + RMU table: all four bands strictly separate inside [bodyBottom, 284].
+    const allThree = buildSheetDxfPages(project, svg, 'A3', { ...info, legendSvg: legend, legendStrip: true, table: rmu });
+    expect(allThree.length).toBeGreaterThan(1);
+    allThree.forEach((p) => expectPaperBounds(p.data, SHEET_MM.A3.w, SHEET_MM.A3.h));
+    {
+      const main = entities(allThree[0].data);
+      const bodyBottom = bandTopOf(main) + 3;
+      const colX = 410 - 92;
+      const notice = main.find((e) => e.type === 'TEXT' && e.v.get(8) === 'E-NOTES' && e.v.get(1)?.includes('continuation sheet'))!;
+      const stripItems = main.filter((e) => e.v.get(8) === 'E-LEGEND' && num(e, 10) < colX - 1e-6);
+      const tableItems = main.filter((e) => e.v.get(8) === 'E-NOTES' && e !== notice && num(e, 10) < colX - 1e-6);
+      const diagram = main.filter((e) => ['E-CABLE', 'E-BUSBAR', 'E-TEXT'].includes(e.v.get(8) ?? ''));
+      const noticeSpan = ySpan([notice]), stripSpan = ySpan(stripItems), tableSpan = ySpan(tableItems), drawSpan = ySpan(diagram);
+      expect(noticeSpan.min).toBeGreaterThanOrEqual(bodyBottom - 1e-6);
+      expect(noticeSpan.max).toBeLessThanOrEqual(stripSpan.min + 1e-6);
+      expect(stripSpan.max).toBeLessThanOrEqual(tableSpan.min + 1e-6);
+      expect(tableSpan.max).toBeLessThanOrEqual(drawSpan.min + 1e-6);
+      expect(drawSpan.max).toBeLessThanOrEqual(284 + 1e-6);
+    }
+
+    // 51-circuit tall table + legend strip + 45 notes: no throw, notice < strip < drawing on page 1, notes & table on continuations.
+    const tallProject = { ...db51Project(), drawing: { ...sampleProject.drawing, notes } };
+    const tallTable = scheduleTable(tallProject, 'DB-GF1');
+    const combined = buildSheetDxfPages(tallProject, svg, 'A3', { ...info, legendSvg: legend, legendStrip: true, table: tallTable });
+    expect(combined.length).toBeGreaterThanOrEqual(4);
+    combined.forEach((p) => expectPaperBounds(p.data, SHEET_MM.A3.w, SHEET_MM.A3.h));
+    {
+      const main = entities(combined[0].data);
+      const colX = 410 - 92;
+      const notice = main.find((e) => e.type === 'TEXT' && e.v.get(8) === 'E-NOTES' && e.v.get(1)?.includes('continuation sheet'))!;
+      const stripItems = main.filter((e) => e.v.get(8) === 'E-LEGEND' && num(e, 10) < colX - 1e-6);
+      const diagram = main.filter((e) => ['E-CABLE', 'E-BUSBAR', 'E-TEXT'].includes(e.v.get(8) ?? ''));
+      expect(ySpan([notice]).max).toBeLessThanOrEqual(ySpan(stripItems).min + 1e-6);
+      expect(ySpan(stripItems).max).toBeLessThanOrEqual(ySpan(diagram).min + 1e-6);
+    }
+  });
+
+  it('keeps multi-page legend sheet columns clear of the continuation notice at bodyBottom', () => {
+    const legend = '<svg viewBox="0 0 1600 120" data-w="1600" data-h="120"><text x="64" y="53" style="font-size:10.5px">Busbar</text></svg>';
+    const notes = Array.from({ length: 180 }, (_, i) => `Legend note ${i + 1}: coordinate all electrical works on site with structural and mechanical services.`);
+    const project = { ...dxfExportProject, drawing: { ...dxfExportProject.drawing, notes } };
+    const pages = buildSheetDxfPages(project, '', 'A3', { ...info, legendSvg: legend, legendSheet: true, abbreviations: [['ACB', 'Air circuit breaker']] });
+    expect(pages.length).toBeGreaterThan(1);
+    pages.forEach((p) => expectPaperBounds(p.data, SHEET_MM.A3.w, SHEET_MM.A3.h));
+    const main = entities(pages[0].data);
+    const bodyBottom = bandTopOf(main) + 3;
+    const notice = main.find((e) => e.type === 'TEXT' && e.v.get(8) === 'E-NOTES' && e.v.get(1)?.includes('continuation sheet'))!;
+    expect(notice).toBeDefined();
+    const columnTexts = main.filter((e) => e.type === 'TEXT' && (e.v.get(8) === 'E-NOTES' || e.v.get(8) === 'E-LEGEND') && e !== notice && e.v.get(1) !== 'Busbar');
+    expect(columnTexts.length).toBeGreaterThan(0);
+    expect(num(notice, 20) + num(notice, 40)).toBeLessThanOrEqual(bodyBottom + 5 + 1e-6);
+    expect(ySpan(columnTexts).min).toBeGreaterThanOrEqual(bodyBottom + 5 - 1e-6);
+    expect(pages.map((p) => textOf(p.data, 'E-NOTES')).join(' ')).toContain('Legend note 180:');
   });
 });
 

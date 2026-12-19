@@ -96,7 +96,7 @@ export default function BoardSheetView({ project, board, results, selected, onSe
       if (kind === 'pdf') {
         const parts: Uint8Array[] = [];
         for (const pg of pages) {
-          const bytes = await renderPdf(boardSheetHtml(project, pg), { pageSize: 'A3', landscape: true }, pg.info.title);
+          const bytes = await renderPdf(boardSheetHtml(project, pg), { cssPages: true, selfNumbered: true }, pg.info.title);
           if (!bytes) break;
           parts.push(bytes);
         }
@@ -109,7 +109,7 @@ export default function BoardSheetView({ project, board, results, selected, onSe
         } else {
           // Browser: the print dialog takes one sheet at a time.
           const pg = pages.find((x) => x.boardId === board.id) ?? pages[0];
-          m = await savePdf(`${name}.pdf`, boardSheetHtml(project, pg), { pageSize: 'A3', landscape: true }, { output: 'drawingPdf', project });
+          m = await savePdf(`${name}.pdf`, boardSheetHtml(project, pg), { cssPages: true, selfNumbered: true }, { output: 'drawingPdf', project });
           if (m && pages.length > 1) m += ` (this board only — the desktop app saves every board in one PDF)`;
         }
       } else {

@@ -33,6 +33,16 @@ describe('SLD pages of the study report', () => {
     const sheet = buildSldSheetHtml(sampleProject, svg, 'A3', one);
     for (const c of cells) expect(sheet).toContain(c);
   });
+  it('stacks the SLD body above the title band in a flex column so long titles/projects never overlap the diagram', () => {
+    const longProject = { ...sampleProject, name: 'X'.repeat(200) };
+    const h = buildStudyReportHtml(longProject, scope, [buildSection(K1, data, scope)], { title: 'Study', docNo: 'PRJ-2026-ELECTRICAL-SINGLELINEDIAGRAM-VERY-LONG-NUMBER-0001', preparedBy: 'A. Eng', checkedBy: 'B. Chk' }, { [K1]: svg });
+    expect(h).toMatch(/\.sld-frame \{[^}]*display: flex; flex-direction: column;/);
+    expect(h).toMatch(/\.sld-body \{ flex: 1; min-height: 0;/);
+    expect(h).toMatch(/\.sld-foot \.tb, \.sld-foot \.tbx \{ position: static; flex: none;/);
+    expect(h).toContain('<div class="sld-foot">');
+    expect(h).not.toContain('<div class="sld-body" style="bottom:');
+    expect(h).toContain('<span class="v sm">' + 'X'.repeat(200));
+  });
 });
 
 describe('design review report', () => {

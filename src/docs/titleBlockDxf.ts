@@ -35,7 +35,7 @@ export function drawnTitleBlockDxf(template: TitleTemplate, project: Project, bo
     attdefs.push({ tag, prompt: x.orig ?? tag, value: x.text, ...base });
     // A long value fits its field by a narrower width (the SVG squeezes it the same way); DXF keeps the text height.
     const width = value.length * x.h * DRAWN_CHAR;
-    attribs.push({ tag, value, x: box.x + base.x * scale, y: box.y + base.y * scale, height: +(cap * scale).toFixed(3), align: x.align, ...(x.rot ? { rotation: x.rot } : {}), ...(x.fit && width > x.fit ? {} : {}) });
+    attribs.push({ tag, value, x: box.x + base.x * scale, y: box.y + base.y * scale, height: +(cap * scale).toFixed(3), align: x.align, ...(x.rot ? { rotation: x.rot } : {}), ...(x.fit && x.fit > 0 && width > x.fit ? { widthFactor: x.fit / width } : {}) });
   });
   const warnings: string[] = [];
   const lg = template.logo;
