@@ -121,6 +121,13 @@ export async function saveProjectFile(file: string | undefined, p: Project, opts
   return { file: f };
 }
 
+/** The project as saved to a file, without the drawn work (that stays in name.lvplan): what the live link sends
+ * `lvds mcp` for the open project (src/model/liveLink.ts). Nothing is written. */
+export async function projectSnapshot(p: Project): Promise<Project> {
+  const { project: rest } = await (await plans()).packPlan(p);
+  return packRevisions(rest);
+}
+
 /** Delete moves the project to the trash (kept 30 days; Restore brings it back). */
 export async function deleteProjectFile(file: string): Promise<void> {
   const b = bridge();

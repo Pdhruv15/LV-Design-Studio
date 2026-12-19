@@ -77,12 +77,19 @@ export interface ProjectRef {
   anywhere: boolean;
 }
 
+/** The project open in the desktop app, read over the live link (src/headless/live.ts) by the read tools. Tools that
+ * change a project work on saved files only for now (MCP plan step 6 adds changes in the app). */
+export const LIVE_REF = '@open';
+export const isLiveRef = (ref: unknown): boolean => typeof ref === 'string' && ref.trim().toLowerCase() === LIVE_REF;
+const LIVE_READ_ONLY = 'The project open in the app (@open) can only be read for now. Save it in the app and give its file to make a change.';
+
 const outsideFolder = (folder: string) => `Only projects inside the projects folder (${folder}) can be opened here.`;
 
 /** The full path of a project file, or an error saying why it cannot be opened. */
 export function resolveProject({ ref, folder, anywhere }: ProjectRef): string {
   const given = ref.trim();
   if (!given) throw new Error('Give a project: a file name in the projects folder, or a path.');
+  if (isLiveRef(given)) throw new Error(LIVE_READ_ONLY);
   // The id an AI program was given in place of the file name (MCP with names hidden, src/headless/privacy.ts).
   const name = fileOfAlias(given, folder) ?? given;
   const full = findFile(name, { folder, anywhere }, PROJECT_FILE.test(name) ? [name] : [`${name}.lvds`, `${name}.json`, name]);

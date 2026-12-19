@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { POINT_TEMPLATES, STUDY_DEFAULTS, type Project, type StudySettings } from '../types';
 import { defaultsFromProject, readLogo, signature, type DesignDefaults, type Preferences, type UserProfile } from '../model/profile';
 import FolderTemplatesPanel from './FolderTemplatesPanel';
 import { Modal } from './ui';
 import { PALETTE_LABEL, THEME_LABEL, type PalettePref, type ThemePref } from '../theme/theme';
+import type { LiveStatus } from '../model/liveLink';
 
 type Tab = 'me' | 'defaults' | 'app' | 'folders';
 const ELCB_MA = [10, 30, 100, 300];
@@ -25,6 +26,18 @@ export default function PreferencesDialog({ prefs, project, onSave, onApplyToPro
   const fileRef = useRef<HTMLInputElement>(null);
   const u = p.profile;
   const d = p.defaults;
+  // Live link (MCP plan step 5): only the desktop app has it; the status comes from the app (electron/liveLink.cjs).
+  const liveBridge = typeof window !== 'undefined' ? window.lvds?.liveLink : undefined;
+  const [live, setLive] = useState<LiveStatus | undefined>();
+  useEffect(() => {
+    if (!liveBridge) return;
+    liveBridge.status().then(setLive, () => { /* older build */ });
+    return liveBridge.onStatus(setLive);
+  }, [liveBridge]);
+  const liveText = !liveBridge ? 'Desktop app only'
+    : !p.app.liveLink ? 'Off'
+      : live?.on && live.clients ? `On: ${live.clients} AI program${live.clients > 1 ? 's' : ''} connected`
+        : 'On: no AI program connected';
 
   const setU = (k: keyof UserProfile, v: string) => setP((x) => ({ ...x, profile: { ...x.profile, [k]: v || undefined } }));
   const setD = <K extends keyof DesignDefaults>(k: K, v: DesignDefaults[K]) => setP((x) => ({ ...x, defaults: { ...x.defaults, [k]: v } }));
@@ -171,6 +184,14 @@ export default function PreferencesDialog({ prefs, project, onSave, onApplyToPro
             While a project has unsaved changes, a copy is kept on this computer. If the app or the computer stops before you save,
             the app offers to restore it the next time it starts. Your project file is only changed when you save (Ctrl+S / ⌘S).
           </p>
+          <p className="m" style={{ borderTop: '1px solid var(--line)', paddingTop: 10, fontWeight: 600 }}>AI programs (MCP)</p>
+          <label className="row"><input type="checkbox" disabled={!liveBridge} checked={!!liveBridge && !!p.app.liveLink} onChange={(e) => setP((x) => ({ ...x, app: { ...x.app, liveLink: e.target.checked || undefined } }))} /> Let an AI program read the project open in this window (live link)</label>
+          <p className="m">
+            {liveBridge
+              ? <>When on, an AI program you connected with <code>lvds mcp</code> can see the open project, including unsaved changes, run the calculations and open a board or view here. It cannot change the project. Project and client names stay hidden, as now. When off, it works on saved files only.</>
+              : 'The live link needs the installed desktop app. In the web app an AI program works on saved files only.'}
+          </p>
+          <p className="m" role="status"><span aria-hidden="true" style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', marginRight: 8, background: live?.on && live.clients && p.app.liveLink ? 'var(--ok)' : 'var(--mut)' }} />{liveText}</p>
         </>
       )}
 

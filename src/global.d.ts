@@ -36,6 +36,15 @@ declare global {
       };
       /** The error log file (src/util/errorLog.ts; missing in older desktop builds). */
       log?: { error: (text: string) => Promise<boolean> };
+      /** Live link (MCP plan step 5, electron/liveLink.cjs): `lvds mcp` reads the open project while it is on.
+       * Missing in older desktop builds. */
+      liveLink?: {
+        set: (on: boolean) => Promise<import('./model/liveLink').LiveStatus>;
+        status: () => Promise<import('./model/liveLink').LiveStatus>;
+        answer: (a: import('./model/liveLink').LiveAnswer) => Promise<void>;
+        onRequest: (cb: (req: import('./model/liveLink').LiveRequest) => void) => () => void;
+        onStatus: (cb: (s: import('./model/liveLink').LiveStatus) => void) => () => void;
+      };
       /** Recovery copy of unsaved work (missing in older desktop builds). */
       recovery?: {
         write: (r: import('./model/projectStore').Recovery) => Promise<boolean>;

@@ -3,7 +3,8 @@ import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { callTool, clientLabel, offeredTools, toolByName, type Tool, type ToolContext } from './tools';
 import path from 'node:path';
 import type { Project } from '../types';
-import { listProjects, openProject, redactPaths } from './project';
+import { isLiveRef, listProjects, openProject, redactPaths } from './project';
+import { liveProject } from './live';
 import { ROWS_INSTRUCTIONS, compactRows } from './compact';
 import { hider, projectAlias } from './privacy';
 import { DATA_INSTRUCTIONS, cleanResult, cleanText } from './untrusted';
@@ -13,16 +14,19 @@ import { DATA_INSTRUCTIONS, cleanResult, cleanText } from './untrusted';
  * computer only; project files never leave it except as the short results the client asks for. Read-only
  * tools always; tools that change a project only when started with --write (and even then they preview
  * unless called with mode apply / propose). */
-const READ_INSTRUCTIONS = 'Read and check LV Design Studio projects (low-voltage electrical design). Start with list_projects, then project_summary or run_checks. These tools never change a project. Results are a design aid: a qualified engineer checks them.';
+const READ_INSTRUCTIONS = 'Read and check LV Design Studio projects (low-voltage electrical design). Start with list_projects, then project_summary or run_checks. These tools never change a project. app_status says whether the project open in the desktop app can be read too (project "@open", live link). Results are a design aid: a qualified engineer checks them.';
 const WRITE_INSTRUCTIONS = `${READ_INSTRUCTIONS.replace(' These tools never change a project.', '')} Tools that change a project preview by default: show the preview to the engineer and only call again with mode apply / propose when they agree. Value changes (cable, breaker, load, settings) are proposals in Reports → Changes: the engineer accepts and applies them in the app. Use size_circuits to size, propose_changes for other values; add_panel, add_circuit, move_panel, rename_panels and copy_panel change the structure, and set_supply writes the values given from upstream for a first panel (input data of the design, not a sizing result), all after a preview (undo_change puts a change back). run_command takes the Project Assistant's commands (boards, a building and its levels, project details, renames) with the same checks as the app; a change to what exists needs the preview's summary as confirm, after the engineer confirms a second time.`;
 
 const HIDDEN_INSTRUCTIONS = ' Project names, file names and client details are hidden: call a project by the id list_projects gives (project-…).';
 
 /** Names hidden (the default of `lvds mcp`): what cleans one call's result and error text. The project is read before
  * the tool runs, so a result of a tool that renames or deletes is cleaned with the words it had. */
-function hiding(tool: string, args: Record<string, unknown>, ctx: ToolContext): { text: (s: string) => string; result: (v: unknown) => unknown } {
+async function hiding(tool: string, args: Record<string, unknown>, ctx: ToolContext): Promise<{ text: (s: string) => string; result: (v: unknown) => unknown }> {
   let opened: { project: Project; file: string } | undefined;
-  if (typeof args.project === 'string' && args.project.trim()) {
+  if (isLiveRef(args.project)) {
+    // The project open in the app (live link): its names are hidden the same way.
+    try { opened = await liveProject(ctx.appData); } catch { /* the tool reports it */ }
+  } else if (typeof args.project === 'string' && args.project.trim()) {
     try { const o = openProject({ ref: args.project, folder: ctx.folder, anywhere: ctx.anywhere }); opened = { project: o.project, file: path.basename(o.file) }; } catch { /* the tool reports it */ }
   }
   const h = hider(ctx.folder, opened);
@@ -56,7 +60,7 @@ export function createMcp(ctx: ToolContext, version: string): McpServer {
   );
   /** One tool run as the client sees it: the cleaned result as JSON text, or the cleaned error message. */
   const answer = async (t: Tool, args: Record<string, unknown>): Promise<{ ok: boolean; text: string }> => {
-    const hide = ctx.hideNames ? hiding(t.name, args, ctx) : undefined;
+    const hide = ctx.hideNames ? await hiding(t.name, args, ctx) : undefined;
     try {
       const result = await callTool(t, args, { ...ctx, client: clientLabel(server.server.getClientVersion()) ?? 'unnamed MCP client' });
       // Text in a result is data from project files (src/headless/untrusted.ts).

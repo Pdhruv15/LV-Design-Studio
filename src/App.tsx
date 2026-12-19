@@ -91,6 +91,8 @@ const hasDatabase = hasBridge && !!window.lvds.database;
 import type { MainView } from './views';
 import CommandPalette, { ShortcutHelp, type Command } from './components/CommandPalette';
 import AssistantPanel from './components/AssistantPanel';
+import { liveAnswer, type LiveActions, type LiveState } from './model/liveLink';
+import type { GotoView } from './assistant/terms';
 import SldSheetsMenu from './components/sld/SldSheetsMenu';
 import Ribbon, { type BomCommand, tabForStage, tabForView, viewForTab, type DiagramTool, type RibbonActions, type RibbonTab } from './components/Ribbon';
 import { advanceStage, ifcIssued, nextStage, prevStage, setTenderRoute, STAGE_INFO, stageOf, stepBackStage, tenderRoute } from './model/designStage';
@@ -156,7 +158,7 @@ import { pasteBoard } from './model/copyBoard';
 import { draftFromOffer, onSubmissionOffer, type Submission, type SubmissionOffer } from './model/submissions';
 import { applyDefaults, applyProfile, initialsOf, loadPrefs, savePrefs, signature, type Preferences } from './model/profile';
 import { applyPalette, applyTheme } from './theme/theme';
-import { clearRecovery, deleteProjectFile, inDesktop, keepUnsavedWork, listProjects, loadProject, emptyTrash, listTrash, loadProjectStamped, readRecoveries, recentFiles, recoveryIsCurrent, restoreProject, saveProjectFile, statProject, takePendingProject, touchRecent, whenText, writeRecovery, type ProjectMeta, type Recovery, type TrashedProject } from './model/projectStore';
+import { clearRecovery, deleteProjectFile, inDesktop, keepUnsavedWork, listProjects, loadProject, emptyTrash, listTrash, loadProjectStamped, projectSnapshot, readRecoveries, recentFiles, recoveryIsCurrent, restoreProject, saveProjectFile, statProject, takePendingProject, touchRecent, whenText, writeRecovery, type ProjectMeta, type Recovery, type TrashedProject } from './model/projectStore';
 import { applyDetails, withArchived, type ProjectDetails } from './model/projectList';
 const ProjectDetailsDialog = onDemand(() => import('./components/ProjectDetailsDialog'));
 const BriefDialog = onDemand(async () => ({ default: (await import('./components/BriefEditor')).BriefDialog }));
@@ -690,6 +692,7 @@ export default function App() {
     setRun(r);
     const fails = r.results.filter((x) => x.status === 'bad').length;
     setStatus(`Calculated ${r.results.length} feeders in ${Math.max(1, Math.round(r.ms))} ms — ${fails ? `${fails} failing` : 'all within the calculated limits'}`);
+    return r;
   };
   /** Voltage drop tab, Voltage drop: opens the drop table under the diagram (the figures are live, there is nothing to wait for). */
   function showVdTable() {
@@ -943,6 +946,18 @@ export default function App() {
     setActiveBoardId(id);
     setPanel('board');
     setInspTab('properties');
+  }
+
+  /** Opens a view, a board or a circuit: the Assistant's go-to rows, and go_to over the live link. */
+  function goTo(go: { panel?: string; circuit?: string; view?: GotoView }) {
+    if (go.view === 'schedule') { if (go.panel) setActiveBoardId(go.panel); setView('load-schedule'); return; }
+    if (go.view === 'sld') { setView('design'); setDiagramMode('system'); if (go.panel) selectBoard(go.panel); return; }
+    if (go.view === 'documents') { setView('modifications'); return; }
+    if (go.view === 'boq') { setView('boq'); return; }
+    if (go.view === 'cad') { setView('cad'); return; }
+    if (go.view === 'settings') { setShowSettings(true); return; }
+    if (go.panel && go.circuit) { setView('design'); setSheetTab(null); selectFeeder(go.circuit); setSldFocus({ kind: 'feeder', id: go.circuit, n: Date.now() }); return; }
+    if (go.panel) { setView('design'); setSheetTab(null); selectBoard(go.panel); setSldFocus({ kind: 'board', id: go.panel, n: Date.now() }); }
   }
 
   /** Design CAD's right-click menus: a board's load schedule, the SLD at a circuit or board, the board's own diagram,
@@ -1761,6 +1776,29 @@ export default function App() {
     .filter((m, i, a) => a.indexOf(m) === i).slice(0, 5);
 
   const home = view === 'projects';
+
+  // Live link (MCP plan step 5): while Preferences → Appearance & saving has it on, `lvds mcp` can read the open
+  // project, run the calculations and open a view (src/model/liveLink.ts). Desktop only; read only.
+  const liveLinkCtx = useRef<{ state: LiveState; act: LiveActions }>();
+  liveLinkCtx.current = {
+    state: { project, unsaved: dirty, outOfDate: stale, file: currentFile ? currentFile.split(/[\\/]/).pop() : undefined },
+    act: { calculate: runNow, goTo, snapshot: projectSnapshot }
+  };
+  const liveLinkOn = !!prefs.app.liveLink;
+  useEffect(() => {
+    const ll = typeof window !== 'undefined' ? window.lvds?.liveLink : undefined;
+    if (!ll) return;
+    ll.set(liveLinkOn).catch((e: unknown) => setStatus(`Live link: ${e instanceof Error ? e.message : String(e)}`));
+    if (!liveLinkOn) return;
+    return ll.onRequest((req) => {
+      const ctx = liveLinkCtx.current;
+      if (!ctx) return;
+      liveAnswer(req.method, req.params ?? {}, ctx.state, ctx.act).then(
+        (result) => ll.answer({ id: req.id, ok: true, result }),
+        (e: unknown) => ll.answer({ id: req.id, ok: false, error: e instanceof Error ? e.message : String(e) })
+      ).catch(() => { /* the window was closing */ });
+    });
+  }, [liveLinkOn]);
   // The panel tree where clicking a board does something; not on Projects, Overview, Help or settings pages.
   const boardAcceptsFor = (mode: DiagramMode, b: Board | undefined) => (b && mode === 'board' ? (item: PaletteItem) => boardTakes(project, item, b.id) : undefined);
   const equipmentDocked = (accepts?: (item: PaletteItem) => boolean) => equipment(accepts, true);
@@ -2658,16 +2696,7 @@ export default function App() {
           onUndo={() => history.undo()}
           onRedo={() => history.redo()}
           onOpenBoard={(id) => { setView('design'); setSheetTab(null); selectBoard(id); setSldFocus({ kind: 'board', id, n: Date.now() }); }}
-          onGo={(go) => {
-            if (go.view === 'schedule') { if (go.panel) setActiveBoardId(go.panel); setView('load-schedule'); return; }
-            if (go.view === 'sld') { setView('design'); setDiagramMode('system'); if (go.panel) selectBoard(go.panel); return; }
-            if (go.view === 'documents') { setView('modifications'); return; }
-            if (go.view === 'boq') { setView('boq'); return; }
-            if (go.view === 'cad') { setView('cad'); return; }
-            if (go.view === 'settings') { setShowSettings(true); return; }
-            if (go.panel && go.circuit) { setView('design'); setSheetTab(null); selectFeeder(go.circuit); setSldFocus({ kind: 'feeder', id: go.circuit, n: Date.now() }); return; }
-            if (go.panel) { setView('design'); setSheetTab(null); selectBoard(go.panel); setSldFocus({ kind: 'board', id: go.panel, n: Date.now() }); }
-          }}
+          onGo={goTo}
           onEditBoard={(id) => setEditBoardId(id)}
           onOpenBuildHierarchy={() => { setRepeatRoot(undefined); setPanelsTx(undefined); setView('panels'); }}
           onPreview={setAssistantGhost}

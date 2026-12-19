@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.529', date: '2026-12-19',
+    items: [
+      { title: 'MCP: an AI program can read the project open in the app', text: 'Profile & preferences → Appearance & saving has a new switch, off by default: Let an AI program read the project open in this window (live link). When on, an AI program you connected with lvds mcp can see the open project, unsaved changes included, run the calculations and open a board or view here (app_status, run_calculations, go_to, and the read tools with project @open). It cannot change the project, project and client names stay hidden, and the link works on this computer only. Desktop app only.' }
+    ]
+  },
+  {
     version: '2.528', date: '2026-12-19',
     items: [
       { title: 'Busway PE resistance in Busbar.xlsx', text: 'The busbar catalogue (LV Database → Busbar.xlsx) has a new optional column, PE R (mΩ/m): the manufacturer\'s protective conductor (housing) resistance, used in the earth fault loop to each tap-off board. Blank keeps the phase R as the typical value. Older files without the column still load.' }
