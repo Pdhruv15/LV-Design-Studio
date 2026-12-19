@@ -48,9 +48,9 @@ describe('issue package', () => {
     expect(assumptions([s, { ...s, title: 'Other', method: ['m2', 'm3'] }])).toEqual([{ study: 'Earth', lines: ['m1', 'm2'] }, { study: 'Other', lines: ['m3'] }]);
   });
 
-  it('cover: snapshot, contents with page ranges after the cover, open items, assumptions, no engine clutter', () => {
+  it('cover: one page with identification, compact revision history, contents with page ranges, per-study open-items summary, sign-off and no assumptions/warning dump', () => {
     const sections = sectionsFor();
-    const html = packageCoverHtml(sampleProject, meta, [{ title: 'Project summary', pages: 2 }, { title: 'Electrical studies', pages: 10 }, { title: 'Load schedule — DB-GF1', pages: 1 }], 2, sections);
+    const html = packageCoverHtml(sampleProject, { ...meta, preparedBy: 'A. Eng', checkedBy: 'B. Chk', approvedBy: 'C. App' }, [{ title: 'Project summary', pages: 2 }, { title: 'Electrical studies', pages: 10 }, { title: 'Load schedule — DB-GF1', pages: 1 }], 2, sections);
     expect(html).toContain(meta.snapshot);
     expect(html).not.toContain('LV Design Studio');
     expect(html).not.toContain('Calculation engine');
@@ -58,8 +58,17 @@ describe('issue package', () => {
     expect(html).toMatch(/Project summary<\/td><td class="num">3–4</);
     expect(html).toMatch(/Electrical studies<\/td><td class="num">5–14</);
     expect(html).toMatch(/Load schedule — DB-GF1<\/td><td class="num">15</);
+    expect(html).toContain('Revision history');
+    expect(html).toContain('Prepared, checked and approved');
+    for (const person of ['A. Eng', 'B. Chk', 'C. App']) expect(html).toContain(person);
     expect(html).toContain('Unresolved checks');
-    expect(html).toContain('Assumptions and calculation basis');
-    for (const a of assumptions(sections)) expect(html).toContain(a.study);
+    expect(html).toContain('<th class="num">Fails</th>');
+    expect(html).not.toContain('Assumptions and calculation basis');
+    // Warnings are summarised by study, not dumped row-by-row; explicit failures ARE listed when present
+    const failSection: Section = { key: 'lf', title: 'Load flow', method: ['m1'], statuses: ['bad', 'warn'], summary: [],
+      tables: [{ headers: ['Circuit', 'ΔV (%)', 'Result'], rows: [['F-FAIL', { v: '6.2', s: 'bad' }, { v: 'FAIL', s: 'bad' }], ['F-WARN', { v: '3.6', s: 'warn' }, { v: 'WARNING', s: 'warn' }]] }] };
+    const withFail = packageCoverHtml(sampleProject, meta, [{ title: 'Studies', pages: 4 }], 1, [failSection]);
+    expect(withFail).toContain('F-FAIL');
+    expect(withFail).not.toContain('F-WARN');
   });
 });

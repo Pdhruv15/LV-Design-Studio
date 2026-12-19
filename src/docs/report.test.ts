@@ -47,6 +47,16 @@ describe('calculation report page 1', () => {
     expect(buildReportHtml(sampleProject)).toMatch(/Overall status: <span class="ok"><span class="st">PASS<\/span><\/span>/);
   });
 
+  it('has one cover page with identification, compact revision history and sign-off, and puts Calculation record in the last appendix', () => {
+    const html = buildReportHtml({ ...sampleProject, calcReportDocNo: 'CR-001', info: { ...sampleProject.info, owner: 'Acme Client' } });
+    expect(html.match(/class="cover"/g)).toHaveLength(1);
+    expect(html).not.toContain('class="doc-control"');
+    const cover = html.slice(html.indexOf('<section class="cover"'), html.indexOf('</section>'));
+    for (const text of [sampleProject.name, 'Acme Client', 'Calculation report', 'CR-001', 'Revision history', 'Prepared by', 'Checked by', 'Approved by']) expect(cover).toContain(text);
+    expect(html.indexOf('id="app-A"')).toBeGreaterThan(html.indexOf('id="assumptions"'));
+    expect(html).toContain('Appendix A — Calculation record');
+  });
+
   it('has a page-numbered running header and footer with doc no · rev · date and no app version clutter', () => {
     const html = buildReportHtml({ ...sampleProject, calcReportDocNo: 'CR-001' });
     expect(html).toContain('counter(pages)');

@@ -98,8 +98,9 @@ export const CATALOGUE: CatalogueEntry[] = [
       const title = setup.title || defaultTitle(setup.studies, matchingType(setup));
       const meta: ReportMeta = { title, docNo: setup.docNo, projectNo: setup.projectNo || projectNumber(c.project) || undefined, preparedBy: setup.preparedBy, checkedBy: setup.checkedBy, approvedBy: setup.approvedBy, issueStatus: setup.issueStatus };
       const opts = { designBasis: setup.designBasis !== false, results: setup.resultsSummary !== false, data, calculatedAt: run.at, current: true };
+      const single = sections.length === 1;
       const make = (pages: Record<string, number>) => buildStudyReportHtml(p, scope, sections, meta, {}, { ...opts, pages });
-      return one(title, name(c, title), make({}), { cssPages: true, frame: pageFrame(reportDoc(p, meta)), paginate: make });
+      return one(title, name(c, title), make({}), single ? { cssPages: true, selfNumbered: true } : { cssPages: true, frame: pageFrame(reportDoc(p, meta)), paginate: make });
     } },
 
   // 2. Electrical calculations

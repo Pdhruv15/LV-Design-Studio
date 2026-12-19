@@ -41,7 +41,8 @@ import { cableStatus, distributionSection, loadSection, structureSection } from 
 import { buildDesignBasis, designBasisSections } from './designBasis';
 import type { ReportType } from './reportTypes';
 import { buildCalcRecord, calcRecordHtml } from './calcRecord';
-import { numberSubsections, coverPageHtml, documentControlHtml, numberSections, REPORT_DOC_CSS, reportDoc, tocHtml, type ReportMeta } from './reportFrame';
+import { docFooter, pageFrameCss } from './printDoc';
+import { numberSubsections, coverPageHtml, numberSections, REPORT_DOC_CSS, reportDoc, tocHtml, type ReportMeta } from './reportFrame';
 import { cableTypeOf, fireRatingIssues } from '../model/cableTypes';
 import { cableSchedule } from './schedules';
 import { mvMinNetworkText, mvNetworkText, rmuSource } from '../calc/hvSupply';
@@ -857,30 +858,114 @@ export interface ReportOptions { designBasis?: boolean; results?: boolean; data?
 
 /** Everything the design report contains, numbered — shared by the PDF (HTML) and Word builders. */
 export function planReport(project: Project, scope: Scope, sections: Section[], meta: ReportMeta, sldKeys: StudyReportKind[], opts: ReportOptions = {}) {
+  const single = sections.length === 1;
   const active = sections.filter(hasSectionContent);
   const doc = reportDoc(project, meta);
-  const basisData = opts.designBasis ? buildDesignBasis(project, active) : undefined;
+  const basisData = !single && opts.designBasis ? buildDesignBasis(project, active) : undefined;
   const basis = basisData ? designBasisSections(basisData) : [];
-  const resultsData = opts.results && opts.data ? buildResults(opts.data, scope) : undefined;
+  const resultsData = !single && opts.results && opts.data ? buildResults(opts.data, scope) : undefined;
   const results = resultsData ? resultsSections(resultsData) : [];
-  const equipment = opts.results || active.some((s) => s.key === 'dist' || s.key === 'sizing') ? equipmentData(project, scope.ids) : [];
-  const appendices = planAppendices(project, active, sldKeys, equipment, basisData ?? (active.length ? buildDesignBasis(project, active) : undefined));
+  const equipment = !single && (opts.results || active.some((s) => s.key === 'dist' || s.key === 'sizing')) ? equipmentData(project, scope.ids) : [];
+  const record = buildCalcRecord(project, { calculatedAt: opts.calculatedAt, current: opts.current, statuses: active.flatMap((s) => s.statuses), warningsAt: 'see the Results summary under Contents' });
+  const appendices = single ? [] : planAppendices(project, active, sldKeys, equipment, basisData ?? (active.length ? buildDesignBasis(project, active) : undefined), record);
   const numbered = numberSections([...basis, ...active, ...results].map((s) => ({ title: s.title })));
   const entries = [...numbered, ...appendices.map((a) => ({ number: `Appendix ${a.letter}`, title: a.title, level: 1, anchor: `app-${a.letter}` }))];
   const basisNo = numbered.slice(0, basis.length), secNo = numbered.slice(basis.length, basis.length + active.length), resNo = numbered.slice(basis.length + active.length);
   /** The appendices holding a section's detail tables or its SLD. */
   const appendixOf = (s: Section) => appendices.filter((a) => a.tables.some((t) => t.section === s) || a.slds.includes(s.key));
-  const record = buildCalcRecord(project, { calculatedAt: opts.calculatedAt, current: opts.current, statuses: active.flatMap((s) => s.statuses), warningsAt: 'see the Results summary under Contents' });
-  return { doc, sections: active, basisData, basis, resultsData, results, appendices, entries, basisNo, secNo, resNo, appendixOf, record };
+  return { single, doc, sections: active, basisData, basis, resultsData, results, appendices, entries, basisNo, secNo, resNo, appendixOf, record };
 }
 
-/** The report as print-ready HTML: cover, document control, contents, design basis, the studies, results and
- * compliance, then the appendices (detail tables, A3 single line diagrams, references). */
+/** Compact Page-1 document header block for a single study printed alone (no cover page). */
+function singleStudyHead(project: Project, scope: Scope, doc: ReturnType<typeof reportDoc>): string {
+  const cell = (v?: string, span = 1) => `<td${span > 1 ? ` colspan="${span}"` : ''}${v?.trim() ? '' : ' class="sig"'}>${esc(v?.trim() ?? '')}</td>`;
+  return `<div class="head">
+    <div><div class="k">LV electrical</div><h1>${esc(doc.title)}</h1><p>${esc(doc.projectName)}${doc.location ? ` · ${esc(doc.location)}` : ''} · Scope: ${esc(scopeText(project, scope))}</p></div>
+    <table class="doc">
+      <tr><th>Doc no.</th>${cell(doc.docNo)}<th>Rev</th>${cell(doc.revision)}</tr>
+      <tr><th>Date</th>${cell(doc.date, 3)}</tr>
+      <tr><th>Prepared</th>${cell(doc.preparedBy)}<th>Checked</th>${cell(doc.checkedBy)}</tr>
+      <tr><th>Approved</th>${cell(doc.approvedBy, 3)}</tr>
+    </table>
+  </div>`;
+}
+
+/** The report as print-ready HTML:
+ * - Single study (`sections.length === 1`): only that study's content with the shared
+ *   running header/footer and compact Page-1 block (no cover, contents, document control
+ *   or wrapper pages), plus its A3 SLD page when supplied.
+ * - Multi-study report: ONE cover page (identification, compact revision history, sign-off),
+ *   contents, design basis, studies, results and compliance, then appendices ending with
+ *   the calculation record. */
 export function buildStudyReportHtml(project: Project, scope: Scope, sections: Section[], meta: ReportMeta, slds: Partial<Record<StudyReportKind, string>> = {}, opts: ReportOptions = {}): string {
   const rev = currentRevision(project);
   const sldKeys = sections.filter((s) => hasSectionContent(s) && slds[s.key]).map((s) => s.key);
   const plan = planReport(project, scope, sections, meta, sldKeys, opts);
-  const { doc, sections: active, basis, results, appendices, entries, basisNo, secNo, resNo } = plan;
+  const { single, doc, sections: active, basis, results, appendices, entries, basisNo, secNo, resNo } = plan;
+  const tbCss = sldKeys.length ? pageTitleBlock(project, { no: '', title: '', count: 1, index: 1 }, 'A3').css : '';
+  const sharedCss = `
+    .appendix { break-before: page; }
+    .study, .basis { margin-top: 6mm; } .study:first-of-type, .basis:first-of-type { margin-top: 0; }
+    .study h2, .basis h2 { margin-top: 6mm; }
+    .chart { margin: 8px 0 12px; break-inside: avoid; } .chart figcaption { margin-top: 2px; }
+    .kv { width: 70%; } .kv th { width: 32%; }
+    .overall { margin: 0 0 6px; font-size: 10pt; } .overall span { color: ${PRINT.ink2}; }
+    .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .card { break-inside: avoid; border: ${PRINT.thin} solid ${PRINT.rule}; padding: 1.6mm 2.4mm; }
+    .card > b { display: block; margin-bottom: 4px; } .card table { margin: 0; } .card th { width: 55%; background: none; font-weight: 400; } .scope { color: ${PRINT.ink2}; margin: 0 0 6px; }
+    .grid, .grid.grid3 { grid-template-columns: repeat(3, 1fr); } .grid.grid4 { grid-template-columns: repeat(4, 1fr); }
+    .sld { page: sld; break-before: page; height: 270mm; break-inside: avoid; overflow: hidden; }
+    .sld-frame { position: relative; box-sizing: border-box; height: 100%; border: 0.7mm solid #000; display: flex; flex-direction: column; }
+    .sld-body { flex: 1; min-height: 0; padding: 3mm; display: flex; align-items: center; justify-content: center; overflow: hidden; } .sld-body svg { width: 100%; height: 100%; }
+    .sld-foot { position: relative; flex: none; display: flex; align-items: flex-end; justify-content: space-between; min-height: var(--tbh); }
+    .sld-meta { flex: 1; min-width: 0; padding: 3mm; font-size: 9px; line-height: 1.4; color: #222; overflow-wrap: anywhere; } .sld-meta b { font-size: 11px; display: block; color: #000; }
+    ${tbCss}
+    .sld-foot .tb, .sld-foot .tbx { position: static; flex: none; margin: 0; box-shadow: none; }
+    .sld-foot .tbx table { margin: 0; box-shadow: none; }`;
+
+  if (single) {
+    const s = sections[0];
+    const hasContent = hasSectionContent(s);
+    const kpis = s.summary.filter((k) => k.value && k.value !== '—');
+    const frameCss = pageFrameCss({
+      company: doc.company,
+      logo: doc.logo,
+      projectName: doc.projectName,
+      title: doc.title,
+      footer: docFooter(project, { docNo: doc.docNo, rev: doc.revision, date: meta.date }),
+      landscape: true
+    });
+    const studyHtml = hasContent ? `
+<section class="study" id="sec-1">
+  ${destMarker('sec-1', s.title)}
+  ${s.statuses.length ? `<p class="overall">Overall status: <span class="${worst(s.statuses)}">${statusSpan(esc(LABEL[worst(s.statuses)]))}</span> <span>(${esc(tally(s.statuses))})</span></p>` : ''}
+  ${s.inputs?.length ? `<h3>Input</h3>${kvHtml(s.inputs)}` : ''}
+  ${s.criteria?.length ? `<h3>Design criteria</h3>${kvHtml(s.criteria)}` : ''}
+  <h3>Method</h3><ul>${s.method.map((m) => `<li>${esc(m)}</li>`).join('')}</ul>
+  ${kpis.length ? `<h3>Result</h3>
+  <div class="grid">${kpis.map((k) => `<div class="kpi"><span>${esc(k.label)}</span><b class="${k.status ?? ''}">${esc(k.value)}</b></div>`).join('')}</div>` : ''}
+  ${s.tables.filter((t) => !t.appendix).map(tableHtml).join('')}
+  ${s.cards?.length ? `<h3>Selection — major feeders</h3><div class="cards">${s.cards.map(cardHtml).join('')}</div>` : ''}
+  ${s.verification ? tableHtml({ ...s.verification, title: `Verification — ${s.verification.title}` }) : ''}
+  ${s.tables.filter((t) => t.appendix).map(tableHtml).join('')}
+  <p class="note">Calculations cover the whole network; this report shows the part in scope. ${esc(CALC_DISCLAIMER)} Results must be checked by a qualified engineer before submission.${cableDataNotice(project) ? ` <b>${esc(cableDataNotice(project))}</b>` : ''}</p>
+</section>` : `<section class="study" id="sec-1"><p class="note">No items in the selected scope for this study.</p></section>`;
+    const sldHtml = hasContent && slds[s.key] ? sldPage(project, scope, s, slds[s.key]!, meta, rev, 1, 1) : '';
+    return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(project.name)} — ${esc(meta.title)}</title><style>${REPORT_CSS}${REPORT_DOC_CSS}
+    ${frameCss}
+    @page sld { size: A3 landscape; margin: 10mm; @top-left { content: none; } @top-right { content: none; } @bottom-left { content: none; } @bottom-right { content: none; } }
+    @media screen { body { padding: 21mm 14mm 16mm 16mm; } }
+    .head { display: flex; justify-content: space-between; gap: 8mm; align-items: flex-start; margin-bottom: 3mm; padding-bottom: 2mm; border-bottom: ${PRINT.heavy} solid ${PRINT.rule}; }
+    .head .k { font-size: 8pt; letter-spacing: .2em; color: ${PRINT.ink2}; text-transform: uppercase; }
+    .head h1 { font-size: 16pt; margin: 0.5mm 0 1mm; }
+    .head p { margin: 0; color: ${PRINT.ink2}; font-size: ${PRINT.table}; }
+    table.doc { width: 95mm; margin: 0; font-size: 8pt; flex: none; }
+    table.doc th { width: 18mm; font-weight: 700; }
+    table.doc td.sig { min-width: 18mm; }
+    ${sharedCss}
+  </style></head><body>${singleStudyHead(project, scope, doc)}${studyHtml}${sldHtml}
+</body></html>`;
+  }
+
   const cover = coverPageHtml(doc, [
     ['Scope', scopeText(project, scope)], ['Studies', active.map((s) => s.title).join('; ')], ['System', `${project.voltageV} V, 3-phase + N, ${project.frequencyHz} Hz, TN-S`]
   ], `<p class="note">Calculations cover the whole network; this report shows the part in scope. ${esc(CALC_DISCLAIMER)} Results must be checked by a qualified engineer before submission.${cableDataNotice(project) ? ` <b>${esc(cableDataNotice(project))}</b>` : ''}</p>`);
@@ -889,13 +974,11 @@ export function buildStudyReportHtml(project: Project, scope: Scope, sections: S
 <section class="basis" id="${basisNo[i].anchor}">
   <h2>${destMarker(basisNo[i].anchor, `${basisNo[i].number}. ${b.title}`)}${basisNo[i].number}. ${esc(b.title)}</h2>${numberSubsections(b.html, basisNo[i].number, tableNo)}
 </section>`).join('');
-  const contents = tocHtml(entries, opts.pages).replace('</section>', `
-  <h3>Results summary</h3>
+  const summaryCol = active.length ? `<div><h3>Results summary</h3>
   <table><thead><tr><th>Section</th><th>Study</th><th>Result</th></tr></thead><tbody>
     ${active.map((s, i) => `<tr><td>${secNo[i].number}</td><td>${esc(s.title)}</td>${s.statuses.length ? `<td class="${worst(s.statuses)}">${esc(tally(s.statuses))}</td>` : '<td>—</td>'}</tr>`).join('')}
-  </tbody></table>
-</section>`);
-  const tbCss = sldKeys.length ? pageTitleBlock(project, { no: '', title: '', count: 1, index: 1 }, 'A3').css : '';
+  </tbody></table></div>` : '';
+  const contents = tocHtml(entries, opts.pages).replace('<ol class="toc-list">', '<div class="toc-grid"><ol class="toc-list">').replace('</ol>', `</ol>${summaryCol}</div>`);
   const body = active.map((s, i) => {
     const apps = plan.appendixOf(s);
     const kpis = s.summary.filter((k) => k.value && k.value !== '—');
@@ -927,6 +1010,10 @@ export function buildStudyReportHtml(project: Project, scope: Scope, sections: S
 <section class="appendix" id="app-${a.letter}">${head}${numberSubsections(`<h3>Sheets</h3>${list}<p class="caption">Each sheet shows the scope of this report: ${esc(scopeText(project, scope))}.</p>`, a.letter, tableNo)}</section>
 ${a.slds.map((k, i) => sldPage(project, scope, active.find((s) => s.key === k)!, slds[k]!, meta, rev, i + 1, a.slds.length)).join('')}`;
     }
+    if (a.kind === 'record' && a.record) {
+      return `
+<section class="appendix" id="app-${a.letter}">${head}${calcRecordHtml(a.record, '')}</section>`;
+    }
     const inner = a.kind === 'refs'
       ? a.refs.map((r) => tableHtml({ title: r.title, headers: r.headers, rows: r.rows })).join('')
       : a.tables.map(({ section, table: t }) => {
@@ -938,24 +1025,8 @@ ${a.slds.map((k, i) => sldPage(project, scope, active.find((s) => s.key === k)!,
   }).join('');
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(project.name)} — ${esc(meta.title)}</title><style>${REPORT_CSS}${REPORT_DOC_CSS}
     @page sld { size: A3 landscape; margin: 10mm; }
-    .appendix { break-before: page; }
-    .study, .basis { margin-top: 6mm; } .study:first-of-type, .basis:first-of-type { margin-top: 0; }
-    .study h2, .basis h2 { margin-top: 6mm; }
-    .chart { margin: 8px 0 12px; break-inside: avoid; } .chart figcaption { margin-top: 2px; }
-    .kv { width: 70%; } .kv th { width: 32%; }
-    .overall { margin: 0 0 6px; font-size: 10pt; } .overall span { color: ${PRINT.ink2}; }
-    .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .card { break-inside: avoid; border: ${PRINT.thin} solid ${PRINT.rule}; padding: 1.6mm 2.4mm; }
-    .card > b { display: block; margin-bottom: 4px; } .card table { margin: 0; } .card th { width: 55%; background: none; font-weight: 400; } .scope { color: ${PRINT.ink2}; margin: 0 0 6px; }
-    .grid, .grid.grid3 { grid-template-columns: repeat(3, 1fr); } .grid.grid4 { grid-template-columns: repeat(4, 1fr); }
-    .sld { page: sld; break-before: page; height: 270mm; break-inside: avoid; overflow: hidden; }
-    .sld-frame { position: relative; box-sizing: border-box; height: 100%; border: 0.7mm solid #000; display: flex; flex-direction: column; }
-    .sld-body { flex: 1; min-height: 0; padding: 3mm; display: flex; align-items: center; justify-content: center; overflow: hidden; } .sld-body svg { width: 100%; height: 100%; }
-    .sld-foot { position: relative; flex: none; display: flex; align-items: flex-end; justify-content: space-between; min-height: var(--tbh); }
-    .sld-meta { flex: 1; min-width: 0; padding: 3mm; font-size: 9px; line-height: 1.4; color: #222; overflow-wrap: anywhere; } .sld-meta b { font-size: 11px; display: block; color: #000; }
-    ${tbCss}
-    .sld-foot .tb, .sld-foot .tbx { position: static; flex: none; margin: 0; box-shadow: none; }
-    .sld-foot .tbx table { margin: 0; box-shadow: none; }
-  </style></head><body>${cover}${documentControlHtml(doc)}${calcRecordHtml(plan.record)}${contents}${basisHtml}${body}${resultsHtml}${appendixHtml}
+    ${sharedCss}
+  </style></head><body>${cover}${contents}${basisHtml}${body}${resultsHtml}${appendixHtml}
 
 </body></html>`;
 }

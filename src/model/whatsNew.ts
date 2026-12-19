@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.545', date: '2026-12-20',
+    items: [
+      { title: 'Reports: one cover page', text: 'Calculation reports, design reports and issue packages open with one cover page: project details, revision history and sign-off. The calculation record moves to the last appendix, and a single study prints on its own without the report wrapper.' }
+    ]
+  },
+  {
     version: '2.544', date: '2026-12-20',
     items: [
       { title: 'Reports: consistent numbers and status words', text: 'PDF reports round currents, powers, fault levels and voltage drops the same way everywhere, give units once in the column heading, and use five status words: PASS, WARNING, FAIL, NOT CHECKED and DATA REQUIRED.' }

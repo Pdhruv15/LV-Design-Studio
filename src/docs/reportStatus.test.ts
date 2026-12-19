@@ -21,8 +21,10 @@ describe('report statuses follow every check', () => {
     expect(s.statuses).toContain('bad');
     expect(s.summary[0].status).toBe('bad');
     expect(s.verification!.rows.some((r) => r.some((c) => typeof c === 'object' && 's' in c && c.s === 'bad'))).toBe(true);
-    const html = buildStudyReportHtml(run.project, scope, [s], { title: 'T' });
+    const html = buildStudyReportHtml(run.project, scope, [s, buildSection('lf', data, scope)], { title: 'T' });
     expect(html).toMatch(/<td class="bad">\d+ pass · \d+ warning · 1 fail<\/td>/);
+    const singleHtml = buildStudyReportHtml(run.project, scope, [s], { title: 'T' });
+    expect(singleHtml).toMatch(/Overall status: <span class="bad"><span class="st">FAIL<\/span><\/span> <span>\(\d+ pass · \d+ warning · 1 fail\)<\/span>/);
     const v = validateReport({ project: run.project, meta: { title: 'T' }, scope, sections: [s], data, stale: [], designBasis: false, resultsSummary: false });
     expect(v.some((x) => x.level === 'error' && /Cable and breaker sizing: 1 check/.test(x.message))).toBe(true);
     expect(unresolvedChecks([s]).some((u) => u.item.startsWith(target) && u.status === 'bad')).toBe(true);

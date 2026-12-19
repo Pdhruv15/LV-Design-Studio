@@ -50,7 +50,7 @@ const missing = (x?: string): Cell => (x ? x : { v: NOT_DEFINED, s: 'data' });
  * PDF only; the Word contents is a field Word fills in (Update field). */
 export function buildStudyDocx(project: Project, scope: Scope, sections: Section[], meta: ReportMeta, opts: ReportOptions = {}): Document {
   const plan = planReport(project, scope, sections, meta, [], opts);
-  const { doc, sections: active, basisData, resultsData, appendices, basisNo, secNo, resNo } = plan;
+  const { single, doc, sections: active, basisData, resultsData, appendices, basisNo, secNo, resNo } = plan;
   const logo = logoRun(project);
   const tableNo = { n: 0 };
   const out: (Paragraph | Table | TableOfContents)[] = [];
@@ -67,27 +67,36 @@ export function buildStudyDocx(project: Project, scope: Scope, sections: Section
   const sign = () => table(['Role', 'Name', 'Signature', 'Date'], ([['Prepared by', doc.preparedBy], ['Checked by', doc.checkedBy], ['Approved by', doc.approvedBy]] as const).map(([k, v]) => [k, missing(v), '', '']));
   const revText = doc.revision ? `${doc.revision}${doc.revisionDate ? ` (${doc.revisionDate})` : ''}` : undefined;
 
-  // Cover
+  if (single) {
+    const x = sections[0];
+    out.push(new Paragraph({ heading: HeadingLevel.HEADING_1, children: [new TextRun(doc.title)] }), P(`${doc.projectName} · Scope: ${scopeText(project, scope)}`, { color: '5B6B82' }));
+    if (x.statuses.length) {
+      const w = x.statuses.includes('bad') ? 'bad' : x.statuses.includes('warn') ? 'warn' : 'ok';
+      out.push(new Paragraph({ children: [new TextRun('Overall status: '), new TextRun({ text: LABEL[w], bold: true, color: COLOR[w] })] }));
+    }
+    if (x.inputs?.length) { h3('Input'); kvT(x.inputs); }
+    if (x.criteria?.length) { h3('Design criteria'); kvT(x.criteria); }
+    h3('Method'); out.push(...bullets(x.method));
+    h3('Result'); kvT(x.summary.map((k) => [k.label, k.status ? { v: k.value, s: k.status } : k.value]));
+    for (const t of x.tables.filter((y) => !y.appendix)) tbl(t.title, t.headers, t.rows);
+    if (x.cards?.length) { h3('Selection — major feeders'); for (const c of x.cards) out.push(P(c.title, { bold: true }), table(['Item', 'Value'], c.rows.map(([k, v]) => [k, v]))); }
+    if (x.verification) tbl(`Verification — ${x.verification.title}`, x.verification.headers, x.verification.rows);
+    for (const t of x.tables.filter((y) => y.appendix)) tbl(t.title, t.headers, t.rows);
+    out.push(P(`Results must be checked by a qualified engineer before submission. ${CALC_DISCLAIMER}${cableDataNotice(project) ? ` ${cableDataNotice(project)}` : ''}`, { size: 16, color: '5B6B82' }));
+  } else {
+  // ONE cover page: identification, compact revision history (last 4), sign-off
   if (logo) out.push(new Paragraph({ alignment: AlignmentType.RIGHT, children: [logo] }));
   out.push(P(doc.projectName, { color: '5B6B82' }), new Paragraph({ heading: HeadingLevel.TITLE, children: [new TextRun({ text: doc.title })] }));
   kvT([['Project', doc.projectName], ['Project no.', missing(doc.projectNo)], ['Client', missing(doc.client)], ['Consultant', missing(doc.consultant)], ['Contractor', missing(doc.contractor)],
     ...(doc.location ? [['Plot / area', doc.location] as [string, Cell]] : []), ['Scope', scopeText(project, scope)], ['Studies', active.map((x) => x.title).join('; ')],
     ['System', `${project.voltageV} V, 3-phase + N, ${project.frequencyHz} Hz, TN-S`], ['Document no.', missing(doc.docNo)], ['Revision', missing(revText)], ['Date', doc.date], ['Issue status', missing(doc.issueStatus)]]);
-  out.push(P(''), sign(), P(`Results must be checked by a qualified engineer before submission. ${CALC_DISCLAIMER}${cableDataNotice(project) ? ` ${cableDataNotice(project)}` : ''}`, { size: 16, color: '5B6B82' }));
-
-  // Document control and contents (unnumbered)
-  prefix = '';
-  out.push(new Paragraph({ heading: HeadingLevel.HEADING_2, pageBreakBefore: true, children: [new TextRun('Document control')] }));
-  h3('Document information');
-  kvT([['Document title', doc.title], ['Document no.', missing(doc.docNo)], ['Project', doc.projectName], ['Project no.', missing(doc.projectNo)], ['Current revision', missing(revText)], ['Issue status', missing(doc.issueStatus)], ['Date of this print', doc.date]]);
   h3('Revision history');
-  out.push(doc.revisions.length ? table(['Rev.', 'Date', 'Description', 'By'], [...doc.revisions].reverse().map((r) => [r.id, r.date, r.description, missing(r.by)])) : P('No revision has been issued for this project. This report is an unissued draft.', { color: COLOR.warn }));
+  out.push(doc.revisions.length ? table(['Rev.', 'Date', 'Description', 'By'], [...doc.revisions].reverse().slice(0, 4).map((r) => [r.id, r.date, r.description, missing(r.by)])) : P('No revision has been issued for this project. This report is an unissued draft.', { color: COLOR.warn }));
   h3('Prepared, checked and approved');
-  out.push(sign());
-  out.push(new Paragraph({ heading: HeadingLevel.HEADING_2, children: [new TextRun('Calculation record')] }));
-  out.push(P('What these results were calculated from, with what, and how far they can be relied on.', { italics: true, size: 16 }));
-  kvT(plan.record.rows.map((r) => [r.label, r.lines.join('; ')]));
-  out.push(new Paragraph({ children: [new TextRun({ text: `Validation status: ${plan.record.status}. `, bold: true }), new TextRun(plan.record.statusText)] }));
+  out.push(sign(), P(`Results must be checked by a qualified engineer before submission. ${CALC_DISCLAIMER}${cableDataNotice(project) ? ` ${cableDataNotice(project)}` : ''}`, { size: 16, color: '5B6B82' }));
+
+  // Contents (unnumbered)
+  prefix = '';
   out.push(new Paragraph({ heading: HeadingLevel.HEADING_2, pageBreakBefore: true, children: [new TextRun('Contents')] }),
     new TableOfContents('Contents', { hyperlink: true, headingStyleRange: '1-1' }),
     P('If the page numbers are missing, right-click the contents and choose Update field.', { italics: true, size: 16, color: '5B6B82' }));
@@ -189,8 +198,14 @@ export function buildStudyDocx(project: Project, scope: Scope, sections: Section
   for (const a of appendices) {
     section(`Appendix ${a.letter}`, a.title);
     if (a.kind === 'sld') out.push(P('The single line diagrams are A3 sheets in the PDF report.', { italics: true }));
+    if (a.kind === 'record' && a.record) {
+      out.push(P('What these results were calculated from, with what, and how far they can be relied on.', { italics: true, size: 16 }));
+      kvT(a.record.rows.map((r) => [r.label, r.lines.join('; ')]));
+      out.push(new Paragraph({ children: [new TextRun({ text: `Validation status: ${a.record.status}. `, bold: true }), new TextRun(a.record.statusText)] }));
+    }
     for (const ref of a.refs) tbl(ref.title, ref.headers, ref.rows);
     for (const { section: s, table: t } of a.tables) tbl(s && active.length > 1 ? `${s.title} — ${t.title ?? ''}` : t.title, t.headers, t.rows);
+  }
   }
 
   const frame = pageFrame(doc);
@@ -202,7 +217,7 @@ export function buildStudyDocx(project: Project, scope: Scope, sections: Section
     features: { updateFields: true },
     styles: { default: { document: { run: { font: 'Arial', size: 20 } } } },
     sections: [{
-      properties: { titlePage: true, page: { size: { orientation: PageOrientation.LANDSCAPE }, margin: { top: 900, bottom: 720, left: 720, right: 720 } } },
+      properties: { titlePage: !single, page: { size: { orientation: PageOrientation.LANDSCAPE }, margin: { top: 900, bottom: 720, left: 720, right: 720 } } },
       headers: { default: new Header({ children: [new Paragraph({ children: [small(headText)] })] }), first: new Header({ children: [] }) },
       footers: {
         default: new Footer({ children: [new Paragraph({ children: [small(`${frame.footerLeft}   ·   Page `), new TextRun({ children: [PageNumber.CURRENT], size: 14, color: '5B6B82' }), small(' of '), new TextRun({ children: [PageNumber.TOTAL_PAGES], size: 14, color: '5B6B82' })] })] }),

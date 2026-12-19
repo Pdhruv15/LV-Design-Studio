@@ -65,6 +65,22 @@ describe('PDF privacy', () => {
     const bytes = await renderPdf(buildReportHtml(sampleProject), { pageSize: 'A4' });
     expect((await PDFDocument.load(bytes!)).getAuthor()).toBe(PROFILE);
   });
+
+  it('does not double-stamp a pdf-lib frame when HTML already uses CSS @page counters', async () => {
+    const twoPage = async () => {
+      const d = await PDFDocument.create();
+      d.addPage([842, 595]);
+      d.addPage([842, 595]);
+      return d.save();
+    };
+    (window as unknown as { lvds: unknown }).lvds = { files: { pdfBytes: twoPage } };
+    const cssHtml = '<html><head><style>@page { @bottom-right { content: "Page " counter(page) " of " counter(pages); } }</style></head><body>Hi</body></html>';
+    const noFrame = await renderPdf(cssHtml, { cssPages: true, frame: { headerLeft: 'Co', headerRight: 'Proj · Title', footerLeft: 'Doc' } });
+    const withFrame = await renderPdf('<html><head></head><body>Hi</body></html>', { cssPages: true, frame: { headerLeft: 'Co', headerRight: 'Proj · Title', footerLeft: 'Doc' } });
+    const textOf = async (b: Uint8Array) => new TextDecoder('latin1').decode(await (await PDFDocument.load(b)).save({ useObjectStreams: false }));
+    expect(await textOf(withFrame!)).toContain('/BaseFont /Helvetica');
+    expect(await textOf(noFrame!)).not.toContain('/BaseFont /Helvetica');
+  });
 });
 
 describe('PDF page setup', () => {
