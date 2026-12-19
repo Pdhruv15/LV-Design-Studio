@@ -18,7 +18,7 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.519', date: '2026-12-19',
+    version: '2.523', date: '2026-12-19',
     items: [
       { title: 'Earth fault loop on a busway without integral PE', text: 'For a busbar riser marked Busway PE → None (separate), the earth fault loop to each tap-off board now runs back through the earth riser cable (its typed size, 95 mm² when none is readable) instead of the busway housing. Phase faults are unchanged.' }
     ]
