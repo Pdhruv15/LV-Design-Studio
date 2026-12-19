@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.537', date: '2026-12-19',
+    items: [
+      { title: 'Assistant: delete, move and rename, asked twice', text: 'The Project Assistant now reads: delete DB-12, delete circuit DB-12-C3, move DB-14 under SMDB-02, rename Tower A to Block A and rename level GF in Tower A to Lobby. A change to what is already there asks twice (Continue, then a named button such as Delete DB-12) and can be undone, circuits included. Requests that name more than one board are still declined.' }
+    ]
+  },
+  {
     version: '2.530', date: '2026-12-19',
     items: [
       { title: 'MV side: RMUs as one table', text: 'The MV side RMUs tab is now one table in the load schedule\'s style, one section per loop with the RMUs in ring order. Edit the configuration, kV, busbar A, kA · s, insulation, normally open point, tee-off device, fuse and owner in the cells; ring in and out, tee-offs used, fault level and status are worked out. Type a name in the blank row to add an RMU, and use Same ratings for all RMUs to copy one RMU\'s ratings to the rest. Double-click a row for Edit RMU.' }
