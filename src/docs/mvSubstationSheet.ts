@@ -55,7 +55,7 @@ const ratioText = (project: Project, boardId: string): string => {
 };
 
 /** The text of the loop's label row: "LOOP 1 — 11 kV · 3C × 240 mm² · 400 A". */
-function loopLabel(loop?: MvLoop): string {
+export function loopLabel(loop?: MvLoop): string {
   if (!loop) return 'NO LOOP';
   const parts = [loop.kv ? `${loop.kv} kV` : '', loop.cable?.trim() ?? '', loop.ratedA ? `${loop.ratedA} A` : ''].filter(Boolean);
   return `${loop.name.toUpperCase()}${parts.length ? ` — ${parts.join(' · ')}` : ''}`;

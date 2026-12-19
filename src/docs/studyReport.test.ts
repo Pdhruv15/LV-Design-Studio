@@ -100,6 +100,47 @@ describe('study reports for part of the network', () => {
     const wb = buildStudyWorkbook(sampleProject, scope, sections, { title: 'x' });
     expect(wb.worksheets.map((w) => w.name)).toEqual(['Cover', 'Short circuit', 'Load flow & voltage drop']);
   });
+
+  it('Excel study workbook sets landscape fit-to-width, printArea, printTitlesRow, wrapped cells and sized columns (A3 only when very wide)', () => {
+    const scope = scopeOf(sampleProject, { boards: [], downstream: true });
+    const single = buildSection('cable', data, scope); // 1 table
+    const multi = buildSection('sc', data, scope); // multiple tables
+    const wide = {
+      key: 'busbar' as const,
+      title: 'Wide study',
+      method: [],
+      summary: [],
+      statuses: [],
+      tables: [{
+        title: 'Wide table',
+        headers: Array.from({ length: 15 }, (_, i) => `Column heading number ${i + 1}`),
+        rows: [Array.from({ length: 15 }, (_, i) => `Long descriptive value ${i + 1}`)]
+      }]
+    };
+    const wb = buildStudyWorkbook(sampleProject, scope, [single, multi, wide], { title: 'Study report' });
+    const cover = wb.getWorksheet('Cover')!;
+    expect(cover.pageSetup).toMatchObject({ paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printArea: `A1:B${cover.rowCount}` });
+    expect(cover.getRow(3).getCell(2).alignment?.wrapText).toBe(true);
+
+    const wsSingle = wb.getWorksheet('Cable & breaker sizing')!;
+    expect(wsSingle.pageSetup).toMatchObject({ paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 });
+    expect(wsSingle.pageSetup.printArea).toMatch(/^A1:[A-Z]+\d+$/);
+    const headIdx = Number(wsSingle.pageSetup.printTitlesRow?.split(':')[0]);
+    expect(wsSingle.pageSetup.printTitlesRow).toBe(`${headIdx}:${headIdx}`);
+    expect(wsSingle.getRow(headIdx).getCell(1).value).toBe(single.tables[0].headers[0]);
+    expect(wsSingle.getRow(headIdx).getCell(1).alignment?.wrapText).toBe(true);
+    expect(wsSingle.getRow(headIdx + 1).getCell(1).alignment?.wrapText).toBe(true);
+    // Column widths vary with content rather than a uniform 16-char width.
+    const widths = Array.from({ length: single.tables[0].headers.length }, (_, i) => wsSingle.getColumn(i + 1).width);
+    expect(new Set(widths).size).toBeGreaterThan(2);
+
+    const wsMulti = wb.getWorksheet('Short circuit')!;
+    expect(wsMulti.pageSetup).toMatchObject({ paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '1:2' });
+    expect(wsMulti.pageSetup.printArea).toMatch(/^A1:[A-Z]+\d+$/);
+
+    const wsWide = wb.getWorksheet('Busbar risers')!;
+    expect(wsWide.pageSetup).toMatchObject({ paperSize: 8, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 });
+  });
 });
 
 describe('report scope is explicit', () => {

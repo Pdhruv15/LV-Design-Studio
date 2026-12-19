@@ -1,6 +1,7 @@
 import type { Project } from '../types';
 import { rmuRecord } from '../calc/hvSupply';
 import { updateRmu } from './hvSupply';
+import { assignRmuLoop } from './mvLoops';
 import { newBoard, type DropResult } from './sldEdit';
 import { nextRmus, rmuNames, txTag, withTransformer } from './transformers';
 import { rmuChoices, txRmu } from './substations';
@@ -70,6 +71,20 @@ export function addRmu(project: Project, substation?: string): DropResult {
   const name = nextRmus(project, 1)[0];
   const ss = substation?.trim();
   return { project: updateRmu(project, name, { config: 'RRT', ...(ss ? { substation: ss } : {}) }), message: `Added ${name} (RRT, no transformer yet): right-click it → Add transformer and main board` };
+}
+
+/** A new RMU record on the MV side's RMUs tab (RRT, feeding nothing yet): named `name` (refused when it is taken) or the
+ * next free RMU-n, in `substation` and on loop `loopId` when given. */
+export function addRmuNamed(project: Project, opts: { name?: string; substation?: string; loopId?: string } = {}): DropResult & { name?: string } {
+  const typed = opts.name?.trim();
+  if (typed && (known(project, typed) || [...rmuNames(project), ...(project.rmus ?? []).map((r) => r.name)].some((n) => n.trim().toLowerCase() === typed.toLowerCase()))) {
+    return { project, message: `${typed} is already an RMU` };
+  }
+  const name = typed || nextRmus(project, 1)[0];
+  const ss = opts.substation?.trim();
+  let p = updateRmu(project, name, { config: 'RRT', ...(ss ? { substation: ss } : {}) });
+  if (opts.loopId) p = assignRmuLoop(p, name, opts.loopId);
+  return { project: p, name, message: `Added ${name} (RRT, no transformer yet) (undo with ⌘Z)` };
 }
 
 /** Remove an RMU record that feeds nothing (one undo step); refused while a board names it. */
