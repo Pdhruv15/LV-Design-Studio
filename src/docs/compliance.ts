@@ -92,8 +92,20 @@ export function buildResults(data: CalcData, scope: Scope): Results {
     : { check: 'Generator loading', item: 'Standby generator', calculated: `${fig.power(gen.demandKva)} kVA`, requirement: 'Installed rating not defined', margin: '—', status: 'data' });
   const fault = pick(circuits, (r) => r.breakerFaultKA - r.feeder.breakerIcuKa);
   if (fault) compliance.push({ check: 'Fault level (breaking capacity)', item: fault.feeder.id, calculated: `${fig.fault(fault.breakerFaultKA)} kA`, requirement: `${fault.feeder.breakerIcuKa} kA`, margin: `${fig.fault(fault.feeder.breakerIcuKa - fault.breakerFaultKA)} kA`, status: circuits.some((r) => r.icuStatus === 'bad') ? 'bad' : circuits.some((r) => r.faultAssumed) ? 'nc' : worst(circuits.map((r) => r.icuStatus)) });
-  const vd = pick(withFinals, (r) => r.vdTotalPct);
-  if (vd) compliance.push({ check: 'Voltage drop', item: vd.feeder.id, calculated: `${fig.pct(vd.vdTotalPct)} %`, requirement: `${p.vdLimitPct} %`, margin: `${fig.pct(p.vdLimitPct - vd.vdTotalPct)} %`, status: worst(withFinals.map((r) => r.vdStatus)) });
+  const vdPool = withFinals.filter((r) => !r.feeder.generation);
+  const vd = vdPool.reduce<FeederResult | undefined>((a, r) => {
+    if (!a) return r;
+    const fa = Number.isFinite(a.vdTotalPct), fr = Number.isFinite(r.vdTotalPct);
+    if (fa !== fr) return fr ? a : r;
+    return r.vdTotalPct > a.vdTotalPct ? r : a;
+  }, undefined);
+  if (vd) compliance.push({
+    check: 'Voltage drop', item: vd.feeder.id,
+    calculated: Number.isFinite(vd.vdTotalPct) ? `${fig.pct(vd.vdTotalPct)} %` : '—',
+    requirement: `${p.vdLimitPct} %`,
+    margin: Number.isFinite(vd.vdTotalPct) ? `${fig.pct(p.vdLimitPct - vd.vdTotalPct)} %` : '—',
+    status: !Number.isFinite(vd.vdTotalPct) ? 'data' : worst(vdPool.map((r) => r.vdStatus))
+  });
   const amp = pick(withFinals, (r) => r.ib / r.ampacity);
   if (amp) compliance.push({ check: 'Cable capacity (Ib ≤ Iz)', item: amp.feeder.id, calculated: `${fig.current(amp.ib)} A`, requirement: `${fig.current(amp.ampacity)} A`, margin: `${fig.current(amp.ampacity - amp.ib)} A`, status: worst(withFinals.map((r) => r.ampacityStatus)) });
   if (withFinals.length) {

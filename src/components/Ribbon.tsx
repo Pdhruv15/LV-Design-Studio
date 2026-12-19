@@ -35,6 +35,7 @@ import type { ElvDeviceType } from '../elv/devices';
 import { coverageSystems, fillChoices } from './elv/elvLabels';
 import CadDeviceGallery from './cad/CadDeviceGallery';
 import { isNode, useOwnerWindow } from './detached/ownerWindow';
+import type { MvSideRibbon } from './mvRibbon';
 
 export type BomCommand = 'boq' | 'scope' | 'changes' | 'variations' | 'circuits' | 'excel' | 'pdf' | 'summary-pdf' | 'rates-sheet' | 'import' | 'save-list' | 'add-item' | 'add-section' | 'extras' | 'wastage' | 'markup' | 'document' | 'issue-rev';
 export type RibbonTab = 'schedule' | 'sld' | 'mv' | 'home' | 'concept' | 'schematic' | 'detailed' | 'cad' | 'sheets' | 'spec' | 'reports' | 'issue' | 'cost' | 'standards';
@@ -212,6 +213,9 @@ export interface RibbonActions {
     /** The project has a panel with a format of the user's (a sheet linked to a board, or a format for a category): Export → PDF: my format, all panels works. */
     sheetFormats: boolean;
   };
+  /** The MV side tab's row tools: the tab on screen and what Add, Fill down, Edit, Delete, Copy and Paste act on. Published by
+   * the MV side page while it is on screen; without it they are greyed. */
+  mvSide?: MvSideRibbon;
   // Home: projects
   onNew: () => void;
   onSave: () => void;
@@ -451,7 +455,7 @@ export const CAPTIONS: Record<RibbonTab, string[]> = {
   detailed: ['Run', 'Calculate', 'Stage'],
   cad: ['Draw', 'Modify', 'Text', 'Blocks', 'Layers', 'Properties', 'Measure and view', 'Markup', 'On panels', 'Sheet',
     'Rooms', 'Cables and boards', 'Devices', 'Level', 'Edit devices', 'Wiring', 'Reference', 'Sheet set', 'Layout', 'Layout viewports', 'Plot', 'Publish', 'Export', 'Dimensions', 'Centre lines', 'Leaders', 'Tags', 'Tables', 'Markup'],
-  mv: ['MV side'],
+  mv: ['MV side', 'Rows', 'Copy and undo'],
   sheets: [],
   spec: [],
   reports: ['Schedules', 'Drawings and reports'],
@@ -947,12 +951,32 @@ export default function Ribbon({ tab: tabProp, onTab, a, only }: { tab: RibbonTa
     ]
   ];
 
+  // The MV side tab's own tools. The page publishes them; they act on the active row of the grid on screen.
+  const mvs = a.mvSide;
+  const mvOff = !mvs ? 'On the MV side page' : undefined;
+  const mvRowOff = mvOff ?? (mvs?.row ? undefined : 'Click a row on the grid first');
+  const mvGroups: Tool[][] = [
+    [
+      { label: mvs?.add.label ?? 'Add', icon: ListPlus, title: mvOff ?? mvs?.add.title ?? '', onClick: () => mvs?.onAdd(), disabled: !!mvOff,
+        menu: mvs?.add.menu?.map((m) => ({ label: m.label, title: m.title, onClick: () => mvs.onAdd(m.kind) })) },
+      sm({ label: 'Fill down', icon: ArrowDownToLine, title: mvOff ?? 'Fill down (Ctrl/⌘ D): the top cell of the selected cells copied down them', onClick: () => mvs?.onFillDown(), disabled: !!mvOff }),
+      sm({ label: 'Edit', icon: Pencil, title: mvRowOff ?? mvs?.editBlock ?? `Edit ${mvs?.row} (or double-click the row)`, onClick: () => mvs?.onEditRow(), disabled: !!mvRowOff || !!mvs?.editBlock, col: true }),
+      sm({ label: 'Delete', icon: Trash2, title: mvRowOff ?? mvs?.rowBlock ?? `Delete ${mvs?.row}`, onClick: () => mvs?.onDeleteRow(), disabled: !!mvRowOff || !!mvs?.rowBlock })
+    ],
+    [
+      sm({ label: 'Copy', icon: Copy, title: mvOff ?? 'Copy the selected cells (Ctrl/⌘ C)', onClick: () => mvs?.onCopy(), disabled: !!mvOff }),
+      sm({ label: 'Paste', icon: ClipboardPaste, title: mvOff ?? 'Paste from the clipboard at the selected cell (Ctrl/⌘ V)', onClick: () => mvs?.onPaste(), disabled: !!mvOff }),
+      sm({ label: 'Undo', icon: Undo2, title: 'Undo (⌘Z / Ctrl+Z)', onClick: a.onUndo, disabled: !a.canUndo, col: true }),
+      sm({ label: 'Redo', icon: Redo2, title: 'Redo (⇧⌘Z / Ctrl+Y)', onClick: a.onRedo, disabled: !a.canRedo })
+    ]
+  ];
+
   const stageGroups: Record<Exclude<RibbonTab, 'schedule' | 'sld'>, Tool[][]> = {
     mv: [[
       view('mv-side', 'MV side', Zap, 'MV side: substation schedule, grid supply, generators and sync panel, transformers and RMUs'),
       view('sizing', 'Tx & Gen sizing', TxGenSizingIcon, 'Transformer and generator sizing: size list, duty / standby, generator boards and motor start'),
       view('substation-area', 'Substation area', Building2, 'Minimum substation, RMU and LV room areas (Dubai Municipality DM-D-013)')
-    ]],
+    ], ...mvGroups],
     sheets: [],
     spec: [],
     home: [

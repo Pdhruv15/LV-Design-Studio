@@ -1,4 +1,5 @@
 import type { DxfPrimitive } from '../docs/dxf';
+import { CAP_EM } from '../docs/dxfLayout';
 import { escapeHtmlAttr } from '../util/escape';
 
 /** Markups drawn on one sheet: revision clouds, notes, callouts, arrows,
@@ -175,7 +176,7 @@ export function markupDxf(markups: SheetMarkup[], paperH: number): DxfPrimitive[
   for (const m of markups) {
     const layer = markupColor(m).layer, sh = shapesOf(m);
     for (const p of sh.polylines) out.push({ type: 'polyline', layer, closed: p.closed, points: p.pts.map(([x, y]): Pt => [x, paperH - y]) });
-    for (const t of sh.texts) out.push({ type: 'text', layer, x: t.x, y: paperH - t.y, height: t.size, text: t.text });
+    for (const t of sh.texts) out.push({ type: 'text', layer, x: t.x, y: paperH - t.y, height: t.size * CAP_EM, text: t.text });
   }
   return out;
 }

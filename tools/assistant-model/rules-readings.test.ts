@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { readCommand } from '../../src/assistant/reader';
+import { readCommand } from './reading';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const VENV_DIR = join(HERE, '.venv');

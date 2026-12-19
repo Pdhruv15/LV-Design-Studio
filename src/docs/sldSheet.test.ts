@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../data/sampleProject';
+import { issueRevision } from '../model/revisions';
 import { STANDARD_BLOCK, standardTemplate, templateKindOf, templateOf, titleBlockHtml } from '../model/titleBlock';
 import type { Project } from '../types';
+import { buildSheetDxfPages } from './sheetDxf';
 import { buildSldSheetHtml, legendColsFor, legendColumnFits, partDrawing, stripInnerMm, zoneFields } from './sldSheet';
 
 /** The band along a drawing sheet's foot: the revision table and the title block share its rows, and the frame draws
@@ -51,6 +53,27 @@ describe('drawing sheet band', () => {
     const doc = parse(buildSldSheetHtml(withTemplate(t), svg, 'A3', one));
     expect([...doc.querySelectorAll('.band .rv tr')].map((r) => (r as HTMLElement).style.height)).toEqual(t.rows.map((h) => `${h}mm`));
     expect(doc.querySelector('.rvx')).toBeNull();
+  });
+
+  it('a custom title block\'s revisions cell prints the sheet\'s own revision history in PDF, matching DXF', () => {
+    const revTemplate = {
+      id: 'with-revs', name: 'With revisions', cols: [90, 90], rows: [20, 30],
+      cells: [
+        { id: 't', r: 0, c: 0, cs: 2, kind: 'text' as const, text: '{DrawingTitle}' },
+        { id: 'n', r: 1, c: 0, kind: 'text' as const, text: '{DrawingNo}' },
+        { id: 'rev', r: 1, c: 1, kind: 'revisions' as const, text: '', caption: 'REVISIONS' }
+      ]
+    };
+    const p: Project = issueRevision(withTemplate(revTemplate), { date: '2026-09-01', description: 'Project baseline', by: 'QA' });
+    const sheet = { ...one, history: [{ id: 'B', date: '2026-10-12', description: 'Sheet issue B' }] };
+    const doc = parse(buildSldSheetHtml(p, svg, 'A3', sheet));
+    const tbxText = doc.querySelector('.tbx')!.textContent ?? '';
+    expect(tbxText).toContain('Sheet issue B');
+    expect(tbxText).toContain('12 Oct 2026');
+    expect(tbxText).not.toContain('Project baseline');
+    const dxf = buildSheetDxfPages(p, svg, 'A3', sheet)[0].data;
+    expect(dxf).toContain('Sheet issue B');
+    expect(dxf).not.toContain('Project baseline');
   });
 
   it('a template lower than the revision table: the table stands taller, closed down to the template', () => {
@@ -259,6 +282,95 @@ describe('the title of a part of the network (SLD → Show, then Export)', () =>
     expect(partDrawing({}, 'TX-2').title).toBe('SINGLE LINE DIAGRAM — TX-2');
     const d = { title: 'MAIN LV SLD' };
     expect(partDrawing(d)).toBe(d);
+  });
+});
+describe('continuation sheets for overflowing legend column and legend sheet', () => {
+  const legendAt = (h: number) => `<svg viewBox="0 0 369.6 ${h}" data-w="369.6" data-h="${h}"></svg>`;
+
+  it('spills overflowing legend-column cables, abbreviations, notes and summary onto continuation sheets of the same size and title block', () => {
+    const cables = Array.from({ length: 45 }, (_, i) => ({ ref: i + 1, text: `CableRef${i + 1} 4C × 185 mm² Cu XLPE/SWA/PVC`, fireRated: i === 0 }));
+    const abbreviations: [string, string][] = Array.from({ length: 18 }, (_, i) => [`AB${i + 1}`, `Abbreviation item ${i + 1}`]);
+    const notes = Array.from({ length: 16 }, (_, i) => `Column note ${i + 1}: verify installation before energising.`);
+    const summary = { title: 'RISER SUMMARY', rows: [['Boards', '12'], ['Total kW', '450']] as [string, string][] };
+    const html = buildSldSheetHtml(sampleProject, svg, 'A3', {
+      ...one,
+      legendSvg: legendAt(32 + 12 * 26 + 8),
+      cables,
+      abbreviations,
+      notes,
+      summary,
+      furniture: { notesPlace: 'column' }
+    });
+    const doc = parse(html);
+    const sheets = [...doc.querySelectorAll('.sheet')];
+    expect(sheets.length).toBeGreaterThan(1);
+    expect(html).toContain('@page { size: 420mm 297mm; margin: 0; }');
+
+    // Page 1 has continuation notice; continuation sheet has title block with -C1 suffix and banner.
+    expect(sheets[0].querySelector('.cont-note')?.textContent).toContain('E-SLD-001-C1');
+    expect(sheets[1].textContent).toContain('E-SLD-001-C1');
+    expect(sheets[1].querySelector('.cont-h')?.textContent).toContain('E-SLD-001 — CONTINUATION 1 OF');
+    expect(sheets[1].querySelectorAll('.cont-col').length).toBeGreaterThan(0);
+
+    // Every cable ref (1..45), fire note, abbreviation, note and summary row is present across the sheets.
+    const refs = [...doc.querySelectorAll('.cs td.n span')].map((e) => Number(e.textContent));
+    expect(refs).toEqual(cables.map((c) => c.ref));
+    expect(doc.querySelector('.cs p')?.textContent).toContain('NOTE:');
+    expect([...doc.querySelectorAll('.cs h5')].some((e) => e.textContent?.includes('(continued)'))).toBe(true);
+    const abbrCodes = [...doc.querySelectorAll('.abbr div span')].map((e) => e.textContent);
+    expect(abbrCodes).toEqual(abbreviations.map(([a]) => a));
+    const noteTexts = [...doc.querySelectorAll('.notes li')].map((e) => e.textContent);
+    expect(noteTexts).toEqual(notes);
+    expect(doc.querySelector('.sum')?.textContent).toContain('RISER SUMMARY');
+    expect(doc.querySelector('.sum')?.textContent).toContain('450');
+  });
+
+  it('spills overflowing legend-sheet abbreviations and notes onto continuation sheets with continued numbering', () => {
+    const abbreviations: [string, string][] = Array.from({ length: 60 }, (_, i) => [`LG${i + 1}`, `Legend term ${i + 1}`]);
+    const notes = Array.from({ length: 40 }, (_, i) => `General note ${i + 1}: all materials and workmanship shall conform to project specification.`);
+    const html = buildSldSheetHtml({ ...sampleProject, drawing: { ...sampleProject.drawing, notes } }, '', 'A3', {
+      ...one,
+      no: 'E-SLD-000',
+      legendSvg: `<svg viewBox="0 0 1600 450" data-w="1600" data-h="450"></svg>`,
+      legendSheet: true,
+      abbreviations
+    });
+    const doc = parse(html);
+    const sheets = [...doc.querySelectorAll('.sheet')];
+    expect(sheets.length).toBeGreaterThan(1);
+    expect(sheets[1].textContent).toContain('E-SLD-000-C1');
+    expect([...doc.querySelectorAll('.abbr div span')].map((e) => e.textContent)).toEqual(abbreviations.map(([a]) => a));
+    expect([...doc.querySelectorAll('.notes li')].map((e) => e.textContent)).toEqual(notes);
+    const ols = [...doc.querySelectorAll<HTMLOListElement>('.notes ol')];
+    if (ols.length > 1) {
+      const firstCount = ols[0].querySelectorAll('li').length;
+      expect(Number(ols[1].getAttribute('start'))).toBe(firstCount + 1);
+    }
+  });
+
+  it('applies the continuation suffix in custom and whole-border title blocks', () => {
+    const cables = Array.from({ length: 60 }, (_, i) => ({ ref: i + 1, text: `4C × 70 mm² Cu XLPE cable ${i + 1}` }));
+    const drawn = { id: 'tb-d', name: 'ACME', kind: 'drawn' as const, cols: [], rows: [], cells: [], size: { w: 180, h: 44 }, shapes: [{ kind: 'line' as const, x1: 0, y1: 0, x2: 180, y2: 0 }], texts: [{ id: 't1', x: 100, y: 40, h: 3.5, text: '{SheetNo}', tag: 'DWG_NO' }] };
+    const pCustom: Project = { ...sampleProject, titleTemplates: [drawn], drawing: { ...sampleProject.drawing, titleTemplateId: 'tb-d' } };
+    const htmlCustom = buildSldSheetHtml(pCustom, svg, 'A3', { ...one, cables });
+    expect(htmlCustom).toContain('>E-SLD-001</text>');
+    expect(htmlCustom).toContain('>E-SLD-001-C1</text>');
+
+    const border = { ...drawn, id: 'tb-b', size: { w: 420, h: 297 }, border: { paper: 'A3' as const, area: { x: 20, y: 10, w: 335, h: 277 } } };
+    const pBorder: Project = { ...sampleProject, titleTemplates: [border], drawing: { ...sampleProject.drawing, borderByPaper: { A3: 'tb-b' } } };
+    const htmlBorder = buildSldSheetHtml(pBorder, svg, 'A3', { ...one, cables });
+    expect(htmlBorder).toContain('>E-SLD-001</text>');
+    expect(htmlBorder).toContain('>E-SLD-001-C1</text>');
+  });
+
+  it('caps an oversized legend SVG with max-height instead of clipping symbols', () => {
+    const hugeLegend = legendAt(32 + 50 * 26 + 8); // ≈ 319 mm > A3 body height 233 mm
+    const html = buildSldSheetHtml(sampleProject, svg, 'A3', { ...one, legendSvg: hugeLegend, cables: [{ ref: 1, text: '4C × 70 mm²' }] });
+    const doc = parse(html);
+    expect(doc.querySelector('.lg.lg-cap')).not.toBeNull();
+    expect(html).toContain('.lg-cap svg { max-height:');
+    expect(doc.querySelectorAll('.sheet').length).toBeGreaterThan(1);
+    expect(doc.querySelector('.cs td.n span')?.textContent).toBe('1');
   });
 });
 
