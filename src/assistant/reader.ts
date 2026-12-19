@@ -40,6 +40,10 @@ export type SetupCommand =
   | { kind: 'building'; name: string; levels: string[] }
   | { kind: 'boards'; groups: BoardGroup[] }
   | { kind: 'jobFolder'; template: string }
+  | { kind: 'addCircuits'; panel: string; count: number; spare: boolean }
+  | { kind: 'copyBoard'; from: string; to: string }
+  | { kind: 'addBoard'; name: string; under: string }
+  | { kind: 'issueRevision'; description: string }
   | {
       kind: 'rename';
       mode: 'byLevel';
@@ -703,6 +707,79 @@ function expandBuildingLevelPart(part: string): string[] | null {
   return null;
 }
 
+const COUNT_WORDS: Record<string, number> = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12,
+};
+/** A board tag with a number, as typed: DB-12, SMDB 05, mdb-01. Bare types ("DB") are not a tag. */
+const BOARD_TAG_PAT = '((?:lv-mdb|lv-emdb|esmdb|emdb|emcc|smdb|mdb|mcc|edb|db)[\\s-]?[a-z]*\\d+[a-z0-9-]*)';
+const MAX_ADD_CIRCUITS = 24;
+
+function boardTagOf(raw: string): string | null {
+  const t = normalizeBoardTag(raw.replace(/^(\D+?)\s+(?=\d)/, '$1-'));
+  return t && t.length <= MAX_PANEL_NAME_LEN ? t : null;
+}
+
+/** Create commands with a fixed sentence: add circuits or spare ways to a board, copy a board, add a board under
+ * a parent, issue a revision, add a level to a building. None sets a rating, cable size, breaker or load. */
+function tryParseCreate(rawLine: string): Reading | null {
+  const line = stripTrailingPunct(rawLine);
+
+  const circuits = new RegExp(
+    `^(?:please\\s+)?add\\s+(\\d{1,3}|${Object.keys(COUNT_WORDS).join('|')})\\s+(?:(?:new|more|extra|blank)\\s+)?(spare\\s+ways?|spares?|circuits?|ways?)\\s+(?:to|on|in)\\s+${BOARD_TAG_PAT}$`,
+    'i',
+  ).exec(line);
+  if (circuits) {
+    const panel = boardTagOf(circuits[3]);
+    const count = /^\d+$/.test(circuits[1]) ? Number(circuits[1]) : COUNT_WORDS[circuits[1].toLowerCase()];
+    if (!panel) return null;
+    if (count < 1 || count > MAX_ADD_CIRCUITS) {
+      return { v: 1, type: 'unclear', ask: `I can add 1 to ${MAX_ADD_CIRCUITS} circuits at a time.` };
+    }
+    return { v: 1, type: 'setup', command: { kind: 'addCircuits', panel, count, spare: /spare/i.test(circuits[2]) } };
+  }
+
+  const copy = new RegExp(`^(?:please\\s+)?(?:copy|duplicate|clone)\\s+${BOARD_TAG_PAT}\\s+(?:as|to|into|called|named)\\s+${BOARD_TAG_PAT}$`, 'i').exec(line);
+  if (copy) {
+    const from = boardTagOf(copy[1]);
+    const to = boardTagOf(copy[2]);
+    if (!from || !to) return null;
+    return { v: 1, type: 'setup', command: { kind: 'copyBoard', from, to } };
+  }
+
+  const add = new RegExp(
+    `^(?:please\\s+)?(?:add|create|new)\\s+(?:a\\s+|one\\s+)?(?:(?:board|panel)\\s+)?${BOARD_TAG_PAT}\\s+(?:under|below|fed\\s+(?:from|by)|from|on)\\s+${BOARD_TAG_PAT}$`,
+    'i',
+  ).exec(line);
+  if (add) {
+    const name = boardTagOf(add[1]);
+    const under = boardTagOf(add[2]);
+    if (!name || !under) return null;
+    return { v: 1, type: 'setup', command: { kind: 'addBoard', name, under } };
+  }
+
+  const rev = /^(?:please\s+)?issue\s+(?:a\s+|the\s+|new\s+)?(?:(?:revision|rev)\b\s*(?:for\s+|:\s*)?)(.*)$/i.exec(line);
+  if (rev) {
+    const description = cleanValue(/^[a-z]{1,2}$/i.test(rev[1].trim()) ? `Rev ${rev[1].trim().toUpperCase()}` : rev[1]);
+    if (!description) return { v: 1, type: 'unclear', ask: 'What is the revision for? For example: issue revision for tender.' };
+    return { v: 1, type: 'setup', command: { kind: 'issueRevision', description } };
+  }
+
+  const level = /^(?:please\s+)?add\s+(?:level\s+|floor\s+)?(.+?)\s+(?:to|in|on)\s+((?:building|tower|block|villa|wing|podium)\s+.+)$/i.exec(line);
+  if (level) {
+    const parts = level[1].split(/\s*(?:,|&|\band\b)\s*/i).map((x) => x.trim()).filter(Boolean);
+    const codes: string[] = [];
+    for (const part of parts) {
+      const expanded = expandBuildingLevelPart(part);
+      if (!expanded) return null;
+      for (const c of expanded) if (!codes.includes(c)) codes.push(c);
+    }
+    if (codes.length === 0) return null;
+    codes.sort((a, b) => levelRank(a) - levelRank(b));
+    return { v: 1, type: 'setup', command: { kind: 'building', name: cleanValue(level[2]), levels: codes } };
+  }
+  return null;
+}
+
 function tryParseBuilding(rawLine: string): Reading | null {
   const m =
     /^(?:(?:add|create|new|set\s*up)\s+)?((?:building|tower|block|villa|wing|podium)\s+[^,:]+?)\s+(?:with|has|levels?|floors?)\s*:?\s*(.+)$/i.exec(
@@ -1168,6 +1245,12 @@ export function readCommand(text: string, opts?: ReaderOptions): Reading {
     const projectDetails = tryParseProjectDetails(norm);
     if (projectDetails) {
       return { v: 1, type: 'setup', command: projectDetails };
+    }
+
+    // 5b. Setup: create commands with a fixed sentence
+    const created = tryParseCreate(norm);
+    if (created) {
+      return created;
     }
 
     // 6. Setup: Building & levels (Rule 9)
