@@ -12,7 +12,9 @@ import {
   runChecksOf
 } from '../model/projectQueries';
 import type { Project } from '../types';
-import { listProjects, openProjectFull } from './project';
+import { isLiveRef, listProjects, openProjectFull } from './project';
+import { liveProject } from './live';
+import { LIVE_TOOLS } from './liveTools';
 import { EDIT_TOOLS } from './editTools';
 import { EXPORT_TOOLS } from './exportTools';
 import { EXCHANGE_TOOLS } from './exchangeTools';
@@ -46,6 +48,8 @@ export interface ToolContext {
   /** MCP: the AI client that called, from its own initialize message (clientLabel). Recorded on changes, proposals and
    * exports so the engineer can see which program made them. Absent on the command line and the local API. */
   client?: string;
+  /** The desktop app's data folder, where the live link's file is (src/headless/live.ts); absent = the usual one (tests set it). */
+  appData?: string;
 }
 
 /** A client's name and version as sent in MCP initialize: untrusted text, so letters, digits and a few marks only, and short. */
@@ -69,7 +73,7 @@ export interface Tool {
 
 export { circuitIssues, r };
 
-const project = z.string().describe('Project file name in the projects folder (with or without .lvds), as given by list_projects');
+const project = z.string().describe('Project file name in the projects folder (with or without .lvds), as given by list_projects; "@open" for the project open in the desktop app (live link, see app_status)');
 const statusFilter = z.enum(['bad', 'warn', 'all']).default('bad').describe('bad = failures only, warn = failures and items to check, all = everything');
 const limit = z.number().int().min(1).max(1000).default(50).describe('Most rows to return');
 const phases = z.union([z.literal(1), z.literal(3)]).default(3).describe('1 or 3 phase');
@@ -80,7 +84,8 @@ const pf = z.number().min(0).max(1).default(0.85).describe('Power factor');
 const rounded = (v: unknown): unknown => (typeof v === 'number' ? Math.round(v * 100) / 100 : Array.isArray(v) ? v.map(rounded) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, rounded(x)])) : v);
 
 async function open(args: Record<string, unknown>, ctx: ToolContext): Promise<{ p: Project; run: CalcRun }> {
-  const { project: p } = await openProjectFull({ ref: String(args.project ?? ''), folder: ctx.folder, anywhere: ctx.anywhere });
+  // "@open": the project open in the desktop app, over the live link (src/headless/live.ts), unsaved changes included.
+  const { project: p } = isLiveRef(args.project) ? await liveProject(ctx.appData) : await openProjectFull({ ref: String(args.project ?? ''), folder: ctx.folder, anywhere: ctx.anywhere });
   return { p, run: runCalculations(p) };
 }
 
@@ -256,7 +261,7 @@ export const TOOLS: Tool[] = [
 ];
 
 /** Every tool, read-only ones first. */
-export const allTools = (): Tool[] => [...TOOLS, ...EDIT_TOOLS, ...BUILDING_TOOLS, ...ASSISTANT_TOOLS, ...CAD_TOOLS, ...EXCHANGE_TOOLS, ...ELV_TOOLS, ...EXPORT_TOOLS];
+export const allTools = (): Tool[] => [...TOOLS, ...LIVE_TOOLS, ...EDIT_TOOLS, ...BUILDING_TOOLS, ...ASSISTANT_TOOLS, ...CAD_TOOLS, ...EXCHANGE_TOOLS, ...ELV_TOOLS, ...EXPORT_TOOLS];
 /** Tool groups a server can leave out (--tools): an AI client reads every offered tool's description and inputs at the
  * start of each conversation, so a session that only designs panels need not pay for the CAD, ELV, exchange and export
  * tools. The core tools (projects, panels, circuits, checks, changes, buildings) are always offered. */

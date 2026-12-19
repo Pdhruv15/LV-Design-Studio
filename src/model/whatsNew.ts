@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.516', date: '2026-12-19',
+    items: [
+      { title: 'MCP: an AI program can read the project open in the app', text: 'Profile & preferences → Appearance & saving has a new switch, off by default: Let an AI program read the project open in this window (live link). When on, an AI program you connected with lvds mcp can see the open project, unsaved changes included, run the calculations and open a board or view here (app_status, run_calculations, go_to, and the read tools with project @open). It cannot change the project, project and client names stay hidden, and the link works on this computer only. Desktop app only.' }
+    ]
+  },
+  {
     version: '2.513', date: '2026-12-18',
     items: [
       { title: 'Assistant: more things you can ask it to add', text: 'The Project Assistant now reads: add 3F to Tower A, add 6 spare ways to DB-12, add 4 circuits to DB-12, copy DB-12 as DB-13, add SMDB-05 under MDB-01 and issue Rev B. Each shows what it will do and waits for your Create button. New circuits start blank and the app sizes the incomer of a new board; you set the loads.' }

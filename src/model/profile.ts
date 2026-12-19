@@ -51,6 +51,8 @@ export interface AppPrefs {
   /** Design CAD: the user's own typed names and keys (Options → Shortcuts & aliases), checked when read; absent = none. */
   cadAliases?: unknown;
   cadKeys?: unknown;
+  /** Live link (MCP plan step 5): `lvds mcp` may read the project open in the desktop app; absent = off. */
+  liveLink?: boolean;
 }
 
 export interface Preferences {
@@ -70,6 +72,7 @@ export function loadPrefs(): Preferences {
     const app = { ...DEFAULT_PREFS.app, ...v.app };
     if (app.theme !== undefined && !THEMES.includes(app.theme)) delete app.theme;
     if (app.palette !== undefined && !PALETTES.includes(app.palette)) delete app.palette;
+    if (app.liveLink !== true) delete app.liveLink;
     if (!Array.isArray(app.cadRibbonOrder)) delete app.cadRibbonOrder;
     else app.cadRibbonOrder = app.cadRibbonOrder.filter((id): id is string => typeof id === 'string');
     return { profile: v.profile ?? {}, defaults: v.defaults ?? {}, app };

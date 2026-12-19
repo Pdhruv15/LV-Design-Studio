@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live link switch mockup</title>
+<style>
+:root{--bg:#0a1120;--panel:#0f1a2f;--p2:#14233f;--line:#20304f;--line-strong:#2f4570;--tx:#dbe4f5;--mut:#8093b5;--acc:#4aa8ff;--on-acc:#04101f;--ok:#37d67a;--field-line:#52709f;--new:#b784ff}
+:root[data-theme="light"]{--bg:#eef2f8;--panel:#fff;--p2:#f3f6fb;--line:#d5dceb;--line-strong:#b5c2da;--tx:#17223a;--mut:#5a6a88;--acc:#1f6fd1;--on-acc:#fff;--ok:#16834a;--field-line:#8796b3;--new:#7a3fd6}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#eef2f8;--panel:#fff;--p2:#f3f6fb;--line:#d5dceb;--line-strong:#b5c2da;--tx:#17223a;--mut:#5a6a88;--acc:#1f6fd1;--on-acc:#fff;--ok:#16834a;--field-line:#8796b3;--new:#7a3fd6}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--tx);font:14px/1.45 -apple-system,"Segoe UI",system-ui,sans-serif;overflow-x:clip}
+button,select,input{font:inherit;color:inherit}
+.intro,.where{max-width:760px;margin:0 auto;padding:16px 16px 0}
+.intro h1{font-size:20px;margin:0 0 6px}
+.intro p{margin:0 0 6px;color:var(--mut)}
+.legend{font-size:13px;color:var(--mut);display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:8px}
+.legend i{display:inline-block;width:12px;height:12px;border:2px dashed var(--new);border-radius:3px;vertical-align:-2px;margin-right:5px}
+.legend button{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:8px 14px;min-height:40px;color:var(--mut);cursor:pointer}
+.legend button.on{border-color:var(--acc);color:var(--acc)}
+.stage{max-width:760px;margin:12px auto 16px;padding:24px 12px;border:1px solid var(--line-strong);border-radius:10px;background:color-mix(in srgb,var(--bg) 70%,#000);display:grid;place-items:center}
+.modal{width:min(560px,100%);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;display:flex;flex-direction:column;gap:12px}
+.modal h3{margin:0;font-size:16px}
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs span{padding:8px 10px;color:var(--mut);white-space:nowrap;font-size:13px}
+.tabs span.on{color:var(--tx);border-bottom:2px solid var(--acc)}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mut)}
+select{background:var(--p2);border:1px solid var(--field-line);border-radius:6px;min-height:32px;padding:0 8px}
+.m{color:var(--mut);margin:0;font-size:13px}
+.old{opacity:.55}
+.new{outline:2px dashed var(--new);outline-offset:6px;border-radius:4px;display:flex;flex-direction:column;gap:8px;margin:6px 0}
+.new h4{margin:0;font-size:13px;font-weight:600;color:var(--mut);padding-top:10px;border-top:1px solid var(--line)}
+.row{flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--tx);cursor:pointer}
+.row input{width:18px;height:18px;accent-color:var(--acc)}
+.row input:disabled+span{color:var(--mut)}
+.status{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--mut);flex:none}
+.dot.ok{background:var(--ok)}
+.chip{border:1px solid var(--field-line);background:var(--p2);border-radius:6px;padding:0 12px;min-height:32px;white-space:nowrap}
+.chip.primary{background:var(--acc);border-color:var(--acc);color:var(--on-acc);font-weight:600}
+.actions{display:flex;gap:8px;align-items:center;padding-top:4px}
+.sp{flex:1}
+.where{padding-bottom:24px;color:var(--mut);font-size:13px}
+.where h2{font-size:15px;color:var(--tx);margin:0 0 6px}
+.where li{margin:4px 0}
+.where b{color:var(--tx)}
+code{font-size:12px}
+</style>
+</head>
+<body>
+<div class="intro">
+  <h1>Live link switch in Preferences (mockup)</h1>
+  <p>MCP plan step 5, decision M5. One new switch in Profile &amp; preferences, Appearance &amp; saving tab. Off by default, desktop app only. Nothing else on the screen changes.</p>
+  <div class="legend"><span><i></i>New</span>
+    <button type="button" data-s="off" class="on">Off</button>
+    <button type="button" data-s="wait">On, no AI program</button>
+    <button type="button" data-s="conn">On, connected</button>
+    <button type="button" data-s="web">Web app</button>
+    <button type="button" id="theme">Light / dark</button>
+  </div>
+</div>
+<div class="stage">
+  <section class="modal" role="dialog" aria-label="Profile and preferences">
+    <h3>Profile &amp; preferences</h3>
+    <div class="tabs"><span>My details</span><span>New project defaults</span><span class="on">Appearance &amp; saving</span><span>Folder templates</span></div>
+    <div class="old">
+      <label>Colour theme<select disabled><option>Dark</option></select></label>
+    </div>
+    <div class="old">
+      <label>Recovery copy of unsaved work<select disabled><option>Every 2 minutes</option></select></label>
+    </div>
+    <div class="new" id="block">
+      <h4>AI programs (MCP)</h4>
+      <label class="row"><input type="checkbox" id="sw"><span>Let an AI program read the project open in this window (live link)</span></label>
+      <p class="m" id="help">When on, an AI program you connected with <code>lvds mcp</code> can see the open project, including unsaved changes, run the calculations and open a board or view here. It cannot change the project. Project and client names stay hidden, as now. When off, it works on saved files only.</p>
+      <div class="status" id="st"><span class="dot" id="dot"></span><span id="stt">Off</span></div>
+    </div>
+    <div class="actions">
+      <span class="sp"></span>
+      <button type="button" class="chip">Cancel</button>
+      <button type="button" class="chip primary">Save</button>
+    </div>
+  </section>
+</div>
+<div class="where">
+  <h2>How it works</h2>
+  <ul>
+    <li><b>Default:</b> off on every computer, and it stays as you leave it. Turning it off ends any open link at once.</li>
+    <li><b>Desktop only:</b> in the web app the switch shows greyed out with "Desktop app only" (decision M4).</li>
+    <li><b>Status line:</b> Off, On with no AI program connected, or On with one connected. Nothing else on the screen changes, so no badge or banner.</li>
+    <li><b>What the AI program can do (step 5):</b> see the open project and whether it has unsaved changes, run the calculations, open a board or view. No changes to the project.</li>
+    <li><b>Not in this step:</b> changes made by an AI program in the open app (step 6). Those come later with the Assistant's preview card and your press, after a separate mockup.</li>
+    <li><b>Safety:</b> the link only works on this computer, over a local connection with a key the app makes at each start.</li>
+  </ul>
+</div>
+<script>
+{
+const sw=document.getElementById('sw'),dot=document.getElementById('dot'),stt=document.getElementById('stt'),help=document.getElementById('help');
+const helpText=help.innerHTML;
+const states={
+  off:{on:false,dis:false,ok:false,t:'Off'},
+  wait:{on:true,dis:false,ok:false,t:'On: no AI program connected'},
+  conn:{on:true,dis:false,ok:true,t:'On: 1 AI program connected'},
+  web:{on:false,dis:true,ok:false,t:'Desktop app only'}
+};
+let cur='off';
+function show(s){
+  cur=s;const v=states[s];
+  sw.checked=v.on;sw.disabled=v.dis;
+  dot.className='dot'+(v.ok?' ok':'');stt.textContent=v.t;
+  help.innerHTML=v.dis?'The live link needs the installed desktop app. In the web app an AI program works on saved files only.':helpText;
+  document.querySelectorAll('[data-s]').forEach(b=>b.classList.toggle('on',b.dataset.s===s));
+}
+document.querySelectorAll('[data-s]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.s)));
+sw.addEventListener('change',()=>show(sw.checked?'wait':'off'));
+document.getElementById('theme').addEventListener('click',()=>{const r=document.documentElement,l=r.dataset.theme==='light'||(r.dataset.theme!=='dark'&&matchMedia('(prefers-color-scheme: light)').matches);r.dataset.theme=l?'dark':'light';});
+show('off');
+}
+</script>
+</body>
+</html>

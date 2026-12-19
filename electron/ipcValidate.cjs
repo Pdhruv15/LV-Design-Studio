@@ -92,6 +92,12 @@ function logText(v) {
   return v.slice(0, LOG_ENTRY_CHARS);
 }
 
+/** The app's answer to a live link request (electron/liveLink.cjs): plain JSON, no larger than a project file. */
+function liveAnswer(v) {
+  assertJsonWithin(v, LIMITS.projectBytes, 'The answer');
+  return v;
+}
+
 function recoveryArgs(r) {
   if (!isObj(r) || !isObj(r.project) || !Array.isArray(r.project.boards)) fail('recovery copy without a project');
   assertJsonWithin(r, LIMITS.projectBytes, 'The recovery copy');
@@ -254,4 +260,4 @@ function scanRoot(v) {
 /** Permissions the app's pages may be granted (everything else, e.g. camera, location, notifications, is denied). */
 const ALLOWED_PERMISSIONS = new Set(['clipboard-sanitized-write']);
 
-module.exports = { defaultFileName, defaultDir, fileFilter, saveTextArgs, saveBinaryArgs, overwriteBinaryArgs, pdfArgs, printArgs, projectSaveArgs, recoveryArgs, logText, workbookRows, libraryData, engineRequest, folderTemplate, folderTemplateId, folderTemplatesExportArgs, scanRoot, ALLOWED_PERMISSIONS, PAGE_SIZES };
+module.exports = { liveAnswer, defaultFileName, defaultDir, fileFilter, saveTextArgs, saveBinaryArgs, overwriteBinaryArgs, pdfArgs, printArgs, projectSaveArgs, recoveryArgs, logText, workbookRows, libraryData, engineRequest, folderTemplate, folderTemplateId, folderTemplatesExportArgs, scanRoot, ALLOWED_PERMISSIONS, PAGE_SIZES };

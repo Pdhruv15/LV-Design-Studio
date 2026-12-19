@@ -17,6 +17,7 @@ const folderTemplates = require('./folderTemplates.cjs');
 const projectFolders = require('./projectFolders.cjs');
 const folderScan = require('./folderScan.cjs');
 const betaUpdate = require('./betaUpdate.cjs');
+const liveLink = require('./liveLink.cjs');
 
 // `lvds` (the command line) exports drawings and PDFs through this app with --lvds-headless-export:
 // no window and none of the app's start-up, only the export (headlessExport.cjs).
@@ -204,6 +205,35 @@ app.on('web-contents-created', (_e, contents) => {
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
+
+// ---- Live link (MCP plan step 5): `lvds mcp` reads the open project while the Preferences switch is on ----
+// A request goes to the app's window, which answers from what it shows (src/model/liveLink.ts). Read only.
+const liveAsks = new Map();
+let liveSeq = 0;
+const live = liveLink.createLiveLink({
+  dir: app.getPath('userData'),
+  ask: (method, params) => new Promise((resolve, reject) => {
+    if (!win || win.isDestroyed()) { reject(new Error('LV Design Studio has no window open.')); return; }
+    const id = ++liveSeq;
+    const timer = setTimeout(() => { liveAsks.delete(id); reject(new Error('LV Design Studio did not answer in time.')); }, liveLink.ANSWER_MS);
+    liveAsks.set(id, { resolve, reject, timer });
+    win.webContents.send('live:request', { id, method, params });
+  }),
+  onClients: () => { if (win && !win.isDestroyed()) win.webContents.send('live:status', live.status()); }
+});
+handle('live:set', (_evt, on) => live.set(on === true));
+handle('live:status', () => live.status());
+handle('live:answer', (_evt, a) => {
+  const ask = a && typeof a === 'object' ? liveAsks.get(a.id) : undefined;
+  if (!ask) return;
+  liveAsks.delete(a.id);
+  clearTimeout(ask.timer);
+  if (a.ok === true) {
+    try { check.liveAnswer(a.result); } catch (e) { ask.reject(e); return; }
+    ask.resolve(a.result);
+  } else ask.reject(new Error(typeof a.error === 'string' ? a.error.slice(0, 500) : 'LV Design Studio could not answer.'));
+});
+app.on('will-quit', () => { live.stop().catch(() => {}); });
 
 // ---- IPC: settings ----
 handle('settings:get', () => readSettings());

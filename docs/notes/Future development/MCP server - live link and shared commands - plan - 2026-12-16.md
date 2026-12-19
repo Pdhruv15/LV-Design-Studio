@@ -1,6 +1,6 @@
 # MCP server: live link and shared commands
 
-Date: 2026-12-16. Status: **plan, steps 1 to 3 started**. Steps 5 and 6 change the screen and wait for a mockup.
+Date: 2026-12-16. Status: **steps 1 to 5 and 7 built** (step 4 was PR 1018). Step 5's Settings switch was approved on 2026-12-19 (`docs/mockups/live-link-switch-mockup.html`, M5 as recommended). Step 6 changes the screen and waits for its own mockup.
 
 ## 1. Where it stands
 
@@ -45,7 +45,7 @@ Resources (read-only context): the project list, and for one project its summary
 2. Shared policy `src/assistant/policy.ts` with tests. No screen change; the guard and panel adopt it after PR 1018 merges.
 3. `run_command`, `check_command`, `mv_schedule` in file mode, with tests (v2.482).
 4. Wait for PR 1018 (two confirmations and history Undo).
-5. Live link, read side: socket, `app_status`, `run_calculations`, `go_to`, read tools on the open project. Settings switch, off by default.
+5. Live link, read side: socket, `app_status`, `run_calculations`, `go_to`, read tools on the open project. Settings switch, off by default. Built in v2.516: `electron/liveLink.cjs`, `src/model/liveLink.ts`, `src/headless/live.ts`, `liveTools.ts`; the read tools take project `@open`.
 6. Live link, write side: MCP changes as the Assistant's preview card, `undo_last`. Mockup first.
 7. Resources.
 8. Client setup guide and a packaged-app check of a live-mode MCP session in CI.

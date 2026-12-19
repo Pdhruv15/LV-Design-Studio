@@ -35,6 +35,21 @@ contextBridge.exposeInMainWorld('lvds', {
   log: {
     error: (text) => ipcRenderer.invoke('log:error', text)
   },
+  liveLink: {
+    set: (on) => ipcRenderer.invoke('live:set', on),
+    status: () => ipcRenderer.invoke('live:status'),
+    answer: (a) => ipcRenderer.invoke('live:answer', a),
+    onRequest: (cb) => {
+      const listener = (_evt, req) => cb(req);
+      ipcRenderer.on('live:request', listener);
+      return () => ipcRenderer.removeListener('live:request', listener);
+    },
+    onStatus: (cb) => {
+      const listener = (_evt, s) => cb(s);
+      ipcRenderer.on('live:status', listener);
+      return () => ipcRenderer.removeListener('live:status', listener);
+    }
+  },
   database: {
     init: (seeds) => ipcRenderer.invoke('database:init', seeds),
     read: () => ipcRenderer.invoke('database:read'),
