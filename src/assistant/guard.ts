@@ -9,6 +9,7 @@ import {
   tooManyBoardsMessage,
   type Reading,
 } from './reader';
+import { parseChangeSentence } from './changeSentences';
 import { normalizeBoardTag, normalizeSpaces } from './terms';
 
 const MAX_LINE_SCAN = 2000;
@@ -420,10 +421,13 @@ function guardClause(clause: string, maxBoards: number): Reading | null {
 export function guardRequest(
   text: string,
   maxBoards: number = DEFAULT_MAX_BOARDS,
+  allowChange = true,
 ): Reading | null {
   const line = firstLineOnly(text);
   if (!line || line.length > MAX_LINE_SCAN) return null;
   const norm = normalizeSpaces(line);
+
+  if (allowChange && parseChangeSentence(norm)) return null;
 
   const clauses = splitClauses(norm);
   for (const clause of clauses) {

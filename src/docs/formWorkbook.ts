@@ -91,7 +91,7 @@ export function addMdSheet(wb: ExcelJS.Workbook, project: Project, boardId: stri
   const s = buildMdSheet(project, boardId);
   const f = s.form;
   const ws = wb.addWorksheet(sheetName(wb, name ?? boardId), {
-    pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 } },
+    pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '4:5', margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 } },
     views: [{ showGridLines: false }]
   });
   const n = s.keys.length; // 20 columns, 17 without the kWh meters
@@ -191,7 +191,7 @@ export function addTxSheet(wb: ExcelJS.Workbook, project: Project, name = 'TCL S
   const s = buildTxSummary(project);
   const h = s.header;
   const ws = wb.addWorksheet(sheetName(wb, name), {
-    pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 } },
+    pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '5:6', margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 } },
     views: [{ showGridLines: false }]
   });
   const n = 19;
@@ -271,7 +271,7 @@ export function addRiserSheet(wb: ExcelJS.Workbook, project: Project, riserId: s
   const f = buildRiserForm(project, riserId);
   if (!f) return undefined;
   const ws = wb.addWorksheet(sheetName(wb, `${f.ref} RISER`), {
-    pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 } },
+    pageSetup: { paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '6:7', margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 } },
     views: [{ showGridLines: false }]
   });
   const n = 19;
@@ -323,21 +323,23 @@ export function addRiserSheet(wb: ExcelJS.Workbook, project: Project, riserId: s
   return ws;
 }
 
-/** Load distribution schedule of one DB (portrait). Columns that exist only
- * in the app (length, checks) are left off. */
+/** Load distribution schedule of one DB (landscape; A3 when A4 would shrink 8 pt text below 7 pt).
+ * Columns that exist only in the app (length, checks) are left off. */
 export function addDbSheet(wb: ExcelJS.Workbook, project: Project, boardId: string, name?: string): Ws {
   const s = buildDbSheet(project, boardId);
+  const cols = s.sheetCols.filter((c) => !c.appOnly);
+  const widths = cols.map((c) => (c.key === 'room' ? 26 : c.key === 'remarks' ? 16 : c.key === 'wpu' ? 9 : c.key === 'incomer' || c.key === 'elcb' ? 6 : c.key.startsWith('pt:') ? 5.2 : 6.5));
+  const totalPx = widths.reduce((sum, w) => sum + w * 7 + 5, 0);
+  // A4 landscape printable width with 0.3 in margins ≈ 1065 px; step up to A3 when 8 pt body text would print below 7 pt.
+  const paperSize = ((8 * 1065) / totalPx < 7 ? 8 : 9) as ExcelJS.PaperSize;
   const ws = wb.addWorksheet(sheetName(wb, name ?? boardId), {
-    pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0, margins: { left: 0.3, right: 0.3, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 } },
+    pageSetup: { paperSize, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '4:5', margins: { left: 0.3, right: 0.3, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 } },
     views: [{ showGridLines: false }]
   });
-  const cols = s.sheetCols.filter((c) => !c.appOnly);
   const n = cols.length;
   const at = (k: string) => cols.findIndex((c) => c.key === k) + 1;
   const pointCols = cols.filter((c) => c.key.startsWith('pt:'));
-  cols.forEach((c, i) => {
-    ws.getColumn(i + 1).width = c.key === 'room' ? 26 : c.key === 'remarks' ? 16 : c.key === 'wpu' ? 9 : c.key === 'incomer' || c.key === 'elcb' ? 6 : c.key.startsWith('pt:') ? 5.2 : 6.5;
-  });
+  widths.forEach((w, i) => (ws.getColumn(i + 1).width = w));
 
   // Header block
   const b = s.board;

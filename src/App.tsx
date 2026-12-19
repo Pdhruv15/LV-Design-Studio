@@ -1922,7 +1922,7 @@ export default function App() {
           onAdvanceStage: issueStage,
           route: tenderRoute(project),
           onRoute: (r) => setProject(setTenderRoute(project, r), { step: true }),
-          onConceptReport: async () => { const m = await savePdf(`${safeFileName(project.name)} - concept design report.pdf`, (await import('./docs/conceptReport')).buildConceptReportHtml(project, { preparedBy: prefs.profile.name }), { pageSize: 'A4', landscape: false }, { output: 'conceptReport', project }); if (m) setStatus(m); }
+          onConceptReport: async () => { const m = await savePdf(`${safeFileName(project.name)} - concept design report.pdf`, (await import('./docs/conceptReport')).buildConceptReportHtml(project, { preparedBy: prefs.profile.name }), { pageSize: 'A4', landscape: false, cssPages: true }, { output: 'conceptReport', project }); if (m) setStatus(m); }
         });
 
   // The Design CAD page, drawn in this window or in its own (`dock`: it is in its own, so it offers Put back).

@@ -1,7 +1,8 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { readCommand, type Reading } from '../../src/assistant/reader';
+import { readCommand } from './reading';
+import type { Reading } from '../../src/assistant/reader';
 import { normalise } from './normalise';
 import { ALL_CLASSES, classOf, validateReading, type ClassName } from './validate';
 

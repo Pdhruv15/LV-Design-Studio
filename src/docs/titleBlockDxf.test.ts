@@ -60,4 +60,41 @@ describe('drawn title block in DXF', () => {
     expect(dxf).toContain('\r\n1\r\nACME CONSULTANTS\r\n');
     expect(dxf).toMatch(/\$EXTMAX\r\n10\r\n410/); // the insert's extent counts in the drawing's extents
   });
+
+  it('writes DXF width factor (41) on ATTRIB when a value overflows x.fit, and omits it when it fits', () => {
+    const longProject = 'Very Long Electrical Distribution Project Title Exceeding Sixty Millimetres';
+    const tpl: TitleTemplate = {
+      ...drawn,
+      texts: [
+        { id: 'p', x: 5, y: 30, h: 3, text: '{Project}', tag: 'PROJECT', fit: 60 },
+        { id: 'r', x: 150, y: 20, h: 2.5, text: '{Rev}', tag: 'REV', fit: 20 }
+      ]
+    };
+    const project = { ...sampleProject, name: longProject };
+    const r = drawnTitleBlockDxf(tpl, project, { x: 230, y: 10, w: 90, h: 22 }, { Rev: 'A' });
+    const ins = r.items[0];
+    if (ins.type !== 'insert') throw new Error('not an insert');
+    const projAtt = ins.attribs.find((a) => a.tag === 'PROJECT')!;
+    const revAtt = ins.attribs.find((a) => a.tag === 'REV')!;
+    const expectedFactor = 60 / (longProject.length * 3 * 0.78);
+    expect(projAtt.widthFactor).toBeCloseTo(expectedFactor, 6);
+    expect(projAtt.widthFactor!).toBeLessThan(1);
+    expect(revAtt.widthFactor).toBeUndefined();
+
+    const dxf = toDxf(r.items, { 'E-TITLE': 7 });
+    const lines = dxf.split('\r\n');
+    const records: Map<number, string>[] = [];
+    for (let i = 0; i + 1 < lines.length; i += 2) {
+      const code = Number(lines[i]), val = lines[i + 1];
+      if (code === 0 && val === 'ATTRIB') records.push(new Map());
+      else if (code === 0) records.push(new Map([[0, val]]));
+      else if (records.length && !records[records.length - 1].has(0)) records[records.length - 1].set(code, val);
+    }
+    const attribs = records.filter((m) => !m.has(0));
+    const projRec = attribs.find((m) => m.get(2) === 'PROJECT')!;
+    const revRec = attribs.find((m) => m.get(2) === 'REV')!;
+    expect(Number(projRec.get(41))).toBeCloseTo(expectedFactor, 4);
+    expect(Number(projRec.get(40))).toBeCloseTo(3 * 0.72 * 0.5, 3); // height scaled, not shrunk by fit
+    expect(revRec.has(41)).toBe(false);
+  });
 });

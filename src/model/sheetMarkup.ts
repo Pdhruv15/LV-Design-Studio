@@ -154,19 +154,19 @@ function shapesOf(m: SheetMarkup): Shapes {
   return s;
 }
 
-/** SVG elements for one markup, in paper mm. */
-export function markupSvg(m: SheetMarkup): string {
-  const c = markupColor(m).css, sh = shapesOf(m);
+/** SVG elements for one markup, in paper mm; `black` for PDF sheets. */
+export function markupSvg(m: SheetMarkup, black = false): string {
+  const c = black ? '#000000' : markupColor(m).css, sh = shapesOf(m);
   const lines = sh.polylines.map((p) => `<polyline points="${p.pts.concat(p.closed ? [p.pts[0]] : []).map(([x, y]) => `${r2(x)},${r2(y)}`).join(' ')}" fill="none" stroke="${c}" stroke-width="${LINE_W}" stroke-linejoin="round" stroke-linecap="round"/>`);
   // Size, font and colour inline: the app's `svg text` stylesheet rule outranks presentation attributes on screen.
   const texts = sh.texts.map((t) => `<text x="${r2(t.x)}" y="${r2(t.y)}" font-size="${t.size}" font-family="Arial, sans-serif" fill="${c}" style="font:${t.size}px Arial, sans-serif;fill:${c}">${esc(t.text)}</text>`);
   return [...lines, ...texts].join('');
 }
 
-/** All markups as one SVG layer covering the whole sheet (PDF). */
+/** All markups as one SVG layer covering the whole sheet (PDF, black ink). */
 export function markupLayerHtml(markups: SheetMarkup[], w: number, h: number): string {
   if (!markups.length) return '';
-  return `<svg class="markup" viewBox="0 0 ${w} ${h}" style="position:absolute;left:0;top:0;width:${w}mm;height:${h}mm;pointer-events:none">${markups.map((m) => `<g>${markupSvg(m)}</g>`).join('')}</svg>`;
+  return `<svg class="markup" viewBox="0 0 ${w} ${h}" style="position:absolute;left:0;top:0;width:${w}mm;height:${h}mm;pointer-events:none">${markups.map((m) => `<g>${markupSvg(m, true)}</g>`).join('')}</svg>`;
 }
 
 /** DXF geometry of the markups on a sheet of the given height (paper mm, y up). */
