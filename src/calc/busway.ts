@@ -2,6 +2,7 @@ import type { Board, Feeder, Project } from '../types';
 import { BUSWAY_R_OPERATING_FACTOR, sizeRiser, type BusRiser, type BusbarType } from './busbar';
 import { boardOf, memoized } from './network';
 import { K_THETA_MIN } from './scSketch';
+import { rOperatingOhmPerKm } from './electrical';
 
 /** A board fed from a busbar riser's tap-off (riser proposal A1): the busway from the source board up to the board's
  * floor is in series with the board's own incoming cable (the cable from the tap-off box). Its voltage drop is the
@@ -19,7 +20,8 @@ export interface BuswayTap {
   zMax: { r: number; x: number };
   /** Phase impedance for the minimum fault: R20 × 1.24, as for cables (Ω). */
   zMin: { r: number; x: number };
-  /** Phase + PE loop for the earth fault loop, R at operating temperature: R20 × 1.2, as for cables (Ω). */
+  /** Phase + PE loop for the earth fault loop, R at operating temperature: R20 × 1.2, as for cables (Ω). With no
+   * integral PE the PE is the separate earth riser cable over the same length. */
   loop: { r: number; x: number };
 }
 
@@ -29,6 +31,13 @@ export const BUSWAY_R_DATA_TO_20C = 1;
 /** The busway's protective conductor (its housing) per metre, mΩ/m: the manufacturer's figure when typed, else the
  * phase R as a typical value. */
 export const buswayPeMohmPerM = (t: BusbarType): number => (t.peMohmPerM !== undefined && t.peMohmPerM > 0 ? t.peMohmPerM : t.rMohmPerM);
+
+/** Size of the earth riser cable (mm²) from its typed text, default 95 mm² (the earth riser sheet's default). */
+export function earthRiserCableMm2(project: Pick<Project, 'earthingPlan'>): number {
+  const m = (project.earthingPlan?.riserTape ?? '').match(/(\d+(?:\.\d+)?)\s*mm/i);
+  const n = m ? Number(m[1]) : NaN;
+  return Number.isFinite(n) && n > 0 ? n : 95;
+}
 
 /** The busway tap a board is fed from, or undefined: a riser whose source is the board's supply board and with a floor
  * on this board. The riser's busway must be sized (a type in the data). */
@@ -59,7 +68,12 @@ function tapOf(project: Project, riser: BusRiser, boardId: string): BuswayTap | 
     riser, type, floor: fr.floor.name, lengthM, vdPct: fr.vdPct,
     zMax,
     zMin: { r: zMax.r * K_THETA_MIN, x: zMax.x },
-    loop: { r: (zMax.r + buswayPeMohmPerM(type) * km) * BUSWAY_R_OPERATING_FACTOR, x: zMax.x }
+    loop: {
+      r: riser.noIntegralPe
+        ? zMax.r * BUSWAY_R_OPERATING_FACTOR + rOperatingOhmPerKm(earthRiserCableMm2(project)) * km
+        : (zMax.r + buswayPeMohmPerM(type) * km) * BUSWAY_R_OPERATING_FACTOR,
+      x: zMax.x
+    }
   };
 }
 
