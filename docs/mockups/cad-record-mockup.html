@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Design CAD: record a script (mockup)</title>
+<style>body{margin:0;width:1952px;background:#fff;color:#2b2f33;font:13px/18px -apple-system,"Segoe UI",system-ui,sans-serif}
+.mk-wrap{padding:24px 60px 40px}
+.mk-wrap h1{font-size:22px;line-height:28px;margin:0 0 4px}
+.mk-wrap h2{font-size:16px;line-height:22px;margin:34px 0 10px}
+.mk-wrap p{margin:0 0 8px;color:#555c63}
+.mk-card{border:1px solid #c9ced3;border-radius:8px;padding:14px 16px}
+.mk-card h3{margin:0 0 8px;font-size:14px}
+.rec{display:inline-block;background:#2b2f33;color:#fff;border-radius:10px;padding:0 8px;font-size:11px;margin-left:6px}
+.nw{display:inline-block;border:1px solid #2b2f33;border-radius:9px;padding:0 6px;font-size:10px;line-height:14px;font-weight:700;margin-left:4px;color:#2b2f33;vertical-align:middle}
+.key{display:flex;gap:24px;align-items:center;margin:8px 0 12px}
+.key .a{border:1px solid #c9ced3;border-radius:4px;padding:2px 10px}
+.key .b{border:1.5px dashed #2b2f33;border-radius:4px;padding:2px 10px}
+table{border-collapse:collapse;margin:6px 0 14px}
+th,td{border:1px solid #c9ced3;padding:5px 10px;text-align:left;vertical-align:top}
+th{background:#eef0f2}
+.cards{display:grid;grid-template-columns:repeat(5,1fr);gap:20px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:28px 32px}
+.cell h3{margin:0 0 6px;font-size:14px}
+.cell.wide{grid-column:span 2}
+.cmd{background:#1D2024;color:#E6E8EB;border:1px solid #353A41;border-radius:6px;font:12px/18px ui-monospace,Menlo,Consolas,monospace;padding:8px 12px;white-space:pre;position:relative;margin-top:6px}
+.cmd .nb{border:1.5px dashed #E6E8EB;border-radius:4px;padding:2px 6px;margin:3px -6px 0;position:relative}
+.cmd .nt{position:absolute;right:6px;top:-9px;background:#1D2024;border:1px solid #E6E8EB;border-radius:9px;font:700 10px/14px -apple-system,system-ui,sans-serif;padding:0 6px}
+.cap{font-size:12px;color:#555c63;margin:4px 0 0}
+.row1{display:flex;gap:28px;align-items:flex-start}.r1l{flex:1}
+.menuwrap{position:relative;width:480px;flex:none;height:470px;color:#e4e6ea}
+.menu{width:270px;padding:4px 0;background:#26292e;border:1px solid #4a4f57;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,.35);font-size:12.5px;line-height:18px}
+.menu .it{display:flex;align-items:center;gap:8px;height:22px;padding:0 10px 0 8px;border-left:3px solid transparent;white-space:nowrap}
+.menu .it.n{border-left:3px dashed #e4e6ea}.menu .it.act{background:#33373d}
+.menu .ic{width:16px;text-align:center;color:#9aa0a8}.menu .lb{flex:1}.menu .sc,.menu .ar{color:#9aa0a8;font-size:11.5px}
+.menu .it.dis{color:#6b7078}.menu .sep{height:1px;margin:3px 0;background:#3a3e45}
+.menu .mh{padding:3px 12px;line-height:16px}.menu .mh span{color:#9aa0a8;font-size:11.5px}
+.menuwrap .fly{position:absolute;left:262px;top:300px;width:205px}
+.foot{margin-top:30px;border-top:1px solid #c9ced3;padding-top:10px;color:#555c63}
+
+.dlg{background:#1D2024;border:1px solid #4A5058;border-radius:4px;color:#E6E8EB;font-size:12px;width:560px}
+.dlg .ttl{padding:6px 10px;border-bottom:1px solid #353A41}
+.dlg .bd{display:flex}.dlg .pg{width:140px;border-right:1px solid #353A41;padding:4px 0}
+.dlg .pg div{padding:3px 10px;color:#A3ABB5}.dlg .pg div.on{color:#E6E8EB;box-shadow:inset 2px 0 0 #F5B301}
+.dlg .mn{flex:1;padding:6px 8px}
+.tabs2{display:flex;border-bottom:1px solid #353A41;margin-bottom:6px}.tabs2 span{flex:1;text-align:center;color:#A3ABB5;font-size:11.5px;height:20px;line-height:20px}.tabs2 span.on{color:#E6E8EB;box-shadow:inset 0 -2px 0 #F5B301}
+.fl{border:1px solid #6C7580;border-radius:2px;padding:1px 6px;color:#A3ABB5;font-size:11.5px;margin-bottom:6px}
+.tb{border:1px solid #353A41;background:#15171A;font-size:11.5px}.tr{display:grid;grid-template-columns:1fr 150px;gap:8px;min-height:22px;padding:0 6px 0 10px;border-top:1px solid #353A41;align-items:center}.tr.h{background:#1D2024;color:#A3ABB5;border-top:0}
+.al{display:inline-block;border:1px solid #4A5058;border-radius:3px;padding:0 5px;font:10.5px/14px ui-monospace,Menlo,monospace;margin-right:3px}.al.own{border-color:#F5B301}
+.add{display:inline-block;border:1px dashed #4A5058;border-radius:3px;width:14px;text-align:center;color:#A3ABB5;font:11px/14px ui-monospace,Menlo,monospace}
+.wr{color:#f5c04a;font-size:11px;padding:2px 10px;border-top:1px solid #353A41}
+.nt{color:#A3ABB5;font-size:11px;margin:4px 0}
+.src{background:#fff;border:1px solid #c9ced3;border-radius:6px;font:12px/18px ui-monospace,Menlo,monospace;padding:8px 0;color:#2b2f33}
+.src div{display:flex}.src b{width:34px;text-align:right;padding-right:10px;color:#8a929b;font-weight:400}.src i{color:#6a737d;font-style:normal}
+.cv{display:flex;gap:0;border:1px solid #c9ced3;border-radius:6px;overflow:hidden}
+.lp{width:170px;background:#1D2024;color:#E6E8EB;font-size:11.5px;padding:6px 0;border-left:1px solid #353A41}.lp div{padding:2px 10px}.lp div.cur{background:#33373d}.lp .t{color:#A3ABB5}
+.cmd.w{width:100%;box-sizing:border-box}
+
+.sv{background:#1D2024;border:1px solid #4A5058;border-radius:4px;color:#E6E8EB;font-size:12px;width:560px}
+.sv .ttl{padding:6px 10px;border-bottom:1px solid #353A41}.sv .bd{padding:10px 12px}
+.sv .rw{display:flex;gap:10px;align-items:center;margin-bottom:8px}.sv .rw span{width:80px;color:#A3ABB5}
+.sv .f{flex:1;border:1px solid #6C7580;border-radius:2px;padding:2px 6px;background:#15171A}
+.sv .bt{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}.sv .bt span{border:1px solid #6C7580;border-radius:3px;padding:2px 14px}.sv .bt span.p{border-color:#F5B301}
+.lbl{font:11px/14px ui-monospace,Menlo,monospace}
+</style></head><body>
+<div class="mk-wrap">
+<h1>Design CAD: record a script (E3)</h1>
+<p>RECORD keeps what you type and click; STOP saves it as a .scr file that SCRIPT plays. Drawn on today's app of 18 Dec 2026. Sample drawing in metres.</p>
+<div class="key"><span class="a">works today</span><span class="b">new<span class="nw">New</span></span><span class="cap">Colours are the app's own: Graphite dialog and canvas, annotation blue for text. Nothing is added to the screen except command-line text.</span></div>
+<h2>Four views</h2>
+<div class="grid">
+<div class="cell"><h3>1. Recording<span class="nw">New</span></h3><div class="cmd w">Command: RECORD
+RECORD  Recording: every command and answer you type or click is kept. STOP saves it.
+Command: LAYER N E-LIGHT
+LAYER  E-LIGHT added · ⌘Z to undo
+Command: LAYER N E-POWER
+LAYER  E-POWER added · ⌘Z to undo
+Command: CLAYER E-POWER
+CLAYER  Current layer: E-POWER · ⌘Z to undo
+Command: L
+LINE  Specify first point:            (clicked at 12.4,8.15)
+LINE  Specify next point or [Undo]:
+@5,0
+Specify next point or [Undo]:         (Enter)
+Command: T
+TEXT  Specify start point of text:    (clicked at 12.4,9)
+TEXT  Specify height &lt;2.5 mm&gt;:       (Enter)
+TEXT  Specify rotation angle &lt;0&gt;:    (Enter)
+TEXT  Enter text:
+PUMP ROOM
+TEXT  Enter text:                     (Enter)</div><div class="cv"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 240" style="display:block;flex:1;min-width:0"><rect width="560" height="240" fill="#15171A"/><line x1="140" y1="170" x2="300" y2="170" stroke="#E6E8EB" stroke-width="1.5"/><line x1="300" y1="170" x2="380" y2="170" stroke="#8a929b" stroke-width="1" stroke-dasharray="4 3"/><circle cx="140" cy="170" r="4" fill="none" stroke="#F5B301" stroke-width="1.5"/><text x="146" y="192" font-size="11" fill="#F5B301" font-family="ui-monospace,Menlo,monospace">clicked 12.4,8.15</text><text x="300" y="160" font-size="11" fill="#A3ABB5" font-family="ui-monospace,Menlo,monospace">@5,0 being typed</text></svg><div class="lp"><div class="t">Layers (3)</div><div>0</div><div>E-LIGHT</div><div class="cur">E-POWER (current)</div></div></div><p class="cap">While recording: the line is drawn as usual. The clicked point is kept as 12.4,8.15 (metres). Nothing new shows on screen (D1).</p></div>
+<div class="cell"><h3>2. STOP<span class="nw">New</span></h3><div class="sv"><div class="ttl">Save script</div><div class="bd"><div class="rw"><span>Name</span><div class="f">recorded.scr</div></div><div class="rw"><span>Type</span><div class="f">Design CAD script (*.scr)</div></div><div class="rw"><span>Folder</span><div class="f">Projects</div></div><div class="bt"><span>Cancel</span><span class="p">Save</span></div></div></div>
+<div class="cmd w">Command: STOP
+STOP  14 lines kept in recorded.scr</div><p class="cap">The platform save dialog, drawn plain. 14 lines kept: lines 2 to 15 of the file (the first comment line is not counted). Cancel says: STOP  Not saved; the recording is dropped.</p>
+<div class="cmd w">Command: RECORD
+RECORD  Already recording (6 lines so far). STOP saves it.
+Command: STOP
+STOP  Nothing was recorded.</div><p class="cap">The other messages: RECORD while recording, and STOP with nothing kept.</p></div>
+<div class="cell"><h3>3. The file: recorded.scr<span class="nw">New</span></h3><div class="src"><div><b>1</b><span><i>; recorded.scr: recorded in Design CAD</i></span></div><div><b>2</b><span>LAYER N E-LIGHT</span></div><div><b>3</b><span>LAYER N E-POWER</span></div><div><b>4</b><span>CLAYER E-POWER</span></div><div><b>5</b><span>L</span></div><div><b>6</b><span>12.4,8.15</span></div><div><b>7</b><span>@5,0</span></div><div><b>8</b><span>&nbsp;</span></div><div><b>9</b><span><i>; SAVE (not run from a script)</i></span></div><div><b>10</b><span>T</span></div><div><b>11</b><span>12.4,9</span></div><div><b>12</b><span>&nbsp;</span></div><div><b>13</b><span>&nbsp;</span></div><div><b>14</b><span>PUMP ROOM</span></div><div><b>15</b><span>&nbsp;</span></div></div><p class="cap">15 lines: 2 comments (lines 1 and 9), 13 to run. Line 6 is the clicked point, written in the drawing's units. Line 7 was typed. Lines 8, 12, 13 and 15 are Enter. Line 9: Ctrl+S was pressed while recording.</p></div>
+<div class="cell"><h3>4. Played back<span class="nw">New</span></h3><div class="cmd w">Command: SCRIPT
+SCRIPT  Script file: recorded.scr
+SCRIPT   2: LAYER N E-LIGHT
+LAYER  E-LIGHT added · ⌘Z to undo
+  ...
+SCRIPT  15:
+SCRIPT  recorded.scr: 13 lines run · ⌘Z undoes it all</div><div class="cv"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 240" style="display:block;flex:1;min-width:0"><rect width="560" height="240" fill="#15171A"/><line x1="140" y1="170" x2="380" y2="170" stroke="#E6E8EB" stroke-width="1.5"/><text x="140" y="130" font-family="-apple-system,Segoe UI,system-ui,sans-serif" font-size="20" fill="#7fd1ff">PUMP ROOM</text><text x="140" y="190" font-size="11" fill="#8a929b" font-family="-apple-system,system-ui,sans-serif">line 5 m, 12.4,8.15 to 17.4,8.15</text></svg><div class="lp"><div class="t">Layers (3)</div><div>0</div><div>E-LIGHT</div><div class="cur">E-POWER (current)</div></div></div><p class="cap">After SCRIPT: 2 layers added, E-POWER current, the 5 m line and the text PUMP ROOM at 12.4,9: the same drawing as the recording.</p></div>
+</div>
+<h2>The commands</h2><table><tr><th>#</th><th>Command</th><th>Prompts</th><th>Result</th></tr>
+<tr><td>E3</td><td><b>RECORD</b> <span class="nw">New</span></td><td>—</td><td>RECORD  Recording: every command and answer you type or click is kept. STOP saves it. Each kept line is not echoed (the history stays as it is).</td></tr>
+<tr><td>E3</td><td><b>STOP</b> <span class="nw">New</span></td><td>A save dialog (.scr, name recorded.scr)</td><td>STOP  14 lines kept in recorded.scr. Nothing recorded: STOP  Nothing was recorded. Cancel in the dialog: STOP  Not saved; the recording is dropped. RECORD while recording: RECORD  Already recording (6 lines so far). STOP saves it.</td></tr></table>
+<h2>What is written</h2><table><tr><th>You do</th><th>File gets</th></tr>
+<tr><td>Type a line</td><td>The line as typed (Enter: an empty line)</td></tr>
+<tr><td>Click a point</td><td>x,y in the drawing's units (2 decimals for mm, cm, in; 3 for m, ft; zeros dropped)</td></tr>
+<tr><td>Press Esc</td><td>*Cancel* (SCRIPT plays it as Esc)</td></tr>
+<tr><td>Zoom, pan, wheel, regen</td><td>Nothing (D2)</td></tr>
+<tr><td>SAVE, PLOT and other refused commands</td><td>; SAVE (not run from a script)</td></tr>
+<tr><td>UNDO, REDO</td><td>; UNDO (not written)</td></tr>
+<tr><td>Pick 3 objects</td><td>; picked 3 objects (pick them again), then the Enter. SCRIPT stops there: SCRIPT  Line 9: pick the 3 objects, then press Enter. The script goes on after that.</td></tr></table>
+<h2>Right-click and ribbon</h2><p>No menu or ribbon change: typed commands only.</p>
+<h2>Decisions</h2><div class="cards"><div class="mk-card"><h3>D1. Showing that it records<span class="rec">Recommended</span></h3><p>A history line at RECORD and STOP only. Or a small Recording mark in the status bar (a UI change).</p></div><div class="mk-card"><h3>D2. View commands<span class="rec">Recommended</span></h3><p>Zoom and pan are not written. Or written too.</p></div><div class="mk-card"><h3>D3. Object picks<span class="rec">Recommended</span></h3><p>Write "; picked 3 objects" and SCRIPT stops there for a pick. Or only typed input is recorded.</p></div><div class="mk-card"><h3>D4. Where it is saved<span class="rec">Recommended</span></h3><p>A save dialog at STOP. Or a Scripts folder in the LV Database.</p></div><div class="mk-card"><h3>D5. Ribbon<span class="rec">Recommended</span></h3><p>None; typed commands only. Or Record / Stop buttons beside Run script.</p></div></div>
+<div class="foot">A recorded script only repeats what you could type: it adds no new way to change a drawing, and its work is ordinary drawn geometry, black on printed sheets.</div>
+</div>
+<script>document.head.appendChild(document.createElement('style')).textContent='@page{size:1952px '+Math.ceil(document.documentElement.scrollHeight)+'px;margin:0}'</script>
+</body></html>
