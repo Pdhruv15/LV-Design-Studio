@@ -12,6 +12,8 @@ import { typicalImpedancePct } from '../calc/txGen';
 import { fallbackRate, loadPriceLists } from '../model/priceList';
 import { roomTypesOf } from '../calc/building';
 import { LUMINAIRES, luminairesOf } from '../calc/roomLighting';
+import { TYPICAL_BUSBAR_DATA } from '../calc/busbar';
+import { buswayPeMohmPerM } from '../calc/busway';
 
 const raw = (books: Record<string, Record<string, string | number>[]>): RawDatabase => ({
   folder: '/x', readAt: 0, books: Object.fromEntries(Object.entries(books).map(([id, rows]) => [id, { file: `${id}.xlsx`, rows: rows.map((r, i) => ({ _row: i + 2, ...r })) }]))
@@ -44,6 +46,19 @@ describe('database catalogue', () => {
     expect(catalog().unitTypes[0].rooms.length).toBe(2);
     expect(roomTypesOf({ buildings: [], rooms: [] })[0].id).toBe('office-open');
     expect(roomTypesOf({ buildings: [], rooms: [] })[0].laSpace).toBe('office');
+  });
+  it('reads the busway PE resistance when given, else leaves the phase R as the typical PE', () => {
+    applyDatabase(parseDatabase(raw({ busbar: [
+      { material: 'Cu', ratingA: 800, rMohmPerM: 0.08, xMohmPerM: 0.02 },
+      { material: 'Cu', ratingA: 1000, rMohmPerM: 0.065, xMohmPerM: 0.022, peMohmPerM: 0.04 },
+      { material: 'Cu', ratingA: 1250, rMohmPerM: 0.052, xMohmPerM: 0.019, peMohmPerM: 0 }
+    ] })));
+    const [a, b, c] = TYPICAL_BUSBAR_DATA.cu;
+    expect(a.peMohmPerM).toBeUndefined();
+    expect(buswayPeMohmPerM(a)).toBe(0.08);
+    expect(b.peMohmPerM).toBe(0.04);
+    expect(buswayPeMohmPerM(b)).toBe(0.04);
+    expect(c.peMohmPerM).toBeUndefined(); // 0 = blank
   });
   it('reads the space densities as named standards and skips bad rows', () => {
     const db = parseDatabase(raw({ spaceDensities: [
@@ -106,10 +121,12 @@ describe('Excel workbooks (desktop side)', () => {
     expect(read1.books.transformers.rows.length).toBeGreaterThan(10);
     expect(read1.books.roomTypes.rows.length).toBeGreaterThan(10);
     expect(read1.books.luminaires.rows.map((r: { lumens: number }) => r.lumens)).toEqual(LUMINAIRES.map((l) => l.lumens));
-    await database.writeBook(dir, 'busbar', [{ material: 'Cu', ratingA: 800, rMohmPerM: 0.08, xMohmPerM: 0.02 }]);
+    await database.writeBook(dir, 'busbar', [{ material: 'Cu', ratingA: 800, rMohmPerM: 0.08, xMohmPerM: 0.02, peMohmPerM: 0.05 }]);
     const read2 = await database.readDatabase(dir);
     expect(read2.books.busbar.rows).toHaveLength(1);
     expect(read2.books.busbar.rows[0].ratingA).toBe(800);
+    expect(read2.books.busbar.rows[0].peMohmPerM).toBe(0.05);
+    expect(read2.books.busbar.missingColumns).toEqual([]);
     expect(fs.readdirSync(path.join(dir, 'LV Database', 'Backups')).some((f) => f.startsWith('Busbar '))).toBe(true);
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(fs.readFileSync(path.join(dir, 'LV Database', 'Busbar.xlsx')) as unknown as ArrayBuffer);
