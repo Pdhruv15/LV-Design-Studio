@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.539', date: '2026-12-19',
+    items: [
+      { title: 'Voltage drop results corrected', text: 'Voltage drop reports now check final circuits too, show solar and battery circuits as voltage rise instead of load, keep part-metre cable lengths, name busducts, in-line transformers and aluminium cables correctly, and show DATA REQUIRED instead of NaN.' }
+    ]
+  },
+  {
     version: '2.530', date: '2026-12-19',
     items: [
       { title: 'MV side: RMUs as one table', text: 'The MV side RMUs tab is now one table in the load schedule\'s style, one section per loop with the RMUs in ring order. Edit the configuration, kV, busbar A, kA · s, insulation, normally open point, tee-off device, fuse and owner in the cells; ring in and out, tee-offs used, fault level and status are worked out. Type a name in the blank row to add an RMU, and use Same ratings for all RMUs to copy one RMU\'s ratings to the rest. Double-click a row for Edit RMU.' }

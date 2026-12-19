@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../data/sampleProject';
+import { islandSample } from '../model/islandSample';
 import { runCalculations } from '../calc/runs';
 import { boardSummary } from '../calc/summary';
 import { buildSection, buildStudyReportHtml, drawingProject, scopeOf, scopeText, STUDIES, type CalcData } from './studyReport';
 import { buildStudyWorkbook } from './studyWorkbook';
-import { calcReportSections } from './calcReport';
+import { buildReportHtml, calcReportSections } from './calcReport';
 import { fig } from '../util/format';
 
 const run = runCalculations(sampleProject);
@@ -254,5 +255,96 @@ describe('MV generation in the study report', () => {
     const subScope = scopeOf(p, { boards: [sub.id], downstream: false });
     expect(buildSection('sizing', d, subScope).tables.map((t) => t.title)).not.toContain('MV sources');
     expect(buildSection('sc', d, subScope).tables.map((t) => t.title)).not.toContain('Fault levels at the MV switchboard');
+  });
+});
+
+describe('load flow and voltage drop defect fixes (VD1, VD2, VD3, VD5, VD15)', () => {
+  it('VD1: missing cable length prints — (never NaN) and shows DATA REQUIRED in lf Feeders and Verification', () => {
+    const p = { ...sampleProject, feeders: sampleProject.feeders.map((f) => (f.id === 'DB-EV' ? { ...f, lengthM: NaN } : f)) };
+    const r = runCalculations(p);
+    const d: CalcData = { project: r.project, results: r.results, earthing: r.earthing, selectivity: r.selectivity };
+    const scope = scopeOf(p, { boards: [], downstream: true });
+    const lf = buildSection('lf', d, scope);
+    const feeders = lf.tables.find((t) => t.title === 'Feeders')!;
+    const ev = feeders.rows.find((row) => row[0] === 'DB-EV')!;
+    expect(ev[feeders.headers.indexOf('Length (m)')]).toBe('—');
+    expect(ev[feeders.headers.indexOf('Result')]).toEqual({ v: 'DATA REQUIRED', s: 'data' });
+    const verRow = lf.verification!.rows.find((row) => row[0] === 'MDB-1')!;
+    expect(verRow[1]).toBe('DB-EV');
+    expect(verRow[5]).toEqual({ v: 'DATA REQUIRED', s: 'data' });
+    expect(lf.statuses).toContain('bad');
+    expect(buildStudyReportHtml(p, scope, [lf], { title: 'LF' })).not.toContain('NaN');
+    expect(buildReportHtml(p)).not.toContain('NaN');
+  });
+
+  it('VD2: lf includes DB final circuits in Feeders, Verification, Circuits checked, and Overall status', () => {
+    // DB-only scope has only final circuits (no outgoing feeders)
+    const dbScope = scopeOf(sampleProject, { boards: ['DB-GF1'], downstream: false });
+    const lfDb = buildSection('lf', data, dbScope);
+    const checked = lfDb.summary.find((k) => k.label === 'Circuits checked')!;
+    expect(checked.value).not.toMatch(/^0 pass · 0 warning · 0 fail$/);
+    expect(lfDb.verification!.rows.map((r) => r[0])).toContain('DB-GF1');
+
+    // A failing final circuit on a DB fails lf overall status and appears in Verification
+    const p = {
+      ...sampleProject,
+      feeders: sampleProject.feeders.map((f) => (f.id === 'DB-GF1-R3' ? { ...f, lengthM: 200 } : f))
+    };
+    const r = runCalculations(p);
+    const d: CalcData = { project: r.project, results: r.results, earthing: r.earthing, selectivity: r.selectivity };
+    const lf = buildSection('lf', d, scopeOf(p, { boards: [], downstream: true }));
+    expect(lf.statuses).toContain('bad');
+    const dbRow = lf.verification!.rows.find((row) => row[0] === 'DB-GF1')!;
+    expect(dbRow[1]).toBe('DB-GF1-R3');
+    expect(dbRow[5]).toEqual({ v: 'FAIL', s: 'bad' });
+  });
+
+  it('VD3: lf excludes generation circuits from Feeders and Verification and adds voltage rise tables', () => {
+    const scope = scopeOf(sampleProject, { boards: [], downstream: true });
+    const lf = buildSection('lf', data, scope);
+    const feeders = lf.tables.find((t) => t.title === 'Feeders')!;
+    expect(feeders.rows.some((row) => row[0] === 'DB-PV')).toBe(false);
+    const rise = lf.tables.find((t) => t.title === 'Voltage rise — generation')!;
+    expect(rise).toBeDefined();
+    expect(rise.rows.some((row) => row[0] === 'Rise')).toBe(true);
+    const genCircuits = lf.tables.find((t) => t.title === 'Generation circuits — voltage rise')!;
+    expect(genCircuits.rows.some((row) => row[0] === 'DB-PV')).toBe(true);
+  });
+
+  it('VD5: lf Feeders shows busduct and in-line transformer specs and includes tx regulation in ΔV', () => {
+    const p = islandSample('A');
+    const r = runCalculations(p);
+    const d: CalcData = { project: r.project, results: r.results, earthing: r.earthing, selectivity: r.selectivity };
+    const lf = buildSection('lf', d, scopeOf(p, { boards: [], downstream: true }));
+    const feeders = lf.tables.find((t) => t.title === 'Feeders')!;
+    const col = (h: string) => feeders.headers.indexOf(h);
+    const w0 = feeders.rows.find((row) => row[0] === 'W0')!;
+    const tu1 = feeders.rows.find((row) => row[0] === 'TU1')!;
+    const t1 = feeders.rows.find((row) => row[0] === 'T1')!;
+    expect(w0[col('Cable')]).toBe('Busduct 5000 A');
+    expect(tu1[col('Cable')]).toBe('Tx 3150 kVA, 6% Z');
+    expect(tu1[col('Length (m)')]).toBe('—');
+    expect(Number(String(tu1[col('ΔV cable (%)')]))).toBeGreaterThan(0);
+    expect(t1[col('Cable')]).toBe('Tx 1000 kVA, 6% Z');
+    expect(Number(String(t1[col('ΔV cable (%)')]))).toBeGreaterThan(0);
+    // Island sample final circuits fail VD and must fail lf overall status (VD2)
+    expect(lf.verification!.rows.some((row) => row[0] === 'SDB-D')).toBe(true);
+  });
+
+  it('VD15: lf criteria and method always state conductor temperature (1.2 × R20 when unset), inline-tx regulation, and multi-voltage system', () => {
+    const scope = scopeOf(sampleProject, { boards: [], downstream: true });
+    const lf = buildSection('lf', data, scope);
+    expect(lf.criteria).toContainEqual(['Conductor temperature', 'Operating temperature (1.2 × R20, IEC 60228)']);
+    expect(lf.method.join(' ')).toContain('1.2 × R20');
+
+    const island = islandSample('A');
+    const r = runCalculations(island);
+    const d: CalcData = { project: r.project, results: r.results, earthing: r.earthing, selectivity: r.selectivity };
+    const iScope = scopeOf(island, { boards: [], downstream: true });
+    const iLf = buildSection('lf', d, iScope);
+    expect(iLf.inputs).toContainEqual(['System', '11 kV / 400 V, 50 Hz']);
+    expect(iLf.method.join(' ')).toContain('in-line transformer regulation');
+    expect(buildStudyReportHtml(island, iScope, [iLf], { title: 'LF' })).toContain('11 kV / 400 V, 3-phase + N, 50 Hz, TN-S');
+    expect(buildReportHtml(island)).toContain('11 kV / 400 V, 3-phase + N, 50 Hz, TN-S');
   });
 });
