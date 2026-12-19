@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.540', date: '2026-12-19',
+    items: [
+      { title: 'SLD sheets: nothing cut off', text: 'Load schedule rows, cables, abbreviations and notes that do not fit on an SLD sheet PDF now continue on extra sheets (numbered -C1, -C2) with the same title block, instead of being cut off.' }
+    ]
+  },
+  {
     version: '2.530', date: '2026-12-19',
     items: [
       { title: 'MV side: RMUs as one table', text: 'The MV side RMUs tab is now one table in the load schedule\'s style, one section per loop with the RMUs in ring order. Edit the configuration, kV, busbar A, kA · s, insulation, normally open point, tee-off device, fuse and owner in the cells; ring in and out, tee-offs used, fault level and status are worked out. Type a name in the blank row to add an RMU, and use Same ratings for all RMUs to copy one RMU\'s ratings to the rest. Double-click a row for Edit RMU.' }
