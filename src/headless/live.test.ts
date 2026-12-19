@@ -59,7 +59,7 @@ describe('live link', () => {
     const info = liveInfo(dir)!;
     expect(info.key).toMatch(/^[0-9a-f]{64}$/);
     if (process.platform !== 'win32') expect(fs.statSync(path.join(dir, LIVE_FILE)).mode & 0o077).toBe(0);
-    expect(app.socketPathFor('C:\\Users\\a\\AppData\\Roaming\\LV Design Studio', 'win32')).toMatch(/^\\\\\.\\pipe\\lvds-live-[0-9a-f]{16}$/);
+    expect(app.socketPathFor('D:\\LV Design Studio\\data', 'win32')).toMatch(/^\\\\\.\\pipe\\lvds-live-[0-9a-f]{16}$/);
     expect(app.socketPathFor(`/${'x'.repeat(120)}`, 'darwin', '/tmp')).toMatch(/^\/tmp\/lvds-live-[0-9a-f]{16}\.sock$/);
   });
 
