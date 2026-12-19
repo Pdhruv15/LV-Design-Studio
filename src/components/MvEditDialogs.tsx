@@ -246,9 +246,9 @@ export type MvDlg =
   | { kind: 'delete-ss'; name: string };
 
 /** The window a menu or a double-click asked for, and what saving it does: one `onChange` and one status line. */
-export function useMvDialogs({ project, onChange, onStatus, onRmuRenamed }: { project: Project; onChange: (p: Project) => void; onStatus: (m: string) => void; onRmuRenamed?: (name: string) => void }) {
+export function useMvDialogs({ project, onChange, onStatus, onRmuRenamed, onClose }: { project: Project; onChange: (p: Project) => void; onStatus: (m: string) => void; onRmuRenamed?: (name: string) => void; onClose?: () => void }) {
   const [dlg, setDlg] = useState<MvDlg>();
-  const close = () => setDlg(undefined);
+  const close = () => { setDlg(undefined); onClose?.(); };
   function commit(r: EditResult): string | undefined {
     if (r.problem) return r.problem;
     if (r.project !== project) onChange(r.project);
