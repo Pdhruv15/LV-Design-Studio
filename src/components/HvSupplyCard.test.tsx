@@ -253,3 +253,65 @@ describe('HvSupplyCard: MV generation checks', () => {
     expect(last.mvSources![1].kwh).toBe(2000);
   });
 });
+
+describe('HvSupplyCard: MV relay grading inputs and checks table', () => {
+  const tables = () => [...document.querySelectorAll('table')];
+  const rmuTable = () => tables().find((t) => [...t.querySelectorAll('thead th')].some((h) => h.textContent === 'RMU'))!;
+  const pick = (el: HTMLSelectElement, v: string) => act(() => {
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(el, v);
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  const blur = (el: HTMLInputElement, v: string) => act(() => { el.value = v; el.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); });
+
+  it('shows relay columns only with a VCB RMU, fuse points only with a fuse RMU, and renders the grading checks table', () => {
+    const fuseInitial: Project = {
+      ...base,
+      voltageV: 415,
+      gridSources: [{ id: 'GRID-1', name: 'GRID-1', kv: 11, faultMva: 250 }],
+      rmus: [{ name: 'RMU-1', config: 'RRT', sourceId: 'GRID-1', tOff: 'fuse', fuseA: 100 }],
+      boards: [{
+        id: 'MDB-1',
+        name: 'MDB-1',
+        kind: 'MDB',
+        rmu: 'RMU-1',
+        sourceKva: 1000,
+        sourceImpedancePct: 5,
+        ratedCurrentA: 1600,
+        incomerDevice: 'ACB',
+        incomerBreaker: { icuKa: 50, isdMultiple: 6, tsdS: 0.1, iiMultiple: 'off' }
+      }],
+      feeders: []
+    };
+
+    // With fuse RMU: fuse columns visible, relay columns absent, grading table rendered with G6
+    act(() => root.render(<Harness key="fuse" initial={fuseInitial} />));
+    const fuseHeaders = [...rmuTable().querySelectorAll('thead th')].map((h) => h.textContent);
+    expect(fuseHeaders).toContain('Fuse A');
+    expect(fuseHeaders).toContain('Fuse points (A : s)');
+    expect(fuseHeaders).not.toContain('CT ratio');
+    expect(fuseHeaders).not.toContain('Curve');
+    expect(host.textContent).toContain('RMU-1 → MDB-1');
+    expect(host.textContent).toContain('G6 Fuse rating');
+
+    // Switch tee-off to VCB: relay columns appear, fuse columns hide, and relay edits populate grading checks
+    pick(document.querySelector<HTMLSelectElement>('select[aria-label="RMU-1 tee-off"]')!, 'vcb');
+    const vcbHeaders = [...rmuTable().querySelectorAll('thead th')].map((h) => h.textContent);
+    expect(vcbHeaders).toContain('CT ratio');
+    expect(vcbHeaders).toContain('Curve');
+    expect(vcbHeaders).toContain('I> A');
+    expect(vcbHeaders).toContain('TMS');
+    expect(vcbHeaders).not.toContain('Fuse points (A : s)');
+
+    pick(document.querySelector<HTMLSelectElement>('select[aria-label="RMU-1 curve"]')!, 'SI');
+    blur(document.querySelector<HTMLInputElement>('input[aria-label="RMU-1 I> A"]')!, '70');
+    blur(document.querySelector<HTMLInputElement>('input[aria-label="RMU-1 TMS"]')!, '0.2');
+    expect(last.rmus![0].relay).toMatchObject({ curve: 'SI', pickupA: 70, tms: 0.2 });
+    expect(host.textContent).toContain('RMU-1 → MDB-1');
+    expect(host.textContent).toContain('G1 Transformer inrush');
+    expect(host.textContent).toContain('630 A (12 × FLC): 0.62 s (> 0.1 s)');
+    expect(host.textContent).toContain('G3 MV against LV breaker');
+
+    // Incomer relay inputs are hidden without MV sources
+    expect(document.querySelector('input[aria-label="GRID-1 incomer CT ratio"]')).toBeNull();
+  });
+});

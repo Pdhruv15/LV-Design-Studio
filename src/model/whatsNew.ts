@@ -18,9 +18,15 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.519', date: '2026-12-19',
+    version: '2.521', date: '2026-12-19',
     items: [
       { title: 'MCP: an AI program can read the project open in the app', text: 'Profile & preferences → Appearance & saving has a new switch, off by default: Let an AI program read the project open in this window (live link). When on, an AI program you connected with lvds mcp can see the open project, unsaved changes included, run the calculations and open a board or view here (app_status, run_calculations, go_to, and the read tools with project @open). It cannot change the project, project and client names stay hidden, and the link works on this computer only. Desktop app only.' }
+    ]
+  },
+  {
+    version: '2.520', date: '2026-12-19',
+    items: [
+      { title: 'MV relay grading', text: 'MV supply and RMUs (MV side tab) takes the protection settings: relay (CT, curve, I>, TMS, I>>, earth) or fuse (rating and points from the maker\'s curve) on each RMU tee-off, the grid\'s upstream relay and MV earth fault current, and the MV incomer relay. For each RMU → transformer → main board chain it checks transformer inrush, through-fault clearing, grading against the LV main breaker and between MV relays, pick-up, fuse rating and earth fault. Margins and inrush are set in Project settings.' }
     ]
   },
   {
