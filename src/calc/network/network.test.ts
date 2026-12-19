@@ -65,7 +65,7 @@ describe('network index: same results as the original walks', () => {
   it('generated networks (shallow and deep, capacitor banks, PV, parallel runs, single-phase)', () => {
     parity(network(60, 'shallow'));
     parity(network(60, 'deep'));
-  });
+  }, 30_000); // two 60-board networks through the original walks: past 5 s on a busy CI runner
   it('a board fed twice and a loop in the board tree: no reuse, original behaviour', () => {
     const p = network(20, 'shallow');
     const twice: Project = { ...p, feeders: [...p.feeders, { ...p.feeders.find((f) => f.feedsBoardId === 'B12')!, id: 'DUP', boardId: 'B3' }] };
