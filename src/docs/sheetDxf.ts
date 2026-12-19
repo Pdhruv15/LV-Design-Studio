@@ -372,14 +372,19 @@ function tableDxf(t: SheetTable, box: DxfBox, font: number, k: number): DxfPrimi
   let y = box.y + box.h - 2 * k;
   out.push(...textInBox(layer, { x: box.x, y: y - TABLE_TITLE_MM * k, w: box.w, h: TABLE_TITLE_MM * k }, t.title, cap, 'left', pitch)); y -= TABLE_TITLE_MM * k;
   for (const l of t.lines) { out.push(...textInBox(layer, { x: box.x, y: y - TABLE_LINE_MM * k, w: box.w, h: TABLE_LINE_MM * k }, l, cap, 'left', pitch)); y -= TABLE_LINE_MM * k; }
-  const rh = TABLE_ROW_MM * (font / (2.5 * k)) * k, rows = [t.head, ...t.rows, ...t.foot], top = y;
-  rows.forEach((r) => {
+  const rh = TABLE_ROW_MM * (font / (2.5 * k)) * k, top = y;
+  const headWrap = t.head.some((v, i) => {
+    const cw = widths[i] - 1.2 * k;
+    return !!v && cw > 0 && wrapDxfText(v, cw, cap).length > 1;
+  });
+  const rows: { cells: string[]; h: number }[] = [{ cells: t.head, h: headWrap ? 2 * rh : rh }, ...[...t.rows, ...t.foot].map((cells) => ({ cells, h: rh }))];
+  rows.forEach(({ cells, h }) => {
     let x = box.x;
-    r.forEach((v, i) => {
-      if (v) out.push(...textInBox(layer, { x: x + 0.6 * k, y: y - rh + 0.4 * k, w: widths[i] - 1.2 * k, h: rh - 0.8 * k }, v, cap, t.left.includes(i) ? 'left' : 'center'));
+    cells.forEach((v, i) => {
+      if (v) out.push(...textInBox(layer, { x: x + 0.6 * k, y: y - h + 0.4 * k, w: widths[i] - 1.2 * k, h: h - 0.8 * k }, v, cap, t.left.includes(i) ? 'left' : 'center'));
       x += widths[i];
     });
-    y -= rh;
+    y -= h;
     out.push({ type: 'line', layer, x1: box.x, y1: y, x2: box.x + box.w, y2: y });
   });
   out.push({ type: 'line', layer, x1: box.x, y1: top, x2: box.x + box.w, y2: top });
@@ -396,12 +401,12 @@ const sheetTagged = (items: DxfPrimitive[], index: number) => items.map((p) => (
 /** One portable DXF per paper sheet, suitable for ZIP export. */
 export function buildSheetDxfPages(project: Project, svg: string, size: SheetSize, one?: SheetInfo): DxfSheetPage[] {
   const result = sheetPages(project, svg, size, one);
-  return result.items.map((items, i) => ({ data: toDxf(sheetTagged(items, i + 1), SHEET_LAYERS), index: i + 1, count: result.items.length, continuation: i > 0, warnings: result.warnings }));
+  return result.items.map((items, i) => ({ data: toDxf(sheetTagged(items, i + 1), SHEET_LAYERS, { insunits: 4 }), index: i + 1, count: result.items.length, continuation: i > 0, warnings: result.warnings }));
 }
 
 /** Compatibility API: a single DXF retains all continuation sheets arranged
  * side by side. User-facing exports use the individual paper sheets above. */
 export function buildSheetDxf(project: Project, svg: string, size: SheetSize, one?: SheetInfo): string {
   const result = sheetPages(project, svg, size, one);
-  return toDxf(result.items.flatMap((items, i) => sheetTagged(items, i + 1).map((p) => shift(p, i * (SHEET_MM[size].w + 20)))), SHEET_LAYERS);
+  return toDxf(result.items.flatMap((items, i) => sheetTagged(items, i + 1).map((p) => shift(p, i * (SHEET_MM[size].w + 20)))), SHEET_LAYERS, { insunits: 4 });
 }

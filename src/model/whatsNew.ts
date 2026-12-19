@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.535', date: '2026-12-19',
+    items: [
+      { title: 'DWG and DXF sheets: units, zoom extents and headings', text: 'SLD sheets in DXF and DWG are now set in millimetres and zoom to their full extent. Title block values stay inside their cells, and long table headings wrap onto a taller header row.' }
+    ]
+  },
+  {
     version: '2.534', date: '2026-12-19',
     items: [
       { title: 'Cleaner SLD sheet and report PDF layout', text: 'Notes above the title block get their own space, clear of the legend column and the diagram. The standard title block keeps a fixed height with wrapped and clamped cell text, preventing 6–8 revision rows or long project names and drawing numbers from overflowing cells or overlapping the drawing on sheets and study report SLD pages.' }

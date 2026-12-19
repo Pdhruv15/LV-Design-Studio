@@ -375,6 +375,58 @@ describe('legend sheet and schedule table in DXF', () => {
     expect(num(find('MDB ACB CT XLPE'), 20)).toBeCloseTo(num(alone, 20), 6);
     expect(lines(buildSheetDxf(dxfExportProject, svg, 'A3', { ...info, table: a, table2: b })).length).toBeGreaterThan(lines(buildSheetDxf(dxfExportProject, svg, 'A3', { ...info, table: b })).length);
   });
+  it('writes $INSUNITS = 4 (millimetres) in both single-sheet and multi-page DXF headers', () => {
+    const headerVar = (data: string, name: string) => {
+      const headerEnd = data.indexOf('\r\n0\r\nENDSEC');
+      const lines = data.slice(0, headerEnd).split('\r\n');
+      const i = lines.indexOf(name);
+      return i >= 0 ? { code: Number(lines[i + 1]), value: Number(lines[i + 2]) } : undefined;
+    };
+    const [page] = buildSheetDxfPages(dxfExportProject, svg, 'A3', info);
+    const combined = buildSheetDxf(dxfExportProject, svg, 'A3', info);
+    expect(headerVar(page.data, '$INSUNITS')).toEqual({ code: 70, value: 4 });
+    expect(headerVar(combined, '$INSUNITS')).toEqual({ code: 70, value: 4 });
+  });
+  it('wraps multi-word table headers into a two-line header row without overlapping, and keeps single-line headers at 4.4 mm', () => {
+    const horizYs = (data: string) => [...new Set(
+      entities(data)
+        .filter((e) => e.type === 'LINE' && e.v.get(8) === 'E-NOTES' && Math.abs(num(e, 20) - num(e, 21)) < 1e-6)
+        .map((e) => +num(e, 20).toFixed(4))
+    )].sort((a, b) => b - a);
+
+    // Regression: single-line headers stay at one 4.4 mm row.
+    const shortTable = { title: 'SHORT SCHEDULE', lines: [], head: ['Sl.', 'Cct', 'Room / area', 'R (W)'], rows: [['1', 'R1', 'Kitchen', '600']], foot: [], widths: [3, 4, 14, 5], left: [2] };
+    const shortData = buildSheetDxf(dxfExportProject, svg, 'A3', { ...info, table: shortTable });
+    const shortYs = horizYs(shortData);
+    expect(shortYs).toHaveLength(3); // top, under head, under row 1
+    expect(shortYs[0] - shortYs[1]).toBeCloseTo(4.4, 3);
+    expect(shortYs[1] - shortYs[2]).toBeCloseTo(4.4, 3);
+
+    // Narrow columns on an A3 sheet with a sidebar force multi-word headers to wrap into a 2 * 4.4 = 8.8 mm header row.
+    const wrapTable = {
+      title: 'LOAD DISTRIBUTION SCHEDULE',
+      lines: ['DB: DB-1'],
+      head: ['Sl.', 'Cct', 'ELCB', 'MCB A', 'Wire mm²', 'ECC mm²', 'Room / area', 'Water heater', 'Socket 13A', 'Ceiling light', 'Exhaust fan', 'R (W)', 'Y (W)', 'B (W)', 'Remarks'],
+      rows: [['1', 'R1', '30mA', '16', '2.5', '2.5', 'Kitchen', '1', '4', '2', '1', '600', '', '', 'OK']],
+      foot: [['', '', '', '', '', '', 'TOTAL (W)', '', '', '', '', '600', '0', '0', '600 W']],
+      widths: [3, 4, 10, 4, 5, 5, 12, 4.5, 4.5, 4.5, 4.5, 5, 5, 5, 14],
+      left: [2, 6, 14]
+    };
+    const wrapData = buildSheetDxf(dxfExportProject, svg, 'A3', { ...info, cables: [{ ref: 1, text: '4C x 10 mm2 XLPE' }], table: wrapTable });
+    expectPaperBounds(wrapData, SHEET_MM.A3.w, SHEET_MM.A3.h);
+    const wrapYs = horizYs(wrapData);
+    expect(wrapYs).toHaveLength(4); // top, under head, under row 1, under foot
+    const rowH = wrapYs[1] - wrapYs[2];
+    expect(rowH).toBeCloseTo(4.4, 3);
+    expect(wrapYs[0] - wrapYs[1]).toBeCloseTo(8.8, 3); // header row is 2 * rh
+    expect(wrapYs[2] - wrapYs[3]).toBeCloseTo(4.4, 3);
+    const headTexts = entities(wrapData).filter((e) => e.type === 'TEXT' && e.v.get(8) === 'E-NOTES' && num(e, 20) < wrapYs[0] && num(e, 20) > wrapYs[1]);
+    const water = headTexts.find((e) => e.v.get(1) === 'Water')!;
+    const heater = headTexts.find((e) => e.v.get(1) === 'heater')!;
+    expect(water).toBeDefined();
+    expect(heater).toBeDefined();
+    expect(num(water, 20) - num(heater, 20)).toBeGreaterThan(num(water, 40)); // two non-overlapping lines
+  });
 });
 
 describe('tall sheet tables and stacked foot bands in DXF', () => {

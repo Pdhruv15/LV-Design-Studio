@@ -39,7 +39,7 @@ describe('SLD drawing export', () => {
     expect(lines[lines.length - 2]).toBe('EOF');
     // Extents cover the drawing.
     const i = lines.indexOf('$EXTMAX');
-    expect([lines[i + 2], lines[i + 4]]).toEqual(['100', '40']);
+    expect([lines[i + 2], lines[i + 4]]).toEqual(['100', '48']);
   });
 
   it('DXF text keeps to printable ASCII', () => {
