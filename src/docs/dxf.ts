@@ -21,7 +21,7 @@ export type DxfPrimitive = (
 export interface DxfBlock { name: string; items: DxfPrimitive[]; attdefs: DxfAttdef[] }
 export interface DxfAttdef { tag: string; prompt: string; value: string; x: number; y: number; height: number; align?: 'left' | 'center' | 'right'; rotation?: number }
 /** An attribute of an INSERT: its value where it prints (drawing coordinates). */
-export interface DxfAttrib { tag: string; value: string; x: number; y: number; height: number; align?: 'left' | 'center' | 'right'; rotation?: number }
+export interface DxfAttrib { tag: string; value: string; x: number; y: number; height: number; align?: 'left' | 'center' | 'right'; rotation?: number; widthFactor?: number }
 /** A block name as DXF allows it: letters, digits, _ - $, at most 31 characters. */
 export const dxfBlockName = (name: string) => (name.toUpperCase().replace(/[^A-Z0-9_$-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 31) || 'TITLE_BLOCK');
 
@@ -58,6 +58,9 @@ const n = (v: number) => (Math.abs(v) < 1e-9 ? '0' : v.toFixed(4).replace(/\.?0+
 export const dxfText = (s: string) =>
   s.replace(/²/g, '2').replace(/[×]/g, 'x').replace(/[·•]/g, '-').replace(/[–—−]/g, '-').replace(/±/g, '+/-').replace(/[″]/g, '"').replace(/Δ/g, 'd')
     .replace(/[≥]/g, '>=').replace(/[≤]/g, '<=').replace(/→/g, '->').replace(/[\r\n]+/g, ' ').replace(/[^\x20-\x7e]/g, '');
+
+/** A stable footprint for R12 text, independent of the installed font. */
+export const dxfTextWidth = (value: string, height: number) => dxfText(value).length * height * 0.65;
 
 const positiveWidth = (width?: number) => typeof width === 'number' && Number.isFinite(width) && width > 0 ? width : 0;
 // Roman Duplex provides stronger lettering than the thin fallback font. The
@@ -123,8 +126,7 @@ function strokeQuads(i: DxfStrokePrimitive): Quad[] {
 /** Fit is R12 TEXT justification 5. Its two baseline endpoints control the
  * rendered width independently of the CAD font, without changing text height.
  * Keep the original left/centre/right anchor when deriving those endpoints. */
-function fittedBaseline(i: DxfTextPrimitive): { start: [number, number]; end: [number, number]; dx: number; dy: number } {
-  const width = positiveWidth(i.width);
+function fittedBaseline(i: DxfTextPrimitive, width = positiveWidth(i.width)): { start: [number, number]; end: [number, number]; dx: number; dy: number } {
   const rotation = (i.rotation ?? 0) * Math.PI / 180;
   const dx = Math.cos(rotation), dy = Math.sin(rotation);
   const offset = width * (i.align === 'center' ? 0.5 : i.align === 'right' ? 1 : 0);
@@ -132,21 +134,56 @@ function fittedBaseline(i: DxfTextPrimitive): { start: [number, number]; end: [n
   return { start, end: [start[0] + dx * width, start[1] + dy * width], dx, dy };
 }
 
+/** Cardinal extreme points lying on a bulged polyline arc segment from a to b. */
+function bulgeExtremes(a: Point, b: Point, bulge: number): Point[] {
+  if (!Number.isFinite(bulge) || Math.abs(bulge) <= 1e-12) return [];
+  const chord = Math.hypot(b[0] - a[0], b[1] - a[1]);
+  if (chord <= 1e-12) return [];
+  const th = 4 * Math.atan(Math.abs(bulge));
+  const r = chord / (2 * Math.sin(th / 2));
+  const ux = (b[0] - a[0]) / chord, uy = (b[1] - a[1]) / chord;
+  const h = r * Math.cos(th / 2) * Math.sign(bulge);
+  const cx = (a[0] + b[0]) / 2 - uy * h, cy = (a[1] + b[1]) / 2 + ux * h;
+  const start = bulge > 0 ? a : b;
+  const a0 = Math.atan2(start[1] - cy, start[0] - cx);
+  const twoPi = 2 * Math.PI;
+  const pts: Point[] = [];
+  for (const [phi, dx, dy] of [[0, r, 0], [Math.PI / 2, 0, r], [Math.PI, -r, 0], [-Math.PI / 2, 0, -r]] as const) {
+    const delta = ((phi - a0) % twoPi + twoPi) % twoPi;
+    if (delta <= th + 1e-9) pts.push([cx + dx, cy + dy]);
+  }
+  return pts;
+}
+
 function boundsPoints(i: DxfPrimitive): [number, number][] {
   if (i.type === 'insert') return i.extent ?? [[i.x, i.y]];
-  if (i.type === 'line' || i.type === 'polyline') {
-    const points: [number, number][] = i.type === 'line' ? [[i.x1, i.y1], [i.x2, i.y2]] : i.points;
-    return positiveWidth(i.width) ? strokeQuads(i).flat() : points;
+  if (i.type === 'line') return positiveWidth(i.width) ? strokeQuads(i).flat() : [[i.x1, i.y1], [i.x2, i.y2]];
+  if (i.type === 'polyline') {
+    if (positiveWidth(i.width)) return strokeQuads(i).flat();
+    if (!i.bulges?.some((b) => Number.isFinite(b) && Math.abs(b) > 1e-12)) return i.points;
+    const pts: Point[] = [...i.points];
+    const segs = i.closed ? i.points.length : i.points.length - 1;
+    for (let j = 0; j < segs; j++) {
+      const b = i.bulges[j];
+      if (b) pts.push(...bulgeExtremes(i.points[j], i.points[(j + 1) % i.points.length], b));
+    }
+    return pts;
   }
   if (i.type === 'solid') return i.points;
-  if (i.type === 'text' && positiveWidth(i.width) && dxfText(i.text).trim()) {
-    const { start, end, dx, dy } = fittedBaseline(i);
+  if (i.type === 'circle') {
+    const r = Number.isFinite(i.r) && i.r > 0 ? i.r : 0;
+    return r ? [[i.x - r, i.y - r], [i.x + r, i.y + r]] : [[i.x, i.y]];
+  }
+  if (i.type === 'text') {
+    if (!dxfText(i.text).trim()) return [];
+    const width = positiveWidth(i.width) || (Number.isFinite(i.height) && i.height > 0 ? dxfTextWidth(i.text, i.height) : 0);
+    if (!width) return [[i.x, i.y]];
+    const { start, end, dx, dy } = fittedBaseline(i, width);
     // Include a descender allowance as well as the nominal cap height. The
-    // exact glyph envelope is font-dependent; the fitted baseline is exact.
+    // exact glyph envelope is font-dependent; fitted baselines are exact.
     return [start, end].flatMap(([x, y]) => [-i.height * 0.25, i.height].map((h): [number, number] => [x - dy * h, y + dx * h]));
   }
-  // Preserve legacy extents for unmeasured text and circle centre points.
-  return [[i.x, i.y]];
+  return [];
 }
 
 export function toDxf(items: DxfPrimitive[], layerColours: Record<string, number> = DXF_LAYERS, opts: { /** $INSUNITS (4 = mm), so a reader knows the drawing's units. */ insunits?: number } = {}): string {
@@ -232,8 +269,9 @@ export function toDxf(items: DxfPrimitive[], layerColours: Record<string, number
     }
   };
 
-  const textEntity = (kind: 'TEXT' | 'ATTDEF' | 'ATTRIB', layer: string, x: number, y: number, height: number, value: string, align?: 'left' | 'center' | 'right', rotation?: number, tag?: string, prompt?: string) => {
+  const textEntity = (kind: 'TEXT' | 'ATTDEF' | 'ATTRIB', layer: string, x: number, y: number, height: number, value: string, align?: 'left' | 'center' | 'right', rotation?: number, tag?: string, prompt?: string, widthFactor?: number) => {
     g(0, kind); g(8, layer); g(7, TEXT_STYLE); g(10, x); g(20, y); g(30, 0); g(40, height); g(1, dxfText(value));
+    if (widthFactor && Number.isFinite(widthFactor) && widthFactor > 0) g(41, widthFactor);
     if (rotation) g(50, rotation);
     const h = align === 'center' ? 1 : align === 'right' ? 2 : 0;
     if (h) { g(72, h); g(11, x); g(21, y); g(31, 0); }
@@ -271,7 +309,7 @@ export function toDxf(items: DxfPrimitive[], layerColours: Record<string, number
       // INSERT with its attributes following (66 = 1), closed by SEQEND.
       g(0, 'INSERT'); g(8, i.layer); if (i.attribs.length) g(66, 1); g(2, i.name); g(10, i.x); g(20, i.y); g(30, 0);
       const sc = i.scale ?? 1; g(41, sc); g(42, sc); g(43, sc); if (i.rotation) g(50, i.rotation); xdata(i.tag);
-      for (const a of i.attribs) textEntity('ATTRIB', i.layer, a.x, a.y, a.height, a.value, a.align, a.rotation, a.tag);
+      for (const a of i.attribs) textEntity('ATTRIB', i.layer, a.x, a.y, a.height, a.value, a.align, a.rotation, a.tag, undefined, a.widthFactor);
       if (i.attribs.length) { g(0, 'SEQEND'); g(8, i.layer); }
     }
   };

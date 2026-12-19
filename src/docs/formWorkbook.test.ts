@@ -45,6 +45,11 @@ describe('submission workbook (Excel)', () => {
     expect(t).toContain(s.totals[s.keys.indexOf('tcl')]);
     expect(t.some((v) => v.startsWith(`DEMAND FACTOR :  ${s.form.demandFactor.toFixed(2)}`))).toBe(true);
     expect(ws.pageSetup.orientation).toBe('landscape');
+    expect(ws.pageSetup.paperSize).toBe(9);
+    expect(ws.pageSetup.fitToPage).toBe(true);
+    expect(ws.pageSetup.fitToWidth).toBe(1);
+    expect(ws.pageSetup.fitToHeight).toBe(0);
+    expect(ws.pageSetup.printTitlesRow).toBe('4:5');
     expect(ws.getCell('A7').isMerged).toBe(true); // OUT GOING spans the row
   });
 
@@ -62,8 +67,25 @@ describe('submission workbook (Excel)', () => {
     expect(ws.getCell('A6').alignment?.textRotation).toBe(90);
     expect(ws.getCell('A7').isMerged).toBe(true);
     expect(t).toContain('Living lighting');
-    expect(ws.pageSetup.orientation).toBe('portrait');
+    expect(ws.pageSetup.orientation).toBe('landscape');
+    expect(ws.pageSetup.paperSize).toBe(8);
+    expect(ws.pageSetup.fitToPage).toBe(true);
+    expect(ws.pageSetup.fitToWidth).toBe(1);
+    expect(ws.pageSetup.fitToHeight).toBe(0);
+    expect(ws.pageSetup.printTitlesRow).toBe('4:5');
+    expect(ws.pageSetup.printArea).toMatch(/^A1:[A-Z]+\d+$/);
     expect(ws.headerFooter.oddHeader).toContain('REV A (draft)');
+  });
+
+  it('sets landscape fit-to-width, printArea and repeated header rows on TX and Riser forms', async () => {
+    const g10 = addG10RiserMockup({ ...sampleProject, boards: [], feeders: [], busRisers: [], building: undefined });
+    const wb = await roundTrip(buildFormWorkbook(g10.project, { forms: ['tx', 'riser'] }));
+    const tx = wb.getWorksheet('TCL SUMMARY')!;
+    expect(tx.pageSetup).toMatchObject({ paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '5:6' });
+    expect(tx.pageSetup.printArea).toMatch(/^A1:S\d+$/);
+    const riser = wb.worksheets.find((w) => w.name.endsWith('RISER'))!;
+    expect(riser.pageSetup).toMatchObject({ paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '6:7' });
+    expect(riser.pageSetup.printArea).toMatch(/^A1:S\d+$/);
   });
 
   it('MD form Excel and PDF print one riser line plus Note 1 listing tap-offs', async () => {

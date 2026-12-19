@@ -1,4 +1,4 @@
-import { dxfText, type DxfPrimitive } from './dxf';
+import { dxfText, dxfTextWidth, type DxfPrimitive } from './dxf';
 
 /** Paper-space boxes use a bottom-left origin, in mm. */
 export interface DxfBox { x: number; y: number; w: number; h: number }
@@ -8,7 +8,7 @@ export interface DxfBox { x: number; y: number; w: number; h: number }
 export const CAP_EM = 0.716, LINE_EM = 1.15;
 
 /** A stable footprint for fitted R12 text, independent of the installed font. */
-export const textWidth = (value: string, height: number) => dxfText(value).length * height * 0.65;
+export const textWidth = dxfTextWidth;
 
 export function wrapDxfText(value: string, width: number, height: number): string[] {
   const limit = Math.max(1, Math.floor(width / (height * 0.65)));
