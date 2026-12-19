@@ -18,9 +18,15 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.517', date: '2026-12-19',
+    version: '2.519', date: '2026-12-19',
     items: [
       { title: 'MCP: an AI program can read the project open in the app', text: 'Profile & preferences → Appearance & saving has a new switch, off by default: Let an AI program read the project open in this window (live link). When on, an AI program you connected with lvds mcp can see the open project, unsaved changes included, run the calculations and open a board or view here (app_status, run_calculations, go_to, and the read tools with project @open). It cannot change the project, project and client names stay hidden, and the link works on this computer only. Desktop app only.' }
+    ]
+  },
+  {
+    version: '2.518', date: '2026-12-19',
+    items: [
+      { title: 'Design CAD: Record a script (RECORD)', text: 'RECORD keeps what you type and the points you click; STOP saves it as a script file that SCRIPT plays back. Picks of objects are left for you to make again when the script reaches them.', action: 'cad', actionLabel: 'Open Design CAD' }
     ]
   },
   {

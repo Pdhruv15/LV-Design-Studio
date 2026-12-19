@@ -37,6 +37,8 @@ const BEFORE: Record<string, string> = {
 const ADDED: Record<string, string> = {
   // Batch 7: typed names window and command files.
   ALIASEDIT: '!aliasEdit', SCRIPT: '!script', SCR: '!script',
+  // Batch 7b: RECORD and STOP write a script file.
+  RECORD: '!record', STOP: '!stopRecord',
   // Dimensions panel (v2.273): DIM takes its kind from what is clicked; Aligned has its own tool; DIMLAYER.
   CL: '!copyLevels', COPYLEVELS: '!copyLevels',
   DIMALIGNED: 'dimal', DAL: 'dimal', DIMLAYER: '!dimLayer', QDIM: 'qdim', DIMSPACE: 'dimspace', DIMBREAK: 'dimbreak', DIMTEDIT: 'dimtedit', DIMTED: 'dimtedit',
