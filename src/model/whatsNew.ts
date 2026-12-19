@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.544', date: '2026-12-19',
+    items: [
+      { title: 'Excel load schedules: long text wraps', text: 'Room and remarks text on exported schedules now wraps and the row grows to fit, and single-row RCBO and No-RCD labels stay level instead of being cut off.' }
+    ]
+  },
+  {
     version: '2.543', date: '2026-12-19',
     items: [
       { title: 'SLD exports: cable schedule and drawing register', text: 'A single SLD saved as PDF now includes the cable schedule when cable reference numbers are shown. The drawing register lists each sheet\'s real paper size, and title-block revisions match between PDF and DXF.' }
