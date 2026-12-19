@@ -6875,7 +6875,8 @@ describe('Design CAD hatch package: islands, associative hatches, HATCHEDIT and 
   });
 });
 
-describe('Objects of an opened drawing edit like drawn ones (taken over on the first edit)', () => {
+// Each test opens the sample DXF and waits up to 10 s (until): past the 5 s default on a busy CI runner.
+describe('Objects of an opened drawing edit like drawn ones (taken over on the first edit)', { timeout: 30_000 }, () => {
   const F = 'sample-villa-gf.dxf', WALL: [number, number] = [15900, 6000]; // a wall line (A-WALL)
   const last = () => state.history[state.history.length - 1];
   const items = () => project.cadSketch?.find((s) => s.file === F)?.items ?? [];
