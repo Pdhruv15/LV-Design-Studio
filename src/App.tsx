@@ -307,6 +307,7 @@ export default function App() {
   const [sldShow, setSldShow] = useState<{ part: SldPart; sel?: string }>({ part: WHOLE_NETWORK });
   // What the Load schedule page says its ribbon tools can do (it clears this when it goes away).
   const [scheduleRibbon, setScheduleRibbon] = useState<RibbonActions['schedule']>();
+  const [mvRibbon, setMvRibbon] = useState<RibbonActions['mvSide']>();
   const [panelsTx, setPanelsTx] = useState<number | undefined>();
   const [mvRmu, setMvRmu] = useState<string | undefined>();
   const [mvFocus, setMvFocus] = useState<{ id: string; n: number }>();
@@ -1854,6 +1855,7 @@ export default function App() {
             };
           })(),
           schedule: view === 'load-schedule' ? scheduleRibbon : undefined,
+          mvSide: view === 'mv-side' ? mvRibbon : undefined,
           onUndo: history.undo,
           onRedo: history.redo,
           canUndo: history.canUndo,
@@ -2428,7 +2430,7 @@ export default function App() {
             {view === 'calculators' && <QuickCalcs project={project} />}
             {view === 'panels' && <PanelsPage key={`${panelsTx ?? 0}-${emgKva ?? ''}`} emergencyKva={emgKva} initialTab={repeatRoot ? 'repeat' : undefined} repeatRoot={repeatRoot} project={project} onChange={(p) => setProject(p, { step: true })} onStatus={setStatus} onBuilding={() => setView('building')}
               onCreated={(next, m, added) => { setProject(next, { step: true }); setCreatedPanelIds(added); setStatus(m); }} />}
-            {view === 'mv-side' && <MvSidePage project={project} onChange={(p) => setProject(p, { step: true })} onStatus={setStatus} rmu={mvRmu} onRmu={setMvRmu} focus={mvFocus} onFocus={setMvFocus}
+            {view === 'mv-side' && <MvSidePage onRibbon={setMvRibbon} project={project} onChange={(p) => setProject(p, { step: true })} onStatus={setStatus} rmu={mvRmu} onRmu={setMvRmu} focus={mvFocus} onFocus={setMvFocus}
               onOpenSchedule={(id) => { setActiveBoardId(id); setView('load-schedule'); }} onShowOnSld={(id) => { setView('design'); selectBoard(id); }}
               onCreate={(next, m) => { setProject(next, { step: true }); setStatus(m); }} onSettings={() => setShowSettings(true)} />}
             {view === 'earth-schematic' && <EarthingView project={project} onChange={(p) => setProject(p, { step: true })} onSheets={openEarthSheet} />}

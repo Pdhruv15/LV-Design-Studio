@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Project } from '../types';
 import { Page } from './ui';
 import { substationSchedule } from '../calc/substationSchedule';
@@ -11,13 +11,14 @@ import MvSubstationsView from './MvSubstationsView';
 import SubstationsCard from './SubstationsCard';
 import TransformersTab from './TransformersTab';
 import { focusSubstation, mvTree } from '../model/mvTree';
+import type { MvRibbonTools, MvSideRibbon } from './mvRibbon';
 
 /** MV side: everything above the LV main boards on one page, next to the SLD, in four tabs: the Substations grid (one
  * row per transformer), the transformers, the RMUs (one table, like the load schedule) and the grid supply with the
  * generators (two tables: the MV sources and the MV loops). The LV side stays on the SLD and the load schedules. */
 type Tab = 'subs' | 'tx' | 'rmus' | 'grid';
 
-export default function MvSidePage({ project, onChange, onCreate, onStatus, rmu, onRmu, onOpenSchedule, onShowOnSld, focus, onFocus, onSettings }: {
+export default function MvSidePage({ project, onChange, onCreate, onStatus, rmu, onRmu, onOpenSchedule, onShowOnSld, focus, onFocus, onSettings, onRibbon }: {
   project: Project;
   onChange: (p: Project) => void;
   onCreate: (next: Project, message: string) => void;
@@ -33,10 +34,15 @@ export default function MvSidePage({ project, onChange, onCreate, onStatus, rmu,
   onFocus?: (f: { id: string; n: number } | undefined) => void;
   /** Opens Project settings (the form's "Edit form details…"). */
   onSettings?: () => void;
+  /** The ribbon's MV side tools: the tab on screen and what its row tools can do (undefined when the page goes). */
+  onRibbon?: (t: MvSideRibbon | undefined) => void;
 }) {
   const [tab, setTab] = useState<Tab>(rmu ? 'rmus' : 'subs');
   useEffect(() => { if (rmu) setTab('rmus'); }, [rmu]);
   useEffect(() => { if (focus) setTab(/^(gen|grid):|^gens$/.test(focus.id) ? 'grid' : 'subs'); }, [focus]);
+  const pub = useRef(onRibbon);
+  pub.current = onRibbon;
+  const publish = useMemo(() => (t: MvRibbonTools | undefined) => pub.current?.(t && { ...t, tab }), [tab]);
   const focusSs = useMemo(() => (focus ? focusSubstation(mvTree(project), focus.id) : undefined), [focus, project]);
   const s = useMemo(() => substationSchedule(project), [project]);
   const units = s.total.transformers;
@@ -70,11 +76,11 @@ export default function MvSidePage({ project, onChange, onCreate, onStatus, rmu,
         </>}
       </div>
       <div className="mv-main" role="tabpanel" aria-labelledby={`mv-tab-${tab}`}>
-        {tab === 'subs' && <MvSubstationsView project={project} onChange={onChange} onStatus={onStatus} onOpenSchedule={onOpenSchedule} onShowOnSld={onShowOnSld} focus={focusSs} focusKey={focus?.n} onShowAll={() => onFocus?.(undefined)} loop={shownLoop} onSettings={onSettings} />}
-        {tab === 'tx' && <TransformersTab project={project} onChange={onChange} onCreate={onCreate} onStatus={onStatus} onOpenSchedule={onOpenSchedule} onShowOnSld={onShowOnSld} onSettings={onSettings} />}
-        {tab === 'rmus' && <MvRmusView project={project} onChange={onChange} onStatus={onStatus} onShowOnSld={onShowOnSld} loop={shownLoop} rmu={rmu} onRmu={onRmu} onSettings={onSettings} />}
+        {tab === 'subs' && <MvSubstationsView project={project} onChange={onChange} onStatus={onStatus} onOpenSchedule={onOpenSchedule} onShowOnSld={onShowOnSld} focus={focusSs} focusKey={focus?.n} onShowAll={() => onFocus?.(undefined)} loop={shownLoop} onSettings={onSettings} onRibbon={publish} />}
+        {tab === 'tx' && <TransformersTab project={project} onChange={onChange} onCreate={onCreate} onStatus={onStatus} onOpenSchedule={onOpenSchedule} onShowOnSld={onShowOnSld} onSettings={onSettings} onRibbon={publish} />}
+        {tab === 'rmus' && <MvRmusView project={project} onChange={onChange} onStatus={onStatus} onShowOnSld={onShowOnSld} loop={shownLoop} rmu={rmu} onRmu={onRmu} onSettings={onSettings} onRibbon={publish} />}
         {tab === 'grid' && <>
-          <MvGridView project={project} onChange={onChange} onStatus={onStatus} onSettings={onSettings} />
+          <MvGridView project={project} onChange={onChange} onStatus={onStatus} onSettings={onSettings} onRibbon={publish} />
           {(project.gridSources?.length ?? 0) > 0 && <HvSupplyCard part="grid-details" project={project} onChange={onChange} />}
           {(project.mvSources?.length ?? 0) > 0 && <HvSupplyCard part="source-details" project={project} onChange={onChange} onStatus={onStatus} />}
           <SubstationsCard project={project} onChange={onChange} onStatus={onStatus} />
