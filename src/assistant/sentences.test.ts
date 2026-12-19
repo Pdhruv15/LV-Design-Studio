@@ -685,11 +685,11 @@ const CASES: [string, Reading][] = [
 
   // --- Refused: Edits ---
   [
-    'delete SMDB-02',
+    'delete SMDB-02 and SMDB-03',
     { v: 1, type: 'refused', reason: 'edit', message: MSG_EDIT },
   ],
   [
-    'remove DB-04',
+    'remove DB-04 and DB-05',
     { v: 1, type: 'refused', reason: 'edit', message: MSG_EDIT },
   ],
   [

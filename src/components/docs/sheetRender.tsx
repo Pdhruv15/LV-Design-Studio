@@ -212,14 +212,21 @@ export async function sheetHtml(project: Project, set: DrawingSet, s: DrawingShe
   // is on A3's width; a wider paper makes it shorter), two columns in the right column take room from its width.
   const labels = legendSheet ? [] : r.legendItems ? r.legendItems.map((e) => e.label) : legendLabels(project, set, s);
   const strip = fz.legendPlace === 'strip' && labels.length > 0;
-  const reserveH = (strip ? legendHeightMm(labels, stripInnerMm('A3'), tm, stripColumns(stripInnerMm('A3'))) + 6 : 0) + (table ? Math.max(tableHeightMm(table, tm), table2 ? tableHeightMm(table2, tm) : 0) + 2 : 0);
+  const estSize: SheetSize = s.size === 'auto' ? 'A3' : s.size;
+  const estTableW = SHEET_MM[estSize].w - 36 - reserveOf(s);
+  const tableH = !table ? 0 : !table2 ? tableHeightMm(table, tm, estTableW) : (() => {
+    const wa = table.widths.reduce((a, b) => a + b, 0), wb = table2.widths.reduce((a, b) => a + b, 0);
+    const w1 = (estTableW - 4) * wa / (wa + wb);
+    return Math.max(tableHeightMm(table, tm, w1), tableHeightMm(table2, tm, estTableW - 4 - w1));
+  })();
+  const reserveH = (strip ? legendHeightMm(labels, stripInnerMm('A3'), tm, stripColumns(stripInnerMm('A3'))) + 6 : 0) + (table ? tableH + 2 : 0);
   // A paper with a whole-border template offers the border's drawing area, not the frame's.
   const area = (size: SheetSize) => borderOf(project, size)?.border.area;
   let a = autoSize(r.w, r.h, reserveOf(s), min, reserveH, area);
   let size = s.size === 'auto' ? a.size : s.size;
   const cols = strip ? 1 : legendColsFor(fz, size, labels);
   let reserveW = reserveOf(s);
-  if (cols === 2) { reserveW += SIDE_MM; a = autoSize(r.w, r.h, reserveW, min, 0, area); size = s.size === 'auto' ? a.size : s.size; }
+  if (cols === 2) { reserveW += SIDE_MM; a = autoSize(r.w, r.h, reserveW, min, reserveH, area); size = s.size === 'auto' ? a.size : s.size; }
   if (mode === 'auto' && s.kind === 'system' && (!a.fits || scaleOn(size, r.w, r.h, reserveW, reserveH, area) < REF_BELOW_MM_PER_PX)) {
     refs = true;
     r = (await renderSheet(project, set, s, run, true)) ?? r;

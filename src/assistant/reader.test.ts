@@ -185,10 +185,10 @@ describe('readCommand — rules 5 & 6 (refusals vs questions)', () => {
 
   it('refuses edit verbs with the exact message, while allowing change-history questions', () => {
     const edits = [
-      'delete SMDB-02',
-      'remove DB-03',
+      'delete SMDB-02 and SMDB-03',
+      'remove DB-03 and DB-04',
       'move DB-01 to 2F',
-      'move DB-03 under SMDB-02',
+      'move DB-03 and DB-04 under SMDB-02',
       'change MDB-01',
       'replace DB-02',
       'swap SMDB-01 and SMDB-02',

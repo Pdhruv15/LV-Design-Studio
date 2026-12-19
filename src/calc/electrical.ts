@@ -75,6 +75,20 @@ export const runsOf = (f: Pick<Feeder, 'parallel'>) => Math.max(1, Math.round(f.
 export const cableSizeText = (f: Pick<Feeder, 'parallel' | 'cores' | 'cableCsaMm2'>) =>
   `${runsOf(f) > 1 ? `${runsOf(f)} × ` : ''}${f.cores}C × ${f.cableCsaMm2} mm²`;
 
+/** What a voltage drop row runs through: the cable, a busduct, or an in-line transformer (plus its cable). */
+export const conductorText = (
+  f: Pick<Feeder, 'parallel' | 'cores' | 'cableCsaMm2' | 'busduct' | 'inlineTx'> & { lengthM?: number }
+) => {
+  if (f.busduct) return f.busduct.ratingA ? `Busduct ${f.busduct.ratingA} A` : 'Busduct';
+  const cable = `${runsOf(f) > 1 ? `${runsOf(f)} × ` : ''}${f.cores}C × ${f.cableCsaMm2} mm²`;
+  if (f.inlineTx) {
+    const t = f.inlineTx;
+    const tx = `Tx ${t.sourceKva} kVA${t.sourceImpedancePct ? `, ${t.sourceImpedancePct}% Z` : ''}`;
+    return (f.lengthM ?? 0) > 0 ? `${tx} + ${cable}` : tx;
+  }
+  return cable;
+};
+
 /** Grouping factor for n multicore cables in parallel, touching, in one
  * layer on a tray (IEC 60364-5-52 Table B.52.17, method E). */
 export const PARALLEL_GROUP_FACTOR = [1, 1, 0.88, 0.82, 0.77, 0.75, 0.73, 0.73, 0.72];
@@ -1171,7 +1185,7 @@ function evaluateFeederOf(project: Project, feeder: Feeder): FeederResult {
   const breakerIb = ib * breakerRatio; // the breaker sits on the primary side of an in-line transformer
   const loadingPct = (breakerIb / feeder.breakerRatingA) * 100;
 
-  const vdPct = voltageDropPct(feeder, project);
+  const vdPct = voltageDropPct(feeder, project) + (feeder.inlineTx ? inlineTxDropPct(project, feeder) : 0);
   const vdUpstreamPct = feederStartVdPct(project, feeder);
   const vdTotalPct = vdUpstreamPct + vdPct;
 
