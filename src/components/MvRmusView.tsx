@@ -9,12 +9,15 @@ import ClassicGrid, { type ClassicGridHandle } from './grid/ClassicGrid';
 import MvFormHead from './MvFormHead';
 import MvMenu, { type MvMenuItem } from './MvMenu';
 import { useMvDialogs } from './MvEditDialogs';
+import { useMvRibbon, type MvRibbonTools } from './mvRibbon';
 
 /** MV side → RMUs as a form on the load schedule's grid: project header, the grid (a section per loop with its RMUs in
  * ring order, a blank row that adds an RMU), then the totals line. Ratings, configuration, N/O and the tee-off device
  * edit in the cells; the rest opens in the Edit RMU window. */
-export default function MvRmusView({ project, onChange, onStatus, onShowOnSld, loop, rmu, onRmu, onSettings }: {
+export default function MvRmusView({ project, onChange, onStatus, onShowOnSld, loop, rmu, onRmu, onSettings, onRibbon }: {
   project: Project; onChange: (p: Project) => void; onStatus: (m: string) => void;
+  /** Publishes the ribbon's row tools (MV side tab). */
+  onRibbon?: (t: MvRibbonTools | undefined) => void;
   onShowOnSld?: (boardId: string) => void;
   /** Only this loop's section ('' = the RMUs on no loop). */
   loop?: string;
@@ -88,6 +91,21 @@ export default function MvRmusView({ project, onChange, onStatus, onShowOnSld, l
       { label: 'Delete RMU…', danger: true, disabled: !!fedBy, title: fedBy ? `${name} feeds ${fedBy}: it cannot be deleted` : undefined, onClick: () => dialogs.open({ kind: 'delete-rmu', name }) }
     ] });
   }
+
+  // The ribbon's row tools act on the active row.
+  const act = rmuAt(active);
+  useMvRibbon(onRibbon, {
+    row: act?.name,
+    rowBlock: act?.fedBy ? `${act.name} feeds ${act.fedBy}: it cannot be deleted` : undefined,
+    add: { label: 'Add RMU', title: "Add an RMU — or type its name in the blank row at the end of the grid" }
+  }, {
+    onAdd: () => addRmuRow(),
+    onFillDown: () => grid.current?.cmds.fillDown(),
+    onEditRow: () => { if (act) dialogs.open({ kind: 'rmu', name: act.name }); },
+    onDeleteRow: () => { if (act && !act.fedBy) dialogs.open({ kind: 'delete-rmu', name: act.name }); },
+    onCopy: () => { if (!grid.current?.cmds.copy()) onStatus('Copy: select cells first'); },
+    onPaste: () => void pasteClipboard()
+  });
 
   const renderCell = (y: number, x: number, value: string) => {
     const m = rmuAt(y);
