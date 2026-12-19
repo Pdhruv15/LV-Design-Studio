@@ -412,6 +412,22 @@ export interface FaultPoint {
   txBoardId?: string;
 }
 
+/** IEC 60255-151 IDMT or definite-time overcurrent / earth-fault relay characteristic. */
+export type RelayCurve = 'SI' | 'VI' | 'EI' | 'LTI' | 'DT';
+
+/** MV overcurrent and earth-fault protection relay settings (DT: `tms` / `earthTms` is definite time in s). */
+export interface MvRelay {
+  ctRatio?: string;
+  curve?: RelayCurve;
+  pickupA?: number;
+  tms?: number;
+  highSetA?: number;
+  highSetDelayS?: number;
+  earthPickupA?: number;
+  earthCurve?: RelayCurve;
+  earthTms?: number;
+}
+
 /** Authority MV supply (an 11 / 22 / 33 kV infeed from a primary substation) feeding the project's RMUs
  * and transformers. Its fault level gives the network impedance in series with each transformer
  * (IEC 60909-0 §6.2); without one the MV network is taken as infinite. */
@@ -453,6 +469,14 @@ export interface GridSource {
   /** Transformer between the declared fault level and this source's MV bus (an HV/MV intake, or an MV/MV
    * step-down): the fault level fields are then at the transformer's HV side, `intakeTx.hvKv`. */
   intakeTx?: GridIntakeTx;
+  /** Network operator's upstream MV feeder relay setting. */
+  upstreamRelay?: MvRelay;
+  /** MV switchboard incomer relay setting (only meaningful when MV sources exist). */
+  incomerRelay?: MvRelay;
+  /** Prospective MV earth-fault current (A). */
+  earthFaultA?: number;
+  /** MV neutral earthing arrangement. */
+  mvNeutral?: 'solid' | 'resistance' | 'isolated';
 }
 
 /** An HV/MV or MV/MV transformer feeding a grid source's MV bus (`GridSource.kv` is its MV side). */
@@ -559,6 +583,10 @@ export interface Rmu {
   /** Tee-off protection: switch-fuse (MV fuse rating A) or circuit breaker with relay. */
   tOff?: 'fuse' | 'vcb';
   fuseA?: number;
+  /** Manufacturer MV fuse time-current points (used when `tOff === 'fuse'`). */
+  fusePoints?: { a: number; s: number }[];
+  /** Tee-off overcurrent / earth-fault relay (used when `tOff === 'vcb'`; applies to each T way). */
+  relay?: MvRelay;
   owner?: 'authority' | 'consumer';
   /** Substation of an RMU that feeds no transformer yet (Panels → Transformers → Substations); one that feeds a
    * transformer is in its first transformer's substation. */
@@ -1515,6 +1543,10 @@ export interface StudySettings {
   futureGrowthPct?: number; // spare capacity added before sizing the transformer
   transformerMaxLoadingPct?: number; // design loading limit for the transformer
   generatorMaxLoadingPct?: number; // design loading limit for the generator
+  gradingMarginRelayS?: number; // MV protection grading margin between relays (s)
+  gradingMarginFuseS?: number; // MV protection grading margin with a fuse or LV breaker (s)
+  inrushMultiple?: number; // transformer magnetising inrush multiple of MV FLC
+  inrushTimeS?: number; // transformer inrush withstand time (s)
   // DB load schedule defaults, by circuit type
   minWireLightingMm2?: number;
   minWirePowerMm2?: number;
@@ -1527,6 +1559,10 @@ export const STUDY_DEFAULTS: Required<StudySettings> = {
   futureGrowthPct: 20,
   transformerMaxLoadingPct: 80,
   generatorMaxLoadingPct: 80,
+  gradingMarginRelayS: 0.3,
+  gradingMarginFuseS: 0.4,
+  inrushMultiple: 12,
+  inrushTimeS: 0.1,
   minWireLightingMm2: 2.5,
   minWirePowerMm2: 4,
   elcbLightingMa: 100,

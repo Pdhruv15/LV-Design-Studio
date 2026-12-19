@@ -130,6 +130,10 @@ export default function ProjectSettings({ project, onSave, onClose, onKeepCopy }
         </label>
         <label>Transformer max loading (%)<input type="number" min="10" max="100" value={study.transformerMaxLoadingPct} onChange={(e) => setStudy('transformerMaxLoadingPct', num(e.target.value, study.transformerMaxLoadingPct))} /></label>
         <label>Generator max loading (%)<input type="number" min="10" max="100" value={study.generatorMaxLoadingPct} onChange={(e) => setStudy('generatorMaxLoadingPct', num(e.target.value, study.generatorMaxLoadingPct))} /></label>
+        <label>Grading margin, relays (s)<input type="number" step="0.05" min="0.1" max="2" value={study.gradingMarginRelayS} onChange={(e) => setStudy('gradingMarginRelayS', num(e.target.value, study.gradingMarginRelayS))} /></label>
+        <label>Grading margin, fuse / LV breaker (s)<input type="number" step="0.05" min="0.1" max="2" value={study.gradingMarginFuseS} onChange={(e) => setStudy('gradingMarginFuseS', num(e.target.value, study.gradingMarginFuseS))} /></label>
+        <label>Transformer inrush (× FLC)<input type="number" step="1" min="4" max="20" value={study.inrushMultiple} onChange={(e) => setStudy('inrushMultiple', num(e.target.value, study.inrushMultiple))} /></label>
+        <label>Inrush time (s)<input type="number" step="0.01" min="0.01" max="1" value={study.inrushTimeS} onChange={(e) => setStudy('inrushTimeS', num(e.target.value, study.inrushTimeS))} /></label>
         <label>Per-unit base power (MVA)<input type="number" min="1" step="1" placeholder={String(DEFAULT_BASE_MVA)} value={p.baseMva ?? ''} onChange={(e) => set('baseMva', Number(e.target.value) > 0 ? Number(e.target.value) : undefined)} /></label>
         </div>
       )}

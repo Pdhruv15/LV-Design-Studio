@@ -1,10 +1,11 @@
-import { useMemo, useState } from 'react';
-import type { GridIntakeTx, GridSource, MvLoop, MvLoopFeedKind, MvSource, MvSourceKind, Project, Rmu } from '../types';
+import { Fragment, useMemo, useState } from 'react';
+import type { GridIntakeTx, GridSource, MvLoop, MvLoopFeedKind, MvRelay, MvSource, MvSourceKind, Project, RelayCurve, Rmu } from '../types';
 import { RMU_CONFIGS } from '../types';
 import { INVERTER_FAULT_MULTIPLE, MV_INVERTER_FAULT_MULTIPLE, gridFaultMva } from '../calc/electrical';
 import { INTAKE_TX_KVA, typicalImpedancePct } from '../calc/sizeLists';
 import { gridFaultKa, rmuChecks, rmuWays } from '../calc/hvSupply';
 import { mvSourceChecks } from '../calc/mvChecks';
+import { formatFusePoints, mvGradingChains, parseFusePoints } from '../calc/mvGrading';
 import { mvFirmKva, mvGenerationKva, mvIslandFormed, mvIslandHolders, mvSourceGridId, mvSourcesOf, newStepUp } from '../calc/mvSources';
 import { supplyNameSuggestion } from '../model/designReference';
 import { RMU_IK_DURATIONS, RMU_INSULATIONS, RMU_NORMALLY_OPEN, RMU_OWNERS, RMU_RATED_KVS, RMU_TOFFS, addGridSource, newIntakeTx, addMvSource, removeGridSource, removeMvSource, updateGridSource, updateMvSource, updateRmu } from '../model/hvSupply';
@@ -22,6 +23,22 @@ const MV_KINDS: { value: MvSourceKind; label: string }[] = [
   { value: 'battery', label: 'BESS' },
   { value: 'other', label: 'Other' },
 ];
+const RELAY_CURVES: readonly { value: RelayCurve; label: string }[] = [
+  { value: 'SI', label: 'Standard inverse' },
+  { value: 'VI', label: 'Very inverse' },
+  { value: 'EI', label: 'Extremely inverse' },
+  { value: 'LTI', label: 'Long-time inverse' },
+  { value: 'DT', label: 'Definite time' },
+];
+const MV_NEUTRALS: readonly { value: NonNullable<GridSource['mvNeutral']>; label: string }[] = [
+  { value: 'solid', label: 'Solid' },
+  { value: 'resistance', label: 'Resistance' },
+  { value: 'isolated', label: 'Isolated' },
+];
+function cleanRelay(next: MvRelay): MvRelay | undefined {
+  const entries = Object.entries(next).filter(([, v]) => v !== undefined && v !== '' && !(typeof v === 'number' && Number.isNaN(v)));
+  return entries.length ? (Object.fromEntries(entries) as MvRelay) : undefined;
+}
 
 /** MV side: the authority MV supply (its fault level sets the LV fault levels) and each RMU's details. `part` shows one
  * group of it: the grid supply and loops, the MV sources (generators on a sync panel, PV, BESS, wind) or the RMUs. */
@@ -38,11 +55,16 @@ export default function HvSupplyCard({ project, onChange, onStatus, part }: { pr
   const operators = [...new Set([supplyNameSuggestion(project), ...grids.map((x) => x.operator)].filter((o): o is string => !!o))];
   const checks = useMemo(() => rmuChecks(project), [project]);
   const mvChecks = useMemo(() => mvSourceChecks(project), [project]);
+  const gradingChains = useMemo(() => mvGradingChains(project), [project]);
   const g = (s: GridSource, patch: Partial<GridSource>) => onChange(updateGridSource(project, s.id, patch));
+  const gRelay = (s: GridSource, field: 'upstreamRelay' | 'incomerRelay', patch: Partial<MvRelay>) =>
+    g(s, { [field]: cleanRelay({ ...s[field], ...patch }) });
   const l = (loop: MvLoop, patch: Partial<MvLoop>) => onChange(updateMvLoop(project, loop.id, patch));
   const m = (s: MvSource, patch: Partial<MvSource>) => onChange(updateMvSource(project, s.id, patch));
   const r = (name: string, patch: Partial<Rmu>) => onChange(updateRmu(project, name, patch));
   const rec = (name: string) => project.rmus?.find((x) => x.name === name);
+  const rRelay = (name: string, patch: Partial<MvRelay>) =>
+    r(name, { relay: cleanRelay({ ...rec(name)?.relay, ...patch }) });
   const setKind = (s: MvSource, kind: MvSourceKind) => m(s, {
     kind,
     ...(kind === 'generator' ? { xdPct: s.xdPct ?? 15, faultMultiple: undefined, gridForming: undefined } : { nPlusOne: undefined, minLoadPct: undefined }),
@@ -63,15 +85,23 @@ export default function HvSupplyCard({ project, onChange, onStatus, part }: { pr
     <input className="bi-num" style={{ width }} inputMode="decimal" aria-label={ariaLabel} defaultValue={value ?? ''} key={`${key}-${value ?? ''}`} placeholder={placeholder}
       onBlur={(e) => { const v = num(e.target.value); if (v !== value && (v === undefined || (Number.isFinite(v) && (allowZero ? v >= 0 : v > 0)))) set(v); }} />
   );
-  const textIn = (value: string | undefined, key: string, set: (v: string | undefined) => void, width = 90, list?: string) => (
-    <input className="bi-text" style={{ width }} list={list} defaultValue={value ?? ''} key={`${key}-${value ?? ''}`} placeholder="—"
+  const textIn = (value: string | undefined, key: string, set: (v: string | undefined) => void, width = 90, list?: string, placeholder = '—', ariaLabel?: string) => (
+    <input className="bi-text" style={{ width }} list={list} aria-label={ariaLabel} defaultValue={value ?? ''} key={`${key}-${value ?? ''}`} placeholder={placeholder}
       onBlur={(e) => { const v = e.target.value.trim() || undefined; if (v !== value) set(v); }} />
+  );
+  const curveSel = (value: RelayCurve | undefined, set: (v: RelayCurve | undefined) => void, ariaLabel: string) => (
+    <select aria-label={ariaLabel} value={value ?? ''} onChange={(e) => set((e.target.value || undefined) as RelayCurve | undefined)}>
+      <option value="">—</option>
+      {RELAY_CURVES.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+    </select>
   );
 
   const genKva = mvGenerationKva(project);
   const firmKva = mvSources.filter((s) => !s.off).reduce((sum, s) => sum + mvFirmKva(s), 0);
   const gridHasMv = (s: GridSource) => mvSources.some((x) => mvSourceGridId(project, x) === s.id);
   const anyGridHasMv = grids.some(gridHasMv);
+  const anyRmuFuse = checks.some((c) => { const x = rec(c.rmu); return x?.tOff === 'fuse' || (x?.tOff === undefined && x?.fuseA !== undefined); });
+  const anyRmuVcb = checks.some((c) => rec(c.rmu)?.tOff === 'vcb');
   const hasBattery = mvSources.some((s) => s.kind === 'battery');
   const hasGenset = mvSources.some((s) => s.kind === 'generator');
   const offGrids = grids.filter((x) => x.off);
@@ -96,8 +126,11 @@ export default function HvSupplyCard({ project, onChange, onStatus, part }: { pr
           </thead>
           <tbody>{grids.map((s) => {
             const hasMv = gridHasMv(s);
+            const up = s.upstreamRelay;
+            const inc = s.incomerRelay;
             return (
-            <tr key={s.id}>
+            <Fragment key={s.id}>
+            <tr>
               <td>{textIn(s.name, `${s.id}-name`, (v) => g(s, { name: v ?? s.id }), 80)}</td>
               <td>{textIn(s.operator, `${s.id}-op`, (v) => g(s, { operator: v }), 130, 'grid-operators')}</td>
               <td>{numIn(s.kv, `${s.id}-kv`, (v) => v && g(s, { kv: v }), 50)}</td>
@@ -118,6 +151,40 @@ export default function HvSupplyCard({ project, onChange, onStatus, part }: { pr
               </>}
               <td><button className="chip" onClick={() => onChange(removeGridSource(project, s.id))} title={`Remove ${s.name}`}>Remove</button></td>
             </tr>
+            <tr>
+              <td colSpan={anyGridHasMv ? 17 : 15}>
+                <div className="row">
+                  <span className="m">Upstream relay</span>
+                  {curveSel(up?.curve, (v) => gRelay(s, 'upstreamRelay', { curve: v }), `${s.name} upstream curve`)}
+                  <span className="m">I&gt;</span>{numIn(up?.pickupA, `${s.id}-uip`, (v) => gRelay(s, 'upstreamRelay', { pickupA: v }), 50, '—', `${s.name} upstream I> A`)}
+                  <span className="m">TMS</span>{numIn(up?.tms, `${s.id}-utms`, (v) => gRelay(s, 'upstreamRelay', { tms: v }), 45, '—', `${s.name} upstream TMS`, up?.curve === 'DT')}
+                  <span className="m">I&gt;&gt;</span>{numIn(up?.highSetA, `${s.id}-uihs`, (v) => gRelay(s, 'upstreamRelay', { highSetA: v }), 55, '—', `${s.name} upstream I>> A`)}
+                  <span className="m">delay s</span>{numIn(up?.highSetDelayS, `${s.id}-uihsd`, (v) => gRelay(s, 'upstreamRelay', { highSetDelayS: v }), 45, '0.05', `${s.name} upstream delay s`, true)}
+                  <span className="m">Ie&gt;</span>{numIn(up?.earthPickupA, `${s.id}-uie`, (v) => gRelay(s, 'upstreamRelay', { earthPickupA: v }), 50, '—', `${s.name} upstream Ie> A`)}
+                  <span className="m">Ie TMS</span>{numIn(up?.earthTms, `${s.id}-uietms`, (v) => gRelay(s, 'upstreamRelay', { earthTms: v }), 45, '—', `${s.name} upstream Ie TMS`, (up?.earthCurve ?? up?.curve) === 'DT')}
+                  <span className="m">MV earth fault A</span>{numIn(s.earthFaultA, `${s.id}-ef`, (v) => g(s, { earthFaultA: v }), 55, '—', `${s.name} MV earth fault A`)}
+                  <span className="m">MV neutral</span>
+                  <select aria-label={`${s.name} MV neutral`} value={s.mvNeutral ?? ''} onChange={(e) => g(s, { mvNeutral: (e.target.value || undefined) as GridSource['mvNeutral'] })}>
+                    <option value="">—</option>
+                    {MV_NEUTRALS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+                  </select>
+                </div>
+                {hasMv && (
+                  <div className="row mt">
+                    <span className="m">Incomer relay</span>
+                    <span className="m">CT</span>{textIn(inc?.ctRatio, `${s.id}-ict`, (v) => gRelay(s, 'incomerRelay', { ctRatio: v }), 65, undefined, '400/5', `${s.name} incomer CT ratio`)}
+                    {curveSel(inc?.curve, (v) => gRelay(s, 'incomerRelay', { curve: v }), `${s.name} incomer curve`)}
+                    <span className="m">I&gt;</span>{numIn(inc?.pickupA, `${s.id}-iip`, (v) => gRelay(s, 'incomerRelay', { pickupA: v }), 50, '—', `${s.name} incomer I> A`)}
+                    <span className="m">TMS</span>{numIn(inc?.tms, `${s.id}-itms`, (v) => gRelay(s, 'incomerRelay', { tms: v }), 45, '—', `${s.name} incomer TMS`, inc?.curve === 'DT')}
+                    <span className="m">I&gt;&gt;</span>{numIn(inc?.highSetA, `${s.id}-iihs`, (v) => gRelay(s, 'incomerRelay', { highSetA: v }), 55, '—', `${s.name} incomer I>> A`)}
+                    <span className="m">delay s</span>{numIn(inc?.highSetDelayS, `${s.id}-iihsd`, (v) => gRelay(s, 'incomerRelay', { highSetDelayS: v }), 45, '0.05', `${s.name} incomer delay s`, true)}
+                    <span className="m">Ie&gt;</span>{numIn(inc?.earthPickupA, `${s.id}-iie`, (v) => gRelay(s, 'incomerRelay', { earthPickupA: v }), 50, '—', `${s.name} incomer Ie> A`)}
+                    <span className="m">Ie TMS</span>{numIn(inc?.earthTms, `${s.id}-iietms`, (v) => gRelay(s, 'incomerRelay', { earthTms: v }), 45, '—', `${s.name} incomer Ie TMS`, (inc?.earthCurve ?? inc?.curve) === 'DT')}
+                  </div>
+                )}
+              </td>
+            </tr>
+            </Fragment>
             );
           })}</tbody>
         </table>
@@ -283,10 +350,13 @@ export default function HvSupplyCard({ project, onChange, onStatus, part }: { pr
       {show('rmus') && checks.length > 0 && <>
         <div className="pp-table">
           <table className="bi-table compact">
-            <thead><tr><th>RMU</th><th>Ways</th>{loops.length > 0 && <th>Loop</th>}{grids.length > 1 && <th>Fed from</th>}<th>N/O</th><th>Rated kV</th><th>A</th><th>Ik kA</th><th>s</th><th>Insulation</th><th>T-off</th><th>Fuse A</th><th>Owner</th><th>Checks</th></tr></thead>
+            <thead><tr><th>RMU</th><th>Ways</th>{loops.length > 0 && <th>Loop</th>}{grids.length > 1 && <th>Fed from</th>}<th>N/O</th><th>Rated kV</th><th>A</th><th>Ik kA</th><th>s</th><th>Insulation</th><th>T-off</th>{anyRmuFuse && <><th>Fuse A</th><th>Fuse points (A : s)</th></>}{anyRmuVcb && <><th>CT ratio</th><th>Curve</th><th>I&gt; A</th><th>TMS</th><th>I&gt;&gt; A</th><th>I&gt;&gt; delay s</th><th>Ie&gt; A</th><th>Ie TMS</th></>}<th>Owner</th><th>Checks</th></tr></thead>
             <tbody>{checks.map((c) => {
               const x = rec(c.rmu);
               const canNop = (x?.config ? rmuWays(x.config).ring : 2) >= 2;
+              const isFuse = x?.tOff === 'fuse' || (x?.tOff === undefined && x?.fuseA !== undefined);
+              const isVcb = x?.tOff === 'vcb';
+              const rl = x?.relay;
               return (
                 <tr key={c.rmu}>
                   <td title={c.transformers.length ? `Feeds ${c.transformers.join(', ')}` : 'Feeds no transformer'}>{c.rmu}</td>
@@ -299,8 +369,21 @@ export default function HvSupplyCard({ project, onChange, onStatus, part }: { pr
                   <td>{numIn(x?.ikKa, `${c.rmu}-ik`, (v) => r(c.rmu, { ikKa: v }), 45)}</td>
                   <td><select value={x?.ikDurationS ?? ''} onChange={(e) => r(c.rmu, { ikDurationS: num(e.target.value) as 1 | 3 | undefined })}><option value="">—</option>{RMU_IK_DURATIONS.map((v) => <option key={v} value={v}>{v}</option>)}</select></td>
                   <td><select value={x?.insulation ?? ''} onChange={(e) => r(c.rmu, { insulation: (e.target.value || undefined) as Rmu['insulation'] })}><option value="">—</option>{RMU_INSULATIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></td>
-                  <td><select value={x?.tOff ?? ''} onChange={(e) => r(c.rmu, { tOff: (e.target.value || undefined) as Rmu['tOff'] })}><option value="">—</option>{RMU_TOFFS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></td>
-                  <td>{x?.tOff === 'vcb' ? '—' : numIn(x?.fuseA, `${c.rmu}-fuse`, (v) => r(c.rmu, { fuseA: v }), 45)}</td>
+                  <td><select aria-label={`${c.rmu} tee-off`} value={x?.tOff ?? ''} onChange={(e) => r(c.rmu, { tOff: (e.target.value || undefined) as Rmu['tOff'] })}><option value="">—</option>{RMU_TOFFS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></td>
+                  {anyRmuFuse && <>
+                    <td>{isFuse ? numIn(x?.fuseA, `${c.rmu}-fuse`, (v) => r(c.rmu, { fuseA: v }), 45, '—', `${c.rmu} fuse A`) : '—'}</td>
+                    <td>{x?.tOff === 'fuse' ? textIn(formatFusePoints(x?.fusePoints) || undefined, `${c.rmu}-fpts`, (v) => r(c.rmu, { fusePoints: v ? parseFusePoints(v) : undefined }), 120, undefined, '200 : 10, 500 : 0.1', `${c.rmu} fuse points`) : '—'}</td>
+                  </>}
+                  {anyRmuVcb && (isVcb ? <>
+                    <td>{textIn(rl?.ctRatio, `${c.rmu}-ct`, (v) => rRelay(c.rmu, { ctRatio: v }), 65, undefined, '100/5', `${c.rmu} CT ratio`)}</td>
+                    <td>{curveSel(rl?.curve, (v) => rRelay(c.rmu, { curve: v }), `${c.rmu} curve`)}</td>
+                    <td>{numIn(rl?.pickupA, `${c.rmu}-ip`, (v) => rRelay(c.rmu, { pickupA: v }), 50, '—', `${c.rmu} I> A`)}</td>
+                    <td>{numIn(rl?.tms, `${c.rmu}-tms`, (v) => rRelay(c.rmu, { tms: v }), 45, '—', `${c.rmu} TMS`, rl?.curve === 'DT')}</td>
+                    <td>{numIn(rl?.highSetA, `${c.rmu}-ihs`, (v) => rRelay(c.rmu, { highSetA: v }), 55, '—', `${c.rmu} I>> A`)}</td>
+                    <td>{numIn(rl?.highSetDelayS, `${c.rmu}-ihsd`, (v) => rRelay(c.rmu, { highSetDelayS: v }), 45, '0.05', `${c.rmu} I>> delay s`, true)}</td>
+                    <td>{numIn(rl?.earthPickupA, `${c.rmu}-ie`, (v) => rRelay(c.rmu, { earthPickupA: v }), 50, '—', `${c.rmu} Ie> A`)}</td>
+                    <td>{numIn(rl?.earthTms, `${c.rmu}-ietms`, (v) => rRelay(c.rmu, { earthTms: v }), 45, '—', `${c.rmu} Ie TMS`, (rl?.earthCurve ?? rl?.curve) === 'DT')}</td>
+                  </> : <><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td></>)}
                   <td><select value={x?.owner ?? ''} onChange={(e) => r(c.rmu, { owner: (e.target.value || undefined) as Rmu['owner'] })}><option value="">—</option>{RMU_OWNERS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</select></td>
                   <td>{c.checks.length ? c.checks.map((k) => <div key={k.label} className={k.status}>{k.text}</div>) : <span className="m">Enter ways and ratings to check</span>}</td>
                 </tr>
@@ -309,6 +392,19 @@ export default function HvSupplyCard({ project, onChange, onStatus, part }: { pr
           </table>
         </div>
         <p className="m">RMUs come from the RMU column above. Short-time ratings are compared at the supply's fault duration (same I²t).</p>
+        {gradingChains.filter((ch) => ch.checks.length > 0).map((ch) => (
+          <div key={`${ch.rmu.name}-${ch.board.id}`} className="pp-table">
+            <table className="bi-table compact">
+              <thead><tr><th>{ch.rmu.name} → {ch.board.id}</th><th>Checks</th></tr></thead>
+              <tbody>{ch.checks.map((k) => (
+                <tr key={k.label}>
+                  <td>{k.label}</td>
+                  <td><div className={k.status === 'info' ? 'm' : k.status}>{k.text}</div></td>
+                </tr>
+              ))}</tbody>
+            </table>
+          </div>
+        ))}
       </>}
       {menu && <MvMenu x={menu.x} y={menu.y} title={menu.title} items={menu.items} onClose={() => setMenu(undefined)} />}
       {dialogs.node}

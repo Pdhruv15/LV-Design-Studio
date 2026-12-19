@@ -20,7 +20,13 @@ export const RELEASES: Release[] = [
   {
     version: '2.524', date: '2026-12-19',
     items: [
-      { title: 'Busway PE resistance in Busbar.xlsx', text: 'The busbar catalogue (LV Database → Busbar.xlsx) has a new optional column, PE R (mΩ/m): the manufacturer\'s protective conductor (housing) resistance, used in the earth fault loop to each tap-off board. Blank keeps the phase R as the typical value. Older files without the column still load.' },
+      { title: 'Busway PE resistance in Busbar.xlsx', text: 'The busbar catalogue (LV Database → Busbar.xlsx) has a new optional column, PE R (mΩ/m): the manufacturer\'s protective conductor (housing) resistance, used in the earth fault loop to each tap-off board. Blank keeps the phase R as the typical value. Older files without the column still load.' }
+    ]
+  },
+  {
+    version: '2.520', date: '2026-12-19',
+    items: [
+      { title: 'MV relay grading', text: 'MV supply and RMUs (MV side tab) takes the protection settings: relay (CT, curve, I>, TMS, I>>, earth) or fuse (rating and points from the maker\'s curve) on each RMU tee-off, the grid\'s upstream relay and MV earth fault current, and the MV incomer relay. For each RMU → transformer → main board chain it checks transformer inrush, through-fault clearing, grading against the LV main breaker and between MV relays, pick-up, fuse rating and earth fault. Margins and inrush are set in Project settings.' }
     ]
   },
   {
