@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.531', date: '2026-12-19',
+    items: [
+      { title: 'DWG and DXF: board sheets with a long load schedule', text: 'A board sheet whose load schedule is taller than the drawing area no longer stops the DXF or DWG export: the schedule continues on continuation sheets with its headings repeated. The continuation note, legend strip and schedule no longer overlap.' }
+    ]
+  },
+  {
     version: '2.529', date: '2026-12-19',
     items: [
       { title: 'MCP: an AI program can read the project open in the app', text: 'Profile & preferences → Appearance & saving has a new switch, off by default: Let an AI program read the project open in this window (live link). When on, an AI program you connected with lvds mcp can see the open project, unsaved changes included, run the calculations and open a board or view here (app_status, run_calculations, go_to, and the read tools with project @open). It cannot change the project, project and client names stay hidden, and the link works on this computer only. Desktop app only.' }
