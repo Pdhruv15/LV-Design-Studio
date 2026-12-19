@@ -1,7 +1,7 @@
 import ExcelJS from 'exceljs';
 import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../data/sampleProject';
-import { fillLoadScheduleTemplate, shiftFormula, templateBoards, templateData, templatePreview } from './xlsxTemplate';
+import { fillLoadScheduleTemplate, shiftFormula, shiftPrintArea, templateBoards, templateData, templatePreview } from './xlsxTemplate';
 import { loadScheduleRows } from './loadScheduleDoc';
 
 const AT = new Date('2026-10-27T10:00:00Z');
@@ -9,10 +9,10 @@ const db = templateBoards(sampleProject)[0];
 
 /** A small company template: header, column heads, one repeated row with a
  * merged room cell, a totals row with a SUM over the repeated row, notes. */
-async function template(opts: { cover?: boolean; noRow?: boolean } = {}): Promise<ArrayBuffer> {
+async function template(opts: { cover?: boolean; noRow?: boolean; printArea?: string } = {}): Promise<ArrayBuffer> {
   const wb = new ExcelJS.Workbook();
   if (opts.cover) wb.addWorksheet('Cover').getCell('A1').value = 'Project: {{project.name}} — {{date}}';
-  const ws = wb.addWorksheet('Schedule');
+  const ws = wb.addWorksheet('Schedule', opts.printArea ? { pageSetup: { printArea: opts.printArea } } : undefined);
   ws.getCell('A1').value = 'LOAD SCHEDULE — {{board.id}} ({{board.name}})';
   ws.mergeCells('A1:H1');
   ws.getCell('A2').value = 'Fed from: {{board.fedFrom}}   Incomer: {{board.incomer}}';
@@ -99,6 +99,16 @@ describe('fillLoadScheduleTemplate', () => {
     expect(wb.getWorksheet('Cover')!.getCell('A1').value).toBe(`Project: ${sampleProject.name} — 27 Oct 2026`);
   });
 
+  it('expands ws.pageSetup.printArea after duplicating circuit rows', async () => {
+    const { workbook } = await fillLoadScheduleTemplate(sampleProject, await template({ printArea: 'A1:J7' }), { boardIds: [db], at: AT });
+    const d = templateData(sampleProject, db, AT);
+    const shift = Math.max(d.rows.length - 1, 0);
+    const expected = `A1:J${7 + shift}`;
+    expect(workbook.worksheets[0].pageSetup.printArea).toBe(expected);
+    const wb = await reload(workbook);
+    expect(wb.worksheets[0].pageSetup.printArea).toBe(expected);
+  });
+
   it('says so when the template has no repeated row, and refuses a file that is not .xlsx', async () => {
     const { warnings } = await fillLoadScheduleTemplate(sampleProject, await template({ noRow: true }), { boardIds: [db], at: AT });
     expect(warnings[0]).toMatch(/No row with/);
@@ -114,6 +124,18 @@ describe('shiftFormula', () => {
     expect(shiftFormula('SUM(A2:A5)+Sheet1!B10', 5, 2)).toBe('SUM(A2:A7)+Sheet1!B12');
     expect(shiftFormula('LOG10(H9)', 5, 1)).toBe('LOG10(H10)');
     expect(shiftFormula('A9', 5, 0)).toBe('A9');
+  });
+});
+
+describe('shiftPrintArea', () => {
+  it('stretches ranges spanning the repeated row and shifts ranges below it', () => {
+    expect(shiftPrintArea('A1:B4', 3, 50)).toBe('A1:B54');
+    expect(shiftPrintArea('$A$1:$H$7', 5, 10)).toBe('$A$1:$H$17');
+    expect(shiftPrintArea('A1:H4', 5, 10)).toBe('A1:H4');
+    expect(shiftPrintArea('A6:H9', 5, 10)).toBe('A16:H19');
+    expect(shiftPrintArea('A1:H7&&A9:H12', 5, 10)).toBe('A1:H17&&A19:H22');
+    expect(shiftPrintArea('A1:H7', 5, -1)).toBe('A1:H6');
+    expect(shiftPrintArea('A1:H7', 5, 0)).toBe('A1:H7');
   });
 });
 

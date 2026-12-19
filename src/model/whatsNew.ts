@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.533', date: '2026-12-19',
+    items: [
+      { title: 'Cleaner print setup for Excel exports', text: 'Excel load schedules, custom sheets, filled Excel templates and study workbooks now print cleanly with landscape fit-to-width paging (A3 for wide DB load schedules), repeated header rows on multi-page schedules, wrapped columns and print areas matched to the used rows.' }
+    ]
+  },
+  {
     version: '2.532', date: '2026-12-19',
     items: [
       { title: 'DWG and DXF: board sheets with a long load schedule', text: 'A board sheet whose load schedule is taller than the drawing area no longer stops the DXF or DWG export: the schedule continues on continuation sheets with its headings repeated. The continuation note, legend strip and schedule no longer overlap.' }
