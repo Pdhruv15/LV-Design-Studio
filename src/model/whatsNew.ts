@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.530', date: '2026-12-19',
+    items: [
+      { title: 'PDF pages keep their size and margins', text: 'Single-sheet SLD PDFs (including A4 and A3 portrait) and calculation, schedule and summary PDFs from the Export centre and their own pages now use each document\'s own page size, orientation and margins, so A4 drawing sheets stay on one page, A3 portrait sheets keep portrait, and the Cable tray schedule prints landscape.' }
+    ]
+  },
+  {
     version: '2.529', date: '2026-12-19',
     items: [
       { title: 'MCP: an AI program can read the project open in the app', text: 'Profile & preferences → Appearance & saving has a new switch, off by default: Let an AI program read the project open in this window (live link). When on, an AI program you connected with lvds mcp can see the open project, unsaved changes included, run the calculations and open a board or view here (app_status, run_calculations, go_to, and the read tools with project @open). It cannot change the project, project and client names stay hidden, and the link works on this computer only. Desktop app only.' }
