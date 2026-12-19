@@ -18,9 +18,45 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.536', date: '2026-12-19',
+    version: '2.537', date: '2026-12-19',
     items: [
       { title: 'Report: MV relay grading in the Protection discrimination study', text: 'When MV protection is entered on the MV side tab, the Protection discrimination study adds an MV protection settings table (tee-off relays or fuses, MV incomer and upstream relay, with only the columns in use) and one MV grading checks table per RMU → transformer → main board, giving each check with its device, current, value, limit and result. Projects without MV protection print as before.' }
+    ]
+  },
+  {
+    version: '2.536', date: '2026-12-19',
+    items: [
+      { title: 'SLD printouts in black and white', text: 'Current, fault and power-factor labels, R/Y/B phase tags, pass/warning/fail colours and sheet markups now print black on SLD PDFs, so every mark reads clearly on white paper. The screen keeps its colours.' }
+    ]
+  },
+  {
+    version: '2.535', date: '2026-12-19',
+    items: [
+      { title: 'DWG and DXF sheets: units, zoom extents and headings', text: 'SLD sheets in DXF and DWG are now set in millimetres and zoom to their full extent. Title block values stay inside their cells, and long table headings wrap onto a taller header row.' }
+    ]
+  },
+  {
+    version: '2.534', date: '2026-12-19',
+    items: [
+      { title: 'Cleaner SLD sheet and report PDF layout', text: 'Notes above the title block get their own space, clear of the legend column and the diagram. The standard title block keeps a fixed height with wrapped and clamped cell text, preventing 6–8 revision rows or long project names and drawing numbers from overflowing cells or overlapping the drawing on sheets and study report SLD pages.' }
+    ]
+  },
+  {
+    version: '2.533', date: '2026-12-19',
+    items: [
+      { title: 'Cleaner print setup for Excel exports', text: 'Excel load schedules, custom sheets, filled Excel templates and study workbooks now print cleanly with landscape fit-to-width paging (A3 for wide DB load schedules), repeated header rows on multi-page schedules, wrapped columns and print areas matched to the used rows.' }
+    ]
+  },
+  {
+    version: '2.532', date: '2026-12-19',
+    items: [
+      { title: 'DWG and DXF: board sheets with a long load schedule', text: 'A board sheet whose load schedule is taller than the drawing area no longer stops the DXF or DWG export: the schedule continues on continuation sheets with its headings repeated. The continuation note, legend strip and schedule no longer overlap.' }
+    ]
+  },
+  {
+    version: '2.531', date: '2026-12-19',
+    items: [
+      { title: 'PDF pages keep their size and margins', text: 'Single-sheet SLD PDFs (including A4 and A3 portrait) and calculation, schedule and summary PDFs from the Export centre and their own pages now use each document\'s own page size, orientation and margins, so A4 drawing sheets stay on one page, A3 portrait sheets keep portrait, and the Cable tray schedule prints landscape.' }
     ]
   },
   {

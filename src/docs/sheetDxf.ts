@@ -250,18 +250,11 @@ function sheetPages(project: Project, svg: string, size: SheetSize, one?: SheetI
       y -= height; cursor++;
     }
   };
-  // The legend in a strip along the foot of the drawing area (as the PDF): as high as it was drawn, plus its padding.
-  const strip = !!legend && !!one?.legendStrip;
-  const stripH = strip ? (Number(legend.match(/data-h="([\d.]+)"/)?.[1] ?? 0) / (LEGEND_LABEL_PX / tm) + 4) * k : 0;
-  if (strip) {
-    first.push({ type: 'line', layer: 'E-LEGEND', x1: frame.x, y1: bodyBottom + stripH, x2: colX, y2: bodyBottom + stripH });
-    first.push(...placeSvg(legend, { x: frame.x + 2 * k, y: bodyBottom + 2 * k, w: frame.w - (side ? colW : 0) - 4 * k, h: stripH - 4 * k }, 'E-LEGEND', false).items);
-  }
   if (side) {
     // The legend column's edge runs from the title block's top line (the band's, when the column is wider) to the frame's.
     first.push({ type: 'line', layer: 'E-LEGEND', x1: colX, y1: colX >= tbx - 1e-6 ? titleTop : bandTop, x2: colX, y2: frame.y + frame.h });
     let top = bodyTop;
-    if (legend && !strip) {
+    if (legend && !one?.legendStrip) {
       // Drawn for the column's width (src/diagram/legendLayout.ts), so at that width its labels are 2.5 mm; the
       // schedules and notes take the room below, and what does not fit goes on a continuation sheet.
       const r = placeSvg(legend, { x: colX + 2 * k, y: bodyBottom, w: contentW, h: bodyH }, 'E-LEGEND', false);
@@ -275,14 +268,41 @@ function sheetPages(project: Project, svg: string, size: SheetSize, one?: SheetI
     let top = bodyTop;
     if (legend) { first.push(...placeSvg(legend, { x: frame.x + 3, y: bodyTop - legendH, w: frame.w - 6, h: legendH }, 'E-LEGEND', false).items); top -= legendH + 3 * k; }
     const columns = Math.max(1, Math.floor((frame.w - 6) / colW));
-    for (let j = 0; j < columns && cursor < flow.length; j++) writeColumn(first, frame.x + 3 + j * colW, top, bodyBottom);
+    const start = cursor, colItems: DxfPrimitive[] = [];
+    for (let j = 0; j < columns && cursor < flow.length; j++) writeColumn(colItems, frame.x + 3 + j * colW, top, bodyBottom);
+    if (cursor < flow.length) {
+      // Multi-page legend sheet: reserve the continuation notice band along the foot so it does not overlap column text.
+      cursor = start;
+      const reserve = Math.max(5, 4 * k);
+      for (let j = 0; j < columns && cursor < flow.length; j++) writeColumn(first, frame.x + 3 + j * colW, top, bodyBottom + reserve);
+    } else first.push(...colItems);
   }
-  // A table under the drawing (a board sheet's load schedule; the MV overview's two schedules side by side, each as wide
-  // as its columns ask, 4 mm apart), as high as the PDF prints the taller one.
+  // Stack the foot bands inside the drawing area cleanly from the bottom up (matching the PDF's strip -> table ->
+  // drawing order, with DXF's continuation notice below them when continuation sheets are needed):
+  //   [notice] -> [legend strip] -> [under-drawing table] -> [drawing].
+  // An oversized table that leaves too little room for the drawing moves onto continuation sheet(s), splitting across
+  // pages when taller than one continuation body so export never fails or overflows the frame.
+  const strip = !legendSheet && !!legend && !!one?.legendStrip;
+  const stripH = strip ? (Number(legend.match(/data-h="([\d.]+)"/)?.[1] ?? 0) / (LEGEND_LABEL_PX / tm) + 4) * k : 0;
   const table = one?.table, table2 = table ? one?.table2 : undefined;
   const tableH = table ? Math.max(tableHeightMm(table, tm), table2 ? tableHeightMm(table2, tm) : 0) * k : 0;
-  if (table) {
-    const box = { x: frame.x + 3, y: bodyBottom, w: frame.w - 6 - (side ? colW : 0), h: tableH };
+  const flowContinuation = cursor < flow.length;
+  const baseNoticeH = flowContinuation ? Math.max(5, 4 * k) : 0;
+  const hasDrawing = !legendSheet && !!svg.trim();
+  const minDrawingH = hasDrawing ? Math.min(40 * k, bodyH * 0.2) : 0;
+  const tableOnFirst = !table || bodyH - baseNoticeH - stripH - tableH >= minDrawingH;
+  const tableContinuation = !!table && !tableOnFirst;
+  const hasContinuation = flowContinuation || tableContinuation;
+  const noticeH = hasContinuation ? Math.max(5, 4 * k) : 0;
+  const stripY = bodyBottom + noticeH;
+  const tableY = stripY + stripH;
+  const tableOnFirstH = table && tableOnFirst ? tableH : 0;
+  if (strip) {
+    first.push({ type: 'line', layer: 'E-LEGEND', x1: frame.x, y1: stripY + stripH, x2: side ? colX : frame.x + frame.w, y2: stripY + stripH });
+    first.push(...placeSvg(legend, { x: frame.x + 2 * k, y: stripY + 2 * k, w: frame.w - (side ? colW : 0) - 4 * k, h: stripH - 4 * k }, 'E-LEGEND', false).items);
+  }
+  if (table && tableOnFirst) {
+    const box = { x: frame.x + 3, y: tableY, w: frame.w - 6 - (side ? colW : 0), h: tableH };
     if (!table2) first.push(...tableDxf(table, box, tm * k, k));
     else {
       const wa = table.widths.reduce((a, b) => a + b, 0), wb = table2.widths.reduce((a, b) => a + b, 0), gap = 4 * k, w1 = (box.w - gap) * wa / (wa + wb);
@@ -291,9 +311,7 @@ function sheetPages(project: Project, svg: string, size: SheetSize, one?: SheetI
   }
   // Legend and notes tables placed on a plan sheet's layout, at their place over the drawing area (y down there).
   for (const pt of one?.tables ?? []) first.push(...placeSvg(pt.svg, { x: frame.x + 3 + pt.x, y: bodyTop - pt.y - pt.h, w: pt.w, h: pt.h }, pt.kind === 'notes' ? 'E-NOTES' : 'E-LEGEND', false).items);
-  const hasContinuation = cursor < flow.length;
-  const noticeH = hasContinuation ? Math.max(5, 4 * k) : 0;
-  const drawing = legendSheet || !svg.trim() ? { items: [] as DxfPrimitive[] } : placeSvg(svg, { x: frame.x + 3, y: bodyBottom + noticeH + stripH + tableH, w: frame.w - 6 - (side ? colW : 0), h: bodyH - noticeH - stripH - tableH });
+  const drawing = !hasDrawing ? { items: [] as DxfPrimitive[] } : placeSvg(svg, { x: frame.x + 3, y: tableY + tableOnFirstH, w: frame.w - 6 - (side ? colW : 0), h: bodyH - noticeH - stripH - tableOnFirstH });
   first.push(...drawing.items);
   first.push(...markupDxf(one?.markups ?? [], h)); // after the drawing, so they sit on top
   if (drawing.items.some((p) => p.type === 'text' && p.text.trim() && p.height < 1.5)) warnings.push('Some diagram labels are smaller than 1.5 mm; use a larger paper size or split the drawing for readability.');
@@ -309,7 +327,37 @@ function sheetPages(project: Project, svg: string, size: SheetSize, one?: SheetI
       }
       if (cursor === start) throw new Error('The title block leaves too little space for notes and schedules. Choose a larger paper size.');
     }
-    first.push(...textInBox('E-NOTES', { x: frame.x + 3, y: bodyBottom, w: frame.w - 6 - colW, h: noticeH }, `Additional information: ${pages.length - 1} continuation sheet${pages.length > 2 ? 's' : ''}`, Math.max(1.5, 1.9 * k)));
+    if (tableContinuation && table) {
+      const contBox: DxfBox = { x: frame.x + 3, y: bodyBottom, w: frame.w - 6, h: bodyTop - noticeH - bodyBottom };
+      const rh = TABLE_ROW_MM * (tm / 2.5) * k;
+      const usedH = (tbl: SheetTable) => (2 + TABLE_TITLE_MM + tbl.lines.length * TABLE_LINE_MM) * k + (1 + tbl.rows.length + tbl.foot.length) * rh;
+      if (table2 && usedH(table) <= contBox.h + 1e-6 && usedH(table2) <= contBox.h + 1e-6) {
+        const page = base();
+        const wa = table.widths.reduce((a, b) => a + b, 0), wb = table2.widths.reduce((a, b) => a + b, 0), gap = 4 * k, w1 = (contBox.w - gap) * wa / (wa + wb);
+        page.push(...tableDxf(table, { ...contBox, w: w1 }, tm * k, k), ...tableDxf(table2, { ...contBox, x: contBox.x + w1 + gap, w: contBox.w - gap - w1 }, tm * k, k));
+        pages.push(page);
+      } else {
+        for (const tbl of table2 ? [table, table2] : [table]) {
+          let rowCursor = 0, part = 0, footPending = tbl.foot.length > 0;
+          while (rowCursor < tbl.rows.length || footPending || part === 0) {
+            const lines = part === 0 ? tbl.lines : [];
+            const titleText = part === 0 ? tbl.title : `${tbl.title} - continued`;
+            const headerH = (2 + TABLE_TITLE_MM + lines.length * TABLE_LINE_MM) * k + rh;
+            const capRows = Math.max(1, Math.floor((contBox.h - headerH + 1e-6) / rh));
+            const takeRows = Math.min(tbl.rows.length - rowCursor, capRows);
+            const footFits = rowCursor + takeRows === tbl.rows.length && (!footPending || takeRows + tbl.foot.length <= capRows || (takeRows === 0 && tbl.foot.length > capRows));
+            const chunk: SheetTable = { ...tbl, title: titleText, lines, rows: tbl.rows.slice(rowCursor, rowCursor + takeRows), foot: footFits ? tbl.foot : [] };
+            rowCursor += takeRows;
+            if (footFits) footPending = false;
+            const page = base();
+            page.push(...tableDxf(chunk, contBox, tm * k, k));
+            pages.push(page);
+            part++;
+          }
+        }
+      }
+    }
+    first.push(...textInBox('E-NOTES', { x: frame.x + 3, y: bodyBottom, w: frame.w - 6 - (side ? colW : 0), h: noticeH }, `Additional information: ${pages.length - 1} continuation sheet${pages.length > 2 ? 's' : ''}`, Math.max(1.5, 1.9 * k)));
     pages.slice(1).forEach((page, i) => page.push(...textInBox('E-NOTES', { x: frame.x + 3, y: bodyTop - noticeH, w: frame.w - 6, h: noticeH }, `${t.number || 'SLD'} - CONTINUATION ${i + 1} OF ${pages.length - 1}`, headingCap)));
   }
   return { items: pages, warnings: [...new Set(warnings)] };
@@ -324,14 +372,19 @@ function tableDxf(t: SheetTable, box: DxfBox, font: number, k: number): DxfPrimi
   let y = box.y + box.h - 2 * k;
   out.push(...textInBox(layer, { x: box.x, y: y - TABLE_TITLE_MM * k, w: box.w, h: TABLE_TITLE_MM * k }, t.title, cap, 'left', pitch)); y -= TABLE_TITLE_MM * k;
   for (const l of t.lines) { out.push(...textInBox(layer, { x: box.x, y: y - TABLE_LINE_MM * k, w: box.w, h: TABLE_LINE_MM * k }, l, cap, 'left', pitch)); y -= TABLE_LINE_MM * k; }
-  const rh = TABLE_ROW_MM * (font / (2.5 * k)) * k, rows = [t.head, ...t.rows, ...t.foot], top = y;
-  rows.forEach((r) => {
+  const rh = TABLE_ROW_MM * (font / (2.5 * k)) * k, top = y;
+  const headWrap = t.head.some((v, i) => {
+    const cw = widths[i] - 1.2 * k;
+    return !!v && cw > 0 && wrapDxfText(v, cw, cap).length > 1;
+  });
+  const rows: { cells: string[]; h: number }[] = [{ cells: t.head, h: headWrap ? 2 * rh : rh }, ...[...t.rows, ...t.foot].map((cells) => ({ cells, h: rh }))];
+  rows.forEach(({ cells, h }) => {
     let x = box.x;
-    r.forEach((v, i) => {
-      if (v) out.push(...textInBox(layer, { x: x + 0.6 * k, y: y - rh + 0.4 * k, w: widths[i] - 1.2 * k, h: rh - 0.8 * k }, v, cap, t.left.includes(i) ? 'left' : 'center'));
+    cells.forEach((v, i) => {
+      if (v) out.push(...textInBox(layer, { x: x + 0.6 * k, y: y - h + 0.4 * k, w: widths[i] - 1.2 * k, h: h - 0.8 * k }, v, cap, t.left.includes(i) ? 'left' : 'center'));
       x += widths[i];
     });
-    y -= rh;
+    y -= h;
     out.push({ type: 'line', layer, x1: box.x, y1: y, x2: box.x + box.w, y2: y });
   });
   out.push({ type: 'line', layer, x1: box.x, y1: top, x2: box.x + box.w, y2: top });
@@ -348,12 +401,12 @@ const sheetTagged = (items: DxfPrimitive[], index: number) => items.map((p) => (
 /** One portable DXF per paper sheet, suitable for ZIP export. */
 export function buildSheetDxfPages(project: Project, svg: string, size: SheetSize, one?: SheetInfo): DxfSheetPage[] {
   const result = sheetPages(project, svg, size, one);
-  return result.items.map((items, i) => ({ data: toDxf(sheetTagged(items, i + 1), SHEET_LAYERS), index: i + 1, count: result.items.length, continuation: i > 0, warnings: result.warnings }));
+  return result.items.map((items, i) => ({ data: toDxf(sheetTagged(items, i + 1), SHEET_LAYERS, { insunits: 4 }), index: i + 1, count: result.items.length, continuation: i > 0, warnings: result.warnings }));
 }
 
 /** Compatibility API: a single DXF retains all continuation sheets arranged
  * side by side. User-facing exports use the individual paper sheets above. */
 export function buildSheetDxf(project: Project, svg: string, size: SheetSize, one?: SheetInfo): string {
   const result = sheetPages(project, svg, size, one);
-  return toDxf(result.items.flatMap((items, i) => sheetTagged(items, i + 1).map((p) => shift(p, i * (SHEET_MM[size].w + 20)))), SHEET_LAYERS);
+  return toDxf(result.items.flatMap((items, i) => sheetTagged(items, i + 1).map((p) => shift(p, i * (SHEET_MM[size].w + 20)))), SHEET_LAYERS, { insunits: 4 });
 }

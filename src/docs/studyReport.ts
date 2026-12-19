@@ -835,9 +835,11 @@ function sldPage(project: Project, scope: Scope, s: Section, svg: string, meta: 
     drawnBy: meta.preparedBy, checkedBy: meta.checkedBy
   }, 'A3');
   return `<section class="sld"><div class="sld-frame" style="--tbh:${tb.h}mm">
-    <div class="sld-body" style="bottom:${tb.h + 3}mm">${svg}</div>
-    <div class="sld-meta" style="width:calc(100% - ${tb.w + 8}mm)"><b>${esc(s.title)} — single line diagram</b>Scope: ${esc(scopeText(project, scope))}<br>${esc(studyInfo(s.key).sld?.note ?? '')}</div>
-    ${tb.html}
+    <div class="sld-body">${svg}</div>
+    <div class="sld-foot">
+      <div class="sld-meta"><b>${esc(s.title)} — single line diagram</b>Scope: ${esc(scopeText(project, scope))}<br>${esc(studyInfo(s.key).sld?.note ?? '')}</div>
+      ${tb.html}
+    </div>
   </div></section>`;
 }
 
@@ -934,10 +936,13 @@ ${a.slds.map((k, i) => sldPage(project, scope, sections.find((s) => s.key === k)
     .card > b { display: block; margin-bottom: 4px; } .card table { margin: 0; } .card th { width: 55%; background: none; font-weight: 400; } .scope { color: ${PRINT.ink2}; margin: 0 0 6px; }
     .grid { grid-template-columns: repeat(3, 1fr); } .grid.grid4 { grid-template-columns: repeat(4, 1fr); }
     .sld { page: sld; break-before: page; height: 270mm; break-inside: avoid; overflow: hidden; }
-    .sld-frame { position: relative; box-sizing: border-box; height: 100%; border: 0.7mm solid #000; }
-    .sld-body { position: absolute; inset: 3mm 3mm 48mm 3mm; display: flex; align-items: center; justify-content: center; } .sld-body svg { width: 100%; height: 100%; }
-    .sld-meta { position: absolute; left: 3mm; bottom: 3mm; width: calc(100% - 190mm); font-size: 9px; line-height: 1.4; color: #222; } .sld-meta b { font-size: 11px; display: block; color: #000; }
+    .sld-frame { position: relative; box-sizing: border-box; height: 100%; border: 0.7mm solid #000; display: flex; flex-direction: column; }
+    .sld-body { flex: 1; min-height: 0; padding: 3mm; display: flex; align-items: center; justify-content: center; overflow: hidden; } .sld-body svg { width: 100%; height: 100%; }
+    .sld-foot { position: relative; flex: none; display: flex; align-items: flex-end; justify-content: space-between; min-height: var(--tbh); }
+    .sld-meta { flex: 1; min-width: 0; padding: 3mm; font-size: 9px; line-height: 1.4; color: #222; overflow-wrap: anywhere; } .sld-meta b { font-size: 11px; display: block; color: #000; }
     ${tbCss}
+    .sld-foot .tb, .sld-foot .tbx { position: static; flex: none; margin: 0; box-shadow: none; }
+    .sld-foot .tbx table { margin: 0; box-shadow: none; }
   </style></head><body>${cover}${documentControlHtml(doc)}${calcRecordHtml(plan.record)}${contents}${basisHtml}${body}${resultsHtml}${appendixHtml}
 
 </body></html>`;

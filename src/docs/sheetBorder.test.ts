@@ -101,10 +101,12 @@ describe('whole-border template: the printed sheet', () => {
     expect(html).toContain('<div class="side">');
     expect(html).toMatch(/<div class="rvb"><table>.*Issued for approval.*<\/table><\/div>\s*<\/div>/s);
     expect(html).toMatch(/<div class="notes"><b>NOTES<\/b>.*<div class="rvb">/s); // the notes join the column, above the table
-    // No column: the table stands over the body's bottom right corner.
+    // No column: the table stands over the body's bottom right corner, and .main reserves space for the notes above it.
     const bare = buildSldSheetHtml(withBorder(noRows), svg, 'A3', { ...info, notes: ['A NOTE'], abbreviations: [] });
     expect(bare).toContain('class="rvb"');
-    expect(bare).toMatch(/class="notes" style="width:180mm;bottom:[\d.]+mm"/);
+    expect(bare).toMatch(/\.main \{[^}]*bottom: 23mm;/);
+    expect(bare).toContain('<div class="main"><div class="drawing">');
+    expect(bare).toContain('class="notes" style="width:180mm"');
   });
 
   it('an A2 sheet of the same set keeps the app\'s frame, zones and band', () => {
