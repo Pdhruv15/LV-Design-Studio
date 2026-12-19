@@ -75,18 +75,18 @@ describe('MV RMUs sheet', () => {
     expect(s.data[1][16]).toBe('✓');
     expect(s.data[7][16]).toBe('kA rating below the fault');
     expect(s.data[5][16]).toBe('✓');
-    expect(s.totals![0]).toBe('TOTAL · 5 RMUs · 4 TEE-OFFS USED');
+    expect(s.totals!.slice(0, 2)).toEqual(['TOTAL', '5 RMUs']);
     expect(s.totals![10]).toBe('4 of 6');
     expect(s.totals![16]).toBe('1 to check');
     expect(s.foot).toMatchObject({ rmus: 5, loops: 2, used: 4, teeOffs: 6, toCheck: 1 });
   });
 
-  it('flags a loop with no normally open point on its RMUs', () => {
+  it('flags a loop with no normally open point once, on its last RMU in ring order', () => {
     const p: Project = { ...base, rmus: base.rmus!.map((r) => (r.name === 'RMU-2' ? { ...r, normallyOpen: undefined } : r)) };
     const s = buildMvRmuSheet(p);
-    expect(s.data[1][16]).toBe('no N/O in Loop 1');
+    expect(s.data[1][16]).toBe('✓');
     expect(s.data[3][16]).toBe('no N/O in Loop 1');
-    expect(s.totals![16]).toBe('4 to check');
+    expect(s.totals![16]).toBe('2 to check');
   });
 
   it('flags too many transformers on the tee-offs and a low kV', () => {

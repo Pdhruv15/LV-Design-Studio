@@ -58,7 +58,7 @@ describe('MV side → RMUs grid', () => {
     expect(cell(1, 0).value).toBe('RMU-2');
     expect(cell(2, 0).value).toBe('');
     const t = host.querySelector('table.gx')!.textContent!;
-    expect(t).toContain('TOTAL · 2 RMUs · 2 TEE-OFFS USED');
+    expect(t).toContain('TOTAL2 RMUs');
     expect(t).toContain('2 of 3');
     expect(host.querySelector('.md-foot')!.textContent).toContain("Fault kA from the grid source's fault level at each RMU");
     expect(host.querySelector('.md-foot')!.textContent).not.toContain('Edit form details');

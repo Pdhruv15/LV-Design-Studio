@@ -78,7 +78,7 @@ export function rmuSections(project: Project): { sections: MvRmuSection[]; ring:
 /** The first bad then the first warn of an RMU's own checks and its loop's, in a few words. */
 function statusOf(checks: RmuCheck[], loopChecks: LoopCheck[], loop?: LoopSummary): { text: string; severity: MvRmuLine['severity'] } {
   const own: Record<string, string> = { 'Tee-off ways': 'too many tee-offs used', 'Rated voltage': 'kV below the supply', 'Short-time rating': 'kA rating below the fault' };
-  const ofLoop = (c: LoopCheck) => (/^No normally open/.test(c.text) ? `no N/O in ${loop?.name ?? 'the loop'}` : /^N−1 loop current/.test(c.text) ? (c.status === 'bad' ? 'one leg out is over the cable' : 'one leg out near the cable rating') : c.text);
+  const ofLoop = (c: LoopCheck) => (/^No normally open/.test(c.text) ? `no N/O in ${loop?.name ?? 'the loop'}` : /^N−1 loop current/.test(c.text) ? (c.status === 'bad' ? 'one leg out over cable' : 'one leg out near cable A') : c.text);
   const all = [...checks.map((c) => ({ status: c.status, text: own[c.label] ?? c.text })), ...loopChecks.map((c) => ({ status: c.status, text: ofLoop(c) }))];
   const bad = all.find((c) => c.status === 'bad'), warn = all.find((c) => c.status === 'warn');
   if (bad) return { text: bad.text, severity: 'bad' };
@@ -94,10 +94,11 @@ export function buildMvRmuSheet(project: Project, opts: MvRmuSheetOptions = {}):
   const substations = substationNames(project);
   const loops = project.mvLoops ?? [];
   const calcLine = (name: string) => rmuUsed(project, name, units);
-  /** An RMU's status: its own checks and, on a named loop, the loop's. */
+  /** An RMU's status: its own checks and, for the last RMU of a named loop, the loop's (once per loop, as the mockup). */
   const statusFor = (name: string) => {
     const sum = ring.get(name);
-    const loop = sum?.loopId && loops.some((l) => l.id === sum.loopId) ? sum : undefined;
+    const order = sum?.rmus.filter((n) => names.includes(n)) ?? [];
+    const loop = sum?.loopId && loops.some((l) => l.id === sum.loopId) && order[order.length - 1] === name ? sum : undefined;
     return statusOf(checks.get(name)?.checks ?? [], loop ? loop.checks.filter((c) => c.status !== 'ok') : [], sum);
   };
 
@@ -166,12 +167,13 @@ export function buildMvRmuSheet(project: Project, opts: MvRmuSheetOptions = {}):
   const totalTeeOffs = sum(names.map((n) => rmuTeeOffs(project, n)));
   const allChecks = names.filter((n) => ['bad', 'warn'].includes(statusFor(n).severity)).length;
   const totals = Array<string>(COLS).fill('');
-  totals[0] = `TOTAL · ${plural(names.length, 'RMU')} · ${totalUsed} TEE-OFF${totalUsed === 1 ? '' : 'S'} USED`;
+  totals[0] = 'TOTAL';
+  totals[1] = plural(names.length, 'RMU');
   totals[10] = `${totalUsed} of ${totalTeeOffs}`;
   totals[16] = allChecks ? `${allChecks} to check` : '✓';
 
   const titles = ['NAME', 'SUBSTATION', 'CONFIG', 'kV', 'BUSBAR A', 'kA · s', 'INSULATION', 'RING IN', 'RING OUT', 'N/O', 'USED', 'DEVICE', 'FUSE A / RELAY', 'OWNER', 'FAULT kA / RATED', 'RING A ONE LEG OUT / CABLE', 'STATUS'];
-  const widths = [90, 96, 66, 48, 72, 96, 84, 110, 110, 56, 66, 112, 100, 84, 112, 150, 190];
+  const widths = [90, 96, 80, 48, 72, 96, 84, 110, 110, 56, 66, 140, 100, 100, 112, 150, 210];
   const left = new Set([0, 1, 7, 8, 11, 13, 16]);
   const sources: Record<number, string[]> = {
     1: ['', ...substations], 2: RMU_CONFIGS, 3: ['', ...RMU_RATED_KVS.map(String)], 4: ['', ...RMU_AMPS.map(String)], 5: ['', ...RMU_KA_S],
