@@ -125,4 +125,144 @@ describe('submission workbook (Excel)', () => {
     expect(workbookHtml(sampleProject, wbA, 'MDB-1')).toBe(workbookHtml(sampleProject, wbB, 'MDB-1'));
     expect(text(wbA.worksheets[0]).some((v) => v.startsWith('Note 1:'))).toBe(false);
   });
+
+  it('DB form: wraps room and remarks cells and grows row height for wrapped lines', async () => {
+    const longRoom = 'Ground floor main living room architectural cove lighting and chandeliers';
+    const longRemarks = 'Coordinate dimming controller with BMS panel in ground floor electrical room';
+    const project = {
+      ...sampleProject,
+      feeders: sampleProject.feeders.map((f) =>
+        f.id === 'DB-GF1-R1' ? { ...f, room: longRoom, remarks: longRemarks } : f
+      )
+    };
+    const wb = await roundTrip(buildFormWorkbook(project, { boardIds: ['DB-GF1'], forms: ['db'] }));
+    const ws = wb.worksheets[0];
+    const s = buildDbSheet(project, 'DB-GF1');
+    const cols = s.sheetCols.filter((c) => !c.appOnly);
+    const roomCol = cols.findIndex((c) => c.key === 'room') + 1;
+    const remarksCol = cols.findIndex((c) => c.key === 'remarks') + 1;
+
+    // Row 6 is R1 (long room + remarks), row 7 is Y1 (short single-line "Majlis lighting").
+    expect(ws.getCell(6, roomCol).value).toBe(longRoom);
+    expect(ws.getCell(6, roomCol).alignment?.wrapText).toBe(true);
+    expect(ws.getCell(6, remarksCol).alignment?.wrapText).toBe(true);
+    expect(ws.getRow(6).height).toBeGreaterThan(45);
+    expect(ws.getCell(7, roomCol).alignment?.wrapText).toBe(true);
+    expect(ws.getRow(7).height).toBe(15);
+  });
+
+  it('DB form: keeps single-row RCBO and No-RCD labels horizontal and grows row height, while multi-row ELCBs stay vertical', async () => {
+    const project = {
+      ...sampleProject,
+      feeders: sampleProject.feeders.map((f) =>
+        f.id === 'DB-GF1-R7' ? { ...f, rcbo: true }
+        : f.id === 'DB-GF1-Y7' ? { ...f, noRcd: 'Fire alarm' }
+        : f
+      )
+    };
+    const wb = await roundTrip(buildFormWorkbook(project, { boardIds: ['DB-GF1'], forms: ['db'] }));
+    const ws = wb.worksheets[0];
+
+    const findElcbRow = (needle: string) => {
+      for (let r = 6; r <= ws.rowCount; r++) {
+        const v = String(ws.getCell(r, 2).value ?? '');
+        if (v.includes(needle)) return r;
+      }
+      return -1;
+    };
+
+    const elcbRow = findElcbRow('ELCB-1');
+    const rcboRow = findElcbRow('RCBO-1');
+    const noRcdRow = findElcbRow('No RCD');
+    expect(elcbRow).toBeGreaterThan(5);
+    expect(rcboRow).toBeGreaterThan(5);
+    expect(noRcdRow).toBeGreaterThan(5);
+
+    // Multi-row ELCB stays merged and rotated 90 deg.
+    expect(ws.getCell(elcbRow, 2).isMerged).toBe(true);
+    expect(ws.getCell(elcbRow, 2).alignment?.textRotation).toBe(90);
+
+    // Single-row RCBO stays horizontal (no 90 deg rotation), wraps, and row grows past 15 pt.
+    expect(ws.getCell(rcboRow, 2).isMerged).toBe(false);
+    expect(ws.getCell(rcboRow, 2).alignment?.textRotation).toBeUndefined();
+    expect(ws.getCell(rcboRow, 2).alignment?.wrapText).toBe(true);
+    expect(ws.getRow(rcboRow).height).toBeGreaterThan(25);
+
+    // Single-row No-RCD stays horizontal, wraps, and row grows past 15 pt.
+    expect(ws.getCell(noRcdRow, 2).isMerged).toBe(false);
+    expect(ws.getCell(noRcdRow, 2).alignment?.textRotation).toBeUndefined();
+    expect(ws.getCell(noRcdRow, 2).alignment?.wrapText).toBe(true);
+    expect(ws.getRow(noRcdRow).height).toBeGreaterThan(25);
+  });
+
+  it('MD form: grows wrapped feeder row heights from line count while keeping single-line rows at 20 pt', async () => {
+    const longName = 'Electric vehicle fast charging bays north basement parking zone A';
+    const longRemarks = 'Dedicated emergency supply feeder with automatic transfer switch coordination and metering';
+    const mdSample = {
+      ...sampleProject,
+      feeders: sampleProject.feeders.map((f) =>
+        f.id === 'DB-EV' ? { ...f, name: longName, remarks: longRemarks } : f
+      )
+    };
+    const wb = await roundTrip(buildFormWorkbook(mdSample, { boardIds: ['MDB-1'], forms: ['md'] }));
+    const ws = wb.worksheets[0];
+    let evRow = -1, pvRow = -1;
+    for (let r = 6; r <= ws.rowCount; r++) {
+      const v = String(ws.getCell(r, 1).value ?? '').toUpperCase();
+      if (v.includes('ELECTRIC VEHICLE FAST CHARGING')) evRow = r;
+      if (v.includes('SOLAR PV INVERTER')) pvRow = r;
+    }
+    expect(evRow).toBeGreaterThan(5);
+    expect(pvRow).toBeGreaterThan(5);
+    expect(ws.getRow(evRow).height).toBeGreaterThan(40);
+    expect(ws.getRow(pvRow).height).toBe(20);
+  });
+
+  it('TX summary form: grows wrapped transformer row heights from line count', async () => {
+    const g10 = addG10RiserMockup({ ...sampleProject, boards: [], feeders: [], busRisers: [], building: undefined });
+    const project = {
+      ...g10.project,
+      boards: g10.project.boards.map((b) =>
+        !b.upstreamId
+          ? {
+              ...b,
+              txRef: 'TX-01 MAIN SUBSTATION NORTH TRANSFORMER FEEDER',
+              supply: { ...b.supply, cable: '6x(4C x 300 mm2 XLPE/SWA/PVC CU ARMOURED CABLE IN TRENCH)' }
+            }
+          : b
+      )
+    };
+    const wb = await roundTrip(buildFormWorkbook(project, { forms: ['tx'] }));
+    const txWs = wb.getWorksheet('TCL SUMMARY')!;
+    let txRow = -1;
+    for (let r = 7; r <= txWs.rowCount; r++) {
+      if (String(txWs.getCell(r, 1).value ?? '').includes('TX-01 MAIN SUBSTATION')) { txRow = r; break; }
+    }
+    expect(txRow).toBeGreaterThan(6);
+    expect(txWs.getRow(txRow).height).toBeGreaterThan(22);
+  });
+
+  it('Riser form: computes row heights from wrapped line count for tap-off and diversity rows', async () => {
+    const g10 = addG10RiserMockup({ ...sampleProject, boards: [], feeders: [], busRisers: [], building: undefined });
+    const longFloor = 'Level 10 Mechanical Plant Room and Penthouse Distribution Panel Tap-Off';
+    const project = {
+      ...g10.project,
+      busRisers: (g10.project.busRisers ?? []).map((br) => ({
+        ...br,
+        floors: [...br.floors, { id: 'fl-extra', name: longFloor, heightM: 4, kw: 25 }]
+      }))
+    };
+    const wb = await roundTrip(buildFormWorkbook(project, { forms: ['riser'] }));
+    const riserWs = wb.worksheets.find((w) => w.name.endsWith('RISER'))!;
+    let longRow = -1, shortRow = -1;
+    for (let r = 8; r <= riserWs.rowCount; r++) {
+      const v = String(riserWs.getCell(r, 1).value ?? '');
+      if (v === longFloor) longRow = r;
+      if (v.startsWith('BLD-G10-SMDB-G')) shortRow = r;
+    }
+    expect(longRow).toBeGreaterThan(7);
+    expect(shortRow).toBeGreaterThan(7);
+    expect(riserWs.getRow(longRow).height).toBeGreaterThan(40);
+    expect(riserWs.getRow(shortRow).height).toBe(20);
+  });
 });

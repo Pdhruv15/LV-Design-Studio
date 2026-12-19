@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.542', date: '2026-12-19',
+    items: [
+      { title: 'Excel load schedules: long text wraps', text: 'Room and remarks text on exported schedules now wraps and the row grows to fit, and single-row RCBO and No-RCD labels stay level instead of being cut off.' }
+    ]
+  },
+  {
     version: '2.537', date: '2026-12-19',
     items: [
       { title: 'Report: MV relay grading in the Protection discrimination study', text: 'When MV protection is entered on the MV side tab, the Protection discrimination study adds an MV protection settings table (tee-off relays or fuses, MV incomer and upstream relay, with only the columns in use) and one MV grading checks table per RMU → transformer → main board, giving each check with its device, current, value, limit and result. Projects without MV protection print as before.' }
