@@ -188,7 +188,7 @@ ${rowCss}
     .tb .logo { float: right; max-height: ${mm(5.7)}; max-width: ${mm(45)}; margin-left: ${mm(2)}; }
     .tbx { position: absolute; right: 0; bottom: 0; }
 `;
-  const html = custom ? `<div class="tbx" style="transform:scale(${k});transform-origin:100% 100%">${titleBlockHtml(custom, project, extra, true)}</div>`
+  const html = custom ? `<div class="tbx" style="transform:scale(${k});transform-origin:100% 100%">${titleBlockHtml(custom, project, extra, true, t.history)}</div>`
     : `    <table class="tb"><colgroup>${titleCols(k)}</colgroup>${standardTitleRows(project, t, one, sheet, status).map((r) => `<tr>${r}</tr>`).join('')}</table>`;
   return { css, html };
 }

@@ -7,6 +7,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import SldExportDialog from './SldExportDialog';
 import SystemDiagram, { canvasDrawing } from './SystemDiagram';
 import { evaluateProject } from '../calc/electrical';
+import { cableRefsUsed } from '../model/cableRefs';
 import { savePdf, saveText } from '../util/files';
 import { network } from '../../tests/fixtures/networks';
 
@@ -76,6 +77,30 @@ describe('SLD Export dialog', () => {
     await vi.waitFor(() => expect(savePdf).toHaveBeenCalled());
     expect(vi.mocked(savePdf).mock.calls[0][1]).toContain('@page { size: 297mm 210mm; margin: 0; }');
     expect(vi.mocked(savePdf).mock.calls[0][2]).toEqual({ cssPages: true, selfNumbered: true });
+  });
+
+  it('includes the CABLE SCHEDULE table in single-SLD PDF when cable reference numbers are active', async () => {
+    const refProject = { ...project, drawing: { ...project.drawing, cableLabels: 'ref' as const } };
+    const refs = cableRefsUsed(refProject);
+    expect(refs.length).toBeGreaterThan(0);
+    flushSync(() => root.render(<>
+      <SystemDiagram {...canvasDrawing(true)} project={refProject} calcProject={refProject} results={results} selectedFeederId={null} selectedBoardId={null}
+        onSelectFeeder={noop} onSelectBoard={noop} onDrawing={noop} resizable fullScreen onToggleFullScreen={noop} />
+      <SldExportDialog project={refProject} onSave={noop} onStatus={noop} onClose={noop} />
+    </>));
+    [...document.querySelectorAll('button')].find((b) => b.textContent === 'PDF A3')!.click();
+    await vi.waitFor(() => expect(savePdf).toHaveBeenCalled());
+    const html = String(vi.mocked(savePdf).mock.calls[0][1]);
+    expect(html).toContain('CABLE SCHEDULE');
+    for (const c of refs) expect(html).toContain(`<span>${c.ref}</span>`);
+
+    // Without cableLabels: 'ref', single-SLD PDF keeps no cable schedule column.
+    vi.mocked(savePdf).mockClear();
+    draw(false);
+    draw(true);
+    [...document.querySelectorAll('button')].find((b) => b.textContent === 'PDF A3')!.click();
+    await vi.waitFor(() => expect(savePdf).toHaveBeenCalled());
+    expect(String(vi.mocked(savePdf).mock.calls[0][1])).not.toContain('CABLE SCHEDULE');
   });
 
   it('is how the App draws its canvas', () => {
