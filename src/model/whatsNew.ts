@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.532', date: '2026-12-19',
+    items: [
+      { title: 'DWG and DXF: board sheets with a long load schedule', text: 'A board sheet whose load schedule is taller than the drawing area no longer stops the DXF or DWG export: the schedule continues on continuation sheets with its headings repeated. The continuation note, legend strip and schedule no longer overlap.' }
+    ]
+  },
+  {
     version: '2.531', date: '2026-12-19',
     items: [
       { title: 'PDF pages keep their size and margins', text: 'Single-sheet SLD PDFs (including A4 and A3 portrait) and calculation, schedule and summary PDFs from the Export centre and their own pages now use each document\'s own page size, orientation and margins, so A4 drawing sheets stay on one page, A3 portrait sheets keep portrait, and the Cable tray schedule prints landscape.' }
