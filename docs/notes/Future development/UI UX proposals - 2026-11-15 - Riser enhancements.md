@@ -62,7 +62,7 @@ The three risers work (v2.149; the riser code is unchanged since 2026-11-09). Th
 | L05 SMDB | 33.0 m | 0.07 % → 0.79 % | 25.52 → 21.90 kA | 22.60 → 18.88 kA |
 | L10 SMDB | 51.0 m | 0.07 % → 0.91 % | 25.52 → 20.19 kA | 22.60 → 17.17 kA |
 
-The drops are above the table's because the busway R is taken at operating temperature (R20 × 1.2, confirmed 2026-12-06); this also moves the riser's own drop at the top tap-off from 0.71 % to 0.83 %. The maximum fault levels are higher than the table's, which appear to have used R at operating temperature; the busway data is at 20 °C (confirmed 2026-12-06). Not built yet: the PE column on the busway data table and in Busbar.xlsx, and the "longer than 15 m" tap-off cable check. D2 (match-line text under the flags) is fixed in the same version.
+The drops are above the table's because the busway R is taken at operating temperature (R20 × 1.2, confirmed 2026-12-06); this also moves the riser's own drop at the top tap-off from 0.71 % to 0.83 %. The maximum fault levels are higher than the table's, which appear to have used R at operating temperature; the busway data is at 20 °C (confirmed 2026-12-06). Not built yet: the PE column on the busway data table and in Busbar.xlsx, and the "longer than 15 m" tap-off cable check. *v2.524:* PE R (mΩ/m) column in Busbar.xlsx (optional; blank = phase R). D2 (match-line text under the flags) is fixed in the same version.
 
 **A2. The tap-off unit is chosen from its MCCB.** Its rating becomes the next standard size at or above the MCCB in it, and at or above the floor current ÷ 0.85 as now. A floor with a typed load keeps today's rule. G+10: 160 A on L01–L10 (today 100 A) and 250 A on the ground floor (today 125 A).
 

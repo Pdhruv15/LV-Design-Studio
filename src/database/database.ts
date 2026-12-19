@@ -221,7 +221,7 @@ function parseCatalog(raw: RawDatabase, bad: (file: string, row: unknown, why: s
     const material = m.startsWith('cu') ? 'cu' : m.startsWith('al') ? 'al' : undefined;
     const ratingA = pos(r.ratingA), R = pos(r.rMohmPerM), X = opt(r.xMohmPerM);
     if (!material || !ratingA || !R || X === undefined) { bad(fileOf('busbar'), r._row, 'Material (Cu / Al), Rating, R and X are needed'); continue; }
-    const b: CatalogBusbar = { material, ratingA, csaMm2: opt(r.csaMm2) ?? 0, rMohmPerM: R, xMohmPerM: X, icwKa: opt(r.icwKa) ?? 0, widthMm: opt(r.widthMm) ?? 0, heightMm: opt(r.heightMm) ?? 0, kgPerM: opt(r.kgPerM) ?? 0, ratePerM: opt(r.ratePerM), manufacturer: str(r.manufacturer) || undefined };
+    const b: CatalogBusbar = { material, ratingA, csaMm2: opt(r.csaMm2) ?? 0, rMohmPerM: R, xMohmPerM: X, ...(pos(r.peMohmPerM) ? { peMohmPerM: pos(r.peMohmPerM) } : {}), icwKa: opt(r.icwKa) ?? 0, widthMm: opt(r.widthMm) ?? 0, heightMm: opt(r.heightMm) ?? 0, kgPerM: opt(r.kgPerM) ?? 0, ratePerM: opt(r.ratePerM), manufacturer: str(r.manufacturer) || undefined };
     c.busbar.push(b);
   }
   for (const r of rowsOf('equipment')) {
@@ -335,7 +335,7 @@ export function databaseSeeds(): Record<string, (string | number)[][]> {
     parameters: PARAMETERS.map((p) => [p.label, '', p.unit, p.key]),
     transformers: MARKET_TX_KVA.map((k) => [k, typicalImpedancePct(k), 5, 'Dyn11', '', '', '', '', '', '', 'Typical — replace with your supplier data']),
     generators: BUILT_IN.gen.map((k) => [k, Math.round(k * 0.8), 15, '', '', '', '', '', 'Typical — replace with your supplier data']),
-    busbar: (['cu', 'al'] as const).flatMap((m) => BUILT_IN.bus[m].map((b) => [m === 'cu' ? 'Cu' : 'Al', b.ratingA, b.csaMm2, b.rMohmPerM, b.xMohmPerM, b.icwKa, b.widthMm, b.heightMm, b.kgPerM, '', '', 'Typical — replace with your catalogue (e.g. RR)'])),
+    busbar: (['cu', 'al'] as const).flatMap((m) => BUILT_IN.bus[m].map((b) => [m === 'cu' ? 'Cu' : 'Al', b.ratingA, b.csaMm2, b.rMohmPerM, b.xMohmPerM, b.peMohmPerM ?? '', b.icwKa, b.widthMm, b.heightMm, b.kgPerM, '', '', 'Typical — replace with your catalogue (e.g. RR)'])),
     equipment: [
       ['Capacitor bank', 'Automatic capacitor bank with APFC relay, per kvar', '', 'no', '', '', '', '', 'Example row — set your price'],
       ['SPD', 'Surge protection device Type 2, 4P', '', 'no', '', '', 'spd:T2', '', ''],
