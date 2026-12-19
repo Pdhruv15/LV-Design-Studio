@@ -79,6 +79,25 @@ export function shiftFormula(f: string, at: number, extra: number): string {
     .replace(/(?<![A-Z$:\d])(\$?[A-Z]{1,3})(\$?)(\d+)(?![\d:(])/g, (_m, c: string, a: string, r: string) => ref(c, a, r));
 }
 
+/** Moves an Excel print area when `shift` rows are inserted (or −1 removed) at row `at`:
+ * ranges spanning `at` stretch at the bottom; ranges below `at` move down. */
+export function shiftPrintArea(area: string, at: number, shift: number): string {
+  if (!shift) return area;
+  return area.replace(/(\$?[A-Z]{1,3})(\$?)(\d+):(\$?[A-Z]{1,3})(\$?)(\d+)/g, (_m, c1: string, a1: string, r1: string, c2: string, a2: string, r2: string) => {
+    let n1 = Number(r1), n2 = Number(r2);
+    const swapped = n1 > n2;
+    let top = swapped ? n2 : n1, bottom = swapped ? n1 : n2;
+    if (top > at) {
+      top = Math.max(1, top + shift);
+      bottom = Math.max(top, bottom + shift);
+    } else if (bottom >= at) {
+      bottom = Math.max(top, bottom + shift);
+    }
+    [n1, n2] = swapped ? [bottom, top] : [top, bottom];
+    return `${c1}${a1}${n1}:${c2}${a2}${n2}`;
+  });
+}
+
 /** Fills one copy of the template sheet for one DB. */
 function fillSheet(ws: ExcelJS.Worksheet, data: { fields: Fields; rows: Fields[] }, unknown: Set<string>) {
   const at = findRowTemplate(ws);
@@ -128,6 +147,7 @@ function fillSheet(ws: ExcelJS.Worksheet, data: { fields: Fields; rows: Fields[]
         const v = cell.value;
         if (v && typeof v === 'object' && 'formula' in v && typeof v.formula === 'string') cell.value = { formula: n ? shiftFormula(v.formula, at, extra) : v.formula } as ExcelJS.CellFormulaValue;
       }));
+      if (ws.pageSetup?.printArea) ws.pageSetup.printArea = shiftPrintArea(ws.pageSetup.printArea, at, shift);
     }
   }
   ws.eachRow((row) => row.eachCell((cell) => fillCell(cell, data.fields, unknown)));
