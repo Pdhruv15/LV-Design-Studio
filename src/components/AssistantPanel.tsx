@@ -240,7 +240,7 @@ export default function AssistantPanel({
         const alreadyHasFolder = preview.kind === 'jobFolder' && Boolean(curProject.folder);
         reply = { kind: 'setup', command: r.command, preview, alreadyHasFolder };
         if (
-          (preview.kind === 'boards' || preview.kind === 'building' || preview.kind === 'details' || preview.kind === 'rename') ||
+          (preview.kind === 'boards' || preview.kind === 'building' || preview.kind === 'details' || preview.kind === 'edit' || preview.kind === 'rename') ||
           (preview.kind === 'jobFolder' && !alreadyHasFolder)
         ) {
           status = 'pending';
@@ -346,7 +346,7 @@ export default function AssistantPanel({
   const refreshAndCheck = (
     ex: Exchange,
     command: SetupCommand,
-    shown: Extract<SetupPreview, { kind: 'boards' | 'building' | 'details' | 'jobFolder' | 'rename' }>,
+    shown: Extract<SetupPreview, { kind: 'boards' | 'building' | 'details' | 'edit' | 'jobFolder' | 'rename' }>,
   ): SetupPreview | null => {
     const fresh = previewSetup(project, command);
     const alreadyHasFolder = fresh.kind === 'jobFolder' && Boolean(project.folder);
@@ -362,7 +362,7 @@ export default function AssistantPanel({
       (fresh.kind === 'jobFolder' && alreadyHasFolder);
     if (changed) {
       const nextStatus: Exchange['status'] =
-        (fresh.kind === 'boards' || fresh.kind === 'building' || fresh.kind === 'details' || fresh.kind === 'rename') ||
+        (fresh.kind === 'boards' || fresh.kind === 'building' || fresh.kind === 'details' || fresh.kind === 'edit' || fresh.kind === 'rename') ||
         (fresh.kind === 'jobFolder' && !alreadyHasFolder)
           ? 'pending'
           : undefined;
@@ -408,10 +408,10 @@ export default function AssistantPanel({
   const applyNextProject = (
     ex: Exchange,
     command: SetupCommand,
-    preview: Extract<SetupPreview, { kind: 'building' | 'details' }>,
+    preview: Extract<SetupPreview, { kind: 'building' | 'details' | 'edit' }>,
   ) => {
     const fresh = refreshAndCheck(ex, command, preview);
-    if (!fresh || (fresh.kind !== 'building' && fresh.kind !== 'details')) return;
+    if (!fresh || (fresh.kind !== 'building' && fresh.kind !== 'details' && fresh.kind !== 'edit')) return;
     onApply(fresh.next, fresh.summary);
     recordApply(ex.id, { kind: 'setup', command, preview: fresh }, fresh.summary);
   };
@@ -693,7 +693,7 @@ export default function AssistantPanel({
       );
     }
 
-    if (preview.kind === 'building' || preview.kind === 'details') {
+    if (preview.kind === 'building' || preview.kind === 'details' || preview.kind === 'edit') {
       if (ex.status === 'undone') {
         return renderUndoneCard(ex, ex.appliedMessage ?? preview.summary);
       }
