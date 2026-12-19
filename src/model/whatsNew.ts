@@ -18,9 +18,15 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.514', date: '2026-12-18',
+    version: '2.519', date: '2026-12-19',
     items: [
-      { title: 'Earth fault loop on a busway without integral PE', text: 'For a busbar riser marked Busway PE → None (separate), the earth fault loop to each tap-off board now runs back through the earth riser cable (its typed size, 95 mm² when none is readable) instead of the busway housing. Phase faults are unchanged.' },
+      { title: 'Earth fault loop on a busway without integral PE', text: 'For a busbar riser marked Busway PE → None (separate), the earth fault loop to each tap-off board now runs back through the earth riser cable (its typed size, 95 mm² when none is readable) instead of the busway housing. Phase faults are unchanged.' }
+    ]
+  },
+  {
+    version: '2.513', date: '2026-12-18',
+    items: [
+      { title: 'Assistant: more things you can ask it to add', text: 'The Project Assistant now reads: add 3F to Tower A, add 6 spare ways to DB-12, add 4 circuits to DB-12, copy DB-12 as DB-13, add SMDB-05 under MDB-01 and issue Rev B. Each shows what it will do and waits for your Create button. New circuits start blank and the app sizes the incomer of a new board; you set the loads.' }
     ]
   },
   {
