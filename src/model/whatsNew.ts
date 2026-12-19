@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.534', date: '2026-12-19',
+    items: [
+      { title: 'Cleaner SLD sheet and report PDF layout', text: 'Notes above the title block get their own space, clear of the legend column and the diagram. The standard title block keeps a fixed height with wrapped and clamped cell text, preventing 6–8 revision rows or long project names and drawing numbers from overflowing cells or overlapping the drawing on sheets and study report SLD pages.' }
+    ]
+  },
+  {
     version: '2.533', date: '2026-12-19',
     items: [
       { title: 'Cleaner print setup for Excel exports', text: 'Excel load schedules, custom sheets, filled Excel templates and study workbooks now print cleanly with landscape fit-to-width paging (A3 for wide DB load schedules), repeated header rows on multi-page schedules, wrapped columns and print areas matched to the used rows.' }
