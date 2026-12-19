@@ -85,4 +85,13 @@ describe('PDF page setup', () => {
   it('does not override mixed CSS-sized pages', () => {
     expect(pdfPageSetup(html, { cssPages: true }).html).toBe(html);
   });
+
+  it('never appends a second orientation when pageSize already carries one', () => {
+    for (const page of [{ pageSize: 'A3 portrait' as const, landscape: true }, { pageSize: 'A3 portrait' as const }]) {
+      const out = pdfPageSetup(html, page);
+      expect(out.page).toMatchObject({ pageSize: 'A3 portrait', landscape: false });
+      expect(out.html).toContain('<style data-pdf-page>@page { size: A3 portrait; }</style></head>');
+      expect(out.html).not.toMatch(/portrait\s+(?:landscape|portrait)/i);
+    }
+  });
 });

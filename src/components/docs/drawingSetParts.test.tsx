@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { sampleProject } from '../../data/sampleProject';
 import { autoSheets, drawable, type DrawingSet } from '../../model/drawingSet';
-import { drawingSetPdfParts, type PreparedSheet } from './sheetRender';
+import { savePdf } from '../../util/files';
+import { drawingSetPdfParts, exportDrawingSet, type PreparedSheet } from './sheetRender';
+
+vi.mock('../../util/files', async (real) => ({ ...await real<typeof import('../../util/files')>(), savePdf: vi.fn(async () => 'Saved') }));
 
 // Sheets are drawn by the real renderer in the app (it measures SVG text, which needs a browser); here each sheet's
 // page is a stand-in, so the test covers how the set is assembled for Export set and the issue package.
@@ -35,5 +38,23 @@ describe('drawing set parts for Export set and the issue package', () => {
     expect(chosen.titles).toEqual([`${one.number}  ${one.title}`]);
     const empty: DrawingSet = { prefix: 'E-SLD-', sheets: [], register: true };
     expect(await drawingSetPdfParts({ ...sampleProject, drawingSet: empty }, empty, undefined, toBytes, undefined, true, prepared)).toEqual({ parts: [], titles: [], sheets: 0, register: false });
+  });
+
+  it('exports individual sheets with CSS page size and self-numbering for A3 portrait and A4 sheets', async () => {
+    vi.mocked(savePdf).mockClear();
+    const set: DrawingSet = {
+      prefix: 'E-SLD-',
+      sheets: [
+        { id: 's1', number: 'E-SLD-001', title: 'Riser', kind: 'system', boards: ['MDB-1'], size: 'A3 portrait' },
+        { id: 's2', number: 'E-SLD-002', title: 'DB', kind: 'system', boards: ['DB-GF1'], size: 'A4' }
+      ]
+    };
+    const statuses: string[] = [];
+    await exportDrawingSet({ ...sampleProject, drawingSet: set }, set, undefined, true, (m) => statuses.push(m), undefined, false, undefined, prepared);
+    expect(savePdf).toHaveBeenCalledTimes(2);
+    for (const call of vi.mocked(savePdf).mock.calls) {
+      expect(call[2]).toEqual({ cssPages: true, selfNumbered: true });
+    }
+    expect(statuses[0]).toContain('Saved 2 of 2 sheets');
   });
 });

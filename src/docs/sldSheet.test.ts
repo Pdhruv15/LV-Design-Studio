@@ -102,11 +102,11 @@ describe('legend column at 2.5 mm', () => {
  * column's text height, and where the notes go. Nothing changes until a value is set. */
 describe('sheet furniture', () => {
   const info = { ...one, cables: [{ ref: 1, text: '4C × 70 mm²' }], notes: ['A note'] };
-  it('prints nothing new by default', () => {
+  it('prints nothing new by default; notes stay above the title block, with room kept for them clear of the legend column', () => {
     const html = buildSldSheetHtml(sampleProject, svg, 'A3', info), doc = parse(html);
     expect(doc.querySelectorAll('.zn, .cm')).toHaveLength(0);
     expect(doc.querySelector('.side .notes')).toBeNull();
-    expect(doc.querySelector<HTMLElement>('.notes')!.style.width).toBe('180mm');
+    expect(doc.querySelector<HTMLElement>('.main .notes')!.style.width).toBe('180mm');
   });
   it('zone references: 8 numbered fields along an A3 frame, 6 lettered down its sides, in a 5 mm strip outside the frame', () => {
     const doc = parse(buildSldSheetHtml(sampleProject, svg, 'A3', { ...info, furniture: { zones: 'all' } }));
@@ -127,14 +127,17 @@ describe('sheet furniture', () => {
     expect(marks[0].style.left).toBe('215mm'); // 20 + 390 / 2
     expect(marks[2].style.top).toBe('148.5mm');
   });
-  it('notes in the legend column, or above the title block at a chosen width', () => {
+  it('notes in the legend column, or above the title block at a chosen width with drawing space reserved', () => {
     const doc = parse(buildSldSheetHtml(sampleProject, svg, 'A3', { ...info, furniture: { notesPlace: 'column' } }));
     expect(doc.querySelector('.side .notes')).not.toBeNull();
-    expect(doc.querySelector('.body > .notes')).toBeNull();
-    expect(parse(buildSldSheetHtml(sampleProject, svg, 'A3', { ...info, furniture: { notesWidthMm: 120 } })).querySelector<HTMLElement>('.notes')!.style.width).toBe('120mm');
-    // Without a legend column (no legend, cable schedule or abbreviations) the notes stay above the title block.
+    expect(doc.querySelector('.main .notes')).toBeNull();
+    const blockHtml = buildSldSheetHtml(sampleProject, svg, 'A3', { ...info, furniture: { notesWidthMm: 120 } });
+    const blockDoc = parse(blockHtml);
+    expect(blockDoc.querySelector<HTMLElement>('.main .notes')!.style.width).toBe('120mm');
+    expect(blockHtml).toMatch(/\.main \{[^}]*right: calc\(3mm \+ 92mm\);[^}]*display: flex; flex-direction: column;/);
+    // Without a legend column (no legend, cable schedule or abbreviations) the notes sit in .main below the drawing.
     const bare: Project = { ...sampleProject, drawing: { ...sampleProject.drawing, abbreviations: false } };
-    expect(parse(buildSldSheetHtml(bare, svg, 'A3', { ...one, legendSvg: '', notes: ['A note'], furniture: { notesPlace: 'column' } })).querySelector('.body > .notes')).not.toBeNull();
+    expect(parse(buildSldSheetHtml(bare, svg, 'A3', { ...one, legendSvg: '', notes: ['A note'], furniture: { notesPlace: 'column' } })).querySelector('.main > .notes')).not.toBeNull();
   });
   it('3.5 mm text sizes the column, the notes and the band, and asks more of the paper', () => {
     const html = buildSldSheetHtml(sampleProject, svg, 'A3', { ...info, furniture: { textMm: 3.5 } });
@@ -151,22 +154,28 @@ describe('sheet furniture', () => {
 /** Revision rows (sheet furniture): the issues in the title block's rows as always, or a fixed 6 or 8 lines in a table
  * of its own rows beside the block, blank lines included; a title block chosen per kind of sheet. */
 describe('revision rows and a title block per sheet kind', () => {
-  it('6 lines beside the standard block share its 44 mm band: 8 rows of 5.5 mm', () => {
-    const doc = parse(buildSldSheetHtml(sampleProject, svg, 'A3', { ...one, furniture: { revRows: 6 } }));
+  it('6 lines beside the standard block share its 55 mm band: 8 rows of 6.88 mm', () => {
+    const html = buildSldSheetHtml(sampleProject, svg, 'A3', { ...one, furniture: { revRows: 6 } }), doc = parse(html);
     const rows = [...doc.querySelectorAll('.band.cb .rv tr')];
     expect(rows).toHaveLength(8);
-    expect(rows.map((r) => (r as HTMLElement).style.height)).toEqual(Array(8).fill('5.5mm'));
-    expect(doc.querySelector<HTMLElement>('.band.cb')!.style.height).toBe('44mm');
+    expect(rows.map((r) => (r as HTMLElement).style.height)).toEqual(Array(8).fill('6.88mm'));
+    expect(doc.querySelector<HTMLElement>('.band.cb')!.style.height).toBe('55mm');
+    expect(doc.querySelector('.rvx')).toBeNull();
+    expect(html).toMatch(/\.side \{[^}]*bottom: 0;/);
     expect(rows.slice(1, 5).map((r) => r.querySelector('td.r')!.textContent)).toEqual(['D', 'C', 'B', 'A']);
     expect(rows[5].querySelectorAll('td.r.u')).toHaveLength(3); // a blank line, ruled like the others
     expect(doc.querySelector('table.tb.band')).toBeNull(); // not the shared table
     expect(doc.querySelector('.band.cb table.tb')).not.toBeNull(); // the standard block stands in the band
   });
-  it('8 lines need 45 mm: the band grows by 1 mm and the table is closed down to the block', () => {
-    const doc = parse(buildSldSheetHtml(sampleProject, svg, 'A3', { ...one, furniture: { revRows: 8 } }));
-    expect(doc.querySelectorAll('.band.cb .rv tr')).toHaveLength(10);
-    expect(doc.querySelector<HTMLElement>('.band.cb')!.style.height).toBe('45mm');
-    expect(doc.querySelector<HTMLElement>('.rvx')!.style.height).toBe('1mm');
+  it('8 lines fit inside the 55 mm standard band: 10 rows of 5.5 mm, no overhang into body or legend column', () => {
+    const html = buildSldSheetHtml(sampleProject, svg, 'A3', { ...one, furniture: { revRows: 8 } }), doc = parse(html);
+    const rows = [...doc.querySelectorAll('.band.cb .rv tr')];
+    expect(rows).toHaveLength(10);
+    expect(rows.map((r) => (r as HTMLElement).style.height)).toEqual(Array(10).fill('5.5mm'));
+    expect(doc.querySelector<HTMLElement>('.band.cb')!.style.height).toBe('55mm');
+    expect(html).toMatch(/\.tb \{[^}]*height: 55mm;/);
+    expect(doc.querySelector('.rvx')).toBeNull();
+    expect(html).toMatch(/\.side \{[^}]*bottom: 0;/);
   });
   it('the issues as always without the setting: the shared table', () => {
     expect(parse(buildSldSheetHtml(sampleProject, svg, 'A3', one)).querySelectorAll('table.tb.band tr')).toHaveLength(6);
@@ -250,5 +259,70 @@ describe('the title of a part of the network (SLD → Show, then Export)', () =>
     expect(partDrawing({}, 'TX-2').title).toBe('SINGLE LINE DIAGRAM — TX-2');
     const d = { title: 'MAIN LV SLD' };
     expect(partDrawing(d)).toBe(d);
+  });
+});
+
+describe('SLD sheet overlap and overflow guards', () => {
+  it('keeps a normal sheet\'s HTML structure and positions unchanged (regression)', () => {
+    const html = buildSldSheetHtml(sampleProject, svg, 'A3', one), doc = parse(html);
+    expect([...doc.querySelector('.frame')!.children].map((c) => c.className)).toEqual(['body', 'tb band']);
+    expect([...doc.querySelector('.body')!.children].map((c) => c.className)).toEqual(['drawing', 'side']);
+    expect(html).toContain('.drawing { position: absolute; inset: 3mm; right: calc(3mm + 92mm); bottom: 3mm;');
+    expect(html).toContain('.side { position: absolute; right: 0; top: 0; width: 92mm; bottom: 0;');
+    expect(doc.querySelectorAll('table.tb.band tr')).toHaveLength(6);
+    expect(doc.querySelectorAll('table.tb.band td.t')).toHaveLength(12);
+    expect(doc.querySelectorAll('table.tb.band .v.sm, table.tb.band .v.xs')).toHaveLength(0);
+    // Black-and-white only (grayscale hex colours).
+    expect([...html.matchAll(/#([0-9a-f]{3,6})\b/gi)].every(([, hex]) => {
+      const h = hex.length === 3 ? hex.replace(/./g, '$&$&') : hex;
+      return h.slice(0, 2).toLowerCase() === h.slice(2, 4).toLowerCase() && h.slice(2, 4).toLowerCase() === h.slice(4, 6).toLowerCase();
+    })).toBe(true);
+  });
+
+  it('keeps fixed height and wraps/shrinks/clamps a 200-character project name and long unbroken drawing number', () => {
+    const longProjectName = 'Tower A & B Mixed-Use Commercial and Residential Development — Main Low-Voltage Electrical Distribution Network Phase II Expansion with Standby Generation and Essential Services Substation Infrastructure';
+    expect(longProjectName.length).toBeGreaterThanOrEqual(200);
+    const longNo = 'PRJ-2026-ELECTRICAL-SINGLELINEDIAGRAM-VERY-LONG-NUMBER-0001';
+    const longTitle = 'SINGLE LINE DIAGRAM — '.repeat(8).trim();
+    const p: Project = { ...sampleProject, name: longProjectName };
+    const html = buildSldSheetHtml(p, svg, 'A3', { ...one, no: longNo, title: longTitle }), doc = parse(html);
+    expect(html).toMatch(/\.tb \{[^}]*height: 55mm;/);
+    expect(html).toContain('.tb tr:nth-child(1) { height: 10mm; }');
+    expect(html).toContain('.tb tr:nth-child(2) { height: 10.5mm; }');
+    expect(html).toContain('.tb tr:nth-child(3) { height: 11mm; }');
+    expect(html).toContain('.tb tr:nth-child(4) { height: 8.5mm; }');
+    expect(html).toContain('.tb tr:nth-child(5) { height: 7.5mm; }');
+    expect(html).toContain('.tb tr:nth-child(6) { height: 7.5mm; }');
+    expect(html).toMatch(/\.tb td\.t \{[^}]*overflow: hidden; overflow-wrap: anywhere; word-break: break-word;/);
+    expect(html).toMatch(/\.tb \.v \{[^}]*-webkit-line-clamp: 1; overflow: hidden; text-overflow: ellipsis; overflow-wrap: anywhere; word-break: break-word;/);
+    const cells = [...doc.querySelectorAll('table.tb.band td.t')];
+    const projectVal = cells.find((c) => c.querySelector('.k')?.textContent === 'Project')!.querySelector('.v')!;
+    const numberVal = cells.find((c) => c.querySelector('.k')?.textContent === 'Drawing no.')!.querySelector('.v')!;
+    const titleVal = cells.find((c) => c.classList.contains('title'))!.querySelector('.v')!;
+    expect(projectVal.classList.contains('sm')).toBe(true);
+    expect(projectVal.textContent).toBe(longProjectName);
+    expect(numberVal.classList.contains('sm')).toBe(true);
+    expect(numberVal.textContent).toBe(longNo);
+    expect(titleVal.classList.contains('xs')).toBe(true);
+  });
+
+  it('places 4 notes clear of the legend column by default (as in block), or inside it when set to column', () => {
+    const fourNotes = ['ALL CABLES XLPE/SWA/PVC UNLESS NOTED.', 'COORDINATE WITH MEP TRADES.', 'ALL DIMENSIONS IN MM.', 'VERIFY FAULT LEVELS ON SITE.'];
+    const p: Project = { ...sampleProject, drawing: { ...sampleProject.drawing, notes: fourNotes } };
+    const info = { ...one, cables: [{ ref: 1, text: '4C × 70 mm²' }] };
+    const defDoc = parse(buildSldSheetHtml(p, svg, 'A3', info));
+    expect(defDoc.querySelector('.side .notes')).toBeNull();
+    expect(defDoc.querySelectorAll('.main .notes li')).toHaveLength(4);
+    const colDoc = parse(buildSldSheetHtml(p, svg, 'A3', { ...info, furniture: { notesPlace: 'column' } }));
+    expect(colDoc.querySelectorAll('.side .notes li')).toHaveLength(4);
+    expect(colDoc.querySelector('.main')).toBeNull();
+
+    const blkHtml = buildSldSheetHtml(p, svg, 'A3', { ...info, furniture: { notesPlace: 'block' } }), blkDoc = parse(blkHtml);
+    expect(blkDoc.querySelector('.side .notes')).toBeNull();
+    expect([...blkDoc.querySelector('.main')!.children].map((c) => c.className)).toEqual(['drawing', 'notes']);
+    expect(blkDoc.querySelectorAll('.main .notes li')).toHaveLength(4);
+    expect(blkHtml).toMatch(/\.main \{[^}]*right: calc\(3mm \+ 92mm\);[^}]*display: flex; flex-direction: column;/);
+    expect(blkHtml).toMatch(/\.main \.drawing \{ position: static; flex: 1; min-height: 0; \}/);
+    expect(blkHtml).toMatch(/\.main \.notes \{ position: static; flex: none; align-self: flex-end; max-width: 100%;/);
   });
 });

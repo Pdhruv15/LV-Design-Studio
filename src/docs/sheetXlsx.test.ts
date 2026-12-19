@@ -162,14 +162,21 @@ describe('Sheets — opening an Excel file', () => {
 describe('Sheets — saving an Excel file', () => {
   const link = { category: 'db' as const, cells: {}, firstRow: 3, rows: [], columns: { A: 'row.ref' } };
 
-  it('a linked sheet is set up to print: its paper, fitted to the page width, the heading rows on every page', () => {
+  it('a linked sheet is set up to print: its paper, fitted to the page width, the heading rows on every page, and printArea limited to the used range', () => {
     const a3 = withCells({ ...newSheet(), name: 'A3', paper: 'A3 portrait', link }, { A1: 'Title', A2: 'Ref', A3: 'x' });
-    const wb = buildXlsx([a3, withCells({ ...newSheet(), name: 'A4', link }, { A1: 'Title', A2: 'Ref', A3: 'x' }), withCells({ ...newSheet(), name: 'Plain' }, { A1: 'x' })]);
+    const a4 = withCells({ ...newSheet(), name: 'A4', link }, { A1: 'Title', B1: 'Load', A2: 'Ref', B2: 'kW', A3: 'L1', B3: '1.2' });
+    const plain = withCells({ ...newSheet(), name: 'Plain' }, { A1: 'x', C4: 'y' });
+    const wb = buildXlsx([a3, a4, plain]);
     const p3 = wb.getWorksheet('A3')!.pageSetup;
-    expect(p3).toMatchObject({ paperSize: 8, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '1:2' });
-    expect(wb.getWorksheet('A4')!.pageSetup).toMatchObject({ paperSize: 9, orientation: 'landscape' });
+    expect(p3).toMatchObject({ paperSize: 8, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '1:2', printArea: 'A1:A3' });
+    const ws4 = wb.getWorksheet('A4')!;
+    expect(ws4.pageSetup).toMatchObject({ paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printArea: 'A1:B3' });
+    expect(ws4.getColumn(1).width).toBeGreaterThan(0);
+    expect(ws4.getColumn(2).width).toBeGreaterThan(0);
+    expect(ws4.getColumn(3).width).toBeUndefined(); // empty trailing columns stay unset
     expect(wb.getWorksheet('Plain')!.pageSetup.paperSize).toBeUndefined();
     expect(wb.getWorksheet('Plain')!.pageSetup.printTitlesRow).toBeUndefined();
+    expect(wb.getWorksheet('Plain')!.pageSetup.printArea).toBe('A1:C4');
   });
 
   it('worksheet names stay unique after the 31-character cut and by letter case', () => {

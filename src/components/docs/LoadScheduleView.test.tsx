@@ -363,6 +363,7 @@ describe('Load schedule page and the ribbon', () => {
     expect(String(vi.mocked(saveBinary).mock.calls[1][0])).toContain('submission-forms');
     await act(async () => { published!.onExport('pdf'); await Promise.resolve(); });
     expect(vi.mocked(savePdf).mock.calls[0][0]).toBe(`${BOARD}-load-schedule.pdf`); // the DB schedule PDF
+    expect(vi.mocked(savePdf).mock.calls[0][2]).toEqual({ pageSize: 'A4', landscape: true, cssPages: true });
     await act(async () => { published!.onExport('csv'); await Promise.resolve(); });
     expect(vi.mocked(saveCsv)).toHaveBeenCalledTimes(1);
     act(() => published!.onExport('template'));

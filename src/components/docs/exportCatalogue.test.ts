@@ -28,6 +28,7 @@ describe('export centre catalogue', () => {
         expect(p.html.trimStart().toLowerCase().startsWith('<!doctype html>'), `${e.key}: doctype`).toBe(true);
         expect(p.html, `${e.key}: no unfilled tokens`).not.toContain('${');
         expect(p.file, `${e.key}: file name`).toMatch(/^[\w.-][\w .()-]*$/);
+        expect(p.page.cssPages, `${e.key}: cssPages`).toBe(true);
       }
     }
   });
@@ -54,19 +55,30 @@ describe('export centre catalogue', () => {
     const p = {
       ...sampleProject, pfcCalc: { ...PFC_CALC_DEFAULT, title: 'MDB-1' },
       upsSystems: [{ ...UPS_DEFAULTS, id: 'u', name: 'UPS-1', loads: [{ id: 'a', name: 'Servers', qty: 10, w: 1000, pf: 0.9 }] }],
+      lightning: { lengthM: 30, widthM: 20, heightM: 12, method: 'mesh', meshM: 10, downSpacingM: 15 },
       pv: PV_DEFAULTS, containmentCalc: CONTAINMENT_DEFAULT,
       trays: { ...emptyTrayPlan(), routes: [{ id: 'r', name: 'A', lengthM: 20, cables: [{ id: 'c', cores: 4, csaMm2: 95, qty: 2 }] }] },
       substations: [{ id: 's', name: 'SS-1', type: 'conventional', transformers: 2 }],
+      building: { buildings: [{ id: 'b1', name: 'Tower A', levels: [{ id: 'g', name: 'Ground', kind: 'ground', grossAreaM2: 400 }] }], rooms: [] },
       drawingSet: { prefix: 'E-SLD-', register: true, sheets: [{ id: 'a', number: 'E-SLD-001', title: 'SLD — MDB-1', kind: 'system', boards: ['MDB-1'], size: 'A3' }],
         issues: [{ id: 'T-001', date: '2026-10-15', purpose: 'FOR APPROVAL', description: 'First issue', to: 'DEWA', sheets: [{ id: 'a', number: 'E-SLD-001', title: 'SLD — MDB-1', rev: 'A' }] }] }
     } as unknown as Project;
     const c = { ...ctx, project: p };
-    for (const key of ['pfc-calc', 'ups', 'solar', 'containment', 'tray-schedule', 'dm-form', 'drawing-register', 'submissions']) {
+    for (const key of ['pfc-calc', 'ups', 'lightning', 'solar', 'containment', 'tray-schedule', 'dm-form', 'project-summary', 'building-summary', 'drawing-register', 'submissions']) {
       const e = CATALOGUE.find((x) => x.key === key)!;
       expect(unavailable(e, c), key).toBeUndefined();
       const parts = e.build(c);
       expect(parts.length, key).toBe(1);
       expect(parts[0].html.trimStart().toLowerCase().startsWith('<!doctype html>'), key).toBe(true);
+      expect(parts[0].page.cssPages, `${key}: cssPages`).toBe(true);
+      expect(parts[0].html, `${key}: @page size`).toMatch(/@page\s*\{[^}]*\bsize\s*:/i);
     }
+    const tray = CATALOGUE.find((x) => x.key === 'tray-schedule')!.build(c)[0];
+    expect(tray.page).toMatchObject({ pageSize: 'A4', landscape: true, cssPages: true });
+    expect(tray.html).toContain('@page{size:A4 landscape;margin:12mm}');
+    for (const key of ['pfc-calc', 'ups', 'lightning', 'solar', 'containment', 'dm-form', 'building-summary']) {
+      expect(CATALOGUE.find((x) => x.key === key)!.build(c)[0].page.landscape, `${key}: portrait`).toBe(false);
+    }
+    expect(CATALOGUE.find((x) => x.key === 'project-summary')!.build(c)[0].page.landscape).toBe(true);
   });
 });
