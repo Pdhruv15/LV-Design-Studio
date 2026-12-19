@@ -39,7 +39,7 @@ export default function ElvSchedules({ project, estimate, stamp, onChange, onSta
     try {
       const { elvSchedulesHtml } = await import('../../elv/pdf');
       const m = await savePdf(`${safeFileName(project.name)} - ELV schedules.pdf`, elvSchedulesHtml(project, tables, stamp),
-        { pageSize: 'A4', landscape: true, frame: { headerLeft: project.name, headerRight: stamp ?? '', footerLeft: 'ELV schedules' } }, { output: 'elvSchedules', project });
+        { pageSize: 'A4', landscape: true, cssPages: true, frame: { headerLeft: project.name, headerRight: stamp ?? '', footerLeft: 'ELV schedules' } }, { output: 'elvSchedules', project });
       if (m) onStatus(m);
     } catch (e) { onStatus(e instanceof Error ? e.message : String(e)); }
   };
@@ -52,7 +52,7 @@ export default function ElvSchedules({ project, estimate, stamp, onChange, onSta
       const name = `${safeFileName(project.name)} - ELV plan sheets`;
       const parts: Uint8Array[] = [];
       for (const [i, lv] of levels.entries()) {
-        const bytes = await renderPdf(planSheetHtml(project, lv, i, levels.length), { pageSize: 'A3', landscape: true }, lv.name);
+        const bytes = await renderPdf(planSheetHtml(project, lv, i, levels.length), { cssPages: true, selfNumbered: true }, lv.name);
         if (!bytes) break;
         parts.push(bytes);
       }
@@ -64,7 +64,7 @@ export default function ElvSchedules({ project, estimate, stamp, onChange, onSta
         doc.setTitle(`${project.name} — ELV plan sheets`);
         m = await saveBinary(`${name}.pdf`, await doc.save(), 'PDF', 'pdf', 'application/pdf', { output: 'drawingPdf', project });
       } else {
-        m = await savePdf(`${name}.pdf`, planSheetHtml(project, levels[0], 0, levels.length), { pageSize: 'A3', landscape: true }, { output: 'drawingPdf', project });
+        m = await savePdf(`${name}.pdf`, planSheetHtml(project, levels[0], 0, levels.length), { cssPages: true, selfNumbered: true }, { output: 'drawingPdf', project });
         if (m && levels.length > 1) m += ' (first level only — the desktop app saves every level in one PDF)';
       }
       if (m) onStatus(m);

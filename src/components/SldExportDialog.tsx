@@ -49,7 +49,7 @@ export default function SldExportDialog({ project, onSave, onStatus, onClose, st
       const p = { ...project, drawing: partDrawing(d, part) };
       let m: string | null = null;
       if (kind === 'pdf') {
-        m = await savePdf(`${name}.pdf`, buildSldSheetHtml(p, cur.svg, d.sheet ?? 'A3'), { pageSize: d.sheet ?? 'A3', landscape: true }, { output: 'drawingPdf', project });
+        m = await savePdf(`${name}.pdf`, buildSldSheetHtml(p, cur.svg, d.sheet ?? 'A3'), { cssPages: true, selfNumbered: true }, { output: 'drawingPdf', project });
       } else if (kind === 'svg') {
         m = await saveText(`${name}.svg`, cur.svg, 'SVG image', 'svg', { output: 'drawingCad', project });
       } else {
