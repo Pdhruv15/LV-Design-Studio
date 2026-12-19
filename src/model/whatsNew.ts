@@ -18,9 +18,15 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.515', date: '2026-12-18',
+    version: '2.521', date: '2026-12-19',
     items: [
       { title: 'MV side: Substations in the load schedule\'s form', text: 'MV side → Substations is now the same table as the load schedule\'s Connected load & MD form: the project header, a tab row with a button for each loop, a section and total row for each loop, and lists with their arrow, copy, paste and fill down in the cells. The totals moved under the table.' }
+    ]
+  },
+  {
+    version: '2.518', date: '2026-12-19',
+    items: [
+      { title: 'Design CAD: Record a script (RECORD)', text: 'RECORD keeps what you type and the points you click; STOP saves it as a script file that SCRIPT plays back. Picks of objects are left for you to make again when the script reaches them.', action: 'cad', actionLabel: 'Open Design CAD' }
     ]
   },
   {
