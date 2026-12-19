@@ -15,27 +15,18 @@ function parseOptionalPositive(text: string, label: string): { value?: number; e
   return { value: n };
 }
 
-/** The MV side's RMU panel shows the same form in place of the dialog. */
-function InlineForm({ onSubmit, children }: { onClose: () => void; onSubmit: (e: React.FormEvent<HTMLFormElement>) => void; children: React.ReactNode }) {
-  return <form className="mv-rmu-form" aria-label="Edit RMU" onSubmit={onSubmit}>{children}</form>;
-}
-
-/** Edit dialog for an RMU opened from the system SLD (right-click → Edit RMU…, F2, or double-click), or the same form
- * in the MV side's RMU panel (`inline`). */
+/** Edit dialog for an RMU opened from the system SLD (right-click → Edit RMU…, F2, or double-click) or the MV side's RMUs tab. */
 export default function RmuEditForm({
   project,
   rmuName,
   onSave,
-  onClose,
-  inline
+  onClose
 }: {
   project: Project;
   rmuName: string;
   /** Returns a validation error message if saving was refused, otherwise undefined. */
   onSave: (draft: Rmu) => string | undefined;
   onClose: () => void;
-  /** In the MV side's RMU panel: a form in place, no dialog. */
-  inline?: boolean;
 }) {
   const initial = useMemo(() => rmuInitialDraft(project, rmuName), [project, rmuName]);
   const initialConfig = initial.config?.trim().toUpperCase() || undefined;
@@ -82,9 +73,8 @@ export default function RmuEditForm({
     if (problem) setError(problem);
   }
 
-  const Shell = inline ? InlineForm : Modal;
   return (
-    <Shell onClose={onClose} onSubmit={submit}>
+    <Modal onClose={onClose} onSubmit={submit}>
       <h3>Edit RMU: {rmuName}</h3>
       <p className="m">{fedBoards.length ? `Feeds ${fedBoards.join(', ')}.` : 'Feeds no transformer yet.'}</p>
       <div className="form-kv">
@@ -246,6 +236,6 @@ export default function RmuEditForm({
         <button type="button" className="chip" onClick={onClose}>Cancel</button>
         <button type="submit" className="chip primary">Save changes</button>
       </div>
-    </Shell>
+    </Modal>
   );
 }

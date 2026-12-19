@@ -144,3 +144,22 @@ export function saveRmu(project: Project, originalName: string, draft: Rmu): { p
 
   return { project: p, name: nextName };
 }
+
+/** Same ratings for all RMUs: copies the ratings of `from` (kV, busbar A, kA · s, insulation, tee-off device and fuse) to every other RMU, as one undo step. */
+export function sameRatingsForAllRmus(project: Project, from: string): { project: Project; message: string; problem?: string } {
+  const src = rmuRecord(project, from);
+  if (!src) return { project, message: '', problem: `${from} has no ratings to copy` };
+  const names = [...new Set([...rmuNames(project), ...(project.rmus ?? []).map((r) => r.name)])].filter((n) => n !== from.trim());
+  const patch = {
+    ratedKv: src.ratedKv, ratedA: src.ratedA, ikKa: src.ikKa, ikDurationS: src.ikDurationS,
+    insulation: src.insulation, tOff: src.tOff, fuseA: src.tOff === 'fuse' ? src.fuseA : undefined
+  };
+  let p = project;
+  let n = 0;
+  for (const name of names) {
+    const next = updateRmu(p, name, patch);
+    if (JSON.stringify(rmuRecord(next, name)) !== JSON.stringify(rmuRecord(p, name))) { n++; p = next; }
+  }
+  if (!n) return { project, message: `Every RMU already has the ratings of ${from}` };
+  return { project: p, message: `Ratings of ${from} copied to ${n} RMU${n === 1 ? '' : 's'} (undo with ⌘Z)` };
+}
