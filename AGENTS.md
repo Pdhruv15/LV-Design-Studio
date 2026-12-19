@@ -14,6 +14,7 @@ LV Design Studio is an offline desktop app for LV electrical design and calculat
 - Do not change the existing layout, styling, components, colours, spacing, wording, navigation, or interaction flow. This includes `src/styles.css`, `src/theme/`, and visual JSX.
 - Record proposed UI/UX improvements in `docs/notes/Future development/UI UX proposals - <date>.md` and wait for approval.
 - Keep PDF and report output black-and-white. Describe a mockup and wait for approval before implementing a new report format.
+- Every report and export must read as a well-structured, professional submission document to industry practice: show the information an engineer, contractor or approving authority needs, not every value the app calculates. Put supporting detail in an optional appendix or leave it out; no internal ids, debug text, always-blank columns or excess decimals.
 
 ## No copyrighted material
 
