@@ -72,11 +72,28 @@ function standbyText(project: Project): string | undefined {
   return `${what}, firm ${fmt(firm, 0)} kVA`;
 }
 
+export type MvForm = MvSubstationSheet['form'];
+/** The project header of the MV form sheets (shared by the Substations and Transformers grids). */
+export function mvFormOf(project: Project, title: string): MvForm {
+  const info = project.info ?? {};
+  const grid = project.gridSources?.[0];
+  return {
+    title,
+    project: project.name,
+    area: info.area ?? '',
+    completion: info.plannedCompletion ?? '',
+    owner: info.owner ?? '',
+    consultant: info.consultant ?? '',
+    plotNo: info.plotNo ?? '',
+    location: '',
+    supplyLine: grid ? `${grid.kv} kV SUPPLY · SOURCE: ${(grid.name ?? '').toUpperCase()}` : 'MV SUPPLY'
+  };
+}
+
 export function buildMvSubstationSheet(project: Project, opts: MvSubstationSheetOptions = {}): MvSubstationSheet {
   const collapsed = !!opts.collapsed;
   const data = substationGrid(project);
   const loops = project.mvLoops ?? [];
-  const info = project.info ?? {};
   const limitPct = data.limitPct;
 
   // Sections: one per loop, then the substations on no loop (only when there are any; with no loops at all, just the substations).
@@ -225,7 +242,6 @@ export function buildMvSubstationSheet(project: Project, opts: MvSubstationSheet
   totals[16] = ampsText(tot.mvCurrentA);
   totals[17] = warnings ? `${warnings} to check` : '✓';
 
-  const grid = project.gridSources?.[0];
   return {
     cols: titles.map((title, x) => ({
       title, width: widths[x], input: true, align: left.has(x) ? 'left' : 'center',
@@ -243,17 +259,7 @@ export function buildMvSubstationSheet(project: Project, opts: MvSubstationSheet
       merges, collapsed, opts.loop ?? null, ringList, ratings
     ]),
     rows, collapsed, sections,
-    form: {
-      title: 'SCHEDULE OF MV SUBSTATIONS, TRANSFORMERS & RMUs',
-      project: project.name,
-      area: info.area ?? '',
-      completion: info.plannedCompletion ?? '',
-      owner: info.owner ?? '',
-      consultant: info.consultant ?? '',
-      plotNo: info.plotNo ?? '',
-      location: '',
-      supplyLine: grid ? `${grid.kv} kV SUPPLY · SOURCE: ${(grid.name ?? '').toUpperCase()}` : 'MV SUPPLY'
-    },
+    form: mvFormOf(project, 'SCHEDULE OF MV SUBSTATIONS, TRANSFORMERS & RMUs'),
     foot: { installedKva: tot.installedKva, demandKva: tot.demandKva, loadingPct: tot.loadingPct, mvCurrentA: tot.mvCurrentA, limitPct, standby: standbyText(project) }
   };
 }

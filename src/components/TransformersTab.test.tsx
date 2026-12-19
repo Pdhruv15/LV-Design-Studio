@@ -9,66 +9,69 @@ import { newProject, type Board, type Project } from '../types';
 
 const tx = (id: string, extra: Partial<Board> = {}): Board => ({ id, name: id, kind: 'MDB', sourceKva: 1000, sourceImpedancePct: 6, ...extra });
 
-describe('MV side → Transformers → transformer cards', () => {
+describe('MV side → Transformers tab', () => {
   let host: HTMLDivElement, root: Root;
-  const change = vi.fn(), create = vi.fn(), status = vi.fn();
+  const change = vi.fn(), create = vi.fn(), status = vi.fn(), settings = vi.fn();
   beforeEach(() => {
-    change.mockReset(); create.mockReset(); status.mockReset();
+    change.mockReset(); create.mockReset(); status.mockReset(); settings.mockReset();
     host = document.createElement('div');
     document.body.appendChild(host);
     root = createRoot(host);
   });
   afterEach(() => { act(() => root.unmount()); document.body.innerHTML = ''; });
 
-  const draw = (project: Project) => act(() => root.render(<TransformersTab project={project} onChange={change} onCreate={create} onStatus={status} />));
-  const setValue = (el: HTMLInputElement, v: string) => {
-    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value')!.set!.call(el, v);
+  const draw = (project: Project) => act(() => root.render(<TransformersTab project={project} onChange={change} onCreate={create} onStatus={status} onSettings={settings} />));
+  const heading = (t: string) => [...host.querySelectorAll('h4')].find((h) => h.textContent === t);
+  const p: Project = {
+    ...newProject('TX'), voltageV: 400,
+    boards: [tx('MDB-1', { sourceKva: 500 }), tx('MDB-2'), tx('MDB-3', { upstreamId: 'MDB-1' })],
+    feeders: [{ id: 'L1', boardId: 'MDB-1', name: 'Load', loadKw: 600, demandFactor: 1, powerFactor: 1, lengthM: 20, cableCsaMm2: 240, cores: 4, breakerRatingA: 1600, breakerIcuKa: 50, loadType: 'hvac' }]
   };
-  const blur = (el: HTMLInputElement, v: string) => act(() => { setValue(el, v); el.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); });
-  const subInput = (row: number) => host.querySelector(`input[aria-label="MDB-${row + 1} substation"]`) as HTMLInputElement;
 
-  it('detaches a shared RMU and moves a dedicated RMU when changing substation on a transformer card', () => {
-    const p: Project = {
-      ...newProject('TX'), voltageV: 400, feeders: [],
-      boards: [
-        tx('MDB-1', { rmu: 'RMU-1', substation: 'SS-1' }),
-        tx('MDB-2', { rmu: 'RMU-1', substation: 'SS-1' }),
-        tx('MDB-3', { rmu: 'RMU-2', substation: 'SS-2' })
-      ],
-      rmus: [
-        { name: 'RMU-1', config: 'RRTT', substation: 'SS-1' },
-        { name: 'RMU-2', config: 'RRT', substation: 'SS-2' }
-      ]
-    };
+  it('puts the transformer grid first, then the two cards, with no transformer cards', () => {
     draw(p);
-    // Moving MDB-1 (shares RMU-1 with MDB-2) to SS-3 detaches it from RMU-1
-    blur(subInput(0), 'SS-3');
-    const afterShared = change.mock.calls[0][0] as Project;
-    expect(afterShared.boards.find((b) => b.id === 'MDB-1')?.substation).toBe('SS-3');
-    expect(afterShared.boards.find((b) => b.id === 'MDB-1')?.rmu).toBeUndefined();
-    expect(afterShared.boards.find((b) => b.id === 'MDB-2')).toMatchObject({ substation: 'SS-1', rmu: 'RMU-1' });
-    expect(status.mock.calls[0][0]).toContain('off RMU-1');
-
-    // Moving MDB-3 (sole transformer on RMU-2) to SS-4 carries RMU-2's substation with it
-    blur(subInput(2), 'SS-4');
-    const afterOwn = change.mock.calls[1][0] as Project;
-    expect(afterOwn.boards.find((b) => b.id === 'MDB-3')).toMatchObject({ substation: 'SS-4', rmu: 'RMU-2' });
-    expect(afterOwn.rmus?.find((r) => r.name === 'RMU-2')?.substation).toBe('SS-4');
+    expect(host.querySelector('article.mv-tx-card')).toBeNull();
+    const grid = host.querySelector('.md-form table.gx')!;
+    expect(grid.textContent).toContain('TX-1');
+    expect(grid.textContent).toContain('TX-2');
+    expect(grid.compareDocumentPosition(heading('Add transformers')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(heading('Add transformers')).toBeTruthy();
+    expect(heading('Move panels to another transformer')).toBeTruthy();
+    expect(heading('Transformers')).toBeUndefined();
   });
 
-  it('draws one card per transformer and offers the size needed', () => {
-    const p: Project = {
-      ...newProject('TX'), voltageV: 400,
-      boards: [tx('MDB-1', { sourceKva: 500 })],
-      feeders: [{ id: 'L1', boardId: 'MDB-1', name: 'Load', loadKw: 600, demandFactor: 1, powerFactor: 1, lengthM: 20, cableCsaMm2: 240, cores: 4, breakerRatingA: 1600, breakerIcuKa: 50, loadType: 'hvac' }]
-    };
+  it('shows the loading and size needed in the grid (120 % on 500 kVA needs 1000 kVA) and Size all applies it', () => {
     draw(p);
-    const cards = host.querySelectorAll('article.mv-tx-card');
-    expect(cards).toHaveLength(1);
-    expect(cards[0].textContent).toContain('120.0 %');
+    const row = [...host.querySelectorAll('table.gx tbody tr')].find((r) => r.textContent!.includes('TX-1'))!;
+    expect(row.textContent).toContain('120.0 %');
     // 600 kVA + 20 % growth at 80 % loading = 900 kVA: the next DEWA size is 1000 kVA.
-    const use = [...cards[0].querySelectorAll('button')].find((b) => b.textContent === 'Use 1000 kVA')!;
-    act(() => use.click());
+    expect(row.textContent).toContain('1000');
+    act(() => [...host.querySelectorAll('button')].find((b) => b.textContent === 'Size all transformers')!.click());
     expect((change.mock.calls[0][0] as Project).boards[0].sourceKva).toBe(1000);
+  });
+
+  it('passes Edit form details… through to the grid', () => {
+    draw(p);
+    act(() => [...host.querySelectorAll('button')].find((b) => b.textContent === 'Edit form details…')!.click());
+    expect(settings).toHaveBeenCalledTimes(1);
+  });
+
+  it('Add transformers still creates the planned transformers', () => {
+    draw(p);
+    act(() => [...host.querySelectorAll('button')].find((b) => b.textContent!.startsWith('Create 2 transformers'))!.click());
+    expect(create).toHaveBeenCalledTimes(1);
+    expect((create.mock.calls[0][0] as Project).boards.length).toBeGreaterThan(p.boards.length);
+  });
+
+  it('Move panels moves a panel under another transformer', () => {
+    draw(p);
+    act(() => host.querySelector<HTMLInputElement>('.tx-move input[type="checkbox"]')!.click());
+    act(() => {
+      const sel = [...host.querySelectorAll('select')].find((s) => [...s.options].some((o) => o.textContent!.includes('MDB-2')))!;
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(sel, 'MDB-2');
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    act(() => [...host.querySelectorAll('button')].find((b) => b.textContent!.startsWith('Move'))!.click());
+    expect((change.mock.calls[0][0] as Project).boards.find((b) => b.id === 'MDB-3')!.upstreamId).toBe('MDB-2');
   });
 });

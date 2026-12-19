@@ -5,9 +5,10 @@ import { applyMvSubstationEdits, buildMvSubstationSheet } from '../docs/mvSubsta
 import { addMvLoop } from '../model/mvLoops';
 import { addRmu, addTransformerOnRmu } from '../model/mvGrow';
 import { insertTransformerBelow, pruneEmptySubstations, statusOf } from '../model/substationGrid';
-import { revisionStamp } from '../model/revisions';
+import { sizeAllTransformers } from '../model/transformerGrid';
 import { fmtFixed as fmt } from '../util/format';
 import ClassicGrid, { type ClassicGridHandle } from './grid/ClassicGrid';
+import MvFormHead from './MvFormHead';
 import MvMenu, { type MvMenuItem } from './MvMenu';
 import { useMvDialogs } from './MvEditDialogs';
 
@@ -34,7 +35,6 @@ export default function MvSubstationsView({ project, onChange, onStatus, onOpenS
   const sheet = useMemo(() => buildMvSubstationSheet(project, { loop, collapsed }), [project, loop, collapsed]);
   const f = sheet.form;
   const foot = sheet.foot;
-  const blank = (v: string) => v || <span className="md-blank" title="Set in Project settings">—</span>;
 
   const latest = useRef({ project, onChange });
   latest.current = { project, onChange };
@@ -79,6 +79,11 @@ export default function MvSubstationsView({ project, onChange, onStatus, onOpenS
   function addSubstationRow() {
     const y = sheet.rows.findIndex((r) => r.type === 'blank');
     if (y >= 0) host.current?.querySelector<HTMLElement>(`[data-cell="${y}:0"]`)?.focus();
+  }
+  function sizeAll() {
+    const out = sizeAllTransformers(project);
+    if (out.project !== project) onChange(out.project);
+    onStatus(out.message);
   }
   async function pasteClipboard() {
     try {
@@ -158,17 +163,7 @@ export default function MvSubstationsView({ project, onChange, onStatus, onOpenS
 
   return (
     <div className="md-form" ref={host} onContextMenu={rowMenu} onKeyDownCapture={rowKey}>
-      <div className="md-head">
-        <div><span>PROJECT:</span> <b>{f.project}</b></div>
-        <div className="md-title">{f.title}</div>
-        <div><span>AREA:</span> {blank(f.area)} <span className="md-rev">{revisionStamp(project)}</span></div>
-        <div><span>PLANNED COMPLETION DATE:</span> {blank(f.completion)}</div>
-        <div><span>OWNER:</span> {blank(f.owner)}</div>
-        <div><span>PLOT NO:</span> {blank(f.plotNo)}</div>
-        <div><b>{f.supplyLine}</b></div>
-        <div><span>CONSULTANT:</span> {blank(f.consultant)}</div>
-        <div><span>LOCATION:</span> {blank(f.location)}</div>
-      </div>
+      <MvFormHead project={project} form={f} />
       <div className="ls-actions">
         <button className="chip" onClick={addSubstationRow} title="Type the new substation's name in the blank row at the end of the grid"><Plus size={14} /> Add substation</button>
         <span className="seg">
@@ -177,6 +172,7 @@ export default function MvSubstationsView({ project, onChange, onStatus, onOpenS
           <button onClick={addLoop}><Plus size={14} /> Loop</button>
         </span>
         <label className="m"><input type="checkbox" checked={collapsed} onChange={(e) => setCollapsed(e.target.checked)} /> Collapse to substations</label>
+        <button className="chip" onClick={sizeAll} title="Set every transformer that has a single size needed to it">Size all transformers</button>
         {focus && onShowAll && <button type="button" className="chip" title={`${focus} is picked in the tree`} onClick={onShowAll}>Show all</button>}
       </div>
       <ClassicGrid
