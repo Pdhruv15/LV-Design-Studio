@@ -158,21 +158,22 @@ describe('MV side right-click menus and edit windows', () => {
     expect(dialog()!.textContent).toContain('Edit transformer: TX-1');
   });
 
-  it('the RMU list: Delete RMU… is disabled while it feeds a board, and works on an empty one', () => {
+  it('the RMUs grid: Delete RMU… is disabled while it feeds a board, and works on an empty one', () => {
     open('RMUs');
-    const li = (n: string) => [...host.querySelectorAll('.mv-rmu-list li')].find((x) => x.textContent!.startsWith(n))!;
-    right(li('RMU-1'));
+    // The name is an input: its row is the one holding it.
+    const row = (n: string) => host.querySelector(`table.gx tbody input[value="${n}"]`)!;
+    right(row('RMU-1'));
+    expect(items().map((b) => b.textContent!.replace(/⌘\S+$/, '').trim())).toEqual(['Edit RMU…', 'Add transformer', 'Show on SLD', 'Copy', 'Paste', 'Fill down', 'Delete RMU…']);
     expect(item('Delete RMU…').disabled).toBe(true);
     expect(item('Delete RMU…').title).toMatch(/feeds MDB-1/);
-    expect(items().map((b) => b.textContent)).toContain('Show on SLD');
     esc();
-    right(li('RMU-2'));
+    right(row('RMU-2'));
     expect(item('Delete RMU…').disabled).toBe(false);
     expect(items().map((b) => b.textContent)).not.toContain('Show on SLD');
     act(() => item('Delete RMU…').click());
     act(() => [...dialog()!.querySelectorAll('button')].find((b) => b.textContent === 'Delete RMU')!.click());
     expect(last.rmus!.map((r) => r.name)).toEqual(['RMU-1']);
-    dbl(li('RMU-1'));
+    dbl(row('RMU-1'));
     expect(dialog()!.textContent).toContain('Edit RMU: RMU-1');
   });
 

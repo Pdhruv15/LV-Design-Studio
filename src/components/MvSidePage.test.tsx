@@ -84,7 +84,7 @@ describe('MV side page', () => {
     expect(host.querySelector('.md-title')!.textContent).toBe('SCHEDULE OF TRANSFORMERS');
     expect(card('Add transformers')).toBeTruthy();
     act(() => tab('RMUs').click());
-    expect(card('RMUs')).toBeTruthy();
+    expect(host.querySelector('.md-title')!.textContent).toBe('SCHEDULE OF RING MAIN UNITS');
     act(() => tab('Grid').click());
     expect(card('Grid supply')).toBeTruthy();
   });
@@ -287,22 +287,52 @@ describe('MV side page', () => {
     expect(tab('RMUs').getAttribute('aria-selected')).toBe('true');
   });
 
-  it('edits an RMU in the RMUs tab with the Edit RMU form', () => {
+  it('edits an RMU in the RMUs tab in its window and in its cells', () => {
     open('RMUs');
-    const panel = card('RMUs');
-    act(() => (panel.querySelector('button.link') as HTMLButtonElement).click());
-    const form = panel.querySelector('form.mv-rmu-form') as HTMLFormElement;
-    expect(form).toBeTruthy();
-    const name = [...form.querySelectorAll('label')].find((l) => l.firstChild?.textContent?.trim() === 'Name')!.querySelector('input')!;
-    act(() => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(name, 'RMU-A');
-      name.dispatchEvent(new Event('input', { bubbles: true }));
-    });
-    act(() => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+    const form = () => document.querySelector('[role="dialog"]') as HTMLElement;
+    act(() => { cell(0, 0).dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); });
+    expect(form().textContent).toContain('Edit RMU: RMU-1');
+    const name = [...form().querySelectorAll('label')].find((l) => l.firstChild?.textContent?.trim() === 'Name')!.querySelector('input')!;
+    type(name, 'RMU-A');
+    act(() => form().querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
     expect(last.rmus?.map((r) => r.name)).toEqual(['RMU-A']);
     expect(last.boards.map((b) => b.rmu)).toEqual(['RMU-A', 'RMU-A']);
     expect(status).toHaveBeenCalledWith('Updated RMU RMU-1 → RMU-A (undo with ⌘Z)');
-    // The renamed RMU stays open in the tab.
-    expect(card('RMUs').querySelector('li.on')!.textContent).toContain('RMU-A');
+    expect(cell(0, 0).value).toBe('RMU-A');
+    // A cell: the configuration list.
+    setSelect(cell(0, 2), 'RRTTT');
+    expect(last.rmus?.[0].config).toBe('RRTTT');
+  });
+
+  it('the SLD opening an RMU opens its window; renaming it passes the new name on, then clears it', () => {
+    const rmuCalls = vi.fn();
+    function FromSld() {
+      const [project, setProject] = useState(base);
+      const [rmu, setRmu] = useState<string | undefined>('RMU-1');
+      return <MvSidePage project={project} onChange={(p) => { last = p; setProject(p); }} onCreate={setProject} onStatus={status} rmu={rmu} onRmu={(n) => { rmuCalls(n); setRmu(n); }} />;
+    }
+    act(() => root.render(<FromSld />));
+    const form = document.querySelector('[role="dialog"]') as HTMLElement;
+    expect(form.textContent).toContain('Edit RMU: RMU-1');
+    type([...form.querySelectorAll('label')].find((l) => l.firstChild?.textContent?.trim() === 'Name')!.querySelector('input')!, 'RMU-A');
+    act(() => form.querySelector<HTMLButtonElement>('button[type="submit"]')!.click());
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(rmuCalls.mock.calls.map((c) => c[0])).toEqual(['RMU-A', undefined]);
+    expect(last.rmus?.[0].name).toBe('RMU-A');
+  });
+
+  it('the loop buttons show on the RMUs tab with their RMU counts and filter its grid', () => {
+    const looped: Project = { ...base, mvLoops: [{ id: 'LOOP-1', name: 'Loop 1' }, { id: 'LOOP-2', name: 'Loop 2' }], rmus: [{ name: 'RMU-1', config: 'RRTT', loopId: 'LOOP-1' }, { name: 'RMU-9', config: 'RRT', loopId: 'LOOP-2' }] };
+    function Looped() {
+      const [project, setProject] = useState(looped);
+      return <MvSidePage project={project} onChange={setProject} onCreate={setProject} onStatus={status} onRmu={() => {}} />;
+    }
+    act(() => root.render(<Looped />));
+    act(() => tab('RMUs').click());
+    expect(button('Loop 1 (1)')).toBeTruthy();
+    expect(button('Loop 2 (1)')).toBeTruthy();
+    act(() => button('Loop 2 (1)').click());
+    expect(cell(1, 0).value).toBe('RMU-9');
+    expect(host.querySelector('table.gx tbody input[value="RMU-1"]')).toBeNull();
   });
 });
