@@ -18,9 +18,27 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.532', date: '2026-12-19',
+    version: '2.533', date: '2026-12-19',
     items: [
       { title: 'Cleaner print setup for Excel exports', text: 'Excel load schedules, custom sheets, filled Excel templates and study workbooks now print cleanly with landscape fit-to-width paging (A3 for wide DB load schedules), repeated header rows on multi-page schedules, wrapped columns and print areas matched to the used rows.' }
+    ]
+  },
+  {
+    version: '2.532', date: '2026-12-19',
+    items: [
+      { title: 'DWG and DXF: board sheets with a long load schedule', text: 'A board sheet whose load schedule is taller than the drawing area no longer stops the DXF or DWG export: the schedule continues on continuation sheets with its headings repeated. The continuation note, legend strip and schedule no longer overlap.' }
+    ]
+  },
+  {
+    version: '2.531', date: '2026-12-19',
+    items: [
+      { title: 'PDF pages keep their size and margins', text: 'Single-sheet SLD PDFs (including A4 and A3 portrait) and calculation, schedule and summary PDFs from the Export centre and their own pages now use each document\'s own page size, orientation and margins, so A4 drawing sheets stay on one page, A3 portrait sheets keep portrait, and the Cable tray schedule prints landscape.' }
+    ]
+  },
+  {
+    version: '2.530', date: '2026-12-19',
+    items: [
+      { title: 'MV side: RMUs as one table', text: 'The MV side RMUs tab is now one table in the load schedule\'s style, one section per loop with the RMUs in ring order. Edit the configuration, kV, busbar A, kA · s, insulation, normally open point, tee-off device, fuse and owner in the cells; ring in and out, tee-offs used, fault level and status are worked out. Type a name in the blank row to add an RMU, and use Same ratings for all RMUs to copy one RMU\'s ratings to the rest. Double-click a row for Edit RMU.' }
     ]
   },
   {
