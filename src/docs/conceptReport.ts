@@ -4,6 +4,7 @@ import { dmSubstationAreas, substationsFromProject } from '../calc/dmSubstation'
 import { revisionStamp } from '../model/revisions';
 import { STAGE_INFO } from '../model/designStage';
 import { laBandText, laGenText, laTxText, loadAssessmentBasis, type LoadAssessmentBasis } from './designBasis';
+import { pageFrameCss } from './printDoc';
 import { PRINT_BASE_CSS } from './printStyles';
 import { esc } from './report';
 import { fig, fmtDate } from '../util/format';
@@ -14,7 +15,7 @@ import { fig, fmtDate } from '../util/format';
 
 export interface ConceptRoom { name: string; transformers: number; kva?: number; substationM2?: number; lvM2?: number; totalM2?: number; error?: string }
 export interface ConceptReport {
-  project: { name: string; plot?: string; owner?: string; consultant?: string; stamp: string; date: string; preparedBy?: string };
+  project: { name: string; plot?: string; owner?: string; consultant?: string; company?: string; logo?: string; stamp: string; date: string; preparedBy?: string };
   la?: LoadAssessmentBasis;
   /** Without a load assessment: the load on the SLD as it stands. */
   designed?: { connectedKw: number; demandKw: number; demandKva: number; pf: number };
@@ -37,7 +38,7 @@ export function conceptReport(p: Project, o: { preparedBy?: string; date?: strin
     return { name: s.name, transformers: s.transformers, kva: s.kva, substationM2: area('substation') ?? area('transformer'), lvM2: area('lv'), totalM2: r.error ? undefined : r.totalAreaM2, error: r.error };
   });
   const confirm: string[] = [];
-  if (!la) confirm.push('No load assessment yet: the load shown is the load entered on the SLD (1 Concept → Load assessment).');
+  if (!la) confirm.push('No load assessment yet: the load shown is the load entered on the SLD.');
   else {
     confirm.push('Load densities and service factors are typical values — to verify against the authority’s figures and your own library.');
     if (!la.inBand) confirm.push(`Load density ${laBandText(la)}.`);
@@ -45,11 +46,11 @@ export function conceptReport(p: Project, o: { preparedBy?: string; date?: strin
     if (la.notSelected.length) confirm.push(`Services not included: ${la.notSelected.join(', ')} — to confirm with the MEP consultant.`);
     if (la.generator || la.generatorKvaRequired > 0) confirm.push('Generator room size depends on the selected set.');
   }
-  if (!rooms.length) confirm.push('No substation defined: room areas to confirm (1 Concept → Substation area).');
-  else if (!p.substations?.length) confirm.push(`Substation rooms taken from the ${fromPlan!.source}; set the substation type in 1 Concept → Substation area.`);
+  if (!rooms.length) confirm.push('No substation defined: room areas to confirm.');
+  else if (!p.substations?.length) confirm.push(`Substation rooms taken from the ${fromPlan!.source}; confirm the substation type.`);
   const info = p.info ?? {};
   return {
-    project: { name: p.name, plot: info.plotNo, owner: info.owner, consultant: info.consultant, stamp: revisionStamp(p), date: o.date ?? new Date().toISOString().slice(0, 10), preparedBy: o.preparedBy?.trim() || undefined },
+    project: { name: p.name, plot: info.plotNo, owner: info.owner, consultant: info.consultant, company: p.drawing?.company?.trim() || info.consultant?.trim() || undefined, logo: p.drawing?.logo, stamp: revisionStamp(p), date: o.date ?? new Date().toISOString().slice(0, 10), preparedBy: o.preparedBy?.trim() || undefined },
     la, designed: sys && { connectedKw: sys.connectedKw, demandKw: sys.demandKw, demandKva: sys.demandKva, pf: sys.powerFactor },
     rooms, roomSource: p.substations?.length ? 'project' : fromPlan!.source, confirm
   };
@@ -94,8 +95,9 @@ export function conceptReportHtml(r: ConceptReport): string {
     `<tr><td>${esc(x.name)}</td><td class="r">${x.transformers}${x.kva ? ` × ${fig.plain(x.kva)} kVA` : ''}</td>${x.error ? `<td colspan="3">${esc(x.error)}</td>` : `<td class="r">${x.substationM2 === undefined ? '—' : `min. ${n(x.substationM2, 2)}`}</td><td class="r">${x.lvM2 === undefined ? '—' : `min. ${n(x.lvM2, 2)}`}</td><td class="r">${x.totalM2 === undefined ? '—' : n(x.totalM2, 2)}</td>`}</tr>`).join('')}</tbody></table>
     <p class="note">Minimum areas to Dubai Municipality DM-D-013. Generator room and electrical risers: ${TO_CONFIRM}.</p>`
     : `<p class="missing">Substation and LV room areas ${TO_CONFIRM}.</p>`;
+  const frameCss = pageFrameCss({ company: pj.company, logo: pj.logo, projectName: pj.name, title: 'Concept design report', footer: [pj.stamp, fmtDate(pj.date)].filter(Boolean).join(' · '), margin: '18mm 12mm 14mm 12mm' });
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(pj.name)} — concept design report</title><style>
-@page { size: A4 portrait; margin: 12mm; }
+${frameCss}
 ${PRINT_BASE_CSS}
 .hd { display: flex; justify-content: space-between; gap: 6mm; border: 1.2pt solid #000; padding: 2mm 3mm; margin-bottom: 2mm; }
 .hd .rt { text-align: right; white-space: nowrap; } .hd h1 { font-size: 14pt; }

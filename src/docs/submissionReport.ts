@@ -32,15 +32,15 @@ export function buildSubmissionRegisterHtml(project: Project, today = new Date()
     <p class="small">Time: days from submission to response, or days open so far. Overdue rows (response due date passed, no response) are shaded. A due date not entered is the recipient’s default response time. Drawing submissions come from the drawing set transmittals.</p>
   </section>`;
   const comments = all.flatMap((s) => s.comments.map((cm, i) => ({ s, cm, n: i + 1 })));
-  const log = `<section class="page">
+  const log = comments.length ? `<section style="margin-top:6mm">
     <h2>Comments and actions</h2>
     <p class="small sub">Comments received with each response, the action taken and whether it is closed.</p>
-    ${comments.length ? `<table class="b"><colgroup><col style="width:18mm"><col style="width:9mm"><col style="width:26mm"><col><col><col style="width:16mm"><col style="width:22mm"></colgroup>
+    <table class="b"><colgroup><col style="width:18mm"><col style="width:9mm"><col style="width:26mm"><col><col><col style="width:16mm"><col style="width:22mm"></colgroup>
       <thead><tr><th>Ref.</th><th>No.</th><th>From</th><th>Comment</th><th>Action / response</th><th>Status</th><th>Closed</th></tr></thead>
       <tbody>${comments.map(({ s, cm, n }) => `<tr${cm.closed ? '' : ' class="chg"'}><td>${esc(s.id)}</td><td class="c">${n}</td><td>${esc(cm.from ?? s.to)}</td><td>${esc(cm.text)}</td><td>${esc(cm.action ?? '')}</td><td>${cm.closed ? 'Closed' : '<b>Open</b>'}</td><td class="nw">${esc(day(cm.closed))}</td></tr>`).join('')}</tbody>
-    </table>` : '<p>No comments recorded.</p>'}
+    </table>
     <p class="small">Open comments: ${c.openComments}. A submission is closed when it is approved, rejected, superseded by a resubmission, or for information only.</p>
-  </section>`;
+  </section>` : '';
   return printDoc(project, { title: `${project.name} — Submission register`, headRight: 'SUBMISSION REGISTER', footer: `Submission register · ${day(today)}`, body: register + log, landscape: true })
     .replace('</style>', `.strip { width: 100%; border-collapse: collapse; table-layout: fixed; margin: 1mm 0 4mm; } .strip td { border: 0.4pt solid #000; padding: 1.5mm 2mm; } .strip b { font-size: 12pt; display: block; } .strip span { font-size: 7.4pt; color: #444; }
   table.b { font-size: 7.6pt; table-layout: fixed; } table.b td { overflow-wrap: anywhere; } .nw { white-space: nowrap; }</style>`);

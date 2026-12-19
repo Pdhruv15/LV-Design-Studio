@@ -15,6 +15,8 @@ describe('standalone power factor correction', () => {
     expect(r.releasedKva).toBeCloseTo(500 - Math.hypot(400, 125), 6);
     expect(r.stepTable.length).toBe(8);
     expect(r.stepTable[r.stepTable.length - 1].pf).toBeGreaterThanOrEqual(0.95);
+    expect(r.warnings.join(' ')).toContain('below the authority');
+    expect(r.warnings.join(' ')).not.toContain('Rules.xlsx');
   });
   it('reads P and Q from kVA, V-I, a bill or a load list', () => {
     expect(loadOf({ ...base, mode: 'kva-pf', kva: 500 }).p).toBeCloseTo(400, 6);

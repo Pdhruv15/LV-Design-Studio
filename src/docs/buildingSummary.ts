@@ -5,8 +5,8 @@ import { floorLoads, unitLoads } from '../calc/buildingDesign';
 import { panelDf } from './mdSheet';
 import { connectedPhaseKw } from './mdSheet';
 import { revisionStamp } from '../model/revisions';
+import { docFooter, printDoc } from './printDoc';
 import { esc } from './report';
-import { isRasterDataUrl } from '../util/escape';
 
 /** One page per building for the submission: levels with area and load,
  * flats and their meters, totals (TCL, MDL, W/m²). */
@@ -51,9 +51,8 @@ export function buildingSheet(project: Project, buildingId: string): BuildingShe
 
 export function buildingSummaryHtml(project: Project, ids: string[]): string {
   const sheets = ids.map((id) => buildingSheet(project, id)).filter((x): x is BuildingSheet => !!x);
-  const logo = isRasterDataUrl(project.drawing?.logo) ? `<img class="logo" src="${esc(project.drawing!.logo)}" alt="">` : '';
   const page = (s: BuildingSheet) => `<section class="pg">
-  <header>${logo}<div><h1>${esc(s.name)} — building load summary</h1><div class="m">${esc(project.name)} · ${esc(revisionStamp(project))}${project.info?.plotNo ? ` · Plot ${esc(project.info.plotNo)}` : ''}</div></div></header>
+  <header><div><h1>${esc(s.name)} — building load summary</h1><div class="m">${esc(project.name)} · ${esc(revisionStamp(project))}${project.info?.plotNo ? ` · Plot ${esc(project.info.plotNo)}` : ''}</div></div></header>
   <table class="kv"><tr><th>Use</th><td>${esc(s.use || '—')}</td><th>Floors</th><td>${esc(s.description || '—')} (${s.floors})</td><th>Height</th><td>${f1(s.heightM)} m</td></tr>
   <tr><th>GFA</th><td>${f2(s.gfaM2)} m²</td><th>Built-up area</th><td>${f2(s.buaM2)} m²</td><th>Fed from</th><td>${esc(s.source ?? '—')}</td></tr></table>
   <h2>Load per floor</h2>
@@ -66,13 +65,14 @@ export function buildingSummaryHtml(project: Project, ids: string[]): string {
   <table class="kv tot"><tr><th>TCL</th><td>${f2(s.tclKw)} kW</td><th>DF</th><td>${s.df.toFixed(2)}</td><th>MDL</th><td>${f2(s.mdlKw)} kW</td></tr></table>
   <p class="m">Floor loads are the designed DBs' totals (generated from the rooms, or the DB chosen for the rooms). Common services on the source board are in its TCL.</p>
   </section>`;
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(project.name)} — building summary</title><style>
-  @page { size: A4; margin: 12mm; } body { font: 10px/1.4 Arial, sans-serif; color: #111; margin: 0; } .pg { break-after: page; }
-  header { display: flex; gap: 10px; align-items: center; border-bottom: 2px solid #111; padding-bottom: 4px; margin-bottom: 8px; }
-  h1 { font-size: 15px; margin: 0; } h2 { font-size: 12px; margin: 12px 0 4px; } .logo { max-height: 12mm; max-width: 45mm; } .m { color: #555; }
-  table { width: 100%; border-collapse: collapse; } th, td { border: 0.2mm solid #999; padding: 2px 5px; text-align: left; }
-  thead th { background: #f2f2f2; color: #000; } .n { text-align: right; } .b td { font-weight: 700; } .kv th { background: #f2f2f2; width: 13%; } .tot { margin-top: 10px; font-size: 12px; }
-  </style></head><body>${sheets.map(page).join('')}</body></html>`;
+  const body = `<style>
+  .pg { break-after: page; } .pg:last-child { break-after: auto; }
+  header { display: flex; gap: 10px; align-items: center; border-bottom: 1.5pt solid #000; padding-bottom: 4px; margin-bottom: 6px; }
+  h1 { font-size: 13pt; margin: 0; } h2 { font-size: 10pt; margin: 4mm 0 1.5mm; text-transform: none; letter-spacing: 0; } .m { color: #444; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 2mm; } th, td { border: 0.3pt solid #999; padding: 1mm 1.8mm; text-align: left; }
+  thead th { background: #f2f2f2; color: #000; } .b td { font-weight: 700; } .kv th { background: #f2f2f2; width: 13%; } .tot { margin-top: 3mm; font-size: 10pt; }
+  </style>${sheets.map(page).join('')}`;
+  return printDoc(project, { title: `${project.name} — building summary`, headRight: 'Building summary', footer: docFooter(project), body });
 }
 
 export function buildingSummaryWorkbook(project: Project, ids: string[]): ExcelJS.Workbook {

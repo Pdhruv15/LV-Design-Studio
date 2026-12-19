@@ -1,10 +1,10 @@
 import type { Project } from '../types';
 import { lengthText, sizesText, type DashBar, type Dashboard } from '../calc/dashboard';
 import { revisionStamp } from '../model/revisions';
+import { docFooter, printDoc } from './printDoc';
 import { esc } from './report';
 import { STUDY_LABEL } from '../calc/runs';
-import { isRasterDataUrl } from '../util/escape';
-import { fig, fmtDate, fmtDateLong, fmtTime } from '../util/format';
+import { fig, fmtDate, fmtTime } from '../util/format';
 
 /** The project dashboard as a one-page A4 landscape summary (a cover sheet
  * for the client or a submission): project card, headline numbers, load by
@@ -26,11 +26,10 @@ const bars = (bs: DashBar[], empty: string) => {
 
 export function buildDashboardHtml(project: Project, d: Dashboard): string {
   const i = d.info;
-  const logo = isRasterDataUrl(project.drawing?.logo) ? `<img class="logo" src="${esc(project.drawing!.logo)}" alt="">` : '';
   const fails = d.studies.reduce((a, s) => a + s.fail, 0);
   const checks = d.studies.reduce((a, s) => a + s.check, 0);
   const passes = d.studies.reduce((a, s) => a + s.pass, 0);
-  const tiles: [string, string, string][] = [
+  const tiles: [string, string, string][] = ([
     ['Connected load (TCL)', `${f0(d.connectedKw)} kW`, ''],
     ['Maximum demand', `${f0(d.demandKw)} kW`, `${f0(d.demandKva)} kVA · PF ${d.pf.toFixed(2)}`],
     ['Transformers', d.transformers.length ? sizesText(d.transformers.map((t) => t.kva)) : '—', d.transformers.length ? `${fig.loading((d.demandKva / Math.max(1, d.transformerKva)) * 100)} % loaded · ${d.substations} substation(s)` : ''],
@@ -41,7 +40,8 @@ export function buildDashboardHtml(project: Project, d: Dashboard): string {
     ['Capacitors', d.capacitorKvar ? `${f0(d.capacitorKvar)} kvar` : '—', ''],
     ['Cables', lengthText(d.cableM), `${d.cableRuns} cables${d.extras.length ? ` · ${d.extras.join(' · ')}` : ''}`],
     ['Studies', !d.studies.length ? 'Not run' : d.stale.length ? 'Out of date' : fails ? `${fails} fail` : checks ? `${checks} to check` : 'All pass', d.studies.length ? `${passes} pass · ${checks} warning · ${fails} fail` : '']
-  ];
+  ] as [string, string, string][]).filter(([, v]) => v && v !== '—');
+  const tileCols = tiles.length <= 6 ? Math.max(1, tiles.length) : Math.ceil(tiles.length / 2);
   const meters = d.transformers.length
     ? `<table class="bars">${d.transformers.map((t) => `<tr><td class="bl">${esc(t.boardId)} <span class="m">${t.kva} kVA</span></td><td class="bt"><div class="track"><div class="bf" style="width:${Math.min(100, t.loadingPct).toFixed(1)}%"></div></div><div class="lim" style="left:${t.limitPct}%"></div></td><td class="bv">${fig.loading(t.loadingPct)} %${t.status !== 'ok' ? ` <b class="${t.status}">${t.status === 'bad' ? '✕ over' : '⚠ above limit'}</b>` : ''}</td></tr>`).join('')}</table>`
     : '<p class="m">No transformer set.</p>';
@@ -51,21 +51,19 @@ export function buildDashboardHtml(project: Project, d: Dashboard): string {
   const meta = [['Owner', i.owner], ['Plot', i.plot], ['Area', i.area], ['Consultant', i.consultant], ['Engineer', i.engineer], ['Status', i.status], ['Revision', i.revision]]
     .filter(([, v]) => v).map(([k, v]) => `<span><span class="m">${esc(k!)}:</span> ${esc(v!)}</span>`).join('');
 
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(project.name)} — project summary</title><style>
-  @page { size: A4 landscape; margin: 10mm; }
-  * { box-sizing: border-box; }
-  body { font: 9.5px/1.35 Arial, sans-serif; color: #000; margin: 0; }
-  header { display: flex; align-items: center; gap: 12px; border-bottom: 2px solid #000; padding-bottom: 5px; margin-bottom: 6px; }
-  header h1 { font-size: 16px; margin: 0; } header .sp { flex: 1; } .logo { max-height: 12mm; max-width: 45mm; }
-  .meta { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 7px; }
+  const body = `<style>
+  body { font: 9.5px/1.35 Arial, sans-serif; color: #000; }
+  header { display: flex; align-items: center; gap: 12px; border-bottom: 1.5pt solid #000; padding-bottom: 4px; margin-bottom: 6px; }
+  header h1 { font-size: 16px; margin: 0; } header .sp { flex: 1; }
+  .meta { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 6px; }
   .m { color: #444; }
-  .tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-bottom: 7px; }
-  .tile { border: 1px solid #000; padding: 5px 7px; }
+  .tiles { display: grid; grid-template-columns: repeat(${tileCols}, 1fr); gap: 5px; margin-bottom: 7px; }
+  .tile { border: 1px solid #000; padding: 5px 7px; break-inside: avoid; }
   .tile .l { font-size: 8px; text-transform: uppercase; letter-spacing: .03em; color: #444; }
   .tile .v { font-size: 15px; font-weight: 700; margin: 1px 0; }
   .tile .s { font-size: 8.5px; color: #444; }
-  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
-  h2 { font-size: 11px; margin: 0 0 4px; border-bottom: 1px solid #000; color: #000; }
+  .dash-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; }
+  h2 { font-size: 11px; margin: 0 0 4px; border-bottom: 1px solid #000; color: #000; text-transform: none; letter-spacing: 0; }
   .bars { width: 100%; border-collapse: collapse; }
   .bars td { padding: 1.5px 3px; vertical-align: middle; }
   .bl { width: 34%; white-space: nowrap; overflow: hidden; } .bv { width: 24%; white-space: nowrap; }
@@ -74,19 +72,17 @@ export function buildDashboardHtml(project: Project, d: Dashboard): string {
   .lim { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1.5px dashed #000; }
   .todo { margin: 0; padding-left: 0; list-style: none; } .todo li { margin: 2px 0; }
   .ok { color: #000; } .warn, .bad { color: #000; font-weight: 700; }
-  footer { position: fixed; bottom: 0; left: 0; right: 0; font-size: 7.5px; color: #444; display: flex; justify-content: space-between; }
-  .stale-banner{border:1px solid #000;border-left:3px solid #000;background:#fff;color:#000;padding:6px 10px;font-weight:600;margin:6px 0}
-  </style></head><body>
-  <header>${logo}<div><h1>${esc(i.name)}</h1><div class="m">Project summary · ${esc(revisionStamp(project))}</div></div><span class="sp"></span><div class="m">${fmtDateLong(new Date())}</div></header>
-  <div class="meta">${meta}</div>
+  .stale-banner { border: 1px solid #000; border-left: 3px solid #000; background: #fff; color: #000; padding: 5px 10px; font-weight: 600; margin: 5px 0; }
+  </style>
+  <header><div><h1>${esc(i.name)}</h1><div class="m">Project summary · ${esc(revisionStamp(project))}</div></div></header>
+  ${meta ? `<div class="meta">${meta}</div>` : ''}
   ${staleBanner(d)}
   <div class="tiles">${tiles.map(([l, v, s]) => `<div class="tile"><div class="l">${esc(l)}</div><div class="v">${esc(v)}</div><div class="s">${esc(s)}</div></div>`).join('')}</div>
-  <div class="grid">
+  <div class="dash-grid">
     <section><h2>Load by type (maximum demand)</h2>${bars(d.byType, 'No loads yet.')}</section>
     <section><h2>Transformer loading</h2>${meters}</section>
     <section><h2>${esc(d.perArea.title)}</h2>${bars(d.perArea.bars, 'No levels with rooms yet.')}</section>
     <section><h2>To do</h2>${todo}</section>
-  </div>
-  <footer><span>Generated by LV Design Studio from the design as it is — results to be checked by a qualified engineer.</span><span>${esc(project.name)}</span></footer>
-  </body></html>`;
+  </div>`;
+  return printDoc(project, { title: `${project.name} — project summary`, headRight: 'Project summary', footer: docFooter(project), body, landscape: true, margin: '17mm 12mm 14mm 12mm' });
 }

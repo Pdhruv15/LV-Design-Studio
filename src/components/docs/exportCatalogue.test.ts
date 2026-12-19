@@ -75,7 +75,7 @@ describe('export centre catalogue', () => {
     }
     const tray = CATALOGUE.find((x) => x.key === 'tray-schedule')!.build(c)[0];
     expect(tray.page).toMatchObject({ pageSize: 'A4', landscape: true, cssPages: true });
-    expect(tray.html).toContain('@page{size:A4 landscape;margin:12mm}');
+    expect(tray.html).toMatch(/@page\s*\{\s*size:\s*A4 landscape/);
     for (const key of ['pfc-calc', 'ups', 'lightning', 'solar', 'containment', 'dm-form', 'building-summary']) {
       expect(CATALOGUE.find((x) => x.key === key)!.build(c)[0].page.landscape, `${key}: portrait`).toBe(false);
     }

@@ -33,6 +33,7 @@ export interface ReportMeta {
  * document control and header / footer show, resolved once from the project. */
 export interface ReportDoc {
   projectName: string;
+  company?: string;
   projectNo?: string;
   client?: string;
   consultant?: string;
@@ -43,6 +44,7 @@ export interface ReportDoc {
   revision?: string;
   revisionDate?: string;
   date: string;
+  shortDate: string;
   preparedBy?: string;
   checkedBy?: string;
   approvedBy?: string;
@@ -60,6 +62,7 @@ export function reportDoc(project: Project, meta: ReportMeta): ReportDoc {
   const rev = currentRevision(project);
   return {
     projectName: project.name,
+    company: clean(project.drawing?.company) ?? clean(info.consultant),
     projectNo: clean(meta.projectNo),
     client: clean(info.owner),
     consultant: clean(info.consultant),
@@ -70,6 +73,7 @@ export function reportDoc(project: Project, meta: ReportMeta): ReportDoc {
     revision: rev?.id,
     revisionDate: rev && fmtDate(rev.date),
     date: fmtDateLong(meta.date ?? new Date()),
+    shortDate: fmtDate(meta.date ?? new Date()),
     // The report's own names first, then the people named in the project parameters / drawing title block.
     preparedBy: clean(meta.preparedBy) ?? clean(params.designedBy),
     checkedBy: clean(meta.checkedBy) ?? clean(params.checkedBy) ?? clean(project.drawing?.checkedBy),
@@ -128,7 +132,7 @@ export function documentControlHtml(d: ReportDoc): string {
   const history = d.revisions.length
     ? `<table class="revs"><thead><tr><th>Rev.</th><th>Date</th><th>Description</th><th>By</th></tr></thead><tbody>${[...d.revisions].reverse()
       .map((r) => `<tr><td>${esc(r.id)}</td><td>${esc(r.date)}</td><td>${esc(r.description)}</td><td>${valueOrMissing(r.by)}</td></tr>`).join('')}</tbody></table>`
-    : `<p class="warning">No revision has been issued for this project (Revisions → Issue revision). This report is an unissued draft.</p>`;
+    : `<p class="warning">No revision has been issued for this project. This report is an unissued draft.</p>`;
   return `
 <section class="doc-control" id="doc-control">
   <h2 class="unnumbered">${destMarker('doc-control', 'Document control')}Document control</h2>
@@ -189,9 +193,9 @@ export function numberSubsections(html: string, prefix: string, tables: { n: num
 export interface PageFrame { headerLeft: string; headerRight: string; footerLeft: string }
 
 export const pageFrame = (d: ReportDoc): PageFrame => ({
-  headerLeft: d.projectName,
-  headerRight: d.title,
-  footerLeft: `Doc. no. ${d.docNo ?? NOT_DEFINED}   ·   Rev. ${d.revision ?? NOT_DEFINED}`
+  headerLeft: d.company ?? '',
+  headerRight: `${d.projectName}   ·   ${d.title}`,
+  footerLeft: `Doc. no. ${d.docNo ?? NOT_DEFINED}   ·   Rev. ${d.revision ?? NOT_DEFINED}   ·   ${d.shortDate}`
 });
 
 // ---- Typography and layout -----------------------------------------------------------------
@@ -202,14 +206,14 @@ export const REPORT_DOC_CSS = `
     @page { size: A4 landscape; margin: 16mm 14mm 14mm; }
     body { font-size: ${P.body}; line-height: 1.4; }
     h1 { font-size: ${P.h1}; line-height: 1.2; margin: 4px 0 14px; color: ${P.ink}; }
-    h2 { font-size: ${P.h2}; margin: 0 0 3mm; }
+    h2 { font-size: ${P.h2}; margin: 0 0 3mm; break-after: avoid; }
     h3 { font-size: ${P.h3}; margin: 12px 0 4px; color: ${P.ink}; break-after: avoid; }
     p { margin: 3px 0 6px; } ul { margin: 3px 0 8px; }
-    table { break-inside: auto; } thead { display: table-header-group; } tr { break-inside: avoid; }
+    table { break-inside: auto; } thead { display: table-header-group; break-inside: avoid; } tr { break-inside: avoid; }
     th { font-size: ${P.table}; text-transform: none; }
     .note { color: ${P.ink2}; font-size: ${P.small}; }
     .caption { color: ${P.ink2}; font-size: ${P.small}; font-style: italic; margin: -4px 0 8px; }
-    .sn { margin-right: 6px; } caption { caption-side: top; text-align: left; font-size: ${P.small}; font-weight: 700; color: ${P.ink}; padding: 0 0 1mm; }
+    .sn { margin-right: 6px; } caption { caption-side: top; text-align: left; font-size: ${P.small}; font-weight: 700; color: ${P.ink}; padding: 0 0 1mm; break-after: avoid; }
     .cover, .doc-control, .toc { break-after: page; }
     .cover { border-top: ${P.heavy} solid ${P.rule}; padding-top: 4mm; }
     .cover .kicker { color: ${P.ink2}; margin: 30px 0 0; font-size: 8pt; letter-spacing: .2em; text-transform: uppercase; }

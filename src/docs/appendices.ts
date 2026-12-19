@@ -40,10 +40,12 @@ export interface Appendix {
 export function planAppendices(project: Project, sections: Section[], sldKeys: StudyReportKind[], equipment: Table[], basis?: DesignBasis): Appendix[] {
   const tables = new Map<AppendixKind, Appendix['tables']>();
   for (const s of sections) for (const t of s.tables) {
+    if (!t.rows.length) continue;
     const k = appendixKindOf(s, t);
     if (k) tables.set(k, [...(tables.get(k) ?? []), { section: s, table: t }]);
   }
-  if (equipment.length) tables.set('equipment', [...(tables.get('equipment') ?? []), ...equipment.map((table) => ({ table }))]);
+  const nonEmptyEquipment = equipment.filter((t) => t.rows.length > 0);
+  if (nonEmptyEquipment.length) tables.set('equipment', [...(tables.get('equipment') ?? []), ...nonEmptyEquipment.map((table) => ({ table }))]);
   const refs: Appendix['refs'] = [];
   const std = (project.standards ?? []).filter((x) => x.trim());
   if (std.length) refs.push({ title: 'Project standards and specifications', headers: ['Document'], rows: std.map((x) => [x]) });
@@ -65,10 +67,13 @@ export function planAppendices(project: Project, sections: Section[], sldKeys: S
 export function equipmentData(project: Project, ids: Set<string>): Table[] {
   const boards = project.boards.filter((b) => ids.has(b.id));
   const nd = 'Not defined';
-  const out: Table[] = [{ title: 'Boards', headers: ['Board', 'Type', 'Rating (A)', 'Busbar', 'IP', 'Manufacturer', 'Model', 'Location'],
-    rows: boards.map((b) => [b.id, b.kind ?? (b.upstreamId ? 'DB' : 'MDB'), b.ratedCurrentA ?? nd, b.busbarMaterial ?? nd, b.ipRating ?? nd, b.manufacturer ?? nd, b.model ?? nd, b.location ?? nd]) }];
+  const anyMfg = boards.some((b) => b.manufacturer?.trim());
+  const anyModel = boards.some((b) => b.model?.trim());
+  const out: Table[] = [{ title: 'Boards', headers: ['Board', 'Type', 'Rating (A)', 'Busbar', 'IP', ...(anyMfg ? ['Manufacturer'] : []), ...(anyModel ? ['Model'] : []), 'Location'],
+    rows: boards.map((b) => [b.id, b.kind ?? (b.upstreamId ? 'DB' : 'MDB'), b.ratedCurrentA ?? nd, b.busbarMaterial ?? nd, b.ipRating ?? nd, ...(anyMfg ? [b.manufacturer ?? nd] : []), ...(anyModel ? [b.model ?? nd] : []), b.location ?? nd]) }];
   const tx = boards.filter((b) => b.sourceKva);
-  if (tx.length) out.push({ title: 'Transformers', headers: ['Reference', 'Main board', 'Rating (kVA)', '%Z', 'X/R', 'Vector group', 'Substation'],
-    rows: tx.map((b) => [b.txRef ?? b.id, b.id, b.sourceKva!, b.sourceImpedancePct ?? nd, b.sourceXr ?? '5 (app default)', b.vectorGroup ?? 'Dyn11 (app default)', b.substation ?? nd]) });
+  const anySub = tx.some((b) => b.substation?.trim());
+  if (tx.length) out.push({ title: 'Transformers', headers: ['Reference', 'Main board', 'Rating (kVA)', '%Z', 'X/R', 'Vector group', ...(anySub ? ['Substation'] : [])],
+    rows: tx.map((b) => [b.txRef ?? b.id, b.id, b.sourceKva!, b.sourceImpedancePct ?? nd, b.sourceXr ?? '5 (app default)', b.vectorGroup ?? 'Dyn11 (app default)', ...(anySub ? [b.substation ?? nd] : [])]) });
   return out;
 }

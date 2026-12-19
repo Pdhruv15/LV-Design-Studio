@@ -15,6 +15,10 @@ const lightning: LpsInputs = {
   rodHeightM: 3, angleDeg: 45, eseMastM: 5, eseDeltaTUs: 60, eseDownPerTerminal: 2, earthPitPerDown: true
 };
 const project: Project = { ...sampleProject, lightning };
+const isGrey = (h: string) => {
+  const x = h.length === 4 ? h.slice(1).split('').map((c) => c + c) : [h.slice(1, 3), h.slice(3, 5), h.slice(5, 7)];
+  return x.every((c) => c.toLowerCase() === x[0].toLowerCase());
+};
 
 describe('lightning protection report', () => {
   it('has the eight sections, in order, and only the ones asked for', () => {
@@ -22,11 +26,23 @@ describe('lightning protection report', () => {
     expect(lightningReportBlocks(project, lightning, ['checks', 'inputs']).map((b) => b.key)).toEqual(['inputs', 'checks']);
   });
 
-  it('shows entries as entered and a missing one as Not entered — never a default', () => {
-    const pairs = new Map(lightningReportBlocks(project, { ...lightning, sphereRadiusM: undefined }, ['inputs'])[0].pairs);
-    expect(pairs.get('Mesh size')).toBe('10 m');
-    expect(pairs.get('Rolling sphere radius')).toBe('Not entered');
-    expect(pairs.get('Protection class')).toBe('Class II');
+  it('shows entries for the selected method (missing as Not entered) and hides unselected-method rows', () => {
+    const meshPairs = new Map(lightningReportBlocks(project, { ...lightning, meshM: undefined }, ['inputs'])[0].pairs);
+    expect(meshPairs.get('Mesh size')).toBe('Not entered');
+    expect(meshPairs.get('Protection class')).toBe('Class II');
+    expect(meshPairs.has('Rolling sphere radius')).toBe(false);
+    expect(meshPairs.has('ESE advance time ΔT')).toBe(false);
+    const spherePairs = new Map(lightningReportBlocks(project, { ...lightning, method: 'sphere', sphereRadiusM: undefined }, ['inputs'])[0].pairs);
+    expect(spherePairs.get('Rolling sphere radius')).toBe('Not entered');
+    expect(spherePairs.has('Mesh size')).toBe(false);
+  });
+
+  it('replaces an all-Not-set surge protection table with a concise note', () => {
+    const noSpd = lightningReportBlocks(project, lightning, ['surge'])[0];
+    expect(noSpd.table).toBeUndefined();
+    expect(noSpd.notes).toEqual(['SPD not assigned on any board.']);
+    const withSpd = lightningReportBlocks({ ...project, boards: project.boards.map((b, i) => (i ? b : { ...b, spd: 'T1+2' })) }, lightning, ['surge'])[0];
+    expect(withSpd.table?.rows.length).toBe(project.boards.length);
   });
 
   it('the methods table carries the working and DATA REQUIRED', () => {
@@ -41,7 +57,9 @@ describe('lightning protection report', () => {
     expect(html).toContain('Tower &lt;A&gt;');
     expect(html).toContain('<svg');
     expect(html).toContain('not an IEC 62305 method');
-    expect(html.match(/#[0-9a-f]{3,6}/gi)!.every((c) => /^#(000|fff|444|f2f2f2)$/i.test(c))).toBe(true);
+    expect(html).toContain('counter(pages)');
+    expect(html).toContain('<thead>');
+    expect(html.match(/#[0-9a-f]{3,6}/gi)!.every(isGrey)).toBe(true);
     expect(buildLightningReportHtml(project, ['inputs'])).not.toContain('<svg');
   });
 
@@ -140,7 +158,7 @@ describe('lightning risk assessment in the report', () => {
     const html = buildLightningReportHtml(p, ['risk']);
     expect(html.match(/<svg/g)!.length).toBe(1);
     expect(html).toContain('collection area 6,063.82 m²');
-    expect(html.match(/#[0-9a-f]{3,6}/gi)!.every((c) => /^#(000|fff|444|f2f2f2)$/i.test(c))).toBe(true);
+    expect(html.match(/#[0-9a-f]{3,6}/gi)!.every(isGrey)).toBe(true);
     expect(buildLightningReportHtml({ ...sampleProject, lightning: { ...villa, risk: { ...risk, shape: 'area', collectionAreaM2: 5000 } } }, ['risk'])).not.toContain('<svg');
   });
 
@@ -177,7 +195,7 @@ describe('lightning risk assessment report — roof outline', () => {
     expect(html.match(/<path /g)!.length).toBe(2);
     expect(html).toContain('stroke-linejoin="round"');
     expect(html).toContain('Roof outline 900 m²');
-    expect(html.match(/#[0-9a-f]{3,6}/gi)!.every((c) => /^#(000|fff|444|f2f2f2)$/i.test(c))).toBe(true);
+    expect(html.match(/#[0-9a-f]{3,6}/gi)!.every(isGrey)).toBe(true);
     const blocks = lightningReportBlocks(p, study, ['risk']);
     expect(new Map(blocks[0].pairs).get('Collection area')).toBe('Roof outline pushed out by 3 × height');
     expect(blocks[1].table!.rows.map((r) => r[0])).toContain('Collection area — cross-check');
@@ -202,7 +220,7 @@ describe('lightning risk assessment report — parts with their own height', () 
     const html = buildLightningReportHtml(p, ['risk']);
     expect(html.match(/<path /g)!.length).toBe(4);
     expect(html).toContain('and 1 part · each reaches 3 × its own height (shaded)');
-    expect(html.match(/#[0-9a-f]{3,6}/gi)!.every((c) => /^#(000|fff|444|f2f2f2)$/i.test(c))).toBe(true);
+    expect(html.match(/#[0-9a-f]{3,6}/gi)!.every(isGrey)).toBe(true);
   });
 });
 

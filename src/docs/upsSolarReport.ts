@@ -2,8 +2,8 @@ import { sizeUps, type UpsSystem } from '../calc/ups';
 import type { PvResult, PvSystem } from '../calc/solar';
 import { acConnection } from '../calc/solar';
 import { pvConnection } from '../model/pvFeeder';
-import { revisionStamp } from '../model/revisions';
 import type { Project } from '../types';
+import { docFooter, printDoc } from './printDoc';
 import { esc } from './report';
 import { fig, fmtUpTo } from '../util/format';
 
@@ -11,22 +11,20 @@ import { fig, fmtUpTo } from '../util/format';
 
 const n = (v: number, d = 1) => (Number.isFinite(v) ? v.toLocaleString('en-US', { maximumFractionDigits: d }) : '—');
 const CSS = `
-  @page { size: A4 portrait; margin: 14mm; }
-  body { font: 10.5px/1.45 Arial, sans-serif; color: #000; margin: 0; }
-  header { display: flex; justify-content: space-between; border-bottom: 2px solid #000; padding-bottom: 4px; margin-bottom: 8px; }
-  h1 { font-size: 16px; margin: 0; } h2 { font-size: 12px; margin: 14px 0 5px; color: #000; border-bottom: 1px solid #000; }
-  table { border-collapse: collapse; width: 100%; margin-bottom: 6px; } th, td { border: 1px solid #000; padding: 3px 6px; text-align: left; }
-  th { background: #f2f2f2; width: 42%; font-weight: 600; } td b { font-size: 11.5px; }
+  h1 { font-size: 13pt; margin: 0 0 2mm; }
+  h2 { font-size: 9.5pt; margin: 4mm 0 1.5mm; color: #000; border-bottom: 0.8pt solid #000; text-transform: none; letter-spacing: 0; }
+  table { border-collapse: collapse; width: 100%; margin-bottom: 2mm; } th, td { border: 0.4pt solid #000; padding: 1mm 1.8mm; text-align: left; }
+  th { background: #f2f2f2; width: 42%; font-weight: 600; } td b { font-size: 9pt; }
   .ok { color: #000; } .bad { color: #000; font-weight: 700; }
-  .note { color: #444; font-size: 9px; } .page { break-after: page; } .page:last-child { break-after: auto; }`;
-const head = (project: Project, title: string) => `<header><div><h1>${esc(title)}</h1><div>${esc(project.name)}</div></div><div>${esc(revisionStamp(project))}</div></header>`;
-const rows = (r: [string, string][]) => `<table>${r.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${v}</td></tr>`).join('')}</table>`;
+  .note { color: #444; font-size: 7.5pt; } .sheet { break-after: page; } .sheet:last-child { break-after: auto; }`;
+const head = (title: string) => `<h1>${esc(title)}</h1>`;
+const rows = (r: [string, string][]) => `<table><tbody>${r.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${v}</td></tr>`).join('')}</tbody></table>`;
 
 export function buildUpsReportHtml(project: Project, systems: UpsSystem[]): string {
   const pages = systems.map((s) => {
     const r = sizeUps(project, s);
-    const loads = s.boardId ? '' : `<h2>Loads</h2><table><tr><th style="width:auto">Load</th><th>Qty</th><th>W each</th><th>VA each</th><th>PF</th></tr>${s.loads.map((l) => `<tr><td>${esc(l.name)}</td><td>${l.qty}</td><td>${fmtUpTo(l.w)}</td><td>${fmtUpTo(l.va)}</td><td>${fig.ratio(l.pf ?? 0.9)}</td></tr>`).join('')}</table>`;
-    return `<section class="page">${head(project, `UPS & battery sizing — ${s.name}`)}
+    const loads = s.boardId || !s.loads.length ? '' : `<h2>Loads</h2><table><thead><tr><th style="width:auto">Load</th><th>Qty</th><th>W each</th><th>VA each</th><th>PF</th></tr></thead><tbody>${s.loads.map((l) => `<tr><td>${esc(l.name)}</td><td>${l.qty}</td><td>${fmtUpTo(l.w)}</td><td>${fmtUpTo(l.va)}</td><td>${fig.ratio(l.pf ?? 0.9)}</td></tr>`).join('')}</tbody></table>`;
+    return `<section class="sheet">${head(`UPS & battery sizing — ${s.name}`)}
       <h2>Load</h2>${rows([
         ['Load from', s.boardId ? `Board ${esc(s.boardId)} (its maximum demand)` : 'List of loads (below)'],
         ['Load', `<b>${fig.power(r.loadKva)} kVA · ${fig.power(r.loadKw)} kW</b>`],
@@ -57,7 +55,7 @@ export function buildUpsReportHtml(project: Project, systems: UpsSystem[]): stri
         ['Capacity at this rate', `${n(r.rate * 100, 0)} % of C10 (${s.rateCapacityPct ? 'user override' : 'typical'})`],
         ['Factors', `ageing ${s.ageing} · temperature ${s.tempFactor} · design margin ${s.designMargin}`],
         [s.powerTable ? 'Generic Ah estimate (not used for selection)' : 'Required capacity (C10)', `${n(r.requiredAh)} Ah = P × t ÷ ${fig.volts(r.stringV)} V (string) ÷ rate × factors`],
-        ['Battery data issue', esc(r.batteryIssue ?? 'None')],
+        ...(r.batteryIssue ? [['Battery data issue', esc(r.batteryIssue)] as [string, string]] : []),
         ...(s.chem === 'li-ion' ? [['SOC window / usable energy', `${s.startSocPct ?? 100} % to ${s.minSocPct ?? 0} % · ${fig.energy(r.usableEnergyKwh)} kWh nominal within SOC window`], ['BMS continuous discharge', `${fig.current(r.stringCurrentA)} A/string · ${r.bmsOk === undefined ? 'Not checked' : r.bmsOk ? 'Within entered current limit' : 'Failed'}`]] as [string, string][] : []),
         ['Selected battery', r.busMismatch && r.blockAh ? `<span class="bad">Not valid (DC bus mismatch)</span> — candidate ${r.strings > 1 ? `${r.strings} strings × ` : ''}${r.blocksPerString} × ${s.blockV} V ${r.blockAh} Ah, ${fig.energy(r.energyKwh)} kWh at ${fig.volts(r.stringV)} V` : r.blockAh ? `<b>${r.strings > 1 ? `${r.strings} strings × ` : ''}${r.blocksPerString} × ${s.blockV} V ${r.blockAh} Ah</b> — ${r.totalBlocks} ${s.chem === 'vrla' ? 'blocks' : 'modules'}, ${fig.energy(r.energyKwh)} kWh` : '<span class="bad">No block size fits</span>'],
         ['Backup with this battery', r.runtimeMin !== undefined ? `<span class="${!r.busMismatch && !r.batteryIssue && r.runtimeMin >= s.autonomyMin ? 'ok' : 'bad'}">${n(r.runtimeMin, 0)} min</span>` : '—'],
@@ -72,7 +70,7 @@ export function buildUpsReportHtml(project: Project, systems: UpsSystem[]): stri
       <p class="note">Generic Ah sizing is a preliminary estimate. Entered constant-power tables apply only to the stated battery model, end voltage and reference temperature; runtime is bounded by the supplied rows. Confirm battery and UPS compatibility, temperature correction and charge limits with the manufacturer.</p>
     </section>`;
   }).join('');
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(project.name)} — UPS sizing</title><style>${CSS}</style></head><body>${pages}</body></html>`;
+  return printDoc(project, { title: `${project.name} — UPS sizing`, headRight: 'UPS & battery sizing', footer: docFooter(project), body: `<style>${CSS}</style>${pages}` });
 }
 
 export function buildPvReportHtml(project: Project, s: PvSystem, r: PvResult): string {
@@ -80,8 +78,8 @@ export function buildPvReportHtml(project: Project, s: PvSystem, r: PvResult): s
   const conn = board && r.inverters ? pvConnection(project, s, r, board) : undefined;
   const ok = (b: boolean) => `<span class="${b ? 'ok' : 'bad'}">${b ? 'OK' : 'Fail'}</span>`;
   const mppt = (b: boolean) => (r.vmpBasis === 'estimated' ? `<span class="${b ? 'warn' : 'bad'}">${b ? 'OK (estimated)' : 'Fail (estimated)'}</span>` : ok(b));
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(project.name)} — Solar PV sizing</title><style>${CSS}</style></head><body>
-  <section class="page">${head(project, 'Solar PV sizing — panels and inverters')}
+  const body = `<style>${CSS}</style>
+  <section class="sheet">${head('Solar PV sizing — panels and inverters')}
   <h2>Array</h2>${rows([
     ['Sized by', s.mode === 'kwp' ? `Target ${s.targetKwp} kWp` : s.mode === 'area' ? `Roof area ${s.roofAreaM2} m² (${s.roofUsePct} % usable)` : `Daily energy ${s.dailyKwh} kWh`],
     ['Panel', `${esc(s.panel.name)} — ${s.panel.pmaxW} W, Voc ${s.panel.vocV} V, Vmp ${s.panel.vmpV} V, Isc ${s.panel.iscA} A, ${s.panel.lengthM} × ${s.panel.widthM} m`],
@@ -112,8 +110,9 @@ export function buildPvReportHtml(project: Project, s: PvSystem, r: PvResult): s
     ['CO₂ avoided', `${n(r.co2Tonnes)} t/year at ${s.gridKgPerKwh} kg/kWh`]
   ])}
   ${r.notes.length ? `<p>${esc(r.notes.join(' · '))}</p>` : ''}
-  <p class="note">Yield = kWp × peak sun hours × performance ratio (first estimate; confirm with a simulation such as PVsyst for the final design). Panel and inverter values from the datasheets entered.</p>
-  </section></body></html>`;
+  <p class="note">Yield = kWp × peak sun hours × performance ratio (first estimate; confirm with a detailed yield simulation for the final design). Panel and inverter values from the datasheets entered.</p>
+  </section>`;
+  return printDoc(project, { title: `${project.name} — Solar PV sizing`, headRight: 'Solar PV sizing', footer: docFooter(project), body });
 }
 
 // The same sheet style for other one-off calculation sheets (e.g. lightning protection).

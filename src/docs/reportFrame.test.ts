@@ -46,12 +46,32 @@ describe('design report frame', () => {
     expect(html.match(/class="missing"/g)!.length).toBeGreaterThan(3);
   });
 
-  it('header and footer skip the cover and A3 drawing pages', async () => {
+  it('header and footer carry company left, project · title right and doc no · rev · date left, skipping cover and A3 pages', async () => {
+    const d = reportDoc(sampleProject, { title: 'Electrical design report', docNo: 'E-RPT-001', date: '2026-10-15' });
+    const frame = pageFrame(d);
+    expect(frame.headerLeft).toBe('Demo Engineering Consultants');
+    expect(frame.headerRight).toBe(`${sampleProject.name}   ·   Electrical design report`);
+    expect(frame.footerLeft).toContain('Doc. no. E-RPT-001');
+    expect(frame.footerLeft).toContain('15 Oct 2026');
     const doc = await PDFDocument.create();
     doc.addPage([842, 595]); doc.addPage([842, 595]); doc.addPage([1191, 842]);
-    await stampFrame(doc, { headerLeft: 'P', headerRight: 'T', footerLeft: 'Doc' });
+    await stampFrame(doc, frame);
     const bytes = await doc.save({ useObjectStreams: false });
     expect(bytes.length).toBeGreaterThan(0);
+  });
+
+  it('flows short basis and study sections without forced page breaks and omits empty studies', () => {
+    const scope = scopeOf(sampleProject, { boards: [], downstream: true });
+    const secs = [buildSection('sc', data, scope), buildSection('busbar', data, scope), buildSection('pfc', data, scope)];
+    const html = buildStudyReportHtml(sampleProject, scope, secs, { title: 'T' }, {}, { designBasis: true });
+    expect(html).not.toMatch(/\.study[^}]*break-before:\s*page/);
+    expect(html).not.toMatch(/\.basis[^}]*break-before:\s*page/);
+    expect(html).toMatch(/\.appendix\s*\{\s*break-before:\s*page;/);
+    expect(html).toMatch(/caption\s*\{[^}]*break-after:\s*avoid/);
+    expect(html).not.toContain('Busbar trunking risers');
+    expect(html).not.toContain('Nothing in scope.');
+    expect(html).not.toContain('Existing (kvar)');
+    expect(html).not.toContain('Banks below (kvar)');
   });
 });
 

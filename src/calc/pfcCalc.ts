@@ -152,7 +152,7 @@ export function calcPfc(i: PfcCalcInput): PfcCalcResult {
   if (q1 < -1e-9) warnings.push(`The load is net leading (capacitive): Q = ${fig.power(q1)} kvar, PF ${pf1.toFixed(3)} leading. Capacitors add leading kvar, so none is selected and nothing changes. A leading PF needs a different remedy (e.g. switching existing capacitors off, a shunt reactor) — not designed here.`);
   else if (pf1 >= target) warnings.push(`The power factor is already ${pf1.toFixed(3)} — at or above the target ${target}`);
   if (i.mode === 'bill') warnings.push('From a bill, P and Q are averages over the period (net kvarh): they can hide times of leading and lagging operation. Check a switched bank against measured load conditions before relying on it.');
-  if (pf1 < rule('pfMinimum')) warnings.push(`PF ${pf1.toFixed(2)} is below the authority's ${rule('pfMinimum').toFixed(2)} minimum (Rules.xlsx)`);
+  if (pf1 < rule('pfMinimum')) warnings.push(`PF ${pf1.toFixed(2)} is below the authority's ${rule('pfMinimum').toFixed(2)} minimum`);
   const t = nn(i.transformerKva);
   return {
     p, q1, s1, pf1, phi1Deg: angleDeg(p, q1), i1, leading1: q1 < -1e-9, leading2: q2 < -1e-9,

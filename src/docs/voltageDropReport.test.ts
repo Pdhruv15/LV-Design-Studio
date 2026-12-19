@@ -38,7 +38,7 @@ describe('voltage drop report page 1', () => {
     expect(html).toContain('VD-001');
   });
 
-  it('leaves out From panel, a single limit and empty columns', () => {
+  it('leaves out From panel, a single limit and empty columns per panel (Motor start only on panels with motors)', () => {
     const tables = html.split('<table class="grid vd">').slice(1).map((t) => t.slice(0, t.indexOf('</thead>')));
     expect(tables.length).toBeGreaterThan(0);
     for (const t of tables) {
@@ -46,6 +46,15 @@ describe('voltage drop report page 1', () => {
       if (new Set(rows.map((r) => r.limitPct)).size === 1) expect(t).not.toContain('Limit (%)');
       expect(t).toContain('Total Vd (%)');
     }
+    const panelHead = (id: string) => {
+      const i = html.indexOf(`id="vd-${id}"`);
+      const s = html.indexOf('<table class="grid vd">', i);
+      return html.slice(s, html.indexOf('</thead>', s));
+    };
+    expect(panelHead('MDB-1')).not.toContain('Motor start (%)');
+    expect(panelHead('SMDB-GF')).not.toContain('Motor start (%)');
+    expect(panelHead('MCC-1')).toContain('Motor start (%)');
+    expect(html).not.toContain('LV Design Studio');
   });
 
   it('shows 10 cables needing attention on page 1 and lists every one after the summary', () => {

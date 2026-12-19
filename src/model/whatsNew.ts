@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.543', date: '2026-12-20',
+    items: [
+      { title: 'Cleaner PDF reports', text: 'PDF reports share one header and footer with document number, revision, date and Page X of Y. Software labels, menu hints, empty columns and empty sections are left out, and tables no longer break badly across pages.' }
+    ]
+  },
+  {
     version: '2.537', date: '2026-12-19',
     items: [
       { title: 'Report: MV relay grading in the Protection discrimination study', text: 'When MV protection is entered on the MV side tab, the Protection discrimination study adds an MV protection settings table (tee-off relays or fuses, MV incomer and upstream relay, with only the columns in use) and one MV grading checks table per RMU → transformer → main board, giving each check with its device, current, value, limit and result. Projects without MV protection print as before.' }

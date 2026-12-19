@@ -26,6 +26,21 @@ describe('schedules', () => {
     const fed = (p: Project) => equipmentSchedule(p).rows.find((r) => r[0] === 'TX-MDB-1')![10];
     expect([fed(sampleProject), fed({ ...sampleProject, gridSources: [{ id: 'G', name: 'G', kv: 33 }] })]).toEqual(['Utility 11 kV', 'Utility 33 kV']);
   });
+
+  it('schedule PDFs use the shared running header/footer and hide always-blank columns', async () => {
+    const { scheduleHtml } = await import('./sheetPdf');
+    const cableHtml = scheduleHtml(sampleProject, cableSchedule(sampleProject), 'Cable schedule');
+    expect(cableHtml).toContain('counter(pages)');
+    expect(cableHtml).not.toContain('<th>Tray route</th>');
+    const eqHtml = scheduleHtml(sampleProject, equipmentSchedule(sampleProject), 'Equipment schedule');
+    expect(eqHtml).not.toContain('<th>Surge protection</th>');
+    expect(eqHtml).toContain('<th>Manufacturer</th>');
+    const bare = { ...sampleProject, boards: sampleProject.boards.map((b) => ({ ...b, manufacturer: undefined, model: undefined, spd: undefined })) };
+    const bareEqHtml = scheduleHtml(bare, equipmentSchedule(bare), 'Equipment schedule');
+    expect(bareEqHtml).not.toContain('<th>Manufacturer</th>');
+    expect(bareEqHtml).not.toContain('<th>Model</th>');
+    expect(bareEqHtml).not.toContain('<th>Surge protection</th>');
+  });
 });
 
 describe('CSV', () => {

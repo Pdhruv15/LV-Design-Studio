@@ -4,7 +4,8 @@ import { CALC_DISCLAIMER, REPORT_STATUS_TEXT } from '../calc/statusText';
 import { boardsInSupplyOrder } from '../calc/summary';
 import { areaOf } from '../model/cadMeasure';
 import { SPD_TYPES, type Project } from '../types';
-import { esc } from './report';
+import { docFooter, printDoc } from './printDoc';
+import { dropBlankColumns, esc } from './report';
 import { SHEET_CSS, sheetHead } from './upsSolarReport';
 
 /** Lightning protection calculation report: the same content for the PDF sheet, the Word file and the page's
@@ -130,6 +131,14 @@ export function lightningReportBlocks(project: Project, i: LpsInputs, keys: LpsS
   const boards = boardsInSupplyOrder(project);
   // The risk sections, its checks and its note are in the report only when a risk assessment has been entered.
   const started = riskStarted(i.risk), k = studyRiskInputs(i), risk = started ? lightningRisk(k) : undefined;
+  const methodInputs: [string, string][] = i.method === 'mesh'
+    ? [['Mesh size', val(i.meshM, 'm')], ['Down conductor spacing', val(i.downSpacingM, 'm')]]
+    : i.method === 'angle'
+      ? [['Rod height above the roof', val(i.rodHeightM, 'm')], ['Protection angle', val(i.angleDeg, '°')], ['Down conductor spacing', val(i.downSpacingM, 'm')]]
+      : i.method === 'sphere'
+        ? [['Rolling sphere radius', val(i.sphereRadiusM, 'm')], ['Rod height above the roof', val(i.rodHeightM, 'm')], ['Down conductor spacing', val(i.downSpacingM, 'm')]]
+        : [['Rolling sphere radius', val(i.sphereRadiusM, 'm')], ['ESE terminal height above the roof', val(i.eseMastM, 'm')], ['ESE advance time ΔT', val(i.eseDeltaTUs, 'µs')], ['Down conductors for each ESE terminal', val(i.eseDownPerTerminal, '')]];
+  const anySpd = boards.some((b) => !!b.spd);
   const all: LpsBlock[] = [
     ...(risk ? riskBlocks(k, risk) : []),
     { key: 'inputs', title: 'Inputs as entered', pairs: [
@@ -137,14 +146,7 @@ export function lightningReportBlocks(project: Project, i: LpsInputs, keys: LpsS
       ['Protection class', i.lpsClass ? `Class ${i.lpsClass}` : NOT],
       ['Risk assessment reference', i.riskRef?.trim() || NOT],
       ['Air termination method', `${sel.label} (${sel.reference})`],
-      ['Mesh size', val(i.meshM, 'm')],
-      ['Rolling sphere radius', val(i.sphereRadiusM, 'm')],
-      ['Down conductor spacing', val(i.downSpacingM, 'm')],
-      ['Rod height above the roof', val(i.rodHeightM, 'm')],
-      ['Protection angle', val(i.angleDeg, '°')],
-      ['ESE terminal height above the roof', val(i.eseMastM, 'm')],
-      ['ESE advance time ΔT', val(i.eseDeltaTUs, 'µs')],
-      ['Down conductors for each ESE terminal', val(i.eseDownPerTerminal, '')],
+      ...methodInputs,
       ['Earth pit at each down conductor', i.earthPitPerDown ? 'Yes' : 'No'],
       ['Earth resistance limit', val(i.earthLimitOhm, 'Ω')],
       ['Bonded to the main earth bar (MET)', i.bondedToMet ? 'Yes' : 'No']
@@ -164,10 +166,10 @@ export function lightningReportBlocks(project: Project, i: LpsInputs, keys: LpsS
       ['Earth pits', `${r.earthPits}`],
       ['Ring earth conductor', `${n2(r.ringConductorM)} m (building perimeter)`]
     ] },
-    { key: 'surge', title: 'Surge protection at the boards', table: {
+    { key: 'surge', title: 'Surge protection at the boards', ...(anySpd ? { table: {
       headers: ['Board', 'Kind', 'Surge protection (set on the SLD)'],
       rows: boards.map((b) => [b.id, b.kind ?? '—', SPD_TYPES.find((x) => x.value === b.spd)?.label ?? 'Not set'])
-    } },
+    } } : { notes: ['SPD not assigned on any board.'] }) },
     { key: 'quantities', title: `Quantities — ${sel.label}`, table: {
       headers: ['Item', 'Quantity', 'Unit'],
       rows: [
@@ -203,13 +205,17 @@ export function buildLightningReportHtml(project: Project, keys: LpsSectionKey[]
   const i = project.lightning ?? { lengthM: 0, widthM: 0, heightM: 0, method: 'mesh' as const };
   const r = lightningProtection(i);
   const body = lightningReportBlocks(project, i, keys, r).map((b) => {
-    const pairs = b.pairs ? `<table>${b.pairs.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</table>` : '';
-    const table = b.table ? (b.table.rows.length
-      ? `<table><tr>${b.table.headers.map((h) => `<th style="width:auto">${esc(h)}</th>`).join('')}</tr>${b.table.rows.map((row) => `<tr>${row.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>`
-      : '<p class="note">None.</p>') : '';
+    const pairs = b.pairs?.length ? `<table><tbody>${b.pairs.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table>` : '';
+    const table = b.table && b.table.rows.length
+      ? (() => {
+        const { headers, rows } = dropBlankColumns(b.table.headers, b.table.rows);
+        return `<table><thead><tr>${headers.map((h) => `<th style="width:auto">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((row) => `<tr>${row.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+      })()
+      : '';
     const drawing = b.layout ? lightningLayoutSvg(i, r) : b.riskSketch ? riskAreaSvg(i, lightningRisk(studyRiskInputs(i))) : '';
     const notes = (b.notes ?? []).map((t) => `<p class="note">${esc(t)}</p>`).join('');
+    if (!pairs && !table && !drawing && !notes) return '';
     return `<h2>${esc(b.title)}</h2>${pairs}${table}${drawing}${notes}`;
   }).join('');
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(project.name)} — Lightning protection</title><style>${SHEET_CSS}</style></head><body><section class="page">${sheetHead(project, 'Lightning protection — concept calculation')}${body}</section></body></html>`;
+  return printDoc(project, { title: `${project.name} — Lightning protection`, headRight: 'Lightning protection', footer: docFooter(project), body: `<style>${SHEET_CSS}</style><section class="sheet">${sheetHead('Lightning protection — concept calculation')}${body}</section>` });
 }
