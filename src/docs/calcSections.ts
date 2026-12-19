@@ -8,7 +8,7 @@ import { sizeGeneratorByBoards, sizeTransformers, txGenPlanOf } from '../calc/tx
 import { settingsOf, type Feeder } from '../types';
 import type { CalcData, Cell, Scope, Section } from './studyReport';
 import { groupBy } from '../util/sets';
-import { fig } from '../util/format';
+import { fig } from './report';
 
 /** The standard layout of every calculation section of the design report:
  *   INPUT → DESIGN CRITERIA → METHOD → RESULT → SELECTION → VERIFICATION → STATUS
@@ -101,12 +101,12 @@ export function structureSection(s: Section, data: CalcData, scope: Scope): Sect
       s.inputs = [['Earthing arrangement', 'TN-S'], ['Supply loop (Ze)', 'From the source impedance to each board']];
       s.criteria = [['Disconnection time', `IEC 60364-4-41 Table 41.1: 0.4 s final circuits, 5 s distribution circuits${p.strictFinalDisconnection ? '; project rule: 0.4 s for every final circuit ≤ 63 A' : ''}`],
         ['Fault current', `Minimum, c = 0.95${p.sensitivityMargin && p.sensitivityMargin > 1 ? `; instantaneous trip when If ≥ ${p.sensitivityMargin} × Ia` : ''}`], ...(s.criteria ?? [])];
-      s.verification = { title: 'Earth fault loop on each board', headers: ['Board', 'Circuits', 'Highest Zs ÷ max Zs', 'Pass / check / fail', 'Status'],
+      s.verification = { title: 'Earth fault loop on each board', headers: ['Board', 'Circuits', 'Highest Zs ÷ max Zs (%)', 'Pass / check / fail', 'Status'],
         rows: scope.boards.flatMap((b) => {
           const here = onBoard(b.id);
           if (!here.length) return [];
           const st = here.map((e) => e.status);
-          return [[b.id, here.length, `${fig.loading(Math.max(...here.map((e) => e.zsOhm / e.maxZsOhm)) * 100)} %`, counts(st), S(worst(st))]];
+          return [[b.id, here.length, fig.loading(Math.max(...here.map((e) => e.zsOhm / e.maxZsOhm)) * 100), counts(st), S(worst(st))]];
         }) };
       toAppendix(s, ['Earth fault loop']);
       break;
@@ -119,13 +119,13 @@ export function structureSection(s: Section, data: CalcData, scope: Scope): Sect
       const tx = sizeTransformers(p, plan).filter((r) => scope.ids.has(r.board.id));
       const gen = sizeGeneratorByBoards(p, plan);
       s.criteria = [['Future growth', `${set.futureGrowthPct} %`], ['Transformer design loading', `≤ ${set.transformerMaxLoadingPct} %`], ['Generator design loading', `≤ ${set.generatorMaxLoadingPct} %`]];
-      const rows: Cell[][] = tx.map((r) => [`Transformer ${r.board.id}`, fig.power(r.demandKva), fig.power(r.designKva), r.recommendedKva ? `${r.recommendedKva} kVA` : '—',
-        r.installedKva ?? '—', r.loadingPct !== undefined ? `${fig.loading(r.loadingPct)} %` : '—', r.installedKva ? fig.power(r.installedKva - r.demandKva) : '—',
+      const rows: Cell[][] = tx.map((r) => [`Transformer ${r.board.id}`, fig.power(r.demandKva), fig.power(r.designKva), r.recommendedKva ?? '—',
+        r.installedKva ?? '—', r.loadingPct !== undefined ? fig.loading(r.loadingPct) : '—', r.installedKva ? fig.power(r.installedKva - r.demandKva) : '—',
         r.adequate === false || !r.recommendedKva ? S('bad') : r.installedKva ? S('ok') : NC]);
-      if (gen.demandKw > 0 || gen.recommendedKva) rows.push(['Standby generator', fig.power(gen.demandKva), fig.power(Math.max(gen.runningDesignKva, gen.startDesignKva)), gen.recommendedKva ? `${gen.recommendedKva} kVA` : '—',
-        gen.installedKva ?? '—', gen.installedKva ? `${fig.loading((gen.demandKva / gen.installedKva) * 100)} %` : '—', gen.installedKva ? fig.power(gen.installedKva - gen.demandKva) : '—',
+      if (gen.demandKw > 0 || gen.recommendedKva) rows.push(['Standby generator', fig.power(gen.demandKva), fig.power(Math.max(gen.runningDesignKva, gen.startDesignKva)), gen.recommendedKva ?? '—',
+        gen.installedKva ?? '—', gen.installedKva ? fig.loading((gen.demandKva / gen.installedKva) * 100) : '—', gen.installedKva ? fig.power(gen.installedKva - gen.demandKva) : '—',
         gen.installedOk === false || !gen.recommendedKva ? S('bad') : gen.installedKva ? S('ok') : NC]);
-      s.verification = { title: 'Capacity verification', headers: ['Equipment', 'Calculated demand (kVA)', 'Required capacity (kVA)', 'Selected', 'Installed (kVA)', 'Loading', 'Spare (kVA)', 'Status'], rows };
+      s.verification = { title: 'Capacity verification', headers: ['Equipment', 'Calculated demand (kVA)', 'Required capacity (kVA)', 'Selected (kVA)', 'Installed (kVA)', 'Loading (%)', 'Spare (kVA)', 'Status'], rows };
       toAppendix(s, ['Standby generator — loads']);
       break;
     }
@@ -153,8 +153,8 @@ export function loadSection(data: CalcData, scope: Scope, title: string): Sectio
     tables: [
       { title: 'Load at each board', headers: ['Board', 'Connected (kW)', 'Demand (kW)', 'Demand ÷ connected', 'Demand (kVA)', 'PF', 'Current (A)'],
         rows: sums.map((s) => [s.board.id, fig.power(s.connectedKw), fig.power(s.demandKw), s.connectedKw > 0 ? fig.ratio(s.demandKw / s.connectedKw) : '—', fig.power(s.demandKva), fig.ratio(s.powerFactor), fig.current(s.currentA)]) },
-      ...(tx.length ? [{ title: 'Design load of each main board', headers: ['Main board', 'Maximum demand (kVA)', 'Future growth', 'Required capacity (kVA)'],
-        rows: tx.map((r) => [r.board.id, fig.power(r.demandKva), `${set.futureGrowthPct} %`, fig.power(r.designKva)]) }] : [])
+      ...(tx.length ? [{ title: 'Design load of each main board', headers: ['Main board', 'Maximum demand (kVA)', 'Future growth (%)', 'Required capacity (kVA)'],
+        rows: tx.map((r) => [r.board.id, fig.power(r.demandKva), set.futureGrowthPct, fig.power(r.designKva)]) }] : [])
     ]
   };
 }
@@ -173,9 +173,9 @@ export function distributionSection(data: CalcData, scope: Scope, title: string)
     method: ['Board demand from the load flow; loading = demand current ÷ the board\'s rated current (when entered).'],
     summary: [{ label: 'Boards', value: String(sums.length) }, { label: 'Major feeders', value: String(major.length) }, ...(statuses.length ? [{ label: 'Checks', value: counts(statuses) + ' (pass / check / fail)', status: worst(statuses) }] : [])],
     tables: [
-      { title: 'Distribution boards', headers: ['Board', 'Type', 'Fed from', 'Bus rating (A)', 'Demand (A)', 'Loading', 'Ik″ (kA)'],
+      { title: 'Distribution boards', headers: ['Board', 'Type', 'Fed from', 'Bus rating (A)', 'Demand (A)', 'Loading (%)', 'Ik″ (kA)'],
         rows: sums.map((s) => [s.board.id, s.board.kind ?? (s.board.upstreamId ? 'DB' : 'MDB'), s.board.upstreamId ?? 'Supply', boardRatedA(s.board) ?? 'Not defined', fig.current(s.currentA),
-          s.loadingPct === undefined ? '—' : { v: `${fig.loading(s.loadingPct)} %`, s: s.loadingStatus ?? 'ok' }, fig.fault(s.faultKA)]) },
+          s.loadingPct === undefined ? '—' : { v: String(fig.loading(s.loadingPct)), s: s.loadingStatus ?? 'ok' }, fig.fault(s.faultKA)]) },
       { title: 'Major feeders', headers: ['From', 'To', 'Breaker', 'Cable', 'Ib (A)', 'Iz (A)', 'Status'],
         rows: major.map((r) => [r.feeder.boardId, r.feeder.feedsBoardId!, `${r.feeder.breakerRatingA} A ${breakerTypeOf(r.feeder)}`, cableSizeText(r.feeder), fig.current(r.breakerIb ?? r.ib), fig.current(r.ampacity), S(worst([r.protectionStatus, r.ampacityStatus]))]) }
     ]

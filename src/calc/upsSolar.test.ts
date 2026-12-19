@@ -126,7 +126,7 @@ describe('UPS and PV reports', () => {
     expect(u).toContain('20 kVA / 18 kW');
     expect(u).toContain('32 × 12 V 33 Ah');
     const p = buildPvReportHtml(sampleProject, PV_DEFAULTS, sizePv(PV_DEFAULTS));
-    expect(p).toContain('91 panels = 50.05 kWp');
+    expect(p).toContain('91 panels = 50.0 kWp');
     expect(p).toContain('7 strings of 13');
     expect(p).not.toContain('class="bad"');
   });

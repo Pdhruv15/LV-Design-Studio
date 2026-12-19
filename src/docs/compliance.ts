@@ -7,10 +7,9 @@ import { boardRatedA, boardSummary } from '../calc/summary';
 import { sizeGeneratorByBoards, sizeTransformers, txGenPlanOf } from '../calc/txGen';
 import { sizeUps } from '../calc/ups';
 import { settingsOf } from '../types';
-import { dropBlankColumns, esc } from './report';
+import { dropBlankColumns, esc, fig, isNumericCell, isNumericColumn } from './report';
 import { PRINT, statusSpan } from './printStyles';
 import type { CalcData, Cell, Scope, Table } from './studyReport';
-import { fig } from '../util/format';
 
 /** Results and compliance layer of the design report: equipment, load and
  * cable summaries, the master compliance table and a few engineering charts.
@@ -51,17 +50,17 @@ export function buildResults(data: CalcData, scope: Scope): Results {
 
   // ---- Equipment summary
   const equipment: Table[] = [];
-  if (tx.length) equipment.push({ title: 'Transformers', headers: ['Main board', 'Installed (kVA)', '%Z', 'Required (kVA)', 'Demand (kVA)', 'Loading', 'Status'],
-    rows: tx.map((r) => [r.board.id, r.installedKva ?? 'Not defined', r.board.sourceImpedancePct ?? 'Not defined', fig.power(r.designKva), fig.power(r.demandKva), r.loadingPct !== undefined ? `${fig.loading(r.loadingPct)} %` : '—',
+  if (tx.length) equipment.push({ title: 'Transformers', headers: ['Main board', 'Installed (kVA)', '%Z', 'Required (kVA)', 'Demand (kVA)', 'Loading (%)', 'Status'],
+    rows: tx.map((r) => [r.board.id, r.installedKva ?? 'Not defined', r.board.sourceImpedancePct ?? 'Not defined', fig.power(r.designKva), fig.power(r.demandKva), r.loadingPct !== undefined ? fig.loading(r.loadingPct) : '—',
       C(r.adequate === false || !r.recommendedKva ? 'bad' : r.installedKva ? 'ok' : 'data')]) });
-  if (genNeeded) equipment.push({ title: 'Standby generator', headers: ['Essential demand (kVA)', 'Required (kVA)', 'Recommended', 'Installed (kVA)', 'Status'],
-    rows: [[fig.power(gen.demandKva), fig.power(Math.max(gen.runningDesignKva, gen.startDesignKva)), gen.recommendedKva ? `${gen.recommendedKva} kVA` : 'Above the largest set', gen.installedKva ?? 'Not defined',
+  if (genNeeded) equipment.push({ title: 'Standby generator', headers: ['Essential demand (kVA)', 'Required (kVA)', 'Recommended (kVA)', 'Installed (kVA)', 'Status'],
+    rows: [[fig.power(gen.demandKva), fig.power(Math.max(gen.runningDesignKva, gen.startDesignKva)), gen.recommendedKva ?? 'Above the largest set', gen.installedKva ?? 'Not defined',
       C(gen.installedOk === false || !gen.recommendedKva ? 'bad' : gen.installedKva ? 'ok' : 'data')]] });
-  equipment.push({ title: 'Distribution boards (MDB, SMDB, DB, MCC)', headers: ['Board', 'Type', 'Bus rating (A)', 'Demand (A)', 'Loading', 'Ik″ (kA)', 'Status'],
-    rows: sums.map((s) => [s.board.id, s.board.kind ?? (s.board.upstreamId ? 'DB' : 'MDB'), boardRatedA(s.board) ?? 'Not defined', fig.current(s.currentA), s.loadingPct === undefined ? '—' : `${fig.loading(s.loadingPct)} %`, fig.fault(s.faultKA),
+  equipment.push({ title: 'Distribution boards (MDB, SMDB, DB, MCC)', headers: ['Board', 'Type', 'Bus rating (A)', 'Demand (A)', 'Loading (%)', 'Ik″ (kA)', 'Status'],
+    rows: sums.map((s) => [s.board.id, s.board.kind ?? (s.board.upstreamId ? 'DB' : 'MDB'), boardRatedA(s.board) ?? 'Not defined', fig.current(s.currentA), s.loadingPct === undefined ? '—' : fig.loading(s.loadingPct), fig.fault(s.faultKA),
       C(s.loadingStatus ?? 'data')]) });
-  if (ups.length) equipment.push({ title: 'UPS', headers: ['UPS', 'Board', 'Load (kVA)', 'Selected (kVA)', 'Loading', 'Autonomy (min)', 'Status'],
-    rows: ups.map(({ u, r }) => [u.name, u.boardId ?? '—', fig.power(r.loadKva), r.upsKva ?? 'Above the data', r.loadingPct !== undefined ? `${fig.loading(r.loadingPct)} %` : '—', u.autonomyMin,
+  if (ups.length) equipment.push({ title: 'UPS', headers: ['UPS', 'Board', 'Load (kVA)', 'Selected (kVA)', 'Loading (%)', 'Autonomy (min)', 'Status'],
+    rows: ups.map(({ u, r }) => [u.name, u.boardId ?? '—', fig.power(r.loadKva), r.upsKva ?? 'Above the data', r.loadingPct !== undefined ? fig.loading(r.loadingPct) : '—', u.autonomyMin,
       C(!r.upsKva || r.busMismatch ? 'bad' : r.loadingPct !== undefined && r.loadingPct > u.maxLoadingPct ? 'warn' : 'ok')]) });
   if (banks.length) equipment.push({ title: 'Capacitor banks', headers: ['Location', 'Bank (kvar)', 'Steps', 'PF before → after', 'Target PF', 'Status'],
     rows: banks.map((r) => [r.label, fig.plain(r.bankKvar, 1), r.steps > 1 ? `${r.steps} × ${r.stepKvar}` : 'Fixed', `${fig.ratio(r.pfBefore)} → ${fig.pf3(r.pfAfter)}`, r.pfTarget, C(r.warn ? 'warn' : r.pfAfter >= r.pfTarget - 1e-6 ? 'ok' : 'warn')]) });
@@ -110,7 +109,7 @@ export function buildResults(data: CalcData, scope: Scope): Results {
   if (busy) compliance.push({ check: 'Board loading', item: busy.board.id, calculated: `${fig.current(busy.currentA)} A`, requirement: `${boardRatedA(busy.board)} A`, margin: `${fig.current(boardRatedA(busy.board)! - busy.currentA)} A`, status: worst(rated.map((s) => s.loadingStatus!)) });
   if (rated.length < sums.length) compliance.push({ check: 'Board loading', item: sums.filter((s) => s.loadingPct === undefined).map((s) => s.board.id).join(', '), calculated: '—', requirement: 'Bus rating not defined', margin: '—', status: 'data' });
   const zs = pick(earth, (e) => e.zsOhm / e.maxZsOhm);
-  if (zs) compliance.push({ check: 'Earth fault disconnection', item: zs.feeder.id, calculated: `Zs ${fig.ohm(zs.zsOhm)} Ω`, requirement: `≤ ${fig.ohm(zs.maxZsOhm)} Ω`, margin: `${fig.ohm(zs.maxZsOhm - zs.zsOhm)} Ω`, status: worst(earth.map((e) => e.status)) });
+  if (zs) compliance.push({ check: 'Earth fault disconnection', item: zs.feeder.id, calculated: `Zs ${fig.ohm(zs.zsOhm)} Ω`, requirement: zs.rcdMa && zs.maxZsOhm > 500 ? '> 500 Ω (RCD)' : `≤ ${fig.ohm(zs.maxZsOhm)} Ω`, margin: `${fig.ohm(zs.maxZsOhm - zs.zsOhm)} Ω`, status: worst(earth.map((e) => e.status)) });
   if (sel.length) {
     const partial = sel.filter((s) => s.status !== 'ok').length;
     compliance.push({ check: 'Selectivity', item: `${sel.length} breaker pairs`, calculated: `${sel.length - partial} total, ${partial} partial / to check`, requirement: 'Total selectivity', margin: '—', status: worst(sel.map((s) => s.status)) });
@@ -162,11 +161,14 @@ function barChart(rows: { label: string; bars: number[]; cap?: number; limit?: n
 
 // ---- HTML ------------------------------------------------------------------------
 
-const cell = (c: Cell) => (typeof c === 'object' && 's' in c ? `<td class="${c.s}">${statusSpan(esc(c.v))}</td>` : `<td>${esc(c)}</td>`);
+const cell = (c: Cell) => {
+  if (typeof c === 'object' && 's' in c) return `<td class="${c.s}${isNumericCell(c) ? ' n' : ''}">${statusSpan(esc(c.v))}</td>`;
+  return `<td${isNumericCell(c) ? ' class="n"' : ''}>${esc(c)}</td>`;
+};
 const table = (t: Table) => {
   if (!t.rows.length) return '';
   const { headers, rows } = dropBlankColumns(t.headers, t.rows);
-  return `${t.title ? `<h3>${esc(t.title)}</h3>` : ''}<table><thead><tr>${headers.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map(cell).join('')}</tr>`).join('')}</tbody></table>`;
+  return `${t.title ? `<h3>${esc(t.title)}</h3>` : ''}<table><thead><tr>${headers.map((h, i) => `<th${isNumericColumn(rows, i) ? ' class="n"' : ''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map(cell).join('')}</tr>`).join('')}</tbody></table>`;
 };
 
 /** "Results summary" and "Compliance summary" sections, each {title, html}; numbered by the report. */
@@ -180,7 +182,7 @@ export function resultsSections(r: Results, figureStart = 1): { title: string; h
   ${table(r.cables)}
   <p class="caption">Final circuits are on the DB load schedules.</p>`;
   const compliance = `
-  <p class="overall">Overall design status: <b class="${overall}">${REPORT_STATUS_TEXT[overall]}</b> <span>(${counts.map(([s, k]) => `${k} ${REPORT_STATUS_TEXT[s]}`).join(' · ') || 'no checks'})</span></p>
+  <p class="overall">Overall design status: <span class="${overall}">${statusSpan(REPORT_STATUS_TEXT[overall])}</span> <span>(${counts.map(([s, k]) => `${k} ${REPORT_STATUS_TEXT[s]}`).join(' · ') || 'no checks'})</span></p>
   <table><thead><tr><th>Design check</th><th>Governing item</th><th>Calculated</th><th>Requirement / selected</th><th>Margin</th><th>Status</th></tr></thead><tbody>
   ${r.compliance.map((c) => `<tr><td>${esc(c.check)}</td><td>${esc(c.item)}</td><td>${esc(c.calculated)}</td><td>${esc(c.requirement)}</td><td>${esc(c.margin)}</td><td class="${c.status}">${statusSpan(REPORT_STATUS_TEXT[c.status])}</td></tr>`).join('')}
   </tbody></table>

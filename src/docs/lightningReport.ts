@@ -5,7 +5,8 @@ import { boardsInSupplyOrder } from '../calc/summary';
 import { areaOf } from '../model/cadMeasure';
 import { SPD_TYPES, type Project } from '../types';
 import { docFooter, printDoc } from './printDoc';
-import { dropBlankColumns, esc } from './report';
+import { statusSpan } from './printStyles';
+import { dropBlankColumns, esc, reportStatusOf } from './report';
 import { SHEET_CSS, sheetHead } from './upsSolarReport';
 
 /** Lightning protection calculation report: the same content for the PDF sheet, the Word file and the page's
@@ -93,7 +94,7 @@ function riskBlocks(k: RiskInputs, risk: RiskResult): LpsBlock[] {
       headers: ['Protection', 'Damage probability (entered)', 'Risk per year', 'Against the tolerable risk'],
       rows: RISK_LEVELS.map((level, n) => {
         const row = risk.rows[n];
-        return [`${riskLevelLabel(level)}${risk.minimum === level ? ' (minimum)' : ''}`, fac(row.damageProbability), row.risk !== undefined ? riskText(row.risk) : '—', row.risk === undefined ? REPORT_STATUS_TEXT.data : row.ok ? 'OK' : 'Exceeds'];
+        return [`${riskLevelLabel(level)}${risk.minimum === level ? ' (minimum)' : ''}`, fac(row.damageProbability), row.risk !== undefined ? riskText(row.risk) : '—', row.risk === undefined ? REPORT_STATUS_TEXT.data : row.ok ? REPORT_STATUS_TEXT.ok : REPORT_STATUS_TEXT.bad];
       })
     }, notes: [...sens, least, riskScope(k)] },
     ...(on.length ? [{ key: 'risk' as const, title: 'Risk assessment — risk per year by component', table: {
@@ -209,7 +210,14 @@ export function buildLightningReportHtml(project: Project, keys: LpsSectionKey[]
     const table = b.table && b.table.rows.length
       ? (() => {
         const { headers, rows } = dropBlankColumns(b.table.headers, b.table.rows);
-        return `<table><thead><tr>${headers.map((h) => `<th style="width:auto">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((row) => `<tr>${row.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+        const num = (s: string) => /^-?[\d,]+(?:\.\d+)?$/.test(s.trim());
+        const numCol = (i: number) => rows.some((row) => num(row[i])) && rows.every((row) => row[i] === '—' || num(row[i]));
+        const cell = (c: string, i: number) => {
+          const st = reportStatusOf(c);
+          if (st) return `<td class="${st}">${statusSpan(esc(c))}</td>`;
+          return `<td${numCol(i) ? ' class="n"' : ''}>${esc(c)}</td>`;
+        };
+        return `<table><thead><tr>${headers.map((h, i) => `<th style="width:auto"${numCol(i) ? ' class="n"' : ''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((row) => `<tr>${row.map(cell).join('')}</tr>`).join('')}</tbody></table>`;
       })()
       : '';
     const drawing = b.layout ? lightningLayoutSvg(i, r) : b.riskSketch ? riskAreaSvg(i, lightningRisk(studyRiskInputs(i))) : '';

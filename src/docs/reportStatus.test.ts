@@ -46,6 +46,6 @@ describe('report statuses follow every check', () => {
     const data = withResults((r) => r.feeder.id === a.feeder.id ? { ...r, breakerFaultKA: 5, feeder: { ...r.feeder, breakerIcuKa: 10 } }
       : r.feeder.id === b.feeder.id ? { ...r, breakerFaultKA: 40, feeder: { ...r.feeder, breakerIcuKa: 50 } } : r.feeder.boardId === board.id ? { ...r, breakerFaultKA: 1, feeder: { ...r.feeder, breakerIcuKa: 100 } } : r);
     const row = buildSection('sc', data, scope).verification!.rows.find((r) => r[0] === board.id)!;
-    expect(row.slice(2, 6).map(String)).toEqual([b.feeder.id, '40.00', '50', '10.00']);
+    expect(row.slice(2, 6).map(String)).toEqual([b.feeder.id, '40.0', '50', '10.0']);
   });
 });

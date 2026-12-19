@@ -5,7 +5,7 @@ import { boardSummary } from '../calc/summary';
 import { buildSection, buildStudyReportHtml, drawingProject, scopeOf, scopeText, STUDIES, type CalcData } from './studyReport';
 import { buildStudyWorkbook } from './studyWorkbook';
 import { calcReportSections } from './calcReport';
-import { fig } from '../util/format';
+import { fig } from './report';
 
 const run = runCalculations(sampleProject);
 const data: CalcData = { project: run.project, results: run.results, earthing: run.earthing, selectivity: run.selectivity };
@@ -243,7 +243,7 @@ describe('MV generation in the study report', () => {
     expect(a1.headers).toEqual(['Grid source', 'Source', 'Kind', 'Sets × kVA', 'Rated (kVA)', 'Firm N−1 (kVA)', 'X″d (%)', 'In service']);
     expect(a1.headers).not.toContain('Bus');
     expect(a1.headers).not.toContain('kWh');
-    expect(a1.headers).not.toContain('Min load %');
+    expect(a1.headers).not.toContain('Min load (%)');
     expect(a1.headers).not.toContain('Step-up transformer');
     expect(a1.rows[0][2]).toBe('Genset');
 
@@ -276,7 +276,7 @@ describe('MV generation in the study report', () => {
 
     const sizing = buildSection('sizing', d, scope);
     const a1 = sizing.tables.find((t) => t.title === 'MV sources')!;
-    expect(a1.headers).toEqual(['Grid source', 'Source', 'Kind', 'Bus', 'Sets × kVA', 'Rated (kVA)', 'Firm N−1 (kVA)', 'kWh', 'Min load %', 'Step-up transformer', 'X″d / × In', 'In service']);
+    expect(a1.headers).toEqual(['Grid source', 'Source', 'Kind', 'Bus', 'Sets × kVA', 'Rated (kVA)', 'Firm N−1 (kVA)', 'kWh', 'Min load (%)', 'Step-up transformer', 'X″d / × In', 'In service']);
     const pvRow = a1.rows.find((row) => row[1] === 'Solar PV')!;
     expect(pvRow[2]).toBe('Solar PV');
     expect(pvRow[6]).toBe('—'); // grid-following PV has no firm capacity

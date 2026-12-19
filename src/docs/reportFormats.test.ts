@@ -10,7 +10,8 @@ import { buildDashboard } from '../calc/dashboard';
 import { vdCandidates, vdRows } from '../calc/voltageDrop';
 import { issueRevision, revisionStamp } from '../model/revisions';
 import type { Feeder, Project } from '../types';
-import { fig, Figure, fmtFixed } from '../util/format';
+import { Figure, fmtFixed, txt } from '../util/format';
+import { fig } from './report';
 import { printDocs } from '../../tests/fixtures/printDocs';
 import { buildResults } from './compliance';
 import { buildReportHtml } from './calcReport';
@@ -41,12 +42,24 @@ const root = p.boards.find((b) => !b.upstreamId)!;
 const rootSum = boardSummary(p, root);
 
 // Headings of the columns that hold ratings or typed limits: they print as written.
-const AS_WRITTEN = /rating|breaker|icu|installed|tap-off|bank|existing|allowable|limit \(%\)/i;
-// Decimals by heading, for the calculated columns.
-const DECIMALS: [RegExp, number][] = [
-  [/\((kW|kVA|kvar)\)$/, 2], [/\(A\)$/, 1], [/\(kA\)$/, 2], [/Neutral shift \(V\)$/, 2], [/\(V\)$/, 1], [/\(%\)$|% of nominal/, 2], [/\(Ω\)$/, 4],
-  [/^PF$|^PF (now|before)$|Demand ÷ connected|In ratio/, 2], [/^PF after$/, 3]
-];
+const AS_WRITTEN = /rating|breaker|icu|installed|tap-off|bank|existing|allowable|limit \(%\)|selected|recommended|share/i;
+// Expected decimals by heading and magnitude, matching IEC report number formats (Rule 2).
+const expectedDecimals = (t: Table, h: string, v: number): number | undefined => {
+  const a = Math.abs(v);
+  if (/\((kW|kVA|kvar)\)$/.test(h)) return a >= 100 ? 0 : 1;
+  if (/\(A\)$/.test(h)) return a >= 100 ? 0 : 1;
+  if (/\(kA\)$/.test(h)) return a >= 1 ? 1 : 2;
+  if (/Neutral shift \(V\)$/.test(h)) return 1;
+  if (/\(V\)$/.test(h)) return 0;
+  if (/Loading \(%\)|Highest Zs ÷ max Zs \(%\)|Unbalance \(%\)|Of its rating \(%\)|Min load \(%\)/.test(h)) return 0;
+  if (/^Margin \(%\)$/.test(h)) return /Voltage drop/i.test(t.title ?? '') ? 2 : 0;
+  if (/Voltage unbalance \(%\)/.test(h)) return 1;
+  if (/\(%\)$|% of nominal/.test(h)) return 2;
+  if (/\(Ω\)$/.test(h)) return a < 1 ? 3 : a <= 10 ? 2 : 0;
+  if (/^PF$|^PF (now|before)$|Demand ÷ connected|In ratio/.test(h)) return 2;
+  if (/^PF after$/.test(h)) return 3;
+  return undefined;
+};
 
 describe('every report column follows its rule', () => {
   const tables: Table[] = [
@@ -59,9 +72,10 @@ describe('every report column follows its rule', () => {
     for (const t of tables) t.rows.forEach((row) => row.forEach((c, i) => {
       const h = t.headers[i];
       if (AS_WRITTEN.test(h) || typeof c === 'string' || (typeof c === 'object' && 's' in c)) return;
-      const rule = DECIMALS.find(([re]) => re.test(h));
-      if (!rule) return;
-      expect(c instanceof Figure ? c.decimals : c, `${t.title} — ${h}`).toBe(rule[1]);
+      if (!(c instanceof Figure)) return;
+      const want = expectedDecimals(t, h, c.value);
+      if (want === undefined) return;
+      expect(c.decimals, `${t.title} — ${h} (${c.value})`).toBe(want);
       checked += 1;
     }));
     expect(checked).toBeGreaterThan(500);
@@ -84,13 +98,31 @@ describe('every report column follows its rule', () => {
     for (const row of cable.rows) {
       const id = String(row[0]).replace(' (incomer)', '');
       const r = run.results.find((x) => x.feeder.id === id)!;
-      expect((row[col('Ib (A)')] as Figure).value).toBe(Number(r.ib.toFixed(1)));
-      expect((row[col('Iz (A)')] as Figure).value).toBe(Number(r.ampacity.toFixed(1)));
+      expect((row[col('Ib (A)')] as Figure).value).toBe((fig.current(r.ib) as Figure).value);
+      expect((row[col('Iz (A)')] as Figure).value).toBe((fig.current(r.ampacity) as Figure).value);
       expect((row[col('ΔV total (%)')] as Figure).value).toBe(Number(r.vdTotalPct.toFixed(2)));
     }
     const load = sections.find((s) => s.key === 'load')!.tables[0].rows.find((r) => r[0] === root.id)!;
-    expect((load[1] as Figure).value).toBe(Number(rootSum.connectedKw.toFixed(2)));
-    expect((load[6] as Figure).value).toBe(Number(rootSum.currentA.toFixed(1)));
+    expect((load[1] as Figure).value).toBe((fig.power(rootSum.connectedKw) as Figure).value);
+    expect((load[6] as Figure).value).toBe((fig.current(rootSum.currentA) as Figure).value);
+  });
+
+  it('units appear once in column headers and are not repeated in numeric cells', () => {
+    for (const t of tables) {
+      t.headers.forEach((h, i) => {
+        const m = /\((%|kVA|kW|kvar|A|kA|V|m|m²|Ω)\)$/.exec(h);
+        if (!m) return;
+        const unit = m[1];
+        for (const row of t.rows) {
+          const c = row[i];
+          const text = String(typeof c === 'object' && 's' in c ? c.v : c);
+          if (text === '—' || text === '> 500 (RCD)') continue;
+          // Combined text cells (e.g. "100 A MCCB" or "fault 29.3 kA") are excluded from single-value unit checks.
+          if (/^[A-Za-z]|\b(MCB|MCCB|ACB|kVA|fault)\b/.test(text)) continue;
+          expect(text.endsWith(` ${unit}`), `${t.title} — ${h}: "${text}" repeats ${unit}`).toBe(false);
+        }
+      });
+    }
   });
 
   it('a power factor checked against its target keeps three decimals', () => {
@@ -102,14 +134,14 @@ describe('every report column follows its rule', () => {
 });
 
 describe('the same value reads the same in every report', () => {
-  const kw = fmtFixed(rootSum.connectedKw, 2);
-  const ib = fmtFixed(run.results.find((r) => r.feeder.id === 'INC-GF')!.ib, 1);
+  const kw = String(fig.power(rootSum.connectedKw));
+  const ib = String(fig.current(run.results.find((r) => r.feeder.id === 'INC-GF')!.ib));
   const textOf = (xml: string) => xml.replace(/<[^>]+>/g, ' ');
 
   it('in the PDFs', () => {
     expect(kw).toMatch(/,/);
-    expect(buildReportHtml(p)).toContain(`<td>${kw}</td>`);
-    expect(buildReportHtml(p)).toContain(`<td>${ib}</td>`);
+    expect(buildReportHtml(p)).toContain(`<td class="n">${kw}</td>`);
+    expect(buildReportHtml(p)).toContain(`<td class="n">${ib}</td>`);
     expect(buildStudyReportHtml(p, scope, sections, { title: 'T' }, {}, { designBasis: true, results: true, data })).toContain(`<b>${kw} kW</b>`);
     expect(buildVdReportHtml(p, vdRows(p, vdCandidates(p).map((f) => f.id)), 'Entire system')).toContain(ib);
     expect(conceptReportHtml(conceptReport(p))).toContain(`${kw} kW`);
@@ -120,15 +152,14 @@ describe('the same value reads the same in every report', () => {
     const text = textOf(await (await JSZip.loadAsync(bytes)).file('word/document.xml')!.async('string'));
     expect(text).toContain(`${kw} kW`);
     expect(text).toContain(ib);
-    expect(text).not.toContain(`${Math.round(rootSum.connectedKw).toLocaleString('en-US')} kW`);
   });
 
-  it('the project summary keeps its headline figures whole, as approved, and loading to one decimal', () => {
+  it('the project summary keeps its headline figures whole and loading whole percent', () => {
     const d = buildDashboard(p, run);
     const html = buildDashboardHtml(p, d);
     expect(html).toContain(`>${fmtFixed(d.connectedKw, 0)} kW<`);
     expect(html).not.toContain(fmtFixed(d.connectedKw, 2));
-    expect(html).toContain(`${fmtFixed(d.transformers[0].loadingPct, 1)} %`);
+    expect(html).toContain(`${fig.loading(d.transformers[0].loadingPct)} %`);
   });
 
   it('ratings read as an engineer writes them in the concept report and the design basis', () => {
@@ -148,11 +179,11 @@ describe('Excel keeps real numbers', () => {
     const at = headers('Board');
     const row = sheet.getRow(at + 1);
     expect(row.getCell(1).value).toBe(root.id);
-    expect(row.getCell(2).value).toBe(Number(rootSum.connectedKw.toFixed(2)));
-    expect(row.getCell(2).numFmt).toBe('#,##0.00');
+    expect(row.getCell(2).value).toBe((fig.power(rootSum.connectedKw) as Figure).value);
+    expect(row.getCell(2).numFmt).toBe('#,##0');
     expect(row.getCell(5).value).toBe(Number(rootSum.powerFactor.toFixed(2)));
-    expect(row.getCell(6).numFmt).toBe('#,##0.0');
-    expect(row.getCell(9).numFmt).toBe('#,##0.0');
+    expect(row.getCell(6).numFmt).toBe('#,##0');
+    expect(row.getCell(9).numFmt).toBe('#,##0');
   });
 
   it('a rating stays a plain number and text stays text', () => {
@@ -171,17 +202,42 @@ describe('Excel keeps real numbers', () => {
 });
 
 describe('cells print with their format everywhere', () => {
-  it('PDF cells', () => {
-    expect(cellHtml(fig.power(1234.5))).toBe('<td>1,234.50</td>');
-    expect(cellHtml(1000)).toBe('<td>1000</td>');
+  it('PDF cells right-align numbers and style status words', () => {
+    expect(cellHtml(fig.power(1234.5))).toBe('<td class="n">1,235</td>');
+    expect(cellHtml(fig.power(38.04))).toBe('<td class="n">38.0</td>');
+    expect(cellHtml(1000)).toBe('<td class="n">1000</td>');
     expect(cellHtml('—')).toBe('<td>—</td>');
-    expect(cellHtml({ v: 'FAIL', s: 'bad' })).toContain('class="bad"');
+    expect(cellHtml({ v: 'FAIL', s: 'bad' })).toBe('<td class="bad"><span class="st">FAIL</span></td>');
+    expect(cellHtml({ v: '49', s: 'ok' })).toBe('<td class="ok n"><span class="st">49</span></td>');
+  });
+
+  it('shared report formatter follows IEC report number rules and leaves screen txt unchanged', () => {
+    expect([String(fig.fault(29.34)), String(fig.fault(0.85)), String(fig.fault(0.996))]).toEqual(['29.3', '0.85', '1.0']);
+    expect([String(fig.current(350.4)), String(fig.current(17728.7)), String(fig.current(43.7)), String(fig.current(99.96))]).toEqual(['350', '17,729', '43.7', '100']);
+    expect([String(fig.power(529.4)), String(fig.power(38.04)), String(fig.power(16.84)), String(fig.power(99.96))]).toEqual(['529', '38.0', '16.8', '100']);
+    expect([String(fig.volts(415.2)), String(fig.volts(234.4)), String(fig.neutralShift(0.12))]).toEqual(['415', '234', '0.1']);
+    expect([String(fig.pct(0.43)), String(fig.pct(2.57)), String(fig.loading(49.4)), String(fig.loading(55.6))]).toEqual(['0.43', '2.57', '49', '56']);
+    expect([String(fig.ratio(0.88)), String(fig.pf3(0.952))]).toEqual(['0.88', '0.952']);
+    expect([String(fig.ohm(0.396)), String(fig.ohm(2.45)), String(fig.ohm(15.2))]).toEqual(['0.396', '2.45', '15']);
+    expect([String(fig.maxZs(1517.469, true)), String(fig.maxZs(1517.469, false)), String(fig.maxZs(0.396, true))]).toEqual(['> 500 (RCD)', '1,517', '0.396']);
+    expect([String(fig.size(35.4)), String(fig.size(235.08)), String(fig.energy(82890.5)), String(fig.energy(12.54))]).toEqual(['35', '235', '82,891', '12.5']);
+    expect([String(fig.mvAm(1.512)), String(fig.mvAm(8.234)), String(fig.mvAm(0.144))]).toEqual(['1.51', '8.23', '0.144']);
+    // Screen formatter stays untouched
+    expect([txt.power(529.4), txt.current(350.4), txt.fault(29.34), txt.volts(415.2)]).toEqual(['529.40', '350.4', '29.34', '415.2']);
+  });
+
+  it('earth fault report caps RCD Max Zs at > 500 (RCD) instead of printing 4 decimals', () => {
+    const earth = buildSection('earth', data, scope).tables[0];
+    const maxCol = earth.headers.indexOf('Max Zs (Ω)');
+    const rcdRows = earth.rows.filter((r) => String(r[maxCol]) === '> 500 (RCD)');
+    expect(rcdRows.length).toBeGreaterThan(0);
+    for (const r of earth.rows) expect(String(r[maxCol])).not.toMatch(/\.\d{4}$/);
   });
 
   it('a figure is never mistaken for a status', () => {
     const cells: Cell[][] = [['A', fig.power(1234.5), { v: 'FAIL', s: 'bad' }]];
     const open = unresolvedChecks([{ key: 'lf', title: 'T', method: [], summary: [], statuses: [], tables: [{ headers: ['Item', 'kW', 'Result'], rows: cells }] }]);
-    expect(open).toEqual([{ study: 'T', item: 'A', check: 'kW: 1,234.50', value: 'FAIL', status: 'bad' }]);
+    expect(open).toEqual([{ study: 'T', item: 'A', check: 'kW: 1,235', value: 'FAIL', status: 'bad' }]);
   });
 
   it('the voltage drop CSV keeps plain numbers, so a spreadsheet reads them', () => {

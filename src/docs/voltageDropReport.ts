@@ -1,7 +1,7 @@
 import { groupByPanel, type VdRow } from '../calc/voltageDrop';
 import { STATUS_TEXT } from '../calc/statusText';
 import { cableSizeText } from '../calc/electrical';
-import { ATTENTION_MAX, esc, PLAIN_CSS, reportHead, tally } from './report';
+import { ATTENTION_MAX, esc, fig, PLAIN_CSS, reportHead, tally } from './report';
 import { statusSpan } from './printStyles';
 import { destMarker } from './outline';
 import { docFooter, printDoc } from './printDoc';
@@ -9,7 +9,6 @@ import type { Project } from '../types';
 import type { RiserVd } from '../calc/busbar';
 import { motorStartVdLimit } from '../calc/voltageDrop';
 import { resistanceFactor } from '../calc/electrical';
-import { fig } from '../util/format';
 
 export const VD_HEADERS = [
   'Ref', 'From panel', 'To', 'Type', 'Load (kW)', 'PF', 'Ib (A)', 'Phase', 'Cable (Cu)', 'Length (m)',
@@ -27,7 +26,7 @@ export const startText = (r: VdRow) => (r.startPct === undefined ? '' : `${fig.p
 export function vdCells(r: VdRow): string[] {
   return [
     r.feeder.id, r.from.id, r.toName, r.toType, String(fig.power(r.loadKw)), String(fig.ratio(r.pf)), String(fig.current(r.ib)), r.threePhase ? '3-ph' : '1-ph',
-    cableText(r), n(r.feeder.lengthM, 0), n(r.mvPerAm, 3), n(r.vdV, 2), String(fig.pct(r.vdPct)), String(fig.pct(r.upstreamPct)),
+    cableText(r), String(fig.size(r.feeder.lengthM)), String(fig.mvAm(r.mvPerAm)), String(fig.fixed(r.vdV, 2)), String(fig.pct(r.vdPct)), String(fig.pct(r.upstreamPct)),
     String(fig.pct(r.totalPct)), n(r.limitPct, 1), startText(r), STATUS_TEXT[r.status], [r.vdBasis && r.vdBasis.phase !== r.vdBasis.currentPhase ? `Vd on phase ${r.vdBasis.phase}: ${fig.current(r.vdBasis.a)} A at PF ${n(r.vdBasis.pf, 3)}${r.vdBasis.leading ? ' leading' : ''} (Ib on ${r.vdBasis.currentPhase})` : '', r.feeder.remarks ?? ''].filter(Boolean).join('; ')
   ];
 }
@@ -75,7 +74,7 @@ export function buildVdReportHtml(project: Project, rows: VdRow[], scope: string
     <tr><th colspan="2">Limit</th><td colspan="2" class="n">${esc(limitText)}</td></tr></table>
     <div class="box"><b>${attention.length ? `Needs attention (${attention.length})` : 'Nothing needs attention — every cable is within the limit'}</b>${shown.length ? `<table class="grid">
       <tr><th>Cable</th><th>From → to</th><th class="n">This cable (%)</th><th class="n">Upstream (%)</th><th class="n">Total (%)</th><th>Result</th></tr>
-      ${shown.map((a) => `<tr><td>${esc(a.ref)}</td><td>${esc(a.path)}</td><td class="n">${a.vd}</td><td class="n">${a.up}</td><td class="n">${Number.isFinite(a.total) ? String(fig.pct(a.total)) : 'Not calculated'}</td><td class="${a.st}">${STATUS_TEXT[a.st]}</td></tr>`).join('')}</table>` : ''}
+      ${shown.map((a) => `<tr><td>${esc(a.ref)}</td><td>${esc(a.path)}</td><td class="n">${a.vd}</td><td class="n">${a.up}</td><td class="n">${Number.isFinite(a.total) ? String(fig.pct(a.total)) : 'Not calculated'}</td><td class="${a.st}">${statusSpan(STATUS_TEXT[a.st])}</td></tr>`).join('')}</table>` : ''}
     ${attention.length > ATTENTION_MAX ? `<p class="note">…and ${attention.length - ATTENTION_MAX} more — all ${attention.length} are listed under “Items needing attention” below.</p>` : ''}</div></div>`;
   // Every cable or riser that fails or needs a look, none left out.
   const allItems = attention.length > ATTENTION_MAX ? `<h2>Items needing attention (all ${attention.length})</h2><table class="grid"><thead>
@@ -88,7 +87,7 @@ export function buildVdReportHtml(project: Project, rows: VdRow[], scope: string
       const cols = printedColumns(rs, sameLimit);
       const head = `<tr>${cols.map((i) => `<th${cls(VD_HEADERS[i])}>${esc(VD_HEADERS[i])}</th>`).join('')}</tr>`;
       const lines = rs
-        .map((r) => { const c = vdCells(r); return `<tr>${cols.map((i) => (VD_HEADERS[i] === 'Result' ? `<td class="${r.status}">${esc(c[i])}</td>` : `<td${cls(VD_HEADERS[i])}>${esc(c[i])}</td>`)).join('')}</tr>`; })
+        .map((r) => { const c = vdCells(r); return `<tr>${cols.map((i) => (VD_HEADERS[i] === 'Result' ? `<td class="${r.status}">${statusSpan(esc(c[i]))}</td>` : `<td${cls(VD_HEADERS[i])}>${esc(c[i])}</td>`)).join('')}</tr>`; })
         .join('');
       return `<h2 id="vd-${esc(board.id)}">${destMarker(`vd-${board.id}`, `${board.id} – ${board.name}`)}${esc(board.id)} – ${esc(board.name)}${board.kind ? ` (${esc(board.kind)})` : ''}</h2><table class="grid vd"><thead>${head}</thead><tbody>${lines}</tbody></table>`;
     })
@@ -112,7 +111,7 @@ ${risers.map((v) => `<h2>Busbar riser ${esc(v.riser.name)} — from ${esc(v.rise
 <p>Design current ${fig.current(v.designA)} A · z = ${(v.zOhmPerM * 1000).toFixed(3)} mΩ/m · concentrated length ${v.concentratedM.toFixed(1)} m (full current) · distributed length ${v.distributedM.toFixed(1)} m · upstream ${fig.pct(v.upstreamPct)} %<br>
 ${v.noType ? `<b class="bad">Not calculated — no busbar size in the data carries ${fig.current(v.designA)} A. ${STATUS_TEXT.bad}.</b>` : `Top tap-off: floor by floor <b class="${v.status}">${fig.pct(v.exactTopPct)} %</b> · uniformly distributed load check ΔV = √3 · I · z · (Lc + Ld/2): ${fig.pct(v.uniformTopPct)} %`}</p>
 <table class="grid"><thead><tr><th>Section</th><th>Part</th><th class="n">Length (m)</th><th class="n">Current (A)</th><th class="n">Vd (%)</th><th class="n">Total at end (%)</th><th>Result</th></tr></thead><tbody>
-${v.noType ? '' : v.segments.map((g) => { const st = g.cumPct > v.limitPct ? 'bad' : g.cumPct > v.limitPct * 0.85 ? 'warn' : 'ok'; return `<tr><td>${esc(g.label)}</td><td>${g.kind}</td><td class="n">${g.lengthM.toFixed(1)}</td><td class="n">${fig.current(g.currentA)}</td><td class="n">${g.vdPct.toFixed(3)}</td><td class="n">${fig.pct(g.cumPct)}</td><td class="${st}">${STATUS_TEXT[st]}</td></tr>`; }).join('')}
+${v.noType ? '' : v.segments.map((g) => { const st = g.cumPct > v.limitPct ? 'bad' : g.cumPct > v.limitPct * 0.85 ? 'warn' : 'ok'; return `<tr><td>${esc(g.label)}</td><td>${g.kind}</td><td class="n">${fig.fixed(g.lengthM, 1)}</td><td class="n">${fig.current(g.currentA)}</td><td class="n">${fig.pct(g.vdPct)}</td><td class="n">${fig.pct(g.cumPct)}</td><td class="${st}">${statusSpan(STATUS_TEXT[st])}</td></tr>`; }).join('')}
 </tbody></table>`).join('')}`;
 
   return printDoc(project, { title: `${project.name} — voltage drop calculation`, headRight: 'Voltage drop calculation',

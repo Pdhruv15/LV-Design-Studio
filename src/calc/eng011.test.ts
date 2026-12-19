@@ -87,7 +87,7 @@ describe('ENG-011: busbar riser voltage drop from each section’s P and Q', () 
       const v = riserVd(p, r);
       const html = buildVdReportHtml(p, [], 'All', [v]);
       expect(html).toContain(v.exactTopPct.toFixed(2));
-      for (const g of v.segments) expect(html).toContain(g.vdPct.toFixed(3));
+      for (const g of v.segments) expect(html).toContain(g.vdPct.toFixed(2));
     }
     // With a feeding board below the main board, the upstream drop is added once, riser-only stays the same.
     const sp = sampleProject;

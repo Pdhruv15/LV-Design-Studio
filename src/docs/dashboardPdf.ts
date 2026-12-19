@@ -2,9 +2,9 @@ import type { Project } from '../types';
 import { lengthText, sizesText, type DashBar, type Dashboard } from '../calc/dashboard';
 import { revisionStamp } from '../model/revisions';
 import { docFooter, printDoc } from './printDoc';
-import { esc } from './report';
+import { esc, fig } from './report';
 import { STUDY_LABEL } from '../calc/runs';
-import { fig, fmtDate, fmtTime } from '../util/format';
+import { fmtDate, fmtTime } from '../util/format';
 
 /** The project dashboard as a one-page A4 landscape summary (a cover sheet
  * for the client or a submission): project card, headline numbers, load by

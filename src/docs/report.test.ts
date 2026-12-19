@@ -39,6 +39,12 @@ describe('calculation report page 1', () => {
     expect(Number(all?.[1])).toBe(n);
     expect(all![0].match(/<tr><td class="(bad|warn)">/g)).toHaveLength(n);
     expect(all![0].match(/<tbody>[\s\S]*<\/tbody>/)![0]).not.toMatch(/>PASS</);
+    // Rule 4: no separate Value column repeating the status word, and FAIL is boxed via statusSpan.
+    expect(all![0]).not.toContain('<th>Value</th>');
+    expect(all![0]).toContain('<td class="bad"><span class="st">FAIL</span></td>');
+    // Overall PASS stays plain (<span class="ok">), not bold (<b>).
+    expect(buildReportHtml(sampleProject)).not.toMatch(/Overall status: <b class="ok">/);
+    expect(buildReportHtml(sampleProject)).toMatch(/Overall status: <span class="ok"><span class="st">PASS<\/span><\/span>/);
   });
 
   it('has a page-numbered running header and footer with doc no · rev · date and no app version clutter', () => {

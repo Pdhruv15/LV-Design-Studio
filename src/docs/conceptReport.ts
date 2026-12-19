@@ -6,8 +6,8 @@ import { STAGE_INFO } from '../model/designStage';
 import { laBandText, laGenText, laTxText, loadAssessmentBasis, type LoadAssessmentBasis } from './designBasis';
 import { pageFrameCss } from './printDoc';
 import { PRINT_BASE_CSS } from './printStyles';
-import { esc } from './report';
-import { fig, fmtDate } from '../util/format';
+import { esc, fig } from './report';
+import { fmtDate } from '../util/format';
 
 /** The concept design report: one A4 page, black and white, for the end of the concept stage — building, area
  * schedule, maximum demand, supply and the room areas the architect must reserve. Built only from figures the app
@@ -77,22 +77,22 @@ export function conceptReportHtml(r: ConceptReport): string {
   const building = la
     ? kv([['Building type', esc(la.typeLabel)], ['GFA above ground', `${n(la.gfaM2)} m²`], ['Floors above ground', n(la.floors)], ['Basement car park', la.parkingM2 ? `${n(la.parkingM2)} m²` : 'None']])
     : `<p class="missing">Building type and GFA ${TO_CONFIRM} — no load assessment.</p>`;
-  const areas = la ? `<table><thead><tr><th>Space</th><th class="r">% of GFA</th><th class="r">Area (m²)</th><th class="r">Lighting (W/m²)</th><th class="r">Small power (W/m²)</th><th class="r">${la.acElectrical ? 'A/C, electrical (W/m²)' : 'Cooling, thermal (W/m²)'}</th></tr></thead><tbody>${la.rows.map((x) =>
-    `<tr><td>${esc(x.label)}</td><td class="r">${n(x.pct, 1)}</td><td class="r">${n(x.areaM2)}</td><td class="r">${n(x.ltg, 1)}</td><td class="r">${n(x.pwr, 1)}</td><td class="r">${n(x.clg)}</td></tr>`).join('')}
-    <tr class="total"><td>${la.outdoorM2 ? 'Total without outdoor spaces' : 'Total'}</td><td class="r">${n(la.pctTotal, 1)}</td><td class="r">${n(la.areaM2)}</td><td colspan="3"></td></tr></tbody></table>`
+  const areas = la ? `<table><thead><tr><th>Space</th><th class="n">% of GFA</th><th class="n">Area (m²)</th><th class="n">Lighting (W/m²)</th><th class="n">Small power (W/m²)</th><th class="n">${la.acElectrical ? 'A/C, electrical (W/m²)' : 'Cooling, thermal (W/m²)'}</th></tr></thead><tbody>${la.rows.map((x) =>
+    `<tr><td>${esc(x.label)}</td><td class="n">${fig.fixed(x.pct, 1)}</td><td class="n">${fig.size(x.areaM2)}</td><td class="n">${fig.fixed(x.ltg, 1)}</td><td class="n">${fig.fixed(x.pwr, 1)}</td><td class="n">${fig.fixed(x.clg, 0)}</td></tr>`).join('')}
+    <tr class="total"><td>${la.outdoorM2 ? 'Total without outdoor spaces' : 'Total'}</td><td class="n">${fig.fixed(la.pctTotal, 1)}</td><td class="n">${fig.size(la.areaM2)}</td><td colspan="3"></td></tr></tbody></table>`
     : `<p class="missing">Area schedule ${TO_CONFIRM}.</p>`;
-  const demand = la ? `<table><thead><tr><th>Category</th><th class="r">Connected (kW)</th><th class="r">Diversity</th><th class="r">Demand (kW)</th></tr></thead><tbody>${la.categories.map((c) =>
-    `<tr><td>${esc(c.label)}</td><td class="r">${fig.power(c.connectedKw)}</td><td class="r">${c.diversity === undefined ? '—' : n(c.diversity, 2)}</td><td class="r">${c.demandKw === undefined ? '—' : fig.power(c.demandKw)}</td></tr>`).join('')}
-    <tr class="total"><td>Total</td><td class="r">${fig.power(la.connectedKw)}</td><td></td><td class="r">${fig.power(la.sumDemandKw)}</td></tr></tbody></table>
-    ${kv([['Maximum demand', `<b>${fig.power(la.mdKw)} kW · ${fig.power(la.mdKva)} kVA</b> (coincidence ${n(la.coincidence, 2)}${la.sparePct ? `, ${n(la.sparePct)} % future spare` : ''}, PF ${n(la.pf, 2)})`], ['Load density', esc(laBandText(la))], ['Essential (generator) demand', `${fig.power(la.generatorKw)} kW`]])}`
-    : r.designed ? kv([['Connected load (SLD)', `${fig.power(r.designed.connectedKw)} kW`], ['Maximum demand (SLD)', `<b>${fig.power(r.designed.demandKw)} kW · ${fig.power(r.designed.demandKva)} kVA</b> (PF ${n(r.designed.pf, 2)})`]]) : '';
+  const demand = la ? `<table><thead><tr><th>Category</th><th class="n">Connected (kW)</th><th class="n">Diversity</th><th class="n">Demand (kW)</th></tr></thead><tbody>${la.categories.map((c) =>
+    `<tr><td>${esc(c.label)}</td><td class="n">${fig.power(c.connectedKw)}</td><td class="n">${c.diversity === undefined ? '—' : fig.ratio(c.diversity)}</td><td class="n">${c.demandKw === undefined ? '—' : fig.power(c.demandKw)}</td></tr>`).join('')}
+    <tr class="total"><td>Total</td><td class="n">${fig.power(la.connectedKw)}</td><td></td><td class="n">${fig.power(la.sumDemandKw)}</td></tr></tbody></table>
+    ${kv([['Maximum demand', `<b>${fig.power(la.mdKw)} kW · ${fig.power(la.mdKva)} kVA</b> (coincidence ${fig.ratio(la.coincidence)}${la.sparePct ? `, ${fig.loading(la.sparePct)} % future spare` : ''}, PF ${fig.ratio(la.pf)})`], ['Load density', esc(laBandText(la))], ['Essential (generator) demand', `${fig.power(la.generatorKw)} kW`]])}`
+    : r.designed ? kv([['Connected load (SLD)', `${fig.power(r.designed.connectedKw)} kW`], ['Maximum demand (SLD)', `<b>${fig.power(r.designed.demandKw)} kW · ${fig.power(r.designed.demandKva)} kVA</b> (PF ${fig.ratio(r.designed.pf)})`]]) : '';
   const supply = la ? kv([
-    ['Transformers', la.tx ? `${esc(laTxText(la.tx))}, each loaded to ${n(la.tx.maxLoadingPct)} % or less, ${n(la.tx.voltage)} V` : `<span class="missing">${la.mdKva > 0 ? 'No size fits — check the sizes and maximum loading' : TO_CONFIRM}</span>`],
+    ['Transformers', la.tx ? `${esc(laTxText(la.tx))}, each loaded to ${fig.loading(la.tx.maxLoadingPct)} % or less, ${n(la.tx.voltage)} V` : `<span class="missing">${la.mdKva > 0 ? 'No size fits — check the sizes and maximum loading' : TO_CONFIRM}</span>`],
     ...(la.tx ? [['LV incomer per transformer', `${fig.current(la.tx.incomerA)} A`] as [string, string]] : []),
     ['Standby generator', `${esc(laGenText(la))}${la.generatorKvaRequired > 0 ? ` (${fig.power(la.generatorKvaRequired)} kVA required)` : ''}`]
   ]) : sldTransformers(r) ?? `<p class="missing">Transformers and generator ${TO_CONFIRM} — size them from the load assessment.</p>`;
-  const rooms = r.rooms.length ? `<table class="rooms"><colgroup><col style="width:28%"><col style="width:18%"><col style="width:18%"><col style="width:18%"><col style="width:18%"></colgroup><thead><tr><th>Substation</th><th class="r">Transformers</th><th class="r">Substation / transformer room (m²)</th><th class="r">LV room (m²)</th><th class="r">Total (m²)</th></tr></thead><tbody>${r.rooms.map((x) =>
-    `<tr><td>${esc(x.name)}</td><td class="r">${x.transformers}${x.kva ? ` × ${fig.plain(x.kva)} kVA` : ''}</td>${x.error ? `<td colspan="3">${esc(x.error)}</td>` : `<td class="r">${x.substationM2 === undefined ? '—' : `min. ${n(x.substationM2, 2)}`}</td><td class="r">${x.lvM2 === undefined ? '—' : `min. ${n(x.lvM2, 2)}`}</td><td class="r">${x.totalM2 === undefined ? '—' : n(x.totalM2, 2)}</td>`}</tr>`).join('')}</tbody></table>
+  const rooms = r.rooms.length ? `<table class="rooms"><colgroup><col style="width:28%"><col style="width:18%"><col style="width:18%"><col style="width:18%"><col style="width:18%"></colgroup><thead><tr><th>Substation</th><th class="n">Transformers</th><th class="n">Substation / transformer room (m²)</th><th class="n">LV room (m²)</th><th class="n">Total (m²)</th></tr></thead><tbody>${r.rooms.map((x) =>
+    `<tr><td>${esc(x.name)}</td><td class="n">${x.transformers}${x.kva ? ` × ${fig.plain(x.kva)} kVA` : ''}</td>${x.error ? `<td colspan="3">${esc(x.error)}</td>` : `<td class="n">${x.substationM2 === undefined ? '—' : `min. ${fig.size(x.substationM2)}`}</td><td class="n">${x.lvM2 === undefined ? '—' : `min. ${fig.size(x.lvM2)}`}</td><td class="n">${x.totalM2 === undefined ? '—' : fig.size(x.totalM2)}</td>`}</tr>`).join('')}</tbody></table>
     <p class="note">Minimum areas to Dubai Municipality DM-D-013. Generator room and electrical risers: ${TO_CONFIRM}.</p>`
     : `<p class="missing">Substation and LV room areas ${TO_CONFIRM}.</p>`;
   const frameCss = pageFrameCss({ company: pj.company, logo: pj.logo, projectName: pj.name, title: 'Concept design report', footer: [pj.stamp, fmtDate(pj.date)].filter(Boolean).join(' · '), margin: '18mm 12mm 14mm 12mm' });

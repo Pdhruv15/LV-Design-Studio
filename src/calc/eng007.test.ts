@@ -59,7 +59,7 @@ describe('ENG-007: separate Voc and Vmp temperature coefficients', () => {
     expect(r.status).not.toBe('ok');
     const html = buildPvReportHtml(project, merged, r);
     expect(html).toMatch(/ESTIMATED: no datasheet Vmp coefficient/);
-    expect(html).toMatch(/OK \(estimated\)|Fail \(estimated\)/);
+    expect(html).toMatch(/WARNING<\/span><\/span> \(estimated\)|FAIL<\/span><\/span> \(estimated\)/);
   });
 
   it('a saved coefficient survives a save / reload and the report uses the same basis', () => {

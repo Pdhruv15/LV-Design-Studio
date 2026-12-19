@@ -21,9 +21,10 @@ describe('shared print styles', () => {
     }
   });
 
-  it('boxes a FAIL round the word, not the whole cell', () => {
+  it('boxes a FAIL round the word, not the whole cell, and provides right-aligned tabular-nums', () => {
     expect(statusSpan('FAIL')).toBe('<span class="st">FAIL</span>');
     expect(PRINT_BASE_CSS).toMatch(/\.bad > \.st \{ border:/);
+    expect(PRINT_BASE_CSS).toContain('font-variant-numeric: tabular-nums');
   });
 
   it('draws full-width table edges inside the printable area', () => {

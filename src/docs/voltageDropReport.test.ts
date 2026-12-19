@@ -67,6 +67,15 @@ describe('voltage drop report page 1', () => {
     const all = tight.match(/<h2>Items needing attention \(all (\d+)\)<\/h2>[\s\S]*?<\/table>/);
     expect(Number(all?.[1])).toBe(n);
     for (const r of rows.filter((x) => x.status !== 'ok')) expect(all![0]).toContain(`<td>${r.feeder.id}</td>`);
+    // Rule 4: FAIL is boxed with statusSpan in both summary and panel tables.
+    expect(tight).toContain('<td class="bad"><span class="st">FAIL</span></td>');
+    // Rule 2: mV/A/m prints 2 decimals for >= 1.0 and 3 decimals only for < 1.0.
+    const mvCol = VD_HEADERS.indexOf('mV/A/m');
+    for (const r of rows) {
+      const mv = vdCells(r)[mvCol];
+      if (r.mvPerAm >= 1) expect(mv).toMatch(/^\d+\.\d{2}$/);
+      else expect(mv).toMatch(/^0\.\d{3}$/);
+    }
   });
 });
 

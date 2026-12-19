@@ -14,6 +14,7 @@ import type { DrawingSet } from '../model/drawingSet';
 import { saveVariation } from '../model/variations';
 import type { Project, TrayPlan } from '../types';
 import { fmtFixed } from '../util/format';
+import { fig } from './report';
 import { buildBom } from '../calc/bom';
 import { printDocs } from '../../tests/fixtures/printDocs';
 import { buildBoqHtml, buildBoqWorkbook } from './boqWorkbook';
@@ -42,12 +43,12 @@ describe('cable and equipment schedules', () => {
   const col = (h: string) => cable.headers.indexOf(h);
 
   it('print the same current and voltage drop as the reports', () => {
-    expect(String(row[col('Ib (A)')])).toBe(fmtFixed(r.ib, 1));
+    expect(String(row[col('Ib (A)')])).toBe(String(fig.current(r.ib)));
     expect(String(row[col('Ib (A)')])).toMatch(/,/);
-    expect(String(row[col('Iz (A)')])).toBe(fmtFixed(r.ampacity, 1));
-    expect(String(row[col('Vd cable (%)')])).toBe(fmtFixed(r.vdPct, 2));
-    expect(String(row[col('Vd total (%)')])).toBe(fmtFixed(r.vdTotalPct, 2));
-    expect(scheduleHtml(project, cable, 'Cable schedule')).toContain(`<td>${fmtFixed(r.ib, 1)}</td>`);
+    expect(String(row[col('Iz (A)')])).toBe(String(fig.current(r.ampacity)));
+    expect(String(row[col('Vd cable (%)')])).toBe(String(fig.pct(r.vdPct)));
+    expect(String(row[col('Vd total (%)')])).toBe(String(fig.pct(r.vdTotalPct)));
+    expect(scheduleHtml(project, cable, 'Cable schedule')).toContain(`<td class="n">${fig.current(r.ib)}</td>`);
   });
 
   it('keep ratings and lengths as written', () => {
@@ -57,16 +58,16 @@ describe('cable and equipment schedules', () => {
     expect(mdb[3]).toBe('1600 A');
   });
 
-  it('print the fault level to 2 decimals', () => {
+  it('print the fault level per IEC report format (1 decimal ≥ 1 kA)', () => {
     const eq = equipmentSchedule(project);
     const mdb = eq.rows.find((x) => x[0] === 'MDB-1')!;
     const fault = boardSummary(project, project.boards.find((b) => b.id === 'MDB-1')!).faultKA;
-    expect(String(mdb[eq.headers.indexOf('Fault level (kA)')])).toBe(fmtFixed(fault, 2));
+    expect(String(mdb[eq.headers.indexOf('Fault level (kA)')])).toBe(String(fig.fault(fault)));
   });
 
   it('a CSV holds plain numbers, so a spreadsheet reads them', () => {
     const csv = csvRows(cable).find((x) => x[0] === `C-${incomer.id}`)!;
-    expect(csv[col('Ib (A)')]).toBe(Number(r.ib.toFixed(1)));
+    expect(csv[col('Ib (A)')]).toBe(Number(r.ib.toFixed(r.ib >= 100 ? 0 : 1)));
     expect(csv[col('Vd cable (%)')]).toBe(Number(r.vdPct.toFixed(2)));
     expect(csv.every((c) => typeof c !== 'object')).toBe(true);
   });
@@ -145,10 +146,12 @@ describe('cable tray schedule', () => {
   const plan = { ...emptyTrayPlan(), routes: [{ id: 'r', name: 'A', lengthM: 20, fittings: { bends: 2 }, cables: [{ id: 'c', cores: 4, csaMm2: 95, qty: 2 }, { id: 'e', cores: 1, csaMm2: 50, qty: 1 }] }] } as unknown as TrayPlan;
   const results = sizeAll(project, plan);
 
-  it('prints the weight to 2 decimals', () => {
+  it('prints the weight to 2 decimals, right-aligned, with spare % in the header only', () => {
     const html = buildTrayReportHtml(project, plan, results);
     expect(html).toContain(`cable weight ${fmtFixed(results[0].kgPerM, 2)} kg/m`);
-    expect(html).toContain(`<td>${fmtFixed(results[0].lines[0].kgPerM, 2)}</td>`);
+    expect(html).toContain(`<td class="n">${fmtFixed(results[0].lines[0].kgPerM, 2)}</td>`);
+    expect(html).toContain('<th class="n">Spare (%)</th>');
+    expect(html).not.toContain(`${Math.round(results[0].sparePctActual)} %</td>`);
   });
 
   it('keeps the weight a real number in Excel', () => {
@@ -174,12 +177,12 @@ describe('building summary', () => {
   b.levels = [{ id: 'G', name: 'Ground', kind: 'ground', heightM: 4.5, grossM2: 1234.5 }];
   const p = generateBuildingDbs({ ...sampleProject, building: { buildings: [b], rooms: [{ id: 'R1', buildingId: 'T1', levelId: 'G', name: 'Lobby', type: 'lobby', areaM2: 200 }], unitTypes: [] } } as unknown as Project, 'T1', 'MDB-1').project;
 
-  it('prints areas to 2 decimals', () => {
+  it('prints areas as whole m² and loads per IEC power format', () => {
     const html = buildingSummaryHtml(p, ['T1']);
-    expect(html).toContain('<td>1,234.50 m²</td>');
-    expect(html).toContain('<td>2,000.00 m²</td>');
-    expect(html).toContain('<td class="n">1,234.50</td>');
-    expect(html).toMatch(/TCL incl\. services [\d,]+\.\d\d kW/);
+    expect(html).toContain('<td>1,235 m²</td>');
+    expect(html).toContain('<td>2,000 m²</td>');
+    expect(html).toContain('<td class="n">1,235</td>');
+    expect(html).toMatch(/TCL incl\. services [\d,]+ kW/);
   });
 
   it('keeps areas real numbers in Excel, without rounding them', () => {

@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.544', date: '2026-12-20',
+    items: [
+      { title: 'Reports: consistent numbers and status words', text: 'PDF reports round currents, powers, fault levels and voltage drops the same way everywhere, give units once in the column heading, and use five status words: PASS, WARNING, FAIL, NOT CHECKED and DATA REQUIRED.' }
+    ]
+  },
+  {
     version: '2.543', date: '2026-12-20',
     items: [
       { title: 'Cleaner PDF reports', text: 'PDF reports share one header and footer with document number, revision, date and Page X of Y. Software labels, menu hints, empty columns and empty sections are left out, and tables no longer break badly across pages.' }

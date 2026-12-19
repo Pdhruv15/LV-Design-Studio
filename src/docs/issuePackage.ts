@@ -1,8 +1,9 @@
-import type { ReportStatus } from '../calc/statusText';
+import { REPORT_STATUS_TEXT, type ReportStatus } from '../calc/statusText';
 import type { Project } from '../types';
 import { currentRevision } from '../model/revisions';
-import { esc } from './report';
+import { esc, reportStatusOf } from './report';
 import { docFooter, printDoc } from './printDoc';
+import { statusSpan } from './printStyles';
 import type { Section } from './studyReport';
 import pkg from '../../package.json';
 import { displayVersion } from '../model/appVersion';
@@ -105,7 +106,7 @@ export function packageCoverHtml(project: Project, m: PackageMeta, parts: Packag
   <h2>Unresolved checks</h2>
   ${open.length
     ? `<p><span class="${fails ? 'bad' : 'warn'}">${fails} fail${fails === 1 ? '' : 's'} · ${open.length - fails} to check or not verified</span> — listed as the reports state them. These are open items of this issue, not hidden by it.</p>
-  <table><thead><tr><th>Study</th><th>Item</th><th>Check</th><th>Result</th></tr></thead><tbody>${open.map((u) => `<tr><td>${esc(u.study)}</td><td>${esc(u.item)}</td><td>${esc(u.check)}</td><td class="${u.status}">${esc(u.value)}</td></tr>`).join('')}</tbody></table>`
+  <table><thead><tr><th>Study</th><th>Item</th><th>Check</th><th>Result</th></tr></thead><tbody>${open.map((u) => `<tr><td>${esc(u.study)}</td><td>${esc(u.item)}</td><td>${esc(u.check)}</td><td class="${u.status}">${reportStatusOf(u.value) ? statusSpan(esc(u.value)) : `${statusSpan(REPORT_STATUS_TEXT[u.status])} — ${esc(u.value)}`}</td></tr>`).join('')}</tbody></table>`
     : '<p class="ok">None — every check in the studies of this package passes.</p>'}
   <h2>Assumptions and calculation basis</h2>
   ${basis.map((a) => `<p><b>${esc(a.study)}</b></p><ul>${a.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`).join('')}
