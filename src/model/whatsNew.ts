@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.545', date: '2026-12-20',
+    items: [
+      { title: 'Cleaner PDF reports', text: 'PDF reports share one header and footer with document number, revision, date and Page X of Y. Software labels, menu hints, empty columns and empty sections are left out, and tables no longer break badly across pages.' }
+    ]
+  },
+  {
     version: '2.544', date: '2026-12-19',
     items: [
       { title: 'Excel load schedules: long text wraps', text: 'Room and remarks text on exported schedules now wraps and the row grows to fit, and single-row RCBO and No-RCD labels stay level instead of being cut off.' }

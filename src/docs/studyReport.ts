@@ -35,7 +35,7 @@ import type { ResultLayers } from '../diagram/annotations';
 import type { ColorBy } from '../diagram/heatmap';
 import { currentRevision } from '../model/revisions';
 import type { Board, Feeder, GridSource, MvRelay, MvSource, MvSourceKind, Project, StudyReportKind, StudyReportSetup } from '../types';
-import { esc, REPORT_CSS } from './report';
+import { dropBlankColumns, esc, REPORT_CSS } from './report';
 import { PRINT, statusSpan } from './printStyles';
 import { destMarker } from './outline';
 import { buildResults, resultsSections } from './compliance';
@@ -856,10 +856,16 @@ export function sldStudies(keys: StudyReportKind[]): StudyReportKind[] {
   return withResults.length ? withResults : keys.filter((k) => k === 'schedules');
 }
 
+/** True when a study section has at least one row, feeder card or verification row to report. */
+export const hasSectionContent = (s: Section): boolean =>
+  s.tables.some((t) => t.rows.length > 0) || (s.cards?.length ?? 0) > 0 || (s.verification?.rows.length ?? 0) > 0;
+
 export const cellHtml = (c: Cell) => (typeof c === 'object' && 's' in c ? `<td class="${c.s}">${statusSpan(esc(c.v))}</td>` : `<td>${esc(c)}</td>`);
-export const tableHtml = (t: Table) => `${t.title ? `<h3>${esc(t.title)}</h3>` : ''}${t.rows.length
-  ? `<table><thead><tr>${t.headers.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r) => `<tr>${r.map(cellHtml).join('')}</tr>`).join('')}</tbody></table>`
-  : '<p class="note">Nothing in scope.</p>'}`;
+export const tableHtml = (t: Table) => {
+  if (!t.rows.length) return '';
+  const { headers, rows } = dropBlankColumns(t.headers, t.rows);
+  return `${t.title ? `<h3>${esc(t.title)}</h3>` : ''}<table><thead><tr>${headers.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map(cellHtml).join('')}</tr>`).join('')}</tbody></table>`;
+};
 export const kvHtml = (rows: [string, string][]) => `<table class="kv"><tbody>${rows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table>`;
 const cardHtml = (c: NonNullable<Section['cards']>[number]) => `<div class="card"><b>${esc(c.title)}</b><table><tbody>${c.rows.map(([k, v]) => `<tr><th>${esc(k)}</th>${cellHtml(v)}</tr>`).join('')}</tbody></table></div>`;
 
@@ -885,32 +891,33 @@ export interface ReportOptions { designBasis?: boolean; results?: boolean; data?
 
 /** Everything the design report contains, numbered — shared by the PDF (HTML) and Word builders. */
 export function planReport(project: Project, scope: Scope, sections: Section[], meta: ReportMeta, sldKeys: StudyReportKind[], opts: ReportOptions = {}) {
+  const active = sections.filter(hasSectionContent);
   const doc = reportDoc(project, meta);
-  const basisData = opts.designBasis ? buildDesignBasis(project, sections) : undefined;
+  const basisData = opts.designBasis ? buildDesignBasis(project, active) : undefined;
   const basis = basisData ? designBasisSections(basisData) : [];
   const resultsData = opts.results && opts.data ? buildResults(opts.data, scope) : undefined;
   const results = resultsData ? resultsSections(resultsData) : [];
-  const equipment = opts.results || sections.some((s) => s.key === 'dist' || s.key === 'sizing') ? equipmentData(project, scope.ids) : [];
-  const appendices = planAppendices(project, sections, sldKeys, equipment, basisData ?? (sections.length ? buildDesignBasis(project, sections) : undefined));
-  const numbered = numberSections([...basis, ...sections, ...results].map((s) => ({ title: s.title })));
+  const equipment = opts.results || active.some((s) => s.key === 'dist' || s.key === 'sizing') ? equipmentData(project, scope.ids) : [];
+  const appendices = planAppendices(project, active, sldKeys, equipment, basisData ?? (active.length ? buildDesignBasis(project, active) : undefined));
+  const numbered = numberSections([...basis, ...active, ...results].map((s) => ({ title: s.title })));
   const entries = [...numbered, ...appendices.map((a) => ({ number: `Appendix ${a.letter}`, title: a.title, level: 1, anchor: `app-${a.letter}` }))];
-  const basisNo = numbered.slice(0, basis.length), secNo = numbered.slice(basis.length, basis.length + sections.length), resNo = numbered.slice(basis.length + sections.length);
+  const basisNo = numbered.slice(0, basis.length), secNo = numbered.slice(basis.length, basis.length + active.length), resNo = numbered.slice(basis.length + active.length);
   /** The appendices holding a section's detail tables or its SLD. */
   const appendixOf = (s: Section) => appendices.filter((a) => a.tables.some((t) => t.section === s) || a.slds.includes(s.key));
-  const record = buildCalcRecord(project, { calculatedAt: opts.calculatedAt, current: opts.current, statuses: sections.flatMap((s) => s.statuses), warningsAt: 'see the Results summary under Contents' });
-  return { doc, basisData, basis, resultsData, results, appendices, entries, basisNo, secNo, resNo, appendixOf, record };
+  const record = buildCalcRecord(project, { calculatedAt: opts.calculatedAt, current: opts.current, statuses: active.flatMap((s) => s.statuses), warningsAt: 'see the Results summary under Contents' });
+  return { doc, sections: active, basisData, basis, resultsData, results, appendices, entries, basisNo, secNo, resNo, appendixOf, record };
 }
 
 /** The report as print-ready HTML: cover, document control, contents, design basis, the studies, results and
  * compliance, then the appendices (detail tables, A3 single line diagrams, references). */
 export function buildStudyReportHtml(project: Project, scope: Scope, sections: Section[], meta: ReportMeta, slds: Partial<Record<StudyReportKind, string>> = {}, opts: ReportOptions = {}): string {
   const rev = currentRevision(project);
-  const sldKeys = sections.filter((s) => slds[s.key]).map((s) => s.key);
+  const sldKeys = sections.filter((s) => hasSectionContent(s) && slds[s.key]).map((s) => s.key);
   const plan = planReport(project, scope, sections, meta, sldKeys, opts);
-  const { doc, basis, results, appendices, entries, basisNo, secNo, resNo } = plan;
+  const { doc, sections: active, basis, results, appendices, entries, basisNo, secNo, resNo } = plan;
   const cover = coverPageHtml(doc, [
-    ['Scope', scopeText(project, scope)], ['Studies', sections.map((s) => s.title).join('; ')], ['System', `${systemVoltageText(project)}, 3-phase + N, ${project.frequencyHz} Hz, TN-S`]
-  ], `<p class="note">Generated by LV Design Studio from the latest calculation run. Calculations cover the whole network; this report shows the part in scope. ${esc(CALC_DISCLAIMER)} Results must be checked by a qualified engineer before submission.${cableDataNotice(project) ? ` <b>${esc(cableDataNotice(project))}</b>` : ''}</p>`);
+    ['Scope', scopeText(project, scope)], ['Studies', active.map((s) => s.title).join('; ')], ['System', `${systemVoltageText(project)}, 3-phase + N, ${project.frequencyHz} Hz, TN-S`]
+  ], `<p class="note">Calculations cover the whole network; this report shows the part in scope. ${esc(CALC_DISCLAIMER)} Results must be checked by a qualified engineer before submission.${cableDataNotice(project) ? ` <b>${esc(cableDataNotice(project))}</b>` : ''}</p>`);
   const tableNo = { n: 0 };
   const basisHtml = basis.map((b, i) => `
 <section class="basis" id="${basisNo[i].anchor}">
@@ -919,12 +926,13 @@ export function buildStudyReportHtml(project: Project, scope: Scope, sections: S
   const contents = tocHtml(entries, opts.pages).replace('</section>', `
   <h3>Results summary</h3>
   <table><thead><tr><th>Section</th><th>Study</th><th>Result</th></tr></thead><tbody>
-    ${sections.map((s, i) => `<tr><td>${secNo[i].number}</td><td>${esc(s.title)}</td>${s.statuses.length ? `<td class="${worst(s.statuses)}">${esc(tally(s.statuses))}</td>` : '<td>—</td>'}</tr>`).join('')}
+    ${active.map((s, i) => `<tr><td>${secNo[i].number}</td><td>${esc(s.title)}</td>${s.statuses.length ? `<td class="${worst(s.statuses)}">${esc(tally(s.statuses))}</td>` : '<td>—</td>'}</tr>`).join('')}
   </tbody></table>
 </section>`);
   const tbCss = sldKeys.length ? pageTitleBlock(project, { no: '', title: '', count: 1, index: 1 }, 'A3').css : '';
-  const body = sections.map((s, i) => {
+  const body = active.map((s, i) => {
     const apps = plan.appendixOf(s);
+    const kpis = s.summary.filter((k) => k.value && k.value !== '—');
     return `
 <section class="study" id="${secNo[i].anchor}">
   <h2>${destMarker(secNo[i].anchor, `${secNo[i].number}. ${s.title}`)}${secNo[i].number}. ${esc(s.title)}</h2>${numberSubsections(`
@@ -933,8 +941,8 @@ export function buildStudyReportHtml(project: Project, scope: Scope, sections: S
   ${s.inputs?.length ? `<h3>Input</h3>${kvHtml(s.inputs)}` : ''}
   ${s.criteria?.length ? `<h3>Design criteria</h3>${kvHtml(s.criteria)}` : ''}
   <h3>Method</h3><ul>${s.method.map((m) => `<li>${esc(m)}</li>`).join('')}</ul>
-  <h3>Result</h3>
-  <div class="grid">${s.summary.map((k) => `<div class="kpi"><span>${esc(k.label)}</span><b class="${k.status ?? ''}">${esc(k.value)}</b></div>`).join('')}</div>
+  ${kpis.length ? `<h3>Result</h3>
+  <div class="grid">${kpis.map((k) => `<div class="kpi"><span>${esc(k.label)}</span><b class="${k.status ?? ''}">${esc(k.value)}</b></div>`).join('')}</div>` : ''}
   ${s.tables.filter((t) => !t.appendix).map(tableHtml).join('')}
   ${s.cards?.length ? `<h3>Selection — major feeders</h3><div class="cards">${s.cards.map(cardHtml).join('')}</div>` : ''}
   ${s.verification ? tableHtml({ ...s.verification, title: `Verification — ${s.verification.title}` }) : ''}
@@ -951,26 +959,28 @@ export function buildStudyReportHtml(project: Project, scope: Scope, sections: S
       const list = `<table><thead><tr><th>Sheet</th><th>Study</th><th>Shows</th></tr></thead><tbody>${a.slds.map((k, i) => `<tr><td>${i + 1} of ${a.slds.length}</td><td>${esc(studyInfo(k).title)}</td><td>${esc(studyInfo(k).sld?.note ?? '')}</td></tr>`).join('')}</tbody></table>`;
       return `
 <section class="appendix" id="app-${a.letter}">${head}${numberSubsections(`<h3>Sheets</h3>${list}<p class="caption">Each sheet shows the scope of this report: ${esc(scopeText(project, scope))}.</p>`, a.letter, tableNo)}</section>
-${a.slds.map((k, i) => sldPage(project, scope, sections.find((s) => s.key === k)!, slds[k]!, meta, rev, i + 1, a.slds.length)).join('')}`;
+${a.slds.map((k, i) => sldPage(project, scope, active.find((s) => s.key === k)!, slds[k]!, meta, rev, i + 1, a.slds.length)).join('')}`;
     }
     const inner = a.kind === 'refs'
       ? a.refs.map((r) => tableHtml({ title: r.title, headers: r.headers, rows: r.rows })).join('')
       : a.tables.map(({ section, table: t }) => {
-        const title = section && sections.length > 1 ? `${section.title} — ${t.title ?? ''}` : t.title;
-        return t.rows.length ? tableHtml({ ...t, title }) : `${title ? `<h3>${esc(title)}</h3>` : ''}<p class="caption">Nothing in scope.</p>`;
+        const title = section && active.length > 1 ? `${section.title} — ${t.title ?? ''}` : t.title;
+        return t.rows.length ? tableHtml({ ...t, title }) : '';
       }).join('');
     return `
 <section class="appendix" id="app-${a.letter}">${head}${numberSubsections(inner, a.letter, tableNo)}</section>`;
   }).join('');
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(project.name)} — ${esc(meta.title)}</title><style>${REPORT_CSS}${REPORT_DOC_CSS}
     @page sld { size: A3 landscape; margin: 10mm; }
-    .study, .basis, .appendix { break-before: page; }
+    .appendix { break-before: page; }
+    .study, .basis { margin-top: 6mm; } .study:first-of-type, .basis:first-of-type { margin-top: 0; }
+    .study h2, .basis h2 { margin-top: 6mm; }
     .chart { margin: 8px 0 12px; break-inside: avoid; } .chart figcaption { margin-top: 2px; }
     .kv { width: 70%; } .kv th { width: 32%; }
     .overall { margin: 0 0 6px; font-size: 10pt; } .overall span { color: ${PRINT.ink2}; }
     .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .card { break-inside: avoid; border: ${PRINT.thin} solid ${PRINT.rule}; padding: 1.6mm 2.4mm; }
     .card > b { display: block; margin-bottom: 4px; } .card table { margin: 0; } .card th { width: 55%; background: none; font-weight: 400; } .scope { color: ${PRINT.ink2}; margin: 0 0 6px; }
-    .grid { grid-template-columns: repeat(3, 1fr); } .grid.grid4 { grid-template-columns: repeat(4, 1fr); }
+    .grid, .grid.grid3 { grid-template-columns: repeat(3, 1fr); } .grid.grid4 { grid-template-columns: repeat(4, 1fr); }
     .sld { page: sld; break-before: page; height: 270mm; break-inside: avoid; overflow: hidden; }
     .sld-frame { position: relative; box-sizing: border-box; height: 100%; border: 0.7mm solid #000; display: flex; flex-direction: column; }
     .sld-body { flex: 1; min-height: 0; padding: 3mm; display: flex; align-items: center; justify-content: center; overflow: hidden; } .sld-body svg { width: 100%; height: 100%; }

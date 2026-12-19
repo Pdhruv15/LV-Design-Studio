@@ -3,8 +3,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { sampleProject } from '../data/sampleProject';
 import { REFERENCE_CABLE_TABLE, setCables } from '../calc/cableTable';
 import { runCalculations } from '../calc/runs';
-import pkg from '../../package.json';
-import { displayVersion } from '../model/appVersion';
 import { buildCalcRecord, calcRecordHtml } from './calcRecord';
 import { buildReportHtml } from './calcReport';
 import { buildSection, buildStudyReportHtml, scopeOf } from './studyReport';
@@ -15,19 +13,21 @@ const row = (r: ReturnType<typeof buildCalcRecord>, label: string) => r.rows.fin
 const verified = () => setCables(REFERENCE_CABLE_TABLE.map((c) => ({ ...c, manufacturer: 'Maker', referenceDoc: 'DS-1' })));
 
 describe('calculation record', () => {
-  it('records project, time, software, basis, assumptions, cable data, checks and limitations', () => {
+  it('records project, time, basis, assumptions, cable data, checks and limitations without internal clutter', () => {
     const at = Date.UTC(2026, 9, 14, 15, 41);
     const r = buildCalcRecord(sampleProject, { calculatedAt: at, current: true, statuses: ['ok', 'warn', 'warn'] });
-    expect(r.rows.map((x) => x.label)).toEqual(['Project', 'Calculated', 'Software', 'Calculation basis', 'Key assumptions', 'Cable data', 'Input checks', 'Calculation warnings', 'Limitations']);
-    expect(row(r, 'Project')).toContain(sampleProject.name);
+    expect(r.rows.map((x) => x.label)).toEqual(['Project', 'Calculated', 'Calculation basis', 'Key assumptions', 'Cable data', 'Input checks', 'Calculation warnings', 'Limitations']);
+    expect(row(r, 'Project')).toBe(sampleProject.name);
+    expect(row(r, 'Project')).not.toMatch(/Project ID|file format version/i);
     expect(row(r, 'Calculated')).toContain('14 Oct 2026');
     expect(row(r, 'Calculated')).toContain('results current');
-    expect(row(r, 'Software')).toBe(`LV Design Studio ${displayVersion(pkg.version)} · built-in calculation engine (no external engine used)`);
+    expect(r.rows.map((x) => x.label)).not.toContain('Software');
     expect(row(r, 'Calculation basis')).toContain('not verified against a specific edition');
     expect(row(r, 'Key assumptions')).toContain('415 V, 3-phase + N, 50 Hz, TN-S');
     expect(row(r, 'Key assumptions')).toContain('c max = 1.05 and cable R at 20 °C');
     expect(row(r, 'Key assumptions')).toContain('not a full IEC 60909 study');
     expect(row(r, 'Cable data')).toMatch(/^\d+ sizes used: \d+ app reference value/);
+    expect(row(r, 'Cable data')).not.toContain('.xlsx');
     expect(row(r, 'Input checks')).toBe('No invalid inputs, no supply loops, no missing references');
     expect(row(r, 'Calculation warnings')).toBe('0 failures · 2 to check');
   });
@@ -44,7 +44,7 @@ describe('calculation record', () => {
     for (const s of [true, false]) {
       const r = buildCalcRecord(sampleProject, { statuses: s ? [] : ['bad'] });
       expect(`${r.status} ${r.statusText}`).not.toMatch(/\bapproved\b/i);
-      expect(r.statusText).toContain('Not an engineering approval and not an approval by DEWA or any other authority');
+      expect(r.statusText).toContain('Not an engineering approval and not an approval by the approving authority');
     }
   });
 

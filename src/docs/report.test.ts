@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../data/sampleProject';
 import { forgetNetworks } from '../calc/network/index';
 import { buildReportHtml, calcReportData, calcReportSections, CALC_REPORT_STUDIES } from './calcReport';
-import { esc } from './report';
+import { dropBlankColumns, esc } from './report';
+import { buildSubmissionRegisterHtml } from './submissionReport';
+import { buildDashboardHtml } from './dashboardPdf';
+import { buildDashboard } from '../calc/dashboard';
+import { buildVariationHtml } from './variationReport';
+import { buildBoqHtml } from './boqWorkbook';
+import { buildBom } from '../calc/bom';
+import { priceBom } from '../model/priceList';
 import { runCalculations } from '../calc/runs';
 import { buildSection, scopeOf, tableHtml } from './studyReport';
 
@@ -34,10 +41,33 @@ describe('calculation report page 1', () => {
     expect(all![0].match(/<tbody>[\s\S]*<\/tbody>/)![0]).not.toMatch(/>PASS</);
   });
 
-  it('has a page-numbered running header and footer', () => {
-    const html = buildReportHtml(sampleProject);
+  it('has a page-numbered running header and footer with doc no · rev · date and no app version clutter', () => {
+    const html = buildReportHtml({ ...sampleProject, calcReportDocNo: 'CR-001' });
     expect(html).toContain('counter(pages)');
     expect(html).toContain('Calculation report');
+    expect(html).toContain('CR-001');
+    expect(html).not.toContain('LV Design Studio');
+    expect(html).not.toContain('Ground (buried cables)');
+  });
+
+  it('drops always-blank table columns, hides empty KPI tiles, empty comments log and unpaginated BOQ page column', () => {
+    const pruned = dropBlankColumns(['A', 'Blank', 'Dash', 'B'], [['x', '', '—', '1'], ['y', ' ', '—', '2']]);
+    expect(pruned).toEqual({ headers: ['A', 'B'], rows: [['x', '1'], ['y', '2']] });
+
+    const run = runCalculations(sampleProject);
+    const dashHtml = buildDashboardHtml(sampleProject, buildDashboard(sampleProject, run));
+    expect(dashHtml).not.toContain('<div class="v">—</div>');
+    expect(dashHtml).not.toContain('LV Design Studio');
+
+    const subHtml = buildSubmissionRegisterHtml({ ...sampleProject, submissions: [{ id: 'S-1', kind: 'Report', title: 'Calc', docs: [], to: 'Authority', purpose: 'For approval', date: '2026-10-15', status: 'submitted', comments: [] }] }, '2026-10-15');
+    expect(subHtml).not.toContain('No comments recorded');
+    expect(subHtml).not.toContain('Comments and actions');
+
+    expect(buildVariationHtml(sampleProject)).not.toContain('BOM / Cost → Revisions');
+
+    const bom = priceBom(buildBom(sampleProject));
+    expect(buildBoqHtml(sampleProject, bom)).not.toContain('<th>Page</th>');
+    expect(buildBoqHtml(sampleProject, bom, undefined, false, { [`bill-${bom.sections[0].section}`]: 4 })).toContain('<th>Page</th>');
   });
 });
 

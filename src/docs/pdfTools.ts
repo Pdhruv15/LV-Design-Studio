@@ -17,7 +17,7 @@ export async function stampPages(doc: PDFDocument, label: string, force = false,
     const text = clean(`${label ? `${label}   ·   ` : ''}Page ${i + 1} of ${pages.length}`);
     const size = 7;
     const w = font.widthOfTextAtSize(text, size);
-    p.drawText(text, { x: p.getWidth() - w - 20, y, size, font, color: rgb(0.36, 0.42, 0.51) });
+    p.drawText(text, { x: p.getWidth() - w - 20, y, size, font, color: rgb(0.27, 0.27, 0.27) });
   });
 }
 
@@ -29,12 +29,12 @@ export async function stampFrame(doc: PDFDocument, f: { headerLeft: string; head
   const pages = doc.getPages();
   const font = await doc.embedFont(StandardFonts.Helvetica);
   const clean = (s: string) => s.replace(/[^\x20-\x7E·]/g, '-');
-  const grey = rgb(0.36, 0.42, 0.51), size = 7, inset = 40;
+  const grey = rgb(0.27, 0.27, 0.27), size = 7, inset = 40;
   pages.forEach((p, i) => {
     if (i === 0 || Math.max(p.getWidth(), p.getHeight()) > 900) return;
     const w = p.getWidth(), h = p.getHeight();
     const right = (t: string, y: number) => p.drawText(clean(t), { x: w - inset - font.widthOfTextAtSize(clean(t), size), y, size, font, color: grey });
-    p.drawText(clean(f.headerLeft), { x: inset, y: h - 26, size, font, color: grey });
+    if (f.headerLeft) p.drawText(clean(f.headerLeft), { x: inset, y: h - 26, size, font, color: grey });
     right(f.headerRight, h - 26);
     p.drawLine({ start: { x: inset, y: h - 30 }, end: { x: w - inset, y: h - 30 }, thickness: 0.4, color: grey });
     p.drawLine({ start: { x: inset, y: 22 }, end: { x: w - inset, y: 22 }, thickness: 0.4, color: grey });

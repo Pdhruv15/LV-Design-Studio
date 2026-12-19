@@ -2,6 +2,7 @@ import type { ReportStatus } from '../calc/statusText';
 import type { Project } from '../types';
 import { currentRevision } from '../model/revisions';
 import { esc } from './report';
+import { docFooter, printDoc } from './printDoc';
 import type { Section } from './studyReport';
 import pkg from '../../package.json';
 import { displayVersion } from '../model/appVersion';
@@ -66,7 +67,7 @@ export interface PackageMeta { title: string; docNo?: string; preparedBy?: strin
 /** The footer stamp on every page of the package. */
 export const packageStamp = (project: Project, m: PackageMeta) => {
   const rev = currentRevision(project);
-  return `${project.name} · ${m.docNo ?? m.title} · ${rev ? `Rev ${rev.id}` : 'no revision'} · snapshot ${m.snapshot} · LV Design Studio ${APP_VERSION}`;
+  return `${project.name} · ${m.docNo ?? m.title} · ${rev ? `Rev ${rev.id}` : 'no revision'} · snapshot ${m.snapshot}`;
 };
 
 /** Cover, contents, unresolved checks and assumptions. `parts` are the
@@ -81,22 +82,21 @@ export function packageCoverHtml(project: Project, m: PackageMeta, parts: Packag
   const basis = assumptions(sections);
   const when = `${fmtDateLong(m.calculatedAt)} at ${fmtTime(m.calculatedAt)}`;
   const kv = (rows: [string, string | undefined][]) => `<table class="kv">${rows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v || '—')}</td></tr>`).join('')}</table>`;
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(project.name)} — issue package</title><style>
-  @page { size: A4; margin: 14mm 14mm 16mm; } body { font: 10.5px/1.45 Arial, sans-serif; color: #111; margin: 0; }
-  h1 { font-size: 20px; margin: 0 0 2px; } h2 { font-size: 13px; color: #000; border-bottom: 1px solid #000; margin: 16px 0 6px; break-after: avoid; }
-  .kicker { color: #555; margin: 0 0 10px; } .logo { max-height: 16mm; max-width: 60mm; float: right; }
+  const body = `<style>
+  h1 { font-size: 20px; margin: 0 0 2px; } h2 { font-size: 13px; color: #000; border-bottom: 1px solid #000; margin: 16px 0 6px; text-transform: none; letter-spacing: 0; break-after: avoid; }
+  .kicker { color: #444; margin: 0 0 10px; } .logo { max-height: 16mm; max-width: 60mm; float: right; }
   table { width: 100%; border-collapse: collapse; } th, td { border: 0.2mm solid #999; padding: 3px 6px; text-align: left; vertical-align: top; }
   thead th { background: #f2f2f2; color: #000; } .kv th { background: #f2f2f2; width: 30%; } td.num { text-align: right; white-space: nowrap; }
   .bad { color: #000; font-weight: 700; } .warn { color: #000; font-weight: 700; } .ok { color: #000; }
   .snap { font: 700 12px monospace; letter-spacing: 1px; } ul { margin: 4px 0 8px 18px; padding: 0; } li { margin: 2px 0; } tr { break-inside: avoid; }
-  </style></head><body>
+  </style>
   ${isRasterDataUrl(project.drawing?.logo) ? `<img class="logo" src="${esc(project.drawing!.logo)}" alt="">` : ''}
   <p class="kicker">${esc(project.name)}</p>
   <h1>${esc(m.title)} — issue package</h1>
   ${kv([['Owner', info.owner], ['Consultant', info.consultant], ['Plot / area', [info.plotNo, info.area].filter(Boolean).join(' · ')], ['Document no.', m.docNo],
     ['Revision', rev ? `${rev.id} (${fmtDate(rev.date)})${rev.description ? ` — ${rev.description}` : ''}` : 'No revision recorded'], ['Prepared by', m.preparedBy], ['Checked by', m.checkedBy]])}
   <h2>Calculation snapshot</h2>
-  ${kv([['Snapshot ID', m.snapshot], ['Calculated', when], ['Calculation engine', `LV Design Studio ${APP_VERSION} (built-in)`], ['System', `${project.voltageV} V, 3-phase + N, ${project.frequencyHz} Hz`]])}
+  ${kv([['Snapshot ID', m.snapshot], ['Calculated', when], ['System', `${project.voltageV} V, 3-phase + N, ${project.frequencyHz} Hz`]])}
   <p>Every document in this package was produced from this one calculation run. The snapshot ID is printed at the foot of every page; a page with a different ID is not part of this issue.</p>
   <h2>Contents</h2>
   <table><thead><tr><th>#</th><th>Document</th><th>Pages</th></tr></thead><tbody>
@@ -110,6 +110,6 @@ export function packageCoverHtml(project: Project, m: PackageMeta, parts: Packag
     : '<p class="ok">None — every check in the studies of this package passes.</p>'}
   <h2>Assumptions and calculation basis</h2>
   ${basis.map((a) => `<p><b>${esc(a.study)}</b></p><ul>${a.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`).join('')}
-  <p class="kicker">Factors and limits are the app's stated defaults unless entered for the project; confirm them against the authority's requirements and the manufacturers' data.</p>
-  </body></html>`;
+  <p class="kicker">Factors and limits are the stated defaults unless entered for the project; confirm them against the authority's requirements and the manufacturers' data.</p>`;
+  return printDoc(project, { title: `${project.name} — issue package`, headRight: `${m.title} — issue package`, footer: docFooter(project, { docNo: m.docNo, date: new Date(m.calculatedAt) }), body });
 }

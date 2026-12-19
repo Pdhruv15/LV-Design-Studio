@@ -87,7 +87,13 @@ export function structureSection(s: Section, data: CalcData, scope: Scope): Sect
     }
     case 'cable': {
       const rs = res([...circuits, ...scope.finals]), onBoard = byBoard(rs);
-      s.inputs = [['Cable', 'Cu / XLPE multicore, rated for each circuit\'s installation method (IEC 60364-5-52)'], ['Ambient temperature', `${p.ambientC} °C`], ['Ground (buried cables)', `${p.groundTempC ?? 20} °C, soil ${p.soilResistivityKmW ?? 2.5} K·m/W${p.groundTempC === undefined || p.soilResistivityKmW === undefined ? ' (IEC reference where not set)' : ''}`], ['Grouping', 'From the cable tray route (method E), else the circuit\'s own parallel runs']];
+      const buried = rs.some((r) => r.rating.method === 'D1' || r.rating.method === 'D2');
+      s.inputs = [
+        ['Cable', 'Cu / XLPE multicore, rated for each circuit\'s installation method (IEC 60364-5-52)'],
+        ['Ambient temperature', `${p.ambientC} °C`],
+        ...(buried ? [['Ground (buried cables)', `${p.groundTempC ?? 20} °C, soil ${p.soilResistivityKmW ?? 2.5} K·m/W${p.groundTempC === undefined || p.soilResistivityKmW === undefined ? ' (IEC reference where not set)' : ''}`] as [string, string]] : []),
+        ['Grouping', 'From the cable tray route (method E), else the circuit\'s own parallel runs']
+      ];
       s.criteria = [['Overload protection', 'Ib ≤ In ≤ Iz (IEC 60364-4-43)'], ['Voltage drop limit', `${p.vdLimitPct} %`], ['Breaking capacity', 'Icu ≥ Ik″ at the breaker']];
       // Major feeders: those supplying a board (the full list is in the appendix).
       s.cards = res(circuits.filter((f) => f.feedsBoardId)).map((r) => ({

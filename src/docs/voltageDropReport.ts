@@ -7,9 +7,7 @@ import { signedPct, vdCases } from '../calc/voltageRise';
 import { ATTENTION_MAX, esc, PLAIN_CSS, reportHead, tally } from './report';
 import { statusSpan } from './printStyles';
 import { destMarker } from './outline';
-import { printDoc } from './printDoc';
-import pkg from '../../package.json';
-import { displayVersion } from '../model/appVersion';
+import { docFooter, printDoc } from './printDoc';
 import type { Project } from '../types';
 import type { RiserVd } from '../calc/busbar';
 import { fig, fmtFixed, fmtUpTo } from '../util/format';
@@ -52,11 +50,10 @@ export const scopeLabel = (project: Project, boardId: string) => {
 
 /** Columns the printed report leaves out: From panel (the section heading says it), Limit when
  * every cable has the same one (stated in the summary), Motor start and Remarks when empty. */
-function printedColumns(rows: VdRow[]): number[] {
+function printedColumns(rows: VdRow[], sameLimit = new Set(rows.map((r) => r.limitPct)).size <= 1): number[] {
   const cells = rows.map(vdCells);
   const col = (h: string) => VD_HEADERS.indexOf(h);
   const empty = (h: string) => cells.every((c) => !c[col(h)]);
-  const sameLimit = new Set(rows.map((r) => r.limitPct)).size <= 1;
   const drop = new Set([col('From panel'), ...(sameLimit ? [col('Limit (%)')] : []), ...(empty('Motor start (%)') ? [col('Motor start (%)')] : []), ...(empty('Remarks') ? [col('Remarks')] : [])]);
   return VD_HEADERS.map((_, i) => i).filter((i) => !drop.has(i));
 }
@@ -121,10 +118,11 @@ export function buildVdReportHtml(project: Project, rows: VdRow[], scope: string
       <tr><th>Cable</th><th>From → to</th><th class="n">This cable (%)</th><th class="n">Upstream (%)</th><th class="n">Total (%)</th><th>Result</th></tr></thead><tbody>
       ${attention.map((a) => `<tr><td>${esc(a.ref)}</td><td>${esc(a.path)}</td><td class="n">${a.vd}</td><td class="n">${a.up}</td><td class="n">${Number.isFinite(a.total) ? String(fig.pct(a.total)) : 'Not calculated'}</td><td class="${a.cellSt}">${statusSpan(REPORT_STATUS_TEXT[a.cellSt])}</td></tr>`).join('')}</tbody></table>` : '';
 
-  const cols = printedColumns(loadRows);
-  const head = `<tr>${cols.map((i) => `<th${cls(VD_HEADERS[i])}>${esc(VD_HEADERS[i])}</th>`).join('')}</tr>`;
+  const sameLimit = new Set(loadRows.map((r) => r.limitPct)).size <= 1;
   const panels = groupByPanel(loadRows)
     .map(({ board, rows: rs }) => {
+      const cols = printedColumns(rs, sameLimit);
+      const head = `<tr>${cols.map((i) => `<th${cls(VD_HEADERS[i])}>${esc(VD_HEADERS[i])}</th>`).join('')}</tr>`;
       const lines = rs
         .map((r) => {
           const c = vdCells(r);
@@ -182,5 +180,5 @@ ${v.segments.map((g) => { const st = g.cumPct > v.limitPct ? 'bad' : g.cumPct > 
 </tbody></table>`}`).join('')}`;
 
   return printDoc(project, { title: `${project.name} — voltage drop calculation`, headRight: 'Voltage drop calculation',
-    footer: `LV Design Studio ${displayVersion(pkg.version)} · Results must be checked by a qualified engineer`, body, landscape: true });
+    footer: docFooter(project, { docNo: project.vdReportDocNo }), body, landscape: true });
 }

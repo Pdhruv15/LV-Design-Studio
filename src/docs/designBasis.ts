@@ -283,9 +283,8 @@ export function designBasisSections(b: DesignBasis): { title: string; html: stri
   ${s.transformers.length ? `<table><thead><tr><th>Main board</th><th>Required (kVA)</th><th>Recommended</th><th>Installed (kVA)</th><th>Loading</th><th>Status</th></tr></thead><tbody>${s.transformers.map((t) =>
     `<tr><td>${esc(t.board)}</td><td>${fig.power(t.requiredKva)}</td><td>${t.recommended ? esc(t.recommended) : '<span class="bad">Above the largest standard size</span>'}</td><td>${t.installedKva ? fig.plain(t.installedKva) : valueOrMissing()}</td><td>${t.loadingPct === undefined ? '—' : `${fig.loading(t.loadingPct)} %`}</td><td class="${t.status}">${LABEL[t.status]}</td></tr>`).join('')}</tbody></table>`
     : '<p class="missing">No transformer is defined on any main board.</p>'}
-  <h3>Generator requirement</h3>
-  ${s.generator ? `<table><thead><tr><th>Essential demand (kVA)</th><th>Rating needed (kVA)</th><th>Governed by</th><th>Recommended</th><th>Installed (kVA)</th><th>Status</th></tr></thead><tbody><tr><td>${fig.power(s.generator.demandKva)}</td><td>${fig.power(s.generator.requiredKva)}</td><td>${esc(s.generator.governing)}</td><td>${s.generator.recommended ? esc(s.generator.recommended) : '<span class="bad">Above the largest standard set</span>'}</td><td>${s.generator.installedKva ? fig.plain(s.generator.installedKva) : valueOrMissing()}</td><td class="${s.generator.status}">${LABEL[s.generator.status]}</td></tr></tbody></table>`
-    : '<p class="note">No standby generator: no board or essential load is on a generator.</p>'}
+  ${s.generator ? `<h3>Generator requirement</h3>
+  <table><thead><tr><th>Essential demand (kVA)</th><th>Rating needed (kVA)</th><th>Governed by</th><th>Recommended</th><th>Installed (kVA)</th><th>Status</th></tr></thead><tbody><tr><td>${fig.power(s.generator.demandKva)}</td><td>${fig.power(s.generator.requiredKva)}</td><td>${esc(s.generator.governing)}</td><td>${s.generator.recommended ? esc(s.generator.recommended) : '<span class="bad">Above the largest standard set</span>'}</td><td>${s.generator.installedKva ? fig.plain(s.generator.installedKva) : valueOrMissing()}</td><td class="${s.generator.status}">${LABEL[s.generator.status]}</td></tr></tbody></table>` : ''}
   <h3>Main LV distribution</h3>
   ${list(s.arrangement, 'No main board.')}
   <h3>Major design findings</h3>
@@ -293,7 +292,7 @@ export function designBasisSections(b: DesignBasis): { title: string; html: stri
   <p class="caption">Whole installation, from the latest calculation run. Section results are for the scope of this report.</p>`;
 
   const scope = `
-  ${b.scope.defined ? '' : '<p class="warning">The project scope is not defined (Project → Brief). Included and excluded systems are not listed.</p>'}
+  ${b.scope.defined ? '' : '<p class="warning">The project scope is not defined. Included and excluded systems are not listed.</p>'}
   <h3>Electrical systems included</h3>${b.scope.defined ? list(b.scope.included, NOT_DEFINED) : `<p class="missing">${NOT_DEFINED}</p>`}
   <h3>Electrical systems excluded</h3>${b.scope.defined ? list(b.scope.excluded, 'None — every system the app covers is in scope.') : `<p class="missing">${NOT_DEFINED}</p>`}
   <h3>Design boundaries</h3>${list(b.scope.boundaries, NOT_DEFINED)}`;
@@ -303,15 +302,15 @@ export function designBasisSections(b: DesignBasis): { title: string; html: stri
   <h3>Incoming supply</h3>${list(sys.supply, 'No main board.')}
   <h3>MV / LV arrangement and transformers</h3>${list(sys.transformers, 'No transformer is defined.')}
   <h3>Main LV distribution</h3>${list(sys.distribution, NOT_DEFINED)}
-  <h3>Emergency supply</h3>${sys.emergency.length ? list(sys.emergency, '') : '<p class="note">None defined in the project.</p>'}
-  <h3>UPS</h3>${sys.ups.length ? list(sys.ups, '') : '<p class="note">None defined in the project.</p>'}
+  ${sys.emergency.length ? `<h3>Emergency supply</h3>${list(sys.emergency, '')}` : ''}
+  ${sys.ups.length ? `<h3>UPS</h3>${list(sys.ups, '')}` : ''}
   ${sys.other.length ? `<h3>Other systems</h3>${list(sys.other, '')}` : ''}`;
 
   const st = b.standards;
   const standards = `
   <h3>Project and authority requirements</h3>
   <table class="meta"><tbody><tr><th>Approving authority</th><td>${valueOrMissing(st.authority)}</td></tr>${st.reference ? `<tr><th>Design reference</th><td>${esc(st.reference)}</td></tr>` : ''}</tbody></table>
-  ${st.project.length ? list(st.project, '') : '<p class="warning">No project standards or specifications are defined (Reports → Study reports → Output). None are assumed.</p>'}
+  ${st.project.length ? list(st.project, '') : '<p class="warning">No project standards or specifications are defined. None are assumed.</p>'}
   <h3>Calculation basis</h3>
   ${st.methods.length ? `<table><thead><tr><th>Standard</th><th>Used for</th></tr></thead><tbody>${st.methods.map((m) => `<tr><td>${esc(m.standard)}</td><td>${esc(m.used)}</td></tr>`).join('')}</tbody></table>
   <p class="caption">The methods the app's calculations follow for the studies in this report. They are not a statement of the project's contractual standards.</p>` : '<p class="note">No study in this report uses a standard method.</p>'}`;
@@ -340,7 +339,7 @@ export const laGenText = (l: LoadAssessmentBasis) => (l.generator ? `${l.generat
 function loadAssessmentHtml(l: LoadAssessmentBasis): string {
   const spare = l.sparePct ? ` × ${n(1 + l.sparePct / 100, 2)} future spare` : '';
   return `
-  <p class="note">Early-stage maximum demand from the building type, its area schedule and the services it needs, before load schedules exist (Design → Load assessment). It is not the designed load; the designed load is in the executive summary.</p>
+  <p class="note">Early-stage maximum demand from the building type, its area schedule and the services it needs, before load schedules exist. It is not the designed load; the designed load is in the executive summary.</p>
   <h3>Building</h3>
   <table class="meta"><tbody>
     <tr><th>Building type</th><td>${esc(l.typeLabel)}</td></tr>
@@ -367,12 +366,15 @@ function loadAssessmentHtml(l: LoadAssessmentBasis): string {
     <tr><td colspan="3">× coincidence ${fig.ratio(l.coincidence)}${spare} = maximum demand</td><td><b>${fig.power(l.mdKw)} kW</b></td><td></td></tr>
     <tr><td colspan="3">÷ power factor ${fig.ratio(l.pf)}</td><td><b>${fig.power(l.mdKva)} kVA</b></td><td></td></tr></tbody></table>
   <h3>Supply</h3>
-  <div class="grid grid4">
-    <div class="kpi"><span>Maximum demand</span><b>${fig.power(l.mdKw)} kW · ${fig.power(l.mdKva)} kVA</b></div>
-    <div class="kpi"><span>VA/m² of GFA</span><b>${n(l.vaPerM2)} VA/m²</b></div>
-    <div class="kpi"><span>Transformers</span><b>${l.tx ? `${l.tx.count} × ${fig.plain(l.tx.kva)} kVA` : '—'}</b></div>
-    <div class="kpi"><span>Standby generator</span><b>${esc(laGenText(l))}</b></div>
-  </div>
+  ${(() => {
+    const kpis: [string, string][] = [
+      ['Maximum demand', `${fig.power(l.mdKw)} kW · ${fig.power(l.mdKva)} kVA`],
+      ['VA/m² of GFA', `${n(l.vaPerM2)} VA/m²`],
+      ...(l.tx ? [['Transformers', `${l.tx.count} × ${fig.plain(l.tx.kva)} kVA`] as [string, string]] : []),
+      ['Standby generator', esc(laGenText(l))]
+    ];
+    return `<div class="grid grid${kpis.length}">${kpis.map(([k, v]) => `<div class="kpi"><span>${k}</span><b>${v}</b></div>`).join('')}</div>`;
+  })()}
   <table><thead><tr><th>Item</th><th>Value</th><th>Basis</th></tr></thead><tbody>
     <tr><td>Load density</td><td${l.inBand ? '' : ' class="warn"'}>${esc(laBandText(l))}</td><td>${n(l.vaBand[0])}–${n(l.vaBand[1])} VA/m² for "${esc(l.typeLabel)}"</td></tr>
     ${l.tx ? `<tr><td>Transformers</td><td>${esc(laTxText(l.tx))}</td><td>Each loaded to ${n(l.tx.maxLoadingPct)} % or less, largest size ${fig.plain(l.tx.maxTxKva)} kVA, ${fig.plain(l.tx.voltage)} V</td></tr>

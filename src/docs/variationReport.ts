@@ -59,7 +59,7 @@ export function buildVariationHtml(project: Project, o: VariationDocOptions = {}
       <tbody class="tot"><tr><td>Anticipated final contract sum including VAT</td><td class="n">${m2(t.anticipated * (1 + t.vatPct / 100))}</td></tr></tbody>` : ''}
     </table>
     <p class="small">${esc([
-      t.contract ? '' : 'Mark the BOQ revision that is the contract (BOM / Cost → Revisions) to state the original contract sum.',
+      t.contract ? '' : 'Mark the BOQ revision that is the contract to state the original contract sum.',
       t.drafts.length ? `Draft variations (${list(t.drafts)}) are not included.` : '',
       t.closed.length ? `Rejected and withdrawn variations (${list(t.closed)}) are listed for the record at nil value.` : '',
       t.inContract.length ? `${list(t.inContract)} ${t.inContract.length > 1 ? 'are' : 'is'} included in the contract BOQ and not added again.` : '',
