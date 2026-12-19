@@ -1,6 +1,6 @@
 import ExcelJS from 'exceljs';
 import { APP_FUNCTIONS, cellAt, cellName, colName, formulaFunctions, SHEET_FUNCTIONS, type CellValue } from '../calc/sheetFormula';
-import { headingRows } from './sheetPrint';
+import { headingRows, usedRange } from './sheetPrint';
 import { areaCells, DEFAULT_COLS, DEFAULT_ROWS, DEFAULT_WIDTH, MAX_COLS, MAX_ROWS, newSheet, sheetNameError, sheetValues, type Area, type Sheet, type SheetStyle } from '../model/sheets';
 
 // ExcelJS loads only when a file is opened or saved (the page imports this file on demand).
@@ -191,9 +191,13 @@ export function buildXlsx(sheets: Sheet[]): ExcelJS.Workbook {
     for (let n = 2; used.has(name.toLowerCase()); n++) name = `${base.slice(0, 31 - ` ${n}`.length)} ${n}`;
     used.add(name.toLowerCase());
     const ws = wb.addWorksheet(name);
+    const range = usedRange(s);
+    const printArea = `A1:${colName(range.cols)}${range.rows}`;
     if (s.link) {
       const paper = s.paper ?? 'A4', h = headingRows(s);
-      ws.pageSetup = { ...ws.pageSetup, paperSize: (paper.startsWith('A3') ? 8 : 9) as ExcelJS.PaperSize, orientation: paper.includes('portrait') ? 'portrait' : 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, ...(h ? { printTitlesRow: `${h.top}:${h.bottom}` } : {}) };
+      ws.pageSetup = { ...ws.pageSetup, paperSize: (paper.startsWith('A3') ? 8 : 9) as ExcelJS.PaperSize, orientation: paper.includes('portrait') ? 'portrait' : 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printArea, ...(h ? { printTitlesRow: `${h.top}:${h.bottom}` } : {}) };
+    } else {
+      ws.pageSetup = { ...ws.pageSetup, printArea };
     }
     const values = sheetValues(s);
     for (const [k, typed] of Object.entries(s.cells)) {
@@ -217,7 +221,10 @@ export function buildXlsx(sheets: Sheet[]): ExcelJS.Workbook {
       if (st.fmt === 'dec2') c.numFmt = '#,##0.00'; else if (st.fmt === 'percent') c.numFmt = '0.##%';
     }
     for (const m of s.merges ?? []) ws.mergeCells(m.r0, m.c0, m.r1, m.c1);
-    for (let c = 1; c <= s.cols; c++) ws.getColumn(c).width = Math.round((((s.widths?.[colName(c)] ?? DEFAULT_WIDTH) - PX_PAD) / PX_PER_CHAR) * 100) / 100;
+    for (let c = 1; c <= s.cols; c++) {
+      const custom = s.widths?.[colName(c)];
+      if (c <= range.cols || custom !== undefined) ws.getColumn(c).width = Math.round((((custom ?? DEFAULT_WIDTH) - PX_PAD) / PX_PER_CHAR) * 100) / 100;
+    }
   }
   return wb;
 }

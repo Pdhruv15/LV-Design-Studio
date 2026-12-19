@@ -131,8 +131,10 @@ export function pdfPageSetup(html: string, page: PdfPage = {}): { html: string; 
   if (page.cssPages) return { html, page };
   const cssPage = /@page(?:\s+[\w-]+)?\s*\{[^}]*\bsize\s*:\s*(A[1-4])(?:\s+(landscape|portrait))?/i.exec(html);
   const pageSize = page.pageSize ?? cssPage?.[1]?.toUpperCase() as PdfPage['pageSize'] ?? 'A4';
-  const landscape = page.landscape ?? cssPage?.[2]?.toLowerCase() === 'landscape';
-  const rule = `<style data-pdf-page>@page { size: ${pageSize} ${landscape ? 'landscape' : 'portrait'}; }</style>`;
+  const oriented = /\b(portrait|landscape)\b/i.exec(pageSize);
+  const landscape = oriented ? oriented[1].toLowerCase() === 'landscape' : (page.landscape ?? cssPage?.[2]?.toLowerCase() === 'landscape');
+  const size = oriented ? pageSize : `${pageSize} ${landscape ? 'landscape' : 'portrait'}`;
+  const rule = `<style data-pdf-page>@page { size: ${size}; }</style>`;
   const styled = /<\/head>/i.test(html) ? html.replace(/<\/head>/i, `${rule}</head>`) : `${rule}${html}`;
   return { html: styled, page: { ...page, pageSize, landscape } };
 }

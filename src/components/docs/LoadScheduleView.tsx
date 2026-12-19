@@ -365,7 +365,7 @@ export default function LoadScheduleView({
     else if (kind === 'pack') await exportExcel({}, `${project.name} submission forms`);
     else if (kind === 'template') setTemplateOpen(true);
     else if (kind === 'csv') { const c = loadScheduleCsv(project, board.id); const m = await saveCsv(`${project.name} ${board.id} load schedule`, c.headers, c.rows, { output: 'loadSchedule', project, values: { Board: board.id } }); if (m) onStatus(m); }
-    else if (form === 'db') { const m = await savePdf(`${safeFileName(board.id)}-load-schedule.pdf`, buildLoadScheduleHtml(project, board.id), { pageSize: 'A4', landscape: true }, { output: 'loadSchedule', project, values: { Board: board.id } }); if (m) onStatus(m); }
+    else if (form === 'db') { const m = await savePdf(`${safeFileName(board.id)}-load-schedule.pdf`, buildLoadScheduleHtml(project, board.id), { pageSize: 'A4', landscape: true, cssPages: true }, { output: 'loadSchedule', project, values: { Board: board.id } }); if (m) onStatus(m); }
     else await exportFormPdf(...formScope());
   };
 

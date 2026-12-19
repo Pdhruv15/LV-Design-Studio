@@ -101,6 +101,47 @@ describe('study reports for part of the network', () => {
     const wb = buildStudyWorkbook(sampleProject, scope, sections, { title: 'x' });
     expect(wb.worksheets.map((w) => w.name)).toEqual(['Cover', 'Short circuit', 'Load flow & voltage drop']);
   });
+
+  it('Excel study workbook sets landscape fit-to-width, printArea, printTitlesRow, wrapped cells and sized columns (A3 only when very wide)', () => {
+    const scope = scopeOf(sampleProject, { boards: [], downstream: true });
+    const single = buildSection('cable', data, scope); // 1 table
+    const multi = buildSection('sc', data, scope); // multiple tables
+    const wide = {
+      key: 'busbar' as const,
+      title: 'Wide study',
+      method: [],
+      summary: [],
+      statuses: [],
+      tables: [{
+        title: 'Wide table',
+        headers: Array.from({ length: 15 }, (_, i) => `Column heading number ${i + 1}`),
+        rows: [Array.from({ length: 15 }, (_, i) => `Long descriptive value ${i + 1}`)]
+      }]
+    };
+    const wb = buildStudyWorkbook(sampleProject, scope, [single, multi, wide], { title: 'Study report' });
+    const cover = wb.getWorksheet('Cover')!;
+    expect(cover.pageSetup).toMatchObject({ paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printArea: `A1:B${cover.rowCount}` });
+    expect(cover.getRow(3).getCell(2).alignment?.wrapText).toBe(true);
+
+    const wsSingle = wb.getWorksheet('Cable & breaker sizing')!;
+    expect(wsSingle.pageSetup).toMatchObject({ paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 });
+    expect(wsSingle.pageSetup.printArea).toMatch(/^A1:[A-Z]+\d+$/);
+    const headIdx = Number(wsSingle.pageSetup.printTitlesRow?.split(':')[0]);
+    expect(wsSingle.pageSetup.printTitlesRow).toBe(`${headIdx}:${headIdx}`);
+    expect(wsSingle.getRow(headIdx).getCell(1).value).toBe(single.tables[0].headers[0]);
+    expect(wsSingle.getRow(headIdx).getCell(1).alignment?.wrapText).toBe(true);
+    expect(wsSingle.getRow(headIdx + 1).getCell(1).alignment?.wrapText).toBe(true);
+    // Column widths vary with content rather than a uniform 16-char width.
+    const widths = Array.from({ length: single.tables[0].headers.length }, (_, i) => wsSingle.getColumn(i + 1).width);
+    expect(new Set(widths).size).toBeGreaterThan(2);
+
+    const wsMulti = wb.getWorksheet('Short circuit')!;
+    expect(wsMulti.pageSetup).toMatchObject({ paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printTitlesRow: '1:2' });
+    expect(wsMulti.pageSetup.printArea).toMatch(/^A1:[A-Z]+\d+$/);
+
+    const wsWide = wb.getWorksheet('Busbar risers')!;
+    expect(wsWide.pageSetup).toMatchObject({ paperSize: 8, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 });
+  });
 });
 
 describe('report scope is explicit', () => {
@@ -346,5 +387,47 @@ describe('load flow and voltage drop defect fixes (VD1, VD2, VD3, VD5, VD15)', (
     expect(iLf.method.join(' ')).toContain('in-line transformer regulation');
     expect(buildStudyReportHtml(island, iScope, [iLf], { title: 'LF' })).toContain('11 kV / 400 V, 3-phase + N, 50 Hz, TN-S');
     expect(buildReportHtml(island)).toContain('11 kV / 400 V, 3-phase + N, 50 Hz, TN-S');
+  });
+});
+
+
+describe('MV grading in the discrimination study', () => {
+  const gradeBase = {
+    ...sampleProject,
+    gridSources: [{ id: 'GRID-1', name: '11 kV Grid', kv: 11, faultMva: 250, upstreamRelay: { curve: 'SI' as const, pickupA: 400, tms: 0.1 } }],
+    rmus: [{ name: 'RMU-1', config: 'RRT', sourceId: 'GRID-1', tOff: 'vcb' as const, relay: { ctRatio: '100/5', curve: 'SI' as const, pickupA: 70, tms: 0.2, highSetA: 1300, highSetDelayS: 0.05 } }],
+    boards: sampleProject.boards.map((b) => (!b.upstreamId ? { ...b, rmu: 'RMU-1', sourcePrimaryKv: 11 } : b))
+  };
+  const dataOf = (p: typeof sampleProject): CalcData => {
+    const r = runCalculations(p);
+    return { project: r.project, results: r.results, earthing: r.earthing, selectivity: r.selectivity };
+  };
+
+  it('adds no MV tables when no MV protection is entered', () => {
+    const disc = buildSection('disc', data, scopeOf(sampleProject, { boards: [], downstream: true }));
+    expect(disc.tables.map((t) => t.title)).toEqual(['Selectivity']);
+    expect(disc.summary.map((s) => s.label)).not.toContain('MV grading checks');
+  });
+
+  it('prints MV protection settings and one checks table per chain, relay columns only', () => {
+    const d = dataOf(gradeBase);
+    const disc = buildSection('disc', d, scopeOf(gradeBase, { boards: [], downstream: true }));
+    const settings = disc.tables.find((t) => t.title === 'MV protection settings')!;
+    expect(settings.headers).toEqual(['Device', 'Feeds', 'CT ratio', 'Curve', 'I> (A)', 'TMS', 'I>> (A)', 'I>> delay (s)']);
+    expect(settings.rows.map((r) => r[0])).toEqual(['RMU-1 tee-off relay', '11 kV Grid upstream']);
+    const checks = disc.tables.filter((t) => (t.title ?? '').startsWith('MV grading checks — RMU-1 →'));
+    expect(checks.length).toBeGreaterThan(0);
+    expect(checks[0].headers).toEqual(['Check', 'Device', 'At', 'Value', 'Limit', 'Result']);
+    expect(checks[0].rows.some((r) => String(r[0]).startsWith('G4'))).toBe(true);
+    expect(disc.summary.map((s) => s.label)).toContain('MV grading checks');
+    expect(disc.method.some((m) => m.includes('IEC 60255-151'))).toBe(true);
+  });
+
+  it('shows only the fuse column for a fuse tee-off', () => {
+    const p = { ...gradeBase, gridSources: [{ id: 'GRID-1', name: '11 kV Grid', kv: 11, faultMva: 250 }], rmus: [{ name: 'RMU-1', config: 'RRT', sourceId: 'GRID-1', tOff: 'fuse' as const, fuseA: 100 }] };
+    const disc = buildSection('disc', dataOf(p), scopeOf(p, { boards: [], downstream: true }));
+    const settings = disc.tables.find((t) => t.title === 'MV protection settings')!;
+    expect(settings.headers).toEqual(['Device', 'Feeds', 'Fuse (A)']);
+    expect(settings.rows[0]).toEqual(['RMU-1 tee-off fuse', expect.stringMatching(/kVA → /), '100']);
   });
 });
