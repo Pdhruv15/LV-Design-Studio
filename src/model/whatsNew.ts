@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.537', date: '2026-12-19',
+    items: [
+      { title: 'Report: MV relay grading in the Protection discrimination study', text: 'When MV protection is entered on the MV side tab, the Protection discrimination study adds an MV protection settings table (tee-off relays or fuses, MV incomer and upstream relay, with only the columns in use) and one MV grading checks table per RMU → transformer → main board, giving each check with its device, current, value, limit and result. Projects without MV protection print as before.' }
+    ]
+  },
+  {
     version: '2.536', date: '2026-12-19',
     items: [
       { title: 'SLD printouts in black and white', text: 'Current, fault and power-factor labels, R/Y/B phase tags, pass/warning/fail colours and sheet markups now print black on SLD PDFs, so every mark reads clearly on white paper. The screen keeps its colours.' }
