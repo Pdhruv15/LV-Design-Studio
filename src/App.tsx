@@ -2392,7 +2392,7 @@ export default function App() {
               onCreated={(next, m, added) => { setProject(next, { step: true }); setCreatedPanelIds(added); setStatus(m); }} />}
             {view === 'mv-side' && <MvSidePage project={project} onChange={(p) => setProject(p, { step: true })} onStatus={setStatus} rmu={mvRmu} onRmu={setMvRmu} focus={mvFocus} onFocus={setMvFocus}
               onOpenSchedule={(id) => { setActiveBoardId(id); setView('load-schedule'); }} onShowOnSld={(id) => { setView('design'); selectBoard(id); }}
-              onCreate={(next, m) => { setProject(next, { step: true }); setStatus(m); }} />}
+              onCreate={(next, m) => { setProject(next, { step: true }); setStatus(m); }} onSettings={() => setShowSettings(true)} />}
             {view === 'earth-schematic' && <EarthingView project={project} onChange={(p) => setProject(p, { step: true })} onSheets={openEarthSheet} />}
             {view === 'enclosure' && <EnclosureSizing key={board?.id} project={project} boardId={board?.id} onChange={(p) => setProject(p, { step: true })} onStatus={setStatus} />}
             {view === 'substation-area' && <SubstationAreaView project={project} onChange={(p, step) => setProject(p, step ? { step: true } : undefined)} onStatus={setStatus} />}

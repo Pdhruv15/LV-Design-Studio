@@ -191,6 +191,20 @@ export function moveSubstationTo(project: Project, name: string, before: string)
   return { ...project, substations: pinned(project, order) };
 }
 
+/** The load schedule grid's ring-order list: `name` lands at place `position` (1-based) among `siblings` (the substations of
+ * its loop, in their current order, `name` included); only within one ring, as for ▲ ▼. The same project when it cannot. */
+export function moveSubstationAmong(project: Project, name: string, siblings: string[], position: number): Project {
+  const rows = substationRows(project);
+  const target = siblings[position - 1];
+  const i = rows.findIndex((r) => key(r.name) === key(name));
+  const j = target === undefined ? -1 : rows.findIndex((r) => key(r.name) === key(target));
+  if (i < 0 || j < 0 || i === j || rows[i].ring !== rows[j].ring) return project;
+  const order = rows.filter((_, k) => k !== i);
+  const at = order.findIndex((r) => key(r.name) === key(target));
+  order.splice(i < j ? at + 1 : at, 0, rows[i]);
+  return { ...project, substations: pinned(project, order) };
+}
+
 /** Whether the substation holds nothing: no RMU and no transformer. */
 export function substationIsEmpty(project: Project, name: string): boolean {
   const r = substationRows(project).find((x) => key(x.name) === key(name));

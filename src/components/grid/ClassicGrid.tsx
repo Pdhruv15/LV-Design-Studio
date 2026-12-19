@@ -24,7 +24,7 @@ export interface ClassicGridHandle {
  * Excel-style keys, paste, selection, copy and fill down (useExcelGrid).
  * Typing commits on Enter / leaving the cell; onEdits validates and applies,
  * returning messages for values that don't fit. */
-export default function ClassicGrid({ model, onEdits, onStatus, children, className, rowAction, renderCell, onActive, handle }: {
+export default function ClassicGrid({ model, onEdits, onStatus, children, className, rowAction, renderCell, onActive, handle, onCellOpen }: {
   model: SheetModel;
   onEdits: (edits: SheetEdit[]) => { changed: boolean; rejected: string[] };
   onStatus: (m: string) => void;
@@ -38,6 +38,8 @@ export default function ClassicGrid({ model, onEdits, onStatus, children, classN
   onActive?: (y: number | null) => void;
   /** Filled with the grid's commands and its row editor, for the ribbon. */
   handle?: MutableRefObject<ClassicGridHandle | null>;
+  /** Asked first on a row's double-click, with the cell's row and column; true = handled, the edit dialog stays closed. */
+  onCellOpen?: (y: number, x: number) => boolean;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const apply = (edits: SheetEdit[]) => {
@@ -51,8 +53,10 @@ export default function ClassicGrid({ model, onEdits, onStatus, children, classN
   const editable = (y: number) => !!model.data[y]?.some((_, x) => model.editable(y, x));
   if (handle) handle.current = { cmds, edit: (y) => { if (!editable(y)) return false; setEditing({ y }); return true; } };
   const openEdit = (e: React.MouseEvent, y: number) => {
+    const el = e.target as HTMLElement;
+    const key = (el.closest<HTMLElement>('[data-cell]') ?? el.closest('td')?.querySelector<HTMLElement>('[data-cell]'))?.dataset.cell;
+    if (key && onCellOpen?.(y, +key.split(':')[1])) return;
     if (!editable(y)) return;
-    const key = (e.target as HTMLElement).closest<HTMLElement>('[data-cell]')?.dataset.cell;
     setEditing({ y, x: key ? +key.split(':')[1] : undefined });
   };
 
