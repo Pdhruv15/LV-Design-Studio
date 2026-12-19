@@ -240,7 +240,7 @@ export default function AssistantPanel({
         const alreadyHasFolder = preview.kind === 'jobFolder' && Boolean(curProject.folder);
         reply = { kind: 'setup', command: r.command, preview, alreadyHasFolder };
         if (
-          (preview.kind === 'boards' || preview.kind === 'building' || preview.kind === 'details' || preview.kind === 'edit' || preview.kind === 'rename') ||
+          (preview.kind === 'boards' || preview.kind === 'building' || preview.kind === 'details' || preview.kind === 'edit' || preview.kind === 'change' || preview.kind === 'rename') ||
           (preview.kind === 'jobFolder' && !alreadyHasFolder)
         ) {
           status = 'pending';
@@ -346,7 +346,7 @@ export default function AssistantPanel({
   const refreshAndCheck = (
     ex: Exchange,
     command: SetupCommand,
-    shown: Extract<SetupPreview, { kind: 'boards' | 'building' | 'details' | 'edit' | 'jobFolder' | 'rename' }>,
+    shown: Extract<SetupPreview, { kind: 'boards' | 'building' | 'details' | 'edit' | 'change' | 'jobFolder' | 'rename' }>,
   ): SetupPreview | null => {
     const fresh = previewSetup(project, command);
     const alreadyHasFolder = fresh.kind === 'jobFolder' && Boolean(project.folder);
@@ -362,7 +362,7 @@ export default function AssistantPanel({
       (fresh.kind === 'jobFolder' && alreadyHasFolder);
     if (changed) {
       const nextStatus: Exchange['status'] =
-        (fresh.kind === 'boards' || fresh.kind === 'building' || fresh.kind === 'details' || fresh.kind === 'edit' || fresh.kind === 'rename') ||
+        (fresh.kind === 'boards' || fresh.kind === 'building' || fresh.kind === 'details' || fresh.kind === 'edit' || fresh.kind === 'change' || fresh.kind === 'rename') ||
         (fresh.kind === 'jobFolder' && !alreadyHasFolder)
           ? 'pending'
           : undefined;
@@ -445,6 +445,18 @@ export default function AssistantPanel({
     recordApply(ex.id, { kind: 'setup', command, preview: fresh }, message);
   };
 
+  const applyChange = (
+    ex: Exchange,
+    command: SetupCommand,
+    preview: Extract<SetupPreview, { kind: 'change' }>,
+  ) => {
+    const fresh = refreshAndCheck(ex, command, preview);
+    if (!fresh || fresh.kind !== 'change') return;
+    const message = `${fresh.summary} (by the assistant)`;
+    onApply(fresh.next, message, undefined);
+    recordApply(ex.id, { kind: 'setup', command, preview: fresh }, message);
+  };
+
   const cancelRename = (ex: Exchange) => {
     markExchange(ex.id, { status: 'cancelled' });
     setDraft(ex.input);
@@ -520,7 +532,7 @@ export default function AssistantPanel({
     alreadyHasFolder?: boolean,
     updatedNotice?: boolean,
   ) => {
-    const staleAction = preview.kind === 'rename' ? 'Continue' : 'Create';
+    const staleAction = preview.kind === 'rename' || preview.kind === 'change' ? 'Continue' : 'Create';
     const staleNotice = updatedNotice ? (
       <p className="asst-note">The project changed, so the preview was updated. Check it and press {staleAction} again.</p>
     ) : null;
@@ -683,6 +695,59 @@ export default function AssistantPanel({
               disabled={preview.problems.length > 0 || !preview.next}
               onClick={() => markExchange(ex.id, { status: 'confirm' })}
             >
+              Continue
+            </button>
+            <button type="button" className="chip sm" onClick={() => cancelRename(ex)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      );
+    }
+
+    if (preview.kind === 'change') {
+      if (ex.status === 'undone') {
+        return renderUndoneCard(ex, ex.appliedMessage ?? preview.summary);
+      }
+      if (ex.status === 'applied') {
+        return (
+          <div className="asst-card">
+            <p>{ex.appliedMessage ?? preview.summary}</p>
+            {canUndo(ex) && (
+              <div className="asst-actions">
+                <button type="button" className="chip sm" onClick={() => handleUndo(ex)}>Undo</button>
+              </div>
+            )}
+            {undoBlocked(ex) && <p className="asst-note">Undo the newer step first</p>}
+          </div>
+        );
+      }
+      if (ex.status === 'cancelled') {
+        return <div className="asst-card"><p className="asst-note">Cancelled.</p></div>;
+      }
+      if (ex.status === 'confirm') {
+        return (
+          <div className="asst-card">
+            <p className="asst-note">Step 2 of 2</p>
+            <p>{preview.confirm}</p>
+            <div className="asst-actions">
+              <button type="button" className="chip primary sm" onClick={() => applyChange(ex, command, preview)}>
+                {preview.verb}
+              </button>
+              <button type="button" className="chip sm" onClick={() => cancelRename(ex)}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        );
+      }
+      return (
+        <div className="asst-card">
+          {staleNotice}
+          <p className="asst-note">Step 1 of 2</p>
+          <p>{preview.summary}</p>
+          <div className="asst-actions">
+            <button type="button" className="chip primary sm" onClick={() => markExchange(ex.id, { status: 'confirm' })}>
               Continue
             </button>
             <button type="button" className="chip sm" onClick={() => cancelRename(ex)}>

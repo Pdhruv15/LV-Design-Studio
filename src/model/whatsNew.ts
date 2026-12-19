@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.538', date: '2026-12-19',
+    items: [
+      { title: 'Assistant: delete, move and rename, asked twice', text: 'The Project Assistant now reads: delete DB-12, delete circuit DB-12-C3, move DB-14 under SMDB-02, rename Tower A to Block A and rename level GF in Tower A to Lobby. A change to what is already there asks twice (Continue, then a named button such as Delete DB-12) and can be undone, circuits included. Requests that name more than one board are still declined.' }
+    ]
+  },
+  {
     version: '2.537', date: '2026-12-19',
     items: [
       { title: 'Report: MV relay grading in the Protection discrimination study', text: 'When MV protection is entered on the MV side tab, the Protection discrimination study adds an MV protection settings table (tee-off relays or fuses, MV incomer and upstream relay, with only the columns in use) and one MV grading checks table per RMU → transformer → main board, giving each check with its device, current, value, limit and result. Projects without MV protection print as before.' }

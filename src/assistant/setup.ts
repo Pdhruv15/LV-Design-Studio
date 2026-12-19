@@ -11,6 +11,10 @@ import { addCircuit } from '../model/schedule';
 import { addSpareWay } from '../model/spareWays';
 import { pasteBoard } from '../model/copyBoard';
 import { addPanel, panelKindOf } from '../model/addPanel';
+import { boardAndDescendants, deleteBoard } from '../model/edit';
+import { removeDanglingReferences } from '../model/integrity';
+import { moveBlocked, moveBoard } from '../model/moveBoard';
+import { deleteCircuit } from '../model/schedule';
 import { issueRevision, nextRevisionId } from '../model/revisions';
 import { BUILT_IN_TEMPLATES } from '../model/folderTemplateBuiltins';
 import {
@@ -40,6 +44,9 @@ export type SetupPreview =
   | { kind: 'details'; next: Project; changed: string[]; summary: string }
   /** Adds to the open project and nothing else: circuits or spare ways, a copied board, a board under a parent, a revision. */
   | { kind: 'edit'; next: Project; summary: string }
+  /** A change to what is already there (delete, move, rename a building or level): asked twice. `confirm` is the
+   * second question in plain words, `verb` the label of its button. The step is one entry in the app's history. */
+  | { kind: 'change'; next: Project; summary: string; confirm: string; verb: string }
   | { kind: 'jobFolder'; templateId: string; templateName: string; summary: string }
   | {
       kind: 'rename';
@@ -800,6 +807,92 @@ function previewIssueRevision(project: Project, description: string): SetupPrevi
   return { kind: 'edit', next, summary: `Issue revision ${nextRevisionId(project)} "${description}". It keeps the project exactly as it is now.` };
 }
 
+function previewDeleteBoard(project: Project, panel: string): SetupPreview {
+  const b = boardOf(project, panel);
+  if (!b) return { kind: 'ask', ask: `${panel} is not in the project.` };
+  const gone = boardAndDescendants(project, b.id);
+  const circuits = project.feeders.filter((f) => gone.has(f.boardId) || (f.feedsBoardId !== undefined && gone.has(f.feedsBoardId))).length;
+  const below = gone.size > 1 ? ` and ${plural(gone.size - 1, 'board', 'boards')} below it` : '';
+  const what = `${b.id}${below} and ${plural(circuits, 'circuit', 'circuits')}`;
+  return {
+    kind: 'change',
+    next: deleteBoard(project, b.id),
+    summary: `Delete ${what}.`,
+    confirm: `Delete ${what}? This can be undone.`,
+    verb: gone.size > 1 ? `Delete ${plural(gone.size, 'board', 'boards')}` : `Delete ${b.id}`,
+  };
+}
+
+function previewDeleteCircuit(project: Project, circuit: string): SetupPreview {
+  const want = circuit.trim().toUpperCase();
+  const f = project.feeders.find((x) => x.id.toUpperCase() === want);
+  if (!f) return { kind: 'ask', ask: `No circuit ${circuit} in the project.` };
+  if (f.feedsBoardId) return { kind: 'ask', ask: `${f.id} is the incomer of ${f.feedsBoardId}. Delete that board instead.` };
+  const label = f.name ? `${f.id} "${f.name}"` : f.id;
+  return {
+    kind: 'change',
+    next: removeDanglingReferences(deleteCircuit(project, f.id)),
+    summary: `Delete circuit ${label} on ${f.boardId}.`,
+    confirm: `Delete circuit ${label} on ${f.boardId}? This can be undone.`,
+    verb: `Delete ${f.id}`,
+  };
+}
+
+function previewMoveBoard(project: Project, panel: string, to: string): SetupPreview {
+  const b = boardOf(project, panel);
+  const t = boardOf(project, to);
+  if (!b) return { kind: 'ask', ask: `${panel} is not in the project.` };
+  if (!t) return { kind: 'ask', ask: `${to} is not in the project.` };
+  const blocked = moveBlocked(project, b.id, t.id);
+  if (blocked) return { kind: 'ask', ask: `${blocked}.` };
+  const from = b.upstreamId ?? 'its own supply';
+  return {
+    kind: 'change',
+    next: moveBoard(project, b.id, t.id),
+    summary: `Move ${b.id} from ${from} to ${t.id}, with everything below it.`,
+    confirm: `Move ${b.id} from ${from} to ${t.id}? Its incomer cable length is flagged to check. This can be undone.`,
+    verb: `Move ${b.id}`,
+  };
+}
+
+function buildingByName(project: Project, name: string) {
+  const want = name.trim().toLowerCase();
+  return (project.building?.buildings ?? []).find((x) => x.name.trim().toLowerCase() === want);
+}
+
+function previewRenameBuilding(project: Project, from: string, to: string): SetupPreview {
+  const b = buildingByName(project, from);
+  if (!b) return { kind: 'ask', ask: `There is no building called ${from}.` };
+  if (buildingByName(project, to) && to.trim().toLowerCase() !== b.name.trim().toLowerCase()) return { kind: 'ask', ask: `A building called ${to} already exists.` };
+  const name = to.trim();
+  const buildings = (project.building?.buildings ?? []).map((x) => (x.id === b.id ? { ...x, name } : x));
+  return {
+    kind: 'change',
+    next: { ...project, building: { ...project.building!, buildings } },
+    summary: `Rename building ${b.name} to ${name}.`,
+    confirm: `Rename building ${b.name} to ${name}? This can be undone.`,
+    verb: `Rename ${b.name}`,
+  };
+}
+
+function previewRenameLevel(project: Project, building: string, level: string, to: string): SetupPreview {
+  const b = buildingByName(project, building);
+  if (!b) return { kind: 'ask', ask: `There is no building called ${building}.` };
+  const spec = levelSpecFromCode(level);
+  const lv = spec && b.levels.find((l) => l.name.trim().toLowerCase() === spec.name.toLowerCase());
+  if (!lv) return { kind: 'ask', ask: `${b.name} has no level ${level}.` };
+  const name = to.trim();
+  if (b.levels.some((l) => l.id !== lv.id && l.name.trim().toLowerCase() === name.toLowerCase())) return { kind: 'ask', ask: `${b.name} already has a level called ${name}.` };
+  const buildings = (project.building?.buildings ?? []).map((x) => (x.id === b.id ? { ...x, levels: x.levels.map((l) => (l.id === lv.id ? { ...l, name } : l)) } : x));
+  return {
+    kind: 'change',
+    next: { ...project, building: { ...project.building!, buildings } },
+    summary: `Rename level ${lv.name} in ${b.name} to ${name}.`,
+    confirm: `Rename level ${lv.name} in ${b.name} to ${name}? This can be undone.`,
+    verb: `Rename ${lv.name}`,
+  };
+}
+
 export function previewSetup(
   project: Project,
   command: SetupCommand,
@@ -828,6 +921,16 @@ export function previewSetup(
         return previewAddBoard(project, command.name, command.under);
       case 'issueRevision':
         return previewIssueRevision(project, command.description);
+      case 'deleteBoard':
+        return previewDeleteBoard(project, command.panel);
+      case 'deleteCircuit':
+        return previewDeleteCircuit(project, command.circuit);
+      case 'moveBoard':
+        return previewMoveBoard(project, command.panel, command.to);
+      case 'renameBuilding':
+        return previewRenameBuilding(project, command.from, command.to);
+      case 'renameLevel':
+        return previewRenameLevel(project, command.building, command.level, command.to);
       default:
         return { kind: 'ask', ask: 'Unsupported setup command.' };
     }
