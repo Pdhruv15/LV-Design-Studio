@@ -113,6 +113,28 @@ export function updateMvSource(project: Project, id: string, patch: Partial<MvSo
   return { ...project, mvSources: project.mvSources.map((s) => (s.id === id ? clean({ ...s, ...patch, id }) : s)) };
 }
 
+/** The MV source kinds with their names on screen. */
+export const MV_SOURCE_KINDS: readonly { value: MvSourceKind; label: string }[] = [
+  { value: 'generator', label: 'Genset' },
+  { value: 'pv', label: 'PV' },
+  { value: 'wind', label: 'Wind' },
+  { value: 'battery', label: 'BESS' },
+  { value: 'other', label: 'Other' },
+];
+
+/** Change an MV source's kind and drop what the new kind does not use (X″d or fault multiple, N+1, minimum load, kWh, grid-forming). */
+export function setMvSourceKind(project: Project, id: string, kind: MvSourceKind): Project {
+  const s = (project.mvSources ?? []).find((x) => x.id === id);
+  if (!s) return project;
+  return updateMvSource(project, id, {
+    kind,
+    ...(kind === 'generator' ? { xdPct: s.xdPct ?? 15, faultMultiple: undefined, gridForming: undefined } : { nPlusOne: undefined, minLoadPct: undefined }),
+    ...(kind === 'pv' || kind === 'battery' ? { xdPct: undefined } : {}),
+    ...(kind !== 'battery' ? { kwh: undefined } : {}),
+    ...(kind !== 'pv' && kind !== 'wind' ? { gridForming: undefined } : {}),
+  });
+}
+
 /** Remove an MV source; drops the mvSources key when none remain. */
 export function removeMvSource(project: Project, id: string): Project {
   const mvSources = (project.mvSources ?? []).filter((s) => s.id !== id);
