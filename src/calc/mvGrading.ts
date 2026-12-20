@@ -186,7 +186,7 @@ function hasEarthRelayTime(r: MvRelay | undefined): r is MvRelay {
   return curve === 'DT' ? nonNeg(r.earthTms) : pos(r.earthTms);
 }
 
-function boardGridId(project: Project, board: Board): string | undefined {
+export function boardGridId(project: Project, board: Board): string | undefined {
   const rmu = board.rmu?.trim();
   return rmu ? rmuSource(project, rmu)?.id : project.gridSources?.[0]?.id;
 }

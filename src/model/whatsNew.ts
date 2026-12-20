@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.550', date: '2026-12-20',
+    items: [
+      { title: 'MV relay grading: suggest settings', text: 'Each grading chain on the MV side tab has a Suggest settings… button. It proposes the lowest pick-up and TMS (or time) for the tee-off relay and the MV incomer relay that meet the inrush, LV breaker, grading and earth fault checks, grading below the grid upstream relay. Fuses and the network operator\'s upstream relay are never changed, and nothing changes until you press Apply.' }
+    ]
+  },
+  {
     version: '2.547', date: '2026-12-20',
     items: [
       { title: 'Reports: consistent numbers and status words', text: 'PDF reports round currents, powers, fault levels and voltage drops the same way everywhere, give units once in the column heading, and use five status words: PASS, WARNING, FAIL, NOT CHECKED and DATA REQUIRED.' }

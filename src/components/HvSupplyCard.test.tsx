@@ -316,6 +316,48 @@ describe('HvSupplyCard: MV relay grading inputs and checks table', () => {
   });
 });
 
+describe('HvSupplyCard: Suggest settings', () => {
+  const vcb: Project = {
+    ...base,
+    voltageV: 415,
+    gridSources: [{ id: 'GRID-1', name: 'GRID-1', kv: 11, faultMva: 250 }],
+    rmus: [{ name: 'RMU-1', config: 'RRT', sourceId: 'GRID-1', tOff: 'vcb', relay: { curve: 'SI', pickupA: 70, tms: 0.05 } }],
+    boards: [{
+      id: 'MDB-1', name: 'MDB-1', kind: 'MDB', rmu: 'RMU-1', sourceKva: 1000, sourceImpedancePct: 5, ratedCurrentA: 1600,
+      incomerDevice: 'ACB', incomerBreaker: { icuKa: 50, isdMultiple: 6, tsdS: 0.1, iiMultiple: 'off' }
+    }],
+    feeders: []
+  };
+  const suggestBtn = () => [...document.querySelectorAll('button')].find((b) => b.textContent === 'Suggest settings…');
+  const flush = () => act(async () => { await Promise.resolve(); });
+  afterEach(() => { delete (window as { confirm?: unknown }).confirm; });
+
+  it('shows the button only with a relay tee-off', () => {
+    const fuse: Project = { ...vcb, rmus: [{ name: 'RMU-1', config: 'RRT', sourceId: 'GRID-1', tOff: 'fuse', fuseA: 100 }] };
+    act(() => root.render(<Harness key="fuse" initial={fuse} />));
+    expect(host.textContent).toContain('RMU-1 → MDB-1');
+    expect(suggestBtn()).toBeUndefined();
+    act(() => root.render(<Harness key="vcb" initial={vcb} />));
+    expect(suggestBtn()).toBeDefined();
+  });
+
+  it('Cancel changes nothing; Apply writes the proposed values in one change', async () => {
+    last = undefined as unknown as Project;
+    let calls = 0;
+    act(() => root.render(<HvSupplyCard project={vcb} onChange={(x) => { calls++; last = x; }} />));
+    window.confirm = () => false;
+    await act(async () => { suggestBtn()!.click(); await Promise.resolve(); });
+    await flush();
+    expect(calls).toBe(0);
+    window.confirm = () => true;
+    await act(async () => { suggestBtn()!.click(); await Promise.resolve(); });
+    await flush();
+    expect(calls).toBe(1);
+    expect(last.rmus![0].relay!.tms).toBeGreaterThan(0.05);
+    expect(last.rmus![0].relay).toMatchObject({ curve: 'SI', pickupA: 70 });
+  });
+});
+
 describe('HvSupplyCard: the details left under the Grid & generators grids', () => {
   const withSources: Project = {
     ...base,
