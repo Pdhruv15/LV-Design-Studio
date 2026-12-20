@@ -1,0 +1,346 @@
+{"text":"add 12 new circuits to ESMDB-11","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"ESMDB-11","count":12,"spare":false}}}
+{"text":"add 11 more circuits to DB-31","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"DB-31","count":11,"spare":false}}}
+{"text":"add 2 ways to DB-49","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"DB-49","count":2,"spare":false}}}
+{"text":"add 15 blank ways to MCC-11","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"MCC-11","count":15,"spare":false}}}
+{"text":"add 5 circuits in DB-32","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"DB-32","count":5,"spare":false}}}
+{"text":"add 10 extra ways on SMDB-40","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"SMDB-40","count":10,"spare":false}}}
+{"text":"add four more ways in DB-49","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"DB-49","count":4,"spare":false}}}
+{"text":"please add 2 new ways to DB 20","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"DB-20","count":2,"spare":false}}}
+{"text":"add five circuits to emcc-12","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"EMCC-12","count":5,"spare":false}}}
+{"text":"add 8 spare ways to EDB-22","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"EDB-22","count":8,"spare":true}}}
+{"text":"add 15 spares to SMDB-24","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"SMDB-24","count":15,"spare":true}}}
+{"text":"add six more spare ways to SMDB-32","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"SMDB-32","count":6,"spare":true}}}
+{"text":"add 5 new spare ways to DB-44","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"DB-44","count":5,"spare":true}}}
+{"text":"add 9 blank spare ways to MCC-11","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"MCC-11","count":9,"spare":true}}}
+{"text":"add 24 spare ways in EDB-30","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"EDB-30","count":24,"spare":true}}}
+{"text":"add 8 spares on SMDB-26","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"SMDB-26","count":8,"spare":true}}}
+{"text":"please add 4 spare ways to MCC-23","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"MCC-23","count":4,"spare":true}}}
+{"text":"please add 2 spares to DB 20","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"DB-20","count":2,"spare":true}}}
+{"text":"please add 24 more spares on mdb 10","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"MDB-10","count":24,"spare":true}}}
+{"text":"put 12 more circuits on MCC-23","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"MCC-23","count":12,"spare":false}}}
+{"text":"give board EDB-10 12 extra circuits","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"EDB-10","count":12,"spare":false}}}
+{"text":"pls add 22 ways to edb-34","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"EDB-34","count":22,"spare":false}}}
+{"text":"stick eleven new circuits onto MCC 19","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"MCC-19","count":11,"spare":false}}}
+{"text":"hey append 15 circuits to board DB-11","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"DB-11","count":15,"spare":false}}}
+{"text":"quick one: 5 more ways for edb 30","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"EDB-30","count":5,"spare":false}}}
+{"text":"can you put 4 spares in DB-44?","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"DB-44","count":4,"spare":true}}}
+{"text":"pls give db-12 24 spare ways","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"DB-12","count":24,"spare":true}}}
+{"text":"reserve 11 spares on EDB 38","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"EDB-38","count":11,"spare":true}}}
+{"text":"throw six spare ways onto mcc-41","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"MCC-41","count":6,"spare":true}}}
+{"text":"ad 4 circuits to MCC-35","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"MCC-35","count":4,"spare":false}}}
+{"text":"copy DB-24 to DB-30","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"DB-24","to":"DB-30"}}}
+{"text":"copy DB-30 into DB-38","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"DB-30","to":"DB-38"}}}
+{"text":"copy edb-18 named edb-36","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"EDB-18","to":"EDB-36"}}}
+{"text":"duplicate SMDB-10 as SMDB-32","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"SMDB-10","to":"SMDB-32"}}}
+{"text":"duplicate db-19 into db-40","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"DB-19","to":"DB-40"}}}
+{"text":"duplicate DB-32 called DB-47","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"DB-32","to":"DB-47"}}}
+{"text":"duplicate MCC-31 named EMCC-24","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"MCC-31","to":"EMCC-24"}}}
+{"text":"clone DB-42 to DB-25","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"DB-42","to":"DB-25"}}}
+{"text":"clone EDB-30 into EDB-12","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"EDB-30","to":"EDB-12"}}}
+{"text":"clone MDB-14 named EMDB-18","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"MDB-14","to":"EMDB-18"}}}
+{"text":"please copy DB-16 as DB-35","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"DB-16","to":"DB-35"}}}
+{"text":"please copy EDB-22 into DB-17","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"EDB-22","to":"DB-17"}}}
+{"text":"please duplicate SMDB-18 as ESMDB-19","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"SMDB-18","to":"ESMDB-19"}}}
+{"text":"please duplicate DB 26 to DB 15","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"DB-26","to":"DB-15"}}}
+{"text":"please clone DB-44 as DB-26","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"DB-44","to":"DB-26"}}}
+{"text":"please clone mcc-31 into db-11","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"MCC-31","to":"DB-11"}}}
+{"text":"duplicate db-25 to db-14","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"DB-25","to":"DB-14"}}}
+{"text":"clone smdb 24 as smdb 36","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"SMDB-24","to":"SMDB-36"}}}
+{"text":"please clone DB 28 named DB 20","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"DB-28","to":"DB-20"}}}
+{"text":"make a copy of DB-16 called DB-24","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"DB-16","to":"DB-24"}}}
+{"text":"can you copy DB-24 as DB-31?","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"DB-24","to":"DB-31"}}}
+{"text":"cut and paste DB-40 into DB-46","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"DB-40","to":"DB-46"}}}
+{"text":"replicate board SMDB-24 as SMDB-30","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"SMDB-24","to":"SMDB-30"}}}
+{"text":"dup DB-10 to DB-29","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"DB-10","to":"DB-29"}}}
+{"text":"mirror panel DB-30 into DB-46","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"DB-30","to":"DB-46"}}}
+{"text":"could you duplicate board DB-37 as DB-12?","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"DB-37","to":"DB-12"}}}
+{"text":"copy the DB-47 board into DB-18","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"DB-47","to":"DB-18"}}}
+{"text":"spin up DB-39 from DB-12","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"DB-12","to":"DB-39"}}}
+{"text":"we need a duplicate of EDB-30 named EDB-24","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"EDB-30","to":"EDB-24"}}}
+{"text":"build DB-17 matching DB-28","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"DB-28","to":"DB-17"}}}
+{"text":"add DB-25 below SMDB-26","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"DB-25","under":"SMDB-26"}}}
+{"text":"add DB-33 fed from SMDB-14","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"DB-33","under":"SMDB-14"}}}
+{"text":"add DB-49 from MDB-13","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"DB-49","under":"MDB-13"}}}
+{"text":"add EDB-24 on ESMDB-27","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"EDB-24","under":"ESMDB-27"}}}
+{"text":"add panel SMDB-10 under MDB-13","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"SMDB-10","under":"MDB-13"}}}
+{"text":"add a board SMDB-36 fed from MDB-14","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"SMDB-36","under":"MDB-14"}}}
+{"text":"add a panel MCC-41 fed by MDB-14","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"MCC-41","under":"MDB-14"}}}
+{"text":"create DB-17 under SMDB-26","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"DB-17","under":"SMDB-26"}}}
+{"text":"create DB-21 below SMDB-20","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"DB-21","under":"SMDB-20"}}}
+{"text":"create DB-37 fed by SMDB-10","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"DB-37","under":"SMDB-10"}}}
+{"text":"create board DB-43 under SMDB-32","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"DB-43","under":"SMDB-32"}}}
+{"text":"create a panel EDB-30 from ESMDB-11","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"EDB-30","under":"ESMDB-11"}}}
+{"text":"new DB-15 under MDB-12","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"DB-15","under":"MDB-12"}}}
+{"text":"new board DB-21 under MDB-14","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"DB-21","under":"MDB-14"}}}
+{"text":"new board MCC-27 fed from SMDB-24","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"MCC-27","under":"SMDB-24"}}}
+{"text":"please add DB-39 under MDB-11","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"DB-39","under":"MDB-11"}}}
+{"text":"add DB 10 under MDB 12","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"DB-10","under":"MDB-12"}}}
+{"text":"create db-19 fed from esmdb-23","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"DB-19","under":"ESMDB-23"}}}
+{"text":"please new board SMDB-10 below MDB-16","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"SMDB-10","under":"MDB-16"}}}
+{"text":"put a new board DB-13 under SMDB-16","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"DB-13","under":"SMDB-16"}}}
+{"text":"pls create panel db-26 under smdb-22","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"DB-26","under":"SMDB-22"}}}
+{"text":"hang new board DB-38 off SMDB-26","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"DB-38","under":"SMDB-26"}}}
+{"text":"feed a new panel EDB-22 from ESMDB-35","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"EDB-22","under":"ESMDB-35"}}}
+{"text":"insert board SMDB-18 below MDB-14","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"SMDB-18","under":"MDB-14"}}}
+{"text":"hook up new panel MCC-11 on SMDB-24","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"MCC-11","under":"SMDB-24"}}}
+{"text":"hey add DB-24 supplied by MDB-13","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"DB-24","under":"MDB-13"}}}
+{"text":"set up panel DB-40 fed by SMDB-16","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"DB-40","under":"SMDB-16"}}}
+{"text":"quick one: new db-46 under esmdb-35","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"DB-46","under":"ESMDB-35"}}}
+{"text":"drop in a new SMDB-30 fed from MDB-16","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"SMDB-30","under":"MDB-16"}}}
+{"text":"issue revision pricing issue","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"pricing issue"}}}
+{"text":"issue rev consultant check","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"consultant check"}}}
+{"text":"issue a revision Rev C","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"Rev C"}}}
+{"text":"issue the revision site issue","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"site issue"}}}
+{"text":"issue the rev concept design","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"concept design"}}}
+{"text":"issue revision stage 4 technical.","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"stage 4 technical"}}}
+{"text":"issue revision for construction issue","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"construction issue"}}}
+{"text":"issue a revision for added kitchen DBs","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"added kitchen DBs"}}}
+{"text":"issue rev owner review.","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"owner review"}}}
+{"text":"issue the revision for consultant check","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"consultant check"}}}
+{"text":"issue new revision for landlord review","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"landlord review"}}}
+{"text":"issue new rev for consultant check","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"consultant check"}}}
+{"text":"issue rev for commissioning record.","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"commissioning record"}}}
+{"text":"issue a revision: coordination issue","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"coordination issue"}}}
+{"text":"issue new rev for Rev 02.","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"Rev 02"}}}
+{"text":"please issue revision stage 3 tender","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"stage 3 tender"}}}
+{"text":"please issue rev Rev 01","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"Rev 01"}}}
+{"text":"please issue a revision for concept design","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"concept design"}}}
+{"text":"please issue new revision for municipal approval","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"municipal approval"}}}
+{"text":"please issue revision: Rev 02","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"Rev 02"}}}
+{"text":"cut a new revision for preliminary design","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"preliminary design"}}}
+{"text":"create revision Rev 01","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"Rev 01"}}}
+{"text":"stamp new revision for stage 4 technical","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"stage 4 technical"}}}
+{"text":"can you issue a revision for owner review?","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"owner review"}}}
+{"text":"save a revision called detailed design","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"detailed design"}}}
+{"text":"record revision for stage 3 tender","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"stage 3 tender"}}}
+{"text":"publish revision for permit submission","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"permit submission"}}}
+{"text":"hey issue a rev for final tender issue","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"final tender issue"}}}
+{"text":"tag a revision for authority submission","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"authority submission"}}}
+{"text":"quick one: issue rev Rev 05","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"Rev 05"}}}
+{"text":"delete MCC-19","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"MCC-19"}}}
+{"text":"delete board SMDB-18","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"SMDB-18"}}}
+{"text":"delete panel DB-27","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-27"}}}
+{"text":"delete the board EMDB-16","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EMDB-16"}}}
+{"text":"delete the panel EDB-10","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-10"}}}
+{"text":"remove board EDB-38","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-38"}}}
+{"text":"remove panel MDB-11.","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"MDB-11"}}}
+{"text":"remove the board DB-16.","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-16"}}}
+{"text":"remove the panel ESMDB-19","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"ESMDB-19"}}}
+{"text":"please delete EMCC-20","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EMCC-20"}}}
+{"text":"please delete panel MCC-35","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"MCC-35"}}}
+{"text":"please remove DB-15","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-15"}}}
+{"text":"please remove the panel EDB-28","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-28"}}}
+{"text":"pls delete DB-38","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-38"}}}
+{"text":"pls delete board MCC-35","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"MCC-35"}}}
+{"text":"pls remove panel ESMDB-35","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"ESMDB-35"}}}
+{"text":"can you delete DB-33?","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-33"}}}
+{"text":"can you delete board DB-44?","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-44"}}}
+{"text":"delete DB 20","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-20"}}}
+{"text":"please delete mdb 14","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"MDB-14"}}}
+{"text":"get rid of MCC-31","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"MCC-31"}}}
+{"text":"drop panel EDB-40","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-40"}}}
+{"text":"scrap board MDB-14","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"MDB-14"}}}
+{"text":"take out MCC 35","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"MCC-35"}}}
+{"text":"wipe EDB-36","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-36"}}}
+{"text":"delete the DB-38 board","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-38"}}}
+{"text":"could you delete EDB-14?","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-14"}}}
+{"text":"rm db-32","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-32"}}}
+{"text":"hey remove board DB-39","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-39"}}}
+{"text":"trash panel MCC-19","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"MCC-19"}}}
+{"text":"delete circuit DB-11-C2","expected":{"v":1,"type":"setup","command":{"kind":"deleteCircuit","circuit":"DB-11-C2"}}}
+{"text":"delete the circuit DB-25-C16","expected":{"v":1,"type":"setup","command":{"kind":"deleteCircuit","circuit":"DB-25-C16"}}}
+{"text":"remove circuit ESMDB-11-C8","expected":{"v":1,"type":"setup","command":{"kind":"deleteCircuit","circuit":"ESMDB-11-C8"}}}
+{"text":"please delete circuit DB-44-C35","expected":{"v":1,"type":"setup","command":{"kind":"deleteCircuit","circuit":"DB-44-C35"}}}
+{"text":"please delete the circuit DB-20-C21","expected":{"v":1,"type":"setup","command":{"kind":"deleteCircuit","circuit":"DB-20-C21"}}}
+{"text":"please remove the circuit DB-24-C15.","expected":{"v":1,"type":"setup","command":{"kind":"deleteCircuit","circuit":"DB-24-C15"}}}
+{"text":"pls delete circuit DB-26-C17","expected":{"v":1,"type":"setup","command":{"kind":"deleteCircuit","circuit":"DB-26-C17"}}}
+{"text":"pls remove circuit MDB-10-C12.","expected":{"v":1,"type":"setup","command":{"kind":"deleteCircuit","circuit":"MDB-10-C12"}}}
+{"text":"pls remove the circuit EDB-20-C14","expected":{"v":1,"type":"setup","command":{"kind":"deleteCircuit","circuit":"EDB-20-C14"}}}
+{"text":"can you delete circuit DB-14-C5?","expected":{"v":1,"type":"setup","command":{"kind":"deleteCircuit","circuit":"DB-14-C5"}}}
+{"text":"can you remove circuit DB-26-C17","expected":{"v":1,"type":"setup","command":{"kind":"deleteCircuit","circuit":"DB-26-C17"}}}
+{"text":"can you remove the circuit EMCC-12-C10","expected":{"v":1,"type":"setup","command":{"kind":"deleteCircuit","circuit":"EMCC-12-C10"}}}
+{"text":"remove the circuit db-24-c24","expected":{"v":1,"type":"setup","command":{"kind":"deleteCircuit","circuit":"DB-24-C24"}}}
+{"text":"please delete circuit db-25-c16.","expected":{"v":1,"type":"setup","command":{"kind":"deleteCircuit","circuit":"DB-25-C16"}}}
+{"text":"pls delete circuit db-14-c5.","expected":{"v":1,"type":"setup","command":{"kind":"deleteCircuit","circuit":"DB-14-C5"}}}
+{"text":"pls remove circuit db-36-c27","expected":{"v":1,"type":"setup","command":{"kind":"deleteCircuit","circuit":"DB-36-C27"}}}
+{"text":"can you delete circuit edb-18-c11","expected":{"v":1,"type":"setup","command":{"kind":"deleteCircuit","circuit":"EDB-18-C11"}}}
+{"text":"bin circuit SMDB-12-C2","expected":{"v":1,"type":"setup","command":{"kind":"deleteCircuit","circuit":"SMDB-12-C2"}}}
+{"text":"drop ckt DB-18-C9","expected":{"v":1,"type":"setup","command":{"kind":"deleteCircuit","circuit":"DB-18-C9"}}}
+{"text":"scrap ckt EDB-16-C9","expected":{"v":1,"type":"setup","command":{"kind":"deleteCircuit","circuit":"EDB-16-C9"}}}
+{"text":"kill circuit MDB-10-C12","expected":{"v":1,"type":"setup","command":{"kind":"deleteCircuit","circuit":"MDB-10-C12"}}}
+{"text":"del ckt DB-15-C6","expected":{"v":1,"type":"setup","command":{"kind":"deleteCircuit","circuit":"DB-15-C6"}}}
+{"text":"rm ckt db-20-c11","expected":{"v":1,"type":"setup","command":{"kind":"deleteCircuit","circuit":"DB-20-C11"}}}
+{"text":"remove ckt DB-35-C26","expected":{"v":1,"type":"setup","command":{"kind":"deleteCircuit","circuit":"DB-35-C26"}}}
+{"text":"take out ckt MCC-19-C16","expected":{"v":1,"type":"setup","command":{"kind":"deleteCircuit","circuit":"MCC-19-C16"}}}
+{"text":"could you remove circuit DB-14-C5?","expected":{"v":1,"type":"setup","command":{"kind":"deleteCircuit","circuit":"DB-14-C5"}}}
+{"text":"quick one: drop circuit DB-28-C19","expected":{"v":1,"type":"setup","command":{"kind":"deleteCircuit","circuit":"DB-28-C19"}}}
+{"text":"strip out circuit SMDB-28-C10","expected":{"v":1,"type":"setup","command":{"kind":"deleteCircuit","circuit":"SMDB-28-C10"}}}
+{"text":"trash circuit db-28-c27","expected":{"v":1,"type":"setup","command":{"kind":"deleteCircuit","circuit":"DB-28-C27"}}}
+{"text":"dlete circuit DB-24-C15","expected":{"v":1,"type":"setup","command":{"kind":"deleteCircuit","circuit":"DB-24-C15"}}}
+{"text":"move DB-10 under SMDB-12","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-10","to":"SMDB-12"}}}
+{"text":"move DB-20 below SMDB-32","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-20","to":"SMDB-32"}}}
+{"text":"move DB-33 to SMDB-24","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-33","to":"SMDB-24"}}}
+{"text":"reparent DB-47 under MDB-17","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-47","to":"MDB-17"}}}
+{"text":"reparent EDB-20 below ESMDB-31","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"EDB-20","to":"ESMDB-31"}}}
+{"text":"reparent SMDB-22 onto MDB-14.","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"SMDB-22","to":"MDB-14"}}}
+{"text":"re-parent SMDB-26 under MDB-17","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"SMDB-26","to":"MDB-17"}}}
+{"text":"re-parent EMCC-12 to EMDB-20","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"EMCC-12","to":"EMDB-20"}}}
+{"text":"re-parent DB-11 onto SMDB-36","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-11","to":"SMDB-36"}}}
+{"text":"please move DB-22 under SMDB-24","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-22","to":"SMDB-24"}}}
+{"text":"please move DB-40 to SMDB-16","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-40","to":"SMDB-16"}}}
+{"text":"please move DB-44 onto SMDB-34","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-44","to":"SMDB-34"}}}
+{"text":"please re-parent EDB-28 to ESMDB-39","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"EDB-28","to":"ESMDB-39"}}}
+{"text":"pls move DB-11 under MDB-17","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-11","to":"MDB-17"}}}
+{"text":"pls reparent DB-26 under SMDB-26.","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-26","to":"SMDB-26"}}}
+{"text":"can you move DB-37 under MDB-15?","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-37","to":"MDB-15"}}}
+{"text":"can you reparent MCC-35 onto MDB-10?","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"MCC-35","to":"MDB-10"}}}
+{"text":"move DB 11 under MDB 13","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-11","to":"MDB-13"}}}
+{"text":"please move edb 16 onto smdb 38","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"EDB-16","to":"SMDB-38"}}}
+{"text":"pls re-parent smdb-18 under mdb-15","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"SMDB-18","to":"MDB-15"}}}
+{"text":"put DB-10 on SMDB-14 instead","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-10","to":"SMDB-14"}}}
+{"text":"feed DB-27 from SMDB-16 instead","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-27","to":"SMDB-16"}}}
+{"text":"reassign DB-47 under MDB-17","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-47","to":"MDB-17"}}}
+{"text":"switch EDB-18 over to ESMDB-31","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"EDB-18","to":"ESMDB-31"}}}
+{"text":"transfer board SMDB-14 to MDB-15","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"SMDB-14","to":"MDB-15"}}}
+{"text":"change DB-16 upstream board to SMDB-32","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-16","to":"SMDB-32"}}}
+{"text":"could you move DB-21 under MDB-10?","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-21","to":"MDB-10"}}}
+{"text":"tie DB-35 into SMDB-22 instead","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-35","to":"SMDB-22"}}}
+{"text":"mve EDB-18 under ESMDB-15","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"EDB-18","to":"ESMDB-15"}}}
+{"text":"hey put SMDB-34 below MDB-15","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"SMDB-34","to":"MDB-15"}}}
+{"text":"rename Tower 1 to Tower F","expected":{"v":1,"type":"setup","command":{"kind":"renameBuilding","from":"Tower 1","to":"Tower F"}}}
+{"text":"please rename Block D to Tower E","expected":{"v":1,"type":"setup","command":{"kind":"renameBuilding","from":"Block D","to":"Tower E"}}}
+{"text":"can you rename Wing North to Plaza One!","expected":{"v":1,"type":"setup","command":{"kind":"renameBuilding","from":"Wing North","to":"Plaza One"}}}
+{"text":"can you rename building 1 to Villa 21","expected":{"v":1,"type":"setup","command":{"kind":"renameBuilding","from":"Building 1","to":"Villa 21"}}}
+{"text":"please rename tower 2 to Block 8!","expected":{"v":1,"type":"setup","command":{"kind":"renameBuilding","from":"Tower 2","to":"Block 8"}}}
+{"text":"pls rename wing c to Wing West!","expected":{"v":1,"type":"setup","command":{"kind":"renameBuilding","from":"Wing C","to":"Wing West"}}}
+{"text":"can you rename villa 7 to Tower F!","expected":{"v":1,"type":"setup","command":{"kind":"renameBuilding","from":"Villa 7","to":"Tower F"}}}
+{"text":"please rename Villa 7 to tower e","expected":{"v":1,"type":"setup","command":{"kind":"renameBuilding","from":"Villa 7","to":"Tower E"}}}
+{"text":"pls rename Tower 1 to north block","expected":{"v":1,"type":"setup","command":{"kind":"renameBuilding","from":"Tower 1","to":"North Block"}}}
+{"text":"rename wing a to north block","expected":{"v":1,"type":"setup","command":{"kind":"renameBuilding","from":"Wing A","to":"North Block"}}}
+{"text":"please rename building b to villa 21","expected":{"v":1,"type":"setup","command":{"kind":"renameBuilding","from":"Building B","to":"Villa 21"}}}
+{"text":"can you rename tower 2 to plaza one?","expected":{"v":1,"type":"setup","command":{"kind":"renameBuilding","from":"Tower 2","to":"Plaza One"}}}
+{"text":"Rename Villa 6 to Block 8!","expected":{"v":1,"type":"setup","command":{"kind":"renameBuilding","from":"Villa 6","to":"Block 8"}}}
+{"text":"Please rename Podium 3 to Block 8!","expected":{"v":1,"type":"setup","command":{"kind":"renameBuilding","from":"Podium 3","to":"Block 8"}}}
+{"text":"change the name of Tower A to Villa 21","expected":{"v":1,"type":"setup","command":{"kind":"renameBuilding","from":"Tower A","to":"Villa 21"}}}
+{"text":"make Block 9 known as Wing West","expected":{"v":1,"type":"setup","command":{"kind":"renameBuilding","from":"Block 9","to":"Wing West"}}}
+{"text":"relabel Wing A to Tower F","expected":{"v":1,"type":"setup","command":{"kind":"renameBuilding","from":"Wing A","to":"Tower F"}}}
+{"text":"rename Building 1 as Tower E","expected":{"v":1,"type":"setup","command":{"kind":"renameBuilding","from":"Building 1","to":"Tower E"}}}
+{"text":"could you rename Tower C to Tower F?","expected":{"v":1,"type":"setup","command":{"kind":"renameBuilding","from":"Tower C","to":"Tower F"}}}
+{"text":"hey rename Block 7 to Villa 21","expected":{"v":1,"type":"setup","command":{"kind":"renameBuilding","from":"Block 7","to":"Villa 21"}}}
+{"text":"re-name Wing 1 to Tower F","expected":{"v":1,"type":"setup","command":{"kind":"renameBuilding","from":"Wing 1","to":"Tower F"}}}
+{"text":"renmae Building 2 to Tower F","expected":{"v":1,"type":"setup","command":{"kind":"renameBuilding","from":"Building 2","to":"Tower F"}}}
+{"text":"give Block D a new name: North Block","expected":{"v":1,"type":"setup","command":{"kind":"renameBuilding","from":"Block D","to":"North Block"}}}
+{"text":"mark building Villa 1 as Plaza One","expected":{"v":1,"type":"setup","command":{"kind":"renameBuilding","from":"Villa 1","to":"Plaza One"}}}
+{"text":"switch Building 2 name to Block 8","expected":{"v":1,"type":"setup","command":{"kind":"renameBuilding","from":"Building 2","to":"Block 8"}}}
+{"text":"please call Tower 1 Block 5","expected":{"v":1,"type":"setup","command":{"kind":"renameBuilding","from":"Tower 1","to":"Block 5"}}}
+{"text":"we are renaming Block 7 to Plaza One","expected":{"v":1,"type":"setup","command":{"kind":"renameBuilding","from":"Block 7","to":"Plaza One"}}}
+{"text":"pls relabel wing 1 to Tower F","expected":{"v":1,"type":"setup","command":{"kind":"renameBuilding","from":"Wing 1","to":"Tower F"}}}
+{"text":"can you call Tower 2 Tower F?","expected":{"v":1,"type":"setup","command":{"kind":"renameBuilding","from":"Tower 2","to":"Tower F"}}}
+{"text":"replace the name Block C with Tower F","expected":{"v":1,"type":"setup","command":{"kind":"renameBuilding","from":"Block C","to":"Tower F"}}}
+{"text":"rename level 1F in Tower 3 to Mezzanine Floor","expected":{"v":1,"type":"setup","command":{"kind":"renameLevel","building":"Tower 3","level":"1F","to":"Mezzanine Floor"}}}
+{"text":"rename level 2F of Block A to Parking Level 2","expected":{"v":1,"type":"setup","command":{"kind":"renameLevel","building":"Block A","level":"2F","to":"Parking Level 2"}}}
+{"text":"rename floor B2 in Podium 1 to Ground Floor","expected":{"v":1,"type":"setup","command":{"kind":"renameLevel","building":"Podium 1","level":"B2","to":"Ground Floor"}}}
+{"text":"rename floor B1 of Building 4 to Service Floor.","expected":{"v":1,"type":"setup","command":{"kind":"renameLevel","building":"Building 4","level":"B1","to":"Service Floor"}}}
+{"text":"rename level second basement in Block 3 to Podium Level","expected":{"v":1,"type":"setup","command":{"kind":"renameLevel","building":"Block 3","level":"B2","to":"Podium Level"}}}
+{"text":"rename level basement of Villa 1 to Upper Basement","expected":{"v":1,"type":"setup","command":{"kind":"renameLevel","building":"Villa 1","level":"B1","to":"Upper Basement"}}}
+{"text":"rename floor ground of Building 2 to Podium Level","expected":{"v":1,"type":"setup","command":{"kind":"renameLevel","building":"Building 2","level":"GF","to":"Podium Level"}}}
+{"text":"rename floor first on Tower B to Upper Basement","expected":{"v":1,"type":"setup","command":{"kind":"renameLevel","building":"Tower B","level":"1F","to":"Upper Basement"}}}
+{"text":"please rename level GF in Block B to Plant Room","expected":{"v":1,"type":"setup","command":{"kind":"renameLevel","building":"Block B","level":"GF","to":"Plant Room"}}}
+{"text":"please rename floor 4F in Wing D to Parking Level 1","expected":{"v":1,"type":"setup","command":{"kind":"renameLevel","building":"Wing D","level":"4F","to":"Parking Level 1"}}}
+{"text":"please rename floor 1F of Building 4 to Roof Terrace","expected":{"v":1,"type":"setup","command":{"kind":"renameLevel","building":"Building 4","level":"1F","to":"Roof Terrace"}}}
+{"text":"please rename floor fourth of Block 3 to Office Level 1","expected":{"v":1,"type":"setup","command":{"kind":"renameLevel","building":"Block 3","level":"4F","to":"Office Level 1"}}}
+{"text":"pls rename level RF in Villa 2 to Car Park 1","expected":{"v":1,"type":"setup","command":{"kind":"renameLevel","building":"Villa 2","level":"RF","to":"Car Park 1"}}}
+{"text":"pls rename level 3F of Building 1 to Parking Level 2","expected":{"v":1,"type":"setup","command":{"kind":"renameLevel","building":"Building 1","level":"3F","to":"Parking Level 2"}}}
+{"text":"pls rename floor fourth in Tower C to Reception Level","expected":{"v":1,"type":"setup","command":{"kind":"renameLevel","building":"Tower C","level":"4F","to":"Reception Level"}}}
+{"text":"can you rename level 4F in Block D to Main Concourse?","expected":{"v":1,"type":"setup","command":{"kind":"renameLevel","building":"Block D","level":"4F","to":"Main Concourse"}}}
+{"text":"can you rename level B2 of Wing C to Car Park 2","expected":{"v":1,"type":"setup","command":{"kind":"renameLevel","building":"Wing C","level":"B2","to":"Car Park 2"}}}
+{"text":"can you rename floor ground of Building 3 to Podium Level","expected":{"v":1,"type":"setup","command":{"kind":"renameLevel","building":"Building 3","level":"GF","to":"Podium Level"}}}
+{"text":"rename floor 2f of block 4 to Reception Level","expected":{"v":1,"type":"setup","command":{"kind":"renameLevel","building":"Block 4","level":"2F","to":"Reception Level"}}}
+{"text":"please rename level 4f on Villa 8 to Main Concourse","expected":{"v":1,"type":"setup","command":{"kind":"renameLevel","building":"Villa 8","level":"4F","to":"Main Concourse"}}}
+{"text":"change B2 floor name in Block 3 to Parking Level 2","expected":{"v":1,"type":"setup","command":{"kind":"renameLevel","building":"Block 3","level":"B2","to":"Parking Level 2"}}}
+{"text":"relabel level B1 in Villa 4 as Reception Level","expected":{"v":1,"type":"setup","command":{"kind":"renameLevel","building":"Villa 4","level":"B1","to":"Reception Level"}}}
+{"text":"in Building C call the roof floor Sky Terrace","expected":{"v":1,"type":"setup","command":{"kind":"renameLevel","building":"Building C","level":"RF","to":"Sky Terrace"}}}
+{"text":"make 2F in Tower 3 be called Car Park 2","expected":{"v":1,"type":"setup","command":{"kind":"renameLevel","building":"Tower 3","level":"2F","to":"Car Park 2"}}}
+{"text":"could you rename floor B2 in Villa 3 to Office Level 1?","expected":{"v":1,"type":"setup","command":{"kind":"renameLevel","building":"Villa 3","level":"B2","to":"Office Level 1"}}}
+{"text":"set level 3F in Building C to Mezzanine Floor","expected":{"v":1,"type":"setup","command":{"kind":"renameLevel","building":"Building C","level":"3F","to":"Mezzanine Floor"}}}
+{"text":"rename Tower 4 2F to Upper Basement","expected":{"v":1,"type":"setup","command":{"kind":"renameLevel","building":"Tower 4","level":"2F","to":"Upper Basement"}}}
+{"text":"quick one: rf in villa 4 -> Retail Floor","expected":{"v":1,"type":"setup","command":{"kind":"renameLevel","building":"Villa 4","level":"RF","to":"Retail Floor"}}}
+{"text":"renmae level 3F in Building 1 to Reception Level","expected":{"v":1,"type":"setup","command":{"kind":"renameLevel","building":"Building 1","level":"3F","to":"Reception Level"}}}
+{"text":"give B1 in Tower 2 the label Main Lobby","expected":{"v":1,"type":"setup","command":{"kind":"renameLevel","building":"Tower 2","level":"B1","to":"Main Lobby"}}}
+{"text":"delete DB-12 and DB-24","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"remove DB-28 and DB-34","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"remove DB-26 and DB-40","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"delete DB-16, DB-31 and DB-44","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"delete all boards in Villa 3","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"delete all circuits on EDB-18","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"delete all circuits on EDB-22","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"remove all spare ways from DB-21","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"move DB-13 and DB-21 under SMDB-10","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"move DB-29, DB-41 under SMDB-34","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"reparent EDB-16 and EDB-30 to ESMDB-19","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"delete circuit {CKT1} and {CKT2}","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"wipe all panels under ESMDB-15","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"clear all circuits in DB-31","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"replace DB-11 with DB-46","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"swap SMDB-20 and SMDB-36","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"merge DB-19 and DB-31","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"merge DB-25 and DB-28","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"split SMDB-38 into two boards","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"copy DB-37 over DB-47","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"overwrite EDB-18 with EDB-30","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"disconnect DB-15 and DB-19 from SMDB-10","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"purge every board on 2F in Tower 4","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"purge every board on GF in Tower 1","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"add 12 circuits to EDB-14 rated 250 A","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"add 8 circuits to DB-18 with 250A MCB","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"add 8 circuits to EDB-34 using 95 mm2 cable","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the cable for SMDB-36","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"auto-size all cables for MCC-15","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"auto-size all cables for DB-49","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set EDB-22 to 32 A","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set ESMDB-39 incomer to 16 amps","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"fit a 400 A MCCB on SMDB-18","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"put a 12 kW load on EMCC-20","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"add a 250 kVA load to DB-41","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"add a 250 kVA load to DB-35","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"choose the breaker rating for DB-46","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"select cable size for DB-13","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"recommend a feeder cable for ESMDB-39","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"upsize the feeder cable for ESMDB-31","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"downsize the breaker on DB-27","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"downsize the breaker on DB-32","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what cable size should I use for MDB-17?","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what breaker rating is needed for DB-49?","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"assign a load of 12 kW to EDB-22","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"use 4C x 4 mm2 cable for ESMDB-11","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"calculate diversity factor for MDB-13","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"calculate diversity factor for EMDB-16","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set power factor for DB-32","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"pick a size for DB-41 feeder","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"estimate the transformer rating for Wing C","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"delete Block 6","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"remove Tower 3 from the project","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"delete level B1 in Block 9","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"remove floor 4F of Villa 9","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"remove floor 4F of Villa 1","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"email the revision for tender issue","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"email MCC-27 schedule to the client","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"print ESMDB-19","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"print the SLD for Wing D","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"print the load schedule for DB-30","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"export MDB-13 to PDF","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"export the BOQ for Building 1","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"upload Tower 3 to BIM","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"export Block 6 to Revit","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"simulate arc flash on ESMDB-23","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"run harmonics study on MDB-16","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"run harmonics study on SMDB-22","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"order switchgear for EMDB-20","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"order cables for DB-48","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"calculate lighting lux for Villa 7","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"design HVAC for Podium 3","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"add 120 DBs under SMDB-10","expected":{"v":1,"type":"refused","reason":"too-many","message":"Too many boards (limit is 50). Split this into smaller steps."}}
+{"text":"add 70 DBs under SMDB-16","expected":{"v":1,"type":"refused","reason":"too-many","message":"Too many boards (limit is 50). Split this into smaller steps."}}
+{"text":"create 80 boards under MDB-16","expected":{"v":1,"type":"refused","reason":"too-many","message":"Too many boards (limit is 50). Split this into smaller steps."}}
+{"text":"add 60 SMDBs under MDB-12","expected":{"v":1,"type":"refused","reason":"too-many","message":"Too many boards (limit is 50). Split this into smaller steps."}}
+{"text":"add 100 EDBs under ESMDB-31","expected":{"v":1,"type":"refused","reason":"too-many","message":"Too many boards (limit is 50). Split this into smaller steps."}}

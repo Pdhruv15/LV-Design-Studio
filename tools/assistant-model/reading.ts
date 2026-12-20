@@ -5,3 +5,9 @@ import { readCommand as readWithOptions, type ReaderOptions, type Reading } from
 export function readCommand(text: string, opts?: ReaderOptions): Reading {
   return readWithOptions(text, { ...opts, changeCommands: false });
 }
+
+/** The reader as the app runs it, with the create and change commands on. The new-class datasets
+ * (`generate-change.ts`, `fresh5`) are labelled with this one. */
+export function readCommandAll(text: string, opts?: ReaderOptions): Reading {
+  return readWithOptions(text, opts);
+}
