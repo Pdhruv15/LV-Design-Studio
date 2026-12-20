@@ -48,13 +48,14 @@ html, body { background: #fff; color-scheme: light; }
 body { font: ${P.body}/1.4 ${P.font}; color: ${P.ink}; margin: 0; }
 h1 { font-size: 16pt; margin: 0 0 2px; }
 h2 { font-size: ${P.h2}; text-transform: uppercase; letter-spacing: .03em; margin: 18px 0 6px; padding-bottom: 1.2mm; border-bottom: ${P.heavy} solid ${P.rule}; color: ${P.ink}; break-after: avoid; }
-h3 { font-size: ${P.h3}; color: ${P.ink}; break-after: avoid; }
+h3, caption { break-after: avoid; }
+h3 { font-size: ${P.h3}; color: ${P.ink}; }
 .sub { color: ${P.ink2}; margin: 0 0 12px; }
 .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2mm; margin: 8px 0; }
 .kpi { border: ${P.thin} solid ${P.rule}; padding: 1.6mm 2.4mm; } .kpi b { display: block; font-size: 11pt; } .kpi span { color: ${P.ink2}; font-size: ${P.small}; }
-table { border-collapse: collapse; width: 100%; margin: 4px 0 8px; font-size: ${P.table}; box-shadow: inset 0 0 0 ${P.thin} ${P.rule}; }
+table { border-collapse: collapse; width: 100%; margin: 4px 0 8px; font-size: ${P.table}; box-shadow: inset 0 0 0 ${P.thin} ${P.rule}; break-inside: auto; }
 th, td { border: ${P.thin} solid ${P.rule}; padding: 1.1mm 1.6mm; text-align: left; vertical-align: top; }
-th { background: ${P.fill}; font-weight: 700; } thead { display: table-header-group; } tr { break-inside: avoid; }
+th { background: ${P.fill}; font-weight: 700; } thead { display: table-header-group; break-inside: avoid; } tr { break-inside: avoid; }
 tr.total td { background: ${P.fill}; font-weight: 700; }
 ul { margin: 4px 0; padding-left: 18px; } .note { color: ${P.ink2}; }
 ${STATUS_CSS}

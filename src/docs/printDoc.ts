@@ -1,4 +1,6 @@
 import type { Project } from '../types';
+import { currentRevision } from '../model/revisions';
+import { fmtDate } from '../util/format';
 import { PRINT, STATUS_CSS } from './printStyles';
 
 const escH = (v: string) => v.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
@@ -7,29 +9,48 @@ export const cssStr = (v: string) => `"${v.replace(/[\\"]/g, '\\$&').replace(/[\
 /** Only plain base64 images go into the stylesheet (running-header logo). */
 export const cssImage = (v?: string) => (v && /^data:image\/(png|jpe?g|gif|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(v) ? v : undefined);
 
-/** A plain A4 print document in the BOQ style: running header with the company logo (or
- * company name) and project · `headRight`, footer with `footer` and Page n of N, and the
- * shared typography and table styles. Used by the BOQ, the variation and submission registers and the calculation report. */
-export function printDoc(project: Project, o: { title: string; headRight: string; footer: string; body: string; landscape?: boolean }): string {
-  const company = project.drawing?.company?.trim() || project.info?.consultant?.trim() || '';
-  const headLogo = cssImage(project.drawing?.logo);
-  const { footer, body } = o;
+/** Standard left-footer line: doc no · rev · date (omitting blank parts). */
+export function docFooter(project: Project, o: { docNo?: string; rev?: string; date?: string | Date } = {}): string {
+  const rev = o.rev !== undefined ? o.rev : currentRevision(project)?.id;
+  const revText = rev ? (/^rev\b/i.test(rev) ? rev : `Rev ${rev}`) : undefined;
+  const date = fmtDate(o.date ?? new Date());
+  return [o.docNo?.trim(), revText, date].filter(Boolean).join(' · ');
+}
+
+/** Shared CSS @page running header (company / logo left, project · document title right)
+ * and running footer (doc no · rev · date left, Page X of Y right). */
+export function pageFrameCss(o: { company?: string; logo?: string; projectName: string; title: string; footer: string; landscape?: boolean; margin?: string }): string {
+  const company = o.company?.trim() ?? '';
+  const headLogo = cssImage(o.logo);
   const box = (where: string, content: string, extra = '') => `@${where} { content: ${content}; ${extra} }`;
   const rule = `font: 7.5pt ${PRINT.font}; color: ${PRINT.ink2};`;
   const top = `${rule} vertical-align: bottom; padding-bottom: 2.5mm; border-bottom: 0.4pt solid ${PRINT.rule};`;
   const bottom = `${rule} vertical-align: top; padding-top: 2.5mm; border-top: 0.4pt solid ${PRINT.rule};`;
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${escH(o.title)}</title><style>
-@page { size: A4${o.landscape ? ' landscape' : ''}; margin: 21mm 14mm 16mm 16mm;
-  ${headLogo ? box('top-left', '""', `width: 45mm; background: url("${headLogo}") no-repeat left bottom 2.5mm / auto 9mm; ${top}`) : box('top-left', cssStr(company || project.name), top)}
-  ${box('top-right', cssStr(`${headLogo || company ? `${project.name}   ·   ` : ''}${o.headRight}`), top)}
-  ${box('bottom-left', cssStr(footer), bottom)}
+  const rightHead = o.projectName ? `${o.projectName}   ·   ${o.title}` : o.title;
+  return `@page { size: A4${o.landscape ? ' landscape' : ''}; margin: ${o.margin ?? '21mm 14mm 16mm 16mm'};
+  ${headLogo ? box('top-left', '""', `width: 45mm; background: url("${headLogo}") no-repeat left bottom 2.5mm / auto 9mm; ${top}`) : box('top-left', cssStr(company), top)}
+  ${box('top-right', cssStr(rightHead), top)}
+  ${box('bottom-left', cssStr(o.footer), bottom)}
   ${box('bottom-right', '"Page " counter(page) " of " counter(pages)', bottom)}
+}`;
 }
+
+/** A plain A4 print document: running header with the company logo (or company name) on the left
+ * and project · `headRight` on the right, footer with `footer` (or doc no · rev · date) and
+ * Page n of N, and the shared typography, table and break-hygiene styles. */
+export function printDoc(project: Project, o: { title: string; headRight: string; footer?: string; docNo?: string; rev?: string; date?: string | Date; body: string; landscape?: boolean; margin?: string }): string {
+  const company = project.drawing?.company?.trim() || project.info?.consultant?.trim() || '';
+  const footer = o.footer ?? docFooter(project, o);
+  const { body } = o;
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${escH(o.title)}</title><style>
+${pageFrameCss({ company, logo: project.drawing?.logo, projectName: project.name, title: o.headRight, footer, landscape: o.landscape, margin: o.margin })}
 @page cover { margin: 16mm; @top-left { content: none; } @top-right { content: none; } @bottom-left { content: none; } @bottom-right { content: none; } }
 * { box-sizing: border-box; }
 body { font: 8.5pt/1.35 ${PRINT.font}; color: ${PRINT.ink}; margin: 0; }
 a { color: inherit; text-decoration: none; } a.dest { display: block; height: 0; }
-h1 { margin: 0; } h2 { font-size: 11pt; margin: 0 0 3mm; text-transform: uppercase; letter-spacing: .02em; } h3 { font-size: 9pt; margin: 5mm 0 2mm; text-transform: uppercase; }
+h1 { margin: 0; } h2 { font-size: 11pt; margin: 0 0 3mm; text-transform: uppercase; letter-spacing: .02em; break-after: avoid; } h3 { font-size: 9pt; margin: 5mm 0 2mm; text-transform: uppercase; break-after: avoid; }
+caption { break-after: avoid; }
+table { break-inside: auto; } thead { display: table-header-group; break-inside: avoid; } tr { break-inside: avoid; }
 p { margin: 1.5mm 0; } .small { font-size: 7.6pt; color: ${PRINT.ink2}; } .pre { white-space: pre-wrap; overflow-wrap: anywhere; } ul { margin: 1mm 0 1mm 5mm; padding: 0; }
 .page { break-before: page; }
 .k { font-size: 8.5pt; letter-spacing: .2em; color: ${PRINT.ink2}; text-transform: uppercase; }

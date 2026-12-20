@@ -1,4 +1,5 @@
 import type { Feeder, StarterType } from '../types';
+import { breakerTypeOf } from '../calc/earthing';
 import { hasNoRcd, isRcbo } from '../calc/loadSchedule';
 import { isMotor, starterInfo, starterOf } from '../calc/motor';
 
@@ -38,4 +39,31 @@ export function sldDevices(f: Feeder): SldDevices {
   } else if (isRcbo(f)) out.elcb = { label: f.rcboKind === 'addon' ? 'RCD' : 'RCBO', ma: f.rcdMa };
   else if (f.rcdMa) out.elcb = { label: 'ELCB', ma: f.rcdMa };
   return out;
+}
+
+export type SwitchKind = 'breaker' | 'acb' | 'isolator' | 'nonauto';
+
+export const switchKindOf = (f: Feeder): SwitchKind =>
+  f.device === 'ISOL' ? 'isolator' : f.device === 'ACB' || breakerTypeOf(f) === 'ACB' ? 'acb' : 'breaker';
+
+export type SwitchSymbol = 'cb' | 'acb' | 'nonauto' | 'isolator' | 'rcbo';
+const SWITCH_SYM: Record<SwitchKind, SwitchSymbol> = { breaker: 'cb', acb: 'acb', isolator: 'isolator', nonauto: 'nonauto' };
+
+/** Symbol in a feeder's switching slot: an RCBO (breaker or switch-disconnector)
+ * only when the earth leakage is written as RCBO; every other earth leakage
+ * (ELCB, RCCB, RCD, ELR) is drawn as the ELCB unit under the breaker's text,
+ * so the slot keeps the plain switch. An ACB keeps its own symbol. */
+export function feederSwitchOf(f: Feeder): SwitchSymbol {
+  const kind = switchKindOf(f);
+  return sldDevices(f).elcb?.label === 'RCBO' && (kind === 'breaker' || kind === 'isolator') ? 'rcbo' : SWITCH_SYM[kind];
+}
+
+/** True when the feeder's switching symbol already shows its earth leakage protection (an RCBO). */
+export const rcdInSwitch = (f: Feeder) => feederSwitchOf(f) === 'rcbo';
+
+/** The earth leakage unit drawn under the breaker's text (core-balance CT on the cable, wired to a box with
+ * its word, sensitivity above): every earth leakage but an RCBO in the switch. Words: ELCB, RCCB, RCD, ELR. */
+export function elcbUnitOf(f: Feeder): { word: string; ma?: number } | undefined {
+  const e = sldDevices(f).elcb;
+  return e && !rcdInSwitch(f) ? { word: e.label === 'RCBO' ? 'ELCB' : e.label, ma: e.ma } : undefined;
 }

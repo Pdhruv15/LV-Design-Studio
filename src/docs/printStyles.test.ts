@@ -42,8 +42,34 @@ describe('every PDF document is black and white', () => {
     });
   }
 
-  it('prints the running header / footer in the report font', () => {
-    expect(printDoc(sampleProject, { title: 'T', headRight: 'H', footer: 'F', body: '' })).toMatch(/@top-right \{ content: [^}]*font: 7\.5pt Arial/);
+  it('prints the running header / footer in the report font with company left, project · title right and doc · rev · date / Page X of Y', () => {
+    const html = printDoc(sampleProject, { title: 'T', headRight: 'H', docNo: 'E-001', date: '2026-10-15', body: '' });
+    expect(html).toMatch(/@top-left \{ content: "Demo Engineering Consultants";/);
+    expect(html).toMatch(/@top-right \{ content: "Demonstration Project — Not for Construction {3}· {3}H";[^}]*font: 7\.5pt Arial/);
+    expect(html).toMatch(/@bottom-left \{ content: "E-001 · 15 Oct 2026";/);
+    expect(html).toMatch(/@bottom-right \{ content: "Page " counter\(page\) " of " counter\(pages\);/);
+  });
+
+  it('standard reports carry unified running header/footer, break hygiene and no internal clutter', () => {
+    const framed = ['calculation-report', 'technical-review', 'clarification', 'project-summary', 'pfc-calculation',
+      'containment', 'ups', 'solar-pv', 'cable-tray', 'cable-schedule', 'issue-package-cover', 'drawing-register', 'drawing-transmittal'];
+    for (const name of framed) {
+      const html = docs[name];
+      expect(html, `${name}: page counter`).toContain('"Page " counter(page) " of " counter(pages)');
+      expect(html, `${name}: top-right header`).toMatch(/@top-right \{ content: "[^"]*Demonstration Project/);
+      expect(html, `${name}: repeating thead`).toContain('table-header-group');
+      expect(html, `${name}: row break hygiene`).toContain('break-inside: avoid');
+    }
+    const clutter = [
+      /Project ID/i, /file format version/i, /LV Design Studio/i, /built-in calculation engine/i,
+      /\(Project → Brief\)/, /\(Reports → Study reports → Output\)/, /\(Revisions → Issue revision\)/,
+      /\(BOM \/ Cost → Revisions\)/, /\(Design → Load assessment\)/, /\(1 Concept →/,
+      /\(Rules\.xlsx\)/, /Cables\.xlsx/, /PVsyst/, /Nothing in scope\./, /No comments recorded\./
+    ];
+    for (const [name, html] of Object.entries(docs)) {
+      const text = html.replace(/<style[\s\S]*?<\/style>/g, '');
+      for (const re of clutter) expect(text, `${name} should not match ${re}`).not.toMatch(re);
+    }
   });
 
   // Builders the fixture does not construct: their print styles, read from the source.

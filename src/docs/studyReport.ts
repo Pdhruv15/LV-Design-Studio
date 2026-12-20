@@ -5,7 +5,10 @@ import { cableDataNotice } from '../calc/cableTable';
 import { CALC_DISCLAIMER } from '../calc/statusText';
 import { REPORT_STATUS_TEXT, STATUS_TEXT, statusOfText, type ReportStatus } from '../calc/statusText';
 import type { FeederResult, Status } from '../calc/electrical';
-import { cableSizeText, feedsFault, GENERATOR_XD_SUBTRANSIENT_PCT, INVERTER_FAULT_MULTIPLE, MV_INVERTER_FAULT_MULTIPLE } from '../calc/electrical';
+import { cableLengthM, cableSizeText, conductorText, feedsFault, GENERATOR_XD_SUBTRANSIENT_PCT, INVERTER_FAULT_MULTIPLE, MV_INVERTER_FAULT_MULTIPLE, resistanceFactor } from '../calc/electrical';
+import { familyOfType } from '../calc/cableFamily';
+import { systemVoltagesV, systemVoltageText } from '../calc/boardVoltage';
+import { signedPct, vdCases } from '../calc/voltageRise';
 import type { EarthingResult } from '../calc/earthing';
 import { phaseBalance, PHASE_UNBALANCE_CHECK_PCT } from '../calc/phaseBalance';
 import { unbalancedFlow, VOLTAGE_UNBALANCE_LIMIT_PCT } from '../calc/unbalancedFlow';
@@ -32,7 +35,7 @@ import type { ResultLayers } from '../diagram/annotations';
 import type { ColorBy } from '../diagram/heatmap';
 import { currentRevision } from '../model/revisions';
 import type { Board, Feeder, GridSource, MvRelay, MvSource, MvSourceKind, Project, StudyReportKind, StudyReportSetup } from '../types';
-import { esc, REPORT_CSS } from './report';
+import { dropBlankColumns, esc, REPORT_CSS } from './report';
 import { PRINT, statusSpan } from './printStyles';
 import { destMarker } from './outline';
 import { buildResults, resultsSections } from './compliance';
@@ -44,7 +47,7 @@ import { buildCalcRecord, calcRecordHtml } from './calcRecord';
 import { numberSubsections, coverPageHtml, documentControlHtml, numberSections, REPORT_DOC_CSS, reportDoc, tocHtml, type ReportMeta } from './reportFrame';
 import { cableTypeOf, fireRatingIssues } from '../model/cableTypes';
 import { cableSchedule } from './schedules';
-import { fig, type Figure } from '../util/format';
+import { fig, fmtUpTo, type Figure } from '../util/format';
 import { mvMinNetworkText, mvNetworkText, rmuSource } from '../calc/hvSupply';
 import { onMvSide } from '../diagram/mvArrangement';
 import { mvBusCases, mvSourceChecks, mvSwitchgearCheck } from '../calc/mvChecks';
@@ -400,6 +403,12 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
   const circuits = [...scope.incomers, ...scope.feeders];
   const to = (f: Feeder) => f.feedsBoardId ?? f.name;
   const tag = (f: Feeder) => (scope.incomers.includes(f) ? `${f.id} (incomer)` : f.id);
+  const lenCell = (f: Feeder): number | '—' => (f.inlineTx && f.lengthM === 0 ? '—' : fig.plain(cableLengthM(f.lengthM), 2));
+  const lfCableText = (f: Feeder) => {
+    const s = conductorText(f);
+    if (f.busduct || (f.inlineTx && !(f.lengthM > 0))) return s;
+    return familyOfType(f.cableType).conductor === 'al' ? `${s} (Al)` : s;
+  };
   const info = studyInfo(key);
 
   if (key === 'sc') {
@@ -439,7 +448,7 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
         `Per-unit tables: base ${String(+baseMvaOf(p).toFixed(2))} MVA; at ${String(+p.voltageV.toFixed(1))} V the base current is ${base.ika.toFixed(2)} kA and the base impedance ${(base.zOhm * 1000).toFixed(3)} mΩ. Ik″ = c × base current ÷ Z (p.u.), the same current as the ohm method above. Peak current ip = κ × √2 × Ik″, with κ = 1.02 + 0.98 e^(−3R/X) (IEC 60909-0).`
       ],
       summary: [
-        { label: 'Highest busbar fault', value: sums.length ? `${fig.fault(Math.max(...sums.map((s) => s.faultKA)))} kA` : '—' },
+        { label: 'Highest busbar fault', value: (() => { const fs = sums.map((s) => s.faultKA).filter(Number.isFinite); return fs.length ? `${fig.fault(Math.max(...fs))} kA` : '—'; })() },
         { label: 'Breakers checked', value: tally(statuses), status: worst(statuses) },
         ...(rs.some((r) => r.faultAssumed) ? [{ label: 'Not verified — source fault level assumed', value: `${rs.filter((r) => r.faultAssumed).length} breakers: the source has no transformer data or supply fault level`, status: 'warn' as const }] : [])
       ],
@@ -456,7 +465,7 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
             c.pickup ? `${c.pickup.by}${c.pickup.tsdS !== undefined ? `, tsd ${c.pickup.tsdS} s` : ''}${c.pickup.by === 'Isd' && c.board.incomerBreaker?.iiMultiple === 'off' ? ', Ii off' : ''}` : '—',
             c.pickup ? fig.current(c.pickup.a) : '—', c.pickup?.minKa !== undefined ? fig.fault(c.pickup.minKa) : '—', c.pickup?.ratio !== undefined ? fig.ratio(c.pickup.ratio) : '—', S(c.status)]) }] : []),
         { title: 'Fault at the end of each cable', headers: ['Circuit', 'From', 'To', 'Cable', 'Length (m)', 'Ik at cable end (kA)'],
-          rows: rs.map((r) => [tag(r.feeder), r.feeder.boardId, to(r.feeder), cableSizeText(r.feeder), r.feeder.lengthM, fig.fault(r.endFaultKA)]) },
+          rows: rs.map((r) => [tag(r.feeder), r.feeder.boardId, to(r.feeder), cableSizeText(r.feeder), lenCell(r.feeder), fig.fault(r.endFaultKA)]) },
         { title: 'Phase-neutral fault', headers: ['Place', 'Ik1 max (kA)', 'Ik1 min (kA)'], rows: lnRows },
         { title: `Impedance data in per unit — base ${String(+baseMvaOf(p).toFixed(2))} MVA`, headers: ['Element', 'Data', 'Base kV', 'R (p.u.)', 'X (p.u.)', 'Z (p.u.)', 'How'],
           rows: puElements(p, inScope).map((e) => [e.element, e.data, e.baseKv, pu3(e.pu.r), pu3(e.pu.x), pu3(e.pu.z), e.how]) },
@@ -473,32 +482,59 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
 
   if (key === 'lf') {
     const sums = scope.boards.map((b) => boardSummary(p, b));
-    const rs = res(circuits);
+    const allCircuits = [...circuits, ...scope.finals].filter((f) => !f.generation);
+    const rs = res(allCircuits);
     // Motors: the drop while starting has its own limit (running drop × starting current).
-    const starts = circuits.map((f) => vdRow(p, f)).filter((r) => r.startPct !== undefined);
-    const startStatus = (r: VdRow): Status => (r.startPct! > motorStartVdLimit() ? 'bad' : 'ok');
-    const statuses = [...rs.map((r) => r.vdStatus), ...starts.map(startStatus), ...sums.map((s) => s.loadingStatus).filter((x): x is Status => !!x)];
+    const starts = allCircuits.map((f) => vdRow(p, f)).filter((r) => r.startPct !== undefined);
+    const startStatus = (r: VdRow): Status => (!Number.isFinite(r.startPct!) || r.startPct! > motorStartVdLimit() ? 'bad' : 'ok');
+    const cases = vdCases(p);
+    const genFeeders = cases
+      ? cases.generation.map((id) => p.feeders.find((f) => f.id === id)).filter((f): f is Feeder => !!f && (scope.all || scope.ids.has(f.boardId)))
+      : [];
+    const showRise = !!cases && genFeeders.length > 0;
+    const statuses = [
+      ...rs.map((r) => r.vdStatus),
+      ...starts.map(startStatus),
+      ...sums.map((s) => s.loadingStatus).filter((x): x is Status => !!x),
+      ...(showRise && cases!.riseOk === false ? ['bad' as const] : [])
+    ];
+    const hasInlineTx = allCircuits.some((f) => !!f.inlineTx) || p.feeders.some((f) => !!f.inlineTx);
+    const multiV = systemVoltagesV(p).length > 1;
+    const vPcts = sums.map((s) => s.voltagePct).filter(Number.isFinite);
+    const at = (id: string) => (cases && id === cases.boardId ? '' : ` (${id})`);
     return {
       key, title: info.title, statuses,
       method: [
         'Balanced 3-phase load flow from the design loads: demand = connected load × demand factor, summed up the network (kW and kVAr separately).',
-        `Voltage drop per cable: √3 · I · L · (R cosφ + X sinφ) for 3-phase, 2 · I · L · (…) for single-phase; busbar voltage = nominal minus the drops of the incomers above it. Limit ${p.vdLimitPct} % from the main board to the load.`,
-        'Transformer regulation is not included (busbar voltages are measured from the main LV busbar).',
+        `Voltage drop per cable: √3 · I · L · (R cosφ + X sinφ) for 3-phase${multiV ? " (% of each board's line voltage)" : ''}, 2 · I · L · (…) for single-phase; R at ${p.vdTempC === undefined ? 'operating temperature (1.2 × R20' : `${p.vdTempC} °C (R20 × ${resistanceFactor(p.vdTempC).toFixed(3)}`}, IEC 60228). Busbar voltage = nominal minus the drops of the incomers above it. Limit ${p.vdLimitPct} % from the main board to the load.`,
+        hasInlineTx
+          ? 'Main transformer regulation is not included (busbar voltages start at the main board); in-line transformer regulation ε = (S ÷ Sn) · (uR cosφ + uX sinφ) less tap boost is included on each in-line transformer feeder and downstream busbars.'
+          : 'Transformer regulation is not included (busbar voltages are measured from the main LV busbar).',
         ...(p.boards.some((b) => !b.upstreamId && b.sourceKva && b.sourceImpedancePct && tapBoostPct(b)) ? ['Transformer tap: the no-load secondary voltage on the set tap is counted at the main board (tap −2.5 % gives +2.56 %).'] : []),
+        ...(showRise ? [`Generation circuits (${genFeeders.map((f) => f.id).join(', ')}) are excluded from load voltage drop and assessed separately for voltage rise at light load (${fmtUpTo(cases!.rise.loadPct, 1)} % of full) with full export.`] : []),
         `Motors: drop while starting = upstream drop + cable drop × the starter's starting-current multiple; limit ${motorStartVdLimit()} %.`
       ],
       summary: [
         { label: 'Total demand of the scope', value: `${fig.power(scope.roots.reduce((a, b) => a + boardSummary(p, b).demandKw, 0))} kW · ${fig.power(scope.roots.reduce((a, b) => a + boardSummary(p, b).demandKva, 0))} kVA` },
-        { label: 'Lowest busbar voltage', value: sums.length ? `${Math.min(...sums.map((s) => s.voltagePct)).toFixed(2)} %` : '—' },
+        { label: 'Lowest busbar voltage', value: vPcts.length ? `${Math.min(...vPcts).toFixed(2)} %` : '—' },
         { label: 'Circuits checked', value: tally(rs.map((r) => r.vdStatus)), status: worst(statuses) }
       ],
       tables: [
         { title: 'Busbars', headers: ['Board', 'Connected (kW)', 'Demand (kW)', 'Demand (kVA)', 'PF', 'Current (A)', 'Rating (A)', 'Loading', 'Voltage (V)', '% of nominal'],
           rows: sums.map((s) => [s.board.id, fig.power(s.connectedKw), fig.power(s.demandKw), fig.power(s.demandKva), fig.ratio(s.powerFactor), fig.current(s.currentA), boardRatedA(s.board) ?? '—', s.loadingPct === undefined ? '—' : { v: `${fig.loading(s.loadingPct)} %`, s: s.loadingStatus ?? 'ok' }, fig.volts(s.voltageV), fig.pct(s.voltagePct)]) },
         { title: 'Feeders', headers: ['Circuit', 'From', 'To', 'Cable', 'Length (m)', 'Ib (A)', 'PF', 'ΔV cable (%)', 'ΔV total (%)', 'Result'],
-          rows: rs.map((r) => [tag(r.feeder), r.feeder.boardId, to(r.feeder), cableSizeText(r.feeder), r.feeder.lengthM, fig.current(r.ib), r.feeder.feedsBoardId ? fig.ratio(incomerBasis(r.feeder, p).current.pf) : fig.ratio(r.feeder.powerFactor), fig.pct(r.vdPct), fig.pct(r.vdTotalPct), S(r.vdStatus)]) },
+          rows: rs.map((r) => [tag(r.feeder), r.feeder.boardId, to(r.feeder), lfCableText(r.feeder), lenCell(r.feeder), fig.current(r.ib), r.feeder.feedsBoardId ? fig.ratio(incomerBasis(r.feeder, p).current.pf) : fig.ratio(r.feeder.powerFactor), fig.pct(r.vdPct), fig.pct(r.vdTotalPct), !Number.isFinite(r.vdTotalPct) ? { v: REPORT_STATUS_TEXT.data, s: 'data' as const } : S(r.vdStatus)]) },
         ...(starts.length ? [{ title: `Motor starting — limit ${motorStartVdLimit()} % source to motor`, headers: ['Circuit', 'From', 'Motor', 'Running ΔV total (%)', 'Starting ΔV total (%)', 'Limit (%)', 'Result'],
-          rows: starts.map((r) => [tag(r.feeder), r.from.id, r.toType, fig.pct(r.totalPct), fig.pct(r.startPct!), motorStartVdLimit(), S(startStatus(r))]) }] : [])
+          rows: starts.map((r) => [tag(r.feeder), r.from.id, r.toType, fig.pct(r.totalPct), fig.pct(r.startPct!), motorStartVdLimit(), !Number.isFinite(r.startPct!) ? { v: REPORT_STATUS_TEXT.data, s: 'data' as const } : S(startStatus(r))]) }] : []),
+        ...(showRise ? [
+          { title: 'Voltage rise — generation', headers: ['Case', 'Loads', 'Generation', `${cases!.boardId} (%)`, 'Worst (%)', 'Limit', 'Result'],
+            rows: [
+              ['Drop', 'Full (demand factors)', 'Off', signedPct(cases!.drop.boardPct[cases!.boardId] ?? 0), `${signedPct(cases!.drop.worstPct)}${at(cases!.drop.worstAt)}`, `${fmtUpTo(cases!.dropLimitPct, 1)} % drop`, S(cases!.dropOk ? 'ok' : 'bad')],
+              ['Rise', `Light (${fmtUpTo(cases!.rise.loadPct, 1)} % of full)`, 'Full export', signedPct(cases!.rise.boardPct[cases!.boardId] ?? 0), `${signedPct(cases!.rise.worstPct)}${at(cases!.rise.worstAt)}`, cases!.riseLimitPct !== undefined ? `${fmtUpTo(cases!.riseLimitPct, 1)} % rise` : 'No limit set', cases!.riseOk === undefined ? '—' : S(cases!.riseOk ? 'ok' : 'bad')]
+            ] as Cell[][] },
+          { title: 'Generation circuits — voltage rise', headers: ['Circuit', 'From', 'Generation', 'Export (kW)', 'Cable', 'Length (m)', 'Terminal rise (%)'],
+            rows: genFeeders.map((f) => [f.id, f.boardId, f.name || f.id, fig.power(f.loadKw), lfCableText(f), lenCell(f), signedPct(cases!.terminalPct[f.id])]) }
+        ] : [])
       ]
     };
   }
@@ -825,10 +861,16 @@ export function sldStudies(keys: StudyReportKind[]): StudyReportKind[] {
   return withResults.length ? withResults : keys.filter((k) => k === 'schedules');
 }
 
+/** True when a study section has at least one row, feeder card or verification row to report. */
+export const hasSectionContent = (s: Section): boolean =>
+  s.tables.some((t) => t.rows.length > 0) || (s.cards?.length ?? 0) > 0 || (s.verification?.rows.length ?? 0) > 0;
+
 export const cellHtml = (c: Cell) => (typeof c === 'object' && 's' in c ? `<td class="${c.s}">${statusSpan(esc(c.v))}</td>` : `<td>${esc(c)}</td>`);
-export const tableHtml = (t: Table) => `${t.title ? `<h3>${esc(t.title)}</h3>` : ''}${t.rows.length
-  ? `<table><thead><tr>${t.headers.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r) => `<tr>${r.map(cellHtml).join('')}</tr>`).join('')}</tbody></table>`
-  : '<p class="note">Nothing in scope.</p>'}`;
+export const tableHtml = (t: Table) => {
+  if (!t.rows.length) return '';
+  const { headers, rows } = dropBlankColumns(t.headers, t.rows);
+  return `${t.title ? `<h3>${esc(t.title)}</h3>` : ''}<table><thead><tr>${headers.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map(cellHtml).join('')}</tr>`).join('')}</tbody></table>`;
+};
 export const kvHtml = (rows: [string, string][]) => `<table class="kv"><tbody>${rows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table>`;
 const cardHtml = (c: NonNullable<Section['cards']>[number]) => `<div class="card"><b>${esc(c.title)}</b><table><tbody>${c.rows.map(([k, v]) => `<tr><th>${esc(k)}</th>${cellHtml(v)}</tr>`).join('')}</tbody></table></div>`;
 
@@ -854,32 +896,33 @@ export interface ReportOptions { designBasis?: boolean; results?: boolean; data?
 
 /** Everything the design report contains, numbered — shared by the PDF (HTML) and Word builders. */
 export function planReport(project: Project, scope: Scope, sections: Section[], meta: ReportMeta, sldKeys: StudyReportKind[], opts: ReportOptions = {}) {
+  const active = sections.filter(hasSectionContent);
   const doc = reportDoc(project, meta);
-  const basisData = opts.designBasis ? buildDesignBasis(project, sections) : undefined;
+  const basisData = opts.designBasis ? buildDesignBasis(project, active) : undefined;
   const basis = basisData ? designBasisSections(basisData) : [];
   const resultsData = opts.results && opts.data ? buildResults(opts.data, scope) : undefined;
   const results = resultsData ? resultsSections(resultsData) : [];
-  const equipment = opts.results || sections.some((s) => s.key === 'dist' || s.key === 'sizing') ? equipmentData(project, scope.ids) : [];
-  const appendices = planAppendices(project, sections, sldKeys, equipment, basisData ?? (sections.length ? buildDesignBasis(project, sections) : undefined));
-  const numbered = numberSections([...basis, ...sections, ...results].map((s) => ({ title: s.title })));
+  const equipment = opts.results || active.some((s) => s.key === 'dist' || s.key === 'sizing') ? equipmentData(project, scope.ids) : [];
+  const appendices = planAppendices(project, active, sldKeys, equipment, basisData ?? (active.length ? buildDesignBasis(project, active) : undefined));
+  const numbered = numberSections([...basis, ...active, ...results].map((s) => ({ title: s.title })));
   const entries = [...numbered, ...appendices.map((a) => ({ number: `Appendix ${a.letter}`, title: a.title, level: 1, anchor: `app-${a.letter}` }))];
-  const basisNo = numbered.slice(0, basis.length), secNo = numbered.slice(basis.length, basis.length + sections.length), resNo = numbered.slice(basis.length + sections.length);
+  const basisNo = numbered.slice(0, basis.length), secNo = numbered.slice(basis.length, basis.length + active.length), resNo = numbered.slice(basis.length + active.length);
   /** The appendices holding a section's detail tables or its SLD. */
   const appendixOf = (s: Section) => appendices.filter((a) => a.tables.some((t) => t.section === s) || a.slds.includes(s.key));
-  const record = buildCalcRecord(project, { calculatedAt: opts.calculatedAt, current: opts.current, statuses: sections.flatMap((s) => s.statuses), warningsAt: 'see the Results summary under Contents' });
-  return { doc, basisData, basis, resultsData, results, appendices, entries, basisNo, secNo, resNo, appendixOf, record };
+  const record = buildCalcRecord(project, { calculatedAt: opts.calculatedAt, current: opts.current, statuses: active.flatMap((s) => s.statuses), warningsAt: 'see the Results summary under Contents' });
+  return { doc, sections: active, basisData, basis, resultsData, results, appendices, entries, basisNo, secNo, resNo, appendixOf, record };
 }
 
 /** The report as print-ready HTML: cover, document control, contents, design basis, the studies, results and
  * compliance, then the appendices (detail tables, A3 single line diagrams, references). */
 export function buildStudyReportHtml(project: Project, scope: Scope, sections: Section[], meta: ReportMeta, slds: Partial<Record<StudyReportKind, string>> = {}, opts: ReportOptions = {}): string {
   const rev = currentRevision(project);
-  const sldKeys = sections.filter((s) => slds[s.key]).map((s) => s.key);
+  const sldKeys = sections.filter((s) => hasSectionContent(s) && slds[s.key]).map((s) => s.key);
   const plan = planReport(project, scope, sections, meta, sldKeys, opts);
-  const { doc, basis, results, appendices, entries, basisNo, secNo, resNo } = plan;
+  const { doc, sections: active, basis, results, appendices, entries, basisNo, secNo, resNo } = plan;
   const cover = coverPageHtml(doc, [
-    ['Scope', scopeText(project, scope)], ['Studies', sections.map((s) => s.title).join('; ')], ['System', `${project.voltageV} V, 3-phase + N, ${project.frequencyHz} Hz, TN-S`]
-  ], `<p class="note">Generated by LV Design Studio from the latest calculation run. Calculations cover the whole network; this report shows the part in scope. ${esc(CALC_DISCLAIMER)} Results must be checked by a qualified engineer before submission.${cableDataNotice(project) ? ` <b>${esc(cableDataNotice(project))}</b>` : ''}</p>`);
+    ['Scope', scopeText(project, scope)], ['Studies', active.map((s) => s.title).join('; ')], ['System', `${systemVoltageText(project)}, 3-phase + N, ${project.frequencyHz} Hz, TN-S`]
+  ], `<p class="note">Calculations cover the whole network; this report shows the part in scope. ${esc(CALC_DISCLAIMER)} Results must be checked by a qualified engineer before submission.${cableDataNotice(project) ? ` <b>${esc(cableDataNotice(project))}</b>` : ''}</p>`);
   const tableNo = { n: 0 };
   const basisHtml = basis.map((b, i) => `
 <section class="basis" id="${basisNo[i].anchor}">
@@ -888,12 +931,13 @@ export function buildStudyReportHtml(project: Project, scope: Scope, sections: S
   const contents = tocHtml(entries, opts.pages).replace('</section>', `
   <h3>Results summary</h3>
   <table><thead><tr><th>Section</th><th>Study</th><th>Result</th></tr></thead><tbody>
-    ${sections.map((s, i) => `<tr><td>${secNo[i].number}</td><td>${esc(s.title)}</td>${s.statuses.length ? `<td class="${worst(s.statuses)}">${esc(tally(s.statuses))}</td>` : '<td>—</td>'}</tr>`).join('')}
+    ${active.map((s, i) => `<tr><td>${secNo[i].number}</td><td>${esc(s.title)}</td>${s.statuses.length ? `<td class="${worst(s.statuses)}">${esc(tally(s.statuses))}</td>` : '<td>—</td>'}</tr>`).join('')}
   </tbody></table>
 </section>`);
   const tbCss = sldKeys.length ? pageTitleBlock(project, { no: '', title: '', count: 1, index: 1 }, 'A3').css : '';
-  const body = sections.map((s, i) => {
+  const body = active.map((s, i) => {
     const apps = plan.appendixOf(s);
+    const kpis = s.summary.filter((k) => k.value && k.value !== '—');
     return `
 <section class="study" id="${secNo[i].anchor}">
   <h2>${destMarker(secNo[i].anchor, `${secNo[i].number}. ${s.title}`)}${secNo[i].number}. ${esc(s.title)}</h2>${numberSubsections(`
@@ -902,8 +946,8 @@ export function buildStudyReportHtml(project: Project, scope: Scope, sections: S
   ${s.inputs?.length ? `<h3>Input</h3>${kvHtml(s.inputs)}` : ''}
   ${s.criteria?.length ? `<h3>Design criteria</h3>${kvHtml(s.criteria)}` : ''}
   <h3>Method</h3><ul>${s.method.map((m) => `<li>${esc(m)}</li>`).join('')}</ul>
-  <h3>Result</h3>
-  <div class="grid">${s.summary.map((k) => `<div class="kpi"><span>${esc(k.label)}</span><b class="${k.status ?? ''}">${esc(k.value)}</b></div>`).join('')}</div>
+  ${kpis.length ? `<h3>Result</h3>
+  <div class="grid">${kpis.map((k) => `<div class="kpi"><span>${esc(k.label)}</span><b class="${k.status ?? ''}">${esc(k.value)}</b></div>`).join('')}</div>` : ''}
   ${s.tables.filter((t) => !t.appendix).map(tableHtml).join('')}
   ${(s.figures ?? []).map((g) => `<div style="break-inside:avoid;color:#000"><h3>${esc(g.title)}</h3>${g.svg}</div>`).join('')}
   ${s.cards?.length ? `<h3>Selection — major feeders</h3><div class="cards">${s.cards.map(cardHtml).join('')}</div>` : ''}
@@ -921,26 +965,28 @@ export function buildStudyReportHtml(project: Project, scope: Scope, sections: S
       const list = `<table><thead><tr><th>Sheet</th><th>Study</th><th>Shows</th></tr></thead><tbody>${a.slds.map((k, i) => `<tr><td>${i + 1} of ${a.slds.length}</td><td>${esc(studyInfo(k).title)}</td><td>${esc(studyInfo(k).sld?.note ?? '')}</td></tr>`).join('')}</tbody></table>`;
       return `
 <section class="appendix" id="app-${a.letter}">${head}${numberSubsections(`<h3>Sheets</h3>${list}<p class="caption">Each sheet shows the scope of this report: ${esc(scopeText(project, scope))}.</p>`, a.letter, tableNo)}</section>
-${a.slds.map((k, i) => sldPage(project, scope, sections.find((s) => s.key === k)!, slds[k]!, meta, rev, i + 1, a.slds.length)).join('')}`;
+${a.slds.map((k, i) => sldPage(project, scope, active.find((s) => s.key === k)!, slds[k]!, meta, rev, i + 1, a.slds.length)).join('')}`;
     }
     const inner = a.kind === 'refs'
       ? a.refs.map((r) => tableHtml({ title: r.title, headers: r.headers, rows: r.rows })).join('')
       : a.tables.map(({ section, table: t }) => {
-        const title = section && sections.length > 1 ? `${section.title} — ${t.title ?? ''}` : t.title;
-        return t.rows.length ? tableHtml({ ...t, title }) : `${title ? `<h3>${esc(title)}</h3>` : ''}<p class="caption">Nothing in scope.</p>`;
+        const title = section && active.length > 1 ? `${section.title} — ${t.title ?? ''}` : t.title;
+        return t.rows.length ? tableHtml({ ...t, title }) : '';
       }).join('');
     return `
 <section class="appendix" id="app-${a.letter}">${head}${numberSubsections(inner, a.letter, tableNo)}</section>`;
   }).join('');
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(project.name)} — ${esc(meta.title)}</title><style>${REPORT_CSS}${REPORT_DOC_CSS}
     @page sld { size: A3 landscape; margin: 10mm; }
-    .study, .basis, .appendix { break-before: page; }
+    .appendix { break-before: page; }
+    .study, .basis { margin-top: 6mm; } .study:first-of-type, .basis:first-of-type { margin-top: 0; }
+    .study h2, .basis h2 { margin-top: 6mm; }
     .chart { margin: 8px 0 12px; break-inside: avoid; } .chart figcaption { margin-top: 2px; }
     .kv { width: 70%; } .kv th { width: 32%; }
     .overall { margin: 0 0 6px; font-size: 10pt; } .overall span { color: ${PRINT.ink2}; }
     .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .card { break-inside: avoid; border: ${PRINT.thin} solid ${PRINT.rule}; padding: 1.6mm 2.4mm; }
     .card > b { display: block; margin-bottom: 4px; } .card table { margin: 0; } .card th { width: 55%; background: none; font-weight: 400; } .scope { color: ${PRINT.ink2}; margin: 0 0 6px; }
-    .grid { grid-template-columns: repeat(3, 1fr); } .grid.grid4 { grid-template-columns: repeat(4, 1fr); }
+    .grid, .grid.grid3 { grid-template-columns: repeat(3, 1fr); } .grid.grid4 { grid-template-columns: repeat(4, 1fr); }
     .sld { page: sld; break-before: page; height: 270mm; break-inside: avoid; overflow: hidden; }
     .sld-frame { position: relative; box-sizing: border-box; height: 100%; border: 0.7mm solid #000; display: flex; flex-direction: column; }
     .sld-body { flex: 1; min-height: 0; padding: 3mm; display: flex; align-items: center; justify-content: center; overflow: hidden; } .sld-body svg { width: 100%; height: 100%; }

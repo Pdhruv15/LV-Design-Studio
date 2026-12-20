@@ -455,18 +455,20 @@ export function buildBoqHtml(project: Project, bom: PricedBom, list?: PriceList,
   const prev = state.previous;
   const prevLabel = prev ? `Rev ${prev.id}` : '';
 
+  const hasPages = !summaryOnly && bom.sections.some((s) => !!pg(billId(s.section)));
+  const span = hasPages ? 2 : 1;
   const totals = `
-    <tbody class="tot"><tr><td></td><td colspan="${summaryOnly ? 1 : 2}">Subtotal</td><td class="n">${m2(bom.subtotal)}</td></tr></tbody>
-    <tbody>${list?.markupPct ? `<tr><td></td><td colspan="${summaryOnly ? 1 : 2}">Overheads and profit (${list.markupPct} %)</td><td class="n">${m2(bom.markup)}</td></tr>` : ''}
-    ${bom.discount ? `<tr><td></td><td colspan="${summaryOnly ? 1 : 2}">Discount (${project.boq?.discountPct} %)</td><td class="n">−${m2(bom.discount)}</td></tr>` : ''}</tbody>
-    ${vatPct ? `<tbody class="tot"><tr><td></td><td colspan="${summaryOnly ? 1 : 2}">Total excluding VAT</td><td class="n">${m2(bom.total)}</td></tr></tbody>
-    <tbody><tr><td></td><td colspan="${summaryOnly ? 1 : 2}">VAT (${vatPct} %)</td><td class="n">${m2(bom.vat)}</td></tr></tbody>` : ''}
-    <tbody class="gt"><tr><td></td><td colspan="${summaryOnly ? 1 : 2}">GRAND TOTAL (${escH(cur)}, ${vatPct ? 'including' : 'excluding'} VAT)</td><td class="n">${m2(bom.grandTotal)}</td></tr></tbody>`;
+    <tbody class="tot"><tr><td></td><td colspan="${span}">Subtotal</td><td class="n">${m2(bom.subtotal)}</td></tr></tbody>
+    <tbody>${list?.markupPct ? `<tr><td></td><td colspan="${span}">Overheads and profit (${list.markupPct} %)</td><td class="n">${m2(bom.markup)}</td></tr>` : ''}
+    ${bom.discount ? `<tr><td></td><td colspan="${span}">Discount (${project.boq?.discountPct} %)</td><td class="n">−${m2(bom.discount)}</td></tr>` : ''}</tbody>
+    ${vatPct ? `<tbody class="tot"><tr><td></td><td colspan="${span}">Total excluding VAT</td><td class="n">${m2(bom.total)}</td></tr></tbody>
+    <tbody><tr><td></td><td colspan="${span}">VAT (${vatPct} %)</td><td class="n">${m2(bom.vat)}</td></tr></tbody>` : ''}
+    <tbody class="gt"><tr><td></td><td colspan="${span}">GRAND TOTAL (${escH(cur)}, ${vatPct ? 'including' : 'excluding'} VAT)</td><td class="n">${m2(bom.grandTotal)}</td></tr></tbody>`;
   const summary = `<section id="boq-summary" class="${summaryOnly ? '' : 'page'}">
     <h2>${summaryOnly ? 'Bill of quantities — summary' : 'Grand summary'}</h2>
-    <table class="b sum"><colgroup><col style="width:14mm"><col>${summaryOnly ? '' : '<col style="width:14mm">'}<col style="width:34mm"></colgroup>
-      <thead><tr><th>Bill</th><th>Description</th>${summaryOnly ? '' : '<th>Page</th>'}<th>Amount (${escH(cur)})</th></tr></thead>
-      <tbody>${bom.sections.map((s) => `<tr><td class="c">${escH(s.section)}</td><td>${summaryOnly ? escH(s.title) : `<a href="#${billId(s.section)}">${escH(s.title)}</a>`}</td>${summaryOnly ? '' : `<td class="c">${pg(billId(s.section))}</td>`}<td class="n">${m2(s.amount)}</td></tr>`).join('')}</tbody>
+    <table class="b sum"><colgroup><col style="width:14mm"><col>${hasPages ? '<col style="width:14mm">' : ''}<col style="width:34mm"></colgroup>
+      <thead><tr><th>Bill</th><th>Description</th>${hasPages ? '<th>Page</th>' : ''}<th>Amount (${escH(cur)})</th></tr></thead>
+      <tbody>${bom.sections.map((s) => `<tr><td class="c">${escH(s.section)}</td><td>${summaryOnly ? escH(s.title) : `<a href="#${billId(s.section)}">${escH(s.title)}</a>`}</td>${hasPages ? `<td class="c">${pg(billId(s.section))}</td>` : ''}<td class="n">${m2(s.amount)}</td></tr>`).join('')}</tbody>
       ${totals}
     </table>
     <div class="words"><b>Amount in words:</b> ${escH(amountInWords(bom.grandTotal, cur))}.</div>

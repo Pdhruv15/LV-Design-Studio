@@ -74,11 +74,16 @@ describe('cable data sheet and tray workbook', () => {
     expect(traySectionSvg(two, plan)).toContain('tier 2 of 2');
   });
 
-  it('the PDF has every route with its drawing, the summary and the BOQ', () => {
+  it('the PDF has every route with its drawing, the summary, the BOQ, shared frame and no blank columns', () => {
     const plan: TrayPlan = { ...emptyTrayPlan(), routes: [{ id: 'r', name: 'A', lengthM: 20, fittings: { bends: 2 }, cables: [{ id: 'c', cores: 4, csaMm2: 95, qty: 2 }] }] };
     const html = buildTrayReportHtml(sampleProject, plan, sizeAll(sampleProject, plan));
     expect(html).toContain('Route A');
     expect(html).toContain('<svg');
     expect(html).toContain('Tray BOQ');
+    expect(html).toContain('counter(pages)');
+    expect(html).not.toContain('<th>From (panel)</th>');
+    expect(html).not.toContain('<th>To</th>');
+    expect(html).not.toContain('<th>Panels</th>');
+    expect(html).not.toContain('<th>Path</th>');
   });
 });

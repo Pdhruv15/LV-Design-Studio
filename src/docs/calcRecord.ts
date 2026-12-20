@@ -1,11 +1,8 @@
 import { cableDataStatus, type CableSource } from '../calc/cableTable';
 import { resistanceFactor, type Status } from '../calc/electrical';
 import { checkReferences } from '../model/integrity';
-import { CURRENT_SCHEMA } from '../model/projectMigrate';
 import { projectInputIssues } from '../model/projectValidate';
 import type { Project } from '../types';
-import pkg from '../../package.json';
-import { displayVersion } from '../model/appVersion';
 import { esc } from './report';
 import { fmtDate, fmtTime } from '../util/format';
 import { mvNetworkText } from '../calc/hvSupply';
@@ -36,7 +33,7 @@ export interface CalcRecordInput {
 /** Cable data counts by source, e.g. "11 app reference values (approximate, …)". */
 const COUNT_TEXT: Record<CableSource, string> = {
   reference: 'app reference values (approximate, not manufacturer-verified)',
-  fallback: 'missing from Cables.xlsx, app reference values used',
+  fallback: 'missing from cable library, app reference values used',
   user: 'user-entered without a manufacturer / reference document',
   manufacturer: 'manufacturer data'
 };
@@ -60,9 +57,8 @@ export function buildCalcRecord(project: Project, i: CalcRecordInput): CalcRecor
     : [inputs.length && `${plural(inputs.length, 'item')} with invalid inputs`, loops && plural(loops, 'supply loop'), refs.length - loops && plural(refs.length - loops, 'missing reference')].filter(Boolean).join(' · ') + ' — see the To do list';
 
   const rows: RecordRow[] = [
-    { label: 'Project', lines: [project.name, `Project ID ${project.id ?? 'not assigned (save the project)'} · file format version ${project.schemaVersion ?? CURRENT_SCHEMA}`] },
+    { label: 'Project', lines: [project.name] },
     { label: 'Calculated', lines: [i.calculatedAt === undefined ? 'At the time of this print, from the current inputs' : `${when(i.calculatedAt)} · ${stale ? 'inputs changed since — run the calculations again before issue' : 'results current for the inputs in this report'}`] },
-    { label: 'Software', lines: [`LV Design Studio ${displayVersion(pkg.version)} · built-in calculation engine (no external engine used)`] },
     { label: 'Calculation basis', lines: ["Methods per Codes and standards → Calculation basis and each study's Method notes.", 'Standard editions: not verified against a specific edition'] },
     {
       label: 'Key assumptions', list: true, lines: [
@@ -91,7 +87,7 @@ export function buildCalcRecord(project: Project, i: CalcRecordInput): CalcRecor
     stale && 'from results that are out of date'
   ].filter(Boolean) as string[];
   const status: ValidationStatus = reasons.length ? 'PRELIMINARY' : 'CALCULATED — FOR ENGINEERING REVIEW';
-  const statusText = `Calculated checks against the project limits${reasons.length ? `, ${reasons.join(', ')}` : ''}. Not an engineering approval and not an approval by DEWA or any other authority.`;
+  const statusText = `Calculated checks against the project limits${reasons.length ? `, ${reasons.join(', ')}` : ''}. Not an engineering approval and not an approval by the approving authority.`;
   return { rows, status, statusText };
 }
 

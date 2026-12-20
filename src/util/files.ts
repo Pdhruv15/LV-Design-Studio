@@ -161,7 +161,8 @@ export async function renderPdf(html: string, page: PdfPage = {}, fallbackTitle 
   const author = pdfAuthor(page);
   // Explicit bookmarks, else one per section marker in the document (docs/outline.ts).
   const bookmarks = typeof page.bookmarks === 'function' ? page.bookmarks(destinationPages(doc)) : page.bookmarks ?? markerBookmarks(html, destinationPages(doc));
-  return finishPdf(doc, { title: htmlTitle(html) || fallbackTitle, author, bookmarks, frame, stamp: selfNumbered ? false : undefined });
+  const hasCssPages = selfNumbered || /counter\s*\(\s*pages\s*\)/.test(html);
+  return finishPdf(doc, { title: htmlTitle(html) || fallbackTitle, author, bookmarks, frame, stamp: hasCssPages ? false : undefined });
 }
 
 /** Prints an HTML document from a hidden frame (the browser's print dialog, where

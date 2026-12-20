@@ -7,7 +7,7 @@ import { boardRatedA, boardSummary } from '../calc/summary';
 import { sizeGeneratorByBoards, sizeTransformers, txGenPlanOf } from '../calc/txGen';
 import { sizeUps } from '../calc/ups';
 import { settingsOf } from '../types';
-import { esc } from './report';
+import { dropBlankColumns, esc } from './report';
 import { PRINT, statusSpan } from './printStyles';
 import type { CalcData, Cell, Scope, Table } from './studyReport';
 import { fig } from '../util/format';
@@ -92,8 +92,20 @@ export function buildResults(data: CalcData, scope: Scope): Results {
     : { check: 'Generator loading', item: 'Standby generator', calculated: `${fig.power(gen.demandKva)} kVA`, requirement: 'Installed rating not defined', margin: '—', status: 'data' });
   const fault = pick(circuits, (r) => r.breakerFaultKA - r.feeder.breakerIcuKa);
   if (fault) compliance.push({ check: 'Fault level (breaking capacity)', item: fault.feeder.id, calculated: `${fig.fault(fault.breakerFaultKA)} kA`, requirement: `${fault.feeder.breakerIcuKa} kA`, margin: `${fig.fault(fault.feeder.breakerIcuKa - fault.breakerFaultKA)} kA`, status: circuits.some((r) => r.icuStatus === 'bad') ? 'bad' : circuits.some((r) => r.faultAssumed) ? 'nc' : worst(circuits.map((r) => r.icuStatus)) });
-  const vd = pick(withFinals, (r) => r.vdTotalPct);
-  if (vd) compliance.push({ check: 'Voltage drop', item: vd.feeder.id, calculated: `${fig.pct(vd.vdTotalPct)} %`, requirement: `${p.vdLimitPct} %`, margin: `${fig.pct(p.vdLimitPct - vd.vdTotalPct)} %`, status: worst(withFinals.map((r) => r.vdStatus)) });
+  const vdPool = withFinals.filter((r) => !r.feeder.generation);
+  const vd = vdPool.reduce<FeederResult | undefined>((a, r) => {
+    if (!a) return r;
+    const fa = Number.isFinite(a.vdTotalPct), fr = Number.isFinite(r.vdTotalPct);
+    if (fa !== fr) return fr ? a : r;
+    return r.vdTotalPct > a.vdTotalPct ? r : a;
+  }, undefined);
+  if (vd) compliance.push({
+    check: 'Voltage drop', item: vd.feeder.id,
+    calculated: Number.isFinite(vd.vdTotalPct) ? `${fig.pct(vd.vdTotalPct)} %` : '—',
+    requirement: `${p.vdLimitPct} %`,
+    margin: Number.isFinite(vd.vdTotalPct) ? `${fig.pct(p.vdLimitPct - vd.vdTotalPct)} %` : '—',
+    status: !Number.isFinite(vd.vdTotalPct) ? 'data' : worst(vdPool.map((r) => r.vdStatus))
+  });
   const amp = pick(withFinals, (r) => r.ib / r.ampacity);
   if (amp) compliance.push({ check: 'Cable capacity (Ib ≤ Iz)', item: amp.feeder.id, calculated: `${fig.current(amp.ib)} A`, requirement: `${fig.current(amp.ampacity)} A`, margin: `${fig.current(amp.ampacity - amp.ib)} A`, status: worst(withFinals.map((r) => r.ampacityStatus)) });
   if (withFinals.length) {
@@ -103,7 +115,7 @@ export function buildResults(data: CalcData, scope: Scope): Results {
   const limited = withFinals.filter((r) => r.limits);
   if (limited.length) {
     const off = limited.filter((r) => r.limits!.status !== 'ok');
-    compliance.push({ check: 'Cable / breaker limits (DEWA Appendix 5)', item: off[0]?.feeder.id ?? `${limited.length} circuits`, calculated: `${limited.length - off.length} of ${limited.length} meet it`, requirement: 'All circuits', margin: off.length ? `${off.length} circuit(s)` : '—', status: off.length ? 'bad' : 'ok' });
+    compliance.push({ check: 'Authority cable / breaker limits', item: off[0]?.feeder.id ?? `${limited.length} circuits`, calculated: `${limited.length - off.length} of ${limited.length} meet it`, requirement: 'All circuits', margin: off.length ? `${off.length} circuit(s)` : '—', status: off.length ? 'bad' : 'ok' });
   }
   const rated = sums.filter((s) => s.loadingPct !== undefined);
   const busy = pick(rated, (s) => s.loadingPct!);
@@ -163,7 +175,11 @@ function barChart(rows: { label: string; bars: number[]; cap?: number; limit?: n
 // ---- HTML ------------------------------------------------------------------------
 
 const cell = (c: Cell) => (typeof c === 'object' && 's' in c ? `<td class="${c.s}">${statusSpan(esc(c.v))}</td>` : `<td>${esc(c)}</td>`);
-const table = (t: Table) => `${t.title ? `<h3>${esc(t.title)}</h3>` : ''}${t.rows.length ? `<table><thead><tr>${t.headers.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${t.rows.map((r) => `<tr>${r.map(cell).join('')}</tr>`).join('')}</tbody></table>` : '<p class="caption">Nothing in scope.</p>'}`;
+const table = (t: Table) => {
+  if (!t.rows.length) return '';
+  const { headers, rows } = dropBlankColumns(t.headers, t.rows);
+  return `${t.title ? `<h3>${esc(t.title)}</h3>` : ''}<table><thead><tr>${headers.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map(cell).join('')}</tr>`).join('')}</tbody></table>`;
+};
 
 /** "Results summary" and "Compliance summary" sections, each {title, html}; numbered by the report. */
 export function resultsSections(r: Results, figureStart = 1): { title: string; html: string }[] {

@@ -177,26 +177,27 @@ describe('MV side right-click menus and edit windows', () => {
     expect(dialog()!.textContent).toContain('Edit RMU: RMU-1');
   });
 
-  it('a generator row and card open Edit generator; Save sets the kVA in one change', () => {
+  it('a generator row opens Edit generator; Save sets the kVA in one change; the menu duplicates, takes out of service and deletes', () => {
     open('Grid');
-    const rowOf = () => [...host.querySelectorAll('tbody tr')].find((r) => r.querySelector('input[value="Genset 1"]'))!;
+    const rowOf = () => host.querySelector('table.gx tbody input[value="Genset 1"]')!;
+    const labels = () => items().map((b) => b.textContent!.replace(/⌘\S+$/, '').trim());
     right(rowOf());
-    expect(items().map((b) => b.textContent)).toEqual(['Edit generator…', 'Duplicate', 'Out of service', 'Delete generator…']);
+    expect(labels()).toEqual(['Edit generator…', 'Duplicate', 'Out of service', 'Delete generator…', 'Copy', 'Paste', 'Fill down']);
     esc();
-    dbl(rowOf().querySelector('td')!);
+    dbl(rowOf());
     expect(dialog()!.textContent).toContain('Edit generator: Genset 1');
     type(field('kVA per set'), '2500');
     save();
     expect(changes).toHaveBeenCalledTimes(1);
     expect(last.mvSources![0].kva).toBe(2500);
-    right(host.querySelector('article[aria-label="Genset 1"]')!);
+    right(rowOf());
     act(() => item('Out of service').click());
     expect(last.mvSources![0].off).toBe(true);
-    right(host.querySelector('article[aria-label="Genset 1"]')!);
+    right(rowOf());
     expect(item('In service')).toBeTruthy();
     act(() => item('Duplicate').click());
     expect(last.mvSources!.map((s) => s.name)).toEqual(['Genset 1', 'Genset 1 copy']);
-    right(host.querySelector('article[aria-label="Genset 1 copy"]')!);
+    right(host.querySelector('table.gx tbody input[value="Genset 1 copy"]')!);
     act(() => item('Delete generator…').click());
     expect(dialog()!.textContent).toContain('Delete Genset 1 copy?');
     act(() => [...dialog()!.querySelectorAll('button')].find((b) => b.textContent === 'Delete')!.click());

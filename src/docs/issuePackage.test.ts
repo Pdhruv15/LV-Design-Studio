@@ -21,13 +21,13 @@ describe('issue package', () => {
     expect(snapshotId({ ...sampleProject, voltageV: 400 })).not.toBe(snapshotId(sampleProject));
   });
 
-  it('stamp on every page carries project, document, snapshot and app version', () => {
+  it('stamp on every page carries project, document and snapshot without app name or version', () => {
     const s = packageStamp(sampleProject, meta);
     expect(s).toContain(sampleProject.name);
     expect(s).toContain('E-001');
     expect(s).toContain(`snapshot ${meta.snapshot}`);
     expect(APP_VERSION).toBe(displayVersion(pkg.version));
-    expect(s).toContain(`LV Design Studio ${displayVersion(pkg.version)}`);
+    expect(s).not.toContain('LV Design Studio');
   });
 
   it('unresolved checks list every non-passing cell, fails first, none of them passes', () => {
@@ -48,11 +48,13 @@ describe('issue package', () => {
     expect(assumptions([s, { ...s, title: 'Other', method: ['m2', 'm3'] }])).toEqual([{ study: 'Earth', lines: ['m1', 'm2'] }, { study: 'Other', lines: ['m3'] }]);
   });
 
-  it('cover: snapshot, version, contents with page ranges after the cover, open items, assumptions', () => {
+  it('cover: snapshot, contents with page ranges after the cover, open items, assumptions, no engine clutter', () => {
     const sections = sectionsFor();
     const html = packageCoverHtml(sampleProject, meta, [{ title: 'Project summary', pages: 2 }, { title: 'Electrical studies', pages: 10 }, { title: 'Load schedule — DB-GF1', pages: 1 }], 2, sections);
     expect(html).toContain(meta.snapshot);
-    expect(html).toContain(`LV Design Studio ${APP_VERSION}`);
+    expect(html).not.toContain('LV Design Studio');
+    expect(html).not.toContain('Calculation engine');
+    expect(html).toContain('counter(pages)');
     expect(html).toMatch(/Project summary<\/td><td class="num">3–4</);
     expect(html).toMatch(/Electrical studies<\/td><td class="num">5–14</);
     expect(html).toMatch(/Load schedule — DB-GF1<\/td><td class="num">15</);

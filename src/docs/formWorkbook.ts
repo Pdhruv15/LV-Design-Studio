@@ -79,6 +79,61 @@ function frame(ws: Ws, r1: number, c1: number, r2: number, c2: number) {
   }
 }
 
+/** Estimate wrapped line count inside a cell of `width` Excel character units
+ * at `fontSize` pt Arial, breaking on spaces when possible. */
+function wrappedLines(text: string, width: number, fontSize: number, bold = false): number {
+  const charPx = fontSize * (bold ? 0.86 : 0.80);
+  const cap = Math.max(1, Math.floor((Math.max(1, width) * 7 - 2) / charPx));
+  let total = 0;
+  for (const para of text.split(/\r?\n/)) {
+    if (!para) { total += 1; continue; }
+    let lineLen = 0;
+    let lines = 1;
+    for (const word of para.split(/\s+/)) {
+      if (!word) continue;
+      if (lineLen === 0) {
+        if (word.length <= cap) lineLen = word.length;
+        else { lines += Math.floor((word.length - 1) / cap); lineLen = ((word.length - 1) % cap) + 1; }
+      } else if (lineLen + 1 + word.length <= cap) {
+        lineLen += 1 + word.length;
+      } else {
+        lines += 1;
+        if (word.length <= cap) lineLen = word.length;
+        else { lines += Math.floor((word.length - 1) / cap); lineLen = ((word.length - 1) % cap) + 1; }
+      }
+    }
+    total += lines;
+  }
+  return Math.max(1, total);
+}
+
+/** Set row `r`'s height from the tallest horizontal wrapped text cell on that
+ * row, keeping at least `minHeight` pt. Horizontal merges sum their column
+ * widths; vertical merges and rotated cells are skipped. */
+function fitRowHeight(ws: Ws, r: number, minHeight: number) {
+  let height = minHeight;
+  const n = ws.columnCount;
+  for (let c = 1; c <= n; c++) {
+    const cell = ws.getCell(r, c);
+    if (cell.isMerged && cell.master !== cell) continue;
+    if (!cell.alignment?.wrapText || cell.alignment?.textRotation) continue;
+    if (typeof cell.value !== 'string' || !cell.value) continue;
+    if (cell.isMerged && r < ws.rowCount && ws.getCell(r + 1, c).isMerged && ws.getCell(r + 1, c).master === cell) continue;
+    let width = ws.getColumn(c).width ?? 10;
+    if (cell.isMerged) {
+      for (let k = c + 1; k <= n; k++) {
+        const next = ws.getCell(r, k);
+        if (next.isMerged && next.master === cell) width += ws.getColumn(k).width ?? 10;
+        else break;
+      }
+    }
+    const fontSize = cell.font?.size ?? 9;
+    const lines = wrappedLines(cell.value, width, fontSize, !!cell.font?.bold);
+    if (lines > 1) height = Math.max(height, Math.ceil(lines * fontSize * 1.45 + 4));
+  }
+  ws.getRow(r).height = height;
+}
+
 const sheetName = (wb: ExcelJS.Workbook, name: string) => {
   const base = name.replace(/[[\]:*?/\\]/g, '-').slice(0, 31);
   let n = base;
@@ -145,7 +200,7 @@ export function addMdSheet(wb: ExcelJS.Workbook, project: Project, boardId: stri
     if (row.type === 'label') merge(ws, r, 1, r, n);
     if (row.type === 'incomer' && !row.feeder) merge(ws, r, at('cores'), r, at('size'));
     if (row.type === 'riser') merge(ws, r, at('cores'), r, at('ecc'));
-    ws.getRow(r).height = 20;
+    fitRowHeight(ws, r, 20);
     r++;
   });
 
@@ -155,7 +210,7 @@ export function addMdSheet(wb: ExcelJS.Workbook, project: Project, boardId: stri
   for (const k of ['R', 'Y', 'B', 'tcl', 'mdl', ...(f.metering ? ['1-PH', '3-PH', 'CT'] : [])]) put(ws, r, at(k), isLoad(k) ? load(s.totals[at(k) - 1]) : s.totals[at(k) - 1], { bold: true, border: true, numFmt: isLoad(k) ? TWO : undefined });
   put(ws, r, at('remarks'), 'TOTAL', { bold: true, border: true, align: 'right' });
   box(ws, r, 1, r, n);
-  ws.getRow(r).height = 30;
+  fitRowHeight(ws, r, 30);
   r++;
   put(ws, r, 1, `DEMAND FACTOR :  ${f.demandFactor.toFixed(2)}`, { bold: true }); merge(ws, r, 1, r, 3);
   put(ws, r, 4, `MAX. DEMAND:  ${fmtFixed(f.maxDemandKw, 2)}  KW`, { bold: true }); merge(ws, r, 4, r, 9);
@@ -227,13 +282,13 @@ export function addTxSheet(wb: ExcelJS.Workbook, project: Project, name = 'TCL S
   let r = h2 + 1;
   const k = (v: number) => Number(v.toFixed(2));
   for (const g of s.groups) {
-    put(ws, r, 1, g.name, { bold: true, align: 'left' }); merge(ws, r, 1, r, n); ws.getRow(r).height = 22; r++;
+    put(ws, r, 1, g.name, { bold: true, align: 'left' }); merge(ws, r, 1, r, n); fitRowHeight(ws, r, 22); r++;
     for (const x of g.rows) {
       const vals: Val[] = [x.board.txRef ?? x.board.id, x.poles, x.device === 'ACB' ? acbText(x) : '', x.device === 'MCCB' ? acbText(x) : '', x.faultKa ?? x.faultCalc ?? '', x.cable, '', '', x.ecc,
         k(x.phases.R), k(x.phases.Y), k(x.phases.B), k(x.tclKw), x.df, k(x.mdlKw), x.meters['1-PH'] || '', x.meters['3-PH'] || '', x.meters.CT || '', rowCtText(x)];
       vals.forEach((v, i) => put(ws, r, i + 1, v, { border: true, align: i === 0 ? 'left' : 'center', numFmt: i >= 9 && i <= 14 ? TWO : undefined }));
       merge(ws, r, 6, r, 8);
-      ws.getRow(r).height = 22;
+      fitRowHeight(ws, r, 22);
       r++;
     }
   }
@@ -244,7 +299,7 @@ export function addTxSheet(wb: ExcelJS.Workbook, project: Project, name = 'TCL S
   put(ws, r, 17, s.meters['3-PH'] || '', { bold: true, border: true });
   put(ws, r, 18, s.meters.CT || '', { bold: true, border: true });
   put(ws, r, 19, s.ctText, { border: true, size: 8 });
-  ws.getRow(r).height = 30;
+  fitRowHeight(ws, r, 30);
   r++;
   put(ws, r, 3, 'DIVERSITY FACTOR', { bold: true, align: 'left' }); merge(ws, r, 3, r, 5);
   put(ws, r, 6, k(s.diversity), { bold: true, border: true, numFmt: TWO });
@@ -298,21 +353,22 @@ export function addRiserSheet(wb: ExcelJS.Workbook, project: Project, riserId: s
   let r = h2 + 1;
   const i = f.incomer;
   [i.name, 'TP', i.acb ?? '', '', i.faultKa ?? '', i.busway, '', '', '', k(i.phases.R), k(i.phases.Y), k(i.phases.B), k(i.tcl), '', '', '', '', '', ''].forEach((v, x) => put(ws, r, x + 1, v, { border: true, numFmt: x >= 9 && x <= 12 ? TWO : undefined }));
-  merge(ws, r, 6, r, 9); r++;
-  put(ws, r, 1, 'OUTGOINGS', { border: true }); box(ws, r, 1, r, n); r++;
+  merge(ws, r, 6, r, 9); fitRowHeight(ws, r, 20); r++;
+  put(ws, r, 1, 'OUTGOINGS', { border: true }); box(ws, r, 1, r, n); ws.getRow(r).height = 20; r++;
   const line = (x: RiserFormRow) => [x.name, x.sptp, x.acb ?? '', x.mccb ?? '', x.faultKa ?? '', x.cores ?? '', x.type ?? '', x.size ?? '', x.ecc ?? '', k(x.phases.R), k(x.phases.Y), k(x.phases.B), k(x.tcl), x.df ?? '', k(x.md ?? 0), x.meters['1-PH'], x.meters['3-PH'], x.meters.CT, x.remarks ?? ''];
-  for (const x of f.rows) { line(x).forEach((v, c) => put(ws, r, c + 1, v, { border: true, align: c === 0 ? 'left' : 'center', numFmt: c >= 9 && c <= 14 ? TWO : undefined })); r++; }
+  for (const x of f.rows) { line(x).forEach((v, c) => put(ws, r, c + 1, v, { border: true, align: c === 0 ? 'left' : 'center', numFmt: c >= 9 && c <= 14 ? TWO : undefined })); fitRowHeight(ws, r, 20); r++; }
   if (f.riserDiversity) {
     const d = f.riserDiversity;
     put(ws, r, 1, `RISER DIVERSITY ${d.value.toFixed(2)} (${d.label})`, { bold: true, border: true, align: 'left' }); merge(ws, r, 1, r, 14);
     put(ws, r, 15, `${k(d.beforeKw).toFixed(2)} → ${k(f.totals.md).toFixed(2)}`, { bold: true, border: true });
-    box(ws, r, 16, r, n); r++;
+    box(ws, r, 16, r, n); fitRowHeight(ws, r, 20); r++;
   }
   put(ws, r, 5, 'TOTAL CONNECTED - LOAD PER PHASE', { bold: true, border: true }); merge(ws, r, 5, r, 9);
   [f.totals.phases.R, f.totals.phases.Y, f.totals.phases.B, f.totals.tcl].forEach((v, c) => put(ws, r, 10 + c, k(v), { bold: true, border: true, numFmt: TWO }));
   put(ws, r, 14, '', { border: true });
   put(ws, r, 15, k(f.totals.md), { bold: true, border: true, numFmt: TWO });
   (['1-PH', '3-PH', 'CT'] as const).forEach((m, c) => put(ws, r, 16 + c, f.totals.meters[m], { bold: true, border: true }));
+  fitRowHeight(ws, r, 22);
   r += 2;
   for (const [l, v] of [['TCL (kw)', k(f.totals.tcl)], ['MDL (kw)', k(f.totals.md)], ['DF', k(f.df)]] as [string, number][]) {
     put(ws, r, 9, l, { bold: true, border: true }); put(ws, r, 10, v, { bold: true, border: true, numFmt: TWO }); r++;
@@ -382,9 +438,9 @@ export function addDbSheet(wb: ExcelJS.Workbook, project: Project, boardId: stri
     cols.forEach((c, i) => {
       const x = s.sheetCols.indexOf(c);
       const v = c.key === 'incomer' || c.key === 'elcb' ? null : s.data[y][x];
-      put(ws, r, i + 1, v === '' ? null : v, { border: true, size: 8, align: c.key === 'room' || c.key === 'remarks' ? 'left' : 'center', wrap: false, numFmt: c.key === 'R' || c.key === 'Y' || c.key === 'B' ? WHOLE : undefined });
+      const wrap = c.key === 'room' || c.key === 'remarks';
+      put(ws, r, i + 1, v === '' ? null : v, { border: true, size: 8, align: wrap ? 'left' : 'center', wrap, numFmt: c.key === 'R' || c.key === 'Y' || c.key === 'B' ? WHOLE : undefined });
     });
-    ws.getRow(r).height = 15;
     r++;
   });
   const last = r - 1;
@@ -393,6 +449,7 @@ export function addDbSheet(wb: ExcelJS.Workbook, project: Project, boardId: stri
     merge(ws, first, at('incomer'), last, at('incomer'));
     // ELCB sections, as in the grid
     for (const [cell, [, span]] of Object.entries(s.merges)) {
+      if (span <= 1) continue;
       const colLetter = cell.match(/^[A-Z]+/)![0];
       const y = Number(cell.slice(colLetter.length)) - 1;
       if (s.sheetCols[ws.getColumn(colLetter).number - 1]?.key !== 'elcb') continue;
@@ -401,12 +458,13 @@ export function addDbSheet(wb: ExcelJS.Workbook, project: Project, boardId: stri
       put(ws, r1, at('elcb'), s.data[y][s.sheetCols.findIndex((c) => c.key === 'elcb')], { border: true, size: 7, rotate: true });
       merge(ws, r1, at('elcb'), r1 + span - 1, at('elcb'));
     }
-    // Rows of a single-row ELCB section (no merge) still need their label.
+    // Single-row ELCB, RCBO and No-RCD labels stay horizontal so they wrap cleanly instead of clipping in one row.
     s.rows.forEach((_, y) => {
       const v = s.data[y][s.sheetCols.findIndex((c) => c.key === 'elcb')];
       const r1 = rowOf.get(y);
-      if (v && r1 !== undefined && !ws.getCell(r1, at('elcb')).isMerged) put(ws, r1, at('elcb'), v, { border: true, size: 7, rotate: true });
+      if (v && r1 !== undefined && !ws.getCell(r1, at('elcb')).isMerged) put(ws, r1, at('elcb'), v, { border: true, size: 7 });
     });
+    for (let rr = first; rr <= last; rr++) fitRowHeight(ws, rr, 15);
   }
 
   // TOTAL (kW)
@@ -420,7 +478,7 @@ export function addDbSheet(wb: ExcelJS.Workbook, project: Project, boardId: stri
   const legend = pointCols.map((c) => c.title).join(', ');
   put(ws, r, at('room') + 1, `Columns: ${legend}.  C. FAN = Ceiling fan, EX. FAN = Exhaust fan, W/H = Water heater, SH. S/O = Shaver socket-outlet, S = Split type`, { align: 'left', size: 7 });
   merge(ws, r, at('room') + 1, r, n);
-  ws.getRow(r).height = 30;
+  fitRowHeight(ws, r, 30);
   frame(ws, 1, 1, r, n);
   ws.pageSetup.printArea = `A1:${ws.getColumn(n).letter}${r}`;
   stamp(ws, project);

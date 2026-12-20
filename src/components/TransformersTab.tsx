@@ -6,6 +6,7 @@ import { applyTransformers, mainBoards, mainOf, moveUnder, newTxKva, planTransfo
 import { toggleIn } from '../util/sets';
 import { SupplyConceptTable } from './docs/SupplyConcept';
 import MvTransformersView from './MvTransformersView';
+import type { MvRibbonTools } from './mvRibbon';
 
 
 /** MV side → Transformers: every transformer of the project on the load schedule's grid, adding transformers from the project's size list
@@ -13,7 +14,9 @@ import MvTransformersView from './MvTransformersView';
 
 /** Short name of the project's size list for the Add transformers line. */
 const TX_LIST_NAMES: Record<TxSizeList, string> = { dewa: 'DEWA', market: 'Market standard', catalogue: 'Catalogue' };
-export default function TransformersTab({ project, onChange, onCreate, onStatus, onOpenSchedule, onShowOnSld, onSettings }: {
+export default function TransformersTab({ project, onChange, onCreate, onStatus, onOpenSchedule, onShowOnSld, onSettings, onRibbon }: {
+  /** Publishes the ribbon's row tools (MV side tab). */
+  onRibbon?: (t: MvRibbonTools | undefined) => void;
   project: Project;
   onChange: (p: Project) => void;
   onCreate: (next: Project, message: string) => void;
@@ -47,7 +50,7 @@ export default function TransformersTab({ project, onChange, onCreate, onStatus,
 
   return (
     <>
-    <MvTransformersView project={project} onChange={onChange} onStatus={onStatus} onOpenSchedule={onOpenSchedule} onShowOnSld={onShowOnSld} onSettings={onSettings} />
+    <MvTransformersView project={project} onChange={onChange} onStatus={onStatus} onOpenSchedule={onOpenSchedule} onShowOnSld={onShowOnSld} onSettings={onSettings} onRibbon={onRibbon} />
     <SupplyConceptTable project={project} heading={<h3 className="section-title flush">Transformers: concept to design <span className="m">— the load assessment, the space plan and this network side by side</span></h3>} />
     <div className="pp-cols tx-cols">
       <section className="card">

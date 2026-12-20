@@ -176,7 +176,7 @@ const esc = escapeHtmlAttr;
 /** The block as HTML (mm units) for the drawing sheet and the preview. `framed`: it sits in the sheet frame's corner,
  * so its right and bottom edges are the frame's (not drawn twice) and its top and left edges are as heavy as the
  * standard block's. */
-export function titleBlockHtml(t: TitleTemplate, p: Project, extra: Record<string, string> = {}, framed = false): string {
+export function titleBlockHtml(t: TitleTemplate, p: Project, extra: Record<string, string> = {}, framed = false, history?: { id: string; date: string; description: string }[]): string {
   if (isDrawn(t)) return drawnTitleBlockHtml(t, p, extra);
   const list = paramList(p);
   const covered = new Set<string>();
@@ -185,7 +185,7 @@ export function titleBlockHtml(t: TitleTemplate, p: Project, extra: Record<strin
   const body = (c: TbCell) => {
     if (c.kind === 'logo') return isRasterDataUrl(p.drawing?.logo) ? `<img src="${esc(p.drawing!.logo)}" style="max-width:100%;max-height:100%;object-fit:contain" alt="">` : '';
     if (c.kind === 'revisions') {
-      const revs = (p.revisions ?? []).slice(-4).reverse();
+      const revs = history ?? (p.revisions ?? []).slice(-4).reverse();
       return `<table style="width:100%;border-collapse:collapse;font-size:6.5pt">${revs.length ? revs.map((r) => `<tr><td style="border:0;padding:0 1mm">${esc(r.id)}</td><td style="border:0;padding:0 1mm">${esc(fmtDate(r.date))}</td><td style="border:0;padding:0 1mm">${esc(r.description)}</td></tr>`).join('') : '<tr><td style="border:0">Not issued</td></tr>'}</table>`;
     }
     return esc(fillParams(c.text, p, extra, list)).replace(/\n/g, '<br>');

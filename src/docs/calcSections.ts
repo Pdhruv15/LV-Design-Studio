@@ -1,6 +1,9 @@
 import type { FeederResult, Status } from '../calc/electrical';
 import { factorsText } from '../calc/installation';
-import { cableSizeText, calculatedSourceText } from '../calc/electrical';
+import { cableSizeText, calculatedSourceText, resistanceFactor } from '../calc/electrical';
+import { systemVoltageText } from '../calc/boardVoltage';
+import { isMotor } from '../calc/motor';
+import { motorStartVdLimit } from '../calc/voltageDrop';
 import { breakerTypeOf } from '../calc/earthing';
 import { REPORT_STATUS_TEXT, STATUS_TEXT } from '../calc/statusText';
 import { boardRatedA, boardSummary } from '../calc/summary';
@@ -43,7 +46,7 @@ export function structureSection(s: Section, data: CalcData, scope: Scope): Sect
   switch (s.key) {
     case 'sc': {
       const rs = res([...circuits, ...scope.finals]), onBoard = byBoard(rs);
-      s.inputs = [['Supply', sourceText(data, scope)], ['System', `${p.voltageV} V, ${p.frequencyHz} Hz`]];
+      s.inputs = [['Supply', sourceText(data, scope)], ['System', `${systemVoltageText(p)}, ${p.frequencyHz} Hz`]];
       s.criteria = [['Voltage factor', 'c max = 1.05 (maximum fault, cable R at 20 °C)'], ['Breaking capacity', 'Breaker Icu ≥ prospective fault at its terminals (Ik″)']];
       // The governing breaker is the one with the smallest Icu ÷ Ik″: its own Icu, fault and margin are shown together.
       s.verification = { title: 'Breaking capacity at each busbar', headers: ['Location', 'Ik″ busbar (kA)', 'Governing circuit', 'Ik″ at breaker (kA)', 'Icu (kA)', 'Margin (kA)', 'Breakers pass / check / fail', 'Status'],
@@ -57,22 +60,40 @@ export function structureSection(s: Section, data: CalcData, scope: Scope): Sect
       break;
     }
     case 'lf': {
-      const rs = res(circuits), onBoard = byBoard(rs);
-      s.inputs = [['Supply', sourceText(data, scope)], ['Loads', 'Design loads × demand factors (load schedules and feeders)']];
-      s.criteria = [['Voltage drop limit (source to load)', `${p.vdLimitPct} %`], ...(p.vdTempC !== undefined ? [['Conductor temperature', `${p.vdTempC} °C`] as [string, string]] : [])];
+      const rs = res([...circuits, ...scope.finals].filter((f) => !f.generation)), onBoard = byBoard(rs);
+      const tempText = p.vdTempC !== undefined
+        ? `${p.vdTempC} °C (R20 × ${resistanceFactor(p.vdTempC).toFixed(3)}, IEC 60228)`
+        : 'Operating temperature (1.2 × R20, IEC 60228)';
+      s.inputs = [['Supply', sourceText(data, scope)], ['System', `${systemVoltageText(p)}, ${p.frequencyHz} Hz`], ['Loads', 'Design loads × demand factors (load schedules and feeders)']];
+      s.criteria = [
+        ['Voltage drop limit (source to load)', `${p.vdLimitPct} %`],
+        ['Conductor temperature', tempText],
+        ...(rs.some((r) => isMotor(r.feeder)) ? [['Motor starting voltage drop limit', `${motorStartVdLimit()} % (source to motor)`] as [string, string]] : [])
+      ];
       s.verification = { title: 'Voltage drop — worst circuit on each board', headers: ['Board', 'Circuit', 'Calculated ΔV total (%)', 'Allowable (%)', 'Margin (%)', 'Status'],
         rows: scope.boards.flatMap((b) => {
           const here = onBoard(b.id);
           if (!here.length) return [];
-          const w = here.reduce((a, r) => (r.vdTotalPct > a.vdTotalPct ? r : a));
-          return [[b.id, w.feeder.id, fig.pct(w.vdTotalPct), p.vdLimitPct, fig.pct(p.vdLimitPct - w.vdTotalPct), S(worst(here.map((r) => r.vdStatus)))]];
+          const w = here.reduce((a, r) => {
+            const fa = Number.isFinite(a.vdTotalPct), fr = Number.isFinite(r.vdTotalPct);
+            if (fa !== fr) return fr ? a : r;
+            return r.vdTotalPct > a.vdTotalPct ? r : a;
+          });
+          const st: Cell = !Number.isFinite(w.vdTotalPct) ? { v: REPORT_STATUS_TEXT.data, s: 'data' } : S(worst(here.map((r) => r.vdStatus)));
+          return [[b.id, w.feeder.id, fig.pct(w.vdTotalPct), p.vdLimitPct, fig.pct(p.vdLimitPct - w.vdTotalPct), st]];
         }) };
       toAppendix(s, ['Feeders']);
       break;
     }
     case 'cable': {
       const rs = res([...circuits, ...scope.finals]), onBoard = byBoard(rs);
-      s.inputs = [['Cable', 'Cu / XLPE multicore, rated for each circuit\'s installation method (IEC 60364-5-52)'], ['Ambient temperature', `${p.ambientC} °C`], ['Ground (buried cables)', `${p.groundTempC ?? 20} °C, soil ${p.soilResistivityKmW ?? 2.5} K·m/W${p.groundTempC === undefined || p.soilResistivityKmW === undefined ? ' (IEC reference where not set)' : ''}`], ['Grouping', 'From the cable tray route (method E), else the circuit\'s own parallel runs']];
+      const buried = rs.some((r) => r.rating.method === 'D1' || r.rating.method === 'D2');
+      s.inputs = [
+        ['Cable', 'Cu / XLPE multicore, rated for each circuit\'s installation method (IEC 60364-5-52)'],
+        ['Ambient temperature', `${p.ambientC} °C`],
+        ...(buried ? [['Ground (buried cables)', `${p.groundTempC ?? 20} °C, soil ${p.soilResistivityKmW ?? 2.5} K·m/W${p.groundTempC === undefined || p.soilResistivityKmW === undefined ? ' (IEC reference where not set)' : ''}`] as [string, string]] : []),
+        ['Grouping', 'From the cable tray route (method E), else the circuit\'s own parallel runs']
+      ];
       s.criteria = [['Overload protection', 'Ib ≤ In ≤ Iz (IEC 60364-4-43)'], ['Voltage drop limit', `${p.vdLimitPct} %`], ['Breaking capacity', 'Icu ≥ Ik″ at the breaker']];
       // Major feeders: those supplying a board (the full list is in the appendix).
       s.cards = res(circuits.filter((f) => f.feedsBoardId)).map((r) => ({
