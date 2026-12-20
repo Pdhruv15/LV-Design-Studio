@@ -1,13 +1,85 @@
 import type { Project } from '../types';
-import { sheetRev, type DrawingIssue, type DrawingSet, type RegisterRow } from '../model/drawingSet';
+import { autoSize, drawnProject, earthingSheetOf, furnitureOf, isMvView, LEGEND_RESERVE_MM, mainSheetNos, minMmPerPx, RISER_SIDE_MM, sheetRev, type DrawingIssue, type DrawingSet, type DrawingSheet, type RegisterRow, type SheetSize } from '../model/drawingSet';
+import { borderOf } from '../model/titleBlock';
+import { splitSld } from '../model/sldScope';
+import { dbRiserDrawing, dbRiserSheetNos } from '../diagram/dbRiserDrawing';
+import { earthingDrawing } from '../diagram/earthingDrawing';
+import { earthFloorDrawing, earthRiserDrawing, earthSheetRefs } from '../diagram/earthRiserDrawing';
+import { feederRiserLayout } from '../diagram/feederRiserLayout';
+import { DEWA_EXTRA_Y, layoutSystem } from '../diagram/layout';
+import { drawsRing, MV_DY, mvPlan, mvSwitchboardDy } from '../diagram/mvArrangement';
+import { riserLayout } from '../diagram/riserLayout';
 import { fmtDate } from '../util/format';
+import { scheduleTable } from './loadScheduleDoc';
+import { rmuSchedule, txSchedule } from './mvSchedules';
+import { layoutPaper } from './planLayout';
 import { printDoc } from './printDoc';
 import { esc } from './report';
+import { tableHeightMm, type SheetTable } from './sheetTable';
 
-/** Register rows with each sheet's own revision, date and status. */
-export const registerRows = (set: DrawingSet, sizes: [string, string][] = [], projectRev?: string) => {
+/** Real paper size a sheet prints on (never 'auto'): the chosen size, or the paper its drawing fits at the readable scale. */
+export function resolvedSheetSize(project: Project, set: DrawingSet, s: DrawingSheet): SheetSize {
+  if (s.size !== 'auto') return s.size;
+  if (s.kind === 'plan') return layoutPaper(project, s)?.size ?? 'A3';
+  if (s.kind === 'legend') return 'A3';
+  const fz = furnitureOf(set, s), min = minMmPerPx(fz), tm = fz.textMm;
+  const area = (size: SheetSize) => borderOf(project, size)?.border.area;
+  const furniture = fz.riserFurniture === 'column' ? 'column' as const : undefined;
+  let w = 0, h = 0;
+  if (s.kind === 'earthing') {
+    const r = earthingDrawing(project, undefined, true, { mono: true, furniture, sheet: earthingSheetOf(set, s) });
+    w = r.w; h = r.h;
+  } else if (s.kind === 'earthRiser' || s.kind === 'earthFloor') {
+    if (!s.buildingId || !project.building?.buildings.some((b) => b.id === s.buildingId)) return 'A3';
+    const o = { mono: true, furniture, ...earthSheetRefs(project, set, s.buildingId) };
+    const r = s.kind === 'earthRiser' ? earthRiserDrawing(project, s.buildingId, o, s.part ?? 0) : earthFloorDrawing(project, s.buildingId, o, s.part ?? 0);
+    w = r.w; h = r.h;
+  } else if (s.kind === 'riser') {
+    if (!s.buildingId || !project.building?.buildings.some((b) => b.id === s.buildingId)) return 'A3';
+    if (s.riserStyle === 'byLevel') {
+      const r = dbRiserDrawing(project, s.buildingId, { sheetNos: dbRiserSheetNos(set, s.buildingId), drawingSet: set, furniture }, s.part ?? 0);
+      w = r.w; h = r.h;
+    } else {
+      const L = s.riserStyle === 'feeders' ? feederRiserLayout(project, s.buildingId) : riserLayout(project, s.buildingId);
+      w = L.width; h = L.height;
+    }
+  } else if (s.kind === 'board') {
+    const b = project.boards.find((x) => x.id === s.boards[0]);
+    if (!b) return 'A3';
+    const split = splitSld(project.feeders.filter((f) => f.boardId === b.id), (f) => f);
+    const n = split.drawn.length + (split.final.length ? 1 : 0);
+    w = Math.max(n, 4) * 172 + 160;
+    h = 406 + (split.drawn.some((f) => f.feedsBoardId) ? 13 : 0);
+  } else {
+    const drawing = drawnProject(project, set, s);
+    if (!drawing.boards.length) return 'A3';
+    const dewa = drawing.drawing?.sldStyle !== 'standard';
+    const mode = s.cableLabels ?? project.drawing?.cableLabels ?? 'auto';
+    const iec = (drawing.drawing?.symbols ?? 'iec') === 'iec';
+    const plan = mvPlan(project);
+    const ring = drawsRing(drawing, project);
+    const swbDy = mvSwitchboardDy(drawing, project, plan, ring);
+    const rootExtraY = ring ? MV_DY + swbDy + (dewa ? 32 : 20) : swbDy;
+    const lay = layoutSystem(drawing, dewa ? DEWA_EXTRA_Y : 0, { frames: dewa, cableRefs: mode === 'ref', rootExtraY, iec, rootOrder: plan.order });
+    w = lay.width; h = lay.height;
+  }
+  if (!(w > 0 && h > 0)) return 'A3';
+  const mvTables = isMvView(s) ? [rmuSchedule(project), txSchedule(project, mainSheetNos(project, set))].filter((t): t is SheetTable => !!t) : [];
+  const table = s.kind === 'board' && s.schedule && s.boards[0] && project.boards.some((b) => b.id === s.boards[0]) ? scheduleTable(project, s.boards[0]) : mvTables[0];
+  const table2 = mvTables[1];
+  const reserveW = s.kind === 'board' ? 0 : s.kind === 'riser' && s.riserStyle === 'byLevel' ? RISER_SIDE_MM : LEGEND_RESERVE_MM;
+  const reserveH = table ? Math.max(tableHeightMm(table, tm), table2 ? tableHeightMm(table2, tm) : 0) + 2 : 0;
+  return autoSize(w, h, reserveW, min, reserveH, area).size;
+}
+
+/** Register rows with each sheet's own revision, date, status and resolved paper size (never 'Auto'). */
+export const registerRows = (set: DrawingSet, sizes: [string, string][] = [], projectRev?: string, project?: Project) => {
   const m = new Map(sizes);
-  return set.sheets.map((s) => ({ number: s.number, title: s.title, size: m.get(s.id) ?? (s.size === 'auto' ? 'Auto' : s.size), rev: sheetRev(s, projectRev) || undefined, date: s.date || s.history?.[s.history.length - 1]?.date, status: s.status || set.status }));
+  return set.sheets.map((s) => ({
+    number: s.number, title: s.title,
+    size: m.get(s.id) ?? (s.size === 'auto' ? (project ? resolvedSheetSize(project, set, s) : 'A3') : s.size),
+    rev: sheetRev(s, projectRev) || undefined, date: s.date || s.history?.[s.history.length - 1]?.date, status: s.status || set.status
+  }));
 };
 
 /** The drawing register: every sheet with its revision, date and status, and the issue history

@@ -1,4 +1,4 @@
-import { breakerLines, type IncomerBreaker } from '../model/changeover';
+import { breakerLines, CO_GEN_REACH, type IncomerBreaker } from '../model/changeover';
 import type { SpdType } from '../types';
 import { SwitchSym } from './IecSymbols';
 import { Sym, SYM_SCALE } from './symbolLibrary';
@@ -8,8 +8,7 @@ import { Sym, SYM_SCALE } from './symbolLibrary';
  * functions, the power meter to BMS, the voltmeter with its selector switch and,
  * hung below it, the SPD. The incomer breaker sits just above the busbar. */
 export const CO_ROWS = { amps: 195, lamps: 170, trip: 145, pmu: 120, volts: 95, spd: 75, breaker: 48 } as const;
-/** How far the generator incomer's instruments reach right of its line (PMU arrow and "TO BMS"). */
-export const CO_GEN_REACH = 135;
+export { CO_GEN_REACH };
 
 const CELL = 18, GAP = 3;
 

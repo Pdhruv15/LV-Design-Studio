@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../data/sampleProject';
-import { boardDemandKw, evaluateFeeder } from './electrical';
+import { boardDemandKw, conductorText, evaluateFeeder, inlineTxDropPct, upstreamVoltageDropPct } from './electrical';
+import { islandSample } from '../model/islandSample';
 import { addVdCable, boardVdPanel, editVdCable, groupByPanel, motorStartVdLimit, suggestCable, suggestCableSizes, vdCandidates, vdFormula, vdPath, vdRow, vdRows, voltageDropFigures, worstFinalCircuits } from './voltageDrop';
 import type { Board, Feeder, Project } from '../types';
 
@@ -602,6 +603,38 @@ describe('voltage drop edge cases and hand-calculated regression', () => {
       expect(Number.isNaN(rInc.ib)).toBe(true);
       expect(Number.isNaN(rInc.vdPct)).toBe(true);
       expect(rInc.status).toBe('bad');
+    }
+  });
+
+  it('vdCandidates excludes generation circuits (PV / battery / wind)', () => {
+    const ids = vdCandidates(sampleProject).map((f) => f.id);
+    expect(ids).not.toContain('DB-PV');
+  });
+
+  it('conductorText describes busducts and in-line transformers rather than dummy cable CSA', () => {
+    const p = islandSample('A');
+    const w0 = p.feeders.find((f) => f.id === 'W0')!;
+    const tu1 = p.feeders.find((f) => f.id === 'TU1')!;
+    const t1 = p.feeders.find((f) => f.id === 'T1')!;
+    expect(conductorText(w0)).toBe('Busduct 5000 A');
+    expect(conductorText(tu1)).toBe('Tx 3150 kVA, 6% Z');
+    expect(conductorText(t1)).toBe('Tx 1000 kVA, 6% Z');
+    expect(conductorText({ ...t1, lengthM: 50, cableCsaMm2: 95, cores: 4 })).toBe('Tx 1000 kVA, 6% Z + 4C × 95 mm²');
+  });
+
+  it('vdRow and evaluateFeeder include inlineTxDropPct on in-line transformer rows so downstream upstreamPct matches', () => {
+    const p = islandSample('A');
+    for (const id of ['TU1', 'T1']) {
+      const f = p.feeders.find((x) => x.id === id)!;
+      const r = vdRow(p, f);
+      const e = evaluateFeeder(p, f);
+      const txPct = inlineTxDropPct(p, f);
+      expect(txPct).toBeGreaterThan(0);
+      expect(r.vdPct).toBeCloseTo(txPct, 9);
+      expect(e.vdPct).toBeCloseTo(txPct, 9);
+      expect(r.totalPct).toBeCloseTo(upstreamVoltageDropPct(p, f.feedsBoardId!), 9);
+      expect(e.vdTotalPct).toBeCloseTo(upstreamVoltageDropPct(p, f.feedsBoardId!), 9);
+      expect(r.vdV).toBeGreaterThan(0);
     }
   });
 });

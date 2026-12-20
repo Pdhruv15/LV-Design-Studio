@@ -6,8 +6,7 @@ import { cpcOf } from '../calc/cableTable';
 import { faultWithUnits, impedanceToBoard, runsOf, sourceAssumed } from '../calc/electrical';
 import { atsLines, atsOf, isInterlocked } from '../model/changeover';
 import { deviceKind, devicePoles } from './deviceText';
-import { elcbUnitOf, rcdInSwitch } from './IecSymbols';
-import { sldDevices } from './sldDevices';
+import { elcbUnitOf, rcdInSwitch, sldDevices } from './sldDevices';
 import { supplyPoint } from './supplyPoint';
 
 /** What a DEWA-style panel prints beside its ways and its incomer, shared by the SLD (which draws it) and the layout

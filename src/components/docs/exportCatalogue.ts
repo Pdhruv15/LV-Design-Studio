@@ -169,7 +169,7 @@ export const CATALOGUE: CatalogueEntry[] = [
     missing: (c) => (c.project.drawingSet?.sheets.length ? undefined : 'No drawing sheets set up'),
     build: (c) => {
       const set = c.project.drawingSet!, rev = currentRevision(c.project);
-      return one('Drawing register', name(c, 'drawing register'), registerHtml(c.project, registerRows(set, [], rev?.id), rev?.id ?? '—', rev?.date ?? new Date().toISOString().slice(0, 10), set.issues, c.project.drawing?.company ?? c.project.info?.consultant ?? ''), A4(false, SELF));
+      return one('Drawing register', name(c, 'drawing register'), registerHtml(c.project, registerRows(set, [], rev?.id, c.project), rev?.id ?? '—', rev?.date ?? new Date().toISOString().slice(0, 10), set.issues, c.project.drawing?.company ?? c.project.info?.consultant ?? ''), A4(false, SELF));
     } },
 
   // 6. Commercial reports
