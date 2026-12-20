@@ -1,0 +1,2 @@
+{"text":"get rid of DB-91","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-91"}}}
+{"text":"delete DB-91 and DB-92","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}

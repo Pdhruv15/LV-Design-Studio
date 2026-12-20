@@ -1,0 +1,7 @@
+{"text":"delete SMDB-32","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"SMDB-32"}}}
+{"text":"delete DB-31","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-31"}}}
+{"text":"delete EDB-33","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-33"}}}
+{"text":"delete DB-31 and DB-35","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"delete DB-31 and DB-36","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"delete DB-34 and DB-36","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"delete DB-34 and DB-35","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}

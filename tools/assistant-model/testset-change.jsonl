@@ -1,0 +1,7 @@
+{"text":"remove the SMDB-72 board","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"SMDB-72"}}}
+{"text":"remove the DB-71 board","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-71"}}}
+{"text":"remove the EDB-73 board","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-73"}}}
+{"text":"remove DB-71 and DB-75","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"remove DB-74 and DB-76","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"remove DB-74 and DB-75","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"remove DB-71 and DB-76","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
