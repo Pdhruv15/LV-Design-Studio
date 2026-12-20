@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.551', date: '2026-12-20',
+    items: [
+      { title: 'MV side: manage substations from the tree', text: 'The MV tree header now has + to add a substation (on the selected loop), and edit, move up, move down and delete buttons for the selected substation, like the panel tree.' }
+    ]
+  },
+  {
     version: '2.549', date: '2026-12-20',
     items: [
       { title: 'Reports: shorter, with appendices', text: 'Each study in the calculation and design reports now shows its basis, governing values and every failure; full listings move to an appendix per study, and repeated warnings are counted per board. The calculation report drops from 28 to 18 pages.' }

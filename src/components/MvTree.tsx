@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown } from 'lucide-react';
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Pencil, Plus, Trash2 } from 'lucide-react';
 import type { Project } from '../types';
 import { addTransformerOnRmu } from '../model/mvGrow';
 import { assignSubstationLoop, updateMvLoop } from '../model/mvLoops';
@@ -88,12 +88,12 @@ export default function MvTree({ project, onChange, onStatus, onPick, onOpenSche
     const last = [...(row?.rmus ?? [])].reverse().find((m) => m.feeds.length)?.feeds.slice(-1)[0];
     if (last) apply(insertTransformerBelow(project, last));
   }
-  function addSubstationTo(loopId: string) {
+  function addSubstationTo(loopId?: string) {
     const made = createSubstation(project, newSubstationName(project));
     if (made.problem || !made.name) { onStatus(made.problem ?? 'Could not add a substation'); return; }
     // A substation holds a loop through its RMUs: the first one is added with it.
     const withRmu = addRmuTo(made.project, made.name).project;
-    apply({ project: assignSubstationLoop(withRmu, made.name, loopId), message: `${made.name} added to ${loopName(loopId)} (undo with ⌘Z)` });
+    apply({ project: loopId ? assignSubstationLoop(withRmu, made.name, loopId) : withRmu, message: `${made.name} added to ${loopName(loopId)} (undo with ⌘Z)` });
   }
   function itemsFor(n: MvTreeNode): MvMenuItem[] {
     if (n.kind === 'ss') {
@@ -149,6 +149,18 @@ export default function MvTree({ project, onChange, onStatus, onPick, onOpenSche
     if (n.kind === 'gen') return mvSourceMenu(project, n.id.slice(4), onChange, onStatus, dialogs.open);
     return [];
   }
+
+  // ---- Header buttons: act on the selected substation, like the panel tree's ----
+  const selNode = flat.find((n) => n.id === sel);
+  const selSs = selNode?.kind === 'ss' ? selNode : undefined;
+  const ssRows = substationRows(project);
+  const ssAt = selSs ? ssRows.findIndex((r) => r.name.trim().toLowerCase() === selSs.label.trim().toLowerCase()) : -1;
+  const ssEmpty = selSs ? substationIsEmpty(project, selSs.label) : false;
+  /** A new substation goes on the selected one's loop, or the selected loop, else the first loop (none if there is no loop). */
+  const addLoopId = selSs ? loopOfSubstation(tree, selSs.label)
+    : selNode?.kind === 'loop' ? selNode.id.slice(5)
+    : selNode?.kind === 'noloop' ? undefined
+    : (project.mvLoops ?? [])[0]?.id;
 
   // ---- Events -------------------------------------------------------------------------------------------------------
   const pick = (n: MvTreeNode) => { setSel(n.id); onPick(n.id); };
@@ -230,6 +242,11 @@ export default function MvTree({ project, onChange, onStatus, onPick, onOpenSche
       <div className="tree-head">
         <b>MV</b><span className="m">{ssCount}</span>
         <span className="sp" />
+        <button className="icon-btn" title={`Add a substation on ${loopName(addLoopId)}`} onClick={() => addSubstationTo(addLoopId)}><Plus size={14} /></button>
+        <button className="icon-btn" disabled={!selSs} title={selSs ? `Edit ${selSs.label} (F2)` : 'Edit substation (select one)'} onClick={() => selSs && dialogs.open({ kind: 'substation', name: selSs.label })}><Pencil size={14} /></button>
+        <button className="icon-btn" disabled={!selSs || !canMoveSubstation(ssRows, ssAt, -1)} title="Move up in ring (Alt+↑)" onClick={() => selSs && apply({ project: moveSubstation(project, selSs.label, -1) })}><ArrowUp size={14} /></button>
+        <button className="icon-btn" disabled={!selSs || !canMoveSubstation(ssRows, ssAt, 1)} title="Move down in ring (Alt+↓)" onClick={() => selSs && apply({ project: moveSubstation(project, selSs.label, 1) })}><ArrowDown size={14} /></button>
+        <button className="icon-btn" aria-label="Delete substation" disabled={!selSs || !ssEmpty} title={!selSs ? 'Delete substation (select one)' : ssEmpty ? `Delete ${selSs.label}` : `${selSs.label} holds an RMU or a transformer: it cannot be deleted`} onClick={() => selSs && dialogs.open({ kind: 'delete-ss', name: selSs.label })}><Trash2 size={14} /></button>
         <button className="icon-btn" title="Collapse all" onClick={() => all(false)}><ChevronsDownUp size={14} /></button>
         <button className="icon-btn" title="Expand all" onClick={() => all(true)}><ChevronsUpDown size={14} /></button>
       </div>
