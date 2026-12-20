@@ -56,7 +56,7 @@ export function validateReport(v: ValidationInput): ReportIssue[] {
     if (warn) add('warning', 'Warnings', `${s.title}: ${warn} check(s) WARNING.`);
     // Empty / broken tables
     const shown = s.tables.filter((t) => t.rows.length);
-    if (!shown.length && !s.verification?.rows.length && !s.cards?.length) add('warning', 'Empty sections', `${s.title}: nothing in scope — the section has no results.`);
+    if (!shown.length && !s.verification?.rows.length) add('warning', 'Empty sections', `${s.title}: nothing in scope — the section has no results.`);
     for (const t of [...s.tables, ...(s.verification ? [s.verification] : [])]) {
       if (t.rows.some((r) => r.length !== t.headers.length)) add('error', 'Broken tables', `${s.title} — ${t.title ?? 'table'}: a row has a different number of cells from the headings.`);
       if (t.rows.some((r) => r.some((c) => (typeof c === 'number' && !Number.isFinite(c)) || (typeof c === 'string' && /\b(NaN|Infinity|undefined)\b/.test(c))))) add('error', 'Invalid results', `${s.title} — ${t.title ?? 'table'}: a value is not a number (NaN / Infinity).`);

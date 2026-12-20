@@ -20,7 +20,7 @@ describe('report statuses follow every check', () => {
     const s = buildSection('cable', data, scope);
     expect(s.statuses).toContain('bad');
     expect(s.summary[0].status).toBe('bad');
-    expect(s.verification!.rows.some((r) => r.some((c) => typeof c === 'object' && 's' in c && c.s === 'bad'))).toBe(true);
+    expect(s.tables[0].rows.some((r) => r.some((c) => typeof c === 'object' && 's' in c && c.s === 'bad'))).toBe(true);
     const html = buildStudyReportHtml(run.project, scope, [s, buildSection('lf', data, scope)], { title: 'T' });
     expect(html).toMatch(/<td class="bad">\d+ pass · \d+ warning · 1 fail<\/td>/);
     const singleHtml = buildStudyReportHtml(run.project, scope, [s], { title: 'T' });
@@ -47,7 +47,9 @@ describe('report statuses follow every check', () => {
     // a: lowest Icu but small fault; b: highest fault but large Icu. The governing one has the smaller Icu ÷ Ik″.
     const data = withResults((r) => r.feeder.id === a.feeder.id ? { ...r, breakerFaultKA: 5, feeder: { ...r.feeder, breakerIcuKa: 10 } }
       : r.feeder.id === b.feeder.id ? { ...r, breakerFaultKA: 40, feeder: { ...r.feeder, breakerIcuKa: 50 } } : r.feeder.boardId === board.id ? { ...r, breakerFaultKA: 1, feeder: { ...r.feeder, breakerIcuKa: 100 } } : r);
-    const row = buildSection('sc', data, scope).verification!.rows.find((r) => r[0] === board.id)!;
-    expect(row.slice(2, 6).map(String)).toEqual([b.feeder.id, '40.0', '50', '10.0']);
+    const busTable = buildSection('sc', data, scope).tables[0];
+    const row = busTable.rows.find((r) => r[0] === board.id)!;
+    const govCol = busTable.headers.indexOf('Governing circuit');
+    expect(row.slice(govCol, govCol + 3).map(String)).toEqual([b.feeder.id, '50', '10.0']);
   });
 });

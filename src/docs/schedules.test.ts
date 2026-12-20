@@ -57,9 +57,10 @@ describe('calculation report', () => {
     expect(html).toContain('Tower &lt;A&amp;B&gt;');
     expect(html).not.toContain('Tower <A&B>');
     for (const h of ['Design basis', 'Load assessment', 'Transformer and standby generator sizing', 'Cable and breaker sizing', 'Short circuit study', 'Earth fault loop',
-      'Protection discrimination study', 'Power factor correction', 'Cable schedule', 'Assumptions', 'Calculation record']) {
+      'Protection discrimination study', 'Power factor correction', 'Assumptions', 'Calculation record']) {
       expect(html).toContain(h);
     }
+    expect(html).not.toContain('Cable schedule');
     expect(html).not.toContain('DB schedule');
   });
 });

@@ -58,6 +58,7 @@ describe('phase balance (demand, nominal voltage)', () => {
     const s = buildSection('phase', data, scopeOf(run.project, { boards: [], downstream: true }));
     expect(s.tables[0].rows).toHaveLength(sampleProject.boards.length);
     expect(s.method.join(' ')).toMatch(/Unbalanced load flow: per-phase backward \/ forward sweep/);
-    expect(s.tables.find((t) => t.title === 'Unbalanced load flow — busbars')!.rows).toHaveLength(sampleProject.boards.length);
+    expect(s.tables[0].title).toBe('Board phase balance and unbalanced voltages');
+    expect(s.tables[0].headers).toContain('V unbal. (%)');
   });
 });

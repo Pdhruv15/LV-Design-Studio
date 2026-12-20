@@ -8,24 +8,25 @@ import { settingsOf } from '../calc/sizing';
 import { perProject, withNetwork } from '../calc/network/index';
 import type { Project, StudyReportKind } from '../types';
 import { DEFAULT_CABLE_TYPE } from '../types';
+import { planAppendices, type Appendix } from './appendices';
 import { buildCalcRecord, calcRecordHtml } from './calcRecord';
-import { unresolvedChecks } from './issuePackage';
+import { groupUnresolved, unresolvedChecks } from './issuePackage';
 import { docFooter, printDoc } from './printDoc';
 import { NOTE_CSS, PRINT, statusSpan } from './printStyles';
 import { destMarker } from './outline';
-import { ATTENTION_MAX, esc, PLAIN_CSS, tally } from './report';
+import { esc, PLAIN_CSS, tally } from './report';
 import { COVER_CSS, coverPageHtml, reportDoc } from './reportFrame';
-import { buildSection, hasSectionContent, kvHtml, scopeOf, tableHtml, type CalcData, type Scope, type Section } from './studyReport';
+import { buildSection, hasSectionContent, scopeOf, sectionBasisHtml, tableHtml, type CalcData, type Scope, type Section } from './studyReport';
 import { mvNetworkText } from '../calc/hvSupply';
 import { projectNumber } from '../model/projectNumber';
 
-/** The standalone calculation report: a compact A4-landscape print with the document block,
- * results summary and design basis on page 1, then the calculation sections. Every section is
- * the study report's own (buildSection), so the figures, columns and statuses are the same in
- * both reports; this file only lays them out. */
+/** The standalone calculation report: a lean A4-landscape submission document with one
+ * cover page, compliance summary with individual failures and board-grouped warnings,
+ * concise design basis, lean engineering study sections, and full per-circuit listings
+ * in titled appendices at the end under the running frame. */
 
-/** The studies the calculation report carries, in order. */
-export const CALC_REPORT_STUDIES: StudyReportKind[] = ['load', 'sizing', 'cable', 'lf', 'sc', 'earth', 'disc', 'pfc', 'schedules'];
+/** The studies the calculation report carries, in order (Cable schedule is its own Export Centre PDF). */
+export const CALC_REPORT_STUDIES: StudyReportKind[] = ['load', 'sizing', 'cable', 'lf', 'sc', 'earth', 'disc', 'pfc'];
 
 const LABEL: Record<ReportStatus, string> = REPORT_STATUS_TEXT;
 const worst = (xs: Status[]): Status => (xs.includes('bad') ? 'bad' : xs.includes('warn') ? 'warn' : 'ok');
@@ -46,34 +47,51 @@ export function calcReportData(project: Project): { data: CalcData; scope: Scope
 /** The sections of the calculation report, from one calculation of the whole network. */
 export const calcReportSections = (project: Project): Section[] => calcReportData(project).sections;
 
-/** One section, compact: status, input and criteria, method, results, then every table (no appendices here). */
-function sectionHtml(s: Section, no: number): string {
+/** One lean study section: heading, overall status, compact basis strip, main-body tables and appendix pointer. */
+function sectionHtml(s: Section, no: number, app?: Appendix): string {
   const w = worst(s.statuses);
-  const kpis = s.summary.filter((k) => k.value && k.value !== '—');
-  const summary = kpis.length ? `<table class="kv"><tbody>${kpis.map((k) => `<tr><th>${esc(k.label)}</th><td${k.status ? ` class="${k.status}"` : ''}>${esc(k.value)}</td></tr>`).join('')}</tbody></table>` : '';
+  const mainTables = s.tables.filter((t) => !t.appendix);
   return `
 <section class="calc" id="calc-${no}">
 <h2>${destMarker(`calc-${no}`, `${no}. ${s.title}`)}${no}. ${esc(s.title)}</h2>
 ${s.statuses.length ? `<p class="overall">Overall status: <span class="${w}">${statusSpan(LABEL[w])}</span> <span class="m">(${counts(s.statuses)})</span></p>` : ''}
-${s.inputs?.length ? `<h3>Input</h3>${kvHtml(s.inputs)}` : ''}${s.criteria?.length ? `<h3>Design criteria</h3>${kvHtml(s.criteria)}` : ''}
-<h3>Method</h3><ul class="method">${s.method.map((m) => `<li>${esc(m)}</li>`).join('')}</ul>
-${summary ? `<h3>Result</h3>${summary}` : ''}
-${s.tables.map(tableHtml).join('')}
+${sectionBasisHtml(s)}
+${mainTables.map(tableHtml).join('')}
 ${s.verification ? tableHtml({ ...s.verification, title: `Verification — ${s.verification.title}` }) : ''}
+${app ? `<p class="caption">Full listing: <a href="#app-${app.letter}">Appendix ${app.letter} — ${esc(app.title)}</a>.</p>` : ''}
 </section>`;
+}
+
+/** One titled appendix at the end of the calculation report, starting on a new page under the running frame. */
+function appendixHtml(a: Appendix): string {
+  const head = `<h2>${destMarker(`app-${a.letter}`, `Appendix ${a.letter} — ${a.title}`)}Appendix ${a.letter} — ${esc(a.title)}</h2>`;
+  if (a.kind === 'record' && a.record) {
+    return `<section class="calc appendix" id="app-${a.letter}">${calcRecordHtml(a.record, head)}</section>`;
+  }
+  return `<section class="calc appendix" id="app-${a.letter}">${head}${a.tables.map(({ table: t }) => tableHtml(t)).join('')}</section>`;
 }
 
 const CALC_CSS = `<style>
 ${NOTE_CSS}${COVER_CSS}
 .appendix { break-before: page; }
 #summary { margin-top: 0; }
-.calc table { border-collapse: collapse; width: 100%; margin: 1mm 0 3mm; font-size: ${PRINT.table}; break-inside: auto; }
-.calc th, .calc td { border: ${PRINT.thin} solid ${PRINT.rule}; padding: 1.1mm 1.6mm; text-align: left; vertical-align: top; }
+.calc table { border-collapse: collapse; width: 100%; margin: 1mm 0 2.5mm; font-size: ${PRINT.table}; break-inside: auto; }
+.calc th, .calc td { border: ${PRINT.thin} solid ${PRINT.rule}; padding: 1mm 1.5mm; text-align: left; vertical-align: top; }
 .calc thead { display: table-header-group; break-inside: avoid; } .calc thead th, .calc .kv th { background: ${PRINT.fill}; } .calc .kv th { width: 32%; font-weight: 400; }
 .calc-record .meta { width: 100%; } .calc-record .meta th { width: 20%; background: none; font-weight: 400; color: ${PRINT.ink2}; }
-.calc tr { break-inside: avoid; } .calc h2 { margin-top: 7mm; break-after: avoid; } .calc.appendix h2 { margin-top: 0; } .calc h3 { text-transform: none; font-size: 9.5pt; margin: 4mm 0 1.5mm; break-after: avoid; }
+.calc tr { break-inside: avoid; } .calc h2 { margin-top: 5mm; break-after: avoid; } .calc.appendix h2 { margin-top: 0; } .calc h3 { text-transform: none; font-size: 9pt; margin: 3mm 0 1mm; break-after: avoid; }
+.calc h3 + table { break-before: avoid; }
 .calc caption { break-after: avoid; }
-.calc .overall { font-size: 10pt; margin: 0 0 2mm; } ul.method { margin: 0 0 1mm 5mm; color: ${PRINT.ink2}; } ul.method li { margin: 0 0 0.6mm; }
+.calc .overall { font-size: 9.5pt; margin: 0 0 1.5mm; }
+.calc .basis-line { font-size: ${PRINT.small}; margin: 0 0 1mm; }
+.calc .method-line { font-size: ${PRINT.small}; color: ${PRINT.ink2}; margin: 0 0 2mm; }
+.calc .alert-line { font-size: ${PRINT.table}; margin: 0 0 1.5mm; }
+.calc .caption { font-size: ${PRINT.small}; color: ${PRINT.ink2}; font-style: italic; margin: 0 0 2mm; }
+.calc .caption a { color: inherit; text-decoration: none; }
+.calc .end-note { border: ${PRINT.thin} solid ${PRINT.rule}; padding: 2mm 3mm; margin-top: 4mm; break-inside: avoid; }
+.calc .end-note ul { margin: 1mm 0 1.5mm 4.5mm; font-size: ${PRINT.small}; color: ${PRINT.ink2}; }
+.calc .end-note li { margin: 0 0 0.6mm; }
+.attn-full { margin-top: 2mm; }
 </style>`;
 
 /** Self-contained, print-ready HTML calculation report (A4 landscape).
@@ -83,35 +101,64 @@ ${NOTE_CSS}${COVER_CSS}
  * network — are then taken from that object's calculation and not worked out and written again for every letter. */
 export function buildReportHtml(project: Project, calcOf: Project = project): string {
   const sections = calcReportSections(calcOf).filter(hasSectionContent);
-  const sectionsHtml = perProject(calcOf, 'calcReportSectionsHtml', () => sections.map((s, i) => sectionHtml(s, i + 1)).join(''));
-  const settings = settingsOf(project);
-  // The same for the results summary of page 1 and the list of items needing attention: they read every row.
-  const { summary, allItems } = perProject(calcOf, 'calcReportAttention', () => {
-    // Page 1 lists what fails or needs a look, worst first (the issue package's own list), so nobody has to scan the tables.
-    const attention = unresolvedChecks(sections);
-    const shown = attention.slice(0, ATTENTION_MAX);
-    const rated = sections.filter((s) => s.statuses.length);
-    const summary = `<div class="sum"><table class="grid"><thead><tr><th>Study</th><th class="n">Pass</th><th class="n">Warning</th><th class="n">Fail</th></tr></thead><tbody>${rated.map((s) => {
-    const t = tally(s.statuses);
-    return `<tr><td>${esc(s.title)}</td><td class="n">${t.ok}</td><td class="n">${t.warn}</td><td class="n${t.bad ? ' bad' : ''}">${t.bad}</td></tr>`;
-  }).join('')}</tbody></table>
-    <div class="box"><b>${attention.length ? `Needs attention (${attention.length})` : 'Nothing needs attention — every check passes'}</b>${shown.length ? `<table>${shown.map((a) => `<tr><td>${esc(a.item === '—' ? a.study : a.item)}</td><td><span class="${a.status}">${statusSpan(LABEL[a.status])}</span> — ${esc(a.study)}: ${esc(a.check)}${a.value && a.value !== LABEL[a.status] ? ` — ${esc(a.value)}` : ''}</td></tr>`).join('')}</table>` : ''}
-    ${attention.length > ATTENTION_MAX ? `<p class="note">…and ${attention.length - ATTENTION_MAX} more — all ${attention.length} are listed under “Items needing attention” below.</p>` : ''}</div></div>`;
-    // Every failed or unverified check, none left out: the page-1 box shows the first ones, this lists them all.
-    const allItems = attention.length > ATTENTION_MAX ? `<h2 id="attention">${destMarker('attention', `Items needing attention (all ${attention.length})`)}Items needing attention (all ${attention.length})</h2>
-<table class="grid"><thead><tr><th>Status</th><th>Study</th><th>Item</th><th>Check</th></tr></thead><tbody>${attention.map((a) => `<tr><td class="${a.status}">${statusSpan(LABEL[a.status])}</td><td>${esc(a.study)}</td><td>${esc(a.item)}</td><td>${esc(a.check)}${a.value && a.value !== LABEL[a.status] ? ` — ${esc(a.value)}` : ''}</td></tr>`).join('')}</tbody></table>` : '';
-    return { summary, allItems };
+  const statuses = sections.flatMap((s) => s.statuses);
+  const record = buildCalcRecord(project, { statuses, warningsAt: 'see the results summary' });
+  const appendices = planAppendices(calcOf, sections, [], [], undefined, record);
+  const appByKind = new Map(appendices.map((a) => [a.kind, a]));
+  const sectionsHtml = perProject(calcOf, 'calcReportSectionsHtml', () => {
+    const apps = planAppendices(calcOf, sections, [], [], undefined);
+    const byKey = new Map(apps.map((a) => [a.kind, a]));
+    return sections.map((s, i) => sectionHtml(s, i + 1, byKey.get(s.key))).join('');
   });
+  const studyAppsHtml = perProject(calcOf, 'calcReportStudyAppsHtml', () =>
+    appendices.filter((a) => a.kind !== 'record').map(appendixHtml).join('')
+  );
+  const recordApp = appByKind.get('record');
+  const recordAppHtml = recordApp ? appendixHtml(recordApp) : '';
+
+  const settings = settingsOf(project);
+  // Summary table + Open Failures (every FAIL individually) and board-grouped warnings (no multi-page dump).
+  const summary = perProject(calcOf, 'calcReportAttention', () => {
+    const open = unresolvedChecks(sections);
+    const { fails, warnings } = groupUnresolved(open);
+    const warnTotal = open.length - fails.length;
+    const rated = sections.filter((s) => s.statuses.length);
+    const statusTable = `<table class="grid"><thead><tr><th>Study</th><th class="n">Pass</th><th class="n">Warning</th><th class="n">Fail</th></tr></thead><tbody>${rated.map((s) => {
+      const t = tally(s.statuses);
+      return `<tr><td>${esc(s.title)}</td><td class="n">${t.ok}</td><td class="n">${t.warn}</td><td class="n${t.bad ? ' bad' : ''}">${t.bad}</td></tr>`;
+    }).join('')}</tbody></table>`;
+
+    const failRows = fails.map((a) =>
+      `<tr><td>${esc(a.item === '—' ? a.study : a.item)}</td><td><span class="bad">${statusSpan(LABEL.bad)}</span> — ${esc(a.study)}: ${esc(a.check)}${a.value && a.value !== LABEL.bad ? ` — ${esc(a.value)}` : ''}</td></tr>`
+    );
+    const warnRows = warnings.map((w) =>
+      `<tr><td>${esc(w.item === '—' ? w.study : w.item)}</td><td><span class="${w.status}">${statusSpan(LABEL[w.status])}</span> — ${esc(w.study)}: ${esc(w.check)}${w.value && w.value !== LABEL[w.status] ? ` — ${esc(w.value)}` : ''}</td></tr>`
+    );
+    const allRows = [...failRows, ...warnRows];
+    const heading = !open.length
+      ? 'Nothing needs attention — every check passes'
+      : fails.length && warnTotal
+        ? `Needs attention (${fails.length} fail · ${warnTotal} warning${warnTotal === 1 ? '' : 's'}, grouped by board)`
+        : fails.length
+          ? `Needs attention (${fails.length} fail${fails.length === 1 ? '' : 's'})`
+          : `Needs attention (${warnTotal} warning${warnTotal === 1 ? '' : 's'}, grouped by board)`;
+
+    // When there are many individual FAILs, put the full list below the study table so it paginates cleanly.
+    if (allRows.length > 10) {
+      return `${statusTable}<div class="box attn-full"><b>${esc(heading)}</b><table class="grid"><thead><tr><th>Item / board</th><th>Finding</th></tr></thead><tbody>${allRows.join('')}</tbody></table></div>`;
+    }
+    return `<div class="sum">${statusTable}<div class="box"><b>${esc(heading)}</b>${allRows.length ? `<table>${allRows.join('')}</table>` : ''}</div></div>`;
+  });
+
   const cableTypes = [...new Set(project.feeders.map((x) => x.cableType || DEFAULT_CABLE_TYPE))];
   const basis = [
-    ['System', `${systemVoltageText(project)}, 3-phase + N, ${project.frequencyHz} Hz, TN-S (as calculated)`],
+    ['System', `${systemVoltageText(project)}, 3-phase + N, ${project.frequencyHz} Hz, TN-S`],
     ['Design ambient temperature', `${project.ambientC} °C`],
     ['Voltage drop limit (source to load)', `${project.vdLimitPct} %`],
-    ['Cable', `Copper; ${cableTypes.join(', ')}; rated for each circuit's installation method (IEC 60364-5-52)`],
-    ['Standards', 'IEC 60364-4-41, 4-43, 5-52, 5-54; IEC 60909-based simplified fault levels (preliminary); IEC 60898 / 60947-2 (breakers)'],
-    ['Sizing targets', `Transformer ≤ ${settings.transformerMaxLoadingPct}% with ${settings.futureGrowthPct}% growth; generator ≤ ${settings.generatorMaxLoadingPct}%; PF target ${settings.pfTarget}`]
+    ['Cable', `Copper; ${cableTypes.join(', ')}; rated per IEC 60364-5-52 installation method`],
+    ['Standards', 'IEC 60364-4-41, 4-43, 5-52, 5-54; IEC 60909-0 (simplified); IEC 60898 / 60947-2'],
+    ['Sizing targets', `Transformer ≤ ${settings.transformerMaxLoadingPct} % (+${settings.futureGrowthPct} % growth); generator ≤ ${settings.generatorMaxLoadingPct} %; PF ≥ ${settings.pfTarget}`]
   ];
-  const statuses = sections.flatMap((s) => s.statuses);
   const doc = reportDoc(project, {
     title: 'Calculation report',
     docNo: project.calcReportDocNo,
@@ -127,26 +174,24 @@ export function buildReportHtml(project: Project, calcOf: Project = project): st
 ${cover}
 
 <h2 id="summary">${destMarker('summary', 'Results summary')}Results summary</h2>${summary}
-${allItems}
 
 <h2 id="basis">${destMarker('basis', 'Design basis')}Design basis</h2><table class="grid"><thead><tr><th>Parameter</th><th>Value</th></tr></thead><tbody>${basis.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</tbody></table>
 
 ${sectionsHtml}
 
 <section class="calc" id="assumptions">
+<div class="end-note">
 <h2>${destMarker('assumptions', `${sections.length + 1}. Assumptions and limitations`)}${sections.length + 1}. Assumptions and limitations</h2><ul>
-  <li>${mvNetworkText(project) ? esc(`${mvNetworkText(project)}.`) : 'Upstream MV network treated as infinite.'} Transformer %Z split into R and X by its X/R ratio (default 5).${project.boards.some((b) => b.sourcePkKw) || project.feeders.some((f) => f.inlineTx?.sourcePkKw) ? ' Where the load loss Pk is given, R is taken from it (IEC 60909-0 eq. 7): at 20 °C for maximum faults, at 75 °C for minimum.' : ''}</li>
-  <li>Fault levels follow IEC 60909-0 in a simplified form, not a full study: maximum currents for breaking capacity with c<sub>max</sub> = 1.05 and cable R at 20 °C; minimum currents for earth-fault disconnection with c<sub>min</sub> = ${0.95} and cable R at operating temperature; transformer correction K<sub>T</sub> not applied; loads, motor contribution and generation are neglected.</li>
-  <li>Cable ratings: the rating for each circuit's IEC 60364-5-52 installation method (E free air / tray unless set), derated for air ambient or, for buried cables, ground temperature and soil thermal resistivity, and for grouping (the cable tray route for method E, else the circuit's own parallel runs). A circuit without a rating for its method is DATA REQUIRED.</li>
-  <li>Cable resistance at operating temperature = 1.2 × R20 (IEC 60228)${project.vdTempC === undefined ? '' : `; voltage drop at ${project.vdTempC} °C = R20 × ${resistanceFactor(project.vdTempC).toFixed(3)}`}; protective conductor per IEC 60364-5-54 Table 54.2 unless specified. Maximum fault levels use R at 20 °C.</li>
-  <li>Selectivity is assessed from current thresholds only; confirm with the breaker manufacturer's selectivity tables.</li>
+  <li>${mvNetworkText(project) ? esc(`${mvNetworkText(project)}.`) : 'Upstream MV network treated as infinite.'} Fault levels follow simplified IEC 60909-0 (c<sub>max</sub> = 1.05 at 20 °C; c<sub>min</sub> = 0.95 at operating temp; K<sub>T</sub> not applied).</li>
+  <li>Cable ratings per IEC 60364-5-52 installation method with ambient/ground and grouping derating; resistance at operating temp = 1.2 × R20${project.vdTempC === undefined ? '' : ` (VD at ${project.vdTempC} °C = R20 × ${resistanceFactor(project.vdTempC).toFixed(3)})`}.</li>
+  <li>Selectivity is assessed from current thresholds only — confirm with the breaker manufacturer's selectivity tables.</li>
   <li>Busbar voltages are measured from the main board busbar and exclude ${project.feeders.some((f) => f.inlineTx) ? 'main transformer regulation (in-line transformer regulation is included on in-line transformer feeders and downstream busbars)' : 'transformer regulation'}.</li>
 </ul>
 <p class="note">${esc(CALC_DISCLAIMER)} Results must be checked by a qualified engineer before use.${cableDataNotice(project) ? ` <b>${esc(cableDataNotice(project))}</b>` : ''}</p>
+</div>
 </section>
-<section class="calc appendix" id="app-A">
-${calcRecordHtml(buildCalcRecord(project, { statuses, warningsAt: 'see the results summary' }), `<h2 id="record">${destMarker('app-A', 'Appendix A — Calculation record')}Appendix A — Calculation record</h2>`)}
-</section>
+${studyAppsHtml}
+${recordAppHtml}
 `;
 
   return printDoc(project, { title: `${project.name} — LV calculation report`, headRight: 'Calculation report',

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../data/sampleProject';
 import { runCalculations } from '../calc/runs';
 import { buildSection, scopeOf, STUDIES, type CalcData, type Section } from './studyReport';
-import { APP_VERSION, assumptions, packageCoverHtml, packageStamp, snapshotId, unresolvedChecks } from './issuePackage';
+import { APP_VERSION, assumptions, groupUnresolved, packageCoverHtml, packageStamp, snapshotId, unresolvedChecks } from './issuePackage';
 import pkg from '../../package.json';
 import { displayVersion } from '../model/appVersion';
 
@@ -70,5 +70,31 @@ describe('issue package', () => {
     const withFail = packageCoverHtml(sampleProject, meta, [{ title: 'Studies', pages: 4 }], 1, [failSection]);
     expect(withFail).toContain('F-FAIL');
     expect(withFail).not.toContain('F-WARN');
+  });
+
+  it('groups repeated benign warnings by board with a count while keeping every FAIL individual', () => {
+    const sections = sectionsFor();
+    const open = unresolvedChecks(sections);
+    const grouped = groupUnresolved(open);
+    expect(grouped.fails).toEqual([]);
+    const dbRow = grouped.warnings.find((w) => w.board === 'DB-GF1' && /discrimination/i.test(w.study));
+    expect(dbRow).toBeDefined();
+    expect(dbRow!.count).toBe(21);
+    expect(dbRow!.check).toContain('21 pairs — partial selectivity');
+    // Every board with repeated partial-selectivity warnings collapses to one row
+    const discRows = grouped.warnings.filter((w) => /discrimination/i.test(w.study));
+    expect(discRows.length).toBeLessThanOrEqual(4);
+    expect(discRows.reduce((a, w) => a + w.count, 0)).toBeGreaterThanOrEqual(21);
+
+    // Fails are never grouped away
+    const mixed = groupUnresolved([
+      { study: 'Load flow', item: 'C1', board: 'DB-GF1', check: 'ΔV (%)', value: '5.1', status: 'bad' },
+      { study: 'Load flow', item: 'C2', board: 'DB-GF1', check: 'ΔV (%)', value: '5.4', status: 'bad' },
+      { study: 'Load flow', item: 'C3', board: 'DB-GF1', check: 'ΔV (%)', value: '3.8', status: 'warn' },
+      { study: 'Load flow', item: 'C4', board: 'DB-GF1', check: 'ΔV (%)', value: '3.9', status: 'warn' }
+    ]);
+    expect(mixed.fails.map((f) => f.item)).toEqual(['C1', 'C2']);
+    expect(mixed.warnings).toHaveLength(1);
+    expect(mixed.warnings[0]).toMatchObject({ board: 'DB-GF1', count: 2, status: 'warn' });
   });
 });
