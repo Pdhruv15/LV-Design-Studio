@@ -7,7 +7,7 @@ import type { CadTool } from './cadState';
 /** Commands that run something on the page rather than start a tool. */
 export type CadAction = 'new' | 'open' | 'close' | 'fit' | 'addRooms' | 'schedules' | 'select' | 'xref' | 'xattach' | 'xclip' | 'layerManager' | 'newLayer' | 'clayer' | 'dimLayer' | 'mleaderLayer' | 'layiso' | 'layuniso'
   | 'layoff' | 'layfrz' | 'laylck' | 'layulk' | 'laymcur' | 'layon' | 'laythw'
-  | 'alignDevices' | 'plot' | 'properties' | 'options' | 'aliasEdit' | 'script' | 'record' | 'stopRecord' | 'unitsTab' | 'regen' | 'wireAll' | 'wireTags' | 'coverage' | 'copyLevels' | 'erase' | 'restoreDwg' | 'save' | 'saveDwg' | 'layers' | 'osnap' | 'grid' | 'ortho' | 'snap' | 'help'
+  | 'alignDevices' | 'plot' | 'properties' | 'options' | 'aliasEdit' | 'script' | 'record' | 'stopRecord' | 'unitsTab' | 'regen' | 'wireAll' | 'wireTags' | 'coverage' | 'copyLevels' | 'erase' | 'oops' | 'restoreDwg' | 'save' | 'saveDwg' | 'layers' | 'osnap' | 'grid' | 'ortho' | 'snap' | 'help'
   | 'textStyle' | 'dimStyle' | 'mleaderStyle' | 'pointStyle' | 'blockDialog' | 'blocksPalette' | 'attDef' | 'attExport' | 'saveAs' | 'closeOthers' | 'export' | 'exportPdf' | 'pngOut' | 'wblock' | 'publish' | 'dsettings' | 'osnapSettings' | 'polar' | 'otrack' | 'lwt' | 'dyn' | 'history'
   | 'copyClip' | 'cutClip' | 'copyBase' | 'pasteClip' | 'pasteOrig' | 'tbSave' | 'zoomPrev' | 'qselect'
   | 'undo' | 'redo' | 'selectAll' | 'selectInvert' | 'zoomSel' | 'count' | 'isolateObjects' | 'hideObjects' | 'unisolateObjects' | 'addSelected' | 'quickMeasure' | 'find' | 'bedit' | 'bsave' | 'bclose' | 'refedit' | 'refclose' | 'xcompare' | 'detectRooms' | 'levelBelow';
@@ -28,6 +28,7 @@ export const CAD_COMMANDS: readonly CadCommand[] = [
   { aliases: ['UNDO'], desc: 'Undo the last change (Ctrl+Z)', action: 'undo' },
   { aliases: ['REDO'], desc: 'Redo the change undone (Ctrl+Y)', action: 'redo' },
   { aliases: ['DI', 'DIST', 'DISTANCE'], desc: 'Measure a distance', tool: 'dist' },
+  { aliases: ['MEA', 'MEASUREGEOM'], desc: 'Measure a distance, radius, angle or area', tool: 'measuregeom' },
   { aliases: ['ID', 'IDPOINT'], desc: 'Coordinates of a point in metres from the drawing origin', tool: 'idpoint' },
   { aliases: ['ANGLE'], desc: 'The angle between two lines or polyline segments', tool: 'angle' },
   { aliases: ['AREA', 'AA'], desc: 'Measure an area', tool: 'area' },
@@ -209,6 +210,7 @@ export const CAD_COMMANDS: readonly CadCommand[] = [
   { aliases: ['DIMLAYER'], desc: 'The layer new dimensions go on (DIMLAYER and a name; . for the current layer)', action: 'dimLayer' },
   { aliases: ['MLEADERLAYER'], desc: 'The layer new multileaders go on (MLEADERLAYER and a name; . for the current layer)', action: 'mleaderLayer' },
   { aliases: ['E', 'ERASE', 'DEL', 'DELETE'], desc: 'Erase', action: 'erase' },
+  { aliases: ['OO', 'OOPS'], desc: 'Bring back the objects removed by the last Erase', action: 'oops' },
   { aliases: ['RESTOREDWG'], desc: 'Bring back the objects of the drawing erased here', action: 'restoreDwg' },
   { aliases: ['SAVE', 'QSAVE', 'SA'], desc: 'Save to the copy saved last (the first time: Save As)', action: 'save' },
   { aliases: ['TBSAVE'], desc: 'Title block drawing: save the drawn objects as its template', action: 'tbSave' },

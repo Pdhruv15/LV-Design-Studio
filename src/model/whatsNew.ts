@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.548', date: '2026-12-20',
+    items: [
+      { title: 'Design CAD: MEASUREGEOM and OOPS', text: 'Design CAD: MEASUREGEOM (MEA) measures a distance, radius, angle or area; OOPS (OO) brings back what the last Erase removed.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
     version: '2.547', date: '2026-12-20',
     items: [
       { title: 'Reports: consistent numbers and status words', text: 'PDF reports round currents, powers, fault levels and voltage drops the same way everywhere, give units once in the column heading, and use five status words: PASS, WARNING, FAIL, NOT CHECKED and DATA REQUIRED.' }
