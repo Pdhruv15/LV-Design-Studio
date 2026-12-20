@@ -81,3 +81,5 @@ Environment rebuilt 2026-12-20: Qwen2.5-0.5B-Instruct (Apache-2.0), mlx-lm 0.29,
 | 8 | 2,500 more iterations, conflicting old refusals dropped, 9 refusal templates added | 441 / 479 (92 %), refusals 114 / 120 | 890 / 950 (94 %) |
 
 Pass mark (95 % overall, 90 % per class, every refusal refused) is not met by the model alone. Remaining misses are mostly genuine confusions: "hang X off Y" and "create X on Y" read as move board, "pull X out of the schedule" refused, building rename with the two names swapped, circuit ids read as boards, and several-board moves read as one. `fresh5.jsonl` has not been scored: it stays unseen until the test set passes. Reports: `r7-*.md`, `r8-*.md`.
+
+Round 8 with the rules reader first (`--rules-first`, rules cache `.venv/rules-testset-change.jsonl` from `rules-readings.test.ts`): 416 / 479 (87 %), refusals 120 / 120. Worse than the model alone because the rules reader's guard still refuses loose single-target deletes and moves ("remove the DB-71 board") and its answer is kept. This is the guard redesign planned for step 5 (model first, or a guard that lets one-target change wording through).

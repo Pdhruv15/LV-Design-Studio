@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { readCommand } from './reading';
+import { readCommand, readCommandAll } from './reading';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const VENV_DIR = join(HERE, '.venv');
@@ -23,8 +23,8 @@ function readInputTexts(filename: string): string[] {
   return texts;
 }
 
-function buildRulesLines(texts: string[]): string[] {
-  return texts.map((text) => JSON.stringify({ text, reading: readCommand(text) }));
+function buildRulesLines(texts: string[], read: typeof readCommand = readCommand): string[] {
+  return texts.map((text) => JSON.stringify({ text, reading: read(text) }));
 }
 
 describe('rules-first cached readings', () => {
@@ -35,6 +35,8 @@ describe('rules-first cached readings', () => {
       ['fresh2.jsonl', 'rules-fresh2.jsonl'],
       ['fresh3.jsonl', 'rules-fresh3.jsonl'],
       ['fresh4.jsonl', 'rules-fresh4.jsonl'],
+      ['testset-change.jsonl', 'rules-testset-change.jsonl'],
+      ['fresh5.jsonl', 'rules-fresh5.jsonl'],
     ];
 
     const shouldWrite = process.env.WRITE === '1';
@@ -45,7 +47,7 @@ describe('rules-first cached readings', () => {
     for (const [srcName, outName] of pairs) {
       const texts = readInputTexts(srcName);
       expect(texts.length).toBeGreaterThan(0);
-      const lines = buildRulesLines(texts);
+      const lines = buildRulesLines(texts, srcName.startsWith('testset-change') || srcName === 'fresh5.jsonl' ? readCommandAll : readCommand);
       expect(lines.length).toBe(texts.length);
 
       if (shouldWrite) {
