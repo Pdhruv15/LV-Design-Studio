@@ -2,14 +2,12 @@ import type { Project } from '../types';
 import { calcPfc, pfText, phasorSvg, powerTriangleSvg, type PfcCalcInput, type PfcCalcResult } from '../calc/pfcCalc';
 import { rule } from '../database/catalog';
 import { docFooter, printDoc } from './printDoc';
-import { esc } from './report';
-import { fig } from '../util/format';
+import { esc, fig } from './report';
 
 /** Power factor correction report: inputs and method, the power triangle
  * (before / after, to scale), the current phasors, the step chart, the bank
  * selection and the before / after table. */
 
-const f = (n: number, d = 1) => n.toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
 const MODE: Record<PfcCalcInput['mode'], string> = {
   'kw-pf': 'Measured kW and power factor', 'kva-pf': 'Measured kVA and power factor', 'vi-pf': 'Measured voltage, current and power factor',
   bill: 'Utility bill (kWh and kvarh)', loads: 'List of loads'
@@ -17,13 +15,13 @@ const MODE: Record<PfcCalcInput['mode'], string> = {
 
 export function pfcReportHtml(project: Project, input: PfcCalcInput, r: PfcCalcResult = calcPfc(input)): string {
   const rows: [string, string, string][] = [
-    ['Active power P', `${fig.power(r.p)} kW`, `${fig.power(r.p)} kW`],
-    ['Reactive power Q', `${fig.power(r.q1)} kvar`, `${fig.power(r.q2)} kvar`],
-    ['Apparent power S', `${fig.power(r.s1)} kVA`, `${fig.power(r.s2)} kVA`],
+    ['Active power P (kW)', String(fig.power(r.p)), String(fig.power(r.p))],
+    ['Reactive power Q (kvar)', String(fig.power(r.q1)), String(fig.power(r.q2))],
+    ['Apparent power S (kVA)', String(fig.power(r.s1)), String(fig.power(r.s2))],
     ['Power factor', pfText(r.pf1, r.leading1), pfText(r.pf2, r.leading2)],
-    ['Phase angle φ = atan2(Q, P)', `${f(r.phi1Deg)}°`, `${f(r.phi2Deg)}°`],
-    ['Current at ' + input.voltageV + ' V', `${fig.current(r.i1)} A`, `${fig.current(r.i2)} A`],
-    ...(r.transformer ? [['Transformer loading (' + r.transformer.kva + ' kVA)', `${fig.loading(r.transformer.before)} %`, `${fig.loading(r.transformer.after)} %`] as [string, string, string]] : [])
+    ['Phase angle φ = atan2(Q, P) (°)', String(fig.fixed(r.phi1Deg, 1)), String(fig.fixed(r.phi2Deg, 1))],
+    [`Current at ${input.voltageV} V (A)`, String(fig.current(r.i1)), String(fig.current(r.i2))],
+    ...(r.transformer ? [[`Transformer loading (${r.transformer.kva} kVA) (%)`, String(fig.loading(r.transformer.before)), String(fig.loading(r.transformer.after))] as [string, string, string]] : [])
   ];
   const inputs: [string, string][] = [['Input', MODE[input.mode]], ['System', `${input.voltageV} V, 3-phase, 50 Hz`], ['Target PF', String(input.targetPf)], ['Step size', `${input.stepKvar} kvar`],
     ['Harmonics', input.thdIPct !== undefined ? `Current THD ${input.thdIPct} %` : input.harmonics === 'none' ? 'No significant non-linear load' : input.harmonics === 'some' ? 'Some non-linear load (VFDs, UPS, LED)' : 'High non-linear load']];
@@ -41,7 +39,7 @@ export function pfcReportHtml(project: Project, input: PfcCalcInput, r: PfcCalcR
   <h2>Method</h2><p>${r.derivation.map((d) => `<code>${esc(d)}</code>`).join('<br>')}<br><code>Bank: next standard size in whole ${r.stepKvar} kvar steps = ${r.bankKvar} kvar installed; the relay switches whole steps — the fewest that reach the target without going leading (else the most that stay lagging): ${r.activeSteps} × ${r.stepKvar} = ${r.activeKvar} kvar → Q2 = Q1 − ${r.activeKvar} = ${fig.power(r.q2)} kvar, PF2 = P ÷ √(P² + Q2²) = ${pfText(r.pf2, r.leading2)}. All after-values below are for this switching state.</code></p>
   <div class="keep"><h2>Power triangle — before (dashed) and after (solid), to scale</h2><div class="pfc-grid"><div>${powerTriangleSvg(r, true)}</div><div>${phasorSvg(r, input.voltageV, true)}</div></div></div>
   <div class="keep"><h2>Before and after</h2><table><thead><tr><th></th><th class="n">Before</th><th class="n">After</th></tr></thead><tbody>${rows.map(([k, a, b]) => `<tr><td>${esc(k)}</td><td class="n">${a}</td><td class="n">${b}</td></tr>`).join('')}</tbody></table>
-  <p>kVA released <b>${fig.power(r.releasedKva)} kVA</b> · current down <b>${f(r.currentReductionPct, 0)} %</b> · I²R losses down <b>${f(r.lossReductionPct, 0)} %</b>${r.lossSavedKw !== undefined ? ` (${fig.power(r.lossSavedKw)} kW)` : ''}</p></div>
+  <p>kVA released <b>${fig.power(r.releasedKva)} kVA</b> · current down <b>${fig.loading(r.currentReductionPct)} %</b> · I²R losses down <b>${fig.loading(r.lossReductionPct)} %</b>${r.lossSavedKw !== undefined ? ` (${fig.power(r.lossSavedKw)} kW)` : ''}</p></div>
   <div class="keep"><h2>Bank selection</h2><table><tbody>
     <tr><th class="k">Required</th><td>${fig.power(r.requiredKvar)} kvar</td></tr>
     <tr><th class="k">Selected (installed)</th><td>${r.bankKvar} kvar, automatic, ${r.steps} steps × ${r.stepKvar} kvar, with power factor relay (CT on the incomer)</td></tr>
@@ -51,7 +49,7 @@ export function pfcReportHtml(project: Project, input: PfcCalcInput, r: PfcCalcR
     <tr><th class="k">Bank current</th><td>${fig.current(r.bankCurrentA)} A</td></tr>
     <tr><th class="k">Breaker</th><td>${r.breakerA ? `${r.breakerA} A MCCB (≥ 1.43 × bank current, IEC 60831)` : '—'}</td></tr>
   </tbody></table></div>
-  <h2>Other targets</h2><table><thead><tr><th>Target PF</th><th class="n">Required kvar</th><th class="n">Standard bank</th><th class="n">Switched in · PF achieved with ${r.stepKvar} kvar steps</th></tr></thead><tbody>${r.compare.map((c) => `<tr><td>${c.pf.toFixed(2)}</td><td class="n">${fig.power(c.kvar)}</td><td class="n">${c.bank}</td><td class="n">${c.activeKvar} kvar · ${c.achievedPf.toFixed(3)}${c.reached ? '' : ' <span class="warn">(not reached)</span>'}</td></tr>`).join('')}</tbody></table>
+  <h2>Other targets</h2><table><thead><tr><th class="n">Target PF</th><th class="n">Required (kvar)</th><th class="n">Standard bank (kvar)</th><th class="n">Switched in · PF achieved with ${r.stepKvar} kvar steps</th></tr></thead><tbody>${r.compare.map((c) => `<tr><td class="n">${fig.ratio(c.pf)}</td><td class="n">${fig.power(c.kvar)}</td><td class="n">${fig.plain(c.bank)}</td><td class="n">${c.activeKvar} kvar · ${fig.pf3(c.achievedPf)}${c.reached ? '' : ' <span class="warn">(not reached)</span>'}</td></tr>`).join('')}</tbody></table>
   ${r.warnings.length ? `<h2>Notes</h2><ul>${r.warnings.map((w) => `<li class="warn">${esc(w)}</li>`).join('')}</ul>` : ''}
   <p class="m">Minimum power factor required: ${rule('pfMinimum').toFixed(2)}. Detuning recommendations are indicative — confirm with a harmonic survey where VFDs, UPS or large LED loads are present.</p>`;
   return printDoc(project, { title: `${project.name} — power factor correction`, headRight: 'Power factor correction', footer: docFooter(project), body });

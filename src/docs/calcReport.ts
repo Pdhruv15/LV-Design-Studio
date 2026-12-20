@@ -52,7 +52,7 @@ function sectionHtml(s: Section, no: number): string {
   return `
 <section class="calc" id="calc-${no}">
 <h2>${destMarker(`calc-${no}`, `${no}. ${s.title}`)}${no}. ${esc(s.title)}</h2>
-${s.statuses.length ? `<p class="overall">Overall status: <b class="${w}">${statusSpan(LABEL[w])}</b> <span class="m">(${counts(s.statuses)})</span></p>` : ''}
+${s.statuses.length ? `<p class="overall">Overall status: <span class="${w}">${statusSpan(LABEL[w])}</span> <span class="m">(${counts(s.statuses)})</span></p>` : ''}
 ${s.inputs?.length ? `<h3>Input</h3>${kvHtml(s.inputs)}` : ''}${s.criteria?.length ? `<h3>Design criteria</h3>${kvHtml(s.criteria)}` : ''}
 <h3>Method</h3><ul class="method">${s.method.map((m) => `<li>${esc(m)}</li>`).join('')}</ul>
 ${summary ? `<h3>Result</h3>${summary}` : ''}
@@ -85,15 +85,15 @@ export function buildReportHtml(project: Project, calcOf: Project = project): st
     const attention = unresolvedChecks(sections);
     const shown = attention.slice(0, ATTENTION_MAX);
     const rated = sections.filter((s) => s.statuses.length);
-    const summary = `<div class="sum"><table class="grid"><thead><tr><th>Study</th><th>Pass</th><th>Warning</th><th>Fail</th></tr></thead><tbody>${rated.map((s) => {
+    const summary = `<div class="sum"><table class="grid"><thead><tr><th>Study</th><th class="n">Pass</th><th class="n">Warning</th><th class="n">Fail</th></tr></thead><tbody>${rated.map((s) => {
     const t = tally(s.statuses);
-    return `<tr><td>${esc(s.title)}</td><td>${t.ok}</td><td>${t.warn}</td><td class="bad">${t.bad}</td></tr>`;
+    return `<tr><td>${esc(s.title)}</td><td class="n">${t.ok}</td><td class="n">${t.warn}</td><td class="n${t.bad ? ' bad' : ''}">${t.bad}</td></tr>`;
   }).join('')}</tbody></table>
-    <div class="box"><b>${attention.length ? `Needs attention (${attention.length})` : 'Nothing needs attention — every check passes'}</b>${shown.length ? `<table>${shown.map((a) => `<tr><td>${esc(a.item === '—' ? a.study : a.item)}</td><td><span class="${a.status}">${LABEL[a.status]}</span> — ${esc(a.study)}: ${esc(a.check)}${a.value && a.value !== LABEL[a.status] ? ` — ${esc(a.value)}` : ''}</td></tr>`).join('')}</table>` : ''}
+    <div class="box"><b>${attention.length ? `Needs attention (${attention.length})` : 'Nothing needs attention — every check passes'}</b>${shown.length ? `<table>${shown.map((a) => `<tr><td>${esc(a.item === '—' ? a.study : a.item)}</td><td><span class="${a.status}">${statusSpan(LABEL[a.status])}</span> — ${esc(a.study)}: ${esc(a.check)}${a.value && a.value !== LABEL[a.status] ? ` — ${esc(a.value)}` : ''}</td></tr>`).join('')}</table>` : ''}
     ${attention.length > ATTENTION_MAX ? `<p class="note">…and ${attention.length - ATTENTION_MAX} more — all ${attention.length} are listed under “Items needing attention” below.</p>` : ''}</div></div>`;
     // Every failed or unverified check, none left out: the page-1 box shows the first ones, this lists them all.
     const allItems = attention.length > ATTENTION_MAX ? `<h2 id="attention">${destMarker('attention', `Items needing attention (all ${attention.length})`)}Items needing attention (all ${attention.length})</h2>
-<table class="grid"><thead><tr><th>Status</th><th>Study</th><th>Item</th><th>Check</th><th>Value</th></tr></thead><tbody>${attention.map((a) => `<tr><td class="${a.status}">${statusSpan(LABEL[a.status])}</td><td>${esc(a.study)}</td><td>${esc(a.item)}</td><td>${esc(a.check)}</td><td>${esc(a.value)}</td></tr>`).join('')}</tbody></table>` : '';
+<table class="grid"><thead><tr><th>Status</th><th>Study</th><th>Item</th><th>Check</th></tr></thead><tbody>${attention.map((a) => `<tr><td class="${a.status}">${statusSpan(LABEL[a.status])}</td><td>${esc(a.study)}</td><td>${esc(a.item)}</td><td>${esc(a.check)}${a.value && a.value !== LABEL[a.status] ? ` — ${esc(a.value)}` : ''}</td></tr>`).join('')}</tbody></table>` : '';
     return { summary, allItems };
   });
   const cableTypes = [...new Set(project.feeders.map((x) => x.cableType || DEFAULT_CABLE_TYPE))];

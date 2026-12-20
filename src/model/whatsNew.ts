@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.547', date: '2026-12-20',
+    items: [
+      { title: 'Reports: consistent numbers and status words', text: 'PDF reports round currents, powers, fault levels and voltage drops the same way everywhere, give units once in the column heading, and use five status words: PASS, WARNING, FAIL, NOT CHECKED and DATA REQUIRED.' }
+    ]
+  },
+  {
     version: '2.546', date: '2026-12-20',
     items: [
       { title: 'MV relay grading curves', text: 'Each RMU → transformer → main board chain on the MV side tab now shows its grading curves under the grading checks: a log-log time-current chart with the LV main breaker (referred to MV), the tee-off relay or fuse, the MV incomer and the upstream relay, the transformer inrush and 2 s withstand points and the LV and MV fault levels. The same chart prints in black and white in the Protection discrimination study after the MV grading tables.' }

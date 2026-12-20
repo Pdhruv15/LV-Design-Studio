@@ -9,7 +9,7 @@ import { cpcOf } from '../calc/earthing';
 import { boardSummary, boardsInSupplyOrder } from '../calc/summary';
 import { BOARD_KINDS, type Project } from '../types';
 import { feedersOn } from '../calc/network';
-import { fig, Figure } from '../util/format';
+import { fig, Figure } from './report';
 
 export interface Schedule {
   headers: string[];

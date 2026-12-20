@@ -94,11 +94,11 @@ describe('ENG-005: incomer current and voltage drop from downstream P and Q', ()
     expect(e.vdPct).toBeCloseTo(r.vdPct, 9);
     const cells = vdCells(r);
     expect(cells[VD_HEADERS.indexOf('PF')]).toBe('0.89');
-    expect(cells[VD_HEADERS.indexOf('Ib (A)')]).toBe('186.6');
+    expect(cells[VD_HEADERS.indexOf('Ib (A)')]).toBe('187');
     expect(cells[VD_HEADERS.indexOf('Vd (%)')]).toBe('1.12');
     const lf = buildSection('lf', { project: p, results: p.feeders.map((x) => evaluateFeeder(p, x)), earthing: [], selectivity: [] }, scopeOf(p, { boards: [], downstream: true }));
     const row = lf.tables.find((t) => t.title === 'Feeders')!.rows.find((x) => JSON.stringify(x).includes('INC'))!;
-    expect(String(row[5])).toBe('186.6');
+    expect(String(row[5])).toBe('187');
     expect(String(row[6])).toBe('0.89');
     expect(String(row[7])).toBe('1.12');
   });

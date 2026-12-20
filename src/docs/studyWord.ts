@@ -2,7 +2,8 @@ import { AlignmentType, BorderStyle, Document, Footer, Header, HeadingLevel, Ima
 import { cableDataNotice } from '../calc/cableTable';
 import { CALC_DISCLAIMER, REPORT_STATUS_TEXT, type ReportStatus } from '../calc/statusText';
 import type { Project } from '../types';
-import { fig, fmtFixed } from '../util/format';
+import { fmtFixed } from '../util/format';
+import { fig } from './report';
 import { laBandText, laGenText, laTxText } from './designBasis';
 import { NOT_DEFINED, pageFrame } from './reportFrame';
 import { planReport, scopeText, type ReportMeta, type ReportOptions, type Scope, type Section } from './studyReport';
@@ -101,8 +102,8 @@ export function buildStudyDocx(project: Project, scope: Scope, sections: Section
     const b = basisData, e = b.summary, n0 = (x: number, d = 0) => x.toLocaleString('en-US', { maximumFractionDigits: d });
     section(basisNo[0].number, basisNo[0].title);
     kvT([['Connected load', `${fig.power(e.connectedKw)} kW`], ['Maximum demand', `${fig.power(e.demandKw)} kW · ${fig.power(e.demandKva)} kVA`], ['Demand ÷ connected', e.demandRatio === undefined ? missing() : fig.ratio(e.demandRatio)], ['Power factor · current', `${fig.ratio(e.powerFactor)} · ${fig.current(e.currentA)} A`]]);
-    tbl('Transformer requirement', ['Main board', 'Required (kVA)', 'Recommended', 'Installed (kVA)', 'Loading', 'Status'],
-      e.transformers.map((t) => [t.board, fig.power(t.requiredKva), t.recommended ?? 'Above the largest standard size', t.installedKva ? fig.plain(t.installedKva) : missing(), t.loadingPct === undefined ? '—' : `${fig.loading(t.loadingPct)} %`, { v: LABEL[t.status], s: t.status }]));
+    tbl('Transformer requirement', ['Main board', 'Required (kVA)', 'Recommended', 'Installed (kVA)', 'Loading (%)', 'Status'],
+      e.transformers.map((t) => [t.board, fig.power(t.requiredKva), t.recommended ?? 'Above the largest standard size', t.installedKva ? fig.plain(t.installedKva) : missing(), t.loadingPct === undefined ? '—' : fig.loading(t.loadingPct), { v: LABEL[t.status], s: t.status }]));
     if (e.generator) tbl('Generator requirement', ['Essential demand (kVA)', 'Rating needed (kVA)', 'Governed by', 'Recommended', 'Installed (kVA)', 'Status'],
       [[fig.power(e.generator.demandKva), fig.power(e.generator.requiredKva), e.generator.governing, e.generator.recommended ?? 'Above the largest standard set', e.generator.installedKva ? fig.plain(e.generator.installedKva) : missing(), { v: LABEL[e.generator.status], s: e.generator.status }]]);
     h3('Main LV distribution'); out.push(...bullets(e.arrangement));
@@ -136,8 +137,8 @@ export function buildStudyDocx(project: Project, scope: Scope, sections: Section
         [...l.rows.map((x) => [x.label, fmtFixed(x.pct, 1), n0(x.areaM2), n0(x.ltg, 1), n0(x.pwr, 1), n0(x.clg), x.dwelling ? 'Yes' : '']), [l.outdoorM2 ? 'Total without outdoor spaces' : 'Total', fmtFixed(l.pctTotal, 1), n0(l.areaM2), '', '', '', '']]);
       tbl('Service requirements', ['Service', 'Selection', 'Connected (kW)'], l.services.map((x) => [x.service, x.selection, fig.power(x.kw)]));
       if (l.notSelected.length) out.push(P(`Not selected: ${l.notSelected.join(', ')}.`, { size: 16 }));
-      tbl('Load categories and maximum demand', ['Category', 'Connected (kW)', 'Diversity', 'Demand (kW)', 'On generator'], [
-        ...l.categories.map((c) => [c.label, fig.power(c.connectedKw), fig.ratio(c.diversity), fig.power(c.demandKw), c.generatorPct === undefined ? '—' : `${n0(c.generatorPct)} %`]),
+      tbl('Load categories and maximum demand', ['Category', 'Connected (kW)', 'Diversity', 'Demand (kW)', 'On generator (%)'], [
+        ...l.categories.map((c) => [c.label, fig.power(c.connectedKw), fig.ratio(c.diversity), fig.power(c.demandKw), c.generatorPct === undefined ? '—' : fig.loading(c.generatorPct)]),
         ['Sum of demands', fig.power(l.connectedKw), '', fig.power(l.sumDemandKw), ''],
         [`× coincidence ${fig.ratio(l.coincidence)}${l.sparePct ? ` × ${fig.ratio(1 + l.sparePct / 100)} future spare` : ''} = maximum demand`, '', '', `${fig.power(l.mdKw)} kW`, ''],
         [`÷ power factor ${fig.ratio(l.pf)}`, '', '', `${fig.power(l.mdKva)} kVA`, '']]);

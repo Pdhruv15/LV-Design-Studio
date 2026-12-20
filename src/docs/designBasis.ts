@@ -7,8 +7,9 @@ import { assess, COOL_SYSTEMS, DHW_SYSTEMS, isCooled, LA_LOCATIONS, rowArea, row
 import { OPTIONAL_SCOPE, SCOPE_ITEMS } from '../model/brief';
 import { referenceSourceOf, type RefKey } from '../model/designReference';
 import { STUDY_DEFAULTS, settingsOf, type Project, type StudyReportKind } from '../types';
-import { fig, fmtDate } from '../util/format';
-import { esc } from './report';
+import { fmtDate } from '../util/format';
+import { esc, fig } from './report';
+import { statusSpan } from './printStyles';
 import { NOT_DEFINED, valueOrMissing } from './reportFrame';
 import { mvNetworkText } from '../calc/hvSupply';
 
@@ -280,15 +281,15 @@ export function designBasisSections(b: DesignBasis): { title: string; html: stri
     <div class="kpi"><span>Power factor · current</span><b>${fig.ratio(s.powerFactor)} · ${fig.current(s.currentA)} A</b></div>
   </div>
   <h3>Transformer requirement</h3>
-  ${s.transformers.length ? `<table><thead><tr><th>Main board</th><th>Required (kVA)</th><th>Recommended</th><th>Installed (kVA)</th><th>Loading</th><th>Status</th></tr></thead><tbody>${s.transformers.map((t) =>
-    `<tr><td>${esc(t.board)}</td><td>${fig.power(t.requiredKva)}</td><td>${t.recommended ? esc(t.recommended) : '<span class="bad">Above the largest standard size</span>'}</td><td>${t.installedKva ? fig.plain(t.installedKva) : valueOrMissing()}</td><td>${t.loadingPct === undefined ? '—' : `${fig.loading(t.loadingPct)} %`}</td><td class="${t.status}">${LABEL[t.status]}</td></tr>`).join('')}</tbody></table>`
+  ${s.transformers.length ? `<table><thead><tr><th>Main board</th><th class="n">Required (kVA)</th><th>Recommended</th><th class="n">Installed (kVA)</th><th class="n">Loading (%)</th><th>Status</th></tr></thead><tbody>${s.transformers.map((t) =>
+    `<tr><td>${esc(t.board)}</td><td class="n">${fig.power(t.requiredKva)}</td><td>${t.recommended ? esc(t.recommended) : '<span class="bad">Above the largest standard size</span>'}</td><td class="n">${t.installedKva ? fig.plain(t.installedKva) : valueOrMissing()}</td><td class="n">${t.loadingPct === undefined ? '—' : fig.loading(t.loadingPct)}</td><td class="${t.status}">${statusSpan(LABEL[t.status])}</td></tr>`).join('')}</tbody></table>`
     : '<p class="missing">No transformer is defined on any main board.</p>'}
   ${s.generator ? `<h3>Generator requirement</h3>
-  <table><thead><tr><th>Essential demand (kVA)</th><th>Rating needed (kVA)</th><th>Governed by</th><th>Recommended</th><th>Installed (kVA)</th><th>Status</th></tr></thead><tbody><tr><td>${fig.power(s.generator.demandKva)}</td><td>${fig.power(s.generator.requiredKva)}</td><td>${esc(s.generator.governing)}</td><td>${s.generator.recommended ? esc(s.generator.recommended) : '<span class="bad">Above the largest standard set</span>'}</td><td>${s.generator.installedKva ? fig.plain(s.generator.installedKva) : valueOrMissing()}</td><td class="${s.generator.status}">${LABEL[s.generator.status]}</td></tr></tbody></table>` : ''}
+  <table><thead><tr><th class="n">Essential demand (kVA)</th><th class="n">Rating needed (kVA)</th><th>Governed by</th><th>Recommended</th><th class="n">Installed (kVA)</th><th>Status</th></tr></thead><tbody><tr><td class="n">${fig.power(s.generator.demandKva)}</td><td class="n">${fig.power(s.generator.requiredKva)}</td><td>${esc(s.generator.governing)}</td><td>${s.generator.recommended ? esc(s.generator.recommended) : '<span class="bad">Above the largest standard set</span>'}</td><td class="n">${s.generator.installedKva ? fig.plain(s.generator.installedKva) : valueOrMissing()}</td><td class="${s.generator.status}">${statusSpan(LABEL[s.generator.status])}</td></tr></tbody></table>` : ''}
   <h3>Main LV distribution</h3>
   ${list(s.arrangement, 'No main board.')}
   <h3>Major design findings</h3>
-  ${s.findings.length ? `<table><thead><tr><th>Status</th><th>Finding</th></tr></thead><tbody>${s.findings.map((f) => `<tr><td class="${f.status}">${LABEL[f.status]}</td><td>${esc(f.text)}</td></tr>`).join('')}</tbody></table>` : '<p class="note">No studies in this report.</p>'}
+  ${s.findings.length ? `<table><thead><tr><th>Status</th><th>Finding</th></tr></thead><tbody>${s.findings.map((f) => `<tr><td class="${f.status}">${statusSpan(LABEL[f.status])}</td><td>${esc(f.text)}</td></tr>`).join('')}</tbody></table>` : '<p class="note">No studies in this report.</p>'}
   <p class="caption">Whole installation, from the latest calculation run. Section results are for the scope of this report.</p>`;
 
   const scope = `
@@ -350,21 +351,21 @@ function loadAssessmentHtml(l: LoadAssessmentBasis): string {
     <tr><th>Share of HVAC and special services on the generator</th><td>${n(l.essentialPct)} %</td></tr>
   </tbody></table>
   <h3>Area schedule</h3>
-  <table><thead><tr><th>Space</th><th>% of GFA</th><th>Area (m²)</th><th>Lighting (W/m²)</th><th>Small power (W/m²)</th><th>${l.acElectrical ? 'A/C, electrical (W/m²)' : 'Cooling, thermal (W/m²)'}</th><th>Dwelling</th></tr></thead><tbody>${l.rows.map((x) =>
-    `<tr><td>${esc(x.label)}</td><td>${n(x.pct, 1)}</td><td>${n(x.areaM2)}</td><td>${n1(x.ltg)}</td><td>${n1(x.pwr)}</td><td>${n(x.clg)}</td><td>${x.dwelling ? 'Yes' : ''}</td></tr>`).join('')}
-    <tr class="total"><td>${l.outdoorM2 ? 'Total without outdoor spaces' : 'Total'}</td><td>${n(l.pctTotal, 1)}</td><td>${n(l.areaM2)}</td><td colspan="4"></td></tr></tbody></table>
-  ${Math.abs(l.pctTotal - 100) > 0.5 ? `<p class="warning">The area schedule adds up to ${n(l.pctTotal, 1)} % of the GFA (${n(l.areaM2)} of ${n(l.gfaM2)} m²).</p>` : ''}
+  <table><thead><tr><th>Space</th><th class="n">% of GFA</th><th class="n">Area (m²)</th><th class="n">Lighting (W/m²)</th><th class="n">Small power (W/m²)</th><th class="n">${l.acElectrical ? 'A/C, electrical (W/m²)' : 'Cooling, thermal (W/m²)'}</th><th>Dwelling</th></tr></thead><tbody>${l.rows.map((x) =>
+    `<tr><td>${esc(x.label)}</td><td class="n">${n(x.pct, 1)}</td><td class="n">${fig.size(x.areaM2)}</td><td class="n">${n1(x.ltg)}</td><td class="n">${n1(x.pwr)}</td><td class="n">${n(x.clg)}</td><td>${x.dwelling ? 'Yes' : ''}</td></tr>`).join('')}
+    <tr class="total"><td>${l.outdoorM2 ? 'Total without outdoor spaces' : 'Total'}</td><td class="n">${n(l.pctTotal, 1)}</td><td class="n">${fig.size(l.areaM2)}</td><td colspan="4"></td></tr></tbody></table>
+  ${Math.abs(l.pctTotal - 100) > 0.5 ? `<p class="warning">The area schedule adds up to ${n(l.pctTotal, 1)} % of the GFA (${fig.size(l.areaM2)} of ${fig.size(l.gfaM2)} m²).</p>` : ''}
   <h3>Service requirements</h3>
-  ${l.services.length ? `<table><thead><tr><th>Service</th><th>Selection</th><th>Connected (kW)</th></tr></thead><tbody>${l.services.map((x) =>
-    `<tr><td>${esc(x.service)}</td><td>${esc(x.selection)}</td><td>${fig.power(x.kw)}</td></tr>`).join('')}</tbody></table>` : '<p class="note">No services selected.</p>'}
+  ${l.services.length ? `<table><thead><tr><th>Service</th><th>Selection</th><th class="n">Connected (kW)</th></tr></thead><tbody>${l.services.map((x) =>
+    `<tr><td>${esc(x.service)}</td><td>${esc(x.selection)}</td><td class="n">${fig.power(x.kw)}</td></tr>`).join('')}</tbody></table>` : '<p class="note">No services selected.</p>'}
   ${l.notSelected.length ? `<p class="note">Not selected: ${esc(l.notSelected.join(', '))}.</p>` : ''}
   <p class="note">Booster and transfer pumps and the car park ventilation are always included, under pumps / ventilation below.</p>
   <h3>Load categories and maximum demand</h3>
-  <table><thead><tr><th>Category</th><th>Connected (kW)</th><th>Diversity</th><th>Demand (kW)</th><th>On generator</th></tr></thead><tbody>${l.categories.map((c) =>
-    `<tr><td>${esc(c.label)}</td><td>${fig.power(c.connectedKw)}</td><td>${fig.ratio(c.diversity)}</td><td>${fig.power(c.demandKw)}</td><td>${c.generatorPct === undefined ? '—' : `${n(c.generatorPct)} %`}</td></tr>`).join('')}
-    <tr class="total"><td>Sum of demands</td><td>${fig.power(l.connectedKw)}</td><td></td><td>${fig.power(l.sumDemandKw)}</td><td></td></tr>
-    <tr><td colspan="3">× coincidence ${fig.ratio(l.coincidence)}${spare} = maximum demand</td><td><b>${fig.power(l.mdKw)} kW</b></td><td></td></tr>
-    <tr><td colspan="3">÷ power factor ${fig.ratio(l.pf)}</td><td><b>${fig.power(l.mdKva)} kVA</b></td><td></td></tr></tbody></table>
+  <table><thead><tr><th>Category</th><th class="n">Connected (kW)</th><th class="n">Diversity</th><th class="n">Demand (kW)</th><th class="n">On generator (%)</th></tr></thead><tbody>${l.categories.map((c) =>
+    `<tr><td>${esc(c.label)}</td><td class="n">${fig.power(c.connectedKw)}</td><td class="n">${fig.ratio(c.diversity)}</td><td class="n">${fig.power(c.demandKw)}</td><td class="n">${c.generatorPct === undefined ? '—' : fig.loading(c.generatorPct)}</td></tr>`).join('')}
+    <tr class="total"><td>Sum of demands</td><td class="n">${fig.power(l.connectedKw)}</td><td></td><td class="n">${fig.power(l.sumDemandKw)}</td><td></td></tr>
+    <tr><td colspan="3">× coincidence ${fig.ratio(l.coincidence)}${spare} = maximum demand</td><td class="n"><b>${fig.power(l.mdKw)} kW</b></td><td></td></tr>
+    <tr><td colspan="3">÷ power factor ${fig.ratio(l.pf)}</td><td class="n"><b>${fig.power(l.mdKva)} kVA</b></td><td></td></tr></tbody></table>
   <h3>Supply</h3>
   ${(() => {
     const kpis: [string, string][] = [

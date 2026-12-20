@@ -1,11 +1,13 @@
 import { sizeUps, type UpsSystem } from '../calc/ups';
 import type { PvResult, PvSystem } from '../calc/solar';
 import { acConnection } from '../calc/solar';
+import { REPORT_STATUS_TEXT, STATUS_TEXT, type ReportStatus } from '../calc/statusText';
 import { pvConnection } from '../model/pvFeeder';
 import type { Project } from '../types';
 import { docFooter, printDoc } from './printDoc';
-import { esc } from './report';
-import { fig, fmtUpTo } from '../util/format';
+import { statusSpan } from './printStyles';
+import { esc, fig, statusWordHtml } from './report';
+import { fmtUpTo } from '../util/format';
 
 /** Printable UPS / battery and solar PV sizing sheets (A4 portrait). */
 
@@ -15,7 +17,6 @@ const CSS = `
   h2 { font-size: 9.5pt; margin: 4mm 0 1.5mm; color: #000; border-bottom: 0.8pt solid #000; text-transform: none; letter-spacing: 0; }
   table { border-collapse: collapse; width: 100%; margin-bottom: 2mm; } th, td { border: 0.4pt solid #000; padding: 1mm 1.8mm; text-align: left; }
   th { background: #f2f2f2; width: 42%; font-weight: 600; } td b { font-size: 9pt; }
-  .ok { color: #000; } .bad { color: #000; font-weight: 700; }
   .note { color: #444; font-size: 7.5pt; } .sheet { break-after: page; } .sheet:last-child { break-after: auto; }`;
 const head = (title: string) => `<h1>${esc(title)}</h1>`;
 const rows = (r: [string, string][]) => `<table><tbody>${r.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${v}</td></tr>`).join('')}</tbody></table>`;
@@ -23,7 +24,7 @@ const rows = (r: [string, string][]) => `<table><tbody>${r.map(([k, v]) => `<tr>
 export function buildUpsReportHtml(project: Project, systems: UpsSystem[]): string {
   const pages = systems.map((s) => {
     const r = sizeUps(project, s);
-    const loads = s.boardId || !s.loads.length ? '' : `<h2>Loads</h2><table><thead><tr><th style="width:auto">Load</th><th>Qty</th><th>W each</th><th>VA each</th><th>PF</th></tr></thead><tbody>${s.loads.map((l) => `<tr><td>${esc(l.name)}</td><td>${l.qty}</td><td>${fmtUpTo(l.w)}</td><td>${fmtUpTo(l.va)}</td><td>${fig.ratio(l.pf ?? 0.9)}</td></tr>`).join('')}</tbody></table>`;
+    const loads = s.boardId || !s.loads.length ? '' : `<h2>Loads</h2><table><thead><tr><th style="width:auto">Load</th><th class="n">Qty</th><th class="n">W each</th><th class="n">VA each</th><th class="n">PF</th></tr></thead><tbody>${s.loads.map((l) => `<tr><td>${esc(l.name)}</td><td class="n">${l.qty}</td><td class="n">${fmtUpTo(l.w)}</td><td class="n">${fmtUpTo(l.va)}</td><td class="n">${fig.ratio(l.pf ?? 0.9)}</td></tr>`).join('')}</tbody></table>`;
     return `<section class="sheet">${head(`UPS & battery sizing — ${s.name}`)}
       <h2>Load</h2>${rows([
         ['Load from', s.boardId ? `Board ${esc(s.boardId)} (its maximum demand)` : 'List of loads (below)'],
@@ -41,7 +42,7 @@ export function buildUpsReportHtml(project: Project, systems: UpsSystem[]): stri
         ['Total starting demand before growth', `${n(s.surge.totalKw ?? NaN)} kW / ${n(s.surge.totalKva ?? NaN)} kVA for ${n(s.surge.durationSeconds ?? NaN)} s (includes running loads)`],
         ['Starting demand with growth', `${fig.power(r.surge.kw ?? NaN)} kW / ${fig.power(r.surge.kva ?? NaN)} kVA`],
         ['Entered peak duty', `${n(s.surge.ratedKw ?? NaN)} kW / ${n(s.surge.ratedKva ?? NaN)} kVA for ${n(s.surge.ratedSeconds ?? NaN)} s`],
-        ['Result', `<b class="${r.surge.status === 'pass' ? 'ok' : r.surge.status === 'fail' ? 'bad' : ''}">${esc(r.surge.status)}</b> — ${esc(r.surge.issue)}`]
+        ['Result', `${(() => { const st: ReportStatus = r.surge.status === 'pass' ? 'ok' : r.surge.status === 'fail' ? 'bad' : 'nc'; return statusWordHtml(st, REPORT_STATUS_TEXT[st]); })()} — ${esc(r.surge.issue)}`]
       ])}<p class="note">Use the same overload duty and conditions for the selected inverter model. Continuous UPS selection is unchanged. Battery/BMS transient current and voltage dip are not verified by this check.</p>` : ''}
       <h2>Battery</h2>${rows([
         ['Type', s.chem === 'vrla' ? `VRLA lead-acid, end voltage ${s.endCellV ?? 1.75} V/cell` : 'Lithium-ion (LFP)'],
@@ -76,8 +77,8 @@ export function buildUpsReportHtml(project: Project, systems: UpsSystem[]): stri
 export function buildPvReportHtml(project: Project, s: PvSystem, r: PvResult): string {
   const board = s.boardId ?? project.boards.find((b) => !b.upstreamId)?.id ?? project.boards[0]?.id;
   const conn = board && r.inverters ? pvConnection(project, s, r, board) : undefined;
-  const ok = (b: boolean) => `<span class="${b ? 'ok' : 'bad'}">${b ? 'OK' : 'Fail'}</span>`;
-  const mppt = (b: boolean) => (r.vmpBasis === 'estimated' ? `<span class="${b ? 'warn' : 'bad'}">${b ? 'OK (estimated)' : 'Fail (estimated)'}</span>` : ok(b));
+  const ok = (b: boolean) => `<span class="${b ? 'ok' : 'bad'}">${statusSpan(b ? STATUS_TEXT.ok : STATUS_TEXT.bad)}</span>`;
+  const mppt = (b: boolean) => (r.vmpBasis === 'estimated' ? `<span class="${b ? 'warn' : 'bad'}">${statusSpan(b ? STATUS_TEXT.warn : STATUS_TEXT.bad)}</span> (estimated)` : ok(b));
   const body = `<style>${CSS}</style>
   <section class="sheet">${head('Solar PV sizing — panels and inverters')}
   <h2>Array</h2>${rows([

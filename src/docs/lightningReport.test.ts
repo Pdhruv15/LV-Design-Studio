@@ -135,7 +135,7 @@ describe('lightning risk assessment in the report', () => {
     expect(blocks.slice(0, 4).map((b) => b.key)).toEqual(['risk', 'risk', 'risk', 'inputs']);
     expect(new Map(blocks[0].pairs).get('Tolerable risk')).toBe('1 × 10⁻⁵ per year');
     expect(blocks[1].table!.rows[1]).toEqual(['Collection area', expect.stringContaining('35 × 26 + 6 × 8.5'), '6063.82 m²']);
-    expect(blocks[2].table!.rows[3]).toEqual(['Class II (minimum)', '0.05', '6.06 × 10⁻⁶', 'OK']);
+    expect(blocks[2].table!.rows[3]).toEqual(['Class II (minimum)', '0.05', '6.06 × 10⁻⁶', 'PASS']);
     expect(blocks[2].notes).toEqual([expect.stringContaining('× 1.5 the minimum is Class II (9.1 × 10⁻⁶ per year)'), 'Minimum protection from this assessment: Class II.', expect.stringContaining('One risk component only')]);
     expect(lightningReportBlocks(p, villa, ['inputs']).map((b) => b.key)).toEqual(['inputs']);
   });
@@ -244,7 +244,7 @@ describe('lightning risk assessment report — other risk components', () => {
     // Class II: 6.06 × 10⁻⁶ + 1.21 × 10⁻⁷ + 0.04 × 0.01 × 0.005 = 2 × 10⁻⁶.
     expect(blocks[5].table!.rows.map((r) => [r[0], r[4]])).toEqual([['Physical damage — strike on the building', '6.06 × 10⁻⁶'], ['Injury by touch and step voltage — strike on the building', '1.21 × 10⁻⁷'],
       ['Physical damage — strike on an incoming line', '2 × 10⁻⁶'], ['Total', '8.19 × 10⁻⁶']]);
-    expect(blocks[4].table!.rows[3]).toEqual(['Class II (minimum)', '0.05', '8.19 × 10⁻⁶', 'OK']);
+    expect(blocks[4].table!.rows[3]).toEqual(['Class II (minimum)', '0.05', '8.19 × 10⁻⁶', 'PASS']);
     expect(blocks[4].notes![blocks[4].notes!.length - 1]).toContain('Risk components included: physical damage — strike on the building; injury by touch and step voltage');
     expect(JSON.stringify(blocks)).not.toMatch(/IEC|NFC|62305/);
   });

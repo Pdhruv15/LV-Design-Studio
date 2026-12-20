@@ -1,7 +1,8 @@
 import type ExcelJS from 'exceljs';
 import type { Project } from '../types';
 import { docFooter, printDoc } from './printDoc';
-import { dropBlankColumns, esc } from './report';
+import { statusSpan } from './printStyles';
+import { dropBlankColumns, esc, isNumericCell, isNumericColumn, reportStatusOf } from './report';
 import { revisionStamp } from '../model/revisions';
 import { fmtDate, fmtFixed } from '../util/format';
 import type { Schedule } from './schedules';
@@ -90,6 +91,11 @@ export function workbookHtml(project: Project, wb: ExcelJS.Workbook, title: stri
 /** A schedule (DB / cable / equipment) as a printable table with repeated headings. */
 export function scheduleHtml(project: Project, schedule: Schedule, title: string): string {
   const { headers, rows } = dropBlankColumns(schedule.headers, schedule.rows);
+  const cell = (c: Schedule['rows'][number][number]) => {
+    const st = reportStatusOf(c);
+    if (st) return `<td class="${st}">${statusSpan(esc(c))}</td>`;
+    return `<td${isNumericCell(c) ? ' class="n"' : ''}>${esc(c)}</td>`;
+  };
   const body = `<style>
   h1 { font-size: 12pt; margin: 0 0 2mm; }
   table.sched { border-collapse: collapse; width: 100%; font-size: 7.5pt; }
@@ -98,8 +104,8 @@ export function scheduleHtml(project: Project, schedule: Schedule, title: string
   tr.total td { font-weight: 700; background: #f2f2f2; }
   </style>
   <h1>${esc(title)}</h1>
-  <table class="sched"><thead><tr>${headers.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>
-  ${rows.map((r, i) => `<tr${schedule.totalRows?.includes(i) ? ' class="total"' : ''}>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}
+  <table class="sched"><thead><tr>${headers.map((h, i) => `<th${isNumericColumn(rows, i) ? ' class="n"' : ''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>
+  ${rows.map((r, i) => `<tr${schedule.totalRows?.includes(i) ? ' class="total"' : ''}>${r.map(cell).join('')}</tr>`).join('')}
   </tbody></table>`;
   return printDoc(project, { title, headRight: title, footer: docFooter(project), body, landscape: true });
 }

@@ -1,11 +1,70 @@
 import type { Status } from '../calc/electrical';
+import { REPORT_STATUS_TEXT, type ReportStatus } from '../calc/statusText';
 import type { Project } from '../types';
 import { currentRevision } from '../model/revisions';
-import { fmtDateLong } from '../util/format';
-import { PRINT, PRINT_BASE_CSS, STATUS_CSS } from './printStyles';
+import { fig as baseFig, Figure, fmtDateLong } from '../util/format';
+import { PRINT, PRINT_BASE_CSS, STATUS_CSS, statusSpan } from './printStyles';
 
-/** Shared pieces of the plain print documents: escaping, status tallies, the black-and-white
- * additions and the page-1 document block. The calculation report itself is in calcReport.ts. */
+export { Figure };
+
+/** Shared pieces of the plain print documents: escaping, number formatting, status helpers,
+ * status tallies, the black-and-white additions and the page-1 document block.
+ * The calculation report itself is in calcReport.ts. */
+
+const fixed = (v: number | undefined, d: number): Figure | '—' =>
+  v === undefined || !Number.isFinite(v) ? '—' : new Figure(v, d);
+
+/** Scaled decimals: `hi` decimals when |v| (after rounding to `lo`) >= `at`, else `lo` decimals. */
+const scaled = (v: number | undefined, at: number, hi: number, lo: number): Figure | '—' => {
+  if (v === undefined || !Number.isFinite(v)) return '—';
+  return new Figure(v, Math.abs(Number(v.toFixed(lo))) >= at ? hi : lo);
+};
+
+/** Shared IEC report number formats used by every PDF report (extends `util/format` `fig`):
+ * formatting only — never changes a calculated value, and stays a real `Figure` for Excel. */
+export const fig = {
+  ...baseFig,
+  /** Fault current (kA): 1 decimal; 2 decimals only if < 1.0 kA. */
+  fault: (v: number | undefined) => scaled(v, 1, 1, 2),
+  /** Current (A): whole amps for ≥ 100 A; 1 decimal for < 100 A. */
+  current: (v: number | undefined) => scaled(v, 100, 0, 1),
+  /** Power (kW, kVA, kvar): whole numbers for ≥ 100; 1 decimal for < 100. */
+  power: (v: number | undefined) => scaled(v, 100, 0, 1),
+  /** Voltage (V): whole volts. */
+  volts: (v: number | undefined) => fixed(v, 0),
+  /** Neutral shift (V): 1 decimal. */
+  neutralShift: (v: number | undefined) => fixed(v, 1),
+  /** Voltage drop (%): 2 decimals. */
+  pct: (v: number | undefined) => fixed(v, 2),
+  /** Loading / spare / imbalance (%): whole percent. */
+  loading: (v: number | undefined) => fixed(v, 0),
+  /** Power factor / diversity / derating: 2 decimals. */
+  ratio: (v: number | undefined) => fixed(v, 2),
+  /** Power factor verified against a tight target: 3 decimals. */
+  pf3: (v: number | undefined) => fixed(v, 3),
+  /** Loop impedance Zs (Ω): 3 decimals if < 1 Ω, 2 decimals if 1–10 Ω, whole ohms if > 10 Ω. */
+  ohm: (v: number | undefined): Figure | '—' => {
+    if (v === undefined || !Number.isFinite(v)) return '—';
+    if (Math.abs(Number(v.toFixed(3))) < 1) return new Figure(v, 3);
+    if (Math.abs(v) <= 10 && Math.abs(Number(v.toFixed(2))) <= 10) return new Figure(v, 2);
+    return new Figure(v, 0);
+  },
+  /** Max loop impedance (Ω): `> 500 (RCD)` for RCD-protected circuits above 500 Ω, else `fig.ohm`. */
+  maxZs: (v: number | undefined, rcd = false): Figure | string =>
+    rcd && v !== undefined && Number.isFinite(v) && v > 500 ? '> 500 (RCD)' : fig.ohm(v),
+  /** Cable lengths (m) and areas (m²): whole numbers. */
+  size: (v: number | undefined) => fixed(v, 0),
+  /** Energy (kWh): whole numbers for ≥ 100; 1 decimal for < 100. */
+  energy: (v: number | undefined) => scaled(v, 100, 0, 1),
+  /** Cable mV/A/m: 2 decimals; 3 decimals only if < 1.0. */
+  mvAm: (v: number | undefined) => scaled(v, 1, 2, 3),
+  /** Weight (kg/m): 2 decimals. */
+  weight: (v: number | undefined) => fixed(v, 2),
+  /** Any other calculated figure with explicit decimals (e.g. riser floor height 1 decimal). */
+  fixed,
+  /** Ratings, sizes and bank kvar: whole integers without commas (real numbers in Excel). */
+  plain: baseFig.plain
+};
 
 const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 const NEEDS_ESCAPE = /[&<>"']/;
@@ -14,6 +73,34 @@ export const esc = (v: unknown) => {
   const s = typeof v === 'string' ? v : String(v ?? '');
   return NEEDS_ESCAPE.test(s) ? s.replace(/[&<>"']/g, (c) => ESCAPES[c]) : s;
 };
+
+const STATUS_BY_TEXT = new Map<string, ReportStatus>(
+  (Object.entries(REPORT_STATUS_TEXT) as [ReportStatus, string][]).map(([k, v]) => [v, k])
+);
+/** Maps any of the five standard report status words (PASS / WARNING / FAIL / NOT CHECKED / DATA REQUIRED) to its status key. */
+export const reportStatusOf = (c: unknown): ReportStatus | undefined =>
+  typeof c === 'string' ? STATUS_BY_TEXT.get(c) : undefined;
+
+/** Inline status word with standard black-and-white styling (PASS plain, WARNING bold, FAIL bold boxed, NOT CHECKED / DATA REQUIRED italic). */
+export const statusWordHtml = (s: ReportStatus, text: string = REPORT_STATUS_TEXT[s]) =>
+  `<span class="${s}">${statusSpan(esc(text))}</span>`;
+
+const NUM_TEXT = /^-?[\d,]+(?:\.\d+)?$/;
+/** True when a table cell holds a numeric value (`Figure` or `number`, directly or wrapped with a status). */
+export const isNumericCell = (c: unknown): boolean =>
+  c instanceof Figure || typeof c === 'number' || (typeof c === 'object' && c !== null && 's' in c && 'v' in c && (typeof c.v === 'number' || (typeof c.v === 'string' && NUM_TEXT.test(c.v.trim()))));
+
+/** True for a column where at least one cell is numeric and every non-blank cell is numeric. */
+export function isNumericColumn(rows: unknown[][], col: number): boolean {
+  let any = false;
+  for (const r of rows) {
+    const c = r[col];
+    if (isBlankCell(c)) continue;
+    if (!isNumericCell(c)) return false;
+    any = true;
+  }
+  return any;
+}
 
 export const tally = (statuses: Status[]) => {
   const n = (s: Status) => statuses.filter((x) => x === s).length;

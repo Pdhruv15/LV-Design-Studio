@@ -55,6 +55,7 @@ h3 { font-size: ${P.h3}; color: ${P.ink}; }
 .kpi { border: ${P.thin} solid ${P.rule}; padding: 1.6mm 2.4mm; } .kpi b { display: block; font-size: 11pt; } .kpi span { color: ${P.ink2}; font-size: ${P.small}; }
 table { border-collapse: collapse; width: 100%; margin: 4px 0 8px; font-size: ${P.table}; box-shadow: inset 0 0 0 ${P.thin} ${P.rule}; break-inside: auto; }
 th, td { border: ${P.thin} solid ${P.rule}; padding: 1.1mm 1.6mm; text-align: left; vertical-align: top; }
+.n { text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; }
 th { background: ${P.fill}; font-weight: 700; } thead { display: table-header-group; break-inside: avoid; } tr { break-inside: avoid; }
 tr.total td { background: ${P.fill}; font-weight: 700; }
 ul { margin: 4px 0; padding-left: 18px; } .note { color: ${P.ink2}; }
