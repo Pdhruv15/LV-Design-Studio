@@ -36,6 +36,11 @@ export function policyOf(command: SetupCommand): CommandPolicy {
       return { effect: 'create', confirmations: 1 };
     case 'projectDetails':
     case 'rename':
+    case 'deleteBoard':
+    case 'deleteCircuit':
+    case 'moveBoard':
+    case 'renameBuilding':
+    case 'renameLevel':
       return { effect: 'change', confirmations: 2 };
   }
 }
@@ -73,6 +78,11 @@ export const setupCommandSchema = z.union([
   z.object({ kind: z.literal('copyBoard'), from: text, to: text }).strict(),
   z.object({ kind: z.literal('addBoard'), name: text, under: text }).strict(),
   z.object({ kind: z.literal('issueRevision'), description: text }).strict(),
+  z.object({ kind: z.literal('deleteBoard'), panel: text }).strict(),
+  z.object({ kind: z.literal('deleteCircuit'), circuit: text }).strict(),
+  z.object({ kind: z.literal('moveBoard'), panel: text, to: text }).strict(),
+  z.object({ kind: z.literal('renameBuilding'), from: text, to: z.string().trim().min(1).max(60) }).strict(),
+  z.object({ kind: z.literal('renameLevel'), building: text, level: text, to: z.string().trim().min(1).max(60) }).strict(),
   z.object({
     kind: z.literal('rename'), mode: z.literal('byLevel'),
     types: z.array(boardType).min(1).optional(), level: text.optional(), building: text.optional(),

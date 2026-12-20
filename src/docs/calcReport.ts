@@ -1,4 +1,5 @@
 import { evaluateProject, resistanceFactor, type Status } from '../calc/electrical';
+import { systemVoltageText } from '../calc/boardVoltage';
 import { evaluateEarthingAll } from '../calc/earthing';
 import { evaluateSelectivity } from '../calc/protection';
 import { cableDataNotice } from '../calc/cableTable';
@@ -97,7 +98,7 @@ export function buildReportHtml(project: Project, calcOf: Project = project): st
   });
   const cableTypes = [...new Set(project.feeders.map((x) => x.cableType || DEFAULT_CABLE_TYPE))];
   const basis = [
-    ['System', `${project.voltageV} V, 3-phase + N, ${project.frequencyHz} Hz, TN-S (as calculated)`],
+    ['System', `${systemVoltageText(project)}, 3-phase + N, ${project.frequencyHz} Hz, TN-S (as calculated)`],
     ['Design ambient temperature', `${project.ambientC} °C`],
     ['Voltage drop limit (source to load)', `${project.vdLimitPct} %`],
     ['Cable', `Copper; ${cableTypes.join(', ')}; rated for each circuit's installation method (IEC 60364-5-52)`],
@@ -123,7 +124,7 @@ ${sectionsHtml}
   <li>Cable ratings: the rating for each circuit's IEC 60364-5-52 installation method (E free air / tray unless set), derated for air ambient or, for buried cables, ground temperature and soil thermal resistivity, and for grouping (the cable tray route for method E, else the circuit's own parallel runs). A circuit without a rating for its method is DATA REQUIRED.</li>
   <li>Cable resistance at operating temperature = 1.2 × R20 (IEC 60228)${project.vdTempC === undefined ? '' : `; voltage drop at ${project.vdTempC} °C = R20 × ${resistanceFactor(project.vdTempC).toFixed(3)}`}; protective conductor per IEC 60364-5-54 Table 54.2 unless specified. Maximum fault levels use R at 20 °C.</li>
   <li>Selectivity is assessed from current thresholds only; confirm with the breaker manufacturer's selectivity tables.</li>
-  <li>Busbar voltages are measured from the main board busbar and exclude transformer regulation.</li>
+  <li>Busbar voltages are measured from the main board busbar and exclude ${project.feeders.some((f) => f.inlineTx) ? 'main transformer regulation (in-line transformer regulation is included on in-line transformer feeders and downstream busbars)' : 'transformer regulation'}.</li>
 </ul>
 <p class="note">${esc(CALC_DISCLAIMER)} Results must be checked by a qualified engineer before use.${cableDataNotice(project) ? ` <b>${esc(cableDataNotice(project))}</b>` : ''}</p>
 ${calcRecordHtml(buildCalcRecord(project, { statuses, warningsAt: 'see the results summary on page 1' }), `<h2 id="record">${destMarker('record', 'Calculation record')}Calculation record</h2>`)}

@@ -8,7 +8,7 @@ import { mvSourceChecks } from '../calc/mvChecks';
 import { formatFusePoints, mvGradingChains, parseFusePoints } from '../calc/mvGrading';
 import { mvFirmKva, mvGenerationKva, mvIslandFormed, mvIslandHolders, mvSourceGridId, mvSourcesOf, newStepUp } from '../calc/mvSources';
 import { supplyNameSuggestion } from '../model/designReference';
-import { RMU_IK_DURATIONS, RMU_INSULATIONS, RMU_NORMALLY_OPEN, RMU_OWNERS, RMU_RATED_KVS, RMU_TOFFS, addGridSource, newIntakeTx, addMvSource, removeGridSource, removeMvSource, updateGridSource, updateMvSource, updateRmu } from '../model/hvSupply';
+import { RMU_IK_DURATIONS, RMU_INSULATIONS, RMU_NORMALLY_OPEN, RMU_OWNERS, RMU_RATED_KVS, RMU_TOFFS, addGridSource, newIntakeTx, addMvSource, MV_SOURCE_KINDS, setMvSourceKind, removeGridSource, removeMvSource, updateGridSource, updateMvSource, updateRmu } from '../model/hvSupply';
 import { addMvLoop, assignRmuLoop, loopSummaries, removeMvLoop, setLoopNormallyOpen, updateMvLoop } from '../model/mvLoops';
 import { mainBoards } from '../model/transformers';
 import MvMenu, { type MvMenuItem } from './MvMenu';
@@ -16,13 +16,7 @@ import { mvSourceMenu, useMvDialogs } from './MvEditDialogs';
 
 const num = (v: string) => (v.trim() === '' ? undefined : Number(v));
 const shown = (v: number | undefined, d = 1) => (v === undefined ? '—' : v.toLocaleString('en-US', { maximumFractionDigits: d }));
-const MV_KINDS: { value: MvSourceKind; label: string }[] = [
-  { value: 'generator', label: 'Genset' },
-  { value: 'pv', label: 'PV' },
-  { value: 'wind', label: 'Wind' },
-  { value: 'battery', label: 'BESS' },
-  { value: 'other', label: 'Other' },
-];
+const MV_KINDS = MV_SOURCE_KINDS;
 const RELAY_CURVES: readonly { value: RelayCurve; label: string }[] = [
   { value: 'SI', label: 'Standard inverse' },
   { value: 'VI', label: 'Very inverse' },
@@ -41,11 +35,14 @@ function cleanRelay(next: MvRelay): MvRelay | undefined {
 }
 
 /** MV side: the authority MV supply (its fault level sets the LV fault levels) and each RMU's details. `part` shows one
- * group of it: the grid supply and loops, the MV sources (generators on a sync panel, PV, BESS, wind) or the RMUs. */
-export default function HvSupplyCard({ project, onChange, onStatus, part }: { project: Project; onChange: (p: Project) => void; onStatus?: (m: string) => void; part?: 'grid' | 'sources' | 'rmus' }) {
+ * group of it: the grid supply and loops, the MV sources (generators on a sync panel, PV, BESS, wind) or the RMUs.
+ * 'grid-details' and 'source-details' are what the MV side's Grid & generators grids do not edit: the grid sources'
+ * relays, fault levels and intake transformers; the sources' grid link, grid-forming, kWh and minimum load, with the checks. */
+export default function HvSupplyCard({ project, onChange, onStatus, part }: { project: Project; onChange: (p: Project) => void; onStatus?: (m: string) => void; part?: 'grid' | 'sources' | 'rmus' | 'grid-details' | 'source-details' }) {
   const dialogs = useMvDialogs({ project, onChange, onStatus: onStatus ?? (() => undefined) });
   const [menu, setMenu] = useState<{ x: number; y: number; title: string; items: MvMenuItem[] }>();
-  const show = (x: 'grid' | 'sources' | 'rmus') => !part || part === x;
+  const show = (x: 'grid' | 'sources' | 'rmus') => !part || part === x || (x === 'grid' && part === 'grid-details') || (x === 'sources' && part === 'source-details');
+  const gridDetails = part === 'grid-details', sourceDetails = part === 'source-details';
   const grids = project.gridSources ?? [];
   const mvSources = mvSourcesOf(project);
   const loops = project.mvLoops ?? [];
@@ -65,13 +62,7 @@ export default function HvSupplyCard({ project, onChange, onStatus, part }: { pr
   const rec = (name: string) => project.rmus?.find((x) => x.name === name);
   const rRelay = (name: string, patch: Partial<MvRelay>) =>
     r(name, { relay: cleanRelay({ ...rec(name)?.relay, ...patch }) });
-  const setKind = (s: MvSource, kind: MvSourceKind) => m(s, {
-    kind,
-    ...(kind === 'generator' ? { xdPct: s.xdPct ?? 15, faultMultiple: undefined, gridForming: undefined } : { nPlusOne: undefined, minLoadPct: undefined }),
-    ...(kind === 'pv' || kind === 'battery' ? { xdPct: undefined } : {}),
-    ...(kind !== 'battery' ? { kwh: undefined } : {}),
-    ...(kind !== 'pv' && kind !== 'wind' ? { gridForming: undefined } : {}),
-  });
+  const setKind = (s: MvSource, kind: MvSourceKind) => onChange(setMvSourceKind(project, s.id, kind));
   const setStepUp = (s: MvSource, field: 'kva' | 'zPct' | 'lvKv', v: number | undefined) => {
     if (v === undefined) {
       if (field === 'kva' || !s.stepUp) m(s, { stepUp: undefined });
@@ -115,13 +106,13 @@ export default function HvSupplyCard({ project, onChange, onStatus, part }: { pr
 
   return (
     <section className="card">
-      <h4>{part === 'grid' ? 'Grid supply' : part === 'sources' ? 'MV sources' : part === 'rmus' ? 'RMUs' : 'MV supply and RMUs'}</h4>
+      <h4>{part === 'grid' ? 'Grid supply' : gridDetails ? 'Grid supply details' : part === 'sources' ? 'MV sources' : sourceDetails ? 'MV source details and checks' : part === 'rmus' ? 'RMUs' : 'MV supply and RMUs'}</h4>
       {show('grid') && <>
       <p className="m">The grid fault level from the authority sets the network impedance in front of each transformer. Without one the MV network is taken as infinite.</p>
       <div className="pp-table">
         <table className="bi-table compact">
           <thead>
-            {part === 'grid' && <tr className="mv-groups"><th colSpan={3}>Source</th><th colSpan={2}>Maximum fault level</th><th colSpan={2}>Minimum fault level</th><th colSpan={3}>Short-time rating</th><th colSpan={2}>Upstream</th><th colSpan={anyGridHasMv ? 5 : 3}>Operation</th></tr>}
+            {(part === 'grid' || gridDetails) && <tr className="mv-groups"><th colSpan={3}>Source</th><th colSpan={2}>Maximum fault level</th><th colSpan={2}>Minimum fault level</th><th colSpan={3}>Short-time rating</th><th colSpan={2}>Upstream</th><th colSpan={anyGridHasMv ? 5 : 3}>Operation</th></tr>}
             <tr><th>Grid source</th><th>Operator</th><th>kV</th><th>Fault MVA</th><th>or kA</th><th>Min MVA</th><th>or kA</th><th>Duration s</th><th>X/R</th><th>Ik″ kA</th><th>Primary substation</th><th>Feeder</th><th title="Grid out of service: the island case">Off</th><th title="MV switchboard coupler open: section B separates">Coupler open</th>{anyGridHasMv && <><th title="Agreed export limit to the grid (kVA)">Export limit (kVA)</th><th title="MV switchboard rated short-time current (kA) and duration (s, default 1)">MV switchgear kA / s</th></>}<th></th></tr>
           </thead>
           <tbody>{grids.map((s) => {
@@ -216,10 +207,12 @@ export default function HvSupplyCard({ project, onChange, onStatus, part }: { pr
         </table>
       </div>}
       <datalist id="grid-operators">{operators.map((o) => <option key={o} value={o} />)}</datalist>
+      {!gridDetails && <>
       <button className="chip" onClick={() => onChange(addGridSource(project))}>Add grid source</button>
       <button className="chip" onClick={() => onChange(addMvLoop(project).project)}>Add loop</button>
+      </>}
 
-      {loops.length > 0 && <>
+      {!gridDetails && loops.length > 0 && <>
         <div className="pp-table">
           <table className="bi-table compact">
             <thead><tr><th>Loop</th><th>Name</th><th>Feed type</th><th>Source / Bus</th><th>kV</th><th>Cable</th><th>Rated A</th><th>Substations &amp; RMUs</th><th>N/O</th><th>N−1 Loading</th><th>Checks</th><th></th></tr></thead>
@@ -295,6 +288,23 @@ export default function HvSupplyCard({ project, onChange, onStatus, part }: { pr
 
       {show('sources') && <>
       {!part && <h5>MV sources</h5>}
+      {sourceDetails && (grids.length > 1 || mvSources.some((x) => x.kind === 'pv' || x.kind === 'wind' || x.kind === 'battery' || x.kind === 'generator')) && (
+        <div className="pp-table">
+          <table className="bi-table compact">
+            <thead><tr><th>Name</th>{grids.length > 1 && <th>Grid source</th>}<th title="PV or wind with grid-forming inverters: can hold the island alone, like a battery">Grid-forming</th>{hasBattery && <th title="Battery usable energy (kWh)">kWh</th>}{hasGenset && <th title="Genset minimum load in an island (%, default 30)">Min load %</th>}</tr></thead>
+            <tbody>{mvSources.map((s) => (
+              <tr key={s.id}>
+                <td>{s.name}</td>
+                {grids.length > 1 && <td><select aria-label={`${s.name} grid source`} value={s.gridSourceId ?? ''} onChange={(e) => m(s, { gridSourceId: e.target.value || undefined })}><option value="">{grids[0].name}</option>{grids.slice(1).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></td>}
+                <td>{s.kind === 'pv' || s.kind === 'wind' ? <input type="checkbox" aria-label={`${s.name} grid-forming`} checked={!!s.gridForming} onChange={(e) => m(s, { gridForming: e.target.checked || undefined })} /> : '—'}</td>
+                {hasBattery && <td>{s.kind === 'battery' ? numIn(s.kwh, `${s.id}-kwh`, (v) => m(s, { kwh: v }), 60, '—', `${s.name} kWh`) : ''}</td>}
+                {hasGenset && <td>{s.kind === 'generator' ? numIn(s.minLoadPct, `${s.id}-minload`, (v) => m(s, { minLoadPct: v }), 45, '30', `${s.name} min load %`) : ''}</td>}
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      )}
+      {!sourceDetails && <>
       <div className="pp-table">
         <table className="bi-table compact">
           <thead><tr><th>Name</th><th>Kind</th>{grids.length > 1 && <th>Grid source</th>}<th>Section</th><th>kVA per set</th><th>Sets</th><th title="One set is standby: excluded from N−1 firm capacity, all sets run for max fault">N+1</th><th>X″d % / × In</th><th title="PV or wind with grid-forming inverters: can hold the island alone, like a battery">Grid-forming</th><th title="Step-up transformer kVA (blank = connected directly at MV)">Step-up kVA</th><th title="Step-up transformer impedance Z %">Z %</th><th title="Step-up transformer LV voltage (kV)">LV kV</th>{hasBattery && <th title="Battery usable energy (kWh)">kWh</th>}{hasGenset && <th title="Genset minimum load in an island (%, default 30)">Min load %</th>}<th title="Out of service: excluded from capacity and fault calculations">Off</th><th></th></tr></thead>
@@ -331,7 +341,8 @@ export default function HvSupplyCard({ project, onChange, onStatus, part }: { pr
         <option value="">Add MV source…</option>
         {MV_KINDS.map((k) => <option key={k.value} value={k.value}>{k.label}</option>)}
       </select>
-      <p className="m">Generation {shown(genKva)} kVA · firm (N−1) {shown(firmKva)} kVA{islandNote ? ` · ${islandNote}` : ''}</p>
+      </>}
+      <p className="m">Generation {shown(genKva)} kVA · firm (N−1) {shown(firmKva)} kVA{islandNote && !sourceDetails ? ` · ${islandNote}` : ''}</p>
       {mvChecks.map((gc) => (
         <div key={gc.gridId} className="pp-table">
           <table className="bi-table compact">

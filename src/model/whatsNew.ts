@@ -18,15 +18,57 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.544', date: '2026-12-20',
+    version: '2.547', date: '2026-12-20',
     items: [
       { title: 'Reports: consistent numbers and status words', text: 'PDF reports round currents, powers, fault levels and voltage drops the same way everywhere, give units once in the column heading, and use five status words: PASS, WARNING, FAIL, NOT CHECKED and DATA REQUIRED.' }
     ]
   },
   {
-    version: '2.543', date: '2026-12-20',
+    version: '2.545', date: '2026-12-20',
     items: [
       { title: 'Cleaner PDF reports', text: 'PDF reports share one header and footer with document number, revision, date and Page X of Y. Software labels, menu hints, empty columns and empty sections are left out, and tables no longer break badly across pages.' }
+    ]
+  },
+  {
+    version: '2.544', date: '2026-12-19',
+    items: [
+      { title: 'Excel load schedules: long text wraps', text: 'Room and remarks text on exported schedules now wraps and the row grows to fit, and single-row RCBO and No-RCD labels stay level instead of being cut off.' }
+    ]
+  },
+  {
+    version: '2.543', date: '2026-12-19',
+    items: [
+      { title: 'SLD exports: cable schedule and drawing register', text: 'A single SLD saved as PDF now includes the cable schedule when cable reference numbers are shown. The drawing register lists each sheet\'s real paper size, and title-block revisions match between PDF and DXF.' }
+    ]
+  },
+  {
+    version: '2.542', date: '2026-12-19',
+    items: [
+      { title: 'SLD sheets: nothing cut off', text: 'Load schedule rows, cables, abbreviations and notes that do not fit on an SLD sheet PDF now continue on extra sheets (numbered -C1, -C2) with the same title block, instead of being cut off.' }
+    ]
+  },
+  {
+    version: '2.541', date: '2026-12-19',
+    items: [
+      { title: 'Voltage drop results corrected', text: 'Voltage drop reports now check final circuits too, show solar and battery circuits as voltage rise instead of load, keep part-metre cable lengths, name busducts, in-line transformers and aluminium cables correctly, and show DATA REQUIRED instead of NaN.' }
+    ]
+  },
+  {
+    version: '2.540', date: '2026-12-19',
+    items: [
+      { title: 'MV side: row tools on the ribbon', text: 'The MV side ribbon tab now has the load schedule\'s row tools. Add (Add substation, Add transformer, Add RMU or Add source, with the arrow beside it for the other kinds), Fill down, Edit and Delete act on the active row of the table on screen, and Copy, Paste, Undo and Redo sit beside them. Edit opens the row\'s Edit window and Delete asks first, the same as the right-click menu; a row that cannot be deleted says why. The tools are greyed on the other pages.' }
+    ]
+  },
+  {
+    version: '2.539', date: '2026-12-19',
+    items: [
+      { title: 'MV side: Grid & generators as two tables', text: 'The Grid & generators tab now shows the MV sources and the MV loops as two tables in the load schedule\'s style. The first has the grid supply, the generators on the sync panel with their rated and firm kVA, and the PV, battery and wind sources: edit the name, kind, section, sets, kVA each, N+1, X″d or fault level and in service in the cells; rated and firm kVA and the status are worked out. The second has one row per loop: edit the feed, section, kV, cable, rated A and length; RMUs, substations, demand, the ring currents, the normally open point and the status are worked out. Type a name in a blank row to add a PV source or a loop, and double-click a source for Edit generator (step-up transformer). Relays, intake transformers, grid-forming, kWh and the checks stay in the cards below.' }
+    ]
+  },
+  {
+    version: '2.538', date: '2026-12-19',
+    items: [
+      { title: 'Assistant: delete, move and rename, asked twice', text: 'The Project Assistant now reads: delete DB-12, delete circuit DB-12-C3, move DB-14 under SMDB-02, rename Tower A to Block A and rename level GF in Tower A to Lobby. A change to what is already there asks twice (Continue, then a named button such as Delete DB-12) and can be undone, circuits included. Requests that name more than one board are still declined.' }
     ]
   },
   {
