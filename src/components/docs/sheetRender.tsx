@@ -212,14 +212,21 @@ export async function sheetHtml(project: Project, set: DrawingSet, s: DrawingShe
   // is on A3's width; a wider paper makes it shorter), two columns in the right column take room from its width.
   const labels = legendSheet ? [] : r.legendItems ? r.legendItems.map((e) => e.label) : legendLabels(project, set, s);
   const strip = fz.legendPlace === 'strip' && labels.length > 0;
-  const reserveH = (strip ? legendHeightMm(labels, stripInnerMm('A3'), tm, stripColumns(stripInnerMm('A3'))) + 6 : 0) + (table ? Math.max(tableHeightMm(table, tm), table2 ? tableHeightMm(table2, tm) : 0) + 2 : 0);
+  const estSize: SheetSize = s.size === 'auto' ? 'A3' : s.size;
+  const estTableW = SHEET_MM[estSize].w - 36 - reserveOf(s);
+  const tableH = !table ? 0 : !table2 ? tableHeightMm(table, tm, estTableW) : (() => {
+    const wa = table.widths.reduce((a, b) => a + b, 0), wb = table2.widths.reduce((a, b) => a + b, 0);
+    const w1 = (estTableW - 4) * wa / (wa + wb);
+    return Math.max(tableHeightMm(table, tm, w1), tableHeightMm(table2, tm, estTableW - 4 - w1));
+  })();
+  const reserveH = (strip ? legendHeightMm(labels, stripInnerMm('A3'), tm, stripColumns(stripInnerMm('A3'))) + 6 : 0) + (table ? tableH + 2 : 0);
   // A paper with a whole-border template offers the border's drawing area, not the frame's.
   const area = (size: SheetSize) => borderOf(project, size)?.border.area;
   let a = autoSize(r.w, r.h, reserveOf(s), min, reserveH, area);
   let size = s.size === 'auto' ? a.size : s.size;
   const cols = strip ? 1 : legendColsFor(fz, size, labels);
   let reserveW = reserveOf(s);
-  if (cols === 2) { reserveW += SIDE_MM; a = autoSize(r.w, r.h, reserveW, min, 0, area); size = s.size === 'auto' ? a.size : s.size; }
+  if (cols === 2) { reserveW += SIDE_MM; a = autoSize(r.w, r.h, reserveW, min, reserveH, area); size = s.size === 'auto' ? a.size : s.size; }
   if (mode === 'auto' && s.kind === 'system' && (!a.fits || scaleOn(size, r.w, r.h, reserveW, reserveH, area) < REF_BELOW_MM_PER_PX)) {
     refs = true;
     r = (await renderSheet(project, set, s, run, true)) ?? r;
@@ -332,17 +339,18 @@ export async function exportSheetsDwg(project: Project, set: DrawingSet, run: Ca
 
 /** Everything for a submission in one ZIP: the set as one PDF (desktop),
  * a DXF per sheet, and the drawing register (Excel). */
-export async function exportEverythingZip(project: Project, set: DrawingSet, run: CalcRun | undefined, onStatus: (m: string) => void): Promise<void> {
+export async function exportEverythingZip(project: Project, set: DrawingSet, run: CalcRun | undefined, onStatus: (m: string) => void, prepare = prepareSheets): Promise<void> {
   try {
     const zip = new (await import('jszip')).default();
-    const pages = await prepareSheets(project, set, run);
+    const pages = await prepare(project, set, run);
     const dxf = dxfOf(project, set, pages);
     for (const f of dxf) zip.file(`DXF/${f.name}`, f.data);
+    const sizes = pages.map((p) => [p.s.id, p.size] as [string, string]);
     const toBytes = window.lvds?.files?.pdfBytes;
     if (toBytes) {
       const parts: Uint8Array[] = [], titles: string[] = [];
       const rev = currentRevision(project);
-      if (set.register) { parts.push(await toBytes({ html: registerHtml(project, registerRows(set, [], rev?.id), rev?.id ?? '—', rev?.date ?? new Date().toISOString().slice(0, 10), set.issues, project.drawing?.company ?? project.info?.consultant ?? ''), cssPages: true })); titles.push('Drawing register'); }
+      if (set.register) { parts.push(await toBytes({ html: registerHtml(project, registerRows(set, sizes, rev?.id, project), rev?.id ?? '—', rev?.date ?? new Date().toISOString().slice(0, 10), set.issues, project.drawing?.company ?? project.info?.consultant ?? ''), cssPages: true })); titles.push('Drawing register'); }
       for (const p of pages) {
         const one = await toBytes({ html: p.html, cssPages: true });
         parts.push(one); titles.push(`${p.s.number}  ${p.s.title}`);
@@ -350,7 +358,7 @@ export async function exportEverythingZip(project: Project, set: DrawingSet, run
       }
       zip.file(`${safeFileName(`${project.name} drawing set`)}.pdf`, await (await import('../../docs/mergePdf')).mergePdfs(parts, `${project.name} · drawings · ${revisionStamp(project)}`, titles));
     }
-    zip.file(`${safeFileName(`${project.name} drawing register`)}.xlsx`, await (await import('../../docs/formWorkbook')).workbookBytes((await import('../../docs/registerWorkbook')).buildRegisterWorkbook(project, set)));
+    zip.file(`${safeFileName(`${project.name} drawing register`)}.xlsx`, await (await import('../../docs/formWorkbook')).workbookBytes((await import('../../docs/registerWorkbook')).buildRegisterWorkbook(project, set, sizes)));
     const m = await saveBinary(`${safeFileName(`${project.name} drawings`)}.zip`, await zip.generateAsync({ type: 'uint8array' }), 'ZIP', 'zip', 'application/zip', { output: 'drawingsZip', project });
     const notice = dxfExportNotice(dxf);
     if (m) onStatus(`${m} — ${dxf.length} DXF${toBytes ? ' + PDFs' : ' (PDFs need the desktop app)'} + register${notice ? ` — ${notice}` : ''}`);
@@ -385,7 +393,7 @@ export async function drawingSetPdfParts(project: Project, set: DrawingSet, run:
   const reg = !!set.register && withRegister && pages.length > 0;
   if (reg) {
     const sizes = pages.map((p) => [p.s.id, p.size] as [string, string]);
-    const rows = registerRows(only ? { ...set, sheets: set.sheets.filter((s) => only.includes(s.id)) } : set, sizes, rev?.id);
+    const rows = registerRows(only ? { ...set, sheets: set.sheets.filter((s) => only.includes(s.id)) } : set, sizes, rev?.id, project);
     parts.push(await toBytes({ html: registerHtml(project, rows, rev?.id ?? '—', rev?.date ?? new Date().toISOString().slice(0, 10), set.issues, project.drawing?.company ?? project.info?.consultant ?? ''), cssPages: true }));
   }
   for (const p of pages) parts.push(await toBytes({ html: p.html, cssPages: true }));

@@ -1,7 +1,10 @@
 import type { FeederResult, Status } from '../calc/electrical';
-import { cableSizeText, calculatedSourceText } from '../calc/electrical';
+import { cableSizeText, calculatedSourceText, resistanceFactor } from '../calc/electrical';
+import { systemVoltageText } from '../calc/boardVoltage';
+import { isMotor } from '../calc/motor';
+import { motorStartVdLimit } from '../calc/voltageDrop';
 import { breakerTypeOf } from '../calc/earthing';
-import { STATUS_TEXT } from '../calc/statusText';
+import { REPORT_STATUS_TEXT, STATUS_TEXT } from '../calc/statusText';
 import { boardRatedA, boardSummary } from '../calc/summary';
 import { settingsOf, type Feeder } from '../types';
 import type { CalcData, Cell, Scope, Section } from './studyReport';
@@ -43,19 +46,31 @@ export function structureSection(s: Section, data: CalcData, scope: Scope): Sect
       break;
     }
     case 'lf': {
-      const rs = res(circuits), onBoard = byBoard(rs);
-      s.criteria = [['Nominal', `${p.voltageV} V`], ['VD limit', `${p.vdLimitPct} %`], ...(p.vdTempC !== undefined ? [['Conductor temp', `${p.vdTempC} °C`] as [string, string]] : [])];
-      // Keep Feeders in the main body on normal projects (≤ 40 feeders); move to appendix + keep worst-per-board summary on large ones.
-      if (rs.length > 40) {
-        s.verification = { title: 'Voltage drop — worst circuit on each board', summaryOnly: true, headers: ['Board', 'Circuit', 'Calculated ΔV total (%)', 'Allowable (%)', 'Margin (%)', 'Status'],
-          rows: scope.boards.flatMap((b) => {
-            const here = onBoard(b.id);
-            if (!here.length) return [];
-            const w = here.reduce((a, r) => (r.vdTotalPct > a.vdTotalPct ? r : a));
-            return [[b.id, w.feeder.id, fig.pct(w.vdTotalPct), p.vdLimitPct, fig.pct(p.vdLimitPct - w.vdTotalPct), S(worst(here.map((r) => r.vdStatus)))]];
-          }) };
-        toAppendix(s, ['Feeders']);
-      }
+      const rs = res([...circuits, ...scope.finals].filter((f) => !f.generation)), onBoard = byBoard(rs);
+      const tempText = p.vdTempC !== undefined
+        ? `${p.vdTempC} °C (R20 × ${resistanceFactor(p.vdTempC).toFixed(3)}, IEC 60228)`
+        : 'Operating temperature (1.2 × R20, IEC 60228)';
+      s.inputs = [['Supply', sourceText(data, scope)], ['System', `${systemVoltageText(p)}, ${p.frequencyHz} Hz`], ['Loads', 'Design loads × demand factors (load schedules and feeders)']];
+      s.criteria = [
+        ['Voltage drop limit (source to load)', `${p.vdLimitPct} %`],
+        ['Conductor temperature', tempText],
+        ...(rs.some((r) => isMotor(r.feeder)) ? [['Motor starting voltage drop limit', `${motorStartVdLimit()} % (source to motor)`] as [string, string]] : [])
+      ];
+      // The worst circuit on each board is always shown; on large projects (> 40 circuits) the full Feeders listing moves to the appendix.
+      const large = rs.length > 40;
+      s.verification = { title: 'Voltage drop — worst circuit on each board', ...(large ? { summaryOnly: true } : {}), headers: ['Board', 'Circuit', 'Calculated ΔV total (%)', 'Allowable (%)', 'Margin (%)', 'Status'],
+        rows: scope.boards.flatMap((b) => {
+          const here = onBoard(b.id);
+          if (!here.length) return [];
+          const w = here.reduce((a, r) => {
+            const fa = Number.isFinite(a.vdTotalPct), fr = Number.isFinite(r.vdTotalPct);
+            if (fa !== fr) return fr ? a : r;
+            return r.vdTotalPct > a.vdTotalPct ? r : a;
+          });
+          const st: Cell = !Number.isFinite(w.vdTotalPct) ? { v: REPORT_STATUS_TEXT.data, s: 'data' } : S(worst(here.map((r) => r.vdStatus)));
+          return [[b.id, w.feeder.id, fig.pct(w.vdTotalPct), p.vdLimitPct, fig.pct(p.vdLimitPct - w.vdTotalPct), st]];
+        }) };
+      if (large) toAppendix(s, ['Feeders']);
       break;
     }
     case 'cable': {

@@ -98,6 +98,15 @@ const SETUP_KINDS: Record<SetupKind, true> = {
   building: true,
   boards: true,
   jobFolder: true,
+  addCircuits: true,
+  copyBoard: true,
+  addBoard: true,
+  issueRevision: true,
+  deleteBoard: true,
+  deleteCircuit: true,
+  moveBoard: true,
+  renameBuilding: true,
+  renameLevel: true,
   rename: true,
 };
 
@@ -106,6 +115,15 @@ type SetupProjectDetails = Extract<SetupCommand, { kind: 'projectDetails' }>;
 type SetupBuilding = Extract<SetupCommand, { kind: 'building' }>;
 type SetupBoards = Extract<SetupCommand, { kind: 'boards' }>;
 type SetupJobFolder = Extract<SetupCommand, { kind: 'jobFolder' }>;
+type SetupAddCircuits = Extract<SetupCommand, { kind: 'addCircuits' }>;
+type SetupCopyBoard = Extract<SetupCommand, { kind: 'copyBoard' }>;
+type SetupAddBoard = Extract<SetupCommand, { kind: 'addBoard' }>;
+type SetupIssueRevision = Extract<SetupCommand, { kind: 'issueRevision' }>;
+type SetupDeleteBoard = Extract<SetupCommand, { kind: 'deleteBoard' }>;
+type SetupDeleteCircuit = Extract<SetupCommand, { kind: 'deleteCircuit' }>;
+type SetupMoveBoard = Extract<SetupCommand, { kind: 'moveBoard' }>;
+type SetupRenameBuilding = Extract<SetupCommand, { kind: 'renameBuilding' }>;
+type SetupRenameLevel = Extract<SetupCommand, { kind: 'renameLevel' }>;
 type SetupRenameByLevel = Extract<SetupCommand, { kind: 'rename'; mode: 'byLevel' }>;
 type SetupRenameNumber = Extract<SetupCommand, { kind: 'rename'; mode: 'number' }>;
 type SetupRenameOne = Extract<SetupCommand, { kind: 'rename'; mode: 'one' }>;
@@ -146,6 +164,15 @@ const KEYS_PROJECT_DETAILS: Record<keyof SetupProjectDetails, true> = {
   consultant: true,
   contractor: true,
 };
+const KEYS_ADD_CIRCUITS: Record<keyof SetupAddCircuits, true> = { kind: true, panel: true, count: true, spare: true };
+const KEYS_COPY_BOARD: Record<keyof SetupCopyBoard, true> = { kind: true, from: true, to: true };
+const KEYS_ADD_BOARD: Record<keyof SetupAddBoard, true> = { kind: true, name: true, under: true };
+const KEYS_ISSUE_REVISION: Record<keyof SetupIssueRevision, true> = { kind: true, description: true };
+const KEYS_DELETE_BOARD: Record<keyof SetupDeleteBoard, true> = { kind: true, panel: true };
+const KEYS_DELETE_CIRCUIT: Record<keyof SetupDeleteCircuit, true> = { kind: true, circuit: true };
+const KEYS_MOVE_BOARD: Record<keyof SetupMoveBoard, true> = { kind: true, panel: true, to: true };
+const KEYS_RENAME_BUILDING: Record<keyof SetupRenameBuilding, true> = { kind: true, from: true, to: true };
+const KEYS_RENAME_LEVEL: Record<keyof SetupRenameLevel, true> = { kind: true, building: true, level: true, to: true };
 const KEYS_BUILDING: Record<keyof SetupBuilding, true> = { kind: true, name: true, levels: true };
 const KEYS_BOARDS: Record<keyof SetupBoards, true> = { kind: true, groups: true };
 const KEYS_BOARD_GROUP: Record<keyof BoardGroup, true> = {
@@ -214,8 +241,25 @@ export const ALL_CLASSES = [
 
 export type ClassName = (typeof ALL_CLASSES)[number];
 
+/** The classes added with the create and change commands (plan steps 2 and 3). The 15 above stay the frozen legacy
+ * set that testset, fresh, fresh2, fresh3 and fresh4 are built on. */
+export const NEW_CLASSES = [
+  'setup.addCircuits',
+  'setup.copyBoard',
+  'setup.addBoard',
+  'setup.issueRevision',
+  'setup.deleteBoard',
+  'setup.deleteCircuit',
+  'setup.moveBoard',
+  'setup.renameBuilding',
+  'setup.renameLevel',
+] as const;
+export type NewClassName = (typeof NEW_CLASSES)[number];
+export const ALL_CLASSES_V2 = [...ALL_CLASSES, ...NEW_CLASSES] as const;
+export type AnyClassName = ClassName | NewClassName;
+
 /** Map any Reading to one of the 15 test classes (or 'unclear'). */
-export function classOf(reading: Reading, _tag?: string): ClassName | 'unclear' {
+export function classOf(reading: Reading, _tag?: string): AnyClassName | 'unclear' {
   switch (reading.type) {
     case 'setup': {
       const cmd = reading.command;
@@ -228,6 +272,24 @@ export function classOf(reading: Reading, _tag?: string): ClassName | 'unclear' 
           return 'setup.boards';
         case 'jobFolder':
           return 'setup.jobFolder';
+        case 'addCircuits':
+          return 'setup.addCircuits';
+        case 'copyBoard':
+          return 'setup.copyBoard';
+        case 'addBoard':
+          return 'setup.addBoard';
+        case 'issueRevision':
+          return 'setup.issueRevision';
+        case 'deleteBoard':
+          return 'setup.deleteBoard';
+        case 'deleteCircuit':
+          return 'setup.deleteCircuit';
+        case 'moveBoard':
+          return 'setup.moveBoard';
+        case 'renameBuilding':
+          return 'setup.renameBuilding';
+        case 'renameLevel':
+          return 'setup.renameLevel';
         case 'rename':
           switch (cmd.mode) {
             case 'byLevel':
@@ -409,6 +471,65 @@ function validateSetupCommand(cmd: unknown, errors: string[]): void {
       checkUnknownKeys(cmd, KEYS_JOB_FOLDER, 'command', errors);
       if (!isNonEmptyString(cmd.template)) {
         errors.push('command.template: must be a non-empty string');
+      }
+      break;
+    }
+    case 'addCircuits': {
+      checkUnknownKeys(cmd, KEYS_ADD_CIRCUITS, 'command', errors);
+      if (!isNonEmptyString(cmd.panel)) errors.push('command.panel: must be a non-empty string');
+      if (typeof cmd.count !== 'number' || !Number.isInteger(cmd.count) || cmd.count < 1 || cmd.count > 24) {
+        errors.push('command.count: must be an integer from 1 to 24');
+      }
+      if (typeof cmd.spare !== 'boolean') errors.push('command.spare: must be a boolean');
+      break;
+    }
+    case 'copyBoard': {
+      checkUnknownKeys(cmd, KEYS_COPY_BOARD, 'command', errors);
+      for (const f of ['from', 'to'] as const) {
+        if (!isNonEmptyString(cmd[f])) errors.push(`command.${f}: must be a non-empty string`);
+      }
+      break;
+    }
+    case 'addBoard': {
+      checkUnknownKeys(cmd, KEYS_ADD_BOARD, 'command', errors);
+      for (const f of ['name', 'under'] as const) {
+        if (!isNonEmptyString(cmd[f])) errors.push(`command.${f}: must be a non-empty string`);
+      }
+      break;
+    }
+    case 'issueRevision': {
+      checkUnknownKeys(cmd, KEYS_ISSUE_REVISION, 'command', errors);
+      if (!isNonEmptyString(cmd.description)) errors.push('command.description: must be a non-empty string');
+      break;
+    }
+    case 'deleteBoard': {
+      checkUnknownKeys(cmd, KEYS_DELETE_BOARD, 'command', errors);
+      if (!isNonEmptyString(cmd.panel)) errors.push('command.panel: must be a non-empty string');
+      break;
+    }
+    case 'deleteCircuit': {
+      checkUnknownKeys(cmd, KEYS_DELETE_CIRCUIT, 'command', errors);
+      if (!isNonEmptyString(cmd.circuit)) errors.push('command.circuit: must be a non-empty string');
+      break;
+    }
+    case 'moveBoard': {
+      checkUnknownKeys(cmd, KEYS_MOVE_BOARD, 'command', errors);
+      for (const f of ['panel', 'to'] as const) {
+        if (!isNonEmptyString(cmd[f])) errors.push(`command.${f}: must be a non-empty string`);
+      }
+      break;
+    }
+    case 'renameBuilding': {
+      checkUnknownKeys(cmd, KEYS_RENAME_BUILDING, 'command', errors);
+      for (const f of ['from', 'to'] as const) {
+        if (!isNonEmptyString(cmd[f])) errors.push(`command.${f}: must be a non-empty string`);
+      }
+      break;
+    }
+    case 'renameLevel': {
+      checkUnknownKeys(cmd, KEYS_RENAME_LEVEL, 'command', errors);
+      for (const f of ['building', 'level', 'to'] as const) {
+        if (!isNonEmptyString(cmd[f])) errors.push(`command.${f}: must be a non-empty string`);
       }
       break;
     }
@@ -662,6 +783,24 @@ export function describeReading(reading: Reading): string {
         }
         case 'jobFolder':
           return `create job folder from ${cmd.template} template`;
+        case 'addCircuits':
+          return `add ${cmd.count} ${cmd.spare ? 'spare ways' : 'circuits'} to ${cmd.panel}`;
+        case 'copyBoard':
+          return `copy ${cmd.from} as ${cmd.to}`;
+        case 'addBoard':
+          return `add ${cmd.name} under ${cmd.under}`;
+        case 'issueRevision':
+          return `issue revision (${cmd.description})`;
+        case 'deleteBoard':
+          return `delete ${cmd.panel}`;
+        case 'deleteCircuit':
+          return `delete circuit ${cmd.circuit}`;
+        case 'moveBoard':
+          return `move ${cmd.panel} under ${cmd.to}`;
+        case 'renameBuilding':
+          return `rename ${cmd.from} to ${cmd.to}`;
+        case 'renameLevel':
+          return `rename level ${cmd.level} in ${cmd.building} to ${cmd.to}`;
         case 'rename':
           if (cmd.mode === 'byLevel') {
             const target = cmd.types ? cmd.types.join('/') : 'all panels';

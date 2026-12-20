@@ -36,3 +36,21 @@ export const feederVoltageV = (project: { voltageV: number; boards?: Board[] }, 
  * runs at the secondary voltage Vs; the breaker sits on the board above, at Vp, so its current is the cable's current × Vs / Vp. */
 export const breakerSideRatio = (project: { voltageV: number; boards?: Board[] }, f: Pick<Feeder, 'boardId' | 'feedsBoardId' | 'inlineTx'>): number =>
   f.inlineTx && f.feedsBoardId ? boardVoltageV(project, f.feedsBoardId) / boardVoltageV(project, f.boardId) : 1;
+
+/** Distinct positive board voltages in the project (descending, V), falling back to `[project.voltageV]`. */
+export function systemVoltagesV(project: { voltageV: number; boards?: Board[] }): number[] {
+  const vs = new Set<number>();
+  if (positive(project.voltageV)) vs.add(project.voltageV);
+  for (const b of project.boards ?? []) {
+    const v = boardVoltageV(project, b.id);
+    if (positive(v)) vs.add(v);
+  }
+  return [...vs].sort((a, b) => b - a);
+}
+
+/** Single voltage as "400 V", multi-voltage networks as "11 kV / 400 V". */
+export function systemVoltageText(project: { voltageV: number; boards?: Board[] }): string {
+  const vs = systemVoltagesV(project);
+  if (vs.length <= 1) return `${vs[0] ?? project.voltageV} V`;
+  return vs.map((v) => (v >= 1000 ? `${+(v / 1000).toFixed(3)} kV` : `${v} V`)).join(' / ');
+}

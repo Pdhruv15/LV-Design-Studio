@@ -1,4 +1,5 @@
 import { guardRequest } from './guard';
+import { parseChangeSentence } from './changeSentences';
 import {
   buildBoardLookup,
   levelRank,
@@ -44,6 +45,11 @@ export type SetupCommand =
   | { kind: 'copyBoard'; from: string; to: string }
   | { kind: 'addBoard'; name: string; under: string }
   | { kind: 'issueRevision'; description: string }
+  | { kind: 'deleteBoard'; panel: string }
+  | { kind: 'deleteCircuit'; circuit: string }
+  | { kind: 'moveBoard'; panel: string; to: string }
+  | { kind: 'renameBuilding'; from: string; to: string }
+  | { kind: 'renameLevel'; building: string; level: string; to: string }
   | {
       kind: 'rename';
       mode: 'byLevel';
@@ -101,6 +107,9 @@ export type Reading =
     };
 
 export interface ReaderOptions {
+  /** Read the fixed delete / move / rename-building sentences as commands (default). The offline model's training and
+   * scoring tools turn this off until the model is trained on those classes (plan step 4). */
+  changeCommands?: boolean;
   extraTerms?: Record<string, BoardType>;
   maxBoards?: number;
 }
@@ -1199,9 +1208,15 @@ export function readCommand(text: string, opts?: ReaderOptions): Reading {
       return { v: 1, type: 'unclear', ask: MSG_DEFAULT_UNCLEAR };
     }
 
-    const guarded = guardRequest(rawLine, opts?.maxBoards);
+    const guarded = guardRequest(rawLine, opts?.maxBoards, opts?.changeCommands !== false);
     if (guarded) {
       return guarded;
+    }
+
+    // Fixed change sentences (delete, move, rename a building or level): two confirmations in the app
+    const change = opts?.changeCommands === false ? null : parseChangeSentence(rawLine);
+    if (change) {
+      return { v: 1, type: 'setup', command: change };
     }
 
     const norm = normalizeSpaces(rawLine);

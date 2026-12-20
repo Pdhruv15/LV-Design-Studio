@@ -177,10 +177,11 @@ describe('lean study sections and per-study appendices (step 4)', () => {
   });
   it('moves full per-circuit listings to one titled appendix per study, listed in contents, without duplicating Cable schedule or Calculation basis', () => {
     expect(html).toContain('Appendix A — Cable and breaker sizing — full circuit listing');
-    expect(html).toContain('Appendix B — Short circuit study — detailed fault tables');
-    expect(html).toContain('Appendix C — Earth fault loop — full circuit listing');
-    expect(html).toContain('Appendix D — Protection discrimination — full breaker pairs');
-    expect(html).toContain('Appendix E — Phase balance — full circuit listing');
+    expect(html).toContain('Appendix B — Load flow and voltage drop — full feeder listing');
+    expect(html).toContain('Appendix C — Short circuit study — detailed fault tables');
+    expect(html).toContain('Appendix D — Earth fault loop — full circuit listing');
+    expect(html).toContain('Appendix E — Protection discrimination — full breaker pairs');
+    expect(html).toContain('Appendix F — Phase balance — full circuit listing');
     expect(html).toContain('href="#app-A"');
     const studyPart = html.slice(html.indexOf('class="study"'), html.indexOf('class="appendix"'));
     expect(studyPart).not.toContain('Cables and breakers — final circuits');

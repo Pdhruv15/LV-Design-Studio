@@ -72,12 +72,13 @@ describe('calculation report page 1', () => {
     // Full per-circuit listings sit in titled per-study appendices at the end, ending with Calculation record
     const appPart = html.slice(html.indexOf('class="calc appendix"'));
     expect(appPart).toContain('Appendix A — Cable and breaker sizing — full circuit listing');
-    expect(appPart).toContain('Appendix B — Short circuit study — detailed fault tables');
-    expect(appPart).toContain('Appendix C — Earth fault loop — full circuit listing');
-    expect(appPart).toContain('Appendix D — Protection discrimination — full breaker pairs');
-    expect(appPart).toContain('Appendix E — Calculation record');
+    expect(appPart).toContain('Appendix B — Load flow and voltage drop — full feeder listing');
+    expect(appPart).toContain('Appendix C — Short circuit study — detailed fault tables');
+    expect(appPart).toContain('Appendix D — Earth fault loop — full circuit listing');
+    expect(appPart).toContain('Appendix E — Protection discrimination — full breaker pairs');
+    expect(appPart).toContain('Appendix F — Calculation record');
     expect(appPart).toContain('DB-GF1-R1');
-    expect(html.indexOf('id="app-E"')).toBeGreaterThan(html.indexOf('id="assumptions"'));
+    expect(html.indexOf('id="app-F"')).toBeGreaterThan(html.indexOf('id="assumptions"'));
     expect(html).not.toContain('Cable schedule');
   });
 

@@ -92,7 +92,8 @@ export function unresolvedChecks(sections: Section[]): Unresolved[] {
       }
     }
   }
-  return out.sort((a, b) => (a.status === b.status ? 0 : a.status === 'bad' ? -1 : 1));
+  const rank = (s: Exclude<ReportStatus, 'ok'>) => (s === 'bad' || s === 'data' ? 0 : 1);
+  return out.sort((a, b) => rank(a.status) - rank(b.status));
 }
 
 /** Keeps every FAIL individually and groups repeated non-fail warnings by board (and study/status). */
