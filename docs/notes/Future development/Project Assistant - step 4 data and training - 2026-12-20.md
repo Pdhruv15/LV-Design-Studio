@@ -8,7 +8,7 @@ Status 2026-12-20. Data side of step 4 is built (branch `claude/assistant-step4-
 - The sentence wording was drafted by Gemini and checked by tests; only our own made-up names are used.
 
 ## What blocks training
-1. The model environment is gone (`tools/assistant-model/.venv`). Decision for the user: which base model, and is its licence fine for this use.
+1. The model environment is gone (`tools/assistant-model/.venv`) and the weights with it. The base model used so far was Qwen2.5-0.5B-Instruct (Apache-2.0), LoRA-trained with MLX; it needs a fresh download (about 1 GB) and an MLX install. Needs the user's go-ahead to download.
 2. Plan decision 4: the provider's terms on training with AI-written sentences are unchecked. Nothing may ship before this is answered. If the answer is no, drop the three AI-drafted files and write the templates by hand.
 3. `checks.py` guard needs a redesign for model-first reading (plan step 5).
 
