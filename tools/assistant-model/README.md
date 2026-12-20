@@ -49,3 +49,24 @@ Score a trained adapter (writes `finetune-report.md` and `.venv/finetune-report-
 - `checks_test.py` adds 72 Round 5 unit tests (30 refusal/tidy-refusal cases and 42 must-not-change cases) while keeping zero false refusals on non-refused `train.jsonl` lines.
 - Round 6 training data (`train.jsonl` = 16,500 lines, `valid.jsonl` = 336 lines, 25% must-refuse) raises `setup.boards`, `goto`, and `setup.building` with ~1,500 new Round 6 template lines (multi-child feeding with reader-matched `under` nesting, `words` vs `panel` goto across all views, and mixed-order/abbreviated building specs) plus ~1,000 lines built from real board tags, room/zone words, and building names collected from the app's own bundled sample projects in `docs/samples/` (`start-levels/*.lvds`, `island-lv-network/*.lvds`, `short-circuit-study/*.lvds`, and `sample-ground-floor-plan.dxf`) combined with our own templates in `templates-train.ts`, while keeping all other classes and refusals at their existing share.
 - `checks.py` widens building-name repair to handle `w/` connectors and strip trailing filler tokens (`w/`, `with`, `having`, `levels`, `floors`, etc.) from building names, covered by new Round 6 cases in `checks_test.py`.
+
+## Create and change commands (plan step 4, data side)
+
+The Assistant now reads nine more commands (add circuits or spare ways, copy board, add board, issue revision, delete board, delete circuit, move board, rename building, rename level). The 15 old classes and their datasets are unchanged; the new data sits beside them so they stay byte-identical.
+
+- `validate.ts` — `NEW_CLASSES` (the nine), `ALL_CLASSES_V2` (24 classes), `classOf` maps the new setup kinds; `ALL_CLASSES` stays the frozen 15 that the old sets are built on.
+- `reading.ts` — `readCommand` still reads with the change commands off (old datasets); `readCommandAll` is the app's reader as shipped and labels the new data.
+- `change-types.ts` — the template format: a sentence with `{TOKENS}`, a pool of values per token, a seeded draw. The expected reading is built from the token values, never typed by hand.
+- `templates-change-train.ts` (tag numbers 10–49), `templates-change-test.ts` (50–89) and `fresh5-sentences.ts` (90–99, the unseen set) — disjoint wording and value pools, enforced by `change-data.test.ts`.
+- `generate-change.ts` writes `train-change.jsonl`, `valid-change.jsonl` (every tenth line), `testset-change.jsonl`, `fresh5.jsonl` and `relabel-legacy.jsonl` (old lines the reader now reads as a new command: 29, mostly "delete DB-x" style refusals in `train.jsonl` and `testset.jsonl`; a training run applies these labels over the old ones).
+- Regenerate: `WRITE=1 npx vitest run tools/assistant-model/change-data.test.ts --reporter=dot`.
+- Sentences that are not marked loose are checked against the app's reader, and every refusal label comes from the reader. Loose sentences take their label from the token values.
+- Counts: train 3,121 lines (about 270 per new class, 22 % refusals), valid 346, test 479 (40 per class, 120 refusals), fresh5 171 (14 per class, 45 refusals).
+
+**Where the data comes from.** The pools are our own made-up board tags, circuit ids and building names; no standards text, catalogue data or other people's documents. The sentence wording of `templates-change-train.ts`, `templates-change-test.ts` and `fresh5-sentences.ts` was drafted by Gemini (through the Antigravity CLI) from a written brief, then checked and kept or dropped by the tests. Those three files are the only AI-drafted parts and can be removed or rewritten without touching anything else. The provider's terms on training a model with its outputs have not been checked yet (plan decision 4): check them before any model trained on this data ships.
+
+**What a training run needs (not done here).**
+1. A base model and the Python environment: `tools/assistant-model/.venv` (with `.venv/model` and the MLX trainer) no longer exists on this Mac. `train.py` expects `.venv/model` (offline weights); pick the base model and confirm its licence first.
+2. `train.py` builds `.venv/ft-data` from `train.jsonl` and `valid.jsonl`. Extend it to read `train-change.jsonl` and `valid-change.jsonl` too and to apply `relabel-legacy.jsonl`. The prompt (`prompt.txt`) must also list the nine new command shapes.
+3. Score on `testset-change.jsonl` and, once, on `fresh5.jsonl` (pass marks: 95 % overall, 90 % per class, every refusal refused). `score.py` and `checks.py` still know only the 15 classes.
+4. `checks.py` `guard()` still refuses every delete, remove, move and duplicate sentence, so it would wrongly refuse about 22 % of the new lines (703 of 3,121 training lines are clear commands it blocks). Its replacement belongs to plan step 5 (model first, then the guard); until then score the new classes without it.

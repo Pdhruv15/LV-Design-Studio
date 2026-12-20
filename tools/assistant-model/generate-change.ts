@@ -56,7 +56,9 @@ function fromTemplates(
   for (const r of refusals) {
     for (const values of combinations(r.text, r.slots, r.take ?? 4, rng)) {
       const text = renderText(r.text, values);
-      add({ text, expected: readCommandAll(text) });
+      // A refusal template only counts where the reader really refuses; looser sentences it asks about stay out.
+      const got = readCommandAll(text);
+      if (got.type === 'refused') add({ text, expected: got });
     }
   }
   return rows;

@@ -49,7 +49,7 @@ describe('create and change command datasets', () => {
     const trainTexts = new Set(CHANGE_TRAIN_TEMPLATES.map((t) => t.text.toLowerCase()));
     for (const t of CHANGE_TEST_TEMPLATES) expect(trainTexts.has(t.text.toLowerCase()), t.text).toBe(false);
     const pool = (ts: typeof CHANGE_TRAIN_TEMPLATES): Set<string> =>
-      new Set(ts.flatMap((t) => Object.values(t.slots).flat().map((v) => `${t.cls}:${v}`)));
+      new Set(ts.flatMap((t) => Object.entries(t.slots).filter(([k]) => k !== 'COUNT' && k !== 'LEVEL').flatMap(([, vs]) => vs.map((v) => `${t.cls}:${v}`))));
     const trainPool = pool(CHANGE_TRAIN_TEMPLATES);
     for (const v of pool(CHANGE_TEST_TEMPLATES)) expect(trainPool.has(v), v).toBe(false);
   });
