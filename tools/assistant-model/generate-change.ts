@@ -14,7 +14,7 @@ import { buildLeakChecker } from './generate';
 import { normalise } from './normalise';
 import { readCommandAll } from './reading';
 import { CHANGE_TEST_REFUSALS, CHANGE_TEST_TEMPLATES } from './templates-change-test';
-import { CHANGE_TRAIN_REFUSALS, CHANGE_TRAIN_TEMPLATES } from './templates-change-train';
+import { CHANGE_TRAIN_REFUSALS, CHANGE_TRAIN_REFUSALS_MORE, CHANGE_TRAIN_TEMPLATES } from './templates-change-train';
 import { classOf, validateReading } from './validate';
 
 /**
@@ -99,7 +99,7 @@ export function generateChange(dir: string): ChangeBundle {
   const fresh5 = fromSentences();
   const heldOut = [...test, ...fresh5].map((r) => r.text);
   const leaks = buildLeakChecker(heldOut);
-  const all = fromTemplates(CHANGE_TRAIN_TEMPLATES, CHANGE_TRAIN_REFUSALS, 4001).filter((r) => !leaks(r.text));
+  const all = fromTemplates(CHANGE_TRAIN_TEMPLATES, [...CHANGE_TRAIN_REFUSALS, ...CHANGE_TRAIN_REFUSALS_MORE], 4001).filter((r) => !leaks(r.text));
   // Every tenth training line is held out for validation (the mlx trainer reports loss on it).
   const train = all.filter((_r, i) => i % 10 !== 9);
   const valid = all.filter((_r, i) => i % 10 === 9);

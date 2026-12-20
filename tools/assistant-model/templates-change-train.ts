@@ -686,3 +686,16 @@ export const CHANGE_TRAIN_REFUSALS: readonly ChangeRefusal[] = [
   { text: 'add {COUNT} SMDBs under {PARENT}', slots: { COUNT: BIG_BOARD_COUNTS, PARENT: MDB_A }, take: 12 },
   { text: 'add {COUNT} EDBs under {PARENT}', slots: { COUNT: BIG_BOARD_COUNTS, PARENT: ESMDB_A }, take: 12 },
 ];
+
+/** More refusals: the Assistant cannot delete a building or a level, or choose a size while adding a board. */
+export const CHANGE_TRAIN_REFUSALS_MORE: readonly ChangeRefusal[] = [
+  { text: 'delete {BUILDING}', slots: { BUILDING: ['Tower A', 'Tower B', 'Block 3', 'Villa 7', 'Wing North', 'Podium 2'] } },
+  { text: 'remove {BUILDING} from the project', slots: { BUILDING: ['Tower C', 'Block 5', 'Villa 21', 'Annex 1', 'Plaza One'] } },
+  { text: 'get rid of {BUILDING}', slots: { BUILDING: ['Tower D', 'Block 8', 'Villa 7', 'Wing West', 'North Block'] } },
+  { text: 'delete level {LEVEL} in {BUILDING}', slots: { LEVEL: ['GF', '1F', '2F', 'B1', 'RF'], BUILDING: ['Tower A', 'Block 3', 'Villa 7', 'Wing North'] } },
+  { text: 'remove the {LEVEL} floor from {BUILDING}', slots: { LEVEL: ['GF', '1F', '3F', 'B2', 'RF'], BUILDING: ['Tower B', 'Block 5', 'Villa 21', 'Annex 1'] } },
+  { text: 'add {NAME} under {UNDER} on {SIZE} cable', slots: { NAME: ['DB-21', 'DB-22', 'EDB-23', 'DB-24'], UNDER: ['SMDB-31', 'SMDB-32', 'ESMDB-33', 'MDB-34'], SIZE: ['4C x 16 sqmm', '4C x 35', '95 sqmm', '4 core 70mm2'] } },
+  { text: 'create {NAME} fed by {UNDER} with a {AMPS} A breaker', slots: { NAME: ['DB-25', 'DB-26', 'EDB-27', 'DB-28'], UNDER: ['SMDB-35', 'SMDB-36', 'MDB-37', 'ESMDB-38'], AMPS: ['63', '100', '125', '250'] } },
+  { text: 'add {NAME} below {UNDER} sized for {KW} kW', slots: { NAME: ['DB-29', 'DB-30', 'EDB-31', 'DB-32'], UNDER: ['SMDB-39', 'SMDB-40', 'MDB-41', 'ESMDB-42'], KW: ['25', '40', '60', '90'] } },
+  { text: 'add {COUNT} circuits to {PANEL} at {AMPS} A each', slots: { COUNT: ['2', '4', 'six', '8'], PANEL: ['DB-11', 'SMDB-12', 'EDB-13', 'DB-14'], AMPS: ['16', '20', '32', '10'] } },
+];

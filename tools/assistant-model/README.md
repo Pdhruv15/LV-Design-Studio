@@ -70,3 +70,14 @@ The Assistant now reads nine more commands (add circuits or spare ways, copy boa
 2. `train.py` builds `.venv/ft-data` from `train.jsonl` and `valid.jsonl`. Extend it to read `train-change.jsonl` and `valid-change.jsonl` too and to apply `relabel-legacy.jsonl`. The prompt (`prompt.txt`) must also list the nine new command shapes.
 3. Score on `testset-change.jsonl` and, once, on `fresh5.jsonl` (pass marks: 95 % overall, 90 % per class, every refusal refused). `score.py` and `checks.py` still know only the 15 classes.
 4. `checks.py` `guard()` still refuses every delete, remove, move and duplicate sentence, so it would wrongly refuse about 22 % of the new lines (703 of 3,121 training lines are clear commands it blocks). Its replacement belongs to plan step 5 (model first, then the guard); until then score the new classes without it.
+
+### Round 7 and 8 (create and change commands), model alone, no rules-first, no checks
+
+Environment rebuilt 2026-12-20: Qwen2.5-0.5B-Instruct (Apache-2.0), mlx-lm 0.29, LoRA rank 8 on 12 layers. `train.py` now also reads `train-change.jsonl` / `valid-change.jsonl`, applies `relabel-legacy.jsonl`, and drops old single-board delete / move / copy refusals that would teach the opposite (112 lines). `prompt.txt` lists the nine new kinds (197 tokens, limit 200). `score.py` knows the 24 classes.
+
+| Round | Training | New test set (479) | Old test set (950) |
+|---|---|---|---|
+| 7 | 5,000 iterations from the base model | 431 / 479 (90 %), refusals 114 / 120 | 896 / 950 (94 %) |
+| 8 | 2,500 more iterations, conflicting old refusals dropped, 9 refusal templates added | 441 / 479 (92 %), refusals 114 / 120 | 890 / 950 (94 %) |
+
+Pass mark (95 % overall, 90 % per class, every refusal refused) is not met by the model alone. Remaining misses are mostly genuine confusions: "hang X off Y" and "create X on Y" read as move board, "pull X out of the schedule" refused, building rename with the two names swapped, circuit ids read as boards, and several-board moves read as one. `fresh5.jsonl` has not been scored: it stays unseen until the test set passes. Reports: `r7-*.md`, `r8-*.md`.

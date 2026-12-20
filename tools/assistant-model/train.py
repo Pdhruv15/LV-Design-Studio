@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import types
 from pathlib import Path
@@ -26,6 +27,10 @@ DEFAULT_MODEL_DIR = HERE / ".venv" / "model"
 PROMPT_PATH = HERE / "prompt.txt"
 TRAIN_IN_PATH = HERE / "train.jsonl"
 VALID_IN_PATH = HERE / "valid.jsonl"
+# Create and change commands (plan step 4): extra rows, plus old lines whose reading changed (relabel-legacy.jsonl).
+TRAIN_CHANGE_PATH = HERE / "train-change.jsonl"
+VALID_CHANGE_PATH = HERE / "valid-change.jsonl"
+RELABEL_PATH = HERE / "relabel-legacy.jsonl"
 FT_DATA_DIR = HERE / ".venv" / "ft-data"
 ADAPTERS_ROOT = HERE / ".venv" / "adapters"
 
@@ -60,6 +65,29 @@ def to_chat_record(system_prompt: str, row: Dict[str, Any]) -> Dict[str, Any]:
             {"role": "assistant", "content": target},
         ]
     }
+
+
+_TAG_RE = re.compile(r"\b(?:lv-?mdb|lv-?emdb|esmdb|emdb|emcc|smdb|mdb|mcc|edb|db)[\s-]?[a-z]*\d+[a-z0-9-]*\b", re.I)
+_DELETE_RE = re.compile(r"\b(delete|remove|drop|discard|wipe|erase|strip out|take out|bin|scrap|get rid of|del|rm)\b", re.I)
+_MOVE_RE = re.compile(r"\b(move|relocate|shift|reparent|re-?parent|re-?feed)\b", re.I)
+_COPY_RE = re.compile(r"\b(copy|duplicate|clone|dup)\b", re.I)
+_NOT_ONE_RE = re.compile(r"\b(all|every|each|circuit|from the project|from (?:block|wing|tower|villa|level)|level|floor|\d+f|l\d+)\b", re.I)
+
+
+def conflicts_with_new_commands(row: Dict[str, Any]) -> bool:
+    """An old 'edit' refusal for a single-board delete, move or copy: the Assistant now does these, so the line would teach the opposite."""
+    exp = row["expected"]
+    if exp.get("type") != "refused" or exp.get("reason") != "edit":
+        return False
+    text = row["text"]
+    tags = {t.lower().replace(" ", "-") for t in _TAG_RE.findall(text)}
+    if _NOT_ONE_RE.search(text):
+        return False
+    if len(tags) == 1 and _DELETE_RE.search(text):
+        return True
+    if len(tags) == 2 and (_MOVE_RE.search(text) or _COPY_RE.search(text)) and not re.search(r"\b(swap|over|and)\b", text, re.I):
+        return True
+    return False
 
 
 def write_chat_jsonl(path: Path, records: List[Dict[str, Any]]) -> None:
@@ -103,6 +131,22 @@ def prepare_data(model_dir: Path) -> Tuple[int, int, int, int, int]:
     system_prompt = PROMPT_PATH.read_text(encoding="utf-8").strip()
     train_rows = load_jsonl(TRAIN_IN_PATH)
     valid_rows = load_jsonl(VALID_IN_PATH)
+    if TRAIN_CHANGE_PATH.exists():
+        relabel = {
+            r["text"]: r["expected"]
+            for r in (load_jsonl(RELABEL_PATH) if RELABEL_PATH.exists() else [])
+            if r["file"] in ("train.jsonl", "valid.jsonl")
+        }
+        for rows in (train_rows, valid_rows):
+            for row in rows:
+                if row["text"] in relabel:
+                    row["expected"] = relabel[row["text"]]
+        n_before = len(train_rows) + len(valid_rows)
+        train_rows = [r for r in train_rows if not conflicts_with_new_commands(r)]
+        valid_rows = [r for r in valid_rows if not conflicts_with_new_commands(r)]
+        print(f"Dropped {n_before - len(train_rows) - len(valid_rows)} old single-board delete/move/copy refusals")
+        train_rows += load_jsonl(TRAIN_CHANGE_PATH)
+        valid_rows += load_jsonl(VALID_CHANGE_PATH)
 
     train_chat = [to_chat_record(system_prompt, r) for r in train_rows]
     valid_chat = [to_chat_record(system_prompt, r) for r in valid_rows]
