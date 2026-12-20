@@ -9,7 +9,7 @@ import { cableSizeText, feedsFault, GENERATOR_XD_SUBTRANSIENT_PCT, INVERTER_FAUL
 import type { EarthingResult } from '../calc/earthing';
 import { phaseBalance, PHASE_UNBALANCE_CHECK_PCT } from '../calc/phaseBalance';
 import { unbalancedFlow, VOLTAGE_UNBALANCE_LIMIT_PCT } from '../calc/unbalancedFlow';
-import { breakerTypeOf, cpcOf, disconnectionLabel, evaluateStandbyEarthingAll, sensitivityMarginOf } from '../calc/earthing';
+import { breakerTypeOf, cpcOf, disconnectionLabel, evaluateStandbyEarthingAll } from '../calc/earthing';
 import type { SelectivityResult } from '../calc/protection';
 import { isScheduleCircuit } from '../calc/loadSchedule';
 import { boardRatedA, boardSummary, boardsInSupplyOrder } from '../calc/summary';
@@ -50,6 +50,7 @@ import { onMvSide } from '../diagram/mvArrangement';
 import { mvBusCases, mvSourceChecks, mvSwitchgearCheck } from '../calc/mvChecks';
 import { mvGradingChains, type MvGradingChain } from '../calc/mvGrading';
 import { mvFirmKva, mvRatedKva, mvSourceFormsIsland, mvSourceGridId, mvSourceIsMachine, mvSourcesOf } from '../calc/mvSources';
+import { groupBy } from '../util/sets';
 
 /** Submission reports for chosen studies on a chosen part of the network:
  * e.g. only the short circuit study, only for MDB-3 and what it feeds.
@@ -154,8 +155,9 @@ export function scopeText(project: Project, scope: Scope): string {
 
 /** Text, a plain number, a calculated figure (printed with its format, a real number in Excel) or a value with a status. */
 export type Cell = string | number | Figure | { v: string | number; s: ReportStatus };
-/** `appendix`: a long detail table printed in the appendices, not in the section. */
-export interface Table { title?: string; headers: string[]; rows: Cell[][]; appendix?: boolean | import('./appendices').AppendixKind }
+/** `appendix`: a full per-circuit / detail table printed in the study's appendix, not in the main body.
+ * `summaryOnly`: a board-level rollup summary whose underlying rows are checked in another table (skipped by unresolvedChecks). */
+export interface Table { title?: string; headers: string[]; rows: Cell[][]; appendix?: boolean | import('./appendices').AppendixKind; summaryOnly?: boolean }
 export interface Section {
   key: StudyReportKind;
   title: string;
@@ -163,10 +165,9 @@ export interface Section {
   summary: { label: string; value: string; status?: Status }[];
   tables: Table[];
   statuses: Status[];
-  /** Standard layout (calcSections.ts): inputs, design criteria, feeder cards, verification. */
+  /** Compact basis / criteria strip (rendered inline under the heading). */
   inputs?: [string, string][];
   criteria?: [string, string][];
-  cards?: { title: string; rows: [string, Cell][] }[];
   verification?: Table;
 }
 
@@ -182,6 +183,7 @@ const S = (s: Status): Cell => ({ v: LABEL[s], s });
 const NOT_CHECKED: Cell = { v: REPORT_STATUS_TEXT.nc, s: 'nc' };
 const worst = (xs: Status[]): Status => (xs.includes('bad') ? 'bad' : xs.includes('warn') ? 'warn' : 'ok');
 const tally = (xs: Status[]) => `${xs.filter((x) => x === 'ok').length} pass · ${xs.filter((x) => x === 'warn').length} warning · ${xs.filter((x) => x === 'bad').length} fail`;
+const pwf = (xs: Status[]) => `${xs.filter((x) => x === 'ok').length} / ${xs.filter((x) => x === 'warn').length} / ${xs.filter((x) => x === 'bad').length}`;
 
 const MV_KIND_LABEL: Record<MvSourceKind, string> = {
   generator: 'Genset',
@@ -403,6 +405,8 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
     const sums = scope.boards.map((b) => boardSummary(p, b));
     // Every breaker in scope, final circuits included.
     const rs = res([...circuits, ...scope.finals]);
+    const rsByBoard = groupBy(rs, (r) => r.feeder.boardId);
+    const nonPassing = rs.filter((r) => r.icuStatus !== 'ok');
     const making = rs.filter((r) => r.making);
     const incs = scope.boards.map((b) => incomerBreakerCheck(p, b)).filter((c): c is IncomerBreakerCheck => !!c);
     const statuses = [...rs.map((r) => r.icuStatus), ...making.map((r) => r.making!.status), ...incs.map((c) => c.status)];
@@ -410,6 +414,7 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
     const pu3 = (v: number) => (Number.isFinite(v) ? v.toFixed(3) : '—');
     const base = lvBase(p), inScope = new Set(scope.boards.map((b) => b.id));
     const puFaults = scope.boards.map((b) => puFaultAt(p, b));
+    const puByBoard = new Map(puFaults.map((f) => [f.board.id, f]));
     const kaCell = (k: number | undefined) => (k !== undefined && Number.isFinite(k) ? fig.fault(k) : '—');
     const lnRows = [...scope.boards.map((b) => [b.id, phaseNeutralFault(p, b.id)] as const), ...rs.filter((r) => r.feeder.cores === 2).map((r) => [`${tag(r.feeder)} (far end)`, phaseNeutralFault(p, r.feeder.boardId, r.feeder)] as const)]
       .map(([place, ln]) => [place, kaCell(ln?.maxKa), kaCell(ln?.minKa)]);
@@ -417,23 +422,20 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
     const inFeeders = new Set([...circuits, ...scope.finals].map((f) => f.id));
     const marks = faultPointResults(p).filter((r) => (r.point.rmuName ? scope.boards.some((b) => b.rmu?.trim() === r.point.rmuName!.trim()) : r.point.txBoardId ? inScope.has(r.point.txBoardId) : r.point.feederId ? inFeeders.has(r.point.feederId) : !!r.point.boardId && inScope.has(r.point.boardId)));
     const mvFaults = mvFaultsTable(p, mvGridsInScope(p, scope));
+    const fedFromLabel = (b: Board) => b.upstreamId ?? (b.sourceKva ? `Tx ${b.sourceKva} kVA, ${b.sourceImpedancePct ?? '—'} % Z` : b.supply?.fedBy === 'board' ? 'External board' : 'Authority supply');
+    const breakerRow = (r: FeederResult): Cell[] => [tag(r.feeder), r.feeder.boardId, to(r.feeder), `${r.feeder.breakerRatingA} A ${breakerTypeOf(r.feeder)}`, fig.fault(r.breakerFaultKA), r.feeder.breakerIcuKa, fig.loading((r.feeder.breakerIcuKa / r.breakerFaultKA - 1) * 100), r.faultAssumed ? NOT_CHECKED : S(r.icuStatus)];
+    const contribNotes = [
+      mvNetworkText(p) ? `${mvNetworkText(p)}` : 'MV network infinite',
+      ...(p.boards.some((b) => b.sourcePkKw) || p.feeders.some((f) => f.inlineTx?.sourcePkKw) ? ['transformer R from Pk'] : []),
+      ...((p.ties ?? []).some((t) => t.closed) ? ['closed bus couplers in parallel'] : []),
+      motorsRun(p) ? `motors included (${MOTOR_LOCKED_ROTOR_MULTIPLE} × In, R/X ${MOTOR_RX})` : 'motors neglected',
+      p.boards.some((b) => b.standby?.parallel) ? 'parallel generator included (KG, X″d)' : p.feeders.some(feedsFault) ? 'inverter generation included (IEC 60909-0:2016)' : 'generation neglected'
+    ];
     return {
       key, title: info.title, statuses,
       method: [
-        `Maximum prospective symmetrical 3-phase fault current Ik″, simplified method based on IEC 60909-0 (preliminary — not a full IEC 60909 study): voltage factor c max = 1.05, cable R at 20 °C, ${mvNetworkText(p) ? 'MV network impedance from the grid fault level' : 'upstream MV network infinite'}, transformer correction factor KT not applied.${p.boards.some((b) => b.supply?.kind === 'generator' || b.standby?.parallel) ? ' A generator is taken on its sub-transient impedance with the correction factor KG (IEC 60909-0 eq. 18, cos φ 0.8).' : ''}`,
-        ...(mvNetworkText(p) ? [`${mvNetworkText(p)}.`] : []),
-        `Minimum 3-phase fault current Ik min (IEC 60909-0): voltage factor c min = 0.95, cable R at 80 °C (1.24 × the 20 °C value), an LV supply on its minimum fault level when given, a generator source on its sustained fault current or X′d, running motors and sets in parallel left out. ${mvMinNetworkText(p)} No result where the source fault level is assumed.`,
-        'Source impedance from the transformer rating and %Z (split by its X/R ratio); cable R at 20 °C and X per km; parallel runs divide the impedance.',
-        ...(p.boards.some((b) => b.sourcePkKw) || p.feeders.some((f) => f.inlineTx?.sourcePkKw) ? ['Transformer R from the load loss Pk where given (IEC 60909-0 eq. 7): at 20 °C for maximum faults, at 75 °C for minimum.'] : []),
-        ...((p.ties ?? []).some((t) => t.closed) ? ['Main boards joined by a closed bus coupler: the transformers run in parallel and their impedances combine (coupler impedance neglected), so the busbar fault is from all of them together.'] : []),
-        ...(incs.length ? [`Incomer breakers, from the data typed on the board: Icu ≥ Ik″ max and Icm ≥ ip at the busbar; the busbar Ik min ≥ ${sensitivityMarginOf(p) > 1 ? `${sensitivityMarginOf(p)} × ` : ''}the pick-up of the release that clears it (Ii × Ir, or Isd × Ir when Ii is off), Ir = the board rating × the Ir setting.`] : []),
-        ...(making.length ? ['Making capacity check (IEC 60947-2), where the breaker Icm is given: Icm ≥ the peak current ip = κ × √2 × Ik″ at the breaker terminals.'] : []),
-        'Breaking capacity check: the fault at the breaker terminals (supply busbar) must not exceed the breaker Icu. Fault at the cable end: 3-phase for 3/4-core circuits, line-to-neutral for 2-core.',
-        'Phase-neutral fault Ik1 (simplified loop): the 3-phase source impedance at the busbar plus the neutral of each cable from the transformer or supply point (neutral the size of the phase), and for a 2-core circuit its phase and neutral to the far end; maximum with c max 1.05 and cable R at 20 °C, minimum with c min 0.95 and cable R at 80 °C. No result where a cable on the way has no neutral (3-core) or the source fault level is assumed.',
-        motorsRun(p) ? `Running motors add to the fault: each as ${MOTOR_LOCKED_ROTOR_MULTIPLE} × its rated current (R/X ${MOTOR_RX}) behind its own cable; motors on a variable speed drive are left out.` : 'Motor contribution is neglected.',
-        p.boards.some((b) => b.standby?.parallel) ? 'A generator marked as running in parallel with the supply adds to the fault at its board through its sub-transient reactance (X″d 15 %, X/R 10, or the armature resistance ra when typed). KG = c max / (1 + x″d sin φ), with cos φ 0.8, is applied to its impedance (IEC 60909-0 eq. 18); other generation is neglected.' : 'Generation is neglected.',
-        ...(p.feeders.some(feedsFault) ? ['PV, battery and wind converter units are current sources (IEC 60909-0:2016): each adds k × its rated current (k 1.2 unless set) to the fault, times the ratio of the impedance of the path it shares with the fault to the fault\'s own (1 at its own busbar), and ip adds √2 × that current. They are left out of the minimum fault while the supply runs.'] : []),
-        `Per-unit tables: base ${String(+baseMvaOf(p).toFixed(2))} MVA; at ${String(+p.voltageV.toFixed(1))} V the base current is ${base.ika.toFixed(2)} kA and the base impedance ${(base.zOhm * 1000).toFixed(3)} mΩ. Ik″ = c × base current ÷ Z (p.u.), the same current as the ohm method above. Peak current ip = κ × √2 × Ik″, with κ = 1.02 + 0.98 e^(−3R/X) (IEC 60909-0).`
+        `Simplified IEC 60909-0 (preliminary): Ik″ max with c max = 1.05 and cable R at 20 °C; Ik min with c min = 0.95 and cable R at 80 °C (${mvMinNetworkText(p)}). KT not applied; ${contribNotes.join('; ')}.`,
+        `Per-unit tables: base ${String(+baseMvaOf(p).toFixed(2))} MVA; at ${String(+p.voltageV.toFixed(1))} V the base current is ${base.ika.toFixed(2)} kA and the base impedance ${(base.zOhm * 1000).toFixed(3)} mΩ (ip = κ · √2 · Ik″).`
       ],
       summary: [
         { label: 'Highest busbar fault', value: sums.length ? `${fig.fault(Math.max(...sums.map((s) => s.faultKA)))} kA` : '—' },
@@ -441,11 +443,25 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
         ...(rs.some((r) => r.faultAssumed) ? [{ label: 'Not verified — source fault level assumed', value: `${rs.filter((r) => r.faultAssumed).length} breakers: the source has no transformer data or supply fault level`, status: 'warn' as const }] : [])
       ],
       tables: [
-        { title: 'Fault levels at the busbars', headers: ['Board', 'Type', 'Fed from', 'Busbar rating (A)', 'Ik″ max (kA)', 'Ik min (kA)'],
-          rows: sums.map((s) => [s.board.id, s.board.kind ?? (s.board.upstreamId ? 'DB' : 'MDB'), s.board.upstreamId ?? (s.board.sourceKva ? `Transformer ${s.board.sourceKva} kVA, ${s.board.sourceImpedancePct ?? '—'} % Z` : 'Authority supply'), s.board.ratedCurrentA ?? '—', fig.fault(s.faultKA), ((k) => (k !== undefined && Number.isFinite(k) ? fig.fault(k) : '—'))(minFaultAtBoardKa(p, s.board.id))]) },
+        { title: 'Fault levels at the busbars', summaryOnly: true, headers: ['Board', 'Fed from', 'Busbar (A)', 'Ik″ max (kA)', 'Ik min (kA)', 'Peak ip (kA)', 'X/R', 'Governing circuit', 'Icu (kA)', 'Margin (kA)', 'Breakers (P/W/F)', 'Status'],
+          rows: sums.map((s) => {
+            const pf = puByBoard.get(s.board.id);
+            const minKa = minFaultAtBoardKa(p, s.board.id);
+            const here = rsByBoard.get(s.board.id) ?? [];
+            const g = here.length ? here.reduce((a, r) => (r.feeder.breakerIcuKa / r.breakerFaultKA < a.feeder.breakerIcuKa / a.breakerFaultKA ? r : a)) : undefined;
+            const st = here.map((r) => r.icuStatus);
+            return [
+              s.board.id, fedFromLabel(s.board), s.board.ratedCurrentA ?? '—',
+              fig.fault(s.faultKA), minKa !== undefined && Number.isFinite(minKa) ? fig.fault(minKa) : '—',
+              pf ? fig.fault(pf.ipKa) : '—', pf && Number.isFinite(pf.xr) ? pf.xr.toFixed(1) : '—',
+              g ? g.feeder.id : '—', g ? g.feeder.breakerIcuKa : '—', g ? fig.fault(g.feeder.breakerIcuKa - g.breakerFaultKA) : '—',
+              here.length ? pwf(st) : '—', !g ? '—' : g.faultAssumed ? NOT_CHECKED : S(worst(st))
+            ];
+          }) },
         ...(mvFaults ? [mvFaults] : []),
+        ...(nonPassing.length ? [{ title: 'Non-passing breakers', headers: ['Circuit', 'Board', 'To', 'Breaker', 'Ik″ at breaker (kA)', 'Icu (kA)', 'Margin (%)', 'Result'], rows: nonPassing.map(breakerRow) }] : []),
         { title: 'Breaker breaking capacity', headers: ['Circuit', 'Board', 'To', 'Breaker', 'Ik″ at breaker (kA)', 'Icu (kA)', 'Margin (%)', 'Result'],
-          rows: rs.map((r) => [tag(r.feeder), r.feeder.boardId, to(r.feeder), `${r.feeder.breakerRatingA} A ${breakerTypeOf(r.feeder)}`, fig.fault(r.breakerFaultKA), r.feeder.breakerIcuKa, fig.loading((r.feeder.breakerIcuKa / r.breakerFaultKA - 1) * 100), r.faultAssumed ? NOT_CHECKED : S(r.icuStatus)]) },
+          rows: rs.map(breakerRow) },
         ...(making.length ? [{ title: 'Breaker making capacity', headers: ['Circuit', 'Board', 'To', 'Breaker', 'Ik″ at breaker (kA)', 'Peak ip (kA)', 'Icm (kA)', 'Result'],
           rows: making.map((r) => [tag(r.feeder), r.feeder.boardId, to(r.feeder), `${r.feeder.breakerRatingA} A ${breakerTypeOf(r.feeder)}`, fig.fault(r.breakerFaultKA), fig.fault(r.making!.ipKa), r.feeder.breakerIcmKa!, r.faultAssumed ? NOT_CHECKED : S(r.making!.status)]) }] : []),
         ...(incs.length ? [{ title: 'Incomer breakers', headers: ['Board', 'Ik″ (kA)', 'Icu (kA)', 'Peak ip (kA)', 'Icm (kA)', 'Release', 'Pick-up (A)', 'Ik min (kA)', 'Ik min ÷ pick-up', 'Result'],
@@ -471,18 +487,18 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
   if (key === 'lf') {
     const sums = scope.boards.map((b) => boardSummary(p, b));
     const rs = res(circuits);
+    const badRs = rs.filter((r) => r.vdStatus !== 'ok');
     // Motors: the drop while starting has its own limit (running drop × starting current).
     const starts = circuits.map((f) => vdRow(p, f)).filter((r) => r.startPct !== undefined);
     const startStatus = (r: VdRow): Status => (r.startPct! > motorStartVdLimit() ? 'bad' : 'ok');
     const statuses = [...rs.map((r) => r.vdStatus), ...starts.map(startStatus), ...sums.map((s) => s.loadingStatus).filter((x): x is Status => !!x)];
+    const feederHeaders = ['Circuit', 'From', 'To', 'Cable', 'Length (m)', 'Ib (A)', 'PF', 'ΔV cable (%)', 'ΔV total (%)', 'Result'];
+    const feederRow = (r: FeederResult): Cell[] => [tag(r.feeder), r.feeder.boardId, to(r.feeder), cableSizeText(r.feeder), r.feeder.lengthM, fig.current(r.ib), r.feeder.feedsBoardId ? fig.ratio(incomerBasis(r.feeder, p).current.pf) : fig.ratio(r.feeder.powerFactor), fig.pct(r.vdPct), fig.pct(r.vdTotalPct), S(r.vdStatus)];
     return {
       key, title: info.title, statuses,
       method: [
-        'Balanced 3-phase load flow from the design loads: demand = connected load × demand factor, summed up the network (kW and kVAr separately).',
-        `Voltage drop per cable: √3 · I · L · (R cosφ + X sinφ) for 3-phase, 2 · I · L · (…) for single-phase; busbar voltage = nominal minus the drops of the incomers above it. Limit ${p.vdLimitPct} % from the main board to the load.`,
-        'Transformer regulation is not included (busbar voltages are measured from the main LV busbar).',
-        ...(p.boards.some((b) => !b.upstreamId && b.sourceKva && b.sourceImpedancePct && tapBoostPct(b)) ? ['Transformer tap: the no-load secondary voltage on the set tap is counted at the main board (tap −2.5 % gives +2.56 %).'] : []),
-        `Motors: drop while starting = upstream drop + cable drop × the starter's starting-current multiple; limit ${motorStartVdLimit()} %.`
+        `Balanced 3-phase load flow; ΔV = k · I · L · (R cosφ + X sinφ) measured from the main LV busbar (limit ${p.vdLimitPct} %, transformer regulation excluded).${p.boards.some((b) => !b.upstreamId && b.sourceKva && b.sourceImpedancePct && tapBoostPct(b)) ? ' Main board no-load voltage includes set transformer tap.' : ''}`,
+        ...(starts.length ? [`Motor starting ΔV = upstream drop + cable drop × starting multiple (limit ${motorStartVdLimit()} %).`] : [])
       ],
       summary: [
         { label: 'Total demand of the scope', value: `${fig.power(scope.roots.reduce((a, b) => a + boardSummary(p, b).demandKw, 0))} kW · ${fig.power(scope.roots.reduce((a, b) => a + boardSummary(p, b).demandKva, 0))} kVA` },
@@ -490,10 +506,10 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
         { label: 'Circuits checked', value: tally(rs.map((r) => r.vdStatus)), status: worst(statuses) }
       ],
       tables: [
-        { title: 'Busbars', headers: ['Board', 'Connected (kW)', 'Demand (kW)', 'Demand (kVA)', 'PF', 'Current (A)', 'Rating (A)', 'Loading (%)', 'Voltage (V)', '% of nominal'],
-          rows: sums.map((s) => [s.board.id, fig.power(s.connectedKw), fig.power(s.demandKw), fig.power(s.demandKva), fig.ratio(s.powerFactor), fig.current(s.currentA), boardRatedA(s.board) ?? '—', s.loadingPct === undefined ? '—' : { v: String(fig.loading(s.loadingPct)), s: s.loadingStatus ?? 'ok' }, fig.volts(s.voltageV), fig.pct(s.voltagePct)]) },
-        { title: 'Feeders', headers: ['Circuit', 'From', 'To', 'Cable', 'Length (m)', 'Ib (A)', 'PF', 'ΔV cable (%)', 'ΔV total (%)', 'Result'],
-          rows: rs.map((r) => [tag(r.feeder), r.feeder.boardId, to(r.feeder), cableSizeText(r.feeder), r.feeder.lengthM, fig.current(r.ib), r.feeder.feedsBoardId ? fig.ratio(incomerBasis(r.feeder, p).current.pf) : fig.ratio(r.feeder.powerFactor), fig.pct(r.vdPct), fig.pct(r.vdTotalPct), S(r.vdStatus)]) },
+        { title: 'Busbars', headers: ['Board', 'Demand (kVA)', 'PF', 'Current (A)', 'Rating (A)', 'Loading (%)', 'Voltage (V)', '% of nominal'],
+          rows: sums.map((s) => [s.board.id, fig.power(s.demandKva), fig.ratio(s.powerFactor), fig.current(s.currentA), boardRatedA(s.board) ?? '—', s.loadingPct === undefined ? '—' : { v: String(fig.loading(s.loadingPct)), s: s.loadingStatus ?? 'ok' }, fig.volts(s.voltageV), fig.pct(s.voltagePct)]) },
+        ...(rs.length > 40 && badRs.length ? [{ title: 'Non-passing feeders', headers: feederHeaders, rows: badRs.map(feederRow) }] : []),
+        { title: 'Feeders', headers: feederHeaders, rows: rs.map(feederRow) },
         ...(starts.length ? [{ title: `Motor starting — limit ${motorStartVdLimit()} % source to motor`, headers: ['Circuit', 'From', 'Motor', 'Running ΔV total (%)', 'Starting ΔV total (%)', 'Limit (%)', 'Result'],
           rows: starts.map((r) => [tag(r.feeder), r.from.id, r.toType, fig.pct(r.totalPct), fig.pct(r.startPct!), motorStartVdLimit(), S(startStatus(r))]) }] : [])
       ]
@@ -501,32 +517,59 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
   }
 
   if (key === 'cable') {
-    const rs = res([...circuits, ...scope.finals]);
+    const subRs = res(circuits);
+    const finalRs = res(scope.finals);
+    const rs = [...subRs, ...finalRs];
     const statuses = rs.map(cableStatus);
+    const finalsByBoard = groupBy(finalRs, (r) => r.feeder.boardId);
+    const badFinals = finalRs.filter((r) => cableStatus(r) !== 'ok' || r.rating.missing);
+    const headers = ['Circuit', 'From', 'To', 'Cable', 'Installation', 'Derating', 'Ib (A)', 'Breaker In (A)', 'Iz (A)', 'ΔV total (%)', 'Result'];
+    const cableCellStatus = (r: FeederResult): Cell => {
+      if (r.rating.missing) return { v: REPORT_STATUS_TEXT.data, s: 'data' as const };
+      const other = worst([r.protectionStatus, r.ampacityStatus, r.vdStatus]);
+      return other === 'ok' && r.faultAssumed ? NOT_CHECKED : S(worst([other, r.icuStatus]));
+    };
+    const cableRow = (r: FeederResult): Cell[] => [
+      tag(r.feeder), r.feeder.boardId, to(r.feeder), `${cableSizeText(r.feeder)} ${cableTypeOf(p, r.feeder).code} + ${cpcOf(r.feeder)} CPC`,
+      r.rating.method, `${factorsText(r.rating)}${r.tray && r.rating.method === 'E' ? ` (tray ${r.tray.route})` : ''}`,
+      fig.current(r.ib), `${r.feeder.breakerRatingA} ${breakerTypeOf(r.feeder)}`, fig.current(r.ampacity), fig.pct(r.vdTotalPct),
+      cableCellStatus(r)
+    ];
     return {
       key, title: info.title, statuses,
       method: [
-        `Cu/XLPE/SWA multicore cable, rated for each circuit's IEC 60364-5-52 installation method (E free air / tray unless set); derated for air ambient (methods A–E) or ground temperature and soil thermal resistivity (D1 / D2, reference 20 °C and 2.5 K·m/W), and for grouping (the cable tray route for method E, else the circuit's own parallel runs: bunched for A–C, in ducts / in the ground for D1 / D2).`,
-        'Overload protection per IEC 60364-4-43: Ib ≤ In ≤ Iz. Voltage drop from the main board to the load within the limit. Breaker Icu ≥ the fault at its terminals.'
+        'Cu/XLPE multicore cables rated per IEC 60364-5-52 installation method with ambient/ground and grouping derating (tray route for method E, else parallel runs); checked for Ib ≤ In ≤ Iz (IEC 60364-4-43), total ΔV and breaker Icu.'
       ],
       summary: [
         { label: 'Circuits checked', value: tally(statuses), status: worst(statuses) },
-        { label: 'Ambient', value: `${p.ambientC} °C` },
         ...(() => {
           const fr = fireRatingIssues(p).filter((f) => rs.some((r) => r.feeder.id === f.id));
           return fr.length ? [{ label: 'Life safety circuits not on fire-rated cable', value: fr.map((f) => f.id).join(', '), status: 'warn' as const }] : [];
         })()
       ],
-      tables: [{
-        title: 'Cables and breakers', headers: ['Circuit', 'From', 'To', 'Cable', 'Installation', 'Derating', 'Ib (A)', 'Breaker In (A)', 'Iz (A)', 'Ib ≤ In ≤ Iz', 'ΔV total (%)', 'Result'],
-        rows: rs.map((r, i) => [tag(r.feeder), r.feeder.boardId, to(r.feeder), `${cableSizeText(r.feeder)} ${cableTypeOf(p, r.feeder).code} + ${cpcOf(r.feeder)} CPC`, r.rating.method, `${factorsText(r.rating)}${r.tray && r.rating.method === 'E' ? ` (tray ${r.tray.route})` : ''}`, fig.current(r.ib), `${r.feeder.breakerRatingA} ${breakerTypeOf(r.feeder)}`, fig.current(r.ampacity), r.rating.missing ? { v: REPORT_STATUS_TEXT.data, s: 'data' as const } : S(r.protectionStatus), fig.pct(r.vdTotalPct), S(statuses[i])])
-      }]
+      tables: [
+        ...(subRs.length ? [{ title: 'Sub-main and equipment feeders', headers, rows: subRs.map(cableRow) }] : []),
+        ...(finalRs.length ? [{ title: 'Final circuits summary', summaryOnly: true, headers: ['Board', 'Circuits', 'Pass / warning / fail', 'Status'],
+          rows: scope.boards.flatMap((b) => {
+            const here = finalsByBoard.get(b.id) ?? [];
+            if (!here.length) return [];
+            const other = worst(here.map((r) => worst([r.protectionStatus, r.ampacityStatus, r.vdStatus])));
+            const st = here.map(cableStatus), w = worst(st);
+            return [[b.id, here.length, pwf(st), here.some((r) => r.rating.missing) ? { v: REPORT_STATUS_TEXT.data, s: 'data' as const } : other === 'ok' && here.some((r) => r.faultAssumed) ? NOT_CHECKED : S(w)]];
+          }) }] : []),
+        ...(badFinals.length ? [{ title: 'Non-passing final circuits', headers, rows: badFinals.map(cableRow) }] : []),
+        ...(finalRs.length ? [{ title: 'Cables and breakers — final circuits', appendix: true as const, headers, rows: finalRs.map(cableRow) }] : [])
+      ]
     };
   }
 
   if (key === 'earth') {
     const want = new Set([...circuits, ...scope.finals].map((f) => f.id));
     const es = data.earthing.filter((e) => want.has(e.feeder.id));
+    const distEs = es.filter((e) => !isScheduleCircuit(e.feeder));
+    const finalEs = es.filter((e) => isScheduleCircuit(e.feeder));
+    const badFinalEs = finalEs.filter((e) => e.status !== 'ok');
+    const esByBoard = groupBy(es, (e) => e.feeder.boardId);
     const statuses = es.map((e) => e.status);
     const firstK = es[0]?.adiabaticK;
     const commonK = es.every((e) => e.adiabaticK === firstK) ? firstK : undefined;
@@ -537,34 +580,42 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
       if (e.runs > 1) notes.push(`${e.runs} runs, ${fig.current(e.cpcCurrentA)} A each${e.adiabatic === 'warn' ? ', assumed sharing' : ''}`);
       return { v: `${fig.plain(e.adiabaticMinMm2, 1)}${notes.length ? ` (${notes.join(', ')})` : ''}`, s: e.adiabatic };
     };
+    const earthHeaders = ['Circuit', 'Board', 'Breaker', 'CPC (mm²)', 'Zs (Ω)', 'Max Zs (Ω)', 'If (A)', 'Ia (A)', 'Required (s)', 'Disconnection', 'CPC min, each (mm²)', 'Result'];
     const earthRow = (e: EarthingResult): Cell[] => [tag(e.feeder), e.feeder.boardId, `${e.feeder.breakerRatingA} A ${breakerTypeOf(e.feeder)}`, e.cpcMm2, e.sourceMissing ? (e.lengthMissing ? '—' : `≥ ${fig.ohm(e.zsOhm)}`) : fig.ohm(e.zsOhm), fig.maxZs(e.maxZsOhm, !!e.rcdMa), e.sourceMissing ? (Number.isFinite(e.faultA) ? `≤ ${fig.current(e.faultA)}` : '—') : fig.current(e.faultA), fig.current(e.tripA), `${e.requiredS}${e.requiredBasis.startsWith('Project rule') ? ' (project rule)' : ''}${e.basisSupported ? '' : ' (not verified)'}`,
           { v: disconnectionLabel(e), s: e.disconnection }, cpcMin(e), S(e.status)];
     const standbyEs = evaluateStandbyEarthingAll(p).filter((e) => want.has(e.feeder.id));
     const phaseEs = es.filter((e) => e.phaseAdiabatic);
+    const hasParallel = es.some((e) => e.runs > 1);
+    const mainRows = [...distEs, ...badFinalEs];
     return {
       key, title: info.title, statuses,
       criteria: [['Protective conductor', commonK === undefined ? 'Adiabatic, k by cable family' : `Adiabatic, k = ${commonK}`]],
       method: [
-        'TN-S system. Earth fault loop impedance Zs = Ze (at the supply board) + (R phase + R cpc) of the circuit, at operating temperature; minimum fault current with c = 0.95.',
-        `Protective conductor (adiabatic): S ≥ I·√t ÷ ${commonK ?? 'k (from the cable family)'}, t = 0.1 s when tripping instantaneously (not the device let-through energy), with I the current through the conductor checked. Parallel runs: each CPC carries an equal share of the end-of-circuit fault (identical runs bonded at both ends); a result that passes only on that assumption is marked "assumed sharing" (warning) because a fault within one run or unequal runs are not covered. The total fault current sets the disconnection check.`,
-        ...(phaseEs.length ? ['Where the device clearing time is given, it replaces the 0.1 s in the protective conductor check; where the let-through I²t is given and the device trips instantaneously, the protective conductor also passes when k²S² of one conductor ≥ that I²t. Phase conductor (IEC 60364-4-43 434.5.2), where the device clearing time or let-through I²t is given: S ≥ Ik″ max at the cable origin × √t ÷ k with t the clearing time; when that fails or no time is given, k²S² ≥ the let-through I²t. One run carries the whole fault current.'] : []),
-        `Disconnection per IEC 60364-4-41 Table 41.1 (TN, U0 in the 230 V band): 0.4 s for final circuits up to 63 A with socket-outlets and up to 32 A supplying fixed equipment only; 5 s for distribution circuits and other final circuits. Circuits whose purpose is not set are treated as socket-outlet circuits.${data.project.strictFinalDisconnection ? ' Project rule (stricter than the standard): every final circuit up to 63 A in 0.4 s.' : ''} Instantaneous tripping when If ≥ ${data.project.sensitivityMargin && data.project.sensitivityMargin > 1 ? `${data.project.sensitivityMargin} × Ia (project sensitivity margin)` : 'Ia'}; below that, a 5 s circuit needs the breaker's time-current curve checked. Protective conductor checked by the adiabatic equation${commonK === undefined ? '' : ` (k = ${commonK})`}.`
+        `TN-S loop impedance Zs = Ze + (R phase + R cpc) at operating temperature; minimum If with c = 0.95 against IEC 60364-4-41 disconnection times (0.4 s final / 5 s dist.${data.project.strictFinalDisconnection ? '; project rule 0.4 s all finals ≤ 63 A' : ''}).`,
+        `Adiabatic CPC check: S ≥ I·√t ÷ ${commonK ?? 'k (from the cable family)'} (t = 0.1 s for instantaneous trip or entered clearing time / let-through I²t).${hasParallel ? ' Parallel runs: each CPC carries an equal share of the end-of-circuit fault; results passing only on that assumption are marked "assumed sharing".' : ''}`
       ],
       summary: [{ label: 'Circuits checked', value: tally(statuses), status: worst(statuses) },
         ...(() => { const m = [...new Set(es.map((e) => e.sourceMissing).filter((x): x is string => !!x))]; return m.length ? [{ label: 'Not verified — supply loop incomplete', value: `${m.join('; ')} (Ze not assumed 0; Zs a minimum, If a maximum)`, status: 'warn' as const }] : []; })(),
         ...(() => { const m = [...new Set(es.map((e) => e.sourceEstimated).filter((x): x is string => !!x))]; return m.length ? [{ label: 'Ze estimated', value: `${m.join('; ')} (3-phase source impedance, without the return path of the supply cable: confirm Ze with the supply)` }] : []; })()],
-      tables: [{
-        title: 'Earth fault loop', headers: ['Circuit', 'Board', 'Breaker', 'CPC (mm²)', 'Zs (Ω)', 'Max Zs (Ω)', 'If (A)', 'Ia (A)', 'Required (s)', 'Disconnection', 'CPC min, each (mm²)', 'Result'],
-        rows: es.map(earthRow)
-      },
-      ...(standbyEs.length ? [{
-        title: 'Standby generator alone — minimum fault current (supply off; transient reactance X′d, 25 % when not typed)', headers: ['Circuit', 'Board', 'Breaker', 'CPC (mm²)', 'Zs (Ω)', 'Max Zs (Ω)', 'If (A)', 'Ia (A)', 'Required (s)', 'Disconnection', 'CPC min, each (mm²)', 'Result'],
-        rows: standbyEs.map(earthRow)
-      }] : []),
-      ...(phaseEs.length ? [{
-        title: 'Phase conductor adiabatic check', headers: ['Circuit', 'Board', 'Breaker', 'Cable', 'Ik″ max (kA)', 'Clearing time (s)', 'S min (mm²)', 'k²S² (A²s)', 'Let-through I²t (A²s)', 'Result'],
-        rows: phaseEs.map((e) => { const a = e.phaseAdiabatic!; return [tag(e.feeder), e.feeder.boardId, `${e.feeder.breakerRatingA} A ${breakerTypeOf(e.feeder)}`, cableSizeText(e.feeder), fig.fault(a.faultKa), a.clearingS ?? '—', a.minMm2 !== undefined ? fig.plain(a.minMm2, 2) : '—', fig.plain(a.k2s2, 0), a.i2t ?? '—', S(a.status)]; })
-      }] : [])]
+      tables: [
+        ...(finalEs.length ? [{ title: 'Earth fault loop on each board', summaryOnly: true, headers: ['Board', 'Circuits', 'Highest Zs ÷ max Zs (%)', 'Pass / warning / fail', 'Status'],
+          rows: scope.boards.flatMap((b) => {
+            const here = esByBoard.get(b.id) ?? [];
+            if (!here.length) return [];
+            const st = here.map((e) => e.status);
+            return [[b.id, here.length, fig.loading(Math.max(...here.map((e) => e.zsOhm / e.maxZsOhm)) * 100), pwf(st), S(worst(st))]];
+          }) }] : []),
+        ...(mainRows.length ? [{ title: finalEs.length ? 'Earth fault loop — distribution and equipment' : 'Earth fault loop', headers: earthHeaders, rows: mainRows.map(earthRow) }] : []),
+        ...(standbyEs.length ? [{
+          title: 'Standby generator alone — minimum fault current (supply off; transient reactance X′d, 25 % when not typed)', headers: earthHeaders,
+          rows: standbyEs.map(earthRow)
+        }] : []),
+        ...(phaseEs.length ? [{
+          title: 'Phase conductor adiabatic check', headers: ['Circuit', 'Board', 'Breaker', 'Cable', 'Ik″ max (kA)', 'Clearing time (s)', 'S min (mm²)', 'k²S² (A²s)', 'Let-through I²t (A²s)', 'Result'],
+          rows: phaseEs.map((e) => { const a = e.phaseAdiabatic!; return [tag(e.feeder), e.feeder.boardId, `${e.feeder.breakerRatingA} A ${breakerTypeOf(e.feeder)}`, cableSizeText(e.feeder), fig.fault(a.faultKa), a.clearingS ?? '—', a.minMm2 !== undefined ? fig.plain(a.minMm2, 2) : '—', fig.plain(a.k2s2, 0), a.i2t ?? '—', S(a.status)]; })
+        }] : []),
+        ...(finalEs.length ? [{ title: 'Earth fault loop — final circuits', appendix: true as const, headers: earthHeaders, rows: finalEs.map(earthRow) }] : [])
+      ]
     };
   }
 
@@ -572,42 +623,52 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
     const pb = scope.boards.map((b) => phaseBalance(p, b.id));
     const uf = unbalancedFlow(p);
     const ub = uf.boards.filter((x) => scope.ids.has(x.boardId));
+    const ubByBoard = new Map(ub.map((x) => [x.boardId, x]));
     const uc = uf.circuits.filter((x) => scope.ids.has(x.feeder.boardId) && isScheduleCircuit(x.feeder));
+    const badUc = uc.filter((x) => x.status !== 'ok');
     const statuses = [...pb.map((x) => x.status), ...ub.map((x) => x.status), ...uc.map((x) => x.status)];
     const unassigned = [...new Map(pb.flatMap((x) => x.unassigned).map((f) => [f.id, f])).values()];
+    const circuitHeaders = ['Circuit', 'Board', 'Phase', 'Lowest end voltage (V)', 'Drop from main busbar (%)', 'Result'];
+    const circuitRow = (x: typeof uc[number]): Cell[] => [tag(x.feeder), x.feeder.boardId, x.phase === 'RYB' ? (x.feeder.cores === 2 ? 'not set (lowest)' : '3-phase') : x.phase, fig.volts(x.endV), fig.pct(x.vdPct), S(x.status)];
     return {
       key, title: info.title, statuses,
+      criteria: [['Current unbalance', `≤ ${PHASE_UNBALANCE_CHECK_PCT} %`], ['Voltage unbalance', `≤ ${VOLTAGE_UNBALANCE_LIMIT_PCT} % (IEC 61000-2-2)`], ['VD limit', `${p.vdLimitPct} %`]],
       method: [
-        'Demand kW and kvar per phase (each load\'s demand factor and power factor), downstream boards included: single-phase circuits on their labelled phase R / Y / B; 3-phase loads spread evenly.',
-        `Phase current I = S ÷ U0 at nominal voltage (U0 = ${fig.plain(p.voltageV / Math.sqrt(3))} V). Neutral current = phasor sum of the three phase currents, phases 120° apart, at fundamental frequency — triplen harmonics (e.g. from LED drivers and IT loads) add to the neutral and are not included.`,
-        `Current unbalance = largest deviation from the average phase current ÷ the average. Flagged above ${PHASE_UNBALANCE_CHECK_PCT} % (app default, not a standard's limit).`,
-        'Phase balance limits: demand-based at nominal voltage. Single-phase circuits with no phase set are spread evenly, which hides their unbalance; they are listed.',
-        `Unbalanced load flow: per-phase backward / forward sweep with the neutral conductor, each board's phase demand at constant power at its own voltage (cable losses not added upstream). Transformer (Dyn, Z0 ≈ Z1) as its impedance in each phase, neutral earthed at the main board, MV network infinite. Incomer phase and neutral conductors at R (${p.vdTempC !== undefined ? `${p.vdTempC} °C` : '20 °C value × 1.2'}) and X per km, neutral the size of the phase, mutual coupling neglected.`,
-        `Drop per phase from the main busbar (limit ${p.vdLimitPct} %, worst phase); a negative drop is a phase raised by the neutral shift. Single-phase circuits without a phase taken on the lowest phase. Voltage unbalance = negative ÷ positive sequence, flagged above ${VOLTAGE_UNBALANCE_LIMIT_PCT} % (IEC 61000-2-2 compatibility level). Neutral current against the incomer's rating. Fundamental only — triplen harmonics not included.`,
-        ...(uf.converged ? [] : [`The load flow did not converge in ${uf.iterations} iterations: the figures are the last iteration's — check for heavily overloaded cables.`])
+        `Demand per phase (R/Y/B) at U0 = ${fig.plain(p.voltageV / Math.sqrt(3))} V; fundamental frequency only (triplen harmonics excluded).`,
+        `Unbalanced load flow: per-phase backward / forward sweep with the neutral conductor (${p.vdTempC !== undefined ? `${p.vdTempC} °C` : '1.2 × R20'}); voltage unbalance = negative ÷ positive sequence.${uf.converged ? '' : ` Did not converge in ${uf.iterations} iterations.`}`
       ],
       summary: [{ label: 'Boards checked', value: tally(statuses), status: worst(statuses) },
         ...(unassigned.length ? [{ label: 'Single-phase circuits without a phase', value: `${unassigned.length} (${unassigned.slice(0, 8).map((f) => f.id).join(', ')}${unassigned.length > 8 ? ' …' : ''}) — spread evenly, unbalance may be understated`, status: 'warn' as const }] : [])],
-      tables: [{
-        title: 'Phase balance at each board (demand)', headers: ['Board', 'R (A)', 'Y (A)', 'B (A)', 'R / Y / B (kW)', 'Neutral (A)', 'Unbalance (%)', 'No phase set', 'Result'],
-        rows: pb.map((x) => [x.boardId, fig.current(x.currentA.R), fig.current(x.currentA.Y), fig.current(x.currentA.B), `${fig.power(x.kw.R)} / ${fig.power(x.kw.Y)} / ${fig.power(x.kw.B)}`, fig.current(x.neutralA),
-          { v: String(fig.loading(x.unbalancePct)), s: x.unbalancePct > PHASE_UNBALANCE_CHECK_PCT + 1e-9 ? 'warn' : 'ok' }, x.unassigned.length ? { v: x.unassigned.length, s: 'warn' } : 0, S(x.status)])
-      }, {
-        title: 'Unbalanced load flow — busbars', headers: ['Board', 'R / Y / B (V)', 'Drop R / Y / B (%)', 'Neutral (A)', 'Neutral shift (V)', 'Voltage unbalance (%)', 'Result'],
-        rows: ub.map((x) => [x.boardId, `${fig.volts(x.voltageV.R)} / ${fig.volts(x.voltageV.Y)} / ${fig.volts(x.voltageV.B)}`,
-          { v: `${fig.pct(x.vdPct.R)} / ${fig.pct(x.vdPct.Y)} / ${fig.pct(x.vdPct.B)}`, s: x.vdPct[x.worstPhase] > p.vdLimitPct + 1e-9 ? 'bad' : x.vdPct[x.worstPhase] > p.vdLimitPct * 0.85 ? 'warn' : 'ok' },
-          x.neutralIz !== undefined ? { v: `${fig.current(x.neutralA)} (Iz ${fig.current(x.neutralIz)})`, s: 'bad' } : fig.current(x.neutralA), fig.neutralShift(x.neutralShiftV),
-          { v: String(fig.fixed(x.unbalancePct, 1)), s: x.unbalancePct > VOLTAGE_UNBALANCE_LIMIT_PCT + 1e-9 ? 'warn' : 'ok' }, S(x.status)])
-      }, {
-        title: 'Unbalanced load flow — circuits (worst phase at the far end)', headers: ['Circuit', 'Board', 'Phase', 'Lowest end voltage (V)', 'Drop from main busbar (%)', 'Result'],
-        rows: uc.map((x) => [tag(x.feeder), x.feeder.boardId, x.phase === 'RYB' ? (x.feeder.cores === 2 ? 'not set (lowest)' : '3-phase') : x.phase, fig.volts(x.endV), fig.pct(x.vdPct), S(x.status)])
-      }]
+      tables: [
+        { title: 'Board phase balance and unbalanced voltages', headers: ['Board', 'R / Y / B (A)', 'Neutral (A)', 'I unbal. (%)', 'R / Y / B (V)', 'Drop R / Y / B (%)', 'V unbal. (%)', 'No phase set', 'Result'],
+          rows: pb.map((x) => {
+            const u = ubByBoard.get(x.boardId);
+            const rowStatus = worst(u ? [x.status, u.status] : [x.status]);
+            return [
+              x.boardId,
+              `${fig.current(x.currentA.R)} / ${fig.current(x.currentA.Y)} / ${fig.current(x.currentA.B)}`,
+              u && u.neutralIz !== undefined ? { v: `${fig.current(u.neutralA)} (Iz ${fig.current(u.neutralIz)})`, s: 'bad' as const } : fig.current(u ? u.neutralA : x.neutralA),
+              { v: String(fig.loading(x.unbalancePct)), s: x.unbalancePct > PHASE_UNBALANCE_CHECK_PCT + 1e-9 ? 'warn' as const : 'ok' as const },
+              u ? `${fig.volts(u.voltageV.R)} / ${fig.volts(u.voltageV.Y)} / ${fig.volts(u.voltageV.B)}` : '—',
+              u ? { v: `${fig.pct(u.vdPct.R)} / ${fig.pct(u.vdPct.Y)} / ${fig.pct(u.vdPct.B)}`, s: u.vdPct[u.worstPhase] > p.vdLimitPct + 1e-9 ? 'bad' as const : u.vdPct[u.worstPhase] > p.vdLimitPct * 0.85 ? 'warn' as const : 'ok' as const } : '—',
+              u ? { v: String(fig.fixed(u.unbalancePct, 1)), s: u.unbalancePct > VOLTAGE_UNBALANCE_LIMIT_PCT + 1e-9 ? 'warn' as const : 'ok' as const } : '—',
+              x.unassigned.length ? { v: x.unassigned.length, s: 'warn' as const } : 0,
+              S(rowStatus)
+            ];
+          }) },
+        ...(badUc.length ? [{ title: 'Unbalanced load flow — circuits exceeding limit', headers: circuitHeaders, rows: badUc.map(circuitRow) }] : []),
+        ...(uc.length ? [{ title: 'Unbalanced load flow — circuits (worst phase at the far end)', appendix: true as const, headers: circuitHeaders, rows: uc.map(circuitRow) }] : [])
+      ]
     };
   }
 
   if (key === 'disc') {
     const want = new Set(circuits.map((f) => f.id));
     const ss = data.selectivity.filter((s) => want.has(s.downstream.id) || want.has(s.upstream.id));
+    const distPairs = ss.filter((s) => !isScheduleCircuit(s.downstream));
+    const finalPairs = ss.filter((s) => isScheduleCircuit(s.downstream));
+    const failFinalPairs = finalPairs.filter((s) => s.status === 'bad');
+    const finalsByBoard = groupBy(finalPairs, (s) => s.downstream.boardId);
     const lvStatuses = ss.map((s) => s.status);
     // MV grading (RMU tee-off, MV incomer, upstream relay against the LV main breaker): only when MV devices are entered.
     const chains = mvChainsInScope(p, scope);
@@ -615,30 +676,45 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
     const set = settingsOf(p);
     const statuses = [...lvStatuses, ...mvStatuses];
     const mvSettings = chains.length ? mvProtectionTable(chains) : undefined;
+    const pairHeaders = ['Upstream', 'Downstream', 'Board', 'In ratio', 'Fault at downstream (kA)', 'Selectivity limit (kA)', 'Short circuit', 'Result'];
+    const pairRow = (s: SelectivityResult): Cell[] => [
+      `${s.upstream.id} (${s.upstream.breakerRatingA} A)`, `${s.downstream.id} (${s.downstream.breakerRatingA} A)`, s.downstream.boardId,
+      fig.ratio(s.ratio), fig.fault(s.faultKA), fig.fault(s.limitKA), s.shortCircuit === 'total' ? 'Total' : 'Partial', S(s.status)
+    ];
+    const mainPairs = [...distPairs, ...failFinalPairs];
     return {
       key, title: info.title, statuses,
       method: [
-        'Each breaker against the breaker above it. Overload (time) selectivity: In upstream ÷ In downstream ≥ 1.6.',
-        'Short-circuit selectivity: total when the maximum fault at the downstream breaker stays below the upstream magnetic no-trip threshold; otherwise partial up to that current. Confirm with the manufacturer\'s selectivity tables.',
+        'Overload selectivity: In upstream ÷ In downstream ≥ 1.6. Short-circuit selectivity: total when fault at downstream stays below upstream magnetic threshold, else partial up to that limit (confirm with manufacturer selectivity tables).',
         ...(chains.length ? [
-          `MV grading, per RMU → transformer → main board: relays by the IEC 60255-151 curves (t = TMS × k ÷ ((I/I>)^α − 1)) with the I>> high-set; fuses by the maker's points where typed, else a generic MV fuse curve. LV faults are referred to MV by the voltage ratio. Margins: ${+set.gradingMarginRelayS.toFixed(2)} s relay to relay, ${+set.gradingMarginFuseS.toFixed(2)} s with a fuse or the LV breaker; inrush ${+set.inrushMultiple.toFixed(1)} × FLC for ${+set.inrushTimeS.toFixed(2)} s; through-fault cleared within 2 s (IEC 60076-5).`,
-          'Relay pairs are graded at the maximum MV switchboard fault; the upstream setting comes from the network operator. Dyn transformers: an LV earth fault is not seen on the MV side, so the MV earth relays grade among themselves only.'
+          `MV grading per RMU → transformer → main board (IEC 60255-151 relays / MV fuses; margins ${+set.gradingMarginRelayS.toFixed(2)} s relay-relay, ${+set.gradingMarginFuseS.toFixed(2)} s fuse/LV; inrush ${+set.inrushMultiple.toFixed(1)} × FLC for ${+set.inrushTimeS.toFixed(2)} s; through-fault ≤ 2 s).`
         ] : [])
       ],
       summary: [
         { label: 'Pairs checked', value: tally(lvStatuses), status: worst(lvStatuses) },
         ...(chains.length ? [{ label: 'MV grading checks', value: tally(mvStatuses), status: worst(mvStatuses) }] : [])
       ],
-      tables: [{
-        title: 'Selectivity', headers: ['Upstream', 'Downstream', 'In ratio', 'Fault at downstream (kA)', 'Selectivity limit (kA)', 'Short circuit', 'Result'],
-        rows: ss.map((s) => [`${s.upstream.id} (${s.upstream.breakerRatingA} A)`, `${s.downstream.id} (${s.downstream.breakerRatingA} A)`, fig.ratio(s.ratio), fig.fault(s.faultKA), fig.fault(s.limitKA), s.shortCircuit === 'total' ? 'Total' : 'Partial', S(s.status)])
-      },
-      ...(mvSettings ? [mvSettings] : []),
-      ...chains.map((c) => ({
-        title: `MV grading checks — ${c.rmu.name} → ${Math.round(c.tx.kva).toLocaleString('en-US')} kVA ${c.tx.vector} → ${c.board.id}`,
-        headers: ['Check', 'Device', 'At', 'Value', 'Limit', 'Result'],
-        rows: c.checks.map((k): Cell[] => [k.label, k.device, k.at, k.value, k.limit, k.status === 'info' ? '—' : S(k.status)])
-      }))]
+      tables: [
+        ...(mainPairs.length ? [{ title: 'Distribution breaker pairs', headers: pairHeaders, rows: mainPairs.map(pairRow) }] : []),
+        ...(finalPairs.length ? [{ title: 'Final board summary', summaryOnly: true, headers: ['Board', 'Incomer', 'Outgoing circuits', 'Fault (kA)', 'Selectivity limit (kA)', 'Result'],
+          rows: scope.boards.flatMap((b) => {
+            const list = finalsByBoard.get(b.id) ?? [];
+            if (!list.length) return [];
+            const inc = list[0].upstream;
+            const partial = list.filter((x) => x.shortCircuit !== 'total').length;
+            const fails = list.filter((x) => x.status === 'bad').length;
+            const detail = [partial ? `${partial} partial` : '', fails ? `${fails} fail` : ''].filter(Boolean).join(', ') || 'all total';
+            const limits = [...new Set(list.map((x) => String(fig.fault(x.limitKA))))];
+            return [[b.id, `${inc.id} (${inc.breakerRatingA} A)`, `${list.length} circuits (${detail})`, fig.fault(Math.max(...list.map((x) => x.faultKA))), limits.length === 1 ? fig.fault(list[0].limitKA) : limits.join(' / '), S(worst(list.map((x) => x.status)))]];
+          }) }] : []),
+        ...(mvSettings ? [mvSettings] : []),
+        ...chains.map((c) => ({
+          title: `MV grading checks — ${c.rmu.name} → ${Math.round(c.tx.kva).toLocaleString('en-US')} kVA ${c.tx.vector} → ${c.board.id}`,
+          headers: ['Check', 'Device', 'At', 'Value', 'Limit', 'Result'],
+          rows: c.checks.map((k): Cell[] => [k.label, k.device, k.at, k.value, k.limit, k.status === 'info' ? '—' : S(k.status)])
+        })),
+        ...(finalPairs.length ? [{ title: 'Selectivity — final circuits', appendix: true as const, headers: pairHeaders, rows: finalPairs.map(pairRow) }] : [])
+      ]
     };
   }
 
@@ -646,22 +722,24 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
     const rs = (p.busRisers ?? []).filter((r) => !r.sourceBoardId || scope.all || scope.ids.has(r.sourceBoardId)).map((r) => sizeRiser(p, r));
     const st = (x: ReturnType<typeof sizeRiser>): Status => (!x.type || x.icwOk === false ? 'bad' : x.icwAssumed || x.vdTopPct > p.vdLimitPct / 2 ? 'warn' : 'ok');
     const statuses = rs.map(st);
+    const totalFloors = rs.reduce((a, x) => a + x.floors.length, 0);
+    const tapOffsAppendix = rs.length > 3 || totalFloors > 25;
     return {
       key, title: info.title, statuses,
+      criteria: [['Rating', 'Ib ≤ In ≤ busway × ambient derating'], ['Short-circuit', 'Icw (1 s) ≥ source Ik″']],
       method: [
-        'Demand: a board floor at its maximum demand on its MD form (TCL × DF), or the load entered on the page, × the riser diversity: same as the MD forms (1.0, the default when every floor is a board), IEC 61439-6 by tap-offs (0.9 for 2–3, 0.8 for 4–5, 0.7 for 6–9, 0.6 for 10 or more; the default for loads entered on the page), or typed.',
-        'Rating: Ib ≤ In (feeding breaker) ≤ busway rating × ambient derating (≈ 1 % per °C above 40 °C).',
-        'Voltage drop floor by floor: ΔU = √3 · I · L · (R cos φ + X sin φ), each riser section carrying the diversified load of the tap-offs above it.',
-        'Short-circuit: the busway’s Icw (1 s) ≥ the fault level at the board feeding it. Busway data: ' + (p.busbarData ? 'as entered for this project.' : 'typical sandwich busway — confirm with the manufacturer.')
+        'Diversified demand per floor (MD forms or IEC 61439-6); busway rating derated for ambient above 40 °C; floor-by-floor ΔV = √3 · I · L · (R cosφ + X sinφ).',
+        'Busway data: ' + (p.busbarData ? 'project data.' : 'typical sandwich busway — confirm with manufacturer.')
       ],
       summary: [{ label: 'Risers checked', value: tally(statuses), status: statuses.length ? worst(statuses) : undefined },
         ...rs.map((x) => ({ label: x.riser.name, value: x.type ? `${x.type.ratingA} A ${MATERIAL_LABEL[x.riser.material].toLowerCase()}` : '—', status: st(x) }))],
       tables: [
-        { title: 'Busbar risers', headers: ['Riser', 'From', 'Tap-offs', 'Diversity', 'Demand (kW)', 'Ib (A)', 'Breaker (A)', 'Busway', 'Area / phase (mm²)', 'Icw (kA) · fault (kA)', 'Vd top (%)', 'W × H (mm)', 'Length (m)', 'Weight (kg)', 'Result'],
-          rows: rs.map((x) => [x.riser.name, x.riser.sourceBoardId ?? '—', x.tapOffs, `${fig.ratio(x.diversity)} (${x.diversityRule === 'forms' ? 'MD forms' : x.diversityRule === 'iec' ? 'IEC 61439' : 'typed'})`, fig.power(x.demandKw), fig.current(x.designA), fig.plain(x.feederBreakerA),
-            x.type ? `${x.type.ratingA} A ${MATERIAL_LABEL[x.riser.material]}` : 'Above the data', x.type ? x.type.csaMm2 : '—',
-            x.type ? `${x.type.icwKa} · ${x.faultKa !== undefined ? `${fig.fault(x.faultKa)}${x.icwAssumed ? ' (assumed)' : ''}` : '—'}` : '—', fig.pct(x.vdTopPct), x.type ? `${x.type.widthMm} × ${x.type.heightMm}` : '—', fig.size(x.lengthM), x.weightKg !== undefined ? fig.fixed(x.weightKg, 0) : '—', S(st(x))]) },
-        ...rs.map((x) => ({ title: `${x.riser.name} — tap-offs`, headers: ['Floor', 'Board', 'Load (kW)', 'Current (A)', 'Tap-off (A)', 'Floors', 'Height (m)', 'Vd (%)'],
+        { title: 'Busbar risers', headers: ['Riser', 'From', 'Tap-offs', 'Diversity', 'Demand (kW)', 'Ib (A)', 'Breaker (A)', 'Busway', 'Icw / fault (kA)', 'Vd top (%)', 'Length (m)', 'Size · weight', 'Result'],
+          rows: rs.map((x) => [x.riser.name, x.riser.sourceBoardId ?? '—', x.tapOffs, `${fig.ratio(x.diversity)} (${x.diversityRule === 'forms' ? 'MD' : x.diversityRule === 'iec' ? 'IEC' : 'typed'})`, fig.power(x.demandKw), fig.current(x.designA), fig.plain(x.feederBreakerA),
+            x.type ? `${x.type.ratingA} A ${MATERIAL_LABEL[x.riser.material]} (${x.type.csaMm2} mm²)` : 'Above the data',
+            x.type ? `${x.type.icwKa} / ${x.faultKa !== undefined ? `${fig.fault(x.faultKa)}${x.icwAssumed ? ' (assumed)' : ''}` : '—'}` : '—', fig.pct(x.vdTopPct), fig.size(x.lengthM),
+            x.type ? `${x.type.widthMm} × ${x.type.heightMm} mm${x.weightKg !== undefined ? ` · ${fig.fixed(x.weightKg, 0)} kg` : ''}` : '—', S(st(x))]) },
+        ...rs.map((x) => ({ title: `${x.riser.name} — tap-offs`, ...(tapOffsAppendix ? { appendix: true as const } : {}), headers: ['Floor', 'Board', 'Load (kW)', 'Current (A)', 'Tap-off (A)', 'Floors', 'Height (m)', 'Vd (%)'],
           rows: x.floors.map((f) => [f.floor.name, f.floor.boardId ?? '—', fig.power(f.kw), fig.current(f.currentA), f.tapOffA ?? '—', f.floor.count ?? 1, fig.fixed(f.heightM, 1), fig.pct(f.vdPct)]) }))
       ]
     };
@@ -689,15 +767,16 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
     const mvChk = mvChecksTable(p, mvGrids);
     const statuses = [...tx.map(txStatus), ...par.map((g) => g.status), ...ex.map((c) => c.status), ...mvChk.statuses, ...(genStatus ? [genStatus] : [])];
     const pfcTaken = tx.some((r) => r.pfcKvar > 0);
+    const sizeListKind = txGenSizeList(plan);
+    const sizeListDesc = sizeListKind === 'dewa' ? 'standard size (500 / 1000 / 1500 kVA)' : txSizeListText(sizeListKind);
     return {
       key, title: info.title, statuses,
       method: [
-        `Transformer per main board: maximum demand${pfcTaken ? ' (after the planned power factor correction)' : ''} × (1 + ${set.futureGrowthPct} % growth) ÷ ${set.transformerMaxLoadingPct} % design loading, next ${txSizeListText(txGenSizeList(plan))}.`,
-        `For that size: full-load current and main breaker, LV fault level (typical IEC 60076-5 impedance, ${mvNetworkText(p) ? 'behind the grid source impedance' : 'infinite MV source'}), voltage regulation at the design demand.`,
-        `Bus couplers: with one transformer out, the other carries both boards up to ${plan.emergencyLoadingPct} % of its rating. Duty / standby: two transformers, each for the whole load.`,
-        ...(ex.length ? ['Existing installation: each existing board\'s recorded maximum demand covers the existing load on and below it, and the new load is added on top. Other buildings on a shared supply (not drawn here): the higher of each one\'s allocated and recorded load is kept for it; with a recorded MD, the existing load is the higher of the MD and the drawn existing load plus what is kept. Transformer: existing + new within the design loading; incomers, existing feeders and spare ways checked; a new transformer on an existing RMU needs a spare T-off way (at most 2 transformers per RMU).'] : []),
-        ...(par.length ? ['Transformers in parallel (closed bus coupler), IEC 60076-8: the joined demand is shared in proportion to kVA ÷ uk %; each share within the design loading; the coupler carries what one side supplies beyond its own load. Same vector group required; uk % within 10 % and ratings within 2 : 1 for even sharing; same voltage ratio and tap position assumed. The busbar fault is from all the transformers together; the earth fault loop keeps one transformer (coupler open, the minimum fault).'] : []),
-        `Standby generator from the boards on it (share of each), plus circuits marked essential. The set must carry the running kVA and the running kW at ${set.generatorMaxLoadingPct} % loading: rating ≥ max(kVA ÷ ${set.generatorMaxLoadingPct / 100}, kW ÷ (0.8 × ${set.generatorMaxLoadingPct / 100})), with rated kW = 0.8 × rated kVA unless the Generators list gives the set's kW; or larger if the largest motor, started last, would dip the voltage over ${MOTOR_START_DIP_LIMIT_PCT} % (X′d ${GENERATOR_XD_TRANSIENT_PCT} %).`
+        `Transformer per main board: demand${pfcTaken ? ' (after planned PFC)' : ''} × (1 + ${set.futureGrowthPct} % growth) ÷ ${set.transformerMaxLoadingPct} % design loading, next ${sizeListDesc}; typical IEC 60076-5 impedance (${mvNetworkText(p) ? 'behind grid source impedance' : 'infinite MV source'}).`,
+        ...(tx.some((r) => r.outage) ? [`Coupler outage check: single transformer carries both boards up to ${plan.emergencyLoadingPct} %.`] : []),
+        ...(par.length ? ['Parallel transformers (IEC 60076-8): load shared by kVA ÷ uk %; same vector group required, uk % within 10 %, ratings within 2 : 1.'] : []),
+        ...(ex.length ? ['Existing installation and shared supply: recorded MD and other buildings\' allocations cover existing load; new load added on top within design loading.'] : []),
+        ...(genNeeded ? [`Standby generator: running kVA and kW at ${set.generatorMaxLoadingPct} % loading (0.8 PF), checked for largest motor start dip ≤ ${MOTOR_START_DIP_LIMIT_PCT} % (X′d ${GENERATOR_XD_TRANSIENT_PCT} %).`] : [])
       ],
       summary: [
         { label: 'Items checked', value: tally(statuses), status: statuses.length ? worst(statuses) : undefined },
@@ -741,7 +820,7 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
               ['Result', S(genStatus!)],
               ...(gen.softStartKva ? [['With a soft starter on the largest motor', `${gen.softStartKva} kVA`]] : []),
               ['Full-load current · ATS / breaker', gen.flcA !== undefined ? `${fig.current(gen.flcA)} A · ${gen.atsA ?? '—'} A` : '—'],
-              ['Installed', gen.installedKva ? `${gen.installedKva} kVA / ${fig.plain(gen.installedKva * 0.8)} kW${gen.installedOk === false ? ' — too small' : ''}` : '—']
+              ...(gen.installedKva ? [['Installed', `${gen.installedKva} kVA / ${fig.plain(gen.installedKva * 0.8)} kW${gen.installedOk === false ? ' — too small' : ''}`] as Cell[]] : [])
             ] }
         ] : [])
       ]
@@ -770,18 +849,16 @@ export function pfcSection(p: Project, scope: Scope): Section {
   const plan = pfcPlanOf(p);
   const rows = r.rows.filter((x) => scope.ids.has(x.boardId));
   const mains = r.mains.filter((m) => scope.ids.has(m.boardId));
+  const mainByBoard = new Map(mains.map((m) => [m.boardId, m]));
   const statuses: Status[] = rows.map((x) => (x.warn ? 'warn' : x.bankKvar === 0 || x.pfAfter >= x.pfTarget - 1e-6 || x.kind === 'load' ? 'ok' : 'warn'));
   const kvar = rows.reduce((s, x) => s + x.bankKvar, 0);
   const noted = rows.filter((x) => x.notes.length);
   return {
     key: 'pfc', title: studyInfo('pfc').title, statuses,
+    criteria: [['Strategy', STRATEGY_LABEL[plan.strategy]], ['Target PF', String(r.pfTarget)], ['Steps', `${plan.stepKvar} kvar`], ['Breaker', '≥ 1.43 × In (IEC 60831)']],
     method: [
-      `Strategy: ${STRATEGY_LABEL[plan.strategy]}.${plan.strategy !== 'central' && plan.remainder ? ' The main board has a bank for what the others leave.' : ''}`,
-      `Qc = P × (tan φ1 − tan φ2) to PF ${r.pfTarget}, from the maximum demand (demand factors applied). Capacitors already on the drawing are included.`,
-      'Banks are sized from the bottom up: each bank only covers what the banks below it do not, so nothing is corrected twice.',
-      `Board banks: automatic (APFC) in ${plan.stepKvar} kvar steps, rounded up. Individual capacitors: fixed, rounded down (never over-correct a motor).`,
-      `Detuned (7 %, 189 Hz) where non-linear load ≥ 25 % of demand${plan.detuning === 'auto' ? '' : ` — set to ${plan.detuning ? `${plan.detuning} %` : 'none'} for this project`}. Capacitor rating ≥ 1.05 × U ÷ (1 − p).`,
-      `Breaker ≥ 1.43 × bank current (IEC 60831 1.3 × overcurrent and capacitance tolerance). Light-load check at ${plan.lightLoadPct} % of demand.`
+      `Qc = P × (tan φ1 − tan φ2) bottom-up on demand (existing capacitors included); board banks APFC rounded up, individual fixed rounded down.`,
+      `Detuned (7 %, 189 Hz) when non-linear load ≥ 25 %${plan.detuning === 'auto' ? '' : ` (set to ${plan.detuning ? `${plan.detuning} %` : 'none'})`}; light-load check at ${plan.lightLoadPct} %.`
     ],
     summary: [
       { label: 'Target PF', value: String(r.pfTarget) },
@@ -790,17 +867,21 @@ export function pfcSection(p: Project, scope: Scope): Section {
       ...mains.filter((m) => m.releasedKva > 0.5).map((m) => ({ label: `${m.boardId} capacity released`, value: `${fig.power(m.releasedKva)} kVA${m.loadingBeforePct !== undefined ? ` (transformer ${fig.loading(m.loadingBeforePct)} % → ${fig.loading(m.loadingAfterPct!)} %)` : ''}` }))
     ],
     tables: [
-      { title: 'Capacitor banks', headers: ['Location', 'Demand (kW)', 'Reactive (kvar)', 'Existing (kvar)', 'Banks below (kvar)', 'PF now', 'Required (kvar)', 'Bank', 'Detuning · capacitor V', 'Breaker · cable', 'PF after', 'Current (A)', 'Result'],
-        rows: rows.map((x, k) => [
-          x.kind === 'load' ? `  ${x.label} (at the load)` : x.label, fig.power(x.demandKw), fig.power(x.demandKvar), x.existingKvar ? fig.plain(x.existingKvar, 1) : '—', x.downstreamKvar ? fig.plain(x.downstreamKvar, 1) : '—',
-          fig.ratio(x.pfBefore), fig.power(x.requiredKvar),
-          x.bankKvar ? (x.steps > 1 ? `${fig.plain(x.bankKvar, 1)} kvar (${x.steps} × ${x.stepKvar})` : `${fig.plain(x.bankKvar, 1)} kvar fixed`) : 'Not required',
-          x.bankKvar ? `${x.detunedPct ? `${x.detunedPct} %` : 'None'} · ${x.capVoltageV} V` : '—',
-          x.bankKvar ? `${x.breakerA ?? '—'} A · ${x.cable ?? '—'}` : '—',
-          fig.pf3(x.pfAfter), `${fig.current(x.currentBeforeA)} → ${fig.current(x.currentAfterA)}`, S(statuses[k])
-        ]) },
-      { title: 'Main boards', headers: ['Main board', 'Demand (kW)', 'PF before', 'PF after', 'kVA before → after', 'Released (kVA)', 'Transformer loading (%)'],
-        rows: mains.map((m) => [m.boardId, fig.power(m.demandKw), fig.ratio(m.pfBefore), fig.pf3(m.pfAfter), `${fig.power(m.kvaBefore)} → ${fig.power(m.kvaAfter)}`, fig.power(m.releasedKva), m.loadingBeforePct !== undefined ? `${fig.loading(m.loadingBeforePct)} → ${fig.loading(m.loadingAfterPct!)}` : '—']) },
+      { title: 'Capacitor banks', headers: ['Location', 'Demand (kW)', 'Reactive (kvar)', 'Existing (kvar)', 'Banks below (kvar)', 'PF now', 'Required (kvar)', 'Bank', 'Detuning · capacitor V', 'Breaker · cable', 'PF after', 'Released (kVA)', 'Tx loading (%)', 'Result'],
+        rows: rows.map((x, k) => {
+          const m = x.kind !== 'load' ? mainByBoard.get(x.boardId) : undefined;
+          return [
+            x.kind === 'load' ? `  ${x.label} (at the load)` : x.label, fig.power(x.demandKw), fig.power(x.demandKvar), x.existingKvar ? fig.plain(x.existingKvar, 1) : '—', x.downstreamKvar ? fig.plain(x.downstreamKvar, 1) : '—',
+            fig.ratio(x.pfBefore), fig.power(x.requiredKvar),
+            x.bankKvar ? (x.steps > 1 ? `${fig.plain(x.bankKvar, 1)} kvar (${x.steps} × ${x.stepKvar})` : `${fig.plain(x.bankKvar, 1)} kvar fixed`) : 'Not required',
+            x.bankKvar ? `${x.detunedPct ? `${x.detunedPct} %` : 'None'} · ${x.capVoltageV} V` : '—',
+            x.bankKvar ? `${x.breakerA ?? '—'} A · ${x.cable ?? '—'}` : '—',
+            fig.pf3(x.pfAfter),
+            m && m.releasedKva > 0.5 ? fig.power(m.releasedKva) : '—',
+            m && m.loadingBeforePct !== undefined ? `${fig.loading(m.loadingBeforePct)} → ${fig.loading(m.loadingAfterPct!)}` : '—',
+            S(statuses[k])
+          ];
+        }) },
       ...(noted.length ? [{ title: 'Notes', headers: ['Location', 'Note'], rows: noted.flatMap((x) => x.notes.map((t) => [x.label, t])) }] : [])
     ]
   };
@@ -820,9 +901,13 @@ export function sldStudies(keys: StudyReportKind[]): StudyReportKind[] {
   return withResults.length ? withResults : keys.filter((k) => k === 'schedules');
 }
 
-/** True when a study section has at least one row, feeder card or verification row to report. */
+/** True when a study section has at least one row or verification row to report. */
 export const hasSectionContent = (s: Section): boolean =>
-  s.tables.some((t) => t.rows.length > 0) || (s.cards?.length ?? 0) > 0 || (s.verification?.rows.length ?? 0) > 0;
+  s.tables.some((t) => t.rows.length > 0) || (s.verification?.rows.length ?? 0) > 0;
+
+/** True when a study section has main-body tables (not appendix-only like Cable schedule). */
+export const hasMainBodyContent = (s: Section): boolean =>
+  s.tables.some((t) => !t.appendix && t.rows.length > 0) || (s.verification?.rows.length ?? 0) > 0;
 
 export const cellHtml = (c: Cell) => {
   if (typeof c === 'object' && 's' in c) return `<td class="${c.s}${isNumericCell(c) ? ' n' : ''}">${statusSpan(esc(c.v))}</td>`;
@@ -834,7 +919,20 @@ export const tableHtml = (t: Table) => {
   return `${t.title ? `<h3>${esc(t.title)}</h3>` : ''}<table><thead><tr>${headers.map((h, i) => `<th${isNumericColumn(rows, i) ? ' class="n"' : ''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map(cellHtml).join('')}</tr>`).join('')}</tbody></table>`;
 };
 export const kvHtml = (rows: [string, string][]) => `<table class="kv"><tbody>${rows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table>`;
-const cardHtml = (c: NonNullable<Section['cards']>[number]) => `<div class="card"><b>${esc(c.title)}</b><table><tbody>${c.rows.map(([k, v]) => `<tr><th>${esc(k)}</th>${cellHtml(v)}</tr>`).join('')}</tbody></table></div>`;
+
+/** Compact 1–3 line criteria, basis and non-redundant alert strip rendered directly under a study heading. */
+export function sectionBasisHtml(s: Section): string {
+  const strip = [...(s.inputs ?? []), ...(s.criteria ?? [])].map(([k, v]) => `<b>${esc(k)}:</b> ${esc(v)}`).join(' · ');
+  const method = s.method.length ? `<p class="method-line">${s.method.map((m) => esc(m)).join(' ')}</p>` : '';
+  const alerts = s.summary.filter((k) =>
+    k.value && k.value !== '—' &&
+    (k.status === 'bad' || k.status === 'warn' || /^Ze estimated/i.test(k.label)) &&
+    !/^(Circuits|Boards|Pairs|Items|Breakers|Risers) checked$/i.test(k.label) &&
+    !/\d+ pass · \d+ (?:check|warning) · \d+ fail/.test(k.value)
+  );
+  const alertHtml = alerts.map((a) => `<p class="alert-line">${a.status ? `<span class="${a.status}">${statusSpan(esc(LABEL[a.status]))}</span> — ` : ''}<b>${esc(a.label)}:</b> ${esc(a.value)}</p>`).join('');
+  return `${strip ? `<p class="basis-line">${strip}</p>` : ''}${method}${alertHtml}`;
+}
 
 /** One SLD page of the report: a framed drawing sheet with the same title block as the drawing set (the project's own template
  * when it has one), the study and scope beside it, and the sheet's position in the report. */
@@ -860,6 +958,8 @@ export interface ReportOptions { designBasis?: boolean; results?: boolean; data?
 export function planReport(project: Project, scope: Scope, sections: Section[], meta: ReportMeta, sldKeys: StudyReportKind[], opts: ReportOptions = {}) {
   const single = sections.length === 1;
   const active = sections.filter(hasSectionContent);
+  // Appendix-only sections (such as Cable schedule) go straight to their appendix without a blank pointer section in the body.
+  const bodySections = single ? active : active.filter(hasMainBodyContent);
   const doc = reportDoc(project, meta);
   const basisData = !single && opts.designBasis ? buildDesignBasis(project, active) : undefined;
   const basis = basisData ? designBasisSections(basisData) : [];
@@ -867,13 +967,13 @@ export function planReport(project: Project, scope: Scope, sections: Section[], 
   const results = resultsData ? resultsSections(resultsData) : [];
   const equipment = !single && (opts.results || active.some((s) => s.key === 'dist' || s.key === 'sizing')) ? equipmentData(project, scope.ids) : [];
   const record = buildCalcRecord(project, { calculatedAt: opts.calculatedAt, current: opts.current, statuses: active.flatMap((s) => s.statuses), warningsAt: 'see the Results summary under Contents' });
-  const appendices = single ? [] : planAppendices(project, active, sldKeys, equipment, basisData ?? (active.length ? buildDesignBasis(project, active) : undefined), record);
-  const numbered = numberSections([...basis, ...active, ...results].map((s) => ({ title: s.title })));
+  const appendices = single ? [] : planAppendices(project, active, sldKeys, equipment, basisData ?? (active.length ? buildDesignBasis(project, active) : undefined), record, !!basisData);
+  const numbered = numberSections([...basis, ...bodySections, ...results].map((s) => ({ title: s.title })));
   const entries = [...numbered, ...appendices.map((a) => ({ number: `Appendix ${a.letter}`, title: a.title, level: 1, anchor: `app-${a.letter}` }))];
-  const basisNo = numbered.slice(0, basis.length), secNo = numbered.slice(basis.length, basis.length + active.length), resNo = numbered.slice(basis.length + active.length);
+  const basisNo = numbered.slice(0, basis.length), secNo = numbered.slice(basis.length, basis.length + bodySections.length), resNo = numbered.slice(basis.length + bodySections.length);
   /** The appendices holding a section's detail tables or its SLD. */
   const appendixOf = (s: Section) => appendices.filter((a) => a.tables.some((t) => t.section === s) || a.slds.includes(s.key));
-  return { single, doc, sections: active, basisData, basis, resultsData, results, appendices, entries, basisNo, secNo, resNo, appendixOf, record };
+  return { single, doc, sections: bodySections, allActive: active, basisData, basis, resultsData, results, appendices, entries, basisNo, secNo, resNo, appendixOf, record };
 }
 
 /** Compact Page-1 document header block for a single study printed alone (no cover page). */
@@ -895,23 +995,28 @@ function singleStudyHead(project: Project, scope: Scope, doc: ReturnType<typeof 
  *   running header/footer and compact Page-1 block (no cover, contents, document control
  *   or wrapper pages), plus its A3 SLD page when supplied.
  * - Multi-study report: ONE cover page (identification, compact revision history, sign-off),
- *   contents, design basis, studies, results and compliance, then appendices ending with
+ *   contents, compact design basis, lean study sections, compliance summary, then one
+ *   titled appendix per study (with full per-circuit listings), equipment/SLD/refs and
  *   the calculation record. */
 export function buildStudyReportHtml(project: Project, scope: Scope, sections: Section[], meta: ReportMeta, slds: Partial<Record<StudyReportKind, string>> = {}, opts: ReportOptions = {}): string {
   const rev = currentRevision(project);
   const sldKeys = sections.filter((s) => hasSectionContent(s) && slds[s.key]).map((s) => s.key);
   const plan = planReport(project, scope, sections, meta, sldKeys, opts);
-  const { single, doc, sections: active, basis, results, appendices, entries, basisNo, secNo, resNo } = plan;
+  const { single, doc, sections: active, allActive, basis, results, appendices, entries, basisNo, secNo, resNo } = plan;
+  const hasCableOrLf = allActive.some((s) => s.key === 'cable' || s.key === 'lf');
   const tbCss = sldKeys.length ? pageTitleBlock(project, { no: '', title: '', count: 1, index: 1 }, 'A3').css : '';
   const sharedCss = `
     .appendix { break-before: page; }
-    .study, .basis { margin-top: 6mm; } .study:first-of-type, .basis:first-of-type { margin-top: 0; }
-    .study h2, .basis h2 { margin-top: 6mm; }
+    .study, .basis { margin-top: 5mm; } .study:first-of-type, .basis:first-of-type { margin-top: 0; }
+    .study h2, .basis h2 { margin-top: 5mm; }
+    .study h3 + table, .appendix h3 + table { break-before: avoid; }
+    .basis-line { font-size: ${PRINT.small}; color: ${PRINT.ink}; margin: 0 0 1.5mm; }
+    .method-line { font-size: ${PRINT.small}; color: ${PRINT.ink2}; margin: 0 0 2mm; }
+    .alert-line { font-size: ${PRINT.table}; margin: 0 0 1.5mm; }
     .chart { margin: 8px 0 12px; break-inside: avoid; } .chart figcaption { margin-top: 2px; }
     .kv { width: 70%; } .kv th { width: 32%; }
-    .overall { margin: 0 0 6px; font-size: 10pt; } .overall span { color: ${PRINT.ink2}; }
-    .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } .card { break-inside: avoid; border: ${PRINT.thin} solid ${PRINT.rule}; padding: 1.6mm 2.4mm; }
-    .card > b { display: block; margin-bottom: 4px; } .card table { margin: 0; } .card th { width: 55%; background: none; font-weight: 400; } .scope { color: ${PRINT.ink2}; margin: 0 0 6px; }
+    .overall { margin: 0 0 2mm; font-size: 9.5pt; } .overall span { color: ${PRINT.ink2}; }
+    .scope { color: ${PRINT.ink2}; margin: 0 0 2mm; font-size: ${PRINT.small}; }
     .grid, .grid.grid3 { grid-template-columns: repeat(3, 1fr); } .grid.grid4 { grid-template-columns: repeat(4, 1fr); }
     .sld { page: sld; break-before: page; height: 270mm; break-inside: avoid; overflow: hidden; }
     .sld-frame { position: relative; box-sizing: border-box; height: 100%; border: 0.7mm solid #000; display: flex; flex-direction: column; }
@@ -925,7 +1030,6 @@ export function buildStudyReportHtml(project: Project, scope: Scope, sections: S
   if (single) {
     const s = sections[0];
     const hasContent = hasSectionContent(s);
-    const kpis = s.summary.filter((k) => k.value && k.value !== '—');
     const frameCss = pageFrameCss({
       company: doc.company,
       logo: doc.logo,
@@ -938,13 +1042,8 @@ export function buildStudyReportHtml(project: Project, scope: Scope, sections: S
 <section class="study" id="sec-1">
   ${destMarker('sec-1', s.title)}
   ${s.statuses.length ? `<p class="overall">Overall status: <span class="${worst(s.statuses)}">${statusSpan(esc(LABEL[worst(s.statuses)]))}</span> <span>(${esc(tally(s.statuses))})</span></p>` : ''}
-  ${s.inputs?.length ? `<h3>Input</h3>${kvHtml(s.inputs)}` : ''}
-  ${s.criteria?.length ? `<h3>Design criteria</h3>${kvHtml(s.criteria)}` : ''}
-  <h3>Method</h3><ul>${s.method.map((m) => `<li>${esc(m)}</li>`).join('')}</ul>
-  ${kpis.length ? `<h3>Result</h3>
-  <div class="grid">${kpis.map((k) => `<div class="kpi"><span>${esc(k.label)}</span><b class="${k.status ?? ''}">${esc(k.value)}</b></div>`).join('')}</div>` : ''}
+  ${sectionBasisHtml(s)}
   ${s.tables.filter((t) => !t.appendix).map(tableHtml).join('')}
-  ${s.cards?.length ? `<h3>Selection — major feeders</h3><div class="cards">${s.cards.map(cardHtml).join('')}</div>` : ''}
   ${s.verification ? tableHtml({ ...s.verification, title: `Verification — ${s.verification.title}` }) : ''}
   ${s.tables.filter((t) => t.appendix).map(tableHtml).join('')}
   <p class="note">Calculations cover the whole network; this report shows the part in scope. ${esc(CALC_DISCLAIMER)} Results must be checked by a qualified engineer before submission.${cableDataNotice(project) ? ` <b>${esc(cableDataNotice(project))}</b>` : ''}</p>
@@ -981,21 +1080,22 @@ export function buildStudyReportHtml(project: Project, scope: Scope, sections: S
   const contents = tocHtml(entries, opts.pages).replace('<ol class="toc-list">', '<div class="toc-grid"><ol class="toc-list">').replace('</ol>', `</ol>${summaryCol}</div>`);
   const body = active.map((s, i) => {
     const apps = plan.appendixOf(s);
-    const kpis = s.summary.filter((k) => k.value && k.value !== '—');
+    const detailApps = apps.filter((a) => a.kind !== 'sld');
+    const sldApp = apps.find((a) => a.kind === 'sld');
+    // In a multi-study report, omit duplicate Major feeders from LV distribution when Cable sizing or Load flow is included.
+    const mainTables = s.tables.filter((t) => !t.appendix && !(s.key === 'dist' && hasCableOrLf && t.title === 'Major feeders'));
+    const refParts = [
+      ...detailApps.map((a) => `full listing: Appendix ${a.letter}`),
+      ...(sldApp ? [`single line diagram: Appendix ${sldApp.letter}`] : [])
+    ];
     return `
 <section class="study" id="${secNo[i].anchor}">
   <h2>${destMarker(secNo[i].anchor, `${secNo[i].number}. ${s.title}`)}${secNo[i].number}. ${esc(s.title)}</h2>${numberSubsections(`
-  <p class="scope">Scope: ${esc(scopeText(project, scope))}</p>
   ${s.statuses.length ? `<p class="overall">Overall status: <span class="${worst(s.statuses)}">${statusSpan(esc(LABEL[worst(s.statuses)]))}</span> <span>(${esc(tally(s.statuses))})</span></p>` : ''}
-  ${s.inputs?.length ? `<h3>Input</h3>${kvHtml(s.inputs)}` : ''}
-  ${s.criteria?.length ? `<h3>Design criteria</h3>${kvHtml(s.criteria)}` : ''}
-  <h3>Method</h3><ul>${s.method.map((m) => `<li>${esc(m)}</li>`).join('')}</ul>
-  ${kpis.length ? `<h3>Result</h3>
-  <div class="grid">${kpis.map((k) => `<div class="kpi"><span>${esc(k.label)}</span><b class="${k.status ?? ''}">${esc(k.value)}</b></div>`).join('')}</div>` : ''}
-  ${s.tables.filter((t) => !t.appendix).map(tableHtml).join('')}
-  ${s.cards?.length ? `<h3>Selection — major feeders</h3><div class="cards">${s.cards.map(cardHtml).join('')}</div>` : ''}
+  ${sectionBasisHtml(s)}
+  ${mainTables.map(tableHtml).join('')}
   ${s.verification ? tableHtml({ ...s.verification, title: `Verification — ${s.verification.title}` }) : ''}
-  ${apps.length ? `<p class="caption">See also ${apps.map((a) => `Appendix ${a.letter} (${a.title.toLowerCase()})`).join(', ')}.</p>` : ''}`, secNo[i].number, tableNo)}
+  ${refParts.length ? `<p class="caption">See ${esc(refParts.join('; '))}.</p>` : ''}`, secNo[i].number, tableNo)}
 </section>`;
   }).join('');
   const resultsHtml = results.map((r, i) => `
@@ -1008,7 +1108,7 @@ export function buildStudyReportHtml(project: Project, scope: Scope, sections: S
       const list = `<table><thead><tr><th>Sheet</th><th>Study</th><th>Shows</th></tr></thead><tbody>${a.slds.map((k, i) => `<tr><td>${i + 1} of ${a.slds.length}</td><td>${esc(studyInfo(k).title)}</td><td>${esc(studyInfo(k).sld?.note ?? '')}</td></tr>`).join('')}</tbody></table>`;
       return `
 <section class="appendix" id="app-${a.letter}">${head}${numberSubsections(`<h3>Sheets</h3>${list}<p class="caption">Each sheet shows the scope of this report: ${esc(scopeText(project, scope))}.</p>`, a.letter, tableNo)}</section>
-${a.slds.map((k, i) => sldPage(project, scope, active.find((s) => s.key === k)!, slds[k]!, meta, rev, i + 1, a.slds.length)).join('')}`;
+${a.slds.map((k, i) => sldPage(project, scope, allActive.find((s) => s.key === k)!, slds[k]!, meta, rev, i + 1, a.slds.length)).join('')}`;
     }
     if (a.kind === 'record' && a.record) {
       return `
@@ -1016,10 +1116,7 @@ ${a.slds.map((k, i) => sldPage(project, scope, active.find((s) => s.key === k)!,
     }
     const inner = a.kind === 'refs'
       ? a.refs.map((r) => tableHtml({ title: r.title, headers: r.headers, rows: r.rows })).join('')
-      : a.tables.map(({ section, table: t }) => {
-        const title = section && active.length > 1 ? `${section.title} — ${t.title ?? ''}` : t.title;
-        return t.rows.length ? tableHtml({ ...t, title }) : '';
-      }).join('');
+      : a.tables.map(({ table: t }) => (t.rows.length ? tableHtml(t) : '')).join('');
     return `
 <section class="appendix" id="app-${a.letter}">${head}${numberSubsections(inner, a.letter, tableNo)}</section>`;
   }).join('');

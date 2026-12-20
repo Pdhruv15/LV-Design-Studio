@@ -27,34 +27,121 @@ export function snapshotId(project: Project): string {
   return (h >>> 0).toString(16).toUpperCase().padStart(8, '0');
 }
 
-export interface Unresolved { study: string; item: string; check: string; value: string; status: Exclude<ReportStatus, 'ok'> }
+export interface Unresolved {
+  study: string;
+  item: string;
+  check: string;
+  value: string;
+  status: Exclude<ReportStatus, 'ok'>;
+  /** Board ID when the row belongs to a board, so repeated benign warnings can be grouped by board. */
+  board?: string;
+}
+
+export interface GroupedWarning {
+  study: string;
+  board?: string;
+  item: string;
+  check: string;
+  value: string;
+  status: Exclude<ReportStatus, 'ok' | 'bad'>;
+  count: number;
+}
+
+export interface GroupedUnresolved {
+  /** Every FAIL item, listed individually (never grouped away). */
+  fails: Unresolved[];
+  /** Warnings and unverified items, grouped into one row per board when repeated on a board. */
+  warnings: GroupedWarning[];
+}
 
 /** Everything not passing, as the reports state it: each table row's failing
  * or unverified cells (with the column it sits in), and each summary line that
- * isn't a pass (e.g. "Not verified — supply loop incomplete"). Fails first. */
+ * isn't a pass (e.g. "Not verified — supply loop incomplete"). Fails first.
+ * Board-level rollup summary tables (`summaryOnly`) are skipped when detail tables
+ * exist, and identical items across main/appendix tables are deduplicated. */
 export function unresolvedChecks(sections: Section[]): Unresolved[] {
   const out: Unresolved[] = [];
+  const seen = new Set<string>();
+  const push = (u: Unresolved) => {
+    const key = `${u.study}\0${u.item}\0${u.check}\0${u.status}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push(u);
+  };
   for (const s of sections) {
-    for (const m of s.summary) if (m.status && m.status !== 'ok' && !/^(Circuits|Boards|Pairs|Items) checked$/i.test(m.label) && !/\d+ pass · \d+ (?:check|warning) · \d+ fail/.test(m.value)) out.push({ study: s.title, item: '—', check: m.label, value: m.value, status: m.status });
+    for (const m of s.summary) if (m.status && m.status !== 'ok' && !/^(Circuits|Boards|Pairs|Items|Breakers|Risers) checked$/i.test(m.label) && !/\d+ pass · \d+ (?:check|warning) · \d+ fail/.test(m.value)) push({ study: s.title, item: '—', check: m.label, value: m.value, status: m.status });
+    const hasDetail = s.tables.some((t) => !t.summaryOnly && t.rows.length > 0);
     for (const t of s.tables) {
+      if (t.summaryOnly && hasDetail) continue;
       // The overall result column repeats the cells before it; report the specific checks.
       const last = t.headers.length - 1;
       const overall = /^(result|status)$/i.test(t.headers[last] ?? '');
+      const boardCol = t.headers.findIndex((h) => /^(board|from|main board)$/i.test(h));
       for (const row of t.rows) {
         const flagged = (c: (typeof row)[number]) => typeof c === 'object' && 's' in c && c.s !== 'ok';
         const bad = row.map((c, i) => ({ c, i })).filter(({ c, i }) => flagged(c) && !(overall && i === last));
         const shown = bad.length ? bad : overall && flagged(row[last]) ? [{ c: row[last], i: last }] : [];
         const text = (c: (typeof row)[number]) => String(typeof c === 'object' && 's' in c ? c.v : c);
+        const board = boardCol >= 0 ? text(row[boardCol]) : undefined;
         for (const { c, i } of shown) {
           const cell = c as { v: string | number; s: Exclude<ReportStatus, 'ok'> };
           // Only the overall result is flagged: show the row's figures so the reader sees what to check.
           const check = bad.length ? t.headers[i] ?? '' : row.slice(1, last).map((x, k) => `${t.headers[k + 1]}: ${text(x)}`).join(' · ');
-          out.push({ study: s.title, item: text(row[0]), check, value: String(cell.v), status: cell.s });
+          push({ study: s.title, item: text(row[0]), check, value: String(cell.v), status: cell.s, ...(board ? { board } : {}) });
         }
       }
     }
   }
   return out.sort((a, b) => (a.status === b.status ? 0 : a.status === 'bad' ? -1 : 1));
+}
+
+/** Keeps every FAIL individually and groups repeated non-fail warnings by board (and study/status). */
+export function groupUnresolved(items: Unresolved[]): GroupedUnresolved {
+  const fails: Unresolved[] = [];
+  const groups = new Map<string, Unresolved[]>();
+  const standalone: Unresolved[] = [];
+  for (const u of items) {
+    if (u.status === 'bad') {
+      fails.push(u);
+      continue;
+    }
+    if (u.board) {
+      const key = `${u.study}\0${u.board}\0${u.status}`;
+      const list = groups.get(key);
+      if (list) list.push(u);
+      else groups.set(key, [u]);
+    } else {
+      standalone.push(u);
+    }
+  }
+  const warnings: GroupedWarning[] = [];
+  for (const list of groups.values()) {
+    const first = list[0];
+    const status = first.status as Exclude<ReportStatus, 'ok' | 'bad'>;
+    if (list.length === 1) {
+      warnings.push({ study: first.study, board: first.board, item: first.item, check: first.check, value: first.value, status, count: 1 });
+      continue;
+    }
+    const partial = list.every((u) => /Short circuit:\s*Partial/i.test(u.check));
+    if (partial) {
+      const limits = [...new Set(list.map((u) => /Selectivity limit \(kA\):\s*([^\s·]+)/i.exec(u.check)?.[1]).filter(Boolean))];
+      const limitNote = limits.length === 1 ? ` (limit ${limits[0]} kA)` : '';
+      warnings.push({
+        study: first.study, board: first.board, item: first.board!, status, count: list.length,
+        check: `${list.length} pairs — partial selectivity${limitNote}`, value: REPORT_STATUS_TEXT[status]
+      });
+      continue;
+    }
+    const sameCheck = list.every((u) => u.check === first.check);
+    warnings.push({
+      study: first.study, board: first.board, item: first.board!, status, count: list.length,
+      check: sameCheck ? `${list.length} circuits — ${first.check}` : `${list.length} items`, value: REPORT_STATUS_TEXT[status]
+    });
+  }
+  for (const u of standalone) {
+    warnings.push({ study: u.study, item: u.item, check: u.check, value: u.value, status: u.status as Exclude<ReportStatus, 'ok' | 'bad'>, count: 1 });
+  }
+  return { fails, warnings };
 }
 
 /** The calculation basis of each study, as the reports state it (no repeats). */

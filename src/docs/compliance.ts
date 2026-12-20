@@ -7,7 +7,7 @@ import { boardRatedA, boardSummary } from '../calc/summary';
 import { sizeGeneratorByBoards, sizeTransformers, txGenPlanOf } from '../calc/txGen';
 import { sizeUps } from '../calc/ups';
 import { settingsOf } from '../types';
-import { dropBlankColumns, esc, fig, isNumericCell, isNumericColumn } from './report';
+import { esc, fig } from './report';
 import { PRINT, statusSpan } from './printStyles';
 import type { CalcData, Cell, Scope, Table } from './studyReport';
 
@@ -161,31 +161,15 @@ function barChart(rows: { label: string; bars: number[]; cap?: number; limit?: n
 
 // ---- HTML ------------------------------------------------------------------------
 
-const cell = (c: Cell) => {
-  if (typeof c === 'object' && 's' in c) return `<td class="${c.s}${isNumericCell(c) ? ' n' : ''}">${statusSpan(esc(c.v))}</td>`;
-  return `<td${isNumericCell(c) ? ' class="n"' : ''}>${esc(c)}</td>`;
-};
-const table = (t: Table) => {
-  if (!t.rows.length) return '';
-  const { headers, rows } = dropBlankColumns(t.headers, t.rows);
-  return `${t.title ? `<h3>${esc(t.title)}</h3>` : ''}<table><thead><tr>${headers.map((h, i) => `<th${isNumericColumn(rows, i) ? ' class="n"' : ''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map(cell).join('')}</tr>`).join('')}</tbody></table>`;
-};
-
-/** "Results summary" and "Compliance summary" sections, each {title, html}; numbered by the report. */
-export function resultsSections(r: Results, figureStart = 1): { title: string; html: string }[] {
+/** Master "Compliance summary" section (duplicate Equipment/Load/Cable "Results summary" removed). */
+export function resultsSections(r: Results): { title: string; html: string }[] {
   const counts = (Object.keys(REPORT_STATUS_TEXT) as ReportStatus[]).map((s) => [s, r.compliance.filter((c) => c.status === s).length] as const).filter(([, k]) => k);
   const overall: ReportStatus = r.compliance.some((c) => c.status === 'bad') ? 'bad' : r.compliance.some((c) => c.status === 'warn' || c.status === 'data' || c.status === 'nc') ? 'warn' : r.compliance.length ? 'ok' : 'nc';
-  const results = `
-  ${r.equipment.map(table).join('')}
-  ${table(r.load)}
-  ${r.charts.map((c, i) => `<figure class="chart">${c.svg}<figcaption class="caption">Figure ${figureStart + i} — ${esc(c.title)}. ${esc(c.caption)}</figcaption></figure>`).join('')}
-  ${table(r.cables)}
-  <p class="caption">Final circuits are on the DB load schedules.</p>`;
   const compliance = `
   <p class="overall">Overall design status: <span class="${overall}">${statusSpan(REPORT_STATUS_TEXT[overall])}</span> <span>(${counts.map(([s, k]) => `${k} ${REPORT_STATUS_TEXT[s]}`).join(' · ') || 'no checks'})</span></p>
   <table><thead><tr><th>Design check</th><th>Governing item</th><th>Calculated</th><th>Requirement / selected</th><th>Margin</th><th>Status</th></tr></thead><tbody>
   ${r.compliance.map((c) => `<tr><td>${esc(c.check)}</td><td>${esc(c.item)}</td><td>${esc(c.calculated)}</td><td>${esc(c.requirement)}</td><td>${esc(c.margin)}</td><td class="${c.status}">${statusSpan(REPORT_STATUS_TEXT[c.status])}</td></tr>`).join('')}
   </tbody></table>
   <p class="caption">Each row shows the item with the least margin; the status is the worst over all items of that check. PASS / WARNING / FAIL are the app's calculated checks against the project limits; NOT CHECKED: nothing installed or selected to check against; DATA REQUIRED: a rating or input is missing. Engineering review and approval are separate.</p>`;
-  return [{ title: 'Results summary', html: results }, { title: 'Compliance summary', html: compliance }];
+  return [{ title: 'Compliance summary', html: compliance }];
 }

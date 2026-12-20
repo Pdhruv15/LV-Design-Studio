@@ -30,13 +30,13 @@ describe('study reports for part of the network', () => {
     const sc = buildSection('sc', data, scope);
     const busbars = sc.tables[0];
     expect(busbars.rows.map((r) => r[0])).toEqual([sub.id]);
-    expect(busbars.rows[0][4]).toEqual(fig.fault(boardSummary(sampleProject, sub).faultKA));
+    expect(busbars.rows[0][busbars.headers.indexOf('Ik″ max (kA)')]).toEqual(fig.fault(boardSummary(sampleProject, sub).faultKA));
     // Breakers: the incomer and the board's own circuits.
-    const breakers = sc.tables[1].rows.map((r) => String(r[0]));
+    const breakers = sc.tables.find((t) => t.title === 'Breaker breaking capacity')!.rows.map((r) => String(r[0]));
     expect(breakers[0]).toContain('(incomer)');
     expect(breakers.length).toBe(1 + scope.feeders.length);
     const lf = buildSection('lf', data, scope);
-    expect(lf.tables[0].rows[0][9]).toEqual(fig.pct(boardSummary(sampleProject, sub).voltagePct));
+    expect(lf.tables[0].rows[0][lf.tables[0].headers.indexOf('% of nominal')]).toEqual(fig.pct(boardSummary(sampleProject, sub).voltagePct));
   });
 
   it('every study builds for any scope', () => {
@@ -49,7 +49,8 @@ describe('study reports for part of the network', () => {
       }
     }
     const whole = buildSection('earth', data, scopeOf(sampleProject, { boards: [], downstream: true }));
-    expect(whole.tables[0].rows.length).toBe(run.earthing.length); // final circuits included
+    const earthDetailRows = whole.tables.filter((t) => !t.summaryOnly).reduce((a, t) => a + t.rows.length, 0);
+    expect(earthDetailRows).toBe(run.earthing.length); // distribution + final circuits included
   });
 
   it('reports the calculated CPC factors for mixed cable families and honours the report scope', () => {
@@ -67,9 +68,10 @@ describe('study reports for part of the network', () => {
     const whole = calcReportSections(project).find((s) => s.key === 'earth')!;
     expect(whole.criteria).toContainEqual(['Protective conductor', 'Adiabatic, k by cable family']);
     expect(whole.method[1]).toContain('S ≥ I·√t ÷ k');
-    const table = whole.tables[0], cpc = table.headers.indexOf('CPC min, each (mm²)');
-    expect(table.rows.find((row) => row[0] === pvc.id)?.[cpc]).toMatchObject({ v: expect.stringContaining('k = 115') });
-    expect(table.rows.map((row) => row[cpc])).toContainEqual(expect.objectContaining({ v: expect.stringContaining('k = 143') }));
+    const detailTables = whole.tables.filter((t) => !t.summaryOnly);
+    const allRows = detailTables.flatMap((t) => { const cpc = t.headers.indexOf('CPC min, each (mm²)'); return t.rows.map((row) => ({ id: row[0], cell: row[cpc] })); });
+    expect(allRows.find((row) => row.id === pvc.id)?.cell).toMatchObject({ v: expect.stringContaining('k = 115') });
+    expect(allRows.map((row) => row.cell)).toContainEqual(expect.objectContaining({ v: expect.stringContaining('k = 143') }));
   });
 
   it('reports the legacy factor when cable data by type is off', () => {
@@ -103,7 +105,7 @@ describe('study reports for part of the network', () => {
 
   it('Excel study workbook sets landscape fit-to-width, printArea, printTitlesRow, wrapped cells and sized columns (A3 only when very wide)', () => {
     const scope = scopeOf(sampleProject, { boards: [], downstream: true });
-    const single = buildSection('cable', data, scope); // 1 table
+    const single = buildSection('load', data, scope); // 1 table
     const multi = buildSection('sc', data, scope); // multiple tables
     const wide = {
       key: 'busbar' as const,
@@ -122,7 +124,7 @@ describe('study reports for part of the network', () => {
     expect(cover.pageSetup).toMatchObject({ paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, printArea: `A1:B${cover.rowCount}` });
     expect(cover.getRow(3).getCell(2).alignment?.wrapText).toBe(true);
 
-    const wsSingle = wb.getWorksheet('Cable & breaker sizing')!;
+    const wsSingle = wb.getWorksheet('Load assessment')!;
     expect(wsSingle.pageSetup).toMatchObject({ paperSize: 9, orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 });
     expect(wsSingle.pageSetup.printArea).toMatch(/^A1:[A-Z]+\d+$/);
     const headIdx = Number(wsSingle.pageSetup.printTitlesRow?.split(':')[0]);
@@ -164,7 +166,8 @@ describe('short circuit report in per unit', () => {
   });
   it('gives every board the Ik″ of the busbar table', () => {
     const pu = sc.tables.find((t) => t.title === 'Fault at the busbars in per unit')!, ohm = sc.tables.find((t) => t.title === 'Fault levels at the busbars')!;
-    expect(pu.rows.map((r) => [r[0], r[6]])).toEqual(ohm.rows.map((r) => [r[0], r[4]]));
+    const ikCol = ohm.headers.indexOf('Ik″ max (kA)');
+    expect(pu.rows.map((r) => [r[0], r[6]])).toEqual(ohm.rows.map((r) => [r[0], r[ikCol]]));
   });
   it('has no Fault points table when no mark is placed', () => {
     expect(sc.tables.map((t) => t.title)).not.toContain('Fault points');
@@ -188,8 +191,10 @@ describe('short circuit report: fault points', () => {
     expect(points.rows[0][7]).toEqual(row[6]); // Ik″
     expect(points.rows[0][9]).toEqual(row[8]); // ip
     const levels = sc.tables.find((t) => t.title === 'Fault levels at the busbars')!;
-    expect(levels.headers.slice(-2)).toEqual(['Ik″ max (kA)', 'Ik min (kA)']);
-    expect(points.rows[0][8]).toEqual(levels.rows.find((x) => x[0] === sub.id)![5]); // Ik min: busbar mark = busbar table
+    const minCol = levels.headers.indexOf('Ik min (kA)');
+    expect(levels.headers).toContain('Ik″ max (kA)');
+    expect(minCol).toBeGreaterThan(0);
+    expect(points.rows[0][8]).toEqual(levels.rows.find((x) => x[0] === sub.id)![minCol]); // Ik min: busbar mark = busbar table
     expect(Number(points.rows[0][8])).toBeLessThan(Number(points.rows[0][7]));
   });
 });
@@ -312,7 +317,7 @@ describe('MV grading in the discrimination study', () => {
 
   it('adds no MV tables when no MV protection is entered', () => {
     const disc = buildSection('disc', data, scopeOf(sampleProject, { boards: [], downstream: true }));
-    expect(disc.tables.map((t) => t.title)).toEqual(['Selectivity']);
+    expect(disc.tables.map((t) => t.title)).toEqual(['Distribution breaker pairs', 'Final board summary', 'Selectivity — final circuits']);
     expect(disc.summary.map((s) => s.label)).not.toContain('MV grading checks');
   });
 

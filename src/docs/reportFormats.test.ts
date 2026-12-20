@@ -142,7 +142,7 @@ describe('the same value reads the same in every report', () => {
     expect(kw).toMatch(/,/);
     expect(buildReportHtml(p)).toContain(`<td class="n">${kw}</td>`);
     expect(buildReportHtml(p)).toContain(`<td class="n">${ib}</td>`);
-    expect(buildStudyReportHtml(p, scope, sections, { title: 'T' }, {}, { designBasis: true, results: true, data })).toContain(`<b>${kw} kW</b>`);
+    expect(buildStudyReportHtml(p, scope, sections, { title: 'T' }, {}, { designBasis: true, results: true, data })).toContain(`<td class="n">${kw}</td>`);
     expect(buildVdReportHtml(p, vdRows(p, vdCandidates(p).map((f) => f.id)), 'Entire system')).toContain(ib);
     expect(conceptReportHtml(conceptReport(p))).toContain(`${kw} kW`);
   });
@@ -179,17 +179,17 @@ describe('Excel keeps real numbers', () => {
     const at = headers('Board');
     const row = sheet.getRow(at + 1);
     expect(row.getCell(1).value).toBe(root.id);
-    expect(row.getCell(2).value).toBe((fig.power(rootSum.connectedKw) as Figure).value);
+    expect(row.getCell(2).value).toBe((fig.power(rootSum.demandKva) as Figure).value);
     expect(row.getCell(2).numFmt).toBe('#,##0');
-    expect(row.getCell(5).value).toBe(Number(rootSum.powerFactor.toFixed(2)));
-    expect(row.getCell(6).numFmt).toBe('#,##0');
-    expect(row.getCell(9).numFmt).toBe('#,##0');
+    expect(row.getCell(3).value).toBe(Number(rootSum.powerFactor.toFixed(2)));
+    expect(row.getCell(4).numFmt).toBe('#,##0');
+    expect(row.getCell(7).numFmt).toBe('#,##0');
   });
 
   it('a rating stays a plain number and text stays text', () => {
     const row = sheet.getRow(headers('Board') + 1);
-    expect(row.getCell(7).value).toBe(root.ratedCurrentA);
-    expect(row.getCell(7).numFmt).toBeFalsy();
+    expect(row.getCell(5).value).toBe(root.ratedCurrentA);
+    expect(row.getCell(5).numFmt).toBeFalsy();
     expect(typeof row.getCell(1).value).toBe('string');
   });
 
@@ -227,11 +227,10 @@ describe('cells print with their format everywhere', () => {
   });
 
   it('earth fault report caps RCD Max Zs at > 500 (RCD) instead of printing 4 decimals', () => {
-    const earth = buildSection('earth', data, scope).tables[0];
-    const maxCol = earth.headers.indexOf('Max Zs (Ω)');
-    const rcdRows = earth.rows.filter((r) => String(r[maxCol]) === '> 500 (RCD)');
-    expect(rcdRows.length).toBeGreaterThan(0);
-    for (const r of earth.rows) expect(String(r[maxCol])).not.toMatch(/\.\d{4}$/);
+    const earthTables = buildSection('earth', data, scope).tables.filter((t) => t.headers.includes('Max Zs (Ω)'));
+    const allRows = earthTables.flatMap((t) => { const col = t.headers.indexOf('Max Zs (Ω)'); return t.rows.map((r) => String(r[col])); });
+    expect(allRows.filter((v) => v === '> 500 (RCD)').length).toBeGreaterThan(0);
+    for (const v of allRows) expect(v).not.toMatch(/\.\d{4}$/);
   });
 
   it('a figure is never mistaken for a status', () => {
@@ -314,19 +313,24 @@ describe('reports: LV supply rating, estimated Ze and the issue list on an assum
     const base = calc(sampleProject);
     expect(buildSection('earth', base.d, base.sc).summary.some((x) => x.label.startsWith('Ze estimated'))).toBe(false);
   });
-  it('the standard layouts (busbar verification, feeder cards) and the cable summary show NOT CHECKED for the Icu, and the sample keeps PASS', () => {
+  it('the busbar fault summary, cable sizing table and cable summary show NOT CHECKED for the Icu on an assumed source, and the sample keeps PASS', () => {
     const assumed = rootOf(sampleProject, (b) => ({ ...b, sourceKva: undefined, sourceImpedancePct: undefined }));
     const { d, sc } = calc(assumed);
     const last = (r: Cell[]) => r[r.length - 1] as { v: string; s: string };
-    expect(buildSection('sc', d, sc).verification!.rows.filter((r) => r[2] !== '—').every((r) => last(r).s === 'nc')).toBe(true);
-    const cards = buildSection('cable', d, sc).cards!;
-    expect(cards.length).toBeGreaterThan(0);
-    for (const c of cards) expect(c.rows.find((r) => r[0] === 'Breaking capacity check')![1]).toMatchObject({ s: 'nc' });
+    const scBus = buildSection('sc', d, sc).tables[0];
+    const govCol = scBus.headers.indexOf('Governing circuit');
+    expect(scBus.rows.filter((r) => r[govCol] !== '—').every((r) => last(r).s === 'nc')).toBe(true);
+    const cableRows = buildSection('cable', d, sc).tables[0].rows;
+    expect(cableRows.length).toBeGreaterThan(0);
+    expect(cableRows.every((r) => last(r).s !== 'ok')).toBe(true);
+    expect(cableRows.some((r) => last(r).s === 'nc')).toBe(true);
     const cab = (x: ReturnType<typeof calc>) => buildResults(x.d, x.sc).equipment.concat(buildResults(x.d, x.sc).cables).filter((t) => t.title === 'Cable summary').flatMap((t) => t.rows.map(last));
     expect(cab({ d, sc }).length).toBeGreaterThan(0);
     expect(cab({ d, sc }).every((c) => c.s !== 'ok')).toBe(true);
     const base = calc(sampleProject);
-    for (const c of buildSection('cable', base.d, base.sc).cards!) expect(c.rows.find((r) => r[0] === 'Breaking capacity check')![1]).toMatchObject({ s: 'ok' });
+    const baseRows = buildSection('cable', base.d, base.sc).tables[0].rows;
+    expect(baseRows.every((r) => last(r).s !== 'nc')).toBe(true);
+    expect(baseRows.some((r) => last(r).s === 'ok')).toBe(true);
     expect(cab(base).some((c) => c.s === 'ok')).toBe(true);
   });
   it('the issue list and the calculation report name an unchecked breaking capacity, never "undefined"', () => {

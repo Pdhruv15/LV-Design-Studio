@@ -78,7 +78,8 @@ describe('calculation record', () => {
     expect(singleXml).not.toContain('Calculation record');
     // Calculation report puts Calculation record in the last appendix
     const design = buildReportHtml(sampleProject);
-    expect(design).toContain('Appendix A — Calculation record');
+    expect(design).toMatch(/Appendix [A-Z] — Calculation record/);
+    expect(design.lastIndexOf('class="calc appendix"')).toBeLessThan(design.indexOf('class="calc-record"'));
     expect(design.indexOf('class="calc-record"')).toBeGreaterThan(design.indexOf('id="assumptions"'));
     expect(design).toContain('At the time of this print, from the current inputs');
   });

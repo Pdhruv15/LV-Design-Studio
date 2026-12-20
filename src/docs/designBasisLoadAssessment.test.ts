@@ -22,7 +22,7 @@ describe('design basis — load assessment section', () => {
     expect(buildDesignBasis(withLa(la({ inReport: undefined })), []).loadAssessment).toBeUndefined();
     const b = buildDesignBasis(withLa(la()), []);
     expect(b.loadAssessment).toBeDefined();
-    expect(designBasisSections(b).map((s) => s.title)).toEqual(['Executive summary', 'Project scope', 'Electrical system description', 'Codes and standards', 'Design criteria', 'Load assessment']);
+    expect(designBasisSections(b).map((s) => s.title)).toEqual(['Design basis', 'Load assessment']);
   });
 
   it('reports the assessment’s own figures: type, area schedule, services, categories, MD, VA/m², transformers, generator', () => {
@@ -43,10 +43,10 @@ describe('design basis — load assessment section', () => {
     expect(l.generator).toEqual({ count: r.generatorCount, kva: r.generatorKva });
   });
 
-  it('prints as section 6 in plain black and white, the band check told in words', () => {
+  it('prints as section 2 in plain black and white, the band check told in words', () => {
     const html = buildStudyReportHtml(withLa(la()), scope, [], { title: 'T' }, {}, { designBasis: true });
-    expect(html).toContain('6. Load assessment');
-    const sec = html.slice(html.indexOf('6. Load assessment'));
+    expect(html).toContain('2. Load assessment');
+    const sec = html.slice(html.indexOf('2. Load assessment'));
     for (const t of ['Residential tower', 'Area schedule', 'Service requirements', 'Load categories and maximum demand', 'within the typical band', '2 × 1250 kVA', '1 × 800 kVA']) expect(sec).toContain(t);
     // No colour of its own: no inline styles or colour classes in the section.
     const own = designBasisSections(buildDesignBasis(withLa(la()), [])).find((s) => s.title === 'Load assessment')!.html;

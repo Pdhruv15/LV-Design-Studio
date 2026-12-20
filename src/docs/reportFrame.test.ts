@@ -122,10 +122,12 @@ import { buildDesignBasis } from './designBasis';
 describe('design basis (phase 2)', () => {
   const scope = scopeOf(sampleProject, { boards: [], downstream: true });
   const secs = [buildSection('sc', data, scope), buildSection('earth', data, scope)];
-  it('sections 1–5 come before the studies, which are numbered on from 6', () => {
+  it('compact 1-page Design basis comes before the studies, which are numbered on from 2', () => {
     const html = buildStudyReportHtml(sampleProject, scope, secs, { title: 'T' }, {}, { designBasis: true });
-    for (const t of ['1. Executive summary', '2. Project scope', '3. Electrical system description', '4. Codes and standards', '5. Design criteria', '6. Short circuit study']) expect(html).toContain(t);
-    expect(html.indexOf('5. Design criteria')).toBeLessThan(html.indexOf('class="study"'));
+    for (const t of ['1. Design basis', 'System overview', 'Codes and standards', 'Design criteria', '2. Short circuit study']) expect(html).toContain(t);
+    expect(html).not.toContain('Executive summary');
+    expect(html).not.toContain('Project scope');
+    expect(html.indexOf('1. Design basis')).toBeLessThan(html.indexOf('class="study"'));
   });
   it('uses the calculation outputs, never invented values', () => {
     const b = buildDesignBasis(sampleProject, secs);
@@ -134,7 +136,7 @@ describe('design basis (phase 2)', () => {
     expect(b.standards.methods.map((m) => m.standard)).toContain('IEC 60909-0');
     expect(b.standards.methods.map((m) => m.standard)).not.toContain('IEC 60831'); // no PFC study in this report
   });
-  it('flags what is not defined: no project standards, no scope, app-default criteria', () => {
+  it('flags what is not defined in the data model while omitting empty nag blocks in the lean PDF', () => {
     const p: Project = { ...sampleProject, standards: undefined, brief: undefined, studySettings: undefined, info: undefined };
     const b = buildDesignBasis(p, secs);
     expect(b.standards.project).toEqual([]);
@@ -142,46 +144,64 @@ describe('design basis (phase 2)', () => {
     expect(b.criteria.find((c) => c.parameter === 'Power factor target')!.flag).toMatch(/app default/);
     expect(b.criteria.find((c) => c.parameter.startsWith('Maximum demand factor'))!.value).toBeUndefined();
     const html = buildStudyReportHtml(p, scope, secs, { title: 'T' }, {}, { designBasis: true });
-    expect(html).toContain('No project standards or specifications are defined');
-    expect(html).toContain('The project scope is not defined');
+    expect(html).not.toContain('The project scope is not defined');
+    expect(html).not.toContain('No project standards or specifications are defined');
+    expect(html).not.toContain('Not set for the project — app default used');
   });
   it('is off unless asked for (older callers unchanged)', () => {
     expect(buildStudyReportHtml(sampleProject, scope, secs, { title: 'T' })).toContain('1. Short circuit study');
   });
 });
 
-describe('calculation sections (phase 3)', () => {
+describe('lean study sections and per-study appendices (step 4)', () => {
   const scope = scopeOf(sampleProject, { boards: [], downstream: true });
-  const keys = ['load', 'sizing', 'dist', 'cable', 'lf', 'sc', 'earth'] as const;
+  const keys = ['load', 'sizing', 'dist', 'cable', 'lf', 'sc', 'earth', 'disc', 'phase', 'pfc', 'schedules'] as const;
   const secs = keys.map((k) => buildSection(k, data, scope));
-  const html = buildStudyReportHtml(sampleProject, scope, secs, { title: 'T' });
-  it('each calculation section has input, criteria, method, result and verification', () => {
-    for (const s of secs.filter((x) => !['load', 'dist'].includes(x.key))) {
+  const html = buildStudyReportHtml(sampleProject, scope, secs, { title: 'T' }, {}, { designBasis: true, results: true, data });
+  it('each calculation section keeps compact criteria and lean tables without boilerplate Input/Method/cards/Verification duplication', () => {
+    for (const s of secs.filter((x) => !['schedules'].includes(x.key))) {
       expect(s.criteria?.length, s.key).toBeGreaterThan(0);
-      expect(s.verification?.rows.length, s.key).toBeGreaterThan(0);
     }
-    expect(html).toMatch(/<h3><span class="sn">\d+\.\d+<\/span> Input<\/h3>/);
-    expect(html).toContain('Verification — Breaking capacity at each busbar');
+    const studyPart = html.slice(html.indexOf('class="study"'), html.indexOf('class="appendix"'));
+    expect(studyPart).not.toContain('Input</h3>');
+    expect(studyPart).not.toContain('Design criteria</h3>');
+    expect(studyPart).not.toContain('Method</h3>');
+    expect(studyPart).not.toContain('Selection — major feeders');
+    expect(studyPart).not.toContain('Capacity verification');
+    expect(studyPart).not.toContain('Major feeders</h3>'); // omitted from LV distribution when cable/lf present
+    expect(studyPart).not.toContain('Main boards</h3>'); // merged into PFC Capacitor banks table
+    expect(studyPart).not.toContain('Cable schedule</h2>'); // no empty pointer-only main section
+    expect(studyPart).toContain('Fault levels at the busbars');
+    expect(studyPart).toContain('Final board summary');
+    expect(studyPart).toContain('full listing: Appendix');
   });
-  it('cable section shows a card per major feeder, in the standard format', () => {
-    const cable = secs.find((s) => s.key === 'cable')!;
-    expect(cable.cards!.length).toBeGreaterThan(0);
-    expect(cable.cards![0].rows.map((r) => r[0])).toEqual(['Design current (Ib)', 'Protective device (In)', 'Selected cable', 'Installation', 'Derated capacity (Iz)', 'Ib ≤ In ≤ Iz', 'Voltage drop (total)', 'Breaking capacity check', 'Overall status']);
-    expect(cable.cards![0].title).toMatch(/^Feeder: .+ → .+/);
-  });
-  it('long per-circuit tables move to lettered appendices, listed in the contents', () => {
-    expect(html).toContain('Appendix A — ');
+  it('moves full per-circuit listings to one titled appendix per study, listed in contents, without duplicating Cable schedule or Calculation basis', () => {
+    expect(html).toContain('Appendix A — Cable and breaker sizing — full circuit listing');
+    expect(html).toContain('Appendix B — Short circuit study — detailed fault tables');
+    expect(html).toContain('Appendix C — Earth fault loop — full circuit listing');
+    expect(html).toContain('Appendix D — Protection discrimination — full breaker pairs');
+    expect(html).toContain('Appendix E — Phase balance — full circuit listing');
     expect(html).toContain('href="#app-A"');
     const studyPart = html.slice(html.indexOf('class="study"'), html.indexOf('class="appendix"'));
-    expect(studyPart).not.toContain('</span> Cables and breakers</h3>');
-    expect(html.slice(html.indexOf('class="appendix"'))).toMatch(/<span class="sn">[A-Z]\.\d+<\/span> [^<]*Cables and breakers<\/h3>/);
+    expect(studyPart).not.toContain('Cables and breakers — final circuits');
+    expect(studyPart).not.toContain('Breaker breaking capacity</h3>');
+    expect(studyPart).not.toContain('Impedance data in per unit');
+    expect(studyPart).not.toContain('DB-GF1-R1');
+    const appPart = html.slice(html.indexOf('class="appendix"'));
+    expect(appPart).toContain('Cables and breakers — final circuits');
+    expect(appPart).toContain('Breaker breaking capacity');
+    expect(appPart).toContain('DB-GF1-R1');
+    // No duplicate Reference documents appendix when Design basis already printed Calculation basis and project has no standards/docs
+    expect(appPart).not.toContain('Reference documents');
+    // No duplicate Cable schedule appendix when Cable sizing study is already in the report
+    expect(appPart).not.toContain('— Cable schedule</h2>');
   });
-  it('load assessment and verification figures come from the calculations', () => {
+  it('load assessment and busbar fault figures come unchanged from the calculations', () => {
     const load = secs.find((s) => s.key === 'load')!;
     const sum = buildDesignBasis(sampleProject, []).summary;
     expect(load.summary[0].value).toBe(`${fig.power(sum.connectedKw)} kW`);
     const lf = secs.find((s) => s.key === 'lf')!;
-    expect(lf.verification!.rows.every((r) => r[3] === sampleProject.vdLimitPct)).toBe(true);
+    expect(lf.tables.find((t) => t.title === 'Feeders')!.rows.length).toBeGreaterThan(0);
   });
 });
 
@@ -209,12 +229,11 @@ describe('results and compliance (phase 4)', () => {
     expect(row.status).toBe('data');
     expect(r.charts.map((c) => c.title)).not.toContain('Board loading');
   });
-  it('results and compliance sections follow the studies, with numbered figures', () => {
+  it('compliance summary follows the studies without the duplicate Results summary section', () => {
     const html = buildStudyReportHtml(sampleProject, scope, secs, { title: 'T' }, {}, { results: true, data });
-    expect(html.indexOf('3. Results summary')).toBeGreaterThan(html.indexOf('2. Short circuit study'));
-    expect(html).toContain('4. Compliance summary');
-    expect(html).toContain('Figure 1 — Connected load vs maximum demand');
-    expect(html).toContain('</span> Cable summary</h3>');
+    expect(html.indexOf('3. Compliance summary')).toBeGreaterThan(html.indexOf('2. Short circuit study'));
+    expect(html).not.toContain('3. Results summary');
+    expect(html).not.toContain('Figure 1 — Connected load vs maximum demand');
     expect(html).toContain('<caption>Table 1</caption>');
   });
 });
@@ -266,18 +285,18 @@ describe('report generator (phase 5)', () => {
 });
 
 import { planAppendices } from './appendices';
-describe('fixed appendix set', () => {
+describe('per-study appendix set', () => {
   const scope = scopeOf(sampleProject, { boards: [], downstream: true });
-  it('orders cable → fault → equipment → SLD → references, lettered without gaps (no load tables in these sections)', () => {
-    const secs = (['schedules', 'sc', 'sizing'] as const).map((k) => buildSection(k, data, scope));
+  it('creates one titled appendix per study in report order, then equipment, SLD and references without gaps', () => {
+    const secs = (['schedules', 'sc', 'earth'] as const).map((k) => buildSection(k, data, scope));
     const apps = planAppendices({ ...sampleProject, standards: ['Spec 26'] }, secs, ['sc'], []);
-    expect(apps.map((a) => [a.letter, a.kind])).toEqual([['A', 'cable'], ['B', 'fault'], ['C', 'equipment'], ['D', 'sld'], ['E', 'refs']]);
+    expect(apps.map((a) => [a.letter, a.kind])).toEqual([['A', 'schedules'], ['B', 'sc'], ['C', 'earth'], ['D', 'sld'], ['E', 'refs']]);
     expect(apps[0].tables.map((t) => t.table.title)).toEqual(['Cable schedule']);
   });
   it('leaves out what does not apply, and puts the SLD pages in their appendix', () => {
     const secs = [buildSection('sc', data, scope), buildSection('lf', data, scope)];
     const apps = planAppendices({ ...sampleProject, standards: undefined, receivedDocs: undefined }, [secs[0]], [], []);
-    expect(apps.map((a) => a.kind)).toEqual(['fault']); // no standards, documents, basis or record passed
+    expect(apps.map((a) => a.kind)).toEqual(['sc']); // no standards, documents, basis or record passed
     const html = buildStudyReportHtml(sampleProject, scope, secs, { title: 'T' }, { sc: '<svg></svg>' });
     expect(html.indexOf('class="sld"')).toBeGreaterThan(html.indexOf('Single line diagrams</h2>'));
   });
