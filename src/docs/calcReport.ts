@@ -11,11 +11,13 @@ import { DEFAULT_CABLE_TYPE } from '../types';
 import { buildCalcRecord, calcRecordHtml } from './calcRecord';
 import { unresolvedChecks } from './issuePackage';
 import { docFooter, printDoc } from './printDoc';
-import { PRINT, statusSpan } from './printStyles';
+import { NOTE_CSS, PRINT, statusSpan } from './printStyles';
 import { destMarker } from './outline';
-import { ATTENTION_MAX, esc, PLAIN_CSS, reportHead, tally } from './report';
+import { ATTENTION_MAX, esc, PLAIN_CSS, tally } from './report';
+import { COVER_CSS, coverPageHtml, reportDoc } from './reportFrame';
 import { buildSection, hasSectionContent, kvHtml, scopeOf, tableHtml, type CalcData, type Scope, type Section } from './studyReport';
 import { mvNetworkText } from '../calc/hvSupply';
+import { projectNumber } from '../model/projectNumber';
 
 /** The standalone calculation report: a compact A4-landscape print with the document block,
  * results summary and design basis on page 1, then the calculation sections. Every section is
@@ -62,10 +64,14 @@ ${s.verification ? tableHtml({ ...s.verification, title: `Verification — ${s.v
 }
 
 const CALC_CSS = `<style>
+${NOTE_CSS}${COVER_CSS}
+.appendix { break-before: page; }
+#summary { margin-top: 0; }
 .calc table { border-collapse: collapse; width: 100%; margin: 1mm 0 3mm; font-size: ${PRINT.table}; break-inside: auto; }
 .calc th, .calc td { border: ${PRINT.thin} solid ${PRINT.rule}; padding: 1.1mm 1.6mm; text-align: left; vertical-align: top; }
 .calc thead { display: table-header-group; break-inside: avoid; } .calc thead th, .calc .kv th { background: ${PRINT.fill}; } .calc .kv th { width: 32%; font-weight: 400; }
-.calc tr { break-inside: avoid; } .calc h2 { margin-top: 7mm; break-after: avoid; } .calc h3 { text-transform: none; font-size: 9.5pt; margin: 4mm 0 1.5mm; break-after: avoid; }
+.calc-record .meta { width: 100%; } .calc-record .meta th { width: 20%; background: none; font-weight: 400; color: ${PRINT.ink2}; }
+.calc tr { break-inside: avoid; } .calc h2 { margin-top: 7mm; break-after: avoid; } .calc.appendix h2 { margin-top: 0; } .calc h3 { text-transform: none; font-size: 9.5pt; margin: 4mm 0 1.5mm; break-after: avoid; }
 .calc caption { break-after: avoid; }
 .calc .overall { font-size: 10pt; margin: 0 0 2mm; } ul.method { margin: 0 0 1mm 5mm; color: ${PRINT.ink2}; } ul.method li { margin: 0 0 0.6mm; }
 </style>`;
@@ -106,9 +112,19 @@ export function buildReportHtml(project: Project, calcOf: Project = project): st
     ['Sizing targets', `Transformer ≤ ${settings.transformerMaxLoadingPct}% with ${settings.futureGrowthPct}% growth; generator ≤ ${settings.generatorMaxLoadingPct}%; PF target ${settings.pfTarget}`]
   ];
   const statuses = sections.flatMap((s) => s.statuses);
+  const doc = reportDoc(project, {
+    title: 'Calculation report',
+    docNo: project.calcReportDocNo,
+    projectNo: project.studyReport?.projectNo || projectNumber(project) || undefined,
+    issueStatus: project.studyReport?.issueStatus
+  });
+  const cover = coverPageHtml(doc, [
+    ['Scope', `Whole installation (${project.boards.length} boards)`],
+    ['System', `${systemVoltageText(project)}, 3-phase + N, ${project.frequencyHz} Hz, TN-S`]
+  ], `<p class="note">${esc(CALC_DISCLAIMER)} Results must be checked by a qualified engineer before use.${cableDataNotice(project) ? ` <b>${esc(cableDataNotice(project))}</b>` : ''}</p>`);
 
   const body = `${PLAIN_CSS}${CALC_CSS}
-${reportHead(project, 'Calculation report', project.calcReportDocNo)}
+${cover}
 
 <h2 id="summary">${destMarker('summary', 'Results summary')}Results summary</h2>${summary}
 ${allItems}
@@ -127,7 +143,9 @@ ${sectionsHtml}
   <li>Busbar voltages are measured from the main board busbar and exclude ${project.feeders.some((f) => f.inlineTx) ? 'main transformer regulation (in-line transformer regulation is included on in-line transformer feeders and downstream busbars)' : 'transformer regulation'}.</li>
 </ul>
 <p class="note">${esc(CALC_DISCLAIMER)} Results must be checked by a qualified engineer before use.${cableDataNotice(project) ? ` <b>${esc(cableDataNotice(project))}</b>` : ''}</p>
-${calcRecordHtml(buildCalcRecord(project, { statuses, warningsAt: 'see the results summary on page 1' }), `<h2 id="record">${destMarker('record', 'Calculation record')}Calculation record</h2>`)}
+</section>
+<section class="calc appendix" id="app-A">
+${calcRecordHtml(buildCalcRecord(project, { statuses, warningsAt: 'see the results summary' }), `<h2 id="record">${destMarker('app-A', 'Appendix A — Calculation record')}Appendix A — Calculation record</h2>`)}
 </section>
 `;
 

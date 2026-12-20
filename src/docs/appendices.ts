@@ -1,14 +1,16 @@
 import type { Project, StudyReportKind } from '../types';
+import type { CalcRecord } from './calcRecord';
 import type { DesignBasis } from './designBasis';
 import type { Section, Table } from './studyReport';
 
 /** The design report's appendices, in a fixed order:
  *   Detailed load schedule · Cable calculations · Short-circuit and earth fault
- *   calculations · Equipment data · Single line diagrams · Reference documents
+ *   calculations · Equipment data · Single line diagrams · Reference documents ·
+ *   Calculation record
  * Only the applicable ones are included; they are lettered A, B, C… in that
  * order, so the letters never skip. */
 
-export type AppendixKind = 'load' | 'cable' | 'fault' | 'equipment' | 'sld' | 'refs';
+export type AppendixKind = 'load' | 'cable' | 'fault' | 'equipment' | 'sld' | 'refs' | 'record';
 
 export const APPENDIX_TITLE: Record<AppendixKind, string> = {
   load: 'Detailed load schedule',
@@ -16,9 +18,10 @@ export const APPENDIX_TITLE: Record<AppendixKind, string> = {
   fault: 'Short-circuit and earth fault calculations',
   equipment: 'Equipment data',
   sld: 'Single line diagrams',
-  refs: 'Reference documents'
+  refs: 'Reference documents',
+  record: 'Calculation record'
 };
-const ORDER: AppendixKind[] = ['load', 'cable', 'fault', 'equipment', 'sld', 'refs'];
+const ORDER: AppendixKind[] = ['load', 'cable', 'fault', 'equipment', 'sld', 'refs', 'record'];
 
 /** Where a section's detail tables go when the table doesn't say. */
 const DEFAULT_KIND: Partial<Record<StudyReportKind, AppendixKind>> = { sc: 'fault', earth: 'fault', disc: 'fault', cable: 'cable', lf: 'cable', sizing: 'equipment', load: 'load', schedules: 'load' };
@@ -35,9 +38,11 @@ export interface Appendix {
   slds: StudyReportKind[];
   /** Reference documents: project standards and documents received. */
   refs: { title: string; headers: string[]; rows: string[][] }[];
+  /** Calculation record (when included as the last appendix). */
+  record?: CalcRecord;
 }
 
-export function planAppendices(project: Project, sections: Section[], sldKeys: StudyReportKind[], equipment: Table[], basis?: DesignBasis): Appendix[] {
+export function planAppendices(project: Project, sections: Section[], sldKeys: StudyReportKind[], equipment: Table[], basis?: DesignBasis, record?: CalcRecord): Appendix[] {
   const tables = new Map<AppendixKind, Appendix['tables']>();
   for (const s of sections) for (const t of s.tables) {
     if (!t.rows.length) continue;
@@ -56,9 +61,9 @@ export function planAppendices(project: Project, sections: Section[], sldKeys: S
   const out: Appendix[] = [];
   for (const kind of ORDER) {
     const t = tables.get(kind) ?? [];
-    const has = kind === 'sld' ? sldKeys.length > 0 : kind === 'refs' ? refs.length > 0 : t.length > 0;
+    const has = kind === 'sld' ? sldKeys.length > 0 : kind === 'refs' ? refs.length > 0 : kind === 'record' ? !!record : t.length > 0;
     if (!has) continue;
-    out.push({ kind, letter: String.fromCharCode(65 + out.length), title: APPENDIX_TITLE[kind], tables: t, slds: kind === 'sld' ? sldKeys : [], refs: kind === 'refs' ? refs : [] });
+    out.push({ kind, letter: String.fromCharCode(65 + out.length), title: APPENDIX_TITLE[kind], tables: t, slds: kind === 'sld' ? sldKeys : [], refs: kind === 'refs' ? refs : [], record: kind === 'record' ? record : undefined });
   }
   return out;
 }

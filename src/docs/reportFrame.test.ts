@@ -31,19 +31,61 @@ describe('design report frame', () => {
     expect(d.checkedBy).toBe('R. Chk');
   });
 
-  it('report order: cover, document control, contents, numbered sections', () => {
+  it('report order: one unified cover (id + compact revision history + sign-off), contents, numbered sections, calculation record as last appendix', () => {
     const scope = scopeOf(sampleProject, { boards: [], downstream: true });
+    const withRevs: Project = {
+      ...bare,
+      revisions: [
+        { id: 'A', date: '2026-01-10', description: 'Rev A', by: 'A', snapshot: {} as never },
+        { id: 'B', date: '2026-02-10', description: 'Rev B', by: 'B', snapshot: {} as never },
+        { id: 'C', date: '2026-03-10', description: 'Rev C', by: 'C', snapshot: {} as never },
+        { id: 'D', date: '2026-04-10', description: 'Rev D', by: 'D', snapshot: {} as never },
+        { id: 'E', date: '2026-05-10', description: 'Rev E', by: 'E', snapshot: {} as never }
+      ]
+    };
     const html = buildStudyReportHtml(bare, scope, [buildSection('sc', data, scope), buildSection('lf', data, scope)], { title: 'Design report', issueStatus: 'For review' });
     const at = (s: string) => html.indexOf(s);
-    expect(at('class="cover"')).toBeLessThan(at('class="doc-control"'));
-    expect(at('class="doc-control"')).toBeLessThan(at('class="toc"'));
+    expect(html).not.toContain('class="doc-control"');
+    expect(html.match(/class="cover"/g)).toHaveLength(1);
+    expect(html.match(/class="sign"/g)).toHaveLength(1);
+    expect(at('class="cover"')).toBeLessThan(at('class="toc"'));
     expect(at('class="toc"')).toBeLessThan(at('class="study"'));
+    expect(at('class="study"')).toBeLessThan(at('class="calc-record"'));
     expect(html).toContain('href="#sec-2"');
     expect(html).toContain('id="sec-2"');
     expect(html).toContain('Approved by');
     expect(html).toContain('For review');
     expect(html).toContain('unissued draft');
     expect(html.match(/class="missing"/g)!.length).toBeGreaterThan(3);
+    // Compact revision history keeps only the latest 4 revisions on the single cover page
+    const revHtml = buildStudyReportHtml(withRevs, scope, [buildSection('sc', data, scope), buildSection('lf', data, scope)], { title: 'Design report' });
+    const cover = revHtml.slice(revHtml.indexOf('class="cover"'), revHtml.indexOf('</section>'));
+    expect(cover).toContain('Rev E');
+    expect(cover).toContain('Rev B');
+    expect(cover).not.toContain('Rev A');
+  });
+
+  it('single study printed alone prints only that study with running header/footer and no cover, contents, doc-control or wrapper pages', () => {
+    const scope = scopeOf(sampleProject, { boards: [], downstream: true });
+    const sc = buildSection('sc', data, scope);
+    const html = buildStudyReportHtml(sampleProject, scope, [sc], { title: 'Short circuit study', docNo: 'E-SC-01', preparedBy: 'A. Eng' }, { sc: '<svg id="single-sld"></svg>' }, { designBasis: true, results: true, data });
+    expect(html).not.toContain('class="cover"');
+    expect(html).not.toContain('class="doc-control"');
+    expect(html).not.toContain('class="toc"');
+    expect(html).not.toContain('class="basis"');
+    expect(html).not.toContain('class="appendix"');
+    expect(html).not.toContain('class="calc-record"');
+    expect(html).not.toContain('Executive summary');
+    expect(html).not.toContain('Compliance summary');
+    expect(html).toContain('"Page " counter(page) " of " counter(pages)');
+    expect(html).toContain('@top-right { content:');
+    expect(html).toContain('E-SC-01');
+    expect(html).toContain('A. Eng');
+    // Every table of that study (including detail tables marked appendix in multi-study reports) is printed
+    expect(html).toContain('Fault levels at the busbars');
+    expect(html).toContain('Breaker breaking capacity');
+    expect(html).toContain('Fault at the end of each cable');
+    expect(html).toContain('<svg id="single-sld"></svg>');
   });
 
   it('header and footer carry company left, project · title right and doc no · rev · date left, skipping cover and A3 pages', async () => {
@@ -201,7 +243,7 @@ describe('report generator (phase 5)', () => {
     expect(sldStudies(['load', 'schedules', 'lf'])).toEqual(['lf']);
   });
   it('numbers sub-sections and tables automatically', () => {
-    const html = buildStudyReportHtml(sampleProject, scope, [buildSection('sc', data, scope)], { title: 'T' });
+    const html = buildStudyReportHtml(sampleProject, scope, [buildSection('sc', data, scope), buildSection('lf', data, scope)], { title: 'T' });
     expect(html).toContain('<span class="sn">1.1</span>');
     expect(html).toContain('<caption>Table 1</caption>');
     expect(html).toContain('<span class="sn">A.1</span>');
@@ -233,14 +275,14 @@ describe('fixed appendix set', () => {
     expect(apps[0].tables.map((t) => t.table.title)).toEqual(['Cable schedule']);
   });
   it('leaves out what does not apply, and puts the SLD pages in their appendix', () => {
-    const secs = [buildSection('sc', data, scope)];
-    const apps = planAppendices({ ...sampleProject, standards: undefined, receivedDocs: undefined }, secs, [], []);
-    expect(apps.map((a) => a.kind)).toEqual(['fault']); // no standards, documents or basis passed
+    const secs = [buildSection('sc', data, scope), buildSection('lf', data, scope)];
+    const apps = planAppendices({ ...sampleProject, standards: undefined, receivedDocs: undefined }, [secs[0]], [], []);
+    expect(apps.map((a) => a.kind)).toEqual(['fault']); // no standards, documents, basis or record passed
     const html = buildStudyReportHtml(sampleProject, scope, secs, { title: 'T' }, { sc: '<svg></svg>' });
     expect(html.indexOf('class="sld"')).toBeGreaterThan(html.indexOf('Single line diagrams</h2>'));
   });
   it('contents shows page numbers when they are known', () => {
-    const html = buildStudyReportHtml(sampleProject, scope, [buildSection('sc', data, scope)], { title: 'T' }, {}, { pages: { 'sec-1': 4, 'app-A': 9 } });
+    const html = buildStudyReportHtml(sampleProject, scope, [buildSection('sc', data, scope), buildSection('lf', data, scope)], { title: 'T' }, {}, { pages: { 'sec-1': 4, 'app-A': 9 } });
     expect(html).toContain('<span class="pg">4</span>');
     expect(html).toContain('<span class="pg">9</span>');
   });

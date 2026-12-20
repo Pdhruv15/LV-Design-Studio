@@ -29,7 +29,8 @@ describe('Word report and merged PDF', () => {
     const bytes = await docxBytes(buildStudyDocx(sampleProject, scope, sections, { title: 'Design report' }, { designBasis: true, results: true, data }));
     const zip = await JSZip.loadAsync(bytes);
     const xml = await zip.file('word/document.xml')!.async('string');
-    for (const t of ['Document control', 'Not defined', 'TOC \\', '1. Executive summary', '5. Design criteria', '6. Cable and breaker sizing', '6.1  Input', 'Feeder: MDB-1', '9. Compliance summary', 'Appendix A — Cable calculations', 'Table 1']) expect(xml, t).toContain(t);
+    for (const t of ['Revision history', 'Prepared, checked and approved', 'Not defined', 'TOC \\', '1. Executive summary', '5. Design criteria', '6. Cable and breaker sizing', '6.1  Input', 'Feeder: MDB-1', '9. Compliance summary', 'Appendix A — Cable calculations', 'Calculation record', 'Table 1']) expect(xml, t).toContain(t);
+    expect(xml).not.toContain('Document control');
     const files = Object.keys(zip.files).join(' ');
     expect(files).toMatch(/footer\d\.xml/);
   });

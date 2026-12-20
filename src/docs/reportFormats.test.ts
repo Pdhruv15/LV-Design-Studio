@@ -18,7 +18,7 @@ import { buildReportHtml } from './calcReport';
 import { conceptReport, conceptReportHtml } from './conceptReport';
 import { buildDashboardHtml } from './dashboardPdf';
 import { unresolvedChecks } from './issuePackage';
-import { documentControlHtml, reportDoc } from './reportFrame';
+import { coverPageHtml, reportDoc } from './reportFrame';
 import { buildSection, buildStudyReportHtml, cellHtml, scopeOf, STUDIES, type CalcData, type Cell, type Table } from './studyReport';
 import { buildStudyDocx, docxBytes } from './studyWord';
 import { buildStudyWorkbook } from './studyWorkbook';
@@ -255,7 +255,7 @@ describe('dates in reports', () => {
     expect(d.revisionDate).toBe('15 Oct 2026');
     expect(d.date).toBe('15 October 2026');
     expect(d.revisions[0].date).toBe('15 Oct 2026');
-    expect(documentControlHtml(d)).toContain('<td>15 Oct 2026</td>');
+    expect(coverPageHtml(d, [])).toContain('<td>15 Oct 2026</td>');
     expect(revisionStamp(project)).toBe('REV A · 15 Oct 2026');
     expect(reportDoc(project, { title: 'T', date: 'Mid October' }).date).toBe('Mid October');
   });
