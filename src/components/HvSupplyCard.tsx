@@ -6,6 +6,8 @@ import { INTAKE_TX_KVA, typicalImpedancePct } from '../calc/sizeLists';
 import { gridFaultKa, rmuChecks, rmuWays } from '../calc/hvSupply';
 import { mvSourceChecks } from '../calc/mvChecks';
 import { formatFusePoints, mvGradingChains, parseFusePoints } from '../calc/mvGrading';
+import { gradingChartSvg, mvGradingChart } from '../calc/mvGradingChart';
+import { sanitizeSvg } from '../util/sanitize';
 import { mvFirmKva, mvGenerationKva, mvIslandFormed, mvIslandHolders, mvSourceGridId, mvSourcesOf, newStepUp } from '../calc/mvSources';
 import { supplyNameSuggestion } from '../model/designReference';
 import { RMU_IK_DURATIONS, RMU_INSULATIONS, RMU_NORMALLY_OPEN, RMU_OWNERS, RMU_RATED_KVS, RMU_TOFFS, addGridSource, newIntakeTx, addMvSource, MV_SOURCE_KINDS, setMvSourceKind, removeGridSource, removeMvSource, updateGridSource, updateMvSource, updateRmu } from '../model/hvSupply';
@@ -414,6 +416,10 @@ export default function HvSupplyCard({ project, onChange, onStatus, part }: { pr
                 </tr>
               ))}</tbody>
             </table>
+            {(() => {
+              const chart = mvGradingChart(project, ch);
+              return chart.curves.length > 0 && <div className="pfcc-svg" dangerouslySetInnerHTML={{ __html: sanitizeSvg(gradingChartSvg(chart)) }} />;
+            })()}
           </div>
         ))}
       </>}
