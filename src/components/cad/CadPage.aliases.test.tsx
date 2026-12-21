@@ -521,4 +521,111 @@ describe('CAD command aliases (2026-11-14)', () => {
       expect(link.swlink!.lights).toHaveLength(1);
     });
   });
+
+  describe('MEASUREGEOM (MEA) and OOPS (OO) (step C6)', () => {
+    const FILE = 'sample-villa-gf.dxf';
+
+    it('MEA prompts options, hands Distance (D / Enter) to dist, Area (AR) to area, and cancels on Esc', async () => {
+      await start();
+      await command('MEA');
+      await until(() => hist().includes('MEASUREGEOM  [Distance/Radius/Angle/Area] <Distance>:'));
+      expect(state.tool).toBe('measuregeom');
+      await command('');
+      await until(() => state.tool === 'dist');
+
+      await command('MEASUREGEOM');
+      await until(() => state.tool === 'measuregeom');
+      await command('D');
+      await until(() => state.tool === 'dist');
+
+      await command('MEA');
+      await until(() => state.tool === 'measuregeom');
+      await command('AR');
+      await until(() => state.tool === 'area');
+
+      await command('MEA');
+      await until(() => state.tool === 'measuregeom');
+      act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
+      await until(() => state.tool === 'none');
+    });
+
+    it('MEA Radius measures a circle and Angle measures two lines or an arc', async () => {
+      const circle = { id: 'S3', kind: 'circle' as const, layer: 'LV-SKETCH', pts: [[X + 2000, 3000]] as [number, number][], r: 1000 };
+      const arc = { id: 'S4', kind: 'arc' as const, layer: 'LV-SKETCH', pts: [[X + 5000, 3000]] as [number, number][], r: 1000, a0: 0, a1: Math.PI / 2 };
+      project = { ...villa, cadSketch: [{ file: FILE, items: [line('S1', [X, 0], [X + 4000, 0]), line('S2', [X + 6000, 1000], [X + 6000, 5000]), circle, arc] }] };
+      act(() => root.render(<Host start={project} />)); await flush();
+      act(() => state.toggle('osnap'));
+
+      await command('MEA');
+      await until(() => state.tool === 'measuregeom');
+      await command('R');
+      await until(() => hist().includes('MEASUREGEOM  Select arc or circle:'));
+      await clickAt(X + 3000, 3000);
+      await until(() => state.history.includes('MEASUREGEOM  Radius = 1000.00, Diameter = 2000.00'));
+      expect(state.tool).toBe('none');
+
+      await command('MEA');
+      await until(() => state.tool === 'measuregeom');
+      await command('A');
+      await until(() => hist().includes('MEASUREGEOM  Select arc or first line:'));
+      await clickAt(X + 2000, 0);
+      await until(() => hist().includes('MEASUREGEOM  Select second line:'));
+      await clickAt(X + 6000, 3000);
+      await until(() => state.history.includes('MEASUREGEOM  Angle = 90.00° (the other side 90.00°)'));
+      expect(state.tool).toBe('none');
+
+      await command('MEA');
+      await until(() => state.tool === 'measuregeom');
+      await command('A');
+      await until(() => hist().includes('MEASUREGEOM  Select arc or first line:'));
+      await clickAt(X + 5000 + 1000 * Math.SQRT1_2, 3000 + 1000 * Math.SQRT1_2);
+      await until(() => state.history.includes('MEASUREGEOM  Angle = 90.00°'));
+      expect(state.tool).toBe('none');
+    });
+
+    it('OO brings back only the last ERASE even after another command, once as one undo step, then clears', async () => {
+      await start();
+      await command('OO');
+      await until(() => state.history.includes('OOPS  Nothing erased to bring back.'));
+
+      // Erase S1, then draw another line so a new command runs between ERASE and OOPS
+      await dragWindow([X - 500, -500], [X + 4500, 500]);
+      await command('ERASE');
+      await until(() => items().length === 1);
+      expect(items()[0].id).toBe('S2');
+
+      await command('LINE');
+      await until(() => state.tool === 'line');
+      await command(`${X},2000`);
+      await command(`${X + 2000},2000`);
+      await command('');
+      act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
+      await until(() => state.tool === 'none' && items().length === 2);
+
+      const callsBefore = onChange.mock.calls.length;
+      await command('OO');
+      await until(() => state.history.includes('OOPS  1 object brought back · ⌘Z to undo'));
+      expect(onChange.mock.calls.length).toBe(callsBefore + 1);
+      expect(items()).toHaveLength(3);
+      expect(items().some((x) => x.pts[0][1] === 0 && x.pts[1][1] === 0)).toBe(true);
+      expect(items().some((x) => x.pts[0][1] === 2000 && x.pts[1][1] === 2000)).toBe(true);
+
+      // Second OOPS has nothing left to bring back
+      await command('OOPS');
+      await until(() => state.history.filter((l) => l === 'OOPS  Nothing erased to bring back.').length === 2);
+
+      // Two consecutive ERASEs: OO restores only the second one
+      await dragWindow([X - 500, -500], [X + 4500, 500]);
+      await command('E');
+      await until(() => items().length === 2);
+      await dragWindow([X - 500, 1500], [X + 2500, 2500]);
+      await command('E');
+      await until(() => items().length === 1);
+
+      await command('OO');
+      await until(() => items().length === 2);
+      expect(items().some((x) => x.pts[0][1] === 2000)).toBe(true);
+      expect(items().some((x) => x.pts[0][1] === 0)).toBe(false);
+    });
+  });
 });
