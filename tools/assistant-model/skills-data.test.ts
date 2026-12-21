@@ -12,7 +12,7 @@ import { FRESH6_TEMPLATES } from './fresh6-sentences';
 const dir = dirname(fileURLToPath(import.meta.url));
 const b = generateSkills();
 const tagNums = (ts: readonly { slots: Readonly<Record<string, readonly string[]>> }[]): number[] =>
-  ts.flatMap((t) => Object.values(t.slots).flat()).flatMap((v) => [...v.matchAll(/-(\d+)/g)].map((m) => Number(m[1])));
+  ts.flatMap((t) => Object.values(t.slots).flat()).flatMap((v) => [...v.matchAll(/\b(?:E?S?MDB|E?DB|E?MCC)-(\d+)/g)].map((m) => Number(m[1])));
 
 describe('basic skills data', () => {
   it('writes the files when WRITE=1', () => {

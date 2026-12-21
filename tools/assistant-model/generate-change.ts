@@ -81,7 +81,7 @@ function refusalFor(kind: 'engineering-value' | 'edit' | 'too-many' | 'not-suppo
   return r;
 }
 
-function fromDesign(templates: readonly DesignTemplate[], seed: number): ChangeRow[] {
+export function fromDesign(templates: readonly DesignTemplate[], seed: number): ChangeRow[] {
   const rng = seeded(seed);
   const rows: ChangeRow[] = [];
   const seen = new Set<string>();
