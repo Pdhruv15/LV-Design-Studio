@@ -34,10 +34,16 @@ function Harness({ start }: { start: LoadAssessment }) {
 const show = async (a: LoadAssessment) => { await act(async () => { root = createRoot(host); root.render(<Harness start={a} />); }); };
 const tab = (name: string) => [...document.querySelectorAll('.lg-tab')].find((t) => t.textContent?.includes(name)) as HTMLElement;
 const click = async (el: Element) => { await act(async () => { el.dispatchEvent(new MouseEvent('click', { bubbles: true })); }); };
-const type = async (input: HTMLInputElement, value: string) => { await act(async () => { input.focus(); input.value = value; input.dispatchEvent(new Event('input', { bubbles: true })); input.blur(); input.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); }); };
+const type = async (input: HTMLInputElement, value: string) => { await act(async () => { input.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value); input.dispatchEvent(new Event('input', { bubbles: true })); input.blur(); input.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); }); };
+
+const rows = () => [...host.querySelectorAll('.lg-grid tbody tr')];
+const headers = () => [...host.querySelectorAll('.lg-grid thead th')].map((t) => t.textContent);
+const setSelect = async (el: HTMLSelectElement, v: string) => { await act(async () => { el.value = v; el.dispatchEvent(new Event('change', { bubbles: true })); }); };
+const dbl = async (el: Element) => { await act(async () => { el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); }); };
+const inputOf = (tr: Element, col: number) => tr.querySelectorAll('td')[col].querySelector('input,select') as HTMLInputElement;
 
 describe('Load groups: summary and sheets', () => {
-  it('opens on the Summary with one line per group, the sum and the maximum demand', async () => {
+  it('opens on the Summary grid with one line per group, the sum and the maximum demand', async () => {
     await show(base());
     const text = host.textContent!;
     expect(text).toContain('Villas');
@@ -45,62 +51,105 @@ describe('Load groups: summary and sheets', () => {
     expect(text).toContain('Sum of groups');
     expect(text).toContain('Maximum demand');
     expect(text).toContain('Standby generator required');
-    expect(host.querySelectorAll('.lg-table tbody tr').length).toBe(3); // two groups + the sum
+    expect(rows().length).toBe(2);
+    expect(host.querySelector('table.gx')).toBeTruthy();
   });
 
-  it('shows a group sheet with its group values, its unit types and its items', async () => {
+  it('a group sheet is a grid: the group row, then one row per item of the unit type', async () => {
     await show(base());
     await click(tab('Villas'));
-    expect(host.textContent).toContain('VILLAS — group values');
     expect([...host.querySelectorAll('.lg-types .chip')].map((c) => c.textContent)).toEqual(expect.arrayContaining(['3-bed × 4', '2-bed × 2']));
-    expect(host.querySelectorAll('.lg-table tbody tr').length).toBe(3); // group values + two items of the 3-bed type
+    expect(rows().length).toBe(3); // group values + two items
+    expect(headers()).toContain('Power factor');
     expect(host.querySelectorAll('td.ovr').length).toBeGreaterThan(0);
     expect(host.querySelectorAll('td.inh').length).toBeGreaterThan(0);
+    expect(host.querySelectorAll('td.gvv').length).toBeGreaterThan(0);
     await click([...host.querySelectorAll('.lg-types .chip')].find((c) => c.textContent === '2-bed × 2')!);
-    expect(host.querySelectorAll('.lg-table tbody tr').length).toBe(2);
+    expect(rows().length).toBe(2);
   });
 
   it('hides and shows columns; hidden columns still count', async () => {
-    const a = base();
-    await show(a);
+    await show(base());
     await click(tab('Villas'));
     const before = assess(latest).mdKva;
-    expect(host.querySelector('.lg-table thead')!.textContent).toContain('Power factor');
     await click([...host.querySelectorAll('.bi-actions .chip')].find((c) => c.textContent === 'Power factor')!);
-    expect(host.querySelector('.lg-table thead')!.textContent).not.toContain('Power factor');
-    expect(host.textContent).toContain('override');
+    expect(headers()).not.toContain('Power factor');
+    expect(host.textContent).toContain('still apply');
     expect(latest.groupHide).toEqual(['pf']);
     expect(assess(latest).mdKva).toBe(before);
   });
 
-  it('a change of the group power factor follows into items that do not override it; an override stays', async () => {
+  it('typing the group power factor in its row follows into items that do not override it', async () => {
     await show(base());
     await click(tab('Villas'));
     const before = assess(latest).mdKva;
-    const gv = host.querySelector('tr.lg-gv')!;
-    const pf = gv.querySelectorAll('input.bi-num')[0] as HTMLInputElement;
-    await type(pf, '0.8');
+    const pf = headers().indexOf('Power factor');
+    const input = inputOf(rows()[0], pf);
+    await type(input, '0.8');
     expect(latest.groups![0].pf).toBe(0.8);
     expect(assess(latest).mdKva).toBeGreaterThan(before);
-    expect(latest.groups![0].types[0].rows[1].pf).toBe(0.8); // the HVAC override is still its own
+    expect(latest.groups![0].types[0].rows[1].pf).toBe(0.8);
   });
 
-  it('right-click on an override goes back to the group value', async () => {
+  it('typing an item value overrides the group; clearing the cell goes back to the group value', async () => {
     await show(base());
     await click(tab('Villas'));
-    const ovr = host.querySelector('td.ovr')!;
-    await act(async () => { ovr.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true })); });
-    const rows = latest.groups![0].types[0].rows;
-    expect(rows[0].uf === undefined || rows[1].pf === undefined).toBe(true);
+    const uf = headers().indexOf('Demand factor');
+    await type(inputOf(rows()[2], uf), '0.5');
+    expect(latest.groups![0].types[0].rows[1].uf).toBe(0.5);
+    await type(inputOf(rows()[1], uf), '');
+    expect(latest.groups![0].types[0].rows[0].uf).toBeUndefined();
   });
 
-  it('marks essential load per item and for the whole group', async () => {
+  it('refuses a power factor above 1 and says so', async () => {
+    const status = vi.fn();
+    await act(async () => { root = createRoot(host); root.render(<LoadGroupsSheet a={base()} r={assess(base())} onChange={() => {}} onStatus={status} />); });
+    await click(tab('Villas'));
+    await type(inputOf(rows()[0], headers().indexOf('Power factor')), '1.4');
+    expect(status.mock.calls[0][0]).toContain('Power factor');
+  });
+
+  it('the unit and essential cells are drop-downs', async () => {
     await show(base());
     await click(tab('Villas'));
-    const gv = host.querySelector('tr.lg-gv input[type=checkbox]') as HTMLInputElement;
-    await click(gv);
-    expect(latest.groups![0].types.flatMap((t) => t.rows).every((r) => r.essentialPct === 100)).toBe(true);
-    expect(assess(latest).generatorKvaRequired).toBeGreaterThan(0);
+    const unit = inputOf(rows()[2], headers().indexOf('Unit')) as unknown as HTMLSelectElement;
+    expect(unit.tagName).toBe('SELECT');
+    await setSelect(unit, 'kW');
+    expect(latest.groups![0].types[0].rows[1].density).toBeUndefined();
+    expect(latest.groups![0].types[0].rows[1].kw).toBeGreaterThan(0);
+    const ess = inputOf(rows()[1], headers().findIndex((h) => h?.startsWith('Essential load'))) as unknown as HTMLSelectElement;
+    await setSelect(ess, '100 %');
+    expect(latest.groups![0].types[0].rows[0].essentialPct).toBe(100);
+    await setSelect(inputOf(rows()[0], headers().findIndex((h) => h?.startsWith('Essential load'))) as unknown as HTMLSelectElement, '100 %');
+    expect(latest.groups![0].types[0].rows.every((r) => r.essentialPct === 100)).toBe(true);
+  });
+
+  it('double-click on an item opens a tabbed edit window; Save applies it together', async () => {
+    await show(base());
+    await click(tab('Villas'));
+    await dbl(rows()[2].querySelectorAll('td')[1]);
+    const tabs = [...document.querySelectorAll('.modal .lg-tab')].map((t) => t.textContent);
+    expect(tabs).toEqual(['Item', 'Factors', 'Essential & remarks']);
+    await click([...document.querySelectorAll('.modal .lg-tab')][1]);
+    const own = [...document.querySelectorAll('.modal .ce-chk input[type=checkbox]')][1] as HTMLInputElement;
+    await click(own);
+    const demand = [...document.querySelectorAll('.modal .ce-fac input:not([type=checkbox])')][1] as HTMLInputElement;
+    await type(demand, '0.55');
+    await click(document.querySelector('.modal button[type=submit]')!);
+    expect(latest.groups![0].types[0].rows[1].uf).toBe(0.55);
+    expect(document.querySelector('.modal')).toBeNull();
+  });
+
+  it('double-click on the group row opens Group settings with Group, Factors and Unit types; the unit types are renamed and counted there', async () => {
+    await show(base());
+    await click(tab('Villas'));
+    await dbl(rows()[0].querySelectorAll('td')[1]);
+    expect([...document.querySelectorAll('.modal .lg-tab')].map((t) => t.textContent)).toEqual(['Group', 'Factors', 'Unit types']);
+    await click([...document.querySelectorAll('.modal .lg-tab')][2]);
+    const qty = [...document.querySelectorAll('.modal .ce-type input')][1] as HTMLInputElement;
+    await type(qty, '7');
+    await click(document.querySelector('.modal button[type=submit]')!);
+    expect(latest.groups![0].types[0].qty).toBe(7);
   });
 
   it('adds a group, a unit type and an item', async () => {

@@ -2826,3 +2826,13 @@ input.cad-dlg-ali{width:64px}
 .lg-flow>div.on{border-color:var(--acc);box-shadow:inset 0 2px 0 var(--acc);color:var(--tx)}
 .lg-bar{display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center;margin-bottom:var(--space-2)}
 .lg-bar label{display:inline-flex;gap:var(--space-1);align-items:center;white-space:nowrap}
+.ce-fac{display:flex;flex-direction:column;gap:var(--space-1)}
+.ce-chk{display:flex;flex-direction:row;gap:var(--space-2);align-items:center}
+.ce-type{display:grid;grid-template-columns:1fr 110px auto;gap:var(--space-2);align-items:end}
+.gx td.ovr{font-weight:600;box-shadow:inset 3px 0 0 var(--acc)}
+.gx td.inh input,.gx td.inh select{color:var(--mut);font-style:italic}
+.gx td.gvv{background:color-mix(in srgb,var(--acc) 12%,var(--p2));font-weight:600}
+.gx td.gvv input,.gx td.gvv select{font-weight:600}
+.gx-wrap.lg-grid{max-height:none}
+.ce-grid[hidden]{display:none}
+.ce-chk{align-self:end}

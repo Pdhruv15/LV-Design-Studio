@@ -201,7 +201,7 @@ export default function LoadAssessmentView({ project, onChange, onStatus, onOpen
           </div>
           <section className="card la-sec">
             <h4><span className="la-n">1</span>Load groups <span className="m">one tab per class of load; the amber-topped row holds the group's values, every item may override them</span></h4>
-            <LoadGroupsSheet a={a} r={r} onChange={set} />
+            <LoadGroupsSheet a={a} r={r} onChange={set} onStatus={onStatus} />
           </section>
         </>
       )}

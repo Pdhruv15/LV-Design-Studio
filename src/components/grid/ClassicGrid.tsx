@@ -24,7 +24,7 @@ export interface ClassicGridHandle {
  * Excel-style keys, paste, selection, copy and fill down (useExcelGrid).
  * Typing commits on Enter / leaving the cell; onEdits validates and applies,
  * returning messages for values that don't fit. */
-export default function ClassicGrid({ model, onEdits, onStatus, children, className, rowAction, renderCell, onActive, handle, onCellOpen }: {
+export default function ClassicGrid({ model, onEdits, onStatus, children, className, rowAction, renderCell, onActive, handle, onCellOpen, cellClass: extraClass }: {
   model: SheetModel;
   onEdits: (edits: SheetEdit[]) => { changed: boolean; rejected: string[] };
   onStatus: (m: string) => void;
@@ -40,6 +40,8 @@ export default function ClassicGrid({ model, onEdits, onStatus, children, classN
   handle?: MutableRefObject<ClassicGridHandle | null>;
   /** Asked first on a row's double-click, with the cell's row and column; true = handled, the edit dialog stays closed. */
   onCellOpen?: (y: number, x: number) => boolean;
+  /** Extra class names for a cell (e.g. a value that overrides its default). */
+  cellClass?: (y: number, x: number) => string | undefined;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const apply = (edits: SheetEdit[]) => {
@@ -89,7 +91,7 @@ export default function ClassicGrid({ model, onEdits, onStatus, children, classN
                 if (covered.has(k)) return null;
                 const [cs, rs] = span.get(k) ?? [1, 1];
                 const col = model.cols[x];
-                const cls = `${cellClass(model.styles[cellName(x, y)])} ${col.align === 'left' ? 'l' : ''}`.trim();
+                const cls = `${cellClass(model.styles[cellName(x, y)])} ${col.align === 'left' ? 'l' : ''} ${extraClass?.(y, x) ?? ''}`.replace(/\s+/g, ' ').trim();
                 const value = v === undefined || v === null ? '' : String(v);
                 if (!model.editable(y, x)) {
                   const custom = renderCell?.(y, x, value);
