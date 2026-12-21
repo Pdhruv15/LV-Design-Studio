@@ -83,3 +83,16 @@ Environment rebuilt 2026-12-20: Qwen2.5-0.5B-Instruct (Apache-2.0), mlx-lm 0.29,
 Pass mark (95 % overall, 90 % per class, every refusal refused) is not met by the model alone. Remaining misses are mostly genuine confusions: "hang X off Y" and "create X on Y" read as move board, "pull X out of the schedule" refused, building rename with the two names swapped, circuit ids read as boards, and several-board moves read as one. `fresh5.jsonl` has not been scored: it stays unseen until the test set passes. Reports: `r7-*.md`, `r8-*.md`.
 
 Round 8 with the rules reader first (`--rules-first`, rules cache `.venv/rules-testset-change.jsonl` from `rules-readings.test.ts`): 416 / 479 (87 %), refusals 120 / 120. Worse than the model alone because the rules reader's guard still refuses loose single-target deletes and moves ("remove the DB-71 board") and its answer is kept. This is the guard redesign planned for step 5 (model first, or a guard that lets one-target change wording through).
+
+### Round 9 (focus round, resumed from round 8)
+
+1,800 more iterations from the round 8 adapter on a smaller mix: 6,000 old lines (a third refusals), the create / change data, and `train-change-r9.jsonl` (678 lines of extra wording for add board, move board, delete circuit, rename level, plus 72 refusals) repeated three times. `train.py` got `--extra`, `--extra-repeat` and `--old-sample` for this. The r9 wording was written after reading round 8's failures on `testset-change.jsonl`, so that set is now a validation set, not a clean exam; `fresh5.jsonl` is still unscored.
+
+| Test | Mode | Round 8 | Round 9 |
+|---|---|---|---|
+| New (479) | model alone | 441 (92 %), refusals 114 / 120 | 452 (94 %), refusals 112 / 120 |
+| New (479) | rules first | 416 (87 %), refusals 120 / 120 | 430 (90 %), refusals 120 / 120 |
+| Old (950) | model alone | 890 (94 %), refusals 126 / 138 | 876 (92 %), refusals 121 / 138 |
+| Old (950) | rules first | not run | 916 (96 %), refusals 138 / 138 |
+
+Round 9 new test, model alone, per class: add circuits 95, copy board 92, add board 92, issue revision 92, delete board 88, delete circuit 100, move board 98, rename building 95, rename level 100, refusals 93 %. Pass mark is still missed: delete board is under 90 % and refusals are not 100 %.

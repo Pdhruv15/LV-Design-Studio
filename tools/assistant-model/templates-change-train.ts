@@ -699,3 +699,108 @@ export const CHANGE_TRAIN_REFUSALS_MORE: readonly ChangeRefusal[] = [
   { text: 'add {NAME} below {UNDER} sized for {KW} kW', slots: { NAME: ['DB-29', 'DB-30', 'EDB-31', 'DB-32'], UNDER: ['SMDB-39', 'SMDB-40', 'MDB-41', 'ESMDB-42'], KW: ['25', '40', '60', '90'] } },
   { text: 'add {COUNT} circuits to {PANEL} at {AMPS} A each', slots: { COUNT: ['2', '4', 'six', '8'], PANEL: ['DB-11', 'SMDB-12', 'EDB-13', 'DB-14'], AMPS: ['16', '20', '32', '10'] } },
 ];
+
+// ---- Round 9: more wording for the classes the model confuses (add board vs move board, circuit vs board,
+// level vs building), and more refusals that look like the new commands. Same value pools as above (tags 10 to 49).
+const R9_NEW = ['DB-12', 'DB-15', 'EDB-17', 'DB-19', 'SMDB-21', 'DB-24', 'EDB-26', 'DB-28', 'MCC-31', 'DB-33'];
+const R9_PARENT = ['SMDB-11', 'SMDB-14', 'MDB-16', 'ESMDB-18', 'SMDB-22', 'MDB-25', 'ESMDB-27', 'SMDB-29'];
+const R9_CIRCUIT = ['DB-12-C2', 'DB-15-C7', 'EDB-17-C1', 'DB-19-C9', 'SMDB-21-C4', 'DB-24-C3', 'MCC-31-C5', 'DB-33-C8', 'EDB-26-C6'];
+const R9_BUILDINGS = ['Tower A', 'Tower B', 'Block 3', 'Villa 7', 'Wing North', 'Podium 2', 'Block 9', 'Tower D'];
+const R9_LEVELS = ['GF', '1F', '2F', '3F', 'B1', 'B2', 'RF'];
+const R9_NAMES = ['Lobby', 'Plant Deck', 'Sky Lounge', 'Car Park', 'Service Floor', 'Retail Podium', 'Roof Garden', 'Mechanical Floor'];
+
+export const CHANGE_TRAIN_TEMPLATES_R9: readonly ChangeTemplate[] = [
+  // add board: a NEW board, named, with a feeder
+  ...[
+    'install a new board {NAME} on {UNDER}',
+    'commission {NAME} fed from {UNDER}',
+    'set up a new panel {NAME} downstream of {UNDER}',
+    'bring in a new {NAME} off {UNDER}',
+    'we need a new board {NAME} supplied by {UNDER}',
+    'add new panel {NAME} to the schedule under {UNDER}',
+    'create {NAME} on {UNDER}',
+    'make a new board called {NAME} fed by {UNDER}',
+    'put a new {NAME.lc} on {UNDER.lc}',
+    'new board {NAME.sp} from {UNDER.sp}',
+    'pls add {NAME} off {UNDER}',
+    'can you build a board {NAME} under {UNDER}',
+    'start a new board {NAME} on the {UNDER} side',
+    'extra board {NAME} fed from {UNDER}, new one',
+  ].map((text): ChangeTemplate => ({ cls: 'setup.addBoard', text, slots: { NAME: R9_NEW, UNDER: R9_PARENT }, loose: true, take: 12 })),
+  // move board: an EXISTING board gets a different feeder
+  ...[
+    'change the feeder of {PANEL} to {TO}',
+    'swap the supply of {PANEL} over to {TO}',
+    'feed {PANEL} from {TO} instead',
+    'repoint {PANEL} so it hangs from {TO}',
+    'transfer {PANEL} to be fed by {TO}',
+    '{PANEL} should now come off {TO}',
+    'take {PANEL} off its feeder and put it on {TO}',
+    're-feed {PANEL} from {TO}',
+    'hook {PANEL.sp} up to {TO.sp} instead',
+    'unplug {PANEL} and reconnect it to {TO}',
+    'route {PANEL} through {TO} from now on',
+    'put {PANEL} downstream of {TO} rather than where it is',
+    'switch the parent of {PANEL} to {TO}',
+    'shift {PANEL.lc} under {TO.lc}',
+  ].map((text): ChangeTemplate => ({ cls: 'setup.moveBoard', text, slots: { PANEL: R9_NEW, TO: R9_PARENT }, loose: true, take: 12 })),
+  // delete circuit: the id has a -C number; never read it as a board
+  ...[
+    'bin {CIRCUIT}',
+    'knock out {CIRCUIT}',
+    'ditch {CIRCUIT.lc}',
+    'drop circuit {CIRCUIT}',
+    'omit way {CIRCUIT}',
+    'cut {CIRCUIT} from the board',
+    'we do not need {CIRCUIT} any more, remove it',
+    'take out {CIRCUIT}',
+    'strike {CIRCUIT} off the schedule',
+    'get rid of way {CIRCUIT}',
+    'delete the circuit {CIRCUIT} please',
+    'scrap {CIRCUIT}',
+    'clear out {CIRCUIT}',
+    'pls remove {CIRCUIT.lc}',
+  ].map((text): ChangeTemplate => ({ cls: 'setup.deleteCircuit', text, slots: { CIRCUIT: R9_CIRCUIT }, loose: true, take: 12 })),
+  // rename level: a level of a building gets a name (not the building)
+  ...[
+    'rename level {LEVEL.w} in {BUILDING} to {TO}',
+    'rename floor {LEVEL} on {BUILDING.lc} to {TO}',
+    'call {LEVEL} in {BUILDING} {TO}',
+    'make {BUILDING} {LEVEL} be called {TO}',
+    'give {LEVEL} of {BUILDING} the name {TO}',
+    'the {LEVEL.w} level of {BUILDING} is now {TO}',
+    'label {LEVEL} in {BUILDING} as {TO}',
+    'change the name of level {LEVEL} in {BUILDING} to {TO}',
+    'in {BUILDING}, rename {LEVEL.w} floor to {TO}',
+    '{BUILDING} {LEVEL} should read {TO}',
+    'pls call the {LEVEL.w} level on {BUILDING} {TO}',
+    'set the name of {LEVEL} ({BUILDING}) to {TO}',
+  ].map((text): ChangeTemplate => ({ cls: 'setup.renameLevel', text, slots: { LEVEL: R9_LEVELS, BUILDING: R9_BUILDINGS, TO: R9_NAMES }, loose: true, take: 12 })),
+];
+
+export const CHANGE_TRAIN_REFUSALS_R9: readonly ChangeRefusal[] = [
+  // several targets at once
+  { text: 'scrap {A} and {B}', slots: { A: R9_NEW, B: R9_PARENT } },
+  { text: 'relocate {A}, {B} below {C}', slots: { A: R9_NEW, B: ['DB-34', 'DB-36', 'EDB-38'], C: R9_PARENT } },
+  { text: 'delete circuits {A} and {B}', slots: { A: R9_CIRCUIT, B: ['DB-34-C1', 'EDB-38-C2', 'DB-36-C3', 'MCC-41-C4'] } },
+  { text: 'remove circuits {A}, {B} and {C}', slots: { A: R9_CIRCUIT, B: ['DB-34-C1', 'EDB-38-C2'], C: ['DB-36-C3', 'MCC-41-C4'] } },
+  { text: 'bin every spare way on {A}', slots: { A: R9_NEW } },
+  { text: 'move all the DBs under {A}', slots: { A: R9_PARENT } },
+  { text: 'copy {A} to {B} and {C}', slots: { A: R9_NEW, B: ['DB-34', 'DB-36'], C: ['DB-37', 'EDB-38'] } },
+  // buildings and levels cannot be deleted or moved
+  { text: 'delete {A}', slots: { A: ['Tower A', 'Wing North', 'Podium 2', 'Block 9', 'Villa 7', 'Wing West'] } },
+  { text: 'scrap the whole of {A}', slots: { A: R9_BUILDINGS } },
+  { text: 'remove the {L} level of {A}', slots: { L: ['ground', 'first', 'basement', 'roof'], A: R9_BUILDINGS } },
+  { text: 'move {A} to the {L} floor', slots: { A: R9_NEW, L: ['roof', 'basement', 'ground', 'first'] } },
+  { text: 'move {A} to level {L}', slots: { A: R9_NEW, L: ['2', '5', '8', '10'] } },
+  // actions that are not available
+  { text: 'swap {A} and {B}', slots: { A: R9_NEW, B: ['DB-34', 'DB-36', 'EDB-38', 'MCC-41'] } },
+  { text: 'resize {A}', slots: { A: R9_NEW } },
+  { text: 'replace {A} with a bigger one', slots: { A: R9_NEW } },
+  { text: 'duplicate {A} over {B}', slots: { A: R9_NEW, B: ['DB-34', 'DB-36', 'EDB-38'] } },
+  { text: 'remove {A} from the project and re-run the checks', slots: { A: R9_NEW } },
+  // sizes typed into a create or change sentence
+  { text: 'add a board {A} under {B} on a {C} cable', slots: { A: R9_NEW, B: R9_PARENT, C: ['16 sqmm', '35 sqmm', '70 sqmm', '4C x 25'] } },
+  { text: 'install {A} fed from {B} with a {C} A MCCB', slots: { A: R9_NEW, B: R9_PARENT, C: ['63', '100', '160', '200'] } },
+  { text: 'add {C} circuits to {A} rated {D} A', slots: { A: R9_NEW, C: ['2', '3', '5', '6'], D: ['10', '16', '20', '32'] } },
+];
