@@ -159,6 +159,7 @@ import { applyLayerPatch, archOnOf, currentLayerOf, extentsOf, isolate, layerFil
 import { annoFindings, fixHeights, isoAtLeast, layoutScaleOf, paperScaleOf, rescaleItems, rescaleTotal, type AnnoCtx, type AnnoFinding } from '../../model/cadRescale';
 import { followLinks, jumpLine, joinTexts, overkill, swlinkItems, textNumbers, tsumLine, tsumTotal, type TextPart } from '../../model/cadCleanup';
 import { angleBetween, copiesToLayer, idMaker, mergeLayers, mergeRefusal, objectsOn, toLayer, walkOrder, walkStep } from '../../model/cadLayerTools';
+import { arcSweepDeg, captureErased, createLastErasedStore, formatArcAngleMeasure, formatLinesAngleMeasure, formatRadiusMeasure, MEASUREGEOM_PROMPT, measureLinesAngle, measureRadius, OOPS_EMPTY, parseMeasureGeomOption, restoreErased } from './cadMeasureOops';
 import { DrawnSelectionPanel, ED_START, EditToolPanel, kindOf, SketchToolbar, type EditSettings, type EditTool, type SketchEdit } from './SketchEditPanel';
 import { arrayPolar, arrayRect, breakAt, chamfer, crossingsOf, edgesFor, explode, extend, extendPiece, fillet, gripMoved, gripsOf, isPath, join, aligned, alignOf, mirrored, offset, scaled, reachesOf, sketchInWindow, stretched, stretchPoints, throughDistance, trim, trimPiece, type Edit } from '../../model/cadEdit';
 import { ArrayPanel, ARL_START, MatchPanel, MATCH_START, SelectionPanel, type ArlSettings, type MatchSettings } from './DeviceEditPanel';
@@ -190,6 +191,7 @@ const boundText = (shapes: { kind: string }[]) => {
 /** LAYCUR, COPYTOLAYER, LAYMRG, LAYWALK, ID and ANGLE (src/model/cadLayerTools.ts): the word each says first, and what each asks next. */
 const NO_IDS: ReadonlySet<string> = new Set();
 const LH_NAME: Partial<Record<CadTool, string>> = { laycur: 'LAYCUR', copytolayer: 'COPYTOLAYER', laymrg: 'LAYMRG', laywalk: 'LAYWALK', idpoint: 'ID', angle: 'ANGLE' };
+type MeasureGeomHk = { mode: 'choose' } | { mode: 'radius' } | { mode: 'angle'; first?: [Pt, Pt] };
 type LayerHk = { step: 'pick' | 'layer' | 'obj' | 'create' | 'from' | 'fromName' | 'into' | 'intoName' | 'confirm' | 'walk' | 'point' | 'first' | 'second'; ids?: string[]; name?: string; from?: string; into?: string; seg?: [Pt, Pt] };
 /** OVERKILL, TSUM, TXT2MTXT, JUMP and SWLINK (src/model/cadCleanup.ts): the word each says first, and what each asks next. */
 const CK_NAME: Partial<Record<CadTool, string>> = { overkill: 'OVERKILL', tsum: 'TSUM', txt2mtxt: 'TXT2MTXT', jump: 'JUMP', swlink: 'SWLINK', rescale: 'RESCALE', annocheck: 'ANNOCHECK' };
@@ -226,6 +228,7 @@ const PROMPT: Record<CadTool, string> = {
   laywalk: 'LAYWALK  [Next/Previous/Done] <Next>:',
   idpoint: 'ID  Specify point:',
   angle: 'ANGLE  Select the first line:',
+  measuregeom: MEASUREGEOM_PROMPT,
   overkill: 'OVERKILL  Select objects or Enter for all drawn lines:',
   rescale: 'RESCALE  From 1:<100> to 1:<200>:',
   annocheck: 'ANNOCHECK  Check [Each layout/Paper and scale] <Each layout>:',
@@ -686,6 +689,11 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   const dtLast = useRef<{ show: DtagShow; place: DtagPlaceMode }>({ show: 'circuit', place: 'beside' });
   // LAYCUR, COPYTOLAYER, LAYMRG, LAYWALK, ID, ANGLE: what each asks next; LAYWALK keeps the project and layer rows from before it (Esc puts them back).
   const [lh, setLh] = useState<LayerHk | null>(null);
+  // MEASUREGEOM (src/components/cad/cadMeasureOops.ts): option prompt, radius pick, or angle picks.
+  const [mg, setMg] = useState<MeasureGeomHk | null>(null);
+  // OOPS (src/components/cad/cadMeasureOops.ts): single last-erased set, cleared when another project opens.
+  const lastErasedRef = useRef(createLastErasedStore());
+  useEffect(() => { lastErasedRef.current.clear(); }, [project.id]);
   // OVERKILL, TSUM, TXT2MTXT, JUMP, SWLINK: what each asks next; the tolerance (mm) and the jump kind last used.
   const [ck, setCk] = useState<CleanHk | null>(null);
   const ckLast = useRef<{ tol: number; jump: 'arc' | 'gap'; min: number }>({ tol: 1, jump: 'arc', min: 1.8 });
@@ -863,7 +871,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     setEdPhase(first ? 'points' : 'pick');
     setEdAsk(tool === 'offset' && !pre ? 'offset' : tool === 'array' && first ? 'type' : null); setTextAsk(null); setTAsk(null); setPromptMenu(null); setMtAsk(null); setEdNote(null); setSnapOnce(null);
     setTc(tool === 'tcount' ? { step: 'prefix', prefix: '', n: 1, inc: 1, pad: 0, suffix: '', placed: [] } : null);
-    setCt(tool === 'count' ? cntNext.current : null); cntNext.current = null; setDt(null); setLh(null); setCk(null);
+    setCt(tool === 'count' ? cntNext.current : null); cntNext.current = null; setDt(null); setLh(null); setCk(null); setMg(tool === 'measuregeom' ? { mode: 'choose' } : null);
     setLw(tool === 'lensum' || tool === 'lbl' || tool === 'lentxt' || tool === 'traytag' ? { step: tool === 'lbl' ? 'segment' : 'pick', side: 'above' } : null);
     setKn(tool === 'keynote' ? { step: 'number', n: nextKeynote(sketch) } : null);
     setDlg((d) => (DIALOG_TOOLS.includes(tool as EditTool) ? 'edit' : tool === 'table' ? 'table' : d === 'edit' || d === 'table' ? null : d)); setTbl(null);
@@ -901,6 +909,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     else if (tool === 'dtag') dtagStart();
     else if (LH_NAME[tool]) lhStart();
     else if (CK_NAME[tool]) ckStart();
+    else if (tool === 'measuregeom' && !view) { cad.say('MEASUREGEOM  Open a drawing first.'); cad.setTool('none'); }
     // DRAWORDER with objects picked first and Front or Back chosen on a menu: done at once.
     if (tool === 'draworder' && first && (drMode === 'front' || drMode === 'back')) applyDrawOrder(drMode);
     if (tool !== 'draworder') setDrMode(null);
@@ -2222,23 +2231,39 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   function removeSelected() {
     // Objects of the opened drawing (with any devices and drawn objects picked too): erased by handle, in one change.
     if (pickedDw.length && view) {
-      let next = withErased(project, view.file, pickedDw.map((o) => o.handle));
+      const dwHandles = pickedDw.map((o) => o.handle);
+      lastErasedRef.current.record(captureErased(project, { file: view.file, sketch: pickedSk, dwHandles, devices: pickedItems }));
+      let next = withErased(project, view.file, dwHandles);
       if (pickedItems.length) next = deleteDevices(next, pickedItems);
       for (const it of pickedSk) next = removeSketch(next, view.file, it.id);
       const n = pickedDw.length + pickedItems.length + pickedSk.length;
       change(next, `${n === 1 ? dwLabel(pickedDw[0]) : `${n} objects`} erased (the drawing file is unchanged; RESTOREDWG brings erased drawing objects back)${pickedItems.length ? ' — point counts updated' : ''} · ⌘Z to undo`);
       setPicked([]); cad.setSelected(null); setResult(null); return;
     }
-    if (selSketch && view) { change(removeSketch(project, view.file, selSketch.id), `${selSketch.tray ? 'Cable tray' : selSketch.cable ? 'Cable route' : selSketch.kind === 'pline' ? 'Polyline' : selSketch.kind[0].toUpperCase() + selSketch.kind.slice(1)} erased · ⌘Z to undo`); cad.setSelected(null); setResult(null); return; }
+    if (selSketch && view) {
+      lastErasedRef.current.record(captureErased(project, { file: view.file, sketch: [selSketch] }));
+      change(removeSketch(project, view.file, selSketch.id), `${selSketch.tray ? 'Cable tray' : selSketch.cable ? 'Cable route' : selSketch.kind === 'pline' ? 'Polyline' : selSketch.kind[0].toUpperCase() + selSketch.kind.slice(1)} erased · ⌘Z to undo`);
+      cad.setSelected(null); setResult(null); return;
+    }
     if (many) {
+      lastErasedRef.current.record(captureErased(project, { file: view?.file, sketch: view ? pickedSk : [], devices: pickedItems }));
       let next = pickedItems.length ? deleteDevices(project, pickedItems) : project;
       if (view) for (const it of pickedSk) next = removeSketch(next, view.file, it.id);
       change(next, `${pickedItems.length + pickedSk.length} objects erased${pickedItems.length ? ' — point counts updated' : ''} · ⌘Z to undo`);
       setPicked([]); cad.setSelected(null); setResult(null); return;
     }
     if (!selectedItem) { cad.say('ERASE  Select an object first (click it).'); return; }
+    lastErasedRef.current.record(captureErased(project, { file: view?.file, devices: [selectedItem] }));
     change(selectedItem.what === 'elv' ? removeElv(project, selectedItem.id) : removeItem(project, selectedItem), `${selectedItem.label} deleted${selectedItem.what === 'lv' ? ` — taken off ${selectedItem.detail.split(' · ')[0]}` : ''} · ⌘Z to undo`);
     cad.setSelected(null); setResult(null);
+  }
+  function runOops() {
+    const saved = lastErasedRef.current.take();
+    if (!saved) { cad.say(OOPS_EMPTY); return; }
+    const r = restoreErased(project, saved);
+    if (!r.count) { cad.say(OOPS_EMPTY); return; }
+    setPicked([]); cad.setSelected(null); setResult(null);
+    change(r.project, `OOPS  ${r.count === 1 ? '1 object' : `${r.count} objects`} brought back${r.lvCount ? ' — point counts updated' : ''} · ⌘Z to undo`);
   }
   /** Save / Save As: the drawing as received with what was drawn, the devices placed and the wiring (as chosen), as a
    * copy — the architect's drawing is never written. `again` writes over the copy saved before (the desktop app: only a
@@ -4190,6 +4215,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     if ((tool === 'lensum' || tool === 'lentxt' || tool === 'traytag' || tool === 'lbl') && lw) { lwClick(at, pixel); return; }
     if (tool === 'dtag' && dt) { dtClick(at, pixel); return; }
     if (LH_NAME[tool] && lh) { await lhClick(at, pixel); return; }
+    if (tool === 'measuregeom' && mg) { await mgClick(at, pixel); return; }
     if (CK_NAME[tool] && ck) { ckClick(at, pixel); return; }
     if (tool === 'keynote' && kn) {
       if (kn.step === 'place') { setKn({ ...kn, step: 'text', at }); cad.say('KEYNOTE  Note text:'); input.current?.focus(); return; }
@@ -5195,6 +5221,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     if ((tool === 'lensum' || tool === 'lentxt' || tool === 'traytag' || tool === 'lbl') && lw) { lwInput(raw, c); return; }
     if (tool === 'dtag' && dt) { dtInput(raw, c); return; }
     if (LH_NAME[tool] && lh) { lhInput(raw, c); return; }
+    if (tool === 'measuregeom' && mg) { mgInput(raw, c); return; }
     if (CK_NAME[tool] && ck) { ckInput(raw, c); return; }
     if (tool === 'keynote' && kn) {
       if (kn.step === 'number') {
@@ -5451,6 +5478,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       wireTags: () => cad.setWireTags(!cad.wireTags),
       coverage: () => cad.setCoverage(!cad.coverage),
       erase: () => removeSelected(),
+      oops: () => runOops(),
       restoreDwg: () => {
         const n = view ? erasedOf(project, view.file).length : 0;
         if (!view || !n) { cad.say('RESTOREDWG  Nothing of this drawing is erased.'); return; }
@@ -6168,6 +6196,40 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     cad.setTool('none');
   }
   /** A click with one of these tools. */
+  async function mgClick(at: Pt, pixel: number) {
+    if (!mg || !view) return;
+    if (mg.mode === 'choose') { cad.say(MEASUREGEOM_PROMPT); return; }
+    const { round, line } = await roundOrLineAt(at, pixel);
+    if (mg.mode === 'radius') {
+      if (!round || !measureRadius(round.r)) { cad.say('MEASUREGEOM  No arc or circle there. Select arc or circle:'); return; }
+      cad.say(formatRadiusMeasure(round.r));
+      cad.setTool('none'); return;
+    }
+    if (!mg.first) {
+      if (round?.ends) {
+        const deg = arcSweepDeg(round.c, round.ends[0], round.ends[1]);
+        if (deg !== undefined) { cad.say(formatArcAngleMeasure(deg)); cad.setTool('none'); return; }
+      }
+      if (line) { setMg({ mode: 'angle', first: line }); cad.say('MEASUREGEOM  Select second line:'); return; }
+      cad.say('MEASUREGEOM  No arc or line there. Select arc or first line:'); return;
+    }
+    if (!line) { cad.say('MEASUREGEOM  No line there. Select second line:'); return; }
+    cad.say(formatLinesAngleMeasure(measureLinesAngle(mg.first, line)));
+    cad.setTool('none');
+  }
+  function mgInput(raw: string, c: string) {
+    if (!mg || !view) return;
+    if (mg.mode === 'choose') {
+      const opt = parseMeasureGeomOption(raw);
+      if (!opt) { cad.say(`MEASUREGEOM  "${raw}" is not an option. ${MEASUREGEOM_PROMPT}`); return; }
+      if (opt === 'distance') { cad.setTool('dist'); return; }
+      if (opt === 'area') { cad.setTool('area'); return; }
+      if (opt === 'radius') { setMg({ mode: 'radius' }); cad.say('MEASUREGEOM  Select arc or circle:'); return; }
+      setMg({ mode: 'angle' }); cad.say('MEASUREGEOM  Select arc or first line:'); return;
+    }
+    if (!c) { cad.setTool('none'); return; }
+    cad.say(mg.mode === 'radius' ? 'MEASUREGEOM  Select arc or circle:' : mg.first ? 'MEASUREGEOM  Select second line:' : 'MEASUREGEOM  Select arc or first line:');
+  }
   async function lhClick(at: Pt, pixel: number) {
     if (!lh || !view) return;
     const name = LH_NAME[tool]!;

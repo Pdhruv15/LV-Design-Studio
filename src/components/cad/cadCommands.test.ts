@@ -95,6 +95,8 @@ const ADDED: Record<string, string> = {
   PLOT: '!plot', PP: '!plot', PRINT: '!plot', OP: '!options', OPTIONS: '!options', UN: '!unitsTab', UNITS: '!unitsTab',
   // F12 and F2 as typed commands (Options → Shortcuts & aliases).
   DYN: '!dyn', DYNMODE: '!dyn', HISTORY: '!history',
+  // Step C6: MEASUREGEOM (MEA) and OOPS (OO).
+  MEA: 'measuregeom', MEASUREGEOM: 'measuregeom', OO: '!oops', OOPS: '!oops',
   PR: '!properties', PROPS: '!properties', PROPERTIES: '!properties', CH: '!properties', RE: '!regen', REGEN: '!regen', REA: '!regen', REGENALL: '!regen' };
 const outcome = (c: string) => { const x = cadCommand(c); return x && ('tool' in x ? x.tool : `!${x.action}`); };
 

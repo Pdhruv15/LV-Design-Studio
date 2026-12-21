@@ -1,5 +1,4 @@
 import { calculatedSourceText, type Status } from '../calc/electrical';
-import { REPORT_STATUS_TEXT } from '../calc/statusText';
 import { systemSummary } from '../calc/summary';
 import { boardVoltageV } from '../calc/boardVoltage';
 import { sizeGeneratorByBoards, sizeTransformers, txGenPlanOf } from '../calc/txGen';
@@ -9,8 +8,7 @@ import { referenceSourceOf, type RefKey } from '../model/designReference';
 import { STUDY_DEFAULTS, settingsOf, type Project, type StudyReportKind } from '../types';
 import { fmtDate } from '../util/format';
 import { esc, fig } from './report';
-import { statusSpan } from './printStyles';
-import { NOT_DEFINED, valueOrMissing } from './reportFrame';
+import { NOT_DEFINED } from './reportFrame';
 import { mvNetworkText } from '../calc/hvSupply';
 
 /** Executive summary and design basis of the design report (sections 1–5):
@@ -267,69 +265,42 @@ function boundaries(project: Project): string[] {
 
 // ---- HTML -----------------------------------------------------------------------
 
-const list = (xs: string[], empty: string) => (xs.length ? `<ul>${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : `<p class="missing">${esc(empty)}</p>`);
-const LABEL: Record<Finding['status'] | 'nc', string> = { ...REPORT_STATUS_TEXT, info: 'NOTE' };
+const list = (xs: string[]) => `<ul>${xs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
 
-/** The five design-basis sections, each as {title, html}; numbered by the report. */
+/** Compact 1-page Design basis section (combining System overview, Codes & standards, and
+ * Design criteria, omitting unset fields cleanly), plus optional concept Load assessment. */
 export function designBasisSections(b: DesignBasis): { title: string; html: string }[] {
-  const s = b.summary;
-  const exec = `
-  <div class="grid grid4">
-    <div class="kpi"><span>Connected load</span><b>${fig.power(s.connectedKw)} kW</b></div>
-    <div class="kpi"><span>Maximum demand</span><b>${fig.power(s.demandKw)} kW · ${fig.power(s.demandKva)} kVA</b></div>
-    <div class="kpi"><span>Demand ÷ connected</span><b>${s.demandRatio === undefined ? valueOrMissing() : fig.ratio(s.demandRatio)}</b></div>
-    <div class="kpi"><span>Power factor · current</span><b>${fig.ratio(s.powerFactor)} · ${fig.current(s.currentA)} A</b></div>
-  </div>
-  <h3>Transformer requirement</h3>
-  ${s.transformers.length ? `<table><thead><tr><th>Main board</th><th class="n">Required (kVA)</th><th>Recommended</th><th class="n">Installed (kVA)</th><th class="n">Loading (%)</th><th>Status</th></tr></thead><tbody>${s.transformers.map((t) =>
-    `<tr><td>${esc(t.board)}</td><td class="n">${fig.power(t.requiredKva)}</td><td>${t.recommended ? esc(t.recommended) : '<span class="bad">Above the largest standard size</span>'}</td><td class="n">${t.installedKva ? fig.plain(t.installedKva) : valueOrMissing()}</td><td class="n">${t.loadingPct === undefined ? '—' : fig.loading(t.loadingPct)}</td><td class="${t.status}">${statusSpan(LABEL[t.status])}</td></tr>`).join('')}</tbody></table>`
-    : '<p class="missing">No transformer is defined on any main board.</p>'}
-  ${s.generator ? `<h3>Generator requirement</h3>
-  <table><thead><tr><th class="n">Essential demand (kVA)</th><th class="n">Rating needed (kVA)</th><th>Governed by</th><th>Recommended</th><th class="n">Installed (kVA)</th><th>Status</th></tr></thead><tbody><tr><td class="n">${fig.power(s.generator.demandKva)}</td><td class="n">${fig.power(s.generator.requiredKva)}</td><td>${esc(s.generator.governing)}</td><td>${s.generator.recommended ? esc(s.generator.recommended) : '<span class="bad">Above the largest standard set</span>'}</td><td class="n">${s.generator.installedKva ? fig.plain(s.generator.installedKva) : valueOrMissing()}</td><td class="${s.generator.status}">${statusSpan(LABEL[s.generator.status])}</td></tr></tbody></table>` : ''}
-  <h3>Main LV distribution</h3>
-  ${list(s.arrangement, 'No main board.')}
-  <h3>Major design findings</h3>
-  ${s.findings.length ? `<table><thead><tr><th>Status</th><th>Finding</th></tr></thead><tbody>${s.findings.map((f) => `<tr><td class="${f.status}">${statusSpan(LABEL[f.status])}</td><td>${esc(f.text)}</td></tr>`).join('')}</tbody></table>` : '<p class="note">No studies in this report.</p>'}
-  <p class="caption">Whole installation, from the latest calculation run. Section results are for the scope of this report.</p>`;
-
-  const scope = `
-  ${b.scope.defined ? '' : '<p class="warning">The project scope is not defined. Included and excluded systems are not listed.</p>'}
-  <h3>Electrical systems included</h3>${b.scope.defined ? list(b.scope.included, NOT_DEFINED) : `<p class="missing">${NOT_DEFINED}</p>`}
-  <h3>Electrical systems excluded</h3>${b.scope.defined ? list(b.scope.excluded, 'None — every system the app covers is in scope.') : `<p class="missing">${NOT_DEFINED}</p>`}
-  <h3>Design boundaries</h3>${list(b.scope.boundaries, NOT_DEFINED)}`;
-
   const sys = b.system;
-  const system = `
-  <h3>Incoming supply</h3>${list(sys.supply, 'No main board.')}
-  <h3>MV / LV arrangement and transformers</h3>${list(sys.transformers, 'No transformer is defined.')}
-  <h3>Main LV distribution</h3>${list(sys.distribution, NOT_DEFINED)}
-  ${sys.emergency.length ? `<h3>Emergency supply</h3>${list(sys.emergency, '')}` : ''}
-  ${sys.ups.length ? `<h3>UPS</h3>${list(sys.ups, '')}` : ''}
-  ${sys.other.length ? `<h3>Other systems</h3>${list(sys.other, '')}` : ''}`;
-
+  const overviewItems: [string, string][] = [
+    ...(sys.supply.length ? [['Incoming supply', sys.supply.join('; ')] as [string, string]] : []),
+    ...(sys.transformers.length ? [['Transformers', sys.transformers.join('; ')] as [string, string]] : []),
+    ...(sys.distribution.length ? [['LV distribution', sys.distribution.join(' ')] as [string, string]] : []),
+    ...(sys.emergency.length ? [['Emergency supply', sys.emergency.join('; ')] as [string, string]] : []),
+    ...(sys.ups.length ? [['UPS', sys.ups.join('; ')] as [string, string]] : []),
+    ...(sys.other.length ? [['Other systems', sys.other.join('; ')] as [string, string]] : [])
+  ];
+  const scopeHtml = b.scope.defined
+    ? `<h3>Scope</h3><p><b>Included:</b> ${esc(b.scope.included.join('; '))}.${b.scope.excluded.length ? ` <b>Excluded:</b> ${esc(b.scope.excluded.join('; '))}.` : ''}</p>`
+    : '';
   const st = b.standards;
-  const standards = `
-  <h3>Project and authority requirements</h3>
-  <table class="meta"><tbody><tr><th>Approving authority</th><td>${valueOrMissing(st.authority)}</td></tr>${st.reference ? `<tr><th>Design reference</th><td>${esc(st.reference)}</td></tr>` : ''}</tbody></table>
-  ${st.project.length ? list(st.project, '') : '<p class="warning">No project standards or specifications are defined. None are assumed.</p>'}
-  <h3>Calculation basis</h3>
-  ${st.methods.length ? `<table><thead><tr><th>Standard</th><th>Used for</th></tr></thead><tbody>${st.methods.map((m) => `<tr><td>${esc(m.standard)}</td><td>${esc(m.used)}</td></tr>`).join('')}</tbody></table>
-  <p class="caption">The methods the app's calculations follow for the studies in this report. They are not a statement of the project's contractual standards.</p>` : '<p class="note">No study in this report uses a standard method.</p>'}`;
-
-  const criteria = `
-  <table><thead><tr><th>Parameter</th><th>Design value</th><th>Source</th><th>Note</th></tr></thead><tbody>${b.criteria.map((c) =>
-    `<tr><td>${esc(c.parameter)}</td><td>${valueOrMissing(c.value)}</td><td>${esc(c.source)}</td><td>${c.flag ? `<span class="missing">${esc(c.flag)}</span>` : ''}</td></tr>`).join('')}</tbody></table>`;
+  const stdMeta: [string, string][] = [
+    ...(st.authority ? [['Approving authority', st.authority] as [string, string]] : []),
+    ...(st.reference ? [['Design reference', st.reference] as [string, string]] : [])
+  ];
+  const definedCriteria = b.criteria.filter((c) => c.value);
+  const basisHtml = `
+  ${overviewItems.length ? `<h3>System overview</h3><table class="meta"><tbody>${overviewItems.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table>` : ''}
+  ${scopeHtml}
+  <h3>Codes and standards</h3>
+  ${stdMeta.length ? `<table class="meta"><tbody>${stdMeta.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table>` : ''}
+  ${st.project.length ? list(st.project) : ''}
+  ${st.methods.length ? `<table><thead><tr><th>Standard</th><th>Used for</th></tr></thead><tbody>${st.methods.map((m) => `<tr><td>${esc(m.standard)}</td><td>${esc(m.used)}</td></tr>`).join('')}</tbody></table>` : ''}
+  <h3>Design criteria</h3>
+  <table><thead><tr><th>Parameter</th><th>Design value</th><th>Source</th></tr></thead><tbody>${definedCriteria.map((c) =>
+    `<tr><td>${esc(c.parameter)}</td><td>${esc(c.value!)}</td><td>${esc(c.source)}</td></tr>`).join('')}</tbody></table>`;
 
   const la = b.loadAssessment ? [{ title: 'Load assessment', html: loadAssessmentHtml(b.loadAssessment) }] : [];
-
-  return [
-    { title: 'Executive summary', html: exec },
-    { title: 'Project scope', html: scope },
-    { title: 'Electrical system description', html: system },
-    { title: 'Codes and standards', html: standards },
-    { title: 'Design criteria', html: criteria },
-    ...la
-  ];
+  return [{ title: 'Design basis', html: basisHtml }, ...la];
 }
 
 /** Load assessment section: plain black and white like the rest of the report — the band check is told by its words and weight. */

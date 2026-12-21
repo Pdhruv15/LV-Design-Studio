@@ -142,14 +142,17 @@ export default function StudyReportsView({ project, me, run, stale, onRun, onCha
         let saved = 0;
         for (const s of sections) {
           const m1 = { ...meta, title: setup.title ? `${setup.title} — ${s.title}` : s.title };
-          const make = (pages: Record<string, number>) => buildStudyReportHtml(project, scope, [s], m1, slds, { ...basisOpt, pages });
-          const m = await savePdf(`${base} - ${safeFileName(s.title + scopeTag)}.pdf`, make({}), { cssPages: true, frame: pageFrame(reportDoc(project, m1)), paginate: make }, { output: 'studyReport', project });
+          const m = await savePdf(`${base} - ${safeFileName(s.title + scopeTag)}.pdf`, buildStudyReportHtml(project, scope, [s], m1, slds, basisOpt), { cssPages: true, selfNumbered: true }, { output: 'studyReport', project });
           if (m) saved++;
         }
         onStatus(`Saved ${saved} of ${sections.length} study reports`);
         if (saved) offerSubmission({ kind: 'Report', title: title || 'Study reports', purpose: 'For approval', docs: sections.map((s) => ({ number: setup.docNo ?? '', title: s.title, rev: currentRevision(project)?.id ?? '' })) });
       } else {
-        const m = await savePdf(`${base} - ${safeFileName(title + scopeTag)}.pdf`, buildStudyReportHtml(project, scope, sections, meta, slds, { ...basisOpt, pages: {} }), { cssPages: true, frame: pageFrame(reportDoc(project, meta)), paginate: (pages) => buildStudyReportHtml(project, scope, sections, meta, slds, { ...basisOpt, pages }) }, { output: 'studyReport', project });
+        const single = sections.length === 1;
+        const page = single
+          ? { cssPages: true, selfNumbered: true }
+          : { cssPages: true, frame: pageFrame(reportDoc(project, meta)), paginate: (pages: Record<string, number>) => buildStudyReportHtml(project, scope, sections, meta, slds, { ...basisOpt, pages }) };
+        const m = await savePdf(`${base} - ${safeFileName(title + scopeTag)}.pdf`, buildStudyReportHtml(project, scope, sections, meta, slds, { ...basisOpt, pages: {} }), page, { output: 'studyReport', project });
         if (m) { onStatus(m); offerSubmission({ kind: 'Report', title: title || 'Study report', purpose: 'For approval', docs: [{ number: setup.docNo ?? '', title: title || 'Study report', rev: currentRevision(project)?.id ?? '' }] }); }
       }
     } catch (e) {
@@ -213,8 +216,10 @@ export default function StudyReportsView({ project, me, run, stale, onRun, onCha
       const parts: Uint8Array[] = [];
       parts.push(await toBytes({ html: buildDashboardHtml(p, buildDashboard(p, snap)), cssPages: true }));
       // The study report exactly as Export PDF makes it: contents page numbers, header and footer.
+      const single = snapSections.length === 1;
       const report = (pages: Record<string, number>) => buildStudyReportHtml(p, snapScope, snapSections, meta, slds, { ...basisOpt, data: snapData, pages });
-      parts.push((await renderPdf(report({}), { cssPages: true, frame: pageFrame(reportDoc(p, meta)), paginate: report }, title))!);
+      const reportPage = single ? { cssPages: true, selfNumbered: true } : { cssPages: true, frame: pageFrame(reportDoc(p, meta)), paginate: report };
+      parts.push((await renderPdf(report({}), reportPage, title))!);
       const titles = ['Project summary', title];
       // The drawing set from the same frozen run: register and every sheet, as Export set makes them.
       const drawings = setup.packageDrawings !== false
