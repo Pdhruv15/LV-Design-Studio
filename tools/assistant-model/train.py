@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import types
 from pathlib import Path
@@ -26,6 +27,10 @@ DEFAULT_MODEL_DIR = HERE / ".venv" / "model"
 PROMPT_PATH = HERE / "prompt.txt"
 TRAIN_IN_PATH = HERE / "train.jsonl"
 VALID_IN_PATH = HERE / "valid.jsonl"
+# Create and change commands (plan step 4): extra rows, plus old lines whose reading changed (relabel-legacy.jsonl).
+TRAIN_CHANGE_PATH = HERE / "train-change.jsonl"
+VALID_CHANGE_PATH = HERE / "valid-change.jsonl"
+RELABEL_PATH = HERE / "relabel-legacy.jsonl"
 FT_DATA_DIR = HERE / ".venv" / "ft-data"
 ADAPTERS_ROOT = HERE / ".venv" / "adapters"
 
@@ -62,6 +67,29 @@ def to_chat_record(system_prompt: str, row: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+_TAG_RE = re.compile(r"\b(?:lv-?mdb|lv-?emdb|esmdb|emdb|emcc|smdb|mdb|mcc|edb|db)[\s-]?[a-z]*\d+[a-z0-9-]*\b", re.I)
+_DELETE_RE = re.compile(r"\b(delete|remove|drop|discard|wipe|erase|strip out|take out|bin|scrap|get rid of|del|rm)\b", re.I)
+_MOVE_RE = re.compile(r"\b(move|relocate|shift|reparent|re-?parent|re-?feed)\b", re.I)
+_COPY_RE = re.compile(r"\b(copy|duplicate|clone|dup)\b", re.I)
+_NOT_ONE_RE = re.compile(r"\b(all|every|each|circuit|from the project|from (?:block|wing|tower|villa|level)|level|floor|\d+f|l\d+)\b", re.I)
+
+
+def conflicts_with_new_commands(row: Dict[str, Any]) -> bool:
+    """An old 'edit' refusal for a single-board delete, move or copy: the Assistant now does these, so the line would teach the opposite."""
+    exp = row["expected"]
+    if exp.get("type") != "refused" or exp.get("reason") != "edit":
+        return False
+    text = row["text"]
+    tags = {t.lower().replace(" ", "-") for t in _TAG_RE.findall(text)}
+    if _NOT_ONE_RE.search(text):
+        return False
+    if len(tags) == 1 and _DELETE_RE.search(text):
+        return True
+    if len(tags) == 2 and (_MOVE_RE.search(text) or _COPY_RE.search(text)) and not re.search(r"\b(swap|over|and)\b", text, re.I):
+        return True
+    return False
+
+
 def write_chat_jsonl(path: Path, records: List[Dict[str, Any]]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8") as fh:
@@ -92,7 +120,12 @@ def choose_max_seq_length(max_tokens: int) -> int:
     return max(512, padded)
 
 
-def prepare_data(model_dir: Path) -> Tuple[int, int, int, int, int]:
+def prepare_data(
+    model_dir: Path,
+    extra: Optional[Path] = None,
+    extra_repeat: int = 1,
+    old_sample: int = 0,
+) -> Tuple[int, int, int, int, int]:
     if not PROMPT_PATH.exists():
         raise FileNotFoundError(f"Missing shared prompt file: {PROMPT_PATH}")
     if not TRAIN_IN_PATH.exists():
@@ -103,6 +136,36 @@ def prepare_data(model_dir: Path) -> Tuple[int, int, int, int, int]:
     system_prompt = PROMPT_PATH.read_text(encoding="utf-8").strip()
     train_rows = load_jsonl(TRAIN_IN_PATH)
     valid_rows = load_jsonl(VALID_IN_PATH)
+    if TRAIN_CHANGE_PATH.exists():
+        relabel = {
+            r["text"]: r["expected"]
+            for r in (load_jsonl(RELABEL_PATH) if RELABEL_PATH.exists() else [])
+            if r["file"] in ("train.jsonl", "valid.jsonl")
+        }
+        for rows in (train_rows, valid_rows):
+            for row in rows:
+                if row["text"] in relabel:
+                    row["expected"] = relabel[row["text"]]
+        n_before = len(train_rows) + len(valid_rows)
+        train_rows = [r for r in train_rows if not conflicts_with_new_commands(r)]
+        valid_rows = [r for r in valid_rows if not conflicts_with_new_commands(r)]
+        print(f"Dropped {n_before - len(train_rows) - len(valid_rows)} old single-board delete/move/copy refusals")
+        if old_sample > 0:
+            # Focus round: keep only a seeded sample of the old rows, so the extra rows are not drowned.
+            # Old refusals are kept in full (they are the rows most at risk of being forgotten).
+            import random
+
+            rng = random.Random(DEFAULT_SEED)
+            refusals = [r for r in train_rows if r["expected"].get("type") == "refused"]
+            others = [r for r in train_rows if r["expected"].get("type") != "refused"]
+            train_rows = rng.sample(refusals, min(len(refusals), old_sample // 3)) + rng.sample(
+                others, min(len(others), old_sample - old_sample // 3)
+            )
+            print(f"Focus round: kept {len(train_rows)} old rows")
+        train_rows += load_jsonl(TRAIN_CHANGE_PATH)
+        valid_rows += load_jsonl(VALID_CHANGE_PATH)
+    if extra is not None:
+        train_rows += load_jsonl(extra) * extra_repeat
 
     train_chat = [to_chat_record(system_prompt, r) for r in train_rows]
     valid_chat = [to_chat_record(system_prompt, r) for r in valid_rows]
@@ -168,6 +231,9 @@ def main() -> int:
         metavar="ADAPTER_FILE",
         help="Path to an existing adapter .safetensors file to resume LoRA training from.",
     )
+    parser.add_argument("--extra", type=Path, default=None, help="Extra training rows (JSONL), added after the usual data.")
+    parser.add_argument("--extra-repeat", type=int, default=1, help="Times the --extra rows are repeated (default: 1).")
+    parser.add_argument("--old-sample", type=int, default=0, help="Keep only N old train rows (a third of them refusals); 0 keeps all.")
     parser.add_argument(
         "--prepare-only",
         action="store_true",
@@ -192,7 +258,7 @@ def main() -> int:
             return 1
         resume_adapter = str(resume_path)
 
-    train_n, valid_n, prompt_toks, max_toks, max_seq_len = prepare_data(model_dir)
+    train_n, valid_n, prompt_toks, max_toks, max_seq_len = prepare_data(model_dir, args.extra, args.extra_repeat, args.old_sample)
     adapter_dir = ADAPTERS_ROOT / f"round{args.round}"
 
     print(f"Prepared {train_n} train and {valid_n} valid rows in {FT_DATA_DIR}")

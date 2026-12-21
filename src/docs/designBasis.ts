@@ -2,6 +2,7 @@ import { calculatedSourceText, type Status } from '../calc/electrical';
 import { systemSummary } from '../calc/summary';
 import { boardVoltageV } from '../calc/boardVoltage';
 import { sizeGeneratorByBoards, sizeTransformers, txGenPlanOf } from '../calc/txGen';
+import { summarize } from '../calc/loadGroups';
 import { assess, COOL_SYSTEMS, DHW_SYSTEMS, isCooled, LA_LOCATIONS, rowArea, rowPct, type LoadAssessment } from '../calc/loadAssessment';
 import { OPTIONAL_SCOPE, SCOPE_ITEMS } from '../model/brief';
 import { referenceSourceOf, type RefKey } from '../model/designReference';
@@ -67,6 +68,8 @@ export interface LoadAssessmentBasis {
   services: { service: string; selection: string; kw: number }[];
   notSelected: string[];
   categories: { label: string; connectedKw: number; diversity?: number; demandKw?: number; generatorPct?: number }[];
+  /** On group sheets: the groups (the area schedule and services above are then empty). */
+  groups?: { letter: string; name: string; units: number; connectedKw: number; diversifiedKva: number; essentialKva: number }[];
   connectedKw: number;
   sumDemandKw: number;
   coincidence: number;
@@ -221,31 +224,36 @@ export function buildDesignBasis(project: Project, studies: { key: StudyReportKi
 /** The load assessment as report data: its inputs and the existing calculation (assess), nothing new. */
 export function loadAssessmentBasis(a: LoadAssessment): LoadAssessmentBasis {
   const r = assess(a), s = a.services, f = a.factors, sup = a.supply;
-  const pf = sup.pf > 0 && sup.pf <= 1 ? sup.pf : 0.9;
+  const grouped = !!a.groups?.length;
+  // On group sheets every item has its own power factor: the one printed is the overall kW ÷ kVA.
+  const pf = grouped && r.mdKva > 0 ? r.mdKw / r.mdKva : sup.pf > 0 && sup.pf <= 1 ? sup.pf : 0.9;
   const services: LoadAssessmentBasis['services'] = [];
   const notSelected: string[] = [];
   const add = (on: boolean, service: string, selection: string, kw: number) => (on ? services.push({ service, selection, kw }) : notSelected.push(service));
-  add(s.cool !== 'none', 'Cooling', `${COOL_SYSTEMS.find((c) => c.value === s.cool)?.label ?? s.cool}, ${a.acBasis === 'electrical' ? 'A/C densities are the electrical load' : `${n(f.cool[s.cool] ?? 0, 2)} kW electrical per kW thermal`}`, r.services.cool);
-  add(s.dhw !== 'none', 'Domestic hot water', `${DHW_SYSTEMS.find((c) => c.value === s.dhw)?.label ?? s.dhw}, ${n1(f.dhw[s.dhw] ?? 0)} W/m² of ${s.dhw === 'local' ? 'GFA' : 'dwelling areas'}`, r.services.dhw);
-  add(s.cook === 'elec', 'Cooking', `Electric, ${n1(f.cook)} W/m² of dwelling areas`, r.services.cook);
-  add(r.liftCount > 0, 'Lifts', `${r.liftCount} lift${r.liftCount === 1 ? '' : 's'}, ${s.lifts === 'auto' ? 'automatic from floors' : 'set count'}, ${n1(a.floors > 12 ? f.liftKwHigh : f.liftKw)} kW each`, r.services.lifts);
-  add(s.evPct > 0 && r.services.ev > 0, 'EV charging', `${n1(s.evPct)} % of ${n(a.parkingM2 / Math.max(1, f.m2PerBay))} bays, ${n1(f.evKw)} kW per charger`, r.services.ev);
-  add((s.itKw || 0) > 0, 'IT / server room', 'UPS-backed', r.services.it);
-  add(s.pool, 'Swimming pool plant', 'Included', r.services.pool);
-  add(s.kitchen, 'Commercial kitchen', `${n1(f.kitchen)} W/m² of GFA`, r.services.kitchen);
-  add(s.laundry, 'Laundry', `${n1(f.laundry)} W/m² of GFA`, r.services.laundry);
-  add(s.medical, 'Medical equipment', `${n1(f.medical)} W/m² of GFA`, r.services.medical);
-  add(s.facade, 'Façade / feature lighting', `${n1(f.facadeKwPerFloor)} kW per floor`, r.services.facade);
-  add(s.fire, 'Fire and life safety', `Fire pump, jockey pump${a.floors > 4 ? ', stair pressurisation' : ''} (generator only)`, r.services.fire);
-  for (const c of a.custom) if (c.qty * c.kw > 0) services.push({ service: `${c.label || 'Custom load'} (custom)`, selection: `${n(c.qty)} × ${n1(c.kw)} kW, diversity ${n(c.diversity, 2)}, ${c.onGenerator ? 'on' : 'not on'} the generator`, kw: c.qty * c.kw });
+  if (!grouped) {
+    add(s.cool !== 'none', 'Cooling', `${COOL_SYSTEMS.find((c) => c.value === s.cool)?.label ?? s.cool}, ${a.acBasis === 'electrical' ? 'A/C densities are the electrical load' : `${n(f.cool[s.cool] ?? 0, 2)} kW electrical per kW thermal`}`, r.services.cool);
+    add(s.dhw !== 'none', 'Domestic hot water', `${DHW_SYSTEMS.find((c) => c.value === s.dhw)?.label ?? s.dhw}, ${n1(f.dhw[s.dhw] ?? 0)} W/m² of ${s.dhw === 'local' ? 'GFA' : 'dwelling areas'}`, r.services.dhw);
+    add(s.cook === 'elec', 'Cooking', `Electric, ${n1(f.cook)} W/m² of dwelling areas`, r.services.cook);
+    add(r.liftCount > 0, 'Lifts', `${r.liftCount} lift${r.liftCount === 1 ? '' : 's'}, ${s.lifts === 'auto' ? 'automatic from floors' : 'set count'}, ${n1(a.floors > 12 ? f.liftKwHigh : f.liftKw)} kW each`, r.services.lifts);
+    add(s.evPct > 0 && r.services.ev > 0, 'EV charging', `${n1(s.evPct)} % of ${n(a.parkingM2 / Math.max(1, f.m2PerBay))} bays, ${n1(f.evKw)} kW per charger`, r.services.ev);
+    add((s.itKw || 0) > 0, 'IT / server room', 'UPS-backed', r.services.it);
+    add(s.pool, 'Swimming pool plant', 'Included', r.services.pool);
+    add(s.kitchen, 'Commercial kitchen', `${n1(f.kitchen)} W/m² of GFA`, r.services.kitchen);
+    add(s.laundry, 'Laundry', `${n1(f.laundry)} W/m² of GFA`, r.services.laundry);
+    add(s.medical, 'Medical equipment', `${n1(f.medical)} W/m² of GFA`, r.services.medical);
+    add(s.facade, 'Façade / feature lighting', `${n1(f.facadeKwPerFloor)} kW per floor`, r.services.facade);
+    add(s.fire, 'Fire and life safety', `Fire pump, jockey pump${a.floors > 4 ? ', stair pressurisation' : ''} (generator only)`, r.services.fire);
+  }
+  if (!grouped) for (const c of a.custom) if (c.qty * c.kw > 0) services.push({ service: `${c.label || 'Custom load'} (custom)`, selection: `${n(c.qty)} × ${n1(c.kw)} kW, diversity ${n(c.diversity, 2)}, ${c.onGenerator ? 'on' : 'not on'} the generator`, kw: c.qty * c.kw });
   return {
     typeLabel: a.typeLabel, gfaM2: a.gfaM2, floors: a.floors, parkingM2: a.parkingM2, vaBand: a.vaBand, essentialPct: a.essentialPct,
-    rows: a.rows.map((x) => ({ label: isCooled(x) ? x.label : `${x.label} (${LA_LOCATIONS.find((l) => l.value === x.location)!.label.toLowerCase()})`, pct: rowPct(a, x), areaM2: rowArea(a, x), ltg: x.ltg, pwr: x.pwr, clg: isCooled(x) ? x.clg : 0, dwelling: !!x.dwelling })),
+    rows: grouped ? [] : a.rows.map((x) => ({ label: isCooled(x) ? x.label : `${x.label} (${LA_LOCATIONS.find((l) => l.value === x.location)!.label.toLowerCase()})`, pct: rowPct(a, x), areaM2: rowArea(a, x), ltg: x.ltg, pwr: x.pwr, clg: isCooled(x) ? x.clg : 0, dwelling: !!x.dwelling })),
     pctTotal: r.pctTotal, areaM2: r.areaM2, outdoorM2: r.outdoorM2, acElectrical: a.acBasis === 'electrical', services, notSelected,
     categories: r.categories.map((c) => ({
-      label: c.key.startsWith('custom:') ? `${c.label} (custom)` : c.label, connectedKw: c.connectedKw,
+      label: c.key.startsWith('custom:') && !grouped ? `${c.label} (custom)` : c.label, connectedKw: c.connectedKw,
       diversity: c.diversity || undefined, demandKw: c.diversity ? c.demandKw : undefined, generatorPct: c.generatorShare > 0 ? c.generatorShare * 100 : undefined
     })),
+    groups: grouped ? summarize(a.groups!).rows.map((g) => ({ letter: g.letter, name: g.group.name, units: g.units, connectedKw: g.totals.connectedKw, diversifiedKva: g.totals.diversifiedKva, essentialKva: g.totals.essentialKva })) : undefined,
     connectedKw: r.connectedKw, sumDemandKw: r.sumDemandKw, coincidence: sup.coincidence || 1, sparePct: sup.sparePct || 0, mdKw: r.mdKw, pf, mdKva: r.mdKva,
     vaPerM2: r.vaPerM2, inBand: r.inBand,
     tx: r.tx ? { ...r.tx, redundancy: sup.redundancy, maxLoadingPct: sup.maxLoadingPct, maxTxKva: sup.maxTxKva, voltage: sup.voltage || 400, incomerA: r.incomerA ?? 0 } : undefined,
@@ -308,6 +316,28 @@ export const laBandText = (l: LoadAssessmentBasis) => `${n(l.vaPerM2)} VA/m², $
 export const laTxText = (t: NonNullable<LoadAssessmentBasis['tx']>) => `${t.count} × ${fig.plain(t.kva)} kVA (${t.duty} duty${t.count > t.duty ? ' + 1 standby' : ''}, ${t.redundancy})`;
 export const laGenText = (l: LoadAssessmentBasis) => (l.generator ? `${l.generator.count} × ${fig.plain(l.generator.kva)} kVA` : l.generatorKvaRequired > 0 ? 'Above the largest standard set' : 'Not required');
 
+function legacyInputsHtml(l: LoadAssessmentBasis): string {
+  return `
+  <h3>Area schedule</h3>
+  <table><thead><tr><th>Space</th><th class="n">% of GFA</th><th class="n">Area (m²)</th><th class="n">Lighting (W/m²)</th><th class="n">Small power (W/m²)</th><th class="n">${l.acElectrical ? 'A/C, electrical (W/m²)' : 'Cooling, thermal (W/m²)'}</th><th>Dwelling</th></tr></thead><tbody>${l.rows.map((x) =>
+    `<tr><td>${esc(x.label)}</td><td class="n">${n(x.pct, 1)}</td><td class="n">${fig.size(x.areaM2)}</td><td class="n">${n1(x.ltg)}</td><td class="n">${n1(x.pwr)}</td><td class="n">${n(x.clg)}</td><td>${x.dwelling ? 'Yes' : ''}</td></tr>`).join('')}
+    <tr class="total"><td>${l.outdoorM2 ? 'Total without outdoor spaces' : 'Total'}</td><td class="n">${n(l.pctTotal, 1)}</td><td class="n">${fig.size(l.areaM2)}</td><td colspan="4"></td></tr></tbody></table>
+  ${Math.abs(l.pctTotal - 100) > 0.5 ? `<p class="warning">The area schedule adds up to ${n(l.pctTotal, 1)} % of the GFA (${fig.size(l.areaM2)} of ${fig.size(l.gfaM2)} m²).</p>` : ''}
+  <h3>Service requirements</h3>
+  ${l.services.length ? `<table><thead><tr><th>Service</th><th>Selection</th><th class="n">Connected (kW)</th></tr></thead><tbody>${l.services.map((x) =>
+    `<tr><td>${esc(x.service)}</td><td>${esc(x.selection)}</td><td class="n">${fig.power(x.kw)}</td></tr>`).join('')}</tbody></table>` : '<p class="note">No services selected.</p>'}
+  ${l.notSelected.length ? `<p class="note">Not selected: ${esc(l.notSelected.join(', '))}.</p>` : ''}
+  <p class="note">Booster and transfer pumps and the car park ventilation are always included, under pumps / ventilation below.</p>
+  `;
+}
+
+/** On group sheets: one line per group, then the load categories below carry the items. */
+function groupsHtml(gs: NonNullable<LoadAssessmentBasis['groups']>): string {
+  return `<h3>Load groups</h3>
+  <table><thead><tr><th></th><th>Group</th><th class="n">Units</th><th class="n">Connected (kW)</th><th class="n">Diversified (kVA)</th><th class="n">Essential (kVA)</th></tr></thead><tbody>${gs.map((g) =>
+    `<tr><td>${esc(g.letter)}</td><td>${esc(g.name)}</td><td class="n">${n(g.units)}</td><td class="n">${fig.power(g.connectedKw)}</td><td class="n">${fig.power(g.diversifiedKva)}</td><td class="n">${fig.power(g.essentialKva)}</td></tr>`).join('')}</tbody></table>`;
+}
+
 function loadAssessmentHtml(l: LoadAssessmentBasis): string {
   const spare = l.sparePct ? ` × ${n(1 + l.sparePct / 100, 2)} future spare` : '';
   return `
@@ -321,16 +351,7 @@ function loadAssessmentHtml(l: LoadAssessmentBasis): string {
     <tr><th>Typical maximum demand for this type</th><td>${n(l.vaBand[0])}–${n(l.vaBand[1])} VA/m² of GFA</td></tr>
     <tr><th>Share of HVAC and special services on the generator</th><td>${n(l.essentialPct)} %</td></tr>
   </tbody></table>
-  <h3>Area schedule</h3>
-  <table><thead><tr><th>Space</th><th class="n">% of GFA</th><th class="n">Area (m²)</th><th class="n">Lighting (W/m²)</th><th class="n">Small power (W/m²)</th><th class="n">${l.acElectrical ? 'A/C, electrical (W/m²)' : 'Cooling, thermal (W/m²)'}</th><th>Dwelling</th></tr></thead><tbody>${l.rows.map((x) =>
-    `<tr><td>${esc(x.label)}</td><td class="n">${n(x.pct, 1)}</td><td class="n">${fig.size(x.areaM2)}</td><td class="n">${n1(x.ltg)}</td><td class="n">${n1(x.pwr)}</td><td class="n">${n(x.clg)}</td><td>${x.dwelling ? 'Yes' : ''}</td></tr>`).join('')}
-    <tr class="total"><td>${l.outdoorM2 ? 'Total without outdoor spaces' : 'Total'}</td><td class="n">${n(l.pctTotal, 1)}</td><td class="n">${fig.size(l.areaM2)}</td><td colspan="4"></td></tr></tbody></table>
-  ${Math.abs(l.pctTotal - 100) > 0.5 ? `<p class="warning">The area schedule adds up to ${n(l.pctTotal, 1)} % of the GFA (${fig.size(l.areaM2)} of ${fig.size(l.gfaM2)} m²).</p>` : ''}
-  <h3>Service requirements</h3>
-  ${l.services.length ? `<table><thead><tr><th>Service</th><th>Selection</th><th class="n">Connected (kW)</th></tr></thead><tbody>${l.services.map((x) =>
-    `<tr><td>${esc(x.service)}</td><td>${esc(x.selection)}</td><td class="n">${fig.power(x.kw)}</td></tr>`).join('')}</tbody></table>` : '<p class="note">No services selected.</p>'}
-  ${l.notSelected.length ? `<p class="note">Not selected: ${esc(l.notSelected.join(', '))}.</p>` : ''}
-  <p class="note">Booster and transfer pumps and the car park ventilation are always included, under pumps / ventilation below.</p>
+  ${l.groups ? groupsHtml(l.groups) : legacyInputsHtml(l)}
   <h3>Load categories and maximum demand</h3>
   <table><thead><tr><th>Category</th><th class="n">Connected (kW)</th><th class="n">Diversity</th><th class="n">Demand (kW)</th><th class="n">On generator (%)</th></tr></thead><tbody>${l.categories.map((c) =>
     `<tr><td>${esc(c.label)}</td><td class="n">${fig.power(c.connectedKw)}</td><td class="n">${fig.ratio(c.diversity)}</td><td class="n">${fig.power(c.demandKw)}</td><td class="n">${c.generatorPct === undefined ? '—' : fig.loading(c.generatorPct)}</td></tr>`).join('')}

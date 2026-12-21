@@ -52,6 +52,15 @@ ALL_CLASSES: Tuple[str, ...] = (
     "question.run_checks",
     "question.list_changes",
     "refused",
+    "setup.addCircuits",
+    "setup.copyBoard",
+    "setup.addBoard",
+    "setup.issueRevision",
+    "setup.deleteBoard",
+    "setup.deleteCircuit",
+    "setup.moveBoard",
+    "setup.renameBuilding",
+    "setup.renameLevel",
 )
 
 BOARD_TYPES: Set[str] = {"MDB", "SMDB", "EMDB", "ESMDB", "DB", "EDB", "MCC", "EMCC"}
@@ -274,6 +283,21 @@ def looks_like_valid_non_refused_command(obj: Any) -> bool:
             )
         if kind == "jobFolder":
             return isinstance(cmd.get("template"), str) and bool(cmd["template"])
+        new_fields = {
+            "addCircuits": ("panel",),
+            "copyBoard": ("from", "to"),
+            "addBoard": ("name", "under"),
+            "issueRevision": ("description",),
+            "deleteBoard": ("panel",),
+            "deleteCircuit": ("circuit",),
+            "moveBoard": ("panel", "to"),
+            "renameBuilding": ("from", "to"),
+            "renameLevel": ("building", "level", "to"),
+        }
+        if kind in new_fields:
+            return all(isinstance(cmd.get(k), str) and bool(cmd[k]) for k in new_fields[kind]) and (
+                kind != "addCircuits" or (isinstance(cmd.get("count"), int) and isinstance(cmd.get("spare"), bool))
+            )
         if kind == "rename":
             mode = cmd.get("mode")
             if mode == "byLevel":

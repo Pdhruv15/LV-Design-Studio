@@ -14,7 +14,7 @@ import { buildLeakChecker } from './generate';
 import { normalise } from './normalise';
 import { readCommandAll } from './reading';
 import { CHANGE_TEST_REFUSALS, CHANGE_TEST_TEMPLATES } from './templates-change-test';
-import { CHANGE_TRAIN_REFUSALS, CHANGE_TRAIN_TEMPLATES } from './templates-change-train';
+import { CHANGE_TRAIN_REFUSALS, CHANGE_TRAIN_REFUSALS_MORE, CHANGE_TRAIN_REFUSALS_R9, CHANGE_TRAIN_TEMPLATES, CHANGE_TRAIN_TEMPLATES_R9 } from './templates-change-train';
 import { classOf, validateReading } from './validate';
 
 /**
@@ -88,6 +88,7 @@ function readJsonl(dir: string, file: string): ChangeRow[] {
 
 export interface ChangeBundle {
   train: ChangeRow[];
+  r9: ChangeRow[];
   valid: ChangeRow[];
   test: ChangeRow[];
   fresh5: ChangeRow[];
@@ -99,7 +100,7 @@ export function generateChange(dir: string): ChangeBundle {
   const fresh5 = fromSentences();
   const heldOut = [...test, ...fresh5].map((r) => r.text);
   const leaks = buildLeakChecker(heldOut);
-  const all = fromTemplates(CHANGE_TRAIN_TEMPLATES, CHANGE_TRAIN_REFUSALS, 4001).filter((r) => !leaks(r.text));
+  const all = fromTemplates(CHANGE_TRAIN_TEMPLATES, [...CHANGE_TRAIN_REFUSALS, ...CHANGE_TRAIN_REFUSALS_MORE], 4001).filter((r) => !leaks(r.text));
   // Every tenth training line is held out for validation (the mlx trainer reports loss on it).
   const train = all.filter((_r, i) => i % 10 !== 9);
   const valid = all.filter((_r, i) => i % 10 === 9);
@@ -113,7 +114,8 @@ export function generateChange(dir: string): ChangeBundle {
       if (wasCls !== nowCls && now.type === 'setup') relabel.push({ file, text: row.text, was: wasCls, expected: now });
     }
   }
-  return { train, valid, test, fresh5, relabel };
+  const r9 = fromTemplates(CHANGE_TRAIN_TEMPLATES_R9, CHANGE_TRAIN_REFUSALS_R9, 4009).filter((r) => !leaks(r.text));
+  return { train, r9, valid, test, fresh5, relabel };
 }
 
 const toJsonl = (rows: readonly unknown[]): string => rows.map((r) => JSON.stringify(r)).join('\n') + (rows.length ? '\n' : '');
@@ -122,6 +124,7 @@ export function writeChange(dir: string): ChangeBundle {
   const b = generateChange(dir);
   writeFileSync(join(dir, 'train-change.jsonl'), toJsonl(b.train));
   writeFileSync(join(dir, 'valid-change.jsonl'), toJsonl(b.valid));
+  writeFileSync(join(dir, 'train-change-r9.jsonl'), toJsonl(b.r9));
   writeFileSync(join(dir, 'testset-change.jsonl'), toJsonl(b.test));
   writeFileSync(join(dir, 'fresh5.jsonl'), toJsonl(b.fresh5));
   writeFileSync(join(dir, 'relabel-legacy.jsonl'), toJsonl(b.relabel));

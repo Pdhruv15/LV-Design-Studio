@@ -1,0 +1,231 @@
+import { useEffect, useRef, useState } from 'react';
+import { X } from 'lucide-react';
+import { ask } from '../ConfirmDialog';
+import { CheckedNum } from '../ui';
+import type { LaResult, LoadAssessment } from '../../calc/loadAssessment';
+import {
+  essentialState, groupIssues, groupLetter, groupTotals, groupUnits, hiddenOverrides, LA_COLUMNS, newGroup, newRow, newType, resetOverrides, rowFigures, setEssentialAll,
+  summarize, typeTotals, type LaColumnKey, type LaGroup, type LaGroupKind, type LaGroupRow, type LaUnitType
+} from '../../calc/loadGroups';
+
+const f2 = (v: number) => v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const f0 = (v: number) => v.toLocaleString('en-US', { maximumFractionDigits: 0 });
+
+function Num({ value, onSet, width = 58, min, max, minExclusive, title }: { value: number; onSet: (v: number) => void; width?: number; min?: number; max?: number; minExclusive?: boolean; title?: string }) {
+  return <CheckedNum value={value} shown={String(+value.toFixed(3))} onSet={onSet} width={width} title={title} rule={{ min, max, minExclusive }} />;
+}
+function Text({ value, onSet, width = 170, label }: { value: string; onSet: (v: string) => void; width?: number; label?: string }) {
+  return <input className="bi-text" style={{ width }} defaultValue={value} key={value} aria-label={label}
+    onBlur={(e) => e.target.value !== value && onSet(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />;
+}
+function Tri({ state, onClick, label }: { state: 'all' | 'none' | 'mixed'; onClick: () => void; label: string }) {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (ref.current) ref.current.indeterminate = state === 'mixed'; }, [state]);
+  return <input ref={ref} type="checkbox" checked={state === 'all'} onChange={onClick} aria-label={label} />;
+}
+
+/** Load assessment on group sheets: a Summary tab and one tab per group (villas, back of house, flats, common
+ * services …). The group's power factor, demand factor and diversity factor are the defaults of its items; an
+ * item that types its own is an override (right-click it to go back to the group's). Step 1 of the supply
+ * chain: it only calculates the load — substations, transformers and panels come later. */
+export function LoadGroupsSheet({ a, r, onChange }: { a: LoadAssessment; r: LaResult; onChange: (a: LoadAssessment) => void }) {
+  const groups = a.groups ?? [];
+  const hide = a.groupHide ?? [];
+  const [tab, setTab] = useState<string>('summary');
+  const [typeSel, setTypeSel] = useState<Record<string, string>>({});
+  const gi = groups.findIndex((g) => g.id === tab);
+  const g = gi >= 0 ? groups[gi] : undefined;
+  const setGroups = (next: LaGroup[]) => onChange({ ...a, groups: next });
+  const upd = (id: string, fn: (g: LaGroup) => LaGroup) => setGroups(groups.map((x) => (x.id === id ? fn(x) : x)));
+  const vis = (k: LaColumnKey) => !hide.includes(k);
+  const toggle = (k: LaColumnKey) => onChange({ ...a, groupHide: hide.includes(k) ? hide.filter((x) => x !== k) : [...hide, k] });
+
+  const addGroup = (kind: LaGroupKind) => { const n = newGroup(groups, kind); setGroups([...groups, n]); setTab(n.id); };
+  const removeGroup = async (x: LaGroup) => {
+    if (groups.length <= 1) return;
+    if (!(await ask(`Remove the group “${x.name}” and its items?`))) return;
+    setGroups(groups.filter((y) => y.id !== x.id)); setTab('summary');
+  };
+  const copyGroup = (x: LaGroup) => {
+    const n = newGroup(groups, x.kind);
+    setGroups([...groups, { ...x, id: n.id, name: `${x.name} copy`, types: x.types.map((t) => newType(x, t.label, t)).map((t, i) => ({ ...t, qty: x.types[i].qty })) }]); setTab(n.id);
+  };
+
+  const tabs = (
+    <div className="lg-tabs" role="tablist">
+      <button className={`lg-tab${tab === 'summary' ? ' on' : ''}`} role="tab" aria-selected={tab === 'summary'} onClick={() => setTab('summary')}>Summary</button>
+      {groups.map((x, i) => <button key={x.id} className={`lg-tab${tab === x.id ? ' on' : ''}`} role="tab" aria-selected={tab === x.id} onClick={() => setTab(x.id)}>{groupLetter(i)} · {x.name}</button>)}
+      <button className="lg-tab add" onClick={() => addGroup('units')} title="A class of similar units: villas, flats, back of house">+ Add group</button>
+      <button className="lg-tab add" onClick={() => addGroup('services')} title="Plant that does not repeat: fire pumps, chillers, lifts">+ Add services group</button>
+    </div>
+  );
+
+  if (!g) return <div>{tabs}<SummaryTab a={a} r={r} groups={groups} onOpen={setTab} onChange={onChange} /></div>;
+
+  const letter = groupLetter(gi);
+  const type = g.types.find((t) => t.id === typeSel[g.id]) ?? g.types[0];
+  const setType = (fn: (t: LaUnitType) => LaUnitType) => upd(g.id, (x) => ({ ...x, types: x.types.map((t) => (t.id === type.id ? fn(t) : t)) }));
+  const setRow = (rid: string, p: Partial<LaGroupRow>) => setType((t) => ({ ...t, rows: t.rows.map((x) => (x.id === rid ? { ...x, ...p } : x)) }));
+  const clear = (rid: string, k: 'pf' | 'uf' | 'df' | 'density') => setType((t) => ({ ...t, rows: t.rows.map((x) => { if (x.id !== rid) return x; const { [k]: _gone, ...rest } = x; return rest; }) }));
+  const tt = typeTotals(type, g), gt = groupTotals(g);
+  const hiddenN = hiddenOverrides(g, hide);
+  const issues = groupIssues([g]);
+  const ess = essentialState(g);
+
+  return (
+    <div>
+      {tabs}
+      <div className="bi-actions" style={{ marginTop: 0 }}>
+        <span className="m">Columns</span>
+        {LA_COLUMNS.map((c) => <button key={c.key} className={`chip${vis(c.key) ? ' on' : ''}`} aria-pressed={vis(c.key)} onClick={() => toggle(c.key)}>{c.label}</button>)}
+      </div>
+      <div className="bi-actions">
+        <label className="m">Group name <Text value={g.name} onSet={(v) => upd(g.id, (x) => ({ ...x, name: v.trim() || x.name }))} width={150} label="Group name" /></label>
+        <select className="bi-sel" value={g.kind} aria-label="Group type" onChange={(e) => upd(g.id, (x) => ({ ...x, kind: e.target.value as LaGroupKind }))}>
+          <option value="units">Units (rows describe one unit, × quantity)</option><option value="services">Services (plant, quantity 1)</option>
+        </select>
+        <span className="sp" />
+        <button className="chip" onClick={() => setType((t) => ({ ...t, rows: [...t.rows, newRow()] }))}>Add item</button>
+        <button className="chip" title="Take every item's own power factor, demand factor and diversity factor off, so they follow the group's" onClick={() => upd(g.id, resetOverrides)}>Reset overrides</button>
+        <button className="chip" onClick={() => copyGroup(g)}>Copy group</button>
+        <button className="chip bad-btn" disabled={groups.length <= 1} onClick={() => void removeGroup(g)}>Remove group</button>
+      </div>
+      <div className="bi-grid" style={{ marginBottom: 10 }}>
+        <label>Building<Text value={g.ref?.building ?? ''} onSet={(v) => upd(g.id, (x) => ({ ...x, ref: { ...x.ref, building: v || undefined } }))} width={150} label="Building" /></label>
+        <label>Plots / levels<Text value={g.ref?.levels ?? ''} onSet={(v) => upd(g.id, (x) => ({ ...x, ref: { ...x.ref, levels: v || undefined } }))} width={150} label="Plots or levels" /></label>
+        <label>Drawing reference<Text value={g.ref?.drawing ?? ''} onSet={(v) => upd(g.id, (x) => ({ ...x, ref: { ...x.ref, drawing: v || undefined } }))} width={150} label="Drawing reference" /></label>
+      </div>
+      {g.kind === 'units' && (
+        <div className="lg-types">
+          <span className="m">Unit types</span>
+          {g.types.map((t) => <button key={t.id} className={`chip${t.id === type.id ? ' on' : ''}`} aria-pressed={t.id === type.id} onClick={() => setTypeSel({ ...typeSel, [g.id]: t.id })}>{t.label} × {f0(t.qty)}</button>)}
+          <button className="chip" onClick={() => { const n = newType(g, undefined, type); upd(g.id, (x) => ({ ...x, types: [...x.types, n] })); setTypeSel({ ...typeSel, [g.id]: n.id }); }} title="A new type that starts as a copy of this one">+ Add type</button>
+          <span className="sp" />
+          <label className="m">Type name <Text value={type.label} onSet={(v) => setType((t) => ({ ...t, label: v.trim() || t.label }))} width={110} label="Type name" /></label>
+          <label className="m">Quantity <Num value={type.qty} onSet={(v) => setType((t) => ({ ...t, qty: Math.max(0, Math.round(v)) }))} width={56} min={0} /></label>
+          <button className="chip bad-btn" disabled={g.types.length <= 1} onClick={() => { upd(g.id, (x) => ({ ...x, types: x.types.filter((t) => t.id !== type.id) })); setTypeSel({ ...typeSel, [g.id]: g.types.find((t) => t.id !== type.id)!.id }); }}>Remove type</button>
+        </div>
+      )}
+      {issues.length > 0 && <div className="warn" role="alert">{issues.map((x) => x.text).join('; ')}</div>}
+      <div style={{ overflowX: 'auto' }}>
+        <table className="lg-table">
+          <thead><tr>
+            <th>Item</th><th>Description</th>
+            {vis('area') && <><th>Area m²</th><th>Load density</th><th>Unit</th></>}
+            <th>Total power kW</th>
+            {vis('pf') && <th className="ctl">Power factor</th>}
+            {vis('kva') && <th>Total power kVA</th>}
+            {vis('uf') && <th className="ctl">Demand factor</th>}
+            <th>Demanded kVA</th>
+            {vis('df') && <th className="ctl">Diversity factor</th>}
+            <th>Diversified kVA</th><th>Total diversified kVA</th>
+            {vis('ess') && <><th className="ctl">Essential load (% on generator)</th><th>Essential kVA</th></>}
+            {vis('rem') && <th>Remarks</th>}
+          </tr></thead>
+          <tbody>
+            <tr className="lg-gv">
+              <td>{letter}</td>
+              <td className="l">{g.name.toUpperCase()} — group values{hiddenN > 0 && <span className="warn"> · {hiddenN} override{hiddenN === 1 ? '' : 's'} hidden</span>}</td>
+              {vis('area') && <td colSpan={3} className="l m">density per item</td>}
+              <td />
+              {vis('pf') && <td><Num value={g.pf} onSet={(v) => upd(g.id, (x) => ({ ...x, pf: v }))} min={0} max={1} minExclusive title="Power factor of the items that do not set their own" /></td>}
+              {vis('kva') && <td />}
+              {vis('uf') && <td><Num value={g.uf} onSet={(v) => upd(g.id, (x) => ({ ...x, uf: v }))} min={0} max={1} title="Demand factor of the items that do not set their own" /></td>}
+              <td />
+              {vis('df') && <td><Num value={g.df} onSet={(v) => upd(g.id, (x) => ({ ...x, df: v }))} min={0} max={1} title="Diversity factor of the items that do not set their own" /></td>}
+              <td /><td />
+              {vis('ess') && <><td><Tri state={ess} label="Mark every item essential" onClick={() => upd(g.id, (x) => setEssentialAll(x, ess === 'all' ? 0 : 100))} /> {ess === 'mixed' ? 'mixed' : ''}</td><td /></>}
+              {vis('rem') && <td />}
+            </tr>
+            {type.rows.map((row, ri) => {
+              const f = rowFigures(row, g);
+              const byDensity = row.density !== undefined;
+              const cell = (k: 'pf' | 'uf' | 'df', min: number, max: number, exclusive = false) => (
+                <td className={row[k] !== undefined ? 'ovr' : 'inh'} title={row[k] !== undefined ? "Your own value — right-click to go back to the group's" : "The group's value — type to override"}
+                  onContextMenu={(e) => { if (row[k] !== undefined) { e.preventDefault(); clear(row.id, k); } }}>
+                  <Num value={f[k]} onSet={(v) => setRow(row.id, { [k]: v })} min={min} max={max} minExclusive={exclusive} />
+                </td>
+              );
+              return (
+                <tr key={row.id}>
+                  <td>{letter}.{ri + 1}</td>
+                  <td className="l"><Text value={row.label} onSet={(v) => setRow(row.id, { label: v })} width={220} label="Description" /></td>
+                  {vis('area') && <>
+                    <td>{byDensity ? <Num value={row.area ?? 0} onSet={(v) => setRow(row.id, { area: v })} min={0} width={64} /> : ''}</td>
+                    <td>{byDensity ? <Num value={row.density ?? 0} onSet={(v) => setRow(row.id, { density: v })} min={0} width={56} /> : ''}</td>
+                    <td><select className="bi-sel" value={byDensity ? 'wm2' : 'kw'} aria-label="Unit"
+                      onChange={(e) => e.target.value === 'wm2' ? setRow(row.id, { area: row.area ?? 0, density: row.density ?? 0 }) : setType((t) => ({ ...t, rows: t.rows.map((x) => { if (x.id !== row.id) return x; const { area: _a, density: _d, ...rest } = x; return { ...rest, kw: +f.kw.toFixed(3) }; }) }))}>
+                      <option value="wm2">W/m²</option><option value="kw">kW</option></select></td>
+                  </>}
+                  <td className={byDensity ? 'c' : ''}>{byDensity ? f2(f.kw) : <Num value={row.kw ?? 0} onSet={(v) => setRow(row.id, { kw: v })} min={0} width={64} />}</td>
+                  {vis('pf') && cell('pf', 0, 1, true)}
+                  {vis('kva') && <td className="c">{f2(f.kva)}</td>}
+                  {vis('uf') && cell('uf', 0, 1)}
+                  <td className="c">{f2(f.demandKva)}</td>
+                  {vis('df') && cell('df', 0, 1)}
+                  <td className="c">{f2(f.diversifiedKva)}</td>
+                  {ri === 0 && <td className="lg-m" rowSpan={type.rows.length}>{f2(tt.diversifiedKva)}</td>}
+                  {vis('ess') && <>
+                    <td className={row.essentialPct ? 'ovr' : 'inh'}>
+                      <input type="checkbox" checked={!!row.essentialPct} aria-label={`${row.label} essential`} onChange={(e) => setRow(row.id, { essentialPct: e.target.checked ? 100 : undefined })} />
+                      {row.essentialPct ? <> <Num value={row.essentialPct} onSet={(v) => setRow(row.id, { essentialPct: v > 0 ? v : undefined })} min={0} max={100} width={44} /> %</> : ' —'}
+                    </td>
+                    <td className="c">{row.essentialPct ? f2(f.essentialKva) : ''}</td>
+                  </>}
+                  {vis('rem') && <td className="l"><Text value={row.remarks ?? ''} onSet={(v) => setRow(row.id, { remarks: v || undefined })} width={120} label="Remarks" /> <button className="icon-btn" title="Remove item" aria-label={`Remove ${row.label}`} onClick={() => setType((t) => ({ ...t, rows: t.rows.filter((x) => x.id !== row.id) }))}><X size={14} aria-hidden /></button></td>}
+                  {!vis('rem') && <td className="l"><button className="icon-btn" title="Remove item" aria-label={`Remove ${row.label}`} onClick={() => setType((t) => ({ ...t, rows: t.rows.filter((x) => x.id !== row.id) }))}><X size={14} aria-hidden /></button></td>}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <table className="lg-res"><tbody>
+        <tr className="hi"><td><b>Sub total — {letter} · one {g.kind === 'units' ? type.label : g.name}</b></td><td className="v">{f2(tt.diversifiedKva)}</td><td className="u">kVA</td></tr>
+        <tr><td>Same, in kW (each item at its own power factor)</td><td className="v">{f2(tt.demandKw)}</td><td className="u">kW</td></tr>
+        {vis('ess') && <tr><td>Essential load on the standby generator</td><td className="v">{f2(tt.essentialKva)}</td><td className="u">kVA</td></tr>}
+        {g.kind === 'units' && (groupUnits(g) !== type.qty || type.qty !== 1) && <>
+          <tr className="hi"><td><b>Group total — {letter} · {f0(groupUnits(g))} unit{groupUnits(g) === 1 ? '' : 's'}</b></td><td className="v">{f2(gt.diversifiedKva)}</td><td className="u">kVA</td></tr>
+          {vis('ess') && <tr><td>Essential load of the group</td><td className="v">{f2(gt.essentialKva)}</td><td className="u">kVA</td></tr>}
+        </>}
+      </tbody></table>
+      <p className="lg-hint">Group values (amber-topped row) are the defaults of every item. An item that types its own power factor, demand factor or diversity factor keeps it (bold, amber edge); right-click it to go back to the group's. A hidden column still applies its values.</p>
+    </div>
+  );
+}
+
+function SummaryTab({ a, r, groups, onOpen, onChange }: { a: LoadAssessment; r: LaResult; groups: LaGroup[]; onOpen: (id: string) => void; onChange: (a: LoadAssessment) => void }) {
+  const s = summarize(groups);
+  const coincidence = a.supply.coincidence || 1;
+  const pf = r.mdKva > 0 ? r.mdKw / r.mdKva : 0;
+  return (
+    <div>
+      <div style={{ overflowX: 'auto' }}>
+        <table className="lg-table">
+          <thead><tr><th>Group</th><th>Description</th><th>Units</th><th>Per unit connected kW</th><th>Per unit diversified kVA</th><th>Total connected kW</th><th>Total diversified kVA</th><th>Essential kVA (generator)</th><th>Share of MD</th><th>Remarks</th></tr></thead>
+          <tbody>
+            {s.rows.map((x) => (
+              <tr key={x.group.id}>
+                <td>{x.letter}</td>
+                <td className="l"><button className="linkish" onClick={() => onOpen(x.group.id)}>{x.group.name}</button></td>
+                <td className="c">{f0(x.units)}</td><td className="c">{f2(x.perUnitKw)}</td><td className="c">{f2(x.perUnitKva)}</td>
+                <td className="c">{f0(x.totals.connectedKw)}</td><td className="c">{f0(x.totals.diversifiedKva)}</td><td className="c">{f0(x.totals.essentialKva)}</td><td className="c">{Math.round(x.share * 100)} %</td>
+                <td className="l"><Text value={x.group.remarks ?? ''} width={190} label="Remarks" onSet={(v) => onChange({ ...a, groups: groups.map((y) => (y.id === x.group.id ? { ...y, remarks: v || undefined } : y)) })} /></td>
+              </tr>
+            ))}
+            <tr className="lg-gv"><td colSpan={5} className="l">Sum of groups</td><td>{f0(s.totals.connectedKw)}</td><td>{f0(s.totals.diversifiedKva)}</td><td>{f0(s.totals.essentialKva)}</td><td>100 %</td><td /></tr>
+          </tbody>
+        </table>
+      </div>
+      <table className="lg-res"><tbody>
+        <tr><td>Sum of groups, diversified</td><td className="v">{f0(s.totals.diversifiedKva)}</td><td className="u">kVA</td></tr>
+        <tr><td>Project coincidence factor (supply settings)</td><td className="v">{f2(coincidence)}</td><td className="u" /></tr>
+        <tr className="hi"><td><b>Maximum demand</b></td><td className="v">{f0(r.mdKva)}</td><td className="u">kVA</td></tr>
+        <tr><td>Maximum demand (each item at its own power factor)</td><td className="v">{f0(r.mdKw)}</td><td className="u">kW</td></tr>
+        <tr><td>Overall power factor</td><td className="v">{f2(pf)}</td><td className="u" /></tr>
+        <tr><td>Standby generator required (essential kVA × margin)</td><td className="v">{f0(r.generatorKvaRequired)}</td><td className="u">kVA</td></tr>
+      </tbody></table>
+      <p className="lg-hint">Step 1 only calculates the load. Splitting it between substations and transformers, and assigning it to MDBs and LV panels, are the next steps.</p>
+    </div>
+  );
+}
