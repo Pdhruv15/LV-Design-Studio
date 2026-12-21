@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import type { Project } from '../../types';
 import { CheckedNum, Page, type NumRule } from '../ui';
 import {
-  againstStandard, applyStandard, assess, laSizeList, buildingFigures, clgInBasis, COOL_SYSTEMS, DEFAULT_SPACES, DHW_SYSTEMS, isCooled, LA_LOCATIONS, laStandards, laTypes, loadLaLibrary, LOCAL_STANDARD, newAssessment, PLACEHOLDER_STANDARD, resetToStandard, rowArea, rowPct,
+  againstStandard, applyStandard, assess, laSizeList, buildingFigures, clgInBasis, COOL_SYSTEMS, DEFAULT_SPACES, DHW_SYSTEMS, isCooled, LA_LOCATIONS, laStandards, laTypes, loadLaLibrary, LOCAL_STANDARD, newAssessment, withGroups, PLACEHOLDER_STANDARD, resetToStandard, rowArea, rowPct,
   saveLaLibrary, setAcBasis, setAreaMode, standardOf, standardsToSheet, typeFromAssessment, withStandardRows, type CategoryKey, type LaBuildingType, type LaCustomLoad, type LaFactors, type LaLibrary, type LaRow,
   type LaLocation, type LaServices, type LaSupply, type LoadAssessment
 } from '../../calc/loadAssessment';
@@ -15,6 +15,7 @@ import { txSizeChoices, type TxSizeList } from '../../calc/sizeLists';
 import { txt } from '../../util/format';
 import { LinkStrip } from './LoadAssessmentLink';
 import { ConceptToDesignTable } from './ConceptToDesign';
+import { LoadGroupsSheet } from './LoadGroupsSheet';
 
 const f0 = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 0 });
 
@@ -78,7 +79,7 @@ export default function LoadAssessmentView({ project, onChange, onStatus, onOpen
     const fig = buildingFigures(project);
     const next = newAssessment(t, a ? { gfaM2: a.gfaM2, floors: a.floors, parkingM2: a.parkingM2, custom: a.custom, supply: a.supply, inReport: a.inReport } : { ...(fig.gfaM2 ? { gfaM2: fig.gfaM2 } : {}), ...(fig.floors ? { floors: fig.floors } : {}), parkingM2: fig.parkingM2 ?? (fig.gfaM2 ? 0 : 8000) }, lib);
     // A starting type takes the standard's figures; a type of your own keeps the figures it was saved with.
-    set(std.name === PLACEHOLDER_STANDARD ? next : t.mine ? { ...next, standard: std.name } : applyStandard(next, std));
+    set(withGroups(std.name === PLACEHOLDER_STANDARD ? next : t.mine ? { ...next, standard: std.name } : applyStandard(next, std)));
   };
   const saveType = (asNew: boolean) => {
     if (!a) return;
@@ -162,7 +163,8 @@ export default function LoadAssessmentView({ project, onChange, onStatus, onOpen
     patch({ standard: name });
     onStatus(`Saved ${a.rows.length} spaces as “${name}” in SpaceDensities.xlsx — rename it on the Database page`);
   };
-  const pctBad = Math.abs(r.pctTotal - 100) > 0.5;
+  const grouped = !!a.groups?.length;
+  const pctBad = !grouped && Math.abs(r.pctTotal - 100) > 0.5;
   const maxDemand = Math.max(1, ...r.categories.map((c) => c.demandKw));
   const svcKw = (k: string) => (r.services[k] ? <em>{txt.power(r.services[k])} kW</em> : null);
   const fac = (label: string, value: number, onSet: (v: number) => void, step = 0.1) => editFactors && <span className="la-fac">{label}<Num value={value} onSet={onSet} step={step} width={64} /></span>;
@@ -180,7 +182,16 @@ export default function LoadAssessmentView({ project, onChange, onStatus, onOpen
         <button className="chip bad-btn" onClick={async () => (await ask('Clear this project’s load assessment?')) && onChange({ ...project, loadAssessment: undefined })}>Clear</button>
       </>}
     >
-      <LinkStrip project={project} a={a} spaces={spaces} onChange={set} onStatus={onStatus} onOpenBuilding={onOpen && (() => onOpen('building'))} />
+      {!grouped && <LinkStrip project={project} a={a} spaces={spaces} onChange={set} onStatus={onStatus} onOpenBuilding={onOpen && (() => onOpen('building'))} />}
+      {!grouped && (
+        <section className="card la-sec">
+          <h4>Group sheets <span className="m">villas, back of house, flats, common services — each with its own power factor, demand factor and diversity</span></h4>
+          <div className="bi-actions" style={{ marginBottom: 0 }}>
+            <button className="chip primary" onClick={() => { set(withGroups(a)); onStatus('The assessment is now on group sheets: the same maximum demand, one group “Project loads”'); }}>Switch to group sheets</button>
+            <span className="m">Your figures carry over unchanged; the area schedule, services and custom loads below become the starting group.</span>
+          </div>
+        </section>
+      )}
       <div className="la-grid">
         <div>
           <section className="card la-sec">
@@ -214,6 +225,12 @@ export default function LoadAssessmentView({ project, onChange, onStatus, onOpen
             </div>
           </section>
 
+          {grouped ? (
+            <section className="card la-sec">
+              <h4><span className="la-n">2</span>Load groups <span className="m">step 1 — the load; supply comes later</span></h4>
+              <LoadGroupsSheet a={a} r={r} onChange={set} />
+            </section>
+          ) : (<>
           <section className="card la-sec">
             <h4><span className="la-n">2</span>Area schedule <span className="m">every cell editable</span></h4>
             <div className="bi-actions" style={{ marginTop: 0 }}>
@@ -355,11 +372,12 @@ export default function LoadAssessmentView({ project, onChange, onStatus, onOpen
             </table>
             <div className="bi-actions"><button className="chip" onClick={() => patch({ custom: [...a.custom, { id: uid('c'), label: 'New load', qty: 1, kw: 1, diversity: 1, onGenerator: false }] })}>+ Load</button></div>
           </section>
+          </>)}
         </div>
 
         <div>
           <section className="card la-sec la-sticky">
-            <h4><span className="la-n">4</span>Maximum demand &amp; supply</h4>
+            <h4><span className="la-n">{grouped ? 3 : 4}</span>Maximum demand &amp; supply</h4>
             <div className="la-kpis">
               <div><b>{txt.power(r.connectedKw)}</b><span>Connected kW</span></div>
               <div><b>{txt.power(r.mdKva)}</b><span>Maximum demand kVA</span></div>
@@ -373,7 +391,7 @@ export default function LoadAssessmentView({ project, onChange, onStatus, onOpen
               <tbody>
                 {r.categories.map((c) => (
                   <tr key={c.key}>
-                    <td>{c.key.startsWith('custom:') ? `+ ${c.label}` : c.label}</td>
+                    <td>{c.key.startsWith('custom:') && !grouped ? `+ ${c.label}` : c.label}</td>
                     <td>{txt.power(c.connectedKw)}</td>
                     <td>{c.editable ? <Num value={c.diversity} step={0.05} width={60} onSet={(v) => patch({ diversity: { ...a.diversity, [c.key as CategoryKey]: v } })} /> : c.diversity ? c.diversity.toFixed(2) : '—'}</td>
                     <td>{c.diversity ? txt.power(c.demandKw) : '—'}</td>
@@ -411,7 +429,7 @@ export default function LoadAssessmentView({ project, onChange, onStatus, onOpen
             <div className="la-box">
               <div className="bi-grid">
                 <label title="Not every category peaks at the same time">Coincidence<Num value={a.supply.coincidence} onSet={(v) => setSup({ coincidence: v })} step={0.05} /></label>
-                <label>Power factor<Num value={a.supply.pf} onSet={(v) => setSup({ pf: v })} step={0.01} /></label>
+                {!grouped && <label>Power factor<Num value={a.supply.pf} onSet={(v) => setSup({ pf: v })} step={0.01} /></label>}
                 <label>LV voltage (V)<Num value={a.supply.voltage} onSet={(v) => setSup({ voltage: v })} /></label>
                 <label>Future spare %<Num value={a.supply.sparePct} onSet={(v) => setSup({ sparePct: v })} /></label>
               </div>

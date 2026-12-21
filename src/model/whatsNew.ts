@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.553', date: '2026-12-21',
+    items: [
+      { title: 'Load assessment on group sheets', text: 'Load assessment now works in groups: villas, back of house, high-rise flats, common services. Each group sets a power factor, demand factor and diversity factor for its items, and any item can use its own. Unit types (2-, 3-, 4-bed) share a group, items can be marked as essential load for the generator, and columns you do not need can be hidden. A Summary tab adds the groups up. Open an existing assessment and press Switch to group sheets: the figures carry over unchanged.' }
+    ]
+  },
+  {
     version: '2.552', date: '2026-12-21',
     items: [
       { title: 'Design CAD: MEASUREGEOM and OOPS', text: 'Design CAD: MEASUREGEOM (MEA) measures a distance, radius, angle or area; OOPS (OO) brings back what the last Erase removed.', action: 'cad', actionLabel: 'Open Design CAD' }
