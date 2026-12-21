@@ -12,7 +12,7 @@ import { expectedLumps, reconcileLumps } from './loadAssessmentLumps';
  * life-safety plant gets a feeder per item (essential, demand factor 1 — the
  * generator sizing counts loadKw × demand factor). */
 
-export interface LaFeederItem { key: string; label: string; kw: number; demandFactor: number; loadType: LoadType; essential?: boolean }
+export interface LaFeederItem { key: string; label: string; kw: number; demandFactor: number; loadType: LoadType; essential?: boolean; /** Group sheets: the category's own power factor. */ powerFactor?: number }
 
 const LOAD_TYPE: Record<string, LoadType> = { ltg: 'lighting', pwr: 'sockets', hvac: 'hvac', dhw: 'general', cook: 'general', lift: 'motor', pump: 'motor', ev: 'ev', spec: 'general' };
 const round = (x: number) => Math.round(x * 100) / 100;
@@ -32,8 +32,8 @@ export function assessmentFeeders(a: LoadAssessment): LaFeederItem[] {
     const loadType = custom ? 'general' : LOAD_TYPE[c.key] ?? 'general';
     const share = Math.min(1, Math.max(0, c.generatorShare));
     const normal = c.connectedKw * (1 - share), ess = c.connectedKw * share;
-    if (normal > 1e-6) out.push({ key, label: c.label, kw: round(normal), demandFactor: c.diversity, loadType });
-    if (ess > 1e-6) out.push({ key: share < 1 ? `${key}-e` : key, label: share < 1 ? `${c.label} (essential)` : c.label, kw: round(ess), demandFactor: c.diversity, loadType, essential: true });
+    if (normal > 1e-6) out.push({ key, label: c.label, kw: round(normal), demandFactor: c.diversity, loadType, ...(c.powerFactor ? { powerFactor: c.powerFactor } : {}) });
+    if (ess > 1e-6) out.push({ key: share < 1 ? `${key}-e` : key, label: share < 1 ? `${c.label} (essential)` : c.label, kw: round(ess), demandFactor: c.diversity, loadType, essential: true, ...(c.powerFactor ? { powerFactor: c.powerFactor } : {}) });
   }
   return out.filter((x) => x.kw > 0);
 }
@@ -116,7 +116,7 @@ export function createMdbFromAssessment(project: Project, a: LoadAssessment, boa
       const motor = it.loadType === 'motor' || it.loadType === 'fire-pump';
       const f: Feeder = {
         id: fid, boardId: id, name: it.label, loadKw: it.kw, demandFactor: it.demandFactor,
-        powerFactor: pf, lengthM: 40, cableCsaMm2: 6, cores: 4, breakerRatingA: 32, breakerIcuKa: 25,
+        powerFactor: it.powerFactor ?? pf, lengthM: 40, cableCsaMm2: 6, cores: 4, breakerRatingA: 32, breakerIcuKa: 25,
         loadType: it.loadType, essential: it.essential || undefined, localIsolator: motor || undefined,
         fromRoom: `la:${it.key}`
       };

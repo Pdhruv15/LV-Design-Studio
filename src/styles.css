@@ -2796,3 +2796,27 @@ input.cad-dlg-ali{width:64px}
 .sld-ghost{opacity:.4;pointer-events:none}
 .sld-ghost-label{position:absolute;top:8px;left:8px;z-index:1;padding:3px 8px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--panel);color:var(--mut);font-size:var(--fs-xs);white-space:nowrap;pointer-events:none}
 .sysdiag.shown .sld-ghost-label{top:44px}
+
+/* Load assessment group sheets (src/components/docs/LoadGroupsSheet.tsx) */
+.lg-tabs{display:flex;flex-wrap:wrap;gap:var(--space-1);border-bottom:1px solid var(--line);margin-bottom:var(--space-3)}
+.lg-tab{padding:6px 14px;border:1px solid var(--line);border-bottom:none;border-radius:var(--radius-sm) var(--radius-sm) 0 0;background:var(--bg);color:var(--mut)}
+.lg-tab.on{background:var(--p2);color:var(--tx);font-weight:600;border-color:var(--line-strong);box-shadow:inset 0 2px 0 var(--acc)}
+.lg-tab.add{border-style:dashed;color:var(--acc)}
+.lg-types{display:flex;flex-wrap:wrap;gap:var(--space-1);align-items:center;margin-bottom:var(--space-2)}
+.lg-table{width:100%;border-collapse:collapse;table-layout:auto}
+.lg-table th,.lg-table td{border:1px solid var(--line);padding:2px 6px;text-align:center;white-space:nowrap;line-height:1.5}
+.lg-table th{background:var(--p2);color:var(--mut);font-weight:600;white-space:normal}
+.lg-table th.ctl{color:var(--tx);box-shadow:inset 0 -2px 0 var(--acc)}
+.lg-table td.l{text-align:left}
+.lg-table td.c{background:var(--panel)}
+.lg-table td.inh{color:var(--mut);font-style:italic}
+.lg-table td.ovr{font-weight:600;box-shadow:inset 3px 0 0 var(--acc)}
+.lg-table tr.lg-gv td{background:color-mix(in srgb,var(--acc) 12%,var(--p2));font-weight:600}
+.lg-table td.lg-m{background:var(--panel);font-weight:700;vertical-align:middle}
+.lg-table .bi-num{width:58px;text-align:right}
+.lg-res{width:min(560px,100%);margin-left:auto;margin-top:var(--space-2);border-collapse:collapse}
+.lg-res td{border:1px solid var(--line);padding:3px 8px;background:var(--panel)}
+.lg-res td.v{text-align:right;font-variant-numeric:tabular-nums;width:120px}
+.lg-res td.u{color:var(--mut);width:60px}
+.lg-res tr.hi td.v{background:color-mix(in srgb,var(--acc) 20%,var(--panel));font-weight:700}
+.lg-hint{color:var(--mut);font-size:var(--fs-xs);margin:var(--space-2) 0 0}
