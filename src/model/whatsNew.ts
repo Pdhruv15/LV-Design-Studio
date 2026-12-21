@@ -18,9 +18,15 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.551', date: '2026-12-20',
+    version: '2.555', date: '2026-12-20',
     items: [
       { title: 'MV side: manage substations from the tree', text: 'The MV tree header now has + to add a substation (on the selected loop), and edit, move up, move down and delete buttons for the selected substation, like the panel tree.' }
+    ]
+  },
+  {
+    version: '2.552', date: '2026-12-21',
+    items: [
+      { title: 'Design CAD: MEASUREGEOM and OOPS', text: 'Design CAD: MEASUREGEOM (MEA) measures a distance, radius, angle or area; OOPS (OO) brings back what the last Erase removed.', action: 'cad', actionLabel: 'Open Design CAD' }
     ]
   },
   {
