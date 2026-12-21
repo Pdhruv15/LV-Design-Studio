@@ -111,7 +111,7 @@ describe('Load groups: summary and sheets', () => {
     await click(tab('Villas'));
     await click([...host.querySelectorAll('.lg-types .chip')].find((c) => c.textContent === '+ Add type')!);
     expect(latest.groups![0].types.length).toBe(3);
-    await click([...host.querySelectorAll('.bi-actions .chip')].find((c) => c.textContent === 'Add item')!);
+    await click([...host.querySelectorAll('.lg-bar .chip')].find((c) => c.textContent === 'Add item')!);
     expect(latest.groups![0].types[2].rows.length).toBe(3);
   });
 });

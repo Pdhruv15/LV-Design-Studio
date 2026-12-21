@@ -192,10 +192,23 @@ export default function LoadAssessmentView({ project, onChange, onStatus, onOpen
           </div>
         </section>
       )}
+      {grouped && (
+        <>
+          <div className="lg-flow" aria-label="The supply steps">
+            <div className="on"><b>Step 1 — Calculate the load</b>Groups, unit types, factors and essential marks give the Summary and the maximum demand.</div>
+            <div><b>Step 2 — Split to substations and transformers</b>Not built yet.</div>
+            <div><b>Step 3 — Assign to MDB and LV panels</b>Not built yet.</div>
+          </div>
+          <section className="card la-sec">
+            <h4><span className="la-n">1</span>Load groups <span className="m">one tab per class of load; the amber-topped row holds the group's values, every item may override them</span></h4>
+            <LoadGroupsSheet a={a} r={r} onChange={set} />
+          </section>
+        </>
+      )}
       <div className="la-grid">
         <div>
           <section className="card la-sec">
-            <h4><span className="la-n">1</span>Building type <span className="m">sets the space mix, services and diversities</span></h4>
+            <h4><span className="la-n">{grouped ? 2 : 1}</span>Building type <span className="m">sets the space mix, services and diversities</span></h4>
             <div className="bi-grid" style={{ marginBottom: 10 }}>
               <TypeList types={types} value={a.typeId} label={a.typeLabel} onPick={pickType} onSaveNew={() => saveType(true)} />
               <label>Density standard
@@ -225,12 +238,7 @@ export default function LoadAssessmentView({ project, onChange, onStatus, onOpen
             </div>
           </section>
 
-          {grouped ? (
-            <section className="card la-sec">
-              <h4><span className="la-n">2</span>Load groups <span className="m">step 1 — the load; supply comes later</span></h4>
-              <LoadGroupsSheet a={a} r={r} onChange={set} />
-            </section>
-          ) : (<>
+          {!grouped && (<>
           <section className="card la-sec">
             <h4><span className="la-n">2</span>Area schedule <span className="m">every cell editable</span></h4>
             <div className="bi-actions" style={{ marginTop: 0 }}>

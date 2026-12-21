@@ -79,21 +79,21 @@ export function LoadGroupsSheet({ a, r, onChange }: { a: LoadAssessment; r: LaRe
         <span className="m">Columns</span>
         {LA_COLUMNS.map((c) => <button key={c.key} className={`chip${vis(c.key) ? ' on' : ''}`} aria-pressed={vis(c.key)} onClick={() => toggle(c.key)}>{c.label}</button>)}
       </div>
-      <div className="bi-actions">
+      <div className="lg-bar">
         <label className="m">Group name <Text value={g.name} onSet={(v) => upd(g.id, (x) => ({ ...x, name: v.trim() || x.name }))} width={150} label="Group name" /></label>
-        <select className="bi-sel" value={g.kind} aria-label="Group type" onChange={(e) => upd(g.id, (x) => ({ ...x, kind: e.target.value as LaGroupKind }))}>
-          <option value="units">Units (rows describe one unit, × quantity)</option><option value="services">Services (plant, quantity 1)</option>
-        </select>
+        <label className="m">Type
+          <select className="bi-sel" value={g.kind} aria-label="Group type" title="Units: the rows describe one unit, multiplied by the quantity. Services: plant that does not repeat." onChange={(e) => upd(g.id, (x) => ({ ...x, kind: e.target.value as LaGroupKind }))}>
+            <option value="units">Units</option><option value="services">Services</option>
+          </select>
+        </label>
+        <label className="m">Building<Text value={g.ref?.building ?? ''} onSet={(v) => upd(g.id, (x) => ({ ...x, ref: { ...x.ref, building: v || undefined } }))} width={120} label="Building" /></label>
+        <label className="m">Plots / levels<Text value={g.ref?.levels ?? ''} onSet={(v) => upd(g.id, (x) => ({ ...x, ref: { ...x.ref, levels: v || undefined } }))} width={120} label="Plots or levels" /></label>
+        <label className="m">Drawing<Text value={g.ref?.drawing ?? ''} onSet={(v) => upd(g.id, (x) => ({ ...x, ref: { ...x.ref, drawing: v || undefined } }))} width={110} label="Drawing reference" /></label>
         <span className="sp" />
         <button className="chip" onClick={() => setType((t) => ({ ...t, rows: [...t.rows, newRow()] }))}>Add item</button>
         <button className="chip" title="Take every item's own power factor, demand factor and diversity factor off, so they follow the group's" onClick={() => upd(g.id, resetOverrides)}>Reset overrides</button>
         <button className="chip" onClick={() => copyGroup(g)}>Copy group</button>
         <button className="chip bad-btn" disabled={groups.length <= 1} onClick={() => void removeGroup(g)}>Remove group</button>
-      </div>
-      <div className="bi-grid" style={{ marginBottom: 10 }}>
-        <label>Building<Text value={g.ref?.building ?? ''} onSet={(v) => upd(g.id, (x) => ({ ...x, ref: { ...x.ref, building: v || undefined } }))} width={150} label="Building" /></label>
-        <label>Plots / levels<Text value={g.ref?.levels ?? ''} onSet={(v) => upd(g.id, (x) => ({ ...x, ref: { ...x.ref, levels: v || undefined } }))} width={150} label="Plots or levels" /></label>
-        <label>Drawing reference<Text value={g.ref?.drawing ?? ''} onSet={(v) => upd(g.id, (x) => ({ ...x, ref: { ...x.ref, drawing: v || undefined } }))} width={150} label="Drawing reference" /></label>
       </div>
       {g.kind === 'units' && (
         <div className="lg-types">
