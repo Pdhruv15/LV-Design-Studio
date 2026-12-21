@@ -5,14 +5,16 @@ import { INVERTER_FAULT_MULTIPLE, MV_INVERTER_FAULT_MULTIPLE, gridFaultMva } fro
 import { INTAKE_TX_KVA, typicalImpedancePct } from '../calc/sizeLists';
 import { gridFaultKa, rmuChecks, rmuWays } from '../calc/hvSupply';
 import { mvSourceChecks } from '../calc/mvChecks';
-import { formatFusePoints, mvGradingChains, parseFusePoints } from '../calc/mvGrading';
+import { formatFusePoints, mvGradingChains, parseFusePoints, type MvGradingChain } from '../calc/mvGrading';
 import { gradingChartSvg, mvGradingChart } from '../calc/mvGradingChart';
+import { MV_FIELD_LABEL, applyMvProposals, mvChainHasRelay, suggestMvSettings } from '../calc/mvGradingSuggest';
 import { sanitizeSvg } from '../util/sanitize';
 import { mvFirmKva, mvGenerationKva, mvIslandFormed, mvIslandHolders, mvSourceGridId, mvSourcesOf, newStepUp } from '../calc/mvSources';
 import { supplyNameSuggestion } from '../model/designReference';
 import { RMU_IK_DURATIONS, RMU_INSULATIONS, RMU_NORMALLY_OPEN, RMU_OWNERS, RMU_RATED_KVS, RMU_TOFFS, addGridSource, newIntakeTx, addMvSource, MV_SOURCE_KINDS, setMvSourceKind, removeGridSource, removeMvSource, updateGridSource, updateMvSource, updateRmu } from '../model/hvSupply';
 import { addMvLoop, assignRmuLoop, loopSummaries, removeMvLoop, setLoopNormallyOpen, updateMvLoop } from '../model/mvLoops';
 import { mainBoards } from '../model/transformers';
+import { ask } from './ConfirmDialog';
 import MvMenu, { type MvMenuItem } from './MvMenu';
 import { mvSourceMenu, useMvDialogs } from './MvEditDialogs';
 
@@ -64,6 +66,20 @@ export default function HvSupplyCard({ project, onChange, onStatus, part }: { pr
   const rec = (name: string) => project.rmus?.find((x) => x.name === name);
   const rRelay = (name: string, patch: Partial<MvRelay>) =>
     r(name, { relay: cleanRelay({ ...rec(name)?.relay, ...patch }) });
+  const suggest = async (ch: MvGradingChain) => {
+    const { proposals, unmet } = suggestMvSettings(project, ch);
+    const notes = unmet.map((u) => <div key={u} className="m">{u}</div>);
+    if (!proposals.length) {
+      await ask({ title: 'The settings already meet the margins', message: notes.length ? <>{notes}</> : undefined, confirmLabel: 'Close', notice: true });
+      return;
+    }
+    const ok = await ask({
+      title: `Suggested settings for ${ch.rmu.name} → ${ch.board.id}`,
+      message: <>{proposals.map((p) => <div key={`${p.device}-${p.field}`}>{p.device} · {MV_FIELD_LABEL[p.field]}: {p.from ?? '—'} → {p.to} ({p.why})</div>)}{notes}</>,
+      confirmLabel: 'Apply'
+    });
+    if (ok) onChange(applyMvProposals(project, proposals));
+  };
   const setKind = (s: MvSource, kind: MvSourceKind) => onChange(setMvSourceKind(project, s.id, kind));
   const setStepUp = (s: MvSource, field: 'kva' | 'zPct' | 'lvKv', v: number | undefined) => {
     if (v === undefined) {
@@ -420,6 +436,7 @@ export default function HvSupplyCard({ project, onChange, onStatus, part }: { pr
               const chart = mvGradingChart(project, ch);
               return chart.curves.length > 0 && <div className="pfcc-svg" dangerouslySetInnerHTML={{ __html: sanitizeSvg(gradingChartSvg(chart)) }} />;
             })()}
+            {mvChainHasRelay(ch) && <button className="chip" onClick={() => void suggest(ch)}>Suggest settings…</button>}
           </div>
         ))}
       </>}
