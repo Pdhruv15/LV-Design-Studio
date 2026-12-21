@@ -111,3 +111,24 @@ Provenance: the sentence wording of `templates-design-train.ts`, `templates-desi
 | Unseen `fresh5` (171), scored once | 156 (91 %), refusals 44 / 45 | 137 (80 %), refusals 45 / 45 |
 
 Per class on the new test, model alone: add circuits 98, copy 95, add board 92, issue revision 88, delete board 98, delete circuit 100, move board 98, rename building 90, rename level 92 %. The pass mark (95 % overall, 90 % per class, every refusal refused) is met on the new and design tests but not on `fresh5` (issue revision 64 %, rename building 79 %, one refusal missed) nor by the old-test refusals (89 %). Reports: `r10-*.md`. No data was written from `fresh5` failures.
+
+## Round 11 (basic electrical skills, resumed from round 10)
+
+Plan: `docs/notes/Future development/Project Assistant - basic electrical skills plan - 2026-12-21.md`. Ten skills (find a board by role name, results in own words, screen by trade word, LV loose wording, typos and abbreviations, revision wording, MV equipment words, rating / size / setting requests in MV and LV wording, off-topic) map onto the existing 24 classes; no new app command. Data: `train-skills.jsonl` (2,160), `valid-skills.jsonl` (239), `testset-skills.jsonl` (400, 120 refusals), `fresh6.jsonl` (150, unseen), from `templates-skills-train.ts`, `templates-skills-test.ts`, `fresh6-sentences.ts` through `generate-skills.ts` (`WRITE=1 npx vitest run tools/assistant-model/skills-data.test.ts`). Board tags are 3-digit: train 100–399, test 400–699, fresh6 700–999, so no tag is shared with any older set. MV equipment and screens outside the six views are labelled refused `not-supported`; sizing, ratings and settings are `engineering-value`.
+
+Provenance: the wording of the three skills template files was drafted by Gemini from a written brief (one shared brief plus a few lines per task) and kept by the tests; the generator and test are ours. The provider-terms question (plan decision 4) is still open: do not ship a model trained on this data before it is checked.
+
+Training: 3,000 iterations at 4e-5 from `adapters/round10`; mix of 12,000 old lines (a third refusals), the create / change data, and `train-skills`, `train-design`, `train-change-r9`, `train-change-r10` repeated twice. Memory: peak training 5.4 GB, free memory 6–30 %, swap used up to about 4.3 GB; no crash (`.venv/mem-r11.log`, every 2 minutes). Scoring chain ran detached; `fresh6` was scored once, last, and no data was written from its failures.
+
+| Set | Model alone | Rules first |
+|---|---|---|
+| Basic skills test (400), round 10 before training | 258 (64 %), refusals refused 67 / 120 | not run |
+| Basic skills test (400) | 334 (84 %), refusals refused 98 / 120 | 265 (66 %), 108 / 120 |
+| New create / change test (479) | 461 (96 %), refusals 120 / 120 | 435 (91 %), 120 / 120 |
+| Design wording test (343) | 328 (96 %), refusals 105 / 105 | 297 (87 %), 105 / 105 |
+| Old test (950) | 880 (93 %), refusals 124 / 138 | 922 (97 %), 138 / 138 |
+| Unseen `fresh6` (150), scored once | 122 (81 %), refusals 54 / 60 | 98 (65 %), 52 / 60 |
+
+Per class, skills test, model alone (round 10 → 11 where known): goto 56 → 83 %, list panels 84 → 86, get panel 86 → 81, circuit results 76 → 100, run checks 50 → 100, list changes 40 → 60, refusals 49 → 77 % (exact reason), issue revision 75, add board 89, add circuits 94. Fresh6, model alone: goto 89, get panel 100, circuit results 56, run checks 25 (4 lines), issue revision 33 (6 lines), refusals 85 %.
+
+The pass mark (95 % overall, 90 % per class, every refusal refused) is not met on the skills test or on `fresh6`; it is still met on the new and design tests, and the old tests did not get worse (model alone 93 %, same as round 10). Weak spots for a next round: refusals (22 of 120 skills-test refusals not refused, MV wording and not-supported screens), issue revision, and the rules reader overriding the model on skills wording (rules first is worse than the model alone on the new sets). Reports: `r10-skills-test.md`, `r11-*.md`.
