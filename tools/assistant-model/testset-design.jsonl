@@ -1,0 +1,343 @@
+{"text":"whats the fault lvl at EDB 73?","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-73"}}}
+{"text":"whats the fault lvl at MCC 84?","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MCC-84"}}}
+{"text":"whats the fault lvl at ESMDB 68?","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"ESMDB-68"}}}
+{"text":"whats the fault lvl at SMDB 61?","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-61"}}}
+{"text":"whats the fault lvl at DB 52?","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-52"}}}
+{"text":"which incomer MCCB is fitted on smdb-61?","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-61"}}}
+{"text":"which incomer MCCB is fitted on mdb-56?","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-56"}}}
+{"text":"which incomer MCCB is fitted on esmdb-68?","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"ESMDB-68"}}}
+{"text":"which incomer MCCB is fitted on mcc-84?","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MCC-84"}}}
+{"text":"which incomer MCCB is fitted on edb-73?","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-73"}}}
+{"text":"what is on DB 58 right now","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-58"}}}
+{"text":"what is on DB 64 right now","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-64"}}}
+{"text":"what is on EDB 77 right now","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-77"}}}
+{"text":"what is on DB 86 right now","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-86"}}}
+{"text":"what is on EDB 59 right now","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-59"}}}
+{"text":"chk ACB details on edb-73","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-73"}}}
+{"text":"chk VCB details on esmdb-68","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"ESMDB-68"}}}
+{"text":"chk ELCB details on mcc-84","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MCC-84"}}}
+{"text":"chk RCD details on smdb-61","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-61"}}}
+{"text":"chk RCD details on mdb-56","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-56"}}}
+{"text":"give me the 4P incomer specs for EDB-73","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-73"}}}
+{"text":"give me the 4P incomer specs for MCC-84","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MCC-84"}}}
+{"text":"give me the TPN busbar specs for ESMDB-68","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"ESMDB-68"}}}
+{"text":"give me the 4P incomer specs for SMDB-61","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-61"}}}
+{"text":"give me the 4P incomer specs for ESMDB-68","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"ESMDB-68"}}}
+{"text":"how heavy is the utilisation on DB 58?","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-58"}}}
+{"text":"how heavy is the utilisation on DB 71?","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-71"}}}
+{"text":"how heavy is the utilisation on EDB 77?","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-77"}}}
+{"text":"how heavy is the utilisation on DB 64?","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-64"}}}
+{"text":"how heavy is the utilisation on DB 86?","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-86"}}}
+{"text":"what feeds db-58 upstream?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"DB-58"}}}
+{"text":"what feeds db-86 upstream?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"DB-86"}}}
+{"text":"what feeds edb-77 upstream?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"EDB-77"}}}
+{"text":"what feeds db-71 upstream?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"DB-71"}}}
+{"text":"what feeds db-64 upstream?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"DB-64"}}}
+{"text":"trace the supply upstream from EDB 73","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"EDB-73"}}}
+{"text":"trace the supply upstream from MCC 84","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"MCC-84"}}}
+{"text":"trace the supply upstream from ESMDB 68","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"ESMDB-68"}}}
+{"text":"trace the supply upstream from MDB 56","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"MDB-56"}}}
+{"text":"trace the supply upstream from DB 52","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"DB-52"}}}
+{"text":"which rising main or sub-main supplies DB-58?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"DB-58"}}}
+{"text":"which rising main or sub-main supplies DB-71?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"DB-71"}}}
+{"text":"which rising main or sub-main supplies EDB-59?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"EDB-59"}}}
+{"text":"which rising main or sub-main supplies DB-86?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"DB-86"}}}
+{"text":"which rising main or sub-main supplies DB-64?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"DB-64"}}}
+{"text":"what is ESMDB 68 fed by?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"ESMDB-68"}}}
+{"text":"what is EDB 73 fed by?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"EDB-73"}}}
+{"text":"what is DB 52 fed by?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"DB-52"}}}
+{"text":"what is MCC 84 fed by?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"MCC-84"}}}
+{"text":"what is MDB 56 fed by?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"MDB-56"}}}
+{"text":"any final DBs sitting on 3F?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"3F","boardType":"DB"}}}
+{"text":"any final DBs sitting on 1F?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"1F","boardType":"DB"}}}
+{"text":"any final DBs sitting on GF?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"GF","boardType":"DB"}}}
+{"text":"any final DBs sitting on B1?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"B1","boardType":"DB"}}}
+{"text":"any final DBs sitting on RF?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"RF","boardType":"DB"}}}
+{"text":"pull up all sub-mains on ground floor pls","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"GF","boardType":"SMDB"}}}
+{"text":"pull up all sub-mains on third floor pls","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"3F","boardType":"SMDB"}}}
+{"text":"pull up all sub-mains on first floor pls","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"1F","boardType":"SMDB"}}}
+{"text":"pull up all sub-mains on roof floor pls","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"RF","boardType":"SMDB"}}}
+{"text":"pull up all sub-mains on second floor pls","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"2F","boardType":"SMDB"}}}
+{"text":"which boards are on rf?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"RF"}}}
+{"text":"which boards are on 1f?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"1F"}}}
+{"text":"which boards are on gf?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"GF"}}}
+{"text":"which boards are on 3f?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"3F"}}}
+{"text":"which boards are on 2f?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"2F"}}}
+{"text":"any boards above 55% utilisation?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","filter":{"field":"loadingPct","op":">","value":55}}}}
+{"text":"any boards above 75% utilisation?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","filter":{"field":"loadingPct","op":">","value":75}}}}
+{"text":"any boards above 65% utilisation?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","filter":{"field":"loadingPct","op":">","value":65}}}}
+{"text":"any boards above 85% utilisation?","expected":{"v":1,"type":"question","question":{"tool":"list_panels","filter":{"field":"loadingPct","op":">","value":85}}}}
+{"text":"shw outgoing ways on EDB 59 pls","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"EDB-59"}}}
+{"text":"shw outgoing ways on EDB 77 pls","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"EDB-77"}}}
+{"text":"shw outgoing ways on DB 64 pls","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"DB-64"}}}
+{"text":"shw outgoing ways on DB 86 pls","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"DB-86"}}}
+{"text":"shw outgoing ways on DB 58 pls","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"DB-58"}}}
+{"text":"pull up the RCD ways on db-52","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"DB-52"}}}
+{"text":"pull up the RCD ways on smdb-61","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"SMDB-61"}}}
+{"text":"pull up the MCB circuits on smdb-61","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"SMDB-61"}}}
+{"text":"pull up the ELCB schedule on smdb-61","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"SMDB-61"}}}
+{"text":"pull up the cable schedule on smdb-61","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"SMDB-61"}}}
+{"text":"flag any feeders past the VD limit?","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"vdPct","op":">","overLimit":true}}}}
+{"text":"can u see any feeders past the VD limit?","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"vdPct","op":">","overLimit":true}}}}
+{"text":"tell me any feeders past the VD limit?","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"vdPct","op":">","overLimit":true}}}}
+{"text":"quick chk any feeders past the VD limit?","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"vdPct","op":">","overLimit":true}}}}
+{"text":"pls check any feeders past the VD limit?","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"vdPct","op":">","overLimit":true}}}}
+{"text":"which outgoing ways on DB-52 exceed voltage drop limit?","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"DB-52","filter":{"field":"vdPct","op":">","overLimit":true}}}}
+{"text":"which outgoing ways on EDB-73 exceed voltage drop limit?","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"EDB-73","filter":{"field":"vdPct","op":">","overLimit":true}}}}
+{"text":"which outgoing ways on MCC-84 exceed voltage drop limit?","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"MCC-84","filter":{"field":"vdPct","op":">","overLimit":true}}}}
+{"text":"which outgoing ways on SMDB-61 exceed voltage drop limit?","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"SMDB-61","filter":{"field":"vdPct","op":">","overLimit":true}}}}
+{"text":"which outgoing ways on MDB-56 exceed voltage drop limit?","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"MDB-56","filter":{"field":"vdPct","op":">","overLimit":true}}}}
+{"text":"feeders over 55% loading across the risers","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"loadingPct","op":">","value":55}}}}
+{"text":"feeders over 85% loading across the risers","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"loadingPct","op":">","value":85}}}}
+{"text":"feeders over 65% loading across the risers","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"loadingPct","op":">","value":65}}}}
+{"text":"feeders over 75% loading across the risers","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"loadingPct","op":">","value":75}}}}
+{"text":"chk EDB 59 feeders above 85% utilisation","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"EDB-59","filter":{"field":"loadingPct","op":">","value":85}}}}
+{"text":"chk DB 58 feeders above 65% utilisation","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"DB-58","filter":{"field":"loadingPct","op":">","value":65}}}}
+{"text":"chk EDB 59 feeders above 75% utilisation","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"EDB-59","filter":{"field":"loadingPct","op":">","value":75}}}}
+{"text":"chk EDB 77 feeders above 65% utilisation","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"EDB-77","filter":{"field":"loadingPct","op":">","value":65}}}}
+{"text":"chk DB 86 feeders above 85% utilisation","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"DB-86","filter":{"field":"loadingPct","op":">","value":85}}}}
+{"text":"pull up overall max demand for the site","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"pls show overall max demand for the site","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"chk overall max demand for the site","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"give me overall max demand for the site","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"whats the overall max demand for the site","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"read out total connected load on the rising mains","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"let me see total connected load on the rising mains","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"fetch total connected load on the rising mains","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"need the total connected load on the rising mains","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"can u show total connected load on the rising mains","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"bring up the project load summary pls","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"pull up the project load summary pls","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"shw the project load summary pls","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"grab the project load summary pls","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"display the project load summary pls","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"can u see which checks are failng right now?","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"flag which checks are failng right now?","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"show me which checks are failng right now?","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"pls tell me which checks are failng right now?","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"chk which checks are failng right now?","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"list all failing checks on risers and sub-mains","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"pull up failing checks on risers and sub-mains","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"check for failing checks on risers and sub-mains","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"shw failing checks on risers and sub-mains","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"grab failing checks on risers and sub-mains","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":true}}}
+{"text":"show any design warnngs to review?","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"got any design warnngs to review?","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"flag any design warnngs to review?","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"pls check any design warnngs to review?","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"are there any design warnngs to review?","expected":{"v":1,"type":"question","question":{"tool":"run_checks","failing":false}}}
+{"text":"pls show what changed since last issue?","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"can u list what changed since last issue?","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"tell me what changed since last issue?","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"chk what changed since last issue?","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"quick look at what changed since last issue?","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"can u see what changd today?","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"today"}}}
+{"text":"tell me what changd today?","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"today"}}}
+{"text":"show what changd today?","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"today"}}}
+{"text":"pls check what changd today?","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"today"}}}
+{"text":"list what changd today?","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"today"}}}
+{"text":"grab schedule changes over the past week","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"week"}}}
+{"text":"check schedule changes over the past week","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"week"}}}
+{"text":"list any schedule changes over the past week","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"week"}}}
+{"text":"shw all schedule changes over the past week","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"week"}}}
+{"text":"pull up schedule changes over the past week","expected":{"v":1,"type":"question","question":{"tool":"list_changes","since":"week"}}}
+{"text":"take me to DB 52 pls","expected":{"v":1,"type":"goto","words":[],"panel":"DB-52"}}
+{"text":"take me to ESMDB 68 pls","expected":{"v":1,"type":"goto","words":[],"panel":"ESMDB-68"}}
+{"text":"take me to EDB 73 pls","expected":{"v":1,"type":"goto","words":[],"panel":"EDB-73"}}
+{"text":"take me to MDB 56 pls","expected":{"v":1,"type":"goto","words":[],"panel":"MDB-56"}}
+{"text":"take me to SMDB 61 pls","expected":{"v":1,"type":"goto","words":[],"panel":"SMDB-61"}}
+{"text":"jump to the one-line for edb-59","expected":{"v":1,"type":"goto","words":[],"panel":"EDB-59","view":"sld"}}
+{"text":"jump to the one-line for db-86","expected":{"v":1,"type":"goto","words":[],"panel":"DB-86","view":"sld"}}
+{"text":"jump to the one-line for db-58","expected":{"v":1,"type":"goto","words":[],"panel":"DB-58","view":"sld"}}
+{"text":"jump to the one-line for db-71","expected":{"v":1,"type":"goto","words":[],"panel":"DB-71","view":"sld"}}
+{"text":"jump to the one-line for edb-77","expected":{"v":1,"type":"goto","words":[],"panel":"EDB-77","view":"sld"}}
+{"text":"pull up ESMDB-68 load schedule","expected":{"v":1,"type":"goto","words":[],"panel":"ESMDB-68","view":"schedule"}}
+{"text":"pull up SMDB-61 load schedule","expected":{"v":1,"type":"goto","words":[],"panel":"SMDB-61","view":"schedule"}}
+{"text":"pull up EDB-73 load schedule","expected":{"v":1,"type":"goto","words":[],"panel":"EDB-73","view":"schedule"}}
+{"text":"pull up MCC-84 load schedule","expected":{"v":1,"type":"goto","words":[],"panel":"MCC-84","view":"schedule"}}
+{"text":"pull up DB-52 load schedule","expected":{"v":1,"type":"goto","words":[],"panel":"DB-52","view":"schedule"}}
+{"text":"take me to the single line diagram pls","expected":{"v":1,"type":"goto","words":[],"view":"sld"}}
+{"text":"jump to the single line diagram pls","expected":{"v":1,"type":"goto","words":[],"view":"sld"}}
+{"text":"shw the single line diagram pls","expected":{"v":1,"type":"goto","words":[],"view":"sld"}}
+{"text":"open the single line diagram pls","expected":{"v":1,"type":"goto","words":[],"view":"sld"}}
+{"text":"pull up the single line diagram pls","expected":{"v":1,"type":"goto","words":[],"view":"sld"}}
+{"text":"shw the BOQ now","expected":{"v":1,"type":"goto","words":[],"view":"boq"}}
+{"text":"open the BOQ now","expected":{"v":1,"type":"goto","words":[],"view":"boq"}}
+{"text":"take me to the BOQ now","expected":{"v":1,"type":"goto","words":[],"view":"boq"}}
+{"text":"jump to the BOQ now","expected":{"v":1,"type":"goto","words":[],"view":"boq"}}
+{"text":"pull up the BOQ now","expected":{"v":1,"type":"goto","words":[],"view":"boq"}}
+{"text":"shw DB 64 on the floor plan","expected":{"v":1,"type":"goto","words":[],"panel":"DB-64","view":"cad"}}
+{"text":"shw EDB 77 on the floor plan","expected":{"v":1,"type":"goto","words":[],"panel":"EDB-77","view":"cad"}}
+{"text":"shw DB 71 on the floor plan","expected":{"v":1,"type":"goto","words":[],"panel":"DB-71","view":"cad"}}
+{"text":"shw EDB 59 on the floor plan","expected":{"v":1,"type":"goto","words":[],"panel":"EDB-59","view":"cad"}}
+{"text":"shw DB 86 on the floor plan","expected":{"v":1,"type":"goto","words":[],"panel":"DB-86","view":"cad"}}
+{"text":"add 6 spare ways to DB 64","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"DB-64","count":6,"spare":true}}}
+{"text":"add 2 spare ways to DB 64","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"DB-64","count":2,"spare":true}}}
+{"text":"add 4 spare ways to DB 86","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"DB-86","count":4,"spare":true}}}
+{"text":"add 3 spare ways to DB 64","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"DB-64","count":3,"spare":true}}}
+{"text":"add 6 spare ways to DB 58","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"DB-58","count":6,"spare":true}}}
+{"text":"leave 3 spares on db-52 pls","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"DB-52","count":3,"spare":true}}}
+{"text":"leave 4 spares on db-52 pls","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"DB-52","count":4,"spare":true}}}
+{"text":"leave 6 spares on mcc-84 pls","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"MCC-84","count":6,"spare":true}}}
+{"text":"leave 2 spares on smdb-61 pls","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"SMDB-61","count":2,"spare":true}}}
+{"text":"leave 3 spares on edb-73 pls","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"EDB-73","count":3,"spare":true}}}
+{"text":"put 4 more outgoing ways onto EDB-77","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"EDB-77","count":4,"spare":false}}}
+{"text":"put 4 more outgoing ways onto EDB-59","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"EDB-59","count":4,"spare":false}}}
+{"text":"put 4 more outgoing ways onto DB-86","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"DB-86","count":4,"spare":false}}}
+{"text":"put 6 more outgoing ways onto DB-86","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"DB-86","count":6,"spare":false}}}
+{"text":"put 4 more outgoing ways onto DB-71","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"DB-71","count":4,"spare":false}}}
+{"text":"tap DB-85 off MDB 51","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"DB-85","under":"MDB-51"}}}
+{"text":"tap EDB-66 off ESMDB 62","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"EDB-66","under":"ESMDB-62"}}}
+{"text":"tap EDB-66 off SMDB 54","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"EDB-66","under":"SMDB-54"}}}
+{"text":"tap EDB-81 off SMDB 54","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"EDB-81","under":"SMDB-54"}}}
+{"text":"tap EDB-81 off MDB 63","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"EDB-81","under":"MDB-63"}}}
+{"text":"new final DB edb-81 fed from ESMDB-62","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"EDB-81","under":"ESMDB-62"}}}
+{"text":"new final DB db-53 fed from ESMDB-62","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"DB-53","under":"ESMDB-62"}}}
+{"text":"new final DB db-65 fed from ESMDB-62","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"DB-65","under":"ESMDB-62"}}}
+{"text":"new final DB db-65 fed from SMDB-79","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"DB-65","under":"SMDB-79"}}}
+{"text":"new final DB db-53 fed from SMDB-54","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"DB-53","under":"SMDB-54"}}}
+{"text":"take EDB-81 off the busbar of MDB 51","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"EDB-81","under":"MDB-51"}}}
+{"text":"take DB-78 off the busbar of ESMDB 62","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"DB-78","under":"ESMDB-62"}}}
+{"text":"take DB-65 off the busbar of SMDB 67","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"DB-65","under":"SMDB-67"}}}
+{"text":"take DB-85 off the busbar of MDB 51","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"DB-85","under":"MDB-51"}}}
+{"text":"take DB-53 off the busbar of ESMDB 62","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"DB-53","under":"ESMDB-62"}}}
+{"text":"re-feed DB 86 from SMDB-67 instead","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-86","to":"SMDB-67"}}}
+{"text":"re-feed DB 64 from MDB-63 instead","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-64","to":"MDB-63"}}}
+{"text":"re-feed EDB 77 from SMDB-79 instead","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"EDB-77","to":"SMDB-79"}}}
+{"text":"re-feed DB 86 from SMDB-79 instead","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-86","to":"SMDB-79"}}}
+{"text":"re-feed DB 64 from MDB-51 instead","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-64","to":"MDB-51"}}}
+{"text":"shift edb-77 to tap off SMDB-54","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"EDB-77","to":"SMDB-54"}}}
+{"text":"shift db-71 to tap off SMDB-67","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-71","to":"SMDB-67"}}}
+{"text":"shift db-71 to tap off ESMDB-62","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-71","to":"ESMDB-62"}}}
+{"text":"shift db-86 to tap off SMDB-67","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-86","to":"SMDB-67"}}}
+{"text":"shift db-58 to tap off MDB-51","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-58","to":"MDB-51"}}}
+{"text":"supply DB-86 downstream of SMDB 54","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-86","to":"SMDB-54"}}}
+{"text":"supply EDB-59 downstream of SMDB 54","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"EDB-59","to":"SMDB-54"}}}
+{"text":"supply DB-58 downstream of SMDB 79","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-58","to":"SMDB-79"}}}
+{"text":"supply EDB-59 downstream of ESMDB 62","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"EDB-59","to":"ESMDB-62"}}}
+{"text":"supply DB-71 downstream of SMDB 79","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-71","to":"SMDB-79"}}}
+{"text":"clone DB 86 as DB-78 pls","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"DB-86","to":"DB-78"}}}
+{"text":"clone EDB 77 as DB-53 pls","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"EDB-77","to":"DB-53"}}}
+{"text":"clone DB 86 as DB-53 pls","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"DB-86","to":"DB-53"}}}
+{"text":"clone EDB 59 as DB-85 pls","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"EDB-59","to":"DB-85"}}}
+{"text":"clone EDB 77 as EDB-66 pls","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"EDB-77","to":"EDB-66"}}}
+{"text":"dup db-58 to make DB-65","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"DB-58","to":"DB-65"}}}
+{"text":"dup db-64 to make DB-65","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"DB-64","to":"DB-65"}}}
+{"text":"dup db-71 to make DB-85","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"DB-71","to":"DB-85"}}}
+{"text":"dup edb-59 to make DB-78","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"EDB-59","to":"DB-78"}}}
+{"text":"dup db-58 to make DB-53","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"DB-58","to":"DB-53"}}}
+{"text":"drop outgoing way esmdb-68-c2 pls","expected":{"v":1,"type":"setup","command":{"kind":"deleteCircuit","circuit":"ESMDB-68-C2"}}}
+{"text":"drop outgoing way db-52-c1 pls","expected":{"v":1,"type":"setup","command":{"kind":"deleteCircuit","circuit":"DB-52-C1"}}}
+{"text":"drop outgoing way smdb-61-c2 pls","expected":{"v":1,"type":"setup","command":{"kind":"deleteCircuit","circuit":"SMDB-61-C2"}}}
+{"text":"drop outgoing way mcc-84-c5 pls","expected":{"v":1,"type":"setup","command":{"kind":"deleteCircuit","circuit":"MCC-84-C5"}}}
+{"text":"drop outgoing way edb-73-c3 pls","expected":{"v":1,"type":"setup","command":{"kind":"deleteCircuit","circuit":"EDB-73-C3"}}}
+{"text":"remove spare way ESMDB-68-C2 from the schedule","expected":{"v":1,"type":"setup","command":{"kind":"deleteCircuit","circuit":"ESMDB-68-C2"}}}
+{"text":"remove spare way MCC-84-C5 from the schedule","expected":{"v":1,"type":"setup","command":{"kind":"deleteCircuit","circuit":"MCC-84-C5"}}}
+{"text":"remove spare way DB-52-C1 from the schedule","expected":{"v":1,"type":"setup","command":{"kind":"deleteCircuit","circuit":"DB-52-C1"}}}
+{"text":"remove spare way SMDB-61-C2 from the schedule","expected":{"v":1,"type":"setup","command":{"kind":"deleteCircuit","circuit":"SMDB-61-C2"}}}
+{"text":"remove spare way EDB-73-C3 from the schedule","expected":{"v":1,"type":"setup","command":{"kind":"deleteCircuit","circuit":"EDB-73-C3"}}}
+{"text":"wht MCCB rating should I use for DB 52?","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"wht MCCB rating should I use for MDB 56?","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"wht MCCB rating should I use for ESMDB 68?","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"wht MCCB rating should I use for MCC 84?","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"wht MCCB rating should I use for EDB 73?","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the 4P incomer for smdb-61 pls","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the 4P incomer for mcc-84 pls","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the 4P incomer for mdb-56 pls","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the 4P incomer for esmdb-68 pls","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the 4P incomer for db-52 pls","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"upsize the sub-main cable feeding DB-86","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"upsize the sub-main cable feeding DB-58","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"upsize the sub-main cable feeding EDB-59","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"upsize the sub-main cable feeding EDB-77","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"upsize the sub-main cable feeding DB-71","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"put a 3P+N 4C x 120 cable on SMDB 61","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"put a 3P+N 4C x 120 cable on MDB 56","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"put a 3P+N 4C x 185 cable on EDB 73","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"put a 3P+N 4C x 70 cable on MCC 84","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"put a 3P+N 4C x 185 cable on SMDB 61","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"fit a 100A MCCB on EDB-77","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"fit a 160A MCCB on DB-58","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"fit a 250A MCCB on DB-71","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"fit a 63A MCCB on DB-86","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"fit a 250A MCCB on EDB-59","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"recommend an ACB rating for mdb-63 incomer","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"recommend an ACB rating for smdb-79 incomer","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"recommend an ACB rating for esmdb-62 incomer","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"recommend an ACB rating for smdb-67 incomer","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"recommend an ACB rating for smdb-54 incomer","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"pck a TPN breaker for MCC 84 riser","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"pck a TPN breaker for MDB 56 riser","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"pck a TPN breaker for SMDB 61 riser","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"pck a TPN breaker for ESMDB 68 riser","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"pck a TPN breaker for EDB 73 riser","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set the ELCB and breaker rating on EDB-59 to 100 A","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set the ELCB and breaker rating on DB-86 to 63 A","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set the ELCB and breaker rating on DB-58 to 63 A","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set the ELCB and breaker rating on DB-64 to 63 A","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set the ELCB and breaker rating on EDB-59 to 40 A","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"upgrade the incomer on db-52 to 160 amps","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"upgrade the incomer on smdb-61 to 160 amps","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"upgrade the incomer on mdb-56 to 630 amps","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"upgrade the incomer on mcc-84 to 400 amps","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"upgrade the incomer on mdb-56 to 250 amps","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"assign 80 kVA load to ESMDB 68","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"assign 80 kVA load to EDB 73","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"assign 80 kVA load to DB 52","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"assign 125 kVA load to MCC 84","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"assign 125 kVA load to ESMDB 68","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"estimate the VCB cable size for ESMDB-62","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"estimate the ATS cable size for MDB-63","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"estimate the sub-main cable size for SMDB-67","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"estimate the ATS cable size for SMDB-54","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"estimate the VCB cable size for SMDB-54","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"choose a 3P+N MCB rating for DB-52-C1","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"choose a 3P+N MCB rating for ESMDB-68-C2","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"choose a 3P MCB rating for SMDB-61-C2","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"choose a 3P MCB rating for ESMDB-68-C2","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"choose a 3P MCB rating for DB-52-C1","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"suggest an RCD protective device rating for db-86","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"suggest an RCD protective device rating for db-71","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"suggest an RCD protective device rating for edb-77","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"suggest an RCD protective device rating for db-64","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"suggest an RCD protective device rating for db-58","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"auto-size the rising main busbar for MDB-63","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"auto-size the rising main busbar for ESMDB-62","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"auto-size the rising main busbar for SMDB-79","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"auto-size the rising main busbar for SMDB-67","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"auto-size the rising main busbar for MDB-51","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"rate the ATS incomer at MCC 84 for 60 kW","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"rate the ATS incomer at EDB 73 for 90 kW","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"rate the ATS incomer at DB 52 for 150 kW","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"rate the ATS incomer at MCC 84 for 90 kW","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"rate the ATS incomer at DB 52 for 60 kW","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"sz the 150 sqmm feeder cble on db-86","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"sz the 50 sqmm feeder cble on edb-59","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"sz the 95 sqmm feeder cble on db-58","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"sz the 150 sqmm feeder cble on edb-77","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"sz the 35 sqmm feeder cble on db-71","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"calculate the fault withstand rating for MDB 51 VCB","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"calculate the fault withstand rating for MDB 63 VCB","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"calculate the fault withstand rating for ESMDB 62 VCB","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"calculate the fault withstand rating for SMDB 79 VCB","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"calculate the fault withstand rating for SMDB 54 VCB","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"upsze the feeder breaker on DB-58 pls","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"upsze the feeder breaker on DB-64 pls","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"upsze the feeder breaker on DB-71 pls","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"upsze the feeder breaker on DB-86 pls","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"upsze the feeder breaker on EDB-77 pls","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"delete EDB-77 and DB-53 from the job","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"delete DB-64 and EDB-81 from the job","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"delete DB-86 and DB-78 from the job","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"delete EDB-59 and EDB-66 from the job","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"delete DB-64 and DB-78 from the job","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"remove Wing East and all its boards","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"remove Tower G and all its boards","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"remove Block 11 and all its boards","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"remove Tower H and all its boards","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"remove Annex 2 and all its boards","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"delete 2F in Tower G","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"delete GF in Tower H","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"delete RF in Tower H","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"delete 2F in Annex 2","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"delete 3F in Villa 31","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}

@@ -96,3 +96,18 @@ Round 8 with the rules reader first (`--rules-first`, rules cache `.venv/rules-t
 | Old (950) | rules first | not run | 916 (96 %), refusals 138 / 138 |
 
 Round 9 new test, model alone, per class: add circuits 95, copy board 92, add board 92, issue revision 92, delete board 88, delete circuit 100, move board 98, rename building 95, rename level 100, refusals 93 %. Pass mark is still missed: delete board is under 90 % and refusals are not 100 %.
+
+### Round 10 ("design wording", resumed from round 9)
+
+Data: `train-design.jsonl` (1,517 lines) and `testset-design.jsonl` (343 lines) from `templates-design-train.ts` / `templates-design-test.ts` (disjoint value pools, tags 10–49 and 50–89), which map engineers' loose wording and abbreviations (MCCB, ELCB, ATS, rising main, spare way, 3P+N, "feed from", "tap off") onto the existing commands and questions. Requests to choose, size or set a rating, cable, breaker or load stay refusals (plan D4). Also `train-change-r10.jsonl` (loose delete-board wording, multi-target move and delete refusals). `train.py` drops old single-board deletes "from the project" too (129 old lines in all). Mix: 12,000 old lines (a third refusals; round 9 used 6,000), the create / change data, and the extra files repeated twice; 3,000 iterations at 5e-5 from the round 9 adapter. Memory: free memory fell to 5–10 % and swap peaked near 3.5 GB of 4 GB during training; no crash.
+
+Provenance: the sentence wording of `templates-design-train.ts`, `templates-design-test.ts` (and the three files named earlier) was drafted by Gemini from a written brief and kept or dropped by the tests; `train-change-r9/r10` templates were written by us.
+
+| Set | Model alone | Rules first |
+|---|---|---|
+| New create / change test (479) | 459 (96 %), refusals 120 / 120 | 432 (90 %), refusals 120 / 120 |
+| Design wording test (343) | 326 (95 %), refusals 105 / 105 | 302 (88 %), refusals 105 / 105 |
+| Old test (950) | 880 (93 %), refusals 123 / 138 | 916 (96 %), refusals 138 / 138 |
+| Unseen `fresh5` (171), scored once | 156 (91 %), refusals 44 / 45 | 137 (80 %), refusals 45 / 45 |
+
+Per class on the new test, model alone: add circuits 98, copy 95, add board 92, issue revision 88, delete board 98, delete circuit 100, move board 98, rename building 90, rename level 92 %. The pass mark (95 % overall, 90 % per class, every refusal refused) is met on the new and design tests but not on `fresh5` (issue revision 64 %, rename building 79 %, one refusal missed) nor by the old-test refusals (89 %). Reports: `r10-*.md`. No data was written from `fresh5` failures.

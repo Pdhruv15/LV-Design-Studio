@@ -4,6 +4,8 @@ import type { Reading } from '../../src/assistant/reader';
 import {
   buildExpected,
   combinations,
+  substitute,
+  type DesignTemplate,
   renderText,
   seeded,
   type ChangeRefusal,
@@ -14,8 +16,10 @@ import { buildLeakChecker } from './generate';
 import { normalise } from './normalise';
 import { readCommandAll } from './reading';
 import { CHANGE_TEST_REFUSALS, CHANGE_TEST_TEMPLATES } from './templates-change-test';
-import { CHANGE_TRAIN_REFUSALS, CHANGE_TRAIN_REFUSALS_MORE, CHANGE_TRAIN_REFUSALS_R9, CHANGE_TRAIN_TEMPLATES, CHANGE_TRAIN_TEMPLATES_R9 } from './templates-change-train';
+import { CHANGE_TRAIN_REFUSALS, CHANGE_TRAIN_REFUSALS_MORE, CHANGE_TRAIN_REFUSALS_R10, CHANGE_TRAIN_REFUSALS_R9, CHANGE_TRAIN_TEMPLATES, CHANGE_TRAIN_TEMPLATES_R10, CHANGE_TRAIN_TEMPLATES_R9 } from './templates-change-train';
 import { classOf, validateReading } from './validate';
+import { DESIGN_TEST_TEMPLATES } from './templates-design-test';
+import { DESIGN_TRAIN_TEMPLATES } from './templates-design-train';
 
 /**
  * Datasets for the create and change commands (plan step 4), kept apart from the 15-class datasets so those stay
@@ -64,6 +68,37 @@ function fromTemplates(
   return rows;
 }
 
+/** The app's own refusal messages, taken from the reader so they cannot drift. */
+function refusalFor(kind: 'engineering-value' | 'edit' | 'too-many' | 'not-supported'): Reading {
+  const probe = {
+    'engineering-value': 'select cable size for DB-45',
+    edit: 'delete DB-1 and DB-2',
+    'too-many': 'add 150 DBs',
+    'not-supported': 'print DB-91',
+  }[kind];
+  const r = readCommandAll(probe);
+  if (r.type !== 'refused' || r.reason !== kind) throw new Error(`probe for ${kind} is not refused as ${kind}`);
+  return r;
+}
+
+function fromDesign(templates: readonly DesignTemplate[], seed: number): ChangeRow[] {
+  const rng = seeded(seed);
+  const rows: ChangeRow[] = [];
+  const seen = new Set<string>();
+  for (const t of templates) {
+    for (const values of combinations(t.text, t.slots, t.take ?? 6, rng)) {
+      const text = renderText(t.text, values);
+      if (/[{}]/.test(text)) continue; // a placeholder that was not a known token (for example one with a digit)
+      const n = normalise(text);
+      if (seen.has(n)) continue;
+      seen.add(n);
+      const expected = 'refuse' in t.expect ? refusalFor(t.expect.refuse) : (substitute(t.expect.raw, values) as Reading);
+      rows.push({ text, expected });
+    }
+  }
+  return rows;
+}
+
 function fromSentences(): ChangeRow[] {
   const rows: ChangeRow[] = [];
   const seen = new Set<string>();
@@ -89,16 +124,20 @@ function readJsonl(dir: string, file: string): ChangeRow[] {
 export interface ChangeBundle {
   train: ChangeRow[];
   r9: ChangeRow[];
+  r10: ChangeRow[];
   valid: ChangeRow[];
   test: ChangeRow[];
   fresh5: ChangeRow[];
+  designTrain: ChangeRow[];
+  designTest: ChangeRow[];
   relabel: Array<{ file: string; text: string; was: string; expected: Reading }>;
 }
 
 export function generateChange(dir: string): ChangeBundle {
   const test = fromTemplates(CHANGE_TEST_TEMPLATES, CHANGE_TEST_REFUSALS, 5001);
   const fresh5 = fromSentences();
-  const heldOut = [...test, ...fresh5].map((r) => r.text);
+  const designTest = fromDesign(DESIGN_TEST_TEMPLATES, 6001);
+  const heldOut = [...test, ...fresh5, ...designTest].map((r) => r.text);
   const leaks = buildLeakChecker(heldOut);
   const all = fromTemplates(CHANGE_TRAIN_TEMPLATES, [...CHANGE_TRAIN_REFUSALS, ...CHANGE_TRAIN_REFUSALS_MORE], 4001).filter((r) => !leaks(r.text));
   // Every tenth training line is held out for validation (the mlx trainer reports loss on it).
@@ -115,7 +154,9 @@ export function generateChange(dir: string): ChangeBundle {
     }
   }
   const r9 = fromTemplates(CHANGE_TRAIN_TEMPLATES_R9, CHANGE_TRAIN_REFUSALS_R9, 4009).filter((r) => !leaks(r.text));
-  return { train, r9, valid, test, fresh5, relabel };
+  const r10 = fromTemplates(CHANGE_TRAIN_TEMPLATES_R10, CHANGE_TRAIN_REFUSALS_R10, 4010).filter((r) => !leaks(r.text));
+  const designTrain = fromDesign(DESIGN_TRAIN_TEMPLATES, 6009).filter((r) => !leaks(r.text));
+  return { train, r9, r10, valid, test, fresh5, designTrain, designTest, relabel };
 }
 
 const toJsonl = (rows: readonly unknown[]): string => rows.map((r) => JSON.stringify(r)).join('\n') + (rows.length ? '\n' : '');
@@ -125,8 +166,11 @@ export function writeChange(dir: string): ChangeBundle {
   writeFileSync(join(dir, 'train-change.jsonl'), toJsonl(b.train));
   writeFileSync(join(dir, 'valid-change.jsonl'), toJsonl(b.valid));
   writeFileSync(join(dir, 'train-change-r9.jsonl'), toJsonl(b.r9));
+  writeFileSync(join(dir, 'train-change-r10.jsonl'), toJsonl(b.r10));
   writeFileSync(join(dir, 'testset-change.jsonl'), toJsonl(b.test));
   writeFileSync(join(dir, 'fresh5.jsonl'), toJsonl(b.fresh5));
+  writeFileSync(join(dir, 'train-design.jsonl'), toJsonl(b.designTrain));
+  writeFileSync(join(dir, 'testset-design.jsonl'), toJsonl(b.designTest));
   writeFileSync(join(dir, 'relabel-legacy.jsonl'), toJsonl(b.relabel));
   return b;
 }

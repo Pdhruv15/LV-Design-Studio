@@ -1,0 +1,224 @@
+{"text":"remove DB-24 from the project","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-24"}}}
+{"text":"remove DB-19 from the project","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-19"}}}
+{"text":"remove DB-41 from the project","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-41"}}}
+{"text":"remove DB-12 from the project","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-12"}}}
+{"text":"remove DB-33 from the project","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-33"}}}
+{"text":"remove EDB-26 from the project","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-26"}}}
+{"text":"remove MCC-31 from the project","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"MCC-31"}}}
+{"text":"remove SMDB-21 from the project","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"SMDB-21"}}}
+{"text":"remove DB-13 from the project","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-13"}}}
+{"text":"remove DB-28 from the project","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-28"}}}
+{"text":"delete DB-41 from the schedule","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-41"}}}
+{"text":"delete DB-24 from the schedule","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-24"}}}
+{"text":"delete DB-19 from the schedule","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-19"}}}
+{"text":"delete DB-28 from the schedule","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-28"}}}
+{"text":"delete DB-33 from the schedule","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-33"}}}
+{"text":"delete DB-12 from the schedule","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-12"}}}
+{"text":"delete MCC-31 from the schedule","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"MCC-31"}}}
+{"text":"delete ESMDB-36 from the schedule","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"ESMDB-36"}}}
+{"text":"delete DB-13 from the schedule","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-13"}}}
+{"text":"delete EDB-26 from the schedule","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-26"}}}
+{"text":"lose db-28 from the project","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-28"}}}
+{"text":"lose db-24 from the project","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-24"}}}
+{"text":"lose esmdb-36 from the project","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"ESMDB-36"}}}
+{"text":"lose db-33 from the project","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-33"}}}
+{"text":"lose db-12 from the project","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-12"}}}
+{"text":"lose smdb-21 from the project","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"SMDB-21"}}}
+{"text":"lose edb-17 from the project","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-17"}}}
+{"text":"lose db-41 from the project","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-41"}}}
+{"text":"lose db-13 from the project","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-13"}}}
+{"text":"lose edb-26 from the project","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-26"}}}
+{"text":"pull SMDB-21 out of the schedule","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"SMDB-21"}}}
+{"text":"pull ESMDB-36 out of the schedule","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"ESMDB-36"}}}
+{"text":"pull DB-24 out of the schedule","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-24"}}}
+{"text":"pull DB-19 out of the schedule","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-19"}}}
+{"text":"pull DB-33 out of the schedule","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-33"}}}
+{"text":"pull EDB-17 out of the schedule","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-17"}}}
+{"text":"pull DB-13 out of the schedule","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-13"}}}
+{"text":"pull DB-28 out of the schedule","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-28"}}}
+{"text":"pull EDB-26 out of the schedule","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-26"}}}
+{"text":"pull DB-41 out of the schedule","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-41"}}}
+{"text":"omit ESMDB-36 from the riser","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"ESMDB-36"}}}
+{"text":"omit EDB-17 from the riser","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-17"}}}
+{"text":"omit EDB-26 from the riser","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-26"}}}
+{"text":"omit DB-33 from the riser","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-33"}}}
+{"text":"omit DB-13 from the riser","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-13"}}}
+{"text":"omit DB-19 from the riser","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-19"}}}
+{"text":"omit DB-12 from the riser","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-12"}}}
+{"text":"omit DB-24 from the riser","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-24"}}}
+{"text":"omit DB-41 from the riser","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-41"}}}
+{"text":"omit MCC-31 from the riser","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"MCC-31"}}}
+{"text":"strike EDB-26 off the project","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-26"}}}
+{"text":"strike ESMDB-36 off the project","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"ESMDB-36"}}}
+{"text":"strike DB-33 off the project","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-33"}}}
+{"text":"strike DB-24 off the project","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-24"}}}
+{"text":"strike EDB-17 off the project","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-17"}}}
+{"text":"strike DB-12 off the project","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-12"}}}
+{"text":"strike DB-41 off the project","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-41"}}}
+{"text":"strike MCC-31 off the project","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"MCC-31"}}}
+{"text":"strike DB-13 off the project","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-13"}}}
+{"text":"strike DB-28 off the project","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-28"}}}
+{"text":"we dont need DB-13 anymore, delete it","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-13"}}}
+{"text":"we dont need MCC-31 anymore, delete it","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"MCC-31"}}}
+{"text":"we dont need DB-41 anymore, delete it","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-41"}}}
+{"text":"we dont need DB-12 anymore, delete it","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-12"}}}
+{"text":"we dont need ESMDB-36 anymore, delete it","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"ESMDB-36"}}}
+{"text":"we dont need DB-24 anymore, delete it","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-24"}}}
+{"text":"we dont need SMDB-21 anymore, delete it","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"SMDB-21"}}}
+{"text":"we dont need DB-19 anymore, delete it","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-19"}}}
+{"text":"we dont need DB-33 anymore, delete it","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-33"}}}
+{"text":"we dont need EDB-17 anymore, delete it","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-17"}}}
+{"text":"remove EDB 26.","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-26"}}}
+{"text":"remove DB 33.","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-33"}}}
+{"text":"remove ESMDB 36.","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"ESMDB-36"}}}
+{"text":"remove EDB 17.","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-17"}}}
+{"text":"remove DB 41.","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-41"}}}
+{"text":"remove DB 12.","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-12"}}}
+{"text":"remove DB 28.","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-28"}}}
+{"text":"remove MCC 31.","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"MCC-31"}}}
+{"text":"remove DB 19.","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-19"}}}
+{"text":"remove SMDB 21.","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"SMDB-21"}}}
+{"text":"delete board DB-41.","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-41"}}}
+{"text":"delete board DB-13.","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-13"}}}
+{"text":"delete board ESMDB-36.","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"ESMDB-36"}}}
+{"text":"delete board SMDB-21.","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"SMDB-21"}}}
+{"text":"delete board EDB-17.","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-17"}}}
+{"text":"delete board DB-12.","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-12"}}}
+{"text":"delete board EDB-26.","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-26"}}}
+{"text":"delete board DB-19.","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-19"}}}
+{"text":"delete board DB-28.","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-28"}}}
+{"text":"delete board DB-24.","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-24"}}}
+{"text":"bin SMDB 21","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"SMDB-21"}}}
+{"text":"bin EDB 17","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-17"}}}
+{"text":"bin DB 24","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-24"}}}
+{"text":"bin DB 28","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-28"}}}
+{"text":"bin DB 12","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-12"}}}
+{"text":"bin DB 13","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-13"}}}
+{"text":"bin DB 33","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-33"}}}
+{"text":"bin ESMDB 36","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"ESMDB-36"}}}
+{"text":"bin MCC 31","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"MCC-31"}}}
+{"text":"bin EDB 26","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-26"}}}
+{"text":"ditch the DB-12 panel","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-12"}}}
+{"text":"ditch the EDB-26 panel","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-26"}}}
+{"text":"ditch the SMDB-21 panel","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"SMDB-21"}}}
+{"text":"ditch the EDB-17 panel","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-17"}}}
+{"text":"ditch the MCC-31 panel","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"MCC-31"}}}
+{"text":"ditch the DB-41 panel","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-41"}}}
+{"text":"ditch the DB-28 panel","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-28"}}}
+{"text":"ditch the DB-33 panel","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-33"}}}
+{"text":"ditch the DB-19 panel","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-19"}}}
+{"text":"ditch the DB-13 panel","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-13"}}}
+{"text":"take ESMDB-36 out","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"ESMDB-36"}}}
+{"text":"take DB-28 out","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-28"}}}
+{"text":"take DB-19 out","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-19"}}}
+{"text":"take SMDB-21 out","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"SMDB-21"}}}
+{"text":"take EDB-17 out","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-17"}}}
+{"text":"take EDB-26 out","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-26"}}}
+{"text":"take DB-33 out","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-33"}}}
+{"text":"take DB-12 out","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-12"}}}
+{"text":"take MCC-31 out","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"MCC-31"}}}
+{"text":"take DB-13 out","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-13"}}}
+{"text":"drop esmdb-36","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"ESMDB-36"}}}
+{"text":"drop db-24","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-24"}}}
+{"text":"drop mcc-31","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"MCC-31"}}}
+{"text":"drop db-41","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-41"}}}
+{"text":"drop db-33","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-33"}}}
+{"text":"drop edb-17","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-17"}}}
+{"text":"drop db-12","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-12"}}}
+{"text":"drop db-28","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-28"}}}
+{"text":"drop db-13","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-13"}}}
+{"text":"drop db-19","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-19"}}}
+{"text":"erase DB-33 please","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-33"}}}
+{"text":"erase EDB-17 please","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-17"}}}
+{"text":"erase DB-28 please","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-28"}}}
+{"text":"erase DB-12 please","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-12"}}}
+{"text":"erase EDB-26 please","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-26"}}}
+{"text":"erase MCC-31 please","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"MCC-31"}}}
+{"text":"erase ESMDB-36 please","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"ESMDB-36"}}}
+{"text":"erase DB-13 please","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-13"}}}
+{"text":"erase SMDB-21 please","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"SMDB-21"}}}
+{"text":"erase DB-19 please","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-19"}}}
+{"text":"get rid of esmdb 36","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"ESMDB-36"}}}
+{"text":"get rid of db 12","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-12"}}}
+{"text":"get rid of db 33","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-33"}}}
+{"text":"get rid of db 19","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-19"}}}
+{"text":"get rid of smdb 21","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"SMDB-21"}}}
+{"text":"get rid of edb 17","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-17"}}}
+{"text":"get rid of db 41","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-41"}}}
+{"text":"get rid of mcc 31","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"MCC-31"}}}
+{"text":"get rid of db 13","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-13"}}}
+{"text":"get rid of db 24","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-24"}}}
+{"text":"cancel board DB-13","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-13"}}}
+{"text":"cancel board DB-33","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-33"}}}
+{"text":"cancel board DB-41","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-41"}}}
+{"text":"cancel board DB-24","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-24"}}}
+{"text":"cancel board ESMDB-36","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"ESMDB-36"}}}
+{"text":"cancel board EDB-17","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-17"}}}
+{"text":"cancel board SMDB-21","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"SMDB-21"}}}
+{"text":"cancel board DB-28","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-28"}}}
+{"text":"cancel board DB-12","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-12"}}}
+{"text":"cancel board DB-19","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-19"}}}
+{"text":"i want EDB-26 gone","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-26"}}}
+{"text":"i want MCC-31 gone","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"MCC-31"}}}
+{"text":"i want DB-33 gone","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-33"}}}
+{"text":"i want DB-19 gone","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-19"}}}
+{"text":"i want SMDB-21 gone","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"SMDB-21"}}}
+{"text":"i want DB-24 gone","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-24"}}}
+{"text":"i want DB-13 gone","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-13"}}}
+{"text":"i want EDB-17 gone","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-17"}}}
+{"text":"i want DB-28 gone","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-28"}}}
+{"text":"i want ESMDB-36 gone","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"ESMDB-36"}}}
+{"text":"remve DB-33","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-33"}}}
+{"text":"remve DB-41","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-41"}}}
+{"text":"remve DB-13","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-13"}}}
+{"text":"remve DB-24","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-24"}}}
+{"text":"remve DB-28","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-28"}}}
+{"text":"remve DB-12","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-12"}}}
+{"text":"remve EDB-17","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-17"}}}
+{"text":"remve EDB-26","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-26"}}}
+{"text":"remve SMDB-21","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"SMDB-21"}}}
+{"text":"remve ESMDB-36","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"ESMDB-36"}}}
+{"text":"delet ESMDB-36","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"ESMDB-36"}}}
+{"text":"delet DB-13","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-13"}}}
+{"text":"delet EDB-26","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-26"}}}
+{"text":"delet EDB-17","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-17"}}}
+{"text":"delet DB-12","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-12"}}}
+{"text":"delet DB-41","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-41"}}}
+{"text":"delet DB-28","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-28"}}}
+{"text":"delet SMDB-21","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"SMDB-21"}}}
+{"text":"delet DB-24","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-24"}}}
+{"text":"delet MCC-31","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"MCC-31"}}}
+{"text":"kill EDB-17","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-17"}}}
+{"text":"kill DB-19","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-19"}}}
+{"text":"kill SMDB-21","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"SMDB-21"}}}
+{"text":"kill DB-33","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-33"}}}
+{"text":"kill DB-28","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-28"}}}
+{"text":"kill ESMDB-36","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"ESMDB-36"}}}
+{"text":"kill DB-41","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-41"}}}
+{"text":"kill DB-12","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-12"}}}
+{"text":"kill MCC-31","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"MCC-31"}}}
+{"text":"kill EDB-26","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EDB-26"}}}
+{"text":"relocate DB-19, DB-28 below SMDB-14","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"relocate DB-13, DB-41 below SMDB-22","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"relocate SMDB-21, ESMDB-36 below SMDB-29","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"relocate DB-19, DB-41 below ESMDB-18","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"shift EDB-17 and EDB-26 onto SMDB-11","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"shift SMDB-21 and DB-28 onto MDB-25","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"shift SMDB-21 and DB-33 onto MDB-25","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"shift DB-13 and ESMDB-36 onto SMDB-29","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"delete DB-13, SMDB-21 and MCC-31","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"delete EDB-17, DB-28 and DB-41","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"delete DB-19, SMDB-21 and ESMDB-36","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"delete DB-12, DB-24 and DB-41","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"remove DB-19 plus EDB-26","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"remove DB-19 plus DB-33","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"remove DB-24 plus ESMDB-36","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"remove DB-13 plus DB-28","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"delete level 2F in Tower B","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"delete level B1 in Tower A","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"delete level GF in Tower A","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"delete level 2F in Wing North","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"delete Tower B","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"delete Tower A","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"delete Block 9","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"delete Villa 7","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
