@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.555', date: '2026-12-20',
+    items: [
+      { title: 'MV side: manage substations from the tree', text: 'The MV tree header now has + to add a substation (on the selected loop), and edit, move up, move down and delete buttons for the selected substation, like the panel tree.' }
+    ]
+  },
+  {
     version: '2.554', date: '2026-12-20',
     items: [
       { title: 'MV relay grading: suggest settings', text: 'Each grading chain on the MV side tab has a Suggest settings… button. It proposes the lowest pick-up and TMS (or time) for the tee-off relay and the MV incomer relay that meet the inrush, LV breaker, grading and earth fault checks, grading below the grid upstream relay. Fuses and the network operator\'s upstream relay are never changed, and nothing changes until you press Apply.' }
