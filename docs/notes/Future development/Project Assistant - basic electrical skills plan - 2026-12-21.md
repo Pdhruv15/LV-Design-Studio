@@ -16,7 +16,7 @@ Scope fact: the app reads 24 classes today (`src/assistant/reader.ts`): setup ki
 |---|---|---|---|---|
 | S1 | Find / show a board by engineer name ("incomer board", "main LV panel", "riser DB 3F", "essential SMDB") | goto / get_panel / list_panels | — | choosing which board is right |
 | S2 | Ask for a result in own words: VD, fault level / PSCC, loading, MD, "worst circuit", "anything failing", "what changed" | get_panel, circuit_results (filter vdPct / faultKa / loadingPct), run_checks, list_changes, project_summary | "what size should it be" | explaining the standard |
-| S3 | Open a screen by trade word: cable schedule, load schedule, SLD, drawings, BOQ, earthing sheet, calc report | goto views | — | MV / calc screens not in the six views: answer `unclear` (ask) |
+| S3 | Open a screen by trade word: cable schedule, load schedule, SLD, drawings, BOQ, earthing sheet, calc report | goto views | — | screens outside the six views (cable schedule, earthing sheet, calc report, relay curves): refused `not-supported` |
 | S4 | LV board vocabulary → the nine create / change commands (spare ways, "feed from", "tap off", clone, dup, RCD way, ATS panel as DB) | addCircuits, addBoard, copyBoard, moveBoard, deleteBoard, rename… | multi-board edits; "delete the level / building" | |
 | S5 | Hierarchy phrasing: "1 MDB feeding 3 SMDB, 2 DBs per floor", ring / riser wording for LV | boards setup | > 50 boards | |
 | S6 | Revision wording: "issue rev B for tender", "IFC", "as-built" | issueRevision | — | |
@@ -54,4 +54,5 @@ Weakness evidence: `tools/assistant-model/r10-*.md` — old-test refusals 89 %, 
 
 1. Provider terms on training with AI-written wording (plan D4 / decision 4) are still unchecked: a model trained on Gemini-drafted wording must not ship until checked. Does not block training here; blocks shipping.
 2. S7: should "add an RMU" be refused `not-supported` (this plan) or should the app later get MV commands? Needs a UI proposal; not built here.
-3. S3: "earthing sheet / cable schedule" have no goto view; plan answers `unclear` (ask) rather than inventing a view.
+3. S3: "earthing sheet / cable schedule" have no goto view; built as refused `not-supported` (the data format has no `unclear` label). A later goto view would need a UI proposal.
+4. S5 (hierarchy phrasing) was left to the existing boards data: no new templates.
