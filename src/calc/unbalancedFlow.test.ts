@@ -117,8 +117,8 @@ describe('unbalanced load flow', () => {
     const r = runCalculations(p);
     const data: CalcData = { project: p, results: r.results, earthing: r.earthing, selectivity: r.selectivity };
     const s = buildSection('phase', data, scopeOf(p, { boards: [], downstream: true }));
-    expect(s.tables.map((t) => t.title)).toContain('Unbalanced load flow — busbars');
-    const db = s.tables.find((t) => t.title === 'Unbalanced load flow — busbars')!.rows.find((x) => x[0] === 'DB')!;
+    expect(s.tables.map((t) => t.title)).toContain('Board phase balance and unbalanced voltages');
+    const db = s.tables.find((t) => t.title === 'Board phase balance and unbalanced voltages')!.rows.find((x) => x[0] === 'DB')!;
     expect(db[db.length - 1]).toMatchObject({ s: 'bad' });
     expect(s.method.some((l) => /backward \/ forward sweep/.test(l))).toBe(true);
     expect(unresolvedChecks([s]).some((u) => u.item === 'DB' && u.check === 'Neutral (A)' && u.status === 'bad')).toBe(true);

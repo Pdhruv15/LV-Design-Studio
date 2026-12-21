@@ -18,9 +18,21 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.548', date: '2026-12-20',
+    version: '2.552', date: '2026-12-21',
     items: [
       { title: 'Design CAD: MEASUREGEOM and OOPS', text: 'Design CAD: MEASUREGEOM (MEA) measures a distance, radius, angle or area; OOPS (OO) brings back what the last Erase removed.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.549', date: '2026-12-20',
+    items: [
+      { title: 'Reports: shorter, with appendices', text: 'Each study in the calculation and design reports now shows its basis, governing values and every failure; full listings move to an appendix per study, and repeated warnings are counted per board. The calculation report drops from 28 to 18 pages.' }
+    ]
+  },
+  {
+    version: '2.548', date: '2026-12-20',
+    items: [
+      { title: 'Reports: one cover page', text: 'Calculation reports, design reports and issue packages open with one cover page: project details, revision history and sign-off. The calculation record moves to the last appendix, and a single study prints on its own without the report wrapper.' }
     ]
   },
   {

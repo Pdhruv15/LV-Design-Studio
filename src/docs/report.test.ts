@@ -28,23 +28,58 @@ describe('calculation report page 1', () => {
     for (const v of ['CR-001', 'A. Engineer', 'B. Checker', 'C. Approver']) expect(set).toContain(v);
   });
 
-  it('shows 10 items needing attention on page 1 and lists every one after the summary', () => {
+  it('groups repeated benign warnings by board on summary page and lists every FAIL individually without a 3-page dump', () => {
+    // On sampleProject: 0 fails, repeated partial-selectivity warnings are grouped into 1 row per board (no multi-page dump).
+    const sampleHtml = buildReportHtml(sampleProject);
+    const sampleSummary = sampleHtml.slice(sampleHtml.indexOf('id="summary"'), sampleHtml.indexOf('id="basis"'));
+    expect(sampleSummary).toContain('grouped by board');
+    expect(sampleSummary).toContain('21 pairs — partial selectivity');
+    expect(sampleSummary).not.toContain('Items needing attention (all');
+    expect(sampleSummary).not.toContain('<th>Value</th>');
+    expect(sampleHtml).not.toMatch(/Overall status: <b class="ok">/);
+    expect(sampleHtml).toMatch(/Overall status: <span class="ok"><span class="st">PASS<\/span><\/span>/);
+
+    // When failures exist, every single FAIL is listed individually on the summary page with boxed FAIL status.
     const p = { ...sampleProject, vdLimitPct: 0.01 };
     const html = buildReportHtml(p);
-    const n = Number(html.match(/Needs attention \((\d+)\)/)?.[1]);
-    expect(n).toBeGreaterThan(10);
-    expect(html).toContain(`…and ${n - 10} more`);
-    // Nothing left out: the full list has one row per unresolved check, each with its status.
-    const all = html.match(/<h2[^>]*>(?:<a class="dest"[^>]*><\/a>)?Items needing attention \(all (\d+)\)<\/h2>\s*<table[\s\S]*?<\/table>/);
-    expect(Number(all?.[1])).toBe(n);
-    expect(all![0].match(/<tr><td class="(bad|warn)">/g)).toHaveLength(n);
-    expect(all![0].match(/<tbody>[\s\S]*<\/tbody>/)![0]).not.toMatch(/>PASS</);
-    // Rule 4: no separate Value column repeating the status word, and FAIL is boxed via statusSpan.
-    expect(all![0]).not.toContain('<th>Value</th>');
-    expect(all![0]).toContain('<td class="bad"><span class="st">FAIL</span></td>');
-    // Overall PASS stays plain (<span class="ok">), not bold (<b>).
-    expect(buildReportHtml(sampleProject)).not.toMatch(/Overall status: <b class="ok">/);
-    expect(buildReportHtml(sampleProject)).toMatch(/Overall status: <span class="ok"><span class="st">PASS<\/span><\/span>/);
+    const summaryPart = html.slice(html.indexOf('id="summary"'), html.indexOf('id="basis"'));
+    const failCount = Number(summaryPart.match(/Needs attention \((\d+) fail/)?.[1]);
+    expect(failCount).toBeGreaterThan(10);
+    expect(summaryPart.match(/<span class="bad"><span class="st">FAIL<\/span><\/span>/g)).toHaveLength(failCount);
+    expect(summaryPart).not.toContain('…and ');
+    expect(summaryPart).not.toContain('Items needing attention (all');
+  });
+
+  it('has one cover page, lean study bodies referencing per-study appendices, and Calculation record as the last appendix', () => {
+    const html = buildReportHtml({ ...sampleProject, calcReportDocNo: 'CR-001', info: { ...sampleProject.info, owner: 'Acme Client' } });
+    expect(html.match(/class="cover"/g)).toHaveLength(1);
+    expect(html).not.toContain('class="doc-control"');
+    const cover = html.slice(html.indexOf('<section class="cover"'), html.indexOf('</section>'));
+    for (const text of [sampleProject.name, 'Acme Client', 'Calculation report', 'CR-001', 'Revision history', 'Prepared by', 'Checked by', 'Approved by']) expect(cover).toContain(text);
+    // Body keeps lean tables (no per-section Input/Design criteria/Method/Result boilerplate, no embedded Cable schedule)
+    const bodyPart = html.slice(html.indexOf('id="calc-1"'), html.indexOf('class="calc appendix"'));
+    expect(bodyPart).not.toContain('<h3>Input</h3>');
+    expect(bodyPart).not.toContain('<h3>Design criteria</h3>');
+    expect(bodyPart).not.toContain('<h3>Method</h3>');
+    expect(bodyPart).not.toContain('<h3>Result</h3>');
+    expect(bodyPart).not.toContain('Capacity verification');
+    expect(bodyPart).not.toContain('Main boards</h3>');
+    expect(bodyPart).not.toContain('Breaker breaking capacity</h3>');
+    expect(bodyPart).not.toContain('Impedance data in per unit');
+    expect(bodyPart).not.toContain('DB-GF1-R1');
+    expect(bodyPart).toContain('Full listing:');
+    expect(bodyPart).toContain('Appendix A');
+    // Full per-circuit listings sit in titled per-study appendices at the end, ending with Calculation record
+    const appPart = html.slice(html.indexOf('class="calc appendix"'));
+    expect(appPart).toContain('Appendix A — Cable and breaker sizing — full circuit listing');
+    expect(appPart).toContain('Appendix B — Load flow and voltage drop — full feeder listing');
+    expect(appPart).toContain('Appendix C — Short circuit study — detailed fault tables');
+    expect(appPart).toContain('Appendix D — Earth fault loop — full circuit listing');
+    expect(appPart).toContain('Appendix E — Protection discrimination — full breaker pairs');
+    expect(appPart).toContain('Appendix F — Calculation record');
+    expect(appPart).toContain('DB-GF1-R1');
+    expect(html.indexOf('id="app-F"')).toBeGreaterThan(html.indexOf('id="assumptions"'));
+    expect(html).not.toContain('Cable schedule');
   });
 
   it('has a page-numbered running header and footer with doc no · rev · date and no app version clutter', () => {

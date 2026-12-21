@@ -26,7 +26,7 @@ export interface ReportMeta {
   checkedBy?: string;
   approvedBy?: string;
   issueStatus?: ReportIssueStatus;
-  date?: string;
+  date?: string | number | Date;
 }
 
 /** Report data / view model of the document frame: everything the cover,
@@ -100,14 +100,33 @@ const rows = (r: [string, string][]) => r.map(([k, v]) => `<tr><th>${esc(k)}</th
 
 // ---- Cover ---------------------------------------------------------------------
 
-/** Cover page: identification only. `extra` rows (scope, studies, system) and
- * the `foot` note come from the report being built. */
+/** Compact revision history (up to `max` most recent revisions, newest first). */
+export function revisionHistoryHtml(d: ReportDoc, max = 4): string {
+  const recent = [...d.revisions].reverse().slice(0, max);
+  if (!recent.length) return '<p class="warning cover-rev-note">No revision has been issued for this project. This report is an unissued draft.</p>';
+  return `<table class="revs"><thead><tr><th>Rev.</th><th>Date</th><th>Description</th><th>By</th></tr></thead><tbody>${recent
+    .map((r) => `<tr><td>${esc(r.id)}</td><td>${esc(r.date)}</td><td>${esc(r.description)}</td><td>${valueOrMissing(r.by)}</td></tr>`).join('')}</tbody></table>`;
+}
+
+/** Compact Prepared / Checked / Approved sign-off table. */
+export function signOffHtml(d: ReportDoc): string {
+  return `<table class="sign">
+    <thead><tr><th>Role</th><th>Name</th><th>Signature</th><th>Date</th></tr></thead>
+    <tbody>${([['Prepared by', d.preparedBy], ['Checked by', d.checkedBy], ['Approved by', d.approvedBy]] as const)
+      .map(([k, v]) => `<tr><th>${k}</th><td>${valueOrMissing(v)}</td><td class="sig"></td><td class="sig"></td></tr>`).join('')}</tbody>
+  </table>`;
+}
+
+/** ONE cover page: identification, compact revision history (last 4), and
+ * prepared / checked / approved sign-off. `extra` rows (scope, studies, system)
+ * and the `foot` note come from the report being built. */
 export function coverPageHtml(d: ReportDoc, extra: [string, string][], foot = ''): string {
   return `
 <section class="cover">
-  ${isRasterDataUrl(d.logo) ? `<img class="cover-logo" src="${esc(d.logo)}" alt="">` : ''}
-  <p class="kicker">${esc(d.projectName)}</p>
-  <h1>${esc(d.title)}</h1>
+  <div class="cover-head">
+    <div><p class="kicker">${esc(d.projectName)}</p><h1>${esc(d.title)}</h1></div>
+    ${isRasterDataUrl(d.logo) ? `<img class="cover-logo" src="${esc(d.logo)}" alt="">` : ''}
+  </div>
   <table class="meta">
     ${rows([
       ['Project', esc(d.projectName)], ['Project no.', valueOrMissing(d.projectNo)],
@@ -117,38 +136,11 @@ export function coverPageHtml(d: ReportDoc, extra: [string, string][], foot = ''
       ['Document no.', valueOrMissing(d.docNo)], ['Revision', valueOrMissing(revText(d))], ['Date', esc(d.date)], ['Issue status', valueOrMissing(d.issueStatus)]
     ])}
   </table>
-  <table class="sign">
-    <thead><tr><th></th><th>Name</th><th>Signature</th><th>Date</th></tr></thead>
-    <tbody>${([['Prepared by', d.preparedBy], ['Checked by', d.checkedBy], ['Approved by', d.approvedBy]] as const)
-      .map(([k, v]) => `<tr><th>${k}</th><td>${valueOrMissing(v)}</td><td></td><td></td></tr>`).join('')}</tbody>
-  </table>
+  <p class="cover-sub">Revision history</p>
+  ${revisionHistoryHtml(d)}
+  <p class="cover-sub">Prepared, checked and approved</p>
+  ${signOffHtml(d)}
   ${foot}
-</section>`;
-}
-
-// ---- Document control -------------------------------------------------------------
-
-export function documentControlHtml(d: ReportDoc): string {
-  const history = d.revisions.length
-    ? `<table class="revs"><thead><tr><th>Rev.</th><th>Date</th><th>Description</th><th>By</th></tr></thead><tbody>${[...d.revisions].reverse()
-      .map((r) => `<tr><td>${esc(r.id)}</td><td>${esc(r.date)}</td><td>${esc(r.description)}</td><td>${valueOrMissing(r.by)}</td></tr>`).join('')}</tbody></table>`
-    : `<p class="warning">No revision has been issued for this project. This report is an unissued draft.</p>`;
-  return `
-<section class="doc-control" id="doc-control">
-  <h2 class="unnumbered">${destMarker('doc-control', 'Document control')}Document control</h2>
-  <h3>Document information</h3>
-  <table class="meta">${rows([
-    ['Document title', esc(d.title)], ['Document no.', valueOrMissing(d.docNo)], ['Project', esc(d.projectName)], ['Project no.', valueOrMissing(d.projectNo)],
-    ['Current revision', valueOrMissing(revText(d))], ['Issue status', valueOrMissing(d.issueStatus)], ['Date of this print', esc(d.date)]
-  ])}</table>
-  <h3>Revision history</h3>
-  ${history}
-  <h3>Prepared, checked and approved</h3>
-  <table class="sign">
-    <thead><tr><th>Role</th><th>Name</th><th>Signature</th><th>Date</th></tr></thead>
-    <tbody>${([['Prepared by', d.preparedBy], ['Checked by', d.checkedBy], ['Approved by', d.approvedBy]] as const)
-      .map(([k, v]) => `<tr><th>${k}</th><td>${valueOrMissing(v)}</td><td></td><td></td></tr>`).join('')}</tbody>
-  </table>
 </section>`;
 }
 
@@ -200,6 +192,27 @@ export const pageFrame = (d: ReportDoc): PageFrame => ({
 
 // ---- Typography and layout -----------------------------------------------------------------
 
+/** Shared cover page styles: ONE page with identification, compact revision history and sign-off. */
+export const COVER_CSS = `
+    .cover { break-after: page; border-top: ${P.heavy} solid ${P.rule}; padding-top: 3mm; }
+    .cover-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 6mm; margin-bottom: 2.5mm; }
+    .cover .kicker { color: ${P.ink2}; margin: 0; font-size: 8pt; letter-spacing: .2em; text-transform: uppercase; }
+    .cover h1 { font-size: 18pt; line-height: 1.2; margin: 1mm 0 0; color: ${P.ink}; }
+    .cover-logo { max-height: 15mm; max-width: 60mm; flex: none; }
+    .cover-sub { font-size: 8pt; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: ${P.ink2}; margin: 3mm 0 1mm; }
+    .cover table { border-collapse: collapse; width: 100%; font-size: ${P.table}; margin: 0; }
+    .cover th, .cover td { border: ${P.thin} solid ${P.rule}; padding: 0.75mm 1.6mm; text-align: left; vertical-align: top; }
+    .cover thead th { background: ${P.fill}; font-weight: 700; }
+    .cover .meta th { width: 22%; background: none; font-weight: 400; color: ${P.ink2}; }
+    .cover .meta th, .cover .meta td { border-width: 0 0 0.3pt 0; border-color: ${P.ruleLight}; }
+    .cover .revs th:first-child, .cover .revs td:first-child { width: 10%; }
+    .cover .revs th:nth-child(2), .cover .revs td:nth-child(2) { width: 14%; white-space: nowrap; }
+    .cover .revs th:last-child, .cover .revs td:last-child { width: 18%; }
+    .cover .sign th:first-child { width: 18%; background: ${P.fill}; font-weight: 700; }
+    .cover .sign td { height: 14px; }
+    .cover .cover-rev-note { margin: 1mm 0; padding: 1.4mm 2.5mm; font-size: ${P.table}; }
+    .cover .note { margin-top: 2.5mm; font-size: ${P.small}; color: ${P.ink2}; }`;
+
 /** Report typography (H1/H2/H3, body, tables, notes, warnings, captions) and
  * page layout. Added after REPORT_CSS by the design report. */
 export const REPORT_DOC_CSS = `
@@ -214,12 +227,12 @@ export const REPORT_DOC_CSS = `
     .note { color: ${P.ink2}; font-size: ${P.small}; }
     .caption { color: ${P.ink2}; font-size: ${P.small}; font-style: italic; margin: -4px 0 8px; }
     .sn { margin-right: 6px; } caption { caption-side: top; text-align: left; font-size: ${P.small}; font-weight: 700; color: ${P.ink}; padding: 0 0 1mm; break-after: avoid; }
-    .cover, .doc-control, .toc { break-after: page; }
-    .cover { border-top: ${P.heavy} solid ${P.rule}; padding-top: 4mm; }
-    .cover .kicker { color: ${P.ink2}; margin: 30px 0 0; font-size: 8pt; letter-spacing: .2em; text-transform: uppercase; }
-    .cover-logo { float: right; max-height: 22mm; max-width: 70mm; margin-top: 20px; }
+    .toc { break-after: page; }
+    ${COVER_CSS}
     .meta { width: 70%; } .meta th { width: 28%; background: none; font-weight: 400; color: ${P.ink2}; } .meta th, .meta td { border-width: 0 0 0.3pt 0; border-color: ${P.ruleLight}; }
-    .sign { width: 70%; margin-top: 10px; } .sign th:first-child { width: 20%; } .sign td { height: 18px; }
-    .toc-list { list-style: none; padding: 0; margin: 6px 0; width: 70%; }
-    .toc-list li { padding: 3px 0; border-bottom: 0.3pt dotted ${P.ruleLight}; } .toc-list a { color: inherit; text-decoration: none; display: flex; } .toc-list .pg { margin-left: auto; padding-left: 12px; }
+    .calc-record .meta { width: 100%; } .calc-record .meta th { width: 20%; }
+    .toc-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 6mm; align-items: start; }
+    .toc-grid h3 { margin-top: 0; }
+    .toc-list { list-style: none; padding: 0; margin: 0; width: 100%; }
+    .toc-list li { padding: 2px 0; border-bottom: 0.3pt dotted ${P.ruleLight}; } .toc-list a { color: inherit; text-decoration: none; display: flex; } .toc-list .pg { margin-left: auto; padding-left: 10px; }
     .toc-list .n { display: inline-block; min-width: 34px; margin-right: 8px; font-weight: 700; } .toc-list .l2 { padding-left: 24px; } .toc-list .l3 { padding-left: 48px; }`;

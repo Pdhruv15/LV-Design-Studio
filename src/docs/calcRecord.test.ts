@@ -56,20 +56,31 @@ describe('calculation record', () => {
     expect(html).toContain('Validation status: PRELIMINARY.');
   });
 
-  it('is in the study report after Document control (PDF and Word) and at the end of the design report', async () => {
+  it('is the last appendix in the multi-study report (PDF and Word) and the calculation report, and omitted from a single study', async () => {
     const run = runCalculations(sampleProject);
     const data = { project: run.project, results: run.results, earthing: run.earthing, selectivity: run.selectivity };
     const scope = scopeOf(sampleProject, { boards: [], downstream: true });
-    const sections = [buildSection('sc', data, scope)];
-    const html = buildStudyReportHtml(sampleProject, scope, sections, { title: 'Short circuit' }, {}, { calculatedAt: run.at, current: true });
-    expect(html.indexOf('Calculation record')).toBeGreaterThan(html.indexOf('Document control'));
-    expect(html.indexOf('Calculation record')).toBeLessThan(html.indexOf('Contents'));
+    const sections = [buildSection('sc', data, scope), buildSection('lf', data, scope)];
+    const html = buildStudyReportHtml(sampleProject, scope, sections, { title: 'Design studies' }, {}, { calculatedAt: run.at, current: true });
+    expect(html).not.toContain('class="doc-control"');
+    expect(html.indexOf('class="calc-record"')).toBeGreaterThan(html.lastIndexOf('class="study"'));
+    expect(html.lastIndexOf('class="appendix"')).toBeLessThan(html.indexOf('class="calc-record"'));
+    expect(html).toMatch(/Appendix [A-Z] — Calculation record/);
     expect(html).toContain('results current for the inputs in this report');
-    const xml = await (await JSZip.loadAsync(await docxBytes(buildStudyDocx(sampleProject, scope, sections, { title: 'Short circuit' }, { calculatedAt: run.at, current: true })))).file('word/document.xml')!.async('string');
-    expect(xml).toContain('Calculation record');
+    const xml = await (await JSZip.loadAsync(await docxBytes(buildStudyDocx(sampleProject, scope, sections, { title: 'Design studies' }, { calculatedAt: run.at, current: true })))).file('word/document.xml')!.async('string');
+    expect(xml).toMatch(/Appendix [A-Z] — Calculation record/);
     expect(xml).toContain('Validation status: PRELIMINARY.');
+    expect(xml).not.toContain('Document control');
+    // Single study printed alone has no calculation-record wrapper
+    const singleHtml = buildStudyReportHtml(sampleProject, scope, [sections[0]], { title: 'Short circuit' }, {}, { calculatedAt: run.at, current: true });
+    expect(singleHtml).not.toContain('Calculation record');
+    const singleXml = await (await JSZip.loadAsync(await docxBytes(buildStudyDocx(sampleProject, scope, [sections[0]], { title: 'Short circuit' }, { calculatedAt: run.at, current: true })))).file('word/document.xml')!.async('string');
+    expect(singleXml).not.toContain('Calculation record');
+    // Calculation report puts Calculation record in the last appendix
     const design = buildReportHtml(sampleProject);
-    expect(design).toContain('Calculation record');
+    expect(design).toMatch(/Appendix [A-Z] — Calculation record/);
+    expect(design.lastIndexOf('class="calc appendix"')).toBeLessThan(design.indexOf('class="calc-record"'));
+    expect(design.indexOf('class="calc-record"')).toBeGreaterThan(design.indexOf('id="assumptions"'));
     expect(design).toContain('At the time of this print, from the current inputs');
   });
 });
