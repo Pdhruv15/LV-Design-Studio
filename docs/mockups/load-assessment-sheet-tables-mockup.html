@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Load assessment as group sheets + summary sheet — mockup (app theme)</title>
+<style>
+/* Tokens copied from src/theme/tokens.css — Graphite dark, the app's default palette */
+:root{--bg:#15171A;--panel:#1D2024;--p2:#26292E;--line:#353A41;--line-strong:#4A5058;--tx:#E6E8EB;--mut:#A3ABB5;--acc:#F5B301;--on-acc:#1D2024;--ok:#37d67a;--warn:#f5c04a;--bad:#ff5d6c;--field-line:#6C7580;--row-sub:rgba(255,255,255,.015)}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{width:1952px;background:var(--bg);color:var(--tx);font:13px/18px system-ui,-apple-system,"Segoe UI",sans-serif}
+header{padding:14px 24px;border-bottom:1px solid var(--line);background:var(--panel);display:flex;gap:14px;align-items:center}
+header h1{font-size:16px;margin:0;line-height:20px}
+.crumb{color:var(--mut);font-size:12px}
+.tag{margin-left:auto;padding:3px 10px;border:1px solid var(--line);border-radius:999px;font-size:12px;color:var(--mut)}
+main{padding:16px 24px;display:grid;gap:16px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+h2{font-size:13px;margin:0 0 10px;line-height:18px;display:flex;gap:10px;align-items:center}
+h2 .n{width:20px;height:20px;border-radius:50%;background:var(--acc);color:var(--on-acc);display:inline-grid;place-items:center;font-size:11px;font-weight:700}
+h2 small{font-weight:400;color:var(--mut)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:10px;align-items:flex-end}
+.tabs span{padding:6px 14px;border:1px solid var(--line);border-bottom:none;border-radius:8px 8px 0 0;background:var(--bg);color:var(--mut);font-size:12px}
+.tabs span.on{background:var(--p2);color:var(--tx);font-weight:600;border-color:var(--line-strong);box-shadow:inset 0 2px 0 var(--acc)}
+.tabs span.sum{margin-left:12px;font-weight:600}
+.tabs span.add{border-style:dashed;color:var(--acc)}
+.bar{display:flex;gap:10px;align-items:center;margin-bottom:10px}
+.bar .btn,.bar .fld,.bar .chip,.bar .lbl{white-space:nowrap}
+.bar .lbl{color:var(--mut);font-size:12px}
+.chip{display:inline-flex;gap:6px;align-items:center;padding:3px 10px;border:1px solid var(--line);border-radius:999px;font-size:12px;background:var(--p2);cursor:pointer;user-select:none}
+.chip.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--p2));font-weight:600}
+.chip i{width:12px;height:12px;border:1px solid var(--field-line);border-radius:3px;display:inline-block;position:relative}
+.chip.on i{background:var(--acc);border-color:var(--acc)}
+.chip.on i:after{content:"";position:absolute;left:3px;top:0;width:3px;height:7px;border:solid var(--on-acc);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.btn{padding:4px 12px;border:1px solid var(--field-line);border-radius:6px;background:var(--p2);font-size:12px}
+.btn.p{background:var(--acc);color:var(--on-acc);border-color:var(--acc);font-weight:600}
+.fld{display:inline-flex;gap:6px;align-items:center;font-size:12px;color:var(--mut)}
+.fld b{display:inline-block;min-width:54px;padding:2px 8px;background:var(--p2);border:1px solid var(--field-line);border-radius:4px;color:var(--tx);font-weight:500;text-align:right}
+table.sheet{border-collapse:collapse;width:100%;font-size:12px;table-layout:fixed}
+.sheet th,.sheet td{border:1px solid var(--line);padding:0 6px;height:26px;line-height:18px;text-align:center;overflow:hidden;white-space:nowrap}
+.sheet th{background:var(--p2);font-weight:600;height:40px;white-space:normal;line-height:15px;color:var(--mut)}
+.sheet th.ctl{color:var(--tx);box-shadow:inset 0 -2px 0 var(--acc)}
+.sheet td.l{text-align:left}
+.sheet td.e{background:var(--p2)}                       /* typed cell */
+.sheet td.inh{background:var(--p2);color:var(--mut);font-style:italic} /* typed cell showing the group's value */
+.sheet td.ovr{background:var(--p2);position:relative;font-weight:600;box-shadow:inset 3px 0 0 var(--acc)} /* this item overrides the group */
+.sheet td.c{background:var(--panel)}                    /* calculated */
+.sheet td.gd{background:color-mix(in srgb,var(--acc) 12%,var(--p2));font-weight:600;box-shadow:inset 0 -2px 0 var(--acc)} /* group default (control) */
+.sheet td.grp{background:color-mix(in srgb,var(--acc) 12%,var(--p2));font-weight:700;text-align:left}
+.sheet td.tot{background:color-mix(in srgb,var(--acc) 20%,var(--panel));font-weight:700}
+.sheet td.totl{text-align:right;font-weight:700;background:var(--panel)}
+.sheet td.m{vertical-align:middle;font-weight:700;background:var(--panel)}
+.sheet td.sub{background:var(--panel);color:var(--mut);font-style:italic}
+.sheet td.ng{border:none;background:none}
+.cb{display:inline-block;width:12px;height:12px;border:1px solid var(--field-line);border-radius:3px;vertical-align:-2px;margin-right:5px;position:relative;background:var(--bg)}
+.cb.on{background:var(--acc);border-color:var(--acc)}
+.cb.on:after{content:"";position:absolute;left:3px;top:0;width:3px;height:7px;border:solid var(--on-acc);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.cb.mix{background:var(--bg)}
+.cb.mix:after{content:"";position:absolute;left:2px;top:5px;width:6px;height:2px;background:var(--acc)}
+.note{font-size:12px;color:var(--mut)}
+.note b{color:var(--tx)}
+table.legend{border-collapse:collapse;font-size:12px;width:100%}
+.legend th,.legend td{border-bottom:1px solid var(--line);padding:4px 8px;text-align:left;line-height:18px;vertical-align:top}
+.legend th{color:var(--mut);font-weight:500}
+.sw{display:inline-block;width:18px;height:12px;border:1px solid var(--line-strong);vertical-align:-1px;margin-right:6px;background:var(--p2)}
+.sw.ov{box-shadow:inset 3px 0 0 var(--acc)}
+.sw.gd{background:color-mix(in srgb,var(--acc) 12%,var(--p2));box-shadow:inset 0 -2px 0 var(--acc)}
+.sw.c{background:var(--panel)}
+ul{margin:4px 0 0;padding-left:18px}
+li{margin:2px 0}
+.q{background:color-mix(in srgb,var(--warn) 14%,var(--panel));color:var(--warn);border-radius:8px;padding:8px 12px;font-size:12px}
+.two{display:grid;grid-template-columns:1.25fr 1fr;gap:16px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.card{border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:10px 12px}
+.card .t{font-weight:700;margin-bottom:6px;display:flex;justify-content:space-between}
+.card .t em{font-style:normal;font-weight:400;color:var(--mut);font-size:11px}
+.kv{display:grid;grid-template-columns:130px 1fr;gap:4px 8px;font-size:12px;align-items:center}
+.kv span{color:var(--mut)}
+.kv b{font-weight:500;background:var(--p2);border:1px solid var(--field-line);border-radius:4px;padding:1px 8px;display:block}
+.kv b.ro{background:var(--panel);border-color:var(--line);color:var(--mut)}
+.kv b.am{background:color-mix(in srgb,var(--acc) 12%,var(--p2));border-color:var(--acc)}
+.lnk{font-size:11px;color:var(--ok);margin-top:8px}
+.lnk.w{color:var(--warn)}
+.types{display:flex;gap:6px;margin-bottom:8px;align-items:center}
+.types span{padding:4px 12px;border:1px solid var(--line);border-radius:999px;background:var(--p2);font-size:12px}
+.types span.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--p2));font-weight:600}
+.types span.add{border-style:dashed;color:var(--acc);background:none}
+.sheet td.i1{text-align:left;padding-left:22px}.sheet td.i2{text-align:left;padding-left:44px}.sheet td.i3{text-align:left;padding-left:66px}.sheet td.i0{text-align:left;font-weight:700}
+.sheet tr.lv0 td{background:color-mix(in srgb,var(--acc) 12%,var(--p2));font-weight:700}
+.sheet tr.lv1 td{background:var(--p2);font-weight:600}
+.sheet tr.lv2 td{background:var(--panel);font-weight:600}
+.sheet tr.lv3 td{background:var(--panel)}
+.bw .sheet tr td{background:#fff!important}
+.flow{display:flex;gap:10px;align-items:stretch;margin-bottom:2px}
+.flow div{flex:1;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:8px 12px;font-size:12px;line-height:18px}
+.flow div b{display:block;font-size:13px}
+.flow div.on{border-color:var(--acc);box-shadow:inset 0 2px 0 var(--acc)}
+.flow i{align-self:center;color:var(--mut);font-style:normal;font-size:18px}
+.sheet td.sh{background:color-mix(in srgb,var(--acc) 12%,var(--p2));font-weight:600}
+/* printed version: black and white */
+.bw{background:#fff;border:1px solid #000;padding:14px;color:#000}
+.bw h3{margin:0 0 8px;font-size:13px;line-height:18px}
+.sheet.res td.l{text-align:left;background:var(--panel)}
+.bw .sheet.res td.l{background:#fff}
+.bw table.sheet th,.bw table.sheet td{background:#fff!important;color:#000!important;border-color:#000;box-shadow:none!important;font-style:normal!important}
+.bw table.sheet th{font-weight:700}
+</style>
+</head>
+<body>
+<header>
+  <h1>Load assessment — group sheets and summary sheet</h1>
+  <span class="crumb">Design → Load assessment · mockup in the app's Graphite theme, nothing built yet</span>
+  <span class="tag">Proposal — waits for approval</span>
+</header>
+<main>
+<div class="flow">
+  <div class="on"><b>Step 1 — Calculate the load</b>Groups, unit types, factors, essential marks → Summary and maximum demand. No supply equipment needed yet.</div><i>→</i>
+  <div><b>Step 2 — Split to substations and transformers</b>Each group (or part of a group) is shared between substations; the app sizes the transformers.</div><i>→</i>
+  <div><b>Step 3 — Assign to MDB and LV panels</b>The load of each substation is placed on MDBs and LV panels; Create MDB + feeders builds them.</div>
+</div>
+
+<section>
+  <h2><span class="n">1</span>Group sheet — Villas, 3-bed type shown <small>one tab per class of load · each unit type has its own sheet (2-, 3-, 4-bed), the rows describe ONE unit · the amber-topped row holds the group's controls · every item may override them</small></h2>
+  <div class="tabs">
+    <span class="sum">Summary</span><span class="sum" style="margin-left:4px">Split</span><span class="sum" style="margin-left:4px">Panels</span><span class="on">A · Villas</span><span>B · Back of house</span><span>C · High-rise flats</span><span>D · Common services</span><span class="add">+ Add group</span>
+  </div>
+  <div class="bar">
+    <span class="lbl">Columns:</span>
+    <span class="chip on" data-c="pf"><i></i>Power factor</span>
+    <span class="chip on" data-c="kva"><i></i>kVA</span>
+    <span class="chip on" data-c="uf"><i></i>Demand factor</span>
+    <span class="chip on" data-c="df"><i></i>Diversity factor</span>
+    <span class="chip on" data-c="area"><i></i>Area / density</span>
+    <span class="chip on" data-c="ess"><i></i>Essential load</span>
+    <span class="chip on" data-c="rem"><i></i>Remarks</span>
+    <span style="width:20px"></span>
+    <span class="fld">Group name <b style="min-width:90px;text-align:left">Villas</b></span>
+    <span class="fld">Type <b style="min-width:70px;text-align:left">Units</b></span>
+    <span class="fld">Qty (3-bed) <b>4</b></span>
+    <span style="margin-left:auto" class="btn">Add row</span>
+    <span class="btn">Apply group values to all rows</span>
+    <span class="btn">Reset overrides</span>
+    <span class="btn">Export Excel</span>
+  </div>
+  <div id="live"></div>
+  <p class="note" style="margin:8px 0 0">Change a group value (amber-topped cells) and every item that still <i>inherits</i> it (grey italic) follows. Type in an item's own cell and it becomes an <b>override</b> (bold, amber bar on its left edge); right-click it → <b>Reset to group</b>. A hidden column still applies its values — the group row shows "2 overrides hidden" so none is forgotten.</p>
+</section>
+
+<section>
+  <h2><span class="n">2</span>Villas with Power factor, Diversity, Area / density, Essential and Remarks hidden <small>totals are identical to the sheet above — hiding only removes columns from view</small></h2>
+  <div id="slim"></div>
+</section>
+
+<section>
+  <h2><span class="n">3</span>Back of house group <small>its own demand factor, diversity and power factor — nothing shared with the villas</small></h2>
+  <div id="boh"></div>
+</section>
+
+<section>
+  <h2><span class="n">4</span>Common services group <small>type "Services": fire fighting, pumps, chillers, lifts … each row carries its own power factor, demand factor, diversity and essential mark</small></h2>
+  <div id="svc"></div>
+  <p class="note" style="margin:8px 0 0">High-rise flats (tab C) work like the villas: one flat described once, × 120 flats. Common services do not repeat, so their group values are only a starting point and most rows override them (amber bars).</p>
+</section>
+
+
+<section>
+  <h2><span class="n">5</span>Two-bed, three-bed, four-bed … inside one group <small>a group holds several unit types; each type is its own sheet and shares the group's factors</small></h2>
+  <div class="types"><span class="lbl" style="color:var(--mut);font-size:12px">Unit types of group A · Villas:</span><span>2-bed × 4</span><span class="on">3-bed × 4</span><span>4-bed × 2</span><span class="add">+ Add type</span><span class="add">+ Copy from Building information</span></div>
+  <table class="sheet" style="width:1180px"><colgroup><col style="width:130px"><col style="width:60px"><col style="width:90px"><col style="width:100px"><col style="width:130px"><col style="width:140px"><col style="width:140px"><col></colgroup>
+  <tr><th>Unit type</th><th>Qty</th><th>Area m² / unit</th><th>Connected kW / unit</th><th>Diversified kVA / unit</th><th>Total diversified kVA</th><th>Own factors?</th><th>Source of qty and area</th></tr>
+  <tr><td class="c l">2-bed villa</td><td class="e">4</td><td class="e">180</td><td class="c">14.10</td><td class="c">9.80</td><td class="c">39.20</td><td class="c">Group values</td><td class="c l">Building information · Villa type V2</td></tr>
+  <tr><td class="c l">3-bed villa</td><td class="e">4</td><td class="e">250</td><td class="c">19.60</td><td class="c">12.93</td><td class="c">51.72</td><td class="c">Group values</td><td class="c l">Building information · Villa type V3</td></tr>
+  <tr><td class="c l">4-bed villa</td><td class="e">2</td><td class="e">340</td><td class="c">26.40</td><td class="c">16.40</td><td class="c">32.80</td><td class="c">Group values</td><td class="c l">Building information · Villa type V4</td></tr>
+  <tr><td class="totl" colspan="5">Group A total — 10 villas</td><td class="tot">123.72</td><td class="ng" colspan="2"></td></tr></table>
+  <p class="note" style="margin:8px 0 0">Selecting a type opens its item sheet exactly like the one in section 1 (area × density gives each type its own kW; factors inherit from the group unless the type overrides). <b>One class, one set of factors</b>: types share demand, diversity and PF; only a class with different factors (BOH, flats) becomes its own group. The same pattern works for flats (studio, 1-bed, 2-bed …). Qty and area can be typed or follow the app's unit types in Building information. Figures are made up.</p>
+</section>
+
+<section>
+  <h2><span class="n">6</span>Reference details of each group — villas, apartments, BOH <small>a card above each group sheet; follows Building information, or is typed for a project without it</small></h2>
+  <div class="cards">
+    <div class="card"><div class="t">A · Villas <em>Units × 10</em></div><div class="kv"><span>Building</span><b class="am">Villa cluster V</b><span>Plots / levels</span><b>Plots V1–V10 · G+1</b><span>Total GFA</span><b class="ro">2,700 m² (from rooms)</b><span>Unit mix</span><b class="ro">4 × 2-bed · 4 × 3-bed · 2 × 4-bed</b><span>Drawing ref.</span><b>LV-ARC-101 Rev B</b><span>Supplied by</span><b class="ro">set in steps 2 and 3</b></div><div class="lnk">Follows Building information — up to date</div></div>
+    <div class="card"><div class="t">C · High-rise flats <em>Units × 120</em></div><div class="kv"><span>Building</span><b class="am">Tower 1</b><span>Plots / levels</span><b>Levels 3–32 · 4 flats/level</b><span>Total GFA</span><b class="ro">14,400 m² (from rooms)</b><span>Unit mix</span><b class="ro">60 × 1-bed · 60 × 2-bed</b><span>Drawing ref.</span><b>LV-ARC-201 Rev A</b><span>Supplied by</span><b class="ro">set in steps 2 and 3</b></div><div class="lnk w">Building information changed: 2 flats added — Update</div></div>
+    <div class="card"><div class="t">B · Back of house <em>Units × 1</em></div><div class="kv"><span>Building</span><b class="am">BOH block</b><span>Plots / levels</span><b>Basement + G</b><span>Total GFA</span><b>1,200 m² (typed)</b><span>Unit mix</span><b class="ro">— (areas by use)</b><span>Drawing ref.</span><b>LV-ARC-301 Rev A</b><span>Supplied by</span><b class="ro">set in steps 2 and 3</b></div><div class="lnk">Typed — no Building information linked</div></div>
+  </div>
+  <p class="note" style="margin:8px 0 0">Amber-edged fields are menus (Building); grey ones are read from Building information; plain fields are typed. The unit-type and area figures feed the group's quantity and area cells, so a changed flat count updates the sheet after one Update click (same link strip the app has today).</p>
+</section>
+
+<section>
+  <h2><span class="n">7</span>Sharing one service between buildings <small>chillers, pumps, fire fighting and lifts that serve more than one group are split by a stated basis</small></h2>
+  <table class="sheet" style="width:1300px"><colgroup><col style="width:260px"><col style="width:100px"><col style="width:150px"><col style="width:260px"><col style="width:90px"><col style="width:90px"><col></colgroup>
+  <tr><th>Common service (group D)</th><th>Diversified kVA</th><th>Basis</th><th>Serves</th><th>Share</th><th>kVA</th><th>Note</th></tr>
+  <tr><td class="c l" rowspan="3">D.3 Chiller plant</td><td class="c" rowspan="3">850.00</td><td class="e" rowspan="3">Connected cooling kW</td><td class="c l">C · High-rise flats</td><td class="c">70 %</td><td class="c">595.00</td><td class="c l" rowspan="3">Shares add up to 100 %; a warning shows otherwise</td></tr>
+  <tr><td class="c l">B · Back of house</td><td class="c">10 %</td><td class="c">85.00</td></tr>
+  <tr><td class="c l">Podium / retail</td><td class="c">20 %</td><td class="c">170.00</td></tr>
+  <tr><td class="c l">D.4 Passenger lifts</td><td class="c">89.10</td><td class="e">Per lift</td><td class="c l">C · High-rise flats</td><td class="c">100 %</td><td class="c">89.10</td><td class="c l"></td></tr>
+  <tr><td class="c l">D.1 Fire fighting pumps</td><td class="c">88.24</td><td class="e">Whole project</td><td class="c l">All groups (essential)</td><td class="c">100 %</td><td class="c">88.24</td><td class="c l">On the essential bus of MDB-1</td></tr></table>
+  <p class="note" style="margin:8px 0 0">Basis is a menu: connected kW, area (GFA), number of units, or typed percentages. The Summary counts each service once; the allocation only decides which building, MDB and transformer carry it. Figures are made up.</p>
+</section>
+
+<section>
+  <h2><span class="n">8</span>Step 2 — Split the load to substations and transformers <small>"Split" tab · uses the diversified kVA of step 1; nothing is typed in step 1 for this</small></h2>
+  <table class="sheet" style="width:1500px"><colgroup><col style="width:330px"><col style="width:110px"><col style="width:100px"><col style="width:100px"><col style="width:110px"><col style="width:110px"><col style="width:120px"><col></colgroup>
+  <tr><th>Group / item</th><th>Diversified kVA (step 1)</th><th class="ctl">SS-1 Tower</th><th class="ctl">SS-2 Villas + BOH</th><th>kVA to SS-1</th><th>kVA to SS-2</th><th>Check</th><th>Remarks</th></tr>
+  <tr><td class="c l">A · Villas (× 10)</td><td class="c">123.72</td><td class="e">0 %</td><td class="e">100 %</td><td class="c">0.00</td><td class="c">123.72</td><td class="c">100 %</td><td class="e l"></td></tr>
+  <tr><td class="c l">B · Back of house</td><td class="c">210.73</td><td class="e">0 %</td><td class="e">100 %</td><td class="c">0.00</td><td class="c">210.73</td><td class="c">100 %</td><td class="e l"></td></tr>
+  <tr><td class="c l">C · High-rise flats (× 120)</td><td class="c">672.00</td><td class="e">100 %</td><td class="e">0 %</td><td class="c">672.00</td><td class="c">0.00</td><td class="c">100 %</td><td class="e l"></td></tr>
+  <tr><td class="c l">D.1 Fire fighting pumps</td><td class="c">88.24</td><td class="e">100 %</td><td class="e">0 %</td><td class="c">88.24</td><td class="c">0.00</td><td class="c">100 %</td><td class="e l">Essential</td></tr>
+  <tr><td class="c l">D.2 Booster / transfer pumps</td><td class="c">25.41</td><td class="e">100 %</td><td class="e">0 %</td><td class="c">25.41</td><td class="c">0.00</td><td class="c">100 %</td><td class="e l"></td></tr>
+  <tr><td class="c l">D.3 Chiller plant</td><td class="c">850.00</td><td class="sh">90 %</td><td class="sh">10 %</td><td class="c">765.00</td><td class="c">85.00</td><td class="c">100 %</td><td class="e l">Split: BOH takes 10 %</td></tr>
+  <tr><td class="c l">D.4 Passenger lifts</td><td class="c">89.10</td><td class="e">100 %</td><td class="e">0 %</td><td class="c">89.10</td><td class="c">0.00</td><td class="c">100 %</td><td class="e l"></td></tr>
+  <tr><td class="c l">D.5 Common area lighting</td><td class="c">32.00</td><td class="e">100 %</td><td class="e">0 %</td><td class="c">32.00</td><td class="c">0.00</td><td class="c">100 %</td><td class="e l"></td></tr>
+  <tr><td class="c l">D.6 Car park ventilation fans</td><td class="c">35.44</td><td class="e">100 %</td><td class="e">0 %</td><td class="c">35.44</td><td class="c">0.00</td><td class="c">100 %</td><td class="e l"></td></tr>
+  <tr><td class="totl">Sum</td><td class="tot">2,125.92</td><td class="ng" colspan="2"></td><td class="tot">1,707.19</td><td class="tot">419.45</td><td class="ng" colspan="2"></td></tr></table>
+  <div style="display:flex;justify-content:flex-end;margin-top:10px"><table class="sheet res" style="width:900px"><colgroup><col><col style="width:150px"><col style="width:150px"></colgroup>
+  <tr><th style="text-align:left">Result per substation</th><th>SS-1 Tower</th><th>SS-2 Villas + BOH</th></tr>
+  <tr><td class="l">Sum of the groups sent here (kVA)</td><td class="c">1,707</td><td class="c">419</td></tr>
+  <tr><td class="l">Coincidence at the substation (typed, default from supply settings)</td><td class="e">0.90</td><td class="e">0.90</td></tr>
+  <tr><td class="l"><b>Substation maximum demand (kVA)</b></td><td class="tot">1,536</td><td class="tot">378</td></tr>
+  <tr><td class="l">Transformers (sized by the existing rules: 80 % loading, N+1)</td><td class="c">2 duty + 1 standby × 1,600 kVA</td><td class="c">1 duty + 1 standby × 500 kVA</td></tr>
+  <tr><td class="l">Loading of the duty transformers</td><td class="c">48 %</td><td class="c">76 %</td></tr>
+  <tr><td class="l">Essential load for the standby generator (kVA)</td><td class="c">517</td><td class="c">53</td></tr></table></div>
+  <p class="note" style="margin:8px 0 0">Edit types: the percentage cells are number inputs (each row must add to 100 %; amber otherwise); the substation columns are named once in a small list (<b>+ Add substation</b>); transformer count and size are calculated, with a manual override like today's. A row split between two substations is highlighted. Figures are made up.</p>
+</section>
+
+<section>
+  <h2><span class="n">9</span>Step 3 — Assign each substation's load to MDB and LV panels <small>"Panels" tab · the items of step 2 are placed on panels; each substation's MDB is built from this</small></h2>
+  <table class="sheet" style="width:1500px"><colgroup><col style="width:330px"><col style="width:120px"><col style="width:120px"><col style="width:140px"><col style="width:200px"><col style="width:150px"><col></colgroup>
+  <tr><th>Item (from step 2)</th><th>kVA</th><th>Substation</th><th class="ctl">MDB</th><th class="ctl">LV panel</th><th>Essential kVA</th><th>Remarks</th></tr>
+  <tr><td class="c l">C · High-rise flats</td><td class="c">672.00</td><td class="c">SS-1</td><td class="e">MDB-1</td><td class="e">LV-C · flat risers</td><td class="c">0.00</td><td class="e l"></td></tr>
+  <tr><td class="c l">D.3 Chiller plant — SS-1 part</td><td class="c">765.00</td><td class="c">SS-1</td><td class="e">MDB-1</td><td class="e">LV-D1 · HVAC plant</td><td class="c">306.00</td><td class="e l"></td></tr>
+  <tr><td class="c l">D.2 Booster pumps · D.4 Lifts · D.6 Car park fans</td><td class="c">149.95</td><td class="c">SS-1</td><td class="e">MDB-1</td><td class="e">LV-D2 · lifts, pumps, fans</td><td class="c">106.82</td><td class="e l">Three rows picked together</td></tr>
+  <tr><td class="c l">D.1 Fire fighting · D.5 Common lighting</td><td class="c">120.24</td><td class="c">SS-1</td><td class="e">MDB-1</td><td class="e">LV-D3 · fire and common lighting</td><td class="c">104.24</td><td class="e l">Essential bus</td></tr>
+  <tr><td class="c l">A · Villas (× 10)</td><td class="c">123.72</td><td class="c">SS-2</td><td class="e">MDB-2</td><td class="e">LV-A · villa DBs</td><td class="c">14.24</td><td class="e l"></td></tr>
+  <tr><td class="c l">B · Back of house</td><td class="c">210.73</td><td class="c">SS-2</td><td class="e">MDB-2</td><td class="e">LV-B · BOH</td><td class="c">5.04</td><td class="e l"></td></tr>
+  <tr><td class="c l">D.3 Chiller plant — SS-2 part</td><td class="c">85.00</td><td class="c">SS-2</td><td class="e">MDB-2</td><td class="e">LV-B · BOH</td><td class="c">34.00</td><td class="e l"></td></tr></table>
+  <p class="note" style="margin:8px 0 0">MDB and LV panel are menus listing the project's own boards (type a new name to add one). Rows without a panel are listed at the top in amber until assigned; the page shows "7 of 7 assigned". Result below; <b>Create MDB + feeders</b> builds each MDB with its LV panels as feeders, as it builds MDB(s) today.</p>
+  <table class="sheet" style="width:1500px;margin-top:10px"><colgroup><col style="width:420px"><col style="width:130px"><col style="width:260px"><col style="width:110px"><col style="width:120px"><col style="width:110px"><col></colgroup>
+  <tr><th>Resulting supply tree</th><th>Kind</th><th>Serves</th><th>kVA</th><th>Essential kVA</th><th>Loading</th><th>Rating</th></tr>
+  <tr class="lv0"><td class="i0">Substation SS-1 (Tower)</td><td>Substation</td><td class="l">Tower 1 + common services</td><td>1,536</td><td></td><td></td><td class="l">11 / 0.4 kV</td></tr>
+  <tr class="lv1"><td class="i1">Transformers TX-1 · TX-2 · TX-3</td><td>Transformer</td><td class="l">2 duty + 1 standby</td><td>1,536</td><td></td><td>48 %</td><td class="l">3 × 1,600 kVA</td></tr>
+  <tr class="lv2"><td class="i2">MDB-1</td><td>MDB</td><td class="l">LV-C, LV-D1, LV-D2, LV-D3</td><td>1,536</td><td>517</td><td></td><td class="l">3,200 A</td></tr>
+  <tr class="lv3"><td class="i3">LV-C · flat risers</td><td>LV panel</td><td class="l">C · High-rise flats</td><td>672.00</td><td>0.00</td><td></td><td class="l">120 flats</td></tr>
+  <tr class="lv3"><td class="i3">LV-D1 · HVAC plant</td><td>LV panel</td><td class="l">D.3 (90 %)</td><td>765.00</td><td>306.00</td><td></td><td class="l"></td></tr>
+  <tr class="lv3"><td class="i3">LV-D2 · lifts, pumps, fans</td><td>LV panel</td><td class="l">D.2, D.4, D.6</td><td>149.95</td><td>106.82</td><td></td><td class="l"></td></tr>
+  <tr class="lv3"><td class="i3">LV-D3 · fire and common lighting</td><td>LV panel</td><td class="l">D.1, D.5</td><td>120.24</td><td>104.24</td><td></td><td class="l">Essential bus</td></tr>
+  <tr class="lv0"><td class="i0">Substation SS-2 (Villas and BOH)</td><td>Substation</td><td class="l">Villa cluster V + BOH block</td><td>378</td><td></td><td></td><td class="l">11 / 0.4 kV</td></tr>
+  <tr class="lv1"><td class="i1">Transformers TX-4 · TX-5</td><td>Transformer</td><td class="l">1 duty + 1 standby</td><td>378</td><td></td><td>76 %</td><td class="l">2 × 500 kVA</td></tr>
+  <tr class="lv2"><td class="i2">MDB-2</td><td>MDB</td><td class="l">LV-A, LV-B</td><td>378</td><td>53</td><td></td><td class="l">800 A</td></tr>
+  <tr class="lv3"><td class="i3">LV-A · villa DBs</td><td>LV panel</td><td class="l">A · Villas</td><td>123.72</td><td>14.24</td><td></td><td class="l">10 villas</td></tr>
+  <tr class="lv3"><td class="i3">LV-B · BOH</td><td>LV panel</td><td class="l">B and D.3 (10 %)</td><td>295.73</td><td>39.04</td><td></td><td class="l"></td></tr></table>
+</section>
+
+
+<section>
+  <h2><span class="n">10</span>Summary sheet <small>first tab · one line per group · essential (generator) kVA comes from the Essential marks · feeds MDB, transformer and generator as today</small></h2>
+  <div id="summary"></div>
+</section>
+
+<section>
+  <h2><span class="n">11</span>Printed / Excel version <small>black and white, no fill, same columns as shown on screen</small></h2>
+  <div class="bw"><h3>Load assessment summary — project maximum demand</h3><div id="print"></div></div>
+</section>
+
+<section class="two">
+  <div>
+    <h2><span class="n">12</span>Where each setting is controlled</h2>
+    <table class="legend">
+      <tr><th>Setting</th><th>Group level (amber-topped row)</th><th>Item level (each row)</th></tr>
+      <tr><td><b>Power factor</b></td><td>number input 0.1–1.0 · default for rows that do not set their own</td><td>number input · blank inherits the group · bold + amber bar when set</td></tr>
+      <tr><td><b>Load density</b></td><td>menu: density standard of the group (the app's own list, e.g. residential villa)</td><td>number input W/m² (area × density ÷ 1000 = kW) · or Unit = kW and kW is typed</td></tr>
+      <tr><td><b>Demand factor</b> (utilisation)</td><td>number input 0–1</td><td>number input · inherits unless set</td></tr>
+      <tr><td><b>Diversity factor</b></td><td>number input 0–1</td><td>number input · inherits unless set</td></tr>
+      <tr><td><b>Essential load</b></td><td>tri-state box + % (on = marks every row; dash = mixed)</td><td>box + % share on the standby generator (lighting 100 %, small power 30 %, …)</td></tr>
+      <tr><td>Quantity of the group</td><td>number input (Summary multiplies by it)</td><td>—</td></tr>
+      <tr><td>kW, kVA, Utilised, Diversified, Totals</td><td colspan="2"><span class="sw c"></span>calculated, never typed (kW only typed when no density is used)</td></tr>
+    </table>
+    <p class="note" style="margin:8px 0 0"><span class="sw"></span>typed · <span class="sw ov"></span>item override · <span class="sw gd"></span>group control · <span class="sw c"></span>calculated. Out-of-range values (PF above 1, factor above 1) turn amber and are refused. The merged Total diversified cell is vertically centred.</p>
+  </div>
+  <div>
+    <h2><span class="n">13</span>How it fits what exists</h2>
+    <ul class="note">
+      <li><b>Colours and styling</b> are the app's own Graphite tokens (<code>src/theme/tokens.css</code>): panel, raised input fill, amber accent; Blueprint and the light modes follow automatically. Reports and Excel stay black and white.</li>
+      <li><b>Today:</b> one diversity per category, one PF, one coincidence, essential shares fixed per category. <b>Proposed:</b> the categories become rows; PF, demand, diversity and essential become group defaults with per-row overrides.</li>
+      <li><b>Old assessments open unchanged:</b> demand = 1.00, diversity = old value, PF = old PF, essential = old category share — MD, transformer and generator stay the same.</li>
+      <li><b>Group types:</b> <i>Units</i> (rows describe one villa / flat, × quantity) and <i>Services</i> (rows are plant: fire pumps, chillers, lifts; quantity 1). Add as many groups as the project needs.</li>
+      <li><b>Replaces the card page:</b> building type, area schedule and the service cards become the starting presets for new groups; Create MDB + feeders reads the Summary.</li>
+      <li>Group quantity × group diversified kVA, × project coincidence (0.90), gives MD; the Essential marks give generator kVA — the same chain as <code>assess()</code>.</li>
+    </ul>
+    <div class="q" style="margin-top:10px"><b>Decided:</b> a group = a class of similar load (villas, BOH, flats, common services), not a floor; the new sheets <b>replace</b> the old card page; Demand factor is a single column.</div>
+  </div>
+</section>
+
+</main>
+<script>
+// undefined value = inherits the group (or the density standard)
+const GR={
+ A:{L:'A',name:'Villas',up:'VILLAS — 3-BED TYPE',unit:'3-bed villa',qty:4,type:'Units',G:{pf:0.90,uf:0.60,df:0.85,std:'Villa'},rows:[
+  {i:'A.1',d:'Lighting load',area:100,den:15,unit:'W/m²',uf:0.90,ess:100},
+  {i:'A.2',d:'Small power load',area:100,den:35,unit:'W/m²',uf:0.15,ess:30,denOv:1},
+  {i:'A.3',d:'Bedroom equipment (kettle, TV, hair dryer, iron, charger, mini bar)',kw:3.2,pf:0.80},
+  {i:'A.4',d:'HVAC load',kw:6.0,pf:0.80,uf:0.80,rem:'Split units'},
+  {i:'A.5',d:'Swimming pool',kw:5.4,pf:0.80,uf:0.70},
+  {i:'A.6',d:'Heat pump (jacuzzi heating)',kw:0,pf:0.80}]},
+ B:{L:'B',name:'Back of house (BOH)',up:'BACK OF HOUSE (BOH)',unit:'block',qty:1,type:'Units',G:{pf:0.85,uf:0.70,df:0.90,std:'Staff / BOH'},rows:[
+  {i:'B.1',d:'Staff areas — lighting',area:1200,den:12,unit:'W/m²',pf:0.90,ess:50},
+  {i:'B.2',d:'Staff areas — small power',area:1200,den:25,unit:'W/m²',uf:0.50},
+  {i:'B.3',d:'Main kitchen equipment',kw:120,uf:0.60,df:0.80,rem:'Cooking, hot food'},
+  {i:'B.4',d:'Laundry',kw:85},
+  {i:'B.5',d:'Staff accommodation HVAC',kw:60,pf:0.80,uf:0.80}]},
+ C:{L:'C',name:'High-rise flats',up:'HIGH-RISE FLATS',unit:'flat',qty:120,type:'Units',G:{pf:0.90,uf:0.50,df:0.70,std:'Apartment'},rows:[
+  {i:'C.1',d:'Lighting load',area:120,den:10,unit:'W/m²',uf:0.80,pf:0.95},
+  {i:'C.2',d:'Small power load',area:120,den:25,unit:'W/m²',uf:0.30},
+  {i:'C.3',d:'HVAC (fan coil / split)',kw:3.5,pf:0.85,uf:0.80},
+  {i:'C.4',d:'Water heater',kw:3.0,pf:1.00,uf:0.40},
+  {i:'C.5',d:'Cooking',kw:5.0,pf:1.00,uf:0.30}]},
+ D:{L:'D',name:'Common services',up:'COMMON SERVICES',unit:'set',qty:1,type:'Services',G:{pf:0.85,uf:0.80,df:0.90,std:'—'},rows:[
+  {i:'D.1',d:'Fire fighting pumps (duty + jockey)',kw:75,uf:1.00,df:1.00,ess:100,rem:'Life safety'},
+  {i:'D.2',d:'Domestic booster / transfer pumps',kw:30},
+  {i:'D.3',d:'Chiller plant (chillers, CHW and condenser pumps)',kw:900,pf:0.90,uf:0.85,df:1.00,ess:40},
+  {i:'D.4',d:'Passenger lifts (6 × 22 kW)',kw:132,pf:0.80,uf:0.60,ess:100},
+  {i:'D.5',d:'Common area lighting',area:4000,den:8,unit:'W/m²',pf:0.90,uf:0.90,df:1.00,ess:50},
+  {i:'D.6',d:'Car park ventilation fans',kw:45,pf:0.80,uf:0.70,ess:50}]}
+};
+const f2=v=>v.toFixed(2), f0=v=>Math.round(v).toLocaleString('en-US'), fc=v=>f2(v).replace(/\B(?=(\d{3})+\.)/g,',');
+function calc(r,G){
+  const kw=r.den!=null?r.area*r.den/1000:r.kw, pf=r.pf??G.pf, uf=r.uf??G.uf, df=r.df??G.df;
+  const kva=kw/pf, ut=kva*uf, dv=ut*df, es=(r.ess||0)/100;
+  return {kw,pf,uf,df,kva,ut,dv,esk:dv*es};
+}
+function totals(g){
+  const t={kw:0,kva:0,dvKw:0,dv:0,es:0};
+  g.rows.forEach(r=>{const c=calc(r,g.G);t.kw+=c.kw;t.kva+=c.kva;t.dv+=c.dv;t.dvKw+=c.dv*c.pf;t.es+=c.esk});
+  return t;
+}
+function sheet(g,vis,dw){
+  const rows=g.rows,G=g.G;
+  const C=[
+    ['item','ITEM',48,1],['d','Description',dw,1],
+    ['area','Area in m²',66,vis.area],['den','Load density',74,vis.area],['unit','Unit',62,vis.area],
+    ['kw','Total power kW',74,1],['pf','Power factor',64,vis.pf,1],['kva','Total power kVA',74,vis.kva],
+    ['uf','Demand factor',70,vis.uf,1],['ut','Demanded power kVA',78,1],['df','Diversity factor',70,vis.df,1],
+    ['dv','Diversified power kVA',84,1],['tot','Total diversified kVA',90,1],
+    ['ess','Essential load (% on generator)',96,vis.ess,1],['esk','Essential kVA',72,vis.ess],
+    ['rem','Remarks',130,vis.rem]
+  ].filter(c=>c[3]);
+  const idx=k=>C.findIndex(c=>c[0]===k), n=C.length;
+  const T=totals(g);
+  const hidden=rows.reduce((a,r)=>a+(!vis.pf&&r.pf!=null?1:0)+(!vis.uf&&r.uf!=null?1:0)+(!vis.df&&r.df!=null?1:0)+(!vis.ess&&r.ess?1:0)+(!vis.area&&r.denOv?1:0),0);
+  let h='<table class="sheet"><colgroup>'+C.map(c=>`<col style="width:${c[2]}px">`).join('')+'</colgroup><tr>'+C.map(c=>`<th${c[4]?' class="ctl"':''}>${c[1]}</th>`).join('')+'</tr>';
+  h+='<tr>';
+  C.forEach(c=>{
+    const k=c[0];
+    if(k==='item')h+=`<td class="grp" style="text-align:center">${g.L}</td>`;
+    else if(k==='d')h+=`<td class="grp">${g.up} — group values${hidden?` <span style="font-weight:400;color:var(--warn)">· ${hidden} override${hidden>1?'s':''} hidden</span>`:''}</td>`;
+    else if(k==='area')h+=`<td class="gd l" colspan="3" style="text-align:left">Standard: ${G.std}</td>`;
+    else if(k==='den'||k==='unit'){}
+    else if(k==='pf')h+=`<td class="gd">${f2(G.pf)}</td>`;
+    else if(k==='uf')h+=`<td class="gd">${f2(G.uf)}</td>`;
+    else if(k==='df')h+=`<td class="gd">${f2(G.df)}</td>`;
+    else if(k==='ess')h+='<td class="gd"><span class="cb mix"></span>mixed</td>';
+    else h+='<td class="grp"></td>';
+  });
+  h+='</tr>';
+  rows.forEach((r,ix)=>{
+    const c=calc(r,G);
+    h+='<tr>';
+    C.forEach(col=>{
+      const k=col[0];
+      if(k==='item')h+=`<td class="e">${r.i}</td>`;
+      else if(k==='d')h+=`<td class="e l">${r.d}</td>`;
+      else if(k==='area')h+=r.den!=null?`<td class="e">${r.area}</td>`:'<td class="e"></td>';
+      else if(k==='den')h+=r.den!=null?`<td class="${r.denOv?'ovr':'inh'}">${r.den}</td>`:'<td class="e"></td>';
+      else if(k==='unit')h+=r.den!=null?`<td class="e">${r.unit}</td>`:'<td class="e">kW</td>';
+      else if(k==='kw')h+=`<td class="${r.den!=null?'c':'e'}">${f2(c.kw)}</td>`;
+      else if(k==='pf')h+=`<td class="${r.pf!=null?'ovr':'inh'}">${f2(c.pf)}</td>`;
+      else if(k==='kva')h+=`<td class="c">${f2(c.kva)}</td>`;
+      else if(k==='uf')h+=`<td class="${r.uf!=null?'ovr':'inh'}">${f2(c.uf)}</td>`;
+      else if(k==='ut')h+=`<td class="c">${f2(c.ut)}</td>`;
+      else if(k==='df')h+=`<td class="${r.df!=null?'ovr':'inh'}">${f2(c.df)}</td>`;
+      else if(k==='dv')h+=`<td class="c">${f2(c.dv)}</td>`;
+      else if(k==='tot'){if(ix===0)h+=`<td class="m" rowspan="${rows.length}">${f2(T.dv)}</td>`;}
+      else if(k==='ess')h+=r.ess?`<td class="ovr"><span class="cb on"></span>${r.ess} %</td>`:'<td class="inh"><span class="cb"></span>—</td>';
+      else if(k==='esk')h+=`<td class="c">${r.ess?f2(c.esk):''}</td>`;
+      else if(k==='rem')h+=`<td class="e l">${r.rem||''}</td>`;
+    });
+    h+='</tr>';
+  });
+  h+='</table>';
+  const R=(l,v,u,cls)=>`<tr><td class="l">${l}</td><td class="${cls||'c'}" style="text-align:right">${v}</td><td class="c" style="text-align:left;color:var(--mut)">${u}</td></tr>`;
+  h+='<div style="display:flex;justify-content:flex-end;margin-top:10px"><table class="sheet res" style="width:560px"><colgroup><col><col style="width:130px"><col style="width:70px"></colgroup>'
+   +R(`<b>Sub total — ${g.L} · one ${g.unit}</b>`,'<b>'+f2(T.dv)+'</b>','kVA','tot')
+   +R('Same, in kW (each row at its own power factor)',f2(T.dvKw),'kW')
+   +(vis.ess?R('Essential load on the standby generator',f2(T.es),'kVA'):'')
+   +(g.qty>1?R(`<b>Group total — ${g.qty} × ${g.unit}s</b>`,'<b>'+f2(T.dv*g.qty)+'</b>','kVA','tot')+(vis.ess?R(`Essential load × ${g.qty}`,f2(T.es*g.qty),'kVA'):''):'')
+   +'</table></div>';
+  return h;
+}
+const live=document.getElementById('live');
+const state={pf:1,kva:1,uf:1,df:1,area:1,ess:1,rem:1};
+function draw(){live.innerHTML=sheet(GR.A,state,state.area?290:420);}
+document.querySelectorAll('.chip').forEach(ch=>ch.addEventListener('click',()=>{const k=ch.dataset.c;state[k]=state[k]?0:1;ch.classList.toggle('on');draw();}));
+draw();
+document.getElementById('slim').innerHTML=sheet(GR.A,{pf:0,kva:1,uf:1,df:0,area:0,ess:0,rem:0},560);
+document.getElementById('svc').innerHTML=sheet(GR.D,{pf:1,kva:1,uf:1,df:1,area:1,ess:1,rem:1},290);
+document.getElementById('boh').innerHTML=sheet(GR.B,{pf:1,kva:1,uf:1,df:1,area:1,ess:1,rem:1},290);
+
+function summary(){
+  const list=Object.values(GR).map(g=>{const T=totals(g);return g.L==='A'?{g:'A',n:g.name+' (2-, 3-, 4-bed)',q:10,conn:18.76,kva:12.372,es:1.424,tot:123.72,totC:187.6,esT:14.24}:{g:g.L,n:g.name,q:g.qty,conn:T.kw,kva:T.dv,es:T.es,tot:T.dv*g.qty,totC:T.kw*g.qty,esT:T.es*g.qty}});
+  const sC=list.reduce((a,g)=>a+g.totC,0), sD=list.reduce((a,g)=>a+g.tot,0), sE=list.reduce((a,g)=>a+g.esT,0);
+  const sKw=Object.values(GR).reduce((a,g)=>{const T=totals(g);return a+(g.L==='A'?123.72*T.dvKw/T.dv:T.dvKw*g.qty)},0);
+  const coin=0.90, md=sD*coin, mdKw=sKw*coin;
+  const cols=[['Group',44],['Description',280],['Qty',54],['Per unit connected kW',100],['Per unit diversified kVA',110],['Total connected kW',100],['Total diversified kVA',110],['Essential kVA (generator)',120],['Share of MD',80],['Remarks',200]];
+  let h='<table class="sheet"><colgroup>'+cols.map(c=>`<col style="width:${c[1]}px">`).join('')+'</colgroup><tr>'+cols.map(c=>`<th>${c[0]}</th>`).join('')+'</tr>';
+  const rem={A:'Same factors for all 10 villas',B:'Own demand and PF',C:'One flat × 120',D:'Fire, pumps, chillers, lifts — each its own'};
+  list.forEach(g=>{h+=`<tr><td class="c">${g.g}</td><td class="c l">${g.n}</td><td class="e">${g.q}</td><td class="c">${fc(g.conn)}</td><td class="c">${fc(g.kva)}</td><td class="c">${f0(g.totC)}</td><td class="c">${f0(g.tot)}</td><td class="c">${f0(g.esT)}</td><td class="c">${Math.round(100*g.tot/sD)} %</td><td class="e l">${rem[g.g]}</td></tr>`});
+  h+=`<tr><td class="totl" colspan="5">Sum of groups</td><td class="tot">${f0(sC)}</td><td class="tot">${f0(sD)}</td><td class="tot">${f0(sE)}</td><td class="tot">100 %</td><td class="tot"></td></tr>`;
+  h+='</table>';
+  const R=(l,v,u,cls)=>`<tr><td class="l">${l}</td><td class="${cls||'c'}" style="text-align:right">${v}</td><td class="c" style="text-align:left;color:var(--mut)">${u}</td></tr>`;
+  h+='<div style="display:flex;justify-content:flex-end;margin-top:10px"><table class="sheet res" style="width:640px"><colgroup><col><col style="width:130px"><col style="width:70px"></colgroup><tr><th style="text-align:left">Project maximum demand</th><th>Value</th><th>Unit</th></tr>'
+   +R('Sum of groups, diversified',f0(sD),'kVA')
+   +R('Project coincidence factor (supply setting)',f2(coin),'','e')
+   +R('<b>Maximum demand</b>','<b>'+f0(md)+'</b>','kVA','tot')
+   +R('Maximum demand (each group at its own power factor)',f0(mdKw),'kW')
+   +R('Overall power factor',f2(mdKw/md),'')
+   +R('Substations, transformers and panels (Split and Panels tabs)','next steps','')
+   +R('Standby generator required (essential kVA × margin 1.25)',f0(sE*1.25),'kVA')
+   +'</table></div>';
+  return h;
+}
+document.getElementById('summary').innerHTML=summary()+'<p class="note" style="margin:8px 0 0">Qty and Remarks are the only typed cells on the Summary; everything else is read from the group tabs. Sample values are made up. The transformer and generator lines use the existing sizing (size list, loading, margin) — shown here only as a sketch.</p>';
+document.getElementById('print').innerHTML=summary();
+document.head.appendChild(document.createElement('style')).textContent='@page{size:1952px '+(Math.ceil(document.documentElement.scrollHeight)+4)+'px;margin:0}';
+</script>
+
+</body>
+</html>
