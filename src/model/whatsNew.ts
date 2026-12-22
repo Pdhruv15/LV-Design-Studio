@@ -18,9 +18,15 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.558', date: '2026-12-22',
+    version: '2.559', date: '2026-12-22',
     items: [
       { title: 'Load assessment: site load summary', text: 'The Summary tab of the group sheets is now one full table: every group with quantity, kW, power factor, kVA, demand and diversity factors, essential share and share of the site, then the site coincidence and spare (typed) and the site maximum demand in kVA and kW, rated current and generator basis. Copy as Excel pastes it into a spreadsheet.' }
+    ]
+  },
+  {
+    version: '2.557', date: '2026-12-22',
+    items: [
+      { title: 'Assistant: fewer wrongly refused requests', text: 'The Assistant now lets plain questions about a calculated figure (kVA, kW, demand, diversity) through instead of refusing them, treats "IFC stage 2" as a revision name, and passes a loose one-board delete or move (such as "scrap DB-65") on for reading. Any change still asks twice and can be undone. Several boards at once, level moves and requests to choose or set a value are still refused.' }
     ]
   },
   {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { guardRequest } from './guard';
+import { guardRequest, isLooseSingleTargetChange } from './guard';
 import fixtures from './guard.fixtures.json';
 import {
   MSG_EDIT,
@@ -75,5 +75,78 @@ describe('guardRequest and readCommand — normal commands pass', () => {
     expect(guardRequest(sentence)).toBeNull();
     const reading = readCommand(sentence);
     expect(reading.type).not.toBe('refused');
+  });
+});
+
+describe('guardRequest and readCommand — reading order rework', () => {
+  it('leaves loose single-target delete and move sentences to the model', () => {
+    for (const sentence of fixtures.looseChange) {
+      expect(isLooseSingleTargetChange(sentence), sentence).toBe(true);
+      expect(guardRequest(sentence), sentence).toBeNull();
+      expect(readCommand(sentence).type, sentence).toBe('unclear');
+    }
+  });
+
+  it('keeps the old refusal when changes are switched off', () => {
+    for (const sentence of fixtures.looseChange) {
+      expect(
+        readCommand(sentence, { changeCommands: false }).type,
+        sentence,
+      ).toBe('refused');
+    }
+  });
+
+  it.each([
+    'delete DB-11 and DB-12',
+    'drop all boards',
+    'scrap every circuit on DB-11',
+    'remove DB-11 then show the SLD',
+    'delete the boards under SMDB-02',
+    'shift DB-14 to the roof',
+    'swap DB-11 with DB-12',
+    'delete the project',
+    'delete level 3',
+    'remove DB-11 and fit a 63A MCCB',
+  ])(
+    'still refuses several-target, collective, level or mixed edits: %s',
+    (sentence) => {
+      expect(isLooseSingleTargetChange(sentence)).toBe(false);
+      expect(readCommand(sentence).type).toBe('refused');
+    },
+  );
+
+  it.each([
+    'do you have the kVA dmd on d.b. DB-3844 pls',
+    'pull up the entire scheme kVA demand',
+    'give me the kva demand for level B1',
+    'how high is the overall kva load demand pls',
+    'show the diversity currently set on DB-3014',
+    'need a total kva summary for the full scheme',
+  ])(
+    'reads a question about a calculated figure instead of refusing it: %s',
+    (sentence) => {
+      expect(guardRequest(sentence)).toBeNull();
+      expect(readCommand(sentence).type).not.toBe('refused');
+    },
+  );
+
+  it.each([
+    'set the load on DB-12 to 40 kW',
+    'set the diversity on DB-12 to 0.8',
+    'increase the kVA demand on DB-12',
+    'change the diversity factor for SMDB-3',
+    'put 250 kVA on SMDB-3',
+    'what cable size for DB-12',
+    'size the breaker for DB-12',
+    'the load should be 12 kW',
+  ])('still refuses a request to choose or set a value: %s', (sentence) => {
+    expect(readCommand(sentence).type).toBe('refused');
+  });
+
+  it('does not treat a revision name as an IFC file exchange', () => {
+    expect(
+      guardRequest('please issue a new revision for IFC stage 2'),
+    ).toBeNull();
+    expect(readCommand('export the IFC model').type).toBe('refused');
   });
 });

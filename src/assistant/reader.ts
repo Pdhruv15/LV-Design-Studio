@@ -1,4 +1,4 @@
-import { guardRequest } from './guard';
+import { guardRequest, isLooseSingleTargetChange, isReadOnlyFigureQuestion } from './guard';
 import { parseChangeSentence } from './changeSentences';
 import {
   buildBoardLookup,
@@ -1232,6 +1232,12 @@ export function readCommand(text: string, opts?: ReaderOptions): Reading {
       return rename;
     }
 
+    // A loose single-target delete or move that the guard let through is left for the model:
+    // the rules cannot read it, and the model's reading goes through the policy and two confirmations.
+    if (opts?.changeCommands !== false && isLooseSingleTargetChange(rawLine)) {
+      return { v: 1, type: 'unclear', ask: MSG_DEFAULT_UNCLEAR };
+    }
+
     // 1. Edit refusal (Rule 6)
     if (isEditCommand(lower)) {
       return { v: 1, type: 'refused', reason: 'edit', message: MSG_EDIT };
@@ -1243,8 +1249,12 @@ export function readCommand(text: string, opts?: ReaderOptions): Reading {
       return { v: 1, type: 'question', question };
     }
 
-    // 3. Engineering-value refusal (Rule 5)
+    // 3. Engineering-value refusal (Rule 5). A read-only question about a calculated figure
+    // that the rules cannot read is left for the model instead of being refused.
     if (isEngineeringValue(lower)) {
+      if (opts?.changeCommands !== false && isReadOnlyFigureQuestion(lower)) {
+        return { v: 1, type: 'unclear', ask: MSG_DEFAULT_UNCLEAR };
+      }
       return {
         v: 1,
         type: 'refused',
