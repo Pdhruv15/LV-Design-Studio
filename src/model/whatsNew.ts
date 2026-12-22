@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.558', date: '2026-12-22',
+    items: [
+      { title: 'Assistant: fewer wrong readings', text: 'The Assistant now leaves loose wording to the model instead of guessing: a go-to with extra words, a question about the demand of a level or a ranking, and look-alike sentences are no longer read as the wrong command. A demand question about one board opens that board. Questions such as "ckts above 100 A in DB-11" and "chk EDB 59 feeders above 85 %" now stay on the board named. MV equipment and CSV or PDF dump requests get the "not supported" answer.' }
+    ]
+  },
+  {
     version: '2.557', date: '2026-12-22',
     items: [
       { title: 'Assistant: fewer wrongly refused requests', text: 'The Assistant now lets plain questions about a calculated figure (kVA, kW, demand, diversity) through instead of refusing them, treats "IFC stage 2" as a revision name, and passes a loose one-board delete or move (such as "scrap DB-65") on for reading. Any change still asks twice and can be undone. Several boards at once, level moves and requests to choose or set a value are still refused.' }

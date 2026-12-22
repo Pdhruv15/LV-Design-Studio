@@ -461,6 +461,15 @@ _NEW_UNSUPPORTED_ACTION_RE = re.compile(
     re.IGNORECASE,
 )
 
+_NEW_MV_EQUIPMENT_RE = re.compile(
+    r"\bmv[-\s]?(?:unit|swg|switchgear|panel|ring|cable)\b|\bmv-[a-z0-9-]+\b|\brmus?\b|\bring\s+main\s+units?\b|\b\d+(?:\.\d+)?\s*kv\b",
+    re.IGNORECASE,
+)
+_NEW_EXPORT_FORMAT_RE = re.compile(
+    r"\b(?:csv|xlsx?|pdf|hard\s*copy|hardcopy|dump)\b",
+    re.IGNORECASE,
+)
+
 
 def _distinct_targets(lower: str) -> int:
     return len({re.sub(r"[\s-]+", "", m.group(0).lower()) for m in _NEW_BOARD_TAG_ANY_RE.finditer(lower)})
@@ -468,7 +477,11 @@ def _distinct_targets(lower: str) -> int:
 
 def is_loose_single_target_change(text: str) -> bool:
     """One loose delete or move sentence with a single target (see guard.ts)."""
-    lower = _normalize_spaces(_first_line_only(text)).lower()
+    lower = re.sub(
+        r"^(?:(?:hi|hey|hello|ok|okay|please|pls|plz|kindly)[,\s]+)+",
+        "",
+        _normalize_spaces(_first_line_only(text)).lower(),
+    )
     if not lower or _NEW_OTHER_EDIT_RE.search(lower) or _NEW_COLLECTIVE_RE.search(lower):
         return False
     if not _NEW_HARD_EDIT_VERB_RE.search(lower) and not _NEW_SOFT_EDIT_TARGET_RE.search(lower):
@@ -975,6 +988,8 @@ def _guard_clause_new(clause: str, loose_change: bool) -> Optional[Dict[str, Any
         return None
     if _NEW_CHANGE_HISTORY_RE.search(lower) and not _NEW_HARD_EDIT_VERB_RE.search(lower):
         return None
+    if _NEW_MV_EQUIPMENT_RE.search(lower) or _NEW_EXPORT_FORMAT_RE.search(lower):
+        return _refused("not-supported", MSG_NOT_SUPPORTED)
     if _NEW_ENG_UPSIZE_RE.search(lower):
         return _refused("engineering-value", MSG_ENGINEERING_VALUE)
     if not loose_change and (_NEW_HARD_EDIT_VERB_RE.search(lower) or _NEW_SOFT_EDIT_TARGET_RE.search(lower)):
@@ -1515,7 +1530,7 @@ def _split_goto_words(text: str) -> List[str]:
     return [w for w in tokens if w and w not in _GOTO_STOP_WORDS]
 
 
-def _tidy_goto(out: Dict[str, Any], sentence: Optional[str]) -> None:
+def _tidy_goto(out: Dict[str, Any], sentence: Optional[str], new_order: bool = False) -> None:
     """Decide `panel` vs `words` on a goto reading while leaving `view` untouched."""
     if not sentence:
         if "panel" in out:
@@ -1560,7 +1575,8 @@ def _tidy_goto(out: Dict[str, Any], sentence: Optional[str]) -> None:
             if pat.search(cleaned_rem):
                 cleaned_rem = _normalize_spaces(pat.sub(" ", cleaned_rem))
         out["panel"] = tag
-        out["words"] = _split_goto_words(cleaned_rem)
+        if not new_order:
+            out["words"] = _split_goto_words(cleaned_rem)
         return
 
     # No valid board name in sentence: remove panel and put named place into lowercase words.
@@ -1907,8 +1923,11 @@ def _parse_levels_text(levels_raw: str) -> Optional[List[str]]:
     return codes
 
 
-def tidy(reading: Dict[str, Any], sentence: Optional[str] = None) -> Dict[str, Any]:
-    """Return a copy of reading with level codes, tags, rename-one, and building fields repaired."""
+def tidy(reading: Dict[str, Any], sentence: Optional[str] = None, new_order: bool = False) -> Dict[str, Any]:
+    """Return a copy of reading with level codes, tags, rename-one, and building fields repaired.
+
+    new_order=True (combined reader): a go-to reading keeps the model's `words`; the app's reader no longer
+    adds filler words (v2.511) and leaves `words` empty when a board is named."""
     if not isinstance(reading, dict):
         return reading
     out = copy.deepcopy(reading)
@@ -2027,7 +2046,7 @@ def tidy(reading: Dict[str, Any], sentence: Optional[str] = None) -> Dict[str, A
                         return direct_rename
 
     elif r_type == "goto":
-        _tidy_goto(out, sentence)
+        _tidy_goto(out, sentence, new_order)
 
     elif r_type == "question":
         q = out.get("question")

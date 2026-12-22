@@ -903,7 +903,7 @@ def main() -> int:
                     elapsed = time.perf_counter() - t0
                     parsed = parse_first_json_object(raw_out)
                     if args.checks and parsed is not None:
-                        parsed = tidy(parsed, text)
+                        parsed = tidy(parsed, text, new_order=args.combined)
             latencies.append(elapsed)
 
             invalid_json = parsed is None

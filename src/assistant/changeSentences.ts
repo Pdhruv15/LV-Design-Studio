@@ -18,6 +18,11 @@ function tagOf(raw: string): string | null {
 
 const clean = (s: string) => normalizeSpaces(s).replace(/[.,;:!?]+$/g, '').trim();
 
+/** A building typed in lower case ("wing east") is matched to the project's names without regard to case; show it
+ * the way buildings are usually written. Mixed case is left as typed. */
+const buildingRef = (s: string) =>
+  s === s.toLowerCase() ? s.replace(/\b([a-z])/g, (c) => c.toUpperCase()) : s;
+
 export function parseChangeSentence(rawLine: string): SetupCommand | null {
   const line = clean(rawLine);
 
@@ -41,13 +46,13 @@ export function parseChangeSentence(rawLine: string): SetupCommand | null {
   if (lvl) {
     const level = parseLevel(lvl[1]);
     const to = clean(lvl[3]);
-    return level && to && to.length <= MAX_NAME ? { kind: 'renameLevel', building: clean(lvl[2]), level, to } : null;
+    return level && to && to.length <= MAX_NAME ? { kind: 'renameLevel', building: buildingRef(clean(lvl[2])), level, to } : null;
   }
 
   const bld = new RegExp(`^${POLITE}rename\\s+${BUILDING}\\s+to\\s+(.+)$`, 'i').exec(line);
   if (bld) {
     const to = clean(bld[2]);
-    return to && to.length <= MAX_NAME ? { kind: 'renameBuilding', from: clean(bld[1]), to } : null;
+    return to && to.length <= MAX_NAME ? { kind: 'renameBuilding', from: buildingRef(clean(bld[1])), to } : null;
   }
   return null;
 }

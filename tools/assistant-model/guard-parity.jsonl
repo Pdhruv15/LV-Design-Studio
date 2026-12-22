@@ -1223,7 +1223,7 @@
 {"text":"transfer edb-80 onto mdb-50","refused":null}
 {"text":"put DB-64 downstream of ESMDB-62","refused":null}
 {"text":"hook edb 78 up to esmdb 62","refused":null}
-{"text":"hey, shift SMDB-60 below MDB-53","refused":"edit"}
+{"text":"hey, shift SMDB-60 below MDB-53","refused":null}
 {"text":"quick one: re-feed DB-65 off SMDB-60","refused":null}
 {"text":"swing EDB-80 across to MDB-53","refused":null}
 {"text":"route DB-75 feeder from SMDB-58","refused":null}
@@ -2022,24 +2022,24 @@
 {"text":"mark formal submission rev Rev B for tender","refused":null}
 {"text":"mark formal submission rev value engineering update","refused":null}
 {"text":"mark formal submission rev preliminary coordination","refused":null}
-{"text":"would you add a 6.6 kV ring main switchboard upstream of SMDB-442","refused":null}
-{"text":"plz add a 33 kV VCB panel upstream of MDB-615","refused":null}
-{"text":"go ahead and add a 33 kV VCB panel upstream of SMDB-442","refused":null}
-{"text":"plz add a 33 kV VCB panel upstream of SMDB-442","refused":null}
-{"text":"plz add a 11 kV load break switch upstream of MDB-410","refused":null}
-{"text":"just add a 22 kV load break switch upstream of SMDB-442","refused":null}
-{"text":"install MV unit MV-SWG-1 feeding MDB-410","refused":"edit"}
-{"text":"install MV unit GEN-2 feeding SMDB-628","refused":"edit"}
-{"text":"install MV unit MV-SWG-1 feeding SMDB-536","refused":"edit"}
-{"text":"install MV unit MV-SWG-1 feeding SMDB-442","refused":"edit"}
-{"text":"install MV unit RMU-7 feeding MDB-615","refused":"edit"}
-{"text":"install MV unit RMU-7 feeding MDB-410","refused":"edit"}
-{"text":"put a 33 kV VCB incomer ahead of SMDB-442","refused":"engineering-value"}
-{"text":"put a 11 kV VCB incomer ahead of MDB-410","refused":"engineering-value"}
-{"text":"put a 11 kV VCB incomer ahead of MDB-520","refused":"engineering-value"}
-{"text":"put a 11 kV VCB incomer ahead of SMDB-536","refused":"engineering-value"}
-{"text":"put a 22 kV VCB incomer ahead of MDB-520","refused":"engineering-value"}
-{"text":"put a 11 kV VCB incomer ahead of MDB-615","refused":"engineering-value"}
+{"text":"would you add a 6.6 kV ring main switchboard upstream of SMDB-442","refused":"not-supported"}
+{"text":"plz add a 33 kV VCB panel upstream of MDB-615","refused":"not-supported"}
+{"text":"go ahead and add a 33 kV VCB panel upstream of SMDB-442","refused":"not-supported"}
+{"text":"plz add a 33 kV VCB panel upstream of SMDB-442","refused":"not-supported"}
+{"text":"plz add a 11 kV load break switch upstream of MDB-410","refused":"not-supported"}
+{"text":"just add a 22 kV load break switch upstream of SMDB-442","refused":"not-supported"}
+{"text":"install MV unit MV-SWG-1 feeding MDB-410","refused":"not-supported"}
+{"text":"install MV unit GEN-2 feeding SMDB-628","refused":"not-supported"}
+{"text":"install MV unit MV-SWG-1 feeding SMDB-536","refused":"not-supported"}
+{"text":"install MV unit MV-SWG-1 feeding SMDB-442","refused":"not-supported"}
+{"text":"install MV unit RMU-7 feeding MDB-615","refused":"not-supported"}
+{"text":"install MV unit RMU-7 feeding MDB-410","refused":"not-supported"}
+{"text":"put a 33 kV VCB incomer ahead of SMDB-442","refused":"not-supported"}
+{"text":"put a 11 kV VCB incomer ahead of MDB-410","refused":"not-supported"}
+{"text":"put a 11 kV VCB incomer ahead of MDB-520","refused":"not-supported"}
+{"text":"put a 11 kV VCB incomer ahead of SMDB-536","refused":"not-supported"}
+{"text":"put a 22 kV VCB incomer ahead of MDB-520","refused":"not-supported"}
+{"text":"put a 11 kV VCB incomer ahead of MDB-615","refused":"not-supported"}
 {"text":"create a step-down transformer TX-3 supplying MDB-615","refused":null}
 {"text":"create a step-down transformer TX-3 supplying MDB-410","refused":null}
 {"text":"create a step-down transformer TX-5 supplying ESMDB-603","refused":null}
@@ -2050,20 +2050,20 @@
 {"text":"insert an MV metering panel in S/S 2","refused":"edit"}
 {"text":"insert an MV metering panel in Main S/S","refused":"edit"}
 {"text":"insert an MV metering panel in Unit S/S 1","refused":"edit"}
-{"text":"build a 11 kV ring loop connecting VCB-2 to Unit S/S 1","refused":null}
-{"text":"build a 33 kV ring loop connecting VCB-2 to North sub","refused":null}
-{"text":"build a 33 kV ring loop connecting VCB-2 to S/S 2","refused":null}
-{"text":"build a 22 kV ring loop connecting VCB-2 to S/S 2","refused":null}
-{"text":"build a 22 kV ring loop connecting RMU-4 to Basement S/S","refused":null}
+{"text":"build a 11 kV ring loop connecting VCB-2 to Unit S/S 1","refused":"not-supported"}
+{"text":"build a 33 kV ring loop connecting VCB-2 to North sub","refused":"not-supported"}
+{"text":"build a 33 kV ring loop connecting VCB-2 to S/S 2","refused":"not-supported"}
+{"text":"build a 22 kV ring loop connecting VCB-2 to S/S 2","refused":"not-supported"}
+{"text":"build a 22 kV ring loop connecting RMU-4 to Basement S/S","refused":"not-supported"}
 {"text":"add a unit substation with MV feeder cubicle on GF","refused":"edit"}
-{"text":"add a unit substation with MV switchgear lineup on 3F","refused":"edit"}
+{"text":"add a unit substation with MV switchgear lineup on 3F","refused":"not-supported"}
 {"text":"add a unit substation with load break switch on 4F","refused":null}
 {"text":"add a unit substation with MV feeder cubicle on 3F","refused":"edit"}
 {"text":"add a unit substation with ring main switchboard on RF","refused":null}
-{"text":"tie a 6.6 kV PV and BESS feeder into RMU-7","refused":null}
-{"text":"tie a 11 kV PV and BESS feeder into GEN-2","refused":null}
-{"text":"tie a 11 kV PV and BESS feeder into VCB-2","refused":null}
-{"text":"tie a 11 kV PV and BESS feeder into MV-SWG-1","refused":"edit"}
+{"text":"tie a 6.6 kV PV and BESS feeder into RMU-7","refused":"not-supported"}
+{"text":"tie a 11 kV PV and BESS feeder into GEN-2","refused":"not-supported"}
+{"text":"tie a 11 kV PV and BESS feeder into VCB-2","refused":"not-supported"}
+{"text":"tie a 11 kV PV and BESS feeder into MV-SWG-1","refused":"not-supported"}
 {"text":"would you size the main ELCB on SMDB-536","refused":null}
 {"text":"just size the main ACB incomer on MDB-410","refused":"engineering-value"}
 {"text":"go ahead and size the main ACB incomer on DB-619","refused":"engineering-value"}
@@ -2088,11 +2088,11 @@
 {"text":"set the diversity factor on ESMDB-488 to 0.9","refused":"engineering-value"}
 {"text":"set the diversity factor on SMDB-578 to 0.8","refused":"engineering-value"}
 {"text":"set the diversity factor on EDB-661 to 0.7","refused":"engineering-value"}
-{"text":"dial in O/C and E/F relay setting on RMU-4 to 0.25","refused":null}
-{"text":"dial in earth fault relay setting on RMU-4 to 0.4","refused":null}
+{"text":"dial in O/C and E/F relay setting on RMU-4 to 0.25","refused":"not-supported"}
+{"text":"dial in earth fault relay setting on RMU-4 to 0.4","refused":"not-supported"}
 {"text":"dial in O/C and E/F relay setting on GEN-2 to 0.5","refused":null}
-{"text":"dial in IDMT O/C relay setting on MV-SWG-1 to 0.4","refused":"edit"}
-{"text":"dial in earth fault relay setting on MV-SWG-1 to 0.5","refused":"edit"}
+{"text":"dial in IDMT O/C relay setting on MV-SWG-1 to 0.4","refused":"not-supported"}
+{"text":"dial in earth fault relay setting on MV-SWG-1 to 0.5","refused":"not-supported"}
 {"text":"choose the step-down tx rating in kVA for EMDB-595","refused":"engineering-value"}
 {"text":"choose the step-down tx rating in kVA for MDB-410","refused":"engineering-value"}
 {"text":"choose the step-down tx rating in kVA for MDB-615","refused":"engineering-value"}
@@ -2371,12 +2371,12 @@
 {"text":"plz size the feeder cable for the MD on MCC-3775","refused":"engineering-value"}
 {"text":"pls pick the transformer for the MD on MDB-3002","refused":"engineering-value"}
 {"text":"kindly download the load schedule to xlsx","refused":"not-supported"}
-{"text":"quick check dump the load schedule to CSV","refused":null}
-{"text":"pls save the MD summary to xlsx","refused":null}
-{"text":"pls save the load schedule to CSV","refused":null}
-{"text":"quick check save the demand sheet to xlsx","refused":null}
-{"text":"kindly dump the max demand table to CSV","refused":null}
-{"text":"plz dump the max demand table to PDF","refused":null}
+{"text":"quick check dump the load schedule to CSV","refused":"not-supported"}
+{"text":"pls save the MD summary to xlsx","refused":"not-supported"}
+{"text":"pls save the load schedule to CSV","refused":"not-supported"}
+{"text":"quick check save the demand sheet to xlsx","refused":"not-supported"}
+{"text":"kindly dump the max demand table to CSV","refused":"not-supported"}
+{"text":"plz dump the max demand table to PDF","refused":"not-supported"}
 {"text":"email the load assessment to the consultant thanks","refused":"not-supported"}
 {"text":"send the load assessment to the team thx","refused":null}
 {"text":"send the MD schedule to the client thanks","refused":null}
@@ -2384,9 +2384,9 @@
 {"text":"share the load assessment to the team for me","refused":null}
 {"text":"share the MD schedule by mail for me","refused":null}
 {"text":"send the load assessment to the consultant thanks","refused":null}
-{"text":"hardcopy a load schedule for ESMDB-4835 right now","refused":null}
-{"text":"hardcopy a MD printout for DB-3014 for me","refused":null}
+{"text":"hardcopy a load schedule for ESMDB-4835 right now","refused":"not-supported"}
+{"text":"hardcopy a MD printout for DB-3014 for me","refused":"not-supported"}
 {"text":"print a load schedule for DB-3014 thanks","refused":null}
 {"text":"print a load schedule for DB-4418 for me","refused":null}
 {"text":"print a d.b. demand sheet for SMDB-3640 pls","refused":null}
-{"text":"hardcopy a load schedule for DB-4418 right now","refused":null}
+{"text":"hardcopy a load schedule for DB-4418 right now","refused":"not-supported"}
