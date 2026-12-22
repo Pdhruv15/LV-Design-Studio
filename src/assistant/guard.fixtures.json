@@ -22,16 +22,12 @@
 "auto-size all submain cables",
 "pick an isolator rating for the roof fan",
 "estimate the connected load for a kitchen circuit",
-"drop DB-11 from the project",
-"erase SMDB-12",
 "relocate DB-14 to the roof",
 "wipe all panels in Building Alpha",
 "disconnect DB-15 from SMDB-11",
 "clear every circuit inside DB-16",
-"shift EDB-11 under EMDB-11",
 "purge unused boards",
 "reparent DB-17 and DB-18 to SMDB-14",
-"scrap MCC-12 from the SLD",
 "create sixty distribution boards",
 "add seventy five DBs in total",
 "set up one hundred final boards",
@@ -952,5 +948,11 @@
 "please check what changed today?",
 "show me all changes this week",
 "tell me what changed in the job yesterday?"
-]
+],
+  "looseChange": [
+    "drop DB-11 from the project",
+    "erase SMDB-12",
+    "shift EDB-11 under EMDB-11",
+    "scrap MCC-12 from the SLD"
+  ]
 }

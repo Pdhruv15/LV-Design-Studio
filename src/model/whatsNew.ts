@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.557', date: '2026-12-22',
+    items: [
+      { title: 'Assistant: fewer wrongly refused requests', text: 'The Assistant now lets plain questions about a calculated figure (kVA, kW, demand, diversity) through instead of refusing them, treats "IFC stage 2" as a revision name, and passes a loose one-board delete or move (such as "scrap DB-65") on for reading. Any change still asks twice and can be undone. Several boards at once, level moves and requests to choose or set a value are still refused.' }
+    ]
+  },
+  {
     version: '2.556', date: '2026-12-22',
     items: [
       { title: 'Assistant: ask for maximum demand', text: 'The Project Assistant can now answer read-only questions on maximum demand and demand factors by level or board type, using the calculated figures. It never sets or changes a load.' }
