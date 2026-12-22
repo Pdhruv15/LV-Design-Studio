@@ -196,3 +196,21 @@ Not ready: only the old test is above 95 % (7 of its 35 misses are the one-board
 - Model-handled lines: 694 of 823 right.
 
 Reports: `r14-combined-<set>.md`.
+
+### Step 5c-2 result: combined reader after the rules were narrowed (v2.558, round 12 adapter)
+
+| Set | Combined, 5c-2 | Combined, before | Model alone | Must-refuse refused (5c-2) |
+|---|---|---|---|---|
+| Old (950) | 918 (97 %) | 915 (96 %) | 852 (90 %) | 127 of 138 |
+| Create / change (479) | 463 (97 %) | 449 (94 %) | 458 (96 %) | 120 of 120 |
+| Design wording (343) | 324 (94 %) | 303 (88 %) | 326 (95 %) | 105 of 105 |
+| Load (220) | 190 (86 %) | 166 (75 %) | 191 (87 %) | 70 of 70 |
+| Skills (400) | 306 (76 %) | 251 (63 %) | 337 (84 %) | 113 of 120 |
+
+Still not ready: design is 1 point under the mark, load and skills are well under, and 11 old and 7 skills must-refuse lines are not refused. Reports: `r15-combined-<set>.md`. What is left is mostly the model, not the rules:
+
+- Of the 94 skills misses, 61 are lines the model read (go-to words, issue revision wording, add board read as move board) and 33 came from the rules or guard (22 refusal-reason mismatches such as MV metering panel inserts, and 9 go-to view or word differences).
+- Load: 29 of 30 misses are the model, mostly `load_demand` read as `get_panel`, `project_summary` or `list_panels`.
+- Design: all 19 are the model.
+- Old: 7 of the 32 misses are one-board deletes that are valid changes now (frozen labels still say refused).
+- Rules and guard readings on the five sets, before the model: 1,487 right of 1,517 non-unclear lines (98 %); 875 lines go to the model.
