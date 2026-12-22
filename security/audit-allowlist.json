@@ -2,13 +2,6 @@
   "$comment": "Advisories accepted for a limited time. Policy and how to add or remove an entry: docs/engineering/dependency-audit.md. Checked in CI by scripts/check-audit.mjs.",
   "advisories": [
     {
-      "id": "GHSA-c6wh-w8c3-cv3g",
-      "package": "glob",
-      "scope": "prod",
-      "reason": "Only glob 7.2.3 is present, via exceljs (archiver, archiver-utils; unzipper, fstream, rimraf 2) and electron-builder's @electron/asar at build time. The flaw needs an absolute `ignore` pattern with braces in root/cwd. No caller passes an `ignore` option: rimraf calls glob with its own fixed options, and exceljs writes zip entries from memory without archiver's glob(). No user input reaches a glob pattern. The fixed glob (above 14.0.5) is a major version with a different API, and no compatible exceljs or rimraf release exists in range.",
-      "expires": "2027-01-17"
-    },
-    {
       "id": "GHSA-2756-j7rr-9464",
       "package": "unzipper",
       "scope": "prod",
@@ -20,6 +13,13 @@
       "package": "semver",
       "scope": "dev",
       "reason": "Only semver 7.7.4 under electron-builder's app-builder-lib is affected, at build time only; every other copy is 7.8.6 (fixed). The flaw is a ReDoS when parsing a crafted version range; app-builder-lib parses only ranges from this repo's own package.json and lockfile, never user input. app-builder-lib 26.18.0 (latest) pins semver ~7.7.3, so no fix exists in range. Remove this entry once app-builder-lib ships with semver 7.8.6 or later.",
+      "expires": "2027-01-17"
+    },
+    {
+      "id": "GHSA-rwwr-mcmf-whxp",
+      "package": "plist",
+      "scope": "dev",
+      "reason": "Only plist 3.1.0 is present, under electron-builder (app-builder-lib, @electron/osx-sign, @electron/universal), at build time only. The flaw is uncontrolled recursion in the binary property-list parser; these tools parse only Info.plist and entitlements files from this repo and Electron's own bundle during macOS packaging, never user input, and the app itself does not depend on plist. app-builder-lib 26.18.0 (latest) pins plist 3.1.0 and the latest 3.x (3.1.1) is still affected; the fix is plist 5.0.1, a major version. Remove this entry once electron-builder ships with plist 5.0.1 or later.",
       "expires": "2027-01-17"
     }
   ]
