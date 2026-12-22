@@ -42,10 +42,22 @@ describe('Load groups: summary and sheets', () => {
     const text = host.textContent!;
     expect(text).toContain('Villas');
     expect(text).toContain('Common services');
-    expect(text).toContain('Sum of groups');
-    expect(text).toContain('Maximum demand');
-    expect(text).toContain('Standby generator required');
-    expect(host.querySelectorAll('.lg-table tbody tr').length).toBe(3); // two groups + the sum
+    expect(text).toContain('All groups');
+    expect(text).toContain('Site maximum demand');
+    expect(text).toContain('Generator required');
+    expect(host.querySelectorAll('.lg-table tbody tr').length).toBe(11); // two groups, the sum, eight site rows
+  });
+
+  it('the site coincidence and spare are typed on the Summary and move the site maximum demand', async () => {
+    await show(base());
+    const before = assess(latest).mdKva;
+    const nums = [...host.querySelectorAll('.lg-table input.bi-num')] as HTMLInputElement[];
+    expect(nums).toHaveLength(2); // coincidence, spare
+    await type(nums[0], '0.5');
+    expect(latest.supply.coincidence).toBe(0.5);
+    expect(assess(latest).mdKva).toBeLessThan(before);
+    await type([...host.querySelectorAll('.lg-table input.bi-num')][1] as HTMLInputElement, '20');
+    expect(latest.supply.sparePct).toBe(20);
   });
 
   it('shows a group sheet with its group values, its unit types and its items', async () => {
