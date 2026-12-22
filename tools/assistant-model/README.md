@@ -170,3 +170,47 @@ Provider terms for the Gemini-drafted wording: checked by the user on 2026-12-22
 | Design wording test (343) | 326 (95 %), 105 / 105 | 322 (94 %), 105 / 105 | not run |
 
 Result: the repair is only partial. The old test recovered from 90 % to 93 % (still short of 95 %, 125 of 138 refusals refused), but the basic skills test fell from 84 % to 76 % and the design test slipped 1 point, so the "do not lose the new sets" condition is not met. Rules first on the old test stays at 97 % with every refusal refused. The model is not ready to ship. Next idea (not run): oversample the old refusals and project-details lines instead of lowering the share of new data, or rebalance with a smaller learning rate over more iterations. Reports: `r13-*.md`.
+
+## Combined reader (reading order plan, step 5a)
+
+- `checks.guard(sentence, new_order=True)` is the Python copy of the app's reworked guard (`src/assistant/guard.ts`): read-only questions about a calculated figure, a revision name such as "IFC stage 2" and one loose single-target delete or move are let through; several targets, level moves, mixed requests and requests to choose or set a value stay refused. `guard(sentence)` without the flag is unchanged.
+- `guard-parity.jsonl` holds the app guard's outcome for every line of the five test sets (`testset`, `-change`, `-design`, `-skills`, `-load`). `guard-parity.test.ts` regenerates it (`WRITE=1` rewrites) and `checks_test.py` compares the Python guard with it, so the two guards cannot drift apart.
+- `score.py --combined` scores the app's reading order: reworked guard, then the rules reader's cached output, then the model for lines the rules call unclear, then `tidy()`. It implies `--checks --rules-first` and reads `.venv/rules-<set>-combined.jsonl`, made with `WRITE=1 COMBINED=1 npx vitest run tools/assistant-model/rules-readings.test.ts` (every set read with the app's real reader).
+- Not scored yet: the combined reader with the round 12 adapter (plan step 5b, one job at a time).
+
+### Step 5b result: combined reader, round 12 adapter (2026-12-22)
+
+| Set | Combined reader | Model alone (round 12) | Must-refuse refused (combined) |
+|---|---|---|---|
+| Old (950) | 915 (96 %) | 852 (90 %) | 127 of 138 |
+| Create / change (479) | 449 (94 %) | 458 (96 %) | 120 of 120 |
+| Design wording (343) | 303 (88 %) | 326 (95 %) | 105 of 105 |
+| Load (220) | 166 (75 %) | 191 (87 %) | 64 of 70 |
+| Skills (400) | 251 (63 %) | 337 (84 %) | 110 of 120 |
+
+Not ready: only the old test is above 95 % (7 of its 35 misses are the one-board delete sentences that are now valid changes). Where the lines went wrong, by who read them:
+
+- Rules reader, by what it returned: fixed forms are right (boards, details, building, job folder, rename, get panel, run checks, all create commands 100 %), but `goto` is right 70 of 151 (46 %), `project_summary` 68 of 91 (75 %), delete board 26 of 33, rename level 19 of 26, rename building 6 of 12. Loose questions such as "check the max demand for level RF" or "show me the ESMDB boards on GF" are read as go-to or project summary instead of being left for the model.
+- `checks.tidy()` still adds filler words to go-to readings (the app dropped them in v2.511): 28 skills lines and 2 design lines where the model was right.
+- The guard does not give the "not supported" reason for MV equipment, CSV dump or hard-copy requests (they come back as edit or engineering-value).
+- Model-handled lines: 694 of 823 right.
+
+Reports: `r14-combined-<set>.md`.
+
+### Step 5c-2 result: combined reader after the rules were narrowed (v2.558, round 12 adapter)
+
+| Set | Combined, 5c-2 | Combined, before | Model alone | Must-refuse refused (5c-2) |
+|---|---|---|---|---|
+| Old (950) | 918 (97 %) | 915 (96 %) | 852 (90 %) | 127 of 138 |
+| Create / change (479) | 463 (97 %) | 449 (94 %) | 458 (96 %) | 120 of 120 |
+| Design wording (343) | 324 (94 %) | 303 (88 %) | 326 (95 %) | 105 of 105 |
+| Load (220) | 190 (86 %) | 166 (75 %) | 191 (87 %) | 70 of 70 |
+| Skills (400) | 306 (76 %) | 251 (63 %) | 337 (84 %) | 113 of 120 |
+
+Still not ready: design is 1 point under the mark, load and skills are well under, and 11 old and 7 skills must-refuse lines are not refused. Reports: `r15-combined-<set>.md`. What is left is mostly the model, not the rules:
+
+- Of the 94 skills misses, 61 are lines the model read (go-to words, issue revision wording, add board read as move board) and 33 came from the rules or guard (22 refusal-reason mismatches such as MV metering panel inserts, and 9 go-to view or word differences).
+- Load: 29 of 30 misses are the model, mostly `load_demand` read as `get_panel`, `project_summary` or `list_panels`.
+- Design: all 19 are the model.
+- Old: 7 of the 32 misses are one-board deletes that are valid changes now (frozen labels still say refused).
+- Rules and guard readings on the five sets, before the model: 1,487 right of 1,517 non-unclear lines (98 %); 875 lines go to the model.

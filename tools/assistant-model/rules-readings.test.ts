@@ -44,6 +44,9 @@ describe('rules-first cached readings', () => {
       ['fresh7.jsonl', 'rules-fresh7.jsonl'],
     ];
 
+    // COMBINED=1: every set is read with the app's real reader (create and change commands on), and the
+    // caches are named rules-<set>-combined.jsonl for `score.py --combined`.
+    const combined = process.env.COMBINED === '1';
     const shouldWrite = process.env.WRITE === '1';
     if (shouldWrite) {
       mkdirSync(VENV_DIR, { recursive: true });
@@ -52,11 +55,12 @@ describe('rules-first cached readings', () => {
     for (const [srcName, outName] of pairs) {
       const texts = readInputTexts(srcName);
       expect(texts.length).toBeGreaterThan(0);
-      const lines = buildRulesLines(texts, srcName.startsWith('testset-change') || srcName === 'fresh5.jsonl' || srcName === 'testset-design.jsonl' || srcName === 'testset-skills.jsonl' || srcName === 'fresh6.jsonl' || srcName === 'testset-load.jsonl' || srcName === 'fresh7.jsonl' ? readCommandAll : readCommand);
+      const lines = buildRulesLines(texts, combined ? readCommandAll : srcName.startsWith('testset-change') || srcName === 'fresh5.jsonl' || srcName === 'testset-design.jsonl' || srcName === 'testset-skills.jsonl' || srcName === 'fresh6.jsonl' || srcName === 'testset-load.jsonl' || srcName === 'fresh7.jsonl' ? readCommandAll : readCommand);
       expect(lines.length).toBe(texts.length);
 
       if (shouldWrite) {
-        writeFileSync(join(VENV_DIR, outName), `${lines.join('\n')}\n`, 'utf8');
+        const name = combined ? outName.replace(/\.jsonl$/, '-combined.jsonl') : outName;
+        writeFileSync(join(VENV_DIR, name), `${lines.join('\n')}\n`, 'utf8');
       }
     }
   });

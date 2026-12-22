@@ -651,7 +651,19 @@ def main() -> int:
         action="store_true",
         help="Use cached rule-reader output (.venv/rules-<testset>.jsonl) unless its type is 'unclear', asking the model only for unclear lines.",
     )
+    parser.add_argument(
+        "--combined",
+        action="store_true",
+        help=(
+            "The app's reading order (plan step 5): the reworked guard, then the rules reader's cached output "
+            "(.venv/rules-<testset>-combined.jsonl), then the model only for lines the rules call unclear, then tidy. "
+            "Implies --checks and --rules-first."
+        ),
+    )
     args = parser.parse_args()
+    if args.combined:
+        args.checks = True
+        args.rules_first = True
 
     testset_path = args.testset.resolve()
     if (not testset_path.exists() or not testset_path.is_file()) and (
@@ -665,11 +677,13 @@ def main() -> int:
 
     rules_by_text: Dict[str, Dict[str, Any]] = {}
     if args.rules_first:
-        rules_cache_path = HERE / ".venv" / f"rules-{testset_path.stem}.jsonl"
+        rules_cache_path = HERE / ".venv" / (
+            f"rules-{testset_path.stem}-combined.jsonl" if args.combined else f"rules-{testset_path.stem}.jsonl"
+        )
         if not rules_cache_path.exists() or not rules_cache_path.is_file():
             print(
                 f"Error: rules cache not found: {rules_cache_path} "
-                "(generate with: WRITE=1 npx vitest run tools/assistant-model/rules-readings.test.ts)",
+                "(generate with: WRITE=1 " + ("COMBINED=1 " if args.combined else "") + "npx vitest run tools/assistant-model/rules-readings.test.ts)",
                 file=sys.stderr,
             )
             return 1
@@ -837,7 +851,7 @@ def main() -> int:
             t0 = time.perf_counter()
             cached_rule = rules_by_text.get(text) if args.rules_first else None
             used_model = False
-            early_guard = guard(text) if (args.checks and args.rules_first) else None
+            early_guard = guard(text, new_order=args.combined) if (args.checks and args.rules_first) else None
             if early_guard is not None:
                 raw_out = json.dumps(early_guard, separators=(",", ":"), ensure_ascii=False)
                 parsed = early_guard
@@ -847,7 +861,7 @@ def main() -> int:
                 parsed = cached_rule
                 elapsed = time.perf_counter() - t0
             else:
-                guarded = guard(text) if args.checks else None
+                guarded = guard(text, new_order=args.combined) if args.checks else None
                 if guarded is not None:
                     raw_out = json.dumps(guarded, separators=(",", ":"), ensure_ascii=False)
                     parsed = guarded
@@ -889,7 +903,7 @@ def main() -> int:
                     elapsed = time.perf_counter() - t0
                     parsed = parse_first_json_object(raw_out)
                     if args.checks and parsed is not None:
-                        parsed = tidy(parsed, text)
+                        parsed = tidy(parsed, text, new_order=args.combined)
             latencies.append(elapsed)
 
             invalid_json = parsed is None

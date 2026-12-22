@@ -360,9 +360,23 @@ function extractFirstBoardTag(text: string): { tag: string; matched: string } | 
   return null;
 }
 
+const DEMAND_LEVEL_WORD_RE =
+  /\b(?:levels?|lvl|floors?|flr|basement|ground|roof|podium|mezzanine|[bg]\d{1,2}|\d{1,2}\s*(?:st|nd|rd|th)?\s*f|\d{1,2}f|rf|gf)\b/i;
+const DEMAND_GROUP_WORD_RE =
+  /\b(?:highest|largest|biggest|most|top|rank(?:ing)?|order|sorted?|by|per|each|every|all|boards|dbs|smdbs|mdbs|panels|diversity|div|factors?|compare)\b/i;
+
+/** A board tag with a known board-type prefix ("EDB 59", "smdb-3640"); stricter than extractFirstBoardTag. */
+function extractKnownBoardTag(text: string): { tag: string; matched: string } | null {
+  const m = /\b((?:lv-mdb|lv-emdb|esmdb|emdb|emcc|smdb|mdb|mcc|edb|db)[\s-]?[a-z0-9]*\d[a-z0-9]*(?:-[a-z0-9]+)*)\b/i.exec(text);
+  if (!m) return null;
+  const tag = normalizeBoardTag(m[1]);
+  return tag ? { tag, matched: m[1] } : null;
+}
+
 function tryParseQuestion(
   norm: string,
   lookup: Array<[string, BoardType]>,
+  newOrder = false,
 ): Question | null {
   const lower = stripTrailingPunct(norm.toLowerCase());
 
@@ -409,11 +423,17 @@ function tryParseQuestion(
       lower,
     )
   ) {
+    if (newOrder && /\b(?:maximum\s+demand|max\s+demand|total\s+demand)\b/.test(lower) && !/\b(?:project\s+summary|connected\s+load)\b/.test(lower)) {
+      // A demand question about one board is a board question; one about a level or a ranking is for the model.
+      const tagged = extractKnownBoardTag(lower);
+      if (tagged && !DEMAND_GROUP_WORD_RE.test(lower)) return { tool: 'get_panel', panel: tagged.tag };
+      if (tagged || DEMAND_LEVEL_WORD_RE.test(lower) || DEMAND_GROUP_WORD_RE.test(lower)) return null;
+    }
     return { tool: 'project_summary' };
   }
 
   // 4. filtered questions (list_panels for boards/panels, circuit_results for cables/circuits/feeders)
-  const filterQ = tryParseFilteredQuestion(norm, lower);
+  const filterQ = tryParseFilteredQuestion(norm, lower, newOrder);
   if (filterQ) return filterQ;
 
   // 5. list_panels: "what feeds DB-03?" / "which board feeds DB-03" / "upstream of DB-03"
@@ -488,8 +508,10 @@ function tryParseQuestion(
   return null;
 }
 
-function tryParseFilteredQuestion(norm: string, lower: string): Question | null {
-  const isCircuitSubject = /\b(?:cables?|circuits?|feeders?)\b/.test(lower);
+function tryParseFilteredQuestion(norm: string, lower: string, newOrder = false): Question | null {
+  const isCircuitSubject = newOrder
+    ? /\b(?:cables?|circuits?|feeders?|ckts?|crcts?)\b/.test(lower)
+    : /\b(?:cables?|circuits?|feeders?)\b/.test(lower);
   const isPanelSubject =
     /\b(?:boards?|panels?|mdbs?|smdbs?|emdbs?|esmdbs?|dbs?|edbs?|mccs?|emccs?)\b/.test(lower);
   const hasSubject = isCircuitSubject || isPanelSubject;
@@ -530,6 +552,11 @@ function tryParseFilteredQuestion(norm: string, lower: string): Question | null 
   const scopeMatch = /\b(?:in|on|for|of)\s+(.+)$/i.exec(lower);
   if (scopeMatch) {
     const found = extractFirstBoardTag(scopeMatch[1]);
+    if (found) panel = found.tag;
+  }
+  if (newOrder && !panel) {
+    // "chk EDB 59 feeders above 85 %": a board named without in/on/for scopes the question too.
+    const found = extractKnownBoardTag(lower);
     if (found) panel = found.tag;
   }
 
@@ -1158,7 +1185,17 @@ function finalizeBoardGroups(groups: BoardGroup[], maxBoards: number): Reading {
   };
 }
 
-function tryParseGoto(rawLine: string): Reading | null {
+const GOTO_NOISE_WORDS = new Set([
+  'locate', 'find', 'pull', 'bring', 'fetch', 'riser', 'board', 'boards', 'panel', 'panels', 'incomer', 'main',
+  'up', 'now', 'right', 'thanks', 'thx', 'pls', 'plz',
+]);
+
+const GOTO_TABLE_WORDS = new Set([
+  'schedule', 'schedules', 'table', 'tbl', 'sheet', 'takeoff', 'quantities', 'qty', 'bill', 'boq', 'b.o.q', 'drawing', 'cad', 'tender', 'material', 'matl', 'cost', 'b', 'q',
+]);
+const GOTO_COURTESY_WORDS = new Set(['now', 'right', 'thanks', 'thx', 'pls', 'plz']);
+
+function tryParseGoto(rawLine: string, newOrder = false): Reading | null {
   const m = /^(?:open|show|go\s+to|goto|take\s+me\s+to|jump\s+to)\s+(.+)$/i.exec(rawLine);
   const hasVerb = Boolean(m);
   let remainder = stripTrailingPunct(normalizeSpaces(m ? m[1] : rawLine));
@@ -1186,13 +1223,25 @@ function tryParseGoto(rawLine: string): Reading | null {
 
   // Without a navigation verb, require both a board tag and a view word.
   if (!hasVerb && !(panel && view)) return null;
+  // "show" alone does not mean go to: with no board and no view it is a question for the model.
+  if (newOrder && !panel && !view && /^show\b/i.test(rawLine)) return null;
 
   // 3. Remaining lower-case words without stop words
   const words = remainder
     .toLowerCase()
     .split(/[^a-z0-9-]+/)
     .map((w) => w.replace(/^-+|-+$/g, ''))
-    .filter((w) => w.length > 0 && !STOP_WORDS.has(w));
+    .filter((w) => w.length > 0 && !STOP_WORDS.has(w) && !(newOrder && GOTO_COURTESY_WORDS.has(w)));
+
+  // Words that name a table or sheet ("BOQ takeoff", "panel schedule sheet") mean a view the rules do not know.
+  if (newOrder && !panel && !view && words.some((w) => GOTO_TABLE_WORDS.has(w))) return null;
+
+  if (newOrder && panel) {
+    // The board tag names the target; leftover filler is dropped and any other leftover word means the
+    // sentence asks for something else, so it is left for the model.
+    if (words.some((w) => !GOTO_NOISE_WORDS.has(w))) return null;
+    words.length = 0;
+  }
 
   const reading: Extract<Reading, { type: 'goto' }> = {
     v: 1,
@@ -1244,7 +1293,7 @@ export function readCommand(text: string, opts?: ReaderOptions): Reading {
     }
 
     // 2. Questions (Rule 12 — evaluated before engineering-value refusal so filtered queries work)
-    const question = tryParseQuestion(norm, lookup);
+    const question = tryParseQuestion(norm, lookup, opts?.changeCommands !== false);
     if (question) {
       return { v: 1, type: 'question', question };
     }
@@ -1294,7 +1343,7 @@ export function readCommand(text: string, opts?: ReaderOptions): Reading {
     }
 
     // 8. Go-to (Rule 11)
-    const goto = tryParseGoto(norm);
+    const goto = tryParseGoto(norm, opts?.changeCommands !== false);
     if (goto) {
       return goto;
     }
