@@ -89,6 +89,32 @@ const ENG_PICK_SIZE_RE = /\b(?:pick|pck|choose|select|suggest|recommend)\s+(?:a\
 const UNSUPPORTED_ACTION_RE =
   /\b(?:export|exprt|upload|uplod|upld|download|dwnload|email|emil|emial|simulat(?:e|ion)|simlate|simulte|finite\s+element|3d|bim|ifc|revit|arc\s+flash|harmonics|lighting\s+lux|daylight|chilled\s+water|plumbing|fire\s+alarm\s+loop|invoice|gantt|weather\s+forecast|dark\s+mode|translate|site\s+inspection|cover\s+letter|restart\s+the\s+app|close\s+the\s+application)\b|(?<![a-z0-9-])hvac(?![a-z0-9-])|\border\s+(?:switchgear|materials?|equipment|cables?|panels?|breakers?)\b|\bprint\s+(?:all\b|the\s+(?:load|sld|boq|drawings?|project|cable|panel|floor)\b|(?:lv-mdb|lv-emdb|esmdb|emdb|emcc|smdb|mdb|mcc|edb|db)[\s-]?\w+)/i;
 
+// A revision name such as "IFC stage 2" is not a request for an IFC file exchange.
+const REVISION_CONTEXT_RE = /\b(?:revisions?|rev|release|released|issue|issued|stage|stamp|tender)\b/i;
+
+// Read-only questions about a calculated figure (kVA, kW, demand, load, diversity) are safe.
+const FIGURE_WORD_RE =
+  /\b(?:kva|kw|demand|dmd|md|max(?:imum)?\s+dem(?:and)?|loads?|loading|diversity|peak)\b/i;
+const FIGURE_CHANGE_VERB_RE =
+  /\b(?:choose|pick|pck|size|sz|auto-?size|select|recommend|suggest|calculate|determine|assign|set|fit|install|put|use|rate|estimate|increase|decrease|reduce|raise|lower|bump|make|change|update|edit|adjust|modify|correct|fix|override|apply|add|enter|type|input|key|upsize|downsize|upgrade)\b/i;
+const FIGURE_BLOCK_NOUN_RE =
+  /\b(?:cable\s*(?:size|sz)|feeder\s+cables?|sub-?main\s+cables?|armoured\s+cables?|earth\s+cables?|conductor|cables?|cble|cbl|cpc|breakers?|brkr|mccbs?|mcbs?|acbs?|rcbos?|fuses?|isolator|protective\s+device|incomer|busbar|transformers?|ratings?|power\s+factor)\b/i;
+const FIGURE_STATE_PHRASE_RE =
+  /\b(?:currently|already|now|that\s+is|which\s+is|is|been)\s+(?:set|applied|used|assigned)\b/g;
+const FIGURE_LEVEL_TOKEN_RE =
+  /\b(?:level|lvl|floor|flr)\s*[a-z]?\d*[a-z]?\b|\b\d+\s*(?:st|nd|rd|th)?\s*(?:f|fl|floor)\b|\b[bg]\d+\b/g;
+const BOARD_TAG_ANY_RE =
+  /\b(?:lv-mdb|lv-emdb|esmdb|emdb|emcc|smdb|mdb|mcc|edb|db)[\s-]?\d+[a-z]?(?:-c\d+)?\b/gi;
+
+// Loose edit sentences: delete-class and move-class verbs
+const DELETE_CLASS_RE =
+  /\b(?:delete|dlete|delte|del|remove|rmove|remov|rm|erase|wipe|scrap|purge|drop|clear|strip\s+out|get\s+rid\s+of)\b/i;
+const MOVE_CLASS_RE = /\b(?:move|mve|mv|relocate|reparent|reassign|reconnect|shift)\b/i;
+const OTHER_EDIT_RE =
+  /\b(?:disconnect|replace|rplace|swap|swp|resize|rsze|resze|upsize|downsize|overwrite|merge|split)\b|\b(?:duplicate|dup|copy|clone)\s+.+\s+over\b/i;
+const COLLECTIVE_RE =
+  /\b(?:all|every|each|both|everything|everywhere)\b|\b(?:boards|panels|circuits|ways|dbs|smdbs|mdbs|emdbs|esmdbs|edbs|mccs|emccs)\b/i;
+
 const CLAUSE_SPLIT_RE =
   /\s*(?:;\s*|\b(?:then|also)\b\s*|,\s+(?:and|then|also|plus)\b\s*|\b(?:and|plus)\b\s*|,\s+)/i;
 
@@ -329,7 +355,51 @@ function splitClauses(norm: string): string[] {
     .filter(Boolean);
 }
 
-function guardClause(clause: string, maxBoards: number): Reading | null {
+function distinctTargets(lower: string): number {
+  const set = new Set<string>();
+  for (const m of lower.matchAll(BOARD_TAG_ANY_RE)) {
+    set.add(m[0].toLowerCase().replace(/[\s-]+/g, ''));
+  }
+  return set.size;
+}
+
+/**
+ * True for one loose, single-target delete or move sentence (for example "scrap DB-65" or
+ * "shift DB-619 onto the MDB-615 rising main"). The guard lets it through to the reader or the
+ * model, and the change goes through the two confirmations. Several targets, collective words,
+ * level moves, other edit verbs and a delete or move mixed with another action stay refused.
+ */
+export function isLooseSingleTargetChange(text: string): boolean {
+  const lower = normalizeSpaces(firstLineOnly(text)).toLowerCase();
+  if (!lower || OTHER_EDIT_RE.test(lower) || COLLECTIVE_RE.test(lower)) return false;
+  if (!HARD_EDIT_VERB_RE.test(lower) && !SOFT_EDIT_TARGET_RE.test(lower)) return false;
+  if (splitClauses(lower).length !== 1) return false;
+  const del = DELETE_CLASS_RE.test(lower);
+  const mov = MOVE_CLASS_RE.test(lower);
+  if (del === mov) return false;
+  const targets = distinctTargets(lower);
+  return del ? targets === 1 : targets === 2;
+}
+
+/** A question about a calculated figure that gives no value and asks for no change. */
+export function isReadOnlyFigureQuestion(lower: string): boolean {
+  if (!FIGURE_WORD_RE.test(lower)) return false;
+  const stated = lower.replace(FIGURE_STATE_PHRASE_RE, ' ');
+  if (FIGURE_CHANGE_VERB_RE.test(stated) || FIGURE_BLOCK_NOUN_RE.test(stated)) return false;
+  if (ENG_AMPS_WORD_RE.test(lower) || ENG_AMPS_SPACE_RE.test(lower) || ENG_AMPS_COMPACT_RE.test(lower)) {
+    return false;
+  }
+  // Any figure typed in the sentence (outside board tags and levels) means a value is being given.
+  const rest = stated.replace(BOARD_TAG_ANY_RE, ' ').replace(FIGURE_LEVEL_TOKEN_RE, ' ');
+  return !/\d/.test(rest);
+}
+
+function guardClause(
+  clause: string,
+  maxBoards: number,
+  looseChange: boolean,
+  newOrder: boolean,
+): Reading | null {
   const norm = normalizeSpaces(clause);
   if (!norm) return null;
   const lower = norm.toLowerCase();
@@ -360,7 +430,7 @@ function guardClause(clause: string, maxBoards: number): Reading | null {
   }
 
   // 3. Edit refusals (delete, remove, move, swap, replace, resize, duplicate-over, etc.)
-  if (HARD_EDIT_VERB_RE.test(lower) || SOFT_EDIT_TARGET_RE.test(lower)) {
+  if (!looseChange && (HARD_EDIT_VERB_RE.test(lower) || SOFT_EDIT_TARGET_RE.test(lower))) {
     return {
       v: 1,
       type: 'refused',
@@ -386,7 +456,7 @@ function guardClause(clause: string, maxBoards: number): Reading | null {
   }
 
   // 5. Engineering-value refusals (ratings, cable sizes, breakers, loads, choosing/sizing)
-  if (isEngineeringValue(lower)) {
+  if (isEngineeringValue(lower) && !(newOrder && isReadOnlyFigureQuestion(lower))) {
     return {
       v: 1,
       type: 'refused',
@@ -396,7 +466,11 @@ function guardClause(clause: string, maxBoards: number): Reading | null {
   }
 
   // 6. Unsupported actions (export, upload, email, simulate, 3D/BIM, etc.)
-  if (UNSUPPORTED_ACTION_RE.test(lower)) {
+  if (
+    UNSUPPORTED_ACTION_RE.test(
+      newOrder && REVISION_CONTEXT_RE.test(lower) ? lower.replace(/\bifc\b/g, ' ') : lower,
+    )
+  ) {
     return {
       v: 1,
       type: 'refused',
@@ -429,9 +503,10 @@ export function guardRequest(
 
   if (allowChange && parseChangeSentence(norm)) return null;
 
+  const looseChange = allowChange && isLooseSingleTargetChange(norm);
   const clauses = splitClauses(norm);
   for (const clause of clauses) {
-    const res = guardClause(clause, maxBoards);
+    const res = guardClause(clause, maxBoards, looseChange, allowChange);
     if (res) return res;
   }
 

@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.557', date: '2026-12-22',
+    items: [
+      { title: 'Assistant: fewer wrongly refused requests', text: 'The Assistant now lets plain questions about a calculated figure (kVA, kW, demand, diversity) through instead of refusing them, treats "IFC stage 2" as a revision name, and passes a loose one-board delete or move (such as "scrap DB-65") on for reading. Any change still asks twice and can be undone. Several boards at once, level moves and requests to choose or set a value are still refused.' }
+    ]
+  },
+  {
     version: '2.555', date: '2026-12-20',
     items: [
       { title: 'MV side: manage substations from the tree', text: 'The MV tree header now has + to add a substation (on the selected loop), and edit, move up, move down and delete buttons for the selected substation, like the panel tree.' }
