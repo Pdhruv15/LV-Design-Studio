@@ -132,3 +132,23 @@ Training: 3,000 iterations at 4e-5 from `adapters/round10`; mix of 12,000 old li
 Per class, skills test, model alone (round 10 → 11 where known): goto 56 → 83 %, list panels 84 → 86, get panel 86 → 81, circuit results 76 → 100, run checks 50 → 100, list changes 40 → 60, refusals 49 → 77 % (exact reason), issue revision 75, add board 89, add circuits 94. Fresh6, model alone: goto 89, get panel 100, circuit results 56, run checks 25 (4 lines), issue revision 33 (6 lines), refusals 85 %.
 
 The pass mark (95 % overall, 90 % per class, every refusal refused) is not met on the skills test or on `fresh6`; it is still met on the new and design tests, and the old tests did not get worse (model alone 93 %, same as round 10). Weak spots for a next round: refusals (22 of 120 skills-test refusals not refused, MV wording and not-supported screens), issue revision, and the rules reader overriding the model on skills wording (rules first is worse than the model alone on the new sets). Reports: `r10-skills-test.md`, `r11-*.md`.
+
+## Round 12 (technical skills, stage 1: load demand, resumed from round 11)
+
+Plan: `docs/notes/Future development/Project Assistant - technical skills plan, stage 1 load assessment - 2026-12-22.md`. New read-only question tool `load_demand` (app side: `src/assistant/reader.ts`, `answer.ts`, no UI change): the model only names the request (level, board type, demand factors); the app engine supplies every figure. Requests to set or change a load, diversity or rating stay refused `engineering-value`. Single-board and project-wide demand questions reuse `get_panel` and `project_summary`.
+
+Data: `train-load.jsonl` (1,161), `valid-load.jsonl` (129), `testset-load.jsonl` (220, 70 refusals), `fresh7.jsonl` (88, unseen), from `templates-load-train.ts`, `templates-load-test.ts`, `fresh7-sentences.ts` through `generate-load.ts` (`load-data.test.ts`). Board tags are 4-digit and disjoint: train 1000–2999, test 3000–4999, fresh7 5000–6999. Provenance: the wording in the three load template files was drafted by Gemini from a written brief; the generator and tests are ours. The provider-terms check (plan decision 4) is still open and blocks shipping. `prompt.txt` was shortened (198 tokens), so the round 11 baseline below used the new prompt.
+
+Training: 1,500 iterations at 4e-5 from `adapters/round11`; 8,000 old lines plus `train-load` (twice), `train-skills`, `train-design`, `train-change-r10`. Peak swap used about 2.0 GB, free memory at least 80 % in the log, watchdog never fired, no crash (`.venv/mem-r12.log`). `fresh6` was not scored again; `fresh7` was scored once, last, and no data was written from its failures.
+
+| Set | Model alone | Rules first |
+|---|---|---|
+| Load test (220), round 11 before training | 111 (50 %), refusals 70 / 70 | not run |
+| Load test (220) | 191 (87 %), refusals 70 / 70 | 130 (59 %), 64 / 70 |
+| Basic skills test (400) | 337 (84 %), refusals 100 / 120 | not run |
+| New create / change test (479) | 458 (96 %), refusals 120 / 120 | not run |
+| Design wording test (343) | 326 (95 %), refusals 105 / 105 | not run |
+| Old test (950) | 852 (90 %), refusals 124 / 138 | 918 (97 %), 138 / 138 |
+| Unseen `fresh7` (88), scored once | 71 (81 %), refusals 34 / 36 | 61 (69 %), 35 / 36 |
+
+Load test per class, model alone: `load_demand` 72 % (65 / 90), `get_panel` 90 %, `project_summary` 97 %, refusals 100 %. The pass mark is not met on any set; the model is not ready to ship. The old test fell from 93 % to 90 % (refusals 124 / 138), a regression to fix before the next topic. The rules reader has no `load_demand` rule, so it falls back to the model. Reports: `r11-load-test.md`, `r12-*.md`.
