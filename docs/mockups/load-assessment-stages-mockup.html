@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Load assessment — site summary, transformers, substations, LV panels — mockup</title>
+<style>
+/* Tokens copied from src/theme/tokens.css — Graphite dark, the app's default palette */
+:root{--bg:#15171A;--panel:#1D2024;--p2:#26292E;--line:#353A41;--line-strong:#4A5058;--tx:#E6E8EB;--mut:#A3ABB5;--acc:#F5B301;--on-acc:#1D2024;--ok:#37d67a;--warn:#f5c04a;--bad:#ff5d6c;--field-line:#6C7580;--row-sub:rgba(255,255,255,.015)}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{width:1952px;background:var(--bg);color:var(--tx);font:13px/18px system-ui,-apple-system,"Segoe UI",sans-serif}
+header{padding:14px 24px;border-bottom:1px solid var(--line);background:var(--panel);display:flex;gap:14px;align-items:center}
+header h1{font-size:16px;margin:0;line-height:20px}
+.crumb{color:var(--mut);font-size:12px}
+.tag{margin-left:auto;padding:3px 10px;border:1px solid var(--line);border-radius:999px;font-size:12px;color:var(--mut)}
+main{padding:16px 24px;display:grid;gap:16px}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+h2{font-size:13px;margin:0 0 10px;line-height:18px;display:flex;gap:10px;align-items:center}
+h2 .n{width:20px;height:20px;border-radius:50%;background:var(--acc);color:var(--on-acc);display:inline-grid;place-items:center;font-size:11px;font-weight:700}
+h2 small{font-weight:400;color:var(--mut)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:10px;align-items:flex-end}
+.tabs span{padding:6px 14px;border:1px solid var(--line);border-bottom:none;border-radius:8px 8px 0 0;background:var(--bg);color:var(--mut);font-size:12px}
+.tabs span.on{background:var(--p2);color:var(--tx);font-weight:600;border-color:var(--line-strong);box-shadow:inset 0 2px 0 var(--acc)}
+.tabs span.sum{margin-left:12px;font-weight:600}
+.tabs span.add{border-style:dashed;color:var(--acc)}
+.bar{display:flex;gap:10px;align-items:center;margin-bottom:10px}
+.bar .btn,.bar .fld,.bar .chip,.bar .lbl{white-space:nowrap}
+.bar .lbl{color:var(--mut);font-size:12px}
+.chip{display:inline-flex;gap:6px;align-items:center;padding:3px 10px;border:1px solid var(--line);border-radius:999px;font-size:12px;background:var(--p2);cursor:pointer;user-select:none}
+.chip.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--p2));font-weight:600}
+.chip i{width:12px;height:12px;border:1px solid var(--field-line);border-radius:3px;display:inline-block;position:relative}
+.chip.on i{background:var(--acc);border-color:var(--acc)}
+.chip.on i:after{content:"";position:absolute;left:3px;top:0;width:3px;height:7px;border:solid var(--on-acc);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.btn{padding:4px 12px;border:1px solid var(--field-line);border-radius:6px;background:var(--p2);font-size:12px}
+.btn.p{background:var(--acc);color:var(--on-acc);border-color:var(--acc);font-weight:600}
+.fld{display:inline-flex;gap:6px;align-items:center;font-size:12px;color:var(--mut)}
+.fld b{display:inline-block;min-width:54px;padding:2px 8px;background:var(--p2);border:1px solid var(--field-line);border-radius:4px;color:var(--tx);font-weight:500;text-align:right}
+table.sheet{border-collapse:collapse;width:100%;font-size:12px;table-layout:fixed}
+.sheet th,.sheet td{border:1px solid var(--line);padding:0 6px;height:26px;line-height:18px;text-align:center;overflow:hidden;white-space:nowrap}
+.sheet th{background:var(--p2);font-weight:600;height:40px;white-space:normal;line-height:15px;color:var(--mut)}
+.sheet th.ctl{color:var(--tx);box-shadow:inset 0 -2px 0 var(--acc)}
+.sheet td.l{text-align:left}
+.sheet td.e{background:var(--p2)}                       /* typed cell */
+.sheet td.inh{background:var(--p2);color:var(--mut);font-style:italic} /* typed cell showing the group's value */
+.sheet td.ovr{background:var(--p2);position:relative;font-weight:600;box-shadow:inset 3px 0 0 var(--acc)} /* this item overrides the group */
+.sheet td.c{background:var(--panel)}                    /* calculated */
+.sheet td.gd{background:color-mix(in srgb,var(--acc) 12%,var(--p2));font-weight:600;box-shadow:inset 0 -2px 0 var(--acc)} /* group default (control) */
+.sheet td.grp{background:color-mix(in srgb,var(--acc) 12%,var(--p2));font-weight:700;text-align:left}
+.sheet td.tot{background:color-mix(in srgb,var(--acc) 20%,var(--panel));font-weight:700}
+.sheet td.totl{text-align:right;font-weight:700;background:var(--panel)}
+.sheet td.m{vertical-align:middle;font-weight:700;background:var(--panel)}
+.sheet td.sub{background:var(--panel);color:var(--mut);font-style:italic}
+.sheet td.ng{border:none;background:none}
+.cb{display:inline-block;width:12px;height:12px;border:1px solid var(--field-line);border-radius:3px;vertical-align:-2px;margin-right:5px;position:relative;background:var(--bg)}
+.cb.on{background:var(--acc);border-color:var(--acc)}
+.cb.on:after{content:"";position:absolute;left:3px;top:0;width:3px;height:7px;border:solid var(--on-acc);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.cb.mix{background:var(--bg)}
+.cb.mix:after{content:"";position:absolute;left:2px;top:5px;width:6px;height:2px;background:var(--acc)}
+.note{font-size:12px;color:var(--mut)}
+.note b{color:var(--tx)}
+table.legend{border-collapse:collapse;font-size:12px;width:100%}
+.legend th,.legend td{border-bottom:1px solid var(--line);padding:4px 8px;text-align:left;line-height:18px;vertical-align:top}
+.legend th{color:var(--mut);font-weight:500}
+.sw{display:inline-block;width:18px;height:12px;border:1px solid var(--line-strong);vertical-align:-1px;margin-right:6px;background:var(--p2)}
+.sw.ov{box-shadow:inset 3px 0 0 var(--acc)}
+.sw.gd{background:color-mix(in srgb,var(--acc) 12%,var(--p2));box-shadow:inset 0 -2px 0 var(--acc)}
+.sw.c{background:var(--panel)}
+ul{margin:4px 0 0;padding-left:18px}
+li{margin:2px 0}
+.q{background:color-mix(in srgb,var(--warn) 14%,var(--panel));color:var(--warn);border-radius:8px;padding:8px 12px;font-size:12px}
+.two{display:grid;grid-template-columns:1.25fr 1fr;gap:16px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.card{border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:10px 12px}
+.card .t{font-weight:700;margin-bottom:6px;display:flex;justify-content:space-between}
+.card .t em{font-style:normal;font-weight:400;color:var(--mut);font-size:11px}
+.kv{display:grid;grid-template-columns:130px 1fr;gap:4px 8px;font-size:12px;align-items:center}
+.kv span{color:var(--mut)}
+.kv b{font-weight:500;background:var(--p2);border:1px solid var(--field-line);border-radius:4px;padding:1px 8px;display:block}
+.kv b.ro{background:var(--panel);border-color:var(--line);color:var(--mut)}
+.kv b.am{background:color-mix(in srgb,var(--acc) 12%,var(--p2));border-color:var(--acc)}
+.lnk{font-size:11px;color:var(--ok);margin-top:8px}
+.lnk.w{color:var(--warn)}
+.types{display:flex;gap:6px;margin-bottom:8px;align-items:center}
+.types span{padding:4px 12px;border:1px solid var(--line);border-radius:999px;background:var(--p2);font-size:12px}
+.types span.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--p2));font-weight:600}
+.types span.add{border-style:dashed;color:var(--acc);background:none}
+.sheet td.i1{text-align:left;padding-left:22px}.sheet td.i2{text-align:left;padding-left:44px}.sheet td.i3{text-align:left;padding-left:66px}.sheet td.i0{text-align:left;font-weight:700}
+.sheet tr.lv0 td{background:color-mix(in srgb,var(--acc) 12%,var(--p2));font-weight:700}
+.sheet tr.lv1 td{background:var(--p2);font-weight:600}
+.sheet tr.lv2 td{background:var(--panel);font-weight:600}
+.sheet tr.lv3 td{background:var(--panel)}
+.bw .sheet tr td{background:#fff!important}
+.flow{display:flex;gap:10px;align-items:stretch;margin-bottom:2px}
+.flow div{flex:1;border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:8px 12px;font-size:12px;line-height:18px}
+.flow div b{display:block;font-size:13px}
+.flow div.on{border-color:var(--acc);box-shadow:inset 0 2px 0 var(--acc)}
+.flow i{align-self:center;color:var(--mut);font-style:normal;font-size:18px}
+.sheet td.sh{background:color-mix(in srgb,var(--acc) 12%,var(--p2));font-weight:600}
+/* printed version: black and white */
+.bw{background:#fff;border:1px solid #000;padding:14px;color:#000}
+.bw h3{margin:0 0 8px;font-size:13px;line-height:18px}
+.sheet.res td.l{text-align:left;background:var(--panel)}
+.bw .sheet.res td.l{background:#fff}
+.bw table.sheet th,.bw table.sheet td{background:#fff!important;color:#000!important;border-color:#000;box-shadow:none!important;font-style:normal!important}
+.bw table.sheet th{font-weight:700}
+/* ---- additions for the four stages ---- */
+.sheet td.dd{background:var(--p2)}
+.sheet td.dd:after{content:"\25BE";color:var(--mut);float:right;font-size:10px;margin-left:4px}
+.sheet td.lk{background:var(--panel);box-shadow:inset 3px 0 0 var(--ok)}        /* linked from an earlier stage */
+.sheet td.warn{background:color-mix(in srgb,var(--warn) 18%,var(--panel));color:var(--warn);font-weight:600}
+.sheet td.bad{background:color-mix(in srgb,var(--bad) 16%,var(--panel));color:var(--bad);font-weight:600}
+.sheet td.ok{color:var(--ok);font-weight:600}
+.sheet td.pick{background:color-mix(in srgb,var(--acc) 22%,var(--p2));font-weight:700;box-shadow:inset 3px 0 0 var(--acc)}
+.sheet td.r{text-align:right}
+.sheet td.lab{text-align:right;font-weight:600;background:var(--panel)}
+.sheet tr.picked td{box-shadow:inset 0 1px 0 var(--acc),inset 0 -1px 0 var(--acc)}
+.sheet tr.picked td:first-child{box-shadow:inset 3px 0 0 var(--acc),inset 0 1px 0 var(--acc),inset 0 -1px 0 var(--acc)}
+.sheet tr.dim td{color:var(--mut)}
+.sw.dd{background:var(--p2)}.sw.lk{background:var(--panel);box-shadow:inset 3px 0 0 var(--ok)}.sw.tot{background:color-mix(in srgb,var(--acc) 20%,var(--panel))}
+.sw.pk{background:color-mix(in srgb,var(--acc) 22%,var(--p2));box-shadow:inset 3px 0 0 var(--acc)}
+.sw.wn{background:color-mix(in srgb,var(--warn) 18%,var(--panel))}
+.stagebar{display:flex;gap:6px;border-bottom:1px solid var(--line);margin-bottom:10px;align-items:flex-end}
+.stagebar span{padding:6px 14px;border:1px solid var(--line);border-bottom:none;border-radius:8px 8px 0 0;background:var(--bg);color:var(--mut);font-size:12px}
+.stagebar span.done:before{content:"\2713 ";color:var(--ok)}
+.stagebar span.on{background:var(--p2);color:var(--tx);font-weight:600;border-color:var(--line-strong);box-shadow:inset 0 2px 0 var(--acc)}
+.sub{font-weight:600;margin:14px 0 6px;color:var(--tx)}
+.sub small{font-weight:400;color:var(--mut)}
+.where{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-top:10px}
+/* Excel view: a spreadsheet as it opens in Excel — black and white, no fill */
+.xl{background:#fff;color:#000;border:1px solid #888;font:12px/16px Calibri,"Segoe UI",system-ui,sans-serif}
+.xl .fb{display:flex;border-bottom:1px solid #bbb;background:#f3f3f3;color:#000}
+.xl .fb b{padding:3px 10px;border-right:1px solid #bbb;min-width:70px;font-weight:600}
+.xl .fb i{padding:3px 10px;font-style:normal;font-family:Consolas,Menlo,monospace;font-size:12px}
+.xl table{border-collapse:collapse;width:100%;table-layout:fixed}
+.xl th{background:#e9e9e9;border:1px solid #c6c6c6;font-weight:400;color:#333;height:18px;text-align:center}
+.xl th.rn{width:30px}
+.xl td{border:1px solid #d9d9d9;height:20px;padding:0 5px;white-space:nowrap;overflow:hidden;text-align:right;background:#fff}
+.xl td.t{text-align:left}.xl td.h{font-weight:700;text-align:center;white-space:normal;line-height:14px;border-bottom:1.5px solid #000;background:#fff}
+.xl td.in{border:1.5px solid #000}            /* typed (input) cell: boxed */
+.xl td.sel{outline:2px solid #217346;outline-offset:-2px}
+.xl td.b{font-weight:700}
+.xl .tabsx{display:flex;border-top:1px solid #bbb;background:#f3f3f3}
+.xl .tabsx span{padding:3px 14px;border-right:1px solid #bbb;font-size:12px}
+.xl .tabsx span.on{background:#fff;font-weight:700;border-bottom:2px solid #217346}
+table.fx{border-collapse:collapse;width:100%;font-size:12px}
+.fx th,.fx td{border-bottom:1px solid var(--line);padding:3px 8px;text-align:left;vertical-align:top;line-height:17px}
+.fx th{color:var(--mut);font-weight:500}
+.fx code{font-family:Menlo,Consolas,monospace;font-size:11.5px;color:var(--acc)}
+.dec{border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:8px 12px;margin:6px 0}
+.dec b{color:var(--acc)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Load assessment — the four stages after the group sheets</h1>
+  <span class="crumb">Design → Load assessment · mockup in the app's Graphite theme · all figures are made up · nothing built yet</span>
+  <span class="tag">Proposal — waits for approval</span>
+</header>
+<main>
+
+<div class="flow" id="flow"></div>
+
+<section id="s0">
+  <h2><span class="n">i</span>How the stages work <small>every stage is one full table, like the group sheets and the Load Schedule: Excel keys, copy and paste, drop-downs, double-click opens a tabbed dialog</small></h2>
+  <div class="two" style="grid-template-columns:1fr 1fr">
+    <div>
+      <ul>
+        <li><b>Order of work.</b> Load groups (built) → <b>1 Site load summary</b> → <b>2 Transformers</b> (from the total kVA) → <b>3 Substations</b> (how many, and which load goes where) → <b>4 LV panels</b> (MDB, LV panels, essential board).</li>
+        <li><b>One table per stage</b>, no cards with separate fields. Settings (loading limit, size list, standby, …) are rows of a small <i>Basis</i> table above the main table, so they read and copy like cells.</li>
+        <li>A stage is <b>read-only until the stage before it has a result</b>; each stage shows the figure it takes from the one before (green left edge) and warns when an earlier change makes it out of date.</li>
+        <li><b>Rules stay as today</b>: the app's own transformer rule (fewest units within the maximum size, loading limit, N+1) is what the table <i>suggests</i>; the engineer picks the row to use in the <i>Use</i> column.</li>
+      </ul>
+    </div>
+    <div>
+      <table class="legend">
+        <tr><th>Cell look</th><th>Meaning (same as the group sheets)</th></tr>
+        <tr><td><span class="sw"></span>Typed</td><td>Type or paste a value (numbers, text).</td></tr>
+        <tr><td><span class="sw dd"></span>Drop-down ▾</td><td>Pick from a list (substation, panel, size, standby policy, basis …).</td></tr>
+        <tr><td><span class="sw c"></span>Calculated</td><td>Result of a formula; not editable.</td></tr>
+        <tr><td><span class="sw lk"></span>Linked</td><td>Taken from the earlier stage (green edge); change it there.</td></tr>
+        <tr><td><span class="sw pk"></span>Chosen row</td><td>The option the design uses (amber).</td></tr>
+        <tr><td><span class="sw wn"></span>Warning</td><td>Limit nearly reached or exceeded (amber / red text).</td></tr>
+        <tr><td><span class="sw tot"></span>Total</td><td>Sum row; stays at the foot of the table.</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="s1">
+  <h2><span class="n">1</span>Site load summary <small>whole site · one line per group from the group sheets · ends in the site maximum demand kVA that stage 2 starts from</small></h2>
+  <div class="stagebar"><span class="done">Load groups</span><span class="on">Site summary</span><span>Transformers</span><span>Substations</span><span>LV panels</span></div>
+  <div class="bar"><span class="btn">Copy as Excel</span><span class="btn">Export to Excel…</span><span class="lbl" style="margin-left:auto">Group lines refresh from the group sheets; change factors there</span></div>
+  <div id="t1"></div>
+  <p class="note" style="margin:8px 0 0">The Summary tab of the group sheets (built) is the same table; this stage adds the <b>site</b> rows below the total — coincidence, spare, site maximum demand, current and generator basis — as rows of the table, not as a separate card.</p>
+</section>
+
+<section id="s2">
+  <h2><span class="n">2</span>Transformer selection <small>from the site maximum demand · compares 1 … 6 duty units, each with the smallest size on the list that carries the load · you choose the row</small></h2>
+  <div class="stagebar"><span class="done">Load groups</span><span class="done">Site summary</span><span class="on">Transformers</span><span>Substations</span><span>LV panels</span></div>
+  <div class="bar"><span class="btn">Copy as Excel</span><span class="btn">Export to Excel…</span><span class="lbl" style="margin-left:auto">Double-click a row: tabs Option · Impedance and losses · Remarks</span></div>
+  <div class="sub">Basis <small>settings that the options table uses — each row is a cell like any other</small></div>
+  <div id="t2a"></div>
+  <div class="sub">Options <small>the app's rule suggests the first row that fits; the Use column is yours</small></div>
+  <div id="t2b"></div>
+</section>
+
+<section id="s3">
+  <h2><span class="n">3</span>Number of substations <small>how many rooms the chosen transformers are spread over, then which load goes to which substation</small></h2>
+  <div class="stagebar"><span class="done">Load groups</span><span class="done">Site summary</span><span class="done">Transformers</span><span class="on">Substations</span><span>LV panels</span></div>
+  <div class="bar"><span class="btn">Copy as Excel</span><span class="btn">Export to Excel…</span><span class="lbl" style="margin-left:auto">Double-click a row: tabs Substation · Transformers · Remarks</span></div>
+  <div class="sub">Basis</div>
+  <div id="t3a"></div>
+  <div class="sub">Substation options <small>for the transformer chosen in stage 2</small></div>
+  <div id="t3b"></div>
+  <div class="sub">Split of the load between the substations <small>each group's share per substation, typed or picked; every row must add to 100 %</small></div>
+  <div id="t3c"></div>
+</section>
+
+<section id="s4">
+  <h2><span class="n">4</span>LV panels <small>each substation's load is placed on its MDB, LV panels and essential board · Create MDB + feeders builds the boards from this</small></h2>
+  <div class="stagebar"><span class="done">Load groups</span><span class="done">Site summary</span><span class="done">Transformers</span><span class="done">Substations</span><span class="on">LV panels</span></div>
+  <div class="bar"><span class="btn">Copy as Excel</span><span class="btn">Export to Excel…</span><span class="btn p">Create MDB + feeders</span><span class="lbl" style="margin-left:auto">Double-click a row: tabs Panel · Incomer and busbar · Remarks</span></div>
+  <div class="sub">Panels <small>substation → transformers → MDB → LV panels, one tree table; add a row for each board</small></div>
+  <div id="t4a"></div>
+  <div class="sub">Load lines to place <small>one line per group and substation (from stage 3); pick the panel in the last column — unplaced lines are listed in amber</small></div>
+  <div id="t4b"></div>
+</section>
+
+<section id="s5">
+  <h2><span class="n">5</span>The same tables in Excel <small>Export to Excel writes one workbook with live formulas; engineers can work in it and bring it back</small></h2>
+  <div class="two" style="grid-template-columns:1.5fr 1fr">
+    <div class="xl" id="xl"></div>
+    <div>
+      <div class="sub" style="margin-top:0">What the workbook holds</div>
+      <ul>
+        <li><b>One sheet per stage</b> (Summary, Transformers, Substations, Panels) plus <b>Basis</b> and the group sheets, same columns and order as on screen.</li>
+        <li><b>Live formulas</b>: change the loading limit or a split % in Excel and every result follows — the sheet is a working calculation, not a printout.</li>
+        <li><b>Typed cells are boxed</b>; every other cell is a formula (black and white, no fill, as the reports).</li>
+        <li><b>Bring it back</b>: Import from Excel reads only the boxed cells into the app; the results are recalculated by the app and any difference with Excel is listed.</li>
+        <li>Without the export, <b>Copy as Excel</b> / paste works on every stage table (same as the Load Schedule).</li>
+      </ul>
+      <div class="sub">Formulas of the Transformers sheet (row 6)</div>
+      <table class="fx" id="fx"></table>
+    </div>
+  </div>
+</section>
+
+<section id="s6">
+  <h2><span class="n">?</span>Questions for you <small>my recommendation first</small></h2>
+  <div class="dec"><b>Q1 Standby.</b> One standby transformer <i>per substation</i> (recommended, each room can stand alone) or <i>one for the whole site</i> (as the app counts today)? Shown in the Basis table of stage 3 as a drop-down.</div>
+  <div class="dec"><b>Q2 Excel.</b> Export with live formulas and import back the boxed cells (recommended), or values only?</div>
+  <div class="dec"><b>Q3 Excel colour.</b> Keep the workbook black and white with boxed inputs (as the reports), or may typed cells use blue text like most engineering workbooks?</div>
+  <div class="dec"><b>Q4 Limits in the Basis tables.</b> Default maximum 3 transformers per substation room and 65 kA LV board rating — placeholders you can change in the table. Right defaults for your projects?</div>
+  <div class="dec"><b>Q5 Level of the lines.</b> Stage 3 and 4 work per <i>group</i> (recommended); a services group such as Chillers can be split by item with a tick if one item goes to another panel.</div>
+</section>
+</main>
+
+<script>
+const f=(n,d=1)=>n.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const fi=n=>f(n,0), pc=n=>f(n*100,0)+' %';
+function T(cols,rows,cls){
+  let h='<table class="sheet '+(cls||'')+'"><colgroup>'+cols.map(c=>'<col style="width:'+(c.w?c.w+'px':'auto')+'">').join('')+'</colgroup><tr>'+cols.map(c=>'<th>'+c.h+'</th>').join('')+'</tr>';
+  for(const r of rows){
+    const rc=r.rc||'';
+    h+='<tr class="'+rc+'">'+(r.c||r).map(x=>{ if(typeof x==='string')x={t:x}; return '<td'+(x.c?' class="'+x.c+'"':'')+(x.s?' colspan="'+x.s+'"':'')+(x.rs?' rowspan="'+x.rs+'"':'')+'>'+x.t+'</td>'; }).join('')+'</tr>';
+  }
+  return h+'</table>';
+}
+const E=(t,c)=>({t:t,c:'e '+(c||'')}), D=(t,c)=>({t:t,c:'dd '+(c||'')}), C=(t,c)=>({t:t,c:'c '+(c||'')}), L=(t,c)=>({t:t,c:'lk '+(c||'')});
+
+/* ---- data (made up) ---- */
+const G=[
+ {r:'A',n:'Villas',k:'Units',q:'40 × 3-bed',kva:1520,pf:.90,uf:.60,df:.70,es:0,rem:'one class, same factors'},
+ {r:'B',n:'Back of house',k:'Units',q:'1 block',kva:640,pf:.85,uf:.70,df:.90,es:.25,rem:'kitchens, laundry, staff'},
+ {r:'C',n:'High-rise flats',k:'Units',q:'240 flats',kva:2880,pf:.90,uf:.55,df:.70,es:0,rem:'two towers, one class'},
+ {r:'D',n:'Fire fighting',k:'Services',q:'—',kva:220,pf:.85,uf:1.00,df:.50,es:1,rem:'jockey + duty + standby pump'},
+ {r:'E',n:'Chillers',k:'Services',q:'—',kva:1800,pf:.88,uf:.85,df:.90,es:0,rem:'central plant'},
+ {r:'F',n:'Water pumps',k:'Services',q:'—',kva:150,pf:.85,uf:.80,df:.80,es:.5,rem:'booster, transfer'},
+ {r:'G',n:'Lifts',k:'Services',q:'—',kva:220,pf:.80,uf:.60,df:.70,es:.25,rem:'one lift per car in fire mode'},
+ {r:'H',n:'External lighting',k:'Services',q:'—',kva:90,pf:.95,uf:.90,df:1.00,es:0,rem:'roads, landscape'}];
+G.forEach(g=>{g.kw=g.kva*g.pf;g.dem=g.kva*g.uf;g.div=g.dem*g.df;g.ess=g.div*g.es;});
+const S=k=>G.reduce((a,g)=>a+g[k],0);
+const sum={kw:S('kw'),kva:S('kva'),dem:S('dem'),div:S('div'),ess:S('ess')};
+const coin=.90, spare=.10, V=400, load=.80, maxTx=2000, genM=1.25;
+const MD=sum.div*coin*(1+spare);
+const MDkw=G.reduce((a,g)=>a+g.div*g.pf,0)*coin*(1+spare);
+const sqrt3=Math.sqrt(3);
+const amps=k=>k*1000/(sqrt3*V);
+
+/* flow bar */
+document.getElementById('flow').innerHTML=
+ '<div><b>Load groups</b>Built (v2.553): group sheets, factors, essential marks.</div><i>→</i>'+
+ '<div class="on"><b>1 Site load summary</b>Whole site, one line per group → site maximum demand kVA.</div><i>→</i>'+
+ '<div><b>2 Transformers</b>Options from the total kVA; you pick the size and number.</div><i>→</i>'+
+ '<div><b>3 Substations</b>How many rooms; each group\'s share per substation.</div><i>→</i>'+
+ '<div><b>4 LV panels</b>MDB, LV panels and essential board per substation.</div>';
+
+/* ---- stage 1 ---- */
+(function(){
+ const cols=[{h:'Ref',w:40},{h:'Group',w:170},{h:'Kind',w:72},{h:'Quantity',w:96},{h:'Connected kW',w:92},{h:'Power factor',w:70},{h:'Connected kVA',w:96},{h:'Demand factor',w:76},{h:'Demanded kVA',w:96},{h:'Diversity factor',w:76},{h:'Diversified kVA',w:100},{h:'Essential %',w:76},{h:'Essential kVA',w:92},{h:'Share of site',w:76},{h:'Remarks'}];
+ const rows=G.map(g=>[C(g.r,'m'),{t:g.n,c:'l lk'},L(g.k),L(g.q),L(f(g.kw)),L(f(g.pf,2)),L(f(g.kva)),L(f(g.uf,2)),L(f(g.dem)),L(f(g.df,2)),{t:f(g.div),c:'c'},L(pc(g.es)),C(f(g.ess)),C(pc(g.div/sum.div)),{t:g.rem,c:'e l'}]);
+ rows.push([{t:'Σ',c:'tot'},{t:'All groups',c:'tot l'},{t:'',c:'tot'},{t:'',c:'tot'},{t:f(sum.kw),c:'tot'},{t:f(sum.kw/sum.kva,2),c:'tot'},{t:f(sum.kva),c:'tot'},{t:f(sum.dem/sum.kva,2),c:'tot'},{t:f(sum.dem),c:'tot'},{t:f(sum.div/sum.dem,2),c:'tot'},{t:f(sum.div),c:'tot'},{t:pc(sum.ess/sum.div),c:'tot'},{t:f(sum.ess),c:'tot'},{t:'100 %',c:'tot'},{t:'',c:'tot'}]);
+ const tail=(lab,cell,note,vc)=>[{t:lab,c:'lab',s:10},cell,{t:note||'',c:'l note',s:4}];
+ rows.push(tail('Site coincidence factor (between groups)',E(f(coin,2)),'typed · default from the supply settings'));
+ rows.push(tail('Spare / future growth',E('10 %'),'typed'));
+ rows.push(tail('Site maximum demand',{t:f(MD),c:'tot'},'kVA = Σ diversified × coincidence × (1 + spare)  → stage 2'));
+ rows.push(tail('Site maximum demand',C(f(MDkw)),'kW'));
+ rows.push(tail('Site power factor',C(f(MDkw/MD,2))));
+ rows.push(tail('Rated current at 400 V',C(fi(amps(MD))),'A (three-phase)'));
+ rows.push(tail('Essential load (generator basis)',C(f(sum.ess)),'kVA from the Essential marks → Transformer & generator sizing'));
+ rows.push(tail('Generator required (× margin 1.25)',C(f(sum.ess*genM)),'kVA'));
+ document.getElementById('t1').innerHTML=T(cols,rows);
+})();
+
+/* ---- stage 2 ---- */
+const sizes=[100,160,200,250,315,400,500,630,800,1000,1250,1500,1600,2000,2500,3150];
+const zOf=k=>k<=630?4:6;
+const opts=[1,2,3,4,5,6].map(n=>{
+  const need=MD/(n*load), size=sizes.find(z=>z>=need);
+  const o={n,need,size};
+  if(size){o.inst=n*size; o.cap=n*size*load; o.ld=MD/(n*size); o.one=n>1?MD/((n-1)*size):null; o.in=amps(size); o.z=zOf(size); o.isc=o.in/(o.z/100)/1000; o.okMax=size<=maxTx;}
+  return o;});
+const sug=opts.find(o=>o.size&&o.okMax); const CH=4;
+(function(){
+ const a=[
+  ['Site maximum demand',L(f(MD)+' kVA'),'from stage 1'],
+  ['Maximum loading of a transformer',E('80 %'),'duty units are loaded to this at the maximum demand'],
+  ['Maximum transformer size',E('2,000 kVA'),'the largest size the utility / room allows'],
+  ['Size list',D('Market standard, 100 – 3,150 kVA'),'Market standard / Utility standard / Transformers catalogue'],
+  ['Secondary voltage',E('400 V'),''],
+  ['Vector group · type',D('Dyn11 · cast resin'),'drop-down: Dyn11 / Dyn1 · cast resin / oil'],
+  ['Impedance',C('4 % up to 630 kVA, 6 % above'),'from the catalogue when it has the size; typed in the dialog tab']
+ ].map(r=>[{t:r[0],c:'lab'},r[1],{t:r[2],c:'l note'}]);
+ document.getElementById('t2a').innerHTML=T([{h:'Setting',w:260},{h:'Value',w:230},{h:'Note'}],a);
+ const cols=[{h:'Option',w:60},{h:'Duty units',w:70},{h:'Size needed kVA',w:92},{h:'Size on list kVA',w:92},{h:'Installed kVA (duty)',w:100},{h:'Capacity at 80 % kVA',w:100},{h:'Loading at max demand',w:96},{h:'Loading, one duty unit out',w:108},{h:'Rated current A',w:88},{h:'Impedance %',w:80},{h:'Fault level kA (one unit)',w:100},{h:'Result',w:200},{h:'Use',w:90}];
+ const rows=opts.map((o,i)=>{
+  const ch=o.n===CH, su=sug&&o.n===sug.n;
+  if(!o.size) return {rc:'dim',c:[C('T'+o.n,'m'),C(String(o.n)),C(fi(o.need)),{t:'—',c:'c'},{t:'—',c:'c'},{t:'—',c:'c'},{t:'—',c:'c'},{t:'—',c:'c'},{t:'—',c:'c'},{t:'—',c:'c'},{t:'—',c:'c'},{t:'No size on the list',c:'warn'},D('')]};
+  const res=!o.okMax?{t:'Above the maximum size ('+fi(maxTx)+')',c:'bad'}:su&&!ch?{t:'Suggested by the app\'s rule',c:'ok'}:ch?{t:'Chosen — the standby covers a unit out',c:'ok'}:{t:'Fits',c:'c'};
+  return {rc:ch?'picked':'',c:[C('T'+o.n,'m'),C(String(o.n)),C(fi(o.need)),C(fi(o.size)),C(fi(o.inst)),C(fi(o.cap)),{t:f(o.ld*100,0)+' %',c:'c'},{t:o.one==null?'—':f(o.one*100,0)+' %',c:o.one>1?'warn':'c'},C(fi(o.in)),C(String(o.z)),C(f(o.isc)),res,ch?{t:'● Use',c:'dd pick'}:D('')]};
+ });
+ document.getElementById('t2b').innerHTML=T(cols,rows)+'<p class="note" style="margin:8px 0 0">Standby is added in stage 3. Chosen here: <b>'+CH+' × '+fi(opts[CH-1].size)+' kVA</b> duty units, each '+f(opts[CH-1].ld*100,0)+' % loaded at the maximum demand. The rule alone would have taken '+sug.n+' × '+fi(sug.size)+' kVA; the engineer overrides it with the Use column (2,000 kVA units give 48 kA each; two in parallel would pass 65 kA in stage 3).</p>';
+})();
+
+/* ---- stage 3 ---- */
+const T4=opts[CH-1], iscU=T4.isc, nDuty=CH;
+const SS=[{r:'SS-1',n:'Residential'},{r:'SS-2',n:'Podium & plant'}];
+const share={A:[1,0],B:[0,1],C:[1,0],D:[.5,.5],E:[0,1],F:[.5,.5],G:[.5,.5],H:[.5,.5]};
+const ssDiv=SS.map((s,i)=>G.reduce((a,g)=>a+g.div*share[g.r][i],0));
+const ssEss=SS.map((s,i)=>G.reduce((a,g)=>a+g.ess*share[g.r][i],0));
+const ssMD=ssDiv.map(x=>x*coin*(1+spare));
+(function(){
+ const a=[
+  ['Transformer chosen in stage 2',L(CH+' × '+fi(T4.size)+' kVA duty'),'from stage 2'],
+  ['Standby policy',D('One per substation'),'One per substation / One for the site / None'],
+  ['Maximum transformers in one room',E('3'),'duty + standby; placeholder, change as the room allows'],
+  ['LV board short-circuit rating',E('65 kA'),'the busbar the duty units feed in parallel through the coupler'],
+  ['Substation names',E('SS-1 Residential · SS-2 Podium & plant'),'typed; they follow into the SLD and the space plan']
+ ].map(r=>[{t:r[0],c:'lab'},r[1],{t:r[2],c:'l note'}]);
+ document.getElementById('t3a').innerHTML=T([{h:'Setting',w:260},{h:'Value',w:300},{h:'Note'}],a);
+ const split=s=>{const out=[];let left=nDuty;for(let i=0;i<s;i++){const x=Math.ceil(left/(s-i));out.push(x);left-=x;}return out;};
+ const cols=[{h:'Substations',w:86},{h:'Duty units per substation',w:150},{h:'Standby units',w:80},{h:'Total units',w:76},{h:'Units in the biggest room',w:110},{h:'Room limit',w:90},{h:'LV bus fault level kA',w:104},{h:'Board rating',w:90},{h:'Installed kVA',w:100},{h:'Result',w:230},{h:'Use',w:90}];
+ const rows=[1,2,3,4].map(s=>{
+  const sp=split(s), mx=Math.max(...sp), room=mx+1, fl=mx*iscU, okR=room<=3, okF=fl<=65, ok=okR&&okF;
+  const first=[1,2,3,4].find(x=>{const m=Math.max(...split(x));return m+1<=3&&m*iscU<=65;});
+  const res=ok?(s===first?{t:'Fewest rooms that pass both limits',c:'ok'}:{t:'Passes; more rooms than needed',c:'c'}):{t:!okR&&!okF?'Room and fault level exceeded':!okR?'More units than the room allows':'Fault level above the board rating',c:'bad'};
+  const ch=s===2;
+  return {rc:ch?'picked':'',c:[C(String(s),'m'),C(sp.join(' + ')+' duty'),C(String(s)),C(String(nDuty+s)),{t:room+' units',c:'c'},{t:okR?'ok':'over 3',c:okR?'ok':'bad'},{t:f(fl),c:'c'},{t:okF?'ok':'over 65',c:okF?'ok':'bad'},C(fi((nDuty+s)*T4.size)),res,ch?{t:'● Use',c:'dd pick'}:D('')]};
+ });
+ document.getElementById('t3b').innerHTML=T(cols,rows);
+ const c2=[{h:'Ref',w:40},{h:'Group',w:170},{h:'Diversified kVA',w:100},{h:'SS-1 Residential %',w:104},{h:'SS-2 Podium & plant %',w:116},{h:'Check',w:70},{h:'SS-1 kVA',w:88},{h:'SS-2 kVA',w:88},{h:'SS-1 essential kVA',w:104},{h:'SS-2 essential kVA',w:104},{h:'Basis of the split',w:200},{h:'Remarks'}];
+ const basis={A:'Own building',B:'Own building',C:'Own building',D:'Shared service – equal halves',E:'Own building',F:'Shared service – equal halves',G:'Shared service – equal halves',H:'Shared service – equal halves'};
+ const r2=G.map(g=>[C(g.r,'m'),{t:g.n,c:'l lk'},L(f(g.div)),E(pc(share[g.r][0])),E(pc(share[g.r][1])),{t:'✓',c:'c ok'},C(f(g.div*share[g.r][0])),C(f(g.div*share[g.r][1])),C(f(g.ess*share[g.r][0])),C(f(g.ess*share[g.r][1])),D(basis[g.r]),{t:'',c:'e'}]);
+ r2.push([{t:'Σ',c:'tot'},{t:'Per substation',c:'tot l'},{t:f(sum.div),c:'tot'},{t:'',c:'tot'},{t:'',c:'tot'},{t:'✓',c:'tot'},{t:f(ssDiv[0]),c:'tot'},{t:f(ssDiv[1]),c:'tot'},{t:f(ssEss[0]),c:'tot'},{t:f(ssEss[1]),c:'tot'},{t:'',c:'tot'},{t:'',c:'tot'}]);
+ const t=(lab,v0,v1,note,cl)=>[{t:lab,c:'lab',s:6},{t:v0,c:cl||'c'},{t:v1,c:cl||'c'},{t:note||'',c:'l note',s:4}];
+ r2.push(t('Maximum demand after coincidence and spare (kVA)',f(ssMD[0]),f(ssMD[1]),'= Σ × '+f(coin,2)+' × 1.10; the two add up to the site maximum demand '+f(MD),'tot'));
+ r2.push(t('Capacity of the duty units at 80 % (kVA)',fi(2*T4.size*load),fi(2*T4.size*load),'2 duty × '+fi(T4.size)+' kVA × 80 %'));
+ const l0=ssMD[0]/(2*T4.size*load),l1=ssMD[1]/(2*T4.size*load);
+ r2.push(t('Loading of the allowed capacity',f(l0*100,0)+' %',f(l1*100,0)+' %','amber from 95 %, red above 100 %'));
+ r2[r2.length-1][1].c=l0>.95?'warn':'c'; r2[r2.length-1][2].c=l1>.95?'warn':'c';
+ r2.push(t('Essential load to the generator (kVA)',f(ssEss[0]),f(ssEss[1]),'goes to each substation\'s essential board in stage 4'));
+ document.getElementById('t3c').innerHTML=T(c2,r2);
+})();
+
+/* ---- stage 4 ---- */
+const std=[63,100,125,160,200,250,315,400,500,630,800,1000,1250,1600,2000,2500,3200,4000,5000];
+const inc=a=>std.find(x=>x>=a);
+const lines=[]; // {g, ss, kva, ess, panel}
+const pnl={A:['LVP-1.1',null],B:[null,'LVP-2.2'],C:['LVP-1.2',null],D:['ESMDB-1','ESMDB-2'],E:[null,'LVP-2.1'],F:['ESMDB-1','ESMDB-2'],G:['ESMDB-1','ESMDB-2'],H:['LVP-1.3',null]};
+G.forEach(g=>{[0,1].forEach(i=>{ if(share[g.r][i]>0) lines.push({g,i,kva:g.div*share[g.r][i],ess:g.ess*share[g.r][i],p:pnl[g.r][i]}); });});
+const panelDef=[
+ {r:'SS-1',n:'Residential',t:'Substation',fed:'Utility 11 kV ring',i:0,lv:0},
+ {r:'TX-1A / 1B',n:'2 × '+fi(T4.size)+' kVA duty',t:'Transformer',fed:'RMU-1',i:0,lv:1,tx:1},
+ {r:'TX-1S',n:'1 × '+fi(T4.size)+' kVA standby',t:'Transformer',fed:'RMU-1',i:0,lv:1,tx:1,sb:1},
+ {r:'MDB-1',n:'Main LV board',t:'MDB',fed:'TX-1A + TX-1B',i:0,lv:2,mdb:1},
+ {r:'LVP-1.1',n:'Villas',t:'LV panel',fed:'MDB-1',i:0,lv:3},
+ {r:'LVP-1.2',n:'Flats risers',t:'LV panel',fed:'MDB-1',i:0,lv:3},
+ {r:'LVP-1.3',n:'External lighting',t:'LV panel',fed:'MDB-1',i:0,lv:3},
+ {r:'ESMDB-1',n:'Essential board',t:'ESMDB',fed:'MDB-1 + Generator',i:0,lv:3,es:1},
+ {r:'SS-2',n:'Podium & plant',t:'Substation',fed:'Utility 11 kV ring',i:1,lv:0},
+ {r:'TX-2A / 2B',n:'2 × '+fi(T4.size)+' kVA duty',t:'Transformer',fed:'RMU-2',i:1,lv:1,tx:1},
+ {r:'TX-2S',n:'1 × '+fi(T4.size)+' kVA standby',t:'Transformer',fed:'RMU-2',i:1,lv:1,tx:1,sb:1},
+ {r:'MDB-2',n:'Main LV board',t:'MDB',fed:'TX-2A + TX-2B',i:1,lv:2,mdb:1},
+ {r:'LVP-2.1',n:'Chillers',t:'LV panel',fed:'MDB-2',i:1,lv:3},
+ {r:'LVP-2.2',n:'Back of house',t:'LV panel',fed:'MDB-2',i:1,lv:3},
+ {r:'ESMDB-2',n:'Essential board',t:'ESMDB',fed:'MDB-2 + Generator',i:1,lv:3,es:1}];
+(function(){
+ const cols=[{h:'Ref',w:150},{h:'Name',w:220},{h:'Type',w:100},{h:'Fed from',w:170},{h:'Load lines',w:74},{h:'Diversified kVA',w:100},{h:'Design kVA',w:96},{h:'Design current A',w:100},{h:'Incomer A',w:86},{h:'Busbar rating A',w:96},{h:'Fault withstand kA',w:104},{h:'Essential kVA',w:92},{h:'Check'}];
+ const rows=panelDef.map(p=>{
+  const own=lines.filter(l=>l.p===p.r);
+  let div=0,des=0,ess=0,n='',cur='',incm='',bus='',fl='',chk={t:'',c:'c'};
+  const ssl=lines.filter(l=>l.i===p.i);
+  if(p.lv===0){div=ssl.reduce((a,l)=>a+l.kva,0);des=div*coin*(1+spare);ess=ssl.reduce((a,l)=>a+l.ess,0);n=ssl.length;chk={t:f(des/(2*T4.size*load)*100,0)+' % of duty capacity',c:des/(2*T4.size*load)>.95?'warn':'c'};}
+  else if(p.mdb){div=ssl.reduce((a,l)=>a+l.kva,0);des=div*coin*(1+spare);ess=ssl.reduce((a,l)=>a+l.ess,0);n=ssl.length;cur=amps(des);incm=inc(cur);bus=inc(cur);fl=Math.min(65,2*iscU);const un=ssl.filter(l=>!l.p).reduce((a,l)=>a+l.kva,0);chk=un>0?{t:f(un)+' kVA not placed on a panel',c:'warn'}:{t:'✓ within 2 duty units ('+fi(2*amps(T4.size*1))+' A)',c:'c ok'};}
+  else if(p.tx){chk={t:p.sb?'standby, no load':f(ssl.reduce((a,l)=>a+l.kva,0)*coin*(1+spare)/(2*T4.size)*100,0)+' % of the duty units\' rating',c:p.sb?'c':'c ok'};}
+  else {div=own.reduce((a,l)=>a+l.kva,0);des=div;ess=own.reduce((a,l)=>a+l.ess,0);n=own.length;cur=amps(des);incm=inc(cur);bus=incm;fl=50;chk={t:'✓',c:'c ok'};}
+  const nm=['i0','i1','i2','i3'][p.lv];
+  const sh=p.lv===0?'lv0':p.lv===1?'lv1':p.lv===2?'lv2':'lv3';
+  if(p.tx) return {rc:sh,c:[{t:p.r,c:nm},{t:p.n,c:'l'},{t:p.t,c:'l'},D(p.fed),C('',''),C('',''),C('',''),C('',''),C(''),C(''),C(''),C(''),chk]};
+  return {rc:sh,c:[{t:p.r,c:nm},p.lv===0?{t:p.n,c:'l e'}:{t:p.n,c:'l e'},{t:p.t,c:'l dd'},D(p.fed),{t:String(n),c:'c'},{t:f(div),c:'c'},{t:f(des),c:'c'},{t:cur===''?'':fi(cur),c:'c'},{t:incm===''?'':fi(incm),c:incm===''?'c':'dd'},{t:bus===''?'':fi(bus),c:'c'},{t:fl===''?'':fi(fl),c:'c'},{t:f(ess),c:'c'},chk]};
+ });
+ document.getElementById('t4a').innerHTML=T(cols,rows)+'<p class="note" style="margin:8px 0 0">Design kVA of an LV panel is the sum of its lines; the MDB and the substation add the site coincidence and spare, so the two substations add up to the site maximum demand of '+f(MD)+' kVA. Incomer and busbar are suggested from the standard list; the Incomer cell is a drop-down.</p>';
+ const c2=[{h:'Line',w:50},{h:'Group',w:170},{h:'Substation',w:150},{h:'Share of group',w:90},{h:'Diversified kVA',w:100},{h:'Essential kVA',w:96},{h:'Panel',w:150},{h:'Panel type',w:100},{h:'Check',w:200},{h:'Remarks'}];
+ const type=p=>p?(p.startsWith('LVP')?'LV panel':p.startsWith('ESM')?'ESMDB':'MDB'):'';
+ const r2=lines.map((l,i)=>[C(String(i+1),'m'),{t:l.g.n,c:'l lk'},L(SS[l.i].r+' '+SS[l.i].n),L(pc(share[l.g.r][l.i])),L(f(l.kva)),L(f(l.ess)),l.p?D(l.p):{t:'— pick a panel',c:'dd warn'},C(type(l.p)),{t:l.p?'✓ panel is on '+SS[l.i].r:'Not placed',c:l.p?'c ok':'warn'},{t:'',c:'e'}]);
+ r2.push([{t:'Σ',c:'tot'},{t:'All lines',c:'tot l'},{t:'',c:'tot'},{t:'',c:'tot'},{t:f(lines.reduce((a,l)=>a+l.kva,0)),c:'tot'},{t:f(lines.reduce((a,l)=>a+l.ess,0)),c:'tot'},{t:'',c:'tot'},{t:'',c:'tot'},{t:'1 line (40.5 kVA) not placed',c:'tot'},{t:'',c:'tot'}]);
+ document.getElementById('t4b').innerHTML=T(c2,r2);
+})();
+
+/* ---- Excel view ---- */
+(function(){
+ const L2=['A','B','C','D','E','F','G','H','I','J','K','L'];
+ const head=['Option','Duty units','Size needed kVA','Size on list kVA','Installed kVA','Capacity kVA','Loading at max demand','Loading, one duty unit out','Rated current A','Impedance %','Fault level kA','Use'];
+ let h='<div class="fb"><b>D8</b><i>=MINIFS(SizeList,SizeList,"&gt;="&amp;C8)</i></div><table><colgroup><col style="width:30px"><col style="width:160px">'+L2.slice(1).map(()=>'<col>').join('')+'</colgroup><tr><th class="rn"></th>'+L2.map(x=>'<th>'+x+'</th>').join('')+'</tr>';
+ const rowsx=[
+  ['1',[{t:'Transformers — site maximum demand and options',c:'t b',s:12}]],
+  ['2',[{t:'Site maximum demand kVA',c:'t'},{t:f(MD),c:'b'},{t:'(from the Summary sheet)',c:'t',s:3},{t:'',s:7}]],
+  ['3',[{t:'Maximum loading',c:'t'},{t:'80 %',c:'in'},{t:'Maximum size kVA',c:'t',s:2},{t:'2000',c:'in'},{t:'Voltage V',c:'t',s:2},{t:'400',c:'in'},{t:'',s:4}]],
+  ['4',[{t:'',s:12}]],
+  ['5',head.map(x=>({t:x,c:'h'}))]
+ ];
+ opts.forEach((o,i)=>{
+  const ch=o.n===CH;
+  rowsx.push([String(6+i),o.size?[{t:'T'+o.n,c:'t'},{t:String(o.n),c:'in'},{t:fi(o.need)},{t:fi(o.size),c:i===2?'sel':''},{t:fi(o.inst)},{t:fi(o.cap)},{t:f(o.ld*100,0)+' %'},{t:o.one==null?'—':f(o.one*100,0)+' %'},{t:fi(o.in)},{t:String(o.z),c:'in'},{t:f(o.isc)},{t:ch?'● Use':'',c:'in'}]:[{t:'T'+o.n,c:'t'},{t:String(o.n),c:'in'},{t:fi(o.need)},{t:'—'},{t:'—'},{t:'—'},{t:'—'},{t:'—'},{t:'—'},{t:'—',c:'in'},{t:'—'},{t:'',c:'in'}]]);
+ });
+ // the formula bar belongs to the cell marked sel (row 8 = option 3); make it D8
+ rowsx.forEach(r=>{h+='<tr><th class="rn">'+r[0]+'</th>'+r[1].map(x=>'<td'+(x.c?' class="'+x.c+'"':'')+(x.s?' colspan="'+x.s+'"':'')+'>'+x.t+'</td>').join('')+'</tr>';});
+ h+='</table><div class="tabsx"><span>Groups</span><span>Summary</span><span class="on">Transformers</span><span>Substations</span><span>Panels</span><span>Basis</span></div>';
+ document.getElementById('xl').innerHTML=h;
+ const fx=[
+  ['C','Size needed','<code>=$B$2/(B6*$B$3)</code>'],
+  ['D','Size on list','<code>=MINIFS(SizeList,SizeList,"&gt;="&amp;C6)</code>'],
+  ['E','Installed kVA','<code>=B6*D6</code>'],
+  ['F','Capacity','<code>=E6*$B$3</code>'],
+  ['G','Loading at max demand','<code>=$B$2/E6</code>'],
+  ['H','Loading, one unit out','<code>=IF(B6&gt;1,$B$2/((B6-1)*D6),"—")</code>'],
+  ['I','Rated current','<code>=D6*1000/(SQRT(3)*$H$3)</code>'],
+  ['K','Fault level','<code>=I6/(J6/100)/1000</code>']];
+ document.getElementById('fx').innerHTML='<tr><th>Col</th><th>Header</th><th>Formula</th></tr>'+fx.map(r=>'<tr><td>'+r[0]+'</td><td>'+r[1]+'</td><td>'+r[2]+'</td></tr>').join('');
+})();
+</script>
+
+</body>
+</html>
