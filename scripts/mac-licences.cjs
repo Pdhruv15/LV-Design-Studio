@@ -3,7 +3,7 @@
 // packaged. The Chromium list is gzipped: about 2 MB instead of 20 MB.
 
 const { execFileSync } = require('node:child_process');
-const { writeFileSync } = require('node:fs');
+const { readdirSync, rmSync, writeFileSync } = require('node:fs');
 const path = require('node:path');
 const { gzipSync } = require('node:zlib');
 
@@ -13,6 +13,12 @@ function writeNotices(resources, read) {
   writeFileSync(path.join(resources, 'LICENSES.chromium.html.gz'), gzipSync(read('LICENSES.chromium.html'), { level: 9 }));
 }
 
+/** Electron 44.12 added gendered copies of every language (en_FEMININE.lproj ...), which electronLanguages does not match. Keep only the plain ones. */
+function dropGenderedLanguages(app) {
+  const resources = path.join(app, 'Contents', 'Frameworks', 'Electron Framework.framework', 'Versions', 'A', 'Resources');
+  for (const name of readdirSync(resources)) if (/_(FEMININE|MASCULINE|NEUTER)\.lproj$/.test(name)) rmSync(path.join(resources, name), { recursive: true, force: true });
+}
+
 /** A missing file stops the build: a package must not lose these without anyone noticing. */
 async function afterPack({ electronPlatformName, appOutDir, arch, packager }) {
   if (electronPlatformName !== 'darwin') return;
@@ -20,7 +26,9 @@ async function afterPack({ electronPlatformName, appOutDir, arch, packager }) {
   const { downloadArtifact } = await import('@electron/get');
   const zip = await downloadArtifact({ version: packager.info.framework.version, artifactName: 'electron', platform: 'darwin', arch: Arch[arch] });
   const read = (name) => execFileSync('unzip', ['-p', zip, name], { maxBuffer: 64 * 1024 * 1024 });
-  writeNotices(path.join(appOutDir, `${packager.appInfo.productFilename}.app`, 'Contents', 'Resources'), read);
+  const app = path.join(appOutDir, `${packager.appInfo.productFilename}.app`);
+  dropGenderedLanguages(app);
+  writeNotices(path.join(app, 'Contents', 'Resources'), read);
 }
 
-module.exports = { afterPack, writeNotices };
+module.exports = { afterPack, dropGenderedLanguages, writeNotices };

@@ -10,7 +10,7 @@ import { asarFiles, badNoticesIn, LOCALE_FILES, LVDS_FILES, MAC_LANGUAGES, MAC_N
 // @ts-expect-error — plain ESM script without type declarations
 import { launcherOf, lvdsProblems, mcpSession, shownVersion } from '../scripts/check-packaged-lvds.mjs';
 // @ts-expect-error — plain CommonJS script without type declarations
-import { afterPack, writeNotices } from '../scripts/mac-licences.cjs';
+import { afterPack, dropGenderedLanguages, writeNotices } from '../scripts/mac-licences.cjs';
 import { displayVersion } from '../src/model/appVersion';
 
 // What the installed app carries. electron-builder adds production dependencies to the package unless told
@@ -88,6 +88,16 @@ describe("Electron's licence texts in the Mac app", () => {
       expect(gunzipSync(gz).toString()).toBe(download['LICENSES.chromium.html']);
       expect(gz.length).toBeLessThan(download['LICENSES.chromium.html'].length / 10);
       expect(badNoticesIn(dir, MAC_NOTICES)).toEqual([]);
+    });
+  });
+
+  it('drops the gendered language copies of the Electron framework and keeps the plain ones', () => {
+    inTemp((dir) => {
+      const res = join(dir, 'Contents/Frameworks/Electron Framework.framework/Versions/A/Resources');
+      mkdirSync(res, { recursive: true });
+      for (const n of ['en.lproj', 'en_GB.lproj', 'en_FEMININE.lproj', 'en_GB_MASCULINE.lproj', 'fr_NEUTER.lproj', 'Info.plist']) mkdirSync(join(res, n));
+      dropGenderedLanguages(dir);
+      expect(readdirSync(res).sort()).toEqual(['Info.plist', 'en.lproj', 'en_GB.lproj']);
     });
   });
 
