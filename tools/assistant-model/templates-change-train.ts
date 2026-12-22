@@ -804,3 +804,45 @@ export const CHANGE_TRAIN_REFUSALS_R9: readonly ChangeRefusal[] = [
   { text: 'install {A} fed from {B} with a {C} A MCCB', slots: { A: R9_NEW, B: R9_PARENT, C: ['63', '100', '160', '200'] } },
   { text: 'add {C} circuits to {A} rated {D} A', slots: { A: R9_NEW, C: ['2', '3', '5', '6'], D: ['10', '16', '20', '32'] } },
 ];
+
+// ---- Round 10: delete board in loose wording (including "from the project"), and refusals the model still misses.
+const R10_BOARDS = ['DB-12', 'DB-13', 'EDB-17', 'DB-19', 'SMDB-21', 'DB-24', 'EDB-26', 'DB-28', 'MCC-31', 'DB-33', 'ESMDB-36', 'DB-41'];
+const R10_PARENT = ['SMDB-11', 'SMDB-14', 'MDB-16', 'ESMDB-18', 'SMDB-22', 'MDB-25', 'ESMDB-27', 'SMDB-29'];
+
+export const CHANGE_TRAIN_TEMPLATES_R10: readonly ChangeTemplate[] = [
+  ...[
+    'remove {PANEL} from the project',
+    'delete {PANEL} from the schedule',
+    'lose {PANEL.lc} from the project',
+    'pull {PANEL} out of the schedule',
+    'omit {PANEL} from the riser',
+    'strike {PANEL} off the project',
+    'we dont need {PANEL} anymore, delete it',
+    'remove {PANEL.sp}.',
+    'delete board {PANEL}.',
+    'bin {PANEL.sp}',
+    'ditch the {PANEL} panel',
+    'take {PANEL} out',
+    'drop {PANEL.lc}',
+    'erase {PANEL} please',
+    'get rid of {PANEL.sp.lc}',
+    'cancel board {PANEL}',
+    'i want {PANEL} gone',
+    'remve {PANEL}',
+    'delet {PANEL}',
+    'kill {PANEL}',
+  ].map((text): ChangeTemplate => ({ cls: 'setup.deleteBoard', text, slots: { PANEL: R10_BOARDS }, loose: true, take: 10 })),
+];
+
+export const CHANGE_TRAIN_REFUSALS_R10: readonly ChangeRefusal[] = [
+  { text: 'relocate {A}, {B} below {C}', slots: { A: R10_BOARDS.slice(0, 6), B: R10_BOARDS.slice(6), C: R10_PARENT } },
+  { text: 'shift {A} and {B} onto {C}', slots: { A: R10_BOARDS.slice(0, 6), B: R10_BOARDS.slice(6), C: R10_PARENT } },
+  { text: 'transfer {A}, {B} and {C} to {D}', slots: { A: R10_BOARDS.slice(0, 4), B: R10_BOARDS.slice(4, 8), C: R10_BOARDS.slice(8), D: R10_PARENT } },
+  { text: 're-feed {A} and {B} from {C}', slots: { A: R10_BOARDS.slice(0, 6), B: R10_BOARDS.slice(6), C: R10_PARENT } },
+  { text: 'delete {A}, {B} and {C}', slots: { A: R10_BOARDS.slice(0, 4), B: R10_BOARDS.slice(4, 8), C: R10_BOARDS.slice(8) } },
+  { text: 'remove {A} plus {B}', slots: { A: R10_BOARDS.slice(0, 6), B: R10_BOARDS.slice(6) } },
+  { text: 'delete level {L} in {A}', slots: { L: ['2F', 'GF', '1F', '3F', 'B1'], A: ['Tower A', 'Tower B', 'Block 3', 'Villa 7', 'Wing North'] } },
+  { text: 'get rid of level {L} of {A}', slots: { L: ['2F', 'GF', '1F', '3F', 'B1'], A: ['Tower A', 'Block 3', 'Villa 7', 'Podium 2'] } },
+  { text: 'delete {A}', slots: { A: ['Tower A', 'Tower B', 'Block 3', 'Villa 7', 'Wing North', 'Podium 2', 'Block 9'] } },
+  { text: 'bin the {A} building', slots: { A: ['Tower A', 'Tower B', 'Block 3', 'Villa 7', 'Wing North'] } },
+];

@@ -61,6 +61,7 @@ ALL_CLASSES: Tuple[str, ...] = (
     "setup.moveBoard",
     "setup.renameBuilding",
     "setup.renameLevel",
+    "question.load_demand",
 )
 
 BOARD_TYPES: Set[str] = {"MDB", "SMDB", "EMDB", "ESMDB", "DB", "EDB", "MCC", "EMCC"}
@@ -73,6 +74,7 @@ QUESTION_TOOLS: Set[str] = {
     "project_summary",
     "run_checks",
     "list_changes",
+    "load_demand",
 }
 REFUSED_REASONS: Set[str] = {
     "engineering-value",
@@ -100,7 +102,7 @@ Schema (Reading, all fields exact, no unknown keys):
 2) Goto: {"v":1,"type":"goto","words":[str,...],"panel"?:str,"view"?:GotoView}
    GotoView: "schedule"|"sld"|"cad"|"boq"|"documents"|"settings"
 3) Question: {"v":1,"type":"question","question":{"tool":Tool,"panel"?:str,"level"?:str,"boardType"?:BoardType,"feeds"?:str,"filter"?:{"field":"vdPct"|"loadingPct"|"currentA"|"faultKa","op":">"|"<","value"?:num,"overLimit"?:true},"failing"?:bool,"since"?:"today"|"yesterday"|"week"}}
-   Tool: "list_panels"|"get_panel"|"circuit_results"|"project_summary"|"run_checks"|"list_changes"
+   Tool: "list_panels"|"get_panel"|"circuit_results"|"project_summary"|"run_checks"|"list_changes"|"load_demand"
 4) Refused: {"v":1,"type":"refused","reason":"engineering-value"|"edit"|"too-many"|"not-supported","message":str}
 5) Unclear: {"v":1,"type":"unclear","ask":str}
 

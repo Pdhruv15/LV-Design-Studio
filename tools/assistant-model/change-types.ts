@@ -180,3 +180,31 @@ export function shuffle<T>(items: readonly T[], rng: () => number): T[] {
 }
 
 export { normalise };
+
+/** A template for wording that maps onto an EXISTING command or question (round 10, "design wording"). The label is
+ * written as a Reading with {TOKEN} placeholders: a string that is exactly "{NAME}" becomes the token value, "{N:int}"
+ * becomes a number, other strings are rendered like the sentence. `refuse` is shorthand for a refusal with the app's
+ * own message. The Assistant never chooses a rating, cable size, breaker or load: such requests are `refuse`. */
+export interface DesignTemplate {
+  text: string;
+  slots: SlotPools;
+  expect: { raw: unknown } | { refuse: 'engineering-value' | 'edit' | 'too-many' | 'not-supported' };
+  take?: number;
+}
+
+export function substitute(node: unknown, values: Readonly<Record<string, string>>): unknown {
+  if (typeof node === 'string') {
+    const m = /^\{([A-Z]+)(:int)?\}$/.exec(node);
+    if (m) {
+      const v = values[m[1]];
+      if (v === undefined) throw new Error(`token {${m[1]}} has no value`);
+      return m[2] ? Number(v) : v;
+    }
+    return renderText(node, values);
+  }
+  if (Array.isArray(node)) return node.map((n) => substitute(n, values));
+  if (node && typeof node === 'object') {
+    return Object.fromEntries(Object.entries(node).map(([k, v]) => [k, substitute(v, values)]));
+  }
+  return node;
+}

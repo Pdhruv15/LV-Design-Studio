@@ -27,18 +27,25 @@ describe('create and change command datasets', () => {
     expect(disk('train-change.jsonl')).toBe(toJsonl(bundle.train));
     expect(disk('valid-change.jsonl')).toBe(toJsonl(bundle.valid));
     expect(disk('train-change-r9.jsonl')).toBe(toJsonl(bundle.r9));
+    expect(disk('train-change-r10.jsonl')).toBe(toJsonl(bundle.r10));
     expect(disk('testset-change.jsonl')).toBe(toJsonl(bundle.test));
     expect(disk('fresh5.jsonl')).toBe(toJsonl(bundle.fresh5));
+    expect(disk('train-design.jsonl')).toBe(toJsonl(bundle.designTrain));
+    expect(disk('testset-design.jsonl')).toBe(toJsonl(bundle.designTest));
     expect(disk('relabel-legacy.jsonl')).toBe(toJsonl(bundle.relabel));
   });
 
+  it('has no unfilled placeholders', () => {
+    for (const r of [...bundle.designTrain, ...bundle.designTest, ...bundle.r10]) expect(r.text, r.text).not.toMatch(/[{}]/);
+  });
+
   it('has only valid readings', () => {
-    for (const rows of [bundle.train, bundle.r9, bundle.valid, bundle.test, bundle.fresh5]) expect(validRows(rows)).toEqual([]);
+    for (const rows of [bundle.train, bundle.r9, bundle.r10, bundle.valid, bundle.test, bundle.fresh5, bundle.designTrain, bundle.designTest]) expect(validRows(rows)).toEqual([]);
   });
 
   it('keeps the held-out sets apart from the training data', () => {
-    const leaks = buildLeakChecker([...bundle.test, ...bundle.fresh5].map((r) => r.text));
-    for (const r of [...bundle.train, ...bundle.r9, ...bundle.valid]) expect(leaks(r.text), r.text).toBe(false);
+    const leaks = buildLeakChecker([...bundle.test, ...bundle.fresh5, ...bundle.designTest].map((r) => r.text));
+    for (const r of [...bundle.train, ...bundle.r9, ...bundle.r10, ...bundle.valid, ...bundle.designTrain]) expect(leaks(r.text), r.text).toBe(false);
     const trainLeaks = buildLeakChecker([...bundle.train, ...bundle.valid].map((r) => r.text));
     for (const r of bundle.fresh5) expect(trainLeaks(r.text), r.text).toBe(false);
     for (const r of bundle.fresh5) {
@@ -82,7 +89,7 @@ describe('create and change command datasets', () => {
   });
 
   it('refuses every sentence labelled as a refusal', () => {
-    for (const rows of [bundle.train, bundle.r9, bundle.valid, bundle.test, bundle.fresh5]) {
+    for (const rows of [bundle.train, bundle.r9, bundle.r10, bundle.valid, bundle.test, bundle.fresh5, bundle.designTrain, bundle.designTest]) {
       for (const r of rows) {
         if (r.expected.type !== 'refused') continue;
         expect(canonicalReadingEqual(readCommandAll(r.text), r.expected), r.text).toBe(true);

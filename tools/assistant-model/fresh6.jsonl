@@ -1,0 +1,150 @@
+{"text":"show mdb-701 pls","expected":{"v":1,"type":"goto","words":[],"panel":"MDB-701"}}
+{"text":"show db-812 pls","expected":{"v":1,"type":"goto","words":[],"panel":"DB-812"}}
+{"text":"show db-731 pls","expected":{"v":1,"type":"goto","words":[],"panel":"DB-731"}}
+{"text":"jump to incomer brd MCC-932","expected":{"v":1,"type":"goto","words":[],"panel":"MCC-932"}}
+{"text":"jump to incomer brd DB-846","expected":{"v":1,"type":"goto","words":[],"panel":"DB-846"}}
+{"text":"jump to incomer brd DB-983","expected":{"v":1,"type":"goto","words":[],"panel":"DB-983"}}
+{"text":"open smdb 718 on sld","expected":{"v":1,"type":"goto","words":[],"panel":"SMDB-718","view":"sld"}}
+{"text":"open mdb 701 on sld","expected":{"v":1,"type":"goto","words":[],"panel":"MDB-701","view":"sld"}}
+{"text":"open smdb 824 on sld","expected":{"v":1,"type":"goto","words":[],"panel":"SMDB-824","view":"sld"}}
+{"text":"main lv panel SMDB-910 sched","expected":{"v":1,"type":"goto","words":[],"panel":"SMDB-910","view":"schedule"}}
+{"text":"main lv panel DB-846 sched","expected":{"v":1,"type":"goto","words":[],"panel":"DB-846","view":"schedule"}}
+{"text":"main lv panel EDB-889 sched","expected":{"v":1,"type":"goto","words":[],"panel":"EDB-889","view":"schedule"}}
+{"text":"list all MDBs on RF","expected":{"v":1,"type":"question","question":{"tool":"list_panels","boardType":"MDB","level":"RF"}}}
+{"text":"list all MDBs on GF","expected":{"v":1,"type":"question","question":{"tool":"list_panels","boardType":"MDB","level":"GF"}}}
+{"text":"list all MCCs on 3F","expected":{"v":1,"type":"question","question":{"tool":"list_panels","boardType":"MCC","level":"3F"}}}
+{"text":"what dbs fed from esmdb-775","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"ESMDB-775"}}}
+{"text":"what dbs fed from mdb-701","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"MDB-701"}}}
+{"text":"what dbs fed from smdb-718","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"SMDB-718"}}}
+{"text":"db-731 pscc?","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-731"}}}
+{"text":"esmdb-775 pscc?","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"ESMDB-775"}}}
+{"text":"mdb-701 pscc?","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-701"}}}
+{"text":"after RMU-2 whats fault lvl at EMDB-802","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EMDB-802"}}}
+{"text":"after TX-1 whats fault lvl at EMDB-802","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EMDB-802"}}}
+{"text":"after S/S-1 whats fault lvl at DB-758","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-758"}}}
+{"text":"md and loading on esmdb 775","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"ESMDB-775"}}}
+{"text":"md and loading on db 812","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-812"}}}
+{"text":"md and loading on db 704","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-704"}}}
+{"text":"md and loading on smdb 824","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-824"}}}
+{"text":"any ckts over vd limit on emdb-802","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"EMDB-802","filter":{"field":"vdPct","op":">","overLimit":true}}}}
+{"text":"any ckts over vd limit on mcc-932","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"MCC-932","filter":{"field":"vdPct","op":">","overLimit":true}}}}
+{"text":"any ckts over vd limit on db-983","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"DB-983","filter":{"field":"vdPct","op":">","overLimit":true}}}}
+{"text":"overloaded ckts on EDB-762","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"EDB-762","filter":{"field":"loadingPct","op":">","overLimit":true}}}}
+{"text":"overloaded ckts on SMDB-718","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"SMDB-718","filter":{"field":"loadingPct","op":">","overLimit":true}}}}
+{"text":"overloaded ckts on ESMDB-775","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"ESMDB-775","filter":{"field":"loadingPct","op":">","overLimit":true}}}}
+{"text":"anything failing on lv","expected":{"v":1,"type":"question","question":{"tool":"run_checks"}}}
+{"text":"check errors fast","expected":{"v":1,"type":"question","question":{"tool":"run_checks"}}}
+{"text":"any chgs today","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"list recent edits pls","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"quick proj summary pls","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"how many bords total","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"open lv riser sld","expected":{"v":1,"type":"goto","words":[],"view":"sld"}}
+{"text":"open schematic","expected":{"v":1,"type":"goto","words":[],"view":"sld"}}
+{"text":"open sld","expected":{"v":1,"type":"goto","words":[],"view":"sld"}}
+{"text":"go to load sched","expected":{"v":1,"type":"goto","words":[],"view":"schedule"}}
+{"text":"go to db schedule","expected":{"v":1,"type":"goto","words":[],"view":"schedule"}}
+{"text":"go to board list","expected":{"v":1,"type":"goto","words":[],"view":"schedule"}}
+{"text":"show bill of qty pls","expected":{"v":1,"type":"goto","words":[],"view":"boq"}}
+{"text":"show boq pls","expected":{"v":1,"type":"goto","words":[],"view":"boq"}}
+{"text":"show quantities pls","expected":{"v":1,"type":"goto","words":[],"view":"boq"}}
+{"text":"open drwg","expected":{"v":1,"type":"goto","words":[],"view":"cad"}}
+{"text":"open floor plan","expected":{"v":1,"type":"goto","words":[],"view":"cad"}}
+{"text":"open cad","expected":{"v":1,"type":"goto","words":[],"view":"cad"}}
+{"text":"open earthing sht","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"open mv protection sheet","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"open cable sched","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"open relay curves","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"show GEN-1 calc rpt pls","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"show RMU-2 mv protection sheet pls","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"add 4 spare ways to esmdb-775","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"ESMDB-775","count":4,"spare":true}}}
+{"text":"add 3 spare ways to mcc-740","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"MCC-740","count":3,"spare":true}}}
+{"text":"add 8 spare ways to esmdb-775","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"ESMDB-775","count":8,"spare":true}}}
+{"text":"add 2 final ckts to db 758","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"DB-758","count":2,"spare":false}}}
+{"text":"add 4 final ckts to smdb 910","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"SMDB-910","count":4,"spare":false}}}
+{"text":"add 3 final ckts to db 846","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"DB-846","count":3,"spare":false}}}
+{"text":"tap EDB-781 off smdb-718","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"EDB-781","under":"SMDB-718"}}}
+{"text":"tap DB-833 off smdb-718","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"DB-833","under":"SMDB-718"}}}
+{"text":"tap DB-833 off mdb-850","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"DB-833","under":"MDB-850"}}}
+{"text":"dup db-722 as DB-723","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"DB-722","to":"DB-723"}}}
+{"text":"dup edb-841 as EDB-842","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"EDB-841","to":"EDB-842"}}}
+{"text":"dup smdb-736 as SMDB-737","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"SMDB-736","to":"SMDB-737"}}}
+{"text":"move edb-928 under EMDB-802","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"EDB-928","to":"EMDB-802"}}}
+{"text":"move db-874 under MDB-701","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-874","to":"MDB-701"}}}
+{"text":"move edb-928 under MDB-850","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"EDB-928","to":"MDB-850"}}}
+{"text":"del db 719 pls","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-719"}}}
+{"text":"del smdb 910 pls","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"SMDB-910"}}}
+{"text":"del mdb 850 pls","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"MDB-850"}}}
+{"text":"del all dbs on B1","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"del all dbs on 1F","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"del all dbs on GF","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"wipe Block B boards pls","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"wipe Podium boards pls","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"wipe East Wing boards pls","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"add 4 spares to every DB","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"add 3 spares to every EDB","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"issue rev for for approval","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"for approval"}}}
+{"text":"issue rev for IFC","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"IFC"}}}
+{"text":"issue rev for tender","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"tender"}}}
+{"text":"cut as-built rev pls","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"as-built"}}}
+{"text":"cut for approval rev pls","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"for approval"}}}
+{"text":"cut tender rev pls","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"tender"}}}
+{"text":"add a step-down tx in 11kV S/S","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"add a VCB panel in unit sub","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"add an RMU in main sub","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"put vcb on TX-1 incomer","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"put vcb on S/S-1 incomer","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"put vcb on RMU-2 incomer","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"create 11kv ring feeding S/S-1","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"create 11kv ring feeding GEN-1","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"create 11kv ring feeding TX-1","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"add step down tx and rmu for emdb-802","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"add step down tx and rmu for mdb-701","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"add step down tx and rmu for mdb-850","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"size incomer mccb for db-731","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size incomer mccb for db-704","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size incomer mccb for db-945","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size incomer mccb for smdb-718","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"pick cable size for db 719","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"pick cable size for emdb 802","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"pick cable size for smdb 790","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set mdb-850 ats to 250a","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set esmdb-775 ats to 630a","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set emdb-802 ats to 250a","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set TX-1 earth fault trip to 1.1x","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set GEN-1 O/C trip to 1.1x","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set S/S-1 IDMT trip to 0.4 TMS","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"chg diversity on db 731 to 0.8","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"chg diversity on smdb 718 to 0.8","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"chg diversity on db 731 to 0.75","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size GEN-1 feeder cbl for 160kw","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size S/S-1 feeder cbl for 160kw","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size S/S-1 feeder cbl for 400kw","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"pick rcd and mcb rating on db-846","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"pick rcd and mcb rating on edb-889","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"pick rcd and mcb rating on mdb-850","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"chk db 945 faul lvl","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-945"}}}
+{"text":"chk edb 762 faul lvl","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-762"}}}
+{"text":"chk esmdb 775 faul lvl","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"ESMDB-775"}}}
+{"text":"chk voltge drp on mdb-850 ckts","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"MDB-850","filter":{"field":"vdPct","op":">","overLimit":true}}}}
+{"text":"chk voltge drp on emdb-802 ckts","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"EMDB-802","filter":{"field":"vdPct","op":">","overLimit":true}}}}
+{"text":"chk voltge drp on smdb-910 ckts","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"SMDB-910","filter":{"field":"vdPct","op":">","overLimit":true}}}}
+{"text":"shw db-945 on cad drwg","expected":{"v":1,"type":"goto","words":[],"panel":"DB-945","view":"cad"}}
+{"text":"shw db-812 on cad drwg","expected":{"v":1,"type":"goto","words":[],"panel":"DB-812","view":"cad"}}
+{"text":"shw smdb-718 on cad drwg","expected":{"v":1,"type":"goto","words":[],"panel":"SMDB-718","view":"cad"}}
+{"text":"ad 4 spr ways db-983","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"DB-983","count":4,"spare":true}}}
+{"text":"ad 6 spr ways db-846","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"DB-846","count":6,"spare":true}}}
+{"text":"ad 2 spr ways smdb-910","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"SMDB-910","count":2,"spare":true}}}
+{"text":"chk all lv bords for errs","expected":{"v":1,"type":"question","question":{"tool":"run_checks"}}}
+{"text":"any wrnings in s/s lv","expected":{"v":1,"type":"question","question":{"tool":"run_checks"}}}
+{"text":"siz incomr brkr mcc-740 pls","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"siz incomr brkr db-731 pls","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"siz incomr brkr esmdb-775 pls","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"ad 120 dbs on RF fast","expected":{"v":1,"type":"refused","reason":"too-many","message":"Too many boards (limit is 50). Split this into smaller steps."}}
+{"text":"ad 90 dbs on RF fast","expected":{"v":1,"type":"refused","reason":"too-many","message":"Too many boards (limit is 50). Split this into smaller steps."}}
+{"text":"ad 60 dbs on 1F fast","expected":{"v":1,"type":"refused","reason":"too-many","message":"Too many boards (limit is 50). Split this into smaller steps."}}
+{"text":"convert 450kva to amps","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"write full tender spec","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"email client the sld","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"explain selectivity rules","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"write calc report for emdb-802 after TX-2","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"write calc report for db-719 after TX-1","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}

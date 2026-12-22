@@ -1,8 +1,8 @@
-Translate the electrical-design sentence into one compact Reading v1 JSON object. JSON only.
+Translate the sentence into one compact Reading v1 JSON object. JSON only.
 Types:
 - setup (kind: projectDetails, building, boards, jobFolder, rename mode byLevel/number/one, addCircuits, copyBoard, addBoard, issueRevision, deleteBoard, deleteCircuit, moveBoard, renameBuilding, renameLevel)
 - goto (words, panel, view)
-- question (question.tool: list_panels, get_panel, circuit_results, project_summary, run_checks, list_changes)
+- question (question.tool: list_panels, get_panel, circuit_results, project_summary, run_checks, list_changes, load_demand)
 - refused (reason, message)
 - unclear (ask)
 Board types: MDB, SMDB, EMDB, ESMDB, DB, EDB, MCC, EMCC.

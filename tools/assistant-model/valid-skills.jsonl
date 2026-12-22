@@ -1,0 +1,239 @@
+{"text":"can you set the 50/51 relay setting on GEN-1","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"could you set the 50N/51N relay setting on MV-INCOMER","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set GEN-1 relay to IDMT TMS 0.4","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set VCB-1 relay to IDMT TMS 0.3","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"quick pick the CT and VT ratio for GEN-1","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"please pick the CT and VT ratio for TX-2","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"pls pick the CT and VT ratio for S/S-2","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"can you size the 11 kV step-down transformer for 100 kVA","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"quick size the 33 kV step-down transformer for 800 kVA","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"please size the standby genset to 500 kVA","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"can you size the standby genset to 250 kVA","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"kindly size the standby genset to 250 kVA","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"quick choose the VCB breaking capacity for MV-INCOMER","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"could you choose the VCB breaking capacity for RMU-3","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"pls set the tap changer and impedance for TX-1","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"kindly set the tap changer and impedance for main transformer","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"quick use 185 mm2 cable for the MV feeder","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"please use 50 mm2 cable for the MV feeder","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"please use 300 mm2 cable for the MV feeder","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"could you size the incomer rating for EDB-264","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"quick size the incomer rating for MDB-205","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"could you pick an ACB rating for MDB-260","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"kindly pick an ACB rating for MDB-310","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"could you pick an ACB rating for MDB-310","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"make the ATS on DB 315 630 A","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"make the ATS on ESMDB 368 800 A","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"could you pick the MCCB size for DB-135","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"can you pick the MCCB size for EDB-264","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"can you select MCB and RCBO ratings for edb-341","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"pls select MCB and RCBO ratings for db-208","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"please select MCB and RCBO ratings for db-142","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"can you choose the RCD and ELCB rating on EMDB-309","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"can you choose the RCD and ELCB rating on MDB-205","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"kindly size the feeder cable for mdb 310","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"can you size the feeder cable for mdb 310","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"quick size the feeder cable for mcc 272","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"change the incomer cable on EDB-129 to 4C 95 mm2","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"change the incomer cable on SMDB-225 to 4C 70 mm2","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set diversity to 0.9 on DB-179","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set diversity to 0.8 on DB-179","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set the maximum demand on mcc-183 to 75 kW","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set the maximum demand on db-135 to 75 kW","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set the maximum demand on emdb-309 to 250 kW","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"change power factor on EDB-341 to 0.85","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"change power factor on MCC-272 to 0.95","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"can you size the busway rising main for SMDB-225","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"quick size the busway rising main for SMDB-225","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"pls size the busway rising main for SMDB-259","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"could you size the earthing conductor for MDB-205","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"quick size the earthing conductor for EDB-129","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set trip settings for discrimination between SMDB-148 and DB-268","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set trip settings for discrimination between MDB-310 and DB-377","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"upsize the breaker on EMCC 384 to 400 A","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"upsize the breaker on ESMDB 368 to 1250 A","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"upsize the breaker on DB 179 to 63 A","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"please recommend a 3P+N or 4P breaker rating for DB-162","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"can you recommend a 3P+N or 4P breaker rating for SMDB-112","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"can you tell me what cable size and breaker rating to put on edb-341","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"can you tell me what cable size and breaker rating to put on db-315","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"pls tell me what cable size and breaker rating to put on db-286","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"kindly check the fault level and PSCC at DB-135","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-135"}}}
+{"text":"could you check the fault level and PSCC at EDB-264","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-264"}}}
+{"text":"please what is the MD and connected load on emcc 384","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EMCC-384"}}}
+{"text":"please what is the MD and connected load on mdb 155","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-155"}}}
+{"text":"could you what is the MD and connected load on db 286","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-286"}}}
+{"text":"please show loading and PF for MDB-101","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-101"}}}
+{"text":"can you show loading and PF for EMDB-309","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EMDB-309"}}}
+{"text":"could you what is the voltage drop at db-208","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-208"}}}
+{"text":"kindly what is the voltage drop at smdb-176","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-176"}}}
+{"text":"quick what is the voltage drop at db-315","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-315"}}}
+{"text":"kindly show the incomer and devices on DB 214","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-214"}}}
+{"text":"could you show the incomer and devices on DB 247","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-247"}}}
+{"text":"quick find the worst VD circuit on MDB-155","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"MDB-155","filter":{"field":"vdPct","op":">","overLimit":true}}}}
+{"text":"please find the worst VD circuit on SMDB-176","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"SMDB-176","filter":{"field":"vdPct","op":">","overLimit":true}}}}
+{"text":"could you find the worst VD circuit on EDB-341","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"EDB-341","filter":{"field":"vdPct","op":">","overLimit":true}}}}
+{"text":"could you list all circuits exceeding VD","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"vdPct","op":">","overLimit":true}}}}
+{"text":"quick list all circuits exceeding v-drop","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"vdPct","op":">","overLimit":true}}}}
+{"text":"please show overloaded circuits on db-247","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"DB-247","filter":{"field":"loadingPct","op":">","overLimit":true}}}}
+{"text":"please show overloaded circuits on db-118","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"DB-118","filter":{"field":"loadingPct","op":">","overLimit":true}}}}
+{"text":"kindly show overloaded circuits on emdb-309","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"EMDB-309","filter":{"field":"loadingPct","op":">","overLimit":true}}}}
+{"text":"please which circuits are high loading","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"loadingPct","op":">","overLimit":true}}}}
+{"text":"quick which circuits are exceeding loading","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","filter":{"field":"loadingPct","op":">","overLimit":true}}}}
+{"text":"can you show circuits with fault level over limit on EDB-194","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"EDB-194","filter":{"field":"faultKa","op":">","overLimit":true}}}}
+{"text":"kindly show circuits with fault level over limit on DB-179","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"DB-179","filter":{"field":"faultKa","op":">","overLimit":true}}}}
+{"text":"pls show circuits with fault level over limit on MDB-310","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"MDB-310","filter":{"field":"faultKa","op":">","overLimit":true}}}}
+{"text":"please list circuits over rated current on SMDB 225","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"SMDB-225","filter":{"field":"currentA","op":">","overLimit":true}}}}
+{"text":"can you list circuits over rated current on SMDB 225","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"SMDB-225","filter":{"field":"currentA","op":">","overLimit":true}}}}
+{"text":"please check if there is any errors","expected":{"v":1,"type":"question","question":{"tool":"run_checks"}}}
+{"text":"please check if there is all board checks","expected":{"v":1,"type":"question","question":{"tool":"run_checks"}}}
+{"text":"quick check if there is any errors","expected":{"v":1,"type":"question","question":{"tool":"run_checks"}}}
+{"text":"kindly verify breaker ratings and VD","expected":{"v":1,"type":"question","question":{"tool":"run_checks"}}}
+{"text":"quick verify every panel check","expected":{"v":1,"type":"question","question":{"tool":"run_checks"}}}
+{"text":"could you show the change log","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"please show the change log","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"please show what changed","expected":{"v":1,"type":"question","question":{"tool":"list_changes"}}}
+{"text":"please give me the project overview","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"could you give me the project summary","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"please show board count and load totals","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"kindly show all site totals","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"could you show overall LV summary","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"quick open the incomer board MDB-310","expected":{"v":1,"type":"goto","words":[],"panel":"MDB-310"}}
+{"text":"can you open the main switchboard MDB-155","expected":{"v":1,"type":"goto","words":[],"panel":"MDB-155"}}
+{"text":"could you jump to the sub-main board SMDB 112","expected":{"v":1,"type":"goto","words":[],"panel":"SMDB-112"}}
+{"text":"can you jump to the rising main SMDB SMDB 112","expected":{"v":1,"type":"goto","words":[],"panel":"SMDB-112"}}
+{"text":"quick jump to the sub-main panel SMDB 225","expected":{"v":1,"type":"goto","words":[],"panel":"SMDB-225"}}
+{"text":"can you show the life safety board esmdb-231","expected":{"v":1,"type":"goto","words":[],"panel":"ESMDB-231"}}
+{"text":"please show the essential board emdb-309","expected":{"v":1,"type":"goto","words":[],"panel":"EMDB-309"}}
+{"text":"quick show the emergency panel emcc-384","expected":{"v":1,"type":"goto","words":[],"panel":"EMCC-384"}}
+{"text":"please go to the motor control centre MCC-295","expected":{"v":1,"type":"goto","words":[],"panel":"MCC-295"}}
+{"text":"pls go to the MCC lineup EMCC-358","expected":{"v":1,"type":"goto","words":[],"panel":"EMCC-358"}}
+{"text":"kindly go to the MCC lineup EMCC-358","expected":{"v":1,"type":"goto","words":[],"panel":"EMCC-358"}}
+{"text":"quick find riser DB db 162","expected":{"v":1,"type":"goto","words":[],"panel":"DB-162"}}
+{"text":"please find riser DB db 214","expected":{"v":1,"type":"goto","words":[],"panel":"DB-214"}}
+{"text":"pls find riser DB db 247","expected":{"v":1,"type":"goto","words":[],"panel":"DB-247"}}
+{"text":"quick inspect main LV incomer board MDB-101","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-101"}}}
+{"text":"could you inspect main LV incomer board MDB-205","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-205"}}}
+{"text":"quick pull up details for essential panel EDB 129","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-129"}}}
+{"text":"please pull up details for essential panel ESMDB 368","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"ESMDB-368"}}}
+{"text":"could you pull up details for essential panel EDB 194","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-194"}}}
+{"text":"could you list all SMDB boards","expected":{"v":1,"type":"question","question":{"tool":"list_panels","boardType":"SMDB"}}}
+{"text":"could you list all DB boards","expected":{"v":1,"type":"question","question":{"tool":"list_panels","boardType":"DB"}}}
+{"text":"please list all SMDB boards","expected":{"v":1,"type":"question","question":{"tool":"list_panels","boardType":"SMDB"}}}
+{"text":"could you get all main LV incomer boards","expected":{"v":1,"type":"question","question":{"tool":"list_panels","boardType":"MDB"}}}
+{"text":"kindly find all main LV incomer boards","expected":{"v":1,"type":"question","question":{"tool":"list_panels","boardType":"MDB"}}}
+{"text":"quick get all main LV incomer boards","expected":{"v":1,"type":"question","question":{"tool":"list_panels","boardType":"MDB"}}}
+{"text":"please get all essential SMDBs","expected":{"v":1,"type":"question","question":{"tool":"list_panels","boardType":"ESMDB"}}}
+{"text":"quick list all essential SMDBs","expected":{"v":1,"type":"question","question":{"tool":"list_panels","boardType":"ESMDB"}}}
+{"text":"could you get all essential SMDBs","expected":{"v":1,"type":"question","question":{"tool":"list_panels","boardType":"ESMDB"}}}
+{"text":"quick find all emergency DBs","expected":{"v":1,"type":"question","question":{"tool":"list_panels","boardType":"EDB"}}}
+{"text":"can you get all emergency DBs","expected":{"v":1,"type":"question","question":{"tool":"list_panels","boardType":"EDB"}}}
+{"text":"please list all boards on level 3F","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"3F"}}}
+{"text":"please list all boards on level GF","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"GF"}}}
+{"text":"can you list all boards on level 3F","expected":{"v":1,"type":"question","question":{"tool":"list_panels","level":"3F"}}}
+{"text":"please which boards are fed from MDB-205","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"MDB-205"}}}
+{"text":"kindly which boards are fed from MDB-310","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"MDB-310"}}}
+{"text":"please which boards are fed from SMDB-225","expected":{"v":1,"type":"question","question":{"tool":"list_panels","feeds":"SMDB-225"}}}
+{"text":"quick show all LV panels","expected":{"v":1,"type":"question","question":{"tool":"list_panels"}}}
+{"text":"pls show all LV panels","expected":{"v":1,"type":"question","question":{"tool":"list_panels"}}}
+{"text":"kindly show all distribution boards","expected":{"v":1,"type":"question","question":{"tool":"list_panels"}}}
+{"text":"pls add an 4-way RMU to the network","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"pls add an RMU-1 to the network","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"kindly put a 22 kV VCB on the incomer","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"pls put a MV VCB on the incomer","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"quick create a MV ring main","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"could you create a MV ring main","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"can you add a MV switchgear panel lineup","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"could you add a MV switchgear panel lineup","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"could you add a 11 kV switchgear panel lineup","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"could you add a step-down transformer TX-3","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"please add a step-down transformer step-down tx","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"can you add a pocket sub to the project","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"quick add a S/S-1 to the project","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"quick create a 33 kV transformer outgoer feeder","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"please create a 22 kV transformer outgoer feeder","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"could you add a 22 kV MV metering panel","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"quick add a 22 kV MV metering panel","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"please add a GEN-1 to the MV bus","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"kindly add a GEN-1 to the MV bus","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"could you add a GEN-2 to the MV bus","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"kindly add a PV/BESS breaker on the MV side","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"could you add a solar MV incomer on the MV side","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"kindly add an earth pit to the substation","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"quick add an neutral earthing resistor to the substation","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"pls put a 22 kV MV panel board lineup in the S/S","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"can you put a 22 kV MV panel board lineup in the S/S","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"can you open the circuit schedule","expected":{"v":1,"type":"goto","words":[],"view":"schedule"}}
+{"text":"pls open the load schedule","expected":{"v":1,"type":"goto","words":[],"view":"schedule"}}
+{"text":"quick open the LV load sheet","expected":{"v":1,"type":"goto","words":[],"view":"schedule"}}
+{"text":"please open the load schedule for DB-162","expected":{"v":1,"type":"goto","words":[],"panel":"DB-162","view":"schedule"}}
+{"text":"can you open the load schedule for EDB-129","expected":{"v":1,"type":"goto","words":[],"panel":"EDB-129","view":"schedule"}}
+{"text":"quick open the single line diagram","expected":{"v":1,"type":"goto","words":[],"view":"sld"}}
+{"text":"kindly open the LV single line","expected":{"v":1,"type":"goto","words":[],"view":"sld"}}
+{"text":"could you open the LV single line","expected":{"v":1,"type":"goto","words":[],"view":"sld"}}
+{"text":"kindly show DB 354 on the SLD","expected":{"v":1,"type":"goto","words":[],"panel":"DB-354","view":"sld"}}
+{"text":"pls show DB 179 on the SLD","expected":{"v":1,"type":"goto","words":[],"panel":"DB-179","view":"sld"}}
+{"text":"could you open the site layout","expected":{"v":1,"type":"goto","words":[],"view":"cad"}}
+{"text":"pls open the floor plan","expected":{"v":1,"type":"goto","words":[],"view":"cad"}}
+{"text":"please open the electrical layout","expected":{"v":1,"type":"goto","words":[],"view":"cad"}}
+{"text":"pls open the tender BOQ","expected":{"v":1,"type":"goto","words":[],"view":"boq"}}
+{"text":"kindly open the equipment schedule","expected":{"v":1,"type":"goto","words":[],"view":"boq"}}
+{"text":"pls open the revision register","expected":{"v":1,"type":"goto","words":[],"view":"documents"}}
+{"text":"quick open the transmittal log","expected":{"v":1,"type":"goto","words":[],"view":"documents"}}
+{"text":"could you open the project docs","expected":{"v":1,"type":"goto","words":[],"view":"documents"}}
+{"text":"pls open default settings","expected":{"v":1,"type":"goto","words":[],"view":"settings"}}
+{"text":"could you open design settings","expected":{"v":1,"type":"goto","words":[],"view":"settings"}}
+{"text":"pls open the cable routing table","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"please open the cable routing table","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"please open the earth pit layout","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"pls open the VD calculation sheet","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"please open the VD calculation sheet","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"kindly open the TCC curves","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"add 3 spare ways to ESMDB 231","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"ESMDB-231","count":3,"spare":true}}}
+{"text":"add 3 spare ways to DB 247","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"DB-247","count":3,"spare":true}}}
+{"text":"add 2 spare ways to MDB 101","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"MDB-101","count":2,"spare":true}}}
+{"text":"add 12 RCD ways to db-315","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"DB-315","count":12,"spare":false}}}
+{"text":"add 3 RCD ways to db-179","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"DB-179","count":3,"spare":false}}}
+{"text":"tap off DB-119 from MDB-205","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"DB-119","under":"MDB-205"}}}
+{"text":"tap off DB-119 from EMDB-309","expected":{"v":1,"type":"setup","command":{"kind":"addBoard","name":"DB-119","under":"EMDB-309"}}}
+{"text":"clone DB-104 as SMDB-166","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"DB-104","to":"SMDB-166"}}}
+{"text":"clone DB-247 as SMDB-166","expected":{"v":1,"type":"setup","command":{"kind":"copyBoard","from":"DB-247","to":"SMDB-166"}}}
+{"text":"re-feed MCC-295 under MDB-310","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"MCC-295","to":"MDB-310"}}}
+{"text":"re-feed DB-268 under MDB-205","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-268","to":"MDB-205"}}}
+{"text":"pls drop board DB-142","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-142"}}}
+{"text":"quick drop board SMDB-259","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"SMDB-259"}}}
+{"text":"could you drop board SMDB-176","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"SMDB-176"}}}
+{"text":"quick delete the whole basement level","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"move all DBs on B1 under SMDB-225","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"move all DBs on 3F under SMDB-112","expected":{"v":1,"type":"refused","reason":"edit","message":"I can rename panels (by level, renumber, or one name). Delete and move are on the board's menu."}}
+{"text":"pls chk vd & pscc on d.b. db 247 now","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-247"}}}
+{"text":"pls chk vd & pscc on d.b. db 135 now","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-135"}}}
+{"text":"open esmdb 368 on sld pls","expected":{"v":1,"type":"goto","words":[],"panel":"ESMDB-368","view":"sld"}}
+{"text":"open smdb 332 on sld pls","expected":{"v":1,"type":"goto","words":[],"panel":"SMDB-332","view":"sld"}}
+{"text":"pls list all riser smdbs","expected":{"v":1,"type":"question","question":{"tool":"list_panels","boardType":"SMDB"}}}
+{"text":"plz list all sub-main panels","expected":{"v":1,"type":"question","question":{"tool":"list_panels","boardType":"SMDB"}}}
+{"text":"qk any ckt over vd limt on esmdb-231","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"ESMDB-231","filter":{"field":"vdPct","op":">","overLimit":true}}}}
+{"text":"pls any ckt over vd limt on smdb-225","expected":{"v":1,"type":"question","question":{"tool":"circuit_results","panel":"SMDB-225","filter":{"field":"vdPct","op":">","overLimit":true}}}}
+{"text":"pls run anythin failing","expected":{"v":1,"type":"question","question":{"tool":"run_checks"}}}
+{"text":"qk run design chks","expected":{"v":1,"type":"question","question":{"tool":"run_checks"}}}
+{"text":"add 3 sp ways to db edb 341","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"EDB-341","count":3,"spare":true}}}
+{"text":"add 4 sp ways to db db 286","expected":{"v":1,"type":"setup","command":{"kind":"addCircuits","panel":"DB-286","count":4,"spare":true}}}
+{"text":"need size tx & inc brkr for d.b. edb-264","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"qk add 11kv ring at sub on 1st fl","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"can u add gen tie at S/S on 1st fl","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"pls issue Rev D as-built","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"Rev D as-built"}}}
+{"text":"please issue Rev B for tender","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"Rev B for tender"}}}
+{"text":"please freeze and issue Rev A preliminary","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"Rev A preliminary"}}}
+{"text":"please release Rev 01 for approval to client","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"Rev 01 for approval"}}}
+{"text":"kindly release Rev A preliminary to client","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"Rev A preliminary"}}}
+{"text":"kindly cut a new revision Rev 01 for approval","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"Rev 01 for approval"}}}
+{"text":"can you log submission Rev A preliminary","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"Rev A preliminary"}}}
+{"text":"please log submission Rev 01 for approval","expected":{"v":1,"type":"setup","command":{"kind":"issueRevision","description":"Rev 01 for approval"}}}
+{"text":"could you convert 1600 kVA to amps at 400V","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"pls write a method statement","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"please draft an email to the client","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"could you explain earthing system types","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"how are you today today","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"good morning buddy","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"pls size the fire sprinkler tank","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"kindly book a meeting for Friday","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
