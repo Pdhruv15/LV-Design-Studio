@@ -50,6 +50,17 @@ describe('reading order: the rules read fixed forms and leave loose wording to t
     }
   });
 
+  it('leaves the connected load of a board, a level or a board kind to the model', () => {
+    for (const s of ['what is DB-7288 connected load', 'give me the connected load on the ground floor', 'which DBs have the biggest connected load']) {
+      expect(readCommand(s).type, s).toBe('unclear');
+    }
+    expect(readCommand('total connected load for the whole job')).toMatchObject({ question: { tool: 'project_summary' } });
+  });
+
+  it('refuses a request to send the demand report as not supported', () => {
+    expect(readCommand('email the max demand report to the client')).toMatchObject({ type: 'refused', reason: 'not-supported' });
+  });
+
   it('writes a lower-case building in the usual way', () => {
     expect(readCommand('rename wing east to East Block')).toMatchObject({
       type: 'setup',

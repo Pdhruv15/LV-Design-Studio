@@ -466,7 +466,8 @@ _NEW_MV_EQUIPMENT_RE = re.compile(
     re.IGNORECASE,
 )
 _NEW_EXPORT_FORMAT_RE = re.compile(
-    r"\b(?:csv|xlsx?|pdf|hard\s*copy|hardcopy|dump)\b",
+    r"\b(?:csv|xlsx?|pdf|hard\s*copy|hardcopy|dump)\b"
+    r"|\b(?:e-?mail|mail|send|share)\b[^.]*\b(?:report|schedule|sheet|summary|table|figures|numbers)\b",
     re.IGNORECASE,
 )
 

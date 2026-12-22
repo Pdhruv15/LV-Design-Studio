@@ -42,6 +42,8 @@ describe('rules-first cached readings', () => {
       ['fresh6.jsonl', 'rules-fresh6.jsonl'],
       ['testset-load.jsonl', 'rules-testset-load.jsonl'],
       ['fresh7.jsonl', 'rules-fresh7.jsonl'],
+      ['testset-loadterms.jsonl', 'rules-testset-loadterms.jsonl'],
+      ['fresh8.jsonl', 'rules-fresh8.jsonl'],
     ];
 
     // COMBINED=1: every set is read with the app's real reader (create and change commands on), and the

@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.560', date: '2026-12-22',
+    items: [
+      { title: 'Assistant: connected load and power factor questions', text: 'The Assistant can now be asked for the total connected load or the power factor of a board, a level or a kind of board, and for the power factor of the whole project. The figures come from the same calculation as the board summary. Setting or improving any of these values is still left to you.' }
+    ]
+  },
+  {
     version: '2.559', date: '2026-12-22',
     items: [
       { title: 'Load assessment: site load summary', text: 'The Summary tab of the group sheets is now one full table: every group with quantity, kW, power factor, kVA, demand and diversity factors, essential share and share of the site, then the site coincidence and spare (typed) and the site maximum demand in kVA and kW, rated current and generator basis. Copy as Excel pastes it into a spreadsheet.' }

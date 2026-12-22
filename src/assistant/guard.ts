@@ -92,7 +92,8 @@ const UNSUPPORTED_ACTION_RE =
 // Equipment the Assistant cannot add or edit (MV) and export formats it cannot produce.
 const MV_EQUIPMENT_RE =
   /\bmv[-\s]?(?:unit|swg|switchgear|panel|ring|cable)\b|\bmv-[a-z0-9-]+\b|\brmus?\b|\bring\s+main\s+units?\b|\b\d+(?:\.\d+)?\s*kv\b/i;
-const EXPORT_FORMAT_RE = /\b(?:csv|xlsx?|pdf|hard\s*copy|hardcopy|dump)\b/i;
+const EXPORT_FORMAT_RE =
+  /\b(?:csv|xlsx?|pdf|hard\s*copy|hardcopy|dump)\b|\b(?:e-?mail|mail|send|share)\b[^.]*\b(?:report|schedule|sheet|summary|table|figures|numbers)\b/i;
 
 // A revision name such as "IFC stage 2" is not a request for an IFC file exchange.
 const REVISION_CONTEXT_RE = /\b(?:revisions?|rev|release|released|issue|issued|stage|stamp|tender)\b/i;
