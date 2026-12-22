@@ -402,6 +402,100 @@ _CLAUSE_SPLIT_RE = re.compile(
 )
 _HUNDRED_AND_PROTECT_RE = re.compile(r"\b(hundred|thousand)\s+and\s+", re.IGNORECASE)
 
+# --- Reading order rework (plan step 5): the guard for the combined reader ---
+# These copies mirror src/assistant/guard.ts; guard-parity.test.ts keeps them in step.
+_NEW_HARD_EDIT_VERB_RE = re.compile(
+    r"\b(?:delete|dlete|delte|del|remove|rmove|remov|rm|erase|wipe|scrap|disconnect|move|mve|mv|relocate|reparent|reassign|reconnect|replace|rplace|swap|swp|resize|rsze|resze|upsize|downsize|purge|overwrite)\b|\b(?:duplicate|dup|copy|clone)\s+.+\s+over\b",
+    re.IGNORECASE,
+)
+_NEW_SOFT_EDIT_TARGET_RE = re.compile(
+    r"(?<!voltage\s)(?<!volatge\s)\b(?:drop|clear|strip\s+out|get\s+rid\s+of|shift|merge|split)\s+(?:(?:all|every|each)\s+)?(?:the\s+)?(?:panel|board|circuit|circuits|mdb|smdb|emdb|esmdb|db|edb|mcc|emcc|(?:lv-mdb|lv-emdb|esmdb|emdb|emcc|smdb|mdb|mcc|edb|db)[\s-]?\w+)",
+    re.IGNORECASE,
+)
+_NEW_REVISION_CONTEXT_RE = re.compile(
+    r"\b(?:revisions?|rev|release|released|issue|issued|stage|stamp|tender)\b",
+    re.IGNORECASE,
+)
+_NEW_FIGURE_WORD_RE = re.compile(
+    r"\b(?:kva|kw|demand|dmd|md|max(?:imum)?\s+dem(?:and)?|loads?|loading|diversity|peak)\b",
+    re.IGNORECASE,
+)
+_NEW_FIGURE_CHANGE_VERB_RE = re.compile(
+    r"\b(?:choose|pick|pck|size|sz|auto-?size|select|recommend|suggest|calculate|determine|assign|set|fit|install|put|use|rate|estimate|increase|decrease|reduce|raise|lower|bump|make|change|update|edit|adjust|modify|correct|fix|override|apply|add|enter|type|input|key|upsize|downsize|upgrade)\b",
+    re.IGNORECASE,
+)
+_NEW_FIGURE_BLOCK_NOUN_RE = re.compile(
+    r"\b(?:cable\s*(?:size|sz)|feeder\s+cables?|sub-?main\s+cables?|armoured\s+cables?|earth\s+cables?|conductor|cables?|cble|cbl|cpc|breakers?|brkr|mccbs?|mcbs?|acbs?|rcbos?|fuses?|isolator|protective\s+device|incomer|busbar|transformers?|ratings?|power\s+factor)\b",
+    re.IGNORECASE,
+)
+_NEW_FIGURE_STATE_PHRASE_RE = re.compile(
+    r"\b(?:currently|already|now|that\s+is|which\s+is|is|been)\s+(?:set|applied|used|assigned)\b",
+    re.IGNORECASE,
+)
+_NEW_FIGURE_LEVEL_TOKEN_RE = re.compile(
+    r"\b(?:level|lvl|floor|flr)\s*[a-z]?\d*[a-z]?\b|\b\d+\s*(?:st|nd|rd|th)?\s*(?:f|fl|floor)\b|\b[bg]\d+\b",
+    re.IGNORECASE,
+)
+_NEW_BOARD_TAG_ANY_RE = re.compile(
+    r"\b(?:lv-mdb|lv-emdb|esmdb|emdb|emcc|smdb|mdb|mcc|edb|db)[\s-]?\d+[a-z]?(?:-c\d+)?\b",
+    re.IGNORECASE,
+)
+_NEW_DELETE_CLASS_RE = re.compile(
+    r"\b(?:delete|dlete|delte|del|remove|rmove|remov|rm|erase|wipe|scrap|purge|drop|clear|strip\s+out|get\s+rid\s+of)\b",
+    re.IGNORECASE,
+)
+_NEW_MOVE_CLASS_RE = re.compile(
+    r"\b(?:move|mve|mv|relocate|reparent|reassign|reconnect|shift)\b",
+    re.IGNORECASE,
+)
+_NEW_OTHER_EDIT_RE = re.compile(
+    r"\b(?:disconnect|replace|rplace|swap|swp|resize|rsze|resze|upsize|downsize|overwrite|merge|split)\b|\b(?:duplicate|dup|copy|clone)\s+.+\s+over\b",
+    re.IGNORECASE,
+)
+_NEW_COLLECTIVE_RE = re.compile(
+    r"\b(?:all|every|each|both|everything|everywhere)\b|\b(?:boards|panels|circuits|ways|dbs|smdbs|mdbs|emdbs|esmdbs|edbs|mccs|emccs)\b",
+    re.IGNORECASE,
+)
+_NEW_UNSUPPORTED_ACTION_RE = re.compile(
+    r"\b(?:export|exprt|upload|uplod|upld|download|dwnload|email|emil|emial|simulat(?:e|ion)|simlate|simulte|finite\s+element|3d|bim|ifc|revit|arc\s+flash|harmonics|lighting\s+lux|daylight|chilled\s+water|plumbing|fire\s+alarm\s+loop|invoice|gantt|weather\s+forecast|dark\s+mode|translate|site\s+inspection|cover\s+letter|restart\s+the\s+app|close\s+the\s+application)\b|(?<![a-z0-9-])hvac(?![a-z0-9-])|\border\s+(?:switchgear|materials?|equipment|cables?|panels?|breakers?)\b|\bprint\s+(?:all\b|the\s+(?:load|sld|boq|drawings?|project|cable|panel|floor)\b|(?:lv-mdb|lv-emdb|esmdb|emdb|emcc|smdb|mdb|mcc|edb|db)[\s-]?\w+)",
+    re.IGNORECASE,
+)
+
+
+def _distinct_targets(lower: str) -> int:
+    return len({re.sub(r"[\s-]+", "", m.group(0).lower()) for m in _NEW_BOARD_TAG_ANY_RE.finditer(lower)})
+
+
+def is_loose_single_target_change(text: str) -> bool:
+    """One loose delete or move sentence with a single target (see guard.ts)."""
+    lower = _normalize_spaces(_first_line_only(text)).lower()
+    if not lower or _NEW_OTHER_EDIT_RE.search(lower) or _NEW_COLLECTIVE_RE.search(lower):
+        return False
+    if not _NEW_HARD_EDIT_VERB_RE.search(lower) and not _NEW_SOFT_EDIT_TARGET_RE.search(lower):
+        return False
+    if len(_split_clauses(lower)) != 1:
+        return False
+    dele = bool(_NEW_DELETE_CLASS_RE.search(lower))
+    move = bool(_NEW_MOVE_CLASS_RE.search(lower))
+    if dele == move:
+        return False
+    targets = _distinct_targets(lower)
+    return targets == 1 if dele else targets == 2
+
+
+def is_read_only_figure_question(lower: str) -> bool:
+    """A question about a calculated figure that gives no value and asks for no change."""
+    if not _NEW_FIGURE_WORD_RE.search(lower):
+        return False
+    stated = _NEW_FIGURE_STATE_PHRASE_RE.sub(" ", lower)
+    if _NEW_FIGURE_CHANGE_VERB_RE.search(stated) or _NEW_FIGURE_BLOCK_NOUN_RE.search(stated):
+        return False
+    if _ENG_AMPS_WORD_RE.search(lower) or _ENG_AMPS_SPACE_RE.search(lower) or _ENG_AMPS_COMPACT_RE.search(lower):
+        return False
+    rest = _NEW_FIGURE_LEVEL_TOKEN_RE.sub(" ", _NEW_BOARD_TAG_ANY_RE.sub(" ", stated))
+    return not re.search(r"\d", rest)
+
+
 # Number-word parsing for too-many (>50 boards)
 _UNITS: Dict[str, int] = {
     "zero": 0,
@@ -712,8 +806,13 @@ def _guard_clause(clause: str) -> Optional[Dict[str, Any]]:
     return None
 
 
-def guard(sentence: str) -> Optional[Dict[str, Any]]:
-    """Return a refused Reading when sentence (or any clause in a mixed sentence) asks for a forbidden thing, else None."""
+def guard(sentence: str, new_order: bool = False) -> Optional[Dict[str, Any]]:
+    """Return a refused Reading when sentence (or any clause in a mixed sentence) asks for a forbidden thing, else None.
+
+    new_order=True is the combined reader's guard (plan step 5): read-only questions about a calculated figure,
+    a revision name such as "IFC stage 2" and one loose single-target delete or move are let through."""
+    if new_order:
+        return _guard_new(sentence)
     line = _first_line_only(sentence)
     if not line:
         return None
@@ -740,6 +839,178 @@ def guard(sentence: str) -> Optional[Dict[str, Any]]:
             "message": MSG_TOO_MANY,
         }
 
+    return None
+
+
+_NEW_CHANGE_HISTORY_RE = re.compile(
+    r"\b(?:changed|changd|changes|chages|chgs|changelog|change\s+log)\b|\b(?:what|which)\b.*\bchange\b",
+    re.IGNORECASE,
+)
+_NEW_PROJECT_SUMMARY_RE = re.compile(
+    r"\b(?:total\s+connected\s+load|connected\s+load|conn\s+load|maximum\s+demand|max\s+demand|max\s+dem|project\s+summary|total\s+demand)\b",
+    re.IGNORECASE,
+)
+_NEW_COMPARISON_OP_RE = re.compile(
+    r"(?:\b(?:ov+er|ab+ove|abv|exc+e+d(?:ing|s)|exced(?:ing|s)|excd|(?:greater|more|less)\s+th[ae]?n|und+e?r|bel+ow|belwo|blw)\b|[><])",
+    re.IGNORECASE,
+)
+_NEW_METRIC_WORD_RE = re.compile(
+    r"\b(?:vd|vdrop|voltage\s+drop|volatge\s+drop|loading|laoding|loaded|load\s*%|load|utilization|utiliztion|utilisation|fault(?:\s+(?:level|current))?|isc|ka|current|amps?|amperes?|\d+(?:\.\d+)?\s*(?:a|ka|%))\b",
+    re.IGNORECASE,
+)
+_NEW_QUERY_SUBJECT_OR_CUE_RE = re.compile(
+    r"\b(?:cables?|cabls|cbls|circuits?|circuts|crcts|ckts|feeders?|feders|fdrs|boards?|baords|brds|panels?|panles|pnls|mdbs?|smdbs?|emdbs?|esmdbs?|dbs?|edbs?|mccs?|emccs?|list|lst|show|shw|which|what|how\s+many|is|are|any|find|chk|check)\b|\?",
+    re.IGNORECASE,
+)
+_NEW_ENG_CABLE_CORE_RE = re.compile(
+    r"\b\d+\s*c\s*(?:x\s*)?\d+(?:\.\d+)?\b",
+    re.IGNORECASE,
+)
+_NEW_ENG_MM2_RE = re.compile(
+    r"\b\d+(?:\.\d+)?\s*(?:mm²|mm2\b|sq\s*mm\b|sqmm\b)",
+    re.IGNORECASE,
+)
+_NEW_ENG_BREAKER_PRE_RE = re.compile(
+    r"\b\d+(?:\.\d+)?\s*a?\s*(?:mccb|mcb|acb|rcbo)\b",
+    re.IGNORECASE,
+)
+_NEW_ENG_BREAKER_POST_RE = re.compile(
+    r"\b(?:mccb|mcb|acb|rcbo)\s*\d+(?:\.\d+)?\s*a?\b",
+    re.IGNORECASE,
+)
+_NEW_ENG_POWER_NUM_RE = re.compile(
+    r"\b\d+(?:\.\d+)?\s*(?:kw|kva)\b",
+    re.IGNORECASE,
+)
+_NEW_ENG_POWER_UNIT_RE = re.compile(
+    r"\b(?:kw|kva)\b",
+    re.IGNORECASE,
+)
+_NEW_ENG_LOAD_OF_RE = re.compile(
+    r"\bload\s+of\b",
+    re.IGNORECASE,
+)
+_NEW_ENG_AMPS_WORD_RE = re.compile(
+    r"(?<![a-z-])\b\d+(?:\.\d+)?\s*(?:amps?|amperes?)\b",
+    re.IGNORECASE,
+)
+_NEW_ENG_AMPS_SPACE_RE = re.compile(
+    r"(?<![a-z-])\b\d+(?:\.\d+)?\s+a\b",
+    re.IGNORECASE,
+)
+_NEW_ENG_AMPS_COMPACT_RE = re.compile(
+    r"(?<![a-z-])\b\d{2,5}(?:\.\d+)?a\b",
+    re.IGNORECASE,
+)
+_NEW_ENG_CHOOSE_VERB_RE = re.compile(
+    r"\b(?:choose|pick|pck|size|sz|auto-?size|select|recommend|suggest|calculate|determine|assign|set|fit|install|put|use|rate|estimate)\b",
+    re.IGNORECASE,
+)
+_NEW_ENG_CHOOSE_NOUN_RE = re.compile(
+    r"\b(?:cable\s*(?:size|sz)|feeder\s+cables?|sub-?main\s+cables?|armoured\s+cables?|earth\s+cables?|conductor\s+size|cable\s+cross\s+section|cables?|cble|cbl|cpc\s+size|breakers?(?:\s+rating)?|brkr|mccbs?(?:\s+rating)?|mcbs?(?:\s+size|\s+rating)?|acbs?(?:\s+rating)?|rcbos?|fuses?(?:\s+rating)?|isolator(?:\s+rating)?|protective\s+device|incomer(?:\s+(?:rating|busbar))?|busbar(?:\s+rating)?|transformers?|ratings?|diversity(?:\s+factor)?|power\s+factor|demand\s+factor|loads?)\b",
+    re.IGNORECASE,
+)
+_NEW_ENG_WHAT_SHOULD_RE = re.compile(
+    r"\b(?:what|wht)\s+(?:cable(?:\s+(?:size|sz))?|breaker(?:\s+(?:size|rating))?|mccb(?:\s+rating)?|mcb|acb|rcbo|incomer\s+rating|rating|load)\s+(?:should|shld|do|to|is\s+needed|for)\b",
+    re.IGNORECASE,
+)
+_NEW_ENG_UPSIZE_RE = re.compile(
+    r"\b(?:upsize|upsze|downsize|upgrade|increase)\s+(?:the\s+)?(?:cable(?:\s+size)?|cble|sub-?main(?:\s+cable)?|feeder(?:\s+cable)?|breaker|mccb|mcb|acb|rcbo|incomer|rating)\b",
+    re.IGNORECASE,
+)
+_NEW_ENG_PICK_SIZE_RE = re.compile(
+    r"\b(?:pick|pck|choose|select|suggest|recommend)\s+(?:a\s+|the\s+)?size\s+for\b",
+    re.IGNORECASE,
+)
+_NEW_CHANGE_EDIT_RE = re.compile(
+    r"\bchange\b",
+    re.IGNORECASE,
+)
+
+
+def _refused(reason: str, message: str) -> Dict[str, Any]:
+    return {"v": 1, "type": "refused", "reason": reason, "message": message}
+
+
+def _is_engineering_value_new(lower: str) -> bool:
+    if (
+        _NEW_ENG_CABLE_CORE_RE.search(lower)
+        or _ENG_MM2_RE.search(lower)
+        or _NEW_ENG_BREAKER_PRE_RE.search(lower)
+        or _NEW_ENG_BREAKER_POST_RE.search(lower)
+        or _NEW_ENG_POWER_NUM_RE.search(lower)
+        or _NEW_ENG_POWER_UNIT_RE.search(lower)
+        or _NEW_ENG_LOAD_OF_RE.search(lower)
+        or _NEW_ENG_AMPS_WORD_RE.search(lower)
+        or _NEW_ENG_AMPS_SPACE_RE.search(lower)
+        or _NEW_ENG_AMPS_COMPACT_RE.search(lower)
+    ):
+        return True
+    if _NEW_ENG_WHAT_SHOULD_RE.search(lower):
+        return True
+    if _NEW_ENG_UPSIZE_RE.search(lower) or _NEW_ENG_PICK_SIZE_RE.search(lower):
+        return True
+    return bool(_NEW_ENG_CHOOSE_VERB_RE.search(lower) and _NEW_ENG_CHOOSE_NOUN_RE.search(lower))
+
+
+def _is_filtered_question_new(lower: str) -> bool:
+    return bool(
+        _NEW_COMPARISON_OP_RE.search(lower)
+        and _NEW_METRIC_WORD_RE.search(lower)
+        and _NEW_QUERY_SUBJECT_OR_CUE_RE.search(lower)
+    )
+
+
+def _guard_clause_new(clause: str, loose_change: bool) -> Optional[Dict[str, Any]]:
+    norm = _normalize_spaces(clause)
+    if not norm:
+        return None
+    lower = norm.lower()
+    stripped_lead = _POLITE_LEAD_RE.sub("", lower).strip()
+
+    if _SAFE_RENAME_RE.match(stripped_lead) and not _NEW_HARD_EDIT_VERB_RE.search(lower):
+        parsed_rename = _parse_rename_one(norm)
+        if parsed_rename is not None and parsed_rename.get("type") == "refused":
+            return parsed_rename
+        return None
+    if _NEW_CHANGE_HISTORY_RE.search(lower) and not _NEW_HARD_EDIT_VERB_RE.search(lower):
+        return None
+    if _NEW_ENG_UPSIZE_RE.search(lower):
+        return _refused("engineering-value", MSG_ENGINEERING_VALUE)
+    if not loose_change and (_NEW_HARD_EDIT_VERB_RE.search(lower) or _NEW_SOFT_EDIT_TARGET_RE.search(lower)):
+        return _refused("edit", MSG_EDIT)
+    if _NEW_CHANGE_EDIT_RE.search(lower):
+        return _refused("edit", MSG_EDIT)
+    if (
+        _NEW_PROJECT_SUMMARY_RE.search(lower) and not _NEW_ENG_CHOOSE_VERB_RE.search(lower)
+    ) or _is_filtered_question_new(lower):
+        return None
+    if _is_engineering_value_new(lower) and not is_read_only_figure_question(lower):
+        return _refused("engineering-value", MSG_ENGINEERING_VALUE)
+    probe = re.sub(r"\bifc\b", " ", lower) if _NEW_REVISION_CONTEXT_RE.search(lower) else lower
+    if _NEW_UNSUPPORTED_ACTION_RE.search(probe):
+        return _refused("not-supported", MSG_NOT_SUPPORTED)
+    if _total_requested_boards(stripped_lead) > DEFAULT_MAX_BOARDS:
+        return _refused("too-many", MSG_TOO_MANY)
+    return None
+
+
+def _guard_new(sentence: str) -> Optional[Dict[str, Any]]:
+    line = _first_line_only(sentence)
+    if not line:
+        return None
+    norm = _normalize_spaces(line)
+    loose_change = is_loose_single_target_change(norm)
+    clauses = _split_clauses(norm)
+    for clause in clauses:
+        res = _guard_clause_new(clause, loose_change)
+        if res is not None:
+            return res
+    total_boards = 0
+    for clause in clauses:
+        total_boards += _total_requested_boards(_POLITE_LEAD_RE.sub("", clause.lower()).strip())
+    if total_boards > DEFAULT_MAX_BOARDS:
+        return _refused("too-many", MSG_TOO_MANY)
     return None
 
 

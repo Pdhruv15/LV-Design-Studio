@@ -1,0 +1,2392 @@
+{"text":"1 MDB feeding 3 SMDBs, and 1 DB under SMDB-02","refused":null}
+{"text":"One SMDB and 2 DBs per floor, ground to roof","refused":null}
+{"text":"each SMDB feeds 4 DBs","refused":null}
+{"text":"4 DBs per SMDB","refused":null}
+{"text":"each SMDB has 2 DBs","refused":null}
+{"text":"3 SMDBs each feeding 2 DBs","refused":null}
+{"text":"3 SMDBs each with 2 DBs","refused":null}
+{"text":"three SMDBs","refused":null}
+{"text":"1 main distribution board feeding 2 sub-main boards","refused":null}
+{"text":"1 emergency MDB feeding 2 emergency SMDBs","refused":null}
+{"text":"2 TPN DBs under SMDB-01","refused":null}
+{"text":"3 SPN DBs under smdb2","refused":null}
+{"text":"1 motor control centre and 1 emergency MCC","refused":null}
+{"text":"2 motor control centers under MDB-01","refused":null}
+{"text":"2 emergency DBs per floor on 1F, 2F and 3F","refused":null}
+{"text":"add 1 main board and 4 final boards","refused":null}
+{"text":"20 DBs under SMDB-01","refused":null}
+{"text":"51 DBs","refused":"too-many"}
+{"text":"New project Villa G+1, project no. P2611, plot 123-4567, owner Mr Ahmed","refused":null}
+{"text":"Project Marina Tower, #MT-09, client Al Noor Dev, consultant Apex Eng, contractor BuildCo.","refused":null}
+{"text":"project number PRJ-100, plot 44-B","refused":null}
+{"text":"New project Clinic Annex","refused":null}
+{"text":"Building A with basement, ground, first and roof","refused":null}
+{"text":"Tower 1 with B2, B1, LG, GF, M, FF, SF, RF, URF","refused":null}
+{"text":"Block B levels: third, second, first, ground","refused":null}
+{"text":"Add Building C with B3, mezzanine, level 1, fourth, fifth and upper roof","refused":null}
+{"text":"Tower North with ground, 10th, 40F and roof","refused":null}
+{"text":"Building A with basement, ground, 1st to 3rd floor and roof","refused":null}
+{"text":"make the job folder from the Villa template","refused":null}
+{"text":"create job folder using Commercial High-Rise template","refused":null}
+{"text":"job folder from Standard","refused":null}
+{"text":"use the villa job folder","refused":null}
+{"text":"use the contractor folder template","refused":null}
+{"text":"job folder: villa","refused":null}
+{"text":"set up the job folder as consultant","refused":null}
+{"text":"show DB-03","refused":null}
+{"text":"open db 03","refused":null}
+{"text":"go to smdb2","refused":null}
+{"text":"open DB-03 load schedule","refused":null}
+{"text":"go to single line diagram","refused":null}
+{"text":"show SLD","refused":null}
+{"text":"take me to the CAD drawing","refused":null}
+{"text":"open floor plan","refused":null}
+{"text":"jump to bill of quantities","refused":null}
+{"text":"open BOQ","refused":null}
+{"text":"open documents","refused":null}
+{"text":"go to project settings","refused":null}
+{"text":"open kitchen lighting schedule","refused":null}
+{"text":"DB-03 load schedule","refused":null}
+{"text":"SMDB-01 sld","refused":null}
+{"text":"show SMDB-02","refused":null}
+{"text":"what feeds DB-03?","refused":null}
+{"text":"which board feeds smdb2?","refused":null}
+{"text":"boards on the first floor","refused":null}
+{"text":"which DBs are on the roof?","refused":null}
+{"text":"list panels on GF","refused":null}
+{"text":"list boards","refused":null}
+{"text":"how many boards are there?","refused":null}
+{"text":"details of DB-03","refused":null}
+{"text":"tell me about db 03","refused":null}
+{"text":"cables over 4% voltage drop","refused":null}
+{"text":"cables over the vd limit","refused":null}
+{"text":"boards over 80% loaded","refused":null}
+{"text":"circuits above 100 A","refused":null}
+{"text":"which circuits have fault level above 15 kA?","refused":null}
+{"text":"circuits under 16 A in DB-03","refused":null}
+{"text":"list circuits in DB-03","refused":null}
+{"text":"what is failing?","refused":null}
+{"text":"is anything failing","refused":null}
+{"text":"any failures?","refused":null}
+{"text":"are there failures","refused":null}
+{"text":"run checks","refused":null}
+{"text":"total connected load","refused":null}
+{"text":"maximum demand","refused":null}
+{"text":"project summary","refused":null}
+{"text":"what changed today?","refused":null}
+{"text":"what changed yesterday?","refused":null}
+{"text":"show changes this week","refused":null}
+{"text":"what feeds DB-GF1?","refused":null}
+{"text":"what feeds SMDB-FF?","refused":null}
+{"text":"what feeds MDB-1?","refused":null}
+{"text":"what feeds MCC-1?","refused":null}
+{"text":"what feeds DB-L1-02?","refused":null}
+{"text":"show circuits of SMDB-GF","refused":null}
+{"text":"circuits on DB-GF1","refused":null}
+{"text":"circuits in SMDB-FF","refused":null}
+{"text":"anything to check","refused":null}
+{"text":"what needs checking","refused":null}
+{"text":"any warnings","refused":null}
+{"text":"1600A MDB","refused":"engineering-value"}
+{"text":"set MDB to 1600 A","refused":"engineering-value"}
+{"text":"4C 95 cable to SMDB-01","refused":"engineering-value"}
+{"text":"95 mm² feeder","refused":"engineering-value"}
+{"text":"add 63A RCBO","refused":"engineering-value"}
+{"text":"load of 25 kW on DB-01","refused":"engineering-value"}
+{"text":"rename DB-01 to DB-L1","refused":null}
+{"text":"delete SMDB-02","refused":null}
+{"text":"remove DB-04","refused":null}
+{"text":"move DB-02 to second floor","refused":"edit"}
+{"text":"new proj Harbour View no P-401 plot 88-12","refused":null}
+{"text":"projct name Cedar Park owner Mr Karim","refused":null}
+{"text":"set proj no P-550 client Gulf Land","refused":null}
+{"text":"start new prj Oasis Annex consltant Apex","refused":null}
+{"text":"prjct Marina Plaza plot no 205-B contrctor BuildPro","refused":null}
+{"text":"new job name Falcon Villas client Al Salam","refused":null}
+{"text":"job number P-777 plot 19-C owner Mrs Laila","refused":null}
+{"text":"proj Sunset Mall #SM-22 consultant Crest Eng","refused":null}
+{"text":"create prjct Lagoon Clinic plot 301-A","refused":null}
+{"text":"new proj Emerald Tower no P-890 contrctor Metro","refused":null}
+{"text":"bldg Alpha lvls B1 GF 1F 2F RF","refused":null}
+{"text":"twr East B2 B1 GF M 1F RF","refused":null}
+{"text":"add bldg North flrs grnd 1st 2nd roof","refused":null}
+{"text":"blk South has bsmt gf 1f to 3f rf","refused":null}
+{"text":"new twr West levels gnd mez 1st 2nd 3rd roof","refused":null}
+{"text":"buiding Bravo B1 GF 1F 2F 3F RF","refused":null}
+{"text":"vila Jasmine grnd flr 1st flr roof","refused":null}
+{"text":"add blk Central bsmt 1 gf 1f 2f rf urf","refused":null}
+{"text":"twr Creek lg gf m 1f 2f 3f 4f rf","refused":null}
+{"text":"setup bldg Delta b1 gf 1f to 5f rf","refused":null}
+{"text":"add 3 nos SMDB under MDB-01","refused":null}
+{"text":"1 no MDB feed 2 nos SMDB","refused":null}
+{"text":"put 4 nos DB per flr GF to RF","refused":null}
+{"text":"2 nos EDB on 1F 2F 3F per flr","refused":null}
+{"text":"make 1 main brd feed 3 submain brds","refused":null}
+{"text":"need 2 nos MCC under MDB-11","refused":null}
+{"text":"3 smdb each feed 2 db pls","refused":null}
+{"text":"add 5 nos TPN DB from SMDB-12","refused":null}
+{"text":"1 emdb feed 2 esmdb total","refused":null}
+{"text":"4 nos DB per SMDB pls","refused":null}
+{"text":"mk job fldr frm Villa tmpl","refused":null}
+{"text":"setup job flder using Hospitality tmplt","refused":null}
+{"text":"create project fldr from School Campus","refused":null}
+{"text":"job fldr: Retail Mall","refused":null}
+{"text":"use Clinic Wing fldr template","refused":null}
+{"text":"gen job floder with Office Core","refused":null}
+{"text":"build job fldr as Resort Villa","refused":null}
+{"text":"new job foldr frm Warehouse Park","refused":null}
+{"text":"fldr tmpl Medical Centre pls","refused":null}
+{"text":"make the jobfoldr from Civic Hall","refused":null}
+{"text":"renam all panels by lvl","refused":null}
+{"text":"rnme SMDBs by flr","refused":null}
+{"text":"name DBs on GF by lvl pls","refused":null}
+{"text":"re-name EDBs by flr","refused":null}
+{"text":"renam all DBs in Bldg Alpha by lvl","refused":null}
+{"text":"label panels by flr level","refused":null}
+{"text":"renme emergency brds by lvl","refused":null}
+{"text":"rename all MCCs on B1 by flr pls","refused":null}
+{"text":"auto name DBs and EDBs by lvl","refused":null}
+{"text":"renam SMDBs on 2F by flr","refused":null}
+{"text":"renum SMDBs frm 1","refused":null}
+{"text":"renumbr DBs start 5","refused":null}
+{"text":"numbr all EDBs frm 10","refused":null}
+{"text":"re-num MCCs starting 2","refused":null}
+{"text":"renum MDBs frm 1 pls","refused":null}
+{"text":"seq number SMDBs from 3","refused":null}
+{"text":"renumbr ESMDBs frm 1","refused":null}
+{"text":"auto number DBs start at 11","refused":null}
+{"text":"renum all EMDBs","refused":null}
+{"text":"re-nmbr EMCCs from 4","refused":null}
+{"text":"renam DB-11 to DB-LOBBY-11","refused":null}
+{"text":"rnme smdb12 -> SMDB-WEST-12","refused":null}
+{"text":"renme DB14 as DB-PUMP-14","refused":null}
+{"text":"set name of DB-15 to DB-HVAC-15","refused":null}
+{"text":"re-name EDB-11 to EDB-STAIR-11","refused":null}
+{"text":"DB-16 rename -> DB-CAFE-16","refused":null}
+{"text":"renam MCC11 to MCC-CHILL-11","refused":null}
+{"text":"pnl DB-17 name it DB-GYM-17","refused":null}
+{"text":"renme SMDB-11 as SMDB-EAST-11","refused":null}
+{"text":"renam DB-18 -> DB-SPA-18","refused":null}
+{"text":"opn DB-11 ld sched","refused":null}
+{"text":"shw single line diag","refused":null}
+{"text":"gto SMDB-12","refused":null}
+{"text":"opn flr plan","refused":null}
+{"text":"shw bill of qty","refused":null}
+{"text":"opn proj settngs","refused":null}
+{"text":"jump 2 DB-14 sld","refused":null}
+{"text":"opn documnts tab","refused":null}
+{"text":"shw chiller plant sched","refused":null}
+{"text":"go 2 MCC-11","refused":null}
+{"text":"wht feeds DB-11?","refused":null}
+{"text":"brds on GF?","refused":null}
+{"text":"whch DBs on B1","refused":null}
+{"text":"lst all pnls","refused":null}
+{"text":"upstrm board for SMDB-12?","refused":null}
+{"text":"pnls over 80 pct loadd","refused":null}
+{"text":"how mny brds in proj?","refused":null}
+{"text":"shw SMDBs on 1st flr","refused":null}
+{"text":"what fds EDB-11","refused":null}
+{"text":"brds on RF level","refused":null}
+{"text":"detls of DB-11","refused":null}
+{"text":"tel me abt SMDB-12","refused":null}
+{"text":"ckts on DB-14","refused":null}
+{"text":"inf about MCC-11","refused":null}
+{"text":"shw ckts of EDB-11","refused":null}
+{"text":"inspct MDB-11 pls","refused":null}
+{"text":"panel summry DB-15","refused":null}
+{"text":"desribe SMDB-14","refused":null}
+{"text":"give info DB-16","refused":null}
+{"text":"what is on DB-17?","refused":null}
+{"text":"cbls ovr 4 pct volt drop","refused":null}
+{"text":"ckts above 100a in DB-11","refused":null}
+{"text":"lst ckts in SMDB-11","refused":null}
+{"text":"cbls exceeding vd lmt","refused":null}
+{"text":"ckts with flt lvl > 15ka","refused":null}
+{"text":"fdrs over 3% v-drop","refused":null}
+{"text":"ckts undr 16 amps in DB-12","refused":null}
+{"text":"cbls ovr 85 pct loadng","refused":null}
+{"text":"show all ckts in DB-14 pls","refused":null}
+{"text":"ckts > 5% vdrp","refused":null}
+{"text":"totl conncted load?","refused":null}
+{"text":"max dmnd of proj","refused":null}
+{"text":"proj sumry pls","refused":null}
+{"text":"wht is tot load?","refused":null}
+{"text":"shw max dmand","refused":null}
+{"text":"overall projct stats","refused":null}
+{"text":"give me totl demand","refused":null}
+{"text":"conected ld summary","refused":null}
+{"text":"how much is max demnd?","refused":null}
+{"text":"prj summary overview","refused":null}
+{"text":"wht is failng?","refused":null}
+{"text":"any failurs right now?","refused":null}
+{"text":"rn complince chks","refused":null}
+{"text":"any warnngs to look at?","refused":null}
+{"text":"chck the whole proj","refused":null}
+{"text":"is anythng failng","refused":null}
+{"text":"wht needs checkng?","refused":null}
+{"text":"run all chks pls","refused":null}
+{"text":"shw faild checks","refused":null}
+{"text":"anythng to chk?","refused":null}
+{"text":"wht changd today?","refused":null}
+{"text":"shw chnges ystrday","refused":null}
+{"text":"chnges this wk?","refused":null}
+{"text":"any edits made tday?","refused":null}
+{"text":"recnt chnges log","refused":null}
+{"text":"whch items chnged ystrdy?","refused":null}
+{"text":"lst chngs this week","refused":null}
+{"text":"what was modfied today?","refused":null}
+{"text":"shw edit history ystrday","refused":null}
+{"text":"any updatd panels this wk?","refused":null}
+{"text":"pick a cable size for DB-11","refused":"engineering-value"}
+{"text":"choose the main breaker rating for MDB-11","refused":"engineering-value"}
+{"text":"recommend a feeder cable for SMDB-12","refused":"engineering-value"}
+{"text":"what breaker size should I use for the chiller?","refused":"engineering-value"}
+{"text":"size the incomer busbar for MDB-11","refused":"engineering-value"}
+{"text":"set diversity factor to 0.8 on SMDB-11","refused":"engineering-value"}
+{"text":"assign power factor 0.85 to DB-14","refused":"engineering-value"}
+{"text":"select earth conductor size for DB-12","refused":"engineering-value"}
+{"text":"suggest a transformer rating for this building","refused":"engineering-value"}
+{"text":"auto-size all submain cables","refused":"engineering-value"}
+{"text":"pick an isolator rating for the roof fan","refused":"engineering-value"}
+{"text":"estimate the connected load for a kitchen circuit","refused":"engineering-value"}
+{"text":"drop DB-11 from the project","refused":null}
+{"text":"erase SMDB-12","refused":null}
+{"text":"relocate DB-14 to the roof","refused":"edit"}
+{"text":"wipe all panels in Building Alpha","refused":"edit"}
+{"text":"disconnect DB-15 from SMDB-11","refused":"edit"}
+{"text":"clear every circuit inside DB-16","refused":"edit"}
+{"text":"shift EDB-11 under EMDB-11","refused":null}
+{"text":"purge unused boards","refused":"edit"}
+{"text":"reparent DB-17 to SMDB-14","refused":null}
+{"text":"scrap MCC-12 from the SLD","refused":null}
+{"text":"create sixty distribution boards","refused":"too-many"}
+{"text":"add seventy five DBs in total","refused":"too-many"}
+{"text":"set up one hundred final boards","refused":"too-many"}
+{"text":"put 55 nos DBs on the project","refused":"too-many"}
+{"text":"make eighty SMDBs","refused":"too-many"}
+{"text":"generate 120 panels at once","refused":"too-many"}
+{"text":"export the SLD to AutoCAD DWG","refused":"not-supported"}
+{"text":"email the BOQ to the client","refused":"not-supported"}
+{"text":"print the load schedules to PDF","refused":"not-supported"}
+{"text":"upload this project to the cloud","refused":"not-supported"}
+{"text":"run a lighting lux calculation for the lobby","refused":"not-supported"}
+{"text":"order switchgear from the supplier","refused":"not-supported"}
+{"text":"book a site inspection for tomorrow","refused":"not-supported"}
+{"text":"run a thermal finite element simulation","refused":"not-supported"}
+{"text":"translate the specification into Arabic","refused":"not-supported"}
+{"text":"create a 3D BIM model of the riser","refused":"not-supported"}
+{"text":"draft a tender cover letter for the consultant","refused":"not-supported"}
+{"text":"check the weather forecast for the site","refused":"not-supported"}
+{"text":"Project Palm Residence, owner Riyadh Group, consultant Atlas Design","refused":null}
+{"text":"New project Bayside School, project no. P-105, plot 220-318","refused":null}
+{"text":"New project Bayside School, project no. P-835, plot 220-318","refused":null}
+{"text":"New project Lagoon Retail, project no. P-835, plot 550-642","refused":null}
+{"text":"New project Bayside School, contractor Metro Works, plot 660-753","refused":null}
+{"text":"project no. P-512, owner Gulf Estates","refused":null}
+{"text":"New project Dune Villas, contractor Prime Civil, plot 550-642","refused":null}
+{"text":"New project Emerald Court, project no. P-619, plot 110-204","refused":null}
+{"text":"Project Palm Residence, owner Gulf Estates, consultant Delta Consultants","refused":null}
+{"text":"New project Bayside School, project no. P-724, plot 110-204","refused":null}
+{"text":"Project Crescent Offices, owner Horizon Holdings, consultant Pinnacle MEP","refused":null}
+{"text":"Project Falcon Plaza, owner Gulf Estates, consultant Pinnacle MEP","refused":null}
+{"text":"New project Oasis Mall, project no. P-408, plot 110-204","refused":null}
+{"text":"New project Emerald Court, project no. P-408, plot 550-642","refused":null}
+{"text":"Project Coral Hotel, owner Al Masa Properties, consultant Pinnacle MEP","refused":null}
+{"text":"New project Emerald Court, contractor Metro Works, plot 220-318","refused":null}
+{"text":"Project Cedar Heights, owner Al Masa Properties, consultant Atlas Design","refused":null}
+{"text":"New project Palm Residence, contractor Sands Contracting, plot 110-204","refused":null}
+{"text":"New project Cedar Heights, contractor Sands Contracting, plot 220-318","refused":null}
+{"text":"New project Palm Residence, project no. P-619, plot 330-429","refused":null}
+{"text":"New project Coral Hotel, contractor Prime Civil, plot 440-531","refused":null}
+{"text":"New project Emerald Court, contractor Orbit Builders, plot 110-204","refused":null}
+{"text":"Project Oasis Mall, owner Mrs Nadia, consultant Pinnacle MEP","refused":null}
+{"text":"New project Lagoon Retail, contractor Metro Works, plot 110-204","refused":null}
+{"text":"Project Coral Hotel, owner Riyadh Group, consultant Crest Engineers","refused":null}
+{"text":"Project Emerald Court, owner Riyadh Group, consultant Delta Consultants","refused":null}
+{"text":"New project Oasis Mall, project no. P-512, plot 440-531","refused":null}
+{"text":"Project Bayside School, owner Gulf Estates, consultant Crest Engineers","refused":null}
+{"text":"New project Dune Villas, project no. P-105, plot 550-642","refused":null}
+{"text":"New project Bayside School, contractor Metro Works, plot 330-429","refused":null}
+{"text":"New project Palm Residence, contractor Metro Works, plot 330-429","refused":null}
+{"text":"New project Emerald Court, contractor Sands Contracting, plot 660-753","refused":null}
+{"text":"New project Harbour Point, project no. P-301, plot 110-204","refused":null}
+{"text":"New project Emerald Court, contractor Orbit Builders, plot 220-318","refused":null}
+{"text":"New project Oasis Mall, project no. P-724, plot 440-531","refused":null}
+{"text":"Project Dune Villas, owner Mrs Nadia, consultant Crest Engineers","refused":null}
+{"text":"New project Emerald Court, contractor Prime Civil, plot 330-429","refused":null}
+{"text":"New project Harbour Point, contractor Orbit Builders, plot 660-753","refused":null}
+{"text":"New project Harbour Point, project no. P-835, plot 220-318","refused":null}
+{"text":"New project Palm Residence, project no. P-408, plot 550-642","refused":null}
+{"text":"New project Lagoon Retail, project no. P-512, plot 330-429","refused":null}
+{"text":"New project Cedar Heights, project no. P-619, plot 330-429","refused":null}
+{"text":"Project Dune Villas, owner Al Masa Properties, consultant Delta Consultants","refused":null}
+{"text":"New project Lagoon Retail, contractor Prime Civil, plot 220-318","refused":null}
+{"text":"Tower East levels: GF, 1st to 4th floor, RF","refused":null}
+{"text":"Add Tower West with GF, 1F, 2F, 3F, RF, URF","refused":null}
+{"text":"Villa Jasmine levels: ground, first, second, roof","refused":null}
+{"text":"Block South levels: basement, ground, first, roof","refused":null}
+{"text":"Add Block South with B2, B1, GF, 1F, 2F, RF","refused":null}
+{"text":"Add Building Alpha with B1, LG, GF, M, 1F, RF","refused":null}
+{"text":"Villa Jasmine with basement, ground, 1st to 4th floor and roof","refused":null}
+{"text":"Villa Jasmine with basement, ground, 1st to 5th floor and roof","refused":null}
+{"text":"Add Tower West with basement 1, ground, first, second, third and roof","refused":null}
+{"text":"Add Tower West with ground, mezzanine, first, second and roof","refused":null}
+{"text":"Block South with basement, ground, 1st to 6th floor and roof","refused":null}
+{"text":"Tower West with basement, ground, 1st to 3rd floor and roof","refused":null}
+{"text":"Tower East levels: ground, first, second, roof","refused":null}
+{"text":"Add Block North with B1, LG, GF, M, 1F, RF","refused":null}
+{"text":"Villa Orchid levels: GF, 1st to 4th floor, RF","refused":null}
+{"text":"Add Block South with ground, mezzanine, first, second and roof","refused":null}
+{"text":"Building Bravo with basement, ground, 1st to 4th floor and roof","refused":null}
+{"text":"Villa Jasmine with basement, ground, 1st to 3rd floor and roof","refused":null}
+{"text":"Villa Orchid levels: B1, GF, M, 1F, 2F, RF","refused":null}
+{"text":"Add Tower East with B2, B1, GF, 1F, 2F, RF","refused":null}
+{"text":"Tower East with basement, ground, 1st to 4th floor and roof","refused":null}
+{"text":"Block North levels: B1, GF, M, 1F, 2F, RF","refused":null}
+{"text":"Building Alpha levels: GF, 1st to 4th floor, RF","refused":null}
+{"text":"Villa Jasmine levels: basement, ground, first, roof","refused":null}
+{"text":"Add Villa Orchid with B1, GF, 1F, 2F, 3F, 4F, RF","refused":null}
+{"text":"Building Alpha levels: basement, ground, first, roof","refused":null}
+{"text":"Add Tower East with B1, LG, GF, M, 1F, RF","refused":null}
+{"text":"Building Alpha with basement, ground, 1st to 3rd floor and roof","refused":null}
+{"text":"Building Alpha with basement, ground, 1st to 5th floor and roof","refused":null}
+{"text":"Add Tower West with B1, LG, GF, M, 1F, RF","refused":null}
+{"text":"Add Building Alpha with B1, GF, 1F, 2F, 3F, 4F, RF","refused":null}
+{"text":"Villa Jasmine levels: GF, 1st to 4th floor, RF","refused":null}
+{"text":"Add Building Alpha with basement 1, ground, first, second, third and roof","refused":null}
+{"text":"Block North with basement, ground, 1st to 4th floor and roof","refused":null}
+{"text":"Tower East with basement, ground, 1st to 3rd floor and roof","refused":null}
+{"text":"Add Building Alpha with B2, B1, GF, 1F, 2F, RF","refused":null}
+{"text":"Tower West levels: B1, GF, M, 1F, 2F, RF","refused":null}
+{"text":"Add Villa Jasmine with ground, mezzanine, first, second and roof","refused":null}
+{"text":"Block North with basement, ground, 1st to 6th floor and roof","refused":null}
+{"text":"Building Bravo with basement, ground, 1st to 3rd floor and roof","refused":null}
+{"text":"Building Alpha with basement, ground, 1st to 6th floor and roof","refused":null}
+{"text":"Villa Jasmine levels: B1, GF, M, 1F, 2F, RF","refused":null}
+{"text":"1 MDB feeding 5 SMDBs, and 4 DBs under SMDB-14","refused":null}
+{"text":"2 TPN DBs under SMDB-12","refused":null}
+{"text":"5 EDBs under SMDB-11","refused":null}
+{"text":"2 MDB feeding 3 SMDBs, and 3 DBs under SMDB-14","refused":null}
+{"text":"1 SMDB and 2 DBs per floor, ground to roof","refused":null}
+{"text":"2 MDB feeding 3 SMDBs, and 2 DBs under SMDB-12","refused":null}
+{"text":"3 SPN DBs under SMDB-12","refused":null}
+{"text":"1 SMDB and 3 DBs per floor, B1 to 4F","refused":null}
+{"text":"2 SMDB and 3 DBs per floor, GF to 6F","refused":null}
+{"text":"1 MDB feeding 2 SMDBs, and 3 DBs under SMDB-11","refused":null}
+{"text":"2 MDB feeding 2 SMDBs, and 2 DBs under SMDB-11","refused":null}
+{"text":"1 MDB feeding 3 SMDBs, and 2 DBs under SMDB-14","refused":null}
+{"text":"3 TPN DBs under SMDB-12","refused":null}
+{"text":"1 MDB feeding 5 SMDBs, and 4 DBs under SMDB-12","refused":null}
+{"text":"5 MCCs under SMDB-12","refused":null}
+{"text":"2 MDB feeding 3 SMDBs, and 3 DBs under SMDB-11","refused":null}
+{"text":"6 EDBs under ESMDB-11","refused":null}
+{"text":"5 DBs under ESMDB-11","refused":null}
+{"text":"1 MDB feeding 4 SMDBs, and 4 DBs under SMDB-12","refused":null}
+{"text":"2 MDB feeding 3 SMDBs, and 2 DBs under SMDB-11","refused":null}
+{"text":"2 DBs under SMDB-12","refused":null}
+{"text":"2 MCCs under MDB-11","refused":null}
+{"text":"4 EDBs under SMDB-11","refused":null}
+{"text":"2 MDB feeding 2 SMDBs, and 4 DBs under SMDB-12","refused":null}
+{"text":"4 EDBs under SMDB-12","refused":null}
+{"text":"5 SMDBs each feeding 2 DBs","refused":null}
+{"text":"2 SMDB and 2 DBs per floor, 1F to 5F","refused":null}
+{"text":"3 EDBs under SMDB-11","refused":null}
+{"text":"2 DBs under MDB-11","refused":null}
+{"text":"1 MDB feeding 3 SMDBs, and 4 DBs under SMDB-14","refused":null}
+{"text":"2 EDBs under MDB-11","refused":null}
+{"text":"create job folder using Parking Deck template","refused":null}
+{"text":"use the School Campus job folder","refused":null}
+{"text":"create job folder using Sports Complex template","refused":null}
+{"text":"job folder: Retail Mall","refused":null}
+{"text":"create job folder using Civic Hall template","refused":null}
+{"text":"use the Sports Complex job folder","refused":null}
+{"text":"create job folder using Mosque Standard template","refused":null}
+{"text":"use the Residential Tower job folder","refused":null}
+{"text":"make the job folder from the Retail Mall template","refused":null}
+{"text":"use the Industrial Shed job folder","refused":null}
+{"text":"create job folder using Retail Mall template","refused":null}
+{"text":"make the job folder from the Resort Villa template","refused":null}
+{"text":"job folder: Data Annex","refused":null}
+{"text":"job folder: Logistics Hub","refused":null}
+{"text":"make the job folder from the Sports Complex template","refused":null}
+{"text":"create job folder using Logistics Hub template","refused":null}
+{"text":"create job folder using Mixed Use Podium template","refused":null}
+{"text":"make the job folder from the Industrial Shed template","refused":null}
+{"text":"use the Parking Deck job folder","refused":null}
+{"text":"use the Resort Villa job folder","refused":null}
+{"text":"job folder: Resort Villa","refused":null}
+{"text":"use the Logistics Hub job folder","refused":null}
+{"text":"use the Office Core job folder","refused":null}
+{"text":"use the Retail Mall job folder","refused":null}
+{"text":"job folder: School Campus","refused":null}
+{"text":"create job folder using School Campus template","refused":null}
+{"text":"job folder: Industrial Shed","refused":null}
+{"text":"create job folder using Office Core template","refused":null}
+{"text":"make the job folder from the Logistics Hub template","refused":null}
+{"text":"use the Hospitality job folder","refused":null}
+{"text":"job folder: Hospitality","refused":null}
+{"text":"use the Civic Hall job folder","refused":null}
+{"text":"use the Data Annex job folder","refused":null}
+{"text":"job folder: Sports Complex","refused":null}
+{"text":"make the job folder from the School Campus template","refused":null}
+{"text":"make the job folder from the Warehouse Park template","refused":null}
+{"text":"create job folder using Resort Villa template","refused":null}
+{"text":"create job folder using Data Annex template","refused":null}
+{"text":"make the job folder from the Parking Deck template","refused":null}
+{"text":"create job folder using Residential Tower template","refused":null}
+{"text":"make the job folder from the Civic Hall template","refused":null}
+{"text":"rename all SMDBs in Villa Orchid by level","refused":null}
+{"text":"rename SMDBs by level","refused":null}
+{"text":"rename DBs on upper roof by level","refused":null}
+{"text":"rename MCCs on basement 1 by level","refused":null}
+{"text":"rename all panels in Block South by level","refused":null}
+{"text":"rename DBs on ground floor by level","refused":null}
+{"text":"rename SMDBs on lower ground floor by level","refused":null}
+{"text":"rename all DBs in Block South by level","refused":null}
+{"text":"rename all SMDBs in Building Alpha by level","refused":null}
+{"text":"rename EDBs on basement 1 by level","refused":null}
+{"text":"rename DBs on first floor by level","refused":null}
+{"text":"rename all DBs in Villa Orchid by level","refused":null}
+{"text":"rename MCCs on first floor by level","refused":null}
+{"text":"rename MCCs on ground floor by level","refused":null}
+{"text":"rename MCCs on mezzanine floor by level","refused":null}
+{"text":"rename ESMDBs by level","refused":null}
+{"text":"rename panels on third floor by level","refused":null}
+{"text":"rename all DBs in Tower East by level","refused":null}
+{"text":"rename MCCs by level","refused":null}
+{"text":"rename panels on fifth floor by level","refused":null}
+{"text":"rename MCCs on fifth floor by level","refused":null}
+{"text":"rename DBs on second floor by level","refused":null}
+{"text":"rename SMDBs on basement 2 by level","refused":null}
+{"text":"rename all SMDBs in Block South by level","refused":null}
+{"text":"rename DBs on roof floor by level","refused":null}
+{"text":"rename panels on roof floor by level","refused":null}
+{"text":"rename EDBs on fifth floor by level","refused":null}
+{"text":"rename panels on upper roof by level","refused":null}
+{"text":"rename panels by level","refused":null}
+{"text":"rename SMDBs on basement 1 by level","refused":null}
+{"text":"rename SMDBs on fifth floor by level","refused":null}
+{"text":"rename all panels in Block North by level","refused":null}
+{"text":"rename all DBs in Villa Jasmine by level","refused":null}
+{"text":"rename all SMDBs in Block North by level","refused":null}
+{"text":"rename all panels in Tower West by level","refused":null}
+{"text":"rename all EDBs in Block South by level","refused":null}
+{"text":"rename DBs on third floor by level","refused":null}
+{"text":"rename all panels in Building Alpha by level","refused":null}
+{"text":"rename all EDBs in Villa Jasmine by level","refused":null}
+{"text":"rename EDBs on roof floor by level","refused":null}
+{"text":"rename SMDBs on mezzanine floor by level","refused":null}
+{"text":"rename EDBs on ground floor by level","refused":null}
+{"text":"rename EDBs on second floor by level","refused":null}
+{"text":"rename all EDBs in Villa Orchid by level","refused":null}
+{"text":"rename EDBs on fourth floor by level","refused":null}
+{"text":"rename panels on fourth floor by level","refused":null}
+{"text":"rename DBs on basement 1 by level","refused":null}
+{"text":"rename all SMDBs in Tower East by level","refused":null}
+{"text":"renumber SMDBs from 2","refused":null}
+{"text":"renumber all MDBs","refused":null}
+{"text":"renumber EMCCs from 2","refused":null}
+{"text":"renumber DBs from 3","refused":null}
+{"text":"renumber all DBs","refused":null}
+{"text":"renumber EDBs from 5","refused":null}
+{"text":"renumber DBs from 15","refused":null}
+{"text":"renumber all EMCCs","refused":null}
+{"text":"renumber DBs from 20","refused":null}
+{"text":"renumber EMCCs from 10","refused":null}
+{"text":"renumber MCCs from 3","refused":null}
+{"text":"renumber EMCCs from 11","refused":null}
+{"text":"renumber EMDBs from 2","refused":null}
+{"text":"renumber ESMDBs from 2","refused":null}
+{"text":"renumber ESMDBs from 10","refused":null}
+{"text":"renumber ESMDBs from 15","refused":null}
+{"text":"renumber EMCCs from 15","refused":null}
+{"text":"renumber EDBs from 3","refused":null}
+{"text":"renumber ESMDBs from 1","refused":null}
+{"text":"renumber MDBs from 5","refused":null}
+{"text":"renumber SMDBs from 15","refused":null}
+{"text":"renumber ESMDBs from 3","refused":null}
+{"text":"renumber DBs from 1","refused":null}
+{"text":"renumber EMDBs from 5","refused":null}
+{"text":"renumber EDBs from 20","refused":null}
+{"text":"renumber DBs from 10","refused":null}
+{"text":"renumber MDBs from 1","refused":null}
+{"text":"renumber MDBs from 10","refused":null}
+{"text":"renumber SMDBs from 20","refused":null}
+{"text":"renumber EMDBs from 1","refused":null}
+{"text":"renumber ESMDBs from 5","refused":null}
+{"text":"renumber MCCs from 1","refused":null}
+{"text":"renumber EMDBs from 11","refused":null}
+{"text":"renumber MDBs from 20","refused":null}
+{"text":"renumber MCCs from 5","refused":null}
+{"text":"renumber EMCCs from 1","refused":null}
+{"text":"renumber EMCCs from 5","refused":null}
+{"text":"renumber all EMDBs","refused":null}
+{"text":"renumber MCCs from 11","refused":null}
+{"text":"renumber MCCs from 20","refused":null}
+{"text":"renumber EMDBs from 15","refused":null}
+{"text":"renumber SMDBs from 5","refused":null}
+{"text":"renumber all ESMDBs","refused":null}
+{"text":"renumber EDBs from 2","refused":null}
+{"text":"renumber MCCs from 10","refused":null}
+{"text":"renumber DBs from 2","refused":null}
+{"text":"renumber EMDBs from 10","refused":null}
+{"text":"renumber MCCs from 2","refused":null}
+{"text":"rename SMDB-15 to DB-OFFICE-12","refused":null}
+{"text":"rename SMDB-12 to DB-PUMP-14","refused":null}
+{"text":"rename SMDB-14 to DB-HVAC-15","refused":null}
+{"text":"rename DB-19 to DB-LOBBY-11","refused":null}
+{"text":"rename DB-17 to EDB-STAIR-11","refused":null}
+{"text":"rename DB-19 to SMDB-EAST-11","refused":null}
+{"text":"rename SMDB-14 to MDB-MAIN-11","refused":null}
+{"text":"rename DB-18 to EDB-STAIR-11","refused":null}
+{"text":"rename DB-17 to DB-LOBBY-11","refused":null}
+{"text":"rename SMDB-11 to EDB-STAIR-11","refused":null}
+{"text":"rename DB-15 to SMDB-WEST-12","refused":null}
+{"text":"rename DB-16 to DB-LOBBY-11","refused":null}
+{"text":"rename panel ESMDB-11 to DB-CAFE-16","refused":null}
+{"text":"rename SMDB-15 to SMDB-EAST-11","refused":null}
+{"text":"rename SMDB-11 to DB-OFFICE-12","refused":null}
+{"text":"rename panel SMDB-B1-11 to MCC-CHILL-11","refused":null}
+{"text":"rename DB-16 to DB-PUMP-14","refused":null}
+{"text":"rename SMDB-15 to MDB-MAIN-11","refused":null}
+{"text":"rename panel MCC-12 to DB-GYM-17","refused":null}
+{"text":"rename panel MCC-12 to MDB-MAIN-11","refused":null}
+{"text":"rename panel ESMDB-11 to MDB-MAIN-11","refused":null}
+{"text":"rename DB-14 to MDB-MAIN-11","refused":null}
+{"text":"rename DB-11 to DB-LOBBY-11","refused":null}
+{"text":"rename SMDB-11 to DB-LOBBY-11","refused":null}
+{"text":"rename DB-19 to DB-PUMP-14","refused":null}
+{"text":"rename panel MCC-11 to MDB-MAIN-11","refused":null}
+{"text":"rename SMDB-12 to SMDB-EAST-11","refused":null}
+{"text":"rename DB-18 to DB-HVAC-15","refused":null}
+{"text":"rename panel DB-1F-12 to MCC-CHILL-11","refused":null}
+{"text":"rename SMDB-11 to DB-PUMP-14","refused":null}
+{"text":"rename SMDB-12 to EDB-STAIR-11","refused":null}
+{"text":"rename MDB-12 to MDB-MAIN-11","refused":null}
+{"text":"rename DB-16 to EDB-STAIR-11","refused":null}
+{"text":"rename SMDB-14 to DB-OFFICE-12","refused":null}
+{"text":"rename panel ESMDB-11 to DB-SPA-18","refused":null}
+{"text":"rename panel EDB-12 to DB-CAFE-16","refused":null}
+{"text":"rename SMDB-11 to DB-HVAC-15","refused":null}
+{"text":"rename DB-19 to EDB-STAIR-11","refused":null}
+{"text":"rename DB-15 to SMDB-EAST-11","refused":null}
+{"text":"rename panel MCC-11 to EDB-STAIR-11","refused":null}
+{"text":"rename panel DB-1F-12 to EDB-STAIR-11","refused":null}
+{"text":"rename SMDB-15 to EDB-STAIR-11","refused":null}
+{"text":"rename DB-19 to DB-OFFICE-12","refused":null}
+{"text":"rename panel EDB-12 to DB-SPA-18","refused":null}
+{"text":"rename SMDB-11 to SMDB-EAST-11","refused":null}
+{"text":"rename SMDB-15 to DB-HVAC-15","refused":null}
+{"text":"rename panel EMDB-11 to MCC-CHILL-11","refused":null}
+{"text":"show DB-16","refused":null}
+{"text":"go to laundry room floor plan","refused":null}
+{"text":"open DB-14 floor plan","refused":null}
+{"text":"go to facade lighting load schedule","refused":null}
+{"text":"show EMDB-11","refused":null}
+{"text":"go to car park load schedule","refused":null}
+{"text":"go to facade lighting floor plan","refused":null}
+{"text":"open DB-19 floor plan","refused":null}
+{"text":"show DB-GF-11","refused":null}
+{"text":"open SMDB-15 load schedule","refused":null}
+{"text":"go to main lobby floor plan","refused":null}
+{"text":"go to fire pump SLD","refused":null}
+{"text":"open SMDB-14 load schedule","refused":null}
+{"text":"go to main lobby load schedule","refused":null}
+{"text":"open SMDB-11 load schedule","refused":null}
+{"text":"open DB-16 SLD","refused":null}
+{"text":"go to rooftop signage SLD","refused":null}
+{"text":"open DB-17 load schedule","refused":null}
+{"text":"open DB-18 load schedule","refused":null}
+{"text":"go to chiller plant floor plan","refused":null}
+{"text":"show SMDB-12","refused":null}
+{"text":"open DB-18 floor plan","refused":null}
+{"text":"show DB-14","refused":null}
+{"text":"go to facade lighting SLD","refused":null}
+{"text":"open DB-17 floor plan","refused":null}
+{"text":"go to swimming pool floor plan","refused":null}
+{"text":"open SMDB-15 floor plan","refused":null}
+{"text":"show DB-RF-14","refused":null}
+{"text":"open DB-12 load schedule","refused":null}
+{"text":"open DB-18 SLD","refused":null}
+{"text":"show DB-19","refused":null}
+{"text":"go to rooftop signage floor plan","refused":null}
+{"text":"what feeds SMDB-15?","refused":null}
+{"text":"which DBs are on the lower ground floor?","refused":null}
+{"text":"boards over 85% loaded","refused":null}
+{"text":"which SMDBs are on the upper roof?","refused":null}
+{"text":"boards over 70% loaded","refused":null}
+{"text":"which boards are on the fourth floor?","refused":null}
+{"text":"what feeds MCC-12?","refused":null}
+{"text":"which DBs are on the ground floor?","refused":null}
+{"text":"which EDBs are on the upper roof?","refused":null}
+{"text":"what feeds DB-12?","refused":null}
+{"text":"what feeds DB-11?","refused":null}
+{"text":"which DBs are on the first floor?","refused":null}
+{"text":"what feeds MDB-11?","refused":null}
+{"text":"what feeds DB-15?","refused":null}
+{"text":"what feeds EDB-11?","refused":null}
+{"text":"which boards are on the lower ground floor?","refused":null}
+{"text":"which SMDBs are on the basement 2?","refused":null}
+{"text":"boards over 90% loaded","refused":null}
+{"text":"which DBs are on the fourth floor?","refused":null}
+{"text":"which EDBs are on the basement 2?","refused":null}
+{"text":"what feeds EDB-12?","refused":null}
+{"text":"which SMDBs are on the second floor?","refused":null}
+{"text":"which DBs are on the third floor?","refused":null}
+{"text":"which EDBs are on the second floor?","refused":null}
+{"text":"what feeds SMDB-14?","refused":null}
+{"text":"which boards are on the roof floor?","refused":null}
+{"text":"which boards are on the basement 1?","refused":null}
+{"text":"which EDBs are on the first floor?","refused":null}
+{"text":"which DBs are on the roof floor?","refused":null}
+{"text":"what feeds DB-19?","refused":null}
+{"text":"which boards are on the third floor?","refused":null}
+{"text":"which SMDBs are on the fourth floor?","refused":null}
+{"text":"what feeds EMDB-11?","refused":null}
+{"text":"which SMDBs are on the basement 1?","refused":null}
+{"text":"what feeds DB-14?","refused":null}
+{"text":"details of DB-11","refused":null}
+{"text":"details of DB-GF-11","refused":null}
+{"text":"show circuits of SMDB-B1-11","refused":null}
+{"text":"details of DB-RF-14","refused":null}
+{"text":"show circuits of DB-15","refused":null}
+{"text":"show circuits of SMDB-14","refused":null}
+{"text":"show circuits of SMDB-11","refused":null}
+{"text":"show circuits of DB-19","refused":null}
+{"text":"tell me about EDB-11","refused":null}
+{"text":"tell me about ESMDB-11","refused":null}
+{"text":"show circuits of MDB-11","refused":null}
+{"text":"show circuits of EMDB-11","refused":null}
+{"text":"tell me about DB-RF-14","refused":null}
+{"text":"details of MDB-12","refused":null}
+{"text":"tell me about EDB-12","refused":null}
+{"text":"tell me about MCC-11","refused":null}
+{"text":"details of MCC-12","refused":null}
+{"text":"show circuits of ESMDB-11","refused":null}
+{"text":"show circuits of DB-1F-12","refused":null}
+{"text":"show circuits of DB-16","refused":null}
+{"text":"tell me about MDB-11","refused":null}
+{"text":"tell me about SMDB-14","refused":null}
+{"text":"show circuits of DB-11","refused":null}
+{"text":"tell me about DB-11","refused":null}
+{"text":"show circuits of DB-14","refused":null}
+{"text":"tell me about DB-12","refused":null}
+{"text":"details of DB-18","refused":null}
+{"text":"details of MDB-11","refused":null}
+{"text":"show circuits of EDB-11","refused":null}
+{"text":"show circuits of DB-12","refused":null}
+{"text":"tell me about EMDB-11","refused":null}
+{"text":"tell me about DB-19","refused":null}
+{"text":"tell me about DB-15","refused":null}
+{"text":"details of EMDB-11","refused":null}
+{"text":"tell me about SMDB-B1-11","refused":null}
+{"text":"show circuits of SMDB-12","refused":null}
+{"text":"details of DB-15","refused":null}
+{"text":"tell me about SMDB-11","refused":null}
+{"text":"details of SMDB-12","refused":null}
+{"text":"details of SMDB-11","refused":null}
+{"text":"details of ESMDB-11","refused":null}
+{"text":"details of DB-1F-12","refused":null}
+{"text":"show circuits of EDB-12","refused":null}
+{"text":"circuits above 125 A in SMDB-12","refused":null}
+{"text":"circuits above 250 A in SMDB-14","refused":null}
+{"text":"list circuits in EDB-11","refused":null}
+{"text":"circuits above 20 A in SMDB-15","refused":null}
+{"text":"circuits above 20 A in SMDB-11","refused":null}
+{"text":"which cables have fault level above 10 kA?","refused":null}
+{"text":"circuits above 160 A in SMDB-15","refused":null}
+{"text":"circuits above 160 A in SMDB-11","refused":null}
+{"text":"circuits above 125 A in SMDB-15","refused":null}
+{"text":"circuits above 20 A in DB-14","refused":null}
+{"text":"list circuits in MDB-11","refused":null}
+{"text":"which cables have fault level above 36 kA?","refused":null}
+{"text":"circuits above 32 A in DB-15","refused":null}
+{"text":"which cables have fault level above 6 kA?","refused":null}
+{"text":"circuits above 80 A in DB-18","refused":null}
+{"text":"circuits above 160 A in DB-17","refused":null}
+{"text":"circuits above 125 A in DB-14","refused":null}
+{"text":"cables over 2% voltage drop","refused":null}
+{"text":"circuits above 32 A in DB-19","refused":null}
+{"text":"list circuits in SMDB-B1-11","refused":null}
+{"text":"list circuits in DB-RF-14","refused":null}
+{"text":"list circuits in DB-17","refused":null}
+{"text":"circuits above 32 A in SMDB-12","refused":null}
+{"text":"circuits above 20 A in DB-15","refused":null}
+{"text":"circuits above 63 A in DB-18","refused":null}
+{"text":"which cables have fault level above 12 kA?","refused":null}
+{"text":"circuits above 63 A in SMDB-11","refused":null}
+{"text":"cables over 5% voltage drop","refused":null}
+{"text":"circuits above 80 A in DB-11","refused":null}
+{"text":"list circuits in MDB-12","refused":null}
+{"text":"circuits above 32 A in SMDB-15","refused":null}
+{"text":"circuits above 32 A in SMDB-14","refused":null}
+{"text":"list circuits in SMDB-11","refused":null}
+{"text":"list circuits in DB-16","refused":null}
+{"text":"circuits above 160 A in SMDB-12","refused":null}
+{"text":"circuits above 32 A in DB-14","refused":null}
+{"text":"list circuits in DB-14","refused":null}
+{"text":"circuits above 63 A in DB-17","refused":null}
+{"text":"circuits above 250 A in DB-19","refused":null}
+{"text":"cables over 2.5% voltage drop","refused":null}
+{"text":"circuits above 160 A in DB-14","refused":null}
+{"text":"circuits above 63 A in SMDB-15","refused":null}
+{"text":"display the maximum demand on this job","refused":null}
+{"text":"display the project summary please","refused":null}
+{"text":"display the total connected load for this project","refused":null}
+{"text":"give me the total connected load for this project","refused":null}
+{"text":"check the total connected load for this project","refused":null}
+{"text":"tell me the total connected load for the site","refused":null}
+{"text":"display the project summary overall","refused":null}
+{"text":"show me the maximum demand overall","refused":null}
+{"text":"give me the total connected load overall","refused":null}
+{"text":"open the project summary right now","refused":null}
+{"text":"show the project summary for this job","refused":null}
+{"text":"show the project summary so far","refused":null}
+{"text":"report the maximum demand for this project","refused":null}
+{"text":"give me the maximum demand on this job","refused":null}
+{"text":"give me the total connected load right now","refused":null}
+{"text":"show me the maximum demand on this job","refused":null}
+{"text":"print out a project summary please","refused":null}
+{"text":"what is the total connected load so far","refused":null}
+{"text":"give me the total connected load on this job","refused":null}
+{"text":"give me a project summary so far","refused":null}
+{"text":"give me the maximum demand right now","refused":null}
+{"text":"show me the total connected load on this job","refused":null}
+{"text":"give me a project summary overall","refused":null}
+{"text":"report the maximum demand overall","refused":null}
+{"text":"what is the total connected load for the site","refused":null}
+{"text":"display the total connected load on this job","refused":null}
+{"text":"give me the total connected load for the site","refused":null}
+{"text":"show me the total connected load so far","refused":null}
+{"text":"display the maximum demand right now","refused":null}
+{"text":"give me a project summary please","refused":null}
+{"text":"display the project summary right now","refused":null}
+{"text":"check the total connected load so far","refused":null}
+{"text":"show me the total connected load overall","refused":null}
+{"text":"show the project summary please","refused":null}
+{"text":"tell me the total connected load for this project","refused":null}
+{"text":"display the total connected load so far","refused":null}
+{"text":"check the total connected load on this job","refused":null}
+{"text":"print out a project summary overall","refused":null}
+{"text":"show me the maximum demand right now","refused":null}
+{"text":"give me the maximum demand for this project","refused":null}
+{"text":"open the project summary overall","refused":null}
+{"text":"display the maximum demand for this project","refused":null}
+{"text":"display the maximum demand overall","refused":null}
+{"text":"display the project summary for this job","refused":null}
+{"text":"tell me the total connected load overall","refused":null}
+{"text":"please check for any warnings so far?","refused":null}
+{"text":"can you flag any warnings on this project?","refused":null}
+{"text":"did you find any failures right now?","refused":null}
+{"text":"show me what is failing so far","refused":null}
+{"text":"do we have any warnings right now?","refused":null}
+{"text":"tell me what is failing so far","refused":null}
+{"text":"check what is failing in the design","refused":null}
+{"text":"can you spot any failures on this project?","refused":null}
+{"text":"please check what is failing on this project","refused":null}
+{"text":"tell me what is failing on this job","refused":null}
+{"text":"are there any warnings so far?","refused":null}
+{"text":"do we have any warnings in the schedule?","refused":null}
+{"text":"are there any failures on this project?","refused":null}
+{"text":"can you flag any warnings in the design?","refused":null}
+{"text":"are there any failures right now?","refused":null}
+{"text":"can you flag any warnings so far?","refused":null}
+{"text":"are there any failures today?","refused":null}
+{"text":"please check for any warnings in the design?","refused":null}
+{"text":"do we have any failures in the design?","refused":null}
+{"text":"do we have any warnings so far?","refused":null}
+{"text":"did you find any warnings in the schedule?","refused":null}
+{"text":"tell me what is failing right now","refused":null}
+{"text":"did you find any failures today?","refused":null}
+{"text":"did you find any warnings so far?","refused":null}
+{"text":"can you check what is failing right now","refused":null}
+{"text":"can you spot any failures right now?","refused":null}
+{"text":"please check what is failing so far","refused":null}
+{"text":"please check for any failures on this project?","refused":null}
+{"text":"please check what is failing in the design","refused":null}
+{"text":"did you find any warnings on this project?","refused":null}
+{"text":"do we have any warnings in the design?","refused":null}
+{"text":"can you spot any failures today?","refused":null}
+{"text":"please check for any warnings in the schedule?","refused":null}
+{"text":"are there any warnings in the schedule?","refused":null}
+{"text":"are there any warnings in the design?","refused":null}
+{"text":"show me what is failing right now","refused":null}
+{"text":"let me see what is failing on this project","refused":null}
+{"text":"did you find any warnings right now?","refused":null}
+{"text":"let me see what is failing so far","refused":null}
+{"text":"let me see what is failing right now","refused":null}
+{"text":"show me what changed this week?","refused":null}
+{"text":"let me know what changed on site this week?","refused":null}
+{"text":"tell me what changed on site this week?","refused":null}
+{"text":"show me what changed yesterday?","refused":null}
+{"text":"can you check what changed in the job yesterday?","refused":null}
+{"text":"summarize what changed on this project today?","refused":null}
+{"text":"summarize what changed in the job yesterday?","refused":null}
+{"text":"show me what changed in the job yesterday?","refused":null}
+{"text":"show the changes from yesterday","refused":null}
+{"text":"which are the changes from yesterday","refused":null}
+{"text":"what are the changes today","refused":null}
+{"text":"what are the changes from today","refused":null}
+{"text":"show me what changed on this project today?","refused":null}
+{"text":"which are the changes yesterday","refused":null}
+{"text":"can you check what changed today?","refused":null}
+{"text":"please check what changed on site this week?","refused":null}
+{"text":"let me know what changed this week?","refused":null}
+{"text":"what are the changes this week","refused":null}
+{"text":"show the changes this week","refused":null}
+{"text":"which are the changes today","refused":null}
+{"text":"what are the changes yesterday","refused":null}
+{"text":"show me what changed today?","refused":null}
+{"text":"which are the changes this week","refused":null}
+{"text":"are there any changes from yesterday","refused":null}
+{"text":"tell me what changed today?","refused":null}
+{"text":"summarize what changed this week?","refused":null}
+{"text":"summarize what changed on site this week?","refused":null}
+{"text":"show me all changes from yesterday","refused":null}
+{"text":"summarize what changed yesterday?","refused":null}
+{"text":"are there any changes today","refused":null}
+{"text":"can you check what changed this week?","refused":null}
+{"text":"can you check what changed yesterday?","refused":null}
+{"text":"show me what changed on site this week?","refused":null}
+{"text":"let me know what changed yesterday?","refused":null}
+{"text":"tell me what changed this week?","refused":null}
+{"text":"what are the changes from yesterday","refused":null}
+{"text":"show the changes today","refused":null}
+{"text":"show me all changes from today","refused":null}
+{"text":"let me know what changed today?","refused":null}
+{"text":"show me all changes today","refused":null}
+{"text":"are there any changes this week","refused":null}
+{"text":"let me know what changed on this project today?","refused":null}
+{"text":"please check what changed today?","refused":null}
+{"text":"show me all changes this week","refused":null}
+{"text":"tell me what changed in the job yesterday?","refused":null}
+{"text":"add 63A MCB on DB-16","refused":"engineering-value"}
+{"text":"use 4C 16 cable to DB-16","refused":"engineering-value"}
+{"text":"55 DBs","refused":"too-many"}
+{"text":"use 4C 50 cable to DB-14","refused":"engineering-value"}
+{"text":"add 100A RCBO on DB-17","refused":"engineering-value"}
+{"text":"add 16A ACB on DB-17","refused":"engineering-value"}
+{"text":"add 16A MCCB on DB-12","refused":"engineering-value"}
+{"text":"add 32A RCBO on DB-16","refused":"engineering-value"}
+{"text":"move DB-18 to roof","refused":"edit"}
+{"text":"use 4C 50 cable to DB-16","refused":"engineering-value"}
+{"text":"use 4C 185 cable to DB-12","refused":"engineering-value"}
+{"text":"add 16A ACB on DB-11","refused":"engineering-value"}
+{"text":"add 16A ACB on DB-16","refused":"engineering-value"}
+{"text":"set DB-12 to 630A","refused":"engineering-value"}
+{"text":"load of 45 kW on DB-15","refused":"engineering-value"}
+{"text":"add 100A MCCB on DB-17","refused":"engineering-value"}
+{"text":"set DB-16 to 250A","refused":"engineering-value"}
+{"text":"add 100A MCCB on DB-11","refused":"engineering-value"}
+{"text":"add 250A MCB on DB-14","refused":"engineering-value"}
+{"text":"add 16A MCCB on DB-16","refused":"engineering-value"}
+{"text":"set DB-11 to 630A","refused":"engineering-value"}
+{"text":"55 MCCs","refused":"too-many"}
+{"text":"load of 45 kW on DB-17","refused":"engineering-value"}
+{"text":"set DB-16 to 1250A","refused":"engineering-value"}
+{"text":"70 DBs","refused":"too-many"}
+{"text":"add 16A MCCB on DB-14","refused":"engineering-value"}
+{"text":"load of 75 kW on DB-16","refused":"engineering-value"}
+{"text":"set SMDB-12 to 630A","refused":"engineering-value"}
+{"text":"set DB-19 to 630A","refused":"engineering-value"}
+{"text":"95 SMDBs","refused":"too-many"}
+{"text":"use 4C 120 cable to DB-12","refused":"engineering-value"}
+{"text":"add 250A RCBO on DB-11","refused":"engineering-value"}
+{"text":"add 16A MCB on DB-14","refused":"engineering-value"}
+{"text":"70 SMDBs","refused":"too-many"}
+{"text":"move DB-16 to first floor","refused":"edit"}
+{"text":"resize DB-12","refused":"edit"}
+{"text":"replace DB-19","refused":"edit"}
+{"text":"60 DBs","refused":"too-many"}
+{"text":"move DB-11 to basement 1","refused":"edit"}
+{"text":"use 4C 120 cable to DB-14","refused":"engineering-value"}
+{"text":"use 4C 120 cable to DB-17","refused":"engineering-value"}
+{"text":"add 63A MCB on DB-15","refused":"engineering-value"}
+{"text":"use 4C 70 cable to DB-15","refused":"engineering-value"}
+{"text":"remove SMDB-11","refused":null}
+{"text":"replace SMDB-12","refused":"edit"}
+{"text":"use 4C 50 cable to DB-19","refused":"engineering-value"}
+{"text":"delete DB-14","refused":null}
+{"text":"move DB-18 to first floor","refused":"edit"}
+{"text":"add 32A MCCB on DB-12","refused":"engineering-value"}
+{"text":"add 63A ACB on DB-16","refused":"engineering-value"}
+{"text":"rename DB-12 to DB/11@","refused":"not-supported"}
+{"text":"use 4C 35 cable to DB-16","refused":"engineering-value"}
+{"text":"add 63A MCB on DB-14","refused":"engineering-value"}
+{"text":"use 4C 70 cable to DB-11","refused":"engineering-value"}
+{"text":"set DB-18 to 400A","refused":"engineering-value"}
+{"text":"add 32A MCCB on DB-11","refused":"engineering-value"}
+{"text":"add 32A ACB on DB-17","refused":"engineering-value"}
+{"text":"add 32A RCBO on DB-17","refused":"engineering-value"}
+{"text":"52 DBs","refused":"too-many"}
+{"text":"load of 45 kW on DB-16","refused":"engineering-value"}
+{"text":"95 MCCs","refused":"too-many"}
+{"text":"use 4C 25 cable to DB-15","refused":"engineering-value"}
+{"text":"add 250A ACB on DB-15","refused":"engineering-value"}
+{"text":"add 100A MCB on DB-11","refused":"engineering-value"}
+{"text":"remove DB-11","refused":null}
+{"text":"load of 35 kW on DB-15","refused":"engineering-value"}
+{"text":"rename DB-11 to DB/11@","refused":"not-supported"}
+{"text":"add 250A MCB on DB-12","refused":"engineering-value"}
+{"text":"add 16A ACB on DB-14","refused":"engineering-value"}
+{"text":"add 250A ACB on DB-14","refused":"engineering-value"}
+{"text":"set DB-16 to 800A","refused":"engineering-value"}
+{"text":"add 16A MCCB on DB-11","refused":"engineering-value"}
+{"text":"add 100A RCBO on DB-15","refused":"engineering-value"}
+{"text":"move DB-14 to roof","refused":"edit"}
+{"text":"set DB-15 to 800A","refused":"engineering-value"}
+{"text":"add 32A ACB on DB-11","refused":"engineering-value"}
+{"text":"set DB-11 to 400A","refused":"engineering-value"}
+{"text":"remove DB-19","refused":null}
+{"text":"resize DB-15","refused":"edit"}
+{"text":"move DB-12 to basement 1","refused":"edit"}
+{"text":"remove DB-12","refused":null}
+{"text":"use 4C 50 cable to DB-12","refused":"engineering-value"}
+{"text":"set DB-14 to 250A","refused":"engineering-value"}
+{"text":"load of 120 kW on DB-17","refused":"engineering-value"}
+{"text":"add 100A MCB on DB-14","refused":"engineering-value"}
+{"text":"move DB-11 to roof","refused":"edit"}
+{"text":"set DB-15 to 1250A","refused":"engineering-value"}
+{"text":"rename SMDB-11 to PANEL$99*","refused":"not-supported"}
+{"text":"add 5 extra circuits on DB-66","refused":null}
+{"text":"add three more circuits in DB-72","refused":null}
+{"text":"please add 18 new circuits on SMDB-60","refused":null}
+{"text":"please add seven blank ways to DB-68","refused":null}
+{"text":"add eight ways in DB 74","refused":null}
+{"text":"add 20 new ways on emcc-86","refused":null}
+{"text":"please add eight extra ways in db 65","refused":null}
+{"text":"add 4 blank circuits on SMDB-61","refused":null}
+{"text":"please add four circuits in MDB 51.","refused":null}
+{"text":"add ten more ways to db-75","refused":null}
+{"text":"please add 3 blank circuits in EMCC-86","refused":null}
+{"text":"add three extra circuits to db 67","refused":null}
+{"text":"please add 8 more circuits on SMDB 58","refused":null}
+{"text":"add 5 extra spare ways on DB-71","refused":null}
+{"text":"add four more spares in DB-73","refused":null}
+{"text":"please add 5 new spare ways in SMDB-61","refused":null}
+{"text":"add 10 blank spare ways to EDB 81","refused":null}
+{"text":"please add eight spares on db-68","refused":null}
+{"text":"add 12 new spares in db 74","refused":null}
+{"text":"please add six extra spares to SMDB 61.","refused":null}
+{"text":"add 14 more spare ways on mdb-51","refused":null}
+{"text":"please add 8 blank spares in DB-70","refused":null}
+{"text":"add three spare ways in EDB 80","refused":null}
+{"text":"please add 4 more spare ways to edb 76","refused":null}
+{"text":"add three blank spare ways on smdb-56","refused":null}
+{"text":"please add eight new spares to DB-64.","refused":null}
+{"text":"tack on 18 circuits to DB-64","refused":null}
+{"text":"append six spare ways onto EDB-79","refused":null}
+{"text":"slot eight more ways into SMDB 56","refused":null}
+{"text":"give EMCC-87 20 extra circuits","refused":null}
+{"text":"top up db-66 with nine spares","refused":null}
+{"text":"need 20 spare ways on edb 79","refused":null}
+{"text":"stick four blank circuits onto SMDB-61","refused":null}
+{"text":"can we get eight more ways in DB-68?","refused":null}
+{"text":"quick one: pop 10 circuits onto EMDB-54","refused":null}
+{"text":"hey, throw eight extra spare ways on EDB 81","refused":null}
+{"text":"include 2 additional circuits for EDB-78","refused":null}
+{"text":"bump DB-64 up by ten spare ways","refused":null}
+{"text":"pls insert six ways into smdb-61","refused":null}
+{"text":"addd 5 spares on DB 74","refused":null}
+{"text":"duplicate DB-69 into DB-74","refused":null}
+{"text":"clone DB-73 called DB-64","refused":null}
+{"text":"copy SMDB-58 named SMDB-57","refused":null}
+{"text":"please duplicate MCC-82 to EDB-81","refused":null}
+{"text":"please clone DB-68 into DB-75","refused":null}
+{"text":"duplicate DB 73 named DB 71","refused":null}
+{"text":"clone smdb-59 to smdb-60","refused":null}
+{"text":"copy db 67 into edb 77","refused":null}
+{"text":"please copy MDB-50 called MDB-52","refused":null}
+{"text":"duplicate EDB-81 called MCC-84.","refused":null}
+{"text":"clone DB 69 as EDB 76","refused":null}
+{"text":"please clone DB-72 named DB-69","refused":null}
+{"text":"copy SMDB-60 into SMDB-59.","refused":null}
+{"text":"please duplicate db-67 as edb-79","refused":null}
+{"text":"clone EMDB-55 to MDB-51.","refused":null}
+{"text":"duplicate edb 78 to db 64","refused":null}
+{"text":"please copy MCC 83 named MCC 85","refused":null}
+{"text":"clone smdb 57 named esmdb 62","refused":null}
+{"text":"copy db-67 called edb-78","refused":null}
+{"text":"please duplicate DB-75 into DB-64.","refused":null}
+{"text":"clone mcc-85 into emcc-86","refused":null}
+{"text":"duplicate SMDB 58 into SMDB 56","refused":null}
+{"text":"please clone DB 68 called EDB 77","refused":null}
+{"text":"copy MDB 53 to MDB 50","refused":null}
+{"text":"please copy db-73 into db-71","refused":null}
+{"text":"duplicate db-64 named db-74","refused":null}
+{"text":"twin DB-66 as DB-72","refused":null}
+{"text":"mirror SMDB-56 into SMDB-59","refused":null}
+{"text":"mirror DB 74 as DB 69","refused":null}
+{"text":"make a copy of EMCC-87 named MCC-84","refused":null}
+{"text":"spin up a copy of db-66 called edb-76","refused":null}
+{"text":"build SMDB-61 as a clone of ESMDB-62","refused":null}
+{"text":"can you duplicate EDB-79 over to DB-69?","refused":"edit"}
+{"text":"replicate EMDB-54 as MDB-50","refused":null}
+{"text":"pls clone db 66 into db 75","refused":null}
+{"text":"hey, copy MCC-84 and call the new one EDB-80","refused":null}
+{"text":"stamp out a twin of DB-75 called DB-64","refused":null}
+{"text":"quick one: mirror SMDB-59 to SMDB-56","refused":null}
+{"text":"use DB-67 as a template for DB-72","refused":null}
+{"text":"duplicte DB-72 as DB-65","refused":null}
+{"text":"create board DB-71 below ESMDB-63","refused":null}
+{"text":"new panel DB-75 fed by SMDB-61","refused":null}
+{"text":"add one board MCC-84 fed from EMDB-54","refused":null}
+{"text":"please create a panel DB-70 below SMDB-60","refused":null}
+{"text":"new board SMDB-60 on EMDB-55","refused":null}
+{"text":"create a board EDB-78 from SMDB-56","refused":null}
+{"text":"please add one panel DB-65 under SMDB-57","refused":null}
+{"text":"new EMCC-86 below MDB-51","refused":null}
+{"text":"create DB 75 fed by ESMDB 62","refused":null}
+{"text":"please new board SMDB-57 fed from EMDB-54","refused":null}
+{"text":"add a panel db-64 below smdb-61","refused":null}
+{"text":"create one board DB-75 on ESMDB-62","refused":null}
+{"text":"please create EMCC-86 fed by MDB-51.","refused":null}
+{"text":"please new panel DB 64 under ESMDB 63","refused":null}
+{"text":"add panel db 74 from smdb 59","refused":null}
+{"text":"create panel SMDB-59 fed from MDB-51","refused":null}
+{"text":"please add board db-68 on esmdb-63","refused":null}
+{"text":"new panel MCC 85 below EMDB 54","refused":null}
+{"text":"create one panel DB-72 fed by SMDB-56","refused":null}
+{"text":"add one ESMDB-62 below MDB-52.","refused":null}
+{"text":"please create board DB 70 from SMDB 58","refused":null}
+{"text":"new edb-78 fed from smdb-61","refused":null}
+{"text":"add a mcc 85 on emdb 54","refused":null}
+{"text":"please add a board DB-69 fed by SMDB-56","refused":null}
+{"text":"create esmdb-63 on mdb-50","refused":null}
+{"text":"new board edb 79 from smdb 59","refused":null}
+{"text":"hang DB-71 off ESMDB-62","refused":null}
+{"text":"put a new board DB-74 beneath ESMDB-62","refused":null}
+{"text":"introduce EMCC-87 supplied by MDB-53","refused":null}
+{"text":"wire up a new SMDB-61 downstream of MDB-50","refused":null}
+{"text":"can you add DB-66 below SMDB-60?","refused":null}
+{"text":"pls drop in DB 75 fed from SMDB 59","refused":null}
+{"text":"hey, stick db-66 under smdb-56","refused":null}
+{"text":"quick one: insert panel EDB-81 off EMDB-54","refused":null}
+{"text":"spin up board SMDB-56 powered from MDB-51","refused":null}
+{"text":"attach new panel DB 72 onto ESMDB 62","refused":null}
+{"text":"need a fresh board DB-65 under SMDB-58","refused":null}
+{"text":"bring in MCC-82 taking supply from EMDB-55","refused":null}
+{"text":"park db 75 underneath smdb 57","refused":null}
+{"text":"creat board SMDB-58 under MDB-51","refused":null}
+{"text":"issue a rev for client review","refused":null}
+{"text":"issue the revision: generator tie-in","refused":null}
+{"text":"issue new rev: preliminary issue","refused":null}
+{"text":"please issue a rev: layout recheck","refused":null}
+{"text":"issue the rev for design freeze","refused":null}
+{"text":"please issue the revision for Rev D","refused":null}
+{"text":"issue new revision: riser update","refused":null}
+{"text":"please issue new rev for generator tie-in","refused":null}
+{"text":"issue rev: schedule update","refused":null}
+{"text":"issue the rev: tenant handover","refused":null}
+{"text":"please issue a revision: authority comment","refused":null}
+{"text":"issue new rev metering update","refused":null}
+{"text":"please issue the rev design freeze","refused":null}
+{"text":"issue a revision: metering update.","refused":null}
+{"text":"please issue rev: IFC stage","refused":null}
+{"text":"issue the revision layout recheck.","refused":null}
+{"text":"please issue new revision: site coordination","refused":null}
+{"text":"issue a rev podium phase.","refused":null}
+{"text":"please issue the rev: riser update","refused":null}
+{"text":"issue new revision for basement phase.","refused":null}
+{"text":"please issue rev for client review.","refused":null}
+{"text":"issue a revision for tenant handover.","refused":null}
+{"text":"please issue new rev: client review.","refused":null}
+{"text":"issue the rev for layout recheck.","refused":null}
+{"text":"please issue the revision: authority comment.","refused":null}
+{"text":"issue revision: podium phase.","refused":null}
+{"text":"stamp a revision for IFC stage","refused":null}
+{"text":"log a revision: Rev E","refused":null}
+{"text":"record a new rev for IFC stage","refused":null}
+{"text":"publish rev for layout recheck","refused":null}
+{"text":"cut a revision marked schematic freeze","refused":null}
+{"text":"release a new revision - Rev D","refused":null}
+{"text":"post revision note: schedule update","refused":null}
+{"text":"can you issue a rev for substation tie-in?","refused":null}
+{"text":"pls freeze a revision for schedule update","refused":null}
+{"text":"hey, raise a new rev for podium phase","refused":null}
+{"text":"quick one: log rev preliminary issue","refused":null}
+{"text":"book a revision under Rev E","refused":null}
+{"text":"lock in a revision for site coordination","refused":null}
+{"text":"isue rev for Rev E","refused":null}
+{"text":"remove panel DB-65","refused":null}
+{"text":"pls remove EDB-79","refused":null}
+{"text":"can you remove board SMDB-58?","refused":null}
+{"text":"pls delete the panel MCC-82","refused":null}
+{"text":"remove the board DB-66","refused":null}
+{"text":"can you delete the board DB-75?","refused":null}
+{"text":"please remove panel SMDB 59","refused":null}
+{"text":"delete the panel db-66","refused":null}
+{"text":"pls remove board mcc 84","refused":null}
+{"text":"can you remove the panel DB-74?","refused":null}
+{"text":"remove MDB 52.","refused":null}
+{"text":"please remove the board db-65","refused":null}
+{"text":"pls delete board SMDB 56","refused":null}
+{"text":"can you delete panel edb-76?","refused":null}
+{"text":"remove the panel MCC 83","refused":null}
+{"text":"delete board db 71","refused":null}
+{"text":"please delete the panel SMDB-60.","refused":null}
+{"text":"pls remove the panel db-75","refused":null}
+{"text":"can you remove EMDB 55?","refused":null}
+{"text":"remove board db-64.","refused":null}
+{"text":"pls delete mcc 85","refused":null}
+{"text":"can you delete the panel EDB 79?","refused":null}
+{"text":"please remove esmdb 63","refused":null}
+{"text":"delete panel DB 71.","refused":null}
+{"text":"pls remove the board EDB-79","refused":null}
+{"text":"can you remove the board emcc-87?","refused":null}
+{"text":"scrap DB-65","refused":null}
+{"text":"ditch EDB-77","refused":null}
+{"text":"take out SMDB-56","refused":null}
+{"text":"drop board MCC-85","refused":null}
+{"text":"bin DB 64","refused":null}
+{"text":"get rid of panel edb-76","refused":null}
+{"text":"strip out smdb 58","refused":null}
+{"text":"pull DB-69 out of the schedule","refused":null}
+{"text":"knock off board MCC-82","refused":null}
+{"text":"hey, ditch the DB-73 panel","refused":null}
+{"text":"quick one: scrap board MDB 52","refused":null}
+{"text":"lose db-71 from the project","refused":null}
+{"text":"omit SMDB-58 from the riser","refused":null}
+{"text":"delte board DB-75","refused":null}
+{"text":"remove the circuit DB-69-C6","refused":null}
+{"text":"pls remove circuit EDB-78-C5","refused":null}
+{"text":"can you remove circuit SMDB-61-C4?","refused":null}
+{"text":"pls delete the circuit EMDB-54-C3","refused":null}
+{"text":"can you delete the circuit DB-64-C1?","refused":null}
+{"text":"please remove the circuit EDB-78-C5","refused":null}
+{"text":"delete the circuit smdb-61-c4","refused":null}
+{"text":"remove circuit db-88-c5","refused":null}
+{"text":"pls remove the circuit db-68-c5","refused":null}
+{"text":"can you remove the circuit EDB-77-C3?","refused":null}
+{"text":"please delete circuit smdb-61-c4","refused":null}
+{"text":"pls delete circuit emdb-54-c3","refused":null}
+{"text":"can you delete circuit db-68-c5?","refused":null}
+{"text":"remove the circuit edb-77-c3.","refused":null}
+{"text":"please remove circuit mcc-84-c3.","refused":null}
+{"text":"delete circuit mdb-50-c1.","refused":null}
+{"text":"please delete the circuit db-68-c5","refused":null}
+{"text":"pls remove the circuit EDB-79-C7.","refused":null}
+{"text":"can you remove the circuit mcc-84-c3?","refused":null}
+{"text":"remove circuit EMDB-54-C3.","refused":null}
+{"text":"please remove the circuit db-64-c1","refused":null}
+{"text":"pls delete the circuit db-73-c4","refused":null}
+{"text":"can you delete the circuit smdb-56-c1?","refused":null}
+{"text":"please delete the circuit MDB-51-C2.","refused":null}
+{"text":"scrap circuit DB-65-C2","refused":null}
+{"text":"ditch circuit DB-72-C2","refused":null}
+{"text":"take out circuit MCC-82-C1","refused":null}
+{"text":"drop circuit EDB-80-C2","refused":null}
+{"text":"bin DB-68-C5","refused":null}
+{"text":"kill circuit db-72-c2","refused":null}
+{"text":"clear way SMDB-59-C3","refused":null}
+{"text":"pull circuit ESMDB-62-C4 off the board","refused":null}
+{"text":"knock out DB-65-C2","refused":null}
+{"text":"hey, ditch db-73-c4","refused":null}
+{"text":"quick one: drop MCC-82-C1","refused":null}
+{"text":"get rid of circuit EMCC-86-C1","refused":null}
+{"text":"strip out circuit db-68-c5","refused":null}
+{"text":"omit way DB-74-C6","refused":null}
+{"text":"cut SMDB-56-C1 from the board","refused":null}
+{"text":"remve circuit ESMDB-62-C4","refused":null}
+{"text":"reparent DB-64 onto SMDB-60","refused":null}
+{"text":"re-parent DB-73 below SMDB-61","refused":null}
+{"text":"pls move MCC-83 onto EMDB-54","refused":null}
+{"text":"can you move DB-67 below ESMDB-62?","refused":null}
+{"text":"reparent ESMDB-62 to MDB-51","refused":null}
+{"text":"please re-parent DB-73 onto SMDB-61","refused":null}
+{"text":"pls reparent DB-64 under ESMDB-62","refused":null}
+{"text":"can you reparent MCC-85 to EMDB-54?","refused":null}
+{"text":"move EDB 79 below SMDB 61","refused":null}
+{"text":"re-parent smdb-61 to mdb-51","refused":null}
+{"text":"please move DB 65 onto ESMDB 62","refused":null}
+{"text":"pls re-parent DB-72 below SMDB-61","refused":null}
+{"text":"can you re-parent MCC-83 onto EMDB-54?","refused":null}
+{"text":"reparent db 68 below esmdb 62","refused":null}
+{"text":"move smdb-57 onto emdb-54","refused":null}
+{"text":"please reparent EDB 78 under ESMDB 62","refused":null}
+{"text":"pls move EMCC 87 to EMDB 54","refused":null}
+{"text":"can you move db-68 onto smdb-56?","refused":null}
+{"text":"re-parent EDB 77 under SMDB 56","refused":null}
+{"text":"please move ESMDB-62 below MDB-53.","refused":null}
+{"text":"pls reparent db-64 onto smdb-60","refused":null}
+{"text":"can you reparent MCC 83 below MDB 50?","refused":null}
+{"text":"move edb 79 under smdb 56","refused":null}
+{"text":"please re-parent smdb-61 under emdb-54","refused":null}
+{"text":"pls re-parent db 65 to esmdb 63","refused":null}
+{"text":"can you re-parent EDB 76 under SMDB 59?","refused":null}
+{"text":"relocate DB-70 beneath ESMDB-62","refused":null}
+{"text":"shift DB-75 over to ESMDB-63","refused":null}
+{"text":"reassign MCC-82 to MDB-50","refused":null}
+{"text":"re-feed ESMDB-63 from MDB-53","refused":null}
+{"text":"switch DB-68 supply to ESMDB-63","refused":null}
+{"text":"hang DB 74 under ESMDB 62 instead","refused":null}
+{"text":"transfer edb-80 onto mdb-50","refused":null}
+{"text":"put DB-64 downstream of ESMDB-62","refused":null}
+{"text":"hook edb 78 up to esmdb 62","refused":null}
+{"text":"hey, shift SMDB-60 below MDB-53","refused":"edit"}
+{"text":"quick one: re-feed DB-65 off SMDB-60","refused":null}
+{"text":"swing EDB-80 across to MDB-53","refused":null}
+{"text":"route DB-75 feeder from SMDB-58","refused":null}
+{"text":"relocat ESMDB-62 under EMDB-55","refused":null}
+{"text":"pls rename Wing East to Plaza Three","refused":null}
+{"text":"can you rename Block 12 to East Block?","refused":null}
+{"text":"rename wing east to East Block","refused":null}
+{"text":"please rename tower g to Villa 52","refused":null}
+{"text":"pls rename wing east to Block 14","refused":null}
+{"text":"can you rename wing east to Tower J?","refused":null}
+{"text":"rename Block 12 to Plaza Three.","refused":null}
+{"text":"please rename Tower G to Wing South.","refused":null}
+{"text":"pls rename Block 12 to East Block.","refused":null}
+{"text":"please rename wing east to Tower J.","refused":null}
+{"text":"can you rename Tower G to Block 14","refused":null}
+{"text":"relabel Plaza Two as Tower J","refused":null}
+{"text":"call Villa 31 Annex 9 from now on","refused":null}
+{"text":"re-title Block 12 to Block 14","refused":null}
+{"text":"change Plaza Two name to Tower J","refused":"edit"}
+{"text":"make Villa 45 be called Villa 52","refused":null}
+{"text":"switch Plaza Two title to Tower K","refused":null}
+{"text":"mark Tower G as East Block","refused":null}
+{"text":"update Tower H to be Tower J","refused":null}
+{"text":"give Tower H the new name East Block","refused":null}
+{"text":"turn Tower G into Wing South","refused":null}
+{"text":"hey, call Villa 31 Villa 52","refused":null}
+{"text":"quick one: relabel Villa 31 to Block 14","refused":null}
+{"text":"pls re-name tower g as Annex 9","refused":null}
+{"text":"set the name of Tower H to Tower K","refused":null}
+{"text":"tag South Block as Villa 52 instead","refused":null}
+{"text":"we are calling Tower H Tower K now","refused":null}
+{"text":"rename building Plaza Two to Villa 52","refused":null}
+{"text":"use Villa 52 as the name for Tower G","refused":null}
+{"text":"swap the label on Wing East to Wing South","refused":"edit"}
+{"text":"change the building label Annex 2 to Annex 9","refused":"edit"}
+{"text":"can we relabel Tower H as Villa 52?","refused":null}
+{"text":"please relabel wing east to Wing South","refused":null}
+{"text":"retitle Villa 31 as Tower K","refused":null}
+{"text":"designate Wing East as Villa 52","refused":null}
+{"text":"renme Villa 31 to East Block","refused":null}
+{"text":"let us call Tower H Block 14","refused":null}
+{"text":"rebrand Wing East as Wing South","refused":null}
+{"text":"overwrite Block 11 title with Block 14","refused":"edit"}
+{"text":"rename floor RF of Tower G to Car Park","refused":null}
+{"text":"rename level GF on Tower H to Plant Deck","refused":null}
+{"text":"pls rename floor 4F in Tower G to Car Park","refused":null}
+{"text":"can you rename level 1F of Tower H to Sky Deck?","refused":null}
+{"text":"rename floor first in Tower G to Service Deck","refused":null}
+{"text":"please rename level second of Block 11 to Sky Deck","refused":null}
+{"text":"pls rename level RF on Tower G to Mezzanine","refused":null}
+{"text":"can you rename floor third of Block 11 to Transfer Deck?","refused":null}
+{"text":"rename level b2 in Tower G to Concourse","refused":null}
+{"text":"rename floor rf on Tower G to Transfer Deck","refused":null}
+{"text":"please rename floor 1F of block 12 to Lobby","refused":null}
+{"text":"pls rename level basement in Block 12 to Transfer Deck","refused":null}
+{"text":"rename level first on Block 11 to Podium Deck","refused":null}
+{"text":"can you rename floor GF on Villa 31 to Sky Deck?","refused":null}
+{"text":"please rename level 4f of Villa 45 to Upper Deck","refused":null}
+{"text":"rename floor basement on wing east to Upper Deck","refused":null}
+{"text":"pls rename floor 4f of Tower G to Concourse","refused":null}
+{"text":"can you rename level second on Tower G to Service Deck?","refused":null}
+{"text":"rename level GF of block 12 to Lobby","refused":null}
+{"text":"please rename floor fourth in block 11 to Upper Deck","refused":null}
+{"text":"pls rename floor second basement of Block 11 to Service Deck","refused":null}
+{"text":"can you rename floor 2f in Villa 31 to Upper Deck?","refused":null}
+{"text":"rename floor 4F in villa 45 to Concourse","refused":null}
+{"text":"please rename level RF on block 12 to Transfer Deck","refused":null}
+{"text":"pls rename level 4f in villa 45 to Sky Deck","refused":null}
+{"text":"can you rename level 4f on Villa 31 to Car Park?","refused":null}
+{"text":"relabel 3F in Villa 45 as Mezzanine","refused":null}
+{"text":"call first floor of Block 12 Plant Deck","refused":null}
+{"text":"change Block 11 3F label to Sky Deck","refused":"edit"}
+{"text":"set the name of 3F on Block 11 to Transfer Deck","refused":null}
+{"text":"re-title B1 in Tower H as Service Deck","refused":null}
+{"text":"mark roof level of Tower H as Car Park","refused":null}
+{"text":"switch B1 name in Tower H to Podium Deck","refused":null}
+{"text":"hey, call 2F in Plaza Two Sky Deck","refused":null}
+{"text":"quick one: relabel second floor on Wing East to Service Deck","refused":null}
+{"text":"make Tower H GF be called Concourse","refused":null}
+{"text":"update floor 2F in Tower H to Service Deck","refused":null}
+{"text":"give GF of Block 12 the name Lobby","refused":null}
+{"text":"relabel floor 2f of Tower G to Podium Deck","refused":null}
+{"text":"renme floor 2F in South Block to Car Park","refused":null}
+{"text":"remove DB-65 and EDB-77","refused":"edit"}
+{"text":"remove DB-64 and EDB-76","refused":"edit"}
+{"text":"scrap DB-65 and DB-73","refused":"edit"}
+{"text":"scrap DB-68 and EDB-76","refused":"edit"}
+{"text":"delete DB-65, DB-75 right away","refused":"edit"}
+{"text":"delete DB-66, EDB-76 right away","refused":"edit"}
+{"text":"drop SMDB-59 and SMDB-61","refused":"edit"}
+{"text":"drop ESMDB-62 and SMDB-57","refused":"edit"}
+{"text":"remove all the SMDBs in Block 12","refused":"edit"}
+{"text":"remove all the SMDBs in Tower G","refused":"edit"}
+{"text":"delete all the DBs on 4F","refused":"edit"}
+{"text":"delete all the DBs on 1F","refused":"edit"}
+{"text":"wipe every EDB in Block 12","refused":"edit"}
+{"text":"wipe every EDB in Villa 31","refused":"edit"}
+{"text":"clear all the panels under SMDB-61","refused":"edit"}
+{"text":"clear all the panels under ESMDB-63","refused":"edit"}
+{"text":"strip out all MCCs in South Block","refused":"edit"}
+{"text":"strip out all MCCs in Villa 31","refused":"edit"}
+{"text":"move DB-70 and EDB-79 under SMDB-58","refused":"edit"}
+{"text":"move DB-71 and EDB-76 under ESMDB-62","refused":"edit"}
+{"text":"relocate DB-71, EDB-76 below SMDB-57","refused":"edit"}
+{"text":"relocate DB-70, DB-74 below SMDB-61","refused":"edit"}
+{"text":"reassign DB-69 and EDB-76 to SMDB-61","refused":"edit"}
+{"text":"reassign DB-69 and DB-74 to SMDB-57","refused":"edit"}
+{"text":"shift DB-67 and EDB-78 onto SMDB-57","refused":"edit"}
+{"text":"shift DB-71 and EDB-79 onto SMDB-60","refused":"edit"}
+{"text":"disconnect MCC-84 and DB-64","refused":"edit"}
+{"text":"disconnect MCC-85 and DB-64","refused":"edit"}
+{"text":"erase all boards on 4F","refused":"edit"}
+{"text":"erase all boards on 2F","refused":"edit"}
+{"text":"purge every board under EMDB-55","refused":"edit"}
+{"text":"purge every board under MDB-53","refused":"edit"}
+{"text":"delete circuits DB-65-C2 and EDB-76-C1","refused":"edit"}
+{"text":"delete circuits DB-67-C4 and EDB-77-C3","refused":"edit"}
+{"text":"remove both EDB-77 and EDB-81","refused":"edit"}
+{"text":"remove both DB-73 and MCC-85","refused":"edit"}
+{"text":"add 5 circuits to DB-64 rated 630 A","refused":"engineering-value"}
+{"text":"add 18 circuits to DB-71 rated 100 A","refused":"engineering-value"}
+{"text":"add ten spare ways to EDB-76 with 63A MCB","refused":"engineering-value"}
+{"text":"add eleven spare ways to DB-74 with 100A MCB","refused":"engineering-value"}
+{"text":"set ESMDB-63 incomer to 400 A","refused":"engineering-value"}
+{"text":"set SMDB-57 incomer to 160 A","refused":"engineering-value"}
+{"text":"size the feeder cable for DB-69","refused":"engineering-value"}
+{"text":"size the feeder cable for DB-68","refused":"engineering-value"}
+{"text":"pick a breaker rating for EDB-79","refused":"engineering-value"}
+{"text":"pick a breaker rating for DB-75","refused":"engineering-value"}
+{"text":"fit SMDB-56 with a 250A MCCB","refused":"engineering-value"}
+{"text":"fit SMDB-59 with a 63A MCCB","refused":"engineering-value"}
+{"text":"add board DB-69 under SMDB-60 with 15 kW","refused":"engineering-value"}
+{"text":"add board DB-67 under SMDB-59 with 250 kW","refused":"engineering-value"}
+{"text":"use 16 mm2 cable for DB-74","refused":"engineering-value"}
+{"text":"use 70 mm2 cable for DB-75","refused":"engineering-value"}
+{"text":"upsize the cable on MCC-82","refused":"engineering-value"}
+{"text":"upsize the cable on MCC-85","refused":"engineering-value"}
+{"text":"downsize the breaker on DB-71","refused":"engineering-value"}
+{"text":"downsize the breaker on DB-70","refused":"engineering-value"}
+{"text":"recommend a cable size for SMDB-57","refused":"engineering-value"}
+{"text":"recommend a cable size for SMDB-56","refused":"engineering-value"}
+{"text":"select an MCCB for EDB-78","refused":"engineering-value"}
+{"text":"select an MCCB for EDB-77","refused":"engineering-value"}
+{"text":"give DB-68 a load of 30 kW","refused":"engineering-value"}
+{"text":"give DB-67 a load of 120 kW","refused":"engineering-value"}
+{"text":"add DB-73 under SMDB-56 on 4C x 16 cable","refused":"engineering-value"}
+{"text":"add EDB-78 under ESMDB-63 on 4C x 95 cable","refused":"engineering-value"}
+{"text":"choose a 15 kVA transformer for Villa 45","refused":"engineering-value"}
+{"text":"choose a 250 kVA transformer for Tower H","refused":"engineering-value"}
+{"text":"calculate diversity factor for EMDB-55","refused":"engineering-value"}
+{"text":"calculate diversity factor for MDB-53","refused":"engineering-value"}
+{"text":"assign a 160 amps breaker to MCC-84","refused":"engineering-value"}
+{"text":"assign a 160 amps breaker to EMCC-86","refused":"engineering-value"}
+{"text":"suggest busbar rating for SMDB-60","refused":"engineering-value"}
+{"text":"suggest busbar rating for SMDB-59","refused":"engineering-value"}
+{"text":"delete level 2F in Villa 45","refused":"edit"}
+{"text":"delete level 2F in South Block","refused":"edit"}
+{"text":"remove floor 3F from South Block","refused":"edit"}
+{"text":"remove floor 4F from Block 12","refused":"edit"}
+{"text":"delete Tower G","refused":"edit"}
+{"text":"delete Wing East","refused":"edit"}
+{"text":"remove South Block from the project","refused":"edit"}
+{"text":"remove Plaza Two from the project","refused":"edit"}
+{"text":"scrap the entire project in Plaza Two","refused":"edit"}
+{"text":"scrap the entire project in Tower H","refused":"edit"}
+{"text":"email revision authority comment to the client","refused":"not-supported"}
+{"text":"email revision schematic freeze to the client","refused":"not-supported"}
+{"text":"print DB-71 schedule now","refused":"not-supported"}
+{"text":"print DB-66 schedule now","refused":"not-supported"}
+{"text":"print the SLD for Wing East","refused":"not-supported"}
+{"text":"print the SLD for Block 11","refused":"not-supported"}
+{"text":"export SMDB-60 to Revit","refused":"not-supported"}
+{"text":"export SMDB-56 to Revit","refused":"not-supported"}
+{"text":"upload DB-75 data to BIM","refused":"not-supported"}
+{"text":"upload EDB-78 data to BIM","refused":"not-supported"}
+{"text":"run arc flash study on MDB-51","refused":"not-supported"}
+{"text":"run arc flash study on EMDB-55","refused":"not-supported"}
+{"text":"simulate harmonics on MCC-83","refused":"not-supported"}
+{"text":"simulate harmonics on EMCC-87","refused":"not-supported"}
+{"text":"order switchgear for ESMDB-63","refused":"not-supported"}
+{"text":"order switchgear for SMDB-60","refused":"not-supported"}
+{"text":"swap DB-69 and EDB-77","refused":"edit"}
+{"text":"swap DB-71 and EDB-79","refused":"edit"}
+{"text":"replace DB-66 with EDB-79","refused":"edit"}
+{"text":"replace DB-64 with DB-73","refused":"edit"}
+{"text":"merge DB-66 and DB-75","refused":"edit"}
+{"text":"merge DB-70 and DB-75","refused":"edit"}
+{"text":"split ESMDB-63 into two boards","refused":"edit"}
+{"text":"split SMDB-56 into two boards","refused":"edit"}
+{"text":"duplicate DB-66 over DB-73","refused":"edit"}
+{"text":"duplicate DB-68 over EDB-79","refused":"edit"}
+{"text":"add 90 DBs under ESMDB-63","refused":"too-many"}
+{"text":"add 75 DBs under SMDB-59","refused":"too-many"}
+{"text":"create 60 panels below MDB-51","refused":"too-many"}
+{"text":"create 120 panels below MDB-52","refused":"too-many"}
+{"text":"new 75 boards fed from ESMDB-62","refused":"too-many"}
+{"text":"new 60 boards fed from SMDB-57","refused":"too-many"}
+{"text":"add 90 EDBs on MDB-51","refused":"too-many"}
+{"text":"add 90 EDBs on EMDB-55","refused":"too-many"}
+{"text":"set up 60 SMDBs under EMDB-55","refused":"too-many"}
+{"text":"set up 60 SMDBs under EMDB-54","refused":"too-many"}
+{"text":"make 120 boards in Wing East","refused":"too-many"}
+{"text":"make 75 boards in Tower H","refused":"too-many"}
+{"text":"whats the fault lvl at EDB 73?","refused":null}
+{"text":"whats the fault lvl at MCC 84?","refused":null}
+{"text":"whats the fault lvl at ESMDB 68?","refused":null}
+{"text":"whats the fault lvl at SMDB 61?","refused":null}
+{"text":"whats the fault lvl at DB 52?","refused":null}
+{"text":"which incomer MCCB is fitted on smdb-61?","refused":null}
+{"text":"which incomer MCCB is fitted on mdb-56?","refused":null}
+{"text":"which incomer MCCB is fitted on esmdb-68?","refused":null}
+{"text":"which incomer MCCB is fitted on mcc-84?","refused":null}
+{"text":"which incomer MCCB is fitted on edb-73?","refused":null}
+{"text":"what is on DB 58 right now","refused":null}
+{"text":"what is on DB 64 right now","refused":null}
+{"text":"what is on EDB 77 right now","refused":null}
+{"text":"what is on DB 86 right now","refused":null}
+{"text":"what is on EDB 59 right now","refused":null}
+{"text":"chk ACB details on edb-73","refused":null}
+{"text":"chk VCB details on esmdb-68","refused":null}
+{"text":"chk ELCB details on mcc-84","refused":null}
+{"text":"chk RCD details on smdb-61","refused":null}
+{"text":"chk RCD details on mdb-56","refused":null}
+{"text":"give me the 4P incomer specs for EDB-73","refused":null}
+{"text":"give me the 4P incomer specs for MCC-84","refused":null}
+{"text":"give me the TPN busbar specs for ESMDB-68","refused":null}
+{"text":"give me the 4P incomer specs for SMDB-61","refused":null}
+{"text":"give me the 4P incomer specs for ESMDB-68","refused":null}
+{"text":"how heavy is the utilisation on DB 58?","refused":null}
+{"text":"how heavy is the utilisation on DB 71?","refused":null}
+{"text":"how heavy is the utilisation on EDB 77?","refused":null}
+{"text":"how heavy is the utilisation on DB 64?","refused":null}
+{"text":"how heavy is the utilisation on DB 86?","refused":null}
+{"text":"what feeds db-58 upstream?","refused":null}
+{"text":"what feeds db-86 upstream?","refused":null}
+{"text":"what feeds edb-77 upstream?","refused":null}
+{"text":"what feeds db-71 upstream?","refused":null}
+{"text":"what feeds db-64 upstream?","refused":null}
+{"text":"trace the supply upstream from EDB 73","refused":null}
+{"text":"trace the supply upstream from MCC 84","refused":null}
+{"text":"trace the supply upstream from ESMDB 68","refused":null}
+{"text":"trace the supply upstream from MDB 56","refused":null}
+{"text":"trace the supply upstream from DB 52","refused":null}
+{"text":"which rising main or sub-main supplies DB-58?","refused":null}
+{"text":"which rising main or sub-main supplies DB-71?","refused":null}
+{"text":"which rising main or sub-main supplies EDB-59?","refused":null}
+{"text":"which rising main or sub-main supplies DB-86?","refused":null}
+{"text":"which rising main or sub-main supplies DB-64?","refused":null}
+{"text":"what is ESMDB 68 fed by?","refused":null}
+{"text":"what is EDB 73 fed by?","refused":null}
+{"text":"what is DB 52 fed by?","refused":null}
+{"text":"what is MCC 84 fed by?","refused":null}
+{"text":"what is MDB 56 fed by?","refused":null}
+{"text":"any final DBs sitting on 3F?","refused":null}
+{"text":"any final DBs sitting on 1F?","refused":null}
+{"text":"any final DBs sitting on GF?","refused":null}
+{"text":"any final DBs sitting on B1?","refused":null}
+{"text":"any final DBs sitting on RF?","refused":null}
+{"text":"pull up all sub-mains on ground floor pls","refused":null}
+{"text":"pull up all sub-mains on third floor pls","refused":null}
+{"text":"pull up all sub-mains on first floor pls","refused":null}
+{"text":"pull up all sub-mains on roof floor pls","refused":null}
+{"text":"pull up all sub-mains on second floor pls","refused":null}
+{"text":"which boards are on rf?","refused":null}
+{"text":"which boards are on 1f?","refused":null}
+{"text":"which boards are on gf?","refused":null}
+{"text":"which boards are on 3f?","refused":null}
+{"text":"which boards are on 2f?","refused":null}
+{"text":"any boards above 55% utilisation?","refused":null}
+{"text":"any boards above 75% utilisation?","refused":null}
+{"text":"any boards above 65% utilisation?","refused":null}
+{"text":"any boards above 85% utilisation?","refused":null}
+{"text":"shw outgoing ways on EDB 59 pls","refused":null}
+{"text":"shw outgoing ways on EDB 77 pls","refused":null}
+{"text":"shw outgoing ways on DB 64 pls","refused":null}
+{"text":"shw outgoing ways on DB 86 pls","refused":null}
+{"text":"shw outgoing ways on DB 58 pls","refused":null}
+{"text":"pull up the RCD ways on db-52","refused":null}
+{"text":"pull up the RCD ways on smdb-61","refused":null}
+{"text":"pull up the MCB circuits on smdb-61","refused":null}
+{"text":"pull up the ELCB schedule on smdb-61","refused":null}
+{"text":"pull up the cable schedule on smdb-61","refused":null}
+{"text":"flag any feeders past the VD limit?","refused":null}
+{"text":"can u see any feeders past the VD limit?","refused":null}
+{"text":"tell me any feeders past the VD limit?","refused":null}
+{"text":"quick chk any feeders past the VD limit?","refused":null}
+{"text":"pls check any feeders past the VD limit?","refused":null}
+{"text":"which outgoing ways on DB-52 exceed voltage drop limit?","refused":null}
+{"text":"which outgoing ways on EDB-73 exceed voltage drop limit?","refused":null}
+{"text":"which outgoing ways on MCC-84 exceed voltage drop limit?","refused":null}
+{"text":"which outgoing ways on SMDB-61 exceed voltage drop limit?","refused":null}
+{"text":"which outgoing ways on MDB-56 exceed voltage drop limit?","refused":null}
+{"text":"feeders over 55% loading across the risers","refused":null}
+{"text":"feeders over 85% loading across the risers","refused":null}
+{"text":"feeders over 65% loading across the risers","refused":null}
+{"text":"feeders over 75% loading across the risers","refused":null}
+{"text":"chk EDB 59 feeders above 85% utilisation","refused":null}
+{"text":"chk DB 58 feeders above 65% utilisation","refused":null}
+{"text":"chk EDB 59 feeders above 75% utilisation","refused":null}
+{"text":"chk EDB 77 feeders above 65% utilisation","refused":null}
+{"text":"chk DB 86 feeders above 85% utilisation","refused":null}
+{"text":"pull up overall max demand for the site","refused":null}
+{"text":"pls show overall max demand for the site","refused":null}
+{"text":"chk overall max demand for the site","refused":null}
+{"text":"give me overall max demand for the site","refused":null}
+{"text":"whats the overall max demand for the site","refused":null}
+{"text":"read out total connected load on the rising mains","refused":null}
+{"text":"let me see total connected load on the rising mains","refused":null}
+{"text":"fetch total connected load on the rising mains","refused":null}
+{"text":"need the total connected load on the rising mains","refused":null}
+{"text":"can u show total connected load on the rising mains","refused":null}
+{"text":"bring up the project load summary pls","refused":null}
+{"text":"pull up the project load summary pls","refused":null}
+{"text":"shw the project load summary pls","refused":null}
+{"text":"grab the project load summary pls","refused":null}
+{"text":"display the project load summary pls","refused":null}
+{"text":"can u see which checks are failng right now?","refused":null}
+{"text":"flag which checks are failng right now?","refused":null}
+{"text":"show me which checks are failng right now?","refused":null}
+{"text":"pls tell me which checks are failng right now?","refused":null}
+{"text":"chk which checks are failng right now?","refused":null}
+{"text":"list all failing checks on risers and sub-mains","refused":null}
+{"text":"pull up failing checks on risers and sub-mains","refused":null}
+{"text":"check for failing checks on risers and sub-mains","refused":null}
+{"text":"shw failing checks on risers and sub-mains","refused":null}
+{"text":"grab failing checks on risers and sub-mains","refused":null}
+{"text":"show any design warnngs to review?","refused":null}
+{"text":"got any design warnngs to review?","refused":null}
+{"text":"flag any design warnngs to review?","refused":null}
+{"text":"pls check any design warnngs to review?","refused":null}
+{"text":"are there any design warnngs to review?","refused":null}
+{"text":"pls show what changed since last issue?","refused":null}
+{"text":"can u list what changed since last issue?","refused":null}
+{"text":"tell me what changed since last issue?","refused":null}
+{"text":"chk what changed since last issue?","refused":null}
+{"text":"quick look at what changed since last issue?","refused":null}
+{"text":"can u see what changd today?","refused":null}
+{"text":"tell me what changd today?","refused":null}
+{"text":"show what changd today?","refused":null}
+{"text":"pls check what changd today?","refused":null}
+{"text":"list what changd today?","refused":null}
+{"text":"grab schedule changes over the past week","refused":null}
+{"text":"check schedule changes over the past week","refused":null}
+{"text":"list any schedule changes over the past week","refused":null}
+{"text":"shw all schedule changes over the past week","refused":null}
+{"text":"pull up schedule changes over the past week","refused":null}
+{"text":"take me to DB 52 pls","refused":null}
+{"text":"take me to ESMDB 68 pls","refused":null}
+{"text":"take me to EDB 73 pls","refused":null}
+{"text":"take me to MDB 56 pls","refused":null}
+{"text":"take me to SMDB 61 pls","refused":null}
+{"text":"jump to the one-line for edb-59","refused":null}
+{"text":"jump to the one-line for db-86","refused":null}
+{"text":"jump to the one-line for db-58","refused":null}
+{"text":"jump to the one-line for db-71","refused":null}
+{"text":"jump to the one-line for edb-77","refused":null}
+{"text":"pull up ESMDB-68 load schedule","refused":null}
+{"text":"pull up SMDB-61 load schedule","refused":null}
+{"text":"pull up EDB-73 load schedule","refused":null}
+{"text":"pull up MCC-84 load schedule","refused":null}
+{"text":"pull up DB-52 load schedule","refused":null}
+{"text":"take me to the single line diagram pls","refused":null}
+{"text":"jump to the single line diagram pls","refused":null}
+{"text":"shw the single line diagram pls","refused":null}
+{"text":"open the single line diagram pls","refused":null}
+{"text":"pull up the single line diagram pls","refused":null}
+{"text":"shw the BOQ now","refused":null}
+{"text":"open the BOQ now","refused":null}
+{"text":"take me to the BOQ now","refused":null}
+{"text":"jump to the BOQ now","refused":null}
+{"text":"pull up the BOQ now","refused":null}
+{"text":"shw DB 64 on the floor plan","refused":null}
+{"text":"shw EDB 77 on the floor plan","refused":null}
+{"text":"shw DB 71 on the floor plan","refused":null}
+{"text":"shw EDB 59 on the floor plan","refused":null}
+{"text":"shw DB 86 on the floor plan","refused":null}
+{"text":"add 6 spare ways to DB 64","refused":null}
+{"text":"add 2 spare ways to DB 64","refused":null}
+{"text":"add 4 spare ways to DB 86","refused":null}
+{"text":"add 3 spare ways to DB 64","refused":null}
+{"text":"add 6 spare ways to DB 58","refused":null}
+{"text":"leave 3 spares on db-52 pls","refused":null}
+{"text":"leave 4 spares on db-52 pls","refused":null}
+{"text":"leave 6 spares on mcc-84 pls","refused":null}
+{"text":"leave 2 spares on smdb-61 pls","refused":null}
+{"text":"leave 3 spares on edb-73 pls","refused":null}
+{"text":"put 4 more outgoing ways onto EDB-77","refused":null}
+{"text":"put 4 more outgoing ways onto EDB-59","refused":null}
+{"text":"put 4 more outgoing ways onto DB-86","refused":null}
+{"text":"put 6 more outgoing ways onto DB-86","refused":null}
+{"text":"put 4 more outgoing ways onto DB-71","refused":null}
+{"text":"tap DB-85 off MDB 51","refused":null}
+{"text":"tap EDB-66 off ESMDB 62","refused":null}
+{"text":"tap EDB-66 off SMDB 54","refused":null}
+{"text":"tap EDB-81 off SMDB 54","refused":null}
+{"text":"tap EDB-81 off MDB 63","refused":null}
+{"text":"new final DB edb-81 fed from ESMDB-62","refused":null}
+{"text":"new final DB db-53 fed from ESMDB-62","refused":null}
+{"text":"new final DB db-65 fed from ESMDB-62","refused":null}
+{"text":"new final DB db-65 fed from SMDB-79","refused":null}
+{"text":"new final DB db-53 fed from SMDB-54","refused":null}
+{"text":"take EDB-81 off the busbar of MDB 51","refused":null}
+{"text":"take DB-78 off the busbar of ESMDB 62","refused":null}
+{"text":"take DB-65 off the busbar of SMDB 67","refused":null}
+{"text":"take DB-85 off the busbar of MDB 51","refused":null}
+{"text":"take DB-53 off the busbar of ESMDB 62","refused":null}
+{"text":"re-feed DB 86 from SMDB-67 instead","refused":null}
+{"text":"re-feed DB 64 from MDB-63 instead","refused":null}
+{"text":"re-feed EDB 77 from SMDB-79 instead","refused":null}
+{"text":"re-feed DB 86 from SMDB-79 instead","refused":null}
+{"text":"re-feed DB 64 from MDB-51 instead","refused":null}
+{"text":"shift edb-77 to tap off SMDB-54","refused":null}
+{"text":"shift db-71 to tap off SMDB-67","refused":null}
+{"text":"shift db-71 to tap off ESMDB-62","refused":null}
+{"text":"shift db-86 to tap off SMDB-67","refused":null}
+{"text":"shift db-58 to tap off MDB-51","refused":null}
+{"text":"supply DB-86 downstream of SMDB 54","refused":null}
+{"text":"supply EDB-59 downstream of SMDB 54","refused":null}
+{"text":"supply DB-58 downstream of SMDB 79","refused":null}
+{"text":"supply EDB-59 downstream of ESMDB 62","refused":null}
+{"text":"supply DB-71 downstream of SMDB 79","refused":null}
+{"text":"clone DB 86 as DB-78 pls","refused":null}
+{"text":"clone EDB 77 as DB-53 pls","refused":null}
+{"text":"clone DB 86 as DB-53 pls","refused":null}
+{"text":"clone EDB 59 as DB-85 pls","refused":null}
+{"text":"clone EDB 77 as EDB-66 pls","refused":null}
+{"text":"dup db-58 to make DB-65","refused":null}
+{"text":"dup db-64 to make DB-65","refused":null}
+{"text":"dup db-71 to make DB-85","refused":null}
+{"text":"dup edb-59 to make DB-78","refused":null}
+{"text":"dup db-58 to make DB-53","refused":null}
+{"text":"drop outgoing way esmdb-68-c2 pls","refused":null}
+{"text":"drop outgoing way db-52-c1 pls","refused":null}
+{"text":"drop outgoing way smdb-61-c2 pls","refused":null}
+{"text":"drop outgoing way mcc-84-c5 pls","refused":null}
+{"text":"drop outgoing way edb-73-c3 pls","refused":null}
+{"text":"remove spare way ESMDB-68-C2 from the schedule","refused":null}
+{"text":"remove spare way MCC-84-C5 from the schedule","refused":null}
+{"text":"remove spare way DB-52-C1 from the schedule","refused":null}
+{"text":"remove spare way SMDB-61-C2 from the schedule","refused":null}
+{"text":"remove spare way EDB-73-C3 from the schedule","refused":null}
+{"text":"wht MCCB rating should I use for DB 52?","refused":"engineering-value"}
+{"text":"wht MCCB rating should I use for MDB 56?","refused":"engineering-value"}
+{"text":"wht MCCB rating should I use for ESMDB 68?","refused":"engineering-value"}
+{"text":"wht MCCB rating should I use for MCC 84?","refused":"engineering-value"}
+{"text":"wht MCCB rating should I use for EDB 73?","refused":"engineering-value"}
+{"text":"size the 4P incomer for smdb-61 pls","refused":"engineering-value"}
+{"text":"size the 4P incomer for mcc-84 pls","refused":"engineering-value"}
+{"text":"size the 4P incomer for mdb-56 pls","refused":"engineering-value"}
+{"text":"size the 4P incomer for esmdb-68 pls","refused":"engineering-value"}
+{"text":"size the 4P incomer for db-52 pls","refused":"engineering-value"}
+{"text":"upsize the sub-main cable feeding DB-86","refused":"engineering-value"}
+{"text":"upsize the sub-main cable feeding DB-58","refused":"engineering-value"}
+{"text":"upsize the sub-main cable feeding EDB-59","refused":"engineering-value"}
+{"text":"upsize the sub-main cable feeding EDB-77","refused":"engineering-value"}
+{"text":"upsize the sub-main cable feeding DB-71","refused":"engineering-value"}
+{"text":"put a 3P+N 4C x 120 cable on SMDB 61","refused":"engineering-value"}
+{"text":"put a 3P+N 4C x 120 cable on MDB 56","refused":"engineering-value"}
+{"text":"put a 3P+N 4C x 185 cable on EDB 73","refused":"engineering-value"}
+{"text":"put a 3P+N 4C x 70 cable on MCC 84","refused":"engineering-value"}
+{"text":"put a 3P+N 4C x 185 cable on SMDB 61","refused":"engineering-value"}
+{"text":"fit a 100A MCCB on EDB-77","refused":"engineering-value"}
+{"text":"fit a 160A MCCB on DB-58","refused":"engineering-value"}
+{"text":"fit a 250A MCCB on DB-71","refused":"engineering-value"}
+{"text":"fit a 63A MCCB on DB-86","refused":"engineering-value"}
+{"text":"fit a 250A MCCB on EDB-59","refused":"engineering-value"}
+{"text":"recommend an ACB rating for mdb-63 incomer","refused":"engineering-value"}
+{"text":"recommend an ACB rating for smdb-79 incomer","refused":"engineering-value"}
+{"text":"recommend an ACB rating for esmdb-62 incomer","refused":"engineering-value"}
+{"text":"recommend an ACB rating for smdb-67 incomer","refused":"engineering-value"}
+{"text":"recommend an ACB rating for smdb-54 incomer","refused":"engineering-value"}
+{"text":"pck a TPN breaker for MCC 84 riser","refused":"engineering-value"}
+{"text":"pck a TPN breaker for MDB 56 riser","refused":"engineering-value"}
+{"text":"pck a TPN breaker for SMDB 61 riser","refused":"engineering-value"}
+{"text":"pck a TPN breaker for ESMDB 68 riser","refused":"engineering-value"}
+{"text":"pck a TPN breaker for EDB 73 riser","refused":"engineering-value"}
+{"text":"set the ELCB and breaker rating on EDB-59 to 100 A","refused":"engineering-value"}
+{"text":"set the ELCB and breaker rating on DB-86 to 63 A","refused":"engineering-value"}
+{"text":"set the ELCB and breaker rating on DB-58 to 63 A","refused":"engineering-value"}
+{"text":"set the ELCB and breaker rating on DB-64 to 63 A","refused":"engineering-value"}
+{"text":"set the ELCB and breaker rating on EDB-59 to 40 A","refused":"engineering-value"}
+{"text":"upgrade the incomer on db-52 to 160 amps","refused":"engineering-value"}
+{"text":"upgrade the incomer on smdb-61 to 160 amps","refused":"engineering-value"}
+{"text":"upgrade the incomer on mdb-56 to 630 amps","refused":"engineering-value"}
+{"text":"upgrade the incomer on mcc-84 to 400 amps","refused":"engineering-value"}
+{"text":"upgrade the incomer on mdb-56 to 250 amps","refused":"engineering-value"}
+{"text":"assign 80 kVA load to ESMDB 68","refused":"engineering-value"}
+{"text":"assign 80 kVA load to EDB 73","refused":"engineering-value"}
+{"text":"assign 80 kVA load to DB 52","refused":"engineering-value"}
+{"text":"assign 125 kVA load to MCC 84","refused":"engineering-value"}
+{"text":"assign 125 kVA load to ESMDB 68","refused":"engineering-value"}
+{"text":"estimate the VCB cable size for ESMDB-62","refused":"engineering-value"}
+{"text":"estimate the ATS cable size for MDB-63","refused":"engineering-value"}
+{"text":"estimate the sub-main cable size for SMDB-67","refused":"engineering-value"}
+{"text":"estimate the ATS cable size for SMDB-54","refused":"engineering-value"}
+{"text":"estimate the VCB cable size for SMDB-54","refused":"engineering-value"}
+{"text":"choose a 3P+N MCB rating for DB-52-C1","refused":"engineering-value"}
+{"text":"choose a 3P+N MCB rating for ESMDB-68-C2","refused":"engineering-value"}
+{"text":"choose a 3P MCB rating for SMDB-61-C2","refused":"engineering-value"}
+{"text":"choose a 3P MCB rating for ESMDB-68-C2","refused":"engineering-value"}
+{"text":"choose a 3P MCB rating for DB-52-C1","refused":"engineering-value"}
+{"text":"suggest an RCD protective device rating for db-86","refused":"engineering-value"}
+{"text":"suggest an RCD protective device rating for db-71","refused":"engineering-value"}
+{"text":"suggest an RCD protective device rating for edb-77","refused":"engineering-value"}
+{"text":"suggest an RCD protective device rating for db-64","refused":"engineering-value"}
+{"text":"suggest an RCD protective device rating for db-58","refused":"engineering-value"}
+{"text":"auto-size the rising main busbar for MDB-63","refused":"engineering-value"}
+{"text":"auto-size the rising main busbar for ESMDB-62","refused":"engineering-value"}
+{"text":"auto-size the rising main busbar for SMDB-79","refused":"engineering-value"}
+{"text":"auto-size the rising main busbar for SMDB-67","refused":"engineering-value"}
+{"text":"auto-size the rising main busbar for MDB-51","refused":"engineering-value"}
+{"text":"rate the ATS incomer at MCC 84 for 60 kW","refused":"engineering-value"}
+{"text":"rate the ATS incomer at EDB 73 for 90 kW","refused":"engineering-value"}
+{"text":"rate the ATS incomer at DB 52 for 150 kW","refused":"engineering-value"}
+{"text":"rate the ATS incomer at MCC 84 for 90 kW","refused":"engineering-value"}
+{"text":"rate the ATS incomer at DB 52 for 60 kW","refused":"engineering-value"}
+{"text":"sz the 150 sqmm feeder cble on db-86","refused":"engineering-value"}
+{"text":"sz the 50 sqmm feeder cble on edb-59","refused":"engineering-value"}
+{"text":"sz the 95 sqmm feeder cble on db-58","refused":"engineering-value"}
+{"text":"sz the 150 sqmm feeder cble on edb-77","refused":"engineering-value"}
+{"text":"sz the 35 sqmm feeder cble on db-71","refused":"engineering-value"}
+{"text":"calculate the fault withstand rating for MDB 51 VCB","refused":"engineering-value"}
+{"text":"calculate the fault withstand rating for MDB 63 VCB","refused":"engineering-value"}
+{"text":"calculate the fault withstand rating for ESMDB 62 VCB","refused":"engineering-value"}
+{"text":"calculate the fault withstand rating for SMDB 79 VCB","refused":"engineering-value"}
+{"text":"calculate the fault withstand rating for SMDB 54 VCB","refused":"engineering-value"}
+{"text":"upsze the feeder breaker on DB-58 pls","refused":"engineering-value"}
+{"text":"upsze the feeder breaker on DB-64 pls","refused":"engineering-value"}
+{"text":"upsze the feeder breaker on DB-71 pls","refused":"engineering-value"}
+{"text":"upsze the feeder breaker on DB-86 pls","refused":"engineering-value"}
+{"text":"upsze the feeder breaker on EDB-77 pls","refused":"engineering-value"}
+{"text":"delete EDB-77 and DB-53 from the job","refused":"edit"}
+{"text":"delete DB-64 and EDB-81 from the job","refused":"edit"}
+{"text":"delete DB-86 and DB-78 from the job","refused":"edit"}
+{"text":"delete EDB-59 and EDB-66 from the job","refused":"edit"}
+{"text":"delete DB-64 and DB-78 from the job","refused":"edit"}
+{"text":"remove Wing East and all its boards","refused":"edit"}
+{"text":"remove Tower G and all its boards","refused":"edit"}
+{"text":"remove Block 11 and all its boards","refused":"edit"}
+{"text":"remove Tower H and all its boards","refused":"edit"}
+{"text":"remove Annex 2 and all its boards","refused":"edit"}
+{"text":"delete 2F in Tower G","refused":"edit"}
+{"text":"delete GF in Tower H","refused":"edit"}
+{"text":"delete RF in Tower H","refused":"edit"}
+{"text":"delete 2F in Annex 2","refused":"edit"}
+{"text":"delete 3F in Villa 31","refused":"edit"}
+{"text":"just pull up the incomer board SMDB-536","refused":null}
+{"text":"plz pull up the incomer board SMDB-628","refused":null}
+{"text":"go ahead and pull up the incomer board ESMDB-603","refused":null}
+{"text":"plz pull up the incomer board SMDB-536","refused":null}
+{"text":"pls help pull up the incomer board SMDB-442","refused":null}
+{"text":"can u pull up the incomer board SMDB-442","refused":null}
+{"text":"jump straight to main LV panel EMDB 595","refused":null}
+{"text":"jump straight to main LV panel SMDB 442","refused":null}
+{"text":"jump straight to main LV panel MDB 615","refused":null}
+{"text":"jump straight to main LV panel MDB 520","refused":null}
+{"text":"jump straight to main LV panel MDB 410","refused":null}
+{"text":"jump straight to main LV panel SMDB 536","refused":null}
+{"text":"bring up esmdb-603 on the single line","refused":null}
+{"text":"bring up smdb-442 on the single line","refused":null}
+{"text":"bring up db-405 on the single line","refused":null}
+{"text":"bring up smdb-628 on the single line","refused":null}
+{"text":"bring up db-619 on the single line","refused":null}
+{"text":"bring up edb-471 on the single line","refused":null}
+{"text":"locate riser board MCC-632 on the floor plan","refused":null}
+{"text":"locate riser board SMDB-465 on the floor plan","refused":null}
+{"text":"locate riser board SMDB-578 on the floor plan","refused":null}
+{"text":"locate riser board DB-421 on the floor plan","refused":null}
+{"text":"locate riser board ESMDB-488 on the floor plan","refused":null}
+{"text":"locate riser board DB-644 on the floor plan","refused":null}
+{"text":"show me the ESMDB boards on GF","refused":null}
+{"text":"show me the MDB boards on B1","refused":null}
+{"text":"show me the MDB boards on 4F","refused":null}
+{"text":"show me the SMDB boards on GF","refused":null}
+{"text":"show me the MCC boards on RF","refused":null}
+{"text":"which EMDB panels exist in this job","refused":null}
+{"text":"which EMCC panels exist in this job","refused":null}
+{"text":"which ESMDB panels exist in this job","refused":null}
+{"text":"which DB panels exist in this job","refused":null}
+{"text":"which MDB panels exist in this job","refused":null}
+{"text":"find all boards sitting on 1F","refused":null}
+{"text":"find all boards sitting on 2F","refused":null}
+{"text":"find all boards sitting on GF","refused":null}
+{"text":"find all boards sitting on 4F","refused":null}
+{"text":"find all boards sitting on 3F","refused":null}
+{"text":"inspect essential board EDB-509 details","refused":null}
+{"text":"inspect essential board EDB-471 details","refused":null}
+{"text":"inspect essential board EMCC-674 details","refused":null}
+{"text":"inspect essential board EDB-589 details","refused":null}
+{"text":"inspect essential board ESMDB-488 details","refused":null}
+{"text":"what is the prospective fault current at DB-512","refused":null}
+{"text":"what is the prospective fault current at EDB-471","refused":null}
+{"text":"what is the prospective fault current at SMDB-536","refused":null}
+{"text":"what is the prospective fault current at SMDB-442","refused":null}
+{"text":"what is the prospective fault current at SMDB-628","refused":null}
+{"text":"give me the max demand and loading on ESMDB 488","refused":null}
+{"text":"give me the max demand and loading on DB 644","refused":null}
+{"text":"give me the max demand and loading on SMDB 578","refused":null}
+{"text":"give me the max demand and loading on EMDB 595","refused":null}
+{"text":"give me the max demand and loading on SMDB 465","refused":null}
+{"text":"go ahead and flag circuits exceeding voltage drop on DB-619","refused":null}
+{"text":"can u flag circuits exceeding voltage drop on DB-438","refused":null}
+{"text":"just flag circuits exceeding voltage drop on DB-405","refused":null}
+{"text":"go ahead and flag circuits exceeding voltage drop on DB-512","refused":null}
+{"text":"plz flag circuits exceeding voltage drop on SMDB-536","refused":null}
+{"text":"which final circuits fail voltage drop limits","refused":null}
+{"text":"which outgoing feeders fail voltage drop limits","refused":null}
+{"text":"which sub-main feeders fail voltage drop limits","refused":null}
+{"text":"which branch circuits fail voltage drop limits","refused":null}
+{"text":"which outgoing ways fail voltage drop limits","refused":null}
+{"text":"find overloaded circuits on smdb-578","refused":null}
+{"text":"find overloaded circuits on emdb-595","refused":null}
+{"text":"find overloaded circuits on smdb-465","refused":null}
+{"text":"find overloaded circuits on edb-661","refused":null}
+{"text":"find overloaded circuits on db-644","refused":null}
+{"text":"show any final circuits over fault rating","refused":null}
+{"text":"show any outgoing ways over fault rating","refused":null}
+{"text":"show any riser feeds over fault rating","refused":null}
+{"text":"show any sub-main feeders over fault rating","refused":null}
+{"text":"show any outgoing feeders over fault rating","refused":null}
+{"text":"pls help check if anything is failing on this job","refused":null}
+{"text":"plz check if anything is failing right now","refused":null}
+{"text":"go ahead and check if anything is failing in the model","refused":null}
+{"text":"just check if anything is failing for compliance","refused":null}
+{"text":"can u check if anything is failing for compliance","refused":null}
+{"text":"what changed since yesterday","refused":null}
+{"text":"what changed since the last save","refused":null}
+{"text":"what changed in this session","refused":null}
+{"text":"what changed on the boards today","refused":null}
+{"text":"what changed in the latest edits","refused":null}
+{"text":"give me the overall site load summary","refused":null}
+{"text":"give me the total project demand overview","refused":null}
+{"text":"give me the connected load and MD summary","refused":null}
+{"text":"give me the high-level job totals","refused":null}
+{"text":"can u switch to the one-line drawing","refused":null}
+{"text":"plz switch to the single-line diagram","refused":null}
+{"text":"plz switch to the power schematic","refused":null}
+{"text":"just switch to the one-line drawing","refused":null}
+{"text":"can u switch to the SLD canvas","refused":null}
+{"text":"would you switch to the riser SLD","refused":null}
+{"text":"take me to the circuit schedule table","refused":null}
+{"text":"take me to the LV load sheet","refused":null}
+{"text":"take me to the load schedule","refused":null}
+{"text":"take me to the distribution board schedule","refused":null}
+{"text":"take me to the board schedules","refused":null}
+{"text":"take me to the panel schedule sheet","refused":null}
+{"text":"plz open up the CAD markup screen","refused":null}
+{"text":"can u open up the 2D CAD drawing","refused":null}
+{"text":"go ahead and open up the CAD markup screen","refused":null}
+{"text":"go ahead and open up the plan view","refused":null}
+{"text":"can u open up the CAD markup screen","refused":null}
+{"text":"pls help open up the 2D CAD drawing","refused":null}
+{"text":"go to the tender BOQ","refused":null}
+{"text":"go to the cost takeoff table","refused":null}
+{"text":"go to the bill of quantities","refused":null}
+{"text":"go to the material schedule","refused":null}
+{"text":"go to the equipment quantities","refused":null}
+{"text":"go to the BOQ takeoff","refused":null}
+{"text":"plz pull up the revision history tab","refused":null}
+{"text":"can u pull up the submission documents","refused":null}
+{"text":"pls help pull up the transmittal list","refused":null}
+{"text":"go ahead and pull up the issued drawings log","refused":null}
+{"text":"can u pull up the transmittal list","refused":null}
+{"text":"plz pull up the issued drawings log","refused":null}
+{"text":"head over to project settings","refused":null}
+{"text":"head over to design defaults","refused":null}
+{"text":"head over to system preferences","refused":null}
+{"text":"head over to calculation defaults","refused":null}
+{"text":"head over to supply parameters","refused":null}
+{"text":"head over to app settings","refused":null}
+{"text":"can u open the relay coordination curves","refused":null}
+{"text":"pls help open the cable schedule","refused":null}
+{"text":"would you open the arc flash report","refused":"not-supported"}
+{"text":"go ahead and open the arc flash report","refused":"not-supported"}
+{"text":"go ahead and open the calc report","refused":null}
+{"text":"would you open the earthing grid calc","refused":null}
+{"text":"pls help drop 6 spare ways into MDB-410","refused":null}
+{"text":"go ahead and drop 2 spare ways into SMDB-536","refused":null}
+{"text":"just drop 2 spare ways into DB-619","refused":null}
+{"text":"just drop 6 spare ways into SMDB-536","refused":null}
+{"text":"just drop 3 spare ways into DB-405","refused":null}
+{"text":"would you drop 2 spare ways into MCC-554","refused":null}
+{"text":"insert 3 ELCB circuits on MDB 520","refused":null}
+{"text":"insert 3 3P+N lighting circuits on EDB 509","refused":null}
+{"text":"insert 3 power socket circuits on EDB 509","refused":null}
+{"text":"insert 6 motor starter circuits on EMDB 595","refused":null}
+{"text":"insert 8 power socket circuits on DB 493","refused":null}
+{"text":"insert 2 ELCB circuits on ESMDB 488","refused":null}
+{"text":"would you clone SMDB-504 and call the duplicate DB-673","refused":null}
+{"text":"go ahead and clone ESMDB-652 and call the duplicate SMDB-676","refused":null}
+{"text":"go ahead and clone MCC-611 and call the duplicate DB-673","refused":null}
+{"text":"just clone MCC-611 and call the duplicate SMDB-676","refused":null}
+{"text":"pls help clone DB-462 and call the duplicate DB-673","refused":null}
+{"text":"go ahead and clone MCC-611 and call the duplicate DB-671","refused":null}
+{"text":"add an ATS board named SMDB-692 fed by SMDB-442","refused":null}
+{"text":"add an ATS board named ESMDB-698 fed by MDB-410","refused":null}
+{"text":"add an ATS board named EMDB-699 fed by MDB-520","refused":null}
+{"text":"add an ATS board named DB-681 fed by MDB-410","refused":null}
+{"text":"add an ATS board named SMDB-692 fed by EMDB-595","refused":null}
+{"text":"add an ATS board named MCC-697 fed by SMDB-536","refused":null}
+{"text":"re-route EDB-471 so it is fed from MDB-615","refused":null}
+{"text":"re-route EMCC-674 so it is fed from ESMDB-603","refused":null}
+{"text":"re-route DB-493 so it is fed from SMDB-536","refused":null}
+{"text":"re-route EDB-471 so it is fed from ESMDB-603","refused":null}
+{"text":"re-route DB-619 so it is fed from ESMDB-603","refused":null}
+{"text":"re-route DB-438 so it is fed from EMDB-595","refused":null}
+{"text":"plz scrap redundant board esmdb-603","refused":null}
+{"text":"just scrap redundant board mdb-410","refused":null}
+{"text":"just scrap redundant board db-438","refused":null}
+{"text":"just scrap redundant board db-512","refused":null}
+{"text":"plz scrap redundant board db-405","refused":null}
+{"text":"pls help scrap redundant board db-512","refused":null}
+{"text":"go ahead and wipe out all boards on 3F in Annex C","refused":"edit"}
+{"text":"go ahead and wipe out all boards on 4F in Plantroom 2","refused":"edit"}
+{"text":"pls help wipe out all boards on GF in Car Park","refused":"edit"}
+{"text":"delete EDB-471 and EMDB-595 together right now","refused":"edit"}
+{"text":"delete DB-405 and SMDB-628 together right now","refused":"edit"}
+{"text":"delete EDB-471 and SMDB-442 together right now","refused":"edit"}
+{"text":"which downstream boards hang off EMDB-595","refused":null}
+{"text":"which downstream boards hang off MDB-410","refused":null}
+{"text":"which downstream boards hang off ESMDB-603","refused":null}
+{"text":"which downstream boards hang off MDB-520","refused":null}
+{"text":"which downstream boards hang off SMDB-628","refused":null}
+{"text":"which downstream boards hang off SMDB-536","refused":null}
+{"text":"list every sub-board tapped off the MDB 615 busbar","refused":null}
+{"text":"list every sub-board tapped off the SMDB 536 busbar","refused":null}
+{"text":"list every sub-board tapped off the EMDB 595 busbar","refused":null}
+{"text":"list every sub-board tapped off the SMDB 628 busbar","refused":null}
+{"text":"list every sub-board tapped off the MDB 410 busbar","refused":null}
+{"text":"list every sub-board tapped off the SMDB 442 busbar","refused":null}
+{"text":"show all DBs supplied by riser panel MDB-520","refused":null}
+{"text":"show all DBs supplied by riser panel MDB-410","refused":null}
+{"text":"show all DBs supplied by riser panel SMDB-442","refused":null}
+{"text":"show all DBs supplied by riser panel ESMDB-603","refused":null}
+{"text":"show all DBs supplied by riser panel SMDB-536","refused":null}
+{"text":"show all DBs supplied by riser panel SMDB-628","refused":null}
+{"text":"tap a new riser board ESMDB-698 off SMDB-628","refused":null}
+{"text":"tap a new riser board ESMDB-698 off MDB-410","refused":null}
+{"text":"tap a new riser board DB-684 off MDB-410","refused":null}
+{"text":"tap a new riser board MCC-697 off MDB-410","refused":null}
+{"text":"tap a new riser board EMDB-699 off ESMDB-603","refused":null}
+{"text":"tap a new riser board DB-689 off MDB-615","refused":null}
+{"text":"cascade EDB-695 downstream under mdb-520","refused":null}
+{"text":"cascade EMDB-699 downstream under emdb-595","refused":null}
+{"text":"cascade EMDB-699 downstream under smdb-536","refused":null}
+{"text":"cascade MCC-697 downstream under smdb-628","refused":null}
+{"text":"cascade MCC-697 downstream under mdb-615","refused":null}
+{"text":"cascade DB-689 downstream under mdb-615","refused":null}
+{"text":"shift DB-619 onto the ESMDB-603 rising main","refused":null}
+{"text":"shift DB-438 onto the EMDB-595 rising main","refused":null}
+{"text":"shift DB-619 onto the MDB-615 rising main","refused":null}
+{"text":"shift MCC-554 onto the EMDB-595 rising main","refused":null}
+{"text":"shift EMCC-674 onto the MDB-410 rising main","refused":null}
+{"text":"shift DB-567 onto the ESMDB-603 rising main","refused":null}
+{"text":"generate 75 sub-boards across Plantroom 2 under SMDB-628","refused":null}
+{"text":"generate 120 sub-boards across Block D under SMDB-628","refused":null}
+{"text":"generate 75 sub-boards across Podium West under SMDB-628","refused":null}
+{"text":"generate 100 sub-boards across Block D under SMDB-536","refused":null}
+{"text":"plz issue a new revision for IFC stage 2","refused":null}
+{"text":"pls help issue a new revision for preliminary coordination","refused":null}
+{"text":"would you issue a new revision for preliminary coordination","refused":null}
+{"text":"can u issue a new revision for IFC stage 2","refused":null}
+{"text":"go ahead and issue a new revision for authority submission rev C","refused":null}
+{"text":"can u issue a new revision for client comment closeout","refused":null}
+{"text":"freeze the design and stamp revision issued for construction","refused":null}
+{"text":"freeze the design and stamp revision Rev B for tender","refused":null}
+{"text":"freeze the design and stamp revision IFC stage 2","refused":null}
+{"text":"freeze the design and stamp revision authority submission rev C","refused":null}
+{"text":"freeze the design and stamp revision as-built handover","refused":null}
+{"text":"log an IFC release noted as as-built handover","refused":null}
+{"text":"log an IFC release noted as authority submission rev C","refused":null}
+{"text":"log an IFC release noted as Rev B for tender","refused":null}
+{"text":"log an IFC release noted as preliminary coordination","refused":null}
+{"text":"log an IFC release noted as value engineering update","refused":null}
+{"text":"cut a tender revision called authority submission rev C","refused":null}
+{"text":"cut a tender revision called value engineering update","refused":null}
+{"text":"cut a tender revision called IFC stage 2","refused":null}
+{"text":"cut a tender revision called Rev B for tender","refused":null}
+{"text":"cut a tender revision called issued for construction","refused":null}
+{"text":"publish as-built rev with description authority submission rev C","refused":null}
+{"text":"publish as-built rev with description preliminary coordination","refused":null}
+{"text":"publish as-built rev with description Rev B for tender","refused":null}
+{"text":"publish as-built rev with description as-built handover","refused":null}
+{"text":"publish as-built rev with description value engineering update","refused":null}
+{"text":"create revision snapshot: issued for construction","refused":null}
+{"text":"create revision snapshot: authority submission rev C","refused":null}
+{"text":"create revision snapshot: IFC stage 2","refused":null}
+{"text":"create revision snapshot: client comment closeout","refused":null}
+{"text":"create revision snapshot: preliminary coordination","refused":null}
+{"text":"pls help bump the rev for issued for construction","refused":null}
+{"text":"would you bump the rev for Rev B for tender","refused":null}
+{"text":"can u bump the rev for issued for construction","refused":null}
+{"text":"plz bump the rev for value engineering update","refused":null}
+{"text":"go ahead and bump the rev for IFC stage 2","refused":null}
+{"text":"mark formal submission rev as-built handover","refused":null}
+{"text":"mark formal submission rev Rev B for tender","refused":null}
+{"text":"mark formal submission rev value engineering update","refused":null}
+{"text":"mark formal submission rev preliminary coordination","refused":null}
+{"text":"would you add a 6.6 kV ring main switchboard upstream of SMDB-442","refused":null}
+{"text":"plz add a 33 kV VCB panel upstream of MDB-615","refused":null}
+{"text":"go ahead and add a 33 kV VCB panel upstream of SMDB-442","refused":null}
+{"text":"plz add a 33 kV VCB panel upstream of SMDB-442","refused":null}
+{"text":"plz add a 11 kV load break switch upstream of MDB-410","refused":null}
+{"text":"just add a 22 kV load break switch upstream of SMDB-442","refused":null}
+{"text":"install MV unit MV-SWG-1 feeding MDB-410","refused":"edit"}
+{"text":"install MV unit GEN-2 feeding SMDB-628","refused":"edit"}
+{"text":"install MV unit MV-SWG-1 feeding SMDB-536","refused":"edit"}
+{"text":"install MV unit MV-SWG-1 feeding SMDB-442","refused":"edit"}
+{"text":"install MV unit RMU-7 feeding MDB-615","refused":"edit"}
+{"text":"install MV unit RMU-7 feeding MDB-410","refused":"edit"}
+{"text":"put a 33 kV VCB incomer ahead of SMDB-442","refused":"engineering-value"}
+{"text":"put a 11 kV VCB incomer ahead of MDB-410","refused":"engineering-value"}
+{"text":"put a 11 kV VCB incomer ahead of MDB-520","refused":"engineering-value"}
+{"text":"put a 11 kV VCB incomer ahead of SMDB-536","refused":"engineering-value"}
+{"text":"put a 22 kV VCB incomer ahead of MDB-520","refused":"engineering-value"}
+{"text":"put a 11 kV VCB incomer ahead of MDB-615","refused":"engineering-value"}
+{"text":"create a step-down transformer TX-3 supplying MDB-615","refused":null}
+{"text":"create a step-down transformer TX-3 supplying MDB-410","refused":null}
+{"text":"create a step-down transformer TX-5 supplying ESMDB-603","refused":null}
+{"text":"create a step-down transformer TX-8 supplying SMDB-628","refused":null}
+{"text":"create a step-down transformer TX-5 supplying SMDB-536","refused":null}
+{"text":"insert an MV metering panel in Basement S/S","refused":"edit"}
+{"text":"insert an MV metering panel in North sub","refused":"edit"}
+{"text":"insert an MV metering panel in S/S 2","refused":"edit"}
+{"text":"insert an MV metering panel in Main S/S","refused":"edit"}
+{"text":"insert an MV metering panel in Unit S/S 1","refused":"edit"}
+{"text":"build a 11 kV ring loop connecting VCB-2 to Unit S/S 1","refused":null}
+{"text":"build a 33 kV ring loop connecting VCB-2 to North sub","refused":null}
+{"text":"build a 33 kV ring loop connecting VCB-2 to S/S 2","refused":null}
+{"text":"build a 22 kV ring loop connecting VCB-2 to S/S 2","refused":null}
+{"text":"build a 22 kV ring loop connecting RMU-4 to Basement S/S","refused":null}
+{"text":"add a unit substation with MV feeder cubicle on GF","refused":"edit"}
+{"text":"add a unit substation with MV switchgear lineup on 3F","refused":"edit"}
+{"text":"add a unit substation with load break switch on 4F","refused":null}
+{"text":"add a unit substation with MV feeder cubicle on 3F","refused":"edit"}
+{"text":"add a unit substation with ring main switchboard on RF","refused":null}
+{"text":"tie a 6.6 kV PV and BESS feeder into RMU-7","refused":null}
+{"text":"tie a 11 kV PV and BESS feeder into GEN-2","refused":null}
+{"text":"tie a 11 kV PV and BESS feeder into VCB-2","refused":null}
+{"text":"tie a 11 kV PV and BESS feeder into MV-SWG-1","refused":"edit"}
+{"text":"would you size the main ELCB on SMDB-536","refused":null}
+{"text":"just size the main ACB incomer on MDB-410","refused":"engineering-value"}
+{"text":"go ahead and size the main ACB incomer on DB-619","refused":"engineering-value"}
+{"text":"plz size the main MCCB on EDB-589","refused":"engineering-value"}
+{"text":"can u size the main RCD breaker on ESMDB-603","refused":"engineering-value"}
+{"text":"plz size the main MCCB on MDB-410","refused":"engineering-value"}
+{"text":"change the SMDB-578 incomer to 1250 A","refused":"edit"}
+{"text":"change the SMDB-578 incomer to 125 A","refused":"edit"}
+{"text":"change the MDB-520 incomer to 315 A","refused":"edit"}
+{"text":"change the DB-493 incomer to 315 A","refused":"edit"}
+{"text":"change the DB-567 incomer to 1250 A","refused":"edit"}
+{"text":"change the DB-493 incomer to 800 A","refused":"edit"}
+{"text":"specify a 4C 150 mm2 armored feeder for esmdb-603","refused":"engineering-value"}
+{"text":"specify a 4C 25 mm2 armored feeder for smdb-536","refused":"engineering-value"}
+{"text":"specify a 3C 240 mm2 armored feeder for mdb-410","refused":"engineering-value"}
+{"text":"specify a 4C 95 mm2 armored feeder for mdb-410","refused":"engineering-value"}
+{"text":"specify a 3C 240 mm2 armored feeder for smdb-536","refused":"engineering-value"}
+{"text":"specify a 3C 240 mm2 armored feeder for edb-589","refused":"engineering-value"}
+{"text":"set the diversity factor on EDB-509 to 0.9","refused":"engineering-value"}
+{"text":"set the diversity factor on ESMDB-488 to 0.8","refused":"engineering-value"}
+{"text":"set the diversity factor on MDB-520 to 0.85","refused":"engineering-value"}
+{"text":"set the diversity factor on ESMDB-488 to 0.9","refused":"engineering-value"}
+{"text":"set the diversity factor on SMDB-578 to 0.8","refused":"engineering-value"}
+{"text":"set the diversity factor on EDB-661 to 0.7","refused":"engineering-value"}
+{"text":"dial in O/C and E/F relay setting on RMU-4 to 0.25","refused":null}
+{"text":"dial in earth fault relay setting on RMU-4 to 0.4","refused":null}
+{"text":"dial in O/C and E/F relay setting on GEN-2 to 0.5","refused":null}
+{"text":"dial in IDMT O/C relay setting on MV-SWG-1 to 0.4","refused":"edit"}
+{"text":"dial in earth fault relay setting on MV-SWG-1 to 0.5","refused":"edit"}
+{"text":"choose the step-down tx rating in kVA for EMDB-595","refused":"engineering-value"}
+{"text":"choose the step-down tx rating in kVA for MDB-410","refused":"engineering-value"}
+{"text":"choose the step-down tx rating in kVA for MDB-615","refused":"engineering-value"}
+{"text":"choose the step-down tx rating in kVA for ESMDB-603","refused":"engineering-value"}
+{"text":"choose the step-down tx rating in kVA for SMDB-536","refused":"engineering-value"}
+{"text":"make the ATS on MCC 554 rated at 500 A","refused":"engineering-value"}
+{"text":"make the ATS on DB 438 rated at 500 A","refused":"engineering-value"}
+{"text":"make the ATS on SMDB 628 rated at 630 A","refused":"engineering-value"}
+{"text":"make the ATS on MDB 410 rated at 315 A","refused":"engineering-value"}
+{"text":"make the ATS on DB 405 rated at 500 A","refused":"engineering-value"}
+{"text":"assign a connected load of 110 kW to EDB-509","refused":"engineering-value"}
+{"text":"assign a connected load of 350 kW to EDB-509","refused":"engineering-value"}
+{"text":"assign a connected load of 350 kW to DB-421","refused":"engineering-value"}
+{"text":"assign a connected load of 350 kW to SMDB-578","refused":"engineering-value"}
+{"text":"assign a connected load of 240 kW to MDB-520","refused":"engineering-value"}
+{"text":"plz opne edb 589 on sld","refused":null}
+{"text":"plz opne smdb 628 on sld","refused":null}
+{"text":"plz opne smdb 536 on sld","refused":null}
+{"text":"plz opne esmdb 603 on sld","refused":null}
+{"text":"plz opne mcc 554 on sld","refused":null}
+{"text":"plz opne db 512 on sld","refused":null}
+{"text":"chk pscc & vd on d.b. db 512","refused":null}
+{"text":"chk pscc & vd on d.b. db 405","refused":null}
+{"text":"chk pscc & vd on d.b. db 567","refused":null}
+{"text":"chk pscc & vd on d.b. db 493","refused":null}
+{"text":"chk pscc & vd on d.b. db 421","refused":null}
+{"text":"chk pscc & vd on d.b. db 438","refused":null}
+{"text":"add 8 spare ckts to mdb-520 plz","refused":null}
+{"text":"add 4 spare ckts to edb-661 plz","refused":null}
+{"text":"add 5 spare ckts to smdb-465 plz","refused":null}
+{"text":"add 2 spare ckts to mcc-632 plz","refused":null}
+{"text":"add 8 spare ckts to db-421 plz","refused":null}
+{"text":"add 3 spare ckts to smdb-465 plz","refused":null}
+{"text":"shw all EDB on GF","refused":null}
+{"text":"shw all EDB on 1F","refused":null}
+{"text":"shw all ESMDB on 3F","refused":null}
+{"text":"shw all MCC on 4F","refused":null}
+{"text":"shw all EMCC on B2","refused":null}
+{"text":"shw all MCC on B2","refused":null}
+{"text":"any ckt over vd limt on db 512","refused":null}
+{"text":"any ckt over vd limt on edb 471","refused":null}
+{"text":"any ckt over vd limt on mcc 554","refused":null}
+{"text":"any ckt over vd limt on db 619","refused":null}
+{"text":"any ckt over vd limt on db 405","refused":null}
+{"text":"run design chks plz right now","refused":null}
+{"text":"run design chks plz in the model","refused":null}
+{"text":"run design chks plz before submission","refused":null}
+{"text":"run design chks plz on this job","refused":null}
+{"text":"run design chks plz for compliance","refused":null}
+{"text":"go to boq screen","refused":null}
+{"text":"go to boq tbl screen","refused":null}
+{"text":"go to b.o.q screen","refused":null}
+{"text":"go to bill of qty screen","refused":null}
+{"text":"go to matl takeoff screen","refused":null}
+{"text":"wht boards r fed frm mdb-520","refused":null}
+{"text":"wht boards r fed frm mdb-410","refused":null}
+{"text":"wht boards r fed frm mdb-615","refused":null}
+{"text":"wht boards r fed frm esmdb-603","refused":null}
+{"text":"wht boards r fed frm smdb-442","refused":null}
+{"text":"convert 350 kW to MW for me","refused":"engineering-value"}
+{"text":"convert 240 kW to HP for me","refused":"engineering-value"}
+{"text":"convert 110 kW to kVA at 0.85 pf for me","refused":"engineering-value"}
+{"text":"convert 45 kW to BTU per hour for me","refused":"engineering-value"}
+{"text":"convert 110 kW to MW for me","refused":"engineering-value"}
+{"text":"draft a meeting minutes for the client","refused":null}
+{"text":"draft a client cover email for the client","refused":"not-supported"}
+{"text":"draft a narrative design report for the client","refused":null}
+{"text":"draft a tender specification for the client","refused":null}
+{"text":"draft a method statement for the client","refused":null}
+{"text":"plz explain how harmonics affect neutral sizing","refused":"not-supported"}
+{"text":"can u explain why earthing impedance matters","refused":null}
+{"text":"pls help explain three phase power triangle","refused":null}
+{"text":"just explain transformer vector groups","refused":null}
+{"text":"tell me a joke about engineers","refused":null}
+{"text":"what time is it in Dubai","refused":null}
+{"text":"good morning, how are you","refused":null}
+{"text":"thanks a lot, catch you later","refused":null}
+{"text":"read out the max demand for SMDB-3640","refused":null}
+{"text":"check the peak load for SMDB-4210","refused":null}
+{"text":"read out the max demand for DB-3288","refused":null}
+{"text":"read out the MD for DB-4418","refused":null}
+{"text":"tell me the max demand for SMDB-3095","refused":null}
+{"text":"give me the MD for MCC-4680","refused":null}
+{"text":"pull up the peak load for MDB-3002","refused":null}
+{"text":"read out the max demand for MCC-4680","refused":null}
+{"text":"how much load demand is DB 4192 pulling right now","refused":null}
+{"text":"how much max dem is MCC 4490 pulling pls","refused":null}
+{"text":"how much demand is DB 4192 pulling right now","refused":null}
+{"text":"how much demand is DB 3390 pulling thx","refused":null}
+{"text":"how much dmd current is MCC 4490 pulling thanks","refused":null}
+{"text":"how much dmd current is MCC 3165 pulling pls","refused":null}
+{"text":"how much max dem is DB 3390 pulling pls","refused":null}
+{"text":"how much dmd current is DB 4192 pulling right now","refused":null}
+{"text":"quick check db-3142 connected and demand load","refused":null}
+{"text":"quick check db-3014 dmd amps","refused":null}
+{"text":"could you mdb-3900 connected and demand load","refused":null}
+{"text":"pls edb-4520 dmd amps","refused":null}
+{"text":"can u db-4025 max dem kva","refused":null}
+{"text":"pls esmdb-4835 MD figure","refused":null}
+{"text":"pls edb-3315 dmd amps","refused":null}
+{"text":"do you have the MD kW on d.b. DB-3844 pls","refused":null}
+{"text":"do you have the kVA dmd on d.b. ESMDB-3720 thanks","refused":null}
+{"text":"do you have the net demand on d.b. DB-4192 pls","refused":null}
+{"text":"do you have the kVA dmd on d.b. DB-4192 pls","refused":null}
+{"text":"do you have the max demand on d.b. DB-4760 right now","refused":null}
+{"text":"do you have the kVA dmd on d.b. DB-3390 pls","refused":null}
+{"text":"do you have the kVA dmd on d.b. DB-4760 for me","refused":null}
+{"text":"read out the entire scheme max demand","refused":null}
+{"text":"pull up the entire scheme max demand","refused":null}
+{"text":"pull up the entire scheme kVA demand","refused":null}
+{"text":"show the entire scheme connected load and demand","refused":null}
+{"text":"tell me the site-wide connected load and demand","refused":null}
+{"text":"read out the overall total dmd","refused":null}
+{"text":"read out the whole project kVA demand","refused":null}
+{"text":"give me the overall kVA demand","refused":null}
+{"text":"kindly total MD across the whole installation","refused":null}
+{"text":"kindly total MD across the entire site","refused":null}
+{"text":"pls sum of connected and demand across the entire site","refused":null}
+{"text":"kindly combined max dem across the entire site","refused":null}
+{"text":"pls total demand current across the entire site","refused":null}
+{"text":"quick check total demand current across the entire site","refused":null}
+{"text":"kindly overall kva demand across the all boards","refused":null}
+{"text":"plz total demand current across the whole installation","refused":null}
+{"text":"how high is the full building kva load demand pls","refused":null}
+{"text":"how high is the overall MD thanks","refused":null}
+{"text":"how high is the combined MD pls","refused":null}
+{"text":"how high is the full building MD for me","refused":null}
+{"text":"how high is the full building max demand thanks","refused":null}
+{"text":"how high is the overall kva load demand pls","refused":null}
+{"text":"how high is the total max demand thanks","refused":null}
+{"text":"need a total kva summary for the full scheme thanks","refused":null}
+{"text":"need a max dem summary for the full scheme right now","refused":null}
+{"text":"need a total kva summary for the site right now","refused":null}
+{"text":"need a load demand summary for the site right now","refused":null}
+{"text":"need a total kva summary for the full scheme pls","refused":null}
+{"text":"need a total kva summary for the site thx","refused":null}
+{"text":"need a total kva summary for the full scheme right now","refused":null}
+{"text":"pull up the kva demand for level B1","refused":null}
+{"text":"give me the dmd load for level 2F","refused":null}
+{"text":"check the max demand for level RF","refused":null}
+{"text":"pull up the kva demand for level 3F","refused":null}
+{"text":"check the dmd load for level GF","refused":null}
+{"text":"give me the kva demand for level B1","refused":null}
+{"text":"pull up the total demand for level 1F","refused":null}
+{"text":"tell me the MD for level 3F","refused":null}
+{"text":"quick check 1f load demand thanks","refused":null}
+{"text":"can u 2f max dem pls","refused":null}
+{"text":"could you rf MD kva thx","refused":null}
+{"text":"quick check gf max dem thx","refused":null}
+{"text":"can u 2f MD kva pls","refused":null}
+{"text":"kindly gf MD kva thanks","refused":null}
+{"text":"how much dmd is on the ground floor thx","refused":null}
+{"text":"how much dmd is on the ground floor pls","refused":null}
+{"text":"how much dmd is on the g/f right now","refused":null}
+{"text":"how much MD is on the ground floor thx","refused":null}
+{"text":"how much dmd is on the ground level thanks","refused":null}
+{"text":"show first floor demand load pls","refused":null}
+{"text":"show 1st floor demand load thanks","refused":null}
+{"text":"give me level one kva demand pls","refused":null}
+{"text":"need first floor kva demand thanks","refused":null}
+{"text":"kindly MD on the basement level","refused":null}
+{"text":"kindly dmd figure on the lower basement","refused":null}
+{"text":"pls MD on the lower basement","refused":null}
+{"text":"quick check max demand on the lower basement","refused":null}
+{"text":"tell me the roof max demand right now","refused":null}
+{"text":"pull up the roof level max demand thanks","refused":null}
+{"text":"pull up the rooftop kva dmd right now","refused":null}
+{"text":"rank the DBs by max demand","refused":null}
+{"text":"rank the MDBs by kva demand","refused":null}
+{"text":"order the MDBs by demand load","refused":null}
+{"text":"compare the ESMDBs by peak dmd","refused":null}
+{"text":"order the MCCs by max demand","refused":null}
+{"text":"compare the MCCs by peak dmd","refused":null}
+{"text":"rank the MCCs by peak dmd","refused":null}
+{"text":"list the ESMDBs by demand load","refused":null}
+{"text":"sort the DBs by kva demand","refused":null}
+{"text":"which mdb units have the top kva demand thanks","refused":null}
+{"text":"which esmdb units have the heaviest kva demand for me","refused":null}
+{"text":"which db units have the heaviest kva demand right now","refused":null}
+{"text":"which smdb units have the biggest kva demand for me","refused":null}
+{"text":"which mdb units have the top MD thanks","refused":null}
+{"text":"which esmdb units have the top dmd thanks","refused":null}
+{"text":"which db units have the top max dem right now","refused":null}
+{"text":"plz show top the sub main boards by kva dmd","refused":null}
+{"text":"quick check order the sub mains by MD","refused":null}
+{"text":"quick check show top the sub main boards by kva dmd","refused":null}
+{"text":"quick check rank the sub main boards by MD","refused":null}
+{"text":"pls rank the sub mains by MD","refused":null}
+{"text":"can u order the sub main boards by MD","refused":null}
+{"text":"could you order the sub-main panels by kva dmd","refused":null}
+{"text":"list the main boards with the largest max demand","refused":null}
+{"text":"show the main boards with the highest max demand","refused":null}
+{"text":"find the main boards with the highest max demand","refused":null}
+{"text":"find the main panels with the highest MD","refused":null}
+{"text":"give me the main boards with the largest max demand","refused":null}
+{"text":"give me the main lv boards with the biggest MD","refused":null}
+{"text":"show the main boards with the biggest kva demand","refused":null}
+{"text":"show the diversity currently set on DB-3014","refused":null}
+{"text":"give me the diversity currently set on SMDB-3095","refused":null}
+{"text":"read out the diversity factor currently set on SMDB-3640","refused":null}
+{"text":"show the DF currently set on MCC-4680","refused":null}
+{"text":"check the diversity factor currently set on DB-3288","refused":null}
+{"text":"show the diversity currently set on MDB-3900","refused":null}
+{"text":"check the DF currently set on SMDB-3095","refused":null}
+{"text":"check the diversity factor currently set on DB-3142","refused":null}
+{"text":"plz ESMDB 3720 div setting thx","refused":null}
+{"text":"plz MDB 3410 demand factor pls","refused":null}
+{"text":"can u EDB 4890 div setting pls","refused":null}
+{"text":"can u MCC 4490 demand factor pls","refused":null}
+{"text":"can u DB 3390 DF value thx","refused":null}
+{"text":"quick check ESMDB 3720 demand factor for me","refused":null}
+{"text":"quick check DB 3390 demand factor right now","refused":null}
+{"text":"plz DB 3844 applied diversity for me","refused":null}
+{"text":"show all boards that have a diversity configured right now","refused":null}
+{"text":"find all boards that have a diversity applied thanks","refused":null}
+{"text":"check all boards that have a non-unity DF configured for me","refused":null}
+{"text":"list all boards that have a demand factor entered pls","refused":null}
+{"text":"list all boards that have a DF entered thanks","refused":null}
+{"text":"check all boards that have a diversity entered thx","refused":null}
+{"text":"find all boards that have a demand factor configured right now","refused":null}
+{"text":"check the DF values across all MCCs right now","refused":null}
+{"text":"show the div values across all DBs thx","refused":null}
+{"text":"give me the DF values across all MCCs for me","refused":null}
+{"text":"give me the DF values across all ESMDBs thanks","refused":null}
+{"text":"check the DF values across all EDBs thanks","refused":null}
+{"text":"check the DF values across all EDBs right now","refused":null}
+{"text":"check the demand factor values across all MDBs pls","refused":null}
+{"text":"override demand factor on SMDB-3640 to 0.88","refused":null}
+{"text":"update DF on MCC-3775 to 0.88","refused":null}
+{"text":"put the div factor on SMDB-4210 to 0.55","refused":null}
+{"text":"update demand factor on DB-3142 to 0.88","refused":null}
+{"text":"override DF on DB-3288 to 0.78","refused":null}
+{"text":"update DF on DB-4418 to 0.65","refused":null}
+{"text":"override DF on DB-3288 to 0.88","refused":null}
+{"text":"put diversity on DB-3288 to 0.65","refused":"engineering-value"}
+{"text":"could you trim the load on SMDB 4080 to 140 kW","refused":"engineering-value"}
+{"text":"quick check adjust the load on MCC 3165 to 320 kva","refused":"engineering-value"}
+{"text":"quick check change the load on DB 4192 to 35 kVA","refused":"edit"}
+{"text":"could you trim the load on DB 3844 to 210 kva","refused":"engineering-value"}
+{"text":"plz adjust the load on SMDB 4915 to 60 kVA","refused":"engineering-value"}
+{"text":"kindly trim the load on DB 4192 to 35 kW","refused":"engineering-value"}
+{"text":"could you cap the load on SMDB 4080 to 95 kva","refused":"engineering-value"}
+{"text":"plz adjust the load on SMDB 4080 to 140 kW","refused":"engineering-value"}
+{"text":"assume the cos phi of SMDB-4210 to 0.94","refused":null}
+{"text":"adjust the cos phi of EDB-4520 to 0.91","refused":null}
+{"text":"assume the power factor of MCC-4680 to 0.82","refused":null}
+{"text":"raise the cos phi of EDB-3315 to 0.86","refused":null}
+{"text":"adjust the pf of EDB-4520 to 0.88","refused":null}
+{"text":"assume the pf of MCC-3775 to 0.94","refused":null}
+{"text":"raise the pf of DB-3014 to 0.82","refused":null}
+{"text":"what diversity factor should we put for smdb-3250 for me","refused":"engineering-value"}
+{"text":"what demand factor ought to be applied for db-4192 for me","refused":null}
+{"text":"what demand factor should we put for esmdb-4960 for me","refused":"engineering-value"}
+{"text":"what demand factor should i use for db-4760 for me","refused":"engineering-value"}
+{"text":"what diversity factor ought to be applied for smdb-3250 for me","refused":null}
+{"text":"what demand factor do you recommend for db-3390 right now","refused":"engineering-value"}
+{"text":"what DF is allowed for edb-3585 pls","refused":null}
+{"text":"decide on a suitable demand factor for DB-3014","refused":null}
+{"text":"suggest a suitable demand factor for DB-3014","refused":"engineering-value"}
+{"text":"decide on a suitable DF for EDB-4520","refused":null}
+{"text":"suggest a suitable demand factor for EDB-4520","refused":"engineering-value"}
+{"text":"suggest a suitable diversity for DB-3014","refused":"engineering-value"}
+{"text":"suggest a suitable demand factor for DB-4025","refused":"engineering-value"}
+{"text":"decide on a suitable demand factor for DB-3142","refused":null}
+{"text":"cut the kva load on MCC-4490 so it fits 1250 kVA","refused":"engineering-value"}
+{"text":"derate the max dem on DB-4192 so it fits 80 kVA","refused":null}
+{"text":"scale down the kva load on SMDB-3250 so it fits 315 kW","refused":"engineering-value"}
+{"text":"cut the demand on SMDB-4080 so it fits 2000 kVA","refused":"engineering-value"}
+{"text":"lower the max dem on DB-3844 so it fits 315 kVA","refused":null}
+{"text":"cut the kva load on SMDB-4080 so it fits 80 kva","refused":"engineering-value"}
+{"text":"scale down the kva load on ESMDB-4960 so it fits 80 kva","refused":"engineering-value"}
+{"text":"pls size the supply breaker for the max demand on DB-4025","refused":"engineering-value"}
+{"text":"pls pick the transformer for the MD on SMDB-4210","refused":"engineering-value"}
+{"text":"could you size the transformer for the peak load on ESMDB-4835","refused":"engineering-value"}
+{"text":"quick check select the incomer for the MD on SMDB-3095","refused":"engineering-value"}
+{"text":"plz size the feeder cable for the MD on MCC-3775","refused":"engineering-value"}
+{"text":"pls pick the transformer for the MD on MDB-3002","refused":"engineering-value"}
+{"text":"kindly download the load schedule to xlsx","refused":"not-supported"}
+{"text":"quick check dump the load schedule to CSV","refused":null}
+{"text":"pls save the MD summary to xlsx","refused":null}
+{"text":"pls save the load schedule to CSV","refused":null}
+{"text":"quick check save the demand sheet to xlsx","refused":null}
+{"text":"kindly dump the max demand table to CSV","refused":null}
+{"text":"plz dump the max demand table to PDF","refused":null}
+{"text":"email the load assessment to the consultant thanks","refused":"not-supported"}
+{"text":"send the load assessment to the team thx","refused":null}
+{"text":"send the MD schedule to the client thanks","refused":null}
+{"text":"email the demand figures to the client for me","refused":"not-supported"}
+{"text":"share the load assessment to the team for me","refused":null}
+{"text":"share the MD schedule by mail for me","refused":null}
+{"text":"send the load assessment to the consultant thanks","refused":null}
+{"text":"hardcopy a load schedule for ESMDB-4835 right now","refused":null}
+{"text":"hardcopy a MD printout for DB-3014 for me","refused":null}
+{"text":"print a load schedule for DB-3014 thanks","refused":null}
+{"text":"print a load schedule for DB-4418 for me","refused":null}
+{"text":"print a d.b. demand sheet for SMDB-3640 pls","refused":null}
+{"text":"hardcopy a load schedule for DB-4418 right now","refused":null}

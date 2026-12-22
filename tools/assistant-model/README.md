@@ -170,3 +170,10 @@ Provider terms for the Gemini-drafted wording: checked by the user on 2026-12-22
 | Design wording test (343) | 326 (95 %), 105 / 105 | 322 (94 %), 105 / 105 | not run |
 
 Result: the repair is only partial. The old test recovered from 90 % to 93 % (still short of 95 %, 125 of 138 refusals refused), but the basic skills test fell from 84 % to 76 % and the design test slipped 1 point, so the "do not lose the new sets" condition is not met. Rules first on the old test stays at 97 % with every refusal refused. The model is not ready to ship. Next idea (not run): oversample the old refusals and project-details lines instead of lowering the share of new data, or rebalance with a smaller learning rate over more iterations. Reports: `r13-*.md`.
+
+## Combined reader (reading order plan, step 5a)
+
+- `checks.guard(sentence, new_order=True)` is the Python copy of the app's reworked guard (`src/assistant/guard.ts`): read-only questions about a calculated figure, a revision name such as "IFC stage 2" and one loose single-target delete or move are let through; several targets, level moves, mixed requests and requests to choose or set a value stay refused. `guard(sentence)` without the flag is unchanged.
+- `guard-parity.jsonl` holds the app guard's outcome for every line of the five test sets (`testset`, `-change`, `-design`, `-skills`, `-load`). `guard-parity.test.ts` regenerates it (`WRITE=1` rewrites) and `checks_test.py` compares the Python guard with it, so the two guards cannot drift apart.
+- `score.py --combined` scores the app's reading order: reworked guard, then the rules reader's cached output, then the model for lines the rules call unclear, then `tidy()`. It implies `--checks --rules-first` and reads `.venv/rules-<set>-combined.jsonl`, made with `WRITE=1 COMBINED=1 npx vitest run tools/assistant-model/rules-readings.test.ts` (every set read with the app's real reader).
+- Not scored yet: the combined reader with the round 12 adapter (plan step 5b, one job at a time).
