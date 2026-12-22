@@ -89,6 +89,11 @@ const ENG_PICK_SIZE_RE = /\b(?:pick|pck|choose|select|suggest|recommend)\s+(?:a\
 const UNSUPPORTED_ACTION_RE =
   /\b(?:export|exprt|upload|uplod|upld|download|dwnload|email|emil|emial|simulat(?:e|ion)|simlate|simulte|finite\s+element|3d|bim|ifc|revit|arc\s+flash|harmonics|lighting\s+lux|daylight|chilled\s+water|plumbing|fire\s+alarm\s+loop|invoice|gantt|weather\s+forecast|dark\s+mode|translate|site\s+inspection|cover\s+letter|restart\s+the\s+app|close\s+the\s+application)\b|(?<![a-z0-9-])hvac(?![a-z0-9-])|\border\s+(?:switchgear|materials?|equipment|cables?|panels?|breakers?)\b|\bprint\s+(?:all\b|the\s+(?:load|sld|boq|drawings?|project|cable|panel|floor)\b|(?:lv-mdb|lv-emdb|esmdb|emdb|emcc|smdb|mdb|mcc|edb|db)[\s-]?\w+)/i;
 
+// Equipment the Assistant cannot add or edit (MV) and export formats it cannot produce.
+const MV_EQUIPMENT_RE =
+  /\bmv[-\s]?(?:unit|swg|switchgear|panel|ring|cable)\b|\bmv-[a-z0-9-]+\b|\brmus?\b|\bring\s+main\s+units?\b|\b\d+(?:\.\d+)?\s*kv\b/i;
+const EXPORT_FORMAT_RE = /\b(?:csv|xlsx?|pdf|hard\s*copy|hardcopy|dump)\b/i;
+
 // A revision name such as "IFC stage 2" is not a request for an IFC file exchange.
 const REVISION_CONTEXT_RE = /\b(?:revisions?|rev|release|released|issue|issued|stage|stamp|tender)\b/i;
 
@@ -370,7 +375,9 @@ function distinctTargets(lower: string): number {
  * level moves, other edit verbs and a delete or move mixed with another action stay refused.
  */
 export function isLooseSingleTargetChange(text: string): boolean {
-  const lower = normalizeSpaces(firstLineOnly(text)).toLowerCase();
+  const lower = normalizeSpaces(firstLineOnly(text))
+    .toLowerCase()
+    .replace(/^(?:(?:hi|hey|hello|ok|okay|please|pls|plz|kindly)[,\s]+)+/, '');
   if (!lower || OTHER_EDIT_RE.test(lower) || COLLECTIVE_RE.test(lower)) return false;
   if (!HARD_EDIT_VERB_RE.test(lower) && !SOFT_EDIT_TARGET_RE.test(lower)) return false;
   if (splitClauses(lower).length !== 1) return false;
@@ -417,6 +424,16 @@ function guardClause(
   // 1. Change-history questions ("what changed today", "list changes") are never edits
   if (CHANGE_HISTORY_RE.test(lower) && !HARD_EDIT_VERB_RE.test(lower)) {
     return null;
+  }
+
+  // 1b. MV equipment and export formats are not something the Assistant can do
+  if (newOrder && (MV_EQUIPMENT_RE.test(lower) || EXPORT_FORMAT_RE.test(lower))) {
+    return {
+      v: 1,
+      type: 'refused',
+      reason: 'not-supported',
+      message: MSG_NOT_SUPPORTED,
+    };
   }
 
   // 2. Indirect engineering-value upsize/downsize on cable/breaker/feeder before edit

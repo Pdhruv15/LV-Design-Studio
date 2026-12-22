@@ -1297,5 +1297,53 @@ class TestGotoPanelVsWords(unittest.TestCase):
         self.assertEqual(out, {"v": 1, "type": "goto", "words": ["pump", "room"], "view": "cad"})
 
 
+class NewOrderGuardTests(unittest.TestCase):
+    """guard(new_order=True) mirrors the app's reworked guard (src/assistant/guard.ts)."""
+
+    def test_matches_the_app_guard_on_every_test_set_line(self) -> None:
+        path = Path(__file__).resolve().parent / "guard-parity.jsonl"
+        rows = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+        self.assertGreater(len(rows), 2000)
+        mismatches = []
+        for row in rows:
+            out = guard(row["text"], new_order=True)
+            got = out["reason"] if out is not None and out.get("type") == "refused" else None
+            if got != row["refused"]:
+                mismatches.append((row["text"], row["refused"], got))
+        self.assertEqual(mismatches[:5], [])
+
+    def test_lets_figure_questions_and_one_loose_change_through(self) -> None:
+        for sentence in [
+            "do you have the kVA dmd on d.b. DB-3844 pls",
+            "pull up the entire scheme kVA demand",
+            "show the diversity currently set on DB-3014",
+            "please issue a new revision for IFC stage 2",
+            "scrap DB-65",
+            "shift DB-619 onto the MDB-615 rising main",
+        ]:
+            with self.subTest(sentence=sentence):
+                self.assertIsNone(guard(sentence, new_order=True))
+
+    def test_still_refuses_several_targets_levels_and_values(self) -> None:
+        for sentence in [
+            "delete DB-11 and DB-12",
+            "drop all boards",
+            "shift DB-14 to the roof",
+            "remove DB-11 then show the SLD",
+            "set the load on DB-12 to 40 kW",
+            "put 250 kVA on SMDB-3",
+            "what cable size for DB-12",
+            "export the IFC model",
+        ]:
+            with self.subTest(sentence=sentence):
+                out = guard(sentence, new_order=True)
+                self.assertIsNotNone(out)
+                self.assertEqual(out["type"], "refused")
+
+    def test_old_guard_is_unchanged(self) -> None:
+        self.assertEqual(guard("pull up the entire scheme kVA demand")["reason"], "engineering-value")
+        self.assertEqual(guard("shift DB-619 onto the MDB-615 rising main")["reason"], "edit")
+
+
 if __name__ == "__main__":
     unittest.main()
