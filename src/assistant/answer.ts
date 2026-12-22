@@ -346,6 +346,53 @@ function answerProjectSummary(p: Project, run: CalcRun, ctx?: AnswerContext): An
   return makeAnswer(s.name || 'Project summary', rows, ctx);
 }
 
+function answerLoadDemand(p: Project, run: CalcRun, q: Question, ctx?: AnswerContext): Answer {
+  const scoped = q.panel !== undefined || q.level !== undefined || q.boardType !== undefined;
+  if (!scoped) {
+    if (q.diversity) {
+      const rows = p.boards
+        .filter((b) => b.mdDemandFactor !== undefined)
+        .map((b) => ({ label: b.name ? `${b.id} — ${b.name}` : b.id, value: String(b.mdDemandFactor), go: { panel: b.id } }));
+      return makeAnswer('Demand factors set on boards', rows, ctx);
+    }
+    return answerProjectSummary(p, run, ctx);
+  }
+  if (q.panel !== undefined) {
+    const board = findBoard(p, q.panel);
+    if (!board) return makeAnswer(`No panel ${q.panel}.`, [], ctx);
+    const d = getPanelOf(p, run, board.id);
+    const df = board.mdDemandFactor === undefined ? 'not set' : String(board.mdDemandFactor);
+    const rows: AnswerRow[] = q.diversity
+      ? [
+          { label: 'Board demand factor', value: df },
+          ...p.feeders
+            .filter((f) => f.boardId === board.id && f.demandFactor !== 1)
+            .map((f) => ({ label: f.name ? `${f.id} — ${f.name}` : f.id, value: String(f.demandFactor) })),
+        ]
+      : [
+          { label: 'Maximum demand', value: [fmt(d.demandKw, 'kW'), fmt(d.demandKva, 'kVA')].filter(Boolean).join(' / ') || undefined },
+          { label: 'Demand current', value: fmt(d.currentA, 'A') },
+          { label: 'Board demand factor', value: df },
+        ];
+    return makeAnswer(d.name ? `${d.id} — ${d.name}` : d.id, rows, ctx);
+  }
+  const boardById = new Map<string, Board>(p.boards.map((b) => [b.id, b]));
+  let panels = listPanelsOf(p);
+  const level = q.level;
+  const type = q.boardType;
+  if (level) panels = panels.filter((row) => { const b = boardById.get(row.id); return b ? boardMatchesLevel(p, b, level) : false; });
+  if (type) panels = panels.filter((row) => boardMatchesType(row.kind, type));
+  panels = [...panels].sort((a, b) => (b.demandKva ?? b.demandKw ?? 0) - (a.demandKva ?? a.demandKw ?? 0));
+  const rows: AnswerRow[] = panels.map((row) => {
+    const b = boardById.get(row.id);
+    const value = q.diversity
+      ? b?.mdDemandFactor === undefined ? 'not set' : String(b.mdDemandFactor)
+      : [fmt(row.demandKw, 'kW'), fmt(row.demandKva, 'kVA')].filter(Boolean).join(' / ') || undefined;
+    return { label: row.name ? `${row.id} — ${row.name}` : row.id, value, go: { panel: row.id } };
+  });
+  return makeAnswer(q.diversity ? 'Demand factors' : 'Maximum demand, highest first', rows, ctx);
+}
+
 export function answerQuestion(p: Project, run: CalcRun, q: Question, ctx?: AnswerContext): Answer {
   switch (q.tool) {
     case 'list_panels':
@@ -358,6 +405,8 @@ export function answerQuestion(p: Project, run: CalcRun, q: Question, ctx?: Answ
       return answerRunChecks(p, run, q, ctx);
     case 'project_summary':
       return answerProjectSummary(p, run, ctx);
+    case 'load_demand':
+      return answerLoadDemand(p, run, q, ctx);
     case 'list_changes':
       return makeAnswer(
         'Changes are listed under Reports → Changes.',

@@ -52,6 +52,7 @@ const QUESTION_TOOLS: Record<QuestionTool, true> = {
   project_summary: true,
   run_checks: true,
   list_changes: true,
+  load_demand: true,
 };
 
 const REFUSED_REASONS: Record<RefusedReason, true> = {
@@ -212,6 +213,7 @@ const KEYS_QUESTION: Record<keyof Question, true> = {
   feeds: true,
   filter: true,
   failing: true,
+  diversity: true,
   since: true,
 };
 const KEYS_FILTER: Record<keyof FilterObj, true> = {
@@ -256,7 +258,9 @@ export const NEW_CLASSES = [
 ] as const;
 export type NewClassName = (typeof NEW_CLASSES)[number];
 export const ALL_CLASSES_V2 = [...ALL_CLASSES, ...NEW_CLASSES] as const;
-export type AnyClassName = ClassName | NewClassName;
+/** Technical skills (stage 1, load assessment): classes beyond the create / change set. */
+export const SKILL_CLASSES = ['question.load_demand'] as const;
+export type AnyClassName = ClassName | NewClassName | (typeof SKILL_CLASSES)[number];
 
 /** Map any Reading to one of the 15 test classes (or 'unclear'). */
 export function classOf(reading: Reading, _tag?: string): AnyClassName | 'unclear' {
@@ -325,6 +329,8 @@ export function classOf(reading: Reading, _tag?: string): AnyClassName | 'unclea
           return 'question.run_checks';
         case 'list_changes':
           return 'question.list_changes';
+        case 'load_demand':
+          return 'question.load_demand';
         default: {
           const _exhaustive: never = reading.question.tool;
           return _exhaustive;
@@ -619,6 +625,9 @@ function validateQuestion(q: unknown, errors: string[]): void {
   if (q.failing !== undefined && typeof q.failing !== 'boolean') {
     errors.push('question.failing: must be a boolean');
   }
+  if (q.diversity !== undefined && typeof q.diversity !== 'boolean') {
+    errors.push('question.diversity: must be a boolean');
+  }
   if (q.since !== undefined && !hasKey(SINCE_VALUES, q.since)) {
     errors.push('question.since: invalid since value');
   }
@@ -860,6 +869,8 @@ export function describeReading(reading: Reading): string {
           return 'run compliance checks';
         case 'list_changes':
           return q.since ? `list changes (${q.since})` : 'list recent changes';
+        case 'load_demand':
+          return `show ${q.diversity ? 'demand factors' : 'maximum demand'} for ${q.panel ?? q.level ?? q.boardType ?? 'project'}`;
       }
       break;
     }
