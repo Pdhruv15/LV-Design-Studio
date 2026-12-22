@@ -1,0 +1,1161 @@
+{"text":"check the maximum demand of ESMDB-2315","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"ESMDB-2315"}}}
+{"text":"give me the dmd of EDB-1290","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-1290"}}}
+{"text":"show the diversified load of MDB-1600","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-1600"}}}
+{"text":"show the kVA demand of MCC-2445","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MCC-2445"}}}
+{"text":"give me the max demand of DB-1624","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1624"}}}
+{"text":"give me the max demand of SMDB-1120","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-1120"}}}
+{"text":"tell me the demand current of DB-1185","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1185"}}}
+{"text":"tell me the maximum demand of EDB-1290","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-1290"}}}
+{"text":"give me the dmd of DB-1350","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1350"}}}
+{"text":"give me the diversified load of DB-1185","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1185"}}}
+{"text":"show the demand current of DB-2478","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-2478"}}}
+{"text":"what's the kVA demand of ESMDB-2315","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"ESMDB-2315"}}}
+{"text":"give me the demand current of MDB-1010","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-1010"}}}
+{"text":"give me the diversified load of MDB-1010","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-1010"}}}
+{"text":"tell me the diversified load of DB-2735","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-2735"}}}
+{"text":"show the maximum demand of SMDB-1120","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-1120"}}}
+{"text":"what's the maximum demand of SMDB-2250","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-2250"}}}
+{"text":"show the dmd of EDB-2640","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-2640"}}}
+{"text":"check the max dem of EDB-2640","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-2640"}}}
+{"text":"what is the MD of EDB-2640","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-2640"}}}
+{"text":"give me the dmd of ESMDB-2315","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"ESMDB-2315"}}}
+{"text":"what is the kVA demand of DB-1350","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1350"}}}
+{"text":"give me diversified load on MDB-1600","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-1600"}}}
+{"text":"what's MD on DB-2478","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-2478"}}}
+{"text":"tell me dmd on DB-1624","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1624"}}}
+{"text":"check max demand on MDB-1600","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-1600"}}}
+{"text":"show max dem on DB-1350","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1350"}}}
+{"text":"check diversified load on MDB-1600","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-1600"}}}
+{"text":"check max dem on MCC-1830","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MCC-1830"}}}
+{"text":"tell me maximum demand on EDB-2640","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-2640"}}}
+{"text":"check dmd on MCC-2445","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MCC-2445"}}}
+{"text":"tell me max dem on MDB-1600","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-1600"}}}
+{"text":"what's demand current on SMDB-2610","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-2610"}}}
+{"text":"tell me demand current on DB-1185","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1185"}}}
+{"text":"give me MD on SMDB-1120","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-1120"}}}
+{"text":"tell me max demand on SMDB-1120","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-1120"}}}
+{"text":"show dmd on ESMDB-2315","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"ESMDB-2315"}}}
+{"text":"give me max demand on DB-1042","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1042"}}}
+{"text":"what is dmd on MCC-2445","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MCC-2445"}}}
+{"text":"check demand current on MCC-1830","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MCC-1830"}}}
+{"text":"what is max demand on EDB-1290","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-1290"}}}
+{"text":"show max dem on DB-1185","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1185"}}}
+{"text":"check dmd on ESMDB-1990","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"ESMDB-1990"}}}
+{"text":"tell me demand current on EDB-1290","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-1290"}}}
+{"text":"what is DB-1350's max dem","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1350"}}}
+{"text":"what is DB-1350's demand current","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1350"}}}
+{"text":"what is ESMDB-1990's max dem","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"ESMDB-1990"}}}
+{"text":"what is DB-1624's diversified load","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1624"}}}
+{"text":"what is ESMDB-1990's max demand","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"ESMDB-1990"}}}
+{"text":"what is MCC-2445's demand current","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MCC-2445"}}}
+{"text":"what is DB-2478's max demand","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-2478"}}}
+{"text":"what is DB-1624's max demand","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1624"}}}
+{"text":"what is MCC-1830's maximum demand","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MCC-1830"}}}
+{"text":"what is MDB-1010's max dem","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-1010"}}}
+{"text":"what is EDB-1710's max demand","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-1710"}}}
+{"text":"what is DB-2140's kVA demand","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-2140"}}}
+{"text":"what is SMDB-1485's max dem","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-1485"}}}
+{"text":"what is MCC-1830's diversified load","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MCC-1830"}}}
+{"text":"what is SMDB-1120's max dem","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-1120"}}}
+{"text":"what is MDB-1600's dmd","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-1600"}}}
+{"text":"what is MDB-2050's max demand","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-2050"}}}
+{"text":"what is SMDB-1485's diversified load","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-1485"}}}
+{"text":"what is DB-1624's demand current","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1624"}}}
+{"text":"EDB 1290 max demand","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-1290"}}}
+{"text":"DB 2478 MD","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-2478"}}}
+{"text":"EDB 1290 kVA demand","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-1290"}}}
+{"text":"MDB 1010 dmd","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-1010"}}}
+{"text":"MDB 1600 demand current","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-1600"}}}
+{"text":"EDB 1710 max demand","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-1710"}}}
+{"text":"SMDB 2250 max dem","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-2250"}}}
+{"text":"DB 2140 MD","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-2140"}}}
+{"text":"SMDB 1485 diversified load","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-1485"}}}
+{"text":"DB 1042 demand current","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1042"}}}
+{"text":"DB 1042 diversified load","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1042"}}}
+{"text":"SMDB 2610 kVA demand","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-2610"}}}
+{"text":"ESMDB 2315 kVA demand","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"ESMDB-2315"}}}
+{"text":"SMDB 2610 diversified load","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-2610"}}}
+{"text":"DB 1042 dmd","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1042"}}}
+{"text":"DB 1185 max dem","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1185"}}}
+{"text":"EDB 1710 MD","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-1710"}}}
+{"text":"DB 2735 maximum demand","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-2735"}}}
+{"text":"MDB 1600 max demand","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-1600"}}}
+{"text":"EDB 1710 maximum demand","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-1710"}}}
+{"text":"how much dmd is on MCC-2445","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MCC-2445"}}}
+{"text":"how much demand is on DB-2140","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-2140"}}}
+{"text":"how much max demand is on ESMDB-2315","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"ESMDB-2315"}}}
+{"text":"how much max demand is on MDB-2050","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-2050"}}}
+{"text":"how much demand is on SMDB-1120","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-1120"}}}
+{"text":"how much kVA load is on SMDB-1120","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-1120"}}}
+{"text":"how much dmd is on SMDB-2610","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-2610"}}}
+{"text":"how much load is on MDB-1600","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-1600"}}}
+{"text":"how much max demand is on DB-1350","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1350"}}}
+{"text":"how much dmd is on DB-1624","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1624"}}}
+{"text":"how much load is on DB-1185","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1185"}}}
+{"text":"how much kVA load is on EDB-2640","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-2640"}}}
+{"text":"how much dmd is on MCC-1830","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MCC-1830"}}}
+{"text":"how much demand is on MDB-1010","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-1010"}}}
+{"text":"how much demand is on EDB-1710","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-1710"}}}
+{"text":"how much dmd is on SMDB-1120","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-1120"}}}
+{"text":"how much dmd is on MDB-1600","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-1600"}}}
+{"text":"how much dmd is on DB-1185","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1185"}}}
+{"text":"how much load is on ESMDB-2315","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"ESMDB-2315"}}}
+{"text":"how much kVA load is on ESMDB-1990","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"ESMDB-1990"}}}
+{"text":"can you list the kVA demand for SMDB-1485","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-1485"}}}
+{"text":"quick list the max demand for SMDB-1485","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-1485"}}}
+{"text":"quick pull up the maximum demand for DB-1185","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1185"}}}
+{"text":"can you pull up the dmd for MDB-2050","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-2050"}}}
+{"text":"pls give me the demand current for DB-2478","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-2478"}}}
+{"text":"kindly pull up the max demand for DB-2478","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-2478"}}}
+{"text":"can you list the maximum demand for MDB-1600","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-1600"}}}
+{"text":"could you check the kVA demand for EDB-2640","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-2640"}}}
+{"text":"quick give me the demand current for MDB-2050","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-2050"}}}
+{"text":"can you pull up the kVA demand for MDB-1600","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-1600"}}}
+{"text":"kindly check the kVA demand for DB-2478","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-2478"}}}
+{"text":"can you show the MD for EDB-2640","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-2640"}}}
+{"text":"pls check the diversified load for ESMDB-1990","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"ESMDB-1990"}}}
+{"text":"can you pull up the MD for DB-1350","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1350"}}}
+{"text":"could you give me the demand current for DB-1185","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1185"}}}
+{"text":"could you pull up the diversified load for DB-1624","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1624"}}}
+{"text":"please list the diversified load for SMDB-2610","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-2610"}}}
+{"text":"pls pull up the kVA demand for DB-2735","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-2735"}}}
+{"text":"could you give me the demand current for MDB-1010","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-1010"}}}
+{"text":"could you show the dmd for EDB-1290","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-1290"}}}
+{"text":"pls dmd EDB 2640","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-2640"}}}
+{"text":"chk MD DB 1185","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1185"}}}
+{"text":"plz demand current DB 2478","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-2478"}}}
+{"text":"plz max dem SMDB 1485","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-1485"}}}
+{"text":"need diversified load DB 1350","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1350"}}}
+{"text":"qk demand current MCC 1830","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MCC-1830"}}}
+{"text":"qk dmd DB 1624","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1624"}}}
+{"text":"need diversified load DB 1185","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1185"}}}
+{"text":"plz kVA demand SMDB 2610","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-2610"}}}
+{"text":"need demand current EDB 1290","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-1290"}}}
+{"text":"qk max demand MCC 1830","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MCC-1830"}}}
+{"text":"need demand current MDB 1010","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-1010"}}}
+{"text":"need maximum demand MDB 2050","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-2050"}}}
+{"text":"can u diversified load MDB 1010","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-1010"}}}
+{"text":"qk diversified load DB 2140","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-2140"}}}
+{"text":"plz max demand EDB 1290","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-1290"}}}
+{"text":"qk maximum demand EDB 1710","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-1710"}}}
+{"text":"need dmd DB 1185","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1185"}}}
+{"text":"qk maximum demand DB 1185","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1185"}}}
+{"text":"qk kVA demand ESMDB 2315","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"ESMDB-2315"}}}
+{"text":"check MD on edb-1710 thanks","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-1710"}}}
+{"text":"check kVA demand on smdb-2250 thx","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-2250"}}}
+{"text":"check max demand on db-2478 thx","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-2478"}}}
+{"text":"check kVA demand on esmdb-2315 please","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"ESMDB-2315"}}}
+{"text":"check MD on esmdb-2315 thx","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"ESMDB-2315"}}}
+{"text":"check kVA demand on mcc-1830 thx","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MCC-1830"}}}
+{"text":"check dmd on edb-1290 thx","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-1290"}}}
+{"text":"check diversified load on mcc-2445 thanks","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MCC-2445"}}}
+{"text":"check dmd on edb-1710 please","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-1710"}}}
+{"text":"check MD on db-1042 thx","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1042"}}}
+{"text":"check max demand on db-1624 thx","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1624"}}}
+{"text":"check dmd on esmdb-2315 thx","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"ESMDB-2315"}}}
+{"text":"check max demand on edb-2640 thanks","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-2640"}}}
+{"text":"check maximum demand on smdb-1485 plz","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-1485"}}}
+{"text":"check diversified load on db-1185 plz","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1185"}}}
+{"text":"check diversified load on mcc-2445 plz","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MCC-2445"}}}
+{"text":"check maximum demand on db-1350 please","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1350"}}}
+{"text":"check maximum demand on smdb-1120 thanks","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-1120"}}}
+{"text":"give me the demand current on MDB-1010","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-1010"}}}
+{"text":"give me the MD current on MCC-2445","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MCC-2445"}}}
+{"text":"give me the demand current on MCC-2445","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MCC-2445"}}}
+{"text":"give me the diversified current on EDB-1710","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-1710"}}}
+{"text":"give me the max demand amps on DB-1624","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1624"}}}
+{"text":"give me the MD current on ESMDB-1990","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"ESMDB-1990"}}}
+{"text":"give me the max demand amps on DB-2478","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-2478"}}}
+{"text":"give me the diversified current on SMDB-1485","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-1485"}}}
+{"text":"give me the MD current on EDB-1290","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-1290"}}}
+{"text":"give me the demand current on DB-1185","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1185"}}}
+{"text":"give me the demand current on SMDB-1485","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-1485"}}}
+{"text":"give me the demand current on MCC-1830","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MCC-1830"}}}
+{"text":"give me the max demand amps on DB-2140","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-2140"}}}
+{"text":"give me the MD current on DB-1185","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1185"}}}
+{"text":"give me the diversified current on DB-2478","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-2478"}}}
+{"text":"give me the max demand amps on MCC-1830","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MCC-1830"}}}
+{"text":"give me the max demand amps on MDB-1600","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-1600"}}}
+{"text":"give me the MD current on SMDB-1120","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-1120"}}}
+{"text":"give me the demand current on DB-2735","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-2735"}}}
+{"text":"what kVA is EDB-1290 drawing at max demand","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-1290"}}}
+{"text":"what kva is DB-1042 drawing at max demand","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1042"}}}
+{"text":"what kva is MDB-2050 drawing at max demand","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-2050"}}}
+{"text":"what kW is ESMDB-2315 drawing at max demand","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"ESMDB-2315"}}}
+{"text":"what kW is MDB-2050 drawing at max demand","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-2050"}}}
+{"text":"what kva is DB-2735 drawing at max demand","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-2735"}}}
+{"text":"what load is DB-1042 drawing at max demand","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1042"}}}
+{"text":"what kva is DB-1624 drawing at max demand","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1624"}}}
+{"text":"what kva is MDB-1010 drawing at max demand","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-1010"}}}
+{"text":"what kVA is DB-2478 drawing at max demand","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-2478"}}}
+{"text":"what kva is SMDB-2250 drawing at max demand","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-2250"}}}
+{"text":"what load is ESMDB-1990 drawing at max demand","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"ESMDB-1990"}}}
+{"text":"what load is SMDB-2250 drawing at max demand","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-2250"}}}
+{"text":"what kva is DB-1350 drawing at max demand","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1350"}}}
+{"text":"what kva is EDB-2640 drawing at max demand","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-2640"}}}
+{"text":"what kVA is DB-1185 drawing at max demand","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1185"}}}
+{"text":"what kW is ESMDB-1990 drawing at max demand","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"ESMDB-1990"}}}
+{"text":"what load is DB-1350 drawing at max demand","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-1350"}}}
+{"text":"what is the combined MD of the whole job","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"what is the whole max dem of the building","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"what is the overall diversified load of the whole job","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"what is the combined max demand of the building","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"what is the total demand current of the scheme","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"what is the combined kVA demand of the scheme","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"what is the net maximum demand of the building","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"what is the net maximum demand of the project","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"what is the whole MD of the whole job","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"what is the combined maximum demand of the building","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"what is the total maximum demand of the scheme","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"what is the total diversified load of the installation","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"what is the whole demand current of the installation","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"what is the net maximum demand of the site","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"what is the net MD of the scheme","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"what is the total dmd of the installation","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"what is the overall max dem of the installation","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"what is the net dmd of the project","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"can you show the whole max demand","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"could you show the whole dmd","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"kindly list the net MD","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"kindly check the overall MD","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"please give me the total kVA demand","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"can you list the whole MD","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"please show the combined dmd","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"can you check the total demand current","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"quick pull up the whole kVA demand","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"could you pull up the total maximum demand","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"could you show the combined diversified load","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"kindly give me the net kVA demand","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"quick pull up the net MD","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"can you pull up the net kVA demand","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"can you check the combined diversified load","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"could you list the net max demand","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"could you give me the combined demand current","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"net connected load and maximum demand for the whole building","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"whole connected load and maximum demand for the project","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"whole connected load and diversified load across the site","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"overall connected load and MD for the whole building","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"combined connected load and max demand across the site","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"total connected load and demand current overall","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"total connected load and max demand overall","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"whole connected load and demand current across the site","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"net connected load and demand current for the project","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"total connected load and diversified load across the site","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"overall connected load and max demand across the site","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"net connected load and dmd for the whole building","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"combined connected load and max dem overall","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"total connected load and demand current across the site","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"total connected load and MD for the whole building","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"net connected load and max demand across the site","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"give me the building demand current summary","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"give me the site kVA demand summary","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"give me the project max dem summary","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"give me the project dmd summary","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"give me the scheme maximum demand summary","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"give me the scheme dmd summary","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"give me the building max demand summary","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"give me the installation maximum demand summary","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"give me the building diversified load summary","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"give me the installation max demand summary","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"give me the installation kVA demand summary","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"give me the project max demand summary","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"give me the whole job demand current summary","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"give me the whole job MD summary","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"give me the site dmd summary","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"give me the installation MD summary","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"how much total max demand does the project have","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"how much whole load does the project have","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"how much overall dmd does the project have","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"how much total dmd does the project have","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"how much combined dmd does the project have","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"how much net load does the scheme have","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"how much total dmd does the site have","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"how much overall load does the installation have","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"how much net kVA load does the scheme have","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"how much net load does the whole job have","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"how much overall kVA load does the installation have","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"how much net max demand does the installation have","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"how much total max demand does the whole job have","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"how much net dmd does the building have","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"qk whole max dem for the project","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"can u combined max demand for the project","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"qk net max demand for the scheme","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"qk overall max demand for the installation","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"plz whole max dem for the building","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"pls net diversified load for the building","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"pls total diversified load for the site","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"pls whole max dem for the scheme","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"qk total max dem for the site","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"chk overall MD for the building","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"can u whole demand current for the site","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"plz total max dem for the whole job","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"need combined diversified load for the installation","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"plz overall MD for the scheme","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"chk overall dmd for the site","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"what's the building maximum demand in kva","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"what's the building demand current in amps","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"what's the scheme kVA demand in kVA","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"what's the scheme kVA demand in kW","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"what's the installation max demand in kVA","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"what's the project diversified load in kVA","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"what's the project demand current in kW","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"what's the scheme dmd in kW","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"what's the whole job max dem in kW","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"what's the site max dem in kW","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"what's the scheme max demand in kva","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"what's the project max dem in kVA","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"what's the building kVA demand in amps","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"what's the installation maximum demand in amps","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"what's the installation demand current in kVA","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"what's the building dmd in kVA","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"give me all boards MD for the whole site","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"give me all boards max demand overall","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"show all boards maximum demand overall","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"give me all boards max dem for the whole site","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"show all boards max dem in total","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"pull up all boards dmd across the project","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"list all boards dmd for the whole site","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"give me all boards diversified load across the project","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"list all boards demand current for the whole site","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"list all boards diversified load across the project","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"list all boards maximum demand overall","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"show all boards dmd overall","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"check all boards kVA demand overall","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"check all boards MD overall","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"check the max dem on 3F","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"3F"}}}
+{"text":"show the maximum demand on 3F","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"3F"}}}
+{"text":"what is the max demand on 1F","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"1F"}}}
+{"text":"what is the MD on RF","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"RF"}}}
+{"text":"what is the diversified load on 1F","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"1F"}}}
+{"text":"check the dmd on 3F","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"3F"}}}
+{"text":"what's the max demand on 3F","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"3F"}}}
+{"text":"give me the max demand on 1F","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"1F"}}}
+{"text":"what's the max dem on B1","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"B1"}}}
+{"text":"what is the diversified load on 3F","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"3F"}}}
+{"text":"what is the max demand on 2F","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"2F"}}}
+{"text":"check the maximum demand on GF","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF"}}}
+{"text":"tell me the max demand on RF","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"RF"}}}
+{"text":"give me the demand current on RF","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"RF"}}}
+{"text":"give me the demand current on 3F","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"3F"}}}
+{"text":"show the kVA demand on 2F","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"2F"}}}
+{"text":"give me the maximum demand on GF","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF"}}}
+{"text":"give me the max dem on B1","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"B1"}}}
+{"text":"give me the max demand on 3F","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"3F"}}}
+{"text":"what is the max dem on RF","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"RF"}}}
+{"text":"give me the maximum demand on B1","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"B1"}}}
+{"text":"show the demand current on 1F","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"1F"}}}
+{"text":"can you pull up MD for level B1","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"B1"}}}
+{"text":"could you show max demand for level 2F","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"2F"}}}
+{"text":"please list diversified load for level 2F","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"2F"}}}
+{"text":"can you give me diversified load for level RF","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"RF"}}}
+{"text":"please check MD for level B1","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"B1"}}}
+{"text":"please show max demand for level GF","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF"}}}
+{"text":"please pull up demand current for level RF","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"RF"}}}
+{"text":"could you show MD for level B1","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"B1"}}}
+{"text":"please give me demand current for level GF","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF"}}}
+{"text":"quick pull up dmd for level 3F","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"3F"}}}
+{"text":"quick show max dem for level B1","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"B1"}}}
+{"text":"can you pull up dmd for level B1","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"B1"}}}
+{"text":"pls list maximum demand for level GF","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF"}}}
+{"text":"please give me demand current for level 3F","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"3F"}}}
+{"text":"could you list max dem for level B1","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"B1"}}}
+{"text":"pls give me dmd for level RF","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"RF"}}}
+{"text":"kindly show dmd for level RF","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"RF"}}}
+{"text":"quick pull up maximum demand for level 1F","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"1F"}}}
+{"text":"please list maximum demand for level B1","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"B1"}}}
+{"text":"can you pull up MD for level 3F","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"3F"}}}
+{"text":"plz GF MD please","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF"}}}
+{"text":"can u GF maximum demand please","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF"}}}
+{"text":"pls RF max demand thx","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"RF"}}}
+{"text":"chk B1 maximum demand plz","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"B1"}}}
+{"text":"plz B1 demand current thx","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"B1"}}}
+{"text":"chk B1 MD thanks","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"B1"}}}
+{"text":"chk 2F demand current pls","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"2F"}}}
+{"text":"pls RF max demand please","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"RF"}}}
+{"text":"need GF MD plz","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF"}}}
+{"text":"plz B1 max dem please","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"B1"}}}
+{"text":"pls 2F max dem please","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"2F"}}}
+{"text":"plz 1F demand current pls","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"1F"}}}
+{"text":"pls 1F kVA demand please","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"1F"}}}
+{"text":"pls GF dmd thanks","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF"}}}
+{"text":"qk GF MD thx","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF"}}}
+{"text":"plz GF max dem pls","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF"}}}
+{"text":"how much kVA load is on floor b1","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"B1"}}}
+{"text":"how much dmd is on floor 2f","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"2F"}}}
+{"text":"how much max demand is on floor gf","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF"}}}
+{"text":"how much max demand is on floor 2f","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"2F"}}}
+{"text":"how much max demand is on floor rf","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"RF"}}}
+{"text":"how much load is on floor 3f","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"3F"}}}
+{"text":"how much kVA load is on floor rf","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"RF"}}}
+{"text":"how much demand is on floor 1f","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"1F"}}}
+{"text":"how much load is on floor gf","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF"}}}
+{"text":"how much demand is on floor 3f","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"3F"}}}
+{"text":"how much dmd is on floor gf","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF"}}}
+{"text":"how much max demand is on floor 1f","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"1F"}}}
+{"text":"how much dmd is on floor 3f","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"3F"}}}
+{"text":"how much kVA load is on floor 2f","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"2F"}}}
+{"text":"how much demand is on floor gf","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF"}}}
+{"text":"how much dmd is on floor 1f","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"1F"}}}
+{"text":"give me the demand current on the grnd flr","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF"}}}
+{"text":"check the max dem on the ground level","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF"}}}
+{"text":"what's the MD on the grnd flr","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF"}}}
+{"text":"what is the kVA demand on the ground floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF"}}}
+{"text":"give me the MD on the ground level","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF"}}}
+{"text":"check the diversified load on the ground floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF"}}}
+{"text":"give me the max dem on the g floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF"}}}
+{"text":"tell me the demand current on the g floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF"}}}
+{"text":"what is the demand current on the g floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF"}}}
+{"text":"tell me the MD on the ground level","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF"}}}
+{"text":"check the kVA demand on the grnd flr","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF"}}}
+{"text":"what's the dmd on the grnd flr","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF"}}}
+{"text":"give me the MD on the grnd flr","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF"}}}
+{"text":"check the diversified load on the g floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF"}}}
+{"text":"tell me the max dem on the ground level","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF"}}}
+{"text":"what is the dmd on the first floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"1F"}}}
+{"text":"show the MD on the 1st floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"1F"}}}
+{"text":"give me the diversified load on the 1st floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"1F"}}}
+{"text":"tell me the maximum demand on the level 1","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"1F"}}}
+{"text":"tell me the diversified load on the 1st floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"1F"}}}
+{"text":"check the demand current on the 1st floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"1F"}}}
+{"text":"what is the kVA demand on the 1st floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"1F"}}}
+{"text":"tell me the max demand on the level 1","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"1F"}}}
+{"text":"tell me the demand current on the first floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"1F"}}}
+{"text":"what's the demand current on the first floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"1F"}}}
+{"text":"what's the MD on the first level","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"1F"}}}
+{"text":"what is the max dem on the first floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"1F"}}}
+{"text":"tell me the demand current on the first level","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"1F"}}}
+{"text":"what is the kVA demand on the first level","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"1F"}}}
+{"text":"show the maximum demand on the level 2","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"2F"}}}
+{"text":"what is the kVA demand on the second floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"2F"}}}
+{"text":"give me the maximum demand on the level 2","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"2F"}}}
+{"text":"what's the MD on the second floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"2F"}}}
+{"text":"tell me the dmd on the level 2","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"2F"}}}
+{"text":"tell me the diversified load on the second floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"2F"}}}
+{"text":"what is the kVA demand on the 2nd floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"2F"}}}
+{"text":"tell me the maximum demand on the second floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"2F"}}}
+{"text":"what's the max dem on the level 2","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"2F"}}}
+{"text":"check the max dem on the 2nd floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"2F"}}}
+{"text":"give me the MD on the 2nd floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"2F"}}}
+{"text":"give me the demand current on the 3rd floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"3F"}}}
+{"text":"give me the diversified load on the 3rd floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"3F"}}}
+{"text":"what's the dmd on the third floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"3F"}}}
+{"text":"what's the max dem on the level 3","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"3F"}}}
+{"text":"what's the max demand on the 3rd floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"3F"}}}
+{"text":"show the maximum demand on the level 3","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"3F"}}}
+{"text":"what's the maximum demand on the 3rd floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"3F"}}}
+{"text":"tell me the demand current on the level 3","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"3F"}}}
+{"text":"tell me the max demand on the third floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"3F"}}}
+{"text":"check the diversified load in the basement level","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"B1"}}}
+{"text":"check the MD in the basement","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"B1"}}}
+{"text":"what is the maximum demand in the b1 level","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"B1"}}}
+{"text":"show the max demand in the basement","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"B1"}}}
+{"text":"check the kVA demand in the basement level","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"B1"}}}
+{"text":"give me the MD in the basement level","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"B1"}}}
+{"text":"show the max dem in the b1 level","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"B1"}}}
+{"text":"tell me the max demand in the basement 1","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"B1"}}}
+{"text":"show the maximum demand in the b1 level","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"B1"}}}
+{"text":"show the diversified load in the basement level","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"B1"}}}
+{"text":"check the max dem in the basement 1","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"B1"}}}
+{"text":"what's the demand current on the roof level","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"RF"}}}
+{"text":"what is the max demand on the rooftop","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"RF"}}}
+{"text":"what is the maximum demand on the rooftop","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"RF"}}}
+{"text":"what is the diversified load on the roof level","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"RF"}}}
+{"text":"tell me the dmd on the roof","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"RF"}}}
+{"text":"tell me the diversified load on the roof floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"RF"}}}
+{"text":"show the diversified load on the roof","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"RF"}}}
+{"text":"check the maximum demand on the roof level","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"RF"}}}
+{"text":"tell me the diversified load on the roof","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"RF"}}}
+{"text":"what's the MD on the roof level","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"RF"}}}
+{"text":"which DBs have the biggest diversified load","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB"}}}
+{"text":"which EDBs have the largest demand current","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"EDB"}}}
+{"text":"which EDBs have the largest MD","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"EDB"}}}
+{"text":"which MCCs have the heaviest diversified load","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MCC"}}}
+{"text":"which MCCs have the top kVA demand","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MCC"}}}
+{"text":"which DBs have the largest dmd","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB"}}}
+{"text":"which DBs have the top dmd","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB"}}}
+{"text":"which DBs have the top max demand","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB"}}}
+{"text":"which SMDBs have the largest max dem","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB"}}}
+{"text":"which EDBs have the highest MD","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"EDB"}}}
+{"text":"which DBs have the highest maximum demand","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB"}}}
+{"text":"which ESMDBs have the top diversified load","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"ESMDB"}}}
+{"text":"which DBs have the largest diversified load","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB"}}}
+{"text":"which SMDBs have the highest MD","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB"}}}
+{"text":"which SMDBs have the largest max demand","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB"}}}
+{"text":"which ESMDBs have the highest max dem","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"ESMDB"}}}
+{"text":"which MCCs have the largest MD","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MCC"}}}
+{"text":"which ESMDBs have the highest diversified load","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"ESMDB"}}}
+{"text":"which EDBs have the heaviest MD","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"EDB"}}}
+{"text":"which MDBs have the heaviest diversified load","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB"}}}
+{"text":"list the ESMDBs by diversified load","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"ESMDB"}}}
+{"text":"order the EDBs by maximum demand","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"EDB"}}}
+{"text":"rank the EDBs by dmd","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"EDB"}}}
+{"text":"list the DBs by demand current","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB"}}}
+{"text":"compare the ESMDBs by MD","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"ESMDB"}}}
+{"text":"sort the ESMDBs by max dem","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"ESMDB"}}}
+{"text":"order the MCCs by dmd","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MCC"}}}
+{"text":"list the SMDBs by demand current","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB"}}}
+{"text":"compare the MDBs by MD","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB"}}}
+{"text":"compare the SMDBs by demand current","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB"}}}
+{"text":"order the ESMDBs by demand current","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"ESMDB"}}}
+{"text":"sort the ESMDBs by kVA demand","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"ESMDB"}}}
+{"text":"list the MCCs by diversified load","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MCC"}}}
+{"text":"rank the DBs by dmd","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB"}}}
+{"text":"order the ESMDBs by max dem","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"ESMDB"}}}
+{"text":"compare the DBs by MD","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB"}}}
+{"text":"compare the MCCs by diversified load","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MCC"}}}
+{"text":"rank the DBs by MD","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB"}}}
+{"text":"sort the SMDBs by max dem","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB"}}}
+{"text":"compare the MDBs by kVA demand","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB"}}}
+{"text":"can you check demand current for all DBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB"}}}
+{"text":"can you give me kVA demand for all SMDBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB"}}}
+{"text":"pls pull up maximum demand for all SMDBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB"}}}
+{"text":"can you give me max dem for all DBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB"}}}
+{"text":"kindly list dmd for all ESMDBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"ESMDB"}}}
+{"text":"quick show max dem for all DBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB"}}}
+{"text":"quick check MD for all DBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB"}}}
+{"text":"kindly give me kVA demand for all MCCs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MCC"}}}
+{"text":"please give me maximum demand for all MDBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB"}}}
+{"text":"pls give me max demand for all ESMDBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"ESMDB"}}}
+{"text":"please give me max demand for all MDBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB"}}}
+{"text":"can you show max demand for all DBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB"}}}
+{"text":"quick show MD for all MDBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB"}}}
+{"text":"quick pull up maximum demand for all SMDBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB"}}}
+{"text":"quick pull up MD for all MDBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB"}}}
+{"text":"kindly list demand current for all ESMDBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"ESMDB"}}}
+{"text":"kindly pull up dmd for all MDBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB"}}}
+{"text":"kindly list demand current for all MDBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB"}}}
+{"text":"plz top mdbs by kVA demand","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB"}}}
+{"text":"can u top mdbs by demand current","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB"}}}
+{"text":"can u top mdbs by max demand","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB"}}}
+{"text":"can u top esmdbs by dmd","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"ESMDB"}}}
+{"text":"need top mdbs by MD","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB"}}}
+{"text":"plz top dbs by max dem","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB"}}}
+{"text":"chk top dbs by diversified load","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB"}}}
+{"text":"pls top mccs by MD","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MCC"}}}
+{"text":"need top smdbs by diversified load","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB"}}}
+{"text":"can u top smdbs by demand current","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB"}}}
+{"text":"need top esmdbs by dmd","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"ESMDB"}}}
+{"text":"qk top dbs by kVA demand","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB"}}}
+{"text":"chk top dbs by MD","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB"}}}
+{"text":"qk top esmdbs by demand current","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"ESMDB"}}}
+{"text":"can u top edbs by max demand","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"EDB"}}}
+{"text":"chk top mdbs by maximum demand","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB"}}}
+{"text":"what is the dmd across MDB boards","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB"}}}
+{"text":"what is the diversified load across MDB boards","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB"}}}
+{"text":"what is the max demand across EDB boards","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"EDB"}}}
+{"text":"what is the MD across DB boards","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB"}}}
+{"text":"what is the diversified load across DB boards","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB"}}}
+{"text":"what is the MD across EDB boards","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"EDB"}}}
+{"text":"what is the max demand across DB boards","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB"}}}
+{"text":"what is the demand current across MDB boards","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB"}}}
+{"text":"what is the dmd across MCC boards","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MCC"}}}
+{"text":"what is the max dem across MCC boards","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MCC"}}}
+{"text":"what is the dmd across EDB boards","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"EDB"}}}
+{"text":"what is the kVA demand across EDB boards","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"EDB"}}}
+{"text":"what is the demand current across SMDB boards","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB"}}}
+{"text":"what is the demand current across EDB boards","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"EDB"}}}
+{"text":"what is the maximum demand across DB boards","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB"}}}
+{"text":"what is the kVA demand across ESMDB boards","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"ESMDB"}}}
+{"text":"list EDB panels ordered by MD","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"EDB"}}}
+{"text":"list ESMDB panels ordered by diversified load","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"ESMDB"}}}
+{"text":"list EDB panels ordered by diversified load","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"EDB"}}}
+{"text":"list DB panels ordered by dmd","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB"}}}
+{"text":"list SMDB panels ordered by maximum demand","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB"}}}
+{"text":"list MDB panels ordered by maximum demand","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB"}}}
+{"text":"list MDB panels ordered by kVA demand","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB"}}}
+{"text":"list DB panels ordered by diversified load","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB"}}}
+{"text":"list ESMDB panels ordered by kVA demand","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"ESMDB"}}}
+{"text":"list MCC panels ordered by MD","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MCC"}}}
+{"text":"list SMDB panels ordered by demand current","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB"}}}
+{"text":"list EDB panels ordered by maximum demand","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"EDB"}}}
+{"text":"list ESMDB panels ordered by MD","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"ESMDB"}}}
+{"text":"list MDB panels ordered by dmd","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB"}}}
+{"text":"list SMDB panels ordered by dmd","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB"}}}
+{"text":"show which submain panels have the largest kVA demand","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB"}}}
+{"text":"list which sub main boards have the biggest maximum demand","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB"}}}
+{"text":"which submain panels have the largest dmd","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB"}}}
+{"text":"show which submain panels have the biggest kVA demand","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB"}}}
+{"text":"which submain panels have the heaviest diversified load","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB"}}}
+{"text":"which sub main boards have the highest max demand","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB"}}}
+{"text":"which sub mains have the biggest max demand","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB"}}}
+{"text":"show which sub main boards have the highest kVA demand","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB"}}}
+{"text":"list which sub main boards have the highest maximum demand","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB"}}}
+{"text":"which sub-main boards have the top diversified load","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB"}}}
+{"text":"list which submain panels have the top demand current","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB"}}}
+{"text":"what sub main boards have the highest maximum demand","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB"}}}
+{"text":"which sub mains have the highest dmd","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB"}}}
+{"text":"which sub-main boards have the biggest max demand","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB"}}}
+{"text":"which main boards have the heaviest MD","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB"}}}
+{"text":"show which main panels have the largest maximum demand","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB"}}}
+{"text":"list which main panels have the highest max demand","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB"}}}
+{"text":"show which main distribution boards have the heaviest max dem","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB"}}}
+{"text":"what main lv boards have the largest demand current","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB"}}}
+{"text":"show which main distribution boards have the highest kVA demand","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB"}}}
+{"text":"which main panels have the top kVA demand","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB"}}}
+{"text":"list which main boards have the largest demand current","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB"}}}
+{"text":"list which main panels have the largest MD","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB"}}}
+{"text":"what main panels have the largest dmd","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB"}}}
+{"text":"which main boards have the highest max dem","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB"}}}
+{"text":"show which main lv boards have the top dmd","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB"}}}
+{"text":"what main lv boards have the top dmd","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB"}}}
+{"text":"sort the final boards by kVA demand","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB"}}}
+{"text":"rank the distribution boards by max demand","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB"}}}
+{"text":"sort the d.b.s by kVA demand","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB"}}}
+{"text":"compare the d.b.s by maximum demand","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB"}}}
+{"text":"order the dbs by max demand","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB"}}}
+{"text":"list the distribution boards by max dem","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB"}}}
+{"text":"list the distribution boards by max demand","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB"}}}
+{"text":"order the d.b.s by kVA demand","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB"}}}
+{"text":"sort the distribution boards by max dem","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB"}}}
+{"text":"list the final boards by MD","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB"}}}
+{"text":"order the final boards by diversified load","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB"}}}
+{"text":"order the final boards by max dem","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB"}}}
+{"text":"what diversity is applied on SMDB-1120","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"SMDB-1120","diversity":true}}}
+{"text":"what DF is applied on ESMDB-2315","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"ESMDB-2315","diversity":true}}}
+{"text":"what df is applied on SMDB-2250","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"SMDB-2250","diversity":true}}}
+{"text":"what demand factor is applied on DB-1624","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-1624","diversity":true}}}
+{"text":"what diversity is applied on ESMDB-2315","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"ESMDB-2315","diversity":true}}}
+{"text":"what diversity factor is applied on EDB-1710","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"EDB-1710","diversity":true}}}
+{"text":"what diversity factor is applied on DB-2478","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-2478","diversity":true}}}
+{"text":"what diversity is applied on DB-1350","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-1350","diversity":true}}}
+{"text":"what diversity factor is applied on EDB-2640","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"EDB-2640","diversity":true}}}
+{"text":"what diversity is applied on DB-2735","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-2735","diversity":true}}}
+{"text":"what diversity factor is applied on DB-2735","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-2735","diversity":true}}}
+{"text":"what diversity is applied on MDB-1600","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MDB-1600","diversity":true}}}
+{"text":"what demand factor is applied on DB-2735","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-2735","diversity":true}}}
+{"text":"what diversity is applied on MCC-2445","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MCC-2445","diversity":true}}}
+{"text":"what demand factor is applied on ESMDB-1990","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"ESMDB-1990","diversity":true}}}
+{"text":"what demand factor is applied on SMDB-1485","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"SMDB-1485","diversity":true}}}
+{"text":"what div factor is applied on SMDB-2610","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"SMDB-2610","diversity":true}}}
+{"text":"what df is applied on DB-1350","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-1350","diversity":true}}}
+{"text":"what diversity is applied on DB-1042","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-1042","diversity":true}}}
+{"text":"what DF is applied on DB-1185","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-1185","diversity":true}}}
+{"text":"what div factor is applied on DB-2478","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-2478","diversity":true}}}
+{"text":"what diversity factor is applied on DB-1624","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-1624","diversity":true}}}
+{"text":"what div factor is applied on DB-1042","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-1042","diversity":true}}}
+{"text":"give me the diversity of SMDB-1485","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"SMDB-1485","diversity":true}}}
+{"text":"tell me the diversity factor of MCC-2445","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MCC-2445","diversity":true}}}
+{"text":"what's the demand factor of EDB-1290","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"EDB-1290","diversity":true}}}
+{"text":"check the diversity factor of DB-1624","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-1624","diversity":true}}}
+{"text":"show the diversity factor of DB-1185","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-1185","diversity":true}}}
+{"text":"show the diversity of DB-2735","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-2735","diversity":true}}}
+{"text":"what is the diversity factor of DB-1042","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-1042","diversity":true}}}
+{"text":"show the demand factor of EDB-1710","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"EDB-1710","diversity":true}}}
+{"text":"tell me the DF of MCC-1830","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MCC-1830","diversity":true}}}
+{"text":"give me the div factor of MCC-1830","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MCC-1830","diversity":true}}}
+{"text":"what is the DF of DB-2735","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-2735","diversity":true}}}
+{"text":"check the diversity factor of SMDB-1120","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"SMDB-1120","diversity":true}}}
+{"text":"check the div factor of DB-2478","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-2478","diversity":true}}}
+{"text":"give me the diversity factor of EDB-1710","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"EDB-1710","diversity":true}}}
+{"text":"show the demand factor of DB-1624","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-1624","diversity":true}}}
+{"text":"show the diversity of MCC-1830","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MCC-1830","diversity":true}}}
+{"text":"what is the DF of MCC-2445","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MCC-2445","diversity":true}}}
+{"text":"tell me the diversity of SMDB-2250","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"SMDB-2250","diversity":true}}}
+{"text":"tell me the diversity factor of MDB-2050","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MDB-2050","diversity":true}}}
+{"text":"what's the DF of EDB-1290","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"EDB-1290","diversity":true}}}
+{"text":"check the df of EDB-1290","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"EDB-1290","diversity":true}}}
+{"text":"give me the diversity of DB-2478","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-2478","diversity":true}}}
+{"text":"please check demand factor on MDB 2050","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MDB-2050","diversity":true}}}
+{"text":"could you check div factor on DB 2478","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-2478","diversity":true}}}
+{"text":"quick check demand factor on DB 1042","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-1042","diversity":true}}}
+{"text":"quick check diversity on MCC 2445","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MCC-2445","diversity":true}}}
+{"text":"please check df on SMDB 1485","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"SMDB-1485","diversity":true}}}
+{"text":"quick check diversity factor on EDB 2640","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"EDB-2640","diversity":true}}}
+{"text":"could you check diversity on EDB 2640","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"EDB-2640","diversity":true}}}
+{"text":"please check demand factor on MCC 2445","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MCC-2445","diversity":true}}}
+{"text":"pls check df on DB 2478","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-2478","diversity":true}}}
+{"text":"could you check DF on SMDB 1485","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"SMDB-1485","diversity":true}}}
+{"text":"can you check demand factor on EDB 2640","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"EDB-2640","diversity":true}}}
+{"text":"pls check DF on DB 1042","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-1042","diversity":true}}}
+{"text":"pls check DF on MDB 1600","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MDB-1600","diversity":true}}}
+{"text":"can you check diversity on DB 1042","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-1042","diversity":true}}}
+{"text":"can you check diversity on MCC 2445","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MCC-2445","diversity":true}}}
+{"text":"quick check df on SMDB 2610","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"SMDB-2610","diversity":true}}}
+{"text":"kindly check demand factor on MDB 2050","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MDB-2050","diversity":true}}}
+{"text":"please check DF on SMDB 2610","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"SMDB-2610","diversity":true}}}
+{"text":"can you check diversity factor on DB 1350","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-1350","diversity":true}}}
+{"text":"pls df for esmdb-1990","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"ESMDB-1990","diversity":true}}}
+{"text":"pls diversity factor for mdb-1600","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MDB-1600","diversity":true}}}
+{"text":"plz diversity for edb-1710","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"EDB-1710","diversity":true}}}
+{"text":"qk DF for esmdb-1990","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"ESMDB-1990","diversity":true}}}
+{"text":"qk DF for edb-1290","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"EDB-1290","diversity":true}}}
+{"text":"qk demand factor for mdb-1600","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MDB-1600","diversity":true}}}
+{"text":"chk df for db-1624","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-1624","diversity":true}}}
+{"text":"can u diversity for smdb-1120","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"SMDB-1120","diversity":true}}}
+{"text":"need df for smdb-1485","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"SMDB-1485","diversity":true}}}
+{"text":"qk DF for edb-2640","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"EDB-2640","diversity":true}}}
+{"text":"qk diversity factor for mcc-1830","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MCC-1830","diversity":true}}}
+{"text":"chk df for mdb-2050","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MDB-2050","diversity":true}}}
+{"text":"need demand factor for db-2735","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-2735","diversity":true}}}
+{"text":"plz DF for edb-2640","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"EDB-2640","diversity":true}}}
+{"text":"qk DF for mdb-1600","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MDB-1600","diversity":true}}}
+{"text":"can u df for db-2478","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-2478","diversity":true}}}
+{"text":"plz df for mcc-2445","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MCC-2445","diversity":true}}}
+{"text":"qk df for db-2478","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-2478","diversity":true}}}
+{"text":"chk demand factor for smdb-1120","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"SMDB-1120","diversity":true}}}
+{"text":"can u diversity factor for smdb-1120","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"SMDB-1120","diversity":true}}}
+{"text":"does DB-2735 have a div factor set","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-2735","diversity":true}}}
+{"text":"does SMDB-1120 have a df set","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"SMDB-1120","diversity":true}}}
+{"text":"does SMDB-2610 have a df set","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"SMDB-2610","diversity":true}}}
+{"text":"does SMDB-2610 have a diversity set","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"SMDB-2610","diversity":true}}}
+{"text":"does SMDB-2610 have a diversity factor set","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"SMDB-2610","diversity":true}}}
+{"text":"does DB-1185 have a div factor set","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-1185","diversity":true}}}
+{"text":"does ESMDB-1990 have a diversity factor set","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"ESMDB-1990","diversity":true}}}
+{"text":"does SMDB-1120 have a diversity factor set","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"SMDB-1120","diversity":true}}}
+{"text":"does DB-2140 have a DF set","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-2140","diversity":true}}}
+{"text":"does EDB-1290 have a diversity factor set","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"EDB-1290","diversity":true}}}
+{"text":"does MDB-2050 have a diversity set","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MDB-2050","diversity":true}}}
+{"text":"does DB-1624 have a df set","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-1624","diversity":true}}}
+{"text":"does DB-1042 have a DF set","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-1042","diversity":true}}}
+{"text":"does DB-1350 have a diversity set","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-1350","diversity":true}}}
+{"text":"does SMDB-2610 have a div factor set","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"SMDB-2610","diversity":true}}}
+{"text":"does SMDB-2250 have a div factor set","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"SMDB-2250","diversity":true}}}
+{"text":"does EDB-1290 have a div factor set","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"EDB-1290","diversity":true}}}
+{"text":"does ESMDB-2315 have a DF set","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"ESMDB-2315","diversity":true}}}
+{"text":"which boards have a DF entered","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"which boards have a diversity configured","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"which boards have a demand factor configured","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"which boards have a diversity applied","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"which boards have a diversity assigned","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"which boards have a diversity factor entered","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"which boards have a div factor set","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"which boards have a div factor assigned","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"which boards have a df configured","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"which boards have a df assigned","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"which boards have a diversity factor set","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"which boards have a demand factor entered","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"which boards have a demand factor set","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"which boards have a diversity factor configured","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"which boards have a demand factor assigned","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"which boards have a diversity set","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"which boards have a div factor applied","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"which boards have a diversity factor applied","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"which boards have a diversity entered","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"quick show all div factors across the scheme","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"please check all diversitys across the installation","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"could you show all diversity factors across the installation","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"can you check all DFs across the scheme","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"pls check all dfs across the building","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"can you check all div factors across the whole job","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"quick give me all diversitys across the project","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"can you pull up all DFs across the site","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"please pull up all diversity factors across the installation","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"could you give me all DFs across the scheme","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"can you show all diversity factors across the installation","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"quick give me all DFs across the whole job","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"quick check all diversitys across the building","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"quick pull up all DFs across the scheme","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"quick show all demand factors across the site","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"please show all dfs across the site","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"quick give me all DFs across the project","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"can you pull up all div factors across the building","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"what diversity factors are used on SMDBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB","diversity":true}}}
+{"text":"what div factors are used on EDBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"EDB","diversity":true}}}
+{"text":"what div factors are used on ESMDBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"ESMDB","diversity":true}}}
+{"text":"what diversity factors are used on ESMDBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"ESMDB","diversity":true}}}
+{"text":"what DFs are used on MDBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB","diversity":true}}}
+{"text":"what div factors are used on MDBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB","diversity":true}}}
+{"text":"what demand factors are used on MCCs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MCC","diversity":true}}}
+{"text":"what diversity factors are used on MDBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB","diversity":true}}}
+{"text":"what demand factors are used on ESMDBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"ESMDB","diversity":true}}}
+{"text":"what diversitys are used on DBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB","diversity":true}}}
+{"text":"what DFs are used on ESMDBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"ESMDB","diversity":true}}}
+{"text":"what dfs are used on EDBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"EDB","diversity":true}}}
+{"text":"what div factors are used on DBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB","diversity":true}}}
+{"text":"what demand factors are used on SMDBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB","diversity":true}}}
+{"text":"what diversity factors are used on DBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB","diversity":true}}}
+{"text":"what div factors are used on SMDBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB","diversity":true}}}
+{"text":"what diversity factors are used on EDBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"EDB","diversity":true}}}
+{"text":"what diversitys are used on ESMDBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"ESMDB","diversity":true}}}
+{"text":"pull up the demand factor for all DB boards","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB","diversity":true}}}
+{"text":"check the demand factor for all MCC boards","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MCC","diversity":true}}}
+{"text":"list the diversity factor for all ESMDB boards","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"ESMDB","diversity":true}}}
+{"text":"pull up the DF for all EDB boards","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"EDB","diversity":true}}}
+{"text":"list the diversity factor for all EDB boards","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"EDB","diversity":true}}}
+{"text":"check the df for all SMDB boards","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB","diversity":true}}}
+{"text":"give me the DF for all EDB boards","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"EDB","diversity":true}}}
+{"text":"list the demand factor for all DB boards","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB","diversity":true}}}
+{"text":"show the diversity for all SMDB boards","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB","diversity":true}}}
+{"text":"pull up the DF for all DB boards","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB","diversity":true}}}
+{"text":"pull up the diversity for all MDB boards","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB","diversity":true}}}
+{"text":"show the div factor for all DB boards","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB","diversity":true}}}
+{"text":"give me the diversity factor for all EDB boards","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"EDB","diversity":true}}}
+{"text":"pull up the demand factor for all MCC boards","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MCC","diversity":true}}}
+{"text":"list the df for all EDB boards","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"EDB","diversity":true}}}
+{"text":"pull up the demand factor for all EDB boards","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"EDB","diversity":true}}}
+{"text":"pull up the diversity for all DB boards","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB","diversity":true}}}
+{"text":"set the div factor on SMDB-1485 to 0.9","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"apply the demand factor on MDB-1010 to 0.75","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set the df on SMDB-2250 to 0.6","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"change the div factor on EDB-1290 to 0.9","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"use the demand factor on MCC-1830 to 0.8","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"use the diversity on MCC-2445 to 0.75","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set the DF on DB-2478 to 0.6","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"update the DF on DB-1042 to 0.8","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"use the div factor on MDB-1600 to 0.8","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"apply the demand factor on ESMDB-2315 to 0.75","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set the demand factor on DB-2478 to 0.75","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set the demand factor on DB-1350 to 0.75","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"update the df on DB-1624 to 0.85","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set the diversity on SMDB-2250 to 0.6","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"change the df on DB-1624 to 0.6","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"use the demand factor on MCC-2445 to 0.7","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set the df on DB-1185 to 0.6","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"use the df on DB-2735 to 0.7","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"apply the div factor on DB-2478 to 0.7","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"update the DF on ESMDB-1990 to 0.9","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"use the div factor on ESMDB-2315 to 0.8","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set the DF on SMDB-2610 to 0.8","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"update the diversity factor on EDB-2640 to 0.8","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set the diversity on EDB-1710 to 0.6","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"quick update EDB 1290 DF to 0.85","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"quick set MDB 2050 DF to 0.85","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"quick update EDB 1710 demand factor to 0.6","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"kindly change MCC 2445 demand factor to 0.7","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"could you set DB 1185 demand factor to 0.75","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"can you change EDB 1290 df to 0.9","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"can you update DB 1624 DF to 0.8","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"could you set DB 2735 df to 0.6","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"kindly apply SMDB 1485 diversity factor to 0.6","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"quick apply EDB 2640 diversity factor to 0.6","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"can you update EDB 2640 diversity factor to 0.75","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"could you use DB 1350 div factor to 0.6","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"pls apply MDB 1010 df to 0.9","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"please update MDB 1600 diversity factor to 0.75","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"kindly set DB 2735 demand factor to 0.9","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"kindly set DB 1042 diversity factor to 0.9","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"can you use DB 2735 diversity factor to 0.8","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"kindly apply MDB 2050 df to 0.75","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"pls set MDB 1010 DF to 0.8","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"quick set SMDB 1120 diversity factor to 0.75","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"pls set MDB 1010 div factor to 0.7","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"quick use DB 2735 demand factor to 0.85","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"update the max demand on EDB-1710 to 35 kW","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set the demand on DB-1042 to 220 kW","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"apply the max demand on MDB-1600 to 220 kW","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"update the connected load on EDB-2640 to 350 kW","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set the demand on DB-1042 to 35 kW","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"update the demand on SMDB-1120 to 350 kW","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"apply the connected load on MCC-2445 to 60 kW","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set the load on MDB-2050 to 60 kW","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set the connected load on SMDB-1485 to 350 kW","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"update the demand on MCC-1830 to 350 kW","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set the demand on EDB-2640 to 140 kW","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"change the load on MDB-2050 to 220 kW","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"change the demand on DB-1185 to 95 kW","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set the connected load on SMDB-2610 to 140 kW","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"update the load on DB-1185 to 220 kW","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"update the load on SMDB-1120 to 350 kW","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"apply the demand on MCC-2445 to 140 kW","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set the max demand on DB-1350 to 60 kW","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"change the connected load on ESMDB-2315 to 220 kW","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"change the connected load on SMDB-2610 to 95 kW","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set the max demand on ESMDB-1990 to 35 kW","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"update the demand on EDB-1290 to 350 kW","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"update ESMDB-1990 demand to 50 kva","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"change EDB-2640 demand to 400 kva","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set SMDB-2250 demand to 400 kva","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"apply SMDB-1120 demand to 100 kva","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set MDB-1010 demand to 400 kva","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"update SMDB-2610 demand to 630 kva","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"change ESMDB-2315 demand to 250 kva","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"change MCC-1830 demand to 100 kva","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"change SMDB-1120 demand to 250 kva","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set DB-1042 demand to 400 kva","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"change MDB-1600 demand to 1000 kva","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"change DB-2735 demand to 630 kva","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"use EDB-1710 demand to 50 kva","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"apply DB-1042 demand to 400 kva","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"change EDB-1710 demand to 100 kva","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"use MCC-2445 demand to 50 kva","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set ESMDB-1990 demand to 250 kva","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"change DB-1350 demand to 250 kva","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"use DB-1042 demand to 100 kva","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"apply EDB-1290 demand to 100 kva","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"change MDB-1010 demand to 250 kva","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"use the pf on MDB-1010 to 0.92","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"change the pf on ESMDB-2315 to 0.8","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"change the pf on ESMDB-2315 to 0.85","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"apply the pf on DB-2735 to 0.8","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"apply the power factor on DB-2478 to 0.95","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"change the cos phi on EDB-1290 to 0.92","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"change the pf on SMDB-1120 to 0.8","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"change the pf on DB-2478 to 0.8","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"update the cos phi on EDB-1710 to 0.92","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"apply the pf on DB-2140 to 0.95","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"update the pf on EDB-1290 to 0.9","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"change the power factor on ESMDB-2315 to 0.85","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"use the power factor on DB-1624 to 0.92","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set the cos phi on DB-1185 to 0.8","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"update the cos phi on EDB-1710 to 0.95","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"use the power factor on EDB-2640 to 0.9","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"update the pf on SMDB-1485 to 0.9","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set the pf on EDB-2640 to 0.9","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"change the cos phi on MCC-1830 to 0.85","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set the PF on MDB-1010 to 0.92","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"update the cos phi on DB-1624 to 0.85","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"change the power factor on SMDB-1120 to 0.8","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"lower the max demand on SMDB-2610 to fit","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"reduce the max demand on SMDB-2610 by 20%","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"lower the max demand on ESMDB-1990 to fit","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"reduce the connected load on SMDB-1485 to fit","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"reduce the load on DB-2735 to match the incomer","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"reduce the max demand on MDB-1600 to match the incomer","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"drop the demand on SMDB-1120 to match the incomer","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"drop the load on SMDB-1485 to match the incomer","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"cut the max demand on SMDB-1485 to fit","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"trim the demand on DB-2478 to fit","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"drop the demand on DB-2735 to fit","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"cut the max demand on DB-1042 under the limit","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"reduce the load on ESMDB-2315 to match the incomer","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"reduce the demand on DB-1624 by 20%","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"lower the load on EDB-1290 by 20%","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"drop the demand on ESMDB-1990 under the limit","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"drop the load on SMDB-1120 to match the incomer","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"reduce the connected load on SMDB-2250 to match the incomer","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"cut the load on DB-1185 by 20%","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"trim the connected load on DB-2735 under the limit","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"cut the max demand on MDB-1600 to fit","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what diversity factor should I set on DB-1624","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what DF should I assume on EDB-1710","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what diversity should I assume on DB-1624","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what diversity factor should I assume on DB-2478","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what diversity should I pick on MDB-1010","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what DF should I assume on MCC-1830","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what diversity factor should I apply on MCC-1830","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what diversity factor should I pick on EDB-2640","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what DF should I assume on SMDB-2250","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what DF should I set on SMDB-1120","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what diversity factor should I apply on EDB-2640","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what div factor should I set on DB-2735","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what DF should I set on DB-2478","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what div factor should I use on DB-1350","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what demand factor should I apply on DB-1042","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what diversity should I pick on EDB-2640","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what demand factor should I set on SMDB-1485","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what demand factor should I apply on SMDB-1485","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what diversity factor should I assume on MCC-1830","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what diversity should I assume on DB-2140","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what diversity should I set on MDB-1010","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what df should I set on MDB-1010","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what diversity factor should I set on DB-2735","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what diversity should I assume on ESMDB-2315","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"how much df is appropriate on EDB-1710","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"how much DF is typical on SMDB-1485","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"how much DF is safe on EDB-2640","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"how much df is safe on DB-1624","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"how much demand factor is appropriate on DB-1185","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"how much diversity factor is appropriate on ESMDB-1990","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"how much DF is safe on ESMDB-2315","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"how much diversity factor is allowed on DB-2140","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"how much demand factor is typical on MDB-1600","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"how much demand factor is recommended on MDB-2050","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"how much div factor is safe on DB-2478","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"how much diversity factor is recommended on MCC-1830","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"how much demand factor is appropriate on DB-1042","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"how much div factor is recommended on SMDB-2250","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"how much DF is allowed on DB-1624","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"how much div factor is typical on DB-1042","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"how much diversity is typical on DB-1350","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"how much diversity is appropriate on SMDB-2250","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"how much DF is typical on DB-1350","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"how much df is allowed on EDB-2640","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"how much df is safe on MCC-2445","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"choose a div factor for MCC-1830","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"select a diversity factor for DB-1042","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"select a diversity for DB-2735","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"select a demand factor for EDB-1290","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"choose a diversity for DB-2478","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"pick a div factor for MCC-1830","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"recommend a df for DB-2478","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"pick a div factor for EDB-1710","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"pick a div factor for DB-1185","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"suggest a div factor for SMDB-1485","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"suggest a df for EDB-1710","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"recommend a diversity for SMDB-2610","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"choose a DF for SMDB-1120","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"suggest a demand factor for MCC-2445","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"pick a DF for DB-2478","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"suggest a diversity factor for SMDB-2250","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"pick a diversity for ESMDB-1990","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"recommend a demand factor for EDB-2640","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"choose a demand factor for EDB-1710","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"choose a df for EDB-2640","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"pick a diversity factor for EDB-1290","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"recommend a df for MDB-1600","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"choose a suitable div factor for SMDB boards","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"suggest a suitable DF for MDB boards","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"pick a suitable div factor for DB boards","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"choose a suitable df for DB boards","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"select a suitable df for EDB boards","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"select a suitable diversity factor for ESMDB boards","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"suggest a suitable demand factor for MDB boards","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"suggest a suitable diversity for MDB boards","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"select a suitable demand factor for DB boards","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"select a suitable DF for MCC boards","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"select a suitable demand factor for EDB boards","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"select a suitable df for SMDB boards","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"suggest a suitable diversity for ESMDB boards","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"recommend a suitable DF for SMDB boards","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"choose a suitable div factor for MDB boards","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"select a suitable diversity for MDB boards","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"select a suitable diversity for SMDB boards","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"choose a suitable diversity for MCC boards","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"suggest a suitable DF for SMDB boards","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"pick a suitable df for MDB boards","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the incomer for the MD of ESMDB-2315","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the feeder for the kVA demand of MCC-2445","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the breaker for the max dem of ESMDB-1990","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the breaker for the demand current of DB-2478","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the cable for the MD of MDB-1010","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the supply for the dmd of DB-1042","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the feeder for the max demand of SMDB-2250","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the breaker for the max dem of EDB-1710","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the incomer for the diversified load of DB-2478","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the breaker for the demand current of SMDB-1485","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the cable for the demand current of DB-2140","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the transformer for the demand current of EDB-2640","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the incomer for the diversified load of ESMDB-2315","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the cable for the max demand of DB-1624","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the breaker for the MD of SMDB-2610","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the cable for the kVA demand of MDB-1010","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the supply for the dmd of ESMDB-2315","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the supply for the max dem of DB-2478","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the incomer for the max dem of DB-2478","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the cable for the dmd of MDB-1010","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the transformer for the dmd of DB-2735","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the feeder for the max dem of ESMDB-1990","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the incomer for the max demand of MDB-1010","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the main breaker for the scheme demand current","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the main feeder for the whole job max dem","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the main transformer for the site MD","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the main supply for the whole job max dem","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the main supply for the installation maximum demand","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the main breaker for the project dmd","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the main cable for the project demand current","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the main feeder for the building MD","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the main supply for the site max dem","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the main feeder for the installation MD","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the main breaker for the installation demand current","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the main breaker for the building MD","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the main cable for the scheme max dem","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the main incomer for the installation MD","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the main supply for the site max demand","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the main cable for the installation max dem","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the main cable for the building MD","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the main incomer for the building diversified load","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the main cable for the whole job demand current","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the main breaker for the site diversified load","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the main feeder for the installation kVA demand","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the main incomer for the site demand current","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what PF should I assume for SMDB-1120","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what cos phi should I assume for DB-1624","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what PF should I assume for DB-1042","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what PF should I assume for EDB-2640","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what power factor should I assume for SMDB-2250","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what power factor should I assume for EDB-1290","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what power factor should I assume for DB-2140","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what PF should I assume for MDB-1010","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what power factor should I assume for EDB-2640","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what PF should I assume for DB-1624","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what cos phi should I assume for MDB-1010","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what cos phi should I assume for MDB-2050","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what power factor should I assume for MDB-2050","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what power factor should I assume for MDB-1010","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what power factor should I assume for DB-2735","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what pf should I assume for MDB-1600","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what pf should I assume for DB-2735","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what cos phi should I assume for MCC-2445","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what power factor should I assume for DB-1624","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what power factor should I assume for DB-1042","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what cos phi should I assume for SMDB-1485","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"chk set diversity on smdb-2250 to 0.6 please","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"plz apply diversity on db-2478 to 0.75 pls","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"pls use diversity factor on db-1185 to 0.8 plz","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"pls apply df on edb-1290 to 0.7 thx","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"qk apply DF on smdb-1120 to 0.85 please","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"can u use df on mdb-1600 to 0.75 please","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"chk update diversity on mdb-1600 to 0.7 thx","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"need set div factor on db-1185 to 0.6 plz","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"chk apply diversity on smdb-1485 to 0.85 pls","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"chk apply demand factor on smdb-1120 to 0.6 please","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"can u set df on esmdb-1990 to 0.6 thx","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"pls update DF on smdb-2610 to 0.8 plz","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"need change div factor on db-2478 to 0.9 pls","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"need update diversity factor on db-2140 to 0.6 plz","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"plz use div factor on esmdb-1990 to 0.85 thanks","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"qk use demand factor on db-1042 to 0.85 please","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"qk set df on db-1185 to 0.75 please","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"can u change diversity factor on db-2735 to 0.7 thx","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"need update demand factor on db-1624 to 0.6 thanks","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"download the max demand schedule to Excel","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"export the max demand schedule to CSV","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"dump the demand summary to xlsx","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"download the load schedule to Word","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"dump the max demand schedule to Excel","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"download the max demand schedule to PDF","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"dump the load schedule to xlsx","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"export the load assessment to CSV","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"dump the max demand schedule to PDF","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"download the demand summary to CSV","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"save the max demand schedule to PDF","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"dump the load assessment to Excel","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"download the max demand schedule to CSV","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"save the load schedule to Word","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"save the max demand schedule to Excel","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"download the load schedule to Excel","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"kindly print the maximum demand report","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"can you print the maximum demand report","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"can you print the max demand sheet","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"please print the max demand sheet","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"could you print the load demand report","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"quick print the MD summary","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"could you print the max demand sheet","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"quick print the load demand report","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"please print the maximum demand report","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"kindly print the load demand report","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"kindly print the demand schedule","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"can you print the MD summary","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"can you print the load demand report","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"pls print the MD summary","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"share the demand figures to my team","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"email the MD report to the client","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"share the load schedule to the client","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"share the load schedule to the consultant","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"share the demand figures to the client","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"send the demand figures to the client","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"email the demand figures to the utility","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"mail the demand figures to the consultant","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"email the demand figures to the consultant","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"mail the MD report to the utility","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"share the max demand numbers to the client","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"send the max demand numbers to the consultant","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"send the load schedule to my team","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"share the max demand numbers to the consultant","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"generate a Excel of the load schedule for SMDB-2610","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"generate a Excel of the demand summary for MDB-1010","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"generate a CSV of the demand summary for SMDB-2250","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"generate a Word of the demand summary for SMDB-2610","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"generate a xlsx of the max demand schedule for DB-2478","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"generate a xlsx of the max demand schedule for ESMDB-1990","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"generate a PDF of the max demand schedule for EDB-1710","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"generate a xlsx of the load schedule for MCC-2445","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"generate a CSV of the load assessment for EDB-2640","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"generate a CSV of the demand summary for DB-2140","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"generate a PDF of the max demand schedule for SMDB-2250","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"generate a CSV of the load schedule for MDB-1010","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"generate a CSV of the demand summary for EDB-2640","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"generate a xlsx of the load assessment for ESMDB-1990","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"generate a CSV of the max demand schedule for MDB-1010","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"chk save DB 1042 dmd to Excel","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"pls download ESMDB 2315 kVA demand to Excel","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"need download EDB 1290 maximum demand to xlsx","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"qk dump EDB 1710 max demand to CSV","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"plz download EDB 2640 MD to xlsx","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"can u dump SMDB 1120 max demand to CSV","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"chk download MDB 1010 kVA demand to CSV","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"pls save DB 1042 max demand to Excel","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"can u save ESMDB 1990 max demand to PDF","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"can u download DB 1624 MD to xlsx","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"can u download SMDB 2610 max dem to CSV","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"chk download MDB 2050 kVA demand to Excel","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
