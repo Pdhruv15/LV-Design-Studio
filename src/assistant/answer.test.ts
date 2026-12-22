@@ -229,6 +229,23 @@ describe('answerQuestion', () => {
     expect(ans.rows[0].go).toEqual({ view: 'documents' });
   });
 
+  it('answers load_demand from the engine figures: project, one panel, by type, factors', () => {
+    const board = fixture.boards[0].id;
+    const proj = answerQuestion(fixture, run, { tool: 'load_demand' });
+    expect(proj.rows.some((r) => r.label === 'Maximum demand')).toBe(true);
+    const one = answerQuestion(fixture, run, { tool: 'load_demand', panel: board });
+    const detail = projectSummaryOf(fixture, run);
+    expect(one.rows[0].label).toBe('Maximum demand');
+    expect(one.rows.some((r) => r.label === 'Board demand factor')).toBe(true);
+    expect(detail.panels).toBe(fixture.boards.length);
+    const many = answerQuestion(fixture, run, { tool: 'load_demand', boardType: 'DB' });
+    const kva = many.rows.map((r) => Number(/([\d.]+) kVA/.exec(r.value ?? '')?.[1] ?? 0));
+    expect(kva).toEqual([...kva].sort((x, y) => y - x));
+    expect(answerQuestion(fixture, run, { tool: 'load_demand', panel: 'NOPE-1' }).title).toBe('No panel NOPE-1.');
+    const df = answerQuestion(fixture, run, { tool: 'load_demand', panel: board, diversity: true });
+    expect(df.rows[0].label).toBe('Board demand factor');
+  });
+
   it('caps rows at maxRows and sets more to the remainder', () => {
     const ans = answerQuestion(fixture, run, asQuestion('list panels'), { maxRows: 2 });
     expect(ans.rows).toHaveLength(2);

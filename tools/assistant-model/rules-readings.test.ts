@@ -37,6 +37,11 @@ describe('rules-first cached readings', () => {
       ['fresh4.jsonl', 'rules-fresh4.jsonl'],
       ['testset-change.jsonl', 'rules-testset-change.jsonl'],
       ['fresh5.jsonl', 'rules-fresh5.jsonl'],
+      ['testset-design.jsonl', 'rules-testset-design.jsonl'],
+      ['testset-skills.jsonl', 'rules-testset-skills.jsonl'],
+      ['fresh6.jsonl', 'rules-fresh6.jsonl'],
+      ['testset-load.jsonl', 'rules-testset-load.jsonl'],
+      ['fresh7.jsonl', 'rules-fresh7.jsonl'],
     ];
 
     const shouldWrite = process.env.WRITE === '1';
@@ -47,7 +52,7 @@ describe('rules-first cached readings', () => {
     for (const [srcName, outName] of pairs) {
       const texts = readInputTexts(srcName);
       expect(texts.length).toBeGreaterThan(0);
-      const lines = buildRulesLines(texts, srcName.startsWith('testset-change') || srcName === 'fresh5.jsonl' ? readCommandAll : readCommand);
+      const lines = buildRulesLines(texts, srcName.startsWith('testset-change') || srcName === 'fresh5.jsonl' || srcName === 'testset-design.jsonl' || srcName === 'testset-skills.jsonl' || srcName === 'fresh6.jsonl' || srcName === 'testset-load.jsonl' || srcName === 'fresh7.jsonl' ? readCommandAll : readCommand);
       expect(lines.length).toBe(texts.length);
 
       if (shouldWrite) {

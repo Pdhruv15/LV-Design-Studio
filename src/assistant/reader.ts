@@ -76,7 +76,8 @@ export type QuestionTool =
   | 'circuit_results'
   | 'project_summary'
   | 'run_checks'
-  | 'list_changes';
+  | 'list_changes'
+  | 'load_demand';
 
 export interface Question {
   tool: QuestionTool;
@@ -91,6 +92,8 @@ export interface Question {
     overLimit?: boolean;
   };
   failing?: boolean;
+  /** load_demand only: show the demand (diversity) factors instead of the demand figures. */
+  diversity?: boolean;
   since?: 'today' | 'yesterday' | 'week';
 }
 

@@ -1,5 +1,7 @@
 # Load assessment group sheets — steps 2 and 3 (waiting for the user's input)
 
+> Superseded on 2026-12-22 by `Load assessment stages - plan and decisions.md` (new order, Excel-like tables).
+
 Step 1 (calculate the load on group sheets) is built in v2.553. The mockup that was approved is
 `docs/mockups/load-assessment-sheet-tables-mockup.html` (the `.png` beside it); its sample figures are made up.
 

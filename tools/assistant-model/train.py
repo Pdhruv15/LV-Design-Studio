@@ -71,7 +71,7 @@ _TAG_RE = re.compile(r"\b(?:lv-?mdb|lv-?emdb|esmdb|emdb|emcc|smdb|mdb|mcc|edb|db
 _DELETE_RE = re.compile(r"\b(delete|remove|drop|discard|wipe|erase|strip out|take out|bin|scrap|get rid of|del|rm)\b", re.I)
 _MOVE_RE = re.compile(r"\b(move|relocate|shift|reparent|re-?parent|re-?feed)\b", re.I)
 _COPY_RE = re.compile(r"\b(copy|duplicate|clone|dup)\b", re.I)
-_NOT_ONE_RE = re.compile(r"\b(all|every|each|circuit|from the project|from (?:block|wing|tower|villa|level)|level|floor|\d+f|l\d+)\b", re.I)
+_NOT_ONE_RE = re.compile(r"\b(all|every|each|circuit|from (?:block|wing|tower|villa|level)|level|floor|\d+f|l\d+|and|then|re-?run|check)\b", re.I)
 
 
 def conflicts_with_new_commands(row: Dict[str, Any]) -> bool:
@@ -122,7 +122,7 @@ def choose_max_seq_length(max_tokens: int) -> int:
 
 def prepare_data(
     model_dir: Path,
-    extra: Optional[Path] = None,
+    extra: Optional[List[Path]] = None,
     extra_repeat: int = 1,
     old_sample: int = 0,
 ) -> Tuple[int, int, int, int, int]:
@@ -165,7 +165,8 @@ def prepare_data(
         train_rows += load_jsonl(TRAIN_CHANGE_PATH)
         valid_rows += load_jsonl(VALID_CHANGE_PATH)
     if extra is not None:
-        train_rows += load_jsonl(extra) * extra_repeat
+        for extra_path in extra:
+            train_rows += load_jsonl(extra_path) * extra_repeat
 
     train_chat = [to_chat_record(system_prompt, r) for r in train_rows]
     valid_chat = [to_chat_record(system_prompt, r) for r in valid_rows]
@@ -231,7 +232,7 @@ def main() -> int:
         metavar="ADAPTER_FILE",
         help="Path to an existing adapter .safetensors file to resume LoRA training from.",
     )
-    parser.add_argument("--extra", type=Path, default=None, help="Extra training rows (JSONL), added after the usual data.")
+    parser.add_argument("--extra", type=Path, nargs="+", default=None, help="Extra training rows (JSONL files), added after the usual data.")
     parser.add_argument("--extra-repeat", type=int, default=1, help="Times the --extra rows are repeated (default: 1).")
     parser.add_argument("--old-sample", type=int, default=0, help="Keep only N old train rows (a third of them refusals); 0 keeps all.")
     parser.add_argument(

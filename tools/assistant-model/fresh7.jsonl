@@ -1,0 +1,88 @@
+{"text":"giv max dem of SMDB-5120","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-5120"}}}
+{"text":"plz show max dem on DB-6819","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-6819"}}}
+{"text":"need md at SMDB-5745","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-5745"}}}
+{"text":"giv max dem for DB-5691","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-5691"}}}
+{"text":"SMDB 5120 max demand ?","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-5120"}}}
+{"text":"DB 5691 md ?","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-5691"}}}
+{"text":"DB 5238 kva dmd pls","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-5238"}}}
+{"text":"DB 6142 max dem plz","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-6142"}}}
+{"text":"pull db-6819 md","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-6819"}}}
+{"text":"whats smdb-6310 max dem","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-6310"}}}
+{"text":"wats esmdb-6925 dmd amps","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"ESMDB-6925"}}}
+{"text":"wats db-6485 kva dmd","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-6485"}}}
+{"text":"show full max demand building","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"need full max demand job","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"chk net dmd amps job","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"plz show net md site","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"overall load and max dem now","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"total load and max dem now","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"overall conn load n md pls","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"show max demand on RF","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"RF"}}}
+{"text":"show md of B1","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"B1"}}}
+{"text":"plz show max demand on GF","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF"}}}
+{"text":"need md of 3F","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"3F"}}}
+{"text":"giv kva dmd gnd lvl","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF"}}}
+{"text":"need max demand ground flr","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF"}}}
+{"text":"show max dem gnd lvl","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF"}}}
+{"text":"plz show max demand bsmt lvl","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"B1"}}}
+{"text":"pls chk max demand on basement flr","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"B1"}}}
+{"text":"pls chk dmd amps roof lvl","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"RF"}}}
+{"text":"pls chk max dem roof flr","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"RF"}}}
+{"text":"sort SMDBs by max demand","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB"}}}
+{"text":"sort DBs by dmd amps","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB"}}}
+{"text":"sort MCCs by kva dmd","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MCC"}}}
+{"text":"rank SMDBs by md","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB"}}}
+{"text":"wat smdb got top max dem","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB"}}}
+{"text":"wat sub main has highest md","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB"}}}
+{"text":"chk which smdb tops kva dmd","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB"}}}
+{"text":"rank main lv brds by dmd amps","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB"}}}
+{"text":"rank main boards by dmd amps","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB"}}}
+{"text":"chk which d.b. got max dmd","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB"}}}
+{"text":"chk which d.b. brd got max dmd","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB"}}}
+{"text":"giv div on DB-5691","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-5691","diversity":true}}}
+{"text":"plz show df on MDB-6200","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MDB-6200","diversity":true}}}
+{"text":"giv div factor of EDB-6540","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"EDB-6540","diversity":true}}}
+{"text":"chk dem factor for MCC-6715","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MCC-6715","diversity":true}}}
+{"text":"show brds with dem factor set","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"wat panels got div set","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"list boards w/ div set","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"wat panels got df set","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"pls chk dem factor on DBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB","diversity":true}}}
+{"text":"chk diversity at DBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB","diversity":true}}}
+{"text":"plz show div for MCCs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MCC","diversity":true}}}
+{"text":"chg dem factor on ESMDB-6925 to 0.85","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"chg df on MDB-6200 to 0.85","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set div factor on DB-5014 to 0.7","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"chg dem factor on EDB-6540 to 0.6","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set kw on SMDB 5120 to 80","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"chg pf on DB 6142 to 400","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"chg load on EDB 6540 to 45","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"set pf on EDB 6540 to 120","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"lower max demand on DB-5014 to fit 250A","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"lower max demand on DB-5691 to fit 800A","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"cut md on DB-5014 to fit 400A","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"pick incomer for mdb-5005 kva dmd","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"pick supply for db-6142 kva dmd","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"select incomer for mcc-6715 max dem","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what df to apply on SMDB-5745","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what div shd i use on DB-6485","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"which dem factor to apply on MCC-6715","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"which div factor should we use for ESMDB-6925","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"suggest div for DBs","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"choose a df for ESMDBs","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"pick a div factor for DBs","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"choose a div factor for MCCs","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"how much df is allowed on EDB-6540","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"how much diversity allowed for MDB-6200","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"hw much div can i assume on DB-5014","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"save dmd summary to excel","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"dump load sched to csv","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"dump max dem report to pdf","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"export load sched to csv","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"hardcopy load sched asap","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"print max dem report asap","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"hardcopy max dem report plz","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"hardcopy max dem report now","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"send max dem report to site team","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"mail max dem report to client","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"send dmd summary to site team","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
