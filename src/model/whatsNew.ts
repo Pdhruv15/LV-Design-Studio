@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.556', date: '2026-12-22',
+    items: [
+      { title: 'Assistant: ask for maximum demand', text: 'The Project Assistant can now answer read-only questions on maximum demand and demand factors by level or board type, using the calculated figures. It never sets or changes a load.' }
+    ]
+  },
+  {
     version: '2.555', date: '2026-12-20',
     items: [
       { title: 'MV side: manage substations from the tree', text: 'The MV tree header now has + to add a substation (on the selected loop), and edit, move up, move down and delete buttons for the selected substation, like the panel tree.' }
