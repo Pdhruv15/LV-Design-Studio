@@ -214,3 +214,18 @@ Still not ready: design is 1 point under the mark, load and skills are well unde
 - Design: all 19 are the model.
 - Old: 7 of the 32 misses are one-board deletes that are valid changes now (frozen labels still say refused).
 - Rules and guard readings on the five sets, before the model: 1,487 right of 1,517 non-unclear lines (98 %); 875 lines go to the model.
+
+## Round 14 (load terms TCL, MDL, DF, PF; resumed from round 12)
+
+App: `load_demand` takes `measure: connected | powerFactor` (read-only, figures from the board summary). Data (ours, no outside tool): `train-loadterms.jsonl` (693), `valid-loadterms.jsonl` (77), `testset-loadterms.jsonl` (305, 65 refusals), `fresh8.jsonl` (159, unseen, not scored), tags 7000–7499 / 7500–7999 / 9000–9499. Training: 8,000 old lines plus loadterms ×3, load ×2, skills, design, change-r10; 3e-5 from round 12. The swap watchdog stopped the run at about iteration 1,250 of 1,500 (swap 3.64 GB, while checks ran alongside); the 1,000-iteration checkpoint was scored.
+
+| Set (combined reader) | Round 12 | Round 14 (1,000 iterations) |
+|---|---|---|
+| Load terms test (305) | 144 (47 %) | 252 (83 %), refusals 65 / 65 |
+| Load test (220) | 166 (75 %) | 203 (92 %), 70 / 70 |
+| Skills (400) | 251 (63 %)* | 298 (74 %), 113 / 120 |
+| Create / change (479) | 449 (94 %)* | 458 (96 %), 120 / 120 |
+| Design (343) | 303 (88 %)* | 325 (95 %), 105 / 105 |
+| Old (950) | 915 (96 %)* | 919 (97 %), 127 / 138 |
+
+*Step 5b figures, before the reader narrowing; step 5c-2 gave 306 / 463 / 324 / 190 / 918. Not ready: load terms and skills are under the mark, and 11 old and 7 skills refusals are not refused. `fresh7` and `fresh8` not scored. Reports: `r16-combined-<set>.md`. Training is paused until January.
