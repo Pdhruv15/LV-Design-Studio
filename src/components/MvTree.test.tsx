@@ -178,4 +178,40 @@ describe('MV tree', () => {
     key('F2');
     expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Edit substation: SS-1');
   });
+
+  const headBtn = (title: string) => [...host.querySelectorAll<HTMLButtonElement>('.tree-head button')].find((b) => (b.title.startsWith(title) || b.getAttribute('aria-label')?.startsWith(title)))!;
+
+  it('the header + adds a substation (with its first RMU) on the selected loop; with nothing selected, on the first loop', () => {
+    draw();
+    click(headBtn('Add a substation'));
+    expect(substationNames(last)).toContain('SS-10');
+    expect(last.rmus!.find((r) => r.substation === 'SS-10')?.loopId).toBe('LOOP-1');
+    click(node('loop:LOOP-2'));
+    click(headBtn('Add a substation'));
+    const added = substationNames(last).find((n) => !['SS-1', 'SS-2', 'SS-9', 'SS-10'].includes(n))!;
+    expect(last.rmus!.find((r) => r.substation === added)?.loopId).toBe('LOOP-2');
+  });
+
+  it('the header edit, move and delete buttons act on the selected substation', () => {
+    draw();
+    expect(headBtn('Edit').disabled).toBe(true);
+    expect(headBtn('Delete').disabled).toBe(true);
+    click(node('ss:SS-1'));
+    expect(headBtn('Delete').disabled).toBe(true); // holds RMUs
+    expect(headBtn('Move up').disabled).toBe(true);
+    click(headBtn('Move down'));
+    expect(substationNames(last).slice(0, 2)).toEqual(['SS-2', 'SS-1']);
+    click(headBtn('Edit'));
+    expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Edit substation: SS-1');
+  });
+
+  it('the header delete button opens the confirm window for an empty substation', () => {
+    draw();
+    click(node('ss:SS-9'));
+    expect(headBtn('Delete').disabled).toBe(false);
+    click(headBtn('Delete'));
+    const ok = [...document.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')].find((b) => b.textContent === 'Delete substation')!;
+    act(() => ok.click());
+    expect(substationNames(last)).not.toContain('SS-9');
+  });
 });

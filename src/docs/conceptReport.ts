@@ -77,7 +77,9 @@ export function conceptReportHtml(r: ConceptReport): string {
   const building = la
     ? kv([['Building type', esc(la.typeLabel)], ['GFA above ground', `${n(la.gfaM2)} m²`], ['Floors above ground', n(la.floors)], ['Basement car park', la.parkingM2 ? `${n(la.parkingM2)} m²` : 'None']])
     : `<p class="missing">Building type and GFA ${TO_CONFIRM} — no load assessment.</p>`;
-  const areas = la ? `<table><thead><tr><th>Space</th><th class="n">% of GFA</th><th class="n">Area (m²)</th><th class="n">Lighting (W/m²)</th><th class="n">Small power (W/m²)</th><th class="n">${la.acElectrical ? 'A/C, electrical (W/m²)' : 'Cooling, thermal (W/m²)'}</th></tr></thead><tbody>${la.rows.map((x) =>
+  const areas = la?.groups ? `<table><thead><tr><th>Group</th><th class="n">Units</th><th class="n">Connected (kW)</th><th class="n">Diversified (kVA)</th><th class="n">Essential (kVA)</th></tr></thead><tbody>${la.groups.map((g) =>
+    `<tr><td>${esc(g.letter)} · ${esc(g.name)}</td><td class="n">${n(g.units)}</td><td class="n">${fig.power(g.connectedKw)}</td><td class="n">${fig.power(g.diversifiedKva)}</td><td class="n">${fig.power(g.essentialKva)}</td></tr>`).join('')}</tbody></table>`
+    : la ? `<table><thead><tr><th>Space</th><th class="n">% of GFA</th><th class="n">Area (m²)</th><th class="n">Lighting (W/m²)</th><th class="n">Small power (W/m²)</th><th class="n">${la.acElectrical ? 'A/C, electrical (W/m²)' : 'Cooling, thermal (W/m²)'}</th></tr></thead><tbody>${la.rows.map((x) =>
     `<tr><td>${esc(x.label)}</td><td class="n">${fig.fixed(x.pct, 1)}</td><td class="n">${fig.size(x.areaM2)}</td><td class="n">${fig.fixed(x.ltg, 1)}</td><td class="n">${fig.fixed(x.pwr, 1)}</td><td class="n">${fig.fixed(x.clg, 0)}</td></tr>`).join('')}
     <tr class="total"><td>${la.outdoorM2 ? 'Total without outdoor spaces' : 'Total'}</td><td class="n">${fig.fixed(la.pctTotal, 1)}</td><td class="n">${fig.size(la.areaM2)}</td><td colspan="3"></td></tr></tbody></table>`
     : `<p class="missing">Area schedule ${TO_CONFIRM}.</p>`;
@@ -110,7 +112,7 @@ table.rooms { table-layout: fixed; }
 <div class="hd"><div><h1>Concept design report — electrical</h1><div>${esc(pj.name)}${pj.plot ? `, plot ${esc(pj.plot)}` : ''}${pj.owner ? ` · Owner: ${esc(pj.owner)}` : ''}${pj.consultant ? ` · Consultant: ${esc(pj.consultant)}` : ''}</div></div>
 <div class="rt"><b>${esc(STAGE_INFO.concept.sheetStatus)}</b><br>${esc(pj.stamp)}<br>Printed ${esc(fmtDate(pj.date))}${pj.preparedBy ? `<br>Prepared by: ${esc(pj.preparedBy)}` : ''}</div></div>
 <h2>1. Building</h2>${building}
-<h2>2. Area schedule and load densities</h2>${areas}
+<h2>2. ${la?.groups ? 'Load groups' : 'Area schedule and load densities'}</h2>${areas}
 <h2>3. Maximum demand</h2>${demand}
 <h2>4. Supply</h2>${supply}
 <h2>5. Space requirements</h2>${rooms}

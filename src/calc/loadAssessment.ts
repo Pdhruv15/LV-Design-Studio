@@ -4,6 +4,7 @@ import { catalogueTxKva, generatorSizes, txSizeList, type TxSizeList } from './s
 import type { BuildingInfo, ProjectBuilding } from '../types';
 import type { RoomType } from '../types';
 import { buildingInfoOf, carParkAreaOf, isCarParkType, roomTypesOf, summarizeBuilding, unitRoomLoads } from './building';
+import { groupCategories, groupKva, type LaGroup } from './loadGroups';
 
 /** Early-stage load assessment: building type → area schedule (W/m² per
  * space) → service requirements → maximum demand, transformers and the
@@ -159,6 +160,10 @@ export interface LoadAssessment {
   from?: LaFromBuilding;
   /** The density standard its spaces were taken from. */
   standard?: string;
+  /** Group sheets (src/calc/loadGroups.ts). When present they are the load: the area schedule, services and custom loads above no longer drive the result. */
+  groups?: LaGroup[];
+  /** Columns hidden on the group sheets (a view choice; hidden columns still apply). */
+  groupHide?: import('./loadGroups').LaColumnKey[];
 }
 
 /** The link of an assessment to Building information. */
@@ -425,6 +430,8 @@ export interface LaCategory {
   demandKw: number;
   generatorShare: number; // share of it on the standby generator
   editable: boolean; // diversity editable in the table
+  /** Group sheets: the category's own power factor (kW ÷ kVA); absent: the supply's. */
+  powerFactor?: number;
 }
 
 export interface LaResult {
@@ -459,6 +466,9 @@ const txSizesOf = (s: LaSupply): number[] => {
 const genSizes = (): number[] => generatorSizes();
 
 export function assess(a: LoadAssessment): LaResult {
+  if (a.groups?.length) {
+    return supplyFigures(a, groupCategories(a.groups), { areaM2: Math.max(0, a.gfaM2 || 0), pctTotal: 100, outdoorM2: 0, dwellingM2: 0, liftCount: 0, services: {} }, groupKva(a.groups));
+  }
   const f = a.factors, s = a.services, d = a.diversity, ess = a.essentialPct / 100;
   const floors = Math.max(1, a.floors || 1), park = Math.max(0, a.parkingM2 || 0), gfa = Math.max(0, a.gfaM2 || 0);
   let ltg = 0, pwr = 0, clg = 0, area = 0, pct = 0, dwell = 0, outdoor = 0;
@@ -504,12 +514,35 @@ export function assess(a: LoadAssessment): LaResult {
     ...a.custom.map((c) => ({ key: `custom:${c.id}`, label: c.label || 'Custom load', connectedKw: c.qty * c.kw, diversity: c.diversity, demandKw: c.qty * c.kw * c.diversity, generatorShare: c.onGenerator ? 1 : 0, editable: false }))
   ].filter((c) => c.connectedKw > 0);
 
+  return supplyFigures(a, categories, { areaM2: area, pctTotal: pct, outdoorM2: outdoor, dwellingM2: dwell, liftCount, services: { cool: hvac, dhw, cook, lifts: lift, ev, it: s.itKw || 0, fire: life, pool, kitchen, laundry, medical, facade } });
+}
+
+/** The assessment's categories as one group of group sheets: each category one item (its kW, its diversity,
+ * its share on the generator) at the assessment's power factor, so the sheets open with the same maximum demand. */
+export function groupsFromAssessment(a: LoadAssessment): LaGroup[] {
+  const r = assess({ ...a, groups: undefined });
+  const pf = a.supply.pf > 0 && a.supply.pf <= 1 ? a.supply.pf : 0.9;
+  const rows = r.categories.map((c, i) => ({
+    id: `r${i + 1}`, label: c.label, kw: c.connectedKw,
+    ...(c.diversity !== 1 ? { df: c.diversity } : {}),
+    ...(c.generatorShare > 0 ? { essentialPct: c.generatorShare * 100 } : {})
+  }));
+  return [{ id: 'g1', name: 'Project loads', kind: 'units', pf, uf: 1, df: 1, types: [{ id: 't1', label: 'Project', qty: 1, rows }] }];
+}
+/** The same assessment on group sheets (unchanged when it is already there). */
+export const withGroups = (a: LoadAssessment): LoadAssessment => (a.groups?.length ? a : { ...a, groups: groupsFromAssessment(a) });
+
+/** The supply side of an assessment, the same for both ways of working: maximum demand with the project's
+ * coincidence and spare, transformers and generator. `kva` carries the group sheets' own sums, where every
+ * item has its own power factor (otherwise one power factor turns kW into kVA). */
+function supplyFigures(a: LoadAssessment, categories: LaCategory[], base: Pick<LaResult, 'areaM2' | 'pctTotal' | 'outdoorM2' | 'dwellingM2' | 'liftCount' | 'services'>, kva?: { diversifiedKva: number; essentialKva: number }): LaResult {
+  const gfa = Math.max(0, a.gfaM2 || 0);
   const connectedKw = categories.reduce((x, c) => x + c.connectedKw, 0);
   const sumDemandKw = categories.reduce((x, c) => x + c.demandKw, 0);
   const sup = a.supply;
   const mdKw = sumDemandKw * (sup.coincidence || 1) * (1 + (sup.sparePct || 0) / 100);
   const pf = sup.pf > 0 && sup.pf <= 1 ? sup.pf : 0.9;
-  const mdKva = mdKw / pf;
+  const mdKva = kva ? kva.diversifiedKva * (sup.coincidence || 1) * (1 + (sup.sparePct || 0) / 100) : mdKw / pf;
   const vaPerM2 = gfa ? (mdKva * 1000) / gfa : 0;
 
   const txSizes = txSizesOf(sup);
@@ -524,7 +557,7 @@ export function assess(a: LoadAssessment): LaResult {
   }
   // Generator: each category's demand (life safety at full load) times its share on the generator.
   const generatorKw = categories.reduce((x, c) => x + c.connectedKw * (c.diversity || 1) * c.generatorShare, 0);
-  const generatorKvaRequired = (generatorKw / pf) * (sup.genMargin || 1);
+  const generatorKvaRequired = (kva ? kva.essentialKva : generatorKw / pf) * (sup.genMargin || 1);
   const gs = genSizes();
   let generatorKva: number | undefined, generatorCount = 0;
   if (generatorKvaRequired > 0) {
@@ -534,9 +567,8 @@ export function assess(a: LoadAssessment): LaResult {
     }
   }
   return {
-    areaM2: area, pctTotal: pct, outdoorM2: outdoor, dwellingM2: dwell, liftCount, categories, connectedKw, sumDemandKw, mdKw, mdKva, vaPerM2,
+    ...base, categories, connectedKw, sumDemandKw, mdKw, mdKva, vaPerM2,
     inBand: vaPerM2 >= a.vaBand[0] && vaPerM2 <= a.vaBand[1],
-    services: { cool: hvac, dhw, cook, lifts: lift, ev, it: s.itKw || 0, fire: life, pool, kitchen, laundry, medical, facade },
     tx, txSizes, generatorKw, generatorKvaRequired, generatorKva, generatorCount,
     incomerA: tx ? (tx.kva * 1000) / (Math.sqrt(3) * (sup.voltage || 400)) : undefined
   };

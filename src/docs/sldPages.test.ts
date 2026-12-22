@@ -20,10 +20,13 @@ describe('SLD pages of the study report', () => {
     expect(h).toContain('class="tb"');
     for (const text of ['Drawing no.', 'Revision', 'Drawn', 'Checked', 'E-CALC-1', 'A. Eng', 'B. Chk', sampleProject.name, '1 of 2', '2 of 2', 'single line diagram']) expect(h).toContain(text);
   });
-  it('ends with the last SLD page: the disclaimer is on the cover, not alone on a final page', () => {
-    const h = html([K1]);
-    expect(h.lastIndexOf('class="note"')).toBeLessThan(h.indexOf('class="study"'));
-    expect(h.slice(h.lastIndexOf('</section>'))).not.toContain('class="note"');
+  it('keeps the disclaimer on the cover of a multi-study report and before the SLD of a single study, never alone after the last section', () => {
+    const multi = html([K1, K2]);
+    expect(multi.lastIndexOf('class="note"')).toBeLessThan(multi.indexOf('class="study"'));
+    expect(multi.slice(multi.lastIndexOf('</section>'))).not.toContain('class="note"');
+    const single = html([K1]);
+    expect(single.lastIndexOf('class="note"')).toBeLessThan(single.indexOf('class="sld"'));
+    expect(single.slice(single.lastIndexOf('</section>'))).not.toContain('class="note"');
   });
   it('uses the same title block as a drawing sheet', () => {
     const one = { no: 'E-1', title: 'T', count: 1, index: 1 };

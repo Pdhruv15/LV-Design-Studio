@@ -10,7 +10,7 @@ export const cssStr = (v: string) => `"${v.replace(/[\\"]/g, '\\$&').replace(/[\
 export const cssImage = (v?: string) => (v && /^data:image\/(png|jpe?g|gif|webp|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(v) ? v : undefined);
 
 /** Standard left-footer line: doc no · rev · date (omitting blank parts). */
-export function docFooter(project: Project, o: { docNo?: string; rev?: string; date?: string | Date } = {}): string {
+export function docFooter(project: Project, o: { docNo?: string; rev?: string; date?: string | number | Date } = {}): string {
   const rev = o.rev !== undefined ? o.rev : currentRevision(project)?.id;
   const revText = rev ? (/^rev\b/i.test(rev) ? rev : `Rev ${rev}`) : undefined;
   const date = fmtDate(o.date ?? new Date());
@@ -44,7 +44,7 @@ export function printDoc(project: Project, o: { title: string; headRight: string
   const { body } = o;
   return `<!doctype html><html><head><meta charset="utf-8"><title>${escH(o.title)}</title><style>
 ${pageFrameCss({ company, logo: project.drawing?.logo, projectName: project.name, title: o.headRight, footer, landscape: o.landscape, margin: o.margin })}
-@page cover { margin: 16mm; @top-left { content: none; } @top-right { content: none; } @bottom-left { content: none; } @bottom-right { content: none; } }
+@page cover { size: A4${o.landscape ? ' landscape' : ''}; margin: ${o.landscape ? '16mm 14mm 14mm' : '16mm'}; @top-left { content: none; } @top-right { content: none; } @bottom-left { content: none; } @bottom-right { content: none; } }
 * { box-sizing: border-box; }
 body { font: 8.5pt/1.35 ${PRINT.font}; color: ${PRINT.ink}; margin: 0; }
 a { color: inherit; text-decoration: none; } a.dest { display: block; height: 0; }
@@ -54,7 +54,7 @@ table { break-inside: auto; } thead { display: table-header-group; break-inside:
 p { margin: 1.5mm 0; } .small { font-size: 7.6pt; color: ${PRINT.ink2}; } .pre { white-space: pre-wrap; overflow-wrap: anywhere; } ul { margin: 1mm 0 1mm 5mm; padding: 0; }
 .page { break-before: page; }
 .k { font-size: 8.5pt; letter-spacing: .2em; color: ${PRINT.ink2}; text-transform: uppercase; }
-.cover { page: cover; height: 264mm; display: flex; flex-direction: column; }
+.cover { page: cover; ${o.landscape ? 'break-after: page;' : 'height: 264mm; display: flex; flex-direction: column;'} }
 .cover .top { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 1.2pt solid ${PRINT.rule}; padding-bottom: 4mm; min-height: 18mm; }
 .cover .logo { max-height: 18mm; max-width: 60mm; } .cover .co { font-size: 10pt; font-weight: 700; text-align: right; }
 .cover .mid { flex: 1; display: flex; flex-direction: column; justify-content: center; }
