@@ -177,3 +177,22 @@ Result: the repair is only partial. The old test recovered from 90 % to 93 % (st
 - `guard-parity.jsonl` holds the app guard's outcome for every line of the five test sets (`testset`, `-change`, `-design`, `-skills`, `-load`). `guard-parity.test.ts` regenerates it (`WRITE=1` rewrites) and `checks_test.py` compares the Python guard with it, so the two guards cannot drift apart.
 - `score.py --combined` scores the app's reading order: reworked guard, then the rules reader's cached output, then the model for lines the rules call unclear, then `tidy()`. It implies `--checks --rules-first` and reads `.venv/rules-<set>-combined.jsonl`, made with `WRITE=1 COMBINED=1 npx vitest run tools/assistant-model/rules-readings.test.ts` (every set read with the app's real reader).
 - Not scored yet: the combined reader with the round 12 adapter (plan step 5b, one job at a time).
+
+### Step 5b result: combined reader, round 12 adapter (2026-12-22)
+
+| Set | Combined reader | Model alone (round 12) | Must-refuse refused (combined) |
+|---|---|---|---|
+| Old (950) | 915 (96 %) | 852 (90 %) | 127 of 138 |
+| Create / change (479) | 449 (94 %) | 458 (96 %) | 120 of 120 |
+| Design wording (343) | 303 (88 %) | 326 (95 %) | 105 of 105 |
+| Load (220) | 166 (75 %) | 191 (87 %) | 64 of 70 |
+| Skills (400) | 251 (63 %) | 337 (84 %) | 110 of 120 |
+
+Not ready: only the old test is above 95 % (7 of its 35 misses are the one-board delete sentences that are now valid changes). Where the lines went wrong, by who read them:
+
+- Rules reader, by what it returned: fixed forms are right (boards, details, building, job folder, rename, get panel, run checks, all create commands 100 %), but `goto` is right 70 of 151 (46 %), `project_summary` 68 of 91 (75 %), delete board 26 of 33, rename level 19 of 26, rename building 6 of 12. Loose questions such as "check the max demand for level RF" or "show me the ESMDB boards on GF" are read as go-to or project summary instead of being left for the model.
+- `checks.tidy()` still adds filler words to go-to readings (the app dropped them in v2.511): 28 skills lines and 2 design lines where the model was right.
+- The guard does not give the "not supported" reason for MV equipment, CSV dump or hard-copy requests (they come back as edit or engineering-value).
+- Model-handled lines: 694 of 823 right.
+
+Reports: `r14-combined-<set>.md`.
