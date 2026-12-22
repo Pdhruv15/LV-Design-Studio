@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.559', date: '2026-12-22',
+    items: [
+      { title: 'Load assessment: site load summary', text: 'The Summary tab of the group sheets is now one full table: every group with quantity, kW, power factor, kVA, demand and diversity factors, essential share and share of the site, then the site coincidence and spare (typed) and the site maximum demand in kVA and kW, rated current and generator basis. Copy as Excel pastes it into a spreadsheet.' }
+    ]
+  },
+  {
     version: '2.558', date: '2026-12-22',
     items: [
       { title: 'Assistant: fewer wrong readings', text: 'The Assistant now leaves loose wording to the model instead of guessing: a go-to with extra words, a question about the demand of a level or a ranking, and look-alike sentences are no longer read as the wrong command. A demand question about one board opens that board. Questions such as "ckts above 100 A in DB-11" and "chk EDB 59 feeders above 85 %" now stay on the board named. MV equipment and CSV or PDF dump requests get the "not supported" answer.' }
