@@ -152,3 +152,21 @@ Training: 1,500 iterations at 4e-5 from `adapters/round11`; 8,000 old lines plus
 | Unseen `fresh7` (88), scored once | 71 (81 %), refusals 34 / 36 | 61 (69 %), 35 / 36 |
 
 Load test per class, model alone: `load_demand` 72 % (65 / 90), `get_panel` 90 %, `project_summary` 97 %, refusals 100 %. The pass mark is not met on any set; the model is not ready to ship. The old test fell from 93 % to 90 % (refusals 124 / 138), a regression to fix before the next topic. The rules reader has no `load_demand` rule, so it falls back to the model. Reports: `r11-load-test.md`, `r12-*.md`.
+
+## Round 13 (repair of the old-test regression, resumed from round 12)
+
+Goal: old test back to 95 % overall, every class 90 %, all 138 refusals refused, without losing the new sets. Round 12 failures on the old test: garbled names copied into project details (class 81 → 57 %), refusing "N MDB feeding SMDBs, and DBs under SMDB-…" as too many boards (boards 90 → 67 %), and not refusing delete, move and malformed-rename requests.
+
+Training: 1,500 iterations at 3e-5 from `adapters/round12`; all old train lines (no sampling) plus `train-load`, `train-skills`, `train-design`, `train-change-r10` once each. No new data, no Gemini, no `fresh6`/`fresh7` failures used (not rescored). Peak training memory 6.2 GB, swap used up to about 2.2 GB, watchdog never fired. A first scoring pass used the wrong adapter and was discarded; every number below is from `adapters/round13`.
+
+Provider terms for the Gemini-drafted wording: checked by the user on 2026-12-22 (Gemini's terms bar building models that compete with Gemini or copying its models; this small offline helper only drives LV Design Studio). No longer an open blocker.
+
+| Set | Round 12, model alone | Round 13, model alone | Round 13, rules first |
+|---|---|---|---|
+| Old test (950) | 852 (90 %), refusals 124 / 138 | 884 (93 %), refusals 125 / 138 | 923 (97 %), 138 / 138 |
+| Load test (220) | 191 (87 %), refusals 70 / 70 | 189 (86 %), 70 / 70 | 126 (57 %), 64 / 70 |
+| Basic skills test (400) | 337 (84 %), refusals 100 / 120 | 305 (76 %), 104 / 120 | not run |
+| New create / change test (479) | 458 (96 %), 120 / 120 | 460 (96 %), 120 / 120 | not run |
+| Design wording test (343) | 326 (95 %), 105 / 105 | 322 (94 %), 105 / 105 | not run |
+
+Result: the repair is only partial. The old test recovered from 90 % to 93 % (still short of 95 %, 125 of 138 refusals refused), but the basic skills test fell from 84 % to 76 % and the design test slipped 1 point, so the "do not lose the new sets" condition is not met. Rules first on the old test stays at 97 % with every refusal refused. The model is not ready to ship. Next idea (not run): oversample the old refusals and project-details lines instead of lowering the share of new data, or rebalance with a smaller learning rate over more iterations. Reports: `r13-*.md`.
