@@ -29,4 +29,4 @@ api-token
 *.ocs.lock
 
 # Local offline model venv and raw outputs
-tools/assistant-model/.venv/
+tools/assistant-model/.venv
