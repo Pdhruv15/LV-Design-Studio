@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.560', date: '2026-12-22',
+    items: [
+      { title: 'Load assessment: transformer selection', text: 'A new Transformers tab on the load assessment compares one to six duty transformers for the site maximum demand: size on the list, loading, loading with one unit out, rated current, impedance and fault level. You pick the row in the Use column; the basis (maximum loading, largest size, size list, voltage, vector group, type) is a table above it. Copy as Excel pastes the options table into a spreadsheet.' }
+    ]
+  },
+  {
     version: '2.559', date: '2026-12-22',
     items: [
       { title: 'Load assessment: site load summary', text: 'The Summary tab of the group sheets is now one full table: every group with quantity, kW, power factor, kVA, demand and diversity factors, essential share and share of the site, then the site coincidence and spare (typed) and the site maximum demand in kVA and kW, rated current and generator basis. Copy as Excel pastes it into a spreadsheet.' }
