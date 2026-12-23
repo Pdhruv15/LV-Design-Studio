@@ -113,7 +113,7 @@ export function gridStep(scale: number): number {
 /** The drawing in a CAD model space: lines by layer and colour, texts at their height, a crosshair cursor with the snap
  * point under it, live coordinates. Wheel zooms at the cursor (two-finger scroll pans, pinch zooms), the middle button
  * or Space + drag pans, a middle double-click fits. */
-export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = false, fitKey, onCursor, onClick, marks, highlight, devices = [], wiring = [], sketch: sketchIn = [], selectedSketch, extraSnaps = [], preview = [], unitsPerMm = 1, labels = {}, covers = [], gaps, numbersTyped = false, dtagMarks, swGone, windowSelect = false, onWindow, onContext, panLeft = false, overlay, grips = [], hotGrip: hotGripIn = -1, pickedObjects, onGripStart, onGripEnd, layerStyle = {}, refs = [], refSnap, fitBox, fixed = false, onView, extents, draft = DRAFT_DEFAULTS, zoom, onZoomMenu, onDouble, pointStyle = POINT_STYLE_DEFAULT, blocks = [], onDrop, fadeExcept, cursorMode = 'ready', hover, cutAway, meets, shadowDevices, movingPoints }: {
+export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = false, fitKey, onCursor, onClick, marks, highlight, devices = [], wiring = [], sketch: sketchIn = [], selectedSketch, extraSnaps = [], preview = [], unitsPerMm = 1, ltScale = 1, labels = {}, covers = [], gaps, numbersTyped = false, dtagMarks, swGone, windowSelect = false, onWindow, onContext, panLeft = false, overlay, grips = [], hotGrip: hotGripIn = -1, pickedObjects, onGripStart, onGripEnd, layerStyle = {}, refs = [], refSnap, fitBox, fixed = false, onView, extents, draft = DRAFT_DEFAULTS, zoom, onZoomMenu, onDouble, pointStyle = POINT_STYLE_DEFAULT, blocks = [], onDrop, fadeExcept, cursorMode = 'ready', hover, cutAway, meets, shadowDevices, movingPoints }: {
   view: CadView;
   /** Objects of the drawing erased in the app (CROP): their lines, texts and fills are not drawn. */
   hidden?: ErasedParts;
@@ -154,6 +154,8 @@ export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = 
   sketch?: SketchItem[];
   /** Drawing units per millimetre, for the width of tray runs. */
   unitsPerMm?: number;
+  /** Linetype scale factor for drawn objects on this drawing (default 1 = dashes in paper mm at 1:100). */
+  ltScale?: number;
   /** Labels of drawn items by ID (a cable route's cable), shown along them. */
   labels?: Record<string, string>;
   /** ELV coverage (drawing units): what each device covers, cut at its room, and the squares not covered. */
@@ -569,7 +571,8 @@ export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = 
     const { fittings } = trayFittings(sketch, unitsPerMm);
     const skC = colour('--cad-sketch', '#7fd1ff');
     const trayH = TRAY_TEXT_MM * unitsPerMm, trayText = trayH * scale >= 4;
-    const ltScale = 100 * unitsPerMm; // linetype dashes in paper mm at 1:100
+    const mmAt100 = 100 * unitsPerMm; // paper mm at 1:100 in drawing units
+    const dashScale = mmAt100 * (Number.isFinite(ltScale) && ltScale > 0 ? ltScale : 1); // linetype dashes at LTSCALE
     const emK = emPerCap(ctx, FONT), widths = widthsOf.get(view) ?? new Map<string, number>();
     widthsOf.set(view, widths);
     /** A drawn object's words, in screen space: a note's lines, a text (its mask under it), a dimension's or a tray's or
@@ -725,11 +728,11 @@ export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = 
       }
       else for (const [a, b] of segmentsOf(it, 0.001 / unitsPerMm)) { ctx.moveTo(a[0] - o0, a[1] - o1); ctx.lineTo(b[0] - o0, b[1] - o1); }
       // A cable route is dashed; so is a linetype that shows at this zoom.
-      const dash = it.cable ? [10 / scale, 5 / scale] : ef.dash.length && ef.dash.reduce((t, v) => t + v, 0) * ltScale * scale >= 4 ? ef.dash.map((v) => v * ltScale) : [];
+      const dash = it.cable ? [10 / scale, 5 / scale] : ef.dash.length && ef.dash.reduce((t, v) => t + v, 0) * dashScale * scale >= 4 ? ef.dash.map((v) => v * dashScale) : [];
       strokeObject(isSel(it.id), swGone?.has(it.id) ? bad : ef.color ?? skC, (ef.lw && toggles.lwt !== false ? Math.max(1.5, ef.lw * 6) : it.tray ? 2.5 : 1.5) / scale, ia, dash);
       if (it.leader && it.pts.length > 1) {
         // The leader's arrow at its first point, 3 mm long on paper at 1:100.
-        const [a, b] = [it.pts[0], it.pts[1]], ang = Math.atan2(a[1] - b[1], a[0] - b[0]), hd = 3 * ltScale;
+        const [a, b] = [it.pts[0], it.pts[1]], ang = Math.atan2(a[1] - b[1], a[0] - b[0]), hd = 3 * mmAt100;
         ctx.beginPath(); ctx.moveTo(a[0] - o0, a[1] - o1);
         ctx.lineTo(a[0] - o0 - hd * Math.cos(ang - 0.3), a[1] - o1 - hd * Math.sin(ang - 0.3));
         ctx.lineTo(a[0] - o0 - hd * Math.cos(ang + 0.3), a[1] - o1 - hd * Math.sin(ang + 0.3));
@@ -836,7 +839,7 @@ export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = 
         ctx.fillText(fittingLabel(f), sx + fpx * 1.2, sy - fpx * 1.2);
       }
     }
-  }, [t, size, batches, coarse, fills, gone, layersOn, toggles.grid, toggles.lwt, draft.gridMm, draft.gridMajor, view, highlight, pickedObjects, draft.pickLook, draft.selColor, devices, wiring, sketch, selectedSketch, unitsPerMm, labels, covers, gaps, theme, dprKey, gridDots, swGone, layerStyle, refPaths, pointStyle, fadeExcept]); // eslint-disable-line react-hooks/exhaustive-deps -- colours read from CSS each draw
+  }, [t, size, batches, coarse, fills, gone, layersOn, toggles.grid, toggles.lwt, draft.gridMm, draft.gridMajor, view, highlight, pickedObjects, draft.pickLook, draft.selColor, devices, wiring, sketch, selectedSketch, unitsPerMm, ltScale, labels, covers, gaps, theme, dprKey, gridDots, swGone, layerStyle, refPaths, pointStyle, fadeExcept]); // eslint-disable-line react-hooks/exhaustive-deps -- colours read from CSS each draw
 
   /** The cursor: crosshair and pick box, and the snap marker with its name. */
   function drawCursor(at: Pt | null, snap?: { p: Pt; kind: number }, guide?: Landing['guide']) {

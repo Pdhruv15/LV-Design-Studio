@@ -155,13 +155,14 @@ import { drawnLayers, effective, layerStylesOf, LINETYPES, matchedProps, styleOf
 import { colourCss, colourLabel } from '../../model/cadColours';
 import { parseScript, SCRIPT_CANCEL, scriptEcho, scriptEnd, scriptEscStop, scriptFailure, scriptPickAsk, scriptRefusal, SCRIPT_UNCHANGED, type ScriptLine } from '../../model/cadScript';
 import { recordAlready, recordCancel, recordedText, recordPicked, recordPoint, RECORD_START, recordTyped, RECORD_VIEW_TOOLS, STOP_DROPPED, stopKept, STOP_NOT_RECORDING, STOP_NOTHING } from '../../model/cadRecord';
-import { applyLayerPatch, archOnOf, currentLayerOf, extentsOf, isolate, layerFileOf, layersToChange, newLayerName, newLayerRefusal, newPropsOf, renameLayer, restoreState, unisolate, withCurrentLayer, withNewLayer, withNewProps, withoutLayer, withoutState, withSavedState, BAD_CHARS, type LayerPatch } from '../../model/cadLayerState';
+import { applyLayerPatch, archOnOf, currentLayerOf, extentsOf, isolate, layerFileOf, layersToChange, ltScaleOf, newLayerName, newLayerRefusal, newPropsOf, renameLayer, restoreState, unisolate, withCurrentLayer, withLtScale, withNewLayer, withNewProps, withoutLayer, withoutState, withSavedState, BAD_CHARS, type LayerPatch } from '../../model/cadLayerState';
 import { annoFindings, fixHeights, isoAtLeast, layoutScaleOf, paperScaleOf, rescaleItems, rescaleTotal, type AnnoCtx, type AnnoFinding } from '../../model/cadRescale';
 import { emptyPurgeSet, filterPurgeNames, findUnused, parsePurgeKind, PURGE_KINDS, purgeSelected, purgeSummary, type PurgeKind, type PurgeSet } from '../../model/cadPurge';
 import { canLengthen, decurvePolyline, fitPolyline, joinPolylines, lengthenItem, lengthenLength, nearEndOf, reverseItem, setClosed, setPolylineWidth, toPolyline, type LengthenMode } from '../../model/cadPedit';
 import { followLinks, jumpLine, joinTexts, overkill, swlinkItems, textNumbers, tsumLine, tsumTotal, type TextPart } from '../../model/cadCleanup';
 import { angleBetween, copiesToLayer, idMaker, mergeLayers, mergeRefusal, objectsOn, toLayer, walkOrder, walkStep } from '../../model/cadLayerTools';
 import { arcSweepDeg, captureErased, createLastErasedStore, formatArcAngleMeasure, formatLinesAngleMeasure, formatRadiusMeasure, MEASUREGEOM_PROMPT, measureLinesAngle, measureRadius, OOPS_EMPTY, parseMeasureGeomOption, restoreErased } from './cadMeasureOops';
+import { colorPrompt, formatLtScale, lineweightLabel, lineweightPrompt, linetypeLabel, linetypeListText, linetypePrompt, ltScalePrompt, parseColorInput, parseLineweightInput, parseLinetypeInput, parseLtScaleInput, type PropAsk } from './cadPropCmds';
 import { DrawnSelectionPanel, ED_START, EditToolPanel, kindOf, SketchToolbar, type EditSettings, type EditTool, type SketchEdit } from './SketchEditPanel';
 import { arrayPolar, arrayRect, breakAt, chamfer, crossingsOf, edgesFor, explode, extend, extendPiece, fillet, gripMoved, gripsOf, isPath, join, aligned, alignOf, mirrored, offset, scaled, reachesOf, sketchInWindow, stretched, stretchPoints, throughDistance, trim, trimPiece, type Edit } from '../../model/cadEdit';
 import { ArrayPanel, ARL_START, MatchPanel, MATCH_START, SelectionPanel, type ArlSettings, type MatchSettings } from './DeviceEditPanel';
@@ -618,6 +619,8 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   const pointsNext = useRef<Pt[] | null>(null);
   /** FIND on the command line: the words to find, then what replaces them. */
   const [findAsk, setFindAsk] = useState<{ step: 'what' } | { step: 'with'; what: string } | null>(null);
+  /** COLOR / LINETYPE / LWEIGHT / LTSCALE typed prompt on the command line. */
+  const [propAsk, setPropAsk] = useState<PropAsk | null>(null);
   /** BCLOSE with changes not saved: asked whether to save them first. */
   const [beClose, setBeClose] = useState(false);
   /** REFCLOSE without Save or Discard: asked which. */
@@ -1494,6 +1497,11 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   };
   // Colour, linetype and lineweight: of the drawn objects picked, or of new objects while none is (absent = ByLayer).
   const newProps = useMemo(() => newPropsOf(project, view?.file), [project, view?.file]);
+  const ltScale = ltScaleOf(project, view?.file);
+  useEffect(() => { setPropAsk(null); }, [view?.file]);
+  const curColorProp = pickedSk.length && pickedSk.every((it) => it.color === pickedSk[0].color) ? pickedSk[0].color : newProps.color;
+  const curLtProp = pickedSk.length && pickedSk.every((it) => it.lt === pickedSk[0].lt) ? pickedSk[0].lt : newProps.lt;
+  const curLwProp = pickedSk.length && pickedSk.every((it) => it.lw === pickedSk[0].lw) ? pickedSk[0].lw : newProps.lw;
   const propLabel = (patch: ObjectProps) => ('color' in patch ? colourLabel(patch.color) : 'lt' in patch ? (patch.lt ? LINETYPES[patch.lt].label : 'ByLayer') : patch.lw === undefined ? 'ByLayer' : `${patch.lw.toFixed(2)} mm`);
   const setProps = (patch: ObjectProps) => {
     if (!view) { cad.say('Open a drawing first.'); return; }
@@ -1503,6 +1511,55 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       const n = pickedSk.length + pickedDw.length, mine = pickedSk.map((it) => withProps(it, patch)), msg = `${what} ${propLabel(patch)}: ${n} object${n === 1 ? '' : 's'} · ⌘Z to undo`;
       if (dwItems.length) changeStandIns(dwItems.map((it) => withProps(it, patch)), msg, mine); else change(mine.reduce((q, it) => updateSketch(q, view.file, it), project), msg);
     } else change(withNewProps(project, view.file, patch), `${what} of new objects: ${propLabel(patch)} · ⌘Z to undo`);
+  };
+  const applyColorCmd = (arg: string, fromPrompt: boolean) => {
+    const r = parseColorInput(arg);
+    if (!r.ok) {
+      cad.say(`COLOR  "${arg.trim()}" is not a colour (use BYLAYER, 1-255, a colour name, or R,G,B).`);
+      if (fromPrompt) cad.say(colorPrompt(curColorProp));
+      return;
+    }
+    setPropAsk(null);
+    setProps({ color: r.color });
+  };
+  const applyLinetypeCmd = (arg: string, fromPrompt: boolean) => {
+    const r = parseLinetypeInput(arg);
+    if (r.kind === 'list') {
+      cad.say(linetypeListText());
+      setPropAsk('linetype');
+      cad.say(linetypePrompt(curLtProp));
+      input.current?.focus();
+      return;
+    }
+    if (r.kind === 'invalid') {
+      cad.say(`LINETYPE  "${arg.trim()}" is not a linetype. Type ? to list them.`);
+      if (fromPrompt) cad.say(linetypePrompt(curLtProp));
+      return;
+    }
+    setPropAsk(null);
+    setProps({ lt: r.lt });
+  };
+  const applyLineweightCmd = (arg: string, fromPrompt: boolean) => {
+    const r = parseLineweightInput(arg);
+    if (!r.ok) {
+      cad.say(`LWEIGHT  "${arg.trim()}" is not a lineweight (use BYLAYER or a width in mm, e.g. 0.25).`);
+      if (fromPrompt) cad.say(lineweightPrompt(curLwProp));
+      return;
+    }
+    setPropAsk(null);
+    setProps({ lw: r.lw });
+  };
+  const applyLtScaleCmd = (arg: string, fromPrompt: boolean) => {
+    const n = parseLtScaleInput(arg);
+    if (n === undefined) {
+      cad.say('LTSCALE  Type a positive number greater than 0.');
+      if (fromPrompt) cad.say(ltScalePrompt(ltScale));
+      return;
+    }
+    setPropAsk(null);
+    if (!view) { cad.say('LTSCALE  Open a drawing first.'); return; }
+    if (Math.abs(n - ltScale) < 1e-12) { cad.say(`LTSCALE  Linetype scale is already ${formatLtScale(ltScale)}.`); return; }
+    change(withLtScale(project, view.file, n), `LTSCALE  Linetype scale ${formatLtScale(n)} · ⌘Z to undo`);
   };
   // Model and layouts (paper space, src/components/cad/CadLayouts.tsx): the level's layouts, the one showing, its
   // viewports, the one picked and the one worked in (MS).
@@ -2286,7 +2343,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       const tags = wired.map((w) => ({ layer: TAG_LAYER, kind: 'text' as const, pts: [[w.tagAt[0] / units.factor, w.tagAt[1] / units.factor] as Pt], text: w.tag, h: textH * 0.6, rot: 0 }));
       const refLines = c.bind ? xr.bound() : [];
       const drawn = c.drawn ? sketch : [];
-      const bytes = await drawingWithDevices(view, out, [...shapesOut(drawn, units.factor), ...blockDefsOut(defs, units.factor), pointStyleOut(pointStyleOf(project)), ...symbols, ...wires, ...tags, ...refLines], c.as, erasedKey ? erasedKey.split(',') : [], c.version);
+      const bytes = await drawingWithDevices(view, out, [...shapesOut(drawn, units.factor, undefined, ltScale), ...blockDefsOut(defs, units.factor, ltScale), pointStyleOut(pointStyleOf(project)), ...symbols, ...wires, ...tags, ...refLines], c.as, erasedKey ? erasedKey.split(',') : [], c.version);
       const over = again && c.path ? window.lvds?.files?.overwriteBinary : undefined;
       let r: { message: string; path?: string; name: string } | null;
       if (over && c.path) { await over({ file: c.path, bytes, bak: draft.keepBak }); r = { message: `Saved ${c.name}`, path: c.path, name: c.name }; }
@@ -2354,7 +2411,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
         const items = pickedSk.length ? pickedSk : selSketch ? [selSketch] : [];
         if (!items.length && !pickedItems.length) { cad.say('WBLOCK  Pick the drawn objects or devices first, then WBLOCK.'); return; }
         const { devs, symbols } = devicesOut(pickedItems);
-        const bytes = await drawingWithDevices({ bytes: new TextEncoder().encode(toDxf([])) }, devs, [...shapesOut(items, units.factor), ...blockDefsOut(defs, units.factor), pointStyleOut(pointStyleOf(project)), ...symbols], 'dxf');
+        const bytes = await drawingWithDevices({ bytes: new TextEncoder().encode(toDxf([])) }, devs, [...shapesOut(items, units.factor, undefined, ltScale), ...blockDefsOut(defs, units.factor, ltScale), pointStyleOut(pointStyleOf(project)), ...symbols], 'dxf');
         say(await saveBinary(`${base} - objects.dxf`, bytes, 'DXF drawing', 'dxf', 'application/dxf', { output: 'cadDrawing', project }));
         return;
       }
@@ -5098,6 +5155,19 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       setFindAsk(null);
       change(r.changed.reduce((q, x) => updateSketch(q, fileOf(), unlinkIfEdited(sketch.find((o) => o.id === x.id) ?? x, x)), project), `FIND  ${r.n} replaced: "${findAsk.what}" → "${raw}" in ${r.changed.length} object${r.changed.length === 1 ? '' : 's'} · ⌘Z to undo`); return;
     }
+    if (propAsk) {
+      if (!raw) {
+        const keep = propAsk === 'color' ? `COLOR  Kept ${colourLabel(curColorProp)}.`
+          : propAsk === 'linetype' ? `LINETYPE  Kept ${linetypeLabel(curLtProp)}.`
+          : propAsk === 'lweight' ? `LWEIGHT  Kept ${lineweightLabel(curLwProp)}.`
+          : `LTSCALE  Kept ${formatLtScale(ltScale)}.`;
+        setPropAsk(null); cad.say(keep); return;
+      }
+      if (propAsk === 'color') { applyColorCmd(raw, true); return; }
+      if (propAsk === 'linetype') { applyLinetypeCmd(raw, true); return; }
+      if (propAsk === 'lweight') { applyLineweightCmd(raw, true); return; }
+      applyLtScaleCmd(raw, true); return;
+    }
     if (roomAsk) {
       const room = buildingInfoOf(project).rooms.find((r) => r.id === roomAsk.id);
       setRoomAsk(null);
@@ -5316,6 +5386,34 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       else setCurrentLayer(row.name);
       return;
     }
+    const colCmd = /^(?:COLOR|COL|COLOUR)\s+(.+)$/i.exec(raw.trim());
+    if (colCmd) {
+      setTyped((t) => [...t.filter((x) => x !== c), c].slice(-30));
+      cad.say(`Command: ${raw.trim()}`);
+      if (!view) { cad.say('COLOR  Open a drawing first.'); return; }
+      applyColorCmd(colCmd[1], false); return;
+    }
+    const ltCmd = /^(?:LINETYPE|LT|LTYPE)\s+(.+)$/i.exec(raw.trim());
+    if (ltCmd) {
+      setTyped((t) => [...t.filter((x) => x !== c), c].slice(-30));
+      cad.say(`Command: ${raw.trim()}`);
+      if (!view) { cad.say('LINETYPE  Open a drawing first.'); return; }
+      applyLinetypeCmd(ltCmd[1], false); return;
+    }
+    const lwCmd = /^(?:LWEIGHT|LW|LINEWEIGHT)\s+(.+)$/i.exec(raw.trim());
+    if (lwCmd) {
+      setTyped((t) => [...t.filter((x) => x !== c), c].slice(-30));
+      cad.say(`Command: ${raw.trim()}`);
+      if (!view) { cad.say('LWEIGHT  Open a drawing first.'); return; }
+      applyLineweightCmd(lwCmd[1], false); return;
+    }
+    const ltsCmd = /^(?:LTSCALE|LTS)\s+(.+)$/i.exec(raw.trim());
+    if (ltsCmd) {
+      setTyped((t) => [...t.filter((x) => x !== c), c].slice(-30));
+      cad.say(`Command: ${raw.trim()}`);
+      if (!view) { cad.say('LTSCALE  Open a drawing first.'); return; }
+      applyLtScaleCmd(ltsCmd[1], false); return;
+    }
     // CMLEADERSTYLE <name>: the current multileader style (the ribbon's list).
     const cms = /^CMLEADERSTYLE\s+(.+)$/i.exec(raw.trim());
     if (cms && view) {
@@ -5496,6 +5594,10 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       },
       layon: () => allLayers('LAYON', { on: true }, 'on'),
       laythw: () => allLayers('LAYTHW', { freeze: false }, 'thawed'),
+      color: () => { if (!view) { cad.say('COLOR  Open a drawing first.'); return; } setPropAsk('color'); cad.say(colorPrompt(curColorProp)); input.current?.focus(); },
+      linetype: () => { if (!view) { cad.say('LINETYPE  Open a drawing first.'); return; } setPropAsk('linetype'); cad.say(linetypePrompt(curLtProp)); input.current?.focus(); },
+      lweight: () => { if (!view) { cad.say('LWEIGHT  Open a drawing first.'); return; } setPropAsk('lweight'); cad.say(lineweightPrompt(curLwProp)); input.current?.focus(); },
+      ltscale: () => { if (!view) { cad.say('LTSCALE  Open a drawing first.'); return; } setPropAsk('ltscale'); cad.say(ltScalePrompt(ltScale)); input.current?.focus(); },
       alignDevices: () => { if (pickedItems.length < 2) cad.say(`${c}  Select two or more devices first.`); else editDevices(c === 'ALIGNV' ? 'column' : c === 'SPACE' ? 'space' : 'row'); },
       wireAll: () => wireAll(),
       copyLevels: () => copyLevels(),
@@ -6672,7 +6774,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   /** Esc: the step, then the tool, then what is picked (the history or command list, and a menu, close first). */
   function cancel() {
     const rec = recording();
-    if (rec && !RECORD_VIEW_TOOLS.includes(tool) && (tool !== 'none' || renaming || renamingLayout || roomAsk || findAsk || beClose || reClose || cmp || vpClip || mv || edNote || mtAsk)) rec.push(recordCancel());
+    if (rec && !RECORD_VIEW_TOOLS.includes(tool) && (tool !== 'none' || renaming || renamingLayout || roomAsk || findAsk || propAsk || beClose || reClose || cmp || vpClip || mv || edNote || mtAsk)) rec.push(recordCancel());
     setCmd(''); input.current?.blur(); setPromptMenu(null);
     if (vpClip) { setVpClip(null); cad.say('VPCLIP  Cancelled.'); return; }
     if (mv) { setMv(false); cad.say('MVIEW  Cancelled.'); return; }
@@ -6680,13 +6782,13 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     if (edNote) { const mlNew = !!edNote.ml; setEdNote(null); cad.say('*Cancel*'); if (tool === 'mtext') cad.setTool('none'); if (mlNew) { setPoints([]); cad.say(PROMPT.mleader); } }
     else if (points.length || objectMode || cad.textAt || mtAsk) { setPoints([]); setObjectMode(false); cad.setTextAt(null); setTextAsk(null); setEdAsk(null); setMtAsk(null); cad.say('*Cancel*'); }
     else if (edStep || edAsk === 'radius' || edAsk === 'd1' || edAsk === 'd2') { setEdStep(null); setEdAsk(null); cad.say('*Cancel*'); cad.say(tool === 'offset' ? PROMPT.offset : editPrompt(tool, edSet)); }
-    else if (renaming || roomAsk || findAsk || beClose || reClose || cmp) { setRenaming(null); setRoomAsk(null); setFindAsk(null); setBeClose(false); setReClose(false); setCmp(null); cad.say('*Cancel*'); } else if (tool !== 'none') cad.setTool('none'); else { setResult(null); cad.setSelected(null); setPicked([]); }
+    else if (renaming || roomAsk || findAsk || propAsk || beClose || reClose || cmp) { setRenaming(null); setRoomAsk(null); setFindAsk(null); setPropAsk(null); setBeClose(false); setReClose(false); setCmp(null); cad.say('*Cancel*'); } else if (tool !== 'none') cad.setTool('none'); else { setResult(null); cad.setSelected(null); setPicked([]); }
   }
   /** What Space does in the command line: types a space in text (a name, TEXT contents, a leader's text); at TEXT's
    * height and rotation, where a word is the text, ends only an empty input or a number; else ends a whole word. */
-  const spaceMode: SpaceMode = renaming || renamingLayout || roomAsk || findAsk || (tool === 'text' && cad.textAt && !textAsk?.step) || (tool === 'leader' && points.length >= 2) || ((tool === 'tprefix' || tool === 'tsuffix') && edPhase === 'points')
+  const spaceMode: SpaceMode = renaming || renamingLayout || roomAsk || findAsk || propAsk === 'color' || propAsk === 'linetype' || (tool === 'text' && cad.textAt && !textAsk?.step) || (tool === 'leader' && points.length >= 2) || ((tool === 'tprefix' || tool === 'tsuffix') && edPhase === 'points')
     || (tool === 'tcount' && (tc?.step === 'prefix' || tc?.step === 'suffix')) || (tool === 'lbl' && lw?.step === 'text') || (tool === 'keynote' && kn?.step === 'text') ? 'text'
-    : tool === 'text' && cad.textAt ? 'value' : 'command';
+    : (tool === 'text' && cad.textAt) || propAsk === 'lweight' || propAsk === 'ltscale' ? 'value' : 'command';
   /** Numbers typed go to the command line (or the box at the cursor) rather than the view's keys (0 fits, − zooms out):
    * while a tool is running or something is typed there. */
   const valuesTyped = tool !== 'none' || cmd !== '';
@@ -6977,7 +7079,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
 
   /** The drawing: on the Model tab, or inside the viewport worked in on a layout (fitted to its window). */
   const drawCanvas = (vpProps?: Pick<React.ComponentProps<typeof CadCanvas>, 'fitBox' | 'fixed' | 'onView'>) => (
-            <CadCanvas view={view!} fadeExcept={reWork} draft={snapDraft} cursorMode={cursorMode} hover={hover} cutAway={cutPiece && edgeLine ? [{ ...cutPiece, id: edgeLine.id }] : undefined} meets={addPiece ? [addPiece[1]] : undefined} shadowDevices={shadow?.devs.length ? shadow.devs : undefined} movingPoints={stretchLook?.pts} panLeft={tool === 'pan'} pointStyle={pointStyleOf(project)} blocks={defsAll} onDrop={dropBlock} hidden={hidden} layersOn={layersOn} extents={fitExtents} toggles={snapToggles} gridDots={cad.gridDots} fitKey={cad.fitKey} onCursor={(at, snap, pixel) => setCursor({ at, snap, pixel })} onClick={click} marks={objectArea ? { points: result.points, closed: true } : marks} highlight={highlight} devices={devices} wiring={canvasWiring} sketch={sketch} selectedSketch={[...pickedSk.map((it) => it.id), ...(stretchLook?.sk.map((it) => it.id) ?? []), ...(tool === 'containment' && containmentSegment ? [containmentSegment] : [])]} extraSnaps={snapExtra} preview={[...preview, ...approvedElvRoutes, ...activeRoutePreview, ...emRoutes, ...sockSkipLines, ...(grip && cursor.at ? srcAll.filter((x) => x.id === grip.id).map((x) => gripMoved(x, grip.i, cursor.at!)) : []), ...(arlLine.length === 2 ? [{ id: '_arl', layer: '', kind: 'line' as const, pts: arlLine }] : [])]} unitsPerMm={0.001 / units.factor} labels={routeLabels} covers={elv?.covers} gaps={elv?.gaps}
+            <CadCanvas view={view!} fadeExcept={reWork} draft={snapDraft} cursorMode={cursorMode} hover={hover} cutAway={cutPiece && edgeLine ? [{ ...cutPiece, id: edgeLine.id }] : undefined} meets={addPiece ? [addPiece[1]] : undefined} shadowDevices={shadow?.devs.length ? shadow.devs : undefined} movingPoints={stretchLook?.pts} panLeft={tool === 'pan'} pointStyle={pointStyleOf(project)} blocks={defsAll} onDrop={dropBlock} hidden={hidden} layersOn={layersOn} extents={fitExtents} toggles={snapToggles} gridDots={cad.gridDots} fitKey={cad.fitKey} onCursor={(at, snap, pixel) => setCursor({ at, snap, pixel })} onClick={click} marks={objectArea ? { points: result.points, closed: true } : marks} highlight={highlight} devices={devices} wiring={canvasWiring} sketch={sketch} selectedSketch={[...pickedSk.map((it) => it.id), ...(stretchLook?.sk.map((it) => it.id) ?? []), ...(tool === 'containment' && containmentSegment ? [containmentSegment] : [])]} extraSnaps={snapExtra} preview={[...preview, ...approvedElvRoutes, ...activeRoutePreview, ...emRoutes, ...sockSkipLines, ...(grip && cursor.at ? srcAll.filter((x) => x.id === grip.id).map((x) => gripMoved(x, grip.i, cursor.at!)) : []), ...(arlLine.length === 2 ? [{ id: '_arl', layer: '', kind: 'line' as const, pts: arlLine }] : [])]} unitsPerMm={0.001 / units.factor} ltScale={ltScale} labels={routeLabels} covers={elv?.covers} gaps={elv?.gaps}
               numbersTyped={valuesTyped} dtagMarks={dtagInfo} swGone={swGone} layerStyle={styles} refs={cmpRefs} refSnap={snapRef} windowSelect={tool === 'none' || tool === 'stretch' || tool === 'zoomwin' || tool === 'selsim' || (PICK_FIRST.includes(tool) && edPhase === 'pick') || ((tool === 'mleaderalign' || tool === 'mleadercollect') && ml?.step === 'pick') || ((tool === 'qdim' || tool === 'dimspace' || tool === 'dimbreak') && dq?.step === 'pick') || (tool === 'tcount' && tc?.step === 'pick') || (tool === 'dtag' && dt?.step === 'pick') || ((tool === 'lensum' || tool === 'lentxt' || tool === 'traytag') && lw?.step === 'pick')} onWindow={pickWindow} onContext={contextAt} onDouble={doubleClick} zoom={zoomReq} onZoomMenu={zoomMenu}
               grips={gripList} hotGrip={gripOf(hotGrip)} pickedObjects={pickedDwIds} onGripStart={(k) => setGrip(gripList[k] ? { id: gripList[k].id, i: gripList[k].i } : null)}
               onGripEnd={(k, at, moved) => {

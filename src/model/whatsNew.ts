@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.577', date: '2026-12-23',
+    items: [
+      { title: 'Design CAD: COLOR, LINETYPE, LWEIGHT and LTSCALE commands', text: 'You can now set object colour, linetype and lineweight from the command line: COLOR (COL, COLOUR) accepts BYLAYER, a colour index 1–255, standard colour names or R,G,B; LINETYPE (LT, LTYPE) accepts BYLAYER or any of the app\'s linetypes (? lists them); LWEIGHT (LW, LINEWEIGHT) accepts BYLAYER or a width in mm snapped to the app\'s list. LTSCALE (LTS) sets a positive linetype scale per drawing file (default 1), scaling drawn dashes on screen, on plan sheets and layouts (PDF), and in saved DXF and DWG copies without rescaling an opened drawing\'s own linetypes.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
     version: '2.570', date: '2026-12-23',
     items: [
       { title: 'Load schedule and Overview: one button each', text: 'The Load schedule opens from its own tab; the extra buttons on the SLD tab (Boards) and the Documents tab are gone. On the SLD, right-click a board to open its load schedule. Overview is on the Project tab only, no longer on Stages, Concept.' }

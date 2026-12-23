@@ -242,6 +242,24 @@ describe('CAD engine (Rust, WebAssembly)', () => {
     }
   });
 
+  it('scales drawn linetypes once in saved DXF and DWG without rescaling the opened drawing\'s own linetypes', async () => {
+    const item: SketchItem = { id: 'd1', kind: 'line', layer: 'LV-SKETCH', pts: [[90000, 90000], [95000, 90000]], lt: 'dashed' };
+    for (const as of ['dxf', 'dwg'] as const) {
+      const s1 = await openDrawing(`lt1.${as}`, await drawingWithDevices(gf, [], shapesOut([item], 0.001, [], 1), as));
+      const s2 = await openDrawing(`lt2.${as}`, await drawingWithDevices(gf, [], shapesOut([item], 0.001, [], 2), as));
+      expect(s1.info.linetypes, as).toContainEqual([600, -300]);
+      expect(s2.info.linetypes, as).toContainEqual([1200, -600]);
+      expect(s2.info.linetypes, as).not.toContainEqual([2400, -1200]); // never applied twice
+      s1.close(); s2.close();
+    }
+    // Opened drawing with its own DASHED ([10, -5] at $LTSCALE = 2 -> [20, -10]) is never rescaled when saving a drawn object.
+    const host = await openDrawing('linetypes-hatches.dxf', bytes('tests/fixtures/cad/linetypes-hatches.dxf'));
+    const hiddenItem: SketchItem = { id: 'h1', kind: 'line', layer: 'LV-SKETCH', pts: [[0, 200], [1000, 200]], lt: 'hidden' };
+    const saved = await openDrawing('host-lt.dxf', await drawingWithDevices(host, [], shapesOut([hiddenItem], 0.001, [], 2), 'dxf'));
+    expect(saved.info.linetypes).toContainEqual([20, -10]); // opened drawing's own dashed line untouched
+    saved.close(); host.close();
+  });
+
   it('saves drawn points as POINT entities, found by the Node snap, with the point style in the header', async () => {
     const shapes = [...shapesOut([{ id: 'p', kind: 'point', layer: 'LV-SKETCH', pts: [[2500, 2500]] }], 0.001), pointStyleOut({ mode: 34, size: 5, relative: true })];
     expect(shapes).toEqual([{ layer: 'LV-SKETCH', kind: 'point', pts: [[2500, 2500]], id: 'p' }, { layer: '', kind: 'pointstyle', pts: [], mode: 34, r: -5 }]);
