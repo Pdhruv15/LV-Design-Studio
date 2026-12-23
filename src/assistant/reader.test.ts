@@ -529,3 +529,27 @@ describe('rename: emergency boards', () => {
     expect(r).toEqual({ v: 1, type: 'setup', command: { kind: 'rename', mode: 'byLevel', types: ['EMDB', 'ESMDB', 'EDB'] } });
   });
 });
+
+describe('board lists by feed and type', () => {
+  const list = (question: object) => ({ v: 1, type: 'question', question: { tool: 'list_panels', ...question } });
+
+  it.each([
+    ['which boards are fed from MDB-520', { fedFrom: 'MDB-520' }],
+    ['show all DBs supplied by riser panel MDB-520', { boardType: 'DB', fedFrom: 'MDB-520' }],
+    ['list every sub-board tapped off the MDB 615 busbar', { fedFrom: 'MDB-615' }],
+    ['which downstream SMDBs hang off MDB-410', { boardType: 'SMDB', fedFrom: 'MDB-410' }],
+    ['what is fed by smdb 34', { fedFrom: 'SMDB-34' }],
+    ['which DB panels exist in this job', { boardType: 'DB' }],
+    ['what feeds DB-03', { feeds: 'DB-03' }],
+    ['upstream of DB-03', { feeds: 'DB-03' }],
+  ])('%s', (sentence, question) => {
+    expect(readCommand(sentence)).toEqual(list(question));
+  });
+
+  it.each(['what is MDB 22 fed by', 'which circuits are fed from SMDB-1', 'which boards are fed from MDB-1 and MDB-2', 'show DBs under 80% loading'])(
+    'does not read "%s" as the boards below one board',
+    (sentence) => {
+      expect(JSON.stringify(readCommand(sentence))).not.toContain('fedFrom');
+    },
+  );
+});

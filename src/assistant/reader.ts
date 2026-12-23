@@ -85,7 +85,10 @@ export interface Question {
   panel?: string;
   level?: string;
   boardType?: BoardType;
+  /** The supply chain above this board ("what feeds DB-03"). */
   feeds?: string;
+  /** The boards supplied from this board ("which boards are fed from MDB-1"). */
+  fedFrom?: string;
   filter?: {
     field: 'vdPct' | 'loadingPct' | 'currentA' | 'faultKa';
     op: '>' | '<';
@@ -376,6 +379,40 @@ function extractKnownBoardTag(text: string): { tag: string; matched: string } | 
   return tag ? { tag, matched: m[1] } : null;
 }
 
+const LIST_LEAD = '(?:(?:hey|hi|hello|please|pls|plz|kindly|quick|help|(?:can|could|would)\\s+(?:you|u)|go\\s+ahead\\s+and)[,\\s]+)*';
+const LIST_VERB = '(?:(?:list|show(?:\\s+me)?|give\\s+me|find|which|what|wht|how\\s+many)\\s+)';
+const LIST_ALL = '(?:(?:all|every|each|any|the|of|downstream)\\s+)*';
+const BOARDS = '((?:sub-?\\s?)?(?:boards?|panels?)|(?:e?s?mdb|smdb|e?db|e?mcc)s?(?:\\s+(?:boards?|panels?))?)';
+const FED_WORDS =
+  '(?:(?:fed|feed|supplied|powered|tapped|tapping|hang|hanging|hung|branch|branching|connected|coming)\\s+(?:from|frm|by|off|to)|downstream\\s+(?:of|from)|(?:under|below))';
+/** "which boards are fed from MDB-1", "show all DBs supplied by riser panel MDB-1", "what is tapped off MDB-1". The
+ * board is named last and nothing follows it, so "what is MDB-1 fed by" (upstream) and a filtered list never match. */
+const FED_FROM_RE = new RegExp(
+  `^${LIST_LEAD}${LIST_VERB}?${LIST_ALL}(?:${BOARDS}|(?<=(?:what|wht)\\s)(?=(?:is|are|r)\\s))\\s*(?:(?:that|which|is|are|r|get|gets)\\s+)*(?:directly\\s+)?${FED_WORDS}\\s+(?:(?:the|busbar|of|riser|main|incomer|board|panel)\\s+)*((?:lv-mdb|lv-emdb|e?smdb|e?mdb|e?mcc|e?db)(?:-[a-z0-9]+(?:-[a-z0-9]+)*|\\s?[a-z]*\\d[a-z0-9-]*))(?:\\s+(?:busbar|riser|rising\\s+main))?(?:[,\\s]+(?:please|pls|plz|thanks|thx))*$`,
+);
+const BOARDS_OF_TYPE_RE = new RegExp(
+  `^${LIST_LEAD}${LIST_VERB}${LIST_ALL}${BOARDS}(?:\\s+(?:exist|(?:are|r)\\s+there|(?:do|have)\\s+we\\s+(?:have|got)|we\\s+have))?(?:\\s+(?:in|on)\\s+(?:this|the|our)\\s+(?:job|project))?$`,
+);
+
+/** "DB panels", "SMDBs": the one kind of board a list asks for; plain "boards" or "sub-boards" means every kind. */
+function boardTypeAsked(subject: string | undefined, lookup: Array<[string, BoardType]>): BoardType | undefined {
+  const kind = subject?.replace(/\s+(?:boards?|panels?)$/, '') ?? '';
+  return /^(?:sub-?\s?)?(?:boards?|panels?)$|^$/.test(kind) ? undefined : (matchBoardType(kind, lookup) ?? undefined);
+}
+
+function tryParseBoardList(lower: string, lookup: Array<[string, BoardType]>): Question | null {
+  const fed = FED_FROM_RE.exec(lower);
+  if (fed) {
+    const found = extractFirstBoardTag(fed[2]);
+    if (!found || found.matched.length !== fed[2].length) return null;
+    const boardType = boardTypeAsked(fed[1], lookup);
+    return { tool: 'list_panels', ...(boardType ? { boardType } : {}), fedFrom: found.tag };
+  }
+  const kind = BOARDS_OF_TYPE_RE.exec(lower);
+  const boardType = kind ? boardTypeAsked(kind[1], lookup) : undefined;
+  return boardType ? { tool: 'list_panels', boardType } : null;
+}
+
 function tryParseQuestion(
   norm: string,
   lookup: Array<[string, BoardType]>,
@@ -438,6 +475,10 @@ function tryParseQuestion(
     }
     return { tool: 'project_summary' };
   }
+
+  // 3b. boards supplied from a board, or of one kind
+  const boardList = newOrder ? tryParseBoardList(lower, lookup) : null;
+  if (boardList) return boardList;
 
   // 4. filtered questions (list_panels for boards/panels, circuit_results for cables/circuits/feeders)
   const filterQ = tryParseFilteredQuestion(norm, lower, newOrder);

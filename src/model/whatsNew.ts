@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.572', date: '2026-12-23',
+    items: [
+      { title: 'Assistant: list the boards fed from a board', text: 'Ask the Project Assistant "which boards are fed from MDB-1" or "show all DBs supplied by SMDB-2" and it lists the boards below that board. "What feeds DB-3" still shows the supply chain above it.' }
+    ]
+  },
+  {
     version: '2.571', date: '2026-12-23',
     items: [
       { title: 'Assistant: name a revision in your own words', text: 'The Project Assistant now reads more ways to issue a revision, such as "bump the rev for IFC stage 2", "cut a tender revision called Package 3" or "issue Rev 02 for construction", and keeps your wording exactly. You still confirm before the revision is made.' }
