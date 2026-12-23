@@ -242,7 +242,7 @@ App: `load_demand` takes `measure: connected | powerFactor` (read-only, figures 
 
 The old-test gain comes from the corrected labels, not from a better model; the skills gain comes from the guard. The rule was written after reading skills-test failures, so the skills test is no longer blind for transformer requests. Two skills refusals are still missed (a method statement and the time of day). Weakest skills classes: move board 4 / 12, go-to 35 / 71. Unseen sets not scored. Reports: `r17-combined-<set>.md`.
 
-## Screen names in the rules reader (v2.565, no training)
+## Screen names in the rules reader (v2.566, no training)
 
 `tryParseScreenName` in `src/assistant/reader.ts` reads a sentence that asks for a screen by its trade name and nothing else ("switch to the one-line drawing", "go to the BOQ takeoff"). The whole name must match, so a sentence that also names a place or a board is left as before. Before this, leftover words were searched as a page name: "circuit schedule" opened the Short circuit diagram, "LV single line" opened ELV systems and "BOQ takeoff" found nothing. "The 2D ..." is no longer read as a board THE-02D.
 
@@ -255,7 +255,7 @@ Left out on purpose, although the test labels want a general view: riser diagram
 
 No line of the other test sets reads differently, so they were not rescored. Four `train.jsonl` lines ("go to circuit schedule") now read without the leftover word "circuit"; their old labels are not changed. The word list was written after reading the skills-test failures, so that test is not a blind check of it. Unseen sets not scored. Reports: `r18-combined-<set>.md`.
 
-## Board moves in the rules reader (v2.566, no training)
+## Board moves in the rules reader (v2.567, no training)
 
 `parseChangeSentence` (`src/assistant/changeSentences.ts`) reads more fixed ways to move one board under another: shift, relocate, transfer, re-route, reconnect, reassign, switch and re-feed, with "to", "onto", "under", "to tap off" or "so it is fed from". Exactly two board tags are needed and the whole sentence must match; the app still asks twice. Not read on purpose: "move DB-1 from SMDB-2" (names the old parent) and "supply DB-1 downstream of SMDB-2" (could be a new board).
 
@@ -269,7 +269,7 @@ Why the model refused these: 49 `train.jsonl` lines such as "reassign MDB-42 und
 
 The five design misses are all "supply X downstream of Y". The patterns were written after reading the failures, so these tests are not blind checks of them. Unseen sets not scored. Reports: `r19-combined-<set>.md`.
 
-## Refusal reasons (v2.568, no training)
+## Refusal reasons (v2.570, no training)
 
 The guard (`guard.ts`, `checks.py` with `new_order=True`) gives the right reason for more refusals. Main cause: "MV" was read as the short verb "mv" (move), so "add a generator to the MV bus" got the message about renaming panels. Now:
 
