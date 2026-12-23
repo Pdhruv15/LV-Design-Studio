@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.578', date: '2026-12-23',
+    items: [
+      { title: 'System diagram: links between LV and MV', text: 'On the LV tab, click the tag over a transformer to open the MV tab at the RMU that feeds it. On the MV tab, double-click a main board to open it on the LV tab. Edit a main board from MV with F2 or its right-click menu.' }
+    ]
+  },
+  {
     version: '2.577', date: '2026-12-23',
     items: [
       { title: 'System diagram: LV and MV tabs', text: 'The System diagram is now an LV tab (the default) and an MV tab. LV draws the transformers and every board, with a tag over each transformer naming the RMU and substation that feed it; MV draws the sources, ring, RMUs and transformers. Projects with an MV side also get an Entire network tab with both. Voltage drop, Motor starting and Short circuit keep their circuits after the MV side was shown.' }
