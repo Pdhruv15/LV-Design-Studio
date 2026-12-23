@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.561', date: '2026-12-23',
+    items: [
+      { title: 'Design CAD: Purge unused items (PU, -PURGE)', text: 'Remove unused user blocks (including nested blocks), empty drawn layers and unused text, dimension and multileader styles from the open drawing in one undo step. Open from File → Purge… or type PU / PURGE (or -PURGE on the command line).', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
     version: '2.560', date: '2026-12-22',
     items: [
       { title: 'Assistant: connected load and power factor questions', text: 'The Assistant can now be asked for the total connected load or the power factor of a board, a level or a kind of board, and for the power factor of the whole project. The figures come from the same calculation as the board summary. Setting or improving any of these values is still left to you.' }

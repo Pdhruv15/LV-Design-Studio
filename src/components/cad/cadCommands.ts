@@ -10,7 +10,7 @@ export type CadAction = 'new' | 'open' | 'close' | 'fit' | 'addRooms' | 'schedul
   | 'alignDevices' | 'plot' | 'properties' | 'options' | 'aliasEdit' | 'script' | 'record' | 'stopRecord' | 'unitsTab' | 'regen' | 'wireAll' | 'wireTags' | 'coverage' | 'copyLevels' | 'erase' | 'oops' | 'restoreDwg' | 'save' | 'saveDwg' | 'layers' | 'osnap' | 'grid' | 'ortho' | 'snap' | 'help'
   | 'textStyle' | 'dimStyle' | 'mleaderStyle' | 'pointStyle' | 'blockDialog' | 'blocksPalette' | 'attDef' | 'attExport' | 'saveAs' | 'closeOthers' | 'export' | 'exportPdf' | 'pngOut' | 'wblock' | 'publish' | 'dsettings' | 'osnapSettings' | 'polar' | 'otrack' | 'lwt' | 'dyn' | 'history'
   | 'copyClip' | 'cutClip' | 'copyBase' | 'pasteClip' | 'pasteOrig' | 'tbSave' | 'zoomPrev' | 'qselect'
-  | 'undo' | 'redo' | 'selectAll' | 'selectInvert' | 'zoomSel' | 'count' | 'isolateObjects' | 'hideObjects' | 'unisolateObjects' | 'addSelected' | 'quickMeasure' | 'find' | 'bedit' | 'bsave' | 'bclose' | 'refedit' | 'refclose' | 'xcompare' | 'detectRooms' | 'levelBelow';
+  | 'undo' | 'redo' | 'selectAll' | 'selectInvert' | 'zoomSel' | 'count' | 'isolateObjects' | 'hideObjects' | 'unisolateObjects' | 'addSelected' | 'quickMeasure' | 'find' | 'bedit' | 'bsave' | 'bclose' | 'refedit' | 'refclose' | 'xcompare' | 'detectRooms' | 'levelBelow' | 'purge';
 
 export type CadCommand = { aliases: readonly string[]; desc: string } & ({ tool: CadTool } | { action: CadAction });
 
@@ -222,6 +222,8 @@ export const CAD_COMMANDS: readonly CadCommand[] = [
   { aliases: ['WBLOCK', 'W'], desc: 'Export the objects picked as DXF', action: 'wblock' },
   { aliases: ['PLOT', 'PP', 'PRINT'], desc: 'Plot: the Plot dialog on a layout or sheet; on the Model tab, a PDF of the view', action: 'plot' },
   { aliases: ['PUBLISH'], desc: 'Publish the sheets', action: 'publish' },
+  { aliases: ['PU', 'PURGE'], desc: 'Purge unused blocks, layers and styles', action: 'purge' },
+  { aliases: ['-PURGE'], desc: 'Purge unused blocks, layers and styles on the command line', tool: 'purge' },
   { aliases: ['DS', 'DSETTINGS', 'SE'], desc: 'Drafting settings: Options at the Drafting page (snap, grid, polar tracking, object snap, dynamic input)', action: 'dsettings' },
   { aliases: ['OP', 'OPTIONS'], desc: 'Options: every Design CAD setting in one window, at the page last used', action: 'options' },
   { aliases: ['ALIASEDIT'], desc: 'Typed names of your own: Options at Shortcuts & aliases', action: 'aliasEdit' },
