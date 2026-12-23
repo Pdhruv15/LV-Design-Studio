@@ -158,6 +158,7 @@ import { recordAlready, recordCancel, recordedText, recordPicked, recordPoint, R
 import { applyLayerPatch, archOnOf, currentLayerOf, extentsOf, isolate, layerFileOf, layersToChange, newLayerName, newLayerRefusal, newPropsOf, renameLayer, restoreState, unisolate, withCurrentLayer, withNewLayer, withNewProps, withoutLayer, withoutState, withSavedState, BAD_CHARS, type LayerPatch } from '../../model/cadLayerState';
 import { annoFindings, fixHeights, isoAtLeast, layoutScaleOf, paperScaleOf, rescaleItems, rescaleTotal, type AnnoCtx, type AnnoFinding } from '../../model/cadRescale';
 import { emptyPurgeSet, filterPurgeNames, findUnused, parsePurgeKind, PURGE_KINDS, purgeSelected, purgeSummary, type PurgeKind, type PurgeSet } from '../../model/cadPurge';
+import { canLengthen, decurvePolyline, fitPolyline, joinPolylines, lengthenItem, lengthenLength, nearEndOf, reverseItem, setClosed, setPolylineWidth, toPolyline, type LengthenMode } from '../../model/cadPedit';
 import { followLinks, jumpLine, joinTexts, overkill, swlinkItems, textNumbers, tsumLine, tsumTotal, type TextPart } from '../../model/cadCleanup';
 import { angleBetween, copiesToLayer, idMaker, mergeLayers, mergeRefusal, objectsOn, toLayer, walkOrder, walkStep } from '../../model/cadLayerTools';
 import { arcSweepDeg, captureErased, createLastErasedStore, formatArcAngleMeasure, formatLinesAngleMeasure, formatRadiusMeasure, MEASUREGEOM_PROMPT, measureLinesAngle, measureRadius, OOPS_EMPTY, parseMeasureGeomOption, restoreErased } from './cadMeasureOops';
@@ -195,11 +196,12 @@ const LH_NAME: Partial<Record<CadTool, string>> = { laycur: 'LAYCUR', copytolaye
 type MeasureGeomHk = { mode: 'choose' } | { mode: 'radius' } | { mode: 'angle'; first?: [Pt, Pt] };
 type LayerHk = { step: 'pick' | 'layer' | 'obj' | 'create' | 'from' | 'fromName' | 'into' | 'intoName' | 'confirm' | 'walk' | 'point' | 'first' | 'second'; ids?: string[]; name?: string; from?: string; into?: string; seg?: [Pt, Pt] };
 /** OVERKILL, TSUM, TXT2MTXT, JUMP and SWLINK (src/model/cadCleanup.ts): the word each says first, and what each asks next. */
-const CK_NAME: Partial<Record<CadTool, string>> = { overkill: 'OVERKILL', tsum: 'TSUM', txt2mtxt: 'TXT2MTXT', jump: 'JUMP', swlink: 'SWLINK', rescale: 'RESCALE', annocheck: 'ANNOCHECK', purge: 'PURGE', dtable: 'DTABLE' };
-/** RESCALE and ANNOCHECK (src/model/cadRescale.ts) take the same hook: `from`, `to` (RESCALE); `mode`, `paper`, `pscale`, `min`, the findings and the one shown (ANNOCHECK); `-PURGE` uses `pu*`; `DTABLE` uses `dtKind`. */
-type CleanHk = { step: 'pick' | 'tol' | 'after' | 'where' | 'line' | 'mode' | 'sw' | 'lights' | 'rsFrom' | 'rsScope' | 'rsSel' | 'acSrc' | 'acPaper' | 'acScale' | 'acMin' | 'acLoop' | 'puKind' | 'puPattern' | 'puAsk' | 'puEach' | 'dtKind' | 'dtPlace'; ids?: string[] | 'all'; parts?: TextPart[]; line?: string; sw?: string; lights?: string[];
+const CK_NAME: Partial<Record<CadTool, string>> = { overkill: 'OVERKILL', tsum: 'TSUM', txt2mtxt: 'TXT2MTXT', jump: 'JUMP', swlink: 'SWLINK', rescale: 'RESCALE', annocheck: 'ANNOCHECK', purge: 'PURGE', dtable: 'DTABLE', pedit: 'PEDIT', lengthen: 'LENGTHEN', reverse: 'REVERSE' };
+/** RESCALE and ANNOCHECK (src/model/cadRescale.ts) take the same hook: `from`, `to` (RESCALE); `mode`, `paper`, `pscale`, `min`, the findings and the one shown (ANNOCHECK); `-PURGE` uses `pu*`; `DTABLE` uses `dtKind`; `PEDIT`/`LENGTHEN`/`REVERSE` use `pe*`/`len*`. */
+type CleanHk = { step: 'pick' | 'tol' | 'after' | 'where' | 'line' | 'mode' | 'sw' | 'lights' | 'rsFrom' | 'rsScope' | 'rsSel' | 'acSrc' | 'acPaper' | 'acScale' | 'acMin' | 'acLoop' | 'puKind' | 'puPattern' | 'puAsk' | 'puEach' | 'dtKind' | 'dtPlace' | 'pePick' | 'peConvert' | 'peOpt' | 'peWidth' | 'lenMode' | 'lenVal' | 'lenPick' | 'revPick'; ids?: string[] | 'all'; parts?: TextPart[]; line?: string; sw?: string; lights?: string[];
   from?: number; to?: number; mode?: 'layouts' | 'paper'; paper?: string; pscale?: number; min?: number; finds?: AnnoFinding[]; at?: number;
-  puKind?: PurgeKind | 'all'; puList?: { kind: PurgeKind; name: string }[]; puIdx?: number; puKeep?: PurgeSet; dtKind?: DataTableKind };
+  puKind?: PurgeKind | 'all'; puList?: { kind: PurgeKind; name: string }[]; puIdx?: number; puKeep?: PurgeSet; dtKind?: DataTableKind;
+  peId?: string; lenMode?: LengthenMode; lenVal?: number };
 const PROMPT: Record<CadTool, string> = {
   none: 'Click an object to see what it is.',
   dist: 'DI  Specify first point:',
@@ -236,6 +238,9 @@ const PROMPT: Record<CadTool, string> = {
   annocheck: 'ANNOCHECK  Check [Each layout/Paper and scale] <Each layout>:',
   purge: 'PURGE  [Blocks/Layers/Text styles/Dim styles/Multileader styles/Linetypes/All] <All>:',
   dtable: 'DTABLE  [Luminaires/Boards/Cables/Trays/Rooms] <Luminaires>:',
+  pedit: 'PEDIT  Select polyline (or line/arc to convert):',
+  lengthen: 'LENGTHEN  Select an object or [DElta/Percent/Total] <Total>:',
+  reverse: 'REVERSE  Select lines or polylines to reverse:',
   tsum: 'TSUM  Select texts:',
   txt2mtxt: 'TXT2MTXT  Select texts:',
   jump: 'JUMP  Select the line that jumps:',
@@ -5869,6 +5874,17 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       }
       case 'dtKind': return PROMPT.dtable;
       case 'dtPlace': return 'DTABLE  Specify insertion point (top left corner):';
+      case 'pePick': return PROMPT.pedit;
+      case 'peConvert': return 'PEDIT  Object is not a polyline. Turn it into one? [Yes/No] <Yes>:';
+      case 'peOpt': {
+        const cur = sketch.find((x) => x.id === h.peId);
+        return `PEDIT  [${cur?.closed ? 'Open' : 'Close'}/Join/Width/Fit/Decurve/Reverse/Done] <Done>:`;
+      }
+      case 'peWidth': return 'PEDIT  Lineweight in mm (0 for ByLayer):';
+      case 'lenMode': return PROMPT.lengthen;
+      case 'lenVal': return h.lenMode === 'percent' ? 'LENGTHEN  Enter percentage length <100>:' : h.lenMode === 'delta' ? 'LENGTHEN  Enter delta length (m):' : 'LENGTHEN  Enter total length (m):';
+      case 'lenPick': return 'LENGTHEN  Select an object to change (near the end to move):';
+      case 'revPick': return PROMPT.reverse;
       default: return PROMPT[tool];
     }
   };
@@ -5885,6 +5901,22 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       setCk({ step: 'puKind' }); return;
     }
     if (tool === 'dtable') { setCk({ step: 'dtKind' }); return; }
+    if (tool === 'pedit') {
+      const one = pickedSk.length === 1 ? pickedSk[0] : undefined;
+      if (one && one.kind === 'pline') { const h: CleanHk = { step: 'peOpt', peId: one.id }; setCk(h); cad.say(ckPrompt(h)); return; }
+      if (one && toPolyline(one)) { const h: CleanHk = { step: 'peConvert', peId: one.id }; setCk(h); cad.say(ckPrompt(h)); return; }
+      setCk({ step: 'pePick' }); return;
+    }
+    if (tool === 'lengthen') { setCk({ step: 'lenMode' }); return; }
+    if (tool === 'reverse') {
+      const rev = pickedSk.map((x) => reverseItem(x)).filter((x): x is SketchItem => !!x);
+      if (rev.length) {
+        const byId = new Map(rev.map((x) => [x.id, x]));
+        change(withSketchItems(project, view.file, sketch.map((x) => byId.get(x.id) ?? x)), `REVERSE  ${ckN(rev.length, 'object', 'objects')} reversed · ⌘Z to undo`);
+        cad.setTool('none'); return;
+      }
+      setCk({ step: 'revPick' }); return;
+    }
     if (tool === 'swlink') {
       if (!floor) { cad.say('SWLINK  Open a drawing of a level first.'); cad.setTool('none'); return; }
       const sws = pickedItems.filter(isSwitch);
@@ -6064,6 +6096,35 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       change(built.items.reduce((q, x) => addSketch(q, view.file, x).project, project), `DTABLE  ${meta.label} (${built.rows} row${built.rows === 1 ? '' : 's'}) · TABLEUPDATE refreshes it · ⌘Z to undo`);
       cad.setTool('none'); return;
     }
+    if (ck.step === 'pePick') {
+      const sk = hitAt(pickable, at, pickR * pixel);
+      if (!sk) { cad.say(`PEDIT  Nothing there. ${PROMPT.pedit}`); return; }
+      if (sk.kind === 'pline') { pick([], [sk]); const h: CleanHk = { step: 'peOpt', peId: sk.id }; setCk(h); cad.say(ckPrompt(h)); return; }
+      if (toPolyline(sk)) { pick([], [sk]); const h: CleanHk = { step: 'peConvert', peId: sk.id }; setCk(h); cad.say(ckPrompt(h)); return; }
+      cad.say(`PEDIT  Pick a polyline, line or arc. ${PROMPT.pedit}`); return;
+    }
+    if (ck.step === 'lenMode' || ck.step === 'lenPick') {
+      const sk = hitAt(pickable, at, pickR * pixel);
+      if (!sk || !canLengthen(sk)) { cad.say(`LENGTHEN  Pick a line, open polyline or arc. ${ckPrompt(ck)}`); return; }
+      if (ck.step === 'lenMode') {
+        const lenM = (lengthenLength(sk) ?? 0) * units.factor;
+        cad.say(`LENGTHEN  Current length: ${fmtFixed(lenM, 3)} m. ${PROMPT.lengthen}`); return;
+      }
+      const mode = ck.lenMode ?? 'total', val = ck.lenVal ?? 0;
+      const duVal = mode === 'percent' ? val : val / units.factor;
+      const next = lengthenItem(sk, nearEndOf(sk, at), mode, duVal);
+      if (!next) { cad.say(`LENGTHEN  Cannot change to that length. ${ckPrompt(ck)}`); return; }
+      const newM = (lengthenLength(next) ?? 0) * units.factor;
+      change(updateSketch(project, view.file, next), `LENGTHEN  Length now ${fmtFixed(newM, 3)} m · ⌘Z to undo`);
+      cad.say(ckPrompt(ck)); return;
+    }
+    if (ck.step === 'revPick') {
+      const sk = hitAt(pickable, at, pickR * pixel);
+      const rev = sk ? reverseItem(sk) : undefined;
+      if (!rev) { cad.say(`REVERSE  Pick a line or polyline. ${PROMPT.reverse}`); return; }
+      change(updateSketch(project, view.file, rev), 'REVERSE  1 object reversed · ⌘Z to undo');
+      cad.setTool('none'); return;
+    }
     if (ck.step === 'rsSel') {
       const sk = hitAt(pickable, at, pickR * pixel);
       if (!sk) { cad.say(`RESCALE  Nothing there. ${ckPrompt(ck)}`); return; }
@@ -6103,6 +6164,75 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     if (!ck || !view) return;
     const name = CK_NAME[tool]!, bad = () => cad.say(`${name}  "${raw}" is not an option. ${ckPrompt(ck)}`);
     if (ck.step.startsWith('rs') || ck.step.startsWith('ac')) { rcInput(raw, c, bad); return; }
+    if (ck.step === 'pePick' || ck.step === 'peConvert' || ck.step === 'peOpt' || ck.step === 'peWidth') {
+      const cur = sketch.find((x) => x.id === ck.peId);
+      if (ck.step === 'pePick') { if (!c) cad.setTool('none'); else cad.say(PROMPT.pedit); return; }
+      if (!cur) { cad.setTool('none'); return; }
+      if (ck.step === 'peConvert') {
+        if (c === '' || c === 'Y' || c === 'YES') {
+          const pl = toPolyline(cur);
+          if (!pl) { cad.setTool('none'); return; }
+          change(updateSketch(project, view.file, pl), 'PEDIT  Converted to polyline · ⌘Z to undo');
+          const h: CleanHk = { step: 'peOpt', peId: pl.id }; setCk(h); cad.say(ckPrompt(h)); return;
+        }
+        if (c === 'N' || c === 'NO') { cad.setTool('none'); return; }
+        bad(); return;
+      }
+      if (ck.step === 'peWidth') {
+        const w = Number(raw.replace(',', '.'));
+        if (!Number.isFinite(w) || w < 0) { cad.say(`PEDIT  Enter a width >= 0 mm. ${ckPrompt(ck)}`); return; }
+        change(updateSketch(project, view.file, setPolylineWidth(cur, w)), `PEDIT  Width set to ${w > 0 ? `${w} mm` : 'ByLayer'} · ⌘Z to undo`);
+        const h: CleanHk = { step: 'peOpt', peId: cur.id }; setCk(h); cad.say(ckPrompt(h)); return;
+      }
+      if (c === '' || c === 'D' || c === 'DONE' || c === 'X' || c === 'EXIT') { cad.setTool('none'); return; }
+      if (c === 'C' || c === 'CLOSE') {
+        if (cur.tray || cur.cable) { cad.say('PEDIT  Trays and cable routes stay open.'); return; }
+        change(updateSketch(project, view.file, setClosed(cur, true)), 'PEDIT  Polyline closed · ⌘Z to undo');
+        cad.say(ckPrompt(ck)); return;
+      }
+      if (c === 'O' || c === 'OPEN') {
+        change(updateSketch(project, view.file, setClosed(cur, false)), 'PEDIT  Polyline opened · ⌘Z to undo');
+        cad.say(ckPrompt(ck)); return;
+      }
+      if (c === 'J' || c === 'JOIN') {
+        const fuzz = 0.005 / units.factor;
+        const res = joinPolylines(cur, sketch, fuzz);
+        if (!res.joinedIds.length) { cad.say('PEDIT  No touching lines, arcs or polylines found to join.'); return; }
+        const drop = new Set(res.joinedIds);
+        change(withSketchItems(project, view.file, sketch.filter((x) => !drop.has(x.id)).map((x) => (x.id === cur.id ? res.item : x))), `PEDIT  Joined ${ckN(res.joinedIds.length, 'object', 'objects')} · ⌘Z to undo`);
+        cad.say(ckPrompt(ck)); return;
+      }
+      if (c === 'W' || c === 'WIDTH') { const h: CleanHk = { step: 'peWidth', peId: cur.id }; setCk(h); cad.say(ckPrompt(h)); return; }
+      if (c === 'F' || c === 'FIT') {
+        change(updateSketch(project, view.file, fitPolyline(cur)), 'PEDIT  Curve fitted · ⌘Z to undo');
+        cad.say(ckPrompt(ck)); return;
+      }
+      if (c === 'DE' || c === 'DECURVE') {
+        change(updateSketch(project, view.file, decurvePolyline(cur)), 'PEDIT  Polyline straightened · ⌘Z to undo');
+        cad.say(ckPrompt(ck)); return;
+      }
+      if (c === 'R' || c === 'REVERSE') {
+        const rev = reverseItem(cur);
+        if (rev) change(updateSketch(project, view.file, rev), 'PEDIT  Polyline reversed · ⌘Z to undo');
+        cad.say(ckPrompt(ck)); return;
+      }
+      bad(); return;
+    }
+    if (ck.step === 'lenMode' || ck.step === 'lenVal' || ck.step === 'lenPick') {
+      if (ck.step === 'lenMode') {
+        const m: LengthenMode | undefined = c === '' || c === 'T' || c === 'TOTAL' ? 'total' : c === 'DE' || c === 'DELTA' ? 'delta' : c === 'P' || c === 'PERCENT' ? 'percent' : undefined;
+        if (!m) { bad(); return; }
+        const h: CleanHk = { step: 'lenVal', lenMode: m }; setCk(h); cad.say(ckPrompt(h)); return;
+      }
+      if (ck.step === 'lenVal') {
+        const v = c ? Number(raw.replace(',', '.')) : ck.lenMode === 'percent' ? 100 : NaN;
+        if (!Number.isFinite(v) || (ck.lenMode !== 'delta' && v <= 0)) { cad.say(`LENGTHEN  Enter a valid number. ${ckPrompt(ck)}`); return; }
+        const h: CleanHk = { step: 'lenPick', lenMode: ck.lenMode, lenVal: v }; setCk(h); cad.say(ckPrompt(h)); return;
+      }
+      if (!c) { cad.setTool('none'); return; }
+      cad.say(ckPrompt(ck)); return;
+    }
+    if (ck.step === 'revPick') { if (!c) cad.setTool('none'); else cad.say(PROMPT.reverse); return; }
     if (ck.step === 'dtKind' || ck.step === 'dtPlace') {
       if (ck.step === 'dtKind') {
         const k = parseDataTableKind(raw);
