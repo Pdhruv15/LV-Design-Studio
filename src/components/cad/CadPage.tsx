@@ -860,7 +860,8 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   useEffect(() => {
     if (cad.slot !== 'a' || view || cad.sampleDone.current || last || !SAMPLE_PLANS.length) return; // only the main page offers the sample
     cad.sampleDone.current = true;
-    void load(() => sampleDrawing(SAMPLE_PLANS[0].file));
+    const own = project.cadPlans?.find((x) => SAMPLE_PLANS.some((y) => y.file === x.file)); // the sample project's own plan first
+    void load(() => sampleDrawing((own ?? SAMPLE_PLANS[0]).file));
   }, [view]); // eslint-disable-line react-hooks/exhaustive-deps -- once, when the page first shows no drawing
 
   // A tool chosen (ribbon or command line): start it afresh and say what it asks for.

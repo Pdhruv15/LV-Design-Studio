@@ -4,8 +4,9 @@ import fs from 'node:fs';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import path from 'node:path';
-import { ASSESSMENT_FILE, VILLA_FILE, VILLA_SPACES, assessmentSample, villaSample } from './villaSamples';
+import { ASSESSMENT_FILE, LIGHTING, VILLA_FILE, VILLA_SPACES, assessmentSample, villaSample } from './villaSamples';
 import { sampleFileText } from './startSamples';
+import { VILLA_PLANS, villaPlanDxf } from './villaPlans';
 import { parseProject } from '../headless/project';
 import { checkReferences } from './integrity';
 import { projectInputIssues } from './projectValidate';
@@ -20,9 +21,14 @@ import { faultPointResults } from '../calc/faultPoints';
 import { buildBom } from '../calc/bom';
 import { lightningRisk, studyRiskInputs } from '../calc/lightningRisk';
 import { cableSchedule } from '../docs/schedules';
+import { readCadDrawing } from '../engines/cad/reader';
+import { planFromDrawing } from './cadDrawing';
+import { layerMapFor, roomsFromPlan } from './cadRooms';
+import { luminaireSchedule } from './luminaireSchedule';
 
 const DIR = path.resolve(process.cwd(), 'docs/samples');
 const WRITE = process.env.WRITE_SAMPLES === '1';
+const PLANS = path.resolve(process.cwd(), 'electron/samples');
 const villa = villaSample(), assessment = assessmentSample();
 const samples = [[VILLA_FILE, villa], [ASSESSMENT_FILE, assessment]] as const;
 
@@ -31,6 +37,11 @@ describe('sample projects', () => {
     for (const [file, p] of samples) {
       if (WRITE) fs.writeFileSync(path.join(DIR, file), sampleFileText(p));
       expect(fs.readFileSync(path.join(DIR, file), 'utf-8') === sampleFileText(p), `${file} is not what src/model/villaSamples.ts builds. Run: npm run samples`).toBe(true);
+    }
+    for (const plan of VILLA_PLANS) {
+      const file = path.join(PLANS, plan.file), text = villaPlanDxf(plan);
+      if (WRITE) fs.writeFileSync(file, text);
+      expect(fs.readFileSync(file, 'utf-8') === text, `${plan.file} is not what src/model/villaPlans.ts draws. Run: npm run samples`).toBe(true);
     }
     expect(fs.readdirSync(DIR).filter((f) => f.endsWith('.lvds')).sort()).toEqual(samples.map(([file]) => file));
   });
@@ -77,7 +88,7 @@ describe('sample 1: G+1 villa', () => {
       expect(imbalancePct(boardPhaseKw(villa, id)), id).toBeLessThan(PHASE_UNBALANCE_CHECK_PCT);
       expect(elcbGroups(villa, board).map((g) => g.category), id).not.toContain('mixed');
     }
-    expect(boardTotals(villa, 'MDB-1').connectedKw).toBeCloseTo(60.47, 2);
+    expect(boardTotals(villa, 'MDB-1').connectedKw).toBeCloseTo(68.27, 2);
   });
 
   it('the SLD draws the breaker and cable of the load schedule on every feeder', () => {
@@ -97,7 +108,7 @@ describe('sample 1: the studies on the same villa', () => {
 
   it('voltage drop: the worst circuit is well inside the 4 % limit', () => {
     const worst = [...run.results].sort((a, b) => b.vdTotalPct - a.vdTotalPct)[0];
-    expect([worst.feeder.id, worst.vdTotalPct.toFixed(2)]).toEqual(['DB-GF-Y4', '1.42']);
+    expect([worst.feeder.id, worst.vdTotalPct.toFixed(2)]).toEqual(['DB-GF-B6', '2.06']);
   });
 
   it('short circuit: every busbar and the longest final circuit, falling away from the 16 kA source', () => {
@@ -126,10 +137,37 @@ describe('sample 1: the studies on the same villa', () => {
 
   it('lightning assessment: complete, and no protection needed for a direct strike', () => {
     const r = lightningRisk(studyRiskInputs(villa.lightning!));
-    // 16 × 12 + 6 × 8.6 × (16 + 12) + 9π × 8.6² = 3727.97 m²; × 0.1 × 10 × 2 per km² × 0.5 × 10⁻⁴ loss
-    expect(r.collectionAreaM2).toBeCloseTo(3727.97, 2);
-    expect(r.rows[0].risk).toBeCloseTo(3.728e-7, 10);
+    // 18 × 14 + 6 × 8.6 × (18 + 14) + 9π × 8.6² = 3994.37 m²; × 0.1 × 10 × 2 per km² × 0.5 × 10⁻⁴ loss
+    expect(r.collectionAreaM2).toBeCloseTo(3994.37, 2);
+    expect(r.rows[0].risk).toBeCloseTo(3.994e-7, 10);
     expect(r).toMatchObject({ status: 'ok', minimum: 'none', sensitivityMinimum: 'none', missing: [] });
+  });
+});
+
+describe('sample 1: floor plans and lighting', () => {
+  it('the drawings hold the rooms and boards of the project', () => {
+    for (const plan of VILLA_PLANS) {
+      expect(villa.cadPlans).toContainEqual({ building: 'villa', level: plan.level, file: plan.file, units: 4 });
+      const d = planFromDrawing(readCadDrawing(new Uint8Array(fs.readFileSync(path.join(PLANS, plan.file)))));
+      const drawn = roomsFromPlan(d, layerMapFor(villa, d.layers ?? []), undefined).rooms.map((r) => [r.name.toUpperCase(), r.areaM2.toFixed(1)]);
+      for (const r of villa.building!.rooms.filter((x) => x.levelId === plan.level && x.name !== 'Stair')) expect(drawn, r.name).toContainEqual([r.name.toUpperCase(), r.areaM2.toFixed(1)]);
+      expect(d.symbols.map((x) => x.name).sort()).toEqual(plan.boards.map(([id]) => id).sort());
+    }
+  });
+
+  it('every room reaches its target lux, with no spacing or power density warning', () => {
+    expect(LIGHTING.map((x) => x.room.id)).toEqual(villa.building!.rooms.map((r) => r.id));
+    for (const { room, targetLux, result } of LIGHTING) {
+      expect(result.achievedLux, room.name).toBeGreaterThanOrEqual(targetLux);
+      expect(result.warnings.filter((w) => !w.startsWith('UF estimated')), room.name).toEqual([]);
+    }
+  });
+
+  it('the lights on the plans are the lighting points of the load schedule; only the 9 outdoor lights are not placed', () => {
+    const placed = (id: string) => villa.lvPoints!.filter((d) => d.feederId === id).length;
+    const extra = villa.feeders.filter((f) => f.loadType === 'lighting').map((f) => [f.id, (f.points!.ltg ?? 0) - placed(f.id)]).filter(([, n]) => n);
+    expect(extra).toEqual([['DB-GF-B2', 6], ['DB-FF-B1', 3]]);
+    expect(luminaireSchedule(villa).reduce((n, t) => n + t.count, 0)).toBe(villa.lvPoints!.length);
   });
 });
 
@@ -139,9 +177,11 @@ describe('sample 2: 3-bedroom villa load assessment', () => {
   it('adds up by category (kW, by hand) at a diversity of 0.8', () => {
     expect(a.gfaM2).toBe(260);
     expect(a.groups!.map((g) => [g.name, +groupTotals(g).connectedKw.toFixed(2)])).toEqual([
-      ['Lighting', 2.68], ['Small power', 13.48], ['HVAC (ducted split AC)', 12.28], ['Kitchen equipment', 9], ['EV charger', 7]
+      ['Lighting', 2.68], ['Small power', 9.28], ['Water heaters', 12], ['HVAC (ducted split AC)', 12.28], ['Kitchen equipment', 9], ['EV charger', 7]
     ]);
-    expect(r.connectedKw).toBeCloseTo(44.44, 2);
+    expect(r.connectedKw).toBeCloseTo(52.24, 2);
+    // One 3 kW heater per bathroom, on its own line.
+    expect(a.groups!.find((g) => g.id === 'wh')!.types[0].rows.map((x) => x.kw)).toEqual([3, 3, 3, 3]);
     expect(r.mdKw).toBeCloseTo(0.8 * r.connectedKw, 6);
     expect(r.categories.every((c) => Math.abs(c.diversity - 0.8) < 1e-9)).toBe(true);
   });

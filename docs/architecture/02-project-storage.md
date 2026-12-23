@@ -48,6 +48,7 @@ panels, circuits and about 100 optional sections) and keeps that project safe:
 | `src/components/AnonymizedSampleDialog.tsx` | screen | `AnonymizedSampleDialog` | Saves the anonymized JSON or its calculation-report PDF. |
 | `src/data/villaSample.ts` | model | `villaSample` | The G+1 villa opened at start-up and from Explore sample: `docs/samples/01-villa.lvds`. |
 | `src/model/villaSamples.ts` | model | `villaSample`, `assessmentSample` | Builds the sample projects in `docs/samples`; `npm run samples` writes them again, `villaSamples.test.ts` keeps them current. |
+| `src/model/villaPlans.ts` | model | `VILLA_PLANS`, `villaPlanDxf`, `roomOutline` | The two floor plans of the sample villa: rooms, walls and boards, and the DXF drawings written to `electron/samples` by `npm run samples`. |
 | `src/data/sampleProject.ts` | test data | `sampleProject` | Used by the tests only. |
 | `src/util/files.ts` | report | `saveText`, `saveBinary`, `saveBinaryAt`, `toCsv`, `savePdf`, `renderPdf`, `pdfAuthor` | Save dialogs / downloads used by backup and anonymized export (mostly 25-reports-exports). |
 | `src/util/webApp.ts:92` | store | `chooseProjectFile`, `downloadProjectFile`, `backupContents` | Browser open / download of a project JSON. |

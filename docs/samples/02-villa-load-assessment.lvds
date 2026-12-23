@@ -71,7 +71,7 @@
         "label": "Bathroom 1",
         "areaM2": 8,
         "ltg": 10,
-        "pwr": 200,
+        "pwr": 25,
         "clg": 0,
         "location": "nc"
       },
@@ -88,7 +88,7 @@
         "label": "Bathroom 2",
         "areaM2": 7,
         "ltg": 10,
-        "pwr": 200,
+        "pwr": 25,
         "clg": 0,
         "location": "nc"
       },
@@ -105,7 +105,7 @@
         "label": "Guest bathroom",
         "areaM2": 5,
         "ltg": 10,
-        "pwr": 200,
+        "pwr": 25,
         "clg": 0,
         "location": "nc"
       },
@@ -164,7 +164,7 @@
         "label": "Maid's bathroom",
         "areaM2": 4,
         "ltg": 10,
-        "pwr": 200,
+        "pwr": 25,
         "clg": 0,
         "location": "nc"
       },
@@ -407,8 +407,7 @@
                 "id": "pwr-r2",
                 "label": "Bathroom 1",
                 "area": 8,
-                "density": 200,
-                "remarks": "Small power includes the water heater"
+                "density": 25
               },
               {
                 "id": "pwr-r3",
@@ -420,8 +419,7 @@
                 "id": "pwr-r4",
                 "label": "Bathroom 2",
                 "area": 7,
-                "density": 200,
-                "remarks": "Small power includes the water heater"
+                "density": 25
               },
               {
                 "id": "pwr-r5",
@@ -433,8 +431,7 @@
                 "id": "pwr-r6",
                 "label": "Guest bathroom",
                 "area": 5,
-                "density": 200,
-                "remarks": "Small power includes the water heater"
+                "density": 25
               },
               {
                 "id": "pwr-r7",
@@ -477,8 +474,7 @@
                 "id": "pwr-r13",
                 "label": "Maid's bathroom",
                 "area": 4,
-                "density": 200,
-                "remarks": "Small power includes the water heater"
+                "density": 25
               },
               {
                 "id": "pwr-r14",
@@ -498,6 +494,43 @@
                 "area": 6,
                 "density": 250,
                 "remarks": "Transfer and booster pumps"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "wh",
+        "name": "Water heaters",
+        "kind": "services",
+        "pf": 1,
+        "uf": 1,
+        "df": 0.8,
+        "types": [
+          {
+            "id": "wh-t",
+            "label": "Water heaters",
+            "qty": 1,
+            "rows": [
+              {
+                "id": "wh-r1",
+                "label": "Bathroom 1 water heater, 3 kW",
+                "kw": 3
+              },
+              {
+                "id": "wh-r2",
+                "label": "Bathroom 2 water heater, 3 kW",
+                "kw": 3
+              },
+              {
+                "id": "wh-r3",
+                "label": "Guest bathroom water heater, 3 kW",
+                "kw": 3
+              },
+              {
+                "id": "wh-r4",
+                "label": "Maid's bathroom water heater, 3 kW",
+                "kw": 3
               }
             ]
           }
