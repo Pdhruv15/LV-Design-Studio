@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.570', date: '2026-12-23',
+    items: [
+      { title: 'Load schedule and Overview: one button each', text: 'The Load schedule opens from its own tab; the extra buttons on the SLD tab (Boards) and the Documents tab are gone. On the SLD, right-click a board to open its load schedule. Overview is on the Project tab only, no longer on Stages, Concept.' }
+    ]
+  },
+  {
     version: '2.564', date: '2026-12-23',
     items: [
       { title: 'Assistant: clear answer when asked to add a transformer', text: 'The Project Assistant cannot add transformers. It now says so, instead of possibly reading the request as another command.' }

@@ -511,7 +511,7 @@ const TAB_VIEWS: Record<RibbonTab, MainView[]> = {
   sld: ['design', 'panels', 'enclosure', 'engines', 'calculators', 'drawings', 'drawing-register'],
   mv: ['mv-side', 'sizing', 'substation-area'],
   home: ['projects', 'dashboard', 'help', 'parameters', 'titleblock', 'building', 'design'],
-  concept: ['building', 'load-assessment', 'sizing', 'substation-area', 'space-planning', 'dashboard'],
+  concept: ['building', 'load-assessment', 'sizing', 'substation-area', 'space-planning'],
   schematic: ['panels', 'design', 'busbar', 'pfc', 'ups', 'solar', 'lightning', 'earth-schematic', 'elv', 'inbox', 'drawings', 'drawing-register'],
   detailed: ['selection', 'voltage-drop', 'earthing', 'coordination'],
   cad: ['cad', 'drawings', 'drawing-register'],
@@ -794,7 +794,6 @@ export default function Ribbon({ tab: tabProp, onTab, a, only }: { tab: RibbonTa
     [
       { label: 'Boards', icon: AddBoardIcon, title: `Add a board fed from ${a.boardId || 'an existing board'} — the arrow beside it for a DB, SMDB, MCC or EMDB with its usual rating, or Build hierarchy to create many at once`, onClick: () => a.onAddBoard(), active: a.view === 'panels', page: true, menu: boardMenu },
       { label: 'Board', icon: BoardPropsIcon, sub: a.boardId || undefined, title: a.boardId ? `Properties of ${a.boardId}: general, supply (its transformer and feed chain), electrical, protection, location` : 'Board properties — select a board first', onClick: a.onBoardProperties, disabled: !a.boardId },
-      { label: 'Schedule', icon: Table2, title: `Load distribution schedule of ${a.boardId}: circuits, spare ways, R / Y / B balance`, onClick: go('load-schedule'), active: a.view === 'load-schedule', page: true },
       { label: 'Enclosure', icon: Box, title: 'Enclosure sizing: the board\'s physical space (modules) from a supplier catalogue — candidates, dimensioned preview', onClick: go('enclosure'), active: a.view === 'enclosure', page: true }
     ],
     [
@@ -887,7 +886,7 @@ export default function Ribbon({ tab: tabProp, onTab, a, only }: { tab: RibbonTa
       onClick: () => ls?.onCheck(), disabled: !!gridOff }
   ];
   const lsSchedule: Tool[] = [
-    view('load-schedule', 'Load schedule', Table2, 'Load distribution schedule per DB'), boards[0], boards[1], boards[3],
+    view('load-schedule', 'Load schedule', Table2, 'Load distribution schedule per DB'), boards[0], boards[1], boards[2],
     sm({ label: 'Previous board', icon: ChevronLeft, title: stepOff(ls?.prevBoard, 'First') ?? `Previous board: ${ls?.prevBoard}`, onClick: () => ls?.onBoardStep(-1), disabled: !!stepOff(ls?.prevBoard, 'First') }),
     sm({ label: 'Next board', icon: ChevronRight, title: stepOff(ls?.nextBoard, 'Last') ?? `Next board: ${ls?.nextBoard}`, onClick: () => ls?.onBoardStep(1), disabled: !!stepOff(ls?.nextBoard, 'Last') })
   ];
@@ -1017,7 +1016,7 @@ export default function Ribbon({ tab: tabProp, onTab, a, only }: { tab: RibbonTa
         view('substation-area', 'Substation area', Building2, 'Minimum substation, RMU and LV room areas (Dubai Municipality DM-D-013)'),
         view('space-planning', 'Space plan', LayoutGrid, 'Space planning: areas → panels → transformers → RMUs')
       ],
-      [view('dashboard', 'Overview', LayoutDashboard, 'Overview: the stage checklist, key figures and what is outstanding'), { label: 'Concept report', icon: FileText, title: 'Concept design report (PDF, one A4 page): building, area schedule, maximum demand, supply and room areas', onClick: a.onConceptReport }, gate('concept')]
+      [{ label: 'Concept report', icon: FileText, title: 'Concept design report (PDF, one A4 page): building, area schedule, maximum demand, supply and room areas', onClick: a.onConceptReport }, gate('concept')]
     ],
     schematic: [
       [
@@ -1340,7 +1339,6 @@ export default function Ribbon({ tab: tabProp, onTab, a, only }: { tab: RibbonTa
     ],
     reports: [
       [
-        view('load-schedule', 'Load schedule', Table2, 'Load distribution schedule per DB'),
         view('cable-schedule', 'Cable schedule', Cable, 'Every cable in the installation'),
         view('cable-tray', 'Cable trays', Rows3, 'Cable tray schedule: routes A, B, C… with the cables on each and the tray size'),
         view('equipment', 'Equipment', FileSpreadsheet, 'Transformers and boards')
@@ -1405,7 +1403,7 @@ export default function Ribbon({ tab: tabProp, onTab, a, only }: { tab: RibbonTa
   const ms = a.ms;
   // A short circuit study: the SLD tab leaves out the tools that open pages of the hidden tabs (the groups keep their places,
   // so each caption stays with its group), and the Short circuit tab is the Documents tab with the study and its report.
-  const SC_OFF_SLD = ['Sheets', 'Schedule', 'Enclosure', 'Add load'];
+  const SC_OFF_SLD = ['Sheets', 'Enclosure', 'Add load'];
   const scTools = (g: Tool[]) => (sc ? g.filter((t) => !SC_OFF_SLD.includes(t.label)) : g);
   const groups: Record<RibbonTab, Tool[][]> = {
     ...stageGroups,
