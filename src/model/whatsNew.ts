@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.577', date: '2026-12-23',
+    items: [
+      { title: 'System diagram: LV and MV tabs', text: 'The System diagram is now an LV tab (the default) and an MV tab. LV draws the transformers and every board, with a tag over each transformer naming the RMU and substation that feed it; MV draws the sources, ring, RMUs and transformers. Projects with an MV side also get an Entire network tab with both. Voltage drop, Motor starting and Short circuit keep their circuits after the MV side was shown.' }
+    ]
+  },
+  {
     version: '2.573', date: '2026-12-23',
     items: [
       { title: 'Load assessment: three tabs', text: 'Building type, Load groups and Maximum demand & supply are now tabs, each using the full page width, so the group Summary table shows every column. The six result figures stay above the tabs.' }
