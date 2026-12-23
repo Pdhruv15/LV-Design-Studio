@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.569', date: '2026-12-23',
+    items: [
+      { title: 'Load assessment: three tabs', text: 'Building type, Load groups and Maximum demand & supply are now tabs, each using the full page width, so the group Summary table shows every column. The six result figures stay above the tabs.' }
+    ]
+  },
+  {
     version: '2.564', date: '2026-12-23',
     items: [
       { title: 'Assistant: clear answer when asked to add a transformer', text: 'The Project Assistant cannot add transformers. It now says so, instead of possibly reading the request as another command.' }
