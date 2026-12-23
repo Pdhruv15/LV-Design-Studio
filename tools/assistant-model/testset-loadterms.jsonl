@@ -1,0 +1,305 @@
+{"text":"report the T.C.L of SMDB-7685","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"SMDB-7685","measure":"connected"}}}
+{"text":"could you tell me the sum of connected loads of MDB-7505","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MDB-7505","measure":"connected"}}}
+{"text":"read the connected kW of DB-7640","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-7640","measure":"connected"}}}
+{"text":"report the sum of connected loads of MCC-7730","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MCC-7730","measure":"connected"}}}
+{"text":"i want conn load on MCC-7730","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MCC-7730","measure":"connected"}}}
+{"text":"could you tell me sum of connected loads on SMDB-7520","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"SMDB-7520","measure":"connected"}}}
+{"text":"report connected kW on DB-7512","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-7512","measure":"connected"}}}
+{"text":"i want connected kW on SMDB-7520","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"SMDB-7520","measure":"connected"}}}
+{"text":"what is MCC-7970's total installed load","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MCC-7970","measure":"connected"}}}
+{"text":"what is DB-7855's sum of connected loads","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-7855","measure":"connected"}}}
+{"text":"what is DB-7855's T.C.L","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-7855","measure":"connected"}}}
+{"text":"what is SMDB-7685's total installed load","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"SMDB-7685","measure":"connected"}}}
+{"text":"SMDB 7840 conn load","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"SMDB-7840","measure":"connected"}}}
+{"text":"SMDB 7685 sum of connected loads","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"SMDB-7685","measure":"connected"}}}
+{"text":"DB 7512 conn load","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-7512","measure":"connected"}}}
+{"text":"DB 7640 conn load","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-7640","measure":"connected"}}}
+{"text":"pl T.C.L MDB 7750 now","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MDB-7750","measure":"connected"}}}
+{"text":"u connected kW EDB 7610 cheers","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"EDB-7610","measure":"connected"}}}
+{"text":"chk pls sum of connected loads DB 7640 now","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-7640","measure":"connected"}}}
+{"text":"qk total installed load MCC 7970 cheers","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MCC-7970","measure":"connected"}}}
+{"text":"hey bring up the sum of connected loads for MCC-7970","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MCC-7970","measure":"connected"}}}
+{"text":"quick print the conn load for SMDB-7685","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"SMDB-7685","measure":"connected"}}}
+{"text":"will you display the total installed load for ESMDB-7810","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"ESMDB-7810","measure":"connected"}}}
+{"text":"hey show me the total installed load for DB-7640","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-7640","measure":"connected"}}}
+{"text":"report the total installed load on 2F","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"2F","measure":"connected"}}}
+{"text":"read the sum of connected loads on RF","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"RF","measure":"connected"}}}
+{"text":"look up the total installed load on RF","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"RF","measure":"connected"}}}
+{"text":"display the total installed load on GF","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF","measure":"connected"}}}
+{"text":"could you tell me the T.C.L on the roof floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"RF","measure":"connected"}}}
+{"text":"read the total installed load on the first floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"1F","measure":"connected"}}}
+{"text":"i want the conn load on the third floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"3F","measure":"connected"}}}
+{"text":"look up the sum of connected loads on the third floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"3F","measure":"connected"}}}
+{"text":"pl B1 total installed load now","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"B1","measure":"connected"}}}
+{"text":"chk pls 3F sum of connected loads cheers","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"3F","measure":"connected"}}}
+{"text":"qk 1F sum of connected loads ty","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"1F","measure":"connected"}}}
+{"text":"pl RF connected kW now","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"RF","measure":"connected"}}}
+{"text":"T.C.L for level 2F","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"2F","measure":"connected"}}}
+{"text":"total installed load for level RF","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"RF","measure":"connected"}}}
+{"text":"total installed load for level 3F","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"3F","measure":"connected"}}}
+{"text":"sum of connected loads for level 1F","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"1F","measure":"connected"}}}
+{"text":"which MDBs have the largest conn load","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB","measure":"connected"}}}
+{"text":"which MCCs have the biggest connected kW","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MCC","measure":"connected"}}}
+{"text":"which MCCs have the biggest total installed load","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MCC","measure":"connected"}}}
+{"text":"which SMDBs have the biggest T.C.L","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB","measure":"connected"}}}
+{"text":"print the total installed load of all MDBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB","measure":"connected"}}}
+{"text":"bring up the connected kW of all MCCs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MCC","measure":"connected"}}}
+{"text":"show me the conn load of all SMDBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB","measure":"connected"}}}
+{"text":"show me the T.C.L of all EDBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"EDB","measure":"connected"}}}
+{"text":"could you tell me the connected kW for the complex","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"look up the total installed load for the scheme","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"i want the connected kW for the development","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"report the connected kW for the complex","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"connected kW site wide","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"total installed load for the entire job","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"T.C.L site wide","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"total installed load in total","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"qk conn load of the scheme","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"pl T.C.L of the project","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"u connected kW of the scheme","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"qk total installed load of the development","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"read the maximum demand kW of DB-7961","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-7961"}}}
+{"text":"display the peak demand load of ESMDB-7810","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"ESMDB-7810"}}}
+{"text":"report the mdl of EDB-7895","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-7895"}}}
+{"text":"i want the maximum demand kW of SMDB-7520","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-7520"}}}
+{"text":"report maximum demand kW on EDB-7895","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-7895"}}}
+{"text":"i want max dem load on DB-7512","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-7512"}}}
+{"text":"display maximum demand kW on MCC-7730","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MCC-7730"}}}
+{"text":"display mdl on DB-7640","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-7640"}}}
+{"text":"what is SMDB-7685's maximum demand kW","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-7685"}}}
+{"text":"what is EDB-7610's max dem load","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-7610"}}}
+{"text":"what is SMDB-7685's peak demand load","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-7685"}}}
+{"text":"what is MDB-7505's maximum demand kW","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-7505"}}}
+{"text":"DB 7855 maximum demand kW","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-7855"}}}
+{"text":"MCC 7730 maximum demand kW","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MCC-7730"}}}
+{"text":"DB 7788 M D L","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-7788"}}}
+{"text":"MDB 7750 maximum demand kW","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-7750"}}}
+{"text":"qk mdl DB 7640 ty","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-7640"}}}
+{"text":"pl maximum demand kW ESMDB 7560 asap","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"ESMDB-7560"}}}
+{"text":"u M D L SMDB 7685 asap","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-7685"}}}
+{"text":"gimme M D L MDB 7505 asap","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"MDB-7505"}}}
+{"text":"hey print the maximum demand kW for DB-7788","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-7788"}}}
+{"text":"will you display the max dem load for SMDB-7840","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"SMDB-7840"}}}
+{"text":"would you print the max dem load for EDB-7895","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"EDB-7895"}}}
+{"text":"would you print the M D L for DB-7512","expected":{"v":1,"type":"question","question":{"tool":"get_panel","panel":"DB-7512"}}}
+{"text":"read the max dem load on B1","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"B1"}}}
+{"text":"could you tell me the peak demand load on 1F","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"1F"}}}
+{"text":"read the maximum demand kW on RF","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"RF"}}}
+{"text":"read the maximum demand kW on 1F","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"1F"}}}
+{"text":"look up the maximum demand kW on the basement floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"B1"}}}
+{"text":"read the max dem load on the roof floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"RF"}}}
+{"text":"i want the mdl on the third floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"3F"}}}
+{"text":"look up the mdl on the ground floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF"}}}
+{"text":"chk pls 3F M D L cheers","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"3F"}}}
+{"text":"qk GF max dem load cheers","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF"}}}
+{"text":"pl 2F mdl cheers","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"2F"}}}
+{"text":"gimme GF M D L now","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF"}}}
+{"text":"max dem load for level 3F","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"3F"}}}
+{"text":"mdl for level GF","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF"}}}
+{"text":"M D L for level B1","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"B1"}}}
+{"text":"M D L for level 1F","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"1F"}}}
+{"text":"which MDBs have the biggest mdl","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB"}}}
+{"text":"which ESMDBs have the biggest peak demand load","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"ESMDB"}}}
+{"text":"which DBs have the highest peak demand load","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB"}}}
+{"text":"which MCCs have the biggest peak demand load","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MCC"}}}
+{"text":"bring up the maximum demand kW of all MCCs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MCC"}}}
+{"text":"show me the peak demand load of all MCCs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MCC"}}}
+{"text":"read out the mdl of all ESMDBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"ESMDB"}}}
+{"text":"display the peak demand load of all ESMDBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"ESMDB"}}}
+{"text":"display the mdl for the development","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"i want the M D L for the project","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"i want the max dem load for the scheme","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"look up the M D L for the project","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"max dem load for the entire job","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"peak demand load site wide","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"peak demand load for the entire job","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"maximum demand kW of the whole scheme","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"gimme peak demand load of the development","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"gimme peak demand load of the job","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"u mdl of the job","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"chk pls M D L of the scheme","expected":{"v":1,"type":"question","question":{"tool":"project_summary"}}}
+{"text":"i want the dem factor of EDB-7610","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"EDB-7610","diversity":true}}}
+{"text":"could you tell me the d.f. of MDB-7750","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MDB-7750","diversity":true}}}
+{"text":"look up the dem factor of DB-7855","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-7855","diversity":true}}}
+{"text":"i want the dem factor of MDB-7505","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MDB-7505","diversity":true}}}
+{"text":"read diversity on MDB-7750","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MDB-7750","diversity":true}}}
+{"text":"could you tell me df on MDB-7750","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MDB-7750","diversity":true}}}
+{"text":"display dem factor on SMDB-7685","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"SMDB-7685","diversity":true}}}
+{"text":"report diversity fctr on ESMDB-7560","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"ESMDB-7560","diversity":true}}}
+{"text":"what is MCC-7730's d.f.","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MCC-7730","diversity":true}}}
+{"text":"what is MDB-7505's diversity fctr","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MDB-7505","diversity":true}}}
+{"text":"what is DB-7640's d.f.","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-7640","diversity":true}}}
+{"text":"what is EDB-7895's diversity","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"EDB-7895","diversity":true}}}
+{"text":"ESMDB 7810 dem factor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"ESMDB-7810","diversity":true}}}
+{"text":"ESMDB 7810 d.f.","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"ESMDB-7810","diversity":true}}}
+{"text":"MDB 7750 d.f.","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MDB-7750","diversity":true}}}
+{"text":"MDB 7505 dem factor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MDB-7505","diversity":true}}}
+{"text":"gimme diversity fctr ESMDB 7560 ty","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"ESMDB-7560","diversity":true}}}
+{"text":"u dem factor DB 7855 cheers","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-7855","diversity":true}}}
+{"text":"u diversity fctr ESMDB 7560 cheers","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"ESMDB-7560","diversity":true}}}
+{"text":"pl dem factor MDB 7505 cheers","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MDB-7505","diversity":true}}}
+{"text":"hey print the df for ESMDB-7810","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"ESMDB-7810","diversity":true}}}
+{"text":"would you read out the df for DB-7855","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-7855","diversity":true}}}
+{"text":"will you bring up the df for SMDB-7685","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"SMDB-7685","diversity":true}}}
+{"text":"quick display the diversity fctr for DB-7788","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-7788","diversity":true}}}
+{"text":"read the d.f. on 3F","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"3F","diversity":true}}}
+{"text":"read the dem factor on GF","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF","diversity":true}}}
+{"text":"report the df on B1","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"B1","diversity":true}}}
+{"text":"report the df on 1F","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"1F","diversity":true}}}
+{"text":"look up the d.f. on the second floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"2F","diversity":true}}}
+{"text":"read the diversity on the basement floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"B1","diversity":true}}}
+{"text":"i want the diversity on the roof floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"RF","diversity":true}}}
+{"text":"could you tell me the df on the ground floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF","diversity":true}}}
+{"text":"u GF d.f. cheers","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF","diversity":true}}}
+{"text":"pl B1 dem factor now","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"B1","diversity":true}}}
+{"text":"gimme 2F dem factor asap","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"2F","diversity":true}}}
+{"text":"u 2F diversity now","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"2F","diversity":true}}}
+{"text":"dem factor for level 2F","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"2F","diversity":true}}}
+{"text":"df for level B1","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"B1","diversity":true}}}
+{"text":"diversity fctr for level 1F","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"1F","diversity":true}}}
+{"text":"dem factor for level RF","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"RF","diversity":true}}}
+{"text":"which ESMDBs have the biggest diversity fctr","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"ESMDB","diversity":true}}}
+{"text":"which DBs have the biggest d.f.","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB","diversity":true}}}
+{"text":"which DBs have the biggest diversity","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"DB","diversity":true}}}
+{"text":"which MCCs have the highest d.f.","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MCC","diversity":true}}}
+{"text":"print the diversity fctr of all EDBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"EDB","diversity":true}}}
+{"text":"show me the dem factor of all EDBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"EDB","diversity":true}}}
+{"text":"show me the dem factor of all MCCs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MCC","diversity":true}}}
+{"text":"bring up the diversity of all MCCs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MCC","diversity":true}}}
+{"text":"display the dem factor for the development","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"i want the dem factor for the job","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"look up the d.f. for the project","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"read the d.f. for the job","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"diversity site wide","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"d.f. in total","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"diversity fctr in total","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"diversity in total","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"qk diversity of the complex","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"pl d.f. of the scheme","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"gimme diversity of the development","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"pl df of the scheme","expected":{"v":1,"type":"question","question":{"tool":"load_demand","diversity":true}}}
+{"text":"i want the pf of MCC-7970","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MCC-7970","measure":"powerFactor"}}}
+{"text":"report the pf of SMDB-7685","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"SMDB-7685","measure":"powerFactor"}}}
+{"text":"report the p.f. of MDB-7750","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MDB-7750","measure":"powerFactor"}}}
+{"text":"display the pf of MDB-7750","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MDB-7750","measure":"powerFactor"}}}
+{"text":"read power fctr on EDB-7610","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"EDB-7610","measure":"powerFactor"}}}
+{"text":"display cos phi value on MDB-7750","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MDB-7750","measure":"powerFactor"}}}
+{"text":"report cos phi value on MCC-7730","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MCC-7730","measure":"powerFactor"}}}
+{"text":"i want p.f. on DB-7788","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-7788","measure":"powerFactor"}}}
+{"text":"what is SMDB-7840's pf","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"SMDB-7840","measure":"powerFactor"}}}
+{"text":"what is EDB-7895's p.f.","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"EDB-7895","measure":"powerFactor"}}}
+{"text":"what is MCC-7730's cos phi value","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MCC-7730","measure":"powerFactor"}}}
+{"text":"what is EDB-7610's cos phi value","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"EDB-7610","measure":"powerFactor"}}}
+{"text":"DB 7961 p.f.","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-7961","measure":"powerFactor"}}}
+{"text":"SMDB 7520 pwr factor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"SMDB-7520","measure":"powerFactor"}}}
+{"text":"MDB 7750 p.f.","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MDB-7750","measure":"powerFactor"}}}
+{"text":"DB 7788 power fctr","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-7788","measure":"powerFactor"}}}
+{"text":"chk pls pwr factor EDB 7895 asap","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"EDB-7895","measure":"powerFactor"}}}
+{"text":"gimme cos phi value MCC 7970 asap","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MCC-7970","measure":"powerFactor"}}}
+{"text":"u power fctr MDB 7505 cheers","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MDB-7505","measure":"powerFactor"}}}
+{"text":"gimme pf DB 7788 ty","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"DB-7788","measure":"powerFactor"}}}
+{"text":"would you print the cos phi value for MDB-7750","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MDB-7750","measure":"powerFactor"}}}
+{"text":"will you read out the cos phi value for MDB-7505","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MDB-7505","measure":"powerFactor"}}}
+{"text":"quick read out the power fctr for SMDB-7840","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"SMDB-7840","measure":"powerFactor"}}}
+{"text":"would you read out the power fctr for MCC-7730","expected":{"v":1,"type":"question","question":{"tool":"load_demand","panel":"MCC-7730","measure":"powerFactor"}}}
+{"text":"i want the cos phi value on 1F","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"1F","measure":"powerFactor"}}}
+{"text":"read the cos phi value on 3F","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"3F","measure":"powerFactor"}}}
+{"text":"could you tell me the pf on RF","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"RF","measure":"powerFactor"}}}
+{"text":"i want the power fctr on 2F","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"2F","measure":"powerFactor"}}}
+{"text":"read the pf on the basement floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"B1","measure":"powerFactor"}}}
+{"text":"look up the p.f. on the third floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"3F","measure":"powerFactor"}}}
+{"text":"i want the pf on the basement floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"B1","measure":"powerFactor"}}}
+{"text":"read the p.f. on the roof floor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"RF","measure":"powerFactor"}}}
+{"text":"qk 1F pwr factor cheers","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"1F","measure":"powerFactor"}}}
+{"text":"chk pls 2F power fctr asap","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"2F","measure":"powerFactor"}}}
+{"text":"gimme B1 pwr factor cheers","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"B1","measure":"powerFactor"}}}
+{"text":"chk pls GF pf cheers","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF","measure":"powerFactor"}}}
+{"text":"pf for level GF","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF","measure":"powerFactor"}}}
+{"text":"power fctr for level RF","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"RF","measure":"powerFactor"}}}
+{"text":"p.f. for level RF","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"RF","measure":"powerFactor"}}}
+{"text":"power fctr for level GF","expected":{"v":1,"type":"question","question":{"tool":"load_demand","level":"GF","measure":"powerFactor"}}}
+{"text":"which EDBs have the lowest pwr factor","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"EDB","measure":"powerFactor"}}}
+{"text":"which ESMDBs have the lowest power fctr","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"ESMDB","measure":"powerFactor"}}}
+{"text":"which MDBs have the poorest pf","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MDB","measure":"powerFactor"}}}
+{"text":"which SMDBs have the worst power fctr","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB","measure":"powerFactor"}}}
+{"text":"show me the cos phi value of all ESMDBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"ESMDB","measure":"powerFactor"}}}
+{"text":"read out the pf of all SMDBs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"SMDB","measure":"powerFactor"}}}
+{"text":"bring up the pwr factor of all MCCs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MCC","measure":"powerFactor"}}}
+{"text":"bring up the p.f. of all MCCs","expected":{"v":1,"type":"question","question":{"tool":"load_demand","boardType":"MCC","measure":"powerFactor"}}}
+{"text":"display the pf for the complex","expected":{"v":1,"type":"question","question":{"tool":"load_demand","measure":"powerFactor"}}}
+{"text":"look up the pwr factor for the complex","expected":{"v":1,"type":"question","question":{"tool":"load_demand","measure":"powerFactor"}}}
+{"text":"display the pwr factor for the scheme","expected":{"v":1,"type":"question","question":{"tool":"load_demand","measure":"powerFactor"}}}
+{"text":"display the p.f. for the project","expected":{"v":1,"type":"question","question":{"tool":"load_demand","measure":"powerFactor"}}}
+{"text":"cos phi value site wide","expected":{"v":1,"type":"question","question":{"tool":"load_demand","measure":"powerFactor"}}}
+{"text":"cos phi value for the entire job","expected":{"v":1,"type":"question","question":{"tool":"load_demand","measure":"powerFactor"}}}
+{"text":"cos phi value in total","expected":{"v":1,"type":"question","question":{"tool":"load_demand","measure":"powerFactor"}}}
+{"text":"pf of the whole scheme","expected":{"v":1,"type":"question","question":{"tool":"load_demand","measure":"powerFactor"}}}
+{"text":"gimme p.f. of the scheme","expected":{"v":1,"type":"question","question":{"tool":"load_demand","measure":"powerFactor"}}}
+{"text":"u power fctr of the scheme","expected":{"v":1,"type":"question","question":{"tool":"load_demand","measure":"powerFactor"}}}
+{"text":"gimme pf of the scheme","expected":{"v":1,"type":"question","question":{"tool":"load_demand","measure":"powerFactor"}}}
+{"text":"pl cos phi value of the job","expected":{"v":1,"type":"question","question":{"tool":"load_demand","measure":"powerFactor"}}}
+{"text":"assign the diversity fctr on SMDB-7520 to 0.65","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"make the diversity fctr on DB-7961 to 120","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"type in the diversity fctr on MDB-7750 to 80","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"fix the diversity fctr on ESMDB-7560 to 0.65","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"fix the d.f. on EDB-7895 to 0.65","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"put the power fctr of DB-7788 to 0.96","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"type in the p.f. of SMDB-7685 to 0.96","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"assign the power fctr of ESMDB-7810 to 0.99","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"assign the pwr factor of MDB-7505 to 0.99","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"assign the p.f. of SMDB-7840 to 0.99","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"put DB-7788 sum of connected loads to 0.75 kW","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"put SMDB-7840 total installed load to 80 kW","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"make MDB-7505 connected kW to 80 kW","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"make SMDB-7685 connected kW to 80 kW","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"put MCC-7970 sum of connected loads to 45 kW","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"type in the max dem load for 1F as 0.65 kVA","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"type in the max dem load for 1F as 0.75 kVA","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"assign the max dem load for 3F as 0.65 kVA","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"fix the maximum demand kW for GF as 0.65 kVA","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"make the mdl for 2F as 80 kVA","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what value of diversity should I use for MDB-7505","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"tell me what d.f. should I use for DB-7788","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"which value of diversity fctr should I use for SMDB-7520","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"tell me what df should I use for DB-7961","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"tell me what df should I use for SMDB-7840","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"which value of cos phi value should I assume on 2F","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"which value of max dem load should I assume on B1","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"what value of maximum demand kW should I assume on 1F","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"tell me what conn load should I assume on B1","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"which value of diversity fctr should I assume on GF","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"improve the cos phi value of EDB-7610","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"improve the p.f. of EDB-7610","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"improve the cos phi value of DB-7961","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"improve the cos phi value of SMDB-7685","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"improve the p.f. of ESMDB-7810","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"correct the power fctr on EDB-7895 to 0.96","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"correct the p.f. on DB-7855 to 0.96","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"correct the cos phi value on SMDB-7840 to 0.99","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"correct the cos phi value on EDB-7610 to 0.99","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"correct the pwr factor on DB-7788 to 0.99","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the capacitor bank for EDB-7895 to reach 0.93 cos phi value","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the capacitor bank for EDB-7610 to reach 0.99 pwr factor","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the capacitor bank for SMDB-7685 to reach 0.99 pf","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the capacitor bank for MDB-7750 to reach 0.93 power fctr","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"size the capacitor bank for ESMDB-7810 to reach 0.93 p.f.","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"reduce the mdl of DB-7640 to fit the incomer","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"reduce the connected kW of MDB-7750 to fit the incomer","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"reduce the maximum demand kW of MCC-7730 to fit the incomer","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"reduce the M D L of MDB-7505 to fit the incomer","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"reduce the mdl of EDB-7610 to fit the incomer","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"add 0.65 kW to the total installed load of SMDB-7840","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"add 120 kW to the T.C.L of DB-7961","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"add 45 kW to the connected kW of MCC-7730","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"add 45 kW to the total installed load of EDB-7895","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"add 0.75 kW to the T.C.L of MCC-7970","expected":{"v":1,"type":"refused","reason":"engineering-value","message":"I don't choose ratings, cable sizes, breakers or loads. Enter them on the board or circuit."}}
+{"text":"export the pf table to PDF file","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"export the conn load table to Excel sheet","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"export the total installed load table to PDF file","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"export the T.C.L table to PDF file","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"export the peak demand load table to Excel sheet","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"email the pwr factor report to the contractor","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"email the diversity report to the site engineer","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"email the diversity fctr report to the utility","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"email the d.f. report to the site engineer","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}
+{"text":"email the max dem load report to the utility","expected":{"v":1,"type":"refused","reason":"not-supported","message":"That action is not supported."}}

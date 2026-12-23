@@ -214,6 +214,7 @@ const KEYS_QUESTION: Record<keyof Question, true> = {
   filter: true,
   failing: true,
   diversity: true,
+  measure: true,
   since: true,
 };
 const KEYS_FILTER: Record<keyof FilterObj, true> = {
@@ -627,6 +628,9 @@ function validateQuestion(q: unknown, errors: string[]): void {
   }
   if (q.diversity !== undefined && typeof q.diversity !== 'boolean') {
     errors.push('question.diversity: must be a boolean');
+  }
+  if (q.measure !== undefined && q.measure !== 'connected' && q.measure !== 'powerFactor') {
+    errors.push('question.measure: invalid measure');
   }
   if (q.since !== undefined && !hasKey(SINCE_VALUES, q.since)) {
     errors.push('question.since: invalid since value');

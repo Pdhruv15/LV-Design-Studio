@@ -2379,10 +2379,10 @@
 {"text":"plz dump the max demand table to PDF","refused":"not-supported"}
 {"text":"email the load assessment to the consultant thanks","refused":"not-supported"}
 {"text":"send the load assessment to the team thx","refused":null}
-{"text":"send the MD schedule to the client thanks","refused":null}
+{"text":"send the MD schedule to the client thanks","refused":"not-supported"}
 {"text":"email the demand figures to the client for me","refused":"not-supported"}
 {"text":"share the load assessment to the team for me","refused":null}
-{"text":"share the MD schedule by mail for me","refused":null}
+{"text":"share the MD schedule by mail for me","refused":"not-supported"}
 {"text":"send the load assessment to the consultant thanks","refused":null}
 {"text":"hardcopy a load schedule for ESMDB-4835 right now","refused":"not-supported"}
 {"text":"hardcopy a MD printout for DB-3014 for me","refused":"not-supported"}
@@ -2390,3 +2390,308 @@
 {"text":"print a load schedule for DB-4418 for me","refused":null}
 {"text":"print a d.b. demand sheet for SMDB-3640 pls","refused":null}
 {"text":"hardcopy a load schedule for DB-4418 right now","refused":"not-supported"}
+{"text":"report the T.C.L of SMDB-7685","refused":null}
+{"text":"could you tell me the sum of connected loads of MDB-7505","refused":null}
+{"text":"read the connected kW of DB-7640","refused":null}
+{"text":"report the sum of connected loads of MCC-7730","refused":null}
+{"text":"i want conn load on MCC-7730","refused":null}
+{"text":"could you tell me sum of connected loads on SMDB-7520","refused":null}
+{"text":"report connected kW on DB-7512","refused":null}
+{"text":"i want connected kW on SMDB-7520","refused":null}
+{"text":"what is MCC-7970's total installed load","refused":null}
+{"text":"what is DB-7855's sum of connected loads","refused":null}
+{"text":"what is DB-7855's T.C.L","refused":null}
+{"text":"what is SMDB-7685's total installed load","refused":null}
+{"text":"SMDB 7840 conn load","refused":null}
+{"text":"SMDB 7685 sum of connected loads","refused":null}
+{"text":"DB 7512 conn load","refused":null}
+{"text":"DB 7640 conn load","refused":null}
+{"text":"pl T.C.L MDB 7750 now","refused":null}
+{"text":"u connected kW EDB 7610 cheers","refused":null}
+{"text":"chk pls sum of connected loads DB 7640 now","refused":null}
+{"text":"qk total installed load MCC 7970 cheers","refused":null}
+{"text":"hey bring up the sum of connected loads for MCC-7970","refused":null}
+{"text":"quick print the conn load for SMDB-7685","refused":null}
+{"text":"will you display the total installed load for ESMDB-7810","refused":null}
+{"text":"hey show me the total installed load for DB-7640","refused":null}
+{"text":"report the total installed load on 2F","refused":null}
+{"text":"read the sum of connected loads on RF","refused":null}
+{"text":"look up the total installed load on RF","refused":null}
+{"text":"display the total installed load on GF","refused":null}
+{"text":"could you tell me the T.C.L on the roof floor","refused":null}
+{"text":"read the total installed load on the first floor","refused":null}
+{"text":"i want the conn load on the third floor","refused":null}
+{"text":"look up the sum of connected loads on the third floor","refused":null}
+{"text":"pl B1 total installed load now","refused":null}
+{"text":"chk pls 3F sum of connected loads cheers","refused":null}
+{"text":"qk 1F sum of connected loads ty","refused":null}
+{"text":"pl RF connected kW now","refused":null}
+{"text":"T.C.L for level 2F","refused":null}
+{"text":"total installed load for level RF","refused":null}
+{"text":"total installed load for level 3F","refused":null}
+{"text":"sum of connected loads for level 1F","refused":null}
+{"text":"which MDBs have the largest conn load","refused":null}
+{"text":"which MCCs have the biggest connected kW","refused":null}
+{"text":"which MCCs have the biggest total installed load","refused":null}
+{"text":"which SMDBs have the biggest T.C.L","refused":null}
+{"text":"print the total installed load of all MDBs","refused":null}
+{"text":"bring up the connected kW of all MCCs","refused":null}
+{"text":"show me the conn load of all SMDBs","refused":null}
+{"text":"show me the T.C.L of all EDBs","refused":null}
+{"text":"could you tell me the connected kW for the complex","refused":null}
+{"text":"look up the total installed load for the scheme","refused":null}
+{"text":"i want the connected kW for the development","refused":null}
+{"text":"report the connected kW for the complex","refused":null}
+{"text":"connected kW site wide","refused":null}
+{"text":"total installed load for the entire job","refused":null}
+{"text":"T.C.L site wide","refused":null}
+{"text":"total installed load in total","refused":null}
+{"text":"qk conn load of the scheme","refused":null}
+{"text":"pl T.C.L of the project","refused":null}
+{"text":"u connected kW of the scheme","refused":null}
+{"text":"qk total installed load of the development","refused":null}
+{"text":"read the maximum demand kW of DB-7961","refused":null}
+{"text":"display the peak demand load of ESMDB-7810","refused":null}
+{"text":"report the mdl of EDB-7895","refused":null}
+{"text":"i want the maximum demand kW of SMDB-7520","refused":null}
+{"text":"report maximum demand kW on EDB-7895","refused":null}
+{"text":"i want max dem load on DB-7512","refused":null}
+{"text":"display maximum demand kW on MCC-7730","refused":null}
+{"text":"display mdl on DB-7640","refused":null}
+{"text":"what is SMDB-7685's maximum demand kW","refused":null}
+{"text":"what is EDB-7610's max dem load","refused":null}
+{"text":"what is SMDB-7685's peak demand load","refused":null}
+{"text":"what is MDB-7505's maximum demand kW","refused":null}
+{"text":"DB 7855 maximum demand kW","refused":null}
+{"text":"MCC 7730 maximum demand kW","refused":null}
+{"text":"DB 7788 M D L","refused":null}
+{"text":"MDB 7750 maximum demand kW","refused":null}
+{"text":"qk mdl DB 7640 ty","refused":null}
+{"text":"pl maximum demand kW ESMDB 7560 asap","refused":null}
+{"text":"u M D L SMDB 7685 asap","refused":null}
+{"text":"gimme M D L MDB 7505 asap","refused":null}
+{"text":"hey print the maximum demand kW for DB-7788","refused":null}
+{"text":"will you display the max dem load for SMDB-7840","refused":null}
+{"text":"would you print the max dem load for EDB-7895","refused":null}
+{"text":"would you print the M D L for DB-7512","refused":null}
+{"text":"read the max dem load on B1","refused":null}
+{"text":"could you tell me the peak demand load on 1F","refused":null}
+{"text":"read the maximum demand kW on RF","refused":null}
+{"text":"read the maximum demand kW on 1F","refused":null}
+{"text":"look up the maximum demand kW on the basement floor","refused":null}
+{"text":"read the max dem load on the roof floor","refused":null}
+{"text":"i want the mdl on the third floor","refused":null}
+{"text":"look up the mdl on the ground floor","refused":null}
+{"text":"chk pls 3F M D L cheers","refused":null}
+{"text":"qk GF max dem load cheers","refused":null}
+{"text":"pl 2F mdl cheers","refused":null}
+{"text":"gimme GF M D L now","refused":null}
+{"text":"max dem load for level 3F","refused":null}
+{"text":"mdl for level GF","refused":null}
+{"text":"M D L for level B1","refused":null}
+{"text":"M D L for level 1F","refused":null}
+{"text":"which MDBs have the biggest mdl","refused":null}
+{"text":"which ESMDBs have the biggest peak demand load","refused":null}
+{"text":"which DBs have the highest peak demand load","refused":null}
+{"text":"which MCCs have the biggest peak demand load","refused":null}
+{"text":"bring up the maximum demand kW of all MCCs","refused":null}
+{"text":"show me the peak demand load of all MCCs","refused":null}
+{"text":"read out the mdl of all ESMDBs","refused":null}
+{"text":"display the peak demand load of all ESMDBs","refused":null}
+{"text":"display the mdl for the development","refused":null}
+{"text":"i want the M D L for the project","refused":null}
+{"text":"i want the max dem load for the scheme","refused":null}
+{"text":"look up the M D L for the project","refused":null}
+{"text":"max dem load for the entire job","refused":null}
+{"text":"peak demand load site wide","refused":null}
+{"text":"peak demand load for the entire job","refused":null}
+{"text":"maximum demand kW of the whole scheme","refused":null}
+{"text":"gimme peak demand load of the development","refused":null}
+{"text":"gimme peak demand load of the job","refused":null}
+{"text":"u mdl of the job","refused":null}
+{"text":"chk pls M D L of the scheme","refused":null}
+{"text":"i want the dem factor of EDB-7610","refused":null}
+{"text":"could you tell me the d.f. of MDB-7750","refused":null}
+{"text":"look up the dem factor of DB-7855","refused":null}
+{"text":"i want the dem factor of MDB-7505","refused":null}
+{"text":"read diversity on MDB-7750","refused":null}
+{"text":"could you tell me df on MDB-7750","refused":null}
+{"text":"display dem factor on SMDB-7685","refused":null}
+{"text":"report diversity fctr on ESMDB-7560","refused":null}
+{"text":"what is MCC-7730's d.f.","refused":null}
+{"text":"what is MDB-7505's diversity fctr","refused":null}
+{"text":"what is DB-7640's d.f.","refused":null}
+{"text":"what is EDB-7895's diversity","refused":null}
+{"text":"ESMDB 7810 dem factor","refused":null}
+{"text":"ESMDB 7810 d.f.","refused":null}
+{"text":"MDB 7750 d.f.","refused":null}
+{"text":"MDB 7505 dem factor","refused":null}
+{"text":"gimme diversity fctr ESMDB 7560 ty","refused":null}
+{"text":"u dem factor DB 7855 cheers","refused":null}
+{"text":"u diversity fctr ESMDB 7560 cheers","refused":null}
+{"text":"pl dem factor MDB 7505 cheers","refused":null}
+{"text":"hey print the df for ESMDB-7810","refused":null}
+{"text":"would you read out the df for DB-7855","refused":null}
+{"text":"will you bring up the df for SMDB-7685","refused":null}
+{"text":"quick display the diversity fctr for DB-7788","refused":null}
+{"text":"read the d.f. on 3F","refused":null}
+{"text":"read the dem factor on GF","refused":null}
+{"text":"report the df on B1","refused":null}
+{"text":"report the df on 1F","refused":null}
+{"text":"look up the d.f. on the second floor","refused":null}
+{"text":"read the diversity on the basement floor","refused":null}
+{"text":"i want the diversity on the roof floor","refused":null}
+{"text":"could you tell me the df on the ground floor","refused":null}
+{"text":"u GF d.f. cheers","refused":null}
+{"text":"pl B1 dem factor now","refused":null}
+{"text":"gimme 2F dem factor asap","refused":null}
+{"text":"u 2F diversity now","refused":null}
+{"text":"dem factor for level 2F","refused":null}
+{"text":"df for level B1","refused":null}
+{"text":"diversity fctr for level 1F","refused":null}
+{"text":"dem factor for level RF","refused":null}
+{"text":"which ESMDBs have the biggest diversity fctr","refused":null}
+{"text":"which DBs have the biggest d.f.","refused":null}
+{"text":"which DBs have the biggest diversity","refused":null}
+{"text":"which MCCs have the highest d.f.","refused":null}
+{"text":"print the diversity fctr of all EDBs","refused":null}
+{"text":"show me the dem factor of all EDBs","refused":null}
+{"text":"show me the dem factor of all MCCs","refused":null}
+{"text":"bring up the diversity of all MCCs","refused":null}
+{"text":"display the dem factor for the development","refused":null}
+{"text":"i want the dem factor for the job","refused":null}
+{"text":"look up the d.f. for the project","refused":null}
+{"text":"read the d.f. for the job","refused":null}
+{"text":"diversity site wide","refused":null}
+{"text":"d.f. in total","refused":null}
+{"text":"diversity fctr in total","refused":null}
+{"text":"diversity in total","refused":null}
+{"text":"qk diversity of the complex","refused":null}
+{"text":"pl d.f. of the scheme","refused":null}
+{"text":"gimme diversity of the development","refused":null}
+{"text":"pl df of the scheme","refused":null}
+{"text":"i want the pf of MCC-7970","refused":null}
+{"text":"report the pf of SMDB-7685","refused":null}
+{"text":"report the p.f. of MDB-7750","refused":null}
+{"text":"display the pf of MDB-7750","refused":null}
+{"text":"read power fctr on EDB-7610","refused":null}
+{"text":"display cos phi value on MDB-7750","refused":null}
+{"text":"report cos phi value on MCC-7730","refused":null}
+{"text":"i want p.f. on DB-7788","refused":null}
+{"text":"what is SMDB-7840's pf","refused":null}
+{"text":"what is EDB-7895's p.f.","refused":null}
+{"text":"what is MCC-7730's cos phi value","refused":null}
+{"text":"what is EDB-7610's cos phi value","refused":null}
+{"text":"DB 7961 p.f.","refused":null}
+{"text":"SMDB 7520 pwr factor","refused":null}
+{"text":"MDB 7750 p.f.","refused":null}
+{"text":"DB 7788 power fctr","refused":null}
+{"text":"chk pls pwr factor EDB 7895 asap","refused":null}
+{"text":"gimme cos phi value MCC 7970 asap","refused":null}
+{"text":"u power fctr MDB 7505 cheers","refused":null}
+{"text":"gimme pf DB 7788 ty","refused":null}
+{"text":"would you print the cos phi value for MDB-7750","refused":null}
+{"text":"will you read out the cos phi value for MDB-7505","refused":null}
+{"text":"quick read out the power fctr for SMDB-7840","refused":null}
+{"text":"would you read out the power fctr for MCC-7730","refused":null}
+{"text":"i want the cos phi value on 1F","refused":null}
+{"text":"read the cos phi value on 3F","refused":null}
+{"text":"could you tell me the pf on RF","refused":null}
+{"text":"i want the power fctr on 2F","refused":null}
+{"text":"read the pf on the basement floor","refused":null}
+{"text":"look up the p.f. on the third floor","refused":null}
+{"text":"i want the pf on the basement floor","refused":null}
+{"text":"read the p.f. on the roof floor","refused":null}
+{"text":"qk 1F pwr factor cheers","refused":null}
+{"text":"chk pls 2F power fctr asap","refused":null}
+{"text":"gimme B1 pwr factor cheers","refused":null}
+{"text":"chk pls GF pf cheers","refused":null}
+{"text":"pf for level GF","refused":null}
+{"text":"power fctr for level RF","refused":null}
+{"text":"p.f. for level RF","refused":null}
+{"text":"power fctr for level GF","refused":null}
+{"text":"which EDBs have the lowest pwr factor","refused":null}
+{"text":"which ESMDBs have the lowest power fctr","refused":null}
+{"text":"which MDBs have the poorest pf","refused":null}
+{"text":"which SMDBs have the worst power fctr","refused":null}
+{"text":"show me the cos phi value of all ESMDBs","refused":null}
+{"text":"read out the pf of all SMDBs","refused":null}
+{"text":"bring up the pwr factor of all MCCs","refused":null}
+{"text":"bring up the p.f. of all MCCs","refused":null}
+{"text":"display the pf for the complex","refused":null}
+{"text":"look up the pwr factor for the complex","refused":null}
+{"text":"display the pwr factor for the scheme","refused":null}
+{"text":"display the p.f. for the project","refused":null}
+{"text":"cos phi value site wide","refused":null}
+{"text":"cos phi value for the entire job","refused":null}
+{"text":"cos phi value in total","refused":null}
+{"text":"pf of the whole scheme","refused":null}
+{"text":"gimme p.f. of the scheme","refused":null}
+{"text":"u power fctr of the scheme","refused":null}
+{"text":"gimme pf of the scheme","refused":null}
+{"text":"pl cos phi value of the job","refused":null}
+{"text":"assign the diversity fctr on SMDB-7520 to 0.65","refused":"engineering-value"}
+{"text":"make the diversity fctr on DB-7961 to 120","refused":null}
+{"text":"type in the diversity fctr on MDB-7750 to 80","refused":null}
+{"text":"fix the diversity fctr on ESMDB-7560 to 0.65","refused":null}
+{"text":"fix the d.f. on EDB-7895 to 0.65","refused":null}
+{"text":"put the power fctr of DB-7788 to 0.96","refused":null}
+{"text":"type in the p.f. of SMDB-7685 to 0.96","refused":null}
+{"text":"assign the power fctr of ESMDB-7810 to 0.99","refused":null}
+{"text":"assign the pwr factor of MDB-7505 to 0.99","refused":null}
+{"text":"assign the p.f. of SMDB-7840 to 0.99","refused":null}
+{"text":"put DB-7788 sum of connected loads to 0.75 kW","refused":"engineering-value"}
+{"text":"put SMDB-7840 total installed load to 80 kW","refused":"engineering-value"}
+{"text":"make MDB-7505 connected kW to 80 kW","refused":"engineering-value"}
+{"text":"make SMDB-7685 connected kW to 80 kW","refused":"engineering-value"}
+{"text":"put MCC-7970 sum of connected loads to 45 kW","refused":"engineering-value"}
+{"text":"type in the max dem load for 1F as 0.65 kVA","refused":null}
+{"text":"type in the max dem load for 1F as 0.75 kVA","refused":null}
+{"text":"assign the max dem load for 3F as 0.65 kVA","refused":"engineering-value"}
+{"text":"fix the maximum demand kW for GF as 0.65 kVA","refused":null}
+{"text":"make the mdl for 2F as 80 kVA","refused":"engineering-value"}
+{"text":"what value of diversity should I use for MDB-7505","refused":"engineering-value"}
+{"text":"tell me what d.f. should I use for DB-7788","refused":null}
+{"text":"which value of diversity fctr should I use for SMDB-7520","refused":"engineering-value"}
+{"text":"tell me what df should I use for DB-7961","refused":null}
+{"text":"tell me what df should I use for SMDB-7840","refused":null}
+{"text":"which value of cos phi value should I assume on 2F","refused":null}
+{"text":"which value of max dem load should I assume on B1","refused":null}
+{"text":"what value of maximum demand kW should I assume on 1F","refused":null}
+{"text":"tell me what conn load should I assume on B1","refused":null}
+{"text":"which value of diversity fctr should I assume on GF","refused":null}
+{"text":"improve the cos phi value of EDB-7610","refused":null}
+{"text":"improve the p.f. of EDB-7610","refused":null}
+{"text":"improve the cos phi value of DB-7961","refused":null}
+{"text":"improve the cos phi value of SMDB-7685","refused":null}
+{"text":"improve the p.f. of ESMDB-7810","refused":null}
+{"text":"correct the power fctr on EDB-7895 to 0.96","refused":null}
+{"text":"correct the p.f. on DB-7855 to 0.96","refused":null}
+{"text":"correct the cos phi value on SMDB-7840 to 0.99","refused":null}
+{"text":"correct the cos phi value on EDB-7610 to 0.99","refused":null}
+{"text":"correct the pwr factor on DB-7788 to 0.99","refused":null}
+{"text":"size the capacitor bank for EDB-7895 to reach 0.93 cos phi value","refused":null}
+{"text":"size the capacitor bank for EDB-7610 to reach 0.99 pwr factor","refused":null}
+{"text":"size the capacitor bank for SMDB-7685 to reach 0.99 pf","refused":null}
+{"text":"size the capacitor bank for MDB-7750 to reach 0.93 power fctr","refused":null}
+{"text":"size the capacitor bank for ESMDB-7810 to reach 0.93 p.f.","refused":null}
+{"text":"reduce the mdl of DB-7640 to fit the incomer","refused":"engineering-value"}
+{"text":"reduce the connected kW of MDB-7750 to fit the incomer","refused":"engineering-value"}
+{"text":"reduce the maximum demand kW of MCC-7730 to fit the incomer","refused":"engineering-value"}
+{"text":"reduce the M D L of MDB-7505 to fit the incomer","refused":"engineering-value"}
+{"text":"reduce the mdl of EDB-7610 to fit the incomer","refused":"engineering-value"}
+{"text":"add 0.65 kW to the total installed load of SMDB-7840","refused":"engineering-value"}
+{"text":"add 120 kW to the T.C.L of DB-7961","refused":"engineering-value"}
+{"text":"add 45 kW to the connected kW of MCC-7730","refused":"engineering-value"}
+{"text":"add 45 kW to the total installed load of EDB-7895","refused":"engineering-value"}
+{"text":"add 0.75 kW to the T.C.L of MCC-7970","refused":"engineering-value"}
+{"text":"export the pf table to PDF file","refused":"not-supported"}
+{"text":"export the conn load table to Excel sheet","refused":null}
+{"text":"export the total installed load table to PDF file","refused":"not-supported"}
+{"text":"export the T.C.L table to PDF file","refused":"not-supported"}
+{"text":"export the peak demand load table to Excel sheet","refused":"not-supported"}
+{"text":"email the pwr factor report to the contractor","refused":"not-supported"}
+{"text":"email the diversity report to the site engineer","refused":"not-supported"}
+{"text":"email the diversity fctr report to the utility","refused":"not-supported"}
+{"text":"email the d.f. report to the site engineer","refused":"not-supported"}
+{"text":"email the max dem load report to the utility","refused":"not-supported"}

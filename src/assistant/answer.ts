@@ -1,3 +1,4 @@
+import { boardSummary } from '../calc/summary';
 import type { CalcRun } from '../calc/runs';
 import { boardLocation, findFloor } from '../model/levels';
 import {
@@ -346,7 +347,34 @@ function answerProjectSummary(p: Project, run: CalcRun, ctx?: AnswerContext): An
   return makeAnswer(s.name || 'Project summary', rows, ctx);
 }
 
+/** Connected load (kW) or power factor of one board, from the same figures the board summary shows. */
+function answerLoadMeasure(p: Project, run: CalcRun, q: Question, ctx?: AnswerContext): Answer {
+  const pf = q.measure === 'powerFactor';
+  const show = (connectedKw: number | undefined, factor: number | undefined): string | undefined =>
+    pf ? (factor === undefined ? undefined : String(r(factor, 2))) : fmt(connectedKw, 'kW');
+  const name = pf ? 'Power factor' : 'Connected load';
+  if (q.panel === undefined && q.level === undefined && q.boardType === undefined) {
+    const s = projectSummaryOf(p, run);
+    return makeAnswer(s.name || 'Project summary', [{ label: name, value: show(s.connectedKw, s.powerFactor) }], ctx);
+  }
+  if (q.panel !== undefined) {
+    const board = findBoard(p, q.panel);
+    if (!board) return makeAnswer(`No panel ${q.panel}.`, [], ctx);
+    const s = boardSummary(p, board);
+    return makeAnswer(board.name ? `${board.id} — ${board.name}` : board.id, [{ label: name, value: show(s.connectedKw, s.powerFactor) }], ctx);
+  }
+  let boards = p.boards;
+  if (q.level) boards = boards.filter((b) => boardMatchesLevel(p, b, q.level!));
+  if (q.boardType) boards = boards.filter((b) => boardMatchesType(b.kind, q.boardType!));
+  const rows = boards
+    .map((b) => ({ b, s: boardSummary(p, b) }))
+    .sort((x, y) => (pf ? x.s.powerFactor - y.s.powerFactor : y.s.connectedKw - x.s.connectedKw))
+    .map(({ b, s }) => ({ label: b.name ? `${b.id} — ${b.name}` : b.id, value: show(s.connectedKw, s.powerFactor), go: { panel: b.id } }));
+  return makeAnswer(pf ? 'Power factor, lowest first' : 'Connected load, highest first', rows, ctx);
+}
+
 function answerLoadDemand(p: Project, run: CalcRun, q: Question, ctx?: AnswerContext): Answer {
+  if (q.measure) return answerLoadMeasure(p, run, q, ctx);
   const scoped = q.panel !== undefined || q.level !== undefined || q.boardType !== undefined;
   if (!scoped) {
     if (q.diversity) {
