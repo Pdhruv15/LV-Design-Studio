@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.563', date: '2026-12-23',
+    items: [
+      { title: 'Design CAD: Edit polyline (PE), Lengthen (LEN) and Reverse (REV)', text: 'PEDIT (PE) converts lines or arcs to polylines and edits Close/Open, Join, Width, Fit, Decurve and Reverse. LENGTHEN (LEN) queries or sets the length of lines, open polylines, cable routes and arcs by Delta, Percent or Total. REVERSE (REV) reverses vertex direction while keeping tray and cable route metadata.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
     version: '2.562', date: '2026-12-23',
     items: [
       { title: 'Design CAD: Project-data tables (TABLE, DTABLE, TABLEUPDATE)', text: 'TABLE now lets you choose a live project data source — Luminaire schedule, DB load summary, Cable schedule, Tray schedule or Room schedule — in addition to a blank manual table. Or type DTABLE (DTB) on the command line, and run TABLEUPDATE (TBU) anytime to refresh placed tables in place in one undo step.', action: 'cad', actionLabel: 'Open Design CAD' }
