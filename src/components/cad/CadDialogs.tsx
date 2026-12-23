@@ -7,12 +7,13 @@ import { arrowLines, dimOf } from '../../model/cadSketch';
 import { mleaderNote, mleaderParts, newMleader } from '../../model/cadMleader';
 import { noteBox, noteSegAt } from '../../model/cadMtext';
 import { POINT_SHAPES, pointMark, type PointStyle } from '../../model/cadPoints';
-import { TABLE_MAX, tableCount, type TableSpec } from '../../model/cadTable';
+import { DATA_TABLE_KINDS, TABLE_MAX, tableCount, type TableScope, type TableSource, type TableSpec } from '../../model/cadTable';
 import { askedAttdefs, attdefsOf, attrValue, blockNameError, type CadBlockDef } from '../../model/cadBlocks';
 import { cleanTag } from '../../model/cadAttributes';
 import { EM_PER_CAP, TEXT_JUSTS, textWidth, type TextJust } from '../../model/cadText';
 import { mergeImported, readDxfDimStyles } from '../../model/dxfDimStyles';
-import type { SketchItem } from '../../types';
+import { emptyPurgeSet, findUnused, PURGE_KINDS, purgeAll, purgeCountsOf, purgeSelected, purgeTotalOf, type PurgeKind, type PurgeResult, type PurgeSet } from '../../model/cadPurge';
+import type { Project, SketchItem } from '../../types';
 import { isButton, isEl, useOwnerWindow } from '../detached/ownerWindow';
 
 /** Design CAD's compact settings dialogs: small, floating near the top-left of the drawing, moved by their title (each
@@ -26,8 +27,8 @@ const inView = (p: Pos, ow: Window): Pos => ({ left: Math.min(Math.max(0, p.left
 const placeOf = (id: string, ow: Window): Pos => { try { const p = JSON.parse(localStorage.getItem(POS(id)) ?? 'null') as Pos | null; if (p && Number.isFinite(p.left) && Number.isFinite(p.top)) return inView(p, ow); } catch { /* not remembered */ } return { left: 12 + (ow.document.querySelector<HTMLElement>('.cad-work > .cad-dock.left')?.offsetWidth ?? 0), top: 12 }; };
 
 /** The dialog's frame: title (dragged to move it), body rows, and ? / Cancel / OK. */
-export function CadDialog({ id, title, alias, help, onOk, onClose, okLabel = 'OK', okDisabled, okTitle, wide, pages, form, cls, extra, onKeyDown, children }: {
-  id: string; title: string; alias?: string; help?: string; onOk: () => void; onClose: () => void; okLabel?: string; okDisabled?: boolean; okTitle?: string;
+export function CadDialog({ id, title, alias, help, onOk, onClose, okLabel = 'OK', cancelLabel = 'Cancel', okDisabled, okTitle, wide, pages, form, cls, extra, onKeyDown, children }: {
+  id: string; title: string; alias?: string; help?: string; onOk: () => void; onClose: () => void; okLabel?: string; cancelLabel?: string; okDisabled?: boolean; okTitle?: string;
   /** A wider dialog (Save As), and buttons before Cancel. */
   wide?: boolean; extra?: ReactNode; children: ReactNode;
   /** A page list on the left and the page on the right (Options, which sets its own width with `cls`): 480 px. */
@@ -66,7 +67,7 @@ export function CadDialog({ id, title, alias, help, onOk, onClose, okLabel = 'OK
       <div className="cad-dlg-ft">
         {help && <button type="button" className="q" aria-label="Help" aria-pressed={showHelp} onClick={() => setShowHelp(!showHelp)}>?</button>}
         {extra}
-        <button type="button" onClick={onClose}>Cancel</button>
+        <button type="button" onClick={onClose}>{cancelLabel}</button>
         <button type="button" className="p" disabled={okDisabled} title={okTitle} onClick={onOk}>{okLabel}</button>
       </div>
     </div>
@@ -595,18 +596,53 @@ export function PointStyleDialog({ style, onSave, onClose }: { style: PointStyle
 
 /** TABLE (Annotate → Tables, v2.416): the rows, columns and heading of a table typed by hand; OK then asks for its top
  * left corner. Rows 1–100, columns 1–20. */
-export function TableDialog({ spec, onOk, onClose }: { spec: TableSpec; onOk: (s: TableSpec) => void; onClose: () => void }) {
+export function TableDialog({ spec, hasLevel, onOk, onClose }: { spec: TableSpec; hasLevel?: boolean; onOk: (s: TableSpec) => void; onClose: () => void }) {
+  const [source, setSource] = useState<TableSource>(spec.source ?? 'blank');
+  const [scope, setScope] = useState<TableScope>(spec.scope ?? 'all');
   const [rows, setRows] = useState(String(spec.rows));
   const [cols, setCols] = useState(String(spec.cols));
   const [heading, setHeading] = useState(spec.heading);
+  const isData = source !== 'blank';
   const r = tableCount(rows, TABLE_MAX.rows), c = tableCount(cols, TABLE_MAX.cols);
-  const ok = () => { if (r && c) onOk({ rows: r, cols: c, heading }); };
+  const canOk = isData || (!!r && !!c);
+  const ok = () => {
+    if (!canOk) return;
+    onOk({ source, scope, rows: r ?? spec.rows, cols: c ?? spec.cols, heading });
+  };
+  const changeSource = (next: TableSource) => {
+    setSource(next);
+    if (next === 'blank') {
+      if (DATA_TABLE_KINDS.some((k) => k.heading === heading) || !heading.trim()) setHeading('Table');
+    } else {
+      const meta = DATA_TABLE_KINDS.find((k) => k.id === next)!;
+      if (!heading.trim() || heading === 'Table' || DATA_TABLE_KINDS.some((k) => k.heading === heading)) setHeading(meta.heading);
+    }
+  };
   return (
-    <CadDialog id="table" title="Table" alias="TABLE" onOk={ok} onClose={onClose} okDisabled={!r || !c} okTitle={!r || !c ? `Rows 1 to ${TABLE_MAX.rows}, columns 1 to ${TABLE_MAX.cols}` : undefined}
-      help="A table drawn as lines and texts on LV-ANNO, at the annotation text height. After OK, click its top left corner. The header says Column 1, Column 2… and each cell -: edit any of them with ED or a double-click. It prints and saves to DXF / DWG as lines and texts.">
+    <CadDialog id="table" title="Table" alias="TABLE" onOk={ok} onClose={onClose} okDisabled={!canOk} okTitle={!canOk ? `Rows 1 to ${TABLE_MAX.rows}, columns 1 to ${TABLE_MAX.cols}` : undefined}
+      help="A table drawn as lines and texts on LV-ANNO, at the annotation text height. Choose Blank (typed) for a manual grid, or a project-data schedule (refreshed anytime with TABLEUPDATE). After OK, click its top left corner.">
+      <Row label="Source">
+        <select aria-label="Source" value={source} onChange={(e) => changeSource(e.target.value as TableSource)}>
+          <option value="blank">Blank (typed)</option>
+          {DATA_TABLE_KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
+        </select>
+      </Row>
       <Row label="Heading"><input aria-label="Heading" autoComplete="off" value={heading} onChange={(e) => setHeading(e.target.value)} /></Row>
-      <Num label="Rows" value={rows} onChange={setRows} />
-      <Num label="Columns" value={cols} onChange={setCols} />
+      {isData ? (
+        hasLevel && source !== 'trays' && (
+          <Row label="Scope">
+            <select aria-label="Scope" value={scope} onChange={(e) => setScope(e.target.value as TableScope)}>
+              <option value="all">Whole project</option>
+              <option value="level">This level</option>
+            </select>
+          </Row>
+        )
+      ) : (
+        <>
+          <Num label="Rows" value={rows} onChange={setRows} />
+          <Num label="Columns" value={cols} onChange={setCols} />
+        </>
+      )}
     </CadDialog>
   );
 }
@@ -806,6 +842,141 @@ export function AttPromptDialog({ def, values, onOk, onClose }: { def: CadBlockD
   return (
     <CadDialog id="attprompt" title={`Insert ${def.name}`} alias="INSERT" onOk={() => onOk(v)} onClose={onClose} help="The block's attributes, each with its default; Enter keeps them.">
       {asked.map((a, i) => <Row key={a.id} label={a.prompt || a.tag || ''}><input aria-label={a.tag} autoFocus={i === 0} value={v[a.tag ?? ''] ?? a.text ?? ''} onChange={(e) => setV({ ...v, [a.tag ?? '']: e.target.value })} /></Row>)}
+    </CadDialog>
+  );
+}
+
+/** PU / PURGE (S16): tree of unused blocks, layers, text/dim/multileader styles and linetypes with counts, checkboxes,
+ * "Confirm each item" and "Purge nested items", and Purge checked / Purge all / Close. One undo step on apply. */
+export function PurgeDialog({ project, file, archLayers, protectedBlocks, onPurge, onClose }: {
+  project: Project;
+  file: string;
+  archLayers: readonly string[];
+  protectedBlocks?: readonly string[];
+  onPurge: (res: PurgeResult) => void;
+  onClose: () => void;
+}) {
+  const [nested, setNested] = useState(true);
+  const [confirmEach, setConfirmEach] = useState(false);
+  const unused = findUnused(project, file, { archLayers, protectedBlocks, nested });
+  const counts = purgeCountsOf(unused);
+  const total = purgeTotalOf(counts);
+  const [open, setOpen] = useState<Record<PurgeKind, boolean>>(() => ({
+    blocks: unused.blocks.length > 0,
+    layers: unused.layers.length > 0,
+    textStyles: unused.textStyles.length > 0,
+    dimStyles: unused.dimStyles.length > 0,
+    mleaderStyles: unused.mleaderStyles.length > 0,
+    linetypes: unused.linetypes.length > 0
+  }));
+  const [checked, setChecked] = useState<Record<string, boolean>>({});
+  const keyOf = (k: PurgeKind, n: string) => `${k}:${n.toLowerCase()}`;
+  const isChecked = (k: PurgeKind, n: string) => !!checked[keyOf(k, n)];
+  const toggleOne = (k: PurgeKind, n: string) => setChecked((c) => ({ ...c, [keyOf(k, n)]: !c[keyOf(k, n)] }));
+  const toggleGroup = (k: PurgeKind) => {
+    const names = unused[k];
+    const allOn = names.length > 0 && names.every((n) => isChecked(k, n));
+    setChecked((c) => {
+      const next = { ...c };
+      for (const n of names) next[keyOf(k, n)] = !allOn;
+      return next;
+    });
+  };
+  const checkedSet = (): PurgeSet => {
+    const out = emptyPurgeSet();
+    for (const { id } of PURGE_KINDS) out[id] = unused[id].filter((n) => isChecked(id, n));
+    return out;
+  };
+  const checkedCount = PURGE_KINDS.reduce((s, { id }) => s + unused[id].filter((n) => isChecked(id, n)).length, 0);
+
+  // When "Confirm each item" is ticked, step through each candidate inline before applying one undo step.
+  const [queue, setQueue] = useState<{ items: { kind: PurgeKind; name: string }[]; idx: number; accepted: PurgeSet; allMode: boolean } | null>(null);
+  const runApply = (pick: PurgeSet, allMode: boolean) => {
+    const opts = { archLayers, protectedBlocks, nested };
+    const res = allMode ? purgeAll(project, file, opts) : purgeSelected(project, file, pick, opts);
+    onPurge(res);
+  };
+  const startPurge = (allMode: boolean) => {
+    const target = allMode ? unused : checkedSet();
+    const list = PURGE_KINDS.flatMap(({ id }) => target[id].map((name) => ({ kind: id, name })));
+    if (!list.length) return;
+    if (!confirmEach) { runApply(target, allMode); return; }
+    setQueue({ items: list, idx: 0, accepted: emptyPurgeSet(), allMode });
+  };
+  const answerConfirm = (mode: 'yes' | 'no' | 'all') => {
+    if (!queue) return;
+    const acc = structuredClone(queue.accepted);
+    if (mode === 'all') {
+      for (let i = queue.idx; i < queue.items.length; i += 1) {
+        const it = queue.items[i];
+        acc[it.kind].push(it.name);
+      }
+      setQueue(null);
+      if (purgeTotalOf(purgeCountsOf(acc))) runApply(acc, false);
+      return;
+    }
+    if (mode === 'yes') {
+      const it = queue.items[queue.idx];
+      acc[it.kind].push(it.name);
+    }
+    if (queue.idx + 1 < queue.items.length) {
+      setQueue({ ...queue, idx: queue.idx + 1, accepted: acc });
+    } else {
+      setQueue(null);
+      if (purgeTotalOf(purgeCountsOf(acc))) runApply(acc, false);
+    }
+  };
+  const curConfirm = queue ? queue.items[queue.idx] : null;
+  const curKindLabel = curConfirm ? PURGE_KINDS.find((k) => k.id === curConfirm.kind)?.singular ?? 'item' : '';
+
+  return (
+    <CadDialog id="purge" title="Purge" alias="PU" wide
+      okLabel="Purge checked" cancelLabel="Close" okDisabled={checkedCount === 0 || !!queue}
+      onOk={() => startPurge(false)} onClose={onClose}
+      extra={<button type="button" disabled={total === 0 || !!queue} onClick={() => startPurge(true)}>Purge all</button>}
+      help="Removes unused user blocks, empty drawn layers and unused styles from this drawing. Layer 0, the current layer, app layers, architect layers and Standard styles are never offered.">
+      <div className="cad-dlg-list" role="tree" aria-label="Unused items" style={{ maxHeight: 180 }}>
+        {PURGE_KINDS.map((k) => {
+          const names = unused[k.id];
+          const isOpen = !!open[k.id];
+          const allOn = names.length > 0 && names.every((n) => isChecked(k.id, n));
+          return (
+            <div key={k.id} role="treeitem" aria-expanded={names.length ? isOpen : undefined}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '2px 6px' }}>
+                <button type="button" aria-label={`Toggle ${k.label}`} disabled={!names.length}
+                  style={{ width: 14, padding: 0, justifyContent: 'center', height: 16 }}
+                  onClick={() => setOpen((o) => ({ ...o, [k.id]: !o[k.id] }))}>
+                  {names.length ? (isOpen ? '▾' : '▸') : '·'}
+                </button>
+                <input type="checkbox" aria-label={`Select all ${k.label}`} disabled={!names.length}
+                  checked={allOn} onChange={() => toggleGroup(k.id)} />
+                <span style={{ flex: 1 }}>{k.label}</span>
+                <small>{names.length}</small>
+              </div>
+              {isOpen && names.map((name) => (
+                <label key={name} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '1px 6px 1px 28px', cursor: 'pointer' }}>
+                  <input type="checkbox" aria-label={`${k.label}: ${name}`} checked={isChecked(k.id, name)} onChange={() => toggleOne(k.id, name)} />
+                  <span>{name}</span>
+                </label>
+              ))}
+            </div>
+          );
+        })}
+      </div>
+      {total === 0 && <p className="cad-dlg-help" role="status">Nothing unused to purge.</p>}
+      <Check lead label="Confirm each item" value={confirmEach} onChange={setConfirmEach} disabled={!!queue} />
+      <Check lead label="Purge nested items" value={nested} onChange={setNested} disabled={!!queue} />
+      {curConfirm && (
+        <div className="cad-dlg-help" role="status">
+          <div>Purge {curKindLabel} &quot;{curConfirm.name}&quot;? ({queue!.idx + 1} of {queue!.items.length})</div>
+          <div className="cad-dlg-btns" style={{ padding: '4px 0 0' }}>
+            <button type="button" onClick={() => answerConfirm('yes')}>Yes</button>
+            <button type="button" onClick={() => answerConfirm('all')}>Yes to all</button>
+            <button type="button" onClick={() => answerConfirm('no')}>No</button>
+            <button type="button" onClick={() => setQueue(null)}>Cancel</button>
+          </div>
+        </div>
+      )}
     </CadDialog>
   );
 }

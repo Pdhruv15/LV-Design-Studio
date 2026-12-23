@@ -16,7 +16,7 @@ const f0 = (v: number) => v.toLocaleString('en-US', { maximumFractionDigits: 0 }
 function Num({ value, onSet, width = 58, min, max, minExclusive, title }: { value: number; onSet: (v: number) => void; width?: number; min?: number; max?: number; minExclusive?: boolean; title?: string }) {
   return <CheckedNum value={value} shown={String(+value.toFixed(3))} onSet={onSet} width={width} title={title} rule={{ min, max, minExclusive }} />;
 }
-function Text({ value, onSet, width = 170, label }: { value: string; onSet: (v: string) => void; width?: number; label?: string }) {
+function Text({ value, onSet, width = 170, label }: { value: string; onSet: (v: string) => void; width?: number | string; label?: string }) {
   return <input className="bi-text" style={{ width }} defaultValue={value} key={value} aria-label={label}
     onBlur={(e) => e.target.value !== value && onSet(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />;
 }
@@ -210,8 +210,9 @@ function SummaryTab({ a, r, groups, onOpen, onChange }: { a: LoadAssessment; r: 
   return (
     <div>
       <div style={{ marginBottom: 6 }}><button className="chip" onClick={copy} title="Copies the table as tab-separated text: paste it into Excel">{copied ? 'Copied' : 'Copy as Excel'}</button></div>
-      <div style={{ overflowX: 'auto' }}>
-        <table className="lg-table">
+      <div>
+        <table className="lg-table lg-sum">
+          <colgroup>{[4, 12, 6.5, 6, 6.5, 5.5, 6.5, 5.5, 6.5, 5.5, 6.5, 5.5, 6, 5.5, 12].map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>
           <thead><tr><th>Ref</th><th>Group</th><th>Kind</th><th>Quantity</th><th>Connected kW</th><th>Power factor</th><th>Connected kVA</th><th>Demand factor</th><th>Demanded kVA</th><th>Diversity factor</th><th>Diversified kVA</th><th>Essential %</th><th>Essential kVA</th><th>Share of site</th><th>Remarks</th></tr></thead>
           <tbody>
             {x.lines.map((l) => (
@@ -222,7 +223,7 @@ function SummaryTab({ a, r, groups, onOpen, onChange }: { a: LoadAssessment; r: 
                 <td className="c">{f0(l.quantity)}</td><td className="c">{f0(l.kw)}</td><td className="c">{f2(l.pf)}</td><td className="c">{f0(l.kva)}</td>
                 <td className="c">{f2(l.uf)}</td><td className="c">{f0(l.demandKva)}</td><td className="c">{f2(l.df)}</td><td className="c">{f0(l.diversifiedKva)}</td>
                 <td className="c">{pct(l.essentialPct)}</td><td className="c">{f0(l.essentialKva)}</td><td className="c">{pct(l.share)}</td>
-                <td className="l"><Text value={l.remarks} width={190} label="Remarks" onSet={(v) => onChange({ ...a, groups: groups.map((y) => (y.id === l.groupId ? { ...y, remarks: v || undefined } : y)) })} /></td>
+                <td className="l"><Text value={l.remarks} width="100%" label="Remarks" onSet={(v) => onChange({ ...a, groups: groups.map((y) => (y.id === l.groupId ? { ...y, remarks: v || undefined } : y)) })} /></td>
               </tr>
             ))}
             <tr className="lg-gv"><td>Σ</td><td className="l">All groups</td><td /><td />

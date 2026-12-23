@@ -10,7 +10,7 @@ export type CadAction = 'new' | 'open' | 'close' | 'fit' | 'addRooms' | 'schedul
   | 'alignDevices' | 'plot' | 'properties' | 'options' | 'aliasEdit' | 'script' | 'record' | 'stopRecord' | 'unitsTab' | 'regen' | 'wireAll' | 'wireTags' | 'coverage' | 'copyLevels' | 'erase' | 'oops' | 'restoreDwg' | 'save' | 'saveDwg' | 'layers' | 'osnap' | 'grid' | 'ortho' | 'snap' | 'help'
   | 'textStyle' | 'dimStyle' | 'mleaderStyle' | 'pointStyle' | 'blockDialog' | 'blocksPalette' | 'attDef' | 'attExport' | 'saveAs' | 'closeOthers' | 'export' | 'exportPdf' | 'pngOut' | 'wblock' | 'publish' | 'dsettings' | 'osnapSettings' | 'polar' | 'otrack' | 'lwt' | 'dyn' | 'history'
   | 'copyClip' | 'cutClip' | 'copyBase' | 'pasteClip' | 'pasteOrig' | 'tbSave' | 'zoomPrev' | 'qselect'
-  | 'undo' | 'redo' | 'selectAll' | 'selectInvert' | 'zoomSel' | 'count' | 'isolateObjects' | 'hideObjects' | 'unisolateObjects' | 'addSelected' | 'quickMeasure' | 'find' | 'bedit' | 'bsave' | 'bclose' | 'refedit' | 'refclose' | 'xcompare' | 'detectRooms' | 'levelBelow';
+  | 'undo' | 'redo' | 'selectAll' | 'selectInvert' | 'zoomSel' | 'count' | 'isolateObjects' | 'hideObjects' | 'unisolateObjects' | 'addSelected' | 'quickMeasure' | 'find' | 'bedit' | 'bsave' | 'bclose' | 'refedit' | 'refclose' | 'xcompare' | 'detectRooms' | 'levelBelow' | 'purge' | 'tableUpdate';
 
 export type CadCommand = { aliases: readonly string[]; desc: string } & ({ tool: CadTool } | { action: CadAction });
 
@@ -89,6 +89,9 @@ export const CAD_COMMANDS: readonly CadCommand[] = [
   { aliases: ['CHA', 'CHAMFER'], desc: 'Chamfer', tool: 'chamfer' },
   { aliases: ['BR', 'BREAK'], desc: 'Break', tool: 'break' },
   { aliases: ['J', 'JOIN'], desc: 'Join', tool: 'join' },
+  { aliases: ['PE', 'PEDIT'], desc: 'Edit polyline: close, open, join, width, fit, decurve or reverse', tool: 'pedit' },
+  { aliases: ['LEN', 'LENGTHEN'], desc: 'Change a line, open polyline or arc length by delta, percent or total', tool: 'lengthen' },
+  { aliases: ['REV', 'REVERSE'], desc: 'Reverse the vertex direction of lines, polylines, trays or routes', tool: 'reverse' },
   { aliases: ['X', 'EXPLODE'], desc: 'Explode', tool: 'explode' },
   { aliases: ['PO', 'POINT', 'PT'], desc: 'Point: click each one; Enter stops', tool: 'point' },
   { aliases: ['DIV', 'DIVIDE'], desc: 'Points at the equal divisions of an object', tool: 'divide' },
@@ -168,7 +171,9 @@ export const CAD_COMMANDS: readonly CadCommand[] = [
   { aliases: ['TFRAME'], desc: 'A circle, box or hexagon round the texts picked', tool: 'tframe' },
   { aliases: ['TMASK'], desc: 'A paper-colour mask under the texts picked', tool: 'tmask' },
   { aliases: ['TCOUNT', 'TNUM'], desc: 'Numbered texts: prefix, start, step, suffix, then click to place each, or renumber the texts picked', tool: 'tcount' },
-  { aliases: ['TABLE', 'TB'], desc: 'A table typed by hand: rows, columns and a heading in a dialog, then its top left corner; the cells are texts', tool: 'table' },
+  { aliases: ['TABLE', 'TB'], desc: 'A table typed by hand or built from project data: heading, source and size in a dialog, then its top left corner', tool: 'table' },
+  { aliases: ['DTABLE', 'DTB'], desc: 'Place a project-data table on the drawing (Luminaires, Boards, Cables, Trays or Rooms)', tool: 'dtable' },
+  { aliases: ['TABLEUPDATE', 'TBU'], desc: 'Refresh every project-data table on this drawing from the latest project data', action: 'tableUpdate' },
   { aliases: ['LENSUM'], desc: 'Add up the lengths of the trays, cable routes, lines and polylines picked, by tray, route and layer; write them as a table or copy them', tool: 'lensum' },
   { aliases: ['LENTXT', 'LABELLEN'], desc: 'Write each run\'s length beside its label, above or below it', tool: 'lentxt' },
   { aliases: ['TRAYTAG'], desc: 'Repeat the label of each tray picked along it at the spacing you type, clear of its own label and of bends', tool: 'traytag' },
@@ -222,6 +227,8 @@ export const CAD_COMMANDS: readonly CadCommand[] = [
   { aliases: ['WBLOCK', 'W'], desc: 'Export the objects picked as DXF', action: 'wblock' },
   { aliases: ['PLOT', 'PP', 'PRINT'], desc: 'Plot: the Plot dialog on a layout or sheet; on the Model tab, a PDF of the view', action: 'plot' },
   { aliases: ['PUBLISH'], desc: 'Publish the sheets', action: 'publish' },
+  { aliases: ['PU', 'PURGE'], desc: 'Purge unused blocks, layers and styles', action: 'purge' },
+  { aliases: ['-PURGE'], desc: 'Purge unused blocks, layers and styles on the command line', tool: 'purge' },
   { aliases: ['DS', 'DSETTINGS', 'SE'], desc: 'Drafting settings: Options at the Drafting page (snap, grid, polar tracking, object snap, dynamic input)', action: 'dsettings' },
   { aliases: ['OP', 'OPTIONS'], desc: 'Options: every Design CAD setting in one window, at the page last used', action: 'options' },
   { aliases: ['ALIASEDIT'], desc: 'Typed names of your own: Options at Shortcuts & aliases', action: 'aliasEdit' },

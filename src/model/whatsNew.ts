@@ -18,9 +18,39 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.560', date: '2026-12-22',
+    version: '2.565', date: '2026-12-23',
     items: [
       { title: 'Load assessment: transformer selection', text: 'A new Transformers tab on the load assessment compares one to six duty transformers for the site maximum demand: size on the list, loading, loading with one unit out, rated current, impedance and fault level. You pick the row in the Use column; the basis (maximum loading, largest size, size list, voltage, vector group, type) is a table above it. Copy as Excel pastes the options table into a spreadsheet.' }
+    ]
+  },
+  {
+    version: '2.564', date: '2026-12-23',
+    items: [
+      { title: 'Assistant: clear answer when asked to add a transformer', text: 'The Project Assistant cannot add transformers. It now says so, instead of possibly reading the request as another command.' }
+    ]
+  },
+  {
+    version: '2.563', date: '2026-12-23',
+    items: [
+      { title: 'Design CAD: Edit polyline (PE), Lengthen (LEN) and Reverse (REV)', text: 'PEDIT (PE) converts lines or arcs to polylines and edits Close/Open, Join, Width, Fit, Decurve and Reverse. LENGTHEN (LEN) queries or sets the length of lines, open polylines, cable routes and arcs by Delta, Percent or Total. REVERSE (REV) reverses vertex direction while keeping tray and cable route metadata.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.562', date: '2026-12-23',
+    items: [
+      { title: 'Design CAD: Project-data tables (TABLE, DTABLE, TABLEUPDATE)', text: 'TABLE now lets you choose a live project data source — Luminaire schedule, DB load summary, Cable schedule, Tray schedule or Room schedule — in addition to a blank manual table. Or type DTABLE (DTB) on the command line, and run TABLEUPDATE (TBU) anytime to refresh placed tables in place in one undo step.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.561', date: '2026-12-23',
+    items: [
+      { title: 'Design CAD: Purge unused items (PU, -PURGE)', text: 'Remove unused user blocks (including nested blocks), empty drawn layers and unused text, dimension and multileader styles from the open drawing in one undo step. Open from File → Purge… or type PU / PURGE (or -PURGE on the command line).', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.560', date: '2026-12-22',
+    items: [
+      { title: 'Assistant: connected load and power factor questions', text: 'The Assistant can now be asked for the total connected load or the power factor of a board, a level or a kind of board, and for the power factor of the whole project. The figures come from the same calculation as the board summary. Setting or improving any of these values is still left to you.' }
     ]
   },
   {

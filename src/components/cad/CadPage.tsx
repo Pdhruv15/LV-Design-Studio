@@ -39,10 +39,10 @@ import { ATTRIBUTE_HEAD, attributeRows, attributesCsv, cleanTag } from '../../mo
 import { blockNameFromFile, defFromGeometry, defFromPieces, loadRecentBlocks, pushRecentBlock } from '../../model/cadBlockLibrary';
 import BlocksPalette, { INSERT_DEFAULTS, type InsertSettings, type LibraryFile } from './BlocksPalette';
 import { centreLine, centreMark } from '../../model/cadCentre';
-import { TABLE_DEFAULT, typedTable, type TableSpec } from '../../model/cadTable';
+import { DATA_TABLE_KINDS, TABLE_DEFAULT, dataTableItems, nextDataTableId, parseDataTableKind, refreshDataTables, typedTable, type DataTableKind, type TableSpec } from '../../model/cadTable';
 import { alignedMleaders, collectedMleaders, mleaderLayerOf, mleaderLayerSetting, mleaderNote, newMleader, nearestLeader, withLeaderAdded, withLeaderRemoved, withMleaderLayer } from '../../model/cadMleader';
 import { attachLabel, attachOf, noteAttached, noteBox, noteWithWidth, parseAttach, plainText, type NoteAttach, type NotePara } from '../../model/cadMtext';
-import { ATT_DRAFT, AttDefDialog, AttEditDialog, AttPromptDialog, BlockDialog, DIALOG_TOOLS, DimStyleDialog, EditDialog, MleaderStyleDialog, PointStyleDialog, TableDialog, TextStyleDialog, type AttDraft, type BlockDraft } from './CadDialogs';
+import { ATT_DRAFT, AttDefDialog, AttEditDialog, AttPromptDialog, BlockDialog, DIALOG_TOOLS, DimStyleDialog, EditDialog, MleaderStyleDialog, PointStyleDialog, PurgeDialog, TableDialog, TextStyleDialog, type AttDraft, type BlockDraft } from './CadDialogs';
 import { autoDimGap, breaksDim, ordDatumOf, ordinateDir, withOrdDatum, dimBreaksAt, dimTextAlong, dimTextAngle, dimTextAt, dimTextHome, movesDimText, styleTextAlong, withBreaks, dimDirFor, dimLayerOf, dimLayerSetting, dimPicksObject, pickedDimStyle, qdimPointsOf, qdimPointsOfDrawing, quickDims, restyledDims, spacedDims, USE_CURRENT, withDimLayer, type QdimMode } from '../../model/cadDimTools';
 import { currentDimStyle, currentMleaderStyle, currentTextStyle, dimLookOf, mleaderStylesOf, mleaderStylesToStore, dimStandardAsBefore, dimStylesOf, dimStylesToStore, lookOf, STANDARD, textStylesOf, textStylesToStore } from '../../model/cadStyles';
 import { blockInsertsOf, chooseDrawing, setPickerDocument, drawingWithDevices, explodeObjects, openDrawing, readRefGeometry, refGeometryOf, reopenDrawing, sampleDrawing, type CadObject, type CadView, type DeviceOut } from '../../engines/cad/cadEngine';
@@ -157,6 +157,8 @@ import { parseScript, SCRIPT_CANCEL, scriptEcho, scriptEnd, scriptEscStop, scrip
 import { recordAlready, recordCancel, recordedText, recordPicked, recordPoint, RECORD_START, recordTyped, RECORD_VIEW_TOOLS, STOP_DROPPED, stopKept, STOP_NOT_RECORDING, STOP_NOTHING } from '../../model/cadRecord';
 import { applyLayerPatch, archOnOf, currentLayerOf, extentsOf, isolate, layerFileOf, layersToChange, newLayerName, newLayerRefusal, newPropsOf, renameLayer, restoreState, unisolate, withCurrentLayer, withNewLayer, withNewProps, withoutLayer, withoutState, withSavedState, BAD_CHARS, type LayerPatch } from '../../model/cadLayerState';
 import { annoFindings, fixHeights, isoAtLeast, layoutScaleOf, paperScaleOf, rescaleItems, rescaleTotal, type AnnoCtx, type AnnoFinding } from '../../model/cadRescale';
+import { emptyPurgeSet, filterPurgeNames, findUnused, parsePurgeKind, PURGE_KINDS, purgeSelected, purgeSummary, type PurgeKind, type PurgeSet } from '../../model/cadPurge';
+import { canLengthen, decurvePolyline, fitPolyline, joinPolylines, lengthenItem, lengthenLength, nearEndOf, reverseItem, setClosed, setPolylineWidth, toPolyline, type LengthenMode } from '../../model/cadPedit';
 import { followLinks, jumpLine, joinTexts, overkill, swlinkItems, textNumbers, tsumLine, tsumTotal, type TextPart } from '../../model/cadCleanup';
 import { angleBetween, copiesToLayer, idMaker, mergeLayers, mergeRefusal, objectsOn, toLayer, walkOrder, walkStep } from '../../model/cadLayerTools';
 import { arcSweepDeg, captureErased, createLastErasedStore, formatArcAngleMeasure, formatLinesAngleMeasure, formatRadiusMeasure, MEASUREGEOM_PROMPT, measureLinesAngle, measureRadius, OOPS_EMPTY, parseMeasureGeomOption, restoreErased } from './cadMeasureOops';
@@ -194,10 +196,12 @@ const LH_NAME: Partial<Record<CadTool, string>> = { laycur: 'LAYCUR', copytolaye
 type MeasureGeomHk = { mode: 'choose' } | { mode: 'radius' } | { mode: 'angle'; first?: [Pt, Pt] };
 type LayerHk = { step: 'pick' | 'layer' | 'obj' | 'create' | 'from' | 'fromName' | 'into' | 'intoName' | 'confirm' | 'walk' | 'point' | 'first' | 'second'; ids?: string[]; name?: string; from?: string; into?: string; seg?: [Pt, Pt] };
 /** OVERKILL, TSUM, TXT2MTXT, JUMP and SWLINK (src/model/cadCleanup.ts): the word each says first, and what each asks next. */
-const CK_NAME: Partial<Record<CadTool, string>> = { overkill: 'OVERKILL', tsum: 'TSUM', txt2mtxt: 'TXT2MTXT', jump: 'JUMP', swlink: 'SWLINK', rescale: 'RESCALE', annocheck: 'ANNOCHECK' };
-/** RESCALE and ANNOCHECK (src/model/cadRescale.ts) take the same hook: `from`, `to` (RESCALE); `mode`, `paper`, `pscale`, `min`, the findings and the one shown (ANNOCHECK). */
-type CleanHk = { step: 'pick' | 'tol' | 'after' | 'where' | 'line' | 'mode' | 'sw' | 'lights' | 'rsFrom' | 'rsScope' | 'rsSel' | 'acSrc' | 'acPaper' | 'acScale' | 'acMin' | 'acLoop'; ids?: string[] | 'all'; parts?: TextPart[]; line?: string; sw?: string; lights?: string[];
-  from?: number; to?: number; mode?: 'layouts' | 'paper'; paper?: string; pscale?: number; min?: number; finds?: AnnoFinding[]; at?: number };
+const CK_NAME: Partial<Record<CadTool, string>> = { overkill: 'OVERKILL', tsum: 'TSUM', txt2mtxt: 'TXT2MTXT', jump: 'JUMP', swlink: 'SWLINK', rescale: 'RESCALE', annocheck: 'ANNOCHECK', purge: 'PURGE', dtable: 'DTABLE', pedit: 'PEDIT', lengthen: 'LENGTHEN', reverse: 'REVERSE' };
+/** RESCALE and ANNOCHECK (src/model/cadRescale.ts) take the same hook: `from`, `to` (RESCALE); `mode`, `paper`, `pscale`, `min`, the findings and the one shown (ANNOCHECK); `-PURGE` uses `pu*`; `DTABLE` uses `dtKind`; `PEDIT`/`LENGTHEN`/`REVERSE` use `pe*`/`len*`. */
+type CleanHk = { step: 'pick' | 'tol' | 'after' | 'where' | 'line' | 'mode' | 'sw' | 'lights' | 'rsFrom' | 'rsScope' | 'rsSel' | 'acSrc' | 'acPaper' | 'acScale' | 'acMin' | 'acLoop' | 'puKind' | 'puPattern' | 'puAsk' | 'puEach' | 'dtKind' | 'dtPlace' | 'pePick' | 'peConvert' | 'peOpt' | 'peWidth' | 'lenMode' | 'lenVal' | 'lenPick' | 'revPick'; ids?: string[] | 'all'; parts?: TextPart[]; line?: string; sw?: string; lights?: string[];
+  from?: number; to?: number; mode?: 'layouts' | 'paper'; paper?: string; pscale?: number; min?: number; finds?: AnnoFinding[]; at?: number;
+  puKind?: PurgeKind | 'all'; puList?: { kind: PurgeKind; name: string }[]; puIdx?: number; puKeep?: PurgeSet; dtKind?: DataTableKind;
+  peId?: string; lenMode?: LengthenMode; lenVal?: number };
 const PROMPT: Record<CadTool, string> = {
   none: 'Click an object to see what it is.',
   dist: 'DI  Specify first point:',
@@ -232,6 +236,11 @@ const PROMPT: Record<CadTool, string> = {
   overkill: 'OVERKILL  Select objects or Enter for all drawn lines:',
   rescale: 'RESCALE  From 1:<100> to 1:<200>:',
   annocheck: 'ANNOCHECK  Check [Each layout/Paper and scale] <Each layout>:',
+  purge: 'PURGE  [Blocks/Layers/Text styles/Dim styles/Multileader styles/Linetypes/All] <All>:',
+  dtable: 'DTABLE  [Luminaires/Boards/Cables/Trays/Rooms] <Luminaires>:',
+  pedit: 'PEDIT  Select polyline (or line/arc to convert):',
+  lengthen: 'LENGTHEN  Select an object or [DElta/Percent/Total] <Total>:',
+  reverse: 'REVERSE  Select lines or polylines to reverse:',
   tsum: 'TSUM  Select texts:',
   txt2mtxt: 'TXT2MTXT  Select texts:',
   jump: 'JUMP  Select the line that jumps:',
@@ -710,8 +719,8 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   const [dynVals, setDynVals] = useState<string[]>([]);
   const [dynMenu, setDynMenu] = useState<number | null>(null);
   const dynRefs = [useRef<HTMLInputElement>(null), useRef<HTMLInputElement>(null)];
-  // The settings dialog shown: the edit tool's, or the text or dimension styles.
-  const [dlg, setDlg] = useState<'edit' | 'style' | 'dimstyle' | 'mlstyle' | 'qselect' | 'ptype' | 'table' | null>(null);
+  // The settings dialog shown: the edit tool's, styles, quick select, table or purge.
+  const [dlg, setDlg] = useState<'edit' | 'style' | 'dimstyle' | 'mlstyle' | 'qselect' | 'ptype' | 'table' | 'purge' | null>(null);
   /** PASTECLIP: the objects following the cursor until they are placed. */
   const [pasting, setPasting] = useState<ClipPayload | null>(null);
   const [promptMenu, setPromptMenu] = useState<{ at: Pt; items: CtxEntry[]; head?: CtxHead; label?: string } | null>(null);
@@ -2379,7 +2388,16 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   const [optAt, setOptAt] = useState<OptAt | null>(null);
   const [publishing, setPublishing] = useState(false)
 ;
-  cad.actions.current = { newDrawing: newFile, save: () => void saveNow(), saveDwg: () => startSaveAs('dwg'), saveAs: () => startSaveAs(), exportAs: (k) => void exportAs(k), publish: () => setPublishing(true), settings: (t) => setOptAt(t ?? 'snap'), close: () => { if (view) closeDrawings([view]); }, closeOthers: () => { if (view) closeDrawings(cad.drawings.filter((v) => v !== view)); }, remove: removeSelected, addFound: () => addFound(), schedules: () => schedules(), copyLevels: () => copyLevels(), wireAll: () => wireAll(), layerManager: () => { if (view) setShowLM((v) => !v); else cad.say('LAYER  Open a drawing first.'); }, refs: () => { if (view) setShowXR(true); else cad.say('XREF  Open a drawing first.'); }, layoutCmd: (c) => { if (!layoutCmd(c)) cad.say(`${c}  Open a layout tab first.`); }, command: (t) => run(t), setProps, showOnPlan, plansFromFolder: () => void chooseFolder(), reopen: () => { if (last) void load(() => reopenDrawing(last), 'That drawing is no longer where it was. Open it again.'); } };
+  const openPurge = () => {
+    if (!view) { cad.say('PURGE  Open a drawing first.'); return; }
+    if (blockEditorOf(view.file)) { cad.say('PURGE  Close the block editor (BCLOSE) before purging.'); return; }
+    setDlg('purge');
+  };
+  const purgeOpts = () => ({
+    archLayers: view ? view.info.layers.map((l) => l.name) : [],
+    protectedBlocks: view ? cad.tabs.map((t) => blockEditorOf(t.view.file)).filter((b): b is { name: string; host: string } => !!b && b.host.toLowerCase() === view.file.toLowerCase()).map((b) => b.name) : []
+  });
+  cad.actions.current = { newDrawing: newFile, save: () => void saveNow(), saveDwg: () => startSaveAs('dwg'), saveAs: () => startSaveAs(), exportAs: (k) => void exportAs(k), publish: () => setPublishing(true), purge: openPurge, settings: (t) => setOptAt(t ?? 'snap'), close: () => { if (view) closeDrawings([view]); }, closeOthers: () => { if (view) closeDrawings(cad.drawings.filter((v) => v !== view)); }, remove: removeSelected, addFound: () => addFound(), schedules: () => schedules(), copyLevels: () => copyLevels(), wireAll: () => wireAll(), layerManager: () => { if (view) setShowLM((v) => !v); else cad.say('LAYER  Open a drawing first.'); }, refs: () => { if (view) setShowXR(true); else cad.say('XREF  Open a drawing first.'); }, layoutCmd: (c) => { if (!layoutCmd(c)) cad.say(`${c}  Open a layout tab first.`); }, command: (t) => run(t), setProps, showOnPlan, plansFromFolder: () => void chooseFolder(), reopen: () => { if (last) void load(() => reopenDrawing(last), 'That drawing is no longer where it was. Open it again.'); } };
   // While the page is not shown the ribbon's actions do nothing (they would work on a project as it was).
   useEffect(() => () => { cad.actions.current = NO_ACTIONS; }, []); // eslint-disable-line react-hooks/exhaustive-deps -- on leaving the page
   // Show on plan: once the target's drawing is the one shown, pick the target and zoom to it.
@@ -4208,6 +4226,12 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     if (tool === 'table') {
       if (!tbl) { cad.say('TABLE  Give the rows, columns and heading in the dialog first.'); return; }
       if (!view) return;
+      if (tbl.source && tbl.source !== 'blank') {
+        const meta = DATA_TABLE_KINDS.find((k) => k.id === tbl.source)!;
+        const built = dataTableItems(project, tbl.source, at, textH, ANNO_LAYER, { id: nextDataTableId(sketch), scope: tbl.scope, level: floor?.ref, heading: tbl.heading });
+        change(built.items.reduce((q, x) => addSketch(q, view.file, x).project, project), `TABLE  ${meta.label} (${built.rows} row${built.rows === 1 ? '' : 's'}) · TABLEUPDATE refreshes it · ⌘Z to undo`);
+        cad.setTool('none'); return;
+      }
       const items = typedTable(tbl, at, textH, ANNO_LAYER);
       change(items.reduce((q, x) => addSketch(q, view.file, x).project, project), `TABLE  ${tbl.rows} row${tbl.rows === 1 ? '' : 's'} × ${tbl.cols} column${tbl.cols === 1 ? '' : 's'}: edit a cell with ED or a double-click · ⌘Z to undo`);
       cad.setTool('none'); return;
@@ -5494,6 +5518,13 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       pngOut: () => void exportAs('png'),
       wblock: () => void exportAs('wblock'),
       publish: () => setPublishing(true),
+      purge: openPurge,
+      tableUpdate: () => {
+        if (!view) { cad.say('TABLEUPDATE  Open a drawing first.'); return; }
+        const r = refreshDataTables(project, view.file, floor?.ref);
+        if (!r.tables) { cad.say('TABLEUPDATE  No project-data tables on this drawing.'); return; }
+        change(r.project, `TABLEUPDATE  ${r.tables} table${r.tables === 1 ? '' : 's'} updated · ⌘Z to undo`);
+      },
       dsettings: () => setOptAt('snap'),
       options: () => setOptAt('last'),
       aliasEdit: () => setOptAt('shortcuts'),
@@ -5833,6 +5864,27 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       case 'acScale': return `ANNOCHECK  Print scale 1:<${anno.scale}>:`;
       case 'acMin': return `ANNOCHECK  Smallest text [1.8/2.5] <${ckLast.current.min}>:`;
       case 'acLoop': { const n = h.finds?.length ?? 0; return `ANNOCHECK  ${n} finding${n === 1 ? '' : 's'}. [Next/Zoom to n/Pick all/Fix/Done] <Next>:`; }
+      case 'puKind': return PROMPT.purge;
+      case 'puPattern': return 'PURGE  Names to purge <*>:';
+      case 'puAsk': return 'PURGE  Purge? [Yes/No] <No>:';
+      case 'puEach': {
+        const it = h.puList?.[h.puIdx ?? 0];
+        const kindLabel = it ? PURGE_KINDS.find((k) => k.id === it.kind)?.singular ?? 'item' : 'item';
+        return it ? `PURGE  Purge ${kindLabel} "${it.name}"? [Yes/No] <No>:` : 'PURGE  Done.';
+      }
+      case 'dtKind': return PROMPT.dtable;
+      case 'dtPlace': return 'DTABLE  Specify insertion point (top left corner):';
+      case 'pePick': return PROMPT.pedit;
+      case 'peConvert': return 'PEDIT  Object is not a polyline. Turn it into one? [Yes/No] <Yes>:';
+      case 'peOpt': {
+        const cur = sketch.find((x) => x.id === h.peId);
+        return `PEDIT  [${cur?.closed ? 'Open' : 'Close'}/Join/Width/Fit/Decurve/Reverse/Done] <Done>:`;
+      }
+      case 'peWidth': return 'PEDIT  Lineweight in mm (0 for ByLayer):';
+      case 'lenMode': return PROMPT.lengthen;
+      case 'lenVal': return h.lenMode === 'percent' ? 'LENGTHEN  Enter percentage length <100>:' : h.lenMode === 'delta' ? 'LENGTHEN  Enter delta length (m):' : 'LENGTHEN  Enter total length (m):';
+      case 'lenPick': return 'LENGTHEN  Select an object to change (near the end to move):';
+      case 'revPick': return PROMPT.reverse;
       default: return PROMPT[tool];
     }
   };
@@ -5844,6 +5896,27 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     if (!view) { cad.say(`${name}  Open a drawing first.`); cad.setTool('none'); return; }
     if (tool === 'rescale') { setCk({ step: 'rsFrom' }); return; }
     if (tool === 'annocheck') { setCk({ step: 'acSrc' }); cad.say(PROMPT.annocheck); return; }
+    if (tool === 'purge') {
+      if (blockEditorOf(view.file)) { cad.say('PURGE  Close the block editor (BCLOSE) before purging.'); cad.setTool('none'); return; }
+      setCk({ step: 'puKind' }); return;
+    }
+    if (tool === 'dtable') { setCk({ step: 'dtKind' }); return; }
+    if (tool === 'pedit') {
+      const one = pickedSk.length === 1 ? pickedSk[0] : undefined;
+      if (one && one.kind === 'pline') { const h: CleanHk = { step: 'peOpt', peId: one.id }; setCk(h); cad.say(ckPrompt(h)); return; }
+      if (one && toPolyline(one)) { const h: CleanHk = { step: 'peConvert', peId: one.id }; setCk(h); cad.say(ckPrompt(h)); return; }
+      setCk({ step: 'pePick' }); return;
+    }
+    if (tool === 'lengthen') { setCk({ step: 'lenMode' }); return; }
+    if (tool === 'reverse') {
+      const rev = pickedSk.map((x) => reverseItem(x)).filter((x): x is SketchItem => !!x);
+      if (rev.length) {
+        const byId = new Map(rev.map((x) => [x.id, x]));
+        change(withSketchItems(project, view.file, sketch.map((x) => byId.get(x.id) ?? x)), `REVERSE  ${ckN(rev.length, 'object', 'objects')} reversed · ⌘Z to undo`);
+        cad.setTool('none'); return;
+      }
+      setCk({ step: 'revPick' }); return;
+    }
     if (tool === 'swlink') {
       if (!floor) { cad.say('SWLINK  Open a drawing of a level first.'); cad.setTool('none'); return; }
       const sws = pickedItems.filter(isSwitch);
@@ -6017,6 +6090,41 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   function ckClick(at: Pt, pixel: number) {
     if (!ck || !view) return;
     const name = CK_NAME[tool]!;
+    if (tool === 'dtable' && ck.step === 'dtPlace' && ck.dtKind) {
+      const meta = DATA_TABLE_KINDS.find((k) => k.id === ck.dtKind)!;
+      const built = dataTableItems(project, ck.dtKind, at, textH, ANNO_LAYER, { id: nextDataTableId(sketch), scope: 'all', level: floor?.ref });
+      change(built.items.reduce((q, x) => addSketch(q, view.file, x).project, project), `DTABLE  ${meta.label} (${built.rows} row${built.rows === 1 ? '' : 's'}) · TABLEUPDATE refreshes it · ⌘Z to undo`);
+      cad.setTool('none'); return;
+    }
+    if (ck.step === 'pePick') {
+      const sk = hitAt(pickable, at, pickR * pixel);
+      if (!sk) { cad.say(`PEDIT  Nothing there. ${PROMPT.pedit}`); return; }
+      if (sk.kind === 'pline') { pick([], [sk]); const h: CleanHk = { step: 'peOpt', peId: sk.id }; setCk(h); cad.say(ckPrompt(h)); return; }
+      if (toPolyline(sk)) { pick([], [sk]); const h: CleanHk = { step: 'peConvert', peId: sk.id }; setCk(h); cad.say(ckPrompt(h)); return; }
+      cad.say(`PEDIT  Pick a polyline, line or arc. ${PROMPT.pedit}`); return;
+    }
+    if (ck.step === 'lenMode' || ck.step === 'lenPick') {
+      const sk = hitAt(pickable, at, pickR * pixel);
+      if (!sk || !canLengthen(sk)) { cad.say(`LENGTHEN  Pick a line, open polyline or arc. ${ckPrompt(ck)}`); return; }
+      if (ck.step === 'lenMode') {
+        const lenM = (lengthenLength(sk) ?? 0) * units.factor;
+        cad.say(`LENGTHEN  Current length: ${fmtFixed(lenM, 3)} m. ${PROMPT.lengthen}`); return;
+      }
+      const mode = ck.lenMode ?? 'total', val = ck.lenVal ?? 0;
+      const duVal = mode === 'percent' ? val : val / units.factor;
+      const next = lengthenItem(sk, nearEndOf(sk, at), mode, duVal);
+      if (!next) { cad.say(`LENGTHEN  Cannot change to that length. ${ckPrompt(ck)}`); return; }
+      const newM = (lengthenLength(next) ?? 0) * units.factor;
+      change(updateSketch(project, view.file, next), `LENGTHEN  Length now ${fmtFixed(newM, 3)} m · ⌘Z to undo`);
+      cad.say(ckPrompt(ck)); return;
+    }
+    if (ck.step === 'revPick') {
+      const sk = hitAt(pickable, at, pickR * pixel);
+      const rev = sk ? reverseItem(sk) : undefined;
+      if (!rev) { cad.say(`REVERSE  Pick a line or polyline. ${PROMPT.reverse}`); return; }
+      change(updateSketch(project, view.file, rev), 'REVERSE  1 object reversed · ⌘Z to undo');
+      cad.setTool('none'); return;
+    }
     if (ck.step === 'rsSel') {
       const sk = hitAt(pickable, at, pickR * pixel);
       if (!sk) { cad.say(`RESCALE  Nothing there. ${ckPrompt(ck)}`); return; }
@@ -6056,6 +6164,127 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     if (!ck || !view) return;
     const name = CK_NAME[tool]!, bad = () => cad.say(`${name}  "${raw}" is not an option. ${ckPrompt(ck)}`);
     if (ck.step.startsWith('rs') || ck.step.startsWith('ac')) { rcInput(raw, c, bad); return; }
+    if (ck.step === 'pePick' || ck.step === 'peConvert' || ck.step === 'peOpt' || ck.step === 'peWidth') {
+      const cur = sketch.find((x) => x.id === ck.peId);
+      if (ck.step === 'pePick') { if (!c) cad.setTool('none'); else cad.say(PROMPT.pedit); return; }
+      if (!cur) { cad.setTool('none'); return; }
+      if (ck.step === 'peConvert') {
+        if (c === '' || c === 'Y' || c === 'YES') {
+          const pl = toPolyline(cur);
+          if (!pl) { cad.setTool('none'); return; }
+          change(updateSketch(project, view.file, pl), 'PEDIT  Converted to polyline · ⌘Z to undo');
+          const h: CleanHk = { step: 'peOpt', peId: pl.id }; setCk(h); cad.say(ckPrompt(h)); return;
+        }
+        if (c === 'N' || c === 'NO') { cad.setTool('none'); return; }
+        bad(); return;
+      }
+      if (ck.step === 'peWidth') {
+        const w = Number(raw.replace(',', '.'));
+        if (!Number.isFinite(w) || w < 0) { cad.say(`PEDIT  Enter a width >= 0 mm. ${ckPrompt(ck)}`); return; }
+        change(updateSketch(project, view.file, setPolylineWidth(cur, w)), `PEDIT  Width set to ${w > 0 ? `${w} mm` : 'ByLayer'} · ⌘Z to undo`);
+        const h: CleanHk = { step: 'peOpt', peId: cur.id }; setCk(h); cad.say(ckPrompt(h)); return;
+      }
+      if (c === '' || c === 'D' || c === 'DONE' || c === 'X' || c === 'EXIT') { cad.setTool('none'); return; }
+      if (c === 'C' || c === 'CLOSE') {
+        if (cur.tray || cur.cable) { cad.say('PEDIT  Trays and cable routes stay open.'); return; }
+        change(updateSketch(project, view.file, setClosed(cur, true)), 'PEDIT  Polyline closed · ⌘Z to undo');
+        cad.say(ckPrompt(ck)); return;
+      }
+      if (c === 'O' || c === 'OPEN') {
+        change(updateSketch(project, view.file, setClosed(cur, false)), 'PEDIT  Polyline opened · ⌘Z to undo');
+        cad.say(ckPrompt(ck)); return;
+      }
+      if (c === 'J' || c === 'JOIN') {
+        const fuzz = 0.005 / units.factor;
+        const res = joinPolylines(cur, sketch, fuzz);
+        if (!res.joinedIds.length) { cad.say('PEDIT  No touching lines, arcs or polylines found to join.'); return; }
+        const drop = new Set(res.joinedIds);
+        change(withSketchItems(project, view.file, sketch.filter((x) => !drop.has(x.id)).map((x) => (x.id === cur.id ? res.item : x))), `PEDIT  Joined ${ckN(res.joinedIds.length, 'object', 'objects')} · ⌘Z to undo`);
+        cad.say(ckPrompt(ck)); return;
+      }
+      if (c === 'W' || c === 'WIDTH') { const h: CleanHk = { step: 'peWidth', peId: cur.id }; setCk(h); cad.say(ckPrompt(h)); return; }
+      if (c === 'F' || c === 'FIT') {
+        change(updateSketch(project, view.file, fitPolyline(cur)), 'PEDIT  Curve fitted · ⌘Z to undo');
+        cad.say(ckPrompt(ck)); return;
+      }
+      if (c === 'DE' || c === 'DECURVE') {
+        change(updateSketch(project, view.file, decurvePolyline(cur)), 'PEDIT  Polyline straightened · ⌘Z to undo');
+        cad.say(ckPrompt(ck)); return;
+      }
+      if (c === 'R' || c === 'REVERSE') {
+        const rev = reverseItem(cur);
+        if (rev) change(updateSketch(project, view.file, rev), 'PEDIT  Polyline reversed · ⌘Z to undo');
+        cad.say(ckPrompt(ck)); return;
+      }
+      bad(); return;
+    }
+    if (ck.step === 'lenMode' || ck.step === 'lenVal' || ck.step === 'lenPick') {
+      if (ck.step === 'lenMode') {
+        const m: LengthenMode | undefined = c === '' || c === 'T' || c === 'TOTAL' ? 'total' : c === 'DE' || c === 'DELTA' ? 'delta' : c === 'P' || c === 'PERCENT' ? 'percent' : undefined;
+        if (!m) { bad(); return; }
+        const h: CleanHk = { step: 'lenVal', lenMode: m }; setCk(h); cad.say(ckPrompt(h)); return;
+      }
+      if (ck.step === 'lenVal') {
+        const v = c ? Number(raw.replace(',', '.')) : ck.lenMode === 'percent' ? 100 : NaN;
+        if (!Number.isFinite(v) || (ck.lenMode !== 'delta' && v <= 0)) { cad.say(`LENGTHEN  Enter a valid number. ${ckPrompt(ck)}`); return; }
+        const h: CleanHk = { step: 'lenPick', lenMode: ck.lenMode, lenVal: v }; setCk(h); cad.say(ckPrompt(h)); return;
+      }
+      if (!c) { cad.setTool('none'); return; }
+      cad.say(ckPrompt(ck)); return;
+    }
+    if (ck.step === 'revPick') { if (!c) cad.setTool('none'); else cad.say(PROMPT.reverse); return; }
+    if (ck.step === 'dtKind' || ck.step === 'dtPlace') {
+      if (ck.step === 'dtKind') {
+        const k = parseDataTableKind(raw);
+        if (!k) { bad(); return; }
+        const h: CleanHk = { step: 'dtPlace', dtKind: k }; setCk(h); cad.say(ckPrompt(h)); return;
+      }
+      const p = typedPoint(raw, undefined, cursor.at);
+      if (p) { click(p, 1e-9); return; }
+      if (!c) { cad.setTool('none'); return; }
+      cad.say(ckPrompt(ck)); return;
+    }
+    if (ck.step.startsWith('pu')) {
+      const go = (h: CleanHk) => { setCk(h); cad.say(ckPrompt(h)); };
+      const applySet = (pick: PurgeSet) => {
+        const r = purgeSelected(project, view.file, pick, { ...purgeOpts(), nested: true });
+        if (!r.total) cad.say('PURGE  Nothing to purge.');
+        else change(r.project, `PURGE  ${purgeSummary(r.counts)} · ⌘Z to undo`);
+        cad.setTool('none');
+      };
+      if (ck.step === 'puKind') {
+        const k = parsePurgeKind(raw);
+        if (!k) { bad(); return; }
+        go({ step: 'puPattern', puKind: k }); return;
+      }
+      if (ck.step === 'puPattern') {
+        const u = findUnused(project, view.file, { ...purgeOpts(), nested: true });
+        const kinds: PurgeKind[] = ck.puKind && ck.puKind !== 'all' ? [ck.puKind] : PURGE_KINDS.map((x) => x.id);
+        const list = kinds.flatMap((k) => filterPurgeNames(u[k], raw).map((nm) => ({ kind: k, name: nm })));
+        if (!list.length) { cad.say('PURGE  Nothing to purge.'); cad.setTool('none'); return; }
+        go({ ...ck, step: 'puAsk', puList: list }); return;
+      }
+      if (ck.step === 'puAsk') {
+        const list = ck.puList ?? [];
+        if (c === '' || c === 'N' || c === 'NO') { cad.say('PURGE  Cancelled.'); cad.setTool('none'); return; }
+        if (c === 'Y' || c === 'YES') {
+          const set = emptyPurgeSet();
+          for (const it of list) set[it.kind].push(it.name);
+          applySet(set); return;
+        }
+        if (c === 'V' || c === 'VERIFY') { go({ ...ck, step: 'puEach', puIdx: 0, puKeep: emptyPurgeSet() }); return; }
+        bad(); return;
+      }
+      if (ck.step === 'puEach') {
+        const list = ck.puList ?? [], idx = ck.puIdx ?? 0, cur = list[idx];
+        if (!cur) { cad.setTool('none'); return; }
+        if (c !== '' && c !== 'N' && c !== 'NO' && c !== 'Y' && c !== 'YES') { bad(); return; }
+        const keep = structuredClone(ck.puKeep ?? emptyPurgeSet());
+        if (c === 'Y' || c === 'YES') keep[cur.kind].push(cur.name);
+        if (idx + 1 < list.length) { go({ ...ck, step: 'puEach', puIdx: idx + 1, puKeep: keep }); return; }
+        applySet(keep); return;
+      }
+    }
     switch (ck.step) {
       case 'pick': {
         if (c) { cad.say(PROMPT[tool]); return; }
@@ -7172,7 +7401,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
           onDraft={setBlockDlg} onClose={() => setBlockDlg(null)} onOk={() => { if (blockDlg.base) applyBlock(blockDlg.name, blockDlg.base, blockDlg.ids, blockDlg.mode, blockDlg.description); }}
           onPick={(what) => { pick([], what === 'objects' ? sketch.filter((it) => blockDlg.ids.includes(it.id)) : []); setBlockDlg({ ...blockDlg, picking: what }); cad.setTool('blockpick'); }} />}
         {copying && floor && <CopyLevelsDialog project={project} from={floor} file={view?.file} onClose={() => setCopying(false)} onCopy={(next, message) => { setCopying(false); change(next, message); }} />}
-        {dlg === 'table' && tool === 'table' && <TableDialog spec={tblLast.current} onClose={() => { setDlg(null); cad.setTool('none'); cad.say('*Cancel*'); }}
+        {dlg === 'table' && tool === 'table' && <TableDialog spec={tblLast.current} hasLevel={!!floor} onClose={() => { setDlg(null); cad.setTool('none'); cad.say('*Cancel*'); }}
           onOk={(sp) => { tblLast.current = sp; setTbl(sp); setDlg(null); cad.say('TABLE  Specify insertion point (top left corner):'); }} />}
         {dlg === 'ptype' && <PointStyleDialog style={pointStyleOf(project)} onClose={() => setDlg(null)}
           onSave={(s) => { setDlg(null); change({ ...project, cadPointStyle: s }, `PTYPE  Points shown as ${pointShapeLabel(s.mode).toLowerCase()}, ${s.size}${s.relative ? ' % of the view' : ' drawing units'} · ⌘Z to undo`); }} />}
@@ -7198,6 +7427,12 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
             const keep = dimStylesToStore(project, s), { cadDimStyles: _d, ...rest } = project;
             if (JSON.stringify(keep) === JSON.stringify(project.cadDimStyles)) { cad.say('DIMSTYLE  No change.'); return; }
             change(keep ? { ...project, cadDimStyles: keep } : rest, `DIMSTYLE  ${s.styles.length} dimension style${s.styles.length === 1 ? '' : 's'}, current "${s.current}" · ⌘Z to undo`);
+          }} />}
+        {dlg === 'purge' && view && <PurgeDialog project={project} file={view.file} {...purgeOpts()} onClose={() => setDlg(null)}
+          onPurge={(res) => {
+            setDlg(null);
+            if (!res.total) { cad.say('PURGE  Nothing to purge.'); return; }
+            change(res.project, `PURGE  ${purgeSummary(res.counts)} · ⌘Z to undo`);
           }} />}
         {view && paperL ? (
           <div className="cad-stage cad-paper" ref={paperStage} onMouseDown={() => setPaperCtx(null)}>

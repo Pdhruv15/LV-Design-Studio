@@ -2814,6 +2814,12 @@ input.cad-dlg-ali{width:64px}
 .lg-table tr.lg-gv td{background:color-mix(in srgb,var(--acc) 12%,var(--p2));font-weight:600}
 .lg-table td.lg-m{background:var(--panel);font-weight:700;vertical-align:middle}
 .lg-table .bi-num{width:58px;text-align:right}
+.lg-sum{table-layout:fixed;font-size:12px}
+.lg-sum th,.lg-sum td{padding:2px 3px;overflow:hidden;text-overflow:ellipsis}
+.lg-sum th{font-size:11px}
+.lg-sum td.l{white-space:normal}
+.lg-sum .field{display:block}
+.lg-sum .bi-num,.lg-sum .bi-text{width:100% !important;min-width:0;box-sizing:border-box;padding:2px 4px}
 .lg-res{width:min(560px,100%);margin-left:auto;margin-top:var(--space-2);border-collapse:collapse}
 .lg-res td{border:1px solid var(--line);padding:3px 8px;background:var(--panel)}
 .lg-res td.v{text-align:right;font-variant-numeric:tabular-nums;width:120px}

@@ -11,6 +11,7 @@ const SETS = [
   'testset-design.jsonl',
   'testset-skills.jsonl',
   'testset-load.jsonl',
+  'testset-loadterms.jsonl',
 ];
 const OUT = join(HERE, 'guard-parity.jsonl');
 

@@ -246,6 +246,25 @@ describe('answerQuestion', () => {
     expect(df.rows[0].label).toBe('Board demand factor');
   });
 
+  it('answers connected load and power factor from the board and project figures', () => {
+    const board = fixture.boards[0];
+    const summary = projectSummaryOf(fixture, run);
+    const proj = answerQuestion(fixture, run, { tool: 'load_demand', measure: 'connected' });
+    expect(proj.rows).toEqual([{ label: 'Connected load', value: `${Math.round(summary.connectedKw! * 100) / 100} kW` }]);
+    const pf = answerQuestion(fixture, run, { tool: 'load_demand', measure: 'powerFactor' });
+    expect(pf.rows[0].label).toBe('Power factor');
+    expect(Number(pf.rows[0].value)).toBeCloseTo(summary.powerFactor!, 2);
+    const one = answerQuestion(fixture, run, { tool: 'load_demand', panel: board.id, measure: 'connected' });
+    expect(one.rows[0].label).toBe('Connected load');
+    const many = answerQuestion(fixture, run, { tool: 'load_demand', boardType: 'DB', measure: 'connected' });
+    const kw = many.rows.map((row) => Number(/([\d.]+) kW/.exec(row.value ?? '')?.[1] ?? 0));
+    expect(kw).toEqual([...kw].sort((x, y) => y - x));
+    const low = answerQuestion(fixture, run, { tool: 'load_demand', boardType: 'DB', measure: 'powerFactor' });
+    const factors = low.rows.map((row) => Number(row.value));
+    expect(factors).toEqual([...factors].sort((x, y) => x - y));
+    expect(answerQuestion(fixture, run, { tool: 'load_demand', panel: 'NOPE-1', measure: 'powerFactor' }).title).toBe('No panel NOPE-1.');
+  });
+
   it('caps rows at maxRows and sets more to the remainder', () => {
     const ans = answerQuestion(fixture, run, asQuestion('list panels'), { maxRows: 2 });
     expect(ans.rows).toHaveLength(2);

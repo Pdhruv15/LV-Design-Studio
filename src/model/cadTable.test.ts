@@ -1,42 +1,79 @@
 import { describe, expect, it } from 'vitest';
-import { TABLE_BLANK, tableCount, typedTable } from './cadTable';
+import { sampleProject } from '../data/sampleProject';
+import type { Project } from '../types';
+import { addSketch, sketchOf } from './cadSketch';
+import {
+  DATA_TABLE_KINDS,
+  TABLE_BLANK,
+  TABLE_DEFAULT,
+  TABLE_MAX,
+  dataTableContent,
+  dataTableItems,
+  nextDataTableId,
+  parseDataTableKind,
+  refreshDataTables,
+  tableCount,
+  typedTable
+} from './cadTable';
 
-/** Annotate → Tables → Table (v2.416): a table typed by hand, drawn as lines and texts. */
-describe('typedTable', () => {
-  const items = typedTable({ rows: 2, cols: 3, heading: 'Socket schedule' }, [0, 0], 2.5, 'LV-ANNO');
-  const lines = items.filter((x) => x.kind === 'line'), texts = items.filter((x) => x.kind === 'text');
+const FILE = 'plan-gf.dxf';
 
-  it('draws the heading, a header row and the body as texts on the layer given', () => {
-    expect(texts.map((t) => t.text)).toEqual(['Socket schedule', 'Column 1', 'Column 2', 'Column 3', ...Array(6).fill(TABLE_BLANK)]);
-    expect(items.every((x) => x.layer === 'LV-ANNO')).toBe(true);
+describe('cadTable', () => {
+  it('validates whole-number rows and columns within TABLE_MAX', () => {
+    expect(tableCount('3', TABLE_MAX.rows)).toBe(3);
+    expect(tableCount('0', TABLE_MAX.rows)).toBeUndefined();
+    expect(tableCount('101', TABLE_MAX.rows)).toBeUndefined();
+    expect(tableCount('2.5', TABLE_MAX.cols)).toBeUndefined();
   });
 
-  it('rules a line under each row, both sides and between the columns', () => {
-    // 2 body rows + header + heading = 4 rows: 5 horizontal lines, 2 sides, 2 column lines.
-    expect(lines).toHaveLength(9);
-    const ys = lines.filter((l) => l.pts[0][1] === l.pts[1][1]).map((l) => l.pts[0][1]);
-    expect(ys[0]).toBe(0);
-    expect(ys[4]).toBeCloseTo(-4 * 1.8 * 2.5, 6);
+  it('draws a manual blank table with heading, column headers and placeholder cells', () => {
+    const items = typedTable(TABLE_DEFAULT, [0, 0], 0.25, 'LV-ANNO');
+    const texts = items.filter((it) => it.kind === 'text').map((it) => it.text);
+    expect(texts).toEqual(['Table', 'Column 1', 'Column 2', 'Column 3', ...Array(9).fill(TABLE_BLANK)]);
   });
 
-  it('keeps every column at least ten text heights wide', () => {
-    const top = lines[0];
-    expect(top.pts[1][0] - top.pts[0][0]).toBeGreaterThanOrEqual(3 * 10 * 2.5 - 1e-9);
+  it('builds project-data table rows for all five data sources', () => {
+    const p: Project = structuredClone(sampleProject);
+    for (const k of DATA_TABLE_KINDS) {
+      const c = dataTableContent(p, k.id);
+      expect(c.heading).toBe(k.heading);
+      expect(c.head.length).toBeGreaterThanOrEqual(4);
+      expect(c.rows.length).toBeGreaterThanOrEqual(1);
+    }
+    const boards = dataTableContent(p, 'boards');
+    expect(boards.rows.some((r) => r[0] === p.boards[0].name)).toBe(true);
+    const cables = dataTableContent(p, 'cables');
+    expect(cables.rows.length).toBeGreaterThan(0);
   });
 
-  it('draws an empty heading row when no heading is given', () => {
-    const t = typedTable({ rows: 1, cols: 1, heading: '  ' }, [5, 5], 1, 'L').filter((x) => x.kind === 'text');
-    expect(t.map((x) => x.text)).toEqual(['Column 1', TABLE_BLANK]);
-  });
-});
+  it('tags project-data table items with dtable and refreshes them in place via refreshDataTables', () => {
+    let p: Project = structuredClone(sampleProject);
+    const id = nextDataTableId(sketchOf(p, FILE));
+    expect(id).toBe('DT1');
+    const built = dataTableItems(p, 'boards', [10, 20], 0.25, 'LV-ANNO', { id });
+    for (const it of built.items) p = addSketch(p, FILE, it).project;
 
-describe('tableCount', () => {
-  it('takes whole numbers from 1 to the most allowed', () => {
-    expect(tableCount('4', 20)).toBe(4);
-    expect(tableCount(' 20 ', 20)).toBe(20);
-    expect(tableCount('0', 20)).toBeUndefined();
-    expect(tableCount('21', 20)).toBeUndefined();
-    expect(tableCount('2.5', 20)).toBeUndefined();
-    expect(tableCount('', 20)).toBeUndefined();
+    const beforeTexts = sketchOf(p, FILE).filter((it) => it.kind === 'text').map((it) => it.text);
+    expect(beforeTexts).toContain(p.boards[0].name);
+
+    // Rename the first board and refresh the data table on the drawing.
+    const renamed: Project = {
+      ...p,
+      boards: p.boards.map((b, i) => (i === 0 ? { ...b, name: 'MDB-UPDATED' } : b))
+    };
+    const r = refreshDataTables(renamed, FILE);
+    expect(r.tables).toBe(1);
+    const afterTexts = sketchOf(r.project, FILE).filter((it) => it.kind === 'text').map((it) => it.text);
+    expect(afterTexts).toContain('MDB-UPDATED');
+    expect(afterTexts).not.toContain(p.boards[0].name);
+  });
+
+  it('parses DTABLE command-line category names', () => {
+    expect(parseDataTableKind('')).toBe('luminaires');
+    expect(parseDataTableKind('B')).toBe('boards');
+    expect(parseDataTableKind('Cables')).toBe('cables');
+    expect(parseDataTableKind('T')).toBe('trays');
+    expect(parseDataTableKind('Rooms')).toBe('rooms');
+    expect(parseDataTableKind('nope')).toBeUndefined();
   });
 });

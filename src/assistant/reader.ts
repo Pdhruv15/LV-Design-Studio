@@ -94,6 +94,8 @@ export interface Question {
   failing?: boolean;
   /** load_demand only: show the demand (diversity) factors instead of the demand figures. */
   diversity?: boolean;
+  /** load_demand only: ask for the total connected load or the power factor instead of the maximum demand. */
+  measure?: 'connected' | 'powerFactor';
   since?: 'today' | 'yesterday' | 'week';
 }
 
@@ -428,6 +430,10 @@ function tryParseQuestion(
       const tagged = extractKnownBoardTag(lower);
       if (tagged && !DEMAND_GROUP_WORD_RE.test(lower)) return { tool: 'get_panel', panel: tagged.tag };
       if (tagged || DEMAND_LEVEL_WORD_RE.test(lower) || DEMAND_GROUP_WORD_RE.test(lower)) return null;
+    }
+    if (newOrder && /\bconnected\s+load\b/.test(lower) && !/\bproject\s+summary\b/.test(lower)) {
+      // The connected load of one board, a level or a kind of board is the model's to read.
+      if (extractKnownBoardTag(lower) || DEMAND_LEVEL_WORD_RE.test(lower) || DEMAND_GROUP_WORD_RE.test(lower)) return null;
     }
     return { tool: 'project_summary' };
   }
@@ -1191,7 +1197,7 @@ const GOTO_NOISE_WORDS = new Set([
 ]);
 
 const GOTO_TABLE_WORDS = new Set([
-  'schedule', 'schedules', 'table', 'tbl', 'sheet', 'takeoff', 'quantities', 'qty', 'bill', 'boq', 'b.o.q', 'drawing', 'cad', 'tender', 'material', 'matl', 'cost', 'b', 'q',
+  'schedule', 'schedules', 'table', 'tbl', 'sheet', 'takeoff', 'quantities', 'qty', 'bill', 'boq', 'b.o.q', 'drawing', 'cad', 'tender', 'material', 'matl', 'cost', 'b', 'q', 'tcl', 'mdl', 'df', 'pf', 'demand', 'load', 'connected', 'factor', 'diversity', 'kw', 'kva', 'dbs', 'smdbs', 'mdbs', 'edbs', 'mccs', 'esmdbs',
 ]);
 const GOTO_COURTESY_WORDS = new Set(['now', 'right', 'thanks', 'thx', 'pls', 'plz']);
 

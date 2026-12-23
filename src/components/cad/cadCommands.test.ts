@@ -73,6 +73,12 @@ const ADDED: Record<string, string> = {
   OVERKILL: 'overkill', TSUM: 'tsum', TXT2MTXT: 'txt2mtxt', JUMP: 'jump', CROSSOVER: 'jump', SWLINK: 'swlink', CONTROL: 'swlink',
   // Batch 5 (2026-12-07): rescale annotation, check text sizes.
   RESCALE: 'rescale', ANNORESCALE: 'rescale', ANNOCHECK: 'annocheck', CHECKTEXT: 'annocheck',
+  // Purge (S16): dialog (PU / PURGE) and command-line (-PURGE).
+  PU: '!purge', PURGE: '!purge', '-PURGE': 'purge',
+  // Project-data CAD tables (DTABLE / TABLEUPDATE).
+  DTABLE: 'dtable', DTB: 'dtable', TABLEUPDATE: '!tableUpdate', TBU: '!tableUpdate',
+  // Edit polyline, Lengthen and Reverse (S19).
+  PE: 'pedit', PEDIT: 'pedit', LEN: 'lengthen', LENGTHEN: 'lengthen', REV: 'reverse', REVERSE: 'reverse',
   // Command aliases (2026-11-14): A and B of the proposal.
   N: '!new', AT: '!attDef', AE: 'attedit', '-I': 'insert', ISOLATE: '!isolateObjects', UNISOLATE: '!unisolateObjects', PT: 'point', RC: 'revcloud',
   BS: '!bsave', BC: '!bclose', '-B': 'block', SA: '!save', EXP: '!export', OR: '!ortho', SN: '!snap', AL: 'align', ALIGNH: '!alignDevices',

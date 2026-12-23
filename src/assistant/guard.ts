@@ -92,7 +92,12 @@ const UNSUPPORTED_ACTION_RE =
 // Equipment the Assistant cannot add or edit (MV) and export formats it cannot produce.
 const MV_EQUIPMENT_RE =
   /\bmv[-\s]?(?:unit|swg|switchgear|panel|ring|cable)\b|\bmv-[a-z0-9-]+\b|\brmus?\b|\bring\s+main\s+units?\b|\b\d+(?:\.\d+)?\s*kv\b/i;
-const EXPORT_FORMAT_RE = /\b(?:csv|xlsx?|pdf|hard\s*copy|hardcopy|dump)\b/i;
+const EXPORT_FORMAT_RE =
+  /\b(?:csv|xlsx?|pdf|hard\s*copy|hardcopy|dump)\b|\b(?:e-?mail|mail|send|share)\b[^.]*\b(?:report|schedule|sheet|summary|table|figures|numbers)\b/i;
+
+// Adding a transformer is not a command the Assistant has; a room, area or load named after one is fine.
+const CREATE_TRANSFORMER_RE =
+  /\b(?:add|create|insert|place|draw|make|new|include|provide)\s+(?:(?:a|an|the|new|another|one|two|three|second|spare|extra|\d+|nos?\.?|step-?\s?(?:down|up)|main|power|distribution|isolation|auxiliary|dry[-\s]type|cast[-\s]resin|oil(?:[-\s](?:type|filled|immersed))?|mv|lv)\s+)*(?:transformers?|tx(?:-?\d+)?)\b(?!-?\d|\s+(?:rooms?|rm|yard|building|house|hall|bay|area|lights?|lighting|fans?|vent\w*|works|tower)\b)/i;
 
 // A revision name such as "IFC stage 2" is not a request for an IFC file exchange.
 const REVISION_CONTEXT_RE = /\b(?:revisions?|rev|release|released|issue|issued|stage|stamp|tender)\b/i;
@@ -488,6 +493,16 @@ function guardClause(
       newOrder && REVISION_CONTEXT_RE.test(lower) ? lower.replace(/\bifc\b/g, ' ') : lower,
     )
   ) {
+    return {
+      v: 1,
+      type: 'refused',
+      reason: 'not-supported',
+      message: MSG_NOT_SUPPORTED,
+    };
+  }
+
+  // 6b. Adding a transformer (after the engineering-value check, so "add a 500 kVA transformer" keeps that reason)
+  if (newOrder && CREATE_TRANSFORMER_RE.test(lower)) {
     return {
       v: 1,
       type: 'refused',
