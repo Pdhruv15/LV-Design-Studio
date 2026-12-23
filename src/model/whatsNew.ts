@@ -18,27 +18,33 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.568', date: '2026-12-23',
+    version: '2.570', date: '2026-12-23',
     items: [
       { title: 'Assistant: the right reason when it cannot help', text: 'Requests on MV equipment, unit conversion and letter writing now get "not supported", and a request to change a rating, load or power factor gets the note on engineering values, instead of a message about renaming panels.' }
     ]
   },
   {
-    version: '2.567', date: '2026-12-23',
+    version: '2.568', date: '2026-12-23',
     items: [
       { title: 'Assistant: opens the Load schedule and the SLD directly', text: 'Asking the Project Assistant for "the load schedule" or "the SLD" now opens that page at once instead of offering a list. The cable and equipment schedules open by their own names.' }
     ]
   },
   {
-    version: '2.566', date: '2026-12-23',
+    version: '2.567', date: '2026-12-23',
     items: [
       { title: 'Assistant: more ways to ask for a board move', text: 'Sentences such as "re-route DB-12 so it is fed from SMDB-3" or "shift DB-12 onto the SMDB-3 riser" are now read as a move of one board. The two confirmations before the change are the same.' }
     ]
   },
   {
-    version: '2.565', date: '2026-12-23',
+    version: '2.566', date: '2026-12-23',
     items: [
       { title: 'Assistant: open screens by their everyday names', text: 'The Project Assistant now understands names such as "circuit schedule", "one-line drawing", "2D CAD drawing", "BOQ takeoff" and "design defaults", with lead-ins such as "switch to" or "pull up".' }
+    ]
+  },
+  {
+    version: '2.565', date: '2026-12-23',
+    items: [
+      { title: 'Load assessment: transformer selection', text: 'A new Transformers tab on the load assessment compares one to six duty transformers for the site maximum demand: size on the list, loading, loading with one unit out, rated current, impedance and fault level. You pick the row in the Use column; the basis (maximum loading, largest size, size list, voltage, vector group, type) is a table above it. Copy as Excel pastes the options table into a spreadsheet.' }
     ]
   },
   {

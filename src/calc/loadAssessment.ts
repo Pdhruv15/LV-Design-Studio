@@ -136,6 +136,13 @@ export interface LaBuildingType {
   acBasis?: AcBasis; // of its rows; absent: thermal
 }
 
+export interface LaTxStage {
+  /** Duty units of the option chosen in the Use column; absent: none chosen yet. */
+  duty?: number;
+  vector?: 'Dyn11' | 'Dyn1';
+  insulation?: 'cast resin' | 'oil';
+}
+
 /** The project's assessment (a full copy — library changes never move it). */
 export interface LoadAssessment {
   typeId: string;
@@ -160,6 +167,8 @@ export interface LoadAssessment {
   from?: LaFromBuilding;
   /** The density standard its spaces were taken from. */
   standard?: string;
+  /** Stage 2 of the supply chain: the transformer option the engineer picked (src/calc/laTransformers.ts). */
+  txStage?: LaTxStage;
   /** Group sheets (src/calc/loadGroups.ts). When present they are the load: the area schedule, services and custom loads above no longer drive the result. */
   groups?: LaGroup[];
   /** Columns hidden on the group sheets (a view choice; hidden columns still apply). */
@@ -459,7 +468,7 @@ export interface LaResult {
 
 /** The supply's size list in use: the one picked, else the catalogue (the market standard sizes while it is empty). */
 export const laSizeList = (s: LaSupply): TxSizeList => s.sizeList ?? (catalogueTxKva().length ? 'catalogue' : 'market');
-const txSizesOf = (s: LaSupply): number[] => {
+export const txSizesOf = (s: LaSupply): number[] => {
   const own = s.txSizes?.filter((x) => x > 0);
   return [...new Set(own?.length ? own : txSizeList(laSizeList(s)))].sort((a, b) => a - b);
 };
