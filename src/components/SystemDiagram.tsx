@@ -981,6 +981,27 @@ export default function SystemDiagram({
     // The design canvas opens readable (below); other diagrams open fitted.
     setVb((v) => ((!resizable && was.project !== project.id) || (v.x === 0 && v.y === 0 && v.w === was.w && v.h === was.h) ? { x: 0, y: 0, w: W, h: H } : v));
   }, [W, H, project.id, resizable, setVb]);
+  // The view moved to centre on `focus`. A diagram opened by another tab takes a pick made just now, not an old one.
+  const lastFocus = useRef<number | undefined>(focus && Date.now() - focus.n > 5000 ? focus.n : undefined);
+  const centredOn = useCallback((v: ViewBox): ViewBox => {
+    if (!focus) return v;
+    const pt = (() => {
+      return focus.kind === 'board'
+        ? layout.boards.find((n) => n.board.id === focus.id) && (() => { const n = layout.boards.find((m) => m.board.id === focus.id)!; return { x: n.x, y: n.busY - 30 }; })()
+        : layout.feeders.find((n) => n.feeder.id === focus.id)
+          ? (() => { const n = layout.feeders.find((m) => m.feeder.id === focus.id)!; return { x: n.x, y: n.busY + 40 }; })()
+          : (() => {
+              for (const r of layout.risers) {
+                const t = r.taps.find((m) => m.feeder.id === focus.id);
+                if (t) return { x: t.x, y: r.buswayY + 34 };
+              }
+              return undefined;
+            })();
+    })();
+    if (!pt) return v;
+    const w = Math.min(v.w, 1400), h = (w / v.w) * v.h;
+    return { x: pt.x - w / 2, y: pt.y - h / 2, w, h };
+  }, [focus, layout]);
   // The design canvas opens with readable text (at least 10 px), once per project, after its height has settled.
   const opened = useRef<string | undefined>(undefined);
   useLayoutEffect(() => {
@@ -988,8 +1009,9 @@ export default function SystemDiagram({
     if (!resizable || opened.current === project.id || !el?.clientWidth || !el.clientHeight) return;
     if (!fullScreen && !height && autoHeight === undefined) return;
     opened.current = project.id;
-    setVb(openingView(W, H, el.clientWidth, el.clientHeight, layout.roots[0]?.x));
-  }, [resizable, project.id, fullScreen, height, autoHeight, W, H, layout.roots, setVb]);
+    const open = openingView(W, H, el.clientWidth, el.clientHeight, layout.roots[0]?.x);
+    setVb(focus && Date.now() - focus.n < 5000 ? centredOn(open) : open);
+  }, [resizable, project.id, fullScreen, height, autoHeight, W, H, layout.roots, setVb, focus, centredOn]);
 
   // Show: a newly shown part is drawn fitted. This runs before the centring below, so a board picked outside the part
   // (which shows that board's part) is still centred on.
@@ -1002,24 +1024,11 @@ export default function SystemDiagram({
   }, [shown?.key, W, H, setVb]);
 
   // Centre on a panel or circuit picked in the results below the drawing.
-  const lastFocus = useRef<number | undefined>(undefined);
   useEffect(() => {
     if (!focus || focus.n === lastFocus.current) return;
     lastFocus.current = focus.n;
-    const pt = focus.kind === 'board'
-      ? layout.boards.find((n) => n.board.id === focus.id) && (() => { const n = layout.boards.find((m) => m.board.id === focus.id)!; return { x: n.x, y: n.busY - 30 }; })()
-      : layout.feeders.find((n) => n.feeder.id === focus.id)
-        ? (() => { const n = layout.feeders.find((m) => m.feeder.id === focus.id)!; return { x: n.x, y: n.busY + 40 }; })()
-        : (() => {
-            for (const r of layout.risers) {
-              const t = r.taps.find((m) => m.feeder.id === focus.id);
-              if (t) return { x: t.x, y: r.buswayY + 34 };
-            }
-            return undefined;
-          })();
-    if (!pt) return;
-    setVb((v) => { const w = Math.min(v.w, 1400), h = (w / v.w) * v.h; return { x: pt.x - w / 2, y: pt.y - h / 2, w, h }; });
-  }, [focus, layout, setVb]);
+    setVb(centredOn);
+  }, [focus, centredOn, setVb]);
   const lastFit = useRef(fit);
   useEffect(() => {
     if (fit === lastFit.current) return;
