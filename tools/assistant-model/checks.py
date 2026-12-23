@@ -254,7 +254,7 @@ def normalize_board_tag(raw: str) -> Optional[str]:
         if prefix in ("L", "F") and 0 <= n <= 40:
             return None
 
-    if prefix in ("MM", "KV", "KW"):
+    if prefix in ("MM", "KV", "KW", "THE"):
         return None
 
     padded = f"0{digits}" if len(digits) == 1 else digits

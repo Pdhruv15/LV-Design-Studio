@@ -329,6 +329,8 @@ export function normalizeBoardTag(raw: string): string | null {
   // Avoid confusing common unit tokens like "100A" (handled by starting with letters) or "4C"
   // or "MM2" / "KVA" etc.
   if (prefix === 'MM' || prefix === 'KV' || prefix === 'KW') return null;
+  // "the 2D drawing" is not a board called THE-02D.
+  if (prefix === 'THE') return null;
 
   const padded = digits.length === 1 ? `0${digits}` : digits;
   return `${prefix}-${padded}${suffix}`;
