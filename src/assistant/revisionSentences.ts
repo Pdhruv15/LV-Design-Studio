@@ -8,8 +8,9 @@ const LEAD =
 const VERB =
   '(?:issue|cut|log(?:\\s+submission)?|create|make|stamp|record|publish|tag|bump|freeze|raise|book|save|post|release|mark|lock\\s+in|freeze\\s+(?:the\\s+design\\s+)?and\\s+(?:stamp|issue|cut))';
 const KIND = '(?:(?:new|next|formal|tender|ifc|as-?built|submission|design)\\s+)*';
+// "as" joins, but not the "as" of "as-built".
 const NOTED =
-  '(?:for|as|under|called|named|marked|titled|labelled|(?:noted|described|tagged)\\s+as|with\\s+(?:the\\s+)?(?:description|note|title|name))';
+  '(?:for|as|under|called|named|marked|titled|labelled|(?:noted|described|tagged)\\s+as|with\\s+(?:the\\s+)?(?:description|note|title|name))(?!-)';
 
 const REVISION_RE = new RegExp(
   `^${LEAD}${VERB}\\s+(?:(?:a|an|the|one)\\s+)?${KIND}(?:revision|rev)(?:\\s+(?:snapshot|note))?(\\s*(?::|-|\\b${NOTED}\\b\\s*:?)\\s*|\\s+)(.+)$`,
