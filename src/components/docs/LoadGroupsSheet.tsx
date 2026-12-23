@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { ask } from '../ConfirmDialog';
 import { CheckedNum } from '../ui';
+import { LoadTransformersTab } from './LoadTransformersTab';
 import { siteSummary, siteSummaryTsv } from '../../calc/laSiteSummary';
 import type { LaResult, LoadAssessment } from '../../calc/loadAssessment';
 import {
@@ -56,11 +57,13 @@ export function LoadGroupsSheet({ a, r, onChange }: { a: LoadAssessment; r: LaRe
     <div className="lg-tabs" role="tablist">
       <button className={`lg-tab${tab === 'summary' ? ' on' : ''}`} role="tab" aria-selected={tab === 'summary'} onClick={() => setTab('summary')}>Summary</button>
       {groups.map((x, i) => <button key={x.id} className={`lg-tab${tab === x.id ? ' on' : ''}`} role="tab" aria-selected={tab === x.id} onClick={() => setTab(x.id)}>{groupLetter(i)} · {x.name}</button>)}
+      <button className={`lg-tab${tab === 'transformers' ? ' on' : ''}`} role="tab" aria-selected={tab === 'transformers'} onClick={() => setTab('transformers')}>Transformers</button>
       <button className="lg-tab add" onClick={() => addGroup('units')} title="A class of similar units: villas, flats, back of house">+ Add group</button>
       <button className="lg-tab add" onClick={() => addGroup('services')} title="Plant that does not repeat: fire pumps, chillers, lifts">+ Add services group</button>
     </div>
   );
 
+  if (tab === 'transformers') return <div>{tabs}<LoadTransformersTab a={{ ...a, groups }} r={r} onChange={onChange} /></div>;
   if (!g) return <div>{tabs}<SummaryTab a={a} r={r} groups={groups} onOpen={setTab} onChange={onChange} /></div>;
 
   const letter = groupLetter(gi);
