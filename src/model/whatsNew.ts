@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.573', date: '2026-12-23',
+    items: [
+      { title: 'Design CAD: MCP button on the command line', text: 'MCP, beside the command input, turns connections from your own AI program on or off: while on, it can read the project open in the app, run the calculations and open a view (the same switch as in Preferences). The copy button next to it copies the connection details to paste into that program: read only, or read and change saved projects after a preview. Desktop app only; off until you turn it on.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
     version: '2.570', date: '2026-12-23',
     items: [
       { title: 'Load schedule and Overview: one button each', text: 'The Load schedule opens from its own tab; the extra buttons on the SLD tab (Boards) and the Documents tab are gone. On the SLD, right-click a board to open its load schedule. Overview is on the Project tab only, no longer on Stages, Concept.' }

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, session, ipcMain, dialog, shell, screen } = require('electron');
+const { app, BrowserWindow, session, ipcMain, dialog, shell, screen, clipboard } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -223,6 +223,12 @@ const live = liveLink.createLiveLink({
 });
 handle('live:set', (_evt, on) => live.set(on === true));
 handle('live:status', () => live.status());
+// The MCP settings of this copy of the app, for the engineer's own AI program. Copied from here, so it also works when
+// Design CAD has a window of its own (a page may use the clipboard only while its window has the focus).
+handle('live:copyConfig', (_evt, write) => {
+  const script = isDev ? path.join(__dirname, '..', 'dist-cli', 'lvds.mjs') : path.join(process.resourcesPath, 'lvds', 'lvds.mjs');
+  clipboard.writeText(liveLink.connectionText({ execPath: process.execPath, script, write: write === true, appImage: process.env.APPIMAGE }));
+});
 handle('live:answer', (_evt, a) => {
   const ask = a && typeof a === 'object' ? liveAsks.get(a.id) : undefined;
   if (!ask) return;

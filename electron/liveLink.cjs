@@ -135,4 +135,15 @@ function createLiveLink({ dir, ask, onClients = () => {}, platform = process.pla
   return { start, stop, set: (on) => (on ? start() : stop()), status };
 }
 
-module.exports = { createLiveLink, socketPathFor, parseRequest, keyMatches, LIVE_FILE, METHODS, MAX_REQUEST_BYTES, ANSWER_MS, MAX_CLIENTS };
+/** The "mcpServers" entry an AI program needs to start `lvds mcp` from this copy of the app, as text to paste: the same
+ * as `lvds mcp-config` prints (src/headless/mcp.ts mcpConfig). Throws the reason when there is nothing to start. */
+function connectionText({ execPath, script, write, appImage }) {
+  // An AppImage is unpacked to a new temporary folder at each start: its paths would not work the next time.
+  if (appImage) throw new Error('the AppImage has no fixed place for the MCP server. Extract it (--appimage-extract) and start the app from that folder.');
+  if (!fs.existsSync(script)) throw new Error('the MCP server (lvds.mjs) is not in this copy of the app.');
+  return JSON.stringify({
+    mcpServers: { 'lv-design-studio': { command: execPath, args: [script, 'mcp', ...(write ? ['--write'] : [])], env: { ELECTRON_RUN_AS_NODE: '1' } } }
+  }, null, 2);
+}
+
+module.exports = { createLiveLink, connectionText, socketPathFor, parseRequest, keyMatches, LIVE_FILE, METHODS, MAX_REQUEST_BYTES, ANSWER_MS, MAX_CLIENTS };
