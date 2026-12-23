@@ -55,6 +55,7 @@ const uid = (p: string) => `${p}${Date.now().toString(36)}${Math.floor(Math.rand
 export default function LoadAssessmentView({ project, onChange, onStatus, onOpen }: { project: Project; onChange: (p: Project) => void; onStatus: (m: string) => void; onOpen?: (view: 'building' | 'database') => void }) {
   const [lib, setLibState] = useState<LaLibrary>(() => loadLaLibrary());
   const [editFactors, setEditFactors] = useState(false);
+  const [tab, setTab] = useState<'type' | 'groups' | 'supply'>('type');
   const [target, setTarget] = useState('');
   const types = useMemo(() => laTypes(lib), [lib]);
   const standards = laStandards(lib); // not memoised: the catalogue changes outside React state
@@ -174,6 +175,16 @@ export default function LoadAssessmentView({ project, onChange, onStatus, onOpen
       <div className="m">{hint}</div>{factors}
     </div>
   );
+  const kpis = (
+    <div className="la-kpis strip">
+      <div><b>{txt.power(r.connectedKw)}</b><span>Connected kW</span></div>
+      <div><b>{txt.power(r.mdKva)}</b><span>Maximum demand kVA</span></div>
+      <div><b>{f0(r.vaPerM2)}</b><span>VA/m² of GFA</span></div>
+      <div><b>{r.tx ? `${r.tx.count} × ${txt.plain(r.tx.kva)}` : '—'}</b><span>Transformers kVA (≤ {f0(a.supply.maxLoadingPct)} %, {a.supply.redundancy})</span></div>
+      <div><b>{r.generatorKva ? `${r.generatorCount > 1 ? `${r.generatorCount} × ` : ''}${txt.plain(r.generatorKva)}` : '—'}</b><span>Standby generator kVA</span></div>
+      <div><b>{r.incomerA ? txt.current(r.incomerA) : '—'}</b><span>LV incomer A / transformer</span></div>
+    </div>
+  );
   return (
     <Page
       title="Load assessment"
@@ -192,8 +203,13 @@ export default function LoadAssessmentView({ project, onChange, onStatus, onOpen
           </div>
         </section>
       )}
-      <div className="la-grid">
-        <div>
+      {kpis}
+      <div className="lg-tabs la-tabs" role="tablist">
+        {([['type', 'Building type'], ['groups', 'Load groups'], ['supply', 'Maximum demand & supply']] as const).map(([k, l], i) => (
+          <button key={k} className={`lg-tab${tab === k ? ' on' : ''}`} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}><span className="la-n">{i + 1}</span>{l}</button>
+        ))}
+      </div>
+      {tab === 'type' && (
           <section className="card la-sec">
             <h4><span className="la-n">1</span>Building type <span className="m">sets the space mix, services and diversities</span></h4>
             <div className="bi-grid" style={{ marginBottom: 10 }}>
@@ -224,8 +240,9 @@ export default function LoadAssessmentView({ project, onChange, onStatus, onOpen
               <label>Basement car park (m²)<Num value={a.parkingM2} onSet={(v) => patch({ parkingM2: v })} width={110} />{link?.figures[2].differs && <span className="la-under warn">Building: {f0(link.figures[2].building ?? 0)}</span>}</label>
             </div>
           </section>
+      )}
 
-          {grouped ? (
+      {tab === 'groups' && (grouped ? (
             <section className="card la-sec">
               <h4><span className="la-n">2</span>Load groups <span className="m">step 1 — the load; supply comes later</span></h4>
               <LoadGroupsSheet a={a} r={r} onChange={set} />
@@ -372,20 +389,11 @@ export default function LoadAssessmentView({ project, onChange, onStatus, onOpen
             </table>
             <div className="bi-actions"><button className="chip" onClick={() => patch({ custom: [...a.custom, { id: uid('c'), label: 'New load', qty: 1, kw: 1, diversity: 1, onGenerator: false }] })}>+ Load</button></div>
           </section>
-          </>)}
-        </div>
+          </>))}
 
-        <div>
-          <section className="card la-sec la-sticky">
-            <h4><span className="la-n">{grouped ? 3 : 4}</span>Maximum demand &amp; supply</h4>
-            <div className="la-kpis">
-              <div><b>{txt.power(r.connectedKw)}</b><span>Connected kW</span></div>
-              <div><b>{txt.power(r.mdKva)}</b><span>Maximum demand kVA</span></div>
-              <div><b>{f0(r.vaPerM2)}</b><span>VA/m² of GFA</span></div>
-              <div><b>{r.tx ? `${r.tx.count} × ${txt.plain(r.tx.kva)}` : '—'}</b><span>Transformers kVA (≤ {f0(a.supply.maxLoadingPct)} %, {a.supply.redundancy})</span></div>
-              <div><b>{r.generatorKva ? `${r.generatorCount > 1 ? `${r.generatorCount} × ` : ''}${txt.plain(r.generatorKva)}` : '—'}</b><span>Standby generator kVA</span></div>
-              <div><b>{r.incomerA ? txt.current(r.incomerA) : '—'}</b><span>LV incomer A / transformer</span></div>
-            </div>
+      {tab === 'supply' && (
+          <section className="card la-sec">
+            <div className="la-two"><div>
             <table className="bi-table la-table">
               <thead><tr><th>Category</th><th>Connected kW</th><th title="Edit to change">Diversity ✎</th><th>Demand kW</th><th style={{ width: '26%' }} /></tr></thead>
               <tbody>
@@ -407,6 +415,7 @@ export default function LoadAssessmentView({ project, onChange, onStatus, onOpen
             <div className={`la-flag ${r.inBand ? 'ok' : 'warn'}`}>
               {f0(r.vaPerM2)} VA/m² is {r.inBand ? 'inside' : 'outside'} the typical {f0(a.vaBand[0])}–{f0(a.vaBand[1])} VA/m² for “{a.typeLabel}”{r.inBand ? '.' : ' — check the area mix and services.'}
             </div>
+            </div><div>
             <ConceptToDesignTable project={project} here heading={<div className="m" style={{ margin: '10px 0 4px' }}><b>Concept to design</b></div>} />
 
             {project.boards.some((b) => b.generated?.startsWith('sp:')) && <div className="la-flag">The supply is planned in Space plan ({project.boards.filter((b) => b.generated?.startsWith('sp:tx:')).map((b) => b.id).join(', ')}). Creating MDBs here would add a second supply beside it: use Space plan → Create / Update supply.</div>}
@@ -463,9 +472,9 @@ export default function LoadAssessmentView({ project, onChange, onStatus, onOpen
                 <button className="chip" onClick={() => setLib({ ...lib, supply: a.supply, diversity: a.diversity }, 'Saved the supply settings and diversities as your library — new assessments start with them')}>Save supply &amp; diversity as my library</button>
               </div>
             </div>
+            </div></div>
           </section>
-        </div>
-      </div>
+      )}
     </Page>
   );
 }

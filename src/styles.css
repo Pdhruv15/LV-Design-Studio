@@ -1970,6 +1970,11 @@ svg .ph-tag.click{cursor:pointer}svg .ph-tag.click:hover rect{fill:color-mix(in 
 .la-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:14px;align-items:start}
 @media (max-width:1100px){.la-grid{grid-template-columns:1fr}}
 .la-sec{margin-bottom:14px}
+.la-kpis.strip{grid-template-columns:repeat(6,1fr)}
+@media (max-width:1100px){.la-kpis.strip{grid-template-columns:repeat(3,1fr)}}
+.la-tabs .lg-tab{display:flex;gap:8px;align-items:center}
+.la-two{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:1100px){.la-two{grid-template-columns:1fr}}
 .la-sec h4{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .la-sec h4 .m{font-weight:400;font-size:12px}
 .la-n{width:20px;height:20px;border-radius:50%;background:var(--acc);color:var(--on-acc);display:inline-grid;place-items:center;font-size:11px}
