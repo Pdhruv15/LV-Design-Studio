@@ -1340,6 +1340,27 @@ class NewOrderGuardTests(unittest.TestCase):
                 self.assertIsNotNone(out)
                 self.assertEqual(out["type"], "refused")
 
+    def test_refuses_adding_a_transformer_only(self) -> None:
+        for sentence in [
+            "create a step-down transformer TX-9 supplying MDB-12",
+            "please add a new transformer",
+            "can you add TX-2",
+            "pls create transformer TX-1 and SMDB-04",
+            "insert another cast resin transformer"
+        ]:
+            with self.subTest(sentence=sentence):
+                self.assertEqual((guard(sentence, new_order=True) or {}).get("reason"), "not-supported")
+        self.assertEqual(guard("add a 500 kVA transformer", new_order=True)["reason"], "engineering-value")
+        for sentence in [
+            "add a lighting circuit for the transformer room to DB-12",
+            "new project Transformer Works",
+            "add 1 DB in the transformer room",
+            "create TX-1 room lighting",
+            "show the transformer room boards"
+        ]:
+            with self.subTest(sentence=sentence):
+                self.assertIsNone(guard(sentence, new_order=True))
+
     def test_old_guard_is_unchanged(self) -> None:
         self.assertEqual(guard("pull up the entire scheme kVA demand")["reason"], "engineering-value")
         self.assertEqual(guard("shift DB-619 onto the MDB-615 rising main")["reason"], "edit")

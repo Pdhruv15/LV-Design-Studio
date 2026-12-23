@@ -2040,11 +2040,11 @@
 {"text":"put a 11 kV VCB incomer ahead of SMDB-536","refused":"not-supported"}
 {"text":"put a 22 kV VCB incomer ahead of MDB-520","refused":"not-supported"}
 {"text":"put a 11 kV VCB incomer ahead of MDB-615","refused":"not-supported"}
-{"text":"create a step-down transformer TX-3 supplying MDB-615","refused":null}
-{"text":"create a step-down transformer TX-3 supplying MDB-410","refused":null}
-{"text":"create a step-down transformer TX-5 supplying ESMDB-603","refused":null}
-{"text":"create a step-down transformer TX-8 supplying SMDB-628","refused":null}
-{"text":"create a step-down transformer TX-5 supplying SMDB-536","refused":null}
+{"text":"create a step-down transformer TX-3 supplying MDB-615","refused":"not-supported"}
+{"text":"create a step-down transformer TX-3 supplying MDB-410","refused":"not-supported"}
+{"text":"create a step-down transformer TX-5 supplying ESMDB-603","refused":"not-supported"}
+{"text":"create a step-down transformer TX-8 supplying SMDB-628","refused":"not-supported"}
+{"text":"create a step-down transformer TX-5 supplying SMDB-536","refused":"not-supported"}
 {"text":"insert an MV metering panel in Basement S/S","refused":"edit"}
 {"text":"insert an MV metering panel in North sub","refused":"edit"}
 {"text":"insert an MV metering panel in S/S 2","refused":"edit"}

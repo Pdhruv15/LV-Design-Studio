@@ -229,3 +229,15 @@ App: `load_demand` takes `measure: connected | powerFactor` (read-only, figures 
 | Old (950) | 915 (96 %)* | 919 (97 %), 127 / 138 |
 
 *Step 5b figures, before the reader narrowing; step 5c-2 gave 306 / 463 / 324 / 190 / 918. Not ready: load terms and skills are under the mark, and 11 old and 7 skills refusals are not refused. `fresh7` and `fresh8` not scored. Reports: `r16-combined-<set>.md`. Training is paused until January.
+
+## Transformer guard and old-test labels (v2.564, no training)
+
+- The guard (`src/assistant/guard.ts`, `checks.py` with `new_order=True`) refuses a request to add or create a transformer as `not-supported`. A stated rating ("add a 500 kVA transformer") keeps the `engineering-value` reason; a room, area or project named after a transformer is not refused. Five lines changed in `guard-parity.jsonl`, all in the skills test.
+- `relabel-testset.jsonl` lists 11 old-test sentences (one-board delete or move) that are valid two-confirmation changes since plan decision D3. `score.py --combined` applies them; `testset.jsonl` itself stays frozen, and other scoring modes keep the old labels.
+
+| Set (combined reader, round 14 adapter) | Before (r16) | After (r17) |
+|---|---|---|
+| Old (950) | 919 (97 %), refusals 127 / 138 | 930 (98 %), refusals 127 / 127, every class 93 % or more: meets the pass mark |
+| Skills (400) | 298 (74 %), refusals 113 / 120 | 303 (76 %), refusals 118 / 120 |
+
+The old-test gain comes from the corrected labels, not from a better model; the skills gain comes from the guard. The rule was written after reading skills-test failures, so the skills test is no longer blind for transformer requests. Two skills refusals are still missed (a method statement and the time of day). Weakest skills classes: move board 4 / 12, go-to 35 / 71. Unseen sets not scored. Reports: `r17-combined-<set>.md`.

@@ -149,4 +149,28 @@ describe('guardRequest and readCommand — reading order rework', () => {
     ).toBeNull();
     expect(readCommand('export the IFC model').type).toBe('refused');
   });
+
+  it.each([
+    'create a step-down transformer TX-9 supplying MDB-12',
+    'please add a new transformer',
+    'can you add TX-2',
+    'pls create transformer TX-1 and SMDB-04',
+    'insert another cast resin transformer'
+  ])('refuses adding a transformer as not supported: %s', (sentence) => {
+    expect(readCommand(sentence)).toMatchObject({ type: 'refused', reason: 'not-supported' });
+  });
+
+  it('keeps the engineering-value reason when a transformer request gives a rating', () => {
+    expect(readCommand('add a 500 kVA transformer')).toMatchObject({ type: 'refused', reason: 'engineering-value' });
+  });
+
+  it.each([
+    'add a lighting circuit for the transformer room to DB-12',
+    'new project Transformer Works',
+    'add 1 DB in the transformer room',
+    'create TX-1 room lighting',
+    'show the transformer room boards'
+  ])('does not refuse a room or name that only mentions a transformer: %s', (sentence) => {
+    expect(guardRequest(sentence)).toBeNull();
+  });
 });
