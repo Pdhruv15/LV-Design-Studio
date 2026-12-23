@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.562', date: '2026-12-23',
+    items: [
+      { title: 'Design CAD: Project-data tables (TABLE, DTABLE, TABLEUPDATE)', text: 'TABLE now lets you choose a live project data source — Luminaire schedule, DB load summary, Cable schedule, Tray schedule or Room schedule — in addition to a blank manual table. Or type DTABLE (DTB) on the command line, and run TABLEUPDATE (TBU) anytime to refresh placed tables in place in one undo step.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
     version: '2.561', date: '2026-12-23',
     items: [
       { title: 'Design CAD: Purge unused items (PU, -PURGE)', text: 'Remove unused user blocks (including nested blocks), empty drawn layers and unused text, dimension and multileader styles from the open drawing in one undo step. Open from File → Purge… or type PU / PURGE (or -PURGE on the command line).', action: 'cad', actionLabel: 'Open Design CAD' }
