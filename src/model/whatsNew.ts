@@ -18,9 +18,15 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.565', date: '2026-12-23',
+    version: '2.566', date: '2026-12-23',
     items: [
       { title: 'Assistant: open screens by their everyday names', text: 'The Project Assistant now understands names such as "circuit schedule", "one-line drawing", "2D CAD drawing", "BOQ takeoff" and "design defaults", with lead-ins such as "switch to" or "pull up".' }
+    ]
+  },
+  {
+    version: '2.565', date: '2026-12-23',
+    items: [
+      { title: 'Load assessment: transformer selection', text: 'A new Transformers tab on the load assessment compares one to six duty transformers for the site maximum demand: size on the list, loading, loading with one unit out, rated current, impedance and fault level. You pick the row in the Use column; the basis (maximum loading, largest size, size list, voltage, vector group, type) is a table above it. Copy as Excel pastes the options table into a spreadsheet.' }
     ]
   },
   {
