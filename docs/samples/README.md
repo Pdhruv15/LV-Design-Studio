@@ -2,7 +2,7 @@
 
 | File | What it shows |
 |---|---|
-| `01-villa.lvds` | A G+1 villa: load schedule, SLD, voltage drop, short circuit, cable schedule, BOQ, lightning assessment, floor plans and lighting. One MDB feeds the roof SMDB (air conditioning), the ground floor DB and the first floor DB. Every page reads the same panels, circuits and rooms, so they always match |
+| `01-villa.lvds` | A G+1 villa: load schedule, SLD, voltage drop, short circuit, cable schedule, BOQ, lightning assessment, rooftop solar PV, floor plans and lighting. One MDB feeds the roof SMDB (air conditioning), the ground floor DB and the first floor DB. Every page reads the same panels, circuits and rooms, so they always match |
 | `02-villa-load-assessment.lvds` | A 3-bedroom villa: load assessment by room, with lighting, small power, HVAC, kitchen equipment and the EV charger as separate categories |
 
 Open one with File → Open, then Save as under a new name. The first one is also what **Explore sample** opens. All figures are typical design values to edit, not an authority's.
@@ -12,12 +12,15 @@ Open one with File → Open, then Save as under a new name. The first one is als
 | Study | Result |
 |---|---|
 | Voltage drop | Worst circuit 2.06 % (maid's bathroom water heater) against a 4 % limit |
-| Short circuit (F1 to F5) | MDB-1 12.47 kA, SMDB-RF 7.98 kA, DB-GF 9.89 kA, DB-FF 5.93 kA, end of the garage and garden lighting circuit 0.47 kA. The source is taken as 16 kA |
-| Cable schedule | 35 cables, all passing |
+| Short circuit (F1 to F5) | MDB-1 12.50 kA, SMDB-RF 8.00 kA, DB-GF 9.91 kA, DB-FF 5.94 kA, end of the garage and garden lighting circuit 0.47 kA. The source is taken as 16 kA |
+| Cable schedule | 36 cables, all passing |
 | BOQ | Quantities only: add your own price list for the rates |
+| Solar PV | On grid, no batteries: 15.4 kWp (28 modules of 550 W), one 15 kW three-phase inverter, 32 A way on MDB-1, about 25,500 kWh a year |
 | Lightning | Risk 3.99 × 10⁻⁷ against 1 × 10⁻⁵: no protection needed. Physical damage from a direct strike only. 18 × 14 m, 8.6 m high, 10 thunderstorm days a year; an engineer must verify the factors |
 
 Connected load 68.27 kW: roof SMDB 24.50, ground floor DB 29.19, first floor DB 14.58. Bathroom water heaters are 3 kW, the kitchen one 1.5 kW.
+
+The PV is the smaller of two limits. Roof: 154 m² of upper roof, half of it kept for the air conditioning units, water tank, access and shading, gives 15.4 kWp. Connected load: 68.27 kW. The utility's own limit and its interface protection, metering and approval rules are not checked here: confirm them before use.
 
 ## Villa: floor plans and lighting
 

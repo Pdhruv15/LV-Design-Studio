@@ -19,6 +19,7 @@ import { assess } from '../calc/loadAssessment';
 import { groupTotals } from '../calc/loadGroups';
 import { faultPointResults } from '../calc/faultPoints';
 import { buildBom } from '../calc/bom';
+import { sizePv } from '../calc/solar';
 import { lightningRisk, studyRiskInputs } from '../calc/lightningRisk';
 import { cableSchedule } from '../docs/schedules';
 import { readCadDrawing } from '../engines/cad/reader';
@@ -63,7 +64,7 @@ describe('sample 1: G+1 villa', () => {
     expect(villa.boards.map((b) => [b.id, b.kind, b.upstreamId, b.level?.level])).toEqual([
       ['MDB-1', 'MDB', undefined, 'G'], ['SMDB-RF', 'SMDB', 'MDB-1', 'R'], ['DB-GF', 'DB', 'MDB-1', 'G'], ['DB-FF', 'DB', 'MDB-1', '1']
     ]);
-    expect(villa.feeders.filter((f) => f.boardId === 'MDB-1').map((f) => f.feedsBoardId)).toEqual(['SMDB-RF', 'DB-GF', 'DB-FF']);
+    expect(villa.feeders.filter((f) => f.boardId === 'MDB-1').map((f) => f.feedsBoardId ?? f.loadType)).toEqual(['SMDB-RF', 'DB-GF', 'DB-FF', 'pv']);
     expect(villa.feeders.filter((f) => f.loadType === 'hvac').every((f) => f.boardId === 'SMDB-RF')).toBe(true);
     expect(villa.feeders.filter((f) => f.boardId === 'SMDB-RF').every((f) => f.loadType === 'hvac')).toBe(true);
   });
@@ -113,7 +114,7 @@ describe('sample 1: the studies on the same villa', () => {
 
   it('short circuit: every busbar and the longest final circuit, falling away from the 16 kA source', () => {
     const r = faultPointResults(villa);
-    expect(r.map((x) => [x.point.boardId ?? x.point.feederId, x.ikKa.toFixed(2)])).toEqual([['MDB-1', '12.47'], ['SMDB-RF', '7.98'], ['DB-GF', '9.89'], ['DB-FF', '5.93'], ['DB-GF-B2', '0.47']]);
+    expect(r.map((x) => [x.point.boardId ?? x.point.feederId, x.ikKa.toFixed(2)])).toEqual([['MDB-1', '12.50'], ['SMDB-RF', '8.00'], ['DB-GF', '9.91'], ['DB-FF', '5.94'], ['DB-GF-B2', '0.47']]);
     // Each board's outgoing breakers can break its fault level.
     for (const f of villa.feeders) expect(f.breakerIcuKa, f.id).toBeGreaterThanOrEqual(r.find((x) => x.point.boardId === f.boardId)!.ikKa);
     const ground = villa.feeders.filter((f) => f.boardId === 'DB-GF');
@@ -130,9 +131,20 @@ describe('sample 1: the studies on the same villa', () => {
   it('BOQ: the panels, armoured cable lengths and points of the schedule', () => {
     const bom = buildBom(villa), qty = (text: string) => bom.filter((i) => i.description.includes(text)).reduce((n, i) => n + i.qty, 0);
     expect(bom.filter((i) => i.section === 'A').reduce((n, i) => n + i.qty, 0)).toBe(4);
-    expect([qty('4C × 25 mm²'), qty('4C × 10 mm²'), qty('4C × 4 mm²')]).toEqual([30, 15, 69]);
+    expect([qty('4C × 25 mm²'), qty('4C × 10 mm²'), qty('4C × 4 mm²')]).toEqual([30, 45, 69]);
     const points = (t: 'ltg' | 's13') => villa.feeders.reduce((n, f) => n + (f.points?.[t] ?? 0), 0);
     expect([qty('Lighting point'), qty('13 A socket-outlet')]).toEqual([points('ltg'), points('s13')]);
+  });
+
+  it('solar PV: on grid, inside the roof area and the connected load, and drawn as sized', () => {
+    const r = sizePv(villa.pv!, villa.voltageV), connected = boardTotals(villa, 'MDB-1').connectedKw;
+    expect([r.status, r.panels, r.kwp, r.inverters * r.inverterKw]).toEqual(['ok', 28, 15.4, 15]);
+    expect(r.roofNeededM2).toBeLessThanOrEqual(villa.pv!.roofAreaM2!);
+    expect(r.kwp).toBeLessThan(connected);
+    const way = villa.feeders.find((f) => f.generation)!;
+    expect([way.boardId, way.loadKw, way.breakerRatingA]).toEqual(['MDB-1', 15, r.acBreakerA]);
+    expect(villa.upsSystems ?? []).toEqual([]); // no battery
+    expect(buildBom(villa).find((i) => i.description.includes('PV module'))?.qty).toBe(28);
   });
 
   it('lightning assessment: complete, and no protection needed for a direct strike', () => {

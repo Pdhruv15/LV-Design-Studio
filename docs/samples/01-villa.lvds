@@ -910,6 +910,23 @@
       "loadType": "sockets",
       "circuitPurpose": "sockets",
       "uid": "sample-villa-circuit-39"
+    },
+    {
+      "id": "PV-MDB-1",
+      "boardId": "MDB-1",
+      "name": "Solar PV 1 × 15 kW (15.4 kWp)",
+      "loadKw": 15,
+      "demandFactor": 1,
+      "powerFactor": 1,
+      "lengthM": 30,
+      "cableCsaMm2": 10,
+      "cores": 4,
+      "breakerRatingA": 32,
+      "breakerIcuKa": 25,
+      "loadType": "pv",
+      "generation": true,
+      "breakerType": "C",
+      "uid": "sample-villa-circuit-40"
     }
   ],
   "updatedAt": "2026-11-23T00:00:00.000Z",
@@ -3497,5 +3514,46 @@
   "boq": {
     "projectType": "new-installation",
     "includeSchedulePoints": true
+  },
+  "pv": {
+    "mode": "area",
+    "roofUsePct": 50,
+    "panel": {
+      "name": "Mono PERC 550 W (generic)",
+      "pmaxW": 550,
+      "vocV": 49.6,
+      "vmpV": 41.7,
+      "iscA": 14,
+      "impA": 13.2,
+      "betaVocPct": -0.27,
+      "gammaPmaxPct": -0.35,
+      "noctC": 45,
+      "lengthM": 2.278,
+      "widthM": 1.134,
+      "betaVmpPct": -0.35
+    },
+    "inverter": {
+      "name": "String inverter (generic)",
+      "acKw": 15,
+      "maxDcV": 1100,
+      "mpptMinV": 200,
+      "mpptMaxV": 1000,
+      "mppts": 2,
+      "maxInputA": 40,
+      "efficiencyPct": 98.2,
+      "phases": 3
+    },
+    "dcAcRatio": 1.2,
+    "peakSunHours": 5.8,
+    "tMinC": 10,
+    "tMaxC": 48,
+    "tAvgC": 35,
+    "soilingPct": 5,
+    "mismatchPct": 2,
+    "dcCablePct": 1.5,
+    "acCablePct": 1,
+    "gridKgPerKwh": 0.4,
+    "roofAreaM2": 154,
+    "boardId": "MDB-1"
   }
 }

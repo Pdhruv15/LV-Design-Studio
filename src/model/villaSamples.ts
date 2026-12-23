@@ -9,10 +9,12 @@ import { DEFAULT_ROOM_TYPES } from '../calc/building';
 import { LUMINAIRES, roomLighting, roomLightingDefaults, type RoomLightingResult } from '../calc/roomLighting';
 import { PLAN_H, PLAN_W, VILLA_PLANS, roomOutline, type PlanRoom } from './villaPlans';
 import type { LvPoint } from './cadDevices';
+import { pvToSld } from './pvFeeder';
+import { DEFAULT_INVERTER, DEFAULT_PANEL, PV_DEFAULTS, sizePv, type PvSystem } from '../calc/solar';
 
 /** The sample projects in docs/samples, made with the app's own functions, fixed ids and dates, so the files can be compared
  * byte for byte (villaSamples.test.ts); `npm run samples` writes them again.
- *  1. A G+1 villa: load schedule, SLD, voltage drop, short circuit, cable schedule, BOQ, lightning assessment, floor plans and
+ *  1. A G+1 villa: load schedule, SLD, voltage drop, short circuit, cable schedule, BOQ, lightning assessment, solar PV, floor plans and
  *     lighting. All read the same boards, circuits and rooms, so they cannot differ.
  *  2. A 3-bedroom villa: a load assessment by room, W/m² per category. */
 export const VILLA_FILE = '01-villa.lvds';
@@ -79,6 +81,14 @@ const LIGHTNING: LpsInputs = {
   }
 };
 
+/** Rooftop PV, on grid and without batteries. The upper roof is 154 m² on wall centrelines (18 × 14 m less the lower roof and
+ * the balcony); half is kept for the air conditioning units, water tank, access and shading. The roof is the smaller limit:
+ * the array and inverter stay well under the villa's connected load. Typical module and inverter values, to replace with the chosen products'. */
+export const VILLA_PV: PvSystem = {
+  ...PV_DEFAULTS, mode: 'area', targetKwp: undefined, roofAreaM2: 154, roofUsePct: 50, tariff: undefined,
+  panel: { ...DEFAULT_PANEL, betaVmpPct: -0.35 }, inverter: { ...DEFAULT_INVERTER, acKw: 15, mppts: 2 }
+};
+
 const BUILDING = 'villa';
 const at = (level: string) => ({ building: BUILDING, level });
 
@@ -135,7 +145,7 @@ export function villaSample(): Project {
     id: 'MDB-1', name: 'Main distribution board', kind: 'MDB', ratedCurrentA: 125, level: at('G'), location: 'Ground floor electrical room', ipRating: 'IP42', busbarMaterial: 'copper',
     supply: { fedFrom: 'Source', device: 'MCCB', ratingA: 125, faultKa: 16, meter: '3-PH', incomer: { cableCsaMm2: 50, lengthM: 20, cores: 4 } }
   };
-  return fixed({
+  const villa: Project = {
     ...start,
     building: VILLA_BUILDING,
     cadPlans: VILLA_PLANS.map((x) => ({ building: BUILDING, level: x.level, file: x.file, units: 4 })),
@@ -153,7 +163,10 @@ export function villaSample(): Project {
       })),
       ...finalCircuits(gf, GROUND), ...finalCircuits(ff, FIRST)
     ]
-  }, 'sample-villa');
+  };
+  const pv = pvToSld(villa, VILLA_PV, sizePv(VILLA_PV, villa.voltageV), mdb.id)!;
+  // The breaker of the solar study (1.25 × the inverter current) and a cable with a low voltage rise, as typed in practice.
+  return fixed({ ...pv.project, feeders: pv.project.feeders.map((f) => (f.generation ? { ...f, breakerRatingA: 32, breakerIcuKa: 25, cableCsaMm2: 10 } : f)) }, 'sample-villa');
 }
 
 // ---- 2. 3-bedroom villa: load assessment ----------------------------------------------------------------------------
