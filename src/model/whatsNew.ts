@@ -20,7 +20,7 @@ export const RELEASES: Release[] = [
   {
     version: '2.573', date: '2026-12-23',
     items: [
-      { title: 'New sample villa', text: 'Explore sample now opens a G+1 villa: one MDB, a roof SMDB for the air conditioning and one DB per floor. The load schedule and the SLD show the same panels, breakers and cables. The old demonstration project is gone.' }
+      { title: 'New sample villa', text: 'Explore sample now opens a G+1 villa: one MDB, a roof SMDB for the air conditioning and one DB per floor. The load schedule, SLD, voltage drop, short circuit, cable schedule, BOQ and lightning assessment all read the same panels and cables. The old demonstration project is gone.' }
     ]
   },
   {

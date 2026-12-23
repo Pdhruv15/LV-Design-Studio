@@ -3,7 +3,7 @@
   "id": "sample-villa",
   "schemaVersion": 5,
   "createdAt": "2026-11-23T00:00:00.000Z",
-  "name": "Sample 1 — G+1 villa, load schedule and SLD",
+  "name": "Sample 1 — G+1 villa, one project, all studies",
   "voltageV": 415,
   "frequencyHz": 50,
   "ambientC": 45,
@@ -913,5 +913,57 @@
       }
     ],
     "rooms": []
+  },
+  "faultPoints": [
+    {
+      "id": "F1",
+      "boardId": "MDB-1"
+    },
+    {
+      "id": "F2",
+      "boardId": "SMDB-RF"
+    },
+    {
+      "id": "F3",
+      "boardId": "DB-GF"
+    },
+    {
+      "id": "F4",
+      "boardId": "DB-FF"
+    },
+    {
+      "id": "F5",
+      "feederId": "DB-GF-B2",
+      "distanceM": 35
+    }
+  ],
+  "lightning": {
+    "lengthM": 16,
+    "widthM": 12,
+    "heightM": 8.6,
+    "method": "mesh",
+    "risk": {
+      "shape": "rectangle",
+      "thunderDays": 10,
+      "strikeRatio": 2,
+      "locationFactor": 0.5,
+      "fireRisk": 0.01,
+      "fireProvisions": 1,
+      "specialHazard": 1,
+      "typicalLoss": 0.01,
+      "tolerableRisk": 0.00001,
+      "damageProbability": {
+        "none": 1,
+        "IV": 0.2,
+        "III": 0.1,
+        "II": 0.05,
+        "I": 0.02
+      },
+      "sensitivity": 1.5
+    }
+  },
+  "boq": {
+    "projectType": "new-installation",
+    "includeSchedulePoints": true
   }
 }

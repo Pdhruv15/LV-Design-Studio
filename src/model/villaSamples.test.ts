@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import { createElement } from 'react';
@@ -15,6 +16,10 @@ import { PHASE_UNBALANCE_CHECK_PCT } from '../calc/phaseBalance';
 import { boardTotals } from '../calc/summary';
 import { assess } from '../calc/loadAssessment';
 import { groupTotals } from '../calc/loadGroups';
+import { faultPointResults } from '../calc/faultPoints';
+import { buildBom } from '../calc/bom';
+import { lightningRisk, studyRiskInputs } from '../calc/lightningRisk';
+import { cableSchedule } from '../docs/schedules';
 
 const DIR = path.resolve(process.cwd(), 'docs/samples');
 const WRITE = process.env.WRITE_SAMPLES === '1';
@@ -84,6 +89,47 @@ describe('sample 1: G+1 villa', () => {
     expect(drawn.sort()).toEqual(feeders.map((f) => [f.breakerRatingA, f.cores, f.cableCsaMm2, f.lengthM].join(' ')).sort());
     // A board carries the rating of the breaker that feeds it.
     for (const f of villa.feeders.filter((x) => x.feedsBoardId)) expect(villa.boards.find((b) => b.id === f.feedsBoardId)!.ratedCurrentA, f.id).toBe(f.breakerRatingA);
+  });
+});
+
+describe('sample 1: the studies on the same villa', () => {
+  const run = runCalculations(villa);
+
+  it('voltage drop: the worst circuit is well inside the 4 % limit', () => {
+    const worst = [...run.results].sort((a, b) => b.vdTotalPct - a.vdTotalPct)[0];
+    expect([worst.feeder.id, worst.vdTotalPct.toFixed(2)]).toEqual(['DB-GF-Y4', '1.42']);
+  });
+
+  it('short circuit: every busbar and the longest final circuit, falling away from the 16 kA source', () => {
+    const r = faultPointResults(villa);
+    expect(r.map((x) => [x.point.boardId ?? x.point.feederId, x.ikKa.toFixed(2)])).toEqual([['MDB-1', '12.47'], ['SMDB-RF', '7.98'], ['DB-GF', '9.89'], ['DB-FF', '5.93'], ['DB-GF-B2', '0.47']]);
+    // Each board's outgoing breakers can break its fault level.
+    for (const f of villa.feeders) expect(f.breakerIcuKa, f.id).toBeGreaterThanOrEqual(r.find((x) => x.point.boardId === f.boardId)!.ikKa);
+    const ground = villa.feeders.filter((f) => f.boardId === 'DB-GF');
+    expect(Math.max(...ground.map((f) => f.lengthM))).toBe(villa.feeders.find((f) => f.id === 'DB-GF-B2')!.lengthM);
+    expect(villa.faultPoints![4].distanceM).toBe(35);
+  });
+
+  it('cable schedule: one row per circuit, all passing', () => {
+    const { headers, rows } = cableSchedule(villa);
+    expect(rows).toHaveLength(villa.feeders.length);
+    expect(rows.every((row) => row[headers.indexOf('Status')] === 'PASS')).toBe(true);
+  });
+
+  it('BOQ: the panels, armoured cable lengths and points of the schedule', () => {
+    const bom = buildBom(villa), qty = (text: string) => bom.filter((i) => i.description.includes(text)).reduce((n, i) => n + i.qty, 0);
+    expect(bom.filter((i) => i.section === 'A').reduce((n, i) => n + i.qty, 0)).toBe(4);
+    expect([qty('4C × 25 mm²'), qty('4C × 10 mm²'), qty('4C × 4 mm²')]).toEqual([30, 15, 69]);
+    const points = (t: 'ltg' | 's13') => villa.feeders.reduce((n, f) => n + (f.points?.[t] ?? 0), 0);
+    expect([qty('Lighting point'), qty('13 A socket-outlet')]).toEqual([points('ltg'), points('s13')]);
+  });
+
+  it('lightning assessment: complete, and no protection needed for a direct strike', () => {
+    const r = lightningRisk(studyRiskInputs(villa.lightning!));
+    // 16 × 12 + 6 × 8.6 × (16 + 12) + 9π × 8.6² = 3727.97 m²; × 0.1 × 10 × 2 per km² × 0.5 × 10⁻⁴ loss
+    expect(r.collectionAreaM2).toBeCloseTo(3727.97, 2);
+    expect(r.rows[0].risk).toBeCloseTo(3.728e-7, 10);
+    expect(r).toMatchObject({ status: 'ok', minimum: 'none', sensitivityMinimum: 'none', missing: [] });
   });
 });
 

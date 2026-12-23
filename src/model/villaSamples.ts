@@ -4,12 +4,14 @@ import { fixed } from './startSamples';
 import { circuitWatts } from '../calc/loadSchedule';
 import { DEFAULT_TYPES, newAssessment } from '../calc/loadAssessment';
 import type { LaGroup } from '../calc/loadGroups';
+import type { LpsInputs } from '../calc/lightningProtection';
 
 /** The sample projects in docs/samples, made with the app's own functions, fixed ids and dates, so the files can be compared
  * byte for byte (villaSamples.test.ts); `npm run samples` writes them again.
- *  1. A G+1 villa: its load schedule and its SLD. Both read the same boards and circuits, so they cannot differ.
+ *  1. A G+1 villa: load schedule, SLD, voltage drop, short circuit, cable schedule, BOQ and lightning assessment. All read
+ *     the same boards and circuits, so they cannot differ.
  *  2. A 3-bedroom villa: a load assessment by room, W/m² per category. */
-export const VILLA_FILE = '01-villa-load-schedule-and-sld.lvds';
+export const VILLA_FILE = '01-villa.lvds';
 export const ASSESSMENT_FILE = '02-villa-load-assessment.lvds';
 
 // ---- 1. G+1 villa: load schedule and SLD ----------------------------------------------------------------------------
@@ -62,6 +64,16 @@ const AC: [string, number, number][] = [
   ['Bed 2 ducted AC', 4, 14]
 ];
 
+/** Preliminary lightning risk: a 16 × 12 m villa, 8.6 m to the top of the parapet, among houses of the same height. The
+ * factors are typical entries for a dwelling, for the engineer to verify against the applicable standard. */
+const LIGHTNING: LpsInputs = {
+  lengthM: 16, widthM: 12, heightM: 8.6, method: 'mesh',
+  risk: {
+    shape: 'rectangle', thunderDays: 10, strikeRatio: 2, locationFactor: 0.5, fireRisk: 0.01, fireProvisions: 1, specialHazard: 1, typicalLoss: 0.01,
+    tolerableRisk: 1e-5, damageProbability: { none: 1, IV: 0.2, III: 0.1, II: 0.05, I: 0.02 }, sensitivity: 1.5
+  }
+};
+
 const BUILDING = 'villa';
 const at = (level: string) => ({ building: BUILDING, level });
 
@@ -85,7 +97,7 @@ const feederTo = (b: Board, name: string, cableCsaMm2: number, lengthM: number):
 });
 
 export function villaSample(): Project {
-  const start = applyStartLevel(newProject('Sample 1 — G+1 villa, load schedule and SLD'), { level: 'source' });
+  const start = applyStartLevel(newProject('Sample 1 — G+1 villa, one project, all studies'), { level: 'source' });
   const gf: Board = { id: 'DB-GF', name: 'Ground floor DB', kind: 'DB', upstreamId: 'MDB-1', ratedCurrentA: 63, level: at('G'), location: 'Ground floor corridor', ipRating: 'IP42', pointWatts: WATTS, spareWays: spares('R4', 'R5', 'R7', 'Y7') };
   const ff: Board = { ...gf, id: 'DB-FF', name: 'First floor DB', ratedCurrentA: 40, spareWays: spares('Y2', 'B2'), level: at('1'), location: 'First floor corridor' };
   const roof: Board = { id: 'SMDB-RF', name: 'Roof SMDB (air conditioning)', kind: 'SMDB', upstreamId: 'MDB-1', ratedCurrentA: 63, level: at('R'), location: 'Roof', ipRating: 'IP65', busbarMaterial: 'copper' };
@@ -99,6 +111,10 @@ export function villaSample(): Project {
       { id: 'G', name: 'Ground floor', kind: 'ground', heightM: 4 }, { id: '1', name: 'First floor', kind: 'typical', heightM: 3.6 }, { id: 'R', name: 'Roof', kind: 'roof', heightM: 3 }
     ] }], rooms: [] },
     boards: [mdb, roof, gf, ff],
+    // Every busbar, and the far end of the longest final circuit (the lowest fault level).
+    faultPoints: [...[mdb, roof, gf, ff].map((b, i) => ({ id: `F${i + 1}`, boardId: b.id })), { id: 'F5', feederId: 'DB-GF-B2', distanceM: 35 }],
+    lightning: LIGHTNING,
+    boq: { projectType: 'new-installation', includeSchedulePoints: true },
     feeders: [
       feederTo(roof, 'Feeder to roof SMDB', 25, 20), feederTo(gf, 'Feeder to ground floor DB', 25, 10), feederTo(ff, 'Feeder to first floor DB', 10, 15),
       ...AC.map(([name, loadKw, lengthM], i): Feeder => ({

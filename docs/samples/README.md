@@ -2,10 +2,20 @@
 
 | File | What it shows |
 |---|---|
-| `01-villa-load-schedule-and-sld.lvds` | A G+1 villa: load schedule and SLD. One MDB feeds the roof SMDB (air conditioning), the ground floor DB and the first floor DB. Both pages read the same panels and circuits, so they always match |
+| `01-villa.lvds` | A G+1 villa: load schedule, SLD, voltage drop, short circuit, cable schedule, BOQ and lightning assessment. One MDB feeds the roof SMDB (air conditioning), the ground floor DB and the first floor DB. Every page reads the same panels and circuits, so they always match |
 | `02-villa-load-assessment.lvds` | A 3-bedroom villa: load assessment by room, with lighting, small power, HVAC, kitchen equipment and the EV charger as separate categories |
 
 Open one with File → Open, then Save as under a new name. The first one is also what **Explore sample** opens. All figures are typical design values to edit, not an authority's.
+
+## Villa: results of the studies
+
+| Study | Result |
+|---|---|
+| Voltage drop | Worst circuit 1.42 % (laundry sockets) against a 4 % limit |
+| Short circuit (F1 to F5) | MDB-1 12.47 kA, SMDB-RF 7.98 kA, DB-GF 9.89 kA, DB-FF 5.93 kA, end of the garage and garden lighting circuit 0.47 kA. The source is taken as 16 kA |
+| Cable schedule | 35 cables, all passing |
+| BOQ | Quantities only: add your own price list for the rates |
+| Lightning | Risk 3.73 × 10⁻⁷ against 1 × 10⁻⁵: no protection needed. Physical damage from a direct strike only. 16 × 12 m, 8.6 m high, 10 thunderstorm days a year; an engineer must verify the factors |
 
 ## Load assessment: areas and densities
 
