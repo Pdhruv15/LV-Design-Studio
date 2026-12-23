@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.565', date: '2026-12-23',
+    items: [
+      { title: 'Load assessment: transformer selection', text: 'A new Transformers tab on the load assessment compares one to six duty transformers for the site maximum demand: size on the list, loading, loading with one unit out, rated current, impedance and fault level. You pick the row in the Use column; the basis (maximum loading, largest size, size list, voltage, vector group, type) is a table above it. Copy as Excel pastes the options table into a spreadsheet.' }
+    ]
+  },
+  {
     version: '2.564', date: '2026-12-23',
     items: [
       { title: 'Assistant: clear answer when asked to add a transformer', text: 'The Project Assistant cannot add transformers. It now says so, instead of possibly reading the request as another command.' }

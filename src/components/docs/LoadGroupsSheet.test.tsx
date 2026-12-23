@@ -60,6 +60,24 @@ describe('Load groups: summary and sheets', () => {
     expect(latest.supply.sparePct).toBe(20);
   });
 
+  it('the Transformers tab lists six options; the Use column keeps the engineer\'s choice and the basis moves the options', async () => {
+    await show(base());
+    await click(tab('Transformers'));
+    expect(host.textContent).toContain('Site maximum demand');
+    const rows = () => host.querySelectorAll('.lg-table')[1].querySelectorAll('tbody tr');
+    expect(rows()).toHaveLength(6);
+    const use = host.querySelector('select[aria-label="Use option T1"]') as HTMLSelectElement;
+    await act(async () => { use.value = 'use'; use.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect(latest.txStage?.duty).toBe(1);
+    expect(host.textContent).toContain('Chosen: 1 ×');
+    const load = host.querySelector('.lg-table input.bi-num') as HTMLInputElement;
+    await type(load, '50');
+    expect(latest.supply.maxLoadingPct).toBe(50);
+    const vec = host.querySelector('select[aria-label="Vector group"]') as HTMLSelectElement;
+    await act(async () => { vec.value = 'Dyn1'; vec.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect(latest.txStage?.vector).toBe('Dyn1');
+  });
+
   it('shows a group sheet with its group values, its unit types and its items', async () => {
     await show(base());
     await click(tab('Villas'));
