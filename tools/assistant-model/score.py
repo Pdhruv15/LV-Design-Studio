@@ -29,6 +29,8 @@ os.environ["TRANSFORMERS_OFFLINE"] = "1"
 HERE = Path(__file__).resolve().parent
 DEFAULT_MODEL_DIR = HERE / ".venv" / "model"
 TESTSET_PATH = HERE / "testset.jsonl"
+# Old-test lines whose right reading changed (one-board delete / move is a command now); used by --combined only.
+RELABEL_TESTSET_PATH = HERE / "relabel-testset.jsonl"
 TRAIN_SEED_PATH = HERE / "train-seed.jsonl"
 REVIEW_MD_PATH = HERE / "review.md"
 PROMPT_PATH = HERE / "prompt.txt"
@@ -149,6 +151,15 @@ def load_jsonl(path: Path) -> List[Dict[str, Any]]:
                 continue
             rows.append(json.loads(line))
     return rows
+
+
+def apply_relabels(rows: List[Dict[str, Any]], relabels: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Replace the expected reading of the listed sentences; the frozen test file itself is not edited."""
+    by_text = {r["text"]: r["expected"] for r in relabels}
+    missing = set(by_text) - {r["text"] for r in rows}
+    if missing:
+        raise ValueError(f"relabel lines not in the test set: {sorted(missing)}")
+    return [{**r, "expected": by_text[r["text"]]} if r["text"] in by_text else r for r in rows]
 
 
 def load_review_sentences(path: Path) -> Set[str]:
@@ -752,6 +763,8 @@ def main() -> int:
     from mlx_lm.sample_utils import make_sampler
 
     test_rows = load_jsonl(testset_path)
+    if args.combined and not is_custom_testset:
+        test_rows = apply_relabels(test_rows, load_jsonl(RELABEL_TESTSET_PATH))
     review_sentences = set() if is_custom_testset else load_review_sentences(REVIEW_MD_PATH)
     eval_rows = select_subset(test_rows, args.limit)
 

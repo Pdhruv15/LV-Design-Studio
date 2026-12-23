@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.564', date: '2026-12-23',
+    items: [
+      { title: 'Assistant: clear answer when asked to add a transformer', text: 'The Project Assistant cannot add transformers. It now says so, instead of possibly reading the request as another command.' }
+    ]
+  },
+  {
     version: '2.563', date: '2026-12-23',
     items: [
       { title: 'Design CAD: Edit polyline (PE), Lengthen (LEN) and Reverse (REV)', text: 'PEDIT (PE) converts lines or arcs to polylines and edits Close/Open, Join, Width, Fit, Decurve and Reverse. LENGTHEN (LEN) queries or sets the length of lines, open polylines, cable routes and arcs by Delta, Percent or Total. REVERSE (REV) reverses vertex direction while keeping tray and cable route metadata.', action: 'cad', actionLabel: 'Open Design CAD' }

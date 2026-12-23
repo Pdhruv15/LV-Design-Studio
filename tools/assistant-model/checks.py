@@ -465,6 +465,10 @@ _NEW_MV_EQUIPMENT_RE = re.compile(
     r"\bmv[-\s]?(?:unit|swg|switchgear|panel|ring|cable)\b|\bmv-[a-z0-9-]+\b|\brmus?\b|\bring\s+main\s+units?\b|\b\d+(?:\.\d+)?\s*kv\b",
     re.IGNORECASE,
 )
+_NEW_CREATE_TRANSFORMER_RE = re.compile(
+    r"\b(?:add|create|insert|place|draw|make|new|include|provide)\s+(?:(?:a|an|the|new|another|one|two|three|second|spare|extra|\d+|nos?\.?|step-?\s?(?:down|up)|main|power|distribution|isolation|auxiliary|dry[-\s]type|cast[-\s]resin|oil(?:[-\s](?:type|filled|immersed))?|mv|lv)\s+)*(?:transformers?|tx(?:-?\d+)?)\b(?!-?\d|\s+(?:rooms?|rm|yard|building|house|hall|bay|area|lights?|lighting|fans?|vent\w*|works|tower)\b)",
+    re.IGNORECASE,
+)
 _NEW_EXPORT_FORMAT_RE = re.compile(
     r"\b(?:csv|xlsx?|pdf|hard\s*copy|hardcopy|dump)\b"
     r"|\b(?:e-?mail|mail|send|share)\b[^.]*\b(?:report|schedule|sheet|summary|table|figures|numbers)\b",
@@ -1004,7 +1008,7 @@ def _guard_clause_new(clause: str, loose_change: bool) -> Optional[Dict[str, Any
     if _is_engineering_value_new(lower) and not is_read_only_figure_question(lower):
         return _refused("engineering-value", MSG_ENGINEERING_VALUE)
     probe = re.sub(r"\bifc\b", " ", lower) if _NEW_REVISION_CONTEXT_RE.search(lower) else lower
-    if _NEW_UNSUPPORTED_ACTION_RE.search(probe):
+    if _NEW_UNSUPPORTED_ACTION_RE.search(probe) or _NEW_CREATE_TRANSFORMER_RE.search(lower):
         return _refused("not-supported", MSG_NOT_SUPPORTED)
     if _total_requested_boards(stripped_lead) > DEFAULT_MAX_BOARDS:
         return _refused("too-many", MSG_TOO_MANY)

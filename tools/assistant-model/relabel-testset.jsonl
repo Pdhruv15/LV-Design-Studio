@@ -1,0 +1,11 @@
+{"file":"testset.jsonl","text":"delete SMDB-02","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"SMDB-02"}}}
+{"file":"testset.jsonl","text":"remove DB-04","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-04"}}}
+{"file":"testset.jsonl","text":"drop DB-11 from the project","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-11"}}}
+{"file":"testset.jsonl","text":"erase SMDB-12","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"SMDB-12"}}}
+{"file":"testset.jsonl","text":"shift EDB-11 under EMDB-11","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"EDB-11","to":"EMDB-11"}}}
+{"file":"testset.jsonl","text":"reparent DB-17 to SMDB-14","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-17","to":"SMDB-14"}}}
+{"file":"testset.jsonl","text":"remove SMDB-11","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"SMDB-11"}}}
+{"file":"testset.jsonl","text":"delete DB-14","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-14"}}}
+{"file":"testset.jsonl","text":"remove DB-11","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-11"}}}
+{"file":"testset.jsonl","text":"remove DB-19","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-19"}}}
+{"file":"testset.jsonl","text":"remove DB-12","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-12"}}}
