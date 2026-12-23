@@ -268,3 +268,20 @@ Why the model refused these: 49 `train.jsonl` lines such as "reassign MDB-42 und
 | Create / change (479) | 458 (96 %) | 459 (96 %), refusals 120 / 120 |
 
 The five design misses are all "supply X downstream of Y". The patterns were written after reading the failures, so these tests are not blind checks of them. Unseen sets not scored. Reports: `r19-combined-<set>.md`.
+
+## Refusal reasons (v2.568, no training)
+
+The guard (`guard.ts`, `checks.py` with `new_order=True`) gives the right reason for more refusals. Main cause: "MV" was read as the short verb "mv" (move), so "add a generator to the MV bus" got the message about renaming panels. Now:
+
+- "MV" is the verb only before a board tag or "all / every / each"; otherwise it is equipment and `not-supported`. A size, rating or setting on MV equipment is `engineering-value`.
+- "Change ... to <number>" on an incomer, cable, breaker, load, demand or factor is `engineering-value`, not `edit`.
+- Unit conversion, "draft / write a ..." and the time of day are `not-supported`.
+
+Over the train, valid and test files (not the unseen sets) 277 lines changed outcome; all now match their label and none got worse.
+
+| Set (combined reader, round 14 adapter) | Before (skills: r19; load: r16) | After (r20) |
+|---|---|---|
+| Skills (400) | 339 (85 %), refusals 118 / 120, right reason 95 / 120 | 362 (90 %), refusals 120 / 120, right reason 118 / 120 |
+| Load (220) | 203 (92 %), refusals 70 / 70 | 204 (93 %), refusals 70 / 70 |
+
+The other test sets have no changed guard outcome and were not rescored. The skills failures were read before writing the rules, so that test is not a blind check of them. Left in skills: revision descriptions (10), go-to (8), "cascade X under Y" as add board (5), board list by type and feed (7). Unseen sets not scored. Reports: `r20-combined-<set>.md`.

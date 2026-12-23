@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.568', date: '2026-12-23',
+    items: [
+      { title: 'Assistant: the right reason when it cannot help', text: 'Requests on MV equipment, unit conversion and letter writing now get "not supported", and a request to change a rating, load or power factor gets the note on engineering values, instead of a message about renaming panels.' }
+    ]
+  },
+  {
     version: '2.567', date: '2026-12-23',
     items: [
       { title: 'Assistant: opens the Load schedule and the SLD directly', text: 'Asking the Project Assistant for "the load schedule" or "the SLD" now opens that page at once instead of offering a list. The cable and equipment schedules open by their own names.' }
