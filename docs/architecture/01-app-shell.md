@@ -135,7 +135,7 @@ The 47 routes below were checked against `src/views.ts`, the workspace render an
 **Open a project**
 1. Projects page `onOpen` → `App.openProject` → `guard` (asks about unsaved changes via `UnsavedDialog`).
 2. `loadProjectStamped` → `App.loadIntoApp`: `checkProjectShape`, `normalised`, `history.load`, `cadS.projectOpened`, `setRun(runCalculations(opened))`, merge presets, `setView('dashboard')`.
-3. `useEffect([project.id])` sets the ribbon tab of the design stage (`tabForStage`).
+3. `useEffect([project.id])` sets the ribbon tab of the page shown (`tabForView`): Project for the Overview, the design stage's tab for a page of that stage.
 
 **Navigate**
 1. A ribbon button calls `a.onView(v)` → `App.setView` → `setViewState(v)` and `setRibbonTab(tabForView(v, tab))`.

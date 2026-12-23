@@ -28,3 +28,20 @@ export const DOCUMENTS: [MainView, string][] = [
   ['revisions', 'Revisions'],
   ['submissions', 'Submissions']
 ];
+
+/** Pages the ⌘K palette can open, named as on the ribbon. */
+export const PALETTE_PAGES: [MainView, string][] = [
+  ['design', 'Design (SLD)'], ['cad', 'Design CAD'], ['dashboard', 'Overview'], ['building', 'Building'], ['load-assessment', 'Load assessment'], ['load-schedule', 'Load schedule'], ['sheets', 'Sheets'], ['specification', 'Specification'], ['panels', 'Panels'], ['mv-side', 'MV side'],
+  ['space-planning', 'Space plan'], ['substation-area', 'Substation area'], ['enclosure', 'Enclosure sizing'], ['earth-schematic', 'Earth pits'],
+  ['busbar', 'Busbar riser'], ['calculators', 'Quick calcs'], ['voltage-drop', 'Voltage drop'], ['engines', 'Load flow'], ['earthing', 'Earthing'],
+  ['coordination', 'Protection coordination'], ['selection', 'Breaker & cable selection'], ['sizing', 'Transformer & generator sizing'], ['pfc', 'Power factor'],
+  ['ups', 'UPS & battery'], ['solar', 'Solar PV'], ['lightning', 'Lightning protection'], ['drawings', 'Drawings'], ['drawing-register', 'Drawing register'],
+  ['cable-schedule', 'Cable schedule'], ['cable-tray', 'Cable trays'], ['equipment', 'Equipment schedule'], ['boq', 'Bill of quantities (BOQ)'],
+  ['study-reports', 'Study reports'], ['report', 'Calculation report'], ['revisions', 'Revisions'], ['modifications', 'Changes'], ['review', 'Review'],
+  ['elv', 'ELV systems'], ['inbox', 'Inbox'],
+  ['received-docs', 'Received documents'], ['submissions', 'Submissions'], ['parameters', 'Parameters'], ['titleblock', 'Title block'], ['database', 'Database'],
+  ['design-references', 'Design references'], ['help', 'Help']
+];
+
+/** A page's name, as on the ribbon. */
+export const viewName = (v: MainView): string => PALETTE_PAGES.find(([x]) => x === v)?.[1] ?? '';

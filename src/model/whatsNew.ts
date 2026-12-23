@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.574', date: '2026-12-23',
+    items: [
+      { title: 'Overview: the next step first', text: 'The Overview now starts with one next step worked out from your stage checklist and to-do list, then the design stage, five key figures, the to-do list and the charts. Click a stage to see its checklist. Scope, project folder and more figures (studies, connected load, capacitors, cables, load per level) are folded to one line each; what you open stays open on this computer. A project with no loads yet offers three ways to start instead of empty charts.' },
+      { title: 'Project tab: four groups', text: 'File, This project, Set up, and You and this computer. Save as, Export JSON and Share sample are under the arrow of Save; Undo and Redo are small, beside it. The SLD and Design CAD open from their own tabs. A project now opens on the Project tab, with its Overview.' }
+    ]
+  },
+  {
     version: '2.570', date: '2026-12-23',
     items: [
       { title: 'Load schedule and Overview: one button each', text: 'The Load schedule opens from its own tab; the extra buttons on the SLD tab (Boards) and the Documents tab are gone. On the SLD, right-click a board to open its load schedule. Overview is on the Project tab only, no longer on Stages, Concept.' }
