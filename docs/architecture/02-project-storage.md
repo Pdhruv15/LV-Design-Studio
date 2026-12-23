@@ -46,7 +46,9 @@ panels, circuits and about 100 optional sections) and keeps that project safe:
 | `src/components/ProjectSettings.tsx` | screen | `ProjectSettings` | Design-basis modal (V, Hz, ambient, VD limit, study targets, form header data, design rules). Mainly 03-parameters-rules. |
 | `src/components/ProjectDetailsDialog.tsx` | screen | `ProjectDetailsDialog` | Name, status, parties, tags, notes from the Projects list. |
 | `src/components/AnonymizedSampleDialog.tsx` | screen | `AnonymizedSampleDialog` | Saves the anonymized JSON or its calculation-report PDF. |
-| `src/data/sampleProject.ts` | model | `sampleProject` | Demonstration project opened at start-up. |
+| `src/data/villaSample.ts` | model | `villaSample` | The G+1 villa opened at start-up and from Explore sample: `docs/samples/01-villa-load-schedule-and-sld.lvds`. |
+| `src/model/villaSamples.ts` | model | `villaSample`, `assessmentSample` | Builds the sample projects in `docs/samples`; `npm run samples` writes them again, `villaSamples.test.ts` keeps them current. |
+| `src/data/sampleProject.ts` | test data | `sampleProject` | Used by the tests only. |
 | `src/util/files.ts` | report | `saveText`, `saveBinary`, `saveBinaryAt`, `toCsv`, `savePdf`, `renderPdf`, `pdfAuthor` | Save dialogs / downloads used by backup and anonymized export (mostly 25-reports-exports). |
 | `src/util/webApp.ts:92` | store | `chooseProjectFile`, `downloadProjectFile`, `backupContents` | Browser open / download of a project JSON. |
 | `src/util/sanitize.ts` | model | `sanitizeSvg`, `sanitizedSvgFragment` | DOMPurify "second line" before project text reaches the page. |

@@ -68,7 +68,7 @@ const edit = () => act(async () => ribbon!.a.onRoute('before-ifc'));
 const open = (view: Parameters<NonNullable<typeof ribbon>['a']['onView']>[0]) => act(async () => ribbon!.a.onView(view));
 const crash = (why: string) => {
   fail.ribbon = why;
-  return open('dashboard');
+  return open('building'); // a page other than the Overview the project opens on, so the ribbon is drawn again
 };
 
 beforeEach(() => {

@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.573', date: '2026-12-23',
+    items: [
+      { title: 'New sample villa', text: 'Explore sample now opens a G+1 villa: one MDB, a roof SMDB for the air conditioning and one DB per floor. The load schedule and the SLD show the same panels, breakers and cables. The old demonstration project is gone.' }
+    ]
+  },
+  {
     version: '2.570', date: '2026-12-23',
     items: [
       { title: 'Load schedule and Overview: one button each', text: 'The Load schedule opens from its own tab; the extra buttons on the SLD tab (Boards) and the Documents tab are gone. On the SLD, right-click a board to open its load schedule. Overview is on the Project tab only, no longer on Stages, Concept.' }

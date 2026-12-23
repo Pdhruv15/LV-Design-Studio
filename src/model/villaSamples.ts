@@ -1,0 +1,166 @@
+import { newProject, type Board, type Feeder, type LoadType, type PointType, type Project, type SpareWay } from '../types';
+import { applyStartLevel } from './startLevel';
+import { fixed } from './startSamples';
+import { circuitWatts } from '../calc/loadSchedule';
+import { DEFAULT_TYPES, newAssessment } from '../calc/loadAssessment';
+import type { LaGroup } from '../calc/loadGroups';
+
+/** The sample projects in docs/samples, made with the app's own functions, fixed ids and dates, so the files can be compared
+ * byte for byte (villaSamples.test.ts); `npm run samples` writes them again.
+ *  1. A G+1 villa: its load schedule and its SLD. Both read the same boards and circuits, so they cannot differ.
+ *  2. A 3-bedroom villa: a load assessment by room, W/m² per category. */
+export const VILLA_FILE = '01-villa-load-schedule-and-sld.lvds';
+export const ASSESSMENT_FILE = '02-villa-load-assessment.lvds';
+
+// ---- 1. G+1 villa: load schedule and SLD ----------------------------------------------------------------------------
+
+/** Watts per point of both DBs (the WATT / UNIT row). */
+const WATTS: Partial<Record<PointType, number>> = { ltg: 60, exfan: 40, s13: 250, wh: 1500, cooker: 6000, s15: 1500, pump: 750 };
+
+/** A final circuit: its slot (phase and way), name, points and cable length (m). */
+type Row = [slot: string, name: string, points: Partial<Record<PointType, number>>, lengthM: number, type: LoadType];
+
+// Ways 1 and 2 are lighting and the rest power, so no ELCB (one per two ways) mixes them.
+const GROUND: Row[] = [
+  ['R1', 'Majlis and powder room lighting', { ltg: 12, exfan: 1 }, 20, 'lighting'],
+  ['Y1', 'Living room lighting', { ltg: 12 }, 18, 'lighting'],
+  ['B1', 'Kitchen and laundry lighting', { ltg: 9, exfan: 2 }, 15, 'lighting'],
+  ['R2', 'Guest bedroom and bathroom lighting', { ltg: 8, exfan: 1 }, 22, 'lighting'],
+  ['Y2', "Maid's and driver's rooms lighting", { ltg: 8, exfan: 1 }, 25, 'lighting'],
+  ['B2', 'Garage, pump room and garden lighting', { ltg: 14 }, 35, 'lighting'],
+  ['R3', 'Cooker', { cooker: 1 }, 15, 'general'],
+  ['Y3', 'Kitchen sockets', { s13: 6 }, 15, 'sockets'],
+  ['B3', 'Kitchen water heater', { wh: 1 }, 15, 'general'],
+  ['Y4', 'Laundry sockets', { s15: 2 }, 16, 'sockets'],
+  ['B4', 'Majlis sockets', { s13: 6 }, 22, 'sockets'],
+  ['Y5', 'Guest bathroom water heater', { wh: 1 }, 24, 'general'],
+  ['B5', 'Living room sockets', { s13: 6 }, 20, 'sockets'],
+  ['R6', "Maid's, driver's and garage sockets", { s13: 6 }, 28, 'sockets'],
+  ['Y6', 'Guest bedroom sockets', { s13: 4 }, 24, 'sockets'],
+  ['B6', "Maid's bathroom water heater", { wh: 1 }, 26, 'general'],
+  ['B7', 'Water pump', { pump: 1 }, 30, 'motor']
+];
+const FIRST: Row[] = [
+  ['R1', 'Bedroom 1 and bathroom lighting', { ltg: 10, exfan: 1 }, 18, 'lighting'],
+  ['Y1', 'Bedroom 2 and bathroom lighting', { ltg: 10, exfan: 1 }, 20, 'lighting'],
+  ['B1', 'Corridor and stair lighting', { ltg: 8 }, 15, 'lighting'],
+  ['R2', 'Balcony and roof lighting', { ltg: 8 }, 28, 'lighting'],
+  ['R3', 'Bathroom 1 water heater', { wh: 1 }, 18, 'general'],
+  ['Y3', 'Bathroom 2 water heater', { wh: 1 }, 20, 'general'],
+  ['B3', 'Bedroom 1 sockets', { s13: 6 }, 18, 'sockets'],
+  ['R4', 'Corridor sockets', { s13: 4 }, 15, 'sockets'],
+  ['Y4', 'Bedroom 2 sockets', { s13: 6 }, 20, 'sockets'],
+  ['B4', 'Pantry sockets', { s13: 6 }, 16, 'sockets']
+];
+const spares = (...slots: string[]): SpareWay[] => slots.map((s, i) => ({ id: `sp${i + 1}`, kind: 'spare', phase: s[0] as 'R', way: Number(s.slice(1)), ratingA: 20 }));
+/** The ducted split units on the roof (names short enough for the SLD): name, electrical kW, cable length (m). All three-phase. */
+const AC: [string, number, number][] = [
+  ['Majlis ducted AC', 5.5, 15],
+  ['Living ducted AC', 6.5, 12],
+  ['Guest/staff AC', 4.5, 18],
+  ['Bed 1 ducted AC', 4, 10],
+  ['Bed 2 ducted AC', 4, 14]
+];
+
+const BUILDING = 'villa';
+const at = (level: string) => ({ building: BUILDING, level });
+
+/** Breaker (A) and cable (mm²) of a final circuit by its type. The test runs the app's checks on every one. */
+const SIZE: Partial<Record<LoadType, [breakerA: number, csaMm2: number]>> = { lighting: [10, 2.5], sockets: [20, 4], general: [20, 4], motor: [16, 4] };
+const COOKER: [number, number] = [32, 10];
+
+function finalCircuits(board: Board, rows: Row[]): Feeder[] {
+  return rows.map(([slot, name, points, lengthM, loadType]) => {
+    const [breakerRatingA, cableCsaMm2] = points.cooker ? COOKER : SIZE[loadType]!;
+    const f: Feeder = {
+      id: `${board.id}-${slot}`, boardId: board.id, name, room: name, points, loadKw: 0, demandFactor: 1, powerFactor: loadType === 'general' ? 1 : 0.9, lengthM,
+      cableCsaMm2, cores: 2, breakerRatingA, breakerIcuKa: 10, phase: slot[0] as 'R' | 'Y' | 'B', way: Number(slot.slice(1)), loadType, circuitPurpose: loadType === 'sockets' ? 'sockets' : 'fixed'
+    };
+    return { ...f, loadKw: circuitWatts(f, board) / 1000 };
+  });
+}
+
+const feederTo = (b: Board, name: string, cableCsaMm2: number, lengthM: number): Feeder => ({
+  id: `INC-${b.id}`, boardId: 'MDB-1', name, loadKw: 0, demandFactor: 1, powerFactor: 0.9, lengthM, cableCsaMm2, cores: 4, breakerRatingA: b.ratedCurrentA!, breakerIcuKa: 25, feedsBoardId: b.id
+});
+
+export function villaSample(): Project {
+  const start = applyStartLevel(newProject('Sample 1 — G+1 villa, load schedule and SLD'), { level: 'source' });
+  const gf: Board = { id: 'DB-GF', name: 'Ground floor DB', kind: 'DB', upstreamId: 'MDB-1', ratedCurrentA: 63, level: at('G'), location: 'Ground floor corridor', ipRating: 'IP42', pointWatts: WATTS, spareWays: spares('R4', 'R5', 'R7', 'Y7') };
+  const ff: Board = { ...gf, id: 'DB-FF', name: 'First floor DB', ratedCurrentA: 40, spareWays: spares('Y2', 'B2'), level: at('1'), location: 'First floor corridor' };
+  const roof: Board = { id: 'SMDB-RF', name: 'Roof SMDB (air conditioning)', kind: 'SMDB', upstreamId: 'MDB-1', ratedCurrentA: 63, level: at('R'), location: 'Roof', ipRating: 'IP65', busbarMaterial: 'copper' };
+  const mdb: Board = {
+    id: 'MDB-1', name: 'Main distribution board', kind: 'MDB', ratedCurrentA: 125, level: at('G'), location: 'Ground floor electrical room', ipRating: 'IP42', busbarMaterial: 'copper',
+    supply: { fedFrom: 'Source', device: 'MCCB', ratingA: 125, faultKa: 16, meter: '3-PH', incomer: { cableCsaMm2: 50, lengthM: 20, cores: 4 } }
+  };
+  return fixed({
+    ...start,
+    building: { buildings: [{ id: BUILDING, name: 'Villa', use: 'Villa', levels: [
+      { id: 'G', name: 'Ground floor', kind: 'ground', heightM: 4 }, { id: '1', name: 'First floor', kind: 'typical', heightM: 3.6 }, { id: 'R', name: 'Roof', kind: 'roof', heightM: 3 }
+    ] }], rooms: [] },
+    boards: [mdb, roof, gf, ff],
+    feeders: [
+      feederTo(roof, 'Feeder to roof SMDB', 25, 20), feederTo(gf, 'Feeder to ground floor DB', 25, 10), feederTo(ff, 'Feeder to first floor DB', 10, 15),
+      ...AC.map(([name, loadKw, lengthM], i): Feeder => ({
+        id: `AC-${i + 1}`, boardId: roof.id, name, loadKw, demandFactor: 1, powerFactor: 0.85, lengthM, cableCsaMm2: 4, cores: 4, breakerRatingA: loadKw > 5 ? 20 : 16, breakerIcuKa: 10,
+         loadType: 'hvac', circuitPurpose: 'fixed', localIsolator: true
+      })),
+      ...finalCircuits(gf, GROUND), ...finalCircuits(ff, FIRST)
+    ]
+  }, 'sample-villa');
+}
+
+// ---- 2. 3-bedroom villa: load assessment ----------------------------------------------------------------------------
+
+/** A space: m² and connected W/m² (air conditioning is electrical, not cooling, W/m²). */
+interface Space { name: string; m2: number; ltg: number; pwr: number; ac?: number; kitchen?: number; outdoor?: true; note?: string }
+const HEATER = 'Small power includes the water heater';
+export const VILLA_SPACES: Space[] = [
+  { name: 'Bedroom 1 (king size)', m2: 30, ltg: 8, pwr: 20, ac: 60 },
+  { name: 'Bathroom 1', m2: 8, ltg: 10, pwr: 200, note: HEATER },
+  { name: 'Bedroom 2 (king size)', m2: 28, ltg: 8, pwr: 20, ac: 60 },
+  { name: 'Bathroom 2', m2: 7, ltg: 10, pwr: 200, note: HEATER },
+  { name: 'Guest bedroom', m2: 16, ltg: 8, pwr: 20, ac: 60 },
+  { name: 'Guest bathroom', m2: 5, ltg: 10, pwr: 200, note: HEATER },
+  { name: 'Living room', m2: 36, ltg: 10, pwr: 25, ac: 70 },
+  { name: 'Kitchen', m2: 18, ltg: 12, pwr: 50, ac: 80, kitchen: 500 },
+  { name: 'Majlis', m2: 32, ltg: 12, pwr: 20, ac: 80 },
+  { name: 'Powder room', m2: 4, ltg: 10, pwr: 15 },
+  { name: 'Laundry', m2: 8, ltg: 8, pwr: 300, note: 'Washing machine and dryer' },
+  { name: "Maid's room", m2: 10, ltg: 8, pwr: 20, ac: 60 },
+  { name: "Maid's bathroom", m2: 4, ltg: 10, pwr: 200, note: HEATER },
+  { name: "Driver's room", m2: 12, ltg: 8, pwr: 20, ac: 60 },
+  { name: 'Garage', m2: 36, ltg: 5, pwr: 10 },
+  { name: 'Pump room', m2: 6, ltg: 5, pwr: 250, note: 'Transfer and booster pumps' },
+  { name: 'Garden lighting', m2: 200, ltg: 2, pwr: 0, outdoor: true }
+];
+const DIVERSITY = 0.8;
+
+const category = (id: string, name: string, pf: number, of: (s: Space) => number | undefined): LaGroup => ({
+  id, name, kind: 'services', pf, uf: 1, df: DIVERSITY,
+  types: [{ id: `${id}-t`, label: name, qty: 1, rows: VILLA_SPACES.filter((s) => of(s)).map((s, i) => ({ id: `${id}-r${i + 1}`, label: s.name, area: s.m2, density: of(s), ...(id === 'pwr' && s.note ? { remarks: s.note } : {}) })) }]
+});
+
+export function assessmentSample(): Project {
+  const start = applyStartLevel(newProject('Sample 2 — 3-bedroom villa, load assessment'), { level: 'source' });
+  const villa = DEFAULT_TYPES.find((t) => t.id === 'villa')!;
+  const a = newAssessment(villa, { gfaM2: VILLA_SPACES.filter((s) => !s.outdoor).reduce((sum, s) => sum + s.m2, 0), floors: 2, parkingM2: 0 }, { types: [] });
+  return fixed({
+    ...start,
+    boards: start.boards.map((b): Board => ({ ...b, ratedCurrentA: 100, supply: { fedFrom: 'Source', device: 'MCCB', ratingA: 100, faultKa: 16 } })),
+    loadAssessment: {
+      ...a, typeLabel: 'Villa, 3 bedrooms', essentialPct: 0, areaMode: 'm2', acBasis: 'electrical',
+      rows: VILLA_SPACES.map((s, i) => ({ id: `s${i + 1}`, label: s.name, areaM2: s.m2, ltg: s.ltg, pwr: s.pwr, clg: s.ac ?? 0, ...(s.outdoor ? { location: 'oo' as const } : s.ac ? {} : { location: 'nc' as const }) })),
+      services: { ...a.services, cool: 'split', dhw: 'none', cook: 'none', evPct: 0, pool: false },
+      // The 0.8 is on every category; the site coincidence is 1, so it is not applied twice.
+      supply: { ...a.supply, coincidence: 1, voltage: start.voltageV },
+      groups: [
+        category('ltg', 'Lighting', 0.95, (s) => s.ltg),
+        category('pwr', 'Small power', 0.9, (s) => s.pwr),
+        category('ac', 'HVAC (ducted split AC)', 0.85, (s) => s.ac),
+        category('kit', 'Kitchen equipment', 0.95, (s) => s.kitchen),
+        { id: 'ev', name: 'EV charger', kind: 'services', pf: 0.98, uf: 1, df: DIVERSITY, types: [{ id: 'ev-t', label: 'EV charger', qty: 1, rows: [{ id: 'ev-r1', label: 'EV charger, 7 kW', kw: 7 }] }] }
+      ]
+    }
+  }, 'sample-assessment');
+}

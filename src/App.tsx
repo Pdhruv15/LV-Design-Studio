@@ -11,7 +11,7 @@ import { ErrorBoundary, setCrashKeeper } from './components/ErrorBoundary';
 import { Feeder, Board, Project, Rmu, newProject } from './types';
 import { choiceReady, copyProjectFileToFolder, createChosenFolders, folderDisk, projectFolderOf, type FolderChoice } from './components/projectFolderActions';
 import { folderBuildings, folderVars } from './model/projectFolderPlan';
-import { sampleProject } from './data/sampleProject';
+import { villaSample } from './data/villaSample';
 import { evaluateProject, type Status } from './calc/electrical';
 import { boardIncomerLabel } from './docs/loadScheduleDoc';
 import { panelSummary } from './docs/mdSheet';
@@ -258,7 +258,7 @@ const PALETTE_PAGES: [MainView, string][] = [
 
 export default function App() {
   // The project, with undo / redo. Opening or starting a project clears the history.
-  const [opening] = useState(() => normalised(sampleProject));
+  const [opening] = useState(() => normalised(villaSample));
   const history = useHistory<Project>(opening);
   const project = history.value;
   setProjectCables(project.cableRows); // the project's own cable rows, before the database's (same list = no change)
@@ -2479,7 +2479,7 @@ export default function App() {
                 trash={trashList}
                 onRestore={restoreFromTrash}
                 onEmptyTrash={emptyTheTrash}
-                onSample={() => guard('opening the sample', () => loadIntoApp(JSON.parse(JSON.stringify(sampleProject)), undefined, 'Sample project — explore freely; Save keeps your own copy'))}
+                onSample={() => guard('opening the sample', () => loadIntoApp(JSON.parse(JSON.stringify(villaSample)), undefined, 'Sample project — explore freely; Save keeps your own copy'))}
               />
             )}
             {view === 'boq' && (

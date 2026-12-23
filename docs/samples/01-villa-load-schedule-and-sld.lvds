@@ -1,0 +1,917 @@
+{
+  "format": "lvds.project",
+  "id": "sample-villa",
+  "schemaVersion": 5,
+  "createdAt": "2026-11-23T00:00:00.000Z",
+  "name": "Sample 1 — G+1 villa, load schedule and SLD",
+  "voltageV": 415,
+  "frequencyHz": 50,
+  "ambientC": 45,
+  "vdLimitPct": 4,
+  "cableDataByType": true,
+  "sensitivityMargin": 1.2,
+  "info": {
+    "mdDemandFactor": 0.8
+  },
+  "stage": {
+    "current": "concept"
+  },
+  "boards": [
+    {
+      "id": "MDB-1",
+      "name": "Main distribution board",
+      "kind": "MDB",
+      "ratedCurrentA": 125,
+      "level": {
+        "building": "villa",
+        "level": "G"
+      },
+      "location": "Ground floor electrical room",
+      "ipRating": "IP42",
+      "busbarMaterial": "copper",
+      "supply": {
+        "fedFrom": "Source",
+        "device": "MCCB",
+        "ratingA": 125,
+        "faultKa": 16,
+        "meter": "3-PH",
+        "incomer": {
+          "cableCsaMm2": 50,
+          "lengthM": 20,
+          "cores": 4
+        }
+      },
+      "uid": "sample-villa-board-1"
+    },
+    {
+      "id": "SMDB-RF",
+      "name": "Roof SMDB (air conditioning)",
+      "kind": "SMDB",
+      "upstreamId": "MDB-1",
+      "ratedCurrentA": 63,
+      "level": {
+        "building": "villa",
+        "level": "R"
+      },
+      "location": "Roof",
+      "ipRating": "IP65",
+      "busbarMaterial": "copper",
+      "uid": "sample-villa-board-2"
+    },
+    {
+      "id": "DB-GF",
+      "name": "Ground floor DB",
+      "kind": "DB",
+      "upstreamId": "MDB-1",
+      "ratedCurrentA": 63,
+      "level": {
+        "building": "villa",
+        "level": "G"
+      },
+      "location": "Ground floor corridor",
+      "ipRating": "IP42",
+      "pointWatts": {
+        "ltg": 60,
+        "exfan": 40,
+        "s13": 250,
+        "wh": 1500,
+        "cooker": 6000,
+        "s15": 1500,
+        "pump": 750
+      },
+      "spareWays": [
+        {
+          "id": "sp1",
+          "kind": "spare",
+          "phase": "R",
+          "way": 4,
+          "ratingA": 20
+        },
+        {
+          "id": "sp2",
+          "kind": "spare",
+          "phase": "R",
+          "way": 5,
+          "ratingA": 20
+        },
+        {
+          "id": "sp3",
+          "kind": "spare",
+          "phase": "R",
+          "way": 7,
+          "ratingA": 20
+        },
+        {
+          "id": "sp4",
+          "kind": "spare",
+          "phase": "Y",
+          "way": 7,
+          "ratingA": 20
+        }
+      ],
+      "uid": "sample-villa-board-3"
+    },
+    {
+      "id": "DB-FF",
+      "name": "First floor DB",
+      "kind": "DB",
+      "upstreamId": "MDB-1",
+      "ratedCurrentA": 40,
+      "level": {
+        "building": "villa",
+        "level": "1"
+      },
+      "location": "First floor corridor",
+      "ipRating": "IP42",
+      "pointWatts": {
+        "ltg": 60,
+        "exfan": 40,
+        "s13": 250,
+        "wh": 1500,
+        "cooker": 6000,
+        "s15": 1500,
+        "pump": 750
+      },
+      "spareWays": [
+        {
+          "id": "sp1",
+          "kind": "spare",
+          "phase": "Y",
+          "way": 2,
+          "ratingA": 20
+        },
+        {
+          "id": "sp2",
+          "kind": "spare",
+          "phase": "B",
+          "way": 2,
+          "ratingA": 20
+        }
+      ],
+      "uid": "sample-villa-board-4"
+    }
+  ],
+  "feeders": [
+    {
+      "id": "INC-SMDB-RF",
+      "boardId": "MDB-1",
+      "name": "Feeder to roof SMDB",
+      "loadKw": 0,
+      "demandFactor": 1,
+      "powerFactor": 0.9,
+      "lengthM": 20,
+      "cableCsaMm2": 25,
+      "cores": 4,
+      "breakerRatingA": 63,
+      "breakerIcuKa": 25,
+      "feedsBoardId": "SMDB-RF",
+      "uid": "sample-villa-circuit-5"
+    },
+    {
+      "id": "INC-DB-GF",
+      "boardId": "MDB-1",
+      "name": "Feeder to ground floor DB",
+      "loadKw": 0,
+      "demandFactor": 1,
+      "powerFactor": 0.9,
+      "lengthM": 10,
+      "cableCsaMm2": 25,
+      "cores": 4,
+      "breakerRatingA": 63,
+      "breakerIcuKa": 25,
+      "feedsBoardId": "DB-GF",
+      "uid": "sample-villa-circuit-6"
+    },
+    {
+      "id": "INC-DB-FF",
+      "boardId": "MDB-1",
+      "name": "Feeder to first floor DB",
+      "loadKw": 0,
+      "demandFactor": 1,
+      "powerFactor": 0.9,
+      "lengthM": 15,
+      "cableCsaMm2": 10,
+      "cores": 4,
+      "breakerRatingA": 40,
+      "breakerIcuKa": 25,
+      "feedsBoardId": "DB-FF",
+      "uid": "sample-villa-circuit-7"
+    },
+    {
+      "id": "AC-1",
+      "boardId": "SMDB-RF",
+      "name": "Majlis ducted AC",
+      "loadKw": 5.5,
+      "demandFactor": 1,
+      "powerFactor": 0.85,
+      "lengthM": 15,
+      "cableCsaMm2": 4,
+      "cores": 4,
+      "breakerRatingA": 20,
+      "breakerIcuKa": 10,
+      "loadType": "hvac",
+      "circuitPurpose": "fixed",
+      "localIsolator": true,
+      "uid": "sample-villa-circuit-8"
+    },
+    {
+      "id": "AC-2",
+      "boardId": "SMDB-RF",
+      "name": "Living ducted AC",
+      "loadKw": 6.5,
+      "demandFactor": 1,
+      "powerFactor": 0.85,
+      "lengthM": 12,
+      "cableCsaMm2": 4,
+      "cores": 4,
+      "breakerRatingA": 20,
+      "breakerIcuKa": 10,
+      "loadType": "hvac",
+      "circuitPurpose": "fixed",
+      "localIsolator": true,
+      "uid": "sample-villa-circuit-9"
+    },
+    {
+      "id": "AC-3",
+      "boardId": "SMDB-RF",
+      "name": "Guest/staff AC",
+      "loadKw": 4.5,
+      "demandFactor": 1,
+      "powerFactor": 0.85,
+      "lengthM": 18,
+      "cableCsaMm2": 4,
+      "cores": 4,
+      "breakerRatingA": 16,
+      "breakerIcuKa": 10,
+      "loadType": "hvac",
+      "circuitPurpose": "fixed",
+      "localIsolator": true,
+      "uid": "sample-villa-circuit-10"
+    },
+    {
+      "id": "AC-4",
+      "boardId": "SMDB-RF",
+      "name": "Bed 1 ducted AC",
+      "loadKw": 4,
+      "demandFactor": 1,
+      "powerFactor": 0.85,
+      "lengthM": 10,
+      "cableCsaMm2": 4,
+      "cores": 4,
+      "breakerRatingA": 16,
+      "breakerIcuKa": 10,
+      "loadType": "hvac",
+      "circuitPurpose": "fixed",
+      "localIsolator": true,
+      "uid": "sample-villa-circuit-11"
+    },
+    {
+      "id": "AC-5",
+      "boardId": "SMDB-RF",
+      "name": "Bed 2 ducted AC",
+      "loadKw": 4,
+      "demandFactor": 1,
+      "powerFactor": 0.85,
+      "lengthM": 14,
+      "cableCsaMm2": 4,
+      "cores": 4,
+      "breakerRatingA": 16,
+      "breakerIcuKa": 10,
+      "loadType": "hvac",
+      "circuitPurpose": "fixed",
+      "localIsolator": true,
+      "uid": "sample-villa-circuit-12"
+    },
+    {
+      "id": "DB-GF-R1",
+      "boardId": "DB-GF",
+      "name": "Majlis and powder room lighting",
+      "room": "Majlis and powder room lighting",
+      "points": {
+        "ltg": 12,
+        "exfan": 1
+      },
+      "loadKw": 0.76,
+      "demandFactor": 1,
+      "powerFactor": 0.9,
+      "lengthM": 20,
+      "cableCsaMm2": 2.5,
+      "cores": 2,
+      "breakerRatingA": 10,
+      "breakerIcuKa": 10,
+      "phase": "R",
+      "way": 1,
+      "loadType": "lighting",
+      "circuitPurpose": "fixed",
+      "uid": "sample-villa-circuit-13"
+    },
+    {
+      "id": "DB-GF-Y1",
+      "boardId": "DB-GF",
+      "name": "Living room lighting",
+      "room": "Living room lighting",
+      "points": {
+        "ltg": 12
+      },
+      "loadKw": 0.72,
+      "demandFactor": 1,
+      "powerFactor": 0.9,
+      "lengthM": 18,
+      "cableCsaMm2": 2.5,
+      "cores": 2,
+      "breakerRatingA": 10,
+      "breakerIcuKa": 10,
+      "phase": "Y",
+      "way": 1,
+      "loadType": "lighting",
+      "circuitPurpose": "fixed",
+      "uid": "sample-villa-circuit-14"
+    },
+    {
+      "id": "DB-GF-B1",
+      "boardId": "DB-GF",
+      "name": "Kitchen and laundry lighting",
+      "room": "Kitchen and laundry lighting",
+      "points": {
+        "ltg": 9,
+        "exfan": 2
+      },
+      "loadKw": 0.62,
+      "demandFactor": 1,
+      "powerFactor": 0.9,
+      "lengthM": 15,
+      "cableCsaMm2": 2.5,
+      "cores": 2,
+      "breakerRatingA": 10,
+      "breakerIcuKa": 10,
+      "phase": "B",
+      "way": 1,
+      "loadType": "lighting",
+      "circuitPurpose": "fixed",
+      "uid": "sample-villa-circuit-15"
+    },
+    {
+      "id": "DB-GF-R2",
+      "boardId": "DB-GF",
+      "name": "Guest bedroom and bathroom lighting",
+      "room": "Guest bedroom and bathroom lighting",
+      "points": {
+        "ltg": 8,
+        "exfan": 1
+      },
+      "loadKw": 0.52,
+      "demandFactor": 1,
+      "powerFactor": 0.9,
+      "lengthM": 22,
+      "cableCsaMm2": 2.5,
+      "cores": 2,
+      "breakerRatingA": 10,
+      "breakerIcuKa": 10,
+      "phase": "R",
+      "way": 2,
+      "loadType": "lighting",
+      "circuitPurpose": "fixed",
+      "uid": "sample-villa-circuit-16"
+    },
+    {
+      "id": "DB-GF-Y2",
+      "boardId": "DB-GF",
+      "name": "Maid's and driver's rooms lighting",
+      "room": "Maid's and driver's rooms lighting",
+      "points": {
+        "ltg": 8,
+        "exfan": 1
+      },
+      "loadKw": 0.52,
+      "demandFactor": 1,
+      "powerFactor": 0.9,
+      "lengthM": 25,
+      "cableCsaMm2": 2.5,
+      "cores": 2,
+      "breakerRatingA": 10,
+      "breakerIcuKa": 10,
+      "phase": "Y",
+      "way": 2,
+      "loadType": "lighting",
+      "circuitPurpose": "fixed",
+      "uid": "sample-villa-circuit-17"
+    },
+    {
+      "id": "DB-GF-B2",
+      "boardId": "DB-GF",
+      "name": "Garage, pump room and garden lighting",
+      "room": "Garage, pump room and garden lighting",
+      "points": {
+        "ltg": 14
+      },
+      "loadKw": 0.84,
+      "demandFactor": 1,
+      "powerFactor": 0.9,
+      "lengthM": 35,
+      "cableCsaMm2": 2.5,
+      "cores": 2,
+      "breakerRatingA": 10,
+      "breakerIcuKa": 10,
+      "phase": "B",
+      "way": 2,
+      "loadType": "lighting",
+      "circuitPurpose": "fixed",
+      "uid": "sample-villa-circuit-18"
+    },
+    {
+      "id": "DB-GF-R3",
+      "boardId": "DB-GF",
+      "name": "Cooker",
+      "room": "Cooker",
+      "points": {
+        "cooker": 1
+      },
+      "loadKw": 6,
+      "demandFactor": 1,
+      "powerFactor": 1,
+      "lengthM": 15,
+      "cableCsaMm2": 10,
+      "cores": 2,
+      "breakerRatingA": 32,
+      "breakerIcuKa": 10,
+      "phase": "R",
+      "way": 3,
+      "loadType": "general",
+      "circuitPurpose": "fixed",
+      "uid": "sample-villa-circuit-19"
+    },
+    {
+      "id": "DB-GF-Y3",
+      "boardId": "DB-GF",
+      "name": "Kitchen sockets",
+      "room": "Kitchen sockets",
+      "points": {
+        "s13": 6
+      },
+      "loadKw": 1.5,
+      "demandFactor": 1,
+      "powerFactor": 0.9,
+      "lengthM": 15,
+      "cableCsaMm2": 4,
+      "cores": 2,
+      "breakerRatingA": 20,
+      "breakerIcuKa": 10,
+      "phase": "Y",
+      "way": 3,
+      "loadType": "sockets",
+      "circuitPurpose": "sockets",
+      "uid": "sample-villa-circuit-20"
+    },
+    {
+      "id": "DB-GF-B3",
+      "boardId": "DB-GF",
+      "name": "Kitchen water heater",
+      "room": "Kitchen water heater",
+      "points": {
+        "wh": 1
+      },
+      "loadKw": 1.5,
+      "demandFactor": 1,
+      "powerFactor": 1,
+      "lengthM": 15,
+      "cableCsaMm2": 4,
+      "cores": 2,
+      "breakerRatingA": 20,
+      "breakerIcuKa": 10,
+      "phase": "B",
+      "way": 3,
+      "loadType": "general",
+      "circuitPurpose": "fixed",
+      "uid": "sample-villa-circuit-21"
+    },
+    {
+      "id": "DB-GF-Y4",
+      "boardId": "DB-GF",
+      "name": "Laundry sockets",
+      "room": "Laundry sockets",
+      "points": {
+        "s15": 2
+      },
+      "loadKw": 3,
+      "demandFactor": 1,
+      "powerFactor": 0.9,
+      "lengthM": 16,
+      "cableCsaMm2": 4,
+      "cores": 2,
+      "breakerRatingA": 20,
+      "breakerIcuKa": 10,
+      "phase": "Y",
+      "way": 4,
+      "loadType": "sockets",
+      "circuitPurpose": "sockets",
+      "uid": "sample-villa-circuit-22"
+    },
+    {
+      "id": "DB-GF-B4",
+      "boardId": "DB-GF",
+      "name": "Majlis sockets",
+      "room": "Majlis sockets",
+      "points": {
+        "s13": 6
+      },
+      "loadKw": 1.5,
+      "demandFactor": 1,
+      "powerFactor": 0.9,
+      "lengthM": 22,
+      "cableCsaMm2": 4,
+      "cores": 2,
+      "breakerRatingA": 20,
+      "breakerIcuKa": 10,
+      "phase": "B",
+      "way": 4,
+      "loadType": "sockets",
+      "circuitPurpose": "sockets",
+      "uid": "sample-villa-circuit-23"
+    },
+    {
+      "id": "DB-GF-Y5",
+      "boardId": "DB-GF",
+      "name": "Guest bathroom water heater",
+      "room": "Guest bathroom water heater",
+      "points": {
+        "wh": 1
+      },
+      "loadKw": 1.5,
+      "demandFactor": 1,
+      "powerFactor": 1,
+      "lengthM": 24,
+      "cableCsaMm2": 4,
+      "cores": 2,
+      "breakerRatingA": 20,
+      "breakerIcuKa": 10,
+      "phase": "Y",
+      "way": 5,
+      "loadType": "general",
+      "circuitPurpose": "fixed",
+      "uid": "sample-villa-circuit-24"
+    },
+    {
+      "id": "DB-GF-B5",
+      "boardId": "DB-GF",
+      "name": "Living room sockets",
+      "room": "Living room sockets",
+      "points": {
+        "s13": 6
+      },
+      "loadKw": 1.5,
+      "demandFactor": 1,
+      "powerFactor": 0.9,
+      "lengthM": 20,
+      "cableCsaMm2": 4,
+      "cores": 2,
+      "breakerRatingA": 20,
+      "breakerIcuKa": 10,
+      "phase": "B",
+      "way": 5,
+      "loadType": "sockets",
+      "circuitPurpose": "sockets",
+      "uid": "sample-villa-circuit-25"
+    },
+    {
+      "id": "DB-GF-R6",
+      "boardId": "DB-GF",
+      "name": "Maid's, driver's and garage sockets",
+      "room": "Maid's, driver's and garage sockets",
+      "points": {
+        "s13": 6
+      },
+      "loadKw": 1.5,
+      "demandFactor": 1,
+      "powerFactor": 0.9,
+      "lengthM": 28,
+      "cableCsaMm2": 4,
+      "cores": 2,
+      "breakerRatingA": 20,
+      "breakerIcuKa": 10,
+      "phase": "R",
+      "way": 6,
+      "loadType": "sockets",
+      "circuitPurpose": "sockets",
+      "uid": "sample-villa-circuit-26"
+    },
+    {
+      "id": "DB-GF-Y6",
+      "boardId": "DB-GF",
+      "name": "Guest bedroom sockets",
+      "room": "Guest bedroom sockets",
+      "points": {
+        "s13": 4
+      },
+      "loadKw": 1,
+      "demandFactor": 1,
+      "powerFactor": 0.9,
+      "lengthM": 24,
+      "cableCsaMm2": 4,
+      "cores": 2,
+      "breakerRatingA": 20,
+      "breakerIcuKa": 10,
+      "phase": "Y",
+      "way": 6,
+      "loadType": "sockets",
+      "circuitPurpose": "sockets",
+      "uid": "sample-villa-circuit-27"
+    },
+    {
+      "id": "DB-GF-B6",
+      "boardId": "DB-GF",
+      "name": "Maid's bathroom water heater",
+      "room": "Maid's bathroom water heater",
+      "points": {
+        "wh": 1
+      },
+      "loadKw": 1.5,
+      "demandFactor": 1,
+      "powerFactor": 1,
+      "lengthM": 26,
+      "cableCsaMm2": 4,
+      "cores": 2,
+      "breakerRatingA": 20,
+      "breakerIcuKa": 10,
+      "phase": "B",
+      "way": 6,
+      "loadType": "general",
+      "circuitPurpose": "fixed",
+      "uid": "sample-villa-circuit-28"
+    },
+    {
+      "id": "DB-GF-B7",
+      "boardId": "DB-GF",
+      "name": "Water pump",
+      "room": "Water pump",
+      "points": {
+        "pump": 1
+      },
+      "loadKw": 0.75,
+      "demandFactor": 1,
+      "powerFactor": 0.9,
+      "lengthM": 30,
+      "cableCsaMm2": 4,
+      "cores": 2,
+      "breakerRatingA": 16,
+      "breakerIcuKa": 10,
+      "phase": "B",
+      "way": 7,
+      "loadType": "motor",
+      "circuitPurpose": "fixed",
+      "uid": "sample-villa-circuit-29"
+    },
+    {
+      "id": "DB-FF-R1",
+      "boardId": "DB-FF",
+      "name": "Bedroom 1 and bathroom lighting",
+      "room": "Bedroom 1 and bathroom lighting",
+      "points": {
+        "ltg": 10,
+        "exfan": 1
+      },
+      "loadKw": 0.64,
+      "demandFactor": 1,
+      "powerFactor": 0.9,
+      "lengthM": 18,
+      "cableCsaMm2": 2.5,
+      "cores": 2,
+      "breakerRatingA": 10,
+      "breakerIcuKa": 10,
+      "phase": "R",
+      "way": 1,
+      "loadType": "lighting",
+      "circuitPurpose": "fixed",
+      "uid": "sample-villa-circuit-30"
+    },
+    {
+      "id": "DB-FF-Y1",
+      "boardId": "DB-FF",
+      "name": "Bedroom 2 and bathroom lighting",
+      "room": "Bedroom 2 and bathroom lighting",
+      "points": {
+        "ltg": 10,
+        "exfan": 1
+      },
+      "loadKw": 0.64,
+      "demandFactor": 1,
+      "powerFactor": 0.9,
+      "lengthM": 20,
+      "cableCsaMm2": 2.5,
+      "cores": 2,
+      "breakerRatingA": 10,
+      "breakerIcuKa": 10,
+      "phase": "Y",
+      "way": 1,
+      "loadType": "lighting",
+      "circuitPurpose": "fixed",
+      "uid": "sample-villa-circuit-31"
+    },
+    {
+      "id": "DB-FF-B1",
+      "boardId": "DB-FF",
+      "name": "Corridor and stair lighting",
+      "room": "Corridor and stair lighting",
+      "points": {
+        "ltg": 8
+      },
+      "loadKw": 0.48,
+      "demandFactor": 1,
+      "powerFactor": 0.9,
+      "lengthM": 15,
+      "cableCsaMm2": 2.5,
+      "cores": 2,
+      "breakerRatingA": 10,
+      "breakerIcuKa": 10,
+      "phase": "B",
+      "way": 1,
+      "loadType": "lighting",
+      "circuitPurpose": "fixed",
+      "uid": "sample-villa-circuit-32"
+    },
+    {
+      "id": "DB-FF-R2",
+      "boardId": "DB-FF",
+      "name": "Balcony and roof lighting",
+      "room": "Balcony and roof lighting",
+      "points": {
+        "ltg": 8
+      },
+      "loadKw": 0.48,
+      "demandFactor": 1,
+      "powerFactor": 0.9,
+      "lengthM": 28,
+      "cableCsaMm2": 2.5,
+      "cores": 2,
+      "breakerRatingA": 10,
+      "breakerIcuKa": 10,
+      "phase": "R",
+      "way": 2,
+      "loadType": "lighting",
+      "circuitPurpose": "fixed",
+      "uid": "sample-villa-circuit-33"
+    },
+    {
+      "id": "DB-FF-R3",
+      "boardId": "DB-FF",
+      "name": "Bathroom 1 water heater",
+      "room": "Bathroom 1 water heater",
+      "points": {
+        "wh": 1
+      },
+      "loadKw": 1.5,
+      "demandFactor": 1,
+      "powerFactor": 1,
+      "lengthM": 18,
+      "cableCsaMm2": 4,
+      "cores": 2,
+      "breakerRatingA": 20,
+      "breakerIcuKa": 10,
+      "phase": "R",
+      "way": 3,
+      "loadType": "general",
+      "circuitPurpose": "fixed",
+      "uid": "sample-villa-circuit-34"
+    },
+    {
+      "id": "DB-FF-Y3",
+      "boardId": "DB-FF",
+      "name": "Bathroom 2 water heater",
+      "room": "Bathroom 2 water heater",
+      "points": {
+        "wh": 1
+      },
+      "loadKw": 1.5,
+      "demandFactor": 1,
+      "powerFactor": 1,
+      "lengthM": 20,
+      "cableCsaMm2": 4,
+      "cores": 2,
+      "breakerRatingA": 20,
+      "breakerIcuKa": 10,
+      "phase": "Y",
+      "way": 3,
+      "loadType": "general",
+      "circuitPurpose": "fixed",
+      "uid": "sample-villa-circuit-35"
+    },
+    {
+      "id": "DB-FF-B3",
+      "boardId": "DB-FF",
+      "name": "Bedroom 1 sockets",
+      "room": "Bedroom 1 sockets",
+      "points": {
+        "s13": 6
+      },
+      "loadKw": 1.5,
+      "demandFactor": 1,
+      "powerFactor": 0.9,
+      "lengthM": 18,
+      "cableCsaMm2": 4,
+      "cores": 2,
+      "breakerRatingA": 20,
+      "breakerIcuKa": 10,
+      "phase": "B",
+      "way": 3,
+      "loadType": "sockets",
+      "circuitPurpose": "sockets",
+      "uid": "sample-villa-circuit-36"
+    },
+    {
+      "id": "DB-FF-R4",
+      "boardId": "DB-FF",
+      "name": "Corridor sockets",
+      "room": "Corridor sockets",
+      "points": {
+        "s13": 4
+      },
+      "loadKw": 1,
+      "demandFactor": 1,
+      "powerFactor": 0.9,
+      "lengthM": 15,
+      "cableCsaMm2": 4,
+      "cores": 2,
+      "breakerRatingA": 20,
+      "breakerIcuKa": 10,
+      "phase": "R",
+      "way": 4,
+      "loadType": "sockets",
+      "circuitPurpose": "sockets",
+      "uid": "sample-villa-circuit-37"
+    },
+    {
+      "id": "DB-FF-Y4",
+      "boardId": "DB-FF",
+      "name": "Bedroom 2 sockets",
+      "room": "Bedroom 2 sockets",
+      "points": {
+        "s13": 6
+      },
+      "loadKw": 1.5,
+      "demandFactor": 1,
+      "powerFactor": 0.9,
+      "lengthM": 20,
+      "cableCsaMm2": 4,
+      "cores": 2,
+      "breakerRatingA": 20,
+      "breakerIcuKa": 10,
+      "phase": "Y",
+      "way": 4,
+      "loadType": "sockets",
+      "circuitPurpose": "sockets",
+      "uid": "sample-villa-circuit-38"
+    },
+    {
+      "id": "DB-FF-B4",
+      "boardId": "DB-FF",
+      "name": "Pantry sockets",
+      "room": "Pantry sockets",
+      "points": {
+        "s13": 6
+      },
+      "loadKw": 1.5,
+      "demandFactor": 1,
+      "powerFactor": 0.9,
+      "lengthM": 16,
+      "cableCsaMm2": 4,
+      "cores": 2,
+      "breakerRatingA": 20,
+      "breakerIcuKa": 10,
+      "phase": "B",
+      "way": 4,
+      "loadType": "sockets",
+      "circuitPurpose": "sockets",
+      "uid": "sample-villa-circuit-39"
+    }
+  ],
+  "updatedAt": "2026-11-23T00:00:00.000Z",
+  "building": {
+    "buildings": [
+      {
+        "id": "villa",
+        "name": "Villa",
+        "use": "Villa",
+        "levels": [
+          {
+            "id": "G",
+            "name": "Ground floor",
+            "kind": "ground",
+            "heightM": 4
+          },
+          {
+            "id": "1",
+            "name": "First floor",
+            "kind": "typical",
+            "heightM": 3.6
+          },
+          {
+            "id": "R",
+            "name": "Roof",
+            "kind": "roof",
+            "heightM": 3
+          }
+        ]
+      }
+    ],
+    "rooms": []
+  }
+}
