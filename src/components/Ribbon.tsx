@@ -231,8 +231,8 @@ export interface RibbonActions {
     out?: boolean; onFocusWindow?: () => void;
     /** File → New: a blank drawing (NEW). */
     onNew?: () => void; onSave: () => void; onSaveDwg: () => void; onClose: () => void;
-    /** File: Save As, Close all but this one, Export, Publish; and the Drafting settings (DS). */
-    onSaveAs?: () => void; onCloseOthers?: () => void; onExport?: (kind: CadExport) => void; onPublish?: () => void; onSettings?: () => void; onDelete: () => void; hasSelection: boolean; onLayers: () => void; onLayerManager?: () => void; onRefs?: () => void; layersOn: boolean; hasDrawing: boolean;
+    /** File: Save As, Close all but this one, Export, Publish, Purge; and the Drafting settings (DS). */
+    onSaveAs?: () => void; onCloseOthers?: () => void; onExport?: (kind: CadExport) => void; onPublish?: () => void; onPurge?: () => void; onSettings?: () => void; onDelete: () => void; hasSelection: boolean; onLayers: () => void; onLayerManager?: () => void; onRefs?: () => void; layersOn: boolean; hasDrawing: boolean;
     /** A layout tab showing (paper space): Page setup has its viewports; its tools run these commands (LAYOUT, MV, VPSCALE n, VPLOCK, PAGESETUP, PLOT). */
     inLayout?: boolean; vpLocked?: boolean; onLayoutCmd?: (cmd: string) => void;
     /** On a layout's paper (not working in the model through a viewport): Annotate's markup tools draw on it. */
@@ -1532,6 +1532,7 @@ export default function Ribbon({ tab: tabProp, onTab, a, only }: { tab: RibbonTa
         <hr />
         {list('export', 'Export', 'EXPORT', 'A PDF of the view or the layout, an image, the objects picked as DXF, or the device and cable lists', exportItems, !has)}
         {item('Publish…', 'PUBLISH', 'Publish the sheets: this drawing\'s layouts ticked, as PDF, DXF or DWG', c?.onPublish)}
+        {item('Purge…', 'PU', 'Remove unused blocks, layers and styles from this drawing (PU)', c?.onPurge, !has)}
       </div>
     );
   };

@@ -500,11 +500,11 @@ describe('Design CAD ribbon: File', () => {
   const subItems = (label: string) => [...sub(label)!.querySelectorAll('button')].map((b) => b.textContent);
   const hover = (label: string) => act(() => { item(label).dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); });
 
-  it('holds New, Open, Close, Save, Save As, Export and Publish; greyed with no drawing but New, Open and Publish', () => {
-    const { cad } = show({ hasDrawing: false, onNew: vi.fn(), onSaveAs: vi.fn(), onExport: vi.fn(), onPublish: vi.fn(), onCloseOthers: vi.fn() });
+  it('holds New, Open, Close, Save, Save As, Export, Publish and Purge; greyed with no drawing but New, Open and Publish', () => {
+    const { cad } = show({ hasDrawing: false, onNew: vi.fn(), onSaveAs: vi.fn(), onExport: vi.fn(), onPublish: vi.fn(), onPurge: vi.fn(), onCloseOthers: vi.fn() });
     click(fileButton());
-    expect(items()).toEqual(['New', 'Open', 'Close', 'Save', 'Save As…', 'Export', 'Publish…']);
-    const off = ['Close', 'Save', 'Save As…', 'Export'];
+    expect(items()).toEqual(['New', 'Open', 'Close', 'Save', 'Save As…', 'Export', 'Publish…', 'Purge…']);
+    const off = ['Close', 'Save', 'Save As…', 'Export', 'Purge…'];
     for (const label of items()) expect(item(label!).disabled, label!).toBe(off.includes(label!));
     click(item('New'));
     expect(cad.onNew).toHaveBeenCalledTimes(1);
@@ -512,7 +512,7 @@ describe('Design CAD ribbon: File', () => {
   });
 
   it('runs what is picked and closes; Open, Close and Export are lists beside it; Esc closes it, not the command', () => {
-    const { cad } = show({ reopen: { label: 'Reopen gf.dwg', title: 'Open it again', onClick: vi.fn() }, onSaveAs: vi.fn(), onExport: vi.fn(), onPublish: vi.fn(), onCloseOthers: vi.fn() });
+    const { cad } = show({ reopen: { label: 'Reopen gf.dwg', title: 'Open it again', onClick: vi.fn() }, onSaveAs: vi.fn(), onExport: vi.fn(), onPublish: vi.fn(), onPurge: vi.fn(), onCloseOthers: vi.fn() });
     click(fileButton());
     hover('Open');
     expect(subItems('Open')).toEqual(['Drawing file… (DWG / DXF)', 'Reopen gf.dwg', 'Ground floor · gf.dwg']);
@@ -532,6 +532,8 @@ describe('Design CAD ribbon: File', () => {
     expect(cad.onSaveAs).toHaveBeenCalledTimes(1);
     click(fileButton()); click(item('Publish…'));
     expect(cad.onPublish).toHaveBeenCalledTimes(1);
+    click(fileButton()); click(item('Purge…'));
+    expect(cad.onPurge).toHaveBeenCalledTimes(1);
     click(fileButton());
     hover('Export');
     expect(subItems('Export')).toEqual(['PDF of this view…', 'PDF of this layout…', 'Image (PNG)…', 'Selected objects as DXF…', 'Device list (Excel)…', 'Cable route lengths (Excel)…', 'Block attributes (Excel)…']);
