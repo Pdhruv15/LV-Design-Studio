@@ -1,5 +1,6 @@
 import { guardRequest, isLooseSingleTargetChange, isReadOnlyFigureQuestion } from './guard';
 import { parseChangeSentence } from './changeSentences';
+import { parseRevisionSentence } from './revisionSentences';
 import {
   buildBoardLookup,
   levelRank,
@@ -1338,6 +1339,12 @@ export function readCommand(text: string, opts?: ReaderOptions): Reading {
     const screen = opts?.changeCommands === false ? null : tryParseScreenName(norm);
     if (screen) {
       return screen;
+    }
+
+    // 1c. A new revision, described in the engineer's own words
+    const revision = opts?.changeCommands === false ? null : parseRevisionSentence(norm);
+    if (revision) {
+      return { v: 1, type: 'setup', command: { kind: 'issueRevision', description: cleanValue(revision) } };
     }
 
     // 2. Questions (Rule 12 — evaluated before engineering-value refusal so filtered queries work)
