@@ -7,7 +7,7 @@ import { arrowLines, dimOf } from '../../model/cadSketch';
 import { mleaderNote, mleaderParts, newMleader } from '../../model/cadMleader';
 import { noteBox, noteSegAt } from '../../model/cadMtext';
 import { POINT_SHAPES, pointMark, type PointStyle } from '../../model/cadPoints';
-import { TABLE_MAX, tableCount, type TableSpec } from '../../model/cadTable';
+import { DATA_TABLE_KINDS, TABLE_MAX, tableCount, type TableScope, type TableSource, type TableSpec } from '../../model/cadTable';
 import { askedAttdefs, attdefsOf, attrValue, blockNameError, type CadBlockDef } from '../../model/cadBlocks';
 import { cleanTag } from '../../model/cadAttributes';
 import { EM_PER_CAP, TEXT_JUSTS, textWidth, type TextJust } from '../../model/cadText';
@@ -596,18 +596,53 @@ export function PointStyleDialog({ style, onSave, onClose }: { style: PointStyle
 
 /** TABLE (Annotate → Tables, v2.416): the rows, columns and heading of a table typed by hand; OK then asks for its top
  * left corner. Rows 1–100, columns 1–20. */
-export function TableDialog({ spec, onOk, onClose }: { spec: TableSpec; onOk: (s: TableSpec) => void; onClose: () => void }) {
+export function TableDialog({ spec, hasLevel, onOk, onClose }: { spec: TableSpec; hasLevel?: boolean; onOk: (s: TableSpec) => void; onClose: () => void }) {
+  const [source, setSource] = useState<TableSource>(spec.source ?? 'blank');
+  const [scope, setScope] = useState<TableScope>(spec.scope ?? 'all');
   const [rows, setRows] = useState(String(spec.rows));
   const [cols, setCols] = useState(String(spec.cols));
   const [heading, setHeading] = useState(spec.heading);
+  const isData = source !== 'blank';
   const r = tableCount(rows, TABLE_MAX.rows), c = tableCount(cols, TABLE_MAX.cols);
-  const ok = () => { if (r && c) onOk({ rows: r, cols: c, heading }); };
+  const canOk = isData || (!!r && !!c);
+  const ok = () => {
+    if (!canOk) return;
+    onOk({ source, scope, rows: r ?? spec.rows, cols: c ?? spec.cols, heading });
+  };
+  const changeSource = (next: TableSource) => {
+    setSource(next);
+    if (next === 'blank') {
+      if (DATA_TABLE_KINDS.some((k) => k.heading === heading) || !heading.trim()) setHeading('Table');
+    } else {
+      const meta = DATA_TABLE_KINDS.find((k) => k.id === next)!;
+      if (!heading.trim() || heading === 'Table' || DATA_TABLE_KINDS.some((k) => k.heading === heading)) setHeading(meta.heading);
+    }
+  };
   return (
-    <CadDialog id="table" title="Table" alias="TABLE" onOk={ok} onClose={onClose} okDisabled={!r || !c} okTitle={!r || !c ? `Rows 1 to ${TABLE_MAX.rows}, columns 1 to ${TABLE_MAX.cols}` : undefined}
-      help="A table drawn as lines and texts on LV-ANNO, at the annotation text height. After OK, click its top left corner. The header says Column 1, Column 2… and each cell -: edit any of them with ED or a double-click. It prints and saves to DXF / DWG as lines and texts.">
+    <CadDialog id="table" title="Table" alias="TABLE" onOk={ok} onClose={onClose} okDisabled={!canOk} okTitle={!canOk ? `Rows 1 to ${TABLE_MAX.rows}, columns 1 to ${TABLE_MAX.cols}` : undefined}
+      help="A table drawn as lines and texts on LV-ANNO, at the annotation text height. Choose Blank (typed) for a manual grid, or a project-data schedule (refreshed anytime with TABLEUPDATE). After OK, click its top left corner.">
+      <Row label="Source">
+        <select aria-label="Source" value={source} onChange={(e) => changeSource(e.target.value as TableSource)}>
+          <option value="blank">Blank (typed)</option>
+          {DATA_TABLE_KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
+        </select>
+      </Row>
       <Row label="Heading"><input aria-label="Heading" autoComplete="off" value={heading} onChange={(e) => setHeading(e.target.value)} /></Row>
-      <Num label="Rows" value={rows} onChange={setRows} />
-      <Num label="Columns" value={cols} onChange={setCols} />
+      {isData ? (
+        hasLevel && source !== 'trays' && (
+          <Row label="Scope">
+            <select aria-label="Scope" value={scope} onChange={(e) => setScope(e.target.value as TableScope)}>
+              <option value="all">Whole project</option>
+              <option value="level">This level</option>
+            </select>
+          </Row>
+        )
+      ) : (
+        <>
+          <Num label="Rows" value={rows} onChange={setRows} />
+          <Num label="Columns" value={cols} onChange={setCols} />
+        </>
+      )}
     </CadDialog>
   );
 }

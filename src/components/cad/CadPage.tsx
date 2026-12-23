@@ -39,7 +39,7 @@ import { ATTRIBUTE_HEAD, attributeRows, attributesCsv, cleanTag } from '../../mo
 import { blockNameFromFile, defFromGeometry, defFromPieces, loadRecentBlocks, pushRecentBlock } from '../../model/cadBlockLibrary';
 import BlocksPalette, { INSERT_DEFAULTS, type InsertSettings, type LibraryFile } from './BlocksPalette';
 import { centreLine, centreMark } from '../../model/cadCentre';
-import { TABLE_DEFAULT, typedTable, type TableSpec } from '../../model/cadTable';
+import { DATA_TABLE_KINDS, TABLE_DEFAULT, dataTableItems, nextDataTableId, parseDataTableKind, refreshDataTables, typedTable, type DataTableKind, type TableSpec } from '../../model/cadTable';
 import { alignedMleaders, collectedMleaders, mleaderLayerOf, mleaderLayerSetting, mleaderNote, newMleader, nearestLeader, withLeaderAdded, withLeaderRemoved, withMleaderLayer } from '../../model/cadMleader';
 import { attachLabel, attachOf, noteAttached, noteBox, noteWithWidth, parseAttach, plainText, type NoteAttach, type NotePara } from '../../model/cadMtext';
 import { ATT_DRAFT, AttDefDialog, AttEditDialog, AttPromptDialog, BlockDialog, DIALOG_TOOLS, DimStyleDialog, EditDialog, MleaderStyleDialog, PointStyleDialog, PurgeDialog, TableDialog, TextStyleDialog, type AttDraft, type BlockDraft } from './CadDialogs';
@@ -195,11 +195,11 @@ const LH_NAME: Partial<Record<CadTool, string>> = { laycur: 'LAYCUR', copytolaye
 type MeasureGeomHk = { mode: 'choose' } | { mode: 'radius' } | { mode: 'angle'; first?: [Pt, Pt] };
 type LayerHk = { step: 'pick' | 'layer' | 'obj' | 'create' | 'from' | 'fromName' | 'into' | 'intoName' | 'confirm' | 'walk' | 'point' | 'first' | 'second'; ids?: string[]; name?: string; from?: string; into?: string; seg?: [Pt, Pt] };
 /** OVERKILL, TSUM, TXT2MTXT, JUMP and SWLINK (src/model/cadCleanup.ts): the word each says first, and what each asks next. */
-const CK_NAME: Partial<Record<CadTool, string>> = { overkill: 'OVERKILL', tsum: 'TSUM', txt2mtxt: 'TXT2MTXT', jump: 'JUMP', swlink: 'SWLINK', rescale: 'RESCALE', annocheck: 'ANNOCHECK', purge: 'PURGE' };
-/** RESCALE and ANNOCHECK (src/model/cadRescale.ts) take the same hook: `from`, `to` (RESCALE); `mode`, `paper`, `pscale`, `min`, the findings and the one shown (ANNOCHECK); `-PURGE` uses `pu*`. */
-type CleanHk = { step: 'pick' | 'tol' | 'after' | 'where' | 'line' | 'mode' | 'sw' | 'lights' | 'rsFrom' | 'rsScope' | 'rsSel' | 'acSrc' | 'acPaper' | 'acScale' | 'acMin' | 'acLoop' | 'puKind' | 'puPattern' | 'puAsk' | 'puEach'; ids?: string[] | 'all'; parts?: TextPart[]; line?: string; sw?: string; lights?: string[];
+const CK_NAME: Partial<Record<CadTool, string>> = { overkill: 'OVERKILL', tsum: 'TSUM', txt2mtxt: 'TXT2MTXT', jump: 'JUMP', swlink: 'SWLINK', rescale: 'RESCALE', annocheck: 'ANNOCHECK', purge: 'PURGE', dtable: 'DTABLE' };
+/** RESCALE and ANNOCHECK (src/model/cadRescale.ts) take the same hook: `from`, `to` (RESCALE); `mode`, `paper`, `pscale`, `min`, the findings and the one shown (ANNOCHECK); `-PURGE` uses `pu*`; `DTABLE` uses `dtKind`. */
+type CleanHk = { step: 'pick' | 'tol' | 'after' | 'where' | 'line' | 'mode' | 'sw' | 'lights' | 'rsFrom' | 'rsScope' | 'rsSel' | 'acSrc' | 'acPaper' | 'acScale' | 'acMin' | 'acLoop' | 'puKind' | 'puPattern' | 'puAsk' | 'puEach' | 'dtKind' | 'dtPlace'; ids?: string[] | 'all'; parts?: TextPart[]; line?: string; sw?: string; lights?: string[];
   from?: number; to?: number; mode?: 'layouts' | 'paper'; paper?: string; pscale?: number; min?: number; finds?: AnnoFinding[]; at?: number;
-  puKind?: PurgeKind | 'all'; puList?: { kind: PurgeKind; name: string }[]; puIdx?: number; puKeep?: PurgeSet };
+  puKind?: PurgeKind | 'all'; puList?: { kind: PurgeKind; name: string }[]; puIdx?: number; puKeep?: PurgeSet; dtKind?: DataTableKind };
 const PROMPT: Record<CadTool, string> = {
   none: 'Click an object to see what it is.',
   dist: 'DI  Specify first point:',
@@ -235,6 +235,7 @@ const PROMPT: Record<CadTool, string> = {
   rescale: 'RESCALE  From 1:<100> to 1:<200>:',
   annocheck: 'ANNOCHECK  Check [Each layout/Paper and scale] <Each layout>:',
   purge: 'PURGE  [Blocks/Layers/Text styles/Dim styles/Multileader styles/Linetypes/All] <All>:',
+  dtable: 'DTABLE  [Luminaires/Boards/Cables/Trays/Rooms] <Luminaires>:',
   tsum: 'TSUM  Select texts:',
   txt2mtxt: 'TXT2MTXT  Select texts:',
   jump: 'JUMP  Select the line that jumps:',
@@ -4220,6 +4221,12 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     if (tool === 'table') {
       if (!tbl) { cad.say('TABLE  Give the rows, columns and heading in the dialog first.'); return; }
       if (!view) return;
+      if (tbl.source && tbl.source !== 'blank') {
+        const meta = DATA_TABLE_KINDS.find((k) => k.id === tbl.source)!;
+        const built = dataTableItems(project, tbl.source, at, textH, ANNO_LAYER, { id: nextDataTableId(sketch), scope: tbl.scope, level: floor?.ref, heading: tbl.heading });
+        change(built.items.reduce((q, x) => addSketch(q, view.file, x).project, project), `TABLE  ${meta.label} (${built.rows} row${built.rows === 1 ? '' : 's'}) · TABLEUPDATE refreshes it · ⌘Z to undo`);
+        cad.setTool('none'); return;
+      }
       const items = typedTable(tbl, at, textH, ANNO_LAYER);
       change(items.reduce((q, x) => addSketch(q, view.file, x).project, project), `TABLE  ${tbl.rows} row${tbl.rows === 1 ? '' : 's'} × ${tbl.cols} column${tbl.cols === 1 ? '' : 's'}: edit a cell with ED or a double-click · ⌘Z to undo`);
       cad.setTool('none'); return;
@@ -5507,6 +5514,12 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       wblock: () => void exportAs('wblock'),
       publish: () => setPublishing(true),
       purge: openPurge,
+      tableUpdate: () => {
+        if (!view) { cad.say('TABLEUPDATE  Open a drawing first.'); return; }
+        const r = refreshDataTables(project, view.file, floor?.ref);
+        if (!r.tables) { cad.say('TABLEUPDATE  No project-data tables on this drawing.'); return; }
+        change(r.project, `TABLEUPDATE  ${r.tables} table${r.tables === 1 ? '' : 's'} updated · ⌘Z to undo`);
+      },
       dsettings: () => setOptAt('snap'),
       options: () => setOptAt('last'),
       aliasEdit: () => setOptAt('shortcuts'),
@@ -5854,6 +5867,8 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
         const kindLabel = it ? PURGE_KINDS.find((k) => k.id === it.kind)?.singular ?? 'item' : 'item';
         return it ? `PURGE  Purge ${kindLabel} "${it.name}"? [Yes/No] <No>:` : 'PURGE  Done.';
       }
+      case 'dtKind': return PROMPT.dtable;
+      case 'dtPlace': return 'DTABLE  Specify insertion point (top left corner):';
       default: return PROMPT[tool];
     }
   };
@@ -5869,6 +5884,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       if (blockEditorOf(view.file)) { cad.say('PURGE  Close the block editor (BCLOSE) before purging.'); cad.setTool('none'); return; }
       setCk({ step: 'puKind' }); return;
     }
+    if (tool === 'dtable') { setCk({ step: 'dtKind' }); return; }
     if (tool === 'swlink') {
       if (!floor) { cad.say('SWLINK  Open a drawing of a level first.'); cad.setTool('none'); return; }
       const sws = pickedItems.filter(isSwitch);
@@ -6042,6 +6058,12 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   function ckClick(at: Pt, pixel: number) {
     if (!ck || !view) return;
     const name = CK_NAME[tool]!;
+    if (tool === 'dtable' && ck.step === 'dtPlace' && ck.dtKind) {
+      const meta = DATA_TABLE_KINDS.find((k) => k.id === ck.dtKind)!;
+      const built = dataTableItems(project, ck.dtKind, at, textH, ANNO_LAYER, { id: nextDataTableId(sketch), scope: 'all', level: floor?.ref });
+      change(built.items.reduce((q, x) => addSketch(q, view.file, x).project, project), `DTABLE  ${meta.label} (${built.rows} row${built.rows === 1 ? '' : 's'}) · TABLEUPDATE refreshes it · ⌘Z to undo`);
+      cad.setTool('none'); return;
+    }
     if (ck.step === 'rsSel') {
       const sk = hitAt(pickable, at, pickR * pixel);
       if (!sk) { cad.say(`RESCALE  Nothing there. ${ckPrompt(ck)}`); return; }
@@ -6081,6 +6103,17 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     if (!ck || !view) return;
     const name = CK_NAME[tool]!, bad = () => cad.say(`${name}  "${raw}" is not an option. ${ckPrompt(ck)}`);
     if (ck.step.startsWith('rs') || ck.step.startsWith('ac')) { rcInput(raw, c, bad); return; }
+    if (ck.step === 'dtKind' || ck.step === 'dtPlace') {
+      if (ck.step === 'dtKind') {
+        const k = parseDataTableKind(raw);
+        if (!k) { bad(); return; }
+        const h: CleanHk = { step: 'dtPlace', dtKind: k }; setCk(h); cad.say(ckPrompt(h)); return;
+      }
+      const p = typedPoint(raw, undefined, cursor.at);
+      if (p) { click(p, 1e-9); return; }
+      if (!c) { cad.setTool('none'); return; }
+      cad.say(ckPrompt(ck)); return;
+    }
     if (ck.step.startsWith('pu')) {
       const go = (h: CleanHk) => { setCk(h); cad.say(ckPrompt(h)); };
       const applySet = (pick: PurgeSet) => {
@@ -7238,7 +7271,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
           onDraft={setBlockDlg} onClose={() => setBlockDlg(null)} onOk={() => { if (blockDlg.base) applyBlock(blockDlg.name, blockDlg.base, blockDlg.ids, blockDlg.mode, blockDlg.description); }}
           onPick={(what) => { pick([], what === 'objects' ? sketch.filter((it) => blockDlg.ids.includes(it.id)) : []); setBlockDlg({ ...blockDlg, picking: what }); cad.setTool('blockpick'); }} />}
         {copying && floor && <CopyLevelsDialog project={project} from={floor} file={view?.file} onClose={() => setCopying(false)} onCopy={(next, message) => { setCopying(false); change(next, message); }} />}
-        {dlg === 'table' && tool === 'table' && <TableDialog spec={tblLast.current} onClose={() => { setDlg(null); cad.setTool('none'); cad.say('*Cancel*'); }}
+        {dlg === 'table' && tool === 'table' && <TableDialog spec={tblLast.current} hasLevel={!!floor} onClose={() => { setDlg(null); cad.setTool('none'); cad.say('*Cancel*'); }}
           onOk={(sp) => { tblLast.current = sp; setTbl(sp); setDlg(null); cad.say('TABLE  Specify insertion point (top left corner):'); }} />}
         {dlg === 'ptype' && <PointStyleDialog style={pointStyleOf(project)} onClose={() => setDlg(null)}
           onSave={(s) => { setDlg(null); change({ ...project, cadPointStyle: s }, `PTYPE  Points shown as ${pointShapeLabel(s.mode).toLowerCase()}, ${s.size}${s.relative ? ' % of the view' : ' drawing units'} · ⌘Z to undo`); }} />}
