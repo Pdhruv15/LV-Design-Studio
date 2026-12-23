@@ -32,6 +32,15 @@ describe('Ribbon', () => {
     expect(render('home')).toMatch(/>Save as<.*>Export JSON<.*>Share sample</s);
   });
 
+  it('opens the Load schedule from its own tab and Overview from Project, with no second button on SLD, Documents or Concept', () => {
+    const buttons = (tab: RibbonTab) => [...render(tab).matchAll(/<span>([^<]+)<\/span>/g)].map((m) => m[1]);
+    expect(buttons('schedule')).toContain('Load schedule');
+    for (const tab of ['sld', 'reports'] as const) { expect(buttons(tab), tab).not.toContain('Schedule'); expect(buttons(tab), tab).not.toContain('Load schedule'); }
+    expect(buttons('reports')).toEqual(expect.arrayContaining(['Cable schedule', 'Cable trays', 'Equipment']));
+    expect(buttons('home')).toContain('Overview');
+    expect(buttons('concept')).not.toContain('Overview');
+  });
+
   it('shows the four stages as sub-tabs of Stages, numbered in order, and no others', () => {
     const subTabs = (html: string) => [...(/role="tablist" aria-label="Stages">(.*?)<\/div>/s.exec(html)?.[1] ?? '').matchAll(/id="ribbon-tab-(\w+)"/g)].map((m) => m[1]);
     for (const stage of ['concept', 'schematic', 'detailed', 'issue'] as const) {
@@ -49,10 +58,10 @@ describe('Ribbon', () => {
   it('gives Detailed design only its own tools; the SLD tools and More are on the SLD tab', () => {
     const detailed = render('detailed');
     for (const label of ['Run', 'Selection', 'Voltage drop', 'Earthing', 'Protection', 'Issue detailed']) expect(detailed, label).toContain(`>${label}<`);
-    for (const label of ['SLD', 'Sheets', 'Select', 'Pan', 'Boards', 'Board', 'Schedule', 'Enclosure', 'Add load', 'Edit', 'Delete', 'More']) expect(detailed, label).not.toContain(`<span>${label}</span>`);
+    for (const label of ['SLD', 'Sheets', 'Select', 'Pan', 'Boards', 'Board', 'Enclosure', 'Add load', 'Edit', 'Delete', 'More']) expect(detailed, label).not.toContain(`<span>${label}</span>`);
     expect(detailed).not.toContain('ribbon-selected');
     const sld = render('sld');
-    for (const label of ['Run', 'SLD', 'Sheets', 'Select', 'Pan', 'Boards', 'Board', 'Schedule', 'Enclosure', 'Add load', 'Edit', 'Delete', 'More']) expect(sld, label).toContain(`<span>${label}</span>`);
+    for (const label of ['Run', 'SLD', 'Sheets', 'Select', 'Pan', 'Boards', 'Board', 'Enclosure', 'Add load', 'Edit', 'Delete', 'More']) expect(sld, label).toContain(`<span>${label}</span>`);
     expect(sld).toContain('ribbon-selected');
   });
 

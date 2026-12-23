@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.570', date: '2026-12-23',
+    items: [
+      { title: 'Load schedule and Overview: one button each', text: 'The Load schedule opens from its own tab; the extra buttons on the SLD tab (Boards) and the Documents tab are gone. On the SLD, right-click a board to open its load schedule. Overview is on the Project tab only, no longer on Stages, Concept.' }
+    ]
+  },
+  {
     version: '2.565', date: '2026-12-23',
     items: [
       { title: 'Load assessment: transformer selection', text: 'A new Transformers tab on the load assessment compares one to six duty transformers for the site maximum demand: size on the list, loading, loading with one unit out, rated current, impedance and fault level. You pick the row in the Use column; the basis (maximum loading, largest size, size list, voltage, vector group, type) is a table above it. Copy as Excel pastes the options table into a spreadsheet.' }

@@ -85,8 +85,10 @@ describe('ribbon follows the stages', () => {
     expect(tabForView('design', 'schematic')).toBe('schematic');
     expect(tabForView('design', 'cost')).toBe('sld');
     expect(tabForView('load-schedule', 'cost')).toBe('schedule');
-    expect(tabForView('load-schedule', 'reports')).toBe('schedule'); // Documents → Load schedule lands on the Load schedule tab
+    expect(tabForView('load-schedule', 'reports')).toBe('schedule'); // opened from anywhere, it lands on the Load schedule tab
     expect(tabForView('load-assessment')).toBe('concept');
+    expect(tabForView('dashboard', 'concept')).toBe('home'); // Overview is on Project only
+    expect(viewForTab('concept', 'dashboard')).toBe('building');
     expect(tabForView('voltage-drop')).toBe('detailed');
     expect(tabForView('submissions')).toBe('issue');
     expect(tabForView('cable-schedule')).toBe('reports');
