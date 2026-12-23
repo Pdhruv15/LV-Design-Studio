@@ -11,6 +11,7 @@ describe('new revision sentences', () => {
     ['log an IFC release noted as client comments closed', 'client comments closed'],
     ['cut a tender revision called Package 3', 'Package 3'],
     ['publish as-built rev with description final handover, thanks', 'final handover'],
+    ['mark formal submission rev as-built handover', 'as-built handover'],
     ['create revision snapshot: before value engineering', 'before value engineering'],
   ])('%s', (sentence, description) => {
     expect(readCommand(sentence)).toEqual(revision(description));
