@@ -18,9 +18,15 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.573', date: '2026-12-23',
+    version: '2.576', date: '2026-12-23',
     items: [
       { title: 'New sample villa', text: 'Explore sample now opens a G+1 villa: one MDB, a roof SMDB for the air conditioning and one DB per floor. The load schedule, SLD, voltage drop, short circuit, cable schedule, BOQ and lightning assessment all read the same panels and cables. The old demonstration project is gone.' }
+    ]
+  },
+  {
+    version: '2.573', date: '2026-12-23',
+    items: [
+      { title: 'Load assessment: three tabs', text: 'Building type, Load groups and Maximum demand & supply are now tabs, each using the full page width, so the group Summary table shows every column. The six result figures stay above the tabs.' }
     ]
   },
   {
