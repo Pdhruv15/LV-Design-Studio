@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.566', date: '2026-12-23',
+    items: [
+      { title: 'Assistant: more ways to ask for a board move', text: 'Sentences such as "re-route DB-12 so it is fed from SMDB-3" or "shift DB-12 onto the SMDB-3 riser" are now read as a move of one board. The two confirmations before the change are the same.' }
+    ]
+  },
+  {
     version: '2.565', date: '2026-12-23',
     items: [
       { title: 'Assistant: open screens by their everyday names', text: 'The Project Assistant now understands names such as "circuit schedule", "one-line drawing", "2D CAD drawing", "BOQ takeoff" and "design defaults", with lead-ins such as "switch to" or "pull up".' }

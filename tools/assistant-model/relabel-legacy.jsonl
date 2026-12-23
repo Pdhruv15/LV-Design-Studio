@@ -1,26 +1,75 @@
+{"file":"train.jsonl","text":"reassign MDB-42 under SMDB-42","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"MDB-42","to":"SMDB-42"}}}
+{"file":"train.jsonl","text":"reassign edb 18 under emdb 44","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"EDB-18","to":"EMDB-44"}}}
+{"file":"train.jsonl","text":"plz pls reconnect ESMDB-B23 under EMCC-LG3","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"ESMDB-B23","to":"EMCC-LG3"}}}
+{"file":"train.jsonl","text":"reassign MDB-42 under EMDB-41","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"MDB-42","to":"EMDB-41"}}}
+{"file":"train.jsonl","text":"can you shift mcc 15 under emdb-13","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"MCC-15","to":"EMDB-13"}}}
+{"file":"train.jsonl","text":"re-feed DB-47 under SMDB-42","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-47","to":"SMDB-42"}}}
 {"file":"train.jsonl","text":"reparent MDB-41 under EMDB-41","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"MDB-41","to":"EMDB-41"}}}
+{"file":"train.jsonl","text":"re-feed SMDB-44 under SMDB-41","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"SMDB-44","to":"SMDB-41"}}}
+{"file":"train.jsonl","text":"please reconnect ESMDB-B23 under EMCC-LG3","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"ESMDB-B23","to":"EMCC-LG3"}}}
 {"file":"train.jsonl","text":"reparent DB-41 under SMDB-41","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-41","to":"SMDB-41"}}}
 {"file":"train.jsonl","text":"can you move EMCC-02 under edb 12","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"EMCC-02","to":"EDB-12"}}}
+{"file":"train.jsonl","text":"please reparent mcc19 under edb 15 thanks","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"MCC-19","to":"EDB-15"}}}
+{"file":"train.jsonl","text":"reconnect EMDB-31 under mdb09","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"EMDB-31","to":"MDB-09"}}}
 {"file":"train.jsonl","text":"pls remove DB-SF3","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-SF3"}}}
+{"file":"train.jsonl","text":"can you reconnect smdb-08 under esmdb15","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"SMDB-08","to":"ESMDB-15"}}}
 {"file":"train.jsonl","text":"please reparent EMDB-22 under Db18","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"EMDB-22","to":"DB-18"}}}
 {"file":"train.jsonl","text":"reparent DB-41 under EMDB-41","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-41","to":"EMDB-41"}}}
+{"file":"train.jsonl","text":"reassign DB-42 under MDB-41","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-42","to":"MDB-41"}}}
 {"file":"train.jsonl","text":"reparent EDB 28 under esmdb 47","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"EDB-28","to":"ESMDB-47"}}}
 {"file":"train.jsonl","text":"can you remove Esmdb 25","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"ESMDB-25"}}}
+{"file":"train.jsonl","text":"reassign MDB-41 under ESMDB-41","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"MDB-41","to":"ESMDB-41"}}}
+{"file":"train.jsonl","text":"reconnect DB-42 under MDB-41","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-42","to":"MDB-41"}}}
+{"file":"train.jsonl","text":"pls move mdb-42 under emdb-24 thanks","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"MDB-42","to":"EMDB-24"}}}
+{"file":"train.jsonl","text":"reconnect SMDB-21 under mdb 36","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"SMDB-21","to":"MDB-36"}}}
+{"file":"train.jsonl","text":"reassign SMDB-41 under SMDB-41","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"SMDB-41","to":"SMDB-41"}}}
 {"file":"train.jsonl","text":"pls move mdb-42 under emdb-24","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"MDB-42","to":"EMDB-24"}}}
+{"file":"train.jsonl","text":"pls reassign emcc20 under db37","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"EMCC-20","to":"DB-37"}}}
+{"file":"train.jsonl","text":"re-feed MDB-41 under EMDB-41","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"MDB-41","to":"EMDB-41"}}}
 {"file":"train.jsonl","text":"move db-28 under SMDB26","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-28","to":"SMDB-26"}}}
+{"file":"train.jsonl","text":"reassign DB-47 under SMDB-41","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-47","to":"SMDB-41"}}}
+{"file":"train.jsonl","text":"reassign MDB-41 under MDB-41","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"MDB-41","to":"MDB-41"}}}
+{"file":"train.jsonl","text":"reconnect MDB-41 under MDB-41","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"MDB-41","to":"MDB-41"}}}
+{"file":"train.jsonl","text":"could you reassign mcc-l3-48 under DB-22","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"MCC-L3-48","to":"DB-22"}}}
+{"file":"train.jsonl","text":"reconnect DB-44 under SMDB-42","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-44","to":"SMDB-42"}}}
 {"file":"train.jsonl","text":"reparent MDB-41 under SMDB-41","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"MDB-41","to":"SMDB-41"}}}
+{"file":"train.jsonl","text":"re-feed MDB-42 under ESMDB-41","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"MDB-42","to":"ESMDB-41"}}}
 {"file":"train.jsonl","text":"delete MCC 33","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"MCC-33"}}}
 {"file":"train.jsonl","text":"reparent DB-42 under EMDB-41","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-42","to":"EMDB-41"}}}
+{"file":"train.jsonl","text":"re-feed DB-45 under SMDB-41","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-45","to":"SMDB-41"}}}
 {"file":"train.jsonl","text":"pls reparent mdb41 under smdb-m2","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"MDB-41","to":"SMDB-M2"}}}
+{"file":"train.jsonl","text":"reassign DB-44 under SMDB-42","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-44","to":"SMDB-42"}}}
 {"file":"train.jsonl","text":"can you move smdb-12 under EDB 13","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"SMDB-12","to":"EDB-13"}}}
+{"file":"train.jsonl","text":"reconnect DB-45 under MDB-41","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-45","to":"MDB-41"}}}
+{"file":"train.jsonl","text":"re-feed SMDB-41 under SMDB-41","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"SMDB-41","to":"SMDB-41"}}}
+{"file":"train.jsonl","text":"re-feed DB-45 under SMDB-42","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-45","to":"SMDB-42"}}}
+{"file":"train.jsonl","text":"reassign MDB-42 under MDB-41","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"MDB-42","to":"MDB-41"}}}
+{"file":"train.jsonl","text":"please reassign EDB-B13 under emcc-18","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"EDB-B13","to":"EMCC-18"}}}
 {"file":"train.jsonl","text":"reparent DB-42 under ESMDB-41","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-42","to":"ESMDB-41"}}}
+{"file":"train.jsonl","text":"reassign DB-44 under MDB-41","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-44","to":"MDB-41"}}}
+{"file":"train.jsonl","text":"re-feed SMDB-42 under MDB-41","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"SMDB-42","to":"MDB-41"}}}
 {"file":"train.jsonl","text":"remove MDB-11","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"MDB-11"}}}
+{"file":"train.jsonl","text":"reconnect db-11 under db10","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-11","to":"DB-10"}}}
+{"file":"train.jsonl","text":"re-feed DB-46 under SMDB-41","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-46","to":"SMDB-41"}}}
+{"file":"train.jsonl","text":"could you reparent SMDB-B2-33 under edb26","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"SMDB-B2-33","to":"EDB-26"}}}
+{"file":"train.jsonl","text":"reassign mdb-21 under SMDB-L1-41","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"MDB-21","to":"SMDB-L1-41"}}}
+{"file":"train.jsonl","text":"reassign DB-43 under MDB-41","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-43","to":"MDB-41"}}}
+{"file":"train.jsonl","text":"reconnect DB-42 under SMDB-41","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-42","to":"SMDB-41"}}}
 {"file":"train.jsonl","text":"please remove emcc43","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"EMCC-43"}}}
+{"file":"train.jsonl","text":"reassign esmdb-10 under smdb-23","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"ESMDB-10","to":"SMDB-23"}}}
+{"file":"train.jsonl","text":"re-feed DB-41 under ESMDB-41","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-41","to":"ESMDB-41"}}}
+{"file":"train.jsonl","text":"reconnect MDB-41 under ESMDB-41","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"MDB-41","to":"ESMDB-41"}}}
 {"file":"train.jsonl","text":"can you move mdb-24 under EDB-12","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"MDB-24","to":"EDB-12"}}}
+{"file":"train.jsonl","text":"reassign DB-43 under EMDB-41","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-43","to":"EMDB-41"}}}
+{"file":"train.jsonl","text":"reassign SMDB-43 under SMDB-42","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"SMDB-43","to":"SMDB-42"}}}
+{"file":"train.jsonl","text":"reassign DB-42 under ESMDB-41","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-42","to":"ESMDB-41"}}}
+{"file":"train.jsonl","text":"shift smdb13 under mdb24","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"SMDB-13","to":"MDB-24"}}}
 {"file":"train.jsonl","text":"can you reparent esmdb-34 under SMDB-B24","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"ESMDB-34","to":"SMDB-B24"}}}
 {"file":"train.jsonl","text":"please reparent mcc19 under EDB 15","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"MCC-19","to":"EDB-15"}}}
+{"file":"train.jsonl","text":"re-feed DB-46 under ESMDB-41","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-46","to":"ESMDB-41"}}}
 {"file":"testset.jsonl","text":"delete SMDB-02","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"SMDB-02"}}}
 {"file":"testset.jsonl","text":"remove DB-04","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-04"}}}
+{"file":"testset.jsonl","text":"shift EDB-11 under EMDB-11","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"EDB-11","to":"EMDB-11"}}}
 {"file":"testset.jsonl","text":"reparent DB-17 to SMDB-14","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"moveBoard","panel":"DB-17","to":"SMDB-14"}}}
 {"file":"testset.jsonl","text":"remove SMDB-11","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"SMDB-11"}}}
 {"file":"testset.jsonl","text":"delete DB-14","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-14"}}}
