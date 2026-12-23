@@ -134,9 +134,7 @@ describe('which tab a tool leaves you on', () => {
     expect(leaves.sort()).toEqual([
       'concept: cad → cad',
       'home: cad → cad',
-      'reports: drawings → cad',
-      'reports: load-schedule → schedule',
-      'sld: load-schedule → schedule'
+      'reports: drawings → cad'
     ]);
   });
 

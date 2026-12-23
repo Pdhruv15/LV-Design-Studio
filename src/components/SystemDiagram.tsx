@@ -1788,7 +1788,7 @@ export default function SystemDiagram({
                   {gnd(r.x - 36, 130 + mvDy)}
                   <text x={r.x - 36} y={146 + mvDy} textAnchor="middle" className="acc-t" style={{ fontSize: 7 }}>{`N EARTH${nIds ? ` · ${nIds}` : ''}`}</text>
                   {/* Tank / body earth (via the RMU earth bar to the RMU pits unless it has its own), on the right under the rating text */}
-                  <rect x={r.x - 18} y={67 + mvDy} width="36" height="51" className="ln interlock" fill="none" />
+                  <rect x={r.x - 18} y={72 + mvDy} width="36" height="46" className="ln interlock" fill="none" />
                   <path d={`M${r.x + 12} ${118 + mvDy} V${124 + mvDy} H${r.x + 44} V${130 + mvDy}`} className="ln" />
                   {gnd(r.x + 44, 130 + mvDy)}
                   <text x={r.x + 44} y={146 + mvDy} textAnchor="middle" className="acc-t" style={{ fontSize: 7 }}>{`BODY EARTH${bIds ? ` · ${bIds}` : ''}`}</text>
