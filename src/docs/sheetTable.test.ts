@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../data/sampleProject';
-import { scheduleTable } from './loadScheduleDoc';
-import { splitSheetTable, tableHeadLines, tableHeightMm, TABLE_ROW_MM, type SheetTable } from './sheetTable';
+import { elcbColumn, loadScheduleRows, scheduleTable } from './loadScheduleDoc';
+import { setNoRcd, setRcbo } from '../model/elcbs';
+import { sliceSheetTableRows, splitSheetTable, tableHeadLines, tableHeightMm, TABLE_ROW_MM, type SheetTable } from './sheetTable';
 import { buildSldSheetHtml, sheetBody } from './sldSheet';
 
 const parse = (html: string) => new DOMParser().parseFromString(html, 'text/html');
@@ -109,5 +110,110 @@ describe('schedule table on a board sheet', () => {
     expect(txLabels).toHaveLength(45);
     expect(txLabels[44]).toBe('TX-45');
     expect(sheets[sheets.length - 1].querySelector('.tbl tbody tr.f')?.textContent).toContain('45000');
+  });
+
+  it('merges ELCB group cells in scheduleTable and emits HTML rowspan without covered cells', () => {
+    const t = scheduleTable(sampleProject, db.id);
+    const cols = elcbColumn(loadScheduleRows(sampleProject, db.id).entries);
+    const expectedMerges = cols.flatMap((c, row) => (c && c.span > 1 ? [{ row, col: 2, rowSpan: c.span }] : []));
+    expect(expectedMerges.length).toBeGreaterThan(0);
+    expect(t.merges).toEqual(expectedMerges);
+    expect(t.left).not.toContain(2);
+
+    // Single-row RCBO and No RCD cells stay unmerged; multi-row ELCB groups merge.
+    const feeders = sampleProject.feeders.filter((f) => f.boardId === db.id);
+    let mixed = setRcbo(sampleProject, feeders[1].id, true, 30);
+    mixed = setNoRcd(mixed, feeders[2].id, 'Fire alarm');
+    const mt = scheduleTable(mixed, db.id);
+    for (const m of mt.merges ?? []) {
+      expect(m.col).toBe(2);
+      expect(m.rowSpan).toBeGreaterThanOrEqual(2);
+      expect(mt.rows[m.row][2]).toMatch(/^ELCB-/);
+    }
+
+    const html = buildSldSheetHtml(sampleProject, '<svg viewBox="0 0 100 50"></svg>', 'A3', { no: 'E-DB-001', title: 'DB', count: 1, index: 1, table: t });
+    expect(html).toContain('.tbl td.m { white-space: pre-line;');
+    const doc = parse(html);
+    const trs = [...doc.querySelectorAll('.tbl tbody tr:not(.f)')];
+    expect(trs).toHaveLength(t.rows.length);
+    const covered = new Set<number>();
+    for (const m of expectedMerges) {
+      const td = trs[m.row].querySelector('td.m');
+      expect(td?.getAttribute('rowspan')).toBe(String(m.rowSpan));
+      expect(td?.textContent).toBe(t.rows[m.row][2].replace(' ', '\n'));
+      for (let r = m.row + 1; r < m.row + m.rowSpan; r++) covered.add(r);
+    }
+    trs.forEach((tr, r) => {
+      expect(tr.querySelectorAll('td')).toHaveLength(covered.has(r) ? t.head.length - 1 : t.head.length);
+    });
+
+    // Tables without merges keep full cell counts and no rowspan.
+    const flat: SheetTable = { title: 'RMU SCHEDULE', lines: [], head: ['RMU', 'Feeds'], rows: [['RMU-1', 'TX-1'], ['RMU-2', 'TX-2']], foot: [], widths: [30, 60], left: [0] };
+    const flatDoc = parse(buildSldSheetHtml(sampleProject, '<svg viewBox="0 0 100 50"></svg>', 'A3', { no: 'E-MV-001', title: 'MV', count: 1, index: 1, table: flat }));
+    expect(flatDoc.querySelectorAll('.tbl tbody td[rowspan]')).toHaveLength(0);
+    for (const tr of flatDoc.querySelectorAll('.tbl tbody tr')) expect(tr.querySelectorAll('td')).toHaveLength(2);
+  });
+
+  it('clips merged ELCB groups across page breaks, re-bases indexes, and repeats ELCB text on continuations', () => {
+    const t: SheetTable = {
+      title: 'SCHEDULE', lines: [],
+      head: ['Sl.', 'Cct', 'ELCB', 'Room'],
+      rows: [
+        ['1', 'R1', 'ELCB-1 40 A 30 mA 4P', 'Room 1'],
+        ['2', 'Y1', '', 'Room 2'],
+        ['3', 'B1', '', 'Room 3'],
+        ['4', 'R2', '', 'Room 4'],
+        ['5', 'Y2', '', 'Room 5'],
+        ['6', 'B2', '', 'Room 6'],
+        ['7', 'R3', 'ELCB-2 40 A 30 mA 4P', 'Room 7'],
+        ['8', 'Y3', '', 'Room 8']
+      ],
+      foot: [['', '', '', 'TOTAL']],
+      widths: [4, 4, 10, 12],
+      left: [3],
+      merges: [{ row: 0, col: 2, rowSpan: 6 }, { row: 6, col: 2, rowSpan: 2 }]
+    };
+
+    // Direct slicing: mid-group split and 1-row tail spill without mutating source rows.
+    const head = sliceSheetTableRows(t, 0, 4);
+    expect(head.merges).toEqual([{ row: 0, col: 2, rowSpan: 4 }]);
+    const tail = sliceSheetTableRows(t, 4, 8);
+    expect(tail.rows[0][2]).toBe('ELCB-1 40 A 30 mA 4P');
+    expect(tail.merges).toEqual([{ row: 0, col: 2, rowSpan: 2 }, { row: 2, col: 2, rowSpan: 2 }]);
+    const singleTail = sliceSheetTableRows(t, 5, 6);
+    expect(singleTail.rows[0][2]).toBe('ELCB-1 40 A 30 mA 4P');
+    expect(singleTail.merges).toBeUndefined();
+    expect(t.rows[4][2]).toBe('');
+    expect(t.rows[5][2]).toBe('');
+
+    // splitSheetTable cutting inside the 6-row ELCB-1 group (after row 4).
+    const h4 = tableHeightMm({ ...t, rows: t.rows.slice(0, 4), foot: [] }, 2.5, 290);
+    const split = splitSheetTable(t, 2.5, 290, h4 + 0.5, 380, 210);
+    expect(split.first?.rows).toHaveLength(4);
+    expect(split.first?.merges).toEqual([{ row: 0, col: 2, rowSpan: 4 }]);
+    expect(split.rest).toHaveLength(1);
+    expect(split.rest[0].rows).toHaveLength(4);
+    expect(split.rest[0].rows[0][2]).toBe('ELCB-1 40 A 30 mA 4P');
+    expect(split.rest[0].merges).toEqual([{ row: 0, col: 2, rowSpan: 2 }, { row: 2, col: 2, rowSpan: 2 }]);
+
+    // HTML output for both pages has clipped rowspans and valid cell counts on every row.
+    const html = buildSldSheetHtml(sampleProject, '<svg viewBox="0 0 100 50"></svg>', 'A3', {
+      no: 'E-DB-001', title: 'DB', count: 1, index: 1,
+      table: { ...t, rows: Array.from({ length: 48 }, (_, i) => [String(i + 1), `R${i + 1}`, i % 6 === 0 ? `ELCB-${i / 6 + 1} 40 A 30 mA 4P` : '', `Room ${i + 1}`]), merges: Array.from({ length: 8 }, (_, g) => ({ row: g * 6, col: 2, rowSpan: 6 })) }
+    });
+    const doc = parse(html);
+    const sheets = [...doc.querySelectorAll('.sheet')];
+    expect(sheets.length).toBeGreaterThan(1);
+    const contFirstTd = sheets[1].querySelector('.tbl tbody tr td:nth-child(3)');
+    expect(contFirstTd?.textContent).toMatch(/^ELCB-\d+\s40 A 30 mA 4P$/);
+    for (const sh of sheets) {
+      const trs = [...sh.querySelectorAll('.tbl tbody tr:not(.f)')];
+      const cov = new Set<number>();
+      trs.forEach((tr, r) => {
+        const span = Number(tr.querySelector('td.m')?.getAttribute('rowspan') ?? 0);
+        for (let k = 1; k < span; k++) cov.add(r + k);
+        expect(tr.querySelectorAll('td')).toHaveLength(cov.has(r) ? 3 : 4);
+      });
+    }
   });
 });

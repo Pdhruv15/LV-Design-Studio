@@ -1,3 +1,9 @@
+/** A vertically merged cell in a sheet table's body (`rows`), 0-based row and column index with span >= 2. */
+export interface SheetTableMerge { row: number; col: number; rowSpan: number }
+
+/** A merged cell's text as printed: the device's name on its own line, its rating below. */
+export const mergedText = (v: string) => v.replace(/^((?:ELCB|RCBO)\S*) /, '$1\n');
+
 /** A table printed on a drawing sheet under the drawing (a DB's load schedule on its board sheet): the same rows for
  * the PDF (HTML) and the DXF / DWG (lines and text), at the sheet furniture's text height. */
 export interface SheetTable {
@@ -12,6 +18,8 @@ export interface SheetTable {
   widths: number[];
   /** Columns aligned left (the rest centred). */
   left: number[];
+  /** Merged body cells (optional; tables without it print as flat grids). */
+  merges?: SheetTableMerge[];
 }
 /** Row height and line height (mm) at 2.5 mm text; the title's height. */
 export const TABLE_ROW_MM = 4.4, TABLE_LINE_MM = 3.6, TABLE_TITLE_MM = 5;
@@ -68,6 +76,28 @@ export const tableSubtitleLines = (t: SheetTable, widthMm?: number, textMm = 2.5
 export const tableHeightMm = (t: SheetTable, textMm = 2.5, widthMm?: number) =>
   (TABLE_TITLE_MM + tableSubtitleLines(t, widthMm, textMm) * TABLE_LINE_MM + (t.rows.length + t.foot.length) * TABLE_ROW_MM) * (textMm / 2.5) + tableHeadMm(t, textMm, widthMm) + 4;
 
+/** Slice body rows `[start, end)` of a sheet table, clipping any merged cell that crosses the cut, re-basing row
+ * indexes, and repeating the origin text on the continuation's first row of a clipped group. */
+export function sliceSheetTableRows(t: SheetTable, start: number, end: number): { rows: string[][]; merges?: SheetTableMerge[] } {
+  const rows = t.rows.slice(start, end);
+  if (!t.merges?.length || !rows.length) return { rows, merges: undefined };
+  const merges: SheetTableMerge[] = [];
+  const cloned = new Set<number>();
+  for (const m of t.merges) {
+    if (m.row < 0 || m.row >= t.rows.length || m.rowSpan < 2) continue;
+    const mEnd = Math.min(t.rows.length, m.row + m.rowSpan);
+    const clipStart = Math.max(m.row, start), clipEnd = Math.min(mEnd, end);
+    if (clipStart >= clipEnd) continue;
+    const rel = clipStart - start;
+    if (clipStart > m.row) {
+      if (!cloned.has(rel)) { rows[rel] = rows[rel].slice(); cloned.add(rel); }
+      rows[rel][m.col] = t.rows[m.row]?.[m.col] ?? '';
+    }
+    if (clipEnd - clipStart >= 2) merges.push({ row: rel, col: m.col, rowSpan: clipEnd - clipStart });
+  }
+  return { rows, merges: merges.length ? merges : undefined };
+}
+
 /** Split a sheet table that exceeds page 1's height into a page-1 slice (if at least one row fits) and continuation
  * chunks, each repeating the heading row and placing totals (`foot`) on the final chunk. */
 export function splitSheetTable(t: SheetTable, textMm: number, firstW: number, firstMaxH: number, contW: number, contMaxH: number): { first?: SheetTable; rest: SheetTable[] } {
@@ -77,37 +107,37 @@ export function splitSheetTable(t: SheetTable, textMm: number, firstW: number, f
   let fit1 = Math.floor((firstMaxH - overhead1) / rowH);
   if (fit1 >= t.rows.length && t.rows.length > 1) fit1 = t.rows.length - 1;
   let first: SheetTable | undefined;
-  let rem: string[][];
+  let offset = 0;
   let firstOnCont = false;
   if (fit1 >= 1 && t.rows.length > 0) {
-    first = { ...t, rows: t.rows.slice(0, fit1), foot: [] };
-    rem = t.rows.slice(fit1);
+    first = { ...t, ...sliceSheetTableRows(t, 0, fit1), foot: [] };
+    offset = fit1;
   } else {
-    rem = t.rows.slice();
     firstOnCont = true;
   }
   const rest: SheetTable[] = [];
   for (;;) {
+    const remLen = t.rows.length - offset;
     const isFirstChunk = firstOnCont && rest.length === 0;
     const chunkBase: SheetTable = {
       ...t,
+      ...sliceSheetTableRows(t, offset, t.rows.length),
       title: isFirstChunk ? t.title : `${t.title} (continued)`,
       lines: isFirstChunk ? t.lines : [],
-      rows: rem,
       foot: t.foot
     };
-    if (tableHeightMm(chunkBase, textMm, contW) <= contMaxH || rem.length === 0) {
+    if (tableHeightMm(chunkBase, textMm, contW) <= contMaxH || remLen === 0) {
       rest.push(chunkBase);
       break;
     }
     const overheadC = (TABLE_TITLE_MM + tableSubtitleLines(chunkBase, contW, textMm) * TABLE_LINE_MM) * scale + tableHeadMm(t, textMm, contW) + 4;
     let take = Math.max(1, Math.floor((contMaxH - overheadC) / rowH));
-    if (take >= rem.length) {
-      if (rem.length > 1) take = rem.length - 1;
-      else { rest.push({ ...chunkBase, rows: rem, foot: [] }); rem = []; continue; }
+    if (take >= remLen) {
+      if (remLen > 1) take = remLen - 1;
+      else { rest.push({ ...chunkBase, foot: [] }); offset = t.rows.length; continue; }
     }
-    rest.push({ ...chunkBase, rows: rem.slice(0, take), foot: [] });
-    rem = rem.slice(take);
+    rest.push({ ...chunkBase, ...sliceSheetTableRows(t, offset, offset + take), foot: [] });
+    offset += take;
   }
   return { first, rest };
 }
