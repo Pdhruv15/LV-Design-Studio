@@ -18,11 +18,23 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.590', date: '2026-12-24',
+    version: '2.591', date: '2026-12-24',
     items: [
       { title: 'Load assessment: shorter Summary', text: 'The Summary of the load groups is now a short table with diversified kW and essential %, kVA and kW per group. A separate Project maximum demand table below it shows the spare load, maximum demand, rated current, essential load and generator.' },
       { title: 'Load assessment: group totals in kW and Excel', text: 'A group sheet now gives its totals and essential load in kW as well as kVA, and Export Excel saves the group with one sheet per unit type.' },
       { title: 'Load assessment: result figures on one tab', text: 'The six result figures are now only on Maximum demand & supply. Start load assessment on the Building page opens on group sheets.' }
+    ]
+  },
+  {
+    version: '2.589', date: '2026-12-24',
+    items: [
+      { title: 'Board sheets: one ELCB cell for its circuits', text: 'In the load schedule printed on a board sheet, each ELCB is now one cell spanning all the circuits it feeds, with its name and rating centred on two lines. The same applies to PDF, DXF and DWG, including a group that continues on the next sheet.' }
+    ]
+  },
+  {
+    version: '2.588', date: '2026-12-24',
+    items: [
+      { title: 'Sample villa: only its own floor plans', text: 'Design CAD no longer offers the plans of an older test villa inside the sample project. Opening one drew the ground floor lights of the sample on the wrong building. The sample now lists its own ground and first floor plans only.' }
     ]
   },
   {

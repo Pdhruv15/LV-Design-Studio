@@ -32,18 +32,22 @@ export function wrapDxfText(value: string, width: number, height: number): strin
 /** Emit editable, fitted text with cap height and descenders inside the box.
  * Fixed cells may fit multiple wrapped lines into one baseline; callers can
  * move excessive content onto a continuation sheet instead of compressing it. */
-export function textInBox(layer: string, box: DxfBox, value: string, height: number, align: 'left' | 'center' | 'right' = 'left', pitch?: number): DxfPrimitive[] {
+export function textInBox(layer: string, box: DxfBox, value: string, height: number, align: 'left' | 'center' | 'right' = 'left', pitch?: number, valign: 'top' | 'middle' = 'top'): DxfPrimitive[] {
   if (![box.x, box.y, box.w, box.h, height].every(Number.isFinite) || box.w <= 0 || box.h <= 0 || height <= 0) return [];
   const cap = Math.min(height, box.h / 1.25);
   const step = pitch && pitch > 0 ? pitch : cap * 1.5; // line pitch: 1.5 caps unless the caller gives one
   const lines = wrapDxfText(value, box.w, cap);
   const count = Math.max(1, Math.floor((box.h + cap * 0.25) / step));
   const group = Math.max(1, Math.ceil(lines.length / count));
-  const out: DxfPrimitive[] = [];
-  for (let j = 0; j < lines.length; j += group) {
-    const text = lines.slice(j, j + group).join(' ');
-    const width = Math.min(box.w, textWidth(text, cap));
-    out.push({ type: 'text', layer, x: box.x + (align === 'center' ? box.w / 2 : align === 'right' ? box.w : 0), y: box.y + box.h - cap - out.length * step, height: cap, text, width, align });
-  }
-  return out;
+  const grouped: string[] = [];
+  for (let j = 0; j < lines.length; j += group) grouped.push(lines.slice(j, j + group).join(' '));
+  if (!grouped.length) return [];
+  const blockH = cap + (grouped.length - 1) * step;
+  const topY = valign === 'middle' ? box.y + box.h - Math.max(0, (box.h - blockH) / 2) : box.y + box.h;
+  return grouped.map((text, idx) => ({
+    type: 'text', layer,
+    x: box.x + (align === 'center' ? box.w / 2 : align === 'right' ? box.w : 0),
+    y: topY - cap - idx * step,
+    height: cap, text, width: Math.min(box.w, textWidth(text, cap)), align
+  }));
 }

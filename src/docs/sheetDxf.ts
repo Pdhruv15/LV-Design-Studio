@@ -3,7 +3,7 @@ import { svgToDxf } from '../diagram/exportSvg';
 import { toDxf, type Dashed, type DxfPrimitive } from './dxf';
 import { sheetBody, sheetTitleBlock, SHEET_MM, zoneFields, zonesOn, type SheetInfo } from './sldSheet';
 import { LEGEND_LABEL_PX, LEGEND_TEXT_MM } from '../diagram/legendLayout';
-import { TABLE_LINE_MM, TABLE_ROW_MM, TABLE_TITLE_MM, tableHeightMm, type SheetTable } from './sheetTable';
+import { mergedText, sliceSheetTableRows, TABLE_LINE_MM, TABLE_ROW_MM, TABLE_TITLE_MM, tableHeightMm, type SheetTable } from './sheetTable';
 import { abbreviationsIn } from './sldNotes';
 import { fillParams } from '../model/params';
 import { FIRE_NOTE } from '../model/cableRefs';
@@ -346,7 +346,7 @@ function sheetPages(project: Project, svg: string, size: SheetSize, one?: SheetI
             const capRows = Math.max(1, Math.floor((contBox.h - headerH + 1e-6) / rh));
             const takeRows = Math.min(tbl.rows.length - rowCursor, capRows);
             const footFits = rowCursor + takeRows === tbl.rows.length && (!footPending || takeRows + tbl.foot.length <= capRows || (takeRows === 0 && tbl.foot.length > capRows));
-            const chunk: SheetTable = { ...tbl, title: titleText, lines, rows: tbl.rows.slice(rowCursor, rowCursor + takeRows), foot: footFits ? tbl.foot : [] };
+            const chunk: SheetTable = { ...tbl, ...sliceSheetTableRows(tbl, rowCursor, rowCursor + takeRows), title: titleText, lines, foot: footFits ? tbl.foot : [] };
             rowCursor += takeRows;
             if (footFits) footPending = false;
             const page = base();
@@ -369,6 +369,17 @@ function tableDxf(t: SheetTable, box: DxfBox, font: number, k: number): DxfPrimi
   const cap = font * CAP_EM, pitch = 3.6 * font / 2.5;
   const out: DxfPrimitive[] = [], layer = 'E-NOTES';
   const total = t.widths.reduce((a, b) => a + b, 0), widths = t.widths.map((w) => (w / total) * box.w);
+  const colX: number[] = [];
+  widths.reduce((acc, w) => (colX.push(acc), acc + w), box.x);
+  const spanAt = new Map<string, number>(), covered = new Set<string>(), skipRule = new Set<string>();
+  for (const m of t.merges ?? []) {
+    if (m.row < 0 || m.row >= t.rows.length || m.rowSpan < 2) continue;
+    const span = Math.min(m.rowSpan, t.rows.length - m.row);
+    if (span < 2) continue;
+    spanAt.set(`${m.row}:${m.col}`, span);
+    for (let d = 1; d < span; d++) covered.add(`${m.row + d}:${m.col}`);
+    for (let d = 0; d < span - 1; d++) skipRule.add(`${m.row + d}:${m.col}`);
+  }
   let y = box.y + box.h - 2 * k;
   out.push(...textInBox(layer, { x: box.x, y: y - TABLE_TITLE_MM * k, w: box.w, h: TABLE_TITLE_MM * k }, t.title, cap, 'left', pitch)); y -= TABLE_TITLE_MM * k;
   for (const l of t.lines) { out.push(...textInBox(layer, { x: box.x, y: y - TABLE_LINE_MM * k, w: box.w, h: TABLE_LINE_MM * k }, l, cap, 'left', pitch)); y -= TABLE_LINE_MM * k; }
@@ -377,15 +388,35 @@ function tableDxf(t: SheetTable, box: DxfBox, font: number, k: number): DxfPrimi
     const cw = widths[i] - 1.2 * k;
     return !!v && cw > 0 && wrapDxfText(v, cw, cap).length > 1;
   });
-  const rows: { cells: string[]; h: number }[] = [{ cells: t.head, h: headWrap ? 2 * rh : rh }, ...[...t.rows, ...t.foot].map((cells) => ({ cells, h: rh }))];
-  rows.forEach(({ cells, h }) => {
-    let x = box.x;
+  const rows: { cells: string[]; h: number; body?: number }[] = [
+    { cells: t.head, h: headWrap ? 2 * rh : rh },
+    ...t.rows.map((cells, body) => ({ cells, h: rh, body })),
+    ...t.foot.map((cells) => ({ cells, h: rh }))
+  ];
+  rows.forEach(({ cells, h, body }) => {
     cells.forEach((v, i) => {
-      if (v) out.push(...textInBox(layer, { x: x + 0.6 * k, y: y - h + 0.4 * k, w: widths[i] - 1.2 * k, h: h - 0.8 * k }, v, cap, t.left.includes(i) ? 'left' : 'center'));
-      x += widths[i];
+      const key = body !== undefined ? `${body}:${i}` : '';
+      if (key && covered.has(key)) return;
+      const span = key ? spanAt.get(key) : undefined;
+      if (v) {
+        const ch = span ? span * h : h;
+        out.push(...textInBox(layer, { x: colX[i] + 0.6 * k, y: y - ch + 0.4 * k, w: widths[i] - 1.2 * k, h: ch - 0.8 * k }, span ? mergedText(v) : v, cap, span ? 'center' : t.left.includes(i) ? 'left' : 'center', undefined, span ? 'middle' : 'top'));
+      }
     });
     y -= h;
-    out.push({ type: 'line', layer, x1: box.x, y1: y, x2: box.x + box.w, y2: y });
+    if (body !== undefined && skipRule.size) {
+      let segStart: number | null = null;
+      for (let i = 0; i < widths.length; i++) {
+        if (skipRule.has(`${body}:${i}`)) {
+          if (segStart !== null) { out.push({ type: 'line', layer, x1: segStart, y1: y, x2: colX[i], y2: y }); segStart = null; }
+        } else if (segStart === null) {
+          segStart = colX[i];
+        }
+      }
+      if (segStart !== null) out.push({ type: 'line', layer, x1: segStart, y1: y, x2: box.x + box.w, y2: y });
+    } else {
+      out.push({ type: 'line', layer, x1: box.x, y1: y, x2: box.x + box.w, y2: y });
+    }
   });
   out.push({ type: 'line', layer, x1: box.x, y1: top, x2: box.x + box.w, y2: top });
   let x = box.x;
