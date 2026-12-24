@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.588', date: '2026-12-24',
+    items: [
+      { title: 'Sample villa: only its own floor plans', text: 'Design CAD no longer offers the plans of an older test villa inside the sample project. Opening one drew the ground floor lights of the sample on the wrong building. The sample now lists its own ground and first floor plans only.' }
+    ]
+  },
+  {
     version: '2.587', date: '2026-12-24',
     items: [
       { title: 'MCP button on every project page', text: 'MCP and its copy button are now in the top bar, after Assistant, on every page of a project. In Design CAD they moved from the command line to the status bar, after Drafting settings. They work as before: desktop app only, off until you turn it on.' }
