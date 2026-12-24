@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Load assessment — final mockup — what will be built</title>
+<style>
+:root{--bg:#15171A;--panel:#1D2024;--p2:#26292E;--line:#353A41;--line-strong:#4A5058;--tx:#E6E8EB;--mut:#A3ABB5;--acc:#F5B301;--on-acc:#1D2024;--ok:#37d67a;--warn:#f5c04a;--field-line:#6C7580}
+*{box-sizing:border-box}html,body{margin:0}
+@page{size:1640px 2800px;margin:0}
+body{width:1640px;background:var(--bg);color:var(--tx);font:13px/18px system-ui,-apple-system,"Segoe UI",sans-serif;padding:16px 20px}
+h1{font-size:17px;margin:0 0 4px}h3{margin:24px 0 6px;font-size:13px;color:var(--acc)}.lead{color:var(--mut);font-size:12px;margin:0 0 8px}
+.page{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:10px}
+.kpis div{border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--p2);display:flex;flex-direction:column}.kpis b{font-size:16px}.kpis span{font-size:11px;color:var(--mut)}
+.n{width:18px;height:18px;border-radius:50%;background:var(--acc);color:var(--on-acc);display:inline-grid;place-items:center;font-size:11px;font-weight:700}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:12px}
+.tabs span{padding:7px 16px;border:1px solid var(--line);border-bottom:none;border-radius:8px 8px 0 0;background:var(--bg);color:var(--mut);display:flex;gap:8px;align-items:center}
+.tabs span.on{background:var(--p2);color:var(--tx);font-weight:600;border-color:var(--line-strong);box-shadow:inset 0 2px 0 var(--acc)}
+.sub{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:10px}
+.sub span{padding:5px 12px;border:1px solid var(--line);border-bottom:none;border-radius:8px 8px 0 0;background:var(--bg);color:var(--mut);font-size:12px}
+.sub span.on{background:var(--p2);color:var(--tx);font-weight:600;box-shadow:inset 0 2px 0 var(--acc)}.sub span.add{border-style:dashed;border-bottom:none;color:var(--acc)}
+.btn{display:inline-block;padding:4px 12px;border:1px solid var(--field-line);border-radius:6px;background:var(--p2);font-size:12px;margin-right:8px}.btn.p{background:var(--acc);color:var(--on-acc);border-color:var(--acc);font-weight:600}
+.chip{display:inline-block;padding:2px 10px;border:1px solid var(--acc);border-radius:999px;font-size:12px;background:color-mix(in srgb,var(--acc) 14%,var(--p2));margin-right:6px}
+table{border-collapse:collapse;width:100%;font-size:12px;table-layout:fixed;margin-top:8px}
+th,td{border:1px solid var(--line);padding:0 6px;height:26px;text-align:center;white-space:nowrap;overflow:hidden}
+th{background:var(--p2);color:var(--mut);height:40px;white-space:normal;line-height:14px;font-weight:600}
+th.ctl{color:var(--tx);box-shadow:inset 0 -2px 0 var(--acc)}
+td.l{text-align:left}td.e{background:var(--p2)}td.c{background:var(--panel)}td.dd{background:var(--p2);text-align:left;position:relative;padding-right:18px}td.dd:after{content:"▾";position:absolute;right:6px;color:var(--mut)}
+td.ovr{background:var(--p2);font-weight:700;box-shadow:inset 3px 0 0 var(--acc)}td.inh{background:var(--p2);color:var(--mut);font-style:italic}td.lk{color:var(--warn)}
+tr.gv td{background:color-mix(in srgb,var(--acc) 12%,var(--p2));font-weight:700}tr.tot td{background:color-mix(in srgb,var(--acc) 20%,var(--panel));font-weight:700}
+.cb{display:inline-block;width:12px;height:12px;border:1px solid var(--field-line);border-radius:3px;vertical-align:-2px;background:var(--bg)}.cb.on{background:var(--acc);border-color:var(--acc)}
+.bar{height:8px;background:color-mix(in srgb,var(--acc) 14%,transparent);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}
+.res{width:46%;margin-left:auto}.res td.l{text-align:left}
+.two{display:grid;grid-template-columns:1.6fr 1fr;gap:16px}
+.fld{display:inline-flex;flex-direction:column;gap:2px;margin:0 14px 8px 0;color:var(--mut);font-size:12px}.fld b{min-width:120px;padding:4px 8px;background:var(--p2);border:1px solid var(--field-line);border-radius:6px;color:var(--tx);font-weight:500}
+.box{border:1px dashed var(--line);border-radius:8px;padding:8px 10px;margin:8px 0}.ok{border:1px solid color-mix(in srgb,var(--ok) 50%,transparent);color:var(--ok);border-radius:8px;padding:6px 10px;margin-top:8px}
+.note{color:var(--mut);font-size:12px;margin:8px 0 0}
+.res{table-layout:fixed}
+table.st td{height:26px}.st td.l{text-align:left}.st .b{background:color-mix(in srgb,var(--ok) 14%,var(--panel));color:var(--ok)}.st .t{background:color-mix(in srgb,var(--acc) 14%,var(--panel));color:var(--acc)}.st .x{color:var(--mut)}
+</style></head><body>
+<h1>Load assessment — final mockup (what will be built)</h1>
+<p class="lead">Every panel is one screen of the finished Load assessment, in the app's Graphite theme. Sample figures are made up: panels ① ② ③ are one project, ④ another. Nothing here changes wording, colours or Excel keys outside what is marked.</p>
+
+<h3>① Tab 1 · Building type</h3>
+<div class="page">
+ <div class="tabs"><span class="on"><i class="n">1</i>Building type</span><span><i class="n">2</i>Load groups</span><span><i class="n">3</i>Maximum demand &amp; supply</span></div>
+ <span class="fld">Building type<b>Villa compound · 60–110 VA/m² ▾</b></span><span class="fld">Density standard<b>Company ▾</b></span><span class="btn">Edit standards…</span>
+ <div class="box"><span class="fld">Type name<b>Villa compound</b></span><span class="fld">Typical VA/m² — low<b>60</b></span><span class="fld">Typical VA/m² — high<b>110</b></span><span class="fld">On generator (% of HVAC &amp; special)<b>15</b></span> <span class="btn">Save as my type</span></div>
+ <span class="fld">GFA above ground (m²)<b>24000</b></span><span class="fld">Floors above ground<b>2</b></span><span class="fld">Basement car park (m²)<b>8000</b></span>
+</div>
+
+<h3>② Tab 2 · Load groups › Summary (approved short table, with spare, essential and kW details)</h3>
+<div class="page">
+ <div class="tabs"><span><i class="n">1</i>Building type</span><span class="on"><i class="n">2</i>Load groups</span><span><i class="n">3</i>Maximum demand &amp; supply</span></div>
+ <div class="sub"><span class="on">Summary</span><span>Transformers</span><span>A · Villas</span><span>B · Back of house</span><span>C · High-rise flats</span><span>D · Common services</span><span class="add">+ Add group</span><span class="add">+ Add services group</span></div>
+ <span class="btn">Copy as Excel</span>
+ <table><colgroup><col style="width:4%"><col style="width:16%"><col style="width:5%"><col style="width:8%"><col style="width:8%"><col style="width:7.5%"><col style="width:7.5%"><col style="width:7.5%"><col style="width:6.5%"><col style="width:6.5%"><col style="width:6.5%"><col style="width:5.5%"><col></colgroup>
+ <tr><th>Group</th><th>Description</th><th>Qty</th><th>Per unit connected kW</th><th>Per unit diversified kVA</th><th>Total connected kW</th><th>Total diversified kVA</th><th>Total diversified kW</th><th>Essential %</th><th>Essential kVA</th><th>Essential kW</th><th>Share of MD</th><th>Remarks</th></tr>
+ <tr><td>A</td><td class="l" style="color:var(--acc);text-decoration:underline">Villas (2-, 3-, 4-bed)</td><td class="c">10</td><td>18.76</td><td>12.37</td><td>188</td><td>124</td><td>101</td><td>12 %</td><td>14</td><td>13</td><td>6 %</td><td class="e l">Same factors for all 10 villas</td></tr>
+ <tr><td>B</td><td class="l" style="color:var(--acc);text-decoration:underline">Back of house (BOH)</td><td class="c">1</td><td>309.40</td><td>210.73</td><td>309</td><td>211</td><td>177</td><td>2 %</td><td>5</td><td>5</td><td>10 %</td><td class="e l">Own demand and PF</td></tr>
+ <tr><td>C</td><td class="l" style="color:var(--acc);text-decoration:underline">High-rise flats</td><td class="c">120</td><td>15.70</td><td>5.60</td><td>1,884</td><td>672</td><td>618</td><td>0 %</td><td>0</td><td>0</td><td>32 %</td><td class="e l">One flat × 120</td></tr>
+ <tr><td>D</td><td class="l" style="color:var(--acc);text-decoration:underline">Common services</td><td class="c">1</td><td>1,214.00</td><td>1,120.18</td><td>1,214</td><td>1,120</td><td>990</td><td>49 %</td><td>551</td><td>481</td><td>53 %</td><td class="e l">Fire, pumps, chillers, lifts</td></tr>
+ <tr class="tot"><td colspan="5" class="l">Sum of groups</td><td>3,595</td><td>2,127</td><td>1,886</td><td>27 %</td><td>570</td><td>498</td><td>100 %</td><td></td></tr></table>
+ <table class="res"><colgroup><col style="width:72%"><col style="width:16%"><col></colgroup>
+ <tr><th style="text-align:left">Project maximum demand</th><th>Value</th><th>Unit</th></tr>
+ <tr class=""><td class="l">Sum of groups, diversified</td><td class="">2,127</td><td>kVA</td></tr>
+ <tr class=""><td class="l">Project coincidence factor</td><td class="e">0.90</td><td></td></tr>
+ <tr class=""><td class="l">Spare / future growth</td><td class="e">10</td><td>%</td></tr>
+ <tr class=""><td class="l">Spare load</td><td class="">191</td><td>kVA</td></tr>
+ <tr class=""><td class="l">Spare load</td><td class="">170</td><td>kW</td></tr>
+ <tr class="tot"><td class="l">Maximum demand (sum × coincidence × (1 + spare))</td><td class="">2,106</td><td>kVA</td></tr>
+ <tr class=""><td class="l">Maximum demand (each item at its own power factor)</td><td class="">1,867</td><td>kW</td></tr>
+ <tr class=""><td class="l">Overall power factor</td><td class="">0.89</td><td></td></tr>
+ <tr class=""><td class="l">Rated current at 400 V, three-phase</td><td class="">3,039</td><td>A</td></tr>
+ <tr class="gv"><td class="l">Essential load, all groups</td><td class="">570</td><td>kVA</td></tr>
+ <tr class=""><td class="l">Essential load, all groups</td><td class="">498</td><td>kW</td></tr>
+ <tr class=""><td class="l">Standby generator required (essential kVA × margin 1.25; without spare and coincidence)</td><td class="">713</td><td>kVA</td></tr>
+ </table>
+ <p class="note">Typed here: coincidence factor, spare % and Remarks (grey cells). Qty is read from the unit types on the group tab. Per-unit figures of a group with several unit types are averages.</p>
+</div>
+
+<h3>③ Tab 2 · Load groups › A · Villas (group sheet with the full sub total block)</h3>
+<div class="page">
+ <div class="sub"><span>Summary</span><span>Transformers</span><span class="on">A · Villas</span><span>B · Back of house</span><span>C · High-rise flats</span><span>D · Common services</span><span class="add">+ Add group</span></div>
+ <p style="margin:0 0 8px"><span class="note">Columns</span> &nbsp;<span class="chip">Power factor</span><span class="chip">kVA</span><span class="chip">Demand factor</span><span class="chip">Diversity factor</span><span class="chip">Area / density</span><span class="chip">Essential load</span><span class="chip">Remarks</span></p>
+ <p style="margin:0 0 8px"><span class="note">Group name</span> <b>Villas</b> &nbsp; <span class="note">Type</span> <b>Units</b> &nbsp;<span class="btn">Add item</span><span class="btn">Reset overrides</span><span class="btn">Copy group</span><span class="btn">Export Excel</span> &nbsp; <span class="note">Unit types:</span> <span class="chip">2-bed × 4</span><span class="chip" style="background:var(--acc);color:var(--on-acc)">3-bed × 4</span><span class="chip">4-bed × 2</span> <span class="note">+ Add type</span></p>
+ <table><colgroup><col style="width:3.5%"><col style="width:18%"><col style="width:4.5%"><col style="width:5%"><col style="width:4%"><col style="width:5.5%"><col style="width:5%"><col style="width:5.5%"><col style="width:5%"><col style="width:5.5%"><col style="width:5.5%"><col style="width:6%"><col style="width:6.5%"><col style="width:7.5%"><col style="width:6%"><col></colgroup>
+ <tr><th>Item</th><th>Description</th><th>Area m²</th><th>Load density</th><th>Unit</th><th>Total power kW</th><th class="ctl">Power factor</th><th>Total power kVA</th><th class="ctl">Demand factor</th><th>Demanded kVA</th><th class="ctl">Diversity factor</th><th>Diversified kVA</th><th>Total diversified kVA</th><th class="ctl">Essential % on generator</th><th>Essential kVA</th><th>Remarks</th></tr>
+ <tr class="gv"><td>A</td><td class="l">VILLAS — 3-BED TYPE — group values</td><td colspan="3" class="l" style="font-weight:400">density per item</td><td></td><td>0.90</td><td></td><td>0.60</td><td></td><td>0.85</td><td></td><td></td><td>mixed</td><td></td><td></td></tr>
+ <tr><td>A.1</td><td class="l e">Lighting load</td><td class="e">100</td><td class="e">15</td><td>W/m²</td><td class="c">1.50</td><td class="inh">0.90</td><td class="c">1.67</td><td class="ovr">0.90</td><td class="c">1.50</td><td class="inh">0.85</td><td class="c">1.27</td><td class="c" rowspan="5"><b>12.93</b></td><td class="e"><span class="cb on"></span> 100 %</td><td class="c">1.27</td><td class="e l"></td></tr>
+ <tr><td>A.2</td><td class="l e">Small power load</td><td class="e">100</td><td class="ovr">35</td><td>W/m²</td><td class="c">3.50</td><td class="inh">0.90</td><td class="c">3.89</td><td class="ovr">0.15</td><td class="c">0.58</td><td class="inh">0.85</td><td class="c">0.50</td><td class="e"><span class="cb on"></span> 30 %</td><td class="c">0.15</td><td class="e l"></td></tr>
+ <tr><td>A.3</td><td class="l e">Bedroom equipment (kettle, TV, iron, charger)</td><td class="e"></td><td class="e"></td><td>kW</td><td class="e">3.20</td><td class="ovr">0.80</td><td class="c">4.00</td><td class="inh">0.60</td><td class="c">2.40</td><td class="inh">0.85</td><td class="c">2.04</td><td class="e"><span class="cb"></span> —</td><td class="c"></td><td class="e l"></td></tr>
+ <tr><td>A.4</td><td class="l e">HVAC load</td><td class="e"></td><td class="e"></td><td>kW</td><td class="e">6.00</td><td class="ovr">0.80</td><td class="c">7.50</td><td class="ovr">0.80</td><td class="c">6.00</td><td class="inh">0.85</td><td class="c">5.10</td><td class="e"><span class="cb"></span> —</td><td class="c"></td><td class="e l">Split units</td></tr>
+ <tr><td>A.5</td><td class="l e">Swimming pool</td><td class="e"></td><td class="e"></td><td>kW</td><td class="e">5.40</td><td class="ovr">0.80</td><td class="c">6.75</td><td class="ovr">0.70</td><td class="c">4.72</td><td class="inh">0.85</td><td class="c">4.02</td><td class="e"><span class="cb"></span> —</td><td class="c"></td><td class="e l"></td></tr>
+ </table>
+ <table class="res"><colgroup><col style="width:72%"><col style="width:16%"><col></colgroup>
+ <tr><th style="text-align:left">Sub total and group total</th><th>Value</th><th>Unit</th></tr>
+ <tr class="tot"><td class="l">Sub total — A · one 3-bed villa</td><td class="">12.93</td><td>kVA</td></tr>
+ <tr class=""><td class="l">Same, in kW (each item at its own power factor)</td><td class="">10.52</td><td>kW</td></tr>
+ <tr class=""><td class="l">Essential load on the standby generator</td><td class="">1.42</td><td>kVA</td></tr>
+ <tr class=""><td class="l">Essential load, in kW</td><td class="">1.28</td><td>kW</td></tr>
+ <tr class="tot"><td class="l">Group total — A · 10 villas (4 × 2-bed, 4 × 3-bed, 2 × 4-bed)</td><td class="">123.72</td><td>kVA</td></tr>
+ <tr class=""><td class="l">Same, in kW</td><td class="">100.67</td><td>kW</td></tr>
+ <tr class=""><td class="l">Essential load of the group</td><td class="">14.24</td><td>kVA</td></tr>
+ <tr class=""><td class="l">Essential load of the group, in kW</td><td class="">12.82</td><td>kW</td></tr>
+ </table>
+ <p class="note">Amber-topped cells hold the group's controls; grey italic values follow the group; a bold cell with an amber edge is an item that overrides it (right-click → Reset to group).</p>
+</div>
+
+<h3>④ Tab 3 · Maximum demand &amp; supply</h3>
+<div class="page">
+ <div class="tabs"><span><i class="n">1</i>Building type</span><span><i class="n">2</i>Load groups</span><span class="on"><i class="n">3</i>Maximum demand &amp; supply</span></div>
+ <div class="kpis"><div><b>2,849</b><span>Connected kW</span></div><div><b>1,689</b><span>Maximum demand kVA</span></div><div><b>70</b><span>VA/m² of GFA</span></div><div><b>2 × 1250</b><span>Transformers kVA (≤ 80 %, N)</span></div><div><b>800</b><span>Standby generator kVA</span></div><div><b>1,804.2</b><span>LV incomer A / transformer</span></div></div>
+ <div class="two"><div>
+ <table><colgroup><col style="width:34%"><col style="width:16%"><col style="width:12%"><col style="width:16%"><col></colgroup>
+ <tr><th style="text-align:left">Category</th><th>Connected kW</th><th>Diversity ✎</th><th>Demand kW</th><th></th></tr>
+ <tr><td class="l">Lighting</td><td>215.76</td><td>0.90</td><td>194.18</td><td><div class="bar"><i style="width:30%"></i></div></td></tr>
+ <tr><td class="l">Small power</td><td>712.80</td><td>0.50</td><td>356.40</td><td><div class="bar"><i style="width:55%"></i></div></td></tr>
+ <tr><td class="l">HVAC — VRF / VRV</td><td>753.84</td><td>0.85</td><td>640.76</td><td><div class="bar"><i style="width:100%"></i></div></td></tr>
+ <tr><td class="l">Water heating</td><td>280.80</td><td>0.35</td><td>98.28</td><td><div class="bar"><i style="width:15%"></i></div></td></tr>
+ <tr><td class="l">Cooking</td><td>336.96</td><td>0.30</td><td>101.09</td><td><div class="bar"><i style="width:16%"></i></div></td></tr>
+ <tr><td class="l">Lifts (5)</td><td>110.00</td><td>0.60</td><td>66.00</td><td><div class="bar"><i style="width:10%"></i></div></td></tr>
+ <tr><td class="l">Pumps / ventilation</td><td>89.00</td><td>0.70</td><td>62.30</td><td><div class="bar"><i style="width:10%"></i></div></td></tr>
+ <tr><td class="l">EV charging</td><td>236.80</td><td>0.60</td><td>142.08</td><td><div class="bar"><i style="width:22%"></i></div></td></tr>
+ <tr><td class="l">Special services</td><td>40.00</td><td>0.70</td><td>28.00</td><td><div class="bar"><i style="width:4%"></i></div></td></tr>
+ <tr><td class="l">Fire &amp; life safety (generator only)</td><td>73.00</td><td>—</td><td>—</td><td><div class="bar"><i style="width:0%"></i></div></td></tr>
+ <tr class="tot"><td class="l">Sum of demands</td><td>2,848.96</td><td></td><td>1,689.10</td><td></td></tr>
+ <tr><td class="l">× coincidence 0.9 → MD</td><td></td><td></td><td><b>1,520.19 kW</b></td><td></td></tr></table>
+ <div class="ok">70 VA/m² is inside the typical 50–90 VA/m² for “Residential tower”.</div>
+ </div><div>
+ <b>Concept to design</b>
+ <table><colgroup><col style="width:42%"><col><col><col></colgroup><tr><th>Figure</th><th>From</th><th>Connected kW</th><th>Demand kW</th></tr><tr><td class="l">Assessment at the transformer</td><td>this page</td><td>2,849</td><td>1,520</td></tr><tr><td class="l">Designed so far</td><td>17 boards</td><td>529</td><td>466</td></tr></table>
+ <p style="margin:10px 0"><span class="btn">New MDBs (2 × 1250 kVA) ▾</span><span class="btn p">Create 2 MDBs + feeders</span><span class="btn">Add to Design Basis report</span></p>
+ <b>Supply settings</b><div class="box">Coincidence · LV voltage · spare % · loading limit · largest transformer · redundancy · generator margin · size list</div>
+ </div></div>
+</div>
+
+<h3>⑤ What is built, what will be built</h3>
+<table class="st" style="width:70%"><colgroup><col style="width:46%"><col style="width:18%"><col></colgroup>
+<tr><th style="text-align:left">Item</th><th>Status</th><th style="text-align:left">Where</th></tr>
+<tr><td class="l">Group sheets (A · Villas …), Transformers sub-tab</td><td class="b">Built</td><td class="l x">on main</td></tr>
+<tr><td class="l">Summary fits the panel, no sideways scroll</td><td class="b">Built</td><td class="l x">PR 1127 merged</td></tr>
+<tr><td class="l">Three tabs</td><td class="b">Built</td><td class="l x">PR 1135 merged</td></tr>
+<tr><td class="l">④ Six result figures only on tab 3, not above every tab</td><td class="t">To build</td><td class="l x">with ②</td></tr>
+<tr><td class="l">+ Add group tabs without thick underline</td><td class="b">Built</td><td class="l x">PR 1153, open</td></tr>
+<tr><td class="l">② Summary rebuilt: short table + project maximum demand</td><td class="t">To build</td><td class="l x">next PR, needs your OK on this mockup</td></tr>
+<tr><td class="l">③ Group sheet: essential kW, group total kW, Export Excel</td><td class="t">To build</td><td class="l x">with ②; the other rows are in the app today</td></tr>
+<tr><td class="l">“Start load assessment” in Building opens on group sheets</td><td class="t">To build</td><td class="l x">with ②; the old area schedule stays only for older assessments</td></tr>
+<tr><td class="l">Substations and LV panels tables</td><td class="t">Later</td><td class="l x">stage 3 and 4, from the stages mockup</td></tr></table>
+</body></html>
