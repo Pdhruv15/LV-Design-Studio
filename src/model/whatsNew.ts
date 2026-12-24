@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.594', date: '2026-12-24',
+    items: [
+      { title: 'Load assessment: note on Building type', text: 'For an assessment on group sheets, the Building type tab now says that the density standard, On generator %, floors and car park do not change the load.' }
+    ]
+  },
+  {
     version: '2.592', date: '2026-12-24',
     items: [
       { title: 'Load schedule on board sheets: clearer layout', text: 'The board details are in a ruled block, Watt per unit is a row in the table, point columns have vertical headings, total labels are no longer cut off, and long room names and remarks go to a second line.' },

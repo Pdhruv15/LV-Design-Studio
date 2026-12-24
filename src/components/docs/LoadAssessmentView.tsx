@@ -251,6 +251,7 @@ export default function LoadAssessmentView({ project, onChange, onStatus, onOpen
               <label>Floors above ground<Num value={a.floors} onSet={(v) => patch({ floors: Math.max(1, Math.round(v)) })} width={80} />{link?.figures[1].differs && <span className="la-under warn">Building: {link.figures[1].building}</span>}</label>
               <label>Basement car park (m²)<Num value={a.parkingM2} onSet={(v) => patch({ parkingM2: v })} width={110} />{link?.figures[2].differs && <span className="la-under warn">Building: {f0(link.figures[2].building ?? 0)}</span>}</label>
             </div>
+            {grouped && <p className="lg-hint">The load comes from the group sheets on tab 2. The density standard, On generator %, floors and car park do not change it.</p>}
           </section>
       )}
 
