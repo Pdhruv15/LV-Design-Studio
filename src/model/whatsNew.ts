@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.596', date: '2026-12-24',
+    items: [
+      { title: 'Load assessment: group sheets stay when the building type changes', text: 'Picking another building type used to replace your group sheets with one starting group. Now only the type name and its typical VA/m² change.' }
+    ]
+  },
+  {
     version: '2.594', date: '2026-12-24',
     items: [
       { title: 'Load assessment: note on Building type', text: 'For an assessment on group sheets, the Building type tab now says that the density standard, On generator %, floors and car park do not change the load.' }
