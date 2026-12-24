@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { sampleProject } from '../../data/sampleProject';
-import { DEFAULT_TYPES, newAssessment, withGroups, type LoadAssessment } from '../../calc/loadAssessment';
+import { applyStandard, assess, DEFAULT_TYPES, laSpaces, newAssessment, withGroups, type LoadAssessment } from '../../calc/loadAssessment';
 import type { Project } from '../../types';
 import LoadAssessmentView from './LoadAssessmentView';
 
@@ -55,6 +55,21 @@ describe('Load assessment: the three tabs', () => {
     await tab('Load groups');
     expect(document.querySelector('.la-area')).not.toBeNull();
     expect(text()).toContain('Area schedule');
+  });
+
+  it('says on Building type which figures do not change the load of group sheets', async () => {
+    const note = 'The load comes from the group sheets on tab 2.';
+    await show(withGroups(a));
+    expect(text()).toContain(note);
+    act(() => root.unmount());
+    await show(a);
+    expect(text()).not.toContain(note);
+  });
+
+  it('leaves the load of group sheets alone when those figures change', () => {
+    const g = withGroups(a), md = assess(g);
+    const next = assess({ ...applyStandard(g, { name: 'Own', spaces: laSpaces().map((x) => ({ ...x, ltg: 99, pwr: 99, clg: 99 })) }), essentialPct: 5, floors: 3, parkingM2: 0 });
+    expect([next.mdKva, next.mdKw, next.generatorKvaRequired]).toEqual([md.mdKva, md.mdKw, md.generatorKvaRequired]);
   });
 
   it('saves a load group as an Excel file named after the project and the group', async () => {
