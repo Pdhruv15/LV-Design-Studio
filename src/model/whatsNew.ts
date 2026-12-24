@@ -18,6 +18,14 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.591', date: '2026-12-24',
+    items: [
+      { title: 'Load assessment: shorter Summary', text: 'The Summary of the load groups is now a short table with diversified kW and essential %, kVA and kW per group. A separate Project maximum demand table below it shows the spare load, maximum demand, rated current, essential load and generator.' },
+      { title: 'Load assessment: group totals in kW and Excel', text: 'A group sheet now gives its totals and essential load in kW as well as kVA, and Export Excel saves the group with one sheet per unit type.' },
+      { title: 'Load assessment: result figures on one tab', text: 'The six result figures are now only on Maximum demand & supply. Start load assessment on the Building page opens on group sheets.' }
+    ]
+  },
+  {
     version: '2.590', date: '2026-12-24',
     items: [
       { title: 'Earthing schematic: long notes go to the next line', text: 'Long notes and legend labels on the earthing schematic now continue on the next line instead of running past their box or the drawing frame. On drawing sheets, a long abbreviation such as LV-MDB no longer touches its description.' }

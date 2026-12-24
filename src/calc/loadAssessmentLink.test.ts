@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../data/sampleProject';
-import { assess, DEFAULT_TYPES, newAssessment } from './loadAssessment';
+import { assess, DEFAULT_TYPES, newAssessment, withGroups } from './loadAssessment';
 import { countBuildings, keepFigures, laLink, updateFromBuilding } from './loadAssessmentLink';
 import type { BuildingInfo, Project } from '../types';
 
@@ -34,6 +34,17 @@ describe('Building information against the load assessment', () => {
     expect(l.figures.map((f) => [f.key, f.building, f.assessment, f.differs])).toEqual([['gfa', 26400, 24000, true], ['floors', 22, 20, true], ['parking', 8400, 8000, true]]);
     expect(l.figures[0].pct).toBeCloseTo(10);
     expect(l.hasBuilding && l.differs && l.notice).toBe(true);
+  });
+
+  it('compares only the figures of an assessment on group sheets: the area schedule is not used there', () => {
+    const g = withGroups(a), l = laLink(project, g);
+    expect(l.mixDiffers).toBe(false);
+    expect(l.differs).toBe(true); // GFA, floors and car park still differ
+    const next = updateFromBuilding(project, g, { figures: true, schedule: true });
+    expect(next).toMatchObject({ gfaM2: 26400, floors: 22, parkingM2: 8400 });
+    expect(next.rows).toEqual(g.rows);
+    expect(next.groups).toEqual(g.groups);
+    expect(laLink(project, next)).toMatchObject({ differs: false, notice: false });
   });
 
   it('gives each space of the area schedule its Building m²', () => {

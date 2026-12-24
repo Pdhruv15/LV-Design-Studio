@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link2 } from 'lucide-react';
 import type { Project } from '../../types';
 import { Modal } from '../ui';
-import { assess, buildingFigures, laStandards, laTypes, newAssessment, standardOf, type LaSpace, type LoadAssessment } from '../../calc/loadAssessment';
+import { assess, buildingFigures, laStandards, laTypes, newAssessment, standardOf, withGroups, type LaSpace, type LoadAssessment } from '../../calc/loadAssessment';
 import { countBuildings, keepFigures, laLink, updateFromBuilding, type LaLinkFigure } from '../../calc/loadAssessmentLink';
 import { txt } from '../../util/format';
 
@@ -39,7 +39,7 @@ function resultOf(project: Project, a: LoadAssessment, take: { figures: boolean;
 
 export function UpdateFromBuildingDialog({ project, a, spaces, onClose, onApply }: { project: Project; a: LoadAssessment; spaces: LaSpace[]; onClose: () => void; onApply: (next: LoadAssessment, msg: string) => void }) {
   const link = useMemo(() => laLink(project, a, spaces), [project, a, spaces]);
-  const anyFigure = link.figures.some((x) => x.differs), hasRooms = link.buildingRows.length > 0;
+  const anyFigure = link.figures.some((x) => x.differs), grouped = !!a.groups?.length, hasRooms = !grouped && link.buildingRows.length > 0;
   const [figures, setFigures] = useState(anyFigure);
   const [schedule, setSchedule] = useState(link.mixDiffers);
   const take = { figures: figures && anyFigure, schedule: schedule && hasRooms };
@@ -58,7 +58,7 @@ export function UpdateFromBuildingDialog({ project, a, spaces, onClose, onApply 
     <Modal onClose={onClose} className="modal" style={{ maxWidth: 640 }}>
       <h3>Update from Building: what changes</h3>
       <div className="la-take"><label><input type="checkbox" checked={take.figures} disabled={!anyFigure} onChange={(e) => setFigures(e.target.checked)} /> {anyFigure ? diff : 'GFA, floors and car park are the same'}</label></div>
-      <div className="la-take"><label><input type="checkbox" checked={take.schedule} disabled={!hasRooms} onChange={(e) => setSchedule(e.target.checked)} /> {hasRooms ? <>Area schedule: {link.buildingRows.length} spaces in m² from the rooms and flats <span className="m">(your W/m², services and diversities are kept)</span></> : 'No rooms in Building information'}</label></div>
+      {grouped ? <div className="la-take m">The load is on the group sheets: change areas and quantities there.</div> : <div className="la-take"><label><input type="checkbox" checked={take.schedule} disabled={!hasRooms} onChange={(e) => setSchedule(e.target.checked)} /> {hasRooms ? <>Area schedule: {link.buildingRows.length} spaces in m² from the rooms and flats <span className="m">(your W/m², services and diversities are kept)</span></> : 'No rooms in Building information'}</label></div>}
       <div className="la-result"><b>Result</b> {parts.join(' · ')}</div>
       <div className="modal-actions">
         <span className="m">One undo step.</span>
@@ -146,7 +146,7 @@ export function AssessmentLine({ project, use, onChange, onStatus, onOpen }: { p
       const t = use?.trim() ? laTypes().find((x) => { const u = use.trim().toLowerCase(), l = x.label.toLowerCase(); return u.includes(l) || l.includes(u); }) : undefined;
       if (t) {
         const fig = buildingFigures(project);
-        onChange({ ...project, loadAssessment: newAssessment(t, { ...(fig.gfaM2 ? { gfaM2: fig.gfaM2 } : {}), ...(fig.floors ? { floors: fig.floors } : {}), parkingM2: fig.parkingM2 ?? (fig.gfaM2 ? 0 : 8000) }) });
+        onChange({ ...project, loadAssessment: withGroups(newAssessment(t, { ...(fig.gfaM2 ? { gfaM2: fig.gfaM2 } : {}), ...(fig.floors ? { floors: fig.floors } : {}), parkingM2: fig.parkingM2 ?? (fig.gfaM2 ? 0 : 8000) })) });
         onStatus(`Load assessment started as “${t.label}” from the buildings`);
       }
       onOpen?.();
