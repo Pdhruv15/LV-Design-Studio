@@ -10,6 +10,7 @@ import { isFrozen, vpOutline, vpToModel, vpWindow, type PlanViewport } from '../
 import { insidePolygon, segmentInPolygon } from '../model/viewportClip';
 import { dimOf, scaleLook, segmentsOf, sketchOf, trayLabel, trayLength, trayLine } from '../model/cadSketch';
 import { effective, layerStylesOf, styleOf } from '../model/cadLayerStyle';
+import { ltScaleOf } from '../model/cadLayerState';
 import { annoOf, SYMBOL_R_MM } from '../model/cadAnnotate';
 import { PLAN_SYMBOL_IDS, PLAN_SYMBOLS, planSymbolSvg, symbolBox } from '../model/planSymbols';
 import { EM_PER_CAP, textBaseAt, textCorners, textWidth } from '../model/cadText';
@@ -280,7 +281,7 @@ function drawnOf(p: Project, b: string, l: string): Drawn[] {
 
 /** The drawn work on a drawing file, `k` metres per drawing unit. */
 function drawnOn(p: Project, file: string, k: number): Drawn[] {
-  const styles = layerStylesOf(p, file), ps = pointStyleOf(p);
+  const styles = layerStylesOf(p, file), ps = pointStyleOf(p), lt = ltScaleOf(p, file);
   const out: Drawn[] = [];
   // An insert prints as what its block shows.
   for (const it0 of expandAll(sketchOf(p, file), blockDefsOf(p, file))) {
@@ -293,7 +294,8 @@ function drawnOn(p: Project, file: string, k: number): Drawn[] {
       ...it, pts: it.pts.map(([x, y]): Pt => [x * k, y * k]), ...(it.r !== undefined ? { r: it.r * k } : {}), ...(it.h !== undefined ? { h: it.h * k } : {}),
       ...(it.look ? { look: scaleLook(it.look, k) } : {})
     };
-    out.push({ it: m, dash: ef.dash, lw: ef.lw, ...(it.kind === 'point' ? { pt: { mode: ps.mode, ...(ps.relative ? {} : { r: (ps.size * k) / 2 }) } } : {}) });
+    const dash = lt === 1 ? ef.dash : ef.dash.map((v) => +(v * lt).toFixed(4));
+    out.push({ it: m, dash, lw: ef.lw, ...(it.kind === 'point' ? { pt: { mode: ps.mode, ...(ps.relative ? {} : { r: (ps.size * k) / 2 }) } } : {}) });
   }
   return out;
 }

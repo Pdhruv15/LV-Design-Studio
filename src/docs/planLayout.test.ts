@@ -258,6 +258,15 @@ describe('plan sheets (Design CAD → Sheets → Plans)', () => {
       expect(g).toContain('HELPER');
     });
 
+    it('scales drawn dash patterns by the drawing\'s LTSCALE, leaving scale 1 identical to today', () => {
+      const baseSvg = svgOf(withWork());
+      expect(svgOf(withWork({ cadLayerFile: { 'gf.dwg': { ltScale: 1 } } }))).toBe(baseSvg);
+      const scaledSvg = svgOf(withWork({ cadLayerFile: { 'gf.dwg': { ltScale: 2 } } }));
+      expect(scaledSvg).toContain('stroke-dasharray="24 6 4 6"');
+      const halfSvg = svgOf(withWork({ cadLayerFile: { 'gf.dwg': { ltScale: 0.5 } } }));
+      expect(halfSvg).toContain('stroke-dasharray="6 1.5 1 1.5"');
+    });
+
     it('prints a dimension of a style at its paper sizes, with its length measured in its unit', () => {
       const dim: SketchItem = { id: 'D1', kind: 'dim', layer: 'LV-ANNO', pts: [[0, 0], [20000, 0], [10000, -1000]], h: 200, look: { arrow: 'closed', size: 250, off: 60, ext: 125, unit: 'mm', decimals: 0 } };
       const g = /<g class="drawn" clip-path="url\(#dw-[\w-]+\)">(.*?)<\/g>/.exec(svgOf(drawn(villa(), [dim])))![1];

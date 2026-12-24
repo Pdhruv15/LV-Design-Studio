@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.579', date: '2026-12-23',
+    items: [
+      { title: 'Design CAD: COLOR, LINETYPE, LWEIGHT and LTSCALE commands', text: 'You can now set object colour, linetype and lineweight from the command line: COLOR (COL, COLOUR) accepts BYLAYER, a colour index 1–255, standard colour names or R,G,B; LINETYPE (LT, LTYPE) accepts BYLAYER or any of the app\'s linetypes (? lists them); LWEIGHT (LW, LINEWEIGHT) accepts BYLAYER or a width in mm snapped to the app\'s list. LTSCALE (LTS) sets a positive linetype scale per drawing file (default 1), scaling drawn dashes on screen, on plan sheets and layouts (PDF), and in saved DXF and DWG copies without rescaling an opened drawing\'s own linetypes.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
     version: '2.578', date: '2026-12-23',
     items: [
       { title: 'System diagram: links between LV and MV', text: 'On the LV tab, click the tag over a transformer to open the MV tab at the RMU that feeds it. On the MV tab, double-click a main board to open it on the LV tab. Edit a main board from MV with F2 or its right-click menu.' }

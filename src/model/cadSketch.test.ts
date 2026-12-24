@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../data/sampleProject';
-import { addSketch, arcStartCentreEnd, arcThrough, bulgeArc, circle2P, cloudLobes, constructionDistance, constructionSegment, dimensionLines, dimOf, ellipseOf, ellipsePoints, itemAt, moved, polygonPts, rectangle, removeSketch, rotated, segmentsOf, shapesOut, sketchOf, snapPoints, textWidth, trayLabel, trayLength, trayLine, typedPoint, updateSketch } from './cadSketch';
+import { addSketch, arcStartCentreEnd, arcThrough, blockDefsOut, bulgeArc, circle2P, cloudLobes, constructionDistance, constructionSegment, dimensionLines, dimOf, ellipseOf, ellipsePoints, itemAt, moved, polygonPts, rectangle, removeSketch, rotated, segmentsOf, shapesOut, sketchOf, snapPoints, textWidth, trayLabel, trayLength, trayLine, typedPoint, updateSketch } from './cadSketch';
 import { CHAR_W } from './cadText';
 import type { SketchItem } from '../types';
 
@@ -331,6 +331,19 @@ describe('hatches: islands, origin and what they save', () => {
     expect(b).toMatchObject({ color: '#ff0000', lt: 'ACAD_ISO02W100' }); expect(b.ltdash).toBeUndefined(); expect(b.lw).toBeUndefined();
     const [c] = shapesOut([{ id: 'c', ...line }], 0.001);
     expect(c).toEqual({ layer: 'LV-SKETCH', kind: 'line', pts: [[0, 0], [4000, 0]], closed: undefined, r: undefined, a0: undefined, a1: undefined, id: 'c' });
+    // LTSCALE 1 gives output identical to default (no ltscale field); scale 2 scales ltdash and sets ltscale for existing-linetype fallback.
+    expect(shapesOut([{ id: 'a', ...line, lt: 'dashed' }], 0.001, [], 1)).toEqual(shapesOut([{ id: 'a', ...line, lt: 'dashed' }], 0.001));
+    const [d2] = shapesOut([{ id: 'd2', ...line, lt: 'dashed' }], 0.001, [], 2);
+    expect(d2).toMatchObject({ lt: 'DASHED', ltdash: [1200, -600], ltscale: 2 });
+    const [dHalf] = shapesOut([{ id: 'dh', ...line, lt: 'hidden' }], 0.001, [], 0.5);
+    expect(dHalf).toMatchObject({ lt: 'HIDDEN', ltdash: [150, -75], ltscale: 0.5 });
+    const [existing] = shapesOut([{ id: 'ex', ...line, ltName: 'ACAD_ISO02W100', lt: 'dashed' }], 0.001, [], 2);
+    expect(existing).toMatchObject({ lt: 'ACAD_ISO02W100', ltscale: 2 }); expect(existing.ltdash).toBeUndefined();
+    const [plain2] = shapesOut([{ id: 'p2', ...line }], 0.001, [], 2);
+    expect(plain2.ltscale).toBeUndefined();
+    // Block definitions forward LTSCALE to their inner shapes too.
+    const [blk] = blockDefsOut([{ name: 'B1', items: [{ id: 'bi', ...line, lt: 'dashed' }] }], 0.001, 2);
+    expect(blk.items![0]).toMatchObject({ lt: 'DASHED', ltdash: [1200, -600], ltscale: 2 });
   });
 });
 

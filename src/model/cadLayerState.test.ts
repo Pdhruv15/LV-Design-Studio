@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../data/sampleProject';
-import { applyLayerPatch, archOnOf, currentLayerOf, deleteRefusal, layersToChange, newPropsOf, withNewProps, extentsOf, isolate, layerFileOf, matchesFilter, newLayerName, renameLayer, renameRefusal, restoreState, unisolate, withCurrentLayer, withNewLayer, withoutLayer, withoutState, withSavedState, type LayerRef, type LayerSnap } from './cadLayerState';
+import { applyLayerPatch, archOnOf, currentLayerOf, deleteRefusal, layersToChange, ltScaleOf, newPropsOf, withLtScale, withNewProps, extentsOf, isolate, layerFileOf, matchesFilter, newLayerName, renameLayer, renameRefusal, restoreState, unisolate, withCurrentLayer, withNewLayer, withoutLayer, withoutState, withSavedState, type LayerRef, type LayerSnap } from './cadLayerState';
 import { drawnLayers, effective, layerStylesOf, withLayerStyle } from './cadLayerStyle';
 import { refsOf } from './cadRefs';
 import { sketchOf } from './cadSketch';
@@ -202,5 +202,18 @@ describe('layer palette: freeze, on, isolate and states', () => {
     expect(newPropsOf(both, 'other.dwg')).toEqual({});
     expect(layerFileOf(withNewProps(withCurrentLayer(both, F, 'E-LIGHT'), F, { color: undefined }), F)).toEqual({ current: 'E-LIGHT', props: { lw: 0.5 } });
     expect(withNewProps(withNewProps(both, F, { color: undefined }), F, { lw: undefined }).cadLayerFile).toBeUndefined(); // all ByLayer: nothing kept
+  });
+
+  it('keeps LTSCALE per drawing file, defaults to 1, clears on 1 and ignores non-positive values', () => {
+    expect(ltScaleOf(base, F)).toBe(1);
+    expect(ltScaleOf(base, undefined)).toBe(1);
+    const scaled = withLtScale(base, F, 2.5);
+    expect(ltScaleOf(scaled, F)).toBe(2.5);
+    expect(ltScaleOf(scaled, F.toUpperCase())).toBe(2.5);
+    expect(ltScaleOf(scaled, 'other.dwg')).toBe(1);
+    expect(withLtScale(scaled, F, 0)).toBe(scaled);
+    expect(withLtScale(scaled, F, -2)).toBe(scaled);
+    expect(withLtScale(scaled, F, Number.NaN)).toBe(scaled);
+    expect(withLtScale(scaled, F, 1).cadLayerFile).toBeUndefined();
   });
 });
