@@ -3,7 +3,7 @@
 <style>
 :root{--bg:#15171A;--panel:#1D2024;--p2:#26292E;--line:#353A41;--line-strong:#4A5058;--tx:#E6E8EB;--mut:#A3ABB5;--acc:#F5B301;--on-acc:#1D2024;--ok:#37d67a;--warn:#f5c04a;--field-line:#6C7580}
 *{box-sizing:border-box}html,body{margin:0}
-@page{size:1640px 3190px;margin:0}
+@page{size:1640px 3090px;margin:0}
 body{width:1640px;background:var(--bg);color:var(--tx);font:13px/18px system-ui,-apple-system,"Segoe UI",sans-serif;padding:16px 20px}
 h1{font-size:17px;margin:0 0 4px}h3{margin:24px 0 6px;font-size:13px;color:var(--acc)}.lead{color:var(--mut);font-size:12px;margin:0 0 8px}
 .page{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
@@ -40,7 +40,6 @@ table.st td{height:26px}.st td.l{text-align:left}.st .b{background:color-mix(in 
 
 <h3>① Tab 1 · Building type</h3>
 <div class="page">
- <div class="kpis"><div><b>3,595</b><span>Connected kW</span></div><div><b>2,106</b><span>Maximum demand kVA</span></div><div><b>88</b><span>VA/m² of GFA</span></div><div><b>2 × 1500</b><span>Transformers kVA (≤ 80 %, N)</span></div><div><b>800</b><span>Standby generator kVA</span></div><div><b>2,165.1</b><span>LV incomer A / transformer</span></div></div>
  <div class="tabs"><span class="on"><i class="n">1</i>Building type</span><span><i class="n">2</i>Load groups</span><span><i class="n">3</i>Maximum demand &amp; supply</span></div>
  <span class="fld">Building type<b>Villa compound · 60–110 VA/m² ▾</b></span><span class="fld">Density standard<b>Company ▾</b></span><span class="btn">Edit standards…</span>
  <div class="box"><span class="fld">Type name<b>Villa compound</b></span><span class="fld">Typical VA/m² — low<b>60</b></span><span class="fld">Typical VA/m² — high<b>110</b></span><span class="fld">On generator (% of HVAC &amp; special)<b>15</b></span> <span class="btn">Save as my type</span></div>
@@ -49,7 +48,6 @@ table.st td{height:26px}.st td.l{text-align:left}.st .b{background:color-mix(in 
 
 <h3>② Tab 2 · Load groups › Summary (approved short table, with spare, essential and kW details)</h3>
 <div class="page">
- <div class="kpis"><div><b>3,595</b><span>Connected kW</span></div><div><b>2,106</b><span>Maximum demand kVA</span></div><div><b>88</b><span>VA/m² of GFA</span></div><div><b>2 × 1500</b><span>Transformers kVA (≤ 80 %, N)</span></div><div><b>800</b><span>Standby generator kVA</span></div><div><b>2,165.1</b><span>LV incomer A / transformer</span></div></div>
  <div class="tabs"><span><i class="n">1</i>Building type</span><span class="on"><i class="n">2</i>Load groups</span><span><i class="n">3</i>Maximum demand &amp; supply</span></div>
  <div class="sub"><span class="on">Summary</span><span>Transformers</span><span>A · Villas</span><span>B · Back of house</span><span>C · High-rise flats</span><span>D · Common services</span><span class="add">+ Add group</span><span class="add">+ Add services group</span></div>
  <span class="btn">Copy as Excel</span>
@@ -121,8 +119,8 @@ table.st td{height:26px}.st td.l{text-align:left}.st .b{background:color-mix(in 
 
 <h3>⑤ Tab 3 · Maximum demand &amp; supply</h3>
 <div class="page">
- <div class="kpis"><div><b>2,849</b><span>Connected kW</span></div><div><b>1,689</b><span>Maximum demand kVA</span></div><div><b>70</b><span>VA/m² of GFA</span></div><div><b>2 × 1250</b><span>Transformers kVA (≤ 80 %, N)</span></div><div><b>800</b><span>Standby generator kVA</span></div><div><b>1,804.2</b><span>LV incomer A / transformer</span></div></div>
  <div class="tabs"><span><i class="n">1</i>Building type</span><span><i class="n">2</i>Load groups</span><span class="on"><i class="n">3</i>Maximum demand &amp; supply</span></div>
+ <div class="kpis"><div><b>2,849</b><span>Connected kW</span></div><div><b>1,689</b><span>Maximum demand kVA</span></div><div><b>70</b><span>VA/m² of GFA</span></div><div><b>2 × 1250</b><span>Transformers kVA (≤ 80 %, N)</span></div><div><b>800</b><span>Standby generator kVA</span></div><div><b>1,804.2</b><span>LV incomer A / transformer</span></div></div>
  <div class="two"><div>
  <table><colgroup><col style="width:34%"><col style="width:16%"><col style="width:12%"><col style="width:16%"><col></colgroup>
  <tr><th style="text-align:left">Category</th><th>Connected kW</th><th>Diversity ✎</th><th>Demand kW</th><th></th></tr>
@@ -152,7 +150,8 @@ table.st td{height:26px}.st td.l{text-align:left}.st .b{background:color-mix(in 
 <tr><th style="text-align:left">Item</th><th>Status</th><th style="text-align:left">Where</th></tr>
 <tr><td class="l">Group sheets (A · Villas …), Transformers sub-tab</td><td class="b">Built</td><td class="l x">on main</td></tr>
 <tr><td class="l">Summary fits the panel, no sideways scroll</td><td class="b">Built</td><td class="l x">PR 1127 merged</td></tr>
-<tr><td class="l">Three tabs ①–⑤ layout, result strip</td><td class="b">Built</td><td class="l x">PR 1135 merged</td></tr>
+<tr><td class="l">Three tabs</td><td class="b">Built</td><td class="l x">PR 1135 merged</td></tr>
+<tr><td class="l">⑤ Six result figures only on tab 3, not above every tab</td><td class="t">To build</td><td class="l x">with ②</td></tr>
 <tr><td class="l">+ Add group tabs without thick underline</td><td class="b">Built</td><td class="l x">PR 1153, open</td></tr>
 <tr><td class="l">② Summary rebuilt: short table + project maximum demand</td><td class="t">To build</td><td class="l x">next PR, needs your OK on this mockup</td></tr>
 <tr><td class="l">③ Group sheet: essential kW, group total kW, Export Excel</td><td class="t">To build</td><td class="l x">with ②; the other rows are in the app today</td></tr>
