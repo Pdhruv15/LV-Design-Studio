@@ -45,6 +45,13 @@ describe('printed sheets', () => {
     expect(texts).toContain('sheet E-SLD-012');
   });
 
+  it('print a way\'s name of up to 26 letters whole, squeezed into its slot', () => {
+    const f = sampleProject.feeders.find((x) => !x.feedsBoardId && x.boardId === 'SMDB-FF')!;
+    const p = { ...sampleProject, feeders: sampleProject.feeders.map((x) => (x.id === f.id ? { ...x, name: 'Meeting room fan coil unit' } : x)) };
+    const t = [...system(p).querySelectorAll('text')].find((x) => x.textContent === 'Meeting room fan coil unit')!;
+    expect(Number(t.getAttribute('data-fit-width'))).toBeGreaterThan(100);
+  });
+
   it('leave the loading bar and the check dot of a board diagram on the screen', () => {
     const el = board(sampleProject, 'SMDB-FF');
     expect(el.querySelectorAll('.status-dot, .screen-bar').length).toBeGreaterThan(2);

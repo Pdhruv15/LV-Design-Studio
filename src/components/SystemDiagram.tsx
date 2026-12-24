@@ -357,6 +357,8 @@ const dbSpareText = (b: Board): string => {
   const sp = ways.filter((w) => w.kind === 'spare').length, gap = ways.length - sp;
   return ways.length ? ` + ${[sp ? `${sp} spare` : '', gap ? `${gap} space` : ''].filter(Boolean).join(', ')}` : '';
 };
+/** Letters of a way's name under its symbol: a long one is squeezed into the way's slot, a longer one is cut. */
+const NAME_CHARS = 26;
 const trunc = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 
 /** Nominal width of the board symbol a board with no outgoing ways is drawn as (it is 43.75 wide). */
@@ -2175,7 +2177,7 @@ export default function SystemDiagram({
                     </>
                   )}
                   <text className="b lod-name" x={n.x} y={y + 132 + ex} textAnchor="middle" data-fit-width={cadSlot - 6}>{trunc(panel?.id ?? f.id, 16)}</text>
-                  <text className="m" x={n.x} y={y + 146 + ex} textAnchor="middle">{trunc(panel ? panel.name : toSheet ? toSheet[1] : f.name, 19)}</text>
+                  <text className="m" x={n.x} y={y + 146 + ex} textAnchor="middle" data-fit-width={cadSlot - 6}>{trunc(panel ? panel.name : toSheet ? toSheet[1] : f.name, NAME_CHARS)}</text>
                   {toSheet && <text className="m" x={n.x} y={y + 173 + ex} textAnchor="middle" data-fit-width={cadSlot - 6}>{toSheet[2]}</text>}
                   {(!scTab || (!panel && (isMotor(f) || f.generation))) && <text x={n.x} y={y + 160 + ex} textAnchor="middle" data-fit-width={cadSlot - 6}>
                     {panel ? dem![0] : f.componentId && project.components?.some((c) => c.id === f.componentId) ? trunc(componentLabel(project, project.components!.find((c) => c.id === f.componentId)!, f), 30) : f.kvar ? `${f.capSteps && f.capSteps > 1 ? `${f.capSteps} × ${+(f.kvar / f.capSteps).toFixed(1)}` : f.kvar} kvar${f.detunedPct ? ` · ${f.detunedPct}% det.` : ''}` : `${dewa && !scTab && !f.generation ? `TCL : ${fmtFixed(f.loadKw, 2)}` : fmtFixed(scTab ? f.loadKw : f.loadKw * f.demandFactor, 0)} kW${f.generation ? ' gen' : ''}${isMotor(f) ? ` · ${starterInfo(starterOf(f)).short}` : ''}`}
@@ -2322,7 +2324,7 @@ export default function SystemDiagram({
                           <Sym id={sym} x={t.x} y={by + BUSWAY_BOX_DY} s={SYM_SCALE.load} existing={!!panel.existing} tint={supply && supplyTint(supply.board(panel))} />
                         </g>
                         <text className="b lod-name" x={t.x} y={by + BUSWAY_BOX_DY + 38} textAnchor="middle">{trunc(panel.id, 16)}</text>
-                        <text className="m" x={t.x} y={by + BUSWAY_BOX_DY + 52} textAnchor="middle">{trunc(panel.name, 19)}</text>
+                        <text className="m" x={t.x} y={by + BUSWAY_BOX_DY + 52} textAnchor="middle" data-fit-width={LEAF_W - 6}>{trunc(panel.name, NAME_CHARS)}</text>
                         {dem && <text x={t.x} y={by + BUSWAY_BOX_DY + 66} textAnchor="middle">{dem[0]}</text>}
                         {dem && dem.length > 1 && <text x={t.x} y={by + BUSWAY_BOX_DY + 79} textAnchor="middle">{dem[1]}</text>}
                         {feederTags(f.id).map((tg, i) => (
