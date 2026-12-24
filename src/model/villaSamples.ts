@@ -139,7 +139,8 @@ const feederTo = (b: Board, name: string, cableCsaMm2: number, lengthM: number):
 
 export function villaSample(): Project {
   const start = applyStartLevel(newProject('Sample 1 — G+1 villa, one project, all studies'), { level: 'source' });
-  const gf: Board = { id: 'DB-GF', name: 'Ground floor DB', kind: 'DB', upstreamId: 'MDB-1', ratedCurrentA: 63, level: at('G'), location: 'Ground floor corridor', ipRating: 'IP42', pointWatts: WATTS, spareWays: spares('R4', 'Y6', 'R7', 'Y7') };
+  // 30 mA on every group: the lighting groups also serve the bathrooms.
+  const gf: Board = { id: 'DB-GF', name: 'Ground floor DB', kind: 'DB', upstreamId: 'MDB-1', ratedCurrentA: 63, level: at('G'), location: 'Ground floor corridor', ipRating: 'IP42', pointWatts: WATTS, elcbSensitivityMa: 30, spareWays: spares('R4', 'Y6', 'R7', 'Y7') };
   const ff: Board = { ...gf, id: 'DB-FF', name: 'First floor DB', ratedCurrentA: 40, spareWays: spares('R2', 'B2', 'Y4', 'R5', 'Y5'), level: at('1'), location: 'First floor corridor' };
   const roof: Board = { id: 'SMDB-RF', name: 'Roof SMDB (air conditioning)', kind: 'SMDB', upstreamId: 'MDB-1', ratedCurrentA: 63, level: at('R'), location: 'Roof', ipRating: 'IP65', busbarMaterial: 'copper' };
   const mdb: Board = {
