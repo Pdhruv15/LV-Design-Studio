@@ -86,6 +86,10 @@ describe('Add upstream board… in the App', () => {
     await act(async () => (document.querySelector('#ribbon-tab-sld') as HTMLButtonElement).click());
     await until('the SLD button', () => !!document.querySelector('button[title="Single line diagram"]'));
     await act(async () => (document.querySelector('button[title="Single line diagram"]') as HTMLButtonElement).click());
+    // The SLD opens on LV; the RMU is drawn on the MV and Entire network tabs.
+    const net = () => [...document.querySelectorAll<HTMLButtonElement>('.sld-tabs [role="tab"]')].find((t) => t.textContent === 'Entire network');
+    await until('the Entire network tab', () => !!net());
+    await act(async () => net()!.click());
     await until('the RMU on the drawing', () => !!document.querySelector('svg g.rmu[data-rmu="RMU-1"]'));
     const boards = () => [...document.querySelectorAll('svg g.bd')].map((g) => g.getAttribute('data-lv-id'));
     const config = () => document.querySelector('svg g.rmu[data-rmu="RMU-1"]')?.textContent ?? '';

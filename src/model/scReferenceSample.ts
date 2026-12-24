@@ -5,8 +5,7 @@ import { renamePanels } from './renamePanels';
 import { addInlineTx, setLevelVoltage } from '../calc/scFromSld';
 
 /** The reference drawing of the short circuit study proposal (docs/notes/Future development/UI UX proposals - 2026-12-02 -
- * Short circuit only project.md), as a sample project (docs/samples/short-circuit-study). Made with the app's own functions
- * and written with fixed ids and dates, so the file can be compared byte for byte (scFromSld.test.ts).
+ * Short circuit only project.md), as test data. Made with the app's own functions, with fixed ids and dates.
  *
  *   Source 11 kV, 500 MVA -> RMU-1 (F1) -> TX-1 1000 kVA 11/0.415 kV 5 % -> MDB-1 415 V (F2), GEN-1 800 kVA X"d 15 % X'd 25 %
  *   in parallel -> 4C 240 mm2 Cu/XLPE, 50 m -> SMDB-1 415 V (F3) -> TX-2 250 kVA 0.415/0.69 kV 4 % -> MCC-1 690 V (F4);

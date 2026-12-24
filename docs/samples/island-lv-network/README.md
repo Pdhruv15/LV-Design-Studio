@@ -1,12 +1,11 @@
-# Island LV network (diesel generation): sample project and hand-calculation check
+# Island LV network (diesel generation): hand-calculation check
 
 An LV network fed from one diesel generator set (scenario B: two sets in parallel) through a step-up transformer TU1, an 11 kV link C1 and a distribution transformer T1. The data is anonymised demonstration data. It was entered in the app as given, the app's calculations were run, and the results were compared with the hand calculation in `sample_project.json` (tolerance ±0.5 %). No input and no expected value was changed to make a result match.
 
 | File | What it is |
 |---|---|
 | `sample_project.json`, `sample_sld.svg` | The hand calculation: inputs, method, expected results and its SLD, unchanged |
-| `Island LV network - scenario A.lvds` | The project as built in the app, one generator set |
-| `Island LV network - scenario B.lvds` | The same with a second generator set G2 in parallel, behind TU2 |
+| `src/model/islandSample.ts` | The project as built with the app's functions: scenario A with one generator set, B with a second set G2 in parallel, behind TU2 |
 | `comparison.md` | Every value of section 7: expected, app, diff % and result; written by the test |
 
 ## How it is built
@@ -144,13 +143,9 @@ These are listed rather than skipped:
 
 What could be added is in [[UI UX proposals - 2026-11-26 - Fault study gaps from the island sample]].
 
-## Open one
+## Make the comparison again
 
-File → Open, then choose a `.lvds` file from this folder. Use Save as straight away, so the sample stays unchanged. Change the cable rows in Cables.xlsx first, as set out above, to see the figures of `comparison.md`.
-
-## Make the files again
-
-The project files and `comparison.md` are written by `src/model/islandSample.ts` and `src/model/islandSample.test.ts`. The test fails when the committed files no longer match. To write them again:
+`comparison.md` is written by `src/model/islandSample.test.ts`. The test fails when the committed file no longer matches. To write it again:
 
 ```bash
 WRITE_ISLAND_SAMPLE=1 npx vitest run src/model/islandSample.test.ts

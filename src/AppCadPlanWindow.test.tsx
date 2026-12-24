@@ -111,7 +111,7 @@ describe('A drawing in its own window', () => {
     await act(async () => dragTo(tabBtn('plan1.dwg'), [300, 20], [250, 20], [-500, 200]));
     await until('the drawing in the other window', () => tabs(other.document).includes('plan1.dwg'));
     expect(window.open).toHaveBeenCalledWith('', 'lvds-detached-cadplan', 'width=1280,height=820,left=-540,top=180');
-    expect(tabs()).toEqual(['sample-villa-gf.dxf']);
+    expect(tabs()).toEqual(['villa-ground-floor.dxf']);
     expect(read.length).toBe(readBefore);
     for (const v of read) expect(v.close).not.toHaveBeenCalled();
     // Dropped inside the window's own area, away from the main row: nothing happens.
@@ -121,7 +121,7 @@ describe('A drawing in its own window', () => {
     // Dropped over the main window's tab row: back.
     await act(async () => dragTo(tabBtn('plan1.dwg', other.document), [300, 20], [200, 100], [200, 15]));
     await until('the tab back', () => tabs().includes('plan1.dwg'));
-    expect(tabs()).toEqual(['sample-villa-gf.dxf', 'plan1.dwg']);
+    expect(tabs()).toEqual(['villa-ground-floor.dxf', 'plan1.dwg']);
     await until('the window closed', () => !other.document.querySelector('.dtw-root'));
     for (const v of read) expect(v.close).not.toHaveBeenCalled();
   });
@@ -132,7 +132,7 @@ describe('A drawing in its own window', () => {
     const open = (window.open as unknown as { mock: { calls: unknown[] } }).mock.calls.length;
     const t = [...document.querySelectorAll<HTMLElement>('.cad-tab-name')].find((b) => b.textContent!.includes('plan2.dwg'))!;
     await act(async () => dragTo(t, [300, 20], [303, 22]));
-    expect(tabs()).toEqual(['sample-villa-gf.dxf', 'plan2.dwg']);
+    expect(tabs()).toEqual(['villa-ground-floor.dxf', 'plan2.dwg']);
     await act(async () => dragTo(t, [300, 20], [-500, 200]));
     await until('the second tab', () => tabs(other.document).length === 2);
     expect((window.open as unknown as { mock: { calls: unknown[] } }).mock.calls.length).toBe(open);
@@ -140,7 +140,7 @@ describe('A drawing in its own window', () => {
 
   it('moves out from the tab menu as the same drawing: its window has the CAD ribbon and the tab, this window keeps the others, nothing is read again or closed', async () => {
     await openCad();
-    expect(tabs()).toEqual(['sample-villa-gf.dxf', 'plan1.dwg']);
+    expect(tabs()).toEqual(['villa-ground-floor.dxf', 'plan1.dwg']);
     const menu = menuOf('plan1.dwg');
     expect(rows(menu)).toEqual(['Move to new window', 'Move Design CAD to new window', 'Close', 'Close others', 'Close all']);
     const readBefore = read.length;
@@ -149,7 +149,7 @@ describe('A drawing in its own window', () => {
     expect(window.open).toHaveBeenCalledWith('', 'lvds-detached-cadplan', expect.any(String));
     expect(other.document.title).toMatch(/^plan1\.dwg — .+ — LV Design Studio$/);
     expect(tabs(other.document)).toEqual(['plan1.dwg']);
-    expect(tabs()).toEqual(['sample-villa-gf.dxf']);
+    expect(tabs()).toEqual(['villa-ground-floor.dxf']);
     expect(planRibbon).not.toBeNull();
     expect(other.document.querySelector('canvas')).not.toBeNull();
     expect(read.length).toBe(readBefore); // no drawing was read again
@@ -167,7 +167,7 @@ describe('A drawing in its own window', () => {
     await until('the second tab', () => tabs(other.document).length === 2);
     expect((window.open as unknown as { mock: { calls: unknown[] } }).mock.calls.length).toBe(open);
     expect(tabs(other.document)).toEqual(['plan1.dwg', 'plan2.dwg']);
-    expect(tabs()).toEqual(['sample-villa-gf.dxf']);
+    expect(tabs()).toEqual(['villa-ground-floor.dxf']);
     expect(other.document.title).toMatch(/^plan2\.dwg — /);
   });
 
@@ -177,7 +177,7 @@ describe('A drawing in its own window', () => {
     const back = button('Move to main window', menuOf('plan1.dwg', other.document)) as HTMLButtonElement;
     await act(async () => back.click());
     await until('the window closed', () => !other.document.querySelector('.dtw-root'));
-    expect(tabs()).toEqual(['sample-villa-gf.dxf', 'plan1.dwg']);
+    expect(tabs()).toEqual(['villa-ground-floor.dxf', 'plan1.dwg']);
     expect(document.querySelector('.cad-tab.on')?.textContent).toContain('plan1.dwg');
     for (const v of read) expect(v.close).not.toHaveBeenCalled();
   });
@@ -190,7 +190,7 @@ describe('A drawing in its own window', () => {
     await until('the second tab', () => tabs(other.document).length === 2);
     await act(async () => { other.dispatchEvent(new other.Event('pagehide')); });
     await until('the tabs back', () => tabs().length === 3);
-    expect(tabs()).toEqual(['sample-villa-gf.dxf', 'plan1.dwg', 'plan2.dwg']);
+    expect(tabs()).toEqual(['villa-ground-floor.dxf', 'plan1.dwg', 'plan2.dwg']);
     expect(document.querySelector('.cad-tab.on')?.textContent).toContain('plan2.dwg');
     for (const v of read) expect(v.close).not.toHaveBeenCalled();
   });
@@ -200,7 +200,7 @@ describe('A drawing in its own window', () => {
     await moveOut('plan1.dwg');
     await act(async () => (other.document.querySelector('.cad-tab-x') as HTMLButtonElement).click());
     await until('the window closed', () => !other.document.querySelector('.dtw-root'));
-    expect(tabs()).toEqual(['sample-villa-gf.dxf']);
+    expect(tabs()).toEqual(['villa-ground-floor.dxf']);
   });
 
   it('keys in the window act as on the Design CAD page: ? lists the shortcuts', async () => {

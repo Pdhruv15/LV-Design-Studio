@@ -7,6 +7,8 @@ import type { ErasedParts } from '../../model/cadErased';
 import wasmUrl from '../../../electron/cad/lvds_cad_reader_bg.wasm?url';
 import sampleGf from '../../../electron/samples/sample-villa-gf.dxf?url';
 import sampleFf from '../../../electron/samples/sample-villa-ff.dxf?url';
+import villaGround from '../../../electron/samples/villa-ground-floor.dxf?url';
+import villaFirst from '../../../electron/samples/villa-first-floor.dxf?url';
 
 /** The CAD view's engine: the Rust document (engines/cad-reader/src/doc.rs, WebAssembly) run in a worker of its own, in
  * the desktop app and the web version alike, or in the page if a worker cannot start. It opens DWG / DXF and gives the
@@ -135,7 +137,7 @@ export const SNAP_NAMES: Record<number, string> = { 1: 'Endpoint', 2: 'Midpoint'
 export const INK = 0xff000007;
 
 const MAX_BYTES = 100 * 1024 * 1024;
-const SAMPLES: Record<string, string> = { 'sample-villa-gf.dxf': sampleGf, 'sample-villa-ff.dxf': sampleFf };
+const SAMPLES: Record<string, string> = { 'sample-villa-gf.dxf': sampleGf, 'sample-villa-ff.dxf': sampleFf, 'villa-ground-floor.dxf': villaGround, 'villa-first-floor.dxf': villaFirst };
 
 /** How long a new worker may take to say it is ready before the engine runs in the page instead. */
 const WORKER_START_MS = 15_000;

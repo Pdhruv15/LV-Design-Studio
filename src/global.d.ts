@@ -41,6 +41,8 @@ declare global {
       liveLink?: {
         set: (on: boolean) => Promise<import('./model/liveLink').LiveStatus>;
         status: () => Promise<import('./model/liveLink').LiveStatus>;
+        /** Copies the settings an AI program needs to start `lvds mcp` (missing in older desktop builds). */
+        copyConfig?: (write: boolean) => Promise<void>;
         answer: (a: import('./model/liveLink').LiveAnswer) => Promise<void>;
         onRequest: (cb: (req: import('./model/liveLink').LiveRequest) => void) => () => void;
         onStatus: (cb: (s: import('./model/liveLink').LiveStatus) => void) => () => void;

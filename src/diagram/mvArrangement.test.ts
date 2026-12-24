@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { newProject, type Board, type Project, type Rmu } from '../types';
 import { sldLayout } from '../components/SystemDiagram';
 import { partProject, WHOLE_NETWORK } from './mvShow';
-import { MV_ROWS, mvGeometry, mvLeads, mvPlan, mvRingOn, mvSheetKey, offMvSide, onMvSide, sourceLabels, ssRank, substationTitle, txLabelReach, type MvGeom, type RmuItem } from './mvArrangement';
+import { hasMvSide, mvFeedText, MV_ROWS, mvGeometry, mvLeads, mvPlan, mvRingOn, mvSheetKey, offMvSide, onMvSide, sourceLabels, ssRank, substationTitle, txLabelReach, type MvGeom, type RmuItem } from './mvArrangement';
+import { textWidth } from './panelLabels';
 
 const tx = (id: string, extra: Partial<Board> = {}): Board => ({ id, name: id, kind: 'MDB', sourceKva: 1000, sourceImpedancePct: 6, ...extra });
 const project = (boards: Board[], extra: Partial<Project> = {}): Project => ({ ...newProject('MV'), voltageV: 400, boards, feeders: [], ...extra });
@@ -383,6 +384,18 @@ describe('11 kV side: nothing drawn lies on anything else', () => {
     both(project([tx('MDB-0', { rmu: 'RMU-3', substation: 'SS-1' }), tx('MDB-1', { rmu: 'RMU-2' }), tx('MDB-2', { rmu: 'RMU-2' })], {
       substations: [{ name: 'SS-6' }, { name: 'SS-1' }] as Project['substations'],
       rmus: [{ name: 'RMU-8', config: 'RRT', substation: 'SS-6' }] }));
+  });
+
+  it('LV tab: no ring and no switchboard; each feed tag stays clear of the next', () => {
+    const p = project([tx('MDB-1', { rmu: 'RMU-WITH-A-LONG-NAME-1', substation: 'SUBSTATION-NORTH-1' }), tx('MDB-2', { rmu: 'RMU-WITH-A-LONG-NAME-2', substation: 'SUBSTATION-NORTH-2' }), tx('MDB-3')]);
+    expect(hasMvSide(p)).toBe(true);
+    expect(p.boards.map((b) => mvFeedText(p, b))).toEqual(['From RMU-WITH-A-LONG-NAME-1 · SUBSTATION-NORTH-1', 'From RMU-WITH-A-LONG-NAME-2 · SUBSTATION-NORTH-2', 'From MV ring']);
+    const { layout, mvRing, mvSwb, swbDy } = sldLayout(p, false, false, 0, undefined, false, p, false, true);
+    expect([mvRing, mvSwb, swbDy]).toEqual([undefined, undefined, 0]);
+    const boxes = layout.roots.map((r) => { const w = textWidth(mvFeedText(p, r.board), 11, true) + 16; return [r.x - w / 2, r.x + w / 2]; });
+    expect(boxes[0][0]).toBeGreaterThan(0);
+    boxes.slice(1).forEach(([left], i) => expect(left).toBeGreaterThan(boxes[i][1]));
+    expect(layout.width).toBeGreaterThan(boxes[2][1]);
   });
 
   it('shows a substation\'s own spare RMU on its part, with no stub to it', () => {
