@@ -1712,6 +1712,13 @@ describe('file tabs', () => {
   };
   const openAnother = async () => { await act(async () => { add().click(); }); await flush(); };
 
+  it('first shows the plan of the sample project, when that is the project open', async () => {
+    const file = 'villa-ground-floor.dxf';
+    act(() => root.render(<Host start={{ ...villa, cadPlans: [{ building: 'V', level: 'GF', file, units: 4 }] }} />));
+    await until(() => state.view?.file === file);
+    expect(shown()).toContain(file);
+  });
+
   it('has a tab for each drawing with its level; + opens another, and a click switches back', async () => {
     act(() => root.render(<Host />));
     await flush();

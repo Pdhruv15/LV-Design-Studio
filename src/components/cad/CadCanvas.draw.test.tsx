@@ -270,4 +270,41 @@ describe('drawn objects on the canvas', () => {
       expect(rec.rects.filter((r) => r.kind === 'stroke')).toEqual([]); // none picked: no box
     });
   });
+
+  describe('LTSCALE on screen', () => {
+    it('scales drawn dashes without scaling leader arrowheads or the opened drawing\'s own linetypes', () => {
+      const dashed: SketchItem = { id: 'd1', kind: 'line', layer: 'LV-SKETCH', pts: [[0, 0], [5000, 0]], lt: 'dashed' };
+      const leader: SketchItem = { id: 'l1', kind: 'line', layer: 'LV-ANNO', pts: [[0, 1000], [1000, 1000]], leader: true };
+      const hostView = {
+        ...drawing(),
+        segs: new Float32Array([0, 2000, 5000, 2000]),
+        segLayers: new Uint16Array([0]),
+        segColors: new Uint32Array([0xffffff]),
+        segLinetypes: new Uint16Array([1]),
+        info: { ...drawing().info, layers: [{ name: 'A-WALL', rgb: 0xffffff, on: true }], segments: 1, linetypes: [[], [200, -100]] }
+      } as unknown as CadView;
+      const runAt = (ltScale?: number) => {
+        rec.strokes.length = 0;
+        rec.fills.length = 0;
+        act(() => root.render(<CadCanvas view={hostView} layersOn={new Uint8Array([1])} toggles={OFF} fitKey={1} onCursor={() => {}} onClick={() => {}} sketch={[dashed, leader]} unitsPerMm={1} {...(ltScale === undefined ? {} : { ltScale })} />));
+        const world = rec.strokes.filter((s) => s.m[3] < 0);
+        // Opened drawing batch stroke (linetype 1: [200, -100]) and drawn dashed line stroke.
+        const hostDash = world.find((s) => Array.isArray(s.dash) && (s.dash as number[])[0] === 200)?.dash as number[] | undefined;
+        const drawnDash = world.find((s) => Array.isArray(s.dash) && (s.dash as number[]).length === 2 && (s.dash as number[])[0] !== 200)?.dash as number[] | undefined;
+        const arrowPts = rec.fills[rec.fills.length - 1]?.pts ?? [];
+        return { hostDash, drawnDash, arrowSpan: extent(arrowPts)[0] };
+      };
+      const def = runAt(undefined);
+      const one = runAt(1);
+      const two = runAt(2);
+      expect(def.drawnDash).toEqual([600, 300]);
+      expect(one.drawnDash).toEqual(def.drawnDash);
+      expect(two.drawnDash).toEqual([1200, 600]);
+      // Opened drawing's own linetype is untouched.
+      expect(one.hostDash).toEqual([200, 100]);
+      expect(two.hostDash).toEqual([200, 100]);
+      // Leader arrowhead stays at 3 mm × 100 = 300 drawing units regardless of LTSCALE.
+      expect(two.arrowSpan).toBeCloseTo(one.arrowSpan, 6);
+    });
+  });
 });

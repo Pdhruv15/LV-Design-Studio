@@ -49,6 +49,10 @@ describe('CROP: lines', () => {
     const [it] = items([{ layer: 'E-SYM', color: 0xff0000, lt: 'DASHED2', kind: 'line', a: [1, 1], b: [2, 2] }]);
     expect(it).toMatchObject({ layer: 'E-SYM', color: '#ff0000', lt: 'dashed' });
     expect(linetypeOf('ACAD_ISO02W100')).toBeUndefined();
+    const loaded = [{ name: 'CUSTOM_PIPE', pattern: [10, -3] }];
+    expect(linetypeOf('custom_pipe', loaded)).toBe('CUSTOM_PIPE');
+    const [croppedCustom] = cropPieces([{ layer: 'E-SYM', lt: 'CUSTOM_PIPE', kind: 'line', a: [1, 1], b: [2, 2] }], rect, 'inside', undefined, loaded).items!;
+    expect(croppedCustom.lt).toBe('CUSTOM_PIPE');
     expect(items([{ layer: '0', color: 0xff000007, kind: 'line', a: [1, 1], b: [2, 2] }])[0].color).toBe('idx:7');
   });
 });

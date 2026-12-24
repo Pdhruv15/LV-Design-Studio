@@ -37,7 +37,7 @@ Other modules own the screens themselves; this document only covers how the shel
 | Data | From module (ID) | File + function |
 |---|---|---|
 | Project opened / saved / recovered | 02-project-storage | `src/model/projectStore.ts` `loadProjectStamped`, `saveProjectFile`, `readRecoveries`, `writeRecovery`; `src/model/projectMigrate.ts` `migrateProject`; `src/model/projectValidate.ts` `checkProjectShape` (called in `App.loadIntoApp`) |
-| Start-up project (sample) | 02-project-storage | `src/data/sampleProject.ts` `sampleProject` → `App` `useState(() => normalised(sampleProject))` (`App.tsx:207`) |
+| Start-up project (sample) | 02-project-storage | `src/data/villaSample.ts` `villaSample` → `App` `useState(() => normalised(villaSample))` (`App.tsx:207`) |
 | Preferences, profile, new-project defaults | 03-parameters-rules | `src/model/profile.ts` `loadPrefs` (`App.tsx` `useState(loadPrefs)`), `applyDefaults` in `App.createProject` |
 | Design stage, tender route | 03-parameters-rules | `src/model/designStage.ts` `stageOf`, `nextStage`, `advanceStage`, `stepBackStage` (`App.issueStage`, `App.stepBack`) |
 | Feeder results, earthing, selectivity of a run | 06-network-sld-editor (with 09, 10) | `src/calc/runs.ts` `runCalculations` → `evaluateProject` (`src/calc/electrical.ts`), `evaluateEarthingAll`, `evaluateSelectivity` |
@@ -129,13 +129,13 @@ The 47 routes below were checked against `src/views.ts`, the workspace render an
 
 **Start-up**
 1. `src/main.tsx` checks `?lvds-export`; otherwise `watchForErrors()`, `loadPrefs()` → `applyTheme` / `applyPalette`, renders `App` inside `ErrorBoundary level="app"`.
-2. `App` loads `normalised(sampleProject)` into `useHistory`, runs `runCalculations` on it, reads `pendingReleases(__APP_VERSION__)` (What's new) and starts on `view = 'projects'`.
+2. `App` loads `normalised(villaSample)` into `useHistory`, runs `runCalculations` on it, reads `pendingReleases(__APP_VERSION__)` (What's new) and starts on `view = 'projects'`.
 3. Effects: `refreshList`, `readRecoveries` (recovery bar), `window.lvds.settings.get` (projects folder), `initDatabase` → `receiveDatabase`, `cadFile.takePending` (a drawing opened from Finder / Explorer).
 
 **Open a project**
 1. Projects page `onOpen` → `App.openProject` → `guard` (asks about unsaved changes via `UnsavedDialog`).
 2. `loadProjectStamped` → `App.loadIntoApp`: `checkProjectShape`, `normalised`, `history.load`, `cadS.projectOpened`, `setRun(runCalculations(opened))`, merge presets, `setView('dashboard')`.
-3. `useEffect([project.id])` sets the ribbon tab of the design stage (`tabForStage`).
+3. `useEffect([project.id])` sets the ribbon tab of the page shown (`tabForView`): Project for the Overview, the design stage's tab for a page of that stage.
 
 **Navigate**
 1. A ribbon button calls `a.onView(v)` → `App.setView` → `setViewState(v)` and `setRibbonTab(tabForView(v, tab))`.

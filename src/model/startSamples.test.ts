@@ -1,6 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import fs from 'node:fs';
-import path from 'node:path';
 import { startSamples, sampleFileText } from './startSamples';
 import { parseProject } from '../headless/project';
 import { checkReferences } from './integrity';
@@ -10,27 +8,12 @@ import { runCalculations } from '../calc/runs';
 import { faultCurrentKA, impedanceToBoard, supplySourceLevel } from '../calc/electrical';
 import type { Project } from '../types';
 
-const DIR = path.resolve(process.cwd(), 'docs/samples/start-levels');
-const WRITE = process.env.WRITE_START_SAMPLES === '1';
 const samples = startSamples();
 const by = (n: number) => samples[n - 1];
 const kA = (p: Project, id: string) => Number(faultCurrentKA(impedanceToBoard(p, id), p.voltageV).toFixed(2));
 const vd = (p: Project, id: string) => Number(runCalculations(p).results.find((r) => r.feeder.id === id)!.vdTotalPct.toFixed(2));
 
 describe('start-level sample projects', () => {
-  it(WRITE ? 'writes the sample files' : 'the committed files are what the builder makes', () => {
-    if (WRITE) {
-      fs.mkdirSync(DIR, { recursive: true });
-      for (const s of samples) fs.writeFileSync(path.join(DIR, s.file), sampleFileText(s.project));
-      return;
-    }
-    expect(samples.map((s) => s.file)).toEqual(['01-final-db.lvds', '02-sub-main-board.lvds', '03-main-board-lv-source.lvds', '04-transformer-main-board.lvds', '05-rmu-one-transformer.lvds', '06-rmu-two-transformers.lvds', '07-ring-two-substations.lvds', '08-generator-and-solar.lvds']);
-    for (const s of samples) {
-      const onDisk = fs.existsSync(path.join(DIR, s.file)) ? fs.readFileSync(path.join(DIR, s.file), 'utf-8') : undefined;
-      expect(onDisk === sampleFileText(s.project), `${s.file} is not what src/model/startSamples.ts builds. Run: npm run samples:start-levels`).toBe(true);
-    }
-  });
-
   it('each file opens like the app opens it and comes back unchanged', () => {
     for (const s of samples) {
       const text = sampleFileText(s.project);

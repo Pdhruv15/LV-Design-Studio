@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../data/sampleProject';
-import { drawnLayers, effective, layerStylesOf, LINETYPES, matchedProps, styleOf, withLayerStyle, withProps } from './cadLayerStyle';
+import { drawnLayers, effective, layerStylesOf, LINETYPES, linetypeIdOf, linetypeOptions, matchedProps, styleOf, withLayerStyle, withProps } from './cadLayerStyle';
+import type { CustomLinetype } from './cadLinetypes';
 import type { Project, SketchItem } from '../types';
 
 const p: Project = { ...sampleProject, cadLayerStyle: undefined };
@@ -48,5 +49,36 @@ describe('match properties on hatches', () => {
     expect(matchedProps(from, { ...to, hatch: { ...to.hatch!, custom } }).hatch!.custom).toBeUndefined();
     // A line takes only the usual four.
     expect(matchedProps(from, line).hatch).toBeUndefined();
+  });
+});
+
+describe('loaded .lin linetypes in styles, effective, matching and lookup', () => {
+  const loaded: CustomLinetype[] = [
+    { name: 'BORDER_A', pattern: [12, -3, 12, -3, 0, -3] },
+    { name: 'DASHED2', pattern: [3, -1.5] }
+  ];
+
+  it('resolves loaded linetypes on objects and layers, updates immediately on reload, and clears stale ltName on edit', () => {
+    const styles = { 'LV-SKETCH': { lt: 'BORDER_A' } };
+    expect(effective(line, styles, loaded).dash).toEqual([12, 3, 12, 3, 0.5, 3]);
+    const own = withProps({ ...line, ltName: 'OLD_DWG_LT' }, { lt: 'BORDER_A' });
+    expect(own.ltName).toBeUndefined();
+    expect(effective(own, {}, loaded).dash).toEqual([12, 3, 12, 3, 0.5, 3]);
+
+    // Reloading BORDER_A with a new pattern changes objects already referencing it.
+    const reloaded: CustomLinetype[] = [{ name: 'BORDER_A', pattern: [20, -5] }];
+    expect(effective(own, {}, reloaded).dash).toEqual([20, 5]);
+    expect(effective(line, styles, reloaded).dash).toEqual([20, 5]);
+
+    // Matching copies the loaded linetype and clears stale ltName on target.
+    expect(matchedProps(own, { ...line, id: 'S2', ltName: 'OTHER' })).toMatchObject({ lt: 'BORDER_A' });
+    expect(matchedProps(own, { ...line, id: 'S2', ltName: 'OTHER' }).ltName).toBeUndefined();
+
+    // Exact built-in wins, then exact loaded (before family fallback), then built-in family fallback.
+    expect(linetypeIdOf('DASHED', loaded)).toBe('dashed');
+    expect(linetypeIdOf('dashed2', loaded)).toBe('DASHED2');
+    expect(linetypeIdOf('border_a', loaded)).toBe('BORDER_A');
+    expect(linetypeIdOf('DASHED2')).toBe('dashed');
+    expect(linetypeOptions(loaded).map((o) => o.label).slice(-2)).toEqual(['BORDER_A', 'DASHED2']);
   });
 });

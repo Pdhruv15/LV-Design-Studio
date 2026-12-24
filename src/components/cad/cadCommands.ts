@@ -10,7 +10,8 @@ export type CadAction = 'new' | 'open' | 'close' | 'fit' | 'addRooms' | 'schedul
   | 'alignDevices' | 'plot' | 'properties' | 'options' | 'aliasEdit' | 'script' | 'record' | 'stopRecord' | 'unitsTab' | 'regen' | 'wireAll' | 'wireTags' | 'coverage' | 'copyLevels' | 'erase' | 'oops' | 'restoreDwg' | 'save' | 'saveDwg' | 'layers' | 'osnap' | 'grid' | 'ortho' | 'snap' | 'help'
   | 'textStyle' | 'dimStyle' | 'mleaderStyle' | 'pointStyle' | 'blockDialog' | 'blocksPalette' | 'attDef' | 'attExport' | 'saveAs' | 'closeOthers' | 'export' | 'exportPdf' | 'pngOut' | 'wblock' | 'publish' | 'dsettings' | 'osnapSettings' | 'polar' | 'otrack' | 'lwt' | 'dyn' | 'history'
   | 'copyClip' | 'cutClip' | 'copyBase' | 'pasteClip' | 'pasteOrig' | 'tbSave' | 'zoomPrev' | 'qselect'
-  | 'undo' | 'redo' | 'selectAll' | 'selectInvert' | 'zoomSel' | 'count' | 'isolateObjects' | 'hideObjects' | 'unisolateObjects' | 'addSelected' | 'quickMeasure' | 'find' | 'bedit' | 'bsave' | 'bclose' | 'refedit' | 'refclose' | 'xcompare' | 'detectRooms' | 'levelBelow' | 'purge' | 'tableUpdate';
+  | 'undo' | 'redo' | 'selectAll' | 'selectInvert' | 'zoomSel' | 'count' | 'isolateObjects' | 'hideObjects' | 'unisolateObjects' | 'addSelected' | 'quickMeasure' | 'find' | 'bedit' | 'bsave' | 'bclose' | 'refedit' | 'refclose' | 'xcompare' | 'detectRooms' | 'levelBelow' | 'purge' | 'tableUpdate'
+  | 'color' | 'linetype' | 'lweight' | 'ltscale';
 
 export type CadCommand = { aliases: readonly string[]; desc: string } & ({ tool: CadTool } | { action: CadAction });
 
@@ -134,6 +135,10 @@ export const CAD_COMMANDS: readonly CadCommand[] = [
   { aliases: ['LAYWALK'], desc: 'Show the layers one at a time: Next, Previous or Done; Esc puts every layer back', tool: 'laywalk' },
   { aliases: ['LAYON'], desc: 'Turn every layer on', action: 'layon' },
   { aliases: ['LAYTHW'], desc: 'Thaw every layer', action: 'laythw' },
+  { aliases: ['COLOR', 'COL', 'COLOUR'], desc: 'Current colour for new objects (or the objects picked)', action: 'color' },
+  { aliases: ['LINETYPE', 'LT', 'LTYPE'], desc: 'Current linetype for new objects (or the objects picked); ? lists them', action: 'linetype' },
+  { aliases: ['LWEIGHT', 'LW', 'LINEWEIGHT'], desc: 'Current lineweight in mm for new objects (or the objects picked)', action: 'lweight' },
+  { aliases: ['LTSCALE', 'LTS'], desc: 'Linetype scale factor for drawn objects on this drawing', action: 'ltscale' },
   { aliases: ['ALIGNH', 'ALIGNV', 'SPACE'], desc: 'Line up the devices selected in a row (ALIGNH) or a column (ALIGNV), or space them evenly (SPACE)', action: 'alignDevices' },
   { aliases: ['WC', 'WIRE', 'WIRECIRCUITS'], desc: 'Wire circuits', action: 'wireAll' },
   { aliases: ['W1', 'WIREONE'], desc: 'Wire one', tool: 'wire' },
