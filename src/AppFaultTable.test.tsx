@@ -6,7 +6,7 @@ import App from './App';
 import type Ribbon from './components/Ribbon';
 import { faultPointResults } from './calc/faultPoints';
 import { faultByCase } from './calc/runningCases';
-import { sampleProject } from './data/sampleProject';
+import { villaSample as sampleProject } from './data/villaSample';
 import { faultRowCells } from './components/FaultPointsTable';
 
 /** The real App with a short circuit study: its fault table under the SLD (the sample, marked as a study, with two marks). */
@@ -19,11 +19,11 @@ vi.mock('./components/Ribbon', async (original) => ({
   ...await original<typeof import('./components/Ribbon')>(),
   default: (props: ComponentProps<typeof Ribbon>) => { ribbon = props; return null; }
 }));
-vi.mock('./data/sampleProject', async (original) => {
-  const real = await original<typeof import('./data/sampleProject')>();
+vi.mock('./data/villaSample', async () => {
+  const real = await import('./data/sampleProject');
   const main = real.sampleProject.boards.find((b) => !b.upstreamId)!;
   const incomer = real.sampleProject.feeders.find((f) => f.boardId === main.id && f.feedsBoardId)!;
-  return { sampleProject: { ...real.sampleProject, purpose: 'shortCircuit', faultPoints: [{ id: 'F1', boardId: main.id }, { id: 'F2', feederId: incomer.id, distanceM: incomer.lengthM / 2 }] } };
+  return { villaSample: { ...real.sampleProject, purpose: 'shortCircuit', faultPoints: [{ id: 'F1', boardId: main.id }, { id: 'F2', feederId: incomer.id, distanceM: incomer.lengthM / 2 }] } };
 });
 
 let host: HTMLDivElement;

@@ -34,6 +34,7 @@ describe('Load assessment: where a space is', () => {
     const onChange = vi.fn();
     const project: Project = { ...sampleProject, building: undefined, loadAssessment: a };
     await act(async () => { root = createRoot(host); root.render(<LoadAssessmentView project={project} onChange={onChange} onStatus={() => {}} />); });
+    await act(async () => { ([...document.querySelectorAll('[role=tab]')].find((t) => t.textContent?.includes('Load groups')) as HTMLElement | undefined)?.click(); });
     await until('the area schedule', () => text().includes('F&B') || !!document.querySelector('select[aria-label="Location"]'));
     const rows = [...document.querySelectorAll('table.la-table tbody tr')].filter((tr) => tr.querySelector('select[aria-label="Location"]'));
     expect(rows).toHaveLength(2);
@@ -51,6 +52,7 @@ describe('Load assessment: where a space is', () => {
     const onChange = vi.fn();
     const project: Project = { ...sampleProject, building: undefined, loadAssessment: a };
     await act(async () => { root = createRoot(host); root.render(<LoadAssessmentView project={project} onChange={onChange} onStatus={() => {}} />); });
+    await act(async () => { ([...document.querySelectorAll('[role=tab]')].find((t) => t.textContent?.includes('Load groups')) as HTMLElement | undefined)?.click(); });
     await until('the A/C switch', () => text().includes('Electrical load'));
     expect(text()).toContain('Cooling W/m²');
     const b = [...document.querySelectorAll('button')].find((x) => x.textContent === 'Electrical load')!;
@@ -60,6 +62,7 @@ describe('Load assessment: where a space is', () => {
     expect(next).toMatchObject({ acBasis: 'electrical', rows: [{ clg: 60 }, { clg: 60 }] });
     act(() => root.unmount());
     await act(async () => { root = createRoot(host); root.render(<LoadAssessmentView project={{ ...project, loadAssessment: next }} onChange={onChange} onStatus={() => {}} />); });
+    await act(async () => { ([...document.querySelectorAll('[role=tab]')].find((t) => t.textContent?.includes('Load groups')) as HTMLElement | undefined)?.click(); });
     await until('the A/C heading', () => text().includes('A/C W/m²'));
     expect(text()).toContain('the system factor is not applied');
   });

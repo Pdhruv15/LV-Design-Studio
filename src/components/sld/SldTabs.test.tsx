@@ -33,7 +33,7 @@ describe('SLD tabs: moving a tab to its own window', () => {
   it('the tab menu has one row, Move to new window, and a button ends the row for the tab showing', () => {
     const onDetach = vi.fn();
     show({ onDetach, mode: 'board' });
-    expect([...host.querySelectorAll('[role="tab"]')].map((b) => b.textContent)).toEqual(['System diagram', 'Board: MDB-1', 'Earthing', 'Riser', 'Short circuit', 'Voltage drop', 'Motor starting']);
+    expect([...host.querySelectorAll('[role="tab"]')].map((b) => b.textContent)).toEqual(['LV', 'MV', 'Board: MDB-1', 'Earthing', 'Riser', 'Short circuit', 'Voltage drop', 'Motor starting']);
     rightClick('Earthing');
     expect(rows()).toEqual(['Move to new window']);
     act(() => (document.querySelector('.cad-tab-menu [role="menuitem"]') as HTMLButtonElement).click());
@@ -51,10 +51,10 @@ describe('SLD tabs: moving a tab to its own window', () => {
     const onDetach = vi.fn(), onDock = vi.fn();
     show({ onDetach, onDock, out: 'system', mode: 'board' });
     const mark = host.querySelector('svg[aria-label="Open in its own window"]')!;
-    expect(mark.closest('[role="tab"]')?.textContent).toBe('System diagram');
+    expect(mark.closest('[role="tab"]')?.textContent).toBe('LV');
     expect(mark.getAttribute('width')).toBe('12');
     expect(host.querySelectorAll('svg[aria-label="Open in its own window"]').length).toBe(1);
-    rightClick('System diagram');
+    rightClick('LV');
     expect(rows()).toEqual(['Put back in main window']);
     act(() => (document.querySelector('.cad-tab-menu [role="menuitem"]') as HTMLButtonElement).click());
     expect(onDock).toHaveBeenCalledTimes(1);

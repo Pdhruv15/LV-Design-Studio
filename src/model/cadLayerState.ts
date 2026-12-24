@@ -17,8 +17,8 @@ export interface LayerStateSet { name: string; layers: Record<string, LayerSnap>
 /** `props`: the colour, linetype and lineweight new objects take (absent = ByLayer). `dimLayer`: the layer new
  * dimensions go on (DIMLAYER; '.' the current layer; absent = LV-ANNO, src/model/cadDimTools.ts); `mlLayer` the same for
  * new multileaders (MLEADERLAYER, src/model/cadMleader.ts). `ordDatum`: the datum point ordinate dimensions measure from,
- * in drawing units (absent = 0,0). */
-export interface CadLayerFile { current?: string; layers?: string[]; states?: LayerStateSet[]; iso?: string[]; archOn?: Record<string, boolean>; props?: ObjectProps; dimLayer?: string; mlLayer?: string; ordDatum?: [number, number] }
+ * in drawing units (absent = 0,0). `ltScale`: positive linetype scale factor for drawn objects on this file (absent = 1). */
+export interface CadLayerFile { current?: string; layers?: string[]; states?: LayerStateSet[]; iso?: string[]; archOn?: Record<string, boolean>; props?: ObjectProps; dimLayer?: string; mlLayer?: string; ordDatum?: [number, number]; ltScale?: number }
 
 /** Where a row of the palette comes from: a drawn layer, one of the architect's, or a reference's (NAME|LAYER). */
 export type LayerGroup = 'drawn' | 'arch' | 'ref';
@@ -62,6 +62,18 @@ export const newPropsOf = (p: Project, file: string | undefined): ObjectProps =>
 export function withNewProps(p: Project, file: string, patch: ObjectProps): Project {
   const next = Object.fromEntries(Object.entries({ ...newPropsOf(p, file), ...patch }).filter(([, v]) => v !== undefined && v !== '')) as ObjectProps;
   return withLayerFile(p, file, { props: Object.keys(next).length ? next : undefined });
+}
+/** Default linetype scale factor for drawn objects (1 = dashes at 1:100 paper mm). */
+export const DEFAULT_LTSCALE = 1;
+/** Linetype scale factor for drawn objects on a drawing file (always positive; defaults to 1). */
+export function ltScaleOf(p: Project, file: string | undefined): number {
+  const v = layerFileOf(p, file).ltScale;
+  return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : DEFAULT_LTSCALE;
+}
+/** Sets the drawing file's linetype scale factor; 1 clears the stored override, non-positive values are ignored. */
+export function withLtScale(p: Project, file: string, scale: number): Project {
+  if (!Number.isFinite(scale) || scale <= 0) return p;
+  return withLayerFile(p, file, { ltScale: Math.abs(scale - DEFAULT_LTSCALE) < 1e-12 ? undefined : scale });
 }
 
 /** The layers of the objects picked that a layer command changes: those not already as asked, and for Freeze not the

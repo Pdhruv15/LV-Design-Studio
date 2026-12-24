@@ -11,7 +11,7 @@ import { ErrorBoundary, setCrashKeeper } from './components/ErrorBoundary';
 import { Feeder, Board, Project, Rmu, newProject } from './types';
 import { choiceReady, copyProjectFileToFolder, createChosenFolders, folderDisk, projectFolderOf, type FolderChoice } from './components/projectFolderActions';
 import { folderBuildings, folderVars } from './model/projectFolderPlan';
-import { sampleProject } from './data/sampleProject';
+import { villaSample } from './data/villaSample';
 import { evaluateProject, type Status } from './calc/electrical';
 import { boardIncomerLabel } from './docs/loadScheduleDoc';
 import { panelSummary } from './docs/mdSheet';
@@ -26,6 +26,7 @@ const BomView = lazy(() => import('./components/docs/BomView'));
 import { exportDss } from './engines/opendss/exportDss';
 const EngineCompare = lazy(() => import('./components/EngineCompare'));
 import SystemDiagram, { canvasDrawing, type ShownPart } from './components/SystemDiagram';
+import { hasMvSide, mvDrawable } from './diagram/mvArrangement';
 import { partInfo, partKey, partProject, partSteps, parsePart, shownPart, showRows, WHOLE_NETWORK, type SldPart } from './diagram/mvShow';
 import BoardSheetView from './components/BoardSheetView';
 import SystemSummaryCards from './components/SystemSummaryCards';
@@ -89,6 +90,7 @@ const hasBridge = typeof window !== 'undefined' && !!window.lvds;
 const hasDatabase = hasBridge && !!window.lvds.database;
 
 import type { MainView } from './views';
+import { PALETTE_PAGES } from './views';
 import CommandPalette, { ShortcutHelp, type Command } from './components/CommandPalette';
 import AssistantPanel from './components/AssistantPanel';
 import { liveAnswer, type LiveActions, type LiveState } from './model/liveLink';
@@ -127,7 +129,7 @@ import { MotorStartingTable } from './components/MotorStartingTable';
 import MotorStartingPanel from './components/MotorStartingPanel';
 import { setLevelVoltage } from './calc/scFromSld';
 import { applyStartLevel, DEFAULT_START, startOpensMv, type StartChoice } from './model/startLevel';
-import { applyMove, armHint, boardTakes, dropMany, libraryEntries, stayOnBoard, type DropResult, type DropTarget, type MoveItem, type PaletteItem } from './model/sldEdit';
+import { applyMove, armHint, boardTakes, dropMany, dropsOn, libraryEntries, stayOnBoard, type DropResult, type DropTarget, type MoveItem, type PaletteItem } from './model/sldEdit';
 import { sldMenu, type SldMenuState, type SldTarget } from './model/sldMenu';
 import { describeBulk } from './model/bulkEdit';
 import { deleteMany, pasteFeeders, type PickItem } from './model/sldMenuEdit';
@@ -214,7 +216,10 @@ import { openDetachedWindow } from './components/detached/detachedDoc';
 import { overElement, placeAt, type ScreenPoint } from './components/detached/tabDrag';
 import { windowRefusedMessage } from './components/detached/windowPlace';
 import SldTabs, { SLD_TAB_LABEL } from './components/sld/SldTabs';
-type DiagramMode = 'system' | 'board' | 'earthing' | 'riser' | 'shortCircuit' | 'voltageDrop' | 'motorStarting';
+const MV_PART: SldPart = { kind: 'mv' };
+/** The LV, MV and Entire network tabs: the system diagram. */
+const isSystem = (m: DiagramMode) => m === 'system' || m === 'mv' || m === 'network';
+type DiagramMode = 'system' | 'mv' | 'network' | 'board' | 'earthing' | 'riser' | 'shortCircuit' | 'voltageDrop' | 'motorStarting';
 
 /** Fixed, read-only start position used only by the offline manual capture command. */
 const MANUAL_CAPTURE = (() => {
@@ -242,23 +247,9 @@ const NO_LABELS: ReturnType<typeof buildAnnotations> = { feeders: {}, boards: {}
 /** The shortcut modifier as the platform writes it. */
 const MOD = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
 
-/** Pages the ⌘K palette can open, named as on the ribbon. */
-const PALETTE_PAGES: [MainView, string][] = [
-  ['design', 'Design (SLD)'], ['cad', 'Design CAD'], ['dashboard', 'Overview'], ['building', 'Building'], ['load-assessment', 'Load assessment'], ['load-schedule', 'Load schedule'], ['sheets', 'Sheets'], ['specification', 'Specification'], ['panels', 'Panels'], ['mv-side', 'MV side'],
-  ['space-planning', 'Space plan'], ['substation-area', 'Substation area'], ['enclosure', 'Enclosure sizing'], ['earth-schematic', 'Earth pits'],
-  ['busbar', 'Busbar riser'], ['calculators', 'Quick calcs'], ['voltage-drop', 'Voltage drop'], ['engines', 'Load flow'], ['earthing', 'Earthing'],
-  ['coordination', 'Protection coordination'], ['selection', 'Breaker & cable selection'], ['sizing', 'Transformer & generator sizing'], ['pfc', 'Power factor'],
-  ['ups', 'UPS & battery'], ['solar', 'Solar PV'], ['lightning', 'Lightning protection'], ['drawings', 'Drawings'], ['drawing-register', 'Drawing register'],
-  ['cable-schedule', 'Cable schedule'], ['cable-tray', 'Cable trays'], ['equipment', 'Equipment schedule'], ['boq', 'Bill of quantities (BOQ)'],
-  ['study-reports', 'Study reports'], ['report', 'Calculation report'], ['revisions', 'Revisions'], ['modifications', 'Changes'], ['review', 'Review'],
-  ['elv', 'ELV systems'], ['inbox', 'Inbox'],
-  ['received-docs', 'Received documents'], ['submissions', 'Submissions'], ['parameters', 'Parameters'], ['titleblock', 'Title block'], ['database', 'Database'],
-  ['design-references', 'Design references'], ['help', 'Help']
-];
-
 export default function App() {
   // The project, with undo / redo. Opening or starting a project clears the history.
-  const [opening] = useState(() => normalised(sampleProject));
+  const [opening] = useState(() => normalised(villaSample));
   const history = useHistory<Project>(opening);
   const project = history.value;
   setProjectCables(project.cableRows); // the project's own cable rows, before the database's (same list = no change)
@@ -305,6 +296,7 @@ export default function App() {
   // SLD ribbon → View → Show: the part of the network the system diagram draws, and the board selected when it was
   // chosen (selecting another board outside the part then shows that board's part: proposal 2026-11-18, decision 4).
   const [sldShow, setSldShow] = useState<{ part: SldPart; sel?: string }>({ part: WHOLE_NETWORK });
+  const [netShow, setNetShow] = useState<{ part: SldPart; sel?: string }>({ part: WHOLE_NETWORK }); // the Entire network tab's own
   // What the Load schedule page says its ribbon tools can do (it clears this when it goes away).
   const [scheduleRibbon, setScheduleRibbon] = useState<RibbonActions['schedule']>();
   const [mvRibbon, setMvRibbon] = useState<RibbonActions['mvSide']>();
@@ -593,10 +585,11 @@ export default function App() {
     if (!studyViewOk(studyNow, view)) setViewState(SC_FALLBACK_VIEW);
     setRibbonTab((t) => (studyTabs(studyNow).includes(t) ? t : tabForView(studyViewOk(studyNow, view) ? view : SC_FALLBACK_VIEW)));
   }, [studyNow, view, ribbonTab]);
-  // A project opens on the ribbon tab of its design stage (a manual picture keeps the tab of the page it shows).
+  // A project opens on the ribbon tab of the page shown: Project for its Overview, its design stage's tab for a page of that stage
+  // (a manual picture keeps the tab of the page it shows).
   const stageNow = stageOf(project);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- only when another project is opened, not on every stage change
-  useEffect(() => { if (!MANUAL_CAPTURE) setRibbonTab(tabForStage(stageNow)); }, [project.id]);
+  useEffect(() => { if (!MANUAL_CAPTURE) setRibbonTab(tabForView(view, tabForStage(stageNow))); }, [project.id]);
   /** The stage gate: issue this stage's package as a revision (the new baseline) and move to the next stage. */
   async function issueStage() {
     const from = stageOf(project), to = nextStage(project);
@@ -622,7 +615,9 @@ export default function App() {
   const [showFeederForm, setShowFeederForm] = useState<'new' | 'edit' | null>(null);
   const [showBoardForm, setShowBoardForm] = useState(false);
   const [boardPreset, setBoardPreset] = useState<{ kind: BoardKind; ratingA: number } | undefined>();
-  const [diagramMode, setDiagramModeState] = useState<DiagramMode>('system');
+  const [diagramTab, setDiagramModeState] = useState<DiagramMode>('system');
+  const hasMv = useMemo(() => hasMvSide(project), [project]);
+  const diagramMode: DiagramMode = diagramTab === 'network' && !hasMv ? 'system' : diagramTab; // no Entire network tab without an MV side
   // One SLD tab can run in a window of its own: the window and the tab it shows. The selection stays one state, so a
   // board picked in either window shows in the other.
   const [sldWin, setSldWinState] = useState<{ win: Window; mode: DiagramMode } | null>(null);
@@ -630,6 +625,12 @@ export default function App() {
   const setSldWin = (w: { win: Window; mode: DiagramMode } | null) => { sldWinRef.current = w; setSldWinState(w); };
   /** Shows a tab in this window; one that is in its own window brings that window forward (this window shows the notice). */
   const setDiagramMode = (m: DiagramMode) => { if (sldWinRef.current?.mode === m) sldWinRef.current.win.focus(); setDiagramModeState(m); };
+  /** The system diagram for a tool that works on one: the LV, MV or Entire network tab in front stays, unless it does not draw
+   * the side the tool needs; from any other tab, LV. */
+  const showDiagram = (side?: 'LV' | 'MV') => {
+    if (diagramMode === 'network' || (diagramMode === 'mv' && side !== 'LV') || (diagramMode === 'system' && !(side === 'MV' && hasMv))) { setDiagramMode(diagramMode); return; }
+    setDiagramMode(side === 'MV' && hasMv ? 'mv' : 'system');
+  };
   /** Closes the window without changing the page shown (another project opens, or the projects list shows). */
   const closeSldWin = () => { const o = sldWinRef.current; if (!o) return; setSldWin(null); try { if (!o.win.closed) o.win.close(); } catch { /* already gone */ } };
   /** From a click: moves an SLD tab to a window of its own. */
@@ -650,7 +651,7 @@ export default function App() {
     setDiagramModeState(o.mode);
     setStatus(`${SLD_TAB_LABEL[o.mode]} is back in the main window`);
   }
-  useEffect(() => { if (project.purpose) setDiagramModeState(project.purpose); }, [project.id]); // eslint-disable-line react-hooks/exhaustive-deps -- a study project opens on its tab (the tab has the purpose's name), once
+  useEffect(() => { setDiagramModeState((m) => project.purpose ?? (m === 'mv' || m === 'network' ? 'system' : m)); }, [project.id]); // eslint-disable-line react-hooks/exhaustive-deps -- a study project opens on its tab (the tab has the purpose's name), once; any other not on MV
   // The Voltage drop tab (in this window or its own): the figures it draws, the drop table and the two layers (ΔU labels, worst final circuit stubs).
   const vdTab = diagramMode === 'voltageDrop' || sldWin?.mode === 'voltageDrop';
   const vdShown = vdTab || vdStudy;
@@ -732,13 +733,17 @@ export default function App() {
   const selectedFeeder = project.feeders.find((f) => f.id === selected);
 
   // Show: the part drawn (the one chosen, or the part of a board selected outside it since), the project as drawn,
-  // and the chip on the drawing. Only the view changes: the calculations stay those of the whole network.
+  // and the chip on the drawing. Only the view changes: the calculations stay those of the whole network. The LV tab and
+  // the study tabs share one part; the MV tab always draws the MV side, and Entire network keeps a part of its own.
   const selBoard = panel === 'board' ? board?.id : selectedFeeder?.boardId;
-  useEffect(() => { setSldShow((v) => (v.sel === undefined ? v : { ...v, sel: undefined })); }, [selBoard]);
+  useEffect(() => { for (const set of [setSldShow, setNetShow]) set((v) => (v.sel === undefined ? v : { ...v, sel: undefined })); }, [selBoard]);
   const sldPartKey = useMemo(() => partKey(shownPart(project, sldShow.part, sldShow.sel, selBoard)), [project, sldShow, selBoard]);
   const sldPart = useMemo(() => parsePart(sldPartKey) ?? WHOLE_NETWORK, [sldPartKey]);
   const sldDrawn = useMemo(() => partProject(project, sldPart), [project, sldPart]);
-  const sldGhostDrawn = useMemo(() => (assistantGhost ? partProject(assistantGhost.project, sldPart) : undefined), [assistantGhost, sldPart]);
+  const netPartKey = useMemo(() => partKey(shownPart(project, netShow.part, netShow.sel, selBoard)), [project, netShow, selBoard]);
+  const netPart = useMemo(() => parsePart(netPartKey) ?? WHOLE_NETWORK, [netPartKey]);
+  const ghostPart = diagramMode === 'network' ? netPart : sldPart;
+  const sldGhostDrawn = useMemo(() => (assistantGhost ? partProject(assistantGhost.project, ghostPart) : undefined), [assistantGhost, ghostPart]);
   const scDrawn = useMemo(() => shortCircuitDrawing(sldDrawn), [sldDrawn]);
   const vdFig = useMemo(() => (vdShown ? voltageDropFigures(sldDrawn) : undefined), [vdShown, sldDrawn]);
   const vdDrawn = useMemo(() => (vdTab && vdFig ? voltageDropDrawing(sldDrawn, vdFig) : sldDrawn), [vdTab, vdFig, sldDrawn]);
@@ -747,15 +752,41 @@ export default function App() {
   // The source asked for stays only while a generator is drawn.
   const msOnEff: StartOn = msFig?.hasGenerator ? msOn : 'grid';
   const pickPart = useCallback((p: SldPart) => setSldShow({ part: p, sel: selBoard }), [selBoard]);
-  /** Show a part on the system diagram (Show list, right-click, panel tree). */
-  const showPartKey = (key: string) => { const p = parsePart(key); if (p) { setView('design'); setDiagramMode('system'); pickPart(p); } };
-  const sldShown = useMemo((): ShownPart | undefined => {
-    if (sldPart.kind === 'all') return undefined;
-    const steps = partSteps(project, sldPart);
-    const step = (p?: SldPart) => (p ? { name: partInfo(project, p).name, go: () => pickPart(p) } : undefined);
-    return { key: sldPartKey, ...partInfo(project, sldPart), overview: sldPart.kind === 'mv', prev: step(steps.prev), next: step(steps.next), onShowAll: () => pickPart(WHOLE_NETWORK) };
-  }, [project, sldPart, sldPartKey, pickPart]);
-  const sldShowRows = useMemo(() => showRows(project, sldPart, selBoard), [project, sldPart, selBoard]);
+  const netDrawn = useMemo(() => partProject(project, netPart), [project, netPart]);
+  const mvDrawn = useMemo(() => partProject(project, MV_PART), [project]);
+  const pickNetPart = useCallback((p: SldPart) => setNetShow({ part: p, sel: selBoard }), [selBoard]);
+  const partOn = (mode: DiagramMode): SldPart => (mode === 'mv' ? MV_PART : mode === 'network' ? netPart : sldPart);
+  /** Show a part on the system diagram (Show list, right-click, panel tree): on Entire network when it is in front, else on
+   * LV. The MV overview is the MV tab, and Show all there is the entire network. */
+  const showPartKey = (key: string) => {
+    const p = parsePart(key);
+    if (!p) return;
+    setView('design');
+    if (p.kind === 'mv') { setDiagramMode('mv'); return; }
+    if (hasMv && (diagramMode === 'network' || (diagramMode === 'mv' && p.kind === 'all'))) { setDiagramMode('network'); pickNetPart(p); return; }
+    setDiagramMode('system'); pickPart(p);
+  };
+  /** The links between the LV and MV tabs: the other tab, centred on the same main board. */
+  const openOn = (mode: 'system' | 'mv', id: string) => { selectBoard(id); setSldFocus({ kind: 'board', id, n: Date.now() }); setDiagramMode(mode); };
+  const chipOf = (part: SldPart, pick: (p: SldPart) => void): ShownPart | undefined => {
+    if (part.kind === 'all') return undefined;
+    const steps = partSteps(project, part);
+    const step = (p?: SldPart) => (p ? { name: partInfo(project, p).name, go: () => pick(p) } : undefined);
+    return { key: partKey(part), ...partInfo(project, part), overview: part.kind === 'mv', prev: step(steps.prev), next: step(steps.next), onShowAll: () => pick(WHOLE_NETWORK) };
+  };
+  const sldShown = useMemo(() => chipOf(sldPart, pickPart), [project, sldPart, pickPart]); // eslint-disable-line react-hooks/exhaustive-deps -- chipOf reads the project only
+  const netShown = useMemo(() => chipOf(netPart, pickNetPart), [project, netPart, pickNetPart]); // eslint-disable-line react-hooks/exhaustive-deps
+  const mvShown = chipOf(MV_PART, () => showPartKey('all'));
+  const shownOn = (mode: DiagramMode) => (mode === 'mv' ? mvShown : mode === 'network' ? netShown : sldShown);
+  const frontPart = partOn(diagramMode), frontShown = shownOn(diagramMode);
+  const sldShowRows = useMemo(() => {
+    const rows = showRows(project, frontPart, selBoard);
+    // The LV tab draws every board without the MV side: its first row says so.
+    return hasMv && diagramMode === 'system' ? rows.map((r) => (r.key === 'all' ? { ...r, label: 'All LV boards', title: 'Draw every board' } : r)) : rows;
+  }, [project, frontPart, selBoard, hasMv, diagramMode]);
+  // The MV tab draws no circuits and no sub-boards: picking one (panel tree, Check, Find) shows it on LV.
+  const offMv = panel === 'feeder' ? !!selectedFeeder : !!board?.upstreamId;
+  useEffect(() => { if (offMv) setDiagramModeState((m) => (m === 'mv' ? 'system' : m)); }, [panel, selected, board?.id]); // eslint-disable-line react-hooks/exhaustive-deps -- on a new pick only, so the MV tab can be opened with one selected
 
   // Engine results are used only while they match the current project and
   // the chosen source; any edit falls back to the instant built-in values.
@@ -1385,7 +1416,7 @@ export default function App() {
     if (r.project !== project) {
       setProject(r.project, { step: true });
       if (r.name !== from) {
-        setSldShow((v) => (v.part.kind === 'rmu' && v.part.name === from ? { ...v, part: { kind: 'rmu', name: r.name } } : v));
+        for (const set of [setSldShow, setNetShow]) set((v) => (v.part.kind === 'rmu' && v.part.name === from ? { ...v, part: { kind: 'rmu', name: r.name } } : v));
       }
       setStatus(r.name !== from ? `Updated RMU ${from} → ${r.name} (undo with ⌘Z)` : `Updated ${r.name} (undo with ⌘Z)`);
     }
@@ -1459,7 +1490,7 @@ export default function App() {
     cmd('Redo', () => history.redo(), `⇧${mod}Z`);
     cmd('Add a board…', () => { design(); setBoardPreset(undefined); setShowBoardForm(true); });
     if (board) cmd(`Add a feeder on ${board.id}…`, () => { design(); openAddFeeder({}); }, undefined, 'circuit load');
-    cmd('Export the SLD…', () => { design(); setDiagramMode('system'); setShowExport(true); }, undefined, 'PDF DXF SVG');
+    cmd('Export the SLD…', () => { design(); showDiagram(); setShowExport(true); }, undefined, 'PDF DXF SVG');
     cmd('Loads from CAD floor plan…', () => setShowCadLoads(true), undefined, 'Design CAD DWG DXF blocks fixtures count CCT');
     const cadTool = (t: Parameters<typeof cadS.setTool>[0]) => { cadS.setTool(t); setView('cad'); };
     cmd('Design CAD…', () => setView('cad'), undefined, 'floor plan open DWG DXF architect plan CAD drawing measure');
@@ -1470,7 +1501,9 @@ export default function App() {
     cmd('Board locations in Design CAD…', () => { cadS.setDevice('db'); cadTool('dev'); }, undefined, 'Floor plan DWG DXF room level position place board');
     cmd('Cable trays in Design CAD…', () => cadTool('tray'), undefined, 'Floor plan DWG DXF cable tray route length fittings');
     cmd('Rooms and areas from Design CAD…', () => cadTool('room'), undefined, 'Floor plan DWG DXF architect layers room area m2 building measure');
-    cmd('System diagram', () => { design(); setDiagramMode('system'); }, `${mod}1`, 'SLD');
+    cmd('LV system diagram', () => { design(); setDiagramMode('system'); }, `${mod}1`, 'SLD');
+    cmd('MV system diagram', () => { design(); setDiagramMode('mv'); }, `${mod}9`, 'SLD MV overview ring RMU substation transformer');
+    if (hasMv) cmd('Entire network diagram', () => { design(); setDiagramMode('network'); }, undefined, 'SLD system diagram whole LV MV');
     cmd('Short circuit diagram', () => { design(); setDiagramMode('shortCircuit'); }, `${mod}6`, 'SLD fault levels cables busbars');
     cmd('Voltage drop diagram', () => { design(); setDiagramMode('voltageDrop'); }, `${mod}7`, 'SLD voltage drop cables busbars limit');
     cmd('Motor starting diagram', () => { design(); setDiagramMode('motorStarting'); }, `${mod}8`, 'SLD motor starting voltage dip busbars motors starter generator');
@@ -1574,6 +1607,8 @@ export default function App() {
       if (f) setActiveBoardId(f.boardId);
       setPanel('feeder');
     }
+    // An RMU added on LV is drawn on the MV tab.
+    if (diagramMode === 'system' && (r.project.rmus?.length ?? 0) > (project.rmus?.length ?? 0)) setDiagramMode('mv');
     setStatus(r.message);
   }
 
@@ -1585,12 +1620,12 @@ export default function App() {
   }
 
   /** The SLD's right-click menus: what a row shows (sldMenu.ts) and what it does (components/sld/sldMenuRun.ts). */
-  const sldMenuState = (v: { grid: 'lines' | 'dots' | 'off'; detail: 'auto' | 'all'; branch?: string }): SldMenuState => ({
+  const sldMenuState = (v: { grid: 'lines' | 'dots' | 'off'; detail: 'auto' | 'all'; branch?: string }, part = sldPart): SldMenuState => ({
     project, calcProject, results: allResults, copiedBoard: copiedBoard ?? undefined, copiedLoads, canUndo: history.canUndo, canRedo: history.canRedo,
     layers, colorBy, supply: onGenerator ? 'generator' : outageId ? `outage:${outageId}` : 'normal', hasGenerator, outages: tiedRoots, grid: v.grid, detail: v.detail, branch: v.branch,
-    part: sldPart.kind === 'all' ? undefined : sldPartKey
+    part: part.kind === 'all' ? undefined : partKey(part)
   });
-  const sldMenuFor = (t: SldTarget, v: { grid: 'lines' | 'dots' | 'off'; detail: 'auto' | 'all'; branch?: string }) => sldMenu(sldMenuState(v), t);
+  const sldMenuFor = (mode: DiagramMode) => (t: SldTarget, v: { grid: 'lines' | 'dots' | 'off'; detail: 'auto' | 'all'; branch?: string }) => sldMenu(sldMenuState(v, partOn(mode)), t);
   const sldMenuCtx: SldMenuCtx = {
     project, calcProject, copiedBoard: copiedBoard ?? undefined, copiedLoads,
     status: setStatus, apply: showResult, selectBoard, selectFeeder, editBoard: setEditBoardId, editFeeder, editRmu: setEditRmuName,
@@ -1616,7 +1651,7 @@ export default function App() {
     hvSupply: () => setView('mv-side'),
     dropItem: (item, target) => showResult(dropMany(project, item, target, 1, db.loads)),
     setSupply, toggleLayer: (k) => setLayers({ ...layers, [k]: !layers[k] }), setColorBy,
-    exportSld: () => { setView('design'); setDiagramMode('system'); setShowExport(true); },
+    exportSld: () => { setView('design'); showDiagram(); setShowExport(true); },
     undo: history.undo, redo: history.redo,
     setTie: applyTie, removeTie: (id) => { void confirmRemoveTie(id); },
     showPart: showPartKey,
@@ -1679,9 +1714,9 @@ export default function App() {
         setHelpOpen((o) => !o);
         return;
       }
-      if (mod && !e.shiftKey && !e.altKey && (e.key === '1' || e.key === '2' || e.key === '3' || e.key === '4' || e.key === '6' || e.key === '7' || e.key === '8') && here === 'design' && !inSldWin) { // a tab's own window shows one tab
+      if (mod && !e.shiftKey && !e.altKey && /^[1-46-9]$/.test(e.key) && here === 'design' && !inSldWin) { // a tab's own window shows one tab
         e.preventDefault();
-        setDiagramMode(e.key === '1' ? 'system' : e.key === '2' ? 'board' : e.key === '3' ? 'earthing' : e.key === '4' ? 'riser' : e.key === '6' ? 'shortCircuit' : e.key === '7' ? 'voltageDrop' : 'motorStarting');
+        setDiagramMode(e.key === '1' ? 'system' : e.key === '2' ? 'board' : e.key === '3' ? 'earthing' : e.key === '4' ? 'riser' : e.key === '6' ? 'shortCircuit' : e.key === '7' ? 'voltageDrop' : e.key === '8' ? 'motorStarting' : 'mv');
         return;
       }
       if (mod && !e.shiftKey && !e.altKey && e.key === '5' && here === 'design' && !inSldWin) {
@@ -1786,6 +1821,8 @@ export default function App() {
     act: { calculate: runNow, goTo, snapshot: projectSnapshot }
   };
   const liveLinkOn = !!prefs.app.liveLink;
+  /** MCP on Design CAD's command line: the same switch as in Preferences. */
+  const mcpSwitch = { on: liveLinkOn, onToggle: () => { const p = { ...prefs, app: { ...prefs.app, liveLink: liveLinkOn ? undefined : true } }; setPrefs(p); savePrefs(p); } };
   useEffect(() => {
     const ll = typeof window !== 'undefined' ? window.lvds?.liveLink : undefined;
     if (!ll) return;
@@ -1801,7 +1838,10 @@ export default function App() {
     });
   }, [liveLinkOn]);
   // The panel tree where clicking a board does something; not on Projects, Overview, Help or settings pages.
-  const boardAcceptsFor = (mode: DiagramMode, b: Board | undefined) => (b && mode === 'board' ? (item: PaletteItem) => boardTakes(project, item, b.id) : undefined);
+  // The LV tab of a project with an MV side has no MV switchboard to drop on, and the MV tab no busbars or feeders.
+  const boardAcceptsFor = (mode: DiagramMode, b: Board | undefined) => (b && mode === 'board' ? (item: PaletteItem) => boardTakes(project, item, b.id)
+    : mode === 'mv' ? (item: PaletteItem) => dropsOn(item).some((t) => t !== 'bus' && t !== 'feeder')
+      : mode === 'system' && hasMv ? (item: PaletteItem) => item.kind !== 'mvsource' : undefined);
   const equipmentDocked = (accepts?: (item: PaletteItem) => boolean) => equipment(accepts, true);
   const equipment = (accepts?: (item: PaletteItem) => boolean, docked = false) => (
     <EquipmentPalette docked={docked} shortCircuit={isShortCircuit(project)} voltageDrop={vdStudy} motorStarting={msStudy} accepts={accepts} onHint={setStatus} library={libraryEntries(db.loads)} presets={userPresets} qty={dropQty} onQty={setDropQty}
@@ -1838,20 +1878,20 @@ export default function App() {
           sld: (() => {
             const onSld = view === 'design', onBoard = onSld && panel === 'board' && !!board;
             const bad = allResults.filter((r) => r.status === 'bad'), warn = allResults.filter((r) => r.status === 'warn');
-            const system = () => { setView('design'); setDiagramMode('system'); };
+            const system = () => { setView('design'); showDiagram('LV'); };
             return {
               fails: bad.length, warns: warn.length, onCheck: () => { system(); showNextCircuit(bad.length ? bad : warn); },
-              onArm: (item: PaletteItem, label: string) => { if (!(view === 'design' && diagramMode === 'board' && board && boardTakes(project, item, board.id))) system(); setArmedItem(item); setDropQty(1); setStatus(armHint(item, label)); },
+              onArm: (item: PaletteItem, label: string) => { if (!(view === 'design' && diagramMode === 'board' && board && boardTakes(project, item, board.id))) { setView('design'); showDiagram(item.kind === 'mvsource' ? 'MV' : 'LV'); } setArmedItem(item); setDropQty(1); setStatus(armHint(item, label)); },
               onHvSupply: () => setView('mv-side'),
-              system: onSld && !!board && diagramMode === 'system',
+              system: onSld && !!board && isSystem(diagramMode),
               layers, onLayers: setLayers, colorBy, onColorBy: setColorBy,
               supply: onGenerator ? 'generator' as const : outageId ? `outage:${outageId}` as const : 'normal' as const, onSupply: setSupply, hasGenerator, outages: tiedRoots,
               canCopy: onBoard, onCopy: () => { if (board) copyBoard(board.id); },
               canPaste: onBoard && !!copiedBoard && project.boards.some((b) => b.id === copiedBoard), copied: copiedBoard ?? undefined, onPaste: () => { if (board) setPasteTarget(board.id); },
               onShowOnPlan: () => showOnPlan(),
               onFit: () => setSldFit((n) => n + 1),
-              onExport: () => { system(); setShowExport(true); },
-              show: { rows: sldShowRows, shown: sldShown?.name ?? 'All', onShow: showPartKey }
+              onExport: () => { setView('design'); showDiagram(); setShowExport(true); },
+              show: { rows: sldShowRows, shown: frontShown?.name ?? 'All', onShow: showPartKey }
             };
           })(),
           schedule: view === 'load-schedule' ? scheduleRibbon : undefined,
@@ -1927,7 +1967,7 @@ export default function App() {
 
   // The Design CAD page, drawn in this window or in its own (`dock`: it is in its own, so it offers Put back).
   const cadPageEl = (dock: boolean, cs = cadS) => (
-    <CadPage cad={cs} project={project} onUndo={history.undo} onRedo={history.redo} canUndo={history.canUndo} canRedo={history.canRedo} undoLabel={history.undoLabel} redoLabel={history.redoLabel} onShow={showFromCad} draft={cadDraft} aliases={cadAliases} keys={cadKeys} autosaveMin={prefs.app.autosaveMin} appPrefs={{ theme: prefs.app.theme, palette: prefs.app.palette, cadLabels: prefs.app.cadLabels, ribbonOrder: prefs.app.cadRibbonOrder ?? [] }} folders={hasBridge ? { chooseProjects: chooseFolder, chooseDatabase: async () => { await window.lvds.settings.chooseDatabaseFolder(); initDatabase(); } } : undefined} onOutput={(w) => setOutputDlg(w)} onPrefs={(x) => { const a = { ...prefs.app, cadDraft: x.draft, autosaveMin: x.autosaveMin }; if (x.app) { a.theme = x.app.theme; a.palette = x.app.palette; a.cadLabels = x.app.cadLabels || undefined; if (x.app.ribbonOrder.length) a.cadRibbonOrder = x.app.ribbonOrder; else delete a.cadRibbonOrder; if (Object.keys(x.app.aliases).length) a.cadAliases = x.app.aliases; else delete a.cadAliases; if (Object.keys(x.app.keys).length) a.cadKeys = x.app.keys; else delete a.cadKeys; } const p = { ...prefs, app: a }; setPrefs(p); savePrefs(p); }} onDetach={dock || cs.slot !== MAIN_SLOT ? undefined : detachCad} onDock={dock ? putCadBack : undefined} onMoveOut={cs.slot === MAIN_SLOT ? moveOutDrawing : undefined} onMoveBack={cs.slot === MAIN_SLOT ? undefined : moveBackDrawing} onChange={(next, message, join) => { setProject(next, { step: !join, join, label: stepLabel(message) }); setStatus(message); }} onStatus={setStatus} sheetUi={sheetUi} run={run} onSheet={(id) => { setSheetTab(id); setView('drawings'); }} />
+    <CadPage cad={cs} project={project} mcp={mcpSwitch} onUndo={history.undo} onRedo={history.redo} canUndo={history.canUndo} canRedo={history.canRedo} undoLabel={history.undoLabel} redoLabel={history.redoLabel} onShow={showFromCad} draft={cadDraft} aliases={cadAliases} keys={cadKeys} autosaveMin={prefs.app.autosaveMin} appPrefs={{ theme: prefs.app.theme, palette: prefs.app.palette, cadLabels: prefs.app.cadLabels, ribbonOrder: prefs.app.cadRibbonOrder ?? [] }} folders={hasBridge ? { chooseProjects: chooseFolder, chooseDatabase: async () => { await window.lvds.settings.chooseDatabaseFolder(); initDatabase(); } } : undefined} onOutput={(w) => setOutputDlg(w)} onPrefs={(x) => { const a = { ...prefs.app, cadDraft: x.draft, autosaveMin: x.autosaveMin }; if (x.app) { a.theme = x.app.theme; a.palette = x.app.palette; a.cadLabels = x.app.cadLabels || undefined; if (x.app.ribbonOrder.length) a.cadRibbonOrder = x.app.ribbonOrder; else delete a.cadRibbonOrder; if (Object.keys(x.app.aliases).length) a.cadAliases = x.app.aliases; else delete a.cadAliases; if (Object.keys(x.app.keys).length) a.cadKeys = x.app.keys; else delete a.cadKeys; } const p = { ...prefs, app: a }; setPrefs(p); savePrefs(p); }} onDetach={dock || cs.slot !== MAIN_SLOT ? undefined : detachCad} onDock={dock ? putCadBack : undefined} onMoveOut={cs.slot === MAIN_SLOT ? moveOutDrawing : undefined} onMoveBack={cs.slot === MAIN_SLOT ? undefined : moveBackDrawing} onChange={(next, message, join) => { setProject(next, { step: !join, join, label: stepLabel(message) }); setStatus(message); }} onStatus={setStatus} sheetUi={sheetUi} run={run} onSheet={(id) => { setSheetTab(id); setView('drawings'); }} />
   );
 
   // The SLD page's command bar and the tab it shows, drawn in this window or in the window of a tab that moved out.
@@ -1959,7 +1999,7 @@ export default function App() {
           </span>
         </span>
       )}
-      {mode === 'system' && (
+      {isSystem(mode) && (
         <DiagramResultsBar
           source={resultSource}
           onSource={(s) => { setResultSource(s); setSimError(''); }}
@@ -1974,10 +2014,17 @@ export default function App() {
     </div>
   );
   // The equipment library is the Equipment tab of the right-hand panel; the SLD in its own window, or with that panel hidden, keeps the strip.
-  const libInPanel = (mode: DiagramMode) => mode === 'system' || mode === 'board' || mode === 'shortCircuit' || mode === 'voltageDrop' || mode === 'motorStarting';
+  const libInPanel = (mode: DiagramMode) => isSystem(mode) || mode === 'board' || mode === 'shortCircuit' || mode === 'voltageDrop' || mode === 'motorStarting';
   const showLib = inspTab === 'equipment' && libInPanel(diagramMode);
   const sldBody = (mode: DiagramMode, board: Board, inWindow = false) => (
-    mode === 'system' || mode === 'board' || mode === 'shortCircuit' || mode === 'voltageDrop' || mode === 'motorStarting' ? (
+    mode === 'mv' && !mvDrawable(project) ? (
+      <div className="dtw-note">
+        <div className="card" role="status">
+          <p>No MV side yet: no main board is on a transformer or an RMU.</p>
+          <div className="dtw-actions"><button className="primary" onClick={() => setView('mv-side')}>Open MV side</button></div>
+        </div>
+      </div>
+    ) : libInPanel(mode) ? (
       <div className={`sld-edit${mode !== 'board' && sldFull ? ' full' : ''}${mode === 'board' ? ' board-edit' : ''}`}>
       {(inWindow || inspHidden) && equipment(boardAcceptsFor(mode, board))}
       {mode === 'board' ? (
@@ -1988,14 +2035,18 @@ export default function App() {
         menuFor={boardTabMenuFor} onMenu={(t, action, value) => runSldMenu(boardTabMenuCtx, t, action, value)} />
       ) : (
       <SystemDiagram
+        key={mode === 'mv' || mode === 'network' ? mode : mode === 'system' && hasMv ? 'lv' : 'sld'} // another arrangement opens on its own view
         {...canvasDrawing(showExport)}
-        project={mode === 'shortCircuit' ? scDrawn : mode === 'voltageDrop' ? vdDrawn : mode === 'motorStarting' ? msDrawn : (sldGhostDrawn ?? sldDrawn)}
-        ghostIds={mode === 'system' ? assistantGhost?.ids : undefined}
+        project={mode === 'shortCircuit' ? scDrawn : mode === 'voltageDrop' ? vdDrawn : mode === 'motorStarting' ? msDrawn : mode === 'mv' ? mvDrawn : (sldGhostDrawn ?? (mode === 'network' ? netDrawn : sldDrawn))}
+        lvSide={mode === 'system' && hasMv}
+        onOpenMv={(id) => openOn('mv', id)}
+        onOpenLv={mode === 'mv' ? (id) => openOn('system', id) : undefined}
+        ghostIds={mode === 'system' || mode === 'network' ? assistantGhost?.ids : undefined}
         study={mode === 'shortCircuit' || mode === 'voltageDrop' || mode === 'motorStarting' ? mode : undefined}
         voltageDrop={mode === 'voltageDrop' && vdFig ? { fig: vdFig, du: vdLayers.du, worst: vdLayers.worst } : undefined}
         motorStarting={mode === 'motorStarting' && msFig ? { fig: msFig, on: msOnEff, dip: msDip } : undefined}
-        wholeProject={sldShown ? project : undefined}
-        shown={sldShown}
+        wholeProject={shownOn(mode) ? project : undefined}
+        shown={shownOn(mode)}
         calcProject={calcProject}
         stale={staleKeys.length > 0}
         results={genResults ?? allResults}
@@ -2056,7 +2107,7 @@ export default function App() {
           selectFeeder(id);
           setStatus(`${id}: cable ${patch.parallel ? `${patch.parallel} × ` : ''}${patch.cores}C × ${patch.cableCsaMm2} mm², ${patch.lengthM} m`);
         }}
-        menuFor={sldMenuFor}
+        menuFor={sldMenuFor(mode)}
         onMenu={(t, action, value) => runSldMenu(sldMenuCtx, t, action, value)}
         onStatus={setStatus}
         screenMarks={!showExport}
@@ -2187,7 +2238,7 @@ export default function App() {
           onClearHighlights={() => setCreatedPanelIds([])}
           onPick={pickBoard}
           onOpen={(id) => { setView('design'); selectBoard(id); }}
-          shownPart={view === 'design' ? sldShown?.key : undefined}
+          shownPart={view === 'design' ? frontShown?.key : undefined}
           onShowPart={showPartKey}
           menu={{
             onAddBoard: (id) => { setActiveBoardId(id); setBoardPreset(undefined); setShowBoardForm(true); },
@@ -2217,11 +2268,11 @@ export default function App() {
               {!!project.revisions?.length && <BaselineBar project={project} onCompare={() => setView('revisions')} onImpact={() => setView('modifications')} />}
               <section className="stage">
                 <div className="stage-head">
-                  <SldTabs mode={diagramMode} onMode={setDiagramMode} boardId={board.id} mod={MOD} out={sldWin?.mode ?? null} onDetach={detachSld} onDock={putSldBack}>
+                  <SldTabs mode={diagramMode} hasMv={hasMv} onMode={setDiagramMode} boardId={board.id} mod={MOD} out={sldWin?.mode ?? null} onDetach={detachSld} onDock={putSldBack}>
                     <MenuButton open={sheetsMenu} onOpen={setSheetsMenu} label={<><Files size={14} strokeWidth={1.8} aria-hidden />Sheets</>}
                       title={`Sheets of this diagram and the sheet set, in Design CAD → Sheets (${MOD}5). Paper, scale and pens: Page setups there`}>
                       {(close) => (
-                        <SldSheetsMenu project={project} mode={diagramMode === 'shortCircuit' || diagramMode === 'voltageDrop' || diagramMode === 'motorStarting' ? 'system' : diagramMode} boardId={board.id} close={close}
+                        <SldSheetsMenu project={project} mode={diagramMode === 'board' || diagramMode === 'riser' || diagramMode === 'earthing' ? diagramMode : 'system'} boardId={board.id} close={close}
                           onOpen={(id) => { setSheetTab(id); setView('drawings'); }} onTab={sheetRibbon.onTab} onMakeBoardSheet={makeBoardSheet} />
                       )}
                     </MenuButton>
@@ -2479,7 +2530,7 @@ export default function App() {
                 trash={trashList}
                 onRestore={restoreFromTrash}
                 onEmptyTrash={emptyTheTrash}
-                onSample={() => guard('opening the sample', () => loadIntoApp(JSON.parse(JSON.stringify(sampleProject)), undefined, 'Sample project — explore freely; Save keeps your own copy'))}
+                onSample={() => guard('opening the sample', () => loadIntoApp(JSON.parse(JSON.stringify(villaSample)), undefined, 'Sample project — explore freely; Save keeps your own copy'))}
               />
             )}
             {view === 'boq' && (
@@ -2619,7 +2670,7 @@ export default function App() {
       {showExport && (
         <Suspense fallback={null}><SldExportDialog
           project={project}
-          part={sldShown?.name}
+          part={frontShown?.name ?? (hasMv && diagramMode === 'system' ? 'LV' : undefined)}
           liveDoc={sldWin && !sldWin.win.closed ? sldWin.win.document : undefined}
           stale={staleKeys.length > 0}
           onSave={(d) => setProject((p) => ({ ...p, drawing: d }))}

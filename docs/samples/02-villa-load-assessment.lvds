@@ -1,0 +1,651 @@
+{
+  "format": "lvds.project",
+  "id": "sample-assessment",
+  "schemaVersion": 5,
+  "createdAt": "2026-11-23T00:00:00.000Z",
+  "name": "Sample 2 — 3-bedroom villa, load assessment",
+  "voltageV": 415,
+  "frequencyHz": 50,
+  "ambientC": 45,
+  "vdLimitPct": 4,
+  "cableDataByType": true,
+  "sensitivityMargin": 1.2,
+  "info": {
+    "mdDemandFactor": 0.8
+  },
+  "stage": {
+    "current": "concept"
+  },
+  "boards": [
+    {
+      "id": "MDB-1",
+      "name": "Main Distribution Board",
+      "kind": "MDB",
+      "ratedCurrentA": 100,
+      "uid": "sample-assessment-board-1",
+      "supply": {
+        "fedFrom": "Source",
+        "device": "MCCB",
+        "ratingA": 100,
+        "faultKa": 16
+      }
+    }
+  ],
+  "feeders": [],
+  "updatedAt": "2026-11-23T00:00:00.000Z",
+  "loadAssessment": {
+    "gfaM2": 260,
+    "floors": 2,
+    "parkingM2": 0,
+    "supply": {
+      "coincidence": 1,
+      "pf": 0.9,
+      "voltage": 415,
+      "maxLoadingPct": 80,
+      "maxTxKva": 1500,
+      "redundancy": "N",
+      "genMargin": 1.25,
+      "sparePct": 0
+    },
+    "custom": [],
+    "typeId": "villa",
+    "typeLabel": "Villa, 3 bedrooms",
+    "vaBand": [
+      60,
+      110
+    ],
+    "essentialPct": 0,
+    "areaMode": "m2",
+    "acBasis": "electrical",
+    "rows": [
+      {
+        "id": "s1",
+        "label": "Bedroom 1 (king size)",
+        "areaM2": 30,
+        "ltg": 8,
+        "pwr": 20,
+        "clg": 60
+      },
+      {
+        "id": "s2",
+        "label": "Bathroom 1",
+        "areaM2": 8,
+        "ltg": 10,
+        "pwr": 25,
+        "clg": 0,
+        "location": "nc"
+      },
+      {
+        "id": "s3",
+        "label": "Bedroom 2 (king size)",
+        "areaM2": 28,
+        "ltg": 8,
+        "pwr": 20,
+        "clg": 60
+      },
+      {
+        "id": "s4",
+        "label": "Bathroom 2",
+        "areaM2": 7,
+        "ltg": 10,
+        "pwr": 25,
+        "clg": 0,
+        "location": "nc"
+      },
+      {
+        "id": "s5",
+        "label": "Guest bedroom",
+        "areaM2": 16,
+        "ltg": 8,
+        "pwr": 20,
+        "clg": 60
+      },
+      {
+        "id": "s6",
+        "label": "Guest bathroom",
+        "areaM2": 5,
+        "ltg": 10,
+        "pwr": 25,
+        "clg": 0,
+        "location": "nc"
+      },
+      {
+        "id": "s7",
+        "label": "Living room",
+        "areaM2": 36,
+        "ltg": 10,
+        "pwr": 25,
+        "clg": 70
+      },
+      {
+        "id": "s8",
+        "label": "Kitchen",
+        "areaM2": 18,
+        "ltg": 12,
+        "pwr": 50,
+        "clg": 80
+      },
+      {
+        "id": "s9",
+        "label": "Majlis",
+        "areaM2": 32,
+        "ltg": 12,
+        "pwr": 20,
+        "clg": 80
+      },
+      {
+        "id": "s10",
+        "label": "Powder room",
+        "areaM2": 4,
+        "ltg": 10,
+        "pwr": 15,
+        "clg": 0,
+        "location": "nc"
+      },
+      {
+        "id": "s11",
+        "label": "Laundry",
+        "areaM2": 8,
+        "ltg": 8,
+        "pwr": 300,
+        "clg": 0,
+        "location": "nc"
+      },
+      {
+        "id": "s12",
+        "label": "Maid's room",
+        "areaM2": 10,
+        "ltg": 8,
+        "pwr": 20,
+        "clg": 60
+      },
+      {
+        "id": "s13",
+        "label": "Maid's bathroom",
+        "areaM2": 4,
+        "ltg": 10,
+        "pwr": 25,
+        "clg": 0,
+        "location": "nc"
+      },
+      {
+        "id": "s14",
+        "label": "Driver's room",
+        "areaM2": 12,
+        "ltg": 8,
+        "pwr": 20,
+        "clg": 60
+      },
+      {
+        "id": "s15",
+        "label": "Garage",
+        "areaM2": 36,
+        "ltg": 5,
+        "pwr": 10,
+        "clg": 0,
+        "location": "nc"
+      },
+      {
+        "id": "s16",
+        "label": "Pump room",
+        "areaM2": 6,
+        "ltg": 5,
+        "pwr": 250,
+        "clg": 0,
+        "location": "nc"
+      },
+      {
+        "id": "s17",
+        "label": "Garden lighting",
+        "areaM2": 200,
+        "ltg": 2,
+        "pwr": 0,
+        "clg": 0,
+        "location": "oo"
+      }
+    ],
+    "services": {
+      "cool": "split",
+      "dhw": "none",
+      "cook": "none",
+      "lifts": "none",
+      "fire": false,
+      "evPct": 0,
+      "itKw": 0,
+      "pool": false,
+      "kitchen": false,
+      "laundry": false,
+      "medical": false,
+      "facade": false
+    },
+    "factors": {
+      "cool": {
+        "none": 0,
+        "split": 0.33,
+        "vrf": 0.3,
+        "chw": 0.36,
+        "wcc": 0.25,
+        "dc": 0.08
+      },
+      "dhw": {
+        "none": 0,
+        "local": 4,
+        "elec": 15,
+        "central": 12,
+        "solar": 5
+      },
+      "cook": 18,
+      "liftKw": 15,
+      "liftKwHigh": 22,
+      "floorsPerLift": 4,
+      "evKw": 7.4,
+      "m2PerBay": 25,
+      "carParkLtg": 3,
+      "carParkFanKwPerM2": 0.006,
+      "boosterKw": 7.5,
+      "transferKw": 5.5,
+      "poolKw": 15,
+      "kitchen": 12,
+      "laundry": 6,
+      "medical": 20,
+      "facadeKwPerFloor": 2,
+      "firePumpKw": 55,
+      "jockeyKw": 3,
+      "stairFanKw": 7.5
+    },
+    "diversity": {
+      "ltg": 0.9,
+      "pwr": 0.5,
+      "hvac": 0.85,
+      "dhw": 0.35,
+      "cook": 0.3,
+      "lift": 0.6,
+      "pump": 0.7,
+      "ev": 0.6,
+      "spec": 0.7
+    },
+    "groups": [
+      {
+        "id": "ltg",
+        "name": "Lighting",
+        "kind": "services",
+        "pf": 0.95,
+        "uf": 1,
+        "df": 0.8,
+        "types": [
+          {
+            "id": "ltg-t",
+            "label": "Lighting",
+            "qty": 1,
+            "rows": [
+              {
+                "id": "ltg-r1",
+                "label": "Bedroom 1 (king size)",
+                "area": 30,
+                "density": 8
+              },
+              {
+                "id": "ltg-r2",
+                "label": "Bathroom 1",
+                "area": 8,
+                "density": 10
+              },
+              {
+                "id": "ltg-r3",
+                "label": "Bedroom 2 (king size)",
+                "area": 28,
+                "density": 8
+              },
+              {
+                "id": "ltg-r4",
+                "label": "Bathroom 2",
+                "area": 7,
+                "density": 10
+              },
+              {
+                "id": "ltg-r5",
+                "label": "Guest bedroom",
+                "area": 16,
+                "density": 8
+              },
+              {
+                "id": "ltg-r6",
+                "label": "Guest bathroom",
+                "area": 5,
+                "density": 10
+              },
+              {
+                "id": "ltg-r7",
+                "label": "Living room",
+                "area": 36,
+                "density": 10
+              },
+              {
+                "id": "ltg-r8",
+                "label": "Kitchen",
+                "area": 18,
+                "density": 12
+              },
+              {
+                "id": "ltg-r9",
+                "label": "Majlis",
+                "area": 32,
+                "density": 12
+              },
+              {
+                "id": "ltg-r10",
+                "label": "Powder room",
+                "area": 4,
+                "density": 10
+              },
+              {
+                "id": "ltg-r11",
+                "label": "Laundry",
+                "area": 8,
+                "density": 8
+              },
+              {
+                "id": "ltg-r12",
+                "label": "Maid's room",
+                "area": 10,
+                "density": 8
+              },
+              {
+                "id": "ltg-r13",
+                "label": "Maid's bathroom",
+                "area": 4,
+                "density": 10
+              },
+              {
+                "id": "ltg-r14",
+                "label": "Driver's room",
+                "area": 12,
+                "density": 8
+              },
+              {
+                "id": "ltg-r15",
+                "label": "Garage",
+                "area": 36,
+                "density": 5
+              },
+              {
+                "id": "ltg-r16",
+                "label": "Pump room",
+                "area": 6,
+                "density": 5
+              },
+              {
+                "id": "ltg-r17",
+                "label": "Garden lighting",
+                "area": 200,
+                "density": 2
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "pwr",
+        "name": "Small power",
+        "kind": "services",
+        "pf": 0.9,
+        "uf": 1,
+        "df": 0.8,
+        "types": [
+          {
+            "id": "pwr-t",
+            "label": "Small power",
+            "qty": 1,
+            "rows": [
+              {
+                "id": "pwr-r1",
+                "label": "Bedroom 1 (king size)",
+                "area": 30,
+                "density": 20
+              },
+              {
+                "id": "pwr-r2",
+                "label": "Bathroom 1",
+                "area": 8,
+                "density": 25
+              },
+              {
+                "id": "pwr-r3",
+                "label": "Bedroom 2 (king size)",
+                "area": 28,
+                "density": 20
+              },
+              {
+                "id": "pwr-r4",
+                "label": "Bathroom 2",
+                "area": 7,
+                "density": 25
+              },
+              {
+                "id": "pwr-r5",
+                "label": "Guest bedroom",
+                "area": 16,
+                "density": 20
+              },
+              {
+                "id": "pwr-r6",
+                "label": "Guest bathroom",
+                "area": 5,
+                "density": 25
+              },
+              {
+                "id": "pwr-r7",
+                "label": "Living room",
+                "area": 36,
+                "density": 25
+              },
+              {
+                "id": "pwr-r8",
+                "label": "Kitchen",
+                "area": 18,
+                "density": 50
+              },
+              {
+                "id": "pwr-r9",
+                "label": "Majlis",
+                "area": 32,
+                "density": 20
+              },
+              {
+                "id": "pwr-r10",
+                "label": "Powder room",
+                "area": 4,
+                "density": 15
+              },
+              {
+                "id": "pwr-r11",
+                "label": "Laundry",
+                "area": 8,
+                "density": 300,
+                "remarks": "Washing machine and dryer"
+              },
+              {
+                "id": "pwr-r12",
+                "label": "Maid's room",
+                "area": 10,
+                "density": 20
+              },
+              {
+                "id": "pwr-r13",
+                "label": "Maid's bathroom",
+                "area": 4,
+                "density": 25
+              },
+              {
+                "id": "pwr-r14",
+                "label": "Driver's room",
+                "area": 12,
+                "density": 20
+              },
+              {
+                "id": "pwr-r15",
+                "label": "Garage",
+                "area": 36,
+                "density": 10
+              },
+              {
+                "id": "pwr-r16",
+                "label": "Pump room",
+                "area": 6,
+                "density": 250,
+                "remarks": "Transfer and booster pumps"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "wh",
+        "name": "Water heaters",
+        "kind": "services",
+        "pf": 1,
+        "uf": 1,
+        "df": 0.8,
+        "types": [
+          {
+            "id": "wh-t",
+            "label": "Water heaters",
+            "qty": 1,
+            "rows": [
+              {
+                "id": "wh-r1",
+                "label": "Bathroom 1 water heater, 3 kW",
+                "kw": 3
+              },
+              {
+                "id": "wh-r2",
+                "label": "Bathroom 2 water heater, 3 kW",
+                "kw": 3
+              },
+              {
+                "id": "wh-r3",
+                "label": "Guest bathroom water heater, 3 kW",
+                "kw": 3
+              },
+              {
+                "id": "wh-r4",
+                "label": "Maid's bathroom water heater, 3 kW",
+                "kw": 3
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "ac",
+        "name": "HVAC (ducted split AC)",
+        "kind": "services",
+        "pf": 0.85,
+        "uf": 1,
+        "df": 0.8,
+        "types": [
+          {
+            "id": "ac-t",
+            "label": "HVAC (ducted split AC)",
+            "qty": 1,
+            "rows": [
+              {
+                "id": "ac-r1",
+                "label": "Bedroom 1 (king size)",
+                "area": 30,
+                "density": 60
+              },
+              {
+                "id": "ac-r2",
+                "label": "Bedroom 2 (king size)",
+                "area": 28,
+                "density": 60
+              },
+              {
+                "id": "ac-r3",
+                "label": "Guest bedroom",
+                "area": 16,
+                "density": 60
+              },
+              {
+                "id": "ac-r4",
+                "label": "Living room",
+                "area": 36,
+                "density": 70
+              },
+              {
+                "id": "ac-r5",
+                "label": "Kitchen",
+                "area": 18,
+                "density": 80
+              },
+              {
+                "id": "ac-r6",
+                "label": "Majlis",
+                "area": 32,
+                "density": 80
+              },
+              {
+                "id": "ac-r7",
+                "label": "Maid's room",
+                "area": 10,
+                "density": 60
+              },
+              {
+                "id": "ac-r8",
+                "label": "Driver's room",
+                "area": 12,
+                "density": 60
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "kit",
+        "name": "Kitchen equipment",
+        "kind": "services",
+        "pf": 0.95,
+        "uf": 1,
+        "df": 0.8,
+        "types": [
+          {
+            "id": "kit-t",
+            "label": "Kitchen equipment",
+            "qty": 1,
+            "rows": [
+              {
+                "id": "kit-r1",
+                "label": "Kitchen",
+                "area": 18,
+                "density": 500
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "ev",
+        "name": "EV charger",
+        "kind": "services",
+        "pf": 0.98,
+        "uf": 1,
+        "df": 0.8,
+        "types": [
+          {
+            "id": "ev-t",
+            "label": "EV charger",
+            "qty": 1,
+            "rows": [
+              {
+                "id": "ev-r1",
+                "label": "EV charger, 7 kW",
+                "kw": 7
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
