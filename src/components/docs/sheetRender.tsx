@@ -438,7 +438,7 @@ export async function printSheets(project: Project, set: DrawingSet, run: CalcRu
 
 export async function renderDrawingSetPdf(project: Project, set: DrawingSet, run: CalcRun | undefined, toBytes: Parameters<typeof drawingSetPdfParts>[3], only?: string[], withRegister = !only) {
   const { parts, titles, sheets, register } = await drawingSetPdfParts(project, set, run, toBytes, only, withRegister);
-  const bytes = await (await import('../../docs/mergePdf')).mergePdfs(parts, `${project.name} · SLD set · ${revisionStamp(project)}`, titles);
+  const bytes = await (await import('../../docs/mergePdf')).mergePdfs(parts, `${project.name} · ${set.sheets.every((s) => s.kind === 'system' || s.kind === 'board') ? 'SLD set' : 'Drawing set'} · ${revisionStamp(project)}`, titles);
   return { bytes, name: `${safeFileName(`${project.name} SLD drawing set`)}.pdf`, sheets, register };
 }
 

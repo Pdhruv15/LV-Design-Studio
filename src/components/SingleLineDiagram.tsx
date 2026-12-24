@@ -4,7 +4,7 @@ import { useOwnerWindow } from './detached/ownerWindow';
 import type { CtxItem } from './cad/cadContextMenu';
 import { sldAction, type sldMenu, type SldTarget } from '../model/sldMenu';
 import { incomerDeviceOf, type Board, type Project } from '../types';
-import { loadSymbolOf, SwitchSym, switchKindOf, type SwitchKind } from '../diagram/IecSymbols';
+import { FeederSwitchSym, loadSymbolOf, rcdInSwitch, SwitchSym, type SwitchKind } from '../diagram/IecSymbols';
 import { boardSymbolOf } from '../diagram/panelBox';
 import { Sym, SYM_SCALE } from '../diagram/symbolLibrary';
 import { isMotor } from '../calc/motor';
@@ -331,7 +331,7 @@ export default function SingleLineDiagram({
           <g key={f.id} data-way={f.id} tabIndex={0} style={{ cursor: 'pointer' }} onClick={() => onSelect(f.id)} onKeyDown={(e) => e.key === 'Enter' && onSelect(f.id)}
             {...(onDropItem ? { 'data-drop': `fd:${f.id}`, className: hover === `fd:${f.id}` ? 'drop-ok' : undefined, ...dnd({ type: 'feeder', feederId: f.id }, `fd:${f.id}`) } : {})}>
             <line x1={x} y1="118" x2={x} y2="152" className="ln" />
-            <SwitchSym x={x} y={152} kind={switchKindOf(f)} />
+            <FeederSwitchSym x={x} y={152} f={f} />
             {/* The way ends in its symbol, below the cable text: the board's symbol for a way feeding a board, else its load. */}
             {(() => {
               const id = fed ? (project ? boardSymbolOf(project, fed) : undefined) : loadSymbolOf(loadTypeOf(f), isMotor(f), loadTypeOf(f) === 'fire-pump');
@@ -344,7 +344,7 @@ export default function SingleLineDiagram({
               ) : <line x1={x} y1="168" x2={x} y2={CARD_Y} className="ln" />;
             })()}
             {/* Protective device: rating, poles and kind, then breaking capacity and any RCD */}
-            <text className="b" x={x + 11} y="160">{f.breakerRatingA} A {devicePoles(f)} {deviceKind(f)}</text>
+            <text className="b" x={x + 11} y="160">{f.breakerRatingA} A {devicePoles(f)} {rcdInSwitch(f) && deviceKind(f) === 'MCB' ? 'RCBO' : deviceKind(f)}</text>
             <text className="m" x={x + 11} y="173">{f.breakerIcuKa ? `${f.breakerIcuKa} kA` : ''}{f.rcdMa ? `${f.breakerIcuKa ? ' · ' : ''}${f.rcdMa} mA RCD` : ''}</text>
             {/* Cable: size and length, its type, then the voltage drop */}
             {(() => {
@@ -369,7 +369,7 @@ export default function SingleLineDiagram({
                 <>
                   <rect x={x - CARD_W / 2} y={top} width={CARD_W} height={cardH} rx="6" className="box" style={sel ? { stroke: 'var(--acc)', strokeWidth: 2 } : undefined} />
                   <title>{`${circuitRef(f) ?? f.id} — ${f.room || f.name || ''}`}</title>
-                  <circle cx={x + CARD_W / 2 - 10} cy={top + 12} r="4" fill={col} />
+                  <circle className="status-dot" cx={x + CARD_W / 2 - 10} cy={top + 12} r="4" fill={col} />
                   <text className="b" x={x - CARD_W / 2 + 8} y={top + 19}>{fed ? fed.id : circuitRef(f) ?? f.id}</text>
                   {onPhase && (() => {
                     const tag = phaseTag(f);
@@ -395,8 +395,8 @@ export default function SingleLineDiagram({
                       {fmtFixed(r.ib, 0)} A{f.feedsBoardId ? ` · → ${f.feedsBoardId}` : ` · ${fmtFixed(f.loadKw * f.demandFactor, 0)} kW${f.generation ? ' gen' : ''}`}
                     </text>
                   )}
-                  <rect x={x - CARD_W / 2} y={bottom + 8} width={CARD_W} height="6" rx="3" fill="var(--line)" />
-                  <rect x={x - CARD_W / 2} y={bottom + 8} width={Math.min(CARD_W, (CARD_W / 100) * r.loadingPct)} height="6" rx="3" fill={col} />
+                  <rect className="screen-bar" x={x - CARD_W / 2} y={bottom + 8} width={CARD_W} height="6" rx="3" fill="var(--line)" />
+                  <rect className="screen-bar" x={x - CARD_W / 2} y={bottom + 8} width={Math.min(CARD_W, (CARD_W / 100) * r.loadingPct)} height="6" rx="3" fill={col} />
                   <text className="m" x={x - CARD_W / 2} y={bottom + 32}>
                     {fmtFixed(r.loadingPct, 0)}% of {f.breakerRatingA} A
                   </text>

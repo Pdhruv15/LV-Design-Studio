@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.602', date: '2026-12-24',
+    items: [
+      { title: 'Printed sheets: labels and references you can read', text: 'Current, volt drop and fault labels print in black, the number of the sheet a way goes to is shown in full, and small earth bar names stay clear of the lines behind them.' },
+      { title: 'Printed sheets: one name, one revision', text: 'A transformer has the same name on the single line diagram, the risers and the equipment schedule. The revision table agrees with the title block, and the drawing register is titled for every kind of drawing. Board diagrams print without the loading bars and draw an RCBO where the circuit has one.' }
+    ]
+  },
+  {
     version: '2.595', date: '2026-12-24',
     items: [
       { title: 'Ribbon: fewer repeated buttons', text: 'Design CAD is off Stages, Concept: use the Design CAD tab. Sheets is off Stages, Schematic: use the SLD tab. Enclosure is off the SLD tab: use the Load schedule tab, or Enclosure sizing in the board panel. The pages are unchanged.' }
