@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.576', date: '2026-12-23',
+    items: [
+      { title: 'New sample villa', text: 'Explore sample now opens a G+1 villa: one MDB, a roof SMDB for the air conditioning and one DB per floor. The load schedule, SLD, voltage drop, short circuit, cable schedule, BOQ, lightning assessment, rooftop solar PV, two floor plans, the lighting layout and a 15-page specification all read the same panels, cables and rooms. The old demonstration project is gone.' }
+    ]
+  },
+  {
     version: '2.575', date: '2026-12-23',
     items: [
       { title: 'Design CAD: MCP button on the command line', text: 'MCP, beside the command input, turns connections from your own AI program on or off: while on, it can read the project open in the app, run the calculations and open a view (the same switch as in Preferences). The copy button next to it copies the connection details to paste into that program: read only, or read and change saved projects after a preview. Desktop app only; off until you turn it on.', action: 'cad', actionLabel: 'Open Design CAD' }

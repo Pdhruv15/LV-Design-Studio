@@ -471,7 +471,7 @@ handle('cad:takePending', async () => {
 });
 // The sample G+1 villa plans shipped with the app (electron/samples), shown in Design CAD while no drawing is open —
 // a test aid, to be removed later with SAMPLE_PLANS in src/components/cad/cadState.ts.
-const SAMPLE_PLANS = new Set(['sample-villa-gf.dxf', 'sample-villa-ff.dxf']);
+const SAMPLE_PLANS = new Set(['sample-villa-gf.dxf', 'sample-villa-ff.dxf', 'villa-ground-floor.dxf', 'villa-first-floor.dxf']);
 // The CAD view reads drawings itself (engine in the window): the engine, and a drawing's bytes.
 handle('cad:engine', () => cadFile.engineBytes());
 // `templates`: drawing templates (DWT) are offered too, for a drawing that is only read (layouts from another drawing).

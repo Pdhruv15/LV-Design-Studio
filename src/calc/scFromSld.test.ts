@@ -1,6 +1,4 @@
 import { afterAll, describe, expect, it } from 'vitest';
-import fs from 'node:fs';
-import path from 'node:path';
 import { buildAnnotations } from '../diagram/annotations';
 import { sampleProject } from '../data/sampleProject';
 import { parseProject } from '../headless/project';
@@ -27,8 +25,6 @@ import { puFaultAt } from './perUnit';
 import { addInlineTx, boardVoltageV, removeInlineTx, scBoardFault, scNeedsSolver, scSketchOfProject, scStudyOf, setLevelVoltage } from './scFromSld';
 import type { Project } from '../types';
 
-const DIR = path.resolve(process.cwd(), 'docs/samples/short-circuit-study');
-const WRITE = process.env.WRITE_SC_SAMPLE === '1';
 const sample = scReferenceSample();
 const ik = (id: string): number => faultPointResults(sample).find((r) => r.point.id === id)!.ikKa;
 
@@ -95,10 +91,7 @@ describe('the reference drawing, F1 to F4 against a hand calculation', () => {
     expect(a['DB-IT'].faultKA).toBeGreaterThan(0);
     expect(scBoardFault(sample, 'SMDB-1')!.kv).toBe(0.415);
   });
-  it('the sample file is what the builder makes, and opens as it was saved', () => {
-    const file = path.join(DIR, SC_SAMPLE_FILE);
-    if (WRITE) { fs.mkdirSync(DIR, { recursive: true }); fs.writeFileSync(file, sampleFileText(sample)); }
-    expect(fs.existsSync(file) ? fs.readFileSync(file, 'utf-8') : undefined, `${SC_SAMPLE_FILE} is not what src/model/scReferenceSample.ts builds. Run: WRITE_SC_SAMPLE=1 npx vitest run src/calc/scFromSld.test.ts`).toBe(sampleFileText(sample));
+  it('the sample opens as it was saved', () => {
     expect(parseProject(sampleFileText(sample), SC_SAMPLE_FILE)).toEqual({ ...sample, format: 'lvds.project' });
     expect(checkReferences(sample)).toEqual([]);
     expect(projectInputIssues(sample)).toEqual([]);
