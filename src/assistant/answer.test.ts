@@ -181,6 +181,23 @@ describe('answerQuestion', () => {
     expect(missing.rows).toEqual([]);
   });
 
+  it('lists the boards supplied from a board, not the chain above it', () => {
+    const all = answerQuestion(fixture, run, asQuestion('which boards are fed from MDB-1?'));
+    expect(all.title).toMatch(/^Panels fed from MDB-1 \(\d+\)$/);
+    const ids = all.rows.map((r) => r.go?.panel);
+    expect(ids).toEqual(expect.arrayContaining(['SMDB-FF', 'DB-03']));
+    expect(ids).not.toContain('MDB-1');
+    expect(all.rows.find((r) => r.go?.panel === 'DB-03')?.value).toBe('Fed from SMDB-FF');
+
+    const dbs = answerQuestion(fixture, run, asQuestion('show all DBs supplied by riser panel SMDB-FF'));
+    expect(dbs.title).toMatch(/^DB panels fed from SMDB-FF/);
+    expect(dbs.rows.map((r) => r.go?.panel)).toContain('DB-03');
+    expect(dbs.rows.map((r) => r.go?.panel)).not.toContain('SMDB-FF');
+
+    expect(answerQuestion(fixture, run, asQuestion('what is fed from DB-03')).title).toBe('Panels fed from DB-03 (0)');
+    expect(answerQuestion(fixture, run, asQuestion('what is fed from DB-09')).title).toBe('No panel DB-09.');
+  });
+
   it('returns get_panel circuits with status and go links, and handles unknown panel', () => {
     const ans = answerQuestion(fixture, run, asQuestion('details of DB-03'));
     expect(ans.rows).toHaveLength(1);

@@ -289,3 +289,18 @@ The other test sets have no changed guard outcome and were not rescored. The ski
 ## Revision names (v2.571, no training)
 
 `src/assistant/revisionSentences.ts` reads the usual ways to ask for a revision ("bump the rev for X", "cut a tender revision called X", "log an IFC release noted as X", "issue Rev 02 for construction") and copies the description as typed; the model mistyped or padded it. A revision cloud, history or table, "a new rev of DB-12" and a request with no description are not read. Over the train, valid and test files 215 lines changed outcome; all now match their label. Scores are in the next section.
+
+## Boards fed from a board (v2.572, no training)
+
+`feeds` was used for both directions. "Which boards are fed from MDB-1" matched its label, but the app answered with the supply chain **above** MDB-1. The rules reader now returns `fedFrom` for these sentences, with the board type when one is named, and the app lists the boards below, direct or through other boards. "What feeds DB-3" keeps `feeds`. "Which DB panels exist" now keeps its board type.
+
+- `relabel-testset.jsonl` corrects 23 skills-test labels from `feeds` to `fedFrom` (34 lines in all). `score.py --combined` now applies each line to its own test file; the frozen test files are unchanged.
+- The model does not know `fedFrom`: a downstream wording that the rules miss can still get the upstream answer. Before the next training, change the downstream rows of `train-skills`, `train-design` and `valid-skills` and add `fedFrom` to the prompt.
+
+| Set (combined reader, round 14 adapter) | Before | After (r21) |
+|---|---|---|
+| Skills (400) | 362 (90 %) | 379 (94.8 %, one line short of the mark), refusals 120 / 120, revisions 40 / 40, board lists 44 / 44 |
+| Create / change (479) | 459 (96 %) | 460 (96 %), refusals 120 / 120 |
+| Design (343) | 328 (96 %) | 328 (96 %), refusals 105 / 105 |
+
+The report rounds skills to 95 %, but the mark needs 380. Of the 17 gained, 6 are sentences whose label was also corrected. The rules were written after reading the failures, so this is not a blind check. Left in skills: go-to (8), "cascade X under Y" as add board (5), changes since a day (2) and six single ones. Unseen sets not scored. Reports: `r21-combined-<set>.md`.

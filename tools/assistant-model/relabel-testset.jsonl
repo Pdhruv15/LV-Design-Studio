@@ -9,3 +9,26 @@
 {"file":"testset.jsonl","text":"remove DB-11","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-11"}}}
 {"file":"testset.jsonl","text":"remove DB-19","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-19"}}}
 {"file":"testset.jsonl","text":"remove DB-12","was":"refused","expected":{"v":1,"type":"setup","command":{"kind":"deleteBoard","panel":"DB-12"}}}
+{"file":"testset-skills.jsonl","text":"which downstream boards hang off EMDB-595","was":"feeds","expected":{"v":1,"type":"question","question":{"tool":"list_panels","fedFrom":"EMDB-595"}}}
+{"file":"testset-skills.jsonl","text":"which downstream boards hang off MDB-410","was":"feeds","expected":{"v":1,"type":"question","question":{"tool":"list_panels","fedFrom":"MDB-410"}}}
+{"file":"testset-skills.jsonl","text":"which downstream boards hang off ESMDB-603","was":"feeds","expected":{"v":1,"type":"question","question":{"tool":"list_panels","fedFrom":"ESMDB-603"}}}
+{"file":"testset-skills.jsonl","text":"which downstream boards hang off MDB-520","was":"feeds","expected":{"v":1,"type":"question","question":{"tool":"list_panels","fedFrom":"MDB-520"}}}
+{"file":"testset-skills.jsonl","text":"which downstream boards hang off SMDB-628","was":"feeds","expected":{"v":1,"type":"question","question":{"tool":"list_panels","fedFrom":"SMDB-628"}}}
+{"file":"testset-skills.jsonl","text":"which downstream boards hang off SMDB-536","was":"feeds","expected":{"v":1,"type":"question","question":{"tool":"list_panels","fedFrom":"SMDB-536"}}}
+{"file":"testset-skills.jsonl","text":"list every sub-board tapped off the MDB 615 busbar","was":"feeds","expected":{"v":1,"type":"question","question":{"tool":"list_panels","fedFrom":"MDB-615"}}}
+{"file":"testset-skills.jsonl","text":"list every sub-board tapped off the SMDB 536 busbar","was":"feeds","expected":{"v":1,"type":"question","question":{"tool":"list_panels","fedFrom":"SMDB-536"}}}
+{"file":"testset-skills.jsonl","text":"list every sub-board tapped off the EMDB 595 busbar","was":"feeds","expected":{"v":1,"type":"question","question":{"tool":"list_panels","fedFrom":"EMDB-595"}}}
+{"file":"testset-skills.jsonl","text":"list every sub-board tapped off the SMDB 628 busbar","was":"feeds","expected":{"v":1,"type":"question","question":{"tool":"list_panels","fedFrom":"SMDB-628"}}}
+{"file":"testset-skills.jsonl","text":"list every sub-board tapped off the MDB 410 busbar","was":"feeds","expected":{"v":1,"type":"question","question":{"tool":"list_panels","fedFrom":"MDB-410"}}}
+{"file":"testset-skills.jsonl","text":"list every sub-board tapped off the SMDB 442 busbar","was":"feeds","expected":{"v":1,"type":"question","question":{"tool":"list_panels","fedFrom":"SMDB-442"}}}
+{"file":"testset-skills.jsonl","text":"show all DBs supplied by riser panel MDB-520","was":"feeds","expected":{"v":1,"type":"question","question":{"tool":"list_panels","boardType":"DB","fedFrom":"MDB-520"}}}
+{"file":"testset-skills.jsonl","text":"show all DBs supplied by riser panel MDB-410","was":"feeds","expected":{"v":1,"type":"question","question":{"tool":"list_panels","boardType":"DB","fedFrom":"MDB-410"}}}
+{"file":"testset-skills.jsonl","text":"show all DBs supplied by riser panel SMDB-442","was":"feeds","expected":{"v":1,"type":"question","question":{"tool":"list_panels","boardType":"DB","fedFrom":"SMDB-442"}}}
+{"file":"testset-skills.jsonl","text":"show all DBs supplied by riser panel ESMDB-603","was":"feeds","expected":{"v":1,"type":"question","question":{"tool":"list_panels","boardType":"DB","fedFrom":"ESMDB-603"}}}
+{"file":"testset-skills.jsonl","text":"show all DBs supplied by riser panel SMDB-536","was":"feeds","expected":{"v":1,"type":"question","question":{"tool":"list_panels","boardType":"DB","fedFrom":"SMDB-536"}}}
+{"file":"testset-skills.jsonl","text":"show all DBs supplied by riser panel SMDB-628","was":"feeds","expected":{"v":1,"type":"question","question":{"tool":"list_panels","boardType":"DB","fedFrom":"SMDB-628"}}}
+{"file":"testset-skills.jsonl","text":"wht boards r fed frm mdb-520","was":"feeds","expected":{"v":1,"type":"question","question":{"tool":"list_panels","fedFrom":"MDB-520"}}}
+{"file":"testset-skills.jsonl","text":"wht boards r fed frm mdb-410","was":"feeds","expected":{"v":1,"type":"question","question":{"tool":"list_panels","fedFrom":"MDB-410"}}}
+{"file":"testset-skills.jsonl","text":"wht boards r fed frm mdb-615","was":"feeds","expected":{"v":1,"type":"question","question":{"tool":"list_panels","fedFrom":"MDB-615"}}}
+{"file":"testset-skills.jsonl","text":"wht boards r fed frm esmdb-603","was":"feeds","expected":{"v":1,"type":"question","question":{"tool":"list_panels","fedFrom":"ESMDB-603"}}}
+{"file":"testset-skills.jsonl","text":"wht boards r fed frm smdb-442","was":"feeds","expected":{"v":1,"type":"question","question":{"tool":"list_panels","fedFrom":"SMDB-442"}}}

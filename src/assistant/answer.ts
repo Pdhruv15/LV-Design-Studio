@@ -1,3 +1,4 @@
+import { boardAndDescendants } from '../model/edit';
 import { boardSummary } from '../calc/summary';
 import type { CalcRun } from '../calc/runs';
 import { boardLocation, findFloor } from '../model/levels';
@@ -169,6 +170,15 @@ function answerListPanels(p: Project, q: Question, ctx?: AnswerContext): Answer 
 
   let filtered = allPanels;
 
+  let source: Board | undefined;
+  if (q.fedFrom) {
+    source = findBoard(p, q.fedFrom);
+    if (!source) return makeAnswer(`No panel ${q.fedFrom}.`, [], ctx);
+    const from = source.id;
+    const below = boardAndDescendants(p, from);
+    filtered = filtered.filter((row) => row.id !== from && below.has(row.id));
+  }
+
   if (q.level) {
     const targetLevel = q.level;
     filtered = filtered.filter((row) => {
@@ -198,6 +208,8 @@ function answerListPanels(p: Project, q: Question, ctx?: AnswerContext): Answer 
     if (metricFilter && metricFilter.field !== 'vdPct') {
       const { num, unit } = panelFilterValue(row, metricFilter.field);
       value = fmt(num, unit);
+    } else if (source) {
+      value = row.fedFrom ? `Fed from ${row.fedFrom}` : undefined;
     } else {
       const parts = [fmt(row.currentA, 'A'), fmt(row.loadingPct, '%'), fmt(row.faultKA, 'kA')].filter(
         (x): x is string => Boolean(x),
@@ -211,6 +223,7 @@ function answerListPanels(p: Project, q: Question, ctx?: AnswerContext): Answer 
   if (q.boardType) parts.push(`${q.boardType} panels`);
   else parts.push('Panels');
   if (q.level) parts.push(`on ${q.level}`);
+  if (source) parts.push(`fed from ${source.id}`);
   const title = `${parts.join(' ')} (${filtered.length})`;
   return makeAnswer(title, rows, ctx);
 }

@@ -763,8 +763,9 @@ def main() -> int:
     from mlx_lm.sample_utils import make_sampler
 
     test_rows = load_jsonl(testset_path)
-    if args.combined and not is_custom_testset:
-        test_rows = apply_relabels(test_rows, load_jsonl(RELABEL_TESTSET_PATH))
+    if args.combined:
+        relabels = [r for r in load_jsonl(RELABEL_TESTSET_PATH) if r["file"] == testset_path.name]
+        test_rows = apply_relabels(test_rows, relabels)
     review_sentences = set() if is_custom_testset else load_review_sentences(REVIEW_MD_PATH)
     eval_rows = select_subset(test_rows, args.limit)
 
