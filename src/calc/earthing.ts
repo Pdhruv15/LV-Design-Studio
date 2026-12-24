@@ -410,19 +410,25 @@ export function loopFigures(r: EarthingResult, d = 4): { ze: string; zs: string;
   return { ze: 'unknown', zs: `≥ ${r.zsOhm.toFixed(d)}`, fault: Number.isFinite(r.faultA) ? `≤ ${fmtFixed(r.faultA, 1)}` : '—' };
 }
 
-const elcbCache = new WeakMap<Project, Map<string, number>>();
+/** Per project and board: only the boards asked for are worked out (sizing asks for one circuit of a new project at a time). */
+const elcbCache = new WeakMap<Project, Map<string, Map<string, number>>>();
 /** Earth leakage protection of a circuit (mA): its own RCD, else the ELCB
  * group of its DB when it is a load schedule circuit. */
 export function rcdOf(project: Project, f: Feeder): number | undefined {
   if (isScheduleCircuit(f) && hasNoRcd(f)) return undefined; // No RCD on purpose: the MCB alone clears an earth fault
   if (f.rcdMa) return f.rcdMa;
   if (!isScheduleCircuit(f)) return undefined;
-  let m = elcbCache.get(project);
+  let byBoard = elcbCache.get(project);
+  if (!byBoard) elcbCache.set(project, byBoard = new Map());
+  let m = byBoard.get(f.boardId);
   if (!m) {
     m = new Map();
-    for (const b of project.boards) for (const g of elcbGroups(project, b)) for (const c of g.circuits) m.set(c.id, g.sensitivityMa);
-    for (const b of project.boards) for (const r of rcbosOf(project, b)) m.set(r.circuit.id, r.sensitivityMa);
-    elcbCache.set(project, m);
+    for (const b of project.boards) {
+      if (b.id !== f.boardId) continue;
+      for (const g of elcbGroups(project, b)) for (const c of g.circuits) m.set(c.id, g.sensitivityMa);
+      for (const r of rcbosOf(project, b)) m.set(r.circuit.id, r.sensitivityMa);
+    }
+    byBoard.set(f.boardId, m);
   }
   return m.get(f.id);
 }
