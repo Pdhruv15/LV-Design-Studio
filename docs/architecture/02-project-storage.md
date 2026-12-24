@@ -48,6 +48,7 @@ panels, circuits and about 100 optional sections) and keeps that project safe:
 | `src/components/AnonymizedSampleDialog.tsx` | screen | `AnonymizedSampleDialog` | Saves the anonymized JSON or its calculation-report PDF. |
 | `src/data/villaSample.ts` | model | `villaSample` | The G+1 villa opened at start-up and from Explore sample: `docs/samples/01-villa.lvds`. |
 | `src/model/villaSamples.ts` | model | `villaSample`, `assessmentSample` | Builds the sample projects in `docs/samples`; `npm run samples` writes them again, `villaSamples.test.ts` keeps them current. |
+| `src/model/mvSamples.ts` | model | `mvSamples` | Builds the MV network samples in `docs/samples/mv-networks` (radial, open ring, secondary selective); `npm run samples` writes them again, `mvSamples.test.ts` keeps them current. |
 | `src/model/villaSpec.ts` | model | `villaSpec` | The specification of the sample villa (`Project.spec`), its ratings and tables read from the villa. |
 | `src/model/villaPlans.ts` | model | `VILLA_PLANS`, `villaPlanDxf`, `roomOutline` | The two floor plans of the sample villa: rooms, walls and boards, and the DXF drawings written to `electron/samples` by `npm run samples`. |
 | `src/data/sampleProject.ts` | test data | `sampleProject` | Used by the tests only. |
