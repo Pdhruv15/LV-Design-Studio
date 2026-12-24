@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.598', date: '2026-12-24',
+    items: [
+      { title: 'Load assessment to main boards', text: 'Create MDB + feeders now uses the transformers picked in the Use column. Fire and life safety loads from the group sheets get essential feeders at full demand with their own load type, and generator-only load is left out of the site\'s demanded kVA.' }
+    ]
+  },
+  {
     version: '2.595', date: '2026-12-24',
     items: [
       { title: 'Ribbon: fewer repeated buttons', text: 'Design CAD is off Stages, Concept: use the Design CAD tab. Sheets is off Stages, Schematic: use the SLD tab. Enclosure is off the SLD tab: use the Load schedule tab, or Enclosure sizing in the board panel. The pages are unchanged.' }
