@@ -344,6 +344,20 @@ describe('resolveGoto', () => {
     expect(byBoth).toEqual({ pick: items[2] });
   });
 
+  it('opens the main page of a view directly when only the view is named', () => {
+    const pages: GoItem[] = [
+      { id: 'c:Export the SLD…', label: 'Export the SLD…', hint: 'PDF DXF SVG', group: 'Commands' },
+      { id: 'p:design', label: 'Design (SLD)', group: 'Pages' },
+      { id: 'p:load-schedule', label: 'Load schedule', group: 'Pages' },
+      { id: 'p:cable-schedule', label: 'Cable schedule', group: 'Pages' },
+      { id: 'p:equipment', label: 'Equipment schedule', group: 'Pages' },
+    ];
+    expect(resolveGoto(asGoto('open the load schedule'), pages)).toEqual({ pick: pages[2] });
+    expect(resolveGoto(asGoto('open the SLD'), pages)).toEqual({ pick: pages[1] });
+    expect(resolveGoto(asGoto('open the cable schedule'), pages)).toEqual({ pick: pages[3] });
+    expect(resolveGoto(asGoto('open the equipment schedule'), pages)).toEqual({ pick: pages[4] });
+  });
+
   it('returns choices when 2 to 8 items tie equally', () => {
     const res = resolveGoto(asGoto('open floor plan'), items);
     expect('choices' in res).toBe(true);

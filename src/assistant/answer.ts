@@ -509,11 +509,19 @@ function pickBest(scored: Array<{ item: GoItem; score: number }>): { pick: GoIte
   return { choices: best.slice(0, 8) };
 }
 
+/** The page a view name means when nothing else is said: "open the load schedule" opens that page, not a list. */
+const MAIN_PAGE: Partial<Record<GotoView, string>> = { schedule: 'p:load-schedule', sld: 'p:design' };
+
 export function resolveGoto(
   reading: Extract<Reading, { type: 'goto' }>,
   items: GoItem[],
 ): { pick: GoItem } | { choices: GoItem[] } | { none: string } {
   const { panel, view, words } = reading;
+
+  if (view && !panel && !words.length) {
+    const page = items.find((i) => i.id === MAIN_PAGE[view]);
+    if (page) return { pick: page };
+  }
 
   // 1. Both panel and view specified: prefer items matching both
   if (panel && view) {
