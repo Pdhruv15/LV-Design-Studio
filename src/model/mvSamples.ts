@@ -39,7 +39,7 @@ const rmu = (name: string, loopId: string, config: string, patch: Partial<Rmu> =
   name, config, sourceId: GRID, loopId, ratedKv: 12, ratedA: 630, ikKa: 25, ikDurationS: 1, insulation: 'SF6', tOff: 'fuse', fuseA: 100, ...patch
 });
 
-const loop = (id: string, name: string, lengthM: number): MvLoop => ({ id, name, feedKind: 'grid', sourceId: GRID, ratedA: CABLE_A, cable: CABLE, lengthM });
+const loop = (id: string, name: string, lengthM: number, networkType?: MvLoop['networkType']): MvLoop => ({ id, name, feedKind: 'grid', ...(networkType ? { networkType } : {}), sourceId: GRID, ratedA: CABLE_A, cable: CABLE, lengthM });
 
 function network(tag: string, name: string, notes: string, x: { txs: Tx[]; rmus: Rmu[]; loops: MvLoop[]; ties?: BusTie[] }): Project {
   const start = applyStartLevel(newProject(name), { level: 'ring' });
@@ -64,8 +64,8 @@ function radial(): Project {
     txs.push({ id: `MDB-${n}`, substation: `SS-${n}`, rmu: `RMU-${n}`, share: [1, 1.1, 1.05, 0.95, 1][i % 5] });
   }
   return network('sample-mv-radial', 'MV sample 1 — Radial network',
-    'Two radial feeders of five substations. A fault on a feeder cuts off every substation after it until it is repaired: there is no second supply. The app reports "No normally open point set" because it reads every feeder as a loop; a radial feeder has none, so the message can be ignored here.',
-    { txs, rmus, loops: [loop('FEEDER-1', 'Feeder 1', 2500), loop('FEEDER-2', 'Feeder 2', 2500)] });
+    'Two radial feeders of five substations. A fault on a feeder cuts off every substation after it until it is repaired: there is no second supply.',
+    { txs, rmus, loops: [loop('FEEDER-1', 'Feeder 1', 2500, 'radial'), loop('FEEDER-2', 'Feeder 2', 2500, 'radial')] });
 }
 
 /** 2 rings of 8 substations and 10 transformers, open after the fourth. The third and sixth have two transformers on one RMU. */
@@ -91,8 +91,8 @@ function secondarySelective(): Project {
   }
   for (let i = 1; i <= 6; i++) ties.push({ id: `BC-${two(i)}`, a: `MDB-${two(i)}A`, b: `MDB-${two(i)}B`, ratingA: 1600 });
   return network('sample-mv-secondary-selective', 'MV sample 3 — Secondary selective network',
-    'Six substations with two transformers each, one on feeder A and one on feeder B, joined on the LV side by a normally open bus coupler. When a transformer or a feeder is lost the coupler closes and the other transformer carries both boards, so each is loaded to about half. The app reports "No normally open point set" on the two feeders: the open points of this network are the LV couplers, so the message can be ignored here.',
-    { txs, rmus, ties, loops: [loop('FEEDER-A', 'Feeder A', 3000), loop('FEEDER-B', 'Feeder B', 3000)] });
+    'Six substations with two transformers each, one on feeder A and one on feeder B, joined on the LV side by a normally open bus coupler. When a transformer or a feeder is lost the coupler closes and the other transformer carries both boards, so each is loaded to about half. One feeder carrying both is 323 A, 81 % of the 400 A cable; the app does not check it.',
+    { txs, rmus, ties, loops: [loop('FEEDER-A', 'Feeder A', 3000, 'radial'), loop('FEEDER-B', 'Feeder B', 3000, 'radial')] });
 }
 
 export const mvSamples = (): MvSample[] => [

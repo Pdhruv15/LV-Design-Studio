@@ -24,6 +24,12 @@ export const RELEASES: Release[] = [
     ]
   },
   {
+    version: '2.593', date: '2026-12-24',
+    items: [
+      { title: 'MV loops: Open ring, Radial or Closed ring', text: 'MV side, Grid & generators: the loop table has a TYPE column. A radial feeder no longer asks for a normally open point, and one that cuts off RMUs is an error. A closed ring shows that its ring breakers and protection are designed separately. Open rings, the default, are unchanged.' }
+    ]
+  },
+  {
     version: '2.592', date: '2026-12-24',
     items: [
       { title: 'Load schedule on board sheets: clearer layout', text: 'The board details are in a ruled block, Watt per unit is a row in the table, point columns have vertical headings, total labels are no longer cut off, and long room names and remarks go to a second line.' },

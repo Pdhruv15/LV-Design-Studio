@@ -423,7 +423,7 @@ export function mvGeometry(project: Project, plan: MvPlan, x: Map<string, number
       const lastItem = ring.items[last];
       // The ring stops at an RT unit at its end; otherwise it runs on, or to the item drawn elsewhere.
       const stops = atEnd && lastItem.kind === 'rmu' && lastItem.ringWays < 2;
-      const tailText = atEnd ? 'ring continues' : `to ${itemName(project, ring.items[last + 1])}`;
+      const tailText = atEnd ? (ring.loop?.networkType === 'radial' ? 'end of feeder' : 'ring continues') : `to ${itemName(project, ring.items[last + 1])}`;
       const end = stops ? R : R + Math.max(24, textWidth(tailText, M) + 10);
       const tail: RunGeom['tail'] = stops ? undefined : { kind: atEnd ? 'end' : 'to', x: end, text: tailText };
       const runRight = Math.max(end + 4, swb ? swb.right + 4 : -Infinity);

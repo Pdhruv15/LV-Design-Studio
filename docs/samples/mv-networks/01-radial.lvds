@@ -1121,12 +1121,13 @@
       "fuseA": 100
     }
   ],
-  "notes": "Two radial feeders of five substations. A fault on a feeder cuts off every substation after it until it is repaired: there is no second supply. The app reports \"No normally open point set\" because it reads every feeder as a loop; a radial feeder has none, so the message can be ignored here.",
+  "notes": "Two radial feeders of five substations. A fault on a feeder cuts off every substation after it until it is repaired: there is no second supply.",
   "mvLoops": [
     {
       "id": "FEEDER-1",
       "name": "Feeder 1",
       "feedKind": "grid",
+      "networkType": "radial",
       "sourceId": "GRID-1",
       "ratedA": 400,
       "cable": "3C × 240 mm² Cu XLPE 11 kV",
@@ -1136,6 +1137,7 @@
       "id": "FEEDER-2",
       "name": "Feeder 2",
       "feedKind": "grid",
+      "networkType": "radial",
       "sourceId": "GRID-1",
       "ratedA": 400,
       "cable": "3C × 240 mm² Cu XLPE 11 kV",

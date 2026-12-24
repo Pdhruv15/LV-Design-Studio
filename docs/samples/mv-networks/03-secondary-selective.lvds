@@ -1341,12 +1341,13 @@
       "substation": "SS-06"
     }
   ],
-  "notes": "Six substations with two transformers each, one on feeder A and one on feeder B, joined on the LV side by a normally open bus coupler. When a transformer or a feeder is lost the coupler closes and the other transformer carries both boards, so each is loaded to about half. The app reports \"No normally open point set\" on the two feeders: the open points of this network are the LV couplers, so the message can be ignored here.",
+  "notes": "Six substations with two transformers each, one on feeder A and one on feeder B, joined on the LV side by a normally open bus coupler. When a transformer or a feeder is lost the coupler closes and the other transformer carries both boards, so each is loaded to about half. One feeder carrying both is 323 A, 81 % of the 400 A cable; the app does not check it.",
   "mvLoops": [
     {
       "id": "FEEDER-A",
       "name": "Feeder A",
       "feedKind": "grid",
+      "networkType": "radial",
       "sourceId": "GRID-1",
       "ratedA": 400,
       "cable": "3C × 240 mm² Cu XLPE 11 kV",
@@ -1356,6 +1357,7 @@
       "id": "FEEDER-B",
       "name": "Feeder B",
       "feedKind": "grid",
+      "networkType": "radial",
       "sourceId": "GRID-1",
       "ratedA": 400,
       "cable": "3C × 240 mm² Cu XLPE 11 kV",

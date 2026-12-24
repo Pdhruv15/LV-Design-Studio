@@ -1,6 +1,6 @@
 # MV network types: what the app needs
 
-Status: proposal, nothing built. Needs decisions N1 to N5. Found while making the MV network samples (`docs/samples/mv-networks`).
+Status: step 1 built (v2.593). The rest is a proposal and needs decisions N2 to N5. Found while making the MV network samples (`docs/samples/mv-networks`).
 
 ## Today
 
@@ -10,8 +10,8 @@ An MV loop is a list of RMUs with one supply and one normally open point. An RMU
 
 | Network | What the app does now | What it needs |
 |---|---|---|
-| Radial | Warns "No normally open point set" | A network type on the loop, so the check fits the type |
-| Closed ring | Same warning; no current for each way round | The type, cable lengths between RMUs, the current each way round, and a note that every ring switch needs a breaker and directional or differential protection |
+| Radial | Loop type Radial: no open point expected, one that cuts off RMUs is an error | Nothing for step 1 |
+| Closed ring | Loop type Closed ring; no current for each way round | Cable lengths between RMUs, the current each way round, and a note that every ring switch needs a breaker and directional or differential protection |
 | Primary selective | Cannot be entered: an RMU has one loop | A second supply on an RMU, which one is in use, and the loading of each feeder when the other is lost |
 | Mesh | Cannot be entered: no link between loops | MV cables as links between any two RMUs, several intakes, and a load flow and fault calculation over the whole network |
 
@@ -19,7 +19,7 @@ An MV loop is a list of RMUs with one supply and one normally open point. An RMU
 
 | Step | Work | Gives |
 |---|---|---|
-| 1 | `networkType` on the loop: radial, open ring, closed ring. Checks follow it | Right messages in samples 1 and 3 |
+| 1 (done) | `networkType` on the loop: radial, open ring, closed ring. Checks follow it | Right messages in samples 1 and 3 |
 | 2 | Cable length and size between RMUs; closed-ring current each way; fault level falling along the cable | Closed ring sample |
 | 3 | Second supply on an RMU, with the one in use | Primary selective sample |
 | 4 | MV links between any two RMUs, with load flow and faults over the network | Mesh sample |
@@ -34,7 +34,7 @@ When the two boards of a coupler are not neighbours on the diagram, the coupler 
 
 | No. | Question | Recommended |
 |---|---|---|
-| N1 | Add the network type to the loop first? | Yes: small, and it removes a false warning |
+| N1 | Add the network type to the loop first? | Answered yes; built |
 | N2 | Closed ring: cable data between every two RMUs, or one length for the ring? | Between every two, with the ring's length as the default |
 | N3 | Primary selective: is the changeover on the RMU or a separate MV switch? | On the RMU |
 | N4 | Is mesh needed soon? | Last: it needs a new calculation, and is rare in building projects |

@@ -62,6 +62,15 @@ describe('Panels → Transformers → Substations', () => {
     expect(last().substations!.map((s) => s.name)).toEqual(['SS-2', 'SS-1', 'SS-3']);
   });
 
+  it('the arrows say feeder, not ring, for a substation on a radial loop', () => {
+    const titles = (networkType?: 'radial') => {
+      draw({ ...p, mvLoops: [{ id: 'L1', name: 'Loop A', ...(networkType ? { networkType } : {}) }], rmus: p.rmus!.map((r) => ({ ...r, loopId: 'L1' })) });
+      return [...rows()[0].querySelectorAll('button')].slice(0, 2).map((b) => b.title);
+    };
+    expect(titles('radial')).toEqual(['One place earlier on the feeder', 'One place later on the feeder']);
+    expect(titles()).toEqual(['One place earlier on the ring', 'One place later on the ring']);
+  });
+
   it('type, location, name and owner change the project; + RMU and + Substation add one', () => {
     draw(p);
     pick(cell(1, 2).querySelector('select')!, 'pocket');

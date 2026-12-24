@@ -1,6 +1,6 @@
 import type { Project } from '../types';
 import { mvSourcesOf } from '../calc/mvSources';
-import { statusOf, substationGrid } from './substationGrid';
+import { substationGrid, substationStatus } from './substationGrid';
 import { fmtFixed as fmt } from '../util/format';
 
 /** The tree on the left of the MV side page: grid source → loop → substation (ring order) → RMU → transformer, with the
@@ -32,7 +32,7 @@ export function mvTree(project: Project): MvTreeNode[] {
   const sourceOf = (sourceId?: string) => (sourceId && sources.some((s) => s.id === sourceId) ? sourceId : firstId);
 
   const ssNode = (s: (typeof data.substations)[number]): MvTreeNode => {
-    const st = statusOf(s.total, data.limitPct);
+    const st = substationStatus(s, data.limitPct);
     const status = st.text === '✓' ? 'ok' : st.text === '—' || st.text === 'single unit' ? 'warn' : 'bad';
     const txNode = (t: { boardId: string; tag?: string; kva?: number }): MvTreeNode => ({
       id: `tx:${t.boardId}`, kind: 'tx', label: t.tag ?? t.boardId, detail: `${t.kva ? fmt(t.kva, 0) : '—'} kVA → ${t.boardId}`, ss: s.name, children: []
@@ -49,7 +49,7 @@ export function mvTree(project: Project): MvTreeNode[] {
   const named = data.substations.filter((s) => s.named);
   const loopNodes = (sourceId: string): MvTreeNode[] => {
     const out: MvTreeNode[] = loops.filter((l) => sourceOf(l.sourceId) === sourceId).map((l) => ({
-      id: `loop:${l.id}`, kind: 'loop', label: l.name, detail: 'ring', children: named.filter((s) => s.loopId === l.id).map(ssNode)
+      id: `loop:${l.id}`, kind: 'loop', label: l.name, detail: l.networkType === 'radial' ? 'feeder' : 'ring', children: named.filter((s) => s.loopId === l.id).map(ssNode)
     }));
     if (sourceId === firstId) {
       const loose = named.filter((s) => !s.loopId || !loops.some((l) => l.id === s.loopId));

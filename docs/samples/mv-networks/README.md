@@ -10,11 +10,11 @@ One project per network type, 11 kV, with 1000 kVA transformers and one main boa
 
 Open one with File → Open, then Save as under a new name. Cables are taken as 400 A.
 
-- **"No normally open point set"** appears on the feeders of samples 1 and 3, because the app reads every feeder as a loop. Neither network has an MV open point, so ignore the message there.
 - **Sample 3 on the SLD:** use Show to pick one substation, where its two boards stand side by side with the coupler. On the full network they stand far apart, and the coupler lines run across other boards.
 - **Fault levels:** 20 kA at 11 kV everywhere. The app does not reduce it along the MV cables.
+- **Secondary selective, one feeder out:** the other carries both at 323 A, 81 % of the 400 A cable. The app does not check this.
 - **Secondary selective, one transformer out:** the other carries both boards at 95 % of its rating.
 
-Closed ring, primary selective and mesh are not here yet: see `docs/notes/Future development/MV network types - what the app needs - 2026-12-24.md`.
+The feeders of samples 1 and 3 have the loop type **Radial**, so no normally open point is expected on them. Closed ring, primary selective and mesh have no sample yet: see `docs/notes/Future development/MV network types - what the app needs - 2026-12-24.md`.
 
 `npm run samples` writes the files again from `src/model/mvSamples.ts`; a test fails when they no longer match.

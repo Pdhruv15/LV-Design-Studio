@@ -5,6 +5,7 @@ import { rmuGrow, rmuRecord, rmuTeeOffs, rmuWays } from '../calc/hvSupply';
 import { mvPlan, onMvSide, ssRank } from '../diagram/mvArrangement';
 import { txUnits } from './earthingPlan';
 import { updateRmu } from './hvSupply';
+import { cutOffText, radialOpening } from './mvRadial';
 import type { DropResult } from './sldEdit';
 import { mainBoards, nextRmus, rmuNames, setRmu, setSubstation, txTag } from './transformers';
 
@@ -34,7 +35,7 @@ export interface SubstationRmu {
   /** Tee-offs of its configuration with no transformer. */
   spares: number;
 }
-export interface SubstationCheck { status: Status; text: string }
+export interface SubstationCheck { status: Status; text: string; /** Set on the radial feeder error, which the Substations tab shows too. */ code?: 'radial-cut' }
 export interface SubstationRow {
   name: string;
   record?: DmSubstationRoom;
@@ -89,7 +90,14 @@ export function substationRows(project: Project): SubstationRow[] {
   const nops = new Map<number, number>();
   for (const r of out) if (r.ring !== undefined) nops.set(r.ring, (nops.get(r.ring) ?? 0) + r.rmus.filter((m) => m.normallyOpen && m.feeds.length).length);
   const byId = new Map(project.boards.map((b) => [b.id, b]));
-  for (const r of out) r.checks = checksOf(project, r, unitsOf, byId, r.ring !== undefined ? nops.get(r.ring) ?? 0 : 0);
+  // A radial feeder has its own rule: an open switch that cuts off RMUs is an error, shown where the switch is.
+  const radial = (ri?: number) => ri !== undefined && plan.rings[ri]?.loop?.networkType === 'radial';
+  const openings = plan.rings.flatMap((ring, ri) => (radial(ri) ? [radialOpening(ring.items, units)] : []))
+    .flatMap((o) => { const text = cutOffText(o); return text ? [{ at: o.at, text }] : []; });
+  for (const r of out) {
+    r.checks = checksOf(project, r, unitsOf, byId, r.ring !== undefined && !radial(r.ring) ? nops.get(r.ring) ?? 0 : 0);
+    for (const o of openings) if (r.rmus.some((m) => m.name === o.at)) r.checks.push({ status: 'bad', text: o.text, code: 'radial-cut' });
+  }
   return out;
 }
 
