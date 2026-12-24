@@ -6,6 +6,7 @@ import type { PlanTarget } from '../../model/planTarget';
 import type { OptAt } from '../../model/cadOptions';
 import type { ElvSystem } from '../../elv/defaults';
 import type { ElvDeviceType } from '../../elv/devices';
+import type { Project } from '../../types';
 
 /** The tool working on the drawing: none (Select: a click inspects the object under it, Shift-click or a window picks
  * several devices or drawn objects), a measuring tool, an LV containment segment check (`containment`), a level check (`check`: its list is in the side panel), a room tool (`room`
@@ -38,6 +39,13 @@ export const SAMPLE_PLANS: { file: string; label: string }[] = [
   { file: 'villa-first-floor.dxf', label: 'Sample project · First floor' }
 ];
 export const isSample = (file: string) => SAMPLE_PLANS.some((x) => x.file === file);
+/** The sample plans offered in a project: only its own when it has some (another villa's plan is of none of its levels,
+ * so the first level's lights would be drawn on it), else the test villa's. `open`, the drawing shown, stays listed. */
+export function samplePlansFor(p: Pick<Project, 'cadPlans'>, open?: string): typeof SAMPLE_PLANS {
+  const own = SAMPLE_PLANS.filter((x) => p.cadPlans?.some((y) => y.file.toLowerCase() === x.file));
+  const offered = own.length ? own : SAMPLE_PLANS.slice(0, 2);
+  return SAMPLE_PLANS.filter((x) => offered.includes(x) || x.file === open);
+}
 
 const RECENT = (projectId: string | undefined) => `lvds.cad.${projectId ?? 'new'}`;
 /** The drawing a project had open in the CAD view last time on this computer (its path stays out of the project file). */
