@@ -13,7 +13,7 @@ import { liveAnswer, type LiveState } from '../model/liveLink';
 import { callTool, groupOf, toolByName, type ToolContext } from './tools';
 import { LIVE_FILE, LIVE_OFF, liveInfo } from './live';
 import { LIVE_REF, resolveProject } from './project';
-import { createMcp } from './mcp';
+import { createMcp, mcpConfig } from './mcp';
 
 /** Live link (MCP plan step 5): the app's side (electron/liveLink.cjs, src/model/liveLink.ts) and lvds's side
  * (src/headless/live.ts, liveTools.ts) together, over a real local connection. Read only. */
@@ -23,6 +23,7 @@ const require = createRequire(import.meta.url);
 const app = require('../../electron/liveLink.cjs') as {
   createLiveLink(o: { dir: string; ask: (m: string, p: Record<string, unknown>) => Promise<unknown> }): Link;
   socketPathFor(dir: string, platform?: string, tmp?: string): string;
+  connectionText(o: { execPath: string; script: string; write: boolean; appImage?: string }): string;
   LIVE_FILE: string;
 };
 
@@ -133,5 +134,19 @@ describe('live link', () => {
     await expect(run('app_status')).rejects.toThrow(LIVE_OFF);
     await link.start();
     expect((await run('app_status')).open).toBe(true);
+  });
+});
+
+describe('connection details copied from the app', () => {
+  const script = path.resolve('electron/liveLink.cjs'); // any file that exists
+  it('are what lvds mcp-config prints for the installed app, read only unless asked', () => {
+    for (const write of [false, true]) {
+      expect(JSON.parse(app.connectionText({ execPath: '/app/LV', script, write }))).toEqual(mcpConfig({ execPath: '/app/LV', script, electron: true }, write));
+    }
+    expect(app.connectionText({ execPath: '/app/LV', script, write: false })).not.toContain('--write');
+  });
+  it('are refused, with the reason, when they would not work', () => {
+    expect(() => app.connectionText({ execPath: '/app/LV', script: '/none/lvds.mjs', write: false })).toThrow(/not in this copy/);
+    expect(() => app.connectionText({ execPath: '/tmp/.mount/lv', script, write: false, appImage: '/home/x/LV.AppImage' })).toThrow(/AppImage/);
   });
 });

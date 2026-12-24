@@ -18,6 +18,7 @@ import { selectSimilar, type SimilarOpts } from '../../model/cadQuickSelect';
 import { endTowards, linesCross, nearestPiece, nearestSegment, onRound, roundOfSegments, segmentsBetween } from '../../model/cadDims';
 import { clipPayload, clipText, lowerLeft, parseClip, pastedItems, withPasted, type ClipPayload } from '../../model/cadClipboard';
 import CadCommandLine from './CadCommandLine';
+import type { McpSwitch } from './CadMcpControl';
 import CadMenu from './CadMenu';
 import { addSelectedTool, blankMenu, commandMenu, countLine, measureOf, shownBy, SNAP_OVERRIDES, TOOL_MENU_ICON, type CtxEntry, type CtxHead, type CtxItem, type MenuCommon, type ObjectHide } from './cadContextMenu';
 import { detectRooms, seedsOf } from '../../model/cadRoomDetect';
@@ -446,7 +447,7 @@ const DRAW_TOOLS: CadTool[] = ['point', 'line', 'xline', 'ray', 'pline', 'tray',
 const NO_ALIASES: OwnAliases = {};
 const NO_KEYS: OwnKeys = {};
 
-export default function CadPage({ cad, project, onChange: onChangeProp, onStatus, sheetUi, run: calcRun, onSheet, draft = DRAFT_DEFAULTS, autosaveMin = 2, onPrefs, aliases = NO_ALIASES, keys = NO_KEYS, appPrefs, folders, onOutput, onUndo, onRedo, canUndo = false, canRedo = false, undoLabel, redoLabel, onShow, onDetach, onDock, onMoveOut, onMoveBack }: {
+export default function CadPage({ cad, project, onChange: onChangeProp, onStatus, sheetUi, run: calcRun, onSheet, draft = DRAFT_DEFAULTS, autosaveMin = 2, onPrefs, aliases = NO_ALIASES, keys = NO_KEYS, appPrefs, folders, onOutput, onUndo, onRedo, canUndo = false, canRedo = false, undoLabel, redoLabel, onShow, onDetach, onDock, onMoveOut, onMoveBack, mcp }: {
   cad: CadState;
   /** Opens a board's load schedule, the SLD, the riser, the cable schedule or the ELV page (the right-click menus). */
   onShow?: (s: CadShow) => void;
@@ -465,6 +466,8 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   /** What Undo and Redo would take back and do again ("Move"), for the right-click menus. */
   undoLabel?: string;
   redoLabel?: string;
+  /** The MCP switch beside the command input (CadMcpControl.tsx). */
+  mcp?: McpSwitch;
   /** Drafting settings (DS), and the project's recovery-copy minutes, kept in Preferences by the app. */
   draft?: DraftSettings;
   autosaveMin?: number;
@@ -7493,7 +7496,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
         )}
         {dockSide === 'right' ? dock : info}
       </div>
-      <CadCommandLine aliases={aliases} history={cad.history} live={EDIT_TOOLS.includes(tool) ? promptNow(edSet) : undefined} cmd={cmd} setCmd={setCmd} inputRef={input} typed={typed} space={spaceMode} log={log} onLog={setLog} onRun={run} />
+      <CadCommandLine aliases={aliases} history={cad.history} live={EDIT_TOOLS.includes(tool) ? promptNow(edSet) : undefined} cmd={cmd} setCmd={setCmd} inputRef={input} typed={typed} space={spaceMode} log={log} onLog={setLog} onRun={run} mcp={mcp} onSay={cad.say} />
       {view && <LayoutTabs files={view.layouts.map((l) => ({ id: fileLayoutId(l.name), name: l.name, title: fileLayoutTitle(l, units.factor * 1000) }))} drawings={dwgLayouts.map((l, n) => ({ id: drawingLayoutId(l.name), name: l.name, title: fileLayoutTitle(asFileLayout(l, n), units.factor * 1000) }))} layouts={layouts} active={sheetL?.id ?? (fileL ? fileLayoutId(fileL.name) : dwgL ? drawingLayoutId(dwgL.name) : null)} onPick={pickLayout}
         onNew={() => addDrawingLayout()} onNewSheet={addLayout}
         onDrawing={{ ...drawingTabActs, pageSetup: (d) => { cad.setLayout(d.id); setLayoutDlg('paper'); } }}

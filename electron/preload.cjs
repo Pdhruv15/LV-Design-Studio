@@ -38,6 +38,7 @@ contextBridge.exposeInMainWorld('lvds', {
   liveLink: {
     set: (on) => ipcRenderer.invoke('live:set', on),
     status: () => ipcRenderer.invoke('live:status'),
+    copyConfig: (write) => ipcRenderer.invoke('live:copyConfig', write),
     answer: (a) => ipcRenderer.invoke('live:answer', a),
     onRequest: (cb) => {
       const listener = (_evt, req) => cb(req);
