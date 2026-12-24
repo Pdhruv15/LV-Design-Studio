@@ -497,12 +497,12 @@ function drawAt(project: Project, L: EarthLayout, includeSchedule: boolean, opts
   let ry = 34;
   let legendBody = '';
   for (const [sym, text, rh] of rows) {
-    const cy = ry + rh / 2, lines = wrapText(text, 84); // inside the 520 px box
+    const cy = ry + rh / 2, lines = wrapText(text, 80); // inside the 420 px box
     legendBody += `<g transform="translate(10 ${cy})">${sym}</g>${lines.map((l, i) => `<text x="70" y="${cy + 3 + (i - (lines.length - 1) / 2) * 11}" font-size="9">${esc(l)}</text>`).join('')}`;
     ry += rh;
   }
   const legendH = ry + 8;
-  const legend = `<g transform="translate(${lx} ${ly})"><rect x="0" y="0" width="520" height="${legendH}" fill="#fff" stroke="#111"/><text x="10" y="18" font-weight="bold">LEGEND</text>${ln(0, 24, 520, 24, 0.6)}${legendBody}</g>`;
+  const legend = `<g transform="translate(${lx} ${ly})"><rect x="0" y="0" width="420" height="${legendH}" fill="#fff" stroke="#111"/><text x="10" y="18" font-weight="bold">LEGEND</text>${ln(0, 24, 420, 24, 0.6)}${legendBody}</g>`;
   const notes = [
     'NOTES',
     `1. EARTHING SYSTEM: ${L.system.name.toUpperCase()}. MV BODY (RMU AND TRANSFORMER TANKS), TRANSFORMER NEUTRAL AND LV EARTHS ARE SEPARATE SYSTEMS.`,
@@ -516,7 +516,7 @@ function drawAt(project: Project, L: EarthLayout, includeSchedule: boolean, opts
   ];
   // Long notes go on to the next line, indented past the number, to stay inside the narrowest sheet (1300 px).
   const noteLines = notes.flatMap((t, i) => wrapText(t, 100).map((text, j) => ({ text, x: j ? 13 : 0, bold: !i })));
-  const noteSvg = `<g transform="translate(${lx + 560} ${ly})">${noteLines.map((l, i) => `<text x="${l.x}" y="${18 + i * 16}" font-size="9"${l.bold ? ' font-weight="bold"' : ''}>${esc(l.text)}</text>`).join('')}</g>`;
+  const noteSvg = `<g transform="translate(${lx + 450} ${ly})">${noteLines.map((l, i) => `<text x="${l.x}" y="${18 + i * 16}" font-size="9"${l.bold ? ' font-weight="bold"' : ''}>${esc(l.text)}</text>`).join('')}</g>`;
 
   const inColumn = opts.furniture === 'column';
   // The schedule is part of the SVG so every drawing export carries the same
