@@ -52,7 +52,7 @@ describe('the SLD tab', () => {
     expect(onRow()).toEqual(['Run and check', 'Canvas', 'Boards', 'Equipment', 'Selection', 'Results', 'Copy and undo', 'View', 'Output']);
     expect(names('Run and check')).toEqual(['Run', 'Check']);
     expect(names('Canvas')).toEqual(['SLD', 'Sheets', 'Select', 'Pan']);
-    expect(names('Boards')).toEqual(['Boards', 'Board', 'Schedule', 'Enclosure']);
+    expect(names('Boards')).toEqual(['Boards', 'Board', 'Enclosure']);
     expect(names('Equipment')).toEqual(['Supply', 'Add load', 'Devices']);
     expect(names('Selection')).toEqual(['Edit', 'Delete', 'Show on plan']);
     expect(names('Results')).toEqual(['Values', 'Fault point', 'Colour by', 'Scenario']);

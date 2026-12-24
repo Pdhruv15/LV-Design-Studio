@@ -9,8 +9,7 @@ mappings:
       - load-schedule
     entry_points:
       - Load schedule tab
-      - SLD > Schedule
-      - Documents > Load schedule
+      - SLD > right-click a board > Load schedule
       - Panel tree > Load schedule
     source_files:
       - src/components/docs/LoadScheduleView.tsx

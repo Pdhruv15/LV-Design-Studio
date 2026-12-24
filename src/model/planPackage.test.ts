@@ -22,6 +22,7 @@ const drawn: Partial<Project> = {
   cadPlanUnits: { 'plan-gf.dwg': 'mm' },
   cadLayerFile: { 'plan-gf.dwg': { current: 'E-POWR' } },
   cadTextStyles: { styles: [{ name: 'Standard', font: 'Arial', heightMm: 0 }], current: 'Standard' } as never,
+  cadLinetypes: [{ name: 'SITE_LT', description: 'Test', pattern: [10, -4, 0, -4] }],
   cadAnno: { textMm: 2.5, scale: 100 }
 };
 const base = (): Project => ({ ...sampleProject, ...drawn } as Project);

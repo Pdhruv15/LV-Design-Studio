@@ -1137,18 +1137,22 @@ struct ShapeOut {
     #[serde(default)] hscale: f64,
     #[serde(default)] srcs: Vec<String>,
     /// The object's own style: colour ("" ByLayer, "#rrggbb", "idx:N"), linetype name ("" ByLayer) with its pattern in
-    /// drawing units (dash > 0, gap < 0, dot 0; added to the drawing when it has none of that name), lineweight in
-    /// hundredths of a mm (-1 ByLayer).
+    /// drawing units (dash > 0, gap < 0, dot 0; added to the drawing when it has none of that name), optional per-entity
+    /// linetype scale (applied only when the drawing already defined `lt`, never on top of an already-scaled `ltdash`),
+    /// lineweight in hundredths of a mm (-1 ByLayer).
     #[serde(default)] color: String,
     #[serde(default)] lt: String,
     #[serde(default)] ltdash: Vec<f64>,
+    #[serde(default)] ltscale: f64,
     #[serde(default = "by_layer_lw")] lw: i16,
 }
 fn by_layer_lw() -> i16 { -1 }
 
 /// Gives an entity the colour, linetype and lineweight its shape carries (a linetype the drawing lacks is added from
-/// the shape's pattern, else left ByLayer).
-fn style_of(doc: &mut CadDocument, common: &mut acadrust::entities::EntityCommon, sh: &ShapeOut) {
+/// the shape's pattern, else left ByLayer). `existing_lt` names the linetypes (upper case) already present in the
+/// opened drawing before additions: `sh.ltscale` is applied to `common.linetype_scale` only for those, so a newly
+/// added `ltdash` (already scaled) is never scaled twice and the opened drawing's own linetypes are never modified.
+fn style_of(doc: &mut CadDocument, common: &mut acadrust::entities::EntityCommon, sh: &ShapeOut, existing_lt: &std::collections::HashSet<String>) {
     use acadrust::tables::{LineType, LineTypeElement};
     use acadrust::types::{Color, LineWeight};
     if let Some(h) = sh.color.strip_prefix('#').filter(|h| h.len() == 6) {
@@ -1161,7 +1165,12 @@ fn style_of(doc: &mut CadDocument, common: &mut acadrust::entities::EntityCommon
             t.pattern_length = sh.ltdash.iter().map(|d| d.abs()).sum();
             let _ = doc.line_types.add(t);
         }
-        if doc.line_types.contains(&sh.lt) { common.linetype = sh.lt.clone(); }
+        if doc.line_types.contains(&sh.lt) {
+            common.linetype = sh.lt.clone();
+            if existing_lt.contains(&sh.lt.to_uppercase()) && sh.ltscale.is_finite() && sh.ltscale > 0.0 && (sh.ltscale - 1.0).abs() > 1e-12 {
+                common.linetype_scale = sh.ltscale;
+            }
+        }
     }
     if sh.lw >= 0 { common.line_weight = LineWeight::from_value(sh.lw); }
 }
@@ -1279,7 +1288,7 @@ fn entity_of(sh: &ShapeOut) -> Option<EntityType> {
 
 /// One of the drawing's own blocks as a BLOCK record: its objects get handles and the record as their owner, as the
 /// library does for model space. A record of that name already in the drawing is kept as it is.
-fn define_block(doc: &mut CadDocument, sh: &ShapeOut) -> Result<(), String> {
+fn define_block(doc: &mut CadDocument, sh: &ShapeOut, existing_lt: &std::collections::HashSet<String>) -> Result<(), String> {
     use acadrust::tables::BlockRecord;
     use std::sync::Arc;
     if doc.block_records.contains(&sh.name) { return Ok(()); }
@@ -1292,7 +1301,7 @@ fn define_block(doc: &mut CadDocument, sh: &ShapeOut) -> Result<(), String> {
     rec.explodable = true;
     for sub in &sh.items {
         let Some(mut e) = entity_of(sub) else { continue };
-        style_of(doc, e.common_mut(), sub);
+        style_of(doc, e.common_mut(), sub, existing_lt);
         let h = doc.allocate_handle();
         e.as_entity_mut().set_handle(h);
         e.common_mut().owner_handle = rec.handle;
@@ -1320,6 +1329,8 @@ fn with_additions(bytes: Vec<u8>, devices_json: &str, shapes_json: &str, erased_
             if doc.model_space_entities().any(|e| e.common().handle == h) { doc.remove_entity(h); }
         }
     }
+    // Linetypes already defined by the opened drawing (upper case), before additions: `ltscale` applies only to those.
+    let existing_lt: std::collections::HashSet<String> = doc.line_types.iter().map(|t| t.name.to_uppercase()).collect();
     // Handles of what was written, by the app's object id, and the associative hatches: each is written in its place
     // (the order is the draw order), then pointed at its boundaries once they all have handles.
     let mut by_id: std::collections::HashMap<&str, acadrust::types::Handle> = std::collections::HashMap::new();
@@ -1331,22 +1342,22 @@ fn with_additions(bytes: Vec<u8>, devices_json: &str, shapes_json: &str, erased_
         let e = match sh.kind.as_str() {
             // One of the drawing's own blocks: a BLOCK record with its objects (left as it is when the drawing has one
             // of that name already, say from an earlier save), then nothing to add here.
-            "blockdef" if !sh.name.is_empty() => { define_block(&mut doc, sh)?; continue; }
+            "blockdef" if !sh.name.is_empty() => { define_block(&mut doc, sh, &existing_lt)?; continue; }
             // An insert of one of them.
             "insert" if !sh.pts.is_empty() && !sh.name.is_empty() => {
                 let mut i = Insert::new(sh.name.clone(), Vector3::new(sh.pts[0].0, sh.pts[0].1, 0.0)).with_uniform_scale(if sh.sc > 0.0 { sh.sc } else { 1.0 }).with_rotation(sh.rot);
-                i.common.layer = sh.layer.clone(); style_of(&mut doc, &mut i.common, sh);
+                i.common.layer = sh.layer.clone(); style_of(&mut doc, &mut i.common, sh, &existing_lt);
                 // Its attributes (ATTRIB entities, ended by SEQEND): each as placed, with its value.
                 for a in sh.atts.iter().filter(|a| !a.tag.is_empty() && !a.pts.is_empty()) {
                     use acadrust::entities::AttributeEntity;
                     let mut at = AttributeEntity::new(a.tag.clone(), a.text.clone());
-                    at.insertion_point = Vector3::new(a.pts[0].0, a.pts[0].1, 0.0); at.height = a.h; at.rotation = a.rot; at.common.layer = a.layer.clone(); style_of(&mut doc, &mut at.common, a);
+                    at.insertion_point = Vector3::new(a.pts[0].0, a.pts[0].1, 0.0); at.height = a.h; at.rotation = a.rot; at.common.layer = a.layer.clone(); style_of(&mut doc, &mut at.common, a, &existing_lt);
                     at.flags.invisible = a.flags.invisible; at.flags.constant = a.flags.constant; at.flags.verify = a.flags.verify; at.flags.preset = a.flags.preset; at.flags.locked_position = a.flags.lock;
                     i.attributes.push(at);
                 }
                 EntityType::Insert(i)
             }
-            _ => match entity_of(sh) { Some(mut e) => { style_of(&mut doc, e.common_mut(), sh); e } None => continue },
+            _ => match entity_of(sh) { Some(mut e) => { style_of(&mut doc, e.common_mut(), sh, &existing_lt); e } None => continue },
         };
         let handle = doc.add_entity(e).map_err(err)?;
         if !sh.id.is_empty() { by_id.entry(sh.id.as_str()).or_insert(handle); }
@@ -1870,6 +1881,37 @@ mod tests {
         let rec = back.block_records.get("B1").expect("the block");
         let inner = rec.entity_handles.iter().find_map(|h| back.get_entity(*h)).expect("its line");
         assert_eq!((inner.common().color, inner.common().line_weight), (Color::Rgb { r: 0, g: 255, b: 0 }, LineWeight::Value(50)));
+    }
+
+    /// Per-entity `ltscale` is applied ONLY when the opened drawing already defines that linetype (leaving the opened
+    /// drawing's own entities and `$LTSCALE` untouched), and NEVER on top of a newly added `ltdash` pattern (even across
+    /// multiple shapes sharing the newly added linetype).
+    #[test]
+    fn shape_ltscale_only_for_existing_linetype() {
+        // `drawing()` already defines `DASHED` ([10, -5]) with `$LTSCALE = 2` and does NOT define `HIDDEN`.
+        let shapes = r#"[{"layer":"LV-SKETCH","kind":"line","pts":[[0,10],[100,10]],"lt":"DASHED","ltdash":[1200,-600],"ltscale":2.5},
+            {"layer":"LV-SKETCH","kind":"line","pts":[[0,20],[100,20]],"lt":"HIDDEN","ltdash":[750,-375],"ltscale":2.5},
+            {"layer":"LV-SKETCH","kind":"line","pts":[[0,30],[100,30]],"lt":"HIDDEN","ltdash":[750,-375],"ltscale":2.5},
+            {"layer":"LV-SKETCH","kind":"line","pts":[[0,40],[100,40]],"lt":"DASHED","ltscale":1.0}]"#;
+        let doc = with_additions(drawing(), "[]", shapes, "").unwrap();
+        let bytes = acadrust::DxfWriter::new(&doc).write_to_vec().unwrap();
+        let (back, _) = read(bytes.clone()).unwrap();
+        // The opened drawing's own $LTSCALE and DASHED table definition are never modified.
+        assert!((back.header.linetype_scale - 2.0).abs() < 1e-9);
+        let dashed_def = back.line_types.get("DASHED").expect("existing DASHED");
+        assert_eq!(dashed_def.elements.iter().map(|e| e.length).collect::<Vec<_>>(), vec![10.0, -5.0]);
+        let hidden_def = back.line_types.get("HIDDEN").expect("added HIDDEN");
+        assert_eq!(hidden_def.elements.iter().map(|e| e.length).collect::<Vec<_>>(), vec![750.0, -375.0]);
+        let added = |y: f64| back.entities().find_map(|e| if let EntityType::Line(x) = e { if x.common.layer == "LV-SKETCH" && (x.start.y - y).abs() < 1e-9 { Some(x.common.clone()) } else { None } } else { None }).expect("added line");
+        // Existing linetype: entity gets linetype_scale = 2.5 (and 1.0 stays default 1.0).
+        assert!((added(10.0).linetype_scale - 2.5).abs() < 1e-9);
+        assert!((added(40.0).linetype_scale - 1.0).abs() < 1e-9);
+        // Newly added linetype: pattern is already scaled; neither the first nor second entity gets linetype_scale applied again.
+        assert!((added(20.0).linetype_scale - 1.0).abs() < 1e-9);
+        assert!((added(30.0).linetype_scale - 1.0).abs() < 1e-9);
+        // Opened drawing's own dashed line keeps its original 20 / -10 dashes (not rescaled).
+        let view = CadDoc::new(bytes).unwrap();
+        assert_eq!(view.linetypes[view.seg_lt[0] as usize], vec![20.0, -10.0]);
     }
 
     /// An ellipse and a polyline with arc segments (a revision cloud) are saved as such, and read back.

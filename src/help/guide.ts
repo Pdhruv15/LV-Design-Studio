@@ -17,17 +17,17 @@ export const WORKFLOW: GuideStep[] = [
   { n: 2, phase: 'Setup', title: 'Load assessment and supply', where: 'Stages → 1 Concept → Load assessment, Tx & Gen sizing, Substation area', what: 'Total load from area and building type → transformers, generator, room sizes → Issue concept.', go: 'load-assessment' },
   { n: 3, phase: 'Design', title: 'Main boards and risers', where: 'Stages → 2 Schematic → Build hierarchy, SLD, Busbar riser', what: 'MDB / SMDB with their ratings, risers, main cables from rough lengths.', go: 'panels' },
   { n: 4, phase: 'Design', title: 'Main systems', where: 'Stages → 2 Schematic → Power factor, UPS, Solar PV, Earth pits', what: 'Capacitor banks, back-up and earthing concept → Issue schematic.', go: 'pfc' },
-  { n: 5, phase: 'Check', title: 'DBs and circuits', where: 'SLD → Boards, Schedule', what: 'Every DB’s circuits from the MEP layouts, spare ways, R / Y / B balance.', go: 'design' },
+  { n: 5, phase: 'Check', title: 'DBs and circuits', where: 'SLD → Boards; Load schedule', what: 'Every DB’s circuits from the MEP layouts, spare ways, R / Y / B balance.', go: 'design' },
   { n: 6, phase: 'Check', title: 'Calculate and fix', where: 'Run (F5) → Overview to-do; Stages → 3 Detailed design → Selection, Voltage drop, Earthing, Protection', what: 'Click each item, fix it, run again until nothing fails → Issue detailed design.', go: 'dashboard' },
-  { n: 7, phase: 'Deliver', title: 'Documents', where: 'Documents → schedules, Drawings, Study reports', what: 'Load schedules, drawing set (status follows the stage), study and calculation reports.', go: 'drawings' },
+  { n: 7, phase: 'Deliver', title: 'Documents', where: 'Load schedule → Export; Documents → schedules, Drawings, Study reports', what: 'Load schedules, drawing set (status follows the stage), study and calculation reports.', go: 'drawings' },
   { n: 8, phase: 'Deliver', title: 'Tender and IFC', where: 'Stages → 4 Tender and IFC → Issue for tender / Issue IFC, Submissions', what: 'Close comments and tender queries, re-run, freeze and issue the IFC package.', go: 'revisions' }
 ];
 
 export interface QuickPath { task: string; where: string; steps: string; go: MainView }
 export const QUICK_PATHS: QuickPath[] = [
   { task: 'A quick number (amps, kW ↔ kVA, cable, voltage drop, lux)', where: 'SLD → More → Quick calcs', steps: 'Type values — instant; nothing changes in the project.', go: 'calculators' },
-  { task: 'One DB load schedule', where: 'Documents → Load schedule', steps: 'Click the DB in the tree → enter circuits → Load schedule → Check → Export → PDF: this form or Excel: this form.', go: 'load-schedule' },
-  { task: 'DEWA forms (MD, TCL summary, bus riser)', where: 'Documents → Load schedule → tabs', steps: 'Check the details → Load schedule → Export → Submission pack (Excel).', go: 'load-schedule' },
+  { task: 'One DB load schedule', where: 'Load schedule', steps: 'Click the DB in the tree → enter circuits → Load schedule → Check → Export → PDF: this form or Excel: this form.', go: 'load-schedule' },
+  { task: 'DEWA forms (MD, TCL summary, bus riser)', where: 'Load schedule → tabs on the page', steps: 'Check the details → Load schedule → Export → Submission pack (Excel).', go: 'load-schedule' },
   { task: 'Short circuit (or any study) for chosen MDBs', where: 'Documents → Study reports', steps: 'Tick boards → tick studies → Export PDF.', go: 'study-reports' },
   { task: 'Transformer / generator size', where: 'Stages → 1 Concept → Tx & Gen sizing', steps: 'Tick MDBs and the generator boards → Apply to SLD.', go: 'sizing' },
   { task: 'Power factor correction', where: 'Stages → 2 Schematic → Power factor', steps: 'Central / Group / Individual → Add to SLD → PDF sheet.', go: 'pfc' },
@@ -36,7 +36,7 @@ export const QUICK_PATHS: QuickPath[] = [
   { task: 'UPS or solar PV', where: 'Stages → 2 Schematic → UPS & battery / Solar PV', steps: 'Loads or roof → size → PDF.', go: 'ups' },
   { task: 'Substation room size (DM)', where: 'Stages → 1 Concept → Substation area', steps: 'Number and size of transformers → minimum room area.', go: 'substation-area' },
   { task: 'Voltage drop / earthing check', where: 'Stages → 3 Detailed design → the study', steps: 'Run (F5) → click a board in the tree to filter.', go: 'earthing' },
-  { task: 'Project at a glance / client summary', where: 'Project → Overview', steps: 'Numbers, charts, to-do → 1-page PDF.', go: 'dashboard' }
+  { task: 'Project at a glance / client summary', where: 'Project → Overview', steps: 'Next step, design stage, numbers, to-do → 1-page PDF.', go: 'dashboard' }
 ];
 
 export interface ChecklistItem { id: string; label: string; done: boolean; go: MainView | 'settings' }
