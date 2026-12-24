@@ -766,6 +766,8 @@ export default function App() {
     if (hasMv && (diagramMode === 'network' || (diagramMode === 'mv' && p.kind === 'all'))) { setDiagramMode('network'); pickNetPart(p); return; }
     setDiagramMode('system'); pickPart(p);
   };
+  /** The links between the LV and MV tabs: the other tab, centred on the same main board. */
+  const openOn = (mode: 'system' | 'mv', id: string) => { selectBoard(id); setSldFocus({ kind: 'board', id, n: Date.now() }); setDiagramMode(mode); };
   const chipOf = (part: SldPart, pick: (p: SldPart) => void): ShownPart | undefined => {
     if (part.kind === 'all') return undefined;
     const steps = partSteps(project, part);
@@ -2037,6 +2039,8 @@ export default function App() {
         {...canvasDrawing(showExport)}
         project={mode === 'shortCircuit' ? scDrawn : mode === 'voltageDrop' ? vdDrawn : mode === 'motorStarting' ? msDrawn : mode === 'mv' ? mvDrawn : (sldGhostDrawn ?? (mode === 'network' ? netDrawn : sldDrawn))}
         lvSide={mode === 'system' && hasMv}
+        onOpenMv={(id) => openOn('mv', id)}
+        onOpenLv={mode === 'mv' ? (id) => openOn('system', id) : undefined}
         ghostIds={mode === 'system' || mode === 'network' ? assistantGhost?.ids : undefined}
         study={mode === 'shortCircuit' || mode === 'voltageDrop' || mode === 'motorStarting' ? mode : undefined}
         voltageDrop={mode === 'voltageDrop' && vdFig ? { fig: vdFig, du: vdLayers.du, worst: vdLayers.worst } : undefined}

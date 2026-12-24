@@ -73,7 +73,7 @@ describe('SLD: LV, MV and Entire network tabs', () => {
     await open();
     expect(names().slice(0, 4)).toEqual(['LV', 'MV', 'Entire network', 'Board: MDB-1']);
     expect(on()).toBe('LV');
-    expect(host.querySelector('.mv-from')?.textContent).toBe('From RMU-1 · SS-1');
+    expect(host.querySelector('.mv-from text')?.textContent).toBe('From RMU-1 · SS-1');
     expect([has('.mvRing-ring'), has(SUB)]).toEqual([false, true]);
     await pick('MV');
     expect([has('.mvRing-ring'), has(SUB), has('.mv-from')]).toEqual([true, false, false]);
@@ -108,6 +108,26 @@ describe('SLD: LV, MV and Entire network tabs', () => {
     await pick('MV');
     await act(async () => { [...host.querySelectorAll<HTMLElement>('[data-doc-id="panel-tree"] *, .tree-body *')].find((e) => e.childElementCount === 0 && e.textContent === 'SMDB-FF')!.click(); });
     await until('LV', () => on() === 'LV');
+  });
+
+  it('links: the feed tag opens MV with its main board selected; double-click it there to open it on LV', async () => {
+    mode.mv = true;
+    await open();
+    await act(async () => { host.querySelector('.mv-from.link')!.dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+    await until('MV', () => on() === 'MV');
+    const name = () => host.querySelector('.sysdiag > svg g.mv-name[data-lv-id="board:MDB-1"]');
+    expect(name()!.classList.contains('sel')).toBe(true);
+    await act(async () => { name()!.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); });
+    await until('LV', () => on() === 'LV');
+    expect(has('g.bd.sel[data-lv-id="board:MDB-1"]')).toBe(true);
+    expect(host.querySelector('.modal')).toBeNull();
+    // Enter on the tag does the same; the exported drawing has a plain tag.
+    await act(async () => { host.querySelector('.mv-from.link')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+    await until('MV', () => on() === 'MV');
+    await pick('LV');
+    await act(async () => ribbon!.a.sld!.onExport());
+    expect(host.querySelector('.mv-from')).not.toBeNull();
+    expect(host.querySelector('.mv-from.link')).toBeNull();
   });
 
   it('a project with no MV side has no Entire network tab, and LV draws the source as before', async () => {

@@ -176,6 +176,11 @@ code{background:var(--p2);padding:1px 5px;border-radius:4px}
 .sysdiag.shown{padding-top:40px}
 .sd-shown{position:absolute;top:8px;left:8px;z-index:1;display:flex;align-items:center;gap:10px;padding:3px 4px 3px 10px;border:1px solid var(--acc);border-radius:var(--radius-md);background:color-mix(in srgb,var(--acc) 10%,var(--panel));box-shadow:var(--shadow-pop);font-size:var(--fs-sm);white-space:nowrap}
 .sd-shown b{color:var(--acc)}
+/* LV tab: the tag that opens the MV tab at what feeds the transformer (plain on exports) */
+.sysdiag .mv-from.link{cursor:pointer}
+.sysdiag .mv-from.link rect{stroke:var(--acc);fill:color-mix(in srgb,var(--acc) 10%,var(--panel))}
+.sysdiag .mv-from.link text{fill:var(--acc)}
+.sysdiag .mv-from.link:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .sd-shown .m{color:var(--mut)}
 .sd-shown .chip{padding:0 var(--space-2);min-width:var(--control-h)}
 .sysdiag:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}

@@ -2,7 +2,7 @@ import { Grid3x3, Grip, Maximize2, Minimize2, Scan, Square, X, ZoomIn, ZoomOut }
 import { withNetwork } from '../calc/network';
 import { txName } from '../model/transformers';
 import { switchgearTodos, type SwitchgearTodo } from '../model/turnIntoFull';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type CSSProperties, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type RefObject } from 'react';
 import { STATUS_TEXT } from '../calc/statusText';
 import { componentLabel } from '../model/components';
 import type { DrawingInfo, GridSource, Project } from '../types';
@@ -454,6 +454,8 @@ export default function SystemDiagram({
   screenMarks = false,
   shown,
   lvSide = false,
+  onOpenMv,
+  onOpenLv,
   study,
   voltageDrop: vdView,
   motorStarting: msView,
@@ -559,6 +561,10 @@ export default function SystemDiagram({
   shown?: ShownPart;
   /** The LV tab of a project with an MV side: no ring or MV switchboard; a tag over each transformer names what feeds it. */
   lvSide?: boolean;
+  /** Click a feed tag: open the MV tab at what feeds this main board. */
+  onOpenMv?: (boardId: string) => void;
+  /** The MV tab: double-click a main board to open it on the LV tab. */
+  onOpenLv?: (boardId: string) => void;
   /** Preview-only board and feeder ids (shown faded and non-interactive before creation). */
   ghostIds?: string[];
 }) {
@@ -986,6 +992,9 @@ export default function SystemDiagram({
   const centredOn = useCallback((v: ViewBox): ViewBox => {
     if (!focus) return v;
     const pt = (() => {
+      // On the MV side: between the RMU (or the transformer's own way) and the transformer.
+      const root = shown?.overview && focus.kind === 'board' ? layout.roots.find((r) => r.board.id === focus.id) : undefined;
+      if (root) { const g = mvRing?.rmus.find((m) => m.txX.has(focus.id)); return { x: g ? (g.x1 + g.x2) / 2 : root.x, y: 160 + swbDy }; }
       return focus.kind === 'board'
         ? layout.boards.find((n) => n.board.id === focus.id) && (() => { const n = layout.boards.find((m) => m.board.id === focus.id)!; return { x: n.x, y: n.busY - 30 }; })()
         : layout.feeders.find((n) => n.feeder.id === focus.id)
@@ -1001,7 +1010,7 @@ export default function SystemDiagram({
     if (!pt) return v;
     const w = Math.min(v.w, 1400), h = (w / v.w) * v.h;
     return { x: pt.x - w / 2, y: pt.y - h / 2, w, h };
-  }, [focus, layout]);
+  }, [focus, layout, mvRing, swbDy, shown?.overview]);
   // The design canvas opens with readable text (at least 10 px), once per project, after its height has settled.
   const opened = useRef<string | undefined>(undefined);
   useLayoutEffect(() => {
@@ -1670,8 +1679,14 @@ export default function SystemDiagram({
             <title>Double-click to edit the transformer</title>
             {lvSide && (() => {
               const text = mvFeedText(whole, r.board), w = mvTagWidth(text);
+              const open = onOpenMv && screenMarks ? () => onOpenMv(r.board.id) : undefined;
               return (
-                <g className="mv-from">
+                <g className={`mv-from${open ? ' link' : ''}`} {...(open ? {
+                  role: 'button', tabIndex: 0, 'aria-label': `${text}: open on MV`,
+                  onClick: (e: ReactMouseEvent) => { e.stopPropagation(); open(); }, onDoubleClick: (e: ReactMouseEvent) => e.stopPropagation(),
+                  onKeyDown: (e: ReactKeyboardEvent) => { if (e.key === 'Enter') { e.stopPropagation(); open(); } }
+                } : {})}>
+                  {open && <title>Click to open it on the MV tab</title>}
                   <rect x={r.x - w / 2} y={26} width={w} height={24} rx={3} className="sym" />
                   <text className="b" x={r.x} y={42} textAnchor="middle">{text}</text>
                 </g>
@@ -2332,8 +2347,8 @@ export default function SystemDiagram({
             const w = Math.max(68, textWidth(b.id, 12, true) + 16), top = real.headY - 58, sel = b.id === selectedBoardId;
             return (
               <g key={b.id} className={`bd mv-name${sel ? ' sel' : ''}`} data-lv-id={`board:${b.id}`} onClick={itemClick({ kind: 'board', id: b.id }, () => onSelectBoard(b.id))}
-                onDoubleClick={edit(onEditBoard, b.id)} tabIndex={0} onKeyDown={(e) => (e.key === 'Enter' ? onSelectBoard(b.id) : e.key === 'F2' && edit(onEditBoard, b.id)())}>
-                <title>{`${b.id} — Show its substation or transformer to draw what it feeds`}</title>
+                onDoubleClick={edit(onOpenLv ?? onEditBoard, b.id)} tabIndex={0} onKeyDown={(e) => (e.key === 'Enter' ? onSelectBoard(b.id) : e.key === 'F2' && edit(onEditBoard, b.id)())}>
+                <title>{`${b.id} — ${onOpenLv ? 'double-click to open it on the LV tab' : 'Show its substation or transformer to draw what it feeds'}`}</title>
                 <rect x={n.x - w / 2} y={top} width={w} height={22} rx="2" className="sym" />
                 {sel && <rect x={n.x - w / 2 - 3} y={top - 3} width={w + 6} height={28} rx="3" style={{ fill: 'none', stroke: 'var(--acc)', strokeWidth: 2 }} />}
                 <text className="b" x={n.x} y={top + 15} textAnchor="middle">{b.id}</text>
