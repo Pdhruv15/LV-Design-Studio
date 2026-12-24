@@ -16,10 +16,10 @@ vi.mock('./components/Ribbon', async (original) => ({
   ...await original<typeof import('./components/Ribbon')>(),
   default: (props: ComponentProps<typeof Ribbon>) => { ribbon = props; return null; }
 }));
-vi.mock('./data/sampleProject', async (original) => {
-  const real = await original<typeof import('./data/sampleProject')>();
+vi.mock('./data/villaSample', async () => {
+  const real = await import('./data/sampleProject');
   const main = real.sampleProject.boards.find((b) => !b.upstreamId)!;
-  return { sampleProject: { ...real.sampleProject, faultPoints: [{ id: 'F1', boardId: main.id }] } };
+  return { villaSample: { ...real.sampleProject, faultPoints: [{ id: 'F1', boardId: main.id }] } };
 });
 
 let host: HTMLDivElement;

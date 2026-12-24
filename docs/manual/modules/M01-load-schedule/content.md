@@ -30,8 +30,7 @@ A point type with no **WATT / UNIT** value contributes 0 W until a value is ente
 <a id="LS-030"></a>
 ## Open the correct panel and form
 
-Open the workspace from the **Load schedule** tab, the second tab in the ribbon. **SLD > Schedule** and **Documents > Load schedule** open the same workspace, and the ribbon shows the Load schedule tab.
-You can also right-click a board in the panel tree and select **Load schedule**.
+Open the workspace from the **Load schedule** tab, the second tab in the ribbon. You can also right-click a board on the SLD or in the panel tree and select **Load schedule**; the ribbon then shows the Load schedule tab.
 
 Use **Load schedule → Previous board** and **Next board** to move through the panels in the order of the tabs and chips. Use **Load schedule → Boards** to add a panel without leaving the page.
 

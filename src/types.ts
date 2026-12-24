@@ -1046,6 +1046,8 @@ export interface Project {
   cadAnno?: import('./model/cadAnnotate').AnnoSettings;
   /** Design CAD hatch patterns imported from .pat files, offered with the built-in ones (src/model/cadHatch.ts). */
   cadPatterns?: import('./model/cadHatch').CustomPattern[];
+  /** Design CAD linetypes loaded from .lin files, offered after the built-in ones (src/model/cadLinetypes.ts). */
+  cadLinetypes?: import('./model/cadLinetypes').CustomLinetype[];
   /** Design CAD text and dimension styles, and the current one of each (absent: one "Standard", as before). */
   cadTextStyles?: import('./model/cadStyles').CadStyles<import('./model/cadStyles').CadTextStyle>;
   cadDimStyles?: import('./model/cadStyles').CadStyles<import('./model/cadStyles').CadDimStyle>;

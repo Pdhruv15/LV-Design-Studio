@@ -51,6 +51,20 @@ export function spareRmus(project: Project): Rmu[] {
  * record feeds nothing yet. */
 export const mvRingOn = (project: Project) => project.boards.some((b) => onMvSide(b) && (!!clean(b.rmu) || !!clean(b.substation))) || spareRmus(project).length > 0;
 
+/** The project has an MV side of its own to draw: the ring arrangement, or an MV switchboard over the transformers.
+ * Without it the LV tab draws the source and transformers as one drawing, and there is no Entire network tab. */
+export const hasMvSide = (project: Project) => mvRingOn(project)
+  || (mvSourcesForGrid(project, project.gridSources?.[0]).length > 0 && project.boards.some((b) => onMvSide(b) && !!b.sourceKva));
+
+/** There is something for the MV tab to draw: a main board on the MV side, or an RMU that feeds nothing yet. */
+export const mvDrawable = (project: Project) => project.boards.some(onMvSide) || spareRmus(project).length > 0;
+
+/** The tag over a transformer on the LV tab, naming what feeds it: "From RMU-1 · SS-1", "From SS-1", "From MV ring". */
+export function mvFeedText(project: Project, b: Board): string {
+  const at = [clean(b.rmu), clean(b.substation)].filter(Boolean).join(' · ');
+  return `From ${at || (mvRingOn(project) ? 'MV ring' : 'MV switchboard')}`;
+}
+
 /** The drawing of `drawn` (a part of `whole`) holds the ring: a board on the 11 kV side, or, where every main board
  * is drawn, RMU records that feed nothing yet (a project whose only boards are off the 11 kV side). */
 export const drawsRing = (drawn: Project, whole: Project) => mvRingOn(whole)

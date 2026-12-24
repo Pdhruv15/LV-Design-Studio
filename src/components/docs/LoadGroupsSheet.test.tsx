@@ -150,12 +150,28 @@ describe('Load assessment page on group sheets', () => {
   const project = (a?: LoadAssessment): Project => ({ ...sampleProject, building: undefined, loadAssessment: a });
   const view = async (p: Project, onChange: (p: Project) => void) => { await act(async () => { root = createRoot(host); root.render(<LoadAssessmentView project={p} onChange={onChange} onStatus={() => {}} />); }); };
 
+  it('shows the three steps as tabs; the result strip stays on every tab', async () => {
+    const a = withGroups(newAssessment(DEFAULT_TYPES[0], { gfaM2: 9000, floors: 6 }));
+    await view(project(a), vi.fn());
+    const tabs = () => [...host.querySelectorAll('[role=tab]')].filter((t) => t.closest('.la-tabs'));
+    expect(tabs().map((t) => t.textContent)).toEqual(['1Building type', '2Load groups', '3Maximum demand & supply']);
+    expect(host.textContent).toContain('Building type sets the space mix');
+    expect(host.textContent).not.toContain('Site coincidence factor');
+    for (const [i, text] of [[1, 'Site coincidence factor'], [2, 'Supply settings']] as const) {
+      await act(async () => { (tabs()[i] as HTMLElement).click(); });
+      expect(host.textContent).toContain(text);
+      expect(host.textContent).toContain('Maximum demand kVA');
+      expect(tabs()[i].getAttribute('aria-selected')).toBe('true');
+    }
+  });
+
   it('offers to switch an assessment that is not on group sheets; the figures carry over', async () => {
     const a = newAssessment(DEFAULT_TYPES[0], { gfaM2: 9000, floors: 6 });
     const onChange = vi.fn();
     await view(project(a), onChange);
     const btn = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Switch to group sheets')!;
     expect(btn).toBeTruthy();
+    await act(async () => { ([...document.querySelectorAll('[role=tab]')].find((t) => t.textContent?.includes('Load groups')) as HTMLElement | undefined)?.click(); });
     expect(host.textContent).toContain('Area schedule');
     await click(btn);
     const next = (onChange.mock.calls[0][0] as Project).loadAssessment!;

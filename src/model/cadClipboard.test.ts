@@ -168,3 +168,40 @@ describe('Design CAD clipboard: hatches', () => {
     expect(bad((o) => { (o.items[0].hatch as Record<string, unknown>).origin = 'here'; })).toHaveProperty('error');
   });
 });
+
+describe('Design CAD clipboard: loaded .lin linetypes across projects', () => {
+  const customA = { name: 'FENCE_A', description: 'Long gap', pattern: [10, -4, 0, -4] };
+  const customB = { name: 'LAYER_LT', pattern: [8, -2] };
+
+  it('carries loaded linetypes used by copied objects and layers into another project without overwriting existing ones', () => {
+    let src: Project = { ...p0, cadLinetypes: [customA, customB] };
+    src = withLayerStyle(src, 'GF.dwg', 'E-SPEC', { lt: 'LAYER_LT' });
+    const l1: Omit<SketchItem, 'id'> = { kind: 'line', layer: 'LV-SKETCH', pts: [[0, 0], [1000, 0]], lt: 'FENCE_A' };
+    const l2: Omit<SketchItem, 'id'> = { kind: 'line', layer: 'E-SPEC', pts: [[0, 500], [1000, 500]] };
+    src = addSketch(src, 'GF.dwg', l1).project;
+    src = addSketch(src, 'GF.dwg', l2).project;
+
+    const payload = clipPayload(src, 'GF.dwg', sketchOf(src, 'GF.dwg'), [0, 0], MM);
+    expect(payload.linetypes).toEqual([customA, customB]);
+    const back = roundTrip(clipText(payload));
+    expect(back.linetypes).toEqual([customA, customB]);
+
+    // Pasting into a different project without those linetypes adds both definitions.
+    const dst: Project = { ...sampleProject, id: 'p2', cadSketch: undefined, cadLayerStyle: undefined, cadLayerFile: undefined, cadLinetypes: undefined };
+    const res = withPasted(dst, 'L1.dwg', back, pastedItems(back, 'L1.dwg', MM, [0, 0]).items);
+    expect(res.project.cadLinetypes).toEqual([customA, customB]);
+    expect(layerStylesOf(res.project, 'L1.dwg')['E-SPEC']?.lt).toBe('LAYER_LT');
+
+    // Pasting into a project that already defines FENCE_A keeps the target project's definition.
+    const ownDef = { name: 'FENCE_A', pattern: [2, -1] };
+    const dstExisting: Project = { ...dst, cadLinetypes: [ownDef] };
+    const res2 = withPasted(dstExisting, 'L1.dwg', back, pastedItems(back, 'L1.dwg', MM, [0, 0]).items);
+    expect(res2.project.cadLinetypes).toEqual([ownDef, customB]);
+  });
+
+  it('rejects damaged custom linetypes or unreferenced unknown linetypes in clipboard JSON', () => {
+    const base = clipPayload({ ...p0, cadLinetypes: [customA] }, 'GF.dwg', [{ id: 'S1', kind: 'line', layer: 'LV-SKETCH', pts: [[0, 0], [10, 0]], lt: 'FENCE_A' }], [0, 0], MM);
+    expect('error' in parseClip(JSON.stringify({ ...base, linetypes: [{ name: 'BAD:NAME', pattern: [6, -3] }] }))).toBe(true);
+    expect('error' in parseClip(JSON.stringify({ ...base, linetypes: undefined }))).toBe(true);
+  });
+});

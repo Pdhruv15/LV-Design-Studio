@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
-import { LINETYPE_IDS, LINETYPES, LINEWEIGHTS, styleOf, withProps, type LayerStyle, type LinetypeId, type ObjectProps } from '../../model/cadLayerStyle';
+import { LINEWEIGHTS, linetypeOptions, styleOf, withProps, type LayerStyle, type LinetypeId, type ObjectProps } from '../../model/cadLayerStyle';
+import type { CustomLinetype } from '../../model/cadLinetypes';
 import { geometryRows, geomKind, hatchRows, kindChoices, kindLabel, parseTyped, sharedValue, shownValue, textRows, withProp, type PropDef } from '../../model/cadProps';
 import { TRAY_SERVICES, TRAY_WIDTHS } from '../../model/cadSketch';
 import { TEXT_FRAMES, TEXT_JUSTS } from '../../model/cadText';
@@ -18,7 +19,7 @@ import { ColourPicker } from './ColourPicker';
 const VARIES = '__varies';
 type Shown = number | string | undefined | 'varies';
 
-export function PropertiesPalette({ items, devices, layers, styles, current, newProps = {}, textMm, k, onItems, onCurrent, onNewProps, onTextMm, onClose, bare, titleBlock, blocks = [] }: {
+export function PropertiesPalette({ items, devices, layers, styles, current, newProps = {}, linetypes, textMm, k, onItems, onCurrent, onNewProps, onTextMm, onClose, bare, titleBlock, blocks = [] }: {
   items: SketchItem[];
   /** Devices picked with them (their own panel edits them). */
   devices: number;
@@ -27,6 +28,8 @@ export function PropertiesPalette({ items, devices, layers, styles, current, new
   current: string;
   /** The colour, linetype and lineweight new lines, polylines, rectangles, circles and arcs take (absent = ByLayer). */
   newProps?: ObjectProps;
+  /** Loaded .lin linetypes of the project, listed after the built-ins. */
+  linetypes?: CustomLinetype[];
   /** Annotation text height on paper (mm), for new text. */
   textMm: number;
   /** Metres per drawing unit. */
@@ -134,6 +137,8 @@ export function PropertiesPalette({ items, devices, layers, styles, current, new
 
   const lay = shared('layer'), lt = shared('lt'), lw = shared('lw');
   const trays = sel.some((it) => it.tray || it.cable);
+  const ltOpts = linetypeOptions(linetypes);
+  const ltWith = (v: LinetypeId | undefined) => (v && !ltOpts.some((o) => o.value === v) ? [...ltOpts, { value: v, label: v }] : ltOpts);
   return (
     <section className="cad-ppal" aria-label="Properties palette">
       {!bare && <div className="cad-lp-head">Properties<span className="sp" /><button type="button" aria-label="Close the properties palette" title="Show / hide (Ctrl/Cmd+1)" onClick={onClose}><X size={13} /></button></div>}
@@ -154,7 +159,7 @@ export function PropertiesPalette({ items, devices, layers, styles, current, new
             {row('Colour', <ColourPicker label="Colour of new objects" value={newProps.color} onChange={(c) => onNewProps({ color: c })} />, 'New lines, polylines, rectangles, circles and arcs take this colour (also on the ribbon: Properties).')}
             {row('Linetype', (
               <select aria-label="Linetype of new objects" className={!newProps.lt ? 'by' : undefined} value={newProps.lt ?? ''} onChange={(e) => onNewProps({ lt: (e.target.value || undefined) as LinetypeId | undefined })}>
-                <option value="">ByLayer</option>{LINETYPE_IDS.map((l) => <option key={l} value={l}>{LINETYPES[l].label}</option>)}
+                <option value="">ByLayer</option>{ltWith(newProps.lt).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
             ))}
             {row('Lineweight', (
@@ -192,7 +197,7 @@ export function PropertiesPalette({ items, devices, layers, styles, current, new
             {row('Linetype', (
               <select aria-label="Object linetype" className={lt !== 'varies' && !lt.v ? 'by' : undefined} value={lt === 'varies' ? VARIES : lt.v ?? ''} onChange={(e) => { if (e.target.value !== VARIES) general({ lt: (e.target.value || undefined) as LinetypeId | undefined }, 'Linetype changed'); }}>
                 {lt === 'varies' && <option value={VARIES} disabled>varies</option>}
-                <option value="">ByLayer</option>{LINETYPE_IDS.map((l) => <option key={l} value={l}>{LINETYPES[l].label}</option>)}
+                <option value="">ByLayer</option>{ltWith(lt === 'varies' ? undefined : lt.v).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
             ))}
             {row('Lineweight', (
