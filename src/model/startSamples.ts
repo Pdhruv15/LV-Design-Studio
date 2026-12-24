@@ -8,9 +8,8 @@ import { nextFreeSlot } from '../calc/loadSchedule';
 import { applyAllRecommendations, boardDemandKva, breakerRatings } from '../calc/sizing';
 import { selectCable } from '../calc/electrical';
 
-/** Eight sample projects, one for each SLD start level (docs/samples/start-levels). They are made with the app's own
- * functions (start level, adding a board below a board, sizing) and written with fixed ids and dates, so the files
- * can be compared byte for byte (startSamples.test.ts); `npm run samples:start-levels` writes them again. */
+/** Test data: eight small projects, one for each SLD start level, made with the app's own functions (start level, adding
+ * a board below a board, sizing) with fixed ids and dates. The samples for the user are in villaSamples.ts. */
 
 export interface StartSample { file: string; title: string; note: string; project: Project }
 
@@ -199,8 +198,7 @@ const BUILD: { file: string; note: string; make: () => Project }[] = [
 ];
 
 /** Every generated id and uid replaced by a value counted in order, the project's own ids fixed, so the file is the same every time. */
-function fixed(p: Project, n: number): Project {
-  const tag = `sample-${String(n).padStart(2, '0')}`;
+export function fixed(p: Project, tag: string): Project {
   const map = new Map<string, string>();
   const stable = (old: string, kind: string): string => { const k = `${kind}:${old}`; if (!map.has(k)) map.set(k, `${tag}-${kind}-${map.size + 1}`); return map.get(k)!; };
   const { pointTemplate: _t, ...rest } = p; // the new-project template id names an authority; the app falls back to its standard columns
@@ -214,7 +212,7 @@ function fixed(p: Project, n: number): Project {
 
 export function startSamples(): StartSample[] {
   return BUILD.map(({ file, note, make }, i) => {
-    const project = fixed(make(), i + 1);
+    const project = fixed(make(), `sample-${String(i + 1).padStart(2, '0')}`);
     return { file, title: project.name, note, project };
   });
 }

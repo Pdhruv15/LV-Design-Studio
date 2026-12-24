@@ -91,7 +91,7 @@ export const SHORTCUTS: [string, [string, string][]][] = [
     [`${mod}F1`, 'Collapse / expand the ribbon']
   ]],
   ['Design (SLD)', [
-    [`${mod}1`, 'System diagram'], [`${mod}2`, 'Board diagram'], [`${mod}3`, 'Earthing'], [`${mod}4`, 'Riser'], [`${mod}5`, 'Sheets menu'],
+    [`${mod}1`, 'LV diagram'], [`${mod}9`, 'MV diagram'], [`${mod}2`, 'Board diagram'], [`${mod}3`, 'Earthing'], [`${mod}4`, 'Riser'], [`${mod}5`, 'Sheets menu'],
     ['[  ]', 'Previous / next drawing sheet'],
     ['V', 'Select tool'], ['H', 'Pan tool'],
     [`${mod}C / ${mod}V`, 'Copy / paste the selected board'],

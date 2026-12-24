@@ -9,7 +9,7 @@ An open-source, offline-first workspace for single-line diagrams, load schedules
 · [Calculation methods and limits](docs/engineering/calculation-methods.md)
 · [Privacy and project data](docs/privacy.md)
 
-**Version 2.577** (see `package.json`). The app is in active use and active development.
+**Version 2.579** (see `package.json`). The app is in active use and active development.
 
 > **Engineering status.** The calculations are first-pass design checks, not a substitute for an engineer's verified study. Built-in cable values are approximate references until replaced with manufacturer data, and some study methods are intentionally simplified. Nothing in the app constitutes approval by an electrical authority. Methods, assumptions and limits are in [docs/engineering/calculation-methods.md](docs/engineering/calculation-methods.md).
 
@@ -423,7 +423,7 @@ Projects are plain JSON files in your projects folder (or this browser's
 storage in the web version). The app does not encrypt them: use your
 operating system's disk encryption, and remember that cloud-synced folders and
 backups keep their own copies. To share a project for a bug report, use
-**Project → Share sample**: an anonymized copy without the client, site or
+**Project → arrow of Save → Share sample**: an anonymized copy without the client, site or
 people, with the same calculation results. See [docs/privacy.md](docs/privacy.md)
 for what is kept, a checklist before sharing, and the rules for contributors.
 
