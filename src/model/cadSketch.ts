@@ -7,7 +7,8 @@ import { mleaderNote, mleaderParts, mleaderSegments } from './cadMleader';
 import { pdsizeOf, type PointStyle } from './cadPoints';
 import { attdefAsText, attributePlacements, expandInsert, type CadBlockDef } from './cadBlocks';
 import { colourOut } from './cadColours';
-import { LINETYPES } from './cadLayerStyle';
+import { isBuiltinLinetype, LINETYPES } from './cadLayerStyle';
+import { customLinetypeOf, type CustomLinetype } from './cadLinetypes';
 import type { CadSketch, Project, SketchItem } from '../types';
 
 type Pt = [number, number];
@@ -748,7 +749,7 @@ export function itemAt(items: SketchItem[], at: Pt, tol: number, defs: CadBlockD
 
 /** Drawn items as the engine writes them into a DXF (drawing units). */
 export interface ShapeOut { layer: string; kind: 'line' | 'xline' | 'ray' | 'pline' | 'circle' | 'arc' | 'ellipse' | 'text' | 'mtext' | 'hatch' | 'point' | 'pointstyle' | 'insert' | 'blockdef' | 'attdef'; pts: Pt[]; mode?: number; name?: string; sc?: number; units?: number; items?: ShapeOut[]; tag?: string; prompt?: string; flags?: { invisible?: boolean; constant?: boolean; verify?: boolean; preset?: boolean; lock?: boolean }; atts?: ShapeOut[]; closed?: boolean; bulges?: number[]; r?: number; a0?: number; a1?: number; axis?: Pt; ratio?: number; text?: string; h?: number; rot?: number; just?: string; w?: number; lsp?: number; loops?: Pt[][]; solid?: boolean; lines?: { angle: number; base: Pt; offset: Pt; dashes: number[] }[]; id?: string; srcs?: string[]; hangle?: number; hscale?: number; color?: string; lt?: string; ltdash?: number[]; ltscale?: number; lw?: number }
-export function shapesOut(items: SketchItem[], metresPerUnit: number, defs: CadBlockDef[] = [], ltScale = 1): ShapeOut[] {
+export function shapesOut(items: SketchItem[], metresPerUnit: number, defs: CadBlockDef[] = [], ltScale = 1, linetypes?: readonly CustomLinetype[]): ShapeOut[] {
   const unitsPerMm = 0.001 / metresPerUnit;
   const kLt = Number.isFinite(ltScale) && ltScale > 0 ? ltScale : 1;
   const { fittings } = trayFittings(items, unitsPerMm);
@@ -817,11 +818,18 @@ export function shapesOut(items: SketchItem[], metresPerUnit: number, defs: CadB
   // A line's own colour, linetype and lineweight (none: by layer). The linetype is the drawing's own name, else the app's
   // (its pattern in paper mm at the plan's 1:100, as the hatches, in drawing units, for a drawing that has none of that name).
   const styleOf = (it: SketchItem): Pick<ShapeOut, 'color' | 'lt' | 'ltdash' | 'ltscale' | 'lw'> => {
-    const color = colourOut(it.color), lt = it.ltName ?? (it.lt ? it.lt.toUpperCase() : ''), dash = it.ltName || !it.lt ? [] : LINETYPES[it.lt]?.dash ?? [];
+    const color = colourOut(it.color);
+    const custom = it.lt && !isBuiltinLinetype(it.lt) ? customLinetypeOf(linetypes, it.lt) : undefined;
+    const lt = it.ltName ?? (custom ? custom.name : it.lt ? it.lt.toUpperCase() : '');
+    const signedDash = custom
+      ? (!it.ltName || it.ltName.toLowerCase() === custom.name.toLowerCase() ? custom.pattern : [])
+      : it.ltName || !it.lt || !isBuiltinLinetype(it.lt)
+        ? []
+        : LINETYPES[it.lt].dash.map((d, i) => (i % 2 ? -d : d));
     return {
       ...(color ? { color } : {}),
       ...(lt ? { lt } : {}),
-      ...(dash.length ? { ltdash: dash.map((d, i) => (i % 2 ? -d : d) * 100 * unitsPerMm * kLt) } : {}),
+      ...(signedDash.length ? { ltdash: signedDash.map((d) => d * 100 * unitsPerMm * kLt) } : {}),
       ...(lt && Math.abs(kLt - 1) > 1e-12 ? { ltscale: kLt } : {}),
       ...(it.lw && it.lw > 0 ? { lw: Math.round(it.lw * 100) } : {})
     };
@@ -831,7 +839,7 @@ export function shapesOut(items: SketchItem[], metresPerUnit: number, defs: CadB
 
 const attdefOut = (it: SketchItem): ShapeOut => ({ layer: it.layer, kind: 'attdef', pts: it.pts, text: it.text ?? '', h: it.h, rot: it.rot ?? 0, just: it.just ?? '', tag: it.tag ?? '', prompt: it.prompt ?? '', flags: { invisible: !!it.att?.invisible, constant: !!it.att?.constant, verify: !!it.att?.verify, preset: !!it.att?.preset, lock: !!it.att?.lock } });
 /** The drawing's own blocks as BLOCK records for the DXF: each with its objects (relative to the base point). */
-export const blockDefsOut = (defs: CadBlockDef[], metresPerUnit: number, ltScale = 1): ShapeOut[] => defs.map((d) => ({ layer: '', kind: 'blockdef', pts: [], name: d.name, units: d.units ?? 0, text: d.description ?? '', items: shapesOut(d.items, metresPerUnit, defs, ltScale) }));
+export const blockDefsOut = (defs: CadBlockDef[], metresPerUnit: number, ltScale = 1, linetypes?: readonly CustomLinetype[]): ShapeOut[] => defs.map((d) => ({ layer: '', kind: 'blockdef', pts: [], name: d.name, units: d.units ?? 0, text: d.description ?? '', items: shapesOut(d.items, metresPerUnit, defs, ltScale, linetypes) }));
 /** The drawing's point style for the DXF header ($PDMODE, $PDSIZE), written with the shapes. */
 export const pointStyleOut = (s: PointStyle): ShapeOut => ({ layer: '', kind: 'pointstyle', pts: [], mode: s.mode, r: pdsizeOf(s) });
 

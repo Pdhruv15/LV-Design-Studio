@@ -175,4 +175,34 @@ describe('cadPurge', () => {
     expect(parsePurgeKind('LT')).toBe('linetypes');
     expect(parsePurgeKind('nope')).toBeUndefined();
   });
+
+  it('purges unused loaded linetypes (including nested via unused blocks/layers) while protecting used ones and built-ins', () => {
+    let p: Project = {
+      ...base(),
+      cadLinetypes: [
+        { name: 'USED_OBJ', pattern: [8, -2] },
+        { name: 'USED_LAYER', pattern: [5, -2] },
+        { name: 'USED_NEW_PROP', pattern: [4, -1] },
+        { name: 'ONLY_IN_UNUSED_BLK', pattern: [6, -3] },
+        { name: 'UNUSED_LT', pattern: [10, -4] }
+      ],
+      cadLayerFile: { [FILE]: { props: { lt: 'USED_NEW_PROP' } } }
+    };
+    p = withSketchItems(p, FILE, [{ ...line('S1'), lt: 'USED_OBJ' }]);
+    p = withLayerStyle(p, FILE, 'LV-SKETCH', { lt: 'USED_LAYER' });
+    p = withBlockDef(p, FILE, { name: 'UNUSED_BLK', items: [{ id: 'b1', kind: 'line', layer: 'LV-SKETCH', pts: [[0, 0], [5, 0]], lt: 'ONLY_IN_UNUSED_BLK' }] });
+
+    expect(findUnused(p, FILE, { nested: false }).linetypes).toEqual(['UNUSED_LT']);
+    expect(findUnused(p, FILE, { nested: true }).linetypes).toEqual(['UNUSED_LT', 'ONLY_IN_UNUSED_BLK']);
+
+    const r = purgeAll(p, FILE, { nested: true });
+    expect(r.counts.linetypes).toBe(2);
+    expect(r.project.cadLinetypes?.map((l) => l.name)).toEqual(['USED_OBJ', 'USED_LAYER', 'USED_NEW_PROP']);
+
+    // Purging all loaded linetypes removes cadLinetypes cleanly.
+    const onlyUnused: Project = { ...base(), cadLinetypes: [{ name: 'DROP_ME', pattern: [5, -2] }] };
+    const r2 = purgeSelected(onlyUnused, FILE, { linetypes: ['DROP_ME'] });
+    expect(r2.counts.linetypes).toBe(1);
+    expect(r2.project.cadLinetypes).toBeUndefined();
+  });
 });

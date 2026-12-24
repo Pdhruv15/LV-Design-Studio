@@ -152,7 +152,8 @@ import { AttachDialog, RefLayersList, RefManager, useCadRefs } from './CadRefs';
 import { placeRef, placeRefExtras, refGeometry, refNear, type CadRef, type RefGeometry } from '../../model/cadRefs';
 import { readRefFile } from './refFiles';
 import { blockStandIn, standInHandle, standInsFor, takeOverNote, takeOverSummary, type BlockInfo, type TakeOverCtx } from '../../model/cadTakeOver';
-import { drawnLayers, effective, layerStylesOf, LINETYPES, matchedProps, styleOf, withProps, type ObjectProps } from '../../model/cadLayerStyle';
+import { drawnLayers, effective, layerStylesOf, matchedProps, styleOf, withProps, type ObjectProps } from '../../model/cadLayerStyle';
+import { linetypesOf, MAX_LIN_BYTES, mergeLinetypes, parseLin, withLinetypes } from '../../model/cadLinetypes';
 import { colourCss, colourLabel } from '../../model/cadColours';
 import { parseScript, SCRIPT_CANCEL, scriptEcho, scriptEnd, scriptEscStop, scriptFailure, scriptPickAsk, scriptRefusal, SCRIPT_UNCHANGED, type ScriptLine } from '../../model/cadScript';
 import { recordAlready, recordCancel, recordedText, recordPicked, recordPoint, RECORD_START, recordTyped, RECORD_VIEW_TOOLS, STOP_DROPPED, stopKept, STOP_NOT_RECORDING, STOP_NOTHING } from '../../model/cadRecord';
@@ -512,6 +513,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   const recording = () => (recRef.current && !scrRef.current ? recRef.current : null);
   const [scrStep, setScrStep] = useState(0);
   const scrFile = useRef<HTMLInputElement>(null);
+  const linFile = useRef<HTMLInputElement>(null);
   const onChange = (next: Project, message: string, join?: boolean) => {
     const s = scrRef.current;
     onChangeProp(next, message, join || (s?.stepped ? true : undefined));
@@ -1175,13 +1177,13 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   // A block of the drawing that the app's insert shows exactly stands in as one insert (one grip, taken over whole); its
   // definition is `defs` here, `loose` are the pieces of every object (what the tools that cut or flip take over).
   const [dwStand, setDwStand] = useState<{ key: string; items: SketchItem[]; loose: SketchItem[]; defs: CadBlockDef[] }>({ key: '', items: [], loose: [], defs: [] });
-  useEffect(() => { standCache.current.clear(); standNotes.current.clear(); blockCache.current.clear(); }, [view, projErased]);
+  useEffect(() => { standCache.current.clear(); standNotes.current.clear(); blockCache.current.clear(); }, [view, projErased, project.cadLinetypes]);
   useEffect(() => {
     if (!view || !pickedDw.length) { setDwStand((c) => (c.key ? { key: '', items: [], loose: [], defs: [] } : c)); return; }
     let live = true;
     void standInsOf(pickedDw).then((r) => { if (live) setDwStand({ key: dwKey, items: r.items, loose: r.loose, defs: r.defs }); }, () => {});
     return () => { live = false; };
-  }, [dwKey, view, projErased]); // eslint-disable-line react-hooks/exhaustive-deps -- by value
+  }, [dwKey, view, projErased, project.cadLinetypes]); // eslint-disable-line react-hooks/exhaustive-deps -- by value
   const dwItems = useMemo(() => (dwKey && dwStand.key === dwKey ? dwStand.items : []), [dwKey, dwStand]);
   const dwLoose = useMemo(() => (dwKey && dwStand.key === dwKey ? dwStand.loose : []), [dwKey, dwStand]);
   const dwDefs = useMemo(() => (dwKey && dwStand.key === dwKey ? dwStand.defs : []), [dwKey, dwStand]);
@@ -1506,7 +1508,8 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   const curColorProp = pickedSk.length && pickedSk.every((it) => it.color === pickedSk[0].color) ? pickedSk[0].color : newProps.color;
   const curLtProp = pickedSk.length && pickedSk.every((it) => it.lt === pickedSk[0].lt) ? pickedSk[0].lt : newProps.lt;
   const curLwProp = pickedSk.length && pickedSk.every((it) => it.lw === pickedSk[0].lw) ? pickedSk[0].lw : newProps.lw;
-  const propLabel = (patch: ObjectProps) => ('color' in patch ? colourLabel(patch.color) : 'lt' in patch ? (patch.lt ? LINETYPES[patch.lt].label : 'ByLayer') : patch.lw === undefined ? 'ByLayer' : `${patch.lw.toFixed(2)} mm`);
+  const loadedLinetypes = linetypesOf(project);
+  const propLabel = (patch: ObjectProps) => ('color' in patch ? colourLabel(patch.color) : 'lt' in patch ? linetypeLabel(patch.lt, loadedLinetypes) : patch.lw === undefined ? 'ByLayer' : `${patch.lw.toFixed(2)} mm`);
   const setProps = (patch: ObjectProps) => {
     if (!view) { cad.say('Open a drawing first.'); return; }
     const what = 'color' in patch ? 'Colour' : 'lt' in patch ? 'Linetype' : 'Lineweight';
@@ -1515,6 +1518,25 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       const n = pickedSk.length + pickedDw.length, mine = pickedSk.map((it) => withProps(it, patch)), msg = `${what} ${propLabel(patch)}: ${n} object${n === 1 ? '' : 's'} · ⌘Z to undo`;
       if (dwItems.length) changeStandIns(dwItems.map((it) => withProps(it, patch)), msg, mine); else change(mine.reduce((q, it) => updateSketch(q, view.file, it), project), msg);
     } else change(withNewProps(project, view.file, patch), `${what} of new objects: ${propLabel(patch)} · ⌘Z to undo`);
+  };
+  const loadLinFile = (name: string, text: string, size?: number) => {
+    if (size !== undefined && size > MAX_LIN_BYTES) {
+      cad.say(`LINETYPE  ${name}: the file is larger than 2 MB: not loaded.`);
+      return;
+    }
+    const parsed = parseLin(text);
+    const merged = mergeLinetypes(project.cadLinetypes, parsed.linetypes);
+    const parts: string[] = [];
+    if (merged.added.length) parts.push(`${merged.added.length} loaded (${merged.added.slice(0, 6).join(', ')}${merged.added.length > 6 ? '…' : ''})`);
+    if (merged.replaced.length) parts.push(`${merged.replaced.length} updated (${merged.replaced.slice(0, 6).join(', ')}${merged.replaced.length > 6 ? '…' : ''})`);
+    if (merged.keptBuiltin.length) parts.push(`built-in kept: ${merged.keptBuiltin.join(', ')}`);
+    if (parsed.skippedComplex.length) parts.push(`skipped text/shape: ${parsed.skippedComplex.join(', ')}`);
+    if (parsed.errors.length) parts.push(parsed.errors.length === 1 ? parsed.errors[0] : `${parsed.errors[0]} (+${parsed.errors.length - 1} more)`);
+    if (merged.added.length + merged.replaced.length > 0) {
+      change(withLinetypes(project, merged.linetypes), `LINETYPE  ${name}: ${parts.join(' · ')} · ⌘Z to undo`);
+    } else {
+      cad.say(`LINETYPE  ${name}: ${parts.length ? parts.join(' · ') : 'no linetypes found.'}`);
+    }
   };
   const applyColorCmd = (arg: string, fromPrompt: boolean) => {
     const r = parseColorInput(arg);
@@ -1527,17 +1549,22 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     setProps({ color: r.color });
   };
   const applyLinetypeCmd = (arg: string, fromPrompt: boolean) => {
-    const r = parseLinetypeInput(arg);
+    const r = parseLinetypeInput(arg, loadedLinetypes);
+    if (r.kind === 'load') {
+      setPropAsk(null);
+      linFile.current?.click();
+      return;
+    }
     if (r.kind === 'list') {
-      cad.say(linetypeListText());
+      cad.say(linetypeListText(loadedLinetypes));
       setPropAsk('linetype');
-      cad.say(linetypePrompt(curLtProp));
+      cad.say(linetypePrompt(curLtProp, loadedLinetypes));
       input.current?.focus();
       return;
     }
     if (r.kind === 'invalid') {
       cad.say(`LINETYPE  "${arg.trim()}" is not a linetype. Type ? to list them.`);
-      if (fromPrompt) cad.say(linetypePrompt(curLtProp));
+      if (fromPrompt) cad.say(linetypePrompt(curLtProp, loadedLinetypes));
       return;
     }
     setPropAsk(null);
@@ -1665,12 +1692,12 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     const shared = <K extends keyof ObjectProps>(k: K): ObjectProps[K] | 'varies' => { const v = new Set(pickedSk.map((it) => it[k])); return v.size > 1 ? 'varies' : [...v][0]; };
     return {
       layers: lRows.filter((r) => r.group === 'drawn').map((r) => ({ name: r.name, color: colourCss(r.color), on: r.on, freeze: r.freeze, lock: r.lock })), current: curLayer, picked: pickedSk.length, blocks: defs.map((d) => d.name),
-      props: pickedSk.length ? { color: shared('color'), lt: shared('lt'), lw: shared('lw') } : newProps, mleaderStyles: { names: mleaderStylesOf(project).styles.map((x) => x.name), current: mleaderStylesOf(project).current },
+      props: pickedSk.length ? { color: shared('color'), lt: shared('lt'), lw: shared('lw') } : newProps, ...(project.cadLinetypes?.length ? { linetypes: project.cadLinetypes.map((l) => l.name) } : {}), mleaderStyles: { names: mleaderStylesOf(project).styles.map((x) => x.name), current: mleaderStylesOf(project).current },
       dimStyles: { names: dimStylesOf(project).styles.map((x) => x.name), current: dimStylesOf(project).current, ...(pickedDimStyle(pickedSk) ? { picked: pickedDimStyle(pickedSk) } : {}) },
       textStyles: { names: textStylesOf(project).styles.map((x) => x.name), current: textStylesOf(project).current }, textH: textHeightInfo(pickedSk, currentTextStyle(project).heightMm || anno.textMm, unitsPerPaperMm(anno, units.factor)),
       dimLayer: dimLayerSetting(project, view.file), mlLayer: mleaderLayerSetting(project, view.file), scales: scalesOf(project), vp: vpState
     };
-  }, [view, lRows, curLayer, pickedSk, newProps, defs, project.plot?.scales, project.cadMleaderStyles, project.cadDimStyles, project.cadTextStyles, project.cadAnno, units.factor, project.cadLayerFile, vpState?.locked, vpState?.frame]); // eslint-disable-line react-hooks/exhaustive-deps -- the scale list, not the whole project
+  }, [view, lRows, curLayer, pickedSk, newProps, defs, project.plot?.scales, project.cadMleaderStyles, project.cadDimStyles, project.cadTextStyles, project.cadAnno, project.cadLinetypes, units.factor, project.cadLayerFile, vpState?.locked, vpState?.frame]); // eslint-disable-line react-hooks/exhaustive-deps -- the scale list, not the whole project
   // Set by what it says, not by identity: the page draws on every mouse move, and the ribbon redraws with what it sets.
   const ribbonKey = JSON.stringify(ribbonInfo);
   useEffect(() => { cad.setRibbonInfo(ribbonInfo); }, [ribbonKey]); // eslint-disable-line react-hooks/exhaustive-deps -- by value
@@ -2185,7 +2212,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       } else {
         const { pieces, truncated } = await explodeObjects(view, [target.handle]);
         // Hatches keep the drawing's pattern lines (at 1:100, as drawn hatches are spaced).
-        const r = cropPieces(pieces[target.handle] ?? [], outline, side, hatchLookup(view, 0.1 / units.factor));
+        const r = cropPieces(pieces[target.handle] ?? [], outline, side, hatchLookup(view, 0.1 / units.factor), project.cadLinetypes);
         if (r.error) { again(r.error); return; }
         const next = r.items!.reduce((q, x) => addSketch(q, file, x).project, withErased(project, file, [target.handle]));
         change(next, `CROP  ${cropNote(r)}${truncated ? ' (a very large array: its first 200,000 pieces)' : ''} · original block erased · ⌘Z to undo`);
@@ -2204,7 +2231,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       // Exact pieces: ellipses, notes, hatch patterns and dimensions come whole; sized in the current annotation scale and dimension style.
       const blocks = need.filter((o) => o.kind === 'Block');
       const [{ pieces }, infos] = await Promise.all([explodeObjects(view, need.map((o) => o.handle), { exact: true }), blocks.length ? blockInsertsOf(view, blocks.map((o) => o.handle)).catch(() => ({} as Record<string, BlockInfo>)) : Promise.resolve({} as Record<string, BlockInfo>)]);
-      const p = projRef.current, st = currentDimStyle(p), k = unitsPerPaperMm(annoOf(p), units.factor), ctx: TakeOverCtx = { unit: k, dim: { look: lookOf(st, k), textH: st.textMm * k } };
+      const p = projRef.current, st = currentDimStyle(p), k = unitsPerPaperMm(annoOf(p), units.factor), ctx: TakeOverCtx = { unit: k, dim: { look: lookOf(st, k), textH: st.textMm * k }, linetypes: p.cadLinetypes };
       for (const o of need) {
         const mine = pieces[o.handle] ?? pieces[o.handle.toUpperCase()] ?? (need.length === 1 ? Object.values(pieces).flat() : []);
         cache.set(o.handle, standInsFor(o.handle, mine, ctx));
@@ -2215,7 +2242,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     const byLoose = new Map(objs.map((o): [string, SketchItem[]] => [o.handle, cache.get(o.handle) ?? []]));
     const whole = new Map<string, NonNullable<ReturnType<typeof blockStandIn>>>();
     for (const o of objs) {
-      const info = blockCache.current.get(o.handle), w = info && view ? blockStandIn(o.handle, info, blockDefsOf(projRef.current, view.file), view.info.units) : null;
+      const info = blockCache.current.get(o.handle), w = info && view ? blockStandIn(o.handle, info, blockDefsOf(projRef.current, view.file), view.info.units, projRef.current.cadLinetypes) : null;
       if (w) whole.set(o.handle, w);
     }
     const by = new Map(objs.map((o): [string, SketchItem[]] => [o.handle, whole.has(o.handle) ? [whole.get(o.handle)!.insert] : byLoose.get(o.handle)!]));
@@ -2347,7 +2374,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       const tags = wired.map((w) => ({ layer: TAG_LAYER, kind: 'text' as const, pts: [[w.tagAt[0] / units.factor, w.tagAt[1] / units.factor] as Pt], text: w.tag, h: textH * 0.6, rot: 0 }));
       const refLines = c.bind ? xr.bound() : [];
       const drawn = c.drawn ? sketch : [];
-      const bytes = await drawingWithDevices(view, out, [...shapesOut(drawn, units.factor, undefined, ltScale), ...blockDefsOut(defs, units.factor, ltScale), pointStyleOut(pointStyleOf(project)), ...symbols, ...wires, ...tags, ...refLines], c.as, erasedKey ? erasedKey.split(',') : [], c.version);
+      const bytes = await drawingWithDevices(view, out, [...shapesOut(drawn, units.factor, undefined, ltScale, project.cadLinetypes), ...blockDefsOut(defs, units.factor, ltScale, project.cadLinetypes), pointStyleOut(pointStyleOf(project)), ...symbols, ...wires, ...tags, ...refLines], c.as, erasedKey ? erasedKey.split(',') : [], c.version);
       const over = again && c.path ? window.lvds?.files?.overwriteBinary : undefined;
       let r: { message: string; path?: string; name: string } | null;
       if (over && c.path) { await over({ file: c.path, bytes, bak: draft.keepBak }); r = { message: `Saved ${c.name}`, path: c.path, name: c.name }; }
@@ -2415,7 +2442,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
         const items = pickedSk.length ? pickedSk : selSketch ? [selSketch] : [];
         if (!items.length && !pickedItems.length) { cad.say('WBLOCK  Pick the drawn objects or devices first, then WBLOCK.'); return; }
         const { devs, symbols } = devicesOut(pickedItems);
-        const bytes = await drawingWithDevices({ bytes: new TextEncoder().encode(toDxf([])) }, devs, [...shapesOut(items, units.factor, undefined, ltScale), ...blockDefsOut(defs, units.factor, ltScale), pointStyleOut(pointStyleOf(project)), ...symbols], 'dxf');
+        const bytes = await drawingWithDevices({ bytes: new TextEncoder().encode(toDxf([])) }, devs, [...shapesOut(items, units.factor, undefined, ltScale, project.cadLinetypes), ...blockDefsOut(defs, units.factor, ltScale, project.cadLinetypes), pointStyleOut(pointStyleOf(project)), ...symbols], 'dxf');
         say(await saveBinary(`${base} - objects.dxf`, bytes, 'DXF drawing', 'dxf', 'application/dxf', { output: 'cadDrawing', project }));
         return;
       }
@@ -3635,7 +3662,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       if (!list.length) { cad.say(`INSERT  "${name}" has nothing the app can draw.`); return; }
       // A block the app's insert shows exactly: the same definition as when the block is taken over, base point and attributes kept.
       const info = (await blockInsertsOf(view, [ins.handle]).catch(() => ({} as Record<string, BlockInfo>)))[ins.handle.toUpperCase()];
-      const exact = info ? blockStandIn(ins.handle, info, blockDefsOf(project, view.file), view.info.units)?.def : undefined;
+      const exact = info ? blockStandIn(ins.handle, info, blockDefsOf(project, view.file), view.info.units, project.cadLinetypes)?.def : undefined;
       startInsert(exact ?? defFromPieces(name, list, undefined, view.info.units));
     } catch (e) { cad.say(`INSERT  ${e instanceof Error ? e.message : String(e)}`); }
   }
@@ -5162,7 +5189,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     if (propAsk) {
       if (!raw) {
         const keep = propAsk === 'color' ? `COLOR  Kept ${colourLabel(curColorProp)}.`
-          : propAsk === 'linetype' ? `LINETYPE  Kept ${linetypeLabel(curLtProp)}.`
+          : propAsk === 'linetype' ? `LINETYPE  Kept ${linetypeLabel(curLtProp, loadedLinetypes)}.`
           : propAsk === 'lweight' ? `LWEIGHT  Kept ${lineweightLabel(curLwProp)}.`
           : `LTSCALE  Kept ${formatLtScale(ltScale)}.`;
         setPropAsk(null); cad.say(keep); return;
@@ -5599,7 +5626,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       layon: () => allLayers('LAYON', { on: true }, 'on'),
       laythw: () => allLayers('LAYTHW', { freeze: false }, 'thawed'),
       color: () => { if (!view) { cad.say('COLOR  Open a drawing first.'); return; } setPropAsk('color'); cad.say(colorPrompt(curColorProp)); input.current?.focus(); },
-      linetype: () => { if (!view) { cad.say('LINETYPE  Open a drawing first.'); return; } setPropAsk('linetype'); cad.say(linetypePrompt(curLtProp)); input.current?.focus(); },
+      linetype: () => { if (!view) { cad.say('LINETYPE  Open a drawing first.'); return; } setPropAsk('linetype'); cad.say(linetypePrompt(curLtProp, loadedLinetypes)); input.current?.focus(); },
       lweight: () => { if (!view) { cad.say('LWEIGHT  Open a drawing first.'); return; } setPropAsk('lweight'); cad.say(lineweightPrompt(curLwProp)); input.current?.focus(); },
       ltscale: () => { if (!view) { cad.say('LTSCALE  Open a drawing first.'); return; } setPropAsk('ltscale'); cad.say(ltScalePrompt(ltScale)); input.current?.focus(); },
       alignDevices: () => { if (pickedItems.length < 2) cad.say(`${c}  Select two or more devices first.`); else editDevices(c === 'ALIGNV' ? 'column' : c === 'SPACE' ? 'space' : 'row'); },
@@ -7083,7 +7110,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
 
   /** The drawing: on the Model tab, or inside the viewport worked in on a layout (fitted to its window). */
   const drawCanvas = (vpProps?: Pick<React.ComponentProps<typeof CadCanvas>, 'fitBox' | 'fixed' | 'onView'>) => (
-            <CadCanvas view={view!} fadeExcept={reWork} draft={snapDraft} cursorMode={cursorMode} hover={hover} cutAway={cutPiece && edgeLine ? [{ ...cutPiece, id: edgeLine.id }] : undefined} meets={addPiece ? [addPiece[1]] : undefined} shadowDevices={shadow?.devs.length ? shadow.devs : undefined} movingPoints={stretchLook?.pts} panLeft={tool === 'pan'} pointStyle={pointStyleOf(project)} blocks={defsAll} onDrop={dropBlock} hidden={hidden} layersOn={layersOn} extents={fitExtents} toggles={snapToggles} gridDots={cad.gridDots} fitKey={cad.fitKey} onCursor={(at, snap, pixel) => setCursor({ at, snap, pixel })} onClick={click} marks={objectArea ? { points: result.points, closed: true } : marks} highlight={highlight} devices={devices} wiring={canvasWiring} sketch={sketch} selectedSketch={[...pickedSk.map((it) => it.id), ...(stretchLook?.sk.map((it) => it.id) ?? []), ...(tool === 'containment' && containmentSegment ? [containmentSegment] : [])]} extraSnaps={snapExtra} preview={[...preview, ...approvedElvRoutes, ...activeRoutePreview, ...emRoutes, ...sockSkipLines, ...(grip && cursor.at ? srcAll.filter((x) => x.id === grip.id).map((x) => gripMoved(x, grip.i, cursor.at!)) : []), ...(arlLine.length === 2 ? [{ id: '_arl', layer: '', kind: 'line' as const, pts: arlLine }] : [])]} unitsPerMm={0.001 / units.factor} ltScale={ltScale} labels={routeLabels} covers={elv?.covers} gaps={elv?.gaps}
+            <CadCanvas view={view!} fadeExcept={reWork} draft={snapDraft} cursorMode={cursorMode} hover={hover} cutAway={cutPiece && edgeLine ? [{ ...cutPiece, id: edgeLine.id }] : undefined} meets={addPiece ? [addPiece[1]] : undefined} shadowDevices={shadow?.devs.length ? shadow.devs : undefined} movingPoints={stretchLook?.pts} panLeft={tool === 'pan'} pointStyle={pointStyleOf(project)} blocks={defsAll} onDrop={dropBlock} hidden={hidden} layersOn={layersOn} extents={fitExtents} toggles={snapToggles} gridDots={cad.gridDots} fitKey={cad.fitKey} onCursor={(at, snap, pixel) => setCursor({ at, snap, pixel })} onClick={click} marks={objectArea ? { points: result.points, closed: true } : marks} highlight={highlight} devices={devices} wiring={canvasWiring} sketch={sketch} selectedSketch={[...pickedSk.map((it) => it.id), ...(stretchLook?.sk.map((it) => it.id) ?? []), ...(tool === 'containment' && containmentSegment ? [containmentSegment] : [])]} extraSnaps={snapExtra} preview={[...preview, ...approvedElvRoutes, ...activeRoutePreview, ...emRoutes, ...sockSkipLines, ...(grip && cursor.at ? srcAll.filter((x) => x.id === grip.id).map((x) => gripMoved(x, grip.i, cursor.at!)) : []), ...(arlLine.length === 2 ? [{ id: '_arl', layer: '', kind: 'line' as const, pts: arlLine }] : [])]} unitsPerMm={0.001 / units.factor} ltScale={ltScale} linetypes={project.cadLinetypes} labels={routeLabels} covers={elv?.covers} gaps={elv?.gaps}
               numbersTyped={valuesTyped} dtagMarks={dtagInfo} swGone={swGone} layerStyle={styles} refs={cmpRefs} refSnap={snapRef} windowSelect={tool === 'none' || tool === 'stretch' || tool === 'zoomwin' || tool === 'selsim' || (PICK_FIRST.includes(tool) && edPhase === 'pick') || ((tool === 'mleaderalign' || tool === 'mleadercollect') && ml?.step === 'pick') || ((tool === 'qdim' || tool === 'dimspace' || tool === 'dimbreak') && dq?.step === 'pick') || (tool === 'tcount' && tc?.step === 'pick') || (tool === 'dtag' && dt?.step === 'pick') || ((tool === 'lensum' || tool === 'lentxt' || tool === 'traytag') && lw?.step === 'pick')} onWindow={pickWindow} onContext={contextAt} onDouble={doubleClick} zoom={zoomReq} onZoomMenu={zoomMenu}
               grips={gripList} hotGrip={gripOf(hotGrip)} pickedObjects={pickedDwIds} onGripStart={(k) => setGrip(gripList[k] ? { id: gripList[k].id, i: gripList[k].i } : null)}
               onGripEnd={(k, at, moved) => {
@@ -7185,7 +7212,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
                     if (theirs.length && !changeStandIns(theirs, `${what} · ⌘Z to undo`, mine)) return;
                     if (!theirs.length) change(mine.reduce((q, it) => updateSketch(q, fileOf(), it), project), `${what} · ⌘Z to undo`);
                   }}
-                  onCurrent={setCurrentLayer} newProps={newProps} onNewProps={setProps} onTextMm={(mm) => change({ ...project, cadAnno: { ...anno, textMm: mm } }, `Annotation: ${mm} mm text at 1:${anno.scale} · ⌘Z to undo`)}
+                  onCurrent={setCurrentLayer} newProps={newProps} linetypes={project.cadLinetypes} onNewProps={setProps} onTextMm={(mm) => change({ ...project, cadAnno: { ...anno, textMm: mm } }, `Annotation: ${mm} mm text at 1:${anno.scale} · ⌘Z to undo`)}
                   titleBlock={tb ? { name: project.titleTemplates?.find((x) => x.id === tbIdOf(view.file))?.name ?? '', fields: TB_FIELDS, onField: (f) => { cad.setTextPreset({ text: f, h: 2.5, layer: TB_LAYERS.field }); cad.setTool('text'); cad.say(`TEXT  Click where ${f} goes:`); }, onSave: () => { const r = saveTitleBlockFromCad(project, view.file); if (r.project !== project) change(r.project, r.message); else cad.say(r.message); } } : undefined}
                   bare />}
           {(pickedName || result) && <>
@@ -7442,7 +7469,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
             onClose={() => cad.setShowBlocks(false)} />
         )}
         {showLM && view && (
-          <LayerPalette file={view.file} rows={lRows} current={curLayer} states={layerFile.states ?? []} isolated={!!layerFile.iso}
+          <LayerPalette file={view.file} rows={lRows} current={curLayer} states={layerFile.states ?? []} isolated={!!layerFile.iso} linetypes={project.cadLinetypes}
             viewport={sheetL && vpTarget ? { name: vpName(vps, vpTarget.id), frozen: (l) => isFrozen(vpTarget, l), toggle: (l) => patchVp(vpTarget, toggleFrozen(vpTarget, l), `${l} ${isFrozen(vpTarget, l) ? 'thawed' : 'frozen'} here`) } : undefined}
             onApply={(rows, patch) => layerChange(applyLayerPatch(project, view.file, rows, patch), `${layerNames(rows)} changed`)}
             onNew={addLayer}
@@ -7657,6 +7684,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
         onOpen={pickLayout} onRename={managerActs.rename} onCopy={managerActs.copy} onMove={managerActs.move} onDelete={managerActs.remove} onApplySetup={managerActs.apply} onNew={() => addDrawingLayout(true)} onClose={() => setLayoutDlg(null)} />}
       {layoutDlg === 'scales' && <ScaleListDialog scales={scalesOf(project)} onClose={() => setLayoutDlg(null)} onSave={(list) => change(withScales(project, list), `SCALELISTEDIT  ${list.length} scales in the list · ⌘Z to undo`)} />}
       <input ref={scrFile} type="file" accept=".scr,.txt" hidden aria-label="Script file" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) startScript(f.name, await f.text()); }} />
+      <input ref={linFile} type="file" accept=".lin" hidden aria-label="Linetype file" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ''; if (!f) return; if (f.size > MAX_LIN_BYTES) { loadLinFile(f.name, '', f.size); return; } loadLinFile(f.name, await f.text(), f.size); }} />
       {publishing && <PublishDialog project={project} run={calcRun} current={sheetL?.id} ticked={layouts.map((x) => x.id)} onClose={() => setPublishing(false)} onChange={(p) => onChange(p, 'Sheets issued · ⌘Z to undo')} onStatus={onStatus} onOpen={(id) => { setPublishing(false); onSheet?.(id); }} />}
       {folderDlg && <PlansFromFolder project={project} folder={folderDlg.folder} files={folderDlg.files} onApply={applyFolder} onClose={() => setFolderDlg(null)} />}
       {showXR && view && <RefManager file={view.file} level={floor ? floorLabel(project.building, floor) : undefined} x={xr} onAttach={() => void startAttach()} onClip={startClip} onBind={() => { setShowXR(false); const c = copyOf(/^DXF/i.test(view.info.format) ? 'dxf' : 'dwg', true); if (c) void writeCopy({ ...c, path: undefined }, false, false); }} onClose={() => setShowXR(false)} />}

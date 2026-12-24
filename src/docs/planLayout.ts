@@ -289,7 +289,7 @@ function drawnOn(p: Project, file: string, k: number): Drawn[] {
     if (it.tray || it.cable || !it.pts.length) continue;
     const st = styleOf(styles, it.layer);
     if (st.hidden || st.freeze || st.noPrint) continue;
-    const ef = effective(it, styles);
+    const ef = effective(it, styles, p.cadLinetypes);
     const m: SketchItem = {
       ...it, pts: it.pts.map(([x, y]): Pt => [x * k, y * k]), ...(it.r !== undefined ? { r: it.r * k } : {}), ...(it.h !== undefined ? { h: it.h * k } : {}),
       ...(it.look ? { look: scaleLook(it.look, k) } : {})

@@ -21,7 +21,7 @@ const LISTS = ['cadSketch', 'cadBlockDefs'] as const;
 /** …and maps keyed by the drawing file (lower case). */
 const MAPS = ['cadErased', 'cadLayouts', 'cadRefs', 'cadLayerStyle', 'cadLayerFile', 'cadPlanUnits'] as const;
 /** Drawing settings that belong to no single drawing. */
-const SHARED = ['cadTextStyles', 'cadDimStyles', 'cadMleaderStyles', 'cadPointStyle', 'cadPatterns', 'cadAnno', 'cadRefEdit'] as const;
+const SHARED = ['cadTextStyles', 'cadDimStyles', 'cadMleaderStyles', 'cadPointStyle', 'cadPatterns', 'cadLinetypes', 'cadAnno', 'cadRefEdit'] as const;
 /** Every project field that goes to the .lvplan. Devices, wiring, routes and what blocks and layers mean
  * electrically stay in the project (decision P1): the calculations, revision compare, BOQ and MCP tools read them. */
 export const PLAN_FIELDS = [...LISTS, ...MAPS, ...SHARED] as const;
