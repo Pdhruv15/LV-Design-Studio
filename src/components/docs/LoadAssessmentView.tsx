@@ -11,6 +11,10 @@ import {
 import { catalog } from '../../database/catalog';
 import { laLink } from '../../calc/loadAssessmentLink';
 import { createMdbFromAssessment, LA_MDB, mdbStep } from '../../calc/loadAssessmentMdb';
+import type { LaGroup } from '../../calc/loadGroups';
+import { workbookBytes } from '../../docs/formWorkbook';
+import { loadGroupWorkbook } from '../../docs/loadGroupWorkbook';
+import { safeFileName, saveBinary } from '../../util/files';
 import { txSizeChoices, type TxSizeList } from '../../calc/sizeLists';
 import { txt } from '../../util/format';
 import { LinkStrip } from './LoadAssessmentLink';
@@ -116,6 +120,15 @@ export default function LoadAssessmentView({ project, onChange, onStatus, onOpen
       + (to && r?.tx && r.tx.duty > 1 ? `. The assessment needs ${r.tx.duty} duty transformers: pick “New MDBs” to spread the feeders over them` : ''));
   };
 
+  const exportGroup = async (g: LaGroup, letter: string) => {
+    try {
+      const m = await saveBinary(`${safeFileName(project.name)} - load group ${letter} ${safeFileName(g.name)}.xlsx`, await workbookBytes(loadGroupWorkbook(g, letter, project.name)), 'Excel', 'xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', { output: 'sheetsWorkbook', project });
+      if (m) onStatus(m);
+    } catch (e) {
+      onStatus(`Could not save the load group: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  };
+
   if (!a || !r) {
     return (
       <Page title="Load assessment" intro="Maximum demand, transformers and generator from the building type, its area schedule and the services it needs — before any load schedule exists. Pick a building type to start; everything can be edited.">
@@ -203,7 +216,6 @@ export default function LoadAssessmentView({ project, onChange, onStatus, onOpen
           </div>
         </section>
       )}
-      {kpis}
       <div className="lg-tabs la-tabs" role="tablist">
         {([['type', 'Building type'], ['groups', 'Load groups'], ['supply', 'Maximum demand & supply']] as const).map(([k, l], i) => (
           <button key={k} className={`lg-tab${tab === k ? ' on' : ''}`} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}><span className="la-n">{i + 1}</span>{l}</button>
@@ -245,7 +257,7 @@ export default function LoadAssessmentView({ project, onChange, onStatus, onOpen
       {tab === 'groups' && (grouped ? (
             <section className="card la-sec">
               <h4><span className="la-n">2</span>Load groups <span className="m">step 1 — the load; supply comes later</span></h4>
-              <LoadGroupsSheet a={a} r={r} onChange={set} />
+              <LoadGroupsSheet a={a} r={r} onChange={set} onExportGroup={(g, letter) => void exportGroup(g, letter)} />
             </section>
           ) : (<>
           <section className="card la-sec">
@@ -391,7 +403,8 @@ export default function LoadAssessmentView({ project, onChange, onStatus, onOpen
           </section>
           </>))}
 
-      {tab === 'supply' && (
+      {tab === 'supply' && (<>
+          {kpis}
           <section className="card la-sec">
             <div className="la-two"><div>
             <table className="bi-table la-table">
@@ -474,7 +487,7 @@ export default function LoadAssessmentView({ project, onChange, onStatus, onOpen
             </div>
             </div></div>
           </section>
-      )}
+      </>)}
     </Page>
   );
 }

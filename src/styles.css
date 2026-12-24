@@ -2847,13 +2847,18 @@ input.cad-dlg-ali{width:64px}
 .lg-table .bi-num{width:58px;text-align:right}
 .lg-sum{table-layout:fixed;font-size:12px}
 .lg-sum th,.lg-sum td{padding:2px 3px;overflow:hidden;text-overflow:ellipsis}
-.lg-sum th{font-size:11px}
-.lg-sum td.l{white-space:normal}
+.lg-sum th{font-size:11px;overflow:visible;text-overflow:clip}
+.lg-sum td.l{white-space:normal;overflow-wrap:anywhere}
+.lg-sum .linkish{margin:0;padding:0;text-align:left}
 .lg-sum .field{display:block}
 .lg-sum .bi-num,.lg-sum .bi-text{width:100% !important;min-width:0;box-sizing:border-box;padding:2px 4px}
+.lg-sum textarea.bi-text{display:block;resize:none;field-sizing:content}
 .lg-res{width:min(560px,100%);margin-left:auto;margin-top:var(--space-2);border-collapse:collapse}
-.lg-res td{border:1px solid var(--line);padding:3px 8px;background:var(--panel)}
+.lg-res td,.lg-res th{border:1px solid var(--line);padding:3px 8px;background:var(--panel)}
+.lg-res th{background:var(--p2);color:var(--mut);font-weight:600}
+.lg-res th:first-child{text-align:left}
 .lg-res td.v{text-align:right;font-variant-numeric:tabular-nums;width:120px}
 .lg-res td.u{color:var(--mut);width:60px}
-.lg-res tr.hi td.v{background:color-mix(in srgb,var(--acc) 20%,var(--panel));font-weight:700}
+.lg-res td.v .bi-num{width:80px;text-align:right}
+.lg-res tr.hi td{background:color-mix(in srgb,var(--acc) 20%,var(--panel));font-weight:700}
 .lg-hint{color:var(--mut);font-size:var(--fs-xs);margin:var(--space-2) 0 0}

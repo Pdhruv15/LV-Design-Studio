@@ -18,6 +18,14 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.590', date: '2026-12-24',
+    items: [
+      { title: 'Load assessment: shorter Summary', text: 'The Summary of the load groups is now a short table with diversified kW and essential %, kVA and kW per group. A separate Project maximum demand table below it shows the spare load, maximum demand, rated current, essential load and generator.' },
+      { title: 'Load assessment: group totals in kW and Excel', text: 'A group sheet now gives its totals and essential load in kW as well as kVA, and Export Excel saves the group with one sheet per unit type.' },
+      { title: 'Load assessment: result figures on one tab', text: 'The six result figures are now only on Maximum demand & supply. Start load assessment on the Building page opens on group sheets.' }
+    ]
+  },
+  {
     version: '2.587', date: '2026-12-24',
     items: [
       { title: 'MCP button on every project page', text: 'MCP and its copy button are now in the top bar, after Assistant, on every page of a project. In Design CAD they moved from the command line to the status bar, after Drafting settings. They work as before: desktop app only, off until you turn it on.' }

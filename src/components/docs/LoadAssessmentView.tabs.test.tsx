@@ -1,0 +1,80 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { sampleProject } from '../../data/sampleProject';
+import { DEFAULT_TYPES, newAssessment, withGroups, type LoadAssessment } from '../../calc/loadAssessment';
+import type { Project } from '../../types';
+import LoadAssessmentView from './LoadAssessmentView';
+
+const saved = vi.hoisted(() => ({ saveBinary: vi.fn(async (name: string, _bytes: Uint8Array) => `Saved ${name}`) }));
+vi.mock('../../util/files', async (orig) => ({ ...(await orig<typeof import('../../util/files')>()), saveBinary: saved.saveBinary }));
+// The sheet itself is tested on its own; here only what the page does with its export button.
+vi.mock('./LoadGroupsSheet', () => ({
+  LoadGroupsSheet: ({ a, onExportGroup }: { a: LoadAssessment; onExportGroup?: (g: NonNullable<LoadAssessment['groups']>[number], letter: string) => void }) =>
+    <button onClick={() => onExportGroup?.(a.groups![0], 'A')}>Export group</button>
+}));
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+vi.setConfig({ testTimeout: 30000 });
+
+let host: HTMLDivElement;
+let root: Root;
+beforeEach(() => { localStorage.clear(); saved.saveBinary.mockClear(); host = document.createElement('div'); document.body.append(host); });
+afterEach(() => { act(() => root?.unmount()); host.remove(); localStorage.clear(); });
+const show = async (a: LoadAssessment, onStatus: (m: string) => void = () => {}) => {
+  const project: Project = { ...sampleProject, name: 'Demo: Tower', building: undefined, loadAssessment: a };
+  await act(async () => { root = createRoot(host); root.render(<LoadAssessmentView project={project} onChange={() => {}} onStatus={onStatus} />); });
+};
+const text = () => document.body.textContent ?? '';
+async function until(what: string, isTrue: () => boolean) {
+  const giveUp = Date.now() + 20000;
+  while (!isTrue()) {
+    if (Date.now() > giveUp) throw new Error(`Still waiting for ${what}. On screen: ${text()}`);
+    await act(async () => { await new Promise((r) => { setTimeout(r, 20); }); });
+  }
+}
+const tab = async (label: string) => { await act(async () => [...document.querySelectorAll<HTMLButtonElement>('[role="tab"]')].find((b) => b.textContent?.endsWith(label))!.click()); };
+const press = async (label: string) => { await act(async () => [...document.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === label)!.click()); };
+const a = newAssessment(DEFAULT_TYPES[0], {}, { types: [] });
+
+describe('Load assessment: the three tabs', () => {
+  it('shows the result strip only on Maximum demand & supply, under the tab bar', async () => {
+    await show(a);
+    const strip = () => document.querySelector('.la-kpis.strip');
+    expect(strip()).toBeNull();
+    await tab('Load groups');
+    expect(strip()).toBeNull();
+    await tab('Maximum demand & supply');
+    expect(strip()?.textContent).toContain('Maximum demand kVA');
+    expect(strip()?.previousElementSibling?.getAttribute('role')).toBe('tablist');
+  });
+
+  it('keeps the area schedule for an assessment saved without group sheets', async () => {
+    await show(a);
+    await tab('Load groups');
+    expect(document.querySelector('.la-area')).not.toBeNull();
+    expect(text()).toContain('Area schedule');
+  });
+
+  it('saves a load group as an Excel file named after the project and the group', async () => {
+    const onStatus = vi.fn();
+    await show(withGroups(a), onStatus);
+    await tab('Load groups');
+    await press('Export group');
+    await until('the status', () => onStatus.mock.calls.length > 0);
+    expect(saved.saveBinary.mock.calls[0][0]).toBe('Demo-Tower - load group A Project-loads.xlsx');
+    expect(saved.saveBinary.mock.calls[0][1].length).toBeGreaterThan(0);
+    expect(onStatus).toHaveBeenCalledWith('Saved Demo-Tower - load group A Project-loads.xlsx');
+  });
+
+  it('reports a failed save', async () => {
+    saved.saveBinary.mockRejectedValueOnce(new Error('disk full'));
+    const onStatus = vi.fn();
+    await show(withGroups(a), onStatus);
+    await tab('Load groups');
+    await press('Export group');
+    await until('the status', () => onStatus.mock.calls.length > 0);
+    expect(onStatus).toHaveBeenCalledWith('Could not save the load group: disk full');
+  });
+});
