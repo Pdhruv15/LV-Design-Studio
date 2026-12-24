@@ -10,12 +10,13 @@ import { LUMINAIRES, roomLighting, roomLightingDefaults, type RoomLightingResult
 import { PLAN_H, PLAN_W, VILLA_PLANS, roomOutline, type PlanRoom } from './villaPlans';
 import type { LvPoint } from './cadDevices';
 import { pvToSld } from './pvFeeder';
+import { villaSpec } from './villaSpec';
 import { DEFAULT_INVERTER, DEFAULT_PANEL, PV_DEFAULTS, sizePv, type PvSystem } from '../calc/solar';
 
 /** The sample projects in docs/samples, made with the app's own functions, fixed ids and dates, so the files can be compared
  * byte for byte (villaSamples.test.ts); `npm run samples` writes them again.
- *  1. A G+1 villa: load schedule, SLD, voltage drop, short circuit, cable schedule, BOQ, lightning assessment, solar PV, floor plans and
- *     lighting. All read the same boards, circuits and rooms, so they cannot differ.
+ *  1. A G+1 villa: load schedule, SLD, voltage drop, short circuit, cable schedule, BOQ, lightning assessment, solar PV, floor plans,
+ *     lighting and specification. All read the same boards, circuits and rooms, so they cannot differ.
  *  2. A 3-bedroom villa: a load assessment by room, W/m² per category. */
 export const VILLA_FILE = '01-villa.lvds';
 export const ASSESSMENT_FILE = '02-villa-load-assessment.lvds';
@@ -166,7 +167,9 @@ export function villaSample(): Project {
   };
   const pv = pvToSld(villa, VILLA_PV, sizePv(VILLA_PV, villa.voltageV), mdb.id)!;
   // The breaker of the solar study (1.25 × the inverter current) and a cable with a low voltage rise, as typed in practice.
-  return fixed({ ...pv.project, feeders: pv.project.feeders.map((f) => (f.generation ? { ...f, breakerRatingA: 32, breakerIcuKa: 25, cableCsaMm2: 10 } : f)) }, 'sample-villa');
+  const done: Project = { ...pv.project, feeders: pv.project.feeders.map((f) => (f.generation ? { ...f, breakerRatingA: 32, breakerIcuKa: 25, cableCsaMm2: 10 } : f)) };
+  const rooms = LIGHTING.map(({ room, luminaire, targetLux, result }) => ({ name: room.name, luxTarget: targetLux, lux: result.achievedLux, count: result.count, light: luminaire.label }));
+  return fixed({ ...done, spec: villaSpec(done, rooms) }, 'sample-villa');
 }
 
 // ---- 2. 3-bedroom villa: load assessment ----------------------------------------------------------------------------

@@ -2,7 +2,7 @@
 
 | File | What it shows |
 |---|---|
-| `01-villa.lvds` | A G+1 villa: load schedule, SLD, voltage drop, short circuit, cable schedule, BOQ, lightning assessment, rooftop solar PV, floor plans and lighting. One MDB feeds the roof SMDB (air conditioning), the ground floor DB and the first floor DB. Every page reads the same panels, circuits and rooms, so they always match |
+| `01-villa.lvds` | A G+1 villa: load schedule, SLD, voltage drop, short circuit, cable schedule, BOQ, lightning assessment, rooftop solar PV, floor plans, lighting and specification. One MDB feeds the roof SMDB (air conditioning), the ground floor DB and the first floor DB. Every page reads the same panels, circuits and rooms, so they always match |
 | `02-villa-load-assessment.lvds` | A 3-bedroom villa: load assessment by room, with lighting, small power, HVAC, kitchen equipment and the EV charger as separate categories |
 
 Open one with File → Open, then Save as under a new name. The first one is also what **Explore sample** opens. All figures are typical design values to edit, not an authority's.
@@ -52,6 +52,12 @@ Average lux by the lumen method, maintenance factor 0.8. The utilisation factor 
 | Bathroom 1 | 6.2 | 150 | 4 × 10 W | 190 |
 | Bedroom 2 | 31.7 | 100 | 12 × 10 W | 175 |
 | Bathroom 2 | 7.3 | 150 | 4 × 10 W | 168 |
+
+## Villa: specification
+
+A 15-page electrical specification (A4 PDF) on the Specification page: 12 sections, from general requirements to testing and handover, and an appendix of lighting levels. The tables and ratings are read from the villa when the sample is made; the clauses are plain wording to edit. If the design changes, the values shown as fields follow it, but the tables do not.
+
+To settle before use: bathroom lighting is on 100 mA RCCB groups in the schedule, and the specification asks for 30 mA in bathrooms (clause 5.2.2).
 
 ## Load assessment: areas and densities
 

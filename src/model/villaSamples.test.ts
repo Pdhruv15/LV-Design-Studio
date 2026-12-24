@@ -26,6 +26,8 @@ import { readCadDrawing } from '../engines/cad/reader';
 import { planFromDrawing } from './cadDrawing';
 import { layerMapFor, roomsFromPlan } from './cadRooms';
 import { luminaireSchedule } from './luminaireSchedule';
+import { specView } from './specDoc';
+import { specDocxBytes } from '../docs/specWord';
 
 const DIR = path.resolve(process.cwd(), 'docs/samples');
 const WRITE = process.env.WRITE_SAMPLES === '1';
@@ -145,6 +147,21 @@ describe('sample 1: the studies on the same villa', () => {
     expect([way.boardId, way.loadKw, way.breakerRatingA]).toEqual(['MDB-1', 15, r.acBreakerA]);
     expect(villa.upsSystems ?? []).toEqual([]); // no battery
     expect(buildBom(villa).find((i) => i.description.includes('PV module'))?.qty).toBe(28);
+  });
+
+  it('specification: every value filled in, and its tables agree with the boards, breakers, lights and PV', async () => {
+    const spec = villa.spec!, view = specView(spec, villa);
+    const table = (caption: string) => spec.sections.flatMap((s) => s.clauses).find((c) => c.kind === 'table' && c.text === caption)!.table!.rows.slice(1);
+    expect(view.missing).toEqual([]);
+    expect(view.blocks.map((b) => b.no)).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', 'A']);
+    expect(table('Distribution boards').map((r) => [r[0], r[3]])).toEqual(villa.boards.map((b) => [b.id, `${b.ratedCurrentA} A`]));
+    expect(table('Feeders from the main board').map((r) => r[1])).toEqual(['63 A TP+N', '63 A TP+N', '40 A TP+N', '32 A TP+N']);
+    expect(table('Luminaires counted on the floor plans').map((r) => Number(r[1]))).toEqual(luminaireSchedule(villa).map((l) => l.count));
+    expect(table('Design basis')[0][1]).toBe('68.27 kW');
+    expect(table('Solar PV system')[1][1]).toBe('15.4 kWp: 28 modules of 550 W in 2 strings of 14');
+    expect(table('RCCB groups')).toHaveLength(7);
+    expect(table('Target and calculated lighting levels').every((r) => Number(r[2]) >= Number(r[1]))).toBe(true);
+    expect((await specDocxBytes(villa, spec)).length).toBeGreaterThan(5000);
   });
 
   it('lightning assessment: complete, and no protection needed for a direct strike', () => {
