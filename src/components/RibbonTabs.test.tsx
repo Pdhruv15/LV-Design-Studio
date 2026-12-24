@@ -119,6 +119,21 @@ describe('the Stages tab', () => {
   });
 });
 
+describe('the Project tab', () => {
+  it('has Save as, Export JSON and Share sample under the arrow of Save', () => {
+    const done: string[] = [];
+    show('home', { onSaveAs: () => done.push('as'), onExportJson: () => done.push('json'), onAnonymizedSample: () => done.push('sample') });
+    const names = ['Save as…', 'Export JSON', 'Share sample'];
+    for (const name of names) {
+      click(document.querySelector<HTMLElement>('[title="Save: more options"]')!);
+      const items = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
+      expect(items.map((b) => b.textContent)).toEqual(names);
+      click(items[names.indexOf(name)]);
+    }
+    expect(done).toEqual(['as', 'json', 'sample']);
+  });
+});
+
 describe('which tab a tool leaves you on', () => {
   /** Every page the tools of a tab open, from a click on each. */
   function pagesFrom(t: RibbonTab): MainView[] {
@@ -133,7 +148,6 @@ describe('which tab a tool leaves you on', () => {
     for (const t of Object.keys(CAPTIONS) as RibbonTab[]) for (const v of new Set(pagesFrom(t))) if (tabForView(v, t) !== t) leaves.push(`${t}: ${v} → ${tabForView(v, t)}`);
     expect(leaves.sort()).toEqual([
       'concept: cad → cad',
-      'home: cad → cad',
       'reports: drawings → cad'
     ]);
   });
