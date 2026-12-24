@@ -147,7 +147,6 @@ describe('which tab a tool leaves you on', () => {
     const leaves: string[] = [];
     for (const t of Object.keys(CAPTIONS) as RibbonTab[]) for (const v of new Set(pagesFrom(t))) if (tabForView(v, t) !== t) leaves.push(`${t}: ${v} → ${tabForView(v, t)}`);
     expect(leaves.sort()).toEqual([
-      'concept: cad → cad',
       'reports: drawings → cad'
     ]);
   });
@@ -155,6 +154,6 @@ describe('which tab a tool leaves you on', () => {
   it('brings the page of an SLD tool back to the SLD tab from Detailed design', () => {
     expect(tabForView('design', 'detailed')).toBe('sld');
     expect(tabForView('panels', 'detailed')).toBe('sld');
-    expect(tabForView('enclosure', 'detailed')).not.toBe('detailed');
+    expect(tabForView('enclosure', 'detailed')).toBe('schedule');
   });
 });

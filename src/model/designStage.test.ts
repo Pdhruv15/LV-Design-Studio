@@ -99,7 +99,7 @@ describe('ribbon follows the stages', () => {
     expect(tabForView('panels', 'sld')).toBe('sld');
     expect(tabForView('panels', 'schematic')).toBe('schematic');
     expect(tabForView('panels')).toBe('sld');
-    expect(tabForView('enclosure', 'sld')).toBe('sld');
+    expect(tabForView('enclosure', 'sld')).toBe('schedule'); // Enclosure is on the Load schedule tab
     expect(tabForView('enclosure', 'schedule')).toBe('schedule');
     expect(tabForView('engines', 'sld')).toBe('sld'); // More is on the SLD tab
     expect(tabForView('calculators', 'sld')).toBe('sld');
