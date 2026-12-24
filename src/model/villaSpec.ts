@@ -21,7 +21,7 @@ export function villaSpec(p: Project, rooms: SpecRoom[]): SpecDoc {
   const main = board('MDB-1'), supply = main.supply!, cable = supply.incomer!, pv = p.pv!, sun = sizePv(pv, p.voltageV);
   const ways = (id: string) => p.feeders.filter((f) => f.boardId === id);
   const points = (t: PointType) => p.feeders.reduce((n, f) => n + (f.points?.[t] ?? 0), 0);
-  const rcds = ['DB-GF', 'DB-FF'].flatMap((id) => elcbGroups(p, board(id)).map((g) => ({ id, ways: g.ways.join(' and '), lighting: g.circuits.every((c) => c.loadType === 'lighting') })));
+  const rcds = ['DB-GF', 'DB-FF'].flatMap((id) => elcbGroups(p, board(id)).map((g) => ({ id, ways: g.ways.join(' and '), mA: g.sensitivityMa, lighting: g.circuits.every((c) => c.loadType === 'lighting') })));
   const lights = [...new Set(rooms.map((r) => r.light))].map((x) => [x, String(rooms.filter((r) => r.light === x).reduce((n, r) => n + r.count, 0))]);
   const pvWay = p.feeders.find((f) => f.generation)!;
   const ac = ways('SMDB-RF'), heaters = p.feeders.filter((f) => f.points?.wh);
@@ -133,9 +133,9 @@ export function villaSpec(p: Project, rooms: SpecRoom[]): SpecDoc {
       ['c', 'Final circuits of the floor boards shall be protected by four-pole RCCBs, one for each group of ways in the table. Lighting and power circuits shall not share an RCCB.'],
       ['t', 'RCCB groups', [
         ['Board', 'Ways', 'Circuits', 'Sensitivity'],
-        ...rcds.map((g) => [g.id, g.ways, g.lighting ? 'Lighting' : 'Power', g.lighting ? '100 mA' : '30 mA'])
+        ...rcds.map((g) => [g.id, g.ways, g.lighting ? 'Lighting' : 'Power', `${g.mA} mA`])
       ]],
-      ['c', 'Every circuit that supplies a bathroom, or passes through its zones, shall have 30 mA protection, including lighting. Where a lighting group is shown at 100 mA, the contractor shall submit the way this is met before the board is made.'],
+      ['c', 'Every circuit that supplies a bathroom, or passes through its zones, shall have 30 mA protection, including lighting.'],
       ['c', 'RCCBs shall be type A where the connected equipment can give a direct current component. The neutral of each group shall be kept apart from the others.'],
       ['h', 'Surge protection'],
       ['c', 'The drawings do not show a surge protective device on the AC side. The contractor shall check the need for one to IEC 60364-4-44 and submit the result before {{main.id}} is ordered.']
