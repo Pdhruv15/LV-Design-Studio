@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import CadCanvas, { type CadHover, type CadMarks, type CadToggles, type CanvasDevice, type CanvasWiring } from './CadCanvas';
-import { NO_ACTIONS, rememberedDrawing, SAMPLE_PLANS, type CadRibbonInfo, type CadState, type CadTool } from './cadState';
+import { NO_ACTIONS, rememberedDrawing, SAMPLE_PLANS, samplePlansFor, type CadRibbonInfo, type CadState, type CadTool } from './cadState';
 import { cadCommand, commandFullName, toolAlias, toolName, type CadAction, type OwnAliases } from './cadCommands';
 import { chordOf, type OwnKeys } from './cadShortcuts';
 import { getClip, hasClip, putClip } from './cadClipboardStore';
@@ -868,8 +868,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   useEffect(() => {
     if (cad.slot !== 'a' || view || cad.sampleDone.current || last || !SAMPLE_PLANS.length) return; // only the main page offers the sample
     cad.sampleDone.current = true;
-    const own = project.cadPlans?.find((x) => SAMPLE_PLANS.some((y) => y.file === x.file)); // the sample project's own plan first
-    void load(() => sampleDrawing((own ?? SAMPLE_PLANS[0]).file));
+    void load(() => sampleDrawing(samplePlansFor(project)[0].file)); // the sample project's own plan first
   }, [view]); // eslint-disable-line react-hooks/exhaustive-deps -- once, when the page first shows no drawing
 
   // A tool chosen (ribbon or command line): start it afresh and say what it asks for.
@@ -7239,7 +7238,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
               <div className="cad-sample">
                 Sample plan for testing{' '}
                 <select aria-label="Sample floor" value={view.file} onChange={(e) => { const file = e.target.value; showOrLoad(file, () => sampleDrawing(file)); }}>
-                  {SAMPLE_PLANS.map((x) => <option key={x.file} value={x.file}>{x.label}</option>)}
+                  {samplePlansFor(project, view.file).map((x) => <option key={x.file} value={x.file}>{x.label}</option>)}
                 </select>
               </div>
             )}
@@ -7619,7 +7618,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
               <button className="chip primary" disabled={busy} onClick={openFile}>{busy ? 'Opening…' : 'Open drawing…'}</button>
               <button className="chip" disabled={busy} onClick={newFile}>New drawing</button>
               {last && window.lvds?.cadFile?.readBytes && <button className="chip" disabled={busy} onClick={() => void load(() => reopenDrawing(last), 'That drawing is no longer where it was. Open it again.')}>Reopen {last.split(/[\\/]/).pop()}</button>}
-              {SAMPLE_PLANS.map((x) => <button key={x.file} className="chip" disabled={busy} onClick={() => void load(() => sampleDrawing(x.file))}>{x.label}</button>)}
+              {samplePlansFor(project).map((x) => <button key={x.file} className="chip" disabled={busy} onClick={() => void load(() => sampleDrawing(x.file))}>{x.label}</button>)}
             </div>
           </div>
         )}

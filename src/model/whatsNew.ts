@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.588', date: '2026-12-24',
+    items: [
+      { title: 'Sample villa: only its own floor plans', text: 'Design CAD no longer offers the plans of an older test villa inside the sample project. Opening one drew the ground floor lights of the sample on the wrong building. The sample now lists its own ground and first floor plans only.' }
+    ]
+  },
+  {
     version: '2.586', date: '2026-12-23',
     items: [
       { title: 'Assistant: list the boards fed from a board', text: 'Ask the Project Assistant "which boards are fed from MDB-1" or "show all DBs supplied by SMDB-2" and it lists the boards below that board. "What feeds DB-3" still shows the supply chain above it.' }
