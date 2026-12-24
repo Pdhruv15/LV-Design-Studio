@@ -571,9 +571,9 @@ export default function App() {
     setRibbonTab((t) => tabForView(v, t));
   };
   setViewRef.current = setView;
-  // The sheets page shows the sheets of the tab it is open on: the SLD and Schematic tabs the SLD, riser and earthing
+  // The sheets page shows the sheets of the tab it is open on: the SLD tab the SLD, riser and earthing
   // sheets, Design CAD the plan sheets. A sheet of the other kind asked for opens on its own tab instead.
-  const sheetsScope: 'schematic' | 'plans' = ribbonTab === 'sld' || ribbonTab === 'schematic' ? 'schematic' : 'plans';
+  const sheetsScope: 'schematic' | 'plans' = ribbonTab === 'sld' ? 'schematic' : 'plans';
   useEffect(() => {
     if (view !== 'drawings' && view !== 'drawing-register') return;
     if (sheetsScope === 'schematic' && openSheet?.kind === 'plan') setRibbonTab('cad');

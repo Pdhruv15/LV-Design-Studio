@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.594', date: '2026-12-24',
+    items: [
+      { title: 'Ribbon: fewer repeated buttons', text: 'Design CAD is off Stages, Concept: use the Design CAD tab. Sheets is off Stages, Schematic: use the SLD tab. Enclosure is off the SLD tab: use the Load schedule tab, or Enclosure sizing in the board panel. The pages are unchanged.' }
+    ]
+  },
+  {
     version: '2.593', date: '2026-12-24',
     items: [
       { title: 'MV loops: Open ring, Radial or Closed ring', text: 'MV side, Grid & generators: the loop table has a TYPE column. A radial feeder no longer asks for a normally open point, and one that cuts off RMUs is an error. A closed ring shows that its ring breakers and protection are designed separately. Open rings, the default, are unchanged.' }

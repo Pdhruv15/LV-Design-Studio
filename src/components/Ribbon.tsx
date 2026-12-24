@@ -508,11 +508,11 @@ export const tabForStage = (s: DesignStage): RibbonTab => STAGE_TABS.find((t) =>
  * SLD and Schematic) keeps the tab you are on. */
 const TAB_VIEWS: Record<RibbonTab, MainView[]> = {
   schedule: ['load-schedule', 'enclosure'],
-  sld: ['design', 'panels', 'enclosure', 'engines', 'calculators', 'drawings', 'drawing-register'],
+  sld: ['design', 'panels', 'engines', 'calculators', 'drawings', 'drawing-register'],
   mv: ['mv-side', 'sizing', 'substation-area'],
   home: ['projects', 'dashboard', 'help', 'parameters', 'titleblock', 'building'],
   concept: ['building', 'load-assessment', 'sizing', 'substation-area', 'space-planning'],
-  schematic: ['panels', 'design', 'busbar', 'pfc', 'ups', 'solar', 'lightning', 'earth-schematic', 'elv', 'inbox', 'drawings', 'drawing-register'],
+  schematic: ['panels', 'design', 'busbar', 'pfc', 'ups', 'solar', 'lightning', 'earth-schematic', 'elv', 'inbox'],
   detailed: ['selection', 'voltage-drop', 'earthing', 'coordination'],
   cad: ['cad', 'drawings', 'drawing-register'],
   // Sheets has its own Excel-style ribbon on the page, so this tab has no tools of its own.
@@ -544,14 +544,15 @@ const VD_REPORT_VIEWS: MainView[] = ['voltage-drop', 'study-reports', 'report'];
  * (the current tab is kept when the screen is on it too). */
 export function tabForView(v: MainView, current?: RibbonTab): RibbonTab {
   if (current && TAB_VIEWS[current].includes(v)) return current;
+  if (current === 'schematic' && SHEET_VIEWS.includes(v)) return 'sld'; // the SLD's sheets, not Design CAD's plan sheets
   return HOME_TAB[v] ?? (Object.keys(TAB_VIEWS) as RibbonTab[]).find((t) => TAB_VIEWS[t].includes(v)) ?? 'reports';
 }
 
 export default function Ribbon({ tab: tabProp, onTab, a, only }: { tab: RibbonTab; onTab: (t: RibbonTab) => void; a: RibbonActions; only?: 'cad' }) {
   const ow = useOwnerWindow();
-  // The sheets page opened on the SLD or Schematic tab keeps that tab; its row shows the sheet tools (the Design CAD
+  // The sheets page opened on the SLD tab keeps that tab; its row shows the sheet tools (the Design CAD
   // panels of the sheets pages, after Canvas) in place of the tab's own, so everything below reads `tab` as 'cad'.
-  const sheetsHere = !only && SHEET_VIEWS.includes(a.view) && (tabProp === 'sld' || tabProp === 'schematic');
+  const sheetsHere = !only && SHEET_VIEWS.includes(a.view) && tabProp === 'sld';
   const tab: RibbonTab = sheetsHere ? 'cad' : tabProp;
   const [moreOpen, setMoreOpen] = useState(false);
   const [menuLeft, setMenuLeft] = useState(0);
@@ -793,8 +794,7 @@ export default function Ribbon({ tab: tabProp, onTab, a, only }: { tab: RibbonTa
     ],
     [
       { label: 'Boards', icon: AddBoardIcon, title: `Add a board fed from ${a.boardId || 'an existing board'} — the arrow beside it for a DB, SMDB, MCC or EMDB with its usual rating, or Build hierarchy to create many at once`, onClick: () => a.onAddBoard(), active: a.view === 'panels', page: true, menu: boardMenu },
-      { label: 'Board', icon: BoardPropsIcon, sub: a.boardId || undefined, title: a.boardId ? `Properties of ${a.boardId}: general, supply (its transformer and feed chain), electrical, protection, location` : 'Board properties — select a board first', onClick: a.onBoardProperties, disabled: !a.boardId },
-      { label: 'Enclosure', icon: Box, title: 'Enclosure sizing: the board\'s physical space (modules) from a supplier catalogue — candidates, dimensioned preview', onClick: go('enclosure'), active: a.view === 'enclosure', page: true }
+      { label: 'Board', icon: BoardPropsIcon, sub: a.boardId || undefined, title: a.boardId ? `Properties of ${a.boardId}: general, supply (its transformer and feed chain), electrical, protection, location` : 'Board properties — select a board first', onClick: a.onBoardProperties, disabled: !a.boardId }
     ],
     [
       { label: 'Add load', icon: Zap, title: `Add a load ${addTo} — the arrow beside it for a motor, solar PV, EV charger or a feeder cable`, onClick: () => a.onAddFeeder({ loadType: 'general' }),
@@ -886,7 +886,8 @@ export default function Ribbon({ tab: tabProp, onTab, a, only }: { tab: RibbonTa
       onClick: () => ls?.onCheck(), disabled: !!gridOff }
   ];
   const lsSchedule: Tool[] = [
-    view('load-schedule', 'Load schedule', Table2, 'Load distribution schedule per DB'), boards[0], boards[1], boards[2],
+    view('load-schedule', 'Load schedule', Table2, 'Load distribution schedule per DB'), boards[0], boards[1],
+    { label: 'Enclosure', icon: Box, title: 'Enclosure sizing: the board\'s physical space (modules) from a supplier catalogue — candidates, dimensioned preview', onClick: go('enclosure'), active: a.view === 'enclosure', page: true },
     sm({ label: 'Previous board', icon: ChevronLeft, title: stepOff(ls?.prevBoard, 'First') ?? `Previous board: ${ls?.prevBoard}`, onClick: () => ls?.onBoardStep(-1), disabled: !!stepOff(ls?.prevBoard, 'First') }),
     sm({ label: 'Next board', icon: ChevronRight, title: stepOff(ls?.nextBoard, 'Last') ?? `Next board: ${ls?.nextBoard}`, onClick: () => ls?.onBoardStep(1), disabled: !!stepOff(ls?.nextBoard, 'Last') })
   ];
@@ -1010,7 +1011,6 @@ export default function Ribbon({ tab: tabProp, onTab, a, only }: { tab: RibbonTa
     concept: [
       [
         view('building', 'Building', Building2, 'Building information: GFA, levels, typical floors, rooms and room types'),
-        view('cad', 'Design CAD', PenTool, 'Design CAD: the architect\'s DWG / DXF of each level — rooms and areas, devices, cable trays and routes, lengths for the schedules'),
         view('load-assessment', 'Load assessment', ChartColumnBig, 'Load assessment: maximum demand, transformers and generator from the building type, area schedule and services')
       ],
       [
@@ -1030,7 +1030,6 @@ export default function Ribbon({ tab: tabProp, onTab, a, only }: { tab: RibbonTa
         { label: 'Boards', icon: AddBoardIcon, title: `Add a board fed from ${a.boardId || 'an existing board'} — the arrow beside it for an SMDB, MCC or EMDB with its usual rating, or Build hierarchy to create many at once`, onClick: () => a.onAddBoard(), page: true, menu: boardMenu },
         view('panels', 'Build hierarchy', ListTree, 'Panels: create by count, edit levels and connections in one list, rename by level; typical floors, repeat group, templates'),
         view('design', 'SLD', Network, 'Single line diagram — main boards and risers at this stage'),
-        view('drawings', 'Sheets', Files, 'The SLD, riser and earthing sheets of this design, opened here on this tab: title blocks, clouds and notes; plan sheets are in Design CAD → Sheets'),
         view('busbar', 'Busbar riser', AlignVerticalSpaceAround, 'Busbar trunking risers for high-rise buildings: rating (Cu / Al), area, voltage drop per floor, size and weight')
       ],
       [
@@ -1333,7 +1332,7 @@ export default function Ribbon({ tab: tabProp, onTab, a, only }: { tab: RibbonTa
         cadTool('revcloud', 'Revision cloud', Cloud, 'Revision cloud (REVCLOUD): two corners, or P and the points round the change; arcs 15 mm long on paper, or type a length'),
         sm(cadTool('north', 'North arrow', Navigation, 'North arrow (NORTH): click where it goes'))
       ],
-      // Canvas (SLD and Schematic tabs, sheets page only): back to the diagram, or the sheets on show.
+      // Canvas (SLD tab, sheets page only): back to the diagram, or the sheets on show.
       [
         { label: 'SLD', icon: Network, title: 'Single line diagram', onClick: go('design'), page: true },
         { label: 'Sheets', icon: Files, title: 'The sheets of this design, here on this tab', onClick: go('drawings'), active: true, page: true }
@@ -1405,7 +1404,7 @@ export default function Ribbon({ tab: tabProp, onTab, a, only }: { tab: RibbonTa
   const ms = a.ms;
   // A short circuit study: the SLD tab leaves out the tools that open pages of the hidden tabs (the groups keep their places,
   // so each caption stays with its group), and the Short circuit tab is the Documents tab with the study and its report.
-  const SC_OFF_SLD = ['Sheets', 'Enclosure', 'Add load'];
+  const SC_OFF_SLD = ['Sheets', 'Add load'];
   const scTools = (g: Tool[]) => (sc ? g.filter((t) => !SC_OFF_SLD.includes(t.label)) : g);
   const groups: Record<RibbonTab, Tool[][]> = {
     ...stageGroups,
