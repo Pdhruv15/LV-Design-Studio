@@ -23,6 +23,17 @@ const clean = (s: string) => normalizeSpaces(s).replace(/[.,;:!?]+$/g, '').trim(
 const buildingRef = (s: string) =>
   s === s.toLowerCase() ? s.replace(/\b([a-z])/g, (c) => c.toUpperCase()) : s;
 
+/** Other fixed ways to say "move this board under that one". "from" and "off" are read only after "re-feed": in
+ * "move DB-1 from SMDB-2" they name the old parent, so that sentence is not read here. */
+const MOVE_LEAD = '(?:(?:hey|hi|hello|please|pls|plz|kindly|quick|(?:can|could|would)\\s+(?:you|u))[,\\s]+)*';
+const MOVE_FROM = `(?:board\\s+|panel\\s+)?${TAG}(?:'s)?(?:\\s+(?:supply|feeder|incomer))?`;
+const MOVE_TO = `(?:the\\s+)?(?:board\\s+|panel\\s+|busbar\\s+of\\s+)?${TAG}(?:\\s+(?:rising\\s+main|riser|busbar))?(?:\\s+(?:instead|please|pls|thanks))*`;
+const FED_FROM = `(?:(?:so\\s+(?:that\\s+)?)?(?:it\\s+is|it['’]?s)|to\\s+be|to\\s+get)\\s+(?:fed|supplied)\\s+(?:from|by|off)`;
+const MOVE_RES = [
+  `^${MOVE_LEAD}(?:move|shift|relocate|transfer|reparent|re-parent|re-?route|reconnect|re-?assign|switch)\\s+${MOVE_FROM}\\s+(?:(?:over\\s+|across\\s+)?(?:to|onto)|under|below|downstream\\s+of|to\\s+tap\\s+off|${FED_FROM})\\s+${MOVE_TO}$`,
+  `^${MOVE_LEAD}re-?feed\\s+${MOVE_FROM}\\s+(?:from|off|under|via)\\s+${MOVE_TO}$`,
+].map((s) => new RegExp(s, 'i'));
+
 export function parseChangeSentence(rawLine: string): SetupCommand | null {
   const line = clean(rawLine);
 
@@ -35,7 +46,7 @@ export function parseChangeSentence(rawLine: string): SetupCommand | null {
   const delC = new RegExp(`^${POLITE}(?:delete|remove)\\s+(?:the\\s+)?circuit\\s+${CIRCUIT}$`, 'i').exec(line);
   if (delC) return { kind: 'deleteCircuit', circuit: delC[1].toUpperCase() };
 
-  const mv = new RegExp(`^${POLITE}(?:move|reparent|re-parent)\\s+${TAG}\\s+(?:under|below|to|onto)\\s+${TAG}$`, 'i').exec(line);
+  const mv = MOVE_RES.map((re) => re.exec(line)).find(Boolean);
   if (mv) {
     const panel = tagOf(mv[1]);
     const to = tagOf(mv[2]);

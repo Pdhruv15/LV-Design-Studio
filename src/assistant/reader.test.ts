@@ -357,6 +357,30 @@ describe('readCommand — rules 11, 12, 13 (goto, questions, fallback)', () => {
   });
 
   it.each([
+    ['re-route DB-12 so it is fed from SMDB-3', 'DB-12', 'SMDB-3'],
+    ['shift EDB-7 onto the EMDB-1 rising main', 'EDB-7', 'EMDB-1'],
+    ['please relocate board DB-12 to tap off MDB-2', 'DB-12', 'MDB-2'],
+    ['could you transfer DB-12 to be fed by SMDB-3?', 'DB-12', 'SMDB-3'],
+    ['re-feed DB 12 from SMDB-3 instead', 'DB-12', 'SMDB-3'],
+    ["switch DB-12's supply over to SMDB-3", 'DB-12', 'SMDB-3'],
+  ])('reads one board moved under another: %s', (text, panel, to) => {
+    expect(readCommand(text)).toEqual({ v: 1, type: 'setup', command: { kind: 'moveBoard', panel, to } });
+  });
+
+  it.each([
+    'move DB-12 from SMDB-3',
+    'shift DB-12 off SMDB-3',
+    'reconnect DB-12 from SMDB-3',
+    'move DB-12 and DB-13 under SMDB-3',
+    'shift all DBs onto SMDB-3',
+    'move DB-12 from SMDB-3 to SMDB-4',
+    'supply DB-12 downstream of SMDB-3',
+    'tap DB-12 off SMDB-3',
+  ])('does not guess a move when the new parent is not plain: %s', (text) => {
+    expect(readCommand(text)).not.toMatchObject({ command: { kind: 'moveBoard' } });
+  });
+
+  it.each([
     ['switch to the one-line schematic', 'sld'],
     ['please go ahead and open up the main single line view', 'sld'],
     ['open the circuit schedule', 'schedule'],

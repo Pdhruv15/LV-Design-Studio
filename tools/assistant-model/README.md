@@ -254,3 +254,17 @@ Left out on purpose, although the test labels want a general view: riser diagram
 | Design (343) | 325 (95 %), refusals 105 / 105 | 326 (95 %), refusals 105 / 105 |
 
 No line of the other test sets reads differently, so they were not rescored. Four `train.jsonl` lines ("go to circuit schedule") now read without the leftover word "circuit"; their old labels are not changed. The word list was written after reading the skills-test failures, so that test is not a blind check of it. Unseen sets not scored. Reports: `r18-combined-<set>.md`.
+
+## Board moves in the rules reader (v2.566, no training)
+
+`parseChangeSentence` (`src/assistant/changeSentences.ts`) reads more fixed ways to move one board under another: shift, relocate, transfer, re-route, reconnect, reassign, switch and re-feed, with "to", "onto", "under", "to tap off" or "so it is fed from". Exactly two board tags are needed and the whole sentence must match; the app still asks twice. Not read on purpose: "move DB-1 from SMDB-2" (names the old parent) and "supply DB-1 downstream of SMDB-2" (could be a new board).
+
+Why the model refused these: 49 `train.jsonl` lines such as "reassign MDB-42 under EMDB-41" still carried the old "refused: edit" label. `relabel-legacy.jsonl` (regenerated, 29 to 78 lines) now corrects them for the next training run.
+
+| Set (combined reader, round 14 adapter) | Before (r18; change: r16) | After (r19) |
+|---|---|---|
+| Skills (400) | 331 (83 %), move 4 / 12 | 339 (85 %), move 12 / 12, refusals 118 / 120 |
+| Design (343) | 326 (95 %), move 8 / 15 | 328 (96 %), move 10 / 15, refusals 105 / 105 |
+| Create / change (479) | 458 (96 %) | 459 (96 %), refusals 120 / 120 |
+
+The five design misses are all "supply X downstream of Y". The patterns were written after reading the failures, so these tests are not blind checks of them. Unseen sets not scored. Reports: `r19-combined-<set>.md`.

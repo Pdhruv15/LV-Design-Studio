@@ -79,11 +79,13 @@ describe('guardRequest and readCommand — normal commands pass', () => {
 });
 
 describe('guardRequest and readCommand — reading order rework', () => {
-  it('leaves loose single-target delete and move sentences to the model', () => {
+  it('never refuses a loose single-target delete or move: the rules read it as that change or leave it to the model', () => {
     for (const sentence of fixtures.looseChange) {
       expect(isLooseSingleTargetChange(sentence), sentence).toBe(true);
       expect(guardRequest(sentence), sentence).toBeNull();
-      expect(readCommand(sentence).type, sentence).toBe('unclear');
+      const reading = readCommand(sentence);
+      if (reading.type === 'setup') expect(['deleteBoard', 'moveBoard'], sentence).toContain(reading.command.kind);
+      else expect(reading.type, sentence).toBe('unclear');
     }
   });
 
