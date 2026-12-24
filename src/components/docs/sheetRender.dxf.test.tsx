@@ -92,6 +92,17 @@ describe('drawing-set DXF export integration', () => {
     expect(fullOnly.map((f) => textOf(f.data, 'E-LEGEND')).join(' ')).not.toContain('CABLE SCHEDULE');
   });
 
+  it('lists only the cables of its own sheet in a sheet\'s cable schedule', () => {
+    const [first, ...others] = dxfExportProject.feeders;
+    const project = { ...dxfExportProject, feeders: [first, { ...first, id: 'other', boardId: 'other-board', cableCsaMm2: 1.5 }, ...others] };
+    const a = sheet('001'), b = sheet('002', { boards: ['other-board'] });
+    const files = dxfOf(project, { prefix: 'E-SLD-', sheets: [a, b] }, [prepared(a, 'A3', true), prepared(b, 'A3', true)]);
+    const refs = (s: DrawingSheet) => [...files.filter((f) => f.name.startsWith(s.number)).map((f) => textOf(f.data, 'E-LEGEND')).join(' ').matchAll(/\((\d+)\)/g)].map((m) => Number(m[1]));
+    expect(refs(b)).toEqual(cableRefsUsed(project, project.feeders.filter((f) => f.boardId === 'other-board')).map((r) => r.ref));
+    expect(refs(b)).toHaveLength(1);
+    expect(refs(a)).not.toContain(refs(b)[0]);
+  });
+
   it('keeps duplicate drawing numbers and all their continuation contents distinct in a ZIP', async () => {
     const a = sheet('first', { number: 'E-SLD-001', rev: 'A', title: 'First duplicated drawing', notes: longNotes('First') });
     const b = sheet('second', { number: 'e-sld-001', rev: 'A', title: 'Second duplicated drawing', notes: longNotes('Second') });

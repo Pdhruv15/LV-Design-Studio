@@ -99,7 +99,7 @@ function groupsOf(L: DbRiserLayout): { groups: Group[]; right: number } {
 }
 
 /** Name of a box that feeds others: one floor's board, or the first of a typical row. */
-const headTitle = (e: RowEntry) => (e.lastIds ? `${e.board.id} …` : e.board.id);
+const headTitle = (e: RowEntry) => refLines({ ids: [e.board.id], lastIds: e.lastIds })[0];
 
 interface RowGeom { top: number; h: number; encl?: Map<string, { y1: number; y2: number }>; entryY: Map<RowEntry, number> }
 
@@ -346,8 +346,9 @@ export function dbRiserDrawing(project: Project, buildingId: string, opts: DbRis
         over.push(dashed(gx, by + 20, genX, by + 20), dashed(genX, by + 20, genX, srcY - 11));
         gen(genX, srcY);
       } else if (main.changeover === 'ACB') {
-        over.push(ln(inX, busY, inX, top + (main.sourceKva ? 34 - 10 : 62), main.sourceKva ? 1.2 : 1.6), breakerBox(inX, busY + 8), text(inX - 7, busY + 16, 'ACB', 'font-size="7.5" text-anchor="end"'));
-        over.push(dashed(genX, busY, genX, srcY - 11), breakerBox(genX, busY + 8), text(genX + 7, busY + 16, 'ACB', 'font-size="7.5"'));
+        const acb = main.changeoverA ? `ACB ${main.changeoverA} A` : 'ACB';
+        over.push(ln(inX, busY, inX, top + (main.sourceKva ? 34 - 10 : 62), main.sourceKva ? 1.2 : 1.6), breakerBox(inX, busY + 8), text(inX - 7, busY + 16, acb, 'font-size="7.5" text-anchor="end"'));
+        over.push(dashed(genX, busY, genX, srcY - 11), breakerBox(genX, busY + 8), text(genX + 7, busY + 16, acb, 'font-size="7.5"'));
         over.push(ln(inX + 4, busY + 13, genX - 4, busY + 13, 1).replace('/>', ' stroke-dasharray="2 2"/>'), text((inX + genX) / 2, busY + 11, 'interlock', 'text-anchor="middle" font-size="8"'));
         if (main.sourceKva) source(inX, srcY); else over.push(text(inX + 4, top + 58, mainsLabel, 'font-size="8"'));
         gen(genX, srcY);
