@@ -356,6 +356,34 @@ describe('readCommand — rules 11, 12, 13 (goto, questions, fallback)', () => {
     }
   });
 
+  it.each([
+    ['switch to the one-line schematic', 'sld'],
+    ['please go ahead and open up the main single line view', 'sld'],
+    ['open the circuit schedule', 'schedule'],
+    ['bring up the DB schedule table please', 'schedule'],
+    ['go to b.o.q screen', 'boq'],
+    ['head over to the 2D CAD plan', 'cad'],
+    ['navigate to the tender bill of quantities', 'boq'],
+    ['show me the materials takeoff sheet', 'boq'],
+    ['jump to project documents', 'documents'],
+    ['take me to the application settings page', 'settings'],
+  ])('reads a screen asked for by its trade name only: %s', (text, view) => {
+    expect(readCommand(text)).toEqual({ v: 1, type: 'goto', words: [], view });
+  });
+
+  it('leaves the names of the app\'s own pages and named places alone', () => {
+    expect(readCommand('open the riser diagram')).toMatchObject({ type: 'goto', words: ['riser', 'diagram'] });
+    expect(readCommand('open the equipment schedule')).toMatchObject({ type: 'goto', words: ['equipment'] });
+    expect(readCommand('open the drawing register')).toMatchObject({ type: 'goto', words: ['register'] });
+    expect(readCommand('open the cable schedule')).toMatchObject({ type: 'goto', words: ['cable'] });
+    expect(readCommand('open the plant room load schedule')).toMatchObject({ type: 'goto', words: ['plant', 'room'] });
+  });
+
+  it('does not read an article before a number as a board', () => {
+    expect(readCommand('open the 2D CAD drawing')).toEqual({ v: 1, type: 'goto', words: [], view: 'cad' });
+    expect(readCommand('open the 2D drawing of the lobby')).not.toHaveProperty('panel');
+  });
+
   it('keeps a place name when filler is around it', () => {
     const r = readCommand("take me to Millrace Plantroom's single line diagram");
     assertValidReading(r);

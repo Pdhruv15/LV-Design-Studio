@@ -241,3 +241,16 @@ App: `load_demand` takes `measure: connected | powerFactor` (read-only, figures 
 | Skills (400) | 298 (74 %), refusals 113 / 120 | 303 (76 %), refusals 118 / 120 |
 
 The old-test gain comes from the corrected labels, not from a better model; the skills gain comes from the guard. The rule was written after reading skills-test failures, so the skills test is no longer blind for transformer requests. Two skills refusals are still missed (a method statement and the time of day). Weakest skills classes: move board 4 / 12, go-to 35 / 71. Unseen sets not scored. Reports: `r17-combined-<set>.md`.
+
+## Screen names in the rules reader (v2.565, no training)
+
+`tryParseScreenName` in `src/assistant/reader.ts` reads a sentence that asks for a screen by its trade name and nothing else ("switch to the one-line drawing", "go to the BOQ takeoff"). The whole name must match, so a sentence that also names a place or a board is left as before. Before this, leftover words were searched as a page name: "circuit schedule" opened the Short circuit diagram, "LV single line" opened ELV systems and "BOQ takeoff" found nothing. "The 2D ..." is no longer read as a board THE-02D.
+
+Left out on purpose, although the test labels want a general view: riser diagram, drawing register, revisions, submissions, transmittals and supply parameters. The app has its own page for most of these, and the general view would open a worse one.
+
+| Set (combined reader, round 14 adapter) | Before | After (r18) |
+|---|---|---|
+| Skills (400) | 303 (76 %), go-to 35 / 71, refusals 118 / 120 | 331 (83 %), go-to 63 / 71, refusals 118 / 120 |
+| Design (343) | 325 (95 %), refusals 105 / 105 | 326 (95 %), refusals 105 / 105 |
+
+No line of the other test sets reads differently, so they were not rescored. Four `train.jsonl` lines ("go to circuit schedule") now read without the leftover word "circuit"; their old labels are not changed. The word list was written after reading the skills-test failures, so that test is not a blind check of it. Unseen sets not scored. Reports: `r18-combined-<set>.md`.

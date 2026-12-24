@@ -9,7 +9,6 @@ describe('reading order: the rules read fixed forms and leave loose wording to t
     'show all ckts in DB-14 pls',
     'check the max demand for level RF',
     'rank the DBs by max demand',
-    'go to b.o.q screen',
   ])('leaves a loose sentence unread: %s', (sentence) => {
     expect(['unclear', 'question']).toContain(readCommand(sentence).type);
     expect(readCommand(sentence).type === 'goto').toBe(false);

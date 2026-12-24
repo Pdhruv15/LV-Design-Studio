@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.581', date: '2026-12-23',
+    items: [
+      { title: 'Assistant: open screens by their everyday names', text: 'The Project Assistant now understands names such as "circuit schedule", "one-line drawing", "2D CAD drawing", "BOQ takeoff" and "design defaults", with lead-ins such as "switch to" or "pull up".' }
+    ]
+  },
+  {
     version: '2.580', date: '2026-12-24',
     items: [
       { title: 'Design CAD: load .lin linetype files', text: 'Type LINETYPE (or LT) then L to load simple dash, gap and dot linetypes from a .lin file offline (linetypes containing text or shapes are skipped and reported by name). Loaded linetypes save with the project in one undo step, keep built-in names untouched, replace their pattern when reloaded, and appear after the built-ins in LINETYPE, ?, Properties, the ribbon and the Layer manager. They work on screen (with LTSCALE), on layers and objects, in Match properties, copy and paste between projects, plan sheets, layouts and PDFs, saved DXF and DWG copies, Purge, and when opening drawings with matching linetype names.', action: 'cad', actionLabel: 'Open Design CAD' }

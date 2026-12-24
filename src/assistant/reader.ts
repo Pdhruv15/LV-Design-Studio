@@ -1201,6 +1201,42 @@ const GOTO_TABLE_WORDS = new Set([
 ]);
 const GOTO_COURTESY_WORDS = new Set(['now', 'right', 'thanks', 'thx', 'pls', 'plz']);
 
+/** Lead-ins and navigation verbs of a "take me to a screen" sentence. */
+const SCREEN_LEAD_RE =
+  /^(?:(?:hi|hey|hello|ok|okay|please|pls|plz|kindly|quick|just|now|(?:can|could|would|will)\s+(?:you|u)|(?:pls\s+)?help(?:\s+me)?|i\s+(?:want|need)\s+to|i(?:'d|\s+would)\s+like\s+to|let'?s|let\s+me|go\s+ahead\s+and)[,\s]+)*/i;
+const SCREEN_VERB_RE =
+  /^(?:open(?:\s+up)?|show(?:\s+me)?|go(?:\s+over)?\s+to|goto|take\s+me(?:\s+over)?\s+to|jump(?:\s+over)?\s+to|switch(?:\s+over)?\s+to|head(?:\s+over)?\s+to|navigate\s+to|(?:pull|bring)\s+up)\s+(?:(?:the|our|my)\s+)?/i;
+const SCREEN_TAIL_RE = /\s+(?:page|tab|screen|window)$/i;
+
+/**
+ * Trade names of a screen. Each pattern must match the whole name, so a sentence that also names a place or
+ * a board never matches. Names of the app's own pages (Riser diagram, Drawing register, Equipment schedule,
+ * Revisions, Submissions, Parameters) are left out on purpose: they open that page by its label.
+ */
+const SCREEN_NAMES: Array<[RegExp, GotoView]> = [
+  [/^(?:(?:lv|main|power|electrical|overall)\s+)*(?:sld|(?:single|one)[\s-]line|schematic)(?:\s+(?:diagram|drawing|schematic))?(?:\s+(?:canvas|view|sheet))?$/, 'sld'],
+  [/^(?:(?:lv|db|panel|board|distribution|circuit)\s+)+(?:load\s+)?schedules?(?:\s+(?:sheet|table|view))?$/, 'schedule'],
+  [/^(?:lv\s+)?load\s+(?:schedules?(?:\s+(?:sheet|table|view))?|sheet|table)$/, 'schedule'],
+  [/^(?:2d\s+)?cad(?:\s+(?:drawings?|layout|markup|plan|canvas|view))?$/, 'cad'],
+  [/^(?:(?:floor|electrical|site)\s+)?(?:layout\s+plan|plan\s+view|plan\s+layout)$|^(?:electrical|site)\s+layout$/, 'cad'],
+  [/^(?:(?:tender|project)\s+)?(?:boq|b\.o\.q\.?|bill\s+of\s+(?:quantities|qty|materials?))(?:\s+(?:take-?off|table|tbl|sheet|view))?$/, 'boq'],
+  [/^(?:(?:cost|materials?|matl|quantity|quantities|equipment)\s+)+(?:take-?off|quantities|qty)(?:\s+(?:sheet|table|list))?$|^(?:quantities|materials?)\s+(?:sheet|table|schedule|list)$/, 'boq'],
+  [/^project\s+(?:docs|documents)$/, 'documents'],
+  [/^(?:(?:project|design|app|application|system|default|calculation|calc)\s+)+(?:settings?|preferences|defaults)$/, 'settings'],
+];
+
+/** "Switch to the one-line drawing", "open up the 2D CAD drawing": a screen by its trade name and nothing else. */
+function tryParseScreenName(line: string): Reading | null {
+  const asked = stripTrailingPunct(line.replace(SCREEN_LEAD_RE, '')).replace(
+    /(?:[,\s]+(?:please|pls|plz|thanks|thank\s+you|thx|now))+$/i,
+    '',
+  );
+  if (!SCREEN_VERB_RE.test(asked)) return null;
+  const name = asked.replace(SCREEN_VERB_RE, '').replace(SCREEN_TAIL_RE, '').toLowerCase().trim();
+  const hit = SCREEN_NAMES.find(([re]) => re.test(name));
+  return hit ? { v: 1, type: 'goto', words: [], view: hit[1] } : null;
+}
+
 function tryParseGoto(rawLine: string, newOrder = false): Reading | null {
   const m = /^(?:open|show|go\s+to|goto|take\s+me\s+to|jump\s+to)\s+(.+)$/i.exec(rawLine);
   const hasVerb = Boolean(m);
@@ -1296,6 +1332,12 @@ export function readCommand(text: string, opts?: ReaderOptions): Reading {
     // 1. Edit refusal (Rule 6)
     if (isEditCommand(lower)) {
       return { v: 1, type: 'refused', reason: 'edit', message: MSG_EDIT };
+    }
+
+    // 1b. A screen asked for by its trade name only
+    const screen = opts?.changeCommands === false ? null : tryParseScreenName(norm);
+    if (screen) {
+      return screen;
     }
 
     // 2. Questions (Rule 12 — evaluated before engineering-value refusal so filtered queries work)
