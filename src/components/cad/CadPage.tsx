@@ -534,6 +534,8 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   const blockCache = useRef(new Map<string, BlockInfo | null>());
   /** The last reason a take-over was refused, said again once the tool it stopped has ended. */
   const refused = useRef('');
+  /** What to say after the prompt when the tool ends (the prompt is said by the tool effect, so a timer could come before it). */
+  const sayAfterTool = useRef('');
   // Objects of the drawing erased by CROP: the engine no longer picks or snaps to them, the canvas leaves them out, and
   // `drawn` is the drawing without them (rooms, walls, cutting edges, texts).
   // Isolate / Hide objects of the drawing hide their handles too, in this view only (not in the project, so not saved).
@@ -937,6 +939,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     // TEXTEDIT with one text or dimension picked first: its box opens at once.
     if (tool === 'textedit' && first) { const one = pickedSk.length === 1 ? pickedSk[0] : pickedSk.length ? undefined : selSketch; if (one) startTextEdit(one); }
     if ((tool === 'zoom' || tool === 'zoomwin' || tool === 'zoomscale') && zoomRefused()) cad.setTool('none');
+    if (sayAfterTool.current) { cad.say(sayAfterTool.current); sayAfterTool.current = ''; }
   }, [tool, toolTick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Layer palette styles. The architect's layers: On as turned on or off in the app (kept in the project, so each change is
@@ -2310,7 +2313,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     refused.current = '';
     cad.say(`TAKE OVER  ${pickedDw.length} object${pickedDw.length === 1 ? '' : 's'} of ${fileOf()} become drawn objects…`);
     void takeOver(cmd, pickedDw, !WHOLE_TOOLS.includes(tool)).then((r) => {
-      if (!r) { const why = refused.current; cad.setTool('none'); if (why) setTimeout(() => cad.say(why)); }
+      if (!r) { sayAfterTool.current = refused.current; cad.setTool('none'); setToolTick((n) => n + 1); }
       else if (tool === 'explode') { takenRef.current = null; cad.setTool('none'); } else setToolTick((n) => n + 1);
     });
   }
