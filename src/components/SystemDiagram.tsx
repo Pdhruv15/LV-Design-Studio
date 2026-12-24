@@ -21,7 +21,7 @@ import { boardPhaseKw } from '../calc/loadSchedule';
 import { BUSWAY_BOX_DY, DEWA_EXTRA_Y, ELCB_ROW, LEAF_W, layoutSystem } from '../diagram/layout';
 import MvRing from '../diagram/MvRing';
 import MvSwitchboard from '../diagram/MvSwitchboard';
-import { MV_DY, drawsRing, mvGeometry, mvLeads, mvPlan, mvSwitchboardDy, onMvSide, sourceLabels, type MvGeom } from '../diagram/mvArrangement';
+import { MV_DY, drawsRing, mvFeedText, mvGeometry, mvLeads, mvPlan, mvSwitchboardDy, onMvSide, sourceLabels, type MvGeom } from '../diagram/mvArrangement';
 import { mvBusFaults, mvSwitchboardGeom, type MvSwitchboardGeom } from '../diagram/mvSwitchboardLayout';
 import { partKey } from '../diagram/mvShow';
 import { panelSummary } from '../docs/mdSheet';
@@ -121,14 +121,17 @@ export function plannedEarthPits(project: Project): Map<string, string[]> {
  * (mvPlan, from the whole project when only part of it is drawn); once RMUs or substations are
  * named, the ring arrangement (mvRing) is drawn above them: the transformers drop by MV_DY and the
  * main boards by that and the room for the substation frame's bottom line. */
-export function sldLayout(project: Project, dewa: boolean, cableRefs = false, rootExtraY = 0, planned = plannedEarthPits(project), showPlace = false, whole: Project = project, withTieStubs = false) {
+/** The width of the LV tab's "From …" tag. */
+const mvTagWidth = (text: string) => textWidth(text, 11, true) + 16;
+
+export function sldLayout(project: Project, dewa: boolean, cableRefs = false, rootExtraY = 0, planned = plannedEarthPits(project), showPlace = false, whole: Project = project, withTieStubs = false, lvSide = false) {
   const extraY = dewa ? DEWA_EXTRA_Y : 0;
   const iec = (project.drawing?.symbols ?? 'iec') === 'iec';
   const plan = mvPlan(whole);
   // Only a drawing that holds a board on the MV side draws the ring (not a meter cabinet's part or sheet on its own), or
-  // every main board when RMUs feed nothing yet.
-  const ring = drawsRing(project, whole);
-  const swbDy = mvSwitchboardDy(project, whole, plan, ring);
+  // every main board when RMUs feed nothing yet. The LV tab draws neither: a tag over each transformer names its feed.
+  const ring = !lvSide && drawsRing(project, whole);
+  const swbDy = lvSide ? 0 : mvSwitchboardDy(project, whole, plan, ring);
   if (ring) rootExtraY += MV_DY + swbDy + mvFrameRoom(project, dewa);
   else if (swbDy) rootExtraY += swbDy;
   const rootOrder = plan.order;
@@ -158,6 +161,11 @@ export function sldLayout(project: Project, dewa: boolean, cableRefs = false, ro
     if (reach > 0) rootReach.set(b.id, reach);
     const pits = hasEarthPits(b) ? lvPitCount(b, planned) : 0;
     if (pits > 0 && !(dewa && !r.terminal)) rootLead.set(b.id, earthDetailWidth(project, b, pits, planned.get(`lv:${b.id}`)) + EARTH_DETAIL_GAP - 62);
+    if (lvSide && onMvSide(b)) {
+      const half = mvTagWidth(mvFeedText(whole, b)) / 2;
+      rootReach.set(b.id, Math.max(rootReach.get(b.id) ?? 0, half + 8));
+      rootLead.set(b.id, Math.max(rootLead.get(b.id) ?? 0, half - 48));
+    }
   }
   // DEWA: a board with no outgoing ways under another board has a frame from BOARD_FRAME_IN left of its incomer to past
   // the text beside its symbol, wider than its one slot, so the frames beside it on its level keep clear of it. That
@@ -445,6 +453,7 @@ export default function SystemDiagram({
   onStatus,
   screenMarks = false,
   shown,
+  lvSide = false,
   study,
   voltageDrop: vdView,
   motorStarting: msView,
@@ -548,6 +557,8 @@ export default function SystemDiagram({
   /** Show (SLD ribbon → View → Show): the part drawn, named on a chip at the drawing's top left. The page passes that
    * part as `project` and the whole project as `wholeProject`; a bus coupler to a main board not drawn becomes a stub. */
   shown?: ShownPart;
+  /** The LV tab of a project with an MV side: no ring or MV switchboard; a tag over each transformer names what feeds it. */
+  lvSide?: boolean;
   /** Preview-only board and feeder ids (shown faded and non-interactive before creation). */
   ghostIds?: string[];
 }) {
@@ -668,7 +679,7 @@ export default function SystemDiagram({
     return Object.fromEntries(faultPointResults(whole).filter((r) => !r.problem).map((r) => [r.point.id, r.ikKa]));
   }, [whole, sc, vd, ms, layers?.fault]);
   const stubTies = !!shown && !shown.overview;
-  const { layout, earthLead, mvRing, mvSwb, swbDy, tieStubs } = useMemo(() => sldLayout(pitsProject, dewa, cableRefs, earthLift, earthPits, !!layers?.location, whole, stubTies), [pitsProject, dewa, cableRefs, earthLift, earthPits, layers?.location, whole, stubTies]);
+  const { layout, earthLead, mvRing, mvSwb, swbDy, tieStubs } = useMemo(() => sldLayout(pitsProject, dewa, cableRefs, earthLift, earthPits, !!layers?.location, whole, stubTies, lvSide), [lvSide, pitsProject, dewa, cableRefs, earthLift, earthPits, layers?.location, whole, stubTies]);
   // The ring arrangement (and MV switchboard, when drawn) draws the transformers and every main board's supply rows this much lower.
   const mvDy = (mvRing ? MV_DY : 0) + swbDy;
   // Without it, one 11 kV line over the main boards on the 11 kV side, the utility above their middle.
@@ -807,7 +818,7 @@ export default function SystemDiagram({
 
   // The symbol legend sits to the right of the network, inside the drawing (so it exports).
   // A part (Show) lists the symbols it draws, as a sheet does.
-  const legend = useMemo(() => (iec && !hideLegend && (project.drawing?.legend ?? true) ? (scTab ? legendEntries(withoutPits(shown ? project : calcProject ?? project)).filter((e) => !SC_TAB_UNDRAWN.has(e.key)) : legendEntries(shown ? project : calcProject ?? project)) : []), [iec, hideLegend, project, calcProject, shown, scTab]);
+  const legend = useMemo(() => (iec && !hideLegend && (project.drawing?.legend ?? true) ? (scTab ? legendEntries(withoutPits(shown ? project : calcProject ?? project)).filter((e) => !SC_TAB_UNDRAWN.has(e.key)) : legendEntries(shown ? project : calcProject ?? project).filter((e) => !lvSide || e.key !== 'rmu')) : []), [iec, hideLegend, project, calcProject, shown, scTab, lvSide]);
   const legendW = legendWidth(legend);
   const W = layout.width + (legend.length ? legendW + 30 : 0);
   // With the Level and room line drawn, the lowest DBs' tags sit one line further down.
@@ -970,6 +981,27 @@ export default function SystemDiagram({
     // The design canvas opens readable (below); other diagrams open fitted.
     setVb((v) => ((!resizable && was.project !== project.id) || (v.x === 0 && v.y === 0 && v.w === was.w && v.h === was.h) ? { x: 0, y: 0, w: W, h: H } : v));
   }, [W, H, project.id, resizable, setVb]);
+  // The view moved to centre on `focus`. A diagram opened by another tab takes a pick made just now, not an old one.
+  const lastFocus = useRef<number | undefined>(focus && Date.now() - focus.n > 5000 ? focus.n : undefined);
+  const centredOn = useCallback((v: ViewBox): ViewBox => {
+    if (!focus) return v;
+    const pt = (() => {
+      return focus.kind === 'board'
+        ? layout.boards.find((n) => n.board.id === focus.id) && (() => { const n = layout.boards.find((m) => m.board.id === focus.id)!; return { x: n.x, y: n.busY - 30 }; })()
+        : layout.feeders.find((n) => n.feeder.id === focus.id)
+          ? (() => { const n = layout.feeders.find((m) => m.feeder.id === focus.id)!; return { x: n.x, y: n.busY + 40 }; })()
+          : (() => {
+              for (const r of layout.risers) {
+                const t = r.taps.find((m) => m.feeder.id === focus.id);
+                if (t) return { x: t.x, y: r.buswayY + 34 };
+              }
+              return undefined;
+            })();
+    })();
+    if (!pt) return v;
+    const w = Math.min(v.w, 1400), h = (w / v.w) * v.h;
+    return { x: pt.x - w / 2, y: pt.y - h / 2, w, h };
+  }, [focus, layout]);
   // The design canvas opens with readable text (at least 10 px), once per project, after its height has settled.
   const opened = useRef<string | undefined>(undefined);
   useLayoutEffect(() => {
@@ -977,8 +1009,9 @@ export default function SystemDiagram({
     if (!resizable || opened.current === project.id || !el?.clientWidth || !el.clientHeight) return;
     if (!fullScreen && !height && autoHeight === undefined) return;
     opened.current = project.id;
-    setVb(openingView(W, H, el.clientWidth, el.clientHeight, layout.roots[0]?.x));
-  }, [resizable, project.id, fullScreen, height, autoHeight, W, H, layout.roots, setVb]);
+    const open = openingView(W, H, el.clientWidth, el.clientHeight, layout.roots[0]?.x);
+    setVb(focus && Date.now() - focus.n < 5000 ? centredOn(open) : open);
+  }, [resizable, project.id, fullScreen, height, autoHeight, W, H, layout.roots, setVb, focus, centredOn]);
 
   // Show: a newly shown part is drawn fitted. This runs before the centring below, so a board picked outside the part
   // (which shows that board's part) is still centred on.
@@ -991,24 +1024,11 @@ export default function SystemDiagram({
   }, [shown?.key, W, H, setVb]);
 
   // Centre on a panel or circuit picked in the results below the drawing.
-  const lastFocus = useRef<number | undefined>(undefined);
   useEffect(() => {
     if (!focus || focus.n === lastFocus.current) return;
     lastFocus.current = focus.n;
-    const pt = focus.kind === 'board'
-      ? layout.boards.find((n) => n.board.id === focus.id) && (() => { const n = layout.boards.find((m) => m.board.id === focus.id)!; return { x: n.x, y: n.busY - 30 }; })()
-      : layout.feeders.find((n) => n.feeder.id === focus.id)
-        ? (() => { const n = layout.feeders.find((m) => m.feeder.id === focus.id)!; return { x: n.x, y: n.busY + 40 }; })()
-        : (() => {
-            for (const r of layout.risers) {
-              const t = r.taps.find((m) => m.feeder.id === focus.id);
-              if (t) return { x: t.x, y: r.buswayY + 34 };
-            }
-            return undefined;
-          })();
-    if (!pt) return;
-    setVb((v) => { const w = Math.min(v.w, 1400), h = (w / v.w) * v.h; return { x: pt.x - w / 2, y: pt.y - h / 2, w, h }; });
-  }, [focus, layout, setVb]);
+    setVb(centredOn);
+  }, [focus, centredOn, setVb]);
   const lastFit = useRef(fit);
   useEffect(() => {
     if (fit === lastFit.current) return;
@@ -1570,7 +1590,7 @@ export default function SystemDiagram({
             )}
           </g>
         )}
-        {main && !mvRing && !mvSwb && mvRoots.some((r) => r.board.sourceKva) && (
+        {main && !lvSide && !mvRing && !mvSwb && mvRoots.some((r) => r.board.sourceKva) && (
           <g>
             <circle cx={utilityX} cy="22" r="11" className="sym" />
             <path d={`M${utilityX - 5} 22 q2.5 -6 5 0 t5 0`} className="ln" />
@@ -1648,6 +1668,15 @@ export default function SystemDiagram({
         })() : (
           <g key={`tx-${r.board.id}`} className={`tx${r.board.existing ? ' existing' : ''}`} data-lv-id={`board:${r.board.id}`} data-drop={mvRing ? `tx:${r.board.id}` : undefined} onDoubleClick={edit(onEditBoard, r.board.id)}>
             <title>Double-click to edit the transformer</title>
+            {lvSide && (() => {
+              const text = mvFeedText(whole, r.board), w = mvTagWidth(text);
+              return (
+                <g className="mv-from">
+                  <rect x={r.x - w / 2} y={26} width={w} height={24} rx={3} className="sym" />
+                  <text className="b" x={r.x} y={42} textAnchor="middle">{text}</text>
+                </g>
+              );
+            })()}
             {!mvRing && <line x1={r.x} y1={50 + swbDy} x2={r.x} y2={78 + mvDy} className="ln mv" />}
             <Sym id="tx" x={r.x} y={92 + mvDy} s={SYM_SCALE.load} />
             <text className="b" x={r.x + 24} y={86 + mvDy}>{`${txName(whole, r.board.id) ?? 'Transformer'}${r.board.existing ? ' — EXISTING' : ''}`}</text>

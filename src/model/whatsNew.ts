@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.577', date: '2026-12-23',
+    items: [
+      { title: 'System diagram: LV and MV tabs', text: 'The System diagram is now an LV tab (the default) and an MV tab. LV draws the transformers and every board, with a tag over each transformer naming the RMU and substation that feed it; MV draws the sources, ring, RMUs and transformers. Projects with an MV side also get an Entire network tab with both. Voltage drop, Motor starting and Short circuit keep their circuits after the MV side was shown.' }
+    ]
+  },
+  {
     version: '2.576', date: '2026-12-23',
     items: [
       { title: 'New sample villa', text: 'Explore sample now opens a G+1 villa: one MDB, a roof SMDB for the air conditioning and one DB per floor. The load schedule, SLD, voltage drop, short circuit, cable schedule, BOQ, lightning assessment, rooftop solar PV, two floor plans, the lighting layout and a 15-page specification all read the same panels, cables and rooms. The old demonstration project is gone.' }

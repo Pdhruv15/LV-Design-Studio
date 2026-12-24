@@ -34,7 +34,7 @@ async function until(what: string, isTrue: () => boolean) {
     await act(async () => { await new Promise((r) => { setTimeout(r, 20); }); });
   }
 }
-const sldTabs = () => [...host.querySelectorAll('[aria-label="Diagram"] [role="tab"]')].map((t) => [t.textContent, t.getAttribute('aria-selected')]);
+const sldTabs = () => [...host.querySelectorAll('.sld-tabs [role="tab"]')].map((t) => [t.textContent, t.getAttribute('aria-selected')]);
 async function openSample() {
   await act(async () => { root = createRoot(host); root.render(<App />); });
   await until('the sample button', () => !!button('sample'));
@@ -58,11 +58,11 @@ afterEach(() => {
 });
 
 describe('voltage drop study: the Voltage drop tab', () => {
-  it('opens on its tab among the seven; the drop table lists the worst path first and a row selects the cable', async () => {
+  it('opens on its tab among the eight; the drop table lists the worst path first and a row selects the cable', async () => {
     study.on = true;
     await openSample();
     await until('the Voltage drop tab', () => sldTabs().some(([, sel]) => sel === 'true'));
-    expect(sldTabs()).toEqual([['System diagram', 'false'], ['Board: MDB-1', 'false'], ['Earthing', 'false'], ['Riser', 'false'], ['Short circuit', 'false'], ['Voltage drop', 'true'], ['Motor starting', 'false']]);
+    expect(sldTabs()).toEqual([['LV', 'false'], ['MV', 'false'], ['Board: MDB-1', 'false'], ['Earthing', 'false'], ['Riser', 'false'], ['Short circuit', 'false'], ['Voltage drop', 'true'], ['Motor starting', 'false']]);
     expect(ribbon!.a.voltageDropStudy).toBe(true);
     expect(ribbon!.a.shortCircuit).toBe(false);
     expect(ribbon!.a.vd?.onTab).toBe(true);
@@ -123,15 +123,15 @@ describe('voltage drop study: the Voltage drop tab', () => {
 });
 
 describe('full project: the Voltage drop tab is one of the tabs and nothing else changes', () => {
-  it('shows the seven SLD tabs, opens on System diagram, and the Voltage drop tab has its ribbon groups', async () => {
+  it('shows the eight SLD tabs, opens on LV, and the Voltage drop tab has its ribbon groups', async () => {
     study.on = false;
     await openSample();
-    await until('the tab row', () => sldTabs().length === 7);
-    expect(sldTabs()).toEqual([['System diagram', 'true'], ['Board: MDB-1', 'false'], ['Earthing', 'false'], ['Riser', 'false'], ['Short circuit', 'false'], ['Voltage drop', 'false'], ['Motor starting', 'false']]);
+    await until('the tab row', () => sldTabs().length === 8);
+    expect(sldTabs()).toEqual([['LV', 'true'], ['MV', 'false'], ['Board: MDB-1', 'false'], ['Earthing', 'false'], ['Riser', 'false'], ['Short circuit', 'false'], ['Voltage drop', 'false'], ['Motor starting', 'false']]);
     expect(ribbon!.a.vd).toBeUndefined();
     expect(host.querySelector('.rd-tabs')!.textContent).not.toContain('Voltage drop');
-    await act(async () => [...host.querySelectorAll('[aria-label="Diagram"] [role="tab"]')].find((t) => t.textContent === 'Voltage drop')!.dispatchEvent(new MouseEvent('click', { bubbles: true })));
-    await until('the Voltage drop tab', () => sldTabs()[5][1] === 'true');
+    await act(async () => [...host.querySelectorAll('.sld-tabs [role="tab"]')].find((t) => t.textContent === 'Voltage drop')!.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    await until('the Voltage drop tab', () => sldTabs()[6][1] === 'true');
     expect(ribbon!.a.vd?.onTab).toBe(true);
     expect(ribbon!.a.voltageDropStudy).toBe(false);
     expect(host.querySelector('.rd-tabs')!.textContent).toContain('Voltage drop');
