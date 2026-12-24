@@ -1361,6 +1361,23 @@ class NewOrderGuardTests(unittest.TestCase):
             with self.subTest(sentence=sentence):
                 self.assertIsNone(guard(sentence, new_order=True))
 
+    def test_gives_the_right_refusal_reason(self) -> None:
+        for sentence, reason in [
+            ("add a solar incomer on the MV side", "not-supported"),
+            ("pls put an MV breaker cubicle in the substation", "not-supported"),
+            ("set the MV relay to TMS 0.2", "engineering-value"),
+            ("use 120 mm2 cable for the 11 kV feeder", "engineering-value"),
+            ("mv all boards under SMDB-3", "edit"),
+            ("change DB-12 to SMDB-3", "edit"),
+            ("change the DB-12 incomer to 250 A", "engineering-value"),
+            ("change the power factor on DB-12 to 0.9", "engineering-value"),
+            ("convert 75 kW to amps", "not-supported"),
+            ("write a letter to the client", "not-supported"),
+        ]:
+            with self.subTest(sentence=sentence):
+                self.assertEqual((guard(sentence, new_order=True) or {}).get("reason"), reason)
+        self.assertIsNone(guard("mv DB-12 under SMDB-3", new_order=True))
+
     def test_old_guard_is_unchanged(self) -> None:
         self.assertEqual(guard("pull up the entire scheme kVA demand")["reason"], "engineering-value")
         self.assertEqual(guard("shift DB-619 onto the MDB-615 rising main")["reason"], "edit")

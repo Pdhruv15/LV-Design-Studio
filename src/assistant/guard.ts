@@ -95,6 +95,17 @@ const MV_EQUIPMENT_RE =
 const EXPORT_FORMAT_RE =
   /\b(?:csv|xlsx?|pdf|hard\s*copy|hardcopy|dump)\b|\b(?:e-?mail|mail|send|share)\b[^.]*\b(?:report|schedule|sheet|summary|table|figures|numbers)\b/i;
 
+// "MV" as equipment ("the MV bus"), not the short verb of "mv DB-12 under SMDB-3".
+const MV_NOUN_RE =
+  /\bmv\b(?!\s+(?:all|every|each)\b|\s+(?:the\s+)?(?:(?:board|panel|circuit)\s+)?(?:lv-mdb|lv-emdb|esmdb|emdb|emcc|smdb|mdb|mcc|edb|db)[\s-]?[a-z]*\d)/gi;
+// A size, rating or setting asked for on MV equipment is still an engineering value.
+const MV_VALUE_RE =
+  /\b(?:choose|pick|pck|size|sz|select|suggest|recommend|calculate|determine|set|dial\s+in|adjust|change|use|rate|estimate)\b.*\b(?:relays?|settings?|ratios?|ratings?|capacity|cables?|transformers?|impedance|tap\s+changer|breakers?|vcbs?|tms|idmt)\b/i;
+const CONVERT_UNITS_RE = /\bconvert\s+(?:the\s+)?\d+(?:\.\d+)?\s*(?:k?va|k?w|mva|mw|hp|k?a|amps?|k?v|volts?|btu\w*|tr|tons?)\b/i;
+const CHANGE_VALUE_RE =
+  /\bchange\b.*\b(?:incomer|cables?|breakers?|mccb|mcb|acb|rcbo|loads?|demand|(?:power|demand|div(?:ersity)?)\s+factor|diversity|pf|df|cos\s+phi|ratings?|settings?)\b.*\bto\s+\.?\d/i;
+const OFF_TOPIC_RE = /\b(?:draft|write)\s+(?:me\s+)?(?:a|an|the|my|our)\b|\bwhat\s+time\s+is\s+it\b/i;
+
 // Adding a transformer is not a command the Assistant has; a room, area or load named after one is fine.
 const CREATE_TRANSFORMER_RE =
   /\b(?:add|create|insert|place|draw|make|new|include|provide)\s+(?:(?:a|an|the|new|another|one|two|three|second|spare|extra|\d+|nos?\.?|step-?\s?(?:down|up)|main|power|distribution|isolation|auxiliary|dry[-\s]type|cast[-\s]resin|oil(?:[-\s](?:type|filled|immersed))?|mv|lv)\s+)*(?:transformers?|tx(?:-?\d+)?)\b(?!-?\d|\s+(?:rooms?|rm|yard|building|house|hall|bay|area|lights?|lighting|fans?|vent\w*|works|tower)\b)/i;
@@ -382,6 +393,7 @@ function distinctTargets(lower: string): number {
 export function isLooseSingleTargetChange(text: string): boolean {
   const lower = normalizeSpaces(firstLineOnly(text))
     .toLowerCase()
+    .replace(MV_NOUN_RE, ' ')
     .replace(/^(?:(?:hi|hey|hello|ok|okay|please|pls|plz|kindly)[,\s]+)+/, '');
   if (!lower || OTHER_EDIT_RE.test(lower) || COLLECTIVE_RE.test(lower)) return false;
   if (!HARD_EDIT_VERB_RE.test(lower) && !SOFT_EDIT_TARGET_RE.test(lower)) return false;
@@ -414,7 +426,8 @@ function guardClause(
 ): Reading | null {
   const norm = normalizeSpaces(clause);
   if (!norm) return null;
-  const lower = norm.toLowerCase();
+  const typed = norm.toLowerCase();
+  const lower = newOrder ? typed.replace(MV_NOUN_RE, ' ') : typed;
   const strippedLead = lower.replace(POLITE_LEAD_RE, '').trim();
 
   // 0. Safe rename commands pass unless they have an invalid target or a hard edit verb
@@ -431,14 +444,25 @@ function guardClause(
     return null;
   }
 
-  // 1b. MV equipment and export formats are not something the Assistant can do
-  if (newOrder && (MV_EQUIPMENT_RE.test(lower) || EXPORT_FORMAT_RE.test(lower))) {
-    return {
-      v: 1,
-      type: 'refused',
-      reason: 'not-supported',
-      message: MSG_NOT_SUPPORTED,
-    };
+  // 1b. MV equipment, export formats, unit conversion and writing tasks are not something the Assistant can do
+  if (newOrder) {
+    const mv = lower !== typed || MV_EQUIPMENT_RE.test(typed);
+    if ((mv && MV_VALUE_RE.test(typed)) || (CHANGE_VALUE_RE.test(typed) && !HARD_EDIT_VERB_RE.test(lower))) {
+      return {
+        v: 1,
+        type: 'refused',
+        reason: 'engineering-value',
+        message: MSG_ENGINEERING_VALUE,
+      };
+    }
+    if (mv || EXPORT_FORMAT_RE.test(typed) || CONVERT_UNITS_RE.test(typed) || OFF_TOPIC_RE.test(typed)) {
+      return {
+        v: 1,
+        type: 'refused',
+        reason: 'not-supported',
+        message: MSG_NOT_SUPPORTED,
+      };
+    }
   }
 
   // 2. Indirect engineering-value upsize/downsize on cable/breaker/feeder before edit

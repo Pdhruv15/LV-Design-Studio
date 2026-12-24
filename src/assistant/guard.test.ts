@@ -175,4 +175,24 @@ describe('guardRequest and readCommand — reading order rework', () => {
   ])('does not refuse a room or name that only mentions a transformer: %s', (sentence) => {
     expect(guardRequest(sentence)).toBeNull();
   });
+
+  it.each([
+    ['add a solar incomer on the MV side', 'not-supported'],
+    ['pls put an MV breaker cubicle in the substation', 'not-supported'],
+    ['set the MV relay to TMS 0.2', 'engineering-value'],
+    ['use 120 mm2 cable for the 11 kV feeder', 'engineering-value'],
+    ['mv all boards under SMDB-3', 'edit'],
+    ['change DB-12 to SMDB-3', 'edit'],
+    ['change the DB-12 incomer to 250 A', 'engineering-value'],
+    ['change the power factor on DB-12 to 0.9', 'engineering-value'],
+    ['convert 75 kW to amps', 'not-supported'],
+    ['write a letter to the client', 'not-supported'],
+  ])('gives the right reason for a refusal: %s', (sentence, reason) => {
+    expect(readCommand(sentence)).toMatchObject({ type: 'refused', reason });
+  });
+
+  it('still reads "mv" before a board as move', () => {
+    expect(guardRequest('mv DB-12 under SMDB-3')).toBeNull();
+    expect(isLooseSingleTargetChange('mv DB-12 under SMDB-3')).toBe(true);
+  });
 });

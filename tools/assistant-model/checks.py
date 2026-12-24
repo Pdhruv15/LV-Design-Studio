@@ -465,6 +465,26 @@ _NEW_MV_EQUIPMENT_RE = re.compile(
     r"\bmv[-\s]?(?:unit|swg|switchgear|panel|ring|cable)\b|\bmv-[a-z0-9-]+\b|\brmus?\b|\bring\s+main\s+units?\b|\b\d+(?:\.\d+)?\s*kv\b",
     re.IGNORECASE,
 )
+_NEW_MV_NOUN_RE = re.compile(
+    r"\bmv\b(?!\s+(?:all|every|each)\b|\s+(?:the\s+)?(?:(?:board|panel|circuit)\s+)?(?:lv-mdb|lv-emdb|esmdb|emdb|emcc|smdb|mdb|mcc|edb|db)[\s-]?[a-z]*\d)",
+    re.IGNORECASE,
+)
+_NEW_MV_VALUE_RE = re.compile(
+    r"\b(?:choose|pick|pck|size|sz|select|suggest|recommend|calculate|determine|set|dial\s+in|adjust|change|use|rate|estimate)\b.*\b(?:relays?|settings?|ratios?|ratings?|capacity|cables?|transformers?|impedance|tap\s+changer|breakers?|vcbs?|tms|idmt)\b",
+    re.IGNORECASE,
+)
+_NEW_CONVERT_UNITS_RE = re.compile(
+    r"\bconvert\s+(?:the\s+)?\d+(?:\.\d+)?\s*(?:k?va|k?w|mva|mw|hp|k?a|amps?|k?v|volts?|btu\w*|tr|tons?)\b",
+    re.IGNORECASE,
+)
+_NEW_CHANGE_VALUE_RE = re.compile(
+    r"\bchange\b.*\b(?:incomer|cables?|breakers?|mccb|mcb|acb|rcbo|loads?|demand|(?:power|demand|div(?:ersity)?)\s+factor|diversity|pf|df|cos\s+phi|ratings?|settings?)\b.*\bto\s+\.?\d",
+    re.IGNORECASE,
+)
+_NEW_OFF_TOPIC_RE = re.compile(
+    r"\b(?:draft|write)\s+(?:me\s+)?(?:a|an|the|my|our)\b|\bwhat\s+time\s+is\s+it\b",
+    re.IGNORECASE,
+)
 _NEW_CREATE_TRANSFORMER_RE = re.compile(
     r"\b(?:add|create|insert|place|draw|make|new|include|provide)\s+(?:(?:a|an|the|new|another|one|two|three|second|spare|extra|\d+|nos?\.?|step-?\s?(?:down|up)|main|power|distribution|isolation|auxiliary|dry[-\s]type|cast[-\s]resin|oil(?:[-\s](?:type|filled|immersed))?|mv|lv)\s+)*(?:transformers?|tx(?:-?\d+)?)\b(?!-?\d|\s+(?:rooms?|rm|yard|building|house|hall|bay|area|lights?|lighting|fans?|vent\w*|works|tower)\b)",
     re.IGNORECASE,
@@ -487,6 +507,7 @@ def is_loose_single_target_change(text: str) -> bool:
         "",
         _normalize_spaces(_first_line_only(text)).lower(),
     )
+    lower = _NEW_MV_NOUN_RE.sub(" ", lower)
     if not lower or _NEW_OTHER_EDIT_RE.search(lower) or _NEW_COLLECTIVE_RE.search(lower):
         return False
     if not _NEW_HARD_EDIT_VERB_RE.search(lower) and not _NEW_SOFT_EDIT_TARGET_RE.search(lower):
@@ -983,7 +1004,8 @@ def _guard_clause_new(clause: str, loose_change: bool) -> Optional[Dict[str, Any
     norm = _normalize_spaces(clause)
     if not norm:
         return None
-    lower = norm.lower()
+    typed = norm.lower()
+    lower = _NEW_MV_NOUN_RE.sub(" ", typed)
     stripped_lead = _POLITE_LEAD_RE.sub("", lower).strip()
 
     if _SAFE_RENAME_RE.match(stripped_lead) and not _NEW_HARD_EDIT_VERB_RE.search(lower):
@@ -993,7 +1015,17 @@ def _guard_clause_new(clause: str, loose_change: bool) -> Optional[Dict[str, Any
         return None
     if _NEW_CHANGE_HISTORY_RE.search(lower) and not _NEW_HARD_EDIT_VERB_RE.search(lower):
         return None
-    if _NEW_MV_EQUIPMENT_RE.search(lower) or _NEW_EXPORT_FORMAT_RE.search(lower):
+    mv = lower != typed or bool(_NEW_MV_EQUIPMENT_RE.search(typed))
+    if (mv and _NEW_MV_VALUE_RE.search(typed)) or (
+        _NEW_CHANGE_VALUE_RE.search(typed) and not _NEW_HARD_EDIT_VERB_RE.search(lower)
+    ):
+        return _refused("engineering-value", MSG_ENGINEERING_VALUE)
+    if (
+        mv
+        or _NEW_EXPORT_FORMAT_RE.search(typed)
+        or _NEW_CONVERT_UNITS_RE.search(typed)
+        or _NEW_OFF_TOPIC_RE.search(typed)
+    ):
         return _refused("not-supported", MSG_NOT_SUPPORTED)
     if _NEW_ENG_UPSIZE_RE.search(lower):
         return _refused("engineering-value", MSG_ENGINEERING_VALUE)

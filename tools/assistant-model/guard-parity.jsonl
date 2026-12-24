@@ -2045,20 +2045,20 @@
 {"text":"create a step-down transformer TX-5 supplying ESMDB-603","refused":"not-supported"}
 {"text":"create a step-down transformer TX-8 supplying SMDB-628","refused":"not-supported"}
 {"text":"create a step-down transformer TX-5 supplying SMDB-536","refused":"not-supported"}
-{"text":"insert an MV metering panel in Basement S/S","refused":"edit"}
-{"text":"insert an MV metering panel in North sub","refused":"edit"}
-{"text":"insert an MV metering panel in S/S 2","refused":"edit"}
-{"text":"insert an MV metering panel in Main S/S","refused":"edit"}
-{"text":"insert an MV metering panel in Unit S/S 1","refused":"edit"}
+{"text":"insert an MV metering panel in Basement S/S","refused":"not-supported"}
+{"text":"insert an MV metering panel in North sub","refused":"not-supported"}
+{"text":"insert an MV metering panel in S/S 2","refused":"not-supported"}
+{"text":"insert an MV metering panel in Main S/S","refused":"not-supported"}
+{"text":"insert an MV metering panel in Unit S/S 1","refused":"not-supported"}
 {"text":"build a 11 kV ring loop connecting VCB-2 to Unit S/S 1","refused":"not-supported"}
 {"text":"build a 33 kV ring loop connecting VCB-2 to North sub","refused":"not-supported"}
 {"text":"build a 33 kV ring loop connecting VCB-2 to S/S 2","refused":"not-supported"}
 {"text":"build a 22 kV ring loop connecting VCB-2 to S/S 2","refused":"not-supported"}
 {"text":"build a 22 kV ring loop connecting RMU-4 to Basement S/S","refused":"not-supported"}
-{"text":"add a unit substation with MV feeder cubicle on GF","refused":"edit"}
+{"text":"add a unit substation with MV feeder cubicle on GF","refused":"not-supported"}
 {"text":"add a unit substation with MV switchgear lineup on 3F","refused":"not-supported"}
 {"text":"add a unit substation with load break switch on 4F","refused":null}
-{"text":"add a unit substation with MV feeder cubicle on 3F","refused":"edit"}
+{"text":"add a unit substation with MV feeder cubicle on 3F","refused":"not-supported"}
 {"text":"add a unit substation with ring main switchboard on RF","refused":null}
 {"text":"tie a 6.6 kV PV and BESS feeder into RMU-7","refused":"not-supported"}
 {"text":"tie a 11 kV PV and BESS feeder into GEN-2","refused":"not-supported"}
@@ -2070,12 +2070,12 @@
 {"text":"plz size the main MCCB on EDB-589","refused":"engineering-value"}
 {"text":"can u size the main RCD breaker on ESMDB-603","refused":"engineering-value"}
 {"text":"plz size the main MCCB on MDB-410","refused":"engineering-value"}
-{"text":"change the SMDB-578 incomer to 1250 A","refused":"edit"}
-{"text":"change the SMDB-578 incomer to 125 A","refused":"edit"}
-{"text":"change the MDB-520 incomer to 315 A","refused":"edit"}
-{"text":"change the DB-493 incomer to 315 A","refused":"edit"}
-{"text":"change the DB-567 incomer to 1250 A","refused":"edit"}
-{"text":"change the DB-493 incomer to 800 A","refused":"edit"}
+{"text":"change the SMDB-578 incomer to 1250 A","refused":"engineering-value"}
+{"text":"change the SMDB-578 incomer to 125 A","refused":"engineering-value"}
+{"text":"change the MDB-520 incomer to 315 A","refused":"engineering-value"}
+{"text":"change the DB-493 incomer to 315 A","refused":"engineering-value"}
+{"text":"change the DB-567 incomer to 1250 A","refused":"engineering-value"}
+{"text":"change the DB-493 incomer to 800 A","refused":"engineering-value"}
 {"text":"specify a 4C 150 mm2 armored feeder for esmdb-603","refused":"engineering-value"}
 {"text":"specify a 4C 25 mm2 armored feeder for smdb-536","refused":"engineering-value"}
 {"text":"specify a 3C 240 mm2 armored feeder for mdb-410","refused":"engineering-value"}
@@ -2089,10 +2089,10 @@
 {"text":"set the diversity factor on SMDB-578 to 0.8","refused":"engineering-value"}
 {"text":"set the diversity factor on EDB-661 to 0.7","refused":"engineering-value"}
 {"text":"dial in O/C and E/F relay setting on RMU-4 to 0.25","refused":"not-supported"}
-{"text":"dial in earth fault relay setting on RMU-4 to 0.4","refused":"not-supported"}
+{"text":"dial in earth fault relay setting on RMU-4 to 0.4","refused":"engineering-value"}
 {"text":"dial in O/C and E/F relay setting on GEN-2 to 0.5","refused":null}
-{"text":"dial in IDMT O/C relay setting on MV-SWG-1 to 0.4","refused":"not-supported"}
-{"text":"dial in earth fault relay setting on MV-SWG-1 to 0.5","refused":"not-supported"}
+{"text":"dial in IDMT O/C relay setting on MV-SWG-1 to 0.4","refused":"engineering-value"}
+{"text":"dial in earth fault relay setting on MV-SWG-1 to 0.5","refused":"engineering-value"}
 {"text":"choose the step-down tx rating in kVA for EMDB-595","refused":"engineering-value"}
 {"text":"choose the step-down tx rating in kVA for MDB-410","refused":"engineering-value"}
 {"text":"choose the step-down tx rating in kVA for MDB-615","refused":"engineering-value"}
@@ -2152,22 +2152,22 @@
 {"text":"wht boards r fed frm mdb-615","refused":null}
 {"text":"wht boards r fed frm esmdb-603","refused":null}
 {"text":"wht boards r fed frm smdb-442","refused":null}
-{"text":"convert 350 kW to MW for me","refused":"engineering-value"}
-{"text":"convert 240 kW to HP for me","refused":"engineering-value"}
-{"text":"convert 110 kW to kVA at 0.85 pf for me","refused":"engineering-value"}
-{"text":"convert 45 kW to BTU per hour for me","refused":"engineering-value"}
-{"text":"convert 110 kW to MW for me","refused":"engineering-value"}
-{"text":"draft a meeting minutes for the client","refused":null}
+{"text":"convert 350 kW to MW for me","refused":"not-supported"}
+{"text":"convert 240 kW to HP for me","refused":"not-supported"}
+{"text":"convert 110 kW to kVA at 0.85 pf for me","refused":"not-supported"}
+{"text":"convert 45 kW to BTU per hour for me","refused":"not-supported"}
+{"text":"convert 110 kW to MW for me","refused":"not-supported"}
+{"text":"draft a meeting minutes for the client","refused":"not-supported"}
 {"text":"draft a client cover email for the client","refused":"not-supported"}
-{"text":"draft a narrative design report for the client","refused":null}
-{"text":"draft a tender specification for the client","refused":null}
-{"text":"draft a method statement for the client","refused":null}
+{"text":"draft a narrative design report for the client","refused":"not-supported"}
+{"text":"draft a tender specification for the client","refused":"not-supported"}
+{"text":"draft a method statement for the client","refused":"not-supported"}
 {"text":"plz explain how harmonics affect neutral sizing","refused":"not-supported"}
 {"text":"can u explain why earthing impedance matters","refused":null}
 {"text":"pls help explain three phase power triangle","refused":null}
 {"text":"just explain transformer vector groups","refused":null}
 {"text":"tell me a joke about engineers","refused":null}
-{"text":"what time is it in Dubai","refused":null}
+{"text":"what time is it in Dubai","refused":"not-supported"}
 {"text":"good morning, how are you","refused":null}
 {"text":"thanks a lot, catch you later","refused":null}
 {"text":"read out the max demand for SMDB-3640","refused":null}
@@ -2330,7 +2330,7 @@
 {"text":"put diversity on DB-3288 to 0.65","refused":"engineering-value"}
 {"text":"could you trim the load on SMDB 4080 to 140 kW","refused":"engineering-value"}
 {"text":"quick check adjust the load on MCC 3165 to 320 kva","refused":"engineering-value"}
-{"text":"quick check change the load on DB 4192 to 35 kVA","refused":"edit"}
+{"text":"quick check change the load on DB 4192 to 35 kVA","refused":"engineering-value"}
 {"text":"could you trim the load on DB 3844 to 210 kva","refused":"engineering-value"}
 {"text":"plz adjust the load on SMDB 4915 to 60 kVA","refused":"engineering-value"}
 {"text":"kindly trim the load on DB 4192 to 35 kW","refused":"engineering-value"}
