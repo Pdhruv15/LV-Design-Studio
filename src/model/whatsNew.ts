@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.585', date: '2026-12-23',
+    items: [
+      { title: 'Assistant: name a revision in your own words', text: 'The Project Assistant now reads more ways to issue a revision, such as "bump the rev for IFC stage 2", "cut a tender revision called Package 3" or "issue Rev 02 for construction", and keeps your wording exactly. You still confirm before the revision is made.' }
+    ]
+  },
+  {
     version: '2.584', date: '2026-12-23',
     items: [
       { title: 'Assistant: the right reason when it cannot help', text: 'Requests on MV equipment, unit conversion and letter writing now get "not supported", and a request to change a rating, load or power factor gets the note on engineering values, instead of a message about renaming panels.' }

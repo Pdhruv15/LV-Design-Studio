@@ -285,3 +285,7 @@ Over the train, valid and test files (not the unseen sets) 277 lines changed out
 | Load (220) | 203 (92 %), refusals 70 / 70 | 204 (93 %), refusals 70 / 70 |
 
 The other test sets have no changed guard outcome and were not rescored. The skills failures were read before writing the rules, so that test is not a blind check of them. Left in skills: revision descriptions (10), go-to (8), "cascade X under Y" as add board (5), board list by type and feed (7). Unseen sets not scored. Reports: `r20-combined-<set>.md`.
+
+## Revision names (v2.571, no training)
+
+`src/assistant/revisionSentences.ts` reads the usual ways to ask for a revision ("bump the rev for X", "cut a tender revision called X", "log an IFC release noted as X", "issue Rev 02 for construction") and copies the description as typed; the model mistyped or padded it. A revision cloud, history or table, "a new rev of DB-12" and a request with no description are not read. Over the train, valid and test files 215 lines changed outcome; all now match their label. Scores are in the next section.
