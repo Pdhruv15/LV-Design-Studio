@@ -18,7 +18,7 @@ import { selectSimilar, type SimilarOpts } from '../../model/cadQuickSelect';
 import { endTowards, linesCross, nearestPiece, nearestSegment, onRound, roundOfSegments, segmentsBetween } from '../../model/cadDims';
 import { clipPayload, clipText, lowerLeft, parseClip, pastedItems, withPasted, type ClipPayload } from '../../model/cadClipboard';
 import CadCommandLine from './CadCommandLine';
-import type { McpSwitch } from './CadMcpControl';
+import McpControl, { type McpSwitch } from '../McpControl';
 import CadMenu from './CadMenu';
 import { addSelectedTool, blankMenu, commandMenu, countLine, measureOf, shownBy, SNAP_OVERRIDES, TOOL_MENU_ICON, type CtxEntry, type CtxHead, type CtxItem, type MenuCommon, type ObjectHide } from './cadContextMenu';
 import { detectRooms, seedsOf } from '../../model/cadRoomDetect';
@@ -468,7 +468,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   /** What Undo and Redo would take back and do again ("Move"), for the right-click menus. */
   undoLabel?: string;
   redoLabel?: string;
-  /** The MCP switch beside the command input (CadMcpControl.tsx). */
+  /** The MCP switch on the status bar, after Drafting settings (McpControl.tsx). */
   mcp?: McpSwitch;
   /** Drafting settings (DS), and the project's recovery-copy minutes, kept in Preferences by the app. */
   draft?: DraftSettings;
@@ -534,6 +534,8 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   const blockCache = useRef(new Map<string, BlockInfo | null>());
   /** The last reason a take-over was refused, said again once the tool it stopped has ended. */
   const refused = useRef('');
+  /** What to say after the prompt when the tool ends (the prompt is said by the tool effect, so a timer could come before it). */
+  const sayAfterTool = useRef('');
   // Objects of the drawing erased by CROP: the engine no longer picks or snaps to them, the canvas leaves them out, and
   // `drawn` is the drawing without them (rooms, walls, cutting edges, texts).
   // Isolate / Hide objects of the drawing hide their handles too, in this view only (not in the project, so not saved).
@@ -936,6 +938,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     // TEXTEDIT with one text or dimension picked first: its box opens at once.
     if (tool === 'textedit' && first) { const one = pickedSk.length === 1 ? pickedSk[0] : pickedSk.length ? undefined : selSketch; if (one) startTextEdit(one); }
     if ((tool === 'zoom' || tool === 'zoomwin' || tool === 'zoomscale') && zoomRefused()) cad.setTool('none');
+    if (sayAfterTool.current) { cad.say(sayAfterTool.current); sayAfterTool.current = ''; }
   }, [tool, toolTick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Layer palette styles. The architect's layers: On as turned on or off in the app (kept in the project, so each change is
@@ -2309,7 +2312,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     refused.current = '';
     cad.say(`TAKE OVER  ${pickedDw.length} object${pickedDw.length === 1 ? '' : 's'} of ${fileOf()} become drawn objects…`);
     void takeOver(cmd, pickedDw, !WHOLE_TOOLS.includes(tool)).then((r) => {
-      if (!r) { const why = refused.current; cad.setTool('none'); if (why) setTimeout(() => cad.say(why)); }
+      if (!r) { sayAfterTool.current = refused.current; cad.setTool('none'); setToolTick((n) => n + 1); }
       else if (tool === 'explode') { takenRef.current = null; cad.setTool('none'); } else setToolTick((n) => n + 1);
     });
   }
@@ -7624,7 +7627,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
         )}
         {dockSide === 'right' ? dock : info}
       </div>
-      <CadCommandLine aliases={aliases} history={cad.history} live={EDIT_TOOLS.includes(tool) ? promptNow(edSet) : undefined} cmd={cmd} setCmd={setCmd} inputRef={input} typed={typed} space={spaceMode} log={log} onLog={setLog} onRun={run} mcp={mcp} onSay={cad.say} />
+      <CadCommandLine aliases={aliases} history={cad.history} live={EDIT_TOOLS.includes(tool) ? promptNow(edSet) : undefined} cmd={cmd} setCmd={setCmd} inputRef={input} typed={typed} space={spaceMode} log={log} onLog={setLog} onRun={run} />
       {view && <LayoutTabs files={view.layouts.map((l) => ({ id: fileLayoutId(l.name), name: l.name, title: fileLayoutTitle(l, units.factor * 1000) }))} drawings={dwgLayouts.map((l, n) => ({ id: drawingLayoutId(l.name), name: l.name, title: fileLayoutTitle(asFileLayout(l, n), units.factor * 1000) }))} layouts={layouts} active={sheetL?.id ?? (fileL ? fileLayoutId(fileL.name) : dwgL ? drawingLayoutId(dwgL.name) : null)} onPick={pickLayout}
         onNew={() => addDrawingLayout()} onNewSheet={addLayout}
         onDrawing={{ ...drawingTabActs, pageSetup: (d) => { cad.setLayout(d.id); setLayoutDlg('paper'); } }}
@@ -7637,6 +7640,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       <div className="cad-status">
         <CadStatusToggles toggles={cad.toggles} gridDots={cad.gridDots} draft={draft} canFit={!!view} onToggle={cad.toggle} onCycleGrid={cad.cycleGrid} onSettings={setOptAt} onFit={() => cad.fit()}
           onDraft={onPrefs ? (d) => onPrefs({ draft: d, autosaveMin }) : undefined} />
+        {mcp && <McpControl {...mcp} place="status" onSay={cad.say} />}
         <span className="sp" />
         {paperL ? <>
           {dwgL ? <>

@@ -7034,8 +7034,13 @@ describe('Objects of an opened drawing edit like drawn ones (taken over on the f
     await clickAt(...WALL);
     await command('LAYLCK');
     expect(last()).toMatch(/^LAYLCK {2}Layer A-WALL locked/);
-    await command('M');
-    await until(() => /on locked layer A-WALL: unlock it first \(LAYULK\)\.$/.test(last()));
+    // Timers with no delay run at once, before the screen updates (as a busy machine may do): the refusal is still said last.
+    const later = globalThis.setTimeout;
+    const timers = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: () => void, ms?: number) => (ms ? later(fn, ms) : (fn(), 0))) as never);
+    try {
+      await command('M');
+      await until(() => /on locked layer A-WALL: unlock it first \(LAYULK\)\.$/.test(last()));
+    } finally { timers.mockRestore(); }
     expect(last()).toBe('MOVE  1 object on locked layer A-WALL: unlock it first (LAYULK).');
     expect(onChange).toHaveBeenCalledTimes(1); // the lock only
     expect(project.cadErased?.[F] ?? []).toEqual([]);
