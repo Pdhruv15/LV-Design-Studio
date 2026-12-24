@@ -32,7 +32,10 @@ export type CadTool = 'none' | 'dist' | 'area' | 'containment' | 'check' | 'room
  * drawing is open — a test aid. To remove: empty this list and delete the files and cad:sampleBytes. */
 export const SAMPLE_PLANS: { file: string; label: string }[] = [
   { file: 'sample-villa-gf.dxf', label: 'Sample villa · Ground floor' },
-  { file: 'sample-villa-ff.dxf', label: 'Sample villa · First floor' }
+  { file: 'sample-villa-ff.dxf', label: 'Sample villa · First floor' },
+  // The plans of the sample project (docs/samples/01-villa.lvds, drawn by src/model/villaPlans.ts).
+  { file: 'villa-ground-floor.dxf', label: 'Sample project · Ground floor' },
+  { file: 'villa-first-floor.dxf', label: 'Sample project · First floor' }
 ];
 export const isSample = (file: string) => SAMPLE_PLANS.some((x) => x.file === file);
 
@@ -82,6 +85,8 @@ export interface CadRibbonInfo {
   current: string;
   picked: number;
   props: { [K in keyof ObjectProps]: ObjectProps[K] | 'varies' };
+  /** Loaded .lin linetype names of the project (listed after the built-ins in the ribbon dropdown). */
+  linetypes?: string[];
   /** The drawing's own blocks, for Insert's arrow (S10 of the 2D gap plan). */
   blocks: string[];
   /** The multileader styles and the current one, for the Annotate list. */

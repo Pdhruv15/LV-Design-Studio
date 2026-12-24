@@ -2,6 +2,7 @@ import type { Project, SketchItem } from '../types';
 import { blockDefsOf, type CadBlockDef } from './cadBlocks';
 import { APP_LAYERS, currentLayerOf, layerFileOf, matchesFilter, withoutLayer } from './cadLayerState';
 import { layerStylesOf } from './cadLayerStyle';
+import { withLinetypes } from './cadLinetypes';
 import { planOfLevel } from './cadPlans';
 import { sketchOf } from './cadSketch';
 import { dimStylesOf, dimStylesToStore, mleaderStylesOf, mleaderStylesToStore, STANDARD, textStylesOf, textStylesToStore } from './cadStyles';
@@ -131,8 +132,13 @@ function unusedOnce(p: Project, file: string, opts: PurgeOptions = {}): PurgeSet
     .filter((s) => !usedMl.has(low(s.name)))
     .map((s) => s.name);
 
-  // Linetypes are built-in (LINETYPES in cadLayerStyle.ts); no custom user linetypes exist on Project.
-  return { blocks, layers, textStyles, dimStyles, mleaderStyles, linetypes: [] };
+  // Loaded linetypes: unused when not referenced by any sketch object, block def, layer style or new-object default.
+  const usedLt = new Set<string>();
+  for (const it of allItems) if (it.lt) usedLt.add(low(it.lt));
+  for (const rec of Object.values(p.cadLayerStyle ?? {})) for (const st of Object.values(rec)) if (st.lt) usedLt.add(low(st.lt));
+  for (const lf of Object.values(p.cadLayerFile ?? {})) if (lf.props?.lt) usedLt.add(low(lf.props.lt));
+  const linetypes = (p.cadLinetypes ?? []).filter((lt) => !usedLt.has(low(lt.name))).map((lt) => lt.name);
+  return { blocks, layers, textStyles, dimStyles, mleaderStyles, linetypes };
 }
 
 /** Removes the specified block definitions from `file` (dropping empty tables cleanly). */
@@ -170,6 +176,10 @@ function applyPass(p: Project, file: string, rm: PurgeSet): Project {
     const keep = mleaderStylesToStore({ ...ms, styles: ms.styles.filter((s) => !drop.has(low(s.name))) });
     const { cadMleaderStyles: _m, ...rest } = q;
     q = keep ? { ...rest, cadMleaderStyles: keep } : rest;
+  }
+  if (rm.linetypes.length && q.cadLinetypes?.length) {
+    const drop = new Set(rm.linetypes.map(low));
+    q = withLinetypes(q, q.cadLinetypes.filter((lt) => !drop.has(low(lt.name))));
   }
   return q;
 }

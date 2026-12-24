@@ -239,5 +239,16 @@ describe('the design made in the app, through the viewports of a layout of the d
     expect(circles(group)).toHaveLength(3);
     expect(layoutPlotSvg(plan(), model()).svg).not.toContain('r="1.8"');
   });
+
+  it('scales drawn dashes in layout plots by the drawing\'s LTSCALE (1 matches default)', () => {
+    const dashed: SketchItem = { id: 'd1', kind: 'line', layer: 'LV-SKETCH', pts: [[2000, 2000], [8000, 2000]], lt: 'dashed' };
+    const p1 = villa([dashed]);
+    const [svgDef] = layoutDesign(p1, 'GF.dwg', 4, plan());
+    const [svgOne] = layoutDesign({ ...p1, cadLayerFile: { 'gf.dwg': { ltScale: 1 } } }, 'GF.dwg', 4, plan());
+    const [svgTwo] = layoutDesign({ ...p1, cadLayerFile: { 'gf.dwg': { ltScale: 2 } } }, 'GF.dwg', 4, plan());
+    expect(svgDef).toContain('stroke-dasharray="6 3"');
+    expect(svgOne).toBe(svgDef);
+    expect(svgTwo).toContain('stroke-dasharray="12 6"');
+  });
 });
 

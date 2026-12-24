@@ -1,14 +1,17 @@
 import type { Project, SketchItem } from '../types';
 import { colourCss } from './cadColours';
+import { customLinetypeOf, linPatternToDash, type CustomLinetype } from './cadLinetypes';
 
 /** Design CAD → Layer manager and object properties: how each layer of a drawing shows (on, locked, colour, linetype,
  * lineweight), kept in the project per drawing file, and what a drawn object has of its own (ByLayer when blank). The
  * architect's layers can take another colour on screen or be locked; the app's drawn layers also a linetype and a
  * lineweight. Printing stays black-and-white. */
 
-export type LinetypeId = 'continuous' | 'dashed' | 'hidden' | 'center' | 'dot' | 'phantom' | 'dashdot';
+export type BuiltinLinetypeId = 'continuous' | 'dashed' | 'hidden' | 'center' | 'dot' | 'phantom' | 'dashdot';
+/** A built-in linetype id, or the name of a loaded .lin linetype (Project.cadLinetypes). */
+export type LinetypeId = BuiltinLinetypeId | (string & {});
 /** Dash patterns in paper mm (dash, gap, …), at the linetype scale. */
-export const LINETYPES: Record<LinetypeId, { label: string; dash: number[] }> = {
+export const LINETYPES: Record<BuiltinLinetypeId, { label: string; dash: number[] }> = {
   continuous: { label: 'Continuous', dash: [] },
   dashed: { label: 'Dashed', dash: [6, 3] },
   hidden: { label: 'Hidden', dash: [3, 1.5] },
@@ -17,14 +20,46 @@ export const LINETYPES: Record<LinetypeId, { label: string; dash: number[] }> = 
   dashdot: { label: 'Dash dot', dash: [6, 2, 0.5, 2] },
   phantom: { label: 'Phantom', dash: [12, 2, 3, 2, 3, 2] }
 };
-export const LINETYPE_IDS = Object.keys(LINETYPES) as LinetypeId[];
+export const LINETYPE_IDS = Object.keys(LINETYPES) as BuiltinLinetypeId[];
 /** Lineweights (mm); 0 = Default. */
 export const LINEWEIGHTS = [0, 0.13, 0.18, 0.25, 0.35, 0.5, 0.7, 1];
 
-/** The app's linetype for a drawing's linetype name: by id or label, case and spaces aside; the "2" / "X2" (and
- * ".5") variants fall in the same family. Undefined for one the app has none like (ByLayer, ByBlock, others). */
-export function linetypeIdOf(name: string): LinetypeId | undefined {
-  const n = name.toLowerCase().replace(/[\s_-]/g, '').replace(/x?\d+(\.\d+)?$|x?\.\d+$/, '');
+/** Whether `lt` is one of the seven built-in linetype ids. */
+export const isBuiltinLinetype = (lt: string | undefined): lt is BuiltinLinetypeId => !!lt && lt in LINETYPES;
+
+/** Paper-mm dash array (unsigned alternating, even length) for a built-in or loaded linetype; empty for continuous. */
+export function linetypeDash(lt: LinetypeId | undefined, loaded?: readonly CustomLinetype[]): number[] {
+  if (!lt) return [];
+  if (isBuiltinLinetype(lt)) return LINETYPES[lt].dash;
+  const custom = customLinetypeOf(loaded, lt);
+  return custom ? linPatternToDash(custom.pattern) : [];
+}
+
+/** Display label of a built-in or loaded linetype (or 'ByLayer' when absent). */
+export function linetypeLabelOf(lt: LinetypeId | undefined, loaded?: readonly CustomLinetype[]): string {
+  if (!lt) return 'ByLayer';
+  if (isBuiltinLinetype(lt)) return LINETYPES[lt].label;
+  return customLinetypeOf(loaded, lt)?.name ?? lt;
+}
+
+/** Dropdown options for linetypes: the built-ins first, then any loaded linetypes in order. */
+export function linetypeOptions(loaded?: readonly CustomLinetype[]): { value: LinetypeId; label: string }[] {
+  const base: { value: LinetypeId; label: string }[] = LINETYPE_IDS.map((id) => ({ value: id, label: LINETYPES[id].label }));
+  if (!loaded?.length) return base;
+  return [...base, ...loaded.map((lt) => ({ value: lt.name as LinetypeId, label: lt.name }))];
+}
+
+/** The app's linetype for a drawing's linetype name: exact built-in first, then an exact loaded linetype name (case
+ * ignored), then the built-in family fallback ("2" / "X2" / ".5" variants). Undefined for ByLayer, ByBlock or unknown. */
+export function linetypeIdOf(name: string, loaded?: readonly CustomLinetype[]): LinetypeId | undefined {
+  const trimmed = name.trim();
+  if (!trimmed) return undefined;
+  const exact = trimmed.toLowerCase().replace(/[\s_-]/g, '').replace(/^centre$/, 'center');
+  const directBuiltin = LINETYPE_IDS.find((id) => id === exact || LINETYPES[id].label.toLowerCase().replace(/\s/g, '') === exact);
+  if (directBuiltin) return directBuiltin;
+  const custom = customLinetypeOf(loaded, trimmed);
+  if (custom) return custom.name;
+  const n = trimmed.toLowerCase().replace(/[\s_-]/g, '').replace(/x?\d+(\.\d+)?$|x?\.\d+$/, '').replace(/^centre$/, 'center');
   return LINETYPE_IDS.find((id) => id === n || LINETYPES[id].label.toLowerCase().replace(/\s/g, '') === n);
 }
 /** The standard lineweight (mm) nearest a drawing's lineweight in hundredths of a mm; undefined for none or Default. */
@@ -56,10 +91,10 @@ export function withLayerStyle(p: Project, file: string, layer: string, patch: L
 }
 
 /** What a drawn object shows with: its own colour, linetype and lineweight, else its layer's. */
-export function effective(it: SketchItem, styles: Record<string, LayerStyle>): { color?: string; dash: number[]; lw: number; hidden: boolean; lock: boolean } {
+export function effective(it: SketchItem, styles: Record<string, LayerStyle>, loaded?: readonly CustomLinetype[]): { color?: string; dash: number[]; lw: number; hidden: boolean; lock: boolean } {
   const l = styleOf(styles, it.layer);
   const lt = it.lt ?? l.lt ?? 'continuous';
-  return { color: colourCss(it.color ?? l.color), dash: LINETYPES[lt]?.dash ?? [], lw: it.lw ?? l.lw ?? 0, hidden: !!l.hidden || !!l.freeze, lock: !!l.lock };
+  return { color: colourCss(it.color ?? l.color), dash: linetypeDash(lt, loaded), lw: it.lw ?? l.lw ?? 0, hidden: !!l.hidden || !!l.freeze, lock: !!l.lock };
 }
 
 /** Objects with their own properties set (blank = ByLayer); `undefined` in the patch clears one. */
@@ -68,6 +103,7 @@ export function withProps(it: SketchItem, patch: ObjectProps & { layer?: string 
   for (const k of ['color', 'lt', 'lw'] as const) {
     if (!(k in patch)) continue;
     const v = patch[k];
+    if (k === 'lt') delete out.ltName;
     if (v === undefined || v === '') delete out[k]; else (out as unknown as Record<string, unknown>)[k] = v;
   }
   return out;

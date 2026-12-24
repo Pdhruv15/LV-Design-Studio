@@ -4,12 +4,12 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEv
 import {
   BatteryCharging, Building2, Cable, ClipboardCheck, MessageSquareWarning, Inbox, CircuitBoard, Ellipsis, FileDown, FileSignature, FileSpreadsheet, FileText, GitPullRequestArrow, Send, Stamp,
   Gauge, Hand, LayoutGrid, ListTree, MousePointer2, Pencil, Receipt, Scale, Settings2, ShieldCheck, Sun,
-  ChevronDown, ChevronUp, Waypoints, Lock, CircleArrowRight, MessageCircleQuestion, Route, Database, BookOpen, GitCompare, History, Percent, BadgePercent, Play, AlignVerticalSpaceAround, LayoutDashboard, LifeBuoy, Braces, PanelBottom, Files, FilePlus2, FolderOpen, Save, SaveAll, UserRound, FolderCog, Clock, Network, House, Redo2, Rows3, Table2, Trash2, TrendingDown, Undo2, Zap, type LucideIcon, BatteryFull, Box, ChartColumnBig, Cctv } from 'lucide-react';
+  ChevronDown, ChevronUp, Waypoints, Lock, CircleArrowRight, MessageCircleQuestion, Route, Database, BookOpen, GitCompare, History, Percent, BadgePercent, Play, AlignVerticalSpaceAround, LayoutDashboard, LifeBuoy, Braces, PanelBottom, Files, FilePlus2, FolderOpen, Save, UserRound, FolderCog, Clock, Network, House, Redo2, Rows3, Table2, Trash2, TrendingDown, Undo2, Zap, type LucideIcon, BatteryFull, Box, ChartColumnBig, Cctv } from 'lucide-react';
 import { BringToFront, Frame, LayoutTemplate, Printer, Crop, Plus, ChevronRight, LightbulbOff, Snowflake, LockOpen, Focus, CircleCheck, Layers3, ArrowDownRight, Cloud, FileSearch, ListOrdered } from 'lucide-react';
 import { PlugZap, ListFilter, PenTool, FileCog, PaintBucket, MessageSquareText, Tag, Navigation, Layers2, PaintRoller, BoxSelect, Paintbrush, Scissors, FlipHorizontal2, Scaling, StretchHorizontal, CornerUpRight, Unlink2, Link2, Paperclip, Ungroup, Grid2x2, Rows2, CirclePlus, Move, Slash, Spline, RectangleHorizontal, Circle, Rainbow, RotateCw, Eraser, MoveHorizontal, Layers, MousePointerClick, PenLine, Type, Ruler, Maximize, Grid3x3, Copy, CircleDashed, ListChecks, Palette, ZoomIn, ZoomOut, Columns2, FileCode, BookImage, ALargeSmall, Plug, Tags, Workflow, Lightbulb, DoorOpen , SquareScissors, SquareArrowOutUpRight } from 'lucide-react';
 import { ClipboardList, Package, Dot, Divide, Target, Pentagon, ArrowRightToLine, TriangleRight, Hexagon, CaseSensitive, LandPlot, ScanSearch, Expand, SlidersHorizontal, DraftingCompass, RefreshCw, Search, StickyNote } from 'lucide-react';
 import { VP_ARRANGEMENTS, VP_SCALES } from '../model/planViewports';
-import { FileJson, LayoutPanelLeft, Maximize2, Square, AlignStartVertical, Minus, Group, Crosshair, AlignCenterVertical, Sigma } from 'lucide-react';
+import { LayoutPanelLeft, Maximize2, Square, AlignStartVertical, Minus, Group, Crosshair, AlignCenterVertical, Sigma } from 'lucide-react';
 import { ArrowDownToLine, ArrowLeftRight, Check, ChevronLeft, ClipboardPaste, CopyPlus, ListPlus, LocateFixed, Scan, SquareDashed } from 'lucide-react';
 import type { ShowRow } from '../diagram/mvShow';
 import type { CadExport, CadRibbonInfo, CadTool } from './cad/cadState';
@@ -449,7 +449,7 @@ export function tipOf(t: Pick<Tool, 'label' | 'title' | 'cmd' | 'sub' | 'disable
 export const CAPTIONS: Record<RibbonTab, string[]> = {
   schedule: ['Run and check', 'Schedule', 'Circuits and loads', 'Rows', 'Balance', 'Copy and undo', 'Output'],
   sld: ['Run and check', 'Canvas', 'Boards', 'Equipment', 'Selection', 'Results', 'Copy and undo', 'View', 'Output'],
-  home: ['Project', 'Diagram & history', 'Setup'],
+  home: ['File', 'This project', 'Set up', 'You and this computer'],
   concept: ['Load', 'Supply', 'Stage'],
   schematic: ['History', 'Distribution', 'Main systems', 'ELV', 'Stage'],
   detailed: ['Run', 'Calculate', 'Stage'],
@@ -505,13 +505,13 @@ const TABS: { id: Exclude<RibbonTab, StageTab> | 'stages'; label: string; icon: 
 export const tabForStage = (s: DesignStage): RibbonTab => STAGE_TABS.find((t) => t.stages.includes(s))!.id;
 
 /** Screens on each tab, so the ribbon stays where the tools that open them are. A screen on several tabs (the SLD on
- * Project and Schematic) keeps the tab you are on. */
+ * SLD and Schematic) keeps the tab you are on. */
 const TAB_VIEWS: Record<RibbonTab, MainView[]> = {
   schedule: ['load-schedule', 'enclosure'],
   sld: ['design', 'panels', 'enclosure', 'engines', 'calculators', 'drawings', 'drawing-register'],
   mv: ['mv-side', 'sizing', 'substation-area'],
-  home: ['projects', 'dashboard', 'help', 'parameters', 'titleblock', 'building', 'design'],
-  concept: ['building', 'load-assessment', 'sizing', 'substation-area', 'space-planning', 'dashboard'],
+  home: ['projects', 'dashboard', 'help', 'parameters', 'titleblock', 'building'],
+  concept: ['building', 'load-assessment', 'sizing', 'substation-area', 'space-planning'],
   schematic: ['panels', 'design', 'busbar', 'pfc', 'ups', 'solar', 'lightning', 'earth-schematic', 'elv', 'inbox', 'drawings', 'drawing-register'],
   detailed: ['selection', 'voltage-drop', 'earthing', 'coordination'],
   cad: ['cad', 'drawings', 'drawing-register'],
@@ -794,7 +794,6 @@ export default function Ribbon({ tab: tabProp, onTab, a, only }: { tab: RibbonTa
     [
       { label: 'Boards', icon: AddBoardIcon, title: `Add a board fed from ${a.boardId || 'an existing board'} — the arrow beside it for a DB, SMDB, MCC or EMDB with its usual rating, or Build hierarchy to create many at once`, onClick: () => a.onAddBoard(), active: a.view === 'panels', page: true, menu: boardMenu },
       { label: 'Board', icon: BoardPropsIcon, sub: a.boardId || undefined, title: a.boardId ? `Properties of ${a.boardId}: general, supply (its transformer and feed chain), electrical, protection, location` : 'Board properties — select a board first', onClick: a.onBoardProperties, disabled: !a.boardId },
-      { label: 'Schedule', icon: Table2, title: `Load distribution schedule of ${a.boardId}: circuits, spare ways, R / Y / B balance`, onClick: go('load-schedule'), active: a.view === 'load-schedule', page: true },
       { label: 'Enclosure', icon: Box, title: 'Enclosure sizing: the board\'s physical space (modules) from a supplier catalogue — candidates, dimensioned preview', onClick: go('enclosure'), active: a.view === 'enclosure', page: true }
     ],
     [
@@ -887,7 +886,7 @@ export default function Ribbon({ tab: tabProp, onTab, a, only }: { tab: RibbonTa
       onClick: () => ls?.onCheck(), disabled: !!gridOff }
   ];
   const lsSchedule: Tool[] = [
-    view('load-schedule', 'Load schedule', Table2, 'Load distribution schedule per DB'), boards[0], boards[1], boards[3],
+    view('load-schedule', 'Load schedule', Table2, 'Load distribution schedule per DB'), boards[0], boards[1], boards[2],
     sm({ label: 'Previous board', icon: ChevronLeft, title: stepOff(ls?.prevBoard, 'First') ?? `Previous board: ${ls?.prevBoard}`, onClick: () => ls?.onBoardStep(-1), disabled: !!stepOff(ls?.prevBoard, 'First') }),
     sm({ label: 'Next board', icon: ChevronRight, title: stepOff(ls?.nextBoard, 'Last') ?? `Next board: ${ls?.nextBoard}`, onClick: () => ls?.onBoardStep(1), disabled: !!stepOff(ls?.nextBoard, 'Last') })
   ];
@@ -983,27 +982,29 @@ export default function Ribbon({ tab: tabProp, onTab, a, only }: { tab: RibbonTa
       [
         { label: 'New', icon: FilePlus2, title: 'New project', onClick: a.onNew },
         view('projects', 'Open', FolderOpen, 'All projects: open, duplicate, status'),
-        { label: 'Save', icon: Save, sub: a.dirty ? 'unsaved' : undefined, title: a.dirty ? 'Save (Ctrl+S / ⌘S) — there are unsaved changes' : 'Save (Ctrl+S / ⌘S)', onClick: a.onSave, stale: a.dirty },
-        { label: 'Save as', icon: SaveAll, title: 'Save as a new project (Ctrl+Shift+S / ⇧⌘S)', onClick: a.onSaveAs },
-        { label: 'Export JSON', icon: FileJson, title: 'Export JSON: a plain .json copy of this project, for scripts and other programs', onClick: () => a.onExportJson?.() },
-        { label: 'Share sample', icon: ShieldCheck, title: 'Export anonymized sample: a copy without the client, site or people, to share a technical issue', onClick: a.onAnonymizedSample }
+        { label: 'Save', icon: Save, sub: a.dirty ? 'unsaved' : undefined, title: a.dirty ? 'Save (Ctrl+S / ⌘S) — there are unsaved changes' : 'Save (Ctrl+S / ⌘S)', onClick: a.onSave, stale: a.dirty,
+          menu: [
+            { label: 'Save as…', title: 'Save as a new project (Ctrl+Shift+S / ⇧⌘S)', onClick: a.onSaveAs },
+            { label: 'Export JSON', title: 'Export JSON: a plain .json copy of this project, for scripts and other programs', onClick: () => a.onExportJson?.(), sep: true },
+            { label: 'Share sample', title: 'Export anonymized sample: a copy without the client, site or people, to share a technical issue', onClick: a.onAnonymizedSample }
+          ] },
+        sm({ label: 'Undo', icon: Undo2, title: 'Undo (⌘Z / Ctrl+Z)', onClick: a.onUndo, disabled: !a.canUndo }),
+        sm({ label: 'Redo', icon: Redo2, title: 'Redo (⇧⌘Z / Ctrl+Y)', onClick: a.onRedo, disabled: !a.canRedo })
       ],
       [
-        { label: 'SLD', icon: Network, title: 'Single line diagram', onClick: go('design'), active: a.view === 'design' },
-        { label: 'Run', icon: Play, title: a.staleCount ? `Run calculations (F5) — ${a.staleCount} out of date` : 'Run calculations (F5) — up to date', onClick: a.onRun, stale: a.staleCount > 0 },
-        { label: 'Undo', icon: Undo2, title: 'Undo (⌘Z / Ctrl+Z)', onClick: a.onUndo, disabled: !a.canUndo },
-        { label: 'Redo', icon: Redo2, title: 'Redo (⇧⌘Z / Ctrl+Y)', onClick: a.onRedo, disabled: !a.canRedo }
+        view('dashboard', 'Overview', LayoutDashboard, 'Overview of this project: the next step, the design stage, key figures and what is outstanding'),
+        { label: 'Run', icon: Play, sub: a.staleCount ? `${a.staleCount} out of date` : undefined, title: a.staleCount ? `Run calculations (F5) — ${a.staleCount} out of date` : 'Run calculations (F5) — up to date', onClick: a.onRun, stale: a.staleCount > 0 }
       ],
       [
-        view('dashboard', 'Overview', LayoutDashboard, 'Overview of this project: next actions, key figures and what is outstanding — load, transformers, generators, panels, area, power density, checks'),
-        view('building', 'Building', Building2, 'Building information: GFA, levels, typical floors, rooms and room types'),
-        view('cad', 'Design CAD', PenTool, 'Design CAD: the architect\'s DWG / DXF of each level — rooms and areas, devices, cable trays and routes, lengths for the schedules'),
         { label: 'Project settings', icon: Scale, title: 'Voltage, ambient, voltage-drop limit, sizing targets, submission form details', onClick: a.onSettings },
-        view('parameters', 'Parameters', Braces, '{Parameters}: designed / checked by, submission date, your own values — used in title blocks, notes and labels'),
+        view('building', 'Building', Building2, 'Building information: GFA, levels, typical floors, rooms and room types'),
         view('titleblock', 'Title block', PanelBottom, 'Design your own title blocks with logo, text and {Parameters}'),
+        view('parameters', 'Parameters', Braces, '{Parameters}: designed / checked by, submission date, your own values — used in title blocks, notes and labels')
+      ],
+      [
         { label: 'Profile', icon: UserRound, title: 'Your name, designation, company, logo and new-project defaults', onClick: a.onProfile },
-        view('help', 'Help', LifeBuoy, 'How to use the app: the workflow start to finish, quick paths for one job, and a start-here checklist'),
-        { label: a.folderLabel, icon: FolderCog, title: 'Where projects are saved (e.g. a Google Drive folder)', onClick: a.onChooseFolder }
+        { label: 'Projects folder', icon: FolderCog, title: `Where projects are saved (e.g. a Google Drive folder). ${a.folderLabel}`, onClick: a.onChooseFolder },
+        view('help', 'Help', LifeBuoy, 'How to use the app: the workflow start to finish, quick paths for one job, and a start-here checklist')
       ]
     ],
     concept: [
@@ -1017,7 +1018,7 @@ export default function Ribbon({ tab: tabProp, onTab, a, only }: { tab: RibbonTa
         view('substation-area', 'Substation area', Building2, 'Minimum substation, RMU and LV room areas (Dubai Municipality DM-D-013)'),
         view('space-planning', 'Space plan', LayoutGrid, 'Space planning: areas → panels → transformers → RMUs')
       ],
-      [view('dashboard', 'Overview', LayoutDashboard, 'Overview: the stage checklist, key figures and what is outstanding'), { label: 'Concept report', icon: FileText, title: 'Concept design report (PDF, one A4 page): building, area schedule, maximum demand, supply and room areas', onClick: a.onConceptReport }, gate('concept')]
+      [{ label: 'Concept report', icon: FileText, title: 'Concept design report (PDF, one A4 page): building, area schedule, maximum demand, supply and room areas', onClick: a.onConceptReport }, gate('concept')]
     ],
     schematic: [
       [
@@ -1340,7 +1341,6 @@ export default function Ribbon({ tab: tabProp, onTab, a, only }: { tab: RibbonTa
     ],
     reports: [
       [
-        view('load-schedule', 'Load schedule', Table2, 'Load distribution schedule per DB'),
         view('cable-schedule', 'Cable schedule', Cable, 'Every cable in the installation'),
         view('cable-tray', 'Cable trays', Rows3, 'Cable tray schedule: routes A, B, C… with the cables on each and the tray size'),
         view('equipment', 'Equipment', FileSpreadsheet, 'Transformers and boards')
@@ -1405,7 +1405,7 @@ export default function Ribbon({ tab: tabProp, onTab, a, only }: { tab: RibbonTa
   const ms = a.ms;
   // A short circuit study: the SLD tab leaves out the tools that open pages of the hidden tabs (the groups keep their places,
   // so each caption stays with its group), and the Short circuit tab is the Documents tab with the study and its report.
-  const SC_OFF_SLD = ['Sheets', 'Schedule', 'Enclosure', 'Add load'];
+  const SC_OFF_SLD = ['Sheets', 'Enclosure', 'Add load'];
   const scTools = (g: Tool[]) => (sc ? g.filter((t) => !SC_OFF_SLD.includes(t.label)) : g);
   const groups: Record<RibbonTab, Tool[][]> = {
     ...stageGroups,
@@ -1710,7 +1710,8 @@ export default function Ribbon({ tab: tabProp, onTab, a, only }: { tab: RibbonTa
         <span className="pv" aria-hidden />
         <select aria-label={`Linetype of ${target}`} disabled={!info} value={pv?.lt === 'varies' ? VARIES : pv?.lt ?? ''} onChange={(e) => { if (e.target.value !== VARIES) a.cad?.onSetProps?.({ lt: (e.target.value || undefined) as LinetypeId | undefined }); }}>
           {pv?.lt === 'varies' && <option value={VARIES} disabled>varies</option>}
-          <option value="">ByLayer</option>{LINETYPE_IDS.map((l) => <option key={l} value={l}>{LINETYPES[l].label}</option>)}
+          <option value="">ByLayer</option>{LINETYPE_IDS.map((l) => <option key={l} value={l}>{LINETYPES[l].label}</option>)}{(info?.linetypes ?? []).map((name) => <option key={name} value={name}>{name}</option>)}
+          {pv?.lt && pv.lt !== 'varies' && !(pv.lt in LINETYPES) && !(info?.linetypes ?? []).includes(pv.lt) && <option value={pv.lt}>{pv.lt}</option>}
         </select>
       </label>
       <label className="ribbon-prop" title={`Lineweight of ${target}`}>

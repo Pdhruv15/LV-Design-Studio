@@ -1,7 +1,8 @@
 import { scaled } from './cadEdit';
 import { validCustom } from './cadHatch';
 import { layerFileOf, withNewLayer } from './cadLayerState';
-import { drawnLayers, layerStylesOf, LINETYPE_IDS, styleOf, withLayerStyle, type LayerStyle } from './cadLayerStyle';
+import { drawnLayers, isBuiltinLinetype, layerStylesOf, LINETYPE_IDS, styleOf, withLayerStyle, type LayerStyle } from './cadLayerStyle';
+import { customLinetypeOf, isBuiltinLinetypeName, MAX_LINETYPES, validCustomLinetype, withLinetypes, type CustomLinetype } from './cadLinetypes';
 import { moved, sketchOf, withSketchItems } from './cadSketch';
 import { DIM_ARROWS } from './cadStyles';
 import { TEXT_FRAMES, TEXT_JUSTS } from './cadText';
@@ -25,6 +26,8 @@ export interface ClipPayload {
   items: Omit<SketchItem, 'id'>[];
   /** Colour, linetype, lineweight and print setting of the layers used, for a layer the target drawing lacks. */
   layers?: Record<string, Pick<LayerStyle, 'color' | 'lt' | 'lw' | 'noPrint'>>;
+  /** Loaded .lin linetype definitions used by copied objects or layers, so pasting into another project carries them. */
+  linetypes?: CustomLinetype[];
 }
 
 const KINDS = new Set<SketchItem['kind']>(['line', 'pline', 'circle', 'arc', 'text', 'dim', 'ellipse']);
@@ -45,12 +48,20 @@ export function lowerLeft(items: Pick<SketchItem, 'pts' | 'r'>[]): Pt {
 /** The payload for drawn objects copied from a drawing (in `insunits`), with the base point given. */
 export function clipPayload(p: Project, file: string, items: SketchItem[], base: Pt, insunits: number): ClipPayload {
   const styles = layerStylesOf(p, file), layers: ClipPayload['layers'] = {};
+  const ltNames = new Set<string>();
+  for (const it of items) if (it.lt && !isBuiltinLinetype(it.lt)) ltNames.add(it.lt);
   for (const name of new Set(items.map((it) => it.layer))) {
     const s = styleOf(styles, name), keep = { color: s.color, lt: s.lt, lw: s.lw, noPrint: s.noPrint };
+    if (s.lt && !isBuiltinLinetype(s.lt)) ltNames.add(s.lt);
     const set = Object.fromEntries(Object.entries(keep).filter(([, v]) => v !== undefined));
     if (Object.keys(set).length) layers[name] = set;
   }
-  return { app: 'lvds-cad', v: 1, units: insunits, base, file, items: items.map(({ id: _id, ...rest }) => rest), ...(Object.keys(layers).length ? { layers } : {}) };
+  const linetypes: CustomLinetype[] = [];
+  for (const name of ltNames) {
+    const def = customLinetypeOf(p.cadLinetypes, name);
+    if (def && !linetypes.some((x) => same(x.name, def.name))) linetypes.push(def);
+  }
+  return { app: 'lvds-cad', v: 1, units: insunits, base, file, items: items.map(({ id: _id, ...rest }) => rest), ...(Object.keys(layers).length ? { layers } : {}), ...(linetypes.length ? { linetypes } : {}) };
 }
 
 export const clipText = (c: ClipPayload) => JSON.stringify(c);
@@ -74,17 +85,18 @@ function lookOf(v: unknown): SketchItem['look'] | null {
 }
 
 /** One drawn object read back, or null when anything in it is wrong. */
-function itemOf(v: unknown): Omit<SketchItem, 'id'> | null {
+function itemOf(v: unknown, customLts: ReadonlySet<string>): Omit<SketchItem, 'id'> | null {
   if (!obj(v) || !KINDS.has(v.kind as SketchItem['kind']) || !str(v.layer) || !(v.layer as string).trim()) return null;
   if (!Array.isArray(v.pts) || !v.pts.length || v.pts.length > MAX_PTS || !v.pts.every(pt)) return null;
   const out: Record<string, unknown> = { kind: v.kind, layer: v.layer, pts: v.pts.map((q: Pt) => [q[0], q[1]]) };
   const take = (k: string, ok: (x: unknown) => boolean) => { if (!(k in v) || v[k] === undefined) return true; if (!ok(v[k])) return false; out[k] = v[k]; return true; };
+  const validLt = (x: unknown) => typeof x === 'string' && (LINETYPE_IDS.includes(x as never) || customLts.has(x.toLowerCase()));
   const fine = ['r', 'a0', 'a1', 'h', 'rot', 'dir', 'ratio', 'cloud', 'lw'].every((k) => take(k, num))
     && ['closed', 'mask', 'leader'].every((k) => take(k, (x) => typeof x === 'boolean'))
     && take('infinite', (x) => x === 'xline' || x === 'ray')
     && take('text', (x) => str(x, MAX_TEXT)) && take('color', (x) => str(x, 64))
     && take('just', (x) => TEXT_JUSTS.some((j) => j.id === x)) && take('frame', (x) => TEXT_FRAMES.some((f) => f.id !== 'none' && f.id === x))
-    && take('lt', (x) => LINETYPE_IDS.includes(x as never)) && take('ax', pt)
+    && take('lt', validLt) && take('ax', pt)
     && take('kn', (x) => obj(x) && Number.isInteger(x.n) && (x.legend === undefined || x.legend === true))
     && take('dtag', (x) => obj(x) && str(x.key, 128) && !!x.key && ['circuit', 'load', 'type', 'room', 'all'].includes(x.show as string))
     && take('swlink', (x) => obj(x) && str(x.sw, 128) && !!x.sw && Array.isArray(x.lights) && x.lights.length <= 200 && x.lights.every((k) => str(k, 128) && !!k))
@@ -102,11 +114,11 @@ function itemOf(v: unknown): Omit<SketchItem, 'id'> | null {
   return out as unknown as Omit<SketchItem, 'id'>;
 }
 
-function layerStyleOf(v: unknown): Pick<LayerStyle, 'color' | 'lt' | 'lw' | 'noPrint'> | null {
+function layerStyleOf(v: unknown, customLts: ReadonlySet<string>): Pick<LayerStyle, 'color' | 'lt' | 'lw' | 'noPrint'> | null {
   if (!obj(v)) return null;
   const out: Record<string, unknown> = {};
   if (v.color !== undefined) { if (!str(v.color, 64)) return null; out.color = v.color; }
-  if (v.lt !== undefined) { if (!LINETYPE_IDS.includes(v.lt as never)) return null; out.lt = v.lt; }
+  if (v.lt !== undefined) { if (typeof v.lt !== 'string' || (!LINETYPE_IDS.includes(v.lt as never) && !customLts.has(v.lt.toLowerCase()))) return null; out.lt = v.lt; }
   if (v.lw !== undefined) { if (!num(v.lw)) return null; out.lw = v.lw; }
   if (v.noPrint !== undefined) { if (typeof v.noPrint !== 'boolean') return null; out.noPrint = v.noPrint; }
   return out;
@@ -121,14 +133,20 @@ export function parseClip(text: string): { clip: ClipPayload } | { error: string
   if (v.v !== 1) return { error: 'The objects were copied by a newer version of the app.' };
   if (!CAD_UNITS.some((u) => u.code === v.units) || !pt(v.base) || !str(v.file, 1024)) return { error: 'The clipboard data is damaged.' };
   if (!Array.isArray(v.items) || !v.items.length || v.items.length > MAX_ITEMS) return { error: 'The clipboard data is damaged.' };
-  const items = v.items.map(itemOf);
+  const linetypes: CustomLinetype[] = [];
+  if (v.linetypes !== undefined) {
+    if (!Array.isArray(v.linetypes) || v.linetypes.length > MAX_LINETYPES || !v.linetypes.every(validCustomLinetype)) return { error: 'The clipboard data is damaged.' };
+    for (const lt of v.linetypes) linetypes.push({ name: lt.name, ...(lt.description ? { description: lt.description } : {}), pattern: [...lt.pattern] });
+  }
+  const customLts = new Set(linetypes.map((lt) => lt.name.toLowerCase()));
+  const items = v.items.map((x) => itemOf(x, customLts));
   if (items.some((x) => !x)) return { error: 'The clipboard holds an object the app cannot read; nothing pasted.' };
   const layers: NonNullable<ClipPayload['layers']> = {};
   if (v.layers !== undefined) {
     if (!obj(v.layers)) return { error: 'The clipboard data is damaged.' };
-    for (const [k, s] of Object.entries(v.layers)) { const l = layerStyleOf(s); if (!str(k) || !l) return { error: 'The clipboard data is damaged.' }; layers[k] = l; }
+    for (const [k, s] of Object.entries(v.layers)) { const l = layerStyleOf(s, customLts); if (!str(k) || !l) return { error: 'The clipboard data is damaged.' }; layers[k] = l; }
   }
-  return { clip: { app: 'lvds-cad', v: 1, units: v.units as number, base: [v.base[0], v.base[1]], file: v.file as string, items: items as Omit<SketchItem, 'id'>[], ...(Object.keys(layers).length ? { layers } : {}) } };
+  return { clip: { app: 'lvds-cad', v: 1, units: v.units as number, base: [v.base[0], v.base[1]], file: v.file as string, items: items as Omit<SketchItem, 'id'>[], ...(Object.keys(layers).length ? { layers } : {}), ...(linetypes.length ? { linetypes } : {}) } };
 }
 
 // ---- pasting
@@ -157,7 +175,16 @@ export function pastedItems(c: ClipPayload, file: string, insunits: number, at: 
  * the style it had where it came from. */
 export function withPasted(p: Project, file: string, c: ClipPayload, items: Omit<SketchItem, 'id'>[]): { project: Project; layersAdded: string[] } {
   let next = p;
-  const have = drawnLayers(sketchOf(p, file), layerFileOf(p, file).layers), styles = layerStylesOf(p, file), layersAdded: string[] = [];
+  if (c.linetypes?.length) {
+    const cur = [...(next.cadLinetypes ?? [])];
+    let changed = false;
+    for (const lt of c.linetypes) {
+      if (isBuiltinLinetypeName(lt.name) || cur.some((x) => same(x.name, lt.name))) continue;
+      if (cur.length < MAX_LINETYPES) { cur.push(lt); changed = true; }
+    }
+    if (changed) next = withLinetypes(next, cur);
+  }
+  const have = drawnLayers(sketchOf(next, file), layerFileOf(next, file).layers), styles = layerStylesOf(next, file), layersAdded: string[] = [];
   for (const name of new Set(items.map((it) => it.layer))) {
     if (have.some((h) => same(h, name)) || Object.keys(styles).some((s) => same(s, name))) continue;
     next = withNewLayer(next, file, name);

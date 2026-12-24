@@ -18,39 +18,94 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.572', date: '2026-12-23',
+    version: '2.586', date: '2026-12-23',
     items: [
       { title: 'Assistant: list the boards fed from a board', text: 'Ask the Project Assistant "which boards are fed from MDB-1" or "show all DBs supplied by SMDB-2" and it lists the boards below that board. "What feeds DB-3" still shows the supply chain above it.' }
     ]
   },
   {
-    version: '2.571', date: '2026-12-23',
+    version: '2.585', date: '2026-12-23',
     items: [
       { title: 'Assistant: name a revision in your own words', text: 'The Project Assistant now reads more ways to issue a revision, such as "bump the rev for IFC stage 2", "cut a tender revision called Package 3" or "issue Rev 02 for construction", and keeps your wording exactly. You still confirm before the revision is made.' }
     ]
   },
   {
-    version: '2.570', date: '2026-12-23',
+    version: '2.584', date: '2026-12-23',
     items: [
       { title: 'Assistant: the right reason when it cannot help', text: 'Requests on MV equipment, unit conversion and letter writing now get "not supported", and a request to change a rating, load or power factor gets the note on engineering values, instead of a message about renaming panels.' }
     ]
   },
   {
-    version: '2.568', date: '2026-12-23',
+    version: '2.583', date: '2026-12-23',
     items: [
       { title: 'Assistant: opens the Load schedule and the SLD directly', text: 'Asking the Project Assistant for "the load schedule" or "the SLD" now opens that page at once instead of offering a list. The cable and equipment schedules open by their own names.' }
     ]
   },
   {
-    version: '2.567', date: '2026-12-23',
+    version: '2.582', date: '2026-12-23',
     items: [
       { title: 'Assistant: more ways to ask for a board move', text: 'Sentences such as "re-route DB-12 so it is fed from SMDB-3" or "shift DB-12 onto the SMDB-3 riser" are now read as a move of one board. The two confirmations before the change are the same.' }
     ]
   },
   {
-    version: '2.566', date: '2026-12-23',
+    version: '2.581', date: '2026-12-23',
     items: [
       { title: 'Assistant: open screens by their everyday names', text: 'The Project Assistant now understands names such as "circuit schedule", "one-line drawing", "2D CAD drawing", "BOQ takeoff" and "design defaults", with lead-ins such as "switch to" or "pull up".' }
+    ]
+  },
+  {
+    version: '2.580', date: '2026-12-24',
+    items: [
+      { title: 'Design CAD: load .lin linetype files', text: 'Type LINETYPE (or LT) then L to load simple dash, gap and dot linetypes from a .lin file offline (linetypes containing text or shapes are skipped and reported by name). Loaded linetypes save with the project in one undo step, keep built-in names untouched, replace their pattern when reloaded, and appear after the built-ins in LINETYPE, ?, Properties, the ribbon and the Layer manager. They work on screen (with LTSCALE), on layers and objects, in Match properties, copy and paste between projects, plan sheets, layouts and PDFs, saved DXF and DWG copies, Purge, and when opening drawings with matching linetype names.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.579', date: '2026-12-23',
+    items: [
+      { title: 'Design CAD: COLOR, LINETYPE, LWEIGHT and LTSCALE commands', text: 'You can now set object colour, linetype and lineweight from the command line: COLOR (COL, COLOUR) accepts BYLAYER, a colour index 1–255, standard colour names or R,G,B; LINETYPE (LT, LTYPE) accepts BYLAYER or any of the app\'s linetypes (? lists them); LWEIGHT (LW, LINEWEIGHT) accepts BYLAYER or a width in mm snapped to the app\'s list. LTSCALE (LTS) sets a positive linetype scale per drawing file (default 1), scaling drawn dashes on screen, on plan sheets and layouts (PDF), and in saved DXF and DWG copies without rescaling an opened drawing\'s own linetypes.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.578', date: '2026-12-23',
+    items: [
+      { title: 'System diagram: links between LV and MV', text: 'On the LV tab, click the tag over a transformer to open the MV tab at the RMU that feeds it. On the MV tab, double-click a main board to open it on the LV tab. Edit a main board from MV with F2 or its right-click menu.' }
+    ]
+  },
+  {
+    version: '2.577', date: '2026-12-23',
+    items: [
+      { title: 'System diagram: LV and MV tabs', text: 'The System diagram is now an LV tab (the default) and an MV tab. LV draws the transformers and every board, with a tag over each transformer naming the RMU and substation that feed it; MV draws the sources, ring, RMUs and transformers. Projects with an MV side also get an Entire network tab with both. Voltage drop, Motor starting and Short circuit keep their circuits after the MV side was shown.' }
+    ]
+  },
+  {
+    version: '2.576', date: '2026-12-23',
+    items: [
+      { title: 'New sample villa', text: 'Explore sample now opens a G+1 villa: one MDB, a roof SMDB for the air conditioning and one DB per floor. The load schedule, SLD, voltage drop, short circuit, cable schedule, BOQ, lightning assessment, rooftop solar PV, two floor plans, the lighting layout and a 15-page specification all read the same panels, cables and rooms. The old demonstration project is gone.' }
+    ]
+  },
+  {
+    version: '2.575', date: '2026-12-23',
+    items: [
+      { title: 'Design CAD: MCP button on the command line', text: 'MCP, beside the command input, turns connections from your own AI program on or off: while on, it can read the project open in the app, run the calculations and open a view (the same switch as in Preferences). The copy button next to it copies the connection details to paste into that program: read only, or read and change saved projects after a preview. Desktop app only; off until you turn it on.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.574', date: '2026-12-23',
+    items: [
+      { title: 'Overview: the next step first', text: 'The Overview now starts with one next step worked out from your stage checklist and to-do list, then the design stage, five key figures, the to-do list and the charts. Click a stage to see its checklist. Scope, project folder and more figures (studies, connected load, capacitors, cables, load per level) are folded to one line each; what you open stays open on this computer. A project with no loads yet offers three ways to start instead of empty charts.' },
+      { title: 'Project tab: four groups', text: 'File, This project, Set up, and You and this computer. Save as, Export JSON and Share sample are under the arrow of Save; Undo and Redo are small, beside it. The SLD and Design CAD open from their own tabs. A project now opens on the Project tab, with its Overview.' }
+    ]
+  },
+  {
+    version: '2.573', date: '2026-12-23',
+    items: [
+      { title: 'Load assessment: three tabs', text: 'Building type, Load groups and Maximum demand & supply are now tabs, each using the full page width, so the group Summary table shows every column. The six result figures stay above the tabs.' }
+    ]
+  },
+  {
+    version: '2.570', date: '2026-12-23',
+    items: [
+      { title: 'Load schedule and Overview: one button each', text: 'The Load schedule opens from its own tab; the extra buttons on the SLD tab (Boards) and the Documents tab are gone. On the SLD, right-click a board to open its load schedule. Overview is on the Project tab only, no longer on Stages, Concept.' }
     ]
   },
   {

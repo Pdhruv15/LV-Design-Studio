@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import { Check, Lightbulb, LightbulbOff, Lock, LockOpen, Plus, Printer, Snowflake, Sun, Trash2, X } from 'lucide-react';
-import { drawnLayers, LINETYPE_IDS, LINETYPES, LINEWEIGHTS, styleOf, type LayerStyle, type LinetypeId } from '../../model/cadLayerStyle';
+import { drawnLayers, LINEWEIGHTS, linetypeOptions, styleOf, type LayerStyle, type LinetypeId } from '../../model/cadLayerStyle';
+import type { CustomLinetype } from '../../model/cadLinetypes';
 import { deleteRefusal, matchesFilter, renameRefusal, type LayerPatch, type LayerRef, type LayerSnap, type LayerStateSet } from '../../model/cadLayerState';
 import { refLayerStyle } from '../../model/cadRefs';
 import type { CadView } from '../../engines/cad/cadEngine';
@@ -83,10 +84,9 @@ function CellList<T extends string | number>({ label, value, options, onPick }: 
   );
 }
 
-const LT_OPTIONS = LINETYPE_IDS.map((l) => ({ value: l, label: LINETYPES[l].label }));
 const LW_OPTIONS = LINEWEIGHTS.map((w) => ({ value: w, label: w ? w.toFixed(2) : 'Default' }));
 
-export function LayerPalette({ file, rows, current, states, isolated, viewport, onApply, onNew, onRename, onDelete, onCurrent, onIsolate, onUnisolate, onSaveState, onRestoreState, onDeleteState, onClose }: {
+export function LayerPalette({ file, rows, current, states, isolated, viewport, linetypes, onApply, onNew, onRename, onDelete, onCurrent, onIsolate, onUnisolate, onSaveState, onRestoreState, onDeleteState, onClose }: {
   file: string;
   rows: LayerRow[];
   current: string;
@@ -94,6 +94,8 @@ export function LayerPalette({ file, rows, current, states, isolated, viewport, 
   /** Isolate has turned layers off (Unisolate puts them back). */
   isolated: boolean;
   viewport?: ViewportLayers;
+  /** Loaded .lin linetypes of the project, listed after the built-ins. */
+  linetypes?: CustomLinetype[];
   onApply: (rows: LayerRow[], patch: LayerPatch) => void;
   /** Adds an empty drawn layer; its name. */
   onNew: () => string;
@@ -118,6 +120,7 @@ export function LayerPalette({ file, rows, current, states, isolated, viewport, 
   const [stateName, setStateName] = useState('');
   const statesBox = useAway(statesOpen, () => setStatesOpen(false));
 
+  const ltOptions = linetypeOptions(linetypes);
   const isCurrent = (r: LayerRow) => r.group === 'drawn' && r.name.toLowerCase() === current.toLowerCase();
   const inTree = (r: LayerRow) => tree === 'all' ? true : tree === 'used' ? r.count > 0 || isCurrent(r) : tree.startsWith('ref:') ? r.group === 'ref' && r.ref === tree.slice(4) : r.group === tree;
   const shown = rows.filter((r) => inTree(r) && matchesFilter(r.name, filter));
@@ -197,7 +200,7 @@ export function LayerPalette({ file, rows, current, states, isolated, viewport, 
         <td className="c">{r.group === 'ref' ? none : icon(r, 'frozen', r.freeze, <Snowflake size={12} />, <Sun size={12} />, { freeze: !r.freeze })}</td>
         <td className="c">{r.group === 'ref' ? none : icon(r, 'locked', r.lock, <Lock size={12} />, <LockOpen size={12} />, { lock: !r.lock })}</td>
         <td><ColourPicker label={`${r.name} colour`} value={r.color} blank={r.group === 'drawn' ? 'ByLayer' : 'As drawn'} onChange={(c) => apply(r, { color: c })} /></td>
-        <td>{r.group === 'drawn' ? <CellList label={`${r.name} linetype`} value={r.lt ?? 'continuous'} options={LT_OPTIONS} onPick={(v) => apply(r, { lt: v === 'continuous' ? undefined : v })} /> : none}</td>
+        <td>{r.group === 'drawn' ? <CellList label={`${r.name} linetype`} value={r.lt ?? 'continuous'} options={ltOptions} onPick={(v) => apply(r, { lt: v === 'continuous' ? undefined : v })} /> : none}</td>
         <td>{r.group === 'drawn' ? <CellList label={`${r.name} lineweight`} value={r.lw ?? 0} options={LW_OPTIONS} onPick={(v) => apply(r, { lw: v || undefined })} /> : none}</td>
         <td className="c">{r.group === 'arch' ? none : icon(r, 'prints', r.print, <Printer size={12} />, <Printer size={12} />, { print: !r.print })}</td>
         {viewport && <td className="c">{r.group === 'arch' ? none : (() => {

@@ -38,6 +38,7 @@ describe('Load assessment: density standards', () => {
     const p = project();
     const onChange = vi.fn();
     await show({ ...p, loadAssessment: { ...p.loadAssessment!, rows: [{ ...p.loadAssessment!.rows[0], pwr: 50 }] } }, onChange);
+    await act(async () => { ([...document.querySelectorAll('[role=tab]')].find((t) => t.textContent?.includes('Load groups')) as HTMLElement | undefined)?.click(); });
     expect(host.textContent).toContain('edited');
     await act(async () => { find('Reset', 'button')!.click(); });
     expect((onChange.mock.calls[0][0] as Project).loadAssessment!.rows[0]).toMatchObject({ ltg: 7, pwr: 33, clg: 100, pct: 100 });
@@ -52,6 +53,7 @@ describe('Load assessment: density standards', () => {
   it('offers the outdoor variant of a space with its location', async () => {
     setCatalog({ ...EMPTY_CATALOG, spaceStandards: standards });
     await show(project(), () => {});
+    await act(async () => { ([...document.querySelectorAll('[role=tab]')].find((t) => t.textContent?.includes('Load groups')) as HTMLElement | undefined)?.click(); });
     const sel = [...document.querySelectorAll('select')].find((s) => s.options[0]?.textContent === '+ Space from my standard…')!;
     expect([...sel.options].map((o) => o.textContent)).toEqual(['+ Space from my standard…', 'Apartment', 'Terrace (outdoor, open)']);
   });

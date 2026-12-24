@@ -4,6 +4,7 @@ import { blockDefOf, type CadBlockDef } from './cadBlocks';
 import { defFromPieces } from './cadBlockLibrary';
 import type { TextJust } from './cadText';
 import { linetypeIdOf, lineweightOf } from './cadLayerStyle';
+import type { CustomLinetype } from './cadLinetypes';
 import { HATCH_PATTERNS, patternByName, placedLines, specFromLines, validCustom, type HatchSpec, type PlacedLine } from './cadHatch';
 import { fromDxfMtext } from './cadMtext';
 import type { DimLook } from './cadSketch';
@@ -11,7 +12,7 @@ import type { NoteAttach } from './cadMtext';
 
 /** What the take-over needs from the project: the drawing units per paper mm (a patterned hatch's spacing is paper mm
  * at the annotation scale; 1 when left out) and the current dimension style's look and text height. */
-export interface TakeOverCtx { unit?: number; dim?: { look: DimLook; textH: number } }
+export interface TakeOverCtx { unit?: number; dim?: { look: DimLook; textH: number }; linetypes?: readonly CustomLinetype[] }
 
 type PieceOf<K extends CadPiece['kind']> = Extract<CadPiece, { kind: K }>;
 const DEG = 180 / Math.PI, ATTACH: NoteAttach[] = ['TL', 'TC', 'TR', 'ML', 'MC', 'MR', 'BL', 'BC', 'BR'];
@@ -90,7 +91,7 @@ export function drawnFromPieces(pieces: CadPiece[], ctx: TakeOverCtx = {}): Omit
   const flat = (ps: CadPiece[]): CadPiece[] => ps.flatMap((p) => (p.kind === 'group' && !p.dim ? flat(p.items) : [p]));
   const unit = ctx.unit && ctx.unit > 0 ? ctx.unit : 1;
   return flat(pieces).flatMap((p): Omit<SketchItem, 'id'>[] => {
-    const lt = p.lt ? linetypeIdOf(p.lt) : undefined, lw = lineweightOf(p.lw);
+    const lt = p.lt ? linetypeIdOf(p.lt, ctx.linetypes) : undefined, lw = lineweightOf(p.lw);
     const s = { layer: p.layer, ...(p.color !== undefined && p.color !== 0xff000007 ? { color: `#${p.color.toString(16).padStart(6, '0')}` } : {}), ...(lt ? { lt } : {}), ...(p.lt ? { ltName: p.lt } : {}), ...(lw !== undefined ? { lw } : {}) };
     switch (p.kind) {
       case 'line': return [{ ...s, kind: 'line', pts: [[...p.a], [...p.b]] }];
@@ -157,7 +158,7 @@ const turnsTo = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), M
  * (or a changeable attribute definition with no attribute), pieces the definition cannot keep (their
  * own linetype or lineweight, a dimension, a patterned hatch), or another block of that name already in the project.
  * An equal block of that name in the project is reused. Pure: no React. */
-export function blockStandIn(handle: string, info: BlockInfo, projectDefs: CadBlockDef[], units?: number): { insert: SketchItem; def: CadBlockDef } | null {
+export function blockStandIn(handle: string, info: BlockInfo, projectDefs: CadBlockDef[], units?: number, linetypes?: readonly CustomLinetype[]): { insert: SketchItem; def: CadBlockDef } | null {
   const { sx, sy } = info;
   if (!info.name || info.name.startsWith('*') || info.rows * info.cols > 1) return null;
   if (!(sx > 0) || !(sy > 0) || info.flipped || Math.abs(sx - sy) > 1e-9 * Math.max(Math.abs(sx), Math.abs(sy))) return null;
@@ -196,7 +197,7 @@ export function blockStandIn(handle: string, info: BlockInfo, projectDefs: CadBl
   if (!def.items.length) return null;
   const have = blockDefOf(projectDefs, info.name);
   if (have && !sameBlockItems(have, def)) return null;
-  const [st] = drawnFromPieces([{ ...info.s, kind: 'point', at: [0, 0] }]);
+  const [st] = drawnFromPieces([{ ...info.s, kind: 'point', at: [0, 0] }], { linetypes });
   const attrs: Record<string, string> = {};
   for (const d of info.attdefs) { const a = info.attribs.find((q) => q.tag.toLowerCase() === d.tag.toLowerCase()); if (a && !d.constant) attrs[d.tag] = a.value; }
   const insert: SketchItem = {
