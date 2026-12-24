@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.587', date: '2026-12-24',
+    items: [
+      { title: 'MCP button on every project page', text: 'MCP and its copy button are now in the top bar, after Assistant, on every page of a project. In Design CAD they moved from the command line to the status bar, after Drafting settings. They work as before: desktop app only, off until you turn it on.' }
+    ]
+  },
+  {
     version: '2.586', date: '2026-12-23',
     items: [
       { title: 'Assistant: list the boards fed from a board', text: 'Ask the Project Assistant "which boards are fed from MDB-1" or "show all DBs supplied by SMDB-2" and it lists the boards below that board. "What feeds DB-3" still shows the supply chain above it.' }
