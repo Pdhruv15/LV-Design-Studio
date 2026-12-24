@@ -89,6 +89,7 @@ const hasBridge = typeof window !== 'undefined' && !!window.lvds;
 const hasDatabase = hasBridge && !!window.lvds.database;
 
 import type { MainView } from './views';
+import { PALETTE_PAGES } from './views';
 import CommandPalette, { ShortcutHelp, type Command } from './components/CommandPalette';
 import AssistantPanel from './components/AssistantPanel';
 import { liveAnswer, type LiveActions, type LiveState } from './model/liveLink';
@@ -241,20 +242,6 @@ const NO_LABELS: ReturnType<typeof buildAnnotations> = { feeders: {}, boards: {}
 
 /** The shortcut modifier as the platform writes it. */
 const MOD = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
-
-/** Pages the ⌘K palette can open, named as on the ribbon. */
-const PALETTE_PAGES: [MainView, string][] = [
-  ['design', 'Design (SLD)'], ['cad', 'Design CAD'], ['dashboard', 'Overview'], ['building', 'Building'], ['load-assessment', 'Load assessment'], ['load-schedule', 'Load schedule'], ['sheets', 'Sheets'], ['specification', 'Specification'], ['panels', 'Panels'], ['mv-side', 'MV side'],
-  ['space-planning', 'Space plan'], ['substation-area', 'Substation area'], ['enclosure', 'Enclosure sizing'], ['earth-schematic', 'Earth pits'],
-  ['busbar', 'Busbar riser'], ['calculators', 'Quick calcs'], ['voltage-drop', 'Voltage drop'], ['engines', 'Load flow'], ['earthing', 'Earthing'],
-  ['coordination', 'Protection coordination'], ['selection', 'Breaker & cable selection'], ['sizing', 'Transformer & generator sizing'], ['pfc', 'Power factor'],
-  ['ups', 'UPS & battery'], ['solar', 'Solar PV'], ['lightning', 'Lightning protection'], ['drawings', 'Drawings'], ['drawing-register', 'Drawing register'],
-  ['cable-schedule', 'Cable schedule'], ['cable-tray', 'Cable trays'], ['equipment', 'Equipment schedule'], ['boq', 'Bill of quantities (BOQ)'],
-  ['study-reports', 'Study reports'], ['report', 'Calculation report'], ['revisions', 'Revisions'], ['modifications', 'Changes'], ['review', 'Review'],
-  ['elv', 'ELV systems'], ['inbox', 'Inbox'],
-  ['received-docs', 'Received documents'], ['submissions', 'Submissions'], ['parameters', 'Parameters'], ['titleblock', 'Title block'], ['database', 'Database'],
-  ['design-references', 'Design references'], ['help', 'Help']
-];
 
 export default function App() {
   // The project, with undo / redo. Opening or starting a project clears the history.
@@ -593,10 +580,11 @@ export default function App() {
     if (!studyViewOk(studyNow, view)) setViewState(SC_FALLBACK_VIEW);
     setRibbonTab((t) => (studyTabs(studyNow).includes(t) ? t : tabForView(studyViewOk(studyNow, view) ? view : SC_FALLBACK_VIEW)));
   }, [studyNow, view, ribbonTab]);
-  // A project opens on the ribbon tab of its design stage (a manual picture keeps the tab of the page it shows).
+  // A project opens on the ribbon tab of the page shown: Project for its Overview, its design stage's tab for a page of that stage
+  // (a manual picture keeps the tab of the page it shows).
   const stageNow = stageOf(project);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- only when another project is opened, not on every stage change
-  useEffect(() => { if (!MANUAL_CAPTURE) setRibbonTab(tabForStage(stageNow)); }, [project.id]);
+  useEffect(() => { if (!MANUAL_CAPTURE) setRibbonTab(tabForView(view, tabForStage(stageNow))); }, [project.id]);
   /** The stage gate: issue this stage's package as a revision (the new baseline) and move to the next stage. */
   async function issueStage() {
     const from = stageOf(project), to = nextStage(project);
