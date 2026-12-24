@@ -26,6 +26,9 @@ export const PRINT = {
 
 const P = PRINT;
 
+/** Kept free on the right of the page: a collapsed border is drawn half outside its table, and the print area cuts it off. */
+export const EDGE = '0.6pt';
+
 /** Status cells and words (ok / warn / bad / nc / data, as in calc/statusText):
  * PASS plain, WARNING bold, FAIL bold and boxed, NOT CHECKED / DATA REQUIRED grey italic. */
 export const STATUS_CSS = `
@@ -37,6 +40,14 @@ export const STATUS_CSS = `
 /** Wraps a status word for a table cell, so a FAIL is boxed round the word, not the whole cell. */
 export const statusSpan = (html: string) => `<span class="st">${html}</span>`;
 
+/** How the cells of every report table are set: headings centred and free to take two lines, every cell in the
+ * middle of its row; `.n` numbers right, `.c` short codes centred, `.nw` references and sizes never broken.
+ * Label / value tables keep their labels (`tbody th`) on the left. */
+export const CELL_CSS = `
+thead th, thead th.n { text-align: center !important; vertical-align: middle !important; white-space: normal; }
+td.n { text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; }
+td.c { text-align: center !important; } td.nw { white-space: nowrap; }`;
+
 /** Outlined call-out (no fill) and the "Not defined" marker. */
 export const NOTE_CSS = `
 .warning, .callout { border: ${P.thin} solid ${P.rule}; border-left: 2.4pt solid ${P.rule}; background: none; color: ${P.ink}; padding: 2mm 3mm; margin: 3mm 0; break-inside: avoid; }
@@ -45,7 +56,7 @@ export const NOTE_CSS = `
 /** Typography and tables of the A4 reports (study, review, calculation summaries). */
 export const PRINT_BASE_CSS = `
 html, body { background: #fff; color-scheme: light; }
-body { font: ${P.body}/1.4 ${P.font}; color: ${P.ink}; margin: 0; }
+body { font: ${P.body}/1.4 ${P.font}; color: ${P.ink}; margin: 0 ${EDGE} 0 0; }
 h1 { font-size: 16pt; margin: 0 0 2px; }
 h2 { font-size: ${P.h2}; text-transform: uppercase; letter-spacing: .03em; margin: 18px 0 6px; padding-bottom: 1.2mm; border-bottom: ${P.heavy} solid ${P.rule}; color: ${P.ink}; break-after: avoid; }
 h3, caption { break-after: avoid; }
@@ -53,11 +64,12 @@ h3 { font-size: ${P.h3}; color: ${P.ink}; }
 .sub { color: ${P.ink2}; margin: 0 0 12px; }
 .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 2mm; margin: 8px 0; }
 .kpi { border: ${P.thin} solid ${P.rule}; padding: 1.6mm 2.4mm; } .kpi b { display: block; font-size: 11pt; } .kpi span { color: ${P.ink2}; font-size: ${P.small}; }
-table { border-collapse: collapse; width: 100%; margin: 4px 0 8px; font-size: ${P.table}; box-shadow: inset 0 0 0 ${P.thin} ${P.rule}; break-inside: auto; }
-th, td { border: ${P.thin} solid ${P.rule}; padding: 1.1mm 1.6mm; text-align: left; vertical-align: top; }
+table { border-collapse: collapse; width: 100%; margin: 4px 0 8px; font-size: ${P.table}; break-inside: auto; }
+th, td { border: ${P.thin} solid ${P.rule}; padding: 1.1mm 1.6mm; text-align: left; vertical-align: middle; }
 .n { text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; }
 th { background: ${P.fill}; font-weight: 700; } thead { display: table-header-group; break-inside: avoid; } tr { break-inside: avoid; }
 tr.total td { background: ${P.fill}; font-weight: 700; }
 ul { margin: 4px 0; padding-left: 18px; } .note { color: ${P.ink2}; }
+${CELL_CSS}
 ${STATUS_CSS}
 ${NOTE_CSS}`;

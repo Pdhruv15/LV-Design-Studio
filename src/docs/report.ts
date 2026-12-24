@@ -90,16 +90,23 @@ const NUM_TEXT = /^-?[\d,]+(?:\.\d+)?$/;
 export const isNumericCell = (c: unknown): boolean =>
   c instanceof Figure || typeof c === 'number' || (typeof c === 'object' && c !== null && 's' in c && 'v' in c && (typeof c.v === 'number' || (typeof c.v === 'string' && NUM_TEXT.test(c.v.trim()))));
 
-/** True for a column where at least one cell is numeric and every non-blank cell is numeric. */
-export function isNumericColumn(rows: unknown[][], col: number): boolean {
-  let any = false;
-  for (const r of rows) {
-    const c = r[col];
-    if (isBlankCell(c)) continue;
-    if (!isNumericCell(c)) return false;
-    any = true;
-  }
-  return any;
+const NUMBER_CELL = /^[+\-−≤≥<>]?\s?[\d,]+(?:\.\d+)?(?:\s?(?:%|s))?$/;
+/** A number with a short note after it: "> 500 (RCD)", "19.6 (2 runs, 8,864 A each)". */
+const NUMBER_NOTE = /^[+\-−≤≥<>]?\s?[\d,]+(?:\.\d+)?\s?\(.*\)$/;
+const CODE_HEADS = new Set(['phase', 'ip', 'vector group', 'rev', 'no.', '#', 'unit', 'section', 'dwelling', 'result', 'status', 'severity', 'date', 'sp/tp', 'installation']);
+const cellText = (c: unknown): string => String(typeof c === 'object' && c !== null && 'v' in c ? c.v : c ?? '').trim();
+
+/** How a printed column is set (see CELL_CSS): 'n' numbers right, 'c' short codes centred, 'nw' references
+ * and cable sizes kept on one line, '' text left. Read from the whole column, so every cell in it lines up. */
+export function columnClass(header: string, rows: unknown[][], col: number): '' | 'n' | 'c' | 'nw' {
+  const cells = rows.map((r) => r[col]).filter((c) => !isBlankCell(c));
+  if (!cells.length) return '';
+  const texts = cells.map(cellText);
+  if (CODE_HEADS.has(header.trim().toLowerCase()) && texts.every((t) => t.length <= 14)) return 'c';
+  const numbers = cells.filter((c, i) => isNumericCell(c) || NUMBER_CELL.test(texts[i])).length;
+  if (numbers && cells.every((c, i) => isNumericCell(c) || NUMBER_CELL.test(texts[i]) || NUMBER_NOTE.test(texts[i]))) return 'n';
+  if (texts.every((t) => t.length <= 20 && ((/\d|-/.test(t) && !/\s/.test(t)) || /mm²$/.test(t)))) return 'nw';
+  return '';
 }
 
 export const tally = (statuses: Status[]) => {
@@ -134,8 +141,8 @@ table.grid tr.total td { font-weight: 700; background: #f2f2f2; } h2, h3, captio
 .m, .note { color: #444; }${STATUS_CSS}
 .head { display: flex; justify-content: space-between; gap: 8mm; align-items: flex-start; margin-bottom: 2mm; }
 .head h1 { font-size: 18pt; margin: 0.5mm 0 1mm; } table.doc { width: 95mm; margin: 0; font-size: 8pt; } table.doc th { width: 20mm; }
-.sum { display: grid; grid-template-columns: 70mm 1fr; gap: 4mm; align-items: start; } .sum .box { margin: 1mm 0 3mm; }
-.sum .box table td { padding: 0.6mm 2mm 0.6mm 0; vertical-align: top; }
+.sum { display: grid; grid-template-columns: 95mm 1fr; gap: 4mm; align-items: start; } .sum .box { margin: 1mm 0 3mm; }
+.sum .box table td { padding: 0.6mm 2mm 0.6mm 0; vertical-align: top; } .sum .box table td:first-child { white-space: nowrap; }
 </style>`;
 
 /** How many failing / warning items page 1 lists before pointing to the tables. */
