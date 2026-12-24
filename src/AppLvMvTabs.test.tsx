@@ -16,9 +16,9 @@ vi.mock('./components/Ribbon', async (original) => ({
   default: (props: ComponentProps<typeof Ribbon>) => { ribbon = props; return null; }
 }));
 const mode = vi.hoisted(() => ({ mv: true }));
-vi.mock('./data/sampleProject', async (original) => {
-  const real = await original<typeof import('./data/sampleProject')>();
-  return { get sampleProject() { return mode.mv ? {
+vi.mock('./data/villaSample', async () => {
+  const real = await import('./data/sampleProject');
+  return { get villaSample() { return mode.mv ? {
     ...real.sampleProject, rmus: [{ name: 'RMU-1', config: 'RRT' }],
     boards: real.sampleProject.boards.map((b) => (b.id === 'MDB-1' ? { ...b, rmu: 'RMU-1', substation: 'SS-1' } : b))
   } : real.sampleProject; } };
