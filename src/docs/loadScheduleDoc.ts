@@ -36,11 +36,16 @@ export function incomerLabel(board: Board, incomer: Feeder | undefined): string 
 export const boardIncomerLabel = (project: Project, board: Board): string =>
   incomerLabel(board, project.feeders.find((f) => f.feedsBoardId === board.id && f.boardId === board.upstreamId));
 
+/** The incoming cable build, fire-rated note and length (without the "CABLE SIZE:" prefix). */
+function incomerCableValue(project: Project, incomer: Feeder | undefined): string {
+  if (!incomer) return '—';
+  const fr = cableTypeOf(project, incomer).fireRated ? ' (fire rated)' : '';
+  return `${cableBuildText(feederBuild(project, incomer))}${fr}, ${incomer.lengthM} m`;
+}
+
 /** The incoming cable as on the cable schedule: parallel runs, construction (fire-rated / LSZH) and ECC. */
 export function incomerCableText(project: Project, incomer: Feeder | undefined): string {
-  if (!incomer) return 'CABLE SIZE: —';
-  const fr = cableTypeOf(project, incomer).fireRated ? ' (fire rated)' : '';
-  return `CABLE SIZE: ${cableBuildText(feederBuild(project, incomer))}${fr}, ${incomer.lengthM} m`;
+  return `CABLE SIZE: ${incomerCableValue(project, incomer)}`;
 }
 
 const PH = { R: 0, Y: 1, B: 2, RYB: 0 } as const;
@@ -135,22 +140,39 @@ export function scheduleTable(project: Project, boardId: string): SheetTable {
     ? [String(e.sl), spareRef(e.spare), elcb(e, i), e.spare.kind === 'spare' ? String(e.spare.ratingA) : '', '', '', spareLabel(e.spare), ...columns.map(() => ''), '', '', '', e.spare.remarks ?? '']
     : [String(e.sl), e.row.ref, elcb(e, i), String(e.row.f.breakerRatingA), String(e.row.f.cableCsaMm2), String(cpcOf(e.row.f)), e.row.f.room ?? e.row.f.name ?? '', ...columns.map((t) => String(e.row.f.points?.[t.value] || '')), w(e.row.ph.R), w(e.row.ph.Y), w(e.row.ph.B), `${remarksText(e.row.f)}${e.row.status !== 'ok' ? ` (${e.row.status === 'bad' ? 'fails check' : 'check'})` : ''}`]));
   const blank = (n: number) => Array<string>(n).fill('');
+  const footSpan = 7 + columns.length;
   const foot = [
-    [...blank(6), 'TOTAL CONNECTED LOAD (W)', ...columns.map(() => ''), fmtFixed(connectedW.R, 0), fmtFixed(connectedW.Y, 0), fmtFixed(connectedW.B, 0), `${fmtFixed(connectedW.R + connectedW.Y + connectedW.B, 0)} W`],
-    [...blank(6), `MAXIMUM DEMAND (W)${others.length ? `, incl. ${others.length} other way(s)` : ''}`, ...columns.map(() => ''), kw(phaseW.R), kw(phaseW.Y), kw(phaseW.B), `${kw(phaseW.R + phaseW.Y + phaseW.B)} W · imbalance ${imbalance.toFixed(0)} %`]
+    ['TOTAL CONNECTED LOAD (W)', ...blank(footSpan - 1), fmtFixed(connectedW.R, 0), fmtFixed(connectedW.Y, 0), fmtFixed(connectedW.B, 0), `Total ${fmtFixed(connectedW.R + connectedW.Y + connectedW.B, 0)} W`],
+    [`MAXIMUM DEMAND (W)${others.length ? `, incl. ${others.length} other way(s)` : ''} — phase imbalance ${imbalance.toFixed(0)} %`, ...blank(footSpan - 1), kw(phaseW.R), kw(phaseW.Y), kw(phaseW.B), `Total ${kw(phaseW.R + phaseW.Y + phaseW.B)} W`]
   ];
   return {
     title: `LOAD DISTRIBUTION SCHEDULE — ${board.id} (3-phase, ${boardVoltageV(project, board.id)} V)`,
-    lines: [
-      `DB: ${board.id} — ${board.name} · FED FROM: ${board.upstreamId ?? '—'} · INCOMER: ${incomerLabel(board, incomer) || '—'} · LOCATION: ${boardLocation(project, board)}`,
-      incomerCableText(project, incomer),
-      ...(columns.length ? [`WATT / UNIT: ${columns.map((t) => `${t.label} ${wattUnitText(project, board, t.value)}`).join(' · ')}`] : [])
-    ],
+    lines: [],
+    info: {
+      widths: [9, 17, 9, 18, 9, 38],
+      rows: [
+        [
+          { label: 'DB No.', value: board.id, bold: true },
+          { label: 'Description', value: board.name || '—' },
+          { label: 'Location', value: boardLocation(project, board) || '—' }
+        ],
+        [
+          { label: 'Fed from', value: board.upstreamId ?? '—' },
+          { label: 'Incomer', value: incomerLabel(board, incomer) || '—' },
+          { label: 'Incomer cable', value: incomerCableValue(project, incomer) }
+        ]
+      ]
+    },
     head: ['Sl.', 'Cct', 'ELCB', 'MCB A', 'Wire mm²', 'ECC mm²', 'Room / area', ...columns.map((t) => t.label), 'R (W)', 'Y (W)', 'B (W)', 'Remarks'],
-    rows, foot,
-    widths: [3, 4, 10, 4, 5, 5, 12, ...columns.map(() => 4.5), 5, 5, 5, 14],
+    ...(columns.length ? {
+      subhead: { label: 'WATT / UNIT', labelSpan: 7, cells: [...columns.map((t) => wattUnitText(project, board, t.value)), '', '', '', ''] },
+      verticalHead: columns.map((_, i) => 7 + i)
+    } : {}),
+    rows, foot, footSpan,
+    widths: [3, 4, 10, 4, 5, 5, 16, ...columns.map(() => 4.5), 5, 5, 5, 10],
     left: [6, 7 + columns.length + 3],
-    ...(merges.length ? { merges } : {})
+    ...(merges.length ? { merges } : {}),
+    wrap: true
   };
 }
 

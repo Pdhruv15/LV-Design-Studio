@@ -516,8 +516,20 @@ export function drawingAreaMm(size: SheetSize, reserveW = 0, reserveH = 0, area?
 export type AreaOf = (size: SheetSize) => { w: number; h: number } | undefined;
 /** Room kept for the legend column (legend, cable schedule, abbreviations). */
 export const LEGEND_RESERVE_MM = 80;
-/** A DB riser's side column: wide enough for its legend, abbreviations and board summary. */
+/** A DB riser's side column (by-level style): wide enough for its legend, abbreviations and board summary. */
 export const RISER_SIDE_MM = 62;
+/** A standard riser diagram / schematic sheet's side column (non-by-level style). */
+export const RISER_DIAG_SIDE_MM = 68;
+/** Side-column width reserved during auto paper selection for a sheet of the set. */
+export function sheetReserveMm(set: DrawingSet, s: DrawingSheet): number {
+  if (s.kind === 'board') return 0;
+  if (s.kind === 'earthing' || s.kind === 'earthRiser' || s.kind === 'earthFloor') {
+    const fz = furnitureOf(set, s);
+    return fz.riserFurniture === 'column' || fz.notesPlace === 'column' ? LEGEND_RESERVE_MM : 0;
+  }
+  if (s.kind === 'riser') return s.riserStyle === 'byLevel' ? RISER_SIDE_MM : RISER_DIAG_SIDE_MM;
+  return LEGEND_RESERVE_MM;
+}
 /** Auto paper: standard A3 landscape, or A3 portrait for a drawing taller than wide, scaled down as far as it stays
  * readable; only then larger paper. Never smaller than A3 (A4 stays a choice on the sheet). */
 export function autoSize(widthPx: number, heightPx: number, reserveW = 0, min = MIN_MM_PER_PX, reserveH = 0, area?: AreaOf): { size: SheetSize; scale: number; fits: boolean } {

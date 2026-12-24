@@ -1,8 +1,8 @@
 import { currentRevision } from '../model/revisions';
 import { cableDataNotice } from '../calc/cableTable';
 import type { DrawingInfo, Project } from '../types';
-import type { SheetFurniture } from '../model/drawingSet';
-import { mergedText, splitSheetTable, tableHeightMm, wrappedLineCount, type SheetTable } from './sheetTable';
+import { RISER_DIAG_SIDE_MM, type SheetFurniture } from '../model/drawingSet';
+import { mergedText, splitSheetTable, tableHeadMm, tableHeightMm, wrappedLineCount, type SheetTable } from './sheetTable';
 import { esc } from './report';
 import { borderOf, drawnTitleBlockHtml, MAX_REV_ROWS, PAPER_MM, revRowsIn, revRowValues, templateKindOf, templateOf, templateSize, titleBlockHtml, type Border, type Paper, type TitleTemplate } from '../model/titleBlock';
 import { fillParams } from '../model/params';
@@ -119,8 +119,47 @@ export interface SheetInfo { no: string; title: string; count: number; index: nu
   notesOff?: boolean }
 
 /** The legend column (legend, cable schedule, abbreviations, summary): its width and padding, mm at scale 1. A DB riser
- * sheet's narrower column is RISER_SIDE_MM (src/model/drawingSet.ts). */
+ * sheet's narrower column is RISER_SIDE_MM and another riser sheet's RISER_DIAG_SIDE_MM (src/model/drawingSet.ts). */
 export const SIDE_MM = 92, SIDE_PAD_MM = 2;
+/** Width (mm at scale 1) of the corner abbreviations box on board and earthing sheets without a side column. */
+export const ABBR_CORNER_W = 56;
+/** Sheet kinds that omit the side column when it would hold only the abbreviations. */
+export const isAbbrOnlyKind = (kind?: string) => kind === 'board' || kind === 'earthing' || kind === 'earthRiser' || kind === 'earthFloor';
+/** Default side-column width for a sheet when `one.sideMm` is not set. */
+export const defaultSideMm = (one?: SheetInfo) => one?.sideMm ?? (one?.kind === 'riser' ? RISER_DIAG_SIDE_MM : SIDE_MM);
+
+/** Estimate the height (mm at scale 1) of a 56 mm corner abbreviations box. */
+export function abbrCornerHeightMm(rows: [string, string][], tm = LEGEND_TEXT_MM): number {
+  if (!rows.length) return 0;
+  const r = tm / LEGEND_TEXT_MM;
+  const descW = Math.max(20, ABBR_CORNER_W - 14.5);
+  const body = rows.reduce((h, [, d]) => h + wrappedLineCount(d, descW, tm) * 3.6 * r, 0);
+  return 6.5 * r + body + 2;
+}
+
+/** Room (same units as drawW/drawH) to reserve on one edge of the drawing box so a corner abbreviations box never
+ * covers the fitted drawing; returns all zeros when the centred drawing already clears the corner. */
+export function cornerAbbrReserve(svg: string, drawW: number, drawH: number, boxW: number, boxH: number, corner: 'top-right' | 'bottom-right'): { right: number; top: number; bottom: number } {
+  if (drawW <= 0 || drawH <= 0 || boxW <= 0 || boxH <= 0) return { right: 0, top: 0, bottom: 0 };
+  const m = svg.match(/viewBox=["']([^"']+)["']/);
+  const nums = m ? m[1].trim().split(/[\s,]+/).map(Number) : [];
+  const vw = nums.length === 4 && nums.every(Number.isFinite) && nums[2] > 0 && nums[3] > 0 ? nums[2] : 0;
+  const vh = vw ? nums[3] : 0;
+  if (vw && vh) {
+    const s0 = Math.min(drawW / vw, drawH / vh);
+    const dw0 = vw * s0, dh0 = vh * s0;
+    const clearX = (drawW - dw0) / 2 >= boxW - 1e-6;
+    const clearY = (drawH - dh0) / 2 >= boxH - 1e-6;
+    if (clearX || clearY) return { right: 0, top: 0, bottom: 0 };
+    const remW = Math.max(0, drawW - boxW), remH = Math.max(0, drawH - boxH);
+    const sR = remW > 0 ? Math.min(remW / vw, drawH / vh) : 0;
+    const sV = remH > 0 ? Math.min(drawW / vw, remH / vh) : 0;
+    if (sR >= sV && remW > 0) return { right: boxW, top: 0, bottom: 0 };
+    if (remH > 0) return corner === 'top-right' ? { right: 0, top: boxH, bottom: 0 } : { right: 0, top: 0, bottom: boxH };
+    return { right: Math.min(boxW, drawW * 0.4), top: 0, bottom: 0 };
+  }
+  return corner === 'top-right' ? { right: 0, top: Math.min(boxH, drawH * 0.4), bottom: 0 } : { right: 0, top: 0, bottom: Math.min(boxH, drawH * 0.4) };
+}
 /** The inner width of the legend column a legend is drawn for (src/diagram/legendLayout.ts). */
 export const sideInnerMm = (sideMm = SIDE_MM) => sideMm - 2 * SIDE_PAD_MM;
 /** The inner width of a legend strip along the foot of the drawing area, beside the legend column, on a paper. */
@@ -136,10 +175,10 @@ export function legendColsFor(fz: SheetFurniture, sheet: NonNullable<DrawingInfo
 /** The standard block's three equal columns (60 mm at full size). */
 const titleCols = (k: number) => `<col style="width:${+(60 * k).toFixed(2)}mm">`.repeat(3);
 
-/** Fixed row heights (mm at scale 1) of the standard HTML title block (sum = 55 mm): every row keeps a fixed height so
+/** Fixed row heights (mm at scale 1) of the standard HTML title block (sum = 44 mm): every row keeps a fixed height so
  * wrapped or unbroken text stays inside its cell and never pushes the block up over the drawing or legend column. */
-const STD_TB_ROWS = [10, 10.5, 11, 8.5, 7.5, 7.5] as const;
-const STD_TB_H = 55;
+const STD_TB_ROWS = [7.6, 8.4, 9, 6.4, 6.3, 6.3] as const;
+const STD_TB_H = 44;
 
 /** The standard block's six rows of cells over three equal columns. A cell on the block's left edge is `l`, on its right
  * edge `e`: the block sits in the sheet frame's corner, so the frame draws its right and bottom edges (never twice). */
@@ -168,24 +207,24 @@ export function titleBlockFragment(project: Project, t: TitleBlock, custom: Retu
   // Heavier top and left edges; the frame's own border is the right and bottom ones.
   const css = `    .tb { position: absolute; right: 0; bottom: 0; width: ${mm(180)}; height: ${mm(STD_TB_H)}; border-collapse: collapse; table-layout: fixed; }
 ${rowCss}
-    .tb td.t { border: ${mm(0.25 * lw)} solid ${ink}; padding: ${mm(0.8)} ${mm(1.5)}; vertical-align: top; overflow: hidden; overflow-wrap: anywhere; word-break: break-word; }
+    .tb td.t { border: ${mm(0.25 * lw)} solid ${ink}; padding: ${mm(0.3)} ${mm(1.5)}; vertical-align: top; overflow: hidden; overflow-wrap: anywhere; word-break: break-word; }
     .tb tr:first-child td { border-top: ${mm(0.5 * lw)} solid ${ink}; }
     .tb td.l { border-left: ${mm(0.5 * lw)} solid ${ink}; }
     .tb td.e { border-right: 0; }
     .tb tr:last-child td { border-bottom: 0; }
-    .tb .k { display: block; font-size: ${px(6.5)}; line-height: 1.15; height: ${mm(2)}; color: #333; text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .tb .v { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; text-overflow: ellipsis; overflow-wrap: anywhere; word-break: break-word; font-size: ${px(9.5)}; line-height: 1.12; font-weight: 600; max-height: ${mm(3.5)}; }
-    .tb .v.sm { font-size: ${px(7.5)}; line-height: 1.1; }
-    .tb tr:nth-child(1) .v { -webkit-line-clamp: 2; max-height: ${mm(5.7)}; }
-    .tb tr:nth-child(2) .v { -webkit-line-clamp: 2; max-height: ${mm(6.5)}; }
-    .tb tr:nth-child(2) .v.sm { -webkit-line-clamp: 3; max-height: ${mm(6.6)}; }
-    .tb .title .v { font-size: ${px(13)}; line-height: 1.15; -webkit-line-clamp: 1; max-height: ${mm(7)}; }
-    .tb .title .v.sm { font-size: ${px(10)}; line-height: 1.15; -webkit-line-clamp: 2; max-height: ${mm(7)}; }
-    .tb .title .v.xs { font-size: ${px(8)}; line-height: 1.1; -webkit-line-clamp: 3; max-height: ${mm(7)}; }
-    .tb tr:nth-child(4) .v { max-height: ${mm(4.5)}; }
-    .tb tr:nth-child(4) .v.sm { -webkit-line-clamp: 2; max-height: ${mm(4.5)}; }
+    .tb .k { display: block; font-size: ${px(6.5)}; line-height: 1.1; height: ${mm(1.9)}; color: #333; text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tb .v { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; text-overflow: ellipsis; overflow-wrap: anywhere; word-break: break-word; font-size: ${px(9.5)}; line-height: 1.1; font-weight: 600; max-height: ${mm(3.5)}; }
+    .tb .v.sm { font-size: ${px(7.5)}; line-height: 1.05; }
+    .tb tr:nth-child(1) .v { -webkit-line-clamp: 2; max-height: ${mm(4.9)}; }
+    .tb tr:nth-child(2) .v { -webkit-line-clamp: 2; max-height: ${mm(5.7)}; }
+    .tb tr:nth-child(2) .v.sm { font-size: ${px(7)}; line-height: 1.02; -webkit-line-clamp: 3; max-height: ${mm(5.7)}; }
+    .tb .title .v { font-size: ${px(13)}; line-height: 1.1; -webkit-line-clamp: 1; max-height: ${mm(6.3)}; }
+    .tb .title .v.sm { font-size: ${px(10)}; line-height: 1.08; -webkit-line-clamp: 2; max-height: ${mm(6.3)}; }
+    .tb .title .v.xs { font-size: ${px(7.5)}; line-height: 1.04; -webkit-line-clamp: 3; max-height: ${mm(6.3)}; }
+    .tb tr:nth-child(4) .v { max-height: ${mm(3.8)}; }
+    .tb tr:nth-child(4) .v.sm { font-size: ${px(7)}; line-height: 1.02; -webkit-line-clamp: 2; max-height: ${mm(3.8)}; }
     .tb tr:nth-child(6) .v { max-height: ${mm(3.6)}; }
-    .tb .logo { float: right; max-height: ${mm(5.7)}; max-width: ${mm(45)}; margin-left: ${mm(2)}; }
+    .tb .logo { float: right; max-height: ${mm(4.9)}; max-width: ${mm(45)}; margin-left: ${mm(2)}; }
     .tbx { position: absolute; right: 0; bottom: 0; }
 `;
   const html = custom ? `<div class="tbx" style="transform:scale(${k});transform-origin:100% 100%">${titleBlockHtml(custom, project, extra, true, t.history)}</div>`
@@ -331,8 +370,6 @@ export function buildSldSheetHtml(project: Project, svg: string, sheet: NonNulla
   // SLD export) the abbreviations stay bottom left.
   const summary = one?.summary;
   const legendSheet = !!one?.legendSheet;
-  const side = !!one && !legendSheet && (!!legendSvg || cables.length > 0 || abbr.length > 0 || !!summary);
-  const csW = side ? one?.sideMm ?? SIDE_MM : 0; // legend column width (mm at scale 1)
   const fz = one?.furniture ?? {}, tm = fz.textMm ?? LEGEND_TEXT_MM; // the column's text height
   const zones = !border && zonesOn(fz, sheet), nx = zoneFields(w - FRAME_W), ny = zoneFields(h - FRAME_H);
   // The legend in a strip along the foot of the drawing area: as high as the legend was drawn (its data-h at its px per
@@ -341,6 +378,12 @@ export function buildSldSheetHtml(project: Project, svg: string, sheet: NonNulla
   const legendH = legendSvg ? Number(legendSvg.match(/data-h="([\d.]+)"/)?.[1] ?? 0) / (LEGEND_LABEL_PX / tm) : 0;
   const stripH = strip ? legendH + 2 * SIDE_PAD_MM : 0;
   const revBox = !!border && !revRowsIn(border);
+  const abbrOnlyKind = isAbbrOnlyKind(one?.kind);
+  const hasColumnBase = !!legendSvg || cables.length > 0 || abbr.length > 0 || !!summary;
+  const sideHasOther = !!legendSvg || cables.length > 0 || !!summary || revBox || (fz.notesPlace === 'column' && filledNotes.length > 0);
+  const side = !!one && !legendSheet && hasColumnBase && (!abbrOnlyKind || sideHasOther);
+  const cornerAbbr = !!one && !legendSheet && !side && abbrOnlyKind && abbr.length > 0;
+  const csW = side ? defaultSideMm(one) : 0; // legend column width (mm at scale 1)
   const notesInColumn = (fz.notesPlace === 'column' || strip || revBox) && side; // the notes join the column above the app's revision table in a border
   const drawW = (frame.w - 6) / k - csW;
   const notesW = Math.min(fz.notesWidthMm ?? tbW, Math.max(40, drawW));
@@ -386,10 +429,12 @@ export function buildSldSheetHtml(project: Project, svg: string, sheet: NonNulla
   const contBodyW1 = (body.w - 6) / k;
   const contBodyH1 = Math.max(20, bodyH1 - 6 / k - CONT_HDR_MM - (revBox ? revH + 2 : 0));
 
-  // Under-drawing schedule table(s): reserve at least 35 % of body height for the diagram and spill overflowing rows
-  // (with repeated headings and totals last) onto continuation sheets.
+  // Under-drawing schedule table(s): reserve at least 35 % of body height for the diagram (and room for the top-right
+  // corner abbreviations box when present) and spill overflowing rows onto continuation sheets.
   const table = one?.table, table2 = table ? one?.table2 : undefined;
-  const minDrawH1 = 0.35 * bodyH1;
+  const abbrCornerPos: 'top-right' | 'bottom-right' = table ? 'top-right' : 'bottom-right';
+  const rawCornerAbbrH1 = cornerAbbr ? abbrCornerHeightMm(abbr, tm) : 0;
+  const minDrawH1 = Math.max(0.35 * bodyH1, cornerAbbr && table ? rawCornerAbbrH1 + 2 : 0);
   const maxTableH1 = Math.max(0, bodyH1 - 6 / k - stripH - minDrawH1);
   let w1a = drawAreaW1, w1b = drawAreaW1;
   if (table && table2) {
@@ -443,13 +488,22 @@ export function buildSldSheetHtml(project: Project, svg: string, sheet: NonNulla
       p1SideBlocks = res.placed;
       flowRem.push(...res.remaining);
     } else if (abbr.length) {
-      const floatAbbrCols = abbr.length > 12 ? 2 : 1;
-      const res = takeFlowBlocks([{ kind: 'abbr', rows: abbr, cols: floatAbbrCols, continued: false }], Math.max(0, bodyH1 - 3 / k), contBodyW1 * 0.5, tm, 2, floatAbbrCols, false);
-      p1FloatAbbr = res.placed[0];
-      flowRem.push(...res.remaining);
+      if (cornerAbbr) {
+        const availCornerH1 = Math.max(12, bodyH1 - 6 / k - stripH - (table ? tableH + 2 : 0));
+        const res = takeFlowBlocks([{ kind: 'abbr', rows: abbr, cols: 1, continued: false }], availCornerH1, ABBR_CORNER_W - 4, tm, 2, 1, false);
+        p1FloatAbbr = res.placed[0];
+        flowRem.push(...res.remaining);
+      } else {
+        const floatAbbrCols = abbr.length > 12 ? 2 : 1;
+        const res = takeFlowBlocks([{ kind: 'abbr', rows: abbr, cols: floatAbbrCols, continued: false }], Math.max(0, bodyH1 - 3 / k), contBodyW1 * 0.5, tm, 2, floatAbbrCols, false);
+        p1FloatAbbr = res.placed[0];
+        flowRem.push(...res.remaining);
+      }
     }
+    const cornerAbbrH1 = cornerAbbr && p1FloatAbbr && p1FloatAbbr.kind === 'abbr' ? abbrCornerHeightMm(p1FloatAbbr.rows, tm) : 0;
     if (!notesInColumn && filledNotes.length) {
-      const availNotesH1 = Math.max(0, bodyH1 - (3 + stripH + tableH + (revBox && !side ? revH + 2 : 0)) - 3 / k);
+      const cornerBotExtra = cornerAbbrH1 > 0 && abbrCornerPos === 'bottom-right' ? cornerAbbrH1 + 2 : 0;
+      const availNotesH1 = Math.max(0, bodyH1 - (3 + stripH + tableH + cornerBotExtra + (revBox && !side ? revH + 2 : 0)) - 3 / k);
       const res = takeFlowBlocks([{ kind: 'notes', items: filledNotes, start: 1, continued: false }], availNotesH1, notesW, tm, 2, 1, false);
       p1FloatNotes = res.placed[0];
       flowRem.push(...res.remaining);
@@ -482,15 +536,28 @@ export function buildSldSheetHtml(project: Project, svg: string, sheet: NonNulla
 
   const p1FloatNotesStyle = `width:${mm(notesW)}`;
   const p1LegendHtml = legendSvg ? `<div class="lg${legendCapH1 > 0 ? ' lg-cap' : ''}">${legendSvg}</div>` : '';
-  const p1TableHtml = p1Table && p1Table2 ? `<div class="tbls">${tableHtml(p1Table, true)}${tableHtml(p1Table2, true)}</div>`
-    : p1Table ? tableHtml(p1Table) : p1Table2 ? tableHtml(p1Table2) : '';
+  const renderTbl = (tbl: SheetTable, grow = false, width1?: number) =>
+    tableHtml(tbl, grow, tbl.verticalHead?.length ? mm(tableHeadMm(tbl, tm, width1)) : undefined);
+  const p1TableHtml = p1Table && p1Table2 ? `<div class="tbls">${renderTbl(p1Table, true, w1a)}${renderTbl(p1Table2, true, w1b)}</div>`
+    : p1Table ? renderTbl(p1Table, false, drawAreaW1) : p1Table2 ? renderTbl(p1Table2, false, w1b) : '';
+  const cornerAbbrPlacedH1 = cornerAbbr && p1FloatAbbr && p1FloatAbbr.kind === 'abbr' ? abbrCornerHeightMm(p1FloatAbbr.rows, tm) : 0;
+  const drawAvailH1 = Math.max(0, bodyH1 - 6 / k - stripH - noticeH - tableH - (revBox && !side ? revH + 2 : 0));
+  const cornerRes = cornerAbbrPlacedH1 > 0
+    ? cornerAbbrReserve(svg, drawAreaW1, drawAvailH1, ABBR_CORNER_W + 2, cornerAbbrPlacedH1 + 2, abbrCornerPos)
+    : { right: 0, top: 0, bottom: 0 };
+  const cornerNotesBot = cornerAbbrPlacedH1 > 0 && abbrCornerPos === 'bottom-right' && notesOutside && p1FloatNotes ? cornerAbbrPlacedH1 + 2 : 0;
+  const p1FloatAbbrHtml = p1FloatAbbr
+    ? cornerAbbr
+      ? flowBlockHtml(p1FloatAbbr).replace('<div class="abbr">', `<div class="abbr abbr-corner ${abbrCornerPos === 'top-right' ? 'top' : 'bot'}">`)
+      : flowBlockHtml(p1FloatAbbr)
+    : '';
 
   const p1BodyHtml = `${legendSheet ? `
     <div class="lgsheet">${p1LegendHtml}${p1LgBlocks.map((b) => flowBlockHtml(b)).join('')}${revBoxHtml}</div>` : `
     ${notesOutside && p1FloatNotes ? `<div class="main"><div class="drawing">${svg}</div>${flowBlockHtml(p1FloatNotes, p1FloatNotesStyle)}</div>` : `<div class="drawing">${svg}</div>`}${p1TableHtml}${(one?.tables ?? []).map((pt) => `<div class="ptab" data-id="${esc(pt.id)}" style="left:${num(3 + pt.x)}mm;top:${num(3 + pt.y)}mm;width:${num(pt.w)}mm">${pt.svg}</div>`).join('')}`}
     ${strip ? `<div class="strip"><div class="lg">${legendSvg}</div></div>` : ''}
     ${side ? `<div class="side">${legendSvg && !strip ? p1LegendHtml : ''}${p1SideBlocks.map((b) => flowBlockHtml(b)).join('')}${revBoxHtml}</div>` : ''}
-    ${!side && !legendSheet && p1FloatAbbr ? flowBlockHtml(p1FloatAbbr) : ''}
+    ${!side && !legendSheet && p1FloatAbbrHtml ? p1FloatAbbrHtml : ''}
     ${!side && !legendSheet ? revBoxHtml : ''}
     ${contNoticeHtml}`;
 
@@ -513,7 +580,7 @@ export function buildSldSheetHtml(project: Project, svg: string, sheet: NonNulla
   for (const ct of tableConts) {
     contIdx++;
     const hdr = `<div class="cont-h">${esc(baseNo || t.title)} — CONTINUATION ${contIdx} OF ${totalCont}</div>`;
-    const inner = `${hdr}<div class="cont-body">${tableHtml(ct)}</div>${revBoxHtml}`;
+    const inner = `${hdr}<div class="cont-body">${renderTbl(ct, false, contBodyW1)}</div>${revBoxHtml}`;
     contHtmls.push(`<div class="sheet">${renderChrome(inner, contNo(contIdx), false)}</div>`);
   }
   for (const cols of flowContPages) {
@@ -552,14 +619,15 @@ export function buildSldSheetHtml(project: Project, svg: string, sheet: NonNulla
     .stamp { position: absolute; left: ${num(frame.x)}mm; bottom: ${zones ? 1.5 : 4}mm; font-size: 2mm; color: #000; white-space: nowrap; }${one?.plot?.css ? `
     ${one.plot.css}` : ''}
     .body { position: relative; flex: 1; min-height: 0; }
-    .drawing { position: absolute; inset: 3mm; right: calc(3mm + ${mm(csW)}); bottom: ${mm(3 + stripH + noticeH + tableH)}; display: flex; align-items: center; justify-content: center; }
-    .main { position: absolute; left: 3mm; top: 3mm; right: calc(3mm + ${mm(csW)}); bottom: ${mm(3 + stripH + noticeH + tableH + (revBox && !side ? revH + 2 : 0))}; display: flex; flex-direction: column; gap: ${mm(2)}; }
+    .drawing { position: absolute; inset: 3mm;${cornerRes.top ? ` top: calc(3mm + ${mm(cornerRes.top)});` : ''} right: calc(3mm + ${mm(csW + cornerRes.right)}); bottom: ${mm(3 + stripH + noticeH + tableH + cornerRes.bottom)}; display: flex; align-items: center; justify-content: center; }
+    .main { position: absolute; left: 3mm; top: ${cornerRes.top ? `calc(3mm + ${mm(cornerRes.top)})` : '3mm'}; right: calc(3mm + ${mm(csW + cornerRes.right)}); bottom: ${mm(3 + stripH + noticeH + tableH + Math.max(cornerRes.bottom, cornerNotesBot) + (revBox && !side ? revH + 2 : 0))}; display: flex; flex-direction: column; gap: ${mm(2)}; }
     .main .drawing { position: static; flex: 1; min-height: 0; }
     .main .notes { position: static; flex: none; align-self: flex-end; max-width: 100%; border-right: ${mm(0.25 * lw)} solid #000; }
     .tbl { position: absolute; left: 3mm; right: calc(3mm + ${mm(csW)}); bottom: ${mm(3 + stripH + noticeH)}; height: ${mm(tableH)}; font-size: ${mm(tm)}; overflow: hidden; }
     .tbl h5 { margin: 0 0 ${mm(1)}; font-size: ${mm(tm)}; font-weight: 700; } .tbl p { margin: 0; line-height: ${mm(3.6 * tm / 2.5)}; }
     .tbl table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: ${mm(1)}; } .tbl th, .tbl td { border: ${mm(0.18 * lw)} solid #000; padding: 0 ${mm(0.8)}; height: ${mm(4.4 * tm / 2.5)}; text-align: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 400; }
-    .tbl th { font-weight: 700; white-space: normal; height: auto; line-height: 1.1; padding-top: ${mm(0.4)}; padding-bottom: ${mm(0.4)}; } .tbl td.l { text-align: left; } .tbl td.m { white-space: pre-line; height: auto; line-height: 1.15; vertical-align: middle; text-align: center; text-overflow: clip; overflow-wrap: break-word; } .tbl tr.f td { font-weight: 700; }
+    .tbl th { font-weight: 700; white-space: normal; height: auto; line-height: 1.1; padding-top: ${mm(0.4)}; padding-bottom: ${mm(0.4)}; } .tbl th.v { vertical-align: bottom; padding: ${mm(0.8)} ${mm(0.3)}; overflow: visible; } .tbl th.v span { display: inline-block; writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; line-height: 1; } .tbl td.l { text-align: left; } .tbl td.r { text-align: right; } .tbl td.m { white-space: pre-line; height: auto; line-height: 1.15; vertical-align: middle; text-align: center; text-overflow: clip; overflow-wrap: break-word; } .tbl tr.sub td { font-weight: 700; } .tbl tr.f td { font-weight: 700; }
+    .tbl .tbl-info { display: grid; margin-top: ${mm(1)}; border-top: ${mm(0.18 * lw)} solid #000; border-left: ${mm(0.18 * lw)} solid #000; } .tbl .tbl-info > div { border-right: ${mm(0.18 * lw)} solid #000; border-bottom: ${mm(0.18 * lw)} solid #000; padding: ${mm(0.5)} ${mm(0.8)}; min-height: ${mm(4.4 * tm / 2.5)}; line-height: 1.15; text-align: left; overflow-wrap: break-word; } .tbl .tbl-info > div.ik, .tbl .tbl-info > div.b { font-weight: 700; } .tbl[data-wrap] table { margin-top: ${mm(1.5)}; } .tbl[data-wrap] td { white-space: normal; overflow-wrap: break-word; text-overflow: clip; overflow: visible; height: auto; min-height: ${mm(4.4 * tm / 2.5)}; line-height: 1.15; padding: ${mm(0.5)} ${mm(0.8)}; }
     .tbls { position: absolute; left: 3mm; right: calc(3mm + ${mm(csW)}); bottom: ${mm(3 + stripH + noticeH)}; height: ${mm(tableH)}; display: flex; gap: ${mm(4)}; } .tbls .tbl { position: static; flex: 1 1 0; min-width: 0; height: 100%; }
     .lgsheet { position: absolute; inset: 3mm; display: flex; flex-direction: column; gap: ${mm(3)}; overflow: hidden; }
     .lgsheet .abbr, .lgsheet .notes { position: static; width: auto; border: ${mm(0.25 * lw)} solid #000; }
@@ -595,6 +663,11 @@ export function buildSldSheetHtml(project: Project, svg: string, sheet: NonNulla
     .abbr { position: absolute; left: 0; bottom: 0; font-size: ${mm(tm)}; border: ${mm(0.25 * lw)} solid #000; border-left: 0; border-bottom: 0; padding: ${mm(1)} ${mm(2)}; background: #fff; column-count: ${abbr.length > 12 ? 2 : 1}; column-gap: ${mm(4)}; }
     .abbr b { display: block; column-span: all; font-size: ${mm(tm)}; margin-bottom: ${mm(0.5)}; }
     .abbr div { break-inside: avoid; white-space: nowrap; } .abbr span { display: inline-block; min-width: ${mm(8)}; padding-right: ${mm(1)}; font-weight: 600; }
+    .abbr.abbr-corner { left: auto; right: 3mm; width: ${mm(ABBR_CORNER_W)}; border: ${mm(0.25 * lw)} solid #000; column-count: 1; }
+    .abbr.abbr-corner.top { top: 3mm; bottom: auto; }
+    .abbr.abbr-corner.bot { top: auto; bottom: ${mm(3 + stripH + noticeH)}; }
+    .abbr.abbr-corner div { white-space: normal; display: flex; gap: ${mm(1.5)}; }
+    .abbr.abbr-corner span { flex: none; min-width: ${mm(9)}; padding-right: 0; }
     .cs { position: absolute; right: 0; top: 0; width: ${mm(csW)}; max-height: 100%; overflow: hidden; border-left: ${mm(0.25 * lw)} solid #000; border-bottom: ${mm(0.25 * lw)} solid #000; background: #fff; font-size: ${mm(tm)}; }
     .cs h5 { margin: 0; padding: ${mm(1)} ${mm(2)}; font-size: ${mm(tm)}; text-align: center; text-decoration: underline; border-bottom: ${mm(0.25 * lw)} solid #000; }
     .cs table { width: 100%; border-collapse: collapse; } .cs td { border-bottom: ${mm(0.15 * lw)} solid #000; padding: ${mm(0.6)} ${mm(1)}; vertical-align: middle; }
@@ -612,9 +685,9 @@ export function buildSldSheetHtml(project: Project, svg: string, sheet: NonNulla
 
 const FRAME_W = 30, FRAME_H = 20, BAND = 44;
 
-/** A sheet table (src/docs/sheetTable.ts) as HTML: title, lines, head, rows and totals. Beside another (`grow`), it
- * takes the share of the row its column widths ask. */
-function tableHtml(t: SheetTable, grow = false): string {
+/** A sheet table (src/docs/sheetTable.ts) as HTML: title, info block or lines, head, subhead, rows and totals. Beside
+ * another (`grow`), it takes the share of the row its column widths ask. */
+function tableHtml(t: SheetTable, grow = false, headH?: string): string {
   const total = t.widths.reduce((a, b) => a + b, 0);
   const spanAt = new Map<string, number>(), covered = new Set<string>();
   for (const m of t.merges ?? []) {
@@ -624,14 +697,29 @@ function tableHtml(t: SheetTable, grow = false): string {
     spanAt.set(`${m.row}:${m.col}`, span);
     for (let k = 1; k < span; k++) covered.add(`${m.row + k}:${m.col}`);
   }
+  const vert = new Set(t.verticalHead ?? []);
   const cell = (v: string, i: number, tag = 'td') => `<${tag}${t.left.includes(i) ? ' class="l"' : ''}>${esc(v)}</${tag}>`;
+  const headCell = (h: string, i: number) => (vert.has(i) ? `<th class="v"><span>${esc(h)}</span></th>` : cell(h, i, 'th'));
   const bodyCell = (v: string, r: number, c: number) => {
     const key = `${r}:${c}`;
     if (covered.has(key)) return '';
     const span = spanAt.get(key);
     return span ? `<td class="m" rowspan="${span}">${esc(mergedText(v))}</td>` : cell(v, c);
   };
-  return `<div class="tbl"${grow ? ` style="flex-grow:${num(total)}"` : ''}><h5>${esc(t.title)}</h5>${t.lines.map((l) => `<p>${esc(l)}</p>`).join('')}<table><colgroup>${t.widths.map((w) => `<col style="width:${+((w / total) * 100).toFixed(2)}%">`).join('')}</colgroup><thead><tr>${t.head.map((h, i) => cell(h, i, 'th')).join('')}</tr></thead><tbody>${t.rows.map((r, ri) => `<tr>${r.map((v, ci) => bodyCell(v, ri, ci)).join('')}</tr>`).join('')}${t.foot.map((r) => `<tr class="f">${r.map((v, i) => cell(v, i)).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const infoTotal = t.info ? t.info.widths.reduce((a, b) => a + b, 0) : 0;
+  const infoHtml = t.info && infoTotal > 0
+    ? `<div class="tbl-info" style="grid-template-columns:${t.info.widths.map((w) => `${+((w / infoTotal) * 100).toFixed(2)}%`).join(' ')}">${t.info.rows.flatMap((row) => row.map((c) => `<div class="ik">${esc(c.label)}</div><div class="iv${c.bold ? ' b' : ''}">${esc(c.value)}</div>`)).join('')}</div>`
+    : '';
+  const subHtml = t.subhead
+    ? `<tr class="sub"><td colspan="${t.subhead.labelSpan}" class="r">${esc(t.subhead.label)}</td>${t.subhead.cells.map((v) => `<td>${esc(v)}</td>`).join('')}</tr>`
+    : '';
+  const footSpan = t.footSpan && t.footSpan > 1 ? Math.min(t.footSpan, t.head.length) : 0;
+  const footRow = (r: string[]) => {
+    if (!footSpan) return `<tr class="f">${r.map((v, i) => cell(v, i)).join('')}</tr>`;
+    const label = r.slice(0, footSpan).find((s) => s.trim()) ?? '';
+    return `<tr class="f"><td colspan="${footSpan}" class="r">${esc(label)}</td>${r.slice(footSpan).map((v, i) => cell(v, footSpan + i)).join('')}</tr>`;
+  };
+  return `<div class="tbl"${t.wrap ? ' data-wrap="1"' : ''}${grow ? ` style="flex-grow:${num(total)}"` : ''}><h5>${esc(t.title)}</h5>${infoHtml}${t.lines.map((l) => `<p>${esc(l)}</p>`).join('')}<table><colgroup>${t.widths.map((w) => `<col style="width:${+((w / total) * 100).toFixed(2)}%">`).join('')}</colgroup><thead><tr${headH ? ` style="height:${headH}"` : ''}>${t.head.map((h, i) => headCell(h, i)).join('')}</tr>${subHtml}</thead><tbody>${t.rows.map((r, ri) => `<tr>${r.map((v, ci) => bodyCell(v, ri, ci)).join('')}</tr>`).join('')}${t.foot.map(footRow).join('')}</tbody></table></div>`;
 }
 
 /** Zone references (ISO 5457): fields of about 50 mm along the frame, numbered along the top and bottom, lettered down
@@ -654,6 +742,7 @@ export function legendColumnFits(project: Project, svg: string, sheet: NonNullab
   const legendH = one.legendStrip ? 0 : Number(one.legendSvg?.match(/data-h="([\d.]+)"/)?.[1] ?? 0) / (LEGEND_LABEL_PX / tm);
   const cables = one.cables ?? [], abbr = one.abbreviations ?? (project.drawing?.abbreviations === false ? [] : abbreviationsIn(svg));
   const notes = fz.notesPlace === 'column' || (one.legendStrip && one.legendSvg) ? [...(project.drawing?.notes ?? []), ...(one.notes ?? [])].filter((n) => n.trim()).length : 0;
+  if (isAbbrOnlyKind(one.kind) && !one.legendSvg && !cables.length && !one.summary && !notes) return true;
   const parts = [legendH, cables.length ? (7 + cables.length * 5.2 + (cables.some((c) => c.fireRated) ? 5 : 0)) * r : 0, abbr.length ? (6 + abbr.length * 3.6) * r : 0, one.summary ? (6 + one.summary.rows.length * 3.6) * r : 0, notes ? (6 + notes * 4) * r : 0];
   const need = parts.reduce((a, b) => a + b, 0) + parts.filter(Boolean).length * 2 + 2 * SIDE_PAD_MM;
   const { body, k } = sheetBody(project, sheet, one.kind);

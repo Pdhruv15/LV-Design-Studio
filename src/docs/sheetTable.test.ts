@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../data/sampleProject';
 import { elcbColumn, loadScheduleRows, scheduleTable } from './loadScheduleDoc';
 import { setNoRcd, setRcbo } from '../model/elcbs';
-import { sliceSheetTableRows, splitSheetTable, tableHeadLines, tableHeightMm, TABLE_ROW_MM, type SheetTable } from './sheetTable';
+import { sliceSheetTableRows, splitSheetTable, tableBodyRowHeights, tableHeadLines, tableHeadMm, tableHeightMm, tableInfoMm, tableSubheadMm, TABLE_ROW_MM, type SheetTable } from './sheetTable';
+import { rmuSchedule, txSchedule } from './mvSchedules';
 import { buildSldSheetHtml, sheetBody } from './sldSheet';
 
 const parse = (html: string) => new DOMParser().parseFromString(html, 'text/html');
@@ -20,16 +21,26 @@ describe('schedule table on a board sheet', () => {
     for (const r of [...t.rows, ...t.foot]) expect(r).toHaveLength(t.head.length);
     expect(t.widths).toHaveLength(t.head.length);
     expect(t.foot[0]).toContain('TOTAL CONNECTED LOAD (W)');
-    expect(t.lines[0]).toContain(`DB: ${db.id}`);
-    expect(tableHeightMm(t)).toBeCloseTo(5 + t.lines.length * 3.6 + (2 + t.rows.length + 2) * TABLE_ROW_MM + 4, 6);
+    expect(t.lines).toEqual([]);
+    expect(t.info?.widths).toEqual([9, 17, 9, 18, 9, 38]);
+    expect(t.info?.rows[0][0]).toEqual({ label: 'DB No.', value: db.id, bold: true });
+    expect(t.info?.rows.flat().map((c) => c.label)).toEqual(['DB No.', 'Description', 'Location', 'Fed from', 'Incomer', 'Incomer cable']);
+    expect(t.subhead?.label).toBe('WATT / UNIT');
+    expect(t.subhead?.labelSpan).toBe(7);
+    expect(t.verticalHead?.length).toBeGreaterThan(0);
+    expect(t.widths[6]).toBe(16);
+    expect(t.widths[t.widths.length - 1]).toBe(10);
+    expect(tableHeadMm(t)).toBe(16);
+    expect(tableHeightMm(t)).toBeCloseTo(5 + tableInfoMm(t) + tableHeadMm(t) + tableSubheadMm(t) + (t.rows.length + 2) * TABLE_ROW_MM + 4, 6);
     expect(tableHeightMm(t, 3.5)).toBeGreaterThan(tableHeightMm(t));
   });
   it('prints under the drawing, which moves up by its height', () => {
     const t = scheduleTable(sampleProject, db.id);
-    const html = buildSldSheetHtml(sampleProject, '<svg viewBox="0 0 100 50"></svg>', 'A3', { no: 'E-DB-001', title: 'DB', count: 1, index: 1, table: t });
-    expect(html).toContain('<div class="tbl">');
-    expect(html).toContain(`.tbl { position: absolute; left: 3mm; right: calc(3mm + 92mm); bottom: 3mm; height: ${+tableHeightMm(t).toFixed(2)}mm`);
-    expect(html).toContain(`bottom: ${+(3 + tableHeightMm(t)).toFixed(2)}mm; display: flex`);
+    const html = buildSldSheetHtml(sampleProject, '<svg viewBox="0 0 100 50"></svg>', 'A3', { no: 'E-DB-001', title: 'DB', count: 1, index: 1, kind: 'board', table: t });
+    const h = tableHeightMm(t, 2.5, 384);
+    expect(html).toContain('<div class="tbl" data-wrap="1">');
+    expect(html).toContain(`.tbl { position: absolute; left: 3mm; right: calc(3mm + 0mm); bottom: 3mm; height: ${+h.toFixed(2)}mm`);
+    expect(html).toContain(`bottom: ${+(3 + h).toFixed(2)}mm; display: flex`);
     expect((html.match(/<tr>/g) ?? []).length).toBeGreaterThanOrEqual(t.rows.length + 1);
   });
 
@@ -66,11 +77,14 @@ describe('schedule table on a board sheet', () => {
     expect(sheets[1].textContent).toContain('E-DB-001-C1');
     expect(sheets[1].querySelector('.cont-h')?.textContent).toContain('CONTINUATION 1 OF');
 
-    // Heading row repeated on every sheet; all 51 circuit rows preserved in order; totals appear only on the final sheet.
+    // Heading row and WATT / UNIT row repeated on every sheet; all 51 circuit rows preserved in order; totals only on the final sheet.
     const allDataRows: string[] = [];
     sheets.forEach((sh, idx) => {
       const ths = [...sh.querySelectorAll('.tbl thead th')].map((e) => e.textContent);
       expect(ths).toEqual(big.head);
+      expect(sh.querySelector('.tbl thead tr.sub td')?.textContent).toBe('WATT / UNIT');
+      if (idx === 0) expect(sh.querySelector('.tbl .tbl-info')).not.toBeNull();
+      else expect(sh.querySelector('.tbl .tbl-info')).toBeNull();
       const dataRows = [...sh.querySelectorAll('.tbl tbody tr:not(.f)')];
       allDataRows.push(...dataRows.map((tr) => tr.querySelector('td')?.textContent ?? ''));
       const footRows = [...sh.querySelectorAll('.tbl tbody tr.f')];
@@ -131,7 +145,7 @@ describe('schedule table on a board sheet', () => {
       expect(mt.rows[m.row][2]).toMatch(/^ELCB-/);
     }
 
-    const html = buildSldSheetHtml(sampleProject, '<svg viewBox="0 0 100 50"></svg>', 'A3', { no: 'E-DB-001', title: 'DB', count: 1, index: 1, table: t });
+    const html = buildSldSheetHtml(sampleProject, '<svg viewBox="0 0 100 50"></svg>', 'A3', { no: 'E-DB-001', title: 'DB', count: 1, index: 1, kind: 'board', table: t });
     expect(html).toContain('.tbl td.m { white-space: pre-line;');
     const doc = parse(html);
     const trs = [...doc.querySelectorAll('.tbl tbody tr:not(.f)')];
@@ -214,6 +228,70 @@ describe('schedule table on a board sheet', () => {
         for (let k = 1; k < span; k++) cov.add(r + k);
         expect(tr.querySelectorAll('td')).toHaveLength(cov.has(r) ? 3 : 4);
       });
+    }
+  });
+
+  it('prints info block, WATT / UNIT subhead, vertical point headings, spanned totals and wrapped rows without ellipsis (A1–A6)', () => {
+    const longRoom = 'Master bedroom dressing corridor and walk-in wardrobe area';
+    const longRemark = 'Dedicated fire-rated supply with local isolator adjacent to unit';
+    const p = {
+      ...sampleProject,
+      feeders: sampleProject.feeders.map((f, i) => (f.boardId === db.id && i === sampleProject.feeders.findIndex((x) => x.boardId === db.id)
+        ? { ...f, room: longRoom, remarks: longRemark }
+        : f))
+    };
+    const t = scheduleTable(p, db.id);
+    const html = buildSldSheetHtml(p, '<svg viewBox="0 0 100 50"></svg>', 'A2', { no: 'E-DB-001', title: 'DB', count: 1, index: 1, kind: 'board', table: t });
+    const doc = parse(html);
+
+    // A1: ruled info block with exact column shares, bold DB No. value, and no "CABLE SIZE:" prefix.
+    const infoEl = doc.querySelector<HTMLElement>('.tbl .tbl-info')!;
+    expect(infoEl.style.gridTemplateColumns).toBe('9% 17% 9% 18% 9% 38%');
+    expect([...infoEl.querySelectorAll('.ik')].map((e) => e.textContent)).toEqual(['DB No.', 'Description', 'Location', 'Fed from', 'Incomer', 'Incomer cable']);
+    expect(infoEl.querySelector('.iv.b')?.textContent).toBe(db.id);
+    expect(infoEl.textContent).not.toContain('CABLE SIZE:');
+
+    // A2: WATT / UNIT row in thead spanning 7 columns right-aligned, followed by point values and 4 blanks.
+    const subCells = [...doc.querySelectorAll('.tbl thead tr.sub td')];
+    expect(subCells[0].getAttribute('colspan')).toBe('7');
+    expect(subCells[0].classList.contains('r')).toBe(true);
+    expect(subCells[0].textContent).toBe('WATT / UNIT');
+    expect(subCells.slice(-4).map((e) => e.textContent)).toEqual(['', '', '', '']);
+
+    // A3: vertical point headings rotated bottom-to-top, >= 16 mm tall, growing for long custom labels.
+    const vths = [...doc.querySelectorAll('.tbl thead th.v')];
+    expect(vths).toHaveLength(t.verticalHead!.length);
+    expect(html).toContain('writing-mode: vertical-rl; transform: rotate(180deg)');
+    const longVert: SheetTable = { ...t, head: t.head.map((h, i) => (i === 7 ? 'VERY LONG POINT TYPE' : h)) };
+    expect(tableHeadMm(longVert, 2.5, 384)).toBeGreaterThan(16);
+
+    // A4: total rows span every column before R (W), right-aligned, with phase imbalance and "Total N W" in Remarks.
+    const footRows = [...doc.querySelectorAll('.tbl tbody tr.f')];
+    expect(footRows).toHaveLength(2);
+    const f0 = [...footRows[0].querySelectorAll('td')];
+    const f1 = [...footRows[1].querySelectorAll('td')];
+    expect(f0[0].getAttribute('colspan')).toBe(String(t.footSpan));
+    expect(f0[0].classList.contains('r')).toBe(true);
+    expect(f0[0].textContent).toBe('TOTAL CONNECTED LOAD (W)');
+    expect(f0[4].textContent).toMatch(/^Total [\d,]+ W$/);
+    expect(f1[0].getAttribute('colspan')).toBe(String(t.footSpan));
+    expect(f1[0].textContent).toMatch(/^MAXIMUM DEMAND \(W\).* — phase imbalance \d+ %$/);
+    expect(f1[4].textContent).toMatch(/^Total [\d,]+ W$/);
+
+    // A6: wrapped cells grow row height and disable ellipsis truncation; MV schedules keep their old flat format.
+    const rowHs = tableBodyRowHeights(t, 2.5, 384);
+    const longIdx = t.rows.findIndex((r) => r[6] === longRoom);
+    expect(longIdx).toBeGreaterThanOrEqual(0);
+    expect(rowHs[longIdx]).toBeGreaterThan(TABLE_ROW_MM);
+    expect(tableHeightMm(t, 2.5, 384)).toBeGreaterThan(tableHeightMm(t, 2.5));
+    expect(html).toContain('.tbl[data-wrap] td { white-space: normal; overflow-wrap: break-word; text-overflow: clip;');
+    const rmu = rmuSchedule(sampleProject), tx = txSchedule(sampleProject);
+    for (const mv of [rmu, tx].filter((x): x is SheetTable => !!x)) {
+      expect(mv.wrap).toBeUndefined();
+      expect(mv.info).toBeUndefined();
+      expect(mv.subhead).toBeUndefined();
+      expect(mv.verticalHead).toBeUndefined();
+      expect(mv.footSpan).toBeUndefined();
     }
   });
 });
