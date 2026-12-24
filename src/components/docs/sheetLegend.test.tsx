@@ -10,7 +10,7 @@ import { dbRiserLayout } from '../../model/dbRiser';
 import { legendPxFor } from '../../diagram/legendLayout';
 import { legendEntries } from '../../diagram/IecSymbols';
 import { sideInnerMm } from '../../docs/sldSheet';
-import { RISER_SIDE_MM } from '../../model/drawingSet';
+import { RISER_DIAG_SIDE_MM, RISER_SIDE_MM } from '../../model/drawingSet';
 
 /** The sheets' legends are drawn for their column (92 mm, or 62 mm on a DB riser sheet), so their labels print at
  * 2.5 mm whatever the labels say; a long label takes two lines. */
@@ -34,10 +34,12 @@ describe('sheet legends at 2.5 mm', () => {
     expect(labelsOf(svg)).toHaveLength(legendEntries(sampleProject).length);
   });
 
-  it('the riser legends follow the column too', () => {
+  it('the riser legends follow the 68 mm column (64 mm inner width)', () => {
     const used = new Set(['tx', 'gen', 'ats', 'bus', 'p-db', 'p-mdb']);
-    expect(widthOf(renderToStaticMarkup(<RiserLegendSvg used={used} widthMm={88} />))).toBeCloseTo(legendPxFor(88), 6);
-    expect(widthOf(renderToStaticMarkup(<FeederRiserLegendSvg used={new Set(['panel', 'breaker', 'bus'])} widthMm={88} />))).toBeCloseTo(legendPxFor(88), 6);
+    const inner = sideInnerMm(RISER_DIAG_SIDE_MM);
+    expect(inner).toBe(64);
+    expect(widthOf(renderToStaticMarkup(<RiserLegendSvg used={used} widthMm={inner} />))).toBeCloseTo(legendPxFor(64), 6);
+    expect(widthOf(renderToStaticMarkup(<FeederRiserLegendSvg used={new Set(['panel', 'breaker', 'bus'])} widthMm={inner} />))).toBeCloseTo(legendPxFor(64), 6);
     expect(widthOf(renderToStaticMarkup(<RiserLegendSvg used={used} />))).toBe(300); // the canvas legend as before
   });
 

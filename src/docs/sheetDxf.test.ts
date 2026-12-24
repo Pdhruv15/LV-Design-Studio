@@ -9,7 +9,7 @@ import { dxfText, toDxf, type DxfPrimitive } from './dxf';
 import { svgToDxf } from '../diagram/exportSvg';
 import { scheduleTable } from './loadScheduleDoc';
 import { buildSheetDxf, buildSheetDxfPages } from './sheetDxf';
-import { TABLE_ROW_MM, tableHeightMm, type SheetTable } from './sheetTable';
+import { TABLE_ROW_MM, tableBodyRowHeights, tableFootRowHeights, tableHeightMm, type SheetTable } from './sheetTable';
 import { SHEET_MM } from './sldSheet';
 import { dxfExportNotice, namedDxfFiles, uniqueDxfFiles } from './dxfFiles';
 import { templateTitleBlockDxf } from './titleBlockDxf';
@@ -454,9 +454,9 @@ describe('tall sheet tables and stacked foot bands in DXF', () => {
 
   it('keeps a normal 21-circuit DB-GF1 board sheet unchanged on one A3 page', () => {
     const table = scheduleTable(sampleProject, 'DB-GF1');
-    const tableH = tableHeightMm(table);
+    const tableH = tableHeightMm(table, 2.5, 384);
     expect(table.rows).toHaveLength(21);
-    const pages = buildSheetDxfPages(sampleProject, svg, 'A3', { no: 'E-DB-001', title: 'DB-GF1', index: 1, count: 1, table });
+    const pages = buildSheetDxfPages(sampleProject, svg, 'A3', { no: 'E-DB-001', title: 'DB-GF1', index: 1, count: 1, kind: 'board', table });
     expect(pages).toHaveLength(1);
     expect(pages[0].continuation).toBe(false);
     expectPaperBounds(pages[0].data, SHEET_MM.A3.w, SHEET_MM.A3.h);
@@ -598,18 +598,22 @@ describe('tall sheet tables and stacked foot bands in DXF', () => {
   it('merges ELCB cells in DXF: omits internal rules in col 2, keeps rules elsewhere, and centres single group text', () => {
     const table = scheduleTable(sampleProject, 'DB-GF1');
     expect(table.merges?.length).toBeGreaterThan(0);
-    const pages = buildSheetDxfPages(sampleProject, svg, 'A3', { no: 'E-DB-001', title: 'DB-GF1', index: 1, count: 1, table });
+    const pages = buildSheetDxfPages(sampleProject, svg, 'A3', { no: 'E-DB-001', title: 'DB-GF1', index: 1, count: 1, kind: 'board', table });
     expect(pages).toHaveLength(1);
     const all = entities(pages[0].data).filter((e) => e.v.get(8) === 'E-NOTES');
-    const vLines = all.filter((e) => e.type === 'LINE' && Math.abs(num(e, 10) - num(e, 11)) < 1e-6);
-    const colXs = [...new Set(vLines.map((e) => +num(e, 10).toFixed(4)))].sort((a, b) => a - b);
+    const hLines = all.filter((e) => e.type === 'LINE' && Math.abs(num(e, 20) - num(e, 21)) < 1e-6);
+    const tableBottom = Math.min(...hLines.map((e) => num(e, 20)));
+    const bodyHs = tableBodyRowHeights(table, 2.5, 384);
+    const footHs = tableFootRowHeights(table, 2.5, 384);
+    const bodyBottom = tableBottom + footHs.reduce((a, b) => a + b, 0);
+    const bodyTop = bodyBottom + bodyHs.reduce((a, b) => a + b, 0);
+    // Filter vertical lines overlapping the body rows (excluding the 6-column info block above the main grid).
+    const bodyVLines = all.filter((e) => e.type === 'LINE' && Math.abs(num(e, 10) - num(e, 11)) < 1e-6 && Math.min(num(e, 20), num(e, 21)) <= bodyBottom + 0.05 && Math.max(num(e, 20), num(e, 21)) >= bodyTop - 0.05);
+    const colXs = [...new Set(bodyVLines.map((e) => +num(e, 10).toFixed(4)))].sort((a, b) => a - b);
     expect(colXs).toHaveLength(table.head.length + 1);
     const col2Left = colXs[2], col2Right = colXs[3], col2Mid = (col2Left + col2Right) / 2;
-    const hLines = all.filter((e) => e.type === 'LINE' && Math.abs(num(e, 20) - num(e, 21)) < 1e-6);
-    const tableBottom = Math.min(...vLines.map((e) => Math.min(num(e, 20), num(e, 21))));
-    // Body rows sit directly above the foot rows, each TABLE_ROW_MM tall (k = 1 on A3).
-    const bodyBottom = tableBottom + table.foot.length * TABLE_ROW_MM;
-    const rowBottomY = (r: number) => bodyBottom + (table.rows.length - 1 - r) * TABLE_ROW_MM;
+    const rowBottomY = (r: number) => bodyBottom + bodyHs.slice(r + 1).reduce((a, b) => a + b, 0);
+    const rowTopY = (r: number) => rowBottomY(r) + bodyHs[r];
     const linesAt = (y: number) => hLines.filter((e) => Math.abs(num(e, 20) - y) < 0.05);
     const crossesCol2 = (e: ReturnType<typeof entities>[number]) => {
       const x1 = Math.min(num(e, 10), num(e, 11)), x2 = Math.max(num(e, 10), num(e, 11));
@@ -628,7 +632,7 @@ describe('tall sheet tables and stacked foot bands in DXF', () => {
       expect(linesAt(rowBottomY(m.row + m.rowSpan - 1)).some(crossesCol2)).toBe(true);
 
       // The group's ELCB text sits inside the merged box, centred horizontally and vertically, emitted once per group.
-      const gTop = rowBottomY(m.row) + TABLE_ROW_MM;
+      const gTop = rowTopY(m.row);
       const gBot = rowBottomY(m.row + m.rowSpan - 1);
       const col2Texts = all.filter((e) => e.type === 'TEXT' && num(e, 20) >= gBot - 0.05 && num(e, 20) + num(e, 40) <= gTop + 0.05 && ((num(e, 10) + num(e, 11)) / 2) > col2Left && ((num(e, 10) + num(e, 11)) / 2) < col2Right);
       expect(col2Texts.length).toBeGreaterThanOrEqual(1);
@@ -805,5 +809,79 @@ describe('dashed linetypes and rounded corners in sheet DXF', () => {
     expect(e.filter((x) => x.type === 'POLYLINE')).toHaveLength(1);
     expect(e.filter((x) => x.type === 'VERTEX')).toHaveLength(8);
     expect(e.filter((x) => x.type === 'VERTEX' && x.v.has(42))).toHaveLength(4);
+  });
+});
+
+describe('DB schedule layout and sheet furniture in DXF (A1–A6, B1–B3)', () => {
+  beforeAll(() => vi.stubGlobal('DOMParser', DOMParser));
+  afterAll(() => vi.unstubAllGlobals());
+
+  it('draws DB schedule info block, WATT / UNIT row, 90° vertical point headings, spanned totals and wrapped rows in DXF', () => {
+    const table = scheduleTable(sampleProject, 'DB-GF1');
+    const pages = buildSheetDxfPages(sampleProject, svg, 'A3', { no: 'E-DB-001', title: 'DB-GF1', index: 1, count: 1, kind: 'board', table });
+    expect(pages).toHaveLength(1);
+    expectPaperBounds(pages[0].data, SHEET_MM.A3.w, SHEET_MM.A3.h);
+    const ents = entities(pages[0].data);
+    const notesText = textOf(pages[0].data, 'E-NOTES');
+    for (const lbl of ['DB No.', 'Description', 'Location', 'Fed from', 'Incomer', 'Incomer cable', 'WATT / UNIT', 'TOTAL CONNECTED LOAD (W)', 'MAXIMUM DEMAND (W)']) {
+      expect(notesText).toContain(lbl);
+    }
+    expect(notesText).toMatch(/phase imbalance \d+ %/);
+    expect(notesText).toMatch(/Total [\d,]+ W/);
+    // Point column headings are rotated 90° CCW (bottom-to-top).
+    const rotated = ents.filter((e) => e.type === 'TEXT' && e.v.get(8) === 'E-NOTES' && num(e, 50) === 90);
+    expect(rotated.length).toBe(table.verticalHead!.length);
+    // Continuation pages repeat WATT / UNIT and omit the info block after the first schedule page.
+    const big: SheetTable = { ...table, rows: Array.from({ length: 50 }, (_, i) => [String(i + 1), ...table.rows[0].slice(1)]) };
+    const contPages = buildSheetDxfPages(sampleProject, svg, 'A3', { no: 'E-DB-001', title: 'DB-GF1', index: 1, count: 1, kind: 'board', table: big });
+    expect(contPages.length).toBeGreaterThanOrEqual(3);
+    for (const p of contPages.slice(1)) {
+      expectPaperBounds(p.data, SHEET_MM.A3.w, SHEET_MM.A3.h);
+      expect(textOf(p.data, 'E-NOTES')).toContain('WATT / UNIT');
+    }
+    expect(textOf(contPages[1].data, 'E-NOTES')).toContain('DB No.');
+    expect(textOf(contPages[2].data, 'E-NOTES')).not.toContain('DB No.');
+  });
+
+  it('uses 44 mm title block rows, 56 mm corner abbreviations on abbr-only board/earthing sheets, and 68 mm riser side column', () => {
+    // B1: standard title block row heights match 7.6, 8.4, 9, 6.4, 6.3, 6.3 mm (total 44 mm).
+    const plain = buildSheetDxfPages(dxfExportProject, svg, 'A3', info)[0].data;
+    const tbHoriz = [...new Set(
+      entities(plain)
+        .filter((e) => e.type === 'LINE' && e.v.get(8) === 'E-TITLE' && Math.abs(num(e, 20) - num(e, 21)) < 1e-6 && Math.max(num(e, 10), num(e, 11)) >= 409.9)
+        .map((e) => +num(e, 20).toFixed(2))
+    )].sort((a, b) => b - a);
+    expect(tbHoriz[0]).toBeCloseTo(54, 1); // frame.y (10) + 44
+    const diffs = tbHoriz.slice(0, -1).map((y, i) => +(y - tbHoriz[i + 1]).toFixed(1));
+    expect(diffs).toEqual([7.6, 8.4, 9, 6.4, 6.3]);
+
+    // B2: board with table -> no full-height side column, 56 mm corner box top-right; earthing -> bottom-right, disjoint from drawing.
+    const table = scheduleTable(sampleProject, 'DB-GF1');
+    const boardData = buildSheetDxfPages(sampleProject, svg, 'A3', { no: 'E-DB-001', title: 'DB-GF1', index: 1, count: 1, kind: 'board', table })[0].data;
+    expectPaperBounds(boardData, SHEET_MM.A3.w, SHEET_MM.A3.h);
+    const boardEnts = entities(boardData);
+    expect(boardEnts.some((e) => e.type === 'LINE' && e.v.get(8) === 'E-LEGEND' && Math.abs(num(e, 10) - num(e, 11)) < 1e-6 && Math.abs(num(e, 20) - num(e, 21)) > 150)).toBe(false);
+    const abbrBoxVerts = boardEnts.filter((e) => e.type === 'VERTEX' && e.v.get(8) === 'E-LEGEND');
+    expect(abbrBoxVerts).toHaveLength(4);
+    const bx = abbrBoxVerts.map((e) => num(e, 10)), by = abbrBoxVerts.map((e) => num(e, 20));
+    expect(Math.max(...bx) - Math.min(...bx)).toBeCloseTo(56, 1);
+    expect(Math.max(...by)).toBeCloseTo(284, 1); // top-right of body
+
+    const earthData = buildSheetDxfPages(sampleProject, '<svg viewBox="0 0 400 260"><rect x="0" y="0" width="400" height="260"/></svg>', 'A3', { ...info, kind: 'earthing' })[0].data;
+    expectPaperBounds(earthData, SHEET_MM.A3.w, SHEET_MM.A3.h);
+    const earthEnts = entities(earthData);
+    const eBox = earthEnts.filter((e) => e.type === 'VERTEX' && e.v.get(8) === 'E-LEGEND');
+    expect(eBox).toHaveLength(4);
+    expect(Math.min(...eBox.map((e) => num(e, 20)))).toBeCloseTo(57, 1); // bottom-right of body (10 + 44 + 3)
+
+    // B3: non-by-level riser uses 68 mm column (colX = 410 - 68 = 342); by-level keeps 62 mm (348); system keeps 92 mm (318).
+    const dividerX = (one: Parameters<typeof buildSheetDxfPages>[3]) => {
+      const d = buildSheetDxfPages(sampleProject, svg, 'A3', one)[0].data;
+      const ln = entities(d).find((e) => e.type === 'LINE' && e.v.get(8) === 'E-LEGEND' && Math.abs(num(e, 10) - num(e, 11)) < 1e-6)!;
+      return num(ln, 10);
+    };
+    expect(dividerX({ ...info, kind: 'riser' })).toBeCloseTo(410 - 68, 1);
+    expect(dividerX({ ...info, kind: 'riser', sideMm: 62 })).toBeCloseTo(410 - 62, 1);
+    expect(dividerX({ ...info, kind: 'system' })).toBeCloseTo(410 - 92, 1);
   });
 });

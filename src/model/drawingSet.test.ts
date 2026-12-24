@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../data/sampleProject';
-import { addEarthingSheet, earthingSheetCount, earthingSheetOf, sheetChecks, addRiserSheet, addSheet, autoSheets, autoSize, issueSheets, renumber, replaceSldSheets, sheetProject, sheetsByCount, furnitureOf, minMmPerPx, MIN_MM_PER_PX, scaleOn, addLegendSheet, addBoardSheets, drawable, sheetType, sheetHash, sheetsOfView, statusText, type DrawingSet, type DrawingSheet } from './drawingSet';
+import { addEarthingSheet, earthingSheetCount, earthingSheetOf, sheetChecks, addRiserSheet, addSheet, autoSheets, autoSize, issueSheets, LEGEND_RESERVE_MM, renumber, replaceSldSheets, RISER_DIAG_SIDE_MM, RISER_SIDE_MM, sheetProject, sheetReserveMm, sheetsByCount, furnitureOf, minMmPerPx, MIN_MM_PER_PX, scaleOn, addLegendSheet, addBoardSheets, drawable, sheetType, sheetHash, sheetsOfView, statusText, type DrawingSet, type DrawingSheet } from './drawingSet';
 import type { Project } from '../types';
 import { applyTransformers, planTransformers } from './transformers';
 
@@ -252,5 +252,26 @@ describe('replaceSldSheets', () => {
     expect(r.sheets[0].id).toBe('p1');
     expect(r.sheets[1].id).toBe('l1');
     expect(r.sheets[2].kind).toBe('system');
+  });
+});
+
+describe('side-column reserves for auto paper selection (B2–B4)', () => {
+  const mk = (kind: DrawingSheet['kind'], extra: Partial<DrawingSheet> = {}): DrawingSheet => ({ id: 's1', number: 'E-1', title: 'T', kind, boards: [], size: 'auto', ...extra });
+  const set: DrawingSet = { prefix: 'E-SLD-', sheets: [] };
+  it('reserves 68 mm for non-by-level risers, 62 mm for by-level, 0 for abbr-only board/earthing, and 80 mm for SLD', () => {
+    expect(RISER_DIAG_SIDE_MM).toBe(68);
+    expect(sheetReserveMm(set, mk('riser'))).toBe(68);
+    expect(sheetReserveMm(set, mk('riser', { riserStyle: 'feeders' }))).toBe(68);
+    expect(sheetReserveMm(set, mk('riser', { riserStyle: 'byLevel' }))).toBe(RISER_SIDE_MM);
+    expect(sheetReserveMm(set, mk('board'))).toBe(0);
+    expect(sheetReserveMm(set, mk('earthing'))).toBe(0);
+    expect(sheetReserveMm(set, mk('earthRiser'))).toBe(0);
+    expect(sheetReserveMm(set, mk('earthFloor'))).toBe(0);
+    expect(sheetReserveMm({ ...set, furniture: { riserFurniture: 'column' } }, mk('earthing'))).toBe(LEGEND_RESERVE_MM);
+    expect(sheetReserveMm({ ...set, furniture: { notesPlace: 'column' } }, mk('earthRiser'))).toBe(LEGEND_RESERVE_MM);
+    expect(sheetReserveMm(set, mk('system'))).toBe(LEGEND_RESERVE_MM);
+    // A riser drawing that fits A3 with 68 mm reserve but would step up to A2 with 80 mm reserve stays on A3.
+    expect(autoSize(1560, 800, RISER_DIAG_SIDE_MM).size).toBe('A3');
+    expect(autoSize(1560, 800, LEGEND_RESERVE_MM).size).toBe('A2');
   });
 });

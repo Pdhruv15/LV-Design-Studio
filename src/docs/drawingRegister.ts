@@ -1,5 +1,5 @@
 import type { Project } from '../types';
-import { autoSize, drawnProject, earthingSheetOf, furnitureOf, isMvView, LEGEND_RESERVE_MM, mainSheetNos, minMmPerPx, RISER_SIDE_MM, sheetRev, type DrawingIssue, type DrawingSet, type DrawingSheet, type RegisterRow, type SheetSize } from '../model/drawingSet';
+import { autoSize, drawnProject, earthingSheetOf, furnitureOf, isMvView, mainSheetNos, minMmPerPx, sheetReserveMm, sheetRev, type DrawingIssue, type DrawingSet, type DrawingSheet, type RegisterRow, type SheetSize } from '../model/drawingSet';
 import { borderOf } from '../model/titleBlock';
 import { splitSld } from '../model/sldScope';
 import { dbRiserDrawing, dbRiserSheetNos } from '../diagram/dbRiserDrawing';
@@ -16,6 +16,7 @@ import { layoutPaper } from './planLayout';
 import { printDoc } from './printDoc';
 import { esc } from './report';
 import { tableHeightMm, type SheetTable } from './sheetTable';
+import { SHEET_MM } from './sldSheet';
 
 /** Real paper size a sheet prints on (never 'auto'): the chosen size, or the paper its drawing fits at the readable scale. */
 export function resolvedSheetSize(project: Project, set: DrawingSet, s: DrawingSheet): SheetSize {
@@ -67,8 +68,13 @@ export function resolvedSheetSize(project: Project, set: DrawingSet, s: DrawingS
   const mvTables = isMvView(s) ? [rmuSchedule(project), txSchedule(project, mainSheetNos(project, set))].filter((t): t is SheetTable => !!t) : [];
   const table = s.kind === 'board' && s.schedule && s.boards[0] && project.boards.some((b) => b.id === s.boards[0]) ? scheduleTable(project, s.boards[0]) : mvTables[0];
   const table2 = mvTables[1];
-  const reserveW = s.kind === 'board' ? 0 : s.kind === 'riser' && s.riserStyle === 'byLevel' ? RISER_SIDE_MM : LEGEND_RESERVE_MM;
-  const reserveH = table ? Math.max(tableHeightMm(table, tm), table2 ? tableHeightMm(table2, tm) : 0) + 2 : 0;
+  const reserveW = sheetReserveMm(set, s);
+  const estTableW = SHEET_MM.A3.w - 36 - reserveW;
+  const reserveH = !table ? 0 : (!table2 ? tableHeightMm(table, tm, estTableW) : (() => {
+    const wa = table.widths.reduce((a, b) => a + b, 0), wb = table2.widths.reduce((a, b) => a + b, 0);
+    const w1 = (estTableW - 4) * wa / (wa + wb);
+    return Math.max(tableHeightMm(table, tm, w1), tableHeightMm(table2, tm, estTableW - 4 - w1));
+  })()) + 2;
   return autoSize(w, h, reserveW, min, reserveH, area).size;
 }
 

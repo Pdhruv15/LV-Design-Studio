@@ -6,7 +6,7 @@ import type { CalcRun } from '../../calc/runs';
 import { evaluateProject } from '../../calc/electrical';
 import { buildAnnotations, SHEET_LAYERS } from '../../diagram/annotations';
 import { printableSvg } from '../../diagram/exportSvg';
-import { autoSize, drawable, drawnProject, earthingSheetOf, furnitureOf, isMvView, LEGEND_RESERVE_MM, mainSheetNos, RISER_SIDE_MM, minMmPerPx, fromSheetLabels, scaleOn, sheetRev, type DrawingSet, type DrawingSheet, type SheetSize } from '../../model/drawingSet';
+import { autoSize, drawable, drawnProject, earthingSheetOf, furnitureOf, isMvView, mainSheetNos, RISER_DIAG_SIDE_MM, RISER_SIDE_MM, minMmPerPx, fromSheetLabels, scaleOn, sheetReserveMm, sheetRev, type DrawingSet, type DrawingSheet, type SheetSize } from '../../model/drawingSet';
 import { borderOf } from '../../model/titleBlock';
 import { buildSldSheetHtml, legendColsFor, legendColumnFits, SIDE_MM, sideInnerMm, stripInnerMm, type SheetInfo } from '../../docs/sldSheet';
 import { legendHeightMm, stringLegendSvg, stripColumns, type LegendItem } from '../../diagram/legendLayout';
@@ -154,9 +154,10 @@ async function riserLegendOf(project: Project, buildingId: string, feeders: bool
  * chosen, or in Auto when the cable text would print smaller than ≈ 2.3 mm
  * (a large SLD squeezed onto the paper). */
 export const REF_BELOW_MM_PER_PX = 0.25;
-const reserveOf = (s: DrawingSheet) => (s.kind === 'board' ? 0 : s.kind === 'riser' && s.riserStyle === 'byLevel' ? RISER_SIDE_MM : LEGEND_RESERVE_MM);
+const reserveOf = (set: DrawingSet, s: DrawingSheet) => sheetReserveMm(set, s);
+const baseSideOf = (s: DrawingSheet) => (s.kind === 'riser' ? (s.riserStyle === 'byLevel' ? RISER_SIDE_MM : RISER_DIAG_SIDE_MM) : SIDE_MM);
 /** The inner width of the sheet's legend column, which its legend is drawn for (labels at 2.5 mm). */
-const legendColMm = (s: DrawingSheet) => sideInnerMm(s.kind === 'riser' && s.riserStyle === 'byLevel' ? RISER_SIDE_MM : undefined);
+const legendColMm = (s: DrawingSheet) => sideInnerMm(baseSideOf(s));
 /** The labels of a sheet's legend, for its height before it is drawn (the DB riser's legend keeps its own column). */
 function legendLabels(project: Project, set: DrawingSet, s: DrawingSheet): string[] {
   if (s.kind === 'system') return project.drawing?.symbols === 'simple' || project.drawing?.legend === false ? [] : legendEntries(drawnProject(project, set, s)).map((e) => e.label);
@@ -213,29 +214,30 @@ export async function sheetHtml(project: Project, set: DrawingSet, s: DrawingShe
   const labels = legendSheet ? [] : r.legendItems ? r.legendItems.map((e) => e.label) : legendLabels(project, set, s);
   const strip = fz.legendPlace === 'strip' && labels.length > 0;
   const estSize: SheetSize = s.size === 'auto' ? 'A3' : s.size;
-  const estTableW = SHEET_MM[estSize].w - 36 - reserveOf(s);
+  const estTableW = SHEET_MM[estSize].w - 36 - reserveOf(set, s);
   const tableH = !table ? 0 : !table2 ? tableHeightMm(table, tm, estTableW) : (() => {
     const wa = table.widths.reduce((a, b) => a + b, 0), wb = table2.widths.reduce((a, b) => a + b, 0);
     const w1 = (estTableW - 4) * wa / (wa + wb);
     return Math.max(tableHeightMm(table, tm, w1), tableHeightMm(table2, tm, estTableW - 4 - w1));
   })();
-  const reserveH = (strip ? legendHeightMm(labels, stripInnerMm('A3'), tm, stripColumns(stripInnerMm('A3'))) + 6 : 0) + (table ? tableH + 2 : 0);
+  const baseSide = baseSideOf(s);
+  const reserveH = (strip ? legendHeightMm(labels, stripInnerMm('A3', baseSide), tm, stripColumns(stripInnerMm('A3', baseSide))) + 6 : 0) + (table ? tableH + 2 : 0);
   // A paper with a whole-border template offers the border's drawing area, not the frame's.
   const area = (size: SheetSize) => borderOf(project, size)?.border.area;
-  let a = autoSize(r.w, r.h, reserveOf(s), min, reserveH, area);
+  let a = autoSize(r.w, r.h, reserveOf(set, s), min, reserveH, area);
   let size = s.size === 'auto' ? a.size : s.size;
-  const cols = strip ? 1 : legendColsFor(fz, size, labels);
-  let reserveW = reserveOf(s);
-  if (cols === 2) { reserveW += SIDE_MM; a = autoSize(r.w, r.h, reserveW, min, reserveH, area); size = s.size === 'auto' ? a.size : s.size; }
+  const cols = strip ? 1 : legendColsFor(fz, size, labels, legendColMm(s));
+  let reserveW = reserveOf(set, s);
+  if (cols === 2) { reserveW += baseSide; a = autoSize(r.w, r.h, reserveW, min, reserveH, area); size = s.size === 'auto' ? a.size : s.size; }
   if (mode === 'auto' && s.kind === 'system' && (!a.fits || scaleOn(size, r.w, r.h, reserveW, reserveH, area) < REF_BELOW_MM_PER_PX)) {
     refs = true;
     r = (await renderSheet(project, set, s, run, true)) ?? r;
   }
-  const colMm = strip ? stripInnerMm(size) : cols === 2 ? sideInnerMm(2 * SIDE_MM) : legendColMm(s), drawCols = strip ? stripColumns(colMm) : cols;
+  const colMm = strip ? stripInnerMm(size, baseSide) : cols === 2 ? sideInnerMm(2 * baseSide) : legendColMm(s), drawCols = strip ? stripColumns(colMm) : cols;
   const legendSvg = legendSheet ? '' : r.legendItems ? stringLegendSvg(r.legendItems, colMm, tm, drawCols) : s.kind === 'system' ? await legendOf(drawnProject(project, set, s), colMm, tm, drawCols) : s.kind === 'riser' && s.riserStyle === 'byLevel' && s.buildingId ? (project.drawing?.legend === false ? '' : dbRiserLegend(dbRiserLayout({ ...project, drawingSet: set }, s.buildingId), s.part ?? 0, colMm, tm)) : s.kind === 'riser' && s.buildingId ? await riserLegendOf(project, s.buildingId, s.riserStyle === 'feeders', colMm, tm, drawCols) : '';
   const info = fullSheetInfo(project, set, s, refs || withLegend, legendSvg, withMarkups);
   if (strip && legendSvg) info.legendStrip = true;
-  if (cols === 2 && legendSvg) info.sideMm = 2 * SIDE_MM;
+  if (cols === 2 && legendSvg) info.sideMm = 2 * baseSide;
   // A drawing's notes handed to the sheet print first in its NOTES box, in the column unless the notes have a place.
   if (r.notes?.length) { info.notes = [...r.notes, ...(info.notes ?? [])]; if (!fz.notesPlace) info.furniture = { ...(info.furniture ?? {}), notesPlace: 'column' }; }
   if (legendSheet) { info.abbreviations = []; info.notes = [`LEGEND AND ABBREVIATIONS: SEE ${legendSheet.number}`, ...(info.notes ?? [])]; }
@@ -257,6 +259,7 @@ export function fullSheetInfo(project: Project, set: DrawingSet, s: DrawingSheet
   const fz = furnitureOf(set, s);
   if (Object.keys(fz).length) info.furniture = fz;
   if (s.kind === 'riser' && s.riserStyle === 'byLevel' && s.buildingId) { const L = dbRiserLayout({ ...project, drawingSet: set }, s.buildingId); info.sideMm = RISER_SIDE_MM; if (!L.empty) info.summary = dbRiserSummary(L); }
+  else if (s.kind === 'riser' && s.riserStyle !== 'byLevel') info.sideMm = RISER_DIAG_SIDE_MM;
   if (s.kind === 'plan') { info.notes = [...planNotes(project, s), ...(info.notes ?? [])]; info.scale = `1:${planScale(s.scale)}`; }
   // Pens and plot stamp of the sheet's page setup; nothing changes with the default pens and no stamp.
   const pens = pensFor(project, s), setup = plotOf(project, s);

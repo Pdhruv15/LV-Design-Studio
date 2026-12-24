@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.591', date: '2026-12-24',
+    items: [
+      { title: 'Load schedule on board sheets: clearer layout', text: 'The board details are in a ruled block, Watt per unit is a row in the table, point columns have vertical headings, total labels are no longer cut off, and long room names and remarks go to a second line.' },
+      { title: 'Drawing sheets: more room for the drawing', text: 'The title block is lower. Board and earthing sheets use the full width, with the abbreviations in a corner box, and riser sheets have a narrower legend column.' }
+    ]
+  },
+  {
     version: '2.589', date: '2026-12-24',
     items: [
       { title: 'Board sheets: one ELCB cell for its circuits', text: 'In the load schedule printed on a board sheet, each ELCB is now one cell spanning all the circuits it feeds, with its name and rating centred on two lines. The same applies to PDF, DXF and DWG, including a group that continues on the next sheet.' }

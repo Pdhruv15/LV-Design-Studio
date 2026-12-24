@@ -177,12 +177,12 @@ describe('sheet furniture', () => {
 /** Revision rows (sheet furniture): the issues in the title block's rows as always, or a fixed 6 or 8 lines in a table
  * of its own rows beside the block, blank lines included; a title block chosen per kind of sheet. */
 describe('revision rows and a title block per sheet kind', () => {
-  it('6 lines beside the standard block share its 55 mm band: 8 rows of 6.88 mm', () => {
+  it('6 lines beside the standard block share its 44 mm band: 8 rows of 5.5 mm', () => {
     const html = buildSldSheetHtml(sampleProject, svg, 'A3', { ...one, furniture: { revRows: 6 } }), doc = parse(html);
     const rows = [...doc.querySelectorAll('.band.cb .rv tr')];
     expect(rows).toHaveLength(8);
-    expect(rows.map((r) => (r as HTMLElement).style.height)).toEqual(Array(8).fill('6.88mm'));
-    expect(doc.querySelector<HTMLElement>('.band.cb')!.style.height).toBe('55mm');
+    expect(rows.map((r) => (r as HTMLElement).style.height)).toEqual(Array(8).fill('5.5mm'));
+    expect(doc.querySelector<HTMLElement>('.band.cb')!.style.height).toBe('44mm');
     expect(doc.querySelector('.rvx')).toBeNull();
     expect(html).toMatch(/\.side \{[^}]*bottom: 0;/);
     expect(rows.slice(1, 5).map((r) => r.querySelector('td.r')!.textContent)).toEqual(['D', 'C', 'B', 'A']);
@@ -190,15 +190,15 @@ describe('revision rows and a title block per sheet kind', () => {
     expect(doc.querySelector('table.tb.band')).toBeNull(); // not the shared table
     expect(doc.querySelector('.band.cb table.tb')).not.toBeNull(); // the standard block stands in the band
   });
-  it('8 lines fit inside the 55 mm standard band: 10 rows of 5.5 mm, no overhang into body or legend column', () => {
+  it('8 lines stand 1 mm taller than the 44 mm standard block, closed down to it without clipping', () => {
     const html = buildSldSheetHtml(sampleProject, svg, 'A3', { ...one, furniture: { revRows: 8 } }), doc = parse(html);
     const rows = [...doc.querySelectorAll('.band.cb .rv tr')];
     expect(rows).toHaveLength(10);
-    expect(rows.map((r) => (r as HTMLElement).style.height)).toEqual(Array(10).fill('5.5mm'));
-    expect(doc.querySelector<HTMLElement>('.band.cb')!.style.height).toBe('55mm');
-    expect(html).toMatch(/\.tb \{[^}]*height: 55mm;/);
-    expect(doc.querySelector('.rvx')).toBeNull();
-    expect(html).toMatch(/\.side \{[^}]*bottom: 0;/);
+    expect(rows.map((r) => (r as HTMLElement).style.height)).toEqual(['5mm', ...Array(8).fill('4.5mm'), '4mm']);
+    expect(doc.querySelector<HTMLElement>('.band.cb')!.style.height).toBe('45mm');
+    expect(html).toMatch(/\.tb \{[^}]*height: 44mm;/);
+    expect(doc.querySelector<HTMLElement>('.rvx')!.style.height).toBe('1mm');
+    expect(html).toMatch(/\.side \{[^}]*bottom: -1mm;/);
   });
   it('the issues as always without the setting: the shared table', () => {
     expect(parse(buildSldSheetHtml(sampleProject, svg, 'A3', one)).querySelectorAll('table.tb.band tr')).toHaveLength(6);
@@ -398,13 +398,14 @@ describe('SLD sheet overlap and overflow guards', () => {
     const longTitle = 'SINGLE LINE DIAGRAM — '.repeat(8).trim();
     const p: Project = { ...sampleProject, name: longProjectName };
     const html = buildSldSheetHtml(p, svg, 'A3', { ...one, no: longNo, title: longTitle }), doc = parse(html);
-    expect(html).toMatch(/\.tb \{[^}]*height: 55mm;/);
-    expect(html).toContain('.tb tr:nth-child(1) { height: 10mm; }');
-    expect(html).toContain('.tb tr:nth-child(2) { height: 10.5mm; }');
-    expect(html).toContain('.tb tr:nth-child(3) { height: 11mm; }');
-    expect(html).toContain('.tb tr:nth-child(4) { height: 8.5mm; }');
-    expect(html).toContain('.tb tr:nth-child(5) { height: 7.5mm; }');
-    expect(html).toContain('.tb tr:nth-child(6) { height: 7.5mm; }');
+    expect(html).toMatch(/\.tb \{[^}]*height: 44mm;/);
+    expect(html).toContain('.tb tr:nth-child(1) { height: 7.6mm; }');
+    expect(html).toContain('.tb tr:nth-child(2) { height: 8.4mm; }');
+    expect(html).toContain('.tb tr:nth-child(3) { height: 9mm; }');
+    expect(html).toContain('.tb tr:nth-child(4) { height: 6.4mm; }');
+    expect(html).toContain('.tb tr:nth-child(5) { height: 6.3mm; }');
+    expect(html).toContain('.tb tr:nth-child(6) { height: 6.3mm; }');
+    expect(html).toMatch(/\.tb td\.t \{[^}]*padding: 0\.3mm 1\.5mm;/);
     expect(html).toMatch(/\.tb td\.t \{[^}]*overflow: hidden; overflow-wrap: anywhere; word-break: break-word;/);
     expect(html).toMatch(/\.tb \.v \{[^}]*-webkit-line-clamp: 1; overflow: hidden; text-overflow: ellipsis; overflow-wrap: anywhere; word-break: break-word;/);
     const cells = [...doc.querySelectorAll('table.tb.band td.t')];
@@ -436,5 +437,51 @@ describe('SLD sheet overlap and overflow guards', () => {
     expect(blkHtml).toMatch(/\.main \{[^}]*right: calc\(3mm \+ 92mm\);[^}]*display: flex; flex-direction: column;/);
     expect(blkHtml).toMatch(/\.main \.drawing \{ position: static; flex: 1; min-height: 0; \}/);
     expect(blkHtml).toMatch(/\.main \.notes \{ position: static; flex: none; align-self: flex-end; max-width: 100%;/);
+  });
+
+  it('drops the side column on abbr-only board and earthing sheets and places a 56 mm corner abbreviations box (B2)', () => {
+    const tbl = { title: 'LOAD DISTRIBUTION SCHEDULE', lines: [], head: ['Sl.', 'Cct'], rows: [['1', 'R1']], foot: [], widths: [4, 6], left: [] };
+    // Board sheet with table: no side column, full-width table, 56 mm box in top-right corner.
+    const boardHtml = buildSldSheetHtml(sampleProject, '<svg viewBox="0 0 1000 180"></svg>', 'A3', { ...one, kind: 'board', legendSvg: '', table: tbl });
+    const boardDoc = parse(boardHtml);
+    expect(boardDoc.querySelector('.side')).toBeNull();
+    expect(boardDoc.querySelector('.abbr.abbr-corner.top')).not.toBeNull();
+    expect(boardHtml).toContain('.abbr.abbr-corner { left: auto; right: 3mm; width: 56mm;');
+    expect(boardHtml).toMatch(/\.tbl \{ position: absolute; left: 3mm; right: calc\(3mm \+ 0mm\);/);
+    expect(legendColumnFits(sampleProject, svg, 'A3', { ...one, kind: 'board', legendSvg: '' })).toBe(true);
+
+    // Wide drawing that already clears the top-right corner needs no extra reservation; a taller drawing that enters the corner reserves room.
+    expect(boardHtml).toContain('.drawing { position: absolute; inset: 3mm; right: calc(3mm + 0mm);');
+    const crowdedBoardHtml = buildSldSheetHtml(sampleProject, '<svg viewBox="0 0 380 200"></svg>', 'A3', { ...one, kind: 'board', legendSvg: '', table: tbl });
+    expect(crowdedBoardHtml).toMatch(/\.drawing \{[^}]*(top: calc\(3mm \+|right: calc\(3mm \+ 58mm\))/);
+
+    // Earthing / earthRiser / earthFloor without table: no side column, 56 mm box in bottom-right corner.
+    for (const kind of ['earthing', 'earthRiser', 'earthFloor'] as const) {
+      const h = buildSldSheetHtml(sampleProject, '<svg viewBox="0 0 400 260"></svg>', 'A3', { ...one, kind, legendSvg: '' });
+      const d = parse(h);
+      expect(d.querySelector('.side')).toBeNull();
+      expect(d.querySelector('.abbr.abbr-corner.bot')).not.toBeNull();
+      expect(h).toMatch(/\.drawing \{[^}]*(right: calc\(3mm \+ 58mm\)|bottom: (?!3mm))/);
+    }
+
+    // Keeping the side column when anything else is in it (legend, cables, summary, column notes, border revBox).
+    expect(parse(buildSldSheetHtml(sampleProject, svg, 'A3', { ...one, kind: 'earthing' })).querySelector('.side')).not.toBeNull();
+    expect(parse(buildSldSheetHtml(sampleProject, svg, 'A3', { ...one, kind: 'board', legendSvg: '', cables: [{ ref: 1, text: '4C' }] })).querySelector('.side')).not.toBeNull();
+    expect(parse(buildSldSheetHtml(sampleProject, svg, 'A3', { ...one, kind: 'board', legendSvg: '', summary: { title: 'S', rows: [['A', '1']] } })).querySelector('.side')).not.toBeNull();
+    expect(parse(buildSldSheetHtml(sampleProject, svg, 'A3', { ...one, kind: 'board', legendSvg: '', notes: ['Note 1'], furniture: { notesPlace: 'column' } })).querySelector('.side')).not.toBeNull();
+    const borderNoRev = { id: 'tb-nr', name: 'B', kind: 'drawn' as const, cols: [], rows: [], cells: [], size: { w: 420, h: 297 }, shapes: [], texts: [], border: { paper: 'A3' as const, area: { x: 20, y: 10, w: 335, h: 277 } } };
+    const pBorder: Project = { ...sampleProject, titleTemplates: [borderNoRev], drawing: { ...sampleProject.drawing, borderByPaper: { A3: 'tb-nr' } } };
+    expect(parse(buildSldSheetHtml(pBorder, svg, 'A3', { ...one, kind: 'board', legendSvg: '' })).querySelector('.side')).not.toBeNull();
+  });
+
+  it('uses a 68 mm side column on non-by-level riser sheets and keeps 62 mm for by-level and 92 mm for SLD/plan (B3–B4)', () => {
+    const riserHtml = buildSldSheetHtml(sampleProject, svg, 'A3', { ...one, kind: 'riser' });
+    expect(riserHtml).toMatch(/\.side \{[^}]*width: 68mm;/);
+    const byLevelHtml = buildSldSheetHtml(sampleProject, svg, 'A3', { ...one, kind: 'riser', sideMm: 62 });
+    expect(byLevelHtml).toMatch(/\.side \{[^}]*width: 62mm;/);
+    const sldHtml = buildSldSheetHtml(sampleProject, svg, 'A3', { ...one, kind: 'system' });
+    expect(sldHtml).toMatch(/\.side \{[^}]*width: 92mm;/);
+    const planHtml = buildSldSheetHtml(sampleProject, svg, 'A3', { ...one, kind: 'plan' });
+    expect(planHtml).toMatch(/\.side \{[^}]*width: 92mm;/);
   });
 });

@@ -1,9 +1,9 @@
 import type { DrawingInfo, Project } from '../types';
 import { svgToDxf } from '../diagram/exportSvg';
 import { toDxf, type Dashed, type DxfPrimitive } from './dxf';
-import { sheetBody, sheetTitleBlock, SHEET_MM, zoneFields, zonesOn, type SheetInfo } from './sldSheet';
+import { ABBR_CORNER_W, cornerAbbrReserve, defaultSideMm, isAbbrOnlyKind, sheetBody, sheetTitleBlock, SHEET_MM, zoneFields, zonesOn, type SheetInfo } from './sldSheet';
 import { LEGEND_LABEL_PX, LEGEND_TEXT_MM } from '../diagram/legendLayout';
-import { mergedText, sliceSheetTableRows, TABLE_LINE_MM, TABLE_ROW_MM, TABLE_TITLE_MM, tableHeightMm, type SheetTable } from './sheetTable';
+import { mergedText, splitSheetTable, TABLE_INFO_GAP_MM, TABLE_LINE_MM, TABLE_ROW_MM, TABLE_TITLE_MM, TABLE_WRAP_LINE_MM, tableBodyRowHeights, tableColWidths, tableFootRowHeights, tableHeadMm, tableHeightMm, tableInfoRowHeights, tableSubheadMm, type SheetTable } from './sheetTable';
 import { abbreviationsIn } from './sldNotes';
 import { fillParams } from '../model/params';
 import { FIRE_NOTE } from '../model/cableRefs';
@@ -113,10 +113,10 @@ function sheetPages(project: Project, svg: string, size: SheetSize, one?: SheetI
   ];
   // Grow ordinary rows to accommodate wrapped values; exceptionally large
   // values are listed in the additional-information area instead of crushed.
-  const rows = cells.map((row, i) => Math.max([8, 8, 9, 7, 6, 6][i] * k, ...row.map(([, value, span]) => {
+  const rows = cells.map((row, i) => Math.max([7.6, 8.4, 9, 6.4, 6.3, 6.3][i] * k, ...row.map(([, value, span]) => {
     const height = (i === 2 ? TITLE_VALUE_PX : TB_VALUE_PX) * PX_MM * CAP_EM * k;
     const count = Math.min(3, Math.max(1, wrapDxfText(value, tbW * span / 3 - 3 * k, height).length));
-    return 3.5 * k + count * height / CAP_EM * LINE_EM;
+    return 2.7 * k + count * height / CAP_EM * LINE_EM;
   })));
   // The revision lines: the issues (up to 4), or the fixed 6 or 8 of the sheet furniture, blank ones included.
   const issued = t.history.length ? t.history : [{ id: '-', date: '', description: 'Not issued' }];
@@ -150,8 +150,8 @@ function sheetPages(project: Project, svg: string, size: SheetSize, one?: SheetI
       row.forEach(([label, value, span]) => {
         const cw = tbW * span / 3;
         if (x > tbx) title.push({ type: 'line', layer: 'E-TITLE', x1: x, y1: bottom, x2: x, y2: top });
-        bounded({ x: x + 1.5 * k, y: top - 3 * k, w: cw - 3 * k, h: 2.5 * k }, label.toUpperCase(), TB_LABEL_PX * PX_MM * CAP_EM * k, `${label} caption`);
-        bounded({ x: x + 1.5 * k, y: bottom + 0.6 * k, w: cw - 3 * k, h: rh - 3.6 * k }, value, (i === 2 ? TITLE_VALUE_PX : TB_VALUE_PX) * PX_MM * CAP_EM * k, label);
+        bounded({ x: x + 1.5 * k, y: top - 2.4 * k, w: cw - 3 * k, h: 2.1 * k }, label.toUpperCase(), TB_LABEL_PX * PX_MM * CAP_EM * k, `${label} caption`);
+        bounded({ x: x + 1.5 * k, y: bottom + 0.3 * k, w: cw - 3 * k, h: rh - 2.7 * k }, value, (i === 2 ? TITLE_VALUE_PX : TB_VALUE_PX) * PX_MM * CAP_EM * k, label);
         x += cw;
       });
       top = bottom;
@@ -175,7 +175,7 @@ function sheetPages(project: Project, svg: string, size: SheetSize, one?: SheetI
   const bodyBottom = frame.y + band + 3;
   const bodyTop = frame.y + frame.h - 3;
   const bodyH = bodyTop - bodyBottom;
-  const colW = Math.min((one?.sideMm ?? 92) * k, frame.w * 0.4);
+  const colW = Math.min(defaultSideMm(one) * k, frame.w * 0.4);
   const contentW = colW - 4 * k;
   // Column text at a 2.5 mm font (ISO 3098) or the set's 3.5 mm, as the PDF prints it, in capitals of 0.716 of that and
   // the PDF's line pitch (3.6 mm at 2.5); A4 alone shrinks it with the furniture.
@@ -192,17 +192,21 @@ function sheetPages(project: Project, svg: string, size: SheetSize, one?: SheetI
     flow.push(...content);
   };
   const cables = one?.cables ?? [];
-  if (cables.length) section('CABLE SCHEDULE', [...cables.map((c) => `(${c.ref})${c.fireRated ? ' *' : ''}  ${c.text}`), ...(cables.some((c) => c.fireRated) ? [`NOTE: ${FIRE_NOTE}`] : [])]);
   const abbr = one?.abbreviations ?? (project.drawing?.abbreviations === false ? [] : abbreviationsIn(svg));
-  if (abbr.length) section('ABBREVIATIONS', abbr.map(([a, d]) => `${a}   ${d}`));
   const notes = (one?.notesOff ? [] : [...(project.drawing?.notes ?? []), ...(one?.notes ?? [])]).filter((n) => n.trim()).map((n, i) => `${i + 1}. ${fillParams(n, project, extra)}`);
+  const borderRevs = border && !revRowsIn(border) ? history.filter((r) => r.id).map((r) => `${r.id}   ${r.date}   ${r.description}`) : [];
+  const legend = one?.legendSvg ?? '';
+  const legendSheet = !!one?.legendSheet;
+  const abbrOnlyKind = isAbbrOnlyKind(one?.kind);
+  const otherSide = !!legend || cables.length > 0 || notes.length > 0 || details.length > 0 || !!one?.summary || borderRevs.length > 0;
+  const cornerAbbr = !legendSheet && abbrOnlyKind && !otherSide && abbr.length > 0;
+  if (cables.length) section('CABLE SCHEDULE', [...cables.map((c) => `(${c.ref})${c.fireRated ? ' *' : ''}  ${c.text}`), ...(cables.some((c) => c.fireRated) ? [`NOTE: ${FIRE_NOTE}`] : [])]);
+  if (abbr.length && !cornerAbbr) section('ABBREVIATIONS', abbr.map(([a, d]) => `${a}   ${d}`));
   if (notes.length) section('NOTES', notes, 'E-NOTES');
   if (details.length) section('TITLE BLOCK DETAILS', details.map((d) => `${d.label}: ${d.value}`), 'E-NOTES');
   if (one?.summary) section(one.summary.title, one.summary.rows.map(([a, v]) => `${a}   ${v}`));
   // A border without revision rows of its own: the app's revision table as lines of the column.
-  if (border && !revRowsIn(border)) section('REVISIONS', history.filter((r) => r.id).map((r) => `${r.id}   ${r.date}   ${r.description}`), 'E-TITLE');
-  const legend = one?.legendSvg ?? '';
-  const legendSheet = !!one?.legendSheet;
+  if (borderRevs.length) section('REVISIONS', borderRevs, 'E-TITLE');
   const side = !legendSheet && !!(legend || flow.length);
   // Sheet furniture outside the frame: zone references in a 5 mm strip (numbers along the top and bottom, letters down
   // the sides, fields of about 50 mm) and centring marks, on every page of the sheet.
@@ -285,11 +289,24 @@ function sheetPages(project: Project, svg: string, size: SheetSize, one?: SheetI
   const strip = !legendSheet && !!legend && !!one?.legendStrip;
   const stripH = strip ? (Number(legend.match(/data-h="([\d.]+)"/)?.[1] ?? 0) / (LEGEND_LABEL_PX / tm) + 4) * k : 0;
   const table = one?.table, table2 = table ? one?.table2 : undefined;
-  const tableH = table ? Math.max(tableHeightMm(table, tm), table2 ? tableHeightMm(table2, tm) : 0) * k : 0;
+  const drawAreaW = frame.w - 6 - (side ? colW : 0);
+  let tableW1 = drawAreaW, tableW2 = drawAreaW;
+  if (table && table2) {
+    const wa = table.widths.reduce((a, b) => a + b, 0), wb = table2.widths.reduce((a, b) => a + b, 0), gap = 4 * k;
+    tableW1 = (drawAreaW - gap) * wa / (wa + wb);
+    tableW2 = drawAreaW - gap - tableW1;
+  }
+  const tableH = table ? Math.max(tableHeightMm(table, tm, tableW1 / k), table2 ? tableHeightMm(table2, tm, tableW2 / k) : 0) * k : 0;
+  // Corner abbreviations box on abbr-only board / earthing sheets: 56 mm wide, ruled, top-right with a table else bottom-right.
+  const abbrBoxW = cornerAbbr ? Math.min(ABBR_CORNER_W * k, drawAreaW * 0.45) : 0;
+  const abbrInnerW = Math.max(10 * k, abbrBoxW - 4 * k);
+  const abbrLines = cornerAbbr ? abbr.flatMap(([a, d]) => wrapDxfText(`${a}   ${d}`, abbrInnerW, cap)) : [];
+  const abbrBoxH = cornerAbbr ? Math.min(bodyH - stripH, 2 * k + headingStep + abbrLines.length * step) : 0;
+  const abbrCornerPos: 'top-right' | 'bottom-right' = table ? 'top-right' : 'bottom-right';
   const flowContinuation = cursor < flow.length;
   const baseNoticeH = flowContinuation ? Math.max(5, 4 * k) : 0;
   const hasDrawing = !legendSheet && !!svg.trim();
-  const minDrawingH = hasDrawing ? Math.min(40 * k, bodyH * 0.2) : 0;
+  const minDrawingH = Math.max(hasDrawing ? Math.min(40 * k, bodyH * 0.2) : 0, cornerAbbr && table ? abbrBoxH + 2 * k : 0);
   const tableOnFirst = !table || bodyH - baseNoticeH - stripH - tableH >= minDrawingH;
   const tableContinuation = !!table && !tableOnFirst;
   const hasContinuation = flowContinuation || tableContinuation;
@@ -302,16 +319,38 @@ function sheetPages(project: Project, svg: string, size: SheetSize, one?: SheetI
     first.push(...placeSvg(legend, { x: frame.x + 2 * k, y: stripY + 2 * k, w: frame.w - (side ? colW : 0) - 4 * k, h: stripH - 4 * k }, 'E-LEGEND', false).items);
   }
   if (table && tableOnFirst) {
-    const box = { x: frame.x + 3, y: tableY, w: frame.w - 6 - (side ? colW : 0), h: tableH };
+    const box = { x: frame.x + 3, y: tableY, w: drawAreaW, h: tableH };
     if (!table2) first.push(...tableDxf(table, box, tm * k, k));
     else {
-      const wa = table.widths.reduce((a, b) => a + b, 0), wb = table2.widths.reduce((a, b) => a + b, 0), gap = 4 * k, w1 = (box.w - gap) * wa / (wa + wb);
-      first.push(...tableDxf(table, { ...box, w: w1 }, tm * k, k), ...tableDxf(table2, { ...box, x: box.x + w1 + gap, w: box.w - gap - w1 }, tm * k, k));
+      const gap = 4 * k;
+      first.push(...tableDxf(table, { ...box, w: tableW1 }, tm * k, k), ...tableDxf(table2, { ...box, x: box.x + tableW1 + gap, w: tableW2 }, tm * k, k));
     }
   }
   // Legend and notes tables placed on a plan sheet's layout, at their place over the drawing area (y down there).
   for (const pt of one?.tables ?? []) first.push(...placeSvg(pt.svg, { x: frame.x + 3 + pt.x, y: bodyTop - pt.y - pt.h, w: pt.w, h: pt.h }, pt.kind === 'notes' ? 'E-NOTES' : 'E-LEGEND', false).items);
-  const drawing = !hasDrawing ? { items: [] as DxfPrimitive[] } : placeSvg(svg, { x: frame.x + 3, y: tableY + tableOnFirstH, w: frame.w - 6 - (side ? colW : 0), h: bodyH - noticeH - stripH - tableOnFirstH });
+  const drawBox: DxfBox = { x: frame.x + 3, y: tableY + tableOnFirstH, w: drawAreaW, h: bodyH - noticeH - stripH - tableOnFirstH };
+  if (cornerAbbr && abbrBoxH > 0) {
+    const abbrBox: DxfBox = {
+      x: frame.x + frame.w - 3 - abbrBoxW,
+      y: abbrCornerPos === 'top-right' ? bodyTop - abbrBoxH : stripY + stripH,
+      w: abbrBoxW,
+      h: abbrBoxH
+    };
+    first.push(rect('E-LEGEND', abbrBox));
+    let ay = abbrBox.y + abbrBox.h - k;
+    first.push(...textInBox('E-LEGEND', { x: abbrBox.x + 2 * k, y: ay - headingStep, w: abbrInnerW, h: headingStep }, 'ABBREVIATIONS', headingCap));
+    ay -= headingStep;
+    for (const line of abbrLines) {
+      if (ay - step < abbrBox.y + 0.5 * k) break;
+      first.push(...textInBox('E-LEGEND', { x: abbrBox.x + 2 * k, y: ay - step, w: abbrInnerW, h: step }, line, cap));
+      ay -= step;
+    }
+    const res = cornerAbbrReserve(svg, drawBox.w, drawBox.h, abbrBoxW + 2 * k, abbrBoxH + 2 * k, abbrCornerPos);
+    drawBox.w -= res.right;
+    drawBox.h -= res.top + res.bottom;
+    drawBox.y += res.bottom;
+  }
+  const drawing = !hasDrawing ? { items: [] as DxfPrimitive[] } : placeSvg(svg, drawBox);
   first.push(...drawing.items);
   first.push(...markupDxf(one?.markups ?? [], h)); // after the drawing, so they sit on top
   if (drawing.items.some((p) => p.type === 'text' && p.text.trim() && p.height < 1.5)) warnings.push('Some diagram labels are smaller than 1.5 mm; use a larger paper size or split the drawing for readability.');
@@ -329,46 +368,43 @@ function sheetPages(project: Project, svg: string, size: SheetSize, one?: SheetI
     }
     if (tableContinuation && table) {
       const contBox: DxfBox = { x: frame.x + 3, y: bodyBottom, w: frame.w - 6, h: bodyTop - noticeH - bodyBottom };
-      const rh = TABLE_ROW_MM * (tm / 2.5) * k;
-      const usedH = (tbl: SheetTable) => (2 + TABLE_TITLE_MM + tbl.lines.length * TABLE_LINE_MM) * k + (1 + tbl.rows.length + tbl.foot.length) * rh;
-      if (table2 && usedH(table) <= contBox.h + 1e-6 && usedH(table2) <= contBox.h + 1e-6) {
-        const page = base();
-        const wa = table.widths.reduce((a, b) => a + b, 0), wb = table2.widths.reduce((a, b) => a + b, 0), gap = 4 * k, w1 = (contBox.w - gap) * wa / (wa + wb);
-        page.push(...tableDxf(table, { ...contBox, w: w1 }, tm * k, k), ...tableDxf(table2, { ...contBox, x: contBox.x + w1 + gap, w: contBox.w - gap - w1 }, tm * k, k));
-        pages.push(page);
-      } else {
-        for (const tbl of table2 ? [table, table2] : [table]) {
-          let rowCursor = 0, part = 0, footPending = tbl.foot.length > 0;
-          while (rowCursor < tbl.rows.length || footPending || part === 0) {
-            const lines = part === 0 ? tbl.lines : [];
-            const titleText = part === 0 ? tbl.title : `${tbl.title} - continued`;
-            const headerH = (2 + TABLE_TITLE_MM + lines.length * TABLE_LINE_MM) * k + rh;
-            const capRows = Math.max(1, Math.floor((contBox.h - headerH + 1e-6) / rh));
-            const takeRows = Math.min(tbl.rows.length - rowCursor, capRows);
-            const footFits = rowCursor + takeRows === tbl.rows.length && (!footPending || takeRows + tbl.foot.length <= capRows || (takeRows === 0 && tbl.foot.length > capRows));
-            const chunk: SheetTable = { ...tbl, ...sliceSheetTableRows(tbl, rowCursor, rowCursor + takeRows), title: titleText, lines, foot: footFits ? tbl.foot : [] };
-            rowCursor += takeRows;
-            if (footFits) footPending = false;
-            const page = base();
-            page.push(...tableDxf(chunk, contBox, tm * k, k));
-            pages.push(page);
-            part++;
+      const contW1 = contBox.w / k, contH1 = contBox.h / k;
+      if (table2) {
+        const wa = table.widths.reduce((a, b) => a + b, 0), wb = table2.widths.reduce((a, b) => a + b, 0), gap = 4 * k, w1 = (contBox.w - gap) * wa / (wa + wb), w2 = contBox.w - gap - w1;
+        if (tableHeightMm(table, tm, w1 / k) * k <= contBox.h + 1e-6 && tableHeightMm(table2, tm, w2 / k) * k <= contBox.h + 1e-6) {
+          const page = base();
+          page.push(...tableDxf(table, { ...contBox, w: w1 }, tm * k, k), ...tableDxf(table2, { ...contBox, x: contBox.x + w1 + gap, w: w2 }, tm * k, k));
+          pages.push(page);
+        } else {
+          for (const tbl of [table, table2]) {
+            for (const chunk of splitSheetTable(tbl, tm, contW1, 0, contW1, contH1, ' - continued').rest) {
+              const page = base();
+              page.push(...tableDxf(chunk, contBox, tm * k, k));
+              pages.push(page);
+            }
           }
+        }
+      } else {
+        for (const chunk of splitSheetTable(table, tm, contW1, 0, contW1, contH1, ' - continued').rest) {
+          const page = base();
+          page.push(...tableDxf(chunk, contBox, tm * k, k));
+          pages.push(page);
         }
       }
     }
-    first.push(...textInBox('E-NOTES', { x: frame.x + 3, y: bodyBottom, w: frame.w - 6 - (side ? colW : 0), h: noticeH }, `Additional information: ${pages.length - 1} continuation sheet${pages.length > 2 ? 's' : ''}`, Math.max(1.5, 1.9 * k)));
+    first.push(...textInBox('E-NOTES', { x: frame.x + 3, y: bodyBottom, w: drawAreaW, h: noticeH }, `Additional information: ${pages.length - 1} continuation sheet${pages.length > 2 ? 's' : ''}`, Math.max(1.5, 1.9 * k)));
     pages.slice(1).forEach((page, i) => page.push(...textInBox('E-NOTES', { x: frame.x + 3, y: bodyTop - noticeH, w: frame.w - 6, h: noticeH }, `${t.number || 'SLD'} - CONTINUATION ${i + 1} OF ${pages.length - 1}`, headingCap)));
   }
   return { items: pages, warnings: [...new Set(warnings)] };
 }
 
-/** A sheet table (src/docs/sheetTable.ts) as lines and text: title and lines above, then the grid, from the top of
- * its box down. font: the PDF's font size, printed as capitals of 0.716 of it; k: the furniture scale. */
+/** A sheet table (src/docs/sheetTable.ts) as lines and text: title, info block or lines above, then the grid, from the
+ * top of its box down. font: the PDF's font size, printed as capitals of 0.716 of it; k: the furniture scale. */
 function tableDxf(t: SheetTable, box: DxfBox, font: number, k: number): DxfPrimitive[] {
-  const cap = font * CAP_EM, pitch = 3.6 * font / 2.5;
+  const tm = font / k, scale = tm / 2.5;
+  const cap = font * CAP_EM, pitch = 3.6 * font / 2.5, wrapPitch = TABLE_WRAP_LINE_MM * (font / 2.5);
   const out: DxfPrimitive[] = [], layer = 'E-NOTES';
-  const total = t.widths.reduce((a, b) => a + b, 0), widths = t.widths.map((w) => (w / total) * box.w);
+  const widths = tableColWidths(t.widths, box.w);
   const colX: number[] = [];
   widths.reduce((acc, w) => (colX.push(acc), acc + w), box.x);
   const spanAt = new Map<string, number>(), covered = new Set<string>(), skipRule = new Set<string>();
@@ -381,30 +417,110 @@ function tableDxf(t: SheetTable, box: DxfBox, font: number, k: number): DxfPrimi
     for (let d = 0; d < span - 1; d++) skipRule.add(`${m.row + d}:${m.col}`);
   }
   let y = box.y + box.h - 2 * k;
-  out.push(...textInBox(layer, { x: box.x, y: y - TABLE_TITLE_MM * k, w: box.w, h: TABLE_TITLE_MM * k }, t.title, cap, 'left', pitch)); y -= TABLE_TITLE_MM * k;
-  for (const l of t.lines) { out.push(...textInBox(layer, { x: box.x, y: y - TABLE_LINE_MM * k, w: box.w, h: TABLE_LINE_MM * k }, l, cap, 'left', pitch)); y -= TABLE_LINE_MM * k; }
-  const rh = TABLE_ROW_MM * (font / (2.5 * k)) * k, top = y;
+  const titleH = TABLE_TITLE_MM * scale * k;
+  out.push(...textInBox(layer, { x: box.x, y: y - titleH, w: box.w, h: titleH }, t.title, cap, 'left', pitch));
+  y -= titleH;
+  // Ruled label/value info block above the main table (DB load schedule).
+  if (t.info?.rows.length) {
+    const icw = tableColWidths(t.info.widths, box.w);
+    const icolX: number[] = [];
+    icw.reduce((acc, w) => (icolX.push(acc), acc + w), box.x);
+    const infoHs = tableInfoRowHeights(t.info, tm, box.w / k).map((h) => h * k);
+    const infoTop = y;
+    out.push({ type: 'line', layer, x1: box.x, y1: infoTop, x2: box.x + box.w, y2: infoTop });
+    t.info.rows.forEach((row, ri) => {
+      let rh = infoHs[ri];
+      row.forEach((c, j) => {
+        const lw = icw[2 * j] - 1.2 * k, vw = icw[2 * j + 1] - 1.2 * k;
+        const lines = Math.max(lw > 0 ? wrapDxfText(c.label, lw, cap).length : 1, vw > 0 ? wrapDxfText(c.value, vw, cap).length : 1);
+        rh = Math.max(rh, lines * wrapPitch + 1.2 * k);
+      });
+      row.forEach((c, j) => {
+        const lx = icolX[2 * j], vx = icolX[2 * j + 1];
+        if (c.label) out.push(...textInBox(layer, { x: lx + 0.6 * k, y: y - rh + 0.4 * k, w: icw[2 * j] - 1.2 * k, h: rh - 0.8 * k }, c.label, cap, 'left', wrapPitch, 'middle'));
+        if (c.value) out.push(...textInBox(layer, { x: vx + 0.6 * k, y: y - rh + 0.4 * k, w: icw[2 * j + 1] - 1.2 * k, h: rh - 0.8 * k }, c.value, cap, 'left', wrapPitch, 'middle'));
+      });
+      y -= rh;
+      out.push({ type: 'line', layer, x1: box.x, y1: y, x2: box.x + box.w, y2: y });
+    });
+    for (const x of [...icolX, box.x + box.w]) out.push({ type: 'line', layer, x1: x, y1: infoTop, x2: x, y2: y });
+    y -= TABLE_INFO_GAP_MM * scale * k;
+  }
+  for (const l of t.lines) {
+    const lh = TABLE_LINE_MM * scale * k;
+    out.push(...textInBox(layer, { x: box.x, y: y - lh, w: box.w, h: lh }, l, cap, 'left', pitch));
+    y -= lh;
+  }
+  const rh = TABLE_ROW_MM * scale * k, top = y;
+  const vert = new Set(t.verticalHead ?? []);
   const headWrap = t.head.some((v, i) => {
+    if (vert.has(i)) return false;
     const cw = widths[i] - 1.2 * k;
     return !!v && cw > 0 && wrapDxfText(v, cw, cap).length > 1;
   });
-  const rows: { cells: string[]; h: number; body?: number }[] = [
-    { cells: t.head, h: headWrap ? 2 * rh : rh },
-    ...t.rows.map((cells, body) => ({ cells, h: rh, body })),
-    ...t.foot.map((cells) => ({ cells, h: rh }))
-  ];
-  rows.forEach(({ cells, h, body }) => {
+  const headH = vert.size ? tableHeadMm(t, tm, box.w / k) * k : headWrap ? 2 * rh : rh;
+  // Heading row (horizontal or rotated 90 deg CCW bottom-to-top for point columns).
+  t.head.forEach((v, i) => {
+    if (!v) return;
+    if (vert.has(i)) {
+      const avail = Math.max(cap, headH - 1.6 * k);
+      const fitW = Math.min(avail, textWidth(v, cap));
+      const tx = colX[i] + widths[i] / 2 + cap * 0.375;
+      const ty = y - headH + 0.8 * k;
+      out.push({ type: 'text', layer, x: tx, y: ty, height: cap, text: v, align: 'left', rotation: 90, width: fitW });
+    } else {
+      out.push(...textInBox(layer, { x: colX[i] + 0.6 * k, y: y - headH + 0.4 * k, w: widths[i] - 1.2 * k, h: headH - 0.8 * k }, v, cap, t.left.includes(i) ? 'left' : 'center', wrapPitch, vert.size ? 'middle' : 'top'));
+    }
+  });
+  y -= headH;
+  out.push({ type: 'line', layer, x1: box.x, y1: y, x2: box.x + box.w, y2: y });
+  const headBottom = y;
+
+  // Optional WATT / UNIT subhead row under the headings.
+  const subSpan = t.subhead ? Math.min(t.subhead.labelSpan, widths.length) : 0;
+  if (t.subhead) {
+    const subH = tableSubheadMm(t, tm, box.w / k) * k;
+    const spanW = (subSpan < widths.length ? colX[subSpan] : box.x + box.w) - colX[0];
+    if (t.subhead.label) out.push(...textInBox(layer, { x: colX[0] + 0.6 * k, y: y - subH + 0.4 * k, w: spanW - 1.2 * k, h: subH - 0.8 * k }, t.subhead.label, cap, 'right', wrapPitch, 'middle'));
+    t.subhead.cells.forEach((v, j) => {
+      const ci = subSpan + j;
+      if (v && ci < widths.length) out.push(...textInBox(layer, { x: colX[ci] + 0.6 * k, y: y - subH + 0.4 * k, w: widths[ci] - 1.2 * k, h: subH - 0.8 * k }, v, cap, 'center', wrapPitch, 'middle'));
+    });
+    y -= subH;
+    out.push({ type: 'line', layer, x1: box.x, y1: y, x2: box.x + box.w, y2: y });
+  }
+  const subBottom = y;
+
+  // Body rows (variable row heights when `t.wrap` is on; vertically merged ELCB cells span their group's combined height).
+  const bodyHs = tableBodyRowHeights(t, tm, box.w / k).map((h) => h * k);
+  if (t.wrap) {
+    t.rows.forEach((cells, r) => {
+      let h = bodyHs[r];
+      cells.forEach((v, i) => {
+        if (!v || covered.has(`${r}:${i}`) || spanAt.has(`${r}:${i}`)) return;
+        const cw = widths[i] - 1.2 * k;
+        if (cw > 0) h = Math.max(h, wrapDxfText(v, cw, cap).length * wrapPitch + 1.2 * k);
+      });
+      bodyHs[r] = h;
+    });
+  }
+  t.rows.forEach((cells, body) => {
+    const h = bodyHs[body];
     cells.forEach((v, i) => {
-      const key = body !== undefined ? `${body}:${i}` : '';
-      if (key && covered.has(key)) return;
-      const span = key ? spanAt.get(key) : undefined;
+      const key = `${body}:${i}`;
+      if (covered.has(key)) return;
+      const span = spanAt.get(key);
       if (v) {
-        const ch = span ? span * h : h;
-        out.push(...textInBox(layer, { x: colX[i] + 0.6 * k, y: y - ch + 0.4 * k, w: widths[i] - 1.2 * k, h: ch - 0.8 * k }, span ? mergedText(v) : v, cap, span ? 'center' : t.left.includes(i) ? 'left' : 'center', undefined, span ? 'middle' : 'top'));
+        let ch = h;
+        if (span) {
+          ch = 0;
+          for (let d = 0; d < span; d++) ch += bodyHs[body + d];
+        }
+        out.push(...textInBox(layer, { x: colX[i] + 0.6 * k, y: y - ch + 0.4 * k, w: widths[i] - 1.2 * k, h: ch - 0.8 * k }, span ? mergedText(v) : v, cap, span ? 'center' : t.left.includes(i) ? 'left' : 'center', t.wrap ? wrapPitch : undefined, span || t.wrap ? 'middle' : 'top'));
       }
     });
     y -= h;
-    if (body !== undefined && skipRule.size) {
+    if (skipRule.size) {
       let segStart: number | null = null;
       for (let i = 0; i < widths.length; i++) {
         if (skipRule.has(`${body}:${i}`)) {
@@ -418,10 +534,59 @@ function tableDxf(t: SheetTable, box: DxfBox, font: number, k: number): DxfPrimi
       out.push({ type: 'line', layer, x1: box.x, y1: y, x2: box.x + box.w, y2: y });
     }
   });
+  const bodyBottom = y;
+
+  // Foot rows (optional spanned right-aligned label across columns 0..footSpan-1).
+  const fSpan = t.footSpan && t.footSpan > 1 ? Math.min(t.footSpan, widths.length) : 0;
+  const footHs = tableFootRowHeights(t, tm, box.w / k).map((h) => h * k);
+  t.foot.forEach((cells, fi) => {
+    let fh = footHs[fi];
+    if (t.wrap) {
+      if (fSpan) {
+        const spanW = (fSpan < widths.length ? colX[fSpan] : box.x + box.w) - colX[0] - 1.2 * k;
+        const label = cells.slice(0, fSpan).find((s) => s.trim()) ?? '';
+        if (label && spanW > 0) fh = Math.max(fh, wrapDxfText(label, spanW, cap).length * wrapPitch + 1.2 * k);
+      }
+      for (let c = fSpan; c < cells.length; c++) {
+        const cw = widths[c] - 1.2 * k;
+        if (cells[c] && cw > 0) fh = Math.max(fh, wrapDxfText(cells[c], cw, cap).length * wrapPitch + 1.2 * k);
+      }
+    }
+    if (fSpan) {
+      const spanW = (fSpan < widths.length ? colX[fSpan] : box.x + box.w) - colX[0];
+      const label = cells.slice(0, fSpan).find((s) => s.trim()) ?? '';
+      if (label) out.push(...textInBox(layer, { x: colX[0] + 0.6 * k, y: y - fh + 0.4 * k, w: spanW - 1.2 * k, h: fh - 0.8 * k }, label, cap, 'right', wrapPitch, 'middle'));
+      for (let c = fSpan; c < cells.length; c++) {
+        if (cells[c]) out.push(...textInBox(layer, { x: colX[c] + 0.6 * k, y: y - fh + 0.4 * k, w: widths[c] - 1.2 * k, h: fh - 0.8 * k }, cells[c], cap, t.left.includes(c) ? 'left' : 'center', t.wrap ? wrapPitch : undefined, t.wrap ? 'middle' : 'top'));
+      }
+    } else {
+      cells.forEach((v, i) => {
+        if (v) out.push(...textInBox(layer, { x: colX[i] + 0.6 * k, y: y - fh + 0.4 * k, w: widths[i] - 1.2 * k, h: fh - 0.8 * k }, v, cap, t.left.includes(i) ? 'left' : 'center', t.wrap ? wrapPitch : undefined, t.wrap ? 'middle' : 'top'));
+      });
+    }
+    y -= fh;
+    out.push({ type: 'line', layer, x1: box.x, y1: y, x2: box.x + box.w, y2: y });
+  });
+  const tableBottom = y;
+
+  // Top rule and vertical column rules (skipping spanned regions in subhead / foot rows).
   out.push({ type: 'line', layer, x1: box.x, y1: top, x2: box.x + box.w, y2: top });
-  let x = box.x;
-  for (const w of widths) { out.push({ type: 'line', layer, x1: x, y1: top, x2: x, y2: y }); x += w; }
-  out.push({ type: 'line', layer, x1: box.x + box.w, y1: top, x2: box.x + box.w, y2: y });
+  out.push({ type: 'line', layer, x1: box.x, y1: top, x2: box.x, y2: tableBottom });
+  out.push({ type: 'line', layer, x1: box.x + box.w, y1: top, x2: box.x + box.w, y2: tableBottom });
+  for (let i = 1; i < widths.length; i++) {
+    const x = colX[i];
+    const segs: [number, number][] = [[headBottom, top]];
+    if (subBottom < headBottom && (!subSpan || i >= subSpan)) segs.push([subBottom, headBottom]);
+    if (bodyBottom < subBottom) segs.push([bodyBottom, subBottom]);
+    if (tableBottom < bodyBottom && (!fSpan || i >= fSpan)) segs.push([tableBottom, bodyBottom]);
+    const merged: [number, number][] = [];
+    for (const [b, tp] of segs) {
+      const prev = merged[merged.length - 1];
+      if (prev && Math.abs(prev[0] - tp) < 1e-6) prev[0] = b;
+      else merged.push([b, tp]);
+    }
+    for (const [b, tp] of merged) out.push({ type: 'line', layer, x1: x, y1: tp, x2: x, y2: b });
+  }
   return out;
 }
 
