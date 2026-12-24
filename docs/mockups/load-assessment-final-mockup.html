@@ -3,7 +3,7 @@
 <style>
 :root{--bg:#15171A;--panel:#1D2024;--p2:#26292E;--line:#353A41;--line-strong:#4A5058;--tx:#E6E8EB;--mut:#A3ABB5;--acc:#F5B301;--on-acc:#1D2024;--ok:#37d67a;--warn:#f5c04a;--field-line:#6C7580}
 *{box-sizing:border-box}html,body{margin:0}
-@page{size:1640px 3090px;margin:0}
+@page{size:1640px 2800px;margin:0}
 body{width:1640px;background:var(--bg);color:var(--tx);font:13px/18px system-ui,-apple-system,"Segoe UI",sans-serif;padding:16px 20px}
 h1{font-size:17px;margin:0 0 4px}h3{margin:24px 0 6px;font-size:13px;color:var(--acc)}.lead{color:var(--mut);font-size:12px;margin:0 0 8px}
 .page{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
@@ -36,7 +36,7 @@ tr.gv td{background:color-mix(in srgb,var(--acc) 12%,var(--p2));font-weight:700}
 table.st td{height:26px}.st td.l{text-align:left}.st .b{background:color-mix(in srgb,var(--ok) 14%,var(--panel));color:var(--ok)}.st .t{background:color-mix(in srgb,var(--acc) 14%,var(--panel));color:var(--acc)}.st .x{color:var(--mut)}
 </style></head><body>
 <h1>Load assessment — final mockup (what will be built)</h1>
-<p class="lead">Every panel is one screen of the finished Load assessment, in the app's Graphite theme. Sample figures are made up: panels ① ② ③ are one project, ④ and ⑤ another. Nothing here changes wording, colours or Excel keys outside what is marked.</p>
+<p class="lead">Every panel is one screen of the finished Load assessment, in the app's Graphite theme. Sample figures are made up: panels ① ② ③ are one project, ④ another. Nothing here changes wording, colours or Excel keys outside what is marked.</p>
 
 <h3>① Tab 1 · Building type</h3>
 <div class="page">
@@ -104,20 +104,7 @@ table.st td{height:26px}.st td.l{text-align:left}.st .b{background:color-mix(in 
  <p class="note">Amber-topped cells hold the group's controls; grey italic values follow the group; a bold cell with an amber edge is an item that overrides it (right-click → Reset to group).</p>
 </div>
 
-<h3>④ Tab 2 · Area schedule as a grid (assessments not yet on group sheets)</h3>
-<div class="page">
- <span class="chip">% of GFA</span><span class="chip">m²</span> <span class="note">A/C figures</span> <span class="chip">Cooling load</span><span class="chip">Electrical load</span>
- <table><colgroup><col style="width:17%"><col style="width:13%"><col style="width:7%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:9%"><col style="width:7%"><col style="width:3%"></colgroup>
- <tr><th>Space</th><th>Location</th><th>% GFA</th><th>Area m²</th><th>Building m²</th><th>Lighting W/m²</th><th>Power W/m²</th><th>Cooling W/m²</th><th>Dwelling</th><th></th></tr>
- <tr><td class="e l">Villa</td><td class="dd">Indoor, cooled</td><td class="e">92</td><td class="c">22,080.00</td><td class="c">—</td><td class="e">8</td><td class="e">35</td><td class="e">110</td><td class="e"><span class="cb on"></span></td><td>✕</td></tr>
- <tr><td class="e l">Lobby / corridor</td><td class="dd">Indoor, cooled</td><td class="e">2</td><td class="c">480.00</td><td class="c lk">70.00</td><td class="e">6</td><td class="e">5</td><td class="e">80</td><td class="e"><span class="cb"></span></td><td>✕</td></tr>
- <tr><td class="e l">Gym / amenity</td><td class="dd">Indoor, cooled</td><td class="e">3</td><td class="c">720.00</td><td class="c">—</td><td class="e">10</td><td class="e">20</td><td class="e">150</td><td class="e"><span class="cb"></span></td><td>✕</td></tr>
- <tr><td class="e l">Plant / electrical</td><td class="dd">Indoor, not cooled</td><td class="e">3</td><td class="c">720.00</td><td class="c lk">9.00</td><td class="e">5</td><td class="e">10</td><td class="c">none</td><td class="e"><span class="cb"></span></td><td>✕</td></tr>
- <tr><td class="e l" style="color:var(--mut)">+ Space from my standard… · + Custom space</td><td class="e"></td><td class="e"></td><td class="c"></td><td class="c"></td><td class="e"></td><td class="e"></td><td class="e"></td><td class="e"></td><td></td></tr>
- <tr class="tot"><td class="l">Total</td><td></td><td>100.0 %</td><td>24,000.00</td><td>324.00</td><td></td><td></td><td></td><td></td><td></td></tr></table>
-</div>
-
-<h3>⑤ Tab 3 · Maximum demand &amp; supply</h3>
+<h3>④ Tab 3 · Maximum demand &amp; supply</h3>
 <div class="page">
  <div class="tabs"><span><i class="n">1</i>Building type</span><span><i class="n">2</i>Load groups</span><span class="on"><i class="n">3</i>Maximum demand &amp; supply</span></div>
  <div class="kpis"><div><b>2,849</b><span>Connected kW</span></div><div><b>1,689</b><span>Maximum demand kVA</span></div><div><b>70</b><span>VA/m² of GFA</span></div><div><b>2 × 1250</b><span>Transformers kVA (≤ 80 %, N)</span></div><div><b>800</b><span>Standby generator kVA</span></div><div><b>1,804.2</b><span>LV incomer A / transformer</span></div></div>
@@ -145,16 +132,16 @@ table.st td{height:26px}.st td.l{text-align:left}.st .b{background:color-mix(in 
  </div></div>
 </div>
 
-<h3>⑥ What is built, what will be built</h3>
+<h3>⑤ What is built, what will be built</h3>
 <table class="st" style="width:70%"><colgroup><col style="width:46%"><col style="width:18%"><col></colgroup>
 <tr><th style="text-align:left">Item</th><th>Status</th><th style="text-align:left">Where</th></tr>
 <tr><td class="l">Group sheets (A · Villas …), Transformers sub-tab</td><td class="b">Built</td><td class="l x">on main</td></tr>
 <tr><td class="l">Summary fits the panel, no sideways scroll</td><td class="b">Built</td><td class="l x">PR 1127 merged</td></tr>
 <tr><td class="l">Three tabs</td><td class="b">Built</td><td class="l x">PR 1135 merged</td></tr>
-<tr><td class="l">⑤ Six result figures only on tab 3, not above every tab</td><td class="t">To build</td><td class="l x">with ②</td></tr>
+<tr><td class="l">④ Six result figures only on tab 3, not above every tab</td><td class="t">To build</td><td class="l x">with ②</td></tr>
 <tr><td class="l">+ Add group tabs without thick underline</td><td class="b">Built</td><td class="l x">PR 1153, open</td></tr>
 <tr><td class="l">② Summary rebuilt: short table + project maximum demand</td><td class="t">To build</td><td class="l x">next PR, needs your OK on this mockup</td></tr>
 <tr><td class="l">③ Group sheet: essential kW, group total kW, Export Excel</td><td class="t">To build</td><td class="l x">with ②; the other rows are in the app today</td></tr>
-<tr><td class="l">④ Area schedule as a grid (+ Services, Custom loads later)</td><td class="t">To build</td><td class="l x">after ②</td></tr>
+<tr><td class="l">“Start load assessment” in Building opens on group sheets</td><td class="t">To build</td><td class="l x">with ②; the old area schedule stays only for older assessments</td></tr>
 <tr><td class="l">Substations and LV panels tables</td><td class="t">Later</td><td class="l x">stage 3 and 4, from the stages mockup</td></tr></table>
 </body></html>
