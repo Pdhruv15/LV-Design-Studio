@@ -57,7 +57,7 @@ Average lux by the lumen method, maintenance factor 0.8. The utilisation factor 
 
 A 15-page electrical specification (A4 PDF) on the Specification page: 12 sections, from general requirements to testing and handover, and an appendix of lighting levels. The tables and ratings are read from the villa when the sample is made; the clauses are plain wording to edit. If the design changes, the values shown as fields follow it, but the tables do not.
 
-To settle before use: bathroom lighting is on 100 mA RCCB groups in the schedule, and the specification asks for 30 mA in bathrooms (clause 5.2.2).
+Every RCCB group of the floor boards is 30 mA, lighting included, as the lighting groups also serve the bathrooms.
 
 ## Load assessment: areas and densities
 
