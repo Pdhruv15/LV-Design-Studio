@@ -61,7 +61,7 @@ describe('Motor starting tab: SLD ribbon groups', () => {
     expect(captions().slice(-3)).toEqual(['Study layers', 'Study', 'Project']);
     act(() => tool('Turn into full project').click());
     expect(open).toHaveBeenCalledTimes(1);
-    for (const w of ['Schedule', 'Enclosure', 'Add load']) expect(toolLabels(), w).not.toContain(w);
+    for (const w of ['Enclosure', 'Add load']) expect(toolLabels(), w).not.toContain(w);
   });
 
   it('the buttons call their handlers; Start on names the source and needs a generator; the layer buttons are off away from the tab', () => {

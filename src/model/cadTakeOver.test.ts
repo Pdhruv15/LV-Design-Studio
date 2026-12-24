@@ -18,6 +18,15 @@ describe('drawnFromPieces: an opened drawing\'s object as drawn objects', () => 
     const [l] = drawnFromPieces([{ ...S, kind: 'line', a: [0, 0], b: [1, 0], color: 0xff000007, lt: 'ACAD_ISO02W100' }]);
     expect(l).toEqual({ layer: 'E-LIGHT', kind: 'line', pts: [[0, 0], [1, 0]], ltName: 'ACAD_ISO02W100' });
   });
+  it('resolves an opened drawing linetype whose name matches a loaded .lin linetype', () => {
+    const loaded = [{ name: 'FENCE_LINE', pattern: [10, -4, 0, -4] }, { name: 'DASHED2', pattern: [3, -1.5] }];
+    const [a, b] = drawnFromPieces([
+      { ...S, kind: 'line', a: [0, 0], b: [5, 0], lt: 'fence_line' },
+      { ...S, kind: 'line', a: [0, 1], b: [5, 1], lt: 'DASHED2' }
+    ], { linetypes: loaded });
+    expect(a).toMatchObject({ lt: 'FENCE_LINE', ltName: 'fence_line' });
+    expect(b).toMatchObject({ lt: 'DASHED2', ltName: 'DASHED2' });
+  });
   it('arc, circle, point', () => {
     const r = drawnFromPieces([{ ...S, kind: 'arc', c: [1, 2], r: 3, a0: 0.5, a1: 2 }, { ...S, kind: 'circle', c: [4, 5], r: 6, lt: 'CENTER2' }, { ...S, kind: 'point', at: [7, 8] }]);
     expect(r[0]).toMatchObject({ kind: 'arc', pts: [[1, 2]], r: 3, a0: 0.5, a1: 2 });

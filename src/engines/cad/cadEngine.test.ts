@@ -242,6 +242,43 @@ describe('CAD engine (Rust, WebAssembly)', () => {
     }
   });
 
+  it('saves a loaded .lin linetype (name and pattern) to DXF and DWG and reads it back when opened with the loaded linetype', async () => {
+    const { drawnFromPieces } = await import('../../model/cadTakeOver');
+    const { explodeObjects } = await import('./cadEngine');
+    const loaded = [{ name: 'MY_CUSTOM_LT', pattern: [10, -4, 0, -4] }];
+    const item: SketchItem = { id: 'cl', kind: 'line', layer: 'LV-SKETCH', pts: [[90000, 91000], [95000, 91000]], lt: 'MY_CUSTOM_LT' };
+    const shapes = shapesOut([item], 0.001, [], 1, loaded);
+    for (const as of ['dxf', 'dwg'] as const) {
+      const saved = await openDrawing(`custom-lt.${as}`, await drawingWithDevices(gf, [], shapes, as));
+      expect(saved.info.linetypes, as).toContainEqual([1000, -400, 0, -400]);
+      const on = new Uint8Array(saved.info.layers.length).fill(1);
+      const { objects } = await saved.pickWindow([89990, 90990], [95010, 91010], false, on);
+      expect(objects.length, as).toBe(1);
+      const { pieces } = await explodeObjects(saved, [objects[0].handle]);
+      const [back] = drawnFromPieces(pieces[objects[0].handle] ?? [], { linetypes: loaded });
+      expect(back, as).toMatchObject({ lt: 'MY_CUSTOM_LT', ltName: 'MY_CUSTOM_LT' });
+      saved.close();
+    }
+  });
+
+  it('scales drawn linetypes once in saved DXF and DWG without rescaling the opened drawing\'s own linetypes', async () => {
+    const item: SketchItem = { id: 'd1', kind: 'line', layer: 'LV-SKETCH', pts: [[90000, 90000], [95000, 90000]], lt: 'dashed' };
+    for (const as of ['dxf', 'dwg'] as const) {
+      const s1 = await openDrawing(`lt1.${as}`, await drawingWithDevices(gf, [], shapesOut([item], 0.001, [], 1), as));
+      const s2 = await openDrawing(`lt2.${as}`, await drawingWithDevices(gf, [], shapesOut([item], 0.001, [], 2), as));
+      expect(s1.info.linetypes, as).toContainEqual([600, -300]);
+      expect(s2.info.linetypes, as).toContainEqual([1200, -600]);
+      expect(s2.info.linetypes, as).not.toContainEqual([2400, -1200]); // never applied twice
+      s1.close(); s2.close();
+    }
+    // Opened drawing with its own DASHED ([10, -5] at $LTSCALE = 2 -> [20, -10]) is never rescaled when saving a drawn object.
+    const host = await openDrawing('linetypes-hatches.dxf', bytes('tests/fixtures/cad/linetypes-hatches.dxf'));
+    const hiddenItem: SketchItem = { id: 'h1', kind: 'line', layer: 'LV-SKETCH', pts: [[0, 200], [1000, 200]], lt: 'hidden' };
+    const saved = await openDrawing('host-lt.dxf', await drawingWithDevices(host, [], shapesOut([hiddenItem], 0.001, [], 2), 'dxf'));
+    expect(saved.info.linetypes).toContainEqual([20, -10]); // opened drawing's own dashed line untouched
+    saved.close(); host.close();
+  });
+
   it('saves drawn points as POINT entities, found by the Node snap, with the point style in the header', async () => {
     const shapes = [...shapesOut([{ id: 'p', kind: 'point', layer: 'LV-SKETCH', pts: [[2500, 2500]] }], 0.001), pointStyleOut({ mode: 34, size: 5, relative: true })];
     expect(shapes).toEqual([{ layer: 'LV-SKETCH', kind: 'point', pts: [[2500, 2500]], id: 'p' }, { layer: '', kind: 'pointstyle', pts: [], mode: 34, r: -5 }]);

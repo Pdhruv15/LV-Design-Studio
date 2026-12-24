@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import type Ribbon from './components/Ribbon';
-import { sampleProject } from './data/sampleProject';
+import { villaSample as sampleProject } from './data/villaSample';
 import { motorStartFigures } from './calc/motorStarting';
 import { msRowCells } from './components/MotorStartingTable';
 
@@ -19,9 +19,9 @@ vi.mock('./components/Ribbon', async (original) => ({
   default: (props: ComponentProps<typeof Ribbon>) => { ribbon = props; return null; }
 }));
 const study = vi.hoisted(() => ({ on: true }));
-vi.mock('./data/sampleProject', async (original) => {
-  const real = await original<typeof import('./data/sampleProject')>();
-  return { get sampleProject() { return { ...real.sampleProject, boards: real.sampleProject.boards.map((b) => (b.id === 'MDB-1' ? { ...b, standby: { kva: 500, parallel: false } } : b)), ...(study.on ? { purpose: 'motorStarting' as const } : {}) }; } };
+vi.mock('./data/villaSample', async () => {
+  const real = await import('./data/sampleProject');
+  return { get villaSample() { return { ...real.sampleProject, boards: real.sampleProject.boards.map((b) => (b.id === 'MDB-1' ? { ...b, standby: { kva: 500, parallel: false } } : b)), ...(study.on ? { purpose: 'motorStarting' as const } : {}) }; } };
 });
 
 let host: HTMLDivElement;
@@ -34,8 +34,8 @@ async function until(what: string, isTrue: () => boolean) {
     await act(async () => { await new Promise((r) => { setTimeout(r, 20); }); });
   }
 }
-const sldTabs = () => [...host.querySelectorAll('[aria-label="Diagram"] [role="tab"]')].map((t) => [t.textContent, t.getAttribute('aria-selected')]);
-const TABS = ['System diagram', 'Board: MDB-1', 'Earthing', 'Riser', 'Short circuit', 'Voltage drop', 'Motor starting'];
+const sldTabs = () => [...host.querySelectorAll('.sld-tabs [role="tab"]')].map((t) => [t.textContent, t.getAttribute('aria-selected')]);
+const TABS = ['LV', 'MV', 'Board: MDB-1', 'Earthing', 'Riser', 'Short circuit', 'Voltage drop', 'Motor starting'];
 const tabsWith = (selected: string | null) => TABS.map((t) => [t, String(t === selected)]);
 async function openSample() {
   await act(async () => { root = createRoot(host); root.render(<App />); });
@@ -61,7 +61,7 @@ afterEach(() => {
 });
 
 describe('motor starting study: the Motor starting tab', () => {
-  it('opens on its tab among the seven; the table lists each motor on each source, worst first, and a row selects the motor and opens its inspector', async () => {
+  it('opens on its tab among the eight; the table lists each motor on each source, worst first, and a row selects the motor and opens its inspector', async () => {
     study.on = true;
     await openSample();
     await until('the Motor starting tab', () => sldTabs().some(([, sel]) => sel === 'true'));
@@ -118,15 +118,15 @@ describe('motor starting study: the Motor starting tab', () => {
 });
 
 describe('full project: the Motor starting tab is one of the tabs and nothing else changes', () => {
-  it('shows the seven SLD tabs, opens on System diagram, and the Motor starting tab has its ribbon groups', async () => {
+  it('shows the eight SLD tabs, opens on LV, and the Motor starting tab has its ribbon groups', async () => {
     study.on = false;
     await openSample();
-    await until('the tab row', () => sldTabs().length === 7);
-    expect(sldTabs()).toEqual(tabsWith('System diagram'));
+    await until('the tab row', () => sldTabs().length === 8);
+    expect(sldTabs()).toEqual(tabsWith('LV'));
     expect(ribbon!.a.ms).toBeUndefined();
     expect(host.querySelector('.rd-tabs')!.textContent).not.toContain('Motor starting');
-    await act(async () => [...host.querySelectorAll('[aria-label="Diagram"] [role="tab"]')].find((t) => t.textContent === 'Motor starting')!.dispatchEvent(new MouseEvent('click', { bubbles: true })));
-    await until('the Motor starting tab', () => sldTabs()[6][1] === 'true');
+    await act(async () => [...host.querySelectorAll('.sld-tabs [role="tab"]')].find((t) => t.textContent === 'Motor starting')!.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+    await until('the Motor starting tab', () => sldTabs()[7][1] === 'true');
     expect(ribbon!.a.ms?.onTab).toBe(true);
     expect(ribbon!.a.motorStartingStudy).toBe(false);
     expect(host.querySelector('.rd-tabs')!.textContent).toContain('Motor starting');

@@ -6,7 +6,7 @@
       "id": "LS-UI-001",
       "module": "M01",
       "view": "load-schedule",
-      "board": "DB-GF1",
+      "board": "DB-GF",
       "image": "docs/manual/assets/M01/load-schedule.png",
       "metadata": "docs/manual/assets/M01/load-schedule.json",
       "readyTarget": "load-schedule-page",

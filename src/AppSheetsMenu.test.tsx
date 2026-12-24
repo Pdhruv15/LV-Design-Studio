@@ -16,9 +16,9 @@ vi.mock('./components/Ribbon', async (original) => ({
   default: (props: ComponentProps<typeof Ribbon>) => { ribbon = props; return null; }
 }));
 // The sample with one system SLD sheet of MDB-1 and its DBs.
-vi.mock('./data/sampleProject', async (original) => {
-  const real = await original<typeof import('./data/sampleProject')>();
-  return { sampleProject: { ...real.sampleProject, drawingSet: { prefix: 'E-SLD-', register: true, sheets: [
+vi.mock('./data/villaSample', async () => {
+  const real = await import('./data/sampleProject');
+  return { villaSample: { ...real.sampleProject, drawingSet: { prefix: 'E-SLD-', register: true, sheets: [
     { id: 'sh-1', number: 'E-SLD-001', title: 'SLD — MDB-1', kind: 'system', boards: ['MDB-1', 'SMDB-GF'], size: 'auto', status: 'FOR APPROVAL' }
   ] } } };
 });

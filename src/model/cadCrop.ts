@@ -2,7 +2,8 @@ import type { SketchItem } from '../types';
 import { HATCH_START } from './cadAnnotate';
 import { patternByName, specFromLines, type HatchSpec } from './cadHatch';
 import type { CadInfo } from '../engines/cad/cadEngine';
-import type { LinetypeId } from './cadLayerStyle';
+import { linetypeIdOf, type LinetypeId } from './cadLayerStyle';
+import type { CustomLinetype } from './cadLinetypes';
 import type { Edit } from './cadEdit';
 import { ellipsePoints } from './cadSketch';
 import { noteCorners } from './cadMtext';
@@ -298,10 +299,14 @@ function keptShare(loop: Curve[], edges: Curve[], keepIn: boolean, tol: number):
 }
 
 const LINETYPES: [RegExp, LinetypeId][] = [[/^CONTINUOUS/, 'continuous'], [/^DASHDOT/, 'dashdot'], [/^DASHED|^DASH/, 'dashed'], [/^HIDDEN/, 'hidden'], [/^CENTER|^CENTRE/, 'center'], [/^DOT/, 'dot'], [/^PHANTOM/, 'phantom']];
-/** A drawing's linetype name as the app's, when it has one like it (DASHED2 → dashed); else ByLayer. */
-export function linetypeOf(name: string | undefined): LinetypeId | undefined {
-  const n = name?.trim().toUpperCase();
-  return n ? LINETYPES.find(([re]) => re.test(n))?.[1] : undefined;
+/** A drawing's linetype name as the app's (exact built-in or loaded linetype first, then family fallback DASHED2 → dashed); else ByLayer. */
+export function linetypeOf(name: string | undefined, linetypes?: readonly CustomLinetype[]): LinetypeId | undefined {
+  const n = name?.trim();
+  if (!n) return undefined;
+  const hit = linetypes?.length ? linetypeIdOf(n, linetypes) : undefined;
+  if (hit) return hit;
+  const up = n.toUpperCase();
+  return LINETYPES.find(([re]) => re.test(up))?.[1];
 }
 /** A drawing colour (0xRRGGBB, or the foreground) as the app writes it. */
 export const colourOf = (rgb: number | undefined): string | undefined => (rgb === undefined ? undefined : rgb === 0xff000007 ? 'idx:7' : `#${(rgb & 0xffffff).toString(16).padStart(6, '0')}`);
@@ -309,8 +314,8 @@ export const colourOf = (rgb: number | undefined): string | undefined => (rgb ==
 const ELLIPSE_STEPS = 256;
 
 type Item = Omit<SketchItem, 'id'>;
-const styled = (s: PieceStyle): Pick<SketchItem, 'layer' | 'color' | 'lt'> => {
-  const lt = linetypeOf(s.lt), color = colourOf(s.color);
+const styled = (s: PieceStyle, linetypes?: readonly CustomLinetype[]): Pick<SketchItem, 'layer' | 'color' | 'lt'> => {
+  const lt = linetypeOf(s.lt, linetypes), color = colourOf(s.color);
   return { layer: s.layer, ...(color ? { color } : {}), ...(lt ? { lt } : {}) };
 };
 const itemOf = (g: Geo, base: Partial<Item>): Item => (g.kind === 'circle' || g.kind === 'arc'
@@ -351,8 +356,8 @@ const boundaryPoints = (b: CropBoundary): P2[] => (b.kind === 'circle' ? [[b.c[0
 export const cropTolerance = (pts: P2[]) => 1e-9 * Math.max(spanOf(pts), 1e-3);
 
 /** One exploded piece cropped: the sketch items kept (empty when none), or why it is not kept. */
-function cropPiece(p: CadPiece, edges: Curve[], keepIn: boolean, tol: number, skipped: string[], hatchOf?: HatchLookup): Item[] {
-  const base = styled(p);
+function cropPiece(p: CadPiece, edges: Curve[], keepIn: boolean, tol: number, skipped: string[], hatchOf?: HatchLookup, linetypes?: readonly CustomLinetype[]): Item[] {
+  const base = styled(p, linetypes);
   const curves = (path: Curve[], closed: boolean): Item[] => {
     const { runs, whole } = cropPath(path, closed, edges, keepIn, tol);
     return runs.flatMap((r) => geometry(r, whole && closed, tol).map((g) => itemOf(g, base)));
@@ -387,7 +392,7 @@ function cropPiece(p: CadPiece, edges: Curve[], keepIn: boolean, tol: number, sk
       return [{ ...base, kind: 'pline', pts, closed: true, hatch: p.solid ? { pattern: 'solid', scale: 1, angle: 0 } : own ?? { ...HATCH_START, pattern }, ...(holes.length ? { holes } : {}) }];
     }
     case 'group': {
-      const sub: string[] = [], items = p.items.map((x) => ({ x, out: cropPiece(x, edges, keepIn, tol, sub, hatchOf) }));
+      const sub: string[] = [], items = p.items.map((x) => ({ x, out: cropPiece(x, edges, keepIn, tol, sub, hatchOf, linetypes) }));
       // Kept as one when wholly on the kept side: every piece kept and none cut.
       const whole = items.every(({ x, out }) => x.kind === 'point' || (out.length > 0 && sameLength(x, out)));
       if (!whole) { if (items.some(({ out }) => out.length)) skipped.push('dimension'); return []; }
@@ -456,12 +461,12 @@ export function hatchLookup(view: FillsOf, unit: number): HatchLookup {
 
 /** Crops exploded pieces (a block of the drawing) along a boundary: the sketch items that stay, or why it cannot be
  * done. Inside keeps what is inside (on the boundary counts as inside); Outside what is outside. */
-export function cropPieces(pieces: CadPiece[], boundary: CropBoundary, side: CropSide = 'inside', hatchOf?: HatchLookup): CropResult {
+export function cropPieces(pieces: CadPiece[], boundary: CropBoundary, side: CropSide = 'inside', hatchOf?: HatchLookup, linetypes?: readonly CustomLinetype[]): CropResult {
   const tol = cropTolerance([...boundaryPoints(boundary), ...pieces.flatMap(piecePoints)]);
   const edges = boundaryEdges(boundary, tol);
   if (typeof edges === 'string') return { error: edges };
   const skipped: string[] = [];
-  const items = pieces.flatMap((p) => cropPiece(p, edges, side === 'inside', tol, skipped, hatchOf));
+  const items = pieces.flatMap((p) => cropPiece(p, edges, side === 'inside', tol, skipped, hatchOf, linetypes));
   return { items, kept: items.length, skipped, ...(items.length ? {} : { note: `Nothing of it is ${side} the outline.` }) };
 }
 
