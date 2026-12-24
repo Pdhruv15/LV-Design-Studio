@@ -9,7 +9,7 @@ import { dxfText, toDxf, type DxfPrimitive } from './dxf';
 import { svgToDxf } from '../diagram/exportSvg';
 import { scheduleTable } from './loadScheduleDoc';
 import { buildSheetDxf, buildSheetDxfPages } from './sheetDxf';
-import { tableHeightMm } from './sheetTable';
+import { TABLE_ROW_MM, tableHeightMm, type SheetTable } from './sheetTable';
 import { SHEET_MM } from './sldSheet';
 import { dxfExportNotice, namedDxfFiles, uniqueDxfFiles } from './dxfFiles';
 import { templateTitleBlockDxf } from './titleBlockDxf';
@@ -593,6 +593,91 @@ describe('tall sheet tables and stacked foot bands in DXF', () => {
     expect(num(notice, 20) + num(notice, 40)).toBeLessThanOrEqual(bodyBottom + 5 + 1e-6);
     expect(ySpan(columnTexts).min).toBeGreaterThanOrEqual(bodyBottom + 5 - 1e-6);
     expect(pages.map((p) => textOf(p.data, 'E-NOTES')).join(' ')).toContain('Legend note 180:');
+  });
+
+  it('merges ELCB cells in DXF: omits internal rules in col 2, keeps rules elsewhere, and centres single group text', () => {
+    const table = scheduleTable(sampleProject, 'DB-GF1');
+    expect(table.merges?.length).toBeGreaterThan(0);
+    const pages = buildSheetDxfPages(sampleProject, svg, 'A3', { no: 'E-DB-001', title: 'DB-GF1', index: 1, count: 1, table });
+    expect(pages).toHaveLength(1);
+    const all = entities(pages[0].data).filter((e) => e.v.get(8) === 'E-NOTES');
+    const vLines = all.filter((e) => e.type === 'LINE' && Math.abs(num(e, 10) - num(e, 11)) < 1e-6);
+    const colXs = [...new Set(vLines.map((e) => +num(e, 10).toFixed(4)))].sort((a, b) => a - b);
+    expect(colXs).toHaveLength(table.head.length + 1);
+    const col2Left = colXs[2], col2Right = colXs[3], col2Mid = (col2Left + col2Right) / 2;
+    const hLines = all.filter((e) => e.type === 'LINE' && Math.abs(num(e, 20) - num(e, 21)) < 1e-6);
+    const tableBottom = Math.min(...vLines.map((e) => Math.min(num(e, 20), num(e, 21))));
+    // Body rows sit directly above the foot rows, each TABLE_ROW_MM tall (k = 1 on A3).
+    const bodyBottom = tableBottom + table.foot.length * TABLE_ROW_MM;
+    const rowBottomY = (r: number) => bodyBottom + (table.rows.length - 1 - r) * TABLE_ROW_MM;
+    const linesAt = (y: number) => hLines.filter((e) => Math.abs(num(e, 20) - y) < 0.05);
+    const crossesCol2 = (e: ReturnType<typeof entities>[number]) => {
+      const x1 = Math.min(num(e, 10), num(e, 11)), x2 = Math.max(num(e, 10), num(e, 11));
+      return x1 < col2Right - 0.05 && x2 > col2Left + 0.05;
+    };
+
+    for (const m of table.merges!) {
+      // Every internal boundary inside the merged group omits col 2 while ruling columns to the left and right.
+      for (let r = m.row; r < m.row + m.rowSpan - 1; r++) {
+        const segs = linesAt(rowBottomY(r));
+        expect(segs.some(crossesCol2)).toBe(false);
+        expect(segs.some((e) => Math.min(num(e, 10), num(e, 11)) <= colXs[0] + 0.05 && Math.max(num(e, 10), num(e, 11)) >= col2Left - 0.05)).toBe(true);
+        expect(segs.some((e) => Math.min(num(e, 10), num(e, 11)) <= col2Right + 0.05 && Math.max(num(e, 10), num(e, 11)) >= colXs[colXs.length - 1] - 0.05)).toBe(true);
+      }
+      // The bottom boundary of the group rules all the way across col 2.
+      expect(linesAt(rowBottomY(m.row + m.rowSpan - 1)).some(crossesCol2)).toBe(true);
+
+      // The group's ELCB text sits inside the merged box, centred horizontally and vertically, emitted once per group.
+      const gTop = rowBottomY(m.row) + TABLE_ROW_MM;
+      const gBot = rowBottomY(m.row + m.rowSpan - 1);
+      const col2Texts = all.filter((e) => e.type === 'TEXT' && num(e, 20) >= gBot - 0.05 && num(e, 20) + num(e, 40) <= gTop + 0.05 && ((num(e, 10) + num(e, 11)) / 2) > col2Left && ((num(e, 10) + num(e, 11)) / 2) < col2Right);
+      expect(col2Texts.length).toBeGreaterThanOrEqual(1);
+      const joined = col2Texts.map((e) => e.v.get(1) ?? '').join(' ');
+      expect(joined).toBe(table.rows[m.row][2]);
+      expect(joined.match(/ELCB-/g)).toHaveLength(1);
+      for (const tx of col2Texts) expect((num(tx, 10) + num(tx, 11)) / 2).toBeCloseTo(col2Mid, 1);
+      const minY = Math.min(...col2Texts.map((e) => num(e, 20)));
+      const maxY = Math.max(...col2Texts.map((e) => num(e, 20) + num(e, 40)));
+      expect((minY + maxY) / 2).toBeCloseTo((gBot + gTop) / 2, 1);
+    }
+
+    // Narrow merged column wraps onto 2+ readable centred lines inside a 2-row merged box.
+    const narrow: SheetTable = {
+      title: 'NARROW', lines: [], head: ['Sl.', 'ELCB', 'Notes'],
+      rows: [['1', 'ELCB-1 25 A 30 mA 4P', 'A'], ['2', '', 'B']],
+      foot: [], widths: [10, 4, 86], left: [2], merges: [{ row: 0, col: 1, rowSpan: 2 }]
+    };
+    const narrowPages = buildSheetDxfPages(sampleProject, svg, 'A3', { no: 'E-DB-002', title: 'DB', index: 1, count: 1, table: narrow });
+    const nAll = entities(narrowPages[0].data).filter((e) => e.v.get(8) === 'E-NOTES');
+    const nCols = [...new Set(nAll.filter((e) => e.type === 'LINE' && Math.abs(num(e, 10) - num(e, 11)) < 1e-6).map((e) => +num(e, 10).toFixed(4)))].sort((a, b) => a - b);
+    const nBot = Math.min(...nAll.filter((e) => e.type === 'LINE').map((e) => Math.min(num(e, 20), num(e, 21))));
+    const narrowTexts = nAll.filter((e) => e.type === 'TEXT' && num(e, 20) >= nBot - 0.05 && num(e, 20) + num(e, 40) <= nBot + 2 * TABLE_ROW_MM + 0.05 && ((num(e, 10) + num(e, 11)) / 2) > nCols[1] && ((num(e, 10) + num(e, 11)) / 2) < nCols[2]);
+    expect(narrowTexts.length).toBeGreaterThanOrEqual(2);
+    expect(narrowTexts.map((e) => e.v.get(1)).join(' ')).toBe('ELCB-1 25 A 30 mA 4P');
+  });
+
+  it('clips merged ELCB groups and repeats the label across DXF continuation pages', () => {
+    const t: SheetTable = {
+      title: 'TALL MERGED SCHEDULE', lines: [],
+      head: ['Sl.', 'Cct', 'ELCB', 'Room'],
+      rows: Array.from({ length: 50 }, (_, i) => [String(i + 1), `R${i + 1}`, i === 0 ? 'ELCB-1 63 A 30 mA 4P' : '', `Room ${i + 1}`]),
+      foot: [['', '', '', 'TOTAL']],
+      widths: [4, 4, 12, 20], left: [3],
+      merges: [{ row: 0, col: 2, rowSpan: 50 }]
+    };
+    const pages = buildSheetDxfPages(sampleProject, svg, 'A3', { no: 'E-DB-003', title: 'DB', index: 1, count: 1, table: t });
+    expect(pages.length).toBeGreaterThanOrEqual(3); // drawing sheet + at least 2 schedule continuation sheets
+    for (const p of pages.slice(1)) {
+      expect(textOf(p.data, 'E-NOTES')).toContain('ELCB-1 63 A 30 mA 4P');
+      const all = entities(p.data).filter((e) => e.v.get(8) === 'E-NOTES');
+      const vLines = all.filter((e) => e.type === 'LINE' && Math.abs(num(e, 10) - num(e, 11)) < 1e-6);
+      const colXs = [...new Set(vLines.map((e) => +num(e, 10).toFixed(4)))].sort((a, b) => a - b);
+      const col2Left = colXs[2], col2Right = colXs[3];
+      const hLines = all.filter((e) => e.type === 'LINE' && Math.abs(num(e, 20) - num(e, 21)) < 1e-6);
+      const crossing = hLines.filter((e) => Math.min(num(e, 10), num(e, 11)) < col2Right - 0.05 && Math.max(num(e, 10), num(e, 11)) > col2Left + 0.05);
+      // Only top, header bottom, group bottom (and foot bottom on the final page) cross col 2 — never internal body rows.
+      expect(crossing.length).toBeLessThanOrEqual(4);
+    }
   });
 });
 

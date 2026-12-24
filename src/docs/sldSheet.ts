@@ -2,7 +2,7 @@ import { currentRevision } from '../model/revisions';
 import { cableDataNotice } from '../calc/cableTable';
 import type { DrawingInfo, Project } from '../types';
 import type { SheetFurniture } from '../model/drawingSet';
-import { splitSheetTable, tableHeightMm, wrappedLineCount, type SheetTable } from './sheetTable';
+import { mergedText, splitSheetTable, tableHeightMm, wrappedLineCount, type SheetTable } from './sheetTable';
 import { esc } from './report';
 import { borderOf, drawnTitleBlockHtml, MAX_REV_ROWS, PAPER_MM, revRowsIn, revRowValues, templateKindOf, templateOf, templateSize, titleBlockHtml, type Border, type Paper, type TitleTemplate } from '../model/titleBlock';
 import { fillParams } from '../model/params';
@@ -559,7 +559,7 @@ export function buildSldSheetHtml(project: Project, svg: string, sheet: NonNulla
     .tbl { position: absolute; left: 3mm; right: calc(3mm + ${mm(csW)}); bottom: ${mm(3 + stripH + noticeH)}; height: ${mm(tableH)}; font-size: ${mm(tm)}; overflow: hidden; }
     .tbl h5 { margin: 0 0 ${mm(1)}; font-size: ${mm(tm)}; font-weight: 700; } .tbl p { margin: 0; line-height: ${mm(3.6 * tm / 2.5)}; }
     .tbl table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: ${mm(1)}; } .tbl th, .tbl td { border: ${mm(0.18 * lw)} solid #000; padding: 0 ${mm(0.8)}; height: ${mm(4.4 * tm / 2.5)}; text-align: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 400; }
-    .tbl th { font-weight: 700; white-space: normal; height: auto; line-height: 1.1; padding-top: ${mm(0.4)}; padding-bottom: ${mm(0.4)}; } .tbl td.l { text-align: left; } .tbl tr.f td { font-weight: 700; }
+    .tbl th { font-weight: 700; white-space: normal; height: auto; line-height: 1.1; padding-top: ${mm(0.4)}; padding-bottom: ${mm(0.4)}; } .tbl td.l { text-align: left; } .tbl td.m { white-space: pre-line; height: auto; line-height: 1.15; vertical-align: middle; text-align: center; text-overflow: clip; overflow-wrap: break-word; } .tbl tr.f td { font-weight: 700; }
     .tbls { position: absolute; left: 3mm; right: calc(3mm + ${mm(csW)}); bottom: ${mm(3 + stripH + noticeH)}; height: ${mm(tableH)}; display: flex; gap: ${mm(4)}; } .tbls .tbl { position: static; flex: 1 1 0; min-width: 0; height: 100%; }
     .lgsheet { position: absolute; inset: 3mm; display: flex; flex-direction: column; gap: ${mm(3)}; overflow: hidden; }
     .lgsheet .abbr, .lgsheet .notes { position: static; width: auto; border: ${mm(0.25 * lw)} solid #000; }
@@ -616,8 +616,22 @@ const FRAME_W = 30, FRAME_H = 20, BAND = 44;
  * takes the share of the row its column widths ask. */
 function tableHtml(t: SheetTable, grow = false): string {
   const total = t.widths.reduce((a, b) => a + b, 0);
+  const spanAt = new Map<string, number>(), covered = new Set<string>();
+  for (const m of t.merges ?? []) {
+    if (m.row < 0 || m.row >= t.rows.length || m.rowSpan < 2) continue;
+    const span = Math.min(m.rowSpan, t.rows.length - m.row);
+    if (span < 2) continue;
+    spanAt.set(`${m.row}:${m.col}`, span);
+    for (let k = 1; k < span; k++) covered.add(`${m.row + k}:${m.col}`);
+  }
   const cell = (v: string, i: number, tag = 'td') => `<${tag}${t.left.includes(i) ? ' class="l"' : ''}>${esc(v)}</${tag}>`;
-  return `<div class="tbl"${grow ? ` style="flex-grow:${num(total)}"` : ''}><h5>${esc(t.title)}</h5>${t.lines.map((l) => `<p>${esc(l)}</p>`).join('')}<table><colgroup>${t.widths.map((w) => `<col style="width:${+((w / total) * 100).toFixed(2)}%">`).join('')}</colgroup><thead><tr>${t.head.map((h, i) => cell(h, i, 'th')).join('')}</tr></thead><tbody>${t.rows.map((r) => `<tr>${r.map((v, i) => cell(v, i)).join('')}</tr>`).join('')}${t.foot.map((r) => `<tr class="f">${r.map((v, i) => cell(v, i)).join('')}</tr>`).join('')}</tbody></table></div>`;
+  const bodyCell = (v: string, r: number, c: number) => {
+    const key = `${r}:${c}`;
+    if (covered.has(key)) return '';
+    const span = spanAt.get(key);
+    return span ? `<td class="m" rowspan="${span}">${esc(mergedText(v))}</td>` : cell(v, c);
+  };
+  return `<div class="tbl"${grow ? ` style="flex-grow:${num(total)}"` : ''}><h5>${esc(t.title)}</h5>${t.lines.map((l) => `<p>${esc(l)}</p>`).join('')}<table><colgroup>${t.widths.map((w) => `<col style="width:${+((w / total) * 100).toFixed(2)}%">`).join('')}</colgroup><thead><tr>${t.head.map((h, i) => cell(h, i, 'th')).join('')}</tr></thead><tbody>${t.rows.map((r, ri) => `<tr>${r.map((v, ci) => bodyCell(v, ri, ci)).join('')}</tr>`).join('')}${t.foot.map((r) => `<tr class="f">${r.map((v, i) => cell(v, i)).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
 /** Zone references (ISO 5457): fields of about 50 mm along the frame, numbered along the top and bottom, lettered down

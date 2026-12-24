@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.589', date: '2026-12-24',
+    items: [
+      { title: 'Board sheets: one ELCB cell for its circuits', text: 'In the load schedule printed on a board sheet, each ELCB is now one cell spanning all the circuits it feeds, with its name and rating centred on two lines. The same applies to PDF, DXF and DWG, including a group that continues on the next sheet.' }
+    ]
+  },
+  {
     version: '2.587', date: '2026-12-24',
     items: [
       { title: 'MCP button on every project page', text: 'MCP and its copy button are now in the top bar, after Assistant, on every page of a project. In Design CAD they moved from the command line to the status bar, after Drafting settings. They work as before: desktop app only, off until you turn it on.' }
