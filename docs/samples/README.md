@@ -7,6 +7,8 @@
 
 Open one with File → Open, then Save as under a new name. The first one is also what **Explore sample** opens. All figures are typical design values to edit, not an authority's.
 
+MV networks (radial, open ring, secondary selective) are in [`mv-networks`](mv-networks/README.md).
+
 ## Villa: results of the studies
 
 | Study | Result |
@@ -91,7 +93,7 @@ Each of the four bathrooms also has a 3 kW water heater, as a load of its own. L
 
 ## Make the files again
 
-The files are written by `src/model/villaSamples.ts`; a test fails when they no longer match it.
+The files are written by `src/model/villaSamples.ts` and `src/model/mvSamples.ts`; a test fails when they no longer match it.
 
 ```
 npm run samples
