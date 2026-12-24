@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.600', date: '2026-12-24',
+    items: [
+      { title: 'No authority limits until one is chosen', text: 'A project with no design reference is now sized to IEC 60364 only. The cable and breaker limits of an authority apply once its reference is chosen under Standards → Design references.' }
+    ]
+  },
+  {
     version: '2.595', date: '2026-12-24',
     items: [
       { title: 'Ribbon: fewer repeated buttons', text: 'Design CAD is off Stages, Concept: use the Design CAD tab. Sheets is off Stages, Schematic: use the SLD tab. Enclosure is off the SLD tab: use the Load schedule tab, or Enclosure sizing in the board panel. The pages are unchanged.' }
