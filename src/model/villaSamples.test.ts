@@ -159,7 +159,8 @@ describe('sample 1: the studies on the same villa', () => {
     expect(table('Luminaires counted on the floor plans').map((r) => Number(r[1]))).toEqual(luminaireSchedule(villa).map((l) => l.count));
     expect(table('Design basis')[0][1]).toBe('68.27 kW');
     expect(table('Solar PV system')[1][1]).toBe('15.4 kWp: 28 modules of 550 W in 2 strings of 14');
-    expect(table('RCCB groups')).toHaveLength(7);
+    expect(table('RCCB groups').map((r) => r[3])).toEqual(Array(7).fill('30 mA'));
+    expect(buildBom(villa).filter((i) => i.description.startsWith('RCCB')).map((i) => [/(\d+) mA/.exec(i.description)![1], i.qty])).toEqual([['30', 6], ['30', 1]]);
     expect(table('Target and calculated lighting levels').every((r) => Number(r[2]) >= Number(r[1]))).toBe(true);
     expect((await specDocxBytes(villa, spec)).length).toBeGreaterThan(5000);
   });

@@ -79,6 +79,7 @@
         "s15": 1500,
         "pump": 750
       },
+      "elcbSensitivityMa": 30,
       "spareWays": [
         {
           "id": "sp1",
@@ -132,6 +133,7 @@
         "s15": 1500,
         "pump": 750
       },
+      "elcbSensitivityMa": 30,
       "spareWays": [
         {
           "id": "sp1",
@@ -4120,7 +4122,7 @@
                   "DB-GF",
                   "1 and 2",
                   "Lighting",
-                  "100 mA"
+                  "30 mA"
                 ],
                 [
                   "DB-GF",
@@ -4144,7 +4146,7 @@
                   "DB-FF",
                   "1 and 2",
                   "Lighting",
-                  "100 mA"
+                  "30 mA"
                 ],
                 [
                   "DB-FF",
@@ -4164,7 +4166,7 @@
           {
             "id": "C70",
             "kind": "clause",
-            "text": "Every circuit that supplies a bathroom, or passes through its zones, shall have 30 mA protection, including lighting. Where a lighting group is shown at 100 mA, the contractor shall submit the way this is met before the board is made."
+            "text": "Every circuit that supplies a bathroom, or passes through its zones, shall have 30 mA protection, including lighting."
           },
           {
             "id": "C71",
