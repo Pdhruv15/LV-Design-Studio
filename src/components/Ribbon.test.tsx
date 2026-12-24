@@ -28,8 +28,11 @@ describe('Ribbon', () => {
     expect(render('schedule')).toContain('Add load');
   });
 
-  it('Project tab: Export JSON sits between Save as and Share sample', () => {
-    expect(render('home')).toMatch(/>Save as<.*>Export JSON<.*>Share sample</s);
+  it('Project tab: File, This project, Set up, then You and this computer; the SLD and Design CAD are on their own tabs only', () => {
+    const names = [...render('home').matchAll(/<span>([^<]+)<\/span>/g)].map((m) => m[1]);
+    expect(names).toEqual(expect.arrayContaining(['New', 'Open', 'Save', 'Undo', 'Redo', 'Overview', 'Run', 'Project settings', 'Building', 'Title block', 'Parameters', 'Profile', 'Projects folder', 'Help']));
+    for (const gone of ['SLD', 'Design CAD', 'Save as', 'Share sample']) expect(names, gone).not.toContain(gone);
+    expect(CAPTIONS.home).toEqual(['File', 'This project', 'Set up', 'You and this computer']);
   });
 
   it('opens the Load schedule from its own tab and Overview from Project, with no second button on SLD, Documents or Concept', () => {

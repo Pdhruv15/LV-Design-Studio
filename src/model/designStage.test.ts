@@ -92,7 +92,7 @@ describe('ribbon follows the stages', () => {
     expect(tabForView('voltage-drop')).toBe('detailed');
     expect(tabForView('submissions')).toBe('issue');
     expect(tabForView('cable-schedule')).toBe('reports');
-    expect(tabForView('design', 'home')).toBe('home'); // the SLD button on Project keeps the tab
+    expect(tabForView('design', 'home')).toBe('sld'); // the SLD is no longer on Project
     expect(tabForView('drawings', 'reports')).toBe('cad'); // sheets are in Design CAD → Sheets
     expect(tabForView('drawing-register')).toBe('cad');
     // The ribbon stays on the tab whose tools opened the page.
@@ -112,7 +112,7 @@ describe('ribbon follows the stages', () => {
     expect(viewForTab('cad', 'cad')).toBe('cad');
     expect(viewForTab('schematic', 'cad')).toBe('design');
     expect(viewForTab('detailed', 'design')).toBe('design');
-    expect(viewForTab('home', 'design')).toBe('design');
+    expect(viewForTab('home', 'design')).toBe('dashboard'); // Project opens on its Overview
     expect(viewForTab('reports', 'cable-schedule')).toBe('cable-schedule');
     expect(viewForTab('schedule', 'cad')).toBe('load-schedule');
     expect(viewForTab('sld', 'cad')).toBe('design');

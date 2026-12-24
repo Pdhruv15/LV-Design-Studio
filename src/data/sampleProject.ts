@@ -1,5 +1,6 @@
 import type { Project } from '../types';
 
+// Test data only: the app does not use it (its sample is data/villaSample.ts).
 // Cables and breakers in this sample were sized with the app's own engine
 // (breaker In >= 1.25 x Ib, total voltage drop <= 80 % of the limit), so
 // every check passes. DB-GF1 is a villa DB built from its load schedule

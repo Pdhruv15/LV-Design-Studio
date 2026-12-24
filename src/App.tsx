@@ -11,7 +11,7 @@ import { ErrorBoundary, setCrashKeeper } from './components/ErrorBoundary';
 import { Feeder, Board, Project, Rmu, newProject } from './types';
 import { choiceReady, copyProjectFileToFolder, createChosenFolders, folderDisk, projectFolderOf, type FolderChoice } from './components/projectFolderActions';
 import { folderBuildings, folderVars } from './model/projectFolderPlan';
-import { sampleProject } from './data/sampleProject';
+import { villaSample } from './data/villaSample';
 import { evaluateProject, type Status } from './calc/electrical';
 import { boardIncomerLabel } from './docs/loadScheduleDoc';
 import { panelSummary } from './docs/mdSheet';
@@ -90,6 +90,7 @@ const hasBridge = typeof window !== 'undefined' && !!window.lvds;
 const hasDatabase = hasBridge && !!window.lvds.database;
 
 import type { MainView } from './views';
+import { PALETTE_PAGES } from './views';
 import CommandPalette, { ShortcutHelp, type Command } from './components/CommandPalette';
 import AssistantPanel from './components/AssistantPanel';
 import { liveAnswer, type LiveActions, type LiveState } from './model/liveLink';
@@ -246,23 +247,9 @@ const NO_LABELS: ReturnType<typeof buildAnnotations> = { feeders: {}, boards: {}
 /** The shortcut modifier as the platform writes it. */
 const MOD = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl+';
 
-/** Pages the ⌘K palette can open, named as on the ribbon. */
-const PALETTE_PAGES: [MainView, string][] = [
-  ['design', 'Design (SLD)'], ['cad', 'Design CAD'], ['dashboard', 'Overview'], ['building', 'Building'], ['load-assessment', 'Load assessment'], ['load-schedule', 'Load schedule'], ['sheets', 'Sheets'], ['specification', 'Specification'], ['panels', 'Panels'], ['mv-side', 'MV side'],
-  ['space-planning', 'Space plan'], ['substation-area', 'Substation area'], ['enclosure', 'Enclosure sizing'], ['earth-schematic', 'Earth pits'],
-  ['busbar', 'Busbar riser'], ['calculators', 'Quick calcs'], ['voltage-drop', 'Voltage drop'], ['engines', 'Load flow'], ['earthing', 'Earthing'],
-  ['coordination', 'Protection coordination'], ['selection', 'Breaker & cable selection'], ['sizing', 'Transformer & generator sizing'], ['pfc', 'Power factor'],
-  ['ups', 'UPS & battery'], ['solar', 'Solar PV'], ['lightning', 'Lightning protection'], ['drawings', 'Drawings'], ['drawing-register', 'Drawing register'],
-  ['cable-schedule', 'Cable schedule'], ['cable-tray', 'Cable trays'], ['equipment', 'Equipment schedule'], ['boq', 'Bill of quantities (BOQ)'],
-  ['study-reports', 'Study reports'], ['report', 'Calculation report'], ['revisions', 'Revisions'], ['modifications', 'Changes'], ['review', 'Review'],
-  ['elv', 'ELV systems'], ['inbox', 'Inbox'],
-  ['received-docs', 'Received documents'], ['submissions', 'Submissions'], ['parameters', 'Parameters'], ['titleblock', 'Title block'], ['database', 'Database'],
-  ['design-references', 'Design references'], ['help', 'Help']
-];
-
 export default function App() {
   // The project, with undo / redo. Opening or starting a project clears the history.
-  const [opening] = useState(() => normalised(sampleProject));
+  const [opening] = useState(() => normalised(villaSample));
   const history = useHistory<Project>(opening);
   const project = history.value;
   setProjectCables(project.cableRows); // the project's own cable rows, before the database's (same list = no change)
@@ -598,10 +585,11 @@ export default function App() {
     if (!studyViewOk(studyNow, view)) setViewState(SC_FALLBACK_VIEW);
     setRibbonTab((t) => (studyTabs(studyNow).includes(t) ? t : tabForView(studyViewOk(studyNow, view) ? view : SC_FALLBACK_VIEW)));
   }, [studyNow, view, ribbonTab]);
-  // A project opens on the ribbon tab of its design stage (a manual picture keeps the tab of the page it shows).
+  // A project opens on the ribbon tab of the page shown: Project for its Overview, its design stage's tab for a page of that stage
+  // (a manual picture keeps the tab of the page it shows).
   const stageNow = stageOf(project);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- only when another project is opened, not on every stage change
-  useEffect(() => { if (!MANUAL_CAPTURE) setRibbonTab(tabForStage(stageNow)); }, [project.id]);
+  useEffect(() => { if (!MANUAL_CAPTURE) setRibbonTab(tabForView(view, tabForStage(stageNow))); }, [project.id]);
   /** The stage gate: issue this stage's package as a revision (the new baseline) and move to the next stage. */
   async function issueStage() {
     const from = stageOf(project), to = nextStage(project);
@@ -1831,6 +1819,8 @@ export default function App() {
     act: { calculate: runNow, goTo, snapshot: projectSnapshot }
   };
   const liveLinkOn = !!prefs.app.liveLink;
+  /** MCP on Design CAD's command line: the same switch as in Preferences. */
+  const mcpSwitch = { on: liveLinkOn, onToggle: () => { const p = { ...prefs, app: { ...prefs.app, liveLink: liveLinkOn ? undefined : true } }; setPrefs(p); savePrefs(p); } };
   useEffect(() => {
     const ll = typeof window !== 'undefined' ? window.lvds?.liveLink : undefined;
     if (!ll) return;
@@ -1975,7 +1965,7 @@ export default function App() {
 
   // The Design CAD page, drawn in this window or in its own (`dock`: it is in its own, so it offers Put back).
   const cadPageEl = (dock: boolean, cs = cadS) => (
-    <CadPage cad={cs} project={project} onUndo={history.undo} onRedo={history.redo} canUndo={history.canUndo} canRedo={history.canRedo} undoLabel={history.undoLabel} redoLabel={history.redoLabel} onShow={showFromCad} draft={cadDraft} aliases={cadAliases} keys={cadKeys} autosaveMin={prefs.app.autosaveMin} appPrefs={{ theme: prefs.app.theme, palette: prefs.app.palette, cadLabels: prefs.app.cadLabels, ribbonOrder: prefs.app.cadRibbonOrder ?? [] }} folders={hasBridge ? { chooseProjects: chooseFolder, chooseDatabase: async () => { await window.lvds.settings.chooseDatabaseFolder(); initDatabase(); } } : undefined} onOutput={(w) => setOutputDlg(w)} onPrefs={(x) => { const a = { ...prefs.app, cadDraft: x.draft, autosaveMin: x.autosaveMin }; if (x.app) { a.theme = x.app.theme; a.palette = x.app.palette; a.cadLabels = x.app.cadLabels || undefined; if (x.app.ribbonOrder.length) a.cadRibbonOrder = x.app.ribbonOrder; else delete a.cadRibbonOrder; if (Object.keys(x.app.aliases).length) a.cadAliases = x.app.aliases; else delete a.cadAliases; if (Object.keys(x.app.keys).length) a.cadKeys = x.app.keys; else delete a.cadKeys; } const p = { ...prefs, app: a }; setPrefs(p); savePrefs(p); }} onDetach={dock || cs.slot !== MAIN_SLOT ? undefined : detachCad} onDock={dock ? putCadBack : undefined} onMoveOut={cs.slot === MAIN_SLOT ? moveOutDrawing : undefined} onMoveBack={cs.slot === MAIN_SLOT ? undefined : moveBackDrawing} onChange={(next, message, join) => { setProject(next, { step: !join, join, label: stepLabel(message) }); setStatus(message); }} onStatus={setStatus} sheetUi={sheetUi} run={run} onSheet={(id) => { setSheetTab(id); setView('drawings'); }} />
+    <CadPage cad={cs} project={project} mcp={mcpSwitch} onUndo={history.undo} onRedo={history.redo} canUndo={history.canUndo} canRedo={history.canRedo} undoLabel={history.undoLabel} redoLabel={history.redoLabel} onShow={showFromCad} draft={cadDraft} aliases={cadAliases} keys={cadKeys} autosaveMin={prefs.app.autosaveMin} appPrefs={{ theme: prefs.app.theme, palette: prefs.app.palette, cadLabels: prefs.app.cadLabels, ribbonOrder: prefs.app.cadRibbonOrder ?? [] }} folders={hasBridge ? { chooseProjects: chooseFolder, chooseDatabase: async () => { await window.lvds.settings.chooseDatabaseFolder(); initDatabase(); } } : undefined} onOutput={(w) => setOutputDlg(w)} onPrefs={(x) => { const a = { ...prefs.app, cadDraft: x.draft, autosaveMin: x.autosaveMin }; if (x.app) { a.theme = x.app.theme; a.palette = x.app.palette; a.cadLabels = x.app.cadLabels || undefined; if (x.app.ribbonOrder.length) a.cadRibbonOrder = x.app.ribbonOrder; else delete a.cadRibbonOrder; if (Object.keys(x.app.aliases).length) a.cadAliases = x.app.aliases; else delete a.cadAliases; if (Object.keys(x.app.keys).length) a.cadKeys = x.app.keys; else delete a.cadKeys; } const p = { ...prefs, app: a }; setPrefs(p); savePrefs(p); }} onDetach={dock || cs.slot !== MAIN_SLOT ? undefined : detachCad} onDock={dock ? putCadBack : undefined} onMoveOut={cs.slot === MAIN_SLOT ? moveOutDrawing : undefined} onMoveBack={cs.slot === MAIN_SLOT ? undefined : moveBackDrawing} onChange={(next, message, join) => { setProject(next, { step: !join, join, label: stepLabel(message) }); setStatus(message); }} onStatus={setStatus} sheetUi={sheetUi} run={run} onSheet={(id) => { setSheetTab(id); setView('drawings'); }} />
   );
 
   // The SLD page's command bar and the tab it shows, drawn in this window or in the window of a tab that moved out.
@@ -2536,7 +2526,7 @@ export default function App() {
                 trash={trashList}
                 onRestore={restoreFromTrash}
                 onEmptyTrash={emptyTheTrash}
-                onSample={() => guard('opening the sample', () => loadIntoApp(JSON.parse(JSON.stringify(sampleProject)), undefined, 'Sample project — explore freely; Save keeps your own copy'))}
+                onSample={() => guard('opening the sample', () => loadIntoApp(JSON.parse(JSON.stringify(villaSample)), undefined, 'Sample project — explore freely; Save keeps your own copy'))}
               />
             )}
             {view === 'boq' && (
