@@ -4,7 +4,7 @@ import type { Project } from '../types';
 import { applyMvSubstationEdits, buildMvSubstationSheet } from '../docs/mvSubstationSheet';
 import { addMvLoop } from '../model/mvLoops';
 import { addRmu, addTransformerOnRmu } from '../model/mvGrow';
-import { insertTransformerBelow, pruneEmptySubstations, statusOf } from '../model/substationGrid';
+import { insertTransformerBelow, pruneEmptySubstations, substationStatus } from '../model/substationGrid';
 import { sizeAllTransformers } from '../model/transformerGrid';
 import { fmtFixed as fmt } from '../util/format';
 import ClassicGrid, { type ClassicGridHandle } from './grid/ClassicGrid';
@@ -173,7 +173,7 @@ export default function MvSubstationsView({ project, onChange, onStatus, onOpenS
     if (r?.type !== 'tx' || value === '') return undefined;
     const t = r.sub.total;
     if (x === 17) {
-      const st = statusOf(t, foot.limitPct);
+      const st = substationStatus(r.sub, foot.limitPct);
       const cls = st.text === '✓' ? 'ok' : st.text === '—' || st.text === 'single unit' ? 'warn' : 'bad';
       return <span className={cls} title={st.reason}>{value}</span>;
     }

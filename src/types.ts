@@ -545,6 +545,9 @@ export interface MvLoop {
   name: string;
   /** Feed arrangement for this loop (default 'grid'). */
   feedKind?: MvLoopFeedKind;
+  /** Network type: a radial feeder (one supply, no normally open point) or a closed ring (every switch closed); absent =
+   * open ring, with one normally open point. */
+  networkType?: 'radial' | 'closed-ring';
   /** Grid source feeding this loop (for 'grid' or 'mv-switchboard'; default the project's first). */
   sourceId?: string;
   /** Dedicated MV source feeding this loop (for 'mv-source', e.g. Solar PV, DG sync panel, BESS). */

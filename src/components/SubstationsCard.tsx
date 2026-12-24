@@ -50,11 +50,12 @@ export default function SubstationsCard({ project, onChange, onStatus }: { proje
               const loopIds = new Set(r.rmus.map((m) => rmuByName.get(m.name)?.loopId ?? ''));
               const loopVal = loopIds.size === 1 ? [...loopIds][0] : 'mixed';
               const spares = r.rmus.reduce((s, m) => s + m.spares, 0);
+              const word = loops.find((l) => l.id === loopVal)?.networkType === 'radial' ? 'feeder' : 'ring';
               return (
                 <tr key={r.name.toLowerCase()}>
                   <td>
-                    <button className="icon-btn" disabled={!canMoveSubstation(rows, i, -1)} title="One place earlier on the ring" aria-label={`Move ${r.name} up`} onClick={() => onChange(moveSubstation(project, r.name, -1))}><ArrowUp size={14} /></button>
-                    <button className="icon-btn" disabled={!canMoveSubstation(rows, i, 1)} title="One place later on the ring" aria-label={`Move ${r.name} down`} onClick={() => onChange(moveSubstation(project, r.name, 1))}><ArrowDown size={14} /></button>
+                    <button className="icon-btn" disabled={!canMoveSubstation(rows, i, -1)} title={`One place earlier on the ${word}`} aria-label={`Move ${r.name} up`} onClick={() => onChange(moveSubstation(project, r.name, -1))}><ArrowUp size={14} /></button>
+                    <button className="icon-btn" disabled={!canMoveSubstation(rows, i, 1)} title={`One place later on the ${word}`} aria-label={`Move ${r.name} down`} onClick={() => onChange(moveSubstation(project, r.name, 1))}><ArrowDown size={14} /></button>
                   </td>
                   <td><input className="bi-text" style={{ width: 80 }} defaultValue={r.name} key={`${r.name}-name`} aria-label="Substation name" onBlur={(e) => rename(e.target, r.name)} /></td>
                   {loops.length > 0 && (

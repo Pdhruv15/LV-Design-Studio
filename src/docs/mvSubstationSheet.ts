@@ -3,7 +3,7 @@ import { rmuWays } from '../calc/hvSupply';
 import { mvFirmKva, mvSourcesOf } from '../calc/mvSources';
 import { transformerPrimaryKv } from '../calc/transformerVoltage';
 import { renameRmu } from '../model/rmuEdit';
-import { createSubstation, ratingText, statusOf, substationGrid, type GridRmu, type GridSubstation, type GridTx } from '../model/substationGrid';
+import { createSubstation, ratingText, substationGrid, substationStatus, type GridRmu, type GridSubstation, type GridTx } from '../model/substationGrid';
 import { moveSubstationAmong, renameSubstation, rmuConfig } from '../model/substations';
 import { setTransformer, txSizeOptions } from '../model/transformers';
 import { fmtFixed as fmt } from '../util/format';
@@ -132,7 +132,7 @@ export function buildMvSubstationSheet(project: Project, opts: MvSubstationSheet
       push({ type: 'loop', loopId: sec.loop?.id }, l);
     }
     for (const s of sec.subs) {
-      const st = statusOf(s.total, limitPct);
+      const st = substationStatus(s, limitPct);
       const t = s.total;
       const ring = section.ordered && s.named ? String(section.names.indexOf(s.name) + 1) : '';
       const totalsCells = (l: (string | number)[]) => {
@@ -232,7 +232,7 @@ export function buildMvSubstationSheet(project: Project, opts: MvSubstationSheet
 
   const tot = data.total;
   const named = data.substations.filter((s) => s.named).length;
-  const warnings = data.substations.filter((s) => statusOf(s.total, limitPct).text !== '✓').length;
+  const warnings = data.substations.filter((s) => substationStatus(s, limitPct).text !== '✓').length;
   const totals = Array<string>(COLS).fill('');
   totals[0] = `TOTAL · ${named} SUBSTATIONS`;
   totals[9] = kva(sum(data.substations.flatMap((s) => s.rmus.flatMap((m) => m.txs.map((x) => x.demandKva)))));
@@ -301,7 +301,8 @@ export function applyMvSubstationEdits(project: Project, sheet: MvSubstationShee
       if (k < 1 || k > m) { rejected.push(`${sub}: ring order is 1 to ${m} in ${sec.label.split(' — ')[0]}`); continue; }
       if (k === sec.names.indexOf(s.name) + 1) continue;
       const next = moveSubstationAmong(p, sub, sec.names.map((n) => nameOf(subName, n)), k);
-      if (next === p) rejected.push(`${sub} is on another ring than ${sec.names[k - 1]}: it cannot move there`);
+      const word = (project.mvLoops ?? []).find((l) => l.id === sec.loopId)?.networkType === 'radial' ? 'feeder' : 'ring';
+      if (next === p) rejected.push(`${sub} is on another ${word} than ${sec.names[k - 1]}: it cannot move there`);
       else { p = next; messages.push(`${sub} is now ${k} of ${m} in ${sec.label.split(' — ')[0]} (undo with ⌘Z)`); }
     } else if (e.x === 2 && row.rmu.name) {
       const from = nameOf(rmuName, row.rmu.name);

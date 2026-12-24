@@ -60,6 +60,8 @@ export default function MvTree({ project, onChange, onStatus, onPick, onOpenSche
   };
 
   const loopName = (id?: string) => (id ? (project.mvLoops ?? []).find((l) => l.id === id)?.name ?? id : 'no loop');
+  /** A radial loop is a feeder, not a ring. */
+  const ringWord = (id?: string) => ((project.mvLoops ?? []).find((l) => l.id === id)?.networkType === 'radial' ? 'feeder' : 'ring');
   const apply = (r: { project: Project; message?: string }) => { if (r.project !== project) onChange(r.project); if (r.message) onStatus(r.message); };
   const firstBoard = (name: string) => substationRows(project).find((r) => r.name.trim().toLowerCase() === name.trim().toLowerCase())?.transformers[0];
 
@@ -76,7 +78,7 @@ export default function MvTree({ project, onChange, onStatus, onPick, onOpenSche
     const to = loopOfSubstation(tree, target.label);
     if (to !== cur) return { project: assignSubstationLoop(project, name, to), message: `${name} is on ${loopName(to)} (undo with ⌘Z)` };
     const p = moveSubstationTo(project, name, target.label);
-    if (p === project) return { why: 'It is there already, or not on the same ring' };
+    if (p === project) return { why: `It is there already, or not on the same ${ringWord(to)}` };
     return { project: p, message: `${name} is now before ${target.label} (undo with ⌘Z)` };
   }
 
@@ -110,8 +112,8 @@ export default function MvTree({ project, onChange, onStatus, onPick, onOpenSche
         ...(cur ? [{ label: 'Move to no loop', onClick: () => apply({ project: assignSubstationLoop(project, n.label, undefined), message: `${n.label} is on no loop (undo with ⌘Z)` }) }] : []),
         ...(project.mvLoops ?? []).filter((l) => l.id !== cur).map((l): MvMenuItem => ({ label: `Move to ${l.name}`, onClick: () => apply({ project: assignSubstationLoop(project, n.label, l.id), message: `${n.label} is on ${l.name} (undo with ⌘Z)` }) })),
         'separator',
-        { label: 'Move up in ring', shortcut: '⌥↑', disabled: !canMoveSubstation(rows, i, -1), onClick: () => apply({ project: moveSubstation(project, n.label, -1) }) },
-        { label: 'Move down in ring', shortcut: '⌥↓', disabled: !canMoveSubstation(rows, i, 1), onClick: () => apply({ project: moveSubstation(project, n.label, 1) }) },
+        { label: `Move up in ${ringWord(cur)}`, shortcut: '⌥↑', disabled: !canMoveSubstation(rows, i, -1), onClick: () => apply({ project: moveSubstation(project, n.label, -1) }) },
+        { label: `Move down in ${ringWord(cur)}`, shortcut: '⌥↓', disabled: !canMoveSubstation(rows, i, 1), onClick: () => apply({ project: moveSubstation(project, n.label, 1) }) },
         ...(onShowOnSld && board ? ['separator' as const, { label: 'Show on SLD', onClick: () => onShowOnSld(board) }] : []),
         'separator',
         { label: 'Delete substation…', danger: true, disabled: !empty, title: empty ? undefined : `${n.label} holds an RMU or a transformer: it cannot be deleted`, onClick: () => dialogs.open({ kind: 'delete-ss', name: n.label }) }
@@ -156,6 +158,7 @@ export default function MvTree({ project, onChange, onStatus, onPick, onOpenSche
   const ssRows = substationRows(project);
   const ssAt = selSs ? ssRows.findIndex((r) => r.name.trim().toLowerCase() === selSs.label.trim().toLowerCase()) : -1;
   const ssEmpty = selSs ? substationIsEmpty(project, selSs.label) : false;
+  const selWord = ringWord(selSs ? loopOfSubstation(tree, selSs.label) : undefined);
   /** A new substation goes on the selected one's loop, or the selected loop, else the first loop (none if there is no loop). */
   const addLoopId = selSs ? loopOfSubstation(tree, selSs.label)
     : selNode?.kind === 'loop' ? selNode.id.slice(5)
@@ -244,14 +247,14 @@ export default function MvTree({ project, onChange, onStatus, onPick, onOpenSche
         <span className="sp" />
         <button className="icon-btn" title={`Add a substation on ${loopName(addLoopId)}`} onClick={() => addSubstationTo(addLoopId)}><Plus size={14} /></button>
         <button className="icon-btn" disabled={!selSs} title={selSs ? `Edit ${selSs.label} (F2)` : 'Edit substation (select one)'} onClick={() => selSs && dialogs.open({ kind: 'substation', name: selSs.label })}><Pencil size={14} /></button>
-        <button className="icon-btn" disabled={!selSs || !canMoveSubstation(ssRows, ssAt, -1)} title="Move up in ring (Alt+↑)" onClick={() => selSs && apply({ project: moveSubstation(project, selSs.label, -1) })}><ArrowUp size={14} /></button>
-        <button className="icon-btn" disabled={!selSs || !canMoveSubstation(ssRows, ssAt, 1)} title="Move down in ring (Alt+↓)" onClick={() => selSs && apply({ project: moveSubstation(project, selSs.label, 1) })}><ArrowDown size={14} /></button>
+        <button className="icon-btn" disabled={!selSs || !canMoveSubstation(ssRows, ssAt, -1)} title={`Move up in ${selWord} (Alt+↑)`} onClick={() => selSs && apply({ project: moveSubstation(project, selSs.label, -1) })}><ArrowUp size={14} /></button>
+        <button className="icon-btn" disabled={!selSs || !canMoveSubstation(ssRows, ssAt, 1)} title={`Move down in ${selWord} (Alt+↓)`} onClick={() => selSs && apply({ project: moveSubstation(project, selSs.label, 1) })}><ArrowDown size={14} /></button>
         <button className="icon-btn" aria-label="Delete substation" disabled={!selSs || !ssEmpty} title={!selSs ? 'Delete substation (select one)' : ssEmpty ? `Delete ${selSs.label}` : `${selSs.label} holds an RMU or a transformer: it cannot be deleted`} onClick={() => selSs && dialogs.open({ kind: 'delete-ss', name: selSs.label })}><Trash2 size={14} /></button>
         <button className="icon-btn" title="Collapse all" onClick={() => all(false)}><ChevronsDownUp size={14} /></button>
         <button className="icon-btn" title="Expand all" onClick={() => all(true)}><ChevronsUpDown size={14} /></button>
       </div>
       <input className="tree-search" type="search" placeholder="Find a substation, RMU or transformer…" aria-label="Find in the MV tree" value={q} onChange={(e) => setQ(e.target.value)} />
-      <div className="tree-body" role="tree" tabIndex={0} onKeyDown={onKey} aria-label="MV side — arrows to move, Enter to find it, F2 to edit, Alt+↑↓ to move a substation in the ring">
+      <div className="tree-body" role="tree" tabIndex={0} onKeyDown={onKey} aria-label={`MV side — arrows to move, Enter to find it, F2 to edit, Alt+↑↓ to move a substation in the ${selWord}`}>
         {shown.map((n) => row(n, 0))}
         {searching && !shown.length && <p className="m tree-tip">Nothing matches.</p>}
       </div>

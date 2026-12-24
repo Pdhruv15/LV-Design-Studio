@@ -114,9 +114,9 @@ export default function MvGridView({ project, onChange, onStatus, onSettings, on
   };
   const loopCell = (y: number, x: number, value: string) => {
     const r = loops.rows[y];
-    if (x !== 13 || value === '' || r?.type !== 'loop') return undefined;
+    if (x !== 14 || value === '' || r?.type !== 'loop') return undefined;
     const s = r.loop.severity;
-    return s === 'none' ? undefined : <span className={s}>{value}</span>;
+    return s === 'none' ? undefined : <span className={s === 'note' ? 'm' : s}>{value}</span>;
   };
   const srcAction = (y: number) => {
     const r = src.rows[y];

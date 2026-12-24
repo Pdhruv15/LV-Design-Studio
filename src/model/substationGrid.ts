@@ -38,6 +38,8 @@ export interface GridSubstation {
   named: boolean;
   loopId?: string;
   loopName?: string;
+  /** A normally open switch here cuts off RMUs of a radial feeder. */
+  cutOff?: string;
   rmus: GridRmu[];
   total: SubstationScheduleRow;
   /** Grid rows this substation takes (every RMU takes at least one). */
@@ -66,7 +68,9 @@ export function substationGrid(project: Project): SubstationGridData {
     const loose = txs.filter((t) => !clean(boards.get(t.boardId)?.rmu));
     if (loose.length) rmus.push({ txs: loose.map((t, i) => ({ ...t, way: `T${i + 1}`, feeds: boards.get(t.boardId)?.name || t.boardId })), used: loose.reduce((n, t) => n + t.units, 0) });
     const loopId = rmus.map((m) => (m.name ? clean(rmuRecord(project, m.name)?.loopId) : undefined)).find((x) => x);
+    const cutOff = rec?.checks.find((c) => c.code === 'radial-cut')?.text;
     return {
+      ...(cutOff ? { cutOff } : {}),
       name: total.name, named: total.named, loopId, loopName: loops.find((l) => l.id === loopId)?.name, rmus, total,
       rowCount: rmus.reduce((n, m) => n + Math.max(1, m.txs.length), 0) || 1
     };
@@ -88,6 +92,11 @@ export function statusOf(r: SubstationScheduleRow, limitPct: number): { text: st
   if (r.firmKva === undefined && r.installedKva > 0) return { text: 'single unit', reason: 'One unit: no N−1 cover' };
   if (r.loadingPct === undefined) return { text: '—', reason: 'No transformer rating or demand yet' };
   return { text: '✓', reason: 'Within the loading limit and N−1' };
+}
+
+/** A substation's status cell: the radial feeder error, else what its loading says. */
+export function substationStatus(s: GridSubstation, limitPct: number): { text: string; reason: string } {
+  return s.cutOff ? { text: s.cutOff, reason: 'A normally open switch on a radial feeder leaves the RMUs after it without supply' } : statusOf(s.total, limitPct);
 }
 
 /** A new transformer below this one: on the same RMU, which grows RRT → RRTT → RRTTT; when that RMU is full (RRTTT,

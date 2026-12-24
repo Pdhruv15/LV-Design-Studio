@@ -78,7 +78,13 @@ export function rmuSections(project: Project): { sections: MvRmuSection[]; ring:
 /** The first bad then the first warn of an RMU's own checks and its loop's, in a few words. */
 function statusOf(checks: RmuCheck[], loopChecks: LoopCheck[], loop?: LoopSummary): { text: string; severity: MvRmuLine['severity'] } {
   const own: Record<string, string> = { 'Tee-off ways': 'too many tee-offs used', 'Rated voltage': 'kV below the supply', 'Short-time rating': 'kA rating below the fault' };
-  const ofLoop = (c: LoopCheck) => (/^No normally open/.test(c.text) ? `no N/O in ${loop?.name ?? 'the loop'}` : /^N−1 loop current/.test(c.text) ? (c.status === 'bad' ? 'one leg out over cable' : 'one leg out near cable A') : c.text);
+  const short: Partial<Record<LoopCheck['code'], (c: LoopCheck) => string>> = {
+    'no-nop': () => `no N/O in ${loop?.name ?? 'the loop'}`,
+    'closed-nop': () => 'N/O set on closed ring',
+    'loop-load': (c) => (c.status === 'bad' ? 'one leg out over cable' : 'one leg out near cable A'),
+    'feeder-load': (c) => (c.status === 'bad' ? 'feeder over cable' : 'feeder near cable A')
+  };
+  const ofLoop = (c: LoopCheck) => short[c.code]?.(c) ?? c.text;
   const all = [...checks.map((c) => ({ status: c.status, text: own[c.label] ?? c.text })), ...loopChecks.map((c) => ({ status: c.status, text: ofLoop(c) }))];
   const bad = all.find((c) => c.status === 'bad'), warn = all.find((c) => c.status === 'warn');
   if (bad) return { text: bad.text, severity: 'bad' };
@@ -99,7 +105,7 @@ export function buildMvRmuSheet(project: Project, opts: MvRmuSheetOptions = {}):
     const sum = ring.get(name);
     const order = sum?.rmus.filter((n) => names.includes(n)) ?? [];
     const loop = sum?.loopId && loops.some((l) => l.id === sum.loopId) && order[order.length - 1] === name ? sum : undefined;
-    return statusOf(checks.get(name)?.checks ?? [], loop ? loop.checks.filter((c) => c.status !== 'ok') : [], sum);
+    return statusOf(checks.get(name)?.checks ?? [], loop ? loop.checks.filter((c) => c.status === 'bad' || c.status === 'warn') : [], sum);
   };
 
   const rows: MvRmuRow[] = [];
@@ -123,6 +129,7 @@ export function buildMvRmuSheet(project: Project, opts: MvRmuSheetOptions = {}):
       const sum = ring.get(name);
       const order = sum?.rmus.filter((n) => names.includes(n)) ?? [];
       const at = order.indexOf(name);
+      const radial = sum?.networkType === 'radial';
       const cfg = r?.config?.trim().toUpperCase() || undefined;
       const canNop = (cfg ? rmuWays(cfg).ring : 2) >= 2;
       const fedBy = project.boards.find((b) => b.rmu?.trim() === name)?.id;
@@ -140,14 +147,14 @@ export function buildMvRmuSheet(project: Project, opts: MvRmuSheetOptions = {}):
       l[5] = kAsText(r);
       l[6] = labelOf(RMU_INSULATIONS, r?.insulation);
       l[7] = at < 0 ? '—' : at === 0 ? ends : order[at - 1];
-      l[8] = at < 0 || (cfg && rmuWays(cfg).ring < 2) ? '—' : at === order.length - 1 ? ends : order[at + 1];
+      l[8] = at < 0 || (cfg && rmuWays(cfg).ring < 2) ? '—' : at === order.length - 1 ? (radial ? 'end of feeder' : ends) : order[at + 1];
       l[9] = canNop ? r?.normallyOpen ?? '—' : '—';
       l[10] = `${used} of ${takes}`;
       l[11] = labelOf(RMU_TOFFS, r?.tOff);
       l[12] = r?.tOff === 'fuse' ? (r.fuseA ? String(r.fuseA) : '') : r?.tOff === 'vcb' ? (r.relay ? [r.relay.curve, r.relay.pickupA ? `${r.relay.pickupA} A` : ''].filter(Boolean).join(' ') || 'relay set' : 'relay not set') : '—';
       l[13] = labelOf(RMU_OWNERS, r?.owner);
       l[14] = ik || r?.ikKa ? `${ik ? fmt(ik, 1) : '—'} / ${r?.ikKa ? fmtUpTo(r.ikKa, 1) : '—'}` : '—';
-      l[15] = sum && sum.fullLoopCurrentA > 0 ? `${fmt(sum.fullLoopCurrentA, 1)} / ${sum.ratedA ?? '—'}` : '—';
+      l[15] = sum && (radial || sum.fullLoopCurrentA > 0) ? `${radial ? 'no back-feed' : fmt(sum.fullLoopCurrentA, 1)} / ${sum.ratedA ?? '—'}` : '—';
       l[16] = st.text;
       const y = rows.length;
       for (const c of calcCols) styles[cellName(c, y)] = STYLE.calc;
