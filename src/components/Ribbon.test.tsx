@@ -64,7 +64,8 @@ describe('Ribbon', () => {
     for (const label of ['SLD', 'Sheets', 'Select', 'Pan', 'Boards', 'Board', 'Enclosure', 'Add load', 'Edit', 'Delete', 'More']) expect(detailed, label).not.toContain(`<span>${label}</span>`);
     expect(detailed).not.toContain('ribbon-selected');
     const sld = render('sld');
-    for (const label of ['Run', 'SLD', 'Sheets', 'Select', 'Pan', 'Boards', 'Board', 'Enclosure', 'Add load', 'Edit', 'Delete', 'More']) expect(sld, label).toContain(`<span>${label}</span>`);
+    for (const label of ['Run', 'SLD', 'Sheets', 'Select', 'Pan', 'Boards', 'Board', 'Add load', 'Edit', 'Delete', 'More']) expect(sld, label).toContain(`<span>${label}</span>`);
+    expect(sld).not.toContain('<span>Enclosure</span>'); // on the Load schedule tab
     expect(sld).toContain('ribbon-selected');
   });
 
@@ -198,23 +199,21 @@ describe('Ribbon', () => {
     expect(html).toMatch(/title="More layers tools: Layer roles, New layer, Layers panel"/);
   });
 
-  it('sheets on the SLD and Schematic tabs keep the tab: Canvas and the sheet tools, no Design CAD sub-tabs or File menu', () => {
+  it('sheets on the SLD tab keep the tab: Canvas and the sheet tools, no Design CAD sub-tabs or File menu', () => {
     const sheets = { tab: 'sheets', open: false, onTab: noop } as RibbonActions['sheets'];
-    for (const tab of ['sld', 'schematic'] as const) {
-      const html = render(tab, { view: 'drawings', cad: cad(), sheets });
-      expect(groupsOf(html), tab).toEqual(['Canvas', 'Sheet set', 'Markup', 'On panels', 'Sheet', 'Publish']);
-      expect(html).toMatch(new RegExp(`id="ribbon-tab-${tab}"[^>]*aria-selected="true"`));
-      expect(html).not.toContain('id="ribbon-cad-elec"');
-      expect(html).not.toContain('Show labels');
-      for (const label of ['SLD', 'Sheets', 'All sheets', 'SLD layout']) expect(html, label).toContain(`aria-label="${label}"`);
-    }
+    const html = render('sld', { view: 'drawings', cad: cad(), sheets });
+    expect(groupsOf(html)).toEqual(['Canvas', 'Sheet set', 'Markup', 'On panels', 'Sheet', 'Publish']);
+    expect(html).toMatch(/id="ribbon-tab-sld"[^>]*aria-selected="true"/);
+    expect(html).not.toContain('id="ribbon-cad-elec"');
+    expect(html).not.toContain('Show labels');
+    for (const label of ['SLD', 'Sheets', 'All sheets', 'SLD layout']) expect(html, label).toContain(`aria-label="${label}"`);
     // The SLD page itself keeps the SLD tab's own tools.
     expect(groupsOf(render('sld', { view: 'design', cad: cad(), sheets }))).toContain('Boards');
   });
 
   it('tabForView keeps the tab the sheets are opened from; Design CAD lists the plan sheets', () => {
     expect(tabForView('drawings', 'sld')).toBe('sld');
-    expect(tabForView('drawing-register', 'schematic')).toBe('schematic');
+    expect(tabForView('drawing-register', 'schematic')).toBe('sld'); // the SLD's sheets are on the SLD tab
     expect(tabForView('drawings', 'cad')).toBe('cad');
     expect(tabForView('drawings', 'reports')).toBe('cad'); // from Documents: Design CAD's plan sheets
     expect(viewForTab('cad', 'drawings')).toBe('drawings');
@@ -234,8 +233,14 @@ describe('Ribbon', () => {
     expect(groupsOf(all)).toEqual(['Sheet', 'Sheet set']); // the sheet's view and the sheet set; Output plot and export
   });
 
-  it('opens the sheets from the SLD tabs', () => {
-    for (const tab of ['schematic', 'sld'] as const) expect(render(tab), tab).toContain('opened here on this tab');
+  it('opens the sheets from the SLD tab, not from Schematic', () => {
+    expect(render('sld')).toContain('opened here on this tab');
+    expect(render('schematic')).not.toContain('opened here on this tab');
+  });
+
+  it('has Design CAD on its own tab, not on Concept', () => {
+    expect(render('concept')).toContain('<span>Load assessment</span>');
+    expect(render('concept')).not.toContain('<span>Design CAD</span>');
   });
 
   it('gives an icon-only tool a tooltip: its name and command in bold, then what it does', () => {

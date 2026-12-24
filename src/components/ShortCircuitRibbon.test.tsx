@@ -55,9 +55,9 @@ describe('Short circuit study: ribbon', () => {
 
   it('the SLD tab loses the tools that open hidden pages, and keeps the fault point tool', () => {
     showRibbon('sld', { view: 'design' });
-    for (const w of ['Enclosure', 'Add load', 'Fault point']) expect(toolLabels(), w).toContain(w);
+    for (const w of ['Add load', 'Fault point']) expect(toolLabels(), w).toContain(w);
     showRibbon('sld', { view: 'design', shortCircuit: true });
-    for (const w of ['Enclosure', 'Add load']) expect(toolLabels(), w).not.toContain(w);
+    for (const w of ['Sheets', 'Add load']) expect(toolLabels(), w).not.toContain(w);
     expect(toolLabels()).toContain('Fault point');
   });
 

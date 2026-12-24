@@ -89,7 +89,7 @@ The 47 routes below were checked against `src/views.ts`, the workspace render an
 | cad | `CadPage` | 21 | cad | yes | |
 | space-planning | `SpacePlanView` | 05 | concept | yes | |
 | substation-area | `SubstationAreaView` | 05 | concept | yes | |
-| enclosure | `EnclosureSizing` | 17 | schedule, sld | yes | |
+| enclosure | `EnclosureSizing` | 17 | schedule | yes | |
 | earth-schematic | `EarthingView` | 09 | schematic | yes | |
 | panels | `PanelsPage` | 07 | sld, schematic | yes | |
 | load-schedule | `LoadScheduleView` | 07 | schedule | yes | Renders only when a board exists |
@@ -106,8 +106,8 @@ The 47 routes below were checked against `src/views.ts`, the workspace render an
 | sheets | [`SheetsPage`](../../src/components/sheets/SheetsPage.tsx) | — | sheets | yes | Excel-style workbook editing and linked panel schedules |
 | specification | [`SpecPage`](../../src/components/spec/SpecPage.tsx) | — | spec | yes | Electrical and ELV specifications with project values and Word/PDF export |
 | engines | `EngineCompare` | 16 | sld | yes | SLD → More |
-| drawings | `CadSheets` | 24 / 23 | cad | yes | |
-| drawing-register | `CadSheets` | 24 / 23 | cad | yes | Shares the drawing workspace |
+| drawings | `CadSheets` | 24 / 23 | cad, sld | yes | |
+| drawing-register | `CadSheets` | 24 / 23 | cad, sld | yes | Shares the drawing workspace |
 | cable-schedule | `CableScheduleView` | 19 | reports | yes | |
 | cable-tray | `TrayScheduleView` | 19 | reports | yes | |
 | equipment | `EquipmentScheduleView` | 20 | reports | yes | |
