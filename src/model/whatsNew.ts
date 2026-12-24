@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.590', date: '2026-12-24',
+    items: [
+      { title: 'Earthing schematic: long notes go to the next line', text: 'Long notes and legend labels on the earthing schematic now continue on the next line instead of running past their box or the drawing frame. On drawing sheets, a long abbreviation such as LV-MDB no longer touches its description.' }
+    ]
+  },
+  {
     version: '2.588', date: '2026-12-24',
     items: [
       { title: 'Sample villa: only its own floor plans', text: 'Design CAD no longer offers the plans of an older test villa inside the sample project. Opening one drew the ground floor lights of the sample on the wrong building. The sample now lists its own ground and first floor plans only.' }

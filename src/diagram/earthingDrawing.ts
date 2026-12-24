@@ -496,7 +496,11 @@ function drawAt(project: Project, L: EarthLayout, includeSchedule: boolean, opts
   ];
   let ry = 34;
   let legendBody = '';
-  for (const [sym, text, rh] of rows) { const cy = ry + rh / 2; legendBody += `<g transform="translate(10 ${cy})">${sym}</g><text x="70" y="${cy + 3}" font-size="9">${esc(text)}</text>`; ry += rh; }
+  for (const [sym, text, rh] of rows) {
+    const cy = ry + rh / 2, lines = wrapText(text, 84); // inside the 520 px box
+    legendBody += `<g transform="translate(10 ${cy})">${sym}</g>${lines.map((l, i) => `<text x="70" y="${cy + 3 + (i - (lines.length - 1) / 2) * 11}" font-size="9">${esc(l)}</text>`).join('')}`;
+    ry += rh;
+  }
   const legendH = ry + 8;
   const legend = `<g transform="translate(${lx} ${ly})"><rect x="0" y="0" width="520" height="${legendH}" fill="#fff" stroke="#111"/><text x="10" y="18" font-weight="bold">LEGEND</text>${ln(0, 24, 520, 24, 0.6)}${legendBody}</g>`;
   const notes = [
@@ -510,7 +514,9 @@ function drawAt(project: Project, L: EarthLayout, includeSchedule: boolean, opts
     '7. A SEPARATE CONDUCTOR WITH TEST LINK FROM THE EARTH BAR TO EACH PIT. PITS OF THE SAME SYSTEM LINKED PIT TO PIT IN THE SOIL, GROUP TO GROUP.',
     '8. GENERATOR NEUTRAL AND BODY EARTHS ARE SEPARATE, EACH ≤ 1 Ω; FUEL TANK AND ENCLOSURE BONDED TO THE GENERATOR EARTH BAR.'
   ];
-  const noteSvg = `<g transform="translate(${lx + 560} ${ly})">${notes.map((t, i) => `<text x="0" y="${18 + i * 16}" font-size="9"${i ? '' : ' font-weight="bold"'}>${esc(t)}</text>`).join('')}</g>`;
+  // Long notes go on to the next line, indented past the number, to stay inside the narrowest sheet (1300 px).
+  const noteLines = notes.flatMap((t, i) => wrapText(t, 100).map((text, j) => ({ text, x: j ? 13 : 0, bold: !i })));
+  const noteSvg = `<g transform="translate(${lx + 560} ${ly})">${noteLines.map((l, i) => `<text x="${l.x}" y="${18 + i * 16}" font-size="9"${l.bold ? ' font-weight="bold"' : ''}>${esc(l.text)}</text>`).join('')}</g>`;
 
   const inColumn = opts.furniture === 'column';
   // The schedule is part of the SVG so every drawing export carries the same
