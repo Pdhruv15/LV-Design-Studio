@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.607', date: '2026-12-24',
+    items: [
+      { title: 'Main panel size: one breaker per busbar riser, and the couplers', text: 'The panel size counted from the diagram takes the one breaker that feeds a busbar riser instead of every floor\'s tap-off, and adds a cubicle for a bus coupler in the first of the two panels it joins.' }
+    ]
+  },
+  {
     version: '2.595', date: '2026-12-24',
     items: [
       { title: 'Ribbon: fewer repeated buttons', text: 'Design CAD is off Stages, Concept: use the Design CAD tab. Sheets is off Stages, Schematic: use the SLD tab. Enclosure is off the SLD tab: use the Load schedule tab, or Enclosure sizing in the board panel. The pages are unchanged.' }

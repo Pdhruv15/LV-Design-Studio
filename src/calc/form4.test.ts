@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { FORM4_COLUMNS, form4Selection, sizeForm4, stackSections, type Form4Counts } from './form4';
 import { form4FromSld } from '../model/form4Count';
+import { newRiser } from './busbar';
 import { newProject, type Board, type Feeder, type Project } from '../types';
 
 /** The worksheet's Y5 formula, written out as Excel has it (blank = 0), to check sizeForm4 against. */
@@ -87,6 +88,20 @@ describe('Form-4 quantities from the SLD', () => {
     const { counts, notes } = form4FromSld(p, 'MDB');
     expect(counts).toEqual({ D: 2, I: 1, K: 1, O: 1, Q: 1, S: 1, T: 2, U: 1, V: 1, X: 1 });
     expect(notes.join(' ')).toMatch(/bus bar risers/);
+  });
+
+  it('counts one breaker for a busbar riser, not its floors, and a coupler in the first of its two panels', () => {
+    const boards: Board[] = [{ id: 'MDB', name: 'MDB', kind: 'MDB', supply: { ratingA: 1600 } }, { id: 'MDB-2', name: 'MDB-2', kind: 'MDB', supply: { ratingA: 1600 } },
+      ...['F1', 'F2', 'F3'].map((id): Board => ({ id, name: id, kind: 'SMDB', upstreamId: 'MDB' }))];
+    const p = project([...['F1', 'F2', 'F3'].flatMap((id) => [feeder(`I-${id}`, 'MDB', 125, { feedsBoardId: id }), { ...feeder(`L-${id}`, id, 100), loadKw: 60 }]), feeder('P', 'MDB', 63)], boards);
+    const riser = { ...newRiser('BB-1', 'MDB'), floors: ['F1', 'F2', 'F3'].map((id) => ({ id, name: id, boardId: id })) };
+    expect(form4FromSld(p, 'MDB').counts).toEqual({ E: 1, V: 3, X: 1 });
+    const q: Project = { ...p, busRisers: [riser], ties: [{ id: 'BC-1', a: 'MDB', b: 'MDB-2', ratingA: 1600 }] };
+    const r = form4FromSld(q, 'MDB');
+    expect(r.counts.V).toBeUndefined();
+    expect(r.items.filter((i) => i.what === 'Busbar riser BB-1')).toHaveLength(1);
+    expect(r.counts.E).toBe(2); // the incomer and the coupler
+    expect(form4FromSld(q, 'MDB-2').counts).toEqual({ E: 1 });
   });
 
   it('an SMDB takes its incomer rating from the feeder above', () => {
