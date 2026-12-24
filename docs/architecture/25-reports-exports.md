@@ -55,7 +55,7 @@ This module turns calculation results into documents for submission. It has five
 | `src/docs/studyWorkbook.ts` | report | `buildStudyWorkbook` | Excel workbook: a cover sheet plus one sheet per study (summary and tables only). |
 | `src/docs/formWorkbook.ts` | report | `buildFormWorkbook` (:425), `addMdSheet`, `addTxSheet`, `addRiserSheet`, `addDbSheet` | Authority connected-load / MD / TCL / riser / DB forms as Excel (and as PDF through `workbookHtml`). |
 | `src/docs/sheetPrint.ts`, `sheetXlsx.ts` | report | `formatSheetOf`, `formatSheetsOf`, `sheetsHtml`, `buildXlsx` | Fills the selected custom schedule format, repeats its heading rows, and renders the same supported cell/style model as Excel or black-and-white PDF |
-| `src/docs/report.ts` | report | `esc`, `tally`, `PLAIN_CSS`, `reportHead`, `REPORT_CSS`, `ATTENTION_MAX` | Shared escaping, page-1 document block, and the black-and-white CSS. |
+| `src/docs/report.ts` | report | `esc`, `tally`, `PLAIN_CSS`, `reportHead`, `REPORT_CSS`, `ATTENTION_MAX`, `columnClass` | Shared escaping, page-1 document block, and the black-and-white CSS. `columnClass` picks how a table column is set (numbers right, codes centred, references unbroken); the matching rules are `CELL_CSS` in `printStyles.ts`. |
 | `src/docs/printDoc.ts` | report | `printDoc`, `cssStr`, `cssImage` | A4 print shell with a CSS running header/footer (BOQ style), used by the calc report. |
 | `src/docs/outline.ts` | report | `destMarker`, `bookmarkMarkers`, `markerBookmarks` | PDF bookmark markers placed in the HTML. |
 | `src/docs/pdfTools.ts` | report | `stampPages`, `stampFrame`, `destinationPages`, `finishPdf` | Post-processing with pdf-lib: page stamps, header/footer, named destinations, bookmarks. |
