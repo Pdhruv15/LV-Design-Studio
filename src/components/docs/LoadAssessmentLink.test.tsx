@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, type ReactElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { sampleProject } from '../../data/sampleProject';
-import { DEFAULT_TYPES, laSpaces, newAssessment, type LoadAssessment } from '../../calc/loadAssessment';
+import { assess, DEFAULT_TYPES, laSpaces, newAssessment, withGroups, type LoadAssessment } from '../../calc/loadAssessment';
 import type { BuildingInfo, Project } from '../../types';
 import { AssessmentLine, LinkStrip } from './LoadAssessmentLink';
 
@@ -114,7 +114,19 @@ describe('AssessmentLine', () => {
     const onChange = vi.fn(), onOpen = vi.fn();
     await show(<AssessmentLine project={project} use="Residential tower" onChange={onChange} onStatus={vi.fn()} onOpen={onOpen} />);
     await press('Start load assessment');
-    expect((onChange.mock.calls[0][0] as Project).loadAssessment).toMatchObject({ typeId: 'res', gfaM2: 26400 });
+    const made = (onChange.mock.calls[0][0] as Project).loadAssessment!;
+    expect(made).toMatchObject({ typeId: 'res', gfaM2: 26400 });
     expect(onOpen).toHaveBeenCalled();
+    expect(made.groups).toHaveLength(1);
+    const ungrouped = assess({ ...made, groups: undefined });
+    expect(assess(made).mdKva).toBeCloseTo(ungrouped.mdKva, 6);
+    expect(assess(made).mdKw).toBeCloseTo(ungrouped.mdKw, 6);
+  });
+
+  it('offers no area schedule update once the load is on group sheets', async () => {
+    await show(<AssessmentLine project={{ ...project, loadAssessment: withGroups(a) }} onChange={vi.fn()} onStatus={vi.fn()} />);
+    await press('Update the assessment…');
+    await until('the group sheet note', () => text().includes('The load is on the group sheets'));
+    expect(text()).not.toContain('Area schedule:');
   });
 });

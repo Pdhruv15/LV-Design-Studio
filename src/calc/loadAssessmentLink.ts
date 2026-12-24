@@ -66,6 +66,7 @@ export function laLink(project: Project, a: LoadAssessment, spaces: LaSpace[] = 
     return { id: r.id, label: r.label, buildingM2: b?.areaM2, assessmentM2, differs: b ? apart(b.areaM2 ?? 0, assessmentM2) : buildingRows.length > 0 && assessmentM2 > 1 && !isOutdoor(r) };
   });
   for (const b of buildingRows) if (!used.has(b)) linkSpaces.push({ id: b.id, label: b.label, buildingM2: b.areaM2, differs: (b.areaM2 ?? 0) > 1 });
+  if (a.groups?.length) for (const x of linkSpaces) x.differs = false; // the load is on the group sheets: the area schedule is not used
   const mixDiffers = buildingRows.length > 0 && linkSpaces.some((x) => x.differs);
   const differs = figures.some((x) => x.differs) || mixDiffers;
   return {
@@ -84,7 +85,8 @@ const withFrom = (a: LoadAssessment, from: LaFromBuilding): LoadAssessment => {
 
 /** The assessment with Building's figures and/or its area schedule taken over. A space the
  * assessment already has keeps its W/m² and Dwelling tick; the services, diversities and
- * supply settings are untouched. */
+ * supply settings are untouched. On group sheets only the figures are taken: the area
+ * schedule is not used there. */
 export function updateFromBuilding(project: Project, a: LoadAssessment, take: { figures: boolean; schedule: boolean }, spaces: LaSpace[] = laSpaces()): LoadAssessment {
   const ids = a.from?.buildingIds;
   let next = a;
@@ -92,7 +94,7 @@ export function updateFromBuilding(project: Project, a: LoadAssessment, take: { 
     const f = buildingFigures(project, ids);
     if (f.gfaM2 || f.floors) next = { ...next, gfaM2: f.gfaM2 ?? next.gfaM2, floors: f.floors ?? next.floors, parkingM2: f.parkingM2 ?? 0 };
   }
-  if (take.schedule) {
+  if (take.schedule && !a.groups?.length) {
     const rows = rowsFromRooms(project, spaces, ids);
     if (rows.length) next = { ...setAreaMode(next, 'm2'), rows: rows.map((r) => { const own = a.rows.find((x) => sameSpace(x, r)); return own ? { ...own, pct: undefined, areaM2: r.areaM2 } : r; }) };
   }

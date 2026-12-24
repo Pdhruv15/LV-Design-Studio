@@ -9,6 +9,17 @@ import { earthingDrawing } from '../diagram/earthingDrawing';
 const withTx = (n: number) => applyTransformers(sampleProject, planTransformers(sampleProject, Array.from({ length: n }, () => ({ kva: 1500 })), false));
 
 describe('earthing schematic', () => {
+  it('carries long notes and legend labels on to the next line', () => {
+    const { svg } = earthingDrawing(sampleProject);
+    const texts = [...svg.matchAll(/<text [^>]*>([^<]*)<\/text>/g)].map((m) => m[1]);
+    const at = (start: string) => texts.findIndex((t) => t.startsWith(start));
+    expect(texts[at('2. EACH RMU') + 1]).not.toMatch(/^3\./);
+    expect(texts[at('Earth pit (EP-')]).not.toContain('electrode');
+    for (const t of texts.slice(at('NOTES'), at('NOTES') + 8)) expect(t.length).toBeLessThanOrEqual(100);
+    expect(texts.join(' ')).toContain('NEUTRAL AND BODY EARTHS ARE');
+    expect(texts.join(' ')).toContain('Cu-bonded electrode');
+  });
+
   it('migrates legacy IDs without moving readings and preserves IDs when earlier pits grow', () => {
     const legacy = withTx(1);
     const old = earthingLayout(legacy);

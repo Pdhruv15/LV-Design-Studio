@@ -20,6 +20,11 @@ function Text({ value, onSet, width = 170, label }: { value: string; onSet: (v: 
   return <input className="bi-text" style={{ width }} defaultValue={value} key={value} aria-label={label}
     onBlur={(e) => e.target.value !== value && onSet(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} />;
 }
+/** A remarks box that wraps and grows with what is typed, so a long remark stays readable in a narrow column. */
+function Remarks({ value, onSet }: { value: string; onSet: (v: string) => void }) {
+  return <textarea className="bi-text" rows={1} defaultValue={value} key={value} aria-label="Remarks"
+    onBlur={(e) => e.target.value !== value && onSet(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} />;
+}
 function Tri({ state, onClick, label }: { state: 'all' | 'none' | 'mixed'; onClick: () => void; label: string }) {
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => { if (ref.current) ref.current.indeterminate = state === 'mixed'; }, [state]);
@@ -30,7 +35,7 @@ function Tri({ state, onClick, label }: { state: 'all' | 'none' | 'mixed'; onCli
  * services …). The group's power factor, demand factor and diversity factor are the defaults of its items; an
  * item that types its own is an override (right-click it to go back to the group's). Step 1 of the supply
  * chain: it only calculates the load — substations, transformers and panels come later. */
-export function LoadGroupsSheet({ a, r, onChange }: { a: LoadAssessment; r: LaResult; onChange: (a: LoadAssessment) => void }) {
+export function LoadGroupsSheet({ a, r, onChange, onExportGroup }: { a: LoadAssessment; r: LaResult; onChange: (a: LoadAssessment) => void; onExportGroup?: (g: LaGroup, letter: string) => void }) {
   const groups = a.groups ?? [];
   const hide = a.groupHide ?? [];
   const [tab, setTab] = useState<string>('summary');
@@ -75,6 +80,7 @@ export function LoadGroupsSheet({ a, r, onChange }: { a: LoadAssessment; r: LaRe
   const hiddenN = hiddenOverrides(g, hide);
   const issues = groupIssues([g]);
   const ess = essentialState(g);
+  const typeList = g.types.length > 1 ? ` (${g.types.map((t) => `${f0(t.qty)} × ${t.label}`).join(', ')})` : '';
 
   return (
     <div>
@@ -92,6 +98,7 @@ export function LoadGroupsSheet({ a, r, onChange }: { a: LoadAssessment; r: LaRe
         <button className="chip" onClick={() => setType((t) => ({ ...t, rows: [...t.rows, newRow()] }))}>Add item</button>
         <button className="chip" title="Take every item's own power factor, demand factor and diversity factor off, so they follow the group's" onClick={() => upd(g.id, resetOverrides)}>Reset overrides</button>
         <button className="chip" onClick={() => copyGroup(g)}>Copy group</button>
+        {onExportGroup && <button className="chip" onClick={() => onExportGroup(g, letter)}>Export Excel</button>}
         <button className="chip bad-btn" disabled={groups.length <= 1} onClick={() => void removeGroup(g)}>Remove group</button>
       </div>
       <div className="bi-grid" style={{ marginBottom: 10 }}>
@@ -184,13 +191,16 @@ export function LoadGroupsSheet({ a, r, onChange }: { a: LoadAssessment; r: LaRe
           </tbody>
         </table>
       </div>
-      <table className="lg-res"><tbody>
+      <table className="lg-res"><thead><tr><th>Sub total and group total</th><th>Value</th><th>Unit</th></tr></thead><tbody>
         <tr className="hi"><td><b>Sub total — {letter} · one {g.kind === 'units' ? type.label : g.name}</b></td><td className="v">{f2(tt.diversifiedKva)}</td><td className="u">kVA</td></tr>
         <tr><td>Same, in kW (each item at its own power factor)</td><td className="v">{f2(tt.demandKw)}</td><td className="u">kW</td></tr>
         {vis('ess') && <tr><td>Essential load on the standby generator</td><td className="v">{f2(tt.essentialKva)}</td><td className="u">kVA</td></tr>}
+        {vis('ess') && <tr><td>Essential load, in kW</td><td className="v">{f2(tt.essentialKw)}</td><td className="u">kW</td></tr>}
         {g.kind === 'units' && (groupUnits(g) !== type.qty || type.qty !== 1) && <>
-          <tr className="hi"><td><b>Group total — {letter} · {f0(groupUnits(g))} unit{groupUnits(g) === 1 ? '' : 's'}</b></td><td className="v">{f2(gt.diversifiedKva)}</td><td className="u">kVA</td></tr>
+          <tr className="hi"><td><b>Group total — {letter} · {f0(groupUnits(g))} unit{groupUnits(g) === 1 ? '' : 's'}{typeList}</b></td><td className="v">{f2(gt.diversifiedKva)}</td><td className="u">kVA</td></tr>
+          <tr><td>Same, in kW</td><td className="v">{f2(gt.demandKw)}</td><td className="u">kW</td></tr>
           {vis('ess') && <tr><td>Essential load of the group</td><td className="v">{f2(gt.essentialKva)}</td><td className="u">kVA</td></tr>}
+          {vis('ess') && <tr><td>Essential load of the group, in kW</td><td className="v">{f2(gt.essentialKw)}</td><td className="u">kW</td></tr>}
         </>}
       </tbody></table>
       <p className="lg-hint">Group values (amber-topped row) are the defaults of every item. An item that types its own power factor, demand factor or diversity factor keeps it (bold, amber edge); right-click it to go back to the group's. A hidden column still applies its values.</p>
@@ -204,43 +214,51 @@ function SummaryTab({ a, r, groups, onOpen, onChange }: { a: LoadAssessment; r: 
   const setSupply = (patch: Partial<LoadAssessment['supply']>) => onChange({ ...a, supply: { ...a.supply, ...patch } });
   const copy = () => { void navigator.clipboard?.writeText(siteSummaryTsv(x)).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }).catch(() => undefined); };
   const pct = (v: number) => `${Math.round(v * 100)} %`;
-  const tail = (label: string, value: React.ReactNode, unit: string, note = '', hi = false) => (
-    <tr className={hi ? 'lg-gv' : undefined}><td colSpan={10} className="l">{label}</td><td className={hi ? undefined : 'c'}>{value}</td><td className="l">{unit}</td><td colSpan={3} className="l">{note}</td></tr>
+  const row = (label: string, value: React.ReactNode, unit: string, hi = false) => (
+    <tr className={hi ? 'hi' : undefined}><td>{label}</td><td className="v">{value}</td><td className="u">{unit}</td></tr>
   );
   return (
     <div>
       <div style={{ marginBottom: 6 }}><button className="chip" onClick={copy} title="Copies the table as tab-separated text: paste it into Excel">{copied ? 'Copied' : 'Copy as Excel'}</button></div>
       <div>
         <table className="lg-table lg-sum">
-          <colgroup>{[4, 12, 6.5, 6, 6.5, 5.5, 6.5, 5.5, 6.5, 5.5, 6.5, 5.5, 6, 5.5, 12].map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>
-          <thead><tr><th>Ref</th><th>Group</th><th>Kind</th><th>Quantity</th><th>Connected kW</th><th>Power factor</th><th>Connected kVA</th><th>Demand factor</th><th>Demanded kVA</th><th>Diversity factor</th><th>Diversified kVA</th><th>Essential %</th><th>Essential kVA</th><th>Share of site</th><th>Remarks</th></tr></thead>
+          <colgroup>{[4.5, 13.5, 5.5, 8.5, 8, 8, 8, 8, 6.5, 6.5, 6.5, 6, 10.5].map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>
+          <thead><tr><th>Group</th><th>Description</th><th>Qty</th><th>Per unit connected kW</th><th>Per unit diversified kVA</th><th>Total connected kW</th><th>Total diversified kVA</th><th>Total diversified kW</th><th>Essential %</th><th>Essential kVA</th><th>Essential kW</th><th>Share of MD</th><th>Remarks</th></tr></thead>
           <tbody>
             {x.lines.map((l) => (
               <tr key={l.groupId}>
                 <td>{l.ref}</td>
                 <td className="l"><button className="linkish" onClick={() => onOpen(l.groupId)}>{l.name}</button></td>
-                <td>{l.kind === 'units' ? 'Units' : 'Services'}</td>
-                <td className="c">{f0(l.quantity)}</td><td className="c">{f0(l.kw)}</td><td className="c">{f2(l.pf)}</td><td className="c">{f0(l.kva)}</td>
-                <td className="c">{f2(l.uf)}</td><td className="c">{f0(l.demandKva)}</td><td className="c">{f2(l.df)}</td><td className="c">{f0(l.diversifiedKva)}</td>
-                <td className="c">{pct(l.essentialPct)}</td><td className="c">{f0(l.essentialKva)}</td><td className="c">{pct(l.share)}</td>
-                <td className="l"><Text value={l.remarks} width="100%" label="Remarks" onSet={(v) => onChange({ ...a, groups: groups.map((y) => (y.id === l.groupId ? { ...y, remarks: v || undefined } : y)) })} /></td>
+                <td className="c">{f0(l.quantity)}</td><td className="c">{f2(l.perUnitKw)}</td><td className="c">{f2(l.perUnitKva)}</td>
+                <td className="c">{f0(l.kw)}</td><td className="c">{f0(l.diversifiedKva)}</td><td className="c">{f0(l.demandKw)}</td>
+                <td className="c">{pct(l.essentialPct)}</td><td className="c">{f0(l.essentialKva)}</td><td className="c">{f0(l.essentialKw)}</td><td className="c">{pct(l.share)}</td>
+                <td className="l"><Remarks value={l.remarks} onSet={(v) => onChange({ ...a, groups: groups.map((y) => (y.id === l.groupId ? { ...y, remarks: v || undefined } : y)) })} /></td>
               </tr>
             ))}
-            <tr className="lg-gv"><td>Σ</td><td className="l">All groups</td><td /><td />
-              <td>{f0(x.total.kw)}</td><td>{f2(x.total.pf)}</td><td>{f0(x.total.kva)}</td><td>{f2(x.total.uf)}</td><td>{f0(x.total.demandKva)}</td><td>{f2(x.total.df)}</td><td>{f0(x.total.diversifiedKva)}</td>
-              <td>{pct(x.total.essentialPct)}</td><td>{f0(x.total.essentialKva)}</td><td>{pct(x.total.share)}</td><td /></tr>
-            {tail('Site coincidence factor (between groups)', <Num value={x.coincidence} min={0} max={1} minExclusive onSet={(v) => setSupply({ coincidence: v })} title="Between 0 and 1" />, '', 'typed · the supply settings value')}
-            {tail('Spare / future growth', <Num value={x.sparePct} min={0} onSet={(v) => setSupply({ sparePct: v })} />, '%', 'typed')}
-            {tail('Site maximum demand', f0(x.mdKva), 'kVA', 'Σ diversified × coincidence × (1 + spare): the total the transformer stage starts from', true)}
-            {tail('Site maximum demand', f0(x.mdKw), 'kW', 'each item at its own power factor')}
-            {tail('Site power factor', f2(x.pf), '')}
-            {tail(`Rated current at ${f0(x.voltage)} V`, f0(x.currentA), 'A', 'three-phase')}
-            {tail('Essential load (generator basis)', f0(x.essentialKva), 'kVA', 'from the Essential marks')}
-            {tail(`Generator required (× margin ${f2(x.genMargin)})`, f0(x.generatorKva), 'kVA')}
+            <tr className="lg-gv"><td colSpan={5} className="l">Sum of groups</td>
+              <td>{f0(x.total.kw)}</td><td>{f0(x.total.diversifiedKva)}</td><td>{f0(x.total.demandKw)}</td>
+              <td>{pct(x.total.essentialPct)}</td><td>{f0(x.total.essentialKva)}</td><td>{f0(x.total.essentialKw)}</td><td>{pct(x.total.share)}</td><td /></tr>
           </tbody>
         </table>
       </div>
-      <p className="lg-hint">The group lines follow the group sheets: change a factor there. The coincidence factor and the spare are typed here. Splitting the load between transformers, substations and LV panels are the next stages.</p>
+      <table className="lg-res">
+        <thead><tr><th>Project maximum demand</th><th>Value</th><th>Unit</th></tr></thead>
+        <tbody>
+          {row('Sum of groups, diversified', f0(x.total.diversifiedKva), 'kVA')}
+          {row('Project coincidence factor', <Num value={x.coincidence} min={0} max={1} minExclusive onSet={(v) => setSupply({ coincidence: v })} title="Between 0 and 1" />, '')}
+          {row('Spare / future growth', <Num value={x.sparePct} min={0} onSet={(v) => setSupply({ sparePct: v })} />, '%')}
+          {row('Spare load', f0(x.spareKva), 'kVA')}
+          {row('Spare load', f0(x.spareKw), 'kW')}
+          {row('Maximum demand (sum × coincidence × (1 + spare))', f0(x.mdKva), 'kVA', true)}
+          {row('Maximum demand (each item at its own power factor)', f0(x.mdKw), 'kW')}
+          {row('Overall power factor', f2(x.pf), '')}
+          {row(`Rated current at ${f0(x.voltage)} V, three-phase`, f0(x.currentA), 'A')}
+          {row('Essential load, all groups', f0(x.essentialKva), 'kVA', true)}
+          {row('Essential load, all groups', f0(x.essentialKw), 'kW')}
+          {row(`Standby generator required (essential kVA × margin ${f2(x.genMargin)}; without spare and coincidence)`, f0(x.generatorKva), 'kVA')}
+        </tbody>
+      </table>
+      <p className="lg-hint">Typed here: coincidence factor, spare % and Remarks. Qty is read from the unit types on the group tab. Per-unit figures of a group with several unit types are averages.</p>
     </div>
   );
 }

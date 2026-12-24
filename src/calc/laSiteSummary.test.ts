@@ -50,12 +50,52 @@ describe('siteSummary', () => {
     expect(Object.values(s.total).every(Number.isFinite)).toBe(true);
     expect(s.currentA).toBe(0);
   });
-  it('the Excel text has a header, one line per group, the total and the site rows', () => {
-    const t = siteSummaryTsv(siteSummary(base(), assess(base()))).split('\n');
-    expect(t[0].split('\t')[0]).toBe('Ref');
-    expect(t[1].split('\t')[1]).toBe('Villas');
-    expect(t[3].split('\t')[1]).toBe('All groups');
-    expect(t.some((l) => l.startsWith('Site maximum demand\t'))).toBe(true);
-    expect(t[t.length - 1]).toContain('Generator required (× 1.25)');
+  it('gives per-unit figures, kW and essential kW by hand-checkable numbers', () => {
+    const s = siteSummary(base(), assess(base())), [v, f] = s.lines;
+    // one villa: 10 + 20 kW; 4 villas
+    expect(v.perUnitKw).toBeCloseTo(30, 6);
+    expect(v.perUnitKva).toBeCloseTo((10 / 0.9 + 20 / 0.8) * 0.6 * 0.85, 6);
+    expect(v.demandKw).toBeCloseTo(120 * 0.6 * 0.85, 6);
+    expect(v.essentialKw).toBeCloseTo(4 * 20 * 0.6 * 0.85 * 0.5, 6);
+    expect(f.demandKw).toBe(0);
+    expect(f.essentialKw).toBeCloseTo(75, 6);
+    expect(s.total.demandKw).toBeCloseTo(61.2, 6);
+    expect(s.total.essentialKw).toBeCloseTo(20.4 + 75, 6);
+    expect(s.essentialKw).toBe(s.total.essentialKw);
+  });
+  it('the spare load is the part of the maximum demand added by the spare', () => {
+    const a = base(), s = siteSummary(a, assess(a));
+    expect(s.spareKva).toBeCloseTo(s.total.diversifiedKva * 0.9 * 0.1, 6);
+    expect(s.spareKw).toBeCloseTo(s.mdKw - s.mdKw / 1.1, 6);
+    const none = { ...a, supply: { ...a.supply, sparePct: 0 } }, z = siteSummary(none, assess(none));
+    expect(z.spareKva).toBe(0);
+    expect(z.spareKw).toBe(0);
+    // the generator takes neither spare nor coincidence
+    expect(z.generatorKva).toBeCloseTo(s.generatorKva, 6);
+  });
+  it('the Excel text is the group table, the sum, then the project maximum demand', () => {
+    const t = siteSummaryTsv(siteSummary(base(), assess(base()))).split('\n').map((l) => l.split('\t'));
+    expect(t[0]).toEqual(['Group', 'Description', 'Qty', 'Per unit connected kW', 'Per unit diversified kVA', 'Total connected kW', 'Total diversified kVA', 'Total diversified kW', 'Essential %', 'Essential kVA', 'Essential kW', 'Share of MD', 'Remarks']);
+    expect(t[1].slice(0, 4)).toEqual(['A', 'Villas', '4', '30']);
+    expect(t[1]).toHaveLength(13);
+    expect(t[3][0]).toBe('Sum of groups');
+    expect(t[3]).toHaveLength(13);
+    expect(t[3][5]).toBe('195');
+    expect(t[3][7]).toBe('61.2');
+    expect(t[4]).toEqual(['']);
+    expect(t[5]).toEqual(['Project maximum demand', 'Value', 'Unit']);
+    expect(t.slice(6).map((r) => `${r[0]}|${r[2]}`)).toEqual([
+      'Sum of groups, diversified|kVA', 'Project coincidence factor|', 'Spare / future growth|%', 'Spare load|kVA', 'Spare load|kW',
+      'Maximum demand|kVA', 'Maximum demand|kW', 'Overall power factor|', 'Rated current at 400 V, three-phase|A',
+      'Essential load, all groups|kVA', 'Essential load, all groups|kW',
+      'Standby generator required (essential kVA × margin 1.25; without spare and coincidence)|kVA'
+    ]);
+  });
+  it('tabs and line breaks in names and remarks do not shift the pasted table', () => {
+    const a = { ...base(), groups: [{ ...groups()[0], name: 'Villas\tphase\r\n1', remarks: 'a\nb' }] };
+    const t = siteSummaryTsv(siteSummary(a, assess(a))).split('\n');
+    expect(t[1].split('\t')).toHaveLength(13);
+    expect(t[1].split('\t')[1]).toBe('Villas phase 1');
+    expect(t[1].split('\t')[12]).toBe('a b');
   });
 });

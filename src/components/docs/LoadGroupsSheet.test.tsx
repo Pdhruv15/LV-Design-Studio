@@ -25,6 +25,15 @@ const groups = (): LaGroup[] => [
 ];
 const base = (): LoadAssessment => ({ ...withGroups(newAssessment(DEFAULT_TYPES[0], { gfaM2: 8000, floors: 5 })), groups: groups() });
 
+/** Round figures for hand checks: no coincidence, no spare, generator margin 1. */
+const plain = (more: LaGroup['types'] = []): LoadAssessment => ({
+  ...base(), supply: { ...base().supply, voltage: 400, coincidence: 1, sparePct: 0, genMargin: 1 },
+  groups: [
+    { id: 'f', name: 'Flats', kind: 'units', pf: 0.8, uf: 0.5, df: 1, types: [{ id: 'f1', label: '2-bed', qty: 2, rows: [{ id: 'p1', label: 'Load', kw: 10, essentialPct: 50 }] }, ...more] },
+    { id: 'p', name: 'Pumps', kind: 'services', pf: 1, uf: 1, df: 1, types: [{ id: 'p1t', label: 'Services', qty: 1, rows: [{ id: 'p2', label: 'Pump', kw: 30, essentialPct: 100 }] }] }
+  ]
+});
+
 let latest: LoadAssessment;
 function Harness({ start }: { start: LoadAssessment }) {
   const [a, setA] = useState(start);
@@ -42,21 +51,93 @@ describe('Load groups: summary and sheets', () => {
     const text = host.textContent!;
     expect(text).toContain('Villas');
     expect(text).toContain('Common services');
-    expect(text).toContain('All groups');
-    expect(text).toContain('Site maximum demand');
-    expect(text).toContain('Generator required');
-    expect(host.querySelectorAll('.lg-table tbody tr').length).toBe(11); // two groups, the sum, eight site rows
+    expect(text).toContain('Sum of groups');
+    expect(text).toContain('Maximum demand (sum × coincidence × (1 + spare))');
+    expect(text).toContain('Standby generator required');
+    expect(host.querySelectorAll('.lg-sum tbody tr').length).toBe(3); // two groups and the sum
+    expect(host.querySelectorAll('.lg-res tbody tr').length).toBe(12); // the project maximum demand, apart from the groups
+  });
+
+  it('the short table has the columns of the approved layout, with hand-checkable figures', async () => {
+    await show(plain());
+    expect([...host.querySelectorAll('.lg-sum th')].map((c) => c.textContent)).toEqual(['Group', 'Description', 'Qty', 'Per unit connected kW', 'Per unit diversified kVA', 'Total connected kW', 'Total diversified kVA', 'Total diversified kW', 'Essential %', 'Essential kVA', 'Essential kW', 'Share of MD', 'Remarks']);
+    const rows = [...host.querySelectorAll('.lg-sum tbody tr')].map((tr) => [...tr.querySelectorAll('td')].map((c) => c.textContent));
+    // Flats: 2 × 10 kW at PF 0.8, demand 0.5 → 6.25 kVA and 5 kW each; half of it on the generator.
+    // Pumps: one 30 kW at PF 1, demand and diversity 1, all on the generator.
+    expect(rows[0].slice(0, 12)).toEqual(['A', 'Flats', '2', '10.00', '6.25', '20', '13', '10', '50 %', '6', '5', '29 %']);
+    expect(rows[1].slice(0, 12)).toEqual(['B', 'Pumps', '1', '30.00', '30.00', '30', '30', '30', '100 %', '30', '30', '71 %']);
+    expect(rows[2].slice(0, 9)).toEqual(['Sum of groups', '50', '43', '40', '85 %', '36', '35', '100 %', '']);
+  });
+
+  it('lists the project maximum demand in order; typing the spare moves the spare rows', async () => {
+    await show(plain());
+    const rows = () => [...host.querySelectorAll('.lg-res tbody tr')].map((tr) => [...tr.querySelectorAll('td')].map((c) => (c.querySelector('input') as HTMLInputElement | null)?.value ?? c.textContent));
+    expect(rows()).toEqual([
+      ['Sum of groups, diversified', '43', 'kVA'],
+      ['Project coincidence factor', '1', ''],
+      ['Spare / future growth', '0', '%'],
+      ['Spare load', '0', 'kVA'],
+      ['Spare load', '0', 'kW'],
+      ['Maximum demand (sum × coincidence × (1 + spare))', '43', 'kVA'],
+      ['Maximum demand (each item at its own power factor)', '40', 'kW'],
+      ['Overall power factor', '0.94', ''],
+      ['Rated current at 400 V, three-phase', '61', 'A'],
+      ['Essential load, all groups', '36', 'kVA'],
+      ['Essential load, all groups', '35', 'kW'],
+      ['Standby generator required (essential kVA × margin 1.00; without spare and coincidence)', '36', 'kVA']
+    ]);
+    await type(host.querySelectorAll('.lg-res input.bi-num')[1] as HTMLInputElement, '20');
+    expect(rows().slice(3, 7).map((c) => c[1])).toEqual(['9', '8', '51', '48']); // 20 % of 42.5 kVA and 40 kW
+    expect(rows()[11][1]).toBe('36'); // the generator takes no spare
+  });
+
+  it('a group sheet gives the essential load and the group total in kW too, and names the unit types', async () => {
+    await show(plain([{ id: 'f2', label: '3-bed', qty: 1, rows: [{ id: 'p3', label: 'Load', kw: 16 }] }]));
+    await click(tab('Flats'));
+    expect([...host.querySelectorAll('.lg-res tbody tr')].map((tr) => [...tr.querySelectorAll('td')].map((c) => c.textContent))).toEqual([
+      ['Sub total — A · one 2-bed', '6.25', 'kVA'],
+      ['Same, in kW (each item at its own power factor)', '5.00', 'kW'],
+      ['Essential load on the standby generator', '3.13', 'kVA'],
+      ['Essential load, in kW', '2.50', 'kW'],
+      ['Group total — A · 3 units (2 × 2-bed, 1 × 3-bed)', '22.50', 'kVA'],
+      ['Same, in kW', '18.00', 'kW'],
+      ['Essential load of the group', '6.25', 'kVA'],
+      ['Essential load of the group, in kW', '5.00', 'kW']
+    ]);
+    await click([...host.querySelectorAll('.bi-actions .chip')].find((c) => c.textContent === 'Essential load')!);
+    expect(host.querySelector('.lg-res')!.textContent).not.toContain('Essential');
+    expect(host.querySelector('.lg-res')!.textContent).toContain('Same, in kW18.00');
+  });
+
+  it('a remark typed on the Summary is kept on its group', async () => {
+    await show(base());
+    await type(host.querySelector('.lg-sum textarea') as unknown as HTMLInputElement, 'Same factors for all villas');
+    expect(latest.groups![0].remarks).toBe('Same factors for all villas');
+  });
+
+  it('offers Export Excel on a group sheet only when it is given, with the group and its letter', async () => {
+    const button = () => [...host.querySelectorAll('.bi-actions .chip')].find((c) => c.textContent === 'Export Excel');
+    await show(base());
+    await click(tab('Common services'));
+    expect(button()).toBeUndefined();
+    act(() => root.unmount());
+    const onExport = vi.fn();
+    const a = base();
+    await act(async () => { root = createRoot(host); root.render(<LoadGroupsSheet a={a} r={assess(a)} onChange={() => {}} onExportGroup={onExport} />); });
+    await click(tab('Common services'));
+    await click(button()!);
+    expect(onExport).toHaveBeenCalledWith(a.groups![1], 'B');
   });
 
   it('the site coincidence and spare are typed on the Summary and move the site maximum demand', async () => {
     await show(base());
     const before = assess(latest).mdKva;
-    const nums = [...host.querySelectorAll('.lg-table input.bi-num')] as HTMLInputElement[];
+    const nums = [...host.querySelectorAll('.lg-res input.bi-num')] as HTMLInputElement[];
     expect(nums).toHaveLength(2); // coincidence, spare
     await type(nums[0], '0.5');
     expect(latest.supply.coincidence).toBe(0.5);
     expect(assess(latest).mdKva).toBeLessThan(before);
-    await type([...host.querySelectorAll('.lg-table input.bi-num')][1] as HTMLInputElement, '20');
+    await type([...host.querySelectorAll('.lg-res input.bi-num')][1] as HTMLInputElement, '20');
     expect(latest.supply.sparePct).toBe(20);
   });
 
@@ -150,17 +231,17 @@ describe('Load assessment page on group sheets', () => {
   const project = (a?: LoadAssessment): Project => ({ ...sampleProject, building: undefined, loadAssessment: a });
   const view = async (p: Project, onChange: (p: Project) => void) => { await act(async () => { root = createRoot(host); root.render(<LoadAssessmentView project={p} onChange={onChange} onStatus={() => {}} />); }); };
 
-  it('shows the three steps as tabs; the result strip stays on every tab', async () => {
+  it('shows the three steps as tabs; the result strip is on the third tab only', async () => {
     const a = withGroups(newAssessment(DEFAULT_TYPES[0], { gfaM2: 9000, floors: 6 }));
     await view(project(a), vi.fn());
     const tabs = () => [...host.querySelectorAll('[role=tab]')].filter((t) => t.closest('.la-tabs'));
     expect(tabs().map((t) => t.textContent)).toEqual(['1Building type', '2Load groups', '3Maximum demand & supply']);
     expect(host.textContent).toContain('Building type sets the space mix');
-    expect(host.textContent).not.toContain('Site coincidence factor');
-    for (const [i, text] of [[1, 'Site coincidence factor'], [2, 'Supply settings']] as const) {
+    expect(host.textContent).not.toContain('Project coincidence factor');
+    for (const [i, text] of [[1, 'Project coincidence factor'], [2, 'Supply settings']] as const) {
       await act(async () => { (tabs()[i] as HTMLElement).click(); });
       expect(host.textContent).toContain(text);
-      expect(host.textContent).toContain('Maximum demand kVA');
+      expect(host.textContent!.includes('Maximum demand kVA')).toBe(i === 2);
       expect(tabs()[i].getAttribute('aria-selected')).toBe('true');
     }
   });

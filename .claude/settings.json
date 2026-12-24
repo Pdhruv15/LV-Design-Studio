@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "ask": [
+      "Read(~/Documents/**)",
+      "Edit(~/Documents/**)",
+      "Read(~/Downloads/**)",
+      "Edit(~/Downloads/**)",
+      "Read(~/Desktop/**)",
+      "Edit(~/Desktop/**)",
+      "Read(~/Pictures/**)",
+      "Edit(~/Pictures/**)",
+      "Read(~/Movies/**)",
+      "Edit(~/Movies/**)",
+      "Read(~/Music/**)",
+      "Edit(~/Music/**)",
+      "Read(~/Library/Mobile Documents/**)",
+      "Edit(~/Library/Mobile Documents/**)",
+      "Read(~/Library/CloudStorage/**)",
+      "Edit(~/Library/CloudStorage/**)",
+      "Read(//Volumes/**)",
+      "Edit(//Volumes/**)"
+    ]
+  }
+}
