@@ -227,6 +227,13 @@ describe('Design CAD ribbon: sub-tabs by use', () => {
     expect(launch.getAttribute('aria-pressed')).toBe('false');
     click(launch);
     expect(cad.onProps).toHaveBeenCalledTimes(1);
+
+    // Loaded .lin linetypes appear after the built-ins in the ribbon linetype dropdown.
+    rerender({ info: { ...INFO, linetypes: ['FENCE_A', 'CABLE_X'] } });
+    const ltLoaded = document.querySelector('select[aria-label="Linetype of new objects"]') as HTMLSelectElement;
+    expect([...ltLoaded.options].map((o) => o.textContent).slice(-2)).toEqual(['FENCE_A', 'CABLE_X']);
+    act(() => { ltLoaded.value = 'FENCE_A'; ltLoaded.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect(cad.onSetProps).toHaveBeenLastCalledWith({ lt: 'FENCE_A' });
   });
 });
 

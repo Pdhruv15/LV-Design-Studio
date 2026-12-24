@@ -267,6 +267,17 @@ describe('plan sheets (Design CAD → Sheets → Plans)', () => {
       expect(halfSvg).toContain('stroke-dasharray="6 1.5 1 1.5"');
     });
 
+    it('prints loaded .lin linetypes on plan sheets with LTSCALE and updates existing objects when reloaded', () => {
+      const customLine: SketchItem = { id: 'CL1', kind: 'line', layer: 'LV-SKETCH', pts: [[1000, 1000], [15000, 1000]], lt: 'BORDER_P' };
+      const p1: Project = { ...drawn(villa(), [customLine]), cadLinetypes: [{ name: 'BORDER_P', pattern: [10, -4, 0, -4] }] };
+      expect(svgOf(p1)).toContain('stroke-dasharray="10 4 0.5 4"');
+      expect(svgOf({ ...p1, cadLayerFile: { 'gf.dwg': { ltScale: 2 } } })).toContain('stroke-dasharray="20 8 1 8"');
+      // Reloading BORDER_P with a new pattern changes what already-drawn objects print.
+      const p2: Project = { ...p1, cadLinetypes: [{ name: 'BORDER_P', pattern: [14, -2] }] };
+      expect(svgOf(p2)).toContain('stroke-dasharray="14 2"');
+      expect(svgOf(p2)).not.toContain('stroke-dasharray="10 4 0.5 4"');
+    });
+
     it('prints a dimension of a style at its paper sizes, with its length measured in its unit', () => {
       const dim: SketchItem = { id: 'D1', kind: 'dim', layer: 'LV-ANNO', pts: [[0, 0], [20000, 0], [10000, -1000]], h: 200, look: { arrow: 'closed', size: 250, off: 60, ext: 125, unit: 'mm', decimals: 0 } };
       const g = /<g class="drawn" clip-path="url\(#dw-[\w-]+\)">(.*?)<\/g>/.exec(svgOf(drawn(villa(), [dim])))![1];

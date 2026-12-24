@@ -344,6 +344,15 @@ describe('hatches: islands, origin and what they save', () => {
     // Block definitions forward LTSCALE to their inner shapes too.
     const [blk] = blockDefsOut([{ name: 'B1', items: [{ id: 'bi', ...line, lt: 'dashed' }] }], 0.001, 2);
     expect(blk.items![0]).toMatchObject({ lt: 'DASHED', ltdash: [1200, -600], ltscale: 2 });
+    // Loaded .lin linetypes preserve canonical name, signed dash/gap/dot pattern (0 stays 0) and LTSCALE.
+    const loaded = [{ name: 'BORDER_X', pattern: [12, -3, 0, -3] }];
+    const [c1] = shapesOut([{ id: 'c1', ...line, lt: 'BORDER_X' }], 0.001, [], 1, loaded);
+    expect(c1).toMatchObject({ lt: 'BORDER_X', ltdash: [1200, -300, 0, -300] });
+    expect(c1.ltscale).toBeUndefined();
+    const [c2] = shapesOut([{ id: 'c2', ...line, lt: 'BORDER_X' }], 0.001, [], 2, loaded);
+    expect(c2).toMatchObject({ lt: 'BORDER_X', ltdash: [2400, -600, 0, -600], ltscale: 2 });
+    const [blkCustom] = blockDefsOut([{ name: 'B2', items: [{ id: 'bi2', ...line, lt: 'BORDER_X' }] }], 0.001, 1, loaded);
+    expect(blkCustom.items![0]).toMatchObject({ lt: 'BORDER_X', ltdash: [1200, -300, 0, -300] });
   });
 });
 

@@ -633,7 +633,7 @@ function planValues(p: Project, s: DrawingSheet): unknown {
   const plan = plotOf(p, s).drawn === false ? undefined : planOfLevel(p, { building: s.buildingId ?? '', level: s.levelId ?? '' });
   const drawn = plan ? sketchOf(p, plan.file).filter((it) => !it.tray && !it.cable) : [];
   const lt = plan ? ltScaleOf(p, plan.file) : 1;
-  const withDrawn = drawn.length ? [...v, [drawn, layerStylesOf(p, plan!.file), p.cadAnno, planScale(p, plan!.file, plan!.units).factor, ...(lt !== 1 ? [lt] : [])]] : v;
+  const withDrawn = drawn.length ? [...v, [drawn, layerStylesOf(p, plan!.file), p.cadAnno, planScale(p, plan!.file, plan!.units).factor, ...(lt !== 1 ? [lt] : []), ...(p.cadLinetypes?.length ? [p.cadLinetypes] : [])]] : v;
   // The references it prints (their placing and layers, not their lines), only where there are some.
   const level = planOfLevel(p, { building: s.buildingId ?? '', level: s.levelId ?? '' });
   const refs = level ? refsOf(p, level.file).filter((r) => r.print && !r.unloaded) : [];

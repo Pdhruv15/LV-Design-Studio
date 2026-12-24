@@ -1,5 +1,6 @@
 import { colourLabel, indexColour, parseColour } from '../../model/cadColours';
-import { LINETYPE_IDS, LINETYPES, LINEWEIGHTS, type LinetypeId } from '../../model/cadLayerStyle';
+import { LINETYPE_IDS, LINETYPES, LINEWEIGHTS, linetypeLabelOf, type LinetypeId } from '../../model/cadLayerStyle';
+import { customLinetypeOf, type CustomLinetype } from '../../model/cadLinetypes';
 
 /** Pure helpers for Design CAD's typed object-property and linetype-scale commands:
  * COLOR (COL, COLOUR), LINETYPE (LT, LTYPE), LWEIGHT (LW, LINEWEIGHT), and LTSCALE (LTS). */
@@ -62,26 +63,31 @@ export function parseColorInput(raw: string): { ok: true; color: string | undefi
 
 // ---- LINETYPE (LT, LTYPE)
 
-export function linetypeLabel(lt: LinetypeId | undefined): string {
-  return lt ? LINETYPES[lt].label : 'ByLayer';
+export function linetypeLabel(lt: LinetypeId | undefined, loaded?: readonly CustomLinetype[]): string {
+  return linetypeLabelOf(lt, loaded);
 }
 
-export function linetypePrompt(current: LinetypeId | undefined): string {
-  return `LINETYPE  Enter linetype name (? to list) or [ByLayer] <${linetypeLabel(current)}>:`;
+export function linetypePrompt(current: LinetypeId | undefined, loaded?: readonly CustomLinetype[]): string {
+  return `LINETYPE  Enter linetype name (? to list) or [ByLayer] <${linetypeLabel(current, loaded)}>:`;
 }
 
-export function linetypeListText(): string {
-  return `LINETYPE  Available linetypes: ByLayer, ${LINETYPE_IDS.map((id) => LINETYPES[id].label).join(', ')}.`;
+export function linetypeListText(loaded?: readonly CustomLinetype[]): string {
+  const names = [...LINETYPE_IDS.map((id) => LINETYPES[id].label), ...(loaded ?? []).map((lt) => lt.name)];
+  return `LINETYPE  Available linetypes: ByLayer, ${names.join(', ')}.`;
 }
 
-export function parseLinetypeInput(raw: string): { kind: 'list' } | { kind: 'set'; lt: LinetypeId | undefined } | { kind: 'invalid' } {
+export function parseLinetypeInput(raw: string, loaded?: readonly CustomLinetype[]): { kind: 'list' } | { kind: 'load' } | { kind: 'set'; lt: LinetypeId | undefined } | { kind: 'invalid' } {
   const t = raw.trim();
   if (!t) return { kind: 'invalid' };
   if (t === '?') return { kind: 'list' };
+  const low = t.toLowerCase();
+  if (low === 'l' || low === 'load') return { kind: 'load' };
   if (isByLayer(t)) return { kind: 'set', lt: undefined };
-  const norm = t.toLowerCase().replace(/[\s_-]+/g, '').replace(/^centre$/, 'center');
+  const norm = low.replace(/[\s_-]+/g, '').replace(/^centre$/, 'center');
   const hit = LINETYPE_IDS.find((id) => id === norm || LINETYPES[id].label.toLowerCase().replace(/\s+/g, '') === norm);
-  return hit ? { kind: 'set', lt: hit } : { kind: 'invalid' };
+  if (hit) return { kind: 'set', lt: hit };
+  const custom = customLinetypeOf(loaded, t);
+  return custom ? { kind: 'set', lt: custom.name } : { kind: 'invalid' };
 }
 
 // ---- LWEIGHT (LW, LINEWEIGHT)

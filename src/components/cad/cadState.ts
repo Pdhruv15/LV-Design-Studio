@@ -82,6 +82,8 @@ export interface CadRibbonInfo {
   current: string;
   picked: number;
   props: { [K in keyof ObjectProps]: ObjectProps[K] | 'varies' };
+  /** Loaded .lin linetype names of the project (listed after the built-ins in the ribbon dropdown). */
+  linetypes?: string[];
   /** The drawing's own blocks, for Insert's arrow (S10 of the 2D gap plan). */
   blocks: string[];
   /** The multileader styles and the current one, for the Annotate list. */

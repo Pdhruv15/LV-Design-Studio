@@ -1708,7 +1708,8 @@ export default function Ribbon({ tab: tabProp, onTab, a, only }: { tab: RibbonTa
         <span className="pv" aria-hidden />
         <select aria-label={`Linetype of ${target}`} disabled={!info} value={pv?.lt === 'varies' ? VARIES : pv?.lt ?? ''} onChange={(e) => { if (e.target.value !== VARIES) a.cad?.onSetProps?.({ lt: (e.target.value || undefined) as LinetypeId | undefined }); }}>
           {pv?.lt === 'varies' && <option value={VARIES} disabled>varies</option>}
-          <option value="">ByLayer</option>{LINETYPE_IDS.map((l) => <option key={l} value={l}>{LINETYPES[l].label}</option>)}
+          <option value="">ByLayer</option>{LINETYPE_IDS.map((l) => <option key={l} value={l}>{LINETYPES[l].label}</option>)}{(info?.linetypes ?? []).map((name) => <option key={name} value={name}>{name}</option>)}
+          {pv?.lt && pv.lt !== 'varies' && !(pv.lt in LINETYPES) && !(info?.linetypes ?? []).includes(pv.lt) && <option value={pv.lt}>{pv.lt}</option>}
         </select>
       </label>
       <label className="ribbon-prop" title={`Lineweight of ${target}`}>

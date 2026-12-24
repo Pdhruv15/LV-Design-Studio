@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.579', date: '2026-12-24',
+    items: [
+      { title: 'Design CAD: load .lin linetype files', text: 'Type LINETYPE (or LT) then L to load simple dash, gap and dot linetypes from a .lin file offline (linetypes containing text or shapes are skipped and reported by name). Loaded linetypes save with the project in one undo step, keep built-in names untouched, replace their pattern when reloaded, and appear after the built-ins in LINETYPE, ?, Properties, the ribbon and the Layer manager. They work on screen (with LTSCALE), on layers and objects, in Match properties, copy and paste between projects, plan sheets, layouts and PDFs, saved DXF and DWG copies, Purge, and when opening drawings with matching linetype names.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
     version: '2.577', date: '2026-12-23',
     items: [
       { title: 'Design CAD: COLOR, LINETYPE, LWEIGHT and LTSCALE commands', text: 'You can now set object colour, linetype and lineweight from the command line: COLOR (COL, COLOUR) accepts BYLAYER, a colour index 1–255, standard colour names or R,G,B; LINETYPE (LT, LTYPE) accepts BYLAYER or any of the app\'s linetypes (? lists them); LWEIGHT (LW, LINEWEIGHT) accepts BYLAYER or a width in mm snapped to the app\'s list. LTSCALE (LTS) sets a positive linetype scale per drawing file (default 1), scaling drawn dashes on screen, on plan sheets and layouts (PDF), and in saved DXF and DWG copies without rescaling an opened drawing\'s own linetypes.', action: 'cad', actionLabel: 'Open Design CAD' }

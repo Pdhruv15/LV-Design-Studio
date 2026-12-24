@@ -164,4 +164,110 @@ describe('Design CAD typed object-property and LTSCALE commands', () => {
     expect(hist(1)).toBe('*Cancel*');
     expect(onChange).toHaveBeenCalledTimes(3);
   });
+
+  it('LINETYPE L loads a .lin file in one undo step, updates existing objects on reload, lists in ?, dropdowns and layer manager', async () => {
+    // Host with single-step undo history to verify one undo removes a load completely.
+    const stack: Project[] = [villa];
+    let undoFn: (() => void) | undefined;
+    function UndoHost() {
+      const cad = useCad(useCadDocs('p1'));
+      const [idx, setIdx] = useState(0);
+      const cur = stack[idx];
+      project = cur;
+      state = cad;
+      undoFn = () => setIdx((i) => Math.max(0, i - 1));
+      const sheetUi = useSheetUi();
+      return (
+        <CadPage
+          cad={cad}
+          project={cur}
+          onChange={(next, msg) => {
+            stack.splice(idx + 1, stack.length, next);
+            setIdx(idx + 1);
+            onChange(next, msg);
+          }}
+          onStatus={() => {}}
+          sheetUi={sheetUi}
+          draft={DRAFT_DEFAULTS}
+        />
+      );
+    }
+    act(() => root.render(<UndoHost />));
+    await until(() => state.view?.file === FILE);
+
+    const pickLin = async (name: string, content: string) => {
+      const input = document.querySelector('input[aria-label="Linetype file"]') as HTMLInputElement;
+      expect(input).not.toBeNull();
+      const clickSpy = vi.spyOn(input, 'click').mockImplementation(() => {});
+      await command('LINETYPE');
+      await command('L');
+      expect(clickSpy).toHaveBeenCalledTimes(1);
+      clickSpy.mockRestore();
+      const file = { name, size: content.length, text: async () => content } as unknown as File;
+      Object.defineProperty(input, 'files', { configurable: true, value: [file] });
+      await act(async () => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+    };
+
+    const lin1 = [
+      '; Made-up test linetypes',
+      '*DASHED,Try to overwrite built-in',
+      'A,20,-5',
+      '*SITE_FENCE,Long dash dot',
+      'A,10,-4,0,-4',
+      '*COMPLEX_GAS,Text linetype',
+      'A,10,-3,["GAS",STANDARD,S=2,R=0,X=-1,Y=-1],-3'
+    ].join('\n');
+
+    onChange.mockClear();
+    await pickLin('site.lin', lin1);
+    expect(onChange).toHaveBeenCalledTimes(1); // one undo step
+    expect(project.cadLinetypes).toEqual([{ name: 'SITE_FENCE', description: 'Long dash dot', pattern: [10, -4, 0, -4] }]);
+    expect(hist(1)).toContain('built-in kept: DASHED');
+    expect(hist(1)).toContain('skipped text/shape: COMPLEX_GAS');
+
+    // One undo removes the load cleanly.
+    act(() => undoFn?.());
+    expect(project.cadLinetypes).toBeUndefined();
+
+    // Load again, verify ? lists it after built-ins, ribbonInfo exposes it, and LINETYPE sets it.
+    await pickLin('site.lin', lin1);
+    expect(project.cadLinetypes?.map((l) => l.name)).toEqual(['SITE_FENCE']);
+    expect(state.ribbonInfo?.linetypes).toEqual(['SITE_FENCE']);
+
+    await command('LT');
+    await command('?');
+    expect(hist(2)).toBe('LINETYPE  Available linetypes: ByLayer, Continuous, Dashed, Hidden, Center, Dot, Dash dot, Phantom, SITE_FENCE.');
+    await command('site_fence');
+    expect(newPropsOf(project, FILE).lt).toBe('SITE_FENCE');
+
+    // Properties palette lists SITE_FENCE after the built-ins.
+    const propSelect = document.querySelector('select[aria-label="Linetype of new objects"]') as HTMLSelectElement;
+    expect(propSelect).not.toBeNull();
+    expect([...propSelect.options].map((o) => o.textContent).slice(-1)).toEqual(['SITE_FENCE']);
+    expect(propSelect.value).toBe('SITE_FENCE');
+
+    // Layer manager palette lists SITE_FENCE after the built-ins.
+    await command('LM');
+    const layerLtBtn = document.querySelector('button[aria-label="LV-SKETCH linetype"]') as HTMLButtonElement;
+    expect(layerLtBtn).not.toBeNull();
+    act(() => layerLtBtn.click());
+    const lb = document.querySelector('[role="listbox"][aria-label="LV-SKETCH linetype list"]')!;
+    expect([...lb.querySelectorAll('[role="option"]')].map((el) => el.textContent).slice(-1)).toEqual(['SITE_FENCE']);
+
+    // Draw a line using SITE_FENCE, then reload site.lin with an updated pattern: the already-drawn object's effective pattern updates.
+    const { sketchOf } = await import('../../model/cadSketch');
+    const { effective } = await import('../../model/cadLayerStyle');
+    await command('LINE');
+    await command('0,0');
+    await command('5000,0');
+    await command('');
+    expect(sketchOf(project, FILE)).toHaveLength(1);
+    expect(sketchOf(project, FILE)[0].lt).toBe('SITE_FENCE');
+    expect(effective(sketchOf(project, FILE)[0], {}, project.cadLinetypes).dash).toEqual([10, 4, 0.5, 4]);
+    const lin2 = '*SITE_FENCE,Updated pattern\nA,16,-6\n';
+    await pickLin('site.lin', lin2);
+    expect(project.cadLinetypes).toEqual([{ name: 'SITE_FENCE', description: 'Updated pattern', pattern: [16, -6] }]);
+    expect(sketchOf(project, FILE)[0].lt).toBe('SITE_FENCE');
+    expect(effective(sketchOf(project, FILE)[0], {}, project.cadLinetypes).dash).toEqual([16, 6]);
+  });
 });
