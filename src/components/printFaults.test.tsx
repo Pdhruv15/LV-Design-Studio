@@ -39,10 +39,10 @@ describe('printed sheets', () => {
 
   it('show the whole number of the sheet a way goes to', () => {
     const f = sampleProject.feeders.find((x) => !x.feedsBoardId && x.boardId === 'SMDB-FF')!;
-    const p = { ...sampleProject, feeders: sampleProject.feeders.map((x) => (x.id === f.id ? { ...x, name: 'To MCC-15 — sheet E-SLD-012' } : x)) };
+    const p = { ...sampleProject, feeders: sampleProject.feeders.map((x) => (x.id === f.id ? { ...x, name: 'To MCC-A — sheet E-007' } : x)) };
     const texts = [...system(p).querySelectorAll('text')].map((t) => t.textContent);
-    expect(texts).toContain('To MCC-15');
-    expect(texts).toContain('sheet E-SLD-012');
+    expect(texts).toContain('To MCC-A');
+    expect(texts).toContain('sheet E-007');
   });
 
   it('print a way\'s name of up to 26 letters whole, squeezed into its slot', () => {
