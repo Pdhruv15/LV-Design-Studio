@@ -27,8 +27,10 @@ describe('MV tree', () => {
   beforeEach(() => { localStorage.clear(); [status, picked, schedule, sld].forEach((f) => f.mockReset()); last = base; host = document.createElement('div'); document.body.appendChild(host); root = createRoot(host); });
   afterEach(() => { act(() => root.unmount()); document.body.innerHTML = ''; });
 
+  let start = base;
+  beforeEach(() => { start = base; });
   function Harness() {
-    const [project, setProject] = useState(base);
+    const [project, setProject] = useState(start);
     return <MvTree project={project} onChange={(p) => { last = p; setProject(p); }} onStatus={status} onPick={picked} onOpenSchedule={schedule} onShowOnSld={sld} />;
   }
   const draw = () => act(() => root.render(<Harness />));
@@ -45,6 +47,23 @@ describe('MV tree', () => {
   });
   const items = () => [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
   const item = (label: string) => items().find((b) => b.textContent!.startsWith(label))!;
+
+  it('says feeder, not ring, for a radial loop', () => {
+    start = { ...base, mvLoops: [{ id: 'LOOP-1', name: 'Loop A', networkType: 'radial' }, base.mvLoops![1]] };
+    draw();
+    expect(node('loop:LOOP-1').textContent).toContain('feeder');
+    expect(node('loop:LOOP-2').textContent).toContain('ring');
+    click(node('ss:SS-1'));
+    expect([...host.querySelectorAll('button')].map((b) => b.title)).toEqual(expect.arrayContaining(['Move up in feeder (Alt+↑)', 'Move down in feeder (Alt+↓)']));
+    right(node('ss:SS-1'));
+    expect(item('Move up in feeder')).toBeDefined();
+    expect(item('Move down in feeder')).toBeDefined();
+    expect(host.querySelector('[role="tree"]')!.getAttribute('aria-label')).toContain('in the feeder');
+    // Dropping a substation before the one it is already before is refused in the same words.
+    evt(node('ss:SS-1'), 'dragstart');
+    evt(node('ss:SS-2'), 'dragover');
+    expect(node('ss:SS-2').title).toBe('It is there already, or not on the same feeder');
+  });
 
   it('draws the grid, loops, substations and generators; RMUs start closed under a substation', () => {
     draw();

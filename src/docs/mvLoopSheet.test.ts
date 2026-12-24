@@ -34,95 +34,95 @@ describe('MV loops sheet', () => {
   it('has a row per named loop and a blank row; the unnamed default rings are not rows', () => {
     const s = buildMvLoopSheet(base);
     expect(s.rows.map((r) => (r.type === 'loop' ? r.loop.loopId : 'blank'))).toEqual(['LOOP-1', 'LOOP-2', 'LOOP-3', 'blank']);
-    expect(s.cols).toHaveLength(14);
-    expect(s.groups.map((g) => g.colspan)).toEqual([4, 3, 3, 2, 2]);
+    expect(s.cols).toHaveLength(15);
+    expect(s.groups.map((g) => g.colspan)).toEqual([5, 3, 3, 2, 2]);
     expect(buildMvLoopSheet({ ...base, mvLoops: undefined }).rows.map((r) => r.type)).toEqual(['blank']);
   });
 
   it('writes the loop: feed, section, cable, what is on it, the ring currents and the N/O', () => {
     const s = buildMvLoopSheet(base);
-    expect(s.data[0].slice(0, 9)).toEqual(['Loop A', 'Grid A', '—', '11', '3C × 240 mm²', '400', '1,850', '2', '2']);
-    expect(s.data[0][9]).toBe('1,000');
-    expect(s.data[0][10]).toMatch(/^\d+\.\d \/ \d+\.\d$/);
-    expect(s.data[0][11]).toMatch(/^\d+\.\d$/);
-    expect(s.data[0][12]).toBe('RMU-2 R2');
-    expect(s.data[1].slice(0, 3)).toEqual(['Loop B', 'Grid B · MV switchboard', 'B']);
-    expect(s.data[1][10]).toBe('—');
-    expect(s.data[1][12]).toBe('—');
-    expect(s.data[2].slice(7, 13)).toEqual(['0', '0', '—', '—', '—', '—']);
+    expect(s.data[0].slice(0, 10)).toEqual(['Loop A', 'Open ring', 'Grid A', '—', '11', '3C × 240 mm²', '400', '1,850', '2', '2']);
+    expect(s.data[0][10]).toBe('1,000');
+    expect(s.data[0][11]).toMatch(/^\d+\.\d \/ \d+\.\d$/);
+    expect(s.data[0][12]).toMatch(/^\d+\.\d$/);
+    expect(s.data[0][13]).toBe('RMU-2 R2');
+    expect(s.data[1].slice(0, 4)).toEqual(['Loop B', 'Open ring', 'Grid B · MV switchboard', 'B']);
+    expect(s.data[1][11]).toBe('—');
+    expect(s.data[1][13]).toBe('—');
+    expect(s.data[2].slice(8, 14)).toEqual(['0', '0', '—', '—', '—', '—']);
   });
 
   it('shows a loop kV that is not stored muted, and the section as a grey dash unless fed from the MV switchboard', () => {
     const s = buildMvLoopSheet(base);
-    expect(s.data[1][3]).toBe('11');
-    expect(s.styles[cellName(3, 1)]).toBe(STYLE.muted);
-    expect(s.styles[cellName(3, 0)]).toBeUndefined();
-    expect(s.styles[cellName(2, 0)]).toBe(STYLE.calc);
-    expect(s.styles[cellName(2, 1)]).toBeUndefined();
+    expect(s.data[1][4]).toBe('11');
+    expect(s.styles[cellName(4, 1)]).toBe(STYLE.muted);
+    expect(s.styles[cellName(4, 0)]).toBeUndefined();
+    expect(s.styles[cellName(3, 0)]).toBe(STYLE.calc);
+    expect(s.styles[cellName(3, 1)]).toBeUndefined();
   });
 
   it('says what is wrong in the status: no N/O, one leg out over the cable, a tick', () => {
     const s = buildMvLoopSheet(base);
-    expect(s.data[0][13]).toBe('✓');
-    expect(s.data[1][13]).toBe('one leg out near cable rating'); // 600 kW is about 31.5 A: 83 % of 38 A
+    expect(s.data[0][14]).toBe('✓');
+    expect(s.data[1][14]).toBe('one leg out near cable rating'); // 600 kW is about 31.5 A: 83 % of 38 A
     const over = buildMvLoopSheet({ ...base, mvLoops: base.mvLoops!.map((l) => (l.id === 'LOOP-2' ? { ...l, ratedA: 10 } : l)) });
-    expect(over.data[1][13]).toBe('one leg out over cable');
+    expect(over.data[1][14]).toBe('one leg out over cable');
     const noNop = buildMvLoopSheet({ ...base, rmus: base.rmus!.map((r) => ({ ...r, normallyOpen: undefined })) });
-    expect(noNop.data[0][13]).toBe('no N/O');
-    expect(s.data[2][13]).toBe('—');
+    expect(noNop.data[0][14]).toBe('no N/O');
+    expect(s.data[2][14]).toBe('—');
   });
 
   it('lists what a loop can be fed from and reads the current feed back as its label', () => {
     expect(loopFeedChoices(base).map((c) => c.label)).toEqual(['Grid A', 'Grid B', 'Grid A · MV switchboard', 'Grid B · MV switchboard', 'Genset 1 (Genset)', 'MDB-1 (1000 kVA)', 'MDB-2 (1000 kVA)', 'MDB-3 (1000 kVA)', 'MDB-4 (1000 kVA)']);
     const fed = { ...base, mvLoops: [{ id: 'L', name: 'X', feedKind: 'mv-source' as const, mvSourceId: 'MVS-1' }, { id: 'M', name: 'Y', feedKind: 'transformer' as const }] };
     const s = buildMvLoopSheet(fed);
-    expect([s.data[0][1], s.data[1][1]]).toEqual(['Genset 1 (Genset)', '—']);
+    expect([s.data[0][2], s.data[1][2]]).toEqual(['Genset 1 (Genset)', '—']);
   });
 
   it('is editable in the loop columns only: not the worked-out ones, the section off the MV switchboard, or a dash', () => {
     const s = buildMvLoopSheet(base);
-    expect([0, 1, 3, 4, 5, 6].every((x) => s.editable(0, x))).toBe(true);
-    expect([7, 8, 9, 10, 11, 12, 13].some((x) => s.editable(0, x))).toBe(false);
-    expect(s.editable(0, 2)).toBe(false);
-    expect(s.editable(1, 2)).toBe(true);
+    expect([0, 1, 2, 4, 5, 6, 7].every((x) => s.editable(0, x))).toBe(true);
+    expect([8, 9, 10, 11, 12, 13, 14].some((x) => s.editable(0, x))).toBe(false);
+    expect(s.editable(0, 3)).toBe(false);
+    expect(s.editable(1, 3)).toBe(true);
     expect(s.editable(3, 0)).toBe(true);
     expect(s.editable(3, 1)).toBe(false);
   });
 
   it('edits name, kV, cable, rated A and length through updateMvLoop', () => {
     expect(loop(edit(base, 0, 0, 'Ring 1').project, 'LOOP-1').name).toBe('Ring 1');
-    expect(loop(edit(base, 0, 3, '22').project, 'LOOP-1').kv).toBe(22);
-    expect(loop(edit(base, 0, 4, '3C × 300 mm²').project, 'LOOP-1').cable).toBe('3C × 300 mm²');
-    expect(loop(edit(base, 0, 5, '630 A').project, 'LOOP-1').ratedA).toBe(630);
-    expect(loop(edit(base, 0, 6, '2,100').project, 'LOOP-1').lengthM).toBe(2100);
-    expect(loop(edit(base, 0, 5, '').project, 'LOOP-1').ratedA).toBeUndefined();
-    expect(loop(edit(base, 1, 3, '11').project, 'LOOP-2').kv).toBe(11); // pins the shown default
-    const bad = edit(base, 0, 5, '-4');
+    expect(loop(edit(base, 0, 4, '22').project, 'LOOP-1').kv).toBe(22);
+    expect(loop(edit(base, 0, 5, '3C × 300 mm²').project, 'LOOP-1').cable).toBe('3C × 300 mm²');
+    expect(loop(edit(base, 0, 6, '630 A').project, 'LOOP-1').ratedA).toBe(630);
+    expect(loop(edit(base, 0, 7, '2,100').project, 'LOOP-1').lengthM).toBe(2100);
+    expect(loop(edit(base, 0, 6, '').project, 'LOOP-1').ratedA).toBeUndefined();
+    expect(loop(edit(base, 1, 4, '11').project, 'LOOP-2').kv).toBe(11); // pins the shown default
+    const bad = edit(base, 0, 6, '-4');
     expect(bad.project).toBe(base);
     expect(bad.rejected[0]).toMatch(/RATED A must be more than 0/);
   });
 
   it('changes the feed as the old Feed type and Source / Bus lists did', () => {
-    const toGen = loop(edit(base, 0, 1, 'Genset 1 (Genset)').project, 'LOOP-1');
+    const toGen = loop(edit(base, 0, 2, 'Genset 1 (Genset)').project, 'LOOP-1');
     expect(toGen).toMatchObject({ feedKind: 'mv-source', mvSourceId: 'MVS-1' });
     expect(toGen.sourceId).toBeUndefined();
-    const toTx = loop(edit(base, 1, 1, 'MDB-3 (1000 kVA)').project, 'LOOP-2');
+    const toTx = loop(edit(base, 1, 2, 'MDB-3 (1000 kVA)').project, 'LOOP-2');
     expect(toTx).toMatchObject({ feedKind: 'transformer', txBoardId: 'MDB-3' });
     expect(toTx.section).toBeUndefined();
     expect(toTx.sourceId).toBeUndefined();
-    const toBus = loop(edit(base, 0, 1, 'Grid B · MV switchboard').project, 'LOOP-1');
+    const toBus = loop(edit(base, 0, 2, 'Grid B · MV switchboard').project, 'LOOP-1');
     expect(toBus).toMatchObject({ feedKind: 'mv-switchboard', sourceId: 'G2', section: 'A' });
-    const toGrid = loop(edit(base, 1, 1, 'Grid A').project, 'LOOP-2');
+    const toGrid = loop(edit(base, 1, 2, 'Grid A').project, 'LOOP-2');
     expect(toGrid).toMatchObject({ feedKind: 'grid' });
     expect(toGrid.sourceId).toBeUndefined();
     expect(toGrid.section).toBeUndefined();
-    expect(edit(base, 0, 1, 'Nowhere').rejected[0]).toMatch(/not a source/);
-    expect(edit(base, 0, 1, '—').project).toBe(base);
+    expect(edit(base, 0, 2, 'Nowhere').rejected[0]).toMatch(/not a source/);
+    expect(edit(base, 0, 2, '—').project).toBe(base);
   });
 
   it('edits the section of a loop on the MV switchboard', () => {
-    expect(loop(edit(base, 1, 2, 'A').project, 'LOOP-2').section).toBe('A');
-    expect(edit(base, 1, 2, 'C').rejected[0]).toMatch(/section is A or B/);
+    expect(loop(edit(base, 1, 3, 'A').project, 'LOOP-2').section).toBe('A');
+    expect(edit(base, 1, 3, 'C').rejected[0]).toMatch(/section is A or B/);
   });
 
   it('a name typed in the blank row adds a loop', () => {

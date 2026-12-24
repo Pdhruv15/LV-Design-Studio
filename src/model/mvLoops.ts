@@ -4,6 +4,8 @@ import { rmuRecord, rmuWays } from '../calc/hvSupply';
 import { boardTotals } from '../calc/summary';
 import { mvPlan, type RmuItem } from '../diagram/mvArrangement';
 import { updateRmu } from './hvSupply';
+import { cutOffText, networkTypeOf, radialOpening } from './mvRadial';
+import { txUnits } from './earthingPlan';
 import { mainBoards } from './transformers';
 import { substationRows } from './substations';
 
@@ -96,13 +98,23 @@ export function setLoopNormallyOpen(
   return updateRmu(p, target, { normallyOpen: way });
 }
 
-export interface LoopCheck { status: Status; text: string }
+/** `note` is neutral: something to know, not a pass, warning or failure. */
+export interface LoopCheck {
+  status: Status | 'note';
+  text: string;
+  /** What the check is about, for the sheets' own short words. */
+  code: 'no-source' | 'no-transformer' | 'no-nop' | 'many-nop' | 'nop' | 'closed-nop' | 'closed-note' | 'radial' | 'radial-cut' | 'feeder-load' | 'loop-load';
+}
 
 export interface LoopSummary {
   /** Loop id when named (`MvLoop.id`), or undefined for an unnamed default ring. */
   loopId?: string;
   name: string;
   feedKind: NonNullable<MvLoop['feedKind']>;
+  /** The loop's network type; absent = open ring. */
+  networkType?: MvLoop['networkType'];
+  /** Radial feeder with RMUs only: the current of the part still fed (all of it with no switch open). */
+  feederCurrentA?: number;
   /** Human-readable description of what feeds this loop (e.g. "GRID-1 (11 kV)", "Solar PV (5000 kVA)", "TX-1 (MDB-1)"). */
   feedLabel: string;
   sourceId?: string;
@@ -116,7 +128,7 @@ export interface LoopSummary {
   transformers: string[];
   installedTxKva: number;
   demandKva: number;
-  /** Normal-mode currents (A) on Leg 1 (left of N/O) and Leg 2 (right of N/O), when one N/O point is set. */
+  /** Open ring only. Normal-mode currents (A) on Leg 1 (left of N/O) and Leg 2 (right of N/O), when one N/O point is set. */
   leg1CurrentA?: number;
   leg2CurrentA?: number;
   /** Full-loop current (A) at MV if one leg feeds the entire loop (N−1 contingency). */
@@ -136,6 +148,8 @@ export function loopSummaries(project: Project): LoopSummary[] {
   const sources = project.gridSources ?? [];
   const defaultKv = sources[0]?.kv && sources[0].kv > 0 ? sources[0].kv : 11;
   const seenLoops = new Set<string>();
+  // Only radial feeders need the transformer units, and they are not free to work out.
+  let unitsMemo: Map<string, number> | undefined;
   const out: LoopSummary[] = [];
 
   const describeFeed = (loop: MvLoop | undefined, sourceId: string | undefined, kv: number): { feedKind: NonNullable<MvLoop['feedKind']>; feedLabel: string } => {
@@ -197,55 +211,83 @@ export function loopSummaries(project: Project): LoopSummary[] {
     const basisKva = demandKva > 0 ? demandKva : installedTxKva;
     const fullLoopCurrentA = kv > 0 ? basisKva / (Math.sqrt(3) * kv) : 0;
 
+    const type = networkTypeOf(loop);
+    const legOf = (slice: typeof items) => {
+      let txKva = 0, pKw = 0, qKvar = 0;
+      for (const it of slice) {
+        const ids = it.kind === 'tap' ? [it.boardId] : it.tees.filter((t): t is string => !!t);
+        for (const id of ids) {
+          const b = byId.get(id);
+          if (b?.sourceKva) txKva += b.sourceKva;
+          const tot = boardTotals(project, id);
+          pKw += tot.demandKw;
+          qKvar += tot.demandKvar;
+        }
+      }
+      return { txKva, demandKva: Math.hypot(pKw, qKvar) };
+    };
+
     // Normal-mode open-loop split: when exactly one N/O switch is set, split the ring into Leg 1 (before N/O)
     // and Leg 2 (after N/O) to report each leg's current alongside the N−1 full-loop current.
     let leg1CurrentA: number | undefined;
     let leg2CurrentA: number | undefined;
-    if (normallyOpen.length === 1 && kv > 0) {
+    if (!type && normallyOpen.length === 1 && kv > 0) {
       const nop = normallyOpen[0];
       const splitIdx = items.findIndex((it) => it.kind === 'rmu' && it.name === nop.rmu);
       if (splitIdx >= 0) {
         // R1 open: this RMU sits on Leg 2; R2 open: this RMU sits on Leg 1.
         const cut = nop.way === 'R1' ? splitIdx : splitIdx + 1;
         const legKva = (slice: typeof items) => {
-          let txKva = 0, pKw = 0, qKvar = 0;
-          for (const it of slice) {
-            const ids = it.kind === 'tap' ? [it.boardId] : it.tees.filter((t): t is string => !!t);
-            for (const id of ids) {
-              const b = byId.get(id);
-              if (b?.sourceKva) txKva += b.sourceKva;
-              const tot = boardTotals(project, id);
-              pKw += tot.demandKw;
-              qKvar += tot.demandKvar;
-            }
-          }
-          const d = Math.hypot(pKw, qKvar);
-          return d > 0 ? d : txKva;
+          const leg = legOf(slice);
+          return leg.demandKva > 0 ? leg.demandKva : leg.txKva;
         };
         leg1CurrentA = legKva(items.slice(0, cut)) / (Math.sqrt(3) * kv);
         leg2CurrentA = legKva(items.slice(cut)) / (Math.sqrt(3) * kv);
       }
     }
 
+    // A radial feeder carries what is still fed, on the same basis (demand, else transformer kVA) as the whole of it.
+    const opening = type === 'radial' ? radialOpening(items, (unitsMemo ??= txUnits(project))) : undefined;
+    const cutOff = opening && cutOffText(opening);
+    let feederCurrentA: number | undefined;
+    if (opening && rmus.length && kv > 0) {
+      const live = legOf(items.slice(0, opening.fed));
+      feederCurrentA = (demandKva > 0 ? live.demandKva : live.txKva) / (Math.sqrt(3) * kv);
+    }
+
     const ratedA = loop?.ratedA;
-    const loadingPct = ratedA && ratedA > 0 ? (fullLoopCurrentA / ratedA) * 100 : undefined;
+    const currentA = type === 'radial' ? feederCurrentA : fullLoopCurrentA;
+    const loadingPct = ratedA && ratedA > 0 && currentA !== undefined && (!type || rmus.length) ? (currentA / ratedA) * 100 : undefined;
 
     const checks: LoopCheck[] = [];
-    if (feedKind === 'mv-source' && !loop?.mvSourceId) {
-      checks.push({ status: 'warn', text: 'Select an MV source for this loop' });
-    } else if (feedKind === 'transformer' && !loop?.txBoardId) {
-      checks.push({ status: 'warn', text: 'Select a transformer board for this loop' });
-    }
-    if (rmus.length >= 2 && normallyOpen.length === 0) {
-      checks.push({ status: 'warn', text: 'No normally open point set on this loop' });
-    } else if (normallyOpen.length > 1) {
-      checks.push({ status: 'bad', text: `${normallyOpen.length} normally open points on this loop (should be 1)` });
-    } else if (normallyOpen.length === 1) {
-      checks.push({ status: 'ok', text: `N/O at ${normallyOpen[0].rmu} (${normallyOpen[0].way})` });
-    }
-    if (loadingPct !== undefined) {
-      const status: Status = loadingPct > 100 ? 'bad' : loadingPct > 80 ? 'warn' : 'ok';
-      checks.push({ status, text: `N−1 loop current ${fullLoopCurrentA.toFixed(1)} A (${loadingPct.toFixed(1)} % of ${ratedA} A)` });
+    // A radial feeder or closed ring with no RMUs on it has nothing to check.
+    if (!type || rmus.length) {
+      if (feedKind === 'mv-source' && !loop?.mvSourceId) {
+        checks.push({ status: 'warn', code: 'no-source', text: 'Select an MV source for this loop' });
+      } else if (feedKind === 'transformer' && !loop?.txBoardId) {
+        checks.push({ status: 'warn', code: 'no-transformer', text: 'Select a transformer board for this loop' });
+      }
+      if (type === 'radial') {
+        checks.push(cutOff
+          ? { status: 'bad', code: 'radial-cut', text: cutOff }
+          : { status: 'ok', code: 'radial', text: 'Radial feeder: no back-feed' });
+      } else if (normallyOpen.length > 1) {
+        checks.push({ status: 'bad', code: 'many-nop', text: `${normallyOpen.length} normally open points on this loop (should be ${type ? 0 : 1})` });
+      } else if (type === 'closed-ring') {
+        if (normallyOpen.length) checks.push({ status: 'warn', code: 'closed-nop', text: 'Normally open point set on a closed ring' });
+      } else if (normallyOpen.length === 1) {
+        checks.push({ status: 'ok', code: 'nop', text: `N/O at ${normallyOpen[0].rmu} (${normallyOpen[0].way})` });
+      } else if (rmus.length >= 2) {
+        checks.push({ status: 'warn', code: 'no-nop', text: 'No normally open point set on this loop' });
+      }
+      if (loadingPct !== undefined) {
+        const status: Status = loadingPct > 100 ? 'bad' : loadingPct > 80 ? 'warn' : 'ok';
+        const figures = `${currentA!.toFixed(1)} A (${loadingPct.toFixed(1)} % of ${ratedA} A)`;
+        checks.push(type === 'radial'
+          ? { status, code: 'feeder-load', text: `Feeder current ${figures}` }
+          : { status, code: 'loop-load', text: `N−1 loop current ${figures}` });
+      }
+      if (type === 'closed-ring') checks.push({ status: 'note', code: 'closed-note', text: 'needs ring breakers and protection' });
     }
     return {
       loopId: loop?.id,
@@ -257,6 +299,8 @@ export function loopSummaries(project: Project): LoopSummary[] {
       txBoardId: loop?.txBoardId,
       sourceKv: kv,
       section: loop?.section,
+      ...(type ? { networkType: type } : {}),
+      ...(feederCurrentA !== undefined ? { feederCurrentA } : {}),
       ratedA,
       substations,
       rmus,

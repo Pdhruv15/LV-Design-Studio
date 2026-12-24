@@ -121,11 +121,11 @@ describe('MV side → Grid & generators grids', () => {
 
   it('edits a loop from its cells: the feed list, cable, rated A', () => {
     draw();
-    setSelect(cell(1, 0, 1), 'Genset 1 (Genset)');
+    setSelect(cell(1, 0, 2), 'Genset 1 (Genset)');
     expect(last.mvLoops![0]).toMatchObject({ feedKind: 'mv-source', mvSourceId: 'MVS-1' });
-    edit(1, 0, 4, '3C × 300 mm²');
+    edit(1, 0, 5, '3C × 300 mm²');
     expect(last.mvLoops![0].cable).toBe('3C × 300 mm²');
-    edit(1, 0, 5, '630');
+    edit(1, 0, 6, '630');
     expect(last.mvLoops![0].ratedA).toBe(630);
   });
 

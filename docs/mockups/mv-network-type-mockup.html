@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>MV loop network type (mockup)</title>
+<!-- Styles: the app's Graphite dark tokens and grid rules, as in mv-side-ls-style-mockup.html, then mockup page rules. -->
+<style>
+:root {
+  /* ---- Colour: Graphite dark (default) — neutral charcoal, no blue cast, brand amber ---- */
+  --bg: #15171A;          /* canvas behind panels; diagram background */
+  --panel: #1D2024;       /* header, sidebar, cards, dialogs */
+  --p2: #26292E;          /* raised: inputs, chips, hover rows */
+  --line: #353A41;        /* dividers, card edges */
+  --line-strong: #4A5058; /* hover edges */
+  --tx: #E6E8EB;          /* body text */
+  --mut: #A3ABB5;         /* labels, captions, table headers */
+  --acc: #F5B301;         /* primary action, selection, focus */
+  --on-acc: #1D2024;      /* text on --acc */
+  --bus: #ffb347;         /* SLD busbars */
+  --ok: #37d67a;
+  --warn: #f5c04a;
+  --bad: #ff5d6c;
+  /* Form control edges: at least 3:1 against the panel and the field fill (WCAG non-text contrast) */
+  --field-line: #6C7580;
+  --field-line-hover: #8A939E;
+
+  /* Diagram result labels and phase colours */
+  --res-cur: #7fd1ff;
+  --sel: #4aa8ff;         /* picked objects and grips in Design CAD */
+  --elv-dev: #ff5fa2;     /* ELV devices on the plan: apart from LV yellow and the selection blue */
+  --res-fault: #ff9f43;
+  --res-pf: #b784ff;
+  --ph-r: #ff6b6b;
+  --ph-y: #f5c04a;
+  --ph-b: #4aa8ff;
+  --ph-ryb: #b784ff;
+
+  /* Drawing surfaces: the SLD, riser, earthing, lux plan and Design CAD share one canvas and grid */
+  --canvas-bg: var(--bg);
+  --canvas-ink: var(--tx);         /* lines and text in the drawing's default colour */
+  --canvas-grid: #272a2f;          /* minor grid: --line at 55 % over --bg */
+  --canvas-grid-major: var(--line);
+  /* Earth pit test status on the earthing drawing and its key */
+  --pit-pass: color-mix(in srgb, var(--ok) 70%, var(--bg));
+  --pit-fail: color-mix(in srgb, var(--bad) 70%, var(--bg));
+  --pit-untested: color-mix(in srgb, var(--mut) 35%, var(--bg));
+
+  /* Overlays and elevation */
+  --backdrop: rgba(2, 6, 14, .6);
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, .4);    /* menus, popovers, hover cards */
+  --shadow-modal: 0 12px 32px rgba(0, 0, 0, .35);
+  --shadow-palette: 0 18px 48px rgba(0, 0, 0, .5);
+  --shadow-paper: 0 2px 10px rgba(0, 0, 0, .35); /* white drawing sheets */
+  --shadow-drawer: 0 -6px 18px rgba(0, 0, 0, .25); /* bottom drawers, cast upward */
+  --shadow-side: -8px 0 24px rgba(0, 0, 0, .2);    /* right-hand panels, cast left */
+  --row-sub: rgba(255, 255, 255, .015);         /* indented sub-rows in tables */
+
+  /* Aliases: names some screens used without them ever being defined, which made
+     those screens fall back to a second, light-theme palette. Kept as aliases so
+     every screen resolves to the same tokens. Prefer the short names in new CSS. */
+  --border: var(--line);
+  --accent: var(--acc);
+  --fg: var(--tx);
+  --muted: var(--mut);
+
+  /* ---- Spacing, size, radius, type (theme independent) ---- */
+  /* 4px spacing grid, control sizes and radii shared by every component */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --control-h: 32px;
+  --control-h-sm: 26px;
+  --radius-sm: 6px;
+  --radius-md: 9px;
+  --radius-lg: 12px;
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --gutter: var(--space-4);
+
+  color-scheme: dark;
+  /* Chart series (protection curves): one colour per curve, ≥3:1 on the chart background. */
+  --curve-1: #4aa8ff;
+  --curve-2: #b784ff;
+  --curve-3: #37d6c6;
+  --curve-4: #ff8fb1;
+  --curve-5: #9fd356;
+  --curve-6: #f5c04a;
+  --curve-7: #ff9f43;
+  --curve-8: #7fd1ff;
+}
+*{box-sizing:border-box}
+html,body,#root{height:100%;margin:0}
+body{background:var(--bg);color:var(--tx);font:13px/1.4 -apple-system,"Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+:where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),select,textarea){background:var(--p2);color:var(--tx);border:1px solid var(--field-line);border-radius:var(--radius-sm);padding:var(--space-1) var(--space-2);font:inherit}
+:where(input,textarea)::placeholder{color:var(--mut);opacity:1}
+:where(input,select,textarea):hover:not(:disabled){border-color:var(--field-line-hover)}
+:where(input,select,textarea):focus-visible{outline:2px solid var(--acc);outline-offset:-1px;border-color:var(--acc)}
+:where(input,select,textarea):disabled{opacity:.55;cursor:not-allowed}
+:where(input[type=checkbox],input[type=radio]){accent-color:var(--acc);width:14px;height:14px;margin:0}
+:where(.modal,.form-kv,.tbd-side,.tool-panel,.setting,.engine-controls,.results-bar,.rev-issue,.bh-guided,.pfc-design) :where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),select){min-height:var(--control-h)}
+.chip{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-1);min-height:var(--control-h);padding:0 var(--space-3);border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--p2);color:var(--tx);white-space:nowrap;line-height:1.2;text-decoration:none;transition:border-color .12s,background-color .12s}
+.chip:hover:not(:disabled){border-color:var(--line-strong);background:color-mix(in srgb,var(--p2) 80%,var(--acc))}
+.chip.on,.chip[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
+td .chip,.chip.sm{min-height:var(--control-h-sm);padding:0 var(--space-2);font-size:var(--fs-sm)}
+table{border-collapse:collapse;width:100%;min-width:560px}
+.ok{color:var(--ok)}
+.warn{color:var(--warn)}
+.bad{color:var(--bad)}
+.icon-btn.info-btn:hover{color:var(--acc)}
+.stage-title .ls-supply{font-size:var(--fs-sm);padding-left:var(--space-3);border-left:1px solid var(--line)}
+.chip.primary{background:var(--acc);color:var(--on-acc);font-weight:600;border-color:var(--acc)}
+.chip.primary:hover:not(:disabled){background:color-mix(in srgb,var(--acc) 85%,#fff);border-color:color-mix(in srgb,var(--acc) 85%,#fff)}
+.chip.bad-btn{border-color:color-mix(in srgb,var(--bad) 70%,transparent);color:var(--bad);background:transparent}
+.chip.bad-btn:hover:not(:disabled){border-color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,transparent)}
+.modal-backdrop{position:fixed;inset:0;background:var(--backdrop);display:flex;align-items:center;justify-content:center;z-index:50;padding:var(--space-5)}
+.modal{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-lg);padding:var(--space-5);width:100%;max-width:560px;max-height:calc(100vh - 2 * var(--space-5));overflow-y:auto;display:flex;flex-direction:column;gap:var(--space-3);box-shadow:var(--shadow-modal)}
+.modal h3{margin:0;font-size:16px;font-weight:600;line-height:1.3}
+.modal label{display:flex;flex-direction:column;gap:var(--space-1);font-size:var(--fs-sm);color:var(--mut)}
+.modal label.row{flex-direction:row;align-items:center;gap:var(--space-2);font-size:var(--fs-md);color:var(--tx)}
+.modal-backdrop>[tabindex="-1"]:focus{outline:none}
+input[aria-invalid=true]{border-color:var(--bad) !important;box-shadow:0 0 0 1px var(--bad)}
+.modal .form-field label{display:block;font-size:var(--fs-sm);color:var(--mut)}
+.modal-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:var(--space-2);padding-top:var(--space-3);margin-top:var(--space-1);border-top:1px solid var(--line)}
+.chip:disabled,.chip[aria-disabled=true]{opacity:.55;cursor:not-allowed}
+.sysdiag-tools .chip{padding:0 var(--space-2);min-width:var(--control-h)}
+.sd-shown .chip{padding:0 var(--space-2);min-width:var(--control-h)}
+.ls-spare-add{align-items:center}
+.ls-spare-add label{display:inline-flex;align-items:center;gap:4px;padding:0 10px;font-size:12px;border-left:1px solid var(--line)}
+table.ls tr.ls-spare td{color:var(--mut)}
+select.chip{padding:0 var(--space-2)}
+.modal-sub{margin:var(--space-1) 0 0;font-size:var(--fs-md)}
+.ls-head{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding:8px 10px;margin-bottom:8px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.ls-head label{display:inline-flex;gap:6px;align-items:center}
+.ls-head input,.ls-head select{padding:3px 6px}
+.ls-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+.ls-actions .chip{display:inline-flex;align-items:center;gap:5px}
+.ls-wrap{overflow:auto;max-height:62vh;border:1px solid var(--line);border-radius:8px}
+.icon-btn{display:inline-flex;align-items:center;justify-content:center;min-width:26px;min-height:26px;color:var(--mut);padding:0 var(--space-1);border-radius:var(--radius-sm)}
+.icon-btn:hover{color:var(--bad);background:var(--p2)}
+.icon-btn.md-del-blocked{opacity:.4}
+.ls-missing{margin:0 0 8px;padding:6px 10px;border:1px solid var(--warn);border-radius:6px}
+.db-bar .chip,.stage-head .chip{display:inline-flex;align-items:center;gap:5px}
+.form-tabs{margin:4px 0 10px}
+.form-tabs button:disabled{opacity:.45;cursor:not-allowed}
+.md-form{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.md-head{display:grid;grid-template-columns:1.2fr 1.6fr 1fr;gap:4px 16px;margin-bottom:8px;font-size:var(--fs-sm)}
+.md-head span{color:var(--mut)}
+.md-title{font-weight:700;text-align:center;font-size:var(--fs-md);grid-row:span 1}
+.md-foot{margin-top:8px;font-size:var(--fs-sm);display:grid;gap:6px}
+.md-connected{color:var(--mut)}
+.md-demand{display:flex;gap:22px;flex-wrap:wrap;align-items:center}
+.md-demand .chip{margin-left:auto}
+.md-blank{color:var(--mut)}
+.rev-table td.rev-actions .chip{margin-right:6px}
+.md-rev{margin-left:10px;color:var(--acc);font-weight:600}
+.section-title .chip{margin-left:6px;font-size:var(--fs-sm);padding:0 var(--space-2);min-height:var(--control-h-sm)}
+.sr-type-list .chip.on{background:var(--acc);color:var(--on-acc)}
+.palette-acts .icon-btn{padding:1px 3px;font-size:11px;opacity:0}
+.palette-item:hover .palette-acts .icon-btn,.palette-acts .fav.on{opacity:1}
+.sysdiag-tools .chip.on{border-color:var(--acc);color:var(--acc)}
+.gx-wrap{overflow:auto;max-height:62vh;border:1px solid var(--line);border-radius:8px}
+.gx{border-collapse:collapse;width:100%;font-size:var(--fs-sm)}
+.gx th{position:sticky;top:0;z-index:1;background:var(--panel);color:var(--mut);font-weight:600;font-size:var(--fs-xs);letter-spacing:.02em;padding:6px 6px;border-bottom:1px solid var(--line);border-right:1px solid color-mix(in srgb,var(--line) 60%,transparent);white-space:normal;line-height:1.2;vertical-align:bottom}
+.gx thead tr:first-child th.gx-group{color:var(--tx);text-align:center;border-bottom:1px solid var(--line)}
+.gx thead tr:nth-child(2) th{top:26px}
+.gx thead tr:only-child th{top:0}
+.gx th.gx-blank{border-bottom:none}
+.gx td{padding:0 6px;height:32px;border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent);border-right:1px solid color-mix(in srgb,var(--line) 45%,transparent);text-align:center;white-space:nowrap}
+.gx td.l{text-align:left}
+.gx td.gx-calc{color:var(--mut);background:color-mix(in srgb,var(--p2) 40%,transparent)}
+.gx td.gx-label{font-weight:700;text-align:left;background:var(--p2);color:var(--bus)}
+.gx td.gx-muted{opacity:.5}
+.gx td.gx-act,.gx th.gx-act{padding:0 2px;width:30px;min-width:30px;border-right:none}
+.gx td.gx-in{padding:0}
+.gx td.gx-in input,.gx td.gx-in select{width:100%;min-width:60px;height:32px;border:0;background:transparent;color:var(--tx);font:inherit;padding:0 6px;text-align:inherit;outline:none}
+.gx td.gx-in.l input{text-align:left}
+.gx td.gx-in select{cursor:pointer}
+.gx td.gx-in input:focus,.gx td.gx-in select:focus,.gx td[data-cell]:focus{box-shadow:inset 0 0 0 2px var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent)}
+.gx td[data-cell]{outline:none}
+.gx tbody tr:hover td{background:color-mix(in srgb,var(--p2) 55%,transparent)}
+.gx tfoot td{position:sticky;bottom:0;background:var(--panel);font-weight:700;border-top:1px solid var(--line);height:32px}
+td.gx-sel,.ls td.gx-sel{background:color-mix(in srgb,var(--acc) 22%,transparent) !important}
+.foot .chip{padding:0 var(--space-2);font-size:var(--fs-xs);min-height:22px}
+.modal label.ft-row.tick{flex-direction:row;align-items:center;gap:6px;font-size:12px;color:var(--tx)}
+.logo-row .chip{margin-right:6px}
+.tree-head .icon-btn{min-width:24px;padding:0 2px;flex:none}
+.tree-groupby .seg button{padding:1px 8px}
+.tree-groupby .seg button:disabled,.tree-groupby .seg button:disabled:hover{opacity:.45;cursor:not-allowed;background:transparent}
+.tree-menu{position:fixed;z-index:80;min-width:210px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px;box-shadow:var(--shadow-pop);display:flex;flex-direction:column}
+.tree-menu button{text-align:left;min-height:30px;padding:0 var(--space-3);border-radius:var(--radius-sm);font-size:13px}
+.tree-menu button:hover{background:var(--p2)}
+.tree-menu hr{border:0;border-top:1px solid var(--line);margin:3px 0}
+.tree-menu-field{display:flex;flex-direction:column;gap:3px;padding:4px 10px 6px;font-size:12px;color:var(--mut)}
+.tree-menu-field select{font-size:13px}
+.tree-menu-h{padding:5px 10px 6px;font-size:12px;font-weight:600;border-bottom:1px solid var(--line);margin-bottom:3px}
+.bb-grid .seg{align-self:flex-start}
+.bi-move .icon-btn{font-size:9px;padding:1px 3px}
+.ls-rooms{margin:0 0 8px;font-size:var(--fs-sm);padding:6px 10px;border-radius:6px;background:var(--p2)}
+.ls-rooms.warn{color:var(--warn)}
+.bom-no .icon-btn{margin-left:4px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--radius-sm);overflow:hidden}
+.seg button{border:0;background:transparent;padding:5px 12px;cursor:pointer;color:inherit;font:inherit}
+.seg button:hover:not(.on){background:var(--p2)}
+.seg button.on{background:var(--acc);color:var(--on-acc)}
+.sheet-list .st-add>.chip{width:100%}
+.chip-lite{font-size:11px;padding:1px 8px;border-radius:999px;border:1px solid var(--line)}
+.hc-fix .chip{font-size:var(--fs-xs);padding:0 var(--space-2);min-height:var(--control-h-sm)}
+.hc-fix .chip.ok{border-color:var(--ok)}
+.results-src select.chip{width:auto;max-width:260px;padding:0 26px 0 10px;border-radius:6px;color:var(--tx);background-color:var(--p2);cursor:pointer}
+.results-src select.chip:disabled{opacity:.6;cursor:default}
+.dw-option .chip.primary{align-self:flex-start}
+.palette-acts .icon-btn{opacity:1}
+.palette-item.is-fav:not(:hover):not(:focus-within) .palette-acts .icon-btn:not(.fav){display:none}
+.palette-acts .icon-btn.on{color:var(--acc)}
+.palette-q .icon-btn{padding:0 3px;font-size:11px;line-height:1}
+.eq-lhead .icon-btn.on{color:var(--acc)}
+.tree-move .tree-menu-h{display:flex;align-items:center}
+.dash-actions .chip{padding:0 var(--space-4)}
+.sheet-refs .chip{padding:0 var(--space-2);font-size:var(--fs-xs);min-height:20px}
+.modal.cm{max-width:1300px;width:96vw}
+.modal.bh{max-width:1280px;width:96vw}
+.modal.bh-guided{max-height:94vh;overflow:hidden;gap:14px}
+.mv-pop{position:absolute;left:0;top:100%;z-index:20;margin:2px 0 0;padding:2px 0;list-style:none;min-width:100%;max-height:220px;overflow:auto;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius-sm,4px);box-shadow:var(--shadow-pop);text-align:left}
+.mv-pop li{padding:3px 10px;cursor:pointer;white-space:nowrap}
+.mv-pop li.on,.mv-pop li:hover{background:var(--p2);color:var(--acc)}
+.mv-pop li.off{color:var(--mut);opacity:.55;cursor:not-allowed}
+.ls-panels{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
+.ls-panels .chip.on{border-color:var(--acc);color:var(--acc)}
+.ls-panels .ls-form{margin-left:auto}
+.ls-nav{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:8px 0 10px}
+.ls-nav .form-tabs{margin:0}
+.ls-nav .ls-panels{margin:0;flex:1}
+.ls-panels{position:relative}
+.ls-measure{position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;display:flex;gap:6px;white-space:nowrap}
+.ls-measure .chip{flex:none}
+.ls-fbar{display:inline-flex;align-items:center;gap:6px;flex-wrap:nowrap}
+.ls-fbadge{display:inline-block;min-width:16px;height:16px;line-height:16px;border-radius:8px;background:var(--acc);color:var(--on-acc);font-size:10px;font-weight:700;text-align:center}
+.ls-ftag{display:inline-flex;align-items:center;gap:var(--space-1);border:1px solid var(--acc);border-radius:12px;padding:2px 4px 2px 10px;font-size:var(--fs-sm);color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent);white-space:nowrap}
+.ls-ftag .m{color:var(--mut)}
+.ls-ftag button{display:inline-flex;align-items:center;background:transparent;border:0;color:inherit;padding:2px;border-radius:50%;cursor:pointer}
+.ls-ftag button:hover{background:color-mix(in srgb,var(--acc) 20%,transparent)}
+.ls-more .menu-btn>.chip{border-style:dashed;border-color:var(--acc);color:var(--acc)}
+.ls-fmenu{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(170px,max-content);gap:0 10px;font-size:var(--fs-sm)}
+.ls-fcol{display:flex;flex-direction:column;gap:2px;border-left:1px solid var(--line);padding-left:10px}
+.ls-fcol:first-child{border-left:0;padding-left:0}
+.ls-fopt{display:flex;justify-content:space-between;gap:12px;background:transparent;border:0;color:inherit;font:inherit;text-align:left;padding:5px 8px;border-radius:5px;cursor:pointer;white-space:nowrap}
+.ls-fopt:hover{background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.ls-fopt.on{background:color-mix(in srgb,var(--acc) 14%,transparent);color:var(--acc);font-weight:600}
+.ls-fopt .m{font-weight:400;color:var(--mut)}
+.ls-fmenu-foot{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid var(--line);margin-top:8px;padding:8px 8px 0}
+.ls-list{width:min(930px,70vw);font-size:var(--fs-sm)}
+.ls-search{display:flex;align-items:center;gap:8px;border:1px solid var(--acc);border-radius:6px;padding:4px 9px;padding-left:9px}
+.ls-search input{flex:1;border:0;background:transparent;color:inherit;font:inherit;outline:0}
+.ls-list-body{max-height:min(420px,60vh);overflow:auto;margin-top:6px}
+.ls-grp{display:flex;justify-content:space-between;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);margin:8px 2px 4px}
+.ls-grp .m{text-transform:none;letter-spacing:0}
+.ls-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:5px}
+.ls-grid .chip.kb{box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 40%,transparent)}
+.ls-list-foot{display:flex;justify-content:space-between;margin-top:8px;padding-top:6px;border-top:1px solid var(--line);font-size:11px}
+.ls-nav-sep,.ls-actions .ls-sep{display:inline-block;width:1px;height:20px;background:var(--line)}
+.ls-nav .ls-rooms{margin:0;padding:3px 10px}
+.ls-add-lbl{font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.tool-panel button:not(.link):not(.icon-btn){border:1px solid var(--line);border-radius:6px;padding:4px 10px;background:var(--p2);font-size:13px}
+.tool-panel button.primary:not(.link):not(.icon-btn){background:var(--acc);color:var(--on-acc);font-weight:600;border-color:var(--acc)}
+input[aria-invalid=true],select[aria-invalid=true],textarea[aria-invalid=true]{border-color:var(--bad)}
+.earth-pop-h .icon-btn{margin-left:auto}
+.modal.circuit-edit{max-width:640px}
+.ce-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:var(--space-2) var(--space-3)}
+.ce-grid.ce-pts{grid-template-columns:repeat(auto-fill,minmax(88px,1fr))}
+.ce-items{width:100%;border-collapse:collapse;font-size:var(--fs-sm)}
+.ce-items th{text-align:left;font-weight:500;color:var(--mut);padding:0 4px 2px}
+.ce-items td{padding:2px 4px}
+.ce-items td.num{text-align:right;white-space:nowrap}
+.ce-items input,.ce-items select{width:100%;min-width:0}
+.ce-items td:nth-child(1){width:70px}
+.ce-items td:nth-child(4),.ce-items td:nth-child(5){width:64px}
+.ce-item-add{display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap}
+.modal.row-edit{max-width:720px}
+.ce-grid .ce-wide{grid-column:1/-1}
+.ce-ro output{min-height:var(--control-h);display:flex;align-items:center;padding:0 var(--space-2);border:1px dashed var(--line);border-radius:var(--radius-md,6px);color:var(--tx)}
+.circuit-edit .ce-pane{display:flex;flex-direction:column;gap:var(--space-2);min-height:260px}
+.circuit-edit .ce-pane[hidden]{display:none}
+.chip-lite.warn{border-color:color-mix(in srgb,var(--warn) 60%,transparent)}
+.chip-lite.ok{border-color:color-mix(in srgb,var(--ok) 50%,transparent)}
+.modal .export-bar{margin:var(--space-1) 0 0;padding:var(--space-3) 0 0;border-width:1px 0 0;border-radius:0;background:none}
+.modal.whats-new{max-width:620px}
+.modal.whats-new h4{margin:var(--space-2) 0 0;font-size:var(--fs-md)}
+.cad-vpform .seg{display:flex;flex-wrap:wrap}
+.cad-vpform .seg button{flex:1;padding:4px 6px}
+.cad-dlg-g .chip,.cad-dlg-help .chip{flex:none;min-height:0;height:18px;padding:0 8px;border-radius:3px;font-size:11.5px}
+.cad-dlg-help .chip{margin-left:6px}
+body{height:auto;width:1952px;overflow:visible}
+html{height:auto}
+.m{color:var(--mut)}
+.doc{padding:18px 16px 30px;display:flex;flex-direction:column;gap:10px}
+h1{font-size:20px;margin:0}
+h2{font-size:15px;margin:18px 0 0;color:var(--tx)}
+.lead,.note{margin:0;color:var(--mut);max-width:1500px;line-height:18px}
+code{font-size:12px;color:var(--tx)}
+.notes{margin:0;padding-left:20px;color:var(--mut);line-height:18px}
+.notes b{color:var(--tx)}
+.cmp{display:grid;grid-template-columns:900px 1fr;gap:16px;align-items:start}
+.cmp img{width:900px;border:1px solid var(--line);border-radius:8px;display:block}
+.cmp figure{margin:0}
+figcaption{color:var(--mut);margin-top:6px;line-height:18px}
+table.gap{border-collapse:collapse;width:100%;font-size:12px;min-width:0}
+table.gap th,table.gap td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:middle;line-height:16px}
+table.gap thead th{background:var(--panel);color:var(--mut);font-weight:600}
+table.gap tbody th{color:var(--tx);white-space:nowrap;background:var(--panel)}
+table.gap td:last-child{color:var(--tx)}
+table.gap td{color:var(--mut)}
+table.gap.edit td{color:var(--tx)}
+.tabshot{border:1px dashed var(--line-strong);border-radius:10px;padding:10px 12px;background:var(--bg)}
+.gx-wrap{max-height:none;overflow:visible}
+.gx th{position:static}
+.gx td.b input{font-weight:700}
+.gx td .sub{font-size:11px;padding:0 6px 4px;text-align:left}
+.gx td.gx-in .sub+*{display:none}
+.gx tr.active td{background:color-mix(in srgb,var(--acc) 8%,transparent)}
+.gx td.focus{box-shadow:inset 0 0 0 2px var(--acc)}
+.gx td.st{font-weight:600}
+.gx td.ok{color:var(--ok)}.gx td.warn{color:var(--warn)}.gx td.bad{color:var(--bad)}
+.gx td.gx-calc.warn{color:var(--warn)}.gx td.gx-calc.bad{color:var(--bad)}
+.gx tfoot td.warn{color:var(--warn)}
+.gx tr.sub-tot td{font-weight:600;color:var(--tx)}
+.pop{position:relative;height:0;text-align:left;font-weight:400}
+.pop .mv-pop{top:2px;min-width:250px}
+.mv-pop .ok{color:var(--ok)}
+.tree-menu .hl{background:var(--p2);color:var(--acc)}
+.tree-menu{z-index:5}
+label.chk{display:inline-flex;align-items:center;gap:6px}
+.ls-panels .chip{min-height:28px}
+.seg button.on .m{color:inherit;opacity:.75}
+
+
+@page{size:1900px 2215px;margin:0}
+body{width:1900px;-webkit-print-color-adjust:exact}
+.doc{padding:20px 20px 24px}
+.doc .lead,.doc .note{max-width:1700px}
+.form{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.gx td{vertical-align:middle}
+.note .bad,table.gap .bad{color:var(--bad)}.note .warn,table.gap .warn{color:var(--warn)}table.gx.rmu{table-layout:fixed;width:860px;min-width:0}
+.gx td.st.note{color:var(--mut);font-weight:400}
+.gx td.gx-muted input{opacity:1}
+.drop{position:relative;width:440px;height:200px}
+.drop .gx-wrap{width:422px}.drop table.gx{min-width:0;width:420px;table-layout:fixed}
+.gx th{text-align:left}.gx thead tr:first-child th.gx-group{text-align:center}
+.popup{position:absolute;left:113px;top:86px;width:150px;background:var(--p2);border:1px solid var(--line-strong);border-radius:8px;padding:4px;box-shadow:var(--shadow-pop);font-size:12px;z-index:5}
+.opt{display:flex;gap:6px;padding:5px 8px;border-radius:5px}.opt span{width:12px}.opt.hl{background:color-mix(in srgb,var(--acc) 22%,var(--p2))}
+.row2{display:flex;gap:40px;align-items:flex-start}
+table.gap.d,table.gap.f{width:100%;min-width:0}
+table.gap.d th:first-child{width:170px}
+table.gap.d thead th{vertical-align:middle}
+table.gap.f td:first-child{width:30px;text-align:center}
+table.gap.f tbody th{width:520px;white-space:normal}
+.sch{display:flex;gap:40px}
+.sch figure{margin:0;border:1px dashed var(--line-strong);border-radius:8px;padding:10px 14px}
+.sch figcaption{margin:4px 0;font-size:12px}
+.sch figcaption.t{color:var(--tx);font-weight:600}
+.sch svg{display:block}
+.sch text{fill:var(--mut);font-size:11px}
+.sch .ln{fill:none;stroke:var(--tx);stroke-width:1.5}
+.sch .bus{stroke:var(--tx);stroke-width:4}
+.sch .bx{fill:var(--panel);stroke:var(--tx);stroke-width:1.5}
+.sch .gapc{stroke:var(--bg);stroke-width:4}
+.sch .dot{fill:var(--tx)}
+</style></head><body><div class="doc">
+<h1>MV loop network type: Open ring, Radial, Closed ring (mockup, 2026-12-24)</h1>
+<p class="lead">The loop table (MV side → Grid &amp; generators) gets one new column, TYPE, after NAME. A blank TYPE (all older projects) means Open ring, which behaves exactly as today. For a radial feeder there are also small changes on the RMUs tab, the Substations tab, and two words on the diagram and MV tree ("ring continues" after a last RMU that is not RT becomes "end of feeder"; the tree says "feeder" instead of "ring"). Everything else in the diagram is unchanged. No new colours or controls.</p>
+
+<h2>A · Today</h2>
+<p class="note">Every loop is read as an open ring, so the two radial feeders warn about a missing N/O and show the feeder current under ONE LEG OUT.</p>
+<div class="form"><div class="gx-wrap"><table class="gx"><thead><tr><th colspan="4" class="gx-group">LOOP</th><th colspan="3" class="gx-group">RING CABLE</th><th colspan="3" class="gx-group">ON THE LOOP</th><th colspan="2" class="gx-group">CURRENT A</th><th colspan="2" class="gx-blank"></th><th class="gx-blank"></th></tr><tr><th style="min-width:108px;width:108px">NAME</th><th style="min-width:164px;width:164px">FED FROM</th><th style="min-width:62px;width:62px">SECTION</th><th style="min-width:46px;width:46px">kV</th><th style="min-width:190px;width:190px">CABLE</th><th style="min-width:62px;width:62px">RATED A</th><th style="min-width:70px;width:70px">LENGTH m</th><th style="min-width:46px;width:46px">RMUs</th><th style="min-width:88px;width:88px">SUBSTATIONS</th><th style="min-width:84px;width:84px">DEMAND kVA</th><th style="min-width:96px;width:96px">BOTH LEGS</th><th style="min-width:80px;width:80px">ONE LEG OUT</th><th style="min-width:96px;width:96px">N/O AT</th><th style="min-width:200px;width:200px">STATUS</th><th class="gx-act"></th></tr></thead><tbody><tr><td class="gx-in l"><input value="Feeder 1"></td><td class="gx-in l"><select><option>Primary substation</option></select></td><td class="gx-calc">—</td><td class="gx-in gx-muted"><input value="11"></td><td class="gx-in l"><input value="3C × 240 mm² Cu XLPE 11 kV"></td><td class="gx-in"><input value="400"></td><td class="gx-in"><input value="2,500"></td><td class="gx-calc">5</td><td class="gx-calc">5</td><td class="gx-calc">3,265</td><td class="gx-calc">—</td><td class="gx-calc">171.4</td><td class="gx-calc l">—</td><td class="l st warn">no N/O</td><td class="gx-act"><button class="icon-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button></td></tr><tr><td class="gx-in l"><input value="Feeder 2"></td><td class="gx-in l"><select><option>Primary substation</option></select></td><td class="gx-calc">—</td><td class="gx-in gx-muted"><input value="11"></td><td class="gx-in l"><input value="3C × 240 mm² Cu XLPE 11 kV"></td><td class="gx-in"><input value="400"></td><td class="gx-in"><input value="2,500"></td><td class="gx-calc">5</td><td class="gx-calc">5</td><td class="gx-calc">3,265</td><td class="gx-calc">—</td><td class="gx-calc">171.4</td><td class="gx-calc l">—</td><td class="l st warn">no N/O</td><td class="gx-act"><button class="icon-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button></td></tr><tr><td class="gx-in l"><input value="Ring 1"></td><td class="gx-in l"><select><option>Primary substation</option></select></td><td class="gx-calc">—</td><td class="gx-in gx-muted"><input value="11"></td><td class="gx-in l"><input value="3C × 240 mm² Cu XLPE 11 kV"></td><td class="gx-in"><input value="400"></td><td class="gx-in"><input value="5,000"></td><td class="gx-calc">8</td><td class="gx-calc">8</td><td class="gx-calc">6,050</td><td class="gx-calc">157.9 / 159.6</td><td class="gx-calc">317.6</td><td class="gx-calc l">RMU-04 R2</td><td class="l st ok">✓</td><td class="gx-act"><button class="icon-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button></td></tr><tr><td class="gx-in l"><input value="Ring 2"></td><td class="gx-in l"><select><option>Primary substation</option></select></td><td class="gx-calc">—</td><td class="gx-in gx-muted"><input value="11"></td><td class="gx-in l"><input value="3C × 240 mm² Cu XLPE 11 kV"></td><td class="gx-in"><input value="400"></td><td class="gx-in"><input value="5,000"></td><td class="gx-calc">8</td><td class="gx-calc">8</td><td class="gx-calc">6,050</td><td class="gx-calc">157.9 / 159.6</td><td class="gx-calc">317.6</td><td class="gx-calc l">RMU-12 R2</td><td class="l st ok">✓</td><td class="gx-act"><button class="icon-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button></td></tr><tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td class="gx-act"></td></tr></tbody></table></div></div>
+
+<h2>B · Proposed, same samples (TYPE is a new dropdown cell)</h2>
+<p class="note">Feeder 1 and 2: radial, 171.4 A = 43 % of 400 A. Ring 1 and 2: open ring, one leg out 317.6 A = 79 %. Ring 3 is an <b>example</b>, not a sample: a closed ring with the open ring's figures, 6,050 kVA ÷ (1.732 × 11 kV) = 317.6 A.</p>
+<div class="form"><div class="gx-wrap"><table class="gx"><thead><tr><th colspan="5" class="gx-group">LOOP</th><th colspan="3" class="gx-group">RING CABLE</th><th colspan="3" class="gx-group">ON THE LOOP</th><th colspan="2" class="gx-group">CURRENT A</th><th colspan="2" class="gx-blank"></th><th class="gx-blank"></th></tr><tr><th style="min-width:108px;width:108px">NAME</th><th style="min-width:116px;width:116px">TYPE</th><th style="min-width:164px;width:164px">FED FROM</th><th style="min-width:62px;width:62px">SECTION</th><th style="min-width:46px;width:46px">kV</th><th style="min-width:190px;width:190px">CABLE</th><th style="min-width:62px;width:62px">RATED A</th><th style="min-width:70px;width:70px">LENGTH m</th><th style="min-width:46px;width:46px">RMUs</th><th style="min-width:88px;width:88px">SUBSTATIONS</th><th style="min-width:84px;width:84px">DEMAND kVA</th><th style="min-width:96px;width:96px">BOTH LEGS</th><th style="min-width:80px;width:80px">ONE LEG OUT</th><th style="min-width:96px;width:96px">N/O AT</th><th style="min-width:200px;width:200px">STATUS</th><th class="gx-act"></th></tr></thead><tbody><tr><td class="gx-in l"><input value="Feeder 1"></td><td class="gx-in l"><select><option>Radial</option></select></td><td class="gx-in l"><select><option>Primary substation</option></select></td><td class="gx-calc">—</td><td class="gx-in gx-muted"><input value="11"></td><td class="gx-in l"><input value="3C × 240 mm² Cu XLPE 11 kV"></td><td class="gx-in"><input value="400"></td><td class="gx-in"><input value="2,500"></td><td class="gx-calc">5</td><td class="gx-calc">5</td><td class="gx-calc">3,265</td><td class="gx-calc">171.4</td><td class="gx-calc">no back-feed</td><td class="gx-calc l">—</td><td class="l st ok">✓</td><td class="gx-act"><button class="icon-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button></td></tr><tr><td class="gx-in l"><input value="Feeder 2"></td><td class="gx-in l"><select><option>Radial</option></select></td><td class="gx-in l"><select><option>Primary substation</option></select></td><td class="gx-calc">—</td><td class="gx-in gx-muted"><input value="11"></td><td class="gx-in l"><input value="3C × 240 mm² Cu XLPE 11 kV"></td><td class="gx-in"><input value="400"></td><td class="gx-in"><input value="2,500"></td><td class="gx-calc">5</td><td class="gx-calc">5</td><td class="gx-calc">3,265</td><td class="gx-calc">171.4</td><td class="gx-calc">no back-feed</td><td class="gx-calc l">—</td><td class="l st ok">✓</td><td class="gx-act"><button class="icon-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button></td></tr><tr><td class="gx-in l"><input value="Ring 1"></td><td class="gx-in l"><select><option>Open ring</option></select></td><td class="gx-in l"><select><option>Primary substation</option></select></td><td class="gx-calc">—</td><td class="gx-in gx-muted"><input value="11"></td><td class="gx-in l"><input value="3C × 240 mm² Cu XLPE 11 kV"></td><td class="gx-in"><input value="400"></td><td class="gx-in"><input value="5,000"></td><td class="gx-calc">8</td><td class="gx-calc">8</td><td class="gx-calc">6,050</td><td class="gx-calc">157.9 / 159.6</td><td class="gx-calc">317.6</td><td class="gx-calc l">RMU-04 R2</td><td class="l st ok">✓</td><td class="gx-act"><button class="icon-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button></td></tr><tr><td class="gx-in l"><input value="Ring 2"></td><td class="gx-in l"><select><option>Open ring</option></select></td><td class="gx-in l"><select><option>Primary substation</option></select></td><td class="gx-calc">—</td><td class="gx-in gx-muted"><input value="11"></td><td class="gx-in l"><input value="3C × 240 mm² Cu XLPE 11 kV"></td><td class="gx-in"><input value="400"></td><td class="gx-in"><input value="5,000"></td><td class="gx-calc">8</td><td class="gx-calc">8</td><td class="gx-calc">6,050</td><td class="gx-calc">157.9 / 159.6</td><td class="gx-calc">317.6</td><td class="gx-calc l">RMU-12 R2</td><td class="l st ok">✓</td><td class="gx-act"><button class="icon-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button></td></tr><tr><td class="gx-in l"><input value="Ring 3 (example)"></td><td class="gx-in l"><select><option>Closed ring</option></select></td><td class="gx-in l"><select><option>Primary substation</option></select></td><td class="gx-calc">—</td><td class="gx-in gx-muted"><input value="11"></td><td class="gx-in l"><input value="3C × 240 mm² Cu XLPE 11 kV"></td><td class="gx-in"><input value="400"></td><td class="gx-in"><input value="5,000"></td><td class="gx-calc">8</td><td class="gx-calc">8</td><td class="gx-calc">6,050</td><td class="gx-calc">not calculated</td><td class="gx-calc">317.6</td><td class="gx-calc l">—</td><td class="l st note">needs ring breakers and protection</td><td class="gx-act"><button class="icon-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button></td></tr><tr><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td class="gx-act"></td></tr></tbody></table></div></div>
+<p class="note">Wrong settings (examples, one row each): an N/O set on a radial, an N/O set on a closed ring, no N/O on an open ring.</p>
+<div class="form"><div class="gx-wrap"><table class="gx"><thead><tr><th colspan="5" class="gx-group">LOOP</th><th colspan="3" class="gx-group">RING CABLE</th><th colspan="3" class="gx-group">ON THE LOOP</th><th colspan="2" class="gx-group">CURRENT A</th><th colspan="2" class="gx-blank"></th><th class="gx-blank"></th></tr><tr><th style="min-width:108px;width:108px">NAME</th><th style="min-width:116px;width:116px">TYPE</th><th style="min-width:164px;width:164px">FED FROM</th><th style="min-width:62px;width:62px">SECTION</th><th style="min-width:46px;width:46px">kV</th><th style="min-width:190px;width:190px">CABLE</th><th style="min-width:62px;width:62px">RATED A</th><th style="min-width:70px;width:70px">LENGTH m</th><th style="min-width:46px;width:46px">RMUs</th><th style="min-width:88px;width:88px">SUBSTATIONS</th><th style="min-width:84px;width:84px">DEMAND kVA</th><th style="min-width:96px;width:96px">BOTH LEGS</th><th style="min-width:80px;width:80px">ONE LEG OUT</th><th style="min-width:96px;width:96px">N/O AT</th><th style="min-width:200px;width:200px">STATUS</th><th class="gx-act"></th></tr></thead><tbody><tr><td class="gx-in l"><input value="Feeder 2"></td><td class="gx-in l"><select><option>Radial</option></select></td><td class="gx-in l"><select><option>Primary substation</option></select></td><td class="gx-calc">—</td><td class="gx-in gx-muted"><input value="11"></td><td class="gx-in l"><input value="3C × 240 mm² Cu XLPE 11 kV"></td><td class="gx-in"><input value="400"></td><td class="gx-in"><input value="2,500"></td><td class="gx-calc">5</td><td class="gx-calc">5</td><td class="gx-calc">3,265</td><td class="gx-calc">104.2</td><td class="gx-calc">no back-feed</td><td class="gx-calc l">RMU-08 R2</td><td class="l st bad">N/O cuts off 2 RMUs</td><td class="gx-act"><button class="icon-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button></td></tr><tr><td class="gx-in l"><input value="Ring 3 (example)"></td><td class="gx-in l"><select><option>Closed ring</option></select></td><td class="gx-in l"><select><option>Primary substation</option></select></td><td class="gx-calc">—</td><td class="gx-in gx-muted"><input value="11"></td><td class="gx-in l"><input value="3C × 240 mm² Cu XLPE 11 kV"></td><td class="gx-in"><input value="400"></td><td class="gx-in"><input value="5,000"></td><td class="gx-calc">8</td><td class="gx-calc">8</td><td class="gx-calc">6,050</td><td class="gx-calc">not calculated</td><td class="gx-calc">317.6</td><td class="gx-calc l">RMU-20 R2</td><td class="l st warn">N/O set on closed ring</td><td class="gx-act"><button class="icon-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button></td></tr><tr><td class="gx-in l"><input value="Ring 2"></td><td class="gx-in l"><select><option>Open ring</option></select></td><td class="gx-in l"><select><option>Primary substation</option></select></td><td class="gx-calc">—</td><td class="gx-in gx-muted"><input value="11"></td><td class="gx-in l"><input value="3C × 240 mm² Cu XLPE 11 kV"></td><td class="gx-in"><input value="400"></td><td class="gx-in"><input value="5,000"></td><td class="gx-calc">8</td><td class="gx-calc">8</td><td class="gx-calc">6,050</td><td class="gx-calc">—</td><td class="gx-calc">317.6</td><td class="gx-calc l">—</td><td class="l st warn">no N/O</td><td class="gx-act"><button class="icon-btn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg></button></td></tr></tbody></table></div></div>
+
+<div class="row2">
+<div><h2 style="margin-top:6px">C · TYPE open (dropdown cell, like FED FROM)</h2><div style="height:8px"></div><div class="drop"><div class="gx-wrap"><table class="gx" style="width:auto"><thead><tr><th colspan="3" class="gx-group">LOOP</th></tr><tr><th style="width:110px;min-width:110px">NAME</th><th style="width:130px;min-width:130px">TYPE</th><th style="width:180px;min-width:180px">FED FROM</th></tr></thead><tbody><tr><td class="gx-in l"><input value="Feeder 1"></td><td class="gx-in l focus"><select><option>Open ring</option></select></td><td class="gx-in l"><select><option>Primary substation</option></select></td></tr><tr><td class="gx-in l"><input value="Feeder 2"></td><td class="gx-in l"><select><option>Open ring</option></select></td><td class="gx-in l"><select><option>Primary substation</option></select></td></tr><tr><td></td><td></td><td></td></tr></tbody></table></div><div class="popup"><div class="opt"><span>✓</span>Open ring</div><div class="opt hl"><span></span>Radial</div><div class="opt"><span></span>Closed ring</div></div></div></div>
+<div><h2 style="margin-top:6px">D · The three shapes (explanation only, not part of the app)</h2><div style="height:8px"></div><div class="sch"><figure><figcaption class="t">Radial</figcaption><svg width="380" height="130" viewBox="0 0 380 130"><line x1="30" y1="20" x2="30" y2="100" class="bus"/><text x="30" y="122" text-anchor="middle">Source</text><path d="M30 60 H250" class="ln"/><rect x="101" y="51" width="18" height="18" rx="2" class="bx"/><rect x="171" y="51" width="18" height="18" rx="2" class="bx"/><rect x="241" y="51" width="18" height="18" rx="2" class="bx"/></svg><figcaption>One supply path. A cable fault trips the feeder; everything after the fault stays off until repaired.</figcaption></figure><figure><figcaption class="t">Open ring</figcaption><svg width="380" height="130" viewBox="0 0 380 130"><line x1="30" y1="20" x2="30" y2="100" class="bus"/><text x="30" y="122" text-anchor="middle">Source</text><path d="M30 35 H300 V85 H30" class="ln"/><rect x="101" y="26" width="18" height="18" rx="2" class="bx"/><rect x="101" y="76" width="18" height="18" rx="2" class="bx"/><rect x="181" y="26" width="18" height="18" rx="2" class="bx"/><rect x="181" y="76" width="18" height="18" rx="2" class="bx"/><line x1="300" y1="50" x2="300" y2="70" class="gapc"/><circle cx="300" cy="50" r="3" class="dot"/><circle cx="300" cy="70" r="3" class="dot"/><line x1="300" y1="50" x2="314" y2="66" class="ln"/><text x="322" y="64">N/O</text></svg><figcaption>Two halves, one switch open. Isolate the faulty section, then close the N/O.</figcaption></figure><figure><figcaption class="t">Closed ring</figcaption><svg width="380" height="130" viewBox="0 0 380 130"><line x1="30" y1="20" x2="30" y2="100" class="bus"/><text x="30" y="122" text-anchor="middle">Source</text><path d="M30 35 H300 V85 H30" class="ln"/><rect x="101" y="26" width="18" height="18" rx="2" class="bx"/><rect x="101" y="76" width="18" height="18" rx="2" class="bx"/><rect x="181" y="26" width="18" height="18" rx="2" class="bx"/><rect x="181" y="76" width="18" height="18" rx="2" class="bx"/></svg><figcaption>Every switch closed. Needs ring breakers and ring protection.</figcaption></figure></div>
+<p class="note" style="margin-top:14px">Secondary selective = two Radial feeders, one transformer of each substation on each, with normally open LV couplers. The app does not check one feeder carrying both: in the sample that is 322.5 A, 81 % of 400 A.</p></div>
+</div>
+
+<h2>E · What each type checks</h2>
+<table class="gap edit d"><thead><tr><th>TYPE</th><th>N/O expected</th><th>BOTH LEGS</th><th>ONE LEG OUT</th><th>Checked against RATED A<br><span class="m">over 100 % bad, over 80 % warn</span></th><th>STATUS messages</th></tr></thead><tbody>
+<tr><th>Open ring<br><span class="m">default, same as today</span></th><td>One</td><td>The two halves, split at the N/O</td><td>Whole ring fed from one end</td><td>ONE LEG OUT</td><td>✓ · no N/O · <span class="bad">more than one N/O</span> (error) · one leg out over cable · one leg out near cable rating</td></tr>
+<tr><th>Radial</th><td>None. An N/O with RMUs after it is an <span class="bad">error</span>. At R2 of the last RMU nothing is after it: no error</td><td>The feeder current. With an N/O, only the live part</td><td>no back-feed</td><td>The feeder current (live part)</td><td>✓ · <span class="bad">N/O cuts off 2 RMUs</span> (error, the count of RMUs cut off; also for more than one N/O) · feeder over cable · feeder near cable rating</td></tr>
+<tr><th>Closed ring</th><td>None, every switch closed. One N/O is a warning, more than one is an <span class="bad">error</span></td><td>not calculated <span class="m">(needs cable lengths between RMUs; never guessed or halved)</span></td><td>Whole ring fed from one end</td><td>ONE LEG OUT</td><td>needs ring breakers and protection <span class="m">(neutral, shown when nothing else is wrong)</span> · <span class="warn">N/O set on closed ring</span> · <span class="bad">more than one N/O</span> · one leg out over cable · one leg out near cable rating</td></tr>
+<tr><th>Radial or Closed ring<br><span class="m">with no RMUs</span></th><td>—</td><td>—</td><td>—</td><td>Nothing to check</td><td>—</td></tr>
+</tbody></table>
+<p class="note">Known limit: an RT unit in the middle of a feeder or on a ring is not checked.</p>
+
+<h2>F · What else changes, radial only</h2>
+<p class="note">RMUs tab: no "no N/O in Feeder 1"; RING A ONE LEG OUT / CABLE shows "no back-feed / 400"; RING OUT of the last RMU shows "end of feeder" instead of the primary substation. Shown with an RRT last unit as an example; an RT last unit (as in the sample) already shows "—" and stays. An N/O that cuts RMUs off shows <span class="bad">N/O cuts off 2 RMUs</span> here too. Open ring wording stays exactly as today; the closed ring note is not repeated on this tab.</p>
+<div class="row2" style="gap:20px"><div><p class="note">Today</p><div class="form"><div class="gx-wrap"><table class="gx rmu"><thead><tr><th colspan="2" class="gx-group">RING MAIN UNIT</th><th colspan="2" class="gx-group">RING</th><th colspan="2" class="gx-group">CHECKS</th></tr><tr><th style="width:90px">NAME</th><th style="width:84px">CONFIG</th><th style="width:150px">RING IN</th><th style="width:160px">RING OUT</th><th style="width:190px">RING A ONE LEG OUT / CABLE</th><th style="width:186px">STATUS</th></tr></thead><tbody><tr><td colspan="6" class="gx-label l">FEEDER 1 — 3C × 240 mm² Cu XLPE 11 kV · 400 A</td></tr><tr><td class="gx-in l"><input value="RMU-04"></td><td class="gx-in"><select><option>RRT</option></select></td><td class="gx-calc l">RMU-03</td><td class="gx-calc l">RMU-05</td><td class="gx-calc">171.4 / 400</td><td class="l st ok">✓</td></tr><tr><td class="gx-in l"><input value="RMU-05"></td><td class="gx-in"><select><option>RRT</option></select></td><td class="gx-calc l">RMU-04</td><td class="gx-calc l">Primary substation (11 kV)</td><td class="gx-calc">171.4 / 400</td><td class="l st warn">no N/O in Feeder 1</td></tr></tbody></table></div></div></div><div><p class="note">Proposed, TYPE = Radial</p><div class="form"><div class="gx-wrap"><table class="gx rmu"><thead><tr><th colspan="2" class="gx-group">RING MAIN UNIT</th><th colspan="2" class="gx-group">RING</th><th colspan="2" class="gx-group">CHECKS</th></tr><tr><th style="width:90px">NAME</th><th style="width:84px">CONFIG</th><th style="width:150px">RING IN</th><th style="width:160px">RING OUT</th><th style="width:190px">RING A ONE LEG OUT / CABLE</th><th style="width:186px">STATUS</th></tr></thead><tbody><tr><td colspan="6" class="gx-label l">FEEDER 1 — 3C × 240 mm² Cu XLPE 11 kV · 400 A</td></tr><tr><td class="gx-in l"><input value="RMU-04"></td><td class="gx-in"><select><option>RRT</option></select></td><td class="gx-calc l">RMU-03</td><td class="gx-calc l">RMU-05</td><td class="gx-calc">no back-feed / 400</td><td class="l st ok">✓</td></tr><tr><td class="gx-in l"><input value="RMU-05"></td><td class="gx-in"><select><option>RRT</option></select></td><td class="gx-calc l">RMU-04</td><td class="gx-calc l">end of feeder</td><td class="gx-calc">no back-feed / 400</td><td class="l st ok">✓</td></tr></tbody></table></div></div></div></div>
+<p class="note">Substations tab: it follows the loop's result, so the radial error also shows there.</p>
+
+<h2>G · Decisions for you</h2>
+<p class="note">Already decided by you: an N/O that cuts off RMUs on a radial feeder is an <span class="bad">error</span>. The setting is kept, not cleared.</p>
+<table class="gap edit f"><thead><tr><th>#</th><th>Decision</th><th>Recommended answer</th></tr></thead><tbody><tr><td>1</td><th>Where does the closed ring note go?</th><td>In the STATUS cell: "needs ring breakers and protection". The relay types (directional or differential) go in the user guide.</td></tr><tr><td>2</td><th>RMUs on no named loop have no row, so no TYPE. Leave them as Open ring?</th><td>Yes, as today. To make them radial, name the loop and put them on it.</td></tr><tr><td>3</td><th>Set TYPE = Radial in the radial and secondary selective samples?</th><td>Yes. Remove their "ignore the message" notes, but keep the line that one feeder carrying both is 323 A.</td></tr><tr><td>4</td><th>Diagram and MV tree wording for a radial: "end of feeder" and "feeder"?</th><td>Yes. Words only; the drawing itself stays.</td></tr></tbody></table>
+</div></body></html>
