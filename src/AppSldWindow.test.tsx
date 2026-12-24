@@ -105,10 +105,10 @@ describe('An SLD tab in its own window', () => {
     await openSld();
     await moveOut('LV');
     const before = tab('Board').textContent;
-    const pick = other.document.querySelector('.sysdiag > svg g.bd[data-lv-id="board:SMDB-FF"]')!;
-    expect(before).not.toBe('Board: SMDB-FF');
+    const pick = other.document.querySelector('.sysdiag > svg g.bd[data-lv-id="board:SMDB-RF"]')!;
+    expect(before).not.toBe('Board: SMDB-RF');
     await act(async () => { pick.dispatchEvent(new other.MouseEvent('click', { bubbles: true, cancelable: true })); });
-    await until('the Board tab to follow', () => tab('Board').textContent === 'Board: SMDB-FF');
+    await until('the Board tab to follow', () => tab('Board').textContent === 'Board: SMDB-RF');
   });
 
   it('shows the notice when the tab that is out is chosen here; Show window brings it forward, Put back here returns it', async () => {

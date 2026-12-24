@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import type Ribbon from './components/Ribbon';
-import { sampleProject } from './data/sampleProject';
+import { villaSample as sampleProject } from './data/villaSample';
 import { motorStartFigures } from './calc/motorStarting';
 import { msRowCells } from './components/MotorStartingTable';
 
@@ -19,9 +19,9 @@ vi.mock('./components/Ribbon', async (original) => ({
   default: (props: ComponentProps<typeof Ribbon>) => { ribbon = props; return null; }
 }));
 const study = vi.hoisted(() => ({ on: true }));
-vi.mock('./data/sampleProject', async (original) => {
-  const real = await original<typeof import('./data/sampleProject')>();
-  return { get sampleProject() { return { ...real.sampleProject, boards: real.sampleProject.boards.map((b) => (b.id === 'MDB-1' ? { ...b, standby: { kva: 500, parallel: false } } : b)), ...(study.on ? { purpose: 'motorStarting' as const } : {}) }; } };
+vi.mock('./data/villaSample', async () => {
+  const real = await import('./data/sampleProject');
+  return { get villaSample() { return { ...real.sampleProject, boards: real.sampleProject.boards.map((b) => (b.id === 'MDB-1' ? { ...b, standby: { kva: 500, parallel: false } } : b)), ...(study.on ? { purpose: 'motorStarting' as const } : {}) }; } };
 });
 
 let host: HTMLDivElement;
