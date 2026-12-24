@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Copy } from 'lucide-react';
-import type { LiveStatus } from '../../model/liveLink';
+import type { LiveStatus } from '../model/liveLink';
 
 export interface McpSwitch {
   /** The live link's switch (Preferences → Appearance & saving keeps the same one). */
@@ -13,9 +13,10 @@ const COPIES = [
   { write: true, label: 'Copy: read and change', note: 'may change saved projects, after a preview' }
 ];
 
-/** Beside the command input: MCP turns the live link on and off (an AI program may read the project open here), and the
+/** In the top bar, and on Design CAD's status bar after Drafting settings: MCP turns the live link on and off (an AI program may read the project open here), and the
  * copy button copies what the engineer's own AI program needs to start this app's MCP server. Desktop app only. */
-export default function CadMcpControl({ on, onToggle, onSay }: McpSwitch & { onSay: (line: string) => void }) {
+export default function McpControl({ on, onToggle, onSay, place }: McpSwitch & { onSay: (line: string) => void; place: 'top' | 'status' }) {
+  const top = place === 'top', btn = top ? 'chip' : 'cad-tg';
   const bridge = typeof window !== 'undefined' ? window.lvds?.liveLink : undefined;
   const [live, setLive] = useState<LiveStatus | undefined>();
   const [open, setOpen] = useState(false);
@@ -50,18 +51,18 @@ export default function CadMcpControl({ on, onToggle, onSay }: McpSwitch & { onS
       onSay(`MCP  Not copied: ${(e instanceof Error ? e.message : String(e)).replace(/^Error invoking remote method '[^']*': (Error: )?/, '')}`);
     }
   };
-  // The press leaves the focus in the command input.
+  // The press leaves the focus where it was (Design CAD's command input).
   const keep = (e: { preventDefault: () => void }) => e.preventDefault();
   return (
-    <>
-      <button type="button" className={`cad-tg${active ? ' on' : ''}`} aria-pressed={active} disabled={!bridge} title={title} onMouseDown={keep} onClick={onToggle}>MCP{clients ? ` ${clients}` : ''}</button>
-      <button ref={copyBtn} type="button" className="cad-tg" aria-label="Copy MCP connection details" aria-haspopup="menu" aria-expanded={open} disabled={!bridge?.copyConfig}
-        title="Copy MCP connection details, to paste into the MCP settings of your AI program" onMouseDown={keep} onClick={() => setOpen((o) => !o)}><Copy size={12} aria-hidden="true" /></button>
+    <span className={top ? 'menu-btn' : 'cad-tgg'} style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', gap: top ? 'var(--space-1)' : undefined }}>
+      <button type="button" className={`${btn}${active ? ' on' : ''}`} aria-pressed={active} disabled={!bridge} title={title} onMouseDown={keep} onClick={onToggle}>MCP{clients ? ` ${clients}` : ''}</button>
+      <button ref={copyBtn} type="button" className={top ? 'chip' : 'cad-tg cad-tgi'} aria-label="Copy MCP connection details" aria-haspopup="menu" aria-expanded={open} disabled={!bridge?.copyConfig}
+        title="Copy MCP connection details, to paste into the MCP settings of your AI program" onMouseDown={keep} onClick={() => setOpen((o) => !o)}><Copy size={top ? 14 : 16} strokeWidth={1.7} aria-hidden="true" /></button>
       {open && (
-        <div ref={menu} className="cad-ac" role="menu" aria-label="MCP connection details" style={{ left: 'auto', right: 'var(--space-3)' }}>
-          {COPIES.map((c) => <button key={c.label} type="button" role="menuitem" onMouseDown={keep} onClick={() => void copy(c.write)}><span>{c.label}</span><small>{c.note}</small></button>)}
+        <div ref={menu} className={top ? 'menu-pop right' : 'cad-ac'} role="menu" aria-label="MCP connection details" style={top ? undefined : { left: 0, whiteSpace: 'nowrap' }}>
+          {COPIES.map((c) => <button key={c.label} type="button" role="menuitem" onMouseDown={keep} onClick={() => void copy(c.write)}><span>{c.label}</span>{top && <br />}<small className="m">{c.note}</small></button>)}
         </div>
       )}
-    </>
+    </span>
   );
 }

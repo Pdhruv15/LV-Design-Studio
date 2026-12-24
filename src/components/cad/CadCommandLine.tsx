@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState, type ComponentProps, type RefObject } from 'react';
 import { commandList, matchingCommands, promptOptions, promptParts, spaceEnters, type SpaceMode } from './cadPrompt';
 import CadMenu from './CadMenu';
-import CadMcpControl, { type McpSwitch } from './CadMcpControl';
 import type { OwnAliases } from './cadCommands';
 
 /** Design CAD's command line: three lines of history, the prompt with its options (a click works as typing the key),
  * the input with the commands matching what is typed (Tab or the arrows pick one), Up / Down in the empty input for
  * the commands typed before, and the taller history (F2) or the command list (F1) over the drawing. */
-export default function CadCommandLine({ history, live, cmd, setCmd, inputRef, typed, space, log, onLog, onRun, aliases, mcp, onSay }: {
+export default function CadCommandLine({ history, live, cmd, setCmd, inputRef, typed, space, log, onLog, onRun, aliases }: {
   history: string[];
   /** The prompt as it is now (an edit tool's, with its values now): shown in place of the last message when that is the
    * same prompt said with other values. */
@@ -24,10 +23,6 @@ export default function CadCommandLine({ history, live, cmd, setCmd, inputRef, t
   onRun: (text: string) => void;
   /** The user's own typed names (Options → Shortcuts & aliases). */
   aliases?: OwnAliases;
-  /** The MCP switch and copy button after the input; none without it. */
-  mcp?: McpSwitch;
-  /** Adds a line to the history. */
-  onSay?: (line: string) => void;
 }) {
   // The command picked in the list (arrows), and the place in the commands typed before (Up / Down).
   const [hi, setHi] = useState(-1);
@@ -82,7 +77,6 @@ export default function CadCommandLine({ history, live, cmd, setCmd, inputRef, t
             if (matches.length && e.key === 'Tab') { e.preventDefault(); setCmd(matches[Math.max(0, hi)].alias); setHi(-1); return; }
             if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && space === 'command' && (!cmd || back >= 0)) { e.preventDefault(); step(e.key === 'ArrowUp' ? -1 : 1); }
           }} />
-        {mcp && <CadMcpControl {...mcp} onSay={onSay ?? (() => undefined)} />}
       </form>
     </div>
   );

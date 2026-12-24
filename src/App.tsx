@@ -93,6 +93,7 @@ import type { MainView } from './views';
 import { PALETTE_PAGES } from './views';
 import CommandPalette, { ShortcutHelp, type Command } from './components/CommandPalette';
 import AssistantPanel from './components/AssistantPanel';
+import McpControl from './components/McpControl';
 import { liveAnswer, type LiveActions, type LiveState } from './model/liveLink';
 import type { GotoView } from './assistant/terms';
 import SldSheetsMenu from './components/sld/SldSheetsMenu';
@@ -1821,7 +1822,7 @@ export default function App() {
     act: { calculate: runNow, goTo, snapshot: projectSnapshot }
   };
   const liveLinkOn = !!prefs.app.liveLink;
-  /** MCP on Design CAD's command line: the same switch as in Preferences. */
+  /** MCP in the top bar and on Design CAD's status bar: the same switch as in Preferences. */
   const mcpSwitch = { on: liveLinkOn, onToggle: () => { const p = { ...prefs, app: { ...prefs.app, liveLink: liveLinkOn ? undefined : true } }; setPrefs(p); savePrefs(p); } };
   useEffect(() => {
     const ll = typeof window !== 'undefined' ? window.lvds?.liveLink : undefined;
@@ -2145,6 +2146,7 @@ export default function App() {
           : <>
             <button className="chip cmdk-open" onClick={() => setPaletteOpen(true)} title="Find a board, sheet or page, or run a command (? lists every shortcut)">Search <kbd>{MOD}K</kbd></button>
             <button className="chip" aria-pressed={assistantOpen} onClick={() => { setAssistantInitial(undefined); setAssistantOpen((o) => { if (o) setAssistantGhost(undefined); return !o; }); }} title="Set up boards, levels and details, or ask about the project — runs on this computer">Assistant</button>
+            <McpControl {...mcpSwitch} place="top" onSay={setStatus} />
             {saveState.kind === 'failed' && <span className="save-failed" role="alert" title={saveState.msg}>Not saved — {saveState.msg && saveState.msg.length > 60 ? `${saveState.msg.slice(0, 60)}…` : saveState.msg}</span>}
             <button className="chip" disabled={saveState.kind === 'saving'} onClick={() => saveProject()} title="Save (Ctrl+S / ⌘S) — New, Open and Save as are on the Project tab">{saveState.kind === 'saving' ? 'Saving…' : saveState.kind === 'failed' ? 'Retry save' : <>Save{dirty && <span className="dirty-dot" role="img" aria-label="unsaved changes" />}</>}</button>
           </>}
