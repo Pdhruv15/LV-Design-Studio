@@ -10,7 +10,7 @@ import { cableTypeOf } from '../model/cableTypes';
 import { cableBuildText, feederBuild } from '../model/cableRefs';
 import { withNetwork } from '../calc/network';
 import { fmtFixed } from '../util/format';
-import type { SheetTable } from './sheetTable';
+import type { SheetTable, SheetTableMerge } from './sheetTable';
 
 const esc = (v: unknown) =>
   String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -129,6 +129,8 @@ export function scheduleTable(project: Project, boardId: string): SheetTable {
   const kw = (v: number) => fmtFixed(v * 1000, 0);
   const cells = elcbColumn(entries);
   const elcb = (e: (typeof entries)[number], i: number) => (cells[i] ? elcbText(cells[i]!) : '');
+  const merges: SheetTableMerge[] = [];
+  cells.forEach((c, i) => { if (c && c.span > 1) merges.push({ row: i, col: 2, rowSpan: c.span }); });
   const rows = entries.map((e, i) => (e.type === 'spare'
     ? [String(e.sl), spareRef(e.spare), elcb(e, i), e.spare.kind === 'spare' ? String(e.spare.ratingA) : '', '', '', spareLabel(e.spare), ...columns.map(() => ''), '', '', '', e.spare.remarks ?? '']
     : [String(e.sl), e.row.ref, elcb(e, i), String(e.row.f.breakerRatingA), String(e.row.f.cableCsaMm2), String(cpcOf(e.row.f)), e.row.f.room ?? e.row.f.name ?? '', ...columns.map((t) => String(e.row.f.points?.[t.value] || '')), w(e.row.ph.R), w(e.row.ph.Y), w(e.row.ph.B), `${remarksText(e.row.f)}${e.row.status !== 'ok' ? ` (${e.row.status === 'bad' ? 'fails check' : 'check'})` : ''}`]));
@@ -147,7 +149,8 @@ export function scheduleTable(project: Project, boardId: string): SheetTable {
     head: ['Sl.', 'Cct', 'ELCB', 'MCB A', 'Wire mm²', 'ECC mm²', 'Room / area', ...columns.map((t) => t.label), 'R (W)', 'Y (W)', 'B (W)', 'Remarks'],
     rows, foot,
     widths: [3, 4, 10, 4, 5, 5, 12, ...columns.map(() => 4.5), 5, 5, 5, 14],
-    left: [2, 6, 7 + columns.length + 3]
+    left: [6, 7 + columns.length + 3],
+    ...(merges.length ? { merges } : {})
   };
 }
 
