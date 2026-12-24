@@ -252,7 +252,9 @@ export function boardPhaseKw(project: Project, boardId: string, seen = new Set<s
       out.B += kw / 3;
     }
   }
-  return out;
+  // The board's own diversity, at each level, as boardTotals and boardPhasePQ.
+  const div = boardDiversity(project, board);
+  return div === 1 ? out : { R: out.R * div, Y: out.Y * div, B: out.B * div };
 }
 
 /** Phase imbalance: (max − min) ÷ average, in %. */
