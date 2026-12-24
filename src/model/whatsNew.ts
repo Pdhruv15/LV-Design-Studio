@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.575', date: '2026-12-23',
+    items: [
+      { title: 'Design CAD: MCP button on the command line', text: 'MCP, beside the command input, turns connections from your own AI program on or off: while on, it can read the project open in the app, run the calculations and open a view (the same switch as in Preferences). The copy button next to it copies the connection details to paste into that program: read only, or read and change saved projects after a preview. Desktop app only; off until you turn it on.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
     version: '2.574', date: '2026-12-23',
     items: [
       { title: 'Overview: the next step first', text: 'The Overview now starts with one next step worked out from your stage checklist and to-do list, then the design stage, five key figures, the to-do list and the charts. Click a stage to see its checklist. Scope, project folder and more figures (studies, connected load, capacitors, cables, load per level) are folded to one line each; what you open stays open on this computer. A project with no loads yet offers three ways to start instead of empty charts.' },
