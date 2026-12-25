@@ -137,13 +137,6 @@ export default function PreferencesDialog({ prefs, project, onSave, onApplyToPro
                 {(['A4', 'A3', 'A2', 'A1'] as const).map((s) => <option key={s} value={s}>{s}</option>)}
               </select>
             </label>
-            <label>SLD symbols
-              <select value={d.symbols ?? ''} onChange={(e) => setD('symbols', (e.target.value || undefined) as DesignDefaults['symbols'])}>
-                <option value="">App default (IEC 60617)</option>
-                <option value="iec">IEC 60617</option>
-                <option value="simple">Simple icons</option>
-              </select>
-            </label>
             <label style={{ gridColumn: '1 / -1' }}>Load schedule point columns
               <select value={d.pointTemplate ?? ''} onChange={(e) => setD('pointTemplate', e.target.value || undefined)}>
                 <option value="">App default</option>

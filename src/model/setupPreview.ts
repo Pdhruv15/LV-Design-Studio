@@ -16,7 +16,7 @@ export function defaultsPreview(db: Database, prefs: Preferences): DefaultRow[] 
   const final = applyDefaults(afterDb, prefs);
   const rows: [string, (p: Project) => unknown][] = [
     ['System voltage (V)', (p) => p.voltageV], ['Frequency (Hz)', (p) => p.frequencyHz], ['Ambient temperature (°C)', (p) => p.ambientC], ['Voltage drop limit (%)', (p) => p.vdLimitPct],
-    ['Load schedule columns', (p) => p.pointTemplate], ['Drawing sheet', (p) => p.drawing?.sheet], ['Symbols', (p) => p.drawing?.symbols],
+    ['Load schedule columns', (p) => p.pointTemplate], ['Drawing sheet', (p) => p.drawing?.sheet],
     ['Company (title block)', (p) => p.drawing?.company], ['Drawn by', (p) => p.drawing?.drawnBy], ['Checked by', (p) => p.drawing?.checkedBy],
     ['Calculations run automatically', (p) => (p.calc?.autoRun ? 'yes' : 'on Run (F5)')]
   ];

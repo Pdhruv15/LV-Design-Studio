@@ -54,14 +54,12 @@ export function resolvedSheetSize(project: Project, set: DrawingSet, s: DrawingS
   } else {
     const drawing = drawnProject(project, set, s);
     if (!drawing.boards.length) return 'A3';
-    const dewa = drawing.drawing?.sldStyle !== 'standard';
     const mode = s.cableLabels ?? project.drawing?.cableLabels ?? 'auto';
-    const iec = (drawing.drawing?.symbols ?? 'iec') === 'iec';
     const plan = mvPlan(project);
     const ring = drawsRing(drawing, project);
     const swbDy = mvSwitchboardDy(drawing, project, plan, ring);
-    const rootExtraY = ring ? MV_DY + swbDy + (dewa ? 32 : 20) : swbDy;
-    const lay = layoutSystem(drawing, dewa ? DEWA_EXTRA_Y : 0, { frames: dewa, cableRefs: mode === 'ref', rootExtraY, iec, rootOrder: plan.order });
+    const rootExtraY = ring ? MV_DY + swbDy + 32 : swbDy;
+    const lay = layoutSystem(drawing, DEWA_EXTRA_Y, { frames: true, cableRefs: mode === 'ref', rootExtraY, iec: true, rootOrder: plan.order });
     w = lay.width; h = lay.height;
   }
   if (!(w > 0 && h > 0)) return 'A3';
