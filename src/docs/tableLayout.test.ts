@@ -15,6 +15,7 @@ describe('how a printed column is set', () => {
     expect(cls('X/R', '5.0', '0.6')).toBe('n');
     expect(cls('Terminal rise (%)', '+0.55', '−2.45')).toBe('n');
     expect(cls('Disconnection', '< 0.1 s')).toBe('n');
+    expect(cls('Ref', '28', '6', '8 *')).toBe('n');
     expect(cls('Max Zs (Ω)', fig.ratio(0.05), '> 500 (RCD)', '—')).toBe('n');
   });
   it('short codes centred, by their heading; a long text under it stays left', () => {

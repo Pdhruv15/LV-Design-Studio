@@ -1,3 +1,4 @@
+import { centreFigures } from './figureColumns';
 import type { Project } from '../types';
 import { systemSummary } from '../calc/summary';
 import { dmSubstationAreas, substationsFromProject } from '../calc/dmSubstation';
@@ -98,7 +99,7 @@ export function conceptReportHtml(r: ConceptReport): string {
     <p class="note">Minimum areas to Dubai Municipality DM-D-013. Generator room and electrical risers: ${TO_CONFIRM}.</p>`
     : `<p class="missing">Substation and LV room areas ${TO_CONFIRM}.</p>`;
   const frameCss = pageFrameCss({ company: pj.company, logo: pj.logo, projectName: pj.name, title: 'Concept design report', footer: [pj.stamp, fmtDate(pj.date)].filter(Boolean).join(' · '), margin: '18mm 12mm 14mm 12mm' });
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(pj.name)} — concept design report</title><style>
+  return centreFigures(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(pj.name)} — concept design report</title><style>
 ${frameCss}
 ${PRINT_BASE_CSS}
 .hd { display: flex; justify-content: space-between; gap: 6mm; border: 1.2pt solid #000; padding: 2mm 3mm; margin-bottom: 2mm; }
@@ -118,7 +119,7 @@ table.rooms { table-layout: fixed; }
 <h2>5. Space requirements</h2>${rooms}
 <h2>6. Assumptions and items to confirm</h2><ul>${r.confirm.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>
 <div class="ft"><span>Concept estimates — refined at schematic and detailed design. Engineering review is required.</span><span>${esc(pj.stamp)}</span></div>
-</body></html>`;
+</body></html>`);
 }
 
 export const buildConceptReportHtml = (p: Project, o: { preparedBy?: string; date?: string } = {}) => conceptReportHtml(conceptReport(p, o));
