@@ -37,8 +37,15 @@ export function connectedPhaseKw(project: Project, boardId: string, seen = new S
 }
 
 /** The panel's own diversity factor: typed on the panel, else its own loads'
- * maximum demand ÷ connected load (not the project's). */
+ * maximum demand ÷ connected load (not the project's). When the boards'
+ * factors count in the network (panelDiversityInIb), the overall factor of
+ * everything at and below the panel, so the form gives the demand its
+ * incomer, busbar riser and transformer are sized on. */
 export function panelDf(project: Project, board: Board): number {
+  if (project.panelDiversityInIb) {
+    const n = boardTotals(project, board.id);
+    if (n.connectedKw > 0) return Math.round((n.demandKw / n.connectedKw) * 1000) / 1000;
+  }
   if (board.mdDemandFactor !== undefined) return board.mdDemandFactor;
   // The project's demand factor for the MD forms, as on the TCL summary and riser forms.
   if (project.info?.mdDemandFactor !== undefined) return project.info.mdDemandFactor;
