@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.653', date: '2026-12-25',
+    items: [
+      { title: 'Floor earthing: one sheet and one table for equal floors', text: 'Floors with the same earthing now share one sheet and one short table, with xx for the level number, even when a different floor lies between them. The drawing set check says when a set has a floor earthing sheet too many. The earth conductors of the panels no longer cross each other below the bar.' }
+    ]
+  },
+  {
     version: '2.652', date: '2026-12-25',
     items: [
       { title: 'Design CAD: DONUT, BASE and ATTDISP', text: 'DO draws a filled ring or solid dot for junctions and earth points. BA sets the base point used when the drawing is inserted or attached. ATTDISP shows block attributes as normal, all on or all off; attributes marked invisible in an opened drawing are now hidden unless it is ON.', action: 'cad', actionLabel: 'Open Design CAD' }
