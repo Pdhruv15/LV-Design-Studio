@@ -45,7 +45,7 @@ export function LoadSubstationsTab({ a, r, onChange }: { a: LoadAssessment; r: L
     <div>
       <div style={{ marginBottom: 6 }}><button className="chip" onClick={copy} title="Copies the options and the split as tab-separated text: paste it into Excel">{copied ? 'Copied' : 'Copy as Excel'}</button></div>
       <table className="lg-table lg-cells" style={{ maxWidth: 760 }}>
-        <thead><tr><th>Setting</th><th>Value</th><th colSpan={2}>Note</th></tr></thead>
+        <thead><tr><th>Setting</th><th style={{ width: 230 }}>Value</th><th colSpan={2}>Note</th></tr></thead>
         <tbody>
           {basis('Transformers', <b>{x.tx.duty} × {f0(x.tx.kva)} kVA duty</b>, x.tx.picked ? 'chosen on the Transformers tab' : "the app's rule: none is chosen on the Transformers tab yet")}
           {basis('Standby policy', <select className="bi-sel" aria-label="Standby policy" value={laStandbyPolicy(a)} onChange={(e) => set({ standby: e.target.value as LaSsStage['standby'] })}>{STANDBY.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select>, 'standby transformers beside the duty units')}
@@ -56,7 +56,7 @@ export function LoadSubstationsTab({ a, r, onChange }: { a: LoadAssessment; r: L
       </table>
       <div style={{ overflowX: 'auto', marginTop: 10 }}>
         <table className="lg-table lg-cells">
-          <thead><tr><th>Substations</th><th>Duty units per substation</th><th>Standby units</th><th>Total units</th><th>Units in the biggest room</th><th>Room limit</th><th>LV bus fault level kA</th><th>Board rating</th><th>Installed kVA</th><th>Result</th><th>Use</th></tr></thead>
+          <thead><tr><th>Substations</th><th>Duty units per substation</th><th>Standby units</th><th>Total units</th><th>Units in the biggest room</th><th>Room limit</th><th>LV bus fault level kA</th><th>Board rating</th><th>Installed kVA</th><th>Result</th><th style={{ minWidth: 100 }}>Use</th></tr></thead>
           <tbody>
             {x.options.map((o) => (
               <tr key={o.count} className={o.count === x.chosen ? 'lg-gv' : undefined}>
