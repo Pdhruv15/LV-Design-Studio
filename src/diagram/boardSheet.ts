@@ -226,7 +226,7 @@ export function boardSheetSvg(project: Project, board: Board, results: FeederRes
     ['R / Y / B LOAD', `${three(pb.kw, 2)} kW`],
     ['R / Y / B CURRENT', `${three(pb.currentA, 1)} A`],
     ['NEUTRAL CURRENT', `${fmtFixed(pb.neutralA, 1)} A`],
-    ['CURRENT UNBALANCE', `${pb.unbalancePct.toFixed(1)} % (check ≤ ${PHASE_UNBALANCE_CHECK_PCT} %)${over ? ' — CHECK' : ''}`],
+    ['CURRENT UNBALANCE', pb.singlePhase ? 'Not applicable (single-phase board)' : `${pb.unbalancePct.toFixed(1)} % (check ≤ ${PHASE_UNBALANCE_CHECK_PCT} %)${over ? ' — CHECK' : ''}`],
     ...(pb.unassigned.length ? [['NO PHASE SET', `${pb.unassigned.length} single-phase circuit${pb.unassigned.length === 1 ? '' : 's'}`] as [string, string]] : []),
     ...earthRows(boardEarth(project, board))
   ];

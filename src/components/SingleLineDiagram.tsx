@@ -18,7 +18,7 @@ import { txKv } from '../calc/hvSupply';
 import { cpcOf } from '../calc/cableTable';
 import { cableTypeOf } from '../model/cableTypes';
 import { deviceKind, devicePoles } from '../diagram/deviceText';
-import { nextPhase, phaseTag } from '../model/phases';
+import { isSinglePhase, nextPhase, phaseTag } from '../model/phases';
 import { splitSld } from '../model/sldScope';
 import { fmtFixed } from '../util/format';
 import { supplyPoint } from '../diagram/supplyPoint';
@@ -353,7 +353,7 @@ export default function SingleLineDiagram({
               const lines = [
                 `${runsOf(f) > 1 ? `${runsOf(f)} × ` : ''}${f.cores}C × ${f.cableCsaMm2}mm² · ${f.lengthM} m`,
                 ...(t ? [`CU/${t.code}`] : []),
-                ...(t?.armoured ? [`+1C ${cpcOf(f)}mm² ECC`] : []),
+                ...(t?.armoured ? [`+${runsOf(f) > 1 ? `${runsOf(f)}×` : ''}1C ${cpcOf(f)}mm² ECC`] : []),
                 `Vd ${fmtFixed(r.vdTotalPct, 1)}% total`
               ];
               return lines.map((l, k) => (
@@ -373,12 +373,12 @@ export default function SingleLineDiagram({
                   <text className="b" x={x - CARD_W / 2 + 8} y={top + 19}>{fed ? fed.id : circuitRef(f) ?? f.id}</text>
                   {onPhase && (() => {
                     const tag = phaseTag(f);
-                    const single = tag !== 'RYB';
+                    const single = isSinglePhase(f);
                     const w = tag === 'RYB' ? 30 : tag ? 22 : 36, right = x + CARD_W / 2 - 18;
                     return (
                       <g className={`ph-tag ${tag ? `ph-${tag.toLowerCase()}` : 'unset'}${single ? ' click' : ''}`}
                         onClick={single ? (e) => { e.stopPropagation(); onPhase(f.id); } : undefined}>
-                        <title>{single ? `Phase ${tag || 'not set'} — click to move to ${nextPhase(tag)}` : '3-phase circuit'}</title>
+                        <title>{single ? `Phase ${tag || 'not set'} — click to move to ${nextPhase(tag)}` : tag === 'RYB' ? '3-phase circuit' : 'Single-phase feeder'}</title>
                         <rect x={right - w} y={top + 6} width={w} height={17} rx="4" />
                         <text x={right - w / 2} y={top + 18} textAnchor="middle" className="b">{tag || 'PH ?'}</text>
                       </g>

@@ -22,9 +22,9 @@ let host: HTMLDivElement;
 let root: Root;
 beforeEach(() => { localStorage.clear(); saved.saveBinary.mockClear(); host = document.createElement('div'); document.body.append(host); });
 afterEach(() => { act(() => root?.unmount()); host.remove(); localStorage.clear(); });
-const show = async (a: LoadAssessment, onStatus: (m: string) => void = () => {}) => {
+const show = async (a: LoadAssessment, onStatus: (m: string) => void = () => {}, onChange: (p: Project) => void = () => {}) => {
   const project: Project = { ...sampleProject, name: 'Demo: Tower', building: undefined, loadAssessment: a };
-  await act(async () => { root = createRoot(host); root.render(<LoadAssessmentView project={project} onChange={() => {}} onStatus={onStatus} />); });
+  await act(async () => { root = createRoot(host); root.render(<LoadAssessmentView project={project} onChange={onChange} onStatus={onStatus} />); });
 };
 const text = () => document.body.textContent ?? '';
 async function until(what: string, isTrue: () => boolean) {
@@ -70,6 +70,18 @@ describe('Load assessment: the three tabs', () => {
     const g = withGroups(a), md = assess(g);
     const next = assess({ ...applyStandard(g, { name: 'Own', spaces: laSpaces().map((x) => ({ ...x, ltg: 99, pwr: 99, clg: 99 })) }), essentialPct: 5, floors: 3, parkingM2: 0 });
     expect([next.mdKva, next.mdKw, next.generatorKvaRequired]).toEqual([md.mdKva, md.mdKw, md.generatorKvaRequired]);
+  });
+
+  it('keeps the group sheets when another building type is picked', async () => {
+    const g: LoadAssessment = { ...withGroups(a), groupHide: ['ess'] }, onChange = vi.fn(), onStatus = vi.fn(), next = DEFAULT_TYPES[1];
+    await show(g, onStatus, onChange);
+    const list = [...document.querySelectorAll('select')].find((s) => [...s.options].some((o) => o.value === next.id))!;
+    await act(async () => { list.value = next.id; list.dispatchEvent(new Event('change', { bubbles: true })); });
+    await until('the change', () => onChange.mock.calls.length > 0);
+    const made = (onChange.mock.calls[0][0] as Project).loadAssessment!;
+    expect(made).toEqual({ ...g, typeId: next.id, typeLabel: next.label, vaBand: next.vaBand });
+    expect(assess(made).mdKva).toBe(assess(g).mdKva);
+    expect(onStatus).toHaveBeenCalledWith(`Building type is now “${next.label}”: the group sheets are unchanged`);
   });
 
   it('saves a load group as an Excel file named after the project and the group', async () => {

@@ -8,6 +8,7 @@ import { boardSummary } from './summary';
 import { vdDropTooltip, vdFormula, vdRow } from './voltageDrop';
 import { buildAnnotations } from '../diagram/annotations';
 import { boardSheetSvg } from '../diagram/boardSheet';
+import { faultPointResult } from './faultPoints';
 import { minFaultAtBoardKa } from './minFault';
 import { earthLoopPath } from './earthing';
 import { K_THETA_MIN } from './scSketch';
@@ -50,6 +51,19 @@ describe('busway tap-off segment (riser proposal A1)', () => {
     expect(tap.zMax).toEqual(integral.zMax); // phase faults unchanged
     expect(earthLoopPath(p, top).z.r).toBeGreaterThan(earthLoopPath(r.project, top).z.r);
     expect(buswayTapOf(sep(), top)!.loop.r).toBeCloseTo(tap.zMax.r * BUSWAY_R_OPERATING_FACTOR + rOperatingOhmPerKm(95) * km, 12);
+  });
+
+  it('checks a tap-off breaker at its own floor, not against the main board busbar', () => {
+    const r = g10(), top = r.panelIds[r.panelIds.length - 1];
+    const inc = r.project.feeders.find((f) => f.feedsBoardId === top)!;
+    const atFloor = evaluateFeeder(r.project, inc).breakerFaultKA, atMain = ka(r.project, 'MDB-1');
+    expect(atFloor).toBeLessThan(atMain);
+    // The tap-off breakers just carry the fault at their floor; every other breaker carries the main board's.
+    const p: Project = { ...r.project, feeders: r.project.feeders.map((f) => (f.feedsBoardId === top ? { ...f, breakerIcuKa: Math.ceil(atFloor * 10) / 10 } : { ...f, breakerIcuKa: 100 })) };
+    expect(faultPointResult(p, { id: 'P1', boardId: 'MDB-1' })).toMatchObject({ icuKa: 100, icuOk: true });
+    const onCable = faultPointResult(p, { id: 'P2', feederId: inc.id, distanceM: 0 });
+    expect(onCable.icuOk).toBe(true);
+    expect(onCable.ikKa).toBeCloseTo(atFloor, 3);
   });
 
   it('takes the typed PE resistance, else the phase R', () => {
