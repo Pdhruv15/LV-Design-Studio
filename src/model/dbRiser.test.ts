@@ -46,6 +46,16 @@ function tower(n = 4, extra?: (boards: Board[], feeders: Feeder[]) => void): Pro
 describe('DB riser by level', () => {
   it('counts an ESMDB in the SMDB column', () => expect(countCol('ESMDB')).toBe('smdb'));
 
+  it('marks fire-rated cables FR in the riser table, as the feeder schedule does', () => {
+    const p = tower();
+    const q = { ...p, feeders: p.feeders.map((f) => (f.feedsBoardId?.startsWith('EDB') ? { ...f, cableType: 'FR BS 8491' } : f)) };
+    const L = dbRiserLayout(q, B), typeOf = (main: string) => L.runs.filter((r) => r.mainId === main).map((r) => r.type);
+    expect(typeOf('EMDB-1')).toEqual(['4C 95 mm² FR']);
+    expect(new Set(typeOf('MDB-1'))).toEqual(new Set(['4C 95 mm²']));
+    expect(L.feederSchedules.find((s) => s.mainId === 'EMDB-1')!.rows[0].cable).toBe('4C 95 mm² FR');
+    expect(dbRiserDrawing(q, B).svg).toContain('4C 95 mm² FR');
+  });
+
   it('collapses identical floors and counts boards by kind', () => {
     const L = dbRiserLayout(tower(), B);
     expect(L.rows).toHaveLength(4);
