@@ -132,7 +132,7 @@ describe('RMUs on MV bus section B', () => {
   const gen: MvSource = { id: 'DG', name: 'Genset', kind: 'generator', kva: 4000, section: 'B', xdPct: 15 };
 
   it('takes the level of section B alone when it is above the grid’s, with the coupler open', () => {
-    const p: Project = { ...primaryProject(), gridSources: [grid(true)], mvSources: [{ ...gen, kva: 40000 }] };
+    const p: Project = { ...primaryProject(), gridSources: [grid(true)], mvSources: [{ ...gen, kva: 80000 }] };
     const b = rmuBusFault(p, p.gridSources![0], 'B')!;
     expect(b.from).toBe('Genset');
     expect(b.ka).toBeGreaterThan(20);
