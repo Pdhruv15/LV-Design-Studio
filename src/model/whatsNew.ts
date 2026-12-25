@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.610', date: '2026-12-25',
+    items: [
+      { title: 'DB riser: fire-rated cables marked in the riser table', text: 'The Type column of the riser table prints FR for a fire-rated cable, as the feeder schedule below it does.' }
+    ]
+  },
+  {
     version: '2.609', date: '2026-12-25',
     items: [
       { title: 'Motor circuits: breaker against the starting current', text: 'The circuit checks now mark a motor whose starting current can trip its breaker at once, and Quick fix offers the next breaker that holds it. The start multiple comes from the motor or its starter; an adjustable breaker uses its magnetic setting less 20 %.' }
