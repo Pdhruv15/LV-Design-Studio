@@ -1,7 +1,6 @@
-import { useState } from 'react';
 import { CheckedNum } from '../ui';
 import { laStandbyPolicy, withSsStage, type LaResult, type LaSsStage, type LoadAssessment } from '../../calc/loadAssessment';
-import { basisLabel, SS_RESULT, ssStage, ssStageTsv, type SsLine } from '../../calc/laSubstations';
+import { basisLabel, SS_RESULT, ssStage, type SsLine } from '../../calc/laSubstations';
 
 const f0 = (v: number) => v.toLocaleString('en-US', { maximumFractionDigits: 0 });
 const f1 = (v: number) => v.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -15,9 +14,7 @@ const STANDBY: { value: NonNullable<LaSsStage['standby']>; label: string }[] = [
 export function LoadSubstationsTab({ a, r, onChange }: { a: LoadAssessment; r: LaResult; onChange: (a: LoadAssessment) => void }) {
   const x = ssStage(a, r);
   const st = a.ssStage ?? {};
-  const [copied, setCopied] = useState(false);
   const set = (p: Partial<LaSsStage>) => onChange(withSsStage(a, p));
-  const copy = () => { void navigator.clipboard?.writeText(ssStageTsv(x)).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }).catch(() => undefined); };
   const basis = (label: string, cell: React.ReactNode, note = '') => <tr><td className="l">{label}</td><td className="l">{cell}</td><td className="l" colSpan={2} style={{ whiteSpace: 'normal' }}>{note}</td></tr>;
   if (!x.tx) return <p className="lg-hint">No transformer to spread yet: enter the load, then pick an option on the Transformers tab.</p>;
 
@@ -43,7 +40,6 @@ export function LoadSubstationsTab({ a, r, onChange }: { a: LoadAssessment; r: L
 
   return (
     <div>
-      <div style={{ marginBottom: 6 }}><button className="chip" onClick={copy} title="Copies the options and the split as tab-separated text: paste it into Excel">{copied ? 'Copied' : 'Copy as Excel'}</button></div>
       <table className="lg-table lg-cells" style={{ maxWidth: 760 }}>
         <thead><tr><th>Setting</th><th style={{ width: 230 }}>Value</th><th colSpan={2}>Note</th></tr></thead>
         <tbody>

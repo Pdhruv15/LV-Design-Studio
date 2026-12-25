@@ -126,25 +126,3 @@ export const SS_RESULT: Record<SsOption['result'], string> = {
   fault: 'Fault level above the board rating', both: 'Room and fault level exceeded'
 };
 export const basisLabel = (b: SplitBasis): string => (b === 'duty' ? 'By duty units' : b === 'equal' ? 'Equal shares' : b === 'typed' ? 'Typed' : `All in SS-${+b.slice(4) + 1}`);
-
-const n1 = (v: number) => String(+v.toFixed(1));
-const cell = (s: string) => s.replace(/[\t\r\n\u2028\u2029]+/g, ' ');
-
-/** The options table and the split table as tab-separated text, so they paste into Excel. */
-export function ssStageTsv(x: SsStage): string {
-  const rows: string[][] = [
-    ['Substations', 'Duty units per substation', 'Standby units', 'Total units', 'Units in the biggest room', 'Room limit', 'LV bus fault level kA', 'Board rating kA', 'Installed kVA', 'Result', 'Use'],
-    ...x.options.map((o) => [String(o.count), o.duty.join(' + '), String(o.standby), String(o.totalUnits), String(o.biggestRoom), o.roomOk ? 'ok' : `over ${x.maxPerRoom}`, n1(o.faultKa), o.faultOk ? 'ok' : `over ${x.boardKa}`, String(Math.round(o.installedKva)), SS_RESULT[o.result], o.count === x.chosen ? 'Use' : ''])
-  ];
-  if (x.rooms.length) {
-    const s = x.rooms, blank = s.map(() => '');
-    const foot = (label: string, v: (r: SsRoom) => string) => ['', label, '', ...blank, '', ...s.map(v)];
-    rows.push([], ['Ref', 'Group', 'Diversified kVA', ...s.map((r) => cell(`${r.ref} ${r.name}`.trim()) + ' %'), 'Sum %', ...s.map((r) => `${r.ref} kVA`), ...s.map((r) => `${r.ref} essential kVA`), 'Basis of the split', 'Remarks'],
-      ...x.lines.map((l) => [l.ref, cell(l.name), n1(l.diversifiedKva), ...l.pct.map((p) => (l.byItem ? '' : n1(p))), l.byItem ? '' : n1(l.sumPct), ...l.kva.map(n1), ...l.essential.map(n1), l.byItem ? 'By item' : basisLabel(l.basis), cell(l.remarks)]),
-      ['', 'Per substation', n1(x.diversifiedKva), ...blank, '', ...s.map((r) => n1(r.diversifiedKva)), ...s.map((r) => n1(r.essentialKva))],
-      foot('Maximum demand after coincidence and spare (kVA)', (r) => n1(r.mdKva)),
-      foot(`Capacity of the duty units at ${n1(x.loadingPct)} % (kVA)`, (r) => n1(r.capacityKva)),
-      foot('Loading of the allowed capacity', (r) => `${Math.round(r.loading * 100)} %`));
-  }
-  return rows.map((r) => r.join('\t')).join('\n');
-}

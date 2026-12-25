@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { assess, DEFAULT_TYPES, newAssessment, withGroups, withRedundancy, withSsStage, type LaSsStage, type LoadAssessment } from './loadAssessment';
-import { sharesOf, spreadUnits, ssStage, ssStageTsv } from './laSubstations';
+import { sharesOf, spreadUnits, ssStage } from './laSubstations';
 import { laTxText, loadAssessmentBasis } from '../docs/designBasis';
 import type { LaGroup } from './loadGroups';
 
@@ -79,15 +79,6 @@ describe('ssStage split', () => {
     expect(x.lines[1].kva).toEqual([500, 1500]);
     expect(x.rooms.map((r) => r.diversifiedKva)).toEqual([3500, 1500]);
     expect(x.diversifiedKva).toBe(5000);
-  });
-  it('copies both tables with every row as wide as its header', () => {
-    const t = ssStageTsv(run(site({ count: 2, names: ['North', 'South'] }))).split('\n').map((l) => l.split('\t'));
-    expect(t[2][10]).toBe('Use');
-    const head = t.find((l) => l[0] === 'Ref')!;
-    expect(head).toContain('SS-1 North %');
-    expect(t.find((l) => l[0] === 'A')).toHaveLength(head.length);
-    const md = t.find((l) => l[1]?.startsWith('Maximum demand'))!;
-    expect(md[head.indexOf('SS-2 kVA')]).toBe('2500');
   });
 });
 
