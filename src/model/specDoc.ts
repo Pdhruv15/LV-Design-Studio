@@ -3,6 +3,7 @@ import type { Project } from '../types';
 import { earthingSystemOf } from './earthingPlan';
 import { fmtDate } from '../util/format';
 import { currentRevision, revisionStamp } from './revisions';
+import { equipmentFields, num as n, txt as t } from './specEquipment';
 import { mainBoards } from './transformers';
 
 /** The project specification (Specification page): sections of numbered clauses whose values come from the
@@ -79,8 +80,6 @@ export const SPEC_PARTIES: { key: SpecPartyKey; label: string; from: (p: Project
 ];
 
 export interface SpecField { key: string; label: string; group: string; value?: string }
-const n = (v: number | undefined, unit: string) => (v !== undefined && Number.isFinite(v) && v > 0 ? `${v.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${unit}`.trim() : undefined);
-const t = (v: string | undefined) => (v?.trim() ? v.trim() : undefined);
 
 /** Every field a clause can use, with its value from this project (none: the project does not have it yet). */
 export function specFields(p: Project, doc: SpecDoc | undefined = p.spec): SpecField[] {
@@ -109,7 +108,8 @@ export function specFields(p: Project, doc: SpecDoc | undefined = p.spec): SpecF
     { key: 'earthing.system', label: 'Earthing system', group: 'Earthing', value: p.earthingPlan ? earthingSystemOf(p.earthingPlan.system).name : undefined },
     { key: 'earthing.conductor', label: 'Earth conductor', group: 'Earthing', value: p.earthingPlan ? n(p.earthingPlan.conductorMm2 ?? 70, 'mm²') : undefined }, // 70: the schematic's own default
     { key: 'lightning.class', label: 'Lightning protection class', group: 'Lightning protection', value: lp?.lpsClass ? `Class ${lp.lpsClass}` : undefined },
-    { key: 'lightning.method', label: 'Air termination method', group: 'Lightning protection', value: lp ? AIR_METHODS.find((m) => m.id === lp.method)?.label : undefined }
+    { key: 'lightning.method', label: 'Air termination method', group: 'Lightning protection', value: lp ? AIR_METHODS.find((m) => m.id === lp.method)?.label : undefined },
+    ...equipmentFields(p)
   ];
 }
 

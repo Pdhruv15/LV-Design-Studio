@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.642', date: '2026-12-25',
+    items: [
+      { title: 'Specification: 51 more project values', text: 'Insert field on the Specification page now also offers project information, the main switchboard’s incomer, transformers, the MV network and RMUs, generators and changeover, UPS, power factor correction, cable types, cable trays and earthing conductors. They read as the drawings do and follow the design. When one item of a kind has no value, the field shows DATA REQUIRED instead of a list that looks complete.' }
+    ]
+  },
+  {
     version: '2.637', date: '2026-12-25',
     items: [
       { title: 'Panel tree: three buttons and a fixed width', text: 'The top of the panel tree keeps Add a board, Collapse all / Expand all in one button, and Hide the panel tree, which was cut off before. Indent, Outdent, Move up and Move down are in the right-click menu of a board; their shortcuts and dragging a board work as before. The tree is 175 px wide; a long name ends in … and shows in full when you point at it.' },
