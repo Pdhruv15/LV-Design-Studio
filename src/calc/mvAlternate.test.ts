@@ -14,7 +14,10 @@ import { faultPointResult } from './faultPoints';
 import { minFaultAtBoardKa } from './minFault';
 import { motorStartFigures } from './motorStarting';
 import { puFaultAt } from './perUnit';
-import { scBoardFault } from './scFromSld';
+import { scArrangementNote, scBoardFault } from './scFromSld';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { FaultPointsTable } from '../components/FaultPointsTable';
 
 const rmu = (p: Project, name: string) => rmuRecord(p, name)!;
 const checks = (p: Project, name: string) => rmuChecks(p).find((r) => r.rmu === name)!.checks;
@@ -294,6 +297,36 @@ describe('coupled transformers that change over', () => {
       expect(Math.abs(r.solver / r.board - 1), `max ${n}`).toBeLessThan(0.005);
       expect(Math.abs(r.solverMin / r.min - 1), `min ${n}`).toBeLessThan(0.005);
     }
+  });
+});
+
+describe('too many arrangements to try them all', () => {
+  const nine = (n: number) => {
+    const p = pair([8, 8], Array.from({ length: n }, (_, i): [number, 'A', 'B'] => [500 + 150 * i, 'A', 'B']), { coupled: true });
+    return { ...p, purpose: 'shortCircuit' as const, faultPoints: [{ id: 'F1', boardId: 'M0' }] };
+  };
+  const table = (p: Project) => renderToStaticMarkup(createElement(FaultPointsTable, { project: p, selectedId: null, onSelect: () => {} }));
+
+  it('searches close to the true highest and lowest fault', () => {
+    const p = nine(9);
+    let max = 0, min = Infinity;
+    for (let mask = 0; mask < 512; mask++) {
+      const q: Project = { ...p, rmus: p.rmus!.map((r, i) => ({ ...r, altLoopId: undefined, loopId: mask & (1 << i) ? 'B' : 'A', sourceId: mask & (1 << i) ? 'G2' : 'G1' })) };
+      max = Math.max(max, faultWithUnits(q, 'M0', impedanceToBoard(q, 'M0')).ikKa);
+      min = Math.min(min, minFaultAtBoardKa(q, 'M0')!);
+    }
+    const solver = scBoardFault(p, 'M0')!;
+    expect(solver.ikMaxKa / max).toBeGreaterThan(0.995);
+    expect(solver.ikMaxKa / max).toBeLessThan(1.005);
+    expect(solver.ikMinKa / min).toBeCloseTo(1, 2);
+  });
+
+  it('says so under the fault table where the solver gives the figures, and not otherwise', () => {
+    const over = { ...nine(9), mvSources: [unit('pv', 1000, 'G1')] };
+    expect(scArrangementNote(over)).toBe('Too many supply arrangements: maximum may be low');
+    expect(table(over)).toContain('Too many supply arrangements: maximum may be low');
+    expect(scArrangementNote({ ...nine(8), mvSources: over.mvSources })).toBeUndefined();
+    expect(scArrangementNote(nine(9))).toBeUndefined(); // no solver: the boards take the bound, which is not low
   });
 });
 

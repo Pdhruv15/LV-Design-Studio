@@ -629,8 +629,9 @@ function joinedImpedance(project: Project, boards: Board[], v: number, mode: 'ma
   return branches.length > 1 ? parallelZ(branches) : branches[0];
 }
 
-/** The most changeover arrangements tried on one busbar; identical transformers on the same two supplies are counted,
- * not named one by one, so this is only passed with nine or more different transformers joined by closed couplers. */
+/** The most changeover arrangements tried on one busbar. Identical transformers on the same two supplies are counted,
+ * not named one by one, so the number is the product of (alike ones + 1): nine transformers of eight types pass it, as
+ * do nine different ones. */
 const MAX_ARRANGEMENTS = 256;
 
 /** The coupled transformers that can change over to another supply, those that are alike (same two supplies, same data)
@@ -701,8 +702,33 @@ export function supplyArrangement(project: Project, boards: Board[], mode: 'max'
   };
   const all = arrangements(classes);
   if (all > MAX_ARRANGEMENTS) {
-    // Too many to try (`mainSourceImpedance` then takes a bound): only all of each supply's own, for what follows the arrangement.
-    for (const id of new Set(classes.map((c) => c.g.id))) tryMoved(classes.filter((c) => c.g.id === id));
+    // Too many to try (`mainSourceImpedance` then takes a bound). For what follows the arrangement: all of each supply's
+    // moved, and even splits (every other one, each half), then one transformer at a time from the best while it helps.
+    const movable = classes.flatMap((c) => c.ids.map((id) => ({ g: c.g, id })));
+    const size = (id: string) => boards.find((b) => b.id === id)!.sourceKva!;
+    movable.sort((a, b) => size(b.id) - size(a.id));
+    let chosen = new Set<string>();
+    const tryIds = (ids: Set<string>): boolean => {
+      const before = bestKa;
+      tryMoved(movable.filter((m) => ids.has(m.id)).map((m) => ({ g: m.g, ids: [m.id] })));
+      if (bestKa === before) return false;
+      chosen = ids;
+      return true;
+    };
+    const tryWhere = (keep: (m: (typeof movable)[number], i: number) => boolean) => tryIds(new Set(movable.filter(keep).map((m) => m.id)));
+    for (const id of new Set(classes.map((c) => c.g.id))) tryWhere((m) => m.g.id === id);
+    for (const half of [0, 1]) {
+      tryWhere((_, i) => i % 2 === half);
+      tryWhere((_, i) => (i < movable.length / 2) === !half);
+    }
+    for (let better = true; better; ) {
+      better = false;
+      for (const { id } of movable) {
+        const next = new Set(chosen);
+        if (!next.delete(id)) next.add(id);
+        if (tryIds(next)) better = true;
+      }
+    }
     return best;
   }
   for (let i = 1; i < all; i++) {
@@ -713,6 +739,12 @@ export function supplyArrangement(project: Project, boards: Board[], mode: 'max'
 }
 
 const overLimit = (project: Project, boards: Board[]): boolean => arrangements(changeoverClasses(project, boards)) > MAX_ARRANGEMENTS;
+
+/** A busbar has more changeover arrangements than are tried: what follows the arrangement is then searched, not exact. */
+export function supplyArrangementsCapped(project: Project): boolean {
+  if (!project.rmus?.some((r) => r.altLoopId)) return false;
+  return project.boards.some((b) => !b.upstreamId && b.sourceKva && b.sourceImpedancePct && overLimit(project, parallelGroup(project, b.id).length ? parallelGroup(project, b.id) : [b]));
+}
 
 /** Each supply with every transformer that can be on it. */
 function supplyReach(project: Project, boards: Board[]): { g: GridSource | undefined; boards: Board[] }[] {

@@ -104,6 +104,46 @@ export function psHead(project: Project, plan: MvPlan, group: number[]): number 
   return widest + 12 + PS_SPACING.inOut * loops.length + 48 + 40 + 12;
 }
 
+/** Which item of a route this is: a route's items are copies of the plan's, so they are matched by what they are. */
+export const psKey = (it: RingItem): string => (it.kind === 'rmu' ? `rmu:${it.name}` : `tx:${it.boardId}`);
+
+/** A "to" or "from" stub of a group drawn in part: the feeder `k`, the drawn item it stands at (none: the lead from the
+ * supply, to a first item that is not drawn), the side it goes to and its text. */
+interface Stub { k: number; at?: string; side: 1 | -1; text: string }
+
+function psStubs(loops: MvLoop[], routes: Map<string, RingItem[]>, drawn: ReadonlySet<string>, name: (it: RingItem) => string): Stub[] {
+  return loops.flatMap((loop, k) => {
+    const route = routes.get(loop.id) ?? [], dir = loop.reverse ? -1 : 1;
+    return route.flatMap((it, i): Stub[] => {
+      const here = drawn.has(psKey(it)), prev = i ? route[i - 1] : undefined;
+      if (!prev) return here ? [] : [{ k, side: 1, text: `to ${name(it)}` }];
+      const there = drawn.has(psKey(prev));
+      if (there && !here) return [{ k, at: psKey(prev), side: dir, text: `to ${name(it)}` }];
+      return here && !there ? [{ k, at: psKey(it), side: dir > 0 ? -1 : 1, text: `from ${name(prev)}` }] : [];
+    });
+  });
+}
+
+/** The room a stub's text takes beside its item: the line out past the box, then the text. */
+const stubRoom = (s: Stub): number => textWidth(s.text, 11) + 36;
+
+/** The room the stubs of a group drawn in part need left (`l`) and right (`r`) of each drawn item, and `head` before
+ * the first one. Nothing for a group drawn in full. */
+export function psRooms(project: Project, plan: MvPlan, group: number[], drawn: RingItem[], name: (it: RingItem) => string): { of: (it: RingItem) => { l: number; r: number }; head: number } {
+  const loops = group.map((i) => plan.rings[i].loop!);
+  const stubs = psStubs(loops, feederRoutes(project, plan), new Set(drawn.map(psKey)), name);
+  const rooms = new Map<string, { l: number; r: number }>();
+  for (const s of stubs) {
+    if (!s.at) continue;
+    const room = rooms.get(s.at) ?? { l: 0, r: 0 };
+    if (s.side > 0) room.r = Math.max(room.r, stubRoom(s)); else room.l = Math.max(room.l, stubRoom(s));
+    rooms.set(s.at, room);
+  }
+  const widest = (xs: Stub[]) => Math.max(0, ...xs.map(stubRoom));
+  const leads = stubs.filter((s) => !s.at);
+  return { of: (it) => rooms.get(psKey(it)) ?? { l: 0, r: 0 }, head: leads.length ? widest(leads) + widest(stubs.filter((s) => s.at)) + STUB : 0 };
+}
+
 /** Sets on a drawn RMU of a group that its lines end on terminals above the box, and with an alternate feeder the
  * interlock and N/O beside the alternate's switch, the box widened to take it in. */
 export function psSwitches(project: Project, plan: MvPlan, group: number[], g: RmuGeom, term: number): void {
@@ -140,7 +180,24 @@ export function psGeometry({ project, plan, group, items, dy, name }: PsInput, l
   const rowsW = Math.max(0, ...rows.filter((_, i) => supplies.filter((s) => s.key === keys[i]).length > 1).flat().map((t) => textWidth(t, 11)));
   /** Between the steps of split feeders: two jumpers side by side stay apart. */
   const STEP = PS_SPACING.inOut;
-  const start = left - Math.max(labelW + 12 + (split ? STEP * loops.length : 0), 24, rowsW - 70);
+  const routes = feederRoutes(project, plan);
+  // A route's items are copies of the plan's: match them by what they are.
+  const at = new Map(items.map((v) => [psKey(v.it), v]));
+  const stubs = psStubs(loops, routes, new Set(at.keys()), name);
+  const edge = (v: PsInput['items'][number]) => v.g?.x1 ?? v.x! - 8;
+  const nameW = (k: number) => textWidth(labelText[k], 12, true);
+  /** How far past the start a lead to a first item that is not drawn goes: past the feeder's name, or the steps. */
+  const leadEnd = (k: number) => (split ? Math.max(labelW + 8 + STEP * k + STUB, labelW + 8 + STEP * (loops.length - 1) + 12) : Math.max(STUB, 4 + nameW(k) + 8));
+  // The supply stands far enough left for every stub text before the drawn items.
+  const start = Math.min(
+    left - Math.max(labelW + 12 + (split ? STEP * loops.length : 0), 24, rowsW - 70),
+    ...stubs.map((s) => {
+      if (s.at) return s.side > 0 ? Infinity : edge(at.get(s.at)!) - stubRoom(s) - (split ? labelW + 8 + STEP * loops.length : 4 + nameW(s.k) + 8);
+      // Left of every drawn item (lines cross at its height there), and of this feeder's own "from" where it has one.
+      const own = stubs.filter((o) => o.k === s.k && o.at && o.side < 0).map((o) => edge(at.get(o.at!)!) - stubRoom(o));
+      return Math.min(...items.map(edge), ...own) - leadEnd(s.k) - textWidth(s.text, 11) - 12;
+    })
+  );
   /** Where a feeder's cable reaches its own height, and the way there from its breaker. */
   const from = (k: number) => (split ? start + labelW + 8 + STEP * k : start);
   const lead = (k: number): Point[] => (split ? [[start, out(k)], [from(k), out(k)], [from(k), far(k)]] : [[start, far(k)]]);
@@ -163,11 +220,8 @@ export function psGeometry({ project, plan, group, items, dy, name }: PsInput, l
   });
 
   // The switch terminals of each drawn RMU: two feeders on an RMU with an alternate (the lower one left), else in and out.
-  // A route's items are copies of the plan's: match them by what they are.
-  const keyOf = (it: RingItem) => (it.kind === 'rmu' ? `rmu:${it.name}` : `tx:${it.boardId}`);
-  const at = new Map(items.map((v) => [keyOf(v.it), v]));
   const terminals = (it: RingItem, k: number): [number, number] | undefined => {
-    const v = at.get(keyOf(it));
+    const v = at.get(psKey(it));
     if (!v) return undefined;
     if (!v.g) return [v.x!, v.x!];
     const ring = v.g.ways.filter((w) => w.kind === 'ring').map((w) => w.x);
@@ -183,7 +237,11 @@ export function psGeometry({ project, plan, group, items, dy, name }: PsInput, l
   const lines: Point[][] = [];
   const meta: { feeder: number; loopId: string }[] = [];
   const add = (k: number, points: Point[]) => { lines.push(points); meta.push({ feeder: k, loopId: loops[k].id }); };
-  const routes = feederRoutes(project, plan);
+  /** Where a stub from the terminal at `x` ends: past the item's box, so that its text is clear of the box's cables. */
+  const stubEnd = (it: RingItem, x: number, side: number) => {
+    const box = at.get(psKey(it))?.g;
+    return side > 0 ? Math.max(x + STUB, box ? box.x2 + 8 : -Infinity) : Math.min(x - STUB, box ? box.x1 - 8 : Infinity);
+  };
   let right = -Infinity;
   loops.forEach((loop, k) => {
     const route: RingItem[] = routes.get(loop.id) ?? [];
@@ -195,7 +253,12 @@ export function psGeometry({ project, plan, group, items, dy, name }: PsInput, l
     for (let i = 0; i < route.length; i++) {
       const q = terminals(route[i], k), p = i ? terminals(route[i - 1], k) : undefined;
       if (i === 0) {
-        if (!q) { ps.stubs.push({ x: from(k) + STUB + 4, y: far(k) - 5, text: `to ${name(route[0])}`, anchor: 'start' }); add(k, [...lead(k), [from(k) + STUB, far(k)]]); continue; }
+        if (!q) {
+          const end = start + leadEnd(k);
+          ps.stubs.push({ x: end + 4, y: far(k) - 5, text: `to ${name(route[0])}`, anchor: 'start' });
+          add(k, [...lead(k), [end, far(k)]]);
+          continue;
+        }
         const x = q[0];
         if (taps(route[0])) { add(k, [...lead(k), ...down(x, 0, far(k), true)]); continue; }
         // A feeder arriving from the far end passes over every RMU and comes down beyond its first one.
@@ -210,14 +273,15 @@ export function psGeometry({ project, plan, group, items, dy, name }: PsInput, l
         add(k, [...out, ...into]);
         if (taps(route[i - 1]) && !ps.dots.some((d) => d[0] === x1 && d[1] === y)) ps.dots.push([x1, y]);
       } else if (p) {
-        const x = p[1], end = x + dir * STUB;
+        const x = p[1], end = stubEnd(route[i - 1], x, dir);
         add(k, taps(route[i - 1]) ? [[x, y], [end, y]] : [[x, term], [x + dir * SIDE, term - PS_SPACING.slope], [x + dir * SIDE, y], [end, y]]);
         ps.stubs.push({ x: end + dir * 4, y: y - 5, text: `to ${name(route[i])}`, anchor: dir > 0 ? 'start' : 'end' });
-        right = Math.max(right, end + (dir > 0 ? textWidth(`to ${name(route[i])}`, 11) : 0));
+        right = Math.max(right, end + (dir > 0 ? 4 + textWidth(`to ${name(route[i])}`, 11) : 0));
       } else if (q) {
-        const x = q[0], from = x - dir * STUB;
+        const x = q[0], from = stubEnd(route[i], x, -dir);
         add(k, taps(route[i]) ? [[from, y], ...down(x, 0, y, true)] : [[from, y], ...down(x, -dir, y, false)]);
         ps.stubs.push({ x: from - dir * 4, y: y - 5, text: `from ${name(route[i - 1])}`, anchor: dir > 0 ? 'end' : 'start' });
+        if (dir < 0) right = Math.max(right, from + 4 + textWidth(`from ${name(route[i - 1])}`, 11));
       }
     }
   });

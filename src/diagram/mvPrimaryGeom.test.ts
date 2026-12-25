@@ -217,3 +217,35 @@ describe('feeders with a changeover, spacing', () => {
     expect(m.ps!.interlock!.x2 - m.ps!.interlock!.x1).toBeGreaterThanOrEqual(48);
   });
 });
+
+describe('feeders with a changeover, drawn in part', () => {
+  type Box = { x1: number; x2: number; y1: number; y2: number; what: string };
+  const box = (x: number, y: number, text: string, anchor: string, size: number, bold: boolean): Box => {
+    const w = textWidth(text, size, bold), x1 = anchor === 'end' ? x - w : x;
+    return { x1, x2: x1 + w, y1: y - size * 0.8, y2: y + size * 0.2, what: text };
+  };
+  const meet = (a: Box, b: Box, gap = 0) => a.x1 < b.x2 + gap && b.x1 < a.x2 + gap && a.y1 < b.y2 && b.y1 < a.y2;
+
+  it('keeps every name and stub text clear of the cables and of each other', () => {
+    const bad: string[] = [];
+    let stubs = 0;
+    for (let seed = 1; seed <= 1500; seed++) {
+      const { p, ids: some } = randomNetwork(seed);
+      // Every other network with boards to leave out, whether or not the draw took a part.
+      const ids = some ?? p.boards.filter((_, i) => (i + seed) % 2 === 0).map((b) => b.id);
+      if (!ids.length || ids.length === p.boards.length) continue;
+      const g = sldLayout({ ...p, boards: p.boards.filter((b) => ids.includes(b.id)) }, false, false, 0, undefined, false, p).mvRing;
+      for (const ps of g?.ps ?? []) {
+        stubs += ps.stubs.length;
+        const texts = [...ps.stubs.map((t) => box(t.x, t.y, t.text, t.anchor, 11, false)), ...ps.labels.map((l) => box(l.x, l.y, l.text, 'start', 12, true))];
+        const segs = ps.cables.flatMap((c) => parse(c.d).segs);
+        texts.forEach((a, i) => {
+          for (const b of texts.slice(i + 1)) if (meet(a, b, 8)) bad.push(`${seed}: "${a.what}" on "${b.what}"`);
+          for (const [u, v] of segs) if (meet(a, { x1: Math.min(u[0], v[0]), x2: Math.max(u[0], v[0]) + 0.01, y1: Math.min(u[1], v[1]), y2: Math.max(u[1], v[1]) + 0.01, what: '' })) bad.push(`${seed}: a cable through "${a.what}"`);
+        });
+      }
+    }
+    expect(stubs).toBeGreaterThan(500);
+    expect([bad.length, ...bad.slice(0, 8)]).toEqual([0]);
+  });
+});

@@ -6,7 +6,7 @@ import { txName, txTag } from '../model/transformers';
 import { recordedText } from '../model/existing';
 import { textWidth } from './panelLabels';
 import { usableAlternate } from '../calc/mvAlternate';
-import { PS_FOOT, PS_SPACING, psGeometry, psHead, psRoom, psSwitches, type PsGeom } from './mvPrimaryGeom';
+import { PS_FOOT, PS_SPACING, psGeometry, psHead, psRoom, psRooms, psSwitches, type PsGeom } from './mvPrimaryGeom';
 import { supplyMode } from './supplyPoint';
 import { MV_SWB_DY, SWB_LEFT_OFFSET, mvBusFaults, mvSourcesForGrid, mvSwitchboardGeom, mvSwitchboardSheetKey, type MvSwitchboardGeom } from './mvSwitchboardLayout';
 
@@ -363,6 +363,10 @@ export function mvGeometry(project: Project, plan: MvPlan, x: Map<string, number
     if (!order.length) return;
     const row: { it: RingItem; g?: RmuGeom; x?: number; left: number; right: number; txs: string[]; spare?: boolean; root?: string }[] = [];
     const reach = (p: (typeof row)[number]) => Math.max(p.right, ...p.txs.map(txRight));
+    // Drawn in part: the room each item's "to" and "from" stubs need beside it.
+    const name = (it: RingItem) => itemName(project, it);
+    const rooms = psRooms(project, plan, group, order, name);
+    const clear = (p: (typeof row)[number]) => Math.max(reach(p), p.right + rooms.of(p.it).r);
     /** A part of the row in one substation (or one item outside any): its title, and its frame with the title's place
      * clear of the transformers' lines, which run down through the foot of the frame. */
     const framed = (part: typeof row) => {
@@ -389,14 +393,14 @@ export function mvGeometry(project: Project, plan: MvPlan, x: Map<string, number
       return { t, names, foot, footX, x1, x2, wide };
     };
     /** Left edge for the RMU feeding nothing yet that comes next: clear of what is before it by the usual gaps. */
-    const spareLeft = (ss: string | undefined) => {
-      const pad = ss !== undefined ? FRAME_PAD : 0, prev = row[row.length - 1];
-      if (!prev) return Math.max(8, placed + GAP_OUT) + psHead(project, plan, group) + pad;
-      if (ss !== undefined && prev.it.substation === ss) return reach(prev) + GAP_IN;
+    const spareLeft = (it: RingItem) => {
+      const ss = it.substation, pad = ss !== undefined ? FRAME_PAD : 0, prev = row[row.length - 1], own = rooms.of(it).l;
+      if (!prev) return Math.max(8, placed + GAP_OUT) + psHead(project, plan, group) + rooms.head + pad + own;
+      if (ss !== undefined && prev.it.substation === ss) return clear(prev) + GAP_IN + own;
       let s0 = row.length - 1;
       while (prev.it.substation !== undefined && s0 > 0 && row[s0 - 1].it.substation === prev.it.substation) s0--;
       const before = framed(row.slice(s0));
-      return Math.max(reach(prev), before.x2, before.footX + before.wide / 2) + GAP_OUT + pad;
+      return Math.max(...row.slice(s0).map(clear), before.x2, before.footX + before.wide / 2) + GAP_OUT + pad + own;
     };
     for (const it of order) {
       if (it.kind === 'tap') {
@@ -408,7 +412,7 @@ export function mvGeometry(project: Project, plan: MvPlan, x: Map<string, number
       const spare = !it.tees.some((t) => t && x.has(t));
       let g = rmuGeom(project, it, x, undefined, undefined, usableAlternate(project, it.name) ? PS_SPACING.switchGap : 0);
       psSwitches(project, plan, group, g, MV_ROWS.boxTop + swbDy);
-      if (spare) g = shifted(g, spareLeft(it.substation) - g.x1);
+      if (spare) g = shifted(g, spareLeft(it) - g.x1);
       rmus.push(g);
       row.push({ it, g, left: g.x1, right: g.x2, txs: it.tees.filter((t): t is string => !!t && x.has(t)), ...(spare ? { spare } : {}) });
     }
@@ -423,15 +427,14 @@ export function mvGeometry(project: Project, plan: MvPlan, x: Map<string, number
       while (last.it.substation !== undefined && s0 > 0 && row[s0 - 1].it.substation === last.it.substation) s0--;
       const ahead = framed(row.slice(s0, lead));
       const dx = first.it.substation !== undefined && first.it.substation === last.it.substation
-        ? first.left - GAP_IN - reach(last)
-        : framed(row.slice(lead, e)).x1 - GAP_OUT - Math.max(reach(last), ahead.x2, ahead.footX + ahead.wide / 2);
+        ? first.left - rooms.of(first.it).l - GAP_IN - clear(last)
+        : Math.min(framed(row.slice(lead, e)).x1, first.left - rooms.of(first.it).l) - GAP_OUT - Math.max(clear(last), ahead.x2, ahead.footX + ahead.wide / 2);
       for (const p of row.slice(0, lead)) {
         const g = shifted(p.g!, dx);
         rmus[rmus.indexOf(p.g!)] = g;
         Object.assign(p, { g, left: g.x1, right: g.x2, spare: false });
       }
     }
-    const name = (it: RingItem) => itemName(project, it);
     const build = psGeometry({ project, plan, group, items: row, dy: swbDy, name }, Math.min(...row.map((p) => p.g?.x1 ?? p.left), ...row.flatMap((p) => p.txs.map(txLeft))) - FRAME_PAD);
     ps.push(build.ps);
     // An RMU feeding nothing yet moves with the main board before it in the row (else the one after it).
@@ -450,16 +453,18 @@ export function mvGeometry(project: Project, plan: MvPlan, x: Map<string, number
       const root = part[0].root!;
       const fixed = part[0].spare ? { fixed: true } : {};
       const { t, names, foot, footX, x1, x2, wide } = framed(part);
+      // What the part's stubs need beside its items.
+      const low = Math.min(...part.map((p) => p.left - rooms.of(p.it).l)), high = Math.max(...part.map((p) => p.right + rooms.of(p.it).r));
       if (!t) {
         if (names) psNames.push({ x: footX, text: names });
-        outer.push({ root, left: Math.min(part[0].left, x1, footX - wide / 2), right: Math.max(x2, footX + wide / 2) });
+        outer.push({ root, left: Math.min(part[0].left, x1, footX - wide / 2, low), right: Math.max(x2, footX + wide / 2, high) });
         blocks.push({ ...outer[outer.length - 1], level: 0, ...fixed });
       } else {
         frames.push({ name: t.name, sub: t.sub, foot, footX, x1, x2 });
-        const left = part[0].spare ? x1 : Math.min(x1, part[0].left);
-        blocks.push({ root, left, right: x2, level: 0, ...fixed });
-        part.forEach((p) => blocks.push({ root: p.root!, left: p.left, right: p.right, level: 1, frame: frames.length - 1, ...(p.spare ? { fixed: true } : {}) }));
-        outer.push({ root, left, right: x2 });
+        const left = Math.min(part[0].spare ? x1 : Math.min(x1, part[0].left), low), outerRight = Math.max(x2, high);
+        blocks.push({ root, left, right: outerRight, level: 0, ...fixed });
+        part.forEach((p) => blocks.push({ root: p.root!, left: p.left - rooms.of(p.it).l, right: p.right + rooms.of(p.it).r, level: 1, frame: frames.length - 1, ...(p.spare ? { fixed: true } : {}) }));
+        outer.push({ root, left, right: outerRight });
       }
       k = e;
     }

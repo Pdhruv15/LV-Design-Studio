@@ -1,4 +1,4 @@
-import { C_MV, DEFAULT_TRANSFORMER_XR, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XR, INVERTER_FAULT_MULTIPLE, MV_INVERTER_FAULT_MULTIPLE, feedsFault, inIsland, inverterContribution, inverterOnlyIsland, invertersOn, motorsRun, gridAtMvBus, gridFaultMva, parallelGroup, runsOf, standbyXdPct, supplySourceLevel, supplyArrangement } from './electrical';
+import { C_MV, DEFAULT_TRANSFORMER_XR, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XR, INVERTER_FAULT_MULTIPLE, MV_INVERTER_FAULT_MULTIPLE, feedsFault, inIsland, inverterContribution, inverterOnlyIsland, invertersOn, motorsRun, gridAtMvBus, gridFaultMva, parallelGroup, runsOf, standbyXdPct, supplySourceLevel, supplyArrangement, supplyArrangementsCapped } from './electrical';
 import { mvRatedKva, mvSourceFormsIsland, mvSourceIsMachine, mvSourcesOf, stepUpOf } from './mvSources';
 import { boardVoltageV } from './boardVoltage';
 import { DEFAULT_FAMILY, feederFamily } from './cableFamily';
@@ -38,6 +38,10 @@ export function scNeedsSolver(p: Project): boolean {
 }
 
 export { boardVoltageV };
+
+/** What the study says under its fault figures when it could not try every arrangement of the changeover supplies. */
+export const scArrangementNote = (p: Project): string | undefined =>
+  (scNeedsSolver(p) && supplyArrangementsCapped(p) ? 'Too many supply arrangements: maximum may be low' : undefined);
 
 /** The boards below a board through plain cables (an in-line transformer further down starts its own level), the board first. */
 function levelBoards(project: Project, boardId: string): string[] {
