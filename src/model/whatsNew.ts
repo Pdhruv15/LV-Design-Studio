@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.652', date: '2026-12-25',
+    items: [
+      { title: 'Design CAD: DONUT, BASE and ATTDISP', text: 'DO draws a filled ring or solid dot for junctions and earth points. BA sets the base point used when the drawing is inserted or attached. ATTDISP shows block attributes as normal, all on or all off; attributes marked invisible in an opened drawing are now hidden unless it is ON.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
     version: '2.651', date: '2026-12-25',
     items: [
       { title: 'Design CAD: LAYERSTATE command', text: 'Type LAS or LAYERSTATE to open the layer palette with its saved layer states, ready to save or restore one.', action: 'cad', actionLabel: 'Open Design CAD' }

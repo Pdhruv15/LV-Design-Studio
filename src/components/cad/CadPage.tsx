@@ -58,7 +58,7 @@ import { erasedOf, restoredErased, shownView, withErased, type ErasedParts } fro
 import { CIRCUIT_ATTRIBUTES } from '../../model/cadLoads';
 import PlanSymbolIcon from './PlanSymbolIcon';
 import { cableLabel, cablesOf, circuitLabel, circuitTag, circuitWay, finalCircuits, LV_PALETTE, PALETTE_GROUPS, moveItem, placedOn, placeItem, placeAccessory, placeLvPoint, removeItem, rotateAccessories, rotateLvPoints, type PaletteItem, type PlacedItem } from '../../model/cadDevices';
-import { addSketch, withSketchItems, pointStyleOut, blockDefsOut, arcStartCentreEnd, arcThrough, circle2P, circleThrough, dimLabel, dimMeasure, dimOf, linearDir, nextDim, ellipseOf, polygonPts, itemAt, moved, rectangle, removeSketch, rotated, segmentsOf, shapesOut, sketchOf, snapPoints, trayLength, TRAY_LAYER, TRAY_SERVICES, TRAY_WIDTHS, typedPoint, updateSketch, withText } from '../../model/cadSketch';
+import { addSketch, withSketchItems, pointStyleOut, insBaseOut, blockDefsOut, arcStartCentreEnd, arcThrough, circle2P, circleThrough, dimLabel, dimMeasure, dimOf, linearDir, nextDim, ellipseOf, polygonPts, itemAt, moved, rectangle, removeSketch, rotated, segmentsOf, shapesOut, sketchOf, snapPoints, trayLength, TRAY_LAYER, TRAY_SERVICES, TRAY_WIDTHS, typedPoint, updateSketch, withText } from '../../model/cadSketch';
 import { routeSettings, sizeRoute, trayPlanOf } from '../../calc/cableTray';
 import { fittingCounts, trayFittings, type TrayFitting } from '../../model/cadTrayFittings';
 import type { DtagShow, SketchItem } from '../../types';
@@ -157,7 +157,7 @@ import { linetypesOf, MAX_LIN_BYTES, mergeLinetypes, parseLin, withLinetypes } f
 import { colourCss, colourLabel } from '../../model/cadColours';
 import { parseScript, SCRIPT_CANCEL, scriptEcho, scriptEnd, scriptEscStop, scriptFailure, scriptPickAsk, scriptRefusal, SCRIPT_UNCHANGED, type ScriptLine } from '../../model/cadScript';
 import { recordAlready, recordCancel, recordedText, recordPicked, recordPoint, RECORD_START, recordTyped, RECORD_VIEW_TOOLS, STOP_DROPPED, stopKept, STOP_NOT_RECORDING, STOP_NOTHING } from '../../model/cadRecord';
-import { applyLayerPatch, archOnOf, currentLayerOf, extentsOf, isolate, layerFileOf, layersToChange, ltScaleOf, newLayerName, newLayerRefusal, newPropsOf, renameLayer, restoreState, unisolate, withCurrentLayer, withLtScale, withNewLayer, withNewProps, withoutLayer, withoutState, withSavedState, BAD_CHARS, type LayerPatch } from '../../model/cadLayerState';
+import { applyLayerPatch, archOnOf, attDispOf, currentLayerOf, drawingBaseOf, drawingBaseOverrideOf, extentsOf, isolate, layerFileOf, layersToChange, ltScaleOf, newLayerName, newLayerRefusal, newPropsOf, renameLayer, restoreState, unisolate, withAttDisp, withCurrentLayer, withDrawingBase, withLtScale, withNewLayer, withNewProps, withoutLayer, withoutState, withSavedState, BAD_CHARS, type LayerPatch } from '../../model/cadLayerState';
 import { annoFindings, fixHeights, isoAtLeast, layoutScaleOf, paperScaleOf, rescaleItems, rescaleTotal, type AnnoCtx, type AnnoFinding } from '../../model/cadRescale';
 import { emptyPurgeSet, filterPurgeNames, findUnused, parsePurgeKind, PURGE_KINDS, purgeSelected, purgeSummary, type PurgeKind, type PurgeSet } from '../../model/cadPurge';
 import { canLengthen, decurvePolyline, fitPolyline, joinPolylines, lengthenItem, lengthenLength, nearEndOf, reverseItem, setClosed, setPolylineWidth, toPolyline, type LengthenMode } from '../../model/cadPedit';
@@ -165,6 +165,8 @@ import { followLinks, jumpLine, joinTexts, overkill, swlinkItems, textNumbers, t
 import { angleBetween, copiesToLayer, idMaker, mergeLayers, mergeRefusal, objectsOn, toLayer, walkOrder, walkStep } from '../../model/cadLayerTools';
 import { arcSweepDeg, captureErased, createLastErasedStore, formatArcAngleMeasure, formatLinesAngleMeasure, formatRadiusMeasure, MEASUREGEOM_PROMPT, measureLinesAngle, measureRadius, OOPS_EMPTY, parseMeasureGeomOption, restoreErased } from './cadMeasureOops';
 import { colorPrompt, formatLtScale, lineweightLabel, lineweightPrompt, linetypeLabel, linetypeListText, linetypePrompt, ltScalePrompt, parseColorInput, parseLineweightInput, parseLinetypeInput, parseLtScaleInput, type PropAsk } from './cadPropCmds';
+import { DONUT_CENTRE_PROMPT, DONUT_DEFAULT_INSIDE, donutDefaultOutside, donutInsidePrompt, donutItem, donutOutsidePrompt, formatDonutNumber, nextOutsideDefault, parseDonutDiameter, type DonutStep } from './cadDonut';
+import { attDispLabel, attDispPrompt, basePrompt, formatBaseCoord, parseAttDispInput } from './cadBaseAttdisp';
 import { DrawnSelectionPanel, ED_START, EditToolPanel, kindOf, SketchToolbar, type EditSettings, type EditTool, type SketchEdit } from './SketchEditPanel';
 import { arrayPolar, arrayRect, breakAt, chamfer, crossingsOf, edgesFor, explode, extend, extendPiece, fillet, gripMoved, gripsOf, isPath, join, aligned, alignOf, mirrored, offset, scaled, reachesOf, sketchInWindow, stretched, stretchPoints, throughDistance, trim, trimPiece, type Edit } from '../../model/cadEdit';
 import { ArrayPanel, ARL_START, MatchPanel, MATCH_START, SelectionPanel, type ArlSettings, type MatchSettings } from './DeviceEditPanel';
@@ -277,6 +279,7 @@ const PROMPT: Record<CadTool, string> = {
   th: 'TXTHEIGHT  Select texts and dimensions, then Enter (Enter with none: the height for new text):',
   north: 'NORTH  Specify insertion point:',
   planbase: 'PLANBASE  Pick the same grid point on every level (for example grid A/1):',
+  base: 'BASE  Enter base point <0,0>:',
   wire: 'WIRE  Click a device: its circuit is wired (or its wiring taken off):',
   move: 'MOVE  Select object, then specify base point:',
   copy: 'COPY  Select object, then specify base point:',
@@ -307,6 +310,7 @@ const PROMPT: Record<CadTool, string> = {
   pline: 'PLINE  Specify start point:',
   rect: 'RECTANG  Specify first corner point:',
   circle: 'CIRCLE  Specify center point or [2P/3P]:',
+  donut: 'DONUT  Specify inside diameter of donut <0>:',
   circle2p: 'CIRCLE  Specify first end of the diameter:',
   circle3p: 'CIRCLE  Specify first point on the circle:',
   circled: 'CIRCLE  Specify center point (then the diameter):',
@@ -628,6 +632,11 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   const [findAsk, setFindAsk] = useState<{ step: 'what' } | { step: 'with'; what: string } | null>(null);
   /** COLOR / LINETYPE / LWEIGHT / LTSCALE typed prompt on the command line. */
   const [propAsk, setPropAsk] = useState<PropAsk | null>(null);
+  /** ATTDISP typed prompt on the command line. */
+  const [attDispAsk, setAttDispAsk] = useState(false);
+  /** DONUT session defaults (last diameters used) and active step. */
+  const [donutLast, setDonutLast] = useState<{ inside: number; outside?: number }>({ inside: DONUT_DEFAULT_INSIDE });
+  const [donutState, setDonutState] = useState<{ step: DonutStep; inside: number; outside: number } | null>(null);
   /** BCLOSE with changes not saved: asked whether to save them first. */
   const [beClose, setBeClose] = useState(false);
   /** REFCLOSE without Save or Discard: asked which. */
@@ -849,6 +858,8 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     catch { return { side: 'left', w: DOCK_W }; }
   });
   const setDock = (p: Partial<typeof dockState>) => setDockState((d) => { const n = { ...d, ...p }; try { localStorage.setItem(DOCK_KEY, JSON.stringify(n)); } catch { /* not kept */ } return n; });
+  const attDisp = attDispOf(project, view?.file);
+  const drawingBase = drawingBaseOf(project, view?.file, view?.info.insbase);
   const dockSide = dockState.side;
   /** Dragging the dock's inner edge widens or narrows it (DOCK_MIN–DOCK_MAX px). */
   const startDockDrag = (e: React.PointerEvent) => {
@@ -885,6 +896,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     const pre = preset.current;
     setPoints(pointsNext.current ?? []); pointsNext.current = null; setObjectMode(false); setLuxRoom(luxNext.current); luxNext.current = null; setSockRoom(sockNext.current); sockNext.current = null; setSockSkip([]); setSockOff([]); setRoomTemplateRoom(null); setContainmentSegment(null); setLvRoutePlan(null); setLvRouteSelected(0); if (tool !== 'match') setMatchFrom(null); cad.setTextAt(null);
     setCloudPoly(false); setCloudAsk(false); setEllAxis(false); setCircleDia(false);
+    setDonutState(tool === 'donut' && view ? { step: 'inside', inside: donutLast.inside, outside: donutLast.outside ?? donutDefaultOutside(units.factor) } : null);
     setEdStep(pre); preset.current = null; setStretchBox(null); const mp = mpNext.current; mpNext.current = null; setMpFrom(mp);
     const first = picked.some((k) => k.startsWith('sk:')) || !!cad.selected?.startsWith('sk:') || ((tool === 'mirror' || tool === 'array') && pickedDw.length > 0);
     setEdPhase(first ? 'points' : 'pick');
@@ -901,7 +913,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     const he = heNext.current; heNext.current = null;
     const preHatches = tool === 'hatchedit' ? (pickedSk.length ? pickedSk : selSketch ? [selSketch] : []).filter((x) => x.hatch).map((x) => x.id) : [];
     setHeIds(he ? he.ids : preHatches); setHePhase(he?.phase ?? null); setHatchPick('point'); setBoundIsl(true);
-    cad.say(`Command: ${PICK_FIRST.includes(tool) && first ? (tool === 'draworder' ? (drMode === 'above' || drMode === 'under' ? DR_REF : DR_OPTIONS) : tool === 'array' ? arrayType(edSet) : TEXT_TOOLS.includes(tool) ? textToolPrompt(tool) : `${tool.toUpperCase()}  ${tool === 'mirror' ? 'Specify first point of the mirror line:' : tool === 'scale' ? 'Specify base point:' : tool === 'align' ? ALIGN_SAY[0].slice(7) : 'Enter to join them:'}`) : tool === 'matchprop' && mp ? 'MATCHPROP  Select destination object(s):' : pre && tool === 'offset' ? OFFSET_SIDE : tool === 'insert' && !insBlock ? 'INSERT  Block name:' : tool === 'attpick' ? PROMPT.attpick : tool === 'blockpick' && blockDlg?.picking === 'objects' ? 'BLOCK  Select objects — Enter when done:' : tool === 'none' && recent[0] ? repeatHint(recent[0].label) : tool === 'cable' && routeService === 'elv' ? `ROUTE  Optimal ${SYSTEM_LABEL[elvRouteSystem]} route: click source and destination.` : tool === 'cable' && lvRouteMode === 'optimal' ? 'ROUTE  Optimal LV route: choose the cable, then click source and destination.' : tool === 'rescale' ? ckPrompt({ step: 'rsFrom' }) : editPrompt(tool, edSet)}`);
+    cad.say(`Command: ${PICK_FIRST.includes(tool) && first ? (tool === 'draworder' ? (drMode === 'above' || drMode === 'under' ? DR_REF : DR_OPTIONS) : tool === 'array' ? arrayType(edSet) : TEXT_TOOLS.includes(tool) ? textToolPrompt(tool) : `${tool.toUpperCase()}  ${tool === 'mirror' ? 'Specify first point of the mirror line:' : tool === 'scale' ? 'Specify base point:' : tool === 'align' ? ALIGN_SAY[0].slice(7) : 'Enter to join them:'}`) : tool === 'matchprop' && mp ? 'MATCHPROP  Select destination object(s):' : pre && tool === 'offset' ? OFFSET_SIDE : tool === 'insert' && !insBlock ? 'INSERT  Block name:' : tool === 'attpick' ? PROMPT.attpick : tool === 'blockpick' && blockDlg?.picking === 'objects' ? 'BLOCK  Select objects — Enter when done:' : tool === 'none' && recent[0] ? repeatHint(recent[0].label) : tool === 'cable' && routeService === 'elv' ? `ROUTE  Optimal ${SYSTEM_LABEL[elvRouteSystem]} route: click source and destination.` : tool === 'cable' && lvRouteMode === 'optimal' ? 'ROUTE  Optimal LV route: choose the cable, then click source and destination.' : tool === 'rescale' ? ckPrompt({ step: 'rsFrom' }) : tool === 'donut' ? donutInsidePrompt(donutLast.inside) : tool === 'base' ? basePrompt(drawingBase) : editPrompt(tool, edSet)}`);
     if (tool === 'hatchedit' && preHatches.length && !he) cad.say(hatchEditSay(null, preHatches.length));
     // The multileader tools: what is picked already decides the first step.
     const mls = pickedSk.filter((x) => x.kind === 'mleader');
@@ -929,6 +941,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     else if (LH_NAME[tool]) lhStart();
     else if (CK_NAME[tool]) ckStart();
     else if (tool === 'measuregeom' && !view) { cad.say('MEASUREGEOM  Open a drawing first.'); cad.setTool('none'); }
+    else if ((tool === 'donut' || tool === 'base') && !view) { cad.say(`${tool.toUpperCase()}  Open a drawing first.`); cad.setTool('none'); }
     // DRAWORDER with objects picked first and Front or Back chosen on a menu: done at once.
     if (tool === 'draworder' && first && (drMode === 'front' || drMode === 'back')) applyDrawOrder(drMode);
     if (tool !== 'draworder') setDrMode(null);
@@ -1212,8 +1225,8 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   }, [editTick]); // eslint-disable-line react-hooks/exhaustive-deps -- once per take-over
   // Grips on every drawn object picked, up to the limit set in Options; each in a shape that suits it.
   const gripList = useMemo(() => (draft.grips && tool === 'none' && srcSk.length > 0 && pickedSk.length + pickedItems.length + pickedDw.length <= draft.gripMax
-    ? srcSk.flatMap((it) => gripsOf(it, defsAll).map((g, i) => ({ id: it.id, i, ...g, shape: (g.kind === 'radius' || g.kind === 'width' ? 'diamond' : g.kind === 'mid' && it.pts.length > 2 ? 'bar' : 'square') as 'square' | 'bar' | 'diamond' }))) : []),
-  [draft.grips, draft.gripMax, tool, srcSk, defsAll, pickedSk.length, pickedItems.length, pickedDw.length]);
+    ? srcSk.flatMap((it) => gripsOf(it, defsAll, attDisp).map((g, i) => ({ id: it.id, i, ...g, shape: (g.kind === 'radius' || g.kind === 'width' ? 'diamond' : g.kind === 'mid' && it.pts.length > 2 ? 'bar' : 'square') as 'square' | 'bar' | 'diamond' }))) : []),
+  [draft.grips, draft.gripMax, tool, srcSk, defsAll, attDisp, pickedSk.length, pickedItems.length, pickedDw.length]);
   const gripOf = (g: { id: string; i: number } | null) => (g ? gripList.findIndex((x) => x.id === g.id && x.i === g.i) : -1);
   // The architect's lines on shown layers: cutting edges and boundaries for Trim and Extend.
   const drawingSegs = useMemo(() => (drawn && (tool === 'trim' || tool === 'extend') ? segmentsOn(drawn.segs, drawn.segLayers, drawn.info.origin, new Set(drawn.info.layers.map((_, i) => i).filter((i) => layersOn[i]))) : []), [drawn, layersOn, tool]);
@@ -1596,6 +1609,33 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     if (!view) { cad.say('LTSCALE  Open a drawing first.'); return; }
     if (Math.abs(n - ltScale) < 1e-12) { cad.say(`LTSCALE  Linetype scale is already ${formatLtScale(ltScale)}.`); return; }
     change(withLtScale(project, view.file, n), `LTSCALE  Linetype scale ${formatLtScale(n)} · ⌘Z to undo`);
+  };
+  const applyBasePoint = (pt: Pt) => {
+    cad.setTool('none');
+    if (!view) { cad.say('BASE  Open a drawing first.'); return; }
+    if (Math.abs(pt[0] - drawingBase[0]) < 1e-12 && Math.abs(pt[1] - drawingBase[1]) < 1e-12) {
+      cad.say(`BASE  Kept ${formatBaseCoord(drawingBase[0])},${formatBaseCoord(drawingBase[1])}.`);
+      return;
+    }
+    change(withDrawingBase(project, view.file, pt, view.info.insbase), `BASE  Drawing base point set to ${formatBaseCoord(pt[0])},${formatBaseCoord(pt[1])} · ⌘Z to undo`);
+  };
+  const applyAttDispCmd = (arg: string, fromPrompt: boolean) => {
+    const mode = parseAttDispInput(arg);
+    if (!mode) {
+      cad.say(`ATTDISP  "${arg.trim()}" is not valid (use Normal, ON or OFF).`);
+      if (fromPrompt) cad.say(attDispPrompt(attDisp));
+      return;
+    }
+    setAttDispAsk(false);
+    if (!view) { cad.say('ATTDISP  Open a drawing first.'); return; }
+    if (mode === attDisp) { cad.say(`ATTDISP  Attribute display is already ${attDispLabel(attDisp)}.`); return; }
+    change(withAttDisp(project, view.file, mode), `ATTDISP  Attribute display ${attDispLabel(mode)} · ⌘Z to undo`);
+  };
+  const placeDonut = (at: Pt) => {
+    if (!donutState) return;
+    const item = donutItem(at, donutState.inside, donutState.outside, curLayer, newProps);
+    draw(item, donutState.inside > 0 ? `Donut ${formatDonutNumber(donutState.inside)} / ${formatDonutNumber(donutState.outside)}` : `Donut dot ${formatDonutNumber(donutState.outside)}`);
+    cad.say(DONUT_CENTRE_PROMPT);
   };
   // Model and layouts (paper space, src/components/cad/CadLayouts.tsx): the level's layouts, the one showing, its
   // viewports, the one picked and the one worked in (MS).
@@ -2379,7 +2419,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       const tags = wired.map((w) => ({ layer: TAG_LAYER, kind: 'text' as const, pts: [[w.tagAt[0] / units.factor, w.tagAt[1] / units.factor] as Pt], text: w.tag, h: textH * 0.6, rot: 0 }));
       const refLines = c.bind ? xr.bound() : [];
       const drawn = c.drawn ? sketch : [];
-      const bytes = await drawingWithDevices(view, out, [...shapesOut(drawn, units.factor, undefined, ltScale, project.cadLinetypes), ...blockDefsOut(defs, units.factor, ltScale, project.cadLinetypes), pointStyleOut(pointStyleOf(project)), ...symbols, ...wires, ...tags, ...refLines], c.as, erasedKey ? erasedKey.split(',') : [], c.version);
+      const bytes = await drawingWithDevices(view, out, [...shapesOut(drawn, units.factor, undefined, ltScale, project.cadLinetypes), ...blockDefsOut(defs, units.factor, ltScale, project.cadLinetypes), pointStyleOut(pointStyleOf(project)), insBaseOut(drawingBase), ...symbols, ...wires, ...tags, ...refLines], c.as, erasedKey ? erasedKey.split(',') : [], c.version);
       const over = again && c.path ? window.lvds?.files?.overwriteBinary : undefined;
       let r: { message: string; path?: string; name: string } | null;
       if (over && c.path) { await over({ file: c.path, bytes, bak: draft.keepBak }); r = { message: `Saved ${c.name}`, path: c.path, name: c.name }; }
@@ -2447,7 +2487,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
         const items = pickedSk.length ? pickedSk : selSketch ? [selSketch] : [];
         if (!items.length && !pickedItems.length) { cad.say('WBLOCK  Pick the drawn objects or devices first, then WBLOCK.'); return; }
         const { devs, symbols } = devicesOut(pickedItems);
-        const bytes = await drawingWithDevices({ bytes: new TextEncoder().encode(toDxf([])) }, devs, [...shapesOut(items, units.factor, undefined, ltScale, project.cadLinetypes), ...blockDefsOut(defs, units.factor, ltScale, project.cadLinetypes), pointStyleOut(pointStyleOf(project)), ...symbols], 'dxf');
+        const bytes = await drawingWithDevices({ bytes: new TextEncoder().encode(toDxf([])) }, devs, [...shapesOut(items, units.factor, undefined, ltScale, project.cadLinetypes), ...blockDefsOut(defs, units.factor, ltScale, project.cadLinetypes), pointStyleOut(pointStyleOf(project)), insBaseOut(drawingBase), ...symbols], 'dxf');
         say(await saveBinary(`${base} - objects.dxf`, bytes, 'DXF drawing', 'dxf', 'application/dxf', { output: 'cadDrawing', project }));
         return;
       }
@@ -3016,7 +3056,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     // A hot grip of a drawn object picked (phase 4): move, copy, rotate or mirror from it, and a polyline's vertices.
     const hotIt = hotGrip ? srcAll.find((x) => x.id === hotGrip.id) : undefined;
     if (hotIt && hotGrip) {
-      const g = gripsOf(hotIt, defsAll)[hotGrip.i];
+      const g = gripsOf(hotIt, defsAll, attDisp)[hotGrip.i];
       if (g) { setPromptMenu({ at: screen, items: gripMenu({ index: hotGrip.i, kind: g.kind, it: hotIt }), head: { icon: 'move', title: 'Grip', detail: kindOf(hotIt) } }); return; }
     }
     // From the keyboard with objects picked, the menu is theirs: nothing under the point is picked instead.
@@ -3561,7 +3601,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   function gripAct(a: string) {
     const { action, value } = argOf(a), it = hotGrip ? srcAll.find((x) => x.id === hotGrip.id) : selSketch, i = Number(value);
     if (!it) return;
-    const g = gripsOf(it, defsAll)[i];
+    const g = gripsOf(it, defsAll, attDisp)[i];
     if (!g) return;
     if (action === 'move' || action === 'copy' || action === 'rotate' || action === 'mirror') {
       pointsNext.current = [g.at]; cad.setTool(action);
@@ -3676,7 +3716,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     try {
       const bytes = f.blob ? new Uint8Array(await f.blob.arrayBuffer()) : f.path ? (await window.lvds?.cadFile?.readBytes?.(f.path))?.bytes : undefined;
       if (!bytes) { cad.say(`INSERT  ${f.file} could not be read.`); return; }
-      startInsert(defFromGeometry(blockNameFromFile(f.file), await readRefGeometry(f.file, bytes)));
+      startInsert(defFromGeometry(blockNameFromFile(f.file), await readRefGeometry(f.file, bytes), drawingBaseOverrideOf(project, f.file)));
     } catch (e) { cad.say(`INSERT  ${f.file}: ${e instanceof Error ? e.message : String(e)}`); }
   }
   /** Folder… on the desktop: a folder of DWG / DXF files, remembered on this computer. */
@@ -4510,6 +4550,10 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       if (!last) { setPoints([at]); cad.say('CIRCLE  Specify radius (a point, or type it):'); return; }
       finishCircle(distance(last, at)); return;
     }
+    if (tool === 'donut') {
+      if (donutState?.step === 'centre') placeDonut(at);
+      return;
+    }
     if (tool === 'arc') {
       if (points.length < 2) { setPoints((p) => [...p, at]); cad.say(points.length ? 'ARC  Specify end point:' : 'ARC  Specify second point:'); return; }
       const a = arcThrough(points[0], points[1], at);
@@ -4623,6 +4667,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       change(withPlanBase(project, floor.ref, { x: at[0], y: at[1] }), `Base point of ${floorLabel(project.building, floor)} set · ⌘Z to undo`);
       return;
     }
+    if (tool === 'base') { applyBasePoint(at); return; }
     if (tool === 'north') { if (view) change(northArrowItems(at, textH).reduce((q, x) => addSketch(q, view.file, x).project, project), 'North arrow · ⌘Z to undo'); cad.setTool('none'); return; }
     if (tool === 'dim' || tool === 'dimlin' || tool === 'dimal') {
       const name = tool === 'dim' ? 'DIM' : tool === 'dimlin' ? 'DIMLINEAR' : 'DIMALIGNED';
@@ -5191,6 +5236,43 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       setFindAsk(null);
       change(r.changed.reduce((q, x) => updateSketch(q, fileOf(), unlinkIfEdited(sketch.find((o) => o.id === x.id) ?? x, x)), project), `FIND  ${r.n} replaced: "${findAsk.what}" → "${raw}" in ${r.changed.length} object${r.changed.length === 1 ? '' : 's'} · ⌘Z to undo`); return;
     }
+    if (attDispAsk) {
+      if (!raw) {
+        setAttDispAsk(false);
+        cad.say(`ATTDISP  Kept ${attDispLabel(attDisp)}.`);
+        return;
+      }
+      applyAttDispCmd(raw, true);
+      return;
+    }
+    if (tool === 'donut' && donutState && donutState.step !== 'centre') {
+      if (donutState.step === 'inside') {
+        if (!raw) {
+          const out = nextOutsideDefault(donutState.outside, donutState.inside, units.factor);
+          setDonutState({ step: 'outside', inside: donutState.inside, outside: out });
+          cad.say(donutOutsidePrompt(out));
+          return;
+        }
+        const r = parseDonutDiameter(raw, 'inside');
+        if (!r.ok) { cad.say(r.error); cad.say(donutInsidePrompt(donutState.inside)); return; }
+        const out = nextOutsideDefault(donutState.outside, r.value, units.factor);
+        setDonutState({ step: 'outside', inside: r.value, outside: out });
+        cad.say(donutOutsidePrompt(out));
+        return;
+      }
+      if (!raw) {
+        setDonutLast({ inside: donutState.inside, outside: donutState.outside });
+        setDonutState({ ...donutState, step: 'centre' });
+        cad.say(DONUT_CENTRE_PROMPT);
+        return;
+      }
+      const r = parseDonutDiameter(raw, 'outside', donutState.inside);
+      if (!r.ok) { cad.say(r.error); cad.say(donutOutsidePrompt(donutState.outside)); return; }
+      setDonutLast({ inside: donutState.inside, outside: r.value });
+      setDonutState({ ...donutState, outside: r.value, step: 'centre' });
+      cad.say(DONUT_CENTRE_PROMPT);
+      return;
+    }
     if (propAsk) {
       if (!raw) {
         const keep = propAsk === 'color' ? `COLOR  Kept ${colourLabel(curColorProp)}.`
@@ -5450,6 +5532,22 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       if (!view) { cad.say('LTSCALE  Open a drawing first.'); return; }
       applyLtScaleCmd(ltsCmd[1], false); return;
     }
+    const attdCmd = /^(?:ATTDISP|AD)\s+(.+)$/i.exec(raw.trim());
+    if (attdCmd) {
+      setTyped((t) => [...t.filter((x) => x !== c), c].slice(-30));
+      cad.say(`Command: ${raw.trim()}`);
+      if (!view) { cad.say('ATTDISP  Open a drawing first.'); return; }
+      applyAttDispCmd(attdCmd[1], false); return;
+    }
+    const baseCmd = /^(?:BASE|BA)\s+(.+)$/i.exec(raw.trim());
+    if (baseCmd) {
+      setTyped((t) => [...t.filter((x) => x !== c), c].slice(-30));
+      cad.say(`Command: ${raw.trim()}`);
+      if (!view) { cad.say('BASE  Open a drawing first.'); return; }
+      const p = typedPoint(baseCmd[1], undefined, cursor.at);
+      if (p) applyBasePoint(p); else cad.say('BASE  Type a point as x,y.');
+      return;
+    }
     // CMLEADERSTYLE <name>: the current multileader style (the ribbon's list).
     const cms = /^CMLEADERSTYLE\s+(.+)$/i.exec(raw.trim());
     if (cms && view) {
@@ -5536,6 +5634,8 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       else if (tool === 'cable' && routeService === 'lv' && lvRouteMode === 'manual') finishCable();
       else if (tool === 'cable') resetLvRoute();
       else if (tool === 'point') cad.setTool('none');
+      else if (tool === 'donut') cad.setTool('none');
+      else if (tool === 'base') { cad.setTool('none'); cad.say(`BASE  Kept ${formatBaseCoord(drawingBase[0])},${formatBaseCoord(drawingBase[1])}.`); }
       else if (tool === 'line') { setPoints([]); cad.say(PROMPT.line); }
       else if (tool === 'xline' || tool === 'ray') { setPoints([]); cad.setTool('none'); cad.say(`${tool === 'xline' ? 'XLINE' : 'RAY'}  Ended.`); }
       else if (tool === 'leader') { if (points.length >= 2 && view) change(addSketch(project, view.file, leaderItems(points, '', textH)[0]).project, 'Leader · ⌘Z to undo'); setPoints([]); cad.say(PROMPT.leader); }
@@ -5589,7 +5689,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     }
     // A number typed with Scale (before its base point) sets the factor.
     if (tool === 'scale' && isNumber(c) && !c.startsWith('-')) { const k = String(Number(c)); setEdSet({ ...edSet, factor: k }); cad.say(`SCALE  Factor ${k}`); return; }
-    if (DRAW_TOOLS.includes(tool) || tool === 'copybase' || tool === 'paste' || tool === 'dist' || tool === 'area' || tool === 'trace' || tool === 'zoomwin' || tool === 'dimrad' || tool === 'dimdia' || tool === 'dimang' || tool === 'dimarc' || tool === 'dimjog' || tool === 'dimord' || tool === 'mleader' || (tool === 'mleaderadd' && !!ml?.target) || (tool === 'mleaderalign' && ml?.step === 'dir') || (tool === 'mleadercollect' && ml?.step === 'where') || (tool === 'qdim' && dq?.step === 'where') || (tool === 'dimtedit' && dq?.step === 'where') || (tool === 'tcen' && edPhase === 'points') || (tool === 'talign' && tAsk?.step === 'ref') || (tool === 'align' && edPhase === 'points' && edAsk !== 'ascale')
+    if (DRAW_TOOLS.includes(tool) || tool === 'base' || (tool === 'donut' && donutState?.step === 'centre') || tool === 'copybase' || tool === 'paste' || tool === 'dist' || tool === 'area' || tool === 'trace' || tool === 'zoomwin' || tool === 'dimrad' || tool === 'dimdia' || tool === 'dimang' || tool === 'dimarc' || tool === 'dimjog' || tool === 'dimord' || tool === 'mleader' || (tool === 'mleaderadd' && !!ml?.target) || (tool === 'mleaderalign' && ml?.step === 'dir') || (tool === 'mleadercollect' && ml?.step === 'where') || (tool === 'qdim' && dq?.step === 'where') || (tool === 'dimtedit' && dq?.step === 'where') || (tool === 'tcen' && edPhase === 'points') || (tool === 'talign' && tAsk?.step === 'ref') || (tool === 'align' && edPhase === 'points' && edAsk !== 'ascale')
       // Mirror's line, Scale's base point and Stretch's two points (after the window), as typed coordinates too.
       || (tool === 'mirror' && edPhase === 'points' && edAsk !== 'erase') || (tool === 'scale' && edPhase === 'points' && edAsk !== 'factor') || (tool === 'stretch' && !!stretchBox)) {
       const p = typedPoint(raw, points[points.length - 1], cursor.at);
@@ -5635,6 +5735,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       linetype: () => { if (!view) { cad.say('LINETYPE  Open a drawing first.'); return; } setPropAsk('linetype'); cad.say(linetypePrompt(curLtProp, loadedLinetypes)); input.current?.focus(); },
       lweight: () => { if (!view) { cad.say('LWEIGHT  Open a drawing first.'); return; } setPropAsk('lweight'); cad.say(lineweightPrompt(curLwProp)); input.current?.focus(); },
       ltscale: () => { if (!view) { cad.say('LTSCALE  Open a drawing first.'); return; } setPropAsk('ltscale'); cad.say(ltScalePrompt(ltScale)); input.current?.focus(); },
+      attdisp: () => { if (!view) { cad.say('ATTDISP  Open a drawing first.'); return; } setAttDispAsk(true); cad.say(attDispPrompt(attDisp)); input.current?.focus(); },
       alignDevices: () => { if (pickedItems.length < 2) cad.say(`${c}  Select two or more devices first.`); else editDevices(c === 'ALIGNV' ? 'column' : c === 'SPACE' ? 'space' : 'row'); },
       wireAll: () => wireAll(),
       copyLevels: () => copyLevels(),
@@ -6811,7 +6912,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   /** Esc: the step, then the tool, then what is picked (the history or command list, and a menu, close first). */
   function cancel() {
     const rec = recording();
-    if (rec && !RECORD_VIEW_TOOLS.includes(tool) && (tool !== 'none' || renaming || renamingLayout || roomAsk || findAsk || propAsk || beClose || reClose || cmp || vpClip || mv || edNote || mtAsk)) rec.push(recordCancel());
+    if (rec && !RECORD_VIEW_TOOLS.includes(tool) && (tool !== 'none' || renaming || renamingLayout || roomAsk || findAsk || propAsk || attDispAsk || beClose || reClose || cmp || vpClip || mv || edNote || mtAsk)) rec.push(recordCancel());
     setCmd(''); input.current?.blur(); setPromptMenu(null);
     if (vpClip) { setVpClip(null); cad.say('VPCLIP  Cancelled.'); return; }
     if (mv) { setMv(false); cad.say('MVIEW  Cancelled.'); return; }
@@ -6819,13 +6920,13 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     if (edNote) { const mlNew = !!edNote.ml; setEdNote(null); cad.say('*Cancel*'); if (tool === 'mtext') cad.setTool('none'); if (mlNew) { setPoints([]); cad.say(PROMPT.mleader); } }
     else if (points.length || objectMode || cad.textAt || mtAsk) { setPoints([]); setObjectMode(false); cad.setTextAt(null); setTextAsk(null); setEdAsk(null); setMtAsk(null); cad.say('*Cancel*'); }
     else if (edStep || edAsk === 'radius' || edAsk === 'd1' || edAsk === 'd2') { setEdStep(null); setEdAsk(null); cad.say('*Cancel*'); cad.say(tool === 'offset' ? PROMPT.offset : editPrompt(tool, edSet)); }
-    else if (renaming || roomAsk || findAsk || propAsk || beClose || reClose || cmp) { setRenaming(null); setRoomAsk(null); setFindAsk(null); setPropAsk(null); setBeClose(false); setReClose(false); setCmp(null); cad.say('*Cancel*'); } else if (tool !== 'none') cad.setTool('none'); else { setResult(null); cad.setSelected(null); setPicked([]); }
+    else if (renaming || roomAsk || findAsk || propAsk || attDispAsk || beClose || reClose || cmp) { setRenaming(null); setRoomAsk(null); setFindAsk(null); setPropAsk(null); setAttDispAsk(false); setBeClose(false); setReClose(false); setCmp(null); cad.say('*Cancel*'); } else if (tool !== 'none') cad.setTool('none'); else { setResult(null); cad.setSelected(null); setPicked([]); }
   }
   /** What Space does in the command line: types a space in text (a name, TEXT contents, a leader's text); at TEXT's
    * height and rotation, where a word is the text, ends only an empty input or a number; else ends a whole word. */
   const spaceMode: SpaceMode = renaming || renamingLayout || roomAsk || findAsk || propAsk === 'color' || propAsk === 'linetype' || (tool === 'text' && cad.textAt && !textAsk?.step) || (tool === 'leader' && points.length >= 2) || ((tool === 'tprefix' || tool === 'tsuffix') && edPhase === 'points')
     || (tool === 'tcount' && (tc?.step === 'prefix' || tc?.step === 'suffix')) || (tool === 'lbl' && lw?.step === 'text') || (tool === 'keynote' && kn?.step === 'text') ? 'text'
-    : (tool === 'text' && cad.textAt) || propAsk === 'lweight' || propAsk === 'ltscale' ? 'value' : 'command';
+    : (tool === 'text' && cad.textAt) || propAsk === 'lweight' || propAsk === 'ltscale' || (tool === 'donut' && !!donutState && donutState.step !== 'centre') ? 'value' : 'command';
   /** Numbers typed go to the command line (or the box at the cursor) rather than the view's keys (0 fits, − zooms out):
    * while a tool is running or something is typed there. */
   const valuesTyped = tool !== 'none' || cmd !== '';
@@ -7020,6 +7121,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       if (angPick.v) return [{ ...base, kind: 'line', pts: [angPick.v, cur] }];
     }
     if (tool === 'circle' && lastPt) return [{ ...base, kind: 'circle', pts: [lastPt], r: distance(lastPt, cur) }];
+    if (tool === 'donut' && donutState?.step === 'centre') return [{ ...base, ...donutItem(cur, donutState.inside, donutState.outside, curLayer, newProps) }];
     if (tool === 'arc' && points.length === 1) return [{ ...base, kind: 'line', pts: [points[0], cur] }];
     if (tool === 'arc' && points.length === 2) { const a = arcThrough(points[0], points[1], cur); return a ? [{ ...base, ...a } as SketchItem] : []; }
     if (tool === 'circle2p' && lastPt) { const q = circle2P(lastPt, cur); return [{ ...base, kind: 'circle', pts: [q.c], r: q.r }]; }
@@ -7116,7 +7218,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
 
   /** The drawing: on the Model tab, or inside the viewport worked in on a layout (fitted to its window). */
   const drawCanvas = (vpProps?: Pick<React.ComponentProps<typeof CadCanvas>, 'fitBox' | 'fixed' | 'onView'>) => (
-            <CadCanvas view={view!} fadeExcept={reWork} draft={snapDraft} cursorMode={cursorMode} hover={hover} cutAway={cutPiece && edgeLine ? [{ ...cutPiece, id: edgeLine.id }] : undefined} meets={addPiece ? [addPiece[1]] : undefined} shadowDevices={shadow?.devs.length ? shadow.devs : undefined} movingPoints={stretchLook?.pts} panLeft={tool === 'pan'} pointStyle={pointStyleOf(project)} blocks={defsAll} onDrop={dropBlock} hidden={hidden} layersOn={layersOn} extents={fitExtents} toggles={snapToggles} gridDots={cad.gridDots} fitKey={cad.fitKey} onCursor={(at, snap, pixel) => setCursor({ at, snap, pixel })} onClick={click} marks={objectArea ? { points: result.points, closed: true } : marks} highlight={highlight} devices={devices} wiring={canvasWiring} sketch={sketch} selectedSketch={[...pickedSk.map((it) => it.id), ...(stretchLook?.sk.map((it) => it.id) ?? []), ...(tool === 'containment' && containmentSegment ? [containmentSegment] : [])]} extraSnaps={snapExtra} preview={[...preview, ...approvedElvRoutes, ...activeRoutePreview, ...emRoutes, ...sockSkipLines, ...(grip && cursor.at ? srcAll.filter((x) => x.id === grip.id).map((x) => gripMoved(x, grip.i, cursor.at!)) : []), ...(arlLine.length === 2 ? [{ id: '_arl', layer: '', kind: 'line' as const, pts: arlLine }] : [])]} unitsPerMm={0.001 / units.factor} ltScale={ltScale} linetypes={project.cadLinetypes} labels={routeLabels} covers={elv?.covers} gaps={elv?.gaps}
+            <CadCanvas view={view!} fadeExcept={reWork} draft={snapDraft} cursorMode={cursorMode} hover={hover} cutAway={cutPiece && edgeLine ? [{ ...cutPiece, id: edgeLine.id }] : undefined} meets={addPiece ? [addPiece[1]] : undefined} shadowDevices={shadow?.devs.length ? shadow.devs : undefined} movingPoints={stretchLook?.pts} panLeft={tool === 'pan'} pointStyle={pointStyleOf(project)} blocks={defsAll} attDisp={attDisp} onDrop={dropBlock} hidden={hidden} layersOn={layersOn} extents={fitExtents} toggles={snapToggles} gridDots={cad.gridDots} fitKey={cad.fitKey} onCursor={(at, snap, pixel) => setCursor({ at, snap, pixel })} onClick={click} marks={objectArea ? { points: result.points, closed: true } : marks} highlight={highlight} devices={devices} wiring={canvasWiring} sketch={sketch} selectedSketch={[...pickedSk.map((it) => it.id), ...(stretchLook?.sk.map((it) => it.id) ?? []), ...(tool === 'containment' && containmentSegment ? [containmentSegment] : [])]} extraSnaps={snapExtra} preview={[...preview, ...approvedElvRoutes, ...activeRoutePreview, ...emRoutes, ...sockSkipLines, ...(grip && cursor.at ? srcAll.filter((x) => x.id === grip.id).map((x) => gripMoved(x, grip.i, cursor.at!, defsAll, attDisp)) : []), ...(arlLine.length === 2 ? [{ id: '_arl', layer: '', kind: 'line' as const, pts: arlLine }] : [])]} unitsPerMm={0.001 / units.factor} ltScale={ltScale} linetypes={project.cadLinetypes} labels={routeLabels} covers={elv?.covers} gaps={elv?.gaps}
               numbersTyped={valuesTyped} dtagMarks={dtagInfo} swGone={swGone} layerStyle={styles} refs={cmpRefs} refSnap={snapRef} windowSelect={tool === 'none' || tool === 'stretch' || tool === 'zoomwin' || tool === 'selsim' || (PICK_FIRST.includes(tool) && edPhase === 'pick') || ((tool === 'mleaderalign' || tool === 'mleadercollect') && ml?.step === 'pick') || ((tool === 'qdim' || tool === 'dimspace' || tool === 'dimbreak') && dq?.step === 'pick') || (tool === 'tcount' && tc?.step === 'pick') || (tool === 'dtag' && dt?.step === 'pick') || ((tool === 'lensum' || tool === 'lentxt' || tool === 'traytag') && lw?.step === 'pick')} onWindow={pickWindow} onContext={contextAt} onDouble={doubleClick} zoom={zoomReq} onZoomMenu={zoomMenu}
               grips={gripList} hotGrip={gripOf(hotGrip)} pickedObjects={pickedDwIds} onGripStart={(k) => setGrip(gripList[k] ? { id: gripList[k].id, i: gripList[k].i } : null)}
               onGripEnd={(k, at, moved) => {
@@ -7126,7 +7228,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
                 // Clicked, not dragged: the grip is hot (its right-click menu, phase 4).
                 if (moved === false) { setHotGrip({ id: gr.id, i: gr.i }); cad.say('GRIP  Hot grip: drag it, or right-click for its menu (Move, Copy, Rotate, Mirror from it; vertices).'); return; }
                 setHotGrip(null);
-                const next = gripMoved(it, gr.i, at, defsAll), said = `GRIP  ${kindOf(it)} ${gr.tag ? `attribute ${gr.tag} moved` : gr.kind === 'mid' ? 'side moved' : 'changed'}${isPath(next) ? ` — now ${m(toM(next.pts.slice(1).reduce((t, q, k) => t + distance(next.pts[k], q), 0)))}` : ''} · ⌘Z to undo`;
+                const next = gripMoved(it, gr.i, at, defsAll, attDisp), said = `GRIP  ${kindOf(it)} ${gr.tag ? `attribute ${gr.tag} moved` : gr.kind === 'mid' ? 'side moved' : 'changed'}${isPath(next) ? ` — now ${m(toM(next.pts.slice(1).reduce((t, q, k) => t + distance(next.pts[k], q), 0)))}` : ''} · ⌘Z to undo`;
                 // An object of the opened drawing: taken over with its stand-in moved, in the one change.
                 if (standInHandle(it.id)) changeStandIns([next], said); else change(updateSketch(project, fileOf(), next), said);
               }}
