@@ -78,14 +78,14 @@ describe('earthing schematic', () => {
     expect(drawing.svg).toContain('Not tested');
     expect(drawing.svg).toContain('Cu-bonded rod');
     expect(earthingDrawing(project, undefined, false).svg).not.toContain('EARTH PIT SCHEDULE');
-    // The sheet's column can take the legend and notes: the schedule stays, the legend's 15 items and 8 notes come back.
+    // The sheet's column can take the legend and notes: the schedule stays, the legend's 16 items and 9 notes come back.
     const inColumn = earthingDrawing(project, undefined, true, { mono: true, furniture: 'column' });
     expect(inColumn.svg).toContain('EARTH PIT SCHEDULE');
     expect(inColumn.svg).not.toContain('>LEGEND<');
     expect(inColumn.svg).not.toContain('>NOTES<');
-    expect(inColumn.legendItems).toHaveLength(15);
+    expect(inColumn.legendItems).toHaveLength(16);
     expect(inColumn.legendItems![0].label).toContain('RMU');
-    expect(inColumn.notes).toHaveLength(8);
+    expect(inColumn.notes).toHaveLength(9);
     expect(inColumn.notes![0]).toMatch(/^EARTHING SYSTEM:/);
     expect(inColumn.h).toBeLessThan(drawing.h);
     expect(earthingDrawing(project).legendItems).toBeUndefined();
@@ -296,8 +296,8 @@ describe('earthing schematic', () => {
     expect(svg).toContain('1C 70 mm² link');
     expect(svg).toContain('>EP-RMU-1A</text>');
     expect(svg).not.toContain('stroke-dasharray="6 3"');
-    expect(svg).toContain('>EB-LV-MDB-1</text>');
-    expect(svg).toContain('MAIN EARTH BAR');
+    expect(svg).toContain('>MET-MDB-1</text>');
+    expect(svg).toContain('MAIN EARTHING TERMINAL');
     for (const id of sampleProject.boards.filter((b) => b.upstreamId === 'MDB-1').map((b) => b.id)) expect(svg).toContain(`>from ${id}</text>`);
     expect(svg).toContain('BONDED: Room earth bar');
     expect(svg).not.toContain('marker-end'); // arrowheads are drawn shapes (every renderer and the DXF show them)

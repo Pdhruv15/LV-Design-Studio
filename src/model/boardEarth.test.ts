@@ -35,7 +35,7 @@ describe('pit test records', () => {
 describe('board earth line', () => {
   it('a main board goes to its own MET and pits; untested until both pits are measured', () => {
     const e = boardEarth(sampleProject, board('MDB-1'));
-    expect(e.text).toContain(`MDB-1 MET → pits ${lvPits().join(', ')}`);
+    expect(e.text).toContain(`MET-MDB-1 → pits ${lvPits().join(', ')}`);
     expect(e.text).toContain('not tested');
     expect(e.text).toContain(`sheet ${earthSheetNo(sampleProject)}`);
     expect(e.status).toBe('untested');
@@ -45,7 +45,7 @@ describe('board earth line', () => {
     const [a, b] = lvPits();
     const p = setPitTest(setPitTest(sampleProject, a, { measured: '1.6' }), b, { measured: '1.6' });
     const e = boardEarth(p, board('DB-GF1'));
-    expect(e.text).toMatch(/^Via incomer CPC to SMDB-GF, then to MDB-1 MET/);
+    expect(e.text).toMatch(/^Via incomer CPC to SMDB-GF, then to MET-MDB-1/);
     expect(e.text).toContain('0.80 Ω ≤ 1 Ω');
     expect(e.status).toBe('pass');
     expect(e.conductor?.text).toMatch(/^CPC .* mm² Cu · I²t needs [\d.]+ mm² — (OK|CHECK|FAIL)$/);

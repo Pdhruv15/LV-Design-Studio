@@ -13,6 +13,7 @@ import { cableTypeOf } from '../model/cableTypes';
 import { feederPhaseKw, phaseTag } from '../model/phases';
 import { boardEarth, type BoardEarth } from '../model/boardEarth';
 import { splitSld } from '../model/sldScope';
+import { finalWayCount } from '../model/spareWays';
 import { deviceKind, devicePoles } from './deviceText';
 import { escapeHtmlAttr } from '../util/escape';
 import { fmtFixed } from '../util/format';
@@ -201,7 +202,7 @@ export function boardSheetSvg(project: Project, board: Board, results: FeederRes
     const i = n - 1, x = xs[i], o = dy(i), left = x - SP / 2 + 8;
     const kwSum = final.reduce((t, f) => t + f.loadKw * f.demandFactor, 0);
     out.push(`<line x1="${x}" y1="${BUS_Y + o}" x2="${x}" y2="${BOX_Y + o}" stroke="#000" stroke-width="1.2" stroke-dasharray="6 4"/>`);
-    out.push(tx(x + 8, 188 + o, `${final.length} WAYS`, { size: 10 }));
+    out.push(tx(x + 8, 188 + o, `${finalWayCount(board, final.length)} WAYS`, { size: 10 }));
     out.push(`<rect x="${left}" y="${BOX_Y + o}" width="${SP - 16}" height="${BOX_H + 18}" fill="none" stroke="#000" stroke-width="1" stroke-dasharray="6 4"/>`);
     out.push(tx(x, BOX_Y + o + 14, 'FINAL CIRCUITS', { anchor: 'middle', bold: true, size: 10.5 }));
     out.push(tx(x, BOX_Y + o + 27, `${final.length} nos · ${fmtFixed(kwSum, 2)} kW`, { anchor: 'middle', size: 10 }));
