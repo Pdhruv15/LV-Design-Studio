@@ -2,6 +2,7 @@ import type { FaultPoint, GridSource } from '../types';
 import { FaultMark } from './FaultMark';
 import MvSwitchboard from './MvSwitchboard';
 import { Sym, SYM_SCALE } from './symbolLibrary';
+import type { PsGeom } from './mvPrimaryGeom';
 import { MV_ROWS as Y, MV_SLOT, RING_Y, sourceLabels, type MvGeom, type RmuGeom } from './mvArrangement';
 
 /** The 11 kV side of the system SLD in its ring arrangement (see mvArrangement.ts): substation frames, the ring from each
@@ -31,9 +32,18 @@ export default function MvRing({ geom, rmuTitle, sourceTitle, onFrameOpen, onEdi
       {geom.frames.map((f) => (
         <g key={`ss-${f.name}-${f.x1}`} className="ss-frame" data-ss={f.name} onDoubleClick={onFrameOpen ? () => onFrameOpen(f.name) : undefined}>
           <title>{`Substation ${f.name}${f.sub ? ` · ${f.sub}` : ''}${onFrameOpen ? ' — double-click to show it' : ''}`}</title>
-          <rect x={f.x1} y={Y.frameTop + dy} width={f.x2 - f.x1} height={geom.frameBottom - (Y.frameTop + dy)} className="frame-ln" style={{ strokeDasharray: '12 4 2 4' }} />
-          <text className="b" x={f.x1 + 9} y={Y.title + dy}>{f.name}</text>
-          {f.sub && <text className="m" x={f.x1 + 9} y={Y.subtitle + dy}>{f.sub}</text>}
+          <rect x={f.x1} y={(f.foot ? RING_Y + 4 : Y.frameTop) + dy} width={f.x2 - f.x1} height={geom.frameBottom - ((f.foot ? RING_Y + 4 : Y.frameTop) + dy)} className="frame-ln" style={{ strokeDasharray: '12 4 2 4' }} />
+          {f.foot ? (
+            <>
+              <text className="b" x={(f.x1 + f.x2) / 2} y={geom.frameBottom - (f.sub ? 20 : 8)} textAnchor="middle">{f.foot}</text>
+              {f.sub && <text className="m" x={(f.x1 + f.x2) / 2} y={geom.frameBottom - 7} textAnchor="middle">{f.sub}</text>}
+            </>
+          ) : (
+            <>
+              <text className="b" x={f.x1 + 9} y={Y.title + dy}>{f.name}</text>
+              {f.sub && <text className="m" x={f.x1 + 9} y={Y.subtitle + dy}>{f.sub}</text>}
+            </>
+          )}
         </g>
       ))}
       {geom.runs.map((r, i) => (
@@ -73,10 +83,38 @@ export default function MvRing({ geom, rmuTitle, sourceTitle, onFrameOpen, onEdi
           )}
         </g>
       ))}
-      {geom.taps.map((t) => <line key={`tap-${t.boardId}`} x1={t.x} y1={ringY} x2={t.x} y2={Y.txTop + dy} className="ln mv" />)}
+      {geom.ps.map((p, i) => <Feeders key={`ps-${i}`} ps={p} sourceTitle={sourceTitle} />)}
+      {geom.psNames.map((n) => <text key={n.text} className="b" x={n.x} y={geom.frameBottom - 8} textAnchor="middle">{n.text}</text>)}
+      {geom.taps.filter((t) => !geom.ps.length || geom.runs.some((r) => r.segs.some(([a, b]) => t.x >= a - 1 && t.x <= b + 1))).map((t) => <line key={`tap-${t.boardId}`} x1={t.x} y1={ringY} x2={t.x} y2={Y.txTop + dy} className="ln mv" />)}
       {geom.rmus.map((g) => <Rmu key={`rmu-${g.item.name}`} g={g} s={s} dy={dy} title={rmuTitle(g.item.name)} onEditRmu={onEditRmu} />)}
       {geom.rmus.flatMap((g) => (faultPoints ?? []).filter((p) => p.rmuName?.trim() === g.item.name).map((p, i) => <FaultMark key={p.id} point={p} x={g.x1 + 14 + i * 80} y={Y.bus + dy} ik={faultIk?.[p.id]} sel={selectedFault === p.id} />))}
       {geom.taps.flatMap((t) => (faultPoints ?? []).filter((p) => p.txBoardId === t.boardId).map((p) => <FaultMark key={p.id} point={p} x={t.x} y={Y.txTop + dy} ik={faultIk?.[p.id]} sel={selectedFault === p.id} />))}
+    </g>
+  );
+}
+
+/** The line style of each feeder of a group: the first solid, the others dashed. */
+const DASH = [undefined, '9 3', '3 3', '12 3 3 3'];
+
+/** Feeders with a changeover: their supply (one busbar with a breaker each for one supply) and their cables. */
+function Feeders({ ps, sourceTitle }: { ps: PsGeom; sourceTitle: (g?: GridSource) => string | undefined }) {
+  return (
+    <g className="mvRing-feeders">
+      {ps.supplies.map((v) => (
+        <g key={`s-${v.y}`} className="mvRing-source">
+          {sourceTitle(v.source) && <title>{sourceTitle(v.source)}</title>}
+          <circle cx={v.x} cy={v.y} r="12" className="sym" />
+          <path d={`M${v.x - 6} ${v.y} q3 -7 6 0 t6 0`} className="ln" />
+          {v.rows.map((t, k) => <text key={t} className="m" x={v.x - 12} y={v.textY + k * 12}>{t}</text>)}
+        </g>
+      ))}
+      {ps.links.map((l) => <line key={`l-${l.x1}-${l.y}`} x1={l.x1} y1={l.y} x2={l.x2} y2={l.y} className="ln" />)}
+      {ps.bars.map((b) => <line key={`b-${b.y1}`} x1={b.x} y1={b.y1} x2={b.x} y2={b.y2} className="ln" style={{ strokeWidth: 2.4 }} />)}
+      {ps.breakers.map((b) => <g key={`cb-${b.y}`} transform={`rotate(-90 ${b.x} ${b.y})`}><Sym id="cb" x={b.x} y={b.y} s={SYM_SCALE.switch} /></g>)}
+      {ps.labels.map((t) => <text key={t.text} className="b" x={t.x} y={t.y}>{t.text}</text>)}
+      {ps.cables.map((c, i) => <path key={i} d={c.d} className="ln mv" fill="none" data-loop={c.loopId} style={DASH[c.feeder % DASH.length] ? { strokeDasharray: DASH[c.feeder % DASH.length] } : undefined} />)}
+      {ps.dots.map(([x, y]) => <circle key={`${x}-${y}`} cx={x} cy={y} r="2.5" className="dot" />)}
+      {ps.stubs.map((t) => <text key={`${t.text}-${t.x}`} className="m" x={t.x} y={t.y} textAnchor={t.anchor} style={{ fontSize: 10 }}>{t.text}</text>)}
     </g>
   );
 }
@@ -102,7 +140,9 @@ function Rmu({ g, s, dy, title, onEditRmu }: { g: RmuGeom; s: number; dy: number
       <line x1={g.ways[0].x} y1={Y.bus + dy} x2={g.outX === g.inX ? Math.max(last, g.ways[0].x) : g.outX} y2={Y.bus + dy} className="ln" style={{ strokeWidth: 2.2 }} />
       {g.ways.map((w, i) => w.kind === 'ring' ? (
         <g key={i} className="rmu-ring-sw">
-          <line x1={w.x} y1={RING_Y + dy} x2={w.x} y2={Y.ringSw + dy} className="ln mv" />
+          {g.ps
+            ? <><line x1={w.x} y1={g.ps.term} x2={w.x} y2={Y.ringSw + dy} className="ln" /><circle cx={w.x} cy={g.ps.term} r="2.5" className="dot" /></>
+            : <line x1={w.x} y1={RING_Y + dy} x2={w.x} y2={Y.ringSw + dy} className="ln mv" />}
           <Sym id="isolator" x={w.x} y={Y.ringSw + dy + 16 * s} s={s} />
           <line x1={w.x} y1={Y.ringSw + dy + MV_SLOT} x2={w.x} y2={Y.bus + dy} className="ln" />
         </g>
@@ -122,9 +162,15 @@ function Rmu({ g, s, dy, title, onEditRmu }: { g: RmuGeom; s: number; dy: number
           )}
         </g>
       ))}
-      <text className="b" x={g.textX} y={Y.name + dy} textAnchor="middle">{it.name}</text>
-      {it.config && <text className="m" x={g.textX} y={Y.config + dy} textAnchor="middle">{it.config}</text>}
-      {g.nop && <text className="b" x={g.nop.x} y={Y.ringSw + dy + 16} textAnchor={g.nop.anchor} data-nop={it.normallyOpen}>N/O</text>}
+      {!g.ps && <text className="b" x={g.textX} y={Y.name + dy} textAnchor="middle">{it.name}</text>}
+      {!g.ps && it.config && <text className="m" x={g.textX} y={Y.config + dy} textAnchor="middle">{it.config}</text>}
+      {g.ps?.interlock && (
+        <g className="rmu-interlock">
+          <line x1={g.ps.interlock.x1 + 3} y1={Y.ringSw + dy + 6} x2={g.ps.interlock.x2 - 3} y2={Y.ringSw + dy + 6} className="ln" style={{ strokeDasharray: '3 3' }} />
+          <text className="b" x={g.textX} y={Y.ringSw + dy + 22} textAnchor="middle" style={{ fontSize: 10 }}>IL</text>
+        </g>
+      )}
+      {g.nop && <text className="b" x={g.nop.x} y={Y.ringSw + dy + 16} textAnchor={g.nop.anchor} data-nop={it.normallyOpen ?? 'alternate'}>N/O</text>}
       {g.note?.lines.map((t, k) => <text key={t} className="m" x={g.note!.x} y={Y.teeSw + dy + 11 + k * 10} style={{ fontSize: 9 }}>{t}</text>)}
       {g.ways.filter((w) => w.kind === 'tee' && w.boardId).map((w) => {
         const stub = g.stubs.find((t) => t.x === w.x);

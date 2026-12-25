@@ -1,3 +1,5 @@
+import { mvPlan } from '../diagram/mvArrangement';
+import { feederRoutes } from '../model/mvPrimary';
 import type { MvLoop, MvLoopSection, Project } from '../types';
 import { matchSections, MV_CABLE_SIZES, mvCableOf, mvCableText, parseLoopCable, type MvRingResult } from '../calc/mvRing';
 import { loopSummaries, sectionRating, updateMvSection } from '../model/mvLoops';
@@ -29,8 +31,9 @@ function statusOf(ring: MvRingResult, i: number, loop: MvLoop, open: number | un
   const s = ring.sections[i];
   // What the loop says of this section comes first, whatever else is missing.
   const said = sectionRating(ring, i, loop);
-  if (said === 'over') return { text: 'over rating', severity: 'bad' };
-  if (said === 'near') return { text: 'near rating', severity: 'warn' };
+  const when = s.worstCase ? ` with ${s.worstCase}` : '';
+  if (said === 'over') return { text: `over rating${when}`, severity: 'bad' };
+  if (said === 'near') return { text: `near rating${when}`, severity: 'warn' };
   if (said === 'missing') return { text: 'rating missing', severity: 'warn' };
   if (ring.problem === 'cable' && !s.cable) return { text: 'choose the cable size', severity: 'note' };
   if (ring.problem === 'lengths') return { text: 'ring lengths missing', severity: 'note' };
@@ -70,7 +73,7 @@ export function buildMvSectionSheet(project: Project, loopId: string | undefined
       s.xOhmPerKm === undefined ? '' : t?.xOhmPerKm !== undefined ? fmtUpTo(s.xOhmPerKm, 4) : s.xOhmPerKm.toFixed(3),
       shown(s.currentA),
       // While something is missing, the worst current only where a verdict rests on it.
-      radial ? 'no back-feed' : ring.problem && s.pct === undefined ? '—' : shown(s.worstA),
+      radial ? (s.worstA !== undefined ? shown(s.worstA) : 'no back-feed') : ring.problem && s.pct === undefined ? '—' : shown(s.worstA),
       shown(s.pct),
       st.text
     ]);
@@ -85,6 +88,10 @@ export function buildMvSectionSheet(project: Project, loopId: string | undefined
     : ring.shareM !== undefined ? `${typed} + ${ring.blanks} blank × ${fmtUpTo(ring.shareM, 1)} m = ${fmtUpTo(ring.totalM, 1)} m, against the loop's LENGTH m ${total}`
       : `${typed} + ${ring.blanks} blank${total ? `, loop LENGTH m ${total}` : ''}`;
   const count = data.length;
+  // RMUs of other feeders that can change over to this one: the feeders they come from.
+  const from = radial ? feederRoutes(project, mvPlan(project)).get(loop.id)?.flatMap((it) => (it.from ? [it.from] : [])) ?? [] : [];
+  const names = [...new Set(from)].map((id) => project.mvLoops?.find((l) => l.id === id)?.name ?? id);
+  const takes = from.length ? ` · takes ${from.length} RMU${from.length === 1 ? '' : 's'} from ${names.join(', ')}` : '';
 
   const titles = ['No.', 'FROM – TO', 'LENGTH m', 'CABLE', 'RATED A', 'R Ω/km (20 °C)', 'X Ω/km (typical)', 'CURRENT A', 'WORST A', '% OF RATED (worst)', 'STATUS'];
   const widths = [46, 270, 90, 140, 80, 110, 120, 100, 90, 130, 200];
@@ -92,7 +99,7 @@ export function buildMvSectionSheet(project: Project, loopId: string | undefined
 
   return {
     loopId: loop.id,
-    title: `${radial ? 'FEEDER' : 'RING'} SECTIONS — ${loop.name} (${radial ? 'radial' : closed ? 'closed ring' : 'open ring'})${closed ? ' · needs ring breakers and protection' : ''}`,
+    title: `${radial ? 'FEEDER' : 'RING'} SECTIONS — ${loop.name} (${radial ? 'radial' : closed ? 'closed ring' : 'open ring'})${radial && loop.reverse ? ', reverse order' : ''}${takes}${closed ? ' · needs ring breakers and protection' : ''}`,
     cols: titles.map((title, x) => ({ title, width: widths[x], input: x >= LENGTH && x <= X, align: x === 1 || x === CABLE || x === STATUS ? 'left' : 'center', ...(x === CABLE ? { source: choices } : {}) })),
     data,
     merges: {},

@@ -21,7 +21,7 @@ An MV loop is a list of RMUs with one supply and one normally open point. An RMU
 |---|---|---|
 | 1 (done) | `networkType` on the loop: radial, open ring, closed ring. Checks follow it | Right messages in samples 1 and 3 |
 | 2 (done) | Cable length and size between RMUs; closed-ring current each way; fault level falling along the cable | Closed ring sample |
-| 3 | Second supply on an RMU, with the one in use | Primary selective sample |
+| 3 (done) | Alternate feeder on an RMU (two radial feeders, changeover on the RMU) | Primary selective sample |
 | 4 | MV links between any two RMUs, with load flow and faults over the network | Mesh sample |
 
 Each step changes a screen, so each needs a mockup and approval before it is built.

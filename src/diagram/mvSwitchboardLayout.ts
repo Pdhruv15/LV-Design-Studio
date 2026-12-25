@@ -1,6 +1,7 @@
 import { gridFaultMva } from '../calc/electrical';
 import { mvSourceGridId, mvSourcesOf } from '../calc/mvSources';
 import { scStudyOf } from '../calc/scFromSld';
+import { asNormallyFed } from '../calc/mvAlternate';
 import type { GridSource, MvSource, MvSourceKind, Project } from '../types';
 import { textWidth } from './panelLabels';
 
@@ -130,7 +131,7 @@ export function formatBusFault(f?: MvBusFault): string | undefined {
  * Returns undefined for a bus fed by an infinite grid (no faultMva / faultKa entered) or with no active sources. */
 export function mvBusFaults(project: Project, grid?: GridSource): { a?: MvBusFault; b?: MvBusFault } {
   if (!grid || !mvSourcesForGrid(project, grid).length) return {};
-  const study = scStudyOf(project);
+  const study = scStudyOf(asNormallyFed(project));
   const finiteKa = (v: number | undefined): number | undefined =>
     typeof v === 'number' && Number.isFinite(v) && v > 0 && v < 1e5 ? v : undefined;
   const toFault = (id: string, infinite: boolean): MvBusFault | undefined => {

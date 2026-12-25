@@ -5,6 +5,8 @@ import { DM_TYPES } from '../calc/dmSubstation';
 import { txName, txTag } from '../model/transformers';
 import { recordedText } from '../model/existing';
 import { textWidth } from './panelLabels';
+import { usableAlternate } from '../calc/mvAlternate';
+import { PS_FOOT, psGeometry, psRoom, type PsGeom } from './mvPrimaryGeom';
 import { supplyMode } from './supplyPoint';
 import { MV_SWB_DY, SWB_LEFT_OFFSET, mvBusFaults, mvSourcesForGrid, mvSwitchboardGeom, mvSwitchboardSheetKey, type MvSwitchboardGeom } from './mvSwitchboardLayout';
 
@@ -94,6 +96,8 @@ export interface MvPlan {
   /** Main boards left to right: by ring, then substation, then RMU (inside a group in project order); main boards on
    * an LV supply or with no supply set last, so the 11 kV side never runs over them. */
   order: string[];
+  /** Rings (indices in `rings`) drawn together: radial feeders that RMUs change over between. */
+  groups?: number[][];
 }
 
 /** Where a substation stands in ring order: the place of its record (MV side → Substations keeps the
@@ -149,7 +153,7 @@ export function mvPlan(project: Project): MvPlan {
       const rec = rmuRecord(project, r);
       const config = rec?.config?.trim().toUpperCase() || undefined;
       const ringWays = config ? Math.max(1, rmuWays(config).ring) : 2;
-      const item: RmuItem = { kind: 'rmu', name: r, config, tees: [b.id], ringWays, tOff: rec?.tOff, fuseA: rec?.fuseA, substation: ss, ...(ringWays >= 2 && rec?.normallyOpen ? { normallyOpen: rec.normallyOpen } : {}) };
+      const item: RmuItem = { kind: 'rmu', name: r, config, tees: [b.id], ringWays, tOff: rec?.tOff, fuseA: rec?.fuseA, substation: ss, ...(ringWays >= 2 && rec?.normallyOpen && !rec.altLoopId ? { normallyOpen: rec.normallyOpen } : {}) };
       rmus.set(r, item);
       g.items.push(item);
     } else g.items.push({ kind: 'tap', boardId: b.id, substation: ss });
@@ -165,7 +169,7 @@ export function mvPlan(project: Project): MvPlan {
     if (!g) { g = { ss, items: [] }; ring.byKey.set(key, g); ring.groups.push(g); }
     const config = rec.config?.trim().toUpperCase() || undefined;
     const ringWays = config ? Math.max(1, rmuWays(config).ring) : 2;
-    const item: RmuItem = { kind: 'rmu', name, config, tees: [], ringWays, tOff: rec.tOff, fuseA: rec.fuseA, substation: ss, ...(ringWays >= 2 && rec.normallyOpen ? { normallyOpen: rec.normallyOpen } : {}) };
+    const item: RmuItem = { kind: 'rmu', name, config, tees: [], ringWays, tOff: rec.tOff, fuseA: rec.fuseA, substation: ss, ...(ringWays >= 2 && rec.normallyOpen && !rec.altLoopId ? { normallyOpen: rec.normallyOpen } : {}) };
     rmus.set(name, item);
     g.items.push(item);
   }
@@ -188,8 +192,29 @@ export function mvPlan(project: Project): MvPlan {
     out.push({ ...meta, items: r.groups.flatMap((g) => g.items) });
   });
   const boardsOf = (it: RingItem) => (it.kind === 'tap' ? [it.boardId] : it.tees.filter((t): t is string => !!t));
-  const order = [...out.flatMap((r) => r.items.flatMap(boardsOf)), ...project.boards.filter(offMvSide).map((b) => b.id)];
-  return { rings: out, order };
+  // Feeders with a changeover between them stand in one row, their substations in order. A feeder behind an MV
+  // switchboard keeps its own drawing (the switchboard stands over one ring only).
+  const linked: Set<number>[] = [];
+  for (const r of project.rmus ?? []) {
+    const a = usableAlternate(project, r.name);
+    const pair = a ? [a.normal.id, a.alt.id].map((id) => out.findIndex((o) => o.loop?.id === id)) : [];
+    if (pair.length !== 2 || pair.some((i) => i < 0 || mvSourcesForGrid(project, out[i].source).length > 0)) continue;
+    const hit = linked.filter((s) => pair.some((i) => s.has(i)));
+    const merged = new Set([...pair, ...hit.flatMap((s) => [...s])]);
+    hit.forEach((s) => linked.splice(linked.indexOf(s), 1));
+    linked.push(merged);
+  }
+  const groups = linked.map((s) => [...s].sort((a, b) => a - b)).sort((a, b) => a[0] - b[0]);
+  const boardAt = new Map(project.boards.map((b, i) => [b.id, i]));
+  const at = (it: RingItem) => Math.min(...boardsOf(it).map((b) => boardAt.get(b)!));
+  const itemRank = (it: RingItem) => (it.substation === undefined ? (project.substations?.length ?? 0) : rank(it.substation));
+  const ringOrder = out.flatMap((r, i) => {
+    const g = groups.find((x) => x.includes(i));
+    if (!g) return r.items;
+    return g[0] === i ? g.flatMap((k) => out[k].items).sort((a, b) => itemRank(a) - itemRank(b) || at(a) - at(b)) : [];
+  });
+  const order = [...ringOrder.flatMap(boardsOf), ...project.boards.filter(offMvSide).map((b) => b.id)];
+  return { rings: out, order, ...(groups.length ? { groups } : {}) };
 }
 
 export type WayKind = 'ring' | 'tee' | 'ring-spare';
@@ -213,9 +238,12 @@ export interface RmuGeom {
   stubs: { x: number; dir: -1 | 1; text: string }[];
   /** Where each drawn transformer it feeds stands (main board id → x). */
   txX: Map<string, number>;
+  /** On feeders with a changeover: the height of the switch terminals the cables land on, and the interlock between
+   * the two switches of an RMU with an alternate. */
+  ps?: { term: number; interlock?: { x1: number; x2: number } };
 }
 export interface TapGeom { x: number; boardId: string }
-export interface FrameGeom { name: string; sub?: string; x1: number; x2: number }
+export interface FrameGeom { name: string; sub?: string; x1: number; x2: number; /** The title written along the bottom (feeders with a changeover run across the top). */ foot?: string }
 /** One drawn stretch of a ring: from its source (or a stub from the RMU before it) to its end (or a stub to the next). */
 export interface RunGeom {
   source?: GridSource;
@@ -242,6 +270,10 @@ export interface MvGeom {
   frames: FrameGeom[];
   /** Right-hand end of everything drawn on the 11 kV side. */
   right: number;
+  /** Feeders with a changeover between them, drawn together. */
+  ps: PsGeom[];
+  /** Names under RMUs of those feeders that are in no substation. */
+  psNames: { x: number; text: string }[];
 }
 
 export interface MvOptions {
@@ -276,7 +308,8 @@ interface Block { root: string; left: number; right: number; level: 0 | 1; frame
 
 /** Vertical shift (MV_SWB_DY or 0) for the MV switchboard on this drawing. */
 export function mvSwitchboardDy(drawn: Project, whole: Project, plan: MvPlan, ring: boolean): number {
-  if (!mvSourcesOf(whole).length) return 0;
+  const lines = ring ? psRoom(whole, plan) : 0;
+  if (!mvSourcesOf(whole).length) return lines;
   if (!ring) {
     return drawn.boards.some((b) => onMvSide(b) && !!b.sourceKva) && mvSourcesForGrid(whole, whole.gridSources?.[0]).length > 0 ? MV_SWB_DY : 0;
   }
@@ -288,9 +321,9 @@ export function mvSwitchboardDy(drawn: Project, whole: Project, plan: MvPlan, ri
     const own = (it: RingItem) => (it.kind === 'tap' ? ids.has(it.boardId) : it.tees.some((t) => t && ids.has(t)));
     const first = r.items[0];
     const firstDrawn = own(first) || (spareOnly(first) && (allDrawn || (first.substation !== undefined && r.items.some((o) => o !== first && o.substation === first.substation && own(o)))));
-    if (firstDrawn) return MV_SWB_DY;
+    if (firstDrawn) return MV_SWB_DY + lines;
   }
-  return 0;
+  return lines;
 }
 
 /** Where everything on the 11 kV side goes, for the main boards drawn at `x` (board id → incomer x). */
@@ -307,16 +340,82 @@ export function mvGeometry(project: Project, plan: MvPlan, x: Map<string, number
   const allDrawn = plan.rings.every((r) => r.items.every((it) => (it.kind === 'tap' ? x.has(it.boardId) : it.tees.every((t) => !t || x.has(t)))));
   const txLeft = (id: string) => x.get(id)! - (opts.earth ? 70 : 24);
   const txRight = (id: string) => x.get(id)! + txLabelReach(project, byId.get(id)!);
-  const ringStretches = plan.rings.map((ring) => {
+  const grouped = new Set((plan.groups ?? []).flat());
+  const ringStretches = plan.rings.map((ring, ri) => {
     const own = (it: RingItem) => (it.kind === 'tap' ? x.has(it.boardId) : it.tees.some((t) => t && x.has(t)));
     // ... and where another item of its substation is drawn on this ring (a part showing that substation).
     const drawn = (it: RingItem) => own(it) || (spareOnly(it) && (allDrawn || (it.substation !== undefined && ring.items.some((o) => o !== it && o.substation === it.substation && own(o)))));
     // Stretches of consecutive drawn items: a gap (items drawn elsewhere) breaks the ring into stubs.
     const stretches: number[][] = [];
-    ring.items.forEach((it, i) => { if (!drawn(it)) return; const last = stretches[stretches.length - 1]; if (last && last[last.length - 1] === i - 1) last.push(i); else stretches.push([i]); });
-    return { ring, stretches };
+    if (!grouped.has(ri)) ring.items.forEach((it, i) => { if (!drawn(it)) return; const last = stretches[stretches.length - 1]; if (last && last[last.length - 1] === i - 1) last.push(i); else stretches.push([i]); });
+    return { ring, stretches, drawn };
   });
-  const swbDy = ringStretches.some(({ ring, stretches }) => stretches.some((st) => st[0] === 0) && mvSourcesForGrid(project, ring.source).length > 0) ? MV_SWB_DY : 0;
+  const swbDy = (ringStretches.some(({ ring, stretches }) => stretches.some((st) => st[0] === 0) && mvSourcesForGrid(project, ring.source).length > 0) ? MV_SWB_DY : 0) + psRoom(project, plan);
+  const ps: PsGeom[] = [], psNames: MvGeom['psNames'] = [];
+  // Feeders with a changeover: their items in one row, frames titled along the bottom.
+  for (const group of plan.groups ?? []) {
+    const rank = ssRank(project);
+    const none = project.substations?.length ?? 0;
+    const boardAt = new Map(project.boards.map((b, i) => [b.id, i]));
+    const first = (it: RingItem) => Math.min(...(it.kind === 'tap' ? [it.boardId] : it.tees.flatMap((t) => (t ? [t] : []))).map((b) => boardAt.get(b)!));
+    const order = group.flatMap((ri) => ringStretches[ri].ring.items.filter(ringStretches[ri].drawn))
+      .sort((a, b) => (a.substation === undefined ? none : rank(a.substation)) - (b.substation === undefined ? none : rank(b.substation)) || first(a) - first(b));
+    if (!order.length) continue;
+    const row: { it: RingItem; g?: RmuGeom; x?: number; left: number; right: number; txs: string[] }[] = [];
+    for (const it of order) {
+      if (it.kind === 'tap') {
+        const tx = x.get(it.boardId)!;
+        taps.push({ x: tx, boardId: it.boardId });
+        row.push({ it, x: tx, left: tx - 8, right: tx + 8, txs: [it.boardId] });
+        continue;
+      }
+      const spare = !it.tees.some((t) => t && x.has(t));
+      const before = row.length ? Math.max(row[row.length - 1].right, ...row[row.length - 1].txs.map(txRight)) : Math.max(8, placed + GAP_OUT) + 200;
+      const g = rmuGeom(project, it, x, spare ? before + GAP_OUT : undefined);
+      rmus.push(g);
+      row.push({ it, g, left: g.x1, right: g.x2, txs: it.tees.filter((t): t is string => !!t && x.has(t)) });
+    }
+    const name = (it: RingItem) => itemName(project, it);
+    const build = psGeometry({ project, plan, group, items: row, dy: swbDy, name }, Math.min(...row.map((p) => p.g?.x1 ?? p.left), ...row.flatMap((p) => p.txs.map(txLeft))) - FRAME_PAD);
+    ps.push(build.ps);
+    const outer: { root: string; left: number; right: number }[] = [];
+    let lastTx = plan.order.find((id) => x.has(id)) ?? '';
+    for (let k = 0; k < row.length;) {
+      const ss = row[k].it.substation;
+      let e = k + 1;
+      while (ss !== undefined && e < row.length && row[e].it.substation === ss) e++;
+      const part = row.slice(k, e);
+      for (const p of part) if (p.g) { p.left = p.g.x1; p.right = p.g.x2; }
+      const root = part.find((p) => p.txs.length)?.txs[0] ?? lastTx;
+      lastTx = root;
+      const names = part.flatMap((p) => (p.it.kind === 'rmu' ? [`${p.it.name}${p.it.config ? ` ${p.it.config}` : ''}`] : [])).join(' · ');
+      const reach = Math.max(...part.map((p) => p.right), ...part.flatMap((p) => p.txs.map(txRight)));
+      const low = Math.min(...part.map((p) => p.left), ...part.flatMap((p) => p.txs.map(txLeft)));
+      if (ss === undefined) {
+        const centre = (part[0].left + part[0].right) / 2;
+        if (names) psNames.push({ x: centre, text: names });
+        outer.push({ root, left: Math.min(low, centre - textWidth(names, B, true) / 2), right: Math.max(part[0].right, centre + textWidth(names, B, true) / 2) });
+        blocks.push({ ...outer[outer.length - 1], level: 0 });
+      } else {
+        const t = substationTitle(project, ss);
+        const foot = names ? `${t.name} · ${names}` : t.name;
+        const wide = Math.max(textWidth(foot, B, true), t.sub ? textWidth(t.sub, M) : 0) + 2 * 9;
+        const x1 = low - FRAME_PAD, x2 = Math.max(reach, x1 + wide) + FRAME_PAD;
+        frames.push({ name: t.name, sub: t.sub, foot, x1, x2 });
+        blocks.push({ root, left: x1, right: x2, level: 0 });
+        part.forEach((p) => blocks.push({ root: p.txs[0] ?? root, left: p.left, right: p.right, level: 1, frame: frames.length - 1 }));
+        outer.push({ root, left: x1, right: x2 });
+      }
+      k = e;
+    }
+    const runRight = Math.max(build.right + 4, outer[outer.length - 1].right);
+    const level0 = blocks.filter((b) => b.level === 0 && outer.some((o) => o.left === b.left && o.right === b.right));
+    level0[0].left = Math.min(level0[0].left, build.headLeft);
+    level0[level0.length - 1].right = Math.max(level0[level0.length - 1].right, runRight);
+    right = Math.max(right, runRight);
+    placed = Math.max(placed, right);
+    lastRoot = lastTx;
+  }
   for (const { ring, stretches } of ringStretches) {
     const hasRingSwb = mvSourcesForGrid(project, ring.source).length > 0;
     for (const st of stretches) {
@@ -442,7 +541,7 @@ export function mvGeometry(project: Project, plan: MvPlan, x: Map<string, number
       placed = Math.max(placed, right, ...items.map(reach));
     }
   }
-  return { frameBottom: MV_DY + swbDy + (opts.earth ? 156 : 138), swbDy, switchboards, runs, rmus, taps, frames, right, blocks };
+  return { frameBottom: MV_DY + swbDy + (opts.earth ? 156 : 138) + (ps.length ? PS_FOOT : 0), swbDy, switchboards, runs, rmus, taps, frames, right, ps, psNames, blocks };
 }
 
 /** Width of the grid source's labels (left-aligned 11 left of its symbol). */
@@ -589,6 +688,7 @@ export function mvSheetKey(project: Project, drawn: Board[]): unknown {
     g.frames.map((f) => [f.name, f.sub ?? null]),
     g.taps.map((t) => t.boardId),
     order.map((id) => txTag(project, id) ?? null),
-    ...(hasSwbKey ? [swbKeys] : [])
+    ...(hasSwbKey ? [swbKeys] : []),
+    ...(g.ps.length ? [g.ps.map((p) => [p.supplies.map((v) => v.rows), p.labels.map((v) => v.text), p.cables.map((c) => c.d)]), g.psNames.map((v) => v.text)] : [])
   ];
 }

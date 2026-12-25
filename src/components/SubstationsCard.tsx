@@ -4,6 +4,7 @@ import type { Project, Rmu } from '../types';
 import { DM_TYPES, type DmSubstationType } from '../calc/dmSubstation';
 import { addRmuTo, addSubstation, canMoveSubstation, moveSubstation, renameSubstation, setSubstationOwner, substationRows, updateSubstation, type SubstationRmu } from '../model/substations';
 import { assignSubstationLoop } from '../model/mvLoops';
+import { withAlternates } from '../model/mvPrimary';
 import { txTags } from '../model/transformers';
 
 /** One RMU on the card: name, configuration, tee-off protection and its normally open switch. */
@@ -63,9 +64,10 @@ export default function SubstationsCard({ project, onChange, onStatus }: { proje
                       <select aria-label={`${r.name} loop`} value={loopVal} onChange={(e) => {
                         if (e.target.value === 'mixed') return;
                         const lid = e.target.value || undefined;
-                        onChange(assignSubstationLoop(project, r.name, lid));
+                        const next = assignSubstationLoop(project, r.name, lid);
+                        onChange(next);
                         const lp = loops.find((x) => x.id === lid);
-                        onStatus(lp ? `${r.name} assigned to ${lp.name}` : `${r.name} removed from loop`);
+                        onStatus(withAlternates(project, next, lp ? `${r.name} assigned to ${lp.name}` : `${r.name} removed from loop`));
                       }}>
                         <option value="">—</option>
                         {loops.map((lp) => <option key={lp.id} value={lp.id}>{lp.name}</option>)}

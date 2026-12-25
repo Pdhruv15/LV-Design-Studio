@@ -1,6 +1,7 @@
 import { boardVoltageV } from './boardVoltage';
 import { busductZ } from './busduct';
 import { feederFamily } from './cableFamily';
+import { asNormallyFed } from './mvAlternate';
 import { cableImpedance, impedanceToBoard, runsOf, standbyMinSource, zMagnitude, type Impedance } from './electrical';
 import { isMotor, MOTOR_START_DIP_LIMIT_PCT, starterInfo, starterOf } from './motor';
 import { projectForCase, supplyKey } from './runningCases';
@@ -85,7 +86,8 @@ function subtreeOf(p: Project, rootId: string): Set<string> {
   return out;
 }
 
-function context(p: Project): Ctx {
+function context(project: Project): Ctx {
+  const p = asNormallyFed(project); // the dip from the normal supply, not a changed-over (stronger) one
   // The grid case: the supplies run, no generator in parallel, the motors not feeding (they are the load).
   const gridCase = projectForCase(p, { id: 'grid', name: 'Grid', sources: p.boards.filter((b) => !b.upstreamId).map((b) => supplyKey(b.id)) });
   const generators: Generator[] = [];

@@ -16,21 +16,31 @@ export interface RadialOpening {
   tx: number;
   /** The RMU whose switch opens the feeder (the first in feeder order). */
   at?: string;
+  /** Primary selective RMUs beyond it that could no longer change over to this feeder. */
+  alternates?: string[];
 }
 
+/** An item of a feeder's route: `from` = it is here as an alternate (its normal feeder's id); `second` = it has another
+ * feeder to change over to, so losing this one does not leave it without supply. */
+export type RouteItem = RingItem & { from?: string; second?: boolean };
+
 /** `units` is `txUnits`: a board not in it is one transformer. */
-export function radialOpening(items: RingItem[], units: Map<string, number>): RadialOpening {
+export function radialOpening(items: RouteItem[], units: Map<string, number>): RadialOpening {
   const i = items.findIndex((it) => it.kind === 'rmu' && !!it.normallyOpen);
   const it = items[i];
   if (!it || it.kind !== 'rmu') return { fed: items.length, cut: 0, tx: 0 };
   const fed = it.normallyOpen === 'R1' ? i : i + 1;
-  const off = items.slice(fed);
+  const beyond = items.slice(fed);
+  const off = beyond.filter((x) => !x.from && !x.second);
+  const alternates = beyond.flatMap((x) => (x.from && x.kind === 'rmu' ? [x.name] : []));
   const boards = off.flatMap((x) => (x.kind === 'tap' ? [x.boardId] : x.tees.filter((t): t is string => !!t)));
-  return { fed, cut: off.filter((x) => x.kind === 'rmu').length, tx: boards.reduce((n, id) => n + (units.get(id) ?? 1), 0), at: it.name };
+  return { fed, cut: off.filter((x) => x.kind === 'rmu').length, tx: boards.reduce((n, id) => n + (units.get(id) ?? 1), 0), at: it.name, ...(alternates.length ? { alternates } : {}) };
 }
 
 /** The error's words: the RMUs cut off, else the transformers; undefined when nothing loses supply. */
-export function cutOffText({ cut, tx }: RadialOpening): string | undefined {
-  if (cut) return `N/O cuts off ${cut} RMU${cut === 1 ? '' : 's'}`;
-  return tx ? `N/O cuts off ${tx} transformer${tx === 1 ? '' : 's'}` : undefined;
+export function cutOffText({ cut, tx, alternates }: RadialOpening): string | undefined {
+  const lost = cut ? `${cut} RMU${cut === 1 ? '' : 's'}` : tx ? `${tx} transformer${tx === 1 ? '' : 's'}` : undefined;
+  const alt = alternates?.length ? `the alternate of ${alternates.join(', ')}` : undefined;
+  if (lost) return `N/O cuts off ${lost}${alt ? ` and ${alt}` : ''}`;
+  return alt ? `N/O cuts ${alt}` : undefined;
 }

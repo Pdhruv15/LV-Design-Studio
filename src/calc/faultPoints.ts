@@ -1,5 +1,5 @@
 import { busductZ } from './busduct';
-import { C_MAX, C_MV, cableFaultSides, cableImpedance, faultBranches, feederStartZ, gridFaultMva, gridSourceOf, gridXr, impedanceToBoard, inIsland, inverterOnlyIsland, inverterShares, mvBusSources, mvInverterKa, mvInverterShares, mvMachineImpedance, parallelZ, runsOf, transformerZ } from './electrical';
+import { C_MAX, C_MV, cableFaultSides, cableImpedance, faultBranches, feederStartZ, gridFaultMva, gridXr, impedanceToBoard, inIsland, inverterOnlyIsland, inverterShares, mvBusSources, mvInverterKa, mvInverterShares, mvMachineImpedance, parallelZ, runsOf, transformerZ, supplyFor } from './electrical';
 import type { FaultBranch, Impedance } from './electrical';
 import { mvSourceIsMachine } from './mvSources';
 import { boardVoltageV } from './boardVoltage';
@@ -10,6 +10,7 @@ import { earthFaultAtA } from './earthing';
 import { minCableImpedance, minFaultKa, minImpedanceToBoard } from './minFault';
 import { buswayTapOf } from './busway';
 import { boardOf, feedersOn } from './network';
+import { feederGrid, usableAlternate } from './mvAlternate';
 import { scFaultPointResult, scNeedsSolver } from './scFromSld';
 import { baseMvaOf, lvBaseAt, peakFactor, puBase, toPu, type PuValue } from './perUnit';
 import type { FaultPoint, Feeder, GridSource, Project } from '../types';
@@ -61,13 +62,20 @@ export const faultPointDistanceM = (point: FaultPoint, f: Pick<Feeder, 'lengthM'
 
 /** A mark on an RMU or on a transformer's primary: the fault level of the MV source through the MV path (the
  * network impedance, c · U² ÷ S″kQ, split by its X/R), in per unit on the project's base power at the MV voltage. */
+/** The supply a mark on an RMU is worked from: the one feeding it, or its alternate's when that is stronger. */
+function strongestRmuSource(project: Project, rmu: string): GridSource | undefined {
+  const normal = rmuSource(project, rmu), a = usableAlternate(project, rmu), other = a && feederGrid(project, a.alt);
+  if (!normal || !other || other.id === normal.id || normal.off || other.off) return normal;
+  return (gridFaultMva(other) ?? 0) / other.kv > (gridFaultMva(normal) ?? Infinity) / normal.kv ? other : normal;
+}
+
 function mvFaultPointResult(project: Project, point: FaultPoint): FaultPointResult {
   const board = point.txBoardId ? boardOf(project, point.txBoardId) : undefined;
   if (point.txBoardId && !board?.sourceKva) return { point, place: `${point.txBoardId} transformer primary`, problem: `${point.txBoardId} has no transformer in the project`, ...NONE };
   const rmu = point.rmuName?.trim();
   if (rmu && !rmuRecord(project, rmu) && !project.boards.some((b) => b.rmu?.trim() === rmu)) return { point, place: `${rmu} (MV)`, problem: `${rmu} is not in the project`, ...NONE };
   const place = board ? `${txTag(project, board.id) ?? 'Transformer'} primary (MV), ${board.id}` : `${rmu} busbar (MV)`;
-  const g: GridSource | undefined = board ? gridSourceOf(project, board) : rmuSource(project, rmu!);
+  const g: GridSource | undefined = board ? supplyFor(project, board, 'max') : strongestRmuSource(project, rmu!);
   const s = g && !g.off ? gridFaultMva(g) : undefined;
   if (!g || (!s && !g.off)) return { point, place, problem: 'no MV supply fault level is entered (MV supply and RMUs)', ...NONE };
   const kv = g.kv, mva = baseMvaOf(project), mvBase = puBase(mva, kv);

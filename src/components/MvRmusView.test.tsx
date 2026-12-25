@@ -105,7 +105,7 @@ describe('MV side → RMUs grid', () => {
     expect(last.rmus![1].ratedKv).toBe(24);
     setSelect(cell(1, 6), 'Eco-gas');
     expect(last.rmus![1].insulation).toBe('eco-gas');
-    setSelect(cell(1, 9), 'R1');
+    setSelect(cell(1, 10), 'R1');
     expect(last.rmus![1].normallyOpen).toBe('R1');
     edit(1, 0, 'RMU-B');
     expect(last.rmus!.map((r) => r.name)).toEqual(['RMU-1', 'RMU-B']);
@@ -190,7 +190,7 @@ describe('MV side → RMUs grid', () => {
 
   it('colours the status: a bad one red, a good one green', () => {
     draw({ ...base, rmus: base.rmus!.map((r) => (r.name === 'RMU-1' ? { ...r, ikKa: 5 } : r)) });
-    const st = (y: number) => host.querySelector(`tbody tr:nth-child(${y + 1}) td:nth-child(18)`)!;
+    const st = (y: number) => host.querySelector(`tbody tr:nth-child(${y + 1}) td:nth-child(19)`)!;
     expect(st(0).querySelector('.bad')!.textContent).toBe('kA rating below the fault');
     expect(st(1).querySelector('.ok')!.textContent).toBe('✓');
   });

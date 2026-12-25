@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.644', date: '2026-12-25',
+    items: [
+      { title: 'MV primary selective', text: 'An RMU on a radial feeder can take a second radial feeder as its alternate (MV side → RMUs, ALTERNATE FEEDER), and a feeder can run the substations in reverse order (ORDER). Feeder currents, ratings and fault levels include the changeover, and the diagram draws the two feeders together, with a jumper where lines cross. A sample is in docs/samples/mv-networks.' },
+      { title: 'RMUs on MV bus section B', text: 'With the bus coupler open, an RMU fed from section B is now also checked against the fault level of the MV sources on section B, when that is above the grid\'s.' }
+    ]
+  },
+  {
     version: '2.640', date: '2026-12-25',
     items: [
       { title: 'MV ring cable sections', text: 'MV side → Grid & generators has a RING SECTIONS grid under the loops: the length, cable and rating between each pair of RMUs, the current in each section and the worst case with one section out. A closed ring now shows its current each way, and when every section has a rating they take the place of the loop\'s overload check. Loops with a length and a clear cable text are calculated without typing anything.' },

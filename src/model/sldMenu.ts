@@ -340,8 +340,9 @@ function rmuRows(project: Project, name: string): CtxItem[] {
       })
     },
     ...((config ? rmuWays(config).ring : 2) >= 2 ? [{
-      label: 'Normally open', icon: 'toggle' as const, key: nop ?? 'none',
-      sub: ways.map(([l, v]) => row(l, `rmunop|${v}`, { now: (nop ?? '') === v, off: (nop ?? '') === v }))
+      label: 'Normally open', icon: 'toggle' as const, key: rec?.altLoopId ? 'alternate' : nop ?? 'none',
+      // With an alternate feeder its switch is the open one: nothing to choose.
+      sub: ways.map(([l, v]) => row(l, `rmunop|${v}`, rec?.altLoopId ? { off: true, ...(v ? { key: 'set by the alternate feeder' } : {}) } : { now: (nop ?? '') === v, off: (nop ?? '') === v }))
     }] : [])
   ];
 }

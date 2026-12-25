@@ -9,6 +9,7 @@ import { motorTripCheck, type MotorTripCheck } from './motorTrip';
 import { trayGrouping } from './cableTray';
 import { feederRatingBasis, type RatingBasis } from './installation';
 import { SOURCE_KINDS, lvSupplied, supplyFaultKa, supplyIncomerFeeder, supplyXr, type Board, type Feeder, type GridSource, type MvSource, type Project } from '../types';
+import { changeoverSources } from './mvAlternate';
 import { mvRatedKva, mvSourceFormsIsland, mvSourceGridId, mvSourceIsMachine, mvSourcesOf, stepUpOf } from './mvSources';
 import { boardPhasePQ, type PhasePQ } from './loadSchedule';
 import { tapBoostPct } from './transformerVoltage';
@@ -587,13 +588,22 @@ export const mvInverterKa = (s: Pick<MvSource, 'kind' | 'kva' | 'units' | 'fault
   return kva > 0 && voltageV > 0 ? (mvInverterMultiple(s) * kva) / (SQRT3 * voltageV) : 0;
 };
 
-/** Source impedance at a main board with a transformer: the transformers joined by closed couplers in
- * parallel, each in series with its MV network (grid + rotating MV sources); transformers on one source share its impedance. */
-export function mainSourceImpedance(project: Project, board: Board, grid?: (g: GridSource | undefined, voltageV: number) => Impedance | undefined, mode: 'max' | 'min' = 'max'): Impedance {
-  const group = parallelGroup(project, board.id), v = boardVoltageV(project, board.id);
+/** The grid source a main board's transformer is worked from on its own, for the highest (`max`) or lowest (`min`) fault:
+ * the normal one, or with a primary selective changeover to another supply (calc/mvAlternate) the stronger or the weaker. */
+export function supplyFor(project: Project, board: Board, mode: 'max' | 'min'): GridSource | undefined {
+  const both = changeoverSources(project, board);
+  if (!both) return gridSourceOf(project, board);
+  const { normal, other } = both;
+  const z = (g: GridSource | undefined) => { const q = mode === 'min' ? gridImpedanceMin(g, 1000) : gridImpedance(g, 1000); return q ? zMagnitude(q) : 0; };
+  return (mode === 'max' ? z(other) < z(normal) : z(other) > z(normal)) ? other : normal;
+}
+
+/** The impedance of transformers joined in parallel, each on the grid source `pick` gives it; those on one source share
+ * its impedance. */
+function joinedImpedance(project: Project, boards: Board[], v: number, mode: 'max' | 'min', pick: (b: Board) => GridSource | undefined, grid?: (g: GridSource | undefined, voltageV: number) => Impedance | undefined): Impedance {
   const bySource = new Map<string, { zq?: Impedance; zt: Impedance[] }>();
-  for (const b of group.length ? group : [board]) {
-    const g = gridSourceOf(project, b);
+  for (const b of boards) {
+    const g = pick(b);
     const e = bySource.get(g?.id ?? '') ?? { zq: grid ? grid(g, v) : mvNetworkImpedance(project, g, v, mode), zt: [] };
     e.zt.push(transformerZ(b.sourceKva!, b.sourceImpedancePct!, v, b.sourceXr, b.sourcePkKw, mode));
     bySource.set(g?.id ?? '', e);
@@ -603,6 +613,34 @@ export function mainSourceImpedance(project: Project, board: Board, grid?: (g: G
     return e.zq ? addZ(e.zq, zt) : zt;
   });
   return branches.length > 1 ? parallelZ(branches) : branches[0];
+}
+
+/** Which grid source each of the coupled transformers is worked from. With no changeover to another supply it is the
+ * normal one. Otherwise every running arrangement is tried: the highest fault (`max`) or the lowest (`min`) is kept. */
+export function supplyArrangement(project: Project, boards: Board[], mode: 'max' | 'min', v: number, grid?: (g: GridSource | undefined, voltageV: number) => Impedance | undefined): (b: Board) => GridSource | undefined {
+  const normal = (b: Board) => changeoverSources(project, b)?.normal ?? gridSourceOf(project, b);
+  const movable = boards.flatMap((b) => { const g = changeoverSources(project, b)?.other; return g ? [{ id: b.id, g }] : []; });
+  if (!movable.length) return normal;
+  let best = normal, bestZ = zMagnitude(joinedImpedance(project, boards, v, mode, normal, grid));
+  // Beyond eight changeovers on one busbar (256 arrangements) only all-normal and each supply's own are tried.
+  const sets = movable.length <= 8
+    ? Array.from({ length: 2 ** movable.length - 1 }, (_, i) => movable.filter((_, k) => (i + 1) & (1 << k)))
+    : [...new Set(movable.map((m) => m.g.id))].map((id) => movable.filter((m) => m.g.id === id));
+  for (const set of sets) {
+    const moved = new Map(set.map((m) => [m.id, m.g]));
+    const pick = (b: Board) => moved.get(b.id) ?? normal(b);
+    const z = zMagnitude(joinedImpedance(project, boards, v, mode, pick, grid));
+    if (mode === 'max' ? z < bestZ : z > bestZ) { best = pick; bestZ = z; }
+  }
+  return best;
+}
+
+/** Source impedance at a main board with a transformer: the transformers joined by closed couplers in
+ * parallel, each in series with its MV network (grid + rotating MV sources); transformers on one source share its impedance. */
+export function mainSourceImpedance(project: Project, board: Board, grid?: (g: GridSource | undefined, voltageV: number) => Impedance | undefined, mode: 'max' | 'min' = 'max'): Impedance {
+  const group = parallelGroup(project, board.id), v = boardVoltageV(project, board.id);
+  const boards = group.length ? group : [board];
+  return joinedImpedance(project, boards, v, mode, supplyArrangement(project, boards, mode, v, grid), grid);
 }
 
 /** Cable phase impedance for the maximum short-circuit current: R at 20 °C
@@ -857,8 +895,9 @@ export function mvInverterShares(project: Project, board: Board, zFault: Impedan
   const group = parallelGroup(project, root.id);
   const vRoot = boardVoltageV(project, root.id), vBoard = boardVoltageV(project, board.id);
   const bySource = new Map<string, { g: GridSource; zt: Impedance[] }>();
+  const pick = supplyArrangement(project, group.length ? group : [root], mode, vRoot);
   for (const b of group.length ? group : [root]) {
-    const g = gridSourceOf(project, b);
+    const g = pick(b);
     if (!g) continue;
     const e = bySource.get(g.id) ?? { g, zt: [] };
     e.zt.push(transformerZ(b.sourceKva!, b.sourceImpedancePct!, vRoot, b.sourceXr, b.sourcePkKw, mode));

@@ -5,6 +5,7 @@ import { rmuGrow, rmuRecord, rmuTeeOffs, rmuWays } from '../calc/hvSupply';
 import { mvPlan, onMvSide, ssRank } from '../diagram/mvArrangement';
 import { txUnits } from './earthingPlan';
 import { updateRmu } from './hvSupply';
+import { feederRoutes, withAlternates } from './mvPrimary';
 import { cutOffText, radialOpening } from './mvRadial';
 import type { DropResult } from './sldEdit';
 import { mainBoards, nextRmus, rmuNames, setRmu, setSubstation, txTag } from './transformers';
@@ -92,7 +93,8 @@ export function substationRows(project: Project): SubstationRow[] {
   const byId = new Map(project.boards.map((b) => [b.id, b]));
   // A radial feeder has its own rule: an open switch that cuts off RMUs is an error, shown where the switch is.
   const radial = (ri?: number) => ri !== undefined && plan.rings[ri]?.loop?.networkType === 'radial';
-  const openings = plan.rings.flatMap((ring, ri) => (radial(ri) ? [radialOpening(ring.items, units)] : []))
+  const routes = feederRoutes(project, plan);
+  const openings = plan.rings.flatMap((ring, ri) => (radial(ri) ? [radialOpening(routes.get(ring.loop!.id) ?? ring.items, units)] : []))
     .flatMap((o) => { const text = cutOffText(o); return text ? [{ at: o.at, text }] : []; });
   for (const r of out) {
     r.checks = checksOf(project, r, unitsOf, byId, r.ring !== undefined && !radial(r.ring) ? nops.get(r.ring) ?? 0 : 0);
@@ -354,8 +356,8 @@ export function txSubstation(project: Project, mainId: string, name: string): Dr
 /** An RMU's configuration; one with a single ring switch keeps no normally open point. */
 export function rmuConfig(project: Project, name: string, config: string): DropResult {
   let p = updateRmu(project, name, { config });
-  if (rmuWays(config).ring < 2 && rmuRecord(p, name)?.normallyOpen) p = updateRmu(p, name, { normallyOpen: undefined });
-  return { project: p, message: `${name} is now ${config}` };
+  if (rmuWays(config).ring < 2) p = updateRmu(p, name, { normallyOpen: undefined, altLoopId: undefined });
+  return { project: p, message: withAlternates(project, p, `${name} is now ${config}`) };
 }
 
 /** An RMU's normally open ring switch (none, R1 or R2). */

@@ -568,6 +568,8 @@ export interface MvLoop {
   lengthM?: number;
   /** Cable between two neighbouring points of the loop, where typed (src/calc/mvRing.ts). */
   sections?: MvLoopSection[];
+  /** Radial feeder whose cable runs the substations the other way (it arrives from the far end); absent = substation order. */
+  reverse?: boolean;
 }
 
 /** One cable section of an MV loop, found by its two ends: an RMU name, `tx:<board id>` for a transformer with no RMU,
@@ -613,6 +615,9 @@ export interface Rmu {
   /** Substation of an RMU that feeds no transformer yet (Panels → Transformers → Substations); one that feeds a
    * transformer is in its first transformer's substation. */
   substation?: string;
+  /** Primary selective: the second radial feeder (`MvLoop.id`) this RMU can be changed over to; `loopId` is the normal one.
+   * The two incoming switches are interlocked, so the alternate's is the open one (never stored in `normallyOpen`). */
+  altLoopId?: string;
   /** The ring switch kept open (the ring's normally open point): R1 where the ring comes in, R2 where it goes on. */
   normallyOpen?: 'R1' | 'R2';
 }

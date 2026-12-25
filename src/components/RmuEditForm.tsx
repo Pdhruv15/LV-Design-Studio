@@ -135,7 +135,9 @@ export default function RmuEditForm({
           <label>
             Normally open
             <select
-              value={draft.normallyOpen ?? ''}
+              value={draft.altLoopId ? '' : draft.normallyOpen ?? ''}
+              disabled={!!draft.altLoopId}
+              title={draft.altLoopId ? 'Set by the alternate feeder' : undefined}
               onChange={(e) => { setDraft({ ...draft, normallyOpen: (e.target.value || undefined) as Rmu['normallyOpen'] }); setError(undefined); }}
             >
               <option value="">—</option>
