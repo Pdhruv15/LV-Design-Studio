@@ -63,7 +63,10 @@ export function worksheetHtml(ws: ExcelJS.Worksheet): string {
       const al = cell.alignment?.horizontal ? `text-align:${cell.alignment.horizontal === 'centerContinuous' ? 'center' : cell.alignment.horizontal};` : typeof cell.value === 'number' ? 'text-align:right;' : '';
       const vert = cell.alignment?.textRotation ? ' class="v"' : '';
       turned ||= !!vert && !sp;
-      const border = cell.border && Object.keys(cell.border).length ? '' : 'border-color:transparent;';
+      // Only the lines the sheet sets; a merged cell takes its right and bottom lines from its last column and row.
+      const right = row.getCell(c + (sp?.cols ?? 1) - 1), bottom = ws.getRow(r + (sp?.rows ?? 1) - 1).getCell(c);
+      const border = ([['top', cell], ['right', right], ['bottom', bottom], ['left', cell]] as const)
+        .map(([side, at]) => (at.border?.[side]?.style ? '' : `border-${side}:none;`)).join('');
       cells.push(`<td${sp ? `${sp.cols > 1 ? ` colspan="${sp.cols}"` : ''}${sp.rows > 1 ? ` rowspan="${sp.rows}"` : ''}` : ''}${vert} style="${bold}${bg}${fg}${al}${border}">${esc(text(cell.value, cell.numFmt)).replace(/\n/g, '<br>')}</td>`);
     }
     // A row does not grow for its rotated text, so it takes the height set in the sheet.
