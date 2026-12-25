@@ -59,6 +59,26 @@ describe('SLD main earth-pit arrangement', () => {
     expect(bot - ys[1]).toBeCloseTo(ys[1] - ys[0], 5);
   });
 
+  it('keeps the transformer earth labels off the panel frame when a protection unit and a second location row lift it', () => {
+    const at = (location: string) => {
+      const host = draw({ ...sampleProject, boards: sampleProject.boards.map((b) => (b.id === 'MDB-1' ? { ...b, location, protection: { ctRatio: '1600/5' } } : b)) });
+      const labels = [...host.querySelectorAll<SVGTextElement>('.earth-pit[data-board-id="MDB-1"] .tx-earth text')];
+      const summaryX = Number(host.querySelector('.earth-pit[data-board-id="MDB-1"] .met-bar')!.getAttribute('x1'));
+      const frame = [...host.querySelectorAll<SVGRectElement>('.panel-frame .frame-ln')].filter((r) => Number(r.getAttribute('x')) < summaryX)
+        .sort((a, b) => Number(b.getAttribute('x')) - Number(a.getAttribute('x')))[0];
+      return { labels, top: Number(frame.getAttribute('y')) };
+    };
+    const short = at('LV room'), long = at('Low voltage room beside the ramp');
+    expect(long.top).toBe(short.top - 11);
+    for (const { labels, top } of [short, long]) {
+      expect(labels.map((t) => t.textContent!.replace(/ ·.*/, ''))).toEqual(['N EARTH', 'BODY EARTH']);
+      for (const t of labels) expect(Number(t.getAttribute('y')) + 1.5).toBeLessThan(top);
+    }
+    // One row: under the symbols, as before. Two rows: beside them, away from the incomer.
+    expect(short.labels.map((t) => t.getAttribute('text-anchor'))).toEqual(['middle', 'middle']);
+    expect(long.labels.map((t) => t.getAttribute('text-anchor'))).toEqual(['end', 'start']);
+  });
+
   it('marks the unframed earth pit location with a dashed frame, its spacing clear of the earth symbols', () => {
     for (const project of [newProject('New')]) {
       const host = draw(project);
