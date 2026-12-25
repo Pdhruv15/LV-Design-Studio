@@ -101,14 +101,14 @@ function mvFaultPointResult(project: Project, point: FaultPoint): FaultPointResu
   const sumInv = invShares.reduce((a, x) => a + x.ka, 0);
   const rated = rmu ? rmuRecord(project, rmu)?.ikKa : undefined;
   if (!all.length) {
-    if (sumInv > 0) return { point, place, kv, pu: NONE.pu, xr: NaN, ikKa: sumInv, kappa: NaN, ipKa: Math.SQRT2 * sumInv, ...(rated && rated > 0 ? { icuKa: rated, icuOk: rated >= sumInv } : {}), fedBy: invShares };
+    if (sumInv > 0) return { point, place, kv, pu: NONE.pu, xr: NaN, ikKa: sumInv, kappa: NaN, ipKa: Math.SQRT2 * sumInv, ...(rated && rated > 0 ? { icuKa: rated, icuOk: rated >= sumInv - 1e-6 } : {}), fedBy: invShares };
     return { point, place, problem: 'no MV supply is running', ...NONE };
   }
   const pu = all.length > 1 ? puOf(parallelZ(all.map((b) => b.z))) : puOf(all[0].z);
   const ikV = (C_MV * mvBase.ika) / pu.z, ikKa = ikV + sumInv, kappa = peakFactor(pu.r, pu.x);
   const gridOnly = all.length === 1 && !!s && !invShares.length;
   const fedBy = gridOnly ? undefined : [...all.map((b) => ({ label: b.label, ka: (ikV * pu.z) / Math.hypot(b.z.r, b.z.x) })), ...invShares];
-  return { point, place, kv, pu, xr: gridOnly ? xrGrid : (pu.r > 0 ? pu.x / pu.r : Infinity), ikKa, kappa, ipKa: kappa * Math.SQRT2 * ikV + Math.SQRT2 * sumInv, ...(rated && rated > 0 ? { icuKa: rated, icuOk: rated >= ikKa } : {}), ...(fedBy ? { fedBy } : {}) };
+  return { point, place, kv, pu, xr: gridOnly ? xrGrid : (pu.r > 0 ? pu.x / pu.r : Infinity), ikKa, kappa, ipKa: kappa * Math.SQRT2 * ikV + Math.SQRT2 * sumInv, ...(rated && rated > 0 ? { icuKa: rated, icuOk: rated >= ikKa - 1e-6 } : {}), ...(fedBy ? { fedBy } : {}) };
 }
 
 const puOf = (z: { r: number; x: number }): PuValue => ({ r: z.r, x: z.x, z: Math.hypot(z.r, z.x) });
@@ -179,7 +179,7 @@ export function faultPointResult(project: Project, point: FaultPoint): FaultPoin
     point, place, kv: base.kv, pu, xr: pu.r > 0 ? pu.x / pu.r : Infinity, ikKa, kappa, ipKa: kappa * Math.SQRT2 * ikV + Math.SQRT2 * sumKa,
     ...(ikMinKa !== undefined && Number.isFinite(ikMinKa) ? { ikMinKa } : {}),
     ...(earthA !== undefined ? { earthKa: earthA / 1000 } : {}),
-    ...(icuKa !== undefined ? { icuKa, icuOk: icuKa >= atBreakerKa } : {}),
+    ...(icuKa !== undefined ? { icuKa, icuOk: icuKa >= atBreakerKa - 1e-6 } : {}),
     fedBy,
     ...(inverterOnlyIsland(project, board) ? { inverterOnly: true } : {})
   };

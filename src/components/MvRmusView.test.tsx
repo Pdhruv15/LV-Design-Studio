@@ -60,7 +60,7 @@ describe('MV side → RMUs grid', () => {
     const t = host.querySelector('table.gx')!.textContent!;
     expect(t).toContain('TOTAL2 RMUs');
     expect(t).toContain('2 of 3');
-    expect(host.querySelector('.md-foot')!.textContent).toContain("Fault kA from the grid source's fault level at each RMU");
+    expect(host.querySelector('.md-foot')!.textContent).toContain("Fault kA = the highest fault level of the MV supply, with the generators and other sources on the MV side");
     expect(host.querySelector('.md-foot')!.textContent).not.toContain('Edit form details');
     expect(host.textContent).not.toContain('No RMUs yet');
   });
