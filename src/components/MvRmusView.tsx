@@ -147,7 +147,7 @@ export default function MvRmusView({ project, onChange, onStatus, onShowOnSld, l
       />
       <div className="md-foot">
         <div className="md-demand">
-          <span className="m">Fault kA from the grid source's fault level at each RMU · ring current with one leg out = the whole loop's MV current on one cable</span>
+          <span className="m">Fault kA = the highest fault level of the MV supply, with the generators and other sources on the MV side · ring current with one leg out = the whole loop's MV current on one cable</span>
           {onSettings && <button className="chip" onClick={onSettings}>Edit form details…</button>}
         </div>
       </div>

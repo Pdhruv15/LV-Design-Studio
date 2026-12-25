@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.611', date: '2026-12-25',
+    items: [
+      { title: 'RMU rating check counts every MV source', text: 'The kA rating of each RMU is checked against the highest fault level of the MV supply, with the generators, PV, wind and batteries on the MV side. Before, only the grid was counted. Check the RMUs of projects that have such sources.' }
+    ]
+  },
+  {
     version: '2.608', date: '2026-12-24',
     items: [
       { title: 'Groundwork for source links, earth electrodes and chiller plant', text: 'Calculations for a generator or transformer link, the resistance of earth rods and the number of chillers are ready. No screen uses them yet; the screens follow once approved.' }

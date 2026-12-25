@@ -8,7 +8,7 @@ import SystemDiagram from '../components/SystemDiagram';
 import { mvPlan } from '../diagram/mvArrangement';
 import { partProject } from '../diagram/mvShow';
 import { faultPointResults } from '../calc/faultPoints';
-import { rmuChecks } from '../calc/hvSupply';
+import { rmuChecks } from '../calc/mvChecks';
 import { runCalculations } from '../calc/runs';
 import { substationSchedule } from '../calc/substationSchedule';
 import { cableSchedule } from '../docs/schedules';
