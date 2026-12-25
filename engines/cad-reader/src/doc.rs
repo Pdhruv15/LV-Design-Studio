@@ -61,8 +61,14 @@ impl Affine {
 #[derive(Serialize)]
 struct LayerInfo { name: String, rgb: u32, on: bool, count: u32 }
 
+fn is_false(b: &bool) -> bool { !*b }
+
 #[derive(Serialize)]
-struct TextItem { x: f64, y: f64, h: f64, rot: f64, s: String, layer: u16, rgb: u32, align: u8, w: f64, o: u32 }
+struct TextItem {
+    x: f64, y: f64, h: f64, rot: f64, s: String, layer: u16, rgb: u32, align: u8, w: f64, o: u32,
+    #[serde(skip_serializing_if = "is_false")] att: bool,
+    #[serde(skip_serializing_if = "is_false")] inv: bool,
+}
 
 /// The longest side, in pick tolerances, of a block that a click inside it (on none of its lines) still picks: with
 /// the usual pick box (12 px) that is a symbol of 240 px on screen.
@@ -129,6 +135,8 @@ pub struct CadDoc {
     format: &'static str,
     units: i16,
     origin: (f64, f64),
+    /// Model-space insertion base point ($INSBASE, 2D) from the file header.
+    insbase: (f64, f64),
     /// Most of the drawing (see `extents`), worked out once when the pick index is built: the segments are final then.
     bounds: (f64, f64, f64, f64),
     segs: Vec<f64>, // x1, y1, x2, y2 in drawing units
@@ -333,8 +341,15 @@ impl<'a> Builder<'a> {
     fn text(&mut self, t: &Affine, at: (f64, f64), h: f64, rot: f64, s: String, l: u16, rgb: u32, align: u8, w: f64) {
         if s.trim().is_empty() { return; }
         let (x, y) = t.apply(at.0, at.1);
-        self.out.texts.push(TextItem { x, y, h: h * t.size(), rot: rot + t.angle(), s, layer: l, rgb, align, w: w * t.size(), o: self.current });
+        self.out.texts.push(TextItem { x, y, h: h * t.size(), rot: rot + t.angle(), s, layer: l, rgb, align, w: w * t.size(), o: self.current, att: false, inv: false });
         self.snap(t, at, INSERTION, l);
+    }
+
+    fn attrib_text(&mut self, t: &Affine, at: (f64, f64), h: f64, rot: f64, s: String, l: u16, rgb: u32, inv: bool) {
+        if s.trim().is_empty() { return; }
+        let (x, y) = t.apply(at.0, at.1);
+        self.out.texts.push(TextItem { x, y, h: h * t.size(), rot: rot + t.angle(), s, layer: l, rgb, align: 0, w: 0.0, o: self.current, att: true, inv });
+        if !inv { self.snap(t, at, INSERTION, l); }
     }
 
     fn entity(&mut self, e: &EntityType, t: &Affine, parent: (u16, u32), depth: u32) {
@@ -507,8 +522,9 @@ impl<'a> Builder<'a> {
                 }
                 for a in &x.attributes {
                     if a.common.invisible { continue; }
+                    let inv = a.flags.invisible;
                     let (al, argb) = self.style(&a.common.layer, &a.common.color, (l, rgb));
-                    self.text(t, (a.insertion_point.x, a.insertion_point.y), a.height, a.rotation, a.value.clone(), al, argb, 0, 0.0);
+                    self.attrib_text(t, (a.insertion_point.x, a.insertion_point.y), a.height, a.rotation, a.value.clone(), al, argb, inv);
                 }
             }
             EntityType::Dimension(x) => {
@@ -686,6 +702,7 @@ impl CadDoc {
         let (x0, y0, x1, y1) = self.bounds;
         serde_json::json!({
             "format": self.format, "units": self.units, "origin": [self.origin.0, self.origin.1],
+            "insbase": [self.insbase.0, self.insbase.1],
             "extents": [x0, y0, x1, y1], "layers": self.layers, "texts": self.texts,
             "segments": self.seg_layer.len(), "snaps": self.snaps.len(), "truncated": self.truncated, "dropped": self.dropped,
             "linetypes": self.linetypes, "fills": self.fills, "xrefs": self.xrefs
@@ -750,7 +767,7 @@ impl CadDoc {
             }
         }
         for t in &self.texts {
-            if closed_only || !on(t.layer) || t.h <= 0.0 || self.gone(t.o) { continue; }
+            if closed_only || t.inv || !on(t.layer) || t.h <= 0.0 || self.gone(t.o) { continue; }
             let w = if t.w > 0.0 { t.w } else { CHAR_W * t.h * t.s.chars().count() as f64 };
             let (sin, cos) = t.rot.sin_cos();
             let (px, py) = ((x - t.x) * cos + (y - t.y) * sin, -(x - t.x) * sin + (y - t.y) * cos);
@@ -800,7 +817,7 @@ impl CadDoc {
         let seg_hits = |i: usize| { let (a, b, c, d) = self.seg_at(i); seg_meets_rect(a, b, c, d, rx0, ry0, rx1, ry1) };
         let text_hits = |t: &TextItem| quad_meets_rect(&boxes(t), rx0, ry0, rx1, ry1);
         let mut texts_of: std::collections::HashMap<u32, Vec<&TextItem>> = std::collections::HashMap::new();
-        for t in &self.texts { if t.h > 0.0 { texts_of.entry(t.o).or_default().push(t); } }
+        for t in &self.texts { if !t.inv && t.h > 0.0 { texts_of.entry(t.o).or_default().push(t); } }
         let mut found = std::collections::BTreeSet::new();
         let g = &self.grid;
         let (cx0, cy0) = g.cell_of(rx0, ry0);
@@ -817,9 +834,9 @@ impl CadDoc {
             }
         }
         if crossing {
-            for t in &self.texts { if t.h > 0.0 && !found.contains(&t.o) && text_hits(t) { found.insert(t.o); } }
+            for t in &self.texts { if !t.inv && t.h > 0.0 && !found.contains(&t.o) && text_hits(t) { found.insert(t.o); } }
         } else {
-            for t in &self.texts { if t.h > 0.0 { cand.insert(t.o); } }
+            for t in &self.texts { if !t.inv && t.h > 0.0 { cand.insert(t.o); } }
             for o in cand {
                 let Some(info) = self.objects.get(o as usize) else { continue };
                 let segs_in = (info.seg_start..info.seg_end).all(|i| { let (a, b, c, d) = self.seg_at(i as usize); inside(a, b) && inside(c, d) });
@@ -999,7 +1016,7 @@ fn tessellate(doc: &CadDocument, format: &'static str, ents: Vec<&EntityType>) -
         lt: 0,
         ltscale: if doc.header.linetype_scale > 0.0 { doc.header.linetype_scale } else { 1.0 },
         construction_box: (0.0, 0.0, 1000.0, 1000.0),
-        out: CadDoc { format, units: doc.header.insertion_units, origin: (0.0, 0.0), bounds: (0.0, 0.0, 1000.0, 1000.0), segs: vec![], seg_layer: vec![], seg_rgb: vec![], seg_real: vec![], seg_obj: vec![], seg_lt: vec![], linetypes: vec![vec![]], fills: vec![], objects: vec![], texts: vec![], snaps: vec![], layers: vec![], grid: Grid { x0: 0.0, y0: 0.0, cell: 1.0, nx: 1, ny: 1, segs: vec![vec![]], pts: vec![vec![]] }, truncated: false, dropped: 0, xrefs: vec![], erased: vec![], layouts: vec![], papers: vec![] },
+        out: CadDoc { format, units: doc.header.insertion_units, origin: (0.0, 0.0), insbase: (doc.header.model_space_insertion_base.x, doc.header.model_space_insertion_base.y), bounds: (0.0, 0.0, 1000.0, 1000.0), segs: vec![], seg_layer: vec![], seg_rgb: vec![], seg_real: vec![], seg_obj: vec![], seg_lt: vec![], linetypes: vec![vec![]], fills: vec![], objects: vec![], texts: vec![], snaps: vec![], layers: vec![], grid: Grid { x0: 0.0, y0: 0.0, cell: 1.0, nx: 1, ny: 1, segs: vec![vec![]], pts: vec![vec![]] }, truncated: false, dropped: 0, xrefs: vec![], erased: vec![], layouts: vec![], papers: vec![] },
     };
     for layer in doc.layers.iter() {
         let i = b.layer(&layer.name);
@@ -1336,8 +1353,14 @@ fn with_additions(bytes: Vec<u8>, devices_json: &str, shapes_json: &str, erased_
     let mut by_id: std::collections::HashMap<&str, acadrust::types::Handle> = std::collections::HashMap::new();
     let mut follow: Vec<(acadrust::types::Handle, &ShapeOut)> = vec![];
     for sh in &shapes {
-        // The drawing's point style ($PDMODE, $PDSIZE), sent with the shapes.
+        // The drawing's point style ($PDMODE, $PDSIZE) and insertion base point ($INSBASE), sent with the shapes.
         if sh.kind == "pointstyle" { doc.header.point_display_mode = sh.mode; doc.header.point_display_size = sh.r; continue; }
+        if sh.kind == "insbase" {
+            if let Some(p) = sh.pts.first() {
+                doc.header.model_space_insertion_base = Vector3::new(p.0, p.1, 0.0);
+            }
+            continue;
+        }
         if !doc.layers.contains(&sh.layer) { doc.layers.add(Layer::new(sh.layer.clone())).map_err(err)?; }
         let e = match sh.kind.as_str() {
             // One of the drawing's own blocks: a BLOCK record with its objects (left as it is when the drawing has one
@@ -2105,6 +2128,47 @@ mod tests {
         d.segs.extend([1e9, -1e9, 1e9 + 1.0, -1e9 + 1.0]);
         d.texts.clear();
         assert_eq!(d.extents(), sorted(&d));
+    }
+
+    #[test]
+    fn insbase_reads_and_saves_to_dxf_and_dwg() {
+        let mut doc = acadrust::CadDocument::new();
+        doc.add_entity(EntityType::Line(Line::from_coords(0.0, 0.0, 0.0, 100.0, 0.0, 0.0))).unwrap();
+        let seed = acadrust::DxfWriter::new(&doc).write_to_vec().unwrap();
+        let shapes = r#"[{"layer":"","kind":"insbase","pts":[[125.5,-40.25]]}]"#;
+        for (name, bytes) in [
+            ("dxf", export_dxf(seed.clone(), "[]", shapes, "[]", "").unwrap()),
+            ("dwg", dwg_bytes(seed.clone(), "[]", shapes, "", "").unwrap()),
+        ] {
+            let after = CadDoc::new(bytes).unwrap_or_else(|_| panic!("{name}: saved drawing does not read back"));
+            assert!((after.insbase.0 - 125.5).abs() < 1e-6 && (after.insbase.1 + 40.25).abs() < 1e-6, "{name}: {:?}", after.insbase);
+            let info: serde_json::Value = serde_json::from_str(&after.info()).unwrap();
+            assert!((info["insbase"][0].as_f64().unwrap() - 125.5).abs() < 1e-6, "{name}");
+            assert!((info["insbase"][1].as_f64().unwrap() + 40.25).abs() < 1e-6, "{name}");
+        }
+    }
+
+    #[test]
+    fn block_attributes_carry_att_and_inv_flags() {
+        let att_shapes = r#"[{"layer":"","kind":"blockdef","pts":[],"name":"LT","units":4,"items":[{"layer":"0","kind":"circle","pts":[[0,0]],"r":100}]},{"layer":"0","kind":"text","pts":[[0,0]],"text":"PLAIN","h":50},{"layer":"E-LIGHTING","kind":"insert","pts":[[500,300]],"name":"LT","sc":1,"rot":0,"atts":[{"layer":"E-LIGHTING","kind":"attdef","pts":[[650,300]],"text":"VISIBLE","h":50,"tag":"VIS"},{"layer":"E-LIGHTING","kind":"attdef","pts":[[650,220]],"text":"HIDDEN","h":40,"tag":"HID","flags":{"invisible":true}}]}]"#;
+        let saved = export_dxf(sample("sample-villa-gf.dxf"), "[]", att_shapes, "[]", "").unwrap();
+        let after = CadDoc::new(saved).unwrap();
+        let plain = after.texts.iter().find(|t| t.s == "PLAIN").unwrap();
+        let vis = after.texts.iter().find(|t| t.s == "VISIBLE").unwrap();
+        let hid = after.texts.iter().find(|t| t.s == "HIDDEN").unwrap();
+        assert!((plain.att, plain.inv) == (false, false));
+        assert!((vis.att, vis.inv) == (true, false));
+        assert!((hid.att, hid.inv) == (true, true));
+        let info: serde_json::Value = serde_json::from_str(&after.info()).unwrap();
+        let texts = info["texts"].as_array().unwrap();
+        let j_plain = texts.iter().find(|t| t["s"] == "PLAIN").unwrap();
+        let j_vis = texts.iter().find(|t| t["s"] == "VISIBLE").unwrap();
+        let j_hid = texts.iter().find(|t| t["s"] == "HIDDEN").unwrap();
+        assert!(j_plain.get("att").is_none() && j_plain.get("inv").is_none());
+        assert_eq!(j_vis["att"], true);
+        assert!(j_vis.get("inv").is_none());
+        assert_eq!(j_hid["att"], true);
+        assert_eq!(j_hid["inv"], true);
     }
 
     /// Times read, tessellate and info for the drawings kept by tests/performance/cadOpen.perf.ts (CAD_BENCH_DUMP=<folder>),

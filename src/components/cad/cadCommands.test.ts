@@ -20,7 +20,7 @@ const BEFORE: Record<string, string> = {
   MP: 'matchprop', PAINTER: 'matchprop', H: 'hatch', HATCH: 'hatch', BH: 'hatch', HE: 'hatchedit', HATCHEDIT: 'hatchedit', BO: 'boundary', BOUNDARY: 'boundary', BPOLY: 'boundary', LE: 'leader', LEADER: 'leader', QLEADER: 'leader',
   RT: 'rtag', ROOMTAG: 'rtag', NORTH: 'north',
   XR: '!xref', XREF: '!xref', XREFS: '!xref', ER: '!xref', EXTERNALREFERENCES: '!xref', XA: '!xattach', XATTACH: '!xattach',
-  XCLIP: '!xclip', XC: '!xclip', CROP: 'crop', BCROP: 'crop', LM: '!layerManager', LAYERMANAGER: '!layerManager', LAYMAN: '!layerManager',
+  XCLIP: '!xclip', XC: '!xclip', CROP: 'crop', BCROP: 'crop', LM: '!layerManager', LAYERMANAGER: '!layerManager', LAYMAN: '!layerManager', LAS: '!layerStates', LAYERSTATE: '!layerStates',
   // Since the layer palette: LAYER opens it (as in current industrial 2D drafting products); LA opens it too, LAYERS shows the Layers panel.
   LAYER: '!layerManager', 'LAYER N': '!newLayer', 'LAYER NEW': '!newLayer', '-LAYER N': '!newLayer', CLAYER: '!clayer', LAYISO: '!layiso', LAYUNISO: '!layuniso',
   POL: 'polygon', POLYGON: 'polygon', EL: 'ellipse', ELLIPSE: 'ellipse', REVCLOUD: 'revcloud',
@@ -108,6 +108,8 @@ const ADDED: Record<string, string> = {
   LINETYPE: '!linetype', LT: '!linetype', LTYPE: '!linetype',
   LWEIGHT: '!lweight', LW: '!lweight', LINEWEIGHT: '!lweight',
   LTSCALE: '!ltscale', LTS: '!ltscale',
+  // DONUT, BASE and ATTDISP commands.
+  DO: 'donut', DONUT: 'donut', BA: 'base', BASE: 'base', ATTDISP: '!attdisp', AD: '!attdisp',
   PR: '!properties', PROPS: '!properties', PROPERTIES: '!properties', CH: '!properties', RE: '!regen', REGEN: '!regen', REA: '!regen', REGENALL: '!regen' };
 const outcome = (c: string) => { const x = cadCommand(c); return x && ('tool' in x ? x.tool : `!${x.action}`); };
 
