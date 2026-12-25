@@ -28,9 +28,12 @@ describe('shared print styles', () => {
   });
 
   it('draws full-width table edges inside the printable area', () => {
-    expect(PRINT_BASE_CSS).toMatch(/table \{[^}]*box-shadow: inset/);
-    expect(printDoc(sampleProject, { title: 'T', headRight: 'H', footer: 'F', body: '<table class="b"></table>' }))
-      .toMatch(/table\.b \{[^}]*box-shadow: inset/);
+    // A hairline kept free on the right, not a shadow: a shadow also boxed the empty foot of a page a table breaks over.
+    const doc = printDoc(sampleProject, { title: 'T', headRight: 'H', footer: 'F', body: '<table class="b"></table>' });
+    for (const css of [PRINT_BASE_CSS, doc]) {
+      expect(css).toMatch(/body \{[^}]*margin: 0 0\.6pt 0 0/);
+      expect(css).not.toContain('box-shadow');
+    }
   });
 });
 

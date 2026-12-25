@@ -91,7 +91,7 @@ export async function renderSheet(project: Project, set: DrawingSet, s: DrawingS
     const onSheet = new Set(drawing.feeders.map((f) => f.id));
     const results = full.filter((r) => onSheet.has(r.feeder.id));
     flushSync(() => root.render(
-      <SystemDiagram project={drawing} calcProject={drawing} wholeProject={project} results={results} annotations={buildAnnotations(project, full)} layers={s.tags ?? set.tags ?? SHEET_LAYERS} cableRefs={cableRefs} hideLegend clouds={s.clouds} arrows={s.arrows} anchors fromSheet={fromSheetLabels(project, set, s)}
+      <SystemDiagram project={drawing} calcProject={project} wholeProject={project} results={results} annotations={buildAnnotations(project, full)} layers={s.tags ?? set.tags ?? SHEET_LAYERS} cableRefs={cableRefs} hideLegend clouds={s.clouds} arrows={s.arrows} anchors fromSheet={fromSheetLabels(project, set, s)}
         {...(mv ? { shown: MV_SHEET, drawnOn: mainSheetNos(project, set) } : {})}
         selectedFeederId={null} selectedBoardId={null} onSelectFeeder={noop} onSelectBoard={noop} />
     ));
@@ -438,7 +438,7 @@ export async function printSheets(project: Project, set: DrawingSet, run: CalcRu
 
 export async function renderDrawingSetPdf(project: Project, set: DrawingSet, run: CalcRun | undefined, toBytes: Parameters<typeof drawingSetPdfParts>[3], only?: string[], withRegister = !only) {
   const { parts, titles, sheets, register } = await drawingSetPdfParts(project, set, run, toBytes, only, withRegister);
-  const bytes = await (await import('../../docs/mergePdf')).mergePdfs(parts, `${project.name} · SLD set · ${revisionStamp(project)}`, titles);
+  const bytes = await (await import('../../docs/mergePdf')).mergePdfs(parts, `${project.name} · ${set.sheets.every((s) => s.kind === 'system' || s.kind === 'board') ? 'SLD set' : 'Drawing set'} · ${revisionStamp(project)}`, titles);
   return { bytes, name: `${safeFileName(`${project.name} SLD drawing set`)}.pdf`, sheets, register };
 }
 

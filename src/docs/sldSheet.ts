@@ -75,6 +75,8 @@ export function sheetTitleBlock(project: Project, one?: SheetInfo, revRows = one
     if (one.scale) t.scale = one.scale;
     if (one.history?.length) t.history = one.history.slice(-revRows).reverse().map((r) => ({ ...r, date: fmtDate(r.date) }));
   }
+  // A revision typed for a sheet that has no issue yet: the revision table shows the same one as the title block.
+  if (!t.history.length && one?.rev) t.history = [{ id: one.rev, date: '', description: 'Not issued' }];
   return t;
 }
 

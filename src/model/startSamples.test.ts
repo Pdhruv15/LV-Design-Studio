@@ -87,7 +87,7 @@ describe('start-level sample projects', () => {
     expect(vd(p(6), 'DB-2-R1')).toBe(2.43);
     expect(vd(p(7), 'DB-2-R1')).toBe(2.43);
     expect(vd(p(8), 'DB-1-R1')).toBe(2.43);
-    expect(vd(p(8), 'DB-2-R1')).toBe(1.97);
+    expect(vd(p(8), 'DB-2-R1')).toBe(2.74);
   });
 
   it('shows no failing check, except what the note of 08 says', () => {

@@ -208,7 +208,7 @@ describe('DB riser by level', () => {
     const own = tower(2, (boards) => { const e = boards.find((b) => b.id === 'EMDB-1')!; e.upstreamId = undefined; e.sourceKva = 1000; });
     own.feeders = own.feeders.filter((f) => f.feedsBoardId !== 'EMDB-1');
     const o = dbRiserDrawing(own, B).svg;
-    expect(o).toContain('TX-EMDB-1');
+    expect(o).toContain('TX-1'); // as on the single line diagram
     expect(o).not.toContain('Mains from');
   });
 

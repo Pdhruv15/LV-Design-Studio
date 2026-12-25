@@ -29,14 +29,18 @@ export function siteSummary(a: LoadAssessment, r: LaResult): SiteSummary {
   const groups = a.groups ?? [];
   const s = summarize(groups);
   const lines: SiteLine[] = s.rows.map((x, i) => {
-    let demandKva = 0;
-    for (const t of x.group.types) for (const row of t.rows) demandKva += rowFigures(row, x.group).demandKva * Math.max(0, t.qty || 0);
+    // Items on the generator only (diversity factor 0) are not in the normal demand.
+    let demandKva = 0, generatorOnlyKva = 0;
+    for (const t of x.group.types) for (const row of t.rows) {
+      const f = rowFigures(row, x.group), v = f.demandKva * Math.max(0, t.qty || 0);
+      if (f.df === 0) generatorOnlyKva += v; else demandKva += v;
+    }
     const t = x.totals;
     return {
       groupId: x.group.id, ref: groupLetter(i), name: x.group.name, kind: x.group.kind, quantity: groupUnits(x.group),
       kw: t.connectedKw, pf: ratio(t.connectedKw, t.connectedKva, x.group.pf), kva: t.connectedKva,
       uf: ratio(demandKva, t.connectedKva, x.group.uf), demandKva, df: ratio(t.diversifiedKva, demandKva, x.group.df),
-      diversifiedKva: t.diversifiedKva, essentialPct: Math.min(1, ratio(t.essentialKva, t.diversifiedKva || demandKva, 0)), essentialKva: t.essentialKva,
+      diversifiedKva: t.diversifiedKva, essentialPct: Math.min(1, ratio(t.essentialKva, t.diversifiedKva || generatorOnlyKva, 0)), essentialKva: t.essentialKva,
       share: x.share, remarks: x.group.remarks ?? '',
       perUnitKw: x.perUnitKw, perUnitKva: x.perUnitKva, demandKw: t.demandKw, essentialKw: t.essentialKw
     };

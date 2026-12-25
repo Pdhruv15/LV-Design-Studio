@@ -57,7 +57,8 @@ describe('cable / breaker limits on design references', () => {
     const r = company();
     r.cableLimits!.tables[3].rows.reverse();
     const f = feeder({ loadKw: 30, breakerRatingA: 80, cableCsaMm2: 25 });
-    const before = project([f]);
+    expect(evaluateFeeder(project([f]), f).limits).toBeUndefined(); // no reference: no authority limits
+    const before = applyReference(project([f]), DEWA, '2026-11-11', list());
     expect(evaluateFeeder(before, f).limits?.status).toBe('ok'); // DEWA: 25 mm² up to 80 A
     expect(limitsChange(before, r, list(r))).toBe(true);
     const p = applyReference(before, r, '2026-11-11', list(r));

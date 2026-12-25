@@ -236,8 +236,8 @@ describe('dates in registers and the BOQ', () => {
       issues: [{ id: 'T-001', date: '2026-10-05', purpose: 'FOR APPROVAL', description: 'First', sheets: [{ id: 'a', number: 'E-SLD-001', title: 'SLD', rev: 'A' }] }]
     };
     const html = registerHtml(sampleProject, [{ number: 'E-SLD-001', title: 'SLD', size: 'A3', date: '2026-10-03' }], 'A', '2026-10-15', set.issues);
-    expect(html).toContain('<td class="nw">3 Oct 2026</td>');
-    expect(html).toContain('<td class="nw">5 Oct 2026</td>');
+    expect(html).toContain('<td class="c nw">3 Oct 2026</td>');
+    expect(html).toContain('<td class="c nw">5 Oct 2026</td>');
     expect(html).toContain('Rev A · 15 Oct 2026');
     const wb = buildRegisterWorkbook(sampleProject, set);
     const dates = cellsOf(wb.getWorksheet('Drawing register')!).filter((c) => c.value instanceof Date);

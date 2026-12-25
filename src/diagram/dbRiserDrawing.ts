@@ -1,3 +1,4 @@
+import { txName } from '../model/transformers';
 import type { Project } from '../types';
 import type { DrawingSet } from '../model/drawingSet';
 import { plainNotes, stringLegendSvg, type LegendItem } from './legendLayout';
@@ -332,7 +333,7 @@ export function dbRiserDrawing(project: Project, buildingId: string, opts: DbRis
       const inX = g.areaX + 12, genX = g.areaX + GEN_DX, top = encl.y2, srcY = top + 44;
       const mainsLabel = main.mainsFrom ? `Mains from ${main.mainsFrom}` : '';
       const source = (x: number, y: number) => {
-        if (main.sourceKva) over.push(transformer(x, y + 4), text(x + 14, y, `TX-${main.board.id}`, 'font-size="9" font-weight="bold"'), text(x + 14, y + 11, `${main.sourceKva} kVA`, 'font-size="8"'));
+        if (main.sourceKva) over.push(transformer(x, y + 4), text(x + 14, y, txName(project, main.board.id) ?? `TX-${main.board.id}`, 'font-size="9" font-weight="bold"'), text(x + 14, y + 11, `${main.sourceKva} kVA`, 'font-size="8"'));
       };
       const gen = (x: number, y: number) => {
         over.push(generator(x, y), text(x + 15, y - 2, 'GEN', 'font-size="9" font-weight="bold"'));
