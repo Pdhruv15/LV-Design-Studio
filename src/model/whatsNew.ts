@@ -32,6 +32,12 @@ export const RELEASES: Release[] = [
     ]
   },
   {
+    version: '2.641', date: '2026-12-25',
+    items: [
+      { title: 'Load schedule forms: no stray boxes in the PDF', text: 'The heading and foot of the load distribution schedule and the MD, riser and TCL forms print only the lines the Excel form has. The empty boxes along the PROJECT row are gone.' }
+    ]
+  },
+  {
     version: '2.637', date: '2026-12-25',
     items: [
       { title: 'Panel tree: three buttons and a fixed width', text: 'The top of the panel tree keeps Add a board, Collapse all / Expand all in one button, and Hide the panel tree, which was cut off before. Indent, Outdent, Move up and Move down are in the right-click menu of a board; their shortcuts and dragging a board work as before. The tree is 175 px wide; a long name ends in … and shows in full when you point at it.' },
