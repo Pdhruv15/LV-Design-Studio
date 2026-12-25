@@ -7,7 +7,7 @@ import type { CalcRun } from '../../calc/runs';
 import { LAYER_LABELS, SHEET_LAYERS } from '../../diagram/annotations';
 import { boardsInSupplyOrder } from '../../calc/summary';
 import {
-  addEarthingSheet, addEarthRiserSheet, addRiserSheet, autoSheets, drawable, isMvView, PAPERS, filterSheets, sheetHash, issueSheets, moveSheet, nextRev, renumber, replacedSldSheets, replaceSldSheets, setOf, SHEET_STATUSES, sheetNumber, sheetRev, sheetsByCount, statusColor,
+  addEarthingSheet, addEarthRiserSheet, addRiserSheet, autoSheets, drawable, isMvView, PAPERS, filterSheets, sheetHash, drawnArrangement, issueSheets, moveSheet, nextRev, renumber, replacedSldSheets, replaceSldSheets, setOf, SHEET_STATUSES, sheetNumber, sheetRev, sheetsByCount, statusColor,
   type DrawingIssue, type DrawingSet, type DrawingSheet, type SheetFilter, type SheetSize, type SheetSort
 } from '../../model/drawingSet';
 import { currentRevision } from '../../model/revisions';
@@ -485,7 +485,7 @@ export default function DrawingsView({ project, run, initialTab = 'sheets', scop
       )}
 
       {issuing && <IssueDialog sheets={targets} projectRev={rev?.id} onClose={() => setIssuing(false)} onIssue={async (o, pdf) => {
-        const r = issueSheets(set, targets.map((s) => s.id), o, rev?.id, (s) => sheetHash(project, set, s), (s) => sheetItems(project, set, s));
+        const r = issueSheets(set, targets.map((s) => s.id), o, rev?.id, (s) => sheetHash(project, set, s), (s) => sheetItems(project, set, s), (s) => drawnArrangement(project, set, s));
         save(r.set);
         setIssuing(false);
         setSelected(new Set());

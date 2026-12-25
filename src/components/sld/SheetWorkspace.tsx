@@ -12,7 +12,7 @@ import { boardsInSupplyOrder } from '../../calc/summary';
 import { subtree } from '../../calc/pfc';
 import { evaluateProject } from '../../calc/electrical';
 import {
-  addBoardSheets, addLegendSheet, addDbRiserSheets, PAPERS, addEarthingSheet, addEarthRiserSheet, addRiserSheet, toggleRiserBreak, addSheet, applyTemplate, drawable, isMvView, issueSheets, loadSheetTemplates, nextRev, renumber, replacedSldSheets, replaceSldSheets, saveSheetTemplates, setOf, SHEET_STATUSES, sheetChecks, sheetHash, sheetRev, sheetsByCount, statusColor, templateFromSheet,
+  addBoardSheets, addLegendSheet, addDbRiserSheets, PAPERS, addEarthingSheet, addEarthRiserSheet, addRiserSheet, toggleRiserBreak, addSheet, applyTemplate, drawable, isMvView, drawnArrangement, issueSheets, loadSheetTemplates, nextRev, renumber, replacedSldSheets, replaceSldSheets, saveSheetTemplates, setOf, SHEET_STATUSES, sheetChecks, sheetHash, sheetRev, sheetsByCount, statusColor, templateFromSheet,
   type DrawingSet, type DrawingSheet, type SheetCheck, type SheetSize,
   sheetRefs, type SheetRef
 } from '../../model/drawingSet';
@@ -412,6 +412,9 @@ export function SheetWorkspace({ project, run, sheetId, design, settingsHost, ui
               <label>Status<select value={s.status ?? ''} onChange={(e) => patch({ status: e.target.value || undefined })}><option value="">{set.status ? `As the set (${set.status})` : 'Not set'}</option>{SHEET_STATUSES.map((x) => <option key={x}>{x}</option>)}</select></label>
               <label>Revision<input className="bi-text" defaultValue={s.rev ?? ''} key={`r${s.rev}`} placeholder={sheetRev(s, rev?.id) || 'Not issued — first issue is A'} onBlur={(e) => e.target.value !== (s.rev ?? '') && patch({ rev: e.target.value.trim() || undefined })} /></label>
               {s.kind === 'board' && <label className="row"><input type="checkbox" checked={!!s.schedule} onChange={(e) => patch({ schedule: e.target.checked || undefined })} /> Load schedule under the diagram</label>}
+              {sldOnly && <label>Boards<select value={s.arrangement ?? ''} title="Automatic draws the boards apart when the joined diagram would need larger paper or print smaller. An issued sheet keeps the layout it was issued with." onChange={(e) => patch({ arrangement: (e.target.value || undefined) as DrawingSheet['arrangement'] })}>
+                <option value="">Automatic</option><option value="joined">Joined by their feeders</option><option value="separate">Separate boards</option>
+              </select></label>}
               {sldOnly && <label>Cable text<select value={s.cableLabels ?? ''} onChange={(e) => patch({ cableLabels: (e.target.value || undefined) as DrawingSheet['cableLabels'] })}>
                 <option value="">As the project ({project.drawing?.cableLabels ?? 'auto'})</option><option value="auto">Auto (numbers when crowded)</option><option value="ref">Numbers + cable schedule</option><option value="full">Full description</option>
               </select></label>}
@@ -697,7 +700,7 @@ export function PublishDialog({ project, run, current, ticked: first, onClose, o
         <button className="chip" disabled={!set.sheets.length} onClick={() => setIssuing(true)}>Issue all sheets…</button>
       </div>
       {issuing && <IssueDialog sheets={set.sheets} projectRev={rev?.id} onClose={() => setIssuing(false)} onIssue={async (o, pdf) => {
-        const r = issueSheets(set, set.sheets.map((s) => s.id), o, rev?.id, (s) => sheetHash(project, set, s), (s) => sheetItems(project, set, s));
+        const r = issueSheets(set, set.sheets.map((s) => s.id), o, rev?.id, (s) => sheetHash(project, set, s), (s) => sheetItems(project, set, s), (s) => drawnArrangement(project, set, s));
         const next = { ...project, drawingSet: r.set };
         onChange(next);
         setIssuing(false);

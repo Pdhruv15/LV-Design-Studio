@@ -54,8 +54,8 @@ function Incomer({ x, top, busY, side, breaker, instruments, pmu, spd }: {
   const tx = x + side * 14, anchor = side < 0 ? 'end' : 'start';
   // PMU in the middle of its 28-wide cell, BMS arrow out from it, away from the incomer.
   const pmuX = x + side * 28, pmuEnd = pmuX + side * 7, bmsX = x + side * 88;
-  // SPD hangs below the voltmeter row, clear of the breaker text.
-  const sx = x + side * 52;
+  // SPD hangs below the voltmeter row, clear of the breaker text and at the outer end of the row.
+  const sx = x + side * 106;
   return (
     <g>
       <line x1={x} y1={top} x2={x} y2={busY} className="ln" />
@@ -75,10 +75,10 @@ function Incomer({ x, top, busY, side, breaker, instruments, pmu, spd }: {
       {instruments && <Row x={x} y={y('volts')} side={side} cells={['V', 'SS']} />}
       {spd && (
         <g>
-          {!instruments && <line x1={x} y1={y('volts')} x2={sx} y2={y('volts')} className="ln" />}
-          <line x1={sx} y1={y('volts') + (instruments ? 7 : 0)} x2={sx} y2={y('spd') - 8} className="ln" />
-          <Sym id="spd" x={sx} y={y('spd')} s={SYM_SCALE.device} />
-          <text x={sx + side * 7} y={y('spd') + 3} textAnchor={anchor} className="acc-t b" style={{ fontSize: 8 }}>SPD</text>
+          <line x1={instruments ? x + side * (14 + 2 * CELL + GAP) : x} y1={y('volts')} x2={sx} y2={y('volts')} className="ln" />
+          <line x1={sx} y1={y('volts')} x2={sx} y2={y('spd') - 12} className="ln" />
+          <Sym id="spd" x={sx} y={y('spd')} s={SYM_SCALE.switch} />
+          <text x={sx + side * 9} y={y('spd') + 4} textAnchor={anchor} className="acc-t b" style={{ fontSize: 10 }}>SPD</text>
         </g>
       )}
       <rect x={x - 2} y={y('breaker') - 9} width="4" height="33" className="bg-fill" />

@@ -6,6 +6,7 @@ import { DEFAULT_CABLE_TYPE, incomerDeviceOf } from '../types';
 import { PANEL_SYMBOL_IDS, Sym, SYM_SCALE, SYMBOLS, type SymbolId } from './symbolLibrary';
 import { elcbUnitOf, feederSwitchOf, rcdInSwitch, sldDevices, switchKindOf, type SwitchKind, type SwitchSymbol } from './sldDevices';
 import { earthPitsByDefault } from './supplyPoint';
+import { elsewhereOf } from './separateBoards';
 import { boardSymbolOf, hiddenBoardIds, symbolBoardIds } from './panelBox';
 
 /** IEC 60617 symbols for the single line diagram, drawn with the diagram's
@@ -56,7 +57,9 @@ export function legendEntries(project: Project): LegendEntry[] {
   const drawn = project.feeders.filter((f) => !isScheduleCircuit(f) && !hidden.has(f.boardId));
   const shown = project.boards.filter((b) => !hidden.has(b.id));
   const symbolIds = symbolBoardIds(project);
-  const loads = drawn.filter((f) => !f.feedsBoardId);
+  // A way to a board drawn elsewhere (another sheet, or below on this one) ends in that board's symbol, not a load's.
+  const away = elsewhereOf(project) ?? {};
+  const loads = drawn.filter((f) => !f.feedsBoardId && !away[f.id]);
   const types = new Set<string>(loads.map((f) => (isMotor(f) ? 'motor' : f.loadType ?? (f.generation ? 'pv' : 'general'))));
   const has = (k: SwitchKind) => drawn.some((f) => switchKindOf(f) === k);
   const out: LegendEntry[] = [];
@@ -67,7 +70,7 @@ export function legendEntries(project: Project): LegendEntry[] {
   if (shown.some((b) => b.standby && b.standby.changeover !== 'ACB')) add('ats', 'Automatic transfer switch (ATS), 4P switched neutral', (x, y) => <Sym id="ats" x={x} y={y} s={SYM_SCALE.legend} />);
   add('bus', 'Busbar', (x, y) => <line x1={x - 12} y1={y} x2={x + 12} y2={y} className="bus" />);
   const ends = project.boards.filter((b) => symbolIds.has(b.id));
-  const kinds = new Set(ends.map((b) => boardSymbolOf(project, b)));
+  const kinds = new Set([...ends.map((b) => boardSymbolOf(project, b)), ...drawn.flatMap((f) => away[f.id] ?? [])]);
   for (const id of PANEL_SYMBOL_IDS) if (kinds.has(id)) add(id, SYMBOLS[id].label, (x, y) => <Sym id={id} x={x} y={y} s={SYM_SCALE.legend} />);
   if (ends.some((b) => b.existing)) add('existing-board', 'Existing board: dashed outline', (x, y) => <Sym id="p-db" x={x} y={y} s={SYM_SCALE.legend} existing />);
   if (shown.some((b) => b.existing) || project.feeders.some((f) => f.existing)) add('existing', 'EXISTING: already installed, not in the BOQ', (x, y) => (
@@ -119,7 +122,7 @@ export function legendEntries(project: Project): LegendEntry[] {
   ));
   if (drawn.some((f) => f.kwhMeter)) add('kwh', 'kWh meter', (x, y) => <Sym id="kwh" x={x} y={y} s={SYM_SCALE.legend} />);
   if (drawn.some((f) => f.localIsolator)) add('iso', 'Local isolator at the equipment', (x, y) => <Sym id="isolator" x={x} y={y} s={SYM_SCALE.legend} />);
-  if (shown.some((b) => b.spd)) add('spd', 'Surge protection device (SPD)', (x, y) => <Sym id="spd" x={x} y={y} s={SYM_SCALE.legend} />);
+  if (shown.some((b) => b.spd)) add('spd', 'Surge protection device (SPD)', (x, y) => <Sym id="spd" x={x} y={y - 4} s={SYM_SCALE.legend} />);
   const starters = new Set(loads.map((f) => sldDevices(f).starterType).filter((t): t is StarterType => !!t));
   for (const t of ['DOL', 'SD', 'SS', 'VFD'] as const) if (starters.has(t)) add(starterSymbolOf(t), SYMBOLS[starterSymbolOf(t)].label, (x, y) => <Sym id={starterSymbolOf(t)} x={x} y={y} s={besideScaleOf(starterSymbolOf(t), SYM_SCALE.legend)} />);
   if (types.has('motor') || types.has('fire-pump')) add('m', 'Motor (FP = fire pump)', (x, y) => <LoadSym x={x} y={y} type="motor" s={SYM_SCALE.legend} />);
