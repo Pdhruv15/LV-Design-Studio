@@ -71,6 +71,12 @@ temperature coefficient. Skin and proximity effects are ignored.
 
 ## Motor starting current against the breaker
 
+**When a circuit runs** (Always, Standby unit, Only in a fire). A standby unit and a fire-only load are connected load but not in the normal
+demand. Their own cable and breaker are sized for the full load, with no demand factor. Feeders and busbar risers above a fire-only load carry it in full,
+after any board diversity. A standby unit adds to the feeders above it only when no running unit of the same type and size is on its board.
+Generators carry the fire-only loads in full. The transformer is sized on the normal demand, then checked for a fire: normal demand (nothing is
+taken as shed) plus the fire-only loads, against its full rating.
+
 Starting current = full-load current (kW, power factor and board voltage, no demand factor) × the start multiple typed on the
 motor, else its starter's typical value. It is compared with the largest current at which the breaker is sure not to trip at
 once: 3 / 5 / 10 × In for MCB types B / C / D; for an adjustable MCCB or ACB the magnetic setting typed on the circuit, else

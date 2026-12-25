@@ -1,3 +1,4 @@
+import { normalKw } from './circuitDuty';
 import type { Feeder, Project } from '../types';
 import { boardVoltageV } from './boardVoltage';
 import { settingsOf } from '../types';
@@ -129,7 +130,7 @@ export function harmonicShare(project: Project, boards: Set<string>): number {
   let all = 0, nl = 0;
   for (const f of project.feeders) {
     if (!boards.has(f.boardId) || f.feedsBoardId || isCap(f) || f.generation) continue;
-    const kw = f.loadKw * f.demandFactor;
+    const kw = normalKw(f);
     all += kw;
     if (isNonLinear(f)) nl += loadTypeOf(f) === 'lighting' ? kw / 2 : kw;
   }

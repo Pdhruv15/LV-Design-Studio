@@ -1,3 +1,4 @@
+import { normalKw } from '../calc/circuitDuty';
 import type { Board, OtherBuilding, Project } from '../types';
 import { fmtDate, fmtFixed } from '../util/format';
 
@@ -43,7 +44,7 @@ function drawnExistingKva(project: Project, b: Board): number {
   let p = 0, q = 0;
   for (const f of project.feeders) {
     if (!f.existing || f.feedsBoardId || f.kvar || f.generation || !ids.has(f.boardId)) continue;
-    const kw = f.loadKw * f.demandFactor;
+    const kw = normalKw(f);
     p += kw; q += kw * Math.tan(Math.acos(Math.min(Math.max(f.powerFactor, 0.01), 1)));
   }
   return Math.hypot(p, q);

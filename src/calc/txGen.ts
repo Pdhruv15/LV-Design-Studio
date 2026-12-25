@@ -1,3 +1,4 @@
+import { dutyOf, fireLoad, normalKw } from './circuitDuty';
 import type { Board, Feeder, Project } from '../types';
 import { lvSupplied, settingsOf } from '../types';
 import { boardsInSupplyOrder, boardTotals } from './summary';
@@ -81,6 +82,8 @@ export interface TxRow {
   /** Bus coupler: the other transformer out, this one carries both. */
   outage?: { with: string; kva: number; pctOfRecommended?: number; ok: boolean };
   /** One level down: what the demand is made of. */
+  /** Fire-only loads below: the load in a fire (kVA) and its share of the rating (recommended, else installed), %. */
+  fire?: { fireKw: number; kva: number; pct?: number; ok: boolean };
   breakdown: { id: string; label: string; kva: number }[];
 }
 
@@ -140,6 +143,10 @@ export function sizeTransformers(project: Project, plan: TxGenPlan = txGenPlanOf
       const cap2 = (recommendedKva ?? installedKva ?? 0) * (plan.emergencyLoadingPct / 100);
       outage = { with: other, kva: both, pctOfRecommended: recommendedKva ? (both / recommendedKva) * 100 : undefined, ok: cap2 > 0 && both <= cap2 + 1e-6 };
     }
+    // A fire: the fire-only loads in full on top of the normal demand (nothing is taken as shed), against the full rating.
+    const f = fireLoad(project, b.id);
+    const fireKva = Math.hypot(p + f.p, q + f.q), ratedKva = (recommendedKva ?? installedKva ?? 0) * (recommendedKva ? split : 1);
+    const fire: TxRow['fire'] = f.p > 0 ? { fireKw: f.p, kva: fireKva, pct: ratedKva > 0 ? (fireKva / ratedKva) * 100 : undefined, ok: ratedKva > 0 && fireKva <= ratedKva + 1e-6 } : undefined;
     // Breakdown one level down: sub-boards by their incomer, and the MDB's own loads together.
     const breakdown: TxRow['breakdown'] = [];
     let ownP = 0, ownQ = 0;
@@ -152,7 +159,7 @@ export function sizeTransformers(project: Project, plan: TxGenPlan = txGenPlanOf
         const t = boardTotals(project, f.feedsBoardId);
         breakdown.push({ id: f.feedsBoardId, label: project.boards.find((x) => x.id === f.feedsBoardId)?.name ?? f.feedsBoardId, kva: Math.hypot(t.demandKw, t.demandKvar) });
       } else if (!f.generation) {
-        const kw = f.loadKw * f.demandFactor;
+        const kw = normalKw(f);
         ownP += kw;
         ownQ += f.kvar ? -(switched.get(f.id) ?? 0) : kw * Math.tan(Math.acos(Math.min(Math.max(f.powerFactor, 0.01), 1)));
       }
@@ -165,7 +172,7 @@ export function sizeTransformers(project: Project, plan: TxGenPlan = txGenPlanOf
       // proposal for new transformers, never a count of installed ones.
       adequate: installedKva ? installedKva >= designKva - 1e-6 : undefined,
       checks: checkKva ? transformerChecks(project, b, checkKva, demandKva / split, pf, checkKva === installedKva && b.sourceImpedancePct ? b.sourceImpedancePct : typicalImpedancePct(checkKva), parallelWith) : undefined,
-      outage, breakdown: breakdown.sort((x, y) => y.kva - x.kva)
+      outage, fire, breakdown: breakdown.sort((x, y) => y.kva - x.kva)
     };
   });
 }
@@ -238,7 +245,8 @@ export function sizeGeneratorByBoards(project: Project, plan: TxGenPlan = txGenP
     const v = picked.get(b.id);
     if (!v) continue;
     const t = boardTotals(project, b.id);
-    picks.push({ board: b, pct: v.pct, auto: v.auto, within: inTree.get(b.id), kw: (t.demandKw * v.pct) / 100, kvar: (Math.max(0, t.demandKvar) * v.pct) / 100 });
+    const fire = v.pct > 0 ? fireLoad(project, b.id) : { p: 0, q: 0 }; // fire-only loads in full, whatever the share
+    picks.push({ board: b, pct: v.pct, auto: v.auto, within: inTree.get(b.id), kw: (t.demandKw * v.pct) / 100 + fire.p, kvar: (Math.max(0, t.demandKvar) * v.pct) / 100 + fire.q });
   }
   const counted = picks.filter((x) => !x.within && x.pct > 0);
   const covered = new Set(counted.flatMap((x) => [...subtree(project, x.board.id)]));
@@ -247,7 +255,7 @@ export function sizeGeneratorByBoards(project: Project, plan: TxGenPlan = txGenP
   let p = counted.reduce((a, x) => a + x.kw, 0);
   let q = counted.reduce((a, x) => a + x.kvar, 0);
   for (const f of circuits) {
-    const kw = f.loadKw * f.demandFactor;
+    const kw = dutyOf(f) === 'fire' ? f.loadKw : normalKw(f);
     p += kw;
     q += kw * Math.tan(Math.acos(Math.min(Math.max(f.powerFactor, 0.01), 1)));
   }

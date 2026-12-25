@@ -1,3 +1,4 @@
+import { cableView } from './circuitDuty';
 import type { Project } from '../types';
 import { boardVoltageV } from './boardVoltage';
 import { summarizeBuilding } from './building';
@@ -209,6 +210,7 @@ export function riserIncomerBreakerType(project: Project, r: BusRiser): 'ACB' | 
 }
 
 export function sizeRiser(project: Project, r: BusRiser, data: BusbarData = project.busbarData ?? TYPICAL_BUSBAR_DATA): RiserResult {
+  const running = cableView(project); // the busway carries the fire-only loads too
   const ambientC = r.ambientC ?? project.ambientC;
   // Each floor's load: the board's maximum demand on its MD form (TCL × DF), or the kW entered.
   const demandNotes: string[] = [];
@@ -217,8 +219,8 @@ export function sizeRiser(project: Project, r: BusRiser, data: BusbarData = proj
     let kw = f.kw ?? 0, kvar = kw * Math.tan(Math.acos(pfOf(f.pf)));
     if (f.boardId && project.boards.some((b) => b.id === f.boardId)) {
       const board = project.boards.find((b) => b.id === f.boardId)!;
-      const t = boardTotals(project, f.boardId);
-      kw = panelSummary(project, board).mdlKw;
+      const t = boardTotals(running, f.boardId);
+      kw = panelSummary(running, board).mdlKw;
       // the board's own demand power factor, signed: a leading board keeps its negative kvar
       kvar = t.demandKw > 1e-9 ? kw * (t.demandKvar / t.demandKw) : kw * Math.tan(Math.acos(0.9));
       // A D.F on the MD form below what the circuits draw would size the busway short: say so.

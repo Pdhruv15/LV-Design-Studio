@@ -74,6 +74,13 @@ def root_boards(project):
     return [b for b in project["boards"] if not b.get("upstreamId")]
 
 
+def normal_kw(f):
+    """kW a circuit adds to the normal demand; a standby or fire-only unit does not run (src/calc/circuitDuty.ts)."""
+    if (f.get("standbyUnit") or f.get("fireOnly")) and not f.get("generation"):
+        return 0.0
+    return f["loadKw"] * f["demandFactor"]
+
+
 def check_project(project, supply_source=False):
     """Rejects a project the engines cannot model, with every reason found.
     supply_source: a main board on an LV supply with a stated fault level (no transformer) counts as a source."""
@@ -128,7 +135,7 @@ def overload_hints(project, cables):
     for f in project["feeders"]:
         if f.get("feedsBoardId") or f.get("generation") or f.get("kvar"):
             continue
-        p = f["loadKw"] * f["demandFactor"]
+        p = normal_kw(f)
         q = p * math.tan(math.acos(max(min(f["powerFactor"], 1.0), 1e-6)))
         at = demand.setdefault(supply_board_of(project, f["boardId"]), [0.0, 0.0])
         at[0] += p
@@ -147,7 +154,7 @@ def overload_hints(project, cables):
         runs = max(1, int(f.get("parallel") or 1))
         single = f["cores"] == 2
         pf = max(min(f["powerFactor"], 1.0), 1e-6)
-        amps = f["loadKw"] * f["demandFactor"] / ((kv / math.sqrt(3) if single else kv * math.sqrt(3)) * pf)
+        amps = normal_kw(f) / ((kv / math.sqrt(3) if single else kv * math.sqrt(3)) * pf)
         z = (spec[0] * R_OPERATING_FACTOR * pf + spec[1] * math.sin(math.acos(pf))) * f["lengthM"] / 1000.0 / runs
         vd = amps * z * (2 if single else math.sqrt(3)) / (project["voltageV"] / (math.sqrt(3) if single else 1)) * 100
         if vd > 25:
@@ -429,7 +436,7 @@ def run_pandapower(project, cables=None, r_factor=None):
             single_phase.append(f["id"])
         if f.get("feedsBoardId"):
             continue
-        p = f["loadKw"] * f["demandFactor"] / 1000.0
+        p = normal_kw(f) / 1000.0
         q = p * math.tan(math.acos(max(min(f["powerFactor"], 1.0), 1e-6)))
         if f.get("kvar"):  # capacitor bank: reactive power only, leading
             p, q = 0.0, -f["kvar"] / 1000.0

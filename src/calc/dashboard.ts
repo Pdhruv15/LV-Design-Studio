@@ -1,3 +1,4 @@
+import { normalKw } from './circuitDuty';
 import { supplyMode } from '../diagram/supplyPoint';
 import { checkReferences } from '../model/integrity';
 import { ambientCheck, cableDataFindings } from './cableTable';
@@ -133,7 +134,7 @@ export function buildDashboard(project: Project, run?: CalcRun, stale: StudyKey[
   for (const f of project.feeders) {
     if (f.feedsBoardId || f.generation || f.kvar) continue;
     const t = loadTypeOf(f);
-    typeKw.set(t, (typeKw.get(t) ?? 0) + f.loadKw * f.demandFactor);
+    typeKw.set(t, (typeKw.get(t) ?? 0) + normalKw(f));
   }
   const typeTotal = [...typeKw.values()].reduce((a, b) => a + b, 0);
   const byType: DashBar[] = [...typeKw.entries()].filter(([, kw]) => kw > 0.05)

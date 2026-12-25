@@ -301,9 +301,12 @@ export interface Feeder {
   touchingCables?: number;
   componentId?: string; // made from a user component (edits to the component update it)
   componentValues?: Record<string, number>; // this copy's values of the component's inputs
+  /** The spare unit of a duty / standby set (e.g. a standby pump): not in the normal demand (calc/circuitDuty). */
   standbyUnit?: boolean;
+  /** Runs only in a fire: not in the normal demand, in full on the generator (calc/circuitDuty). */
+  fireOnly?: boolean;
   /** Made by Building → Generate DBs (room or unit key); regenerating replaces it. */
-  fromRoom?: string; // a standby unit (e.g. standby pump): not in the TCL (duty)
+  fromRoom?: string;
   essential?: boolean; // supplied by the standby generator (fire pump defaults to essential)
   // DB load schedule fields (final circuits entered from the load schedule)
   phase?: Phase; // R / Y / B single-phase circuit, or RYB 3-phase
@@ -978,6 +981,8 @@ export interface Project {
   motorContribution?: boolean;
   /** Running case only (never saved): the boards whose PV / battery / wind circuits are off and add no fault current. Absent: they count. */
   invertersOff?: string[];
+  /** Views of calc/circuitDuty only (never saved): the fire-only loads run (true), as cables and breakers are sized ('cables'). */
+  fireMode?: true | 'cables';
   /** A quick study (short circuit, voltage drop or motor starting): the board, source and feeder forms and the to-do list leave out ratings and devices, and only the study's pages show. Absent: a full project. */
   purpose?: 'shortCircuit' | 'voltageDrop' | 'motorStarting';
   /** Light load of the PV rise case on the Voltage drop tab, % of full load (absent = 10; 0 = no load). */

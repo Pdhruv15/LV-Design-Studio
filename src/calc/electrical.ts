@@ -7,6 +7,7 @@ import { alphaOf, COPPER_ALPHA, feederFamily, isDefaultFamily, type CableFamily 
 import { isMotor, runningKva, starterOf } from './motor';
 import { motorTripCheck, type MotorTripCheck } from './motorTrip';
 import { trayGrouping } from './cableTray';
+import { cableView, dutyOf, fireLoad, normalKw } from './circuitDuty';
 import { feederRatingBasis, type RatingBasis } from './installation';
 import { SOURCE_KINDS, lvSupplied, supplyFaultKa, supplyIncomerFeeder, supplyXr, type Board, type Feeder, type GridSource, type MvSource, type Project } from '../types';
 import { mvRatedKva, mvSourceFormsIsland, mvSourceGridId, mvSourceIsMachine, mvSourcesOf, stepUpOf } from './mvSources';
@@ -98,10 +99,14 @@ export const groupFactor = (runs: number) => PARALLEL_GROUP_FACTOR[Math.min(runs
 /** Total demand (kW) flowing through a board: the sum of its own end-load
  * feeders' demand, plus (recursively) the demand of every downstream board
  * fed through an incomer feeder on this board. Generation circuits (PV,
- * battery, wind) are not load and are left out, as in boardTotals. A board already on the path
+ * battery, wind) are not load and are left out, as in boardTotals, and so are standby
+ * and fire-only units (circuitDuty). A board already on the path
  * (a supply loop, or a board feeding itself) is not counted again — the loop
  * is invalid data, reported by checkReferences ("is fed in a loop"). */
-export function boardDemandKw(project: Project, boardId: string, path = new Set<string>(), covered = false): number {
+export function boardDemandKw(project: Project, boardId: string): number {
+  return normalDemandKw(project, boardId) + (project.fireMode ? fireLoad(project, boardId).p : 0);
+}
+function normalDemandKw(project: Project, boardId: string, path = new Set<string>(), covered = false): number {
   if (path.has(boardId)) return 0;
   path.add(boardId);
   // A recorded maximum demand (existing installation) covers the existing load at and below its board.
@@ -109,7 +114,7 @@ export function boardDemandKw(project: Project, boardId: string, path = new Set<
   const rec = !covered && board ? recordedPQ(project, board) : undefined;
   const cov = covered || !!rec?.covers;
   const kw = feedersOn(project, boardId)
-    .reduce((sum, f) => sum + (f.feedsBoardId ? boardDemandKw(project, f.feedsBoardId, path, cov) : (cov && f.existing) || f.generation ? 0 : f.loadKw * f.demandFactor), rec?.p ?? 0);
+    .reduce((sum, f) => sum + (f.feedsBoardId ? normalDemandKw(project, f.feedsBoardId, path, cov) : (cov && f.existing) || f.generation ? 0 : normalKw(f)), rec?.p ?? 0);
   path.delete(boardId);
   return kw * boardDiversity(project, board);
 }
@@ -118,13 +123,14 @@ export function boardDemandKw(project: Project, boardId: string, path = new Set<
  * circuits, phase-to-neutral for 2-core (single-phase) circuits. An incomer
  * feeder (feedsBoardId set) carries the downstream board's most loaded
  * phase: I = max(P_phase) ÷ (U0 · cos φ), which equals the balanced 3-phase
- * formula when the board's phases are balanced. */
+ * formula when the board's phases are balanced. A standby or fire-only unit is taken at
+ * its full load, and an incomer with the fire-only loads below it running (cableView). */
 export function designCurrentA(feeder: Feeder, project: Project): number {
   if (feeder.feedsBoardId) return incomerBasis(feeder, project).current.a;
   const v = validVoltageV(boardVoltageV(project, feeder.boardId)), u0 = v / SQRT3;
   // Capacitor bank: I = Q ÷ (√3 · U), from its kvar rating.
   if (feeder.kvar) return (validLoadKw(feeder.kvar) * 1000) / (SQRT3 * v);
-  const demandKw = validLoadKw(feeder.loadKw) * validLoadKw(feeder.demandFactor);
+  const demandKw = dutyOf(feeder) === 'always' ? validLoadKw(feeder.loadKw) * validLoadKw(feeder.demandFactor) : validLoadKw(feeder.loadKw);
   const pf = validPowerFactor(feeder.powerFactor);
   return feeder.cores >= 3
     ? (demandKw * 1000) / (SQRT3 * v * pf)
@@ -141,10 +147,11 @@ export interface PhaseBasis { phase: 'R' | 'Y' | 'B'; a: number; pf: number; sin
  * This is a phase-conductor approximation, not a neutral-displacement / unbalanced load flow. */
 export function incomerBasis(feeder: Feeder, project: Project, csaMm2 = feeder.cableCsaMm2, runs = runsOf(feeder)): { phases: PhasePQ; current: PhaseBasis; vd: PhaseBasis & { pct: number }; totalP: number; totalQ: number } {
   const u0 = validVoltageV(feederVoltageV(project, feeder)) / SQRT3;
-  const phases = boardPhasePQ(project, feeder.feedsBoardId!);
+  const view = cableView(project);
+  const phases = boardPhasePQ(view, feeder.feedsBoardId!);
   // The drop is worked at full load with generation off (PV at night, battery idle): a generation circuit is not a load, and its
   // export only lowers the drop. The current keeps generation counted, as cable sizing always has.
-  const loads = boardPhasePQ(project, feeder.feedsBoardId!, new Set(), false, true);
+  const loads = boardPhasePQ(view, feeder.feedsBoardId!, new Set(), false, true);
   const basisOf = (pq: PhasePQ) => (ph: 'R' | 'Y' | 'B'): PhaseBasis => {
     const { p, q } = pq[ph];
     const s = Math.hypot(p, q);

@@ -1,3 +1,4 @@
+import { dutyOf, dutyPatch, type CircuitDuty } from '../calc/circuitDuty';
 import TxKvaPicker from './TxKvaPicker';
 import { txKvaPatch, txSizeOptions } from '../model/transformers';
 import { STARTERS, starterInfo } from '../calc/motor';
@@ -217,8 +218,16 @@ export default function FeederForm({
         {!study && <>
       <label className="row"><input type="checkbox" checked={!!f.generation} onChange={(e) => set('generation', e.target.checked)} /> Generation source (PV / generator)</label>
       <label className="row" title="Already installed: its breaker and cable are checked against the new load, drawn dashed and tagged EXISTING, and left out of the BOQ"><input type="checkbox" checked={!!f.existing} onChange={(e) => set('existing', e.target.checked || undefined)} /> Existing (already installed)</label>
-      <label className="row"><input type="checkbox" checked={f.essential ?? f.loadType === 'fire-pump'} onChange={(e) => set('essential', e.target.checked)} /> Essential load (supplied by the standby generator)</label>
-      <label className="row" title="Duty / standby pairs: the standby unit is left out of the TCL (duty) on the transformer summary"><input type="checkbox" checked={!!f.standbyUnit} onChange={(e) => set('standbyUnit', e.target.checked || undefined)} /> Standby unit (not in the TCL duty)</label>
+      <label className="row"><input type="checkbox" checked={f.essential ?? (!!f.fireOnly || f.loadType === 'fire-pump')} onChange={(e) => set('essential', e.target.checked)} /> Essential load (supplied by the standby generator)</label>
+      {!f.feedsBoardId && !f.generation && !f.kvar && (
+        <label title="A standby unit and a load that runs only in a fire are not in the normal demand. A fire load counts in full on the generator. The cable and breaker are always sized for the full current.">Runs
+          <select value={dutyOf(f)} onChange={(e) => { const d = e.target.value as CircuitDuty; setF((prev) => ({ ...prev, ...dutyPatch(d) })); }}>
+            <option value="always">Always</option>
+            <option value="standby">Standby unit</option>
+            <option value="fire">Only in a fire</option>
+          </select>
+        </label>
+      )}
         </>}
 
         </>

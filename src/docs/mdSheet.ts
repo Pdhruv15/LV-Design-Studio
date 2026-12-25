@@ -1,3 +1,4 @@
+import { dutyOf, fireLoad } from '../calc/circuitDuty';
 import { boardLocation } from '../model/levels';
 import { cables } from '../calc/cableTable';
 import { builtUpAreaOf } from '../calc/building';
@@ -10,7 +11,7 @@ import { isDbBoard, spareLabel, spareWaysOf, updateSpareWay, type SparePatch } f
 import { roleOf } from '../model/emergency';
 import { supplyAuthorityOf } from '../model/designReference';
 import { cellName, parseCount, parsePositive, STYLE, type SheetEdit, type SheetModel } from './sheet';
-import { add, connectedPhaseKw, feederConnected, panelDf, panelSummary, sum, ZERO } from '../calc/panelDemand';
+import { add, connectedPhaseKw, feederConnected, panelDf, panelSummary, runningPhaseKw, sum, ZERO } from '../calc/panelDemand';
 import { groupBoardWays, type RiserTapOffItem, type RiserWayGroup } from '../model/boardRiserWays';
 
 export { connectedPhaseKw, panelDf, panelSummary };
@@ -161,7 +162,11 @@ export function buildMdSheet(project: Project, boardId: string, opts?: MdSheetOp
     line[at('length')] = f.lengthM;
   };
 
-  let total = ZERO;
+  let total = ZERO, totalMdl = 0;
+  const onlyFire = sum(runningPhaseKw(project, boardId)) < 1e-9; // its own form gives the fire-only loads as its demand
+  const mdlOf = (f: Feeder, toBoard?: Board): number =>
+    sum(toBoard ? runningPhaseKw(project, toBoard.id) : dutyOf(f) === 'always' ? feederConnected(f) : ZERO) * df
+    + (onlyFire ? (toBoard ? fireLoad(project, toBoard.id).p : dutyOf(f) === 'fire' ? f.loadKw : 0) : 0);
   const meters: Record<MeterType, number> = { '1-PH': 0, '3-PH': 0, CT: 0 };
   const merges: Record<string, [number, number]> = {};
   const data = rows.map((row, y) => {
@@ -207,6 +212,7 @@ export function buildMdSheet(project: Project, boardId: string, opts?: MdSheetOp
     if (row.type === 'riser') {
       const g = row.group;
       total = add(total, g.phases);
+      totalMdl += g.mdlKw;
       line[at('name')] = opts?.mode === 'screen'
         ? g.riser.name
         : `${g.riser.name.toUpperCase()} (${g.tapOffCount} TAP-OFF${g.tapOffCount === 1 ? '' : 'S'})`;
@@ -248,15 +254,18 @@ export function buildMdSheet(project: Project, boardId: string, opts?: MdSheetOp
     const f = row.feeder;
     const p = row.toBoard ? connectedPhaseKw(project, row.toBoard.id) : feederConnected(f);
     total = add(total, p);
+    const mdl = mdlOf(f, row.toBoard);
+    totalMdl += mdl;
     line[at('name')] = row.toBoard ? `${row.toBoard.id} (${row.toBoard.name.toUpperCase()})` : (f.name || f.id).toUpperCase();
     cableCells(line, f);
     line[at('R')] = kw(p.R);
     line[at('Y')] = kw(p.Y);
     line[at('B')] = kw(p.B);
     line[at('tcl')] = kw(sum(p));
-    line[at('mdl')] = kw(sum(p) * df);
+    line[at('mdl')] = kw(mdl);
     if (f.kwhMeter && metering) { line[at(f.kwhMeter)] = 1; meters[f.kwhMeter]++; }
-    line[at('remarks')] = f.remarks ?? '';
+    const duty = row.toBoard ? 'always' : dutyOf(f);
+    line[at('remarks')] = f.remarks ?? (opts?.mode === 'screen' || duty === 'always' ? '' : duty === 'fire' ? 'FIRE ONLY' : 'STANDBY UNIT');
     return line;
   });
 
@@ -266,7 +275,7 @@ export function buildMdSheet(project: Project, boardId: string, opts?: MdSheetOp
   totals[at('Y')] = kw(total.Y);
   totals[at('B')] = kw(total.B);
   totals[at('tcl')] = kw(sum(total));
-  totals[at('mdl')] = kw(sum(total) * df);
+  totals[at('mdl')] = kw(totalMdl);
   if (metering) (['1-PH', '3-PH', 'CT'] as MeterType[]).forEach((m) => (totals[at(m)] = meters[m] ? String(meters[m]) : ''));
 
   const editable = (y: number, x: number): boolean => {
@@ -340,8 +349,8 @@ export function buildMdSheet(project: Project, boardId: string, opts?: MdSheetOp
       boardLine: `${board.id} (FED FROM ${upstream ? upstream.id : board.supply?.fedFrom ?? authority})`,
       location: boardLocation(project, board),
       connectedTo: [`${board.kind ?? (upstream ? 'SMDB' : 'MDB')} CONNECTED TO: ${supplyName}`, ...(kids.length ? [`DB's CONNECTED TO: ${board.id}`] : [])],
-      demandFactor: df,
-      maxDemandKw: sum(total) * df,
+      demandFactor: Math.abs(totalMdl - sum(total) * df) < 1e-6 ? df : Math.round((totalMdl / sum(total)) * 100) / 100,
+      maxDemandKw: totalMdl,
       totalConnectedKw: sum(total),
       builtUpArea: builtUpAreaOf(project) ? String(builtUpAreaOf(project)) : '',
       contractor: info.contractor ?? '',

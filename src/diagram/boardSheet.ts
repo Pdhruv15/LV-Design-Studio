@@ -1,3 +1,4 @@
+import { normalKw, runningKw } from '../calc/circuitDuty';
 import type { Board, Feeder, Project } from '../types';
 import { incomerDeviceOf, PANEL_SECTIONS } from '../types';
 import type { FeederResult } from '../calc/electrical';
@@ -193,13 +194,13 @@ export function boardSheetSvg(project: Project, board: Board, results: FeederRes
     out.push(`<rect x="${x - SP / 2 + 8}" y="${BOX_Y_}" width="${SP - 16}" height="${BOX_H}" fill="none" stroke="#000" stroke-width="1"/>`);
     out.push(tx(x, BOX_Y_ + 16, circuitRef(f) ?? f.id, { anchor: 'middle', bold: true, size: 10.5 }));
     out.push(tx(x, BOX_Y_ + 30, cut(f.room || f.name || '—', 17), { anchor: 'middle', size: 10 }));
-    out.push(tx(x, BOX_Y_ + 42, f.feedsBoardId ? `→ ${f.feedsBoardId}` : `${fmtFixed(f.loadKw * f.demandFactor, 2)} kW`, { anchor: 'middle', size: 10 }));
+    out.push(tx(x, BOX_Y_ + 42, f.feedsBoardId ? `→ ${f.feedsBoardId}` : `${fmtFixed(runningKw(f), 2)} kW`, { anchor: 'middle', size: 10 }));
     const tag = phaseTag(f);
     out.push(tx(x, BOX_Y_ + BOX_H + 16, tag === 'RYB' ? 'RYB' : tag ? `PH ${tag}` : 'PH —', { anchor: 'middle', bold: true, size: 10.5 }));
   });
   if (final.length) {
     const i = n - 1, x = xs[i], o = dy(i), left = x - SP / 2 + 8;
-    const kwSum = final.reduce((t, f) => t + f.loadKw * f.demandFactor, 0);
+    const kwSum = final.reduce((t, f) => t + normalKw(f), 0);
     out.push(`<line x1="${x}" y1="${BUS_Y + o}" x2="${x}" y2="${BOX_Y + o}" stroke="#000" stroke-width="1.2" stroke-dasharray="6 4"/>`);
     out.push(tx(x + 8, 188 + o, `${final.length} WAYS`, { size: 10 }));
     out.push(`<rect x="${left}" y="${BOX_Y + o}" width="${SP - 16}" height="${BOX_H + 18}" fill="none" stroke="#000" stroke-width="1" stroke-dasharray="6 4"/>`);
