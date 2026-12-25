@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.599', date: '2026-12-24',
+    items: [
+      { title: 'One demand from the flat to the transformer', text: 'With panel diversity counted in the incomer current, the maximum demand forms, the busbar riser and the network now give the same demand. A board\'s factor reduces its loads, not its capacitor bank, and a riser tap-off breaker is checked against the fault level at its own floor.' }
+    ]
+  },
+  {
     version: '2.598', date: '2026-12-24',
     items: [
       { title: 'Load assessment to main boards', text: 'Create MDB + feeders now uses the transformers picked in the Use column. Fire and life safety loads from the group sheets get essential feeders at full demand with their own load type, and generator-only load is left out of the site\'s demanded kVA.' }

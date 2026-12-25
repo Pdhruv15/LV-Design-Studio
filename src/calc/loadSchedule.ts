@@ -210,14 +210,15 @@ function boardPhasePQOf(project: Project, boardId: string, seen: Set<string>, co
     const pf = Math.min(Math.max(f.powerFactor, 0.01), 1);
     put(f, kw, kw * Math.tan(Math.acos(pf)));
   }
+  // The board's factor is on its loads only, before its capacitor bank is taken off (as boardTotals).
+  const div = boardDiversity(project, board);
+  if (div !== 1) for (const ph of ['R', 'Y', 'B'] as const) { out[ph].p *= div; out[ph].q *= div; }
   // Capacitor banks: the switched steps for this board's load (as boardTotals), kvar negative.
   if (caps.length) {
     const p = out.R.p + out.Y.p + out.B.p, q = out.R.q + out.Y.q + out.B.q;
     const sw = switchedOnBoard(caps, p, q, settingsOf(project).pfTarget);
     for (const c of caps) put(c, c.loadKw * c.demandFactor, -(sw.get(c.id) ?? 0));
   }
-  const div = boardDiversity(project, board);
-  if (div !== 1) for (const ph of ['R', 'Y', 'B'] as const) { out[ph].p *= div; out[ph].q *= div; }
   return out;
 }
 
