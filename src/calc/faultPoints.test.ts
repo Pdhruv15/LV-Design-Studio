@@ -141,6 +141,12 @@ describe('fault points on an RMU and on a transformer primary (MV)', () => {
     expect(r.icuKa).toBe(20);
     expect(r.icuOk).toBe(false);
   });
+  it('passes an RMU rated exactly at the supply fault level', () => {
+    for (const ka of [12.5, 16, 20, 21, 25, 31.5]) {
+      const p = withRmu(), q = { ...p, gridSources: p.gridSources!.map((g) => ({ ...g, faultMva: undefined, faultKa: ka })), rmus: p.rmus!.map((x) => ({ ...x, ikKa: ka })) };
+      expect(faultPointResult(q, { id: 'F1', rmuName: 'RMU-1' }).icuOk).toBe(true);
+    }
+  });
   it('says why there is no result without an MV fault level or a transformer', () => {
     expect(faultPointResult({ ...withRmu(), gridSources: undefined }, { id: 'F1', rmuName: 'RMU-1' }).problem).toMatch(/MV supply/);
     expect(faultPointResult(withRmu(), { id: 'F1', txBoardId: 'SMDB' }).problem).toMatch(/no transformer/);

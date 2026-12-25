@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Feeder, GridSource, MvSource, Project } from '../types';
-import { mvBusCases, mvSourceChecks, mvSwitchgearCheck } from './mvChecks';
+import { mvBusCases, mvSourceChecks, mvSwitchgearCheck, rmuBusFault, rmuChecks } from './mvChecks';
 
 function feeder(id: string, boardId: string, loadKw: number, powerFactor = 0.8, extra: Partial<Feeder> = {}): Feeder {
   return {
@@ -286,5 +286,57 @@ describe('mvSourceChecks', () => {
     expect(swgPeakFail.ikOk).toBe(true);
     expect(swgPeakFail.peakOk).toBe(false);
     expect(swgPeakFail.status).toBe('bad');
+  });
+});
+
+describe('RMU short-time rating against every source on the MV side', () => {
+  /** Four 2,500 kVA sets on an 11 kV bus with a 20 kA grid; the RMU rated `ikKa` for 1 s. */
+  const GENS: MvSource = { id: 'DG-1', name: 'Gensets', kind: 'generator', kva: 2500, units: 4, xdPct: 15 };
+  const site = (ikKa: number, mvSources: MvSource[], gridPatch: Partial<GridSource> = {}) => makeProject(mvSources, { faultMva: undefined, faultKa: 20, ...gridPatch }, {
+    rmus: [{ name: 'RMU-1', config: 'RRTT', sourceId: 'GRID-1', ikKa, ikDurationS: 1 }]
+  });
+  const rating = (p: Project) => { const r = rmuChecks(p)[0]; return { ka: r.faultKa, ...byLabel(r.checks, 'Short-time rating')! }; };
+
+  it('counts generators in parallel with the grid, as the MV switchgear check does', () => {
+    const p = site(20, [GENS]), r = rating(p);
+    expect(r.ka).toBeCloseTo(23.8, 1);
+    expect(r.ka).toBeCloseTo(mvSwitchgearCheck({ ...p, gridSources: [{ ...p.gridSources![0], mvSwbKa: 20 }] }, { ...p.gridSources![0], mvSwbKa: 20 })!.worstIkKa, 9);
+    expect(r.status).toBe('bad');
+    expect(r.text).toBe('20 kA 1 s against 23.8 kA from 11 kV Grid and Gensets');
+    expect(rating(site(25, [GENS])).status).toBe('ok');
+  });
+
+  it('adds inverter sources and names a longer list by its count', () => {
+    const r = rating(site(25, [GENS, PV, BESS]));
+    expect(r.ka).toBeGreaterThan(rating(site(25, [GENS])).ka!);
+    expect(r.text).toContain('from 11 kV Grid and 3 more MV sources');
+  });
+
+  it('stays on the grid level with no MV source, or with the sources switched off', () => {
+    for (const list of [[], [{ ...GENS, off: true }]]) {
+      const r = rating(site(20, list));
+      expect(r.ka).toBeCloseTo(20, 9);
+      expect(r.status).toBe('ok');
+      expect(r.text).toBe('20 kA 1 s against 20 kA from 11 kV Grid');
+    }
+  });
+
+  it('never drops below the grid level while the grid is out in this running case', () => {
+    expect(rating(site(20, [GENS], { off: true })).ka).toBeCloseTo(20, 9);
+  });
+
+  it('leaves out bus section B while the coupler is open', () => {
+    const onB = { ...GENS, section: 'B' as const };
+    expect(rating(site(20, [onB], { couplerOpen: true })).ka).toBeCloseTo(20, 9);
+    expect(rating(site(20, [onB])).status).toBe('bad');
+  });
+
+  it('checks nothing while the grid level is not entered, and an island on its own sources', () => {
+    const open = site(20, [GENS], { faultKa: undefined });
+    expect(rmuBusFault(open, open.gridSources![0])).toBeUndefined();
+    const island = site(20, [GENS], { faultKa: undefined, off: true });
+    const f = rmuBusFault(island, island.gridSources![0])!;
+    expect(f.from).toBe('Gensets');
+    expect(f.ka).toBeCloseTo(3.8, 1);
   });
 });

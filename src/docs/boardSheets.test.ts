@@ -119,7 +119,7 @@ describe('board sheet drawing', () => {
   it('a main board starts at its transformer', () => {
     const { svg } = boardSheetSvg(run.project, board('MDB-1'), run.results);
     expect(svg).toMatch(/TRANSFORMER \d+ kVA/);
-    expect(svg).toContain('MDB-1 MET → pits');
+    expect(svg).toContain('MET-MDB-1 → pits');
     expect(svg).toContain(`Earthing schematic: sheet ${earthSheetNo(run.project)}`);
   });
 });
