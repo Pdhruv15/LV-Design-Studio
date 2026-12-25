@@ -61,3 +61,22 @@ describe('table styles shared by the PDF reports', () => {
     expect(worksheetHtml(ws)).toMatch(/<tr style="height:50pt">(?:(?!<\/tr>).)*class="v"[^>]*>EX\.FAN/);
   });
 });
+
+describe('lines of a form in the PDF', () => {
+  const ws = buildFormWorkbook(sampleProject, { boardIds: ['DB-GF1'], forms: ['db'] }).worksheets[0];
+  const rows = worksheetHtml(ws).match(/<tr[\s\S]*?<\/tr>/g)!;
+  it('an empty cell of the PROJECT row has only the outer frame line above it', () => {
+    const empty = rows[0].match(/<td[^>]*><\/td>/g)!;
+    expect(empty.length).toBeGreaterThan(5);
+    for (const td of empty) {
+      expect(td).toContain('border-right:none;border-bottom:none;border-left:none;');
+      expect(td).not.toContain('border-top:none');
+    }
+  });
+  it('a merged cell keeps its frame line on the right, and the column headings keep all four lines', () => {
+    const location = rows[0].match(/<td[^>]*>LOCATION OF DB/)![0];
+    expect(location).not.toContain('border-right:none');
+    expect(location).toContain('border-left:none');
+    for (const td of rows[3].match(/<td[^>]*>/g)!) expect(td).not.toContain('none');
+  });
+});
