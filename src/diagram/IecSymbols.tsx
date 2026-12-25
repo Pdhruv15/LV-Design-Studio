@@ -12,7 +12,6 @@ import { boardSymbolOf, hiddenBoardIds, symbolBoardIds } from './panelBox';
  * own classes (.ln lines, .sym filled shapes) so they follow the theme and
  * print in black. Each symbol is placed by its connection points. */
 
-export type SymbolStyle = 'iec' | 'simple';
 export { elcbUnitOf, feederSwitchOf, rcdInSwitch, switchKindOf, type SwitchKind, type SwitchSymbol };
 
 /** Switching device in a vertical slot from (x, y) to (x, y + 32 s), drawn
@@ -46,9 +45,6 @@ export const loadSymbolOf = (type: LoadType, motor?: boolean, fireFighting?: boo
 export function LoadSym({ x, y, type, motor, fireFighting, s = SYM_SCALE.load }: { x: number; y: number; type: LoadType; motor?: boolean; fireFighting?: boolean; s?: number }) {
   return <Sym id={loadSymbolOf(type, motor, fireFighting)} x={x} y={y} s={s} />;
 }
-
-/** Poles as written on SLDs: SP+N, TP, TP+N. */
-export const polesText = (f: Feeder) => (f.cores === 2 ? 'SP+N' : f.cores === 3 ? 'TP' : 'TP+N');
 
 // ---- Legend ----------------------------------------------------------------
 

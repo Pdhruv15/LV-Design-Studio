@@ -179,8 +179,8 @@ review results. Correct the source data, then run calculations again.
 <a id="SLD-100"></a>
 ## Operating and display controls
 
-The diagram can show IEC symbols or simple icons, DEWA-style panel frames, cable
-reference numbers, result layers, and different text detail levels.
+The diagram uses IEC symbols with a frame and a summary box for each panel. It can
+show cable reference numbers, result layers, and different text detail levels.
 
 Choose what the system diagram shows in the ribbon's **Results** group: **Values**
 (current, bus voltage, voltage drop, fault current, power factor, loading),

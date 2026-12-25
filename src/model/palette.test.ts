@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../data/sampleProject';
 import { dropMany } from './sldEdit';
 import { BUILT_IN_PRESETS, mergePresets, presetsFile, readPresetsFile, type FeederPreset } from './presets';
-import { legendEntries, polesText, switchKindOf } from '../diagram/IecSymbols';
+import { legendEntries, switchKindOf } from '../diagram/IecSymbols';
 import type { Project } from '../types';
 
 const ahu = BUILT_IN_PRESETS.find((p) => p.id === 'bi-ahu')!;
@@ -58,8 +58,6 @@ describe('IEC symbols and legend', () => {
     expect(switchKindOf({ ...f, breakerType: 'ACB' })).toBe('acb');
     expect(switchKindOf({ ...f, device: 'ISOL' })).toBe('isolator');
     expect(switchKindOf({ ...f, breakerType: 'MCCB', device: undefined })).toBe('breaker');
-    expect(polesText({ ...f, cores: 2 })).toBe('SP+N');
-    expect(polesText({ ...f, cores: 4 })).toBe('TP+N');
   });
 
   it('the legend lists only the symbols the drawing uses', () => {

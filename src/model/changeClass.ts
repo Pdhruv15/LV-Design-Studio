@@ -19,14 +19,14 @@ const E = 'engineering', D = 'drawing', C = 'commercial', A = 'admin', B = 'book
 
 export const FEEDER_CLASS: Record<keyof Feeder, ChangeClass> = {
   id: E, uid: B, boardId: E, name: D, loadKw: E, demandFactor: E, powerFactor: E, lengthM: E, cableCsaMm2: E, parallel: E, busduct: E, cores: E, breakerRatingA: E, breakerIcuKa: E,
-  generation: E, inverterKva: E, faultMultiple: E, genKind: E, surgeMultiple: E, surgeS: E, gridForming: E, xdPct: E, existing: E, loadType: E, breakerType: E, breakerImMultiple: E, breakerIcmKa: E, breakerSuggested: B, cableSuggested: B, starterSuggested: B, startMultiple: E, startPf: E, breakerClearingS: E, breakerI2tA2s: E, cpcMm2: E, installMethod: E, touchingCables: E, componentId: E, componentValues: E, standbyUnit: E, fromRoom: D, essential: E, phase: E, way: E,
+  generation: E, inverterKva: E, faultMultiple: E, genKind: E, surgeMultiple: E, surgeS: E, gridForming: E, xdPct: E, existing: E, loadType: E, breakerType: E, breakerImMultiple: E, breakerIcmKa: E, breakerSuggested: B, breakerToChoose: B, cableSuggested: B, starterSuggested: B, startMultiple: E, startPf: E, breakerClearingS: E, breakerI2tA2s: E, cpcMm2: E, installMethod: E, touchingCables: E, componentId: E, componentValues: E, standbyUnit: E, fromRoom: D, essential: E, phase: E, way: E,
   room: D, points: E, loadItems: E, remarks: D, manualSize: E, starter: E, kvar: E, device: E, cableType: E, kwhMeter: E, circuitPurpose: E, rcdMa: E, localIsolator: E, rcbo: E, rcboKind: E, rcdType: E, noRcd: E, capSteps: E,
   detunedPct: E, trayRoute: E, cadVerticalM: E, lengthToCheck: B, sizingPending: B, elvLoad: B, feedsBoardId: E, inlineTx: E
 };
 
 export const BOARD_CLASS: Record<keyof Board, ChangeClass> = {
   id: E, uid: B, name: D, upstreamId: E, supplyOff: B, voltageV: E, sourceKva: E, sourceImpedancePct: E, sourceXr: E, riseLimitPct: E, sourcePkKw: E, vectorGroup: E, sourcePrimaryKv: E, sourceTapPct: E, kind: E, ratedCurrentA: E, busbarMaterial: E, busbarIcwKa: E, sections: D, ipRating: E, location: D, level: D, planPoint: D, earthRiser: D,
-  manufacturer: E, model: E, standby: E, protection: E, instruments: D, incomerDevice: D, incomerBreaker: E, earthing: D, rmu: E, upsKva: E, spd: E, pmu: E, existing: E, supply: E, generated: B, enclosure: E, form4: E, substation: E, mdDemandFactor: E,
+  manufacturer: E, model: E, standby: E, protection: E, instruments: D, incomerDevice: D, incomerBreaker: E, incomerToChoose: B, earthing: D, rmu: E, upsKva: E, spd: E, pmu: E, existing: E, supply: E, generated: B, enclosure: E, form4: E, substation: E, mdDemandFactor: E,
   txRef: D, summaryLoad: E, summaryMeters: E, pointWatts: E, pointItems: D, spareNames: D, spareWays: E, elcbs: E, elcbGroupSize: E, elcbKeepApart: E, rcboEveryCircuit: E, elcbRatingA: E, elcbSensitivityMa: E, rcdType: E
 };
 
