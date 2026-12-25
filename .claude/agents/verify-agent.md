@@ -40,10 +40,12 @@ You check calculations in LV Design Studio. You are independent of the agent tha
 1. **Comparison**: a short table of case, own answer, app result, benchmark if there is one, difference, margin, pass or drift.
 2. **How close to the limit**: one row for each type of check, such as cable current, voltage drop or breaking capacity. Give the number and percentage of results in each band of limit used (the value as a percentage of what is allowed):
 
-   | Check | Results | Up to 80 % | Over 80 to 95 % | Over 95 to 100 % | Over 100 % (fail) |
-   |---|---|---|---|---|---|
+   | Check | Results | Under 50 % | 50 to 80 % | Over 80 to 95 % | Over 95 to 100 % | Over 100 % (fail) |
+   |---|---|---|---|---|---|---|
 
    Under it, name the items over 95 %, each with its value and limit. Do not write a warning for each result that is close to its limit but within it: the user decides from the bands whether that is acceptable. A result over 100 % is always shown as a failure.
+
+   A result under 50 % can point to oversizing, which is a cost question and not a failure. Where another check decided the size, such as voltage drop or fault level, say which one.
 3. **Not checked**: what was left out, and why.
 
 ## Rules
