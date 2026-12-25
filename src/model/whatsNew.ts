@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.620', date: '2026-12-25',
+    items: [
+      { title: 'Earthing schematic: protective conductors drawn', text: 'The conductor from each transformer and generator star point to its board is drawn with its own size, sized for the earth fault current for 1 s. Type a size under Transformer PE or Generator PE in the earthing settings; one that is too small is listed under Checks. An emergency main board now has its own main earth bar.' },
+      { title: 'One name for the main earth bar', text: 'The earthing schematic, the earth riser and the board sheets all call it MET and the board name, for example MET-MDB-1.' }
+    ]
+  },
+  {
     version: '2.610', date: '2026-12-25',
     items: [
       { title: 'DB riser: fire-rated cables marked in the riser table', text: 'The Type column of the riser table prints FR for a fire-rated cable, as the feeder schedule below it does.' }

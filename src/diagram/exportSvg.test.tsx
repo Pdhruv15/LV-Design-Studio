@@ -91,7 +91,7 @@ describe('SVG to CAD export geometry', () => {
     const drawing = earthingDrawing(dxfExportProject);
     const texts = svgToDxf(drawing.svg, drawing.h).filter((p): p is Text => p.type === 'text');
     expect(texts.find((p) => p.text === 'EARTHING SCHEMATIC DIAGRAM')!.height).toBeCloseTo(14 * 0.72);
-    expect(texts.find((p) => p.text.endsWith('EARTH BAR'))!.height).toBeCloseTo(10 * 0.72);
+    expect(texts.find((p) => p.text === 'MAIN EARTHING TERMINAL')!.height).toBeCloseTo(10 * 0.72);
     expect(texts.find((p) => p.text.startsWith('1. EARTHING SYSTEM'))!.height).toBeCloseTo(9 * 0.72);
     expect(texts.find((p) => p.text === '1C 70 mm² Cu/PVC G/Y')!.height).toBeCloseTo(8 * 0.72);
     // Every pit (test ID and tag) and the body-earth note reach the DXF.
