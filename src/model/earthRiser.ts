@@ -3,16 +3,16 @@ import { boardsInSupplyOrder } from '../calc/summary';
 import { cpcOf } from '../calc/cableTable';
 import { runsOf } from '../calc/electrical';
 import { floorList, levelKey, type Floor } from './levels';
-import { earthingLayout, type EarthLayout } from './earthingPlan';
+import { earthingLayout, metName, type EarthLayout } from './earthingPlan';
 
 /** Earth riser of one building: a floor earth bar (FEB, two test links) on
  * every floor of the electrical riser, one earth cable looping bar to bar up
- * the riser, and a cable from the LV room earth bar (the MEB of the main
+ * the riser, and a cable from the LV room earth bar (the MET of the main
  * board(s) feeding the building) to the bar of the LV room's floor. Each
  * panel's earth bar connects to its floor's FEB with a conductor the size of
  * its incoming CPC; a panel fed from another panel on the same floor (not the
  * main board) connects to that panel's earth bar instead (floor earthing
- * sheets). The MEB reaches the LV earth pits of the earthing schematic. */
+ * sheets). The MET reaches the LV earth pits of the earthing schematic. */
 
 export const DEFAULT_RISER_TAPE = '1C 95 mm² G/Y PVC earth cable';
 export const DEFAULT_LV_ROOM_CABLE = '1C 150 mm² G/Y PVC earth cable';
@@ -109,10 +109,10 @@ export function earthRiserLayout(project: Project, buildingId: string, L: EarthL
   const mainIds = [...new Set(placed.map((b) => mainOf(byId, b).id))];
   const mains: EarthRiserMain[] = mainIds.map((id) => {
     const item = L.items.find((i) => i.key === `lv:${id}`);
-    return { board: byId.get(id)!, meb: `MEB-${id}`, pits: item ? L.pits.filter((p) => p.itemKey === item.key).map((p) => p.id) : [] };
+    return { board: byId.get(id)!, meb: metName(id), pits: item ? L.pits.filter((p) => p.itemKey === item.key).map((p) => p.id) : [] };
   });
   // Sub-boards that belong here but are not on one of its floors: a level that no longer exists,
-  // or no level while fed from a panel on a floor (a main board is drawn as its MEB).
+  // or no level while fed from a panel on a floor (a main board is drawn as its MET).
   const notOnLevel = order.filter((b) => b.upstreamId && !floorOf.has(b.id)
     && (b.level?.building === buildingId || (!b.level && floorOf.has(b.upstreamId)))).map((b) => b.id);
   const lvLevel = mains.map((m) => m.board.level).find((l) => l?.building === buildingId);

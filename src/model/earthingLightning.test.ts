@@ -72,7 +72,7 @@ describe('earthing schematic — lightning protection earth', () => {
     expect(s).toContain('LIGHTNING PROTECTION SYSTEM');
     expect(s).toContain('EB-LP');
     expect(s).toContain('13 pits on the ring earth conductor');
-    expect(s).toContain('bonded to MAIN EARTH BAR');
+    expect(s).toContain('bonded to MET-MDB-1');
     expect(s).toContain('SHOWN AT CONCEPT STAGE');
     const ids = lpPits(withLp()).map((p) => p.id);
     expect(ids.filter((id) => s.includes(`data-pit="${id}"`))).toEqual([ids[0], ids[12]]);

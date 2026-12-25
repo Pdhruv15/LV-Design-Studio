@@ -284,6 +284,8 @@ export default function EarthingView({ project, onChange, onSheets, embedded = f
                 <option value="typical">One sheet, typical floors grouped</option>
               </select></label>
               <label>Link conductor<span className="pfcc-in"><input className="bi-num" style={{ width: 50 }} inputMode="numeric" value={L.conductorMm2} onChange={(e) => onChange(patchEarthing(project, (p) => ({ ...p, conductorMm2: Number(e.target.value) || undefined })))} /><span className="m">mm² Cu</span></span></label>
+              <label title="Protective conductor from each transformer star point to the MET of its board. Blank: sized for the earth fault current for 1 s.">Transformer PE<span className="pfcc-in"><input className="bi-num" style={{ width: 50 }} inputMode="numeric" value={plan.txPeMm2 ?? ''} placeholder="auto" onChange={(e) => onChange(patchEarthing(project, (p) => ({ ...p, txPeMm2: Number(e.target.value) || undefined })))} /><span className="m">mm² Cu</span></span></label>
+              <label title="Protective conductor from each generator star point to the MET of its board. Blank: sized for the earth fault current for 1 s.">Generator PE<span className="pfcc-in"><input className="bi-num" style={{ width: 50 }} inputMode="numeric" value={plan.genPeMm2 ?? ''} placeholder="auto" onChange={(e) => onChange(patchEarthing(project, (p) => ({ ...p, genPeMm2: Number(e.target.value) || undefined })))} /><span className="m">mm² Cu</span></span></label>
             </div>
             {riserB && (() => {
               const defs = risersOf(project, riserB.id), fls = floorList(project.building).filter((f) => f.buildingId === riserB.id);
