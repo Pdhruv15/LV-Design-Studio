@@ -1,6 +1,6 @@
 # Specification: next phase plan (2026-12-25)
 
-Status: proposal. Nothing is built. It waits for the owner's decisions below.
+Status: approved by the owner on 2026-12-25, all eight decisions as recommended. Step 3a (section groups) is built first: PR 1214 (v2.639).
 Mockup: `docs/mockups/specification-next-phase-mockup.html` and `.png`.
 
 The seven stages of the Specification writer and the four enhancements of 2026-12-09 are on main.
@@ -107,7 +107,7 @@ Each source property was type-checked against `Project`.
 
 Several units print as "2 × 1,500 kVA, 1 × 1,000 kVA". Study targets (`studySettings`) are left for later.
 
-## Decisions for the owner
+## Decisions for the owner (all approved as recommended, 2026-12-25)
 
 | # | Question | Recommendation |
 |---|---|---|
