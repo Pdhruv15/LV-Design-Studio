@@ -83,8 +83,9 @@ export const spareReach = (w: SpareWay) => (w.kind === 'space'
   ? 10 + Math.max(textWidth('SPACE', 12, true), textWidth(`${sparePoles(w)} · no breaker`, 11))
   : 10 + Math.max(textWidth(spareText(w), 11, true), textWidth('SPARE', 12, true)));
 
-/** The incomer's switching device and its breaking capacity: "500 A TP MCCB (NA)", "Icu 36 kA" (with "< Isc …" when it
- * can't break the board's prospective fault current, unless that fault level is only assumed). */
+/** The incomer's switching device and its breaking capacity: "500 A TP MCCB", "Icu 36 kA" (with "< Isc …" when it can't
+ * break the board's prospective fault current, unless that fault level is only assumed). An isolator or a non-automatic
+ * breaker has no trip and breaks no fault, so it prints no Icu. */
 export function incomerTexts(project: Project, b: Board): { device: string; icu?: string; low: boolean } | undefined {
   const dev = incomerDeviceOf(b);
   if (!dev || b.standby) return undefined;
@@ -92,7 +93,7 @@ export function incomerTexts(project: Project, b: Board): { device: string; icu?
   const rating = inc?.breakerRatingA ?? b.ratedCurrentA;
   const poles = inc ? (inc.cores >= 3 ? 'TP' : 'SP') : 'TP';
   const device = `${rating ? `${rating} A ` : ''}${poles} ${dev === 'MCCB-NA' ? 'MCCB (NA)' : dev === 'ISOL' ? 'ISOLATOR' : dev}`;
-  if (!inc?.breakerIcuKa) return { device, low: false };
+  if (!inc?.breakerIcuKa || dev === 'ISOL' || dev === 'MCCB-NA') return { device, low: false };
   const isc = faultWithUnits(project, b.id, impedanceToBoard(project, b.id)).ikKa;
   // An assumed source (placeholder fault level) is no ground for calling the Icu too low.
   const low = Number.isFinite(isc) && inc.breakerIcuKa < isc - 1e-6 && !sourceAssumed(project, b.id);
