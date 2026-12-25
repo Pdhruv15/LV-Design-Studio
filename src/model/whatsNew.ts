@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.608', date: '2026-12-24',
+    items: [
+      { title: 'Groundwork for source links, earth electrodes and chiller plant', text: 'Calculations for a generator or transformer link, the resistance of earth rods and the number of chillers are ready. No screen uses them yet; the screens follow once approved.' }
+    ]
+  },
+  {
     version: '2.607', date: '2026-12-24',
     items: [
       { title: 'Main panel size: one breaker per busbar riser, and the couplers', text: 'The panel size counted from the diagram takes the one breaker that feeds a busbar riser instead of every floor\'s tap-off, and adds a cubicle for a bus coupler in the first of the two panels it joins.' }
