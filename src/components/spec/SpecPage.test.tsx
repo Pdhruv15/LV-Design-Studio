@@ -27,7 +27,15 @@ const render = (p: Project) => { last = p; act(() => root.render(<SpecPage proje
 const tool = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('.prb button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent) === label)!;
 const press = (label: string) => act(() => tool(label).click());
 const tabTo = (name: string) => act(() => [...document.querySelectorAll<HTMLButtonElement>('.prb-tab')].find((t) => t.textContent === name)!.click());
-const sectionButton = (title: string) => [...document.querySelectorAll<HTMLButtonElement>('.spx-sec button')].find((b) => b.textContent?.endsWith(title))!;
+const groupHead = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('.spx-grp-h')].find((b) => b.querySelector('.spx-grp-n')!.textContent === name)!;
+const shown = () => [...document.querySelectorAll('.spx-sec-t')].map((x) => x.textContent);
+/** The section's button in the list, its group opened first when it is closed. */
+const sectionButton = (title: string) => {
+  const at = () => [...document.querySelectorAll<HTMLButtonElement>('.spx-sec button')].find((b) => b.textContent?.endsWith(title));
+  for (let i = 0; !at() && i < document.querySelectorAll('.spx-grp-h').length; i++) { const h = document.querySelectorAll<HTMLButtonElement>('.spx-grp-h')[i]; if (h.getAttribute('aria-expanded') === 'false') act(() => h.click()); }
+  return at()!;
+};
+const clickSection = (title: string) => { const b = sectionButton(title); act(() => b.click()); };
 const lines = () => [...document.querySelectorAll<HTMLDivElement>('.spx-line')];
 const paper = () => document.querySelector('.spx-paper')!.textContent ?? '';
 const edit = (text: string) => { const ta = document.querySelector<HTMLTextAreaElement>('.spx-line textarea')!; act(() => { ta.value = text; ta.setSelectionRange(text.length, text.length); ta.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); }); };
@@ -40,14 +48,14 @@ describe('Specification page', () => {
     expect(paper()).toContain(`electrical installation for ${sampleProject.name}`);
     expect(lines()[0].textContent).toBe('1.1Scope');
     expect(lines()[1].textContent!.startsWith('1.1.1')).toBe(true);
-    expect(document.querySelectorAll('.spx-sec').length).toBe(10);
+    expect(shown()).toEqual(['General requirements']);
     expect(changes).toBe(0);
   });
 
   it('a value from the project is shaded; one the project lacks is DATA REQUIRED and counted', () => {
     const p: Project = { ...sampleProject, boards: sampleProject.boards.map((b) => ({ ...b, busbarMaterial: undefined, ipRating: undefined, busbarIcwKa: undefined })), lightning: undefined, earthingPlan: undefined };
     render(p);
-    act(() => sectionButton('LV switchboards').click());
+    clickSection('LV switchboards');
     expect(document.querySelectorAll('.spx-paper .spx-f').length).toBeGreaterThan(2);
     expect([...document.querySelectorAll('.spx-paper .spx-m')].map((m) => m.textContent)).toEqual(['DATA REQUIRED: Short-time withstand (1 s)', 'DATA REQUIRED: Degree of protection', 'DATA REQUIRED: Busbar material']);
     expect(document.querySelector('.spx-strip .bad')!.textContent).toContain('missing');
@@ -63,9 +71,77 @@ describe('Specification page', () => {
     expect(document.querySelector('.spx-strip')!.textContent).toContain('8 of 10 sections included');
   });
 
+  describe('the section list in groups', () => {
+    const find = (v: string) => act(() => {
+      const el = document.querySelector<HTMLInputElement>('input[aria-label="Find a section"]')!;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, v);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const step = (way: 'Previous' | 'Next') => document.querySelector<HTMLButtonElement>(`button[aria-label^="${way} section"]`);
+
+    it('opens one group at a time, closes on a second click, and saves nothing', () => {
+      render(sampleProject);
+      act(() => groupHead('LV distribution').click());
+      expect(shown()).toEqual(['LV switchboards', 'Distribution boards']);
+      act(() => groupHead('ELV systems').click());
+      expect(shown()).toEqual(['Fire alarm', 'CCTV and access control', 'Structured cabling']);
+      expect(groupHead('ELV systems').textContent).toBe('ELV systems0 of 3');
+      act(() => groupHead('ELV systems').click());
+      expect(shown()).toEqual([]);
+      expect(changes).toBe(0);
+    });
+
+    it('counts the missing values of a group', () => {
+      render(sampleProject);
+      expect(groupHead('General').querySelector('.spx-grp-b')).toBeNull();
+      expect(groupHead('LV distribution').querySelector('.spx-grp-b')!.textContent).toBe('1');
+      expect(groupHead('Earthing and lightning').querySelector('.spx-grp-b')!.textContent).toBe('4');
+    });
+
+    it('finds a section by its title in every group; choosing it clears the search', () => {
+      render(sampleProject);
+      find('cab');
+      expect(shown()).toEqual(['Cables and wiring', 'Cable containment', 'Structured cabling']);
+      clickSection('Structured cabling');
+      expect(paper()).toContain('Structured cabling');
+      expect(document.querySelector<HTMLInputElement>('input[aria-label="Find a section"]')!.value).toBe('');
+      expect(groupHead('ELV systems').getAttribute('aria-expanded')).toBe('true');
+      find('zzz');
+      expect(document.querySelector('.spx-secs')!.textContent).toContain('No section has “zzz” in its title.');
+    });
+
+    it('previous and next go through the included sections and open their group', () => {
+      render(sampleProject);
+      expect(step('Previous')).toBeNull();
+      act(() => step('Next')!.click());
+      expect(paper()).toContain('2 LV switchboards');
+      expect(shown()).toEqual(['LV switchboards', 'Distribution boards']);
+      clickSection('Lighting and emergency lighting');
+      expect(step('Next')).toBeNull(); // the ELV sections are not included
+      act(() => step('Previous')!.click());
+      expect(paper()).toContain('6 Earthing and lightning protection');
+    });
+
+    it('a new section is listed in the open group, and moves when its title says another', () => {
+      render(sampleProject);
+      act(() => groupHead('LV distribution').click());
+      tabTo('File');
+      press('Add section');
+      const name = (v: string) => { const el = document.querySelector<HTMLInputElement>('input[aria-label="Section title"]')!; act(() => { el.value = v; el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); }); };
+      name('Special assemblies');
+      expect(shown()).toEqual(['LV switchboards', 'Distribution boards', 'Special assemblies']);
+      act(() => groupHead('LV distribution').click());
+      press('Rename section'); // opens the group again to show the box
+      name('UPS systems');
+      expect(shown()).toEqual(['UPS systems']);
+      expect(groupHead('Supply and MV').getAttribute('aria-expanded')).toBe('true');
+      expect(spec().sections[10].title).toBe('UPS systems');
+    });
+  });
+
   it('a section that is not included can still be read and edited, and says so', () => {
     render(sampleProject);
-    act(() => sectionButton('Fire alarm').click());
+    clickSection('Fire alarm');
     expect(paper()).toContain('This section is not included in the specification');
     expect(lines().length).toBe(1);
   });
@@ -213,7 +289,7 @@ describe('Specification page', () => {
       expect(card('Templates')!.textContent).toContain('Scope wording');
       expect(JSON.parse(localStorage.getItem('lvds.specTemplates')!)).toHaveLength(1);
       // use it in the second section
-      act(() => sectionButton('LV switchboards').click());
+      clickSection('LV switchboards');
       const before = now().sections[1].clauses.length;
       click('Use template Scope wording');
       expect(now().sections[1].clauses.length).toBe(before + under);
