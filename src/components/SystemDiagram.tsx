@@ -2482,7 +2482,7 @@ export default function SystemDiagram({
                     {/* Mask the line only over the symbol body (sy … sy + 16; IEC: sy - 8 … sy + 16), so the blade's pivot meets the line below. */}
                     <rect x={n.x - 2} y={sy - 9} width="4" height="25" className="bg-fill" />
                     <SwitchSym x={n.x} y={sy - 8} kind={kind} s={SYM_SCALE.switch} />
-                    {/* Rating, poles and device, then the breaking capacity: "500 A TP MCCB (NA)", "36 kA". */}
+                    {/* Rating, poles and device, then the breaking capacity of one that trips: "500 A TP MCCB", "Icu 36 kA". */}
                     {(() => {
                       const t = incomerTexts(whole, b)!;
                       return (

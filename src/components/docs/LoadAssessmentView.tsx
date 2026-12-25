@@ -6,7 +6,7 @@ import { CheckedNum, Page, type NumRule } from '../ui';
 import {
   againstStandard, applyStandard, assess, laSizeList, buildingFigures, clgInBasis, COOL_SYSTEMS, DEFAULT_SPACES, DHW_SYSTEMS, isCooled, LA_LOCATIONS, laStandards, laTypes, loadLaLibrary, LOCAL_STANDARD, newAssessment, withGroups, PLACEHOLDER_STANDARD, resetToStandard, rowArea, rowPct,
   saveLaLibrary, setAcBasis, setAreaMode, standardOf, standardsToSheet, typeFromAssessment, withStandardRows, type CategoryKey, type LaBuildingType, type LaCustomLoad, type LaFactors, type LaLibrary, type LaRow,
-  type LaLocation, type LaServices, type LaSupply, type LoadAssessment
+  type LaLocation, type LaServices, type LaSupply, type LoadAssessment, withRedundancy
 } from '../../calc/loadAssessment';
 import { catalog } from '../../database/catalog';
 import { laLink } from '../../calc/loadAssessmentLink';
@@ -470,7 +470,7 @@ export default function LoadAssessmentView({ project, onChange, onStatus, onOpen
                   </select>
                 </label>
                 <label>Redundancy
-                  <select className="bi-sel" value={a.supply.redundancy} onChange={(e) => setSup({ redundancy: e.target.value as LaSupply['redundancy'] })}><option value="N">N</option><option value="N+1">N+1</option></select>
+                  <select className="bi-sel" value={a.supply.redundancy} onChange={(e) => set(withRedundancy(a, e.target.value as LaSupply['redundancy']))}><option value="N">N</option><option value="N+1">N+1</option></select>
                 </label>
                 <label title="Generator kVA = essential demand ÷ pf × margin">Generator margin<Num value={a.supply.genMargin} onSet={(v) => setSup({ genMargin: v })} step={0.05} /></label>
               </div>

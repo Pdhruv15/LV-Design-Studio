@@ -7,7 +7,7 @@ import { evaluateProject } from '../calc/electrical';
 import { buildAnnotations, SHEET_LAYERS } from './annotations';
 import { incomerTexts, textWidth } from './panelLabels';
 import { SYM_SCALE, SYMBOLS, type SymPrim } from './symbolLibrary';
-import type { Project } from '../types';
+import type { Board, Project } from '../types';
 
 const noop = () => {};
 /** The SLD as a drawing sheet draws it (DEWA style, results shown), parsed. */
@@ -158,7 +158,7 @@ describe('new main panels side by side', () => {
 describe('breaking-capacity labels on an assumed source fault level', () => {
   const weak = (p: Project): Project => ({ ...p, feeders: p.feeders.map((f) => ({ ...f, breakerIcuKa: 4 })) });
   const bare = (p: Project): Project => ({ ...p, boards: p.boards.map((b) => (b.upstreamId ? b : { ...b, sourceKva: undefined, sourceImpedancePct: undefined })) });
-  const sub = (p: Project) => p.boards.find((b) => b.upstreamId)!;
+  const sub = (p: Project) => ({ ...p.boards.find((b) => b.upstreamId)!, incomerDevice: 'MCCB' as const });
   it('a placeholder fault level is not called a short Icu, in the incomer label or on the SLD tags', () => {
     const assumed = weak(bare(sampleProject));
     expect(incomerTexts(assumed, sub(assumed))?.low).toBe(false);
@@ -169,5 +169,17 @@ describe('breaking-capacity labels on an assumed source fault level', () => {
     const real = weak(sampleProject);
     expect(incomerTexts(real, sub(real))?.low).toBe(true);
     expect(drawn(real).textContent).toContain('✕ Icu');
+  });
+});
+
+describe('incomer breaking capacity', () => {
+  const smdb = sampleProject.boards.find((b) => b.id === 'SMDB-GF')!;
+  const texts = (incomerDevice: Board['incomerDevice']) => incomerTexts(sampleProject, { ...smdb, incomerDevice })!;
+  it('is printed for a breaker that trips', () => {
+    for (const d of ['MCCB', 'ACB'] as const) expect(texts(d).icu).toMatch(/^Icu \d+ kA/);
+  });
+  it('is not printed for an isolator or a non-automatic breaker, which do not break a fault', () => {
+    for (const d of ['ISOL', 'MCCB-NA'] as const) expect(texts(d)).toEqual({ device: expect.stringMatching(d === 'ISOL' ? /ISOLATOR$/ : /MCCB \(NA\)$/), low: false });
+    expect(texts(undefined).icu).toBeUndefined(); // an SMDB's default incomer is non-automatic
   });
 });
