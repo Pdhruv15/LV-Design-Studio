@@ -18,10 +18,18 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.636', date: '2026-12-25',
+    version: '2.644', date: '2026-12-25',
     items: [
       { title: 'System diagram: one drawing style', text: 'The SLD always uses IEC symbols with the panel frames, summary boxes and way numbers, so its IEC / Icons and DEWA buttons are gone. A project saved with simple icons or without the frames opens in this style.' },
       { title: 'System diagram: breaker symbols always drawn', text: 'A breaker or isolator keeps its symbol when the project has fault marks and its Icm is blank. After a study is turned into a full project, a small ? stands beside each device still to be chosen, until its rating or Icu is typed.' }
+    ]
+  },
+  {
+    version: '2.637', date: '2026-12-25',
+    items: [
+      { title: 'Panel tree: three buttons and a fixed width', text: 'The top of the panel tree keeps Add a board, Collapse all / Expand all in one button, and Hide the panel tree, which was cut off before. Indent, Outdent, Move up and Move down are in the right-click menu of a board; their shortcuts and dragging a board work as before. The tree is 175 px wide; a long name ends in … and shows in full when you point at it.' },
+      { title: 'Panel tree: a dot only where a circuit needs attention', text: 'An amber dot after the board name means some circuits need checking, a red one that some fail. Boards that pass or have no results yet show no dot; point at a board to read its status.' },
+      { title: 'MV side: the tree on the left at the same width', text: 'The MV tree is 175 px wide too, and its top keeps Add a substation and Collapse all / Expand all. Edit, move and delete a substation from its right-click menu, or with F2 and Alt+↑ / Alt+↓. A substation shows a dot only when it needs attention, amber or red; point at it to read why.' }
     ]
   },
   {
