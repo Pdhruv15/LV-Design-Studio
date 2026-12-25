@@ -80,6 +80,12 @@ export default function LoadAssessmentView({ project, onChange, onStatus, onOpen
   const setCust = (i: number, p: Partial<LaCustomLoad>) => a && set({ ...a, custom: a.custom.map((x, j) => (j === i ? { ...x, ...p } : x)) });
 
   const pickType = async (t: LaBuildingType) => {
+    // On group sheets the load is the user's own: only the type's name and its typical VA/m² change.
+    if (a?.groups?.length) {
+      set({ ...a, typeId: t.id, typeLabel: t.label, vaBand: [...t.vaBand] });
+      onStatus(`Building type is now “${t.label}”: the group sheets are unchanged`);
+      return;
+    }
     if (a && a.typeId !== t.id && !(await ask(`Start again from “${t.label}”? The area schedule, services and diversities are replaced (GFA, custom loads and supply settings are kept).`))) return;
     const fig = buildingFigures(project);
     const next = newAssessment(t, a ? { gfaM2: a.gfaM2, floors: a.floors, parkingM2: a.parkingM2, custom: a.custom, supply: a.supply, inReport: a.inReport } : { ...(fig.gfaM2 ? { gfaM2: fig.gfaM2 } : {}), ...(fig.floors ? { floors: fig.floors } : {}), parkingM2: fig.parkingM2 ?? (fig.gfaM2 ? 0 : 8000) }, lib);
