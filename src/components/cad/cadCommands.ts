@@ -5,13 +5,13 @@ import type { CadTool } from './cadState';
  * the text of TEXT), O in AREA (object) and the layout commands are read before these, on the page. */
 
 /** Commands that run something on the page rather than start a tool. */
-export type CadAction = 'new' | 'open' | 'close' | 'fit' | 'addRooms' | 'schedules' | 'select' | 'xref' | 'xattach' | 'xclip' | 'layerManager' | 'newLayer' | 'clayer' | 'dimLayer' | 'mleaderLayer' | 'layiso' | 'layuniso'
+export type CadAction = 'new' | 'open' | 'close' | 'fit' | 'addRooms' | 'schedules' | 'select' | 'xref' | 'xattach' | 'xclip' | 'layerManager' | 'layerStates' | 'newLayer' | 'clayer' | 'dimLayer' | 'mleaderLayer' | 'layiso' | 'layuniso'
   | 'layoff' | 'layfrz' | 'laylck' | 'layulk' | 'laymcur' | 'layon' | 'laythw'
   | 'alignDevices' | 'plot' | 'properties' | 'options' | 'aliasEdit' | 'script' | 'record' | 'stopRecord' | 'unitsTab' | 'regen' | 'wireAll' | 'wireTags' | 'coverage' | 'copyLevels' | 'erase' | 'oops' | 'restoreDwg' | 'save' | 'saveDwg' | 'layers' | 'osnap' | 'grid' | 'ortho' | 'snap' | 'help'
   | 'textStyle' | 'dimStyle' | 'mleaderStyle' | 'pointStyle' | 'blockDialog' | 'blocksPalette' | 'attDef' | 'attExport' | 'saveAs' | 'closeOthers' | 'export' | 'exportPdf' | 'pngOut' | 'wblock' | 'publish' | 'dsettings' | 'osnapSettings' | 'polar' | 'otrack' | 'lwt' | 'dyn' | 'history'
   | 'copyClip' | 'cutClip' | 'copyBase' | 'pasteClip' | 'pasteOrig' | 'tbSave' | 'zoomPrev' | 'qselect'
   | 'undo' | 'redo' | 'selectAll' | 'selectInvert' | 'zoomSel' | 'count' | 'isolateObjects' | 'hideObjects' | 'unisolateObjects' | 'addSelected' | 'quickMeasure' | 'find' | 'bedit' | 'bsave' | 'bclose' | 'refedit' | 'refclose' | 'xcompare' | 'detectRooms' | 'levelBelow' | 'purge' | 'tableUpdate'
-  | 'color' | 'linetype' | 'lweight' | 'ltscale';
+  | 'color' | 'linetype' | 'lweight' | 'ltscale' | 'attdisp';
 
 export type CadCommand = { aliases: readonly string[]; desc: string } & ({ tool: CadTool } | { action: CadAction });
 
@@ -45,6 +45,7 @@ export const CAD_COMMANDS: readonly CadCommand[] = [
   { aliases: ['ATT', 'ATTDEF', 'AT'], desc: 'Attribute definition: a tag, prompt and default value, drawn as text for a block', action: 'attDef' },
   { aliases: ['ATE', 'ATTEDIT', 'EATTEDIT', 'AE'], desc: 'Edit the attributes of a block', tool: 'attedit' },
   { aliases: ['ATTEXT'], desc: 'The attributes of every block as a table (CSV or Excel)', action: 'attExport' },
+  { aliases: ['ATTDISP', 'AD'], desc: 'Block attribute visibility: Normal, ON (all shown) or OFF (none shown)', action: 'attdisp' },
   { aliases: ['M', 'MOVE'], desc: 'Move', tool: 'move' },
   { aliases: ['CO', 'CP', 'COPY'], desc: 'Copy', tool: 'copy' },
   { aliases: ['CUTCLIP'], desc: 'Cut the drawn objects picked to the clipboard (Ctrl+X): copied, then erased', action: 'cutClip' },
@@ -113,6 +114,7 @@ export const CAD_COMMANDS: readonly CadCommand[] = [
   { aliases: ['RT', 'ROOMTAG'], desc: 'Room tag', tool: 'rtag' },
   { aliases: ['NORTH'], desc: 'North arrow', tool: 'north' },
   { aliases: ['PLANBASE'], desc: 'Base point of the level: the same grid point on every level', tool: 'planbase' },
+  { aliases: ['BA', 'BASE'], desc: 'Drawing insertion base point (used when inserted as a block or attached as a reference)', tool: 'base' },
   { aliases: ['LEVELBELOW'], desc: 'Show the level below in grey, lined up by the base points', action: 'levelBelow' },
   { aliases: ['XR', 'XREF', 'XREFS', 'ER', 'EXTERNALREFERENCES'], desc: 'References', action: 'xref' },
   { aliases: ['XA', 'XATTACH'], desc: 'Attach a reference', action: 'xattach' },
@@ -120,6 +122,7 @@ export const CAD_COMMANDS: readonly CadCommand[] = [
   { aliases: ['XCLIP', 'XC'], desc: 'Clip a reference', action: 'xclip' },
   { aliases: ['CROP', 'BCROP'], desc: 'Crop a block: cut it along an outline', tool: 'crop' },
   { aliases: ['LM', 'LAYER', 'LAYERMANAGER', 'LAYMAN', 'LA'], desc: 'Layer palette on or off', action: 'layerManager' },
+  { aliases: ['LAS', 'LAYERSTATE'], desc: 'Layer states: save and restore layers by name', action: 'layerStates' },
   { aliases: ['LAYER N', 'LAYER NEW', '-LAYER N'], desc: 'New layer', action: 'newLayer' },
   { aliases: ['CLAYER'], desc: 'Current layer (CLAYER and a name sets it)', action: 'clayer' },
   { aliases: ['LAYISO'], desc: 'Isolate the layers of the objects picked', action: 'layiso' },
@@ -147,6 +150,7 @@ export const CAD_COMMANDS: readonly CadCommand[] = [
   { aliases: ['CL', 'COPYLEVELS'], desc: "Copy this level's devices to other levels", action: 'copyLevels' },
   { aliases: ['REC', 'RECTANG', 'RECTANGLE'], desc: 'Rectangle', tool: 'rect' },
   { aliases: ['C', 'CIRCLE'], desc: 'Circle', tool: 'circle' },
+  { aliases: ['DO', 'DONUT'], desc: 'Donut: filled ring or solid dot', tool: 'donut' },
   { aliases: ['A', 'ARC'], desc: 'Arc, 3 points', tool: 'arc' },
   { aliases: ['POL', 'POLYGON'], desc: 'Polygon', tool: 'polygon' },
   { aliases: ['EL', 'ELLIPSE'], desc: 'Ellipse', tool: 'ellipse' },

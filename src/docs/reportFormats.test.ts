@@ -137,12 +137,13 @@ describe('the same value reads the same in every report', () => {
   const kw = String(fig.power(rootSum.connectedKw));
   const ib = String(fig.current(run.results.find((r) => r.feeder.id === 'INC-GF')!.ib));
   const textOf = (xml: string) => xml.replace(/<[^>]+>/g, ' ');
+  const numberCell = (v: string) => new RegExp(`<td class="n"(?: style="--[^"]*")?>${v}</td>`);
 
   it('in the PDFs', () => {
     expect(kw).toMatch(/,/);
-    expect(buildReportHtml(p)).toContain(`<td class="n">${kw}</td>`);
-    expect(buildReportHtml(p)).toContain(`<td class="n">${ib}</td>`);
-    expect(buildStudyReportHtml(p, scope, sections, { title: 'T' }, {}, { designBasis: true, results: true, data })).toContain(`<td class="n">${kw}</td>`);
+    expect(buildReportHtml(p)).toMatch(numberCell(kw));
+    expect(buildReportHtml(p)).toMatch(numberCell(ib));
+    expect(buildStudyReportHtml(p, scope, sections, { title: 'T' }, {}, { designBasis: true, results: true, data })).toMatch(numberCell(kw));
     expect(buildVdReportHtml(p, vdRows(p, vdCandidates(p).map((f) => f.id)), 'Entire system')).toContain(ib);
     expect(conceptReportHtml(conceptReport(p))).toContain(`${kw} kW`);
   });

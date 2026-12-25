@@ -18,10 +18,53 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.644', date: '2026-12-25',
+    version: '2.654', date: '2026-12-25',
     items: [
       { title: 'System diagram: one drawing style', text: 'The SLD always uses IEC symbols with the panel frames, summary boxes and way numbers, so its IEC / Icons and DEWA buttons are gone. A project saved with simple icons or without the frames opens in this style.' },
       { title: 'System diagram: breaker symbols always drawn', text: 'A breaker or isolator keeps its symbol when the project has fault marks and its Icm is blank. After a study is turned into a full project, a small ? stands beside each device still to be chosen, until its rating or Icu is typed.' }
+    ]
+  },
+  {
+    version: '2.653', date: '2026-12-25',
+    items: [
+      { title: 'Floor earthing: one sheet and one table for equal floors', text: 'Floors with the same earthing now share one sheet and one short table, with xx for the level number, even when a different floor lies between them. The drawing set check says when a set has a floor earthing sheet too many. The earth conductors of the panels no longer cross each other below the bar.' }
+    ]
+  },
+  {
+    version: '2.652', date: '2026-12-25',
+    items: [
+      { title: 'Design CAD: DONUT, BASE and ATTDISP', text: 'DO draws a filled ring or solid dot for junctions and earth points. BA sets the base point used when the drawing is inserted or attached. ATTDISP shows block attributes as normal, all on or all off; attributes marked invisible in an opened drawing are now hidden unless it is ON.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.651', date: '2026-12-25',
+    items: [
+      { title: 'Design CAD: LAYERSTATE command', text: 'Type LAS or LAYERSTATE to open the layer palette with its saved layer states, ready to save or restore one.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.650', date: '2026-12-25',
+    items: [
+      { title: 'Project settings in six small tabs', text: 'Project settings is now a small window with six tabs: General, Cables, Faults & motors, Sizing, Forms and Load schedule. It keeps one size on every tab, and Save is always in view. Before, the tab bar could disappear and hide the sizing, form and load schedule settings.' }
+    ]
+  },
+  {
+    version: '2.649', date: '2026-12-25',
+    items: [
+      { title: 'MV ring cable sections', text: 'MV side → Grid & generators has a RING SECTIONS grid under the loops: the length, cable and rating between each pair of RMUs, the current in each section and the worst case with one section out. A closed ring now shows its current each way, and when every section has a rating they take the place of the loop\'s overload check. Loops with a length and a clear cable text are calculated without typing anything.' },
+      { title: 'Fault level at each RMU', text: 'The RMUs tab has a new column, kA AT RMU: the level through the ring cables in normal running, from the grid supply only. The rating check still uses the level at the supply busbar.' }
+    ]
+  },
+  {
+    version: '2.648', date: '2026-12-25',
+    items: [
+      { title: 'Specification: sections in groups', text: 'The section list is now in groups (General, Supply and MV, LV distribution and so on), one open at a time, so a long specification needs no scrolling to find a section. Each group shows how many of its sections are included and how many project values are missing. Find a section by its title, or go to the previous or next one under the page. The groups do not print and change no numbers.' }
+    ]
+  },
+  {
+    version: '2.647', date: '2026-12-25',
+    items: [
+      { title: 'Reports: numbers in the middle of their column', text: 'The number columns of the PDF reports and schedules stand in the middle, with the decimal points in one line. Amounts in the BOQ and the variation orders stay on the right.' }
     ]
   },
   {
