@@ -322,3 +322,23 @@ it('prints the legend of the earthing riser in black, in the sheet column too', 
   expect(col.legendItems!.map((i) => i.draw(0, 0)).join('')).not.toMatch(/#1a7f37/i);
   expect(col.svg).not.toMatch(/#1a7f37/i);
 });
+
+describe('fire-rated feeders on the floor earthing sheet', () => {
+  const sheet = (cableType?: string) => {
+    const r = tower(1);
+    const extra = { ...r.project.boards.find((b) => b.id === 'SMDB-0')!, id: 'SMDB-F', name: 'Fire SMDB' };
+    const to = r.project.feeders.find((f) => f.feedsBoardId === 'SMDB-0')!;
+    const p: Project = { ...r.project, boards: [...r.project.boards, extra], feeders: [...r.project.feeders, { ...to, id: 'F-SMDB-F', feedsBoardId: 'SMDB-F', cableType }] };
+    return { svg: earthFloorDrawing(p, r.buildingId, { mono: true }).svg, cpc: cpcOf(to) };
+  };
+  it('marks FR on the fire-rated feeder and its earth conductor only', () => {
+    const { svg, cpc } = sheet('FR BS 8491');
+    expect(svg.match(/>4C 120 mm² FR · 8 m</g)).toHaveLength(1);
+    expect(svg.match(/>4C 120 mm² · 8 m</g)).toHaveLength(1);
+    expect(svg.match(new RegExp(`>1C ${cpc} mm² Cu G/Y FR<`, 'g'))).toHaveLength(1);
+    expect(svg.match(new RegExp(`>1C ${cpc} mm² Cu G/Y<`, 'g'))).toHaveLength(1);
+    expect(svg.match(new RegExp(`>1C ${cpc} mm² G/Y FR<`, 'g'))).toHaveLength(1); // on the drawing
+    expect(svg).toContain('4. FR = FIRE-RATED FEEDER');
+  });
+  it('is unchanged without a fire-rated feeder', () => expect(sheet().svg).not.toMatch(/\bFR\b/));
+});

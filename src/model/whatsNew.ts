@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.627', date: '2026-12-25',
+    items: [
+      { title: 'Floor earthing sheet: fire-rated feeders marked FR', text: 'The panel earthing schedule and the drawing above it now mark a fire-rated feeder and its earth conductor FR, as the feeder schedule does, with a note on the sheet.' }
+    ]
+  },
+  {
     version: '2.626', date: '2026-12-25',
     items: [
       { title: 'SLD: no Icu on isolators and non-automatic incomers', text: 'On the SLD, an isolator or a non-automatic MCCB as a board’s incomer no longer prints a breaking capacity (Icu): it has no trip and does not break a fault. An MCCB or ACB that trips keeps it.' }
