@@ -18,10 +18,16 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.644', date: '2026-12-25',
+    version: '2.646', date: '2026-12-25',
     items: [
       { title: 'Board sheets: the load schedule prints in full', text: 'On a board with an RCBO on every circuit, the last ways and the total rows of the load schedule were cut off at the title block. The sheet now leaves the room that the wrapped device text needs.' },
       { title: 'Single line diagram: transformer earth labels clear of the panel frame', text: 'When the panel frame reaches up to the N EARTH and BODY EARTH labels, they now stand beside their earth symbols, so the dashed line no longer crosses them.' }
+    ]
+  },
+  {
+    version: '2.641', date: '2026-12-25',
+    items: [
+      { title: 'Load schedule forms: no stray boxes in the PDF', text: 'The heading and foot of the load distribution schedule and the MD, riser and TCL forms print only the lines the Excel form has. The empty boxes along the PROJECT row are gone.' }
     ]
   },
   {
