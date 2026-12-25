@@ -121,6 +121,13 @@ const CHANGEOVER_LEFT = 1, CHANGEOVER_RIGHT = 2;
 const BUS_HALF = LEAF_W * 0.38, FRAME_OUT = 7;
 /** How far inside its slot a panel frame starts (≈ 9): neighbouring frames keep twice this between them. */
 const FRAME_INSET = LEAF_W / 2 - BUS_HALF - FRAME_OUT;
+/** A framed panel's name box: its narrowest, and its gap right of the incoming line on a panel with no room for it on the left. */
+export const NAME_BOX_MIN = 96, NAME_BOX_MAX = 139, NAME_BOX_GAP = 10;
+/** Width of a name box that stands right of the incoming line: at least its name. */
+const nameBoxNeed = (b: Board) => Math.min(NAME_BOX_MAX, Math.max(NAME_BOX_MIN, textWidth(b.id, 11, true) + 14));
+/** No room for the name box left of the incoming line (one outgoing way): it stands right of the line. A changeover has
+ * two incomers and keeps it on the left. */
+export const nameBoxRight = (n: { board: Board; x: number; busX1: number }) => !isInterlocked(n.board) && n.x - n.busX1 - 7 < NAME_BOX_MIN;
 /** Room between the end of a label and the frame line. */
 const FRAME_PAD = 6;
 /** Room between the end of a root's supply / earth labels and the next root's slot. */
@@ -350,7 +357,7 @@ export function layoutSystem(project: Project, extraY = 0, opts: LayoutOptions =
     // Its slots (more when a sub-board below took more), and with a frame, room for the frame before the next panel.
     let right = Math.max(left + units(board.id, new Set()) * LEAF_W, cursor + (co ? CHANGEOVER_RIGHT * LEAF_W : 0), node.busX2 + LEAF_W / 2 - half);
     if (opts.frames && !node.terminal) {
-      const x2 = Math.max(node.busX2 + FRAME_OUT, genX !== undefined ? genX + CO_GEN_REACH : -Infinity, reach + FRAME_PAD, x + incomerReach(whole, board) + FRAME_PAD);
+      const x2 = Math.max(node.busX2 + FRAME_OUT, genX !== undefined ? genX + CO_GEN_REACH : -Infinity, reach + FRAME_PAD, x + incomerReach(whole, board) + FRAME_PAD, nameBoxRight(node) ? x + NAME_BOX_GAP + nameBoxNeed(board) + FRAME_PAD : -Infinity);
       node.frame = { x1: node.busX1 - FRAME_OUT, x2 };
       right = Math.max(right, x2 + FRAME_INSET);
       frameEnd[depth] = x2;
