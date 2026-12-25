@@ -9,14 +9,15 @@ export { pathPoints } from './svgPath';
  * styles written in, every colour turned into black-on-white, and on-screen-only parts such as the check-status dots and
  * the Colour by → Supply colours removed. */
 
-const STYLE_PROPS = ['stroke', 'stroke-width', 'stroke-dasharray', 'fill', 'opacity', 'font-size', 'font-weight', 'font-family', 'text-anchor', 'display', 'writing-mode'];
-const DROP = '.bus-hit, .sel-ring, title, .grid-bg, .status-dot';
+const STYLE_PROPS = ['paint-order', 'stroke-linejoin', 'stroke', 'stroke-width', 'stroke-dasharray', 'fill', 'opacity', 'font-size', 'font-weight', 'font-family', 'text-anchor', 'display', 'writing-mode'];
+const DROP = '.bus-hit, .sel-ring, title, .grid-bg, .status-dot, .screen-bar';
 /** Marks in a status colour on screen (revision clouds, cable references, circuits that fail a check), the
  * way numbers (muted and faded on screen) and the MV cables (accent colour, faded on screen) that print solid black,
  * like the rest of the drawing. */
 const PRINT_BLACK = '.rev-cloud path, .cable-ref-c, .ln.warn, .ln.bad, .load.warn, .load.bad, .icon.warn *, .icon.bad *, .way-no, .ln.mv';
 /** Fills tinted on screen with a mix of two theme colours, which the palette cannot map (the RMU box): white on paper. */
 const PRINT_WHITE = '.rmu-box';
+const HALO: Record<string, string> = { 'paint-order': 'stroke', 'stroke-linejoin': 'round', stroke: '#ffffff', 'stroke-width': '3px' };
 /** Lines in the muted colour that stay grey on paper (the dashed panel frames); every other muted line prints black. */
 const PRINT_GREY = '.frame-ln';
 /** Colours shown on screen only (Colour by → Supply): taken off while the styles are read, so the drawing prints as drawn. */
@@ -67,7 +68,7 @@ function printableSvgDark(live: SVGSVGElement, width: number, height: number): s
   src.forEach((el, i) => {
     const out = dst[i] as SVGElement;
     const cs = getComputedStyle(el);
-    const black = el.matches(PRINT_BLACK);
+    const black = el.matches(PRINT_BLACK), halo = el.hasAttribute('data-print-halo');
     const style = STYLE_PROPS.map((p) => {
       let v = cs.getPropertyValue(p);
       if (!v) return '';
@@ -80,6 +81,8 @@ function printableSvgDark(live: SVGSVGElement, width: number, height: number): s
       // Faded text and lines come out soft (rasterised) in the PDF, so solid black marks print at full opacity.
       if (p === 'opacity' && black) v = '1';
       if (p === 'font-family') v = 'Arial, Helvetica, sans-serif';
+      // Small text that a frame or cable passes behind: a white edge under the letters keeps it readable on paper.
+      if (halo && p in HALO) v = HALO[p];
       return `${p}:${v}`;
     }).filter(Boolean).join(';');
     out.setAttribute('style', style);

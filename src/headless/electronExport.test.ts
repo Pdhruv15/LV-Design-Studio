@@ -96,6 +96,19 @@ describe('PDF reports and drawing sheets through Electron', () => {
     await expect(run('export_dxf', { project: 'Villa', drawing: 'sld', sheets: ['E-XXX-9'] })).rejects.toThrow(/No sheet E-XXX-9/);
   });
 
+  it('makes the drawing set as one PDF, or only the chosen sheets', async () => {
+    const p = await run('export_drawings_pdf', { project: 'Villa' });
+    expect(p).toMatchObject({ mode: 'preview', written: false });
+    expect(p.files).toHaveLength(1);
+    expect(p.files[0].file).toMatch(/drawing-set\.pdf$/);
+    await run('export_drawings_pdf', { project: 'Villa', mode: 'export', approvedBy: 'A. Engineer' });
+    expect(vi.mocked(runInRenderer).mock.calls[0][0]).toMatchObject({ kind: 'sheets-pdf', only: undefined });
+    const earthing = villa.drawingSet!.sheets.find((s) => s.kind === 'earthing')!;
+    await run('export_drawings_pdf', { project: 'Villa', types: ['earthing'], mode: 'export', approvedBy: 'A. Engineer' });
+    expect(vi.mocked(runInRenderer).mock.calls[1][0]).toMatchObject({ kind: 'sheets-pdf', only: [earthing.id] });
+    await expect(run('export_drawings_pdf', { project: 'Villa', sheets: ['E-XXX-9'] })).rejects.toThrow(/No sheet E-XXX-9/);
+  });
+
   it('says what is needed when there is no Electron; HTML and the earthing DXF still work', async () => {
     vi.mocked(findRenderer).mockReturnValue({ missing: 'it needs Electron: npm install' });
     await expect(run('export_report', { project: 'Villa', report: 'calc-report', format: 'pdf' })).rejects.toThrow(/A PDF cannot be made here: it needs Electron.*format html/);

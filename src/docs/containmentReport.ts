@@ -13,7 +13,7 @@ export function containmentReportHtml(project: Project, i: ContainmentInput, r: 
   const body = `<style>
   h1 { font-size: 14pt; margin: 0 0 2mm; }
   h2 { font-size: 10pt; margin: 4mm 0 1.5mm; color: #000; border-bottom: 0.8pt solid #000; text-transform: none; letter-spacing: 0; } .m { color: #444; }
-  table { width: 100%; border-collapse: collapse; margin-bottom: 2mm; } th, td { border: 0.3pt solid #999; padding: 1mm 1.8mm; text-align: left; } thead th { background: #f2f2f2; color: #000; } th.k { background: #f2f2f2; width: 32%; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 2mm; } th, td { border: 0.3pt solid #999; padding: 1mm 1.8mm; text-align: left; } thead th { background: #f2f2f2; color: #000; } th.k { background: #f2f2f2; width: 32%; text-transform: none; letter-spacing: normal; color: #000; }
   .big { font-size: 12pt; font-weight: 700; } svg { width: 100%; max-height: 85mm; color: #000; }
   </style>
   <h1>${esc(CONTAINMENT_LABEL[r.type])}${i.title ? ` — ${esc(i.title)}` : ''}</h1>

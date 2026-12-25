@@ -457,7 +457,7 @@ export interface LaResult {
   mdKva: number;
   vaPerM2: number;
   inBand: boolean;
-  tx?: { count: number; kva: number; duty: number }; // count includes the N+1 unit
+  tx?: { count: number; kva: number; duty: number }; // count includes the N+1 unit; the option picked in the Use column, else the app's rule
   txSizes: number[];
   generatorKw: number; // essential demand
   generatorKvaRequired: number;
@@ -558,7 +558,9 @@ function supplyFigures(a: LoadAssessment, categories: LaCategory[], base: Pick<L
   const load = (sup.maxLoadingPct || 100) / 100;
   const allowed = txSizes.filter((z) => z <= (sup.maxTxKva || Infinity));
   let tx: LaResult['tx'];
-  if (mdKva > 0 && allowed.length) {
+  const picked = a.txStage?.duty, pickedKva = picked && picked >= 1 ? txSizes.find((z) => z * picked * load >= mdKva) : undefined;
+  if (mdKva > 0 && picked && pickedKva) tx = { count: sup.redundancy === 'N+1' ? picked + 1 : picked, kva: pickedKva, duty: picked };
+  else if (mdKva > 0 && allowed.length) {
     for (let n = 1; n <= 20 && !tx; n++) {
       const kva = allowed.find((z) => z * n * load >= mdKva);
       if (kva) tx = { count: sup.redundancy === 'N+1' ? n + 1 : n, kva, duty: n };

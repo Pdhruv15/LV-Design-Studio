@@ -304,7 +304,7 @@ export function sizeRiser(project: Project, r: BusRiser, data: BusbarData = proj
   else if (fault !== undefined && type && type.icwKa < fault) notes.push(`Fault at ${r.sourceBoardId} is ${fig.fault(fault)} kA — above the busway's Icw ${type.icwKa} kA; take the next rating or a current-limiting breaker`);
   if (r.floorHeights === 'levels' && !fromLevels) notes.push('Floor heights: a floor has no level in Building information, or is below the source board — one height for all is used');
   notes.push(...demandNotes, ...tapOffNotes);
-  if (diversityRule === 'typed') notes.push(`Diversity ${diversity} (typed)`);
+  if (diversityRule === 'typed') notes.push(`Diversity ${diversity} (typed)${project.panelDiversityInIb && allBoards ? " on top of the boards' own calculated demand" : ''}`);
   else if (diversityRule === 'forms') notes.push('Diversity 1.0: each tap-off at its maximum demand on its MD form (TCL × DF)');
   else if (allBoards) notes.push(`Riser diversity ${diversity} (IEC 61439, ${tapOffs} tap-offs) on top of the boards' maximum demand on their MD forms`);
   else notes.push(`Diversity ${diversity} for ${tapOffs} tap-offs (IEC 61439-6)`);

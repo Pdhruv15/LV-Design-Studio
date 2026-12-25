@@ -4,6 +4,13 @@ import { buildSldSheetHtml } from './sldSheet';
 import { sampleProject } from '../data/sampleProject';
 
 describe('SLD abbreviations', () => {
+  it('takes G for a generator only as the text of the symbol, and explains MET', () => {
+    const keys = (t: string) => abbreviationsIn(`<svg>${t}</svg>`).map(([k]) => k);
+    expect(keys('<text>4C 95 mm² G/Y AS ECC</text><text>LEVEL G</text>')).not.toContain('G');
+    expect(keys('<text>G</text>')).toContain('G');
+    expect(keys('<text>MET</text>')).toContain('MET');
+  });
+
   it('lists only the abbreviations used in the drawing text', () => {
     const svg = '<svg><text>MDB-1</text><text>CT 1600/5A · ELR</text><text>4C × 240mm² XLPE</text><g><text>ACB</text></g></svg>';
     const a = abbreviationsIn(svg).map(([k]) => k);

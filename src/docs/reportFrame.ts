@@ -201,7 +201,7 @@ export const COVER_CSS = `
     .cover-logo { max-height: 15mm; max-width: 60mm; flex: none; }
     .cover-sub { font-size: 8pt; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: ${P.ink2}; margin: 3mm 0 1mm; }
     .cover table { border-collapse: collapse; width: 100%; font-size: ${P.table}; margin: 0; }
-    .cover th, .cover td { border: ${P.thin} solid ${P.rule}; padding: 0.75mm 1.6mm; text-align: left; vertical-align: top; }
+    .cover th, .cover td { border: ${P.thin} solid ${P.rule}; padding: 0.75mm 1.6mm; text-align: left; vertical-align: middle; }
     .cover thead th { background: ${P.fill}; font-weight: 700; }
     .cover .meta th { width: 22%; background: none; font-weight: 400; color: ${P.ink2}; }
     .cover .meta th, .cover .meta td { border-width: 0 0 0.3pt 0; border-color: ${P.ruleLight}; }

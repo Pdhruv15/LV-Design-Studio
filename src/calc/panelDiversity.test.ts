@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { boardDemandKw, designCurrentA } from './electrical';
 import { boardTotals } from './summary';
 import { boardPhasePQ } from './loadSchedule';
+import { panelSummary } from './panelDemand';
+import { newRiser, sizeRiser } from './busbar';
 import type { Feeder, Project } from '../types';
 
 const SQRT3 = Math.sqrt(3);
@@ -53,5 +55,37 @@ describe('panel diversity in the incomer current', () => {
     const p = make(true, null, null);
     expect(boardDemandKw(p, 'MDB')).toBeCloseTo(120, 9);
     expect(designCurrentA(p.feeders[0], p)).toBeCloseTo(ib(100), 6);
+  });
+});
+
+describe('panel diversity: one demand on the form, the riser and the network', () => {
+  it('the MD form of every board is its network demand', () => {
+    const p = make(true);
+    for (const b of p.boards) expect(panelSummary(p, b).mdlKw).toBeCloseTo(boardDemandKw(p, b.id), 0);
+    // Not connected load x the main board's own factor (170 x 0.9 = 153 kW).
+    expect(panelSummary(p, p.boards[0]).mdlKw).toBeCloseTo(90, 0);
+  });
+  it('option off: the form stays TCL x the typed factor', () => {
+    const p = make(undefined);
+    expect(panelSummary(p, p.boards[0])).toMatchObject({ tclKw: 170, df: 0.9 });
+  });
+  it('a busbar riser takes a floor at its board’s calculated demand', () => {
+    const p = make(true);
+    const r = sizeRiser(p, { ...newRiser('R1', 'MDB'), diversity: 0.9, floors: [{ id: 'L1', name: 'L1', boardId: 'SMDB' }] });
+    expect(r.connectedKw).toBeCloseTo(80, 0);
+    expect(r.notes).toContain("Diversity 0.9 (typed) on top of the boards' own calculated demand");
+    // A typical floor with two factored boards below its own: both factors count.
+    const three: Project = { ...p, boards: [...p.boards, { id: 'FLAT', name: 'Flat', upstreamId: 'SMDB', mdDemandFactor: 0.5 }],
+      feeders: [...p.feeders, feeder({ id: 'INF', boardId: 'SMDB', feedsBoardId: 'FLAT' }), feeder({ id: 'D', boardId: 'FLAT', loadKw: 40 })] };
+    expect(sizeRiser(three, { ...newRiser('R1', 'MDB'), floors: [{ id: 'L1', name: 'L1', boardId: 'SMDB' }] }).connectedKw).toBeCloseTo((100 + 20) * 0.8, 0);
+  });
+  it('the board’s factor reduces its loads, not its capacitor bank', () => {
+    const p: Project = { ...make(true), boards: [{ id: 'MDB', name: 'Main', sourceKva: 1000, mdDemandFactor: 0.5 }],
+      feeders: [feeder({ id: 'A', loadKw: 600, powerFactor: 0.8 }), feeder({ id: 'PFC', loadKw: 0, kvar: 100, cores: 3 })] };
+    // 300 kW, 225 kvar less the whole 100 kvar.
+    expect(boardTotals(p, 'MDB')).toMatchObject({ demandKw: 300 });
+    expect(boardTotals(p, 'MDB').demandKvar).toBeCloseTo(125, 6);
+    const ph = boardPhasePQ(p, 'MDB');
+    expect(ph.R.q + ph.Y.q + ph.B.q).toBeCloseTo(125, 6);
   });
 });

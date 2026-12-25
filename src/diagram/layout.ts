@@ -147,6 +147,8 @@ export interface LayoutOptions {
   endFrameX?: Map<string, { left: number; right: number }>;
   /** Main boards (no upstream) left to right, by id; those not listed follow in project order. */
   rootOrder?: string[];
+  /** The whole project when only part of it is drawn (a sheet, a part shown): busbar risers are sized from it. */
+  whole?: Project;
 }
 
 export function layoutSystem(project: Project, extraY = 0, opts: LayoutOptions = {}): SystemLayout {
@@ -167,10 +169,19 @@ export function layoutSystem(project: Project, extraY = 0, opts: LayoutOptions =
   // has no room there, so it keeps a slot free on its left (as a changeover does for its mains instruments).
   const instrumentSlot = (b: Board) => (b.instruments ?? !b.upstreamId) && !isInterlocked(b) && children(b.id).length + busSpares(b.id).length === 1;
 
+  // A riser drawn with some of its floors keeps the rating, breaker and load of the whole riser.
+  const whole = opts.whole ?? project;
+  const wholeRiser = (g: RiserWayGroup): RiserWayGroup => {
+    const all = groupBoardWays(whole, g.riser.sourceBoardId!).risers.find((x) => x.riser.id === g.riser.id);
+    if (!all) return g;
+    const drawn = new Set(g.tapOffs.map((t) => t.feeder.id));
+    return { ...all, tapOffs: all.tapOffs.filter((t) => drawn.has(t.feeder.id)) };
+  };
   const riserGroupings = new Map<string, ReturnType<typeof groupBoardWays>>();
   for (const r of project.busRisers ?? []) {
     if (r.sourceBoardId && !riserGroupings.has(r.sourceBoardId)) {
       const g = groupBoardWays(project, r.sourceBoardId);
+      if (whole !== project) for (const w of g.ways) if (w.kind === 'riser') w.group = wholeRiser(w.group);
       if (g.risers.length > 0) riserGroupings.set(r.sourceBoardId, g);
     }
   }
@@ -255,21 +266,21 @@ export function layoutSystem(project: Project, extraY = 0, opts: LayoutOptions =
         feeders.push({ feeder: f, x, busY, panelBoardId: child.id });
         boards.push({ board: child, circuits: scheduled(child.id), terminal: true, boxed: true, depth: depth + 1, x, busY: busY + BOX_DY + row, headY: busY + BOX_DY + row, busX1: x, busX2: x });
         xs.push(x);
-        if (opts.frames) reach = Math.max(reach, x + wayReach(project, f, true, opts.cableRefs, opts.iec));
+        if (opts.frames) reach = Math.max(reach, x + wayReach(whole, f, true, opts.cableRefs, opts.iec));
         cursor += LEAF_W;
       } else if (child && !placed.has(child.id)) {
         const w = units(child.id, new Set());
         const { node, right } = place(child, cursor, depth + 1);
         feeders.push({ feeder: f, x: node.x, busY, childBoardId: child.id });
         xs.push(node.x);
-        if (opts.frames) reach = Math.max(reach, node.x + wayReach(project, f, false, opts.cableRefs, opts.iec));
+        if (opts.frames) reach = Math.max(reach, node.x + wayReach(whole, f, false, opts.cableRefs, opts.iec));
         // A sub-board whose frame needed more room than its slots takes it.
         cursor = Math.max(cursor + w * LEAF_W, right);
       } else {
         const x = cursor + LEAF_W / 2;
         feeders.push({ feeder: f, x, busY });
         xs.push(x);
-        if (opts.frames) reach = Math.max(reach, x + wayReach(project, f, true, opts.cableRefs, opts.iec));
+        if (opts.frames) reach = Math.max(reach, x + wayReach(whole, f, true, opts.cableRefs, opts.iec));
         cursor += LEAF_W;
       }
     };
@@ -339,7 +350,7 @@ export function layoutSystem(project: Project, extraY = 0, opts: LayoutOptions =
     // Its slots (more when a sub-board below took more), and with a frame, room for the frame before the next panel.
     let right = Math.max(left + units(board.id, new Set()) * LEAF_W, cursor + (co ? CHANGEOVER_RIGHT * LEAF_W : 0), node.busX2 + LEAF_W / 2 - half);
     if (opts.frames && !node.terminal) {
-      const x2 = Math.max(node.busX2 + FRAME_OUT, genX !== undefined ? genX + CO_GEN_REACH : -Infinity, reach + FRAME_PAD, x + incomerReach(project, board) + FRAME_PAD);
+      const x2 = Math.max(node.busX2 + FRAME_OUT, genX !== undefined ? genX + CO_GEN_REACH : -Infinity, reach + FRAME_PAD, x + incomerReach(whole, board) + FRAME_PAD);
       node.frame = { x1: node.busX1 - FRAME_OUT, x2 };
       right = Math.max(right, x2 + FRAME_INSET);
       frameEnd[depth] = x2;
