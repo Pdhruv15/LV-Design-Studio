@@ -18,9 +18,17 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.630', date: '2026-12-25',
+    version: '2.643', date: '2026-12-25',
     items: [
       { title: 'Floor earthing: one sheet and one table for equal floors', text: 'Floors with the same earthing now share one sheet and one short table, with xx for the level number, even when a different floor lies between them. The drawing set check says when a set has a floor earthing sheet too many. The earth conductors of the panels no longer cross each other below the bar.' }
+    ]
+  },
+  {
+    version: '2.637', date: '2026-12-25',
+    items: [
+      { title: 'Panel tree: three buttons and a fixed width', text: 'The top of the panel tree keeps Add a board, Collapse all / Expand all in one button, and Hide the panel tree, which was cut off before. Indent, Outdent, Move up and Move down are in the right-click menu of a board; their shortcuts and dragging a board work as before. The tree is 175 px wide; a long name ends in … and shows in full when you point at it.' },
+      { title: 'Panel tree: a dot only where a circuit needs attention', text: 'An amber dot after the board name means some circuits need checking, a red one that some fail. Boards that pass or have no results yet show no dot; point at a board to read its status.' },
+      { title: 'MV side: the tree on the left at the same width', text: 'The MV tree is 175 px wide too, and its top keeps Add a substation and Collapse all / Expand all. Edit, move and delete a substation from its right-click menu, or with F2 and Alt+↑ / Alt+↓. A substation shows a dot only when it needs attention, amber or red; point at it to read why.' }
     ]
   },
   {
