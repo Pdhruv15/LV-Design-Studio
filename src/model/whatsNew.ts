@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.601', date: '2026-12-24',
+    items: [
+      { title: 'BOQ quantities agree with the drawings', text: 'The bill of quantities now lists the incomer of every sub-board, the motor starters and the breaker that feeds each busbar riser. Riser floor breakers are counted once, in the tap-off units; single-phase and three-phase boards have separate lines; EV chargers listed on a circuit are counted one by one; the power factor relay is not billed twice; and fire-rated cables get fire-rated earth conductors.' }
+    ]
+  },
+  {
     version: '2.600', date: '2026-12-24',
     items: [
       { title: 'No authority limits until one is chosen', text: 'A project with no design reference is now sized to IEC 60364 only. The cable and breaker limits of an authority apply once its reference is chosen under Standards → Design references.' }
