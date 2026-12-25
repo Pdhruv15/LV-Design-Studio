@@ -120,7 +120,8 @@ describe('the assessment on group sheets', () => {
     const a = withGroups(newAssessment(types[0], { gfaM2: 10000, floors: 6 }));
     const feeders = assessmentFeeders(a);
     expect(feeders.length).toBeGreaterThan(3);
-    const demand = feeders.reduce((x, f) => x + f.kw * f.demandFactor, 0);
+    // Fire and life safety runs on the generator only: its feeders are not in the normal demand.
+    const demand = feeders.filter((f) => !f.life).reduce((x, f) => x + f.kw * f.demandFactor, 0);
     expect(demand).toBeCloseTo(assess(a).sumDemandKw, 1);
   });
   it('groupsFromAssessment keeps the assessment\'s power factor as the group value', () => {

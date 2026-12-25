@@ -15,7 +15,7 @@ import { sldDevices } from '../diagram/sldDevices';
 import { STANDARD_ICU_KA } from './sizing';
 import { earthPitsByDefault } from '../diagram/supplyPoint';
 import { spareRmus } from '../diagram/mvArrangement';
-import { earthingLayout, kindInfo, txUnits } from '../model/earthingPlan';
+import { earthConductorOf, earthingLayout, kindInfo, txUnits } from '../model/earthingPlan';
 import { earthRiserLayout, earthRiserQuantities } from '../model/earthRiser';
 import { parseEarthCable } from './earthRiserCheck';
 import { fmtUpTo } from '../util/format';
@@ -197,7 +197,7 @@ export function buildBom(project: Pick<Project, 'boards' | 'feeders'> & Partial<
       const el = b.earthing?.electrodeM ?? p.earthingPlan?.electrodeM ?? 3;
       // With an earthing schematic, its pits are counted below instead.
       if (!p.earthingPlan) add('I', `earth-pit:${el}`, `Earth pit: ${el} m copper-bonded earth electrode with inspection pit and cover, tested`, 'no', b.earthing?.pits ?? 2, b.id);
-      const mm = b.earthing?.conductorMm2 ?? (inc ? Math.max(16, cpcOf(inc)) : 50);
+      const mm = earthConductorOf(p, b);
       add('I', `met:${mm}`, `Main earth terminal bar with test link; earth conductor 1C × ${mm} mm² Cu/PVC to the pits (length to site)`, 'set', 1, b.id);
     }
     if (b.sourceKva) {
