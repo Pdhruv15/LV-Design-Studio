@@ -1,3 +1,4 @@
+import { txName } from '../model/transformers';
 import { cableTypeOf } from '../model/cableTypes';
 import { STATUS_TEXT } from '../calc/statusText';
 import { boardLocation } from '../model/levels';
@@ -49,7 +50,7 @@ export function equipmentSchedule(project: Project): Schedule {
   for (const b of boardsInSupplyOrder(project)) {
     if (!b.upstreamId && b.sourceKva) {
       rows.push([
-        `TX-${b.id}`, `Transformer for ${b.id}`, 'Distribution transformer', `${b.sourceKva} kVA, ${b.sourceImpedancePct ?? '—'}% Z`,
+        txName(project, b.id) ?? `TX-${b.id}`, `Transformer for ${b.id}`, 'Distribution transformer', `${b.sourceKva} kVA, ${b.sourceImpedancePct ?? '—'}% Z`,
         fig.fault(faultWithUnits(project, b.id, impedanceToBoard(project, b.id)).ikKa), '', '', boardLocation(project, b), '', '', `Utility ${txKv(project, b)} kV`, ''
       ]);
     }
@@ -57,7 +58,7 @@ export function equipmentSchedule(project: Project): Schedule {
     rows.push([
       b.id, b.name, BOARD_KINDS.find((k) => k.value === (b.kind ?? (b.upstreamId ? 'DB' : 'MDB')))?.label ?? '',
       b.ratedCurrentA ? `${b.ratedCurrentA} A` : '', fig.fault(s.faultKA), b.busbarMaterial ?? '', b.ipRating ?? '',
-      boardLocation(project, b), b.manufacturer ?? '', b.model ?? '', b.upstreamId ?? (b.sourceKva ? `TX-${b.id}` : ''), b.spd ? `SPD ${b.spd}` : ''
+      boardLocation(project, b), b.manufacturer ?? '', b.model ?? '', b.upstreamId ?? (b.sourceKva ? txName(project, b.id) ?? `TX-${b.id}` : ''), b.spd ? `SPD ${b.spd}` : ''
     ]);
   }
   return { headers, rows };

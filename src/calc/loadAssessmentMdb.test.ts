@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { newProject } from '../types';
-import { assess, DEFAULT_TYPES, newAssessment, type LoadAssessment } from './loadAssessment';
-import { assessmentFeeders, createMdbFromAssessment, LA_MDB, mdbStep } from './loadAssessmentMdb';
+import { assess, DEFAULT_TYPES, newAssessment, withGroups, type LoadAssessment } from './loadAssessment';
+import { assessmentFeeders, createMdbFromAssessment, LA_MDB, loadTypeOfName, mdbStep } from './loadAssessmentMdb';
 import { boardTotals } from './summary';
 import { boardDemandKva, isEssential } from './sizing';
 import { reconcileLumps } from './loadAssessmentLumps';
@@ -191,5 +191,54 @@ describe('mdbStep', () => {
     const after = mdbStep(reconcileLumps(withLift, a).project, a)!;
     expect(after.inStep).toBe(true);
     expect(after.feedersDemandKw).toBeCloseTo(after.expectedDemandKw, 0);
+  });
+});
+
+describe('group sheets → MDB + feeders', () => {
+  const site = (duty?: number): LoadAssessment => {
+    const a = withGroups(newAssessment(DEFAULT_TYPES[0], { gfaM2: 5000, floors: 3 }));
+    return {
+      ...a, supply: { ...a.supply, coincidence: 1, sparePct: 0, maxLoadingPct: 80, maxTxKva: 2000 }, ...(duty ? { txStage: { duty } } : {}),
+      groups: [
+        { id: 'g1', name: 'Shops', kind: 'units', pf: 0.9, uf: 0.8, df: 1, types: [{ id: 't', label: 'Shop', qty: 10, rows: [{ id: 'a', label: 'Lighting', kw: 40 }, { id: 'b', label: 'HVAC', kw: 80 }] }] },
+        { id: 'g2', name: 'Life safety', kind: 'services', pf: 0.85, uf: 1, df: 0, types: [{ id: 'f', label: 'Plant', qty: 1, rows: [{ id: 'c', label: 'Fire pump', kw: 90, essentialPct: 100 }, { id: 'd', label: 'Stair pressurisation fan', kw: 15, essentialPct: 100 }] }] }
+      ]
+    };
+  };
+
+  it('fire and life safety load (diversity 0) gets essential feeders at full demand and its own load type', () => {
+    const items = assessmentFeeders(site());
+    expect(items.find((x) => x.label.endsWith('Fire pump'))).toMatchObject({ kw: 90, demandFactor: 1, essential: true, loadType: 'fire-pump' });
+    expect(items.find((x) => x.label.endsWith('fan'))).toMatchObject({ kw: 15, demandFactor: 1, essential: true, loadType: 'motor' });
+    expect(items.find((x) => x.label.endsWith('HVAC'))).toMatchObject({ demandFactor: 0.8, loadType: 'hvac' });
+    const ess = items.filter((x) => x.essential).reduce((s, x) => s + x.kw * x.demandFactor, 0);
+    expect(ess).toBeCloseTo(assess(site()).generatorKw, 1);
+  });
+
+  it('those feeders are sized for their load and stay out of the normal demand', () => {
+    const made = createMdbFromAssessment(empty(), site());
+    const pump = made.project.feeders.find((f) => f.name.endsWith('Fire pump'))!;
+    expect(pump.breakerRatingA).toBeGreaterThan(90000 / (Math.sqrt(3) * 400 * 0.85));
+    const s = mdbStep(made.project, site())!;
+    expect(s.inStep).toBe(true);
+    expect(s.feedersDemandKw).toBeCloseTo(s.assessmentDemandKw, 0);
+  });
+
+  it('the option picked in the Use column decides the transformers and the MDBs', () => {
+    expect(assess(site()).tx).toMatchObject({ duty: 1 });
+    expect(assess(site(3)).tx!.duty).toBe(3);
+    expect(createMdbFromAssessment(empty(), site(3)).boardIds).toHaveLength(3);
+    const n1 = site(3); n1.supply = { ...n1.supply, redundancy: 'N+1' };
+    expect(assess(n1).tx).toMatchObject({ duty: 3, count: 4 });
+  });
+
+  it('a pick that no longer has a size on the list falls back to the rule', () => {
+    const a = site(1); a.groups![0].types[0].qty = 60;
+    expect(assess(a).tx!.duty).toBeGreaterThan(1);
+  });
+
+  it('load types come from the name', () => {
+    expect(['Services: Fire pump room lighting', 'Fire pumps: Duty + standby', 'Jockey pump', 'Passenger lifts', 'Rooftop BMU', 'EV chargers', 'Garage ventilation'].map(loadTypeOfName))
+      .toEqual(['lighting', 'fire-pump', 'motor', 'motor', 'general', 'ev', 'hvac']);
   });
 });

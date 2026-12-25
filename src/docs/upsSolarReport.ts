@@ -16,7 +16,7 @@ const CSS = `
   h1 { font-size: 13pt; margin: 0 0 2mm; }
   h2 { font-size: 9.5pt; margin: 4mm 0 1.5mm; color: #000; border-bottom: 0.8pt solid #000; text-transform: none; letter-spacing: 0; }
   table { border-collapse: collapse; width: 100%; margin-bottom: 2mm; } th, td { border: 0.4pt solid #000; padding: 1mm 1.8mm; text-align: left; }
-  th { background: #f2f2f2; width: 42%; font-weight: 600; } td b { font-size: 9pt; }
+  th { background: #f2f2f2; font-weight: 600; } tbody th { width: 34%; } td b { font-size: 9pt; }
   .note { color: #444; font-size: 7.5pt; } .sheet { break-after: page; } .sheet:last-child { break-after: auto; }`;
 const head = (title: string) => `<h1>${esc(title)}</h1>`;
 const rows = (r: [string, string][]) => `<table><tbody>${r.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${v}</td></tr>`).join('')}</tbody></table>`;
@@ -24,7 +24,7 @@ const rows = (r: [string, string][]) => `<table><tbody>${r.map(([k, v]) => `<tr>
 export function buildUpsReportHtml(project: Project, systems: UpsSystem[]): string {
   const pages = systems.map((s) => {
     const r = sizeUps(project, s);
-    const loads = s.boardId || !s.loads.length ? '' : `<h2>Loads</h2><table><thead><tr><th style="width:auto">Load</th><th class="n">Qty</th><th class="n">W each</th><th class="n">VA each</th><th class="n">PF</th></tr></thead><tbody>${s.loads.map((l) => `<tr><td>${esc(l.name)}</td><td class="n">${l.qty}</td><td class="n">${fmtUpTo(l.w)}</td><td class="n">${fmtUpTo(l.va)}</td><td class="n">${fig.ratio(l.pf ?? 0.9)}</td></tr>`).join('')}</tbody></table>`;
+    const loads = s.boardId || !s.loads.length ? '' : `<h2>Loads</h2><table><colgroup><col><col style="width:18mm"><col style="width:22mm"><col style="width:22mm"><col style="width:18mm"></colgroup><thead><tr><th>Load</th><th class="n">Qty</th><th class="n">W each</th><th class="n">VA each</th><th class="n">PF</th></tr></thead><tbody>${s.loads.map((l) => `<tr><td>${esc(l.name)}</td><td class="n">${l.qty}</td><td class="n">${fmtUpTo(l.w)}</td><td class="n">${fmtUpTo(l.va)}</td><td class="n">${fig.ratio(l.pf ?? 0.9)}</td></tr>`).join('')}</tbody></table>`;
     return `<section class="sheet">${head(`UPS & battery sizing — ${s.name}`)}
       <h2>Load</h2>${rows([
         ['Load from', s.boardId ? `Board ${esc(s.boardId)} (its maximum demand)` : 'List of loads (below)'],

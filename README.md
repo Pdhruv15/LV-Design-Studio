@@ -337,8 +337,7 @@ print to PDF), or with `format pdf` as the PDF the app makes. `export_forms_xlsx
 and `export_boq_xlsx` make the Excel workbooks. `export_dxf` makes the earthing
 schematic, or with `drawing sld` the sheets of Reports → Drawings (SLD, DB
 circuit, riser and earthing sheets, the same files as its DXF export;
-`--sheets` / `--types` choose some). `export_drawings_pdf` makes the same sheets
-as one PDF, with the drawing register. Each one first shows a
+`--sheets` / `--types` choose some). Each one first shows a
 preview: the files it would make, failing checks and proposals still waiting.
 Exporting needs `approvedBy` (the engineer's name). It is refused while checks
 fail or proposals wait, unless the engineer sets `exportAnyway`. Files go to

@@ -75,7 +75,7 @@ export function buildVdReportHtml(project: Project, rows: VdRow[], scope: string
   const worst = loadRows.reduce<VdRow | undefined>((w, r) => (Number.isFinite(r.totalPct) && (!w || r.totalPct > w.totalPct) ? r : w), undefined);
   const limits = [...new Set(loadRows.map((r) => r.limitPct))].sort((a, b) => a - b);
   const limitText = limits.length > 1 ? `${n(limits[0], 1)}–${n(limits[limits.length - 1], 1)} % (per cable)` : `${n(limits[0] ?? project.vdLimitPct, 1)} % source to load`;
-  const cls = (h: string) => (NUMERIC.has(h) ? ' class="n"' : '');
+  const cls = (h: string) => (NUMERIC.has(h) || h === 'Motor start (%)' ? ' class="n"' : h === 'Phase' ? ' class="c"' : h === 'Remarks' ? ' class="rem"' : '');
   const panelIds = new Set(loadRows.map((r) => r.from.id));
   const rawCases = vdCases(project);
   const cases = rawCases && loadRows.length > 0 && (scope === 'Entire system' || rawCases.generation.some((id) => panelIds.has(project.feeders.find((f) => f.id === id)?.boardId ?? '')))
@@ -105,18 +105,18 @@ export function buildVdReportHtml(project: Project, rows: VdRow[], scope: string
   ].sort((a, b) => (a.st === b.st ? cmpTotal(a.total, b.total) : a.st === 'bad' ? -1 : 1));
   const shown = attention.slice(0, ATTENTION_MAX);
   const summary = `<div class="sum"><table class="grid">
-    <tr><th>Cables</th><th class="n">Pass</th><th class="n">Warning</th><th class="n">Fail</th></tr>
-    <tr><td>${loadRows.length}</td><td class="n">${t.ok}</td><td class="n">${t.warn}</td><td class="n bad">${t.bad}</td></tr>
+    <thead><tr><th>Cables</th><th>Pass</th><th>Warning</th><th>Fail</th></tr></thead><tbody>
+    <tr><td class="n">${loadRows.length}</td><td class="n">${t.ok}</td><td class="n">${t.warn}</td><td class="n bad">${t.bad}</td></tr>
     <tr><th colspan="2">Highest total</th><td colspan="2" class="n">${worst ? `${fig.pct(worst.totalPct)} % — ${esc(worst.from.id)} / ${esc(worst.feeder.id)}` : '—'}</td></tr>
-    <tr><th colspan="2">Limit</th><td colspan="2" class="n">${esc(limitText)}</td></tr></table>
+    <tr><th colspan="2">Limit</th><td colspan="2" class="n">${esc(limitText)}</td></tr></tbody></table>
     <div class="box"><b>${attention.length ? `Needs attention (${attention.length})` : 'Nothing needs attention — every cable is within the limit'}</b>${shown.length ? `<table class="grid">
-      <tr><th>Cable</th><th>From → to</th><th class="n">This cable (%)</th><th class="n">Upstream (%)</th><th class="n">Total (%)</th><th>Result</th></tr>
-      ${shown.map((a) => `<tr><td>${esc(a.ref)}</td><td>${esc(a.path)}</td><td class="n">${a.vd}</td><td class="n">${a.up}</td><td class="n">${Number.isFinite(a.total) ? String(fig.pct(a.total)) : 'Not calculated'}</td><td class="${a.cellSt}">${statusSpan(REPORT_STATUS_TEXT[a.cellSt])}</td></tr>`).join('')}</table>` : ''}
+      <thead><tr><th>Cable</th><th>From → to</th><th>This cable (%)</th><th>Upstream (%)</th><th>Total (%)</th><th>Result</th></tr></thead><tbody>
+      ${shown.map((a) => `<tr><td>${esc(a.ref)}</td><td>${esc(a.path)}</td><td class="n">${a.vd}</td><td class="n">${a.up}</td><td class="n">${Number.isFinite(a.total) ? String(fig.pct(a.total)) : 'Not calculated'}</td><td class="${a.cellSt} c">${statusSpan(REPORT_STATUS_TEXT[a.cellSt])}</td></tr>`).join('')}</tbody></table>` : ''}
     ${attention.length > ATTENTION_MAX ? `<p class="note">…and ${attention.length - ATTENTION_MAX} more — all ${attention.length} are listed under “Items needing attention” below.</p>` : ''}</div></div>`;
   // Every cable or riser that fails or needs a look, none left out.
   const allItems = attention.length > ATTENTION_MAX ? `<h2>Items needing attention (all ${attention.length})</h2><table class="grid"><thead>
       <tr><th>Cable</th><th>From → to</th><th class="n">This cable (%)</th><th class="n">Upstream (%)</th><th class="n">Total (%)</th><th>Result</th></tr></thead><tbody>
-      ${attention.map((a) => `<tr><td>${esc(a.ref)}</td><td>${esc(a.path)}</td><td class="n">${a.vd}</td><td class="n">${a.up}</td><td class="n">${Number.isFinite(a.total) ? String(fig.pct(a.total)) : 'Not calculated'}</td><td class="${a.cellSt}">${statusSpan(REPORT_STATUS_TEXT[a.cellSt])}</td></tr>`).join('')}</tbody></table>` : '';
+      ${attention.map((a) => `<tr><td>${esc(a.ref)}</td><td>${esc(a.path)}</td><td class="n">${a.vd}</td><td class="n">${a.up}</td><td class="n">${Number.isFinite(a.total) ? String(fig.pct(a.total)) : 'Not calculated'}</td><td class="${a.cellSt} c">${statusSpan(REPORT_STATUS_TEXT[a.cellSt])}</td></tr>`).join('')}</tbody></table>` : '';
 
   const sameLimit = new Set(loadRows.map((r) => r.limitPct)).size <= 1;
   const panels = groupByPanel(loadRows)
@@ -127,7 +127,7 @@ export function buildVdReportHtml(project: Project, rows: VdRow[], scope: string
         .map((r) => {
           const c = vdCells(r);
           const rowSt: ReportStatus = !Number.isFinite(r.totalPct) ? 'data' : r.status;
-          return `<tr>${cols.map((i) => (VD_HEADERS[i] === 'Result' ? `<td class="${rowSt}">${statusSpan(esc(c[i]))}</td>` : `<td${cls(VD_HEADERS[i])}>${esc(c[i])}</td>`)).join('')}</tr>`;
+          return `<tr>${cols.map((i) => (VD_HEADERS[i] === 'Result' ? `<td class="${rowSt} c">${statusSpan(esc(c[i]))}</td>` : `<td${cls(VD_HEADERS[i])}>${esc(c[i])}</td>`)).join('')}</tr>`;
         })
         .join('');
       return `<h2 id="vd-${esc(board.id)}">${destMarker(`vd-${board.id}`, `${board.id} – ${board.name}`)}${esc(board.id)} – ${esc(board.name)}${board.kind ? ` (${esc(board.kind)})` : ''}</h2><table class="grid vd"><thead>${head}</thead><tbody>${lines}</tbody></table>`;
@@ -142,7 +142,7 @@ export function buildVdReportHtml(project: Project, rows: VdRow[], scope: string
   const riseHtml = cases ? (() => {
     const at = (id: string) => (id === cases.boardId ? '' : ` (${id})`);
     const dropSt: ReportStatus = cases.dropOk ? 'ok' : 'bad';
-    const riseCell = cases.riseOk === undefined ? '<td>—</td>' : `<td class="${cases.riseOk ? 'ok' : 'bad'}">${STATUS_TEXT[cases.riseOk ? 'ok' : 'bad']}</td>`;
+    const riseCell = cases.riseOk === undefined ? '<td class="c">—</td>' : `<td class="${cases.riseOk ? 'ok' : 'bad'} c">${STATUS_TEXT[cases.riseOk ? 'ok' : 'bad']}</td>`;
     const genRows = cases.generation
       .map((id) => project.feeders.find((f) => f.id === id))
       .filter((f): f is Project['feeders'][number] => !!f)
@@ -151,13 +151,13 @@ export function buildVdReportHtml(project: Project, rows: VdRow[], scope: string
     return `<h2>Voltage rise (generation)</h2>
 <p class="note">Generation circuits are excluded from load voltage-drop tables and checked for voltage rise at light load (${fmtUpTo(cases.rise.loadPct, 1)} % of full) with full export.</p>
 <table class="grid"><thead><tr><th>Case</th><th>Loads</th><th>Generation</th><th class="n">${esc(cases.boardId)} (%)</th><th class="n">Worst (%)</th><th>Limit</th><th>Result</th></tr></thead><tbody>
-  <tr><td>Drop</td><td>Full (demand factors)</td><td>Off</td><td class="n">${esc(signedPct(cases.drop.boardPct[cases.boardId] ?? 0))}</td><td class="n">${esc(signedPct(cases.drop.worstPct))}${esc(at(cases.drop.worstAt))}</td><td>${esc(fmtUpTo(cases.dropLimitPct, 1))} % drop</td><td class="${dropSt}">${REPORT_STATUS_TEXT[dropSt]}</td></tr>
-  <tr><td>Rise</td><td>Light (${esc(fmtUpTo(cases.rise.loadPct, 1))} % of full)</td><td>Full export</td><td class="n">${esc(signedPct(cases.rise.boardPct[cases.boardId] ?? 0))}</td><td class="n">${esc(signedPct(cases.rise.worstPct))}${esc(at(cases.rise.worstAt))}</td><td>${cases.riseLimitPct !== undefined ? `${esc(fmtUpTo(cases.riseLimitPct, 1))} % rise` : 'No limit set'}</td>${riseCell}</tr>
+  <tr><td>Drop</td><td>Full (demand factors)</td><td>Off</td><td class="n">${esc(signedPct(cases.drop.boardPct[cases.boardId] ?? 0))}</td><td>${esc(signedPct(cases.drop.worstPct))}${esc(at(cases.drop.worstAt))}</td><td>${esc(fmtUpTo(cases.dropLimitPct, 1))} % drop</td><td class="${dropSt} c">${REPORT_STATUS_TEXT[dropSt]}</td></tr>
+  <tr><td>Rise</td><td>Light (${esc(fmtUpTo(cases.rise.loadPct, 1))} % of full)</td><td>Full export</td><td class="n">${esc(signedPct(cases.rise.boardPct[cases.boardId] ?? 0))}</td><td>${esc(signedPct(cases.rise.worstPct))}${esc(at(cases.rise.worstAt))}</td><td>${cases.riseLimitPct !== undefined ? `${esc(fmtUpTo(cases.riseLimitPct, 1))} % rise` : 'No limit set'}</td>${riseCell}</tr>
 </tbody></table>${genRows ? `
 <table class="grid"><thead><tr><th>Ref</th><th>From panel</th><th>Generation</th><th class="n">Export (kW)</th><th>Cable / busduct</th><th class="n">Length (m)</th><th class="n">Terminal rise (%)</th></tr></thead><tbody>${genRows}</tbody></table>` : ''}`;
   })() : '';
 
-  const body = `${PLAIN_CSS}<style>table.vd th, table.vd td { white-space: nowrap; } table.vd td:nth-child(2), table.vd td:last-child { white-space: normal; } .n { text-align: right; }</style>
+  const body = `${PLAIN_CSS}<style>table.vd td { white-space: nowrap; } table.vd th:nth-child(2) { width: 48mm; } table.vd td:nth-child(2), table.vd td.rem { white-space: normal; } .n { text-align: right; }</style>
 ${reportHead(project, 'Voltage drop calculation', project.vdReportDocNo, `Scope: ${scope}`)}
 
 <h2>Results summary</h2>
@@ -176,7 +176,7 @@ ${risers.map((v) => `<h2>Busbar riser ${esc(v.riser.name)} — from ${esc(v.rise
 <p>Design current ${fig.current(v.designA)} A${v.noType ? '' : ` · z = ${fmtFixed(v.zOhmPerM * 1000, 3)} mΩ/m`} · concentrated length ${fmtFixed(v.concentratedM, 1)} m (full current) · distributed length ${fmtFixed(v.distributedM, 1)} m · upstream ${fig.pct(v.upstreamPct)} %<br>
 ${v.noType ? `<b class="bad">Not calculated — no busbar size in the data carries ${fig.current(v.designA)} A. ${STATUS_TEXT.bad}.</b>` : `Top tap-off: floor by floor <b class="${v.status}">${fig.pct(v.exactTopPct)} %</b> · uniformly distributed load check ΔV = √3 · I · z · (Lc + Ld/2): ${fig.pct(v.uniformTopPct)} %`}</p>${v.noType ? '' : `
 <table class="grid"><thead><tr><th>Section</th><th>Part</th><th class="n">Length (m)</th><th class="n">Current (A)</th><th class="n">Vd (%)</th><th class="n">Total at end (%)</th><th>Result</th></tr></thead><tbody>
-${v.segments.map((g) => { const st = g.cumPct > v.limitPct ? 'bad' : g.cumPct > v.limitPct * 0.85 ? 'warn' : 'ok'; return `<tr><td>${esc(g.label)}</td><td>${g.kind}</td><td class="n">${fig.fixed(g.lengthM, 1)}</td><td class="n">${fig.current(g.currentA)}</td><td class="n">${fig.pct(g.vdPct)}</td><td class="n">${fig.pct(g.cumPct)}</td><td class="${st}">${statusSpan(STATUS_TEXT[st])}</td></tr>`; }).join('')}
+${v.segments.map((g) => { const st = g.cumPct > v.limitPct ? 'bad' : g.cumPct > v.limitPct * 0.85 ? 'warn' : 'ok'; return `<tr><td>${esc(g.label)}</td><td>${g.kind}</td><td class="n">${fig.fixed(g.lengthM, 1)}</td><td class="n">${fig.current(g.currentA)}</td><td class="n">${fig.pct(g.vdPct)}</td><td class="n">${fig.pct(g.cumPct)}</td><td class="${st} c">${statusSpan(STATUS_TEXT[st])}</td></tr>`; }).join('')}
 </tbody></table>`}`).join('')}`;
 
   return printDoc(project, { title: `${project.name} — voltage drop calculation`, headRight: 'Voltage drop calculation',

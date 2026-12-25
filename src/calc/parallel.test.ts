@@ -43,7 +43,7 @@ describe('parallel cables', () => {
 
   it('a 1000 A feeder is sized with parallel cables and passes', () => {
     const f: Feeder = { ...incGF, id: 'BIG', feedsBoardId: undefined, name: 'Chiller plant', loadKw: 550, powerFactor: 0.9, demandFactor: 1, lengthM: 50, cableCsaMm2: 240, breakerRatingA: 400 };
-    const p = { ...sampleProject, feeders: [...sampleProject.feeders, f] };
+    const p: Project = { ...sampleProject, designReference: { id: 'builtin-dewa', name: 'DEWA (Dubai)', version: 1, appliedAt: '', values: {} }, feeders: [...sampleProject.feeders, f] };
     const r = recommend(p, f, 'optimise');
     expect(r.parallel).toBeGreaterThan(1);
     // DEWA Table 3 sets the runs here: 3 × 300 mm² carries 1250 A by Iz but the table allows 1200 A.
