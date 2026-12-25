@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.626', date: '2026-12-25',
+    items: [
+      { title: 'SLD: no Icu on isolators and non-automatic incomers', text: 'On the SLD, an isolator or a non-automatic MCCB as a board’s incomer no longer prints a breaking capacity (Icu): it has no trip and does not break a fault. An MCCB or ACB that trips keeps it.' }
+    ]
+  },
+  {
     version: '2.625', date: '2026-12-25',
     items: [
       { title: 'Load assessment: number of substations', text: 'A Substations tab after Transformers spreads the duty transformers over one or more rooms, checks the units per room and the fault level against the LV board rating, and shares each load group between the substations with the loading of each. The standby units chosen there count in the transformer total.' }
