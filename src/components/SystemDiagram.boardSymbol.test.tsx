@@ -17,8 +17,8 @@ const draw = (project: Project) => {
   return host;
 };
 const root = (id: string, extra: Partial<Board> = {}): Board => ({ id, name: id, kind: 'MDB', sourceKva: 1500, sourceImpedancePct: 6, ratedCurrentA: 2500, incomerDevice: 'MCCB-NA', ...extra });
-const project = (boards: Board[], feeders: Feeder[] = [], style: 'dewa' | 'standard' = 'dewa'): Project =>
-  ({ ...sampleProject, boards, feeders, ties: [], earthingPlan: {}, earthPitIds: undefined, drawing: { ...sampleProject.drawing, sldStyle: style } });
+const project = (boards: Board[], feeders: Feeder[] = []): Project =>
+  ({ ...sampleProject, boards, feeders, ties: [], earthingPlan: {}, earthPitIds: undefined, drawing: sampleProject.drawing });
 const n = (el: Element, a: string) => Number(el.getAttribute(a));
 const board = (host: HTMLElement, id: string) => host.querySelector<SVGGElement>(`g.bd[data-lv-id="board:${id}"]`)!;
 const texts = (g: Element) => [...g.querySelectorAll('text')].map((t) => t.textContent);
@@ -31,30 +31,28 @@ const symOf = (g: Element) => {
 };
 
 describe('SLD board with no outgoing ways', () => {
-  for (const style of ['dewa', 'standard'] as const) {
-    it(`ends the incomer on a board symbol with its name, kind and tags beside it (${style})`, () => {
-      const host = draw(project([root('MDB-6')], [], style));
-      const g = board(host, 'MDB-6');
-      const sym = symOf(g);
-      const bottom = n(sym.outline, 'y') + n(sym.outline, 'height');
-      expect(sym.id).toBe('p-mdb');
-      // The outline is 2:1.
-      expect(n(sym.outline, 'width') / n(sym.outline, 'height')).toBeCloseTo(2, 1);
-      // The incomer comes down to where the symbol's lead-in starts; nothing hangs below the symbol.
-      const incomer = [...host.querySelectorAll<SVGLineElement>('g.tx line.ln')].filter((l) => n(l, 'x1') === sym.x && n(l, 'x2') === sym.x);
-      expect(Math.max(...incomer.map((l) => n(l, 'y2')))).toBe(sym.top);
-      for (const l of g.querySelectorAll<SVGLineElement>(':scope > line')) expect(n(l, 'y1')).toBeLessThan(bottom);
-      // No square, busbar or marks of its own: the symbol is the whole drawing.
-      expect(g.querySelector('.board-sym rect.box')).toBeNull();
-      expect(g.querySelectorAll('.board-sym > path, .board-sym > line').length).toBe(0);
-      expect(texts(g)).toEqual(expect.arrayContaining(['MDB-6', 'MDB', 'NO OUTGOING WAYS']));
-      // Every text is right of the symbol, none inside it.
-      for (const t of g.querySelectorAll<SVGTextElement>('text')) {
-        if (t.closest('.acc') || t.closest('.iec')) continue; // the incomer device label, on the line above
-        expect(n(t, 'x')).toBeGreaterThan(sym.x + n(sym.outline, 'width') / 2);
-      }
-    });
-  }
+  it(`ends the incomer on a board symbol with its name, kind and tags beside it`, () => {
+    const host = draw(project([root('MDB-6')], []));
+    const g = board(host, 'MDB-6');
+    const sym = symOf(g);
+    const bottom = n(sym.outline, 'y') + n(sym.outline, 'height');
+    expect(sym.id).toBe('p-mdb');
+    // The outline is 2:1.
+    expect(n(sym.outline, 'width') / n(sym.outline, 'height')).toBeCloseTo(2, 1);
+    // The incomer comes down to where the symbol's lead-in starts; nothing hangs below the symbol.
+    const incomer = [...host.querySelectorAll<SVGLineElement>('g.tx line.ln')].filter((l) => n(l, 'x1') === sym.x && n(l, 'x2') === sym.x);
+    expect(Math.max(...incomer.map((l) => n(l, 'y2')))).toBe(sym.top);
+    for (const l of g.querySelectorAll<SVGLineElement>(':scope > line')) expect(n(l, 'y1')).toBeLessThan(bottom);
+    // No square, busbar or marks of its own: the symbol is the whole drawing.
+    expect(g.querySelector('.board-sym rect.box')).toBeNull();
+    expect(g.querySelectorAll('.board-sym > path, .board-sym > line').length).toBe(0);
+    expect(texts(g)).toEqual(expect.arrayContaining(['MDB-6', 'MDB', 'NO OUTGOING WAYS']));
+    // Every text is right of the symbol, none inside it.
+    for (const t of g.querySelectorAll<SVGTextElement>('text')) {
+      if (t.closest('.acc') || t.closest('.iec')) continue; // the incomer device label, on the line above
+      expect(n(t, 'x')).toBeGreaterThan(sym.x + n(sym.outline, 'width') / 2);
+    }
+  });
 
   it('draws the symbol of its kind', () => {
     const kinds: [string, string][] = [['DB', 'p-db'], ['MCC', 'p-mcc'], ['FP', 'p-fp'], ['UPS', 'p-ups'], ['MC', 'p-mc'], ['MDB', 'p-mdb'], ['EMDB', 'p-emdb']];
@@ -122,8 +120,6 @@ describe('SLD board with no outgoing ways', () => {
     const prev = board(host, 'MDB-6').querySelector<SVGRectElement>('.board-frame rect.frame-ln')!;
     const left = Math.min(...[...earth.querySelectorAll('text, rect')].filter((el) => !el.closest('.tx-earth')).map((el) => n(el, 'x')));
     expect(n(prev, 'x') + n(prev, 'width')).toBeLessThan(left);
-    // Standard style draws no panel frames.
-    expect(draw(project([root('MDB-6')], [], 'standard')).querySelector('.board-frame')).toBeNull();
   });
 
   it('lists its final circuits from the load schedule instead of "no outgoing ways"', () => {
@@ -135,20 +131,18 @@ describe('SLD board with no outgoing ways', () => {
   });
 
   it('keeps each transformer\'s LV earth detail by its own incomer, clear of the previous incomer\'s labels', () => {
-    for (const style of ['dewa', 'standard'] as const) {
-      const host = draw(project([root('MDB-6'), root('MDB-7'), root('MDB-8')], [], style));
-      const xs = ['MDB-6', 'MDB-7', 'MDB-8'].map((id) => symOf(board(host, id)).x);
-      const devs = [...host.querySelectorAll<SVGTextElement>('text.dev')];
-      for (let i = 1; i < 3; i++) {
-        const earth = host.querySelector(`.earth-pit[data-board-id="MDB-${6 + i}"]`)!;
-        const left = Math.min(...[...earth.querySelectorAll('text, rect, line')].filter((el) => !el.closest('.tx-earth'))
-          .map((el) => n(el, el.tagName === 'line' ? 'x1' : 'x')));
-        // Right of the previous incomer's device label and the text beside its board symbol...
-        const dev = devs.find((t) => Math.abs(n(t, 'x') - 10 - xs[i - 1]) < 0.5)!;
-        expect(left).toBeGreaterThan(n(dev, 'x') + textWidth(dev.textContent!, 11, true));
-        // ...and nearer its own incomer than the previous one.
-        expect(xs[i] - left).toBeLessThan(left - xs[i - 1]);
-      }
+    const host = draw(project([root('MDB-6'), root('MDB-7'), root('MDB-8')], []));
+    const xs = ['MDB-6', 'MDB-7', 'MDB-8'].map((id) => symOf(board(host, id)).x);
+    const devs = [...host.querySelectorAll<SVGTextElement>('text.dev')];
+    for (let i = 1; i < 3; i++) {
+      const earth = host.querySelector(`.earth-pit[data-board-id="MDB-${6 + i}"]`)!;
+      const left = Math.min(...[...earth.querySelectorAll('text, rect, line')].filter((el) => !el.closest('.tx-earth'))
+        .map((el) => n(el, el.tagName === 'line' ? 'x1' : 'x')));
+      // Right of the previous incomer's device label and the text beside its board symbol...
+      const dev = devs.find((t) => Math.abs(n(t, 'x') - 10 - xs[i - 1]) < 0.5)!;
+      expect(left).toBeGreaterThan(n(dev, 'x') + textWidth(dev.textContent!, 11, true));
+      // ...and nearer its own incomer than the previous one.
+      expect(xs[i] - left).toBeLessThan(left - xs[i - 1]);
     }
   });
 });

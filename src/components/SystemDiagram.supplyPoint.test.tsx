@@ -7,10 +7,10 @@ import { evaluateProject } from '../calc/electrical';
 import type { Board, Project } from '../types';
 
 const noop = () => {};
-function drawn(project: Project, dewa = false): HTMLElement {
+function drawn(project: Project): HTMLElement {
   const host = document.createElement('div');
   host.innerHTML = renderToStaticMarkup(
-    <SystemDiagram project={{ ...project, drawing: { ...project.drawing, sldStyle: dewa ? 'dewa' : 'standard' } } as Project} results={evaluateProject(project)} hideLegend selectedFeederId={null} selectedBoardId={null} onSelectFeeder={noop} onSelectBoard={noop} />
+    <SystemDiagram project={project} results={evaluateProject(project)} hideLegend selectedFeederId={null} selectedBoardId={null} onSelectFeeder={noop} onSelectBoard={noop} />
   );
   return host;
 }
@@ -20,11 +20,6 @@ const group = (h: Element, id: string) => h.querySelector(`g.tx[data-lv-id="boar
 const base = { id: 'MDB-A', name: 'MDB-A', kind: 'MDB' as const, ratedCurrentA: 200 };
 
 describe('SLD: the supply point of a first board', () => {
-  it('the standard style: lower-case meter cabinet and the assumed fault level', () => {
-    const t = texts(group(drawn(withBoard({ ...base, supply: {} })), 'MDB-A'));
-    expect(t).toEqual(expect.arrayContaining(['meter cabinet', 'Ik″ 25.2 kA assumed']));
-    expect(t).not.toContain('CABLE BY THE SUPPLIER');
-  });
   it('a board fed from outside the project: a chevron marker and "From <name>"', () => {
     const h = drawn(withBoard({ ...base, supply: { fedBy: 'board', fedFrom: 'SMDB-3F', faultKa: 12 } }));
     const g = group(h, 'MDB-A');
@@ -61,11 +56,11 @@ describe('SLD: the supply point of a first board', () => {
     const plain = drawn(withBoard({ ...base, supply: {} }));
     expect(texts(group(plain, 'MDB-A'))).toEqual(expect.arrayContaining(['Source', 'kWh']));
     expect(texts(plain).join('|')).not.toMatch(/DEWA|AUTHORITY/);
-    expect(texts(drawn(withBoard({ ...base, supply: {} }), true).querySelector('g.tx[data-lv-id="board:MDB-A"]')!)).toContain('CABLE BY THE SUPPLIER');
+    expect(texts(drawn(withBoard({ ...base, supply: {} })).querySelector('g.tx[data-lv-id="board:MDB-A"]')!)).toContain('CABLE BY THE SUPPLIER');
   });
 
   it('a source with no meter: no kWh box, one line from the symbol, lines 18 right from y 34; a meter type brings the box back', () => {
-    const h = drawn(withBoard({ ...base, supply: { kind: 'generator', fedFrom: 'Genset 1', ratingA: 400, device: 'ACB', ref: 'G-1' } }), true);
+    const h = drawn(withBoard({ ...base, supply: { kind: 'generator', fedFrom: 'Genset 1', ratingA: 400, device: 'ACB', ref: 'G-1' } }));
     const g = group(h, 'MDB-A');
     expect(texts(g)).toEqual(expect.arrayContaining(['400 A ACB', 'Ik″ 25.2 kA assumed', 'Ref. G-1']));
     expect(texts(g).join('|')).not.toMatch(/meter cabinet|CABLE BY/i);

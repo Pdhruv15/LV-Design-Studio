@@ -30,7 +30,6 @@ export interface DesignDefaults {
   vdLimitPct?: number;
   studySettings?: StudySettings;
   sheet?: DrawingInfo['sheet'];
-  symbols?: DrawingInfo['symbols'];
   pointTemplate?: string;
   autoRun?: boolean;
 }
@@ -107,7 +106,7 @@ export function applyDefaults(p: Project, prefs: Preferences): Project {
     ...clean({ voltageV: d.voltageV, frequencyHz: d.frequencyHz, ambientC: d.ambientC, vdLimitPct: d.vdLimitPct, pointTemplate: d.pointTemplate }),
     studySettings: d.studySettings ? { ...p.studySettings, ...clean(d.studySettings) } : p.studySettings,
     calc: d.autoRun ? { ...p.calc, autoRun: true } : p.calc,
-    drawing: { ...p.drawing, ...clean({ sheet: d.sheet, symbols: d.symbols }) },
+    drawing: { ...p.drawing, ...clean({ sheet: d.sheet }) },
     createdBy: prefs.profile.name || p.createdBy
   };
   return applyProfile(next, prefs.profile, false);
@@ -143,7 +142,6 @@ export function defaultsFromProject(p: Project): DesignDefaults {
     vdLimitPct: p.vdLimitPct,
     studySettings: { ...STUDY_DEFAULTS, ...p.studySettings },
     sheet: p.drawing?.sheet,
-    symbols: p.drawing?.symbols,
     pointTemplate: p.pointTemplate,
     autoRun: !!p.calc?.autoRun
   };
