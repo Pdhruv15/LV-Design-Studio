@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.612', date: '2026-12-25',
+    items: [
+      { title: 'MV ring cable sections', text: 'MV side → Grid & generators has a RING SECTIONS grid under the loops: the length, cable and rating between each pair of RMUs, the current in each section and the worst case with one section out. A closed ring now shows its current each way, and when every section has a rating they take the place of the loop\'s overload check. Loops with a length and a clear cable text are calculated without typing anything.' },
+      { title: 'Fault level at each RMU', text: 'The RMUs tab has a new column, kA AT RMU: the level through the ring cables in normal running, from the grid supply only. The rating check still uses the level at the supply busbar.' }
+    ]
+  },
+  {
     version: '2.611', date: '2026-12-25',
     items: [
       { title: 'RMU rating check counts every MV source', text: 'The kA rating of each RMU is checked against the highest fault level of the MV supply, with the generators, PV, wind and batteries on the MV side. Before, only the grid was counted. Check the RMUs of projects that have such sources.' }
