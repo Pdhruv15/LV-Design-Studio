@@ -22,6 +22,8 @@ export function LoadSubstationsTab({ a, r, onChange }: { a: LoadAssessment; r: L
   if (!x.tx) return <p className="lg-hint">No transformer to spread yet: enter the load, then pick an option on the Transformers tab.</p>;
 
   const n = x.rooms.length;
+  /** Whole kVA in the narrow columns of four or more substations, so no figure is cut off. */
+  const fk = n > 3 ? f0 : f1;
   const setSplit = (key: string, v: 'equal' | number[] | undefined) => {
     const next = { ...st.split };
     if (v === undefined) delete next[key]; else next[key] = v;
@@ -42,18 +44,18 @@ export function LoadSubstationsTab({ a, r, onChange }: { a: LoadAssessment; r: L
   return (
     <div>
       <div style={{ marginBottom: 6 }}><button className="chip" onClick={copy} title="Copies the options and the split as tab-separated text: paste it into Excel">{copied ? 'Copied' : 'Copy as Excel'}</button></div>
-      <table className="lg-table" style={{ maxWidth: 760 }}>
+      <table className="lg-table lg-cells" style={{ maxWidth: 760 }}>
         <thead><tr><th>Setting</th><th>Value</th><th colSpan={2}>Note</th></tr></thead>
         <tbody>
           {basis('Transformers', <b>{x.tx.duty} × {f0(x.tx.kva)} kVA duty</b>, x.tx.picked ? 'chosen on the Transformers tab' : "the app's rule: none is chosen on the Transformers tab yet")}
           {basis('Standby policy', <select className="bi-sel" aria-label="Standby policy" value={laStandbyPolicy(a)} onChange={(e) => set({ standby: e.target.value as LaSsStage['standby'] })}>{STANDBY.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}</select>, 'standby transformers beside the duty units')}
           {basis('Maximum transformers in one room', <CheckedNum value={x.maxPerRoom} shown={String(x.maxPerRoom)} width={58} label="Maximum transformers in one room" rule={{ min: 1, max: 20 }} onSet={(v) => set({ maxPerRoom: Math.round(v) })} />, 'duty and standby; a placeholder, change it as the room allows')}
-          {basis('LV board short-circuit rating', <><CheckedNum value={x.boardKa} shown={String(x.boardKa)} width={58} label="LV board short-circuit rating kA" rule={{ min: 1, max: 300 }} onSet={(v) => set({ boardKa: v })} /> kA</>, 'the busbar that the duty units feed in parallel through the coupler')}
-          {n > 0 && basis('Substation names', x.rooms.map((s, i) => <div key={s.ref}>{s.ref} <input className="bi-text" style={{ width: 170 }} aria-label={`Name of ${s.ref}`} defaultValue={s.name} key={s.name} onBlur={(e) => e.target.value !== s.name && setName(i, e.target.value)} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} /></div>))}
+          {basis('LV board short-circuit rating (kA)', <CheckedNum value={x.boardKa} shown={String(x.boardKa)} width={58} label="LV board short-circuit rating kA" rule={{ min: 1, max: 300 }} onSet={(v) => set({ boardKa: v })} />, 'the busbar that the duty units feed in parallel through the coupler')}
+          {x.rooms.map((s, i) => <tr key={s.ref}><td className="l">Name of {s.ref}</td><td className="l"><input className="bi-text" aria-label={`Name of ${s.ref}`} defaultValue={s.name} key={s.name} onBlur={(e) => e.target.value !== s.name && setName(i, e.target.value)} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} /></td><td className="l" colSpan={2} /></tr>)}
         </tbody>
       </table>
       <div style={{ overflowX: 'auto', marginTop: 10 }}>
-        <table className="lg-table">
+        <table className="lg-table lg-cells">
           <thead><tr><th>Substations</th><th>Duty units per substation</th><th>Standby units</th><th>Total units</th><th>Units in the biggest room</th><th>Room limit</th><th>LV bus fault level kA</th><th>Board rating</th><th>Installed kVA</th><th>Result</th><th>Use</th></tr></thead>
           <tbody>
             {x.options.map((o) => (
@@ -74,19 +76,19 @@ export function LoadSubstationsTab({ a, r, onChange }: { a: LoadAssessment; r: L
           : 'No option passes both limits: pick a row anyway in the Use column, change the limits, or choose more or smaller transformers.'}</p>
       {n > 0 && (
         <div style={{ overflowX: 'auto', marginTop: 10 }}>
-          <table className="lg-table lg-sum" style={n > 4 ? { minWidth: 560 + n * 156 } : undefined}>
+          <table className="lg-table lg-sum lg-cells" style={n > 4 ? { minWidth: 560 + n * 156 } : undefined}>
             <colgroup><col style={{ width: 38 }} /><col style={{ width: n > 3 ? 150 : 170 }} /><col /><col span={n} /><col style={{ width: 54 }} /><col span={2 * n} /><col style={{ width: 138 }} /><col style={{ width: n > 3 ? 90 : 130 }} /></colgroup>
-            <thead><tr><th>Ref</th><th>Group</th><th>Diversified kVA</th>{x.rooms.map((s, i) => <th key={s.ref}>{head(i)} %</th>)}<th>Check</th>{x.rooms.map((s) => <th key={s.ref}>{s.ref} kVA</th>)}{x.rooms.map((s) => <th key={s.ref}>{s.ref} essential kVA</th>)}<th>Basis of the split</th><th>Remarks</th></tr></thead>
+            <thead><tr><th>Ref</th><th>Group</th><th>{n > 3 ? 'Div. kVA' : 'Diversified kVA'}</th>{x.rooms.map((s, i) => <th key={s.ref}>{head(i)} %</th>)}<th>Check</th>{x.rooms.map((s) => <th key={s.ref}>{s.ref} kVA</th>)}{x.rooms.map((s) => <th key={s.ref}>{s.ref} {n > 3 ? <abbr title="Essential">ess.</abbr> : 'essential'} kVA</th>)}<th>Basis of the split</th><th>Remarks</th></tr></thead>
             <tbody>
               {x.lines.map((l) => (
                 <tr key={l.key}>
                   <td>{l.ref}</td>
                   <td className="l">{l.name}{!l.item && l.kind === 'services' && n > 1 && <label className="m" title="Give each item of this group its own share"> <input type="checkbox" aria-label={`Split ${l.name} by item`} checked={l.byItem} onChange={() => toggleItems(l.groupId)} /> by item</label>}</td>
-                  <td className="c">{f1(l.diversifiedKva)}</td>
+                  <td className="c">{fk(l.diversifiedKva)}</td>
                   {l.pct.map((p, i) => <td key={i} className={l.byItem || n === 1 ? 'c' : undefined}>{l.byItem ? '' : n === 1 ? '100' : <CheckedNum value={p} shown={String(+p.toFixed(2))} label={`${l.name} share of SS-${i + 1} %`} rule={{ min: 0, max: 100 }} onSet={(v) => typeShare(l, i, v)} />}</td>)}
                   <td className={`c ${l.ok ? 'ok' : 'warn'}`}>{l.byItem ? '' : l.ok ? '✓' : `${+l.sumPct.toFixed(1)} %`}</td>
-                  {l.kva.map((v, i) => <td key={i} className="c">{f1(v)}</td>)}
-                  {l.essential.map((v, i) => <td key={i} className="c">{f1(v)}</td>)}
+                  {l.kva.map((v, i) => <td key={i} className="c">{fk(v)}</td>)}
+                  {l.essential.map((v, i) => <td key={i} className="c">{fk(v)}</td>)}
                   <td>{l.byItem ? 'By item' : n === 1 ? '' : <select className="bi-sel" style={{ width: '100%' }} aria-label={`Basis of the split of ${l.name}`} value={l.basis} onChange={(e) => pickBasis(l, e.target.value)}>
                     <option value="duty">{basisLabel('duty')}</option><option value="equal">{basisLabel('equal')}</option>
                     {x.rooms.map((s, i) => <option key={s.ref} value={`all:${i}`}>{basisLabel(`all:${i}`)}</option>)}
@@ -94,8 +96,8 @@ export function LoadSubstationsTab({ a, r, onChange }: { a: LoadAssessment; r: L
                   <td><input className="bi-text" aria-label={`Remarks on ${l.name}`} defaultValue={l.remarks} key={l.remarks} onBlur={(e) => e.target.value !== l.remarks && setRemark(l.key, e.target.value)} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} /></td>
                 </tr>
               ))}
-              <tr className="lg-gv"><td>Σ</td><td className="l">Per substation</td><td>{f1(x.diversifiedKva)}</td><td colSpan={n} /><td className={x.allOk ? 'ok' : 'warn'}>{x.allOk ? '✓' : 'check'}</td>{x.rooms.map((s) => <td key={s.ref}>{f1(s.diversifiedKva)}</td>)}{x.rooms.map((s) => <td key={s.ref}>{f1(s.essentialKva)}</td>)}<td colSpan={2} /></tr>
-              {foot('Maximum demand after coincidence and spare (kVA)', (i) => <b>{f1(x.rooms[i].mdKva)}</b>, x.allOk ? `adds up to the site maximum demand ${f1(x.mdKva)} kVA` : 'does not add up to the site: a row above is not 100 %')}
+              <tr className="lg-gv"><td>Σ</td><td className="l">Per substation</td><td>{fk(x.diversifiedKva)}</td><td colSpan={n} /><td className={x.allOk ? 'ok' : 'warn'}>{x.allOk ? '✓' : 'check'}</td>{x.rooms.map((s) => <td key={s.ref}>{fk(s.diversifiedKva)}</td>)}{x.rooms.map((s) => <td key={s.ref}>{fk(s.essentialKva)}</td>)}<td colSpan={2} /></tr>
+              {foot('Maximum demand after coincidence and spare (kVA)', (i) => <b>{fk(x.rooms[i].mdKva)}</b>, x.allOk ? `adds up to the site maximum demand ${f1(x.mdKva)} kVA` : 'does not add up to the site: a row above is not 100 %')}
               {foot(`Capacity of the duty units at ${+x.loadingPct.toFixed(1)} % (kVA)`, (i) => f0(x.rooms[i].capacityKva), `duty units × ${f0(x.tx.kva)} kVA × ${+x.loadingPct.toFixed(1)} %`)}
               {foot('Loading of the allowed capacity', (i) => { const v = x.rooms[i].loading; return <span className={v > 1.0005 ? 'bad' : v >= 0.95 ? 'warn' : undefined}>{pct(v)}</span>; }, 'amber from 95 %, red above 100 %')}
             </tbody>
