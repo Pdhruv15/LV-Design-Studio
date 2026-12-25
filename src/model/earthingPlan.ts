@@ -1,6 +1,7 @@
 import type { Board, Project } from '../types';
 import { mainBoards, txTag } from './transformers';
 import { sizesOf, sizeTransformers, txGenPlanOf } from '../calc/txGen';
+import { STAR_PE_TIME_S, starPointPe } from '../calc/protectiveConductor';
 import { cpcOf } from '../calc/cableTable';
 import { perProject } from '../calc/network';
 import { lightningProtection } from '../calc/lightningProtection';
@@ -67,6 +68,9 @@ export interface EarthPit { id: string; kind: EarthKind; itemKey: string; limitO
 export interface EarthNet { kind: EarthKind; group: string; pits: string[]; items: string[]; limitOhm?: number; effectiveOhm?: number; ok?: boolean }
 export interface EarthCheck { level: 'ok' | 'warn' | 'bad'; text: string }
 export interface EarthLayout { items: EarthItem[]; pits: EarthPit[]; links: [string, string][]; nets: EarthNet[]; checks: EarthCheck[]; electrodeM: number; conductorMm2: number; bonding: string[]; system: (typeof EARTHING_SYSTEMS)[number] }
+
+/** The one name of a board's main earthing terminal, on every drawing: MET-MDB-1. */
+export const metName = (boardId: string) => `MET-${boardId}`;
 
 /** Metal parts bonded to each main earth bar unless the project lists its own. */
 export const DEFAULT_BONDING = ['Room earth bar', 'Cable containment', 'Sprinkler / pipework', 'Ductwork / mechanical'];
@@ -263,6 +267,11 @@ export function earthingLayout(project: Project): EarthLayout {
     checks.push(project.lightning?.bondedToMet
       ? { level: 'ok', text: 'Lightning protection earth bonded to the main earth bar' }
       : { level: 'warn', text: 'Lightning protection earth is not bonded to the main earth bar — confirm that this is intended' });
+  }
+  // A typed star point conductor smaller than its source's earth fault needs.
+  for (const [source, boards] of [['tx', mainBoards(project).filter((b) => b.sourceKva)], ['gen', project.boards.filter((b) => b.standby)]] as const) for (const b of boards) {
+    const pe = starPointPe(project, b, source);
+    if (pe?.typed && pe.mm2 < pe.requiredMm2) checks.push({ level: 'bad', text: `Protective conductor to ${metName(b.id)}: ${pe.mm2} mm² entered, ${Math.ceil(pe.requiredMm2)} mm² needed for ${pe.faultKa.toFixed(1)} kA, ${STAR_PE_TIME_S} s` });
   }
   if (pits.length > 1) checks.push({ level: 'warn', text: 'Layout: keep earth pits at least 6 m apart' });
   return { items, pits, links, nets, checks, electrodeM: plan.electrodeM ?? 3, conductorMm2: plan.conductorMm2 ?? EARTH_CONDUCTOR_MM2, bonding: plan.bonding ?? DEFAULT_BONDING, system: earthingSystemOf(plan.system) };

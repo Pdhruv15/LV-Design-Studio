@@ -390,7 +390,7 @@ export function dbRiserLayout(project: Project, buildingId: string): DbRiserLayo
       cables++;
       const fs = fed.map(feederTo).filter((f): f is Feeder => !!f);
       run.name = `${run.heavy ? 'FR cable' : 'Cable'} C${cables}`;
-      run.type = fs.length ? mixed(fs.map((f) => `${runsOf(f) > 1 ? `${runsOf(f)}× ` : ''}${f.cores}C ${f.cableCsaMm2} mm²`)) : 'Cable';
+      run.type = fs.length ? mixed(fs.map(cableLabelOf)) : 'Cable';
       const amps = [...new Set(fs.map((f) => f.breakerRatingA))].sort((a, b) => a - b);
       run.breaker = !amps.length ? '' : `${fed.length > 1 ? `${fed.length}× ` : ''}${amps.length === 1 ? amps[0] : `${amps[0]}–${amps[amps.length - 1]}`} A`;
     }

@@ -69,6 +69,14 @@ temperature coefficient. Skin and proximity effects are ignored.
 - **Incomer to a sub-board** (ENG-005): each phase conductor uses the downstream board's real and reactive power on that phase. ΔU% = L · (R · P/U0 + X · Q/U0) / n / U0 × 100, and the worst phase is used. For balanced load this equals the three-phase formula. It is a phase-conductor approximation, not an unbalanced load flow, and it ignores neutral displacement.
 - **Cumulative**: the drop at a feeder's end is the sum of the percentage drops of every incomer above it plus its own drop. This is a radial, first-order sum, not a load-flow solution.
 
+## Motor starting current against the breaker
+
+Starting current = full-load current (kW, power factor and board voltage, no demand factor) × the start multiple typed on the
+motor, else its starter's typical value. It is compared with the largest current at which the breaker is sure not to trip at
+once: 3 / 5 / 10 × In for MCB types B / C / D; for an adjustable MCCB or ACB the magnetic setting typed on the circuit, else
+10 × In, less 20 % tolerance. Reaching it marks the circuit "check". The first peak of the inrush, the star-delta changeover
+and the thermal trip during a long start are not checked: use the motor's and the breaker's own data.
+
 ## Short circuit — simplified IEC 60909-0, preliminary
 
 - **Transformer**: |Z| = U² · uk / S. It is split into R and X by the X/R ratio (default 5).
@@ -83,6 +91,7 @@ temperature coefficient. Skin and proximity effects are ignored.
 - **Where the calculated level is printed**: the supply point on the drawing, the calculation report, the design basis, the TCL summary and the incomer line of the maximum-demand form (marked "(calc.)", with its basis in the remarks); a typed level is printed unchanged and a placeholder (assumed) level is not printed on the forms.
 - **Limits of these source models**: one source per first board (no sources in parallel); the minimum fault current of a generator is taken from the same X″d, although its sustained fault current is lower (type the minimum fault level to check disconnection against it); a source of kind utility or other with only a rating, and a generator or inverter source with no rating, keep the placeholder level, marked assumed and not verified. A level calculated from the two models above is marked calculated, not assumed, so the breaking-capacity and busbar checks run. With no allowed load typed, the rated current of a calculated source (S ÷ (√3 · U)) is the allowed load.
 - **Earth-fault disconnection on a calculated source**: for a generator, with no minimum fault level and no Ze typed, Ze is estimated from the sub-transient reactance, which gives a higher current than the sustained one; a disconnection that would pass is then shown as not verified (warning) until the minimum fault level is typed. For any source, with a complete loop, a fault current at or below the device rating cannot trip the device: disconnection is a failure ("will not disconnect").
+- **RMU short-time rating**: checked against the highest fault level of the RMU's MV busbar: the grid alone, or the worst running case with the generators, PV, wind and batteries on the MV side (the cases of the MV switchgear check), as equal I²t over the grid's fault duration. The MV cables to the RMU are left out, which is on the safe side. With no MV source running, the LV side's own contribution (motors, LV generators) is not counted.
 - **Changeover breakers**: both incomers of an interlocked changeover face the normal supply and the standby set, so their breaking capacity is the next standard step above the larger of the two levels (the standby set at X″d 15 %, X/R 10).
 - **OpenDSS export**: a calculated source is exported as a Vsource behind its fault impedance. That is right for the fault study and wrong for a load flow (a small inverter source becomes a large impedance), so the export carries a warning and a comment line for each such source.
 - **Not applied**: the transformer correction factor K_T, motor contribution, and generation in parallel with another source (generation as the only source of a first board is modelled, see above). For this reason the method is described as simplified and preliminary, not a full IEC 60909 study.

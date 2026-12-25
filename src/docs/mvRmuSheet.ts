@@ -1,6 +1,7 @@
 import type { MvLoop, Project, Rmu } from '../types';
 import { RMU_CONFIGS } from '../types';
-import { gridFaultKa, rmuChecks, rmuRecord, rmuSource, rmuTeeOffs, rmuWays, type RmuCheck } from '../calc/hvSupply';
+import { rmuRecord, rmuTeeOffs, rmuWays } from '../calc/hvSupply';
+import { rmuChecks, type RmuCheck } from '../calc/mvChecks';
 import { RMU_INSULATIONS, RMU_OWNERS, RMU_RATED_KVS, RMU_TOFFS } from '../model/hvSupply';
 import { addRmuNamed } from '../model/mvGrow';
 import { loopSummaries, type LoopCheck, type LoopSummary } from '../model/mvLoops';
@@ -134,8 +135,7 @@ export function buildMvRmuSheet(project: Project, opts: MvRmuSheetOptions = {}):
       const canNop = (cfg ? rmuWays(cfg).ring : 2) >= 2;
       const fedBy = project.boards.find((b) => b.rmu?.trim() === name)?.id;
       const ends = sum?.feedLabel ?? '—';
-      const src = rmuSource(project, name);
-      const ik = src && gridFaultKa(src);
+      const ik = checks.get(name)?.faultKa;
       const st = statusFor(name);
       const used = calcLine(name), takes = rmuTeeOffs(project, name);
       const l = line();
