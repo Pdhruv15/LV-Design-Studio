@@ -664,12 +664,12 @@ export function buildSldSheetHtml(project: Project, svg: string, sheet: NonNulla
     .side .abbr { column-count: ${csW >= 150 ? 2 : 1}; }
     .abbr { position: absolute; left: 0; bottom: 0; font-size: ${mm(tm)}; border: ${mm(0.25 * lw)} solid #000; border-left: 0; border-bottom: 0; padding: ${mm(1)} ${mm(2)}; background: #fff; column-count: ${abbr.length > 12 ? 2 : 1}; column-gap: ${mm(4)}; }
     .abbr b { display: block; column-span: all; font-size: ${mm(tm)}; margin-bottom: ${mm(0.5)}; }
-    .abbr div { break-inside: avoid; white-space: nowrap; } .abbr span { display: inline-block; min-width: ${mm(8)}; padding-right: ${mm(1)}; font-weight: 600; }
+    .abbr div { break-inside: avoid; white-space: nowrap; } .abbr span { display: inline-block; min-width: ${mm(10)}; padding-right: ${mm(1.5)}; font-weight: 600; }
     .abbr.abbr-corner { left: auto; right: 3mm; width: ${mm(ABBR_CORNER_W)}; border: ${mm(0.25 * lw)} solid #000; column-count: 1; }
     .abbr.abbr-corner.top { top: 3mm; bottom: auto; }
     .abbr.abbr-corner.bot { top: auto; bottom: ${mm(3 + stripH + noticeH)}; }
     .abbr.abbr-corner div { white-space: normal; display: flex; gap: ${mm(1.5)}; }
-    .abbr.abbr-corner span { flex: none; min-width: ${mm(9)}; padding-right: 0; }
+    .abbr.abbr-corner span { flex: none; min-width: ${mm(10)}; padding-right: 0; }
     .cs { position: absolute; right: 0; top: 0; width: ${mm(csW)}; max-height: 100%; overflow: hidden; border-left: ${mm(0.25 * lw)} solid #000; border-bottom: ${mm(0.25 * lw)} solid #000; background: #fff; font-size: ${mm(tm)}; }
     .cs h5 { margin: 0; padding: ${mm(1)} ${mm(2)}; font-size: ${mm(tm)}; text-align: center; text-decoration: underline; border-bottom: ${mm(0.25 * lw)} solid #000; }
     .cs table { width: 100%; border-collapse: collapse; } .cs td { border-bottom: ${mm(0.15 * lw)} solid #000; padding: ${mm(0.6)} ${mm(1)}; vertical-align: middle; }

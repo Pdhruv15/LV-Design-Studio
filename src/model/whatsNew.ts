@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.605', date: '2026-12-24',
+    items: [
+      { title: 'Drawing sheets: legend, abbreviations and cables of the sheet', text: 'Each sheet\'s cable schedule lists only its own cables. The legend shows the air circuit breaker when an incomer is one, the abbreviations explain MET and list the generator only where one is drawn, and the DB riser names the last board of a typical group and the rating of the changeover breakers.' }
+    ]
+  },
+  {
     version: '2.604', date: '2026-12-24',
     items: [
       { title: 'Command line: the drawing set as PDF', text: 'lvds drawings-pdf saves the sheets of Reports → Drawings as one PDF, the whole set with its register or only the sheets you choose.' }
