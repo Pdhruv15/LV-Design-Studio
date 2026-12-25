@@ -925,7 +925,7 @@ td.gx-sel,.ls td.gx-sel{background:color-mix(in srgb,var(--acc) 22%,transparent)
 .tree-row.copied .tree-id{text-decoration:underline dotted}
 .tree-tw{width:14px;height:14px;display:flex;align-items:center;justify-content:center;color:var(--mut);flex:none;padding:0}
 .tree-dot{width:7px;height:7px;border-radius:50%;background:var(--line);flex:none}
-.tree-dot.ok{background:var(--ok)}.tree-dot.warn{background:var(--warn)}.tree-dot.bad{background:var(--bad)}
+.tree-dot.warn{background:var(--warn)}.tree-dot.bad{background:var(--bad)}
 .tree-id{overflow:hidden;text-overflow:ellipsis;min-width:0}
 .tree-row .m{color:var(--mut);font-size:11px;min-width:0;flex:0 9999 auto;overflow:hidden;text-overflow:ellipsis}
 .tree-grp0 .tree-id{font-weight:600}

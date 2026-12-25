@@ -268,4 +268,16 @@ describe('MV tree', () => {
     expect(node('tx:MDB-1').title).toBe('TX-1 — 1,000 kVA → MDB-1');
     expect(node('gen:MVS-1').title).toContain('Genset 1');
   });
+
+  it('shows a dot only on a substation that needs attention, after its name, with the reason in the title', () => {
+    // SS-1 has two transformers with no load: it passes. SS-2 has one transformer; SS-9 has none.
+    draw();
+    expect(node('ss:SS-1').querySelector('.tree-dot')).toBeNull();
+    expect(node('ss:SS-1').title).toContain('Within the loading limit and N−1');
+    const dot = node('ss:SS-2').querySelector('.tree-dot')!;
+    expect(dot.classList.contains('warn')).toBe(true);
+    expect(node('ss:SS-2').querySelector('.tree-id')!.nextElementSibling).toBe(dot);
+    expect(node('ss:SS-2').title).toContain('One unit: no N−1 cover');
+    expect(host.querySelector('.tree-dot.ok')).toBeNull();
+  });
 });

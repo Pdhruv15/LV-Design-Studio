@@ -201,7 +201,7 @@ export default function MvTree({ project, onChange, onStatus, onPick, onOpenSche
     const grp = n.kind === 'grid' || n.kind === 'loop' || n.kind === 'noloop' || n.kind === 'gens';
     const over = drag?.over === n.id;
     const cls = ['tree-row', grp ? 'tree-grp' : '', grp && depth === 0 ? 'tree-grp0' : '', n.id === sel ? 'on' : '', drag?.name === n.label && n.kind === 'ss' ? 'dragging' : '', over ? (drag?.why ? 'drop-no' : 'drop-ok') : ''].filter(Boolean).join(' ');
-    const full = n.detail ? `${n.label} — ${n.detail}` : n.label;
+    const full = `${n.label}${n.detail ? ` — ${n.detail}` : ''}${n.statusText ? ` · ${n.statusText}` : ''}`;
     return (
       <div key={n.id} role="treeitem" aria-expanded={n.children.length ? open : undefined} aria-selected={n.id === sel}>
         <div
@@ -227,8 +227,8 @@ export default function MvTree({ project, onChange, onStatus, onPick, onOpenSche
           <button className="tree-tw" onClick={(e) => { e.stopPropagation(); if (n.children.length) toggle(n); }} tabIndex={-1} aria-hidden>
             {n.children.length ? (open ? <ChevronDown size={13} /> : <ChevronRight size={13} />) : null}
           </button>
-          {n.status && <span className={`tree-dot ${n.status}`} />}
           <span className="tree-id">{n.label}</span>
+          {(n.status === 'warn' || n.status === 'bad') && <span className={`tree-dot ${n.status}`} />}
           {n.detail && <span className={n.kind === 'tx' ? 'tree-tx' : 'm'}>{n.detail}</span>}
         </div>
         {open && n.children.length > 0 && <div role="group">{n.children.map((c) => row(c, depth + 1))}</div>}
