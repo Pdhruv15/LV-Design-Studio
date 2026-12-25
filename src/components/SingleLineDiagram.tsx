@@ -21,6 +21,7 @@ import { cableTypeOf } from '../model/cableTypes';
 import { deviceKind, devicePoles } from '../diagram/deviceText';
 import { isSinglePhase, nextPhase, phaseTag } from '../model/phases';
 import { splitSld } from '../model/sldScope';
+import { finalWayCount } from '../model/spareWays';
 import { fmtFixed } from '../util/format';
 import { supplyPoint } from '../diagram/supplyPoint';
 import { SourceSym } from '../diagram/sourceSymbol';
@@ -413,7 +414,7 @@ export default function SingleLineDiagram({
           <g className="sld-finals">
             <title>{`${finals.length} final circuits — ${finals.map((r) => circuitRef(r.feeder) ?? r.feeder.id).join(', ')}`}</title>
             <line x1={x} y1="118" x2={x} y2={CARD_Y} className="ln" strokeDasharray="6 4" />
-            <text className="b" x={x + 8} y="160">{finals.length} ways</text>
+            <text className="b" x={x + 8} y="160">{finalWayCount(board, finals.length)} ways</text>
             <text className="m" x={x + 8} y="173">MCB / RCBO</text>
             <rect x={left} y={CARD_Y} width={CARD_W} height="84" rx="6" className="box" strokeDasharray="6 4" />
             <text className="b" x={left + 8} y={CARD_Y + 19}>FINAL CIRCUITS</text>

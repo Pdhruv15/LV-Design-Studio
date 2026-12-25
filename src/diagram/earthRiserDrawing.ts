@@ -4,6 +4,7 @@ import type { DrawnFurniture } from './dbRiserDrawing';
 import { earthRiserLayout, floorGroups, floorIndex, formatPanelConductors, riserLaneVerticalM, riserPages, type EarthRiserBoard, type EarthRiserFloor, type EarthRiserLayout, type RiserRow } from '../model/earthRiser';
 import { fmtUpTo } from '../util/format';
 import { runsOf } from '../calc/electrical';
+import { cableTypeOf } from '../model/cableTypes';
 import { earthSheetNo } from '../model/boardEarth';
 import { earthingLayout } from '../model/earthingPlan';
 import { pitTags } from './earthingDrawing';
@@ -304,6 +305,9 @@ export function earthFloorDrawing(project: Project, buildingId: string, opts: Ea
   const BOX_W = 150, BOX_H = 44, PITCH = 186, BX0 = 330, TOP = 80;
   const f: EarthRiserFloor | undefined = g?.floors[0];
   const boards = f?.boards ?? [];
+  // Marks a fire-rated incoming feeder, and its earth conductor with it.
+  const isFr = (b: EarthRiserBoard) => !!b.feeder && cableTypeOf(project, b.feeder).fireRated;
+  const frText = (b: EarthRiserBoard) => (isFr(b) ? ' FR' : '');
   const W = Math.max(BX0 + boards.length * PITCH + 40, 150 + Math.max(0, (g?.floors[0]?.febs.length ?? 1) - 1) * 260 + 140, 1200);
   if (!g || !f) {
     out.push(text(W / 2, TOP + 40, 'No panels on any level of this building — set each panel’s Level in its properties', `text-anchor="middle" fill="${RED}" font-weight="bold"`));
@@ -329,7 +333,7 @@ export function earthFloorDrawing(project: Project, buildingId: string, opts: Ea
     const px = xOf.get(b.board.id)! + BOX_W / 2;
     kidsOf(b.board.id).forEach((c, i) => {
       const cx = xOf.get(c.board.id)! + BOX_W / 2 - 18, ly = barY + 22 + i * 14;
-      out.push(path(`M${px + 6 + i * 4} ${barY + 7} V${ly} H${cx} V${barY + 7}`, 1.2), text(cx + 4, ly - 3, `${runsText(c)}1C ${c.cpcMm2 ?? '—'} mm² G/Y`, 'font-size="8"'));
+      out.push(path(`M${px + 6 + i * 4} ${barY + 7} V${ly} H${cx} V${barY + 7}`, 1.2), text(cx + 4, ly - 3, `${runsText(c)}1C ${c.cpcMm2 ?? '—'} mm² G/Y${frText(c)}`, 'font-size="8"'));
     });
   });
   // The floor earth bar(s), one per riser on this floor, and the conductors to the panels earthed from each.
@@ -348,7 +352,7 @@ export function earthFloorDrawing(project: Project, buildingId: string, opts: Ea
     const fx = febXOf.get(b.riser ?? '') ?? 150, mine = fromFeb.filter((c) => (febXOf.get(c.riser ?? '') ?? 150) === fx), m = mine.indexOf(b);
     const sx = fx - 24 + (mine.length > 1 ? (m * 48) / (mine.length - 1) : 24); // studs along the bar between the test links
     out.push(path(`M${sx} ${febY} V${ly} H${cx} V${barY + 7}`, 1.2), `<circle cx="${sx}" cy="${febY + 4}" r="1.5" fill="#111"/>`);
-    out.push(text(cx + 4, ly - 3, `${runsText(b)}1C ${b.cpcMm2 ?? '—'} mm² G/Y`, 'font-size="8"'));
+    out.push(text(cx + 4, ly - 3, `${runsText(b)}1C ${b.cpcMm2 ?? '—'} mm² G/Y${frText(b)}`, 'font-size="8"'));
   });
   let y = febY + BAR_H + 60;
   let floorNotes: string[] | undefined;
@@ -359,7 +363,8 @@ export function earthFloorDrawing(project: Project, buildingId: string, opts: Ea
       '1. EACH SMDB / DB EARTH BAR CONNECTED TO THE FLOOR EARTH BAR WITH A SEPARATE CONDUCTOR, SIZE AS ITS INCOMING CPC (Cu/PVC G/Y).',
       '2. A PANEL FED FROM ANOTHER PANEL ON THE SAME FLOOR CONNECTS TO THAT PANEL\'S EARTH BAR.',
       `3. FLOOR EARTH BAR ON THE RISER EARTH CABLE (${L.tape.toUpperCase()}) THROUGH ITS TEST LINKS — SEE THE EARTHING RISER DIAGRAM.`,
-      ...(g.typical ? ['4. TYPICAL: EACH LEVEL OF THE GROUP IS EARTHED AS DRAWN, WITH ITS OWN PANELS AND FLOOR EARTH BAR (SCHEDULE).'] : [])
+      ...(g.typical ? ['4. TYPICAL: EACH LEVEL OF THE GROUP IS EARTHED AS DRAWN, WITH ITS OWN PANELS AND FLOOR EARTH BAR (SCHEDULE).'] : []),
+      ...(g.floors.some((fl) => fl.boards.some(isFr)) ? [`${g.typical ? 5 : 4}. FR = FIRE-RATED FEEDER, WITH ITS EARTH CONDUCTOR FIRE-RATED INSTEAD OF PVC.`] : [])
     ];
     if (opts.furniture === 'column') floorNotes = plainNotes(notes);
     else {
@@ -372,12 +377,12 @@ export function earthFloorDrawing(project: Project, buildingId: string, opts: Ea
       const rows = [['Level', 'Panel', 'Fed from', 'Incoming feeder', 'PE conductor', 'Earth bar connected to']];
       for (const b of f.boards) {
         const fd = b.feeder;
-        rows.push([lv(f), b.board.id, b.board.upstreamId ?? '—', fd ? `${runsText(b)}${fd.cores}C ${fd.cableCsaMm2} mm² · ${fd.lengthM} m` : '—', b.cpcMm2 ? `${runsText(b)}1C ${b.cpcMm2} mm² Cu G/Y` : '—', b.toBoard ? `${b.toBoard} earth bar` : f.febs.find((x) => x.riser === b.riser)?.tag ?? f.feb]);
+        rows.push([lv(f), b.board.id, b.board.upstreamId ?? '—', fd ? `${runsText(b)}${fd.cores}C ${fd.cableCsaMm2} mm²${frText(b)} · ${fd.lengthM} m` : '—', b.cpcMm2 ? `${runsText(b)}1C ${b.cpcMm2} mm² Cu G/Y${frText(b)}` : '—', b.toBoard ? `${b.toBoard} earth bar` : f.febs.find((x) => x.riser === b.riser)?.tag ?? f.feb]);
       }
       y = table(out, 40, y, [0.08, 0.16, 0.16, 0.2, 0.16, 0.24].map((x) => x * (W - 80)), rows) + 10;
     } else {
       // Typical levels: one row per level, its panels and conductors in one line; long lists in side-by-side columns.
-      const body = g.floors.map((fl) => [lv(fl), fl.febs.map((x) => x.tag).join(', '), fl.boards.map((b) => `${b.board.id} ${runsText(b)}${b.cpcMm2 ?? '—'} mm²${b.toBoard ? ` → ${b.toBoard}` : ''}`).join(', ')]);
+      const body = g.floors.map((fl) => [lv(fl), fl.febs.map((x) => x.tag).join(', '), fl.boards.map((b) => `${b.board.id} ${runsText(b)}${b.cpcMm2 ?? '—'} mm²${frText(b)}${b.toBoard ? ` → ${b.toBoard}` : ''}`).join(', ')]);
       const per = 50, n = Math.min(2, Math.max(1, Math.ceil(body.length / per))), rowsPer = Math.ceil(body.length / n);
       const colW = (W - 80 - (n - 1) * 20) / n, cols = [0.1, 0.24, 0.66].map((x) => x * colW);
       let yEnd = y;

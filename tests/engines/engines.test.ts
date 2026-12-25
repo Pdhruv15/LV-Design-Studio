@@ -211,6 +211,26 @@ describe.skipIf(!python)('external engine error messages', () => {
     }
   }, 60_000);
 
+  for (const id of ENGINES) {
+    it.skipIf(!has(id))(`${id}: a standby or fire-only circuit draws nothing in the normal load flow, as in the app`, async () => {
+      const mark = (p: Project, feeder: string, m: object): Project => ({ ...p, feeders: p.feeders.map((f) => (f.id === feeder ? { ...f, ...m } : f)) });
+      const all = await study(id, net);
+      const off = await study(id, mark(net, 'SMDB-AHU', { demandFactor: 0 }));
+      for (const m of [{ standbyUnit: true }, { fireOnly: true }]) {
+        const r = await study(id, mark(net, 'SMDB-AHU', m));
+        expect(r.feeders['SMDB-AHU'].ib!).toBeLessThan(0.1);
+        expect(r.feeders['MDB-SMDB'].ib!).toBeLessThan(all.feeders['MDB-SMDB'].ib! - 50); // 45 kW at 0.8 is 81 A
+        expect(r.feeders['MDB-SMDB'].ib!).toBeCloseTo(off.feeders['MDB-SMDB'].ib!, 3);
+        expect(r.boards!.DB.voltagePct!).toBeCloseTo(off.boards!.DB.voltagePct!, 4);
+        // Nor is it named as the cause of an overload: this load does not solve when it runs.
+        expect((await study(id, mark(overloaded, 'MDB-CH', m))).messages.join(' ')).not.toMatch(/kVA of demand/);
+      }
+      // A generation circuit has no duty: a mark left on it does not switch it off.
+      const pv = referenceNetworks['pv-generation'];
+      expect((await study(id, mark(pv, 'PV', { standbyUnit: true }))).feeders.PV.ib!).toBeCloseTo((await study(id, pv)).feeders.PV.ib!, 3);
+    }, 120_000);
+  }
+
   it.skipIf(!has('opendss'))('OpenDSS: loads below 95 % voltage are flagged, with the likely cause', async () => {
     const res = await study('opendss', overloaded);
     const note = res.messages.find((m) => m.startsWith('Load voltage is below 95 %'));

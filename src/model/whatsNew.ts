@@ -18,10 +18,40 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.621', date: '2026-12-25',
+    version: '2.634', date: '2026-12-25',
     items: [
       { title: 'Circuits: standby units and loads that run only in a fire', text: 'Runs, on the circuit form, says Always, Standby unit or Only in a fire. The last two are connected load but not in the normal demand. Fire loads count in full on the generator, and Transformer & generator checks the supply with them running. Cables and breakers are always sized for the full current.' },
       { title: 'Check: circuits already marked as standby units', text: 'They were counted in the demand until now, so the demand of their boards goes down. Set a demand factor of 0 typed on one back to its normal value: it is no longer needed.' }
+    ]
+  },
+  {
+    version: '2.628', date: '2026-12-25',
+    items: [
+      { title: 'Single board diagram: spare ways counted', text: 'The final circuits box of a DB now counts its spares and spaces in the number of ways, on the Board tab and on the printed board sheet. The circuits and their load are counted as before, without them.' }
+    ]
+  },
+  {
+    version: '2.627', date: '2026-12-25',
+    items: [
+      { title: 'Floor earthing sheet: fire-rated feeders marked FR', text: 'The panel earthing schedule and the drawing above it now mark a fire-rated feeder and its earth conductor FR, as the feeder schedule does, with a note on the sheet.' }
+    ]
+  },
+  {
+    version: '2.626', date: '2026-12-25',
+    items: [
+      { title: 'SLD: no Icu on isolators and non-automatic incomers', text: 'On the SLD, an isolator or a non-automatic MCCB as a board’s incomer no longer prints a breaking capacity (Icu): it has no trip and does not break a fault. An MCCB or ACB that trips keeps it.' }
+    ]
+  },
+  {
+    version: '2.625', date: '2026-12-25',
+    items: [
+      { title: 'Load assessment: number of substations', text: 'A Substations tab after Transformers spreads the duty transformers over one or more rooms, checks the units per room and the fault level against the LV board rating, and shares each load group between the substations with the loading of each. The standby units chosen there count in the transformer total.' }
+    ]
+  },
+  {
+    version: '2.624', date: '2026-12-25',
+    items: [
+      { title: 'RMU rating check counts every MV source', text: 'The kA rating of each RMU is checked against the highest fault level of the MV supply, with the generators, PV, wind and batteries on the MV side. Before, only the grid was counted. Check the RMUs of projects that have such sources.' }
     ]
   },
   {
