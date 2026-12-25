@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.602', date: '2026-12-24',
+    items: [
+      { title: 'Printed sheets: labels and references you can read', text: 'Current, volt drop and fault labels print in black, the number of the sheet a way goes to is shown in full, and small earth bar names stay clear of the lines behind them.' },
+      { title: 'Printed sheets: one name, one revision', text: 'A transformer has the same name on the single line diagram, the risers and the equipment schedule. The revision table agrees with the title block, and the drawing register is titled for every kind of drawing. Board diagrams print without the loading bars and draw an RCBO where the circuit has one.' }
+    ]
+  },
+  {
     version: '2.601', date: '2026-12-24',
     items: [
       { title: 'BOQ quantities agree with the drawings', text: 'The bill of quantities now lists the incomer of every sub-board, the motor starters and the breaker that feeds each busbar riser. Riser floor breakers are counted once, in the tap-off units; single-phase and three-phase boards have separate lines; EV chargers listed on a circuit are counted one by one; the power factor relay is not billed twice; and fire-rated cables get fire-rated earth conductors.' }

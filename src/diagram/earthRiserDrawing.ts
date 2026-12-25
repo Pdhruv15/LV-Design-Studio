@@ -77,6 +77,9 @@ function riserOfBoard(f: EarthRiserFloor, b: EarthRiserBoard): string | undefine
 /** Riser side of the cable leaving floor i upwards: right on even floors, left on odd (as the reference). */
 const sideAbove = (i: number) => (i % 2 === 0 ? 1 : -1);
 
+/** The drawing's screen colours in black, for the printed sheet. */
+const toMono = (svg: string) => svg.replace(/#(1a7f37|5b6b82|c0392b)/gi, '#111');
+
 function svgOf(title: string, sub: string, w: number, h: number, body: string[], mono?: boolean) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" font-family="Arial" font-size="10" fill="#111">
   <rect width="${w}" height="${h}" fill="#fff"/>
@@ -84,7 +87,7 @@ function svgOf(title: string, sub: string, w: number, h: number, body: string[],
   <text x="${w / 2}" y="40" text-anchor="middle" font-size="9" fill="${MUT}">${esc(sub)}</text>
   ${body.join('\n')}
 </svg>`;
-  return { svg: mono ? svg.replace(/#(1a7f37|5b6b82|c0392b)/gi, '#111') : svg, w, h };
+  return { svg: mono ? toMono(svg) : svg, w, h };
 }
 
 /** Rows of a table drawn at (x, y); returns the y below it. */
@@ -263,7 +266,7 @@ export function earthRiserDrawing(project: Project, buildingId: string, opts: Ea
     ].map((t, i) => (/^\d+\. /.test(t) ? t : `${i + 1}. ${t}`));
     if (inColumn) {
       // The symbols are drawn 0–120 wide about x = 60 of their group.
-      furniture = { legendItems: legend.map(([sym, label, rh], i) => ({ key: `r${i}`, label, draw: (x: number, y: number) => `<g transform="translate(${x - 60} ${y})">${sym}</g>`, ...(rh > 26 ? { h: rh } : {}) })), notes: plainNotes(notes) };
+      furniture = { legendItems: legend.map(([sym, label, rh], i) => ({ key: `r${i}`, label, draw: (x: number, y: number) => `<g transform="translate(${x - 60} ${y})">${opts.mono ? toMono(sym) : sym}</g>`, ...(rh > 26 ? { h: rh } : {}) })), notes: plainNotes(notes) };
     } else {
       out.push(text(RX, ry, 'NOTES', 'font-weight="bold"'));
       notes.splice(0, notes.length, ...wrap(notes, 98));

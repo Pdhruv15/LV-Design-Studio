@@ -314,3 +314,11 @@ describe('earthing riser', () => {
     });
   });
 });
+
+it('prints the legend of the earthing riser in black, in the sheet column too', () => {
+  const { project, buildingId } = tower();
+  const col = earthRiserDrawing(project, buildingId, { mono: true, furniture: 'column' });
+  expect(col.legendItems!.length).toBeGreaterThan(0);
+  expect(col.legendItems!.map((i) => i.draw(0, 0)).join('')).not.toMatch(/#1a7f37/i);
+  expect(col.svg).not.toMatch(/#1a7f37/i);
+});

@@ -351,6 +351,8 @@ const dbSpareText = (b: Board): string => {
   const sp = ways.filter((w) => w.kind === 'spare').length, gap = ways.length - sp;
   return ways.length ? ` + ${[sp ? `${sp} spare` : '', gap ? `${gap} space` : ''].filter(Boolean).join(', ')}` : '';
 };
+/** Letters of a way's name under its symbol: a long one is squeezed into the way's slot, a longer one is cut. */
+const NAME_CHARS = 26;
 const trunc = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
 
 /** Nominal width of the board symbol a board with no outgoing ways is drawn as (it is 43.75 wide). */
@@ -1824,12 +1826,12 @@ export default function SystemDiagram({
                   <circle cx={r.x - 14} cy={100 + mvDy} r="1.8" className="dot" />
                   <path d={`M${r.x - 14} ${100 + mvDy} H${r.x - 36} V${130 + mvDy}`} className="ln" />
                   {gnd(r.x - 36, 130 + mvDy)}
-                  <text x={r.x - 36} y={146 + mvDy} textAnchor="middle" className="acc-t" style={{ fontSize: 7 }}>{`N EARTH${nIds ? ` · ${nIds}` : ''}`}</text>
+                  <text x={r.x - 36} y={146 + mvDy} textAnchor="middle" className="acc-t" data-print-halo style={{ fontSize: 7 }}>{`N EARTH${nIds ? ` · ${nIds}` : ''}`}</text>
                   {/* Tank / body earth (via the RMU earth bar to the RMU pits unless it has its own), on the right under the rating text */}
                   <rect x={r.x - 18} y={72 + mvDy} width="36" height="46" className="ln interlock" fill="none" />
                   <path d={`M${r.x + 12} ${118 + mvDy} V${124 + mvDy} H${r.x + 44} V${130 + mvDy}`} className="ln" />
                   {gnd(r.x + 44, 130 + mvDy)}
-                  <text x={r.x + 44} y={146 + mvDy} textAnchor="middle" className="acc-t" style={{ fontSize: 7 }}>{`BODY EARTH${bIds ? ` · ${bIds}` : ''}`}</text>
+                  <text x={r.x + 44} y={146 + mvDy} textAnchor="middle" className="acc-t" data-print-halo style={{ fontSize: 7 }}>{`BODY EARTH${bIds ? ` · ${bIds}` : ''}`}</text>
                 </g>
               )}
               {column ? lvDetail() : (<>
@@ -2140,7 +2142,9 @@ export default function SystemDiagram({
                 const panelPlace = showPlace && panel ? placeOf(panel, 26) : undefined;
                 // TCL and MDL on one line when it fits the slot, else one per line (a neighbouring end board's text must not run into it).
                 const dem = panel && !scTab ? (() => { const p = panelSummary(whole, panel); return demandLines(fmtFixed(p.tclKw, 2), fmtFixed(p.mdlKw, 2), LEAF_W - 6); })() : undefined;
-                const demX = dem && dem.length > 1 ? 13 : 0;
+                // A way to a panel on another sheet: the panel, and the sheet's number on a line of its own under the load.
+                const toSheet = panel ? undefined : /^(To .+) — (sheet .+)$/.exec(f.name);
+                const demX = (dem && dem.length > 1) || toSheet ? 13 : 0;
                 // Fault points on the end board (F4A…) and on its final circuits (F5…), which are not drawn: marks beside the symbol, clear of the labels.
                 const endMarks = panel ? (faultPoints ?? []).filter((p) => (!p.feederId && p.boardId === panel.id) || (p.feederId && project.feeders.find((c) => c.id === p.feederId)?.boardId === panel.id)) : [];
                 return (
@@ -2167,7 +2171,8 @@ export default function SystemDiagram({
                     </>
                   )}
                   <text className="b lod-name" x={n.x} y={y + 132 + ex} textAnchor="middle" data-fit-width={cadSlot - 6}>{trunc(panel?.id ?? f.id, 16)}</text>
-                  <text className="m" x={n.x} y={y + 146 + ex} textAnchor="middle">{trunc(panel ? panel.name : f.name, 19)}</text>
+                  <text className="m" x={n.x} y={y + 146 + ex} textAnchor="middle" data-fit-width={cadSlot - 6}>{trunc(panel ? panel.name : toSheet ? toSheet[1] : f.name, NAME_CHARS)}</text>
+                  {toSheet && <text className="m" x={n.x} y={y + 173 + ex} textAnchor="middle" data-fit-width={cadSlot - 6}>{toSheet[2]}</text>}
                   {(!scTab || (!panel && (isMotor(f) || f.generation))) && <text x={n.x} y={y + 160 + ex} textAnchor="middle" data-fit-width={cadSlot - 6}>
                     {panel ? dem![0] : f.componentId && project.components?.some((c) => c.id === f.componentId) ? trunc(componentLabel(whole, project.components!.find((c) => c.id === f.componentId)!, f), 30) : f.kvar ? `${f.capSteps && f.capSteps > 1 ? `${f.capSteps} × ${+(f.kvar / f.capSteps).toFixed(1)}` : f.kvar} kvar${f.detunedPct ? ` · ${f.detunedPct}% det.` : ''}` : `${dewa && !scTab && !f.generation ? `TCL : ${fmtFixed(f.loadKw, 2)}` : fmtFixed(scTab ? f.loadKw : f.loadKw * f.demandFactor, 0)} kW${f.generation ? ' gen' : ''}${isMotor(f) ? ` · ${starterInfo(starterOf(f)).short}` : ''}`}
                     {!layers?.current && !panel && !scTab && ` · ${r ? fmtFixed(r.ib, 0) : '–'} A`}
@@ -2313,7 +2318,7 @@ export default function SystemDiagram({
                           <Sym id={sym} x={t.x} y={by + BUSWAY_BOX_DY} s={SYM_SCALE.load} existing={!!panel.existing} tint={supply && supplyTint(supply.board(panel))} />
                         </g>
                         <text className="b lod-name" x={t.x} y={by + BUSWAY_BOX_DY + 38} textAnchor="middle">{trunc(panel.id, 16)}</text>
-                        <text className="m" x={t.x} y={by + BUSWAY_BOX_DY + 52} textAnchor="middle">{trunc(panel.name, 19)}</text>
+                        <text className="m" x={t.x} y={by + BUSWAY_BOX_DY + 52} textAnchor="middle" data-fit-width={LEAF_W - 6}>{trunc(panel.name, NAME_CHARS)}</text>
                         {dem && <text x={t.x} y={by + BUSWAY_BOX_DY + 66} textAnchor="middle">{dem[0]}</text>}
                         {dem && dem.length > 1 && <text x={t.x} y={by + BUSWAY_BOX_DY + 79} textAnchor="middle">{dem[1]}</text>}
                         {feederTags(f.id).map((tg, i) => (
