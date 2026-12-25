@@ -22,6 +22,7 @@ What is still missing, checked in the code at `9075a14e`:
 | 1 | About 40 more project fields (list below) | `specDoc.ts`, `specLink.ts` | M | none |
 | 2 | Insert tab, and live schedules: boards, cables, transformers, load summary, a project sheet | new `specSchedules.ts`, `specDoc.ts`, `specRevisions.ts`, `SpecPage.tsx` | L | 1 |
 | 3 | Fuller starter wording: General, Products, Execution, with a section for each kind of equipment | new `specStarter.ts`, `specDoc.ts` | M | 1 |
+| 3a | Sections in groups: one group open at a time, a find box, a count of items to look at on each group, and previous / next section under the page | `specDoc.ts`, `SpecPage.tsx` | M | none; best before 3 |
 | 4 | Match project: lists equipment without a section and sections without equipment; applies only what is ticked | new `specScope.ts`, `SpecPage.tsx` | M | 1, 3 |
 | 5 | Check specification: missing data, typed values that differ from the project, sections that do not match; the same in `spec_check` | new `specCheck.ts`, `SpecPage.tsx`, `exportTools.ts` | L | 1, 4 |
 | 6 | The greyed Home tools, and the new group order | `specDoc.ts`, new `specSearch.ts`, `specRevisions.ts`, `specReport.ts`, `specWord.ts`, `SpecPage.tsx` | L | none |
@@ -39,12 +40,26 @@ schedule?: { kind: 'boards' | 'cables' | 'transformers' | 'loads' | 'sheet'; she
 bullet?: boolean; align?: 'left' | 'justify'; marks?: { start: number; end: number; b?: true; i?: true; u?: true }[]; // step 6
 // SpecSection
 scopeKey?: string; // step 3: the kind of equipment, so a renamed section is still recognised
+group?: string; // step 3a: the group it is listed under
 // SpecRevision
 scheduleSigs?: Record<string, string>; // step 2: hash of each live schedule at issue
 ```
 
 An old revision without `scheduleSigs` shows no change for its schedules. A clause without the step 6 properties
 keeps its present signature, so old revisions still compare as they do now.
+
+## Section groups (step 3a)
+
+The owner asked on 2026-12-25 for a section list that does not need scrolling. With 19 sections the present list is
+906 px high. In groups it is 674 px at most (the six-section group open) and 439 px with all closed.
+
+- Groups: General; Supply and MV; LV distribution; Cables and containment; Earthing and lightning; Lighting;
+  ELV systems; Testing and handover. A group with no section is not shown.
+- Opening a group closes the one before. Going to a clause from the check list opens the group of its section.
+- The panel stays in place while the document scrolls. On a screen lower than the panel, the panel itself scrolls.
+- Groups are for finding a section only. They do not print, and they change no section order or number.
+- A new section joins the open group. A section of an older or imported specification is placed by its title, or
+  under Other sections. The counts of items to look at come with step 5; before that they count missing data.
 
 ## Rules found while checking the plan
 
@@ -103,6 +118,7 @@ Several units print as "2 × 1,500 kVA, 1 × 1,000 kVA". Study targets (`studySe
 | 5 | A live schedule that changes after issue | List it as Value changed. |
 | 6 | New starter wording in existing projects | Never changed by itself. It is used for a project whose specification was never edited, and when Starter wording is pressed. |
 | 7 | Match project | Never automatic. The summary line shows a count and the engineer ticks the changes. |
+| 8 | Finding a section: collapsible groups (A) or tabs (B) | Groups. All groups stay in view, names have room, and the ticks stay where they are now. |
 
 ## Tests
 
