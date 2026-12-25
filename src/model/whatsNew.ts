@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.606', date: '2026-12-24',
+    items: [
+      { title: 'Automatic sizing covers the earth fault', text: 'Sizing now also raises the cable until the breaker disconnects in time for an earth fault at the far end, and the earth conductor until it carries that fault. When no cable size is enough, the note asks for earth leakage protection.' }
+    ]
+  },
+  {
     version: '2.605', date: '2026-12-24',
     items: [
       { title: 'Drawing sheets: legend, abbreviations and cables of the sheet', text: 'Each sheet\'s cable schedule lists only its own cables. The legend shows the air circuit breaker when an incomer is one, the abbreviations explain MET and list the generator only where one is drawn, and the DB riser names the last board of a typical group and the rating of the changeover breakers.' }
