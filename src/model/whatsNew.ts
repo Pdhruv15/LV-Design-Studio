@@ -18,10 +18,22 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.624', date: '2026-12-25',
+    items: [
+      { title: 'Floor earthing: one sheet and one table for equal floors', text: 'Floors with the same earthing now share one sheet and one short table, with xx for the level number, even when a different floor lies between them. The drawing set check says when a set has a floor earthing sheet too many. The earth conductors of the panels no longer cross each other below the bar.' }
+    ]
+  },
+  {
     version: '2.620', date: '2026-12-25',
     items: [
       { title: 'Earthing schematic: protective conductors drawn', text: 'The conductor from each transformer and generator star point to its board is drawn with its own size, sized for the earth fault current for 1 s. Type a size under Transformer PE or Generator PE in the earthing settings; one that is too small is listed under Checks. An emergency main board now has its own main earth bar.' },
       { title: 'One name for the main earth bar', text: 'The earthing schematic, the earth riser and the board sheets all call it MET and the board name, for example MET-MDB-1.' }
+    ]
+  },
+  {
+    version: '2.614', date: '2026-12-25',
+    items: [
+      { title: 'Floor earthing sheet: fire-rated feeders marked FR', text: 'The panel earthing schedule and the drawing above it now mark a fire-rated feeder and its earth conductor FR, as the feeder schedule does, with a note on the sheet.' }
     ]
   },
   {
