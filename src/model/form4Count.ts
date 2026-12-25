@@ -1,5 +1,7 @@
 import type { Board, Feeder, Project } from '../types';
 import { FORM4_COLUMNS, type Form4Counts } from '../calc/form4';
+import { riserIncomerBreakerType, sizeRiser } from '../calc/busbar';
+import { busRiserOfBoard } from '../calc/busway';
 import { roleOf } from './emergency';
 import { spareBreaker, spareWaysOf } from './spareWays';
 
@@ -80,10 +82,23 @@ export function form4FromSld(p: Project, boardId: string): { counts: Form4Counts
 
   for (const f of p.feeders.filter((x) => x.boardId === b.id)) {
     const a = f.breakerRatingA;
+    // A floor board on a busbar riser: its breaker is in the tap-off unit up the building, not in this panel.
+    const fed = f.feedsBoardId ? p.boards.find((x) => x.id === f.feedsBoardId) : undefined;
+    if (fed && busRiserOfBoard(p, fed)?.sourceBoardId === b.id) continue;
     if (f.loadType === 'capacitor') put(f.name, a, capacitorColumn(f));
     else if (f.feedsBoardId && a >= 800) put(f.name, a, riserColumn(f));
     else put(f.name, a, outgoingColumn(f));
   }
+  // The breaker that feeds a busbar riser (unless a feeder of the panel already stands for it).
+  for (const r of p.busRisers ?? []) {
+    if (r.sourceBoardId !== b.id || p.feeders.some((f) => f.boardId === b.id && (f.id === r.id || f.feedsBoardId === r.id))) continue;
+    const s = sizeRiser(p, r);
+    if (!s.feederBreakerA || !(s.demandKva > 0)) continue;
+    const [id, note] = riserColumn({ breakerRatingA: s.feederBreakerA, device: riserIncomerBreakerType(p, r) } as Feeder);
+    put(`Busbar riser ${r.id}`, s.feederBreakerA, [id, note ?? (s.feederBreakerA < 800 ? `${s.feederBreakerA} A counted in the 800 A riser cubicle` : undefined)]);
+  }
+  // A bus coupler stands in one of the two panels it joins (the first), in a cubicle as wide as an incomer's.
+  for (const t of p.ties ?? []) if (t.a === b.id) put(`Bus coupler ${t.id}`, t.ratingA, [t.ratingA > 1600 ? 'D' : 'E', 'bus coupler, counted as an ACB cubicle of an incomer']);
   // Spare breakers fill outgoing cubicles like any other; a space is left to the spare-capacity allowance.
   for (const s of spareWaysOf(b)) if (s.kind === 'spare') put('Spare', s.ratingA, outgoingColumn(spareBreaker(b, s)));
   const spaces = spareWaysOf(b).filter((s) => s.kind === 'space').length;

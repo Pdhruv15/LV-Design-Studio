@@ -45,7 +45,7 @@ export function buildVariationHtml(project: Project, o: VariationDocOptions = {}
         const when = v.decided ? `${VO_STATUS[v.status]} ${day(v.decided)}` : v.submitted ? `submitted ${day(v.submitted)}` : '';
         const approved = v.status === 'approved' ? signed(valueOf(v)) : v.status === 'rejected' || v.status === 'withdrawn' ? '<i>Nil</i>' : '—';
         const folded = v.foldedInto !== undefined ? `in BOQ Rev ${v.foldedInto}` : '';
-        return `<tr><td>${esc(v.id)}</td><td>${esc(v.title)}<div class="ref">${esc([v.reference, when, folded].filter(Boolean).join(' · '))}</div></td><td>${esc(v.instructedBy ?? '')}</td><td>${VO_STATUS[v.status]}</td><td class="n">${v.status === 'draft' ? `<i>${signed(netOf(v))}</i>` : signed(netOf(v))}</td><td class="n">${approved}</td></tr>`;
+        return `<tr><td>${esc(v.id)}</td><td>${esc(v.title)}<div class="ref">${esc([v.reference, when, folded].filter(Boolean).join(' · '))}</div></td><td>${esc(v.instructedBy ?? '')}</td><td class="c">${VO_STATUS[v.status]}</td><td class="n">${v.status === 'draft' ? `<i>${signed(netOf(v))}</i>` : signed(netOf(v))}</td><td class="n">${approved}</td></tr>`;
       }).join('')}</tbody>
     </table>` : '<p>No variations recorded.</p>'}
     <h3>Contract sum</h3>
@@ -77,7 +77,7 @@ export function buildVariationHtml(project: Project, o: VariationDocOptions = {}
     <table class="kv" style="margin-bottom:4mm"><tbody>${rows.filter(([, x]) => x).map(([k, x]) => `<tr><td>${k}</td><td>${x}</td></tr>`).join('')}</tbody></table>
     <table class="b"><colgroup><col style="width:18mm"><col><col style="width:10mm"><col style="width:13mm"><col style="width:13mm"><col style="width:21mm"><col style="width:24mm"></colgroup>
       <thead><tr><th>Item</th><th>Description</th><th>Unit</th><th>Add<br>(+)</th><th>Omit<br>(−)</th><th>Rate</th><th>Amount<br>(${esc(cur)})</th></tr></thead>
-      <tbody>${v.lines.length ? v.lines.map((l) => `<tr><td>${esc(l.no)}</td><td>${esc(l.description)}<div class="ref">${esc([l.basis ?? (l.key ? 'Contract rate' : 'New rate'), l.key ? `BOQ item ${l.no}` : ''].filter(Boolean).join(' · '))}</div></td><td class="c">${esc(l.unit)}</td><td class="n">${qty(l.add)}</td><td class="n">${qty(l.omit)}</td><td class="n">${m2(l.rate)}</td><td class="n">${signed(lineAmount(l)) || '0.00'}</td></tr>`).join('') : '<tr><td></td><td colspan="6"><i>No lines</i></td></tr>'}</tbody>
+      <tbody>${v.lines.length ? v.lines.map((l) => `<tr><td class="c">${esc(l.no)}</td><td>${esc(l.description)}<div class="ref">${esc([l.basis ?? (l.key ? 'Contract rate' : 'New rate'), l.key ? `BOQ item ${l.no}` : ''].filter(Boolean).join(' · '))}</div></td><td class="c">${esc(l.unit)}</td><td class="n">${qty(l.add)}</td><td class="n">${qty(l.omit)}</td><td class="n">${m2(l.rate)}</td><td class="n">${signed(lineAmount(l)) || '0.00'}</td></tr>`).join('') : '<tr><td></td><td colspan="6"><i>No lines</i></td></tr>'}</tbody>
       <tbody class="tot"><tr><td></td><td colspan="5">Additions</td><td class="n">${m2(additionsOf(v))}</td></tr>
       <tr><td></td><td colspan="5">Omissions</td><td class="n">${signed(-omissionsOf(v)) || '0.00'}</td></tr></tbody>
       <tbody class="gt"><tr><td></td><td colspan="5">NET VALUE OF THIS VARIATION (excluding VAT)</td><td class="n">${signed(netOf(v)) || '0.00'}</td></tr></tbody>
@@ -85,10 +85,10 @@ export function buildVariationHtml(project: Project, o: VariationDocOptions = {}
     </table>
     <div class="words"><b>${v.status === 'approved' ? 'Approved' : 'Net'} value in words:</b> ${esc(amountInWords(Math.abs(value), cur))}${value < 0 ? ' (omission)' : ''}.</div>
     <p class="small">${esc(`Contract rates are from ${contractLabel}. New items are numbered under the variation (${v.id}/1, /2 …) and carry agreed new rates.`)}</p>
-    <table class="grid sign"><thead><tr><th style="width:32mm"></th><th>Name</th><th style="width:28mm">Date</th><th style="width:45mm">Signature</th></tr></thead>
-      <tbody><tr><td>Prepared by</td><td>${esc(d.preparedBy ?? '')}</td><td>${esc(day(v.raised))}</td><td class="sig"></td></tr>
-      <tr><td>Checked by</td><td>${esc(d.checkedBy ?? '')}</td><td></td><td class="sig"></td></tr>
-      <tr><td>Approved by (client / consultant)</td><td></td><td>${esc(v.status === 'approved' ? day(v.decided) : '')}</td><td class="sig"></td></tr></tbody></table>
+    <table class="grid sign"><thead><tr><th style="width:46mm"></th><th>Name</th><th style="width:28mm">Date</th><th style="width:45mm">Signature</th></tr></thead>
+      <tbody><tr><td>Prepared by</td><td>${esc(d.preparedBy ?? '')}</td><td class="c nw">${esc(day(v.raised))}</td><td class="sig"></td></tr>
+      <tr><td>Checked by</td><td>${esc(d.checkedBy ?? '')}</td><td class="c nw"></td><td class="sig"></td></tr>
+      <tr><td>Approved by (client / consultant)</td><td></td><td class="c nw">${esc(v.status === 'approved' ? day(v.decided) : '')}</td><td class="sig"></td></tr></tbody></table>
   </section>`;
   };
 

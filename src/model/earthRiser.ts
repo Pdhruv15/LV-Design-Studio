@@ -1,6 +1,7 @@
 import type { Board, EarthRiserDef, Feeder, Project } from '../types';
 import { boardsInSupplyOrder } from '../calc/summary';
 import { cpcOf } from '../calc/cableTable';
+import { runsOf } from '../calc/electrical';
 import { floorList, levelKey, type Floor } from './levels';
 import { earthingLayout, type EarthLayout } from './earthingPlan';
 
@@ -276,12 +277,12 @@ export function riserLaneVerticalM(L: EarthRiserLayout, lane: RiserLane): number
 
 export interface PanelConductorGroup { mm2: number; count: number }
 
-/** Group protective conductor sizes (mm², descending) across the given earth-riser boards. */
+/** Group protective conductor sizes (mm², descending) across the given earth-riser boards: each parallel run of a feeder has its own. */
 export function groupPanelConductors(boards: readonly EarthRiserBoard[]): PanelConductorGroup[] {
   const counts = new Map<number, number>();
   for (const b of boards) {
     if (b.cpcMm2 === undefined || !(b.cpcMm2 > 0)) continue;
-    counts.set(b.cpcMm2, (counts.get(b.cpcMm2) ?? 0) + 1);
+    counts.set(b.cpcMm2, (counts.get(b.cpcMm2) ?? 0) + (b.feeder ? runsOf(b.feeder) : 1));
   }
   return [...counts.entries()]
     .sort((a, b) => b[0] - a[0])

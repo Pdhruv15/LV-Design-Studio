@@ -1,6 +1,6 @@
 import { runCalculations } from '../calc/runs';
 import { CATALOGUE } from '../components/docs/exportCatalogue';
-import { dxfFiles } from '../components/docs/sheetRender';
+import { dxfFiles, renderDrawingSetPdf } from '../components/docs/sheetRender';
 import { setOf } from '../model/drawingSet';
 import { renderPdf } from '../util/files';
 import type { Project } from '../types';
@@ -11,6 +11,7 @@ import type { Project } from '../types';
 
 export type ExportJob =
   | { kind: 'sheets-dxf'; project: Project; only?: string[] }
+  | { kind: 'sheets-pdf'; project: Project; only?: string[] }
   | { kind: 'report-pdf'; project: Project; report: string; author?: string };
 export interface JobFile { name: string; about: string; data: string | Uint8Array }
 
@@ -20,6 +21,12 @@ export async function runJob(job: ExportJob): Promise<{ files: JobFile[] }> {
     const set = setOf(job.project);
     const files = await dxfFiles(job.project, set, run, job.only);
     return { files: files.map((f) => ({ name: f.name, data: f.data, about: `DXF${f.continuation ? ', continuation sheet' : ''}${f.warnings.length ? ` — ${f.warnings.join('; ')}` : ''}` })) };
+  }
+  if (job.kind === 'sheets-pdf') {
+    const toBytes = window.lvds?.files?.pdfBytes;
+    if (!toBytes) throw new Error('PDF rendering is not available in this window.');
+    const d = await renderDrawingSetPdf(job.project, setOf(job.project), run, toBytes, job.only);
+    return { files: [{ name: d.name, data: d.bytes, about: `PDF, ${d.sheets} sheet${d.sheets === 1 ? '' : 's'}${d.register ? ' and the drawing register' : ''}` }] };
   }
   const entry = CATALOGUE.find((e) => e.key === job.report);
   if (!entry) throw new Error(`No report ${job.report}.`);
