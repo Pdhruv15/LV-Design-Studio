@@ -24,6 +24,12 @@ export const RELEASES: Release[] = [
     ]
   },
   {
+    version: '2.609', date: '2026-12-25',
+    items: [
+      { title: 'Motor circuits: breaker against the starting current', text: 'The circuit checks now mark a motor whose starting current can trip its breaker at once, and Quick fix offers the next breaker that holds it. The start multiple comes from the motor or its starter; an adjustable breaker uses its magnetic setting less 20 %.' }
+    ]
+  },
+  {
     version: '2.608', date: '2026-12-24',
     items: [
       { title: 'Groundwork for source links, earth electrodes and chiller plant', text: 'Calculations for a generator or transformer link, the resistance of earth rods and the number of chillers are ready. No screen uses them yet; the screens follow once approved.' }

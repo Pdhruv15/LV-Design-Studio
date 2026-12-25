@@ -1,6 +1,7 @@
 import { buildDashboard } from '../calc/dashboard';
 import { supplySourceLevel, type Status } from '../calc/electrical';
 import type { CalcRun } from '../calc/runs';
+import { motorTripText } from '../calc/quickFix';
 import { boardRatedA, boardSummary, boardsInSupplyOrder, systemSummary } from '../calc/summary';
 import { boardLocation } from './levels';
 import { projectInputIssues } from './projectValidate';
@@ -174,6 +175,7 @@ export function circuitRow(x: CalcRun['results'][number]): CircuitRow {
     x.protectionStatus === 'bad' && 'not Ib ≤ In ≤ Iz',
     x.vdStatus !== 'ok' && `voltage drop ${r(x.vdTotalPct)} %`,
     x.limits?.status === 'bad' && x.limits.message,
+    x.motorTrip && x.motorTrip.status !== 'ok' && motorTripText(x.motorTrip),
     x.icuStatus === 'bad' && `breaker Icu ${f.breakerIcuKa} kA < fault ${r(x.breakerFaultKA, 1)} kA`,
     x.faultAssumed && 'breaker Icu not verified: source fault level assumed',
     x.loadingPct > 85 && `loading ${r(x.loadingPct, 0)} %`
