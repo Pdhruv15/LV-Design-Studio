@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.614', date: '2026-12-25',
+    items: [
+      { title: 'Floor earthing sheet: fire-rated feeders marked FR', text: 'The panel earthing schedule and the drawing above it now mark a fire-rated feeder and its earth conductor FR, as the feeder schedule does, with a note on the sheet.' }
+    ]
+  },
+  {
     version: '2.608', date: '2026-12-24',
     items: [
       { title: 'Groundwork for source links, earth electrodes and chiller plant', text: 'Calculations for a generator or transformer link, the resistance of earth rods and the number of chillers are ready. No screen uses them yet; the screens follow once approved.' }
