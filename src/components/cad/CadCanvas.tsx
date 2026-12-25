@@ -10,7 +10,7 @@ import { symbolBox, symbolGeom } from '../../model/planSymbols';
 import { noteBox } from '../../model/cadMtext';
 import { mleaderNote } from '../../model/cadMleader';
 import { POINT_STYLE_DEFAULT, pointMark, pointRadius, type PointStyle } from '../../model/cadPoints';
-import { attdefAsText, expandAll, type CadBlockDef } from '../../model/cadBlocks';
+import { attdefAsText, expandAll, showAttribute, type AttDisp, type CadBlockDef } from '../../model/cadBlocks';
 import type { PlanCells, PlanCover } from '../elv/elvOverlay';
 import { fittingLabel, trayFittings } from '../../model/cadTrayFittings';
 import { cssRgb, dashArray, hatchLines, lineBatches, mixCss, patternLength, screenColour } from '../../model/cadDraw';
@@ -114,7 +114,7 @@ export function gridStep(scale: number): number {
 /** The drawing in a CAD model space: lines by layer and colour, texts at their height, a crosshair cursor with the snap
  * point under it, live coordinates. Wheel zooms at the cursor (two-finger scroll pans, pinch zooms), the middle button
  * or Space + drag pans, a middle double-click fits. */
-export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = false, fitKey, onCursor, onClick, marks, highlight, devices = [], wiring = [], sketch: sketchIn = [], selectedSketch, extraSnaps = [], preview = [], unitsPerMm = 1, ltScale = 1, linetypes, labels = {}, covers = [], gaps, numbersTyped = false, dtagMarks, swGone, windowSelect = false, onWindow, onContext, panLeft = false, overlay, grips = [], hotGrip: hotGripIn = -1, pickedObjects, onGripStart, onGripEnd, layerStyle = {}, refs = [], refSnap, fitBox, fixed = false, onView, extents, draft = DRAFT_DEFAULTS, zoom, onZoomMenu, onDouble, pointStyle = POINT_STYLE_DEFAULT, blocks = [], onDrop, fadeExcept, cursorMode = 'ready', hover, cutAway, meets, shadowDevices, movingPoints }: {
+export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = false, fitKey, onCursor, onClick, marks, highlight, devices = [], wiring = [], sketch: sketchIn = [], selectedSketch, extraSnaps = [], preview = [], unitsPerMm = 1, ltScale = 1, linetypes, labels = {}, covers = [], gaps, numbersTyped = false, dtagMarks, swGone, windowSelect = false, onWindow, onContext, panLeft = false, overlay, grips = [], hotGrip: hotGripIn = -1, pickedObjects, onGripStart, onGripEnd, layerStyle = {}, refs = [], refSnap, fitBox, fixed = false, onView, extents, draft = DRAFT_DEFAULTS, zoom, onZoomMenu, onDouble, pointStyle = POINT_STYLE_DEFAULT, blocks = [], attDisp = 'normal', onDrop, fadeExcept, cursorMode = 'ready', hover, cutAway, meets, shadowDevices, movingPoints }: {
   view: CadView;
   /** Objects of the drawing erased in the app (CROP): their lines, texts and fills are not drawn. */
   hidden?: ErasedParts;
@@ -225,6 +225,8 @@ export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = 
   pointStyle?: PointStyle;
   /** The drawing's own blocks: an insert among the drawn objects is drawn as what its block shows. */
   blocks?: CadBlockDef[];
+  /** Block attribute visibility for this view (ATTDISP): Normal, ON or OFF. */
+  attDisp?: AttDisp;
   /** A block dragged from the Blocks palette dropped on the drawing: where, and its name. */
   onDrop?: (at: Pt, name: string) => void;
 }) {
@@ -237,7 +239,7 @@ export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = 
   tRef.current = t;
   const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
   // The drawn objects with each insert replaced by what its block shows; a block's object carries the insert's id first.
-  const sketch = useMemo(() => expandAll(sketchIn, blocks).map((it) => (it.kind === 'attdef' ? attdefAsText(it) : it)), [sketchIn, blocks]);
+  const sketch = useMemo(() => expandAll(sketchIn, blocks, attDisp).map((it) => (it.kind === 'attdef' ? attdefAsText(it) : it)), [sketchIn, blocks, attDisp]);
   const isSel = (id0: string) => { const id = id0.split(':')[0]; return Array.isArray(selectedSketch) ? selectedSketch.includes(id) : id === selectedSketch; };
   // A grip being dragged (its index), and the grips as last drawn.
   const gripping = useRef<number | null>(null);
@@ -704,7 +706,7 @@ export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = 
         const ys = it.kind === 'circle' ? [it.pts[0][1] - (it.r ?? 0), it.pts[0][1] + (it.r ?? 0)] : it.pts.map((q) => q[1]);
         const bx: [number, number, number, number] = [Math.min(...xs) - o0, Math.min(...ys) - o1, Math.max(...xs) - o0, Math.max(...ys) - o1];
         const perMm = 100 * unitsPerMm;
-        if (defOf(it.hatch).solid) { ctx.globalAlpha = 0.3 * ia; ctx.fillStyle = col; ctx.fill(outline, 'evenodd'); ctx.globalAlpha = ia; }
+        if (defOf(it.hatch).solid) { ctx.globalAlpha = it.hatch.opaque ? ia : 0.3 * ia; ctx.fillStyle = col; ctx.fill(outline, 'evenodd'); ctx.globalAlpha = ia; }
         else {
           // Each line family: dots as small squares, else lines (dashed when the dashes are 4 pixels or more).
           const dsz = 2 / scale;
@@ -781,6 +783,7 @@ export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = 
     let drawn = 0;
     for (const tx of view.info.texts) {
       if (!layersOn[tx.layer] || (gone && tx.o !== undefined && gone.objects.has(tx.o))) continue;
+      if (tx.att && !showAttribute(tx.inv, attDisp)) continue;
       const cap = tx.h * scale;
       if (!(cap > 0)) continue;
       const sx = (tx.x - o0 - ox) * scale, sy = size.h - (tx.y - o1 - oy) * scale;
@@ -842,7 +845,7 @@ export default function CadCanvas({ view, hidden, layersOn, toggles, gridDots = 
         ctx.fillText(fittingLabel(f), sx + fpx * 1.2, sy - fpx * 1.2);
       }
     }
-  }, [t, size, batches, coarse, fills, gone, layersOn, toggles.grid, toggles.lwt, draft.gridMm, draft.gridMajor, view, highlight, pickedObjects, draft.pickLook, draft.selColor, devices, wiring, sketch, selectedSketch, unitsPerMm, ltScale, linetypes, labels, covers, gaps, theme, dprKey, gridDots, swGone, layerStyle, refPaths, pointStyle, fadeExcept]); // eslint-disable-line react-hooks/exhaustive-deps -- colours read from CSS each draw
+  }, [t, size, batches, coarse, fills, gone, layersOn, toggles.grid, toggles.lwt, draft.gridMm, draft.gridMajor, view, highlight, pickedObjects, draft.pickLook, draft.selColor, devices, wiring, sketch, selectedSketch, unitsPerMm, ltScale, linetypes, labels, covers, gaps, theme, dprKey, gridDots, swGone, layerStyle, refPaths, pointStyle, attDisp, fadeExcept]); // eslint-disable-line react-hooks/exhaustive-deps -- colours read from CSS each draw
 
   /** The cursor: crosshair and pick box, and the snap marker with its name. */
   function drawCursor(at: Pt | null, snap?: { p: Pt; kind: number }, guide?: Landing['guide']) {

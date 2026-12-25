@@ -1,4 +1,5 @@
 import type { Project, SketchItem } from '../types';
+import type { AttDisp } from './cadBlocks';
 import { styleOf, withLayerStyle, layerStylesOf, type LayerStyle, type LinetypeId, type ObjectProps } from './cadLayerStyle';
 import { withRefLayer } from './cadRefs';
 import { sketchOf, withSketchItems } from './cadSketch';
@@ -17,8 +18,10 @@ export interface LayerStateSet { name: string; layers: Record<string, LayerSnap>
 /** `props`: the colour, linetype and lineweight new objects take (absent = ByLayer). `dimLayer`: the layer new
  * dimensions go on (DIMLAYER; '.' the current layer; absent = LV-ANNO, src/model/cadDimTools.ts); `mlLayer` the same for
  * new multileaders (MLEADERLAYER, src/model/cadMleader.ts). `ordDatum`: the datum point ordinate dimensions measure from,
- * in drawing units (absent = 0,0). `ltScale`: positive linetype scale factor for drawn objects on this file (absent = 1). */
-export interface CadLayerFile { current?: string; layers?: string[]; states?: LayerStateSet[]; iso?: string[]; archOn?: Record<string, boolean>; props?: ObjectProps; dimLayer?: string; mlLayer?: string; ordDatum?: [number, number]; ltScale?: number }
+ * in drawing units (absent = 0,0). `ltScale`: positive linetype scale factor for drawn objects on this file (absent = 1).
+ * `base`: drawing insertion base point (BASE / $INSBASE) in drawing units (absent = file's $INSBASE or 0,0).
+ * `attDisp`: block attribute visibility setting for this drawing view (ATTDISP; absent = 'normal'). */
+export interface CadLayerFile { current?: string; layers?: string[]; states?: LayerStateSet[]; iso?: string[]; archOn?: Record<string, boolean>; props?: ObjectProps; dimLayer?: string; mlLayer?: string; ordDatum?: [number, number]; ltScale?: number; base?: [number, number]; attDisp?: AttDisp }
 
 /** Where a row of the palette comes from: a drawn layer, one of the architect's, or a reference's (NAME|LAYER). */
 export type LayerGroup = 'drawn' | 'arch' | 'ref';
@@ -74,6 +77,34 @@ export function ltScaleOf(p: Project, file: string | undefined): number {
 export function withLtScale(p: Project, file: string, scale: number): Project {
   if (!Number.isFinite(scale) || scale <= 0) return p;
   return withLayerFile(p, file, { ltScale: Math.abs(scale - DEFAULT_LTSCALE) < 1e-12 ? undefined : scale });
+}
+/** Explicit project-stored drawing base point (BASE) for `file`, or undefined when none was set in the project. */
+export function drawingBaseOverrideOf(p: Pick<Project, 'cadLayerFile'>, file: string | undefined): [number, number] | undefined {
+  const b = file ? p.cadLayerFile?.[keyOf(file)]?.base : undefined;
+  return Array.isArray(b) && b.length === 2 && Number.isFinite(b[0]) && Number.isFinite(b[1]) ? [b[0], b[1]] : undefined;
+}
+/** Effective drawing base point (BASE) for `file`: project override, else the drawing file's $INSBASE, else [0, 0]. */
+export function drawingBaseOf(p: Pick<Project, 'cadLayerFile'>, file: string | undefined, fileBase?: readonly [number, number]): [number, number] {
+  const own = drawingBaseOverrideOf(p, file);
+  if (own) return own;
+  if (fileBase && Number.isFinite(fileBase[0]) && Number.isFinite(fileBase[1])) return [fileBase[0], fileBase[1]];
+  return [0, 0];
+}
+/** Sets the drawing base point (BASE) for `file`. Setting it back to `fileBase` (default [0, 0]) clears the override. */
+export function withDrawingBase(p: Project, file: string, pt: readonly [number, number], fileBase?: readonly [number, number]): Project {
+  if (!Number.isFinite(pt[0]) || !Number.isFinite(pt[1])) return p;
+  const fallback: [number, number] = fileBase && Number.isFinite(fileBase[0]) && Number.isFinite(fileBase[1]) ? [fileBase[0], fileBase[1]] : [0, 0];
+  const matchesFallback = Math.abs(pt[0] - fallback[0]) < 1e-12 && Math.abs(pt[1] - fallback[1]) < 1e-12;
+  return withLayerFile(p, file, { base: matchesFallback ? undefined : [pt[0], pt[1]] });
+}
+/** Block attribute display mode (ATTDISP) for a drawing file; defaults to 'normal'. */
+export function attDispOf(p: Pick<Project, 'cadLayerFile'>, file: string | undefined): AttDisp {
+  const v = file ? p.cadLayerFile?.[keyOf(file)]?.attDisp : undefined;
+  return v === 'on' || v === 'off' ? v : 'normal';
+}
+/** Sets the block attribute display mode (ATTDISP) for `file`; 'normal' clears the stored override. */
+export function withAttDisp(p: Project, file: string, mode: AttDisp): Project {
+  return withLayerFile(p, file, { attDisp: mode === 'normal' ? undefined : mode });
 }
 
 /** The layers of the objects picked that a layer command changes: those not already as asked, and for Freeze not the

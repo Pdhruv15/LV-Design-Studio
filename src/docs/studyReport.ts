@@ -1,3 +1,4 @@
+import { centreFigures } from './figureColumns';
 import { pageTitleBlock } from './sldSheet';
 import { factorsText } from '../calc/installation';
 import { tapBoostPct } from '../calc/transformerVoltage';
@@ -1099,7 +1100,7 @@ export function buildStudyReportHtml(project: Project, scope: Scope, sections: S
   <p class="note">Calculations cover the whole network; this report shows the part in scope. ${esc(CALC_DISCLAIMER)} Results must be checked by a qualified engineer before submission.${cableDataNotice(project) ? ` <b>${esc(cableDataNotice(project))}</b>` : ''}</p>
 </section>` : `<section class="study" id="sec-1"><p class="note">No items in the selected scope for this study.</p></section>`;
     const sldHtml = hasContent && slds[s.key] ? sldPage(project, scope, s, slds[s.key]!, meta, rev, 1, 1) : '';
-    return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(project.name)} — ${esc(meta.title)}</title><style>${REPORT_CSS}${REPORT_DOC_CSS}
+    return centreFigures(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(project.name)} — ${esc(meta.title)}</title><style>${REPORT_CSS}${REPORT_DOC_CSS}
     ${frameCss}
     @page sld { size: A3 landscape; margin: 10mm; @top-left { content: none; } @top-right { content: none; } @bottom-left { content: none; } @bottom-right { content: none; } }
     @media screen { body { padding: 21mm 14mm 16mm 16mm; } }
@@ -1112,7 +1113,7 @@ export function buildStudyReportHtml(project: Project, scope: Scope, sections: S
     table.doc td.sig { min-width: 18mm; }
     ${sharedCss}
   </style></head><body>${singleStudyHead(project, scope, doc)}${studyHtml}${sldHtml}
-</body></html>`;
+</body></html>`);
   }
 
   const cover = coverPageHtml(doc, [
@@ -1125,7 +1126,7 @@ export function buildStudyReportHtml(project: Project, scope: Scope, sections: S
 </section>`).join('');
   const summaryCol = active.length ? `<div><h3>Results summary</h3>
   <table><thead><tr><th>Section</th><th>Study</th><th>Result</th></tr></thead><tbody>
-    ${active.map((s, i) => `<tr><td>${secNo[i].number}</td><td>${esc(s.title)}</td>${s.statuses.length ? `<td class="${worst(s.statuses)}">${esc(tally(s.statuses))}</td>` : '<td>—</td>'}</tr>`).join('')}
+    ${active.map((s, i) => `<tr><td class="c">${secNo[i].number}</td><td>${esc(s.title)}</td>${s.statuses.length ? `<td class="${worst(s.statuses)}">${esc(tally(s.statuses))}</td>` : '<td>—</td>'}</tr>`).join('')}
   </tbody></table></div>` : '';
   const contents = tocHtml(entries, opts.pages).replace('<ol class="toc-list">', '<div class="toc-grid"><ol class="toc-list">').replace('</ol>', `</ol>${summaryCol}</div>`);
   const body = active.map((s, i) => {
@@ -1171,11 +1172,11 @@ ${a.slds.map((k, i) => sldPage(project, scope, allActive.find((s) => s.key === k
     return `
 <section class="appendix" id="app-${a.letter}">${head}${numberSubsections(inner, a.letter, tableNo)}</section>`;
   }).join('');
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(project.name)} — ${esc(meta.title)}</title><style>${REPORT_CSS}${REPORT_DOC_CSS}
+  return centreFigures(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(project.name)} — ${esc(meta.title)}</title><style>${REPORT_CSS}${REPORT_DOC_CSS}
     @page sld { size: A3 landscape; margin: 10mm; }
     ${sharedCss}
   </style></head><body>${cover}${contents}${basisHtml}${body}${resultsHtml}${appendixHtml}
 
-</body></html>`;
+</body></html>`);
 }
 

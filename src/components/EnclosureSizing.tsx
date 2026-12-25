@@ -6,6 +6,8 @@ import type { Project } from '../types';
 import { DEFAULT_SPARE_PCT, applicableRules, selectionFrom, sizeEnclosure, spareFromPct, type Candidate, type EnclosureCatalogue, type Mounting, type SizingInput } from '../calc/enclosure';
 import { allCatalogues, isTypical, loadDevices, TYPICAL_DEVICES, neededDevices, saveDevices, scheduleModules, validateCatalogue, type NeededDevice } from '../model/enclosureLibrary';
 import CatalogueManager from './CatalogueManager';
+import { centreFigures } from '../docs/figureColumns';
+import { FIGURE_CSS } from '../docs/printStyles';
 import { safeFileName, savePdf } from '../util/files';
 import { esc } from '../docs/report';
 import { Page } from './ui';
@@ -147,9 +149,9 @@ function DbSizing({ project, boardId, tabs, onChange, onStatus }: Props & { tabs
     if (!chosen?.dims) return;
     const d = chosen.dims;
     const row = (k: string, v: string) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`;
-    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(panel)} enclosure</title><style>
+    const html = centreFigures(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(panel)} enclosure</title><style>
     @page { size: A4; margin: 14mm; } body { font: 10.5px/1.45 Arial, sans-serif; color: #111; } h1 { font-size: 16px; margin: 0 0 4px; } h2 { font-size: 12px; color: #000; border-bottom: 1px solid #000; margin: 12px 0 5px; }
-    table { width: 100%; border-collapse: collapse; } th, td { border: .2mm solid #999; padding: 3px 6px; text-align: left; } th { background: #f2f2f2; width: 34%; } thead th { background: #f2f2f2; color: #000; width: auto; text-align: center; } td.n { text-align: right; }
+    table { width: 100%; border-collapse: collapse; } th, td { border: .2mm solid #999; padding: 3px 6px; text-align: left; } th { background: #f2f2f2; width: 34%; } thead th { background: #f2f2f2; color: #000; width: auto; text-align: center; } ${FIGURE_CSS}
     .warn { color: #000; font-weight: 700; } svg { width: 100%; max-height: 110mm; color: #111; } .m { color: #555; }
     </style></head><body>
     <h1>${esc(project.name)} — ${esc(panel)} enclosure size</h1><p class="m">${fmtDateLong(new Date())} · preliminary space estimate</p>
@@ -159,7 +161,7 @@ function DbSizing({ project, boardId, tabs, onChange, onStatus }: Props & { tabs
     <h2>Preview (illustrative, not a manufacturing drawing)</h2>${preview(cat, chosen, input, true)}
     <h2>Other candidates</h2><table><thead><tr><th>Size</th><th>Usable</th><th>Left</th><th>Result</th></tr></thead><tbody>${shown.filter((c) => c.result !== 'not-listed').map((c) => `<tr><td>${esc(c.config.ref)}</td><td class="n">${c.usable}</td><td class="n">${c.spareAfter}</td><td>${esc(RESULT[c.result])}</td></tr>`).join('')}</tbody></table>
     <p class="warn">Preliminary space fit by module count. Depth, wiring access, busbars, device compatibility and temperature rise (IEC TR 60890) are separate checks${chosen.result === 'confirm' ? '; the supplier must confirm which allowance case governs' : ''}. Supplier review pending.</p>
-    </body></html>`;
+    </body></html>`);
     const m = await savePdf(`${safeFileName(`${project.name} ${panel} enclosure`)}.pdf`, html, { pageSize: 'A4', cssPages: true }, { output: 'enclosureReport', project });
     if (m) onStatus(m);
   }

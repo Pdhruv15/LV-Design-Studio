@@ -342,3 +342,65 @@ describe('fire-rated feeders on the floor earthing sheet', () => {
   });
   it('is unchanged without a fire-rated feeder', () => expect(sheet().svg).not.toMatch(/\bFR\b/));
 });
+
+describe('floor earthing sheet of equal floors', () => {
+  /** G + 8 with a plant floor at L4: L1–L3 and L5–L8 are the same, one SMDB and `flats` DBs each. */
+  function plantBetween(flats = 6, name = (l: number, k: number) => `DB-L0${l}-${k}`) {
+    const r = tower(9);
+    const lv = (i: number) => r.project.boards.find((b) => b.id === `SMDB-${i}`)!.level;
+    const boards: Board[] = [], feeders: Feeder[] = [];
+    const base = r.project.feeders.find((f) => f.feedsBoardId === 'SMDB-1')!;
+    for (let l = 1; l <= 8; l++) for (let k = 1; k <= (l === 4 ? 1 : flats); k++) {
+      const id = name(l, k);
+      boards.push({ id, name: id, kind: 'DB', upstreamId: `SMDB-${l}`, level: lv(l) });
+      feeders.push({ ...base, id: `F-${id}`, boardId: `SMDB-${l}`, feedsBoardId: id, name: id, cableCsaMm2: k === 1 ? 10 : 16 });
+    }
+    const p: Project = { ...r.project, earthingPlan: { riserStyle: 'typical' }, boards: [...r.project.boards, ...boards], feeders: [...r.project.feeders, ...feeders] };
+    return { ...r, p };
+  }
+  const cells = (svg: string) => svg.slice(svg.indexOf('PANEL EARTHING SCHEDULE')).match(/<text[^>]*>[^<]*/g)!.map((t) => t.replace(/<text[^>]*>/, ''));
+
+  it('takes them together although another floor lies between, with one table', () => {
+    const { p, buildingId } = plantBetween();
+    const g = floorGroups(earthRiserLayout(p, buildingId));
+    expect(g.map((x) => [x.label, x.floors.length])).toEqual([['GROUND FLOOR', 1], ['TYPICAL LEVEL-01 TO LEVEL-03, LEVEL-05 TO LEVEL-08', 7], ['LEVEL-04', 1]]);
+    const t = cells(earthFloorDrawing(p, buildingId, { mono: true }, 1).svg);
+    expect(t.slice(0, 16)).toEqual([
+      'Floors', 'Board', 'Earth conductor', 'Connected to',
+      'L1–L3, L5–L8 (7 floors)', 'SMDB-xx', '1C 35 mm²', 'Floor earth bar EB-EL-A-Lxx',
+      '', 'DB-Lxx-1', '1C 10 mm²', 'SMDB-xx earth bar',
+      '', 'DB-Lxx-2 to DB-Lxx-6', '1C 16 mm² each', 'SMDB-xx earth bar'
+    ]);
+    expect(t).toHaveLength(16);
+  });
+
+  it('keeps floors apart when a feeder differs in its runs or fire rating', () => {
+    const { p, buildingId } = plantBetween();
+    const change = (c: Partial<Feeder>) => floorGroups(earthRiserLayout({ ...p, feeders: p.feeders.map((f) => (f.feedsBoardId === 'SMDB-6' ? { ...f, ...c } : f)) }, buildingId)).map((x) => x.floors.map((f) => f.floor.tag).join());
+    const apart = ['G', 'L01,L02,L03,L05,L07,L08', 'L04', 'L06'];
+    expect(change({ parallel: 2 })).toEqual(apart);
+    expect(change({ cableType: 'FR BS 6387 CWZ' })).toEqual(apart);
+  });
+
+  it('lists every level when the names do not follow the level number', () => {
+    const { p, buildingId } = plantBetween(2, (l, k) => `FLAT-${'ABCDEFGH'[l - 1]}${k}`);
+    const L = earthRiserLayout(p, buildingId), g = floorGroups(L);
+    expect(g.map((x) => x.floors.length)).toEqual([1, 3, 1, 4]); // not joined over L04
+    const svg = earthFloorDrawing(p, buildingId, { mono: true }, 1).svg;
+    for (const id of ['FLAT-A1', 'FLAT-B2', 'FLAT-C2']) expect(svg).toContain(id);
+    expect(svg).not.toContain('xx = LEVEL');
+  });
+
+  it.each([1, 2, 6, 12])('draws the conductors of %i panels from one bar without a crossing', (n) => {
+    const { p, buildingId } = plantBetween(n);
+    const { svg } = earthFloorDrawing(p, buildingId, { mono: true }, 1);
+    const lines = [...svg.matchAll(/ d="M([\d.]+) ([\d.]+) V([\d.]+) H([\d.]+) V([\d.]+)"/g)].map((m) => m.slice(1).map(Number));
+    expect(lines).toHaveLength(n + 1);
+    let crossings = 0;
+    for (const [x1, a1, y1, x2, b1] of lines) for (const [u1, , v, u2] of lines) {
+      if (v === y1 && u1 === x1) continue;
+      for (const [x, y0, y] of [[x1, a1, y1], [x2, b1, y1]]) if (x >= Math.min(u1, u2) && x <= Math.max(u1, u2) && v >= Math.min(y0, y) && v <= Math.max(y0, y)) crossings++;
+    }
+    expect(crossings).toBe(0);
+  });
+});

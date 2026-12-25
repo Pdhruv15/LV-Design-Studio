@@ -2,7 +2,7 @@ import { arcMid, bulgeArc, constructionSegment, hasArcs, moved, rotated, scaleLo
 import type { SketchItem } from '../types';
 import { explodeNote, noteBox, noteCorners, noteWithWidth } from './cadMtext';
 import { mleaderNote, mleaderSegments } from './cadMleader';
-import { attributePlacements, explodeInsert, unplaced, type CadBlockDef } from './cadBlocks';
+import { attributePlacements, explodeInsert, showAttribute, unplaced, type AttDisp, type CadBlockDef } from './cadBlocks';
 
 /** Design CAD → Draw → Modify / Edit: Trim, Extend, Offset, Fillet, Chamfer, Break, Join, Explode, Mirror, Scale, Stretch,
  * Array and grips, on what is drawn in the app (drawing units). The architect's drawing is never changed; its lines
@@ -549,11 +549,11 @@ export type Grip = { at: Pt; kind: 'point' | 'mid' | 'radius' | 'width' | 'end';
 /** Grips of a drawn item: its points (ends and corners, a centre, a text's place) and each segment's middle (with the
  * direction of its side in `along`); a circle's centre and four quadrants; an arc's centre, ends and middle. An insert: its
  * base point, then (with the block `defs`) one grip at each attribute it shows (not invisible, not constant). */
-export function gripsOf(it: SketchItem, defs?: CadBlockDef[]): Grip[] {
+export function gripsOf(it: SketchItem, defs?: CadBlockDef[], attDisp: AttDisp = 'normal'): Grip[] {
   if (it.kind === 'insert') {
     const base: Grip[] = it.pts.map((at) => ({ at, kind: 'point' as const }));
     if (!defs) return base;
-    const att = attributePlacements(it, defs).filter((p) => !p.ad.att?.invisible && !p.ad.att?.constant && p.ad.tag);
+    const att = attributePlacements(it, defs).filter((p) => showAttribute(p.ad.att?.invisible, attDisp) && !p.ad.att?.constant && p.ad.tag);
     return [...base, ...att.map((p) => ({ at: p.at.pts[0], kind: 'point' as const, tag: p.ad.tag }))];
   }
   if (it.infinite) return it.pts.slice(0, 2).map((at) => ({ at, kind: 'point' as const }));
@@ -578,8 +578,8 @@ export function gripsOf(it: SketchItem, defs?: CadBlockDef[]): Grip[] {
 }
 /** The item with grip `i` dragged to `to`: a point moves; a middle moves its segment; a circle's radius grip sizes it;
  * the centre of a circle or arc, or a text's place, moves it all. */
-export function gripMoved(it: SketchItem, i: number, to: Pt, defs?: CadBlockDef[]): SketchItem {
-  const g = gripsOf(it, defs)[i];
+export function gripMoved(it: SketchItem, i: number, to: Pt, defs?: CadBlockDef[], attDisp: AttDisp = 'normal'): SketchItem {
+  const g = gripsOf(it, defs, attDisp)[i];
   if (!g) return it;
   const d = sub(to, g.at);
   // An attribute's grip moves that attribute alone: its place in the block's own units, the other overrides kept.

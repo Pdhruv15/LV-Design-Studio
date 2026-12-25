@@ -47,7 +47,7 @@ The same drop (on the same basis) is also worked out for every circuit by the co
 | DB load (downstream P and Q per phase) | 07-load-schedule-panels | `src/calc/loadSchedule.ts` `boardPhasePQ`, `scheduleCircuits`, `isScheduleCircuit` |
 | Recorded maximum demand of existing boards | 33-quick-calcs-existing | `src/model/existing.ts` `recordedPQ` (via `boardDemandKw`, `boardPhasePQ`) |
 | Capacitor steps (negative kvar) in incomer PF | 13-power-factor-correction | `src/calc/loadSchedule.ts` `boardPhasePQOf` → `switchedOnBoard` |
-| VD limit, conductor temperature, final-circuit option, selection | 03-parameters-rules | `Project.vdLimitPct`, `vdTempC` (also set in `src/components/ProjectSettings.tsx:74`, `PreferencesDialog.tsx:101`, presets in `src/model/designReference.ts`) |
+| VD limit, conductor temperature, final-circuit option, selection | 03-parameters-rules | `Project.vdLimitPct`, `vdTempC` (also set in `src/components/ProjectSettings.tsx`, Cables tab, `PreferencesDialog.tsx:101`, presets in `src/model/designReference.ts`) |
 | Motor start limit | 32-component-database | `src/database/catalog.ts` `rule('motorStartVdLimitPct')` |
 | Cable R20 and X per size | 11-breaker-cable-selection / 32-component-database | `src/calc/cableTable.ts` `getCable` (Cables.xlsx via `setCables`) |
 | Starting-current multiple | 33-quick-calcs-existing (motor data) | `src/calc/motor.ts` `starterInfo` |
