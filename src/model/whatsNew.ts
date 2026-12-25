@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.655', date: '2026-12-25',
+    items: [
+      { title: 'System diagram: board name clear of the incoming line', text: 'On a board with one outgoing way, the box with its name stands just right of the incoming line and no longer covers it. Boards with room on the left keep it there.' },
+      { title: 'System diagram: shorter box on end boards', text: 'A board that feeds no other board shows only its name and Isc. Its TCL, MDL and location are on its own single line diagram; the location also shows here while Level and room is on.' }
+    ]
+  },
+  {
     version: '2.654', date: '2026-12-25',
     items: [
       { title: 'System diagram: one drawing style', text: 'The SLD always uses IEC symbols with the panel frames, summary boxes and way numbers, so its IEC / Icons and DEWA buttons are gone. A project saved with simple icons or without the frames opens in this style.' },

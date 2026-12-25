@@ -18,7 +18,7 @@ import { boardSummary, loadTypeOf } from '../calc/summary';
 import { failReasons, patchStatus, quickFixes } from '../calc/quickFix';
 import { boardLocation } from '../model/levels';
 import { boardPhaseKw } from '../calc/loadSchedule';
-import { BUSWAY_BOX_DY, DEWA_EXTRA_Y, ELCB_ROW, LEAF_W, layoutSystem } from '../diagram/layout';
+import { BUSWAY_BOX_DY, DEWA_EXTRA_Y, ELCB_ROW, LEAF_W, NAME_BOX_GAP, NAME_BOX_MAX, NAME_BOX_MIN, layoutSystem, nameBoxRight } from '../diagram/layout';
 import MvRing from '../diagram/MvRing';
 import MvSwitchboard from '../diagram/MvSwitchboard';
 import { MV_DY, drawsRing, mvFeedText, mvGeometry, mvLeads, mvPlan, mvSwitchboardDy, onMvSide, sourceLabels, type MvGeom } from '../diagram/mvArrangement';
@@ -689,8 +689,9 @@ export default function SystemDiagram({
     return `${rmuLabel(whole, name)}: ring main unit feeding ${feeds.join(', ') || 'no transformer'}${ratings ? ` — ${ratings}` : ''}`;
   };
   const pitIds = (key: string) => m2s(earthPits.get(key));
-  // A framed panel's name box: as wide as the room left of the incomer allows (never across it),
-  // with the location wrapped onto a second line when it doesn't fit.
+  // A framed panel's name box: as wide as the room left of the incomer allows, or right of the incomer when
+  // that is too narrow (never across it), with the location wrapped onto a second line when it doesn't fit.
+  // A board that feeds no other board shows its name and Isc only (its location too with Level and room on): its own SLD has the rest.
   /** An existing board's rows in the DEWA name box: the tag, its recorded demand, then how it was recorded. */
   const existingRows = (b: Board, max: number): string[] => {
     const kva = recordedKva(whole, b), e = b.existing!;
@@ -700,21 +701,23 @@ export default function SystemDiagram({
     const howRows = !how ? [] : how.length <= max || !e.source || !date ? wrapText(how, max, 2) : [...wrapText(`${e.source},`, max, 1), date];
     return ['EXISTING', ...(kva !== undefined ? [`MD = ${fmtFixed(kva, 0)} kVA${e.marginPct ? ` (+${e.marginPct} %)` : ''}`] : []), ...howRows];
   };
-  const nameBox = (b: Board, n: { x: number; busX1: number; busY: number }) => {
-    const x1 = n.busX1 - 7;
-    const w = Math.max(96, Math.min(139, n.x - x1 - 14));
+  const nameBox = (b: Board, n: { board: Board; x: number; busX1: number; busX2: number; busY: number; frame?: { x2: number } }) => {
+    const right = nameBoxRight(n), x = right ? n.x + NAME_BOX_GAP : n.busX1 - 2;
+    const w = Math.max(NAME_BOX_MIN, Math.min(NAME_BOX_MAX, right ? (n.frame?.x2 ?? n.busX2) - 6 - x : n.x - n.busX1 - 7));
+    const end = !!b.upstreamId && !whole.boards.some((c) => c.upstreamId === b.id) && !whole.feeders.some((f) => f.boardId === b.id && f.feedsBoardId);
     const max = Math.floor((w - 12) / 5);
     const sm = panelSummary(whole, b);
     const iscRaw = faultWithUnits(whole, b.id, impedanceToBoard(whole, b.id)).ikKa;
     const isc = Number.isFinite(iscRaw) ? iscRaw : undefined;
-    const loc = wrapText(`LOC : ${boardLocation(whole, b) || '—'}`, max, 2);
+    const loc = wrapText(`LOC : ${boardLocation(whole, b) || '—'}`, right ? max - 3 : max, 2);
     const rows = [
-      ...(scTab ? [] : [`TCL = ${fmtFixed(sm.tclKw, 2)} kW`, `MDL = ${fmtFixed(sm.mdlKw, 2)} kW`, ...loc.map((t, i) => (i ? `      ${t}` : t))]),
+      ...(scTab || end ? [] : [`TCL = ${fmtFixed(sm.tclKw, 2)} kW`, `MDL = ${fmtFixed(sm.mdlKw, 2)} kW`]),
+      ...(scTab || (end && !showPlace) ? [] : loc.map((t, i) => (i ? `      ${t}` : t))),
       ...(isc !== undefined ? [`Isc = ${isc.toFixed(1)} kA`] : []),
       // Existing board: its tag and recorded maximum demand.
       ...(b.existing ? existingRows(b, max) : [])
     ];
-    return { w, rows, sm, top: frameTopOf(b, n.busY, rows.length) };
+    return { x, w, rows, sm, top: frameTopOf(b, n.busY, rows.length) };
   };
   // The Level and room line under a board's name: its level and room (cut to fit), or on the screen "Not on a plan".
   const showPlace = !!layers?.location;
@@ -2447,7 +2450,7 @@ export default function SystemDiagram({
               )}
               {!n.terminal && (() => {
                 // Panel frame: busbar, outgoing ways and incomer; cables cross it at a gland mark.
-                // The panel's name box sits just inside the frame's top-left corner: name, TCL, MDL, location and
+                // The panel's name box sits just inside the frame's top edge, clear of the incomer: name, TCL, MDL, location and
                 // the prospective fault level at the board (the breaker's own Icu is on the incomer line).
                 const { x1, x2 } = real.frame!, y2 = real.busY + 47 + (real.elcbRow ?? 0);
                 const nb = nameBox(b, n);
@@ -2463,9 +2466,9 @@ export default function SystemDiagram({
                     <title>{`${b.id}: TCL ${fmtFixed(sm.tclKw, 2)} kW × DF ${sm.df.toFixed(2)} = MDL ${fmtFixed(sm.mdlKw, 2)} kW · ${boardLocation(whole, b) || 'location not set'}`}</title>
                     <rect x={x1} y={y1} width={x2 - x1} height={y2 - y1} className="frame-ln" />
                     {gland(n.x, y1)}
-                    <rect x={x1 + 5} y={y1 + 5} width={nb.w} height={18 + rows.length * 11} className="sum-box" style={sel ? { stroke: 'var(--acc)', strokeWidth: 2 } : undefined} />
-                    <text x={x1 + 11} y={y1 + 18} className="acc-t b lod-name">{trunc(b.id, Math.floor((nb.w - 12) / 5.5))}</text>
-                    {rows.map((t, i) => <text key={i} x={x1 + 11} y={y1 + 29 + i * 11} className="acc-t" data-dxf-max-width={nb.w - 12} xmlSpace="preserve">{t}</text>)}
+                    <rect x={nb.x} y={y1 + 5} width={nb.w} height={18 + rows.length * 11} className="sum-box" style={sel ? { stroke: 'var(--acc)', strokeWidth: 2 } : undefined} />
+                    <text x={nb.x + 6} y={y1 + 18} className="acc-t b lod-name">{trunc(b.id, Math.floor((nb.w - 12) / 5.5))}</text>
+                    {rows.map((t, i) => <text key={i} x={nb.x + 6} y={y1 + 29 + i * 11} className="acc-t" data-dxf-max-width={nb.w - 12} xmlSpace="preserve">{t}</text>)}
                     {outs.map((ox) => gland(ox, y2))}
                   </g>
                 );
