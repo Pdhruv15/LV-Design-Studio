@@ -16,6 +16,9 @@ export const isDbBoard = (b: Board) => (b.kind ?? (b.upstreamId ? 'DB' : 'MDB'))
 export const spareWaysOf = (b: Board): SpareWay[] => b.spareWays ?? [];
 
 const PHASE_ORDER: Record<Phase, number> = { R: 0, Y: 1, B: 2, RYB: 0 };
+/** Ways of a board's final circuits box: its final circuits, and on a DB the spares and spaces beside them. */
+export const finalWayCount = (b: Board, finals: number): number => finals + (isDbBoard(b) ? spareWaysOf(b).length : 0);
+
 /** A DB's spares and spaces in schedule order (way, then R, Y, B). */
 export const dbSpares = (b: Board): SpareWay[] =>
   spareWaysOf(b).filter((s) => s.way).sort((a, c) => a.way! - c.way! || PHASE_ORDER[a.phase] - PHASE_ORDER[c.phase]);
