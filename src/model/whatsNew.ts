@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.633', date: '2026-12-25',
+    items: [
+      { title: 'Design CAD: LAYERSTATE command', text: 'Type LAS or LAYERSTATE to open the layer palette with its saved layer states, ready to save or restore one.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
     version: '2.628', date: '2026-12-25',
     items: [
       { title: 'Single board diagram: spare ways counted', text: 'The final circuits box of a DB now counts its spares and spaces in the number of ways, on the Board tab and on the printed board sheet. The circuits and their load are counted as before, without them.' }

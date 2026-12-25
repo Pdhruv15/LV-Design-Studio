@@ -271,3 +271,19 @@ describe('Design CAD typed object-property and LTSCALE commands', () => {
     expect(effective(sketchOf(project, FILE)[0], {}, project.cadLinetypes).dash).toEqual([16, 6]);
   });
 });
+
+describe('LAYERSTATE', () => {
+  it('opens the layer palette with its Layer states list, by either name', async () => {
+    await openSample();
+    const list = () => document.querySelector('[role="dialog"][aria-label="Layer states"]');
+    await command('LAS');
+    await until(() => !!list());
+    await command('LM');
+    expect(list()).toBeNull();
+    await command('LM');
+    expect(document.querySelector('.cad-lp-head')).not.toBeNull();
+    expect(list()).toBeNull();
+    await command('LAYERSTATE');
+    await until(() => !!list());
+  });
+});
