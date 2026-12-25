@@ -2,7 +2,7 @@ import type { Board, Project } from '../types';
 import type { Status } from '../calc/electrical';
 import { evaluateEarthing } from '../calc/earthing';
 import { cpcOf } from '../calc/cableTable';
-import { earthingLayout, kindInfo, type EarthLayout } from './earthingPlan';
+import { earthingLayout, kindInfo, type EarthLayout, metName } from './earthingPlan';
 import { EARTH_PREFIX, setOf, sheetNumber } from './drawingSet';
 
 /** How a board is earthed, for its board view and board sheet: the earth bar
@@ -49,7 +49,7 @@ export function boardEarth(project: Project, board: Board, L: EarthLayout = eart
     const net = L.nets.find((n) => n.pits.includes(ids[0]));
     const result = net?.effectiveOhm === undefined ? 'not tested' : `${net.effectiveOhm.toFixed(2)} Ω ${net.ok ? '≤' : '>'} ${limit} Ω${net.ok ? '' : ' FAIL'}`;
     status = net?.effectiveOhm === undefined ? 'untested' : net.ok ? 'pass' : 'fail';
-    const bar = own ? `${board.id} earth bar` : `${main.id} MET`;
+    const bar = own ? `${board.id} earth bar` : metName(main.id);
     const via = board.id === main.id || own ? '' : board.upstreamId === main.id ? 'Via incomer CPC to ' : `Via incomer CPC to ${board.upstreamId}, then to `;
     text = `${via}${bar} → pit${ids.length > 1 ? 's' : ''} ${ids.join(', ')} (${result}) · sheet ${sheet}`;
   }

@@ -18,9 +18,40 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.613', date: '2026-12-25',
+    version: '2.626', date: '2026-12-25',
     items: [
       { title: 'SLD: no Icu on isolators and non-automatic incomers', text: 'On the SLD, an isolator or a non-automatic MCCB as a board’s incomer no longer prints a breaking capacity (Icu): it has no trip and does not break a fault. An MCCB or ACB that trips keeps it.' }
+    ]
+  },
+  {
+    version: '2.625', date: '2026-12-25',
+    items: [
+      { title: 'Load assessment: number of substations', text: 'A Substations tab after Transformers spreads the duty transformers over one or more rooms, checks the units per room and the fault level against the LV board rating, and shares each load group between the substations with the loading of each. The standby units chosen there count in the transformer total.' }
+    ]
+  },
+  {
+    version: '2.624', date: '2026-12-25',
+    items: [
+      { title: 'RMU rating check counts every MV source', text: 'The kA rating of each RMU is checked against the highest fault level of the MV supply, with the generators, PV, wind and batteries on the MV side. Before, only the grid was counted. Check the RMUs of projects that have such sources.' }
+    ]
+  },
+  {
+    version: '2.620', date: '2026-12-25',
+    items: [
+      { title: 'Earthing schematic: protective conductors drawn', text: 'The conductor from each transformer and generator star point to its board is drawn with its own size, sized for the earth fault current for 1 s. Type a size under Transformer PE or Generator PE in the earthing settings; one that is too small is listed under Checks. An emergency main board now has its own main earth bar.' },
+      { title: 'One name for the main earth bar', text: 'The earthing schematic, the earth riser and the board sheets all call it MET and the board name, for example MET-MDB-1.' }
+    ]
+  },
+  {
+    version: '2.610', date: '2026-12-25',
+    items: [
+      { title: 'DB riser: fire-rated cables marked in the riser table', text: 'The Type column of the riser table prints FR for a fire-rated cable, as the feeder schedule below it does.' }
+    ]
+  },
+  {
+    version: '2.609', date: '2026-12-25',
+    items: [
+      { title: 'Motor circuits: breaker against the starting current', text: 'The circuit checks now mark a motor whose starting current can trip its breaker at once, and Quick fix offers the next breaker that holds it. The start multiple comes from the motor or its starter; an adjustable breaker uses its magnetic setting less 20 %.' }
     ]
   },
   {

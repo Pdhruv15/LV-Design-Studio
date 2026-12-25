@@ -2853,6 +2853,14 @@ input.cad-dlg-ali{width:64px}
 .lg-sum .field{display:block}
 .lg-sum .bi-num,.lg-sum .bi-text{width:100% !important;min-width:0;box-sizing:border-box;padding:2px 4px}
 .lg-sum textarea.bi-text{display:block;resize:none;field-sizing:content}
+/* Typed cells and drop-downs fill the grid cell, as in a spreadsheet: no box inside the cell. */
+.lg-cells td{height:26px}
+.lg-cells td:has(>.field,>.bi-text,>.bi-sel){padding:0;background:var(--p2)}
+.lg-cells .field{display:block}
+.lg-cells .bi-num,.lg-cells .bi-text,.lg-cells .bi-sel{display:block;width:100% !important;height:26px;box-sizing:border-box;padding:0 6px;border:0;border-radius:0;background-color:transparent}
+.lg-cells .bi-num{text-align:center}
+.lg-cells .bi-num:focus,.lg-cells .bi-text:focus,.lg-cells .bi-sel:focus{outline:2px solid var(--acc);outline-offset:-2px}
+.lg-cells .has-error .bi-num{outline:2px solid var(--bad);outline-offset:-2px}
 .lg-res{width:min(560px,100%);margin-left:auto;margin-top:var(--space-2);border-collapse:collapse}
 .lg-res td,.lg-res th{border:1px solid var(--line);padding:3px 8px;background:var(--panel)}
 .lg-res th{background:var(--p2);color:var(--mut);font-weight:600}
