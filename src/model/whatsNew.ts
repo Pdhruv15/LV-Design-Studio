@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.656', date: '2026-12-25',
+    items: [
+      { title: 'Specification: 51 more project values', text: 'Insert field on the Specification page now also offers project information, the main switchboard’s incomer, transformers, the MV network and RMUs, generators and changeover, UPS, power factor correction, cable types, cable trays and earthing conductors. They read as the drawings do and follow the design. When one item of a kind has no value, the field shows DATA REQUIRED instead of a list that looks complete.' }
+    ]
+  },
+  {
     version: '2.655', date: '2026-12-25',
     items: [
       { title: 'System diagram: board name clear of the incoming line', text: 'On a board with one outgoing way, the box with its name stands just right of the incoming line and no longer covers it. Boards with room on the left keep it there.' },
