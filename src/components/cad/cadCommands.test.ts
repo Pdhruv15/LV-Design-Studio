@@ -108,6 +108,8 @@ const ADDED: Record<string, string> = {
   LINETYPE: '!linetype', LT: '!linetype', LTYPE: '!linetype',
   LWEIGHT: '!lweight', LW: '!lweight', LINEWEIGHT: '!lweight',
   LTSCALE: '!ltscale', LTS: '!ltscale',
+  // DONUT, BASE and ATTDISP commands.
+  DO: 'donut', DONUT: 'donut', BA: 'base', BASE: 'base', ATTDISP: '!attdisp', AD: '!attdisp',
   PR: '!properties', PROPS: '!properties', PROPERTIES: '!properties', CH: '!properties', RE: '!regen', REGEN: '!regen', REA: '!regen', REGENALL: '!regen' };
 const outcome = (c: string) => { const x = cadCommand(c); return x && ('tool' in x ? x.tool : `!${x.action}`); };
 

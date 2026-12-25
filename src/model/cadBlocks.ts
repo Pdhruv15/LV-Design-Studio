@@ -7,6 +7,13 @@ import type { Project, SketchItem } from '../types';
 
 type Pt = [number, number];
 
+/** Block attribute display mode (ATTDISP): Normal follows each attribute's invisible flag, ON shows all, OFF hides all. */
+export type AttDisp = 'normal' | 'on' | 'off';
+
+/** Whether an attribute with `invisible` is shown under `attDisp`. */
+export const showAttribute = (invisible: boolean | undefined, attDisp: AttDisp = 'normal'): boolean =>
+  attDisp === 'on' ? true : attDisp === 'off' ? false : !invisible;
+
 /** A block: its name (unique in the drawing, case aside), the drawing's units when it was made (INSUNITS), a note about
  * it, its objects relative to the base point, and whether it may be exploded. */
 export interface CadBlockDef { name: string; units?: number; description?: string; items: SketchItem[]; explodable?: boolean }
@@ -95,21 +102,21 @@ const MAX_DEPTH = 8;
  * those on layer "0" take the insert's layer, those with no colour, linetype or lineweight of their own take the
  * insert's. Each carries the insert's id before its own (`S12:S3`), so picking one picks the insert. A block inside a
  * block is expanded in turn (eight deep at most); an insert of a block the drawing does not have shows nothing. */
-export function expandInsert(it: SketchItem, defs: CadBlockDef[], depth = 0): SketchItem[] {
+export function expandInsert(it: SketchItem, defs: CadBlockDef[], depth = 0, attDisp: AttDisp = 'normal'): SketchItem[] {
   const def = blockDefOf(defs, it.block);
   if (!def || depth >= MAX_DEPTH) return [];
   const k = it.sc && it.sc > 0 ? it.sc : 1, a = it.rot ?? 0;
   return def.items.flatMap((item) => {
-    // An attribute: its value as text where the definition sits (or where the insert moved it); an invisible one is not drawn.
+    // An attribute: its value as text where the definition sits (or where the insert moved it); visibility follows attDisp.
     const child0 = item.kind === 'attdef' ? attdefOnInsert(it, item) : item;
-    if (child0.kind === 'attdef') { if (child0.att?.invisible) return []; }
+    if (child0.kind === 'attdef') { if (!showAttribute(child0.att?.invisible, attDisp)) return []; }
     const child = child0.kind === 'attdef' ? attdefAsText(child0, attrValue(it, item)) : child0;
     const own = placed(child, k, a, it.pts[0]);
     const styled: SketchItem = {
       ...own, id: `${it.id}:${child.id}`, layer: child.layer === '0' ? it.layer : child.layer,
       ...(own.color === undefined && it.color !== undefined ? { color: it.color } : {}), ...(own.lt === undefined && it.lt !== undefined ? { lt: it.lt } : {}), ...(own.lw === undefined && it.lw !== undefined ? { lw: it.lw } : {})
     };
-    return styled.kind === 'insert' ? expandInsert(styled, defs, depth + 1) : [styled];
+    return styled.kind === 'insert' ? expandInsert(styled, defs, depth + 1, attDisp) : [styled];
   });
 }
 /** The attributes of an insert as placed on the drawing, invisible ones included: for the DXF's ATTRIB entities. */
@@ -120,7 +127,7 @@ export function attributePlacements(it: SketchItem, defs: CadBlockDef[]): { ad: 
   return attdefsOf(def).map((ad0) => { const ad = attdefOnInsert(it, ad0); return { ad, value: attrValue(it, ad0), at: placed({ ...ad, layer: ad.layer === '0' ? it.layer : ad.layer }, k, a, it.pts[0]) }; });
 }
 /** The drawn objects with every insert replaced by what it shows (for the canvas and the sheets). */
-export const expandAll = (items: SketchItem[], defs: CadBlockDef[]): SketchItem[] => (defs.length ? items.flatMap((it) => (it.kind === 'insert' ? expandInsert(it, defs) : [it])) : items);
+export const expandAll = (items: SketchItem[], defs: CadBlockDef[], attDisp: AttDisp = 'normal'): SketchItem[] => (defs.length ? items.flatMap((it) => (it.kind === 'insert' ? expandInsert(it, defs, 0, attDisp) : [it])) : items);
 /** EXPLODE: the insert's objects as drawn objects of their own (their ids dropped, so they are added anew). */
 export function explodeInsert(it: SketchItem, defs: CadBlockDef[]): Omit<SketchItem, 'id'>[] {
   return expandInsert(it, defs).map(({ id: _id, ...rest }) => rest);

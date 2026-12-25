@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.636', date: '2026-12-25',
+    items: [
+      { title: 'Design CAD: DONUT, BASE and ATTDISP', text: 'DO draws a filled ring or solid dot for junctions and earth points. BA sets the base point used when the drawing is inserted or attached. ATTDISP shows block attributes as normal, all on or all off; attributes marked invisible in an opened drawing are now hidden unless it is ON.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
     version: '2.628', date: '2026-12-25',
     items: [
       { title: 'Single board diagram: spare ways counted', text: 'The final circuits box of a DB now counts its spares and spaces in the number of ways, on the Board tab and on the printed board sheet. The circuits and their load are counted as before, without them.' }

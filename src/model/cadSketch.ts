@@ -748,7 +748,7 @@ export function itemAt(items: SketchItem[], at: Pt, tol: number, defs: CadBlockD
 }
 
 /** Drawn items as the engine writes them into a DXF (drawing units). */
-export interface ShapeOut { layer: string; kind: 'line' | 'xline' | 'ray' | 'pline' | 'circle' | 'arc' | 'ellipse' | 'text' | 'mtext' | 'hatch' | 'point' | 'pointstyle' | 'insert' | 'blockdef' | 'attdef'; pts: Pt[]; mode?: number; name?: string; sc?: number; units?: number; items?: ShapeOut[]; tag?: string; prompt?: string; flags?: { invisible?: boolean; constant?: boolean; verify?: boolean; preset?: boolean; lock?: boolean }; atts?: ShapeOut[]; closed?: boolean; bulges?: number[]; r?: number; a0?: number; a1?: number; axis?: Pt; ratio?: number; text?: string; h?: number; rot?: number; just?: string; w?: number; lsp?: number; loops?: Pt[][]; solid?: boolean; lines?: { angle: number; base: Pt; offset: Pt; dashes: number[] }[]; id?: string; srcs?: string[]; hangle?: number; hscale?: number; color?: string; lt?: string; ltdash?: number[]; ltscale?: number; lw?: number }
+export interface ShapeOut { layer: string; kind: 'line' | 'xline' | 'ray' | 'pline' | 'circle' | 'arc' | 'ellipse' | 'text' | 'mtext' | 'hatch' | 'point' | 'pointstyle' | 'insbase' | 'insert' | 'blockdef' | 'attdef'; pts: Pt[]; mode?: number; name?: string; sc?: number; units?: number; items?: ShapeOut[]; tag?: string; prompt?: string; flags?: { invisible?: boolean; constant?: boolean; verify?: boolean; preset?: boolean; lock?: boolean }; atts?: ShapeOut[]; closed?: boolean; bulges?: number[]; r?: number; a0?: number; a1?: number; axis?: Pt; ratio?: number; text?: string; h?: number; rot?: number; just?: string; w?: number; lsp?: number; loops?: Pt[][]; solid?: boolean; lines?: { angle: number; base: Pt; offset: Pt; dashes: number[] }[]; id?: string; srcs?: string[]; hangle?: number; hscale?: number; color?: string; lt?: string; ltdash?: number[]; ltscale?: number; lw?: number }
 export function shapesOut(items: SketchItem[], metresPerUnit: number, defs: CadBlockDef[] = [], ltScale = 1, linetypes?: readonly CustomLinetype[]): ShapeOut[] {
   const unitsPerMm = 0.001 / metresPerUnit;
   const kLt = Number.isFinite(ltScale) && ltScale > 0 ? ltScale : 1;
@@ -842,6 +842,8 @@ const attdefOut = (it: SketchItem): ShapeOut => ({ layer: it.layer, kind: 'attde
 export const blockDefsOut = (defs: CadBlockDef[], metresPerUnit: number, ltScale = 1, linetypes?: readonly CustomLinetype[]): ShapeOut[] => defs.map((d) => ({ layer: '', kind: 'blockdef', pts: [], name: d.name, units: d.units ?? 0, text: d.description ?? '', items: shapesOut(d.items, metresPerUnit, defs, ltScale, linetypes) }));
 /** The drawing's point style for the DXF header ($PDMODE, $PDSIZE), written with the shapes. */
 export const pointStyleOut = (s: PointStyle): ShapeOut => ({ layer: '', kind: 'pointstyle', pts: [], mode: s.mode, r: pdsizeOf(s) });
+/** The drawing's insertion base point for the DXF header ($INSBASE), written with the shapes. */
+export const insBaseOut = (base: readonly [number, number]): ShapeOut => ({ layer: '', kind: 'insbase', pts: [[base[0], base[1]]] });
 
 /** A point typed on the command line, in drawing units: "x,y" (absolute), "@dx,dy" (from the last point), "@d<angle"
  * (polar, degrees), or a plain distance along the cursor's direction from the last point (direct distance entry). */

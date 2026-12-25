@@ -11,7 +11,7 @@ export type CadAction = 'new' | 'open' | 'close' | 'fit' | 'addRooms' | 'schedul
   | 'textStyle' | 'dimStyle' | 'mleaderStyle' | 'pointStyle' | 'blockDialog' | 'blocksPalette' | 'attDef' | 'attExport' | 'saveAs' | 'closeOthers' | 'export' | 'exportPdf' | 'pngOut' | 'wblock' | 'publish' | 'dsettings' | 'osnapSettings' | 'polar' | 'otrack' | 'lwt' | 'dyn' | 'history'
   | 'copyClip' | 'cutClip' | 'copyBase' | 'pasteClip' | 'pasteOrig' | 'tbSave' | 'zoomPrev' | 'qselect'
   | 'undo' | 'redo' | 'selectAll' | 'selectInvert' | 'zoomSel' | 'count' | 'isolateObjects' | 'hideObjects' | 'unisolateObjects' | 'addSelected' | 'quickMeasure' | 'find' | 'bedit' | 'bsave' | 'bclose' | 'refedit' | 'refclose' | 'xcompare' | 'detectRooms' | 'levelBelow' | 'purge' | 'tableUpdate'
-  | 'color' | 'linetype' | 'lweight' | 'ltscale';
+  | 'color' | 'linetype' | 'lweight' | 'ltscale' | 'attdisp';
 
 export type CadCommand = { aliases: readonly string[]; desc: string } & ({ tool: CadTool } | { action: CadAction });
 
@@ -45,6 +45,7 @@ export const CAD_COMMANDS: readonly CadCommand[] = [
   { aliases: ['ATT', 'ATTDEF', 'AT'], desc: 'Attribute definition: a tag, prompt and default value, drawn as text for a block', action: 'attDef' },
   { aliases: ['ATE', 'ATTEDIT', 'EATTEDIT', 'AE'], desc: 'Edit the attributes of a block', tool: 'attedit' },
   { aliases: ['ATTEXT'], desc: 'The attributes of every block as a table (CSV or Excel)', action: 'attExport' },
+  { aliases: ['ATTDISP', 'AD'], desc: 'Block attribute visibility: Normal, ON (all shown) or OFF (none shown)', action: 'attdisp' },
   { aliases: ['M', 'MOVE'], desc: 'Move', tool: 'move' },
   { aliases: ['CO', 'CP', 'COPY'], desc: 'Copy', tool: 'copy' },
   { aliases: ['CUTCLIP'], desc: 'Cut the drawn objects picked to the clipboard (Ctrl+X): copied, then erased', action: 'cutClip' },
@@ -113,6 +114,7 @@ export const CAD_COMMANDS: readonly CadCommand[] = [
   { aliases: ['RT', 'ROOMTAG'], desc: 'Room tag', tool: 'rtag' },
   { aliases: ['NORTH'], desc: 'North arrow', tool: 'north' },
   { aliases: ['PLANBASE'], desc: 'Base point of the level: the same grid point on every level', tool: 'planbase' },
+  { aliases: ['BA', 'BASE'], desc: 'Drawing insertion base point (used when inserted as a block or attached as a reference)', tool: 'base' },
   { aliases: ['LEVELBELOW'], desc: 'Show the level below in grey, lined up by the base points', action: 'levelBelow' },
   { aliases: ['XR', 'XREF', 'XREFS', 'ER', 'EXTERNALREFERENCES'], desc: 'References', action: 'xref' },
   { aliases: ['XA', 'XATTACH'], desc: 'Attach a reference', action: 'xattach' },
@@ -147,6 +149,7 @@ export const CAD_COMMANDS: readonly CadCommand[] = [
   { aliases: ['CL', 'COPYLEVELS'], desc: "Copy this level's devices to other levels", action: 'copyLevels' },
   { aliases: ['REC', 'RECTANG', 'RECTANGLE'], desc: 'Rectangle', tool: 'rect' },
   { aliases: ['C', 'CIRCLE'], desc: 'Circle', tool: 'circle' },
+  { aliases: ['DO', 'DONUT'], desc: 'Donut: filled ring or solid dot', tool: 'donut' },
   { aliases: ['A', 'ARC'], desc: 'Arc, 3 points', tool: 'arc' },
   { aliases: ['POL', 'POLYGON'], desc: 'Polygon', tool: 'polygon' },
   { aliases: ['EL', 'ELLIPSE'], desc: 'Ellipse', tool: 'ellipse' },

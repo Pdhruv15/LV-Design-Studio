@@ -306,5 +306,58 @@ describe('drawn objects on the canvas', () => {
       // Leader arrowhead stays at 3 mm × 100 = 300 drawing units regardless of LTSCALE.
       expect(two.arrowSpan).toBeCloseTo(one.arrowSpan, 6);
     });
+
+    it('draws opaque solid hatches (DONUT) at full opacity while keeping ordinary solid hatches at 0.3', () => {
+      const sketch: SketchItem[] = [
+        { id: 'd1', kind: 'circle', layer: 'LV-SKETCH', pts: [[1000, 1000]], r: 100, hatch: { pattern: 'solid', scale: 3, angle: 0, opaque: true } },
+        { id: 'h1', kind: 'circle', layer: 'LV-HATCH', pts: [[3000, 1000]], r: 100, hatch: { pattern: 'solid', scale: 3, angle: 0 } }
+      ];
+      act(() => root.render(<CadCanvas view={drawing()} layersOn={new Uint8Array()} toggles={OFF} fitKey={1} onCursor={() => {}} onClick={() => {}} sketch={sketch} />));
+      const alphas = rec.fills.map((f) => f.alpha);
+      expect(alphas).toContain(1);
+      expect(alphas.some((a) => Math.abs(a - 0.3) < 1e-6)).toBe(true);
+    });
+
+    it('filters both drawn block attributes and opened-drawing attributes by attDisp', () => {
+      const blocks = [{
+        name: 'FIX',
+        items: [
+          { id: 'c', kind: 'circle' as const, layer: '0', pts: [[0, 0] as P], r: 100 },
+          { id: 'a1', kind: 'attdef' as const, layer: '0', pts: [[150, 0] as P], tag: 'VIS', text: 'DRAW_VIS', h: 300 },
+          { id: 'a2', kind: 'attdef' as const, layer: '0', pts: [[150, -400] as P], tag: 'HID', text: 'DRAW_HID', h: 300, att: { invisible: true as const } }
+        ]
+      }];
+      const sketch: SketchItem[] = [{ id: 'i1', kind: 'insert', layer: 'LV-SKETCH', pts: [[1000, 2000]], block: 'FIX' }];
+      const v = drawing([
+        { x: 4000, y: 2000, h: 300, rot: 0, s: 'PLAIN_TXT', layer: 0, rgb: 0xff000007, align: 0 },
+        { x: 4000, y: 2600, h: 300, rot: 0, s: 'DWG_VIS', layer: 0, rgb: 0xff000007, align: 0, att: true },
+        { x: 4000, y: 3200, h: 300, rot: 0, s: 'DWG_HID', layer: 0, rgb: 0xff000007, align: 0, att: true, inv: true }
+      ]);
+      const wordsAt = (attDisp: 'normal' | 'on' | 'off') => {
+        rec.words.length = 0;
+        act(() => root.render(<CadCanvas view={v} layersOn={new Uint8Array([1])} toggles={OFF} fitKey={1} onCursor={() => {}} onClick={() => {}} sketch={sketch} blocks={blocks} attDisp={attDisp} />));
+        return new Set(rec.words);
+      };
+      const norm = wordsAt('normal');
+      expect(norm.has('PLAIN_TXT')).toBe(true);
+      expect(norm.has('DRAW_VIS')).toBe(true);
+      expect(norm.has('DWG_VIS')).toBe(true);
+      expect(norm.has('DRAW_HID')).toBe(false);
+      expect(norm.has('DWG_HID')).toBe(false);
+
+      const allOn = wordsAt('on');
+      expect(allOn.has('PLAIN_TXT')).toBe(true);
+      expect(allOn.has('DRAW_VIS')).toBe(true);
+      expect(allOn.has('DRAW_HID')).toBe(true);
+      expect(allOn.has('DWG_VIS')).toBe(true);
+      expect(allOn.has('DWG_HID')).toBe(true);
+
+      const allOff = wordsAt('off');
+      expect(allOff.has('PLAIN_TXT')).toBe(true);
+      expect(allOff.has('DRAW_VIS')).toBe(false);
+      expect(allOff.has('DRAW_HID')).toBe(false);
+      expect(allOff.has('DWG_VIS')).toBe(false);
+      expect(allOff.has('DWG_HID')).toBe(false);
+    });
   });
 });
