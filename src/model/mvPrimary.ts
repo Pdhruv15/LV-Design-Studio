@@ -1,8 +1,8 @@
 import type { Project } from '../types';
-import { usableAlternate, type Alternate } from '../calc/mvAlternate';
+import { feederGrid, supplyLost, usableAlternate, type Alternate } from '../calc/mvAlternate';
 import { rmuWays } from '../calc/hvSupply';
 import { ssRank, type MvPlan, type RingItem } from '../diagram/mvArrangement';
-import { networkTypeOf, type RouteItem } from './mvRadial';
+import { networkTypeOf, radialOpening, type RouteItem } from './mvRadial';
 
 /** Primary selective: an RMU on a normal radial feeder that can be changed over to a second one (`Rmu.altLoopId`; which
  * ones count: calc/mvAlternate). This module has the RMUs each feeder's cable runs through, in order, and the edits' words. */
@@ -40,7 +40,32 @@ export function feederRoutes(project: Project, plan: MvPlan): Map<string, RouteI
     if (loop.reverse && networkTypeOf(loop) === 'radial') items = [...items].reverse();
     out.set(loop.id, items);
   }
-  return out;
+  return runningOn(project, out, second);
+}
+
+/** Says on both routes of each RMU with an alternate whether that feeder reaches it, and whether it runs there now. */
+function runningOn(project: Project, routes: Map<string, RouteItem[]>, second: Map<string, Alternate>): Map<string, RouteItem[]> {
+  if (!second.size) return routes;
+  const fed = new Map<string, Set<string>>();
+  const reaches = (id: string, name: string) => {
+    if (!fed.has(id)) {
+      const items = routes.get(id) ?? [];
+      fed.set(id, new Set(items.slice(0, radialOpening(items, new Map()).fed).flatMap((it) => (it.kind === 'rmu' ? [it.name] : []))));
+    }
+    return fed.get(id)!.has(name);
+  };
+  const state = new Map([...second].map(([name, a]) => {
+    const reached = reaches(a.alt.id, name);
+    const g = feederGrid(project, a.normal);
+    const moved = reached && (!reaches(a.normal.id, name) || (!!g && supplyLost(project, g)));
+    return [name, { second: reached, moved, either: reached && !moved && !!g?.off }] as const;
+  }));
+  return new Map([...routes].map(([id, items]) => [id, items.map((it) => {
+    const s = it.kind === 'rmu' ? state.get(it.name) : undefined;
+    if (!s) return it;
+    const now = { ...(s.moved ? { moved: true } : {}), ...(s.either ? { either: true } : {}) };
+    return { ...it, ...(it.from ? {} : { second: s.second }), ...now };
+  })]));
 }
 
 /** What an edit did to the feeders of RMUs with an alternate, for the status line. */

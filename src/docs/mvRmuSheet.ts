@@ -84,7 +84,7 @@ export function rmuSections(project: Project): { sections: MvRmuSection[]; ring:
 }
 
 /** The first bad then the first warn of an RMU's own checks and its loop's, in a few words. */
-function statusOf(checks: RmuCheck[], loopChecks: LoopCheck[], loop?: LoopSummary): { text: string; severity: MvRmuLine['severity'] } {
+function statusOf(checks: RmuCheck[], loopChecks: LoopCheck[], loop?: LoopSummary, running: LoopCheck[] = []): { text: string; severity: MvRmuLine['severity'] } {
   const own: Record<string, string> = { 'Tee-off ways': 'too many tee-offs used', 'Rated voltage': 'kV below the supply', 'Short-time rating': 'kA rating below the fault' };
   const short: Partial<Record<LoopCheck['code'], (c: LoopCheck) => string>> = {
     'no-nop': () => `no N/O in ${loop?.name ?? 'the loop'}`,
@@ -93,7 +93,9 @@ function statusOf(checks: RmuCheck[], loopChecks: LoopCheck[], loop?: LoopSummar
     'feeder-load': (c) => `${c.status === 'bad' ? 'feeder over cable' : 'feeder near cable A'}${c.when ? ` with ${c.when}` : ''}`
   };
   const ofLoop = (c: LoopCheck) => short[c.code]?.(c) ?? c.text;
-  const all = [...checks.map((c) => ({ status: c.status, text: own[c.label] ?? c.text })), ...loopChecks.map((c) => ({ status: c.status, text: ofLoop(c) }))];
+  // What this RMU itself runs on comes before its loop's checks.
+  const changed = running.map((c) => ({ status: c.status, text: c.code === 'changed-over' ? 'on alternate all the time' : 'counted on both feeders' }));
+  const all = [...checks.map((c) => ({ status: c.status, text: own[c.label] ?? c.text })), ...changed, ...loopChecks.map((c) => ({ status: c.status, text: ofLoop(c) }))];
   const bad = all.find((c) => c.status === 'bad'), warn = all.find((c) => c.status === 'warn');
   if (bad) return { text: bad.text, severity: 'bad' };
   if (warn) return { text: warn.text, severity: 'warn' };
@@ -118,7 +120,8 @@ export function buildMvRmuSheet(project: Project, opts: MvRmuSheetOptions = {}):
     const sum = ring.get(name);
     const order = sum?.rmus.filter((n) => names.includes(n)) ?? [];
     const loop = sum?.loopId && loops.some((l) => l.id === sum.loopId) && order[order.length - 1] === name ? sum : undefined;
-    const out = statusOf(checks.get(name)?.checks ?? [], loop ? loop.checks.filter((c) => c.status === 'bad' || c.status === 'warn') : [], sum);
+    const running = [...sumOf.values()].flatMap((x) => x.checks).find((c) => c.rmus?.includes(name));
+    const out = statusOf(checks.get(name)?.checks ?? [], loop ? loop.checks.filter((c) => !c.rmus && (c.status === 'bad' || c.status === 'warn')) : [], sum, running ? [running] : []);
     if ((out.severity === 'ok' || out.severity === 'none') && sum?.loopId && paired.has(sum.loopId) && !rmuRecord(project, name)?.altLoopId) return { text: 'one feeder only', severity: 'none' as const };
     return out;
   };

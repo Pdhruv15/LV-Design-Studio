@@ -1,7 +1,8 @@
 import type { Board, GridSource, MvLoop, Project } from '../types';
+import { mvIslandFormed } from './mvSources';
 
 /** Primary selective: which alternate feeders count, and the supplies a feeder or a main board can be fed from. Kept apart
- * from the calculation modules that use it (no imports of theirs). */
+ * from the calculation modules that use it (of theirs it takes only the island test). */
 
 /** One incoming (ring) way, as `rmuWays` counts them. */
 const oneWay = (config?: string) => !!config && [...config.toUpperCase()].filter((x) => x === 'R').length < 2;
@@ -32,6 +33,9 @@ export function feederKv(project: Project, loop: MvLoop): number {
   return kv && kv > 0 ? kv : 11;
 }
 
+/** A supply that is off with nothing on its MV bus to hold an island. Off but held by its own generators, it is live. */
+export const supplyLost = (project: Project, g: GridSource): boolean => !!g.off && !mvIslandFormed(project, g.id);
+
 /** What supplies a feeder, for the "one supply out" case: the grid source, or its bus section while the coupler is open. */
 export function feederSupply(project: Project, loop: MvLoop): { key: string; name: string } {
   const g = feederGrid(project, loop);
@@ -51,11 +55,12 @@ export function alternateOf(project: Project, name: string): Alternate | undefin
   const normal = loop(rec.loopId), alt = loop(rec.altLoopId);
   if (!normal || !alt) return undefined;
   const notRadial = [normal, alt].find((l) => l.networkType !== 'radial');
+  const altGrid = feederGrid(project, alt);
   const problem: AlternateProblem | undefined = normal.id === alt.id ? 'same'
     : oneWay(rec.config) ? 'rt'
       : notRadial ? 'not-radial'
         : Math.abs(feederKv(project, normal) - feederKv(project, alt)) > 1e-9 ? 'kv'
-          : feederGrid(project, alt)?.off ? 'supply-off' : undefined;
+          : altGrid && supplyLost(project, altGrid) ? 'supply-off' : undefined;
   return { rmu: rec.name, normal, alt, ...(problem ? { problem } : {}), ...(problem === 'not-radial' ? { notRadial } : {}) };
 }
 
@@ -68,17 +73,25 @@ export function usableAlternate(project: Project, name: string): Alternate | und
 /** Has a fault level entered (any of the maximum fields). */
 const hasLevel = (g: GridSource) => !!((g.faultMva && g.faultMva > 0) || (g.faultKa && g.faultKa > 0));
 
-/** The two supplies of a main board whose RMU can change over to a feeder from another one: its normal feeder's (a
- * changeover is worked from the feeders, not the RMU's recorded source) and the alternate's. Undefined with no such
- * changeover, with either supply out of service (the island case is studied as drawn), or when the alternate's has no
- * fault level while the normal one has. */
-export function changeoverSources(project: Project, board: Board): { normal: GridSource; other: GridSource } | undefined {
-  const name = board.rmu?.trim();
-  const a = name ? usableAlternate(project, name) : undefined;
+/** The two supplies of an RMU that can change over to a feeder from another one: its normal feeder's (a changeover is
+ * worked from the feeders, not the RMU's recorded source) and the alternate's. A supply that is off but held by its own
+ * generators counts as live. With the normal supply lost the RMU runs on the alternate, so both are that one. Undefined
+ * with no such changeover, with the alternate's supply lost, or when the alternate's has no fault level while the normal
+ * one has. */
+export function changeoverOfRmu(project: Project, name: string): { normal: GridSource; other: GridSource } | undefined {
+  const a = usableAlternate(project, name);
   if (!a) return undefined;
   const normal = feederGrid(project, a.normal), other = feederGrid(project, a.alt);
-  if (!normal || !other || other.id === normal.id || normal.off || other.off) return undefined;
-  return hasLevel(other) || !hasLevel(normal) ? { normal, other } : undefined;
+  if (!normal || !other || other.id === normal.id) return undefined; // a lost alternate is not usable
+  if (supplyLost(project, normal)) return { normal: other, other };
+  const levelled = (g: GridSource) => !!g.off || hasLevel(g); // an island's level is its generators'
+  return levelled(other) || !levelled(normal) ? { normal, other } : undefined;
+}
+
+/** `changeoverOfRmu` for a main board's RMU. */
+export function changeoverSources(project: Project, board: Board): { normal: GridSource; other: GridSource } | undefined {
+  const name = board.rmu?.trim();
+  return name ? changeoverOfRmu(project, name) : undefined;
 }
 
 /** The project as normally fed (no changeover): what the MV bus studies and motor starting work from. */

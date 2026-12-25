@@ -588,14 +588,28 @@ export const mvInverterKa = (s: Pick<MvSource, 'kind' | 'kva' | 'units' | 'fault
   return kva > 0 && voltageV > 0 ? (mvInverterMultiple(s) * kva) / (SQRT3 * voltageV) : 0;
 };
 
-/** The grid source a main board's transformer is worked from on its own, for the highest (`max`) or lowest (`min`) fault:
- * the normal one, or with a primary selective changeover to another supply (calc/mvAlternate) the stronger or the weaker. */
+/** The inverters that feed a fault from a supply's MV bus: in the minimum case only while its grid is off (an island). */
+const supplyInverters = (project: Pick<Project, 'mvSources' | 'gridSources'>, g: GridSource, mode: 'max' | 'min'): MvSource[] =>
+  mode === 'min' && !g.off ? [] : mvBusSources(project, g).filter((s) => !mvSourceIsMachine(s));
+
+/** Of a feeder's two supplies, the one giving the highest (`max`) or the lowest (`min`) fault current on the whole MV
+ * network (grid and rotating MV sources, plus PV and battery inverters unless `inverters` is false, for what follows
+ * the impedance only); the normal one when they are equal. Every place that chooses between the two uses this. */
+export function pickSupply(project: Pick<Project, 'mvSources' | 'gridSources'>, both: { normal: GridSource; other: GridSource }, mode: 'max' | 'min', inverters = true): GridSource {
+  const ka = (g: GridSource) => {
+    const q = mvNetworkImpedance(project, g, 1000, mode);
+    const own = q ? (mode === 'max' ? C_MV : C_MV_MIN) / (SQRT3 * zMagnitude(q)) : Infinity;
+    return inverters ? supplyInverters(project, g, mode).reduce((sum, s) => sum + mvInverterKa(s, 1000), own) : own;
+  };
+  const a = ka(both.normal), b = ka(both.other);
+  return (mode === 'max' ? b > a : b < a) ? both.other : both.normal;
+}
+
+/** The grid source a main board's transformer is worked from on its own: the normal one, or with a primary selective
+ * changeover to another supply (calc/mvAlternate) the stronger (`max`) or the weaker (`min`). */
 export function supplyFor(project: Project, board: Board, mode: 'max' | 'min'): GridSource | undefined {
   const both = changeoverSources(project, board);
-  if (!both) return gridSourceOf(project, board);
-  const { normal, other } = both;
-  const z = (g: GridSource | undefined) => { const q = mode === 'min' ? gridImpedanceMin(g, 1000) : gridImpedance(g, 1000); return q ? zMagnitude(q) : 0; };
-  return (mode === 'max' ? z(other) < z(normal) : z(other) > z(normal)) ? other : normal;
+  return both ? pickSupply(project, both, mode) : gridSourceOf(project, board);
 }
 
 /** The impedance of transformers joined in parallel, each on the grid source `pick` gives it; those on one source share
@@ -615,24 +629,114 @@ function joinedImpedance(project: Project, boards: Board[], v: number, mode: 'ma
   return branches.length > 1 ? parallelZ(branches) : branches[0];
 }
 
+/** The most changeover arrangements tried on one busbar; identical transformers on the same two supplies are counted,
+ * not named one by one, so this is only passed with nine or more different transformers joined by closed couplers. */
+const MAX_ARRANGEMENTS = 256;
+
+/** The coupled transformers that can change over to another supply, those that are alike (same two supplies, same data)
+ * together: which of them moves makes no difference. */
+function changeoverClasses(project: Project, boards: Board[]): { g: GridSource; ids: string[] }[] {
+  const classes = new Map<string, { g: GridSource; ids: string[] }>();
+  for (const b of boards) {
+    const both = changeoverSources(project, b);
+    if (!both || both.other.id === both.normal.id) continue;
+    const k = JSON.stringify([both.normal.id, both.other.id, b.sourceKva, b.sourceImpedancePct, b.sourceXr, b.sourcePkKw]);
+    const e = classes.get(k) ?? { g: both.other, ids: [] };
+    e.ids.push(b.id);
+    classes.set(k, e);
+  }
+  return [...classes.values()];
+}
+
+const arrangements = (classes: { ids: string[] }[]): number => classes.reduce((n, c) => n * (c.ids.length + 1), 1);
+
+const normalSupply = (project: Project) => (b: Board) => changeoverSources(project, b)?.normal ?? gridSourceOf(project, b);
+
+/** Each supply with the coupled transformers `pick` puts on it. */
+function transformersBySupply(boards: Board[], v: number, mode: 'max' | 'min', pick: (b: Board) => GridSource | undefined): { g: GridSource; zt: Impedance[] }[] {
+  const by = new Map<string, { g: GridSource; zt: Impedance[] }>();
+  for (const b of boards) {
+    const g = pick(b);
+    if (!g) continue;
+    const e = by.get(g.id) ?? { g, zt: [] };
+    e.zt.push(transformerZ(b.sourceKva!, b.sourceImpedancePct!, v, b.sourceXr, b.sourcePkKw, mode));
+    by.set(g.id, e);
+  }
+  return [...by.values()];
+}
+
+/** The inverters behind the coupled transformers, each with the share of its current that passes them: the MV network's
+ * impedance against the whole of it through the transformers on that supply. */
+function inverterFeeds(project: Project, supplies: { g: GridSource; zt: Impedance[] }[], v: number, mode: 'max' | 'min'): { s: MvSource; share: number }[] {
+  return supplies.flatMap(({ g, zt: zts }) => {
+    const invs = supplyInverters(project, g, mode);
+    const zMv = invs.length ? mvNetworkImpedance(project, g, v, mode) : undefined;
+    if (!zMv) return [];
+    const zt = zts.length > 1 ? parallelZ(zts) : zts[0];
+    const zSupply = zMagnitude(addZ(zMv, zt));
+    const share = zSupply > 0 ? Math.min(1, zMagnitude(zMv) / zSupply) : 0;
+    return share > 0 ? invs.map((s) => ({ s, share })) : [];
+  });
+}
+
+/** The current (kA) an arrangement gives at the coupled busbar: the voltage sources' and the inverters'. */
+function arrangementKa(project: Project, boards: Board[], v: number, mode: 'max' | 'min', pick: (b: Board) => GridSource | undefined, grid?: (g: GridSource | undefined, voltageV: number) => Impedance | undefined): number {
+  const own = ((mode === 'max' ? C_MAX : C_MIN) * v) / (SQRT3 * zMagnitude(joinedImpedance(project, boards, v, mode, pick, grid))) / 1000;
+  if (!project.mvSources?.length) return own;
+  return inverterFeeds(project, transformersBySupply(boards, v, mode, pick), v, mode).reduce((sum, f) => sum + f.share * mvInverterKa(f.s, v), own);
+}
+
 /** Which grid source each of the coupled transformers is worked from. With no changeover to another supply it is the
  * normal one. Otherwise every running arrangement is tried: the highest fault (`max`) or the lowest (`min`) is kept. */
 export function supplyArrangement(project: Project, boards: Board[], mode: 'max' | 'min', v: number, grid?: (g: GridSource | undefined, voltageV: number) => Impedance | undefined): (b: Board) => GridSource | undefined {
-  const normal = (b: Board) => changeoverSources(project, b)?.normal ?? gridSourceOf(project, b);
-  const movable = boards.flatMap((b) => { const g = changeoverSources(project, b)?.other; return g ? [{ id: b.id, g }] : []; });
-  if (!movable.length) return normal;
-  let best = normal, bestZ = zMagnitude(joinedImpedance(project, boards, v, mode, normal, grid));
-  // Beyond eight changeovers on one busbar (256 arrangements) only all-normal and each supply's own are tried.
-  const sets = movable.length <= 8
-    ? Array.from({ length: 2 ** movable.length - 1 }, (_, i) => movable.filter((_, k) => (i + 1) & (1 << k)))
-    : [...new Set(movable.map((m) => m.g.id))].map((id) => movable.filter((m) => m.g.id === id));
-  for (const set of sets) {
-    const moved = new Map(set.map((m) => [m.id, m.g]));
+  const normal = normalSupply(project);
+  const classes = changeoverClasses(project, boards);
+  if (!classes.length) return normal;
+  let best = normal, bestKa = arrangementKa(project, boards, v, mode, normal, grid);
+  const tryMoved = (set: { g: GridSource; ids: string[] }[]) => {
+    const moved = new Map(set.flatMap((c) => c.ids.map((id) => [id, c.g] as const)));
     const pick = (b: Board) => moved.get(b.id) ?? normal(b);
-    const z = zMagnitude(joinedImpedance(project, boards, v, mode, pick, grid));
-    if (mode === 'max' ? z < bestZ : z > bestZ) { best = pick; bestZ = z; }
+    const ka = arrangementKa(project, boards, v, mode, pick, grid);
+    if (mode === 'max' ? ka > bestKa : ka < bestKa) { best = pick; bestKa = ka; }
+  };
+  const all = arrangements(classes);
+  if (all > MAX_ARRANGEMENTS) {
+    // Too many to try (`mainSourceImpedance` then takes a bound): only all of each supply's own, for what follows the arrangement.
+    for (const id of new Set(classes.map((c) => c.g.id))) tryMoved(classes.filter((c) => c.g.id === id));
+    return best;
+  }
+  for (let i = 1; i < all; i++) {
+    let rest = i;
+    tryMoved(classes.map((c) => { const n = rest % (c.ids.length + 1); rest = Math.floor(rest / (c.ids.length + 1)); return { g: c.g, ids: c.ids.slice(0, n) }; }));
   }
   return best;
+}
+
+const overLimit = (project: Project, boards: Board[]): boolean => arrangements(changeoverClasses(project, boards)) > MAX_ARRANGEMENTS;
+
+/** Each supply with every transformer that can be on it. */
+function supplyReach(project: Project, boards: Board[]): { g: GridSource | undefined; boards: Board[] }[] {
+  const normal = normalSupply(project);
+  const supplies = new Map<string, { g: GridSource | undefined; boards: Board[] }>();
+  for (const b of boards) {
+    const both = changeoverSources(project, b);
+    for (const g of both ? [both.normal, both.other] : [normal(b)]) {
+      const e = supplies.get(g?.id ?? '') ?? { g, boards: [] };
+      if (!e.boards.includes(b)) e.boards.push(b);
+      supplies.set(g?.id ?? '', e);
+    }
+  }
+  return [...supplies.values()];
+}
+
+/** A bound on the source impedance where the arrangements are too many to try, on the safe side of every one of them.
+ * Highest fault: each supply carries every transformer that can be on it. Lowest: all of them on the weakest supply. */
+function boundImpedance(project: Project, boards: Board[], v: number, mode: 'max' | 'min', grid?: (g: GridSource | undefined, voltageV: number) => Impedance | undefined): Impedance {
+  const supplies = supplyReach(project, boards);
+  const branch = (g: GridSource | undefined, on: Board[]) => joinedImpedance(project, on, v, mode, () => g, grid);
+  if (mode === 'min') return supplies.map((s) => branch(s.g, boards)).reduce((a, z) => (zMagnitude(z) > zMagnitude(a) ? z : a));
+  const branches = supplies.map((s) => branch(s.g, s.boards));
+  return branches.length > 1 ? parallelZ(branches) : branches[0];
 }
 
 /** Source impedance at a main board with a transformer: the transformers joined by closed couplers in
@@ -640,6 +744,7 @@ export function supplyArrangement(project: Project, boards: Board[], mode: 'max'
 export function mainSourceImpedance(project: Project, board: Board, grid?: (g: GridSource | undefined, voltageV: number) => Impedance | undefined, mode: 'max' | 'min' = 'max'): Impedance {
   const group = parallelGroup(project, board.id), v = boardVoltageV(project, board.id);
   const boards = group.length ? group : [board];
+  if (overLimit(project, boards)) return boundImpedance(project, boards, v, mode, grid);
   return joinedImpedance(project, boards, v, mode, supplyArrangement(project, boards, mode, v, grid), grid);
 }
 
@@ -894,36 +999,23 @@ export function mvInverterShares(project: Project, board: Board, zFault: Impedan
   if (root.supplyOff || !root.sourceKva || !root.sourceImpedancePct) return [];
   const group = parallelGroup(project, root.id);
   const vRoot = boardVoltageV(project, root.id), vBoard = boardVoltageV(project, board.id);
-  const bySource = new Map<string, { g: GridSource; zt: Impedance[] }>();
-  const pick = supplyArrangement(project, group.length ? group : [root], mode, vRoot);
-  for (const b of group.length ? group : [root]) {
-    const g = pick(b);
-    if (!g) continue;
-    const e = bySource.get(g.id) ?? { g, zt: [] };
-    e.zt.push(transformerZ(b.sourceKva!, b.sourceImpedancePct!, vRoot, b.sourceXr, b.sourcePkKw, mode));
-    bySource.set(g.id, e);
-  }
+  const boards = group.length ? group : [root];
+  // Too many arrangements to try: in the maximum each supply's inverters as with every transformer that can be on it
+  // (with the whole share at the board), in the minimum none. Both are on the safe side.
+  const bounded = overLimit(project, boards);
+  if (bounded && mode === 'min') return [];
+  const supplies = bounded
+    ? supplyReach(project, boards).flatMap((s) => (s.g ? transformersBySupply(s.boards, vRoot, mode, () => s.g) : []))
+    : transformersBySupply(boards, vRoot, mode, supplyArrangement(project, boards, mode, vRoot));
   const zi = zMagnitude(zFault);
   const zRootAtBoard = mode === 'min'
     ? referredZ(project, mainSourceImpedance(project, root, undefined, 'min'), root.id, board.id)
     : referredZ(project, impedanceToBoard(project, root.id), root.id, board.id);
-  const rDown = zi > 0 ? Math.min(1, zMagnitude(zRootAtBoard) / zi) : 1;
+  const rDown = !bounded && zi > 0 ? Math.min(1, zMagnitude(zRootAtBoard) / zi) : 1;
   const out: { label: string; ka: number }[] = [];
-  for (const { g, zt: zts } of bySource.values()) {
-    if (mode === 'min' && !g.off) continue;
-    const invs = mvBusSources(project, g).filter((s) => !mvSourceIsMachine(s));
-    if (!invs.length) continue;
-    const zMv = mvNetworkImpedance(project, g, vRoot, mode);
-    if (!zMv) continue;
-    const zt = zts.length > 1 ? parallelZ(zts) : zts[0];
-    const zSupplyAbs = zMagnitude(addZ(zMv, zt));
-    const rTx = zSupplyAbs > 0 ? Math.min(1, zMagnitude(zMv) / zSupplyAbs) : 0;
-    const factor = rTx * rDown;
-    if (!(factor > 0)) continue;
-    for (const s of invs) {
-      const ka = mvInverterKa(s, vBoard);
-      if (ka > 0) out.push({ label: s.name || s.id, ka: factor * ka });
-    }
+  for (const { s, share } of inverterFeeds(project, supplies, vRoot, mode)) {
+    const ka = mvInverterKa(s, vBoard);
+    if (ka > 0) out.push({ label: s.name || s.id, ka: share * rDown * ka });
   }
   return out;
 }

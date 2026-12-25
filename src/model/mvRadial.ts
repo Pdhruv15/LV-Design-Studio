@@ -21,8 +21,10 @@ export interface RadialOpening {
 }
 
 /** An item of a feeder's route: `from` = it is here as an alternate (its normal feeder's id); `second` = it has another
- * feeder to change over to, so losing this one does not leave it without supply. */
-export type RouteItem = RingItem & { from?: string; second?: boolean };
+ * feeder that reaches it, so losing this one does not leave it without supply; `moved` = its normal feeder does not
+ * supply it (an open switch before it, or the supply off), so it runs on the alternate all the time. `either` = its normal supply
+ * is off but held by its own generators: it may run on either feeder, so both carry it. */
+export type RouteItem = RingItem & { from?: string; second?: boolean; moved?: boolean; either?: boolean };
 
 /** `units` is `txUnits`: a board not in it is one transformer. */
 export function radialOpening(items: RouteItem[], units: Map<string, number>): RadialOpening {

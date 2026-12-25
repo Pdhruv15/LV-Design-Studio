@@ -3,6 +3,7 @@ import { dmType, type DmSubstationType } from '../calc/dmSubstation';
 import type { Status } from '../calc/electrical';
 import { rmuGrow, rmuRecord, rmuTeeOffs, rmuWays } from '../calc/hvSupply';
 import { mvPlan, onMvSide, ssRank } from '../diagram/mvArrangement';
+import { usableAlternate } from '../calc/mvAlternate';
 import { txUnits } from './earthingPlan';
 import { updateRmu } from './hvSupply';
 import { feederRoutes, withAlternates } from './mvPrimary';
@@ -362,5 +363,6 @@ export function rmuConfig(project: Project, name: string, config: string): DropR
 
 /** An RMU's normally open ring switch (none, R1 or R2). */
 export function rmuNormallyOpen(project: Project, name: string, way: Rmu['normallyOpen']): DropResult {
+  if (way && usableAlternate(project, name)) return { project, message: `${name}: the normally open switch is set by the alternate feeder` };
   return { project: updateRmu(project, name, { normallyOpen: way }), message: way ? `${name}: ${way} normally open` : `${name}: no normally open switch` };
 }

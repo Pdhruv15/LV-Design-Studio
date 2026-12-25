@@ -1,8 +1,8 @@
 import { boardVoltageV } from './boardVoltage';
 import { busductZ } from './busduct';
 import { feederFamily } from './cableFamily';
-import { asNormallyFed } from './mvAlternate';
-import { cableImpedance, impedanceToBoard, runsOf, standbyMinSource, zMagnitude, type Impedance } from './electrical';
+import { asNormallyFed, changeoverOfRmu } from './mvAlternate';
+import { cableImpedance, impedanceToBoard, pickSupply, runsOf, standbyMinSource, zMagnitude, type Impedance } from './electrical';
 import { isMotor, MOTOR_START_DIP_LIMIT_PCT, starterInfo, starterOf } from './motor';
 import { projectForCase, supplyKey } from './runningCases';
 import type { Board, Feeder, Project, StarterType } from '../types';
@@ -86,8 +86,20 @@ function subtreeOf(p: Project, rootId: string): Set<string> {
   return out;
 }
 
+/** The project with each RMU that can change over on the weaker of its two supplies: there a start dips most. */
+function onWeakerSupply(project: Project): Project {
+  if (!project.rmus?.some((r) => r.altLoopId)) return project;
+  return asNormallyFed({
+    ...project,
+    rmus: project.rmus.map((r) => {
+      const both = changeoverOfRmu(project, r.name);
+      return both ? { ...r, sourceId: (pickSupply(project, both, 'max', false) === both.normal ? both.other : both.normal).id } : r;
+    })
+  });
+}
+
 function context(project: Project): Ctx {
-  const p = asNormallyFed(project); // the dip from the normal supply, not a changed-over (stronger) one
+  const p = onWeakerSupply(project);
   // The grid case: the supplies run, no generator in parallel, the motors not feeding (they are the load).
   const gridCase = projectForCase(p, { id: 'grid', name: 'Grid', sources: p.boards.filter((b) => !b.upstreamId).map((b) => supplyKey(b.id)) });
   const generators: Generator[] = [];

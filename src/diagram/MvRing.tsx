@@ -4,6 +4,7 @@ import MvSwitchboard from './MvSwitchboard';
 import { Sym, SYM_SCALE } from './symbolLibrary';
 import type { PsGeom } from './mvPrimaryGeom';
 import { MV_ROWS as Y, MV_SLOT, RING_Y, sourceLabels, type MvGeom, type RmuGeom } from './mvArrangement';
+import { psFrameTop } from './mvPrimaryGeom';
 
 /** The 11 kV side of the system SLD in its ring arrangement (see mvArrangement.ts): substation frames, the ring from each
  * grid source through the RMUs' ring switches, each RMU's tee-offs down to its transformers, and stubs to what is
@@ -32,11 +33,11 @@ export default function MvRing({ geom, rmuTitle, sourceTitle, onFrameOpen, onEdi
       {geom.frames.map((f) => (
         <g key={`ss-${f.name}-${f.x1}`} className="ss-frame" data-ss={f.name} onDoubleClick={onFrameOpen ? () => onFrameOpen(f.name) : undefined}>
           <title>{`Substation ${f.name}${f.sub ? ` · ${f.sub}` : ''}${onFrameOpen ? ' — double-click to show it' : ''}`}</title>
-          <rect x={f.x1} y={(f.foot ? RING_Y + 4 : Y.frameTop) + dy} width={f.x2 - f.x1} height={geom.frameBottom - ((f.foot ? RING_Y + 4 : Y.frameTop) + dy)} className="frame-ln" style={{ strokeDasharray: '12 4 2 4' }} />
+          <rect x={f.x1} y={(f.foot ? psFrameTop() : Y.frameTop) + dy} width={f.x2 - f.x1} height={geom.frameBottom - ((f.foot ? psFrameTop() : Y.frameTop) + dy)} className="frame-ln" style={{ strokeDasharray: '12 4 2 4' }} />
           {f.foot ? (
             <>
-              <text className="b" x={(f.x1 + f.x2) / 2} y={geom.frameBottom - (f.sub ? 20 : 8)} textAnchor="middle">{f.foot}</text>
-              {f.sub && <text className="m" x={(f.x1 + f.x2) / 2} y={geom.frameBottom - 7} textAnchor="middle">{f.sub}</text>}
+              <text className="b" x={f.footX} y={geom.frameBottom - (f.sub ? 20 : 8)} textAnchor="middle">{f.foot}</text>
+              {f.sub && <text className="m" x={f.footX} y={geom.frameBottom - 7} textAnchor="middle">{f.sub}</text>}
             </>
           ) : (
             <>
@@ -170,7 +171,7 @@ function Rmu({ g, s, dy, title, onEditRmu }: { g: RmuGeom; s: number; dy: number
           <text className="b" x={g.textX} y={Y.ringSw + dy + 22} textAnchor="middle" style={{ fontSize: 10 }}>IL</text>
         </g>
       )}
-      {g.nop && <text className="b" x={g.nop.x} y={Y.ringSw + dy + 16} textAnchor={g.nop.anchor} data-nop={it.normallyOpen ?? 'alternate'}>N/O</text>}
+      {g.nop && <text className="b" x={g.nop.x} y={Y.ringSw + dy + 16} textAnchor={g.nop.anchor} data-nop={it.normallyOpen ?? 'alternate'}>{g.nop.text ?? 'N/O'}</text>}
       {g.note?.lines.map((t, k) => <text key={t} className="m" x={g.note!.x} y={Y.teeSw + dy + 11 + k * 10} style={{ fontSize: 9 }}>{t}</text>)}
       {g.ways.filter((w) => w.kind === 'tee' && w.boardId).map((w) => {
         const stub = g.stubs.find((t) => t.x === w.x);

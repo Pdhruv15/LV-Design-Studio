@@ -1,21 +1,35 @@
-import type { GridSource, Project } from '../types';
+import type { GridSource, MvLoop, Project } from '../types';
 import { feederSupply, usableAlternate } from '../calc/mvAlternate';
 import { gridLabel } from '../calc/hvSupply';
 import { feederRoutes } from '../model/mvPrimary';
 import { textWidth } from './panelLabels';
 import { jumperPaths, type Point } from './jumpers';
-import { MV_ROWS as Y, RING_Y, type MvPlan, type RingItem, type RmuGeom } from './mvArrangement';
+import { MV_ROWS as Y, type MvPlan, type RingItem, type RmuGeom } from './mvArrangement';
 import { fmtUpTo } from '../util/format';
 
 /** The drawing of radial feeders that RMUs change over between (primary selective): the feeders' substations in one row,
  * one busbar with a breaker per feeder for one supply (separate sources for different supplies), each cable looping in
  * and out on an RMU switch terminal, and each feeder at its own height above the boxes. */
 
-/** Height between two feeder lines, and the room below the frames for their titles. */
-const LEVEL = 26;
+/** The spacing of this drawing (drawing units). */
+export const PS_SPACING = {
+  /** The lowest feeder line above the RMU box, and above the substation frame. */
+  lineAboveBox: 36, lineAboveFrame: 18,
+  /** Between feeder lines; twice this where the supply side is stepped, so a step stands this far from every line. */
+  levelGap: 30,
+  /** The in and out cables of one switch, and the height over which they slope in to its terminal, below the frame. */
+  inOut: 24, slope: 10,
+  /** Between the two switches of an RMU with an alternate: their cables stand `inOut` apart too. */
+  switchGap: 48
+} as const;
+/** The room below the frames for their titles. */
 export const PS_FOOT = 32;
-/** A cable comes down this far beside its terminal, then on to it. */
-const SIDE = 6, STUB = 40;
+/** The top of a substation frame of these feeders (the feeder lines run above it). */
+export const psFrameTop = (): number => Y.boxTop - PS_SPACING.lineAboveBox + PS_SPACING.lineAboveFrame;
+/** A cable comes down this far beside its terminal, then slopes in to it. */
+const SIDE = PS_SPACING.inOut / 2;
+/** A stub's length from its terminal, and a busbar's end past its outer breakers. */
+const STUB = 40, BAR_END = 6;
 
 export interface PsGeom {
   supplies: { x: number; y: number; textY: number; source?: GridSource; rows: string[] }[];
@@ -30,11 +44,36 @@ export interface PsGeom {
   stubs: { x: number; y: number; text: string; anchor: 'start' | 'end' }[];
 }
 
+/** How far each feeder line arrives above the ring line, in levels: a feeder that arrives from the far end passes over
+ * the others. */
+const farLevels = (loops: MvLoop[]): number[] => {
+  const reversed = loops.flatMap((l, k) => (l.reverse ? [k] : []));
+  return loops.map((l, k) => (l.reverse ? loops.length + reversed.indexOf(k) : k));
+};
+
+/** Where each feeder leaves its supply, in levels. At its own height when that keeps the feeders of one supply next to
+ * each other; else (`split`) the breakers are set out supply by supply half a level up, so that no busbar runs through
+ * another supply's feeder, and each cable steps to its own height past its label. */
+function supplyLevels(project: Project, loops: MvLoop[]): { levels: number[]; split: boolean } {
+  const far = farLevels(loops);
+  const byHeight = loops.map((_, k) => k).sort((a, b) => far[a] - far[b]);
+  const keys = loops.map((l) => feederSupply(project, l).key);
+  const inOrder = byHeight.map((k) => keys[k]);
+  if (inOrder.every((key, i) => inOrder.indexOf(key) === i || inOrder[i - 1] === key)) return { levels: far, split: false };
+  const bySupply = [...byHeight].sort((a, b) => inOrder.indexOf(keys[a]) - inOrder.indexOf(keys[b]) || far[a] - far[b]);
+  const heights = byHeight.map((k) => far[k]);
+  return { levels: loops.map((_, k) => heights[bySupply.indexOf(k)] + 0.5), split: true };
+}
+
+const levelGap = (split: boolean): number => PS_SPACING.levelGap * (split ? 2 : 1);
+
 /** The extra height the feeder lines of the grouped rings need above the RMUs. */
 export function psRoom(project: Project, plan: MvPlan): number {
   return Math.max(0, ...(plan.groups ?? []).map((g) => {
-    const loops = g.map((i) => plan.rings[i].loop);
-    return LEVEL * (loops.length - 1 + loops.filter((l) => l?.reverse).length) - 24;
+    const loops = g.map((i) => plan.rings[i].loop!);
+    const { split } = supplyLevels(project, loops);
+    // The top line keeps 40 from the top of the drawing, for its label.
+    return 40 - (Y.boxTop - PS_SPACING.lineAboveBox) + levelGap(split) * (Math.max(...farLevels(loops)) + (split ? 0.5 : 0));
   }));
 }
 
@@ -55,13 +94,38 @@ function supplyRows(name: string, g?: GridSource): string[] {
   return [name, g.faultKa ? `${fmtUpTo(g.kv, 1)} kV · ${fmtUpTo(g.faultKa, 1)} kA` : gridLabel(g)];
 }
 
-/** The group's lines, and each drawn RMU's switch terminals (set on its geometry: N/O beside the alternate's switch).
- * `left` is where the first item starts. */
+/** Room the supply, its breakers and the feeders' names take left of a group's first item (for one that no board places). */
+export function psHead(project: Project, plan: MvPlan, group: number[]): number {
+  const loops = group.map((i) => plan.rings[i].loop!);
+  const widest = Math.max(...loops.map((l, k) => {
+    const s = feederSupply(project, l);
+    return textWidth([l.name || l.id, ...supplyRows(s.name, plan.rings[group[k]].source)].join(' · '), 12, true);
+  }));
+  return widest + 12 + PS_SPACING.inOut * loops.length + 48 + 40 + 12;
+}
+
+/** Sets on a drawn RMU of a group that its lines end on terminals above the box, and with an alternate feeder the
+ * interlock and N/O beside the alternate's switch, the box widened to take it in. */
+export function psSwitches(project: Project, plan: MvPlan, group: number[], g: RmuGeom, term: number): void {
+  const alt = usableAlternate(project, g.item.name);
+  g.ps = { term };
+  const ring = g.ways.filter((x) => x.kind === 'ring').map((x) => x.x);
+  if (!alt || ring.length < 2) return;
+  const at = (id: string) => group.findIndex((i) => plan.rings[i].loop!.id === id);
+  const w = textWidth('N/O', 12, true), r1 = ring[0], r2 = ring[ring.length - 1];
+  g.ps.interlock = { x1: r1, x2: r2 };
+  if (at(alt.alt.id) < at(alt.normal.id)) { g.nop = { x: r1 - 10, anchor: 'end' }; g.x1 = Math.min(g.x1, r1 - 14 - w); }
+  else { g.nop = { x: r2 + 10, anchor: 'start' }; g.x2 = Math.max(g.x2, r2 + 14 + w); }
+}
+
+/** The group's lines, on the switch terminals `psSwitches` set. `left` is where the first item starts. */
 export function psGeometry({ project, plan, group, items, dy, name }: PsInput, left: number): { ps: PsGeom; headLeft: number; right: number } {
   const loops = group.map((i) => plan.rings[i].loop!);
-  const level = (k: number) => RING_Y + dy - k * LEVEL;
-  const reversed = loops.map((l, k) => ({ l, k })).filter((v) => v.l.reverse);
-  const far = (k: number) => (loops[k].reverse ? level(loops.length + reversed.findIndex((v) => v.k === k)) : level(k));
+  const { levels, split } = supplyLevels(project, loops);
+  const level = (k: number) => Y.boxTop - PS_SPACING.lineAboveBox + dy - k * levelGap(split);
+  const arrives = farLevels(loops);
+  const far = (k: number) => level(arrives[k]);
+  const out = (k: number) => level(levels[k]); // at the supply
   const term = Y.boxTop + dy;
   const feederName = (k: number) => loops[k].name || loops[k].id;
 
@@ -74,20 +138,25 @@ export function psGeometry({ project, plan, group, items, dy, name }: PsInput, l
   const labelW = Math.max(...labelText.map((t) => textWidth(t, 12, true)));
   const rows = keys.map((key) => supplyRows(supplies.find((s) => s.key === key)!.name, sourceOf(supplies.findIndex((s) => s.key === key))));
   const rowsW = Math.max(0, ...rows.filter((_, i) => supplies.filter((s) => s.key === keys[i]).length > 1).flat().map((t) => textWidth(t, 11)));
-  const start = left - Math.max(labelW + 12, 24, rowsW - 70);
+  /** Between the steps of split feeders: two jumpers side by side stay apart. */
+  const STEP = PS_SPACING.inOut;
+  const start = left - Math.max(labelW + 12 + (split ? STEP * loops.length : 0), 24, rowsW - 70);
+  /** Where a feeder's cable reaches its own height, and the way there from its breaker. */
+  const from = (k: number) => (split ? start + labelW + 8 + STEP * k : start);
+  const lead = (k: number): Point[] => (split ? [[start, out(k)], [from(k), out(k)], [from(k), far(k)]] : [[start, far(k)]]);
   const bus = start - 48, circle = bus - 40;
 
   const ps: PsGeom = { supplies: [], bars: [], breakers: [], links: [], labels: [], cables: [], dots: [], stubs: [] };
   keys.forEach((key, i) => {
     const ks = loops.map((_, k) => k).filter((k) => supplies[k].key === key);
-    const ys = ks.map(far);
+    const ys = ks.map(out);
     const y = (Math.min(...ys) + Math.max(...ys)) / 2;
     ps.supplies.push({ x: circle, y, textY: Math.max(...ys) + 20, source: sourceOf(ks[0]), rows: ks.length > 1 ? rows[i] : [] });
     ps.links.push({ x1: circle + 12, x2: bus, y });
-    if (ks.length > 1) ps.bars.push({ x: bus, y1: Math.min(...ys) - SIDE, y2: Math.max(...ys) + SIDE });
+    if (ks.length > 1) ps.bars.push({ x: bus, y1: Math.min(...ys) - BAR_END, y2: Math.max(...ys) + BAR_END });
   });
   loops.forEach((_, k) => {
-    const y = far(k);
+    const y = out(k);
     ps.links.push({ x1: bus, x2: bus + 14, y }, { x1: bus + 38, x2: start, y });
     ps.breakers.push({ x: bus + 26, y });
     ps.labels.push({ x: bus + 52, y: y - 5, text: labelText[k] });
@@ -111,19 +180,6 @@ export function psGeometry({ project, plan, group, items, dy, name }: PsInput, l
     const first = ring[0], last = ring[ring.length - 1];
     return loops[k].reverse ? [last, first] : [first, last];
   };
-  for (const { it, g } of items) {
-    if (!g) continue;
-    const alt = it.kind === 'rmu' ? usableAlternate(project, it.name) : undefined;
-    g.ps = { term };
-    const ring = g.ways.filter((x) => x.kind === 'ring').map((x) => x.x);
-    if (!alt || ring.length < 2) continue;
-    const altK = loops.findIndex((l) => l.id === alt.alt.id), normalK = loops.findIndex((l) => l.id === alt.normal.id);
-    const w = textWidth('N/O', 12, true), r1 = ring[0], r2 = ring[ring.length - 1];
-    g.ps.interlock = { x1: r1, x2: r2 };
-    if (altK < normalK) { g.nop = { x: r1 - 10, anchor: 'end' }; g.x1 = Math.min(g.x1, r1 - 14 - w); }
-    else { g.nop = { x: r2 + 10, anchor: 'start' }; g.x2 = Math.max(g.x2, r2 + 14 + w); }
-  }
-
   const lines: Point[][] = [];
   const meta: { feeder: number; loopId: string }[] = [];
   const add = (k: number, points: Point[]) => { lines.push(points); meta.push({ feeder: k, loopId: loops[k].id }); };
@@ -134,28 +190,28 @@ export function psGeometry({ project, plan, group, items, dy, name }: PsInput, l
     if (!route.length) return;
     const y = level(k), dir = loop.reverse ? -1 : 1;
     /** From a feeder line at `y` down onto a terminal, coming from the side `side`. A tap joins on the line itself. */
-    const down = (x: number, side: number, atY: number, tap: boolean): Point[] => (tap ? [[x, atY], [x, Y.txTop + dy]] : [[x + side * SIDE, atY], [x + side * SIDE, term - SIDE], [x, term]]);
+    const down = (x: number, side: number, atY: number, tap: boolean): Point[] => (tap ? [[x, atY], [x, Y.txTop + dy]] : [[x + side * SIDE, atY], [x + side * SIDE, term - PS_SPACING.slope], [x, term]]);
     const taps = (it: RingItem) => it.kind === 'tap';
     for (let i = 0; i < route.length; i++) {
       const q = terminals(route[i], k), p = i ? terminals(route[i - 1], k) : undefined;
       if (i === 0) {
-        if (!q) { ps.stubs.push({ x: start + STUB + 4, y: far(k) - 5, text: `to ${name(route[0])}`, anchor: 'start' }); add(k, [[start, far(k)], [start + STUB, far(k)]]); continue; }
+        if (!q) { ps.stubs.push({ x: from(k) + STUB + 4, y: far(k) - 5, text: `to ${name(route[0])}`, anchor: 'start' }); add(k, [...lead(k), [from(k) + STUB, far(k)]]); continue; }
         const x = q[0];
-        if (taps(route[0])) { add(k, [[start, far(k)], ...down(x, 0, far(k), true)]); continue; }
+        if (taps(route[0])) { add(k, [...lead(k), ...down(x, 0, far(k), true)]); continue; }
         // A feeder arriving from the far end passes over every RMU and comes down beyond its first one.
-        add(k, [[start, far(k)], ...down(x, loop.reverse ? 1.7 : -1, far(k), false)]);
-        right = Math.max(right, x + 1.7 * SIDE);
+        add(k, [...lead(k), ...down(x, loop.reverse ? 1 : -1, far(k), false)]);
+        right = Math.max(right, x + SIDE);
         continue;
       }
       if (p && q) {
         const x1 = p[1], x2 = q[0], side = x2 >= x1 ? 1 : -1;
-        const out: Point[] = taps(route[i - 1]) ? [[x1, y]] : [[x1, term], [x1 + side * SIDE, term - SIDE], [x1 + side * SIDE, y]];
-        const into: Point[] = taps(route[i]) ? [[x2, y], [x2, Y.txTop + dy]] : [[x2 - side * SIDE, y], [x2 - side * SIDE, term - SIDE], [x2, term]];
+        const out: Point[] = taps(route[i - 1]) ? [[x1, y]] : [[x1, term], [x1 + side * SIDE, term - PS_SPACING.slope], [x1 + side * SIDE, y]];
+        const into: Point[] = taps(route[i]) ? [[x2, y], [x2, Y.txTop + dy]] : [[x2 - side * SIDE, y], [x2 - side * SIDE, term - PS_SPACING.slope], [x2, term]];
         add(k, [...out, ...into]);
         if (taps(route[i - 1]) && !ps.dots.some((d) => d[0] === x1 && d[1] === y)) ps.dots.push([x1, y]);
       } else if (p) {
         const x = p[1], end = x + dir * STUB;
-        add(k, taps(route[i - 1]) ? [[x, y], [end, y]] : [[x, term], [x + dir * SIDE, term - SIDE], [x + dir * SIDE, y], [end, y]]);
+        add(k, taps(route[i - 1]) ? [[x, y], [end, y]] : [[x, term], [x + dir * SIDE, term - PS_SPACING.slope], [x + dir * SIDE, y], [end, y]]);
         ps.stubs.push({ x: end + dir * 4, y: y - 5, text: `to ${name(route[i])}`, anchor: dir > 0 ? 'start' : 'end' });
         right = Math.max(right, end + (dir > 0 ? textWidth(`to ${name(route[i])}`, 11) : 0));
       } else if (q) {

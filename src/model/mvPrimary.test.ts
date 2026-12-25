@@ -4,6 +4,7 @@ import { applyMvLoopEdits, buildMvLoopSheet } from '../docs/mvLoopSheet';
 import { buildMvRmuSheet } from '../docs/mvRmuSheet';
 import { buildMvSectionSheet } from '../docs/mvSectionSheet';
 import { primaryProject } from './mvPrimary.fixture';
+import type { Feeder, Project } from '../types';
 
 const f1 = (v?: number) => v?.toFixed(1);
 
@@ -52,6 +53,47 @@ describe('primary selective feeders', () => {
     expect([f1(b.transferA), b.transferCase]).toEqual(['498.9', 'intake 1 out']);
     expect(b.checks).toContainEqual({ status: 'bad', code: 'section-load', text: 'section 1 over rating with intake 1 out' });
     expect(((b.transferA! / 400) * 100).toFixed(1)).toBe('124.7');
+    // With all three feeders on one intake only one feeder out is a case.
+    const one = loopSummaries({ ...p, mvLoops: p.mvLoops!.map((l) => ({ ...l, sourceId: 'G1' })) })[0];
+    expect([f1(one.transferA), one.transferCase]).toEqual(['299.4', 'A1 out']);
+  });
+});
+
+describe('RMUs that run on their alternate all the time, and how they load a feeder', () => {
+  const intake = (id: string, off?: boolean) => ({ id, name: `Intake ${id.slice(1)}`, kv: 11, faultKa: 20, xr: 10, ...(off ? { off } : {}) });
+  const network = (rows: [number, string, string?, ('R1' | 'R2')?][], feeders: [string, string][]): Project => ({
+    ...primaryProject(),
+    gridSources: [intake('G1'), intake('G2')],
+    boards: rows.map(([kva], i) => ({ id: `M${i}`, name: `M${i}`, kind: 'MDB', substation: `SS-${i}`, rmu: `R${i}`, sourceKva: kva, sourceImpedancePct: 6 })),
+    rmus: rows.map(([, loopId, altLoopId, normallyOpen], i) => ({ name: `R${i}`, config: 'RRT', loopId, ...(altLoopId ? { altLoopId } : {}), ...(normallyOpen ? { normallyOpen } : {}) })),
+    mvLoops: feeders.map(([id, sourceId]) => ({ id, name: `Feeder ${id}`, networkType: 'radial', feedKind: 'grid', sourceId, cable: '3C × 240 mm² Cu', ratedA: 400, lengthM: 2000 }))
+  });
+  const feeder = (p: Project, name: string) => loopSummaries(p).find((s) => s.name === `Feeder ${name}`)!;
+  const figures = (p: Project, name: string) => { const s = feeder(p, name); return [f1(s.feederCurrentA), f1(s.transferA), s.transferCase, f1(s.loadingPct)]; };
+  const said = (p: Project, name: string) => feeder(p, name).checks.filter((c) => c.code === 'changed-over').map((c) => c.text);
+
+  it('counts one cut off by an open switch in the alternate’s normal load and in every case', () => {
+    const p = network([[500, 'A', undefined, 'R2'], [4000, 'A', 'B'], [2000, 'B'], [3500, 'C', 'B']], [['A', 'G1'], ['B', 'G1'], ['C', 'G1']]);
+    expect(figures(p, 'B')).toEqual(['314.9', '498.6', 'Feeder C out', '124.7']);
+    expect(figures(p, 'A')[0]).toBe('26.2');
+    expect(said(p, 'B')).toEqual(["R1 on the alternate all the time: in this feeder's normal load"]);
+    expect(said(p, 'A')).toEqual(['R1 runs on Feeder B, not on this feeder']);
+  });
+
+  it('counts one whose normal supply is off the same way', () => {
+    const p = network([[4000, 'A', 'B'], [2000, 'B'], [3500, 'C', 'B']], [['A', 'G1'], ['B', 'G2'], ['C', 'G2']]);
+    p.gridSources = [intake('G1', true), intake('G2')];
+    expect(figures(p, 'B')).toEqual(['314.9', '498.6', 'Feeder C out', '124.7']);
+    expect(f1(feeder(p, 'A').feederCurrentA)).toBe('0.0');
+  });
+
+  it('loads either feeder alike and never lowers one when an alternate is added', () => {
+    const p = network([[4000, 'A'], [4000, 'B']], [['A', 'G1'], ['B', 'G1']]);
+    p.feeders = [{ id: 'F1', name: 'x', boardId: 'M1', loadKw: 40, loadKva: 45, connectedKw: 40, powerFactor: 0.9, demandFactor: 1, cableCsaMm2: 16, lengthM: 10, breakerA: 80, phases: 3, kind: 'other' } as unknown as Feeder];
+    expect([f1(feeder(p, 'A').feederCurrentA), f1(feeder(p, 'B').feederCurrentA)]).toEqual(['209.9', '2.3']);
+    const q = { ...p, rmus: p.rmus!.map((r) => (r.name === 'R1' ? { ...r, altLoopId: 'A' } : r)) };
+    expect(figures(q, 'A').slice(0, 3)).toEqual(['209.9', '212.0', 'Feeder B out']);
+    expect(f1(feeder(q, 'B').feederCurrentA)).toBe('2.3');
   });
 });
 

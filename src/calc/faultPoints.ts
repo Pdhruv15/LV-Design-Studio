@@ -1,5 +1,5 @@
 import { busductZ } from './busduct';
-import { C_MAX, C_MV, cableFaultSides, cableImpedance, faultBranches, feederStartZ, gridFaultMva, gridXr, impedanceToBoard, inIsland, inverterOnlyIsland, inverterShares, mvBusSources, mvInverterKa, mvInverterShares, mvMachineImpedance, parallelZ, runsOf, transformerZ, supplyFor } from './electrical';
+import { C_MAX, C_MV, cableFaultSides, cableImpedance, faultBranches, feederStartZ, gridFaultMva, gridXr, impedanceToBoard, inIsland, inverterOnlyIsland, inverterShares, mvBusSources, mvInverterKa, mvInverterShares, mvMachineImpedance, parallelZ, runsOf, transformerZ, supplyFor, pickSupply } from './electrical';
 import type { FaultBranch, Impedance } from './electrical';
 import { mvSourceIsMachine } from './mvSources';
 import { boardVoltageV } from './boardVoltage';
@@ -10,7 +10,7 @@ import { earthFaultAtA } from './earthing';
 import { minCableImpedance, minFaultKa, minImpedanceToBoard } from './minFault';
 import { buswayTapOf } from './busway';
 import { boardOf, feedersOn } from './network';
-import { feederGrid, usableAlternate } from './mvAlternate';
+import { changeoverOfRmu } from './mvAlternate';
 import { scFaultPointResult, scNeedsSolver } from './scFromSld';
 import { baseMvaOf, lvBaseAt, peakFactor, puBase, toPu, type PuValue } from './perUnit';
 import type { FaultPoint, Feeder, GridSource, Project } from '../types';
@@ -62,11 +62,10 @@ export const faultPointDistanceM = (point: FaultPoint, f: Pick<Feeder, 'lengthM'
 
 /** A mark on an RMU or on a transformer's primary: the fault level of the MV source through the MV path (the
  * network impedance, c · U² ÷ S″kQ, split by its X/R), in per unit on the project's base power at the MV voltage. */
-/** The supply a mark on an RMU is worked from: the one feeding it, or its alternate's when that is stronger. */
+/** The supply a mark on an RMU is worked from: the one feeding it, or with a changeover the stronger of its two. */
 function strongestRmuSource(project: Project, rmu: string): GridSource | undefined {
-  const normal = rmuSource(project, rmu), a = usableAlternate(project, rmu), other = a && feederGrid(project, a.alt);
-  if (!normal || !other || other.id === normal.id || normal.off || other.off) return normal;
-  return (gridFaultMva(other) ?? 0) / other.kv > (gridFaultMva(normal) ?? Infinity) / normal.kv ? other : normal;
+  const both = changeoverOfRmu(project, rmu);
+  return both ? pickSupply(project, both, 'max') : rmuSource(project, rmu);
 }
 
 function mvFaultPointResult(project: Project, point: FaultPoint): FaultPointResult {

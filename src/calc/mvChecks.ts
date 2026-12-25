@@ -3,8 +3,8 @@ import { onMvSide } from '../diagram/mvArrangement';
 import { gridFaultMva, peakFactor, type Status } from './electrical';
 import { gridFaultKa, rmuLoop, rmuRecord, rmuSource, rmuWays } from './hvSupply';
 import { mvFirmKva, mvGenerationKva, mvIslandFormed, mvIslandHolders, mvRatedKva, mvSourceFormsIsland, mvSourceGridId, mvSourcesOf } from './mvSources';
-import { alternateOf, asNormallyFed, feederGrid } from './mvAlternate';
-import { scStudyOf } from './scFromSld';
+import { supplyLost, alternateOf, feederGrid } from './mvAlternate';
+import { scMvBusStudy } from './scFromSld';
 import { boardTotals } from './summary';
 import { fmtUpTo } from '../util/format';
 
@@ -91,7 +91,7 @@ function withGrid(project: Project, gridId: string, patch: Partial<GridSource>):
 /** Solve one MV bus id using the short-circuit sketch solver (same machinery as mvBusFaults). */
 function solveMvBus(project: Project, grid: GridSource, busId: string, infinite: boolean): { ikMaxKa: number; ikMinKa?: number; peakKa?: number } | undefined {
   if (infinite) return undefined;
-  const study = scStudyOf(asNormallyFed(project)); // the busbar as normally fed: no changeover
+  const study = scMvBusStudy(project, grid); // the busbar as normally fed: no changeover
   const gridIncluded = busId.endsWith(':B') || !!grid.off || study.sketch.sources.some((s) => s.id === grid.id);
   if (!gridIncluded) return undefined;
   const bus = study.solution.buses.find((b) => b.id === busId);
@@ -188,18 +188,16 @@ export function mvSwitchgearCheck(project: Project, grid: GridSource): MvSwitchg
  * running is the grid alone, and a bus section B cut off by the coupler does not feed the RMUs on section A. Undefined while
  * the grid is on with no fault level entered.
  *
- * RMUs on section B (`section` 'B') with the coupler open take the higher of the grid level, which they see again once the
- * coupler is closed, and the level from the MV sources on section B alone. */
+ * RMUs on section B (`section` 'B') with the coupler open take the higher of the level with the coupler closed (the grid
+ * and the sources of both sections, which they see once it is closed) and that of section B's sources alone. */
 export function rmuBusFault(project: Project, grid: GridSource, section: 'A' | 'B' = 'A'): { ka: number; from: string } | undefined {
   if (section === 'B' && grid.couplerOpen) {
-    const ka = gridFaultKa(grid);
-    if (ka === undefined && !grid.off) return undefined;
-    let own = ka === undefined ? undefined : { ka, from: grid.name };
-    for (const c of mvBusCases(project, grid)) {
-      if (c.bus !== 'B' || (own && c.ikMaxKa <= own.ka + 1e-9)) continue;
-      own = { ka: c.ikMaxKa, from: busFrom(c.sourcesIn, `${grid.name} bus B`) };
-    }
-    return own;
+    const closed = { ...grid, couplerOpen: false };
+    let worst = rmuBusFault(withGrid(project, grid.id, { couplerOpen: false }), closed);
+    if (!worst && !grid.off) return undefined;
+    const own = mvBusCases(project, grid).find((c) => c.bus === 'B');
+    if (own && (!worst || own.ikMaxKa > worst.ka + 1e-9)) worst = { ka: own.ikMaxKa, from: busFrom(own.sourcesIn, `${grid.name} bus B`) };
+    return worst;
   }
   const gridKa = gridFaultKa(grid);
   if (gridKa === undefined && !grid.off) return undefined;
@@ -219,9 +217,13 @@ const loopSection = (loop?: MvLoop): 'A' | 'B' => (loop?.feedKind === 'mv-switch
 
 /** What the RMUs tab says of an alternate that is not counted, or counted with no fault level. */
 function alternateChecks(project: Project, name: string): RmuCheck[] {
-  const a = alternateOf(project, name);
-  if (!a) return [];
   const one = (status: Status, text: string): RmuCheck[] => [{ label: 'Alternate feeder', status, text }];
+  const a = alternateOf(project, name);
+  if (!a) {
+    const rec = rmuRecord(project, name);
+    if (!rec?.altLoopId) return [];
+    return one('warn', project.mvLoops?.some((l) => l.id === rec.loopId) ? 'alternate feeder not in the project: not counted' : 'no normal feeder: alternate not counted');
+  }
   switch (a.problem) {
     case 'same': return one('warn', 'alternate is the same feeder');
     case 'rt': return one('bad', 'RT has one incoming way');
@@ -262,7 +264,7 @@ export function rmuChecks(project: Project): RmuChecks[] {
     const other = a && a.problem !== 'same' && a.problem !== 'rt' ? feederGrid(project, a.alt) : undefined;
     const supplies = [
       ...(source ? [{ g: source, section: loopSection(rmuLoop(project, name)) }] : []),
-      ...(other && !other.off ? [{ g: other, section: loopSection(a!.alt) }] : [])
+      ...(other && !supplyLost(project, other) ? [{ g: other, section: loopSection(a!.alt) }] : [])
     ];
     const kv = Math.max(0, ...supplies.map((x) => x.g.kv || 0));
     if (r?.ratedKv && kv) {

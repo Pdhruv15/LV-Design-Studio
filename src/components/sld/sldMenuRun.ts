@@ -1,4 +1,5 @@
 import type { SupplyMode } from '../../calc/scenario';
+import { usableAlternate } from '../../calc/mvAlternate';
 import { quickFixes } from '../../calc/quickFix';
 import type { ColorBy } from '../../diagram/heatmap';
 import type { ResultLayers } from '../../diagram/annotations';
@@ -252,7 +253,7 @@ export function runSldMenu(ctx: SldMenuCtx, t: SldTarget, action: string, value?
       if (t.kind !== 'rmu') return;
       const way = value === 'R1' || value === 'R2' ? value : undefined;
       const loopId = rmuRecord(project, t.name)?.loopId;
-      if (rmuRecord(project, t.name)?.altLoopId) return; // set by the alternate feeder
+      if (usableAlternate(project, t.name)) return; // set by the alternate feeder
       if (loopId) {
         const next = setLoopNormallyOpen(project, loopId, t.name, way);
         applyEdit(ctx, { project: next, message: way ? `${t.name}: ${way} normally open` : `${t.name}: no normally open switch` });

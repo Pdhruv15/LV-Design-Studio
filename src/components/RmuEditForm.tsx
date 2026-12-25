@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { RMU_CONFIGS, type Project, type Rmu } from '../types';
 import { rmuWays } from '../calc/hvSupply';
+import { usableAlternate } from '../calc/mvAlternate';
 import { RMU_IK_DURATIONS, RMU_INSULATIONS, RMU_NORMALLY_OPEN, RMU_OWNERS, RMU_RATED_KVS, RMU_TOFFS } from '../model/hvSupply';
 import { rmuInitialDraft } from '../model/rmuEdit';
 import { rmuUsed, substationNames } from '../model/substations';
@@ -51,6 +52,8 @@ export default function RmuEditForm({
     [draft.config]
   );
   const canNop = (draft.config ? rmuWays(draft.config).ring : 2) >= 2;
+  // An alternate feeder that counts, on what the form holds, sets the open switch.
+  const byAlternate = !!draft.altLoopId && !!usableAlternate({ ...project, rmus: (project.rmus ?? []).map((r) => (r.name === rmuName.trim() ? { ...r, loopId: draft.loopId, altLoopId: draft.altLoopId, config: draft.config } : r)) }, rmuName);
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -135,9 +138,9 @@ export default function RmuEditForm({
           <label>
             Normally open
             <select
-              value={draft.altLoopId ? '' : draft.normallyOpen ?? ''}
-              disabled={!!draft.altLoopId}
-              title={draft.altLoopId ? 'Set by the alternate feeder' : undefined}
+              value={byAlternate ? '' : draft.normallyOpen ?? ''}
+              disabled={byAlternate}
+              title={byAlternate ? 'Set by the alternate feeder' : undefined}
               onChange={(e) => { setDraft({ ...draft, normallyOpen: (e.target.value || undefined) as Rmu['normallyOpen'] }); setError(undefined); }}
             >
               <option value="">—</option>

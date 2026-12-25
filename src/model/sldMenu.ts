@@ -16,6 +16,7 @@ import { partInfo, partKey, partMains, type SldPart } from '../diagram/mvShow';
 import { supplyPoint } from '../diagram/supplyPoint';
 import { isScheduleCircuit } from '../calc/loadSchedule';
 import { rmuRecord, rmuTeeOffs, rmuWays } from '../calc/hvSupply';
+import { usableAlternate } from '../calc/mvAlternate';
 import { mvGenerationKva, mvSourceGridId, mvSourcesOf } from '../calc/mvSources';
 import { mvSourceRatingText } from '../diagram/mvSwitchboardLayout';
 import { rmuAddPlan } from './mvGrow';
@@ -320,6 +321,7 @@ function rmuRows(project: Project, name: string): CtxItem[] {
   const config = rec?.config?.trim().toUpperCase() || undefined;
   const used = rmuUsed(project, name);
   const nop = rec?.normallyOpen;
+  const alternate = !!usableAlternate(project, name);
   const loops = project.mvLoops ?? [];
   const loopId = rec?.loopId;
   const loopName = loopId ? loops.find((l) => l.id === loopId)?.name ?? loopId : undefined;
@@ -340,9 +342,9 @@ function rmuRows(project: Project, name: string): CtxItem[] {
       })
     },
     ...((config ? rmuWays(config).ring : 2) >= 2 ? [{
-      label: 'Normally open', icon: 'toggle' as const, key: rec?.altLoopId ? 'alternate' : nop ?? 'none',
+      label: 'Normally open', icon: 'toggle' as const, key: alternate ? 'alternate' : nop ?? 'none',
       // With an alternate feeder its switch is the open one: nothing to choose.
-      sub: ways.map(([l, v]) => row(l, `rmunop|${v}`, rec?.altLoopId ? { off: true, ...(v ? { key: 'set by the alternate feeder' } : {}) } : { now: (nop ?? '') === v, off: (nop ?? '') === v }))
+      sub: ways.map(([l, v]) => row(l, `rmunop|${v}`, alternate ? { off: true, ...(v ? { key: 'set by the alternate feeder' } : {}) } : { now: (nop ?? '') === v, off: (nop ?? '') === v }))
     }] : [])
   ];
 }

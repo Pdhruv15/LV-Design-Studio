@@ -7,7 +7,7 @@ import { boardTotals } from '../calc/summary';
 import { mvPlan, type RmuItem } from '../diagram/mvArrangement';
 import { updateRmu } from './hvSupply';
 import { cutOffText, networkTypeOf, radialOpening, type RouteItem } from './mvRadial';
-import { alternateOf, feederSupply } from '../calc/mvAlternate';
+import { alternateOf, feederSupply, usableAlternate } from '../calc/mvAlternate';
 import { feederRoutes } from './mvPrimary';
 import { txUnits } from './earthingPlan';
 import { mainBoards } from './transformers';
@@ -106,7 +106,8 @@ export function setRmuAlternate(project: Project, rmuName: string, loopId: strin
   if (rec.config && rmuWays(rec.config).ring < 2) return { project, message: `${name}: RT has one incoming way` };
   if (!normal) return { project, message: `${name}: put it on its normal feeder first` };
   if (normal.id === lid) return { project, message: `${name}: ${alt.name} is its normal feeder` };
-  return { project: updateRmu(project, name, { altLoopId: lid, normallyOpen: undefined }) };
+  const next = updateRmu(project, name, { altLoopId: lid });
+  return { project: usableAlternate(next, name) ? updateRmu(next, name, { normallyOpen: undefined }) : next };
 }
 
 /** Assign every RMU in a substation to an MV loop (e.g. put SS-1 and SS-2 on Loop 1, SS-3 and SS-4 on Loop 2). */
@@ -138,7 +139,7 @@ export function setLoopNormallyOpen(
   const target = rmuName.trim();
   const cfg = rmuRecord(project, target)?.config;
   if (way && cfg && rmuWays(cfg).ring < 2) return project;
-  if (way && rmuRecord(project, target)?.altLoopId) return project; // set by the alternate feeder
+  if (way && usableAlternate(project, target)) return project; // set by the alternate feeder
   const lid = loopId?.trim() || undefined;
   let p = project;
   if (way) {
@@ -157,8 +158,12 @@ export interface LoopCheck {
   text: string;
   /** The changeover case the figure was taken from (a radial feeder RMUs can change over to). */
   when?: string;
+  /** For RMUs running on their alternate ('changed-over') or counted on two feeders ('either-feeder'): which, and the
+   * feeder they run on. */
+  rmus?: string[];
+  on?: string;
   /** What the check is about, for the sheets' own short words. */
-  code: 'no-source' | 'no-transformer' | 'no-nop' | 'many-nop' | 'nop' | 'closed-nop' | 'closed-note' | 'radial' | 'radial-cut' | 'alternate' | 'feeder-load' | 'loop-load' | 'section-load' | 'section-rating' | 'section-length';
+  code: 'no-source' | 'no-transformer' | 'no-nop' | 'many-nop' | 'nop' | 'closed-nop' | 'closed-note' | 'radial' | 'radial-cut' | 'alternate' | 'changed-over' | 'either-feeder' | 'feeder-load' | 'loop-load' | 'section-load' | 'section-rating' | 'section-length';
 }
 
 export interface LoopSummary {
@@ -305,7 +310,27 @@ export function loopSummaries(project: Project): LoopSummary[] {
       demandKvar += tot.demandKvar;
     }
     const demandKva = Math.hypot(demandKw, demandKvar);
-    const basisKva = demandKva > 0 ? demandKva : installedTxKva;
+    // A feeder that shares RMUs with another (an alternate into it or out of it) counts each transformer the same way on
+    // both: its board's demand, else its rating. So an RMU loads either feeder alike, and an alternate never lowers one.
+    const shared = alternates.length > 0 || route.some((it) => it.second !== undefined);
+    const byDemand = demandKva > 0;
+    const loadOf = (it: RouteItem) => {
+      const ids = it.kind === 'tap' ? [it.boardId] : it.tees.filter((t): t is string => !!t);
+      let kw = 0, kvar = 0;
+      for (const id of ids) {
+        const tot = shared || byDemand ? boardTotals(project, id) : undefined;
+        if (tot && (!shared || Math.hypot(tot.demandKw, tot.demandKvar) > 0)) { kw += tot.demandKw; kvar += tot.demandKvar; }
+        else kw += byId.get(id)?.sourceKva ?? 0;
+      }
+      return { kw, kvar };
+    };
+    const kvaOf = (slice: RouteItem[]) => {
+      const all = slice.map(loadOf);
+      return Math.hypot(all.reduce((a, x) => a + x.kw, 0), all.reduce((a, x) => a + x.kvar, 0));
+    };
+    // What the feeder supplies now: its own, and those running on it as their alternate.
+    const carried = (it: RouteItem) => !!it.either || !!it.from === !!it.moved;
+    const basisKva = shared ? kvaOf(route.filter(carried)) : byDemand ? demandKva : installedTxKva;
     const fullLoopCurrentA = kv > 0 ? basisKva / (Math.sqrt(3) * kv) : 0;
 
     const type = networkTypeOf(loop);
@@ -346,31 +371,20 @@ export function loopSummaries(project: Project): LoopSummary[] {
     // A radial feeder carries what is still fed, on the same basis (demand, else transformer kVA) as the whole of it.
     const opening = type === 'radial' ? radialOpening(route, (unitsMemo ??= txUnits(project))) : undefined;
     const cutOff = opening && cutOffText(opening);
-    // The same basis for every point of the route: the demand, else the transformer ratings.
-    const byDemand = demandKva > 0 || (alternates.length > 0 && legOf(alternates).demandKva > 0);
     let feederCurrentA: number | undefined;
     if (opening && route.some((it) => it.kind === 'rmu') && kv > 0) {
-      const live = legOf(route.slice(0, opening.fed).filter((it) => !it.from));
-      feederCurrentA = (byDemand ? live.demandKva : live.txKva) / (Math.sqrt(3) * kv);
+      feederCurrentA = kvaOf(route.slice(0, opening.fed).filter(carried)) / (Math.sqrt(3) * kv);
     }
     const inUse = !type || rmus.length > 0 || alternates.length > 0;
 
     // The cable sections: what is typed between neighbouring points, the rest from the loop's cable and length.
     const points = route.map((it) => (it.kind === 'tap' ? `tx:${it.boardId}` : it.name));
-    const loadAt = (it: RouteItem) => {
-      const ids = it.kind === 'tap' ? [it.boardId] : it.tees.filter((t): t is string => !!t);
-      let kw = 0, kvar = 0;
-      for (const id of ids) {
-        if (byDemand) { const tot = boardTotals(project, id); kw += tot.demandKw; kvar += tot.demandKvar; }
-        else kw += byId.get(id)?.sourceKva ?? 0;
-      }
-      return loadCurrent(kw, kvar, kv);
-    };
+    const loadAt = (it: RouteItem) => { const { kw, kvar } = loadOf(it); return loadCurrent(kw, kvar, kv); };
     // Changeover cases: any one other feeder out, and any one other supply out (all its feeders at once).
     const cases: { name: string; loads: ReturnType<typeof loadAt>[] }[] = [];
     if (loop && alternates.length) {
       const nil = { r: 0, x: 0 };
-      const when = (name: string, moves: (from: MvLoop) => boolean) => cases.push({ name, loads: route.map((it) => (!it.from || moves(loopById.get(it.from)!) ? loadAt(it) : nil)) });
+      const when = (name: string, moves: (from: MvLoop) => boolean) => cases.push({ name, loads: route.map((it) => (carried(it) || (it.from && moves(loopById.get(it.from)!)) ? loadAt(it) : nil)) });
       const others = [...new Set(alternates.map((it) => it.from!))].map((id) => loopById.get(id)!);
       for (const g of others) when(`${g.name} out`, (from) => from.id === g.id);
       const mine = feederSupply(project, loop).key;
@@ -385,7 +399,7 @@ export function loopSummaries(project: Project): LoopSummary[] {
       const openCut = !type && normallyOpen.length === 1 ? items.findIndex((it) => it.kind === 'rmu' && it.name === normallyOpen[0].rmu) + (normallyOpen[0].way === 'R1' ? 0 : 1) : undefined;
       ring = mvRing({
         type: mvRingType(type),
-        points: route.map((it, i) => ({ name: points[i], load: it.from ? { r: 0, x: 0 } : loadAt(it) })),
+        points: route.map((it, i) => ({ name: points[i], load: carried(it) ? loadAt(it) : { r: 0, x: 0 } })),
         ...(cases.length ? { cases } : {}),
         sections: loop.sections, cable: loop.cable, ratedA: loop.ratedA, lengthM: loop.lengthM,
         openSection: openCut,
@@ -404,6 +418,18 @@ export function loopSummaries(project: Project): LoopSummary[] {
     const checks: LoopCheck[] = [];
     const uncounted = loop && notRadial.find((a) => a.normal.id === loop.id || a.alt.id === loop.id);
     if (uncounted) checks.push({ status: 'warn', code: 'alternate', text: `${uncounted.notRadial!.name} not radial: alternate not counted` });
+    // RMUs running on their alternate all the time: said on the feeder that carries them and on the one that does not.
+    const movedIn = alternates.flatMap((it) => (it.moved && it.kind === 'rmu' ? [it.name] : []));
+    if (movedIn.length) checks.push({ status: 'warn', code: 'changed-over', rmus: movedIn, on: loop!.name, text: `${movedIn.join(', ')} on the alternate all the time: in this feeder's normal load` });
+    const onBoth = alternates.flatMap((it) => (it.either && it.kind === 'rmu' ? [it.name] : []));
+    if (onBoth.length) checks.push({ status: 'warn', code: 'either-feeder', rmus: onBoth, on: loop!.name, text: `${onBoth.join(', ')} counted on this feeder too: the normal supply is on generators` });
+    const movedOut = new Map<string, string[]>(); // by the feeder they run on
+    for (const it of route) {
+      if (it.from || !it.moved || it.kind !== 'rmu') continue;
+      const on = loopById.get(alternateOf(project, it.name)!.alt.id)!.name;
+      movedOut.set(on, [...(movedOut.get(on) ?? []), it.name]);
+    }
+    for (const [on, names] of movedOut) checks.push({ status: 'warn', code: 'changed-over', rmus: names, on, text: `${names.join(', ')} ${names.length > 1 ? 'run' : 'runs'} on ${on}, not on this feeder` });
     // A radial feeder or closed ring with no RMUs on it has nothing to check.
     if (inUse) {
       if (feedKind === 'mv-source' && !loop?.mvSourceId) {

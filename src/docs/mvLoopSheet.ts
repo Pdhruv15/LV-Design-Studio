@@ -82,11 +82,16 @@ function feedLabelOf(project: Project, loop: MvLoop, choices: FeedChoice[]): str
   return hit?.label ?? '—';
 }
 
+/** Two RMU names, then how many more. */
+const named = (names: string[]) => `${names.slice(0, 2).join(', ')}${names.length > 2 ? ` + ${names.length - 2}` : ''}`;
+
 const SHORT: Partial<Record<LoopCheck['code'], (c: LoopCheck) => string>> = {
   'no-nop': () => 'no N/O',
   'many-nop': () => 'more than one N/O',
   'closed-nop': () => 'N/O set on closed ring',
   'loop-load': (c) => (c.status === 'bad' ? 'one leg out over cable' : 'one leg out near cable rating'),
+  'changed-over': (c) => `${named(c.rmus!)} ${c.rmus!.length > 1 ? 'run' : 'runs'} on ${c.on}`,
+  'either-feeder': (c) => `${named(c.rmus!)} counted on both feeders`,
   'feeder-load': (c) => `${c.status === 'bad' ? 'feeder over cable' : 'feeder near cable rating'}${c.when ? ` with ${c.when}` : ''}`,
   'no-source': () => 'no source chosen',
   'no-transformer': () => 'no transformer chosen'
