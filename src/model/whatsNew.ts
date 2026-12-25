@@ -18,9 +18,21 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.639', date: '2026-12-25',
+    version: '2.648', date: '2026-12-25',
     items: [
       { title: 'Specification: sections in groups', text: 'The section list is now in groups (General, Supply and MV, LV distribution and so on), one open at a time, so a long specification needs no scrolling to find a section. Each group shows how many of its sections are included and how many project values are missing. Find a section by its title, or go to the previous or next one under the page. The groups do not print and change no numbers.' }
+    ]
+  },
+  {
+    version: '2.647', date: '2026-12-25',
+    items: [
+      { title: 'Reports: numbers in the middle of their column', text: 'The number columns of the PDF reports and schedules stand in the middle, with the decimal points in one line. Amounts in the BOQ and the variation orders stay on the right.' }
+    ]
+  },
+  {
+    version: '2.641', date: '2026-12-25',
+    items: [
+      { title: 'Load schedule forms: no stray boxes in the PDF', text: 'The heading and foot of the load distribution schedule and the MD, riser and TCL forms print only the lines the Excel form has. The empty boxes along the PROJECT row are gone.' }
     ]
   },
   {
