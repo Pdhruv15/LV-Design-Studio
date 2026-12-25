@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.623', date: '2026-12-25',
+    items: [
+      { title: 'Load schedule forms: no stray boxes in the PDF', text: 'The heading and foot of the load distribution schedule and the MD, riser and TCL forms print only the lines the Excel form has. The empty boxes along the PROJECT row are gone.' }
+    ]
+  },
+  {
     version: '2.620', date: '2026-12-25',
     items: [
       { title: 'Earthing schematic: protective conductors drawn', text: 'The conductor from each transformer and generator star point to its board is drawn with its own size, sized for the earth fault current for 1 s. Type a size under Transformer PE or Generator PE in the earthing settings; one that is too small is listed under Checks. An emergency main board now has its own main earth bar.' },
