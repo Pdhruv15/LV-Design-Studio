@@ -1,4 +1,5 @@
-import type { MvLoop, MvLoopFeedKind, Project } from '../types';
+import type { MvLoop, MvLoopFeedKind, MvLoopSection, Project } from '../types';
+import { parseLoopCable } from '../calc/mvRing';
 import { mvSourcesOf } from '../calc/mvSources';
 import { MV_SOURCE_KINDS } from '../model/hvSupply';
 import { addMvLoop, loopSummaries, updateMvLoop, type LoopCheck, type LoopSummary } from '../model/mvLoops';
@@ -25,7 +26,26 @@ const COLS = 15;
 const TYPES: { label: string; value: MvLoop['networkType'] }[] = [{ label: 'Open ring', value: undefined }, { label: 'Radial', value: 'radial' }, { label: 'Closed ring', value: 'closed-ring' }];
 const key = (s: string) => s.trim().toLowerCase();
 const blank = (v: string) => v === '' || v === '—';
-const numOf = (v: string, unit?: RegExp) => Number((unit ? v.replace(unit, '') : v).trim().replace(/,(?=\d{3}\b)/g, '').replace(',', '.'));
+/** Digits with one decimal point, or NaN: no hex, exponent or "Infinity". */
+const numOf = (v: string, unit?: RegExp) => {
+  const n = (unit ? v.replace(unit, '') : v).trim().replace(/,(?=\d{3}\b)/g, '').replace(',', '.');
+  return /^-?(\d+(\.\d*)?|\.\d+)$/.test(n) ? Number(n) : NaN;
+};
+/** Whether two cable texts may name different cables: the same size and metal, or the same words, are one cable. */
+function newCable(a: string | undefined, b: string | undefined): boolean {
+  const plain = (t: string | undefined) => (t ?? '').toLowerCase().replace(/\s+/g, '');
+  const x = parseLoopCable(a), y = parseLoopCable(b);
+  return x && y ? x.csaMm2 !== y.csaMm2 || x.metal !== y.metal : plain(a) !== plain(b);
+}
+/** A loop's sections without what was typed for the loop cable; undefined when nothing was. */
+function clearedForCable(sections: MvLoopSection[] | undefined): MvLoopSection[] | undefined {
+  if (!sections?.some((s) => !s.csaMm2 && (s.ratedA !== undefined || s.rOhmPerKm !== undefined || s.xOhmPerKm !== undefined))) return undefined;
+  return sections.map((s) => {
+    if (s.csaMm2) return s;
+    const { ratedA: _a, rOhmPerKm: _r, xOhmPerKm: _x, ...rest } = s;
+    return rest;
+  }).filter((s) => Object.keys(s).length > 2);
+}
 
 /** One entry of the Fed from list, with what it sets on the loop. */
 interface FeedChoice { label: string; patch: Partial<MvLoop> }
@@ -107,9 +127,10 @@ export function buildMvLoopSheet(project: Project): MvLoopSheet {
     l[8] = sum ? String(sum.rmus.length) : '0';
     l[9] = sum ? String(sum.substations.length) : '0';
     l[10] = sum && sum.demandKva > 0 ? fmt(sum.demandKva, 0) : '—';
-    // Radial: the one feeder current, and nothing can back-feed it. Closed ring: the split each way is not calculated.
+    // Radial: the one feeder current, and nothing can back-feed it. Closed ring: the two ends, split by the section cables.
+    const ends = sum?.ring && !sum.ring.problem ? [sum.ring.sections[0].currentA!, sum.ring.sections[sum.ring.sections.length - 1].currentA!] : undefined;
     l[11] = radial ? (hasRmus && sum.fullLoopCurrentA > 0 ? fmt(sum.feederCurrentA ?? 0, 1) : '—')
-      : closed ? (hasRmus ? 'not calculated' : '—')
+      : closed ? (hasRmus ? (ends ? `${fmt(ends[0], 1)} / ${fmt(ends[1], 1)}` : 'not calculated') : '—')
         : sum?.leg1CurrentA !== undefined && sum.leg2CurrentA !== undefined ? `${fmt(sum.leg1CurrentA, 1)} / ${fmt(sum.leg2CurrentA, 1)}` : '—';
     l[12] = radial ? (hasRmus ? 'no back-feed' : '—') : sum && sum.fullLoopCurrentA > 0 && (!closed || hasRmus) ? fmt(sum.fullLoopCurrentA, 1) : '—';
     l[13] = sum?.normallyOpen.length ? sum.normallyOpen.map((n) => `${n.rmu} ${n.way}`).join(', ') : '—';
@@ -157,6 +178,7 @@ export function applyMvLoopEdits(project: Project, sheet: MvLoopSheet, edits: Sh
   const rejected: string[] = [];
   const messages: string[] = [];
   let p = project;
+  const notes: string[] = [];
   for (const e of edits) {
     if (!sheet.editable(e.y, e.x)) continue;
     const row = sheet.rows[e.y];
@@ -200,7 +222,14 @@ export function applyMvLoopEdits(project: Project, sheet: MvLoopSheet, edits: Sh
     if (patch) {
       p = updateMvLoop(p, id, patch);
       messages.push(`Updated ${patch.name ?? lp.name} (undo with ⌘Z)`);
+      // A rating, R and X typed on a section belong to the cable it had.
+      const cleared = 'cable' in patch && newCable(lp.cable, patch.cable) ? clearedForCable(lp.sections) : undefined;
+      if (cleared) {
+        p = updateMvLoop(p, id, { sections: cleared.length ? cleared : undefined });
+        notes.push(`${lp.name}: RATED A, R and X typed on sections with the loop cable cleared (undo with ⌘Z)`);
+      }
     }
   }
-  return { project: p, rejected, messages };
+  // Last, so the status line ends on it.
+  return { project: p, rejected, messages: [...messages, ...notes] };
 }

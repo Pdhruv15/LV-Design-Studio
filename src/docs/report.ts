@@ -91,12 +91,12 @@ export const isNumericCell = (c: unknown): boolean =>
   c instanceof Figure || typeof c === 'number' || (typeof c === 'object' && c !== null && 's' in c && 'v' in c && (typeof c.v === 'number' || (typeof c.v === 'string' && NUM_TEXT.test(c.v.trim()))));
 
 const NUMBER_CELL = /^[+\-−≤≥<>]?\s?[\d,]+(?:\.\d+)?(?:\s?(?:%|s))?$/;
-/** A number with a short note after it: "> 500 (RCD)", "19.6 (2 runs, 8,864 A each)". */
-const NUMBER_NOTE = /^[+\-−≤≥<>]?\s?[\d,]+(?:\.\d+)?\s?\(.*\)$/;
+/** A number with a short note or a footnote mark after it: "> 500 (RCD)", "19.6 (2 runs, 8,864 A each)", "8 *". */
+const NUMBER_NOTE = /^[+\-−≤≥<>]?\s?[\d,]+(?:\.\d+)?\s?(?:\(.*\)|\*)$/;
 const CODE_HEADS = new Set(['phase', 'ip', 'vector group', 'rev', 'no.', '#', 'unit', 'section', 'dwelling', 'result', 'status', 'severity', 'date', 'sp/tp', 'installation']);
 const cellText = (c: unknown): string => String(typeof c === 'object' && c !== null && 'v' in c ? c.v : c ?? '').trim();
 
-/** How a printed column is set (see CELL_CSS): 'n' numbers right, 'c' short codes centred, 'nw' references
+/** How a printed column is set (see CELL_CSS): 'n' numbers centred on their decimal points, 'c' short codes centred, 'nw' references
  * and cable sizes kept on one line, '' text left. Read from the whole column, so every cell in it lines up. */
 export function columnClass(header: string, rows: unknown[][], col: number): '' | 'n' | 'c' | 'nw' {
   const cells = rows.map((r) => r[col]).filter((c) => !isBlankCell(c));

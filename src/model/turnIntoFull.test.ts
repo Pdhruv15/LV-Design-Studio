@@ -114,7 +114,7 @@ describe('applyTurnIntoFull', () => {
     const p = two();
     const plain = applyTurnIntoFull(p, false), withSug = applyTurnIntoFull(p, true);
     expect(isShortCircuit(plain)).toBe(false);
-    expect(plain.feeders).toEqual(p.feeders);
+    expect(plain.feeders.map(({ breakerToChoose: _t, ...f }) => f)).toEqual(p.feeders);
     expect(isShortCircuit(withSug)).toBe(false);
     expect(withSug.feeders.some((f) => f.breakerSuggested)).toBe(true);
   });
@@ -142,6 +142,20 @@ describe('switchgearTodos', () => {
     const done: Project = { ...p, feeders: p.feeders.map((f) => (f.id === 'INC-SMDB-1' ? { ...f, breakerIcmKa: 90 } : f)) };
     expect(switchgearTodos(done).map((x) => x.item)).not.toContain('INC-SMDB-1 outgoing');
     expect(switchgearTodos(done)).toHaveLength(6);
+  });
+
+  it('typing the rating or the Icu is choosing the breaker: no Icm needed', () => {
+    const p = full();
+    for (const patch of [{ breakerRatingA: 63.5 }, { breakerIcuKa: 26.5 }]) {
+      const done: Project = { ...p, feeders: p.feeders.map((f) => (f.id === 'INC-SMDB-1' ? { ...f, ...patch } : f)) };
+      expect(switchgearTodos(done).map((x) => x.item)).not.toContain('INC-SMDB-1 outgoing');
+    }
+  });
+
+  it('an ordinary design with fault marks is not asked for an Icm', () => {
+    const { purpose: _p, ...plain } = two();
+    expect(plain.faultPoints?.length).toBeGreaterThan(0);
+    expect(switchgearTodos(plain)).toEqual([]);
   });
 
   it('a suggested breaker stays listed, marked suggested, until it is accepted', () => {

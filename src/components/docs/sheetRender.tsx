@@ -121,7 +121,7 @@ export const sheetInfo = (set: DrawingSet, s: DrawingSheet, i: number): SheetInf
 
 /** The symbol legend of what's drawn on this sheet, as printable SVG drawn for the legend column's inner width (mm). */
 async function legendOf(drawing: Project, widthMm: number, textMm?: number, cols = 1): Promise<string> {
-  if (drawing.drawing?.symbols === 'simple' || drawing.drawing?.legend === false) return '';
+  if (drawing.drawing?.legend === false) return '';
   const host = document.createElement('div');
   host.style.cssText = 'position:fixed;left:-30000px;top:0;pointer-events:none';
   document.body.appendChild(host);
@@ -160,7 +160,7 @@ const baseSideOf = (s: DrawingSheet) => (s.kind === 'riser' ? (s.riserStyle === 
 const legendColMm = (s: DrawingSheet) => sideInnerMm(baseSideOf(s));
 /** The labels of a sheet's legend, for its height before it is drawn (the DB riser's legend keeps its own column). */
 function legendLabels(project: Project, set: DrawingSet, s: DrawingSheet): string[] {
-  if (s.kind === 'system') return project.drawing?.symbols === 'simple' || project.drawing?.legend === false ? [] : legendEntries(drawnProject(project, set, s)).map((e) => e.label);
+  if (s.kind === 'system') return project.drawing?.legend === false ? [] : legendEntries(drawnProject(project, set, s)).map((e) => e.label);
   if (s.kind === 'riser' && s.buildingId && s.riserStyle !== 'byLevel') {
     const used = s.riserStyle === 'feeders' ? feederRiserLayout(project, s.buildingId).used : riserLayout(project, s.buildingId).used;
     return (s.riserStyle === 'feeders' ? FEEDER_RISER_LEGEND : RISER_LEGEND).filter((e) => used.has(e.key)).map((e) => e.label);

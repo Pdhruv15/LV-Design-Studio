@@ -12,10 +12,9 @@ const noop = () => {};
 const ELCB = 'FF-IT', PLAIN = 'FF-OFF';
 
 /** SMDB-FF of the sample project with `patch` applied to its FF-IT way, drawn in the given style. */
-function drawn(patch: Partial<Feeder>, style: 'dewa' | 'standard' = 'dewa', symbols: 'iec' | 'simple' = 'iec') {
+function drawn(patch: Partial<Feeder>) {
   const project: Project = {
     ...sampleProject,
-    drawing: { ...sampleProject.drawing, sldStyle: style === 'dewa' ? undefined : 'standard', symbols } as Project['drawing'],
     feeders: sampleProject.feeders.map((f) => (f.id === ELCB ? { ...f, ...patch } : f))
   };
   const host = document.createElement('div');
@@ -31,8 +30,8 @@ const lineOf = (g: Element) => g.querySelector('line')!;
 const textOf = (g: Element, s: string) => [...g.querySelectorAll('text')].find((t) => t.textContent === s);
 const cableText = (g: Element) => [...g.querySelectorAll('text')].find((t) => /mm²/.test(t.textContent ?? ''))!;
 
-describe.each([['dewa', ELCB_ROW.dewa], ['standard', ELCB_ROW.standard]] as const)('ELCB unit on the System diagram (%s style)', (style, row) => {
-  const withUnit = drawn({ rcdMa: 30 }, style), without = drawn({ rcdMa: 0 }, style);
+describe.each([['dewa', ELCB_ROW.dewa]] as const)('ELCB unit on the System diagram (%s style)', (style, row) => {
+  const withUnit = drawn({ rcdMa: 30 }), without = drawn({ rcdMa: 0 });
   const g = withUnit.way(ELCB), x = num(lineOf(g), 'x1'), busY = num(lineOf(g), 'y1');
   const mA = style === 'dewa' ? '30mA' : '30 mA';
 
@@ -77,7 +76,7 @@ describe.each([['dewa', ELCB_ROW.dewa], ['standard', ELCB_ROW.standard]] as cons
   });
 
   it('names the RCBO in the breaker text and keeps it out of the ELCB unit', () => {
-    const rcbo = drawn({ rcdMa: 30, remarks: 'RCBO 30mA' }, style);
+    const rcbo = drawn({ rcdMa: 30, remarks: 'RCBO 30mA' });
     const r = rcbo.way(ELCB);
     expect(r.querySelector('[data-sym="rcbo"]')).toBeTruthy();
     expect(r.querySelector('[data-sym="cbct"]')).toBeNull();
@@ -86,16 +85,16 @@ describe.each([['dewa', ELCB_ROW.dewa], ['standard', ELCB_ROW.standard]] as cons
       expect(breakerText(rcbo.feeder, true).endsWith(' RCBO')).toBe(true);
       expect(textOf(r, `${rcbo.feeder.breakerIcuKa} kA · 30mA`)).toBeTruthy();
     } else expect([...r.querySelectorAll('text.b')].some((t) => /30 mA/.test(t.textContent ?? ''))).toBe(true);
-    const iso = drawn({ device: 'ISOL' }, style);
+    const iso = drawn({ device: 'ISOL' });
     if (style === 'dewa') expect(textOf(iso.way(ELCB), breakerText(iso.feeder, true))!.textContent).toMatch(/ISOLATOR$/);
   });
 });
 
-describe.each([['dewa', ELCB_ROW.dewa], ['standard', ELCB_ROW.standard]] as const)('kWh meter on the System diagram (%s style)', (style, row) => {
+describe.each([['dewa', ELCB_ROW.dewa]] as const)('kWh meter on the System diagram (%s style)', (style, row) => {
   const sym = (g: Element, id: string) => g.querySelector(`[data-sym="${id}"]`)!;
 
   it('draws the meter in its own row, above the cable text that moved down a row', () => {
-    const metered = drawn({ rcdMa: 0, kwhMeter: 'CT' }, style), without = drawn({ rcdMa: 0 }, style);
+    const metered = drawn({ rcdMa: 0, kwhMeter: 'CT' }), without = drawn({ rcdMa: 0 });
     const g = metered.way(ELCB), x = num(lineOf(g), 'x1'), busY = num(lineOf(g), 'y1');
     const kwh = sym(g, 'kwh'), box = kwh.querySelector('rect')!;
     expect([num(kwh, 'data-sym-y'), num(kwh, 'data-sym-s')]).toEqual([busY + 62, 0.75]);
@@ -113,7 +112,7 @@ describe.each([['dewa', ELCB_ROW.dewa], ['standard', ELCB_ROW.standard]] as cons
   });
 
   it('puts the meter a row below the ELCB unit on the same way', () => {
-    const both = drawn({ rcdMa: 30, kwhMeter: '3-PH' }, style), unit = drawn({ rcdMa: 30 }, style);
+    const both = drawn({ rcdMa: 30, kwhMeter: '3-PH' }), unit = drawn({ rcdMa: 30 });
     const g = both.way(ELCB), busY = num(lineOf(g), 'y1');
     expect(num(sym(g, 'kwh'), 'data-sym-y')).toBe(busY + 62 + row);
     // Clear of the ELCB box above it and a text height above the cable text.
@@ -122,17 +121,6 @@ describe.each([['dewa', ELCB_ROW.dewa], ['standard', ELCB_ROW.standard]] as cons
     expect(num(meterBox, 'y') + num(meterBox, 'height')).toBeLessThan(num(cableText(g), 'y') - 9);
     expect(g.querySelector('[data-sym="ct"]')).toBeNull();
     expect(num(cableText(g), 'y') - num(cableText(unit.way(ELCB)), 'y')).toBe(row);
-  });
-});
-
-describe('simple icons mode', () => {
-  it('keeps the plain box at y + 18 and the boxed ELCB beside the breaker', () => {
-    const { way } = drawn({ rcdMa: 30 }, 'dewa', 'simple');
-    const g = way(ELCB), busY = num(lineOf(g), 'y1');
-    const box = [...g.querySelectorAll('rect.sym')].find((r) => num(r, 'height') === 16)!;
-    expect([num(box, 'width'), num(box, 'y')]).toEqual([12, busY + 18]);
-    expect(textOf(g, 'ELCB')).toBeTruthy();
-    expect(g.querySelector('[data-sym]')).toBeNull();
   });
 });
 

@@ -167,7 +167,7 @@ export function CadFilePaper({ layout, model, layersOn, design, onDblClick, onCo
       ctx.stroke();
       ctx.fillStyle = MODEL_INK;
       for (const t of model.info.texts) {
-        if (on[t.layer] === false || t.x < x0 + mox || t.x > x1 + mox || t.y < y0 + moy || t.y > y1 + moy) continue;
+        if (t.inv || on[t.layer] === false || t.x < x0 + mox || t.x > x1 + mox || t.y < y0 + moy || t.y > y1 + moy) continue;
         text(ctx, t, toScreen(map.ps(t.x, t.y)), t.h * map.scale * layout.mm_per_unit * k, (t.w ?? 0) * map.scale * layout.mm_per_unit * k, widths);
       }
       ctx.restore();
