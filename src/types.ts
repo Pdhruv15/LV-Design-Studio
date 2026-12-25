@@ -266,6 +266,8 @@ export interface Feeder {
   breakerIcmKa?: number;
   /** Icu and Icm were filled in by Turn into full project (Suggest breakers) and are not accepted yet. */
   breakerSuggested?: boolean;
+  /** Still to be chosen after Turn into full project: the breaker as the study left it (rating / Icu). Another rating, Icu or an Icm means it was chosen. */
+  breakerToChoose?: string;
   /** The cable size was filled in by Suggest cable sizes (Voltage drop tab) and is not accepted yet: editing the size clears it. */
   cableSuggested?: boolean;
   generation?: boolean; // true for PV / generator feeders
@@ -566,6 +568,23 @@ export interface MvLoop {
   cable?: string;
   /** Total ring cable length (m), optional. */
   lengthM?: number;
+  /** Cable between two neighbouring points of the loop, where typed (src/calc/mvRing.ts). */
+  sections?: MvLoopSection[];
+}
+
+/** One cable section of an MV loop, found by its two ends: an RMU name, `tx:<board id>` for a transformer with no RMU,
+ * or '' for the supply. A blank field takes its default: an equal share of the loop's length, the loop's cable and rating,
+ * R and X of the size. */
+export interface MvLoopSection {
+  from: string;
+  to: string;
+  lengthM?: number;
+  csaMm2?: number;
+  metal?: 'cu' | 'al';
+  ratedA?: number;
+  /** Typed over the size's values, ohm/km (R at 20 °C). */
+  rOhmPerKm?: number;
+  xOhmPerKm?: number;
 }
 
 /** RMU switching ways: R ring load-break switch, T transformer tee-off. */
@@ -679,6 +698,8 @@ export interface Board {
     /** Icu / Icm were filled in by Turn into full project (Suggest breakers) and are not accepted yet. */
     suggested?: boolean;
   };
+  /** The incomer is still to be chosen after Turn into full project: the device as the study left it (device / rating). */
+  incomerToChoose?: string;
   protection?: { ctRatio?: string; irSetting?: number; relays?: RelayType[]; apfc?: boolean };
   /** Ammeter and voltmeter with selector switches and R-Y-B indicating lamps (default: on for main boards). */
   instruments?: boolean;
@@ -1511,16 +1532,14 @@ export interface DrawingInfo {
   checkedBy?: string;
   approvedBy?: string;
   sheet?: 'A4' | 'A3' | 'A3 portrait' | 'A2' | 'A1';
-  symbols?: 'iec' | 'simple'; // IEC 60617 symbols (default) or simple icons
   cableLabels?: 'auto' | 'ref' | 'full'; // SLD cable text: auto = reference numbers when the sheet is crowded
-  legend?: boolean; // symbol legend on the drawing sheets and SLD exports, not the design canvas (default on with IEC symbols)
+  legend?: boolean; // symbol legend on the drawing sheets and SLD exports, not the design canvas (default on)
   logo?: string; // company logo (data: URL) in the title block and on report covers
   titleTemplateId?: string; // a custom title block (else the standard one)
   titleTemplateByKind?: Partial<Record<import('./model/titleBlock').TemplateKind, string>>; // a different block for a kind of sheet (STANDARD_BLOCK = the standard one; blank = titleTemplateId)
   borderByPaper?: Partial<Record<import('./model/titleBlock').Paper, string>>; // a drawn template that is the whole border of this paper's sheets (src/model/titleBlock.ts Border)
   notes?: string[]; // text notes on the SLD sheet; {Parameters} are filled in
-  abbreviations?: boolean;
-  sldStyle?: 'standard' | 'dewa'; // default DEWA submission style (blank or 'dewa'): panel frames, summary boxes (LOC, TCL, DF, MDL), DEWA wording // abbreviations table on the sheets (default on)
+  abbreviations?: boolean; // abbreviations table on the sheets (default on)
 }
 
 /** An issued revision: a frozen copy of the design (without the revision

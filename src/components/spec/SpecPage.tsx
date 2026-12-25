@@ -1,7 +1,7 @@
-import { useMemo, useRef, useState, type ClipboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ClipboardEvent } from 'react';
 import {
   AlignLeft, ArrowDown, ArrowUp, Baseline, Bold, Braces, ClipboardPaste, Copy, FilePlus2, FileText, FileType, FolderOpen, Heading1, Heading2, Italic, List, ListOrdered, PaintBucket, Paintbrush,
-  BookmarkPlus, BookOpen, Link2, Cloud, Highlighter as MarkIcon, ListChecks, Stamp, Strikethrough, Triangle, Undo as WithdrawIcon, LibraryBig, Save, Columns3, Image as ImageIcon, Rows3, Table as TableIcon, ImageMinus, ImagePlus, IndentDecrease, IndentIncrease, ListPlus, Paperclip, SeparatorHorizontal, TableOfContents, Pencil, Pilcrow, Plus, RotateCcw, Scissors, Search, StickyNote, Trash2, Underline, Undo2
+  BookmarkPlus, BookOpen, ChevronDown, ChevronRight, Link2, Cloud, Highlighter as MarkIcon, ListChecks, Stamp, Strikethrough, Triangle, Undo as WithdrawIcon, LibraryBig, Save, Columns3, Image as ImageIcon, Rows3, Table as TableIcon, ImageMinus, ImagePlus, IndentDecrease, IndentIncrease, ListPlus, Paperclip, SeparatorHorizontal, TableOfContents, Pencil, Pilcrow, Plus, RotateCcw, Scissors, Search, StickyNote, Trash2, Underline, Undo2
 } from 'lucide-react';
 import type { Project } from '../../types';
 import {
@@ -12,6 +12,7 @@ import { addCol, addRow, deleteCol, deleteRow, imageFromDataUrl, setCell, tableF
 import { Big, Group, Icons, IconTool, PageRibbon, RIBBON_CSS, Rows, Small } from '../pageRibbon';
 import { buildSpecHtml, specPdfPage } from '../../docs/specReport';
 import { safeFileName, saveBinary, savePdf, saveText } from '../../util/files';
+import { groupOf, specGroups, type SpecGroupId } from '../../model/specGroups';
 import { linkFields, linkSuggestions } from '../../model/specLink';
 import { changeRows, changedSinceIssue, issueRevision, marksOf, nextRevisionId, revisionIdError, specChanges, withdrawLast, withMarks } from '../../model/specRevisions';
 import { fmtDate } from '../../util/format';
@@ -42,6 +43,16 @@ const CSS = `${RIBBON_CSS}
 .spx-sec input { width: 16px; height: 16px; accent-color: var(--acc); flex: none; }
 .spx-sec button { flex: 1; min-width: 0; text-align: left; border: 0; background: transparent; color: inherit; font: inherit; padding: 6px 0; cursor: pointer; display: flex; gap: 8px; }
 .spx-sec-n { width: 20px; color: var(--mut); flex: none; }
+.spx-secs { gap: 0; position: sticky; top: 0; max-height: calc(100vh - 150px); overflow-y: auto; }
+@media (max-width: 1100px) { .spx-secs { position: static; max-height: none; } }
+.spx-secs h4 { margin-bottom: 10px; } .spx-secs .spx-note { margin-top: 10px; }
+.spx-find { box-sizing: border-box; width: 100%; height: 32px; flex: none; padding: 0 10px; margin-bottom: 10px; border: 1px solid var(--field-line); border-radius: 6px; background: var(--p2); color: var(--tx); font: inherit; font-size: 12.5px; }
+.spx-grp { border-top: 1px solid var(--line); flex: none; } .spx-grp.open { padding-bottom: 8px; } .spx-grp .spx-sec { margin-left: 8px; }
+.spx-grp-h { width: 100%; min-height: 38px; display: flex; align-items: center; gap: 8px; padding: 0 6px; border: 0; background: transparent; color: var(--tx); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
+.spx-grp-h svg, .spx-grp-c { color: var(--mut); flex: none; } .spx-grp-c { font-size: 11px; font-weight: 400; } .spx-grp-n { flex: 1; min-width: 0; } .spx-grp.open .spx-grp-n { font-weight: 600; }
+.spx-grp-b { min-width: 18px; height: 18px; box-sizing: border-box; padding: 0 5px; border-radius: 9px; background: var(--bad); color: var(--panel); font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; flex: none; }
+.spx-pn { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid; padding-top: 8px; margin-top: 14px; opacity: .75; }
+.spx-pn button { border: 0; padding: 4px 0; background: transparent; color: inherit; font: inherit; font-size: 12px; cursor: pointer; } .spx-pn button:hover { text-decoration: underline; }
 .spx-paper { background: #fff; color: #1a1a1a; border: 1px solid var(--line); padding: 40px 48px; font-family: Arial, Helvetica, sans-serif; font-size: 13px; line-height: 1.55; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .spx-head { display: flex; justify-content: space-between; gap: 12px; border-bottom: 2px solid #1a1a1a; padding-bottom: 6px; font-size: 11px; }
 .spx-paper h5 { margin: 6px 0 2px; font-size: 17px; }
@@ -126,6 +137,17 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
     if (!section) return undefined;
     return view.blocks.find((b) => b.id === section.id) ?? specView({ ...doc, sections: [{ ...section, included: true }] }, project).blocks[0];
   }, [view, section, doc, project]);
+  // The section list in groups, one open at a time; going to a section, from anywhere, opens the group it is in.
+  const groups = useMemo(() => specGroups(doc), [doc]);
+  const inGroup = section && groupOf(section), at = `${section?.id}:${inGroup}`;
+  const [open, setOpen] = useState<SpecGroupId | undefined>(inGroup);
+  const [shownAt, setShownAt] = useState(at);
+  if (shownAt !== at) { setShownAt(at); setOpen(inGroup); }
+  const [find, setFind] = useState('');
+  const wanted = find.trim().toLowerCase();
+  const missingIn = (id: string) => { const no = view.blocks.find((b) => b.id === id)?.no; return no ? view.missing.filter((m) => m.sectionNo === no).length : 0; };
+  const paper = useRef<HTMLDivElement>(null), toTop = useRef(false);
+  useEffect(() => { if (toTop.current) { toTop.current = false; paper.current?.scrollIntoView?.({ block: 'start' }); } }, [section?.id]);
   const used = useMemo(() => [...new Set((section?.clauses ?? []).flatMap((c) => fieldKeys(c.text)))], [section]);
 
   const save = (next: SpecDoc) => onChange({ ...project, spec: next }, true);
@@ -297,8 +319,9 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
     caret.current = at + key.length + 4;
   };
   const addNewSection = () => {
-    const next = addSection(doc, 'New section');
-    save(next);
+    const into = open ?? inGroup;
+    const next = addSection(doc, 'New section', into === 'appendices' || into === 'other' ? undefined : into);
+    save(next); setFind('');
     setSectionId(next.sections[next.sections.length - 1].id); pick(null); setRenaming(true);
   };
   const dropSection = () => {
@@ -312,6 +335,13 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
 
   if (!section || !block) return <div className="spx"><style>{CSS}</style><h3>Specification</h3><p className="spx-note">No sections.</p></div>;
   const numberOf = (id: string) => view.blocks.find((b) => b.id === id)?.no ?? '–';
+  const goTo = (id: string) => { setSectionId(id); pick(null); setRenaming(false); setFind(''); };
+  const listed = groups.map((g) => ({ ...g, show: wanted ? g.sections.filter((s) => s.title.toLowerCase().includes(wanted)) : g.id === open ? g.sections : [] })).filter((g) => !wanted || g.show.length > 0);
+  // Previous and next as printed: the included sections (and the one on the page), the appendices last.
+  const inOrder = [...doc.sections.filter((s) => !s.appendix), ...doc.sections.filter((s) => s.appendix)].filter((s) => s.included || s.id === section.id);
+  const here = inOrder.findIndex((s) => s.id === section.id), before = inOrder[here - 1], after = inOrder[here + 1];
+  const nameOf = (s: { id: string; title: string }) => `${numberOf(s.id)} ${s.title}`;
+  const step = (id: string) => { toTop.current = true; goTo(id); };
   const keep = (e: { currentTarget: HTMLTextAreaElement }) => { caret.current = e.currentTarget.selectionStart; };
 
   return (
@@ -338,7 +368,7 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
             <Group name="Sections">
               <Big icon={Plus} label="Add section" onClick={addNewSection} />
               <Rows>
-                <Small icon={Pencil} label="Rename section" onClick={() => setRenaming(true)} />
+                <Small icon={Pencil} label="Rename section" onClick={() => { setFind(''); setOpen(inGroup); setRenaming(true); }} />
                 <Small icon={Trash2} label="Delete section" onClick={dropSection} disabled={doc.sections.length < 2} />
                 <Small icon={ArrowUp} label="Move section up" onClick={() => save(moveSection(doc, section.id, -1))} disabled={doc.sections[0].id === section.id} />
                 <Small icon={ArrowDown} label="Move section down" onClick={() => save(moveSection(doc, section.id, 1))} disabled={doc.sections[doc.sections.length - 1].id === section.id} />
@@ -582,7 +612,7 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
                 ))}
               </tbody></table>
             )}
-            <p className="spx-note">Show changes sets how these print: a grey highlight, a revision cloud round the line (a box in the Word file), a revision mark △{changes.rev}, the deleted words struck through, and this list as a page after the contents. Moving a clause is not a change; a change of a project value in a field is not either.</p>
+            <p className="spx-note">Show changes sets how these print: a grey highlight, a revision cloud round the line (a box in the Word file), a revision mark △{changes.rev}, the deleted words struck through, and this list as a page after the contents. A clause that was moved and a project value that changed in a field are listed too.</p>
           </section>
         </div>
       ) : tab === 'setup' ? (
@@ -667,21 +697,33 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
         </div>
       ) : (
       <div className="spx-cols">
-        <section className="spx-card" aria-label="Sections">
+        <section className="spx-card spx-secs" aria-label="Sections">
           <h4>Sections</h4>
-          {doc.sections.map((s) => (
+          <input type="search" className="spx-find" aria-label="Find a section" placeholder="Find a section" value={find} onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setFind(''); }} />
+          {listed.length === 0 && <p className="spx-note">No section has “{find.trim()}” in its title.</p>}
+          {listed.map((g) => { const isOpen = g.show.length > 0, bad = g.sections.reduce((n, s) => n + missingIn(s.id), 0); return (
+          <div key={g.id} className={`spx-grp${isOpen ? ' open' : ''}`}>
+            <button type="button" className="spx-grp-h" aria-expanded={isOpen} onClick={() => { setFind(''); setOpen(isOpen && !wanted ? undefined : g.id); }}>
+              {isOpen ? <ChevronDown size={16} aria-hidden /> : <ChevronRight size={16} aria-hidden />}
+              <span className="spx-grp-n">{g.name}</span>
+              {bad > 0 && <span className="spx-grp-b" title={`${bad} missing project value${bad === 1 ? '' : 's'}`} aria-label={`${bad} missing`}>{bad}</span>}
+              <span className="spx-grp-c" title="Sections included">{g.included} of {g.sections.length}</span>
+            </button>
+          {g.show.map((s) => (
             <div key={s.id} className={`spx-sec${s.id === section.id ? ' on' : ''}${s.included ? ' in' : ''}`}>
               <input type="checkbox" checked={s.included} aria-label={`Include ${s.title}`} onChange={(e) => save(withSectionIncluded(doc, s.id, e.target.checked))} />
               {renaming && s.id === section.id
                 ? <input type="text" aria-label="Section title" autoFocus defaultValue={s.title} style={{ flex: 1, minWidth: 0, width: 'auto', height: 28 }}
                     onKeyDown={(e) => { if (e.key === 'Enter') rename(e.currentTarget.value); else if (e.key === 'Escape') setRenaming(false); }} onBlur={(e) => rename(e.currentTarget.value)} />
-                : <button type="button" aria-current={s.id === section.id} onClick={() => { setSectionId(s.id); pick(null); setRenaming(false); }}><span className="spx-sec-n">{numberOf(s.id)}</span><span className="spx-sec-t">{s.title}</span></button>}
+                : <button type="button" aria-current={s.id === section.id} onClick={() => goTo(s.id)}><span className="spx-sec-n">{numberOf(s.id)}</span><span className="spx-sec-t">{s.title}</span></button>}
             </div>
           ))}
+          </div>
+          ); })}
           <p className="spx-note">Tick a section to include it. Clauses renumber by themselves. An appendix is lettered and goes after the numbered sections.</p>
         </section>
 
-        <div className="spx-paper" aria-label={`Section ${section.title}`} tabIndex={0} onPaste={onPaste}>
+        <div ref={paper} className="spx-paper" aria-label={`Section ${section.title}`} tabIndex={0} onPaste={onPaste}>
           <div className="spx-head">{setup.header.map((x, i) => <span key={i}>{setup.logo && setup.logoPlace === `header-${['left', 'center', 'right'][i]}` ? '[logo]' : slotText(x, doc, project)}</span>)}</div>
           <h5>{block.heading}</h5>
           {!section.included && <p className="spx-off">This section is not included in the specification. Tick it in the list to include it.</p>}
@@ -744,6 +786,12 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
               </div>
             );
           })}
+          {(before || after) && (
+            <div className="spx-pn">
+              {before ? <button type="button" aria-label={`Previous section: ${nameOf(before)}`} onClick={() => step(before.id)}>‹ {nameOf(before)}</button> : <span />}
+              {after && <button type="button" aria-label={`Next section: ${nameOf(after)}`} onClick={() => step(after.id)}>{nameOf(after)} ›</button>}
+            </div>
+          )}
         </div>
 
         <section className="spx-card" aria-label="Project fields in this section">

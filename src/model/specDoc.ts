@@ -1,8 +1,10 @@
+import { groupOf } from './specGroups';
 import { AIR_METHODS } from '../calc/lightningProtection';
 import type { Project } from '../types';
 import { earthingSystemOf } from './earthingPlan';
 import { fmtDate } from '../util/format';
 import { currentRevision, revisionStamp } from './revisions';
+import { equipmentFields, num as n, txt as t } from './specEquipment';
 import { mainBoards } from './transformers';
 
 /** The project specification (Specification page): sections of numbered clauses whose values come from the
@@ -20,8 +22,9 @@ export interface SpecImage { src: string; w: number; h: number; widthPct?: numbe
  * clause at level 1 is a lettered item a), b) … under its clause, at level 2 a numbered item i), ii) …; a note only
  * moves in. `breakBefore`: the line starts a new page. */
 export interface SpecClause { id: string; kind: SpecKind; text: string; level?: number; breakBefore?: boolean; table?: SpecTable; image?: SpecImage } // a table's or picture's text is its caption
-/** `appendix`: the section is an appendix — lettered A, B … and placed after the numbered sections. */
-export interface SpecSection { id: string; title: string; included: boolean; clauses: SpecClause[]; appendix?: boolean }
+/** `appendix`: the section is an appendix — lettered A, B … and placed after the numbered sections. `group`: the group
+ * of the section list it was added in, used when its title does not tell (specGroups.ts). */
+export interface SpecSection { id: string; title: string; included: boolean; clauses: SpecClause[]; appendix?: boolean; group?: string }
 /** The deepest level a line of this kind takes. */
 export const maxLevel = (kind: SpecKind): number => (kind === 'heading' ? 1 : kind === 'table' || kind === 'image' ? 0 : 2);
 /** A detail the engineer adds to the document's information (name and value), usable in a clause as a field. */
@@ -79,8 +82,6 @@ export const SPEC_PARTIES: { key: SpecPartyKey; label: string; from: (p: Project
 ];
 
 export interface SpecField { key: string; label: string; group: string; value?: string }
-const n = (v: number | undefined, unit: string) => (v !== undefined && Number.isFinite(v) && v > 0 ? `${v.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${unit}`.trim() : undefined);
-const t = (v: string | undefined) => (v?.trim() ? v.trim() : undefined);
 
 /** Every field a clause can use, with its value from this project (none: the project does not have it yet). */
 export function specFields(p: Project, doc: SpecDoc | undefined = p.spec): SpecField[] {
@@ -109,7 +110,8 @@ export function specFields(p: Project, doc: SpecDoc | undefined = p.spec): SpecF
     { key: 'earthing.system', label: 'Earthing system', group: 'Earthing', value: p.earthingPlan ? earthingSystemOf(p.earthingPlan.system).name : undefined },
     { key: 'earthing.conductor', label: 'Earth conductor', group: 'Earthing', value: p.earthingPlan ? n(p.earthingPlan.conductorMm2 ?? 70, 'mm²') : undefined }, // 70: the schematic's own default
     { key: 'lightning.class', label: 'Lightning protection class', group: 'Lightning protection', value: lp?.lpsClass ? `Class ${lp.lpsClass}` : undefined },
-    { key: 'lightning.method', label: 'Air termination method', group: 'Lightning protection', value: lp ? AIR_METHODS.find((m) => m.id === lp.method)?.label : undefined }
+    { key: 'lightning.method', label: 'Air termination method', group: 'Lightning protection', value: lp ? AIR_METHODS.find((m) => m.id === lp.method)?.label : undefined },
+    ...equipmentFields(p)
   ];
 }
 
@@ -272,9 +274,14 @@ const nextId = (doc: SpecDoc, prefix: string): string => {
 const mapSection = (doc: SpecDoc, id: string, fn: (s: SpecSection) => SpecSection): SpecDoc => ({ ...doc, sections: doc.sections.map((s) => (s.id === id ? fn(s) : s)) });
 
 export const withSectionIncluded = (doc: SpecDoc, id: string, included: boolean): SpecDoc => mapSection(doc, id, (s) => ({ ...s, included }));
-export const withSectionTitle = (doc: SpecDoc, id: string, title: string): SpecDoc => (title.trim() ? mapSection(doc, id, (s) => ({ ...s, title: title.trim() })) : doc);
-export function addSection(doc: SpecDoc, title: string): SpecDoc {
-  return title.trim() ? { ...doc, sections: [...doc.sections, { id: nextId(doc, 'S'), title: title.trim(), included: true, clauses: [] }] } : doc;
+/** Renames a section; it stays in its group of the section list unless the new title belongs to another. */
+export const withSectionTitle = (doc: SpecDoc, id: string, title: string): SpecDoc => (title.trim() ? mapSection(doc, id, (s) => {
+  const group = groupOf({ ...s, appendix: false });
+  return { ...s, title: title.trim(), ...(group === 'other' ? {} : { group }) };
+}) : doc);
+/** Adds a section at the end; `group`: the group of the section list to show it in when its title does not tell. */
+export function addSection(doc: SpecDoc, title: string, group?: string): SpecDoc {
+  return title.trim() ? { ...doc, sections: [...doc.sections, { id: nextId(doc, 'S'), title: title.trim(), included: true, clauses: [], ...(group ? { group } : {}) }] } : doc;
 }
 export const removeSection = (doc: SpecDoc, id: string): SpecDoc => ({ ...doc, sections: doc.sections.filter((s) => s.id !== id) });
 /** Moves a section up (−1) or down (+1) the list. */

@@ -5,6 +5,7 @@ import { colourCss } from '../../model/cadColours';
 import { ColourPicker } from './ColourPicker';
 import type { ShapeOut } from '../../model/cadSketch';
 import { boundLayerName, dropRefGeometry, keepRefGeometry, newRef, placeRef, placeRefExtras, REF_STATUS, refFromXref, refGeometry, refLayerStyle, refSnaps, refsOf, updateRef, withRef, withRefLayer, withoutRef, xrefCandidates, xrefFile, type CadRef, type RefGeometry, type RefStatus } from '../../model/cadRefs';
+import { drawingBaseOverrideOf } from '../../model/cadLayerState';
 import { pathOfPlan, rememberPath, skipRef, skippedRefs } from './cadState';
 import { readRefFile } from './refFiles';
 import type { Project } from '../../types';
@@ -78,9 +79,9 @@ export function useCadRefs({ project, view, tabOf, change, say }: {
   const placed = useMemo(() => refs.flatMap((r) => {
     const g = !r.unloaded ? refGeometry(r.file) : undefined;
     if (!g) return [];
-    const p = placeRef(g, r);
+    const p = placeRef(g, r, false, drawingBaseOverrideOf(project, r.file));
     return [{ ref: r, g, ...p, colours: g.layers.map((l) => colourCss(refLayerStyle(r, l.name).color) || l.rgb), fade: r.fade }];
-  }), [refs, tick]); // eslint-disable-line react-hooks/exhaustive-deps -- geometry is kept outside React; tick follows it
+  }), [refs, tick, project.cadLayerFile]); // eslint-disable-line react-hooks/exhaustive-deps -- geometry is kept outside React; tick follows it
   const snap = useMemo(() => refSnaps(placed), [placed]);
 
   /** Chooses a drawing (dialog or picker) for a reference; its path is remembered on this computer. */
@@ -103,7 +104,7 @@ export function useCadRefs({ project, view, tabOf, change, say }: {
     const layer = (i: number) => boundLayerName(x.ref, x.g.layers[i]?.name ?? '0');
     const out: ShapeOut[] = [];
     for (let i = 0; i < x.segLayers.length; i++) out.push({ layer: layer(x.segLayers[i]), kind: 'line', pts: [[x.segs[i * 4], x.segs[i * 4 + 1]], [x.segs[i * 4 + 2], x.segs[i * 4 + 3]]] });
-    const { texts, fills } = placeRefExtras(x.g, x.ref);
+    const { texts, fills } = placeRefExtras(x.g, x.ref, drawingBaseOverrideOf(project, x.ref.file));
     for (const t of texts) out.push({ layer: layer(t.layer), kind: 'text', pts: [[t.x, t.y]], text: t.s, h: t.h, rot: t.rot });
     for (const f of fills) out.push({ layer: layer(f.layer), kind: 'hatch', pts: [], loops: f.loops, solid: f.solid, lines: f.lines });
     return out;

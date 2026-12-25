@@ -23,8 +23,21 @@ function draw(project: Project, tab?: 'shortCircuit', onSelectFeeder: (id: strin
 }
 const marks = () => [...host.querySelectorAll('g.todo-device')];
 
-describe('SLD placeholders for devices still to be chosen', () => {
-  it('a blank board feeder in a full project is a dashed ? with the duty as its title', () => {
+describe('SLD marks for devices still to be chosen', () => {
+  it('an ordinary design with a fault mark and no Icm typed keeps its breaker symbols and gets no mark', () => {
+    draw({ ...applyTurnIntoFull(study, false), feeders: study.feeders, boards: study.boards });
+    expect(marks()).toHaveLength(0);
+    expect(host.querySelector('[data-lv-id="feeder:INC-SMDB-1"] [data-sym="cb"]')).not.toBeNull();
+  });
+
+  it('a file saved with simple icons or without panel frames draws IEC symbols with the frames', () => {
+    draw({ ...applyTurnIntoFull(study, false), drawing: { symbols: 'simple', sldStyle: 'standard' } as Project['drawing'] });
+    expect(host.querySelector('[data-lv-id="feeder:INC-SMDB-1"] [data-sym="cb"]')).not.toBeNull();
+    expect(host.querySelector('.panel-frame')).not.toBeNull();
+    expect([...host.querySelectorAll('[data-doc-id="sld-display-tools"] button')].map((b) => b.textContent)).not.toEqual(expect.arrayContaining(['DEWA']));
+  });
+
+  it('a blank board feeder in a full project keeps its symbol, with a small ? beside it and the duty as its title', () => {
     draw(applyTurnIntoFull(study, false));
     const m = host.querySelector('g.todo-device[data-todo-device="o:INC-SMDB-1"]')!;
     expect(m.querySelector('text')!.textContent).toBe('?');
