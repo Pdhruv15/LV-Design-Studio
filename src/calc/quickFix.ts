@@ -14,9 +14,12 @@ const rank = { ok: 0, warn: 1, bad: 2 } as const;
  * whatever the patch, so it is left out. */
 export function patchStatus(r: FeederResult): Status {
   if (!r.faultAssumed) return r.status;
-  const rest: Status[] = [r.vdStatus, r.ampacityStatus, r.protectionStatus, r.loadingPct > 100 ? 'bad' : r.loadingPct > 85 ? 'warn' : 'ok', r.limits?.status ?? 'ok'];
+  const rest: Status[] = [r.vdStatus, r.ampacityStatus, r.protectionStatus, r.loadingPct > 100 ? 'bad' : r.loadingPct > 85 ? 'warn' : 'ok', r.limits?.status ?? 'ok', r.motorTrip?.status ?? 'ok'];
   return rest.includes('bad') ? 'bad' : rest.includes('warn') ? 'warn' : 'ok';
 }
+
+/** A motor whose start can trip its breaker, in words. */
+export const motorTripText = (m: { startA: number; noTripA: number }) => `Breaker can trip while the motor starts: start ${fmtFixed(m.startA, 0)} A, breaker sure to hold only below ${fmtFixed(m.noTripA, 0)} A`;
 
 /** Why a circuit fails, in words. */
 export function failReasons(project: Project, r: FeederResult): string[] {
@@ -29,6 +32,7 @@ export function failReasons(project: Project, r: FeederResult): string[] {
   if (r.icuStatus === 'bad') out.push(`Breaking capacity: Icu ${f.breakerIcuKa} kA < fault ${fmtFixed(r.breakerFaultKA, 2)} kA`);
   else if (r.faultAssumed) out.push('Breaking capacity not verified: source fault level assumed');
   if (r.limits?.status === 'bad') out.push(r.limits.message);
+  if (r.motorTrip && r.motorTrip.status !== 'ok') out.push(motorTripText(r.motorTrip));
   return out;
 }
 
@@ -58,6 +62,14 @@ export function quickFixes(project: Project, f: Feeder): QuickFix[] {
     const In = [...breakerRatings()].reverse().find((a) => a >= ibB && a / ratio <= now.ampacity && a < f.breakerRatingA &&
       evaluateFeeder(project, { ...f, breakerRatingA: a }).limits?.status !== 'bad');
     if (In) tryPatch(`Breaker ${In} A`, { breakerRatingA: In });
+  }
+  // Motor start: the next breaker that holds the starting current, with the cable it needs.
+  if (now.motorTrip && now.motorTrip.status !== 'ok') {
+    const In = breakerRatings().find((a) => a > f.breakerRatingA && evaluateFeeder(project, { ...f, breakerRatingA: a }).motorTrip?.status === 'ok');
+    if (In && patchStatus(tryPatch(`Breaker ${In} A`, { breakerRatingA: In })) !== 'ok') {
+      const c = cables().find((c) => c.csaMm2 > f.cableCsaMm2 && patchStatus(evaluateFeeder(project, { ...f, breakerRatingA: In, cableCsaMm2: c.csaMm2, cpcMm2: undefined })) === 'ok');
+      if (c) tryPatch(`Breaker ${In} A + cable ${c.csaMm2} mm²`, { breakerRatingA: In, cableCsaMm2: c.csaMm2, cpcMm2: undefined });
+    }
   }
   // Cable: the smallest larger size that passes (current, protection, voltage drop).
   const bigger = cables().find((c) => c.csaMm2 > f.cableCsaMm2 && patchStatus(evaluateFeeder(project, { ...f, cableCsaMm2: c.csaMm2, cpcMm2: undefined })) === 'ok');

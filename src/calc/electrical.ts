@@ -5,6 +5,7 @@ import { ambientCorrectionFactor, cables, getCable, methodOf, resolveCable } fro
 import { busductPerKm, busductZ } from './busduct';
 import { alphaOf, COPPER_ALPHA, feederFamily, isDefaultFamily, type CableFamily } from './cableFamily';
 import { isMotor, runningKva, starterOf } from './motor';
+import { motorTripCheck, type MotorTripCheck } from './motorTrip';
 import { trayGrouping } from './cableTray';
 import { feederRatingBasis, type RatingBasis } from './installation';
 import { SOURCE_KINDS, lvSupplied, supplyFaultKa, supplyIncomerFeeder, supplyXr, type Board, type Feeder, type GridSource, type MvSource, type Project } from '../types';
@@ -1156,6 +1157,8 @@ export interface FeederResult {
   /** Peak current ip = κ · √2 · Ik″ at the breaker's terminals and the making capacity check Icm ≥ ip (IEC 60947-2),
    * only when Icm is typed. */
   making?: { ipKa: number; status: Status };
+  /** Motor circuits: the starting current against the breaker's magnetic trip. */
+  motorTrip?: MotorTripCheck;
   /** The source behind this board has no transformer data or supply fault level: the fault levels are placeholders. */
   faultAssumed?: true;
   /** The authority's cable / breaker limits (DEWA Table 3, DB feeder minimum); absent when none apply. */
@@ -1212,12 +1215,13 @@ function evaluateFeederOf(project: Project, feeder: Feeder): FeederResult {
   const loadingStatus: Status = loadingPct > 100 ? 'bad' : loadingPct > 85 ? 'warn' : 'ok';
 
   const limits = checkLimits(project, feeder, ib, runsOf(feeder));
-  const statuses: Status[] = [vdStatus, ampacityStatus, protectionStatus, icuStatus, making?.status ?? 'ok', loadingStatus, limits?.status ?? 'ok'];
+  const motorTrip = motorTripCheck(project, feeder);
+  const statuses: Status[] = [vdStatus, ampacityStatus, protectionStatus, icuStatus, making?.status ?? 'ok', loadingStatus, limits?.status ?? 'ok', motorTrip?.status ?? 'ok'];
   const status: Status = statuses.includes('bad') ? 'bad' : statuses.includes('warn') ? 'warn' : 'ok';
 
   return {
     feeder, ib, ...(breakerRatio !== 1 && { breakerIb, breakerRatio }), ampacity, tray, rating, loadingPct, vdPct, vdUpstreamPct, vdTotalPct, vdStatus,
-    ampacityStatus, protectionStatus, breakerFaultKA, endFaultKA, icuStatus, ...(making && { making }), ...(faultAssumed && { faultAssumed }), ...(limits && { limits }), ...(lengthMissing(feeder) && { lengthMissing: true as const }), status
+    ampacityStatus, protectionStatus, breakerFaultKA, endFaultKA, icuStatus, ...(making && { making }), ...(faultAssumed && { faultAssumed }), ...(limits && { limits }), ...(motorTrip && { motorTrip }), ...(lengthMissing(feeder) && { lengthMissing: true as const }), status
   };
 }
 
