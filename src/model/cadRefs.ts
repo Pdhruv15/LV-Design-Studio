@@ -149,10 +149,16 @@ export function refFromXref(p: Project, host: string, x: { name: string; overlay
   return { ...newRef(p, host, file, refUnits, hostUnits), name: x.name, type: x.overlay ? 'overlay' : 'attach', at: [ins.x, ins.y], scale: +(ins.sx * unitScale(refUnits, hostUnits)).toPrecision(12), rot: +((ins.rot * 180) / Math.PI).toFixed(6), found: true };
 }
 
-/** A point of the reference (its own units) on the plan (plan units): scaled, rotated, then moved to the insertion point. */
-export function refTransform(r: Pick<CadRef, 'at' | 'scale' | 'rot'>): (x: number, y: number) => Pt {
+/** A point of the reference (its own units) on the plan (plan units): shifted by its drawing base point (BASE/$INSBASE),
+ * scaled, rotated, then moved to the insertion point. */
+export function refTransform(r: Pick<CadRef, 'at' | 'scale' | 'rot'>, base?: readonly [number, number]): (x: number, y: number) => Pt {
   const a = (r.rot * Math.PI) / 180, c = Math.cos(a) * r.scale, s = Math.sin(a) * r.scale;
-  return (x, y) => [r.at[0] + c * x - s * y, r.at[1] + s * x + c * y];
+  const bx = base && Number.isFinite(base[0]) ? base[0] : 0;
+  const by = base && Number.isFinite(base[1]) ? base[1] : 0;
+  return (x, y) => {
+    const lx = x - bx, ly = y - by;
+    return [r.at[0] + c * lx - s * ly, r.at[1] + s * lx + c * ly];
+  };
 }
 
 /** Whether a point is inside an outline (even-odd). */
@@ -194,6 +200,8 @@ export interface RefGeometry {
   segs: Float64Array;
   segLayers: Uint16Array;
   layers: { name: string; rgb: number }[];
+  /** Drawing insertion base point ($INSBASE / BASE) in the reference's own drawing units; absent = [0, 0]. */
+  base?: Pt;
   /** When the file was last changed, where the desktop app can tell; the size as a fallback. */
   stamp?: string;
   /** Its texts and filled areas (its own units, absolute), kept for Bind. */
@@ -212,8 +220,8 @@ export interface PlacedRef { segs: Float64Array; segLayers: Uint16Array }
 
 /** The reference's lines on the plan: transformed, clipped to its outline, without layers that are off (or, `forPrint`,
  * set not to print). */
-export function placeRef(g: RefGeometry, r: CadRef, forPrint = false): PlacedRef {
-  const T = refTransform(r), clip = r.clip && r.clip.length >= 3 ? r.clip : undefined;
+export function placeRef(g: RefGeometry, r: CadRef, forPrint = false, baseOverride?: readonly [number, number]): PlacedRef {
+  const T = refTransform(r, baseOverride ?? g.base), clip = r.clip && r.clip.length >= 3 ? r.clip : undefined;
   const off = g.layers.map((l) => { const st = refLayerStyle(r, l.name); return !!st.hidden || (forPrint && !!st.noPrint); });
   const out: number[] = [], lay: number[] = [];
   for (let i = 0; i < g.segLayers.length; i++) {
@@ -228,8 +236,8 @@ export function placeRef(g: RefGeometry, r: CadRef, forPrint = false): PlacedRef
 /** The reference's texts and fills on the plan, for Bind: transformed (text heights, pattern spacing and dashes scaled,
  * angles turned), without layers that are off. With a clip outline, a text shows when its insertion point is inside,
  * a fill when all its corners are (its boundary lines are cut like the other lines). */
-export function placeRefExtras(g: RefGeometry, r: CadRef): { texts: RefText[]; fills: RefFill[] } {
-  const T = refTransform(r), clip = r.clip && r.clip.length >= 3 ? r.clip : undefined, a = (r.rot * Math.PI) / 180;
+export function placeRefExtras(g: RefGeometry, r: CadRef, baseOverride?: readonly [number, number]): { texts: RefText[]; fills: RefFill[] } {
+  const T = refTransform(r, baseOverride ?? g.base), clip = r.clip && r.clip.length >= 3 ? r.clip : undefined, a = (r.rot * Math.PI) / 180;
   const c = Math.cos(a) * r.scale, sn = Math.sin(a) * r.scale, turn = ([x, y]: Pt): Pt => [x * c - y * sn, x * sn + y * c];
   const off = g.layers.map((l) => !!refLayerStyle(r, l.name).hidden);
   const texts = (g.texts ?? []).flatMap((t): RefText[] => {
@@ -260,7 +268,9 @@ export function printedRefs(p: Project, host: string, metresPerUnit: number): { 
   return refsOf(p, host).filter((r) => r.print && !r.unloaded).map((ref) => {
     const g = refGeometry(ref.file);
     if (!g) return { ref, missing: true };
-    const placed = placeRef(g, ref, true);
+    const b = p.cadLayerFile?.[keyOf(ref.file)]?.base;
+    const baseOverride = Array.isArray(b) && b.length === 2 && Number.isFinite(b[0]) && Number.isFinite(b[1]) ? b : undefined;
+    const placed = placeRef(g, ref, true, baseOverride);
     return { ref, segs: placed.segs.map((v) => v * metresPerUnit), segLayers: placed.segLayers, layerNames: g.layers.map((l) => l.name) };
   });
 }

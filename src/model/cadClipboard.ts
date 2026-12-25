@@ -102,7 +102,7 @@ function itemOf(v: unknown, customLts: ReadonlySet<string>): Omit<SketchItem, 'i
     && take('swlink', (x) => obj(x) && str(x.sw, 128) && !!x.sw && Array.isArray(x.lights) && x.lights.length <= 200 && x.lights.every((k) => str(k, 128) && !!k))
     && take('tray', (x) => obj(x) && num(x.widthMm) && x.widthMm > 0 && (x.service === undefined || str(x.service)) && (x.route === undefined || str(x.route)))
     && take('cable', (x) => obj(x) && str(x.feederId) && !!x.feederId)
-    && take('hatch', (x) => obj(x) && str(x.pattern, 64) && num(x.scale) && num(x.angle) && (x.custom === undefined || validCustom(x.custom as never)) && (x.origin === undefined || pt(x.origin)))
+    && take('hatch', (x) => obj(x) && str(x.pattern, 64) && num(x.scale) && num(x.angle) && (x.custom === undefined || validCustom(x.custom as never)) && (x.origin === undefined || pt(x.origin)) && (x.opaque === undefined || x.opaque === true))
     && take('holes', (x) => Array.isArray(x) && x.length <= MAX_HOLES && x.every((h) => Array.isArray(h) && h.length >= 3 && h.length <= MAX_PTS && h.every(pt)));
   // `assoc` is never read: a pasted hatch is not tied to the objects the copied one followed.
   if (!fine) return null;
