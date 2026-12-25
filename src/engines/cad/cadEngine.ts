@@ -16,12 +16,15 @@ import villaFirst from '../../../electron/samples/villa-first-floor.dxf?url';
  * dialog, or the browser's file picker. */
 
 export interface CadLayer { name: string; rgb: number; on: boolean; count: number }
-/** A text of the drawing; `o` is the model-space object it belongs to (its index, as `CadObject.id`). */
-export interface CadText { x: number; y: number; h: number; rot: number; s: string; layer: number; rgb: number; align: number; /** Width the text is fitted to (drawing units); 0 or absent: its natural width. */ w?: number; o?: number }
+/** A text of the drawing; `o` is the model-space object it belongs to (its index, as `CadObject.id`).
+ * `att` marks a block attribute (ATTRIB) and `inv` marks an invisible attribute, for ATTDISP filtering. */
+export interface CadText { x: number; y: number; h: number; rot: number; s: string; layer: number; rgb: number; align: number; /** Width the text is fitted to (drawing units); 0 or absent: its natural width. */ w?: number; o?: number; att?: boolean; inv?: boolean }
 export interface CadInfo {
   format: 'DWG' | 'DXF';
   units: number; // INSUNITS
   origin: [number, number];
+  /** Drawing insertion base point ($INSBASE, 2D) from the file header; absent from engines built before BASE was added. */
+  insbase?: [number, number];
   extents: [number, number, number, number];
   layers: CadLayer[];
   texts: CadText[];
@@ -328,13 +331,15 @@ export async function sampleDrawing(name: string): Promise<CadView | null> {
 export function refGeometryOf(v: CadView, stamp?: string): RefGeometry {
   const [ox, oy] = v.info.origin, n = v.segLayers.length, segs = new Float64Array(n * 4);
   for (let i = 0; i < n; i++) { segs[i * 4] = v.segs[i * 4] + ox; segs[i * 4 + 1] = v.segs[i * 4 + 1] + oy; segs[i * 4 + 2] = v.segs[i * 4 + 2] + ox; segs[i * 4 + 3] = v.segs[i * 4 + 3] + oy; }
-  const texts = v.info.texts.map((t) => ({ x: t.x, y: t.y, h: t.h, rot: t.rot, s: t.s, layer: t.layer }));
+  const texts = v.info.texts.filter((t) => !t.inv).map((t) => ({ x: t.x, y: t.y, h: t.h, rot: t.rot, s: t.s, layer: t.layer }));
   const fills = (v.info.fills ?? []).map((f) => ({
     layer: f.layer, solid: f.solid,
     loops: f.loops.map(([a, z]) => Array.from({ length: z - a }, (_, k): [number, number] => [segs[(a + k) * 4], segs[(a + k) * 4 + 1]])),
     lines: f.lines.map((l) => ({ angle: l.angle, base: l.base, offset: l.offset, dashes: l.dashes }))
   }));
-  return { file: v.file, units: v.info.units, segs, segLayers: Uint16Array.from(v.segLayers), layers: v.info.layers.map((l) => ({ name: l.name, rgb: l.rgb })), stamp: stamp ?? `${v.bytes.length}`, texts, fills };
+  const insbase = v.info.insbase;
+  const base = insbase && (insbase[0] !== 0 || insbase[1] !== 0) ? [insbase[0], insbase[1]] as [number, number] : undefined;
+  return { file: v.file, units: v.info.units, segs, segLayers: Uint16Array.from(v.segLayers), layers: v.info.layers.map((l) => ({ name: l.name, rgb: l.rgb })), ...(base ? { base } : {}), stamp: stamp ?? `${v.bytes.length}`, texts, fills };
 }
 /** A reference drawing read from its bytes. Its engine is ended once read, so a reference keeps only its lines, texts and fills. */
 export async function readRefGeometry(file: string, bytes: Uint8Array, stamp?: string): Promise<RefGeometry> {

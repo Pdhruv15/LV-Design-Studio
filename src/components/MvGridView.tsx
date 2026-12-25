@@ -3,6 +3,7 @@ import { Plus, Trash2 } from 'lucide-react';
 import type { MvSourceKind, Project } from '../types';
 import { applyMvSourceEdits, buildMvSourceSheet } from '../docs/mvSourceSheet';
 import { applyMvLoopEdits, buildMvLoopSheet } from '../docs/mvLoopSheet';
+import { applyMvSectionEdits, buildMvSectionSheet } from '../docs/mvSectionSheet';
 import { addGridSource, addMvSource, nextGridId, removeGridSource } from '../model/hvSupply';
 import { addMvLoop, removeMvLoop } from '../model/mvLoops';
 import { fmtFixed as fmt } from '../util/format';
@@ -26,13 +27,20 @@ export default function MvGridView({ project, onChange, onStatus, onSettings, on
   const [menu, setMenu] = useState<{ x: number; y: number; title: string; items: MvMenuItem[] }>();
   const dialogs = useMvDialogs({ project, onChange, onStatus });
   // The grid the ribbon's row tools act on: the one whose row was active last.
-  const [act, setAct] = useState<{ which: 'src' | 'loop'; y: number }>();
-  const onActive = (which: 'src' | 'loop') => (y: number | null) => setAct((q) => (y === null ? (q?.which === which ? undefined : q) : q?.which === which && q.y === y ? q : { which, y }));
+  const [act, setAct] = useState<{ which: 'src' | 'loop' | 'sec'; y: number }>();
+  const onActive = (which: 'src' | 'loop' | 'sec') => (y: number | null) => setAct((q) => (y === null ? (q?.which === which ? undefined : q) : q?.which === which && q.y === y ? q : { which, y }));
   const srcGrid = useRef<ClassicGridHandle | null>(null);
   const loopGrid = useRef<ClassicGridHandle | null>(null);
   const src = useMemo(() => buildMvSourceSheet(project), [project]);
   const loops = useMemo(() => buildMvLoopSheet(project), [project]);
   const foot = src.foot;
+  // The loop whose sections are shown: the last one picked in the loop grid, else the first.
+  const [picked, setPicked] = useState<string>();
+  const loopRows = loops.rows.flatMap((r, y) => (r.type === 'loop' ? [{ id: r.loop.loopId, y }] : []));
+  const shownLoop = loopRows.find((r) => r.id === picked) ?? loopRows[0];
+  const sections = useMemo(() => buildMvSectionSheet(project, shownLoop?.id), [project, shownLoop?.id]);
+  const secGrid = useRef<ClassicGridHandle | null>(null);
+  const gridOf = (which: 'src' | 'loop' | 'sec') => (which === 'src' ? srcGrid : which === 'loop' ? loopGrid : secGrid).current;
 
   const nameOf = (id: string) => (project.mvSources ?? []).find((s) => s.id === id)?.name ?? id;
   const gridName = (id: string) => (project.gridSources ?? []).find((s) => s.id === id)?.name ?? id;
@@ -66,10 +74,10 @@ export default function MvGridView({ project, onChange, onStatus, onSettings, on
   ];
 
   /** Right-click on a cell: the row is selected and its menu opens where the pointer is. */
-  function rowMenu(e: MouseEvent<HTMLElement>, which: 'src' | 'loop') {
+  function rowMenu(e: MouseEvent<HTMLElement>, which: 'src' | 'loop' | 'sec') {
     const at = (e.target as HTMLElement).closest<HTMLElement>('[data-cell]')?.dataset.cell?.split(':').map(Number);
     if (!at) return;
-    const g = which === 'src' ? srcGrid.current : loopGrid.current;
+    const g = gridOf(which);
     let title: string | undefined;
     let items: MvMenuItem[] = [];
     if (which === 'src') {
@@ -82,6 +90,9 @@ export default function MvGridView({ project, onChange, onStatus, onSettings, on
         title = gridName(id);
         items = [...editItems(g), 'separator', { label: 'Remove grid source', danger: true, onClick: () => removeGrid(id) }];
       }
+    } else if (which === 'sec') {
+      title = `Section ${at[0] + 1}`;
+      items = editItems(g);
     } else {
       const r = loops.rows[at[0]];
       if (r?.type === 'loop') {
@@ -130,6 +141,10 @@ export default function MvGridView({ project, onChange, onStatus, onSettings, on
     }
     return null;
   };
+  const sectionCell = (y: number, x: number, value: string) => {
+    const s = x === 10 && value !== '' ? sections?.rows[y]?.severity : undefined;
+    return !s || s === 'none' ? undefined : <span className={s === 'note' ? 'm' : s}>{value}</span>;
+  };
   const loopAction = (y: number) => {
     const r = loops.rows[y];
     if (r?.type !== 'loop') return null;
@@ -148,10 +163,10 @@ export default function MvGridView({ project, onChange, onStatus, onSettings, on
   const aSrc = act?.which === 'src' ? src.rows[act.y] : undefined;
   const aLoop = act?.which === 'loop' ? loops.rows[act.y] : undefined;
   const aGrid = aSrc?.type === 'grid' ? aSrc : undefined, aGen = aSrc?.type === 'src' ? aSrc : undefined, aLp = aLoop?.type === 'loop' ? aLoop : undefined;
-  const activeGrid = () => (act?.which === 'loop' ? loopGrid.current : srcGrid.current);
+  const activeGrid = () => gridOf(act?.which ?? 'src');
   useMvRibbon(onRibbon, {
-    row: aGen ? nameOf(aGen.line.id) : aGrid ? gridName(aGrid.line.id) : aLp ? loopName(aLp.loop.loopId) : undefined,
-    editBlock: aGrid || aLp ? 'Edit this row in its cells' : undefined,
+    row: aGen ? nameOf(aGen.line.id) : aGrid ? gridName(aGrid.line.id) : aLp ? loopName(aLp.loop.loopId) : act?.which === 'sec' ? `Section ${act.y + 1}` : undefined,
+    editBlock: aGrid || aLp || act?.which === 'sec' ? 'Edit this row in its cells' : undefined,
     add: { label: 'Add source', title: 'Add a grid source — the arrow beside it for a genset, PV, BESS, wind or a loop',
       menu: [
         { label: 'Grid source', title: 'Add a grid supply: enter its fault level', kind: 'grid' },
@@ -201,7 +216,12 @@ export default function MvGridView({ project, onChange, onStatus, onSettings, on
         <ClassicGrid
           model={loops}
           handle={loopGrid}
-          onActive={onActive('loop')}
+          onActive={(y) => {
+            onActive('loop')(y);
+            const r = y === null ? undefined : loops.rows[y];
+            if (r?.type === 'loop') setPicked(r.loop.loopId);
+          }}
+          marked={sections && shownLoop ? { y: shownLoop.y, x: 0 } : undefined}
           rowAction={loopAction}
           renderCell={loopCell}
           onStatus={onStatus}
@@ -212,6 +232,24 @@ export default function MvGridView({ project, onChange, onStatus, onSettings, on
           }}
         />
       </div>
+      {sections && (
+        <div style={{ marginTop: 10 }} onContextMenu={(e) => rowMenu(e, 'sec')}>
+          <p style={{ margin: '0 0 6px', fontWeight: 700 }}>{sections.title}</p>
+          <ClassicGrid
+            key={sections.loopId}
+            model={sections}
+            handle={secGrid}
+            onActive={onActive('sec')}
+            renderCell={sectionCell}
+            onStatus={onStatus}
+            onEdits={(edits) => {
+              const r = applyMvSectionEdits(project, sections, edits);
+              if (r.project !== project) { onChange(r.project); if (r.messages.length) onStatus(r.messages[r.messages.length - 1]); }
+              return { changed: r.project !== project, rejected: r.rejected };
+            }}
+          />
+        </div>
+      )}
       <div className="md-foot">
         <div className="md-demand">
           <span>MV SUPPLY: <b>{foot.supply}</b></span>

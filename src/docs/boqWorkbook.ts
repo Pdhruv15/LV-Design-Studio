@@ -412,11 +412,11 @@ function billRow(it: PricedItem, number: string, mark?: Mark): string {
     : m2(it.amount);
   const makes = [it.specRef ? `Spec ${it.specRef}` : '', it.makes ? `Makes: ${it.makes}` : ''].filter(Boolean).join(' · ');
   const notes = [mark ? escH(`Rev ${mark.rev}: ${changeNote(mark.change, m2, qtyH)}`) : '', escH(makes), itemNotes(it)].filter(Boolean).join(' · ');
-  return `<tr${mark ? ' class="chg"' : ''}><td class="c">${mark ? `${tri(mark.rev)} ` : ''}${escH(number)}</td><td>${escH(it.description)}${it.source === 'typical' ? '<sup>†</sup>' : ''}${notes ? `<div class="ref">${notes}</div>` : ''}</td><td class="c">${escH(it.unit)}</td><td class="n">${valid ? qtyH(it.qty) : '<i>Invalid</i>'}</td><td class="n">${rate(supplyCharge(it), it.supplyRateMissing, it.rate)}</td><td class="n">${rate(installCharge(it), it.installRateMissing, it.labour)}</td><td class="n">${amount}</td></tr>`;
+  return `<tr${mark ? ' class="chg"' : ''}><td class="c">${mark ? `${tri(mark.rev)} ` : ''}${escH(number)}</td><td>${escH(it.description)}${it.source === 'typical' ? '<sup>†</sup>' : ''}${notes ? `<div class="ref">${notes}</div>` : ''}</td><td class="c">${escH(it.unit)}</td><td class="n qty">${valid ? qtyH(it.qty) : '<i>Invalid</i>'}</td><td class="n">${rate(supplyCharge(it), it.supplyRateMissing, it.rate)}</td><td class="n">${rate(installCharge(it), it.installRateMissing, it.labour)}</td><td class="n">${amount}</td></tr>`;
 }
 
 /** An item omitted in the revision shown: struck through, kept under its number. */
-const omittedRow = (m: Mark) => `<tr class="chg"><td class="c">${tri(m.rev)} ${escH(m.change.no)}</td><td><s>${escH(m.change.description)}</s><div class="ref">${escH(`Rev ${m.rev}: ${changeNote(m.change, m2, qtyH)}`)}</div></td><td class="c">${escH(m.change.unit)}</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td class="n"><i>Omitted</i></td></tr>`;
+const omittedRow = (m: Mark) => `<tr class="chg"><td class="c">${tri(m.rev)} ${escH(m.change.no)}</td><td><s>${escH(m.change.description)}</s><div class="ref">${escH(`Rev ${m.rev}: ${changeNote(m.change, m2, qtyH)}`)}</div></td><td class="c">${escH(m.change.unit)}</td><td class="n qty">—</td><td class="n">—</td><td class="n">—</td><td class="n"><i>Omitted</i></td></tr>`;
 
 /** Outline of the PDF BOQ (bookmarks), from the pages its anchors landed on. */
 export const boqBookmarks = (bom: PricedBom) => (pages: Record<string, number>): { title: string; page: number }[] => [
@@ -562,7 +562,7 @@ export function buildBoqHtml(project: Project, bom: PricedBom, list?: PriceList,
     <h3>Changed items</h3>
     ${state.changes.length ? `<table class="b"><colgroup><col style="width:13mm"><col><col style="width:20mm"><col style="width:22mm"><col style="width:36mm"><col style="width:24mm"></colgroup>
       <thead><tr><th>Item</th><th>Description</th><th>Change</th><th>Qty<br>was → now</th><th>Rate<br>was → now</th><th>Amount<br>change</th></tr></thead>
-      <tbody>${state.changes.map((c) => `<tr><td class="c">${escH(c.no)}</td><td>${c.kinds.includes('omitted') ? `<s>${escH(c.description)}</s>` : escH(c.description)}</td><td>${escH(c.kinds.map((k) => CHANGE_LABEL[k]).join(', '))}</td><td class="n">${c.before ? qtyH(c.before.qty) : '—'} → ${c.after ? qtyH(c.after.qty) : '—'}</td><td class="n">${lineRate(c.before)} → ${lineRate(c.after)}</td><td class="n">${c.delta ? signed(c.delta) : '—'}</td></tr>`).join('')}</tbody>
+      <tbody>${state.changes.map((c) => `<tr><td class="c">${escH(c.no)}</td><td>${c.kinds.includes('omitted') ? `<s>${escH(c.description)}</s>` : escH(c.description)}</td><td>${escH(c.kinds.map((k) => CHANGE_LABEL[k]).join(', '))}</td><td class="n qty">${c.before ? qtyH(c.before.qty) : '—'} → ${c.after ? qtyH(c.after.qty) : '—'}</td><td class="n">${lineRate(c.before)} → ${lineRate(c.after)}</td><td class="n">${c.delta ? signed(c.delta) : '—'}</td></tr>`).join('')}</tbody>
       <tbody class="tot"><tr><td></td><td colspan="4">Net change of the items</td><td class="n">${signed(state.changes.reduce((a, c) => a + c.delta, 0))}</td></tr></tbody></table>` : '<p>No item changed; only markup, discount or VAT differ — see the totals below.</p>'}
     <h3>Bill totals</h3>
     <table class="b"><colgroup><col style="width:13mm"><col><col style="width:30mm"><col style="width:30mm"><col style="width:26mm"></colgroup>
@@ -595,7 +595,7 @@ export function buildBoqHtml(project: Project, bom: PricedBom, list?: PriceList,
   return page(`${cover}${notes}${revisionSummary}${summary}${bills}${appendix}`);
 
   function page(body: string): string {
-    return printDoc(project, { title: `${project.name} — ${summaryOnly ? 'BOQ summary' : 'Bill of quantities'}`, headRight: summaryOnly ? 'BOQ SUMMARY' : 'BILL OF QUANTITIES', footer, body });
+    return printDoc(project, { title: `${project.name} — ${summaryOnly ? 'BOQ summary' : 'Bill of quantities'}`, headRight: summaryOnly ? 'BOQ SUMMARY' : 'BILL OF QUANTITIES', footer, body, priced: true });
   }
 }
 

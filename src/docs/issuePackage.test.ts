@@ -55,14 +55,14 @@ describe('issue package', () => {
     expect(html).not.toContain('LV Design Studio');
     expect(html).not.toContain('Calculation engine');
     expect(html).toContain('counter(pages)');
-    expect(html).toMatch(/Project summary<\/td><td class="num">3–4</);
-    expect(html).toMatch(/Electrical studies<\/td><td class="num">5–14</);
-    expect(html).toMatch(/Load schedule — DB-GF1<\/td><td class="num">15</);
+    expect(html).toMatch(/Project summary<\/td><td class="n">3–4</);
+    expect(html).toMatch(/Electrical studies<\/td><td class="n">5–14</);
+    expect(html).toMatch(/Load schedule — DB-GF1<\/td><td class="n">15</);
     expect(html).toContain('Revision history');
     expect(html).toContain('Prepared, checked and approved');
     for (const person of ['A. Eng', 'B. Chk', 'C. App']) expect(html).toContain(person);
     expect(html).toContain('Unresolved checks');
-    expect(html).toContain('<th class="num">Fails</th>');
+    expect(html).toContain('<th class="n">Fails</th>');
     expect(html).not.toContain('Assumptions and calculation basis');
     // Warnings are summarised by study, not dumped row-by-row; explicit failures ARE listed when present
     const failSection: Section = { key: 'lf', title: 'Load flow', method: ['m1'], statuses: ['bad', 'warn'], summary: [],

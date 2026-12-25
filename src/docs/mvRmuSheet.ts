@@ -41,12 +41,12 @@ export interface MvRmuSheet extends SheetModel {
   foot: { rmus: number; loops: number; used: number; teeOffs: number; toCheck: number };
 }
 
-const COLS = 17;
+const COLS = 18;
 export const RMU_AMPS = [400, 630, 800];
 export const RMU_KA_S = ['16 kA · 1 s', '20 kA · 1 s', '20 kA · 3 s', '25 kA · 1 s', '25 kA · 3 s'];
 /** Standard MV fuse ratings (A). */
 export const RMU_FUSES = [6.3, 10, 16, 20, 25, 31.5, 40, 50, 63, 80, 100, 125, 160, 200];
-const calcCols = [7, 8, 10, 14, 15, 16];
+const calcCols = [7, 8, 10, 14, 15, 16, 17];
 const labelOf = <T extends string>(list: readonly { value: T; label: string }[], v?: T) => list.find((o) => o.value === v)?.label ?? '';
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
@@ -154,8 +154,12 @@ export function buildMvRmuSheet(project: Project, opts: MvRmuSheetOptions = {}):
       l[12] = r?.tOff === 'fuse' ? (r.fuseA ? String(r.fuseA) : '') : r?.tOff === 'vcb' ? (r.relay ? [r.relay.curve, r.relay.pickupA ? `${r.relay.pickupA} A` : ''].filter(Boolean).join(' ') || 'relay set' : 'relay not set') : '—';
       l[13] = labelOf(RMU_OWNERS, r?.owner);
       l[14] = ik || r?.ikKa ? `${ik ? fmt(ik, 1) : '—'} / ${r?.ikKa ? fmtUpTo(r.ikKa, 1) : '—'}` : '—';
-      l[15] = sum && (radial || sum.fullLoopCurrentA > 0) ? `${radial ? 'no back-feed' : fmt(sum.fullLoopCurrentA, 1)} / ${sum.ratedA ?? '—'}` : '—';
-      l[16] = st.text;
+      // The level at the RMU from the grid, through the loop's cables; the rating check stays on the supply busbar.
+      const point = sum?.points.indexOf(name) ?? -1;
+      const atRmu = point < 0 ? undefined : sum?.ring?.faultKa[point];
+      l[15] = atRmu === undefined ? '—' : fmt(atRmu, 1);
+      l[16] = sum && (radial || sum.fullLoopCurrentA > 0) ? `${radial ? 'no back-feed' : fmt(sum.fullLoopCurrentA, 1)} / ${sum.ratedA ?? '—'}` : '—';
+      l[17] = st.text;
       const y = rows.length;
       for (const c of calcCols) styles[cellName(c, y)] = STYLE.calc;
       if (fedBy) styles[cellName(1, y)] = STYLE.calc;
@@ -177,11 +181,11 @@ export function buildMvRmuSheet(project: Project, opts: MvRmuSheetOptions = {}):
   totals[0] = 'TOTAL';
   totals[1] = plural(names.length, 'RMU');
   totals[10] = `${totalUsed} of ${totalTeeOffs}`;
-  totals[16] = allChecks ? `${allChecks} to check` : '✓';
+  totals[17] = allChecks ? `${allChecks} to check` : '✓';
 
-  const titles = ['NAME', 'SUBSTATION', 'CONFIG', 'kV', 'BUSBAR A', 'kA · s', 'INSULATION', 'RING IN', 'RING OUT', 'N/O', 'USED', 'DEVICE', 'FUSE A / RELAY', 'OWNER', 'FAULT kA / RATED', 'RING A ONE LEG OUT / CABLE', 'STATUS'];
-  const widths = [90, 96, 80, 48, 72, 96, 84, 110, 110, 56, 66, 140, 100, 100, 112, 150, 210];
-  const left = new Set([0, 1, 7, 8, 11, 13, 16]);
+  const titles = ['NAME', 'SUBSTATION', 'CONFIG', 'kV', 'BUSBAR A', 'kA · s', 'INSULATION', 'RING IN', 'RING OUT', 'N/O', 'USED', 'DEVICE', 'FUSE A / RELAY', 'OWNER', 'FAULT kA / RATED', 'kA AT RMU', 'RING A ONE LEG OUT / CABLE', 'STATUS'];
+  const widths = [90, 96, 80, 48, 72, 96, 84, 110, 110, 56, 66, 140, 100, 100, 112, 90, 150, 210];
+  const left = new Set([0, 1, 7, 8, 11, 13, 17]);
   const sources: Record<number, string[]> = {
     1: ['', ...substations], 2: RMU_CONFIGS, 3: ['', ...RMU_RATED_KVS.map(String)], 4: ['', ...RMU_AMPS.map(String)], 5: ['', ...RMU_KA_S],
     6: ['', ...RMU_INSULATIONS.map((o) => o.label)], 9: ['—', 'R1', 'R2'], 11: ['', ...RMU_TOFFS.map((o) => o.label)],

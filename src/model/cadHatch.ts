@@ -57,8 +57,9 @@ export const patternByName = (name: string): HatchPattern | undefined => HATCH_I
 export interface CustomPattern { name: string; label?: string; lines: PatternLine[]; solid?: boolean }
 
 /** A hatch: pattern, line spacing (paper mm at the annotation scale) and angle (degrees); a pattern not built in
- * carries its lines. `origin` (drawing units) is a point the pattern lines pass through; left out: (0, 0). */
-export interface HatchSpec { pattern: HatchPattern | (string & {}); scale: number; angle: number; custom?: CustomPattern; origin?: [number, number] }
+ * carries its lines. `origin` (drawing units) is a point the pattern lines pass through; left out: (0, 0).
+ * `opaque`: solid fill draws at full opacity on canvas and solid black on sheets (used by DONUT). */
+export interface HatchSpec { pattern: HatchPattern | (string & {}); scale: number; angle: number; custom?: CustomPattern; origin?: [number, number]; opaque?: true }
 
 /** Limits on a pattern read from a file or a project (more would be a mistake, and slow to draw). */
 const MAX_LINES = 32, MAX_DASHES = 16, NAME = /^[A-Za-z0-9_$.\- ]{1,31}$/;
@@ -135,7 +136,7 @@ export function withPatterns(list: CustomPattern[] | undefined, add: CustomPatte
 /** A hatch spec for a project pattern, keeping the spacing and angle. */
 export const specWith = (spec: HatchSpec, c: CustomPattern): HatchSpec => ({ ...spec, pattern: c.name, custom: c });
 /** A copy of a hatch's settings (pattern, scale, angle, own pattern and origin), to match another hatch. */
-export const specCopy = (h: HatchSpec): HatchSpec => ({ pattern: h.pattern, scale: h.scale, angle: h.angle, ...(h.custom ? { custom: h.custom } : {}), ...(h.origin ? { origin: [h.origin[0], h.origin[1]] as [number, number] } : {}) });
+export const specCopy = (h: HatchSpec): HatchSpec => ({ pattern: h.pattern, scale: h.scale, angle: h.angle, ...(h.custom ? { custom: h.custom } : {}), ...(h.origin ? { origin: [h.origin[0], h.origin[1]] as [number, number] } : {}), ...(h.opaque ? { opaque: true as const } : {}) });
 
 /** A pattern line placed: angle (radians), base point, the step to the next line and dashes, in the units given. */
 export interface PlacedLine { angle: number; base: Pt; offset: Pt; dashes: number[] }

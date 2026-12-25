@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import MvGridView from './MvGridView';
+import { removeMvLoop } from '../model/mvLoops';
 import { newProject, type Board, type Project } from '../types';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -37,8 +38,8 @@ describe('MV side → Grid & generators grids', () => {
   }
   const draw = (project?: Project, withSettings = false) => act(() => root.render(<Harness project={project} withSettings={withSettings} />));
   const button = (text: string) => [...host.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent!.trim() === text)!;
-  const wrap = (g: 0 | 1) => host.querySelectorAll('.gx-wrap')[g];
-  const cell = (g: 0 | 1, y: number, x: number) => wrap(g).querySelector<HTMLInputElement & HTMLSelectElement>(`[data-cell="${y}:${x}"]`)!;
+  const wrap = (g: 0 | 1 | 2) => host.querySelectorAll('.gx-wrap')[g];
+  const cell = (g: 0 | 1 | 2, y: number, x: number) => wrap(g).querySelector<HTMLInputElement & HTMLSelectElement>(`[data-cell="${y}:${x}"]`)!;
   const type = (input: HTMLInputElement, v: string) => act(() => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, v);
     input.dispatchEvent(new Event('input', { bubbles: true }));
@@ -47,7 +48,7 @@ describe('MV side → Grid & generators grids', () => {
     Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(el, v);
     el.dispatchEvent(new Event('change', { bubbles: true }));
   });
-  const edit = (g: 0 | 1, y: number, x: number, v: string) => { const i = cell(g, y, x); act(() => i.focus()); type(i, v); act(() => i.blur()); };
+  const edit = (g: 0 | 1 | 2, y: number, x: number, v: string) => { const i = cell(g, y, x); act(() => i.focus()); type(i, v); act(() => i.blur()); };
   const right = (el: Element) => act(() => { el.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 30, clientY: 40 })); });
   const dbl = (el: Element) => act(() => { el.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); });
   const items = () => [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')];
@@ -55,11 +56,11 @@ describe('MV side → Grid & generators grids', () => {
   const dialog = () => document.querySelector('[role="dialog"], [role="alertdialog"]');
   // Sources: 0 label, 1 Grid 1, 2 label, 3 Genset 1, 4 sync panel total, 5 label, 6 PV 1, 7 blank. Loops: 0 Loop A, 1 blank.
 
-  it('draws the header, the tool row, the two grids and the footer', () => {
+  it('draws the header, the tool row, the grids and the footer', () => {
     draw();
     expect(host.querySelector('.md-head .md-title')!.textContent).toBe('MV SOURCES AND LOOPS');
     expect(host.querySelector('.md-head')!.textContent).toContain('11 kV SUPPLY · SOURCE: GRID 1');
-    expect(host.querySelectorAll('.gx-wrap')).toHaveLength(2);
+    expect(host.querySelectorAll('.gx-wrap')).toHaveLength(3); // sources, loops and the first loop's sections
     expect(cell(0, 3, 0).value).toBe('Genset 1');
     expect(cell(0, 6, 0).value).toBe('PV 1');
     expect(cell(1, 0, 0).value).toBe('Loop A');
@@ -185,5 +186,45 @@ describe('MV side → Grid & generators grids', () => {
   it('shows the island note in the footer when the grid is out of service', () => {
     draw({ ...base, gridSources: [{ ...base.gridSources![0], off: true }] });
     expect(host.querySelector('.md-foot')!.textContent).toContain('Island held by: Genset 1');
+  });
+
+  it('shows the sections of the loop picked last, and takes edits there', () => {
+    const two: Project = {
+      ...base,
+      boards: [...base.boards, tx('MDB-2', { rmu: 'RMU-2', substation: 'SS-2' })],
+      rmus: [...base.rmus!, { name: 'RMU-2', config: 'RRT', loopId: 'LOOP-2' }],
+      mvLoops: [...base.mvLoops!, { id: 'LOOP-2', name: 'Loop B', kv: 11, ratedA: 400, cable: '3C × 240 mm² Cu', lengthM: 1000 }]
+    };
+    draw(two);
+    expect(host.textContent).toContain('RING SECTIONS — Loop A (open ring)');
+    expect(cell(1, 0, 0).closest('td')!.classList.contains('gx-sel')).toBe(true);
+    act(() => cell(1, 1, 7).focus());
+    expect(host.textContent).toContain('RING SECTIONS — Loop B (open ring)');
+    expect(cell(1, 1, 0).closest('td')!.classList.contains('gx-sel')).toBe(true);
+    edit(2, 0, 2, '300');
+    expect(last.mvLoops![1].sections).toEqual([{ from: '', to: 'RMU-2', lengthM: 300 }]);
+    expect(host.textContent).toContain('RING SECTIONS — Loop B (open ring)');
+    expect(cell(1, 1, 0).closest('td')!.classList.contains('gx-sel')).toBe(true);
+    setSelect(cell(2, 1, 3), '185 mm² Al');
+    expect(last.mvLoops![1].sections![1]).toMatchObject({ csaMm2: 185, metal: 'al' });
+  });
+
+  it('moves the selected-loop mark when the loop shown is removed', () => {
+    const two: Project = {
+      ...base,
+      boards: [...base.boards, tx('MDB-2', { rmu: 'RMU-2', substation: 'SS-2' })],
+      rmus: [...base.rmus!, { name: 'RMU-2', config: 'RRT', loopId: 'LOOP-2' }],
+      mvLoops: [...base.mvLoops!, { id: 'LOOP-2', name: 'Loop B', kv: 11 }]
+    };
+    function Removable() {
+      const [project, setProject] = useState(two);
+      return <><button onClick={() => setProject(removeMvLoop(project, 'LOOP-2'))}>drop</button><MvGridView project={project} onChange={setProject} onStatus={status} /></>;
+    }
+    act(() => root.render(<Removable />));
+    act(() => cell(1, 1, 7).focus());
+    act(() => cell(1, 1, 7).blur());
+    act(() => button('drop').click());
+    expect(cell(1, 0, 0).closest('td')!.classList.contains('gx-sel')).toBe(true);
+    expect(wrap(1).querySelector('[data-cell="1:0"]')!.closest('td')!.classList.contains('gx-sel')).toBe(false);
   });
 });
