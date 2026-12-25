@@ -7,6 +7,7 @@ import { supplyMode } from '../diagram/supplyPoint';
 import { partMains, partProject, supplyTree, type SldPart } from '../diagram/mvShow';
 import { txTags } from './transformers';
 import { boardEarth } from './boardEarth';
+import { sizeRiser } from '../calc/busbar';
 import { subtree } from '../calc/pfc';
 import { SHEET_MM } from '../docs/sldSheet';
 import { boardsWithoutLevel } from './levels';
@@ -633,9 +634,10 @@ export function statusColor(status?: string): string {
 /** Fingerprint version: 2 adds the calculated values a sheet prints (TCL and demand on risers; the
  * earthing layout with pit tests; a DB's fault level, current and earthing path); 3 adds what a plan
  * sheet draws; 4 adds what a system sheet prints of the MV ring (its RMUs' tee-offs and stubs, the
- * ring's neighbours, substation titles, transformer numbers). A sheet keeps the version it was
+ * ring's neighbours, substation titles, transformer numbers); 5 adds what a system sheet prints from the whole project (each
+ * panel's fault level, loads and the busbar risers, which change with panels on other sheets). A sheet keeps the version it was
  * issued with, so older issues are not flagged as changed by the new fields. */
-export const SHEET_HASH_V = 4;
+export const SHEET_HASH_V = 5;
 
 /** What a plan sheet draws (fingerprint version 3), as src/docs/planLayout.ts chooses it: its scale, the level's name and
  * rooms, then the layout's own content. A wiring tag's length counts the wired circuit's points on every level. */
@@ -689,6 +691,14 @@ function shownValues(p: Project, s: DrawingSheet): unknown {
   return undefined;
 }
 
+/** What a system sheet prints from the whole project (fingerprint version 5). */
+function wholeValues(p: Project, d: Project): unknown {
+  const r = (v: number, dp: number) => (Number.isFinite(v) ? +v.toFixed(dp) : null);
+  const ids = new Set(d.boards.map((b) => b.id));
+  return [d.boards.map((b) => { const sm = boardSummary(p, b); return [b.id, r(sm.faultKA, 1), r(sm.connectedKw, 1), r(sm.demandKw, 1)]; }),
+    (p.busRisers ?? []).filter((x) => x.sourceBoardId && ids.has(x.sourceBoardId)).map((x) => { const z = sizeRiser(p, x); return [x.id, x.name, z.type?.ratingA, z.feederBreakerA, r(z.designA, 0)]; })];
+}
+
 /** Fingerprint of what a sheet draws (its panels, their circuits and the
  * values on them) — compared with the one stored when it was issued. An
  * issued sheet is fingerprinted at the version it was issued with. */
@@ -706,9 +716,10 @@ export function sheetHash(p: Project, set: DrawingSet, s: DrawingSheet): string 
   const extra = v >= 3 && s.kind === 'plan' ? planValues(p, s) : v >= 2 ? shownValues(p, s) : undefined;
   // The MV ring as the sheet prints it (only where it is drawn: other sheets keep their hash).
   const ring = v >= 4 && s.kind === 'system' ? mvSheetKey(p, mv ? mains : (d as Project).boards) : undefined;
+  const all = v >= 5 && s.kind === 'system' && !mv ? wholeValues(p, d as Project) : undefined;
   // A sheet that draws a transformer also draws its grid source and RMU (only where they are set: older sheets keep their hash).
   const hv = mv || ((p.gridSources?.length || p.rmus?.length) && (d.boards as unknown[]).some((b) => !!b && typeof b === 'object' && !Array.isArray(b) && !(b as Board).upstreamId && !!(b as Board).sourceKva));
-  const txt = JSON.stringify([d.boards, d.feeders, ...(hv ? [[p.gridSources ?? null, p.rmus ?? null]] : []), s.title, s.size, s.tags, s.notes, s.clouds, s.arrows, s.markups, ...(s.part !== undefined ? [s.part] : []), ...(extra !== undefined ? [extra] : []), ...(s.schedule ? ['schedule'] : []), ...(s.tables?.length ? [s.tables] : []), ...(ring !== undefined ? [ring] : []), ...(s.view ? [s.view] : [])]); // part / extra / schedule / tables / ring / view only where set: older sheets keep their hash
+  const txt = JSON.stringify([d.boards, d.feeders, ...(hv ? [[p.gridSources ?? null, p.rmus ?? null]] : []), s.title, s.size, s.tags, s.notes, s.clouds, s.arrows, s.markups, ...(s.part !== undefined ? [s.part] : []), ...(extra !== undefined ? [extra] : []), ...(s.schedule ? ['schedule'] : []), ...(s.tables?.length ? [s.tables] : []), ...(ring !== undefined ? [ring] : []), ...(all !== undefined ? [all] : []), ...(s.view ? [s.view] : [])]); // part / extra / schedule / tables / ring / view only where set: older sheets keep their hash
   let h = 2166136261;
   for (let i = 0; i < txt.length; i++) { h ^= txt.charCodeAt(i); h = Math.imul(h, 16777619); }
   return (h >>> 0).toString(36);

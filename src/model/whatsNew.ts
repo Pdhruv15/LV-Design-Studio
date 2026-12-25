@@ -24,6 +24,26 @@ export const RELEASES: Release[] = [
     ]
   },
   {
+    version: '2.598', date: '2026-12-24',
+    items: [
+      { title: 'Load assessment to main boards', text: 'Create MDB + feeders now uses the transformers picked in the Use column. Fire and life safety loads from the group sheets get essential feeders at full demand with their own load type, and generator-only load is left out of the site\'s demanded kVA.' }
+    ]
+  },
+  {
+    version: '2.597', date: '2026-12-24',
+    items: [
+      { title: 'Drawing sheets: figures from the whole project', text: 'A sheet that draws part of the network now prints the fault level, busbar riser rating, breaker and load, earth pit numbers and earth lead size of the whole project. Check sheets already issued: the fault level of a panel fed from another sheet could be wrong before.' },
+      { title: 'Load schedule: single-phase boards', text: 'A board on a single-phase supply prints as 1-phase with its phase voltage and without a phase imbalance, and the maximum demand includes the board\'s own diversity when the project applies it.' },
+      { title: 'Parallel cables: earth conductors', text: 'Each parallel run prints its own protective conductor, and the floor earthing sheet shows the number of runs.' }
+    ]
+  },
+  {
+    version: '2.596', date: '2026-12-24',
+    items: [
+      { title: 'Load assessment: group sheets stay when the building type changes', text: 'Picking another building type used to replace your group sheets with one starting group. Now only the type name and its typical VA/m² change.' }
+    ]
+  },
+  {
     version: '2.595', date: '2026-12-24',
     items: [
       { title: 'Ribbon: fewer repeated buttons', text: 'Design CAD is off Stages, Concept: use the Design CAD tab. Sheets is off Stages, Schematic: use the SLD tab. Enclosure is off the SLD tab: use the Load schedule tab, or Enclosure sizing in the board panel. The pages are unchanged.' }
