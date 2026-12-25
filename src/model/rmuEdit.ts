@@ -48,6 +48,13 @@ export function renameRmu(project: Project, from: string, to: string): { project
       ...(project.faultPoints
         ? { faultPoints: project.faultPoints.map((fp) => (fp.rmuName?.trim() === oldName ? { ...fp, rmuName: nextName } : fp)) }
         : {}),
+      ...(project.mvLoops?.some((l) => l.sections)
+        ? { mvLoops: project.mvLoops.map((l) => (l.sections ? { ...l, sections: l.sections
+            // Pairs left over from a removed RMU of the new name would come back with it.
+            .filter((s) => s.from !== nextName && s.to !== nextName)
+            .map((s) => ({ ...s, from: s.from === oldName ? nextName : s.from, to: s.to === oldName ? nextName : s.to }))
+            .filter((s) => s.from !== s.to) } : l)) }
+        : {}),
       ...(project.rmus
         ? { rmus: sortRmus(project.rmus.map((r) => (r.name.trim() === oldName ? { ...r, name: nextName } : r))) }
         : {}),

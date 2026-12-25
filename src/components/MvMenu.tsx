@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { useMenuPos } from './PanelTree';
 
 export type MvMenuItem =
   | { label: string; shortcut?: string; disabled?: boolean; danger?: boolean; title?: string; onClick: () => void }
@@ -8,6 +9,7 @@ export type MvMenuItem =
  * pointer is. Esc or a click elsewhere closes it; the arrow keys move between items and Enter chooses. */
 export default function MvMenu({ x, y, title, items, onClose }: { x: number; y: number; title: string; items: MvMenuItem[]; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
+  const pos = useMenuPos(box, { x, y });
   const close = useRef(onClose);
   close.current = onClose;
   useEffect(() => {
@@ -29,7 +31,7 @@ export default function MvMenu({ x, y, title, items, onClose }: { x: number; y: 
     return () => { document.removeEventListener('mousedown', down); document.removeEventListener('keydown', key); };
   }, []);
   return (
-    <div ref={box} className="tree-menu" role="menu" aria-label={title} style={{ left: x, top: y }} onMouseDown={(e) => e.stopPropagation()} onContextMenu={(e) => e.preventDefault()}>
+    <div ref={box} className="tree-menu" role="menu" aria-label={title} style={{ left: pos.left, top: pos.top }} onMouseDown={(e) => e.stopPropagation()} onContextMenu={(e) => e.preventDefault()}>
       <div className="tree-menu-h">{title}</div>
       {items.map((it, i) => it === 'separator'
         ? <hr key={`s${i}`} />

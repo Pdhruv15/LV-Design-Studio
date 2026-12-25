@@ -1,3 +1,4 @@
+import { groupOf } from './specGroups';
 import { AIR_METHODS } from '../calc/lightningProtection';
 import type { Project } from '../types';
 import { earthingSystemOf } from './earthingPlan';
@@ -20,8 +21,9 @@ export interface SpecImage { src: string; w: number; h: number; widthPct?: numbe
  * clause at level 1 is a lettered item a), b) … under its clause, at level 2 a numbered item i), ii) …; a note only
  * moves in. `breakBefore`: the line starts a new page. */
 export interface SpecClause { id: string; kind: SpecKind; text: string; level?: number; breakBefore?: boolean; table?: SpecTable; image?: SpecImage } // a table's or picture's text is its caption
-/** `appendix`: the section is an appendix — lettered A, B … and placed after the numbered sections. */
-export interface SpecSection { id: string; title: string; included: boolean; clauses: SpecClause[]; appendix?: boolean }
+/** `appendix`: the section is an appendix — lettered A, B … and placed after the numbered sections. `group`: the group
+ * of the section list it was added in, used when its title does not tell (specGroups.ts). */
+export interface SpecSection { id: string; title: string; included: boolean; clauses: SpecClause[]; appendix?: boolean; group?: string }
 /** The deepest level a line of this kind takes. */
 export const maxLevel = (kind: SpecKind): number => (kind === 'heading' ? 1 : kind === 'table' || kind === 'image' ? 0 : 2);
 /** A detail the engineer adds to the document's information (name and value), usable in a clause as a field. */
@@ -272,9 +274,14 @@ const nextId = (doc: SpecDoc, prefix: string): string => {
 const mapSection = (doc: SpecDoc, id: string, fn: (s: SpecSection) => SpecSection): SpecDoc => ({ ...doc, sections: doc.sections.map((s) => (s.id === id ? fn(s) : s)) });
 
 export const withSectionIncluded = (doc: SpecDoc, id: string, included: boolean): SpecDoc => mapSection(doc, id, (s) => ({ ...s, included }));
-export const withSectionTitle = (doc: SpecDoc, id: string, title: string): SpecDoc => (title.trim() ? mapSection(doc, id, (s) => ({ ...s, title: title.trim() })) : doc);
-export function addSection(doc: SpecDoc, title: string): SpecDoc {
-  return title.trim() ? { ...doc, sections: [...doc.sections, { id: nextId(doc, 'S'), title: title.trim(), included: true, clauses: [] }] } : doc;
+/** Renames a section; it stays in its group of the section list unless the new title belongs to another. */
+export const withSectionTitle = (doc: SpecDoc, id: string, title: string): SpecDoc => (title.trim() ? mapSection(doc, id, (s) => {
+  const group = groupOf({ ...s, appendix: false });
+  return { ...s, title: title.trim(), ...(group === 'other' ? {} : { group }) };
+}) : doc);
+/** Adds a section at the end; `group`: the group of the section list to show it in when its title does not tell. */
+export function addSection(doc: SpecDoc, title: string, group?: string): SpecDoc {
+  return title.trim() ? { ...doc, sections: [...doc.sections, { id: nextId(doc, 'S'), title: title.trim(), included: true, clauses: [], ...(group ? { group } : {}) }] } : doc;
 }
 export const removeSection = (doc: SpecDoc, id: string): SpecDoc => ({ ...doc, sections: doc.sections.filter((s) => s.id !== id) });
 /** Moves a section up (−1) or down (+1) the list. */

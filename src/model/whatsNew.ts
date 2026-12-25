@@ -18,9 +18,72 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.632', date: '2026-12-25',
+    version: '2.650', date: '2026-12-25',
     items: [
       { title: 'Project settings in six small tabs', text: 'Project settings is now a small window with six tabs: General, Cables, Faults & motors, Sizing, Forms and Load schedule. It keeps one size on every tab, and Save is always in view. Before, the tab bar could disappear and hide the sizing, form and load schedule settings.' }
+    ]
+  },
+  {
+    version: '2.649', date: '2026-12-25',
+    items: [
+      { title: 'MV ring cable sections', text: 'MV side → Grid & generators has a RING SECTIONS grid under the loops: the length, cable and rating between each pair of RMUs, the current in each section and the worst case with one section out. A closed ring now shows its current each way, and when every section has a rating they take the place of the loop\'s overload check. Loops with a length and a clear cable text are calculated without typing anything.' },
+      { title: 'Fault level at each RMU', text: 'The RMUs tab has a new column, kA AT RMU: the level through the ring cables in normal running, from the grid supply only. The rating check still uses the level at the supply busbar.' }
+    ]
+  },
+  {
+    version: '2.648', date: '2026-12-25',
+    items: [
+      { title: 'Specification: sections in groups', text: 'The section list is now in groups (General, Supply and MV, LV distribution and so on), one open at a time, so a long specification needs no scrolling to find a section. Each group shows how many of its sections are included and how many project values are missing. Find a section by its title, or go to the previous or next one under the page. The groups do not print and change no numbers.' }
+    ]
+  },
+  {
+    version: '2.647', date: '2026-12-25',
+    items: [
+      { title: 'Reports: numbers in the middle of their column', text: 'The number columns of the PDF reports and schedules stand in the middle, with the decimal points in one line. Amounts in the BOQ and the variation orders stay on the right.' }
+    ]
+  },
+  {
+    version: '2.641', date: '2026-12-25',
+    items: [
+      { title: 'Load schedule forms: no stray boxes in the PDF', text: 'The heading and foot of the load distribution schedule and the MD, riser and TCL forms print only the lines the Excel form has. The empty boxes along the PROJECT row are gone.' }
+    ]
+  },
+  {
+    version: '2.637', date: '2026-12-25',
+    items: [
+      { title: 'Panel tree: three buttons and a fixed width', text: 'The top of the panel tree keeps Add a board, Collapse all / Expand all in one button, and Hide the panel tree, which was cut off before. Indent, Outdent, Move up and Move down are in the right-click menu of a board; their shortcuts and dragging a board work as before. The tree is 175 px wide; a long name ends in … and shows in full when you point at it.' },
+      { title: 'Panel tree: a dot only where a circuit needs attention', text: 'An amber dot after the board name means some circuits need checking, a red one that some fail. Boards that pass or have no results yet show no dot; point at a board to read its status.' },
+      { title: 'MV side: the tree on the left at the same width', text: 'The MV tree is 175 px wide too, and its top keeps Add a substation and Collapse all / Expand all. Edit, move and delete a substation from its right-click menu, or with F2 and Alt+↑ / Alt+↓. A substation shows a dot only when it needs attention, amber or red; point at it to read why.' }
+    ]
+  },
+  {
+    version: '2.628', date: '2026-12-25',
+    items: [
+      { title: 'Single board diagram: spare ways counted', text: 'The final circuits box of a DB now counts its spares and spaces in the number of ways, on the Board tab and on the printed board sheet. The circuits and their load are counted as before, without them.' }
+    ]
+  },
+  {
+    version: '2.627', date: '2026-12-25',
+    items: [
+      { title: 'Floor earthing sheet: fire-rated feeders marked FR', text: 'The panel earthing schedule and the drawing above it now mark a fire-rated feeder and its earth conductor FR, as the feeder schedule does, with a note on the sheet.' }
+    ]
+  },
+  {
+    version: '2.626', date: '2026-12-25',
+    items: [
+      { title: 'SLD: no Icu on isolators and non-automatic incomers', text: 'On the SLD, an isolator or a non-automatic MCCB as a board’s incomer no longer prints a breaking capacity (Icu): it has no trip and does not break a fault. An MCCB or ACB that trips keeps it.' }
+    ]
+  },
+  {
+    version: '2.625', date: '2026-12-25',
+    items: [
+      { title: 'Load assessment: number of substations', text: 'A Substations tab after Transformers spreads the duty transformers over one or more rooms, checks the units per room and the fault level against the LV board rating, and shares each load group between the substations with the loading of each. The standby units chosen there count in the transformer total.' }
+    ]
+  },
+  {
+    version: '2.624', date: '2026-12-25',
+    items: [
+      { title: 'RMU rating check counts every MV source', text: 'The kA rating of each RMU is checked against the highest fault level of the MV supply, with the generators, PV, wind and batteries on the MV side. Before, only the grid was counted. Check the RMUs of projects that have such sources.' }
     ]
   },
   {

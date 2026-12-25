@@ -109,7 +109,7 @@ export default function MvRmusView({ project, onChange, onStatus, onShowOnSld, l
 
   const renderCell = (y: number, x: number, value: string) => {
     const m = rmuAt(y);
-    if (!m || x !== 16 || value === '') return undefined;
+    if (!m || x !== 17 || value === '') return undefined;
     const cls = m.severity === 'ok' ? 'ok' : m.severity === 'none' ? undefined : m.severity;
     return cls ? <span className={cls}>{value}</span> : undefined;
   };
@@ -147,7 +147,7 @@ export default function MvRmusView({ project, onChange, onStatus, onShowOnSld, l
       />
       <div className="md-foot">
         <div className="md-demand">
-          <span className="m">Fault kA from the grid source's fault level at each RMU · ring current with one leg out = the whole loop's MV current on one cable</span>
+          <span className="m">FAULT kA = the highest fault level of the MV supply, with the generators and other sources on the MV side, used for the rating check · kA AT RMU = maximum, normal running, grid supply only; MV sources, generators and motors not included · ring current with one leg out = the whole loop's MV current on one cable</span>
           {onSettings && <button className="chip" onClick={onSettings}>Edit form details…</button>}
         </div>
       </div>

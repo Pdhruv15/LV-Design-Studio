@@ -54,7 +54,6 @@ describe('MV tree', () => {
     expect(node('loop:LOOP-1').textContent).toContain('feeder');
     expect(node('loop:LOOP-2').textContent).toContain('ring');
     click(node('ss:SS-1'));
-    expect([...host.querySelectorAll('button')].map((b) => b.title)).toEqual(expect.arrayContaining(['Move up in feeder (Alt+↑)', 'Move down in feeder (Alt+↓)']));
     right(node('ss:SS-1'));
     expect(item('Move up in feeder')).toBeDefined();
     expect(item('Move down in feeder')).toBeDefined();
@@ -211,26 +210,74 @@ describe('MV tree', () => {
     expect(last.rmus!.find((r) => r.substation === added)?.loopId).toBe('LOOP-2');
   });
 
-  it('the header edit, move and delete buttons act on the selected substation', () => {
+  it('the right-click menu edit, move and delete items act on the substation', () => {
     draw();
-    expect(headBtn('Edit').disabled).toBe(true);
-    expect(headBtn('Delete').disabled).toBe(true);
-    click(node('ss:SS-1'));
-    expect(headBtn('Delete').disabled).toBe(true); // holds RMUs
-    expect(headBtn('Move up').disabled).toBe(true);
-    click(headBtn('Move down'));
+    right(node('ss:SS-1'));
+    expect(item('Delete substation…').disabled).toBe(true); // holds RMUs
+    expect(item('Move up in ring').disabled).toBe(true);
+    click(item('Move down in ring'));
     expect(substationNames(last).slice(0, 2)).toEqual(['SS-2', 'SS-1']);
-    click(headBtn('Edit'));
+    right(node('ss:SS-1'));
+    click(item('Edit substation…'));
     expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Edit substation: SS-1');
   });
 
-  it('the header delete button opens the confirm window for an empty substation', () => {
+  it('the right-click menu delete item opens the confirm window for an empty substation', () => {
     draw();
-    click(node('ss:SS-9'));
-    expect(headBtn('Delete').disabled).toBe(false);
-    click(headBtn('Delete'));
+    right(node('ss:SS-9'));
+    expect(item('Delete substation…').disabled).toBe(false);
+    click(item('Delete substation…'));
     const ok = [...document.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')].find((b) => b.textContent === 'Delete substation')!;
     act(() => ok.click());
     expect(substationNames(last)).not.toContain('SS-9');
+  });
+
+  it('has two header buttons only, fixed 175px width even with stored mvTree.width, and no resize handle', () => {
+    localStorage.setItem('mvTree.width', '400');
+    draw();
+    expect(host.querySelector<HTMLElement>('aside.tree')!.style.width).toBe('175px');
+    expect(host.querySelector('.tree-resize')).toBeNull();
+    const headBtns = [...host.querySelectorAll<HTMLButtonElement>('.tree-head button')];
+    expect(headBtns.map((b) => b.title)).toEqual(['Add a substation on Loop A', 'Collapse all']);
+    const search = host.querySelector<HTMLInputElement>('input[type="search"]')!;
+    expect(search.placeholder).toBe('Find…');
+    expect(search.title).toBe('Find a substation, RMU or transformer');
+  });
+
+  it('toggles Collapse all and Expand all both ways', () => {
+    draw();
+    const toggle = () => host.querySelectorAll<HTMLButtonElement>('.tree-head button')[1];
+    expect(toggle().title).toBe('Collapse all');
+    click(toggle());
+    expect(toggle().title).toBe('Expand all');
+    expect(ids()).toEqual(['grid:G-1', 'gens']);
+    click(toggle());
+    expect(toggle().title).toBe('Collapse all');
+    expect(ids()).toEqual(expect.arrayContaining(['rmu:RMU-1', 'tx:MDB-1', 'tx:MDB-3', 'gen:MVS-1']));
+  });
+
+  it('gives every row a title with its full label and detail, and keeps the substation drag hint', () => {
+    draw();
+    click(host.querySelectorAll<HTMLButtonElement>('.tree-head button')[1]); // Collapse all
+    click(host.querySelectorAll<HTMLButtonElement>('.tree-head button')[1]); // Expand all
+    expect(node('loop:LOOP-1').title).toContain('Loop A');
+    expect(node('loop:LOOP-1').title).toContain('ring');
+    expect(node('ss:SS-1').title).toContain('SS-1');
+    expect(node('ss:SS-1').title).toContain('Drag onto a loop');
+    expect(node('rmu:RMU-1').title).toBe('RMU-1 — RRTT');
+    expect(node('tx:MDB-1').title).toBe('TX-1 — 1,000 kVA → MDB-1');
+    expect(node('gen:MVS-1').title).toContain('Genset 1');
+  });
+
+  it('shows a dot only on a substation that needs attention, after its name, with the reason in the title', () => {
+    // SS-1 has two transformers with no load: it passes. SS-2 has one transformer; SS-9 has none.
+    draw();
+    expect(node('ss:SS-1').querySelector('.tree-dot')).toBeNull();
+    expect(node('ss:SS-1').title).toContain('Within the loading limit and N−1');
+    const dot = node('ss:SS-2').querySelector('.tree-dot')!;
+    expect(dot.classList.contains('warn')).toBe(true);
+    expect(node('ss:SS-2').querySelector('.tree-id')!.nextElementSibling).toBe(dot);
+    expect(node('ss:SS-2').title).toContain('One unit: no N−1 cover');
+    expect(host.querySelector('.tree-dot.ok')).toBeNull();
   });
 });

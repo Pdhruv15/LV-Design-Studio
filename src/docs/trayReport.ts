@@ -25,7 +25,7 @@ export function buildTrayReportHtml(project: Project, plan: TrayPlan, results: T
     const showTo = r.lines.some((l) => !!l.to?.trim());
     const showPath = r.lines.some((l) => !l.ecc && !!l.path && l.path !== `${r.route.name} only`);
     const colCount = 5 + (showFrom ? 1 : 0) + (showTo ? 1 : 0) + (showPath ? 1 : 0);
-    const rows = r.lines.map((l) => `<tr${l.ecc ? ' class="ecc"' : ''}><td>${nums.get(l.id)}</td>${showFrom ? `<td class="l">${esc(l.from)}</td>` : ''}${showTo ? `<td class="l">${esc(l.to)}</td>` : ''}<td class="l">${esc(l.description)}${l.feederId && !l.ecc ? ` (${esc(l.feederId)})` : ''}</td>${showPath ? `<td class="l">${esc(l.ecc ? '' : l.path ?? `${r.route.name} only`)}</td>` : ''}<td class="n">${l.qty}</td><td class="n">${fig.fixed(l.odMm, 1)}</td><td class="n">${fig.weight(l.kgPerM)}</td></tr>`).join('');
+    const rows = r.lines.map((l) => `<tr${l.ecc ? ' class="ecc"' : ''}><td class="c">${nums.get(l.id)}</td>${showFrom ? `<td class="l">${esc(l.from)}</td>` : ''}${showTo ? `<td class="l">${esc(l.to)}</td>` : ''}<td class="l">${esc(l.description)}${l.feederId && !l.ecc ? ` (${esc(l.feederId)})` : ''}</td>${showPath ? `<td class="l">${esc(l.ecc ? '' : l.path ?? `${r.route.name} only`)}</td>` : ''}<td class="n">${l.qty}</td><td class="n">${fig.fixed(l.odMm, 1)}</td><td class="n">${fig.weight(l.kgPerM)}</td></tr>`).join('');
     const basis = e.method === 'spacing'
       ? `Single layer, spacing ${SPACING_LABEL[e.spacing]}${e.spacing === 'mm' ? ` ${e.spacingMm} mm` : ''}: Σ D ${r1(r.sumOdMm)} + spacing ${r1(r.clearanceMm)} = ${r1(r.occupiedMm)} mm`
       : `Fill ${e.fillPct} % of ${e.depthMm} mm: cable area ${Math.round(r.cableAreaMm2)} mm² → ${r1(r.occupiedMm)} mm`;

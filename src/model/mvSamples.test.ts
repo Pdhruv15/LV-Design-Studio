@@ -8,7 +8,7 @@ import SystemDiagram from '../components/SystemDiagram';
 import { mvPlan } from '../diagram/mvArrangement';
 import { partProject } from '../diagram/mvShow';
 import { faultPointResults } from '../calc/faultPoints';
-import { rmuChecks } from '../calc/hvSupply';
+import { rmuChecks } from '../calc/mvChecks';
 import { runCalculations } from '../calc/runs';
 import { substationSchedule } from '../calc/substationSchedule';
 import { cableSchedule } from '../docs/schedules';
@@ -22,7 +22,7 @@ import { sampleFileText } from './startSamples';
 const DIR = path.resolve(process.cwd(), 'docs/samples/mv-networks');
 const WRITE = process.env.WRITE_SAMPLES === '1';
 const samples = mvSamples();
-const [radial, ring, selective] = samples.map((s) => s.project);
+const [radial, ring, selective, closed] = samples.map((s) => s.project);
 const counts = (p: typeof radial) => { const t = substationSchedule(p); return [t.rows.length, t.total.rmus, t.total.transformers]; };
 
 describe('MV network samples', () => {
@@ -54,6 +54,17 @@ describe('MV network samples', () => {
       if (process.env.DUMP_SVG) fs.writeFileSync(path.join(process.env.DUMP_SVG, `${file}.svg`), svg);
     });
   }
+
+  it('closed ring: every section within its rating, the current each way and the level at each RMU', () => {
+    expect(counts(closed)).toEqual([8, 8, 8]);
+    const [l] = loopSummaries(closed);
+    expect([l.networkType, l.rmus.length, l.normallyOpen.length]).toEqual(['closed-ring', 8, 0]);
+    expect(l.ring!.problem).toBeUndefined();
+    expect(l.ring!.shareM).toBe(425);
+    expect(l.ring!.sections.every((x) => x.pct! < 80 && x.currentA! > 0)).toBe(true);
+    expect(l.ring!.faultKa.every((ka) => ka! > 10 && ka! < 20)).toBe(true);
+    expect(l.checks.map((c) => c.status)).toEqual(['ok', 'note']);
+  });
 
   it('radial: 2 feeders of 5 substations, each ending in a unit with one ring switch', () => {
     expect(counts(radial)).toEqual([10, 10, 10]);

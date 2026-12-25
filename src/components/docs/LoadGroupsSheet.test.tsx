@@ -270,3 +270,43 @@ describe('Load assessment page on group sheets', () => {
     expect(host.textContent).toContain('Maximum demand');
   });
 });
+
+describe('Load groups: substations', () => {
+  const site = (): LoadAssessment => {
+    const p = plain();
+    return { ...p, supply: { ...p.supply, maxLoadingPct: 100, sizeList: 'market' }, txStage: { duty: 2 } };
+  };
+  const field = (label: string) => host.querySelector(`[aria-label="${label}"]`) as HTMLInputElement & HTMLSelectElement;
+  const pick = async (el: HTMLSelectElement, value: string) => { await act(async () => { el.value = value; el.dispatchEvent(new Event('change', { bubbles: true })); }); };
+
+  it('chooses the number of substations, names them and splits a group', async () => {
+    await show(site());
+    await click(tab('Substations'));
+    expect(host.textContent).toContain('2 × ');
+    await pick(field('Use 2 substations'), 'use');
+    expect(latest.ssStage?.count).toBe(2);
+    expect(latest.supply.redundancy).toBe('N+1');
+    await type(field('Name of SS-2'), 'Podium');
+    expect(latest.ssStage?.names).toEqual(['', 'Podium']);
+    expect(host.textContent).toContain('SS-2 Podium %');
+    await type(field('Flats share of SS-1 %'), '70');
+    expect(latest.ssStage?.split).toEqual({ f: [70, 30] }); // the other share follows
+    await pick(field('Basis of the split of Pumps'), 'all:1');
+    expect(latest.ssStage?.split?.p).toEqual([0, 100]);
+    await pick(field('Basis of the split of Flats'), 'duty');
+    expect(latest.ssStage?.split?.f).toBeUndefined();
+  });
+  it('splits a services group by item, never a units group', async () => {
+    await show({ ...site(), ssStage: { count: 2 } });
+    await click(tab('Substations'));
+    expect(field('Split Flats by item')).toBeNull();
+    await click(field('Split Pumps by item'));
+    expect(latest.ssStage?.byItem).toEqual(['p']);
+    expect(field('Pump share of SS-1 %').value).toBe('50');
+  });
+  it('says what is missing when there is no load', async () => {
+    await show({ ...site(), groups: [{ ...plain().groups![0], types: [{ id: 'x', label: 'x', qty: 1, rows: [] }] }] });
+    await click(tab('Substations'));
+    expect(host.textContent).toContain('No transformer to spread yet');
+  });
+});

@@ -908,6 +908,7 @@ td.gx-sel,.ls td.gx-sel{background:color-mix(in srgb,var(--acc) 22%,transparent)
 /* Panel tree (left) */
 .tree{position:relative;border-right:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0;min-width:0}
 .tree.closed{width:34px;align-items:center;padding-top:8px}
+.tree-head,.tree-groupby,.tree-search,.tree-foot{flex:none}
 .tree-head{display:flex;flex-wrap:nowrap;align-items:center;gap:var(--space-1);padding:var(--space-2) var(--space-2) var(--space-1) var(--space-3);min-width:0;overflow:hidden}
 .tree-head .m{font-size:11px}
 .tree-head .icon-btn{min-width:24px;padding:0 2px;flex:none}
@@ -924,16 +925,13 @@ td.gx-sel,.ls td.gx-sel{background:color-mix(in srgb,var(--acc) 22%,transparent)
 .tree-row.copied .tree-id{text-decoration:underline dotted}
 .tree-tw{width:14px;height:14px;display:flex;align-items:center;justify-content:center;color:var(--mut);flex:none;padding:0}
 .tree-dot{width:7px;height:7px;border-radius:50%;background:var(--line);flex:none}
-.tree-dot.ok{background:var(--ok)}.tree-dot.warn{background:var(--warn)}.tree-dot.bad{background:var(--bad)}
-.tree-id{overflow:hidden;text-overflow:ellipsis}
-.tree-grp .m{color:var(--mut);font-size:11px;flex:none}
+.tree-dot.warn{background:var(--warn)}.tree-dot.bad{background:var(--bad)}
+.tree-id{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.tree-row .m{color:var(--mut);font-size:11px;min-width:0;flex:0 9999 auto;overflow:hidden;text-overflow:ellipsis}
 .tree-grp0 .tree-id{font-weight:600}
-.tree-body.by-ss{container-type:inline-size}
-.by-ss .tree-kva{display:block;flex-shrink:100;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.tree-txn{display:none}
-@container (min-width:260px){.tree-txn{display:inline}}
-.tree-tx{display:inline-flex;align-items:center;gap:2px;font-size:var(--fs-xs);color:var(--mut)}
-.tree-load{--bar:var(--ok);font-size:11px;color:var(--mut);min-width:34px;text-align:right;padding-bottom:3px;font-variant-numeric:tabular-nums;
+.tree-tx{display:inline-flex;align-items:center;gap:2px;font-size:var(--fs-xs);color:var(--mut);flex:none}
+[data-doc-id="mv-tree"] .tree-tx{display:block;min-width:0;flex:0 9999 auto;overflow:hidden;text-overflow:ellipsis}
+.tree-load{--bar:var(--ok);font-size:11px;color:var(--mut);min-width:34px;flex:none;text-align:right;padding-bottom:3px;font-variant-numeric:tabular-nums;
   background:linear-gradient(to right,var(--bar) 0 var(--pct,0%),var(--line) var(--pct,0%)) no-repeat left bottom/100% 2px}
 .tree-load.warn{--bar:var(--warn);color:var(--warn)}.tree-load.bad{--bar:var(--bad);color:var(--bad)}
 .tree-tip{font-size:var(--fs-xs);padding:var(--space-2) var(--space-3);margin:0;border-top:1px solid var(--line)}
@@ -941,21 +939,22 @@ td.gx-sel,.ls td.gx-sel{background:color-mix(in srgb,var(--acc) 22%,transparent)
 .tree-foot .tree-tip{border-top:0;flex:1;min-width:0}
 .tree-key-btn{display:inline-flex;align-items:center;gap:3px;margin:0;font-size:var(--fs-xs);text-decoration:none;color:var(--mut);flex:none}
 .tree-key-btn:hover,.tree-key-btn.on{color:var(--acc)}
-.tree-key{margin:0;padding:var(--space-2) var(--space-3);border-top:1px solid var(--line);display:grid;gap:6px;font-size:var(--fs-xs);color:var(--mut)}
-.tree-key > div{display:grid;grid-template-columns:52px 1fr;gap:8px;align-items:center}
+.tree-key{flex:none;max-height:40%;overflow:auto;margin:0;padding:var(--space-2) var(--space-3);border-top:1px solid var(--line);display:grid;gap:6px;font-size:var(--fs-xs);color:var(--mut)}
+.tree-key > div{display:grid;grid-template-columns:36px 1fr;gap:8px;align-items:center}
 .tree-key dt{display:flex;align-items:center;gap:3px;margin:0}.tree-key dd{margin:0;line-height:1.35}
 .tree-key .tree-check{margin-left:0}
-.tree-resize{position:absolute;top:0;right:-3px;width:6px;height:100%;cursor:col-resize;z-index:5}
-.tree-resize:hover{background:var(--acc);opacity:.35}
-.tree-menu{position:fixed;z-index:80;min-width:210px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px;box-shadow:var(--shadow-pop);display:flex;flex-direction:column}
-.tree-menu button{text-align:left;min-height:30px;padding:0 var(--space-3);border-radius:var(--radius-sm);font-size:13px}
+.tree-menu{position:fixed;z-index:80;min-width:210px;max-height:calc(100vh - 16px);overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px;box-shadow:var(--shadow-pop);display:flex;flex-direction:column}
+.tree-menu button{display:flex;align-items:center;justify-content:space-between;gap:var(--space-4);text-align:left;min-height:30px;padding:0 var(--space-3);border-radius:var(--radius-sm);font-size:13px}
 .tree-menu button:hover{background:var(--p2)}
+.tree-menu button:disabled{opacity:.45;cursor:default}
+.tree-menu button:disabled:hover{background:transparent}
+.tree-menu button .kbd{font-size:var(--fs-xs);color:var(--mut)}
 .tree-menu hr{border:0;border-top:1px solid var(--line);margin:3px 0}
 .tree-menu-field{display:flex;flex-direction:column;gap:3px;padding:4px 10px 6px;font-size:12px;color:var(--mut)}.tree-menu-field select{font-size:13px}
 .tree-menu-h{padding:5px 10px 6px;font-size:12px;font-weight:600;border-bottom:1px solid var(--line);margin-bottom:3px}
 .focus-chip{display:inline-flex;align-items:center;gap:4px;font-size:12px;padding:3px 4px 3px 9px;border:1px dashed var(--acc);border-radius:12px;color:var(--tx)}
 .ribbon-menu button.on{color:var(--acc)}
-@media (max-width:1000px){.tree{width:100% !important;max-height:190px;border-right:0;border-bottom:1px solid var(--line)}.tree-resize{display:none}}
+@media (max-width:1000px){.tree{width:100% !important;max-height:190px;border-right:0;border-bottom:1px solid var(--line)}}
 
 /* Busbar risers */
 .bb-risers{margin-bottom:10px}
@@ -2863,6 +2862,14 @@ input.cad-dlg-ali{width:64px}
 .lg-sum .field{display:block}
 .lg-sum .bi-num,.lg-sum .bi-text{width:100% !important;min-width:0;box-sizing:border-box;padding:2px 4px}
 .lg-sum textarea.bi-text{display:block;resize:none;field-sizing:content}
+/* Typed cells and drop-downs fill the grid cell, as in a spreadsheet: no box inside the cell. */
+.lg-cells td{height:26px}
+.lg-cells td:has(>.field,>.bi-text,>.bi-sel){padding:0;background:var(--p2)}
+.lg-cells .field{display:block}
+.lg-cells .bi-num,.lg-cells .bi-text,.lg-cells .bi-sel{display:block;width:100% !important;height:26px;box-sizing:border-box;padding:0 6px;border:0;border-radius:0;background-color:transparent}
+.lg-cells .bi-num{text-align:center}
+.lg-cells .bi-num:focus,.lg-cells .bi-text:focus,.lg-cells .bi-sel:focus{outline:2px solid var(--acc);outline-offset:-2px}
+.lg-cells .has-error .bi-num{outline:2px solid var(--bad);outline-offset:-2px}
 .lg-res{width:min(560px,100%);margin-left:auto;margin-top:var(--space-2);border-collapse:collapse}
 .lg-res td,.lg-res th{border:1px solid var(--line);padding:3px 8px;background:var(--panel)}
 .lg-res th{background:var(--p2);color:var(--mut);font-weight:600}

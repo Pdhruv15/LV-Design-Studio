@@ -1,7 +1,8 @@
 import type { Project } from '../types';
 import { currentRevision } from '../model/revisions';
 import { fmtDate } from '../util/format';
-import { CELL_CSS, EDGE, PRINT, STATUS_CSS } from './printStyles';
+import { centreFigures } from './figureColumns';
+import { CELL_CSS, EDGE, PRICED_CSS, PRINT, STATUS_CSS } from './printStyles';
 
 const escH = (v: string) => v.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));
 /** A quoted CSS string for `content:` inside the <style> element. */
@@ -37,11 +38,11 @@ export function pageFrameCss(o: { company?: string; logo?: string; projectName: 
 
 /** A plain A4 print document: running header with the company logo (or company name) on the left
  * and project · `headRight` on the right, footer with `footer` (or doc no · rev · date) and
- * Page n of N, and the shared typography, table and break-hygiene styles. */
-export function printDoc(project: Project, o: { title: string; headRight: string; footer?: string; docNo?: string; rev?: string; date?: string | Date; body: string; landscape?: boolean; margin?: string }): string {
+ * Page n of N, and the shared typography, table and break-hygiene styles. `priced`: amounts on the right (PRICED_CSS). */
+export function printDoc(project: Project, o: { title: string; headRight: string; footer?: string; docNo?: string; rev?: string; date?: string | Date; body: string; landscape?: boolean; margin?: string; priced?: boolean }): string {
   const company = project.drawing?.company?.trim() || project.info?.consultant?.trim() || '';
   const footer = o.footer ?? docFooter(project, o);
-  const { body } = o;
+  const body = centreFigures(o.body, o.priced ? 'qty' : 'n');
   return `<!doctype html><html><head><meta charset="utf-8"><title>${escH(o.title)}</title><style>
 ${pageFrameCss({ company, logo: project.drawing?.logo, projectName: project.name, title: o.headRight, footer, landscape: o.landscape, margin: o.margin })}
 @page cover { size: A4${o.landscape ? ' landscape' : ''}; margin: ${o.landscape ? '16mm 14mm 14mm' : '16mm'}; @top-left { content: none; } @top-right { content: none; } @bottom-left { content: none; } @bottom-right { content: none; } }
@@ -78,6 +79,6 @@ table.b tr { break-inside: avoid; } table.b tbody tr + tr td { border-top: 0.2pt
 .sum td { padding: 1.8mm 2mm; }
 .ref { font-size: 7.1pt; color: #555; margin-top: 0.5mm; } sup { font-size: 6.3pt; line-height: 0; } i { color: #333; }
 .bill td:first-child { white-space: nowrap; } .chg td { background: #e8e8e8; } .tri { vertical-align: -2px; } s { color: #333; } .hist { margin-top: 0; }
-.words { margin-top: 3mm; border: 0.4pt solid ${PRINT.rule}; padding: 2mm 3mm; }${CELL_CSS}${STATUS_CSS}
+.words { margin-top: 3mm; border: 0.4pt solid ${PRINT.rule}; padding: 2mm 3mm; }${CELL_CSS}${o.priced ? PRICED_CSS : ''}${STATUS_CSS}
 </style></head><body>${body}</body></html>`;
 }
