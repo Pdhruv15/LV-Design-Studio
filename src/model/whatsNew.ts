@@ -26,6 +26,36 @@ export const RELEASES: Release[] = [
     ]
   },
   {
+    version: '2.628', date: '2026-12-25',
+    items: [
+      { title: 'Single board diagram: spare ways counted', text: 'The final circuits box of a DB now counts its spares and spaces in the number of ways, on the Board tab and on the printed board sheet. The circuits and their load are counted as before, without them.' }
+    ]
+  },
+  {
+    version: '2.627', date: '2026-12-25',
+    items: [
+      { title: 'Floor earthing sheet: fire-rated feeders marked FR', text: 'The panel earthing schedule and the drawing above it now mark a fire-rated feeder and its earth conductor FR, as the feeder schedule does, with a note on the sheet.' }
+    ]
+  },
+  {
+    version: '2.626', date: '2026-12-25',
+    items: [
+      { title: 'SLD: no Icu on isolators and non-automatic incomers', text: 'On the SLD, an isolator or a non-automatic MCCB as a board’s incomer no longer prints a breaking capacity (Icu): it has no trip and does not break a fault. An MCCB or ACB that trips keeps it.' }
+    ]
+  },
+  {
+    version: '2.625', date: '2026-12-25',
+    items: [
+      { title: 'Load assessment: number of substations', text: 'A Substations tab after Transformers spreads the duty transformers over one or more rooms, checks the units per room and the fault level against the LV board rating, and shares each load group between the substations with the loading of each. The standby units chosen there count in the transformer total.' }
+    ]
+  },
+  {
+    version: '2.624', date: '2026-12-25',
+    items: [
+      { title: 'RMU rating check counts every MV source', text: 'The kA rating of each RMU is checked against the highest fault level of the MV supply, with the generators, PV, wind and batteries on the MV side. Before, only the grid was counted. Check the RMUs of projects that have such sources.' }
+    ]
+  },
+  {
     version: '2.620', date: '2026-12-25',
     items: [
       { title: 'Earthing schematic: protective conductors drawn', text: 'The conductor from each transformer and generator star point to its board is drawn with its own size, sized for the earth fault current for 1 s. Type a size under Transformer PE or Generator PE in the earthing settings; one that is too small is listed under Checks. An emergency main board now has its own main earth bar.' },

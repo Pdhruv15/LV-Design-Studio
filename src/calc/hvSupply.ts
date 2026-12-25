@@ -1,9 +1,9 @@
 import type { Board, GridSource, Project, Rmu } from '../types';
 import { boardVoltageV } from './boardVoltage';
 import { transformerPrimaryKv } from './transformerVoltage';
-import { C_MV, C_MV_MIN, gridFaultMva, gridFaultMvaMin, gridSourceOf, gridXr, intakeTxOf, type Status } from './electrical';
+import { C_MV, C_MV_MIN, gridFaultMva, gridFaultMvaMin, gridSourceOf, gridXr, intakeTxOf } from './electrical';
 
-/** MV supply and RMUs: the grid source's fault level and the RMU ratings checked against it. */
+/** MV supply and RMUs: the grid source's fault level, the RMU records and their labels (the RMU checks are in mvChecks.ts). */
 
 /** Up to `d` decimals, trailing zeros dropped (11 kV, 26.2 kA). */
 const num = (v: number, d = 1) => v.toLocaleString('en-US', { maximumFractionDigits: d });
@@ -46,39 +46,6 @@ export function rmuTeeOffs(project: Project, name: string): number {
 /** The standard configuration with one more tee-off, offered when another transformer goes on a full RMU. */
 const GROW: Record<string, string> = { RRT: 'RRTT', RRTT: 'RRTTT' };
 export const rmuGrow = (config?: string): string | undefined => (config ? GROW[config.trim().toUpperCase()] : undefined);
-
-export interface RmuCheck { label: string; status: Status; text: string }
-export interface RmuChecks { rmu: string; source?: GridSource; transformers: string[]; checks: RmuCheck[] }
-
-/** Each RMU in use (or recorded): its tee-off ways against the transformers it feeds, its rated voltage
- * against the grid voltage, and its short-time rating against the grid fault level (I²t equal when the
- * durations differ). Only the values entered are checked. */
-export function rmuChecks(project: Project): RmuChecks[] {
-  const mains = project.boards.filter((b) => !b.upstreamId);
-  const names = [...new Set([...mains.map((b) => b.rmu?.trim()).filter((x): x is string => !!x), ...(project.rmus ?? []).map((r) => r.name)])];
-  return names.map((name) => {
-    const r = rmuRecord(project, name);
-    const source = rmuSource(project, name);
-    const transformers = mains.filter((b) => b.sourceKva && b.rmu?.trim() === name).map((b) => b.id);
-    const checks: RmuCheck[] = [];
-    if (r?.config) {
-      const { tOff } = rmuWays(r.config);
-      checks.push({ label: 'Tee-off ways', status: transformers.length <= tOff ? 'ok' : 'bad', text: `${transformers.length} transformer${transformers.length === 1 ? '' : 's'} on ${tOff} T-off way${tOff === 1 ? '' : 's'} (${r.config})` });
-    }
-    if (r?.ratedKv && source?.kv) {
-      checks.push({ label: 'Rated voltage', status: r.ratedKv >= source.kv ? 'ok' : 'bad', text: `${num(r.ratedKv, 1)} kV for a ${num(source.kv, 1)} kV supply` });
-    }
-    const ik = source && gridFaultKa(source);
-    if (r?.ikKa && ik) {
-      const tr = r.ikDurationS ?? 1;
-      const tf = source.faultDurationS ?? tr;
-      const eq = r.ikKa * Math.sqrt(tr / tf); // same I²t over the supply's fault duration
-      const dur = tf === tr ? `${tr} s` : `${tr} s (${num(eq, 1)} kA for ${tf} s)`;
-      checks.push({ label: 'Short-time rating', status: eq >= ik - 1e-9 ? 'ok' : 'bad', text: `${num(r.ikKa, 1)} kA ${dur} against ${num(ik, 1)} kA from ${source.name}` });
-    }
-    return { rmu: name, source, transformers, checks };
-  });
-}
 
 /** One line on the MV network for the reports: the grid fault levels used, or undefined when the
  * network is taken as infinite (no grid source with a fault level). */
