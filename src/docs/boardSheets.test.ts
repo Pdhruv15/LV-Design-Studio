@@ -8,6 +8,7 @@ import { earthSheetNo } from '../model/boardEarth';
 import { onSld } from '../model/sldScope';
 import { boardSheetHtml, boardSheetPages } from './boardSheets';
 import { buildSheetDxfPages } from './sheetDxf';
+import type { SpareWay } from '../types';
 
 const run = runCalculations(sampleProject);
 const board = (id: string) => run.project.boards.find((b) => b.id === id)!;
@@ -98,6 +99,13 @@ describe('board sheet drawing', () => {
     expect(svg).toContain('REFER DB LOAD');
     expect(svg).toContain(`${own.filter((f) => !onSld(f)).length} WAYS`);
     expect(svg.match(/data-dxf-layer="BUSBAR"/g)).toHaveLength(1);
+  });
+  it('counts the spare ways of a DB with its final circuits', () => {
+    const b = board('DB-GF1'), n = run.project.feeders.filter((f) => f.boardId === b.id && !onSld(f)).length;
+    const spareWays: SpareWay[] = [{ id: 'sp1', kind: 'spare', phase: 'R', way: 20, ratingA: 20 }, { id: 'sp2', kind: 'space', phase: 'Y', way: 20, ratingA: 20 }];
+    const { svg } = boardSheetSvg(run.project, { ...b, spareWays }, run.results);
+    expect(svg).toContain(`>${n + 2} WAYS<`);
+    expect(svg).toContain(`>${n} nos · `); // the circuits and their load leave the spares out
   });
   it('wraps a long busbar onto more rows instead of one very wide drawing', () => {
     // Every way a dedicated equipment feeder, so each is drawn.
