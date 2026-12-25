@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, IndentDecrease, IndentIncrease, Info, PanelLeftClose, PanelLeftOpen, Plus, Power, Waves, X } from 'lucide-react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Info, PanelLeftClose, PanelLeftOpen, Plus, Power, Waves, X } from 'lucide-react';
 import type { Board, Project } from '../types';
 import type { FeederResult, Status } from '../calc/electrical';
 import { boardSummary } from '../calc/summary';
@@ -46,7 +46,35 @@ function useStored<T>(key: string, initial: T): [T, (v: T) => void] {
   return [v, (next: T) => { setV(next); try { localStorage.setItem(key, JSON.stringify(next)); } catch { /* preference only */ } }];
 }
 
+export const TREE_WIDTH = 175;
+const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+
+/** Clamp a fixed context menu inside the window so it never runs off the right or bottom edge. */
+export function useMenuPos(ref: RefObject<HTMLDivElement>, at: { x: number; y: number } | null): { left: number; top: number } {
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  const x = at?.x, y = at?.y;
+  useIsoLayoutEffect(() => {
+    if (x === undefined || y === undefined) { setPos(null); return; }
+    const pad = 8;
+    const r = ref.current?.getBoundingClientRect();
+    const w = r?.width || 220, h = r?.height || 0;
+    setPos({
+      left: Math.max(pad, Math.min(x, window.innerWidth - w - pad)),
+      top: Math.max(pad, Math.min(y, window.innerHeight - h - pad))
+    });
+  }, [ref, x, y]);
+  return pos ?? { left: x ?? 0, top: y ?? 0 };
+}
+
 const worst = (xs: Status[]): Status | undefined => (xs.includes('bad') ? 'bad' : xs.includes('warn') ? 'warn' : xs.length ? 'ok' : undefined);
+
+function moveTargets(project: Project, id: string | undefined) {
+  const ind = id ? indentTarget(project, id) : undefined;
+  const out = id ? outdentTarget(project, id) : undefined;
+  const sib = id ? siblings(project, id) : [];
+  const at = id ? sib.findIndex((x) => x.id === id) : -1;
+  return { ind, out, sib, at };
+}
 
 /** Each group's collapse key, and the groups above each main board (to reveal it). */
 function groupIndex(groups: TreeItem[] | undefined): { keys: string[]; path: Map<string, string[]> } {
@@ -88,12 +116,13 @@ export default function PanelTree({ project, results, activeId, focusId, view, o
 }) {
   const [hidden, setHidden] = useStored('tree.hidden', false);
   const [collapsed, setCollapsed] = useStored<string[]>('tree.collapsed', []);
-  const [width, setWidth] = useStored('tree.width', 230);
   const [grouping, setGrouping] = useStored<'boards' | 'substations'>('tree.group', 'boards');
   const [q, setQ] = useState('');
   const [keyOpen, setKeyOpen] = useState(() => { try { return localStorage.getItem('lvds.treeKey') === '1'; } catch { return false; } });
   const [ctx, setCtx] = useState<{ id: string; x: number; y: number } | null>(null);
   const ref = useRef<HTMLElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuPos = useMenuPos(menuRef, ctx);
   const [drag, setDrag] = useState<{ id: string; over?: string; why?: string } | null>(null);
   const [moveFor, setMoveFor] = useState<string | null>(null);
   const [moveQ, setMoveQ] = useState('');
@@ -208,10 +237,7 @@ export default function PanelTree({ project, results, activeId, focusId, view, o
   const partBoard = grouped && shownPart && /^(tx|supply):/.test(shownPart) ? shownPart.slice(shownPart.indexOf(':') + 1) : undefined;
 
   const sel = activeId && project.boards.some((b) => b.id === activeId) ? activeId : undefined;
-  const ind = sel ? indentTarget(project, sel) : undefined;
-  const out = sel ? outdentTarget(project, sel) : undefined;
-  const sib = sel ? siblings(project, sel) : [];
-  const at = sib.findIndex((x) => x.id === sel);
+  const { ind, out } = moveTargets(project, sel);
   const onKey = (e: React.KeyboardEvent) => {
     if (!sel || !menu.onMove || (e.target as HTMLElement).tagName === 'INPUT') return;
     if (e.key === 'Tab') { e.preventDefault(); const t = e.shiftKey ? out : ind; if (t) menu.onMove(sel, t); }
@@ -227,6 +253,7 @@ export default function PanelTree({ project, results, activeId, focusId, view, o
     const cls = ['tree-row', highlighted.has(b.id) ? 'batch-new' : '', b.id === activeId ? 'on' : '', b.id === focusId || b.id === partBoard ? 'focus' : '', b.id === copiedId ? 'copied' : '', drag?.id === b.id ? 'dragging' : '', over ? (drag?.why ? 'drop-no' : 'drop-ok') : ''].join(' ');
     const txTag = tx?.get(b.id);
     const check = incomerOf(project, b.id)?.lengthToCheck;
+    const statusText = i?.status === 'bad' ? `${i.fails} failing` : i?.status === 'warn' ? 'some checks to look at' : i?.status === 'ok' ? 'all checks pass' : 'no results yet';
     return (
       <div key={b.id} role="treeitem" aria-expanded={kids.length ? open : undefined} aria-selected={b.id === activeId}>
         <div
@@ -241,18 +268,15 @@ export default function PanelTree({ project, results, activeId, focusId, view, o
           onClick={() => onPick(b.id)}
           onDoubleClick={() => onOpen(b.id)}
           onContextMenu={(e) => { e.preventDefault(); onPick(b.id); setCtx({ id: b.id, x: e.clientX, y: e.clientY }); }}
-          title={over && drag?.why ? drag.why : `${b.id} — ${b.name}${check ? ' · moved: check the incomer cable length' : ''}${i?.loading !== undefined ? ` · ${fmtFixed(i.loading, 0)} % loaded` : ''}${i?.fails ? ` · ${i.fails} failing` : ''}\nDouble-click: open on the SLD · right-click: more${b.upstreamId ? ' · drag onto another board to supply it from there' : ''}`}
+          title={over && drag?.why ? drag.why : `${b.id} — ${b.name}${check ? ' · moved: check the incomer cable length' : ''}${i?.loading !== undefined ? ` · ${fmtFixed(i.loading, 0)} % loaded` : ''} · ${statusText}\nDouble-click: open on the SLD · right-click: more${b.upstreamId ? ' · drag onto another board to supply it from there' : ''}`}
         >
           <button className="tree-tw" onClick={(e) => { e.stopPropagation(); if (kids.length) toggle(b.id); }} tabIndex={-1} aria-hidden>
             {kids.length ? (open ? <ChevronDown size={13} /> : <ChevronRight size={13} />) : null}
           </button>
-          <span className={`tree-dot ${i?.status ?? ''}`} />
           <span className="tree-id">{b.id}</span>
+          {(i?.status === 'warn' || i?.status === 'bad') && <span className={`tree-dot ${i.status}`} />}
           {highlighted.has(b.id) && <span className="tree-new">New</span>}
-          {!b.upstreamId && b.sourceKva ? (txTag
-            // By substation: the transformer's number when the tree is wide enough (CSS), the kVA always; the name keeps its room.
-            ? <span className="tree-tx tree-kva" title={`${txTag} · ${b.sourceKva} kVA transformer`}><span className="tree-txn">{txTag} · </span>{b.sourceKva} kVA</span>
-            : <span className="tree-tx" title={`${b.sourceKva} kVA transformer`}><Waves size={11} />{b.sourceKva} kVA</span>) : null}
+          {!b.upstreamId && b.sourceKva ? <span className="tree-tx" title={txTag ? `${txTag} · ${b.sourceKva} kVA transformer` : `${b.sourceKva} kVA transformer`}><Waves size={11} /></span> : null}
           {b.standby ? <span className="tree-tx" title={`${b.standby.kva} kVA standby generator (ATS)`}><Power size={11} /></span> : null}
           {check ? <span className="tree-check" title="Moved to another source — check the incomer cable length">len?</span> : null}
           <span className="sp" />
@@ -299,36 +323,24 @@ export default function PanelTree({ project, results, activeId, focusId, view, o
     );
   };
 
-  const startResize = (e: React.PointerEvent) => {
-    const x0 = e.clientX, w0 = width;
-    const move = (ev: PointerEvent) => setWidth(Math.max(170, Math.min(460, w0 + ev.clientX - x0)));
-    const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-  };
+  const collapsible = [...allIds.filter((id) => children.get(id)?.length), ...gIndex.keys];
+  const allCollapsed = collapsible.length > 0 && collapsible.every((k) => collapsed.includes(k));
 
   const act = (fn: (id: string) => void) => () => { const id = ctx!.id; setCtx(null); fn(id); };
   const ctxBoard = ctx ? project.boards.find((b) => b.id === ctx.id) : undefined;
+  const ctxMove = moveTargets(project, ctxBoard?.id);
 
   return (
-    <aside className="tree" ref={ref} style={{ width }} aria-label="Panel tree" data-doc-id="panel-tree">
+    <aside className="tree" ref={ref} style={{ width: TREE_WIDTH }} aria-label="Panel tree" data-doc-id="panel-tree">
       <div className="tree-head">
         <b>Panels</b><span className="m">{project.boards.length}</span>
         <span className="sp" />
         <button className="icon-btn" title={activeId ? `Add a board fed from ${activeId}` : 'Add a board'} onClick={() => menu.onAddBoard(activeId ?? roots[0]?.id ?? '')}><Plus size={14} /></button>
-        {menu.onMove && <>
-          <button className="icon-btn" disabled={!ind} title={ind ? `Indent (Tab): supply ${sel} from ${ind}` : 'Indent (Tab): needs a board above at the same level'} onClick={() => sel && ind && menu.onMove!(sel, ind)}><IndentIncrease size={14} /></button>
-          <button className="icon-btn" disabled={!out} title={out ? `Outdent (Shift+Tab): supply ${sel} from ${out}` : 'Outdent (Shift+Tab): already one level below the main board'} onClick={() => sel && out && menu.onMove!(sel, out)}><IndentDecrease size={14} /></button>
-          <button className="icon-btn" disabled={at <= 0} title="Move up (Alt+↑)" onClick={() => sel && menu.onReorder?.(sel, -1)}><ArrowUp size={14} /></button>
-          <button className="icon-btn" disabled={at < 0 || at >= sib.length - 1} title="Move down (Alt+↓)" onClick={() => sel && menu.onReorder?.(sel, 1)}><ArrowDown size={14} /></button>
-        </>}
-        <button className="icon-btn" title="Collapse all" onClick={() => setCollapsed([...allIds.filter((id) => children.get(id)?.length), ...gIndex.keys])}><ChevronsDownUp size={14} /></button>
-        <button className="icon-btn" title="Expand all" onClick={() => setCollapsed([])}><ChevronsUpDown size={14} /></button>
+        <button className="icon-btn" title={allCollapsed ? 'Expand all' : 'Collapse all'} onClick={() => setCollapsed(allCollapsed ? [] : collapsible)}>{allCollapsed ? <ChevronsUpDown size={14} /> : <ChevronsDownUp size={14} />}</button>
         <button className="icon-btn" title="Hide the panel tree" onClick={() => setHidden(true)}><PanelLeftClose size={14} /></button>
       </div>
       {groupable && (
         <div className="tree-groupby">
-          <span className="m">Group</span>
           <div className="seg" role="group" aria-label="Group the panel tree">
             <button className={grouped ? '' : 'on'} aria-pressed={!grouped} title="The boards as they are fed: main board → SMDB → DB" onClick={() => setGrouping('boards')}>Boards</button>
             <button className={grouped ? 'on' : ''} aria-pressed={grouped} disabled={!groups} title={groups ? 'By substation, then RMU, then main board' : 'Name the substations or RMUs of the main boards first (Panels → Transformers)'} onClick={() => setGrouping('substations')}>Substations</button>
@@ -337,15 +349,15 @@ export default function PanelTree({ project, results, activeId, focusId, view, o
       )}
       <input className="tree-search" type="search" placeholder="Find a board…" value={q} onChange={(e) => setQ(e.target.value)} />
       {highlighted.size > 0 && <div className="tree-batch">{highlighted.size} new panels<span className="sp" />{onClearHighlights && <button className="chip" onClick={onClearHighlights}>Clear</button>}</div>}
-      <div className={`tree-body${grouped ? ' by-ss' : ''}`} role="tree" tabIndex={0} onKeyDown={onKey} aria-label="Panels — Tab / Shift+Tab to indent or outdent, Alt+↑↓ to reorder">
+      <div className="tree-body" role="tree" tabIndex={0} onKeyDown={onKey} aria-label="Panels — Tab / Shift+Tab to indent or outdent, Alt+↑↓ to reorder">
         {grouped ? groups!.map((g) => item(g, 0)) : roots.map((b) => node(b, 0))}
         {shown && shown.size === 0 && <p className="m tree-tip">No board matches.</p>}
       </div>
       {keyOpen && (
         <dl className="tree-key" aria-label="What the colours mean">
-          <div><dt><span className="tree-dot ok" /><span className="tree-dot warn" /><span className="tree-dot bad" /></dt><dd>Its circuits' checks: all pass · some to check · some fail (grey: no results)</dd></div>
+          <div><dt><span className="tree-dot warn" /><span className="tree-dot bad" /></dt><dd>Its circuits' checks: some to check · some fail (no dot: all pass or no results)</dd></div>
           <div><dt><span className="tree-load" style={{ '--pct': '60%' } as CSSProperties}>60%</span></dt><dd>Loading: demand current ÷ board rating — amber over 80 %, red over 100 %</dd></div>
-          <div><dt><span className="tree-tx"><Waves size={11} />kVA</span></dt><dd>Fed from a transformer</dd></div>
+          <div><dt><span className="tree-tx"><Waves size={11} /></span></dt><dd>Fed from a transformer (point at it for the kVA)</dd></div>
           <div><dt><span className="tree-tx"><Power size={11} /></span></dt><dd>Has a standby generator (ATS)</dd></div>
           <div><dt><span className="tree-check">len?</span></dt><dd>Moved to another source — check the incomer cable length</dd></div>
         </dl>
@@ -357,9 +369,8 @@ export default function PanelTree({ project, results, activeId, focusId, view, o
           <Info size={12} /> Key
         </button>
       </div>
-      <div className="tree-resize" onPointerDown={startResize} onDoubleClick={() => setWidth(230)} title="Drag to resize" />
       {ctx && ctxBoard && (
-        <div className="tree-menu" role="menu" style={{ left: ctx.x, top: ctx.y }} onMouseDown={(e) => e.stopPropagation()}>
+        <div className="tree-menu" ref={menuRef} role="menu" style={{ left: menuPos.left, top: menuPos.top }} onMouseDown={(e) => e.stopPropagation()}>
           <div className="tree-menu-h">{ctxBoard.id} <span className="m">{ctxBoard.name}</span></div>
           <button role="menuitem" onClick={act(onOpen)}>Open on the SLD</button>
           <button role="menuitem" onClick={act(menu.onProperties)}>Properties…</button>
@@ -368,6 +379,13 @@ export default function PanelTree({ project, results, activeId, focusId, view, o
           <button role="menuitem" onClick={act(menu.onAddFeeder)}>Add feeder / load…</button>
           <button role="menuitem" onClick={act(menu.onAddBoard)}>Add sub-board…</button>
           <hr />
+          {menu.onMove && <>
+            <button role="menuitem" disabled={!ctxMove.ind} title={ctxMove.ind ? `Indent (Tab): supply ${ctxBoard.id} from ${ctxMove.ind}` : 'Indent (Tab): needs a board above at the same level'} onClick={act((id) => ctxMove.ind && menu.onMove!(id, ctxMove.ind))}><span>Indent</span><span className="kbd">Tab</span></button>
+            <button role="menuitem" disabled={!ctxMove.out} title={ctxMove.out ? `Outdent (Shift+Tab): supply ${ctxBoard.id} from ${ctxMove.out}` : 'Outdent (Shift+Tab): already one level below the main board'} onClick={act((id) => ctxMove.out && menu.onMove!(id, ctxMove.out))}><span>Outdent</span><span className="kbd">Shift+Tab</span></button>
+            <button role="menuitem" disabled={ctxMove.at <= 0} title="Move up (Alt+↑)" onClick={act((id) => menu.onReorder?.(id, -1))}><span>Move up</span><span className="kbd">Alt+↑</span></button>
+            <button role="menuitem" disabled={ctxMove.at < 0 || ctxMove.at >= ctxMove.sib.length - 1} title="Move down (Alt+↓)" onClick={act((id) => menu.onReorder?.(id, 1))}><span>Move down</span><span className="kbd">Alt+↓</span></button>
+            <hr />
+          </>}
           {menu.onMove && ctxBoard.upstreamId && <button role="menuitem" onClick={act((id) => { setMoveFor(id); setMoveQ(''); })}>Move under…</button>}
           {menu.onLengthChecked && incomerOf(project, ctxBoard.id)?.lengthToCheck && <button role="menuitem" onClick={act(menu.onLengthChecked)}>Incomer length checked</button>}
           <button role="menuitem" onClick={act(menu.onCopy)}>Copy with everything below</button>

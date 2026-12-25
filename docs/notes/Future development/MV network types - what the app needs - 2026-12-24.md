@@ -1,6 +1,6 @@
 # MV network types: what the app needs
 
-Status: steps 1 (v2.593) and 2 (v2.612) built. N2 to N5 are answered as recommended; steps 3 and 4 are not built. Found while making the MV network samples (`docs/samples/mv-networks`).
+Status: steps 1 (v2.593) and 2 (v2.640) built. N2 to N5 are answered as recommended; steps 3 and 4 are not built. Found while making the MV network samples (`docs/samples/mv-networks`).
 
 ## Today
 
