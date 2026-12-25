@@ -32,7 +32,7 @@ export interface QuickStudySpec {
 /** Board fields a copy keeps: the identity, place in the tree, voltage and the supply / transformer data (sources, transformers, boards). */
 const BOARD_KEEP: (keyof Board)[] = ['id', 'name', 'upstreamId', 'voltageV', 'kind', 'sourceKva', 'sourceImpedancePct', 'sourceXr', 'sourcePkKw', 'vectorGroup', 'sourcePrimaryKv', 'sourceTapPct', 'rmu', 'substation', 'supply', 'standby'];
 /** Feeder fields a copy keeps: the cable (and what it joins); breakerRatingA / breakerIcuKa stay only because the type requires them (not drawn in a study). No breaker type, device or load data. */
-const FEEDER_KEEP: (keyof Feeder)[] = ['id', 'boardId', 'name', 'loadKw', 'demandFactor', 'powerFactor', 'lengthM', 'cableCsaMm2', 'parallel', 'busduct', 'cores', 'breakerRatingA', 'breakerIcuKa', 'generation', 'loadType', 'cpcMm2', 'installMethod', 'feedsBoardId', 'inlineTx'];
+const FEEDER_KEEP: (keyof Feeder)[] = ['id', 'boardId', 'name', 'loadKw', 'demandFactor', 'powerFactor', 'lengthM', 'cableCsaMm2', 'parallel', 'touchingCables', 'busduct', 'cores', 'breakerRatingA', 'breakerIcuKa', 'generation', 'loadType', 'cpcMm2', 'installMethod', 'feedsBoardId', 'inlineTx'];
 
 const pick = <T extends object>(o: T, keys: (keyof T)[]): T => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]])) as T;
 /** A cable of the network: a board-to-board incomer (with any in-line transformer), a generator or a motor. Circuits to loads are left out. */

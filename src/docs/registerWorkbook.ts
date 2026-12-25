@@ -64,7 +64,7 @@ export function buildRegisterWorkbook(p: Project, set: DrawingSet, sizes: [strin
   const sizeOf = new Map(sizes);
   const ws = wb.addWorksheet('Drawing register');
   const head = ['#', 'Drawing no.', 'Title', 'Size', 'Rev', 'Date', 'Status', 'Drawn', 'Checked', 'Approved', 'Scale', 'Remarks'];
-  const start = heading(ws, 'DRAWING REGISTER — SINGLE LINE DIAGRAMS', head.length, company, [...infoRows(p), ['Sheets', String(set.sheets.length)]]);
+  const start = heading(ws, 'DRAWING REGISTER', head.length, company, [...infoRows(p), ['Sheets', String(set.sheets.length)]]);
   const body = set.sheets.map((s, i) => [
     i + 1, s.number, s.title, sizeOf.get(s.id) ?? resolvedSheetSize(p, set, s), sheetRev(s, rev?.id), excelDate(s.date || s.history?.[s.history.length - 1]?.date || rev?.date || ''),
     s.status || set.status || '', s.drawnBy || d.drawnBy || '', s.checkedBy || d.checkedBy || '', s.approvedBy || d.approvedBy || '', s.scale || 'NTS', s.remarks ?? ''

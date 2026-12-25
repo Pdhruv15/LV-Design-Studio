@@ -76,7 +76,7 @@ ${NOTE_CSS}${COVER_CSS}
 .appendix { break-before: page; }
 #summary { margin-top: 0; }
 .calc table { border-collapse: collapse; width: 100%; margin: 1mm 0 2.5mm; font-size: ${PRINT.table}; break-inside: auto; }
-.calc th, .calc td { border: ${PRINT.thin} solid ${PRINT.rule}; padding: 1mm 1.5mm; text-align: left; vertical-align: top; }
+.calc th, .calc td { border: ${PRINT.thin} solid ${PRINT.rule}; padding: 1mm 1.5mm; text-align: left; vertical-align: middle; }
 .calc thead { display: table-header-group; break-inside: avoid; } .calc thead th, .calc .kv th { background: ${PRINT.fill}; } .calc .kv th { width: 32%; font-weight: 400; }
 .calc-record .meta { width: 100%; } .calc-record .meta th { width: 20%; background: none; font-weight: 400; color: ${PRINT.ink2}; }
 .calc tr { break-inside: avoid; } .calc h2 { margin-top: 5mm; break-after: avoid; } .calc.appendix h2 { margin-top: 0; } .calc h3 { text-transform: none; font-size: 9pt; margin: 3mm 0 1mm; break-after: avoid; }

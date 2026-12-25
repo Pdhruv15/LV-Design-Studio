@@ -295,7 +295,7 @@ Design current of the incomer of each board (`designCurrentA`: the most loaded p
 | OUT-A1 Ib (C5) | 14.59 | 14.59 | 0.0 | OK |
 | OUT-A1 Ib <= In | OK | OK | – | OK |
 | MP-01 P (kW): MDL = TCL x DF 0.9 (`panelSummary`) | 85.05 | 85.05 | 0.0 | OK |
-| DB-01 P (kW): MDL of the board above MP-01 (its own DF 1; the 0.9 of MP-01 is not carried up) | 85.05 | 94.50 | 11.1 | differs |
+| DB-01 P (kW): MDL of the board above MP-01 (its own DF 1; the 0.9 of MP-01 is not carried up) | 85.05 | 85.05 | 0.0 | OK |
 | MP-01 Ib (C3, against Q3): `designCurrentA` with the project option panel diversity in the incomer current (the sum of the loads x the DF 0.9 of MP-01, on the most loaded phase) | 139.48 | 147.81 | 6.0 | differs |
 | MP-01 Ib <= In | OK | OK | – | OK |
 

@@ -6,7 +6,7 @@ import { areaOf } from '../model/cadMeasure';
 import { SPD_TYPES, type Project } from '../types';
 import { docFooter, printDoc } from './printDoc';
 import { statusSpan } from './printStyles';
-import { dropBlankColumns, esc, reportStatusOf } from './report';
+import { columnClass, dropBlankColumns, esc, reportStatusOf } from './report';
 import { SHEET_CSS, sheetHead } from './upsSolarReport';
 
 /** Lightning protection calculation report: the same content for the PDF sheet, the Word file and the page's
@@ -210,14 +210,19 @@ export function buildLightningReportHtml(project: Project, keys: LpsSectionKey[]
     const table = b.table && b.table.rows.length
       ? (() => {
         const { headers, rows } = dropBlankColumns(b.table.headers, b.table.rows);
-        const num = (s: string) => /^-?[\d,]+(?:\.\d+)?$/.test(s.trim());
-        const numCol = (i: number) => rows.some((row) => num(row[i])) && rows.every((row) => row[i] === '—' || num(row[i]));
+        const sci = (s: string) => /^-?[\d,]+(?:\.\d+)?(?:\s*×\s*10[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]+)?$/.test(s.trim());
+        const cls = headers.map((h, i) => {
+          const vals = rows.map((r) => r[i].trim()).filter((v) => v && v !== '—');
+          if (h === 'Risk per year' || (vals.length && vals.every(sci) && vals.some((v) => v.includes('× 10')))) return 'n';
+          if (h === 'Reference' || (h === 'Result' && vals.length && vals.every((v) => v.length <= 20))) return 'nw';
+          return columnClass(h, rows, i);
+        });
         const cell = (c: string, i: number) => {
           const st = reportStatusOf(c);
-          if (st) return `<td class="${st}">${statusSpan(esc(c))}</td>`;
-          return `<td${numCol(i) ? ' class="n"' : ''}>${esc(c)}</td>`;
+          if (st) return `<td class="${st} c">${statusSpan(esc(c))}</td>`;
+          return `<td${cls[i] ? ` class="${cls[i]}"` : ''}>${esc(c)}</td>`;
         };
-        return `<table><thead><tr>${headers.map((h, i) => `<th style="width:auto"${numCol(i) ? ' class="n"' : ''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((row) => `<tr>${row.map(cell).join('')}</tr>`).join('')}</tbody></table>`;
+        return `<table><thead><tr>${headers.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((row) => `<tr>${row.map(cell).join('')}</tr>`).join('')}</tbody></table>`;
       })()
       : '';
     const drawing = b.layout ? lightningLayoutSvg(i, r) : b.riskSketch ? riskAreaSvg(i, lightningRisk(studyRiskInputs(i))) : '';

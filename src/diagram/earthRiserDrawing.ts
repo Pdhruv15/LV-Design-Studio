@@ -3,10 +3,14 @@ import { plainNotes } from './legendLayout';
 import type { DrawnFurniture } from './dbRiserDrawing';
 import { earthRiserLayout, floorGroups, floorIndex, formatPanelConductors, riserLaneVerticalM, riserPages, type EarthRiserBoard, type EarthRiserFloor, type EarthRiserLayout, type RiserRow } from '../model/earthRiser';
 import { fmtUpTo } from '../util/format';
+import { runsOf } from '../calc/electrical';
 import { earthSheetNo } from '../model/boardEarth';
 import { earthingLayout } from '../model/earthingPlan';
 import { pitTags } from './earthingDrawing';
 import type { DrawingSet } from '../model/drawingSet';
+
+/** "2 × " in front of a cable or its protective conductor when the panel's feeder has parallel runs (each run has its own). */
+const runsText = (b: Pick<EarthRiserBoard, 'feeder'>) => (b.feeder && runsOf(b.feeder) > 1 ? `${runsOf(b.feeder)} × ` : '');
 
 /** Earth riser and floor earthing sheets of one building (printable SVG, earthing-schematic style).
  *
@@ -73,6 +77,9 @@ function riserOfBoard(f: EarthRiserFloor, b: EarthRiserBoard): string | undefine
 /** Riser side of the cable leaving floor i upwards: right on even floors, left on odd (as the reference). */
 const sideAbove = (i: number) => (i % 2 === 0 ? 1 : -1);
 
+/** The drawing's screen colours in black, for the printed sheet. */
+const toMono = (svg: string) => svg.replace(/#(1a7f37|5b6b82|c0392b)/gi, '#111');
+
 function svgOf(title: string, sub: string, w: number, h: number, body: string[], mono?: boolean) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" font-family="Arial" font-size="10" fill="#111">
   <rect width="${w}" height="${h}" fill="#fff"/>
@@ -80,7 +87,7 @@ function svgOf(title: string, sub: string, w: number, h: number, body: string[],
   <text x="${w / 2}" y="40" text-anchor="middle" font-size="9" fill="${MUT}">${esc(sub)}</text>
   ${body.join('\n')}
 </svg>`;
-  return { svg: mono ? svg.replace(/#(1a7f37|5b6b82|c0392b)/gi, '#111') : svg, w, h };
+  return { svg: mono ? toMono(svg) : svg, w, h };
 }
 
 /** Rows of a table drawn at (x, y); returns the y below it. */
@@ -259,7 +266,7 @@ export function earthRiserDrawing(project: Project, buildingId: string, opts: Ea
     ].map((t, i) => (/^\d+\. /.test(t) ? t : `${i + 1}. ${t}`));
     if (inColumn) {
       // The symbols are drawn 0–120 wide about x = 60 of their group.
-      furniture = { legendItems: legend.map(([sym, label, rh], i) => ({ key: `r${i}`, label, draw: (x: number, y: number) => `<g transform="translate(${x - 60} ${y})">${sym}</g>`, ...(rh > 26 ? { h: rh } : {}) })), notes: plainNotes(notes) };
+      furniture = { legendItems: legend.map(([sym, label, rh], i) => ({ key: `r${i}`, label, draw: (x: number, y: number) => `<g transform="translate(${x - 60} ${y})">${opts.mono ? toMono(sym) : sym}</g>`, ...(rh > 26 ? { h: rh } : {}) })), notes: plainNotes(notes) };
     } else {
       out.push(text(RX, ry, 'NOTES', 'font-weight="bold"'));
       notes.splice(0, notes.length, ...wrap(notes, 98));
@@ -322,7 +329,7 @@ export function earthFloorDrawing(project: Project, buildingId: string, opts: Ea
     const px = xOf.get(b.board.id)! + BOX_W / 2;
     kidsOf(b.board.id).forEach((c, i) => {
       const cx = xOf.get(c.board.id)! + BOX_W / 2 - 18, ly = barY + 22 + i * 14;
-      out.push(path(`M${px + 6 + i * 4} ${barY + 7} V${ly} H${cx} V${barY + 7}`, 1.2), text(cx + 4, ly - 3, `1C ${c.cpcMm2 ?? '—'} mm² G/Y`, 'font-size="8"'));
+      out.push(path(`M${px + 6 + i * 4} ${barY + 7} V${ly} H${cx} V${barY + 7}`, 1.2), text(cx + 4, ly - 3, `${runsText(c)}1C ${c.cpcMm2 ?? '—'} mm² G/Y`, 'font-size="8"'));
     });
   });
   // The floor earth bar(s), one per riser on this floor, and the conductors to the panels earthed from each.
@@ -341,7 +348,7 @@ export function earthFloorDrawing(project: Project, buildingId: string, opts: Ea
     const fx = febXOf.get(b.riser ?? '') ?? 150, mine = fromFeb.filter((c) => (febXOf.get(c.riser ?? '') ?? 150) === fx), m = mine.indexOf(b);
     const sx = fx - 24 + (mine.length > 1 ? (m * 48) / (mine.length - 1) : 24); // studs along the bar between the test links
     out.push(path(`M${sx} ${febY} V${ly} H${cx} V${barY + 7}`, 1.2), `<circle cx="${sx}" cy="${febY + 4}" r="1.5" fill="#111"/>`);
-    out.push(text(cx + 4, ly - 3, `1C ${b.cpcMm2 ?? '—'} mm² G/Y`, 'font-size="8"'));
+    out.push(text(cx + 4, ly - 3, `${runsText(b)}1C ${b.cpcMm2 ?? '—'} mm² G/Y`, 'font-size="8"'));
   });
   let y = febY + BAR_H + 60;
   let floorNotes: string[] | undefined;
@@ -365,12 +372,12 @@ export function earthFloorDrawing(project: Project, buildingId: string, opts: Ea
       const rows = [['Level', 'Panel', 'Fed from', 'Incoming feeder', 'PE conductor', 'Earth bar connected to']];
       for (const b of f.boards) {
         const fd = b.feeder;
-        rows.push([lv(f), b.board.id, b.board.upstreamId ?? '—', fd ? `${fd.cores}C ${fd.cableCsaMm2} mm² · ${fd.lengthM} m` : '—', b.cpcMm2 ? `1C ${b.cpcMm2} mm² Cu G/Y` : '—', b.toBoard ? `${b.toBoard} earth bar` : f.febs.find((x) => x.riser === b.riser)?.tag ?? f.feb]);
+        rows.push([lv(f), b.board.id, b.board.upstreamId ?? '—', fd ? `${runsText(b)}${fd.cores}C ${fd.cableCsaMm2} mm² · ${fd.lengthM} m` : '—', b.cpcMm2 ? `${runsText(b)}1C ${b.cpcMm2} mm² Cu G/Y` : '—', b.toBoard ? `${b.toBoard} earth bar` : f.febs.find((x) => x.riser === b.riser)?.tag ?? f.feb]);
       }
       y = table(out, 40, y, [0.08, 0.16, 0.16, 0.2, 0.16, 0.24].map((x) => x * (W - 80)), rows) + 10;
     } else {
       // Typical levels: one row per level, its panels and conductors in one line; long lists in side-by-side columns.
-      const body = g.floors.map((fl) => [lv(fl), fl.febs.map((x) => x.tag).join(', '), fl.boards.map((b) => `${b.board.id} ${b.cpcMm2 ?? '—'} mm²${b.toBoard ? ` → ${b.toBoard}` : ''}`).join(', ')]);
+      const body = g.floors.map((fl) => [lv(fl), fl.febs.map((x) => x.tag).join(', '), fl.boards.map((b) => `${b.board.id} ${runsText(b)}${b.cpcMm2 ?? '—'} mm²${b.toBoard ? ` → ${b.toBoard}` : ''}`).join(', ')]);
       const per = 50, n = Math.min(2, Math.max(1, Math.ceil(body.length / per))), rowsPer = Math.ceil(body.length / n);
       const colW = (W - 80 - (n - 1) * 20) / n, cols = [0.1, 0.24, 0.66].map((x) => x * colW);
       let yEnd = y;

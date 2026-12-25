@@ -52,7 +52,7 @@ The installer carries it in `resources/lvds` (`package.json` `extraResources`) w
 | Space planning, DM substation (05) | Report only | report `dm-form` | |
 | Building information: buildings, levels (04) | Yes (add only) | `add_building`, `add_level` | no load-assessment / concept-brief numbers |
 | CAD floor plans DWG/DXF (21, 22) | Yes (read) | `cad_plan`, `rooms_from_cad` | 2D only; no device placement except ELV |
-| Drawing set / SLD / riser sheets (24) | Yes (DXF, needs Electron) | `export_dxf drawing sld`, report `drawing-register` | |
+| Drawing set / SLD / riser sheets (24) | Yes (DXF, PDF, needs Electron) | `export_dxf drawing sld`, `export_drawings_pdf`, report `drawing-register` | |
 | Reports / export centre (25) | Yes | `list_exports`, `export_report` (all 20 catalogue entries, HTML or PDF) | |
 | Revisions, changes, variations (26) | Partly | proposals (`propose_changes`, `size_circuits`), `list_changes` (tool log only), report `variations` | no revision / checkpoint tool |
 | ELV estimate, devices, schedules, loads (29) | Yes | `elv_estimate`, `elv_devices`, `elv_place_devices`, `elv_schedules`, `elv_place_loads`, `export_elv_loads_package` | |

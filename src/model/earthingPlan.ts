@@ -1,7 +1,8 @@
-import type { Project } from '../types';
+import type { Board, Project } from '../types';
 import { mainBoards, txTag } from './transformers';
 import { sizesOf, sizeTransformers, txGenPlanOf } from '../calc/txGen';
 import { STAR_PE_TIME_S, starPointPe } from '../calc/protectiveConductor';
+import { cpcOf } from '../calc/cableTable';
 import { perProject } from '../calc/network';
 import { lightningProtection } from '../calc/lightningProtection';
 import { supplyMode } from '../diagram/supplyPoint';
@@ -185,6 +186,17 @@ export function withEarthPitIds(project: Project, previous?: Project): Project {
   return changed ? { ...project, earthPitIds: pitIds, ...(project.earthingPlan ? { earthingPlan: { ...plan, ...(pits ? { pits } : {}), ...(unlinked ? { unlinked } : {}) } } : {}) } : project;
 }
 
+/** Size of the earth conductors on the earthing schematic when none is typed (mm² Cu). */
+export const EARTH_CONDUCTOR_MM2 = 70;
+
+/** Earth conductor from a board's main earth bar to its pits: typed on the board, else for a main board the size on the
+ * earthing schematic, else the incomer's protective conductor size (min. 16). */
+export function earthConductorOf(project: Project, b: Board): number {
+  if (b.earthing?.conductorMm2) return b.earthing.conductorMm2;
+  const inc = project.feeders.find((f) => f.feedsBoardId === b.id);
+  return inc ? Math.max(16, cpcOf(inc)) : project.earthingPlan?.conductorMm2 ?? EARTH_CONDUCTOR_MM2;
+}
+
 export function earthingLayout(project: Project): EarthLayout {
   const normalized = withEarthPitIds(project);
   const plan = normalized.earthingPlan ?? {};
@@ -262,7 +274,7 @@ export function earthingLayout(project: Project): EarthLayout {
     if (pe?.typed && pe.mm2 < pe.requiredMm2) checks.push({ level: 'bad', text: `Protective conductor to ${metName(b.id)}: ${pe.mm2} mm² entered, ${Math.ceil(pe.requiredMm2)} mm² needed for ${pe.faultKa.toFixed(1)} kA, ${STAR_PE_TIME_S} s` });
   }
   if (pits.length > 1) checks.push({ level: 'warn', text: 'Layout: keep earth pits at least 6 m apart' });
-  return { items, pits, links, nets, checks, electrodeM: plan.electrodeM ?? 3, conductorMm2: plan.conductorMm2 ?? 70, bonding: plan.bonding ?? DEFAULT_BONDING, system: earthingSystemOf(plan.system) };
+  return { items, pits, links, nets, checks, electrodeM: plan.electrodeM ?? 3, conductorMm2: plan.conductorMm2 ?? EARTH_CONDUCTOR_MM2, bonding: plan.bonding ?? DEFAULT_BONDING, system: earthingSystemOf(plan.system) };
 }
 
 /** Change one setting of the plan (pits, link, measured value). */
