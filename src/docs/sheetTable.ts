@@ -1,3 +1,5 @@
+import { textWidth } from '../diagram/panelLabels';
+
 /** A vertically merged cell in a sheet table's body (`rows`), 0-based row and column index with span >= 2. */
 export interface SheetTableMerge { row: number; col: number; rowSpan: number }
 /** One label/value pair in a ruled info block printed above a sheet table. */
@@ -48,20 +50,22 @@ export function tableColWidths(widths: number[], widthMm: number): number[] {
   return total > 0 ? widths.map((w) => (w / total) * widthMm) : widths.map(() => 0);
 }
 
-/** Estimate wrapped line count for Arial text inside a box of widthMm (mm at scale 1). */
+/** Estimate wrapped line count for Arial text inside a box of widthMm (mm at scale 1): each word by the average letter,
+ * or by its own letters where they are wider (capitals), so a table is never taller on paper than planned. */
 export function wrappedLineCount(text: string, widthMm: number, textMm = 2.5, bold = false): number {
   if (widthMm <= 0) return 1;
   const charW = textMm * (bold ? 0.62 : 0.56);
   const maxW = Math.max(charW, widthMm);
+  const wordW = (s: string) => Math.max(s.length * charW, textWidth(s, textMm, bold));
   let total = 0;
   for (const para of String(text ?? '').split(/\r?\n/)) {
     const words = para.trim().split(/\s+/).filter(Boolean);
     if (!words.length) { total++; continue; }
     let lines = 1, lineW = 0;
     for (const raw of words) {
-      const parts = raw.length * charW > maxW ? raw.split(/(?<=[/-])/).filter(Boolean) : [raw];
+      const parts = wordW(raw) > maxW ? raw.split(/(?<=[/-])/).filter(Boolean) : [raw];
       for (let j = 0; j < parts.length; j++) {
-        const ww = parts[j].length * charW;
+        const ww = wordW(parts[j]);
         const gap = j === 0 && lineW > 0 ? charW * 0.45 : 0;
         if (lineW > 0 && lineW + gap + ww > maxW) { lines++; lineW = ww; }
         else lineW += gap + ww;

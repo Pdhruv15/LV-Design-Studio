@@ -1738,6 +1738,10 @@ export default function SystemDiagram({
           const nb = nameBox(b, { ...r, busY: r.headY }), y1 = nb.top;
           const framed = dewa && !r.terminal;
           const oy = framed ? y1 - 82 : r.busY - 190;
+          // More rows in the name box, with a protection unit at the incomer, lift the panel frame into the labels under the transformer's earths: they stand beside the symbols then.
+          const earthText = (x: number, side: -1 | 1) => (framed && y1 < 149 + mvDy
+            ? { x: x + side * 10, y: 136 + mvDy, textAnchor: side < 0 ? 'end' as const : 'start' as const }
+            : { x, y: 146 + mvDy, textAnchor: 'middle' as const });
           const detailW = framed ? nb.w : earthDetailWidth(whole, b, pits, lvIds);
           const ox = framed ? r.busX1 - 2 : r.x - EARTH_DETAIL_GAP - detailW;
           // Unframed, the electrode note takes two lines: the link and pits sit one line lower.
@@ -1826,12 +1830,12 @@ export default function SystemDiagram({
                   <circle cx={r.x - 14} cy={100 + mvDy} r="1.8" className="dot" />
                   <path d={`M${r.x - 14} ${100 + mvDy} H${r.x - 36} V${130 + mvDy}`} className="ln" />
                   {gnd(r.x - 36, 130 + mvDy)}
-                  <text x={r.x - 36} y={146 + mvDy} textAnchor="middle" className="acc-t" data-print-halo style={{ fontSize: 7 }}>{`N EARTH${nIds ? ` · ${nIds}` : ''}`}</text>
+                  <text {...earthText(r.x - 36, -1)} className="acc-t" data-print-halo style={{ fontSize: 7 }}>{`N EARTH${nIds ? ` · ${nIds}` : ''}`}</text>
                   {/* Tank / body earth (via the RMU earth bar to the RMU pits unless it has its own), on the right under the rating text */}
                   <rect x={r.x - 18} y={72 + mvDy} width="36" height="46" className="ln interlock" fill="none" />
                   <path d={`M${r.x + 12} ${118 + mvDy} V${124 + mvDy} H${r.x + 44} V${130 + mvDy}`} className="ln" />
                   {gnd(r.x + 44, 130 + mvDy)}
-                  <text x={r.x + 44} y={146 + mvDy} textAnchor="middle" className="acc-t" data-print-halo style={{ fontSize: 7 }}>{`BODY EARTH${bIds ? ` · ${bIds}` : ''}`}</text>
+                  <text {...earthText(r.x + 44, 1)} className="acc-t" data-print-halo style={{ fontSize: 7 }}>{`BODY EARTH${bIds ? ` · ${bIds}` : ''}`}</text>
                 </g>
               )}
               {column ? lvDetail() : (<>

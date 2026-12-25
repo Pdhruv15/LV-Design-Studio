@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../data/sampleProject';
 import { elcbColumn, loadScheduleRows, scheduleTable } from './loadScheduleDoc';
 import { setNoRcd, setRcbo } from '../model/elcbs';
-import { sliceSheetTableRows, splitSheetTable, tableBodyRowHeights, tableHeadLines, tableHeadMm, tableHeightMm, tableInfoMm, tableSubheadMm, TABLE_ROW_MM, type SheetTable } from './sheetTable';
+import { sliceSheetTableRows, splitSheetTable, tableBodyRowHeights, tableHeadLines, tableHeadMm, tableHeightMm, tableInfoMm, tableSubheadMm, wrappedLineCount, TABLE_ROW_MM, type SheetTable } from './sheetTable';
 import { rmuSchedule, txSchedule } from './mvSchedules';
 import { buildSldSheetHtml, sheetBody } from './sldSheet';
 
@@ -53,6 +53,15 @@ describe('schedule table on a board sheet', () => {
     };
     expect(tableHeadLines(t, 60, 2.5)).toBeGreaterThan(2);
     expect(tableHeightMm(t, 2.5, 60)).toBeGreaterThan(tableHeightMm(t, 2.5));
+  });
+
+  it('plans two lines for an RCBO cell whose capitals print wider than the average letter, so no row is cut off at the foot', () => {
+    const base = scheduleTable(sampleProject, db.id), rcbo = 'RCBO-1 20 A 30 mA 2P';
+    // The ELCB column of a schedule across an A3 sheet: 27 mm of text in 24 mm.
+    expect(wrappedLineCount(rcbo, 24.1, 2.5)).toBe(2);
+    expect(wrappedLineCount('ELCB-1', 24.1, 2.5)).toBe(1);
+    const t: SheetTable = { ...base, merges: undefined, rows: Array.from({ length: 9 }, (_, i) => [String(i + 1), `R${i + 1}`, rcbo, '20', '4', '4', 'Sockets', ...base.head.slice(7).map(() => '')]) };
+    for (const h of tableBodyRowHeights(t, 2.5, 384)) expect(h).toBeCloseTo(TABLE_ROW_MM + 3.2, 6);
   });
 
   it('spills a 51-circuit board schedule onto A3 continuation sheets without collapsing the drawing or clipping totals', () => {

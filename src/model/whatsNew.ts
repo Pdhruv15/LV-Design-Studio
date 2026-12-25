@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.644', date: '2026-12-25',
+    items: [
+      { title: 'Board sheets: the load schedule prints in full', text: 'On a board with an RCBO on every circuit, the last ways and the total rows of the load schedule were cut off at the title block. The sheet now leaves the room that the wrapped device text needs.' },
+      { title: 'Single line diagram: transformer earth labels clear of the panel frame', text: 'When the panel frame reaches up to the N EARTH and BODY EARTH labels, they now stand beside their earth symbols, so the dashed line no longer crosses them.' }
+    ]
+  },
+  {
     version: '2.637', date: '2026-12-25',
     items: [
       { title: 'Panel tree: three buttons and a fixed width', text: 'The top of the panel tree keeps Add a board, Collapse all / Expand all in one button, and Hide the panel tree, which was cut off before. Indent, Outdent, Move up and Move down are in the right-click menu of a board; their shortcuts and dragging a board work as before. The tree is 175 px wide; a long name ends in … and shows in full when you point at it.' },
