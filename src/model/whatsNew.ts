@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.631', date: '2026-12-25',
+    items: [
+      { title: 'Load assessment: typed cells fill the grid', text: 'On the Summary, load group and Transformers tabs you type straight into the grid cell; the rounded box inside each cell is gone. The Copy as Excel buttons are removed.' }
+    ]
+  },
+  {
     version: '2.630', date: '2026-12-25',
     items: [
       { title: 'Load assessment: number of substations', text: 'A Substations tab after Transformers spreads the duty transformers over one or more rooms, checks the units per room and the fault level against the LV board rating, and shares each load group between the substations with the loading of each. The standby units chosen there count in the transformer total.' }

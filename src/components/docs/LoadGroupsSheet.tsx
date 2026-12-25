@@ -4,7 +4,7 @@ import { ask } from '../ConfirmDialog';
 import { CheckedNum } from '../ui';
 import { LoadTransformersTab } from './LoadTransformersTab';
 import { LoadSubstationsTab } from './LoadSubstationsTab';
-import { siteSummary, siteSummaryTsv } from '../../calc/laSiteSummary';
+import { siteSummary } from '../../calc/laSiteSummary';
 import type { LaResult, LoadAssessment } from '../../calc/loadAssessment';
 import {
   essentialState, groupIssues, groupLetter, groupTotals, groupUnits, hiddenOverrides, LA_COLUMNS, newGroup, newRow, newType, resetOverrides, rowFigures, setEssentialAll,
@@ -122,10 +122,10 @@ export function LoadGroupsSheet({ a, r, onChange, onExportGroup }: { a: LoadAsse
       )}
       {issues.length > 0 && <div className="warn" role="alert">{issues.map((x) => x.text).join('; ')}</div>}
       <div style={{ overflowX: 'auto' }}>
-        <table className="lg-table">
+        <table className="lg-table lg-cells lg-items">
           <thead><tr>
-            <th>Item</th><th>Description</th>
-            {vis('area') && <><th>Area m²</th><th>Load density</th><th>Unit</th></>}
+            <th>Item</th><th style={{ minWidth: 150 }}>Description</th>
+            {vis('area') && <><th>Area m²</th><th>Load density</th><th style={{ minWidth: 80 }}>Unit</th></>}
             <th>Total power kW</th>
             {vis('pf') && <th className="ctl">Power factor</th>}
             {vis('kva') && <th>Total power kVA</th>}
@@ -134,7 +134,8 @@ export function LoadGroupsSheet({ a, r, onChange, onExportGroup }: { a: LoadAsse
             {vis('df') && <th className="ctl">Diversity factor</th>}
             <th>Diversified kVA</th><th>Total diversified kVA</th>
             {vis('ess') && <><th className="ctl">Essential load (% on generator)</th><th>Essential kVA</th></>}
-            {vis('rem') && <th>Remarks</th>}
+            {vis('rem') && <th style={{ minWidth: 100 }}>Remarks</th>}
+            <th aria-label="Remove" />
           </tr></thead>
           <tbody>
             <tr className="lg-gv">
@@ -150,6 +151,7 @@ export function LoadGroupsSheet({ a, r, onChange, onExportGroup }: { a: LoadAsse
               <td /><td />
               {vis('ess') && <><td><Tri state={ess} label="Mark every item essential" onClick={() => upd(g.id, (x) => setEssentialAll(x, ess === 'all' ? 0 : 100))} /> {ess === 'mixed' ? 'mixed' : ''}</td><td /></>}
               {vis('rem') && <td />}
+              <td />
             </tr>
             {type.rows.map((row, ri) => {
               const f = rowFigures(row, g);
@@ -181,13 +183,13 @@ export function LoadGroupsSheet({ a, r, onChange, onExportGroup }: { a: LoadAsse
                   {ri === 0 && <td className="lg-m" rowSpan={type.rows.length}>{f2(tt.diversifiedKva)}</td>}
                   {vis('ess') && <>
                     <td className={row.essentialPct ? 'ovr' : 'inh'}>
-                      <input type="checkbox" checked={!!row.essentialPct} aria-label={`${row.label} essential`} onChange={(e) => setRow(row.id, { essentialPct: e.target.checked ? 100 : undefined })} />
-                      {row.essentialPct ? <> <Num value={row.essentialPct} onSet={(v) => setRow(row.id, { essentialPct: v > 0 ? v : undefined })} min={0} max={100} width={44} /> %</> : ' —'}
+                      <div className="lg-ess"><input type="checkbox" checked={!!row.essentialPct} aria-label={`${row.label} essential`} onChange={(e) => setRow(row.id, { essentialPct: e.target.checked ? 100 : undefined })} />
+                      {row.essentialPct ? <> <Num value={row.essentialPct} onSet={(v) => setRow(row.id, { essentialPct: v > 0 ? v : undefined })} min={0} max={100} width={44} /> %</> : ' —'}</div>
                     </td>
                     <td className="c">{row.essentialPct ? f2(f.essentialKva) : ''}</td>
                   </>}
-                  {vis('rem') && <td className="l"><Text value={row.remarks ?? ''} onSet={(v) => setRow(row.id, { remarks: v || undefined })} width={120} label="Remarks" /> <button className="icon-btn" title="Remove item" aria-label={`Remove ${row.label}`} onClick={() => setType((t) => ({ ...t, rows: t.rows.filter((x) => x.id !== row.id) }))}><X size={14} aria-hidden /></button></td>}
-                  {!vis('rem') && <td className="l"><button className="icon-btn" title="Remove item" aria-label={`Remove ${row.label}`} onClick={() => setType((t) => ({ ...t, rows: t.rows.filter((x) => x.id !== row.id) }))}><X size={14} aria-hidden /></button></td>}
+                  {vis('rem') && <td className="l"><Text value={row.remarks ?? ''} onSet={(v) => setRow(row.id, { remarks: v || undefined })} width={120} label="Remarks" /></td>}
+                  <td><button className="icon-btn" title="Remove item" aria-label={`Remove ${row.label}`} onClick={() => setType((t) => ({ ...t, rows: t.rows.filter((x) => x.id !== row.id) }))}><X size={14} aria-hidden /></button></td>
                 </tr>
               );
             })}
@@ -213,18 +215,15 @@ export function LoadGroupsSheet({ a, r, onChange, onExportGroup }: { a: LoadAsse
 
 function SummaryTab({ a, r, groups, onOpen, onChange }: { a: LoadAssessment; r: LaResult; groups: LaGroup[]; onOpen: (id: string) => void; onChange: (a: LoadAssessment) => void }) {
   const x = siteSummary({ ...a, groups }, r);
-  const [copied, setCopied] = useState(false);
   const setSupply = (patch: Partial<LoadAssessment['supply']>) => onChange({ ...a, supply: { ...a.supply, ...patch } });
-  const copy = () => { void navigator.clipboard?.writeText(siteSummaryTsv(x)).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }).catch(() => undefined); };
   const pct = (v: number) => `${Math.round(v * 100)} %`;
   const row = (label: string, value: React.ReactNode, unit: string, hi = false) => (
     <tr className={hi ? 'hi' : undefined}><td>{label}</td><td className="v">{value}</td><td className="u">{unit}</td></tr>
   );
   return (
     <div>
-      <div style={{ marginBottom: 6 }}><button className="chip" onClick={copy} title="Copies the table as tab-separated text: paste it into Excel">{copied ? 'Copied' : 'Copy as Excel'}</button></div>
       <div>
-        <table className="lg-table lg-sum">
+        <table className="lg-table lg-sum lg-cells">
           <colgroup>{[4.5, 13.5, 5.5, 8.5, 8, 8, 8, 8, 6.5, 6.5, 6.5, 6, 10.5].map((w, i) => <col key={i} style={{ width: `${w}%` }} />)}</colgroup>
           <thead><tr><th>Group</th><th>Description</th><th>Qty</th><th>Per unit connected kW</th><th>Per unit diversified kVA</th><th>Total connected kW</th><th>Total diversified kVA</th><th>Total diversified kW</th><th>Essential %</th><th>Essential kVA</th><th>Essential kW</th><th>Share of MD</th><th>Remarks</th></tr></thead>
           <tbody>
@@ -244,7 +243,7 @@ function SummaryTab({ a, r, groups, onOpen, onChange }: { a: LoadAssessment; r: 
           </tbody>
         </table>
       </div>
-      <table className="lg-res">
+      <table className="lg-res lg-cells">
         <thead><tr><th>Project maximum demand</th><th>Value</th><th>Unit</th></tr></thead>
         <tbody>
           {row('Sum of groups, diversified', f0(x.total.diversifiedKva), 'kVA')}
