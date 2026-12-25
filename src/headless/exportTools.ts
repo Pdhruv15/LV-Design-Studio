@@ -140,15 +140,31 @@ type SheetType = keyof typeof SHEET_TYPES;
 const typeOf = (s: DrawingSheet) => (Object.keys(SHEET_TYPES) as SheetType[]).find((k) => SHEET_TYPES[k] === s.kind) ?? 'sld'; // the legend sheet goes with the SLDs
 const LABEL: Record<SheetType, string> = { sld: 'SLD sheet', panel: 'DB circuit diagram', riser: 'riser diagram', earthing: 'earthing schematic', plan: 'lighting, power or ELV plan layout' };
 
-/** The drawing sheets of Reports → Drawings, as its DXF export makes them (one file per sheet, plus continuation sheets). */
-function sheetsDxf(p: Project, sheets: string[] | undefined, types: SheetType[] | undefined): Planned {
+/** The sheets of Reports → Drawings chosen by number and type; `all` when that is every sheet that is drawn. */
+function chosenSheets(p: Project, sheets: string[] | undefined, types: SheetType[] | undefined, instead = '') {
   const set = setOf(p);
-  if (!set.sheets.length) throw new Error('This project has no drawing sheets yet: create them in the app (Reports → Drawings), or export the earthing schematic with drawing earthing.');
+  if (!set.sheets.length) throw new Error(`This project has no drawing sheets yet: create them in the app (Reports → Drawings)${instead}.`);
   const unknown = sheets?.filter((n) => !set.sheets.some((s) => s.number.toLowerCase() === n.toLowerCase()));
   if (unknown?.length) throw new Error(`No sheet ${unknown.join(', ')}. Sheets: ${set.sheets.map((s) => s.number).join(', ')}.`);
   const chosen = set.sheets.filter((s) => drawable(s) && (!sheets || sheets.some((n) => n.toLowerCase() === s.number.toLowerCase())) && (!types || types.includes(typeOf(s))));
   if (!chosen.length) throw new Error('No drawing sheets to export with these choices.');
-  const all = chosen.length === set.sheets.filter(drawable).length;
+  return { chosen, all: chosen.length === set.sheets.filter(drawable).length };
+}
+
+/** The chosen sheets as one PDF, as the app's Export set makes it (with the drawing register when the whole set is exported). */
+function sheetsPdf(p: Project, sheets: string[] | undefined, types: SheetType[] | undefined): Planned {
+  const { chosen, all } = chosenSheets(p, sheets, types);
+  const r = renderer('Drawing sheets as PDF', 'Export them from the app (Reports → Drawings).');
+  return {
+    renderer: r.where,
+    files: [{ name: `${safeFileName(`${p.name} SLD drawing set`)}.pdf`, about: `PDF, ${chosen.length} sheet${chosen.length === 1 ? '' : 's'}: ${chosen.slice(0, 8).map((s) => s.number).join(', ')}${chosen.length > 8 ? ' …' : ''}` }],
+    make: () => runInRenderer({ kind: 'sheets-pdf', project: p, only: all ? undefined : chosen.map((s) => s.id) }, r)
+  };
+}
+
+/** The drawing sheets of Reports → Drawings, as its DXF export makes them (one file per sheet, plus continuation sheets). */
+function sheetsDxf(p: Project, sheets: string[] | undefined, types: SheetType[] | undefined): Planned {
+  const { chosen, all } = chosenSheets(p, sheets, types, ', or export the earthing schematic with drawing earthing');
   const r = renderer('SLD, panel and riser sheets as DXF', 'Export them from the app (Reports → Drawings), or export the earthing schematic with drawing earthing.');
   return {
     renderer: r.where,
@@ -175,7 +191,8 @@ export const EXPORT_TOOLS: Tool[] = [
         documents: [{ tool: 'export_spec_docx', title: 'Specification as a Word document (.docx)' }],
         drawings: [
           { tool: 'export_dxf', drawing: 'earthing', title: 'Earthing schematic (.dxf)', ...(earthingLayout(p).items.length ? {} : { unavailable: 'No equipment to earth' }) },
-          { tool: 'export_dxf', drawing: 'sld', title: `SLD, panel and riser sheets of Reports → Drawings (.dxf, ${setOf(p).sheets.filter(drawable).length} sheet(s))`, ...(!setOf(p).sheets.length ? { unavailable: 'No drawing sheets yet: create them in the app (Reports → Drawings)' } : 'missing' in r ? { unavailable: `Needs Electron: ${r.missing}` } : {}) }
+          { tool: 'export_dxf', drawing: 'sld', title: `SLD, panel and riser sheets of Reports → Drawings (.dxf, ${setOf(p).sheets.filter(drawable).length} sheet(s))`, ...(!setOf(p).sheets.length ? { unavailable: 'No drawing sheets yet: create them in the app (Reports → Drawings)' } : 'missing' in r ? { unavailable: `Needs Electron: ${r.missing}` } : {}) },
+          { tool: 'export_drawings_pdf', title: 'The drawing set of Reports → Drawings as one PDF', ...(!setOf(p).sheets.length ? { unavailable: 'No drawing sheets yet: create them in the app (Reports → Drawings)' } : 'missing' in r ? { unavailable: `Needs Electron: ${r.missing}` } : {}) }
         ],
         pdf: 'missing' in r ? `Reports as PDF need Electron: ${r.missing}. As HTML they can be made here.` : `Reports as PDF (export_report with format pdf) are made by ${r.where}.`,
         readiness: readiness(p)
@@ -288,6 +305,19 @@ export const EXPORT_TOOLS: Tool[] = [
         return pages.map((pg) => ({ name: `${base}${pg.count > 1 ? `-${pg.index}` : ''}.dxf`, data: pg.data, about: `DXF, ${size}${pg.continuation ? ', continuation sheet' : ''}${pg.warnings.length ? ` — ${pg.warnings.join('; ')}` : ''}` }));
       }).flat();
     })
+  },
+  {
+    name: 'export_drawings_pdf',
+    title: 'Export drawings (PDF)',
+    description: 'The drawing set of Reports → Drawings (SLD, DB circuit, riser, earthing and plan sheets) as one PDF, as the app\'s Export set makes it, with the drawing register when the whole set is exported; optionally only some sheets or types. Needs Electron (the app\'s source folder with npm install and npm run build, or the installed app). Preview first; exporting needs approvedBy.',
+    input: {
+      project,
+      sheets: z.array(z.string()).optional().describe('Only these sheet numbers (default all)'),
+      types: z.array(z.enum(['sld', 'panel', 'riser', 'earthing', 'plan'])).optional().describe('Only these sheet types (default all)'),
+      approvedBy, exportAnyway, mode
+    },
+    usesProject: true, writes: true,
+    run: (a, ctx) => runExport(a, ctx, 'export_drawings_pdf', (p) => sheetsPdf(p, a.sheets as string[] | undefined, a.types as SheetType[] | undefined))
   },
   {
     name: 'export_project_json',

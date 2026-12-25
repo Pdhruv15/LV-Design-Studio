@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.604', date: '2026-12-24',
+    items: [
+      { title: 'Command line: the drawing set as PDF', text: 'lvds drawings-pdf saves the sheets of Reports → Drawings as one PDF, the whole set with its register or only the sheets you choose.' }
+    ]
+  },
+  {
     version: '2.603', date: '2026-12-24',
     items: [
       { title: 'Reports: tidier tables', text: 'In every PDF report the headings are centred, numbers line up on the right, short codes such as phase, revision and result are centred, and each entry sits in the middle of its row. Column widths are reset so sizes, references and dates stay on one line.' },
