@@ -1471,6 +1471,9 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   const layerFile = layerFileOf(project, view?.file);
   const curLayer = currentLayerOf(project, view?.file);
   const lRows = useMemo(() => (view ? layerRows({ view, layersOn: archOn, sketch, styles, added: layerFile.layers, current: curLayer, refs: xr.placed }) : []), [view, archOn, sketch, styles, layerFile.layers, curLayer, xr.placed]);
+  // LAYERSTATE (LAS): the layer palette with its Layer states list open.
+  const [askStates, setAskStates] = useState(false);
+  const openLayerStates = () => { if (!view) { cad.say('LAYERSTATE  Open a drawing first.'); return; } setShowLM(true); setAskStates(true); };
   const layerChange = (next: Project, what: string) => {
     if (!view) return;
     if (next !== project) change(next, `${what} · ⌘Z to undo`); else cad.say(what);
@@ -2527,7 +2530,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     archLayers: view ? view.info.layers.map((l) => l.name) : [],
     protectedBlocks: view ? cad.tabs.map((t) => blockEditorOf(t.view.file)).filter((b): b is { name: string; host: string } => !!b && b.host.toLowerCase() === view.file.toLowerCase()).map((b) => b.name) : []
   });
-  cad.actions.current = { newDrawing: newFile, save: () => void saveNow(), saveDwg: () => startSaveAs('dwg'), saveAs: () => startSaveAs(), exportAs: (k) => void exportAs(k), publish: () => setPublishing(true), purge: openPurge, settings: (t) => setOptAt(t ?? 'snap'), close: () => { if (view) closeDrawings([view]); }, closeOthers: () => { if (view) closeDrawings(cad.drawings.filter((v) => v !== view)); }, remove: removeSelected, addFound: () => addFound(), schedules: () => schedules(), copyLevels: () => copyLevels(), wireAll: () => wireAll(), layerManager: () => { if (view) setShowLM((v) => !v); else cad.say('LAYER  Open a drawing first.'); }, refs: () => { if (view) setShowXR(true); else cad.say('XREF  Open a drawing first.'); }, layoutCmd: (c) => { if (!layoutCmd(c)) cad.say(`${c}  Open a layout tab first.`); }, command: (t) => run(t), setProps, showOnPlan, plansFromFolder: () => void chooseFolder(), reopen: () => { if (last) void load(() => reopenDrawing(last), 'That drawing is no longer where it was. Open it again.'); } };
+  cad.actions.current = { newDrawing: newFile, save: () => void saveNow(), saveDwg: () => startSaveAs('dwg'), saveAs: () => startSaveAs(), exportAs: (k) => void exportAs(k), publish: () => setPublishing(true), purge: openPurge, settings: (t) => setOptAt(t ?? 'snap'), close: () => { if (view) closeDrawings([view]); }, closeOthers: () => { if (view) closeDrawings(cad.drawings.filter((v) => v !== view)); }, remove: removeSelected, addFound: () => addFound(), schedules: () => schedules(), copyLevels: () => copyLevels(), wireAll: () => wireAll(), layerManager: () => { if (view) setShowLM((v) => !v); else cad.say('LAYER  Open a drawing first.'); }, layerStates: () => openLayerStates(), refs: () => { if (view) setShowXR(true); else cad.say('XREF  Open a drawing first.'); }, layoutCmd: (c) => { if (!layoutCmd(c)) cad.say(`${c}  Open a layout tab first.`); }, command: (t) => run(t), setProps, showOnPlan, plansFromFolder: () => void chooseFolder(), reopen: () => { if (last) void load(() => reopenDrawing(last), 'That drawing is no longer where it was. Open it again.'); } };
   // While the page is not shown the ribbon's actions do nothing (they would work on a project as it was).
   useEffect(() => () => { cad.actions.current = NO_ACTIONS; }, []); // eslint-disable-line react-hooks/exhaustive-deps -- on leaving the page
   // Show on plan: once the target's drawing is the one shown, pick the target and zoom to it.
@@ -5708,6 +5711,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       xattach: () => { if (view) void startAttach(); else cad.say('XATTACH  Open a plan first.'); },
       xclip: () => { const one = xr.refs.filter((x) => !x.unloaded); if (one.length === 1) startClip(one[0]); else if (view) { setShowXR(true); cad.say('XCLIP  Choose the reference, then Clip.'); } },
       layerManager: () => { if (view) setShowLM((v) => !v); else cad.say('LAYER  Open a drawing first.'); },
+      layerStates: () => openLayerStates(),
       newLayer: () => { if (!view) { cad.say('LAYER  Open a drawing first.'); return; } setShowLM(true); const n = addLayer(); cad.say(`LAYER  ${n} added. Double-click its name in the layer palette (or F2) to rename it.`); },
       clayer: () => cad.say(`CLAYER  Current layer: ${curLayer}. Type CLAYER and a layer name to change it, e.g. CLAYER ${curLayer}.`),
       mleaderLayer: () => { const v = mleaderLayerSetting(project, view?.file); cad.say(`MLEADERLAYER  New multileaders go on ${v === USE_CURRENT ? `the current layer (${curLayer})` : v ?? ANNO_LAYER}. Type MLEADERLAYER and a layer name to change it, or MLEADERLAYER . for the current layer.`); },
@@ -7590,7 +7594,8 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
             onSaveState={(name) => change(withSavedState(project, view.file, name, lRows), `Layer state ${name} saved · ⌘Z to undo`)}
             onRestoreState={(name) => { const r = restoreState(project, view.file, name, lRows); if (r) layerChange(r.project, `Layer state ${name} restored${r.kept ? ` (${r.kept} stays thawed: it is the current layer)` : ''}`); }}
             onDeleteState={(name) => change(withoutState(project, view.file, name), `Layer state ${name} deleted · ⌘Z to undo`)}
-            onClose={() => setShowLM(false)} />
+            onClose={() => setShowLM(false)}
+            askStates={askStates} onStatesAsked={() => setAskStates(false)} />
         )}
         {/* Save As, Close with changes and Options float over the drawing, as the other CAD dialogs do. */}
         {saveAs && view && <CadSaveAs key={view.file} initial={saveAs} own={view.info.format} hasRefs={xr.refs.length > 0} onClose={() => { setSaveAs(null); closeAfterSave.current = null; }}

@@ -5,7 +5,7 @@ import type { CadTool } from './cadState';
  * the text of TEXT), O in AREA (object) and the layout commands are read before these, on the page. */
 
 /** Commands that run something on the page rather than start a tool. */
-export type CadAction = 'new' | 'open' | 'close' | 'fit' | 'addRooms' | 'schedules' | 'select' | 'xref' | 'xattach' | 'xclip' | 'layerManager' | 'newLayer' | 'clayer' | 'dimLayer' | 'mleaderLayer' | 'layiso' | 'layuniso'
+export type CadAction = 'new' | 'open' | 'close' | 'fit' | 'addRooms' | 'schedules' | 'select' | 'xref' | 'xattach' | 'xclip' | 'layerManager' | 'layerStates' | 'newLayer' | 'clayer' | 'dimLayer' | 'mleaderLayer' | 'layiso' | 'layuniso'
   | 'layoff' | 'layfrz' | 'laylck' | 'layulk' | 'laymcur' | 'layon' | 'laythw'
   | 'alignDevices' | 'plot' | 'properties' | 'options' | 'aliasEdit' | 'script' | 'record' | 'stopRecord' | 'unitsTab' | 'regen' | 'wireAll' | 'wireTags' | 'coverage' | 'copyLevels' | 'erase' | 'oops' | 'restoreDwg' | 'save' | 'saveDwg' | 'layers' | 'osnap' | 'grid' | 'ortho' | 'snap' | 'help'
   | 'textStyle' | 'dimStyle' | 'mleaderStyle' | 'pointStyle' | 'blockDialog' | 'blocksPalette' | 'attDef' | 'attExport' | 'saveAs' | 'closeOthers' | 'export' | 'exportPdf' | 'pngOut' | 'wblock' | 'publish' | 'dsettings' | 'osnapSettings' | 'polar' | 'otrack' | 'lwt' | 'dyn' | 'history'
@@ -122,6 +122,7 @@ export const CAD_COMMANDS: readonly CadCommand[] = [
   { aliases: ['XCLIP', 'XC'], desc: 'Clip a reference', action: 'xclip' },
   { aliases: ['CROP', 'BCROP'], desc: 'Crop a block: cut it along an outline', tool: 'crop' },
   { aliases: ['LM', 'LAYER', 'LAYERMANAGER', 'LAYMAN', 'LA'], desc: 'Layer palette on or off', action: 'layerManager' },
+  { aliases: ['LAS', 'LAYERSTATE'], desc: 'Layer states: save and restore layers by name', action: 'layerStates' },
   { aliases: ['LAYER N', 'LAYER NEW', '-LAYER N'], desc: 'New layer', action: 'newLayer' },
   { aliases: ['CLAYER'], desc: 'Current layer (CLAYER and a name sets it)', action: 'clayer' },
   { aliases: ['LAYISO'], desc: 'Isolate the layers of the objects picked', action: 'layiso' },

@@ -33,12 +33,12 @@ describe('MV RMUs sheet', () => {
   it('lays out a section per loop with its RMUs, then the RMUs on no loop, a blank row and the total', () => {
     const s = buildMvRmuSheet(base);
     expect(types(s)).toEqual(['loop:LOOP-1', 'RMU-1', 'RMU-2', 'RMU-5', 'loop:LOOP-2', 'RMU-3', 'loop:', 'RMU-4', 'blank']);
-    expect(s.data[0].length).toBe(17);
-    expect(s.cols.map((c) => c.title)).toHaveLength(17);
+    expect(s.data[0].length).toBe(18);
+    expect(s.cols.map((c) => c.title)).toHaveLength(18);
     expect(s.groups.map((g) => g.colspan)).toEqual([3, 4, 3, 4, 3]);
     expect(s.data[0][0]).toBe('LOOP 1 — 11 kV · 3C × 240 mm² · 400 A');
     expect(s.data[6][0]).toBe('NO LOOP');
-    expect(s.merges.A1).toEqual([17, 1]);
+    expect(s.merges.A1).toEqual([18, 1]);
     expect(s.form.title).toBe('SCHEDULE OF RING MAIN UNITS');
     expect(s.form.supplyLine).toBe('11 kV · 2 LOOPS · 5 RMUs');
   });
@@ -66,34 +66,34 @@ describe('MV RMUs sheet', () => {
     expect(s.data[1][14]).toBe('12.4 / 20');
     expect(s.data[7][14]).toBe('12.4 / 10');
     expect(s.data[5][14]).toBe('12.4 / —');
-    expect(s.data[1][15]).toMatch(/^\d+\.\d \/ 400$/);
-    expect(s.data[5][15]).toBe('—'); // no transformer on Loop 2
+    expect(s.data[1][16]).toMatch(/^\d+\.\d \/ 400$/);
+    expect(s.data[5][16]).toBe('—'); // no transformer on Loop 2
   });
 
   it('says what is wrong in the status and counts the RMUs to check in the total', () => {
     const s = buildMvRmuSheet(base);
-    expect(s.data[1][16]).toBe('✓');
-    expect(s.data[7][16]).toBe('kA rating below the fault');
-    expect(s.data[5][16]).toBe('✓');
+    expect(s.data[1][17]).toBe('✓');
+    expect(s.data[7][17]).toBe('kA rating below the fault');
+    expect(s.data[5][17]).toBe('✓');
     expect(s.totals!.slice(0, 2)).toEqual(['TOTAL', '5 RMUs']);
     expect(s.totals![10]).toBe('4 of 6');
-    expect(s.totals![16]).toBe('1 to check');
+    expect(s.totals![17]).toBe('1 to check');
     expect(s.foot).toMatchObject({ rmus: 5, loops: 2, used: 4, teeOffs: 6, toCheck: 1 });
   });
 
   it('flags a loop with no normally open point once, on its last RMU in ring order', () => {
     const p: Project = { ...base, rmus: base.rmus!.map((r) => (r.name === 'RMU-2' ? { ...r, normallyOpen: undefined } : r)) };
     const s = buildMvRmuSheet(p);
-    expect(s.data[1][16]).toBe('✓');
-    expect(s.data[3][16]).toBe('no N/O in Loop 1');
-    expect(s.totals![16]).toBe('2 to check');
+    expect(s.data[1][17]).toBe('✓');
+    expect(s.data[3][17]).toBe('no N/O in Loop 1');
+    expect(s.totals![17]).toBe('2 to check');
   });
 
   it('flags too many transformers on the tee-offs and a low kV', () => {
     const p: Project = { ...base, boards: [...base.boards, tx('MDB-5', { rmu: 'RMU-2' }), tx('MDB-6', { rmu: 'RMU-2' })], rmus: base.rmus!.map((r) => (r.name === 'RMU-1' ? { ...r, ratedKv: 6.6 } : r)) };
     const s = buildMvRmuSheet(p);
-    expect(s.data[2][16]).toBe('too many tee-offs used');
-    expect(s.data[1][16]).toBe('kV below the supply');
+    expect(s.data[2][17]).toBe('too many tee-offs used');
+    expect(s.data[1][17]).toBe('kV below the supply');
   });
 
   it('greys the worked-out cells and says which cells can be edited', () => {

@@ -3,6 +3,8 @@ import type { Project } from '../types';
 import { FORM4_COLUMNS, FORM4_GROUPS, FORM4_REVISION, FORM4_SOURCE, FORM4_STACK, form4Selection, form4SizeText, sizeForm4, type Form4Counts } from '../calc/form4';
 import { form4DrawingSvg, form4Dxf } from '../diagram/form4Drawing';
 import { form4FromSld, isForm4Board } from '../model/form4Count';
+import { centreFigures } from '../docs/figureColumns';
+import { FIGURE_CSS } from '../docs/printStyles';
 import { safeFileName, savePdf, saveText } from '../util/files';
 import { esc } from '../docs/report';
 import { Page } from './ui';
@@ -58,9 +60,9 @@ export default function Form4Sizing({ project, boardId, tabs, onChange, onStatus
       const cols = FORM4_COLUMNS.filter((c) => c.group === g.id && (counts[c.id] ?? 0) > 0);
       return cols.length ? `<tr><td colspan="4"><b>${esc(g.label)}</b></td></tr>` + cols.map((c) => `<tr><td>${esc(c.label)}</td><td class="n">${counts[c.id]}</td><td>${c.widthMm ? `${c.widthMm} mm wide` : `${c.heightMm} mm high`}</td><td class="n">${(counts[c.id] ?? 0) * (c.widthMm ?? c.heightMm!)} mm</td></tr>`).join('') : '';
     }).join('');
-    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(panel)} Form-4 enclosure</title><style>
+    const html = centreFigures(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(panel)} Form-4 enclosure</title><style>
     @page { size: A4; margin: 14mm; } body { font: 10.5px/1.45 Arial, sans-serif; color: #111; } h1 { font-size: 16px; margin: 0 0 4px; } h2 { font-size: 12px; color: #000; border-bottom: 1px solid #000; margin: 12px 0 5px; }
-    table { width: 100%; border-collapse: collapse; } th, td { border: .2mm solid #999; padding: 3px 6px; text-align: left; } th { background: #f2f2f2; width: 34%; } thead th { background: #f2f2f2; color: #000; width: auto; text-align: center; } td.n { text-align: right; }
+    table { width: 100%; border-collapse: collapse; } th, td { border: .2mm solid #999; padding: 3px 6px; text-align: left; } th { background: #f2f2f2; width: 34%; } thead th { background: #f2f2f2; color: #000; width: auto; text-align: center; } ${FIGURE_CSS}
     .warn { color: #000; font-weight: 700; } svg { width: 100%; max-height: 120mm; color: #111; } .m { color: #555; } ul { margin: 4px 0; padding-left: 16px; }
     </style></head><body>
     <h1>${esc(project.name)} — ${esc(panel)} Form-4 enclosure size</h1><p class="m">${fmtDateLong(new Date())} · preliminary space estimate</p>
@@ -70,7 +72,7 @@ export default function Form4Sizing({ project, boardId, tabs, onChange, onStatus
     <h2>Front and plan views (illustrative, not a manufacturing drawing)</h2>${form4DrawingSvg(counts, r, true)}
     <h2>To confirm with the panel builder</h2><ul>${CONFIRM.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>
     <p class="warn">Preliminary space estimate. Busbar sizing, shipping splits, temperature rise (IEC 61439) and the panel builder's layout are separate checks.</p>
-    </body></html>`;
+    </body></html>`);
     const m = await savePdf(`${safeFileName(`${project.name} ${panel} Form-4 enclosure`)}.pdf`, html, { pageSize: 'A4', cssPages: true }, { output: 'enclosureReport', project });
     if (m) onStatus(m);
   }

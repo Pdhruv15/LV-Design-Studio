@@ -1,3 +1,4 @@
+import { centreFigures } from './figureColumns';
 import type { Project } from '../types';
 import { baselineOf } from '../model/designBaseline';
 import { impactBetween } from '../model/designImpact';
@@ -125,10 +126,10 @@ const tag = (b: Block): string => {
 /** Print-ready HTML (A4 landscape) for the PDF. Every user-entered text is escaped. */
 export function reviewHtml(doc: ReviewDoc): string {
   const frameCss = pageFrameCss({ company: doc.company, logo: doc.logo, projectName: doc.project, title: doc.title, footer: doc.frameFooter ?? doc.title, landscape: true });
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(doc.title)}</title><style>${REPORT_CSS}
+  return centreFigures(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(doc.title)}</title><style>${REPORT_CSS}
 ${frameCss}
 h2, h3, caption { break-after: avoid; } section { break-inside: auto; }</style></head><body>
 <h1>${esc(doc.title)}</h1><p class="sub">${esc(doc.project)}</p>
 ${doc.sections.map((s, i) => `<section><h2>${i + 1}. ${esc(s.title)}</h2>${s.blocks.map(tag).join('')}</section>`).join('\n')}
-<p class="note">${esc(doc.footer)}</p></body></html>`;
+<p class="note">${esc(doc.footer)}</p></body></html>`);
 }
