@@ -69,6 +69,14 @@ temperature coefficient. Skin and proximity effects are ignored.
 - **Incomer to a sub-board** (ENG-005): each phase conductor uses the downstream board's real and reactive power on that phase. ΔU% = L · (R · P/U0 + X · Q/U0) / n / U0 × 100, and the worst phase is used. For balanced load this equals the three-phase formula. It is a phase-conductor approximation, not an unbalanced load flow, and it ignores neutral displacement.
 - **Cumulative**: the drop at a feeder's end is the sum of the percentage drops of every incomer above it plus its own drop. This is a radial, first-order sum, not a load-flow solution.
 
+## Motor starting current against the breaker
+
+Starting current = full-load current (kW, power factor and board voltage, no demand factor) × the start multiple typed on the
+motor, else its starter's typical value. It is compared with the largest current at which the breaker is sure not to trip at
+once: 3 / 5 / 10 × In for MCB types B / C / D; for an adjustable MCCB or ACB the magnetic setting typed on the circuit, else
+10 × In, less 20 % tolerance. Reaching it marks the circuit "check". The first peak of the inrush, the star-delta changeover
+and the thermal trip during a long start are not checked: use the motor's and the breaker's own data.
+
 ## Short circuit — simplified IEC 60909-0, preliminary
 
 - **Transformer**: |Z| = U² · uk / S. It is split into R and X by the X/R ratio (default 5).

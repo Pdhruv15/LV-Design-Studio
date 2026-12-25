@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.609', date: '2026-12-25',
+    items: [
+      { title: 'Motor circuits: breaker against the starting current', text: 'The circuit checks now mark a motor whose starting current can trip its breaker at once, and Quick fix offers the next breaker that holds it. The start multiple comes from the motor or its starter; an adjustable breaker uses its magnetic setting less 20 %.' }
+    ]
+  },
+  {
     version: '2.595', date: '2026-12-24',
     items: [
       { title: 'Ribbon: fewer repeated buttons', text: 'Design CAD is off Stages, Concept: use the Design CAD tab. Sheets is off Stages, Schematic: use the SLD tab. Enclosure is off the SLD tab: use the Load schedule tab, or Enclosure sizing in the board panel. The pages are unchanged.' }
