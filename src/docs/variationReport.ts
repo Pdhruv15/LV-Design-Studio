@@ -77,7 +77,7 @@ export function buildVariationHtml(project: Project, o: VariationDocOptions = {}
     <table class="kv" style="margin-bottom:4mm"><tbody>${rows.filter(([, x]) => x).map(([k, x]) => `<tr><td>${k}</td><td>${x}</td></tr>`).join('')}</tbody></table>
     <table class="b"><colgroup><col style="width:18mm"><col><col style="width:10mm"><col style="width:13mm"><col style="width:13mm"><col style="width:21mm"><col style="width:24mm"></colgroup>
       <thead><tr><th>Item</th><th>Description</th><th>Unit</th><th>Add<br>(+)</th><th>Omit<br>(−)</th><th>Rate</th><th>Amount<br>(${esc(cur)})</th></tr></thead>
-      <tbody>${v.lines.length ? v.lines.map((l) => `<tr><td class="c">${esc(l.no)}</td><td>${esc(l.description)}<div class="ref">${esc([l.basis ?? (l.key ? 'Contract rate' : 'New rate'), l.key ? `BOQ item ${l.no}` : ''].filter(Boolean).join(' · '))}</div></td><td class="c">${esc(l.unit)}</td><td class="n">${qty(l.add)}</td><td class="n">${qty(l.omit)}</td><td class="n">${m2(l.rate)}</td><td class="n">${signed(lineAmount(l)) || '0.00'}</td></tr>`).join('') : '<tr><td></td><td colspan="6"><i>No lines</i></td></tr>'}</tbody>
+      <tbody>${v.lines.length ? v.lines.map((l) => `<tr><td class="c">${esc(l.no)}</td><td>${esc(l.description)}<div class="ref">${esc([l.basis ?? (l.key ? 'Contract rate' : 'New rate'), l.key ? `BOQ item ${l.no}` : ''].filter(Boolean).join(' · '))}</div></td><td class="c">${esc(l.unit)}</td><td class="n qty">${qty(l.add)}</td><td class="n qty">${qty(l.omit)}</td><td class="n">${m2(l.rate)}</td><td class="n">${signed(lineAmount(l)) || '0.00'}</td></tr>`).join('') : '<tr><td></td><td colspan="6"><i>No lines</i></td></tr>'}</tbody>
       <tbody class="tot"><tr><td></td><td colspan="5">Additions</td><td class="n">${m2(additionsOf(v))}</td></tr>
       <tr><td></td><td colspan="5">Omissions</td><td class="n">${signed(-omissionsOf(v)) || '0.00'}</td></tr></tbody>
       <tbody class="gt"><tr><td></td><td colspan="5">NET VALUE OF THIS VARIATION (excluding VAT)</td><td class="n">${signed(netOf(v)) || '0.00'}</td></tr></tbody>
@@ -94,7 +94,7 @@ export function buildVariationHtml(project: Project, o: VariationDocOptions = {}
 
   const body = `${showRegister ? register : ''}${sheets.map((v, i) => sheet(v, i === 0)).join('')}`;
   const title = showRegister ? 'Variation register' : sheets.length === 1 ? `Variation order ${sheets[0].id}` : 'Variation orders';
-  return printDoc(project, { title: `${project.name} — ${title}`, headRight: showRegister ? 'VARIATION REGISTER' : 'VARIATION ORDER', footer, body })
+  return printDoc(project, { title: `${project.name} — ${title}`, headRight: showRegister ? 'VARIATION REGISTER' : 'VARIATION ORDER', footer, body, priced: true })
     .replace('</style>', '.account tbody:first-of-type tr:first-child td { border-top: 0.4pt solid #000; }</style>');
 }
 

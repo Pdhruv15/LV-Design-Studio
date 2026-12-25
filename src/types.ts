@@ -566,6 +566,23 @@ export interface MvLoop {
   cable?: string;
   /** Total ring cable length (m), optional. */
   lengthM?: number;
+  /** Cable between two neighbouring points of the loop, where typed (src/calc/mvRing.ts). */
+  sections?: MvLoopSection[];
+}
+
+/** One cable section of an MV loop, found by its two ends: an RMU name, `tx:<board id>` for a transformer with no RMU,
+ * or '' for the supply. A blank field takes its default: an equal share of the loop's length, the loop's cable and rating,
+ * R and X of the size. */
+export interface MvLoopSection {
+  from: string;
+  to: string;
+  lengthM?: number;
+  csaMm2?: number;
+  metal?: 'cu' | 'al';
+  ratedA?: number;
+  /** Typed over the size's values, ohm/km (R at 20 °C). */
+  rOhmPerKm?: number;
+  xOhmPerKm?: number;
 }
 
 /** RMU switching ways: R ring load-break switch, T transformer tee-off. */

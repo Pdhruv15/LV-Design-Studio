@@ -48,7 +48,7 @@ describe('cable and equipment schedules', () => {
     expect(String(row[col('Iz (A)')])).toBe(String(fig.current(r.ampacity)));
     expect(String(row[col('Vd cable (%)')])).toBe(String(fig.pct(r.vdPct)));
     expect(String(row[col('Vd total (%)')])).toBe(String(fig.pct(r.vdTotalPct)));
-    expect(scheduleHtml(project, cable, 'Cable schedule')).toContain(`<td class="n">${fig.current(r.ib)}</td>`);
+    expect(scheduleHtml(project, cable, 'Cable schedule')).toMatch(new RegExp(`<td class="n"(?: style="--[^"]*")?>${fig.current(r.ib)}</td>`));
   });
 
   it('keep ratings and lengths as written', () => {
