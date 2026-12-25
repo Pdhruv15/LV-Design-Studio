@@ -1471,6 +1471,9 @@ export interface EarthingPlan {
   tests?: Record<string, { date?: string; by?: string }>;
   electrodeM?: number; // electrode length (m), default 3
   conductorMm2?: number; // pit link / earth conductor (mm² Cu), default 70
+  /** Protective conductor from a transformer / generator star point to the MET of its board (mm² Cu); absent = calculated. */
+  txPeMm2?: number;
+  genPeMm2?: number;
   /** Metal parts bonded to each main earth bar (shown on the schematic); default room earth bar, containment, pipework, ductwork. */
   bonding?: string[];
   /** Earth riser conductor up each building's riser shaft, bar to bar (earth riser sheet); default 1C 95 mm² G/Y PVC earth cable. */
