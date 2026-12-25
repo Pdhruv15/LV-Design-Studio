@@ -175,6 +175,7 @@ describe('DB riser by level', () => {
     expect(refLines({ ids: ['D1', 'D2', 'D3', 'D4', 'D5'] })).toEqual(['D1 … D5']);
     const svg = dbRiserDrawing(tower(), B).svg;
     expect(svg).toContain('DB-0a … DB-0b');
+    expect(svg).toContain('SMDB-0 … 3'); // the board heading its own panels names its last floor too
     expect(svg).not.toContain('×2<');
   });
 
@@ -201,12 +202,13 @@ describe('DB riser by level', () => {
     const acb = tower(2, (boards) => { boards.find((b) => b.id === 'EMDB-1')!.standby = { kva: 800, changeover: 'ACB' }; });
     const s = dbRiserDrawing(acb, B).svg;
     expect(s).toContain('interlock');
+    expect(s).toMatch(/ACB \d+ A</);
     expect(s).not.toContain('ATS 1000');
     // Its own transformer instead of a feed from a panel.
     const own = tower(2, (boards) => { const e = boards.find((b) => b.id === 'EMDB-1')!; e.upstreamId = undefined; e.sourceKva = 1000; });
     own.feeders = own.feeders.filter((f) => f.feedsBoardId !== 'EMDB-1');
     const o = dbRiserDrawing(own, B).svg;
-    expect(o).toContain('TX-EMDB-1');
+    expect(o).toContain('TX-1'); // as on the single line diagram
     expect(o).not.toContain('Mains from');
   });
 

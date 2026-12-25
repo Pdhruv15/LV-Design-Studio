@@ -297,6 +297,8 @@ export interface Feeder {
   cpcMm2?: number; // protective (earth) conductor size; default per IEC 60364-5-54 Table 54.2
   /** IEC 60364-5-52 reference installation method; blank = E (free air / on a tray). */
   installMethod?: import('./calc/cableTable').InstallMethod;
+  /** Other loaded cables touching this circuit's cable, for the grouping factor (blank = none; a cable tray route has its own count). */
+  touchingCables?: number;
   componentId?: string; // made from a user component (edits to the component update it)
   componentValues?: Record<string, number>; // this copy's values of the component's inputs
   standbyUnit?: boolean;

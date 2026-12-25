@@ -30,7 +30,7 @@ export function cableBuildText(c: CableBuild): string {
   const d = cableTypeDef(c.type);
   const ins = c.type === 'XLPE/PVC/SWA' || c.type === 'XLPE/SWA/PVC' ? SWA : d.value;
   const main = `${c.runs > 1 ? `${c.runs}x` : ''}${c.cores}C ${c.csa}mm² Cu ${ins}`;
-  return c.ecc ? `${main} + 1C ${c.ecc}mm² Cu/PVC G/Y AS ECC` : main;
+  return c.ecc ? `${main} + ${c.runs > 1 ? `${c.runs}x` : ''}1C ${c.ecc}mm² Cu/PVC G/Y AS ECC` : main;
 }
 
 /** The built-in list (written into CableSchedule.xlsx when it's created):

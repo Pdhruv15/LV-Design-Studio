@@ -31,7 +31,7 @@ const CSS = `
   figure.blk { margin: 8px 0 10px 46px; } figure.blk.brk { break-before: page; } figure.blk.pic { break-inside: avoid; }
   figure.blk figcaption { font-size: 9pt; font-weight: 700; margin: 0 0 3px; } figure.blk.pic figcaption { margin: 3px 0 0; }
   figure.blk img { display: block; height: auto; }
-  table.tb { border-collapse: collapse; width: 100%; font-size: 9pt; } table.tb th, table.tb td { border: 0.4pt solid #000; padding: 1.2mm 1.8mm; text-align: left; vertical-align: top; }
+  table.tb { border-collapse: collapse; width: 100%; font-size: 9pt; } table.tb th, table.tb td { border: 0.4pt solid #000; padding: 1.2mm 1.8mm; text-align: left; vertical-align: middle; } table.tb th { text-align: center; }
   table.tb thead { display: table-header-group; } table.tb tr { break-inside: avoid; }
   @page cover { margin: 18mm; @top-left { content: none; } @top-center { content: none; } @top-right { content: none; } @bottom-left { content: none; } @bottom-center { content: none; } @bottom-right { content: none; } }
   .cover { page: cover; display: flex; flex-direction: column; }
@@ -40,7 +40,7 @@ const CSS = `
   .cover .cmid { flex: 1; display: flex; flex-direction: column; justify-content: center; }
   .cover .k { font-size: 9pt; letter-spacing: .2em; text-transform: uppercase; }
   .cover h1 { font-size: 26pt; margin: 3mm 0 2mm; } .cover .pn { font-size: 14pt; margin-bottom: 3mm; }
-  table.rev { border-collapse: collapse; width: 100%; font-size: 9pt; margin-top: 6mm; } table.rev th, table.rev td { border: 0.4pt solid #000; padding: 1.4mm 2mm; text-align: left; vertical-align: top; }
+  table.rev { border-collapse: collapse; width: 100%; font-size: 9pt; margin-top: 6mm; } table.rev th, table.rev td { border: 0.4pt solid #000; padding: 1.4mm 2mm; text-align: left; vertical-align: middle; } table.rev th { text-align: center; } .cover table.rev td:nth-child(1), .cover table.rev td:nth-child(2) { text-align: center; white-space: nowrap; }
   .cnote { font-size: 9pt; margin-top: 5mm; }
   .cl { display: grid; grid-template-columns: 46px 1fr; gap: 4px; margin: 3px 0; break-inside: avoid; }
   .cl.h { font-weight: 700; margin-top: 10px; break-after: avoid; } .cl.n { font-style: italic; }

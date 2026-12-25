@@ -412,11 +412,11 @@ function billRow(it: PricedItem, number: string, mark?: Mark): string {
     : m2(it.amount);
   const makes = [it.specRef ? `Spec ${it.specRef}` : '', it.makes ? `Makes: ${it.makes}` : ''].filter(Boolean).join(' · ');
   const notes = [mark ? escH(`Rev ${mark.rev}: ${changeNote(mark.change, m2, qtyH)}`) : '', escH(makes), itemNotes(it)].filter(Boolean).join(' · ');
-  return `<tr${mark ? ' class="chg"' : ''}><td>${mark ? `${tri(mark.rev)} ` : ''}${escH(number)}</td><td>${escH(it.description)}${it.source === 'typical' ? '<sup>†</sup>' : ''}${notes ? `<div class="ref">${notes}</div>` : ''}</td><td class="c">${escH(it.unit)}</td><td class="n">${valid ? qtyH(it.qty) : '<i>Invalid</i>'}</td><td class="n">${rate(supplyCharge(it), it.supplyRateMissing, it.rate)}</td><td class="n">${rate(installCharge(it), it.installRateMissing, it.labour)}</td><td class="n">${amount}</td></tr>`;
+  return `<tr${mark ? ' class="chg"' : ''}><td class="c">${mark ? `${tri(mark.rev)} ` : ''}${escH(number)}</td><td>${escH(it.description)}${it.source === 'typical' ? '<sup>†</sup>' : ''}${notes ? `<div class="ref">${notes}</div>` : ''}</td><td class="c">${escH(it.unit)}</td><td class="n">${valid ? qtyH(it.qty) : '<i>Invalid</i>'}</td><td class="n">${rate(supplyCharge(it), it.supplyRateMissing, it.rate)}</td><td class="n">${rate(installCharge(it), it.installRateMissing, it.labour)}</td><td class="n">${amount}</td></tr>`;
 }
 
 /** An item omitted in the revision shown: struck through, kept under its number. */
-const omittedRow = (m: Mark) => `<tr class="chg"><td>${tri(m.rev)} ${escH(m.change.no)}</td><td><s>${escH(m.change.description)}</s><div class="ref">${escH(`Rev ${m.rev}: ${changeNote(m.change, m2, qtyH)}`)}</div></td><td class="c">${escH(m.change.unit)}</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td class="n"><i>Omitted</i></td></tr>`;
+const omittedRow = (m: Mark) => `<tr class="chg"><td class="c">${tri(m.rev)} ${escH(m.change.no)}</td><td><s>${escH(m.change.description)}</s><div class="ref">${escH(`Rev ${m.rev}: ${changeNote(m.change, m2, qtyH)}`)}</div></td><td class="c">${escH(m.change.unit)}</td><td class="n">—</td><td class="n">—</td><td class="n">—</td><td class="n"><i>Omitted</i></td></tr>`;
 
 /** Outline of the PDF BOQ (bookmarks), from the pages its anchors landed on. */
 export const boqBookmarks = (bom: PricedBom) => (pages: Record<string, number>): { title: string; page: number }[] => [
@@ -523,7 +523,7 @@ export function buildBoqHtml(project: Project, bom: PricedBom, list?: PriceList,
     <table class="grid"><thead><tr><th style="width:12mm">Rev</th><th style="width:24mm">Date</th><th>Description</th><th style="width:25mm">Prepared</th><th style="width:25mm">Checked</th><th style="width:25mm">Approved</th></tr></thead>
       <tbody>${revisions.map((r, i) => {
         const last = i === revisions.length - 1;
-        return `<tr><td>${escH(r.id)}</td><td>${escH(shortDate(r.date))}</td><td>${escH(r.description)}</td><td class="sig">${escH((last ? d.preparedBy : undefined) ?? r.by ?? '')}</td><td>${escH(last ? d.checkedBy ?? '' : '')}</td><td>${escH(last ? d.approvedBy ?? '' : '')}</td></tr>`;
+        return `<tr><td class="c">${escH(r.id)}</td><td class="c nw">${escH(shortDate(r.date))}</td><td>${escH(r.description)}</td><td class="sig">${escH((last ? d.preparedBy : undefined) ?? r.by ?? '')}</td><td>${escH(last ? d.checkedBy ?? '' : '')}</td><td>${escH(last ? d.approvedBy ?? '' : '')}</td></tr>`;
       }).join('')}</tbody></table>
   </section>`;
 
@@ -562,7 +562,7 @@ export function buildBoqHtml(project: Project, bom: PricedBom, list?: PriceList,
     <h3>Changed items</h3>
     ${state.changes.length ? `<table class="b"><colgroup><col style="width:13mm"><col><col style="width:20mm"><col style="width:22mm"><col style="width:36mm"><col style="width:24mm"></colgroup>
       <thead><tr><th>Item</th><th>Description</th><th>Change</th><th>Qty<br>was → now</th><th>Rate<br>was → now</th><th>Amount<br>change</th></tr></thead>
-      <tbody>${state.changes.map((c) => `<tr><td>${escH(c.no)}</td><td>${c.kinds.includes('omitted') ? `<s>${escH(c.description)}</s>` : escH(c.description)}</td><td>${escH(c.kinds.map((k) => CHANGE_LABEL[k]).join(', '))}</td><td class="n">${c.before ? qtyH(c.before.qty) : '—'} → ${c.after ? qtyH(c.after.qty) : '—'}</td><td class="n">${lineRate(c.before)} → ${lineRate(c.after)}</td><td class="n">${c.delta ? signed(c.delta) : '—'}</td></tr>`).join('')}</tbody>
+      <tbody>${state.changes.map((c) => `<tr><td class="c">${escH(c.no)}</td><td>${c.kinds.includes('omitted') ? `<s>${escH(c.description)}</s>` : escH(c.description)}</td><td>${escH(c.kinds.map((k) => CHANGE_LABEL[k]).join(', '))}</td><td class="n">${c.before ? qtyH(c.before.qty) : '—'} → ${c.after ? qtyH(c.after.qty) : '—'}</td><td class="n">${lineRate(c.before)} → ${lineRate(c.after)}</td><td class="n">${c.delta ? signed(c.delta) : '—'}</td></tr>`).join('')}</tbody>
       <tbody class="tot"><tr><td></td><td colspan="4">Net change of the items</td><td class="n">${signed(state.changes.reduce((a, c) => a + c.delta, 0))}</td></tr></tbody></table>` : '<p>No item changed; only markup, discount or VAT differ — see the totals below.</p>'}
     <h3>Bill totals</h3>
     <table class="b"><colgroup><col style="width:13mm"><col><col style="width:30mm"><col style="width:30mm"><col style="width:26mm"></colgroup>
@@ -572,7 +572,7 @@ export function buildBoqHtml(project: Project, bom: PricedBom, list?: PriceList,
       ${prev.vat || bom.vat ? `<tbody class="gt"><tr><td></td><td>Grand total including VAT</td><td class="n">${m2(prev.grandTotal)}</td><td class="n">${m2(bom.grandTotal)}</td><td class="n">${signed(bom.grandTotal - prev.grandTotal)}</td></tr></tbody>` : ''}</table>
     <h3>BOQ revision history</h3>
     <table class="grid hist"><thead><tr><th style="width:11mm">Rev</th><th style="width:24mm">Date</th><th>Description</th><th style="width:19mm">Design rev</th><th style="width:30mm">Total excl. VAT</th><th style="width:14mm">By</th></tr></thead>
-      <tbody>${history.map((r) => `<tr><td>${escH(r.id)}</td><td>${escH(r.date)}</td><td>${escH(r.description)}</td><td>${escH(r.designRev ?? '—')}</td><td class="n">${m2(r.total)}</td><td>${escH(r.by ?? '')}</td></tr>`).join('')}</tbody></table>
+      <tbody>${history.map((r) => `<tr><td class="c">${escH(r.id)}</td><td class="c nw">${escH(r.date)}</td><td>${escH(r.description)}</td><td>${escH(r.designRev ?? '—')}</td><td class="n">${m2(r.total)}</td><td>${escH(r.by ?? '')}</td></tr>`).join('')}</tbody></table>
   </section>` : '';
 
   const makes = project.boq?.makes;
@@ -581,7 +581,7 @@ export function buildBoqHtml(project: Project, bom: PricedBom, list?: PriceList,
   const bills = `<section class="page">${general ? `<h3>General preamble</h3><p class="pre">${escH(general)}</p>` : ''}<table class="b bill"><colgroup><col style="width:16mm"><col><col style="width:11mm"><col style="width:15mm"><col style="width:20mm"><col style="width:20mm"><col style="width:25mm"></colgroup>
     <thead><tr><th>Item</th><th>Description</th><th>Unit</th><th>Qty</th><th>Supply<br>rate</th><th>Install<br>rate</th><th>Amount<br>(${escH(cur)})</th></tr></thead>
     ${billSections.map((s) => `
-      <tbody class="sec" id="${billId(s.section)}"><tr><td>${escH(s.section)}</td><td colspan="6">BILL ${escH(s.section)} — ${escH(s.title.toUpperCase())}</td></tr></tbody>${sectionPreamble(s.section)}
+      <tbody class="sec" id="${billId(s.section)}"><tr><td class="c">${escH(s.section)}</td><td colspan="6">BILL ${escH(s.section)} — ${escH(s.title.toUpperCase())}</td></tr></tbody>${sectionPreamble(s.section)}
       <tbody>${s.items.length || s.omitted.length ? [...s.items.map((it, i) => billRow(it, it.no ?? `${s.section}.${i + 1}`, marks.get(it.key))), ...s.omitted.map(omittedRow)].join('') : '<tr><td></td><td colspan="6"><i>No items</i></td></tr>'}</tbody>
       <tbody class="tot"><tr><td></td><td colspan="5">Total Bill ${escH(s.section)} carried to grand summary</td><td class="n">${m2(s.amount)}</td></tr></tbody>`).join('')}
   </table></section>`;

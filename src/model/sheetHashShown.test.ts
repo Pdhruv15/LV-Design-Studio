@@ -59,7 +59,7 @@ describe('sheet fingerprints cover the calculated values a sheet prints', () => 
     const v3 = { ...sheet, issuedHash: 'x', issuedHashV: 3 };
     expect(sheetHash(moved, set, v3)).toBe(sheetHash(ring, set, v3));
     // Without RMU or substation names the fingerprint is as before.
-    expect(sheetHash(sampleProject, set, sheet)).toBe(sheetHash(sampleProject, set, { ...sheet, issuedHash: 'x', issuedHashV: 3 }));
+    expect(sheetHash(sampleProject, set, { ...sheet, issuedHash: 'x', issuedHashV: 4 })).toBe(sheetHash(sampleProject, set, { ...sheet, issuedHash: 'x', issuedHashV: 3 }));
   });
 
   it('a sheet issued before version 2 keeps its fingerprint (not flagged by the new fields)', () => {
@@ -74,5 +74,15 @@ describe('sheet fingerprints cover the calculated values a sheet prints', () => 
     expect(issued.sheets[0].issuedHashV).toBe(SHEET_HASH_V);
     expect(sheetChecks(sampleProject, issued).some((x) => x.text.includes('changed since'))).toBe(false);
     expect(sheetChecks(moreLoad, issued).some((x) => x.text.includes('changed since'))).toBe(true);
+  });
+
+  it('system sheet: a load added on a panel of another sheet changes the riser it prints', () => {
+    const r = { id: 'BR', name: 'Riser', sourceBoardId: 'MDB-1', material: 'cu' as const, feedM: 10, floorHeightM: 4, offsetFloors: 1, elementM: 3, elbows: 2, floors: [{ id: 'L1', name: 'L1', kw: 100, pf: 0.9 }] };
+    const p = (kw: number): Project => ({ ...sampleProject, busRisers: [{ ...r, floors: [{ ...r.floors[0], kw }] }] });
+    const sheet: DrawingSheet = { id: 'sld', number: 'E-SLD-002', title: 'MDB-1', kind: 'system', boards: ['MDB-1'], size: 'auto' };
+    const set = { ...empty, sheets: [sheet] };
+    expect(sheetHash(p(100), set, sheet)).not.toBe(sheetHash(p(400), set, sheet));
+    const v4 = { ...sheet, issuedHash: 'x', issuedHashV: 4 }; // issued before: not flagged by the new values
+    expect(sheetHash(p(100), set, v4)).toBe(sheetHash(p(400), set, v4));
   });
 });

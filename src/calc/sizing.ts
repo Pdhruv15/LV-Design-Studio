@@ -2,7 +2,8 @@ import { GENERATOR_KVA } from './sizeLists';
 import { boardVoltageV, breakerSideRatio } from './boardVoltage';
 import { vdEvaluator, feederRating, izEvaluator, designCurrentA, trayFactorOf, evaluateFeeder, faultWithUnits, feederStartZ, runsOf, selectCableRuns, sourceAssumed, upstreamVoltageDropPct, voltageDropPct } from './electrical';
 import { boardTotals, loadTypeOf } from './summary';
-import { breakerTypeOf } from './earthing';
+import { breakerTypeOf, evaluateEarthing } from './earthing';
+import { cables, cpcOf } from './cableTable';
 import { isMotor, motorStartDipPct, runningKva, startingKva } from './motor';
 import { generatorFor } from '../database/catalog';
 import { settingsOf, type Board, type BreakerType, type Feeder, type Project } from '../types';
@@ -231,6 +232,8 @@ export interface Recommendation {
   cableCsaMm2?: number;
   /** Cable runs in parallel for cableCsaMm2. */
   parallel?: number;
+  /** Earth conductor for the earth fault, when the size that follows from the cable is too small. */
+  cpcMm2?: number;
   /** The feeder's remarks after sizing: a limit remark ("DEWA Table 3: …") is added, replaced or cleared; the user's own are kept. */
   remarks?: string;
   changed: boolean;
@@ -240,6 +243,30 @@ export interface Recommendation {
 /** 'fix' only upsizes what fails a criterion and keeps anything already
  * adequate; 'optimise' also downsizes oversized breakers, Icu and cables. */
 export type SelectionMode = 'fix' | 'optimise';
+
+/** The sized circuit's cable and earth conductor made large enough for an earth fault at its far end (IEC 60364-4-41 411.4
+ * and 60364-5-54 543.1.2): first the cable goes up, same runs, until the device disconnects in time (a larger cable has a
+ * lower loop impedance); then the earth conductor until it carries the fault. Undefined when nothing has to change or the
+ * loop is not known. `unmet`: no size disconnects in time, so the circuit needs earth leakage protection. */
+function forEarthFault(project: Project, sized: Feeder, allow?: (csa: number, runs: number) => boolean): { csaMm2?: number; cpcMm2?: number; unmet?: boolean } | undefined {
+  if (sized.busduct || sized.kvar || sized.generation) return undefined;
+  const first = evaluateEarthing(project, sized);
+  if (first.sourceMissing || first.lengthMissing) return undefined;
+  let f = sized, r = first;
+  if (r.disconnection === 'bad') {
+    const larger = cables().filter((c) => c.csaMm2 > sized.cableCsaMm2 && (!allow || allow(c.csaMm2, runsOf(sized))));
+    for (const c of larger) {
+      const x = { ...sized, cableCsaMm2: c.csaMm2, cpcMm2: undefined }, rx = evaluateEarthing(project, x);
+      if (rx.disconnection !== 'bad') { f = x; r = rx; break; }
+    }
+    if (r.disconnection === 'bad') return { unmet: true };
+  }
+  if (r.adiabatic === 'bad') {
+    const cpc = cables().find((c) => c.csaMm2 > cpcOf(f) && evaluateEarthing(project, { ...f, cpcMm2: c.csaMm2 }).adiabatic !== 'bad');
+    if (cpc) f = { ...f, cpcMm2: cpc.csaMm2 };
+  }
+  return f === sized ? undefined : { ...(f.cableCsaMm2 !== sized.cableCsaMm2 ? { csaMm2: f.cableCsaMm2 } : {}), ...(f.cpcMm2 !== sized.cpcMm2 && f.cpcMm2 ? { cpcMm2: f.cpcMm2 } : {}) };
+}
 
 export function recommend(project: Project, f: Feeder, mode: SelectionMode = 'fix'): Recommendation {
   const ib = designCurrentA(f, project);
@@ -281,7 +308,7 @@ export function recommend(project: Project, f: Feeder, mode: SelectionMode = 'fi
     feederRating(project, f).iz >= Math.max(ib, breakerRatingA / ratio) &&
     voltageDropPct(f, project) <= budget + 1e-9 &&
     (!allow || allow(f.cableCsaMm2, runsOf(f)));
-  const cableCsaMm2 = keep ? f.cableCsaMm2 : minCable?.csaMm2;
+  let cableCsaMm2 = keep ? f.cableCsaMm2 : minCable?.csaMm2;
   const parallel = keep ? runsOf(f) : minCable?.runs;
   // Remark when the limits, not the calculation, set the size; cleared when they no longer do.
   const byCalc = allow && !keep && minCable ? select() : undefined;
@@ -290,12 +317,22 @@ export function recommend(project: Project, f: Feeder, mode: SelectionMode = 'fi
     : undefined;
   const remarks = keep ? f.remarks : isLimitRemark(f.remarks, projectLimitsOf(project)) ? limitRemark : !f.remarks?.trim() ? limitRemark ?? f.remarks : f.remarks;
 
+  const byFault = breakerRatingA && cableCsaMm2
+    ? forEarthFault(project, applyRecommendation(f, { feeder: f, ib, breakerRatingA, breakerType, breakerIcuKa, cableCsaMm2, parallel, remarks, changed: false }), allow)
+    : undefined;
+  if (byFault?.csaMm2) cableCsaMm2 = byFault.csaMm2;
+  const cpcMm2 = byFault?.cpcMm2;
+  const faultNote = byFault?.unmet ? 'Earth fault: no cable size disconnects in time — add earth leakage protection'
+    : byFault?.csaMm2 ? `Cable raised to ${byFault.csaMm2} mm² for the earth fault${cpcMm2 ? `, earth conductor ${cpcMm2} mm²` : ''}`
+      : cpcMm2 ? `Earth conductor ${cpcMm2} mm² for the earth fault` : undefined;
+
   const note = !breakerRatingA
     ? 'Current above the largest standard breaker'
     : !cableCsaMm2
       ? `No cable fits, even ${ib > 1000 ? 8 : 4} runs of 300 mm² — shorten the run, split the load or use busbar trunking`
       : limitRemark
         ? limitRemark
+        : faultNote ? faultNote
         : parallel && parallel > 1 && parallel !== runsOf(f)
           ? `${parallel} cables in parallel`
           : undefined;
@@ -305,8 +342,9 @@ export function recommend(project: Project, f: Feeder, mode: SelectionMode = 'fi
     (cableCsaMm2 !== undefined && cableCsaMm2 !== f.cableCsaMm2) ||
     (parallel !== undefined && parallel !== runsOf(f)) ||
     breakerType !== current ||
+    (cpcMm2 !== undefined && cpcMm2 !== cpcOf(f)) ||
     (remarks ?? '') !== (f.remarks ?? '');
-  return { feeder: f, ib, breakerRatingA, breakerType, breakerIcuKa, cableCsaMm2, parallel, remarks, changed, note };
+  return { feeder: f, ib, breakerRatingA, breakerType, breakerIcuKa, cableCsaMm2, parallel, ...(cpcMm2 !== undefined ? { cpcMm2 } : {}), remarks, changed, note };
 }
 
 export function applyRecommendation(f: Feeder, r: Recommendation): Feeder {
@@ -318,7 +356,7 @@ export function applyRecommendation(f: Feeder, r: Recommendation): Feeder {
     parallel: r.parallel !== undefined ? (r.parallel > 1 ? r.parallel : undefined) : f.parallel,
     breakerType: r.breakerType,
     remarks: r.remarks,
-    cpcMm2: r.cableCsaMm2 && r.cableCsaMm2 !== f.cableCsaMm2 ? undefined : f.cpcMm2 // re-derive CPC for a new cable size
+    cpcMm2: r.cpcMm2 ?? (r.cableCsaMm2 && r.cableCsaMm2 !== f.cableCsaMm2 ? undefined : f.cpcMm2) // re-derive CPC for a new cable size
   };
 }
 

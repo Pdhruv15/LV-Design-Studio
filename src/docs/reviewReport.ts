@@ -6,7 +6,7 @@ import { CATEGORY_LABEL, needsReReview, refState, reviewSummary, SEVERITY_LABEL,
 import { describeOp, STATUS_LABEL as MOD_STATUS } from '../model/designChanges';
 import { fmtDate, fmtDateLong } from '../util/format';
 import { docFooter, pageFrameCss } from './printDoc';
-import { dropBlankColumns, esc, REPORT_CSS } from './report';
+import { columnClass, dropBlankColumns, esc, REPORT_CSS } from './report';
 
 /** The design review report as a plain document model (sections of paragraphs, bullets and tables), rendered to PDF
  * (HTML) and to Word from the same data, so both always agree. It is built from one frozen copy of the project; missing
@@ -117,7 +117,9 @@ const tag = (b: Block): string => {
   if (b.kind === 'para') return `<p${b.muted ? ' class="note"' : ''}>${esc(b.text)}</p>`;
   if (b.kind === 'bullets') return `<ul>${b.items.map((i) => `<li>${esc(i)}</li>`).join('')}</ul>`;
   const { headers, rows } = dropBlankColumns(b.headers, b.rows);
-  return `<table><thead><tr>${headers.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  const cls = headers.map((h, i) => columnClass(h, rows, i));
+  const cg = headers.length === 2 ? '<colgroup><col style="width:60mm"><col></colgroup>' : '';
+  return `<table>${cg}<thead><tr>${headers.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, i) => `<td${cls[i] ? ` class="${cls[i]}"` : ''}>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
 };
 
 /** Print-ready HTML (A4 landscape) for the PDF. Every user-entered text is escaped. */

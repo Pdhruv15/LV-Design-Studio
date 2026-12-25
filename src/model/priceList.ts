@@ -72,6 +72,8 @@ function typicalRate(kind: string, a: string[]): number | undefined {
     case 'voltmeter-ss': return 300;
     case 'lamps-ryb': return 120;
     case 'kwh': return a[0] === 'CT' ? 1200 : a[0] === '3-PH' ? 650 : 250;
+    case 'board-inc': return a[0] === 'ISOL' ? 150 + 2 * (n(1) || 0) : breakerRateAed(n(1));
+    case 'starter': return 250 + ({ DOL: 30, SD: 45, SS: 120, VFD: 250 }[a[0]] ?? 30) * (n(1) || 0);
     case 'iso': return 150 + 2 * (n(0) || 0);
     case 'ats': return 2500 + 15 * (n(0) || 0);
     case 'acb-il': return breakerRateAed(n(0) || 1600) + breakerRateAed(n(1) || n(0) || 1600) + 3000;
@@ -99,6 +101,7 @@ function typicalRate(kind: string, a: string[]): number | undefined {
     case 'pv-ac-isol': return 150 + 2 * (n(0) || 0);
     // Panels and conductor-metre wiring always need a real quote (no starting rate).
     case 'cpc': case 'ecc': return perM(n(0));
+    case 'cpc-fr': case 'ecc-fr': return 2 * (perM(n(0)) ?? 0) || undefined; // fire-rated insulation
     case 'gland': return GLAND_AED[a[0]];
     case 'lug': return Number.isFinite(n(0)) ? 1.5 + 0.1 * n(0) : undefined;
     default: return undefined;

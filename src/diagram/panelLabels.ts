@@ -55,7 +55,7 @@ export function cableLines(project: Project, f: Feeder, cableRefs = false): [str
   const t = cableTypeOf(project, f), runs = runsOf(f) > 1 ? `${runsOf(f)}×` : '';
   return cableRefs
     ? [`${runs}${f.cores}C ${f.cableCsaMm2}mm²${t.fireRated ? ' *' : ''}`, `${f.lengthM}m`]
-    : [`${runs}${f.cores}C ${f.cableCsaMm2}mm² CU/${t.code}`, `${t.armoured ? `+1C ${cpcOf(f)}mm² ECC · ` : ''}${f.lengthM}m`];
+    : [`${runs}${f.cores}C ${f.cableCsaMm2}mm² CU/${t.code}`, `${t.armoured ? `+${runs}1C ${cpcOf(f)}mm² ECC · ` : ''}${f.lengthM}m`];
 }
 
 /** How far right of its line a way's labels reach: breaker, breaking capacity, cable and isolator (results are left

@@ -198,8 +198,8 @@ export function packageCoverHtml(project: Project, m: PackageMeta, parts: Packag
   .logo { max-height: 14mm; max-width: 55mm; flex: none; }
   h2 { font-size: 9pt; color: ${PRINT.ink}; border-bottom: ${PRINT.thin} solid ${PRINT.rule}; padding-bottom: 0.8mm; margin: 3.5mm 0 1.5mm; text-transform: uppercase; letter-spacing: .04em; break-after: avoid; }
   table { width: 100%; border-collapse: collapse; font-size: ${PRINT.table}; }
-  th, td { border: ${PRINT.thin} solid ${PRINT.rule}; padding: 0.9mm 1.6mm; text-align: left; vertical-align: top; }
-  thead th { background: ${PRINT.fill}; font-weight: 700; }
+  th, td { border: ${PRINT.thin} solid ${PRINT.rule}; padding: 0.9mm 1.6mm; text-align: left; vertical-align: middle; }
+  thead th { background: ${PRINT.fill}; font-weight: 700; text-align: center; vertical-align: middle; white-space: normal; }
   .id-tbl th { background: ${PRINT.fill}; width: 16%; font-weight: 400; color: ${PRINT.ink2}; }
   .id-tbl td { width: 34%; }
   .revs th:first-child, .revs td:first-child { width: 10%; }
@@ -209,7 +209,7 @@ export function packageCoverHtml(project: Project, m: PackageMeta, parts: Packag
   .sign th:first-child { width: 20%; background: ${PRINT.fill}; font-weight: 700; }
   .sign td { height: 14px; }
   .cover-rev-note { margin: 1mm 0; padding: 1.4mm 2.5mm; font-size: ${PRINT.table}; }
-  td.num, th.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .bad, .warn { color: ${PRINT.ink}; font-weight: 700; } .ok { color: ${PRINT.ink}; }
   .snap { font: 700 8.5pt monospace; letter-spacing: 0.5px; }
   .note { color: ${PRINT.ink2}; font-size: ${PRINT.small}; margin-top: 3mm; }

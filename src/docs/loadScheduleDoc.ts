@@ -9,6 +9,7 @@ import { polesOf } from '../calc/bom';
 import { cableTypeOf } from '../model/cableTypes';
 import { cableBuildText, feederBuild } from '../model/cableRefs';
 import { withNetwork } from '../calc/network';
+import { boardSupplyText, isSinglePhaseBoard, nominalU0 } from '../calc/boardPhases';
 import { fmtFixed } from '../util/format';
 import type { SheetTable, SheetTableMerge } from './sheetTable';
 
@@ -122,13 +123,14 @@ function loadScheduleRowsOf(project: Project, boardId: string) {
   const scheduled = new Set(circuits.map((f) => f.id));
   const others = project.feeders.filter((f) => f.boardId === boardId && !scheduled.has(f.id));
   const phaseW = boardPhaseKw(project, boardId);
-  return { board, incomer, groups, rows, entries, phaseW, connectedW, others, imbalance: imbalancePct(phaseW) };
+  const singlePhase = isSinglePhaseBoard(project, boardId); // nothing to balance
+  return { board, incomer, groups, rows, entries, phaseW, connectedW, others, singlePhase, imbalance: singlePhase ? 0 : imbalancePct(phaseW) };
 }
 
 /** The DB's load schedule as a table for its board sheet (src/docs/sheetTable.ts): the same rows as the schedule
  * document, flat (the incomer and watt per unit above the table, the ELCB group in a column, totals at the foot). */
 export function scheduleTable(project: Project, boardId: string): SheetTable {
-  const { board, incomer, entries, phaseW, connectedW, others, imbalance } = loadScheduleRows(project, boardId);
+  const { board, incomer, entries, phaseW, connectedW, others, singlePhase, imbalance } = loadScheduleRows(project, boardId);
   const columns = pointColumns(project, board);
   const w = (v: string | number) => (typeof v === 'number' ? fmtFixed(v, 0) : v);
   const kw = (v: number) => fmtFixed(v * 1000, 0);
@@ -143,10 +145,10 @@ export function scheduleTable(project: Project, boardId: string): SheetTable {
   const footSpan = 7 + columns.length;
   const foot = [
     ['TOTAL CONNECTED LOAD (W)', ...blank(footSpan - 1), fmtFixed(connectedW.R, 0), fmtFixed(connectedW.Y, 0), fmtFixed(connectedW.B, 0), `Total ${fmtFixed(connectedW.R + connectedW.Y + connectedW.B, 0)} W`],
-    [`MAXIMUM DEMAND (W)${others.length ? `, incl. ${others.length} other way(s)` : ''} — phase imbalance ${imbalance.toFixed(0)} %`, ...blank(footSpan - 1), kw(phaseW.R), kw(phaseW.Y), kw(phaseW.B), `Total ${kw(phaseW.R + phaseW.Y + phaseW.B)} W`]
+    [`MAXIMUM DEMAND (W)${others.length ? `, incl. ${others.length} other way(s)` : ''}${singlePhase ? '' : ` — phase imbalance ${imbalance.toFixed(0)} %`}`, ...blank(footSpan - 1), kw(phaseW.R), kw(phaseW.Y), kw(phaseW.B), `Total ${kw(phaseW.R + phaseW.Y + phaseW.B)} W`]
   ];
   return {
-    title: `LOAD DISTRIBUTION SCHEDULE — ${board.id} (3-phase, ${boardVoltageV(project, board.id)} V)`,
+    title: `LOAD DISTRIBUTION SCHEDULE — ${board.id} (${boardSupplyText(project, board.id)})`,
     lines: [],
     info: {
       widths: [9, 17, 9, 18, 9, 38],
@@ -179,7 +181,7 @@ export function scheduleTable(project: Project, boardId: string): SheetTable {
 /** Print-ready HTML reproducing the DEWA "Load Distribution Schedule"
  * form for a 3-phase DB with R/Y/B circuit references. */
 export function buildLoadScheduleHtml(project: Project, boardId: string): string {
-  const { board, incomer, groups, entries: rows, phaseW, connectedW, others, imbalance } = loadScheduleRows(project, boardId);
+  const { board, incomer, groups, entries: rows, phaseW, connectedW, others, singlePhase, imbalance } = loadScheduleRows(project, boardId);
   const columns = pointColumns(project, board);
   const pointCols = columns.map((t) => t.value);
   const incomerText = esc(incomerLabel(board, incomer));
@@ -236,7 +238,7 @@ export function buildLoadScheduleHtml(project: Project, boardId: string): string
   <div class="hdr">
     <div><p>PROJECT: VILLA / BUILDING: <b>${esc(project.name)}</b></p><p>DB No.: <b>${esc(board.id)}</b> — ${esc(board.name)}</p>
       <p>FED FROM: MDB / SMDB: <b>${esc(board.upstreamId ?? '—')}</b> / METER ENCLOSURE</p></div>
-    <div class="c"><h1>LOAD DISTRIBUTION SCHEDULE</h1><p>( 3 - Phase, ${boardVoltageV(project, board.id)} V )</p></div>
+    <div class="c"><h1>LOAD DISTRIBUTION SCHEDULE</h1><p>( ${singlePhase ? `1 - Phase, ${nominalU0(boardVoltageV(project, board.id))} V` : `3 - Phase, ${boardVoltageV(project, board.id)} V`} )</p></div>
     <div class="r"><p>LOCATION OF DB: <b>${esc(boardLocation(project, board))}</b></p></div>
   </div>
   <table>
@@ -259,7 +261,7 @@ export function buildLoadScheduleHtml(project: Project, boardId: string): string
         <td class="l">${fmtFixed(connectedW.R + connectedW.Y + connectedW.B, 0)} W</td></tr>
       <tr class="total"><td colspan="${8 + pointCols.length}" style="text-align:right">MAXIMUM DEMAND (W) — after demand factors${others.length ? `, incl. ${others.length} other way(s) not listed: ${esc(others.map((f) => f.feedsBoardId ?? f.id).join(', '))}` : ''}</td>
         <td class="shade">${kw(phaseW.R)}</td><td class="shade">${kw(phaseW.Y)}</td><td class="shade">${kw(phaseW.B)}</td>
-        <td class="l">${kw(phaseW.R + phaseW.Y + phaseW.B)} W · imbalance ${imbalance.toFixed(0)} %</td></tr>
+        <td class="l">${kw(phaseW.R + phaseW.Y + phaseW.B)} W${singlePhase ? '' : ` · imbalance ${imbalance.toFixed(0)} %`}</td></tr>
     </tbody>
   </table>
   <div class="foot">

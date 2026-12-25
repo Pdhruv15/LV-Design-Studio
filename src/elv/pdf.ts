@@ -10,7 +10,7 @@ import { remarkOf, type ScheduleTable } from './outputs';
 const CSS = `${PRINT_BASE_CSS}
 @page { size: A4 landscape; margin: 12mm 10mm 14mm; }
 section + section { break-before: page; }
-td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+td.num { text-align: right; font-variant-numeric: tabular-nums; }
 tr.group td { font-weight: 700; border-top: 1.2pt solid #000; }
 td.remark { width: 22%; }
 p.note { font-size: 7.5pt; margin: 2px 0; }`;

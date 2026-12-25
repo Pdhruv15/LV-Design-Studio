@@ -1,3 +1,4 @@
+import { txName } from '../model/transformers';
 import type { Board, Feeder, Project } from '../types';
 import { boardsInSupplyOrder, boardTotals } from '../calc/summary';
 import { floorList, levelKey } from '../model/levels';
@@ -218,7 +219,7 @@ export function feederRiserLayout(project: Project, buildingId: string): FeederR
     const yIn = p ? p.y2 : leaves.get(r.id)!.y + 0.45 * U;
     if (p) feeders.push({ x, yBus: p.busY, brk: [p.busY + 0.2 * U, p.busY + 0.95 * U], yTo: p.y2, device: [r.incomerDevice === 'ACB' || (r.ratedCurrentA ?? 0) > 1600 ? 'ACB' : 'MCCB'], cable: '', incomer: true });
     if (r.sourceKva) {
-      sources.push({ kind: 'tx', x, y: srcY, title: r.txRef ?? `TX-${r.id}`, sub: `${r.sourceKva} kVA` });
+      sources.push({ kind: 'tx', x, y: srcY, title: txName(project, r.id) ?? `TX-${r.id}`, sub: `${r.sourceKva} kVA` });
       wires.push({ points: [[x, yIn], [x, srcY - 0.82 * U]] });
       used.add('tx');
     } else if (r.supply) {

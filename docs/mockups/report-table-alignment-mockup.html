@@ -1,0 +1,772 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Report table alignment and column widths — before / after mockup</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { background: #fff; color: #000; margin: 0; padding: 0; }
+  body {
+    width: 1100px;
+    margin: 0 auto;
+    padding: 28px 28px 56px;
+    font: 9.5pt/1.4 Arial, Helvetica, sans-serif;
+  }
+
+  /* Page chrome */
+  .doc-head {
+    border-bottom: 1.5pt solid #000;
+    padding-bottom: 10px;
+    margin-bottom: 24px;
+  }
+  .doc-head h1 {
+    font-size: 17pt;
+    margin: 0 0 4px;
+    letter-spacing: .01em;
+  }
+  .doc-head p {
+    margin: 0;
+    color: #444;
+    font-size: 9pt;
+  }
+
+  .pair {
+    margin: 0 0 34px;
+    padding-bottom: 24px;
+    border-bottom: 0.6pt solid #ccc;
+  }
+  .pair:last-of-type {
+    border-bottom: 1.2pt solid #000;
+  }
+  .pair-title {
+    font-size: 11.5pt;
+    font-weight: 700;
+    margin: 0 0 3px;
+  }
+  .pair-meta {
+    font-weight: 400;
+    color: #555;
+    font-size: 8.5pt;
+    margin-left: 6px;
+  }
+  .pair-change {
+    margin: 0 0 12px;
+    font-size: 9pt;
+    color: #222;
+  }
+
+  .state-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin: 12px 0 4px;
+  }
+  .state-bar.land { width: 267mm; }
+  .state-bar.port { width: 180mm; }
+  .tag {
+    display: inline-block;
+    font-size: 7.5pt;
+    font-weight: 700;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    padding: 1.5px 6px;
+    border: 0.6pt solid #000;
+  }
+  .tag-today {
+    background: #fff;
+    color: #000;
+  }
+  .tag-prop {
+    background: #000;
+    color: #fff;
+  }
+  .width-note {
+    font-size: 7.5pt;
+    color: #555;
+  }
+
+  /* Printable area frames at true mm width, with a faint right-margin guide */
+  .frame {
+    position: relative;
+    overflow: visible;
+    margin-bottom: 14px;
+  }
+  .frame::after {
+    content: "";
+    position: absolute;
+    top: -2px;
+    right: 0;
+    bottom: -2px;
+    border-right: 1px dashed #999;
+    pointer-events: none;
+  }
+  .frame-land { width: 267mm; }
+  .frame-port { width: 180mm; }
+
+  /* Shared helper tokens matching reports */
+  .warn, .bad { font-weight: 700; }
+  .st { white-space: nowrap; }
+  .nw { white-space: nowrap; }
+  .c { text-align: center !important; }
+  .l { text-align: left !important; }
+  .n { text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .ref { font-size: 7.1pt; color: #555; margin-top: 0.5mm; }
+  sup { font-size: 6.3pt; line-height: 0; }
+  i { color: #333; }
+
+  /* Proposed shared overrides */
+  .prop thead th {
+    text-align: center !important;
+    vertical-align: middle !important;
+    white-space: normal !important;
+  }
+  .prop tbody td {
+    vertical-align: middle !important;
+  }
+
+  /* =====================================================================
+     1. Voltage drop table — MDB-01 (ring-voltage-drop.html)
+     ===================================================================== */
+  .t1-today table.grid,
+  .t1-prop table.grid {
+    border-collapse: collapse;
+    width: 100%;
+    font: 8pt/1.35 Arial, Helvetica, sans-serif;
+    margin: 0;
+  }
+  .t1-today table.grid th,
+  .t1-today table.grid td,
+  .t1-prop table.grid th,
+  .t1-prop table.grid td {
+    border: 0.4pt solid #000;
+    padding: 1.4mm 2mm;
+    text-align: left;
+    vertical-align: top;
+  }
+  .t1-today table.grid th,
+  .t1-prop table.grid th {
+    background: #f2f2f2;
+    font-weight: 700;
+  }
+  /* Today fault: white-space: nowrap on all vd th and td except col 2 and last */
+  .t1-today table.vd th,
+  .t1-today table.vd td { white-space: nowrap; }
+  .t1-today table.vd td:nth-child(2),
+  .t1-today table.vd td:last-child { white-space: normal; }
+  /* Proposed: 2-line headings, compact nowrap values, To takes spare width */
+  .t1-prop table.vd { table-layout: auto; }
+  .t1-prop table.vd td { white-space: nowrap; }
+  .t1-prop table.vd td.desc { white-space: normal; }
+
+  /* =====================================================================
+     2. Cable schedule (cable-schedule.html)
+     ===================================================================== */
+  .t2-today table.sched,
+  .t2-prop table.sched {
+    border-collapse: collapse;
+    width: 100%;
+    font: 7.5pt/1.35 Arial, Helvetica, sans-serif;
+    margin: 0;
+  }
+  .t2-today table.sched th,
+  .t2-today table.sched td,
+  .t2-prop table.sched th,
+  .t2-prop table.sched td {
+    border: 0.4pt solid #000;
+    padding: 1mm 1.5mm;
+    text-align: left;
+  }
+  .t2-today table.sched th,
+  .t2-prop table.sched th {
+    background: #f2f2f2;
+    font-weight: 700;
+  }
+  .t2-prop table.sched { table-layout: auto; }
+
+  /* =====================================================================
+     3. Calculation report: Results summary + Needs attention (calc-report.html)
+     ===================================================================== */
+  .t3-today .sum {
+    display: grid;
+    grid-template-columns: 70mm 1fr;
+    gap: 4mm;
+    align-items: start;
+  }
+  .t3-prop .sum {
+    display: grid;
+    grid-template-columns: 108mm 1fr;
+    gap: 4mm;
+    align-items: start;
+  }
+  .t3-today table.grid,
+  .t3-prop table.grid {
+    border-collapse: collapse;
+    width: 100%;
+    font: 8pt/1.35 Arial, Helvetica, sans-serif;
+    margin: 0;
+  }
+  .t3-today table.grid th,
+  .t3-today table.grid td,
+  .t3-prop table.grid th,
+  .t3-prop table.grid td {
+    border: 0.4pt solid #000;
+    padding: 1.4mm 2mm;
+    text-align: left;
+    vertical-align: top;
+  }
+  .t3-today table.grid th,
+  .t3-prop table.grid th {
+    background: #f2f2f2;
+    font-weight: 700;
+  }
+  .t3-today .box,
+  .t3-prop .box {
+    border: 0.4pt solid #000;
+    padding: 2mm 3mm;
+    font: 8.5pt/1.35 Arial, Helvetica, sans-serif;
+  }
+  .t3-today .box table,
+  .t3-prop .box table {
+    border-collapse: collapse;
+    width: 100%;
+    margin-top: 1mm;
+  }
+  .t3-today .box table td {
+    padding: 0.6mm 2mm 0.6mm 0;
+    vertical-align: top;
+  }
+  .t3-prop .box table td {
+    padding: 0.6mm 2mm 0.6mm 0;
+    vertical-align: middle;
+  }
+  .t3-prop .box table td:first-child {
+    white-space: nowrap;
+    padding-right: 3mm;
+    text-align: left;
+  }
+
+  /* =====================================================================
+     4. UPS Loads table (ups.html)
+     ===================================================================== */
+  .t4-today table,
+  .t4-prop table {
+    border-collapse: collapse;
+    width: 100%;
+    font: 8.5pt/1.35 Arial, Helvetica, sans-serif;
+    margin: 0;
+  }
+  .t4-today th,
+  .t4-today td,
+  .t4-prop th,
+  .t4-prop td {
+    border: 0.4pt solid #000;
+    padding: 1mm 1.8mm;
+    text-align: left;
+  }
+  /* Today fault: th { width: 42% } from KV sheet hits data-table headings */
+  .t4-today th {
+    background: #f2f2f2;
+    width: 42%;
+    font-weight: 600;
+  }
+  .t4-prop th {
+    background: #f2f2f2;
+    font-weight: 600;
+  }
+
+  /* =====================================================================
+     5. Concept report: Space requirements (concept.html)
+     ===================================================================== */
+  .t5-today table.rooms,
+  .t5-prop table.rooms {
+    border-collapse: collapse;
+    width: 100%;
+    font: 8pt/1.4 Arial, Helvetica, sans-serif;
+    box-shadow: inset 0 0 0 0.4pt #000;
+    table-layout: fixed;
+    margin: 0;
+  }
+  .t5-today table.rooms th,
+  .t5-today table.rooms td,
+  .t5-prop table.rooms th,
+  .t5-prop table.rooms td {
+    border: 0.4pt solid #000;
+    padding: 1.1mm 1.6mm;
+    text-align: left;
+    vertical-align: top;
+  }
+  .t5-today table.rooms th,
+  .t5-prop table.rooms th {
+    background: #f2f2f2;
+    font-weight: 700;
+  }
+
+  /* =====================================================================
+     6. Submission register (submissions.html)
+     ===================================================================== */
+  .t6-today table.b,
+  .t6-prop table.b {
+    width: 100%;
+    border-collapse: collapse;
+    box-shadow: inset 0 0 0 0.4pt #000;
+    font: 7.6pt/1.35 Arial, Helvetica, sans-serif;
+    table-layout: fixed;
+    margin: 0;
+  }
+  .t6-today table.b th,
+  .t6-today table.b td,
+  .t6-prop table.b th,
+  .t6-prop table.b td {
+    border-left: 0.4pt solid #000;
+    border-right: 0.4pt solid #000;
+    padding: 1.1mm 1.5mm;
+    vertical-align: top;
+    text-align: left;
+  }
+  .t6-today table.b thead th,
+  .t6-prop table.b thead th {
+    border: 0.4pt solid #000;
+    background: #f2f2f2;
+    font-size: 7.6pt;
+    text-align: center;
+    vertical-align: middle;
+  }
+  .t6-today table.b tbody tr + tr td,
+  .t6-prop table.b tbody tr + tr td {
+    border-top: 0.2pt dotted #aaa;
+  }
+  .t6-today table.b tbody:last-child tr:last-child td,
+  .t6-prop table.b tbody:last-child tr:last-child td {
+    border-bottom: 0.4pt solid #000;
+  }
+  .t6-today table.b td { overflow-wrap: anywhere; }
+  .t6-prop table.b td { overflow-wrap: break-word; }
+  .chg td { background: #e8e8e8; }
+
+  /* =====================================================================
+     7. Lightning: Air termination methods compared (lightning.html)
+     ===================================================================== */
+  .t7-today table,
+  .t7-prop table {
+    border-collapse: collapse;
+    width: 100%;
+    font: 8.5pt/1.35 Arial, Helvetica, sans-serif;
+    margin: 0;
+  }
+  .t7-today th,
+  .t7-today td,
+  .t7-prop th,
+  .t7-prop td {
+    border: 0.4pt solid #000;
+    padding: 1mm 1.8mm;
+    text-align: left;
+  }
+  .t7-today th {
+    background: #f2f2f2;
+    width: 42%;
+    font-weight: 600;
+  }
+  .t7-prop th {
+    background: #f2f2f2;
+    font-weight: 600;
+  }
+
+  /* =====================================================================
+     8. BOQ bill rows (boq.html, table.b.bill)
+     ===================================================================== */
+  .t8-today table.b,
+  .t8-prop table.b {
+    width: 100%;
+    border-collapse: collapse;
+    box-shadow: inset 0 0 0 0.4pt #000;
+    font: 8.5pt/1.35 Arial, Helvetica, sans-serif;
+    margin: 0;
+  }
+  .t8-today table.b th,
+  .t8-today table.b td,
+  .t8-prop table.b th,
+  .t8-prop table.b td {
+    border-left: 0.4pt solid #000;
+    border-right: 0.4pt solid #000;
+    padding: 1.1mm 1.5mm;
+    vertical-align: top;
+    text-align: left;
+  }
+  .t8-today table.b thead th,
+  .t8-prop table.b thead th {
+    border: 0.4pt solid #000;
+    background: #f2f2f2;
+    font-size: 7.6pt;
+    text-align: center;
+    vertical-align: middle;
+  }
+  .t8-today table.b tbody tr + tr td,
+  .t8-prop table.b tbody tr + tr td {
+    border-top: 0.2pt dotted #aaa;
+  }
+  .t8-today table.b tbody:last-child tr:last-child td,
+  .t8-prop table.b tbody:last-child tr:last-child td {
+    border-bottom: 0.4pt solid #000;
+  }
+  .t8-today .sec td,
+  .t8-prop .sec td {
+    font-weight: 700;
+    border-top: 0.4pt solid #000;
+    border-bottom: 0.4pt solid #000;
+    padding-top: 1.8mm !important;
+    padding-bottom: 1.8mm !important;
+  }
+  .t8-today .bill td:first-child,
+  .t8-prop .bill td:first-child {
+    white-space: nowrap;
+  }
+
+  /* =====================================================================
+     Summary rules table at end
+     ===================================================================== */
+  .rules-section {
+    margin-top: 30px;
+  }
+  .rules-section h2 {
+    font-size: 12pt;
+    margin: 0 0 8px;
+  }
+  table.rules {
+    width: 180mm;
+    border-collapse: collapse;
+    font: 8.5pt/1.35 Arial, Helvetica, sans-serif;
+  }
+  table.rules th,
+  table.rules td {
+    border: 0.4pt solid #000;
+    padding: 1.4mm 2mm;
+    vertical-align: middle;
+  }
+  table.rules thead th {
+    background: #f2f2f2;
+    font-weight: 700;
+    text-align: center;
+  }
+  table.rules td.c { text-align: center; white-space: nowrap; }
+  table.rules td.l { text-align: left; }
+</style>
+</head>
+<body>
+
+<header class="doc-head">
+  <h1>Report table alignment and column widths — mockup</h1>
+  <p>Eight printed report tables shown at their real printable widths (267 mm landscape, 180 mm portrait; dashed line marks the right printable edge). Same fonts, borders, grey heading fill and cell padding throughout.</p>
+</header>
+
+<!-- 1. Voltage drop table, MDB-01 -->
+<section class="pair">
+  <h2 class="pair-title">1. Voltage drop table — MDB-01 <span class="pair-meta">ring-voltage-drop.html · 267 mm landscape</span></h2>
+  <p class="pair-change">Allow headings to wrap onto two lines, centre headings and short codes, vertically centre body cells, and give To the spare width so the table fits inside 267 mm.</p>
+
+  <div class="state-bar land"><span class="tag tag-today">Today</span><span class="width-note">267 mm printable width (table overflows right edge)</span></div>
+  <div class="frame frame-land t1-today">
+    <table class="grid vd">
+      <thead><tr><th>Ref</th><th>To</th><th>Type</th><th class="n">Load (kW)</th><th class="n">PF</th><th class="n">Ib (A)</th><th>Phase</th><th>Cable / busduct</th><th class="n">Length (m)</th><th class="n">mV/A/m</th><th class="n">Vd (V)</th><th class="n">Vd (%)</th><th class="n">Upstream (%)</th><th class="n">Total Vd (%)</th><th>Motor start (%)</th><th>Result</th></tr></thead>
+      <tbody>
+        <tr><td>MDB-01-F1</td><td>Air conditioning panel</td><td>HVAC</td><td class="n">208</td><td class="n">0.85</td><td class="n">340</td><td>3-ph</td><td>2 × 4C × 150 mm²</td><td class="n">40</td><td class="n">0.144</td><td class="n">1.96</td><td class="n">0.47</td><td class="n">0.00</td><td class="n">0.47</td><td></td><td class="ok"><span class="st">PASS</span></td></tr>
+        <tr><td>MDB-01-F2</td><td>Lighting and power panel 1</td><td>General</td><td class="n">140</td><td class="n">0.92</td><td class="n">212</td><td>3-ph</td><td>4C × 150 mm²</td><td class="n">45</td><td class="n">0.288</td><td class="n">2.74</td><td class="n">0.66</td><td class="n">0.00</td><td class="n">0.66</td><td></td><td class="ok"><span class="st">PASS</span></td></tr>
+        <tr><td>MDB-01-F3</td><td>Lighting and power panel 2</td><td>General</td><td class="n">140</td><td class="n">0.92</td><td class="n">212</td><td>3-ph</td><td>4C × 150 mm²</td><td class="n">60</td><td class="n">0.288</td><td class="n">3.66</td><td class="n">0.88</td><td class="n">0.00</td><td class="n">0.88</td><td></td><td class="ok"><span class="st">PASS</span></td></tr>
+        <tr><td>MDB-01-F4</td><td>Pumps panel</td><td>Motor (DOL)</td><td class="n">42.0</td><td class="n">0.85</td><td class="n">68.7</td><td>3-ph</td><td>4C × 35 mm²</td><td class="n">35</td><td class="n">0.999</td><td class="n">2.40</td><td class="n">0.58</td><td class="n">0.00</td><td class="n">0.58</td><td>3.47 / 10</td><td class="ok"><span class="st">PASS</span></td></tr>
+        <tr><td>MDB-01-F5</td><td>Outdoor lighting and services panel</td><td>General</td><td class="n">40.0</td><td class="n">0.92</td><td class="n">60.5</td><td>3-ph</td><td>4C × 25 mm²</td><td class="n">70</td><td class="n">1.45</td><td class="n">6.13</td><td class="n">1.48</td><td class="n">0.00</td><td class="n">1.48</td><td></td><td class="ok"><span class="st">PASS</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="state-bar land"><span class="tag tag-prop">Proposed</span><span class="width-note">267 mm printable width</span></div>
+  <div class="frame frame-land t1-prop prop">
+    <table class="grid vd">
+      <colgroup>
+        <col style="width:20mm"><col><col style="width:21mm"><col style="width:12mm"><col style="width:11mm"><col style="width:11mm"><col style="width:14mm"><col style="width:30mm"><col style="width:15mm"><col style="width:17mm"><col style="width:11mm"><col style="width:11mm"><col style="width:19mm"><col style="width:14.5mm"><col style="width:18mm"><col style="width:14.5mm">
+      </colgroup>
+      <thead><tr><th>Ref</th><th>To</th><th>Type</th><th>Load (kW)</th><th>PF</th><th>Ib (A)</th><th>Phase</th><th>Cable / busduct</th><th>Length (m)</th><th>mV/A/m</th><th>Vd (V)</th><th>Vd (%)</th><th>Upstream (%)</th><th>Total Vd (%)</th><th>Motor start (%)</th><th>Result</th></tr></thead>
+      <tbody>
+        <tr><td>MDB-01-F1</td><td class="desc">Air conditioning panel</td><td>HVAC</td><td class="n">208</td><td class="n">0.85</td><td class="n">340</td><td class="c">3-ph</td><td>2 × 4C × 150 mm²</td><td class="n">40</td><td class="n">0.144</td><td class="n">1.96</td><td class="n">0.47</td><td class="n">0.00</td><td class="n">0.47</td><td class="n"></td><td class="c"><span class="st">PASS</span></td></tr>
+        <tr><td>MDB-01-F2</td><td class="desc">Lighting and power panel 1</td><td>General</td><td class="n">140</td><td class="n">0.92</td><td class="n">212</td><td class="c">3-ph</td><td>4C × 150 mm²</td><td class="n">45</td><td class="n">0.288</td><td class="n">2.74</td><td class="n">0.66</td><td class="n">0.00</td><td class="n">0.66</td><td class="n"></td><td class="c"><span class="st">PASS</span></td></tr>
+        <tr><td>MDB-01-F3</td><td class="desc">Lighting and power panel 2</td><td>General</td><td class="n">140</td><td class="n">0.92</td><td class="n">212</td><td class="c">3-ph</td><td>4C × 150 mm²</td><td class="n">60</td><td class="n">0.288</td><td class="n">3.66</td><td class="n">0.88</td><td class="n">0.00</td><td class="n">0.88</td><td class="n"></td><td class="c"><span class="st">PASS</span></td></tr>
+        <tr><td>MDB-01-F4</td><td class="desc">Pumps panel</td><td>Motor (DOL)</td><td class="n">42.0</td><td class="n">0.85</td><td class="n">68.7</td><td class="c">3-ph</td><td>4C × 35 mm²</td><td class="n">35</td><td class="n">0.999</td><td class="n">2.40</td><td class="n">0.58</td><td class="n">0.00</td><td class="n">0.58</td><td class="n">3.47 / 10</td><td class="c"><span class="st">PASS</span></td></tr>
+        <tr><td>MDB-01-F5</td><td class="desc">Outdoor lighting and services panel</td><td>General</td><td class="n">40.0</td><td class="n">0.92</td><td class="n">60.5</td><td class="c">3-ph</td><td>4C × 25 mm²</td><td class="n">70</td><td class="n">1.45</td><td class="n">6.13</td><td class="n">1.48</td><td class="n">0.00</td><td class="n">1.48</td><td class="n"></td><td class="c"><span class="st">PASS</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- 2. Cable schedule -->
+<section class="pair">
+  <h2 class="pair-title">2. Cable schedule <span class="pair-meta">cable-schedule.html · 267 mm landscape</span></h2>
+  <p class="pair-change">Allow numeric headings to wrap onto two lines, keep cable tags, board names and cable sizes on one line, and centre headings, Ref and Status. (In the full 37-row schedule the longer names push most tags onto two lines today; these five rows alone happen to fit.)</p>
+
+  <div class="state-bar land"><span class="tag tag-today">Today</span><span class="width-note">267 mm printable width</span></div>
+  <div class="frame frame-land t2-today">
+    <table class="sched">
+      <thead><tr><th>Cable tag</th><th>From</th><th>To</th><th>Ref</th><th>Type</th><th>Cores × size</th><th class="n">CPC (mm²)</th><th class="n">Length (m)</th><th class="n">Ib (A)</th><th class="n">Breaker In (A)</th><th class="n">Iz (A)</th><th class="n">Vd cable (%)</th><th class="n">Vd total (%)</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td>C-INC-GF</td><td>MDB-1</td><td>SMDB-GF</td><td>28</td><td>Cu/XLPE/SWA/PVC (armoured)</td><td>2 × 4C × 150 mm²</td><td class="n">95</td><td class="n">35</td><td class="n">350</td><td class="n">500</td><td class="n">602</td><td class="n">0.43</td><td class="n">0.43</td><td class="ok"><span class="st">PASS</span></td></tr>
+        <tr><td>C-GF-LTG</td><td>SMDB-GF</td><td>Lighting</td><td>10</td><td>Cu/XLPE/SWA/PVC (armoured)</td><td>4C × 25 mm²</td><td class="n">16</td><td class="n">30</td><td class="n">62.6</td><td class="n">80</td><td class="n">120</td><td class="n">0.64</td><td class="n">1.07</td><td class="ok"><span class="st">PASS</span></td></tr>
+        <tr><td>C-GF-VRF</td><td>SMDB-GF</td><td>VRF outdoor unit (3-phase)</td><td>13</td><td>Cu/XLPE/SWA/PVC (armoured)</td><td>4C × 6 mm²</td><td class="n">6</td><td class="n">25</td><td class="n">23.2</td><td class="n">32</td><td class="n">52.2</td><td class="n">0.81</td><td class="n">1.24</td><td class="ok"><span class="st">PASS</span></td></tr>
+        <tr><td>C-INC-DBGF1</td><td>SMDB-GF</td><td>DB-GF1</td><td>9</td><td>Cu/XLPE/SWA/PVC (armoured)</td><td>4C × 35 mm²</td><td class="n">16</td><td class="n">30</td><td class="n">60.4</td><td class="n">100</td><td class="n">146</td><td class="n">0.45</td><td class="n">0.88</td><td class="ok"><span class="st">PASS</span></td></tr>
+        <tr><td>C-DB-GF1-Y1</td><td>DB-GF1</td><td>Majlis lighting</td><td>29</td><td>Cu/XLPE/SWA/PVC (armoured)</td><td>2C × 2.5 mm²</td><td class="n">2.5</td><td class="n">18</td><td class="n">4.6</td><td class="n">6</td><td class="n">31.3</td><td class="n">0.56</td><td class="n">1.44</td><td class="ok"><span class="st">PASS</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="state-bar land"><span class="tag tag-prop">Proposed</span><span class="width-note">267 mm printable width</span></div>
+  <div class="frame frame-land t2-prop prop">
+    <table class="sched">
+      <colgroup>
+        <col style="width:22mm"><col style="width:17mm"><col><col style="width:9mm"><col style="width:44mm"><col style="width:27mm"><col style="width:13mm"><col style="width:13.5mm"><col style="width:11mm"><col style="width:15mm"><col style="width:11mm"><col style="width:15.5mm"><col style="width:15mm"><col style="width:13mm">
+      </colgroup>
+      <thead><tr><th>Cable tag</th><th>From</th><th>To</th><th>Ref</th><th>Type</th><th>Cores × size</th><th>CPC (mm²)</th><th>Length (m)</th><th>Ib (A)</th><th>Breaker In (A)</th><th>Iz (A)</th><th>Vd cable (%)</th><th>Vd total (%)</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td class="nw">C-INC-GF</td><td class="nw">MDB-1</td><td>SMDB-GF</td><td class="c nw">28</td><td>Cu/XLPE/SWA/PVC (armoured)</td><td class="nw">2 × 4C × 150 mm²</td><td class="n">95</td><td class="n">35</td><td class="n">350</td><td class="n">500</td><td class="n">602</td><td class="n">0.43</td><td class="n">0.43</td><td class="c nw"><span class="st">PASS</span></td></tr>
+        <tr><td class="nw">C-GF-LTG</td><td class="nw">SMDB-GF</td><td>Lighting</td><td class="c nw">10</td><td>Cu/XLPE/SWA/PVC (armoured)</td><td class="nw">4C × 25 mm²</td><td class="n">16</td><td class="n">30</td><td class="n">62.6</td><td class="n">80</td><td class="n">120</td><td class="n">0.64</td><td class="n">1.07</td><td class="c nw"><span class="st">PASS</span></td></tr>
+        <tr><td class="nw">C-GF-VRF</td><td class="nw">SMDB-GF</td><td>VRF outdoor unit (3-phase)</td><td class="c nw">13</td><td>Cu/XLPE/SWA/PVC (armoured)</td><td class="nw">4C × 6 mm²</td><td class="n">6</td><td class="n">25</td><td class="n">23.2</td><td class="n">32</td><td class="n">52.2</td><td class="n">0.81</td><td class="n">1.24</td><td class="c nw"><span class="st">PASS</span></td></tr>
+        <tr><td class="nw">C-INC-DBGF1</td><td class="nw">SMDB-GF</td><td>DB-GF1</td><td class="c nw">9</td><td>Cu/XLPE/SWA/PVC (armoured)</td><td class="nw">4C × 35 mm²</td><td class="n">16</td><td class="n">30</td><td class="n">60.4</td><td class="n">100</td><td class="n">146</td><td class="n">0.45</td><td class="n">0.88</td><td class="c nw"><span class="st">PASS</span></td></tr>
+        <tr><td class="nw">C-DB-GF1-Y1</td><td class="nw">DB-GF1</td><td>Majlis lighting</td><td class="c nw">29</td><td>Cu/XLPE/SWA/PVC (armoured)</td><td class="nw">2C × 2.5 mm²</td><td class="n">2.5</td><td class="n">18</td><td class="n">4.6</td><td class="n">6</td><td class="n">31.3</td><td class="n">0.56</td><td class="n">1.44</td><td class="c nw"><span class="st">PASS</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- 3. Calculation report: Results summary with Needs attention box -->
+<section class="pair">
+  <h2 class="pair-title">3. Calculation report — Results summary and Needs attention <span class="pair-meta">calc-report.html · 267 mm landscape</span></h2>
+  <p class="pair-change">Widen the left summary column so study names fit cleanly, keep board references in the warning box on one line, centre column headings, and vertically centre every body cell.</p>
+
+  <div class="state-bar land"><span class="tag tag-today">Today</span><span class="width-note">267 mm printable width</span></div>
+  <div class="frame frame-land t3-today">
+    <div class="sum">
+      <table class="grid">
+        <thead><tr><th>Study</th><th class="n">Pass</th><th class="n">Warning</th><th class="n">Fail</th></tr></thead>
+        <tbody>
+          <tr><td>Transformer and standby generator sizing</td><td class="n">2</td><td class="n">0</td><td class="n">0</td></tr>
+          <tr><td>Load flow and voltage drop study</td><td class="n">44</td><td class="n">0</td><td class="n">0</td></tr>
+          <tr><td>Earth fault loop impedance and disconnection</td><td class="n">37</td><td class="n">0</td><td class="n">0</td></tr>
+          <tr><td>Protection discrimination study</td><td class="n">0</td><td class="n">32</td><td class="n">0</td></tr>
+          <tr><td>Power factor correction</td><td class="n">0</td><td class="n">1</td><td class="n">0</td></tr>
+        </tbody>
+      </table>
+      <div class="box">
+        <b>Needs attention (33 warnings, grouped by board)</b>
+        <table>
+          <tbody>
+            <tr><td>SMDB-GF</td><td><span class="warn"><span class="st">WARNING</span></span> — Protection discrimination study: 5 pairs — partial selectivity (limit 4.0 kA)</td></tr>
+            <tr><td>SMDB-FF</td><td><span class="warn"><span class="st">WARNING</span></span> — Protection discrimination study: 4 pairs — partial selectivity (limit 1.6 kA)</td></tr>
+            <tr><td>MCC-1</td><td><span class="warn"><span class="st">WARNING</span></span> — Protection discrimination study: 2 pairs — partial selectivity (limit 2.5 kA)</td></tr>
+            <tr><td>DB-GF1</td><td><span class="warn"><span class="st">WARNING</span></span> — Protection discrimination study: 21 pairs — partial selectivity (limit 0.80 kA)</td></tr>
+            <tr><td>MDB-1</td><td><span class="warn"><span class="st">WARNING</span></span> — Power factor correction: Demand (kW): 466 · Reactive (kvar): 250 · Existing (kvar): — · Banks below (kvar): — · PF now: 0.88 · Required (kvar): 96.6 · Bank: 100 kvar (4 × 25) · Detuning · capacitor V: None · 440 V · Breaker · cable: 200 A · 4C × 95 mm² · PF after: 0.952 · Released (kVA): 39.2 · Tx loading (%): 53 → 49</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="state-bar land"><span class="tag tag-prop">Proposed</span><span class="width-note">267 mm printable width</span></div>
+  <div class="frame frame-land t3-prop prop">
+    <div class="sum">
+      <table class="grid">
+        <colgroup><col><col style="width:12mm"><col style="width:17mm"><col style="width:11mm"></colgroup>
+        <thead><tr><th>Study</th><th>Pass</th><th>Warning</th><th>Fail</th></tr></thead>
+        <tbody>
+          <tr><td>Transformer and standby generator sizing</td><td class="n">2</td><td class="n">0</td><td class="n">0</td></tr>
+          <tr><td>Load flow and voltage drop study</td><td class="n">44</td><td class="n">0</td><td class="n">0</td></tr>
+          <tr><td>Earth fault loop impedance and disconnection</td><td class="n">37</td><td class="n">0</td><td class="n">0</td></tr>
+          <tr><td>Protection discrimination study</td><td class="n">0</td><td class="n">32</td><td class="n">0</td></tr>
+          <tr><td>Power factor correction</td><td class="n">0</td><td class="n">1</td><td class="n">0</td></tr>
+        </tbody>
+      </table>
+      <div class="box">
+        <b>Needs attention (33 warnings, grouped by board)</b>
+        <table>
+          <tbody>
+            <tr><td>SMDB-GF</td><td><span class="warn"><span class="st">WARNING</span></span> — Protection discrimination study: 5 pairs — partial selectivity (limit 4.0 kA)</td></tr>
+            <tr><td>SMDB-FF</td><td><span class="warn"><span class="st">WARNING</span></span> — Protection discrimination study: 4 pairs — partial selectivity (limit 1.6 kA)</td></tr>
+            <tr><td>MCC-1</td><td><span class="warn"><span class="st">WARNING</span></span> — Protection discrimination study: 2 pairs — partial selectivity (limit 2.5 kA)</td></tr>
+            <tr><td>DB-GF1</td><td><span class="warn"><span class="st">WARNING</span></span> — Protection discrimination study: 21 pairs — partial selectivity (limit 0.80 kA)</td></tr>
+            <tr><td>MDB-1</td><td><span class="warn"><span class="st">WARNING</span></span> — Power factor correction: Demand (kW): 466 · Reactive (kvar): 250 · Existing (kvar): — · Banks below (kvar): — · PF now: 0.88 · Required (kvar): 96.6 · Bank: 100 kvar (4 × 25) · Detuning · capacitor V: None · 440 V · Breaker · cable: 200 A · 4C × 95 mm² · PF after: 0.952 · Released (kVA): 39.2 · Tx loading (%): 53 → 49</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 4. UPS Loads table -->
+<section class="pair">
+  <h2 class="pair-title">4. UPS loads <span class="pair-meta">ups.html · 180 mm portrait</span></h2>
+  <p class="pair-change">Remove the 42% key–value heading width from this data table so Load takes the spare width on one line, and centre all column headings.</p>
+
+  <div class="state-bar port"><span class="tag tag-today">Today</span><span class="width-note">180 mm printable width</span></div>
+  <div class="frame frame-port t4-today">
+    <table>
+      <thead><tr><th style="width:auto">Load</th><th class="n">Qty</th><th class="n">W each</th><th class="n">VA each</th><th class="n">PF</th></tr></thead>
+      <tbody>
+        <tr><td>Server racks, ground floor data room</td><td class="n">10</td><td class="n">1,000</td><td class="n">—</td><td class="n">0.90</td></tr>
+        <tr><td>CCTV head end</td><td class="n">2</td><td class="n">450</td><td class="n">—</td><td class="n">0.90</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="state-bar port"><span class="tag tag-prop">Proposed</span><span class="width-note">180 mm printable width</span></div>
+  <div class="frame frame-port t4-prop prop">
+    <table>
+      <colgroup><col><col style="width:18mm"><col style="width:22mm"><col style="width:22mm"><col style="width:18mm"></colgroup>
+      <thead><tr><th>Load</th><th>Qty</th><th>W each</th><th>VA each</th><th>PF</th></tr></thead>
+      <tbody>
+        <tr><td>Server racks, ground floor data room</td><td class="n">10</td><td class="n">1,000</td><td class="n">—</td><td class="n">0.90</td></tr>
+        <tr><td>CCTV head end</td><td class="n">2</td><td class="n">450</td><td class="n">—</td><td class="n">0.90</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- 5. Concept report: Space requirements -->
+<section class="pair">
+  <h2 class="pair-title">5. Concept report — Space requirements <span class="pair-meta">concept.html · 180 mm portrait</span></h2>
+  <p class="pair-change">Allow headings to wrap onto two lines, rebalance column widths so Substation / transformer room (m²) stays inside its cell, and centre headings vertically and horizontally.</p>
+
+  <div class="state-bar port"><span class="tag tag-today">Today</span><span class="width-note">180 mm printable width</span></div>
+  <div class="frame frame-port t5-today">
+    <table class="rooms">
+      <colgroup><col style="width:28%"><col style="width:18%"><col style="width:18%"><col style="width:18%"><col style="width:18%"></colgroup>
+      <thead><tr><th>Substation</th><th class="n">Transformers</th><th class="n">Substation / transformer room (m²)</th><th class="n">LV room (m²)</th><th class="n">Total (m²)</th></tr></thead>
+      <tbody>
+        <tr><td>SS-01</td><td class="n">2 × 1500 kVA</td><td class="n">min. 54</td><td class="n">min. 41</td><td class="n">95</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="state-bar port"><span class="tag tag-prop">Proposed</span><span class="width-note">180 mm printable width</span></div>
+  <div class="frame frame-port t5-prop prop">
+    <table class="rooms">
+      <colgroup><col style="width:16%"><col style="width:22%"><col style="width:28%"><col style="width:18%"><col style="width:16%"></colgroup>
+      <thead><tr><th>Substation</th><th>Transformers</th><th>Substation / transformer room (m²)</th><th>LV room (m²)</th><th>Total (m²)</th></tr></thead>
+      <tbody>
+        <tr><td class="nw">SS-01</td><td class="nw">2 × 1500 kVA</td><td class="n">min. 54</td><td class="n">min. 41</td><td class="n">95</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- 6. Submission register -->
+<section class="pair">
+  <h2 class="pair-title">6. Submission register <span class="pair-meta">submissions.html · 267 mm landscape</span></h2>
+  <p class="pair-change">Rebalance the column widths so Submitted to, Purpose and Time stay on one line without touching borders, centre short codes and dates, and vertically centre body cells.</p>
+
+  <div class="state-bar land"><span class="tag tag-today">Today</span><span class="width-note">267 mm printable width</span></div>
+  <div class="frame frame-land t6-today">
+    <table class="b reg">
+      <colgroup><col style="width:15mm"><col style="width:16mm"><col style="width:30mm"><col><col style="width:9mm"><col style="width:22mm"><col style="width:21mm"><col style="width:19mm"><col style="width:19mm"><col style="width:26mm"><col style="width:30mm"><col style="width:19mm"></colgroup>
+      <thead><tr><th>Ref.</th><th>Type</th><th>Document no.</th><th>Title</th><th>Rev</th><th>Submitted to</th><th>Purpose</th><th>Submitted</th><th>Response due</th><th>Status</th><th>Response</th><th>Time</th></tr></thead>
+      <tbody>
+        <tr><td>SUB-001</td><td>Schedule</td><td>E-CAL-001</td><td>Load calculation</td><td class="c">A</td><td>Main consultant</td><td>FOR APPROVAL</td><td class="nw">15 Oct 2026</td><td class="nw">29 Oct 2026</td><td>Submitted</td><td>—</td><td class="nw">—</td></tr>
+        <tr class="chg"><td>T-001</td><td>Drawings</td><td>E-SLD-001</td><td>First issue</td><td class="c">A</td><td>Main consultant</td><td>For approval</td><td class="nw">15 Oct 2026</td><td class="nw">22 Oct 2026</td><td>Submitted</td><td>—</td><td class="nw"><b>Overdue 63 d</b></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="state-bar land"><span class="tag tag-prop">Proposed</span><span class="width-note">267 mm printable width</span></div>
+  <div class="frame frame-land t6-prop prop">
+    <table class="b reg">
+      <colgroup><col style="width:17mm"><col style="width:18mm"><col style="width:22mm"><col><col style="width:10mm"><col style="width:26mm"><col style="width:27mm"><col style="width:21mm"><col style="width:21mm"><col style="width:20mm"><col style="width:18mm"><col style="width:24mm"></colgroup>
+      <thead><tr><th>Ref.</th><th>Type</th><th>Document no.</th><th>Title</th><th>Rev</th><th>Submitted to</th><th>Purpose</th><th>Submitted</th><th>Response due</th><th>Status</th><th>Response</th><th>Time</th></tr></thead>
+      <tbody>
+        <tr><td class="nw">SUB-001</td><td class="c nw">Schedule</td><td class="nw">E-CAL-001</td><td>Load calculation</td><td class="c nw">A</td><td class="nw">Main consultant</td><td class="nw">FOR APPROVAL</td><td class="c nw">15 Oct 2026</td><td class="c nw">29 Oct 2026</td><td class="c nw">Submitted</td><td class="c nw">—</td><td class="c nw">—</td></tr>
+        <tr class="chg"><td class="nw">T-001</td><td class="c nw">Drawings</td><td class="nw">E-SLD-001</td><td>First issue</td><td class="c nw">A</td><td class="nw">Main consultant</td><td class="nw">For approval</td><td class="c nw">15 Oct 2026</td><td class="c nw">22 Oct 2026</td><td class="c nw">Submitted</td><td class="c nw">—</td><td class="c nw"><b>Overdue 63 d</b></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- 7. Lightning: Air termination methods compared -->
+<section class="pair">
+  <h2 class="pair-title">7. Lightning — Air termination methods compared <span class="pair-meta">lightning.html · 180 mm portrait</span></h2>
+  <p class="pair-change">Keep standard references on one line, centre column headings and Status, and give Working the spare width.</p>
+
+  <div class="state-bar port"><span class="tag tag-today">Today</span><span class="width-note">180 mm printable width</span></div>
+  <div class="frame frame-port t7-today">
+    <table>
+      <thead><tr><th style="width:auto">Method</th><th style="width:auto">Reference</th><th style="width:auto">Result</th><th style="width:auto">Working</th><th style="width:auto">Status</th></tr></thead>
+      <tbody>
+        <tr><td>Mesh on flat roof (selected)</td><td>IEC 62305-3</td><td>5 runs · 285 m of roof conductor</td><td>Roof edge 130 m + 3 runs of 25 m + 2 runs of 40 m, no mesh larger than 10 m</td><td class="ok"><span class="st">PASS</span></td></tr>
+        <tr><td>Vertical rods — protection angle</td><td>IEC 62305-3</td><td>60 rods on a 4 × 4.17 m grid</td><td>Radius at roof level = h · tan α = 3 × tan 45° = 3 m; one rod at the centre of each 4 × 4.17 m bay</td><td class="ok"><span class="st">PASS</span></td></tr>
+        <tr><td>Vertical rods — rolling sphere</td><td>IEC 62305-3</td><td>12 rods on a 13.33 × 12.5 m grid</td><td>Largest bay diagonal = 2 · √(2rh − h²) = 2 × √(2 × 30 × 3 − 3²) = 26.15 m; rods on a 13.33 × 12.5 m grid</td><td class="ok"><span class="st">PASS</span></td></tr>
+        <tr><td>ESE air terminal</td><td>NFC 17-102</td><td>Rp 86.46 m · 1 terminal</td><td>Rp = √(2rh − h² + ΔL(2r + ΔL)) with r 30 m, h 5 m, ΔL 60 m = 86.46 m; the roof's far corner is 23.58 m from its centre — NFC 17-102 method, not an IEC 62305 method: confirm that the authority accepts it</td><td class="warn"><span class="st">WARNING</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="state-bar port"><span class="tag tag-prop">Proposed</span><span class="width-note">180 mm printable width</span></div>
+  <div class="frame frame-port t7-prop prop">
+    <table>
+      <colgroup><col style="width:29mm"><col style="width:24mm"><col style="width:33mm"><col><col style="width:20mm"></colgroup>
+      <thead><tr><th>Method</th><th>Reference</th><th>Result</th><th>Working</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td>Mesh on flat roof (selected)</td><td class="nw">IEC 62305-3</td><td>5 runs · 285 m of roof conductor</td><td>Roof edge 130 m + 3 runs of 25 m + 2 runs of 40 m, no mesh larger than 10 m</td><td class="c nw"><span class="st">PASS</span></td></tr>
+        <tr><td>Vertical rods — protection angle</td><td class="nw">IEC 62305-3</td><td>60 rods on a 4 × 4.17 m grid</td><td>Radius at roof level = h · tan α = 3 × tan 45° = 3 m; one rod at the centre of each 4 × 4.17 m bay</td><td class="c nw"><span class="st">PASS</span></td></tr>
+        <tr><td>Vertical rods — rolling sphere</td><td class="nw">IEC 62305-3</td><td>12 rods on a 13.33 × 12.5 m grid</td><td>Largest bay diagonal = 2 · √(2rh − h²) = 2 × √(2 × 30 × 3 − 3²) = 26.15 m; rods on a 13.33 × 12.5 m grid</td><td class="c nw"><span class="st">PASS</span></td></tr>
+        <tr><td>ESE air terminal</td><td class="nw">NFC 17-102</td><td>Rp 86.46 m · 1 terminal</td><td>Rp = √(2rh − h² + ΔL(2r + ΔL)) with r 30 m, h 5 m, ΔL 60 m = 86.46 m; the roof's far corner is 23.58 m from its centre — NFC 17-102 method, not an IEC 62305 method: confirm that the authority accepts it</td><td class="c nw warn"><span class="st">WARNING</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- 8. BOQ bill rows with a long description -->
+<section class="pair">
+  <h2 class="pair-title">8. Bill of quantities — bill items with long descriptions <span class="pair-meta">boq.html · 180 mm portrait</span></h2>
+  <p class="pair-change">Vertically centre every body cell beside multi-line descriptions and centre the Item numbers.</p>
+
+  <div class="state-bar port"><span class="tag tag-today">Today</span><span class="width-note">180 mm printable width</span></div>
+  <div class="frame frame-port t8-today">
+    <table class="b bill">
+      <colgroup><col style="width:16mm"><col><col style="width:11mm"><col style="width:15mm"><col style="width:20mm"><col style="width:20mm"><col style="width:25mm"></colgroup>
+      <thead><tr><th>Item</th><th>Description</th><th>Unit</th><th>Qty</th><th>Supply<br>rate</th><th>Install<br>rate</th><th>Amount<br>(AED)</th></tr></thead>
+      <tbody class="sec"><tr><td>D</td><td colspan="6">BILL D — POWER EQUIPMENT</td></tr></tbody>
+      <tbody>
+        <tr><td>D.1</td><td>11 kV ring main unit (RMU): 2 × ring load-break switch + 1 × T-off switch-fuse, SF6 / solid insulated, with earthing switches<div class="ref">Supply by others · Installation by others · Ref: RMU (TX-1) · Supply and installation by others.</div></td><td class="c">no</td><td class="n">1</td><td class="n">—</td><td class="n">—</td><td class="n"><i>By others</i></td></tr>
+        <tr><td>D.2</td><td>Distribution transformer 1000 kVA, 11/0.415 kV, Dyn11, Z 5 %<sup>†</sup><div class="ref">Ref: MDB-1</div></td><td class="c">no</td><td class="n">1</td><td class="n">95,000.00</td><td class="n">0.00</td><td class="n">95,000.00</td></tr>
+        <tr><td>D.3</td><td>EV charger 44 kW three-phase, Mode 3, Type 2 socket, with 6 mA DC fault detection (IEC 61851-1)<sup>†</sup><div class="ref">Ref: MDB-1</div></td><td class="c">no</td><td class="n">1</td><td class="n">7,660.00</td><td class="n">0.00</td><td class="n">7,660.00</td></tr>
+        <tr><td>D.4</td><td>Solar PV — DC solar cable H1Z2Z2-K 1C, positive and negative per string (7 strings of 13 modules; length to site)<sup>†</sup><div class="ref">Ref: Solar PV</div></td><td class="c">set</td><td class="n">7</td><td class="n">250.00</td><td class="n">0.00</td><td class="n">1,750.00</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="state-bar port"><span class="tag tag-prop">Proposed</span><span class="width-note">180 mm printable width</span></div>
+  <div class="frame frame-port t8-prop prop">
+    <table class="b bill">
+      <colgroup><col style="width:16mm"><col><col style="width:11mm"><col style="width:15mm"><col style="width:20mm"><col style="width:20mm"><col style="width:25mm"></colgroup>
+      <thead><tr><th>Item</th><th>Description</th><th>Unit</th><th>Qty</th><th>Supply<br>rate</th><th>Install<br>rate</th><th>Amount<br>(AED)</th></tr></thead>
+      <tbody class="sec"><tr><td class="c">D</td><td colspan="6">BILL D — POWER EQUIPMENT</td></tr></tbody>
+      <tbody>
+        <tr><td class="c">D.1</td><td>11 kV ring main unit (RMU): 2 × ring load-break switch + 1 × T-off switch-fuse, SF6 / solid insulated, with earthing switches<div class="ref">Supply by others · Installation by others · Ref: RMU (TX-1) · Supply and installation by others.</div></td><td class="c">no</td><td class="n">1</td><td class="n">—</td><td class="n">—</td><td class="n"><i>By others</i></td></tr>
+        <tr><td class="c">D.2</td><td>Distribution transformer 1000 kVA, 11/0.415 kV, Dyn11, Z 5 %<sup>†</sup><div class="ref">Ref: MDB-1</div></td><td class="c">no</td><td class="n">1</td><td class="n">95,000.00</td><td class="n">0.00</td><td class="n">95,000.00</td></tr>
+        <tr><td class="c">D.3</td><td>EV charger 44 kW three-phase, Mode 3, Type 2 socket, with 6 mA DC fault detection (IEC 61851-1)<sup>†</sup><div class="ref">Ref: MDB-1</div></td><td class="c">no</td><td class="n">1</td><td class="n">7,660.00</td><td class="n">0.00</td><td class="n">7,660.00</td></tr>
+        <tr><td class="c">D.4</td><td>Solar PV — DC solar cable H1Z2Z2-K 1C, positive and negative per string (7 strings of 13 modules; length to site)<sup>†</sup><div class="ref">Ref: Solar PV</div></td><td class="c">set</td><td class="n">7</td><td class="n">250.00</td><td class="n">0.00</td><td class="n">1,750.00</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- Rule for each kind of cell -->
+<section class="rules-section">
+  <h2>Rule for each kind of cell</h2>
+  <table class="rules">
+    <colgroup><col style="width:34mm"><col style="width:22mm"><col style="width:20mm"><col style="width:30mm"><col></colgroup>
+    <thead><tr><th>Kind</th><th>Horizontal</th><th>Vertical</th><th>Wraps?</th><th>Examples</th></tr></thead>
+    <tbody>
+      <tr><td class="l">Column heading</td><td class="c">Centre</td><td class="c">Middle</td><td class="c">Yes (up to 2 lines)</td><td class="l">Upstream (%), Breaker In (A), Substation / transformer room (m²)</td></tr>
+      <tr><td class="l">Number / quantity</td><td class="c">Right</td><td class="c">Middle</td><td class="c">No</td><td class="l">208, 0.47, 1,000, 95,000.00, 3.47 / 10</td></tr>
+      <tr><td class="l">Name / description</td><td class="c">Left</td><td class="c">Middle</td><td class="c">Yes (spare width)</td><td class="l">Air conditioning panel, Server racks, ground floor data room, BOQ item text</td></tr>
+      <tr><td class="l">Reference</td><td class="c">Left</td><td class="c">Middle</td><td class="c">No</td><td class="l">MDB-01-F1, C-DB-GF1-Y1, SMDB-GF, SS-01, E-CAL-001, IEC 62305-3</td></tr>
+      <tr><td class="l">Short code</td><td class="c">Centre</td><td class="c">Middle</td><td class="c">No</td><td class="l">D.1, no, 3-ph, A, 15 Oct 2026, Yes, PASS, WARNING, Submitted, Schedule</td></tr>
+      <tr><td class="l">Row label (key–value)</td><td class="c">Left</td><td class="c">Middle</td><td class="c">Yes (if long)</td><td class="l">System, Design ambient temperature, Selected UPS</td></tr>
+    </tbody>
+  </table>
+</section>
+
+</body>
+</html>

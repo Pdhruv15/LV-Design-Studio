@@ -106,12 +106,12 @@ export function tableFor(limits: Pick<CableLimitSet, 'tables'>, f: TableFeeder):
 export const dewaTableFor = (f: TableFeeder) => tableFor(DEWA_LIMITS, f);
 
 /** The limits stored on an applied reference; older projects without them
- * get DEWA's when the reference is DEWA (or builds on it by name), or when
- * none is applied (the app's DEWA defaults). */
+ * get DEWA's when the reference is DEWA (or builds on it by name). With no
+ * reference applied there are none: the IEC sizing alone decides. */
 export function projectLimitsOf(project: Project): CableLimitSet | undefined {
   const ref = project.designReference;
   if (ref?.cableLimits) return ref.cableLimits;
-  const dewa = !ref || ref.id === 'builtin-dewa' || /\bDEWA\b/i.test(ref.name);
+  const dewa = !!ref && (ref.id === 'builtin-dewa' || /\bDEWA\b/i.test(ref.name));
   return dewa ? DEWA_LIMITS : undefined;
 }
 
