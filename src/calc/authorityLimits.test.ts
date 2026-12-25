@@ -9,6 +9,7 @@ const project = (feeders: Feeder[], extra: Partial<Project> = {}): Project => ({
   name: 'T', voltageV: 415, frequencyHz: 50, ambientC: 45, vdLimitPct: 4, updatedAt: '',
   boards: [{ id: 'MDB', name: 'M', sourceKva: 1000, sourceImpedancePct: 5 }, { id: 'DB1', name: 'DB1', upstreamId: 'MDB' }],
   feeders,
+  designReference: { id: 'builtin-dewa', name: 'DEWA (Dubai)', version: 1, appliedAt: '', values: {} },
   ...extra
 });
 const feeder = (o: Partial<Feeder>): Feeder => ({
@@ -37,8 +38,8 @@ describe('DEWA Appendix 5 cable tables', () => {
     expect(rowFor(DEWA_TABLE1_1PH, 50)).toBeUndefined();
   });
 
-  it('applies to DEWA projects and projects with no reference, not to other authorities', () => {
-    expect(cableLimitsOf(project([]))).toBeDefined();
+  it('applies to DEWA projects, not to other authorities or projects with no reference', () => {
+    expect(cableLimitsOf(project([], { designReference: undefined }))).toBeUndefined();
     expect(cableLimitsOf(project([], ref('builtin-dewa', 'DEWA (Dubai)')))).toBeDefined();
     expect(cableLimitsOf(project([], ref('my-1', 'Company DEWA')))).toBeDefined();
     expect(cableLimitsOf(project([], ref('builtin-addc', 'ADDC (Abu Dhabi)')))).toBeUndefined();

@@ -62,7 +62,7 @@ export function buildDmFormHtml(project: Project, substations: DmSubstationRoom[
     .rooms tfoot td { background: #f2f2f2; font-weight: 600; }
     ol { margin: 4px 0; padding-left: 18px; } li { margin-bottom: 3px; }
     .box { border: 1px solid #000; min-height: 60px; padding: 6px; white-space: pre-wrap; }
-    .sign th { width: 18%; } .sign td { height: 40px; text-align: left; }
+    .sign { table-layout: fixed; } .sign th { width: 18%; } .sign th:nth-child(3) { width: 16%; } .sign td { width: 33%; height: 40px; text-align: left; }
     .err { color: #000; font-weight: 700; font-size: 12px; }
     .foot { color: #444; font-size: 8.5px; margin-top: 12px; }
   </style></head><body>${pages}</body></html>`;

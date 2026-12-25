@@ -39,6 +39,12 @@ describe('siteSummary', () => {
     expect(s.essentialKva).toBeCloseTo(s.lines[0].essentialKva + f.essentialKva, 6);
     expect(s.generatorKva).toBeCloseTo(s.essentialKva * 1.25, 6);
   });
+  it('generator-only load is not in the demanded kVA, so the site diversity is that of the normal load', () => {
+    const s = siteSummary(base(), assess(base()));
+    expect(s.lines[1].demandKva).toBe(0);
+    expect(s.total.demandKva).toBeCloseTo(s.lines[0].demandKva, 6);
+    expect(s.total.df).toBeCloseTo(0.85, 6);
+  });
   it('the totals row adds the groups; the shares add up to 100 %', () => {
     const s = siteSummary(base(), assess(base()));
     expect(s.total.kw).toBeCloseTo(s.lines[0].kw + s.lines[1].kw, 6);

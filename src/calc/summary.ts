@@ -60,10 +60,12 @@ function boardTotalsOf(project: Project, boardId: string, seen: Set<string>, cov
   }, recorded);
   const div = boardDiversity(project, board);
   const diverse = (t: PowerTotals): PowerTotals => (div === 1 ? t : { ...t, demandKw: t.demandKw * div, demandKvar: t.demandKvar * div });
-  if (!caps.length) return diverse(base);
+  const load = diverse(base);
+  if (!caps.length) return load;
   // Capacitor banks: the steps the relay switches in at this load (no leading), not the full rating.
-  const sw = switchedOnBoard(caps, base.demandKw, base.demandKvar, settingsOf(project).pfTarget);
-  return diverse({ ...base, demandKvar: base.demandKvar - caps.reduce((a, c) => a + (sw.get(c.id) ?? 0), 0) });
+  // The board's factor is on its loads only: the bank gives its whole output whatever the diversity.
+  const sw = switchedOnBoard(caps, load.demandKw, load.demandKvar, settingsOf(project).pfTarget);
+  return { ...load, demandKvar: load.demandKvar - caps.reduce((a, c) => a + (sw.get(c.id) ?? 0), 0) };
 }
 
 export interface BoardSummary extends PowerTotals {

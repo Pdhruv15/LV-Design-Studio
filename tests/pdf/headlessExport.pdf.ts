@@ -77,6 +77,22 @@ describe('lvds exports through Electron', () => {
     expect(exported('.dxf').length).toBe(before + 1);
   });
 
+  it('exports the drawing set as one PDF, and only chosen sheets', async () => {
+    const all = await lvds('drawings-pdf', 'Villa', '--export', '--approvedBy', 'A. Engineer');
+    expect(all.code, all.err).toBe(0);
+    const name = exported('.pdf').find((f) => /drawing-set/.test(f))!;
+    const file = path.join(folder, 'Exports', name);
+    const set = villa.drawingSet!;
+    const pages = (await PDFDocument.load(fs.readFileSync(file))).getPageCount();
+    expect(pages).toBe(set.sheets.length + (set.register ? 1 : 0));
+    fs.rmSync(file);
+    const one = await lvds('drawings-pdf', 'Villa', '--types', 'earthing', '--export', '--approvedBy', 'A. Engineer');
+    expect(one.code, one.err).toBe(0);
+    const only = path.join(folder, 'Exports', exported('.pdf').find((f) => /drawing-set/.test(f))!);
+    expect((await PDFDocument.load(fs.readFileSync(only))).getPageCount()).toBe(1);
+    fs.rmSync(only);
+  });
+
   it('exports the calculation report as PDF', async () => {
     const preview = await lvds('report', 'Villa', '--report', 'calc-report', '--format', 'pdf');
     expect(preview.code, preview.err).toBe(0);

@@ -1,6 +1,6 @@
 import type { Board, Feeder, PointType, Project, Rmu } from '../types';
 import { form4SizeText } from './form4';
-import { BOARD_KINDS, POINT_TYPES } from '../types';
+import { BOARD_KINDS, incomerDeviceOf, POINT_TYPES } from '../types';
 import { PLAN_SYMBOLS } from '../model/planSymbols';
 import { cableTypeOf } from '../model/cableTypes';
 import { breakerTypeOf, cpcOf, rcdOf } from './earthing';
@@ -8,10 +8,14 @@ import { lightningBoqLines } from './lightningProtection';
 import { spareBreaker, spareWaysOf } from '../model/spareWays';
 import { runsOf } from './electrical';
 import { gridKv, rmuRecord, rmuWays, txKv, txRatio } from './hvSupply';
-import { sizeRiser } from './busbar';
+import { riserIncomerBreakerType, sizeRiser } from './busbar';
+import { busRiserOfBoard } from './busway';
+import { starterInfo } from './motor';
+import { sldDevices } from '../diagram/sldDevices';
+import { STANDARD_ICU_KA } from './sizing';
 import { earthPitsByDefault } from '../diagram/supplyPoint';
 import { spareRmus } from '../diagram/mvArrangement';
-import { earthingLayout, kindInfo, txUnits } from '../model/earthingPlan';
+import { earthConductorOf, earthingLayout, kindInfo, txUnits } from '../model/earthingPlan';
 import { earthRiserLayout, earthRiserQuantities } from '../model/earthRiser';
 import { parseEarthCable } from './earthRiserCheck';
 import { fmtUpTo } from '../util/format';
@@ -125,8 +129,10 @@ export function buildBom(project: Pick<Project, 'boards' | 'feeders'> & Partial<
       : f4 ? `:form4:${f4.dims.h}+${f4.dims.plinth}x${f4.dims.w}x${f4.dims.d}:${encodeURIComponent(f4.revision)}` : '';
     const make = [b.manufacturer, b.model].filter(Boolean).join(' ');
     const makeKey = [b.manufacturer, b.model].map((s) => encodeURIComponent(s?.trim() || '-')).join(':');
-    add('A', `panel:${k}:${rating ?? '-'}:${b.ipRating ?? '-'}:${bus}:${makeKey}${encKey}`,
-      `${kindLabel(k)} (${k})${rating ? `, ${rating} A` : ''}, ${bus} busbar${make ? `, ${make}` : ''}${b.ipRating ? `, ${b.ipRating}` : ''}${encText}, form of separation to spec.`, 'no', 1, b.id);
+    const inc = p.feeders.find((f) => f.feedsBoardId === b.id);
+    const single = inc?.cores === 2; // a 2-core supply: a single-phase board, on its own line
+    add('A', `panel:${k}:${rating ?? '-'}:${b.ipRating ?? '-'}:${bus}:${makeKey}${encKey}${single ? ':1ph' : ''}`,
+      `${kindLabel(k)} (${k})${rating ? `, ${rating} A` : ''}${single ? ', single-phase' : ''}, ${bus} busbar${make ? `, ${make}` : ''}${b.ipRating ? `, ${b.ipRating}` : ''}${encText}, form of separation to spec.`, 'no', 1, b.id);
     // Extra the supplier's chart adds for the enclosure case (e.g. an 800 mm busbar).
     if (enc?.extra) add('A', `enc-extra:${enc.extra}`, enc.extra.replace(/ to add in the estimate$/, '').replace(/^./, (c) => c.toUpperCase()) + ' for the distribution board (supplier chart allowance)', 'no', 1, b.id);
     // Incomer device of a board fed from a transformer or the authority
@@ -135,12 +141,19 @@ export function buildBom(project: Pick<Project, 'boards' | 'feeders'> & Partial<
       const dev = b.supply?.device ?? (incomerRating > 630 ? 'ACB' : 'MCCB');
       add('B', `incomer:${dev}:${incomerRating}`, `Incomer ${dev} ${incomerRating} A 4P${dev === 'ACB' ? ', withdrawable, electronic trip unit' : ''}`, 'no', 1, b.id);
     }
+    // Incomer device of a board fed from another board, as the diagram draws it (a changeover board has its changeover line).
+    const incDev = b.upstreamId && !b.standby ? incomerDeviceOf(b) : undefined, incA = inc?.breakerRatingA ?? b.ratedCurrentA;
+    if (incDev && incA) {
+      const poles = inc ? polesOf(inc) : 'TP+N';
+      const ka = incDev === 'ACB' || incDev === 'MCCB' ? b.incomerBreaker?.icuKa ?? inc?.breakerIcuKa : undefined;
+      const text = { ISOL: 'switch-disconnector (isolator)', 'MCCB-NA': 'non-automatic MCCB (no trip unit)', MCCB: 'MCCB', ACB: 'ACB, electronic trip unit' }[incDev];
+      add('B', `board-inc:${incDev}:${incA}:${poles}${ka ? `:${ka}` : ''}`, `Board incomer ${incA} A ${poles}${ka ? `, ${ka} kA` : ''}, ${text}`, 'no', 1, b.id);
+    }
     if (!b.upstreamId && b.supply?.meter) {
       const meter = b.supply.meter;
       add('C', `kwh:${meter}`, meter === 'CT' ? 'kWh meter, CT operated, with CTs and test block' : `kWh meter, direct ${meter === '1-PH' ? '1-phase' : '3-phase'}`, 'no', 1, b.id);
     }
     const circuits = scheduleCircuits(p, b.id);
-    const inc = p.feeders.find((f) => f.feedsBoardId === b.id);
     const threePhase = !!inc && inc.cores >= 3 || circuits.some((c) => c.cores !== 2 || c.phase === 'RYB') || new Set(circuits.map((c) => c.phase)).size > 1;
     for (const group of elcbGroups(p, b)) {
       const poles = group.byHand?.poles === 3 ? 'TP' : threePhase ? 'TP+N' : 'SP+N';
@@ -159,7 +172,9 @@ export function buildBom(project: Pick<Project, 'boards' | 'feeders'> & Partial<
     const ct = prot?.ctRatio ?? b.supply?.ctRatio;
     if (ct) add('C', `ct:${ct}`, `Current transformers ${ct}, class 1 / 5P (set of 3)`, 'set', 1, b.id);
     for (const r of prot?.relays ?? []) add('B', `relay:${r}`, { ELR: 'Earth leakage relay with core balance CT', EFR: 'Earth fault relay', UVR: 'Under-voltage relay', OVR: 'Over-voltage relay' }[r], 'no', 1, b.id);
-    if (prot?.apfc) add('C', 'pfr', 'Power factor relay (APFC controller) with CT', 'no', 1, b.id);
+    // A capacitor bank with steps on this board brings its own power factor relay.
+    const bankRelay = p.feeders.some((f) => f.boardId === b.id && f.kvar && f.capSteps);
+    if (prot?.apfc && !bankRelay) add('C', 'pfr', 'Power factor relay (APFC controller) with CT', 'no', 1, b.id);
     if (b.standby) {
       const co = changeoverBreakers(p, b);
       const ats = atsOf(p, b);
@@ -182,8 +197,7 @@ export function buildBom(project: Pick<Project, 'boards' | 'feeders'> & Partial<
       const el = b.earthing?.electrodeM ?? p.earthingPlan?.electrodeM ?? 3;
       // With an earthing schematic, its pits are counted below instead.
       if (!p.earthingPlan) add('I', `earth-pit:${el}`, `Earth pit: ${el} m copper-bonded earth electrode with inspection pit and cover, tested`, 'no', b.earthing?.pits ?? 2, b.id);
-      const inc = p.feeders.find((f) => f.feedsBoardId === b.id);
-      const mm = b.earthing?.conductorMm2 ?? (inc ? Math.max(16, cpcOf(inc)) : 50);
+      const mm = earthConductorOf(p, b);
       add('I', `met:${mm}`, `Main earth terminal bar with test link; earth conductor 1C × ${mm} mm² Cu/PVC to the pits (length to site)`, 'set', 1, b.id);
     }
     if (b.sourceKva) {
@@ -281,7 +295,10 @@ export function buildBom(project: Pick<Project, 'boards' | 'feeders'> & Partial<
   for (const f of p.feeders) {
     if (f.existing) continue;
     const poles = polesOf(f);
-    if (isScheduleCircuit(f) && isRcbo(f)) {
+    // A busbar riser's floor breaker is in the tap-off unit (counted with the busbar trunking), not in the source board.
+    const fed = f.feedsBoardId ? p.boards.find((b) => b.id === f.feedsBoardId) : undefined;
+    const inTapOff = !!fed && busRiserOfBoard(p, fed)?.sourceBoardId === f.boardId;
+    if (inTapOff) { /* no breaker line here */ } else if (isScheduleCircuit(f) && isRcbo(f)) {
       // An RCBO is the circuit's breaker and its earth leakage protection in one: no MCB, no RCCB share. An AFDD + RCBO adds
       // arc fault detection; an RCD add-on block keeps the MCB and clips the earth leakage protection to it.
       const ma = rcdOf(p, f);
@@ -303,6 +320,13 @@ export function buildBom(project: Pick<Project, 'boards' | 'feeders'> & Partial<
     if (f.rcdMa && !groupedRcdCircuits.has(f.id)) add('B', `rcd:${f.rcdMa}:${poles}:${f.breakerRatingA}`, `Earth leakage protection ${f.rcdMa} mA, ${poles}, ${f.breakerRatingA} A`, 'no', 1, f.boardId);
     if (f.kwhMeter) add('C', `kwh:${f.kwhMeter}`, f.kwhMeter === 'CT' ? 'kWh meter, CT operated, with CTs and test block' : `kWh meter, direct ${f.kwhMeter === '1-PH' ? '1-phase' : '3-phase'}`, 'no', 1, f.boardId);
     if (f.localIsolator) add('B', `iso:${f.breakerRatingA}:${poles}`, `Local isolator ${f.breakerRatingA} A ${poles}, weatherproof enclosure`, 'no', 1, f.boardId);
+    // Motor starter, as the diagram draws it.
+    const starter = f.feedsBoardId || f.kvar ? undefined : sldDevices(f).starterType;
+    if (starter && f.loadKw > 0) {
+      const kw = Math.round(f.loadKw * 10) / 10, one = poles.startsWith('SP');
+      add('B', `starter:${starter}:${kw}${one ? ':1ph' : ''}`, `Motor starter, ${starterInfo(starter).label.toLowerCase()}, ${kw} kW ${one ? 'single-phase' : 'three-phase'}, with overload protection`, 'no', 1, f.boardId,
+        { quantitySource: 'Motor circuits (starter of each circuit)' });
+    }
     if (f.kvar) add('D', `cap:${f.kvar}:${f.capSteps ?? 1}:${f.detunedPct ?? 0}`, `${f.capSteps ? 'Capacitor bank' : 'Fixed capacitor'} ${f.kvar} kvar${f.capSteps && f.capSteps > 1 ? `, ${f.capSteps} steps` : ''}${f.detunedPct ? `, ${f.detunedPct} % detuned` : ''}${f.capSteps ? ', with APFC relay' : ''}`, 'no', 1, f.boardId);
 
     if (f.busduct) continue; // a busduct is not a cable: no cable, gland or lug lines
@@ -315,13 +339,13 @@ export function buildBom(project: Pick<Project, 'boards' | 'feeders'> & Partial<
       // Distinct keys prevent legacy circuit-route rates from silently transferring.
       const basis = { quantitySource: 'Conductor metres: circuit route length × parallel runs × conductor count; rounded up after aggregation' };
       add('E', `wire-conductor:${f.cableCsaMm2}`, `Single-core live / neutral wiring ${f.cableCsaMm2} mm² Cu/PVC (conductor metres; conduit measured separately)`, 'm', len * f.cores, f.boardId, basis);
-      add('I', `cpc:${cpcOf(f)}`, `Circuit protective conductor 1C × ${cpcOf(f)} mm² Cu/PVC, green/yellow (conductor metres)`, 'm', len, f.boardId,
+      add('I', `cpc${t.fireRated ? '-fr' : ''}:${cpcOf(f)}`, `Circuit protective conductor 1C × ${cpcOf(f)} mm² Cu${t.fireRated ? ', fire-rated as the circuit' : '/PVC'}, green/yellow (conductor metres)`, 'm', len, f.boardId,
         { quantitySource: 'CPC conductor metres: circuit route length × parallel runs; rounded up after aggregation' });
       continue;
     }
     add('E', `cable:${t.value}:${f.cores}C:${f.cableCsaMm2}`, `${f.cores}C × ${f.cableCsaMm2} mm² Cu ${t.label.replace(/ \(.*\)$/, '')}`, 'm', len, f.boardId);
     const cpc = cpcOf(f);
-    if (t.armoured) add('I', `ecc:${cpc}`, `Earth continuity conductor 1C × ${cpc} mm² Cu/PVC, green/yellow`, 'm', len, f.boardId);
+    if (t.armoured) add('I', `ecc${t.fireRated ? '-fr' : ''}:${cpc}`, `Earth continuity conductor 1C × ${cpc} mm² Cu${t.fireRated ? `, fire-rated as the cable (${t.value})` : '/PVC'}, green/yellow`, 'm', len, f.boardId);
     // Two ends per run: glands and lugs
     const g = glandSize(f.cableCsaMm2, f.cores);
     add('F', `gland:${g}:${!t.armoured ? 'A2' : 'CW'}`, `Cable gland size ${g}, ${!t.armoured ? 'A2 (unarmoured)' : 'CW (armoured)'} with shroud`, 'no', 2 * runs, f.boardId);
@@ -333,9 +357,15 @@ export function buildBom(project: Pick<Project, 'boards' | 'feeders'> & Partial<
   for (const f of p.feeders) {
     if (f.existing || f.feedsBoardId || loadTypeOf(f) !== 'ev' || !(f.loadKw > 0)) continue;
     const ph = f.phase && f.phase !== 'RYB' ? '1P' : '3P';
-    const kw = Math.round(f.loadKw * 10) / 10;
-    add('D', `ev-charger:${kw}:${ph}`, `EV charger ${kw} kW ${ph === '1P' ? 'single-phase' : 'three-phase'}, Mode 3, Type 2 socket, with 6 mA DC fault detection (IEC 61851-1)`,
-      'no', 1, f.boardId, { quantitySource: 'EV charger circuits (load type EV)' });
+    const charger = (kw0: number, qty: number, quantitySource: string) => {
+      const kw = Math.round(kw0 * 10) / 10;
+      add('D', `ev-charger:${kw}:${ph}`, `EV charger ${kw} kW ${ph === '1P' ? 'single-phase' : 'three-phase'}, Mode 3, Type 2 socket, with 6 mA DC fault detection (IEC 61851-1)`,
+        'no', qty, f.boardId, { quantitySource });
+    };
+    // Chargers listed as the circuit's load items (number × watts each); else the circuit is one charger.
+    const items = normalizeLoadItems(f.loadItems).filter((it) => it.unitWatts >= 1000);
+    if (items.length) for (const it of items) charger(it.unitWatts / 1000, it.quantity, 'EV chargers on the circuit (load items)');
+    else charger(f.loadKw, 1, 'EV charger circuits (load type EV)');
   }
 
   // Solar PV system from the PV sizing; the AC breaker is the PV way on the SLD when one is drawn.
@@ -409,6 +439,13 @@ export function buildBom(project: Pick<Project, 'boards' | 'feeders'> & Partial<
     const mat = r.material === 'al' ? 'Al' : 'Cu';
     const rating = s.type?.ratingA;
     const tag = `${rating ?? '—'} A ${mat}`;
+    // The breaker that feeds the riser, in its source board (unless a circuit of that board already stands for it).
+    const src = p.boards.find((b) => b.id === r.sourceBoardId);
+    if (src && !src.existing && s.feederBreakerA && s.demandKva > 0 && !p.feeders.some((f) => f.boardId === src.id && (f.id === r.id || f.feedsBoardId === r.id))) {
+      const icu = STANDARD_ICU_KA.find((x) => x >= (s.faultKa ?? s.type?.icwKa ?? 0) - 1e-6) ?? STANDARD_ICU_KA[STANDARD_ICU_KA.length - 1];
+      const bi = breakerItem({ device: riserIncomerBreakerType(p, r), breakerRatingA: s.feederBreakerA, breakerIcuKa: icu, cores: 4 } as Feeder);
+      add('B', bi.key, bi.description, 'no', 1, src.id);
+    }
     add('G', `busway:${r.material}:${rating ?? '-'}`, `Busbar trunking ${tag}, straight lengths`, 'm', s.lengthM, r.name);
     add('G', `busway-el:${r.material}:${rating ?? '-'}`, `Busbar trunking ${tag}, elbow`, 'no', r.elbows, r.name);
     add('G', `busway-feed:${r.material}:${rating ?? '-'}`, `Busbar trunking ${tag}, feed unit / flanged end`, 'no', 1, r.name);

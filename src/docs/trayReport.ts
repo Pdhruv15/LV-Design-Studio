@@ -25,7 +25,7 @@ export function buildTrayReportHtml(project: Project, plan: TrayPlan, results: T
     const showTo = r.lines.some((l) => !!l.to?.trim());
     const showPath = r.lines.some((l) => !l.ecc && !!l.path && l.path !== `${r.route.name} only`);
     const colCount = 5 + (showFrom ? 1 : 0) + (showTo ? 1 : 0) + (showPath ? 1 : 0);
-    const rows = r.lines.map((l) => `<tr${l.ecc ? ' class="ecc"' : ''}><td class="n">${nums.get(l.id)}</td>${showFrom ? `<td class="l">${esc(l.from)}</td>` : ''}${showTo ? `<td class="l">${esc(l.to)}</td>` : ''}<td class="l">${esc(l.description)}${l.feederId && !l.ecc ? ` (${esc(l.feederId)})` : ''}</td>${showPath ? `<td class="l">${esc(l.ecc ? '' : l.path ?? `${r.route.name} only`)}</td>` : ''}<td class="n">${l.qty}</td><td class="n">${fig.fixed(l.odMm, 1)}</td><td class="n">${fig.weight(l.kgPerM)}</td></tr>`).join('');
+    const rows = r.lines.map((l) => `<tr${l.ecc ? ' class="ecc"' : ''}><td>${nums.get(l.id)}</td>${showFrom ? `<td class="l">${esc(l.from)}</td>` : ''}${showTo ? `<td class="l">${esc(l.to)}</td>` : ''}<td class="l">${esc(l.description)}${l.feederId && !l.ecc ? ` (${esc(l.feederId)})` : ''}</td>${showPath ? `<td class="l">${esc(l.ecc ? '' : l.path ?? `${r.route.name} only`)}</td>` : ''}<td class="n">${l.qty}</td><td class="n">${fig.fixed(l.odMm, 1)}</td><td class="n">${fig.weight(l.kgPerM)}</td></tr>`).join('');
     const basis = e.method === 'spacing'
       ? `Single layer, spacing ${SPACING_LABEL[e.spacing]}${e.spacing === 'mm' ? ` ${e.spacingMm} mm` : ''}: Σ D ${r1(r.sumOdMm)} + spacing ${r1(r.clearanceMm)} = ${r1(r.occupiedMm)} mm`
       : `Fill ${e.fillPct} % of ${e.depthMm} mm: cable area ${Math.round(r.cableAreaMm2)} mm² → ${r1(r.occupiedMm)} mm`;
@@ -34,7 +34,7 @@ export function buildTrayReportHtml(project: Project, plan: TrayPlan, results: T
 <section class="route">
   <h2>Route ${esc(r.route.name)}${ends || r.route.lengthM ? ` <small>${esc(ends)}${ends && r.route.lengthM ? ' · ' : ''}${r.route.lengthM ? `${r.route.lengthM} m` : ''}</small>` : ''}</h2>
   <div class="tray-grid">
-    <table><thead><tr><th class="n">No.</th>${showFrom ? '<th>From (panel)</th>' : ''}${showTo ? '<th>To</th>' : ''}<th>Cable</th>${showPath ? '<th>Path</th>' : ''}<th class="n">Qty</th><th class="n">OD (mm)</th><th class="n">kg/m</th></tr></thead><tbody>${rows || `<tr><td colspan="${colCount}">No cables</td></tr>`}</tbody></table>
+    <table><thead><tr><th>No.</th>${showFrom ? '<th>From (panel)</th>' : ''}${showTo ? '<th>To</th>' : ''}<th>Cable</th>${showPath ? '<th>Path</th>' : ''}<th class="n">Qty</th><th class="n">OD (mm)</th><th class="n">kg/m</th></tr></thead><tbody>${rows || `<tr><td colspan="${colCount}">No cables</td></tr>`}</tbody></table>
     ${r.cableCount ? `<figure>${traySectionSvg(r, plan, 330, true)}<figcaption>Cross-section to scale — hatched = spare</figcaption></figure>` : ''}
   </div>
   <p>${esc(basis)}; + ${e.sparePct} % spare → required ${r1(r.requiredMm)} mm.</p>
@@ -44,7 +44,7 @@ export function buildTrayReportHtml(project: Project, plan: TrayPlan, results: T
   const sumFrom = results.some((r) => !!r.route.from?.trim());
   const sumTo = results.some((r) => !!r.route.to?.trim());
   const sumPanels = results.some((r) => r.panels.length > 0);
-  const summary = results.map((r) => `<tr><td><b>${esc(r.route.name)}</b></td>${sumFrom ? `<td class="l">${esc(r.route.from ?? '')}</td>` : ''}${sumTo ? `<td class="l">${esc(r.route.to ?? '')}</td>` : ''}${sumPanels ? `<td class="l">${esc(r.panels.join(', '))}</td>` : ''}<td class="n">${r.cableCount}</td><td class="n">${fig.fixed(r.requiredMm, 0)}</td><td><b>${r.cableCount ? trayText(r) : '—'}</b></td><td class="n">${fig.loading(r.sparePctActual)}</td><td class="n">${fig.ratio(r.groupFactor)}</td><td class="n">${fig.weight(r.kgPerM)}</td><td class="n">${r.route.lengthM !== undefined ? fig.size(r.route.lengthM) : '—'}</td><td class="${r.status}">${statusSpan(STATUS_TEXT[r.status])}</td></tr>`).join('');
+  const summary = results.map((r) => `<tr><td class="l"><b>${esc(r.route.name)}</b></td>${sumFrom ? `<td class="l">${esc(r.route.from ?? '')}</td>` : ''}${sumTo ? `<td class="l">${esc(r.route.to ?? '')}</td>` : ''}${sumPanels ? `<td class="l">${esc(r.panels.join(', '))}</td>` : ''}<td class="n">${r.cableCount}</td><td class="n">${fig.fixed(r.requiredMm, 0)}</td><td><b>${r.cableCount ? trayText(r) : '—'}</b></td><td class="n">${fig.loading(r.sparePctActual)}</td><td class="n">${fig.ratio(r.groupFactor)}</td><td class="n">${fig.weight(r.kgPerM)}</td><td class="n">${r.route.lengthM !== undefined ? fig.size(r.route.lengthM) : '—'}</td><td class="${r.status}">${statusSpan(STATUS_TEXT[r.status])}</td></tr>`).join('');
   const q = trayQuantities(results, s);
   const boq = q.map((x) => `<tr><td><b>${x.size}</b></td><td class="n">${fig.size(x.lengthM)}</td><td class="n">${x.bends}</td><td class="n">${x.tees}</td><td class="n">${x.reducers}</td><td class="n">${x.risers}</td><td class="n">${x.supports}</td><td class="n">${x.couplers}</td>${s.covers ? `<td class="n">${fig.size(x.coverM)}</td>` : ''}<td class="n">${x.bendRadiusMm || '—'}</td><td class="l">${esc(x.routes.join(', '))}</td></tr>`).join('');
   const body = `<style>

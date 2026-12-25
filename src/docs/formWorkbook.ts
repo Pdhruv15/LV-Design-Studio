@@ -150,7 +150,7 @@ export function addMdSheet(wb: ExcelJS.Workbook, project: Project, boardId: stri
     views: [{ showGridLines: false }]
   });
   const n = s.keys.length; // 20 columns, 17 without the kWh meters
-  const WIDTH: Record<string, number> = { name: 26, sptp: 6, ACB: 6, MCCB: 7, ISOL: 6, fault: 7, cores: 9, type: 13, size: 7, ecc: 9, length: 9, R: 8, Y: 8, B: 8, tcl: 11, mdl: 12, '1-PH': 6, '3-PH': 6, CT: 7, remarks: 20 };
+  const WIDTH: Record<string, number> = { name: 26, sptp: 6, ACB: 6, MCCB: 7, ISOL: 6, fault: 7, cores: 9, type: 13, size: 7, ecc: 9, length: 9, R: 8, Y: 8, B: 8, tcl: 13, mdl: 14, '1-PH': 6, '3-PH': 6, CT: 7, remarks: 20 };
   s.keys.forEach((k, i) => (ws.getColumn(i + 1).width = WIDTH[k]));
   const at = (k: string) => s.keys.indexOf(k as never) + 1;
   // The sheet model holds its loads as text for the on-screen grid; here they are numbers.
@@ -330,7 +330,7 @@ export function addRiserSheet(wb: ExcelJS.Workbook, project: Project, riserId: s
     views: [{ showGridLines: false }]
   });
   const n = 19;
-  [22, 6, 9, 9, 8, 10, 14, 8, 9, 9, 9, 9, 9, 7, 9, 7, 7, 7, 22].forEach((w, i) => (ws.getColumn(i + 1).width = w));
+  [22, 6, 8, 8, 8, 10, 14, 8, 9, 9, 9, 9, 9, 7, 12, 7, 7, 7, 24].forEach((w, i) => (ws.getColumn(i + 1).width = w));
   put(ws, 1, 1, 'BUS BAR RISER', { bold: true, align: 'left' }); merge(ws, 1, 1, 1, 5);
   put(ws, 2, 1, 'DETAILS OF CONNECTED LOAD / MAX. DEMAND', { bold: true, size: 11 }); merge(ws, 2, 1, 2, n);
   put(ws, 3, 1, `PROJECT :  ${project.name}`, { bold: true, align: 'left' }); merge(ws, 3, 1, 3, 10);
@@ -420,13 +420,13 @@ export function addDbSheet(wb: ExcelJS.Workbook, project: Project, boardId: stri
   if (pointCols.length) {
     put(ws, h1, at(pointCols[0].key), 'CONNECTED LOAD/ POINTS', { border: true, size: 8 });
     merge(ws, h1, at(pointCols[0].key), h1, at(pointCols[pointCols.length - 1].key));
-    for (const c of pointCols) put(ws, h2, at(c.key), c.title, { border: true, size: 7 });
+    for (const c of pointCols) put(ws, h2, at(c.key), c.title, { border: true, size: 7, rotate: true });
   }
   put(ws, h1, at('R'), 'LOAD/CIRCUIT (WATTS)', { border: true, size: 8 }); merge(ws, h1, at('R'), h1, at('B'));
   for (const p of ['R', 'Y', 'B']) put(ws, h2, at(p), p, { border: true, size: 8 });
   box(ws, h1, 1, h2, n);
   ws.getRow(h1).height = 22;
-  ws.getRow(h2).height = 40;
+  ws.getRow(h2).height = 50;
 
   // Circuit rows (the WATT / UNIT input row is the app's; the form shows watts per unit on each row)
   const first = h2 + 1;

@@ -91,7 +91,7 @@ export async function renderSheet(project: Project, set: DrawingSet, s: DrawingS
     const onSheet = new Set(drawing.feeders.map((f) => f.id));
     const results = full.filter((r) => onSheet.has(r.feeder.id));
     flushSync(() => root.render(
-      <SystemDiagram project={drawing} calcProject={drawing} wholeProject={project} results={results} annotations={buildAnnotations(project, full)} layers={s.tags ?? set.tags ?? SHEET_LAYERS} cableRefs={cableRefs} hideLegend clouds={s.clouds} arrows={s.arrows} anchors fromSheet={fromSheetLabels(project, set, s)}
+      <SystemDiagram project={drawing} calcProject={project} wholeProject={project} results={results} annotations={buildAnnotations(project, full)} layers={s.tags ?? set.tags ?? SHEET_LAYERS} cableRefs={cableRefs} hideLegend clouds={s.clouds} arrows={s.arrows} anchors fromSheet={fromSheetLabels(project, set, s)}
         {...(mv ? { shown: MV_SHEET, drawnOn: mainSheetNos(project, set) } : {})}
         selectedFeederId={null} selectedBoardId={null} onSelectFeeder={noop} onSelectBoard={noop} />
     ));
@@ -248,7 +248,7 @@ export async function sheetHtml(project: Project, set: DrawingSet, s: DrawingShe
   return { html, size, fits: scaleOn(size, r.w, r.h, reserveW, reserveH, area) >= min, columnFits: legendColumnFits(project, r.svg, size, info), refs, svg: r.svg, legendSvg, info };
 }
 
-/** Sheet HTML from a drawn SVG (legend: every cable number used in the set). */
+/** Sheet HTML from a drawn SVG (legend: the cable numbers used on the sheet). */
 export function sheetHtmlFrom(project: Project, set: DrawingSet, s: DrawingSheet, svg: string, size: SheetSize, legend: boolean, legendSvg = '', withMarkups = true): string {
   return buildSldSheetHtml(project, svg, size, fullSheetInfo(project, set, s, legend, legendSvg, withMarkups));
 }
@@ -269,19 +269,19 @@ export function fullSheetInfo(project: Project, set: DrawingSet, s: DrawingSheet
     ...(css ? { css } : {}), ...(setup.stamp ? { stamp: plotStamp(s, s.rev || sheetRev(s) || undefined, project.drawing?.drawnBy || s.drawnBy || undefined) } : {})
   };
   if (Object.keys(plot).length) info.plot = plot;
-  if (legend) info.cables = setCables(project, set);
+  if (legend) info.cables = sheetCables(project, s);
   return info;
 }
-/** The CABLE SCHEDULE of the set: every cable number used on its SLD sheets. */
-function setCables(project: Project, set: DrawingSet) {
-  const boards = new Set(set.sheets.flatMap((x) => (x.kind === 'system' ? x.boards : [])));
+/** The CABLE SCHEDULE of an SLD sheet: the cable numbers used on it (a number means the same cable on every sheet). */
+function sheetCables(project: Project, s: DrawingSheet) {
+  const boards = new Set(s.boards);
   return cableRefsUsed(project, project.feeders.filter((f) => boards.has(f.boardId)));
 }
-/** A prepared sheet's title block values, legend and furniture as it was laid out, with the set's cable schedule when
+/** A prepared sheet's title block values, legend and furniture as it was laid out, with its cable schedule when
  * asked (another sheet uses cable numbers). */
 function infoOf(project: Project, set: DrawingSet, p: PreparedSheet, legend: boolean): SheetInfo {
   const info = p.info ? { ...p.info } : fullSheetInfo(project, set, p.s, legend, p.legendSvg);
-  if (legend && !info.cables) info.cables = setCables(project, set);
+  if (legend && !info.cables) info.cables = sheetCables(project, p.s);
   return info;
 }
 
@@ -438,7 +438,7 @@ export async function printSheets(project: Project, set: DrawingSet, run: CalcRu
 
 export async function renderDrawingSetPdf(project: Project, set: DrawingSet, run: CalcRun | undefined, toBytes: Parameters<typeof drawingSetPdfParts>[3], only?: string[], withRegister = !only) {
   const { parts, titles, sheets, register } = await drawingSetPdfParts(project, set, run, toBytes, only, withRegister);
-  const bytes = await (await import('../../docs/mergePdf')).mergePdfs(parts, `${project.name} · SLD set · ${revisionStamp(project)}`, titles);
+  const bytes = await (await import('../../docs/mergePdf')).mergePdfs(parts, `${project.name} · ${set.sheets.every((s) => s.kind === 'system' || s.kind === 'board') ? 'SLD set' : 'Drawing set'} · ${revisionStamp(project)}`, titles);
   return { bytes, name: `${safeFileName(`${project.name} SLD drawing set`)}.pdf`, sheets, register };
 }
 

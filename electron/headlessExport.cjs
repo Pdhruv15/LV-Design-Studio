@@ -4,7 +4,7 @@
 // the results go back to lvds, which checks the approval and writes the files.
 //   electron electron/headlessExport.cjs --lvds-headless-export <job.json> <result.json>
 //   "LV Design Studio" --lvds-headless-export <job.json> <result.json>   (installed app, via main.cjs)
-// job: { kind: 'sheets-dxf' | 'report-pdf', project, … } (src/headless/rendererExport.ts)
+// job: { kind: 'sheets-dxf' | 'sheets-pdf' | 'report-pdf', project, … } (src/headless/rendererExport.ts)
 // result: { ok: true, files: [{ name, about, base64 }] } or { ok: false, error }
 const { app, BrowserWindow, session } = require('electron');
 const path = require('node:path');

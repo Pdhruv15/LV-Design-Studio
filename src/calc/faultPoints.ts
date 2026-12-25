@@ -1,5 +1,5 @@
 import { busductZ } from './busduct';
-import { C_MAX, C_MV, cableFaultSides, cableImpedance, faultBranches, gridFaultMva, gridSourceOf, gridXr, impedanceToBoard, inIsland, inverterOnlyIsland, inverterShares, mvBusSources, mvInverterKa, mvInverterShares, mvMachineImpedance, parallelZ, runsOf, transformerZ } from './electrical';
+import { C_MAX, C_MV, cableFaultSides, cableImpedance, faultBranches, feederStartZ, gridFaultMva, gridSourceOf, gridXr, impedanceToBoard, inIsland, inverterOnlyIsland, inverterShares, mvBusSources, mvInverterKa, mvInverterShares, mvMachineImpedance, parallelZ, runsOf, transformerZ } from './electrical';
 import type { FaultBranch, Impedance } from './electrical';
 import { mvSourceIsMachine } from './mvSources';
 import { boardVoltageV } from './boardVoltage';
@@ -8,6 +8,7 @@ import { txTag } from '../model/transformers';
 import { feederFamily } from './cableFamily';
 import { earthFaultAtA } from './earthing';
 import { minCableImpedance, minFaultKa, minImpedanceToBoard } from './minFault';
+import { buswayTapOf } from './busway';
 import { boardOf, feedersOn } from './network';
 import { scFaultPointResult, scNeedsSolver } from './scFromSld';
 import { baseMvaOf, lvBaseAt, peakFactor, puBase, toPu, type PuValue } from './perUnit';
@@ -121,6 +122,7 @@ export function faultPointResult(project: Project, point: FaultPoint): FaultPoin
   const board = boardId ? boardOf(project, boardId) : undefined;
   if (point.feederId && !f) return { point, place: `circuit ${point.feederId}`, problem: `circuit ${point.feederId} is not in the project`, ...NONE };
   if (!board) return { point, place: boardId ? `${boardId} busbar` : 'not placed', problem: boardId ? `board ${boardId} is not in the project` : 'the mark is on no board or circuit', ...NONE };
+  const tap = f?.feedsBoardId ? buswayTapOf(project, f.feedsBoardId) : undefined;
   let z = impedanceToBoard(project, board.id), place = `${board.id} busbar`, fraction = 0;
   let split: { near: Impedance; far: Impedance; nearZ: Impedance; farZ: Impedance; farBranches: FaultBranch[] } | undefined;
   if (f) {
@@ -132,7 +134,8 @@ export function faultPointResult(project: Project, point: FaultPoint): FaultPoin
     const loop = (f.cores >= 3 ? 1 : 2) * fraction; // a 2-core circuit: the fault returns in the neutral
     // A three-phase fault: the sources beyond the circuit (a motor on it, the boards it feeds) feed in from the far end too.
     const sides = f.cores >= 3 ? cableFaultSides(project, f) : { near: z };
-    const near = { r: sides.near.r + zc.r * loop, x: sides.near.x + zc.x * loop };
+    const start = tap?.zMax ?? { r: 0, x: 0 }; // a circuit from a busbar riser: the busway up to its tap-off, then its cable
+    const near = { r: sides.near.r + start.r + zc.r * loop, x: sides.near.x + start.x + zc.x * loop };
     if (sides.far) {
       const far = { r: sides.far.r + zc.r * (1 - fraction), x: sides.far.x + zc.x * (1 - fraction) };
       split = { near, far, nearZ: sides.near, farZ: sides.far, farBranches: sides.farBranches ?? [] };
@@ -153,14 +156,15 @@ export function faultPointResult(project: Project, point: FaultPoint): FaultPoin
   if (inIsland(project, board)) ikMinKa = inverterShares(project, board, z).reduce((s, x) => s + x.ka, 0) || undefined; // an island: the inverters alone, k · I_rated
   else if (!minPath.missing) {
     const zc = f ? minCableImpedance(project, f) : { r: 0, x: 0 }, loop = f ? (f.cores >= 3 ? 1 : 2) * fraction : 0;
-    const zMin = { r: minPath.z.r + zc.r * loop, x: minPath.z.x + zc.x * loop };
+    const zMin = { r: minPath.z.r + (tap?.zMin.r ?? 0) + zc.r * loop, x: minPath.z.x + (tap?.zMin.x ?? 0) + zc.x * loop };
     const mvInv = mvInverterShares(project, board, zMin, 'min').reduce((s, x) => s + x.ka, 0);
     ikMinKa = minFaultKa(zMin, boardVoltageV(project, board.id)) + mvInv;
   } else if (minPath.missing.startsWith('the MV supply of ')) {
     ikMinKa = mvInverterShares(project, board, { r: 0, x: 0 }, 'min').reduce((s, x) => s + x.ka, 0) || undefined;
   }
   // The device that clears it: the circuit's breaker (it sees the fault at its own terminals at most), or the weakest on the board.
-  const icus = (f ? [f] : feedersOn(project, board.id)).map((x) => x.breakerIcuKa).filter((v) => v > 0);
+  // A breaker in a busbar riser's tap-off box is not at this busbar: it sees the fault at its own floor (checked with its circuit).
+  const icus = (f ? [f] : feedersOn(project, board.id).filter((x) => !x.feedsBoardId || !buswayTapOf(project, x.feedsBoardId))).map((x) => x.breakerIcuKa).filter((v) => v > 0);
   const icuKa = icus.length ? Math.min(...icus) : undefined;
   const zUp = impedanceToBoard(project, board.id);
   // Each branch's share: its side's current (the fault current split between the two ends of a cable), then split at the busbar.
@@ -169,7 +173,8 @@ export function faultPointResult(project: Project, point: FaultPoint): FaultPoin
   const fedBy = split
     ? [...branchKa(faultBranches(project, board.id, f!.id), (ikV * zAbs) / Math.hypot(split.near.r, split.near.x), split.nearZ), ...branchKa(split.farBranches, (ikV * zAbs) / Math.hypot(split.far.r, split.far.x), split.farZ), ...shares]
     : [...branchKa(faultBranches(project, board.id), ikV, zUp), ...shares];
-  const atBreakerKa = (C_MAX * base.ika) / toPu(impedanceToBoard(project, board.id), base).z + inverterShares(project, board, impedanceToBoard(project, board.id)).reduce((s, x) => s + x.ka, 0);
+  const zBreaker = f ? feederStartZ(project, f) : zUp;
+  const atBreakerKa = (C_MAX * base.ika) / toPu(zBreaker, base).z + inverterShares(project, board, zBreaker).reduce((s, x) => s + x.ka, 0);
   return {
     point, place, kv: base.kv, pu, xr: pu.r > 0 ? pu.x / pu.r : Infinity, ikKa, kappa, ipKa: kappa * Math.SQRT2 * ikV + Math.SQRT2 * sumKa,
     ...(ikMinKa !== undefined && Number.isFinite(ikMinKa) ? { ikMinKa } : {}),

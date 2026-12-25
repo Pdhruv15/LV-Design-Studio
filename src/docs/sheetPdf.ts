@@ -1,8 +1,8 @@
 import type ExcelJS from 'exceljs';
 import type { Project } from '../types';
 import { docFooter, printDoc } from './printDoc';
-import { statusSpan } from './printStyles';
-import { dropBlankColumns, esc, isNumericCell, isNumericColumn, reportStatusOf } from './report';
+import { EDGE, statusSpan } from './printStyles';
+import { columnClass, dropBlankColumns, esc, isNumericCell, reportStatusOf } from './report';
 import { revisionStamp } from '../model/revisions';
 import { fmtDate, fmtFixed } from '../util/format';
 import type { Schedule } from './schedules';
@@ -51,6 +51,7 @@ export function worksheetHtml(ws: ExcelJS.Worksheet): string {
   for (let r = 1; r <= nRows; r++) {
     const row = ws.getRow(r);
     const cells: string[] = [];
+    let turned = false;
     for (let c = 1; c <= nCols; c++) {
       if (hidden.has(`${r}:${c}`)) continue;
       const cell = row.getCell(c);
@@ -61,21 +62,27 @@ export function worksheetHtml(ws: ExcelJS.Worksheet): string {
       const fg = cell.font?.color?.argb && cell.font.color.argb !== 'FF000000' ? `color:#${cell.font.color.argb.slice(2)};` : '';
       const al = cell.alignment?.horizontal ? `text-align:${cell.alignment.horizontal === 'centerContinuous' ? 'center' : cell.alignment.horizontal};` : typeof cell.value === 'number' ? 'text-align:right;' : '';
       const vert = cell.alignment?.textRotation ? ' class="v"' : '';
+      turned ||= !!vert && !sp;
       const border = cell.border && Object.keys(cell.border).length ? '' : 'border-color:transparent;';
       cells.push(`<td${sp ? `${sp.cols > 1 ? ` colspan="${sp.cols}"` : ''}${sp.rows > 1 ? ` rowspan="${sp.rows}"` : ''}` : ''}${vert} style="${bold}${bg}${fg}${al}${border}">${esc(text(cell.value, cell.numFmt)).replace(/\n/g, '<br>')}</td>`);
     }
-    rows.push(`<tr>${cells.join('')}</tr>`);
+    // A row does not grow for its rotated text, so it takes the height set in the sheet.
+    rows.push(`<tr${turned && row.height ? ` style="height:${row.height}pt"` : ''}>${cells.join('')}</tr>`);
   }
-  return `<table class="form"><colgroup>${cols}</colgroup><tbody>${rows.join('')}</tbody></table>`;
+  // The rows down to the column headings (the ones Excel repeats on every page) also repeat in the PDF.
+  const titles = Number(ws.pageSetup.printTitlesRow?.split(':')[1] ?? 0);
+  const head = titles ? `<thead>${rows.slice(0, titles).join('')}</thead>` : '';
+  return `<table class="form"><colgroup>${cols}</colgroup>${head}<tbody>${rows.slice(titles).join('')}</tbody></table>`;
 }
 
 const FORM_CSS = `@page { size: A4 landscape; margin: 9mm; }
-  body { font: 8.5px/1.3 Arial, "Segoe UI", sans-serif; color: #111; margin: 0; }
+  body { font: 8.5px/1.3 Arial, "Segoe UI", sans-serif; color: #111; margin: 0 ${EDGE} 0 0; }
   h1 { font-size: 12px; margin: 0 0 4px; } .sub { color: #555; margin: 0 0 6px; }
   table.form { border-collapse: collapse; width: 100%; table-layout: fixed; page-break-after: always; }
   table.form:last-of-type { page-break-after: auto; }
-  table.form td { border: 1px solid #444; padding: 1.5px 3px; vertical-align: middle; overflow-wrap: anywhere; }
-  table.form td.v { writing-mode: vertical-rl; transform: rotate(180deg); }
+  table.form td { border: 1px solid #444; padding: 1.5px 3px; height: 11px; vertical-align: middle; overflow-wrap: break-word; }
+  table.form thead { display: table-header-group; } table.form tr { break-inside: avoid; }
+  table.form td.v { writing-mode: vertical-rl; transform: rotate(180deg); overflow-wrap: normal; }
   table.sched { border-collapse: collapse; width: 100%; } table.sched th, table.sched td { border: 1px solid #444; padding: 2px 3px; }
   table.sched th { background: #f2f2f2; font-size: 8px; } table.sched thead { display: table-header-group; } table.sched tr { break-inside: avoid; }
   tr.total td { font-weight: 700; background: #f2f2f2; }`;
@@ -91,10 +98,12 @@ export function workbookHtml(project: Project, wb: ExcelJS.Workbook, title: stri
 /** A schedule (DB / cable / equipment) as a printable table with repeated headings. */
 export function scheduleHtml(project: Project, schedule: Schedule, title: string): string {
   const { headers, rows } = dropBlankColumns(schedule.headers, schedule.rows);
-  const cell = (c: Schedule['rows'][number][number]) => {
+  const cls = headers.map((h, i) => columnClass(h, rows, i));
+  const cell = (c: Schedule['rows'][number][number], i: number) => {
     const st = reportStatusOf(c);
-    if (st) return `<td class="${st}">${statusSpan(esc(c))}</td>`;
-    return `<td${isNumericCell(c) ? ' class="n"' : ''}>${esc(c)}</td>`;
+    if (st) return `<td class="${st} c">${statusSpan(esc(c))}</td>`;
+    const k = isNumericCell(c) ? 'n' : cls[i];
+    return `<td${k ? ` class="${k}"` : ''}>${esc(c)}</td>`;
   };
   const body = `<style>
   h1 { font-size: 12pt; margin: 0 0 2mm; }
@@ -104,7 +113,7 @@ export function scheduleHtml(project: Project, schedule: Schedule, title: string
   tr.total td { font-weight: 700; background: #f2f2f2; }
   </style>
   <h1>${esc(title)}</h1>
-  <table class="sched"><thead><tr>${headers.map((h, i) => `<th${isNumericColumn(rows, i) ? ' class="n"' : ''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>
+  <table class="sched"><thead><tr>${headers.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>
   ${rows.map((r, i) => `<tr${schedule.totalRows?.includes(i) ? ' class="total"' : ''}>${r.map(cell).join('')}</tr>`).join('')}
   </tbody></table>`;
   return printDoc(project, { title, headRight: title, footer: docFooter(project), body, landscape: true });
