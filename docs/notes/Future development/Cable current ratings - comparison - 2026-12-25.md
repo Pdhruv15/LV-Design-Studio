@@ -8,7 +8,7 @@ Status: awaiting a decision. No rating was changed.
 
 | Source | Read? | Used |
 |---|---|---|
-| BS 7671:2008 + A1:2011, Table 4E4A, method E, one three-core or four-core cable, 30 °C | Yes, as reprinted in two suppliers' datasheets, which agree on every size ([datasheet 1](https://cdn.yesss.co.uk/documents/58373.pdf), [datasheet 2](https://docs.rs-online.com/6e57/A700000008638586.pdf)) | Yes |
+| BS 7671:2008 + A1:2011, Table 4E4A, method E, one three-core or four-core cable, 30 °C | Yes, as reprinted in two suppliers' datasheets, which agree on every size ([datasheet 1](https://www.tlc-direct.co.uk/Technical/DataSheets/Cable/694_X_Data.pdf), [datasheet 2](https://edwardes.co.uk/storage/products/2016/03/15/1ykr2d561vztko0q.pdf), which names only the 17th edition) | Yes |
 | IEC 60364-5-52, Table B.52.12, method E | **No.** No copy could be opened | **Not verified** |
 | The current edition of BS 7671 | **No** | **Not verified** |
 
