@@ -41,7 +41,7 @@ describe('Turn into full project dialog', () => {
     expect(onConfirm).toHaveBeenCalledTimes(1);
     const next = onConfirm.mock.calls[0][0] as Project;
     expect(isShortCircuit(next)).toBe(false);
-    expect(next.feeders).toEqual(p.feeders); // nothing suggested
+    expect(next.feeders.map(({ breakerToChoose: _t, ...f }) => f)).toEqual(p.feeders); // nothing suggested, only marked as still to be chosen
   });
 
   it('with Suggest breakers ticked the blank breakers are filled and marked', () => {

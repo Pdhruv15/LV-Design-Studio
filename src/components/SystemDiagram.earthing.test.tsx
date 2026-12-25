@@ -59,43 +59,28 @@ describe('SLD main earth-pit arrangement', () => {
     expect(bot - ys[1]).toBeCloseTo(ys[1] - ys[0], 5);
   });
 
-  it('anchors the standard-style earth detail and MET to the main panel', () => {
-    const project: Project = { ...sampleProject, drawing: { ...sampleProject.drawing, sldStyle: 'standard' } };
-    const host = draw(project);
-    const board = host.querySelector<SVGGElement>('g.bd[data-lv-id="board:MDB-1"]')!;
-    const panel = board.querySelector<SVGRectElement>('rect.box')!;
-    const met = host.querySelector<SVGLineElement>('.earth-pit[data-board-id="MDB-1"] .met-bar')!;
-    const panelX = Number(panel.getAttribute('x'));
-
-    expect(Number(met.getAttribute('x1'))).toBeGreaterThan(panelX);
-    expect(Number(met.getAttribute('x2'))).toBeLessThanOrEqual(panelX + Number(panel.getAttribute('width')));
-  });
-
-  it('keeps the standard-style detail below the transformer band and its MET clear of the labels', () => {
-    const project: Project = { ...sampleProject, drawing: { ...sampleProject.drawing, sldStyle: 'standard' } };
-    const host = draw(project);
-    const earth = host.querySelector<SVGGElement>('.earth-pit[data-board-id="MDB-1"]')!;
-    // The transformer symbol, its 415 V tag and its earth labels end at y = 150: every part of
-    // the pit detail (the transformer's own earths excepted) sits below that band.
-    const tops = [...earth.querySelectorAll<SVGGraphicsElement>('rect, text, line')]
-      .filter((el) => !el.closest('.tx-earth'))
-      .map((el) => Number(el.getAttribute('y') ?? el.getAttribute('y1')))
-      .filter((y) => Number.isFinite(y));
-    expect(tops.length).toBeGreaterThan(8);
-    expect(Math.min(...tops)).toBeGreaterThan(150);
-    // The MET conductor drops straight down (one conductor, no bend crossing a label column)…
-    const route = earth.querySelector<SVGPathElement>('.earth-to-met')!;
-    expect(route.getAttribute('d')).toMatch(/^M[\d.]+ [\d.]+ V[\d.]+$/);
-    // …and the MET bar ends left of the incomer column (x), above the device band (y), so it
-    // cannot meet the voltage and loading rows that start at the incomer.
-    const panel = host.querySelector<SVGRectElement>('g.bd[data-lv-id="board:MDB-1"] rect.box')!;
-    const met = earth.querySelector<SVGLineElement>('.met-bar')!;
-    expect(Number(met.getAttribute('x2'))).toBeLessThan(Number(panel.getAttribute('x')) + 62);
-    expect(Number(met.getAttribute('y1'))).toBeLessThanOrEqual(Number(panel.getAttribute('y')) - 34);
+  it('keeps the transformer earth labels off the panel frame when a protection unit and a second location row lift it', () => {
+    const at = (location: string) => {
+      const host = draw({ ...sampleProject, boards: sampleProject.boards.map((b) => (b.id === 'MDB-1' ? { ...b, location, protection: { ctRatio: '1600/5' } } : b)) });
+      const labels = [...host.querySelectorAll<SVGTextElement>('.earth-pit[data-board-id="MDB-1"] .tx-earth text')];
+      const summaryX = Number(host.querySelector('.earth-pit[data-board-id="MDB-1"] .met-bar')!.getAttribute('x1'));
+      const frame = [...host.querySelectorAll<SVGRectElement>('.panel-frame .frame-ln')].filter((r) => Number(r.getAttribute('x')) < summaryX)
+        .sort((a, b) => Number(b.getAttribute('x')) - Number(a.getAttribute('x')))[0];
+      return { labels, top: Number(frame.getAttribute('y')) };
+    };
+    const short = at('LV room'), long = at('Low voltage room beside the ramp');
+    expect(long.top).toBe(short.top - 11);
+    for (const { labels, top } of [short, long]) {
+      expect(labels.map((t) => t.textContent!.replace(/ ·.*/, ''))).toEqual(['N EARTH', 'BODY EARTH']);
+      for (const t of labels) expect(Number(t.getAttribute('y')) + 1.5).toBeLessThan(top);
+    }
+    // One row: under the symbols, as before. Two rows: beside them, away from the incomer.
+    expect(short.labels.map((t) => t.getAttribute('text-anchor'))).toEqual(['middle', 'middle']);
+    expect(long.labels.map((t) => t.getAttribute('text-anchor'))).toEqual(['end', 'start']);
   });
 
   it('marks the unframed earth pit location with a dashed frame, its spacing clear of the earth symbols', () => {
-    for (const project of [{ ...sampleProject, drawing: { ...sampleProject.drawing, sldStyle: 'standard' as const } }, newProject('New')]) {
+    for (const project of [newProject('New')]) {
       const host = draw(project);
       const id = project.boards.find((b) => !b.upstreamId)!.id;
       const earth = host.querySelector<SVGGElement>(`.earth-pit[data-board-id="${id}"]`)!;
@@ -132,7 +117,6 @@ describe('SLD main earth-pit arrangement', () => {
 
   it('gives a new project\'s lone DEWA main board its earth detail in a band clear of the incomer', () => {
     const project = newProject('New');
-    expect(project.drawing?.sldStyle).not.toBe('standard');
     const host = draw(project);
     const id = project.boards.find((b) => !b.upstreamId)!.id;
     const earth = host.querySelector<SVGGElement>(`.earth-pit[data-board-id="${id}"]`)!;

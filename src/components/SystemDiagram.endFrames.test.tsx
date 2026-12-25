@@ -29,11 +29,11 @@ const way = (id: string, feeds?: string, boardId = 'MDB-1'): Feeder => ({
   cableCsaMm2: 25, cores: 4, breakerRatingA: 63, breakerIcuKa: 36, breakerType: 'MCCB', feedsBoardId: feeds
 });
 /** MDB-1 with these ways, and only the boards they feed. */
-const project = (feeders: Feeder[], style: 'dewa' | 'standard' = 'dewa'): Project => {
+const project = (feeders: Feeder[]): Project => {
   const fed = new Set(feeders.map((f) => f.feedsBoardId));
   return {
     ...sampleProject, boards: boards.filter((b) => !b.upstreamId || fed.has(b.id)), feeders, ties: [], earthingPlan: {}, earthPitIds: undefined,
-    drawing: { ...sampleProject.drawing, sldStyle: style }
+    drawing: sampleProject.drawing
   };
 };
 const n = (el: Element, a: string) => Number(el.getAttribute(a));
@@ -52,7 +52,7 @@ const textBoxes = (host: HTMLElement, id: string) => [...board(host, id).querySe
 });
 const meet = (a: Box, b: Box) => a.x1 < b.x2 && b.x1 < a.x2 && a.y1 < b.y2 && b.y1 < a.y2;
 /** Where a way drops from its busbar. */
-const wayX = (p: Project, id: string) => sldLayout(p, p.drawing?.sldStyle === 'dewa').layout.feeders.find((f) => f.feeder.id === id)!.x;
+const wayX = (p: Project, id: string, frames = true) => sldLayout(p, frames).layout.feeders.find((f) => f.feeder.id === id)!.x;
 
 describe('SLD end boards beside each other (DEWA panel frames)', () => {
   it('moves the second of two end boards on neighbouring ways clear: frames apart, no text of one in the other\'s frame', () => {
@@ -65,10 +65,10 @@ describe('SLD end boards beside each other (DEWA panel frames)', () => {
     expect(fp.x1 - ups.x2).toBeLessThan(18);
     for (const t of textBoxes(host, 'UPS-1')) expect(meet(t, fp), `UPS-1: ${t.text}`).toBe(false);
     for (const t of textBoxes(host, 'FP-1')) expect(meet(t, ups), `FP-1: ${t.text}`).toBe(false);
-    // The first stays where it was; the standard style (no frames) keeps one slot between them.
+    // The first stays where it was; a layout without frames keeps one slot between them.
     expect(wayX(p, 'W-UPS')).toBe(wayX(project([way('W-UPS', 'UPS-1'), way('L1')]), 'W-UPS'));
-    const plain = project([way('W-UPS', 'UPS-1'), way('W-FP', 'FP-1')], 'standard');
-    expect(wayX(plain, 'W-FP') - wayX(plain, 'W-UPS')).toBe(LEAF_W);
+    const plain = project([way('W-UPS', 'UPS-1'), way('W-FP', 'FP-1')]);
+    expect(wayX(plain, 'W-FP', false) - wayX(plain, 'W-UPS', false)).toBe(LEAF_W);
   });
 
   it('keeps an end board and a framed panel beside it clear of each other, either way round', () => {

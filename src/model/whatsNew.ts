@@ -25,6 +25,33 @@ export const RELEASES: Release[] = [
     ]
   },
   {
+    version: '2.657', date: '2026-12-25',
+    items: [
+      { title: 'Board sheets: the load schedule prints in full', text: 'On a board with an RCBO on every circuit, the last ways and the total rows of the load schedule were cut off at the title block. The sheet now leaves the room that the wrapped device text needs.' },
+      { title: 'Single line diagram: transformer earth labels clear of the panel frame', text: 'When the panel frame reaches up to the N EARTH and BODY EARTH labels, they now stand beside their earth symbols, so the dashed line no longer crosses them.' }
+    ]
+  },
+  {
+    version: '2.656', date: '2026-12-25',
+    items: [
+      { title: 'Specification: 51 more project values', text: 'Insert field on the Specification page now also offers project information, the main switchboard’s incomer, transformers, the MV network and RMUs, generators and changeover, UPS, power factor correction, cable types, cable trays and earthing conductors. They read as the drawings do and follow the design. When one item of a kind has no value, the field shows DATA REQUIRED instead of a list that looks complete.' }
+    ]
+  },
+  {
+    version: '2.655', date: '2026-12-25',
+    items: [
+      { title: 'System diagram: board name clear of the incoming line', text: 'On a board with one outgoing way, the box with its name stands just right of the incoming line and no longer covers it. Boards with room on the left keep it there.' },
+      { title: 'System diagram: shorter box on end boards', text: 'A board that feeds no other board shows only its name and Isc. Its TCL, MDL and location are on its own single line diagram; the location also shows here while Level and room is on.' }
+    ]
+  },
+  {
+    version: '2.654', date: '2026-12-25',
+    items: [
+      { title: 'System diagram: one drawing style', text: 'The SLD always uses IEC symbols with the panel frames, summary boxes and way numbers, so its IEC / Icons and DEWA buttons are gone. A project saved with simple icons or without the frames opens in this style.' },
+      { title: 'System diagram: breaker symbols always drawn', text: 'A breaker or isolator keeps its symbol when the project has fault marks and its Icm is blank. After a study is turned into a full project, a small ? stands beside each device still to be chosen, until its rating or Icu is typed.' }
+    ]
+  },
+  {
     version: '2.653', date: '2026-12-25',
     items: [
       { title: 'Floor earthing: one sheet and one table for equal floors', text: 'Floors with the same earthing now share one sheet and one short table, with xx for the level number, even when a different floor lies between them. The drawing set check says when a set has a floor earthing sheet too many. The earth conductors of the panels no longer cross each other below the bar.' }

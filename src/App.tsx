@@ -287,7 +287,7 @@ export default function App() {
   const sheetRibbon = {
     tab: drawingsTab, open: !!openSheet, onTab: (t: DrawingsTab) => { setSheetTab(null); setDrawingsTab(t); setView('drawings'); },
     ui: sheetUi, kind: openSheet?.kind, selected: openSheet?.markups?.find((m) => m.id === sheetUi.selId), publish: sheetPublish,
-    legend: { on: project.drawing?.legend !== false, shown: project.drawing?.symbols !== 'simple' },
+    legend: { on: project.drawing?.legend !== false, shown: true },
     onLegend: () => setProject({ ...project, drawing: { ...project.drawing, legend: project.drawing?.legend === false } }, { step: true })
   };
   // Results under the SLD: open / closed (remembered); a row click centres the drawing on it.
@@ -2032,7 +2032,7 @@ export default function App() {
       {mode === 'board' ? (
       <BoardSheetView project={project} board={board} results={allResults} selected={panel === 'feeder' && !showLib ? selected : null} onSelect={selectFeeder} onBoard={selectBoard} onSelectNone={() => setInspTab('equipment')} onOpenEarthing={() => setDiagramMode('earthing')}
         onChange={(p) => setProject(p, { step: true })} onStatus={setStatus}
-        diagram={{ incomerLabel: boardIncomerLabel(project, board), summary: project.drawing?.sldStyle === 'standard' ? undefined : { loc: boardLocation(project, board), ...panelSummary(project, board) } }}
+        diagram={{ incomerLabel: boardIncomerLabel(project, board), summary: { loc: boardLocation(project, board), ...panelSummary(project, board) } }}
         onDropItem={(item, target) => dropItem(item, target, board.id)}
         menuFor={boardTabMenuFor} onMenu={(t, action, value) => runSldMenu(boardTabMenuCtx, t, action, value)} />
       ) : (
