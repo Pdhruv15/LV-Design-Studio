@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.612', date: '2026-12-25',
+    items: [
+      { title: 'Load assessment: number of substations', text: 'A Substations tab after Transformers spreads the duty transformers over one or more rooms, checks the units per room and the fault level against the LV board rating, and shares each load group between the substations with the loading of each. The standby units chosen there count in the transformer total.' }
+    ]
+  },
+  {
     version: '2.608', date: '2026-12-24',
     items: [
       { title: 'Groundwork for source links, earth electrodes and chiller plant', text: 'Calculations for a generator or transformer link, the resistance of earth rods and the number of chillers are ready. No screen uses them yet; the screens follow once approved.' }
