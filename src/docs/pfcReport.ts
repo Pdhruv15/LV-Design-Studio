@@ -28,7 +28,7 @@ export function pfcReportHtml(project: Project, input: PfcCalcInput, r: PfcCalcR
   if (input.mode === 'loads') inputs.push(['Loads', (input.loads ?? []).map((l) => `${l.qty} × ${esc(l.name)} ${l.kw} kW PF ${l.pf}`).join('; ')]);
   const body = `<style>
   h1 { font-size: 14pt; margin: 0 0 2mm; } h2 { font-size: 10pt; margin: 4mm 0 1.5mm; color: #000; border-bottom: 0.8pt solid #000; text-transform: none; letter-spacing: 0; } .m { color: #444; }
-  table { width: 100%; border-collapse: collapse; margin-bottom: 2mm; } th, td { border: 0.3pt solid #999; padding: 1mm 1.8mm; text-align: left; } thead th { background: #f2f2f2; color: #000; } th.k { background: #f2f2f2; width: 30%; }
+  table { width: 100%; border-collapse: collapse; margin-bottom: 2mm; } th, td { border: 0.3pt solid #999; padding: 1mm 1.8mm; text-align: left; } thead th { background: #f2f2f2; color: #000; } th.k { background: #f2f2f2; width: 30%; text-transform: none; letter-spacing: normal; color: #000; }
   .pfc-grid { display: grid; grid-template-columns: 1.7fr 1fr; gap: 10px; align-items: start; } svg { width: 100%; height: auto; color: #000; }
   .big { font-size: 11.5pt; font-weight: 700; } .warn { color: #000; font-weight: 700; } .keep { break-inside: avoid; } code { font-family: Menlo, Consolas, monospace; font-size: 8pt; }
   </style>

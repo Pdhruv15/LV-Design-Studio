@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.603', date: '2026-12-24',
+    items: [
+      { title: 'Reports: tidier tables', text: 'In every PDF report the headings are centred, numbers line up on the right, short codes such as phase, revision and result are centred, and each entry sits in the middle of its row. Column widths are reset so sizes, references and dates stay on one line.' },
+      { title: 'Load schedule forms: headings', text: 'On the DB form the point headings are turned so no word is cut, and the heading rows repeat on every page of the PDF. The Excel forms have the same widths and turned headings.' }
+    ]
+  },
+  {
     version: '2.602', date: '2026-12-24',
     items: [
       { title: 'Printed sheets: labels and references you can read', text: 'Current, volt drop and fault labels print in black, the number of the sheet a way goes to is shown in full, and small earth bar names stay clear of the lines behind them.' },

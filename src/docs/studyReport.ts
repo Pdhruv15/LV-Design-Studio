@@ -35,7 +35,7 @@ import type { ResultLayers } from '../diagram/annotations';
 import type { ColorBy } from '../diagram/heatmap';
 import { currentRevision } from '../model/revisions';
 import type { Board, Feeder, GridSource, MvRelay, MvSource, MvSourceKind, Project, StudyReportKind, StudyReportSetup } from '../types';
-import { dropBlankColumns, esc, fig, Figure, isNumericCell, isNumericColumn, REPORT_CSS, reportStatusOf } from './report';
+import { columnClass, dropBlankColumns, esc, fig, Figure, isNumericCell, REPORT_CSS, reportStatusOf } from './report';
 import { PRINT, statusSpan } from './printStyles';
 import { destMarker } from './outline';
 import { buildResults, resultsSections } from './compliance';
@@ -957,14 +957,16 @@ export const hasSectionContent = (s: Section): boolean =>
 export const hasMainBodyContent = (s: Section): boolean =>
   s.tables.some((t) => !t.appendix && t.rows.length > 0) || (s.verification?.rows.length ?? 0) > 0;
 
-export const cellHtml = (c: Cell) => {
-  if (typeof c === 'object' && 's' in c) return `<td class="${c.s}${isNumericCell(c) ? ' n' : ''}">${statusSpan(esc(c.v))}</td>`;
-  return `<td${isNumericCell(c) ? ' class="n"' : ''}>${esc(c)}</td>`;
+export const cellHtml = (c: Cell, column = '') => {
+  const cls = isNumericCell(c) ? 'n' : column;
+  if (typeof c === 'object' && 's' in c) return `<td class="${c.s}${cls ? ` ${cls}` : ''}">${statusSpan(esc(c.v))}</td>`;
+  return `<td${cls ? ` class="${cls}"` : ''}>${esc(c)}</td>`;
 };
 export const tableHtml = (t: Table) => {
   if (!t.rows.length) return '';
   const { headers, rows } = dropBlankColumns(t.headers, t.rows);
-  return `${t.title ? `<h3>${esc(t.title)}</h3>` : ''}<table><thead><tr>${headers.map((h, i) => `<th${isNumericColumn(rows, i) ? ' class="n"' : ''}>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map(cellHtml).join('')}</tr>`).join('')}</tbody></table>`;
+  const cls = headers.map((h, i) => columnClass(h, rows, i));
+  return `${t.title ? `<h3>${esc(t.title)}</h3>` : ''}<table><thead><tr>${headers.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, i) => cellHtml(c, cls[i])).join('')}</tr>`).join('')}</tbody></table>`;
 };
 export const kvHtml = (rows: [string, string][]) => `<table class="kv"><tbody>${rows.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table>`;
 

@@ -57,8 +57,8 @@ describe('BOQ revisions', () => {
     const p1 = issue(p0, [it1('a', 3, 'Cable A')], 'Addendum 1');
     const bom = bomOf([it1('a', 3, 'Cable A')], p1);
     const html = buildBoqHtml(p1, bom, list);
-    expect(html).toMatch(/<tr class="chg"><td><svg class="tri"[^]*?>1<\/text><\/svg> E\.1<\/td><td>Cable A[^]*?Rev 1: qty 1 → 3/);
-    expect(html).toMatch(/<tr class="chg"><td><svg class="tri"[^]*?<\/svg> E\.2<\/td><td><s>Cable B<\/s>[^]*?<i>Omitted<\/i>/);
+    expect(html).toMatch(/<tr class="chg"><td class="c"><svg class="tri"[^]*?>1<\/text><\/svg> E\.1<\/td><td>Cable A[^]*?Rev 1: qty 1 → 3/);
+    expect(html).toMatch(/<tr class="chg"><td class="c"><svg class="tri"[^]*?<\/svg> E\.2<\/td><td><s>Cable B<\/s>[^]*?<i>Omitted<\/i>/);
     expect(html).toContain('<section id="boq-revisions" class="page">');
     expect(html).toContain('Revision summary — Rev 1');
     expect(html).toContain('<tr><td>Revision</td><td>Rev 1 — 1 Oct 2026</td></tr>');
