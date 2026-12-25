@@ -12,9 +12,23 @@ import { expectedLumps, reconcileLumps } from './loadAssessmentLumps';
  * life-safety plant gets a feeder per item (essential, demand factor 1 — the
  * generator sizing counts loadKw × demand factor). */
 
-export interface LaFeederItem { key: string; label: string; kw: number; demandFactor: number; loadType: LoadType; essential?: boolean; /** Group sheets: the category's own power factor. */ powerFactor?: number }
+export interface LaFeederItem { key: string; label: string; kw: number; demandFactor: number; loadType: LoadType; essential?: boolean; /** Group sheets: the category's own power factor. */ powerFactor?: number; /** Runs on the generator only (fire and life safety): not in the assessment's normal demand. */ life?: true }
 
 const LOAD_TYPE: Record<string, LoadType> = { ltg: 'lighting', pwr: 'sockets', hvac: 'hvac', dhw: 'general', cook: 'general', lift: 'motor', pump: 'motor', ev: 'ev', spec: 'general' };
+/** The load type of a group sheet item or custom load, from the words of its name, else of its group's name. */
+const TYPE_WORDS: [RegExp, LoadType][] = [
+  [/light/, 'lighting'],
+  [/\bfire\b.*\bpump|\bpump.*\bfire\b/, 'fire-pump'],
+  [/jockey|pressuri[sz]ation|smoke|\bfans?\b|\bpumps?\b|\blifts?\b|elevator|escalator|\bmotors?\b|compressor/, 'motor'],
+  [/socket/, 'sockets'], [/\bev\b|charger|charging/, 'ev'],
+  [/hvac|air.?con|\ba\/?c\b|chiller|\bfcus?\b|\bahus?\b|cooling|ventilation/, 'hvac']
+];
+export function loadTypeOfName(label: string): LoadType {
+  const of = (t: string) => /jockey/.test(t) ? 'motor' : TYPE_WORDS.find(([re]) => re.test(t))?.[1];
+  const t = label.toLowerCase();
+  return of(t.slice(t.lastIndexOf(': ') + 1)) ?? of(t) ?? 'general';
+}
+
 const round = (x: number) => Math.round(x * 100) / 100;
 
 export function assessmentFeeders(a: LoadAssessment): LaFeederItem[] {
@@ -29,8 +43,13 @@ export function assessmentFeeders(a: LoadAssessment): LaFeederItem[] {
     }
     const custom = c.key.startsWith('custom:');
     const key = custom ? `c-${c.key.slice(7)}` : c.key;
-    const loadType = custom ? 'general' : LOAD_TYPE[c.key] ?? 'general';
+    const loadType = custom ? loadTypeOfName(c.label) : LOAD_TYPE[c.key] ?? 'general';
     const share = Math.min(1, Math.max(0, c.generatorShare));
+    // Diversity 0 = on the generator only: one essential feeder whose demand is what the generator carries.
+    if (custom && !c.diversity && share > 0) {
+      out.push({ key, label: c.label, kw: round(c.connectedKw), demandFactor: share, loadType, essential: true, life: true, ...(c.powerFactor ? { powerFactor: c.powerFactor } : {}) });
+      continue;
+    }
     const normal = c.connectedKw * (1 - share), ess = c.connectedKw * share;
     if (normal > 1e-6) out.push({ key, label: c.label, kw: round(normal), demandFactor: c.diversity, loadType, ...(c.powerFactor ? { powerFactor: c.powerFactor } : {}) });
     if (ess > 1e-6) out.push({ key: share < 1 ? `${key}-e` : key, label: share < 1 ? `${c.label} (essential)` : c.label, kw: round(ess), demandFactor: c.diversity, loadType, essential: true, ...(c.powerFactor ? { powerFactor: c.powerFactor } : {}) });
@@ -41,7 +60,7 @@ export function assessmentFeeders(a: LoadAssessment): LaFeederItem[] {
 /** Board.generated of the MDBs this command makes. */
 export const LA_MDB = 'la:mdb';
 
-const isLife = (it: LaFeederItem) => it.key === 'fire' || it.key === 'jockey' || it.key.startsWith('stair');
+const isLife = (it: LaFeederItem) => !!it.life || it.key === 'fire' || it.key === 'jockey' || it.key.startsWith('stair');
 const demandKw = (xs: LaFeederItem[]) => xs.reduce((s, x) => s + x.kw * x.demandFactor, 0);
 
 /** The feeders over `n` boards with their demand (loadKw × demand factor)
@@ -159,7 +178,8 @@ export function mdbStep(project: Project, a: LoadAssessment): LaMdbStep | undefi
   const r = assess(a);
   const mdbs = boards.filter((b) => b.generated === LA_MDB);
   if (inStep && r.tx && mdbs.length) inStep = mdbs.length === r.tx.duty && mdbs.every((b) => b.sourceKva === r.tx!.kva);
-  const feedersDemandKw = la.filter((f) => { const k = f.fromRoom!.slice(3); return !(k === 'fire' || k === 'jockey' || k.startsWith('stair')); }).reduce((s, f) => s + f.loadKw * f.demandFactor, 0);
-  const expectedDemandKw = items.filter((it) => !(it.key === 'fire' || it.key === 'jockey' || it.key.startsWith('stair'))).reduce((s, it) => s + it.kw * it.demandFactor, 0);
+  const life = new Set(assessmentFeeders(a).filter(isLife).map((it) => it.key));
+  const feedersDemandKw = la.filter((f) => { const k = f.fromRoom!.slice(3); return !(life.has(k) || k === 'fire' || k === 'jockey' || k.startsWith('stair')); }).reduce((s, f) => s + f.loadKw * f.demandFactor, 0);
+  const expectedDemandKw = items.filter((it) => !isLife(it)).reduce((s, it) => s + it.kw * it.demandFactor, 0);
   return { boards: boards.map((b) => b.id), inStep, feedersDemandKw, assessmentDemandKw: r.sumDemandKw, expectedDemandKw };
 }

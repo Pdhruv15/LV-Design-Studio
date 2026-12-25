@@ -167,6 +167,9 @@ describe('SLD symbol mappings', () => {
     expect(keys).not.toContain('dol');
     expect(keys).not.toContain('rccb');
     expect(keys).not.toContain('rcd');
+    // An ACB as a board's incomer is in the legend too, without any ACB way.
+    const acbIn = { ...project, boards: project.boards.map((b, i) => (i ? b : { ...b, incomerDevice: 'ACB' as const })) };
+    expect(legendEntries(acbIn).map((e) => e.key)).toContain('acb');
     expect(legendEntries({ ...project, feeders: [fd({})] } as unknown as Project).map((e) => e.key)).not.toContain('elcb');
     const legend = renderToStaticMarkup(<svg>{legendEntries(project).find((e) => e.key === 'vfd')!.draw(0, 0)}</svg>);
     expect(legend).toContain('>f1<');

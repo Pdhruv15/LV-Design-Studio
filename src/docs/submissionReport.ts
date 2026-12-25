@@ -20,13 +20,13 @@ export function buildSubmissionRegisterHtml(project: Project, today = new Date()
     <h2>Submission register</h2>
     <p class="small sub">${esc(`${project.name} · All submitted documents · As at ${day(today)}`)}</p>
     <table class="strip"><tr>${strip.map(([k, v]) => `<td><b>${v}</b><span>${k}</span></td>`).join('')}</tr></table>
-    ${all.length ? `<table class="b reg"><colgroup><col style="width:15mm"><col style="width:16mm"><col style="width:30mm"><col><col style="width:9mm"><col style="width:22mm"><col style="width:21mm"><col style="width:19mm"><col style="width:19mm"><col style="width:26mm"><col style="width:30mm"><col style="width:19mm"></colgroup>
+    ${all.length ? `<table class="b reg"><colgroup><col style="width:16mm"><col style="width:20mm"><col style="width:24mm"><col><col style="width:10mm"><col style="width:28mm"><col style="width:26mm"><col style="width:20mm"><col style="width:20mm"><col style="width:24mm"><col style="width:22mm"><col style="width:24mm"></colgroup>
       <thead><tr><th>Ref.</th><th>Type</th><th>Document no.</th><th>Title</th><th>Rev</th><th>Submitted to</th><th>Purpose</th><th>Submitted</th><th>Response due</th><th>Status</th><th>Response</th><th>Time</th></tr></thead>
       <tbody>${all.map((s) => {
         const late = isOverdue(project, s, today);
         const time = timeText(project, s, today);
         const n = note(s);
-        return `<tr${late ? ' class="chg"' : ''}><td>${esc(s.id)}</td><td>${esc(s.kind)}</td><td>${esc(docNumbers(s))}</td><td>${esc(s.title)}${n ? `<div class="ref">${esc(n)}</div>` : ''}</td><td class="c">${esc(revs(s))}</td><td>${esc(s.to)}</td><td>${esc(s.purpose)}</td><td class="nw">${esc(day(s.date))}</td><td class="nw">${esc(day(dueOf(project, s)) || '—')}</td><td>${isOpen(s) ? SUB_STATUS[s.status] : `<b>${SUB_STATUS[s.status]}</b>`}</td><td>${s.responseDate ? `${esc(day(s.responseDate))}${s.responseRef ? `<div class="ref">${esc(s.responseRef)}</div>` : ''}` : '—'}</td><td class="nw">${late ? `<b>${esc(time)}</b>` : esc(time)}</td></tr>`;
+        return `<tr${late ? ' class="chg"' : ''}><td>${esc(s.id)}</td><td class="c">${esc(s.kind)}</td><td>${esc(docNumbers(s))}</td><td>${esc(s.title)}${n ? `<div class="ref">${esc(n)}</div>` : ''}</td><td class="c">${esc(revs(s))}</td><td>${esc(s.to)}</td><td>${esc(s.purpose)}</td><td class="c nw">${esc(day(s.date))}</td><td class="c nw">${esc(day(dueOf(project, s)) || '—')}</td><td class="c">${isOpen(s) ? SUB_STATUS[s.status] : `<b>${SUB_STATUS[s.status]}</b>`}</td><td class="c">${s.responseDate ? `${esc(day(s.responseDate))}${s.responseRef ? `<div class="ref">${esc(s.responseRef)}</div>` : ''}` : '—'}</td><td class="c nw">${late ? `<b>${esc(time)}</b>` : esc(time)}</td></tr>`;
       }).join('')}</tbody>
     </table>` : '<p>No submissions recorded.</p>'}
     <p class="small">Time: days from submission to response, or days open so far. Overdue rows (response due date passed, no response) are shaded. A due date not entered is the recipient’s default response time. Drawing submissions come from the drawing set transmittals.</p>
@@ -37,13 +37,13 @@ export function buildSubmissionRegisterHtml(project: Project, today = new Date()
     <p class="small sub">Comments received with each response, the action taken and whether it is closed.</p>
     <table class="b"><colgroup><col style="width:18mm"><col style="width:9mm"><col style="width:26mm"><col><col><col style="width:16mm"><col style="width:22mm"></colgroup>
       <thead><tr><th>Ref.</th><th>No.</th><th>From</th><th>Comment</th><th>Action / response</th><th>Status</th><th>Closed</th></tr></thead>
-      <tbody>${comments.map(({ s, cm, n }) => `<tr${cm.closed ? '' : ' class="chg"'}><td>${esc(s.id)}</td><td class="c">${n}</td><td>${esc(cm.from ?? s.to)}</td><td>${esc(cm.text)}</td><td>${esc(cm.action ?? '')}</td><td>${cm.closed ? 'Closed' : '<b>Open</b>'}</td><td class="nw">${esc(day(cm.closed))}</td></tr>`).join('')}</tbody>
+      <tbody>${comments.map(({ s, cm, n }) => `<tr${cm.closed ? '' : ' class="chg"'}><td>${esc(s.id)}</td><td class="c">${n}</td><td>${esc(cm.from ?? s.to)}</td><td>${esc(cm.text)}</td><td>${esc(cm.action ?? '')}</td><td class="c">${cm.closed ? 'Closed' : '<b>Open</b>'}</td><td class="c nw">${esc(day(cm.closed))}</td></tr>`).join('')}</tbody>
     </table>
     <p class="small">Open comments: ${c.openComments}. A submission is closed when it is approved, rejected, superseded by a resubmission, or for information only.</p>
   </section>` : '';
   return printDoc(project, { title: `${project.name} — Submission register`, headRight: 'SUBMISSION REGISTER', footer: `Submission register · ${day(today)}`, body: register + log, landscape: true })
     .replace('</style>', `.strip { width: 100%; border-collapse: collapse; table-layout: fixed; margin: 1mm 0 4mm; } .strip td { border: 0.4pt solid #000; padding: 1.5mm 2mm; } .strip b { font-size: 12pt; display: block; } .strip span { font-size: 7.4pt; color: #444; }
-  table.b { font-size: 7.6pt; table-layout: fixed; } table.b td { overflow-wrap: anywhere; } .nw { white-space: nowrap; }</style>`);
+  table.b { font-size: 7.6pt; table-layout: fixed; } table.b td { overflow-wrap: break-word; } .nw { white-space: nowrap; }</style>`);
 }
 
 /** The transmittal sheet of one submission. */
@@ -63,11 +63,11 @@ export function buildTransmittalHtml(project: Project, s: Submission): string {
     <table class="kv" style="margin-bottom:5mm"><tbody>${rows.filter(([, v]) => v).map(([k, v]) => `<tr><td>${k}</td><td>${v}</td></tr>`).join('')}</tbody></table>
     <table class="b"><colgroup><col style="width:10mm"><col style="width:36mm"><col><col style="width:12mm"><col style="width:20mm"><col style="width:14mm"></colgroup>
       <thead><tr><th>No.</th><th>${drawings ? 'Drawing' : 'Document'} no.</th><th>Title</th><th>Rev</th><th>Format</th><th>Copies</th></tr></thead>
-      <tbody>${s.docs.length ? s.docs.map((d, i) => `<tr><td class="c">${i + 1}</td><td>${esc(d.number)}</td><td>${esc(d.title)}</td><td class="c">${esc(d.rev)}</td><td>${esc(d.format ?? 'PDF')}</td><td class="c">${d.copies ?? 1}</td></tr>`).join('') : '<tr><td></td><td colspan="5"><i>No documents listed</i></td></tr>'}</tbody>
+      <tbody>${s.docs.length ? s.docs.map((d, i) => `<tr><td class="c">${i + 1}</td><td>${esc(d.number)}</td><td>${esc(d.title)}</td><td class="c">${esc(d.rev)}</td><td class="c">${esc(d.format ?? 'PDF')}</td><td class="n">${d.copies ?? 1}</td></tr>`).join('') : '<tr><td></td><td colspan="5"><i>No documents listed</i></td></tr>'}</tbody>
     </table>
     ${s.remarks || s.resubmissionOf ? `<h3>Remarks</h3><p class="pre">${esc([s.resubmissionOf ? `Resubmission of ${s.resubmissionOf}.` : '', s.remarks ?? ''].filter(Boolean).join(' '))}</p>` : ''}
     <table class="grid sign" style="margin-top:12mm"><thead><tr><th style="width:30mm"></th><th>Name</th><th style="width:28mm">Date</th><th style="width:45mm">Signature</th></tr></thead>
-      <tbody><tr><td>Sent by</td><td>${esc(s.sentBy ?? '')}</td><td>${esc(day(s.date))}</td><td class="sig"></td></tr>
+      <tbody><tr><td>Sent by</td><td>${esc(s.sentBy ?? '')}</td><td class="c nw">${esc(day(s.date))}</td><td class="sig"></td></tr>
       <tr><td>Received by</td><td></td><td></td><td class="sig"></td></tr></tbody></table>
   </section>`;
   return printDoc(project, { title: `${project.name} — Transmittal ${s.id}`, headRight: drawings ? 'DRAWING TRANSMITTAL' : 'DOCUMENT TRANSMITTAL', footer: `Transmittal ${s.id} · ${day(s.date)}`, body });

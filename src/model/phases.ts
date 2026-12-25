@@ -12,9 +12,9 @@ import { balanceInsideElcbs } from './schedule';
 /** A single-phase (2-core) outgoing circuit, whose phase can be chosen. */
 export const isSinglePhase = (f: Feeder) => f.cores === 2 && !f.feedsBoardId;
 
-/** The phase tag shown on the drawing: R / Y / B, RYB for 3-phase, '' for a single-phase circuit with no phase. */
+/** The phase tag shown on the drawing: R / Y / B, RYB for 3-phase, '' for a single-phase circuit or board feeder with no phase. */
 export function phaseTag(f: Feeder): Phase | '' {
-  if (!isSinglePhase(f)) return 'RYB';
+  if (f.cores !== 2) return 'RYB';
   return f.phase && f.phase !== 'RYB' ? f.phase : '';
 }
 

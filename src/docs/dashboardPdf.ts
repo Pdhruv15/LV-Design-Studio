@@ -66,7 +66,7 @@ export function buildDashboardHtml(project: Project, d: Dashboard): string {
   h2 { font-size: 11px; margin: 0 0 4px; border-bottom: 1px solid #000; color: #000; text-transform: none; letter-spacing: 0; }
   .bars { width: 100%; border-collapse: collapse; }
   .bars td { padding: 1.5px 3px; vertical-align: middle; }
-  .bl { width: 34%; white-space: nowrap; overflow: hidden; } .bv { width: 24%; white-space: nowrap; }
+  .bl { width: 34%; white-space: nowrap; overflow: hidden; } .bv { width: 24%; white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
   .bt { position: relative; } .bf { height: 7px; background: #444; border-radius: 0 3px 3px 0; }
   .track { background: #f2f2f2; border-radius: 3px; }
   .lim { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1.5px dashed #000; }

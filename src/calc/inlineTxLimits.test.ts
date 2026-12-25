@@ -8,7 +8,8 @@ import { recommend } from './sizing';
 const project = (feeders: Feeder[]): Project => ({
   name: 'T', voltageV: 415, frequencyHz: 50, ambientC: 45, vdLimitPct: 4, updatedAt: '',
   boards: [{ id: 'MDB', name: 'M', sourceKva: 1000, sourceImpedancePct: 5 }, { id: 'DB1', name: 'DB1', upstreamId: 'MDB' }],
-  feeders
+  feeders,
+  designReference: { id: 'builtin-dewa', name: 'DEWA (Dubai)', version: 1, appliedAt: '', values: {} }
 });
 const inlineTx = { sourceKva: 500, sourceImpedancePct: 6, vectorGroup: 'Dyn11' } as const;
 const feeder = (o: Partial<Feeder>): Feeder => ({

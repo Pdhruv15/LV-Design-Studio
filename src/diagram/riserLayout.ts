@@ -1,3 +1,4 @@
+import { txName } from '../model/transformers';
 import type { Board, Project } from '../types';
 import { boardsInSupplyOrder, boardSummary } from '../calc/summary';
 import { floorList, type Floor } from '../model/levels';
@@ -396,7 +397,7 @@ export function riserLayout(project: Project, buildingId: string): RiserLayout {
       else n.sub2 = extra;
     }
     if (root.sourceKva) {
-      sources.push({ kind: 'tx', x: x - 3.4 * U, y: n.y, title: `TX-${root.id}`, sub: `${root.sourceKva} kVA` });
+      sources.push({ kind: 'tx', x: x - 3.4 * U, y: n.y, title: txName(project, root.id) ?? `TX-${root.id}`, sub: `${root.sourceKva} kVA` });
       links.push({ points: [[x - 2.9 * U, n.y], [x - 0.8 * U, n.y]], label: '', labelAt: [0, 0], vertical: false });
       used.add('tx');
     }

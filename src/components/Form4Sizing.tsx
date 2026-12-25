@@ -56,17 +56,17 @@ export default function Form4Sizing({ project, boardId, tabs, onChange, onStatus
     const row = (k: string, v: string) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`;
     const qtyRows = FORM4_GROUPS.map((g) => {
       const cols = FORM4_COLUMNS.filter((c) => c.group === g.id && (counts[c.id] ?? 0) > 0);
-      return cols.length ? `<tr><td colspan="4"><b>${esc(g.label)}</b></td></tr>` + cols.map((c) => `<tr><td>${esc(c.label)}</td><td>${counts[c.id]}</td><td>${c.widthMm ? `${c.widthMm} mm wide` : `${c.heightMm} mm high`}</td><td>${(counts[c.id] ?? 0) * (c.widthMm ?? c.heightMm!)} mm</td></tr>`).join('') : '';
+      return cols.length ? `<tr><td colspan="4"><b>${esc(g.label)}</b></td></tr>` + cols.map((c) => `<tr><td>${esc(c.label)}</td><td class="n">${counts[c.id]}</td><td>${c.widthMm ? `${c.widthMm} mm wide` : `${c.heightMm} mm high`}</td><td class="n">${(counts[c.id] ?? 0) * (c.widthMm ?? c.heightMm!)} mm</td></tr>`).join('') : '';
     }).join('');
     const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(panel)} Form-4 enclosure</title><style>
     @page { size: A4; margin: 14mm; } body { font: 10.5px/1.45 Arial, sans-serif; color: #111; } h1 { font-size: 16px; margin: 0 0 4px; } h2 { font-size: 12px; color: #000; border-bottom: 1px solid #000; margin: 12px 0 5px; }
-    table { width: 100%; border-collapse: collapse; } th, td { border: .2mm solid #999; padding: 3px 6px; text-align: left; } th { background: #f2f2f2; width: 34%; } thead th { background: #f2f2f2; color: #000; width: auto; }
+    table { width: 100%; border-collapse: collapse; } th, td { border: .2mm solid #999; padding: 3px 6px; text-align: left; } th { background: #f2f2f2; width: 34%; } thead th { background: #f2f2f2; color: #000; width: auto; text-align: center; } td.n { text-align: right; }
     .warn { color: #000; font-weight: 700; } svg { width: 100%; max-height: 120mm; color: #111; } .m { color: #555; } ul { margin: 4px 0; padding-left: 16px; }
     </style></head><body>
     <h1>${esc(project.name)} — ${esc(panel)} Form-4 enclosure size</h1><p class="m">${fmtDateLong(new Date())} · preliminary space estimate</p>
     <h2>Enclosure</h2><table>${row('Form of separation', 'Form 4, incoming and outgoing bottom entry')}${row('Size', form4SizeText(r.dims))}${row('Rules', `${FORM4_SOURCE}, rev. ${FORM4_REVISION}`)}${row('Quantities', manual ? 'Entered or changed by hand' : 'Counted from the SLD')}${row('Stacked outgoings', `${r.stackMm} mm in ${r.sections} section${r.sections === 1 ? '' : 's'} of ${FORM4_STACK} mm`)}</table>
     <h2>Breakers</h2><table><thead><tr><th>Breaker</th><th>Qty</th><th>Each</th><th>Total</th></tr></thead><tbody>${qtyRows}</tbody></table>
-    <h2>Width</h2><table><thead><tr><th>Item</th><th>mm</th></tr></thead><tbody>${r.parts.map((p) => `<tr><td>${esc(p.label)}</td><td>${p.mm}</td></tr>`).join('')}<tr><td><b>Total width</b></td><td><b>${r.widthMm}</b></td></tr></tbody></table>
+    <h2>Width</h2><table><thead><tr><th>Item</th><th>mm</th></tr></thead><tbody>${r.parts.map((p) => `<tr><td>${esc(p.label)}</td><td class="n">${p.mm}</td></tr>`).join('')}<tr><td><b>Total width</b></td><td class="n"><b>${r.widthMm}</b></td></tr></tbody></table>
     <h2>Front and plan views (illustrative, not a manufacturing drawing)</h2>${form4DrawingSvg(counts, r, true)}
     <h2>To confirm with the panel builder</h2><ul>${CONFIRM.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>
     <p class="warn">Preliminary space estimate. Busbar sizing, shipping splits, temperature rise (IEC 61439) and the panel builder's layout are separate checks.</p>
