@@ -666,7 +666,7 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
   }
 
   if (key === 'phase') {
-    const pb = scope.boards.map((b) => phaseBalance(p, b.id));
+    const pb = scope.boards.map((b) => phaseBalance(p, b.id)).filter((x) => !x.singlePhase);
     const uf = unbalancedFlow(p);
     const ub = uf.boards.filter((x) => scope.ids.has(x.boardId));
     const ubByBoard = new Map(ub.map((x) => [x.boardId, x]));

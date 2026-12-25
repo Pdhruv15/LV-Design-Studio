@@ -25,6 +25,51 @@ export const RELEASES: Release[] = [
     ]
   },
   {
+    version: '2.602', date: '2026-12-24',
+    items: [
+      { title: 'Printed sheets: labels and references you can read', text: 'Current, volt drop and fault labels print in black, the number of the sheet a way goes to is shown in full, and small earth bar names stay clear of the lines behind them.' },
+      { title: 'Printed sheets: one name, one revision', text: 'A transformer has the same name on the single line diagram, the risers and the equipment schedule. The revision table agrees with the title block, and the drawing register is titled for every kind of drawing. Board diagrams print without the loading bars and draw an RCBO where the circuit has one.' }
+    ]
+  },
+  {
+    version: '2.601', date: '2026-12-24',
+    items: [
+      { title: 'BOQ quantities agree with the drawings', text: 'The bill of quantities now lists the incomer of every sub-board, the motor starters and the breaker that feeds each busbar riser. Riser floor breakers are counted once, in the tap-off units; single-phase and three-phase boards have separate lines; EV chargers listed on a circuit are counted one by one; the power factor relay is not billed twice; and fire-rated cables get fire-rated earth conductors.' }
+    ]
+  },
+  {
+    version: '2.600', date: '2026-12-24',
+    items: [
+      { title: 'No authority limits until one is chosen', text: 'A project with no design reference is now sized to IEC 60364 only. The cable and breaker limits of an authority apply once its reference is chosen under Standards → Design references.' }
+    ]
+  },
+  {
+    version: '2.599', date: '2026-12-24',
+    items: [
+      { title: 'One demand from the flat to the transformer', text: 'With panel diversity counted in the incomer current, the maximum demand forms, the busbar riser and the network now give the same demand. A board\'s factor reduces its loads, not its capacitor bank, and a riser tap-off breaker is checked against the fault level at its own floor.' }
+    ]
+  },
+  {
+    version: '2.598', date: '2026-12-24',
+    items: [
+      { title: 'Load assessment to main boards', text: 'Create MDB + feeders now uses the transformers picked in the Use column. Fire and life safety loads from the group sheets get essential feeders at full demand with their own load type, and generator-only load is left out of the site\'s demanded kVA.' }
+    ]
+  },
+  {
+    version: '2.597', date: '2026-12-24',
+    items: [
+      { title: 'Drawing sheets: figures from the whole project', text: 'A sheet that draws part of the network now prints the fault level, busbar riser rating, breaker and load, earth pit numbers and earth lead size of the whole project. Check sheets already issued: the fault level of a panel fed from another sheet could be wrong before.' },
+      { title: 'Load schedule: single-phase boards', text: 'A board on a single-phase supply prints as 1-phase with its phase voltage and without a phase imbalance, and the maximum demand includes the board\'s own diversity when the project applies it.' },
+      { title: 'Parallel cables: earth conductors', text: 'Each parallel run prints its own protective conductor, and the floor earthing sheet shows the number of runs.' }
+    ]
+  },
+  {
+    version: '2.596', date: '2026-12-24',
+    items: [
+      { title: 'Load assessment: group sheets stay when the building type changes', text: 'Picking another building type used to replace your group sheets with one starting group. Now only the type name and its typical VA/m² change.' }
+    ]
+  },
+  {
     version: '2.595', date: '2026-12-24',
     items: [
       { title: 'Ribbon: fewer repeated buttons', text: 'Design CAD is off Stages, Concept: use the Design CAD tab. Sheets is off Stages, Schematic: use the SLD tab. Enclosure is off the SLD tab: use the Load schedule tab, or Enclosure sizing in the board panel. The pages are unchanged.' }

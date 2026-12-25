@@ -97,7 +97,7 @@ export function registerHtml(p: Project, rows: RegisterRow[], rev: string, date:
     ['Plot no. / area', [p.info?.plotNo, p.info?.area].filter(Boolean).join(' · ')], ['Sheets', String(rows.length)]
   ];
   const body = `<section>
-    <h2>Drawing register — single line diagrams</h2>
+    <h2>Drawing register</h2>
     <table class="kv" style="margin-bottom:5mm"><tbody>${info.map(([k, v]) => `<tr><td>${k}</td><td>${esc(v)}</td></tr>`).join('')}</tbody></table>
     <h3>Drawings</h3>
     <table class="b"><colgroup><col style="width:9mm"><col style="width:32mm"><col><col style="width:12mm"><col style="width:12mm"><col style="width:22mm"><col style="width:32mm"></colgroup>
