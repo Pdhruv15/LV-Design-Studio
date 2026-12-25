@@ -313,7 +313,7 @@ export function designBasisSections(b: DesignBasis): { title: string; html: stri
 
 /** Load assessment section: plain black and white like the rest of the report — the band check is told by its words and weight. */
 export const laBandText = (l: LoadAssessmentBasis) => `${n(l.vaPerM2)} VA/m², ${l.inBand ? 'within the typical band' : 'OUTSIDE the typical band, check the area mix and services'}`;
-export const laTxText = (t: NonNullable<LoadAssessmentBasis['tx']>) => `${t.count} × ${fig.plain(t.kva)} kVA (${t.duty} duty${t.count > t.duty ? ' + 1 standby' : ''}, ${t.redundancy})`;
+export const laTxText = (t: NonNullable<LoadAssessmentBasis['tx']>) => `${t.count} × ${fig.plain(t.kva)} kVA (${t.duty} duty${t.count > t.duty ? ` + ${t.count - t.duty} standby` : ''}, ${t.redundancy})`;
 export const laGenText = (l: LoadAssessmentBasis) => (l.generator ? `${l.generator.count} × ${fig.plain(l.generator.kva)} kVA` : l.generatorKvaRequired > 0 ? 'Above the largest standard set' : 'Not required');
 
 function legacyInputsHtml(l: LoadAssessmentBasis): string {
