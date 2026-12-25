@@ -116,8 +116,9 @@ describe('applyLinked', () => {
 
 describe('pendingMarks', () => {
   it('marks a typed value pending, a refused one with its reason, and a size that fails its check', () => {
-    const s = typed(sampleProject, shown(sampleProject), { B6: 'Hall', D7: '3', C8: '32' });
-    const marks = pendingMarks(sampleProject, s);
+    const p: Project = { ...sampleProject, designReference: { id: 'builtin-dewa', name: 'DEWA (Dubai)', version: 1, appliedAt: '', values: {} } };
+    const s = typed(p, shown(p), { B6: 'Hall', D7: '3', C8: '32' });
+    const marks = pendingMarks(p, s);
     expect(marks.B6).toEqual({ kind: 'pending', text: 'Typed, not applied yet' });
     expect(marks.D7).toEqual({ kind: 'refused', text: '"3" is not a valid cable size' });
     expect(marks.C8.kind).toBe('check');

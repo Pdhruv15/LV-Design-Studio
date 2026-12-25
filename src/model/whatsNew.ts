@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.600', date: '2026-12-24',
+    items: [
+      { title: 'No authority limits until one is chosen', text: 'A project with no design reference is now sized to IEC 60364 only. The cable and breaker limits of an authority apply once its reference is chosen under Standards → Design references.' }
+    ]
+  },
+  {
     version: '2.599', date: '2026-12-24',
     items: [
       { title: 'One demand from the flat to the transformer', text: 'With panel diversity counted in the incomer current, the maximum demand forms, the busbar riser and the network now give the same demand. A board\'s factor reduces its loads, not its capacitor bank, and a riser tap-off breaker is checked against the fault level at its own floor.' }
