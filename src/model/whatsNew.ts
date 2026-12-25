@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.647', date: '2026-12-25',
+    items: [
+      { title: 'Reports: numbers in the middle of their column', text: 'The number columns of the PDF reports and schedules stand in the middle, with the decimal points in one line. Amounts in the BOQ and the variation orders stay on the right.' }
+    ]
+  },
+  {
     version: '2.641', date: '2026-12-25',
     items: [
       { title: 'Load schedule forms: no stray boxes in the PDF', text: 'The heading and foot of the load distribution schedule and the MD, riser and TCL forms print only the lines the Excel form has. The empty boxes along the PROJECT row are gone.' }

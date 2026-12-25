@@ -40,12 +40,19 @@ export const STATUS_CSS = `
 /** Wraps a status word for a table cell, so a FAIL is boxed round the word, not the whole cell. */
 export const statusSpan = (html: string) => `<span class="st">${html}</span>`;
 
+/** Number cells: see centreFigures (figureColumns.ts). */
+export const FIGURE_CSS = `td.n { text-align: center !important; white-space: nowrap; font-variant-numeric: tabular-nums; }
+td.n::before, td.n::after { content: ""; display: inline-block; width: var(--l, 0); } td.n::after { width: var(--r, 0); }`;
+/** Priced documents (bills, variations): amounts stay on the right, only the quantities (`.qty`) are centred. */
+export const PRICED_CSS = `td.n:not(.qty) { text-align: right !important; }`;
+
 /** How the cells of every report table are set: headings centred and free to take two lines, every cell in the
- * middle of its row; `.n` numbers right, `.c` short codes centred, `.nw` references and sizes never broken.
+ * middle of its row; `.n` numbers in the middle of the column with their decimal points in one line (the empty space
+ * `--l` / `--r` beside a shorter figure comes from centreFigures), `.c` short codes centred, `.nw` references and sizes never broken.
  * Label / value tables keep their labels (`tbody th`) on the left. */
 export const CELL_CSS = `
 thead th, thead th.n { text-align: center !important; vertical-align: middle !important; white-space: normal; }
-td.n { text-align: right !important; white-space: nowrap; font-variant-numeric: tabular-nums; }
+${FIGURE_CSS}
 td.c { text-align: center !important; } td.nw { white-space: nowrap; }`;
 
 /** Outlined call-out (no fill) and the "Not defined" marker. */
