@@ -143,6 +143,22 @@ export interface LaTxStage {
   insulation?: 'cast resin' | 'oil';
 }
 
+/** Stage 3 of the supply chain (src/calc/laSubstations.ts). */
+export interface LaSsStage {
+  /** Substations of the option chosen in the Use column; absent: none chosen yet. */
+  count?: number;
+  /** Absent: one standby transformer per substation. */
+  standby?: 'substation' | 'site' | 'none';
+  maxPerRoom?: number;
+  boardKa?: number;
+  names?: string[]; // by position: SS-1, SS-2 …
+  /** Share per substation in %, by group id or `group:item`; absent: in proportion to the duty units. */
+  split?: Record<string, 'equal' | number[]>;
+  /** Services groups split item by item. */
+  byItem?: string[];
+  remarks?: Record<string, string>;
+}
+
 /** The project's assessment (a full copy — library changes never move it). */
 export interface LoadAssessment {
   typeId: string;
@@ -169,6 +185,8 @@ export interface LoadAssessment {
   standard?: string;
   /** Stage 2 of the supply chain: the transformer option the engineer picked (src/calc/laTransformers.ts). */
   txStage?: LaTxStage;
+  /** Stage 3: the number of substations and the split of the groups between them. */
+  ssStage?: LaSsStage;
   /** Group sheets (src/calc/loadGroups.ts). When present they are the load: the area schedule, services and custom loads above no longer drive the result. */
   groups?: LaGroup[];
   /** Columns hidden on the group sheets (a view choice; hidden columns still apply). */
@@ -457,7 +475,7 @@ export interface LaResult {
   mdKva: number;
   vaPerM2: number;
   inBand: boolean;
-  tx?: { count: number; kva: number; duty: number }; // count includes the N+1 unit; the option picked in the Use column, else the app's rule
+  tx?: { count: number; kva: number; duty: number }; // count includes the standby units; the option picked in the Use column, else the app's rule
   txSizes: number[];
   generatorKw: number; // essential demand
   generatorKvaRequired: number;
@@ -473,6 +491,28 @@ export const txSizesOf = (s: LaSupply): number[] => {
   return [...new Set(own?.length ? own : txSizeList(laSizeList(s)))].sort((a, b) => a - b);
 };
 const genSizes = (): number[] => generatorSizes();
+
+export const laStandbyPolicy = (a: LoadAssessment): NonNullable<LaSsStage['standby']> => a.ssStage?.standby ?? 'substation';
+/** Standby transformers beside the duty units: by the standby policy once the number of substations is chosen
+ * (stage 3), else one with N+1. */
+function standbyUnits(a: LoadAssessment, duty: number): number {
+  const s = a.ssStage?.count;
+  if (!a.groups?.length || !s || s > duty) return a.supply.redundancy === 'N+1' ? 1 : 0;
+  const p = laStandbyPolicy(a);
+  return p === 'substation' ? s : p === 'site' ? 1 : 0;
+}
+/** Stage 3 settings, with the redundancy of the supply settings kept in step once a number of substations is chosen. */
+export function withSsStage(a: LoadAssessment, p: Partial<LaSsStage>): LoadAssessment {
+  const next = { ...a, ssStage: { ...a.ssStage, ...p } };
+  return next.ssStage.count ? { ...next, supply: { ...a.supply, redundancy: laStandbyPolicy(next) === 'none' ? 'N' : 'N+1' } } : next;
+}
+/** The redundancy of the supply settings, with the standby policy of stage 3 kept in step. */
+export function withRedundancy(a: LoadAssessment, redundancy: LaSupply['redundancy']): LoadAssessment {
+  const next = { ...a, supply: { ...a.supply, redundancy } };
+  if (!a.ssStage) return next;
+  const p = laStandbyPolicy(a);
+  return { ...next, ssStage: { ...a.ssStage, standby: redundancy === 'N' ? 'none' : p === 'none' ? 'substation' : p } };
+}
 
 export function assess(a: LoadAssessment): LaResult {
   if (a.groups?.length) {
@@ -559,11 +599,11 @@ function supplyFigures(a: LoadAssessment, categories: LaCategory[], base: Pick<L
   const allowed = txSizes.filter((z) => z <= (sup.maxTxKva || Infinity));
   let tx: LaResult['tx'];
   const picked = a.txStage?.duty, pickedKva = picked && picked >= 1 ? txSizes.find((z) => z * picked * load >= mdKva) : undefined;
-  if (mdKva > 0 && picked && pickedKva) tx = { count: sup.redundancy === 'N+1' ? picked + 1 : picked, kva: pickedKva, duty: picked };
+  if (mdKva > 0 && picked && pickedKva) tx = { count: picked + standbyUnits(a, picked), kva: pickedKva, duty: picked };
   else if (mdKva > 0 && allowed.length) {
     for (let n = 1; n <= 20 && !tx; n++) {
       const kva = allowed.find((z) => z * n * load >= mdKva);
-      if (kva) tx = { count: sup.redundancy === 'N+1' ? n + 1 : n, kva, duty: n };
+      if (kva) tx = { count: n + standbyUnits(a, n), kva, duty: n };
     }
   }
   // Generator: each category's demand (life safety at full load) times its share on the generator.

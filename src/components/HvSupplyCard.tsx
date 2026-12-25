@@ -3,8 +3,8 @@ import type { GridIntakeTx, GridSource, MvLoop, MvLoopFeedKind, MvRelay, MvSourc
 import { RMU_CONFIGS } from '../types';
 import { INVERTER_FAULT_MULTIPLE, MV_INVERTER_FAULT_MULTIPLE, gridFaultMva } from '../calc/electrical';
 import { INTAKE_TX_KVA, typicalImpedancePct } from '../calc/sizeLists';
-import { gridFaultKa, rmuChecks, rmuWays } from '../calc/hvSupply';
-import { mvSourceChecks } from '../calc/mvChecks';
+import { gridFaultKa, rmuWays } from '../calc/hvSupply';
+import { mvSourceChecks, rmuChecks } from '../calc/mvChecks';
 import { formatFusePoints, mvGradingChains, parseFusePoints, type MvGradingChain } from '../calc/mvGrading';
 import { gradingChartSvg, mvGradingChart } from '../calc/mvGradingChart';
 import { MV_FIELD_LABEL, applyMvProposals, mvChainHasRelay, suggestMvSettings } from '../calc/mvGradingSuggest';
