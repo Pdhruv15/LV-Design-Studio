@@ -35,12 +35,12 @@ const text = (x: number, y: number, s: string, o = '') => `<text x="${x}" y="${y
 const terminal = (x: number, y: number) => `<circle cx="${x}" cy="${y}" r="3.6" fill="#fff" stroke="#111" stroke-width="1.2"/><circle cx="${x}" cy="${y}" r="1.5" fill="#111"/>`;
 const BAR_W = 170, BAR_H = 28;
 /** Floor earth bar with two test links (TL) and a terminal at each end, tag above. Terminals at x ± (BAR_W / 2 − 12). */
-function floorBar(cx: number, y: number, tag: string) {
-  const x = cx - BAR_W / 2;
-  let s = `<rect x="${x}" y="${y}" width="${BAR_W}" height="${BAR_H}" fill="#fff" stroke="#111" stroke-width="1.1"/>`;
-  s += `<rect x="${x + 4}" y="${y + 4}" width="${BAR_W - 8}" height="${BAR_H - 8}" fill="none" stroke="#111" stroke-width="0.6"/>`;
-  for (const tx of [x + 40, x + BAR_W - 40]) s += `<rect x="${tx - 12}" y="${y + 7}" width="24" height="14" fill="#fff" stroke="#111" stroke-width="1"/>${text(tx, y + 17.5, 'TL', 'text-anchor="middle" font-size="8"')}`;
-  s += terminal(x + 12, y + BAR_H / 2) + terminal(x + BAR_W - 12, y + BAR_H / 2);
+function floorBar(cx: number, y: number, tag: string, w = BAR_W) {
+  const x = cx - w / 2;
+  let s = `<rect x="${x}" y="${y}" width="${w}" height="${BAR_H}" fill="#fff" stroke="#111" stroke-width="1.1"/>`;
+  s += `<rect x="${x + 4}" y="${y + 4}" width="${w - 8}" height="${BAR_H - 8}" fill="none" stroke="#111" stroke-width="0.6"/>`;
+  for (const tx of [x + 40, x + w - 40]) s += `<rect x="${tx - 12}" y="${y + 7}" width="24" height="14" fill="#fff" stroke="#111" stroke-width="1"/>${text(tx, y + 17.5, 'TL', 'text-anchor="middle" font-size="8"')}`;
+  s += terminal(x + 12, y + BAR_H / 2) + terminal(x + w - 12, y + BAR_H / 2);
   return s + text(cx, y - 6, tag, 'text-anchor="middle" font-weight="bold"');
 }
 const TERM = BAR_W / 2 - 12;
@@ -227,9 +227,10 @@ export function earthRiserDrawing(project: Project, buildingId: string, opts: Ea
   let furniture: DrawnFurniture = {};
   if (!opts.working) {
     const RX = X1 + 10, RW = W - RX - 30;
+    // The sheet's column has room for symbols 54 wide, the drawing's own legend for 96.
     const legend: [string, string, number][] = [
-      [`<g transform="translate(60 -8) scale(0.55)">${floorBar(0, 0, '')}</g>`, 'Floor earth bar (EB-…) with two test links (TL)', 34],
-      [path('M12 0 H108', 1.6), `Riser earth cable, bar to bar — ${L.tape}`, 22],
+      [inColumn ? `<g transform="translate(60 -7) scale(0.48)">${floorBar(0, 0, '', 112)}</g>` : `<g transform="translate(60 -8) scale(0.55)">${floorBar(0, 0, '')}</g>`, 'Floor earth bar (EB-…) with two test links (TL)', 34],
+      [path(inColumn ? 'M33 0 H87' : 'M12 0 H108', 1.6), `Riser earth cable, bar to bar — ${L.tape}`, 22],
       [terminal(60, 0), 'Cable terminal on the bar', 22]
     ];
     let body = '', ly = 30;
@@ -265,7 +266,7 @@ export function earthRiserDrawing(project: Project, buildingId: string, opts: Ea
       ...(L.wrongRiser.length ? [`CHOSEN RISER DOES NOT SERVE THEIR LEVEL — EARTHED TO THE FIRST RISER THAT DOES: ${L.wrongRiser.join(', ')}.`] : [])
     ].map((t, i) => (/^\d+\. /.test(t) ? t : `${i + 1}. ${t}`));
     if (inColumn) {
-      // The symbols are drawn 0–120 wide about x = 60 of their group.
+      // The symbols are drawn about x = 60 of their group.
       furniture = { legendItems: legend.map(([sym, label, rh], i) => ({ key: `r${i}`, label, draw: (x: number, y: number) => `<g transform="translate(${x - 60} ${y})">${opts.mono ? toMono(sym) : sym}</g>`, ...(rh > 26 ? { h: rh } : {}) })), notes: plainNotes(notes) };
     } else {
       out.push(text(RX, ry, 'NOTES', 'font-weight="bold"'));

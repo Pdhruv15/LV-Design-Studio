@@ -6,6 +6,7 @@ import { fmtDate } from '../util/format';
 import { currentRevision, revisionStamp } from './revisions';
 import { equipmentFields, num as n, txt as t } from './specEquipment';
 import { SCHEDULE_NAMES, scheduleRows } from './specSchedules';
+import { cleanMarks, moveMarks } from './specFormat';
 import { mainBoards } from './transformers';
 
 /** The project specification (Specification page): sections of numbered clauses whose values come from the
@@ -23,10 +24,12 @@ export interface SpecSchedule { kind: SpecScheduleKind; sheetId?: string; sheetN
 /** A picture in the text: the picture itself (data: URL, PNG or JPEG), its size in pixels, and how wide it prints
  * as a share of the text width (60 % unless set). */
 export interface SpecImage { src: string; w: number; h: number; widthPct?: number }
+/** Inline text style on a span `[start, end)` of a clause's own `text` (where fields stand as {{key}}). */
+export interface SpecMark { start: number; end: number; b?: true; i?: true; u?: true }
 /** `level`: how far the line is indented under the one above. A heading at level 1 is a sub-heading (2.1.1); a
  * clause at level 1 is a lettered item a), b) … under its clause, at level 2 a numbered item i), ii) …; a note only
  * moves in. `breakBefore`: the line starts a new page. */
-export interface SpecClause { id: string; kind: SpecKind; text: string; level?: number; breakBefore?: boolean; table?: SpecTable; schedule?: SpecSchedule; image?: SpecImage } // a table's or picture's text is its caption
+export interface SpecClause { id: string; kind: SpecKind; text: string; level?: number; breakBefore?: boolean; bullet?: boolean; align?: 'justify'; marks?: SpecMark[]; table?: SpecTable; schedule?: SpecSchedule; image?: SpecImage } // a table's or picture's text is its caption
 /** `appendix`: the section is an appendix — lettered A, B … and placed after the numbered sections. `group`: the group
  * of the section list it was added in, used when its title does not tell (specGroups.ts).
  * `scopeKey`: the kind of equipment a starter section is on (specStarter.ts), so a renamed section is still recognised. */
@@ -59,7 +62,7 @@ export interface SpecCover { on?: boolean; logo?: boolean; parties?: boolean; de
 export interface SpecContents { on?: boolean; headings?: boolean; pageNumbers?: boolean }
 /** A line of the wording as it stood at a revision: enough to tell what has changed since (`sig`: a short mark of a
  * table's or picture's content). */
-export interface SpecSnapLine { id: string; kind: SpecKind; text: string; level?: number; sig?: string }
+export interface SpecSnapLine { id: string; kind: SpecKind; text: string; level?: number; sig?: string; bullet?: true; fmt?: string }
 export interface SpecSnapSection { id: string; title: string; appendix?: boolean; lines: SpecSnapLine[] }
 /** An issued revision of the specification — its own, apart from the project's: the wording of the included
  * sections as issued. */
@@ -123,10 +126,10 @@ export function specFields(p: Project, doc: SpecDoc | undefined = p.spec): SpecF
 
 // ---- showing the specification
 
-export type SpecRun = { text: string } | { field: string; label: string; value?: string };
+export type SpecRun = ({ text: string } | { field: string; label: string; value?: string }) & { b?: true; i?: true; u?: true };
 /** `no`: the number printed on the line; `ref`: how the line is named elsewhere (an item is "2.1.1 a)"). */
 /** `label`: "Table 1" or "Figure 2" for a table or picture, numbered through the document; its `runs` are the caption. */
-export interface SpecLine { id: string; kind: SpecKind; no: string; ref: string; level: number; breakBefore: boolean; runs: SpecRun[]; label?: string; table?: Required<SpecTable>; live?: { kind: SpecScheduleKind; missing: boolean }; image?: SpecImage & { widthPct: number } }
+export interface SpecLine { id: string; kind: SpecKind; no: string; ref: string; level: number; breakBefore: boolean; runs: SpecRun[]; bullet?: true; justify?: true; label?: string; table?: Required<SpecTable>; live?: { kind: SpecScheduleKind; missing: boolean }; image?: SpecImage & { widthPct: number } }
 /** `heading`: the block's title as printed ("2 Switchboards", "Appendix A — Schedules"). */
 export interface SpecBlock { id: string; no: string; title: string; heading: string; appendix: boolean; lines: SpecLine[] }
 export interface SpecMissing { sectionNo: string; clauseNo: string; key: string; label: string }
@@ -136,24 +139,46 @@ const FIELD = /\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g;
 /** The field keys a text uses, in order. */
 export const fieldKeys = (text: string): string[] => [...text.matchAll(FIELD)].map((m) => m[1]);
 
-function runsOf(text: string, fields: Map<string, SpecField>): SpecRun[] {
+function runsOf(text: string, fields: Map<string, SpecField>, marks?: SpecMark[]): SpecRun[] {
+  const clean = cleanMarks(text, marks);
+  const styleOf = (m: SpecMark) => ({ ...(m.b ? { b: true as const } : {}), ...(m.i ? { i: true as const } : {}), ...(m.u ? { u: true as const } : {}) });
+  const styleAt = (pos: number) => {
+    const m = clean?.find((x) => x.start <= pos && pos < x.end);
+    return m ? styleOf(m) : {};
+  };
   const out: SpecRun[] = [];
+  const pushText = (from: number, to: number) => {
+    if (to <= from) return;
+    if (!clean) { out.push({ text: text.slice(from, to) }); return; }
+    let pos = from;
+    for (const m of clean) {
+      if (m.end <= pos) continue;
+      if (m.start >= to) break;
+      if (m.start > pos) { out.push({ text: text.slice(pos, m.start) }); pos = m.start; }
+      const end = Math.min(to, m.end);
+      out.push({ text: text.slice(pos, end), ...styleOf(m) });
+      pos = end;
+      if (pos >= to) return;
+    }
+    if (pos < to) out.push({ text: text.slice(pos, to) });
+  };
   let at = 0;
   for (const m of text.matchAll(FIELD)) {
-    if (m.index! > at) out.push({ text: text.slice(at, m.index) });
+    if (m.index! > at) pushText(at, m.index!);
     const f = fields.get(m[1]);
     // A field the app does not know stays in the text as the engineer wrote it, marked as missing.
-    out.push({ field: m[1], label: f?.label ?? m[1], ...(f?.value !== undefined ? { value: f.value } : {}) });
+    out.push({ field: m[1], label: f?.label ?? m[1], ...(f?.value !== undefined ? { value: f.value } : {}), ...styleAt(m.index!) });
     at = m.index! + m[0].length;
   }
-  if (at < text.length) out.push({ text: text.slice(at) });
+  if (at < text.length) pushText(at, text.length);
   return out;
 }
 
 const letters = (n: number): string => { let out = ''; for (; n > 0; n = Math.floor((n - 1) / 26)) out = String.fromCharCode(97 + ((n - 1) % 26)) + out; return out; };
 const roman = (n: number): string => [['m', 1000], ['cm', 900], ['d', 500], ['cd', 400], ['c', 100], ['xc', 90], ['l', 50], ['xl', 40], ['x', 10], ['ix', 9], ['v', 5], ['iv', 4], ['i', 1]].reduce((out, [r, v]) => { while (n >= (v as number)) { out += r; n -= v as number; } return out; }, '');
-/** A clause's level as used: within what its kind allows, and never deeper than one step under the line above. */
-const levelOf = (c: SpecClause): number => Math.min(maxLevel(c.kind), Math.max(0, Math.round(c.level ?? 0)));
+const isBullet = (c: SpecClause): boolean => c.kind === 'clause' && !!c.bullet;
+/** A clause's level as used: within what its kind allows (bullets are at least level 1). */
+const levelOf = (c: SpecClause): number => Math.min(maxLevel(c.kind), Math.max(isBullet(c) ? 1 : 0, Math.round(c.level ?? 0)));
 
 /** The included sections, numbered — sections 1, 2 …, headings 2.1, 2.2 …, clauses under the heading above them
  * (2.1.1, or 2.1 before any heading), sub-headings in the same run as those clauses (2.1.3, its clauses 2.1.3.1),
@@ -170,24 +195,27 @@ export function specView(doc: SpecDoc, p: Project): SpecView {
     // stand side by side share one run of numbers (t under the section, k under a heading), so no number is used twice.
     let h = 0, h2 = 0, t = 0, k = 0, c = 0, a = 0, r = 0, clauseNo = '';
     const lines: SpecLine[] = sec.clauses.map((cl) => {
-      const level = levelOf(cl);
+      const level = levelOf(cl), bullet = isBullet(cl);
       let num = '', ref = '';
       if (cl.kind === 'heading') {
         if (level === 1 && h) { h2 = ++k; num = `${no}.${h}.${h2}`; } else { h = ++t; h2 = 0; k = 0; num = `${no}.${h}`; }
         c = 0; a = 0; r = 0; clauseNo = ''; ref = num;
+      } else if (bullet) {
+        num = '•'; ref = clauseNo;
       } else if (cl.kind === 'clause') {
         if (level === 0) { clauseNo = num = h2 ? `${no}.${h}.${h2}.${++c}` : h ? `${no}.${h}.${++k}` : `${no}.${++t}`; a = 0; r = 0; ref = num; }
         else if (level === 1) { num = `${letters(++a)})`; r = 0; ref = `${clauseNo} ${num}`.trim(); }
         else { num = `${roman(++r)})`; ref = `${clauseNo}${a ? ` ${letters(a)})` : ''} ${num}`.trim(); }
       } else ref = cl.kind === 'table' && (cl.table || cl.schedule) ? `Table ${tn + 1}` : cl.kind === 'image' && cl.image ? `Figure ${fn + 1}` : clauseNo;
-      const runs = runsOf(cl.text, fields);
+      const runs = runsOf(cl.text, fields, cl.marks);
       for (const x of runs) if ('field' in x && x.value === undefined) missing.push({ sectionNo: no, clauseNo: ref, key: x.field, label: x.label });
       const live = cl.kind === 'table' && cl.schedule ? scheduleRows(p, cl.schedule) : undefined;
       if (live?.missing !== undefined) { const label = cl.schedule!.kind === 'sheet' ? `Sheet ${cl.schedule!.sheetName ?? ''}`.trim() : SCHEDULE_NAMES[cl.schedule!.kind]; missing.push({ sectionNo: no, clauseNo: ref, key: `schedule.${cl.schedule!.kind}`, label }); }
       const block = live ? { label: `Table ${++tn}`, live: { kind: cl.schedule!.kind, missing: live.missing !== undefined }, table: live.missing !== undefined ? { rows: [[`DATA REQUIRED: ${live.missing}`]], header: false } : { rows: live.rows, header: true } }
         : cl.kind === 'table' && cl.table ? { label: `Table ${++tn}`, table: { rows: cl.table.rows, header: cl.table.header ?? true } }
         : cl.kind === 'image' && cl.image ? { label: `Figure ${++fn}`, image: { ...cl.image, widthPct: Math.min(100, Math.max(10, cl.image.widthPct ?? 60)) } } : {};
-      return { id: cl.id, kind: cl.kind, no: num, ref, level, breakBefore: !!cl.breakBefore, runs, ...block };
+      const fmt = { ...(bullet ? { bullet: true as const } : {}), ...((cl.kind === 'clause' || cl.kind === 'note') && cl.align === 'justify' ? { justify: true as const } : {}) };
+      return { id: cl.id, kind: cl.kind, no: num, ref, level, breakBefore: !!cl.breakBefore, runs, ...fmt, ...block };
     });
     blocks.push({ id: sec.id, no, title: sec.title, heading: sec.appendix ? `Appendix ${no} — ${sec.title}` : `${no} ${sec.title}`, appendix: !!sec.appendix, lines });
   }
@@ -314,11 +342,27 @@ export function addClause(doc: SpecDoc, sectionId: string, kind: SpecKind, text:
     return { ...s, clauses };
   });
 }
-export const withClause = (doc: SpecDoc, sectionId: string, clauseId: string, change: Partial<Pick<SpecClause, 'text' | 'kind' | 'breakBefore' | 'table' | 'image' | 'schedule'>>): SpecDoc =>
-  mapSection(doc, sectionId, (s) => ({ ...s, clauses: s.clauses.map((c) => (c.id === clauseId ? { ...c, ...change } : c)) }));
-/** Moves a line in (+1) or out (−1) one level, within what its kind allows. */
+export const withClause = (doc: SpecDoc, sectionId: string, clauseId: string, change: Partial<Pick<SpecClause, 'text' | 'kind' | 'level' | 'breakBefore' | 'bullet' | 'align' | 'marks' | 'table' | 'image' | 'schedule'>>): SpecDoc =>
+  mapSection(doc, sectionId, (s) => ({ ...s, clauses: s.clauses.map((c) => {
+    if (c.id !== clauseId) return c;
+    const next: SpecClause = { ...c, ...change };
+    if (change.text !== undefined && !('marks' in change) && c.marks?.length) next.marks = moveMarks(c.text, change.text, c.marks);
+    else if ('marks' in change) next.marks = cleanMarks(next.text, change.marks);
+    if (next.kind !== 'clause') delete next.bullet;
+    if (next.kind === 'heading' || next.kind === 'table' || next.kind === 'image') delete next.align;
+    if (!next.bullet) delete next.bullet;
+    if (!next.align) delete next.align;
+    if (!next.marks?.length) delete next.marks;
+    if (next.level === undefined) delete next.level;
+    return next;
+  }) }));
+/** Moves a line in (+1) or out (−1) one level, within what its kind allows (bullets stay at level 1 or 2). */
 export const indentClause = (doc: SpecDoc, sectionId: string, clauseId: string, by: -1 | 1): SpecDoc =>
-  mapSection(doc, sectionId, (s) => ({ ...s, clauses: s.clauses.map((c) => (c.id === clauseId ? { ...c, level: Math.min(maxLevel(c.kind), Math.max(0, (c.level ?? 0) + by)) } : c)) }));
+  mapSection(doc, sectionId, (s) => ({ ...s, clauses: s.clauses.map((c) => {
+    if (c.id !== clauseId) return c;
+    const bullet = isBullet(c), cur = levelOf(c), next = Math.min(maxLevel(c.kind), Math.max(bullet ? 1 : 0, cur + by));
+    return bullet && next === cur ? c : { ...c, level: next };
+  }) }));
 /** Makes a section an appendix, or a numbered section again. */
 export const withAppendix = (doc: SpecDoc, id: string, appendix: boolean): SpecDoc => mapSection(doc, id, (s) => ({ ...s, appendix }));
 export const removeClause = (doc: SpecDoc, sectionId: string, clauseId: string): SpecDoc => mapSection(doc, sectionId, (s) => ({ ...s, clauses: s.clauses.filter((c) => c.id !== clauseId) }));

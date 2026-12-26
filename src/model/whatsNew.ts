@@ -18,10 +18,37 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.674', date: '2026-12-26',
+    version: '2.678', date: '2026-12-26',
     items: [
       { title: 'SLD sheets: long drawing numbers print in full', text: 'The flag over a board fed from another sheet grows with the drawing number, and a long number breaks after a hyphen onto more lines. The sheet number under an outgoing board does the same, instead of being squeezed.' },
       { title: 'SLD sheets: a DB with one outgoing way is one symbol', text: 'Its way is written under the symbol: the load, the breaker and the cable. A DB with a surge device, or whose way has a starter, a meter or a local isolator, is still drawn in full, and so is every DB on the System diagram page. Sheets issued before keep their drawing.' }
+    ]
+  },
+  {
+    version: '2.677', date: '2026-12-26',
+    items: [
+      { title: 'SLD sheets: arrows end on the board', text: 'An arrow on a board drawn in full ends on its incoming line, or on its busbar when it comes from the right. It stopped short of the line before.' },
+      { title: 'Earthing riser: legend symbols clear of the text', text: 'In the sheet\u2019s column the earth bar and the cable line ran into their descriptions.' }
+    ]
+  },
+  {
+    version: '2.676', date: '2026-12-26',
+    items: [
+      { title: 'Specification: compliance sheet in Excel', text: 'Compliance sheet on the Review tab makes an Excel file for a submittal. Tick the sections it covers: the contractor answers each clause with Comply or Deviate and the offered value, and the consultant comments and decides. A summary sheet counts the answers and has the sign-off. The clause text is locked, without a password.' }
+    ]
+  },
+  {
+    version: '2.675', date: '2026-12-26',
+    items: [
+      { title: 'Specification: Clause library', text: 'Your saved clauses and sections are now listed beside the page. Click a name to read the wording, press Insert to put it after the clause you are on, and use Save this clause to keep one for other projects. Clause library on the Insert tab goes to the list.' },
+      { title: 'Specification: Word import keeps the formatting', text: 'A Word document read into the specification now keeps its bold, italic, underlined and justified text, and its bulleted lists as bullets.' }
+    ]
+  },
+  {
+    version: '2.674', date: '2026-12-26',
+    items: [
+      { title: 'Specification: the Home tools work', text: 'Bold, italic, underline, justify, clear format, bullets, cut, copy, paste and copy format now work on the Home tab, and print the same in PDF and Word. A bullet takes no number, so the clause numbers after it stay. A change of format alone is listed as (format only) in the revision.' },
+      { title: 'Specification: Find and replace', text: 'Find and replace on the Home tab looks in headings, clauses, notes, captions and typed tables, in one section or the whole specification. Project values are never changed by a replace, and one Undo takes back Replace all.' }
     ]
   },
   {
