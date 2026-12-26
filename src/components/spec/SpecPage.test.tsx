@@ -1140,3 +1140,131 @@ describe('Specification page — Check specification on the Review tab', () => {
     expect(card()).toBeNull();
   });
 });
+
+describe('Specification page — clause library beside the page', () => {
+  const libCard = () => document.querySelector<HTMLElement>('section.spx-card[aria-label="Clause library"]');
+  const setVal = (el: HTMLInputElement, v: string) => act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, v);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const seed = (list: object[]) => localStorage.setItem('lvds.specTemplates', JSON.stringify(list));
+  const tpl = (id: string, name: string, kind: 'clauses' | 'section' | 'spec', clauses: { id: string; kind: 'heading' | 'clause' | 'note'; text: string }[], title = '', details?: { id: string; name: string }[]) => ({
+    id, name, kind, updatedAt: '2026-04-01',
+    sections: [{ id: 'T', title, included: true, clauses }],
+    ...(details ? { details } : {}),
+  });
+
+  it('shows the empty note when nothing is saved, hides whole specifications, and disables Save this clause until one is selected', () => {
+    seed([tpl('t-spec', 'Office standard', 'spec', [{ id: 'C1', kind: 'clause', text: 'Whole spec text.' }], 'General')]);
+    render(sampleProject);
+    const card = libCard()!;
+    expect(card).not.toBeNull();
+    expect(card.textContent).toContain('Nothing saved yet. Select a heading and use Save as template on the File tab: it can then be put in any project from here.');
+    expect(card.textContent).not.toContain('Office standard');
+    expect(card.querySelector('input[aria-label="Find in the library"]')).toBeNull();
+    const saveBtn = [...card.querySelectorAll('button')].find((b) => b.textContent === 'Save this clause…')!;
+    expect(saveBtn.disabled).toBe(true);
+    // Select a clause on the page -> Save this clause opens the Save as template panel for clauses
+    act(() => lines()[0].click());
+    expect(saveBtn.disabled).toBe(false);
+    act(() => saveBtn.click());
+    const savePanel = document.querySelector<HTMLElement>('section[aria-label="Save as template"]')!;
+    expect(savePanel).not.toBeNull();
+    expect(savePanel.querySelector<HTMLSelectElement>('select')!.value).toBe('clauses');
+    expect(document.activeElement).toBe(savePanel.querySelector('input[aria-label="Template name"]'));
+    // Whole spec template stays in the File tab's Templates panel
+    tabTo('File');
+    press('Templates');
+    expect(document.querySelector('section[aria-label="Templates"]')!.textContent).toContain('Office standard');
+  });
+
+  it('lists clauses first then sections by name, expands wording with field labels and 12-line limit, and filters when more than 5', () => {
+    const many = Array.from({ length: 15 }, (_, i) => ({ id: `L${i + 1}`, kind: 'clause' as const, text: i === 0 ? 'Voltage {{project.voltage}} and {{detail.D1}}.' : `Line ${i + 1} wording.` }));
+    seed([
+      tpl('t1', 'Zebra section', 'section', [{ id: 'C1', kind: 'clause', text: 'Busbar rating.' }], 'Switchgear'),
+      tpl('t2', 'Beta clauses', 'clauses', many, '', [{ id: 'D1', name: 'Fault level' }]),
+      tpl('t3', 'Alpha clauses', 'clauses', [{ id: 'C1', kind: 'clause', text: 'XLPE insulated cables.' }]),
+      tpl('t4', 'Whole doc', 'spec', [{ id: 'C1', kind: 'clause', text: 'Ignored here.' }], 'General'),
+      tpl('t5', 'Alpha section', 'section', [{ id: 'C1', kind: 'clause', text: 'Earth pit details.' }], 'Earthing'),
+      tpl('t6', 'Delta clauses', 'clauses', [{ id: 'C1', kind: 'clause', text: 'Cable tray.' }]),
+      tpl('t7', 'Gamma clauses', 'clauses', [{ id: 'C1', kind: 'clause', text: 'Conduit.' }]),
+    ]);
+    render(sampleProject);
+    const card = libCard()!;
+    const names = () => [...card.querySelectorAll<HTMLButtonElement>('.spx-lib-name')].map((b) => b.textContent);
+    expect(names()).toEqual(['Alpha clauses', 'Beta clauses', 'Delta clauses', 'Gamma clauses', 'Alpha section', 'Zebra section']);
+    expect(card.textContent).not.toContain('Whole doc');
+
+    // Click name to expand wording: fields show as [label], at most 12 lines + "and 3 more lines"
+    const betaBtn = [...card.querySelectorAll<HTMLButtonElement>('.spx-lib-name')].find((b) => b.textContent === 'Beta clauses')!;
+    expect(betaBtn.getAttribute('aria-expanded')).toBe('false');
+    act(() => betaBtn.click());
+    expect(betaBtn.getAttribute('aria-expanded')).toBe('true');
+    const prev = card.querySelector('.spx-lib-prev')!.textContent!;
+    expect(prev).toContain('Voltage [System voltage] and [Fault level].');
+    expect(prev).toContain('Line 12 wording.');
+    expect(prev).not.toContain('Line 13 wording.');
+    expect(prev).toContain('and 3 more lines');
+    act(() => betaBtn.click());
+    expect(betaBtn.getAttribute('aria-expanded')).toBe('false');
+    expect(card.querySelector('.spx-lib-prev')).toBeNull();
+
+    // Find box shown because there are 6 library templates (> 5): matches name, section title and wording
+    const findIn = card.querySelector<HTMLInputElement>('input[aria-label="Find in the library"]')!;
+    expect(findIn).not.toBeNull();
+    expect(findIn.placeholder).toBe('Find a clause');
+    setVal(findIn, 'xlpe'); // wording
+    expect(names()).toEqual(['Alpha clauses']);
+    setVal(findIn, 'EARTHING'); // section title
+    expect(names()).toEqual(['Alpha section']);
+    setVal(findIn, 'gamma'); // name
+    expect(names()).toEqual(['Gamma clauses']);
+    setVal(findIn, 'nothing-matches');
+    expect(names()).toEqual([]);
+    expect(card.textContent).toContain('No clause has “nothing-matches”.');
+
+    // Insert tab's Clause library button scrolls into view and focuses the find box
+    tabTo('Insert');
+    const scrollSpy = vi.fn();
+    card.scrollIntoView = scrollSpy;
+    press('Clause library');
+    expect(scrollSpy).toHaveBeenCalled();
+    expect(document.activeElement).toBe(findIn);
+  });
+
+  it('inserts after the selected clause or at the end when none is selected, in one save', () => {
+    seed([
+      tpl('t1', 'MCCB note', 'clauses', [
+        { id: 'C1', kind: 'heading', text: 'MCCB protection' },
+        { id: 'C2', kind: 'clause', text: 'MCCBs shall be adjustable.' },
+      ]),
+    ]);
+    render(sampleProject);
+    const card = libCard()!;
+    // With <= 5 templates, Insert tab button focuses the first button in the library card
+    expect(card.querySelector('input[aria-label="Find in the library"]')).toBeNull();
+    tabTo('Insert');
+    press('Clause library');
+    expect(document.activeElement).toBe(card.querySelector('button'));
+
+    // Select the first clause (index 0) and insert -> goes right after index 0, in one save
+    tabTo('Home');
+    const initialCount = (last.spec ?? starterSpec(last)).sections[0].clauses.length;
+    act(() => lines()[0].click());
+    changes = 0;
+    act(() => card.querySelector<HTMLButtonElement>('button[aria-label="Insert MCCB note"]')!.click());
+    expect(changes).toBe(1);
+    expect(spec().sections[0].clauses.length).toBe(initialCount + 2);
+    expect(spec().sections[0].clauses[1].text).toBe('MCCB protection');
+    expect(spec().sections[0].clauses[2].text).toBe('MCCBs shall be adjustable.');
+
+    // No clause selected now -> inserting again appends at the end of the section, in one save
+    changes = 0;
+    act(() => card.querySelector<HTMLButtonElement>('button[aria-label="Insert MCCB note"]')!.click());
+    expect(changes).toBe(1);
+    const cls = spec().sections[0].clauses;
+    expect(cls.length).toBe(initialCount + 4);
+    expect(cls[cls.length - 2].text).toBe('MCCB protection');
+    expect(cls[cls.length - 1].text).toBe('MCCBs shall be adjustable.');
+  });
+});
