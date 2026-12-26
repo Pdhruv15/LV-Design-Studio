@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.677', date: '2026-12-26',
+    items: [
+      { title: 'SLD sheets: arrows end on the board', text: 'An arrow on a board drawn in full ends on its incoming line, or on its busbar when it comes from the right. It stopped short of the line before.' },
+      { title: 'Earthing riser: legend symbols clear of the text', text: 'In the sheet\u2019s column the earth bar and the cable line ran into their descriptions.' }
+    ]
+  },
+  {
     version: '2.673', date: '2026-12-25',
     items: [
       { title: 'Circuits: standby units and loads that run only in a fire', text: 'Runs, on the circuit form, says Always, Standby unit or Only in a fire. The last two are connected load but not in the normal demand. Fire loads count in full on the generator, and Transformer & generator checks the supply with them running. Cables and breakers are always sized for the full current.' },
