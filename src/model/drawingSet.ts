@@ -5,6 +5,7 @@ import { earthingDrawing, type EarthingSheet } from '../diagram/earthingDrawing'
 import { mvSheetKey } from '../diagram/mvArrangement';
 import { supplyMode } from '../diagram/supplyPoint';
 import { arrangeSheet, symbolsElsewhere, wayTo, type DrawnProject } from '../diagram/separateBoards';
+import { oneWayDbs } from '../diagram/panelBox';
 import { partMains, partProject, supplyTree, type SldPart } from '../diagram/mvShow';
 import { txTags } from './transformers';
 import { boardEarth } from './boardEarth';
@@ -61,6 +62,7 @@ export interface DrawingSheet {
   cableLabels?: 'auto' | 'ref' | 'full';
   arrangement?: 'joined' | 'separate'; // system sheets: boards joined by their feeders, or each drawn on its own with a feed reference (blank = automatic, src/diagram/separateBoards.ts)
   issuedArrangement?: 'joined' | 'separate'; // system sheets on automatic: as drawn when first issued, kept from then on (blank = joined: issued before separate boards)
+  issuedOneWay?: boolean; // system sheets: issued with one-way DBs drawn as their symbol (blank on an issued sheet = drawn in full, as it was issued)
   tags?: import('../diagram/annotations').ResultLayers; // values printed (a "view": e.g. fault levels sheet)
   notes?: string[]; // notes on this sheet only
   clouds?: SheetCloud[]; // revision clouds around panels
@@ -453,11 +455,14 @@ export function mainSheetNos(p: Project, set: DrawingSet): Record<string, string
 /** The project a system sheet draws: its panels, or on the MV overview the main boards (each drawn as its name). */
 export function drawnProject(p: Project, set: DrawingSet, s: DrawingSheet): DrawnProject {
   if (isMvView(s)) return partProject(p, { kind: 'mv' });
-  const d = sheetProject(p, set, s);
-  if (s.kind !== 'system') return d;
+  const base = sheetProject(p, set, s);
+  if (s.kind !== 'system') return base;
+  const d: DrawnProject = { ...base, fedFrom: fromSheetLabels(p, set, s), ...(drawsOneWaySymbols(s) ? { oneWayDbs: oneWayDbs(base) } : {}) };
   const drawing = arrangeSheet(p, set, s, d);
   return { ...drawing, elsewhere: symbolsElsewhere(p, drawing) };
 }
+/** A sheet issued before DBs with one way were drawn as their symbol keeps its drawing. */
+const drawsOneWaySymbols = (s: DrawingSheet) => s.issuedOneWay || !(s.issuedHash || s.history?.length);
 /** Whether a system sheet draws its boards apart (as set, or chosen automatically). */
 export const drawnArrangement = (p: Project, set: DrawingSet, s: DrawingSheet): 'joined' | 'separate' => (drawnProject(p, set, s).boardRows ? 'separate' : 'joined');
 
@@ -588,7 +593,7 @@ export function issueSheets(set: DrawingSet, ids: string[], o: IssueInput, proje
     const cur = sheetRev(s, projectRev);
     const rev = o.bump && (s.history?.length || s.rev) ? nextRev(cur) : (cur || 'A');
     const items = itemsOf?.(s);
-    return { ...s, rev, date: o.date, status: o.purpose || s.status, ...(hashOf ? { issuedHash: hashOf({ ...s, issuedHash: undefined, issuedHashV: undefined }), issuedHashV: SHEET_HASH_V } : {}), ...(items ? { issuedItems: items } : {}), ...(arrangementOf && s.kind === 'system' && !s.arrangement ? { issuedArrangement: arrangementOf(s) } : {}), history: [...(s.history ?? []), { rev, date: o.date, description: o.description || o.purpose, issueId: id }] };
+    return { ...s, rev, date: o.date, status: o.purpose || s.status, ...(hashOf ? { issuedHash: hashOf({ ...s, issuedHash: undefined, issuedHashV: undefined }), issuedHashV: SHEET_HASH_V } : {}), ...(items ? { issuedItems: items } : {}), ...(arrangementOf && s.kind === 'system' && !s.arrangement ? { issuedArrangement: arrangementOf(s) } : {}), ...(s.kind === 'system' && drawsOneWaySymbols(s) ? { issuedOneWay: true } : {}), history: [...(s.history ?? []), { rev, date: o.date, description: o.description || o.purpose, issueId: id }] };
   });
   const issue: DrawingIssue = {
     id, date: o.date, purpose: o.purpose, description: o.description, to: o.to || undefined,

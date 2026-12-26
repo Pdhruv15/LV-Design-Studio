@@ -16,9 +16,14 @@ export interface DrawnProject extends Project {
   elsewhere?: Record<string, SymbolId>;
   /** Separate boards: the board ids of each row, top to bottom. */
   boardRows?: string[][];
+  /** The sheet number of the board that feeds a board of this sheet, by the fed board's id (printed in its flag). */
+  fedFrom?: Record<string, string>;
+  /** DBs with one outgoing way drawn as their symbol, with that way written under it. */
+  oneWayDbs?: string[];
 }
 export const elsewhereOf = (p: Project) => (p as DrawnProject).elsewhere;
 export const boardRowsOf = (p: Project) => (p as DrawnProject).boardRows;
+export const fedFromOf = (p: Project) => (p as DrawnProject).fedFrom;
 
 /** A feeder to a board drawn elsewhere, as an outgoing way with the board's load: "To X — sheet N", "To X — see below". */
 export function wayTo(p: Project, f: Feeder, place?: string): Feeder {
@@ -84,7 +89,7 @@ function separated(p: Project, joined: Project, measure: (d: Project) => { layou
 
 /** How a system sheet's boards are drawn: as it is set; on Automatic (and not issued before) separate boards when the
  * joined SLD would need larger paper, or print clearly smaller, than the same boards drawn apart. */
-export function arrangeSheet(p: Project, set: DrawingSet, s: DrawingSheet, joined: Project): DrawnProject {
+export function arrangeSheet(p: Project, set: DrawingSet, s: DrawingSheet, joined: DrawnProject): DrawnProject {
   const choice = s.arrangement ?? (s.issuedHash || s.history?.length ? s.issuedArrangement ?? 'joined' : undefined);
   if (choice === 'joined') return joined;
   const min = minMmPerPx(furnitureOf(set, s)), reserve = sheetReserveMm(set, s);

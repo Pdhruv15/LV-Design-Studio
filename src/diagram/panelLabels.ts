@@ -12,6 +12,9 @@ import { supplyPoint } from './supplyPoint';
 /** What a DEWA-style panel prints beside its ways and its incomer, shared by the SLD (which draws it) and the layout
  * (which sizes each panel's frame, and the room after it, to it), so a panel's labels stay inside its own frame. */
 
+/** Width of one way's slot on the SLD. */
+export const LEAF_W = 132;
+
 /** Advance widths (em) of Arial, which printed sheets use, as [characters, regular, bold]. */
 const EM: [string, number, number][] = [
   [' ', 0.278, 0.278], ['.,:;·/!|', 0.278, 0.333], ["'", 0.191, 0.238], ['-()[]²³', 0.333, 0.333], ['*', 0.389, 0.389],
@@ -56,6 +59,16 @@ export function cableLines(project: Project, f: Feeder, cableRefs = false): [str
   return cableRefs
     ? [`${runs}${f.cores}C ${f.cableCsaMm2}mm²${t.fireRated ? ' *' : ''}`, `${f.lengthM}m`]
     : [`${runs}${f.cores}C ${f.cableCsaMm2}mm² CU/${t.code}`, `${t.armoured ? `+${runs}1C ${cpcOf(f)}mm² ECC · ` : ''}${f.lengthM}m`];
+}
+
+/** The only way of a DB drawn as its symbol, written under it: the load, its breaker, any earth leakage unit, its cable. */
+export function onlyWayLines(project: Project, f: Feeder): string[] {
+  const unit = elcbUnitOf(f), [size, length] = cableLines(project, f, true);
+  return [
+    `1 way: ${f.name}`, `${breakerText(f, true)} · ${icuText(f, true)}`,
+    ...(unit ? [`${unit.ma ? `${unit.ma}mA ` : ''}${unit.word}`] : []),
+    `${size}${fireRatedWarning(project, f) ? ' ⚠ FR' : ''} · ${length}`
+  ];
 }
 
 /** How far right of its line a way's labels reach: breaker, breaking capacity, cable and isolator (results are left
