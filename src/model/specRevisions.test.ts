@@ -271,3 +271,32 @@ describe('specification revisions — what changed', () => {
     expect(rows.map((r) => `${r.ref} | ${r.what} | ${r.text}`)).toEqual(['2.2 | Moved | moved from 1.1.2; Rated current: 1,600 A → 2,000 A']);
   });
 });
+
+describe('specification revisions — live schedules', () => {
+  const live: SpecDoc = { title: 'Spec', sections: [sec([{ id: 'T1', kind: 'table', text: 'Boards', schedule: { kind: 'boards' } }])] };
+  const p = { ...sampleProject, spec: undefined };
+  const issued = issueRevision(live, { id: 'A', description: '' }, d1, p);
+  const rows = (d: SpecDoc, q: typeof p) => changeRows(d, specView(d, q), undefined, q).map((r) => [r.ref, r.what, r.text]);
+
+  it('the project changing its rows is a changed value; the design as issued is no change', () => {
+    expect(changedSinceIssue(issued, p)).toBe(false);
+    const rated = { ...p, boards: p.boards.map((b, i) => (i ? b : { ...b, ratedCurrentA: 2000 })) };
+    expect(changedSinceIssue(issued, rated)).toBe(true);
+    expect(rows(issued, rated)).toEqual([['Table 1', 'Value changed', 'Board schedule: the data in its rows']]);
+    const fewer = { ...p, boards: p.boards.filter((b) => b.id !== 'MCC-1'), feeders: p.feeders.filter((f) => f.boardId !== 'MCC-1' && f.feedsBoardId !== 'MCC-1') };
+    expect(rows(issued, fewer)).toEqual([['Table 1', 'Value changed', 'Board schedule: 5 rows → 4 rows']]);
+  });
+
+  it('choosing other boards is a change of the wording', () => {
+    const chosen = { ...issued, sections: [sec([{ id: 'T1', kind: 'table', text: 'Boards', schedule: { kind: 'boards', boardIds: ['MDB-1'] } }])] };
+    expect(rows(chosen, p)[0].slice(0, 2)).toEqual(['Table 1', 'Changed']);
+  });
+
+  it('a revision issued before live schedules keeps its change list, and one without marks shows no change for them', () => {
+    expect(issueRevision(base, { id: 'A', description: '' }, d1, p).revisions![0]).not.toHaveProperty('scheduleSigs');
+    const { scheduleSigs: _s, ...old } = issued.revisions![0];
+    const before = { ...issued, revisions: [old] };
+    const rated = { ...p, boards: p.boards.map((b, i) => (i ? b : { ...b, ratedCurrentA: 2000 })) };
+    expect(changedSinceIssue(before, rated)).toBe(false);
+  });
+});

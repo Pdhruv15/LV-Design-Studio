@@ -2,7 +2,7 @@ import { ShadingType, AlignmentType, BorderStyle, Bookmark, Document, ImportedXm
 import { changeRows, deletedBySection, marksOf, specChanges } from '../model/specRevisions';
 import { slotRuns, specAnchor, specContents, specFields, specRevisionRows, specSetup, specStamp, specView, SPEC_PAPER_MM, type SpecDoc, type SpecLine, type SpecPage } from '../model/specDoc';
 import type { Project } from '../types';
-import { missingList, specInfoRows } from './specReport';
+import { missingList, specInfoRows, wideTable } from './specReport';
 import { fmtDate } from '../util/format';
 
 // Kept apart from specReport.ts so the docx library loads only when the Word file is exported.
@@ -129,10 +129,10 @@ export function buildSpecDocx(project: Project, doc: SpecDoc): Document {
       if (l.table || l.image) {
         const caption = (before: number, after: number) => new Paragraph({ ...(l.table ? brk : {}), keepNext: !!l.table, indent: { left: INDENT }, spacing: { before, after }, children: [new TextRun({ text: l.label ?? '', bold: true, size: 18, ...m.run }), ...(l.runs.some((r) => !('text' in r) || r.text.trim()) ? [new TextRun({ text: ' — ', bold: true, size: 18 }), ...runs(l, { bold: true, size: 18, ...m.run })] : []), ...m.tail] });
         if (l.table) {
-          const t = l.table, line = { style: BorderStyle.SINGLE, size: 4, color: '000000' }, box = { top: line, bottom: line, left: line, right: line };
+          const t = l.table, wide = wideTable(t.rows), side = wide ? 50 : 90, line = { style: BorderStyle.SINGLE, size: 4, color: '000000' }, box = { top: line, bottom: line, left: line, right: line };
           body.push(caption(120, 60), new Table({
             width: { size: textWide - INDENT, type: WidthType.DXA }, indent: { size: INDENT, type: WidthType.DXA },
-            rows: t.rows.map((cells, i) => new TableRow({ tableHeader: t.header && i === 0, cantSplit: true, children: cells.map((c) => new TableCell({ borders: box, margins: { top: 40, bottom: 40, left: 90, right: 90 }, children: [new Paragraph({ children: [new TextRun({ text: c, size: 18, bold: t.header && i === 0 })] })] })) }))
+            rows: t.rows.map((cells, i) => new TableRow({ tableHeader: t.header && i === 0, cantSplit: true, children: cells.map((c) => new TableCell({ borders: box, margins: { top: 40, bottom: 40, left: side, right: side }, children: [new Paragraph({ children: [new TextRun({ text: c, size: wide ? 13 : 18, bold: (t.header && i === 0) || !!l.live?.missing })] })] })) }))
           }), new Paragraph({ spacing: { after: 60 }, children: [] }));
         } else {
           const pic = pictureRun(l.image!, (textWide - INDENT) / 15); // 15 twips to a pixel

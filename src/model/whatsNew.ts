@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.660', date: '2026-12-26',
+    items: [
+      { title: 'Specification: live schedules on the Insert tab', text: 'The Insert tab now works. It puts a board, cable or transformer schedule, a load summary or a table that follows one of your sheets in the text. The rows come from the project each time, so they follow the design; you can choose the boards, or change one to a table you can edit. After a revision is issued, a schedule whose rows changed is listed as Value changed.' },
+      { title: 'Specification: tables and pictures moved to Insert', text: 'Add table, Paste cells, Table from sheet and Add picture are now on the Insert tab instead of Home.' }
+    ]
+  },
+  {
     version: '2.659', date: '2026-12-26',
     items: [
       { title: 'SLD sheets: separate boards when a diagram gets too wide', text: 'When a sheet would need larger paper or print small text while its top and bottom stay empty, the main board is now drawn alone, with its outgoing boards as symbols, and the boards it feeds stand in rows below it, each row in the middle. Sheet → Boards sets it by hand: Automatic, Joined by their feeders, or Separate boards. Sheets already issued keep their layout.' },

@@ -3,7 +3,7 @@ import { boardVoltageV } from '../calc/boardVoltage';
 import { peText, starPointPe } from '../calc/protectiveConductor';
 import { sizeUps } from '../calc/ups';
 import { mvPlan } from '../diagram/mvArrangement';
-import { incomerDeviceOf, lvSupplied, type Board, type IncomerDevice, type Project } from '../types';
+import { incomerDeviceOf, lvSupplied, type Board, type IncomerDevice, type InlineTransformer, type Project } from '../types';
 import { cableTypeOf } from './cableTypes';
 import { atsOf, changeoverBreakers, isInterlocked } from './changeover';
 import { DEFAULT_RISER_TAPE } from './earthRiser';
@@ -43,16 +43,20 @@ function incomerOf(p: Project, b: Board): Value {
   return own ? DEVICE[own] : supply && DEVICE[supply];
 }
 
+/** The project's transformers: on the main boards (two or more where the sizing gives them), and in line on a feeder.
+ * `boardId`: the board each supplies. */
+export function transformersOf(p: Project): { tx: Board | InlineTransformer; units: number; ratio: Value; boardId?: string; inLine?: boolean }[] {
+  const units = txUnits(p);
+  return [
+    ...mainBoards(p).filter((b) => b.sourceKva).map((b) => ({ tx: b, units: units.get(b.id) ?? 1, ratio: txRatio(p, b) as Value, boardId: b.id })),
+    ...p.feeders.flatMap((f) => (f.inlineTx?.sourceKva ? [{ tx: f.inlineTx, to: f.feedsBoardId }] : []))
+      .map(({ tx, to }) => ({ tx, units: 1, ratio: tx.sourcePrimaryKv && to ? `${tx.sourcePrimaryKv} / ${(boardVoltageV(p, to) / 1000).toFixed(3)} kV` : undefined, ...(to ? { boardId: to } : {}), inLine: true }))
+  ];
+}
+
 export function equipmentFields(p: Project): SpecField[] {
   const mains = mainBoards(p), main = mains[0];
-  // Transformers: on the main boards (two or more where the sizing gives them), and in line on a feeder.
-  const units = txUnits(p);
-  const onBoards = mains.filter((b) => b.sourceKva);
-  const inLine = p.feeders.flatMap((f) => (f.inlineTx?.sourceKva ? [{ tx: f.inlineTx, to: f.feedsBoardId }] : []));
-  const txs = [
-    ...onBoards.map((b) => ({ tx: b, units: units.get(b.id) ?? 1, ratio: txRatio(p, b) as Value })),
-    ...inLine.map(({ tx, to }) => ({ tx, units: 1, ratio: tx.sourcePrimaryKv && to ? `${tx.sourcePrimaryKv} / ${(boardVoltageV(p, to) / 1000).toFixed(3)} kV` : undefined }))
-  ];
+  const txs = transformersOf(p), onBoards = mains.filter((b) => b.sourceKva);
   const grids = p.gridSources ?? [];
   const rmus = mvPlan(p).rings.flatMap((r) => r.items).flatMap((it) => (it.kind === 'rmu' ? [{ it, rec: rmuRecord(p, it.name) }] : []));
   const standby = p.boards.filter((b) => b.standby), ats = standby.flatMap((b) => atsOf(p, b) ?? []);
