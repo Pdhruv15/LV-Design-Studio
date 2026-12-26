@@ -317,3 +317,35 @@ describe('specification — live schedules in the exports', () => {
     expect(xml).toContain('DATA REQUIRED: the sheet “Finishes” is no longer in the project');
   });
 });
+
+describe('specification — inline formatting, justify and bullets in the exports', () => {
+  const formatted: SpecDoc = { title: 'Spec', setup: { cover: { on: false }, contents: { on: false } }, sections: [{ id: 'S1', title: 'Boards', included: true, clauses: [
+    { id: 'C1', kind: 'clause', text: 'Use <copper> for {{project.name}} and {{main.busbar}}.', align: 'justify',
+      marks: [{ start: 4, end: 12, b: true, u: true }, { start: 17, end: 33, i: true }, { start: 38, end: 53, b: true }] },
+    { id: 'C2', kind: 'clause', text: 'Bullet point.', bullet: true },
+    { id: 'C3', kind: 'clause', text: 'Sub-bullet.', bullet: true, level: 2 },
+    { id: 'C4', kind: 'note', text: 'Justified note.', align: 'justify' }
+  ] }] };
+
+  it('PDF: outputs b/i/u around escaped text and fields, justify class, bullets and stays black-and-white', () => {
+    const p: Project = { ...bare, name: 'Tower <A>' };
+    const html = buildSpecHtml(p, formatted);
+    expect(html).toContain('.cl.j > span:last-child { text-align: justify; }');
+    expect(html).toContain('<div class="cl  j"><span>1.1</span><span>Use <b><u>&lt;copper&gt;</u></b> for <i>Tower &lt;A&gt;</i> and <span class="req">DATA REQUIRED: Busbar material</span>.</span></div>');
+    expect(html).toContain('<div class="cl  l1"><span>•</span><span>Bullet point.</span></div>');
+    expect(html).toContain('<div class="cl  l2"><span>•</span><span>Sub-bullet.</span></div>');
+    expect(html).toContain('<div class="cl n j"><span></span><span>Justified note.</span></div>');
+    expect(html.match(/#[0-9a-f]{3,6}\b/gi)!.every((c) => /^#000$/i.test(c))).toBe(true);
+  });
+
+  it('Word: outputs bold/italics/underline runs, justified alignment and bullet paragraphs with level indents', async () => {
+    const { default: JSZip } = await import('jszip');
+    const p: Project = { ...bare, name: 'Tower <A>' };
+    const xml = await (await JSZip.loadAsync(await Packer.toBuffer(buildSpecDocx(p, formatted)))).file('word/document.xml')!.async('string');
+    expect(xml).toContain('<w:jc w:val="both"/>');
+    expect(xml).toMatch(/<w:b\/>[\s\S]*?<w:u w:val="single"\/>[\s\S]*?&lt;copper&gt;/);
+    expect(xml).toMatch(/<w:i\/>[\s\S]*?Tower &lt;A&gt;/);
+    expect(xml).toMatch(/<w:ind w:left="1330" w:hanging="480"\/>[\s\S]*?•/);
+    expect(xml).toMatch(/<w:ind w:left="1810" w:hanging="480"\/>[\s\S]*?Sub-bullet\./);
+  });
+});

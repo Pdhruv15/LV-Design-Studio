@@ -1,5 +1,6 @@
 import type { Project } from '../types';
 import { SCHEDULE_NAMES, scheduleRows } from './specSchedules';
+import { cleanMarks } from './specFormat';
 import { captionText, fieldKeys, lineText, specFields, specView, type SpecClause, type SpecDoc, type SpecMarks, type SpecRevision, type SpecSnapLine, type SpecSnapSection, type SpecView } from './specDoc';
 
 /**
@@ -11,10 +12,21 @@ import { captionText, fieldKeys, lineText, specFields, specView, type SpecClause
 const hash = (v: string): string => { let h = 2166136261; for (let i = 0; i < v.length; i++) { h ^= v.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
 const sigOf = (c: SpecClause): string | undefined =>
   c.kind === 'table' && c.schedule ? `live:${hash(JSON.stringify([c.schedule.kind, c.schedule.sheetId ?? c.schedule.sheetName, c.schedule.boardIds]))}` : c.kind === 'table' && c.table ? hash(JSON.stringify([c.table.rows, c.table.header ?? true])) : c.kind === 'image' && c.image ? `${c.image.w}x${c.image.h}:${c.image.widthPct ?? 60}:${hash(c.image.src)}` : undefined;
-const snapLine = (c: SpecClause): SpecSnapLine => { const sig = sigOf(c); return { id: c.id, kind: c.kind, text: c.text, ...(c.level ? { level: c.level } : {}), ...(sig ? { sig } : {}) }; };
+const fmtOf = (c: SpecClause): string | undefined => {
+  const align = (c.kind === 'clause' || c.kind === 'note') && c.align === 'justify' ? 'j' : '';
+  const marks = cleanMarks(c.text, c.marks);
+  if (!align && !marks) return undefined;
+  const m = (marks ?? []).map((x) => `${x.start}-${x.end}:${x.b ? 'b' : ''}${x.i ? 'i' : ''}${x.u ? 'u' : ''}`).join(',');
+  return align && m ? `${align}|${m}` : align || m;
+};
+const snapLine = (c: SpecClause): SpecSnapLine => {
+  const sig = sigOf(c), fmt = fmtOf(c), bullet = c.kind === 'clause' && !!c.bullet;
+  return { id: c.id, kind: c.kind, text: c.text, ...(c.level ? { level: c.level } : {}), ...(sig ? { sig } : {}), ...(bullet ? { bullet: true } : {}), ...(fmt ? { fmt } : {}) };
+};
 /** The wording as it stands: the included sections and their lines. */
 export const snapshot = (doc: SpecDoc): SpecSnapSection[] => doc.sections.filter((s) => s.included).map((s) => ({ id: s.id, title: s.title, ...(s.appendix ? { appendix: true } : {}), lines: s.clauses.map(snapLine) }));
-const same = (a: SpecSnapLine, b: SpecSnapLine) => a.kind === b.kind && a.text === b.text && (a.level ?? 0) === (b.level ?? 0) && a.sig === b.sig;
+const sameBase = (a: SpecSnapLine, b: SpecSnapLine) => a.kind === b.kind && a.text === b.text && (a.level ?? 0) === (b.level ?? 0) && a.sig === b.sig;
+const same = (a: SpecSnapLine, b: SpecSnapLine) => sameBase(a, b) && !!a.bullet === !!b.bullet && a.fmt === b.fmt;
 
 export const SPEC_MARKS: Required<Omit<SpecMarks, 'against'>> = { highlight: true, cloud: false, triangle: true, deleted: false, list: false };
 export const marksOf = (doc: SpecDoc): Required<Omit<SpecMarks, 'against'>> => ({ ...SPEC_MARKS, ...Object.fromEntries(Object.entries(doc.marks ?? {}).filter(([k, v]) => k !== 'against' && typeof v === 'boolean')) });
@@ -199,7 +211,7 @@ function baseRefs(doc: SpecDoc, baseId: string, p?: Project): Map<string, string
     title: rev.title,
     sections: rev.sections.map((s) => ({
       id: s.id, title: s.title, included: true, ...(s.appendix ? { appendix: true } : {}),
-      clauses: s.lines.map((l) => ({ id: l.id, kind: l.kind, text: l.text, ...(l.level ? { level: l.level } : {}) }))
+      clauses: s.lines.map((l) => ({ id: l.id, kind: l.kind, text: l.text, ...(l.level ? { level: l.level } : {}), ...(l.bullet ? { bullet: true } : {}) }))
     }))
   };
   const out = new Map<string, string>();
@@ -226,6 +238,10 @@ export function changeRows(doc: SpecDoc, v: SpecView, ch?: SpecChanges, p?: Proj
   if (!diff.base) return [];
   const rows: ChangeRow[] = [], gone = deletedBySection(diff);
   const oldRefs = diff.moved.size ? baseRefs(doc, diff.base, p) : undefined;
+  const baseRev = doc.revisions?.find((r) => r.id === diff.base);
+  const wasById = new Map((baseRev?.sections ?? []).flatMap((s) => s.lines.map((l) => [l.id, l] as const)));
+  const nowById = new Map(snapshot(doc).flatMap((s) => s.lines.map((l) => [l.id, l] as const)));
+  const fmtOnly = (id: string) => { const o = wasById.get(id), n = nowById.get(id); return !!o && !!n && sameBase(o, n) && !same(o, n); };
   const deleted = (sectionId: string, after: string, where: string) => { for (const l of gone.get(sectionId)?.get(after) ?? []) rows.push({ ref: where, what: 'Deleted', text: brief(l.text) || (l.kind === 'table' ? 'Table' : l.kind === 'image' ? 'Picture' : ''), sectionId }); };
   const shown = new Set(v.blocks.map((b) => b.id));
   for (const b of v.blocks) {
@@ -244,7 +260,8 @@ export function changeRows(doc: SpecDoc, v: SpecView, ch?: SpecChanges, p?: Proj
           rows.push({ ref, what: 'Value changed', text: vals?.length ? valueText(vals) : '', sectionId: b.id });
         } else {
           const t = brief(l.label ? captionText(l) : lineText(l));
-          rows.push({ ref, what: c === 'new' ? 'New' : 'Changed', text: c === 'changed' && from ? `${t} (moved from ${from})` : t, sectionId: b.id });
+          const note = c === 'changed' ? `${from ? ` (moved from ${from})` : ''}${fmtOnly(l.id) ? ' (format only)' : ''}` : '';
+          rows.push({ ref, what: c === 'new' ? 'New' : 'Changed', text: `${t}${note}`, sectionId: b.id });
         }
       }
       deleted(b.id, l.id, `after ${l.label ?? (l.ref || b.no)}`);

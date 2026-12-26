@@ -300,3 +300,45 @@ describe('specification revisions — live schedules', () => {
     expect(changedSinceIssue(before, rated)).toBe(false);
   });
 });
+
+describe('specification revisions — formatting and bullets', () => {
+  it('an unformatted clause keeps its exact snapshot, and an old revision without bullet/fmt compares as before', () => {
+    const snap = snapshot(base);
+    expect(snap[0].lines[1]).toEqual({ id: 'C2', kind: 'clause', text: 'Free-standing.' });
+    expect('bullet' in snap[0].lines[1]).toBe(false);
+    expect('fmt' in snap[0].lines[1]).toBe(false);
+    expect(specChanges(a).count).toBe(0);
+  });
+
+  it('detects format-only changes and marks them "(format only)" in the change list', () => {
+    const styled: SpecDoc = { ...a, sections: [
+      { ...a.sections[0], clauses: a.sections[0].clauses.map((c) => (c.id === 'C2' ? { ...c, align: 'justify', marks: [{ start: 0, end: 4, b: true }] } : c)) },
+      a.sections[1], a.sections[2]
+    ] };
+    expect(changedSinceIssue(styled)).toBe(true);
+    const ch = specChanges(styled);
+    expect([...ch.lines]).toEqual([['C2', 'changed']]);
+    const rows = changeRows(styled, specView(styled, sampleProject), ch, sampleProject);
+    expect(rows.map((r) => `${r.ref} | ${r.what} | ${r.text}`)).toEqual(['1.1.1 | Changed | Free-standing. (format only)']);
+  });
+
+  it('baseRefs knows bullets so a moved clause after a bullet keeps its true old number', () => {
+    const withBullets: SpecDoc = { title: 'Spec', sections: [
+      sec([
+        { id: 'C1', kind: 'heading', text: 'Scope' },
+        { id: 'C2', kind: 'clause', text: 'Includes:' },
+        { id: 'C3', kind: 'clause', text: 'bullet one', bullet: true },
+        { id: 'C4', kind: 'clause', text: 'Second clause.' }
+      ]),
+      { id: 'S2', title: 'Cables', included: true, clauses: [{ id: 'K1', kind: 'clause', text: 'Copper.' }] }
+    ] };
+    const issued = issueRevision(withBullets, { id: 'A', description: 'Issued' }, d1);
+    expect(issued.revisions![0].sections[0].lines[2].bullet).toBe(true);
+    const moved: SpecDoc = { ...issued, sections: [
+      { ...issued.sections[0], clauses: issued.sections[0].clauses.filter((c) => c.id !== 'C4') },
+      { ...issued.sections[1], clauses: [...issued.sections[1].clauses, issued.sections[0].clauses[3]] }
+    ] };
+    const rows = changeRows(moved, specView(moved, sampleProject));
+    expect(rows.map((r) => `${r.ref} | ${r.what} | ${r.text}`)).toEqual(['2.2 | Moved | moved from 1.1.2']);
+  });
+});
