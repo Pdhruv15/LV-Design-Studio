@@ -154,7 +154,7 @@ describe('Auto', () => {
     await (await send(ask('create', withBoard(now.project, 'DB-U'), 'Create DB-U'))).answer;
     let r!: Promise<LiveChangeResult>;
     await act(async () => { r = api.undoLast(3); });
-    expect(await r.answer).toMatchObject({ applied: true });
+    expect(await r).toMatchObject({ applied: true });
     expect(ids()).not.toContain('DB-U');
   });
 });
