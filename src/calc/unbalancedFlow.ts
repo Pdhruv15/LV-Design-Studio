@@ -1,3 +1,4 @@
+import { runningKw } from './circuitDuty';
 import type { Board, Feeder, Project } from '../types';
 import { withNetwork } from './network';
 import { boardPhasePQ } from './loadSchedule';
@@ -171,7 +172,7 @@ function flow(project: Project, maxIterations: number): UnbalancedFlow {
     if (f.feedsBoardId || f.kvar || f.generation || !root.has(f.boardId)) continue;
     const vb = v.get(f.boardId)!, vm = v.get(root.get(f.boardId)!.id)!;
     const z = cableZ(project, f);
-    const kw = f.loadKw * f.demandFactor;
+    const kw = runningKw(f);
     const pf = Math.min(Math.max(f.powerFactor, 0.01), 1);
     const s = c(kw * 1000, kw * 1000 * Math.tan(Math.acos(pf)));
     const ends: { ph: Ph; u: number }[] = [];

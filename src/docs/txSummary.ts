@@ -7,7 +7,7 @@ import { boardVoltageV } from '../calc/boardVoltage';
 import { subtree } from '../calc/pfc';
 import type { PhaseKw } from '../calc/loadSchedule';
 import type { Board, Feeder, MeterType, Project } from '../types';
-import { connectedPhaseKw, panelDf, suggestedMeter } from './mdSheet';
+import { connectedPhaseKw, panelDf, panelSummary, suggestedMeter } from './mdSheet';
 import { typicalImpedancePct } from '../calc/sizeLists';
 
 /** "Details of connected load, max demand & kWh metering — summary of the
@@ -107,7 +107,7 @@ export function buildTxSummary(project: Project): TxSummary {
     const standbyKw = feeders.filter((f: Feeder) => f.standbyUnit && !f.feedsBoardId).reduce((s, f) => s + f.loadKw, 0);
     return {
       board: b, poles: '4P', device, ratingA, setting, faultKa, ...(faultKa === undefined && !b.sourceKva && calculatedLevelCell(project, b) && { faultCalc: calculatedLevelCell(project, b)!.cell }), cable: b.supply?.cable ?? `BY ${b.supply?.fedFrom ?? authority}`, ecc: b.supply?.ecc ?? '',
-      phases, tclKw, df, mdlKw: tclKw * df, standbyKw, meters, cts, manual
+      phases, tclKw, df, mdlKw: manual ? tclKw * df : panelSummary(project, b).mdlKw, standbyKw, meters, cts, manual
     };
   });
   // Substations: as set on the main board, else its RMU, else one substation.

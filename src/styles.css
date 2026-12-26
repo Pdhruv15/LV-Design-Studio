@@ -2868,6 +2868,16 @@ input.cad-dlg-ali{width:64px}
 .lg-cells .field{display:block}
 .lg-cells .bi-num,.lg-cells .bi-text,.lg-cells .bi-sel{display:block;width:100% !important;height:26px;box-sizing:border-box;padding:0 6px;border:0;border-radius:0;background-color:transparent}
 .lg-cells .bi-num{text-align:center}
+.lg-cells:not(.lg-sum) .bi-num{min-width:56px}
+.lg-cells textarea.bi-text{height:auto;min-height:26px;padding:4px 6px}
+.lg-cells td:has(>.lg-ess){background:var(--p2)}
+.lg-items{font-size:12px}
+.lg-items th{font-size:11px}
+.lg-items th,.lg-items td{padding:2px 3px}
+.lg-items .bi-num{min-width:44px !important;padding:0 2px}
+.lg-items .icon-btn{padding:2px}
+.lg-ess{display:flex;align-items:center;justify-content:center;gap:4px}
+.lg-cells .lg-ess .bi-num{min-width:0;width:40px !important}
 .lg-cells .bi-num:focus,.lg-cells .bi-text:focus,.lg-cells .bi-sel:focus{outline:2px solid var(--acc);outline-offset:-2px}
 .lg-cells .has-error .bi-num{outline:2px solid var(--bad);outline-offset:-2px}
 .lg-res{width:min(560px,100%);margin-left:auto;margin-top:var(--space-2);border-collapse:collapse}

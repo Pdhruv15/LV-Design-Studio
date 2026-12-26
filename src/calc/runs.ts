@@ -33,7 +33,7 @@ type BoardField = keyof Board;
 const TOPOLOGY_F: FeederField[] = ['id', 'boardId', 'feedsBoardId'];
 // The supply (its fault level) and an existing board's recorded / kept load also set the results.
 const TOPOLOGY_B: BoardField[] = ['id', 'upstreamId', 'sourceKva', 'sourceImpedancePct', 'sourceXr', 'sourcePkKw', 'supply', 'existing'];
-const LOAD_F: FeederField[] = ['loadKw', 'demandFactor', 'powerFactor', 'phase', 'cores', 'kvar', 'generation'];
+const LOAD_F: FeederField[] = ['loadKw', 'demandFactor', 'standbyUnit', 'fireOnly', 'powerFactor', 'phase', 'cores', 'kvar', 'generation'];
 const CABLE_F: FeederField[] = ['lengthM', 'cableCsaMm2', 'parallel', 'cores'];
 const BREAKER_F: FeederField[] = ['breakerRatingA', 'breakerType', 'breakerImMultiple', 'breakerIcuKa'];
 
@@ -41,7 +41,7 @@ const INPUTS: Record<StudyKey, { feeders: FeederField[]; boards: BoardField[]; p
   // Riser sizing reads the boards' MD-form demand factor (mdDemandFactor). The project's own DF (info) is left out: it sits with names and addresses.
   vd: { feeders: [...TOPOLOGY_F, ...LOAD_F, ...CABLE_F], boards: [...TOPOLOGY_B, 'mdDemandFactor'], project: ['voltageV', 'vdLimitPct', 'vdTempC', 'busRisers', 'busbarData', 'panelDiversityInIb'] },
   fault: { feeders: [...TOPOLOGY_F, ...CABLE_F, 'breakerIcuKa'], boards: TOPOLOGY_B, project: ['voltageV', 'busRisers', 'busbarData'] },
-  checks: { feeders: [...TOPOLOGY_F, ...LOAD_F, ...CABLE_F, ...BREAKER_F, 'cableType', 'cpcMm2', 'loadType', 'starter', 'startMultiple'], boards: [...TOPOLOGY_B, 'ratedCurrentA', 'mdDemandFactor'], project: ['voltageV', 'vdLimitPct', 'vdTempC', 'ambientC', 'panelDiversityInIb'] },
+  checks: { feeders: [...TOPOLOGY_F, ...LOAD_F, ...CABLE_F, ...BREAKER_F, 'cableType', 'installMethod', 'touchingCables', 'cpcMm2', 'loadType', 'starter', 'startMultiple'], boards: [...TOPOLOGY_B, 'ratedCurrentA', 'mdDemandFactor'], project: ['voltageV', 'vdLimitPct', 'vdTempC', 'ambientC', 'panelDiversityInIb'] },
   earthing: { feeders: [...TOPOLOGY_F, ...CABLE_F, ...BREAKER_F, 'cpcMm2', 'rcdMa', 'rcbo', 'noRcd', 'phase', 'way', 'points'], boards: [...TOPOLOGY_B, 'elcbGroupSize', 'elcbKeepApart', 'elcbs', 'elcbSensitivityMa'], project: ['voltageV', 'vdTempC', 'studySettings'] },
   protection: { feeders: [...TOPOLOGY_F, ...CABLE_F, ...BREAKER_F], boards: TOPOLOGY_B, project: ['voltageV'] },
   // Sizing also covers the transformer / generator plan, power factor correction and busbar risers.

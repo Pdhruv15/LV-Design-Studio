@@ -4,6 +4,7 @@ import { lvSupplied, settingsOf, type Board, type Feeder, type LoadType, type Pr
 import { switchedOnBoard } from './capSwitching';
 import { boardDiversity, boardOf, feedersOn, memoized, perProject } from './network';
 import { recordedPQ } from '../model/existing';
+import { fireLoad, normalKw } from './circuitDuty';
 
 const SQRT3 = Math.sqrt(3);
 
@@ -33,6 +34,14 @@ function add(a: PowerTotals, b: PowerTotals): PowerTotals {
  * Real and reactive power are summed separately, so the combined kVA and
  * power factor are correct for loads with different power factors. */
 export function boardTotals(project: Project, boardId: string, seen = new Set<string>(), covered = false): PowerTotals {
+  const t = normalTotals(project, boardId, seen, covered);
+  if (!project.fireMode) return t;
+  const fire = fireLoad(project, boardId); // in full, after every board's diversity
+  return fire.p ? { ...t, demandKw: t.demandKw + fire.p, demandKvar: t.demandKvar + fire.q } : t;
+}
+
+/** boardTotals without the fire-only loads, whatever the view. Standby and fire-only units are connected load, not demand. */
+export function normalTotals(project: Project, boardId: string, seen = new Set<string>(), covered = false): PowerTotals {
   if (seen.has(boardId)) return ZERO;
   seen.add(boardId);
   return memoized(project, `totals:${boardId}${covered ? ':covered' : ''}`, () => boardTotalsOf(project, boardId, seen, covered));
@@ -47,8 +56,8 @@ function boardTotalsOf(project: Project, boardId: string, seen: Set<string>, cov
   const recorded: PowerTotals = rec ? { connectedKw: rec.p, demandKw: rec.p, demandKvar: rec.q, generationKw: 0 } : ZERO;
   const caps = own.filter((f) => f.kvar && !f.feedsBoardId && !(cov && f.existing));
   const base = own.filter((f) => !caps.includes(f) && !(cov && f.existing && !f.feedsBoardId)).reduce((acc, f) => {
-    if (f.feedsBoardId) return add(acc, boardTotals(project, f.feedsBoardId, seen, cov));
-    const kw = f.loadKw * f.demandFactor;
+    if (f.feedsBoardId) return add(acc, normalTotals(project, f.feedsBoardId, seen, cov));
+    const kw = normalKw(f);
     if (f.generation) return add(acc, { ...ZERO, generationKw: kw });
     const pf = Math.min(Math.max(f.powerFactor, 0.01), 1);
     return add(acc, {

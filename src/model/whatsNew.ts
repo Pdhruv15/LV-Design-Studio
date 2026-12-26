@@ -18,10 +18,29 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.670', date: '2026-12-26',
+    version: '2.674', date: '2026-12-26',
     items: [
       { title: 'Specification: the Home tools work', text: 'Bold, italic, underline, justify, clear format, bullets, cut, copy, paste and copy format now work on the Home tab, and print the same in PDF and Word. A bullet takes no number, so the clause numbers after it stay. A change of format alone is listed as (format only) in the revision.' },
       { title: 'Specification: Find and replace', text: 'Find and replace on the Home tab looks in headings, clauses, notes, captions and typed tables, in one section or the whole specification. Project values are never changed by a replace, and one Undo takes back Replace all.' }
+    ]
+  },
+  {
+    version: '2.673', date: '2026-12-25',
+    items: [
+      { title: 'Circuits: standby units and loads that run only in a fire', text: 'Runs, on the circuit form, says Always, Standby unit or Only in a fire. The last two are connected load but not in the normal demand. Fire loads count in full on the generator, and Transformer & generator checks the supply with them running. Cables and breakers are always sized for the full current.' },
+      { title: 'Check: circuits already marked as standby units', text: 'They were counted in the demand until now, so the demand of their boards goes down. Set a demand factor of 0 typed on one back to its normal value: it is no longer needed.' }
+    ]
+  },
+  {
+    version: '2.672', date: '2026-12-25',
+    items: [
+      { title: 'Load assessment: typed cells fill the grid', text: 'On the Summary, load group and Transformers tabs you type straight into the grid cell; the rounded box inside each cell is gone. The Copy as Excel buttons are removed.' }
+    ]
+  },
+  {
+    version: '2.671', date: '2026-12-25',
+    items: [
+      { title: 'Circuits: other cables touching this one', text: 'On the cable tab of the circuit form, type how many loaded cables of other circuits lie against this one. The cable rating, the checks and automatic sizing use the grouping factor shown under the field. A circuit on a cable tray route keeps the factor of its route.' }
     ]
   },
   {
