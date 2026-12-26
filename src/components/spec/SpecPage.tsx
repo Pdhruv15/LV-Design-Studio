@@ -120,6 +120,19 @@ const CSS = `${RIBBON_CSS}
 .spx-hit { background: rgba(0, 0, 0, .14); color: inherit; border-radius: 2px; }
 .spx-hit.cur { background: rgba(0, 0, 0, .28); outline: 1px solid rgba(0, 0, 0, .55); }
 .spx-find-row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.spx-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.spx-lib .spx-find { margin-bottom: 2px; }
+.spx-lib-list { display: flex; flex-direction: column; max-height: 420px; overflow-y: auto; }
+.spx-lib-row { padding: 7px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px; }
+.spx-lib-row:first-child { border-top: 0; padding-top: 2px; }
+.spx-lib-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: start; }
+.spx-lib-meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.spx-lib-name { border: 0; padding: 0; background: transparent; color: var(--tx); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; word-break: break-word; }
+.spx-lib-name:hover b { text-decoration: underline; }
+.spx-lib-prev { margin: 2px 0 0; padding: 6px 8px; border-left: 2px solid var(--line); background: var(--p2); border-radius: 4px; font-size: 11.5px; color: var(--tx); display: flex; flex-direction: column; gap: 3px; word-break: break-word; }
+.spx-lib-foot { border-top: 1px solid var(--line); padding-top: 8px; display: flex; }
+.spx-lib-foot button { width: 100%; height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--p2); color: var(--tx); font: inherit; font-size: 12px; cursor: pointer; }
+.spx-lib-foot button:disabled { opacity: .45; cursor: default; }
 `;
 
 type Tab = 'file' | 'home' | 'setup' | 'insert' | 'review';
@@ -333,6 +346,43 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
   const [templates, setTemplates] = useState<SpecTemplate[]>(loadTemplates);
   const [tplName, setTplName] = useState('');
   const [tplKind, setTplKind] = useState<SpecTemplateKind>('section');
+  const libCard = useRef<HTMLElement>(null);
+  /** Save this clause was pressed beside the page: the panel opens above it, so the cursor goes to its name box. */
+  const toSaveName = useRef(false), saveName = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (toSaveName.current) { toSaveName.current = false; saveName.current?.focus(); } });
+  const [libFind, setLibFind] = useState('');
+  const [libOpen, setLibOpen] = useState<Set<string>>(() => new Set());
+  const fieldLabels = useMemo(() => new Map(fields.map((f) => [f.key, f.label])), [fields]);
+  const libTemplates = useMemo(
+    () => templates.filter((t) => t.kind !== 'spec').sort((a, b) => (a.kind === b.kind ? a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) : a.kind === 'clauses' ? -1 : 1)),
+    [templates]
+  );
+  const libWanted = libTemplates.length > 5 ? libFind.trim().toLowerCase() : '';
+  const libShown = useMemo(() => {
+    if (!libWanted) return libTemplates;
+    return libTemplates.filter((t) =>
+      t.name.toLowerCase().includes(libWanted)
+      || t.sections.some((s) => s.title.toLowerCase().includes(libWanted)
+        || s.clauses.some((c) => c.text.toLowerCase().includes(libWanted)
+          || (c.table?.rows.some((r) => r.some((v) => v.toLowerCase().includes(libWanted))) ?? false)))
+    );
+  }, [libTemplates, libWanted]);
+  const toggleLibOpen = (id: string) => setLibOpen((prev) => { const next = new Set(prev); if (!next.delete(id)) next.add(id); return next; });
+  const focusLibrary = () => {
+    const el = libCard.current;
+    if (!el) return;
+    el.scrollIntoView?.({ block: 'nearest' });
+    el.querySelector<HTMLElement>('input[type="search"], button')?.focus();
+  };
+  const previewLines = (t: SpecTemplate): string[] => {
+    const tDetails = new Map((t.details ?? []).map((d) => [`detail.${d.id}`, d.name]));
+    const plain = (s: string) => s.replace(FIELD_RE, (_, k: string) => `[${tDetails.get(k) ?? fieldLabels.get(k) ?? k}]`);
+    return t.sections.flatMap((s) => s.clauses.map((c) => {
+      if (c.kind === 'table') return c.text.trim() ? `Table — ${plain(c.text)}` : (c.schedule ? (c.schedule.sheetName ?? SCHEDULE_NAMES[c.schedule.kind]) : 'Table');
+      if (c.kind === 'image') return c.text.trim() ? `Figure — ${plain(c.text)}` : 'Picture';
+      return plain(c.text);
+    }));
+  };
   const specFile = useRef<HTMLInputElement>(null);
   async function exportAs(kind: 'docx' | 'pdf') {
     setBusy(true);
@@ -884,6 +934,7 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
             </Group>
             <Group name="Project data">
               {fieldPicker}
+              <Big icon={LibraryBig} label="Clause library" onClick={focusLibrary} />
             </Group>
             <Group name="Output">
               <Big icon={FileText} label="Export Word" onClick={() => void exportAs('docx')} disabled={busy || !included} />
@@ -996,7 +1047,7 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
               <option value="spec">The whole specification, with its page setup</option>
             </select>
             <label>Template name</label>
-            <input aria-label="Template name" value={tplName} placeholder="e.g. MCCB — moulded case circuit breakers" onChange={(e) => setTplName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') saveTemplate(); }} />
+            <input ref={saveName} aria-label="Template name" value={tplName} placeholder="e.g. MCCB — moulded case circuit breakers" onChange={(e) => setTplName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') saveTemplate(); }} />
           </div>
           <div className="spx-blk-tools">
             <button type="button" onClick={saveTemplate} disabled={!!tplError}>Save template</button>
@@ -1374,12 +1425,54 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
           )}
         </div>
 
-        <section className="spx-card" aria-label="Project fields in this section">
-          <h4>Project fields in this section</h4>
-          {used.length === 0 && <p className="spx-note">No project values in this section yet. Click a clause, then Insert field.</p>}
-          {used.map((k) => { const f = fields.find((x) => x.key === k); return <div key={k} className="spx-field"><span>{f?.label ?? k}</span>{f?.value !== undefined ? <b>{f.value}</b> : <span className="bad">Not set</span>}</div>; })}
-          <p className="spx-note">A value that is not set shows as DATA REQUIRED on the page. Set it in the project and it fills in here. In a clause, a field is written as {'{{'}key{'}}'}.</p>
-        </section>
+        <div className="spx-side">
+          <section className="spx-card" aria-label="Project fields in this section">
+            <h4>Project fields in this section</h4>
+            {used.length === 0 && <p className="spx-note">No project values in this section yet. Click a clause, then Insert field.</p>}
+            {used.map((k) => { const f = fields.find((x) => x.key === k); return <div key={k} className="spx-field"><span>{f?.label ?? k}</span>{f?.value !== undefined ? <b>{f.value}</b> : <span className="bad">Not set</span>}</div>; })}
+            <p className="spx-note">A value that is not set shows as DATA REQUIRED on the page. Set it in the project and it fills in here. In a clause, a field is written as {'{{'}key{'}}'}.</p>
+          </section>
+
+          <section ref={libCard} className="spx-card spx-lib" aria-label="Clause library">
+            <h4>Clause library</h4>
+            {libTemplates.length > 5 && (
+              <input type="search" className="spx-find" aria-label="Find in the library" placeholder="Find a clause" value={libFind} onChange={(e) => setLibFind(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setLibFind(''); }} />
+            )}
+            {libTemplates.length === 0 ? (
+              <p className="spx-note">Nothing saved yet. Select a heading and use Save as template on the File tab: it can then be put in any project from here.</p>
+            ) : libShown.length === 0 ? (
+              <p className="spx-note">No clause has “{libFind.trim()}”.</p>
+            ) : (
+              <div className="spx-lib-list">
+                {libShown.map((t) => {
+                  const isOpen = libOpen.has(t.id);
+                  const allLines = isOpen ? previewLines(t) : [];
+                  const more = allLines.length - 12;
+                  return (
+                    <div key={t.id} className="spx-lib-row">
+                      <div className="spx-lib-top">
+                        <div className="spx-lib-meta">
+                          <button type="button" className="spx-lib-name" aria-expanded={isOpen} onClick={() => toggleLibOpen(t.id)}><b>{t.name}</b></button>
+                          <span className="spx-note">{TEMPLATE_KINDS[t.kind]} · {templateSummary(t)}</span>
+                        </div>
+                        <button type="button" className="spx-fix" aria-label={`Insert ${t.name}`} onClick={() => putTemplate(t)}>Insert</button>
+                      </div>
+                      {isOpen && (
+                        <div className="spx-lib-prev">
+                          {allLines.slice(0, 12).map((line, i) => <span key={i}>{line}</span>)}
+                          {more > 0 && <span className="spx-note">and {more} more line{more === 1 ? '' : 's'}</span>}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+            <div className="spx-lib-foot">
+              <button type="button" disabled={!clause} onClick={() => { toSaveName.current = true; setTplKind('clauses'); setPanel('save'); if (panel === 'save') saveName.current?.focus(); }}>Save this clause…</button>
+            </div>
+          </section>
+        </div>
       </div>
       )}
       <p className="spx-note">Click a clause to edit it; click elsewhere to finish, Esc to cancel. Copy cells in Sheets or Excel, click the page and press Ctrl+V to put them in as a table; a copied picture goes in the same way.</p>
