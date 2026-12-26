@@ -16,6 +16,7 @@ import { safeFileName, saveBinary, savePdf, saveText } from '../../util/files';
 import { groupOf, specGroups, type SpecGroupId } from '../../model/specGroups';
 import { picksBoards, scheduleRows, typedTable, SCHEDULE_NAMES } from '../../model/specSchedules';
 import { linkFields, linkSuggestions } from '../../model/specLink';
+import { applyMatch, matchProject, type MatchKey, type MatchRow } from '../../model/specScope';
 import { changeRows, changedSinceIssue, issueRevision, marksOf, nextRevisionId, revisionIdError, specChanges, withdrawLast, withMarks } from '../../model/specRevisions';
 import { fmtDate } from '../../util/format';
 import {
@@ -136,6 +137,7 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
   const section = doc.sections.find((s) => s.id === sectionId) ?? doc.sections[0];
   const clause = section?.clauses.find((c) => c.id === clauseId);
   const view = useMemo(() => specView(doc, project), [doc, project]);
+  const matchRows = useMemo(() => matchProject(doc, project), [doc, project]);
   const fields = useMemo(() => specFields(project), [project]);
   // The section on the page: as numbered in the specification when included, else on its own so it can still be edited.
   const block = useMemo(() => {
@@ -158,8 +160,21 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
   const save = (next: SpecDoc) => onChange({ ...project, spec: next }, true);
   const included = doc.sections.filter((s) => s.included).length;
   const [busy, setBusy] = useState(false);
-  const [panel, setPanel] = useState<null | 'save' | 'library' | 'link'>(null);
+  const [panel, setPanel] = useState<null | 'save' | 'library' | 'link' | 'match'>(null);
   const [linkOff, setLinkOff] = useState<Set<string>>(new Set()); // the suggested values the engineer has unticked
+  const [matchPick, setMatchPick] = useState<Map<MatchKey, boolean>>(() => new Map()); // user overrides only, so new rows keep their default tick
+  const matchChecked = (r: MatchRow) => matchPick.get(r.key) ?? (r.action !== 'untick');
+  const toggleMatch = () => { if (panel === 'match') { setPanel(null); return; } setMatchPick(new Map()); setPanel('match'); };
+  const applyMatches = () => {
+    const keys = new Set(matchRows.filter(matchChecked).map((r) => r.key));
+    if (!keys.size) return;
+    const r = applyMatch(doc, project, keys);
+    if (r.doc === doc) return;
+    save(r.doc);
+    setMatchPick(new Map());
+    const parts = [r.added.length && `${r.added.length} added`, r.ticked.length && `${r.ticked.length} ticked`, r.unticked.length && `${r.unticked.length} unticked`].filter(Boolean);
+    onStatus?.(`Sections matched to the project: ${parts.join(', ')} (undo to return)`);
+  };
   const wordFile = useRef<HTMLInputElement>(null);
   const [templates, setTemplates] = useState<SpecTemplate[]>(loadTemplates);
   const [tplName, setTplName] = useState('');
@@ -438,6 +453,9 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
                 {revs.filter((r) => !(changes.issued && r === lastRev)).map((r) => <option key={r.id} value={r.id}>Revision {r.id} — {fmtDate(r.date)}</option>)}
               </select>
             </Group>
+            <Group name="Check">
+              <Rows><Small icon={ListChecks} label="Match project" onClick={toggleMatch} pressed={panel === 'match'} /></Rows>
+            </Group>
             <Group name="Output">
               <Big icon={FileText} label="Export Word" onClick={() => void exportAs('docx')} disabled={busy || !included} />
               <Big icon={FileType} label="Export PDF" onClick={() => void exportAs('pdf')} disabled={busy || !included} />
@@ -571,6 +589,7 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
         <span>{included} of {doc.sections.length} sections included</span>
         <span>{view.blocks.reduce((n, b) => n + b.lines.reduce((m, l) => m + l.runs.filter((r) => 'field' in r).length, 0), 0)} project values</span>
         {view.missing.length ? <span className="bad">{view.missing.length} missing: {[...new Set(view.missing.map((m) => m.label))].join(', ')}</span> : <span>None missing</span>}
+        {matchRows.length > 0 && <span>Match project: {matchRows.length} to look at</span>}
       </div>
 
       <input ref={picFile} type="file" accept="image/png,image/jpeg" aria-label="Picture file" hidden onChange={(e) => { addPicture(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} />
@@ -630,6 +649,44 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
         </section>
       )}
       {tab === 'review' ? (
+        panel === 'match' ? (() => {
+          const addOrTick = matchRows.filter((r) => r.action !== 'untick');
+          const toUntick = matchRows.filter((r) => r.action === 'untick');
+          const chosenCount = matchRows.filter(matchChecked).length;
+          const setChoice = (key: MatchKey, on: boolean) => { const next = new Map(matchPick); next.set(key, on); setMatchPick(next); };
+          const renderRow = (r: MatchRow) => {
+            const label = r.action === 'untick' ? (view.blocks.find((b) => b.id === r.sectionId)?.heading ?? r.title) : r.title;
+            return (
+              <tr key={r.sectionId ? `${r.key}:${r.sectionId}` : r.key}>
+                <td><input type="checkbox" aria-label={`Match ${r.title}`} checked={matchChecked(r)} onChange={(e) => setChoice(r.key, e.target.checked)} /></td>
+                <td>{label}</td>
+                <td>{r.found}</td>
+                <td>{r.what}</td>
+              </tr>
+            );
+          };
+          return (
+            <section className="spx-card" aria-label="Match the sections to the project">
+              <h4>Match the sections to the project</h4>
+              <p className="spx-note">Nothing is changed until you press Apply. Your own wording is never deleted: a section taken out is only unticked.</p>
+              {matchRows.length === 0 ? (
+                <p className="spx-note">The sections match the project.</p>
+              ) : (
+                <table className="spx-revs"><tbody>
+                  <tr><th /><th>Section</th><th>Found in the project</th><th>What Apply does</th></tr>
+                  {addOrTick.length > 0 && <tr><th colSpan={4}>In the project, not in the specification</th></tr>}
+                  {addOrTick.map(renderRow)}
+                  {toUntick.length > 0 && <tr><th colSpan={4}>In the specification, not found in the project</th></tr>}
+                  {toUntick.map(renderRow)}
+                </tbody></table>
+              )}
+              <div className="spx-blk-tools">
+                <button type="button" onClick={applyMatches} disabled={chosenCount === 0}>Apply {chosenCount} change{chosenCount === 1 ? '' : 's'}</button>
+                <button type="button" onClick={() => setPanel(null)}>Close</button>
+              </div>
+            </section>
+          );
+        })() : (
         <div className="spx-setup">
           <section className="spx-card" aria-label="Revisions">
             <h4>Revisions of this specification</h4>
@@ -672,6 +729,7 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
             <p className="spx-note">Show changes sets how these print: a grey highlight, a revision cloud round the line (a box in the Word file), a revision mark △{changes.rev}, the deleted words struck through, and this list as a page after the contents. A clause that was moved, a project value that changed in a field and a live schedule whose rows changed are listed too.</p>
           </section>
         </div>
+        )
       ) : tab === 'setup' ? (
         <div className="spx-setup">
           <section className="spx-card" aria-label="Document and parties">
