@@ -16,7 +16,7 @@ export const LEAF_LABELS: Record<string, string> = {
   pits: 'Pits', unlinked: 'Not linked', measured: 'Measured (Ω)', electrodeM: 'Electrode length (m)', conductorMm2: 'Earth conductor (mm²)',
   // Drawing sheets and documents
   number: 'Number', title: 'Title', kind: 'Kind', boards: 'Panels', size: 'Paper', status: 'Status', scale: 'Scale', notes: 'Notes', clouds: 'Revision clouds', arrows: 'Callouts',
-  markups: 'Markups', cableLabels: 'Cable text', arrangement: 'Boards', issuedArrangement: 'Boards when issued', tags: 'Values printed', drawnBy: 'Drawn by', checkedBy: 'Checked by', approvedBy: 'Approved by', remarks: 'Remarks',
+  markups: 'Markups', cableLabels: 'Cable text', arrangement: 'Boards', issuedArrangement: 'Boards when issued', issuedOneWay: 'One-way DBs when issued', tags: 'Values printed', drawnBy: 'Drawn by', checkedBy: 'Checked by', approvedBy: 'Approved by', remarks: 'Remarks',
   // BOQ and rates
   projectType: 'Project type', includeSchedulePoints: 'Schedule points included', scopeReview: 'Scope review', scopeNotes: 'Scope notes', sections: 'Sections', manual: 'Manual lines',
   overrides: 'Quantity changes', wastage: 'Wastage (%)', discountPct: 'Discount (%)', vatPct: 'VAT (%)', markupPct: 'Overheads and profit (%)', currency: 'Currency', rates: 'Rates', rate: 'Rate'

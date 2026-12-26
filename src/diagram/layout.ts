@@ -2,15 +2,15 @@ import type { Board, Feeder, Project, SpareWay } from '../types';
 import { isDbBoard, spareWaysOf } from '../model/spareWays';
 import { isScheduleCircuit } from '../calc/loadSchedule';
 import { CO_GEN_REACH, isInterlocked } from '../model/changeover';
-import { boxedBoardIds } from './panelBox';
+import { boxedBoardIds, onlyWayOf } from './panelBox';
 import { elcbUnitOf } from './sldDevices';
-import { busbarReach, hasBusSpd, incomerReach, SPD_LABEL_END, spareReach, spdReach, textWidth, wayReach } from './panelLabels';
-import { feedFlag, flagReach } from './feedFlag';
-import { boardRowsOf } from './separateBoards';
+import { busbarReach, LEAF_W, onlyWayLines, hasBusSpd, incomerReach, SPD_LABEL_END, spareReach, spdReach, textWidth, wayReach } from './panelLabels';
+import { FLAG_LINE, feedFlag, flagReach, placeLines, wayPlace } from './feedFlag';
+import { boardRowsOf, fedFromOf } from './separateBoards';
 import { groupBoardWays, type RiserTapOffItem, type RiserWayGroup } from '../model/boardRiserWays';
 
 /** Horizontal slot per load, vertical distance between board levels. */
-export const LEAF_W = 132;
+export { LEAF_W };
 export const LEVEL_H = 270;
 export const ROOT_BUS_Y = 210;
 const MARGIN_X = 36;
@@ -376,7 +376,7 @@ export function layoutSystem(project: Project, extraY = 0, opts: LayoutOptions =
   if (rank.size) mains.sort((a, b) => (rank.get(a.id) ?? rank.size) - (rank.get(b.id) ?? rank.size));
   /** Places a root and returns where the next one may start: past its slots, its supply labels and its feed flag. */
   const placeRoot = (b: Board, from: number, depth: number): number => {
-    const flag = b.upstreamId ? feedFlag(whole, b) : undefined;
+    const flag = b.upstreamId ? feedFlag(whole, b, false, fedFromOf(project)?.[b.id]) : undefined;
     const { node, right } = place(b, from + (opts.rootLeadX?.get(b.id) ?? 0), depth);
     roots.push(node);
     const reach = Math.max(opts.rootReachX?.get(b.id) ?? -Infinity, flag ? flagReach(flag) : -Infinity);
@@ -435,10 +435,18 @@ export function layoutSystem(project: Project, extraY = 0, opts: LayoutOptions =
     for (const f of feeders) drop(f.panelBoardId, lower.get(f.feeder.boardId) ?? 0);
     for (const r of risers) { const dy = lower.get(r.boardId) ?? 0; r.buswayY += dy; for (const t of r.taps) drop(t.panelBoardId, dy); }
   }
+  // Text under the loads of a level past the usual lines: a long sheet number, the way of a DB drawn as its symbol.
+  const textBelow = (d: number) => FLAG_LINE * feeders.reduce((m, n) => {
+    if ((depthOf.get(n.feeder.boardId) ?? 0) !== d) return m;
+    const only = n.panelBoardId && kids.has(n.panelBoardId) ? onlyWayOf(project, byId.get(n.panelBoardId)!) : undefined, place = only ? undefined : wayPlace(n.feeder.name);
+    return Math.max(m, only ? onlyWayLines(whole, only).length : place ? placeLines(place.place).length - 1 : 0);
+  }, 0);
+  /** The feed flags of a row of separate boards with a sheet number on more than one line. */
+  const flagLines = (d: number) => FLAG_LINE * Math.max(0, ...(boardRows?.[d] ?? []).map((id) => (fedFromOf(project)?.[id] ? feedFlag(whole, byId.get(id)!, false, fedFromOf(project)![id]).sheet.length : 0)));
   let rows = 0;
   for (let d = 0, sum = 0; d <= maxDepth; d++) {
     // A row of separate boards starts below the result tags of the row above, with room for its own feed flags.
-    if (boardRows && d > 0) sum += BOARD_ROW_GAP;
+    if (boardRows && d > 0) sum += BOARD_ROW_GAP + textBelow(d - 1) + flagLines(d);
     sum += boards.some((b) => b.depth === d && isInterlocked(b.board)) ? CHANGEOVER_H : 0;
     shift[d] = sum + rows;
     rows += rowAt(d);
@@ -465,7 +473,7 @@ export function layoutSystem(project: Project, extraY = 0, opts: LayoutOptions =
     roots,
     utilityX,
     width: Math.max(left + MARGIN_X, ...risers.map((r) => Math.max(r.buswayX2, r.x + 320) + MARGIN_X), 480),
-    height: rootY + maxDepth * levelH + (shift[maxDepth] ?? 0) + rowAt(maxDepth) + 250, // room for load labels and result tags
+    height: rootY + maxDepth * levelH + (shift[maxDepth] ?? 0) + rowAt(maxDepth) + textBelow(maxDepth) + 250, // room for load labels and result tags
     levelH,
     rootY
   };

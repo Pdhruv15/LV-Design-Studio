@@ -8,6 +8,7 @@ import { buildAnnotations, SHEET_LAYERS } from '../../diagram/annotations';
 import { printableSvg } from '../../diagram/exportSvg';
 import { autoSize, drawable, drawnProject, earthingSheetOf, furnitureOf, isMvView, mainSheetNos, RISER_DIAG_SIDE_MM, RISER_SIDE_MM, minMmPerPx, fromSheetLabels, scaleOn, sheetReserveMm, sheetRev, type DrawingSet, type DrawingSheet, type SheetSize } from '../../model/drawingSet';
 import { borderOf } from '../../model/titleBlock';
+import { boardSymbolOf } from '../../diagram/panelBox';
 import type { DrawnProject } from '../../diagram/separateBoards';
 import { buildSldSheetHtml, legendColsFor, legendColumnFits, SIDE_MM, sideInnerMm, stripInnerMm, type SheetInfo } from '../../docs/sldSheet';
 import { legendHeightMm, stringLegendSvg, stripColumns, type LegendItem } from '../../diagram/legendLayout';
@@ -189,9 +190,12 @@ export async function sheetHtml(project: Project, set: DrawingSet, s: DrawingShe
     // the general notes; A3 unless chosen, A2 when the legend would take more than half of A3.
     const whole = { ...s, kind: 'system' as const, arrangement: 'joined' as const, boards: project.boards.map((b) => b.id) };
     // With the symbols of the boards that a sheet's ways lead to without drawing them.
-    const every: DrawnProject = { ...project, elsewhere: Object.assign({}, ...set.sheets.filter((x) => x.kind === 'system' && !isMvView(x)).map((x) => drawnProject(project, set, x).elsewhere)) };
+    const drawings = set.sheets.filter((x) => x.kind === 'system' && !isMvView(x)).map((x) => drawnProject(project, set, x));
+    const every: DrawnProject = { ...project, elsewhere: Object.assign({}, ...drawings.map((d) => d.elsewhere)) };
     const drawn = await renderSheet(project, set, whole, run, false);
     const abbr = project.drawing?.abbreviations === false ? [] : abbreviationsIn(drawn?.svg ?? '');
+    // And the symbols of DBs a sheet draws as one, which the whole SLD draws in full.
+    for (const d of drawings) for (const id of d.oneWayDbs ?? []) { const f = project.feeders.find((x) => x.feedsBoardId === id), b = project.boards.find((x) => x.id === id); if (f && b) every.elsewhere![f.id] = boardSymbolOf(project, b); }
     const labels = project.drawing?.legend === false ? [] : legendEntries(every).map((e) => e.label);
     const innerOf = (size: SheetSize) => SHEET_MM[size].w - 30 - 6 - 4;
     const tall = legendHeightMm(labels, innerOf('A3'), tm, stripColumns(innerOf('A3'))) > 0.5 * (SHEET_MM.A3.h - 70);

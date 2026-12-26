@@ -6,6 +6,7 @@ import { sampleProject } from '../data/sampleProject';
 import { drawnArrangement, drawnProject, fromSheetLabels, issueSheets, sheetHash, type DrawingSet, type DrawingSheet } from '../model/drawingSet';
 import type { Board, Feeder, Project } from '../types';
 import { legendEntries } from './IecSymbols';
+import { numberLines, placeLines } from './feedFlag';
 import { DEWA_EXTRA_Y, layoutSystem } from './layout';
 import { textWidth } from './panelLabels';
 import { splitRows } from './separateBoards';
@@ -90,6 +91,63 @@ describe('separate boards on an SLD sheet', () => {
     expect(texts(host.querySelector('[data-lv-id="feeder:MDB-1-SMDB-A"]')!)).toContain('SMDB-A');
     expect(texts(host.querySelector('.from-up')!)).toEqual(['MDB-1', 'WAY 7', '80 A MCCB', '4C 16 mm² + 1C 16 mm² ECC · 30 m']);
     expect(texts(host).filter((t) => t.includes('MDB-1-SMDB-A'))).toEqual([]);
+  });
+
+  it('breaks a long sheet number after a hyphen, in full, and leaves a short one alone', () => {
+    expect(numberLines('E-SLD-003', 116)).toEqual(['E-SLD-003']);
+    const long = 'J2145-ABCDE-T1-B01-ZZ-DR-E-SLD-0003-P01', lines = numberLines(long, 116);
+    expect(lines.join('')).toBe(long);
+    expect(lines).toHaveLength(3);
+    for (const l of lines) expect(textWidth(l, 11)).toBeLessThanOrEqual(116);
+    expect(placeLines('sheet E-SLD-003')).toEqual(['sheet E-SLD-003']);
+    expect(placeLines(`sheet ${long}`)[0]).toBe('sheet');
+  });
+
+  it('keeps a long sheet number inside the flag, with room for it above and below', () => {
+    const p = project(6, 7), long = 'J2145-ABC-00-ZZ-DR-E-SLD-001', main = sheet({ number: long }), set = setWith(main), other = { ...set.sheets[1], number: 'J2145-ABC-00-ZZ-DR-E-SLD-002' };
+    set.sheets[1] = other;
+    const flag = draw(drawnProject(p, set, other), p, fromSheetLabels(p, set, other)).querySelector('.from-up')!;
+    const xs = [...flag.querySelector('path')!.getAttribute('d')!.matchAll(/[MH](-?[\d.]+)/g)].map((m) => Number(m[1])), w = Math.max(...xs) - Math.min(...xs);
+    expect(texts(flag).slice(2, 4).join('')).toBe(long);
+    for (const t of texts(flag).slice(0, 4)) expect(textWidth(t, 11)).toBeLessThan(w);
+    const d = drawnProject(p, set, main), way = texts(draw(d, p).querySelector('[data-lv-id="feeder:FX"]')!);
+    expect(way.slice(way.indexOf('sheet') + 1, way.indexOf('sheet') + 3).join('')).toBe(other.number);
+    const short = setWith(sheet());
+    expect(layoutOf(d, p).height).toBeGreaterThan(layoutOf(drawnProject(p, short, sheet()), p).height);
+  });
+
+  describe('a DB with one way', () => {
+    const one = (x: Partial<Board> = {}, f: Partial<Feeder> = {}): Project => {
+      const p = project(1, 1);
+      return { ...p, boards: [p.boards[0], sub('SMDB-A', { name: 'Floor boards' }), sub('DB-1', { kind: 'EDB', upstreamId: 'SMDB-A', ...x }), sub('DB-2', { kind: 'DB', upstreamId: 'SMDB-A' })],
+        feeders: [way('FA', 'MDB-1', { feedsBoardId: 'SMDB-A' }), way('F1', 'SMDB-A', { feedsBoardId: 'DB-1' }), way('F2', 'SMDB-A', { feedsBoardId: 'DB-2' }), way('L1', 'DB-1', { name: 'Corridor lighting', loadType: 'lighting', ...f }), ...ways('DB-2', 2)] };
+    };
+    const s = sheet({ boards: ['MDB-1', 'SMDB-A', 'DB-1', 'DB-2'] });
+
+    it('is its symbol on a sheet, with the way under it, and in the legend', () => {
+      const p = one(), d = drawnProject(p, setWith(s), s), host = draw(d, p);
+      expect(d.oneWayDbs).toEqual(['DB-1']);
+      expect(texts(host.querySelector('[data-lv-id="feeder:F1"]')!)).toEqual(expect.arrayContaining(['DB-1', '1 way: Corridor lighting', '80A TPN MCCB · 25 kA', '4C 16mm² * · 30m']));
+      expect(host.querySelector('[data-lv-id="feeder:L1"]')).toBeNull();
+      expect(host.querySelector('[data-lv-id="board:DB-2"] .panel-frame')).not.toBeNull();
+      expect(legendEntries(d).map((e) => e.key)).toContain('p-edb');
+    });
+
+    it('is drawn in full on the System diagram page, alone on its sheet, and where only the panel shows its equipment', () => {
+      const p = one();
+      expect(draw(p, p).querySelector('[data-lv-id="feeder:L1"]')).not.toBeNull();
+      const alone = sheet({ boards: ['DB-1'] });
+      expect(drawnProject(p, setWith(alone), alone).oneWayDbs).toEqual([]);
+      for (const q of [one({ spd: 'T2' }), one({}, { kwhMeter: '3-PH' }), one({}, { localIsolator: true }), one({}, { loadType: 'motor', starter: 'DOL' })]) expect(drawnProject(q, setWith(s), s).oneWayDbs).toEqual([]);
+    });
+
+    it('keeps the drawing of a sheet issued before, and the symbol on one issued with it', () => {
+      const p = one(), old = { ...s, issuedHash: 'abc' };
+      expect(drawnProject(p, setWith(old), old).oneWayDbs).toBeUndefined();
+      const issue = (x: DrawingSheet) => issueSheets(setWith(x), ['s'], { date: '2026-12-26', purpose: 'FOR APPROVAL', description: '', bump: true }, undefined, () => 'h').set.sheets[0];
+      expect(drawnProject(p, setWith(issue(s)), issue(s)).oneWayDbs).toEqual(['DB-1']);
+      expect(issue(old).issuedOneWay).toBeUndefined();
+    });
   });
 
   it('keeps the layout of a sheet issued before, and the one it was issued with after', () => {
