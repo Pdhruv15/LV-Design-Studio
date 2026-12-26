@@ -18,7 +18,7 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.658', date: '2026-12-26',
+    version: '2.659', date: '2026-12-26',
     items: [
       { title: 'SLD sheets: separate boards when a diagram gets too wide', text: 'When a sheet would need larger paper or print small text while its top and bottom stay empty, the main board is now drawn alone, with its outgoing boards as symbols, and the boards it feeds stand in rows below it, each row in the middle. Sheet → Boards sets it by hand: Automatic, Joined by their feeders, or Separate boards. Sheets already issued keep their layout.' },
       { title: 'SLD: a flag names the supply of a board drawn apart', text: 'A board fed from another sheet, or from the board above it, has a flag on its incoming line with the feeding board, the way and the sheet number, and the circuit, breaker and cable beside it.' },

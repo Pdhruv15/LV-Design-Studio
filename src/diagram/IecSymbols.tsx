@@ -7,6 +7,7 @@ import { PANEL_SYMBOL_IDS, Sym, SYM_SCALE, SYMBOLS, type SymbolId } from './symb
 import { elcbUnitOf, feederSwitchOf, rcdInSwitch, sldDevices, switchKindOf, type SwitchKind, type SwitchSymbol } from './sldDevices';
 import { earthPitsByDefault } from './supplyPoint';
 import { elsewhereOf } from './separateBoards';
+import { groupBoardWays } from '../model/boardRiserWays';
 import { boardSymbolOf, hiddenBoardIds, symbolBoardIds } from './panelBox';
 
 /** IEC 60617 symbols for the single line diagram, drawn with the diagram's
@@ -70,7 +71,10 @@ export function legendEntries(project: Project): LegendEntry[] {
   if (shown.some((b) => b.standby && b.standby.changeover !== 'ACB')) add('ats', 'Automatic transfer switch (ATS), 4P switched neutral', (x, y) => <Sym id="ats" x={x} y={y} s={SYM_SCALE.legend} />);
   add('bus', 'Busbar', (x, y) => <line x1={x - 12} y1={y} x2={x + 12} y2={y} className="bus" />);
   const ends = project.boards.filter((b) => symbolIds.has(b.id));
-  const kinds = new Set([...ends.map((b) => boardSymbolOf(project, b)), ...drawn.flatMap((f) => away[f.id] ?? [])]);
+  // Boards tapped off a busbar riser are drawn as their symbol, whatever they feed.
+  const tapped = new Set([...new Set((project.busRisers ?? []).flatMap((r) => r.sourceBoardId ?? []))].flatMap((id) => groupBoardWays(project, id).risers.flatMap((g) => g.tapOffs.map((t) => t.feeder.feedsBoardId))));
+  const onRisers = project.boards.filter((b) => tapped.has(b.id));
+  const kinds = new Set([...ends.map((b) => boardSymbolOf(project, b)), ...drawn.flatMap((f) => away[f.id] ?? []), ...onRisers.map((b) => boardSymbolOf(project, b))]);
   for (const id of PANEL_SYMBOL_IDS) if (kinds.has(id)) add(id, SYMBOLS[id].label, (x, y) => <Sym id={id} x={x} y={y} s={SYM_SCALE.legend} />);
   if (ends.some((b) => b.existing)) add('existing-board', 'Existing board: dashed outline', (x, y) => <Sym id="p-db" x={x} y={y} s={SYM_SCALE.legend} existing />);
   if (shown.some((b) => b.existing) || project.feeders.some((f) => f.existing)) add('existing', 'EXISTING: already installed, not in the BOQ', (x, y) => (

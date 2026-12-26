@@ -21,7 +21,7 @@ const project = (loads: number, n: number, x: Partial<Board> = {}): Project => (
   ...sampleProject, ties: [], busRisers: [], earthingPlan: {}, components: [],
   boards: [{ id: 'MDB-1', name: 'MDB-1', kind: 'MDB', sourceKva: 1000, sourceImpedancePct: 6, ratedCurrentA: 1600, spd: 'T1+2' }, sub('SMDB-A', x), sub('SMDB-B', x), sub('SMDB-X')],
   feeders: [...ways('MDB-1', loads), way('FA', 'MDB-1', { feedsBoardId: 'SMDB-A' }), way('FB', 'MDB-1', { feedsBoardId: 'SMDB-B' }), way('FX', 'MDB-1', { feedsBoardId: 'SMDB-X' }),
-    ...ways('SMDB-A', n), ...ways('SMDB-B', n, { kwhMeter: 'WC' }), ...ways('SMDB-X', 2)]
+    ...ways('SMDB-A', n), ...ways('SMDB-B', n, { kwhMeter: '3-PH' }), ...ways('SMDB-X', 2)]
 });
 const sheet = (x: Partial<DrawingSheet> = {}): DrawingSheet => ({ id: 's', number: 'E-SLD-001', title: 'MDB-1', kind: 'system', boards: ['MDB-1', 'SMDB-A', 'SMDB-B'], size: 'auto', ...x });
 const setWith = (s: DrawingSheet): DrawingSet => ({ prefix: 'E-SLD-', sheets: [s, { id: 'x', number: 'E-SLD-002', title: 'X', kind: 'system', boards: ['SMDB-X'], size: 'auto' }] });
@@ -66,6 +66,13 @@ describe('separate boards on an SLD sheet', () => {
     const legend = legendEntries({ ...d, feeders: d.feeders.filter((f) => f.boardId === 'MDB-1' && f.id.startsWith('F')) }).map((e) => e.key);
     expect(legend).toContain('p-smdb');
     expect(legend).not.toContain('eq-l');
+  });
+
+  it('lists the boards tapped off a busbar riser in the legend', () => {
+    const p = project(1, 2);
+    const q: Project = { ...p, busRisers: [{ id: 'BR-1', name: 'BR-1', material: 'cu', ambientC: 40, sourceBoardId: 'MDB-1', feedM: 10, floors: [{ name: 'L1', heightM: 3, boardId: 'SMDB-A' }] } as unknown as NonNullable<Project['busRisers']>[number]] };
+    expect(legendEntries(p).map((e) => e.key)).not.toContain('p-smdb');
+    expect(legendEntries(q).map((e) => e.key)).toContain('p-smdb');
   });
 
   it('flags the feeding board, its way and sheet, with the circuit and cable beside it', () => {
