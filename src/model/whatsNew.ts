@@ -25,6 +25,24 @@ export const RELEASES: Release[] = [
     ]
   },
   {
+    version: '2.668', date: '2026-12-26',
+    items: [
+      { title: 'Specification: Check specification', text: 'Check specification on the Review tab lists what to look at in one place: ratings typed in the wording that no equipment in the project has, project values that are not set, and sections that do not match the project. Click a row to open its clause. A typed rating can be replaced by the project value with one click, and Undo takes it back. Nothing is changed by itself.' }
+    ]
+  },
+  {
+    version: '2.667', date: '2026-12-26',
+    items: [
+      { title: 'Specification: Match project', text: 'Match project on the Review tab compares the sections with the project. It lists equipment that has no section, such as transformers or motor control centres, and sections with no such equipment in the project. Tick what you want and press Apply. A section taken out is only unticked, so its wording stays, and one Undo takes it all back.' }
+    ]
+  },
+  {
+    version: '2.666', date: '2026-12-26',
+    items: [
+      { title: 'Specification: fuller starter wording', text: 'The starter wording now has 19 sections in the parts General, Products and Execution, with one each for MV switchgear, transformers, generators, UPS, solar PV, power factor correction, motor control centres, busbar trunking, and testing and handover. A section on equipment is ticked when the project has it. A specification you have already edited is not changed; Starter wording on the File tab brings the new text in.' }
+    ]
+  },
+  {
     version: '2.665', date: '2026-12-26',
     items: [
       { title: 'MCP: let your AI program change the open project', text: 'Profile & preferences → Appearance & saving has a second switch under the live link, off at first: Let it change the open project too. Then a panel at the bottom right sets, for each project, how changes are taken. Ask each time: each change is a card, one press to create, two to change what is there. Auto: the AI program creates and renames panels and changes circuits without asking; a copy of the project is saved when Auto begins. A delete always asks (Delete or Keep it), cable and breaker sizes come only from the app\'s own calculation as proposals for your check, every step is listed, Undo last step takes back one step at a time and Undo all goes back to before.' }

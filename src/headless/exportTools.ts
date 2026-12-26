@@ -16,7 +16,10 @@ import { earthingLayout } from '../model/earthingPlan';
 import { autoSize, drawable, earthingSheetCount, earthingSheetOf, setOf, sheetRev, type DrawingSheet } from '../model/drawingSet';
 import { numberBom } from '../model/boqRevisions';
 import { priceBom } from '../model/priceList';
-import { specView, starterSpec } from '../model/specDoc';
+import { specView } from '../model/specDoc';
+import { specCheck } from '../model/specCheck';
+import { matchProject } from '../model/specScope';
+import { starterSpec } from '../model/specStarter';
 import { changedSinceIssue, specChanges } from '../model/specRevisions';
 import { missingList } from '../docs/specReport';
 import { specDocxBytes } from '../docs/specWord';
@@ -377,13 +380,15 @@ export const EXPORT_TOOLS: Tool[] = [
   {
     name: 'spec_check',
     title: 'Check the specification',
-    description: 'Checks the project specification (or the starter wording if the project has none): included sections and clauses, missing project values, and issued revisions and changes since the last issue. Read-only.',
+    description: 'Checks the project specification (or the starter wording if the project has none): included sections and clauses, missing project values, typed values that differ from the project, sections to match to the project, and issued revisions and changes since the last issue. Read-only.',
     input: { project },
     usesProject: true,
     run: async (a, ctx) => {
       const { project: p } = await openProjectFull({ ref: String(a.project ?? ''), folder: ctx.folder, anywhere: ctx.anywhere });
-      const doc = p.spec ?? starterSpec();
+      const doc = p.spec ?? starterSpec(p);
       const view = specView(doc, p);
+      const rows = matchProject(doc, p);
+      const items = specCheck(doc, p, view, rows);
       const ch = specChanges(doc, p);
       return {
         source: p.spec ? 'project' : 'starter',
@@ -391,6 +396,8 @@ export const EXPORT_TOOLS: Tool[] = [
         sections: view.blocks.length,
         clauses: view.blocks.reduce((n, b) => n + b.lines.length, 0),
         missing: missingList(view),
+        different: items.filter((x) => x.kind === 'different').map((x) => ({ clause: x.ref, typed: x.typed!, found: x.found })),
+        sectionsToMatch: rows.map((r) => ({ section: r.title, action: r.action, found: r.found })),
         revisions: {
           issued: (doc.revisions ?? []).map((r) => r.id),
           changed: changedSinceIssue(doc, p),
@@ -408,7 +415,7 @@ export const EXPORT_TOOLS: Tool[] = [
     run: async (a, ctx) => {
       let bytes = 0;
       const res = await runExport(a, ctx, 'export_spec_docx', async (p) => {
-        const doc = p.spec ?? starterSpec();
+        const doc = p.spec ?? starterSpec(p);
         const data = await specDocxBytes(p, doc);
         bytes = data.byteLength;
         return [{ name: `${safeFileName(p.name || 'project')} - ${safeFileName(doc.title)}.docx`, data, about: `Word document: ${doc.title} (${bytes} bytes)` }];
