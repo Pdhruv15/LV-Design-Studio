@@ -1,10 +1,12 @@
-import type { Board, GridSource, MvSource, Project } from '../types';
+import type { Board, GridSource, MvLoop, MvSource, Project } from '../types';
 import { onMvSide } from '../diagram/mvArrangement';
-import { gridFaultMva, peakFactor } from './electrical';
-import { rmuSource } from './hvSupply';
+import { gridFaultMva, peakFactor, type Status } from './electrical';
+import { gridFaultKa, rmuLoop, rmuRecord, rmuSource, rmuWays } from './hvSupply';
 import { mvFirmKva, mvGenerationKva, mvIslandFormed, mvIslandHolders, mvRatedKva, mvSourceFormsIsland, mvSourceGridId, mvSourcesOf } from './mvSources';
-import { scStudyOf } from './scFromSld';
+import { supplyLost, alternateOf, feederGrid } from './mvAlternate';
+import { scMvBusStudy } from './scFromSld';
 import { boardTotals } from './summary';
+import { fmtUpTo } from '../util/format';
 
 /** MV bus generation checks: N−1 firm capacity, renewable/storage share, reverse power, islanding,
  * genset minimum load, step-up loading, battery hours, and MV switchboard fault rating. */
@@ -89,7 +91,7 @@ function withGrid(project: Project, gridId: string, patch: Partial<GridSource>):
 /** Solve one MV bus id using the short-circuit sketch solver (same machinery as mvBusFaults). */
 function solveMvBus(project: Project, grid: GridSource, busId: string, infinite: boolean): { ikMaxKa: number; ikMinKa?: number; peakKa?: number } | undefined {
   if (infinite) return undefined;
-  const study = scStudyOf(project);
+  const study = scMvBusStudy(project, grid); // the busbar as normally fed: no changeover
   const gridIncluded = busId.endsWith(':B') || !!grid.off || study.sketch.sources.some((s) => s.id === grid.id);
   if (!gridIncluded) return undefined;
   const bus = study.solution.buses.find((b) => b.id === busId);
@@ -179,6 +181,114 @@ export function mvSwitchgearCheck(project: Project, grid: GridSource): MvSwitchg
   const caseStatus = (c: MvBusCase): 'ok' | 'bad' =>
     c.ikMaxKa <= ratedKa + 1e-9 && (c.peakKa === undefined || c.peakKa <= ratedPeakKa + 1e-9) ? 'ok' : 'bad';
   return { ratedKa, durationS, ratedPeakKa, worstIkKa, worstPeakKa, ikOk, peakOk, status, text, caseStatus };
+}
+
+/** Highest fault level (kA) the RMUs on a grid source must withstand, and what feeds it: the grid source alone, or the worst
+ * running case of its MV busbar (`mvBusCases`) with the generators, PV, wind and batteries on it. A case with no MV source
+ * running is the grid alone, and a bus section B cut off by the coupler does not feed the RMUs on section A. Undefined while
+ * the grid is on with no fault level entered.
+ *
+ * RMUs on section B (`section` 'B') with the coupler open take the higher of the level with the coupler closed (the grid
+ * and the sources of both sections, which they see once it is closed) and that of section B's sources alone. */
+export function rmuBusFault(project: Project, grid: GridSource, section: 'A' | 'B' = 'A'): { ka: number; from: string } | undefined {
+  if (section === 'B' && grid.couplerOpen) {
+    const closed = { ...grid, couplerOpen: false };
+    let worst = rmuBusFault(withGrid(project, grid.id, { couplerOpen: false }), closed);
+    if (!worst && !grid.off) return undefined;
+    const own = mvBusCases(project, grid).find((c) => c.bus === 'B');
+    if (own && (!worst || own.ikMaxKa > worst.ka + 1e-9)) worst = { ka: own.ikMaxKa, from: busFrom(own.sourcesIn, `${grid.name} bus B`) };
+    return worst;
+  }
+  const gridKa = gridFaultKa(grid);
+  if (gridKa === undefined && !grid.off) return undefined;
+  let worst = gridKa === undefined ? undefined : { ka: gridKa, from: grid.name };
+  if (!activeBusSources(project, grid).length) return worst;
+  for (const c of mvBusCases(project, grid)) {
+    if (c.bus === 'B' || (worst && c.ikMaxKa <= worst.ka + 1e-9)) continue;
+    worst = { ka: c.ikMaxKa, from: busFrom(c.sourcesIn, grid.name) };
+  }
+  return worst;
+}
+
+const busFrom = ([first, ...rest]: string[], none: string) => (!rest.length ? first ?? none : rest.length === 1 ? `${first} and ${rest[0]}` : `${first} and ${rest.length} more MV sources`);
+
+/** The MV bus section a loop takes from: B only for a loop fed from the MV switchboard's section B. */
+const loopSection = (loop?: MvLoop): 'A' | 'B' => (loop?.feedKind === 'mv-switchboard' && loop.section === 'B' ? 'B' : 'A');
+
+/** What the RMUs tab says of an alternate that is not counted, or counted with no fault level. */
+function alternateChecks(project: Project, name: string): RmuCheck[] {
+  const one = (status: Status, text: string): RmuCheck[] => [{ label: 'Alternate feeder', status, text }];
+  const a = alternateOf(project, name);
+  if (!a) {
+    const rec = rmuRecord(project, name);
+    if (!rec?.altLoopId) return [];
+    return one('warn', project.mvLoops?.some((l) => l.id === rec.loopId) ? 'alternate feeder not in the project: not counted' : 'no normal feeder: alternate not counted');
+  }
+  switch (a.problem) {
+    case 'same': return one('warn', 'alternate is the same feeder');
+    case 'rt': return one('bad', 'RT has one incoming way');
+    case 'not-radial': return one('warn', `${a.notRadial!.name} not radial: alternate not counted`);
+    case 'kv': return one('bad', 'feeders at different kV');
+    case 'supply-off': return one('bad', 'alternate supply is off');
+  }
+  const g = feederGrid(project, a.alt);
+  return g && !g.off && !gridFaultMva(g) ? one('warn', 'no fault level on the alternate') : [];
+}
+
+export interface RmuCheck { label: string; status: Status; text: string }
+export interface RmuChecks { rmu: string; source?: GridSource; transformers: string[]; faultKa?: number; checks: RmuCheck[] }
+
+/** Each RMU in use (or recorded): its tee-off ways against the transformers it feeds, its rated voltage
+ * against the grid voltage, and its short-time rating against the highest fault level at its MV busbar
+ * (`rmuBusFault`; I²t equal when the durations differ). Only the values entered are checked. */
+export function rmuChecks(project: Project): RmuChecks[] {
+  const mains = project.boards.filter((b) => !b.upstreamId);
+  const names = [...new Set([...mains.map((b) => b.rmu?.trim()).filter((x): x is string => !!x), ...(project.rmus ?? []).map((r) => r.name)])];
+  const faults = new Map<string, ReturnType<typeof rmuBusFault>>();
+  const faultOf = (g: GridSource, section: 'A' | 'B') => {
+    const k = `${g.id}:${section}`;
+    if (!faults.has(k)) faults.set(k, rmuBusFault(project, g, section));
+    return faults.get(k);
+  };
+  return names.map((name) => {
+    const r = rmuRecord(project, name);
+    const source = rmuSource(project, name);
+    const transformers = mains.filter((b) => b.sourceKva && b.rmu?.trim() === name).map((b) => b.id);
+    const checks: RmuCheck[] = [];
+    if (r?.config) {
+      const { tOff } = rmuWays(r.config);
+      checks.push({ label: 'Tee-off ways', status: transformers.length <= tOff ? 'ok' : 'bad', text: `${transformers.length} transformer${transformers.length === 1 ? '' : 's'} on ${tOff} T-off way${tOff === 1 ? '' : 's'} (${r.config})` });
+    }
+    // What can feed this RMU: its normal supply, and with an alternate feeder that one too (whether or not it counts).
+    const a = alternateOf(project, name);
+    const other = a && a.problem !== 'same' && a.problem !== 'rt' ? feederGrid(project, a.alt) : undefined;
+    const supplies = [
+      ...(source ? [{ g: source, section: loopSection(rmuLoop(project, name)) }] : []),
+      ...(other && !supplyLost(project, other) ? [{ g: other, section: loopSection(a!.alt) }] : [])
+    ];
+    const kv = Math.max(0, ...supplies.map((x) => x.g.kv || 0));
+    if (r?.ratedKv && kv) {
+      checks.push({ label: 'Rated voltage', status: r.ratedKv >= kv ? 'ok' : 'bad', text: `${fmtUpTo(r.ratedKv, 1)} kV for a ${fmtUpTo(kv, 1)} kV supply` });
+    }
+    // The supply that asks the most of the rating (I²t over its own fault duration) is the one said.
+    let ik: number | undefined;
+    let rating: { margin: number; check: RmuCheck } | undefined;
+    for (const x of supplies) {
+      const fault = faultOf(x.g, x.section);
+      if (!fault?.ka) continue;
+      ik = Math.max(ik ?? 0, fault.ka);
+      if (!r?.ikKa) continue;
+      const tr = r.ikDurationS ?? 1;
+      const tf = x.g.faultDurationS ?? tr;
+      const eq = r.ikKa * Math.sqrt(tr / tf); // same I²t over the supply's fault duration
+      const dur = tf === tr ? `${tr} s` : `${tr} s (${fmtUpTo(eq, 1)} kA for ${tf} s)`;
+      const margin = eq - fault.ka;
+      if (!rating || margin < rating.margin) rating = { margin, check: { label: 'Short-time rating', status: eq >= fault.ka - 1e-9 ? 'ok' : 'bad', text: `${fmtUpTo(r.ikKa, 1)} kA ${dur} against ${fmtUpTo(fault.ka, 1)} kA from ${fault.from}` } };
+    }
+    if (rating) checks.push(rating.check);
+    checks.push(...alternateChecks(project, name));
+    return { rmu: name, source, transformers, ...(ik ? { faultKa: ik } : {}), checks };
+  });
 }
 
 /** MV generation checks, one entry per grid source that has MV sources assigned to it. */

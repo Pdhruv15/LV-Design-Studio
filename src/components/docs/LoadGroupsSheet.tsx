@@ -4,10 +4,11 @@ import { ask } from '../ConfirmDialog';
 import { CheckedNum } from '../ui';
 import { LoadTransformersTab } from './LoadTransformersTab';
 import { LoadSubstationsTab } from './LoadSubstationsTab';
+import { LoadTemplatesTab } from './LoadTemplatesTab';
 import { siteSummary } from '../../calc/laSiteSummary';
 import type { LaResult, LoadAssessment } from '../../calc/loadAssessment';
 import {
-  essentialState, groupIssues, groupLetter, groupTotals, groupUnits, hiddenOverrides, LA_COLUMNS, newGroup, newRow, newType, resetOverrides, rowFigures, setEssentialAll,
+  demandKey, essentialState, FLAT_DEMAND, flatDemandOf, groupIssues, groupLetter, groupTotals, groupUnits, hiddenOverrides, LA_COLUMNS, newGroup, newRow, newType, resetOverrides, rowFigures, setEssentialAll, setFlatDemand,
   typeTotals, type LaColumnKey, type LaGroup, type LaGroupKind, type LaGroupRow, type LaUnitType
 } from '../../calc/loadGroups';
 
@@ -30,6 +31,21 @@ function Tri({ state, onClick, label }: { state: 'all' | 'none' | 'mixed'; onCli
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => { if (ref.current) ref.current.indeterminate = state === 'mixed'; }, [state]);
   return <input ref={ref} type="checkbox" checked={state === 'all'} onChange={onClick} aria-label={label} />;
+}
+
+/** The demand factor of the whole assessment: each item's individual factor, or one factor for all. */
+function DemandSwitch({ groups, onChange }: { groups: LaGroup[]; onChange: (groups: LaGroup[]) => void }) {
+  const flat = flatDemandOf(groups);
+  return (
+    <div className="bi-actions" style={{ marginTop: 0 }}>
+      <span className="m">Demand factor, whole assessment</span>
+      <div className="seg">
+        <button className={flat === undefined ? 'on' : ''} aria-pressed={flat === undefined} onClick={() => flat !== undefined && onChange(setFlatDemand(groups, undefined))}>Individual</button>
+        <button className={flat !== undefined ? 'on' : ''} aria-pressed={flat !== undefined} onClick={() => flat === undefined && onChange(setFlatDemand(groups, FLAT_DEMAND))}>{flat ?? FLAT_DEMAND} for all</button>
+      </div>
+      {flat !== undefined && <span className="m">You can still type another factor on any item. Individual brings the earlier factors back.</span>}
+    </div>
+  );
 }
 
 /** Load assessment on group sheets: a Summary tab and one tab per group (villas, back of house, flats, common
@@ -67,18 +83,21 @@ export function LoadGroupsSheet({ a, r, onChange, onExportGroup }: { a: LoadAsse
       <button className={`lg-tab${tab === 'substations' ? ' on' : ''}`} role="tab" aria-selected={tab === 'substations'} onClick={() => setTab('substations')}>Substations</button>
       <button className="lg-tab add" onClick={() => addGroup('units')} title="A class of similar units: villas, flats, back of house">+ Add group</button>
       <button className="lg-tab add" onClick={() => addGroup('services')} title="Plant that does not repeat: fire pumps, chillers, lifts">+ Add services group</button>
+      <button className={`lg-tab add${tab === 'templates' ? ' on' : ''}`} onClick={() => setTab('templates')} title="A ready villa or apartment to start from">+ Add from template</button>
     </div>
   );
 
   if (tab === 'transformers') return <div>{tabs}<LoadTransformersTab a={{ ...a, groups }} r={r} onChange={onChange} /></div>;
   if (tab === 'substations') return <div>{tabs}<LoadSubstationsTab a={{ ...a, groups }} r={r} onChange={onChange} /></div>;
-  if (!g) return <div>{tabs}<SummaryTab a={a} r={r} groups={groups} onOpen={setTab} onChange={onChange} /></div>;
+  const demand = <DemandSwitch groups={groups} onChange={setGroups} />;
+  if (tab === 'templates') return <div>{tabs}{demand}<LoadTemplatesTab groups={groups} coincidence={a.supply.coincidence || 1} onAdd={(x) => { setGroups(x.groups); setTypeSel({ ...typeSel, [x.groupId]: x.typeId }); setTab(x.groupId); }} /></div>;
+  if (!g) return <div>{tabs}{demand}<SummaryTab a={a} r={r} groups={groups} onOpen={setTab} onChange={onChange} /></div>;
 
   const letter = groupLetter(gi);
   const type = g.types.find((t) => t.id === typeSel[g.id]) ?? g.types[0];
   const setType = (fn: (t: LaUnitType) => LaUnitType) => upd(g.id, (x) => ({ ...x, types: x.types.map((t) => (t.id === type.id ? fn(t) : t)) }));
   const setRow = (rid: string, p: Partial<LaGroupRow>) => setType((t) => ({ ...t, rows: t.rows.map((x) => (x.id === rid ? { ...x, ...p } : x)) }));
-  const clear = (rid: string, k: 'pf' | 'uf' | 'df' | 'density') => setType((t) => ({ ...t, rows: t.rows.map((x) => { if (x.id !== rid) return x; const { [k]: _gone, ...rest } = x; return rest; }) }));
+  const clear = (rid: string, k: 'pf' | 'uf' | 'flatUf' | 'df' | 'density') => setType((t) => ({ ...t, rows: t.rows.map((x) => { if (x.id !== rid) return x; const { [k]: _gone, ...rest } = x; return rest; }) }));
   const tt = typeTotals(type, g), gt = groupTotals(g);
   const hiddenN = hiddenOverrides(g, hide);
   const issues = groupIssues([g]);
@@ -88,6 +107,7 @@ export function LoadGroupsSheet({ a, r, onChange, onExportGroup }: { a: LoadAsse
   return (
     <div>
       {tabs}
+      {demand}
       <div className="bi-actions" style={{ marginTop: 0 }}>
         <span className="m">Columns</span>
         {LA_COLUMNS.map((c) => <button key={c.key} className={`chip${vis(c.key) ? ' on' : ''}`} aria-pressed={vis(c.key)} onClick={() => toggle(c.key)}>{c.label}</button>)}
@@ -145,7 +165,7 @@ export function LoadGroupsSheet({ a, r, onChange, onExportGroup }: { a: LoadAsse
               <td />
               {vis('pf') && <td><Num value={g.pf} onSet={(v) => upd(g.id, (x) => ({ ...x, pf: v }))} min={0} max={1} minExclusive title="Power factor of the items that do not set their own" /></td>}
               {vis('kva') && <td />}
-              {vis('uf') && <td><Num value={g.uf} onSet={(v) => upd(g.id, (x) => ({ ...x, uf: v }))} min={0} max={1} title="Demand factor of the items that do not set their own" /></td>}
+              {vis('uf') && <td>{g.flatUf !== undefined ? <span title="Set for the whole assessment by the switch above">{g.flatUf}</span> : <Num value={g.uf} onSet={(v) => upd(g.id, (x) => ({ ...x, uf: v }))} min={0} max={1} title="Demand factor of the items that do not set their own" />}</td>}
               <td />
               {vis('df') && <td><Num value={g.df} onSet={(v) => upd(g.id, (x) => ({ ...x, df: v }))} min={0} max={1} title="Diversity factor of the items that do not set their own" /></td>}
               <td /><td />
@@ -156,10 +176,10 @@ export function LoadGroupsSheet({ a, r, onChange, onExportGroup }: { a: LoadAsse
             {type.rows.map((row, ri) => {
               const f = rowFigures(row, g);
               const byDensity = row.density !== undefined;
-              const cell = (k: 'pf' | 'uf' | 'df', min: number, max: number, exclusive = false) => (
+              const cell = (k: 'pf' | 'uf' | 'flatUf' | 'df', min: number, max: number, exclusive = false) => (
                 <td className={row[k] !== undefined ? 'ovr' : 'inh'} title={row[k] !== undefined ? "Your own value — right-click to go back to the group's" : "The group's value — type to override"}
                   onContextMenu={(e) => { if (row[k] !== undefined) { e.preventDefault(); clear(row.id, k); } }}>
-                  <Num value={f[k]} onSet={(v) => setRow(row.id, { [k]: v })} min={min} max={max} minExclusive={exclusive} />
+                  <Num value={f[k === 'flatUf' ? 'uf' : k]} onSet={(v) => setRow(row.id, { [k]: v })} min={min} max={max} minExclusive={exclusive} />
                 </td>
               );
               return (
@@ -176,7 +196,7 @@ export function LoadGroupsSheet({ a, r, onChange, onExportGroup }: { a: LoadAsse
                   <td className={byDensity ? 'c' : ''}>{byDensity ? f2(f.kw) : <Num value={row.kw ?? 0} onSet={(v) => setRow(row.id, { kw: v })} min={0} width={64} />}</td>
                   {vis('pf') && cell('pf', 0, 1, true)}
                   {vis('kva') && <td className="c">{f2(f.kva)}</td>}
-                  {vis('uf') && cell('uf', 0, 1)}
+                  {vis('uf') && cell(demandKey(row, g), 0, 1)}
                   <td className="c">{f2(f.demandKva)}</td>
                   {vis('df') && cell('df', 0, 1)}
                   <td className="c">{f2(f.diversifiedKva)}</td>

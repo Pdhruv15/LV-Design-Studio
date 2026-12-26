@@ -4,7 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { sampleProject } from '../data/sampleProject';
-import { starterSpec, withClause, type SpecDoc } from '../model/specDoc';
+import { withClause, type SpecDoc } from '../model/specDoc';
+import { starterSpec } from '../model/specStarter';
 import { issueRevision } from '../model/specRevisions';
 import type { Project } from '../types';
 import { callTool, offeredTools, toolByName, type ToolContext } from './tools';
@@ -80,7 +81,7 @@ describe('spec_check and export_spec_docx', () => {
   });
 
   it('checks a project with no specification using the starter wording', async () => {
-    const starter = starterSpec();
+    const starter = starterSpec(sampleProject);
     const r = await run('spec_check', { project: 'NoSpec' });
     expect(r.source).toBe('starter');
     expect(r.title).toBe(starter.title);
@@ -143,5 +144,25 @@ describe('spec_check and export_spec_docx', () => {
     expect(ro).toContain('spec_check');
     expect(ro).not.toContain('export_spec_docx');
     expect(rw).toContain('export_spec_docx');
+  });
+
+  it('reports typed values that differ from the project and sections to match', async () => {
+    const custom: SpecDoc = {
+      title: 'Check Spec',
+      sections: [
+        { id: 'S1', title: 'LV switchboards', included: true, clauses: [{ id: 'c1', kind: 'clause', text: 'The main switchboard is rated 2,000 A.' }] },
+        { id: 'S2', title: 'Standby generators and changeover', included: true, scopeKey: 'generators', clauses: [{ id: 'c2', kind: 'clause', text: 'Generator.' }] }
+      ]
+    };
+    fs.writeFileSync(file('DiffSpec'), JSON.stringify({ ...sampleProject, id: 'proj-diff', name: 'Villa Diff', spec: custom }, null, 2));
+    const r = await run('spec_check', { project: 'DiffSpec' });
+    expect(r.different).toEqual([
+      expect.objectContaining({ clause: '1.1', typed: '2,000 A', found: expect.stringContaining('No board in the project is rated 2,000 A') })
+    ]);
+    expect(r.sectionsToMatch).toEqual(expect.arrayContaining([
+      expect.objectContaining({ section: 'Distribution transformers', action: 'add' }),
+      expect.objectContaining({ section: 'Standby generators and changeover', action: 'untick' })
+    ]));
+    expect(exported()).toEqual([]);
   });
 });

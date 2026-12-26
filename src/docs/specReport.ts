@@ -32,6 +32,7 @@ const CSS = `
   figure.blk figcaption { font-size: 9pt; font-weight: 700; margin: 0 0 3px; } figure.blk.pic figcaption { margin: 3px 0 0; }
   figure.blk img { display: block; height: auto; }
   table.tb { border-collapse: collapse; width: 100%; font-size: 9pt; } table.tb th, table.tb td { border: 0.4pt solid #000; padding: 1.2mm 1.8mm; text-align: left; vertical-align: middle; } table.tb th { text-align: center; }
+  table.tb.wide { font-size: 6.5pt; } table.tb.wide th, table.tb.wide td { padding: 0.8mm 0.9mm; }
   table.tb thead { display: table-header-group; } table.tb tr { break-inside: avoid; }
   @page cover { margin: 18mm; @top-left { content: none; } @top-center { content: none; } @top-right { content: none; } @bottom-left { content: none; } @bottom-center { content: none; } @bottom-right { content: none; } }
   .cover { page: cover; display: flex; flex-direction: column; }
@@ -91,14 +92,16 @@ export function missingList(v: SpecView): { label: string; clauses: string[] }[]
   for (const m of v.missing) by.set(m.label, [...(by.get(m.label) ?? []), m.clauseNo || `section ${m.sectionNo}`]);
   return [...by].map(([label, clauses]) => ({ label, clauses }));
 }
+/** A table of many columns (a live cable schedule) prints smaller, so it stays within the page. */
+export const wideTable = (rows: string[][]): boolean => (rows[0]?.length ?? 0) > 10;
 /** A table or a picture of the text, with its numbered caption (above a table, under a picture). A picture that is
  * not a plain PNG or JPEG is left out, its caption kept. */
 function blockHtml(l: SpecLine, mark = { cls: '', tri: '' }): string {
   const cap = lineHtml(l), caption = `<figcaption>${mark.tri}${esc(l.label ?? '')}${cap.trim() ? ` — ${cap}` : ''}</figcaption>`, brk = `${l.breakBefore ? ' brk' : ''}${mark.cls}`;
   if (l.table) {
-    const row = (cells: string[], tag: 'th' | 'td') => `<tr>${cells.map((c) => `<${tag}>${esc(c)}</${tag}>`).join('')}</tr>`;
+    const row = (cells: string[], tag: 'th' | 'td') => `<tr>${cells.map((c) => `<${tag}>${l.live?.missing ? `<span class="req">${esc(c)}</span>` : esc(c)}</${tag}>`).join('')}</tr>`;
     const [head, ...rest] = l.table.rows;
-    return `<figure class="blk${brk}">${caption}<table class="tb">${l.table.header ? `<thead>${row(head, 'th')}</thead>` : ''}<tbody>${(l.table.header ? rest : l.table.rows).map((x) => row(x, 'td')).join('')}</tbody></table></figure>`;
+    return `<figure class="blk${brk}">${caption}<table class="tb${wideTable(l.table.rows) ? ' wide' : ''}">${l.table.header ? `<thead>${row(head, 'th')}</thead>` : ''}<tbody>${(l.table.header ? rest : l.table.rows).map((x) => row(x, 'td')).join('')}</tbody></table></figure>`;
   }
   const ok = l.image && /^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(l.image.src);
   return `<figure class="blk pic${brk}">${ok ? `<img src="${l.image!.src}" style="width: ${l.image!.widthPct}%" alt="">` : ''}${caption}</figure>`;

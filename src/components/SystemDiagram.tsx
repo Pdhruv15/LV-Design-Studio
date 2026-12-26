@@ -6,10 +6,10 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, u
 import { STATUS_TEXT } from '../calc/statusText';
 import { componentLabel } from '../model/components';
 import type { DrawingInfo, GridSource, Project } from '../types';
-import { autoCableTypeOf, cableTypeOf, CABLE_TYPE_DEFS, labelCode } from '../model/cableTypes';
+import { autoCableTypeOf, cableTypeOf, CABLE_TYPE_DEFS } from '../model/cableTypes';
 import { cableRefOf } from '../model/cableRefs';
 import { dbSpares, isDbBoard, spareBreaker } from '../model/spareWays';
-import { besideScaleOf, FeederSwitchSym, LEGEND_ROW, LEGEND_SYM_X, LEGEND_TEXT_X, elcbUnitOf, legendEntries, legendWidth, LoadSym, polesText, rcdInSwitch, starterSymbolOf, SwitchSym, switchKindOf } from '../diagram/IecSymbols';
+import { besideScaleOf, FeederSwitchSym, LEGEND_ROW, LEGEND_SYM_X, LEGEND_TEXT_X, elcbUnitOf, legendEntries, legendWidth, LoadSym, starterSymbolOf, SwitchSym, switchKindOf } from '../diagram/IecSymbols';
 import { legendLineY, legendPxFor, legendRows } from '../diagram/legendLayout';
 import { Sym, SYM_BOX, SYM_SCALE, type SymbolId } from '../diagram/symbolLibrary';
 import { boardSymbolOf, panelSymbolOf } from '../diagram/panelBox';
@@ -18,22 +18,24 @@ import { boardSummary, loadTypeOf } from '../calc/summary';
 import { failReasons, patchStatus, quickFixes } from '../calc/quickFix';
 import { boardLocation } from '../model/levels';
 import { boardPhaseKw } from '../calc/loadSchedule';
-import { BUSWAY_BOX_DY, DEWA_EXTRA_Y, ELCB_ROW, LEAF_W, layoutSystem } from '../diagram/layout';
+import { BUSWAY_BOX_DY, DEWA_EXTRA_Y, ELCB_ROW, LEAF_W, NAME_BOX_GAP, NAME_BOX_MAX, NAME_BOX_MIN, layoutSystem, nameBoxRight } from '../diagram/layout';
 import MvRing from '../diagram/MvRing';
 import MvSwitchboard from '../diagram/MvSwitchboard';
+import { PS_FOOT } from '../diagram/mvPrimaryGeom';
 import { MV_DY, drawsRing, mvFeedText, mvGeometry, mvLeads, mvPlan, mvSwitchboardDy, onMvSide, sourceLabels, type MvGeom } from '../diagram/mvArrangement';
 import { mvBusFaults, mvSwitchboardGeom, type MvSwitchboardGeom } from '../diagram/mvSwitchboardLayout';
 import { partKey } from '../diagram/mvShow';
 import { panelSummary } from '../docs/mdSheet';
 import { cpcOf } from '../calc/cableTable';
-import LoadIcon from './LoadIcon';
 import type { Annotations, ResultLayers } from '../diagram/annotations';
 import { addsWay, canDrop, canMove, type DropTarget, type MoveItem, type PaletteItem } from '../model/sldEdit';
 import { cables } from '../calc/cableTable';
 import { upsLoadingPct } from '../calc/sizing';
 import { isMotor, starterInfo, starterOf } from '../calc/motor';
 import { sldDevices } from '../diagram/sldDevices';
-import { breakerText, cableLines, fireRatedWarning, icuText, incomerReach, incomerTexts, isolatorText, busbarLines, sparePoles, spareText, supplyReach, textWidth, demandLines } from '../diagram/panelLabels';
+import { FLAG_BODY, FLAG_GAP, FLAG_LINE, FLAG_TIP, feedFlag } from '../diagram/feedFlag';
+import { elsewhereOf } from '../diagram/separateBoards';
+import { breakerText, cableLines, fireRatedWarning, icuText, incomerReach, incomerTexts, isolatorText, busbarLines, hasBusSpd, SPD_IN, SPD_LABEL_END, SPD_TEXT_DX, spdText, sparePoles, spareText, supplyReach, textWidth, demandLines } from '../diagram/panelLabels';
 import { earthPitsByDefault, supplyMode, supplyPoint } from '../diagram/supplyPoint';
 import { SourceSym } from '../diagram/sourceSymbol';
 import { cableSizeText, faultWithUnits, impedanceToBoard, runsOf, sourceAssumed, upstreamVoltageDropPct } from '../calc/electrical';
@@ -126,21 +128,20 @@ const mvTagWidth = (text: string) => textWidth(text, 11, true) + 16;
 
 export function sldLayout(project: Project, dewa: boolean, cableRefs = false, rootExtraY = 0, planned = plannedEarthPits(project), showPlace = false, whole: Project = project, withTieStubs = false, lvSide = false) {
   const extraY = dewa ? DEWA_EXTRA_Y : 0;
-  const iec = (project.drawing?.symbols ?? 'iec') === 'iec';
   const plan = mvPlan(whole);
   // Only a drawing that holds a board on the MV side draws the ring (not a meter cabinet's part or sheet on its own), or
   // every main board when RMUs feed nothing yet. The LV tab draws neither: a tag over each transformer names its feed.
   const ring = !lvSide && drawsRing(project, whole);
   const swbDy = lvSide ? 0 : mvSwitchboardDy(project, whole, plan, ring);
-  if (ring) rootExtraY += MV_DY + swbDy + mvFrameRoom(project, dewa);
+  if (ring) rootExtraY += MV_DY + swbDy + mvFrameRoom(project, dewa) + (plan.groups ? PS_FOOT : 0);
   else if (swbDy) rootExtraY += swbDy;
   const rootOrder = plan.order;
-  let base = layoutSystem(project, extraY, { frames: dewa, cableRefs, rootExtraY, iec, rootOrder, whole });
+  let base = layoutSystem(project, extraY, { frames: dewa, cableRefs, rootExtraY, iec: true, rootOrder, whole });
   // A DEWA main board with no outgoing panels has no frame head to hold its earth pits: it
   // draws the standard-style detail in its own band, so the root bus drops by that band.
   if (dewa && base.roots.some((r) => r.terminal && hasEarthPits(r.board) && lvPitCount(r.board, planned) > 0)) {
     rootExtraY += EARTH_BAND_Y;
-    base = layoutSystem(project, extraY, { frames: dewa, cableRefs, rootExtraY, iec, rootOrder, whole });
+    base = layoutSystem(project, extraY, { frames: dewa, cableRefs, rootExtraY, iec: true, rootOrder, whole });
   }
   const earthLead = new Map<string, number>();
   if (dewa) {
@@ -185,7 +186,7 @@ export function sldLayout(project: Project, dewa: boolean, cableRefs = false, ro
     if (t.dir < 0) rootLead.set(t.boardId, (rootLead.get(t.boardId) ?? 0) + room);
     else rootReach.set(t.boardId, Math.max(rootReach.get(t.boardId) ?? 0, (r.frame?.x2 ?? r.busX2) - r.x + room));
   }
-  const final = () => layoutSystem(project, extraY, { frames: dewa, cableRefs, rootExtraY, iec, rootLeadX: rootLead, rootReachX: rootReach, endFrameX: endFrames, rootOrder, whole });
+  const final = () => layoutSystem(project, extraY, { frames: dewa, cableRefs, rootExtraY, iec: true, rootLeadX: rootLead, rootReachX: rootReach, endFrameX: endFrames, rootOrder, whole });
   let layout = rootLead.size || rootReach.size || endFrames.size ? final() : base;
   let mvRing: MvGeom | undefined;
   let mvSwb: MvSwitchboardGeom | undefined;
@@ -387,13 +388,14 @@ function BoardSymbol({ project, board: b, x, top, status, sel, place, tint }: { 
  * select it, double-click to edit it. Optional result labels (current,
  * voltage, voltage drop, fault level, power factor, loading) are printed
  * next to each board and feeder. */
-/** A device still to be chosen (a blank breaker or isolator after a study was turned into a full project): a dashed square with "?" where its symbol goes. */
-function DevicePlaceholder({ x, y, todo }: { x: number; y: number; todo: SwitchgearTodo }) {
+/** A device still to be chosen (a breaker or isolator left blank when a study was turned into a full project, or a suggested one not
+ * accepted yet): a small "?" left of its symbol, which is always drawn. */
+function TodoMark({ x, y, todo }: { x: number; y: number; todo: SwitchgearTodo }) {
   return (
     <g className="todo-device" data-todo-device={todo.part === 'incomer' ? `i:${todo.boardId}` : `o:${todo.feederId}`}>
       <title>{`${todo.item}: ${todo.needs}${todo.suggested ? ' (suggested, check)' : ''}`}</title>
-      <rect x={x - 6} y={y} width="12" height="16" className="ln" style={{ fill: 'none', strokeDasharray: '3 2' }} />
-      <text x={x} y={y + 12} textAnchor="middle" className="m">?</text>
+      <rect x={x - 27} y={y} width="11" height="12" rx="2" className="ln" style={{ fill: 'none', stroke: 'var(--warn)', strokeWidth: 1 }} />
+      <text x={x - 21.5} y={y + 9.5} textAnchor="middle" style={{ fontSize: 9, fontWeight: 700, fill: 'var(--warn)' }}>?</text>
     </g>
   );
 }
@@ -573,9 +575,6 @@ export default function SystemDiagram({
   // no earth pits, load demand (TCL, MDL, kW of a load), location or sizing status dots. Nothing is taken out of the project.
   const scTab = study === 'shortCircuit';
   const layers = scTab && layersIn ? { ...layersIn, current: false, voltage: false, vd: false, pf: false, loading: false, location: false } : layersIn;
-  const iec = (project.drawing?.symbols ?? 'iec') === 'iec';
-  // DEWA submission style: panel frames, summary boxes (LOC, TCL, DF, MDL), DEWA wording.
-  const dewa = project.drawing?.sldStyle !== 'standard'; // on unless switched off
   /** The "len?" mark of an incomer moved to another source (screen only, the Panels tree's mark): one more row under
    * the way's result values, where it has room (after the cable text it ran into the next way). */
   const lenMark = (x: number, y: number, centred: boolean) => {
@@ -671,7 +670,6 @@ export default function SystemDiagram({
   // DEWA head (DEWA_EXTRA_Y and the frame) already has.
   // The Short circuit tab: the boards laid out and drawn as if they had no earth pits.
   const pitsProject = useMemo(() => (scTab ? withoutPits(project) : project), [project, scTab]);
-  const earthLift = !dewa && pitsProject.boards.some((b) => !b.upstreamId && hasEarthPits(b)) ? EARTH_BAND_Y : 0;
   // Earth pit IDs (E1, E2 …) from the earthing plan, so the SLD and the earthing sheet agree.
   const whole = wholeProject ?? project;
   const earthPits = useMemo(() => plannedEarthPits(whole), [whole]);
@@ -681,7 +679,7 @@ export default function SystemDiagram({
     return Object.fromEntries(faultPointResults(whole).filter((r) => !r.problem).map((r) => [r.point.id, r.ikKa]));
   }, [whole, sc, vd, ms, layers?.fault]);
   const stubTies = !!shown && !shown.overview;
-  const { layout, earthLead, mvRing, mvSwb, swbDy, tieStubs } = useMemo(() => sldLayout(pitsProject, dewa, cableRefs, earthLift, earthPits, !!layers?.location, whole, stubTies, lvSide), [lvSide, pitsProject, dewa, cableRefs, earthLift, earthPits, layers?.location, whole, stubTies]);
+  const { layout, earthLead, mvRing, mvSwb, swbDy, tieStubs } = useMemo(() => sldLayout(pitsProject, true, cableRefs, 0, earthPits, !!layers?.location, whole, stubTies, lvSide), [lvSide, pitsProject, cableRefs, earthPits, layers?.location, whole, stubTies]);
   // The ring arrangement (and MV switchboard, when drawn) draws the transformers and every main board's supply rows this much lower.
   const mvDy = (mvRing ? MV_DY : 0) + swbDy;
   // Without it, one 11 kV line over the main boards on the 11 kV side, the utility above their middle.
@@ -694,8 +692,10 @@ export default function SystemDiagram({
     return `${rmuLabel(whole, name)}: ring main unit feeding ${feeds.join(', ') || 'no transformer'}${ratings ? ` — ${ratings}` : ''}`;
   };
   const pitIds = (key: string) => m2s(earthPits.get(key));
-  // A framed panel's name box: as wide as the room left of the incomer allows (never across it),
-  // with the location wrapped onto a second line when it doesn't fit.
+  // A framed panel's name box: as wide as the room left of the incomer allows, or right of the incomer when
+  // that is too narrow (never across it), with the location wrapped onto a second line when it doesn't fit.
+  // A board that feeds no other board shows its name and Isc only (its location too with Level and room on) where the box
+  // has to stand beside the incomer's text (one way): with room left of the line it shows everything too.
   /** An existing board's rows in the DEWA name box: the tag, its recorded demand, then how it was recorded. */
   const existingRows = (b: Board, max: number): string[] => {
     const kva = recordedKva(whole, b), e = b.existing!;
@@ -705,25 +705,36 @@ export default function SystemDiagram({
     const howRows = !how ? [] : how.length <= max || !e.source || !date ? wrapText(how, max, 2) : [...wrapText(`${e.source},`, max, 1), date];
     return ['EXISTING', ...(kva !== undefined ? [`MD = ${fmtFixed(kva, 0)} kVA${e.marginPct ? ` (+${e.marginPct} %)` : ''}`] : []), ...howRows];
   };
-  const nameBox = (b: Board, n: { x: number; busX1: number; busY: number }) => {
-    const x1 = n.busX1 - 7;
-    const w = Math.max(96, Math.min(139, n.x - x1 - 14));
+  const ownBox = (b: Board, n: { board: Board; x: number; busX1: number; busX2: number; busY: number; frame?: { x2: number } }) => {
+    const right = nameBoxRight(n), x = right ? n.x + NAME_BOX_GAP : n.busX1 - 2;
+    const w = Math.max(NAME_BOX_MIN, Math.min(NAME_BOX_MAX, right ? (n.frame?.x2 ?? n.busX2) - 6 - x : n.x - n.busX1 - 7));
+    const end = right && !!b.upstreamId && !whole.boards.some((c) => c.upstreamId === b.id) && !whole.feeders.some((f) => f.boardId === b.id && f.feedsBoardId);
     const max = Math.floor((w - 12) / 5);
     const sm = panelSummary(whole, b);
     const iscRaw = faultWithUnits(whole, b.id, impedanceToBoard(whole, b.id)).ikKa;
     const isc = Number.isFinite(iscRaw) ? iscRaw : undefined;
-    const loc = wrapText(`LOC : ${boardLocation(whole, b) || '—'}`, max, 2);
+    const loc = wrapText(`LOC : ${boardLocation(whole, b) || '—'}`, right ? max - 3 : max, 2);
     const rows = [
-      ...(scTab ? [] : [`TCL = ${fmtFixed(sm.tclKw, 2)} kW`, `MDL = ${fmtFixed(sm.mdlKw, 2)} kW`, ...loc.map((t, i) => (i ? `      ${t}` : t))]),
+      ...(scTab || end ? [] : [`TCL = ${fmtFixed(sm.tclKw, 2)} kW`, `MDL = ${fmtFixed(sm.mdlKw, 2)} kW`]),
+      ...(scTab || (end && !showPlace) ? [] : loc.map((t, i) => (i ? `      ${t}` : t))),
       ...(isc !== undefined ? [`Isc = ${isc.toFixed(1)} kA`] : []),
       // Existing board: its tag and recorded maximum demand.
       ...(b.existing ? existingRows(b, max) : [])
     ];
-    return { w, rows, sm, top: frameTopOf(b, n.busY, rows.length) };
+    return { x, w, rows, sm, top: frameTopOf(b, n.busY, rows.length) };
   };
   // The Level and room line under a board's name: its level and room (cut to fit), or on the screen "Not on a plan".
   const showPlace = !!layers?.location;
   const placeOf = (b: Board, max = 30): string | undefined => { const t = boardLocation(whole, b); return t ? trunc(t, max) : lod ? 'Not on a plan' : undefined; };
+  // Panels on one level share the highest frame top, so their frames start on one line as they end on one.
+  const boxes = useMemo(() => {
+    const own = layout.boards.filter((n) => !n.terminal).map((n) => ({ level: n.busY, id: n.board.id, box: ownBox(n.board, { ...n, busY: n.headY }) }));
+    const top = new Map<number, number>();
+    for (const o of own) top.set(o.level, Math.min(top.get(o.level) ?? Infinity, o.box.top));
+    return new Map(own.map((o) => [o.id, { ...o.box, top: top.get(o.level)! }]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- ownBox reads only these
+  }, [layout, whole, showPlace, scTab]);
+  const nameBox = (b: Board, n: Parameters<typeof ownBox>[1]) => boxes.get(b.id) ?? ownBox(b, n);
   // CAD label limits follow neighbouring drops on the same row. This is
   // export metadata only; it does not change the live or printed diagram.
   const cadSlots = useMemo(() => {
@@ -745,7 +756,7 @@ export default function SystemDiagram({
     if (!ns.length) return null;
     const x1 = Math.min(...ns.map((n) => (n.terminal ? n.x - BOARD_FRAME_IN - 4 : n.busX1 - 12))) - pad;
     const x2 = Math.max(...ns.map((n) => (n.terminal ? n.x + 135 : Math.max(n.busX2 + 12, n.x + 135, n.genX !== undefined ? n.genX + CO_GEN_REACH + 5 : -Infinity)))) + pad;
-    const y1 = Math.min(...ns.map((n) => n.headY - (dewa ? 165 : 70))) - pad;
+    const y1 = Math.min(...ns.map((n) => n.headY - 165)) - pad;
     const y2 = Math.max(...ns.map((n) => {
       const hasRiser = layout.risers.some((r) => r.boardId === n.board.id);
       return n.busY + (n.terminal ? 10 + (showPlace && placeOf(n.board) ? 13 : 0) : (hasRiser ? 52 : 120) + (n.elcbRow ?? 0));
@@ -820,7 +831,7 @@ export default function SystemDiagram({
 
   // The symbol legend sits to the right of the network, inside the drawing (so it exports).
   // A part (Show) lists the symbols it draws, as a sheet does.
-  const legend = useMemo(() => (iec && !hideLegend && (project.drawing?.legend ?? true) ? (scTab ? legendEntries(withoutPits(shown ? project : calcProject ?? project)).filter((e) => !SC_TAB_UNDRAWN.has(e.key)) : legendEntries(shown ? project : calcProject ?? project).filter((e) => !lvSide || e.key !== 'rmu')) : []), [iec, hideLegend, project, calcProject, shown, scTab, lvSide]);
+  const legend = useMemo(() => (!hideLegend && (project.drawing?.legend ?? true) ? (scTab ? legendEntries(withoutPits(shown ? project : calcProject ?? project)).filter((e) => !SC_TAB_UNDRAWN.has(e.key)) : legendEntries(shown ? project : calcProject ?? project).filter((e) => !lvSide || e.key !== 'rmu')) : []), [hideLegend, project, calcProject, shown, scTab, lvSide]);
   const legendW = legendWidth(legend);
   const W = layout.width + (legend.length ? legendW + 30 : 0);
   // With the Level and room line drawn, the lowest DBs' tags sit one line further down.
@@ -1514,8 +1525,6 @@ export default function SystemDiagram({
         {(onDrawing || lod) && (
           <div className="sd-group" role="group" aria-label="Drawing">
             <span className="sd-cap">Drawing</span>
-            {onDrawing && <button className="chip" onClick={() => onDrawing({ symbols: iec ? 'simple' : 'iec' })} title={iec ? 'IEC 60617 symbols — click for simple icons' : 'Simple icons — click for IEC 60617 symbols'}>{iec ? 'IEC' : 'Icons'}</button>}
-            {onDrawing && <button className={`chip${dewa ? ' on' : ''}`} aria-pressed={dewa} onClick={() => onDrawing({ sldStyle: dewa ? 'standard' : undefined })} title="DEWA submission style: a frame around each panel with its summary (LOC, TCL, DF, MDL), way numbers and DEWA wording">DEWA</button>}
             {onDrawing && <button className={`chip${project.drawing?.cableLabels === 'ref' ? ' on' : ''}`} aria-pressed={project.drawing?.cableLabels === 'ref'} onClick={() => onDrawing({ cableLabels: project.drawing?.cableLabels === 'ref' ? undefined : 'ref' })} title="Cable text as reference numbers (CABLE SCHEDULE legend). Off: full description on screen; drawing sheets switch to numbers by themselves when crowded.">Cable no.</button>}
             {lod && <button className={`chip${detail === 'all' ? ' on' : ''}`} onClick={toggleDetail} aria-pressed={detail === 'all'}
               title={detail === 'auto' ? 'Text follows the zoom: names only when zoomed out, ratings and cables closer in. Click to always show all text.' : 'All text shown at every zoom. Click to let the text follow the zoom.'}>
@@ -1611,19 +1620,25 @@ export default function SystemDiagram({
 
         {layout.roots.map((r) => r.board.upstreamId ? (() => {
           // Part of the network (a study report's scope): the board is fed
-          // from a board that isn't drawn.
-          const inc = (calcProject ?? project).feeders.find((f) => f.feedsBoardId === r.board.id && f.boardId === r.board.upstreamId);
+          // from a board that isn't drawn, or that is drawn apart from it (separate boards).
+          const flag = feedFlag(calcProject ?? whole, r.board, sc), sheet = fromSheet?.[r.board.id];
+          const lines = [...(flag.way ? [`WAY ${flag.way}`] : []), ...(sheet ? [sheet] : [])];
+          const h = FLAG_BODY + (lines.length - 1) * FLAG_LINE;
+          const top = r.depth === 0 ? 34 + mvDy : (r.terminal ? r.headY - 124 : nameBox(r.board, { ...r, busY: r.headY }).top) - 16 - FLAG_TIP - h;
+          const foot = top + h;
           return (
             <g key={`from-${r.board.id}`} className="from-up">
-              <path d={`M${r.x - 7} ${60 + mvDy} L${r.x} ${72 + mvDy} L${r.x + 7} ${60 + mvDy}`} className="ln" />
-              <line x1={r.x} y1={40 + mvDy} x2={r.x} y2={r.headY - 58} className="ln" />
-              <text className="b" x={r.x + 14} y={46 + mvDy}>From {r.board.upstreamId}{fromSheet?.[r.board.id] ? ` — sheet ${fromSheet[r.board.id]}` : ''}</text>
-              {inc && <text className="m" x={r.x + 14} y={60 + mvDy}>{inc.id}: {cableSizeText(inc)}, {inc.lengthM} m{sc ? '' : ` · ${inc.breakerRatingA} A`}</text>}
+              <title>{`${r.board.id} is fed from ${flag.board}${flag.way ? `, way ${flag.way}` : ''}${sheet ? `, sheet ${sheet}` : ''}`}</title>
+              <path d={`M${r.x - flag.w / 2} ${top} H${r.x + flag.w / 2} V${foot} L${r.x} ${foot + FLAG_TIP} L${r.x - flag.w / 2} ${foot} Z`} className="sym" />
+              <line x1={r.x} y1={foot + FLAG_TIP} x2={r.x} y2={r.headY - 58} className="ln" />
+              <text className="b" x={r.x} y={top + 14} textAnchor="middle" style={{ fontSize: 12 }}>{flag.board}</text>
+              {lines.map((t, i) => <text key={t} x={r.x} y={top + 14 + FLAG_LINE * (i + 1)} textAnchor="middle">{t}</text>)}
+              {flag.beside.map((t, i) => <text key={i} className={i ? 'm' : 'b'} x={r.x + flag.w / 2 + FLAG_GAP} y={top + 14 + 14 * i}>{t}</text>)}
             </g>
           );
         })() : supplyMode(r.board) === 'unset' ? (() => {
           // No transformer, no supply, no RMU or substation: a dashed stub that says so.
-          const sp = supplyPoint(whole, r.board, dewa)!;
+          const sp = supplyPoint(whole, r.board, true)!;
           return (
             <g key={`sup-${r.board.id}`} className="tx" data-lv-id={`board:${r.board.id}`} onDoubleClick={edit(onEditBoard, r.board.id)}>
               <title>{sp.tooltip}</title>
@@ -1635,7 +1650,7 @@ export default function SystemDiagram({
             </g>
           );
         })() : !r.board.sourceKva && r.board.supply ? (() => {
-          const sp = supplyPoint(whole, r.board, dewa)!;
+          const sp = supplyPoint(whole, r.board, true)!;
           if (sp.mode === 'board') return (
             // Fed from a board outside this project: a continuation marker, as for a board above that is not drawn.
             <g key={`sup-${r.board.id}`} className="tx from-up" data-lv-id={`board:${r.board.id}`} onDoubleClick={edit(onEditBoard, r.board.id)}>
@@ -1697,7 +1712,7 @@ export default function SystemDiagram({
             {r.board.sourceKva && <text className="m" x={r.x + 24} y={113 + mvDy}>{`${r.board.vectorGroup ?? 'Dyn11'} · ${txRatio(whole, r.board)}`}</text>}
             {r.board.existing && recordedText(whole, r.board) && <text className="m" x={r.x + 24} y={127 + mvDy}>{recordedText(whole, r.board)}</text>}
             <line x1={r.x} y1={106 + mvDy} x2={r.x} y2={r.headY - 58} className="ln" />
-            <text className="m" x={r.x - 8} y={r.headY - (dewa ? 96 : protectionOf(r.board) ? 84 : 72)} textAnchor="end">{boardVoltageV(whole, r.board.id)} V</text>
+            <text className="m" x={r.x - 8} y={r.headY - 96} textAnchor="end">{boardVoltageV(whole, r.board.id)} V</text>
             {scenario?.outage?.failedId === r.board.id && (
               <g className="failed-tx">
                 <line x1={r.x - 20} y1={68 + mvDy} x2={r.x + 20} y2={116 + mvDy} />
@@ -1736,8 +1751,12 @@ export default function SystemDiagram({
           // header, the test link at the right end, and the MET conductor dropping straight down
           // to a MET bar under the detail, left of the incomer column.
           const nb = nameBox(b, { ...r, busY: r.headY }), y1 = nb.top;
-          const framed = dewa && !r.terminal;
+          const framed = !r.terminal;
           const oy = framed ? y1 - 82 : r.busY - 190;
+          // More rows in the name box, with a protection unit at the incomer, lift the panel frame into the labels under the transformer's earths: they stand beside the symbols then.
+          const earthText = (x: number, side: -1 | 1) => (framed && y1 < 149 + mvDy
+            ? { x: x + side * 10, y: 136 + mvDy, textAnchor: side < 0 ? 'end' as const : 'start' as const }
+            : { x, y: 146 + mvDy, textAnchor: 'middle' as const });
           const detailW = framed ? nb.w : earthDetailWidth(whole, b, pits, lvIds);
           const ox = framed ? r.busX1 - 2 : r.x - EARTH_DETAIL_GAP - detailW;
           // Unframed, the electrode note takes two lines: the link and pits sit one line lower.
@@ -1754,7 +1773,7 @@ export default function SystemDiagram({
           // outgoing panels) under the detail, ending left of the incomer's result rows, and
           // dropped below the incomer's voltage label where it would run through it.
           const metX1 = framed ? r.busX1 - 7 + nb.w + 13 : r.x - 58;
-          const voltY = b.upstreamId ? undefined : r.headY - (supplyMode(b) === 'source' || supplyMode(b) === 'board' || supplyMode(b) === 'unset' ? 72 : dewa ? 96 : protectionOf(b) ? 84 : 72); // as drawn at the root's head
+          const voltY = b.upstreamId ? undefined : r.headY - (supplyMode(b) === 'source' || supplyMode(b) === 'board' || supplyMode(b) === 'unset' ? 72 : 96); // as drawn at the root's head
           const metAt = oy + 90;
           const metY = framed ? y1 + 20 : voltY !== undefined && metAt > voltY - 13 && metAt < voltY + 5 ? voltY + 10 : metAt;
           const metMid = metX1 + 25;
@@ -1826,12 +1845,12 @@ export default function SystemDiagram({
                   <circle cx={r.x - 14} cy={100 + mvDy} r="1.8" className="dot" />
                   <path d={`M${r.x - 14} ${100 + mvDy} H${r.x - 36} V${130 + mvDy}`} className="ln" />
                   {gnd(r.x - 36, 130 + mvDy)}
-                  <text x={r.x - 36} y={146 + mvDy} textAnchor="middle" className="acc-t" data-print-halo style={{ fontSize: 7 }}>{`N EARTH${nIds ? ` · ${nIds}` : ''}`}</text>
+                  <text {...earthText(r.x - 36, -1)} className="acc-t" data-print-halo style={{ fontSize: 7 }}>{`N EARTH${nIds ? ` · ${nIds}` : ''}`}</text>
                   {/* Tank / body earth (via the RMU earth bar to the RMU pits unless it has its own), on the right under the rating text */}
                   <rect x={r.x - 18} y={72 + mvDy} width="36" height="46" className="ln interlock" fill="none" />
                   <path d={`M${r.x + 12} ${118 + mvDy} V${124 + mvDy} H${r.x + 44} V${130 + mvDy}`} className="ln" />
                   {gnd(r.x + 44, 130 + mvDy)}
-                  <text x={r.x + 44} y={146 + mvDy} textAnchor="middle" className="acc-t" data-print-halo style={{ fontSize: 7 }}>{`BODY EARTH${bIds ? ` · ${bIds}` : ''}`}</text>
+                  <text {...earthText(r.x + 44, 1)} className="acc-t" data-print-halo style={{ fontSize: 7 }}>{`BODY EARTH${bIds ? ` · ${bIds}` : ''}`}</text>
                 </g>
               )}
               {column ? lvDetail() : (<>
@@ -1943,11 +1962,10 @@ export default function SystemDiagram({
               onClick={onConvertSpare ? click(() => onConvertSpare(n.boardId, w.id)) : undefined}
               onKeyDown={(e) => { if (onConvertSpare && e.key === 'Enter') { e.stopPropagation(); onConvertSpare(n.boardId, w.id); } }}>
               <title>{`${n.boardId}: spare ${w.ratingA} A ${poles} breaker (nothing connected) — click to convert it to a circuit, or manage it on the panel's schedule`}</title>
-              <line x1={n.x} y1={y} x2={n.x} y2={y + (iec ? 10 : 18)} className="ln" />
-              {iec ? <SwitchSym x={n.x} y={y + 10} kind={switchKindOf(f)} s={SYM_SCALE.switch} /> : <rect x={n.x - 6} y={y + 18} width="12" height="16" className="sym" />}
-              {!iec && <line x1={n.x - 5} y1={y + 32} x2={n.x + 5} y2={y + 20} className="ln" />}
+              <line x1={n.x} y1={y} x2={n.x} y2={y + 10} className="ln" />
+              <SwitchSym x={n.x} y={y + 10} kind={switchKindOf(f)} s={SYM_SCALE.switch} />
               <line x1={n.x} y1={y + 34} x2={n.x} y2={y + 46} className="ln" />
-              <text className={dewa ? 'dev' : 'b'} x={n.x + 10} y={y + 28}>{spareText(w)}</text>
+              <text className="dev" x={n.x + 10} y={y + 28}>{spareText(w)}</text>
               <text x={n.x + 10} y={y + 42} className="b">SPARE</text>
             </g>
           );
@@ -1964,9 +1982,9 @@ export default function SystemDiagram({
           const y = n.busY;
           // Below the breaker's text rows everything hangs lower on a board with an ELCB row (IEC symbols).
           const ex = elcbRowOf.get(f.boardId) ?? 0;
-          const unit = iec ? elcbUnitOf(f) : undefined;
+          const unit = elcbUnitOf(f);
           const endY = n.childBoardId ? (headOf.get(n.childBoardId) ?? y + layout.levelH) - 58 : y + 76 + ex;
-          const tagY = dewa ? 16 : 0; // DEWA: cable text takes two lines
+          const tagY = 16; // the cable text takes two lines
           const cadSlot = cadSlots.get(f.id) ?? LEAF_W;
           const cadCableWidth = Math.max(1, cadSlot - (cableRefs ? 26 : 12) - 7);
           const cadDeviceWidth = Math.max(1, cadSlot - 26);
@@ -1988,18 +2006,16 @@ export default function SystemDiagram({
               onKeyDown={(e) => (e.key === 'Enter' ? onSelectFeeder(f.id) : e.key === 'F2' && edit(onEditFeeder, f.id)())}
             >
               <title>{`${f.id} — double-click to edit`}</title>
-              {sc ? <line x1={n.x} y1={y} x2={n.x} y2={y + 34} className="ln" /> : <line x1={n.x} y1={y} x2={n.x} y2={y + (iec ? 10 : 18)} className="ln" />}
-              {!sc && (todoOf.get(`o:${f.id}`) ? <DevicePlaceholder x={n.x} y={iec ? y + 10 : y + 18} todo={todoOf.get(`o:${f.id}`)!} />
-                : iec ? <FeederSwitchSym x={n.x} y={y + 10} f={f} s={SYM_SCALE.switch} /> : <rect x={n.x - 6} y={y + 18} width="12" height="16" className="sym" />)}
+              {sc ? <line x1={n.x} y1={y} x2={n.x} y2={y + 34} className="ln" /> : <line x1={n.x} y1={y} x2={n.x} y2={y + 10} className="ln" />}
+              {!sc && <FeederSwitchSym x={n.x} y={y + 10} f={f} s={SYM_SCALE.switch} />}
+              {!sc && todoOf.get(`o:${f.id}`) && <TodoMark x={n.x} y={y + 18} todo={todoOf.get(`o:${f.id}`)!} />}
               {!sc && chain?.has(f.id) && (
-                <rect x={n.x - (iec ? 12 : 11)} y={y + (iec ? 6 : 13)} width={iec ? 24 : 22} height={iec ? 32 : 26} rx="4" className={`disc-ring ${chain.get(f.id)}`}>
+                <rect x={n.x - 12} y={y + 6} width="24" height="32" rx="4" className={`disc-ring ${chain.get(f.id)}`}>
                   <title>{`Discrimination: ${chain.get(f.id) === 'ok' ? 'selective' : chain.get(f.id) === 'warn' ? 'partial' : 'not selective'}`}</title>
                 </rect>
               )}
-              {!sc && !iec && <line x1={n.x - 5} y1={y + 32} x2={n.x + 5} y2={y + 20} className="ln" />}
-              {sc ? null : dewa ? <text x={n.x + 10} y={y + 37} className="dev-k" data-dxf-max-width={cadDeviceWidth}>{icuText(f, iec)}</text>
-                : iec && <text x={n.x + 10} y={y + 41} className="acc-t" data-dxf-max-width={cadDeviceWidth}>{polesText(f)} · {f.breakerIcuKa} kA</text>}
-              {!sc && dewa && <text x={n.x - (iec ? 12 : 5)} y={y + (iec ? 12 : 13)} textAnchor="end" className="acc-t way-no">{wayNo.get(f.id)}</text>}
+              {!sc && <text x={n.x + 10} y={y + 37} className="dev-k" data-dxf-max-width={cadDeviceWidth}>{icuText(f, true)}</text>}
+              {!sc && <text x={n.x - 12} y={y + 12} textAnchor="end" className="acc-t way-no">{wayNo.get(f.id)}</text>}
               <line x1={n.x} y1={y + 34} x2={n.x} y2={inlineTx ? endY - 40 : endY} className={`ln ${status !== 'ok' ? status : ''}${cableTypeOf(whole, f).fireRated ? ' fr' : ''}${supplyC ? ' screen-c' : ''}`}
                 style={supplyC ? { stroke: supplyC } : feederHeat(f.id) ? { stroke: feederHeat(f.id), strokeWidth: 3.5 } : undefined} />
               {inlineTx && f.inlineTx && (
@@ -2013,15 +2029,14 @@ export default function SystemDiagram({
                 </g>
               )}
               {(faultPoints ?? []).filter((p) => p.feederId === f.id).map((p) => <FaultMark key={p.id} point={p} left ik={faultIk?.[p.id]} sel={selectedFaultId === p.id} x={n.x} y={y + 34 + (f.lengthM > 0 ? Math.min(1, Math.max(0, faultPointDistanceM(p, f) / f.lengthM)) : 1) * (endY - y - 34)} />)}
-              {sc ? null : dewa ? <text className="dev" x={n.x + 10} y={y + 26} data-dxf-max-width={cadDeviceWidth}>{breakerText(f, iec)}</text>
-                : <text className="b" x={n.x + 10} y={y + 30} data-dxf-max-width={cadDeviceWidth}>{f.breakerRatingA} A{(iec ? rcdInSwitch(f) : f.rcdMa) && (sldDevices(f).elcb?.ma ?? f.rcdMa) ? <tspan className="acc-t"> · {iec ? sldDevices(f).elcb?.ma ?? f.rcdMa : f.rcdMa} mA</tspan> : null}</text>}
+              {!sc && <text className="dev" x={n.x + 10} y={y + 26} data-dxf-max-width={cadDeviceWidth}>{breakerText(f, true)}</text>}
               <text
-                className={`${dewa ? 'acc-t' : 'm'}${onPatchFeeder ? ' cable-lbl' : ''}`}
-                style={dewa ? { fontSize: 9 } : undefined}
+                className={`$"acc-t"${onPatchFeeder ? ' cable-lbl' : ''}`}
+                style={{ fontSize: 9 }}
                 x={n.x + 7}
-                y={y + (dewa ? 60 : 52) + ex}
+                y={y + 60 + ex}
                 data-dxf-max-width={cadCableWidth}
-                data-dxf-dy={dewa ? 3 : 0}
+                data-dxf-dy={3}
                 onPointerDown={(e) => onPatchFeeder && e.stopPropagation()}
                 onClick={(e) => {
                   if (!onPatchFeeder || tool === 'pan') return;
@@ -2031,22 +2046,21 @@ export default function SystemDiagram({
                 }}
               >
                 {onPatchFeeder && <title>Click to change the cable</title>}
-                {vdView ? `${f.id} · ${cableSizeText(f)} · ${f.lengthM} m` : cableRefs || dewa ? cable[0]
-                  : <>{runsOf(f) > 1 ? `${runsOf(f)}×` : ''}{f.cores}C × {f.cableCsaMm2}mm²{(() => { const c = labelCode(whole, f); return c ? ` ${c}` : ''; })()} · {f.lengthM}m</>}
+                {vdView ? `${f.id} · ${cableSizeText(f)} · ${f.lengthM} m` : cable[0]}
                 {fireRatedWarning(whole, f) && <tspan className="res warn"> ⚠ FR</tspan>}
               </text>
               {vdView?.du && vdRowOf(f.id) && (() => {
                 // Design current and the cable's own drop: in the first row under the incomer's text, or in the load's slot below the cable text.
                 const r = vdRowOf(f.id)!;
-                return <text className={`res ${vdCls(r.totalPct, r.limitPct)}`} x={n.x + 7} y={n.childBoardId ? y + 72 + tagY + ex : y + (dewa ? 82 : 64) + ex} data-dxf-max-width={cadCableWidth}>{vdOwn(r)}</text>;
+                return <text className={`res ${vdCls(r.totalPct, r.limitPct)}`} x={n.x + 7} y={n.childBoardId ? y + 72 + tagY + ex : y + 82 + ex} data-dxf-max-width={cadCableWidth}>{vdOwn(r)}</text>;
               })()}
               {cableRefs && (() => { const r = cableRefOf(whole, f); return (
                 <g className="cable-ref"><title>{`Cable ${r.ref}: ${r.text}`}</title>
-                  <circle cx={n.x - 13} cy={y + (dewa ? 66 : 49) + ex} r="7.5" className="cable-ref-c" />
-                  <text x={n.x - 13} y={y + (dewa ? 69 : 52) + ex} textAnchor="middle" className="cable-ref-t">{r.ref}</text>
-                  <text x={n.x + 7} y={y + (dewa ? 68 : 63) + ex} className="acc-t" style={{ fontSize: 8 }} data-dxf-max-width={cadCableWidth} data-dxf-dy={dewa ? 3 : 0}>{cable[1]}</text>
+                  <circle cx={n.x - 13} cy={y + 66 + ex} r="7.5" className="cable-ref-c" />
+                  <text x={n.x - 13} y={y + 69 + ex} textAnchor="middle" className="cable-ref-t">{r.ref}</text>
+                  <text x={n.x + 7} y={y + 68 + ex} className="acc-t" style={{ fontSize: 8 }} data-dxf-max-width={cadCableWidth} data-dxf-dy={3}>{cable[1]}</text>
                 </g>); })()}
-              {dewa && !cableRefs && <text className="acc-t" style={{ fontSize: 9 }} x={n.x + 7} y={y + 70 + ex} data-dxf-max-width={cadCableWidth} data-dxf-dy={3}>{cable[1]}</text>}
+              {!cableRefs && <text className="acc-t" style={{ fontSize: 9 }} x={n.x + 7} y={y + 70 + ex} data-dxf-max-width={cadCableWidth} data-dxf-dy={3}>{cable[1]}</text>}
               {/* Accessories on the feeder, top to bottom: earth leakage (its
                   rating goes with the breaker's), metering on the right above
                   the cable text, local isolator just above the load. */}
@@ -2069,15 +2083,12 @@ export default function SystemDiagram({
                 };
                 // IEC: an RCBO is drawn in the breaker slot, any other earth leakage as the ELCB unit under the
                 // breaker's text, and the starter as its library symbol at the foot of the column.
-                const elcb = !iec ? dev.elcb : undefined;
                 const starter = dev.starterType && !n.childBoardId ? dev.starterType : undefined;
                 // IEC: library symbols at the foot of the column, 18 apart: the undervoltage relay, then the starter. A starter's
                 // box hangs below the breaker, linked to the cable under it, clear of the breaker's blade.
-                const foot: SymbolId[] = iec ? [...(dev.extras.includes('UVR') ? ['uvr' as const] : []), ...(starter ? [starterSymbolOf(starter)] : [])] : [];
+                const foot: SymbolId[] = [...(dev.extras.includes('UVR') ? ['uvr' as const] : []), ...(starter ? [starterSymbolOf(starter)] : [])];
                 const items: { key: string; label: string }[] = [];
-                if (elcb) items.push({ key: 'elcb', label: elcb.label });
-                if (starter && !iec) items.push({ key: 'starter', label: dev.starter! });
-                for (const e of dev.extras) if (!(iec && e === 'UVR')) items.push({ key: e, label: e });
+                for (const e of dev.extras) if (e !== 'UVR') items.push({ key: e, label: e });
                 const sy = y + 28.5 + items.length * 12;
                 return (
                   <>
@@ -2092,29 +2103,22 @@ export default function SystemDiagram({
                         </g>
                       );
                     })}
-                    {elcb && (
-                      <g className="acc">
-                        <title>{`Earth leakage protection${elcb.ma ? ` ${elcb.ma} mA` : ''}`}</title>
-                        <ellipse cx={n.x - 8 - shiftX - elcb.label.length * 5.2 - 6 - 5} cy={y + 26.5} rx="4.5" ry="2.2" className="sym-ln" />
-                        {elcb.ma ? <text x={n.x - 8 - shiftX} y={y + 19} textAnchor="end" className="acc-t" style={{ fontSize: 7 }}>{elcb.ma}mA</text> : null}
-                      </g>
-                    )}
                   </>
                 );
               })()}
               {!sc && unit && (
                 <g className="acc" data-dxf-layer="DEVICE">
                   <title>{`Earth leakage: ${unit.word}${unit.ma ? ` ${unit.ma} mA` : ''}, core-balance CT on the cable`}</title>
-                  <Sym id="cbct" x={n.x} y={y + (dewa ? 62 : 65)} s={SYM_SCALE.switch} />
-                  <rect x={n.x + 10} y={y + (dewa ? 62 : 65) - 9} width="34" height="18" className="sym" />
-                  <text x={n.x + 27} y={y + (dewa ? 62 : 65) + 3.6} textAnchor="middle" className="acc-t b" style={{ fontSize: 10.5 }}>{unit.word}</text>
-                  {unit.ma ? <text x={n.x + 10} y={y + (dewa ? 62 : 65) - 12} className="acc-t" style={{ fontSize: 10 }}>{dewa ? `${unit.ma}mA` : `${unit.ma} mA`}</text> : null}
+                  <Sym id="cbct" x={n.x} y={y + 62} s={SYM_SCALE.switch} />
+                  <rect x={n.x + 10} y={y + 62 - 9} width="34" height="18" className="sym" />
+                  <text x={n.x + 27} y={y + 62 + 3.6} textAnchor="middle" className="acc-t b" style={{ fontSize: 10.5 }}>{unit.word}</text>
+                  {unit.ma ? <text x={n.x + 10} y={y + 62 - 12} className="acc-t" style={{ fontSize: 10 }}>{`${unit.ma}mA`}</text> : null}
                 </g>
               )}
               {!sc && f.kwhMeter && (() => {
                 // In its own row above the cable text, under an ELCB unit's row if the way has one (deviceRows);
                 // sub-board incomers: below their result labels.
-                const my = n.childBoardId ? y + 128 + tagY + ex : y + 62 + (unit ? ELCB_ROW[dewa ? 'dewa' : 'standard'] : 0);
+                const my = n.childBoardId ? y + 128 + tagY + ex : y + 62 + (unit ? ELCB_ROW.dewa : 0);
                 return (
                 <g className="acc">
                   <title>{f.kwhMeter === 'CT' ? 'CT-operated kWh meter' : `${f.kwhMeter} direct kWh meter`}</title>
@@ -2132,7 +2136,7 @@ export default function SystemDiagram({
                   <rect x={n.x - 4} y={y + 66 + ex} width="8" height="9" className="bg-fill" />
                   <circle cx={n.x} cy={y + 67 + ex} r="1.6" className="dot" />
                   <line x1={n.x} y1={y + 75 + ex} x2={n.x - 7} y2={y + 67 + ex} className="ln" />
-                  {dewa ? <text x={n.x + 10} y={y + 79 + ex} className="acc-t" style={{ fontSize: 9 }} data-dxf-max-width={cadDeviceWidth}>{isolatorText(f)}</text> : <text x={n.x - 9} y={y + 74 + ex} textAnchor="end" className="acc-t">ISO</text>}
+                  <text x={n.x + 10} y={y + 79 + ex} className="acc-t" style={{ fontSize: 9 }} data-dxf-max-width={cadDeviceWidth}>{isolatorText(f)}</text>
                 </g>
               )}
               {!n.childBoardId && (() => {
@@ -2143,7 +2147,10 @@ export default function SystemDiagram({
                 // TCL and MDL on one line when it fits the slot, else one per line (a neighbouring end board's text must not run into it).
                 const dem = panel && !scTab ? (() => { const p = panelSummary(whole, panel); return demandLines(fmtFixed(p.tclKw, 2), fmtFixed(p.mdlKw, 2), LEAF_W - 6); })() : undefined;
                 // A way to a panel on another sheet: the panel, and the sheet's number on a line of its own under the load.
-                const toSheet = panel ? undefined : /^(To .+) — (sheet .+)$/.exec(f.name);
+                const away = panel ? undefined : elsewhereOf(project)?.[f.id];
+                const toSheet = panel ? undefined : /^(To .+) — (sheet .+|see below)$/.exec(f.name);
+                // Named as the board itself, like a board drawn as one box: the feeding board is the one it stands on.
+                const fedId = away && whole.feeders.find((w) => w.id === f.id)?.feedsBoardId, fed = fedId ? whole.boards.find((b) => b.id === fedId) : undefined;
                 const demX = (dem && dem.length > 1) || toSheet ? 13 : 0;
                 // Fault points on the end board (F4A…) and on its final circuits (F5…), which are not drawn: marks beside the symbol, clear of the labels.
                 const endMarks = panel ? (faultPoints ?? []).filter((p) => (!p.feederId && p.boardId === panel.id) || (p.feederId && project.feeders.find((c) => c.id === p.feederId)?.boardId === panel.id)) : [];
@@ -2157,24 +2164,17 @@ export default function SystemDiagram({
                         <Sym id={sym} x={n.x} y={y + 94 + ex} s={SYM_SCALE.load} existing={!!panel.existing} tint={supply && supplyTint(supply.board(panel))} />
                       </g>
                     </>
-                  ) : iec ? (
-                    <>
-                      <line x1={n.x} y1={y + 76 + ex} x2={n.x} y2={y + 84 + ex} className="ln" />
-                      <LoadSym x={n.x} y={y + 94 + ex} type={loadTypeOf(f)} motor={isMotor(f)} fireFighting={loadTypeOf(f) === 'fire-pump'} />
-                    </>
                   ) : (
                     <>
-                      <circle cx={n.x} cy={y + 94 + ex} r="18" className={`load ${status}`} />
-                      <g transform={`translate(${n.x} ${y + 94 + ex})`} className={`icon ${status}`}>
-                        <LoadIcon type={loadTypeOf(f)} />
-                      </g>
+                      <line x1={n.x} y1={y + 76 + ex} x2={n.x} y2={y + 84 + ex} className="ln" />
+                      {away ? <Sym id={away} x={n.x} y={y + 94 + ex} s={SYM_SCALE.load} /> : <LoadSym x={n.x} y={y + 94 + ex} type={loadTypeOf(f)} motor={isMotor(f)} fireFighting={loadTypeOf(f) === 'fire-pump'} />}
                     </>
                   )}
-                  <text className="b lod-name" x={n.x} y={y + 132 + ex} textAnchor="middle" data-fit-width={cadSlot - 6}>{trunc(panel?.id ?? f.id, 16)}</text>
-                  <text className="m" x={n.x} y={y + 146 + ex} textAnchor="middle" data-fit-width={cadSlot - 6}>{trunc(panel ? panel.name : toSheet ? toSheet[1] : f.name, NAME_CHARS)}</text>
+                  <text className="b lod-name" x={n.x} y={y + 132 + ex} textAnchor="middle" data-fit-width={cadSlot - 6}>{trunc(panel?.id ?? fed?.id ?? f.id, 16)}</text>
+                  <text className="m" x={n.x} y={y + 146 + ex} textAnchor="middle" data-fit-width={cadSlot - 6}>{trunc(panel ? panel.name : fed ? (fed.name === fed.id ? '' : fed.name) : toSheet ? toSheet[1] : f.name, NAME_CHARS)}</text>
                   {toSheet && <text className="m" x={n.x} y={y + 173 + ex} textAnchor="middle" data-fit-width={cadSlot - 6}>{toSheet[2]}</text>}
                   {(!scTab || (!panel && (isMotor(f) || f.generation))) && <text x={n.x} y={y + 160 + ex} textAnchor="middle" data-fit-width={cadSlot - 6}>
-                    {panel ? dem![0] : f.componentId && project.components?.some((c) => c.id === f.componentId) ? trunc(componentLabel(whole, project.components!.find((c) => c.id === f.componentId)!, f), 30) : f.kvar ? `${f.capSteps && f.capSteps > 1 ? `${f.capSteps} × ${+(f.kvar / f.capSteps).toFixed(1)}` : f.kvar} kvar${f.detunedPct ? ` · ${f.detunedPct}% det.` : ''}` : `${dewa && !scTab && !f.generation ? `TCL : ${fmtFixed(f.loadKw, 2)}` : fmtFixed(scTab ? f.loadKw : f.loadKw * f.demandFactor, 0)} kW${f.generation ? ' gen' : ''}${isMotor(f) ? ` · ${starterInfo(starterOf(f)).short}` : ''}`}
+                    {panel ? dem![0] : f.componentId && project.components?.some((c) => c.id === f.componentId) ? trunc(componentLabel(whole, project.components!.find((c) => c.id === f.componentId)!, f), 30) : f.kvar ? `${f.capSteps && f.capSteps > 1 ? `${f.capSteps} × ${+(f.kvar / f.capSteps).toFixed(1)}` : f.kvar} kvar${f.detunedPct ? ` · ${f.detunedPct}% det.` : ''}` : `${!scTab && !f.generation ? `TCL : ${fmtFixed(f.loadKw, 2)}` : fmtFixed(scTab ? f.loadKw : f.loadKw * f.demandFactor, 0)} kW${f.generation ? ' gen' : ''}${isMotor(f) ? ` · ${starterInfo(starterOf(f)).short}` : ''}`}
                     {!layers?.current && !panel && !scTab && ` · ${r ? fmtFixed(r.ib, 0) : '–'} A`}
                   </text>}
                   {dem && dem.length > 1 && <text x={n.x} y={y + 173 + ex} textAnchor="middle" data-fit-width={cadSlot - 6}>{dem[1]}</text>}
@@ -2233,18 +2233,11 @@ export default function SystemDiagram({
               {/* One outgoing breaker on the source board's busbar */}
               <g data-riser-breaker={g.riser.id} data-lv-id={`riser:${g.riser.id}`} style={{ cursor: 'pointer' }} onClick={() => onSelectBoard(rn.boardId)}>
                 <title>{`${g.riser.name}: ${brkLabel}${g.faultKa !== undefined ? ` · ${g.faultKa} kA` : ''}`}</title>
-                {sc ? <line x1={rn.x} y1={y} x2={rn.x} y2={y + 34} className="ln" /> : <line x1={rn.x} y1={y} x2={rn.x} y2={y + (iec ? 10 : 18)} className="ln" />}
-                {!sc && (iec
-                  ? <SwitchSym x={rn.x} y={y + 10} kind={g.breakerDevice === 'ACB' ? 'acb' : 'breaker'} s={SYM_SCALE.switch} />
-                  : (
-                    <>
-                      <rect x={rn.x - 6} y={y + 18} width="12" height="16" className="sym" />
-                      <line x1={rn.x - 5} y1={y + 32} x2={rn.x + 5} y2={y + 20} className="ln" />
-                    </>
-                  ))}
-                {!sc && dewa && <text x={rn.x - (iec ? 12 : 5)} y={y + (iec ? 12 : 13)} textAnchor="end" className="acc-t way-no">{wayNo.get(`riser:${g.riser.id}`)}</text>}
-                {!sc && <text x={rn.x + 10} y={y + (dewa ? 26 : 30)} className={dewa ? 'dev' : 'b'}>{brkLabel}</text>}
-                {!sc && g.faultKa !== undefined && <text x={rn.x + 10} y={y + (dewa ? 37 : 41)} className={dewa ? 'dev-k' : 'acc-t'}>{g.faultKa} kA</text>}
+                {sc ? <line x1={rn.x} y1={y} x2={rn.x} y2={y + 34} className="ln" /> : <line x1={rn.x} y1={y} x2={rn.x} y2={y + 10} className="ln" />}
+                {!sc && <SwitchSym x={rn.x} y={y + 10} kind={g.breakerDevice === 'ACB' ? 'acb' : 'breaker'} s={SYM_SCALE.switch} />}
+                {!sc && <text x={rn.x - 12} y={y + 12} textAnchor="end" className="acc-t way-no">{wayNo.get(`riser:${g.riser.id}`)}</text>}
+                {!sc && <text x={rn.x + 10} y={y + 26} className="dev">{brkLabel}</text>}
+                {!sc && g.faultKa !== undefined && <text x={rn.x + 10} y={y + 37} className="dev-k">{g.faultKa} kA</text>}
                 <line x1={rn.x} y1={y + 34} x2={rn.x} y2={by} className="ln" />
                 {g.feedM > 0 && <text x={rn.x + 8} y={y + 62 + ex} className="acc-t">{`Feed · ${g.feedM} m`}</text>}
               </g>
@@ -2302,14 +2295,14 @@ export default function SystemDiagram({
                       style={supplyC ? { stroke: supplyC } : feederHeat(f.id) ? { stroke: feederHeat(f.id), strokeWidth: 3.5 } : undefined} />
                     {showCable && (
                       <>
-                        <text x={t.x + 7} y={tapY + 38} className={dewa ? 'acc-t' : 'm'} style={dewa ? { fontSize: 9 } : undefined} data-tap-cable={f.id}>
-                          {cableRefs || dewa ? `${cable[0]}${cableRefs && showTyp ? ' · TYP.' : ''}` : `${runsOf(f) > 1 ? `${runsOf(f)}×` : ''}${f.cores}C × ${f.cableCsaMm2}mm² · ${f.lengthM}m${showTyp ? ' · TYP.' : ''}`}
+                        <text x={t.x + 7} y={tapY + 38} className="acc-t" style={{ fontSize: 9 }} data-tap-cable={f.id}>
+                          {`${cable[0]}${cableRefs && showTyp ? ' · TYP.' : ''}`}
                         </text>
-                        {dewa && !cableRefs && <text x={t.x + 7} y={tapY + 48} className="acc-t" style={{ fontSize: 9 }} data-tap-cable-sub={f.id}>{`${cable[1]}${showTyp ? ' · TYP.' : ''}`}</text>}
+                        {!cableRefs && <text x={t.x + 7} y={tapY + 48} className="acc-t" style={{ fontSize: 9 }} data-tap-cable-sub={f.id}>{`${cable[1]}${showTyp ? ' · TYP.' : ''}`}</text>}
                       </>
                     )}
                     {t.childBoardId && feederTags(f.id).map((tg, i) => (
-                      <text key={tg.text} x={t.x + 7} y={tapY + (dewa ? 60 : 52) + i * 13} className={`res ${tg.cls}`}>{tg.text}</text>
+                      <text key={tg.text} x={t.x + 7} y={tapY + 60 + i * 13} className={`res ${tg.cls}`}>{tg.text}</text>
                     ))}
                     {panel && sym && (
                       <>
@@ -2481,9 +2474,9 @@ export default function SystemDiagram({
                   <text x={n.x} y={n.busY - 106} textAnchor="middle" className="b" style={{ fontSize: 9 }}>UPS</text>
                 </g>
               )}
-              {dewa && !n.terminal && (() => {
+              {!n.terminal && (() => {
                 // Panel frame: busbar, outgoing ways and incomer; cables cross it at a gland mark.
-                // The panel's name box sits just inside the frame's top-left corner: name, TCL, MDL, location and
+                // The panel's name box sits just inside the frame's top edge, clear of the incomer: name, TCL, MDL, location and
                 // the prospective fault level at the board (the breaker's own Icu is on the incomer line).
                 const { x1, x2 } = real.frame!, y2 = real.busY + 47 + (real.elcbRow ?? 0);
                 const nb = nameBox(b, n);
@@ -2499,15 +2492,15 @@ export default function SystemDiagram({
                     <title>{`${b.id}: TCL ${fmtFixed(sm.tclKw, 2)} kW × DF ${sm.df.toFixed(2)} = MDL ${fmtFixed(sm.mdlKw, 2)} kW · ${boardLocation(whole, b) || 'location not set'}`}</title>
                     <rect x={x1} y={y1} width={x2 - x1} height={y2 - y1} className="frame-ln" />
                     {gland(n.x, y1)}
-                    <rect x={x1 + 5} y={y1 + 5} width={nb.w} height={18 + rows.length * 11} className="sum-box" style={sel ? { stroke: 'var(--acc)', strokeWidth: 2 } : undefined} />
-                    <text x={x1 + 11} y={y1 + 18} className="acc-t b lod-name">{trunc(b.id, Math.floor((nb.w - 12) / 5.5))}</text>
-                    {rows.map((t, i) => <text key={i} x={x1 + 11} y={y1 + 29 + i * 11} className="acc-t" data-dxf-max-width={nb.w - 12} xmlSpace="preserve">{t}</text>)}
+                    <rect x={nb.x} y={y1 + 5} width={nb.w} height={18 + rows.length * 11} className="sum-box" style={sel ? { stroke: 'var(--acc)', strokeWidth: 2 } : undefined} />
+                    <text x={nb.x + 6} y={y1 + 18} className="acc-t b lod-name">{trunc(b.id, Math.floor((nb.w - 12) / 5.5))}</text>
+                    {rows.map((t, i) => <text key={i} x={nb.x + 6} y={y1 + 29 + i * 11} className="acc-t" data-dxf-max-width={nb.w - 12} xmlSpace="preserve">{t}</text>)}
                     {outs.map((ox) => gland(ox, y2))}
                   </g>
                 );
               })()}
-              {!sc && !b.standby && todoOf.get(`i:${b.id}`) && <DevicePlaceholder x={n.x} y={n.busY - (protectionOf(b) ? 92 : 84)} todo={todoOf.get(`i:${b.id}`)!} />}
-              {!sc && !todoOf.get(`i:${b.id}`) && incomerDeviceOf(b) && !b.standby && (() => {
+              {!sc && !b.standby && todoOf.get(`i:${b.id}`) && <TodoMark x={n.x} y={n.busY - (protectionOf(b) ? 92 : 84)} todo={todoOf.get(`i:${b.id}`)!} />}
+              {!sc && incomerDeviceOf(b) && !b.standby && (() => {
                 const dev = incomerDeviceOf(b)!;
                 // Incomer switching device on the line above the name box.
                 const kind = dev === 'ISOL' ? 'isolator' : dev === 'ACB' ? 'acb' : dev === 'MCCB-NA' ? 'nonauto' : 'breaker';
@@ -2516,9 +2509,9 @@ export default function SystemDiagram({
                   <g className="acc">
                     <title>{`Incomer: ${INCOMER_DEVICES.find((d) => d.value === dev)!.label}`}</title>
                     {/* Mask the line only over the symbol body (sy … sy + 16; IEC: sy - 8 … sy + 16), so the blade's pivot meets the line below. */}
-                    <rect x={n.x - 2} y={iec ? sy - 9 : sy - 1} width="4" height={iec ? 25 : 17} className="bg-fill" />
-                    {iec ? <SwitchSym x={n.x} y={sy - 8} kind={kind} s={SYM_SCALE.switch} /> : <SwitchSym x={n.x} y={sy} kind={kind} />}
-                    {/* Rating, poles and device, then the breaking capacity: "500 A TP MCCB (NA)", "36 kA". */}
+                    <rect x={n.x - 2} y={sy - 9} width="4" height="25" className="bg-fill" />
+                    <SwitchSym x={n.x} y={sy - 8} kind={kind} s={SYM_SCALE.switch} />
+                    {/* Rating, poles and device, then the breaking capacity of one that trips: "500 A TP MCCB", "Icu 36 kA". */}
                     {(() => {
                       const t = incomerTexts(whole, b)!;
                       return (
@@ -2533,21 +2526,7 @@ export default function SystemDiagram({
                 );
               })()}
               {/* Board box; a framed DEWA panel names itself in the frame header, so its incoming line runs straight on. */}
-              {n.terminal ? <BoardSymbol project={project} board={b} x={n.x} top={n.busY - 58} status={scTab ? undefined : status} sel={sel} place={place} tint={supply && supplyTint(supply.board(b))} /> : dewa ? <line x1={n.x} y1={n.busY - 58} x2={n.x} y2={n.busY - 22} className="ln" /> : (
-                <>
-                  <rect x={n.x - 62} y={n.busY - 58} width="124" height="36" rx="6" className="box" style={sel ? { stroke: 'var(--acc)', strokeWidth: 2 } : undefined} />
-                  <text className="b lod-name" x={n.x - 54} y={n.busY - 42}>{trunc(b.id, 14)}</text>
-                  <text className="m" x={n.x - 54} y={n.busY - 28}>{`${b.kind ?? (b.upstreamId ? 'DB' : 'MDB')}${b.existing ? ' · EXISTING' : ''}`}</text>
-                  {!scTab && <circle cx={n.x + 52} cy={n.busY - 46} r="4" className="status-dot" style={{ fill: `var(--${status})` }} />}
-                  {place && !isInterlocked(b) && (() => {
-                    // Under the box, between the busbar's left end and the incoming line, and clear of the instruments inside the panel.
-                    const room = n.x - 66 - n.busX1;
-                    const avail = hasInstruments(b) ? room + 10 : n.x - 6 - n.busX1;
-                    const t = trunc(place, Math.floor(avail / 5.6));
-                    return t.length >= 8 && <text className="m" x={n.x - 6} y={n.busY - 10} textAnchor="end">{t}</text>;
-                  })()}
-                </>
-              )}
+              {n.terminal ? <BoardSymbol project={project} board={b} x={n.x} top={n.busY - 58} status={scTab ? undefined : status} sel={sel} place={place} tint={supply && supplyTint(supply.board(b))} /> : <line x1={n.x} y1={n.busY - 58} x2={n.x} y2={n.busY - 22} className="ln" />}
               {/* Busbar description at its right-hand end, the same wording on every panel:
                   "630 A TPN+E Cu BUSBAR", wrapped onto two lines where it would reach the incoming line
                   (the layout runs the busbar far enough right for the two lines).
@@ -2563,8 +2542,10 @@ export default function SystemDiagram({
                 // On a changeover both ends carry an incomer: the label goes under the busbar's left end,
                 // where no outgoing way drops.
                 const co = isInterlocked(b);
-                const oneLine = !co && (head.length + tail.length + 1) * 6.8 < n.busX2 - n.x - 10;
-                const lx = co ? n.busX1 + 4 : n.busX2, anchor = co ? 'start' : 'end';
+                // It ends before a surge device on the busbar's end.
+                const busEnd = n.busX2 - (hasBusSpd(b) ? SPD_LABEL_END : 0);
+                const oneLine = !co && (head.length + tail.length + 1) * 6.8 < busEnd - n.x - 10;
+                const lx = co ? n.busX1 + 4 : busEnd, anchor = co ? 'start' : 'end';
                 const [y1, y2] = co ? [real.busY + 16, real.busY + 28] : [real.busY - 17, real.busY - 5];
                 // Separate <text> lines (not tspans), and the tooltip on the group, so the CAD export reads each line as is.
                 return (
@@ -2605,20 +2586,21 @@ export default function SystemDiagram({
                   </g>
                 );
               })()}
-              {b.spd && !isInterlocked(b) && (
+              {hasBusSpd(b) && (
                 <g className="acc">
-                  <title>{`Surge protection device, Type ${b.spd === 'T1+2' ? '1+2' : b.spd.slice(1)}`}</title>
+                  <title>{`Surge protection device, Type ${b.spd!.slice(1)}`}</title>
                   {(() => {
-                    // On the busbar's right end (or under the board box when it has no busbar).
-                    // On a board with no busbar, off the left side of its board symbol.
-                    const sx = n.terminal ? n.x - BOARD_SYM / 2 - 12 : n.busX2 - 8;
+                    // On the busbar's right end, its text on the right, clear of the busbar's description on its left.
+                    // On a board with no busbar, off the left side of its board symbol, its text under it.
+                    const sx = n.terminal ? n.x - BOARD_SYM / 2 - 16 : n.busX2 - SPD_IN;
                     const sy = n.terminal ? n.busY - 30 : n.busY;
                     return (
                       <>
                         {n.terminal && <line x1={n.x - BOARD_SYM / 2} y1={sy} x2={sx} y2={sy} className="ln" />}
-                        <line x1={sx} y1={sy} x2={sx} y2={sy - 12} className="ln" />
-                        <Sym id="spd" x={sx} y={sy - 20} s={SYM_SCALE.device} flip />
-                        <text x={sx - 9} y={sy - 16} textAnchor="end" className="acc-t">SPD {b.spd === 'T1+2' ? 'T1+2' : b.spd}</text>
+                        <line x1={sx} y1={sy} x2={sx} y2={sy - 8} className="ln" />
+                        <Sym id="spd" x={sx} y={sy - 8 - 16 * SYM_SCALE.spd} s={SYM_SCALE.spd} flip />
+                        {n.terminal ? <text x={n.x - BOARD_SYM / 2 - 4} y={sy + 14} textAnchor="end" className="acc-t b" style={{ fontSize: 10 }}>{spdText(b)}</text>
+                          : <text x={sx + SPD_TEXT_DX} y={sy - 20} className="acc-t b" style={{ fontSize: 11 }}>{spdText(b)}</text>}
                       </>
                     );
                   })()}
@@ -2631,8 +2613,6 @@ export default function SystemDiagram({
                   const { text, pct } = upsTag(whole, b);
                   return [{ text, cls: pct === undefined ? 'm' : pct > 100 ? 'bad' : pct > 80 ? 'warn' : 'ok' }];
                 })() : []),
-                // Existing board (plain style; DEWA has it in the name box, a transformer beside its symbol): its recorded demand.
-                ...(!dewa && b.existing && recordedText(whole, b) && !(!b.upstreamId && b.sourceKva) ? [{ text: recordedText(whole, b)!, cls: 'm' }] : []),
                 ...boardTags(b.id),
                 ...vdBoardLines(b.id),
                 ...msBoardLines(b.id),
@@ -2651,12 +2631,10 @@ export default function SystemDiagram({
                 const fy2 = ty(rows - 1) + 4 + BOARD_FRAME_PAD, fx1 = n.x - BOARD_FRAME_IN, fx2 = n.x + BOARD_FRAME_PAD + endBoardReach(whole, b, [...tags, ...circuitTags].map((t) => t.text), place);
                 return (
                   <>
-                    {dewa && (
-                      <g className="panel-frame board-frame">
-                        <rect x={fx1} y={fy1} width={fx2 - fx1} height={fy2 - fy1} className="frame-ln" />
-                        <path d={`M${n.x - 5} ${fy1 - 4} q3 4 0 8 M${n.x + 5} ${fy1 - 4} q-3 4 0 8`} className="ln" />
-                      </g>
-                    )}
+                    <g className="panel-frame board-frame">
+                      <rect x={fx1} y={fy1} width={fx2 - fx1} height={fy2 - fy1} className="frame-ln" />
+                      <path d={`M${n.x - 5} ${fy1 - 4} q3 4 0 8 M${n.x + 5} ${fy1 - 4} q-3 4 0 8`} className="ln" />
+                    </g>
                     {tags.map((t, i) => <text key={t.text} x={tx} y={ty(i)} className={`res ${t.cls}`}>{t.text}</text>)}
                     {circuitTags.length > 0 ? (
                       <g className="sched" onDoubleClick={(e) => { e.stopPropagation(); edit(onOpenSchedule, b.id)(); }}>

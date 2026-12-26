@@ -7,6 +7,7 @@ import {
   type EditResult, type GenDraft, type SubstationDraft, type TxDraft
 } from '../model/mvEdit';
 import { saveRmu } from '../model/rmuEdit';
+import { withAlternates } from '../model/mvPrimary';
 import { deleteSubstation, rmuChoiceText, rmuChoices, substationNames, substationRows } from '../model/substations';
 import { mainBoards, txSizeOptions, txTag } from '../model/transformers';
 import { txUnits } from '../model/earthingPlan';
@@ -266,7 +267,7 @@ export function useMvDialogs({ project, onChange, onStatus, onRmuRenamed, onClos
       if (r.problem) return r.problem;
       if (r.project !== project) {
         onChange(r.project);
-        onStatus(r.name !== from ? `Updated RMU ${from} → ${r.name} (undo with ⌘Z)` : `Updated ${r.name} (undo with ⌘Z)`);
+        onStatus(withAlternates(project, r.project, r.name !== from ? `Updated RMU ${from} → ${r.name} (undo with ⌘Z)` : `Updated ${r.name} (undo with ⌘Z)`));
         if (r.name !== from) onRmuRenamed?.(r.name);
       }
       close();

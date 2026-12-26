@@ -2,7 +2,8 @@
 // in the app, run its calculations and open a board or view, over a local connection on this computer only (a Unix
 // socket in the app's data folder, a named pipe on Windows). Each start writes a new random key to live-link.json in
 // the app's data folder (readable by this user only); every request carries it. Nothing here changes a project: the
-// app answers from what it shows. Plain Node, so it can be unit tested.
+// app answers from what it shows. A change (MCP plan step 6) goes to the window, which applies it after the engineer's
+// press, or at once in Auto (src/model/liveChanges.ts). Plain Node, so it can be unit tested.
 
 const crypto = require('node:crypto');
 const fs = require('node:fs');
@@ -12,10 +13,13 @@ const path = require('node:path');
 /** The file `lvds mcp` reads to find the app (src/headless/live.ts LIVE_FILE). */
 const LIVE_FILE = 'live-link.json';
 /** What a request may ask (src/headless/live.ts). */
-const METHODS = new Set(['status', 'project', 'calculate', 'goto']);
-/** One request line, and how long the app has to answer one. */
-const MAX_REQUEST_BYTES = 64 * 1024;
+const METHODS = new Set(['status', 'project', 'calculate', 'goto', 'change', 'undo']);
+/** One request line (a change carries the whole project), and how long the app has to answer one: a change waits for
+ * the engineer's press. */
+const MAX_REQUEST_BYTES = 51 * 1024 * 1024;
 const ANSWER_MS = 20000;
+const PRESS_MS = 10 * 60 * 1000;
+const answerMs = (method) => (method === 'change' || method === 'undo' ? PRESS_MS : ANSWER_MS);
 /** AI programs connected at once. */
 const MAX_CLIENTS = 8;
 
@@ -48,7 +52,8 @@ function parseRequest(line, key) {
 }
 
 /**
- * The link. `ask(method, params)` asks the app's window and resolves with its answer; `onClients(n)` is told when the
+ * The link. `ask(method, params, signal)` asks the app's window and resolves with its answer; the signal aborts when the
+ * AI program goes away or the time is up, so a card waiting for a press is taken down. `onClients(n)` is told when the
  * number of connected AI programs changes.
  */
 function createLiveLink({ dir, ask, onClients = () => {}, platform = process.platform }) {
@@ -67,13 +72,16 @@ function createLiveLink({ dir, ask, onClients = () => {}, platform = process.pla
     clients.add(conn);
     changed();
     let buf = '';
+    const open = new Set();
     const reply = (msg) => { if (!conn.destroyed) conn.write(`${JSON.stringify(msg)}\n`); };
     conn.setEncoding('utf-8');
     conn.on('data', (chunk) => {
+      // A change carries the whole project: look for the end of the line only in what just came.
+      const from = buf.length;
       buf += chunk;
-      if (Buffer.byteLength(buf) > MAX_REQUEST_BYTES && !buf.includes('\n')) { reply({ ok: false, error: 'Request too large.' }); conn.destroy(); return; }
-      let nl;
-      while ((nl = buf.indexOf('\n')) >= 0) {
+      let nl = buf.indexOf('\n', from);
+      if (nl < 0 && buf.length > MAX_REQUEST_BYTES) { reply({ ok: false, error: 'Request too large.' }); conn.destroy(); return; }
+      for (; nl >= 0; nl = buf.indexOf('\n')) {
         const line = buf.slice(0, nl);
         buf = buf.slice(nl + 1);
         if (!line.trim()) continue;
@@ -84,15 +92,17 @@ function createLiveLink({ dir, ask, onClients = () => {}, platform = process.pla
           continue;
         }
         const id = typeof req.id === 'string' || typeof req.id === 'number' ? req.id : null;
+        const stop = new AbortController();
+        open.add(stop);
         let timer;
         Promise.race([
-          Promise.resolve().then(() => ask(req.method, req.params)),
-          new Promise((_r, reject) => { timer = setTimeout(() => reject(new Error('LV Design Studio did not answer in time.')), ANSWER_MS); })
+          Promise.resolve().then(() => ask(req.method, req.params, stop.signal)),
+          new Promise((_r, reject) => { timer = setTimeout(() => { stop.abort(); reject(new Error('LV Design Studio did not answer in time.')); }, answerMs(req.method)); })
         ]).then((result) => reply({ id, ok: true, result }), (e) => reply({ id, ok: false, error: String((e && e.message) || e) }))
-          .finally(() => clearTimeout(timer));
+          .finally(() => { clearTimeout(timer); open.delete(stop); });
       }
     });
-    const gone = () => { if (clients.delete(conn)) changed(); };
+    const gone = () => { for (const s of open) s.abort(); open.clear(); if (clients.delete(conn)) changed(); };
     conn.on('close', gone);
     conn.on('error', gone);
   }
@@ -146,4 +156,4 @@ function connectionText({ execPath, script, write, appImage }) {
   }, null, 2);
 }
 
-module.exports = { createLiveLink, connectionText, socketPathFor, parseRequest, keyMatches, LIVE_FILE, METHODS, MAX_REQUEST_BYTES, ANSWER_MS, MAX_CLIENTS };
+module.exports = { createLiveLink, connectionText, socketPathFor, parseRequest, keyMatches, answerMs, LIVE_FILE, METHODS, MAX_REQUEST_BYTES, ANSWER_MS, PRESS_MS, MAX_CLIENTS };

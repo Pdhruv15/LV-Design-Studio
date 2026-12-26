@@ -14,6 +14,8 @@ export interface MvTreeNode {
   label: string;
   detail?: string;
   status?: 'ok' | 'warn' | 'bad';
+  /** Why the status is what it is, for the row's title. */
+  statusText?: string;
   /** Substation this node is in (ss, rmu and tx nodes). */
   ss?: string;
   children: MvTreeNode[];
@@ -43,7 +45,7 @@ export function mvTree(project: Project): MvTreeNode[] {
       else children.push(...m.txs.map(txNode));
     }
     const n = s.rmus.reduce((c, m) => c + m.txs.length, 0);
-    return { id: `ss:${s.name}`, kind: 'ss', label: s.name, detail: n ? `${n} tx` : undefined, status, ss: s.name, children };
+    return { id: `ss:${s.name}`, kind: 'ss', label: s.name, detail: n ? `${n} tx` : undefined, status, statusText: st.reason, ss: s.name, children };
   };
 
   const named = data.substations.filter((s) => s.named);

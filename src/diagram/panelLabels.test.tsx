@@ -7,7 +7,7 @@ import { evaluateProject } from '../calc/electrical';
 import { buildAnnotations, SHEET_LAYERS } from './annotations';
 import { incomerTexts, textWidth } from './panelLabels';
 import { SYM_SCALE, SYMBOLS, type SymPrim } from './symbolLibrary';
-import type { Project } from '../types';
+import type { Board, Project } from '../types';
 
 const noop = () => {};
 /** The SLD as a drawing sheet draws it (DEWA style, results shown), parsed. */
@@ -140,28 +140,25 @@ describe('DOL starter on the SLD', () => {
 
 describe('new main panels side by side', () => {
   // Two DEWA-fed MDBs added with no ways yet: each has only one slot, narrower than its supply and earth-pit labels.
-  const fresh = (style?: 'standard'): Project => ({
+  const fresh = (): Project => ({
     name: 'T', voltageV: 415, frequencyHz: 50, ambientC: 45, vdLimitPct: 4, updatedAt: '', feeders: [],
-    drawing: style ? { sldStyle: style } : undefined,
     boards: ['MDB-2', 'MDB-3'].map((id) => ({ id, name: 'MDB', kind: 'MDB', supply: { fedFrom: 'DEWA', ratingA: 400, faultKa: 50 } }))
   } as Project);
   const parts = (host: HTMLElement, id: string) => [...host.querySelectorAll(`[data-lv-id="board:${id}"], .earth-pit[data-board-id="${id}"]`)];
 
-  for (const style of [undefined, 'standard'] as const) {
-    it(`keeps one panel's supply and earth-pit labels clear of the next (${style ?? 'DEWA'} style)`, () => {
-      const host = drawn(fresh(style));
-      const left = parts(host, 'MDB-2').flatMap((g) => [...g.querySelectorAll('text')].map(boxOf));
-      const right = parts(host, 'MDB-3').flatMap((g) => [...[...g.querySelectorAll('text')].map(boxOf), ...[...g.querySelectorAll('rect')].map(rectOf)]);
-      expect(left.length).toBeGreaterThan(3);
-      for (const a of left) for (const b of right) expect(overlaps(a, b), JSON.stringify({ a, b })).toBe(false);
-    });
-  }
+  it(`keeps one panel's supply and earth-pit labels clear of the next`, () => {
+    const host = drawn(fresh());
+    const left = parts(host, 'MDB-2').flatMap((g) => [...g.querySelectorAll('text')].map(boxOf));
+    const right = parts(host, 'MDB-3').flatMap((g) => [...[...g.querySelectorAll('text')].map(boxOf), ...[...g.querySelectorAll('rect')].map(rectOf)]);
+    expect(left.length).toBeGreaterThan(3);
+    for (const a of left) for (const b of right) expect(overlaps(a, b), JSON.stringify({ a, b })).toBe(false);
+  });
 });
 
 describe('breaking-capacity labels on an assumed source fault level', () => {
   const weak = (p: Project): Project => ({ ...p, feeders: p.feeders.map((f) => ({ ...f, breakerIcuKa: 4 })) });
   const bare = (p: Project): Project => ({ ...p, boards: p.boards.map((b) => (b.upstreamId ? b : { ...b, sourceKva: undefined, sourceImpedancePct: undefined })) });
-  const sub = (p: Project) => p.boards.find((b) => b.upstreamId)!;
+  const sub = (p: Project) => ({ ...p.boards.find((b) => b.upstreamId)!, incomerDevice: 'MCCB' as const });
   it('a placeholder fault level is not called a short Icu, in the incomer label or on the SLD tags', () => {
     const assumed = weak(bare(sampleProject));
     expect(incomerTexts(assumed, sub(assumed))?.low).toBe(false);
@@ -172,5 +169,17 @@ describe('breaking-capacity labels on an assumed source fault level', () => {
     const real = weak(sampleProject);
     expect(incomerTexts(real, sub(real))?.low).toBe(true);
     expect(drawn(real).textContent).toContain('✕ Icu');
+  });
+});
+
+describe('incomer breaking capacity', () => {
+  const smdb = sampleProject.boards.find((b) => b.id === 'SMDB-GF')!;
+  const texts = (incomerDevice: Board['incomerDevice']) => incomerTexts(sampleProject, { ...smdb, incomerDevice })!;
+  it('is printed for a breaker that trips', () => {
+    for (const d of ['MCCB', 'ACB'] as const) expect(texts(d).icu).toMatch(/^Icu \d+ kA/);
+  });
+  it('is not printed for an isolator or a non-automatic breaker, which do not break a fault', () => {
+    for (const d of ['ISOL', 'MCCB-NA'] as const) expect(texts(d)).toEqual({ device: expect.stringMatching(d === 'ISOL' ? /ISOLATOR$/ : /MCCB \(NA\)$/), low: false });
+    expect(texts(undefined).icu).toBeUndefined(); // an SMDB's default incomer is non-automatic
   });
 });

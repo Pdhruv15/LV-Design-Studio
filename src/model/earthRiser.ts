@@ -2,6 +2,7 @@ import type { Board, EarthRiserDef, Feeder, Project } from '../types';
 import { boardsInSupplyOrder } from '../calc/summary';
 import { cpcOf } from '../calc/cableTable';
 import { runsOf } from '../calc/electrical';
+import { cableTypeOf } from './cableTypes';
 import { floorList, levelKey, type Floor } from './levels';
 import { earthingLayout, metName, type EarthLayout } from './earthingPlan';
 
@@ -36,6 +37,8 @@ export interface EarthRiserBoard {
   feeder?: Feeder;
   /** Conductor from this panel's earth bar: the incoming CPC (mm² Cu). */
   cpcMm2?: number;
+  /** The incoming feeder is a fire-rated cable. */
+  fireRated?: boolean;
   /** Panel whose earth bar this one connects to; absent = the floor earth bar. */
   toBoard?: string;
   /** Riser (id) whose floor earth bar it connects to, when it is not earthed through another panel. */
@@ -131,11 +134,11 @@ export function earthRiserLayout(project: Project, buildingId: string, L: EarthL
     const feeder = project.feeders.find((x) => x.feedsBoardId === b.id && x.boardId === b.upstreamId);
     const sameFloor = parent && parent.upstreamId && floorOf.get(parent.id)?.key === f.key;
     const row = rowOf.get(f.key)!;
-    if (sameFloor) { row.boards.push({ board: b, feeder, cpcMm2: feeder ? cpcOf(feeder) : undefined, toBoard: parent!.id }); continue; }
+    if (sameFloor) { row.boards.push({ board: b, feeder, cpcMm2: feeder ? cpcOf(feeder) : undefined, fireRated: !!feeder && cableTypeOf(project, feeder).fireRated, toBoard: parent!.id }); continue; }
     if (!row.febs.length) { more.noRiser.push(b.id); continue; }
     const chosen = b.earthRiser && row.febs.find((x) => x.riser === b.earthRiser);
     if (b.earthRiser && !chosen && defs.some((d) => d.id === b.earthRiser)) more.wrongRiser.push(b.id);
-    row.boards.push({ board: b, feeder, cpcMm2: feeder ? cpcOf(feeder) : undefined, riser: (chosen || row.febs[0]).riser });
+    row.boards.push({ board: b, feeder, cpcMm2: feeder ? cpcOf(feeder) : undefined, fireRated: !!feeder && cableTypeOf(project, feeder).fireRated, riser: (chosen || row.febs[0]).riser });
   }
   // A panel earthed through one on no riser is not drawn either.
   for (const r of rows) {
@@ -248,11 +251,65 @@ export function riserPages(L: EarthRiserLayout): RiserRow[][] {
   return out;
 }
 
-/** Floor earthing sheets: one per floor with panels; style 'typical': one per run of floors with the same earthing. */
+/** Letter and number of a numbered level: L03 → L, 3; undefined for GF, RF and the like. */
+const levelNo = (f: Floor) => { const m = /^([A-Z])0*(\d+)$/.exec(f.tag); return m ? { letter: m[1], n: m[2] } : undefined; };
+/** A name with one number that is the level's written as xx: SMDB-L03 → SMDB-Lxx, DB-3-3 → DB-xx-3 or DB-3-xx. The level's own tag first. */
+function levelNames(name: string, f: Floor): string[] {
+  const no = levelNo(f);
+  if (!no) return [];
+  const out: string[] = [];
+  for (const re of [new RegExp(`(?<=${no.letter})0*${no.n}(?!\\d)`, 'g'), new RegExp(`(?<!\\d)0*${no.n}(?!\\d)`, 'g')])
+    for (const m of name.matchAll(re)) out.push(`${name.slice(0, m.index)}xx${name.slice(m.index + m[0].length)}`);
+  return out;
+}
+/** The panels of floors with the same earthing under one name each, xx for the level number (SMDB-Lxx, DB-Lxx-1);
+ * undefined when the names do not follow the level number, or the levels are of different kinds (B1 and L01). */
+export function typicalNames(floors: EarthRiserFloor[]): string[] | undefined {
+  if (new Set(floors.map((f) => levelNo(f.floor)?.letter)).size !== 1) return undefined;
+  const out: string[] = [];
+  for (let i = 0; i < floors[0].boards.length; i++) {
+    const all = floors.map((f) => levelNames(f.boards[i]?.board.id ?? '', f.floor));
+    const name = all[0].find((x) => all.every((o) => o.includes(x)));
+    if (!name) return undefined;
+    out.push(name);
+  }
+  return out;
+}
+/** Runs of consecutive floors (as grouped) in short: L1–L14, L16–L30. */
+export function floorRuns(L: EarthRiserLayout, floors: EarthRiserFloor[]): EarthRiserFloor[][] {
+  const out: EarthRiserFloor[][] = [];
+  for (const f of floors) {
+    const last = out[out.length - 1];
+    if (last && floorIndex(L, last[last.length - 1].floor.key) === floorIndex(L, f.floor.key) - 1) last.push(f); else out.push([f]);
+  }
+  return out;
+}
+
+/** Floor earthing sheets: one per floor with panels; style 'typical': one per set of floors with the same earthing, also
+ * when other floors lie between them, as long as one name with the level number stands for each panel. */
 export function floorGroups(L: EarthRiserLayout): RiserRow[] {
   const withPanels = L.floors.filter((f) => f.boards.length);
   if (L.style !== 'typical') return withPanels.map((f) => rowOf(L, [f]));
-  return runs({ ...L, lvFloor: undefined, risers: [], floors: withPanels }).map((r) => rowOf(L, r));
+  // Also the runs and the fire rating of each feeder: the sheet prints them for the whole group.
+  const same = (f: EarthRiserFloor) => JSON.stringify([
+    (JSON.parse(floorSignature(f)) as unknown[]).slice(1), f.boards.map((b) => [b.feeder ? runsOf(b.feeder) : 1, !!b.fireRated])
+  ]);
+  const groups: { sig: string; floors: EarthRiserFloor[] }[] = [];
+  for (const r of runs({ ...L, lvFloor: undefined, risers: [], floors: withPanels })) {
+    let part: { sig: string; floors: EarthRiserFloor[] } | undefined;
+    for (const f of r) { // a run splits where the feeders differ
+      const sig = same(f);
+      if (part && part.sig === sig) { part.floors.push(f); continue; }
+      part = groups.find((g) => g.sig === sig && typicalNames([...g.floors, ...r.filter((x) => same(x) === sig)]));
+      if (part) part.floors.push(f); else groups.push(part = { sig, floors: [f] });
+    }
+  }
+  return groups.map((g) => {
+    const rs = floorRuns(L, g.floors);
+    if (rs.length < 2) return rowOf(L, g.floors);
+    const label = rs.map((r) => [r[0], r[r.length - 1]].slice(0, r.length).map((f) => levelLabel(f.floor)).join(' TO ')).join(', ');
+    return { ...rowOf(L, g.floors), label: `TYPICAL ${label}` };
+  });
 }
 
 /** Titles of a building's earth riser sheets and floor earthing sheets. */

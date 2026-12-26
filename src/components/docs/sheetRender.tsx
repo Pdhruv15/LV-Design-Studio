@@ -8,6 +8,7 @@ import { buildAnnotations, SHEET_LAYERS } from '../../diagram/annotations';
 import { printableSvg } from '../../diagram/exportSvg';
 import { autoSize, drawable, drawnProject, earthingSheetOf, furnitureOf, isMvView, mainSheetNos, RISER_DIAG_SIDE_MM, RISER_SIDE_MM, minMmPerPx, fromSheetLabels, scaleOn, sheetReserveMm, sheetRev, type DrawingSet, type DrawingSheet, type SheetSize } from '../../model/drawingSet';
 import { borderOf } from '../../model/titleBlock';
+import type { DrawnProject } from '../../diagram/separateBoards';
 import { buildSldSheetHtml, legendColsFor, legendColumnFits, SIDE_MM, sideInnerMm, stripInnerMm, type SheetInfo } from '../../docs/sldSheet';
 import { legendHeightMm, stringLegendSvg, stripColumns, type LegendItem } from '../../diagram/legendLayout';
 import { legendEntries } from '../../diagram/IecSymbols';
@@ -121,7 +122,7 @@ export const sheetInfo = (set: DrawingSet, s: DrawingSheet, i: number): SheetInf
 
 /** The symbol legend of what's drawn on this sheet, as printable SVG drawn for the legend column's inner width (mm). */
 async function legendOf(drawing: Project, widthMm: number, textMm?: number, cols = 1): Promise<string> {
-  if (drawing.drawing?.symbols === 'simple' || drawing.drawing?.legend === false) return '';
+  if (drawing.drawing?.legend === false) return '';
   const host = document.createElement('div');
   host.style.cssText = 'position:fixed;left:-30000px;top:0;pointer-events:none';
   document.body.appendChild(host);
@@ -160,7 +161,7 @@ const baseSideOf = (s: DrawingSheet) => (s.kind === 'riser' ? (s.riserStyle === 
 const legendColMm = (s: DrawingSheet) => sideInnerMm(baseSideOf(s));
 /** The labels of a sheet's legend, for its height before it is drawn (the DB riser's legend keeps its own column). */
 function legendLabels(project: Project, set: DrawingSet, s: DrawingSheet): string[] {
-  if (s.kind === 'system') return project.drawing?.symbols === 'simple' || project.drawing?.legend === false ? [] : legendEntries(drawnProject(project, set, s)).map((e) => e.label);
+  if (s.kind === 'system') return project.drawing?.legend === false ? [] : legendEntries(drawnProject(project, set, s)).map((e) => e.label);
   if (s.kind === 'riser' && s.buildingId && s.riserStyle !== 'byLevel') {
     const used = s.riserStyle === 'feeders' ? feederRiserLayout(project, s.buildingId).used : riserLayout(project, s.buildingId).used;
     return (s.riserStyle === 'feeders' ? FEEDER_RISER_LEGEND : RISER_LEGEND).filter((e) => used.has(e.key)).map((e) => e.label);
@@ -186,14 +187,16 @@ export async function sheetHtml(project: Project, set: DrawingSet, s: DrawingShe
   if (s.kind === 'legend') {
     // The set's legend sheet: every symbol of the project's SLD across the sheet, the abbreviations of the whole SLD,
     // the general notes; A3 unless chosen, A2 when the legend would take more than half of A3.
-    const whole = { ...s, kind: 'system' as const, boards: project.boards.map((b) => b.id) };
+    const whole = { ...s, kind: 'system' as const, arrangement: 'joined' as const, boards: project.boards.map((b) => b.id) };
+    // With the symbols of the boards that a sheet's ways lead to without drawing them.
+    const every: DrawnProject = { ...project, elsewhere: Object.assign({}, ...set.sheets.filter((x) => x.kind === 'system' && !isMvView(x)).map((x) => drawnProject(project, set, x).elsewhere)) };
     const drawn = await renderSheet(project, set, whole, run, false);
     const abbr = project.drawing?.abbreviations === false ? [] : abbreviationsIn(drawn?.svg ?? '');
-    const labels = legendLabels(project, set, whole);
+    const labels = project.drawing?.legend === false ? [] : legendEntries(every).map((e) => e.label);
     const innerOf = (size: SheetSize) => SHEET_MM[size].w - 30 - 6 - 4;
     const tall = legendHeightMm(labels, innerOf('A3'), tm, stripColumns(innerOf('A3'))) > 0.5 * (SHEET_MM.A3.h - 70);
     const size: SheetSize = s.size === 'auto' ? (tall ? 'A2' : 'A3') : s.size;
-    const legendSvg = labels.length ? await legendOf(project, innerOf(size), tm, stripColumns(innerOf(size))) : '';
+    const legendSvg = labels.length ? await legendOf(every, innerOf(size), tm, stripColumns(innerOf(size))) : '';
     const info = fullSheetInfo(project, set, s, false, legendSvg, withMarkups);
     info.legendSheet = true; info.abbreviations = abbr;
     return { html: buildSldSheetHtml(project, '', size, info), size, fits: true, columnFits: true, refs: false, svg: '', legendSvg, info };

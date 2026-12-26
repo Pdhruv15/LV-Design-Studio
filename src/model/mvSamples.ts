@@ -1,11 +1,11 @@
-import { newProject, type Board, type BusTie, type Feeder, type LoadType, type MvLoop, type Project, type Rmu } from '../types';
+import { newProject, type Board, type BusTie, type Feeder, type LoadType, type MvLoop, type MvLoopSection, type Project, type Rmu } from '../types';
 import { applyAllRecommendations } from '../calc/sizing';
 import { applyStartLevel } from './startLevel';
 import { fixed } from './startSamples';
 
 /** The MV network samples in docs/samples/mv-networks, one project per network type, made with fixed ids and dates so the
  * files can be compared byte for byte (mvSamples.test.ts); `npm run samples` writes them again. Every figure is a typical
- * value to edit. Closed ring, primary selective and mesh are not here: the app cannot calculate them yet
+ * value to edit. Mesh is not here: the app cannot calculate it yet
  * (docs/notes/Future development/MV network types - what the app needs - 2026-12-24.md). */
 export interface MvSample { file: string; project: Project }
 
@@ -95,8 +95,42 @@ function secondarySelective(): Project {
     { txs, rmus, ties, loops: [loop('FEEDER-A', 'Feeder A', 3000, 'radial'), loop('FEEDER-B', 'Feeder B', 3000, 'radial')] });
 }
 
+/** 1 closed ring of 8 substations, every switch closed, with the cable between the RMUs entered: two sections of a smaller
+ * size with their own rating, and two left blank to take an equal share of the ring's length. */
+function closedRing(): Project {
+  const txs: Tx[] = [], rmus: Rmu[] = [];
+  for (let i = 1; i <= 8; i++) {
+    const n = two(i);
+    rmus.push(rmu(`RMU-${n}`, 'RING-1', 'RRT'));
+    txs.push({ id: `MDB-${n}`, substation: `SS-${n}`, rmu: `RMU-${n}`, share: [1, 0.95, 1.05, 0.9][i % 4] });
+  }
+  const at = (i: number) => (i < 1 || i > 8 ? '' : `RMU-${two(i)}`);
+  const sec = (i: number, lengthM: number, cable?: Pick<MvLoopSection, 'csaMm2' | 'metal' | 'ratedA'>): MvLoopSection => ({ from: at(i - 1), to: at(i), lengthM, ...cable });
+  return network('sample-mv-closed-ring', 'MV sample 4 — Closed ring network',
+    'One ring of eight substations with every switch closed, so both ends of the supply feed it at once. The current each way follows the cable between the RMUs (MV side → Grid & generators → RING SECTIONS). A closed ring needs ring breakers with directional or differential protection, which the app does not calculate. The rated currents of the sections are assumptions to replace.',
+    { txs, rmus, loops: [{ ...loop('RING-1', 'Ring 1', 5000, 'closed-ring'), sections: [
+      sec(1, 800), sec(2, 450), sec(4, 700, { csaMm2: 150, metal: 'cu', ratedA: 300 }), sec(5, 350), sec(7, 600), sec(8, 500, { csaMm2: 185, metal: 'cu', ratedA: 340 }), sec(9, 750)
+    ] }] });
+}
+
+/** 6 substations on two radial feeders from one busbar, each RMU with the other feeder as its alternate. Feeder 2 arrives
+ * from the far end (ORDER reverse). */
+function primarySelective(): Project {
+  const txs: Tx[] = [], rmus: Rmu[] = [];
+  for (let i = 1; i <= 6; i++) {
+    const n = two(i), own = i <= 3 ? 'FEEDER-1' : 'FEEDER-2';
+    rmus.push(rmu(`RMU-${n}`, own, 'RRT', { altLoopId: own === 'FEEDER-1' ? 'FEEDER-2' : 'FEEDER-1' }));
+    txs.push({ id: `MDB-${n}`, substation: `SS-${n}`, rmu: `RMU-${n}`, share: [1, 0.95, 1.05][i % 3] });
+  }
+  return network('sample-mv-primary-selective', 'MV sample 5 — Primary selective network',
+    'Six substations on two radial feeders. Each RMU takes one feeder at a time, with the other as its alternate (interlocked). When a feeder is lost its substations change over, so the remaining feeder carries all six. Both cables of a feeder land on one switch terminal: check that with the RMU maker.',
+    { txs, rmus, loops: [loop('FEEDER-1', 'Feeder 1', 3000, 'radial'), { ...loop('FEEDER-2', 'Feeder 2', 3000, 'radial'), reverse: true }] });
+}
+
 export const mvSamples = (): MvSample[] => [
   { file: '01-radial.lvds', project: radial() },
   { file: '02-open-ring.lvds', project: openRing() },
-  { file: '03-secondary-selective.lvds', project: secondarySelective() }
+  { file: '03-secondary-selective.lvds', project: secondarySelective() },
+  { file: '04-closed-ring.lvds', project: closedRing() },
+  { file: '05-primary-selective.lvds', project: primarySelective() }
 ];

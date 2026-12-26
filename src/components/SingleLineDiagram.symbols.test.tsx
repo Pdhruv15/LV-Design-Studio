@@ -3,7 +3,8 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import SingleLineDiagram from './SingleLineDiagram';
 import { sampleProject } from '../data/sampleProject';
 import { evaluateProject } from '../calc/electrical';
-import type { Project } from '../types';
+import { onSld } from '../model/sldScope';
+import type { Project, SpareWay } from '../types';
 
 /** The Board view draws each circuit's library symbol just above its card. */
 const results = evaluateProject(sampleProject);
@@ -55,4 +56,17 @@ describe('Board view: a main board\'s incoming supply', () => {
     expect([draw(sampleProject), draw()].every((svg) => svg.includes('>11 kV incoming</text>'))).toBe(true);
     expect(draw({ ...sampleProject, gridSources: [{ id: 'G', name: 'G', kv: 22 }] })).toContain('>22 kV incoming</text>');
   });
+});
+
+describe('Board view: way count of the final circuits box', () => {
+  const db = sampleProject.boards.find((b) => b.id === 'DB-GF1')!;
+  const own = results.filter((r) => r.feeder.boardId === db.id && !onSld(r.feeder)).slice(0, 7);
+  const draw = (spareWays?: SpareWay[]) => renderToStaticMarkup(<SingleLineDiagram board={{ ...db, spareWays }} project={sampleProject} results={own} selected={null} onSelect={() => {}} />);
+  it('counts spares with the circuits: 7 circuits and 2 spares are 9 ways', () => {
+    const svg = draw([{ id: 'sp1', kind: 'spare', phase: 'R', way: 20, ratingA: 20 }, { id: 'sp2', kind: 'space', phase: 'Y', way: 20, ratingA: 20 }]);
+    expect(own).toHaveLength(7);
+    expect(svg).toContain('>9 ways</text>');
+    expect(svg).toContain('>7 circuits · ');
+  });
+  it('is the circuits alone without spares', () => expect(draw()).toContain('>7 ways</text>'));
 });

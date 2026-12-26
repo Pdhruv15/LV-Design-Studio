@@ -12,7 +12,7 @@ vi.mock('../../util/files', async (orig) => ({
   saveText: async (name: string, text: string) => { saved.push({ name, text }); return `C:/specs/${name}`; }
 }));
 import { sampleProject } from '../../data/sampleProject';
-import { starterSpec } from '../../model/specDoc';
+import { starterSpec } from '../../model/specStarter';
 import type { Project } from '../../types';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -27,7 +27,15 @@ const render = (p: Project) => { last = p; act(() => root.render(<SpecPage proje
 const tool = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('.prb button')].find((b) => (b.getAttribute('aria-label') ?? b.textContent) === label)!;
 const press = (label: string) => act(() => tool(label).click());
 const tabTo = (name: string) => act(() => [...document.querySelectorAll<HTMLButtonElement>('.prb-tab')].find((t) => t.textContent === name)!.click());
-const sectionButton = (title: string) => [...document.querySelectorAll<HTMLButtonElement>('.spx-sec button')].find((b) => b.textContent?.endsWith(title))!;
+const groupHead = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('.spx-grp-h')].find((b) => b.querySelector('.spx-grp-n')!.textContent === name)!;
+const shown = () => [...document.querySelectorAll('.spx-sec-t')].map((x) => x.textContent);
+/** The section's button in the list, its group opened first when it is closed. */
+const sectionButton = (title: string) => {
+  const at = () => [...document.querySelectorAll<HTMLButtonElement>('.spx-sec button')].find((b) => b.textContent?.endsWith(title));
+  for (let i = 0; !at() && i < document.querySelectorAll('.spx-grp-h').length; i++) { const h = document.querySelectorAll<HTMLButtonElement>('.spx-grp-h')[i]; if (h.getAttribute('aria-expanded') === 'false') act(() => h.click()); }
+  return at()!;
+};
+const clickSection = (title: string) => { const b = sectionButton(title); act(() => b.click()); };
 const lines = () => [...document.querySelectorAll<HTMLDivElement>('.spx-line')];
 const paper = () => document.querySelector('.spx-paper')!.textContent ?? '';
 const edit = (text: string) => { const ta = document.querySelector<HTMLTextAreaElement>('.spx-line textarea')!; act(() => { ta.value = text; ta.setSelectionRange(text.length, text.length); ta.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); }); };
@@ -40,14 +48,14 @@ describe('Specification page', () => {
     expect(paper()).toContain(`electrical installation for ${sampleProject.name}`);
     expect(lines()[0].textContent).toBe('1.1Scope');
     expect(lines()[1].textContent!.startsWith('1.1.1')).toBe(true);
-    expect(document.querySelectorAll('.spx-sec').length).toBe(10);
+    expect(shown()).toEqual(['General requirements']);
     expect(changes).toBe(0);
   });
 
   it('a value from the project is shaded; one the project lacks is DATA REQUIRED and counted', () => {
     const p: Project = { ...sampleProject, boards: sampleProject.boards.map((b) => ({ ...b, busbarMaterial: undefined, ipRating: undefined, busbarIcwKa: undefined })), lightning: undefined, earthingPlan: undefined };
     render(p);
-    act(() => sectionButton('LV switchboards').click());
+    clickSection('LV switchboards');
     expect(document.querySelectorAll('.spx-paper .spx-f').length).toBeGreaterThan(2);
     expect([...document.querySelectorAll('.spx-paper .spx-m')].map((m) => m.textContent)).toEqual(['DATA REQUIRED: Short-time withstand (1 s)', 'DATA REQUIRED: Degree of protection', 'DATA REQUIRED: Busbar material']);
     expect(document.querySelector('.spx-strip .bad')!.textContent).toContain('missing');
@@ -59,15 +67,83 @@ describe('Specification page', () => {
     expect(sectionButton('Structured cabling').textContent).toBe('–Structured cabling');
     act(() => document.querySelector<HTMLInputElement>('input[aria-label="Include Fire alarm"]')!.click());
     expect(spec().sections.find((s) => s.title === 'Fire alarm')!.included).toBe(true);
-    expect(sectionButton('Fire alarm').textContent).toBe('8Fire alarm');
-    expect(document.querySelector('.spx-strip')!.textContent).toContain('8 of 10 sections included');
+    expect(sectionButton('Fire alarm').textContent).toBe('11Fire alarm');
+    expect(document.querySelector('.spx-strip')!.textContent).toContain('12 of 19 sections included');
+  });
+
+  describe('the section list in groups', () => {
+    const find = (v: string) => act(() => {
+      const el = document.querySelector<HTMLInputElement>('input[aria-label="Find a section"]')!;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, v);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const step = (way: 'Previous' | 'Next') => document.querySelector<HTMLButtonElement>(`button[aria-label^="${way} section"]`);
+
+    it('opens one group at a time, closes on a second click, and saves nothing', () => {
+      render(sampleProject);
+      act(() => groupHead('LV distribution').click());
+      expect(shown()).toEqual(['LV switchboards', 'Distribution boards', 'Motor control centres', 'Busbar trunking']);
+      act(() => groupHead('ELV systems').click());
+      expect(shown()).toEqual(['Fire alarm', 'CCTV and access control', 'Structured cabling']);
+      expect(groupHead('ELV systems').textContent).toBe('ELV systems0 of 3');
+      act(() => groupHead('ELV systems').click());
+      expect(shown()).toEqual([]);
+      expect(changes).toBe(0);
+    });
+
+    it('counts the missing values of a group', () => {
+      render(sampleProject);
+      expect(groupHead('General').querySelector('.spx-grp-b')).toBeNull();
+      expect(groupHead('LV distribution').querySelector('.spx-grp-b')!.textContent).toBe('1');
+      expect(groupHead('Earthing and lightning').querySelector('.spx-grp-b')!.textContent).toBe('4');
+    });
+
+    it('finds a section by its title in every group; choosing it clears the search', () => {
+      render(sampleProject);
+      find('cab');
+      expect(shown()).toEqual(['Cables and wiring', 'Cable containment', 'Structured cabling']);
+      clickSection('Structured cabling');
+      expect(paper()).toContain('Structured cabling');
+      expect(document.querySelector<HTMLInputElement>('input[aria-label="Find a section"]')!.value).toBe('');
+      expect(groupHead('ELV systems').getAttribute('aria-expanded')).toBe('true');
+      find('zzz');
+      expect(document.querySelector('.spx-secs')!.textContent).toContain('No section has “zzz” in its title.');
+    });
+
+    it('previous and next go through the included sections and open their group', () => {
+      render(sampleProject);
+      expect(step('Previous')).toBeNull();
+      act(() => step('Next')!.click());
+      expect(paper()).toContain('2 Distribution transformers');
+      expect(groupHead('Supply and MV').getAttribute('aria-expanded')).toBe('true');
+      clickSection('Testing, commissioning and handover');
+      expect(step('Next')).toBeNull();
+      act(() => step('Previous')!.click());
+      expect(paper()).toContain('10 Lighting and emergency lighting'); // the ELV sections between are not included;
+    });
+
+    it('a new section is listed in the open group, and moves when its title says another', () => {
+      render(sampleProject);
+      act(() => groupHead('LV distribution').click());
+      tabTo('File');
+      press('Add section');
+      const name = (v: string) => { const el = document.querySelector<HTMLInputElement>('input[aria-label="Section title"]')!; act(() => { el.value = v; el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); }); };
+      name('Special assemblies');
+      expect(shown()).toEqual(['LV switchboards', 'Distribution boards', 'Motor control centres', 'Busbar trunking', 'Special assemblies']);
+      act(() => groupHead('LV distribution').click());
+      press('Rename section'); // opens the group again to show the box
+      name('UPS systems');
+      expect(shown().filter((t) => t === 'UPS systems')).toHaveLength(2); // the starter's own, and this one
+      expect(groupHead('Supply and MV').getAttribute('aria-expanded')).toBe('true');
+      expect(spec().sections[19].title).toBe('UPS systems');
+    });
   });
 
   it('a section that is not included can still be read and edited, and says so', () => {
     render(sampleProject);
-    act(() => sectionButton('Fire alarm').click());
+    clickSection('Fire alarm');
     expect(paper()).toContain('This section is not included in the specification');
-    expect(lines().length).toBe(1);
+    expect(lines().length).toBe(starterSpec().sections.find((s) => s.title === 'Fire alarm')!.clauses.length);
   });
 
   it('click a clause to edit its wording; the field stays a field', () => {
@@ -107,7 +183,7 @@ describe('Specification page', () => {
     press('Move up');
     expect(spec().sections[0].clauses[1].kind).toBe('note');
     press('Delete clause');
-    expect(spec().sections[0].clauses.map((c) => c.text)).toEqual(starterSpec().sections[0].clauses.map((c) => c.text));
+    expect(spec().sections[0].clauses.map((c) => c.text)).toEqual(starterSpec(sampleProject).sections[0].clauses.map((c) => c.text));
     expect(tool('Delete clause').disabled).toBe(true);
     press('Undo');
     expect(undo).toHaveBeenCalledTimes(1);
@@ -119,14 +195,14 @@ describe('Specification page', () => {
     press('Add section');
     const input = document.querySelector<HTMLInputElement>('input[aria-label="Section title"]')!;
     act(() => { input.value = 'Standby generator'; input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
-    expect(spec().sections.map((s) => s.title)[10]).toBe('Standby generator');
+    expect(spec().sections.map((s) => s.title)[19]).toBe('Standby generator');
     expect(paper()).toContain('No clauses yet');
     press('Move section up');
-    expect(spec().sections.map((s) => s.title)[9]).toBe('Standby generator');
+    expect(spec().sections.map((s) => s.title)[18]).toBe('Standby generator');
     press('Delete section');
-    expect(spec().sections.length).toBe(10);
+    expect(spec().sections.length).toBe(19);
     press('Starter wording');
-    expect(spec()).toEqual(starterSpec());
+    expect(spec()).toEqual(starterSpec(sampleProject));
     expect(status[0]).toContain('starter wording is back');
   });
 
@@ -134,7 +210,7 @@ describe('Specification page', () => {
     render(sampleProject);
     for (const label of ['Paste', 'Bold', 'Find and replace', 'Bullets']) expect(tool(label).disabled).toBe(true);
     expect(tool('Paste').title).toBe('Comes in a later stage');
-    expect([...document.querySelectorAll<HTMLButtonElement>('.prb-tab')].filter((t) => t.disabled).map((t) => t.textContent)).toEqual(['Insert']);
+    expect([...document.querySelectorAll<HTMLButtonElement>('.prb-tab')].filter((t) => t.disabled)).toEqual([]);
     expect(document.querySelector<HTMLSelectElement>('select[aria-label="Insert field"]')!.disabled).toBe(true);
   });
 
@@ -148,7 +224,7 @@ describe('Specification page', () => {
     tabTo('File');
     await act(async () => { tool('Export PDF').click(); await vi.waitFor(() => expect(saved.length).toBe(2)); });
     expect(saved[1].name).toMatch(/Electrical-specification\.pdf$/);
-    expect(saved[1].html).toContain('<h2>2 LV switchboards</h2>');
+    expect(saved[1].html).toContain('<h2>4 LV switchboards</h2>');
     expect(saved[1].html).toContain('DATA REQUIRED: Busbar material');
   });
 
@@ -183,7 +259,7 @@ describe('Specification page', () => {
     expect(spec().sections[0].appendix).toBe(true);
     expect(sectionButton('General requirements').textContent).toBe('AGeneral requirements');
     expect(paper()).toContain('Appendix A — General requirements');
-    expect(sectionButton('LV switchboards').textContent).toBe('1LV switchboards');
+    expect(sectionButton('LV switchboards').textContent).toBe('3LV switchboards');
     press('Appendix');
     expect(sectionButton('General requirements').textContent).toBe('1General requirements');
   });
@@ -195,7 +271,7 @@ describe('Specification page', () => {
       Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(el, v);
       el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }));
     });
-    const now = () => last.spec ?? starterSpec();
+    const now = () => last.spec ?? starterSpec(last);
     const click = (label: string) => act(() => [...document.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent!.trim() === label || b.getAttribute('aria-label') === label)!.click());
 
     it('saves a heading with its clauses as a template and adds it in another section', () => {
@@ -213,11 +289,11 @@ describe('Specification page', () => {
       expect(card('Templates')!.textContent).toContain('Scope wording');
       expect(JSON.parse(localStorage.getItem('lvds.specTemplates')!)).toHaveLength(1);
       // use it in the second section
-      act(() => sectionButton('LV switchboards').click());
-      const before = now().sections[1].clauses.length;
+      clickSection('LV switchboards');
+      const before = now().sections[7].clauses.length;
       click('Use template Scope wording');
-      expect(now().sections[1].clauses.length).toBe(before + under);
-      expect(now().sections[1].clauses[before].text).toBe(now().sections[0].clauses[0].text);
+      expect(now().sections[7].clauses.length).toBe(before + under);
+      expect(now().sections[7].clauses[before].text).toBe(now().sections[0].clauses[0].text);
       expect(new Set(now().sections.flatMap((x) => x.clauses.map((c) => c.id))).size).toBe(now().sections.reduce((n, x) => n + x.clauses.length, 0));
       click('Delete template Scope wording');
       expect(card('Templates')!.textContent).toContain('No templates yet');
@@ -420,6 +496,7 @@ describe('Specification page', () => {
 
     it('edits a cell and the caption, adds and deletes rows and columns, and turns the header row off', () => {
       render(sampleProject);
+      tabTo('Insert');
       press('Add table');
       const table = () => spec().sections[0].clauses.find((x) => x.kind === 'table')!;
       expect(table().table!.rows).toEqual([['', '', ''], ['', '', ''], ['', '', '']]);
@@ -439,12 +516,14 @@ describe('Specification page', () => {
       act(() => document.querySelector<HTMLInputElement>('.spx-blk-tools input[type="checkbox"]')!.click());
       expect(table().table!.header).toBe(false);
       expect(document.querySelector('.spx-tb th')).toBeNull();
+      tabTo('Home');
       expect(tool('Clause heading').disabled).toBe(true);
       expect(tool('Indent').disabled).toBe(true);
     });
 
     it('copies one of the project sheets in as a table', () => {
       render({ ...sampleProject, sheets: { sheets: [{ id: 'SH1', name: 'Loads', cells: { A1: 'Load', B1: 'kW', A2: 'Total', B2: '=40+2' }, styles: {}, widths: {}, rows: 40, cols: 12 }] } } as Project);
+      tabTo('Insert');
       act(() => { const sel = document.querySelector<HTMLSelectElement>('select[aria-label="Table from sheet"]')!; sel.value = 'SH1'; sel.dispatchEvent(new Event('change', { bubbles: true })); });
       expect(spec().sections[0].clauses.find((x) => x.kind === 'table')!.table!.rows).toEqual([['Load', 'kW'], ['Total', '42']]);
       expect(status[status.length - 1]).toContain('sheet Loads: 2 × 2');
@@ -534,5 +613,234 @@ describe('Specification page', () => {
       render({ ...sampleProject, spec: { ...starterSpec(), setup: { header: ['{{doc.number}}', 'Tender issue', ''] }, info: { number: 'E-9' } } });
       expect(document.querySelector('.spx-head')!.textContent).toBe('E-9Tender issue');
     });
+  });
+});
+
+describe('Specification page — live schedules on the Insert tab', () => {
+  const live = () => spec().sections[0].clauses.find((c) => c.schedule)!;
+  const button = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('.spx-blk-tools button')].find((b) => b.textContent === label)!;
+  const boardCol = () => [...document.querySelectorAll('.spx-tb tr')].slice(1).map((r) => r.children[0].textContent);
+
+  it('puts the board schedule in with its caption, live, and follows the project', () => {
+    render(sampleProject);
+    tabTo('Insert');
+    press('Board schedule');
+    expect(live()).toMatchObject({ kind: 'table', text: 'Board schedule', schedule: { kind: 'boards' } });
+    expect(live().table).toBeUndefined(); // no copy of the rows is kept
+    expect(status[status.length - 1]).toBe('Board schedule added: 5 rows, live: it follows the project');
+    expect(boardCol()).toEqual(['MDB-1', 'SMDB-GF', 'DB-GF1', 'SMDB-FF', 'MCC-1']);
+    expect(document.querySelectorAll('.spx-tb input')).toHaveLength(0);
+    expect(document.querySelector('.spx-live')!.textContent).toBe('Live: follows the project');
+    render({ ...last, boards: last.boards.filter((b) => b.id !== 'MCC-1'), feeders: last.feeders.filter((f) => f.boardId !== 'MCC-1' && f.feedsBoardId !== 'MCC-1') });
+    expect(boardCol()).not.toContain('MCC-1');
+  });
+
+  it('chooses the boards, keeps at least one, and goes back to all', () => {
+    render(sampleProject);
+    tabTo('Insert');
+    press('Load summary');
+    act(() => button('Choose boards…').click());
+    const box = (id: string) => [...document.querySelectorAll('.spx-boards label')].find((l) => l.textContent!.trim() === id)!.querySelector('input')!;
+    for (const id of ['MDB-1', 'SMDB-GF', 'DB-GF1', 'SMDB-FF']) act(() => box(id).click());
+    expect(live().schedule!.boardIds).toEqual(['MCC-1']);
+    expect(boardCol()).toEqual(['MCC-1']);
+    act(() => box('MCC-1').click());
+    expect(live().schedule!.boardIds).toEqual(['MCC-1']);
+    expect(status[status.length - 1]).toContain('keep at least one board');
+    act(() => button('All boards').click());
+    expect(live().schedule).toEqual({ kind: 'loads' });
+  });
+
+  it('changes to a table that can be edited', () => {
+    render(sampleProject);
+    tabTo('Insert');
+    press('Transformer schedule');
+    act(() => button('Change to a table I can edit').click());
+    const c = spec().sections[0].clauses.find((x) => x.kind === 'table')!;
+    expect(c.schedule).toBeUndefined();
+    expect(c.table!.rows[1][0]).toBe('TX-1');
+    expect(document.querySelectorAll('.spx-tb input').length).toBeGreaterThan(0);
+  });
+
+  it('follows a sheet, and says so when the sheet is gone', () => {
+    const sheets = { sheets: [{ id: 'SH1', name: 'Finishes', cells: { A1: 'Panel', A2: 'MDB' }, styles: {}, widths: {}, rows: 40, cols: 12 }] };
+    render({ ...sampleProject, sheets } as Project);
+    tabTo('Insert');
+    act(() => { const sel = document.querySelector<HTMLSelectElement>('select[aria-label="Live table from sheet"]')!; sel.value = 'SH1'; sel.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect(live().schedule).toEqual({ kind: 'sheet', sheetId: 'SH1', sheetName: 'Finishes' });
+    render({ ...last, sheets: { sheets: [] } } as unknown as Project);
+    expect(document.querySelector('.spx-tb .spx-m')!.textContent).toBe('DATA REQUIRED: the sheet “Finishes” is no longer in the project');
+    expect(button('Change to a table I can edit').disabled).toBe(true);
+    expect(document.querySelector('.spx-strip .bad')!.textContent).toContain('Sheet Finishes');
+  });
+});
+
+describe('Specification page — Match project on the Review tab', () => {
+  const matchCard = () => document.querySelector<HTMLElement>('section[aria-label="Match the sections to the project"]');
+  const checkbox = (title: string) => document.querySelector<HTMLInputElement>(`input[aria-label="Match ${title}"]`)!;
+  const panelBtn = (startsWith: string) => [...matchCard()!.querySelectorAll<HTMLButtonElement>('.spx-blk-tools button')].find((b) => b.textContent!.startsWith(startsWith))!;
+
+  it('opens the panel, sets default ticks, applies chosen rows in one save, preserves wording, and clears the summary count', () => {
+    const base = starterSpec(sampleProject);
+    // Custom wording in General requirements, Distribution transformers unticked, Solar PV removed,
+    // Standby generators ticked (absent in sampleProject), Cable containment ticked (no trays).
+    const custom = {
+      ...base,
+      sections: base.sections
+        .filter((s) => s.id !== 'S6')
+        .map((s) => (s.id === 'S1'
+          ? { ...s, clauses: [{ id: 'C1', kind: 'clause' as const, text: 'Office wording stays.' }] }
+          : s.id === 'S3' ? { ...s, included: false }
+            : s.id === 'S4' ? { ...s, included: true } : s))
+    };
+    render({ ...sampleProject, spec: custom });
+
+    // Summary line shows the count of match rows (2 add/tick + 2 untick = 4).
+    expect(document.querySelector('.spx-strip')!.textContent).toContain('Match project: 4 to look at');
+
+    // Open the panel on the Review tab; Revisions and Changes cards are replaced while open.
+    tabTo('Review');
+    expect(document.querySelector('section[aria-label="Revisions"]')).not.toBeNull();
+    press('Match project');
+    expect(matchCard()).not.toBeNull();
+    expect(document.querySelector('section[aria-label="Revisions"]')).toBeNull();
+    expect(document.querySelector('section[aria-label="Changes"]')).toBeNull();
+
+    // Default ticks: add/tick rows start ticked, untick rows start unticked.
+    expect(checkbox('Distribution transformers').checked).toBe(true);
+    expect(checkbox('Solar PV').checked).toBe(true);
+    expect(checkbox('Standby generators and changeover').checked).toBe(false);
+    expect(checkbox('Cable containment').checked).toBe(false);
+    expect(panelBtn('Apply').textContent).toBe('Apply 2 changes');
+    // Untick rows display their section number and title as numbered on the page.
+    expect(matchCard()!.textContent).toContain('In the project, not in the specification');
+    expect(matchCard()!.textContent).toContain('In the specification, not found in the project');
+    expect(matchCard()!.textContent).toContain('2 Standby generators and changeover');
+
+    // Untick one add row (Solar PV) and tick one untick row (Standby generators) -> 2 changes: 1 ticked, 1 unticked.
+    act(() => { checkbox('Solar PV').click(); });
+    act(() => { checkbox('Standby generators and changeover').click(); });
+    expect(panelBtn('Apply').textContent).toBe('Apply 2 changes');
+
+    changes = 0;
+    act(() => { panelBtn('Apply').click(); });
+    expect(changes).toBe(1); // one save only, so one Undo takes it all back
+    expect(status[status.length - 1]).toBe('Sections matched to the project: 1 ticked, 1 unticked (undo to return)');
+    expect(matchCard()).not.toBeNull(); // panel stays open
+    // Wording of untouched sections and unticked sections stays intact.
+    expect(spec().sections.find((s) => s.id === 'S1')!.clauses[0].text).toBe('Office wording stays.');
+    expect(spec().sections.find((s) => s.id === 'S4')!.included).toBe(false);
+    expect(spec().sections.find((s) => s.id === 'S4')!.clauses.length).toBeGreaterThan(0);
+    // Remaining rows: Solar PV (add, reset to ticked after Apply) and Cable containment (untick, starts unticked).
+    expect(checkbox('Solar PV').checked).toBe(true);
+    expect(checkbox('Cable containment').checked).toBe(false);
+    expect(panelBtn('Apply').textContent).toBe('Apply 1 change');
+    expect(document.querySelector('.spx-strip')!.textContent).toContain('Match project: 2 to look at');
+
+    // Tick Cable containment and Apply both remaining rows.
+    act(() => { checkbox('Cable containment').click(); });
+    act(() => { panelBtn('Apply').click(); });
+    expect(changes).toBe(2);
+    expect(status[status.length - 1]).toBe('Sections matched to the project: 1 added, 1 unticked (undo to return)');
+    expect(matchCard()!.textContent).toContain('The sections match the project.');
+    expect(panelBtn('Apply').disabled).toBe(true);
+    expect(document.querySelector('.spx-strip')!.textContent).not.toContain('Match project:');
+
+    // Close restores Revisions and Changes.
+    act(() => { panelBtn('Close').click(); });
+    expect(matchCard()).toBeNull();
+    expect(document.querySelector('section[aria-label="Revisions"]')).not.toBeNull();
+  });
+});
+
+describe('Specification page — Check specification on the Review tab', () => {
+  const checkCard = () => document.querySelector<HTMLElement>('section[aria-label="Check of the specification"]');
+  const filterBtn = (startsWith: string) => [...checkCard()!.querySelectorAll<HTMLButtonElement>('.spx-blk-tools button')].find((b) => b.textContent!.startsWith(startsWith))!;
+
+  it('opens above Revisions and Changes, filters, navigates to a clause, applies fixes in one save, and updates strip and badges', () => {
+    const base = starterSpec(sampleProject);
+    const custom = {
+      ...base,
+      sections: base.sections.map((s) => (s.id === 'S8'
+        ? { ...s, clauses: [{ id: 'C900', kind: 'clause' as const, text: 'The main switchboard shall be rated 2,000 A.' }, ...s.clauses] }
+        : s))
+    };
+    render({ ...sampleProject, spec: custom });
+
+    // Summary strip shows the typed difference before Match project.
+    const strip = document.querySelector('.spx-strip')!.textContent!;
+    expect(strip).toContain('1 typed value differs from the project');
+    expect(strip.indexOf('1 typed value differs')).toBeLessThan(strip.indexOf('Match project:'));
+
+    // Section group badge counts missing + different in LV distribution (1 missing + 1 different = 2) with "to look at".
+    const lvBadge = groupHead('LV distribution').querySelector('.spx-grp-b')!;
+    expect(lvBadge.textContent).toBe('2');
+    expect(lvBadge.getAttribute('aria-label')).toBe('2 to look at');
+    expect(lvBadge.getAttribute('title')).toBe('2 to look at');
+    // Earthing and lightning still has only missing values -> keeps "missing" label.
+    expect(groupHead('Earthing and lightning').querySelector('.spx-grp-b')!.getAttribute('aria-label')).toBe('4 missing');
+
+    // Open Check specification on the Review tab: sits above Revisions and Changes, which stay visible.
+    tabTo('Review');
+    expect(tool('Check specification').getAttribute('aria-pressed')).toBe('false');
+    press('Check specification');
+    expect(tool('Check specification').getAttribute('aria-pressed')).toBe('true');
+    const card = checkCard()!;
+    expect(card).not.toBeNull();
+    const rev = document.querySelector('section[aria-label="Revisions"]')!;
+    expect(rev).not.toBeNull();
+    expect(document.querySelector('section[aria-label="Changes"]')).not.toBeNull();
+    expect(card.compareDocumentPosition(rev) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    // Filter buttons show counts and switch the table; clicking a row opens its clause on Home and keeps the panel open.
+    expect(filterBtn('All').getAttribute('aria-pressed')).toBe('true');
+    expect(filterBtn('Different value').textContent).toBe('Different value 1');
+    act(() => { filterBtn('Different value').click(); });
+    expect(filterBtn('Different value').getAttribute('aria-pressed')).toBe('true');
+
+    const openBtn = card.querySelector<HTMLButtonElement>('button[aria-label^="Open clause "]')!;
+    act(() => { openBtn.click(); });
+    expect(paper()).toContain('The main switchboard shall be rated 2,000 A.');
+    expect(document.querySelector('.spx-line.sel')).not.toBeNull();
+
+    // Returning to Review keeps the Check panel open.
+    tabTo('Review');
+    expect(checkCard()).not.toBeNull();
+
+    // Applying the fix does not navigate away, uses one save, and resets the now-empty filter back to All.
+    changes = 0;
+    const fixBtn = checkCard()!.querySelector<HTMLButtonElement>('button.spx-fix')!;
+    expect(fixBtn.textContent).toBe('Use Rated current');
+    act(() => { fixBtn.click(); });
+    expect(changes).toBe(1);
+    expect(checkCard()).not.toBeNull();
+    expect(status[status.length - 1]).toContain('Use Rated current: done in ');
+    expect(status[status.length - 1]).toContain('(undo to return)');
+    expect(filterBtn('All').getAttribute('aria-pressed')).toBe('true');
+    expect(filterBtn('Different value').textContent).toBe('Different value 0');
+    expect(document.querySelector('.spx-strip')!.textContent).not.toContain('typed value');
+
+    // Close button closes the panel.
+    act(() => { filterBtn('Close').click(); });
+    expect(checkCard()).toBeNull();
+  });
+
+  it('shows the all-clear note when nothing needs attention', () => {
+    const cleanProj: Project = {
+      ...sampleProject,
+      spec: {
+        title: 'Clean spec',
+        sections: [
+          { id: 'S1', title: 'General requirements', included: true, clauses: [{ id: 'C1', kind: 'clause', text: 'Supply {{project.voltage}}, {{project.frequency}}.' }] },
+          { id: 'S2', title: 'Distribution transformers', included: true, scopeKey: 'transformers', clauses: [{ id: 'C2', kind: 'clause', text: 'Rating {{tx.ratings}}.' }] },
+          { id: 'S3', title: 'Solar PV', included: true, scopeKey: 'pv', clauses: [{ id: 'C3', kind: 'clause', text: 'PV system.' }] },
+          { id: 'S4', title: 'Motor control centres', included: true, scopeKey: 'mcc', clauses: [{ id: 'C4', kind: 'clause', text: 'MCCs.' }] }
+        ]
+      }
+    };
+    render(cleanProj);
+    tabTo('Review');
+    press('Check specification');
+    expect(checkCard()!.textContent).toContain('Nothing to look at: no missing data, every typed rating found in the project, and the sections match.');
   });
 });

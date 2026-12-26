@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../data/sampleProject';
 import type { Project } from '../types';
-import { addClause, addDetail, captionText, indentClause, specContents, withAppendix, withContents, withCover, addSection, fieldKeys, fieldUses, removeDetail, slotRuns, slotText, specSetup, withDetail, withInfo, withSetup, withTitle, SPEC_SETUP, lineText, moveClause, moveSection, removeClause, removeSection, specFields, specView, starterSpec, withClause, withSectionIncluded, withSectionTitle, type SpecDoc } from './specDoc';
+import { addClause, addDetail, captionText, indentClause, specContents, withAppendix, withContents, withCover, addSection, fieldKeys, fieldUses, removeDetail, slotRuns, slotText, specSetup, withDetail, withInfo, withSetup, withTitle, SPEC_SETUP, lineText, moveClause, moveSection, removeClause, removeSection, specFields, specView, withClause, withSectionIncluded, withSectionTitle, type SpecDoc } from './specDoc';
+import { starterSpec } from './specStarter';
 import { mainBoards } from './transformers';
 
 const field = (p: Project, key: string) => specFields(p).find((f) => f.key === key)!;
@@ -114,36 +115,6 @@ describe('specification — editing', () => {
     const before = JSON.stringify(doc);
     addClause(doc, 'S1', 'clause', 'x'); withClause(doc, 'S1', 'C1', { text: 'y' }); removeClause(doc, 'S1', 'C1'); moveSection(doc, 'S1', 1); withSectionIncluded(doc, 'S2', true);
     expect(JSON.stringify(doc)).toBe(before);
-  });
-});
-
-describe('specification — the starter', () => {
-  const s = starterSpec();
-  it('has ten sections, electrical ones included and the ELV ones ready to tick', () => {
-    expect(s.sections.map((x) => x.title)).toEqual(['General requirements', 'LV switchboards', 'Distribution boards', 'Cables and wiring', 'Cable containment', 'Earthing and lightning protection',
-      'Lighting and emergency lighting', 'Fire alarm', 'CCTV and access control', 'Structured cabling']);
-    expect(s.sections.filter((x) => !x.included).map((x) => x.title)).toEqual(['Fire alarm', 'CCTV and access control', 'Structured cabling']);
-  });
-
-  it('uses only fields the app has, and ids of its own', () => {
-    const known = new Set(specFields(sampleProject).map((f) => f.key));
-    const used = s.sections.flatMap((x) => x.clauses.flatMap((c) => fieldKeys(c.text)));
-    expect(used.length).toBeGreaterThan(8);
-    expect(used.filter((k) => !known.has(k))).toEqual([]);
-    const ids = s.sections.flatMap((x) => [x.id, ...x.clauses.map((c) => c.id)]);
-    expect(new Set(ids).size).toBe(ids.length);
-  });
-
-  it('shows for the sample project with every clause numbered', () => {
-    const v = specView(s, sampleProject);
-    expect(v.blocks.length).toBe(7);
-    expect(v.blocks.every((b) => b.lines.every((l) => l.kind === 'note' || l.no.startsWith(`${b.no}.`)))).toBe(true);
-    expect(lineText(v.blocks[0].lines[1])).toContain(sampleProject.name);
-  });
-
-  it('names no standard: the wording is plain text to edit', () => {
-    const all = s.sections.flatMap((x) => x.clauses.map((c) => c.text)).join(' ');
-    expect(all).not.toMatch(/\b(IEC|BS|EN|NFPA|IEEE|DEWA)\b/);
   });
 });
 

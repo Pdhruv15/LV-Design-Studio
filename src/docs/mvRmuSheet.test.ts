@@ -33,12 +33,12 @@ describe('MV RMUs sheet', () => {
   it('lays out a section per loop with its RMUs, then the RMUs on no loop, a blank row and the total', () => {
     const s = buildMvRmuSheet(base);
     expect(types(s)).toEqual(['loop:LOOP-1', 'RMU-1', 'RMU-2', 'RMU-5', 'loop:LOOP-2', 'RMU-3', 'loop:', 'RMU-4', 'blank']);
-    expect(s.data[0].length).toBe(17);
-    expect(s.cols.map((c) => c.title)).toHaveLength(17);
-    expect(s.groups.map((g) => g.colspan)).toEqual([3, 4, 3, 4, 3]);
+    expect(s.data[0].length).toBe(19);
+    expect(s.cols.map((c) => c.title)).toHaveLength(19);
+    expect(s.groups.map((g) => g.colspan)).toEqual([3, 4, 4, 4, 3]);
     expect(s.data[0][0]).toBe('LOOP 1 — 11 kV · 3C × 240 mm² · 400 A');
     expect(s.data[6][0]).toBe('NO LOOP');
-    expect(s.merges.A1).toEqual([17, 1]);
+    expect(s.merges.A1).toEqual([19, 1]);
     expect(s.form.title).toBe('SCHEDULE OF RING MAIN UNITS');
     expect(s.form.supplyLine).toBe('11 kV · 2 LOOPS · 5 RMUs');
   });
@@ -46,10 +46,10 @@ describe('MV RMUs sheet', () => {
   it('writes an RMU row with its record, ratings and tee-offs used', () => {
     const s = buildMvRmuSheet(base);
     expect(s.data[1].slice(0, 7)).toEqual(['RMU-1', 'SS-1', 'RRTT', '12', '630', '20 kA · 3 s', 'SF6']);
-    expect(s.data[1].slice(9, 14)).toEqual(['—', '2 of 2', 'Switch-fuse', '100', 'Authority']);
-    expect(s.data[2][11]).toBe('Breaker + relay');
-    expect(s.data[2][12]).toBe('relay not set');
-    expect(s.data[2][9]).toBe('R2');
+    expect(s.data[1].slice(9, 15)).toEqual(['—', '—', '2 of 2', 'Switch-fuse', '100', 'Authority']);
+    expect(s.data[2][12]).toBe('Breaker + relay');
+    expect(s.data[2][13]).toBe('relay not set');
+    expect(s.data[2][10]).toBe('R2');
   });
 
   it('shows the neighbours in ring order, the loop feed at both ends and a dash past a single ring way', () => {
@@ -63,50 +63,50 @@ describe('MV RMUs sheet', () => {
 
   it('works out the fault level against the rating and the ring current with one leg out against the cable', () => {
     const s = buildMvRmuSheet(base);
-    expect(s.data[1][14]).toBe('12.4 / 20');
-    expect(s.data[7][14]).toBe('12.4 / 10');
-    expect(s.data[5][14]).toBe('12.4 / —');
-    expect(s.data[1][15]).toMatch(/^\d+\.\d \/ 400$/);
-    expect(s.data[5][15]).toBe('—'); // no transformer on Loop 2
+    expect(s.data[1][15]).toBe('12.4 / 20');
+    expect(s.data[7][15]).toBe('12.4 / 10');
+    expect(s.data[5][15]).toBe('12.4 / —');
+    expect(s.data[1][17]).toMatch(/^\d+\.\d \/ 400$/);
+    expect(s.data[5][17]).toBe('—'); // no transformer on Loop 2
   });
 
   it('says what is wrong in the status and counts the RMUs to check in the total', () => {
     const s = buildMvRmuSheet(base);
-    expect(s.data[1][16]).toBe('✓');
-    expect(s.data[7][16]).toBe('kA rating below the fault');
-    expect(s.data[5][16]).toBe('✓');
+    expect(s.data[1][18]).toBe('✓');
+    expect(s.data[7][18]).toBe('kA rating below the fault');
+    expect(s.data[5][18]).toBe('✓');
     expect(s.totals!.slice(0, 2)).toEqual(['TOTAL', '5 RMUs']);
-    expect(s.totals![10]).toBe('4 of 6');
-    expect(s.totals![16]).toBe('1 to check');
+    expect(s.totals![11]).toBe('4 of 6');
+    expect(s.totals![18]).toBe('1 to check');
     expect(s.foot).toMatchObject({ rmus: 5, loops: 2, used: 4, teeOffs: 6, toCheck: 1 });
   });
 
   it('flags a loop with no normally open point once, on its last RMU in ring order', () => {
     const p: Project = { ...base, rmus: base.rmus!.map((r) => (r.name === 'RMU-2' ? { ...r, normallyOpen: undefined } : r)) };
     const s = buildMvRmuSheet(p);
-    expect(s.data[1][16]).toBe('✓');
-    expect(s.data[3][16]).toBe('no N/O in Loop 1');
-    expect(s.totals![16]).toBe('2 to check');
+    expect(s.data[1][18]).toBe('✓');
+    expect(s.data[3][18]).toBe('no N/O in Loop 1');
+    expect(s.totals![18]).toBe('2 to check');
   });
 
   it('flags too many transformers on the tee-offs and a low kV', () => {
     const p: Project = { ...base, boards: [...base.boards, tx('MDB-5', { rmu: 'RMU-2' }), tx('MDB-6', { rmu: 'RMU-2' })], rmus: base.rmus!.map((r) => (r.name === 'RMU-1' ? { ...r, ratedKv: 6.6 } : r)) };
     const s = buildMvRmuSheet(p);
-    expect(s.data[2][16]).toBe('too many tee-offs used');
-    expect(s.data[1][16]).toBe('kV below the supply');
+    expect(s.data[2][18]).toBe('too many tee-offs used');
+    expect(s.data[1][18]).toBe('kV below the supply');
   });
 
   it('greys the worked-out cells and says which cells can be edited', () => {
     const s = buildMvRmuSheet(base);
     const ed = (y: number) => s.cols.map((_, x) => x).filter((x) => s.editable(y, x));
     expect(ed(0)).toEqual([]);
-    expect(ed(1)).toEqual([0, 2, 3, 4, 5, 6, 9, 11, 12, 13]); // fed: no substation; fuse: fuse list
-    expect(ed(2)).toEqual([0, 2, 3, 4, 5, 6, 9, 11, 13]); // breaker: relay text only
-    expect(ed(3)).toEqual([0, 1, 2, 3, 4, 5, 6, 11, 13]); // RT: no N/O
-    expect(ed(5)).toEqual([0, 1, 2, 3, 4, 5, 6, 9, 11, 13]); // feeds nothing: substation
+    expect(ed(1)).toEqual([0, 2, 3, 4, 5, 6, 10, 12, 13, 14]); // fed: no substation; fuse: fuse list
+    expect(ed(2)).toEqual([0, 2, 3, 4, 5, 6, 10, 12, 14]); // breaker: relay text only
+    expect(ed(3)).toEqual([0, 1, 2, 3, 4, 5, 6, 12, 14]); // RT: no N/O
+    expect(ed(5)).toEqual([0, 1, 2, 3, 4, 5, 6, 10, 12, 14]); // feeds nothing: substation
     expect(ed(8)).toEqual([0]);
-    for (const x of [1, 7, 8, 10, 14, 15, 16]) expect(s.styles[cellName(x, 1)]).toContain('#eef1f5');
-    expect(s.styles[cellName(9, 3)]).toContain('#eef1f5');
+    for (const x of [1, 7, 8, 11, 15, 16, 17]) expect(s.styles[cellName(x, 1)]).toContain('#eef1f5');
+    expect(s.styles[cellName(10, 3)]).toContain('#eef1f5');
     expect(s.styles[cellName(0, 0)]).toContain('font-weight:700');
   });
 
@@ -153,16 +153,16 @@ describe('MV RMUs edits', () => {
     p = edit(p, 5, 4, '800').project;
     p = edit(p, 5, 5, '25 kA · 3 s').project;
     p = edit(p, 5, 6, 'Eco-gas').project;
-    p = edit(p, 5, 11, 'Switch-fuse').project;
-    p = edit(p, 5, 13, 'Consumer').project;
+    p = edit(p, 5, 12, 'Switch-fuse').project;
+    p = edit(p, 5, 14, 'Consumer').project;
     expect(rmu(p, 'RMU-3')).toMatchObject({ ratedKv: 24, ratedA: 800, ikKa: 25, ikDurationS: 3, insulation: 'eco-gas', tOff: 'fuse', owner: 'consumer' });
     expect(edit(p, 5, 3, '').project.rmus!.find((r) => r.name === 'RMU-3')!.ratedKv).toBeUndefined();
   });
 
   it('sets the fuse and drops it when the device changes to a breaker', () => {
-    const p = edit(base, 1, 12, '63').project;
+    const p = edit(base, 1, 13, '63').project;
     expect(rmu(p, 'RMU-1').fuseA).toBe(63);
-    const q = edit(p, 1, 11, 'Breaker + relay').project;
+    const q = edit(p, 1, 12, 'Breaker + relay').project;
     expect(rmu(q, 'RMU-1')).toMatchObject({ tOff: 'vcb' });
     expect(rmu(q, 'RMU-1').fuseA).toBeUndefined();
   });
@@ -179,15 +179,15 @@ describe('MV RMUs edits', () => {
   });
 
   it('sets the normally open point and clears the other one on the loop', () => {
-    const p = edit(base, 1, 9, 'R1').project;
+    const p = edit(base, 1, 10, 'R1').project;
     expect(rmu(p, 'RMU-1').normallyOpen).toBe('R1');
     expect(rmu(p, 'RMU-2').normallyOpen).toBeUndefined();
-    expect(rmu(edit(base, 2, 9, '—').project, 'RMU-2').normallyOpen).toBeUndefined();
-    expect(edit(base, 1, 9, 'R3').rejected).toEqual(['RMU-1: Normally open is R1, R2 or —']);
+    expect(rmu(edit(base, 2, 10, '—').project, 'RMU-2').normallyOpen).toBeUndefined();
+    expect(edit(base, 1, 10, 'R3').rejected).toEqual(['RMU-1: Normally open is R1, R2 or —']);
   });
 
   it('does not edit the N/O of an RMU with one ring way', () => {
-    expect(edit(base, 3, 9, 'R1').project).toBe(base);
+    expect(edit(base, 3, 10, 'R1').project).toBe(base);
   });
 
   it('refuses a rating that makes no sense, with the reason', () => {
@@ -196,7 +196,7 @@ describe('MV RMUs edits', () => {
     expect(edit(base, 1, 5, '20 kA · 2 s').rejected).toEqual(['RMU-1: Short-time duration is 1 s or 3 s']);
     expect(edit(base, 1, 5, 'much').rejected).toEqual(['RMU-1: Enter the short-time rating as 20 kA · 1 s']);
     expect(edit(base, 1, 6, 'oil').rejected).toEqual(['RMU-1: oil is not an insulation type']);
-    expect(edit(base, 1, 12, '0').rejected).toEqual(['RMU-1: Fuse rating must be more than 0']);
+    expect(edit(base, 1, 13, '0').rejected).toEqual(['RMU-1: Fuse rating must be more than 0']);
   });
 
   it('takes a short-time rating typed as a bare number or with a dot', () => {

@@ -60,7 +60,7 @@ describe('MV side → RMUs grid', () => {
     const t = host.querySelector('table.gx')!.textContent!;
     expect(t).toContain('TOTAL2 RMUs');
     expect(t).toContain('2 of 3');
-    expect(host.querySelector('.md-foot')!.textContent).toContain("Fault kA from the grid source's fault level at each RMU");
+    expect(host.querySelector('.md-foot')!.textContent).toContain("FAULT kA = the highest fault level of the MV supply, with the generators and other sources on the MV side, used for the rating check · kA AT RMU = maximum, normal running, grid supply only; MV sources, generators and motors not included");
     expect(host.querySelector('.md-foot')!.textContent).not.toContain('Edit form details');
     expect(host.textContent).not.toContain('No RMUs yet');
   });
@@ -105,7 +105,7 @@ describe('MV side → RMUs grid', () => {
     expect(last.rmus![1].ratedKv).toBe(24);
     setSelect(cell(1, 6), 'Eco-gas');
     expect(last.rmus![1].insulation).toBe('eco-gas');
-    setSelect(cell(1, 9), 'R1');
+    setSelect(cell(1, 10), 'R1');
     expect(last.rmus![1].normallyOpen).toBe('R1');
     edit(1, 0, 'RMU-B');
     expect(last.rmus!.map((r) => r.name)).toEqual(['RMU-1', 'RMU-B']);
@@ -190,7 +190,7 @@ describe('MV side → RMUs grid', () => {
 
   it('colours the status: a bad one red, a good one green', () => {
     draw({ ...base, rmus: base.rmus!.map((r) => (r.name === 'RMU-1' ? { ...r, ikKa: 5 } : r)) });
-    const st = (y: number) => host.querySelector(`tbody tr:nth-child(${y + 1}) td:nth-child(17)`)!;
+    const st = (y: number) => host.querySelector(`tbody tr:nth-child(${y + 1}) td:nth-child(19)`)!;
     expect(st(0).querySelector('.bad')!.textContent).toBe('kA rating below the fault');
     expect(st(1).querySelector('.ok')!.textContent).toBe('✓');
   });

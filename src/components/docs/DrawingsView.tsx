@@ -7,7 +7,7 @@ import type { CalcRun } from '../../calc/runs';
 import { LAYER_LABELS, SHEET_LAYERS } from '../../diagram/annotations';
 import { boardsInSupplyOrder } from '../../calc/summary';
 import {
-  addEarthingSheet, addEarthRiserSheet, addRiserSheet, autoSheets, drawable, isMvView, PAPERS, filterSheets, sheetHash, issueSheets, moveSheet, nextRev, renumber, replacedSldSheets, replaceSldSheets, setOf, SHEET_STATUSES, sheetNumber, sheetRev, sheetsByCount, statusColor,
+  addEarthingSheet, addEarthRiserSheet, addRiserSheet, autoSheets, drawable, isMvView, PAPERS, filterSheets, sheetHash, drawnArrangement, issueSheets, moveSheet, nextRev, renumber, replacedSldSheets, replaceSldSheets, setOf, SHEET_STATUSES, sheetNumber, sheetRev, sheetsByCount, statusColor,
   type DrawingIssue, type DrawingSet, type DrawingSheet, type SheetFilter, type SheetSize, type SheetSort
 } from '../../model/drawingSet';
 import { currentRevision } from '../../model/revisions';
@@ -67,7 +67,6 @@ export default function DrawingsView({ project, run, initialTab = 'sheets', scop
   const [perSheet, setPerSheet] = useState(10);
   const boards = boardsInSupplyOrder(project);
   const dbs = boards.filter((b) => (b.kind ?? (b.upstreamId ? 'DB' : 'MDB')) === 'DB');
-  const dewa = d.sldStyle !== 'standard';
 
   const save = (next: DrawingSet) => onChange({ ...project, drawingSet: next });
   const setSheet = (id: string, patch: Partial<DrawingSheet>) => save({ ...set, sheets: set.sheets.map((s) => (s.id === id ? { ...s, ...patch } : s)) });
@@ -345,7 +344,6 @@ export default function DrawingsView({ project, run, initialTab = 'sheets', scop
         <section className="card">
           <h4>Drawing style</h4>
           <div className="ds-tools">
-            <label className="row" title="A frame around each panel with its summary box (LOC, TCL, DF, MDL), way numbers and DEWA wording"><input type="checkbox" checked={dewa} onChange={(e) => onChange({ ...project, drawing: { ...d, sldStyle: e.target.checked ? undefined : 'standard' } })} /> Panel frames and summary boxes (DEWA style)</label>
             <label className="row" title="Cable text on the drawing sheets. Reference numbers keep a large SLD readable: each cable shows its size and a number; the CABLE SCHEDULE on every sheet gives the full description.">Cable text
               <select className="chip" value={d.cableLabels ?? 'auto'} onChange={(e) => onChange({ ...project, drawing: { ...d, cableLabels: e.target.value === 'auto' ? undefined : e.target.value as 'ref' | 'full' } })}>
                 <option value="auto">Auto — reference numbers when the sheet is crowded</option>
@@ -487,7 +485,7 @@ export default function DrawingsView({ project, run, initialTab = 'sheets', scop
       )}
 
       {issuing && <IssueDialog sheets={targets} projectRev={rev?.id} onClose={() => setIssuing(false)} onIssue={async (o, pdf) => {
-        const r = issueSheets(set, targets.map((s) => s.id), o, rev?.id, (s) => sheetHash(project, set, s), (s) => sheetItems(project, set, s));
+        const r = issueSheets(set, targets.map((s) => s.id), o, rev?.id, (s) => sheetHash(project, set, s), (s) => sheetItems(project, set, s), (s) => drawnArrangement(project, set, s));
         save(r.set);
         setIssuing(false);
         setSelected(new Set());

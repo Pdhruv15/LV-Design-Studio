@@ -2,7 +2,8 @@ import { Packer } from 'docx';
 import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../data/sampleProject';
 import { issueRevision, withMarks } from '../model/specRevisions';
-import { addDetail, specView, starterSpec, withInfo, withSetup, type SpecDoc } from '../model/specDoc';
+import { addDetail, specView, withInfo, withSetup, type SpecDoc } from '../model/specDoc';
+import { starterSpec } from '../model/specStarter';
 import type { Project } from '../types';
 import { CATALOGUE, unavailable } from '../components/docs/exportCatalogue';
 import { buildSpecHtml, missingList, specPlainText } from './specReport';
@@ -289,5 +290,30 @@ describe('specification — Word file', () => {
     const buf = await Packer.toBuffer(buildSpecDocx(bare, starterSpec()));
     expect(buf.subarray(0, 2).toString()).toBe('PK');
     expect(buf.length).toBeGreaterThan(4000);
+  });
+});
+
+describe('specification — live schedules in the exports', () => {
+  const live: SpecDoc = { title: 'S', sections: [{ id: 'S1', title: 'Boards', included: true, clauses: [
+    { id: 'T1', kind: 'table', text: 'Board schedule', schedule: { kind: 'boards' } }, { id: 'T2', kind: 'table', text: 'Cable schedule', schedule: { kind: 'cables' } },
+    { id: 'T3', kind: 'table', text: 'Finishes', schedule: { kind: 'sheet', sheetName: 'Finishes' } }] }] };
+
+  it('PDF: every row under a repeating header, a wide table smaller, one with no data in bold and listed on the first page', () => {
+    const html = buildSpecHtml(sampleProject, live);
+    expect(html).toContain('Table 1 — Board schedule');
+    expect(html).toContain('<table class="tb"><thead><tr><th>Board</th>');
+    expect(html).toContain('<table class="tb wide"><thead><tr><th>Cable tag</th>');
+    expect(html.match(/<td>C-/g)).toHaveLength(sampleProject.feeders.filter((f) => !f.busduct).length);
+    expect(html).toContain('<span class="req">DATA REQUIRED: the sheet “Finishes” is no longer in the project</span>');
+    expect(html).toContain('Sheet Finishes (Table 3)');
+    expect(specPlainText(sampleProject, live)).toContain('MCC-1\tPump room MCC');
+  });
+
+  it('Word: the same rows', async () => {
+    const { default: JSZip } = await import('jszip');
+    const xml = await (await JSZip.loadAsync(await Packer.toBuffer(buildSpecDocx(sampleProject, live)))).file('word/document.xml')!.async('string');
+    expect(xml).toContain('Pump room MCC');
+    expect(xml).toContain('Cable tag');
+    expect(xml).toContain('DATA REQUIRED: the sheet “Finishes” is no longer in the project');
   });
 });

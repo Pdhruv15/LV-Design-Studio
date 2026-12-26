@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../data/sampleProject';
 import { forgetNetworks } from '../calc/network/index';
 import { buildReportHtml, calcReportData, calcReportSections, CALC_REPORT_STUDIES } from './calcReport';
+import { centreFigures } from './figureColumns';
 import { dropBlankColumns, esc } from './report';
 import { buildSubmissionRegisterHtml } from './submissionReport';
 import { buildDashboardHtml } from './dashboardPdf';
@@ -125,7 +126,7 @@ describe('calculation report and study report: one source', () => {
 
   it('prints every study-report table unchanged', () => {
     const html = buildReportHtml(p);
-    for (const k of CALC_REPORT_STUDIES) for (const t of buildSection(k, data, scope).tables) expect(html).toContain(tableHtml(t));
+    for (const k of CALC_REPORT_STUDIES) for (const t of buildSection(k, data, scope).tables) expect(html).toContain(centreFigures(tableHtml(t)));
   });
 
   it('a report for the same calculation with another document number is the same as one built whole', () => {

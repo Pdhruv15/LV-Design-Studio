@@ -1,4 +1,5 @@
 import type { Project } from '../types';
+import { SCHEDULE_NAMES, scheduleRows } from './specSchedules';
 import { captionText, fieldKeys, lineText, specFields, specView, type SpecClause, type SpecDoc, type SpecMarks, type SpecRevision, type SpecSnapLine, type SpecSnapSection, type SpecView } from './specDoc';
 
 /**
@@ -9,7 +10,7 @@ import { captionText, fieldKeys, lineText, specFields, specView, type SpecClause
 
 const hash = (v: string): string => { let h = 2166136261; for (let i = 0; i < v.length; i++) { h ^= v.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
 const sigOf = (c: SpecClause): string | undefined =>
-  c.kind === 'table' && c.table ? hash(JSON.stringify([c.table.rows, c.table.header ?? true])) : c.kind === 'image' && c.image ? `${c.image.w}x${c.image.h}:${c.image.widthPct ?? 60}:${hash(c.image.src)}` : undefined;
+  c.kind === 'table' && c.schedule ? `live:${hash(JSON.stringify([c.schedule.kind, c.schedule.sheetId ?? c.schedule.sheetName, c.schedule.boardIds]))}` : c.kind === 'table' && c.table ? hash(JSON.stringify([c.table.rows, c.table.header ?? true])) : c.kind === 'image' && c.image ? `${c.image.w}x${c.image.h}:${c.image.widthPct ?? 60}:${hash(c.image.src)}` : undefined;
 const snapLine = (c: SpecClause): SpecSnapLine => { const sig = sigOf(c); return { id: c.id, kind: c.kind, text: c.text, ...(c.level ? { level: c.level } : {}), ...(sig ? { sig } : {}) }; };
 /** The wording as it stands: the included sections and their lines. */
 export const snapshot = (doc: SpecDoc): SpecSnapSection[] => doc.sections.filter((s) => s.included).map((s) => ({ id: s.id, title: s.title, ...(s.appendix ? { appendix: true } : {}), lines: s.clauses.map(snapLine) }));
@@ -52,6 +53,18 @@ function valuesNow(doc: SpecDoc, p: Project): Record<string, string> {
   }
   return out;
 }
+/** A short mark of each live schedule's rows as the project stands ("rows:hash"), by its line: a revision keeps it, to
+ * tell later that the project has changed them. */
+function scheduleSigs(doc: SpecDoc, p: Project): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const s of doc.sections) if (s.included) for (const c of s.clauses) if (c.kind === 'table' && c.schedule) {
+    const r = scheduleRows(p, c.schedule);
+    out[c.id] = r.missing !== undefined ? '0' : `${r.rows.length - 1}:${hash(JSON.stringify(r.rows))}`;
+  }
+  return out;
+}
+/** "5 rows", from the mark of a schedule's rows. */
+const rowsIn = (sig: string): string => { const n = Number(sig.split(':')[0]); return n ? `${n} row${n === 1 ? '' : 's'}` : 'DATA REQUIRED'; };
 const sameValues = (a: Record<string, string>, b: Record<string, string>): boolean => {
   const ak = Object.keys(a), bk = Object.keys(b);
   return ak.length === bk.length && ak.every((k) => Object.prototype.hasOwnProperty.call(b, k) && a[k] === b[k]);
@@ -60,7 +73,9 @@ const sameValues = (a: Record<string, string>, b: Record<string, string>): boole
 export function changedSinceIssue(doc: SpecDoc, p?: Project): boolean {
   const last = doc.revisions?.[doc.revisions.length - 1];
   if (!last || last.title !== doc.title || JSON.stringify(last.sections) !== JSON.stringify(snapshot(doc))) return true;
-  return Boolean(p && last.values && !sameValues(last.values, valuesNow(doc, p)));
+  if (!p) return false;
+  if (last.scheduleSigs && !sameValues(last.scheduleSigs, scheduleSigs(doc, p))) return true;
+  return Boolean(last.values && !sameValues(last.values, valuesNow(doc, p)));
 }
 /** Issues the wording as it stands as a revision. */
 export function issueRevision(doc: SpecDoc, rev: { id: string; description: string; by?: string }, when = new Date(), p?: Project): SpecDoc {
@@ -68,15 +83,19 @@ export function issueRevision(doc: SpecDoc, rev: { id: string; description: stri
   const { against: _reset, ...marks } = doc.marks ?? {}; // a new issue is compared with the one before it again
   const entry: SpecRevision = { id: rev.id.trim(), date: when.toISOString().slice(0, 10), description: rev.description.trim(), ...(by ? { by } : {}), title: doc.title, sections: snapshot(doc) };
   const next: SpecDoc = { ...doc, ...(doc.marks ? { marks } : {}), revisions: [...(doc.revisions ?? []), entry] };
-  if (p) entry.values = valuesNow(next, p);
+  if (p) {
+    entry.values = valuesNow(next, p);
+    const sigs = scheduleSigs(next, p);
+    if (Object.keys(sigs).length) entry.scheduleSigs = sigs;
+  }
   return next;
 }
 /** Takes back the last issued revision (issued by mistake); the wording stays. */
 export const withdrawLast = (doc: SpecDoc): SpecDoc => ({ ...doc, revisions: (doc.revisions ?? []).slice(0, -1) });
 
 export type LineChange = 'new' | 'changed' | 'moved' | 'value';
-/** A field value that changed on an otherwise unchanged line since the baseline revision. */
-export interface ValueChange { key: string; label: string; was?: string; now?: string }
+/** A field value, or the rows of a live schedule (`rows`), that changed on an otherwise unchanged line since the baseline revision. */
+export interface ValueChange { key: string; label: string; was?: string; now?: string; rows?: true }
 /** A line that stood at the baseline and is gone: where it stood (after which line of which section still there). */
 export interface DeletedLine { sectionId: string; sectionTitle: string; after?: string; line: SpecSnapLine }
 export interface SpecChanges {
@@ -120,6 +139,8 @@ export function specChanges(doc: SpecDoc, p?: Project): SpecChanges {
   const wasSec = new Map(base.sections.flatMap((s) => s.lines.map((l) => [l.id, s.id] as const)));
   const nowLines = new Set(now.flatMap((s) => s.lines.map((l) => l.id)));
   const fields = p && base.values ? new Map(specFields(p, doc).map((f) => [f.key, f])) : undefined;
+  const sigs = p && base.scheduleSigs ? scheduleSigs(doc, p) : {};
+  const kindOf = new Map(doc.sections.flatMap((s) => s.clauses.flatMap((c) => (c.schedule ? [[c.id, c.schedule.kind] as const] : []))));
   for (const s of now) {
     const old = was.get(s.id);
     if (!old) out.newSections.add(s.id); else if (old.title !== s.title || !!old.appendix !== !!s.appendix) out.titles.add(s.id);
@@ -144,6 +165,8 @@ export function specChanges(doc: SpecDoc, p?: Project): SpecChanges {
           if (prev !== cur) diffs.push({ key, label: f?.label ?? key, ...(prev !== undefined ? { was: prev } : {}), ...(cur !== undefined ? { now: cur } : {}) });
         }
       }
+      const wasRows = base.scheduleSigs?.[l.id], nowRows = sigs[l.id];
+      if (wasRows && nowRows && wasRows !== nowRows) diffs.push({ key: 'schedule', label: SCHEDULE_NAMES[kindOf.get(l.id)!], was: rowsIn(wasRows), now: rowsIn(nowRows), rows: true });
       if (diffs.length) out.values.set(l.id, diffs);
       if (isMoved) out.lines.set(l.id, 'moved');
       else if (diffs.length) out.lines.set(l.id, 'value');
@@ -166,9 +189,9 @@ export function specChanges(doc: SpecDoc, p?: Project): SpecChanges {
 export type ChangeKind = 'New' | 'Changed' | 'Moved' | 'Value changed' | 'Deleted' | 'Section added' | 'Section removed' | 'Title changed';
 export interface ChangeRow { ref: string; what: ChangeKind; text: string; sectionId?: string }
 const brief = (t: string) => { const x = t.replace(/\{\{\s*([^}\s]+)\s*\}\}/g, '[$1]').replace(/\s+/g, ' ').trim(); return x.length > 110 ? `${x.slice(0, 107)}…` : x; };
-const valueText = (diffs: ValueChange[]): string => diffs.map((d) => `${d.label}: ${d.was ?? 'DATA REQUIRED'} → ${d.now ?? 'DATA REQUIRED'}`).join('; ');
+const valueText = (diffs: ValueChange[]): string => diffs.map((d) => (d.rows && d.was === d.now) ? `${d.label}: the data in its rows` : `${d.label}: ${d.was ?? 'DATA REQUIRED'} → ${d.now ?? 'DATA REQUIRED'}`).join('; ');
 // Clause numbers do not depend on project values, so a bare project numbers the base when none is given.
-const EMPTY_PROJECT = { boards: [] } as unknown as Project;
+const EMPTY_PROJECT = { boards: [], feeders: [] } as unknown as Project;
 function baseRefs(doc: SpecDoc, baseId: string, p?: Project): Map<string, string> {
   const rev = doc.revisions?.find((r) => r.id === baseId);
   if (!rev) return new Map();

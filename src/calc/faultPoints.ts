@@ -1,5 +1,5 @@
 import { busductZ } from './busduct';
-import { C_MAX, C_MV, cableFaultSides, cableImpedance, faultBranches, feederStartZ, gridFaultMva, gridSourceOf, gridXr, impedanceToBoard, inIsland, inverterOnlyIsland, inverterShares, mvBusSources, mvInverterKa, mvInverterShares, mvMachineImpedance, parallelZ, runsOf, transformerZ } from './electrical';
+import { C_MAX, C_MV, cableFaultSides, cableImpedance, faultBranches, feederStartZ, gridFaultMva, gridXr, impedanceToBoard, inIsland, inverterOnlyIsland, inverterShares, mvBusSources, mvInverterKa, mvInverterShares, mvMachineImpedance, parallelZ, runsOf, transformerZ, supplyFor, pickSupply } from './electrical';
 import type { FaultBranch, Impedance } from './electrical';
 import { mvSourceIsMachine } from './mvSources';
 import { boardVoltageV } from './boardVoltage';
@@ -10,6 +10,7 @@ import { earthFaultAtA } from './earthing';
 import { minCableImpedance, minFaultKa, minImpedanceToBoard } from './minFault';
 import { buswayTapOf } from './busway';
 import { boardOf, feedersOn } from './network';
+import { changeoverOfRmu } from './mvAlternate';
 import { scFaultPointResult, scNeedsSolver } from './scFromSld';
 import { baseMvaOf, lvBaseAt, peakFactor, puBase, toPu, type PuValue } from './perUnit';
 import type { FaultPoint, Feeder, GridSource, Project } from '../types';
@@ -61,13 +62,19 @@ export const faultPointDistanceM = (point: FaultPoint, f: Pick<Feeder, 'lengthM'
 
 /** A mark on an RMU or on a transformer's primary: the fault level of the MV source through the MV path (the
  * network impedance, c · U² ÷ S″kQ, split by its X/R), in per unit on the project's base power at the MV voltage. */
+/** The supply a mark on an RMU is worked from: the one feeding it, or with a changeover the stronger of its two. */
+function strongestRmuSource(project: Project, rmu: string): GridSource | undefined {
+  const both = changeoverOfRmu(project, rmu);
+  return both ? pickSupply(project, both, 'max') : rmuSource(project, rmu);
+}
+
 function mvFaultPointResult(project: Project, point: FaultPoint): FaultPointResult {
   const board = point.txBoardId ? boardOf(project, point.txBoardId) : undefined;
   if (point.txBoardId && !board?.sourceKva) return { point, place: `${point.txBoardId} transformer primary`, problem: `${point.txBoardId} has no transformer in the project`, ...NONE };
   const rmu = point.rmuName?.trim();
   if (rmu && !rmuRecord(project, rmu) && !project.boards.some((b) => b.rmu?.trim() === rmu)) return { point, place: `${rmu} (MV)`, problem: `${rmu} is not in the project`, ...NONE };
   const place = board ? `${txTag(project, board.id) ?? 'Transformer'} primary (MV), ${board.id}` : `${rmu} busbar (MV)`;
-  const g: GridSource | undefined = board ? gridSourceOf(project, board) : rmuSource(project, rmu!);
+  const g: GridSource | undefined = board ? supplyFor(project, board, 'max') : strongestRmuSource(project, rmu!);
   const s = g && !g.off ? gridFaultMva(g) : undefined;
   if (!g || (!s && !g.off)) return { point, place, problem: 'no MV supply fault level is entered (MV supply and RMUs)', ...NONE };
   const kv = g.kv, mva = baseMvaOf(project), mvBase = puBase(mva, kv);
@@ -101,14 +108,14 @@ function mvFaultPointResult(project: Project, point: FaultPoint): FaultPointResu
   const sumInv = invShares.reduce((a, x) => a + x.ka, 0);
   const rated = rmu ? rmuRecord(project, rmu)?.ikKa : undefined;
   if (!all.length) {
-    if (sumInv > 0) return { point, place, kv, pu: NONE.pu, xr: NaN, ikKa: sumInv, kappa: NaN, ipKa: Math.SQRT2 * sumInv, ...(rated && rated > 0 ? { icuKa: rated, icuOk: rated >= sumInv } : {}), fedBy: invShares };
+    if (sumInv > 0) return { point, place, kv, pu: NONE.pu, xr: NaN, ikKa: sumInv, kappa: NaN, ipKa: Math.SQRT2 * sumInv, ...(rated && rated > 0 ? { icuKa: rated, icuOk: rated >= sumInv - 1e-6 } : {}), fedBy: invShares };
     return { point, place, problem: 'no MV supply is running', ...NONE };
   }
   const pu = all.length > 1 ? puOf(parallelZ(all.map((b) => b.z))) : puOf(all[0].z);
   const ikV = (C_MV * mvBase.ika) / pu.z, ikKa = ikV + sumInv, kappa = peakFactor(pu.r, pu.x);
   const gridOnly = all.length === 1 && !!s && !invShares.length;
   const fedBy = gridOnly ? undefined : [...all.map((b) => ({ label: b.label, ka: (ikV * pu.z) / Math.hypot(b.z.r, b.z.x) })), ...invShares];
-  return { point, place, kv, pu, xr: gridOnly ? xrGrid : (pu.r > 0 ? pu.x / pu.r : Infinity), ikKa, kappa, ipKa: kappa * Math.SQRT2 * ikV + Math.SQRT2 * sumInv, ...(rated && rated > 0 ? { icuKa: rated, icuOk: rated >= ikKa } : {}), ...(fedBy ? { fedBy } : {}) };
+  return { point, place, kv, pu, xr: gridOnly ? xrGrid : (pu.r > 0 ? pu.x / pu.r : Infinity), ikKa, kappa, ipKa: kappa * Math.SQRT2 * ikV + Math.SQRT2 * sumInv, ...(rated && rated > 0 ? { icuKa: rated, icuOk: rated >= ikKa - 1e-6 } : {}), ...(fedBy ? { fedBy } : {}) };
 }
 
 const puOf = (z: { r: number; x: number }): PuValue => ({ r: z.r, x: z.x, z: Math.hypot(z.r, z.x) });
@@ -179,7 +186,7 @@ export function faultPointResult(project: Project, point: FaultPoint): FaultPoin
     point, place, kv: base.kv, pu, xr: pu.r > 0 ? pu.x / pu.r : Infinity, ikKa, kappa, ipKa: kappa * Math.SQRT2 * ikV + Math.SQRT2 * sumKa,
     ...(ikMinKa !== undefined && Number.isFinite(ikMinKa) ? { ikMinKa } : {}),
     ...(earthA !== undefined ? { earthKa: earthA / 1000 } : {}),
-    ...(icuKa !== undefined ? { icuKa, icuOk: icuKa >= atBreakerKa } : {}),
+    ...(icuKa !== undefined ? { icuKa, icuOk: icuKa >= atBreakerKa - 1e-6 } : {}),
     fedBy,
     ...(inverterOnlyIsland(project, board) ? { inverterOnly: true } : {})
   };

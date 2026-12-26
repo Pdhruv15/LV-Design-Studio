@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { faultPointResults, type FaultPointResult } from '../calc/faultPoints';
 import { autoCases, casesOf, faultByCase, runningSources, type CaseFigures } from '../calc/runningCases';
+import { scArrangementNote } from '../calc/scFromSld';
 import { isShortCircuit } from '../model/shortCircuitMode';
 import { txt } from '../util/format';
 import { Modal } from './ui';
@@ -49,6 +50,7 @@ function RunningCaseDialog({ project, edit, onSave, onDelete, onClose }: { proje
  * chips edits the cases. */
 export function FaultPointsTable({ project, selectedId, onSelect, onChange }: { project: Project; selectedId: string | null; onSelect: (id: string) => void; onChange?: (p: Project) => void }) {
   const sc = isShortCircuit(project);
+  const note = useMemo(() => scArrangementNote(project), [project]);
   const rows = useMemo(() => faultPointResults(project), [project]);
   const figs = useMemo(() => (sc ? faultByCase(project) : {}), [project, sc]);
   const cases = useMemo(() => (sc ? casesOf(project) : []), [project, sc]);
@@ -94,6 +96,7 @@ export function FaultPointsTable({ project, selectedId, onSelect, onChange }: { 
               island && <tr key={`${r.point.id}-island`} onClick={() => onSelect(r.point.id)}><td colSpan={HEADERS.length} className="m" title={`Case: ${island}`}>Inverter-only island: about k × Ir; protective devices may not disconnect in time. Use an electronic trip, an RCD, or a grid-forming battery with enough surge.</td></tr>
             ];
           })}
+          {note && <tr><td colSpan={HEADERS.length} className="m">{note}</td></tr>}
         </tbody>
       </table>
       {editing && <RunningCaseDialog project={project} edit={editing === 'new' ? null : editing} onSave={save} onDelete={editing === 'new' ? undefined : () => store(base().filter((x) => x.id !== editing.id))} onClose={() => setEditing(null)} />}
