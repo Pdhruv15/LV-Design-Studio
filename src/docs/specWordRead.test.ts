@@ -2,7 +2,8 @@
 import { Packer } from 'docx';
 import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../data/sampleProject';
-import { specView, starterSpec, type SpecDoc } from '../model/specDoc';
+import { specView, type SpecDoc } from '../model/specDoc';
+import { starterSpec } from '../model/specStarter';
 import { buildSpecDocx } from './specWord';
 import { readSpecDocx, specFromWordXml, wordReadText, FRONT } from './specWordRead';
 

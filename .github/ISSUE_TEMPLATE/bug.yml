@@ -1,0 +1,48 @@
+name: Problem in the app
+description: Something does not work, looks wrong or stops responding.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public. Leave out client, site and personal details, and check screenshots for them too.
+  - type: textarea
+    id: steps
+    attributes:
+      label: What happened, and the steps that led to it
+      placeholder: |
+        1. Open the page …
+        2. Click …
+        3. The app shows …
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      placeholder: "2.620"
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Where you use it
+      options: [Windows, macOS, Linux, Browser app]
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Error log
+      description: If Help shows recorded errors, press Copy error log and paste it here. Remove any folder path that shows your name.
+      render: text
+  - type: textarea
+    id: files
+    attributes:
+      label: Screenshot or sample
+      description: To share a project, use Project → Share sample, which makes an anonymized copy. Read it before you attach it.

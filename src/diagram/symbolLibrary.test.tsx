@@ -215,9 +215,9 @@ describe('changeover incomer symbols', () => {
     expect(draw(true)).toContain('<rect x="65" y="172" width="14" height="16"'); // mains PMU, centred 28 left of its line
   });
 
-  it('hangs the library SPD below the voltmeter row', () => {
+  it('hangs the library SPD below the voltmeter row, outside the breaker text', () => {
     const svg = draw(false, 'T2');
-    expect(svg).toContain('<rect x="44" y="217" width="8" height="16"'); // body centred on busY − 75, 52 left of the mains line
+    expect(svg).toContain('<rect x="-12" y="213" width="12" height="24"'); // body centred on busY − 75, 106 left of the mains line
   });
 });
 

@@ -137,13 +137,6 @@ export default function PreferencesDialog({ prefs, project, onSave, onApplyToPro
                 {(['A4', 'A3', 'A2', 'A1'] as const).map((s) => <option key={s} value={s}>{s}</option>)}
               </select>
             </label>
-            <label>SLD symbols
-              <select value={d.symbols ?? ''} onChange={(e) => setD('symbols', (e.target.value || undefined) as DesignDefaults['symbols'])}>
-                <option value="">App default (IEC 60617)</option>
-                <option value="iec">IEC 60617</option>
-                <option value="simple">Simple icons</option>
-              </select>
-            </label>
             <label style={{ gridColumn: '1 / -1' }}>Load schedule point columns
               <select value={d.pointTemplate ?? ''} onChange={(e) => setD('pointTemplate', e.target.value || undefined)}>
                 <option value="">App default</option>
@@ -186,9 +179,10 @@ export default function PreferencesDialog({ prefs, project, onSave, onApplyToPro
           </p>
           <p className="m" style={{ borderTop: '1px solid var(--line)', paddingTop: 10, fontWeight: 600 }}>AI programs (MCP)</p>
           <label className="row"><input type="checkbox" disabled={!liveBridge} checked={!!liveBridge && !!p.app.liveLink} onChange={(e) => setP((x) => ({ ...x, app: { ...x.app, liveLink: e.target.checked || undefined } }))} /> Let an AI program read the project open in this window (live link)</label>
+          <label className="row"><input type="checkbox" disabled={!liveBridge || !p.app.liveLink} checked={!!liveBridge && !!p.app.liveLink && !!p.app.liveLinkChanges} onChange={(e) => setP((x) => ({ ...x, app: { ...x.app, liveLinkChanges: e.target.checked || undefined } }))} /> Let it change the open project too (each change waits for your press, or Auto for a project)</label>
           <p className="m">
             {liveBridge
-              ? <>When on, an AI program you connected with <code>lvds mcp</code> can see the open project, including unsaved changes, run the calculations and open a board or view here. It cannot change the project. Project and client names stay hidden, as now. When off, it works on saved files only.</>
+              ? <>When on, an AI program you connected with <code>lvds mcp</code> can see the open project, including unsaved changes, run the calculations and open a board or view here. It changes the project only with the second switch on: each change then waits for your press, or, for a project you set to Auto, is applied and listed (deletes still ask). Project and client names stay hidden, as now. When off, it works on saved files only.</>
               : 'The live link needs the installed desktop app. In the web app an AI program works on saved files only.'}
           </p>
           <p className="m" role="status"><span aria-hidden="true" style={{ display: 'inline-block', width: 8, height: 8, borderRadius: '50%', marginRight: 8, background: live?.on && live.clients && p.app.liveLink ? 'var(--ok)' : 'var(--mut)' }} />{liveText}</p>

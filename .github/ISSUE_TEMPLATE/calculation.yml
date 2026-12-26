@@ -1,0 +1,47 @@
+name: Calculation result to check
+description: A result looks wrong, or differs from a hand calculation or another study.
+labels: [validation]
+body:
+  - type: markdown
+    attributes:
+      value: >-
+        Please look at the [calculation methods and limits](https://github.com/Pdhruv15/LV-Design-Studio/blob/main/docs/engineering/calculation-methods.md)
+        first: some methods are simplified on purpose. Issues are public, so leave out client and site details.
+  - type: input
+    id: study
+    attributes:
+      label: Calculation
+      placeholder: Voltage drop, short circuit, cable sizing …
+    validations:
+      required: true
+  - type: textarea
+    id: inputs
+    attributes:
+      label: Inputs
+      description: Voltage, load, power factor, cable size and length, installation method, source data and so on, with units.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Result in the app
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Result you expect, and how you worked it out
+    validations:
+      required: true
+  - type: input
+    id: reference
+    attributes:
+      label: Reference
+      description: Standard, edition and clause or table number. Do not paste its text.
+  - type: input
+    id: version
+    attributes:
+      label: App version
+      placeholder: "2.620"
+    validations:
+      required: true

@@ -62,6 +62,7 @@ export function checkReferences(p: Project): RefIssue[] {
   for (const r of p.rmus ?? []) {
     need(grids, r.sourceId, `RMU ${r.name}`, 'Grid source');
     need(loops, r.loopId, `RMU ${r.name}`, 'MV loop');
+    need(loops, r.altLoopId, `RMU ${r.name}`, 'MV loop (alternate)');
   }
   for (const s of p.mvSources ?? []) need(grids, s.gridSourceId, `MV source ${s.name || s.id}`, 'Grid source');
   for (const id of p.studyReport?.boards ?? []) need(boards, id, 'Study report', 'Selected panel');

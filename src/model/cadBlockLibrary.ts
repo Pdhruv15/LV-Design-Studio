@@ -42,17 +42,21 @@ export function pushRecentBlock(def: CadBlockDef, list: CadBlockDef[], s: Store 
 export const blockNameFromFile = (file: string) => file.replace(/^.*[\\/]/, '').replace(/\.(dwg|dxf)$/i, '').trim() || 'BLOCK';
 
 /** A whole drawing as a block: each line of its model space a line, its texts as texts, its solid fills as hatches
- * (patterned fills as their outlines), on their own layers, about the drawing's origin. */
-export function defFromGeometry(name: string, g: RefGeometry): CadBlockDef {
+ * (patterned fills as their outlines), on their own layers, about the drawing's base point (BASE / $INSBASE, else origin). */
+export function defFromGeometry(name: string, g: RefGeometry, baseOverride?: readonly [number, number]): CadBlockDef {
   const layer = (i: number) => g.layers[i]?.name ?? '0';
+  const base = baseOverride ?? g.base;
+  const bx = base && Number.isFinite(base[0]) ? base[0] : 0;
+  const by = base && Number.isFinite(base[1]) ? base[1] : 0;
+  const at = ([x, y]: Pt): Pt => [x - bx, y - by];
   const items: SketchItem[] = [];
   let n = 0;
   const id = () => `b${(n += 1)}`;
-  for (let i = 0; i + 3 < g.segs.length; i += 4) items.push({ id: id(), kind: 'line', layer: layer(g.segLayers[i / 4]), pts: [[g.segs[i], g.segs[i + 1]], [g.segs[i + 2], g.segs[i + 3]]] });
-  for (const t of g.texts ?? []) if (t.s && t.h > 0) items.push({ id: id(), kind: 'text', layer: layer(t.layer), pts: [[t.x, t.y]], text: t.s, h: t.h, ...(t.rot ? { rot: t.rot } : {}) });
+  for (let i = 0; i + 3 < g.segs.length; i += 4) items.push({ id: id(), kind: 'line', layer: layer(g.segLayers[i / 4]), pts: [at([g.segs[i], g.segs[i + 1]]), at([g.segs[i + 2], g.segs[i + 3]])] });
+  for (const t of g.texts ?? []) if (t.s && t.h > 0) items.push({ id: id(), kind: 'text', layer: layer(t.layer), pts: [at([t.x, t.y])], text: t.s, h: t.h, ...(t.rot ? { rot: t.rot } : {}) });
   for (const f of g.fills ?? []) {
     // One fill: the loop of the largest area is its outline, the others its islands.
-    const loops = f.loops.filter((l) => l.length >= 3).sort((a, b) => polyArea(b) - polyArea(a));
+    const loops = f.loops.filter((l) => l.length >= 3).map((l) => l.map(at)).sort((a, b) => polyArea(b) - polyArea(a));
     if (!loops.length) continue;
     if (!f.solid) { for (const l of loops) items.push({ id: id(), kind: 'pline', layer: layer(f.layer), closed: true, pts: l }); continue; }
     items.push({ id: id(), kind: 'pline', layer: layer(f.layer), closed: true, pts: loops[0], hatch: { pattern: 'solid', scale: 3, angle: 0 }, ...(loops.length > 1 ? { holes: loops.slice(1) } : {}) });

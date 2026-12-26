@@ -33,7 +33,7 @@ const feeders: Feeder[] = [
   way('F-UPS', 'MDB-1', 'UPS-1', 3), way('F-X', 'MDB-1', 'DB-X', 4)
 ];
 const project = (): Project =>
-  ({ ...sampleProject, boards, feeders, ties: [], earthingPlan: {}, earthPitIds: undefined, drawing: { ...sampleProject.drawing, sldStyle: 'dewa' } });
+  ({ ...sampleProject, boards, feeders, ties: [], earthingPlan: {}, earthPitIds: undefined, drawing: sampleProject.drawing });
 const attr = (el: Element, a: string) => Number(el.getAttribute(a));
 const stroke = (el: Element) => (el as SVGElement).style.stroke;
 const fill = (el: Element) => (el as SVGElement).style.fill;

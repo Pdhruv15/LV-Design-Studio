@@ -1,18 +1,23 @@
-import { useMemo, useRef, useState, type ClipboardEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ClipboardEvent } from 'react';
 import {
-  AlignLeft, ArrowDown, ArrowUp, Baseline, Bold, Braces, ClipboardPaste, Copy, FilePlus2, FileText, FileType, FolderOpen, Heading1, Heading2, Italic, List, ListOrdered, PaintBucket, Paintbrush,
-  BookmarkPlus, BookOpen, Link2, Cloud, Highlighter as MarkIcon, ListChecks, Stamp, Strikethrough, Triangle, Undo as WithdrawIcon, LibraryBig, Save, Columns3, Image as ImageIcon, Rows3, Table as TableIcon, ImageMinus, ImagePlus, IndentDecrease, IndentIncrease, ListPlus, Paperclip, SeparatorHorizontal, TableOfContents, Pencil, Pilcrow, Plus, RotateCcw, Scissors, Search, StickyNote, Trash2, Underline, Undo2
+  AlignLeft, ArrowDown, ArrowUp, Baseline, Bold, Braces, Cable, ClipboardCheck, ClipboardPaste, Copy, FilePlus2, FileText, FileType, FolderOpen, Heading1, Heading2, Italic, List, ListOrdered, PaintBucket, Paintbrush,
+  BookmarkPlus, BookOpen, ChevronDown, ChevronRight, Link2, Cloud, Highlighter as MarkIcon, ListChecks, Stamp, Strikethrough, Triangle, Undo as WithdrawIcon, LibraryBig, Save, Columns3, Image as ImageIcon, Rows3, Table as TableIcon, ImageMinus, ImagePlus, IndentDecrease, IndentIncrease, ListPlus, Paperclip, SeparatorHorizontal, TableOfContents, Pencil, Pilcrow, Plus, RotateCcw, Scissors, Search, StickyNote, Trash2, Underline, Undo2, Zap
 } from 'lucide-react';
 import type { Project } from '../../types';
 import {
-  addClause, addDetail, addSection, fieldUses, indentClause, maxLevel, withAppendix, moveClause, moveSection, removeClause, removeDetail, removeSection, slotText, specFields, specRevisionRows, specSetup, specView, starterSpec, withClause, withContents, withCover, withDetail,
-  withInfo, withSectionIncluded, withSectionTitle, withSetup, withTitle, fieldKeys, captionText, SPEC_PARTIES, SPEC_SETUP, type SpecClause, type SpecDoc, type SpecKind, type SpecLogoPlace, type SpecMargins, type SpecPaper, type SpecSlots
+  addClause, addDetail, addSection, fieldUses, indentClause, maxLevel, withAppendix, moveClause, moveSection, removeClause, removeDetail, removeSection, slotText, specFields, specRevisionRows, specSetup, specView, withClause, withContents, withCover, withDetail,
+  withInfo, withSectionIncluded, withSectionTitle, withSetup, withTitle, fieldKeys, captionText, SPEC_PARTIES, SPEC_SETUP, type SpecClause, type SpecDoc, type SpecKind, type SpecLogoPlace, type SpecMargins, type SpecPaper, type SpecSchedule, type SpecSlots
 } from '../../model/specDoc';
+import { starterSpec } from '../../model/specStarter';
 import { addCol, addRow, deleteCol, deleteRow, imageFromDataUrl, setCell, tableFromSheet, tableFromText, tableSize, IMAGE_MAX_BYTES } from '../../model/specBlocks';
 import { Big, Group, Icons, IconTool, PageRibbon, RIBBON_CSS, Rows, Small } from '../pageRibbon';
 import { buildSpecHtml, specPdfPage } from '../../docs/specReport';
 import { safeFileName, saveBinary, savePdf, saveText } from '../../util/files';
+import { groupOf, specGroups, type SpecGroupId } from '../../model/specGroups';
+import { picksBoards, scheduleRows, typedTable, SCHEDULE_NAMES } from '../../model/specSchedules';
 import { linkFields, linkSuggestions } from '../../model/specLink';
+import { specCheck, type CheckItem, type CheckKind } from '../../model/specCheck';
+import { applyMatch, matchProject, type MatchKey, type MatchRow } from '../../model/specScope';
 import { changeRows, changedSinceIssue, issueRevision, marksOf, nextRevisionId, revisionIdError, specChanges, withdrawLast, withMarks } from '../../model/specRevisions';
 import { fmtDate } from '../../util/format';
 import {
@@ -21,8 +26,7 @@ import {
 } from '../../model/specTemplates';
 
 /** Specification: the project specification as sections of numbered clauses whose values come from the project.
- * It has the section list, the page with clause editing, the File, Home and Specification tabs of the ribbon (the
- * last: document information, parties, page setup, header, footer, logo and watermark), and export to Word and PDF; the clause library and the office template follow (docs/notes/Future development, Specification writer). */
+ * It has the section list, the page with clause editing, the File, Home, Specification, Insert and Review tabs of the ribbon (Specification: document information, parties, page setup, header, footer, logo and watermark), and export to Word and PDF; the clause library and the office template follow (docs/notes/Future development, Specification writer). */
 
 const CSS = `${RIBBON_CSS}
 .spx { display: flex; flex-direction: column; gap: 12px; color: var(--tx); min-width: 0; }
@@ -42,6 +46,16 @@ const CSS = `${RIBBON_CSS}
 .spx-sec input { width: 16px; height: 16px; accent-color: var(--acc); flex: none; }
 .spx-sec button { flex: 1; min-width: 0; text-align: left; border: 0; background: transparent; color: inherit; font: inherit; padding: 6px 0; cursor: pointer; display: flex; gap: 8px; }
 .spx-sec-n { width: 20px; color: var(--mut); flex: none; }
+.spx-secs { gap: 0; position: sticky; top: 0; max-height: calc(100vh - 150px); overflow-y: auto; }
+@media (max-width: 1100px) { .spx-secs { position: static; max-height: none; } }
+.spx-secs h4 { margin-bottom: 10px; } .spx-secs .spx-note { margin-top: 10px; }
+.spx-find { box-sizing: border-box; width: 100%; height: 32px; flex: none; padding: 0 10px; margin-bottom: 10px; border: 1px solid var(--field-line); border-radius: 6px; background: var(--p2); color: var(--tx); font: inherit; font-size: 12.5px; }
+.spx-grp { border-top: 1px solid var(--line); flex: none; } .spx-grp.open { padding-bottom: 8px; } .spx-grp .spx-sec { margin-left: 8px; }
+.spx-grp-h { width: 100%; min-height: 38px; display: flex; align-items: center; gap: 8px; padding: 0 6px; border: 0; background: transparent; color: var(--tx); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
+.spx-grp-h svg, .spx-grp-c { color: var(--mut); flex: none; } .spx-grp-c { font-size: 11px; font-weight: 400; } .spx-grp-n { flex: 1; min-width: 0; } .spx-grp.open .spx-grp-n { font-weight: 600; }
+.spx-grp-b { min-width: 18px; height: 18px; box-sizing: border-box; padding: 0 5px; border-radius: 9px; background: var(--bad); color: var(--panel); font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; flex: none; }
+.spx-pn { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid; padding-top: 8px; margin-top: 14px; opacity: .75; }
+.spx-pn button { border: 0; padding: 4px 0; background: transparent; color: inherit; font: inherit; font-size: 12px; cursor: pointer; } .spx-pn button:hover { text-decoration: underline; }
 .spx-paper { background: #fff; color: #1a1a1a; border: 1px solid var(--line); padding: 40px 48px; font-family: Arial, Helvetica, sans-serif; font-size: 13px; line-height: 1.55; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .spx-head { display: flex; justify-content: space-between; gap: 12px; border-bottom: 2px solid #1a1a1a; padding-bottom: 6px; font-size: 11px; }
 .spx-paper h5 { margin: 6px 0 2px; font-size: 17px; }
@@ -55,6 +69,10 @@ const CSS = `${RIBBON_CSS}
 .spx-line.blk { display: block; margin-left: 52px; cursor: pointer; }
 .spx-cap { font-size: 12px; font-weight: 700; margin: 2px 0 4px; }
 .spx-tb { border-collapse: collapse; width: 100%; font-size: 12px; } .spx-tb th, .spx-tb td { border: 1px solid currentColor; padding: 3px 6px; text-align: left; vertical-align: top; }
+.spx-tb-w { overflow-x: auto; }
+.spx-live { font-weight: 400; font-size: 11px; border: 1px solid currentColor; border-radius: 3px; padding: 0 6px; } .spx-cap .spx-live { margin-left: 8px; }
+.spx-boards { display: flex; flex-wrap: wrap; gap: 4px 14px; max-height: 160px; overflow-y: auto; margin-top: 6px; font-size: 12px; } .spx-boards label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+.spx-blk-tools button[aria-pressed="true"] { font-weight: 700; }
 .spx-tb input, .spx-capin { box-sizing: border-box; width: 100%; border: 0; padding: 2px 0; font: inherit; color: inherit; background: transparent; }
 .spx-tb input:focus, .spx-capin:focus { outline: 2px solid var(--acc); outline-offset: 1px; }
 .spx-capin { border-bottom: 1px dashed currentColor; margin-bottom: 6px; font-weight: 700; }
@@ -65,6 +83,9 @@ const CSS = `${RIBBON_CSS}
 .spx-line.rvc::after { content: "△" attr(data-rev); position: absolute; right: 4px; top: 2px; font-size: 10px; font-weight: 700; font-style: normal; }
 .spx-revs { border-collapse: collapse; width: 100%; font-size: 12.5px; } .spx-revs th, .spx-revs td { border: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
 .spx-revs th { color: var(--mut); font-weight: 600; } .spx-revs tr.go { cursor: pointer; } .spx-revs tr.go:hover td { background: var(--p2); }
+.prb-big[aria-pressed="true"] { outline: 1px solid var(--acc); }
+.spx-link { border: 0; padding: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; text-align: left; } .spx-link:hover { text-decoration: underline; }
+.spx-fix { height: 26px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 4px; background: transparent; color: inherit; font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }
 .spx-tpl { display: grid; grid-template-columns: minmax(0, 1fr) auto 36px; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font-size: 12.5px; }
 .spx-tpl button { height: 34px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--p2); color: var(--tx); font: inherit; font-size: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
 .spx-pic { display: block; max-width: 100%; height: auto; }
@@ -94,7 +115,7 @@ const CSS = `${RIBBON_CSS}
 .spx-insert { box-sizing: border-box; height: 40px; max-width: 220px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--p2); color: var(--tx); font: inherit; font-size: 12.5px; }
 `;
 
-type Tab = 'file' | 'home' | 'setup' | 'review';
+type Tab = 'file' | 'home' | 'setup' | 'insert' | 'review';
 const LOGO_PLACES: [SpecLogoPlace, string][] = [['none', 'Not shown'], ['header-left', 'Header, left'], ['header-right', 'Header, right'], ['footer-left', 'Footer, left'], ['footer-right', 'Footer, right']];
 const LOGO_MAX = 400_000; // bytes: the logo is kept in the project file
 const SIDES = ['left', 'centre', 'right'] as const;
@@ -108,7 +129,7 @@ function Entry({ label, value, placeholder, onSave, type }: { label: string; val
 const KIND_CLASS: Record<SpecKind, string> = { heading: 'h', clause: '', note: 'n', table: 'blk', image: 'blk' };
 
 export default function SpecPage({ project, onChange, onStatus, onUndo }: { project: Project; onChange: (p: Project, step?: boolean) => void; onStatus?: (m: string) => void; onUndo?: () => void }) {
-  const doc: SpecDoc = useMemo(() => project.spec ?? starterSpec(), [project.spec]);
+  const doc: SpecDoc = useMemo(() => project.spec ?? starterSpec(project), [project]);
   const [tab, setTab] = useState<Tab>('home');
   const [sectionId, setSectionId] = useState(doc.sections[0]?.id ?? '');
   const [clauseId, setClauseId] = useState<string | null>(null);
@@ -120,19 +141,59 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
   const section = doc.sections.find((s) => s.id === sectionId) ?? doc.sections[0];
   const clause = section?.clauses.find((c) => c.id === clauseId);
   const view = useMemo(() => specView(doc, project), [doc, project]);
+  const matchRows = useMemo(() => matchProject(doc, project), [doc, project]);
+  const checkItems = useMemo(() => specCheck(doc, project, view, matchRows), [doc, project, view, matchRows]);
+  const diffCount = checkItems.filter((x) => x.kind === 'different').length;
   const fields = useMemo(() => specFields(project), [project]);
   // The section on the page: as numbered in the specification when included, else on its own so it can still be edited.
   const block = useMemo(() => {
     if (!section) return undefined;
     return view.blocks.find((b) => b.id === section.id) ?? specView({ ...doc, sections: [{ ...section, included: true }] }, project).blocks[0];
   }, [view, section, doc, project]);
+  // The section list in groups, one open at a time; going to a section, from anywhere, opens the group it is in.
+  const groups = useMemo(() => specGroups(doc), [doc]);
+  const inGroup = section && groupOf(section), at = `${section?.id}:${inGroup}`;
+  const [open, setOpen] = useState<SpecGroupId | undefined>(inGroup);
+  const [shownAt, setShownAt] = useState(at);
+  if (shownAt !== at) { setShownAt(at); setOpen(inGroup); }
+  const [find, setFind] = useState('');
+  const wanted = find.trim().toLowerCase();
+  const paper = useRef<HTMLDivElement>(null), toTop = useRef(false);
+  useEffect(() => { if (toTop.current) { toTop.current = false; paper.current?.scrollIntoView?.({ block: 'start' }); } }, [section?.id]);
   const used = useMemo(() => [...new Set((section?.clauses ?? []).flatMap((c) => fieldKeys(c.text)))], [section]);
 
   const save = (next: SpecDoc) => onChange({ ...project, spec: next }, true);
   const included = doc.sections.filter((s) => s.included).length;
   const [busy, setBusy] = useState(false);
-  const [panel, setPanel] = useState<null | 'save' | 'library' | 'link'>(null);
+  const [panel, setPanel] = useState<null | 'save' | 'library' | 'link' | 'match' | 'check'>(null);
+  const [checkKind, setCheckKind] = useState<'all' | CheckKind>('all');
+  const activeCheckKind: 'all' | CheckKind = checkKind === 'all' || checkItems.some((x) => x.kind === checkKind) ? checkKind : 'all';
+  if (activeCheckKind !== checkKind) setCheckKind(activeCheckKind);
+  const openCheckItem = (it: CheckItem) => { if (!it.sectionId) return; setSectionId(it.sectionId); setClauseId(it.clauseId ?? null); setTab('home'); };
+  const applyCheckFix = (it: CheckItem) => {
+    if (!it.fix) return;
+    const next = it.fix.apply(doc);
+    if (next === doc) return;
+    save(next);
+    const where = it.kind === 'section'
+      ? (doc.sections.find((s) => s.id === it.sectionId)?.title ?? next.sections.find((s) => !doc.sections.some((x) => x.id === s.id))?.title ?? it.ref)
+      : it.ref;
+    onStatus?.(`${it.fix.label}: done in ${where} (undo to return)`);
+  };
   const [linkOff, setLinkOff] = useState<Set<string>>(new Set()); // the suggested values the engineer has unticked
+  const [matchPick, setMatchPick] = useState<Map<MatchKey, boolean>>(() => new Map()); // user overrides only, so new rows keep their default tick
+  const matchChecked = (r: MatchRow) => matchPick.get(r.key) ?? (r.action !== 'untick');
+  const toggleMatch = () => { if (panel === 'match') { setPanel(null); return; } setMatchPick(new Map()); setPanel('match'); };
+  const applyMatches = () => {
+    const keys = new Set(matchRows.filter(matchChecked).map((r) => r.key));
+    if (!keys.size) return;
+    const r = applyMatch(doc, project, keys);
+    if (r.doc === doc) return;
+    save(r.doc);
+    setMatchPick(new Map());
+    const parts = [r.added.length && `${r.added.length} added`, r.ticked.length && `${r.ticked.length} ticked`, r.unticked.length && `${r.unticked.length} unticked`].filter(Boolean);
+    onStatus?.(`Sections matched to the project: ${parts.join(', ')} (undo to return)`);
+  };
   const wordFile = useRef<HTMLInputElement>(null);
   const [templates, setTemplates] = useState<SpecTemplate[]>(loadTemplates);
   const [tplName, setTplName] = useState('');
@@ -153,10 +214,11 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
   const setup = useMemo(() => specSetup(doc, project), [doc, project]);
   const logoFile = useRef<HTMLInputElement>(null);
   const picFile = useRef<HTMLInputElement>(null);
+  const [choosing, setChoosing] = useState(false); // the boards of the live schedule being edited are being chosen
   const [cell, setCell_] = useState<[number, number] | null>(null); // the table cell last clicked, for row and column tools
-  /** Puts a table or a picture after the clause being edited (at the end of the section when none) and selects it. */
-  const addBlock = (kind: 'table' | 'image', block: Pick<SpecClause, 'table' | 'image'>, what: string) => {
-    const next = addClause(doc, section!.id, kind, '', clause?.id, block);
+  /** Puts a table (typed or live) or a picture after the clause being edited (at the end of the section when none) and selects it. */
+  const addBlock = (kind: 'table' | 'image', block: Pick<SpecClause, 'table' | 'image' | 'schedule'>, what: string, caption = '') => {
+    const next = addClause(doc, section!.id, kind, caption, clause?.id, block);
     const before = new Set(section!.clauses.map((c) => c.id));
     save(next);
     setClauseId(next.sections.find((x) => x.id === section!.id)!.clauses.find((c) => !before.has(c.id))!.id); setCell_(null);
@@ -194,6 +256,29 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
     if (!sheet) return;
     if (!rows) { onStatus?.(`Table from sheet: ${sheet.name} is empty`); return; }
     addBlock('table', { table: { rows } }, `Table added from sheet ${sheet.name}: ${rows.length} × ${rows[0].length} (a copy — it does not follow the sheet)`);
+  };
+  const sheets = project.sheets?.sheets ?? [];
+  /** Puts a live schedule in: a table that reads the project each time it is shown or exported. */
+  const addSchedule = (schedule: SpecSchedule) => {
+    const name = schedule.sheetName ?? SCHEDULE_NAMES[schedule.kind], r = scheduleRows(project, schedule);
+    addBlock('table', { schedule }, r.missing !== undefined ? `${name} added: DATA REQUIRED, ${r.missing}` : `${name} added: ${r.rows.length - 1} row${r.rows.length === 2 ? '' : 's'}, live: it follows the ${schedule.kind === 'sheet' ? 'sheet' : 'project'}`, name);
+    setChoosing(false);
+  };
+  const setSchedule = (c: SpecClause, schedule: SpecSchedule) => save(withClause(doc, section!.id, c.id, { schedule }));
+  /** Ticks a board in or out of a schedule; with every board ticked it shows all, later ones too. The last stays. */
+  const tickBoard = (c: SpecClause, id: string) => {
+    const s = c.schedule!, all = project.boards.map((b) => b.id), on = new Set(s.boardIds ?? all);
+    if (!on.delete(id)) on.add(id);
+    const boardIds = all.filter((x) => on.has(x));
+    if (!boardIds.length) { onStatus?.('Choose boards: keep at least one board, or delete the table'); return; }
+    const { boardIds: _was, ...rest } = s;
+    setSchedule(c, boardIds.length === all.length ? rest : { ...rest, boardIds });
+  };
+  const toTyped = (c: SpecClause) => {
+    const r = typedTable(project, c.schedule!);
+    if ('error' in r) { onStatus?.(`Not changed to a typed table: ${r.error}`); return; }
+    save(withClause(doc, section!.id, c.id, { table: r.table, schedule: undefined })); setCell_(null);
+    onStatus?.('Changed to a table you can edit: it no longer follows the project (undo to return)');
   };
   // ---- templates and the specification's own file
   const keepTemplates = (list: SpecTemplate[]): boolean => {
@@ -280,7 +365,7 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
     r.readAsDataURL(file);
   };
   const dropDetail = (id: string) => { const n = fieldUses(doc, `detail.${id}`); save(removeDetail(doc, id)); if (n) onStatus?.(`Detail removed — ${n} clause${n === 1 ? '' : 's'} used it and now show DATA REQUIRED (undo to bring it back)`); };
-  const pick = (id: string | null) => { setClauseId(id); caret.current = null; };
+  const pick = (id: string | null) => { setClauseId(id); setChoosing(false); caret.current = null; };
   const commitText = (id: string, text: string) => { const c = section.clauses.find((x) => x.id === id); if (c && c.text !== text) save(withClause(doc, section.id, id, { text })); };
   const add = (kind: SpecKind) => {
     const text = kind === 'heading' ? 'New heading' : kind === 'note' ? 'Note: ' : 'New clause.';
@@ -297,8 +382,9 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
     caret.current = at + key.length + 4;
   };
   const addNewSection = () => {
-    const next = addSection(doc, 'New section');
-    save(next);
+    const into = open ?? inGroup;
+    const next = addSection(doc, 'New section', into === 'appendices' || into === 'other' ? undefined : into);
+    save(next); setFind('');
     setSectionId(next.sections[next.sections.length - 1].id); pick(null); setRenaming(true);
   };
   const dropSection = () => {
@@ -308,10 +394,23 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
     setSectionId(rest.sections[0].id); pick(null);
   };
   const rename = (v: string) => { setRenaming(false); if (v.trim() && v.trim() !== section.title) save(withSectionTitle(doc, section.id, v)); };
-  const startOver = () => { save(starterSpec()); setSectionId('S1'); pick(null); onStatus?.('Specification: the starter wording is back (undo to return to yours)'); };
+  const startOver = () => { save(starterSpec(project)); setSectionId('S1'); pick(null); onStatus?.('Specification: the starter wording is back (undo to return to yours)'); };
 
   if (!section || !block) return <div className="spx"><style>{CSS}</style><h3>Specification</h3><p className="spx-note">No sections.</p></div>;
   const numberOf = (id: string) => view.blocks.find((b) => b.id === id)?.no ?? '–';
+  const goTo = (id: string) => { setSectionId(id); pick(null); setRenaming(false); setFind(''); };
+  const listed = groups.map((g) => ({ ...g, show: wanted ? g.sections.filter((s) => s.title.toLowerCase().includes(wanted)) : g.id === open ? g.sections : [] })).filter((g) => !wanted || g.show.length > 0);
+  // Previous and next as printed: the included sections (and the one on the page), the appendices last.
+  const inOrder = [...doc.sections.filter((s) => !s.appendix), ...doc.sections.filter((s) => s.appendix)].filter((s) => s.included || s.id === section.id);
+  const here = inOrder.findIndex((s) => s.id === section.id), before = inOrder[here - 1], after = inOrder[here + 1];
+  const nameOf = (s: { id: string; title: string }) => `${numberOf(s.id)} ${s.title}`;
+  const step = (id: string) => { toTop.current = true; goTo(id); };
+  const fieldPicker = (
+    <select className="spx-insert" aria-label="Insert field" value="" disabled={!clause || isBlock} title={clause ? 'Put a project value in the clause being edited' : 'Click a clause first'} onChange={(e) => insertField(e.target.value)}>
+      <option value="">Insert field…</option>
+      {[...new Set(fields.map((f) => f.group))].map((g) => <optgroup key={g} label={g}>{fields.filter((f) => f.group === g).map((f) => <option key={f.key} value={f.key}>{f.label}{f.value === undefined ? ' — not set' : ` — ${f.value}`}</option>)}</optgroup>)}
+    </select>
+  );
   const keep = (e: { currentTarget: HTMLTextAreaElement }) => { caret.current = e.currentTarget.selectionStart; };
 
   return (
@@ -320,7 +419,7 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
       <h3>Specification</h3>
       <p className="spx-note">The project specification, electrical and ELV. Tick the sections, edit the clauses in your own wording, and put project values in a clause as fields — they follow the design. The starter text is plain wording to edit, not text of any standard. Export Word gives a file to finish in Word; Export PDF a black-and-white document.</p>
 
-      <PageRibbon label="Specification tools" tab={tab} onTab={setTab} tabs={[{ id: 'file', name: 'File' }, { id: 'home', name: 'Home' }, { id: 'setup', name: 'Specification' }, { id: null, name: 'Insert' }, { id: 'review', name: 'Review' }]}>
+      <PageRibbon label="Specification tools" tab={tab} onTab={setTab} tabs={[{ id: 'file', name: 'File' }, { id: 'home', name: 'Home' }, { id: 'setup', name: 'Specification' }, { id: 'insert', name: 'Insert' }, { id: 'review', name: 'Review' }]}>
         {tab === 'file' ? (
           <>
             <Group name="Specification">
@@ -338,7 +437,7 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
             <Group name="Sections">
               <Big icon={Plus} label="Add section" onClick={addNewSection} />
               <Rows>
-                <Small icon={Pencil} label="Rename section" onClick={() => setRenaming(true)} />
+                <Small icon={Pencil} label="Rename section" onClick={() => { setFind(''); setOpen(inGroup); setRenaming(true); }} />
                 <Small icon={Trash2} label="Delete section" onClick={dropSection} disabled={doc.sections.length < 2} />
                 <Small icon={ArrowUp} label="Move section up" onClick={() => save(moveSection(doc, section.id, -1))} disabled={doc.sections[0].id === section.id} />
                 <Small icon={ArrowDown} label="Move section down" onClick={() => save(moveSection(doc, section.id, 1))} disabled={doc.sections[doc.sections.length - 1].id === section.id} />
@@ -373,6 +472,10 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
                 {revs.filter((r) => !(changes.issued && r === lastRev)).map((r) => <option key={r.id} value={r.id}>Revision {r.id} — {fmtDate(r.date)}</option>)}
               </select>
             </Group>
+            <Group name="Check">
+              <button type="button" className="prb-big" onClick={() => setPanel(panel === 'check' ? null : 'check')} aria-pressed={panel === 'check'} title="Check specification"><ClipboardCheck size={26} aria-hidden /><span>Check specification</span></button>
+              <Rows><Small icon={ListChecks} label="Match project" onClick={toggleMatch} pressed={panel === 'match'} /></Rows>
+            </Group>
             <Group name="Output">
               <Big icon={FileText} label="Export Word" onClick={() => void exportAs('docx')} disabled={busy || !included} />
               <Big icon={FileType} label="Export PDF" onClick={() => void exportAs('pdf')} disabled={busy || !included} />
@@ -395,6 +498,44 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
             </Group>
             <Group name="Page">
               <Big icon={RotateCcw} label="Default page setup" onClick={() => save({ ...doc, setup: doc.setup?.logo ? { logo: doc.setup.logo } : undefined })} disabled={!doc.setup} />
+            </Group>
+            <Group name="Output">
+              <Big icon={FileText} label="Export Word" onClick={() => void exportAs('docx')} disabled={busy || !included} />
+              <Big icon={FileType} label="Export PDF" onClick={() => void exportAs('pdf')} disabled={busy || !included} />
+            </Group>
+          </>
+        ) : tab === 'insert' ? (
+          <>
+            <Group name="Tables">
+              <Big icon={TableIcon} label="Add table" onClick={() => addBlock('table', { table: { rows: [['', '', ''], ['', '', ''], ['', '', '']] } }, 'Table added: 3 × 3')} />
+              <Rows><Small icon={ClipboardPaste} label="Paste cells" onClick={pasteCells} /></Rows>
+              {sheets.length > 0 && (
+                <select className="spx-insert" aria-label="Table from sheet" value="" title="Copy one of the project's sheets into the text as a table" onChange={(e) => fromSheet(e.target.value)}>
+                  <option value="">Table from sheet…</option>
+                  {sheets.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                </select>
+              )}
+            </Group>
+            <Group name="Live schedules">
+              <Rows>
+                <Small icon={Rows3} label="Board schedule" onClick={() => addSchedule({ kind: 'boards' })} />
+                <Small icon={Cable} label="Cable schedule" onClick={() => addSchedule({ kind: 'cables' })} />
+                <Small icon={Zap} label="Transformer schedule" onClick={() => addSchedule({ kind: 'transformers' })} />
+                <Small icon={ListOrdered} label="Load summary" onClick={() => addSchedule({ kind: 'loads' })} />
+              </Rows>
+              {sheets.length > 0 && (
+                <select className="spx-insert" aria-label="Live table from sheet" value="" title="A table that follows one of the project's sheets" onChange={(e) => { const x = sheets.find((y) => y.id === e.target.value); if (x) addSchedule({ kind: 'sheet', sheetId: x.id, sheetName: x.name }); }}>
+                  <option value="">Live table from sheet…</option>
+                  {sheets.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                </select>
+              )}
+            </Group>
+            <Group name="Picture and page">
+              <Big icon={ImageIcon} label="Add picture" onClick={() => picFile.current?.click()} />
+              <Rows><Small icon={SeparatorHorizontal} label="Page break" onClick={clause ? () => save(withClause(doc, section.id, clause.id, { breakBefore: !clause.breakBefore })) : undefined} disabled={!clause} pressed={!!clause?.breakBefore} /></Rows>
+            </Group>
+            <Group name="Project data">
+              {fieldPicker}
             </Group>
             <Group name="Output">
               <Big icon={FileText} label="Export Word" onClick={() => void exportAs('docx')} disabled={busy || !included} />
@@ -442,26 +583,10 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
                 <Small icon={StickyNote} label="Note" onClick={clause && !isBlock ? () => setKind('note') : undefined} disabled={!clause || isBlock} pressed={clause?.kind === 'note'} />
               </Rows>
             </Group>
-            <Group name="Tables and pictures">
-              <Big icon={TableIcon} label="Add table" onClick={() => addBlock('table', { table: { rows: [['', '', ''], ['', '', ''], ['', '', '']] } }, 'Table added: 3 × 3')} />
-              <Rows>
-                <Small icon={ClipboardPaste} label="Paste cells" onClick={pasteCells} />
-                <Small icon={ImageIcon} label="Add picture" onClick={() => picFile.current?.click()} />
-              </Rows>
-              {(project.sheets?.sheets.length ?? 0) > 0 && (
-                <select className="spx-insert" aria-label="Table from sheet" value="" title="Copy one of the project's sheets into the text as a table" onChange={(e) => fromSheet(e.target.value)}>
-                  <option value="">Table from sheet…</option>
-                  {project.sheets!.sheets.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-                </select>
-              )}
-            </Group>
             <Group name="Project data">
               <Rows><Small icon={Link2} label="Link values" onClick={() => { setLinkOff(new Set()); setPanel(panel === 'link' ? null : 'link'); }} pressed={panel === 'link'} /></Rows>
               <Braces size={26} aria-hidden style={{ color: 'var(--acc)' }} />
-              <select className="spx-insert" aria-label="Insert field" value="" disabled={!clause || isBlock} title={clause ? 'Put a project value in the clause being edited' : 'Click a clause first'} onChange={(e) => insertField(e.target.value)}>
-                <option value="">Insert field…</option>
-                {[...new Set(fields.map((f) => f.group))].map((g) => <optgroup key={g} label={g}>{fields.filter((f) => f.group === g).map((f) => <option key={f.key} value={f.key}>{f.label}{f.value === undefined ? ' — not set' : ` — ${f.value}`}</option>)}</optgroup>)}
-              </select>
+              {fieldPicker}
             </Group>
             <Group name="Editing">
               <Rows>
@@ -484,6 +609,8 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
         <span>{included} of {doc.sections.length} sections included</span>
         <span>{view.blocks.reduce((n, b) => n + b.lines.reduce((m, l) => m + l.runs.filter((r) => 'field' in r).length, 0), 0)} project values</span>
         {view.missing.length ? <span className="bad">{view.missing.length} missing: {[...new Set(view.missing.map((m) => m.label))].join(', ')}</span> : <span>None missing</span>}
+        {diffCount > 0 && <span>{diffCount} typed value{diffCount === 1 ? ' differs' : 's differ'} from the project</span>}
+        {matchRows.length > 0 && <span>Match project: {matchRows.length} to look at</span>}
       </div>
 
       <input ref={picFile} type="file" accept="image/png,image/jpeg" aria-label="Picture file" hidden onChange={(e) => { addPicture(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} />
@@ -543,6 +670,83 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
         </section>
       )}
       {tab === 'review' ? (
+        panel === 'match' ? (() => {
+          const addOrTick = matchRows.filter((r) => r.action !== 'untick');
+          const toUntick = matchRows.filter((r) => r.action === 'untick');
+          const chosenCount = matchRows.filter(matchChecked).length;
+          const setChoice = (key: MatchKey, on: boolean) => { const next = new Map(matchPick); next.set(key, on); setMatchPick(next); };
+          const renderRow = (r: MatchRow) => {
+            const label = r.action === 'untick' ? (view.blocks.find((b) => b.id === r.sectionId)?.heading ?? r.title) : r.title;
+            return (
+              <tr key={r.sectionId ? `${r.key}:${r.sectionId}` : r.key}>
+                <td><input type="checkbox" aria-label={`Match ${r.title}`} checked={matchChecked(r)} onChange={(e) => setChoice(r.key, e.target.checked)} /></td>
+                <td>{label}</td>
+                <td>{r.found}</td>
+                <td>{r.what}</td>
+              </tr>
+            );
+          };
+          return (
+            <section className="spx-card" aria-label="Match the sections to the project">
+              <h4>Match the sections to the project</h4>
+              <p className="spx-note">Nothing is changed until you press Apply. Your own wording is never deleted: a section taken out is only unticked.</p>
+              {matchRows.length === 0 ? (
+                <p className="spx-note">The sections match the project.</p>
+              ) : (
+                <table className="spx-revs"><tbody>
+                  <tr><th /><th>Section</th><th>Found in the project</th><th>What Apply does</th></tr>
+                  {addOrTick.length > 0 && <tr><th colSpan={4}>In the project, not in the specification</th></tr>}
+                  {addOrTick.map(renderRow)}
+                  {toUntick.length > 0 && <tr><th colSpan={4}>In the specification, not found in the project</th></tr>}
+                  {toUntick.map(renderRow)}
+                </tbody></table>
+              )}
+              <div className="spx-blk-tools">
+                <button type="button" onClick={applyMatches} disabled={chosenCount === 0}>Apply {chosenCount} change{chosenCount === 1 ? '' : 's'}</button>
+                <button type="button" onClick={() => setPanel(null)}>Close</button>
+              </div>
+            </section>
+          );
+        })() : (
+        <>
+          {panel === 'check' && (() => {
+            const missCount = checkItems.filter((x) => x.kind === 'missing').length;
+            const secCount = checkItems.filter((x) => x.kind === 'section').length;
+            const shownItems = activeCheckKind === 'all' ? checkItems : checkItems.filter((x) => x.kind === activeCheckKind);
+            const kindLabel: Record<CheckKind, string> = { different: 'Different value', missing: 'Missing data', section: 'Section' };
+            return (
+              <section className="spx-card" aria-label="Check of the specification">
+                <h4>Check of the specification</h4>
+                <div className="spx-blk-tools">
+                  <button type="button" aria-pressed={activeCheckKind === 'all'} onClick={() => setCheckKind('all')}>All {checkItems.length}</button>
+                  <button type="button" aria-pressed={activeCheckKind === 'different'} onClick={() => setCheckKind('different')}>Different value {diffCount}</button>
+                  <button type="button" aria-pressed={activeCheckKind === 'missing'} onClick={() => setCheckKind('missing')}>Missing data {missCount}</button>
+                  <button type="button" aria-pressed={activeCheckKind === 'section'} onClick={() => setCheckKind('section')}>Sections {secCount}</button>
+                  <span className="spx-note">Click a row to open its clause. Nothing here is printed.</span>
+                  <button type="button" onClick={() => setPanel(null)}>Close</button>
+                </div>
+                {checkItems.length === 0 ? (
+                  <p className="spx-note">Nothing to look at: no missing data, every typed rating found in the project, and the sections match.</p>
+                ) : (
+                  <table className="spx-revs"><tbody>
+                    <tr><th>Clause</th><th>Kind</th><th>What was found</th><th>Fix</th></tr>
+                    {shownItems.map((it) => {
+                      const canOpen = !!it.sectionId;
+                      const openLabel = it.clauseId ? `Open clause ${it.ref}` : `Open section ${it.ref === 'None' ? doc.sections.find((s) => s.id === it.sectionId)?.title ?? '' : it.ref}`;
+                      return (
+                        <tr key={it.id} className={canOpen ? 'go' : ''} onClick={canOpen ? () => openCheckItem(it) : undefined}>
+                          <td>{canOpen ? <button type="button" className="spx-link" aria-label={openLabel} onClick={(e) => { e.stopPropagation(); openCheckItem(it); }}>{it.ref}</button> : it.ref}</td>
+                          <td>{kindLabel[it.kind]}</td>
+                          <td>{it.found}</td>
+                          <td>{it.fix ? <button type="button" className="spx-fix" onClick={(e) => { e.stopPropagation(); applyCheckFix(it); }}>{it.fix.label}</button> : it.kind === 'missing' ? 'Set it in the project' : ''}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody></table>
+                )}
+              </section>
+            );
+          })()}
         <div className="spx-setup">
           <section className="spx-card" aria-label="Revisions">
             <h4>Revisions of this specification</h4>
@@ -582,9 +786,11 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
                 ))}
               </tbody></table>
             )}
-            <p className="spx-note">Show changes sets how these print: a grey highlight, a revision cloud round the line (a box in the Word file), a revision mark △{changes.rev}, the deleted words struck through, and this list as a page after the contents. Moving a clause is not a change; a change of a project value in a field is not either.</p>
+            <p className="spx-note">Show changes sets how these print: a grey highlight, a revision cloud round the line (a box in the Word file), a revision mark △{changes.rev}, the deleted words struck through, and this list as a page after the contents. A clause that was moved, a project value that changed in a field and a live schedule whose rows changed are listed too.</p>
           </section>
         </div>
+        </>
+        )
       ) : tab === 'setup' ? (
         <div className="spx-setup">
           <section className="spx-card" aria-label="Document and parties">
@@ -667,21 +873,33 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
         </div>
       ) : (
       <div className="spx-cols">
-        <section className="spx-card" aria-label="Sections">
+        <section className="spx-card spx-secs" aria-label="Sections">
           <h4>Sections</h4>
-          {doc.sections.map((s) => (
+          <input type="search" className="spx-find" aria-label="Find a section" placeholder="Find a section" value={find} onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setFind(''); }} />
+          {listed.length === 0 && <p className="spx-note">No section has “{find.trim()}” in its title.</p>}
+          {listed.map((g) => { const isOpen = g.show.length > 0, ids = new Set(g.sections.map((s) => s.id)), miss = checkItems.filter((x) => x.kind === 'missing' && x.sectionId && ids.has(x.sectionId)).length, other = checkItems.filter((x) => x.sectionId && ids.has(x.sectionId) && (x.kind === 'different' || (x.kind === 'section' && x.ref !== 'None'))).length, bad = miss + other; return (
+          <div key={g.id} className={`spx-grp${isOpen ? ' open' : ''}`}>
+            <button type="button" className="spx-grp-h" aria-expanded={isOpen} onClick={() => { setFind(''); setOpen(isOpen && !wanted ? undefined : g.id); }}>
+              {isOpen ? <ChevronDown size={16} aria-hidden /> : <ChevronRight size={16} aria-hidden />}
+              <span className="spx-grp-n">{g.name}</span>
+              {bad > 0 && <span className="spx-grp-b" title={other > 0 ? `${bad} to look at` : `${bad} missing project value${bad === 1 ? '' : 's'}`} aria-label={other > 0 ? `${bad} to look at` : `${bad} missing`}>{bad}</span>}
+              <span className="spx-grp-c" title="Sections included">{g.included} of {g.sections.length}</span>
+            </button>
+          {g.show.map((s) => (
             <div key={s.id} className={`spx-sec${s.id === section.id ? ' on' : ''}${s.included ? ' in' : ''}`}>
               <input type="checkbox" checked={s.included} aria-label={`Include ${s.title}`} onChange={(e) => save(withSectionIncluded(doc, s.id, e.target.checked))} />
               {renaming && s.id === section.id
                 ? <input type="text" aria-label="Section title" autoFocus defaultValue={s.title} style={{ flex: 1, minWidth: 0, width: 'auto', height: 28 }}
                     onKeyDown={(e) => { if (e.key === 'Enter') rename(e.currentTarget.value); else if (e.key === 'Escape') setRenaming(false); }} onBlur={(e) => rename(e.currentTarget.value)} />
-                : <button type="button" aria-current={s.id === section.id} onClick={() => { setSectionId(s.id); pick(null); setRenaming(false); }}><span className="spx-sec-n">{numberOf(s.id)}</span><span className="spx-sec-t">{s.title}</span></button>}
+                : <button type="button" aria-current={s.id === section.id} onClick={() => goTo(s.id)}><span className="spx-sec-n">{numberOf(s.id)}</span><span className="spx-sec-t">{s.title}</span></button>}
             </div>
           ))}
+          </div>
+          ); })}
           <p className="spx-note">Tick a section to include it. Clauses renumber by themselves. An appendix is lettered and goes after the numbered sections.</p>
         </section>
 
-        <div className="spx-paper" aria-label={`Section ${section.title}`} tabIndex={0} onPaste={onPaste}>
+        <div ref={paper} className="spx-paper" aria-label={`Section ${section.title}`} tabIndex={0} onPaste={onPaste}>
           <div className="spx-head">{setup.header.map((x, i) => <span key={i}>{setup.logo && setup.logoPlace === `header-${['left', 'center', 'right'][i]}` ? '[logo]' : slotText(x, doc, project)}</span>)}</div>
           <h5>{block.heading}</h5>
           {!section.included && <p className="spx-off">This section is not included in the specification. Tick it in the list to include it.</p>}
@@ -695,8 +913,33 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
                 <div key={l.id} data-clause={l.id} className={`spx-line blk${sel ? ' sel' : ''}${l.breakBefore ? ' brk' : ''}${lineMark(l.id) ? ' rvc' : ''}`} data-rev={lineMark(l.id)} onClick={() => { if (!sel) { pick(l.id); setCell_(null); } }}>
                   {sel
                     ? <input key={`${c.id}:${c.text}`} className="spx-capin" aria-label={`${l.label} caption`} defaultValue={c.text} placeholder={`${l.label} — caption (optional)`} onBlur={(e) => commitText(c.id, e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
-                    : l.table && <div className="spx-cap">{captionText(l)}</div>}
-                  {l.table && t && (
+                    : l.table && <div className="spx-cap">{captionText(l)}{l.live && <span className="spx-live">Live: follows {l.live.kind === 'sheet' ? 'a sheet' : 'the project'}</span>}</div>}
+                  {l.live && l.table && (
+                    <div className="spx-tb-w">
+                      <table className="spx-tb" aria-label={l.label}><tbody>
+                        {l.live.missing
+                          ? <tr><td><span className="spx-m">{l.table.rows[0][0]}</span></td></tr>
+                          : l.table.rows.map((row, r) => <tr key={r}>{row.map((v, k) => (r ? <td key={k}>{v}</td> : <th key={k}>{v}</th>))}</tr>)}
+                      </tbody></table>
+                    </div>
+                  )}
+                  {sel && l.live && c.schedule && (
+                    <div className="spx-blk-tools" aria-label="Live schedule tools">
+                      <span className="spx-live">Live: follows {l.live.kind === 'sheet' ? 'a sheet' : 'the project'}</span>
+                      {picksBoards(c.schedule) && <>
+                        <span>Boards:</span>
+                        <button type="button" aria-pressed={!c.schedule.boardIds} onClick={() => { const { boardIds: _b, ...rest } = c.schedule!; setSchedule(c, rest); setChoosing(false); }}>All boards</button>
+                        <button type="button" aria-pressed={choosing} disabled={!project.boards.length} onClick={() => setChoosing(!choosing)}>Choose boards…</button>
+                      </>}
+                      <button type="button" disabled={l.live.missing} onClick={() => toTyped(c)}>Change to a table I can edit</button>
+                    </div>
+                  )}
+                  {sel && l.live && c.schedule && choosing && (
+                    <div className="spx-boards" role="group" aria-label="Boards in this schedule">
+                      {project.boards.map((b) => <label key={b.id}><input type="checkbox" checked={!c.schedule!.boardIds || c.schedule!.boardIds.includes(b.id)} onChange={() => tickBoard(c, b.id)} /> {b.id}</label>)}
+                    </div>
+                  )}
+                  {!l.live && l.table && t && (
                     <table className="spx-tb" aria-label={l.label}>
                       <tbody>
                         {t.rows.map((row, r) => (
@@ -710,7 +953,7 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
                   )}
                   {l.image && <img className="spx-pic" src={l.image.src} alt={captionText(l)} style={{ width: `${l.image.widthPct}%` }} />}
                   {!sel && l.image && <div className="spx-cap">{captionText(l)}</div>}
-                  {sel && t && (
+                  {sel && !l.live && t && (
                     <div className="spx-blk-tools" aria-label="Table tools">
                       <button type="button" onClick={() => setTable(c, addRow(t, at?.[0]))}><Rows3 size={13} aria-hidden /> Add row</button>
                       <button type="button" onClick={() => setTable(c, addCol(t, at?.[1]))}><Columns3 size={13} aria-hidden /> Add column</button>
@@ -744,6 +987,12 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
               </div>
             );
           })}
+          {(before || after) && (
+            <div className="spx-pn">
+              {before ? <button type="button" aria-label={`Previous section: ${nameOf(before)}`} onClick={() => step(before.id)}>‹ {nameOf(before)}</button> : <span />}
+              {after && <button type="button" aria-label={`Next section: ${nameOf(after)}`} onClick={() => step(after.id)}>{nameOf(after)} ›</button>}
+            </div>
+          )}
         </div>
 
         <section className="spx-card" aria-label="Project fields in this section">

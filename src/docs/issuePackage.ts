@@ -209,7 +209,6 @@ export function packageCoverHtml(project: Project, m: PackageMeta, parts: Packag
   .sign th:first-child { width: 20%; background: ${PRINT.fill}; font-weight: 700; }
   .sign td { height: 14px; }
   .cover-rev-note { margin: 1mm 0; padding: 1.4mm 2.5mm; font-size: ${PRINT.table}; }
-  td.num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .bad, .warn { color: ${PRINT.ink}; font-weight: 700; } .ok { color: ${PRINT.ink}; }
   .snap { font: 700 8.5pt monospace; letter-spacing: 0.5px; }
   .note { color: ${PRINT.ink2}; font-size: ${PRINT.small}; margin-top: 3mm; }
@@ -229,14 +228,14 @@ export function packageCoverHtml(project: Project, m: PackageMeta, parts: Packag
   <h2>Revision history</h2>
   ${revisionHistoryHtml(doc)}
   <h2>Contents</h2>
-  <table><thead><tr><th>#</th><th>Document</th><th class="num">Pages</th></tr></thead><tbody>
-  <tr><td>—</td><td>This cover: identification, contents and open items</td><td class="num">1${coverPages > 1 ? `–${coverPages}` : ''}</td></tr>
-  ${contents.map((c, i) => `<tr><td>${i + 1}</td><td>${esc(c.title)}</td><td class="num">${c.from}${c.to > c.from ? `–${c.to}` : ''}</td></tr>`).join('')}
+  <table><thead><tr><th>#</th><th>Document</th><th class="n">Pages</th></tr></thead><tbody>
+  <tr><td class="c">—</td><td>This cover: identification, contents and open items</td><td class="n">1${coverPages > 1 ? `–${coverPages}` : ''}</td></tr>
+  ${contents.map((c, i) => `<tr><td class="c">${i + 1}</td><td>${esc(c.title)}</td><td class="n">${c.from}${c.to > c.from ? `–${c.to}` : ''}</td></tr>`).join('')}
   </tbody></table>
   <h2>Unresolved checks</h2>
   ${open.length
     ? `<p><span class="${fails.length ? 'bad' : 'warn'}">${fails.length} fail${fails.length === 1 ? '' : 's'} · ${other} warning${other === 1 ? '' : 's'} / unverified</span> — summary by study (full warning detail is inside each study report).</p>
-  <table><thead><tr><th>Study</th><th class="num">Fails</th><th class="num">Warnings / unverified</th></tr></thead><tbody>${[...byStudy.entries()].map(([study, c]) => `<tr><td>${esc(study)}</td><td class="num${c.fails ? ' bad' : ''}">${c.fails}</td><td class="num">${c.warns}</td></tr>`).join('')}</tbody></table>
+  <table><thead><tr><th>Study</th><th class="n">Fails</th><th class="n">Warnings / unverified</th></tr></thead><tbody>${[...byStudy.entries()].map(([study, c]) => `<tr><td>${esc(study)}</td><td class="n${c.fails ? ' bad' : ''}">${c.fails}</td><td class="n">${c.warns}</td></tr>`).join('')}</tbody></table>
   ${listed.length ? `<table><thead><tr><th>Study</th><th>Item</th><th>Check</th><th>Result</th></tr></thead><tbody>${listed.map((u) => `<tr><td>${esc(u.study)}</td><td>${esc(u.item)}</td><td>${esc(u.check)}</td><td class="bad">${reportStatusOf(u.value) ? statusSpan(esc(u.value)) : `${statusSpan(REPORT_STATUS_TEXT.bad)} — ${esc(u.value)}`}</td></tr>`).join('')}</tbody></table>` : ''}`
     : '<p class="ok">None — every check in the studies of this package passes.</p>'}
   <h2>Prepared, checked and approved</h2>

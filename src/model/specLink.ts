@@ -19,13 +19,16 @@ function hits(text: string, value: string): number[] {
 /** The plain parts of a clause (fields already in it are left alone), each with whether it is plain. */
 const parts = (text: string): { text: string; plain: boolean }[] => text.split(TOKEN).map((t) => ({ text: t, plain: !TOKEN.test(t) }));
 
-/** The fields worth offering: with a value of three characters or more that is not a bare number, the document's
- * own (title, number, status) and the revision stamp left out; one field per value. */
+/** A percentage, a length or a time of the project's: too common in a clause to be taken for the project's value. */
+const COMMON = /^[\d.,]+ (%|m|s)$/;
+/** The fields worth offering: with a value of three characters or more that is not a bare number (nor a figure like
+ * 5 % or 3 m, unless it is a detail the engineer added), the document's own (title, number, status) and the revision
+ * stamp left out; one field per value. */
 function candidates(fields: SpecField[]): { key: string; label: string; value: string }[] {
   const seen = new Set<string>();
   return fields.filter((f) => !f.key.startsWith('doc.') && f.key !== 'project.issue').flatMap((f) => {
     const value = f.value?.trim();
-    if (!value || value.length < 3 || /^[\d.,\s]+$/.test(value) || seen.has(value)) return [];
+    if (!value || value.length < 3 || /^[\d.,\s]+$/.test(value) || (COMMON.test(value) && !f.key.startsWith('detail.')) || seen.has(value)) return [];
     seen.add(value);
     return [{ key: f.key, label: f.label, value }];
   });

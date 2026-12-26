@@ -23,12 +23,12 @@ const row = (p: Project, id: string) => {
   const s = buildMvLoopSheet(p);
   const y = s.rows.findIndex((r) => r.type === 'loop' && r.loop.loopId === id);
   const r = s.rows[y];
-  return [s.data[y][1], s.data[y][11], s.data[y][12], s.data[y][13], s.data[y][14], r.type === 'loop' ? r.loop.severity : undefined];
+  return [s.data[y][1], s.data[y][12], s.data[y][13], s.data[y][14], s.data[y][15], r.type === 'loop' ? r.loop.severity : undefined];
 };
 const rmuRow = (p: Project, name: string) => {
   const s = buildMvRmuSheet(p);
   const l = s.data[s.rows.findIndex((r) => r.type === 'rmu' && r.rmu.name === name)];
-  return { out: l[8], amps: l[15], status: l[16] };
+  return { out: l[8], amps: l[17], status: l[18] };
 };
 const ssStatus = (p: Project, name: string) => {
   const s = buildMvSubstationSheet(p);
@@ -100,9 +100,9 @@ describe('radial feeder', () => {
 
   it('checks the live current against the cable', () => {
     const rated = (p: Project, ratedA: number) => ({ ...p, mvLoops: p.mvLoops!.map((l) => ({ ...l, ratedA })) });
-    expect(row(rated(radial, 200), 'FEEDER-1').slice(4)).toEqual(['feeder near cable rating', 'warn']);
-    expect(row(rated(radial, 150), 'FEEDER-1').slice(4)).toEqual(['feeder over cable', 'bad']);
-    expect(rmuRow(rated(radial, 150), 'RMU-05').status).toBe('feeder over cable');
+    expect(row(rated(radial, 200), 'FEEDER-1').slice(4)).toEqual(['section 1 near rating', 'warn']);
+    expect(row(rated(radial, 150), 'FEEDER-1').slice(4)).toEqual(['section 1 over rating', 'bad']);
+    expect(rmuRow(rated(radial, 150), 'RMU-05').status).toBe('section 1 over rating');
     expect(sum(rated(open(radial, 'RMU-08', 'R2'), 150), 'FEEDER-2').loadingPct).toBeCloseTo(69.46, 1);
   });
 
@@ -131,8 +131,10 @@ describe('radial feeder', () => {
 describe('closed ring', () => {
   const closed = typed(rmu(ring, 'RMU-04', { normallyOpen: undefined }), 'RING-1', 'closed-ring');
 
-  it('does not split the current, and says what it needs', () => {
-    expect(row(closed, 'RING-1')).toEqual(['Closed ring', 'not calculated', '317.6', '—', 'needs ring breakers and protection', 'note']);
+  it('splits the current by the section cables, and says what it needs', () => {
+    expect(row(closed, 'RING-1')).toEqual(['Closed ring', '158.9 / 158.7', '317.6', '—', 'needs ring breakers and protection', 'note']);
+    const noLength = { ...closed, mvLoops: closed.mvLoops!.map((l) => ({ ...l, lengthM: undefined })) };
+    expect(row(noLength, 'RING-1')).toEqual(['Closed ring', 'not calculated', '317.6', '—', 'needs ring breakers and protection', 'note']);
     expect(rmuRow(closed, 'RMU-08').status).toBe('✓');
   });
   it('warns with one N/O and fails with two', () => {
@@ -141,7 +143,11 @@ describe('closed ring', () => {
   });
   it('checks the whole ring from one end against the cable', () => {
     const p = { ...closed, mvLoops: closed.mvLoops!.map((l) => ({ ...l, ratedA: 300 })) };
-    expect(row(p, 'RING-1').slice(4)).toEqual(['one leg out over cable', 'bad']);
+    expect(row(p, 'RING-1').slice(4)).toEqual(['section 1 over rating', 'bad']);
+    // The worst current needs no lengths, so the sections are still checked; with no clear cable they cannot be, and the loop's check stays.
+    const patched = (patch: Partial<MvLoop>) => row({ ...p, mvLoops: p.mvLoops!.map((l) => ({ ...l, ...patch })) }, 'RING-1').slice(4);
+    expect(patched({ lengthM: undefined })).toEqual(['section 1 over rating', 'bad']);
+    expect(patched({ cable: 'XLPE' })).toEqual(['one leg out over cable', 'bad']);
   });
 });
 
@@ -183,6 +189,6 @@ describe('a type this version does not know', () => {
 
 describe('the samples', () => {
   it('raise no loop warnings', () => {
-    for (const { project } of mvSamples()) for (const s of loopSummaries(project)) expect(s.checks.filter((c) => c.status !== 'ok'), s.name).toEqual([]);
+    for (const { project } of mvSamples()) for (const s of loopSummaries(project)) expect(s.checks.filter((c) => c.status === 'bad' || c.status === 'warn'), s.name).toEqual([]);
   });
 });

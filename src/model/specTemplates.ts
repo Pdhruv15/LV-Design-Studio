@@ -1,5 +1,6 @@
 import { pushLibrary } from '../database/librarySync';
-import type { SpecClause, SpecDetail, SpecDoc, SpecSection, SpecSetup } from './specDoc';
+import type { SpecClause, SpecDetail, SpecDoc, SpecSchedule, SpecSection, SpecSetup } from './specDoc';
+import { SCHEDULE_NAMES, withoutProjectIds } from './specSchedules';
 
 /**
  * Your office's specification templates: wording saved once and used again in other projects — a heading with its
@@ -22,10 +23,13 @@ export const TEMPLATE_KINDS: Record<SpecTemplateKind, string> = { clauses: 'Clau
 export interface SpecTemplate { id: string; name: string; kind: SpecTemplateKind; sections: SpecSection[]; details?: Pick<SpecDetail, 'id' | 'name'>[]; title?: string; setup?: SpecSetup; updatedAt: string } // updatedAt: yyyy-mm-dd
 
 const KINDS = new Set(['heading', 'clause', 'note', 'table', 'image']);
+const isSchedule = (s: SpecSchedule | undefined): boolean => !!s && typeof s === 'object' && Object.prototype.hasOwnProperty.call(SCHEDULE_NAMES, s.kind)
+  && (s.sheetId === undefined || typeof s.sheetId === 'string') && (s.sheetName === undefined || typeof s.sheetName === 'string')
+  && (s.boardIds === undefined || (Array.isArray(s.boardIds) && s.boardIds.every((x) => typeof x === 'string')));
 const isClause = (c: unknown): c is SpecClause => {
   const x = c as SpecClause;
   return !!x && typeof x === 'object' && typeof x.id === 'string' && !!x.id && KINDS.has(x.kind) && typeof x.text === 'string'
-    && (x.kind !== 'table' || (Array.isArray(x.table?.rows) && x.table.rows.every((r) => Array.isArray(r) && r.every((v) => typeof v === 'string'))))
+    && (x.schedule === undefined || isSchedule(x.schedule)) && (x.kind !== 'table' || !!x.schedule || (Array.isArray(x.table?.rows) && x.table.rows.every((r) => Array.isArray(r) && r.every((v) => typeof v === 'string'))))
     && (x.kind !== 'image' || (typeof x.image?.src === 'string' && x.image.w > 0 && x.image.h > 0));
 };
 const isSection = (s: unknown): s is SpecSection => {
@@ -91,6 +95,7 @@ export function templateOf(doc: SpecDoc, kind: SpecTemplateKind, name: string, a
     if (!clauses.length) return undefined;
     sections = [{ id: 'T', title: '', included: true, clauses }];
   }
+  sections = sections.map((s) => ({ ...s, clauses: s.clauses.map(withoutProjectIds) }));
   const used = detailIds(sections), details = (doc.info?.details ?? []).filter((d) => used.has(d.id) && d.name.trim()).map((d) => ({ id: d.id, name: d.name.trim() }));
   return {
     id: newId(), name: name.trim(), kind, sections, updatedAt: when.toISOString().slice(0, 10),
@@ -153,8 +158,10 @@ export function applyTemplate(doc: SpecDoc, t: SpecTemplate, at: { sectionId?: s
 // ---- the specification as a file of its own
 
 export const SPEC_FILE_EXT = 'lvspec';
+// A sheet's id is only good in its own project (SH1 is another sheet elsewhere): in a file a live table keeps the name.
+const byName = (c: SpecClause): SpecClause => { if (!c.schedule?.sheetId) return c; const { sheetId: _id, ...schedule } = c.schedule; return { ...c, schedule }; };
 /** The specification as the text of its own file. */
-export const specFileText = (doc: SpecDoc): string => JSON.stringify({ format: 'lvds-specification', version: 1, spec: doc }, null, 1);
+export const specFileText = (doc: SpecDoc): string => JSON.stringify({ format: 'lvds-specification', version: 1, spec: { ...doc, sections: doc.sections.map((s) => ({ ...s, clauses: s.clauses.map(byName) })) } }, null, 1);
 /** The specification in a file's text; none when the file is not a specification saved by the app. */
 export function specFromFileText(text: string): SpecDoc | undefined {
   try {

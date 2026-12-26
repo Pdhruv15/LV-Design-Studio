@@ -149,7 +149,7 @@ export const PANEL_SYMBOL_IDS = SYMBOL_IDS.filter((id) => id.startsWith('p-'));
  * load slot; the legend draws every symbol at one size.
  * A starter's code box (DOL, Y-Δ) is drawn larger, here and in the legend:
  * 22 × 14, so its 7.5 px code keeps about 3 units clear of the box. */
-export const SYM_SCALE = { device: 0.5, switch: 0.75, starter: 0.8, load: 0.875, legend: 0.6 } as const;
+export const SYM_SCALE = { device: 0.5, switch: 0.75, spd: 1, starter: 0.8, load: 0.875, legend: 0.6 } as const;
 
 const n = (v: number) => +v.toFixed(2);
 

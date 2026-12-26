@@ -21,6 +21,8 @@ export interface SheetModel {
   groups: { title: string; colspan: number }[];
   /** Totals line under the grid, one cell per column. */
   totals?: string[];
+  /** Columns each totals cell spans (0: covered by the one before); absent = one each. */
+  totalSpans?: number[];
   /** Cell name → CSS. */
   styles: Record<string, string>;
   /** Changes when rows, columns or merges change (the grid is rebuilt);

@@ -1,13 +1,15 @@
 import { useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Pencil, Plus, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Plus } from 'lucide-react';
 import type { Project } from '../types';
 import { addTransformerOnRmu } from '../model/mvGrow';
 import { assignSubstationLoop, updateMvLoop } from '../model/mvLoops';
+import { withAlternates } from '../model/mvPrimary';
 import { createSubstation, insertTransformerBelow } from '../model/substationGrid';
 import { addRmuTo, canMoveSubstation, moveSubstation, moveSubstationTo, newSubstationName, substationIsEmpty, substationRows } from '../model/substations';
 import { filterTree, loopOfSubstation, mvTree, visibleNodes, type MvTreeNode } from '../model/mvTree';
 import MvMenu, { type MvMenuItem } from './MvMenu';
 import { mvSourceMenu, useMvDialogs } from './MvEditDialogs';
+import { TREE_WIDTH } from './PanelTree';
 import { Modal } from './ui';
 
 /** The MV side page's one left tree (proposal 2026-12-17, step 2): grid source → loop → substation → RMU → transformer,
@@ -36,7 +38,6 @@ export default function MvTree({ project, onChange, onStatus, onPick, onOpenSche
   onShowOnSld?: (boardId: string) => void;
 }) {
   const [openSet, setOpenSet] = useStored<Record<string, boolean>>('mvTreeOpen', {});
-  const [width, setWidth] = useStored('mvTree.width', 230);
   const [q, setQ] = useState('');
   const [sel, setSel] = useState<string>();
   const [menu, setMenu] = useState<{ x: number; y: number; title: string; items: MvMenuItem[] }>();
@@ -48,7 +49,8 @@ export default function MvTree({ project, onChange, onStatus, onPick, onOpenSche
   const tree = useMemo(() => mvTree(project), [project]);
   const searching = !!q.trim();
   const shown = useMemo(() => filterTree(tree, q), [tree, q]);
-  const isOpen = (n: MvTreeNode) => searching || (openSet[n.id] ?? OPEN_BY_DEFAULT.has(n.kind));
+  const isStoredOpen = (n: MvTreeNode) => openSet[n.id] ?? OPEN_BY_DEFAULT.has(n.kind);
+  const isOpen = (n: MvTreeNode) => searching || isStoredOpen(n);
   const flat = useMemo(() => visibleNodes(shown, isOpen), [shown, openSet, searching]); // eslint-disable-line react-hooks/exhaustive-deps
   const ssCount = useMemo(() => flat.filter((n) => n.kind === 'ss').length, [flat]);
   const toggle = (n: MvTreeNode) => setOpenSet({ ...openSet, [n.id]: !isOpen(n) });
@@ -58,11 +60,15 @@ export default function MvTree({ project, onChange, onStatus, onPick, onOpenSche
     tree.forEach(walk);
     setOpenSet(next);
   };
+  const collapsible: MvTreeNode[] = [];
+  const collect = (n: MvTreeNode) => { if (n.children.length) collapsible.push(n); n.children.forEach(collect); };
+  tree.forEach(collect);
+  const allCollapsed = collapsible.length > 0 && collapsible.every((n) => !isStoredOpen(n));
 
   const loopName = (id?: string) => (id ? (project.mvLoops ?? []).find((l) => l.id === id)?.name ?? id : 'no loop');
   /** A radial loop is a feeder, not a ring. */
   const ringWord = (id?: string) => ((project.mvLoops ?? []).find((l) => l.id === id)?.networkType === 'radial' ? 'feeder' : 'ring');
-  const apply = (r: { project: Project; message?: string }) => { if (r.project !== project) onChange(r.project); if (r.message) onStatus(r.message); };
+  const apply = (r: { project: Project; message?: string }) => { if (r.project !== project) onChange(r.project); if (r.message) onStatus(withAlternates(project, r.project, r.message)); };
   const firstBoard = (name: string) => substationRows(project).find((r) => r.name.trim().toLowerCase() === name.trim().toLowerCase())?.transformers[0];
 
   // ---- What a drop does ---------------------------------------------------------------------------------------------
@@ -152,12 +158,9 @@ export default function MvTree({ project, onChange, onStatus, onPick, onOpenSche
     return [];
   }
 
-  // ---- Header buttons: act on the selected substation, like the panel tree's ----
+  // ---- Selection context for adding a substation and keyboard hints ----
   const selNode = flat.find((n) => n.id === sel);
   const selSs = selNode?.kind === 'ss' ? selNode : undefined;
-  const ssRows = substationRows(project);
-  const ssAt = selSs ? ssRows.findIndex((r) => r.name.trim().toLowerCase() === selSs.label.trim().toLowerCase()) : -1;
-  const ssEmpty = selSs ? substationIsEmpty(project, selSs.label) : false;
   const selWord = ringWord(selSs ? loopOfSubstation(tree, selSs.label) : undefined);
   /** A new substation goes on the selected one's loop, or the selected loop, else the first loop (none if there is no loop). */
   const addLoopId = selSs ? loopOfSubstation(tree, selSs.label)
@@ -193,19 +196,13 @@ export default function MvTree({ project, onChange, onStatus, onPick, onOpenSche
     } else if (e.key === 'Enter' && n) { e.preventDefault(); pick(n); }
     else if (e.key === 'F2' && n) { e.preventDefault(); edit(n); }
   }
-  const startResize = (e: React.PointerEvent) => {
-    const x0 = e.clientX, w0 = width;
-    const move = (ev: PointerEvent) => setWidth(Math.max(170, Math.min(460, w0 + ev.clientX - x0)));
-    const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-  };
 
   const row = (n: MvTreeNode, depth: number): JSX.Element => {
     const open = isOpen(n);
     const grp = n.kind === 'grid' || n.kind === 'loop' || n.kind === 'noloop' || n.kind === 'gens';
     const over = drag?.over === n.id;
     const cls = ['tree-row', grp ? 'tree-grp' : '', grp && depth === 0 ? 'tree-grp0' : '', n.id === sel ? 'on' : '', drag?.name === n.label && n.kind === 'ss' ? 'dragging' : '', over ? (drag?.why ? 'drop-no' : 'drop-ok') : ''].filter(Boolean).join(' ');
+    const full = `${n.label}${n.detail ? ` — ${n.detail}` : ''}${n.statusText ? ` · ${n.statusText}` : ''}`;
     return (
       <div key={n.id} role="treeitem" aria-expanded={n.children.length ? open : undefined} aria-selected={n.id === sel}>
         <div
@@ -213,7 +210,7 @@ export default function MvTree({ project, onChange, onStatus, onPick, onOpenSche
           data-node={n.id}
           style={{ paddingLeft: 4 + depth * 14 }}
           draggable={n.kind === 'ss'}
-          title={over && drag?.why ? drag.why : n.kind === 'ss' ? `${n.label}\nDrag onto a loop to move it, onto a substation to place it before that one` : undefined}
+          title={over && drag?.why ? drag.why : n.kind === 'ss' ? `${full}\nDrag onto a loop to move it, onto a substation to place it before that one` : full}
           onDragStart={(e) => { const dt = (e as { dataTransfer?: DataTransfer }).dataTransfer; if (dt) { dt.effectAllowed = 'move'; dt.setData('text/plain', n.label); } setSel(n.id); setDrag({ name: n.label }); }}
           onDragOver={(e) => {
             if (!drag) return;
@@ -231,8 +228,8 @@ export default function MvTree({ project, onChange, onStatus, onPick, onOpenSche
           <button className="tree-tw" onClick={(e) => { e.stopPropagation(); if (n.children.length) toggle(n); }} tabIndex={-1} aria-hidden>
             {n.children.length ? (open ? <ChevronDown size={13} /> : <ChevronRight size={13} />) : null}
           </button>
-          {n.status && <span className={`tree-dot ${n.status}`} />}
           <span className="tree-id">{n.label}</span>
+          {(n.status === 'warn' || n.status === 'bad') && <span className={`tree-dot ${n.status}`} />}
           {n.detail && <span className={n.kind === 'tx' ? 'tree-tx' : 'm'}>{n.detail}</span>}
         </div>
         {open && n.children.length > 0 && <div role="group">{n.children.map((c) => row(c, depth + 1))}</div>}
@@ -241,25 +238,19 @@ export default function MvTree({ project, onChange, onStatus, onPick, onOpenSche
   };
 
   return (
-    <aside className="tree" ref={ref} style={{ width }} aria-label="MV tree" data-doc-id="mv-tree">
+    <aside className="tree" ref={ref} style={{ width: TREE_WIDTH }} aria-label="MV tree" data-doc-id="mv-tree">
       <div className="tree-head">
         <b>MV</b><span className="m">{ssCount}</span>
         <span className="sp" />
         <button className="icon-btn" title={`Add a substation on ${loopName(addLoopId)}`} onClick={() => addSubstationTo(addLoopId)}><Plus size={14} /></button>
-        <button className="icon-btn" disabled={!selSs} title={selSs ? `Edit ${selSs.label} (F2)` : 'Edit substation (select one)'} onClick={() => selSs && dialogs.open({ kind: 'substation', name: selSs.label })}><Pencil size={14} /></button>
-        <button className="icon-btn" disabled={!selSs || !canMoveSubstation(ssRows, ssAt, -1)} title={`Move up in ${selWord} (Alt+↑)`} onClick={() => selSs && apply({ project: moveSubstation(project, selSs.label, -1) })}><ArrowUp size={14} /></button>
-        <button className="icon-btn" disabled={!selSs || !canMoveSubstation(ssRows, ssAt, 1)} title={`Move down in ${selWord} (Alt+↓)`} onClick={() => selSs && apply({ project: moveSubstation(project, selSs.label, 1) })}><ArrowDown size={14} /></button>
-        <button className="icon-btn" aria-label="Delete substation" disabled={!selSs || !ssEmpty} title={!selSs ? 'Delete substation (select one)' : ssEmpty ? `Delete ${selSs.label}` : `${selSs.label} holds an RMU or a transformer: it cannot be deleted`} onClick={() => selSs && dialogs.open({ kind: 'delete-ss', name: selSs.label })}><Trash2 size={14} /></button>
-        <button className="icon-btn" title="Collapse all" onClick={() => all(false)}><ChevronsDownUp size={14} /></button>
-        <button className="icon-btn" title="Expand all" onClick={() => all(true)}><ChevronsUpDown size={14} /></button>
+        <button className="icon-btn" title={allCollapsed ? 'Expand all' : 'Collapse all'} onClick={() => all(allCollapsed)}>{allCollapsed ? <ChevronsUpDown size={14} /> : <ChevronsDownUp size={14} />}</button>
       </div>
-      <input className="tree-search" type="search" placeholder="Find a substation, RMU or transformer…" aria-label="Find in the MV tree" value={q} onChange={(e) => setQ(e.target.value)} />
+      <input className="tree-search" type="search" placeholder="Find…" title="Find a substation, RMU or transformer" aria-label="Find in the MV tree" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="tree-body" role="tree" tabIndex={0} onKeyDown={onKey} aria-label={`MV side — arrows to move, Enter to find it, F2 to edit, Alt+↑↓ to move a substation in the ${selWord}`}>
         {shown.map((n) => row(n, 0))}
         {searching && !shown.length && <p className="m tree-tip">Nothing matches.</p>}
       </div>
       <div className="tree-foot"><p className="m tree-tip">Click to find it, double-click to edit, right-click for its menu</p></div>
-      <div className="tree-resize" onPointerDown={startResize} onDoubleClick={() => setWidth(230)} title="Drag to resize" />
       {menu && <MvMenu x={menu.x} y={menu.y} title={menu.title} items={menu.items} onClose={() => setMenu(undefined)} />}
       {renaming && (
         <Modal onClose={() => setRenaming(undefined)} label={`Rename ${renaming.name}`} onSubmit={(e) => {

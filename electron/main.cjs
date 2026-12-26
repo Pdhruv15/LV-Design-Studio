@@ -207,16 +207,20 @@ app.on('window-all-closed', () => {
 });
 
 // ---- Live link (MCP plan step 5): `lvds mcp` reads the open project while the Preferences switch is on ----
-// A request goes to the app's window, which answers from what it shows (src/model/liveLink.ts). Read only.
+// A request goes to the app's window, which answers from what it shows (src/model/liveLink.ts). A change waits for the
+// engineer's press there, or is applied at once in Auto (src/model/liveChanges.ts).
 const liveAsks = new Map();
 let liveSeq = 0;
 const live = liveLink.createLiveLink({
   dir: app.getPath('userData'),
-  ask: (method, params) => new Promise((resolve, reject) => {
+  ask: (method, params, signal) => new Promise((resolve, reject) => {
     if (!win || win.isDestroyed()) { reject(new Error('LV Design Studio has no window open.')); return; }
     const id = ++liveSeq;
-    const timer = setTimeout(() => { liveAsks.delete(id); reject(new Error('LV Design Studio did not answer in time.')); }, liveLink.ANSWER_MS);
+    // The AI program went away or the time is up: a card waiting for the engineer's press is taken down.
+    const drop = (why) => { if (!liveAsks.delete(id)) return; clearTimeout(timer); if (win && !win.isDestroyed()) win.webContents.send('live:cancel', { id }); reject(new Error(why)); };
+    const timer = setTimeout(() => drop('LV Design Studio did not answer in time.'), liveLink.answerMs(method));
     liveAsks.set(id, { resolve, reject, timer });
+    if (signal) signal.addEventListener('abort', () => drop('The AI program stopped waiting.'), { once: true });
     win.webContents.send('live:request', { id, method, params });
   }),
   onClients: () => { if (win && !win.isDestroyed()) win.webContents.send('live:status', live.status()); }
