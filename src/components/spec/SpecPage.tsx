@@ -1,12 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import {
-  AlignJustify, AlignLeft, ArrowDown, ArrowUp, Bold, Braces, Cable, ClipboardCheck, ClipboardPaste, Copy, FilePlus2, FileText, FileType, FolderOpen, Heading1, Heading2, Italic, List, ListOrdered, Paintbrush, RemoveFormatting,
+  AlignJustify, AlignLeft, ArrowDown, ArrowUp, Bold, Braces, Cable, ClipboardCheck, ClipboardPaste, Copy, FilePlus2, FileSpreadsheet, FileText, FileType, FolderOpen, Heading1, Heading2, Italic, List, ListOrdered, Paintbrush, RemoveFormatting,
   BookmarkPlus, BookOpen, ChevronDown, ChevronRight, Link2, Cloud, Highlighter as MarkIcon, ListChecks, Stamp, Strikethrough, Triangle, Undo as WithdrawIcon, LibraryBig, Save, Columns3, Image as ImageIcon, Rows3, Table as TableIcon, ImageMinus, ImagePlus, IndentDecrease, IndentIncrease, ListPlus, Paperclip, SeparatorHorizontal, TableOfContents, Pencil, Pilcrow, Plus, RotateCcw, Scissors, Search, StickyNote, Trash2, Underline, Undo2, Zap
 } from 'lucide-react';
 import type { Project } from '../../types';
 import {
   addClause, addDetail, addSection, fieldUses, indentClause, lineText, maxLevel, withAppendix, moveClause, moveSection, removeClause, removeDetail, removeSection, slotText, specFields, specRevisionRows, specSetup, specView, withClause, withContents, withCover, withDetail,
-  withInfo, withSectionIncluded, withSectionTitle, withSetup, withTitle, fieldKeys, captionText, SPEC_PARTIES, SPEC_SETUP, type SpecClause, type SpecDoc, type SpecKind, type SpecLine, type SpecLogoPlace, type SpecMargins, type SpecMark, type SpecPaper, type SpecRun, type SpecSchedule, type SpecSlots
+  withInfo, withSectionIncluded, withSectionTitle, withSetup, withTitle, fieldKeys, captionText, SPEC_PARTIES, SPEC_SETUP, type SpecBlock, type SpecClause, type SpecDoc, type SpecKind, type SpecLine, type SpecLogoPlace, type SpecMargins, type SpecMark, type SpecPaper, type SpecRun, type SpecSchedule, type SpecSlots
 } from '../../model/specDoc';
 import { cleanMarks, clearFormat, formatOf, hasMark, moveMarks, replaceRange, toggleMark, withFormat, type ClauseFormat, type MarkKey, type TextRange } from '../../model/specFormat';
 import { findInSpec, replaceHits, type SpecHit } from '../../model/specSearch';
@@ -133,6 +133,12 @@ const CSS = `${RIBBON_CSS}
 .spx-lib-foot { border-top: 1px solid var(--line); padding-top: 8px; display: flex; }
 .spx-lib-foot button { width: 100%; height: 32px; padding: 0 10px; border-radius: 6px; border: 1px solid var(--line); background: var(--p2); color: var(--tx); font: inherit; font-size: 12px; cursor: pointer; }
 .spx-lib-foot button:disabled { opacity: .45; cursor: default; }
+.spx-comp-row { grid-template-columns: auto 200px auto minmax(0, 1fr); max-width: 900px; }
+@media (max-width: 720px) { .spx-comp-row { grid-template-columns: 1fr; } }
+.spx-comp-cols { columns: 4 260px; column-gap: 18px; }
+.spx-comp-grp { break-inside: avoid; margin-bottom: 10px; }
+.spx-comp-gh { font-size: 12px; font-weight: 600; margin-bottom: 2px; }
+.spx-comp-c { font-size: 11px; color: var(--mut); white-space: nowrap; }
 `;
 
 type Tab = 'file' | 'home' | 'setup' | 'insert' | 'review';
@@ -276,7 +282,11 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
   const save = (next: SpecDoc) => onChange({ ...project, spec: next }, true);
   const included = doc.sections.filter((s) => s.included).length;
   const [busy, setBusy] = useState(false);
-  const [panel, setPanel] = useState<null | 'save' | 'library' | 'link' | 'match' | 'check' | 'find'>(null);
+  const [panel, setPanel] = useState<null | 'save' | 'library' | 'link' | 'match' | 'check' | 'find' | 'compliance'>(null);
+  const [compIds, setCompIds] = useState<Set<string>>(() => new Set());
+  const [compNo, setCompNo] = useState('');
+  const [compTitle, setCompTitle] = useState('');
+  useEffect(() => { setCompIds(new Set()); setCompNo(''); setCompTitle(''); }, [project.id]); // a submittal belongs to its project
   const [findQuery, setFindQuery] = useState('');
   const [replaceText, setReplaceText] = useState('');
   const [matchCase, setMatchCase] = useState(false);
@@ -392,6 +402,29 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
         ? await savePdf(`${name}.pdf`, buildSpecHtml(project, doc), specPdfPage(project, doc), { output: 'specDoc', project })
         : await saveBinary(`${name}.docx`, await (await import('../../docs/specWord')).specDocxBytes(project, doc), 'Word document', 'docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', { output: 'specDoc', project });
       if (m) onStatus?.(view.missing.length ? `${m} — ${view.missing.length} value${view.missing.length === 1 ? '' : 's'} in it are DATA REQUIRED` : m);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const blockClauses = (b: SpecBlock): number => b.lines.filter((l) => l.kind === 'clause' && lineText(l).trim().length > 0).length;
+  async function exportCompliance() {
+    const picked = view.blocks.filter((b) => compIds.has(b.id));
+    if (!picked.length) return;
+    setBusy(true);
+    try {
+      const no = compNo.trim(), title = compTitle.trim();
+      const { buildComplianceWorkbook } = await import('../../docs/specCompliance');
+      const wb = buildComplianceWorkbook(project, doc, { sectionIds: picked.map((b) => b.id), ...(no ? { submittalNo: no } : {}), ...(title ? { submittalTitle: title } : {}) });
+      const bytes = new Uint8Array(await wb.xlsx.writeBuffer());
+      const name = `${safeFileName(project.name)} - Compliance sheet${no ? ` - ${safeFileName(no)}` : ''}.xlsx`;
+      const m = await saveBinary(name, bytes, 'Excel workbook', 'xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', { output: 'specCompliance', project });
+      if (m) {
+        const chosenNos = new Set(picked.map((b) => b.no));
+        const miss = view.missing.filter((x) => chosenNos.has(x.sectionNo) && !x.key.startsWith('schedule.')).length; // a live table is not in the sheet
+        onStatus?.(miss ? `${m} — ${miss} value${miss === 1 ? '' : 's'} in it are DATA REQUIRED` : m);
+      }
+    } catch (e) {
+      onStatus?.(`Save failed: ${String((e as Error)?.message ?? e)}`);
     } finally {
       setBusy(false);
     }
@@ -872,7 +905,10 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
             </Group>
             <Group name="Check">
               <button type="button" className="prb-big" onClick={() => setPanel(panel === 'check' ? null : 'check')} aria-pressed={panel === 'check'} title="Check specification"><ClipboardCheck size={26} aria-hidden /><span>Check specification</span></button>
-              <Rows><Small icon={ListChecks} label="Match project" onClick={toggleMatch} pressed={panel === 'match'} /></Rows>
+              <Rows>
+                <Small icon={ListChecks} label="Match project" onClick={toggleMatch} pressed={panel === 'match'} />
+                <Small icon={FileSpreadsheet} label="Compliance sheet" onClick={() => setPanel(panel === 'compliance' ? null : 'compliance')} pressed={panel === 'compliance'} />
+              </Rows>
             </Group>
             <Group name="Output">
               <Big icon={FileText} label="Export Word" onClick={() => void exportAs('docx')} disabled={busy || !included} />
@@ -1164,6 +1200,62 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
                     })}
                   </tbody></table>
                 )}
+              </section>
+            );
+          })()}
+          {panel === 'compliance' && (() => {
+            const byId = new Map(view.blocks.map((b) => [b.id, b]));
+            const picked = view.blocks.filter((b) => compIds.has(b.id));
+            const pickedClauses = picked.reduce((sum, b) => sum + blockClauses(b), 0);
+            const shownGroups = groups.filter((g) => g.included > 0);
+            return (
+              <section className="spx-card" aria-label="Specification compliance sheet">
+                <h4>Specification compliance sheet</h4>
+                <p className="spx-note">An Excel file for the contractor to answer clause by clause. Tick the sections of this submittal; only sections included in the specification are listed.</p>
+                <div className="spx-form spx-comp-row">
+                  <label htmlFor="spx-comp-no">Submittal no.</label>
+                  <input id="spx-comp-no" type="text" aria-label="Submittal no." value={compNo} placeholder="e.g. MS-012" onChange={(e) => setCompNo(e.target.value)} />
+                  <label htmlFor="spx-comp-title">Submittal title</label>
+                  <input id="spx-comp-title" type="text" aria-label="Submittal title" value={compTitle} placeholder="e.g. LV switchboards and distribution boards" onChange={(e) => setCompTitle(e.target.value)} />
+                </div>
+                <div className="spx-blk-tools">
+                  <button type="button" onClick={() => setCompIds(new Set(view.blocks.map((b) => b.id)))}>All</button>
+                  <button type="button" onClick={() => setCompIds(new Set())}>None</button>
+                </div>
+                <div className="spx-comp-cols">
+                  {shownGroups.map((g) => (
+                    <div key={g.id} className="spx-comp-grp">
+                      <div className="spx-comp-gh">{g.name}</div>
+                      {g.sections.filter((s) => s.included).map((s) => {
+                        const b = byId.get(s.id);
+                        if (!b) return null;
+                        const n = blockClauses(b);
+                        return (
+                          <label key={s.id} className="spx-tick">
+                            <input
+                              type="checkbox"
+                              checked={compIds.has(s.id)}
+                              onChange={(e) => setCompIds((prev) => {
+                                const next = new Set(prev);
+                                if (e.target.checked) next.add(s.id); else next.delete(s.id);
+                                return next;
+                              })}
+                            />
+                            <span>{b.no} {b.title}</span>
+                            <span className="spx-comp-c">{n} clause{n === 1 ? '' : 's'}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  ))}
+                </div>
+                <div className="spx-blk-tools">
+                  <button type="button" onClick={() => void exportCompliance()} disabled={busy || picked.length === 0 || pickedClauses === 0}>
+                    Export {picked.length} section{picked.length === 1 ? '' : 's'} to Excel
+                  </button>
+                  <button type="button" onClick={() => setPanel(null)}>Close</button>
+                  <span className="spx-note">{picked.length === 0 ? 'Tick at least one section.' : `${pickedClauses} clause${pickedClauses === 1 ? '' : 's'} to answer.`}</span>
+                </div>
               </section>
             );
           })()}
