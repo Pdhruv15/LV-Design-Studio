@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.670', date: '2026-12-26',
+    items: [
+      { title: 'Specification: the Home tools work', text: 'Bold, italic, underline, justify, clear format, bullets, cut, copy, paste and copy format now work on the Home tab, and print the same in PDF and Word. A bullet takes no number, so the clause numbers after it stay. A change of format alone is listed as (format only) in the revision.' },
+      { title: 'Specification: Find and replace', text: 'Find and replace on the Home tab looks in headings, clauses, notes, captions and typed tables, in one section or the whole specification. Project values are never changed by a replace, and one Undo takes back Replace all.' }
+    ]
+  },
+  {
     version: '2.668', date: '2026-12-26',
     items: [
       { title: 'Specification: Check specification', text: 'Check specification on the Review tab lists what to look at in one place: ratings typed in the wording that no equipment in the project has, project values that are not set, and sections that do not match the project. Click a row to open its clause. A typed rating can be replaced by the project value with one click, and Undo takes it back. Nothing is changed by itself.' }
