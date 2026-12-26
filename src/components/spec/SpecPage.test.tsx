@@ -674,3 +674,81 @@ describe('Specification page — live schedules on the Insert tab', () => {
     expect(document.querySelector('.spx-strip .bad')!.textContent).toContain('Sheet Finishes');
   });
 });
+
+describe('Specification page — Match project on the Review tab', () => {
+  const matchCard = () => document.querySelector<HTMLElement>('section[aria-label="Match the sections to the project"]');
+  const checkbox = (title: string) => document.querySelector<HTMLInputElement>(`input[aria-label="Match ${title}"]`)!;
+  const panelBtn = (startsWith: string) => [...matchCard()!.querySelectorAll<HTMLButtonElement>('.spx-blk-tools button')].find((b) => b.textContent!.startsWith(startsWith))!;
+
+  it('opens the panel, sets default ticks, applies chosen rows in one save, preserves wording, and clears the summary count', () => {
+    const base = starterSpec(sampleProject);
+    // Custom wording in General requirements, Distribution transformers unticked, Solar PV removed,
+    // Standby generators ticked (absent in sampleProject), Cable containment ticked (no trays).
+    const custom = {
+      ...base,
+      sections: base.sections
+        .filter((s) => s.id !== 'S6')
+        .map((s) => (s.id === 'S1'
+          ? { ...s, clauses: [{ id: 'C1', kind: 'clause' as const, text: 'Office wording stays.' }] }
+          : s.id === 'S3' ? { ...s, included: false }
+            : s.id === 'S4' ? { ...s, included: true } : s))
+    };
+    render({ ...sampleProject, spec: custom });
+
+    // Summary line shows the count of match rows (2 add/tick + 2 untick = 4).
+    expect(document.querySelector('.spx-strip')!.textContent).toContain('Match project: 4 to look at');
+
+    // Open the panel on the Review tab; Revisions and Changes cards are replaced while open.
+    tabTo('Review');
+    expect(document.querySelector('section[aria-label="Revisions"]')).not.toBeNull();
+    press('Match project');
+    expect(matchCard()).not.toBeNull();
+    expect(document.querySelector('section[aria-label="Revisions"]')).toBeNull();
+    expect(document.querySelector('section[aria-label="Changes"]')).toBeNull();
+
+    // Default ticks: add/tick rows start ticked, untick rows start unticked.
+    expect(checkbox('Distribution transformers').checked).toBe(true);
+    expect(checkbox('Solar PV').checked).toBe(true);
+    expect(checkbox('Standby generators and changeover').checked).toBe(false);
+    expect(checkbox('Cable containment').checked).toBe(false);
+    expect(panelBtn('Apply').textContent).toBe('Apply 2 changes');
+    // Untick rows display their section number and title as numbered on the page.
+    expect(matchCard()!.textContent).toContain('In the project, not in the specification');
+    expect(matchCard()!.textContent).toContain('In the specification, not found in the project');
+    expect(matchCard()!.textContent).toContain('2 Standby generators and changeover');
+
+    // Untick one add row (Solar PV) and tick one untick row (Standby generators) -> 2 changes: 1 ticked, 1 unticked.
+    act(() => { checkbox('Solar PV').click(); });
+    act(() => { checkbox('Standby generators and changeover').click(); });
+    expect(panelBtn('Apply').textContent).toBe('Apply 2 changes');
+
+    changes = 0;
+    act(() => { panelBtn('Apply').click(); });
+    expect(changes).toBe(1); // one save only, so one Undo takes it all back
+    expect(status[status.length - 1]).toBe('Sections matched to the project: 1 ticked, 1 unticked (undo to return)');
+    expect(matchCard()).not.toBeNull(); // panel stays open
+    // Wording of untouched sections and unticked sections stays intact.
+    expect(spec().sections.find((s) => s.id === 'S1')!.clauses[0].text).toBe('Office wording stays.');
+    expect(spec().sections.find((s) => s.id === 'S4')!.included).toBe(false);
+    expect(spec().sections.find((s) => s.id === 'S4')!.clauses.length).toBeGreaterThan(0);
+    // Remaining rows: Solar PV (add, reset to ticked after Apply) and Cable containment (untick, starts unticked).
+    expect(checkbox('Solar PV').checked).toBe(true);
+    expect(checkbox('Cable containment').checked).toBe(false);
+    expect(panelBtn('Apply').textContent).toBe('Apply 1 change');
+    expect(document.querySelector('.spx-strip')!.textContent).toContain('Match project: 2 to look at');
+
+    // Tick Cable containment and Apply both remaining rows.
+    act(() => { checkbox('Cable containment').click(); });
+    act(() => { panelBtn('Apply').click(); });
+    expect(changes).toBe(2);
+    expect(status[status.length - 1]).toBe('Sections matched to the project: 1 added, 1 unticked (undo to return)');
+    expect(matchCard()!.textContent).toContain('The sections match the project.');
+    expect(panelBtn('Apply').disabled).toBe(true);
+    expect(document.querySelector('.spx-strip')!.textContent).not.toContain('Match project:');
+
+    // Close restores Revisions and Changes.
+    act(() => { panelBtn('Close').click(); });
+    expect(matchCard()).toBeNull();
+    expect(document.querySelector('section[aria-label="Revisions"]')).not.toBeNull();
+  });
+});
