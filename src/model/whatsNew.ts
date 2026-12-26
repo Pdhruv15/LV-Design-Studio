@@ -25,6 +25,12 @@ export const RELEASES: Release[] = [
     ]
   },
   {
+    version: '2.665', date: '2026-12-26',
+    items: [
+      { title: 'MCP: let your AI program change the open project', text: 'Profile & preferences → Appearance & saving has a second switch under the live link, off at first: Let it change the open project too. Then a panel at the bottom right sets, for each project, how changes are taken. Ask each time: each change is a card, one press to create, two to change what is there. Auto: the AI program creates and renames panels and changes circuits without asking; a copy of the project is saved when Auto begins. A delete always asks (Delete or Keep it), cable and breaker sizes come only from the app\'s own calculation as proposals for your check, every step is listed, Undo last step takes back one step at a time and Undo all goes back to before.' }
+    ]
+  },
+  {
     version: '2.664', date: '2026-12-26',
     items: [
       { title: 'Load assessment: villa and apartment templates', text: '+ Add from template on Load groups lists villas of 1 to 7 bedrooms and apartments from studio to 5 bedrooms, one row per load type. Pick one, untick what it does not need, set the quantity and add it. It is then an ordinary group: type your own areas, change any value or add items.' },
