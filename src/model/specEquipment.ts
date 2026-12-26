@@ -54,20 +54,43 @@ export function transformersOf(p: Project): { tx: Board | InlineTransformer; uni
   ];
 }
 
+/** The project's UPS units: each output board and each sized system (deduplicated when a system is on a rated board). */
+export function upsOf(p: Project): { label: string; rating?: number }[] {
+  const upsBoards = p.boards.filter((b) => b.kind === 'UPS' || b.upsKva);
+  const rated = new Set(upsBoards.filter((b) => b.upsKva).map((b) => b.id));
+  const systems = (p.upsSystems ?? []).filter((s) => !(s.boardId && rated.has(s.boardId)));
+  const sized = new Set(systems.map((s) => s.boardId));
+  return [
+    ...upsBoards.filter((b) => !sized.has(b.id)).map((b) => ({ label: b.id, rating: b.upsKva })),
+    ...systems.map((s) => ({ label: s.name?.trim() || s.boardId || s.id, rating: sizeUps(p, s).upsKva }))
+  ];
+}
+
+/** The project's generators: standby sets, generators as the LV supply, and MV generators. */
+export function generatorsOf(p: Project): { label: string; rating?: number; units: number; kind: 'standby' | 'supply' | 'mv' }[] {
+  const mains = mainBoards(p);
+  return [
+    ...p.boards.filter((b) => b.standby).map((b) => ({ label: b.id, rating: b.standby!.kva, units: 1, kind: 'standby' as const })),
+    ...mains.filter((b) => lvSupplied(b) && b.supply?.kind === 'generator').map((b) => ({ label: b.id, rating: b.supply?.ratedKva, units: 1, kind: 'supply' as const })),
+    ...(p.mvSources ?? []).filter((s) => s.kind === 'generator').map((s) => ({ label: s.name?.trim() || s.id, rating: s.kva, units: s.units ?? 1, kind: 'mv' as const }))
+  ];
+}
+
+/** The MV voltages the project's MV voltage field is made from (kV). */
+export function mvVoltagesOf(p: Project): number[] {
+  const grids = p.gridSources ?? [];
+  const raw = grids.length ? grids.map((g) => g.kv) : mainBoards(p).filter((b) => b.sourceKva).map((b) => Number(txKv(p, b)));
+  return raw.filter((v): v is number => v !== undefined && Number.isFinite(v) && v > 0);
+}
+
 export function equipmentFields(p: Project): SpecField[] {
   const mains = mainBoards(p), main = mains[0];
   const txs = transformersOf(p), onBoards = mains.filter((b) => b.sourceKva);
   const grids = p.gridSources ?? [];
   const rmus = mvPlan(p).rings.flatMap((r) => r.items).flatMap((it) => (it.kind === 'rmu' ? [{ it, rec: rmuRecord(p, it.name) }] : []));
   const standby = p.boards.filter((b) => b.standby), ats = standby.flatMap((b) => atsOf(p, b) ?? []);
-  const own = mains.filter((b) => lvSupplied(b) && b.supply?.kind === 'generator');
-  const mvGen = (p.mvSources ?? []).filter((s) => s.kind === 'generator');
-  // UPS: each output board, and each sized system; a system on a board with a rating is that board's UPS.
-  const upsBoards = p.boards.filter((b) => b.kind === 'UPS' || b.upsKva);
-  const rated = new Set(upsBoards.filter((b) => b.upsKva).map((b) => b.id));
-  const systems = (p.upsSystems ?? []).filter((s) => !(s.boardId && rated.has(s.boardId)));
-  const sized = new Set(systems.map((s) => s.boardId));
-  const ups = [...upsBoards.filter((b) => !sized.has(b.id)).map((b) => b.upsKva), ...systems.map((s) => sizeUps(p, s).upsKva)].map((rating) => ({ rating }));
+  const gens = generatorsOf(p);
+  const ups = upsOf(p);
   const banks = p.feeders.filter((f) => f.loadType === 'capacitor' && f.kvar);
   const cables = p.feeders.filter((f) => !f.busduct).map((f) => cableTypeOf(p, f).label.replace(/ \(.*\)$/, '').replace(/^Fire-rated, /, 'fire-rated '));
   const tray = p.trays?.settings, earth = p.earthingPlan;
@@ -122,8 +145,8 @@ export function equipmentFields(p: Project): SpecField[] {
       ['gen.ats', 'ATS ratings', ratings(ats.map((a) => ({ rating: a.ratingA })), 'A')],
       ['gen.transition', 'ATS transition', each(ats.map((a) => `${a.transition} transition`))],
       ['gen.category', 'ATS utilisation category', each(ats.map((a) => a.category))],
-      ['gen.supply', 'Generators as the supply', ratings(own.map((b) => ({ rating: b.supply?.ratedKva })), 'kVA')],
-      ['gen.mv', 'MV generators', ratings(mvGen.map((s) => ({ rating: s.kva, units: s.units })), 'kVA')]
+      ['gen.supply', 'Generators as the supply', ratings(gens.filter((g) => g.kind === 'supply'), 'kVA')],
+      ['gen.mv', 'MV generators', ratings(gens.filter((g) => g.kind === 'mv'), 'kVA')]
     ]),
     ...group('UPS', [
       ['ups.count', 'Number of UPS', count(ups.length)],

@@ -752,3 +752,95 @@ describe('Specification page — Match project on the Review tab', () => {
     expect(document.querySelector('section[aria-label="Revisions"]')).not.toBeNull();
   });
 });
+
+describe('Specification page — Check specification on the Review tab', () => {
+  const checkCard = () => document.querySelector<HTMLElement>('section[aria-label="Check of the specification"]');
+  const filterBtn = (startsWith: string) => [...checkCard()!.querySelectorAll<HTMLButtonElement>('.spx-blk-tools button')].find((b) => b.textContent!.startsWith(startsWith))!;
+
+  it('opens above Revisions and Changes, filters, navigates to a clause, applies fixes in one save, and updates strip and badges', () => {
+    const base = starterSpec(sampleProject);
+    const custom = {
+      ...base,
+      sections: base.sections.map((s) => (s.id === 'S8'
+        ? { ...s, clauses: [{ id: 'C900', kind: 'clause' as const, text: 'The main switchboard shall be rated 2,000 A.' }, ...s.clauses] }
+        : s))
+    };
+    render({ ...sampleProject, spec: custom });
+
+    // Summary strip shows the typed difference before Match project.
+    const strip = document.querySelector('.spx-strip')!.textContent!;
+    expect(strip).toContain('1 typed value differs from the project');
+    expect(strip.indexOf('1 typed value differs')).toBeLessThan(strip.indexOf('Match project:'));
+
+    // Section group badge counts missing + different in LV distribution (1 missing + 1 different = 2) with "to look at".
+    const lvBadge = groupHead('LV distribution').querySelector('.spx-grp-b')!;
+    expect(lvBadge.textContent).toBe('2');
+    expect(lvBadge.getAttribute('aria-label')).toBe('2 to look at');
+    expect(lvBadge.getAttribute('title')).toBe('2 to look at');
+    // Earthing and lightning still has only missing values -> keeps "missing" label.
+    expect(groupHead('Earthing and lightning').querySelector('.spx-grp-b')!.getAttribute('aria-label')).toBe('4 missing');
+
+    // Open Check specification on the Review tab: sits above Revisions and Changes, which stay visible.
+    tabTo('Review');
+    expect(tool('Check specification').getAttribute('aria-pressed')).toBe('false');
+    press('Check specification');
+    expect(tool('Check specification').getAttribute('aria-pressed')).toBe('true');
+    const card = checkCard()!;
+    expect(card).not.toBeNull();
+    const rev = document.querySelector('section[aria-label="Revisions"]')!;
+    expect(rev).not.toBeNull();
+    expect(document.querySelector('section[aria-label="Changes"]')).not.toBeNull();
+    expect(card.compareDocumentPosition(rev) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    // Filter buttons show counts and switch the table; clicking a row opens its clause on Home and keeps the panel open.
+    expect(filterBtn('All').getAttribute('aria-pressed')).toBe('true');
+    expect(filterBtn('Different value').textContent).toBe('Different value 1');
+    act(() => { filterBtn('Different value').click(); });
+    expect(filterBtn('Different value').getAttribute('aria-pressed')).toBe('true');
+
+    const openBtn = card.querySelector<HTMLButtonElement>('button[aria-label^="Open clause "]')!;
+    act(() => { openBtn.click(); });
+    expect(paper()).toContain('The main switchboard shall be rated 2,000 A.');
+    expect(document.querySelector('.spx-line.sel')).not.toBeNull();
+
+    // Returning to Review keeps the Check panel open.
+    tabTo('Review');
+    expect(checkCard()).not.toBeNull();
+
+    // Applying the fix does not navigate away, uses one save, and resets the now-empty filter back to All.
+    changes = 0;
+    const fixBtn = checkCard()!.querySelector<HTMLButtonElement>('button.spx-fix')!;
+    expect(fixBtn.textContent).toBe('Use Rated current');
+    act(() => { fixBtn.click(); });
+    expect(changes).toBe(1);
+    expect(checkCard()).not.toBeNull();
+    expect(status[status.length - 1]).toContain('Use Rated current: done in ');
+    expect(status[status.length - 1]).toContain('(undo to return)');
+    expect(filterBtn('All').getAttribute('aria-pressed')).toBe('true');
+    expect(filterBtn('Different value').textContent).toBe('Different value 0');
+    expect(document.querySelector('.spx-strip')!.textContent).not.toContain('typed value');
+
+    // Close button closes the panel.
+    act(() => { filterBtn('Close').click(); });
+    expect(checkCard()).toBeNull();
+  });
+
+  it('shows the all-clear note when nothing needs attention', () => {
+    const cleanProj: Project = {
+      ...sampleProject,
+      spec: {
+        title: 'Clean spec',
+        sections: [
+          { id: 'S1', title: 'General requirements', included: true, clauses: [{ id: 'C1', kind: 'clause', text: 'Supply {{project.voltage}}, {{project.frequency}}.' }] },
+          { id: 'S2', title: 'Distribution transformers', included: true, scopeKey: 'transformers', clauses: [{ id: 'C2', kind: 'clause', text: 'Rating {{tx.ratings}}.' }] },
+          { id: 'S3', title: 'Solar PV', included: true, scopeKey: 'pv', clauses: [{ id: 'C3', kind: 'clause', text: 'PV system.' }] },
+          { id: 'S4', title: 'Motor control centres', included: true, scopeKey: 'mcc', clauses: [{ id: 'C4', kind: 'clause', text: 'MCCs.' }] }
+        ]
+      }
+    };
+    render(cleanProj);
+    tabTo('Review');
+    press('Check specification');
+    expect(checkCard()!.textContent).toContain('Nothing to look at: no missing data, every typed rating found in the project, and the sections match.');
+  });
+});
