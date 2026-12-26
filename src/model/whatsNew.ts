@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.665', date: '2026-12-26',
+    items: [
+      { title: 'Specification: Check specification', text: 'Check specification on the Review tab lists what to look at in one place: ratings typed in the wording that no equipment in the project has, project values that are not set, and sections that do not match the project. Click a row to open its clause. A typed rating can be replaced by the project value with one click, and Undo takes it back. Nothing is changed by itself.' }
+    ]
+  },
+  {
     version: '2.663', date: '2026-12-26',
     items: [
       { title: 'Specification: Match project', text: 'Match project on the Review tab compares the sections with the project. It lists equipment that has no section, such as transformers or motor control centres, and sections with no such equipment in the project. Tick what you want and press Apply. A section taken out is only unticked, so its wording stays, and one Undo takes it all back.' }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent } from 'react';
 import {
-  AlignLeft, ArrowDown, ArrowUp, Baseline, Bold, Braces, Cable, ClipboardPaste, Copy, FilePlus2, FileText, FileType, FolderOpen, Heading1, Heading2, Italic, List, ListOrdered, PaintBucket, Paintbrush,
+  AlignLeft, ArrowDown, ArrowUp, Baseline, Bold, Braces, Cable, ClipboardCheck, ClipboardPaste, Copy, FilePlus2, FileText, FileType, FolderOpen, Heading1, Heading2, Italic, List, ListOrdered, PaintBucket, Paintbrush,
   BookmarkPlus, BookOpen, ChevronDown, ChevronRight, Link2, Cloud, Highlighter as MarkIcon, ListChecks, Stamp, Strikethrough, Triangle, Undo as WithdrawIcon, LibraryBig, Save, Columns3, Image as ImageIcon, Rows3, Table as TableIcon, ImageMinus, ImagePlus, IndentDecrease, IndentIncrease, ListPlus, Paperclip, SeparatorHorizontal, TableOfContents, Pencil, Pilcrow, Plus, RotateCcw, Scissors, Search, StickyNote, Trash2, Underline, Undo2, Zap
 } from 'lucide-react';
 import type { Project } from '../../types';
@@ -16,6 +16,7 @@ import { safeFileName, saveBinary, savePdf, saveText } from '../../util/files';
 import { groupOf, specGroups, type SpecGroupId } from '../../model/specGroups';
 import { picksBoards, scheduleRows, typedTable, SCHEDULE_NAMES } from '../../model/specSchedules';
 import { linkFields, linkSuggestions } from '../../model/specLink';
+import { specCheck, type CheckItem, type CheckKind } from '../../model/specCheck';
 import { applyMatch, matchProject, type MatchKey, type MatchRow } from '../../model/specScope';
 import { changeRows, changedSinceIssue, issueRevision, marksOf, nextRevisionId, revisionIdError, specChanges, withdrawLast, withMarks } from '../../model/specRevisions';
 import { fmtDate } from '../../util/format';
@@ -82,6 +83,9 @@ const CSS = `${RIBBON_CSS}
 .spx-line.rvc::after { content: "△" attr(data-rev); position: absolute; right: 4px; top: 2px; font-size: 10px; font-weight: 700; font-style: normal; }
 .spx-revs { border-collapse: collapse; width: 100%; font-size: 12.5px; } .spx-revs th, .spx-revs td { border: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
 .spx-revs th { color: var(--mut); font-weight: 600; } .spx-revs tr.go { cursor: pointer; } .spx-revs tr.go:hover td { background: var(--p2); }
+.prb-big[aria-pressed="true"] { outline: 1px solid var(--acc); }
+.spx-link { border: 0; padding: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; text-align: left; } .spx-link:hover { text-decoration: underline; }
+.spx-fix { height: 26px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 4px; background: transparent; color: inherit; font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }
 .spx-tpl { display: grid; grid-template-columns: minmax(0, 1fr) auto 36px; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font-size: 12.5px; }
 .spx-tpl button { height: 34px; padding: 0 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--p2); color: var(--tx); font: inherit; font-size: 12px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
 .spx-pic { display: block; max-width: 100%; height: auto; }
@@ -138,6 +142,8 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
   const clause = section?.clauses.find((c) => c.id === clauseId);
   const view = useMemo(() => specView(doc, project), [doc, project]);
   const matchRows = useMemo(() => matchProject(doc, project), [doc, project]);
+  const checkItems = useMemo(() => specCheck(doc, project, view, matchRows), [doc, project, view, matchRows]);
+  const diffCount = checkItems.filter((x) => x.kind === 'different').length;
   const fields = useMemo(() => specFields(project), [project]);
   // The section on the page: as numbered in the specification when included, else on its own so it can still be edited.
   const block = useMemo(() => {
@@ -152,7 +158,6 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
   if (shownAt !== at) { setShownAt(at); setOpen(inGroup); }
   const [find, setFind] = useState('');
   const wanted = find.trim().toLowerCase();
-  const missingIn = (id: string) => { const no = view.blocks.find((b) => b.id === id)?.no; return no ? view.missing.filter((m) => m.sectionNo === no).length : 0; };
   const paper = useRef<HTMLDivElement>(null), toTop = useRef(false);
   useEffect(() => { if (toTop.current) { toTop.current = false; paper.current?.scrollIntoView?.({ block: 'start' }); } }, [section?.id]);
   const used = useMemo(() => [...new Set((section?.clauses ?? []).flatMap((c) => fieldKeys(c.text)))], [section]);
@@ -160,7 +165,21 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
   const save = (next: SpecDoc) => onChange({ ...project, spec: next }, true);
   const included = doc.sections.filter((s) => s.included).length;
   const [busy, setBusy] = useState(false);
-  const [panel, setPanel] = useState<null | 'save' | 'library' | 'link' | 'match'>(null);
+  const [panel, setPanel] = useState<null | 'save' | 'library' | 'link' | 'match' | 'check'>(null);
+  const [checkKind, setCheckKind] = useState<'all' | CheckKind>('all');
+  const activeCheckKind: 'all' | CheckKind = checkKind === 'all' || checkItems.some((x) => x.kind === checkKind) ? checkKind : 'all';
+  if (activeCheckKind !== checkKind) setCheckKind(activeCheckKind);
+  const openCheckItem = (it: CheckItem) => { if (!it.sectionId) return; setSectionId(it.sectionId); setClauseId(it.clauseId ?? null); setTab('home'); };
+  const applyCheckFix = (it: CheckItem) => {
+    if (!it.fix) return;
+    const next = it.fix.apply(doc);
+    if (next === doc) return;
+    save(next);
+    const where = it.kind === 'section'
+      ? (doc.sections.find((s) => s.id === it.sectionId)?.title ?? next.sections.find((s) => !doc.sections.some((x) => x.id === s.id))?.title ?? it.ref)
+      : it.ref;
+    onStatus?.(`${it.fix.label}: done in ${where} (undo to return)`);
+  };
   const [linkOff, setLinkOff] = useState<Set<string>>(new Set()); // the suggested values the engineer has unticked
   const [matchPick, setMatchPick] = useState<Map<MatchKey, boolean>>(() => new Map()); // user overrides only, so new rows keep their default tick
   const matchChecked = (r: MatchRow) => matchPick.get(r.key) ?? (r.action !== 'untick');
@@ -454,6 +473,7 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
               </select>
             </Group>
             <Group name="Check">
+              <button type="button" className="prb-big" onClick={() => setPanel(panel === 'check' ? null : 'check')} aria-pressed={panel === 'check'} title="Check specification"><ClipboardCheck size={26} aria-hidden /><span>Check specification</span></button>
               <Rows><Small icon={ListChecks} label="Match project" onClick={toggleMatch} pressed={panel === 'match'} /></Rows>
             </Group>
             <Group name="Output">
@@ -589,6 +609,7 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
         <span>{included} of {doc.sections.length} sections included</span>
         <span>{view.blocks.reduce((n, b) => n + b.lines.reduce((m, l) => m + l.runs.filter((r) => 'field' in r).length, 0), 0)} project values</span>
         {view.missing.length ? <span className="bad">{view.missing.length} missing: {[...new Set(view.missing.map((m) => m.label))].join(', ')}</span> : <span>None missing</span>}
+        {diffCount > 0 && <span>{diffCount} typed value{diffCount === 1 ? ' differs' : 's differ'} from the project</span>}
         {matchRows.length > 0 && <span>Match project: {matchRows.length} to look at</span>}
       </div>
 
@@ -687,6 +708,45 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
             </section>
           );
         })() : (
+        <>
+          {panel === 'check' && (() => {
+            const missCount = checkItems.filter((x) => x.kind === 'missing').length;
+            const secCount = checkItems.filter((x) => x.kind === 'section').length;
+            const shownItems = activeCheckKind === 'all' ? checkItems : checkItems.filter((x) => x.kind === activeCheckKind);
+            const kindLabel: Record<CheckKind, string> = { different: 'Different value', missing: 'Missing data', section: 'Section' };
+            return (
+              <section className="spx-card" aria-label="Check of the specification">
+                <h4>Check of the specification</h4>
+                <div className="spx-blk-tools">
+                  <button type="button" aria-pressed={activeCheckKind === 'all'} onClick={() => setCheckKind('all')}>All {checkItems.length}</button>
+                  <button type="button" aria-pressed={activeCheckKind === 'different'} onClick={() => setCheckKind('different')}>Different value {diffCount}</button>
+                  <button type="button" aria-pressed={activeCheckKind === 'missing'} onClick={() => setCheckKind('missing')}>Missing data {missCount}</button>
+                  <button type="button" aria-pressed={activeCheckKind === 'section'} onClick={() => setCheckKind('section')}>Sections {secCount}</button>
+                  <span className="spx-note">Click a row to open its clause. Nothing here is printed.</span>
+                  <button type="button" onClick={() => setPanel(null)}>Close</button>
+                </div>
+                {checkItems.length === 0 ? (
+                  <p className="spx-note">Nothing to look at: no missing data, every typed rating found in the project, and the sections match.</p>
+                ) : (
+                  <table className="spx-revs"><tbody>
+                    <tr><th>Clause</th><th>Kind</th><th>What was found</th><th>Fix</th></tr>
+                    {shownItems.map((it) => {
+                      const canOpen = !!it.sectionId;
+                      const openLabel = it.clauseId ? `Open clause ${it.ref}` : `Open section ${it.ref === 'None' ? doc.sections.find((s) => s.id === it.sectionId)?.title ?? '' : it.ref}`;
+                      return (
+                        <tr key={it.id} className={canOpen ? 'go' : ''} onClick={canOpen ? () => openCheckItem(it) : undefined}>
+                          <td>{canOpen ? <button type="button" className="spx-link" aria-label={openLabel} onClick={(e) => { e.stopPropagation(); openCheckItem(it); }}>{it.ref}</button> : it.ref}</td>
+                          <td>{kindLabel[it.kind]}</td>
+                          <td>{it.found}</td>
+                          <td>{it.fix ? <button type="button" className="spx-fix" onClick={(e) => { e.stopPropagation(); applyCheckFix(it); }}>{it.fix.label}</button> : it.kind === 'missing' ? 'Set it in the project' : ''}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody></table>
+                )}
+              </section>
+            );
+          })()}
         <div className="spx-setup">
           <section className="spx-card" aria-label="Revisions">
             <h4>Revisions of this specification</h4>
@@ -729,6 +789,7 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
             <p className="spx-note">Show changes sets how these print: a grey highlight, a revision cloud round the line (a box in the Word file), a revision mark △{changes.rev}, the deleted words struck through, and this list as a page after the contents. A clause that was moved, a project value that changed in a field and a live schedule whose rows changed are listed too.</p>
           </section>
         </div>
+        </>
         )
       ) : tab === 'setup' ? (
         <div className="spx-setup">
@@ -816,12 +877,12 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
           <h4>Sections</h4>
           <input type="search" className="spx-find" aria-label="Find a section" placeholder="Find a section" value={find} onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setFind(''); }} />
           {listed.length === 0 && <p className="spx-note">No section has “{find.trim()}” in its title.</p>}
-          {listed.map((g) => { const isOpen = g.show.length > 0, bad = g.sections.reduce((n, s) => n + missingIn(s.id), 0); return (
+          {listed.map((g) => { const isOpen = g.show.length > 0, ids = new Set(g.sections.map((s) => s.id)), miss = checkItems.filter((x) => x.kind === 'missing' && x.sectionId && ids.has(x.sectionId)).length, other = checkItems.filter((x) => x.sectionId && ids.has(x.sectionId) && (x.kind === 'different' || (x.kind === 'section' && x.ref !== 'None'))).length, bad = miss + other; return (
           <div key={g.id} className={`spx-grp${isOpen ? ' open' : ''}`}>
             <button type="button" className="spx-grp-h" aria-expanded={isOpen} onClick={() => { setFind(''); setOpen(isOpen && !wanted ? undefined : g.id); }}>
               {isOpen ? <ChevronDown size={16} aria-hidden /> : <ChevronRight size={16} aria-hidden />}
               <span className="spx-grp-n">{g.name}</span>
-              {bad > 0 && <span className="spx-grp-b" title={`${bad} missing project value${bad === 1 ? '' : 's'}`} aria-label={`${bad} missing`}>{bad}</span>}
+              {bad > 0 && <span className="spx-grp-b" title={other > 0 ? `${bad} to look at` : `${bad} missing project value${bad === 1 ? '' : 's'}`} aria-label={other > 0 ? `${bad} to look at` : `${bad} missing`}>{bad}</span>}
               <span className="spx-grp-c" title="Sections included">{g.included} of {g.sections.length}</span>
             </button>
           {g.show.map((s) => (
