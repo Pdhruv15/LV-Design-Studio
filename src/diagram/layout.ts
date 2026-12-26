@@ -4,7 +4,9 @@ import { isScheduleCircuit } from '../calc/loadSchedule';
 import { CO_GEN_REACH, isInterlocked } from '../model/changeover';
 import { boxedBoardIds } from './panelBox';
 import { elcbUnitOf } from './sldDevices';
-import { busbarReach, incomerReach, spareReach, textWidth, wayReach } from './panelLabels';
+import { busbarReach, hasBusSpd, incomerReach, SPD_LABEL_END, spareReach, spdReach, textWidth, wayReach } from './panelLabels';
+import { feedFlag, flagReach } from './feedFlag';
+import { boardRowsOf } from './separateBoards';
 import { groupBoardWays, type RiserTapOffItem, type RiserWayGroup } from '../model/boardRiserWays';
 
 /** Horizontal slot per load, vertical distance between board levels. */
@@ -121,6 +123,15 @@ const CHANGEOVER_LEFT = 1, CHANGEOVER_RIGHT = 2;
 const BUS_HALF = LEAF_W * 0.38, FRAME_OUT = 7;
 /** How far inside its slot a panel frame starts (≈ 9): neighbouring frames keep twice this between them. */
 const FRAME_INSET = LEAF_W / 2 - BUS_HALF - FRAME_OUT;
+/** A framed panel's name box: its narrowest, and its gap right of the incoming line on a panel with no room for it on the left. */
+export const NAME_BOX_MIN = 96, NAME_BOX_MAX = 139, NAME_BOX_GAP = 10;
+/** Width of a name box that stands right of the incoming line: at least its name. */
+const nameBoxNeed = (b: Board) => Math.min(NAME_BOX_MAX, Math.max(NAME_BOX_MIN, textWidth(b.id, 11, true) + 14));
+/** No room for the name box left of the incoming line (one outgoing way): it stands right of the line. A changeover has
+ * two incomers and keeps it on the left. */
+export const nameBoxRight = (n: { board: Board; x: number; busX1: number }) => !isInterlocked(n.board) && n.x - n.busX1 - 7 < NAME_BOX_MIN;
+/** Extra height between two rows of separate boards: the feed flags of the lower row. */
+const BOARD_ROW_GAP = 90;
 /** Room between the end of a label and the frame line. */
 const FRAME_PAD = 6;
 /** Room between the end of a root's supply / earth labels and the next root's slot. */
@@ -344,13 +355,13 @@ export function layoutSystem(project: Project, extraY = 0, opts: LayoutOptions =
       // A changeover's busbar runs under its mains instruments too, as on DEWA drawings.
       busX1: co || inst || riserSlot ? left + 12 : Math.min(x - half, xs.length ? Math.min(...xs) - half : x - half),
       // Long enough on the right for the busbar description, so it never reaches back over the incoming line.
-      busX2: Math.max(x + half, xs.length ? Math.max(...xs) + half : x + half, genX !== undefined ? genX + 14 : -Infinity, co || !xs.length ? -Infinity : x + busbarReach(board))
+      busX2: Math.max(x + half, xs.length ? Math.max(...xs) + half : x + half, genX !== undefined ? genX + 14 : -Infinity, co || !xs.length ? -Infinity : x + (hasBusSpd(board) ? Math.max(busbarReach(board), incomerReach(whole, board)) + SPD_LABEL_END : busbarReach(board)))
     };
     boards.push(node);
     // Its slots (more when a sub-board below took more), and with a frame, room for the frame before the next panel.
     let right = Math.max(left + units(board.id, new Set()) * LEAF_W, cursor + (co ? CHANGEOVER_RIGHT * LEAF_W : 0), node.busX2 + LEAF_W / 2 - half);
     if (opts.frames && !node.terminal) {
-      const x2 = Math.max(node.busX2 + FRAME_OUT, genX !== undefined ? genX + CO_GEN_REACH : -Infinity, reach + FRAME_PAD, x + incomerReach(whole, board) + FRAME_PAD);
+      const x2 = Math.max(node.busX2 + FRAME_OUT, hasBusSpd(board) ? node.busX2 + spdReach(board) + FRAME_PAD : -Infinity, genX !== undefined ? genX + CO_GEN_REACH : -Infinity, reach + FRAME_PAD, x + incomerReach(whole, board) + FRAME_PAD, nameBoxRight(node) ? x + NAME_BOX_GAP + nameBoxNeed(board) + FRAME_PAD : -Infinity);
       node.frame = { x1: node.busX1 - FRAME_OUT, x2 };
       right = Math.max(right, x2 + FRAME_INSET);
       frameEnd[depth] = x2;
@@ -363,21 +374,46 @@ export function layoutSystem(project: Project, extraY = 0, opts: LayoutOptions =
   const mains = project.boards.filter((b) => !b.upstreamId);
   const rank = new Map(opts.rootOrder?.map((id, i) => [id, i]));
   if (rank.size) mains.sort((a, b) => (rank.get(a.id) ?? rank.size) - (rank.get(b.id) ?? rank.size));
+  /** Places a root and returns where the next one may start: past its slots, its supply labels and its feed flag. */
+  const placeRoot = (b: Board, from: number, depth: number): number => {
+    const flag = b.upstreamId ? feedFlag(whole, b) : undefined;
+    const { node, right } = place(b, from + (opts.rootLeadX?.get(b.id) ?? 0), depth);
+    roots.push(node);
+    const reach = Math.max(opts.rootReachX?.get(b.id) ?? -Infinity, flag ? flagReach(flag) : -Infinity);
+    return reach === -Infinity ? right : Math.max(right, node.x + reach + ROOT_LABEL_GAP);
+  };
+  // Separate boards: each row of boards on a level of its own, centred under one another.
+  const boardRows = boardRowsOf(project);
+  if (boardRows) {
+    const all = [boards, feeders, spares, risers];
+    const ends = boardRows.map((ids, d) => {
+      const from = all.map((a) => a.length);
+      let x = MARGIN_X;
+      for (const id of ids) { const b = byId.get(id); if (b && !placed.has(id)) x = placeRoot(b, x, d); }
+      return { x, from, to: all.map((a) => a.length) };
+    });
+    left = Math.max(left, ...ends.map((e) => e.x));
+    for (const e of ends) {
+      const dx = (left - e.x) / 2;
+      const [bs, fs, ss, rs] = [boards, feeders, spares, risers].map((a, i) => a.slice(e.from[i], e.to[i])) as [BoardNode[], FeederNode[], SpareNode[], RiserWayNode[]];
+      for (const n of bs) {
+        n.x += dx; n.busX1 += dx; n.busX2 += dx;
+        if (n.genX !== undefined) n.genX += dx;
+        if (n.frame) n.frame = { x1: n.frame.x1 + dx, x2: n.frame.x2 + dx };
+      }
+      for (const n of [...fs, ...ss]) n.x += dx;
+      for (const r of rs) { r.x += dx; r.buswayX1 += dx; r.buswayX2 += dx; for (const t of r.taps) t.x += dx; }
+    }
+  }
   const rootBoards = [...mains, ...project.boards.filter((b) => b.upstreamId && !byId.has(b.upstreamId))];
   for (const b of rootBoards) {
     if (placed.has(b.id)) continue;
-    left += opts.rootLeadX?.get(b.id) ?? 0;
-    const { node, right } = place(b, left, 0);
-    roots.push(node);
-    const reach = opts.rootReachX?.get(b.id);
-    left = reach === undefined ? right : Math.max(right, node.x + reach + ROOT_LABEL_GAP);
+    left = placeRoot(b, left, 0);
   }
   // Anything still unplaced (e.g. a board whose incomer feeder is missing).
   for (const b of project.boards) {
     if (placed.has(b.id)) continue;
-    const { node, right } = place(b, left, 0);
-    roots.push(node);
-    left = right;
+    left = placeRoot(b, left, 0);
   }
 
   const maxDepth = boards.reduce((m, b) => (b.boxed ? m : Math.max(m, b.depth)), 0);
@@ -388,8 +424,21 @@ export function layoutSystem(project: Project, extraY = 0, opts: LayoutOptions =
   const shift: number[] = [];
   const rowAt = (d: number) => boards.reduce((m, b) => (!b.boxed && b.depth === d ? Math.max(m, b.elcbRow ?? 0) : m), 0)
     + (risers.some((r) => depthOf.get(r.boardId) === d) ? BUSWAY_EXTRA_Y : 0);
+  // Framed panels on one level take the deepest device row, so their frames end, and their loads stand, on one line.
+  if (opts.frames) {
+    const deepest: number[] = [];
+    for (const b of boards) if (!b.boxed && !b.terminal) deepest[b.depth] = Math.max(deepest[b.depth] ?? 0, b.elcbRow ?? 0);
+    const lower = new Map<string, number>();
+    for (const b of boards) if (!b.boxed && !b.terminal && deepest[b.depth] > (b.elcbRow ?? 0)) { lower.set(b.board.id, deepest[b.depth] - (b.elcbRow ?? 0)); b.elcbRow = deepest[b.depth]; }
+    const boxOf = new Map(boards.filter((b) => b.boxed).map((b) => [b.board.id, b]));
+    const drop = (id: string | undefined, dy: number) => { const n = id ? boxOf.get(id) : undefined; if (n) { n.busY += dy; n.headY += dy; } };
+    for (const f of feeders) drop(f.panelBoardId, lower.get(f.feeder.boardId) ?? 0);
+    for (const r of risers) { const dy = lower.get(r.boardId) ?? 0; r.buswayY += dy; for (const t of r.taps) drop(t.panelBoardId, dy); }
+  }
   let rows = 0;
   for (let d = 0, sum = 0; d <= maxDepth; d++) {
+    // A row of separate boards starts below the result tags of the row above, with room for its own feed flags.
+    if (boardRows && d > 0) sum += BOARD_ROW_GAP;
     sum += boards.some((b) => b.depth === d && isInterlocked(b.board)) ? CHANGEOVER_H : 0;
     shift[d] = sum + rows;
     rows += rowAt(d);

@@ -566,14 +566,14 @@ export function assess(a: LoadAssessment): LaResult {
   return supplyFigures(a, categories, { areaM2: area, pctTotal: pct, outdoorM2: outdoor, dwellingM2: dwell, liftCount, services: { cool: hvac, dhw, cook, lifts: lift, ev, it: s.itKw || 0, fire: life, pool, kitchen, laundry, medical, facade } });
 }
 
-/** The assessment's categories as one group of group sheets: each category one item (its kW, its diversity,
- * its share on the generator) at the assessment's power factor, so the sheets open with the same maximum demand. */
+/** The assessment's categories as one group of group sheets: each category one item (its kW, its diversity as
+ * the item's individual demand factor, or a diversity factor of 0 for load on the generator only, its share on the generator) at the assessment's power factor, so the sheets open with the same maximum demand. */
 export function groupsFromAssessment(a: LoadAssessment): LaGroup[] {
   const r = assess({ ...a, groups: undefined });
   const pf = a.supply.pf > 0 && a.supply.pf <= 1 ? a.supply.pf : 0.9;
   const rows = r.categories.map((c, i) => ({
     id: `r${i + 1}`, label: c.label, kw: c.connectedKw,
-    ...(c.diversity !== 1 ? { df: c.diversity } : {}),
+    ...(c.diversity === 0 ? { df: 0 } : c.diversity !== 1 ? { uf: c.diversity } : {}),
     ...(c.generatorShare > 0 ? { essentialPct: c.generatorShare * 100 } : {})
   }));
   return [{ id: 'g1', name: 'Project loads', kind: 'units', pf, uf: 1, df: 1, types: [{ id: 't1', label: 'Project', qty: 1, rows }] }];

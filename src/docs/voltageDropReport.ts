@@ -157,7 +157,7 @@ export function buildVdReportHtml(project: Project, rows: VdRow[], scope: string
 <table class="grid"><thead><tr><th>Ref</th><th>From panel</th><th>Generation</th><th class="n">Export (kW)</th><th>Cable / busduct</th><th class="n">Length (m)</th><th class="n">Terminal rise (%)</th></tr></thead><tbody>${genRows}</tbody></table>` : ''}`;
   })() : '';
 
-  const body = `${PLAIN_CSS}<style>table.vd td { white-space: nowrap; } table.vd th:nth-child(2) { width: 48mm; } table.vd td:nth-child(2), table.vd td.rem { white-space: normal; } .n { text-align: right; }</style>
+  const body = `${PLAIN_CSS}<style>table.vd td { white-space: nowrap; } table.vd th:nth-child(2) { width: 48mm; } table.vd td:nth-child(2), table.vd td.rem { white-space: normal; }</style>
 ${reportHead(project, 'Voltage drop calculation', project.vdReportDocNo, `Scope: ${scope}`)}
 
 <h2>Results summary</h2>

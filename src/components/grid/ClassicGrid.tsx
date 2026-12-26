@@ -1,4 +1,4 @@
-import { useRef, useState, type MutableRefObject, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react';
 import { cellName, STYLE, type SheetEdit, type SheetModel } from '../../docs/sheet';
 import { cellKey } from './excelGrid';
 import { useExcelGrid, type GridCommands } from './useExcelGrid';
@@ -24,7 +24,7 @@ export interface ClassicGridHandle {
  * Excel-style keys, paste, selection, copy and fill down (useExcelGrid).
  * Typing commits on Enter / leaving the cell; onEdits validates and applies,
  * returning messages for values that don't fit. */
-export default function ClassicGrid({ model, onEdits, onStatus, children, className, rowAction, renderCell, onActive, handle, onCellOpen }: {
+export default function ClassicGrid({ model, onEdits, onStatus, children, className, rowAction, renderCell, onActive, handle, onCellOpen, marked }: {
   model: SheetModel;
   onEdits: (edits: SheetEdit[]) => { changed: boolean; rejected: string[] };
   onStatus: (m: string) => void;
@@ -40,6 +40,8 @@ export default function ClassicGrid({ model, onEdits, onStatus, children, classN
   handle?: MutableRefObject<ClassicGridHandle | null>;
   /** Asked first on a row's double-click, with the cell's row and column; true = handled, the edit dialog stays closed. */
   onCellOpen?: (y: number, x: number) => boolean;
+  /** A cell shown selected while the focus is elsewhere: the row another grid belongs to. */
+  marked?: { y: number; x: number };
 }) {
   const root = useRef<HTMLDivElement>(null);
   const apply = (edits: SheetEdit[]) => {
@@ -48,6 +50,14 @@ export default function ClassicGrid({ model, onEdits, onStatus, children, classN
     if (rejected.length) onStatus(`Not applied — ${rejected.slice(0, 3).join('; ')}${rejected.length > 3 ? ` (+${rejected.length - 3} more)` : ''}`);
   };
   const cmds = useExcelGrid(root, apply, onActive && ((p) => onActive(p?.y ?? null)));
+  // After every render: a selection made in the grid clears the class.
+  useLayoutEffect(() => {
+    const td = marked && root.current?.querySelector(`[data-cell="${cellKey(marked.y, marked.x)}"]`)?.closest('td');
+    if (!td || td.classList.contains('gx-sel')) return;
+    td.classList.add('gx-sel');
+    // Taken off again before the next render, so a mark that moves leaves nothing behind.
+    return () => td.classList.remove('gx-sel');
+  });
   // Row open in the double-click edit dialog, and the column to focus.
   const [editing, setEditing] = useState<{ y: number; x?: number } | null>(null);
   const editable = (y: number) => !!model.data[y]?.some((_, x) => model.editable(y, x));
@@ -121,7 +131,10 @@ export default function ClassicGrid({ model, onEdits, onStatus, children, classN
         </tbody>
         {model.totals && (
           <tfoot>
-            <tr>{model.totals.map((t, i) => <td key={i}>{t}</td>)}{rowAction && <td />}</tr>
+            <tr>{model.totals.map((t, i) => {
+              const cs = model.totalSpans?.[i] ?? 1;
+              return cs ? <td key={i} colSpan={cs} className={model.totalSpans && model.cols[i].align === 'left' ? `l${cs > 1 && i ? ' m' : ''}` : undefined}>{t}</td> : null;
+            })}{rowAction && <td />}</tr>
           </tfoot>
         )}
       </table>

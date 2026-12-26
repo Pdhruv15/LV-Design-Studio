@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import type { Project } from '../types';
-import { applyMvRmuEdits, buildMvRmuSheet } from '../docs/mvRmuSheet';
+import { applyMvRmuEdits, buildMvRmuSheet, RMU_STATUS } from '../docs/mvRmuSheet';
 import { addRmuNamed, addTransformerOnRmu } from '../model/mvGrow';
 import { sameRatingsForAllRmus } from '../model/rmuEdit';
 import { substationNames } from '../model/substations';
@@ -109,7 +109,7 @@ export default function MvRmusView({ project, onChange, onStatus, onShowOnSld, l
 
   const renderCell = (y: number, x: number, value: string) => {
     const m = rmuAt(y);
-    if (!m || x !== 16 || value === '') return undefined;
+    if (!m || x !== RMU_STATUS || value === '') return undefined;
     const cls = m.severity === 'ok' ? 'ok' : m.severity === 'none' ? undefined : m.severity;
     return cls ? <span className={cls}>{value}</span> : undefined;
   };
@@ -147,7 +147,7 @@ export default function MvRmusView({ project, onChange, onStatus, onShowOnSld, l
       />
       <div className="md-foot">
         <div className="md-demand">
-          <span className="m">Fault kA = the highest fault level of the MV supply, with the generators and other sources on the MV side · ring current with one leg out = the whole loop's MV current on one cable</span>
+          <span className="m">FAULT kA = the highest fault level of the MV supply, with the generators and other sources on the MV side, used for the rating check · kA AT RMU = maximum, normal running, grid supply only; MV sources, generators and motors not included · ring current with one leg out = the whole loop's MV current on one cable · with an alternate feeder: kA AT RMU = normal / alternate feeder · ONE LEG OUT = the current on the alternate feeder in the worst of: one other feeder out, or one other supply out (a bus section is a supply while the coupler is open)</span>
           {onSettings && <button className="chip" onClick={onSettings}>Edit form details…</button>}
         </div>
       </div>

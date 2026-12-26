@@ -11,7 +11,7 @@ import { prefixOf, roleOf } from './emergency';
  * follow it (DB-037-R3 → DB-L3-07-R3, INC-DB-037 → INC-DB-L3-07). */
 
 const BOARD_KEYS = new Set(['boardId', 'feedsBoardId', 'upstreamId', 'sourceBoardId', 'fromBoardId']);
-const BOARD_LIST_KEYS = new Set(['boards']);
+const BOARD_LIST_KEYS = new Set(['boards', 'boardIds']);
 /** Lists of circuit ids (the voltage drop selection). */
 const FEEDER_LIST_KEYS = new Set(['vdSelection']);
 
@@ -100,6 +100,11 @@ export function renamePanels(project: Project, pairs: { from: string; to: string
     ...(l.routes ? { routes: Object.fromEntries(Object.entries(l.routes).map(([h, f]) => [h, feederMap.get(f) ?? f])) } : {}),
     ...(l.places ? { places: Object.fromEntries(Object.entries(l.places).map(([id, x]) => [map.get(id) ?? id, x])) } : {})
   }));
+  // Loop sections name a transformer with no RMU by its board (tx:MDB-1).
+  const endKey = (e: string) => (e.startsWith('tx:') ? `tx:${map.get(e.slice(3)) ?? e.slice(3)}` : e);
+  // Pairs left over from a removed board of a new tag (not one that is itself being renamed) would come back with it.
+  const stale = new Set([...map.values()].filter((id) => !map.has(id)).map((id) => `tx:${id}`));
+  if (next.mvLoops?.some((l) => l.sections)) next.mvLoops = next.mvLoops.map((l) => (l.sections ? { ...l, sections: l.sections.filter((s) => !stale.has(s.from) && !stale.has(s.to)).map((s) => ({ ...s, from: endKey(s.from), to: endKey(s.to) })).filter((s) => s.from !== s.to) } : l));
   return {
     ...next,
     ...(project.ties ? { ties: project.ties.map((t) => ({ ...t, a: map.get(t.a) ?? t.a, b: map.get(t.b) ?? t.b })) } : {}),

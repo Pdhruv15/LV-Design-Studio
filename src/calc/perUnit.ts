@@ -1,5 +1,5 @@
 import { busductZ } from './busduct';
-import { C_MAX, C_MV, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XR, peakFactor, generatorKg, inverterShares, inverterZ, localSources, mvBusSources, mvInverterMultiple, mvMachineImpedance, standbyXdPct, MOTOR_LOCKED_ROTOR_MULTIPLE, cableImpedance, cableSizeText, DEFAULT_TRANSFORMER_XR, faultWithUnits, gridFaultMva, gridImpedance, gridXr, gridSourceOf, impedanceToBoard, runsOf, supplySourceLevel, transformerZ, type Impedance } from './electrical';
+import { C_MAX, C_MV, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XR, peakFactor, generatorKg, inverterShares, inverterZ, localSources, mvBusSources, mvInverterMultiple, mvMachineImpedance, standbyXdPct, MOTOR_LOCKED_ROTOR_MULTIPLE, cableImpedance, cableSizeText, DEFAULT_TRANSFORMER_XR, faultWithUnits, gridFaultMva, gridImpedance, gridXr, impedanceToBoard, runsOf, supplySourceLevel, transformerZ, type Impedance, supplyFor } from './electrical';
 import { mvRatedKva, mvSourceIsMachine, stepUpOf } from './mvSources';
 import { boardVoltageV } from './boardVoltage';
 import { transformerPrimaryKv } from './transformerVoltage';
@@ -48,7 +48,7 @@ export function puElements(project: Project, boardIds?: Set<string>): PuElement[
   for (const b of project.boards) {
     if (b.upstreamId || !inScope(b.id)) continue;
     if (b.sourceKva && b.sourceImpedancePct) {
-      const g = gridSourceOf(project, b), zq = g && !g.off ? gridImpedance(g, project.voltageV) : undefined;
+      const g = supplyFor(project, b, 'max'), zq = g && !g.off ? gridImpedance(g, project.voltageV) : undefined;
       if (g && !grids.has(g.id)) {
         grids.add(g.id);
         if (zq) {

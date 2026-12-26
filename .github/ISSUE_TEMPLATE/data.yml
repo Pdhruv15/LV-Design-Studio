@@ -1,0 +1,25 @@
+name: Engineering data
+description: Suggest an authority rule, cable or breaker data, or a schedule format.
+labels: [enhancement]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind of data
+      options: [Authority rule, Cable data, Breaker or equipment data, Schedule format, Other]
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: What to add or correct
+      description: Describe it in your own words. Do not upload a catalogue, a standard or another firm's document.
+    validations:
+      required: true
+  - type: textarea
+    id: source
+    attributes:
+      label: Source
+      description: Title, issuer, edition or date, page or table number, and a public link if there is one.
+    validations:
+      required: true

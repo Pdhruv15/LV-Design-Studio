@@ -291,7 +291,7 @@ function drawnOn(p: Project, file: string, k: number): Drawn[] {
     if (st.hidden || st.freeze || st.noPrint) continue;
     const ef = effective(it, styles, p.cadLinetypes);
     const m: SketchItem = {
-      ...it, pts: it.pts.map(([x, y]): Pt => [x * k, y * k]), ...(it.r !== undefined ? { r: it.r * k } : {}), ...(it.h !== undefined ? { h: it.h * k } : {}),
+      ...it, pts: it.pts.map(([x, y]): Pt => [x * k, y * k]), ...(it.holes ? { holes: it.holes.map((h) => h.map(([x, y]): Pt => [x * k, y * k])) } : {}), ...(it.r !== undefined ? { r: it.r * k } : {}), ...(it.h !== undefined ? { h: it.h * k } : {}),
       ...(it.look ? { look: scaleLook(it.look, k) } : {})
     };
     const dash = lt === 1 ? ef.dash : ef.dash.map((v) => +(v * lt).toFixed(4));
@@ -338,7 +338,7 @@ function drawnSvg(items: Drawn[], X: (x: number) => number, Y: (y: number) => nu
       // The outline and its islands as one path, filled and clipped even-odd (a circle as two arcs).
       const cx = circle ? X(it.pts[0][0]) : 0, cy = circle ? Y(it.pts[0][1]) : 0;
       const outline = circle ? (holes ? `<path d="M${n(cx - r)} ${n(cy)}a${n(r)} ${n(r)} 0 1 0 ${n(2 * r)} 0a${n(r)} ${n(r)} 0 1 0 ${n(-2 * r)} 0Z${holes}" fill-rule="evenodd"` : `<circle cx="${X(it.pts[0][0])}" cy="${Y(it.pts[0][1])}" r="${n(r)}"`) : `<path d="M${it.pts.map(P).join('L')}Z${holes}" fill-rule="evenodd"`;
-      if (defOf(it.hatch).solid) { body.push(`${outline} fill="${inkOf({ w: 0, grey: Math.min(30, pen.hatch.grey) })}" stroke="none"/>`); return; }
+      if (defOf(it.hatch).solid) { body.push(`${outline} fill="${it.hatch.opaque ? '#000' : inkOf({ w: 0, grey: Math.min(30, pen.hatch.grey) })}" stroke="none"/>`); return; }
       const xs = circle ? [X(it.pts[0][0]) - r, X(it.pts[0][0]) + r] : it.pts.map((q) => X(q[0])), ys = circle ? [Y(it.pts[0][1]) - r, Y(it.pts[0][1]) + r] : it.pts.map((q) => Y(q[1]));
       const box: [number, number, number, number] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
       // One path for the continuous lines, one per dashed family (its dash array), one for the dots; y is down on paper.

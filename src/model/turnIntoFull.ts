@@ -213,8 +213,23 @@ export function suggestBreakers(p: Project, rows: FaultDutyRow[] = faultDutyRows
   };
 }
 
-/** The change the dialog applies, as one project: breakers suggested from the fault level when asked, then the purpose cleared. */
-export const applyTurnIntoFull = (p: Project, suggest: boolean): Project => turnIntoFull(suggest ? suggestBreakers(p) : p);
+/** The device as it stands: what a "still to choose" mark compares with, so typing a rating or an Icu ends it. */
+const breakerState = (f: Feeder) => `${f.breakerRatingA}/${f.breakerIcuKa}`;
+const incomerState = (b: Board) => `${b.incomerDevice ?? ''}/${b.ratedCurrentA ?? ''}`;
+
+/** Marks each device the study left blank as still to be chosen. */
+function markToChoose(p: Project): Project {
+  const blank = faultDutyRows(p).filter((r) => r.blank);
+  const feeders = new Set(blank.map((r) => (r.role === 'outgoing' ? r.feederId : undefined))), boards = new Set(blank.map((r) => (r.role === 'incomer' ? r.boardId : undefined)));
+  return {
+    ...p,
+    feeders: p.feeders.map((f) => (feeders.has(f.id) ? { ...f, breakerToChoose: breakerState(f) } : f)),
+    boards: p.boards.map((b) => (boards.has(b.id) ? { ...b, incomerToChoose: incomerState(b) } : b))
+  };
+}
+
+/** The change the dialog applies, as one project: breakers suggested from the fault level when asked, the blank ones marked, then the purpose cleared. */
+export const applyTurnIntoFull = (p: Project, suggest: boolean): Project => turnIntoFull(markToChoose(suggest ? suggestBreakers(p) : p));
 
 export interface SwitchgearTodo {
   /** "C1 outgoing", "MDB-1 incomer". */
@@ -230,18 +245,17 @@ export interface SwitchgearTodo {
 
 const kA = (v: number) => v.toFixed(1);
 
-/** The devices of a full project still to be chosen: blank ones, and suggested ones not yet accepted, each with the fault duty it must meet.
- * Only a full project that has fault results (fault marks, kept when a study is turned into a full project) and a fault level at the device:
- * a short circuit study has no devices to choose, and an ordinary design without fault marks is not nagged for every Icm. */
+/** The devices of a full project still to be chosen: those a study left blank (marked by Turn into full project) and suggested ones not
+ * yet accepted, each with the fault duty it must meet. An ordinary design is never nagged for an Icm it leaves blank, fault marks or not. */
 export function switchgearTodos(p: Project): SwitchgearTodo[] {
   if (isStudyProject(p) || !p.faultPoints?.length) return [];
   const out: SwitchgearTodo[] = [];
   for (const r of faultDutyRows(p)) {
     if (r.icmKa === undefined || (r.icuKa === undefined && r.icwKa === undefined)) continue;
-    const suggested = r.role === 'outgoing'
-      ? !!p.feeders.find((f) => f.id === r.feederId)?.breakerSuggested
-      : !!boardOf(p, r.boardId)?.incomerBreaker?.suggested;
-    if (!r.blank && !suggested) continue;
+    const f = r.role === 'outgoing' ? p.feeders.find((x) => x.id === r.feederId) : undefined, b = boardOf(p, r.boardId);
+    const suggested = r.role === 'outgoing' ? !!f?.breakerSuggested : !!b?.incomerBreaker?.suggested;
+    const left = r.role === 'outgoing' ? !!f && f.breakerToChoose === breakerState(f) : !!b && b.incomerToChoose === incomerState(b);
+    if (!(r.blank && left) && !suggested) continue;
     const duty = r.kind === 'Isolator' ? `Icw ≥ ${kA(r.icwKa ?? 0)} kA · Icm ≥ ${kA(r.icmKa)} kA` : `Icu ≥ ${kA(r.icuKa ?? 0)} kA · Icm ≥ ${kA(r.icmKa)} kA`;
     out.push({ item: r.item, boardId: r.boardId, feederId: r.feederId, part: r.role, needs: `${r.kind} · ${duty}`, suggested });
   }

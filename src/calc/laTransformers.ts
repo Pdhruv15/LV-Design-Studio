@@ -44,17 +44,3 @@ export function txStage(a: LoadAssessment, r: LaResult): TxStage {
   const chosen = picked !== undefined && options[picked - 1]?.sizeKva !== undefined ? picked : undefined;
   return { mdKva: md, loadingPct: sup.maxLoadingPct || 100, maxKva: sup.maxTxKva || 0, voltage, options, suggested, chosen };
 }
-
-const n0 = (v: number | undefined) => (v === undefined ? '—' : String(Math.round(v)));
-const RESULT: Record<TxOption['result'], string> = { 'no-size': 'No size on the list', 'above-max': 'Above the maximum size', suggested: "Suggested by the app's rule", fits: 'Fits' };
-
-/** The options table as tab-separated text, so it pastes into Excel. */
-export function txStageTsv(x: TxStage, chosenLabel = 'Use'): string {
-  const head = ['Option', 'Duty units', 'Size needed kVA', 'Size on list kVA', 'Installed kVA (duty)', `Capacity at ${Math.round(x.loadingPct)} % kVA`, 'Loading at max demand', 'Loading, one duty unit out', 'Rated current A', 'Impedance %', 'Fault level kA (one unit)', 'Result', chosenLabel];
-  const rows = x.options.map((o) => [
-    `T${o.duty}`, String(o.duty), n0(o.neededKva), n0(o.sizeKva), n0(o.installedKva), n0(o.capacityKva),
-    o.loading === undefined ? '—' : `${Math.round(o.loading * 100)} %`, o.loadingOneOut === undefined ? '—' : `${Math.round(o.loadingOneOut * 100)} %`,
-    n0(o.ratedA), o.zPct === undefined ? '—' : String(+o.zPct.toFixed(2)), o.faultKa === undefined ? '—' : String(+o.faultKa.toFixed(1)), RESULT[o.result], o.duty === x.chosen ? 'Use' : ''
-  ]);
-  return [head, ...rows].map((r) => r.join('\t')).join('\n');
-}

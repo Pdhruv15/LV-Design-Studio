@@ -2,7 +2,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { LIBRARY_KEYS } from '../database/librarySync';
 import { sampleProject } from '../data/sampleProject';
-import { lineText, specView, starterSpec, type SpecDoc } from './specDoc';
+import { lineText, specView, type SpecDoc } from './specDoc';
+import { starterSpec } from './specStarter';
 import {
   applyTemplate, clauseGroup, isSpecDoc, loadTemplates, removeTemplate, saveTemplates, specFileText, specFromFileText, templateNameError, templateOf, templateSummary, withTemplate,
   SPEC_TEMPLATES_KEY
@@ -124,5 +125,25 @@ describe('specification templates — the library and the file', () => {
     expect(specFromFileText(JSON.stringify({ spec: doc }))).toBeUndefined();
     expect(specFromFileText('hello')).toBeUndefined();
     expect(isSpecDoc({ title: 'x', sections: [{ id: 'S1', title: 'a', clauses: [{ id: 'C1', kind: 'table', text: '' }] }] })).toBe(false); // a table with no rows
+  });
+});
+
+describe('specification templates — live schedules', () => {
+  const live: SpecDoc = { title: 'S', sections: [{ id: 'S1', title: 'Boards', included: true, clauses: [
+    { id: 'C1', kind: 'table', text: 'Boards', schedule: { kind: 'boards', boardIds: ['MDB-1'] } }, { id: 'C2', kind: 'table', text: 'Finishes', schedule: { kind: 'sheet', sheetId: 'SH1', sheetName: 'Finishes' } }] }] };
+
+  it('a template keeps the kind and the sheet’s name, not the project’s boards or sheet id', () => {
+    for (const kind of ['section', 'spec'] as const) {
+      expect(templateOf(live, kind, 'T', { sectionId: 'S1' }, when)!.sections[0].clauses.map((c) => c.schedule)).toEqual([{ kind: 'boards' }, { kind: 'sheet', sheetName: 'Finishes' }]);
+    }
+    const t = templateOf(live, 'section', 'T', { sectionId: 'S1' }, when)!;
+    saveTemplates([t]);
+    expect(loadTemplates()).toHaveLength(1);
+    expect(applyTemplate(doc, t, { sectionId: 'S1' }).doc.sections[1].clauses[0].schedule).toEqual({ kind: 'boards' });
+  });
+
+  it('a file keeps the chosen boards, and a sheet by its name only; a schedule of no known kind is refused', () => {
+    expect(specFromFileText(specFileText(live))!.sections[0].clauses.map((c) => c.schedule)).toEqual([{ kind: 'boards', boardIds: ['MDB-1'] }, { kind: 'sheet', sheetName: 'Finishes' }]);
+    expect(isSpecDoc({ ...live, sections: [{ ...live.sections[0], clauses: [{ id: 'C1', kind: 'table', text: '', schedule: { kind: 'other' } }] }] })).toBe(false);
   });
 });

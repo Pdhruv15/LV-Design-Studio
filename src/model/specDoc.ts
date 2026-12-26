@@ -1,8 +1,11 @@
+import { groupOf } from './specGroups';
 import { AIR_METHODS } from '../calc/lightningProtection';
 import type { Project } from '../types';
 import { earthingSystemOf } from './earthingPlan';
 import { fmtDate } from '../util/format';
 import { currentRevision, revisionStamp } from './revisions';
+import { equipmentFields, num as n, txt as t } from './specEquipment';
+import { SCHEDULE_NAMES, scheduleRows } from './specSchedules';
 import { mainBoards } from './transformers';
 
 /** The project specification (Specification page): sections of numbered clauses whose values come from the
@@ -13,15 +16,21 @@ import { mainBoards } from './transformers';
 export type SpecKind = 'heading' | 'clause' | 'note' | 'table' | 'image';
 /** A table in the text: its cells as text, the first row a header unless turned off. */
 export interface SpecTable { rows: string[][]; header?: boolean }
+export type SpecScheduleKind = 'boards' | 'cables' | 'transformers' | 'loads' | 'sheet';
+/** A live schedule: a table whose rows are read from the project (specSchedules.ts). `boardIds`: only these boards.
+ * `sheetId`, `sheetName`: the project's sheet it follows, and its name when it was put in. */
+export interface SpecSchedule { kind: SpecScheduleKind; sheetId?: string; sheetName?: string; boardIds?: string[] }
 /** A picture in the text: the picture itself (data: URL, PNG or JPEG), its size in pixels, and how wide it prints
  * as a share of the text width (60 % unless set). */
 export interface SpecImage { src: string; w: number; h: number; widthPct?: number }
 /** `level`: how far the line is indented under the one above. A heading at level 1 is a sub-heading (2.1.1); a
  * clause at level 1 is a lettered item a), b) … under its clause, at level 2 a numbered item i), ii) …; a note only
  * moves in. `breakBefore`: the line starts a new page. */
-export interface SpecClause { id: string; kind: SpecKind; text: string; level?: number; breakBefore?: boolean; table?: SpecTable; image?: SpecImage } // a table's or picture's text is its caption
-/** `appendix`: the section is an appendix — lettered A, B … and placed after the numbered sections. */
-export interface SpecSection { id: string; title: string; included: boolean; clauses: SpecClause[]; appendix?: boolean }
+export interface SpecClause { id: string; kind: SpecKind; text: string; level?: number; breakBefore?: boolean; table?: SpecTable; schedule?: SpecSchedule; image?: SpecImage } // a table's or picture's text is its caption
+/** `appendix`: the section is an appendix — lettered A, B … and placed after the numbered sections. `group`: the group
+ * of the section list it was added in, used when its title does not tell (specGroups.ts).
+ * `scopeKey`: the kind of equipment a starter section is on (specStarter.ts), so a renamed section is still recognised. */
+export interface SpecSection { id: string; title: string; included: boolean; clauses: SpecClause[]; appendix?: boolean; group?: string; scopeKey?: string }
 /** The deepest level a line of this kind takes. */
 export const maxLevel = (kind: SpecKind): number => (kind === 'heading' ? 1 : kind === 'table' || kind === 'image' ? 0 : 2);
 /** A detail the engineer adds to the document's information (name and value), usable in a clause as a field. */
@@ -54,7 +63,7 @@ export interface SpecSnapLine { id: string; kind: SpecKind; text: string; level?
 export interface SpecSnapSection { id: string; title: string; appendix?: boolean; lines: SpecSnapLine[] }
 /** An issued revision of the specification — its own, apart from the project's: the wording of the included
  * sections as issued. */
-export interface SpecRevision { id: string; date: string; description: string; by?: string; title: string; sections: SpecSnapSection[]; values?: Record<string, string> } // date: yyyy-mm-dd
+export interface SpecRevision { id: string; date: string; description: string; by?: string; title: string; sections: SpecSnapSection[]; values?: Record<string, string>; scheduleSigs?: Record<string, string> } // date: yyyy-mm-dd; scheduleSigs: a short mark of each live schedule's rows as issued, by its line
 /** How the changes of a revision show in the document. `against`: the revision the wording is compared with (none:
  * the one before the current revision). */
 export interface SpecMarks { highlight?: boolean; cloud?: boolean; triangle?: boolean; deleted?: boolean; list?: boolean; against?: string }
@@ -79,8 +88,6 @@ export const SPEC_PARTIES: { key: SpecPartyKey; label: string; from: (p: Project
 ];
 
 export interface SpecField { key: string; label: string; group: string; value?: string }
-const n = (v: number | undefined, unit: string) => (v !== undefined && Number.isFinite(v) && v > 0 ? `${v.toLocaleString('en-US', { maximumFractionDigits: 2 })} ${unit}`.trim() : undefined);
-const t = (v: string | undefined) => (v?.trim() ? v.trim() : undefined);
 
 /** Every field a clause can use, with its value from this project (none: the project does not have it yet). */
 export function specFields(p: Project, doc: SpecDoc | undefined = p.spec): SpecField[] {
@@ -109,7 +116,8 @@ export function specFields(p: Project, doc: SpecDoc | undefined = p.spec): SpecF
     { key: 'earthing.system', label: 'Earthing system', group: 'Earthing', value: p.earthingPlan ? earthingSystemOf(p.earthingPlan.system).name : undefined },
     { key: 'earthing.conductor', label: 'Earth conductor', group: 'Earthing', value: p.earthingPlan ? n(p.earthingPlan.conductorMm2 ?? 70, 'mm²') : undefined }, // 70: the schematic's own default
     { key: 'lightning.class', label: 'Lightning protection class', group: 'Lightning protection', value: lp?.lpsClass ? `Class ${lp.lpsClass}` : undefined },
-    { key: 'lightning.method', label: 'Air termination method', group: 'Lightning protection', value: lp ? AIR_METHODS.find((m) => m.id === lp.method)?.label : undefined }
+    { key: 'lightning.method', label: 'Air termination method', group: 'Lightning protection', value: lp ? AIR_METHODS.find((m) => m.id === lp.method)?.label : undefined },
+    ...equipmentFields(p)
   ];
 }
 
@@ -118,7 +126,7 @@ export function specFields(p: Project, doc: SpecDoc | undefined = p.spec): SpecF
 export type SpecRun = { text: string } | { field: string; label: string; value?: string };
 /** `no`: the number printed on the line; `ref`: how the line is named elsewhere (an item is "2.1.1 a)"). */
 /** `label`: "Table 1" or "Figure 2" for a table or picture, numbered through the document; its `runs` are the caption. */
-export interface SpecLine { id: string; kind: SpecKind; no: string; ref: string; level: number; breakBefore: boolean; runs: SpecRun[]; label?: string; table?: Required<SpecTable>; image?: SpecImage & { widthPct: number } }
+export interface SpecLine { id: string; kind: SpecKind; no: string; ref: string; level: number; breakBefore: boolean; runs: SpecRun[]; label?: string; table?: Required<SpecTable>; live?: { kind: SpecScheduleKind; missing: boolean }; image?: SpecImage & { widthPct: number } }
 /** `heading`: the block's title as printed ("2 Switchboards", "Appendix A — Schedules"). */
 export interface SpecBlock { id: string; no: string; title: string; heading: string; appendix: boolean; lines: SpecLine[] }
 export interface SpecMissing { sectionNo: string; clauseNo: string; key: string; label: string }
@@ -171,10 +179,13 @@ export function specView(doc: SpecDoc, p: Project): SpecView {
         if (level === 0) { clauseNo = num = h2 ? `${no}.${h}.${h2}.${++c}` : h ? `${no}.${h}.${++k}` : `${no}.${++t}`; a = 0; r = 0; ref = num; }
         else if (level === 1) { num = `${letters(++a)})`; r = 0; ref = `${clauseNo} ${num}`.trim(); }
         else { num = `${roman(++r)})`; ref = `${clauseNo}${a ? ` ${letters(a)})` : ''} ${num}`.trim(); }
-      } else ref = cl.kind === 'table' && cl.table ? `Table ${tn + 1}` : cl.kind === 'image' && cl.image ? `Figure ${fn + 1}` : clauseNo;
+      } else ref = cl.kind === 'table' && (cl.table || cl.schedule) ? `Table ${tn + 1}` : cl.kind === 'image' && cl.image ? `Figure ${fn + 1}` : clauseNo;
       const runs = runsOf(cl.text, fields);
       for (const x of runs) if ('field' in x && x.value === undefined) missing.push({ sectionNo: no, clauseNo: ref, key: x.field, label: x.label });
-      const block = cl.kind === 'table' && cl.table ? { label: `Table ${++tn}`, table: { rows: cl.table.rows, header: cl.table.header ?? true } }
+      const live = cl.kind === 'table' && cl.schedule ? scheduleRows(p, cl.schedule) : undefined;
+      if (live?.missing !== undefined) { const label = cl.schedule!.kind === 'sheet' ? `Sheet ${cl.schedule!.sheetName ?? ''}`.trim() : SCHEDULE_NAMES[cl.schedule!.kind]; missing.push({ sectionNo: no, clauseNo: ref, key: `schedule.${cl.schedule!.kind}`, label }); }
+      const block = live ? { label: `Table ${++tn}`, live: { kind: cl.schedule!.kind, missing: live.missing !== undefined }, table: live.missing !== undefined ? { rows: [[`DATA REQUIRED: ${live.missing}`]], header: false } : { rows: live.rows, header: true } }
+        : cl.kind === 'table' && cl.table ? { label: `Table ${++tn}`, table: { rows: cl.table.rows, header: cl.table.header ?? true } }
         : cl.kind === 'image' && cl.image ? { label: `Figure ${++fn}`, image: { ...cl.image, widthPct: Math.min(100, Math.max(10, cl.image.widthPct ?? 60)) } } : {};
       return { id: cl.id, kind: cl.kind, no: num, ref, level, breakBefore: !!cl.breakBefore, runs, ...block };
     });
@@ -272,9 +283,14 @@ const nextId = (doc: SpecDoc, prefix: string): string => {
 const mapSection = (doc: SpecDoc, id: string, fn: (s: SpecSection) => SpecSection): SpecDoc => ({ ...doc, sections: doc.sections.map((s) => (s.id === id ? fn(s) : s)) });
 
 export const withSectionIncluded = (doc: SpecDoc, id: string, included: boolean): SpecDoc => mapSection(doc, id, (s) => ({ ...s, included }));
-export const withSectionTitle = (doc: SpecDoc, id: string, title: string): SpecDoc => (title.trim() ? mapSection(doc, id, (s) => ({ ...s, title: title.trim() })) : doc);
-export function addSection(doc: SpecDoc, title: string): SpecDoc {
-  return title.trim() ? { ...doc, sections: [...doc.sections, { id: nextId(doc, 'S'), title: title.trim(), included: true, clauses: [] }] } : doc;
+/** Renames a section; it stays in its group of the section list unless the new title belongs to another. */
+export const withSectionTitle = (doc: SpecDoc, id: string, title: string): SpecDoc => (title.trim() ? mapSection(doc, id, (s) => {
+  const group = groupOf({ ...s, appendix: false });
+  return { ...s, title: title.trim(), ...(group === 'other' ? {} : { group }) };
+}) : doc);
+/** Adds a section at the end; `group`: the group of the section list to show it in when its title does not tell. */
+export function addSection(doc: SpecDoc, title: string, group?: string): SpecDoc {
+  return title.trim() ? { ...doc, sections: [...doc.sections, { id: nextId(doc, 'S'), title: title.trim(), included: true, clauses: [], ...(group ? { group } : {}) }] } : doc;
 }
 export const removeSection = (doc: SpecDoc, id: string): SpecDoc => ({ ...doc, sections: doc.sections.filter((s) => s.id !== id) });
 /** Moves a section up (−1) or down (+1) the list. */
@@ -287,7 +303,7 @@ export function moveSection(doc: SpecDoc, id: string, by: -1 | 1): SpecDoc {
 }
 
 /** Adds a clause to a section: after the clause `after`, or at the end. */
-export function addClause(doc: SpecDoc, sectionId: string, kind: SpecKind, text: string, after?: string, block: Pick<SpecClause, 'table' | 'image'> = {}): SpecDoc {
+export function addClause(doc: SpecDoc, sectionId: string, kind: SpecKind, text: string, after?: string, block: Pick<SpecClause, 'table' | 'image' | 'schedule'> = {}): SpecDoc {
   const id = nextId(doc, 'C');
   return mapSection(doc, sectionId, (s) => {
     const i = after ? s.clauses.findIndex((c) => c.id === after) : -1;
@@ -298,7 +314,7 @@ export function addClause(doc: SpecDoc, sectionId: string, kind: SpecKind, text:
     return { ...s, clauses };
   });
 }
-export const withClause = (doc: SpecDoc, sectionId: string, clauseId: string, change: Partial<Pick<SpecClause, 'text' | 'kind' | 'breakBefore' | 'table' | 'image'>>): SpecDoc =>
+export const withClause = (doc: SpecDoc, sectionId: string, clauseId: string, change: Partial<Pick<SpecClause, 'text' | 'kind' | 'breakBefore' | 'table' | 'image' | 'schedule'>>): SpecDoc =>
   mapSection(doc, sectionId, (s) => ({ ...s, clauses: s.clauses.map((c) => (c.id === clauseId ? { ...c, ...change } : c)) }));
 /** Moves a line in (+1) or out (−1) one level, within what its kind allows. */
 export const indentClause = (doc: SpecDoc, sectionId: string, clauseId: string, by: -1 | 1): SpecDoc =>
@@ -314,72 +330,4 @@ export function moveClause(doc: SpecDoc, sectionId: string, clauseId: string, by
     [clauses[i], clauses[j]] = [clauses[j], clauses[i]];
     return { ...s, clauses };
   });
-}
-
-// ---- the starter specification
-
-type Starter = [title: string, included: boolean, lines: [SpecKind, string][]];
-/** Plain starter wording for the engineer to edit into the office's own. Written for this app; not text of a standard. */
-const STARTER: Starter[] = [
-  ['General requirements', true, [
-    ['heading', 'Scope'],
-    ['clause', 'This specification covers the electrical installation for {{project.name}}. It is to be read with the drawings, the schedules and the other sections of the contract documents.'],
-    ['clause', 'The installation shall be complete and working. Anything needed for that, whether or not it is named here, shall be included.'],
-    ['heading', 'System'],
-    ['clause', 'The supply is {{project.voltage}}, three phase and neutral, {{project.frequency}}.'],
-    ['clause', 'Equipment and materials shall be new, of a current design, and suitable for the conditions on site.'],
-    ['heading', 'Submissions'],
-    ['clause', 'Before ordering, the contractor shall submit for review the technical data, shop drawings and calculations for each item in this specification.']
-  ]],
-  ['LV switchboards', true, [
-    ['heading', 'Scope'],
-    ['clause', 'This section covers the design, manufacture, testing, delivery and installation of the main LV switchboard {{main.id}} and the other switchboards in the board schedule.'],
-    ['heading', 'Ratings'],
-    ['clause', 'The main switchboard shall be rated {{main.rated}} at {{project.voltage}}, {{project.frequency}}.'],
-    ['clause', 'The rated short-time withstand current shall be not less than {{main.icw}} for 1 s, to suit the fault level at the board.'],
-    ['clause', 'The degree of protection shall be {{main.ip}} and the busbars shall be {{main.busbar}}.'],
-    ['heading', 'Testing'],
-    ['clause', 'Each switchboard shall be tested at the works before delivery and again on site after installation. Test records shall be submitted.']
-  ]],
-  ['Distribution boards', true, [
-    ['clause', 'Distribution boards shall be as the board schedule and the load schedules, {{boards.count}} boards in all including the main switchboard.'],
-    ['clause', 'Each board shall have a circuit chart fixed inside the door, typed, and matching the as-built load schedule.']
-  ]],
-  ['Cables and wiring', true, [
-    ['clause', 'Cables shall be of the types and sizes in the cable schedule. Sizes are the minimum; the contractor shall confirm them for the routes and installation methods used.'],
-    ['clause', 'Each cable shall be in one length between its terminations, with no joints unless agreed in writing.'],
-    ['clause', 'Every cable shall be labelled at both ends with the reference in the cable schedule.']
-  ]],
-  ['Cable containment', true, [
-    ['clause', 'Cable trays, ladders and trunking shall be as the containment drawings and the tray schedule, with spare capacity as shown.'],
-    ['clause', 'Containment shall be earthed and electrically continuous along its length.']
-  ]],
-  ['Earthing and lightning protection', true, [
-    ['heading', 'Earthing'],
-    ['clause', 'The earthing system shall be as the earthing schematic: {{earthing.system}}. Main earth conductors shall be {{earthing.conductor}} copper.'],
-    ['clause', 'Each earth pit shall be tested, and its measured resistance recorded against its reference on the earthing schematic.'],
-    ['heading', 'Lightning protection'],
-    ['clause', 'The lightning protection system shall be {{lightning.class}}, with an air termination of this type: {{lightning.method}}.'],
-    ['clause', 'Down conductors, test joints and earth pits shall be as the lightning protection layout.']
-  ]],
-  ['Lighting and emergency lighting', true, [
-    ['clause', 'Luminaires shall be as the luminaire schedule. Samples shall be submitted for review before ordering.'],
-    ['clause', 'Emergency lighting shall light the escape routes, open areas and exit signs shown on the drawings, and shall be tested for its full rated duration.']
-  ]],
-  ['Fire alarm', false, [
-    ['clause', 'The fire alarm system shall be as the fire alarm schematic and device schedule, and shall be approved by the authority before handover.']
-  ]],
-  ['CCTV and access control', false, [
-    ['clause', 'CCTV cameras, recorders and access control devices shall be as the ELV schedules.']
-  ]],
-  ['Structured cabling', false, [
-    ['clause', 'Structured cabling shall be as the ELV schedules, tested end to end, with test results submitted.']
-  ]]
-];
-export function starterSpec(): SpecDoc {
-  let c = 0;
-  return {
-    title: 'Electrical specification',
-    sections: STARTER.map(([title, included, lines], i) => ({ id: `S${i + 1}`, title, included, clauses: lines.map(([kind, text]) => ({ id: `C${++c}`, kind, text })) }))
-  };
 }

@@ -2,7 +2,7 @@ import { dutyOf, fireLoad, normalKw } from './circuitDuty';
 import type { Board, Feeder, Project } from '../types';
 import { lvSupplied, settingsOf } from '../types';
 import { boardsInSupplyOrder, boardTotals } from './summary';
-import { DEFAULT_TRANSFORMER_XR, faultCurrentKA, gridImpedance, gridSourceOf, parallelGroup, parallelZ, transformerImpedance, transformerZ, type Impedance } from './electrical';
+import { DEFAULT_TRANSFORMER_XR, faultCurrentKA, gridImpedance, parallelGroup, parallelZ, transformerImpedance, transformerZ, type Impedance, supplyFor } from './electrical';
 import { switchedOnBoard } from './capSwitching';
 import { STANDARD_BREAKER_A, chooseGenerator, isEssential, standbyBoards, type GeneratorChoice } from './sizing';
 import { catalogueTxKva, DEWA_TX_KVA, TX_SIZE_LISTS, txSizeList, typicalImpedancePct, type TxSizeList } from './sizeLists';
@@ -94,7 +94,7 @@ export function transformerChecks(project: Project, board: Board, kva: number, d
   const acbA = nextStd(STANDARD_BREAKER_A, flcA) ?? STANDARD_BREAKER_A[STANDARD_BREAKER_A.length - 1];
   const own = transformerImpedance(kva, impedancePct, project.voltageV, xr);
   const zt = parallelWith.length ? parallelZ([own, ...parallelWith]) : own;
-  const zq = gridImpedance(gridSourceOf(project, board), project.voltageV); // transformers in parallel taken on one grid source
+  const zq = gridImpedance(supplyFor(project, board, 'max'), project.voltageV); // transformers in parallel taken on one grid source
   const faultKa = faultCurrentKA(zq ? { r: zt.r + zq.r, x: zt.x + zq.x } : zt, project.voltageV);
   const ur = impedancePct / Math.sqrt(1 + xr * xr);
   const ux = ur * xr;

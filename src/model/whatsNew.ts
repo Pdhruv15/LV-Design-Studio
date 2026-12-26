@@ -18,10 +18,167 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.634', date: '2026-12-25',
+    version: '2.673', date: '2026-12-25',
     items: [
       { title: 'Circuits: standby units and loads that run only in a fire', text: 'Runs, on the circuit form, says Always, Standby unit or Only in a fire. The last two are connected load but not in the normal demand. Fire loads count in full on the generator, and Transformer & generator checks the supply with them running. Cables and breakers are always sized for the full current.' },
       { title: 'Check: circuits already marked as standby units', text: 'They were counted in the demand until now, so the demand of their boards goes down. Set a demand factor of 0 typed on one back to its normal value: it is no longer needed.' }
+    ]
+  },
+  {
+    version: '2.672', date: '2026-12-25',
+    items: [
+      { title: 'Load assessment: typed cells fill the grid', text: 'On the Summary, load group and Transformers tabs you type straight into the grid cell; the rounded box inside each cell is gone. The Copy as Excel buttons are removed.' }
+    ]
+  },
+  {
+    version: '2.671', date: '2026-12-25',
+    items: [
+      { title: 'Circuits: other cables touching this one', text: 'On the cable tab of the circuit form, type how many loaded cables of other circuits lie against this one. The cable rating, the checks and automatic sizing use the grouping factor shown under the field. A circuit on a cable tray route keeps the factor of its route.' }
+    ]
+  },
+  {
+    version: '2.668', date: '2026-12-26',
+    items: [
+      { title: 'Specification: Check specification', text: 'Check specification on the Review tab lists what to look at in one place: ratings typed in the wording that no equipment in the project has, project values that are not set, and sections that do not match the project. Click a row to open its clause. A typed rating can be replaced by the project value with one click, and Undo takes it back. Nothing is changed by itself.' }
+    ]
+  },
+  {
+    version: '2.667', date: '2026-12-26',
+    items: [
+      { title: 'Specification: Match project', text: 'Match project on the Review tab compares the sections with the project. It lists equipment that has no section, such as transformers or motor control centres, and sections with no such equipment in the project. Tick what you want and press Apply. A section taken out is only unticked, so its wording stays, and one Undo takes it all back.' }
+    ]
+  },
+  {
+    version: '2.666', date: '2026-12-26',
+    items: [
+      { title: 'Specification: fuller starter wording', text: 'The starter wording now has 19 sections in the parts General, Products and Execution, with one each for MV switchgear, transformers, generators, UPS, solar PV, power factor correction, motor control centres, busbar trunking, and testing and handover. A section on equipment is ticked when the project has it. A specification you have already edited is not changed; Starter wording on the File tab brings the new text in.' }
+    ]
+  },
+  {
+    version: '2.665', date: '2026-12-26',
+    items: [
+      { title: 'MCP: let your AI program change the open project', text: 'Profile & preferences → Appearance & saving has a second switch under the live link, off at first: Let it change the open project too. Then a panel at the bottom right sets, for each project, how changes are taken. Ask each time: each change is a card, one press to create, two to change what is there. Auto: the AI program creates and renames panels and changes circuits without asking; a copy of the project is saved when Auto begins. A delete always asks (Delete or Keep it), cable and breaker sizes come only from the app\'s own calculation as proposals for your check, every step is listed, Undo last step takes back one step at a time and Undo all goes back to before.' }
+    ]
+  },
+  {
+    version: '2.664', date: '2026-12-26',
+    items: [
+      { title: 'Load assessment: villa and apartment templates', text: '+ Add from template on Load groups lists villas of 1 to 7 bedrooms and apartments from studio to 5 bedrooms, one row per load type. Pick one, untick what it does not need, set the quantity and add it. It is then an ordinary group: type your own areas, change any value or add items.' },
+      { title: 'Load assessment: 0.8 demand factor for all, or individual', text: 'Every assessment opens with an individual demand factor for each load. The switch above the group sheets puts 0.8 on the whole assessment; any single item can still have its own, and Individual brings the earlier factors back.' }
+    ]
+  },
+  {
+    version: '2.661', date: '2026-12-26',
+    items: [
+      { title: 'SLD: full board details where there is room', text: 'A board that feeds no other board shows its TCL, MDL and location again when its box has room left of the incoming line. With one outgoing way the box stands beside the incomer, so it stays short.' },
+      { title: 'SLD sheets: outgoing boards named once', text: 'A way to a board drawn elsewhere shows that board\'s own reference and name, without the feeding board in front. The circuit reference stays on the load schedule and the cable schedule.' }
+    ]
+  },
+  {
+    version: '2.660', date: '2026-12-26',
+    items: [
+      { title: 'Specification: live schedules on the Insert tab', text: 'The Insert tab now works. It puts a board, cable or transformer schedule, a load summary or a table that follows one of your sheets in the text. The rows come from the project each time, so they follow the design; you can choose the boards, or change one to a table you can edit. After a revision is issued, a schedule whose rows changed is listed as Value changed.' },
+      { title: 'Specification: tables and pictures moved to Insert', text: 'Add table, Paste cells, Table from sheet and Add picture are now on the Insert tab instead of Home.' }
+    ]
+  },
+  {
+    version: '2.659', date: '2026-12-26',
+    items: [
+      { title: 'SLD sheets: separate boards when a diagram gets too wide', text: 'When a sheet would need larger paper or print small text while its top and bottom stay empty, the main board is now drawn alone, with its outgoing boards as symbols, and the boards it feeds stand in rows below it, each row in the middle. Sheet → Boards sets it by hand: Automatic, Joined by their feeders, or Separate boards. Sheets already issued keep their layout.' },
+      { title: 'SLD: a flag names the supply of a board drawn apart', text: 'A board fed from another sheet, or from the board above it, has a flag on its incoming line with the feeding board, the way and the sheet number, and the circuit, breaker and cable beside it.' },
+      { title: 'SLD: larger surge device, clear of the busbar rating', text: 'The surge device and its text are larger and stand apart from the busbar rating, also on boards with one or two outgoing ways.' },
+      { title: 'SLD: panel frames in a row start and end on the same lines', text: 'Panels side by side share the deepest frame, and their loads stand on one line.' }
+    ]
+  },
+  {
+    version: '2.658', date: '2026-12-26',
+    items: [
+      { title: 'MV primary selective', text: 'An RMU on a radial feeder can take a second radial feeder as its alternate (MV side → RMUs, ALTERNATE FEEDER), and a feeder can run the substations in reverse order (ORDER). Feeder currents, ratings and fault levels include the changeover (an RMU its normal feeder cannot supply counts on the alternate), and the diagram draws the two feeders together, with a jumper where lines cross. A sample is in docs/samples/mv-networks.' },
+      { title: 'RMUs on MV bus section B', text: 'With the bus coupler open, an RMU fed from section B is now checked against the fault level with the coupler closed (the grid and the sources on both sections), since it can be closed again.' }
+    ]
+  },
+  {
+    version: '2.657', date: '2026-12-25',
+    items: [
+      { title: 'Board sheets: the load schedule prints in full', text: 'On a board with an RCBO on every circuit, the last ways and the total rows of the load schedule were cut off at the title block. The sheet now leaves the room that the wrapped device text needs.' },
+      { title: 'Single line diagram: transformer earth labels clear of the panel frame', text: 'When the panel frame reaches up to the N EARTH and BODY EARTH labels, they now stand beside their earth symbols, so the dashed line no longer crosses them.' }
+    ]
+  },
+  {
+    version: '2.656', date: '2026-12-25',
+    items: [
+      { title: 'Specification: 51 more project values', text: 'Insert field on the Specification page now also offers project information, the main switchboard’s incomer, transformers, the MV network and RMUs, generators and changeover, UPS, power factor correction, cable types, cable trays and earthing conductors. They read as the drawings do and follow the design. When one item of a kind has no value, the field shows DATA REQUIRED instead of a list that looks complete.' }
+    ]
+  },
+  {
+    version: '2.655', date: '2026-12-25',
+    items: [
+      { title: 'System diagram: board name clear of the incoming line', text: 'On a board with one outgoing way, the box with its name stands just right of the incoming line and no longer covers it. Boards with room on the left keep it there.' },
+      { title: 'System diagram: shorter box on end boards', text: 'A board that feeds no other board shows only its name and Isc. Its TCL, MDL and location are on its own single line diagram; the location also shows here while Level and room is on.' }
+    ]
+  },
+  {
+    version: '2.654', date: '2026-12-25',
+    items: [
+      { title: 'System diagram: one drawing style', text: 'The SLD always uses IEC symbols with the panel frames, summary boxes and way numbers, so its IEC / Icons and DEWA buttons are gone. A project saved with simple icons or without the frames opens in this style.' },
+      { title: 'System diagram: breaker symbols always drawn', text: 'A breaker or isolator keeps its symbol when the project has fault marks and its Icm is blank. After a study is turned into a full project, a small ? stands beside each device still to be chosen, until its rating or Icu is typed.' }
+    ]
+  },
+  {
+    version: '2.653', date: '2026-12-25',
+    items: [
+      { title: 'Floor earthing: one sheet and one table for equal floors', text: 'Floors with the same earthing now share one sheet and one short table, with xx for the level number, even when a different floor lies between them. The drawing set check says when a set has a floor earthing sheet too many. The earth conductors of the panels no longer cross each other below the bar.' }
+    ]
+  },
+  {
+    version: '2.652', date: '2026-12-25',
+    items: [
+      { title: 'Design CAD: DONUT, BASE and ATTDISP', text: 'DO draws a filled ring or solid dot for junctions and earth points. BA sets the base point used when the drawing is inserted or attached. ATTDISP shows block attributes as normal, all on or all off; attributes marked invisible in an opened drawing are now hidden unless it is ON.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.651', date: '2026-12-25',
+    items: [
+      { title: 'Design CAD: LAYERSTATE command', text: 'Type LAS or LAYERSTATE to open the layer palette with its saved layer states, ready to save or restore one.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.650', date: '2026-12-25',
+    items: [
+      { title: 'Project settings in six small tabs', text: 'Project settings is now a small window with six tabs: General, Cables, Faults & motors, Sizing, Forms and Load schedule. It keeps one size on every tab, and Save is always in view. Before, the tab bar could disappear and hide the sizing, form and load schedule settings.' }
+    ]
+  },
+  {
+    version: '2.649', date: '2026-12-25',
+    items: [
+      { title: 'MV ring cable sections', text: 'MV side → Grid & generators has a RING SECTIONS grid under the loops: the length, cable and rating between each pair of RMUs, the current in each section and the worst case with one section out. A closed ring now shows its current each way, and when every section has a rating they take the place of the loop\'s overload check. Loops with a length and a clear cable text are calculated without typing anything.' },
+      { title: 'Fault level at each RMU', text: 'The RMUs tab has a new column, kA AT RMU: the level through the ring cables in normal running, from the grid supply only. The rating check still uses the level at the supply busbar.' }
+    ]
+  },
+  {
+    version: '2.648', date: '2026-12-25',
+    items: [
+      { title: 'Specification: sections in groups', text: 'The section list is now in groups (General, Supply and MV, LV distribution and so on), one open at a time, so a long specification needs no scrolling to find a section. Each group shows how many of its sections are included and how many project values are missing. Find a section by its title, or go to the previous or next one under the page. The groups do not print and change no numbers.' }
+    ]
+  },
+  {
+    version: '2.647', date: '2026-12-25',
+    items: [
+      { title: 'Reports: numbers in the middle of their column', text: 'The number columns of the PDF reports and schedules stand in the middle, with the decimal points in one line. Amounts in the BOQ and the variation orders stay on the right.' }
+    ]
+  },
+  {
+    version: '2.641', date: '2026-12-25',
+    items: [
+      { title: 'Load schedule forms: no stray boxes in the PDF', text: 'The heading and foot of the load distribution schedule and the MD, riser and TCL forms print only the lines the Excel form has. The empty boxes along the PROJECT row are gone.' }
+    ]
+  },
+  {
+    version: '2.637', date: '2026-12-25',
+    items: [
+      { title: 'Panel tree: three buttons and a fixed width', text: 'The top of the panel tree keeps Add a board, Collapse all / Expand all in one button, and Hide the panel tree, which was cut off before. Indent, Outdent, Move up and Move down are in the right-click menu of a board; their shortcuts and dragging a board work as before. The tree is 175 px wide; a long name ends in … and shows in full when you point at it.' },
+      { title: 'Panel tree: a dot only where a circuit needs attention', text: 'An amber dot after the board name means some circuits need checking, a red one that some fail. Boards that pass or have no results yet show no dot; point at a board to read its status.' },
+      { title: 'MV side: the tree on the left at the same width', text: 'The MV tree is 175 px wide too, and its top keeps Add a substation and Collapse all / Expand all. Edit, move and delete a substation from its right-click menu, or with F2 and Alt+↑ / Alt+↓. A substation shows a dot only when it needs attention, amber or red; point at it to read why.' }
     ]
   },
   {

@@ -86,7 +86,7 @@ function CellList<T extends string | number>({ label, value, options, onPick }: 
 
 const LW_OPTIONS = LINEWEIGHTS.map((w) => ({ value: w, label: w ? w.toFixed(2) : 'Default' }));
 
-export function LayerPalette({ file, rows, current, states, isolated, viewport, linetypes, onApply, onNew, onRename, onDelete, onCurrent, onIsolate, onUnisolate, onSaveState, onRestoreState, onDeleteState, onClose }: {
+export function LayerPalette({ file, rows, current, states, isolated, viewport, linetypes, onApply, onNew, onRename, onDelete, onCurrent, onIsolate, onUnisolate, onSaveState, onRestoreState, onDeleteState, onClose, askStates, onStatesAsked }: {
   file: string;
   rows: LayerRow[];
   current: string;
@@ -109,6 +109,9 @@ export function LayerPalette({ file, rows, current, states, isolated, viewport, 
   onRestoreState: (name: string) => void;
   onDeleteState: (name: string) => void;
   onClose: () => void;
+  /** LAYERSTATE was typed: open the Layer states list, then report it done. */
+  askStates?: boolean;
+  onStatesAsked?: () => void;
 }) {
   const [sel, setSel] = useState<string[]>([]);
   const [anchor, setAnchor] = useState<string | null>(null);
@@ -119,6 +122,7 @@ export function LayerPalette({ file, rows, current, states, isolated, viewport, 
   const [statesOpen, setStatesOpen] = useState(false);
   const [stateName, setStateName] = useState('');
   const statesBox = useAway(statesOpen, () => setStatesOpen(false));
+  useEffect(() => { if (askStates) { setStatesOpen(true); onStatesAsked?.(); } }, [askStates, onStatesAsked]);
 
   const ltOptions = linetypeOptions(linetypes);
   const isCurrent = (r: LayerRow) => r.group === 'drawn' && r.name.toLowerCase() === current.toLowerCase();

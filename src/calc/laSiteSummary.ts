@@ -61,32 +61,3 @@ export function siteSummary(a: LoadAssessment, r: LaResult): SiteSummary {
     spareKva: spare(r.mdKva), spareKw: spare(r.mdKw), essentialKw
   };
 }
-
-const num = (v: number, d: number) => String(+v.toFixed(d));
-
-/** A name or remark as one cell: a tab or line break would shift the pasted table. */
-const cell = (s: string) => s.replace(/[\t\r\n\u2028\u2029]+/g, ' ');
-
-/** The summary as tab-separated text, so it pastes into Excel as two tables: the group lines with their sum,
- * then the project maximum demand. */
-export function siteSummaryTsv(x: SiteSummary): string {
-  const head = ['Group', 'Description', 'Qty', 'Per unit connected kW', 'Per unit diversified kVA', 'Total connected kW', 'Total diversified kVA', 'Total diversified kW', 'Essential %', 'Essential kVA', 'Essential kW', 'Share of MD', 'Remarks'];
-  const figures = (l: SiteSummary['total']) => [num(l.kw, 1), num(l.diversifiedKva, 1), num(l.demandKw, 1), num(l.essentialPct * 100, 0) + ' %', num(l.essentialKva, 1), num(l.essentialKw, 1), num(l.share * 100, 0) + ' %'];
-  const groups = x.lines.map((l) => [l.ref, cell(l.name), String(l.quantity), num(l.perUnitKw, 2), num(l.perUnitKva, 2), ...figures(l), cell(l.remarks)]);
-  const site = [
-    ['Project maximum demand', 'Value', 'Unit'],
-    ['Sum of groups, diversified', num(x.total.diversifiedKva, 1), 'kVA'],
-    ['Project coincidence factor', num(x.coincidence, 2), ''],
-    ['Spare / future growth', num(x.sparePct, 1), '%'],
-    ['Spare load', num(x.spareKva, 1), 'kVA'],
-    ['Spare load', num(x.spareKw, 1), 'kW'],
-    ['Maximum demand', num(x.mdKva, 1), 'kVA'],
-    ['Maximum demand', num(x.mdKw, 1), 'kW'],
-    ['Overall power factor', num(x.pf, 2), ''],
-    [`Rated current at ${num(x.voltage, 0)} V, three-phase`, num(x.currentA, 0), 'A'],
-    ['Essential load, all groups', num(x.essentialKva, 1), 'kVA'],
-    ['Essential load, all groups', num(x.essentialKw, 1), 'kW'],
-    [`Standby generator required (essential kVA × margin ${num(x.genMargin, 2)}; without spare and coincidence)`, num(x.generatorKva, 1), 'kVA']
-  ];
-  return [head, ...groups, ['Sum of groups', '', '', '', '', ...figures(x.total), ''], [], ...site].map((r) => r.join('\t')).join('\n');
-}

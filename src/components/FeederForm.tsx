@@ -287,6 +287,13 @@ export default function FeederForm({
               : <small>{ground}{f.busduct ? `Iz = busduct rating = ${txt.current(r.iz)} A` : <>Iz = {r.baseA} A × {factorsText(r)}{r.runs > 1 ? ` × ${r.runs} runs` : ''} = {txt.current(r.iz)} A</>}</small>;
           })()}
         </label>}
+        {!study && !f.busduct && <label title="Loaded cables of other circuits laid against this one. They lower its rating; its own parallel runs are counted already.">Other cables touching this one
+          <input type="number" step="1" min="0" placeholder="none" value={f.touchingCables ?? ''} onChange={(e) => { const n = numOrU(e.target.value); set('touchingCables', n !== undefined && n >= 1 ? Math.round(n) : undefined); }} />
+          {(() => {
+            const g = feederRating(project, f).factors.find((x) => x.label.startsWith('grouping'));
+            return g && <small>Grouping factor used {g.value.toFixed(2)}{g.label === 'grouping on the tray route' ? ', from its tray route' : ''}</small>;
+          })()}
+        </label>}
         <label>Cable type
           <select value={f.cableType ?? ''} onChange={(e) => set('cableType', e.target.value || undefined)}>
             <option value="">Auto — {autoCableTypeOf(project, f).label}</option>

@@ -1,0 +1,1028 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel tree header — proposal</title>
+<style>
+  /* Graphite dark tokens — copied from src/theme/tokens.css */
+  :root {
+    --bg: #15171A;
+    --panel: #1D2024;
+    --p2: #26292E;
+    --line: #353A41;
+    --line-strong: #4A5058;
+    --tx: #E6E8EB;
+    --mut: #A3ABB5;
+    --acc: #F5B301;
+    --on-acc: #1D2024;
+    --bus: #ffb347;
+    --ok: #37d67a;
+    --warn: #f5c04a;
+    --bad: #ff5d6c;
+    --field-line: #6C7580;
+    --field-line-hover: #8A939E;
+    --shadow-pop: 0 8px 24px rgba(0, 0, 0, .4);
+
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 24px;
+    --control-h: 32px;
+    --control-h-sm: 26px;
+    --radius-sm: 6px;
+    --radius-md: 9px;
+    --radius-lg: 12px;
+    --fs-xs: 11px;
+    --fs-sm: 12px;
+    --fs-md: 13px;
+    --gutter: var(--space-4);
+
+    color-scheme: dark;
+  }
+
+  /* Graphite light tokens — copied from src/theme/tokens.css */
+  [data-theme="light"] {
+    --bg: #F5F3EF;
+    --panel: #ffffff;
+    --p2: #EFECE5;
+    --line: #DCD7CC;
+    --line-strong: #C2BBAC;
+    --tx: #272420;
+    --mut: #5D574C;
+    --acc: #875800;
+    --on-acc: #ffffff;
+    --bus: #a64b07;
+    --ok: #177336;
+    --warn: #8a5d00;
+    --bad: #cf222e;
+    --field-line: #857E70;
+    --field-line-hover: #6B6557;
+    color-scheme: light;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+
+  body {
+    margin: 0 auto;
+    width: 1280px;
+    padding: 36px 40px 64px;
+    background: var(--bg);
+    color: var(--tx);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: var(--fs-md);
+    line-height: 1.45;
+  }
+
+  button {
+    background: transparent;
+    border: 0;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+    padding: 0;
+  }
+  button:disabled {
+    opacity: .4;
+    cursor: default;
+  }
+
+  input, select {
+    font: inherit;
+    color: var(--tx);
+    background: var(--p2);
+    border: 1px solid var(--field-line);
+    border-radius: var(--radius-sm);
+  }
+  input::placeholder { color: var(--mut); }
+
+  .sp { flex: 1; }
+  .m { color: var(--mut); }
+  .bad { color: var(--bad); }
+
+  /* App .icon-btn rules — copied from src/styles.css */
+  .icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 26px;
+    min-height: 26px;
+    color: var(--mut);
+    padding: 0 var(--space-1);
+    border-radius: var(--radius-sm);
+  }
+  .icon-btn:hover { color: var(--bad); background: var(--p2); }
+  .icon-btn:disabled:hover { color: var(--mut); background: transparent; }
+
+  /* App .tree-* rules — copied from src/styles.css */
+  .tree {
+    position: relative;
+    border-right: 1px solid var(--line);
+    background: var(--panel);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+  }
+  .tree-head {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: var(--space-1);
+    padding: var(--space-2) var(--space-2) var(--space-1) var(--space-3);
+    min-width: 0;
+    overflow: hidden;
+  }
+  .tree-head .m { font-size: 11px; }
+  .tree-head .icon-btn { min-width: 24px; padding: 0 2px; flex: none; }
+  .tree-search {
+    margin: var(--space-1) var(--space-2) var(--space-2);
+    min-height: var(--control-h);
+    padding: 0 var(--space-2);
+    font-size: var(--fs-md);
+  }
+  .tree-groupby {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 0 var(--space-2) 0 var(--space-3);
+    font-size: 11px;
+  }
+  .tree-groupby .m { color: var(--mut); }
+  .seg {
+    display: inline-flex;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+  }
+  .seg button {
+    border: 0;
+    background: transparent;
+    padding: 5px 12px;
+    cursor: pointer;
+    color: inherit;
+    font: inherit;
+  }
+  .seg button:hover:not(.on) { background: var(--p2); }
+  .seg button.on { background: var(--acc); color: var(--on-acc); }
+  .tree-groupby .seg button { padding: 1px 8px; }
+  .tree-groupby .seg button:disabled,
+  .tree-groupby .seg button:disabled:hover { opacity: .45; cursor: not-allowed; background: transparent; }
+  .tree-body {
+    flex: 1;
+    overflow: auto;
+    padding: 0 var(--space-1) var(--space-2);
+  }
+  .tree-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    min-height: 30px;
+    padding: 0 var(--space-2) 0 var(--space-1);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    white-space: nowrap;
+    font-size: 13px;
+    user-select: none;
+  }
+  .tree-row:hover { background: var(--p2); }
+  .tree-row.on { background: var(--p2); box-shadow: inset 2px 0 var(--acc); color: var(--acc); }
+  .tree-tw {
+    width: 14px;
+    height: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--mut);
+    flex: none;
+    padding: 0;
+  }
+  .tree-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--line);
+    flex: none;
+  }
+  .tree-dot.ok { background: var(--ok); }
+  .tree-dot.warn { background: var(--warn); }
+  .tree-dot.bad { background: var(--bad); }
+  .tree-id { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .tree-tx {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    font-size: var(--fs-xs);
+    color: var(--mut);
+    flex: none;
+  }
+  .tree-load {
+    --bar: var(--ok);
+    font-size: 11px;
+    color: var(--mut);
+    min-width: 34px;
+    flex: none;
+    text-align: right;
+    padding-bottom: 3px;
+    font-variant-numeric: tabular-nums;
+    background: linear-gradient(to right, var(--bar) 0 var(--pct, 0%), var(--line) var(--pct, 0%)) no-repeat left bottom/100% 2px;
+  }
+  .tree-load.warn { --bar: var(--warn); color: var(--warn); }
+  .tree-load.bad { --bar: var(--bad); color: var(--bad); }
+  .tree-tip {
+    font-size: var(--fs-xs);
+    padding: var(--space-2) var(--space-3);
+    margin: 0;
+    border-top: 1px solid var(--line);
+  }
+  .tree-foot {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    border-top: 1px solid var(--line);
+    padding-right: var(--space-3);
+  }
+  .tree-foot .tree-tip { border-top: 0; flex: 1; min-width: 0; }
+  .tree-key-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    margin: 0;
+    font-size: var(--fs-xs);
+    text-decoration: none;
+    color: var(--mut);
+    flex: none;
+  }
+  .tree-key-btn:hover, .tree-key-btn.on { color: var(--acc); }
+  .tree-resize {
+    position: absolute;
+    top: 0;
+    right: -3px;
+    width: 6px;
+    height: 100%;
+    cursor: col-resize;
+    z-index: 5;
+  }
+  .tree-resize:hover { background: var(--acc); opacity: .35; }
+
+  /* App .tree-menu rules — copied from src/styles.css (position overridden for static showcase) */
+  .tree-menu {
+    min-width: 210px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 4px;
+    box-shadow: var(--shadow-pop);
+    display: flex;
+    flex-direction: column;
+  }
+  .tree-menu button {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    text-align: left;
+    min-height: 30px;
+    padding: 0 var(--space-3);
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+  }
+  .tree-menu button:hover { background: var(--p2); }
+  .tree-menu button:disabled { opacity: .45; cursor: default; }
+  .tree-menu button:disabled:hover { background: transparent; }
+  .tree-menu button .kbd { font-size: var(--fs-xs); color: var(--mut); }
+  .tree-menu hr { border: 0; border-top: 1px solid var(--line); margin: 3px 0; }
+  .tree-menu-field {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 4px 10px 6px;
+    font-size: 12px;
+    color: var(--mut);
+  }
+  .tree-menu-field select {
+    font-size: 13px;
+    min-height: var(--control-h-sm);
+    padding: 0 var(--space-2);
+  }
+  .tree-menu-h {
+    padding: 5px 10px 6px;
+    font-size: 12px;
+    font-weight: 600;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 3px;
+  }
+
+  /* Mockup page layout */
+  header.doc-head {
+    margin-bottom: 32px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--line);
+  }
+  header.doc-head h1 {
+    margin: 0 0 8px;
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  header.doc-head p {
+    margin: 0;
+    color: var(--mut);
+    max-width: 820px;
+  }
+
+  section.block {
+    margin-bottom: 40px;
+  }
+  section.block h2 {
+    margin: 0 0 16px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--tx);
+  }
+
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 32px;
+  }
+
+  .figure {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .fig-label {
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    color: var(--tx);
+  }
+  .fig-cap {
+    font-size: var(--fs-xs);
+    color: var(--mut);
+    max-width: 460px;
+    line-height: 1.4;
+  }
+
+  /* Frame representing the app edge around a 1:1 tree panel */
+  .panel-frame {
+    display: inline-flex;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    background: var(--bg);
+  }
+  .panel-frame .tree {
+    height: 300px;
+    border-right: 0;
+  }
+
+  .light-stage {
+    display: inline-flex;
+    padding: 20px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--tx);
+  }
+
+  /* Mapping table */
+  table.map {
+    width: 100%;
+    max-width: 860px;
+    border-collapse: collapse;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    overflow: hidden;
+    font-size: var(--fs-md);
+  }
+  table.map th, table.map td {
+    text-align: left;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  table.map tr:last-child td { border-bottom: 0; }
+  table.map th {
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    color: var(--mut);
+    background: var(--p2);
+  }
+  table.map .btn-cell {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  table.map .btn-cell svg { color: var(--mut); flex: none; }
+  .table-note {
+    margin: 10px 0 0;
+    font-size: var(--fs-xs);
+    color: var(--mut);
+  }
+</style>
+</head>
+<body>
+
+<!-- Exact Lucide icon shapes -->
+<svg style="display:none" aria-hidden="true">
+  <symbol id="ico-plus" viewBox="0 0 24 24">
+    <path d="M5 12h14"/>
+    <path d="M12 5v14"/>
+  </symbol>
+  <symbol id="ico-indent-increase" viewBox="0 0 24 24">
+    <path d="M21 12H11"/>
+    <path d="M21 18H11"/>
+    <path d="M21 6H11"/>
+    <path d="m3 8 4 4-4 4"/>
+  </symbol>
+  <symbol id="ico-indent-decrease" viewBox="0 0 24 24">
+    <path d="M21 12H11"/>
+    <path d="M21 18H11"/>
+    <path d="M21 6H11"/>
+    <path d="m7 8-4 4 4 4"/>
+  </symbol>
+  <symbol id="ico-arrow-up" viewBox="0 0 24 24">
+    <path d="m5 12 7-7 7 7"/>
+    <path d="M12 19V5"/>
+  </symbol>
+  <symbol id="ico-arrow-down" viewBox="0 0 24 24">
+    <path d="M12 5v14"/>
+    <path d="m19 12-7 7-7-7"/>
+  </symbol>
+  <symbol id="ico-chevrons-down-up" viewBox="0 0 24 24">
+    <path d="m7 20 5-5 5 5"/>
+    <path d="m7 4 5 5 5-5"/>
+  </symbol>
+  <symbol id="ico-chevrons-up-down" viewBox="0 0 24 24">
+    <path d="m7 15 5 5 5-5"/>
+    <path d="m7 9 5-5 5 5"/>
+  </symbol>
+  <symbol id="ico-panel-left-close" viewBox="0 0 24 24">
+    <rect width="18" height="18" x="3" y="3" rx="2"/>
+    <path d="M9 3v18"/>
+    <path d="m16 15-3-3 3-3"/>
+  </symbol>
+  <symbol id="ico-chevron-down" viewBox="0 0 24 24">
+    <path d="m6 9 6 6 6-6"/>
+  </symbol>
+  <symbol id="ico-chevron-right" viewBox="0 0 24 24">
+    <path d="m9 18 6-6-6-6"/>
+  </symbol>
+  <symbol id="ico-info" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="10"/>
+    <path d="M12 16v-4"/>
+    <path d="M12 8h.01"/>
+  </symbol>
+  <symbol id="ico-waves" viewBox="0 0 24 24">
+    <path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>
+    <path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>
+    <path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>
+  </symbol>
+</svg>
+
+<!-- 1. Title & problem -->
+<header class="doc-head">
+  <h1>Panel tree header — proposal</h1>
+  <p>At the default 230 px width, eight header buttons overflow the single-row header. Collapse all is half cut off, and Expand all and Hide the panel tree are hidden. The proposed panel is a fixed 175 px with three buttons.</p>
+</header>
+
+<!-- 2. Today and proposed -->
+<section class="block">
+  <h2>Today (230 px, draggable) and proposed (175 px, fixed)</h2>
+  <div class="row">
+    <!-- Today 230 px -->
+    <div class="figure">
+      <div class="fig-label">Today (230 px, draggable)</div>
+      <div class="panel-frame">
+        <aside class="tree" style="width:230px" aria-label="Panel tree today">
+          <div class="tree-head">
+            <b>Panels</b><span class="m">4</span>
+            <span class="sp"></span>
+            <button class="icon-btn" title="Add a board fed from SMDB-1"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-plus"/></svg></button>
+            <button class="icon-btn" disabled title="Indent (Tab): needs a board above at the same level"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-indent-increase"/></svg></button>
+            <button class="icon-btn" disabled title="Outdent (Shift+Tab): already one level below the main board"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-indent-decrease"/></svg></button>
+            <button class="icon-btn" disabled title="Move up (Alt+↑)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-arrow-up"/></svg></button>
+            <button class="icon-btn" disabled title="Move down (Alt+↓)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-arrow-down"/></svg></button>
+            <button class="icon-btn" title="Collapse all"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-chevrons-down-up"/></svg></button>
+            <button class="icon-btn" title="Expand all"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-chevrons-up-down"/></svg></button>
+            <button class="icon-btn" title="Hide the panel tree"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-panel-left-close"/></svg></button>
+          </div>
+          <input class="tree-search" type="search" placeholder="Find a board…">
+          <div class="tree-body" role="tree">
+            <div role="treeitem" aria-expanded="true">
+              <div class="tree-row" style="padding-left:4px">
+                <button class="tree-tw" title="Collapse MDB-1"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-chevron-down"/></svg></button>
+                <span class="tree-dot ok"></span>
+                <span class="tree-id">MDB-1</span>
+                <span class="sp"></span>
+                <span class="tree-load warn" style="--pct:82%">82%</span>
+              </div>
+              <div role="group">
+                <div role="treeitem" aria-expanded="true" aria-selected="true">
+                  <div class="tree-row on" style="padding-left:18px">
+                    <button class="tree-tw" title="Collapse SMDB-1"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-chevron-down"/></svg></button>
+                    <span class="tree-dot ok"></span>
+                    <span class="tree-id">SMDB-1</span>
+                    <span class="sp"></span>
+                    <span class="tree-load" style="--pct:64%">64%</span>
+                  </div>
+                  <div role="group">
+                    <div role="treeitem">
+                      <div class="tree-row" style="padding-left:32px">
+                        <span class="tree-tw"></span>
+                        <span class="tree-dot ok"></span>
+                        <span class="tree-id">DB-1</span>
+                        <span class="sp"></span>
+                        <span class="tree-load" style="--pct:41%">41%</span>
+                      </div>
+                    </div>
+                    <div role="treeitem">
+                      <div class="tree-row" style="padding-left:32px">
+                        <span class="tree-tw"></span>
+                        <span class="tree-dot ok"></span>
+                        <span class="tree-id">DB-2</span>
+                        <span class="sp"></span>
+                        <span class="tree-load" style="--pct:38%">38%</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="tree-foot">
+            <p class="m tree-tip">Double-click a board to open it on the SLD</p>
+            <button class="tree-key-btn" title="What the dots, bars and badges mean"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-info"/></svg> Key</button>
+          </div>
+          <div class="tree-resize" title="Drag to resize"></div>
+        </aside>
+      </div>
+      <div class="fig-cap">Real overflow-hidden clip: Collapse all is half cut off, and Expand all and Hide the panel tree are hidden past the right edge.</div>
+    </div>
+
+    <!-- Proposed 175 px -->
+    <div class="figure">
+      <div class="fig-label">Proposed (175 px, fixed)</div>
+      <div class="panel-frame">
+        <aside class="tree" style="width:175px" aria-label="Panel tree proposed">
+          <div class="tree-head">
+            <b>Panels</b><span class="m">4</span>
+            <span class="sp"></span>
+            <button class="icon-btn" title="Add a board fed from SMDB-1"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-plus"/></svg></button>
+            <button class="icon-btn" title="Collapse all"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-chevrons-down-up"/></svg></button>
+            <button class="icon-btn" title="Hide the panel tree"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-panel-left-close"/></svg></button>
+          </div>
+          <input class="tree-search" type="search" placeholder="Find a board…">
+          <div class="tree-body" role="tree">
+            <div role="treeitem" aria-expanded="true">
+              <div class="tree-row" style="padding-left:4px" title="MDB-1">
+                <button class="tree-tw" title="Collapse MDB-1"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-chevron-down"/></svg></button>
+                <span class="tree-id">MDB-1</span>
+                <span class="sp"></span>
+                <span class="tree-load warn" style="--pct:82%">82%</span>
+              </div>
+              <div role="group">
+                <div role="treeitem" aria-expanded="true" aria-selected="true">
+                  <div class="tree-row on" style="padding-left:18px" title="SMDB-1">
+                    <button class="tree-tw" title="Collapse SMDB-1"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-chevron-down"/></svg></button>
+                    <span class="tree-id">SMDB-1</span>
+                    <span class="sp"></span>
+                    <span class="tree-load" style="--pct:64%">64%</span>
+                  </div>
+                  <div role="group">
+                    <div role="treeitem">
+                      <div class="tree-row" style="padding-left:32px" title="DB-1">
+                        <span class="tree-tw"></span>
+                        <span class="tree-id">DB-1</span>
+                        <span class="sp"></span>
+                        <span class="tree-load" style="--pct:41%">41%</span>
+                      </div>
+                    </div>
+                    <div role="treeitem">
+                      <div class="tree-row" style="padding-left:32px" title="DB-2">
+                        <span class="tree-tw"></span>
+                        <span class="tree-id">DB-2</span>
+                        <span class="sp"></span>
+                        <span class="tree-load" style="--pct:38%">38%</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="tree-foot">
+            <p class="m tree-tip">Double-click a board to open it on the SLD</p>
+            <button class="tree-key-btn" title="What the dots, bars and badges mean"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-info"/></svg> Key</button>
+          </div>
+        </aside>
+      </div>
+      <div class="fig-cap">Three buttons at the right; Hide the panel tree is always visible.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 3. Long names at 175 px -->
+<section class="block">
+  <h2>Long names at 175 px</h2>
+  <div class="row">
+    <!-- Panel A: Boards -->
+    <div class="figure">
+      <div class="fig-label">Boards</div>
+      <div class="panel-frame">
+        <aside class="tree" style="width:175px" aria-label="Long board names at 175 px">
+          <div class="tree-head">
+            <b>Panels</b><span class="m">4</span>
+            <span class="sp"></span>
+            <button class="icon-btn" title="Add a board fed from SMDB-TOWER-A-L01"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-plus"/></svg></button>
+            <button class="icon-btn" title="Collapse all"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-chevrons-down-up"/></svg></button>
+            <button class="icon-btn" title="Hide the panel tree"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-panel-left-close"/></svg></button>
+          </div>
+          <input class="tree-search" type="search" placeholder="Find a board…">
+          <div class="tree-body" role="tree">
+            <div role="treeitem" aria-expanded="true">
+              <div class="tree-row" style="padding-left:4px" title="MDB-GROUND-FLOOR">
+                <button class="tree-tw" title="Collapse MDB-GROUND-FLOOR"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-chevron-down"/></svg></button>
+                <span class="tree-id">MDB-GROUND-FLOOR</span>
+                <span class="sp"></span>
+                <span class="tree-load warn" style="--pct:82%">82%</span>
+              </div>
+              <div role="group">
+                <div role="treeitem" aria-expanded="true" aria-selected="true">
+                  <div class="tree-row on" style="padding-left:18px" title="SMDB-TOWER-A-L01">
+                    <button class="tree-tw" title="Collapse SMDB-TOWER-A-L01"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-chevron-down"/></svg></button>
+                    <span class="tree-id">SMDB-TOWER-A-L01</span>
+                    <span class="tree-dot warn"></span>
+                    <span class="sp"></span>
+                    <span class="tree-load" style="--pct:64%">64%</span>
+                  </div>
+                  <div role="group">
+                    <div role="treeitem">
+                      <div class="tree-row" style="padding-left:32px" title="DB-L01-CORRIDOR-EAST">
+                        <span class="tree-tw"></span>
+                        <span class="tree-id">DB-L01-CORRIDOR-EAST</span>
+                        <span class="sp"></span>
+                        <span class="tree-load" style="--pct:41%">41%</span>
+                      </div>
+                    </div>
+                    <div role="treeitem">
+                      <div class="tree-row" style="padding-left:32px" title="DB-L01-KITCHEN">
+                        <span class="tree-tw"></span>
+                        <span class="tree-id">DB-L01-KITCHEN</span>
+                        <span class="tree-dot bad"></span>
+                        <span class="sp"></span>
+                        <span class="tree-load" style="--pct:38%">38%</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="tree-foot">
+            <p class="m tree-tip">Double-click a board to open it on the SLD</p>
+            <button class="tree-key-btn" title="What the dots, bars and badges mean"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-info"/></svg> Key</button>
+          </div>
+        </aside>
+      </div>
+      <div class="fig-cap">Long names end in …; point at a board to read the full name. A dot after the name appears only when a circuit needs checking (amber) or fails (red).</div>
+    </div>
+
+    <!-- Panel B: With the Boards / Substations switch and transformer badge -->
+    <div class="figure">
+      <div class="fig-label">With the Boards / Substations switch and transformer badge</div>
+      <div class="panel-frame">
+        <aside class="tree" style="width:175px" aria-label="Panel tree with Group switch and transformer badge">
+          <div class="tree-head">
+            <b>Panels</b><span class="m">4</span>
+            <span class="sp"></span>
+            <button class="icon-btn" title="Add a board fed from SMDB-1"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-plus"/></svg></button>
+            <button class="icon-btn" title="Collapse all"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-chevrons-down-up"/></svg></button>
+            <button class="icon-btn" title="Hide the panel tree"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-panel-left-close"/></svg></button>
+          </div>
+          <div class="tree-groupby">
+            <div class="seg" role="group" aria-label="Group the panel tree">
+              <button class="on" aria-pressed="true" title="The boards as they are fed: main board → SMDB → DB">Boards</button>
+              <button aria-pressed="false" title="By substation, then RMU, then main board">Substations</button>
+            </div>
+          </div>
+          <input class="tree-search" type="search" placeholder="Find a board…">
+          <div class="tree-body" role="tree">
+            <div role="treeitem" aria-expanded="true">
+              <div class="tree-row" style="padding-left:4px" title="MDB-1">
+                <button class="tree-tw" title="Collapse MDB-1"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-chevron-down"/></svg></button>
+                <span class="tree-id">MDB-1</span>
+                <span class="tree-tx" title="1500 kVA transformer"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-waves"/></svg></span>
+                <span class="sp"></span>
+                <span class="tree-load warn" style="--pct:82%">82%</span>
+              </div>
+              <div role="group">
+                <div role="treeitem" aria-expanded="true" aria-selected="true">
+                  <div class="tree-row on" style="padding-left:18px" title="SMDB-1">
+                    <button class="tree-tw" title="Collapse SMDB-1"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-chevron-down"/></svg></button>
+                    <span class="tree-id">SMDB-1</span>
+                    <span class="sp"></span>
+                    <span class="tree-load" style="--pct:64%">64%</span>
+                  </div>
+                  <div role="group">
+                    <div role="treeitem">
+                      <div class="tree-row" style="padding-left:32px" title="DB-1">
+                        <span class="tree-tw"></span>
+                        <span class="tree-id">DB-1</span>
+                        <span class="sp"></span>
+                        <span class="tree-load" style="--pct:41%">41%</span>
+                      </div>
+                    </div>
+                    <div role="treeitem">
+                      <div class="tree-row" style="padding-left:32px" title="DB-2">
+                        <span class="tree-tw"></span>
+                        <span class="tree-id">DB-2</span>
+                        <span class="sp"></span>
+                        <span class="tree-load" style="--pct:38%">38%</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="tree-foot">
+            <p class="m tree-tip">Double-click a board to open it on the SLD</p>
+            <button class="tree-key-btn" title="What the dots, bars and badges mean"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-info"/></svg> Key</button>
+          </div>
+        </aside>
+      </div>
+    <div class="fig-cap">The word "Group" is dropped so both buttons fit. The transformer badge shows its icon only; point at it to read the kVA.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 4. Collapse / Expand -->
+<section class="block">
+  <h2>Collapse / Expand</h2>
+  <div class="row">
+    <!-- Expanded state -->
+    <div class="figure">
+      <div class="fig-label">Expanded — middle button is Collapse all</div>
+      <div class="panel-frame">
+        <aside class="tree" style="width:175px" aria-label="Expanded tree state">
+          <div class="tree-head">
+            <b>Panels</b><span class="m">4</span>
+            <span class="sp"></span>
+            <button class="icon-btn" title="Add a board fed from SMDB-1"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-plus"/></svg></button>
+            <button class="icon-btn" title="Collapse all"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-chevrons-down-up"/></svg></button>
+            <button class="icon-btn" title="Hide the panel tree"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-panel-left-close"/></svg></button>
+          </div>
+          <input class="tree-search" type="search" placeholder="Find a board…">
+          <div class="tree-body" role="tree">
+            <div role="treeitem" aria-expanded="true">
+              <div class="tree-row" style="padding-left:4px" title="MDB-1">
+                <button class="tree-tw" title="Collapse MDB-1"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-chevron-down"/></svg></button>
+                <span class="tree-id">MDB-1</span>
+                <span class="sp"></span>
+                <span class="tree-load warn" style="--pct:82%">82%</span>
+              </div>
+              <div role="group">
+                <div role="treeitem" aria-expanded="true" aria-selected="true">
+                  <div class="tree-row on" style="padding-left:18px" title="SMDB-1">
+                    <button class="tree-tw" title="Collapse SMDB-1"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-chevron-down"/></svg></button>
+                    <span class="tree-id">SMDB-1</span>
+                    <span class="sp"></span>
+                    <span class="tree-load" style="--pct:64%">64%</span>
+                  </div>
+                  <div role="group">
+                    <div role="treeitem">
+                      <div class="tree-row" style="padding-left:32px" title="DB-1">
+                        <span class="tree-tw"></span>
+                        <span class="tree-id">DB-1</span>
+                        <span class="sp"></span>
+                        <span class="tree-load" style="--pct:41%">41%</span>
+                      </div>
+                    </div>
+                    <div role="treeitem">
+                      <div class="tree-row" style="padding-left:32px" title="DB-2">
+                        <span class="tree-tw"></span>
+                        <span class="tree-id">DB-2</span>
+                        <span class="sp"></span>
+                        <span class="tree-load" style="--pct:38%">38%</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="tree-foot">
+            <p class="m tree-tip">Double-click a board to open it on the SLD</p>
+            <button class="tree-key-btn" title="What the dots, bars and badges mean"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-info"/></svg> Key</button>
+          </div>
+        </aside>
+      </div>
+      <div class="fig-cap">When any branch is open, the button collapses all branches.</div>
+    </div>
+
+    <!-- Collapsed state -->
+    <div class="figure">
+      <div class="fig-label">All collapsed — middle button becomes Expand all</div>
+      <div class="panel-frame">
+        <aside class="tree" style="width:175px" aria-label="Collapsed tree state">
+          <div class="tree-head">
+            <b>Panels</b><span class="m">4</span>
+            <span class="sp"></span>
+            <button class="icon-btn" title="Add a board fed from MDB-1"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-plus"/></svg></button>
+            <button class="icon-btn" title="Expand all"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-chevrons-up-down"/></svg></button>
+            <button class="icon-btn" title="Hide the panel tree"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-panel-left-close"/></svg></button>
+          </div>
+          <input class="tree-search" type="search" placeholder="Find a board…">
+          <div class="tree-body" role="tree">
+            <div role="treeitem" aria-expanded="false">
+              <div class="tree-row" style="padding-left:4px" title="MDB-1">
+                <button class="tree-tw" title="Expand MDB-1"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-chevron-right"/></svg></button>
+                <span class="tree-id">MDB-1</span>
+                <span class="sp"></span>
+                <span class="tree-load warn" style="--pct:82%">82%</span>
+              </div>
+            </div>
+          </div>
+          <div class="tree-foot">
+            <p class="m tree-tip">Double-click a board to open it on the SLD</p>
+            <button class="tree-key-btn" title="What the dots, bars and badges mean"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-info"/></svg> Key</button>
+          </div>
+        </aside>
+      </div>
+      <div class="fig-cap">When every branch is collapsed, the same button switches icon and title to Expand all.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 5. Right-click menu of a board -->
+<section class="block">
+  <h2>Right-click menu of a board</h2>
+  <div class="row">
+    <div class="figure">
+      <div class="fig-label">DB-2 right-click menu</div>
+      <div class="tree-menu" role="menu" aria-label="DB-2 actions">
+        <div class="tree-menu-h">DB-2 <span class="m">Distribution board 2</span></div>
+        <button role="menuitem" title="Open on the SLD">Open on the SLD</button>
+        <button role="menuitem" title="Properties…">Properties…</button>
+        <button role="menuitem" title="Load schedule">Load schedule</button>
+        <hr>
+        <button role="menuitem" title="Add feeder / load…">Add feeder / load…</button>
+        <button role="menuitem" title="Add sub-board…">Add sub-board…</button>
+        <hr>
+        <button role="menuitem" title="Indent (Tab): supply DB-2 from DB-1"><span>Indent</span><span class="kbd">Tab</span></button>
+        <button role="menuitem" title="Outdent (Shift+Tab): supply DB-2 from MDB-1"><span>Outdent</span><span class="kbd">Shift+Tab</span></button>
+        <button role="menuitem" title="Move up (Alt+↑)"><span>Move up</span><span class="kbd">Alt+↑</span></button>
+        <button role="menuitem" disabled title="Move down (Alt+↓)"><span>Move down</span><span class="kbd">Alt+↓</span></button>
+        <hr>
+        <button role="menuitem" title="Move under…">Move under…</button>
+        <button role="menuitem" title="Copy with everything below">Copy with everything below</button>
+        <label class="tree-menu-field">Outgoing cable type
+          <select>
+            <option value="">Choose…</option>
+            <option value="auto">Automatic (fire-rated for life safety)</option>
+          </select>
+        </label>
+        <button role="menuitem" class="bad" title="Delete…">Delete…</button>
+      </div>
+      <div class="fig-cap">The four move actions sit above Move under…, with their shortcuts. Move down is greyed because DB-2 is the last board under SMDB-1.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 6. Where each button went -->
+<section class="block">
+  <h2>Where each button went</h2>
+  <table class="map">
+    <thead>
+      <tr>
+        <th>Button</th>
+        <th>Today</th>
+        <th>Proposed</th>
+        <th>Shortcut</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><span class="btn-cell"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-plus"/></svg>Add a board</span></td>
+        <td>Header</td>
+        <td>Header</td>
+        <td class="m">—</td>
+      </tr>
+      <tr>
+        <td><span class="btn-cell"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-indent-increase"/></svg>Indent</span></td>
+        <td>Header</td>
+        <td>Right-click menu</td>
+        <td>Tab</td>
+      </tr>
+      <tr>
+        <td><span class="btn-cell"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-indent-decrease"/></svg>Outdent</span></td>
+        <td>Header</td>
+        <td>Right-click menu</td>
+        <td>Shift+Tab</td>
+      </tr>
+      <tr>
+        <td><span class="btn-cell"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-arrow-up"/></svg>Move up</span></td>
+        <td>Header</td>
+        <td>Right-click menu</td>
+        <td>Alt+↑</td>
+      </tr>
+      <tr>
+        <td><span class="btn-cell"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-arrow-down"/></svg>Move down</span></td>
+        <td>Header</td>
+        <td>Right-click menu</td>
+        <td>Alt+↓</td>
+      </tr>
+      <tr>
+        <td><span class="btn-cell"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-chevrons-down-up"/></svg>Collapse all</span></td>
+        <td>Header (half cut off at 230 px)</td>
+        <td>Header (toggles with Expand all)</td>
+        <td class="m">—</td>
+      </tr>
+      <tr>
+        <td><span class="btn-cell"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-chevrons-up-down"/></svg>Expand all</span></td>
+        <td>Header (cut off at 230 px)</td>
+        <td>Header (shown when all collapsed)</td>
+        <td class="m">—</td>
+      </tr>
+      <tr>
+        <td><span class="btn-cell"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-panel-left-close"/></svg>Hide the panel tree</span></td>
+        <td>Header (cut off at 230 px)</td>
+        <td>Header</td>
+        <td class="m">—</td>
+      </tr>
+    </tbody>
+  </table>
+  <p class="table-note">Dragging the edge to resize is removed. Windows 1000 px wide or less keep the tree across the top, as today.</p>
+</section>
+
+<!-- 7. Light theme -->
+<section class="block">
+  <h2>Light theme</h2>
+  <div class="figure">
+    <div class="fig-label">Proposed (175 px, fixed, Graphite light)</div>
+    <div class="light-stage" data-theme="light">
+      <div class="panel-frame">
+        <aside class="tree" style="width:175px" aria-label="Panel tree light theme">
+          <div class="tree-head">
+            <b>Panels</b><span class="m">4</span>
+            <span class="sp"></span>
+            <button class="icon-btn" title="Add a board fed from SMDB-1"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-plus"/></svg></button>
+            <button class="icon-btn" title="Collapse all"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-chevrons-down-up"/></svg></button>
+            <button class="icon-btn" title="Hide the panel tree"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-panel-left-close"/></svg></button>
+          </div>
+          <input class="tree-search" type="search" placeholder="Find a board…">
+          <div class="tree-body" role="tree">
+            <div role="treeitem" aria-expanded="true">
+              <div class="tree-row" style="padding-left:4px" title="MDB-1">
+                <button class="tree-tw" title="Collapse MDB-1"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-chevron-down"/></svg></button>
+                <span class="tree-id">MDB-1</span>
+                <span class="sp"></span>
+                <span class="tree-load warn" style="--pct:82%">82%</span>
+              </div>
+              <div role="group">
+                <div role="treeitem" aria-expanded="true" aria-selected="true">
+                  <div class="tree-row on" style="padding-left:18px" title="SMDB-1">
+                    <button class="tree-tw" title="Collapse SMDB-1"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-chevron-down"/></svg></button>
+                    <span class="tree-id">SMDB-1</span>
+                    <span class="sp"></span>
+                    <span class="tree-load" style="--pct:64%">64%</span>
+                  </div>
+                  <div role="group">
+                    <div role="treeitem">
+                      <div class="tree-row" style="padding-left:32px" title="DB-1">
+                        <span class="tree-tw"></span>
+                        <span class="tree-id">DB-1</span>
+                        <span class="sp"></span>
+                        <span class="tree-load" style="--pct:41%">41%</span>
+                      </div>
+                    </div>
+                    <div role="treeitem">
+                      <div class="tree-row" style="padding-left:32px" title="DB-2">
+                        <span class="tree-tw"></span>
+                        <span class="tree-id">DB-2</span>
+                        <span class="sp"></span>
+                        <span class="tree-load" style="--pct:38%">38%</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="tree-foot">
+            <p class="m tree-tip">Double-click a board to open it on the SLD</p>
+            <button class="tree-key-btn" title="What the dots, bars and badges mean"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#ico-info"/></svg> Key</button>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+</section>
+
+</body>
+</html>

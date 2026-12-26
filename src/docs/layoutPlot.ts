@@ -104,7 +104,7 @@ export function layoutPlotSvg(layout: FileLayout, model: Pick<CadView, 'segs' | 
     }
     let texts = '';
     for (const t of model.info.texts) {
-      if (on[t.layer] === false || t.x < x0 + mox || t.x > x1 + mox || t.y < y0 + moy || t.y > y1 + moy) continue;
+      if (t.inv || on[t.layer] === false || t.x < x0 + mox || t.x > x1 + mox || t.y < y0 + moy || t.y > y1 + moy) continue;
       const p = map.ps(t.x, t.y);
       texts += textSvg(t, at(p[0], p[1]), t.h * map.scale * k, (t.w ?? 0) * map.scale * k);
     }

@@ -12,7 +12,7 @@ import { faultCurrentKA, impedanceToBoard, standbyMaxZ } from '../calc/electrica
 
 export const ACB_FROM_A = 630;
 /** How far the generator incomer's instruments reach right of its line (PMU arrow and "TO BMS"). */
-export const CO_GEN_REACH = 135;
+export const CO_GEN_REACH = 150;
 
 export const isInterlocked = (b: Board) => b.standby?.changeover === 'ACB';
 

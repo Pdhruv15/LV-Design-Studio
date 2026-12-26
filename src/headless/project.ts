@@ -81,7 +81,7 @@ export interface ProjectRef {
  * change a project work on saved files only for now (MCP plan step 6 adds changes in the app). */
 export const LIVE_REF = '@open';
 export const isLiveRef = (ref: unknown): boolean => typeof ref === 'string' && ref.trim().toLowerCase() === LIVE_REF;
-const LIVE_READ_ONLY = 'The project open in the app (@open) can only be read for now. Save it in the app and give its file to make a change.';
+const LIVE_READ_ONLY = 'This tool works on saved project files only, not on the project open in the app (@open). For the open project, the tools that change it take @open, and undo_last takes back the AI program\'s last step there.';
 
 const outsideFolder = (folder: string) => `Only projects inside the projects folder (${folder}) can be opened here.`;
 

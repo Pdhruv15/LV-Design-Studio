@@ -1,4 +1,4 @@
-import { C_MV, DEFAULT_TRANSFORMER_XR, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XR, INVERTER_FAULT_MULTIPLE, MV_INVERTER_FAULT_MULTIPLE, feedsFault, inIsland, inverterContribution, inverterOnlyIsland, invertersOn, motorsRun, gridAtMvBus, gridFaultMva, gridSourceOf, parallelGroup, runsOf, standbyXdPct, supplySourceLevel } from './electrical';
+import { C_MV, DEFAULT_TRANSFORMER_XR, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XR, INVERTER_FAULT_MULTIPLE, MV_INVERTER_FAULT_MULTIPLE, feedsFault, inIsland, inverterContribution, inverterOnlyIsland, invertersOn, motorsRun, gridAtMvBus, gridFaultMva, parallelGroup, runsOf, standbyXdPct, supplySourceLevel, supplyArrangement, supplyArrangementsCapped } from './electrical';
 import { mvRatedKva, mvSourceFormsIsland, mvSourceIsMachine, mvSourcesOf, stepUpOf } from './mvSources';
 import { boardVoltageV } from './boardVoltage';
 import { DEFAULT_FAMILY, feederFamily } from './cableFamily';
@@ -7,6 +7,7 @@ import { supplyMinZ } from './minFault';
 import { baseMvaOf, peakFactor } from './perUnit';
 import { solveSketch, SC_MOTOR_PF, type ScBus, type ScFaultPoint, type ScResult, type ScSketch, type ScSolution } from './scSketch';
 import { transformerPrimaryKv } from './transformerVoltage';
+import { alternateOf, asNormallyFed, feederGrid } from './mvAlternate';
 import { supplyIncomerFeeder, type Board, type Feeder, type FaultPoint, type GridSource, type Project } from '../types';
 import type { FaultPointResult } from './faultPoints';
 import { typicalImpedancePct } from './sizeLists';
@@ -37,6 +38,10 @@ export function scNeedsSolver(p: Project): boolean {
 }
 
 export { boardVoltageV };
+
+/** What the study says under its fault figures when it could not try every arrangement of the changeover supplies. */
+export const scArrangementNote = (p: Project): string | undefined =>
+  (scNeedsSolver(p) && supplyArrangementsCapped(p) ? 'Too many supply arrangements: maximum may be low' : undefined);
 
 /** The boards below a board through plain cables (an in-line transformer further down starts its own level), the board first. */
 function levelBoards(project: Project, boardId: string): string[] {
@@ -92,22 +97,37 @@ function busOf(project: Project, boardId: string): string {
   return group.length > 1 ? group.map((b) => b.id).sort()[0] : boardId;
 }
 
-function sketchOf(project: Project): Built {
+/** The network as a sketch. Transformers that can change over stand on the supplies of the arrangement that gives the
+ * highest (`max`) or the lowest (`min`) fault on their coupled busbar, as the boards' own calculation takes it. */
+function sketchOf(project: Project, mode: 'max' | 'min' = 'max'): Built {
   const buses: ScBus[] = [], ids = new Set<string>(), problems = new Map<string, string>();
   const sketch: ScSketch = { id: 'sld', name: project.name, baseMva: baseMvaOf(project), buses, sources: [], transformers: [], cables: [], generators: [], motors: [], inverters: [], faultPoints: [] };
   const bus = (id: string, name = id): string => { if (!ids.has(id)) { ids.add(id); buses.push({ id, name }); } return id; };
   const boardBus = (b: Board): string => bus(busOf(project, b.id), b.id);
   const kvOf = (b: Board): number => boardVoltageV(project, b.id) / 1000;
 
+  const arranged = new Map<string, (b: Board) => GridSource | undefined>(); // by coupled busbar
+  const supplyOfBoard = (b: Board): GridSource | undefined => {
+    const key = busOf(project, b.id);
+    let pick = arranged.get(key);
+    if (!pick) {
+      const group = parallelGroup(project, b.id);
+      pick = supplyArrangement(project, group.length ? group : [b], mode, boardVoltageV(project, b.id));
+      arranged.set(key, pick);
+    }
+    return pick(b);
+  };
   for (const b of project.boards) {
     const here = boardBus(b);
     if (!b.upstreamId && !b.supplyOff) {
       if (b.sourceKva && b.sourceImpedancePct) {
         // Grid source (its fault level, else an infinite MV network; omitted when off), then the transformer to the main board.
-        const g = gridSourceOf(project, b), mva = g ? gridFaultMva(g) : undefined, gid = g?.id ?? `none:${b.id}`;
+        const g = supplyOfBoard(b), mva = g ? gridFaultMva(g) : undefined;
+        const gid = g?.id ?? `none:${b.id}`;
         const mv = bus(`MV:${gid}`, g?.name || 'MV supply');
         if (!g?.off && !sketch.sources.some((s) => s.id === gid)) {
-          sketch.sources.push({ id: gid, busId: mv, kv: g?.kv ?? transformerPrimaryKv(project, b), faultMva: mva ?? INFINITE_MVA, ...(mva ? (({ faultMvaMin, xr }) => ({ faultMvaMin, xr }))(gridAtMvBus(g!)) : {}) });
+          const kv = g?.kv ?? transformerPrimaryKv(project, b);
+          sketch.sources.push({ id: gid, busId: mv, kv, faultMva: mva ?? INFINITE_MVA, ...(mva ? (({ faultMvaMin, xr }) => ({ faultMvaMin, xr }))(gridAtMvBus(g!)) : {}) });
         }
         sketch.transformers.push({ id: `T:${b.id}`, name: `Transformer at ${b.id}`, fromBusId: mv, toBusId: here, kva: b.sourceKva, primaryKv: transformerPrimaryKv(project, b), secondaryKv: kvOf(b), zPct: b.sourceImpedancePct, xr: b.sourceXr, pkKw: b.sourcePkKw, vectorGroup: b.vectorGroup, tapPct: b.sourceTapPct });
       } else {
@@ -217,9 +237,36 @@ export function scStudyOf(project: Project): ScStudy {
   const hit = cache.get(project);
   if (hit) return hit;
   const { sketch, problems } = sketchOf(project);
-  const study = { sketch, solution: solveSketch(sketch), problems };
+  let solution = solveSketch(sketch);
+  // With a changeover the lowest fault can come from another arrangement of the supplies: solved on its own.
+  if (project.rmus?.some((r) => r.altLoopId)) {
+    const low = sketchOf(project, 'min').sketch;
+    if (JSON.stringify(low) !== JSON.stringify(sketch)) solution = withMinimum(solution, solveSketch(low));
+  }
+  const study = { sketch, solution, problems };
   cache.set(project, study);
   return study;
+}
+
+/** A solution with the minimum currents of another. */
+function withMinimum(solution: ScSolution, low: ScSolution): ScSolution {
+  const merge = (rows: ScResult[], from: ScResult[]) => {
+    const min = new Map(from.map((r) => [r.id, r.ikMinKa]));
+    return rows.map((r) => (min.has(r.id) ? { ...r, ikMinKa: min.get(r.id)! } : r));
+  };
+  return { ...solution, buses: merge(solution.buses, low.buses), faultPoints: merge(solution.faultPoints, low.faultPoints) };
+}
+
+/** The study of a grid source's MV busbar as normally fed (no changeover). A supply that is only an alternate feeds no
+ * board then, so the study has no source for it; its grid is added here, with the sources already on its busbar. */
+export function scMvBusStudy(project: Project, grid: GridSource): ScStudy {
+  const study = scStudyOf(asNormallyFed(project));
+  const mva = gridFaultMva(grid), busId = `MV:${grid.id}`;
+  if (grid.off || !mva || study.sketch.sources.some((s) => s.id === grid.id) || !study.sketch.buses.some((b) => b.id === busId)) return study;
+  if (!(project.rmus ?? []).some((r) => { const a = alternateOf(project, r.name); return a && feederGrid(project, a.alt)?.id === grid.id; })) return study;
+  const { faultMvaMin, xr } = gridAtMvBus(grid);
+  const sketch = { ...study.sketch, sources: [...study.sketch.sources, { id: grid.id, busId, kv: grid.kv, faultMva: mva, faultMvaMin, xr }] };
+  return { ...study, sketch, solution: solveSketch(sketch) };
 }
 
 /** The fault at a board's busbar from the sketch solver (Ik″, peak, kV), or undefined when no source reaches it. */

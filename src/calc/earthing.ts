@@ -4,7 +4,7 @@ import { boardOf, feedersOn, withNetwork } from './network';
 import { busductLoop } from './busduct';
 import { cpcOf, defaultCpcMm2, getCable, resolveCable } from './cableTable';
 import { feederFamily, kCpcOf } from './cableFamily';
-import { C_MIN, cableLengthM, evaluateFeeder, generatorMinSource, lengthMissing, standbyMinSource, gridImpedanceMin, gridSourceOf, inlineTxImpedance, rOperatingOhmPerKm, referredZ, runsOf, sourceRatingHint, supplyImpedance, supplySourceLevel, transformerZ, zMagnitude, type Impedance, type Status } from './electrical';
+import { C_MIN, cableLengthM, evaluateFeeder, generatorMinSource, lengthMissing, standbyMinSource, gridImpedanceMin, inlineTxImpedance, rOperatingOhmPerKm, referredZ, runsOf, sourceRatingHint, supplyImpedance, supplySourceLevel, transformerZ, zMagnitude, type Impedance, type Status, supplyFor } from './electrical';
 import { elcbGroups, hasNoRcd, isScheduleCircuit, rcbosOf } from './loadSchedule';
 import { lvSupplied, supplyFaultKa, supplyIncomerFeeder, supplyXr, type Board, type BreakerType, type Feeder, type Project } from '../types';
 import { fmtFixed } from '../util/format';
@@ -165,7 +165,7 @@ export function earthLoopPath(project: Project, boardId: string, seen = new Set<
     // MV network: in the positive and negative sequence only (the Dyn transformer blocks its zero
     // sequence), so it adds 2/3 of its impedance to the loop (2 Z1 + Z0) ÷ 3. A minimum case: on the MV minimum
     // fault level when given.
-    const zq = gridImpedanceMin(gridSourceOf(project, board), boardVoltageV(project, board.id));
+    const zq = gridImpedanceMin(supplyFor(project, board, 'min'), boardVoltageV(project, board.id));
     return { z: zq ? { r: zt.r + (2 / 3) * zq.r, x: zt.x + (2 / 3) * zq.x } : zt };
   }
   const up = earthLoopPath(project, board.upstreamId, seen);
