@@ -26,10 +26,13 @@ export function feedFlag(whole: Project, b: Board, noDevices = false): FeedFlag 
   const w = Math.max(FLAG_MIN_W, textWidth(board, 12, true) + 16);
   if (!inc) return { board, w, beside: [] };
   const n = runsOf(inc), runs = n > 1 ? `${n}×` : '', t = cableTypeOf(whole, inc);
+  // A circuit named after its two boards ("MDB-1-SMDB-2") says nothing the flag and the board's own name don't.
+  const own = inc.id.includes(b.id) ? '' : inc.id;
+  const device = noDevices ? '' : `${inc.breakerRatingA} A ${inc.device === 'ISOL' ? 'ISOLATOR' : deviceKind(inc)}`;
   return {
     board, w, way: wayNumber(whole, board, inc.id),
     beside: [
-      `${inc.id}${noDevices ? '' : ` · ${inc.breakerRatingA} A ${inc.device === 'ISOL' ? 'ISOLATOR' : deviceKind(inc)}`}`,
+      [own, device].filter(Boolean).join(' · '),
       `${runs}${inc.cores}C ${inc.cableCsaMm2} mm²${t.armoured ? ` + ${runs}1C ${cpcOf(inc)} mm² ECC` : ''}${t.fireRated ? ` (${t.code})` : ''} · ${inc.lengthM} m`
     ]
   };

@@ -694,7 +694,8 @@ export default function SystemDiagram({
   const pitIds = (key: string) => m2s(earthPits.get(key));
   // A framed panel's name box: as wide as the room left of the incomer allows, or right of the incomer when
   // that is too narrow (never across it), with the location wrapped onto a second line when it doesn't fit.
-  // A board that feeds no other board shows its name and Isc only (its location too with Level and room on): its own SLD has the rest.
+  // A board that feeds no other board shows its name and Isc only (its location too with Level and room on) where the box
+  // has to stand beside the incomer's text (one way): with room left of the line it shows everything too.
   /** An existing board's rows in the DEWA name box: the tag, its recorded demand, then how it was recorded. */
   const existingRows = (b: Board, max: number): string[] => {
     const kva = recordedKva(whole, b), e = b.existing!;
@@ -707,7 +708,7 @@ export default function SystemDiagram({
   const ownBox = (b: Board, n: { board: Board; x: number; busX1: number; busX2: number; busY: number; frame?: { x2: number } }) => {
     const right = nameBoxRight(n), x = right ? n.x + NAME_BOX_GAP : n.busX1 - 2;
     const w = Math.max(NAME_BOX_MIN, Math.min(NAME_BOX_MAX, right ? (n.frame?.x2 ?? n.busX2) - 6 - x : n.x - n.busX1 - 7));
-    const end = !!b.upstreamId && !whole.boards.some((c) => c.upstreamId === b.id) && !whole.feeders.some((f) => f.boardId === b.id && f.feedsBoardId);
+    const end = right && !!b.upstreamId && !whole.boards.some((c) => c.upstreamId === b.id) && !whole.feeders.some((f) => f.boardId === b.id && f.feedsBoardId);
     const max = Math.floor((w - 12) / 5);
     const sm = panelSummary(whole, b);
     const iscRaw = faultWithUnits(whole, b.id, impedanceToBoard(whole, b.id)).ikKa;
@@ -2148,6 +2149,8 @@ export default function SystemDiagram({
                 // A way to a panel on another sheet: the panel, and the sheet's number on a line of its own under the load.
                 const away = panel ? undefined : elsewhereOf(project)?.[f.id];
                 const toSheet = panel ? undefined : /^(To .+) — (sheet .+|see below)$/.exec(f.name);
+                // Named as the board itself, like a board drawn as one box: the feeding board is the one it stands on.
+                const fedId = away && whole.feeders.find((w) => w.id === f.id)?.feedsBoardId, fed = fedId ? whole.boards.find((b) => b.id === fedId) : undefined;
                 const demX = (dem && dem.length > 1) || toSheet ? 13 : 0;
                 // Fault points on the end board (F4A…) and on its final circuits (F5…), which are not drawn: marks beside the symbol, clear of the labels.
                 const endMarks = panel ? (faultPoints ?? []).filter((p) => (!p.feederId && p.boardId === panel.id) || (p.feederId && project.feeders.find((c) => c.id === p.feederId)?.boardId === panel.id)) : [];
@@ -2167,8 +2170,8 @@ export default function SystemDiagram({
                       {away ? <Sym id={away} x={n.x} y={y + 94 + ex} s={SYM_SCALE.load} /> : <LoadSym x={n.x} y={y + 94 + ex} type={loadTypeOf(f)} motor={isMotor(f)} fireFighting={loadTypeOf(f) === 'fire-pump'} />}
                     </>
                   )}
-                  <text className="b lod-name" x={n.x} y={y + 132 + ex} textAnchor="middle" data-fit-width={cadSlot - 6}>{trunc(panel?.id ?? f.id, 16)}</text>
-                  <text className="m" x={n.x} y={y + 146 + ex} textAnchor="middle" data-fit-width={cadSlot - 6}>{trunc(panel ? panel.name : toSheet ? toSheet[1] : f.name, NAME_CHARS)}</text>
+                  <text className="b lod-name" x={n.x} y={y + 132 + ex} textAnchor="middle" data-fit-width={cadSlot - 6}>{trunc(panel?.id ?? fed?.id ?? f.id, 16)}</text>
+                  <text className="m" x={n.x} y={y + 146 + ex} textAnchor="middle" data-fit-width={cadSlot - 6}>{trunc(panel ? panel.name : fed ? (fed.name === fed.id ? '' : fed.name) : toSheet ? toSheet[1] : f.name, NAME_CHARS)}</text>
                   {toSheet && <text className="m" x={n.x} y={y + 173 + ex} textAnchor="middle" data-fit-width={cadSlot - 6}>{toSheet[2]}</text>}
                   {(!scTab || (!panel && (isMotor(f) || f.generation))) && <text x={n.x} y={y + 160 + ex} textAnchor="middle" data-fit-width={cadSlot - 6}>
                     {panel ? dem![0] : f.componentId && project.components?.some((c) => c.id === f.componentId) ? trunc(componentLabel(whole, project.components!.find((c) => c.id === f.componentId)!, f), 30) : f.kvar ? `${f.capSteps && f.capSteps > 1 ? `${f.capSteps} × ${+(f.kvar / f.capSteps).toFixed(1)}` : f.kvar} kvar${f.detunedPct ? ` · ${f.detunedPct}% det.` : ''}` : `${!scTab && !f.generation ? `TCL : ${fmtFixed(f.loadKw, 2)}` : fmtFixed(scTab ? f.loadKw : f.loadKw * f.demandFactor, 0)} kW${f.generation ? ' gen' : ''}${isMotor(f) ? ` · ${starterInfo(starterOf(f)).short}` : ''}`}

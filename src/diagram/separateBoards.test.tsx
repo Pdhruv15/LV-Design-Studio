@@ -57,11 +57,11 @@ describe('separate boards on an SLD sheet', () => {
   });
 
   it('shows each outgoing board as its symbol with where it is, and lists the symbol in the legend', () => {
-    const p = project(6, 7), set = setWith(sheet()), d = drawnProject(p, set, sheet());
+    const p = project(6, 7, { name: 'Common areas' }), set = setWith(sheet()), d = drawnProject(p, set, sheet());
     expect(d.elsewhere).toEqual({ FA: 'p-smdb', FB: 'p-smdb', FX: 'p-smdb' });
     const host = draw(d, p);
-    expect(texts(host.querySelector('[data-lv-id="feeder:FA"]')!)).toEqual(expect.arrayContaining(['To SMDB-A', 'see below']));
-    expect(texts(host.querySelector('[data-lv-id="feeder:FX"]')!)).toEqual(expect.arrayContaining(['To SMDB-X', 'sheet E-SLD-002']));
+    expect(texts(host.querySelector('[data-lv-id="feeder:FA"]')!)).toEqual(expect.arrayContaining(['SMDB-A', 'Common areas', 'see below']));
+    expect(texts(host.querySelector('[data-lv-id="feeder:FX"]')!)).toEqual(expect.arrayContaining(['SMDB-X', 'sheet E-SLD-002']));
     expect(host.querySelector('[data-lv-id="feeder:FX"]')!.textContent).not.toMatch(/^L$/);
     const legend = legendEntries({ ...d, feeders: d.feeders.filter((f) => f.boardId === 'MDB-1' && f.id.startsWith('F')) }).map((e) => e.key);
     expect(legend).toContain('p-smdb');
@@ -82,6 +82,14 @@ describe('separate boards on an SLD sheet', () => {
     expect(texts(flags[0])).toEqual(['MDB-1', 'WAY 7', 'FA · 80 A MCCB', '4C 16 mm² + 1C 16 mm² ECC · 30 m']);
     const other = set.sheets[1];
     expect(texts(draw(drawnProject(p, set, other), p, fromSheetLabels(p, set, other)).querySelector('.from-up')!).slice(0, 3)).toEqual(['MDB-1', 'WAY 9', 'E-SLD-001']);
+  });
+
+  it('leaves out a circuit name made of the two boards, on the way and at the flag', () => {
+    const p = project(6, 7), named = (id: string) => (id === 'FA' ? 'MDB-1-SMDB-A' : id);
+    const q: Project = { ...p, feeders: p.feeders.map((f) => ({ ...f, id: named(f.id) })) }, d = drawnProject(q, setWith(sheet()), sheet()), host = draw(d, q);
+    expect(texts(host.querySelector('[data-lv-id="feeder:MDB-1-SMDB-A"]')!)).toContain('SMDB-A');
+    expect(texts(host.querySelector('.from-up')!)).toEqual(['MDB-1', 'WAY 7', '80 A MCCB', '4C 16 mm² + 1C 16 mm² ECC · 30 m']);
+    expect(texts(host).filter((t) => t.includes('MDB-1-SMDB-A'))).toEqual([]);
   });
 
   it('keeps the layout of a sheet issued before, and the one it was issued with after', () => {
