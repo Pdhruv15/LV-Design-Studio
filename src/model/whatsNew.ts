@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.674', date: '2026-12-26',
+    items: [
+      { title: 'SLD sheets: long drawing numbers print in full', text: 'The flag over a board fed from another sheet grows with the drawing number, and a long number breaks after a hyphen onto more lines. The sheet number under an outgoing board does the same, instead of being squeezed.' },
+      { title: 'SLD sheets: a DB with one outgoing way is one symbol', text: 'Its way is written under the symbol: the load, the breaker and the cable. A DB with a surge device, or whose way has a starter, a meter or a local isolator, is still drawn in full, and so is every DB on the System diagram page. Sheets issued before keep their drawing.' }
+    ]
+  },
+  {
     version: '2.673', date: '2026-12-25',
     items: [
       { title: 'Circuits: standby units and loads that run only in a fire', text: 'Runs, on the circuit form, says Always, Standby unit or Only in a fire. The last two are connected load but not in the normal demand. Fire loads count in full on the generator, and Transformer & generator checks the supply with them running. Cables and breakers are always sized for the full current.' },

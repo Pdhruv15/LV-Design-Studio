@@ -13,7 +13,7 @@ import { dbSpares, isDbBoard, spareBreaker } from '../model/spareWays';
 import { besideScaleOf, FeederSwitchSym, LEGEND_ROW, LEGEND_SYM_X, LEGEND_TEXT_X, elcbUnitOf, legendEntries, legendWidth, LoadSym, starterSymbolOf, SwitchSym, switchKindOf } from '../diagram/IecSymbols';
 import { legendLineY, legendPxFor, legendRows } from '../diagram/legendLayout';
 import { Sym, SYM_BOX, SYM_SCALE, type SymbolId } from '../diagram/symbolLibrary';
-import { boardSymbolOf, panelSymbolOf } from '../diagram/panelBox';
+import { boardSymbolOf, onlyWayOf, panelSymbolOf } from '../diagram/panelBox';
 import { izText, type FeederResult, type Status } from '../calc/electrical';
 import { boardSummary, loadTypeOf } from '../calc/summary';
 import { failReasons, patchStatus, quickFixes } from '../calc/quickFix';
@@ -34,9 +34,9 @@ import { cables } from '../calc/cableTable';
 import { upsLoadingPct } from '../calc/sizing';
 import { isMotor, starterInfo, starterOf } from '../calc/motor';
 import { sldDevices } from '../diagram/sldDevices';
-import { FLAG_BODY, FLAG_GAP, FLAG_LINE, FLAG_TIP, feedFlag } from '../diagram/feedFlag';
-import { elsewhereOf } from '../diagram/separateBoards';
-import { breakerText, cableLines, fireRatedWarning, icuText, incomerReach, incomerTexts, isolatorText, busbarLines, hasBusSpd, SPD_IN, SPD_LABEL_END, SPD_TEXT_DX, spdText, sparePoles, spareText, supplyReach, textWidth, demandLines } from '../diagram/panelLabels';
+import { FLAG_BODY, FLAG_GAP, FLAG_LINE, FLAG_TIP, feedFlag, placeLines, wayPlace } from '../diagram/feedFlag';
+import { elsewhereOf, type DrawnProject } from '../diagram/separateBoards';
+import { breakerText, cableLines, fireRatedWarning, icuText, incomerReach, incomerTexts, isolatorText, onlyWayLines, busbarLines, hasBusSpd, SPD_IN, SPD_LABEL_END, SPD_TEXT_DX, spdText, sparePoles, spareText, supplyReach, textWidth, demandLines } from '../diagram/panelLabels';
 import { earthPitsByDefault, supplyMode, supplyPoint } from '../diagram/supplyPoint';
 import { SourceSym } from '../diagram/sourceSymbol';
 import { cableSizeText, faultWithUnits, impedanceToBoard, runsOf, sourceAssumed, upstreamVoltageDropPct } from '../calc/electrical';
@@ -1622,8 +1622,8 @@ export default function SystemDiagram({
         {layout.roots.map((r) => r.board.upstreamId ? (() => {
           // Part of the network (a study report's scope): the board is fed
           // from a board that isn't drawn, or that is drawn apart from it (separate boards).
-          const flag = feedFlag(calcProject ?? whole, r.board, sc), sheet = fromSheet?.[r.board.id];
-          const lines = [...(flag.way ? [`WAY ${flag.way}`] : []), ...(sheet ? [sheet] : [])];
+          const flag = feedFlag(calcProject ?? whole, r.board, sc, fromSheet?.[r.board.id]), sheet = fromSheet?.[r.board.id];
+          const lines = [...(flag.way ? [`WAY ${flag.way}`] : []), ...flag.sheet];
           const h = FLAG_BODY + (lines.length - 1) * FLAG_LINE;
           const top = r.depth === 0 ? 34 + mvDy : (r.terminal ? r.headY - 124 : nameBox(r.board, { ...r, busY: r.headY }).top) - 16 - FLAG_TIP - h;
           const foot = top + h;
@@ -2149,10 +2149,13 @@ export default function SystemDiagram({
                 const dem = panel && !scTab ? (() => { const p = panelSummary(whole, panel); return demandLines(fmtFixed(p.tclKw, 2), fmtFixed(p.mdlKw, 2), LEAF_W - 6); })() : undefined;
                 // A way to a panel on another sheet: the panel, and the sheet's number on a line of its own under the load.
                 const away = panel ? undefined : elsewhereOf(project)?.[f.id];
-                const toSheet = panel ? undefined : /^(To .+) — (sheet .+|see below)$/.exec(f.name);
+                const toSheet = panel ? undefined : wayPlace(f.name), placeAt = toSheet ? placeLines(toSheet.place) : [];
+                // A DB drawn as its symbol on a sheet though it has a way: that way, under its demand.
+                const only = panel && (project as DrawnProject).oneWayDbs?.includes(panel.id) ? onlyWayOf(project, panel) : undefined, onlyText = only ? onlyWayLines(whole, only) : [];
                 // Named as the board itself, like a board drawn as one box: the feeding board is the one it stands on.
                 const fedId = away && whole.feeders.find((w) => w.id === f.id)?.feedsBoardId, fed = fedId ? whole.boards.find((b) => b.id === fedId) : undefined;
-                const demX = (dem && dem.length > 1) || toSheet ? 13 : 0;
+                const demX = dem && dem.length > 1 ? 13 : placeAt.length * 13;
+                const onlyY = y + 173 + demX + ex + (panelPlace ? 13 : 0), tagY0 = onlyY + 4 + onlyText.length * 13;
                 // Fault points on the end board (F4A…) and on its final circuits (F5…), which are not drawn: marks beside the symbol, clear of the labels.
                 const endMarks = panel ? (faultPoints ?? []).filter((p) => (!p.feederId && p.boardId === panel.id) || (p.feederId && project.feeders.find((c) => c.id === p.feederId)?.boardId === panel.id)) : [];
                 return (
@@ -2172,8 +2175,9 @@ export default function SystemDiagram({
                     </>
                   )}
                   <text className="b lod-name" x={n.x} y={y + 132 + ex} textAnchor="middle" data-fit-width={cadSlot - 6}>{trunc(panel?.id ?? fed?.id ?? f.id, 16)}</text>
-                  <text className="m" x={n.x} y={y + 146 + ex} textAnchor="middle" data-fit-width={cadSlot - 6}>{trunc(panel ? panel.name : fed ? (fed.name === fed.id ? '' : fed.name) : toSheet ? toSheet[1] : f.name, NAME_CHARS)}</text>
-                  {toSheet && <text className="m" x={n.x} y={y + 173 + ex} textAnchor="middle" data-fit-width={cadSlot - 6}>{toSheet[2]}</text>}
+                  <text className="m" x={n.x} y={y + 146 + ex} textAnchor="middle" data-fit-width={cadSlot - 6}>{trunc(panel ? panel.name : fed ? (fed.name === fed.id ? '' : fed.name) : toSheet ? toSheet.to : f.name, NAME_CHARS)}</text>
+                  {placeAt.map((t, i) => <text key={i} className="m" x={n.x} y={y + 173 + ex + i * 13} textAnchor="middle" data-fit-width={cadSlot - 6}>{t}</text>)}
+                  {onlyText.map((t, i) => <text key={i} className="m" x={n.x} y={onlyY + i * 13} textAnchor="middle" data-fit-width={cadSlot - 6}>{t}</text>)}
                   {(!scTab || (!panel && (isMotor(f) || f.generation))) && <text x={n.x} y={y + 160 + ex} textAnchor="middle" data-fit-width={cadSlot - 6}>
                     {panel ? dem![0] : f.componentId && project.components?.some((c) => c.id === f.componentId) ? trunc(componentLabel(whole, project.components!.find((c) => c.id === f.componentId)!, f), 30) : f.kvar ? `${f.capSteps && f.capSteps > 1 ? `${f.capSteps} × ${+(f.kvar / f.capSteps).toFixed(1)}` : f.kvar} kvar${f.detunedPct ? ` · ${f.detunedPct}% det.` : ''}` : `${!scTab && !f.generation ? `TCL : ${fmtFixed(f.loadKw, 2)}` : fmtFixed(scTab ? f.loadKw : runningKw(f), 0)} kW${f.generation ? ' gen' : ''}${isMotor(f) ? ` · ${starterInfo(starterOf(f)).short}` : ''}`}
                     {!layers?.current && !panel && !scTab && ` · ${r ? fmtFixed(r.ib, 0) : '–'} A`}
@@ -2181,19 +2185,19 @@ export default function SystemDiagram({
                   {dem && dem.length > 1 && <text x={n.x} y={y + 173 + ex} textAnchor="middle" data-fit-width={cadSlot - 6}>{dem[1]}</text>}
                   {panelPlace && <text className="m" x={n.x} y={y + 173 + demX + ex} textAnchor="middle" data-fit-width={cadSlot - 6}>{panelPlace}</text>}
                   {feederTags(f.id).map((t, i) => (
-                    <text key={t.text} x={n.x} y={y + 177 + demX + ex + (panelPlace ? 13 : 0) + i * 13} textAnchor="middle" className={`res ${t.cls}`}>{t.text}</text>
+                    <text key={t.text} x={n.x} y={tagY0 + i * 13} textAnchor="middle" className={`res ${t.cls}`}>{t.text}</text>
                   ))}
-                  {!panel && vdView && f.generation && <text className="m" x={n.x} y={y + 177 + demX + ex + feederTags(f.id).length * 13} textAnchor="middle" data-fit-width={cadSlot - 6}>{f.genKind === 'wind' ? 'turbine' : 'inverter'} · rise case</text>}
+                  {!panel && vdView && f.generation && <text className="m" x={n.x} y={tagY0 + feederTags(f.id).length * 13} textAnchor="middle" data-fit-width={cadSlot - 6}>{f.genKind === 'wind' ? 'turbine' : 'inverter'} · rise case</text>}
                   {!panel && msMotorLines(f).map((t, i) => <text key={t.text} x={n.x} y={y + 177 + ex + (feederTags(f.id).length + i) * 13} textAnchor="middle" className={`res ${t.cls}`}>{t.text}</text>)}
-                  {screenMarks && f.lengthToCheck && lenMark(n.x, y + 177 + demX + ex + (panelPlace ? 13 : 0) + feederTags(f.id).length * 13, true)}
+                  {screenMarks && f.lengthToCheck && lenMark(n.x, tagY0 + feederTags(f.id).length * 13, true)}
                   {panel && msView && (() => {
                     // The board's dip while the largest motor on it starts.
-                    const by = y + 177 + demX + ex + (panelPlace ? 13 : 0) + feederTags(f.id).length * 13;
+                    const by = tagY0 + feederTags(f.id).length * 13;
                     return msBoardLines(panel.id).map((t, i) => <text key={t.text} x={n.x} y={by + i * 13} textAnchor="middle" className={`res ${t.cls}`}>{t.text}</text>);
                   })()}
                   {panel && vdView && (() => {
                     // The board's drop from the transformer, then its worst final circuit as a dashed stub with its total against the limit.
-                    const by = y + 177 + demX + ex + (panelPlace ? 13 : 0) + feederTags(f.id).length * 13;
+                    const by = tagY0 + feederTags(f.id).length * 13;
                     const lines = vdBoardLines(panel.id), du = vdView.du && lines.length > 0 ? 1 : 0;
                     return (
                       <g className="vd-board">
@@ -2682,6 +2686,8 @@ export default function SystemDiagram({
           <g className="sheet-anchors" style={{ opacity: 0 }} pointerEvents="none">
             {layout.boards.map((n) => { const r = boardsBox([n.board.id], 0); return r && <rect key={n.board.id} data-anchor={n.board.id} x={r.x} y={r.y} width={r.w} height={r.h} />; })}
             {layout.feeders.map((n) => <rect key={n.feeder.id} data-anchor={`f:${n.feeder.id}`} x={n.x - 10} y={n.busY + 8} width={20} height={84} />)}
+            {/* The way written under a DB drawn as its symbol. */}
+            {layout.feeders.flatMap((n) => { const b = n.panelBoardId ? project.boards.find((x) => x.id === n.panelBoardId) : undefined, f = b && onlyWayOf(project, b); return f ? [<rect key={f.id} data-anchor={`f:${f.id}`} x={n.x - 50} y={n.busY + 160} width={100} height={60} />] : []; })}
             {layout.risers.flatMap((r) => r.taps.map((t) => <rect key={t.feeder.id} data-anchor={`f:${t.feeder.id}`} x={t.x - 10} y={r.buswayY + 22} width={20} height={84} />))}
           </g>
         )}
