@@ -162,7 +162,8 @@ describe('live link', () => {
       expect(r.written).toBe(true);
       expect(asked[0]).toMatchObject({ tool: 'size_circuits', kind: 'create', check: true });
       // A proposal in Reports → Changes: the design keeps its cable until the engineer applies it.
-      expect(state.project.modifications?.at(-1)?.status).toBe('proposed');
+      const mods = state.project.modifications ?? [];
+      expect(mods[mods.length - 1]?.status).toBe('proposed');
       expect(state.project.feeders.find((f) => f.id === 'GF-SKT')!.cableCsaMm2).toBe(1.5);
     });
 
