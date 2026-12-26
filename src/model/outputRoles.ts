@@ -61,6 +61,7 @@ export const OUTPUTS = {
   // Cost and specification
   boq: { role: 'boq', docType: 'BOQ', seqKey: 'BOQ' },
   specDoc: { role: 'specs', docType: 'SPC', seqKey: 'SPEC' },
+  specCompliance: { role: 'specs' }, // a compliance sheet of one submittal, named by its number
   variations: { role: 'variations' },
 
   // Drawings

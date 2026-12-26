@@ -12,6 +12,7 @@ vi.mock('../../util/files', async (orig) => ({
   saveText: async (name: string, text: string) => { saved.push({ name, text }); return `C:/specs/${name}`; }
 }));
 import { sampleProject } from '../../data/sampleProject';
+import { specView } from '../../model/specDoc';
 import { starterSpec } from '../../model/specStarter';
 import type { Project } from '../../types';
 
@@ -1266,5 +1267,143 @@ describe('Specification page — clause library beside the page', () => {
     expect(cls.length).toBe(initialCount + 4);
     expect(cls[cls.length - 2].text).toBe('MCCB protection');
     expect(cls[cls.length - 1].text).toBe('MCCBs shall be adjustable.');
+  });
+});
+
+describe('Specification page — Compliance sheet on the Review tab', () => {
+  const card = () => document.querySelector<HTMLElement>('section[aria-label="Specification compliance sheet"]');
+  const ticks = () => [...card()!.querySelectorAll<HTMLLabelElement>('label.spx-tick')];
+  const tickInput = (contains: string) => ticks().find((l) => l.textContent!.includes(contains))!.querySelector<HTMLInputElement>('input')!;
+  const btn = (startsWith: string) => [...card()!.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent!.startsWith(startsWith))!;
+  const setInput = (el: HTMLInputElement, value: string) => {
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, value);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  };
+
+  it('opens above Revisions and Changes, lists only included sections, supports All/None, keeps state when closed, and exports Excel without modifying the project', async () => {
+    saved.length = 0;
+    const base = starterSpec(sampleProject);
+    const doc = {
+      ...base,
+      sections: [
+        ...base.sections.map((s, i) => ({ ...s, included: i === 0 || s.title === 'LV switchboards' })),
+        { id: 'S_EMPTY', title: 'Empty notes section', included: true, clauses: [{ id: 'CE1', kind: 'note' as const, text: 'Note only.' }] }
+      ]
+    };
+    const p: Project = {
+      ...sampleProject,
+      boards: sampleProject.boards.map((b) => ({ ...b, ipRating: undefined })),
+      spec: doc
+    };
+    render(p);
+    changes = 0;
+
+    tabTo('Review');
+    const toggle = tool('Compliance sheet');
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    act(() => toggle.click());
+    expect(toggle.getAttribute('aria-pressed')).toBe('true');
+
+    // Card renders above Revisions and Changes, which remain visible.
+    expect(card()).not.toBeNull();
+    const revCard = document.querySelector('section[aria-label="Revisions"]')!;
+    expect(revCard).not.toBeNull();
+    expect(document.querySelector('section[aria-label="Changes"]')).not.toBeNull();
+    expect(Boolean(card()!.compareDocumentPosition(revCard) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+
+    // Only included sections are listed; none start ticked.
+    expect(ticks().length).toBe(3);
+    expect(ticks().every((l) => !l.querySelector('input')!.checked)).toBe(true);
+    expect(btn('Export').textContent).toBe('Export 0 sections to Excel');
+    expect(btn('Export').disabled).toBe(true);
+    expect(card()!.textContent).toContain('Tick at least one section.');
+
+    // Ticking a section with 0 clauses keeps Export disabled.
+    act(() => tickInput('Empty notes section').click());
+    expect(btn('Export').textContent).toBe('Export 1 section to Excel');
+    expect(btn('Export').disabled).toBe(true);
+    expect(card()!.textContent).toContain('0 clauses to answer.');
+
+    // All and None toggle every included section.
+    act(() => btn('All').click());
+    expect(ticks().every((l) => l.querySelector('input')!.checked)).toBe(true);
+    expect(btn('Export').textContent).toBe('Export 3 sections to Excel');
+    expect(btn('Export').disabled).toBe(false);
+    // The count on the page is the count of rows the workbook asks for.
+    const { complianceSections } = await import('../../docs/specCompliance');
+    expect(card()!.textContent).toContain(`${complianceSections(specView(doc, p)).reduce((n, s) => n + s.clauses, 0)} clauses to answer.`);
+    act(() => btn('None').click());
+    expect(ticks().every((l) => !l.querySelector('input')!.checked)).toBe(true);
+    expect(btn('Export').disabled).toBe(true);
+
+    // Tick LV switchboards and enter submittal no. & title; close and reopen -> state stays, project unchanged.
+    act(() => tickInput('LV switchboards').click());
+    setInput(card()!.querySelector<HTMLInputElement>('input[aria-label="Submittal no."]')!, 'MS-012');
+    setInput(card()!.querySelector<HTMLInputElement>('input[aria-label="Submittal title"]')!, 'Main LV switchboards');
+    act(() => btn('Close').click());
+    expect(card()).toBeNull();
+    act(() => tool('Compliance sheet').click());
+    expect(tickInput('LV switchboards').checked).toBe(true);
+    expect(card()!.querySelector<HTMLInputElement>('input[aria-label="Submittal no."]')!.value).toBe('MS-012');
+    expect(card()!.querySelector<HTMLInputElement>('input[aria-label="Submittal title"]')!.value).toBe('Main LV switchboards');
+    expect(changes).toBe(0);
+    expect(undo).not.toHaveBeenCalled();
+
+    // Export with submittal number -> filename includes it, workbook has both sheets, status includes DATA REQUIRED count for chosen section.
+    await act(async () => { btn('Export').click(); await vi.waitFor(() => expect(saved.length).toBe(1)); });
+    expect(saved[0].name).toBe('Demonstration-Project-Not-for-Construction - Compliance sheet - MS-012.xlsx');
+    await vi.waitFor(() => expect(status[status.length - 1]).toContain('Saved Demonstration-Project-Not-for-Construction - Compliance sheet - MS-012.xlsx'));
+    expect(status[status.length - 1]).toContain('2 values in it are DATA REQUIRED');
+
+    const ExcelJS = (await import('exceljs')).default;
+    const wb = new ExcelJS.Workbook();
+    await wb.xlsx.load(saved[0].bytes!.buffer as ArrayBuffer);
+    expect(wb.worksheets.map((w) => w.name)).toEqual(['Compliance sheet', 'Summary']);
+    expect(wb.getWorksheet('Compliance sheet')!.getCell('A3').value).toBe('Submittal: MS-012 — Main LV switchboards');
+    expect(changes).toBe(0);
+
+    // Export only General requirements while LV switchboards is still included -> DATA REQUIRED in unchosen section is not counted.
+    setInput(card()!.querySelector<HTMLInputElement>('input[aria-label="Submittal no."]')!, '');
+    act(() => tickInput('LV switchboards').click());
+    act(() => tickInput('General requirements').click());
+    await act(async () => { btn('Export').click(); await vi.waitFor(() => expect(saved.length).toBe(2)); });
+    expect(saved[1].name).toBe('Demonstration-Project-Not-for-Construction - Compliance sheet.xlsx');
+    await vi.waitFor(() => expect(status[status.length - 1]).toBe('Saved Demonstration-Project-Not-for-Construction - Compliance sheet.xlsx'));
+
+    // Tick LV switchboards again, then untick it in the specification -> it is no longer counted or exported.
+    act(() => tickInput('LV switchboards').click());
+    expect(btn('Export').textContent).toBe('Export 2 sections to Excel');
+    tabTo('Home');
+    const swToggle = [...document.querySelectorAll<HTMLDivElement>('.spx-sec')].find((el) => el.textContent!.includes('LV switchboards'))?.querySelector<HTMLInputElement>('input');
+    if (!swToggle) {
+      act(() => groupHead('LV distribution').click());
+    }
+    const swBox = [...document.querySelectorAll<HTMLDivElement>('.spx-sec')].find((el) => el.textContent!.includes('LV switchboards'))!.querySelector<HTMLInputElement>('input')!;
+    act(() => swBox.click());
+
+    tabTo('Review');
+    expect(ticks().some((l) => l.textContent!.includes('LV switchboards'))).toBe(false);
+    expect(btn('Export').textContent).toBe('Export 1 section to Excel');
+    await act(async () => { btn('Export').click(); await vi.waitFor(() => expect(saved.length).toBe(3)); });
+    expect(saved[2].name).toBe('Demonstration-Project-Not-for-Construction - Compliance sheet.xlsx');
+
+    const wb2 = new ExcelJS.Workbook();
+    await wb2.xlsx.load(saved[2].bytes!.buffer as ArrayBuffer);
+    const sum2 = wb2.getWorksheet('Summary')!;
+    const secRows: string[] = [];
+    let inTable = false;
+    sum2.eachRow((row) => {
+      const v = String(row.getCell(1).value ?? '');
+      if (v === 'Section') { inTable = true; return; }
+      if (inTable && v === 'Total') { inTable = false; return; }
+      if (inTable) secRows.push(v);
+    });
+    expect(secRows).toEqual(['1 General requirements']);
+
+    // Another project opened on this page starts with an empty submittal.
+    render({ ...last, id: 'another-project' });
+    expect(ticks().every((l) => !l.querySelector('input')!.checked)).toBe(true);
   });
 });

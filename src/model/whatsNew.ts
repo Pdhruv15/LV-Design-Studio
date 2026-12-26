@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.676', date: '2026-12-26',
+    items: [
+      { title: 'Specification: compliance sheet in Excel', text: 'Compliance sheet on the Review tab makes an Excel file for a submittal. Tick the sections it covers: the contractor answers each clause with Comply or Deviate and the offered value, and the consultant comments and decides. A summary sheet counts the answers and has the sign-off. The clause text is locked, without a password.' }
+    ]
+  },
+  {
     version: '2.675', date: '2026-12-26',
     items: [
       { title: 'Specification: Clause library', text: 'Your saved clauses and sections are now listed beside the page. Click a name to read the wording, press Insert to put it after the clause you are on, and use Save this clause to keep one for other projects. Clause library on the Insert tab goes to the list.' },
