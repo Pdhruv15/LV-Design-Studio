@@ -28,6 +28,7 @@ import { motorStartVdLimit, vdRow, type VdRow } from '../calc/voltageDrop';
 import { incomerBasis, motorsRun, MOTOR_LOCKED_ROTOR_MULTIPLE, MOTOR_RX } from '../calc/electrical';
 import { baseMvaOf, lvBase, puElements, puFaultAt } from '../calc/perUnit';
 import { faultPointResults } from '../calc/faultPoints';
+import { scArrangementNote } from '../calc/scFromSld';
 import { minFaultAtBoardKa } from '../calc/minFault';
 import { phaseNeutralFault } from '../calc/phaseNeutral';
 import { incomerBreakerCheck, type IncomerBreakerCheck } from '../calc/incomerBreaker';
@@ -449,7 +450,8 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
       key, title: info.title, statuses,
       method: [
         `Simplified IEC 60909-0 (preliminary): Ik″ max with c max = 1.05 and cable R at 20 °C; Ik min with c min = 0.95 and cable R at 80 °C (${mvMinNetworkText(p)}). KT not applied; ${contribNotes.join('; ')}.`,
-        `Per-unit tables: base ${String(+baseMvaOf(p).toFixed(2))} MVA; at ${String(+p.voltageV.toFixed(1))} V the base current is ${base.ika.toFixed(2)} kA and the base impedance ${(base.zOhm * 1000).toFixed(3)} mΩ (ip = κ · √2 · Ik″).`
+        `Per-unit tables: base ${String(+baseMvaOf(p).toFixed(2))} MVA; at ${String(+p.voltageV.toFixed(1))} V the base current is ${base.ika.toFixed(2)} kA and the base impedance ${(base.zOhm * 1000).toFixed(3)} mΩ (ip = κ · √2 · Ik″).`,
+        ...[scArrangementNote(p)].filter((x): x is string => !!x)
       ],
       summary: [
         { label: 'Highest busbar fault', value: (() => { const fs = sums.map((s) => s.faultKA).filter(Number.isFinite); return fs.length ? `${fig.fault(Math.max(...fs))} kA` : '—'; })() },

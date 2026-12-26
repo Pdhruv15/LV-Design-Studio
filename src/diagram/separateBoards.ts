@@ -1,0 +1,104 @@
+import type { Feeder, Project } from '../types';
+import { boardTotals } from '../calc/summary';
+import { borderOf } from '../model/titleBlock';
+import { autoSize, furnitureOf, minMmPerPx, scaleOn, sheetReserveMm, type DrawingSet, type DrawingSheet, type SheetSize } from '../model/drawingSet';
+import { DEWA_EXTRA_Y, layoutSystem, type SystemLayout } from './layout';
+import { drawsRing, MV_DY, mvPlan, mvSwitchboardDy } from './mvArrangement';
+import { boardSymbolOf } from './panelBox';
+import type { SymbolId } from './symbolLibrary';
+
+/** An SLD sheet drawn as separate boards: the main board alone with its outgoing boards as symbols, and the boards it
+ * feeds in rows below, each with its own feed reference, instead of one tree that grows wider with every board. */
+
+/** The project as a sheet draws it. */
+export interface DrawnProject extends Project {
+  /** Ways to a board drawn elsewhere (another sheet, or below on this one), by feeder id: that board's symbol. */
+  elsewhere?: Record<string, SymbolId>;
+  /** Separate boards: the board ids of each row, top to bottom. */
+  boardRows?: string[][];
+}
+export const elsewhereOf = (p: Project) => (p as DrawnProject).elsewhere;
+export const boardRowsOf = (p: Project) => (p as DrawnProject).boardRows;
+
+/** A feeder to a board drawn elsewhere, as an outgoing way with the board's load: "To X — sheet N", "To X — see below". */
+export function wayTo(p: Project, f: Feeder, place?: string): Feeder {
+  const t = boardTotals(p, f.feedsBoardId!);
+  const { feedsBoardId: _x, ...rest } = f;
+  return { ...rest, name: `To ${f.feedsBoardId}${place ? ` — ${place}` : ''}`, loadType: 'general', loadKw: t.connectedKw, demandFactor: t.connectedKw > 0 ? t.demandKw / t.connectedKw : 1, powerFactor: t.demandKw ? t.demandKw / Math.max(t.demandKw, Math.hypot(t.demandKw, t.demandKvar)) : 0.9 };
+}
+
+/** The symbol of each board that a way of the sheet leads to without drawing it there. */
+export function symbolsElsewhere(p: Project, drawing: Project): Record<string, SymbolId> {
+  const feeds = new Map(p.feeders.map((f) => [f.id, f.feedsBoardId])), boards = new Map(p.boards.map((b) => [b.id, b]));
+  return Object.fromEntries(drawing.feeders.flatMap((f) => {
+    const b = f.feedsBoardId ? undefined : boards.get(feeds.get(f.id) ?? '');
+    return b ? [[f.id, boardSymbolOf(p, b)]] : [];
+  }));
+}
+
+/** The text is comfortable at this scale (the cable text stays on the drawing): a joined SLD this large is left alone. */
+const COMFORTABLE = 0.25;
+/** Separate boards must print this much larger on the same paper to be worth it. */
+const CLEARLY_LARGER = 1.15;
+const PAPER_RANK: Record<SheetSize, number> = { A4: 0, 'A3 portrait': 1, A3: 1, A2: 2, A1: 3 };
+
+/** Splits boards, in order, into `n` rows whose longest is as short as it can be. */
+export function splitRows(widths: number[], n: number): number[][] {
+  const fill = (max: number) => {
+    const rows: number[][] = [[]];
+    let w = 0;
+    widths.forEach((x, i) => { if (w > 0 && w + x > max) { rows.push([]); w = 0; } rows[rows.length - 1].push(i); w += x; });
+    return rows;
+  };
+  const sums = widths.flatMap((_, i) => { let s = 0; return widths.slice(i).map((x) => (s += x)); }).sort((a, b) => a - b);
+  return fill(sums.find((s) => s >= Math.max(...widths) && fill(s).length <= n) ?? Infinity);
+}
+
+/** The sheet's boards separated, in the rows that print largest; undefined when there is nothing to separate. */
+function separated(p: Project, joined: Project, measure: (d: Project) => { layout: SystemLayout; rank: number; scale: number }): { drawing: DrawnProject; rank: number; scale: number } | undefined {
+  // A transformer in line on a feeder (short circuit study) is drawn on the cable between the two boards.
+  if (joined.feeders.some((f) => f.inlineTx && f.feedsBoardId)) return undefined;
+  const tree = measure(joined).layout;
+  const drawn = tree.boards.filter((n) => !n.boxed);
+  const roots = new Set(tree.roots.map((r) => r.board.id));
+  const mains = tree.roots.filter((r) => !r.board.upstreamId).map((r) => r.board.id);
+  const subs = drawn.filter((n) => n.board.upstreamId).sort((a, b) => a.depth - b.depth || a.x - b.x).map((n) => n.board.id);
+  const apart = new Set(subs.filter((id) => !roots.has(id)));
+  if (!subs.length || drawn.length < 2) return undefined;
+  const feeders = joined.feeders.map((f) => (f.feedsBoardId && apart.has(f.feedsBoardId) ? wayTo(p, f, 'see below') : f));
+  const base: DrawnProject = { ...joined, feeders };
+  const withRows = (rows: string[][]): DrawnProject => ({ ...base, boardRows: [...(mains.length ? [mains] : []), ...rows] });
+  // Level by level of the joined tree, so a board always stands above the boards it feeds ("see below").
+  const depthOf = new Map(drawn.map((n) => [n.board.id, n.depth]));
+  const levels = [...new Set(subs.map((id) => depthOf.get(id)!))].map((d) => subs.filter((id) => depthOf.get(id) === d));
+  const one = measure(withRows(levels)).layout;
+  const width = new Map(one.boards.filter((n) => !n.boxed).map((n) => [n.board.id, (n.frame ? n.frame.x2 - n.frame.x1 : 240) + 18]));
+  let best: { drawing: DrawnProject; rank: number; scale: number } | undefined;
+  for (let k = 1; k <= Math.min(Math.max(...levels.map((l) => l.length)), 5); k++) {
+    const drawing = withRows(levels.flatMap((l) => splitRows(l.map((id) => width.get(id) ?? 240), k).map((r) => r.map((i) => l[i]))));
+    const m = measure(drawing);
+    if (!best || m.rank < best.rank || (m.rank === best.rank && m.scale > best.scale * 1.02)) best = { drawing, rank: m.rank, scale: m.scale };
+  }
+  return best;
+}
+
+/** How a system sheet's boards are drawn: as it is set; on Automatic (and not issued before) separate boards when the
+ * joined SLD would need larger paper, or print clearly smaller, than the same boards drawn apart. */
+export function arrangeSheet(p: Project, set: DrawingSet, s: DrawingSheet, joined: Project): DrawnProject {
+  const choice = s.arrangement ?? (s.issuedHash || s.history?.length ? s.issuedArrangement ?? 'joined' : undefined);
+  if (choice === 'joined') return joined;
+  const min = minMmPerPx(furnitureOf(set, s)), reserve = sheetReserveMm(set, s);
+  const area = (size: SheetSize) => borderOf(p, size)?.border.area;
+  const plan = mvPlan(p), ring = drawsRing(joined, p), swbDy = mvSwitchboardDy(joined, p, plan, ring);
+  const o = { frames: true, cableRefs: (s.cableLabels ?? p.drawing?.cableLabels) === 'ref', rootExtraY: ring ? MV_DY + swbDy + 32 : swbDy, iec: true, rootOrder: plan.order, whole: p };
+  const measure = (d: Project) => {
+    const layout = layoutSystem(d, DEWA_EXTRA_Y, o);
+    const a = autoSize(layout.width, layout.height, reserve, min, 0, area);
+    return s.size === 'auto' ? { layout, rank: PAPER_RANK[a.size], scale: a.scale } : { layout, rank: 0, scale: scaleOn(s.size, layout.width, layout.height, reserve, 0, area) };
+  };
+  if (choice === 'separate') return separated(p, joined, measure)?.drawing ?? joined;
+  const tree = measure(joined);
+  if (tree.scale >= COMFORTABLE && tree.rank <= PAPER_RANK.A3) return joined;
+  const apart = separated(p, joined, measure);
+  return apart && (apart.rank < tree.rank || (apart.rank === tree.rank && apart.scale >= tree.scale * CLEARLY_LARGER)) ? apart.drawing : joined;
+}

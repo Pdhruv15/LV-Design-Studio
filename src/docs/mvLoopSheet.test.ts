@@ -34,22 +34,22 @@ describe('MV loops sheet', () => {
   it('has a row per named loop and a blank row; the unnamed default rings are not rows', () => {
     const s = buildMvLoopSheet(base);
     expect(s.rows.map((r) => (r.type === 'loop' ? r.loop.loopId : 'blank'))).toEqual(['LOOP-1', 'LOOP-2', 'LOOP-3', 'blank']);
-    expect(s.cols).toHaveLength(15);
-    expect(s.groups.map((g) => g.colspan)).toEqual([5, 3, 3, 2, 2]);
+    expect(s.cols).toHaveLength(16);
+    expect(s.groups.map((g) => g.colspan)).toEqual([5, 4, 3, 2, 2]);
     expect(buildMvLoopSheet({ ...base, mvLoops: undefined }).rows.map((r) => r.type)).toEqual(['blank']);
   });
 
   it('writes the loop: feed, section, cable, what is on it, the ring currents and the N/O', () => {
     const s = buildMvLoopSheet(base);
-    expect(s.data[0].slice(0, 10)).toEqual(['Loop A', 'Open ring', 'Grid A', '—', '11', '3C × 240 mm²', '400', '1,850', '2', '2']);
-    expect(s.data[0][10]).toBe('1,000');
-    expect(s.data[0][11]).toMatch(/^\d+\.\d \/ \d+\.\d$/);
-    expect(s.data[0][12]).toMatch(/^\d+\.\d$/);
-    expect(s.data[0][13]).toBe('RMU-2 R2');
+    expect(s.data[0].slice(0, 11)).toEqual(['Loop A', 'Open ring', 'Grid A', '—', '11', '3C × 240 mm²', '400', '1,850', '—', '2', '2']);
+    expect(s.data[0][11]).toBe('1,000');
+    expect(s.data[0][12]).toMatch(/^\d+\.\d \/ \d+\.\d$/);
+    expect(s.data[0][13]).toMatch(/^\d+\.\d$/);
+    expect(s.data[0][14]).toBe('RMU-2 R2');
     expect(s.data[1].slice(0, 4)).toEqual(['Loop B', 'Open ring', 'Grid B · MV switchboard', 'B']);
-    expect(s.data[1][11]).toBe('—');
-    expect(s.data[1][13]).toBe('—');
-    expect(s.data[2].slice(8, 14)).toEqual(['0', '0', '—', '—', '—', '—']);
+    expect(s.data[1][12]).toBe('—');
+    expect(s.data[1][14]).toBe('—');
+    expect(s.data[2].slice(8, 15)).toEqual(['—', '0', '0', '—', '—', '—', '—']);
   });
 
   it('shows a loop kV that is not stored muted, and the section as a grey dash unless fed from the MV switchboard', () => {
@@ -63,13 +63,13 @@ describe('MV loops sheet', () => {
 
   it('says what is wrong in the status: no N/O, one leg out over the cable, a tick', () => {
     const s = buildMvLoopSheet(base);
-    expect(s.data[0][14]).toBe('✓');
-    expect(s.data[1][14]).toBe('one leg out near cable rating'); // 600 kW is about 31.5 A: 83 % of 38 A
+    expect(s.data[0][15]).toBe('✓');
+    expect(s.data[1][15]).toBe('one leg out near cable rating'); // 600 kW is about 31.5 A: 83 % of 38 A
     const over = buildMvLoopSheet({ ...base, mvLoops: base.mvLoops!.map((l) => (l.id === 'LOOP-2' ? { ...l, ratedA: 10 } : l)) });
-    expect(over.data[1][14]).toBe('one leg out over cable');
+    expect(over.data[1][15]).toBe('one leg out over cable');
     const noNop = buildMvLoopSheet({ ...base, rmus: base.rmus!.map((r) => ({ ...r, normallyOpen: undefined })) });
-    expect(noNop.data[0][14]).toBe('no N/O');
-    expect(s.data[2][14]).toBe('—');
+    expect(noNop.data[0][15]).toBe('no N/O');
+    expect(s.data[2][15]).toBe('—');
   });
 
   it('lists what a loop can be fed from and reads the current feed back as its label', () => {
@@ -82,7 +82,7 @@ describe('MV loops sheet', () => {
   it('is editable in the loop columns only: not the worked-out ones, the section off the MV switchboard, or a dash', () => {
     const s = buildMvLoopSheet(base);
     expect([0, 1, 2, 4, 5, 6, 7].every((x) => s.editable(0, x))).toBe(true);
-    expect([8, 9, 10, 11, 12, 13, 14].some((x) => s.editable(0, x))).toBe(false);
+    expect([8, 9, 10, 11, 12, 13, 14, 15].some((x) => s.editable(0, x))).toBe(false);
     expect(s.editable(0, 3)).toBe(false);
     expect(s.editable(1, 3)).toBe(true);
     expect(s.editable(3, 0)).toBe(true);

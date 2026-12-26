@@ -23,12 +23,12 @@ const row = (p: Project, id: string) => {
   const s = buildMvLoopSheet(p);
   const y = s.rows.findIndex((r) => r.type === 'loop' && r.loop.loopId === id);
   const r = s.rows[y];
-  return [s.data[y][1], s.data[y][11], s.data[y][12], s.data[y][13], s.data[y][14], r.type === 'loop' ? r.loop.severity : undefined];
+  return [s.data[y][1], s.data[y][12], s.data[y][13], s.data[y][14], s.data[y][15], r.type === 'loop' ? r.loop.severity : undefined];
 };
 const rmuRow = (p: Project, name: string) => {
   const s = buildMvRmuSheet(p);
   const l = s.data[s.rows.findIndex((r) => r.type === 'rmu' && r.rmu.name === name)];
-  return { out: l[8], amps: l[16], status: l[17] };
+  return { out: l[8], amps: l[17], status: l[18] };
 };
 const ssStatus = (p: Project, name: string) => {
   const s = buildMvSubstationSheet(p);

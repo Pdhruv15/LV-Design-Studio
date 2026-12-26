@@ -25,6 +25,22 @@ export const RELEASES: Release[] = [
     ]
   },
   {
+    version: '2.659', date: '2026-12-26',
+    items: [
+      { title: 'SLD sheets: separate boards when a diagram gets too wide', text: 'When a sheet would need larger paper or print small text while its top and bottom stay empty, the main board is now drawn alone, with its outgoing boards as symbols, and the boards it feeds stand in rows below it, each row in the middle. Sheet → Boards sets it by hand: Automatic, Joined by their feeders, or Separate boards. Sheets already issued keep their layout.' },
+      { title: 'SLD: a flag names the supply of a board drawn apart', text: 'A board fed from another sheet, or from the board above it, has a flag on its incoming line with the feeding board, the way and the sheet number, and the circuit, breaker and cable beside it.' },
+      { title: 'SLD: larger surge device, clear of the busbar rating', text: 'The surge device and its text are larger and stand apart from the busbar rating, also on boards with one or two outgoing ways.' },
+      { title: 'SLD: panel frames in a row start and end on the same lines', text: 'Panels side by side share the deepest frame, and their loads stand on one line.' }
+    ]
+  },
+  {
+    version: '2.658', date: '2026-12-26',
+    items: [
+      { title: 'MV primary selective', text: 'An RMU on a radial feeder can take a second radial feeder as its alternate (MV side → RMUs, ALTERNATE FEEDER), and a feeder can run the substations in reverse order (ORDER). Feeder currents, ratings and fault levels include the changeover (an RMU its normal feeder cannot supply counts on the alternate), and the diagram draws the two feeders together, with a jumper where lines cross. A sample is in docs/samples/mv-networks.' },
+      { title: 'RMUs on MV bus section B', text: 'With the bus coupler open, an RMU fed from section B is now checked against the fault level with the coupler closed (the grid and the sources on both sections), since it can be closed again.' }
+    ]
+  },
+  {
     version: '2.657', date: '2026-12-25',
     items: [
       { title: 'Board sheets: the load schedule prints in full', text: 'On a board with an RCBO on every circuit, the last ways and the total rows of the load schedule were cut off at the title block. The sheet now leaves the room that the wrapped device text needs.' },

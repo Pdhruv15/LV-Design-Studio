@@ -20,8 +20,8 @@ const sheet = (p: Project) => buildMvSectionSheet(p, 'LOOP-1')!;
 const col = (p: Project, x: number) => sheet(p).data.map((r) => r[x]);
 const edit = (p: Project, y: number, x: number, value: string) => applyMvSectionEdits(p, sheet(p), [{ y, x, value }]);
 const set = (p: Project, y: number, x: number, value: string) => edit(p, y, x, value).project;
-const loopRow = (p: Project) => { const s = buildMvLoopSheet(p); return { legs: s.data[0][11], status: s.data[0][14], severity: s.rows[0].type === 'loop' ? s.rows[0].loop.severity : '' }; };
-const atRmu = (p: Project) => { const s = buildMvRmuSheet(p); return s.data.filter((_, y) => s.rows[y].type === 'rmu').map((r) => r[15]); };
+const loopRow = (p: Project) => { const s = buildMvLoopSheet(p); return { legs: s.data[0][12], status: s.data[0][15], severity: s.rows[0].type === 'loop' ? s.rows[0].loop.severity : '' }; };
+const atRmu = (p: Project) => { const s = buildMvRmuSheet(p); return s.data.filter((_, y) => s.rows[y].type === 'rmu').map((r) => r[16]); };
 const stored = (p: Project) => p.mvLoops![0].sections;
 const [LENGTH, CABLE, RATED, R, X, CURRENT, WORST, PCT, STATUS] = [2, 3, 4, 5, 6, 7, 8, 9, 10];
 
@@ -107,7 +107,7 @@ describe('the states', () => {
     expect(col(over, STATUS)[1]).toBe('over rating');
     expect(loopRow(over)).toMatchObject({ status: 'section 2 over rating', severity: 'bad' });
     // The RING A column keeps the loop's own RATED A.
-    expect(buildMvRmuSheet(over).data[1][16]).toMatch(/\/ 400$/);
+    expect(buildMvRmuSheet(over).data[1][17]).toMatch(/\/ 400$/);
   });
 
   it('another cable and no rating: amber on the section and the loop, no %', () => {

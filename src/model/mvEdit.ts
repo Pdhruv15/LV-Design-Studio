@@ -2,6 +2,7 @@ import type { MvSource, Project } from '../types';
 import { rmuRecord } from '../calc/hvSupply';
 import { updateMvSource, nextMvSourceId } from './hvSupply';
 import { assignSubstationLoop } from './mvLoops';
+import { withAlternates } from './mvPrimary';
 import { renameSubstation, substationRows, txRmu, txSubstation, updateSubstation } from './substations';
 import { mainBoards, setRmu, setSubstation, setTransformer, txTag } from './transformers';
 
@@ -58,7 +59,7 @@ export function applySubstationDraft(project: Project, from: string, draft: Subs
   }
   if ((draft.loopId ?? '') !== (before.loopId ?? '')) {
     p = assignSubstationLoop(p, to, draft.loopId || undefined);
-    said.push(`${to} is on ${(project.mvLoops ?? []).find((l) => l.id === draft.loopId)?.name ?? 'no loop'}`);
+    said.push(withAlternates(project, p, `${to} is on ${(project.mvLoops ?? []).find((l) => l.id === draft.loopId)?.name ?? 'no loop'}`));
   }
   if (draft.building.trim() !== before.building.trim()) {
     p = updateSubstation(p, to, { building: draft.building });

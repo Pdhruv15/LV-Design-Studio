@@ -5,7 +5,7 @@ import { fixed } from './startSamples';
 
 /** The MV network samples in docs/samples/mv-networks, one project per network type, made with fixed ids and dates so the
  * files can be compared byte for byte (mvSamples.test.ts); `npm run samples` writes them again. Every figure is a typical
- * value to edit. Primary selective and mesh are not here: the app cannot calculate them yet
+ * value to edit. Mesh is not here: the app cannot calculate it yet
  * (docs/notes/Future development/MV network types - what the app needs - 2026-12-24.md). */
 export interface MvSample { file: string; project: Project }
 
@@ -113,9 +113,24 @@ function closedRing(): Project {
     ] }] });
 }
 
+/** 6 substations on two radial feeders from one busbar, each RMU with the other feeder as its alternate. Feeder 2 arrives
+ * from the far end (ORDER reverse). */
+function primarySelective(): Project {
+  const txs: Tx[] = [], rmus: Rmu[] = [];
+  for (let i = 1; i <= 6; i++) {
+    const n = two(i), own = i <= 3 ? 'FEEDER-1' : 'FEEDER-2';
+    rmus.push(rmu(`RMU-${n}`, own, 'RRT', { altLoopId: own === 'FEEDER-1' ? 'FEEDER-2' : 'FEEDER-1' }));
+    txs.push({ id: `MDB-${n}`, substation: `SS-${n}`, rmu: `RMU-${n}`, share: [1, 0.95, 1.05][i % 3] });
+  }
+  return network('sample-mv-primary-selective', 'MV sample 5 — Primary selective network',
+    'Six substations on two radial feeders. Each RMU takes one feeder at a time, with the other as its alternate (interlocked). When a feeder is lost its substations change over, so the remaining feeder carries all six. Both cables of a feeder land on one switch terminal: check that with the RMU maker.',
+    { txs, rmus, loops: [loop('FEEDER-1', 'Feeder 1', 3000, 'radial'), { ...loop('FEEDER-2', 'Feeder 2', 3000, 'radial'), reverse: true }] });
+}
+
 export const mvSamples = (): MvSample[] => [
   { file: '01-radial.lvds', project: radial() },
   { file: '02-open-ring.lvds', project: openRing() },
   { file: '03-secondary-selective.lvds', project: secondarySelective() },
-  { file: '04-closed-ring.lvds', project: closedRing() }
+  { file: '04-closed-ring.lvds', project: closedRing() },
+  { file: '05-primary-selective.lvds', project: primarySelective() }
 ];

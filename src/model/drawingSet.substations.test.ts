@@ -49,7 +49,10 @@ describe('One sheet per substation (proposal 2026-11-18 part 5)', () => {
     expect(mainSheetNos(p, set)).toEqual({ 'MDB-1': 'E-SLD-002', 'MDB-2': 'E-SLD-002', 'MDB-3': 'E-SLD-003', 'MDB-4': 'E-SLD-004', 'MDB-5': 'E-SLD-005', 'MDB-A': 'E-SLD-006' });
     const d = drawnProject(p, set, sld[0]);
     expect([d.boards.map((b) => b.id), d.feeders.length]).toEqual([['MDB-1', 'MDB-2', 'MDB-3', 'MDB-4', 'MDB-5', 'MDB-A'], 0]);
-    expect(drawnProject(p, set, sld[1])).toEqual(sheetProject(p, set, sld[1]));
+    const joined = { ...sld[1], arrangement: 'joined' as const };
+    const { elsewhere, ...plain } = drawnProject(p, set, joined);
+    expect(plain).toEqual(sheetProject(p, set, joined));
+    expect(elsewhere).toEqual({});
     const checks = sheetChecks(p, set).map((c) => c.text);
     expect(checks.filter((t) => t.includes('no panels') || t.includes('is on no sheet'))).toEqual([]);
   });
