@@ -41,7 +41,8 @@ const button = (text: string) => [...document.querySelectorAll('button')].find((
 const press = async (text: string) => { const b = button(text); expect(b, text).toBeTruthy(); await act(async () => { b!.click(); }); };
 const ask = (kind: LiveChangeAsk['kind'], next: Project, summary: string): LiveChangeAsk =>
   ({ tool: 'test', kind, summary, warnings: [], check: false, base: now.rev, project: JSON.parse(JSON.stringify(next)) });
-const send = async (a: LiveChangeAsk) => { let r!: Promise<LiveChangeResult>; await act(async () => { r = api.change(a, 1); }); return r; };
+/** Sends one change; the answer is wrapped so awaiting send() does not also wait for the press. */
+const send = async (a: LiveChangeAsk) => { let r!: Promise<LiveChangeResult>; await act(async () => { r = api.change(a, 1); }); return { answer: r }; };
 const ids = () => now.project.boards.map((b) => b.id);
 const auto = async () => { await press('AI changes: Ask each time'); await press('Auto'); };
 
@@ -65,7 +66,7 @@ describe('Ask each time', () => {
     expect(ids()).not.toContain('DB-1');
     expect(document.body.textContent).toContain('Create 1 panel');
     await press('Create');
-    expect(await r).toMatchObject({ applied: true });
+    expect(await r.answer).toMatchObject({ applied: true });
     expect(ids()).toContain('DB-1');
     expect(document.body.textContent).toContain('Done');
   });
@@ -76,10 +77,10 @@ describe('Ask each time', () => {
     await press('Continue');
     expect(document.body.textContent).toContain('Step 2 of 2');
     await press('Apply');
-    expect(await r).toMatchObject({ applied: true });
+    expect(await r.answer).toMatchObject({ applied: true });
     const no = await send(ask('create', withBoard(now.project, 'DB-NO'), 'Create DB-NO'));
     await press('Decline');
-    expect(await no).toMatchObject({ applied: false });
+    expect(await no.answer).toMatchObject({ applied: false });
     expect(ids()).not.toContain('DB-NO');
     expect(document.body.textContent).toContain('Declined');
   });
@@ -88,7 +89,7 @@ describe('Ask each time', () => {
     const stale = ask('create', withBoard(start, 'DB-OLD'), 'Create DB-OLD');
     const first = await send(ask('create', withBoard(start, 'DB-1'), 'Create 1 panel'));
     await press('Create');
-    await first;
+    await first.answer;
     expect(await api.change(stale, 2)).toMatchObject({ applied: false });
     expect(ids()).not.toContain('DB-OLD');
   });
@@ -96,7 +97,7 @@ describe('Ask each time', () => {
   it('the card is taken down when the AI program stops waiting', async () => {
     const r = await send(ask('create', withBoard(start, 'DB-1'), 'Create 1 panel'));
     act(() => api.cancel(1));
-    expect(await r).toMatchObject({ applied: false });
+    expect(await r.answer).toMatchObject({ applied: false });
     expect(button('Create')).toBeUndefined();
   });
 });
@@ -106,7 +107,7 @@ describe('Auto', () => {
     await auto();
     expect(saveCopy).toHaveBeenCalledWith(start);
     expect(now.mode).toBe('auto');
-    expect(await send(ask('create', withBoard(now.project, 'DB-A'), 'Create DB-A'))).toMatchObject({ applied: true });
+    expect(await (await send(ask('create', withBoard(now.project, 'DB-A'), 'Create DB-A'))).answer).toMatchObject({ applied: true });
     expect(ids()).toContain('DB-A');
   });
 
@@ -118,22 +119,22 @@ describe('Auto', () => {
 
   it('still asks before a delete: Keep it keeps the panel, Delete deletes it', async () => {
     await auto();
-    await send(ask('create', withBoard(now.project, 'DB-X'), 'Create DB-X'));
+    await (await send(ask('create', withBoard(now.project, 'DB-X'), 'Create DB-X'))).answer;
     const keep = await send(ask('delete', without(now.project, 'DB-X'), 'Delete spare panel DB-X'));
     await press('Keep it');
-    expect(await keep).toMatchObject({ applied: false });
+    expect(await keep.answer).toMatchObject({ applied: false });
     expect(ids()).toContain('DB-X');
     expect(document.body.textContent).toContain('Kept');
     const del = await send(ask('delete', without(now.project, 'DB-X'), 'Delete spare panel DB-X'));
     await press('Delete');
-    expect(await del).toMatchObject({ applied: true });
+    expect(await del.answer).toMatchObject({ applied: true });
     expect(ids()).not.toContain('DB-X');
   });
 
   it('Undo last step takes back one step at a time; Undo all goes back to before Auto', async () => {
     await auto();
-    await send(ask('create', withBoard(now.project, 'DB-1'), 'Create DB-1'));
-    await send(ask('create', withBoard(now.project, 'DB-2'), 'Create DB-2'));
+    await (await send(ask('create', withBoard(now.project, 'DB-1'), 'Create DB-1'))).answer;
+    await (await send(ask('create', withBoard(now.project, 'DB-2'), 'Create DB-2'))).answer;
     expect(ids()).toEqual(expect.arrayContaining(['DB-1', 'DB-2']));
     await press('Undo last step');
     expect(ids()).toContain('DB-1');
@@ -141,8 +142,8 @@ describe('Auto', () => {
     await press('Undo last step');
     expect(ids()).not.toContain('DB-1');
     expect(button('Undo last step')!.disabled).toBe(true);
-    await send(ask('create', withBoard(now.project, 'DB-3'), 'Create DB-3'));
-    await send(ask('create', withBoard(now.project, 'DB-4'), 'Create DB-4'));
+    await (await send(ask('create', withBoard(now.project, 'DB-3'), 'Create DB-3'))).answer;
+    await (await send(ask('create', withBoard(now.project, 'DB-4'), 'Create DB-4'))).answer;
     await press('Undo all');
     expect(now.project.boards.map((b) => b.id)).toEqual(start.boards.map((b) => b.id));
     expect(document.body.textContent).toContain('Undone');
@@ -150,10 +151,10 @@ describe('Auto', () => {
 
   it('the AI program\'s undo_last takes back its last step, in Auto without a press', async () => {
     await auto();
-    await send(ask('create', withBoard(now.project, 'DB-U'), 'Create DB-U'));
+    await (await send(ask('create', withBoard(now.project, 'DB-U'), 'Create DB-U'))).answer;
     let r!: Promise<LiveChangeResult>;
     await act(async () => { r = api.undoLast(3); });
-    expect(await r).toMatchObject({ applied: true });
+    expect(await r.answer).toMatchObject({ applied: true });
     expect(ids()).not.toContain('DB-U');
   });
 });
