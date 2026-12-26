@@ -1,6 +1,7 @@
 import { pushLibrary } from '../database/librarySync';
 import type { SpecClause, SpecDetail, SpecDoc, SpecMark, SpecSchedule, SpecSection, SpecSetup } from './specDoc';
 import { replaceRange } from './specFormat';
+import { DEAD_REF, refKey, refTarget, usedIds } from './specRefs';
 import { SCHEDULE_NAMES, withoutProjectIds } from './specSchedules';
 
 /**
@@ -76,8 +77,22 @@ export function templateNameError(name: string): string | undefined {
 }
 
 const newId = () => `spt-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+const FIELD = /\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g;
 const DETAIL = /\{\{\s*detail\.([A-Za-z0-9_-]+)\s*\}\}/g;
+const DETAIL_KEY = /^detail\.([A-Za-z0-9_-]+)$/;
 const detailIds = (sections: SpecSection[]): Set<string> => new Set(sections.flatMap((s) => s.clauses.flatMap((c) => [...c.text.matchAll(DETAIL)].map((m) => m[1]))));
+
+function rewriteRefs(c: SpecClause, inside: Set<string>): SpecClause {
+  const matches = [...c.text.matchAll(FIELD)];
+  let cur = c;
+  for (let i = matches.length - 1; i >= 0; i--) {
+    const m = matches[i], rt = refTarget(m[1]);
+    if (!rt || inside.has(rt.id)) continue;
+    const token = `{{${refKey(DEAD_REF, rt.noOnly)}}}`;
+    if (token !== m[0]) cur = replaceRange(cur, m.index!, m.index! + m[0].length, token);
+  }
+  return cur;
+}
 
 /** A heading with everything under it, up to the next heading of its level or above; any other line alone. */
 export function clauseGroup(section: SpecSection, clauseId: string): SpecClause[] {
@@ -104,7 +119,8 @@ export function templateOf(doc: SpecDoc, kind: SpecTemplateKind, name: string, a
     if (!clauses.length) return undefined;
     sections = [{ id: 'T', title: '', included: true, clauses }];
   }
-  sections = sections.map((s) => ({ ...s, clauses: s.clauses.map(withoutProjectIds) }));
+  const inside = kind === 'spec' ? undefined : new Set(kind === 'section' ? [sections[0].id, ...sections[0].clauses.map((c) => c.id)] : sections[0].clauses.map((c) => c.id));
+  sections = sections.map((s) => ({ ...s, clauses: s.clauses.map((c) => { const clean = withoutProjectIds(c); return inside ? rewriteRefs(clean, inside) : clean; }) }));
   const used = detailIds(sections), details = (doc.info?.details ?? []).filter((d) => used.has(d.id) && d.name.trim()).map((d) => ({ id: d.id, name: d.name.trim() }));
   return {
     id: newId(), name: name.trim(), kind, sections, updatedAt: when.toISOString().slice(0, 10),
@@ -140,28 +156,41 @@ export function applyTemplate(doc: SpecDoc, t: SpecTemplate, at: { sectionId?: s
     details.push({ id: `D${i}`, name: d.name, value: '' });
     map.set(d.id, `D${i}`);
   }
-  // ids: none already in the document (a whole specification starts afresh)
-  const used = new Set(t.kind === 'spec' ? [] : doc.sections.flatMap((s) => [s.id, ...s.clauses.map((c) => c.id)]));
+  // ids: none already in the document (a whole specification starts afresh); make every id first so forward refs remap too
+  const used = t.kind === 'spec' ? new Set<string>() : usedIds(doc);
   const fresh = (prefix: string) => { let i = used.size + 1; while (used.has(`${prefix}${i}`)) i++; used.add(`${prefix}${i}`); return `${prefix}${i}`; };
+  const idMap = new Map<string, string>();
+  const secIds = new Map<SpecSection, string>();
+  const clIds = new Map<SpecClause, string>();
+  for (const s of t.sections) {
+    if (t.kind !== 'clauses') { const id = fresh('S'); secIds.set(s, id); idMap.set(s.id, id); }
+    for (const c of s.clauses) { const id = fresh('C'); clIds.set(c, id); idMap.set(c.id, id); }
+  }
   const clause = (c: SpecClause): SpecClause => {
-    let cur: SpecClause = { ...c, id: fresh('C') };
-    const matches = [...cur.text.matchAll(DETAIL)];
+    let cur: SpecClause = { ...c, id: clIds.get(c)! };
+    const matches = [...cur.text.matchAll(FIELD)];
     for (let i = matches.length - 1; i >= 0; i--) {
-      const m = matches[i];
-      if (map.has(m[1])) cur = replaceRange(cur, m.index!, m.index! + m[0].length, `{{detail.${map.get(m[1])}}}`);
+      const m = matches[i], key = m[1];
+      const dm = DETAIL_KEY.exec(key);
+      if (dm) {
+        if (map.has(dm[1])) cur = replaceRange(cur, m.index!, m.index! + m[0].length, `{{detail.${map.get(dm[1])}}}`);
+        continue;
+      }
+      const rt = refTarget(key);
+      if (rt) cur = replaceRange(cur, m.index!, m.index! + m[0].length, `{{${refKey(idMap.get(rt.id) ?? DEAD_REF, rt.noOnly)}}}`);
     }
     return cur;
   };
   const base: SpecDoc = details.length !== (doc.info?.details ?? []).length ? { ...doc, info: { ...doc.info, details } } : doc;
 
   if (t.kind === 'spec') {
-    const sections = t.sections.map((s) => ({ ...s, id: fresh('S'), clauses: s.clauses.map(clause) }));
+    const sections = t.sections.map((s) => ({ ...s, id: secIds.get(s)!, clauses: s.clauses.map(clause) }));
     const { setup: _old, ...rest } = base;
     return { doc: { ...rest, title: t.title?.trim() || doc.title, ...(t.setup ? { setup: t.setup } : {}), sections }, added: sections.map((s) => s.id) };
   }
   const si = Math.max(0, doc.sections.findIndex((s) => s.id === at.sectionId));
   if (t.kind === 'section') {
-    const sections = t.sections.map((s) => ({ ...s, id: fresh('S'), clauses: s.clauses.map(clause) }));
+    const sections = t.sections.map((s) => ({ ...s, id: secIds.get(s)!, clauses: s.clauses.map(clause) }));
     return { doc: { ...base, sections: [...base.sections.slice(0, si + 1), ...sections, ...base.sections.slice(si + 1)] }, added: sections.map((s) => s.id) };
   }
   const clauses = t.sections.flatMap((s) => s.clauses).map(clause);

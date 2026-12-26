@@ -1,13 +1,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import {
   AlignJustify, AlignLeft, ArrowDown, ArrowUp, Bold, Braces, Cable, ClipboardCheck, ClipboardPaste, Copy, FilePlus2, FileSpreadsheet, FileText, FileType, FolderOpen, Heading1, Heading2, Italic, List, ListOrdered, Paintbrush, RemoveFormatting,
-  BookmarkPlus, BookOpen, ChevronDown, ChevronRight, Link2, Cloud, Highlighter as MarkIcon, ListChecks, Stamp, Strikethrough, Triangle, Undo as WithdrawIcon, LibraryBig, Save, Columns3, Image as ImageIcon, Rows3, Table as TableIcon, ImageMinus, ImagePlus, IndentDecrease, IndentIncrease, ListPlus, Paperclip, SeparatorHorizontal, TableOfContents, Pencil, Pilcrow, Plus, RotateCcw, Scissors, Search, StickyNote, Trash2, Underline, Undo2, Zap
+  BookmarkPlus, BookOpen, ChevronDown, ChevronRight, Link, Link2, Cloud, Highlighter as MarkIcon, ListChecks, Stamp, Strikethrough, Triangle, Undo as WithdrawIcon, LibraryBig, Save, Columns3, Image as ImageIcon, Rows3, Table as TableIcon, ImageMinus, ImagePlus, IndentDecrease, IndentIncrease, ListPlus, Paperclip, SeparatorHorizontal, TableOfContents, Pencil, Pilcrow, Plus, RotateCcw, Scissors, Search, StickyNote, Trash2, Underline, Undo2, Zap
 } from 'lucide-react';
 import type { Project } from '../../types';
 import {
-  addClause, addDetail, addSection, fieldUses, indentClause, lineText, maxLevel, withAppendix, moveClause, moveSection, removeClause, removeDetail, removeSection, slotText, specFields, specRevisionRows, specSetup, specView, withClause, withContents, withCover, withDetail,
+  addClause, addDetail, addSection, fieldUses, indentClause, lineText, maxLevel, missingText, withAppendix, moveClause, moveSection, removeClause, removeDetail, removeSection, slotText, specFields, specRevisionRows, specSetup, specView, withClause, withContents, withCover, withDetail,
   withInfo, withSectionIncluded, withSectionTitle, withSetup, withTitle, fieldKeys, captionText, SPEC_PARTIES, SPEC_SETUP, type SpecBlock, type SpecClause, type SpecDoc, type SpecKind, type SpecLine, type SpecLogoPlace, type SpecMargins, type SpecMark, type SpecPaper, type SpecRun, type SpecSchedule, type SpecSlots
 } from '../../model/specDoc';
+import { refKey, refTarget, refUses, usedIds } from '../../model/specRefs';
 import { cleanMarks, clearFormat, formatOf, hasMark, moveMarks, replaceRange, toggleMark, withFormat, type ClauseFormat, type MarkKey, type TextRange } from '../../model/specFormat';
 import { findInSpec, replaceHits, type SpecHit } from '../../model/specSearch';
 import { starterSpec } from '../../model/specStarter';
@@ -94,6 +95,7 @@ const CSS = `${RIBBON_CSS}
 .spx-line.sel { border-color: #b8860b; background: #fffbea; }
 .spx-line textarea { box-sizing: border-box; width: 100%; min-height: 64px; border: 1px solid #999; padding: 4px 6px; font: inherit; font-weight: 400; font-style: normal; color: #1a1a1a; background: #fff; resize: vertical; }
 .spx-f { background: #fff2cc; border-bottom: 1px solid #b8860b; padding: 0 3px; }
+.spx-r { background: #e8f5e9; border-bottom: 1px dotted #2e7d32; padding: 0 3px; }
 .spx-m { background: #fde2e0; border-bottom: 1px solid #b42318; padding: 0 3px; color: #7a1410; font-weight: 700; }
 .spx-off { color: #7a1410; font-size: 12px; }
 .spx-field { display: grid; grid-template-columns: 1fr auto; gap: 8px; font-size: 12.5px; min-height: 26px; align-items: center; color: var(--mut); }
@@ -139,6 +141,14 @@ const CSS = `${RIBBON_CSS}
 .spx-comp-grp { break-inside: avoid; margin-bottom: 10px; }
 .spx-comp-gh { font-size: 12px; font-weight: 600; margin-bottom: 2px; }
 .spx-comp-c { font-size: 11px; color: var(--mut); white-space: nowrap; }
+.spx-ref-list { display: flex; flex-direction: column; max-height: 240px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--p2); }
+.spx-ref-list .spx-note { padding: 8px 10px; }
+.spx-ref-row { display: flex; gap: 8px; align-items: baseline; width: 100%; border: 0; border-top: 1px solid var(--line); padding: 6px 10px; background: transparent; color: var(--tx); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
+.spx-ref-row:first-child { border-top: 0; }
+.spx-ref-row:hover { background: var(--panel); }
+.spx-ref-row.on { background: var(--panel); outline: 1px solid var(--acc); outline-offset: -1px; }
+.spx-ref-row b { flex: none; min-width: 64px; }
+.spx-ref-row span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mut); }
 `;
 
 type Tab = 'file' | 'home' | 'setup' | 'insert' | 'review';
@@ -165,10 +175,13 @@ const wrapStyle = (node: ReactNode, s: { b?: true; i?: true; u?: true }): ReactN
   if (s.b) out = <b>{out}</b>;
   return out;
 };
+const renderFieldRun = (r: Extract<SpecRun, { field: string }>, key: string | number): ReactNode => (
+  r.value !== undefined
+    ? <span key={key} className={r.ref ? 'spx-r' : 'spx-f'} title={r.ref ? 'Reference: follows the clause number' : `Project value: ${r.label}`}>{wrapStyle(r.value, r)}</span>
+    : <span key={key} className="spx-m" title={r.ref ? 'The clause it refers to was deleted or is not included' : `The project has no value for: ${r.label}`}>{missingText(r)}</span>
+);
 const renderRuns = (runs: SpecRun[]): ReactNode => runs.map((r, i) => (
-  'text' in r ? <span key={i}>{wrapStyle(r.text, r)}</span>
-  : r.value !== undefined ? <span key={i} className="spx-f" title={`Project value: ${r.label}`}>{wrapStyle(r.value, r)}</span>
-  : <span key={i} className="spx-m" title={`The project has no value for: ${r.label}`}>DATA REQUIRED: {r.label}</span>
+  'text' in r ? <span key={i}>{wrapStyle(r.text, r)}</span> : renderFieldRun(r, i)
 ));
 const renderTextSpan = (text: string, from: number, to: number, marks: SpecMark[] | undefined, keyPrefix: string): ReactNode[] => {
   if (to <= from) return [];
@@ -209,11 +222,7 @@ const renderLineContent = (c: SpecClause, l: SpecLine, hitsIn: { start: number; 
   for (const m of c.text.matchAll(FIELD_RE)) {
     if (m.index! > at) out.push(...renderHitsInText(c.text, at, m.index!, clean, hitsIn, `s${fi}`));
     const r = fieldRuns[fi++];
-    if (r) {
-      out.push(r.value !== undefined
-        ? <span key={`f${fi}`} className="spx-f" title={`Project value: ${r.label}`}>{wrapStyle(r.value, r)}</span>
-        : <span key={`f${fi}`} className="spx-m" title={`The project has no value for: ${r.label}`}>DATA REQUIRED: {r.label}</span>);
-    }
+    if (r) out.push(renderFieldRun(r, `f${fi}`));
     at = m.index! + m[0].length;
   }
   if (at < c.text.length) out.push(...renderHitsInText(c.text, at, c.text.length, clean, hitsIn, `e${fi}`));
@@ -225,12 +234,19 @@ const hitOrder = (d: SpecDoc, h: SpecHit): [number, number, number, number, numb
   return [si, ci, h.cell ? h.cell[0] : -1, h.cell ? h.cell[1] : -1, h.start];
 };
 const cmpTuple = (a: number[], b: number[]): number => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i]; return 0; };
-const cloneClause = (doc: SpecDoc, src: SpecClause): SpecClause => {
-  const used = new Set(doc.sections.flatMap((s) => [s.id, ...s.clauses.map((c) => c.id)]));
-  let i = used.size + 1;
-  while (used.has(`C${i}`)) i++;
+const cloneClause = (doc: SpecDoc, src: SpecClause, keepId = false): SpecClause => {
+  const existing = new Set(doc.sections.flatMap((s) => [s.id, ...s.clauses.map((c) => c.id)]));
+  let id: string;
+  if (keepId && !existing.has(src.id)) {
+    id = src.id;
+  } else {
+    const used = usedIds(doc);
+    let i = used.size + 1;
+    while (used.has(`C${i}`)) i++;
+    id = `C${i}`;
+  }
   return {
-    ...src, id: `C${i}`,
+    ...src, id,
     ...(src.marks ? { marks: src.marks.map((m) => ({ ...m })) } : {}),
     ...(src.table ? { table: { ...src.table, rows: src.table.rows.map((r) => [...r]) } } : {}),
     ...(src.schedule ? { schedule: { ...src.schedule, ...(src.schedule.boardIds ? { boardIds: [...src.schedule.boardIds] } : {}) } } : {}),
@@ -253,7 +269,7 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
   const [selTick, setSelTick] = useState(0);
   const [copiedFmt, setCopiedFmt] = useState<ClauseFormat | null>(null);
   /** What Copy or Cut took last: a whole line, or only words (no `clause`). Paste uses it where the clipboard cannot be read. */
-  const copiedLine = useRef<{ clause?: SpecClause; text: string } | null>(null);
+  const copiedLine = useRef<{ clause?: SpecClause; text: string; cut?: boolean; projectId?: string } | null>(null);
 
   const section = doc.sections.find((s) => s.id === sectionId) ?? doc.sections[0];
   const clause = section?.clauses.find((c) => c.id === clauseId);
@@ -265,7 +281,7 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
   // The section on the page: as numbered in the specification when included, else on its own so it can still be edited.
   const block = useMemo(() => {
     if (!section) return undefined;
-    return view.blocks.find((b) => b.id === section.id) ?? specView({ ...doc, sections: [{ ...section, included: true }] }, project).blocks[0];
+    return view.blocks.find((b) => b.id === section.id) ?? specView({ ...doc, sections: [{ ...section, included: true }] }, project, view.refs).blocks[0];
   }, [view, section, doc, project]);
   // The section list in groups, one open at a time; going to a section, from anywhere, opens the group it is in.
   const groups = useMemo(() => specGroups(doc), [doc]);
@@ -277,12 +293,18 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
   const wanted = find.trim().toLowerCase();
   const paper = useRef<HTMLDivElement>(null), toTop = useRef(false);
   useEffect(() => { if (toTop.current) { toTop.current = false; paper.current?.scrollIntoView?.({ block: 'start' }); } }, [section?.id]);
-  const used = useMemo(() => [...new Set((section?.clauses ?? []).flatMap((c) => fieldKeys(c.text)))], [section]);
+  const used = useMemo(() => [...new Set((section?.clauses ?? []).flatMap((c) => fieldKeys(c.text)).filter((k) => !refTarget(k)))], [section]);
 
   const save = (next: SpecDoc) => onChange({ ...project, spec: next }, true);
   const included = doc.sections.filter((s) => s.included).length;
   const [busy, setBusy] = useState(false);
-  const [panel, setPanel] = useState<null | 'save' | 'library' | 'link' | 'match' | 'check' | 'find' | 'compliance'>(null);
+  const [panel, setPanel] = useState<null | 'save' | 'library' | 'link' | 'match' | 'check' | 'find' | 'compliance' | 'ref'>(null);
+  const [refQuery, setRefQuery] = useState('');
+  const [refPickId, setRefPickId] = useState<string | null>(null);
+  const refCard = useRef<HTMLElement>(null);
+  /** The cursor went from the edit box to the reference card: saving the typing must not take it back. */
+  const toRefCard = useRef(false);
+  useEffect(() => { if (refPickId) refCard.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' }); }, [refPickId]);
   const [compIds, setCompIds] = useState<Set<string>>(() => new Set());
   const [compNo, setCompNo] = useState('');
   const [compTitle, setCompTitle] = useState('');
@@ -296,6 +318,27 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
   const scrollHit = useRef(false);
   const [scrollTick, setScrollTick] = useState(0);
   const findOpen = panel === 'find' && tab !== 'setup' && tab !== 'review';
+  const refOpen = panel === 'ref' && tab === 'insert';
+  const refRows = useMemo(() => {
+    if (!refOpen) return [];
+    const out: { id: string; num: string; text: string; ref: { text: string; no: string } }[] = [];
+    for (const b of view.blocks) {
+      const secRef = view.refs.get(b.id);
+      if (secRef) out.push({ id: b.id, num: b.appendix ? `Appendix ${b.no}` : b.no, text: b.title, ref: secRef });
+      for (const l of b.lines) {
+        if (l.id === clause?.id) continue;
+        const lineRef = view.refs.get(l.id);
+        if (!lineRef) continue;
+        out.push({ id: l.id, num: l.label ?? l.ref, text: lineText(l).trim(), ref: lineRef });
+      }
+    }
+    const words = refQuery.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.length) return out;
+    return out.filter((row) => {
+      const hay = `${row.num} ${row.text}`.toLowerCase();
+      return words.every((w) => hay.includes(w));
+    });
+  }, [refOpen, view, clause?.id, refQuery]);
   const hits = useMemo(() => (findOpen ? findInSpec(doc, findQuery, { matchCase, wholeWord, sectionId: thisSectionOnly ? section?.id : undefined }) : []), [findOpen, doc, findQuery, matchCase, wholeWord, thisSectionOnly, section?.id]);
   const curHitIdx = hits.length ? Math.min(hitIndex, hits.length - 1) : 0;
   const curHit = hits[curHitIdx];
@@ -386,7 +429,7 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
   };
   const previewLines = (t: SpecTemplate): string[] => {
     const tDetails = new Map((t.details ?? []).map((d) => [`detail.${d.id}`, d.name]));
-    const plain = (s: string) => s.replace(FIELD_RE, (_, k: string) => `[${tDetails.get(k) ?? fieldLabels.get(k) ?? k}]`);
+    const plain = (s: string) => s.replace(FIELD_RE, (_, k: string) => (refTarget(k) ? '[reference]' : `[${tDetails.get(k) ?? fieldLabels.get(k) ?? k}]`));
     return t.sections.flatMap((s) => s.clauses.map((c) => {
       if (c.kind === 'table') return c.text.trim() ? `Table — ${plain(c.text)}` : (c.schedule ? (c.schedule.sheetName ?? SCHEDULE_NAMES[c.schedule.kind]) : 'Table');
       if (c.kind === 'image') return c.text.trim() ? `Figure — ${plain(c.text)}` : 'Picture';
@@ -583,7 +626,7 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
     r.readAsDataURL(file);
   };
   const dropDetail = (id: string) => { const n = fieldUses(doc, `detail.${id}`); save(removeDetail(doc, id)); if (n) onStatus?.(`Detail removed — ${n} clause${n === 1 ? '' : 's'} used it and now show DATA REQUIRED (undo to bring it back)`); };
-  const pick = (id: string | null) => { setClauseId(id); setChoosing(false); caret.current = null; selRef.current = null; restoreSel.current = null; setSelRange(null); };
+  const pick = (id: string | null) => { toRefCard.current = false; setClauseId(id); setChoosing(false); caret.current = null; selRef.current = null; restoreSel.current = null; setSelRange(null); };
   const commitText = (id: string, text: string) => { const c = section.clauses.find((x) => x.id === id); if (c && c.text !== text) save(withClause(doc, section.id, id, { text })); };
   const add = (kind: SpecKind) => {
     const text = kind === 'heading' ? 'New heading' : kind === 'note' ? 'Note: ' : 'New clause.';
@@ -625,8 +668,10 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
     if (!clause || !key) return;
     const base = draftOf(clause), at = caret.current ?? base.text.length;
     const next = replaceRange(base, at, at, `{{${key}}}`);
+    const pos = at + key.length + 4;
+    caret.current = pos;
+    restoreSel.current = { start: pos, end: pos };
     save(withClause(doc, section.id, clause.id, { text: next.text, marks: next.marks }));
-    caret.current = at + key.length + 4;
   };
   const toggleFormat = (key: MarkKey) => {
     if (!clause || isBlock) return;
@@ -673,8 +718,8 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
     setCopiedFmt(null);
     pick(target.id);
   };
-  const insertClonedLine = (baseDoc: SpecDoc, src: SpecClause, afterId?: string) => {
-    const copy = cloneClause(baseDoc, src);
+  const insertClonedLine = (baseDoc: SpecDoc, src: SpecClause, afterId?: string, keepId = false) => {
+    const copy = cloneClause(baseDoc, src, keepId);
     const next: SpecDoc = {
       ...baseDoc,
       sections: baseDoc.sections.map((s) => {
@@ -709,7 +754,7 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
       ? (line?.table ? [captionText(line), ...line.table.rows.map((row) => row.join('\t'))].join('\n') : base.text)
       : base.kind === 'image' ? (line ? captionText(line) : base.text)
       : base.text === clause.text && line ? lineText(line) : base.text;
-    copiedLine.current = { clause: base, text: plain };
+    copiedLine.current = { clause: base, text: plain, cut, projectId: project.id };
     write(plain);
     if (cut) { save(removeClause(doc, section.id, clause.id)); pick(null); }
   };
@@ -718,7 +763,11 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
       const curDoc = clause && !isBlock && editor.current && editor.current.value !== clause.text
         ? withClause(doc, section.id, clause.id, { text: editor.current.value })
         : doc;
-      if (copiedLine.current?.clause && clipText === copiedLine.current.text) { insertClonedLine(curDoc, copiedLine.current.clause, clause?.id); return; }
+      if (copiedLine.current?.clause && clipText === copiedLine.current.text) {
+        const keepId = Boolean(copiedLine.current.cut && copiedLine.current.projectId === project.id);
+        insertClonedLine(curDoc, copiedLine.current.clause, clause?.id, keepId);
+        return;
+      }
       if (addCells(clipText, 'the copied cells')) return;
       if (clause && !isBlock) {
         const clean = clipText.replace(/\r?\n/g, ' ');
@@ -793,11 +842,21 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
     save(next); setFind('');
     setSectionId(next.sections[next.sections.length - 1].id); pick(null); setRenaming(true);
   };
+  const refWarnMsg = (what: 'Clause' | 'Section', n: number) => `${what} deleted — ${n} reference${n === 1 ? '' : 's'} to it now show${n === 1 ? 's' : ''} REFERENCE REQUIRED (undo to return)`;
+  const dropClause = () => {
+    if (!clause) return;
+    const n = refUses(doc, new Set([clause.id]));
+    save(removeClause(doc, section.id, clause.id));
+    pick(null);
+    if (n) onStatus?.(refWarnMsg('Clause', n));
+  };
   const dropSection = () => {
     if (doc.sections.length < 2) return;
+    const n = refUses(doc, new Set([section.id, ...section.clauses.map((c) => c.id)]));
     const rest = removeSection(doc, section.id);
     save(rest);
     setSectionId(rest.sections[0].id); pick(null);
+    if (n) onStatus?.(refWarnMsg('Section', n));
   };
   const rename = (v: string) => { setRenaming(false); if (v.trim() && v.trim() !== section.title) save(withSectionTitle(doc, section.id, v)); };
   const startOver = () => { save(starterSpec(project)); setSectionId('S1'); pick(null); onStatus?.('Specification: the starter wording is back (undo to return to yours)'); };
@@ -940,6 +999,9 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
           </>
         ) : tab === 'insert' ? (
           <>
+            <Group name="References">
+              <button type="button" className="prb-big" onClick={() => setPanel(panel === 'ref' ? null : 'ref')} aria-pressed={panel === 'ref'} title="Clause reference"><Link size={26} aria-hidden /><span>Clause reference</span></button>
+            </Group>
             <Group name="Tables">
               <Big icon={TableIcon} label="Add table" onClick={() => addBlock('table', { table: { rows: [['', '', ''], ['', '', ''], ['', '', '']] } }, 'Table added: 3 × 3')} />
               <Rows><Small icon={ClipboardPaste} label="Paste cells" onClick={pasteCells} /></Rows>
@@ -971,10 +1033,6 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
             <Group name="Project data">
               {fieldPicker}
               <Big icon={LibraryBig} label="Clause library" onClick={focusLibrary} />
-            </Group>
-            <Group name="Output">
-              <Big icon={FileText} label="Export Word" onClick={() => void exportAs('docx')} disabled={busy || !included} />
-              <Big icon={FileType} label="Export PDF" onClick={() => void exportAs('pdf')} disabled={busy || !included} />
             </Group>
           </>
         ) : (
@@ -1015,7 +1073,7 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
                 <Small icon={StickyNote} label="Add note" onClick={() => add('note')} />
                 <Small icon={ArrowUp} label="Move up" onClick={() => { if (clause) save(moveClause(doc, section.id, clause.id, -1)); }} disabled={!clause || section.clauses[0].id === clause.id} />
                 <Small icon={ArrowDown} label="Move down" onClick={() => { if (clause) save(moveClause(doc, section.id, clause.id, 1)); }} disabled={!clause || section.clauses[section.clauses.length - 1].id === clause.id} />
-                <Small icon={Trash2} label="Delete clause" onClick={() => { if (clause) { save(removeClause(doc, section.id, clause.id)); pick(null); } }} disabled={!clause} />
+                <Small icon={Trash2} label="Delete clause" onClick={dropClause} disabled={!clause} />
                 <Small icon={IndentIncrease} label="Indent" onClick={() => { if (clause) save(indentClause(doc, section.id, clause.id, 1)); }} disabled={!clause || shownLevel >= maxLevel(clause.kind)} />
                 <Small icon={IndentDecrease} label="Outdent" onClick={() => { if (clause) save(indentClause(doc, section.id, clause.id, -1)); }} disabled={!clause || shownLevel <= minLevel} />
                 <Small icon={SeparatorHorizontal} label="Page break" onClick={() => { if (clause) save(withClause(doc, section.id, clause.id, { breakBefore: !clause.breakBefore })); }} disabled={!clause} pressed={!!clause?.breakBefore} />
@@ -1039,8 +1097,9 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
         <span>{setup.paper} {setup.landscape ? 'landscape' : 'portrait'}{setup.watermark ? <> · watermark <b>{setup.watermark}</b></> : null}</span>
         <span>{lastRev ? (changes.issued ? <>Revision <b>{lastRev.id}</b> issued {fmtDate(lastRev.date)}</> : <>Draft of revision <b>{changes.rev}</b> · {changes.count} change{changes.count === 1 ? '' : 's'} since {changes.base}</>) : 'No revision issued yet'}</span>
         <span>{included} of {doc.sections.length} sections included</span>
-        <span>{view.blocks.reduce((n, b) => n + b.lines.reduce((m, l) => m + l.runs.filter((r) => 'field' in r).length, 0), 0)} project values</span>
+        <span>{view.blocks.reduce((n, b) => n + b.lines.reduce((m, l) => m + l.runs.filter((r) => 'field' in r && !r.ref).length, 0), 0)} project values</span>
         {view.missing.length ? <span className="bad">{view.missing.length} missing: {[...new Set(view.missing.map((m) => m.label))].join(', ')}</span> : <span>None missing</span>}
+        {view.broken.length > 0 && <span className="bad">{view.broken.length} reference{view.broken.length === 1 ? '' : 's'} to look at</span>}
         {diffCount > 0 && <span>{diffCount} typed value{diffCount === 1 ? ' differs' : 's differ'} from the project</span>}
         {matchRows.length > 0 && <span>Match project: {matchRows.length} to look at</span>}
       </div>
@@ -1048,6 +1107,50 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
       <input ref={picFile} type="file" accept="image/png,image/jpeg" aria-label="Picture file" hidden onChange={(e) => { addPicture(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} />
       <input ref={logoFile} type="file" accept="image/png,image/jpeg" aria-label="Logo picture" hidden onChange={(e) => { readLogo(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} />
       <input ref={specFile} type="file" accept={`.${SPEC_FILE_EXT},application/json`} aria-label="Specification file" hidden onChange={(e) => { void openSpecFile(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} />
+      {refOpen && (() => {
+        const shownRefRows = refRows.slice(0, 60);
+        const pickedIdx = shownRefRows.findIndex((r) => r.id === refPickId);
+        const activeIdx = pickedIdx >= 0 ? pickedIdx : (shownRefRows.length ? 0 : -1);
+        const chosenRef = activeIdx >= 0 ? shownRefRows[activeIdx] : undefined;
+        const canInsert = Boolean(clause && !isBlock && chosenRef);
+        const hereRef = clause && !isBlock ? view.refs.get(clause.id)?.text : undefined;
+        return (
+          <section ref={refCard} className="spx-card" aria-label="Clause reference" onKeyDown={(e) => { if (e.key === 'Escape') setPanel(null); }}>
+            <h4>Clause reference</h4>
+            <p className="spx-note">
+              {clause && !isBlock
+                ? `Goes in where the cursor is, and follows the clause when the numbers change.${hereRef ? ` Now in ${hereRef}.` : ''}`
+                : 'Click the clause it goes in first.'}
+            </p>
+            <input type="search" aria-label="Find a clause" className="spx-find" placeholder="Number or words" value={refQuery}
+              onChange={(e) => setRefQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowDown' && shownRefRows.length) { e.preventDefault(); setRefPickId(shownRefRows[Math.min(shownRefRows.length - 1, activeIdx + 1)].id); }
+                else if (e.key === 'ArrowUp' && shownRefRows.length) { e.preventDefault(); setRefPickId(shownRefRows[Math.max(0, activeIdx - 1)].id); }
+                else if (e.key === 'Enter') { e.preventDefault(); if (canInsert && chosenRef) insertField(refKey(chosenRef.id)); }
+                else if (e.key === 'Escape') setPanel(null);
+              }} />
+            <div className="spx-ref-list" role="listbox" aria-label="Clauses">
+              {shownRefRows.length > 0 ? shownRefRows.map((row) => {
+                const on = chosenRef?.id === row.id;
+                return (
+                  <button key={row.id} type="button" role="option" aria-selected={on} className={`spx-ref-row${on ? ' on' : ''}`}
+                    onClick={() => setRefPickId(row.id)}
+                    onDoubleClick={() => { setRefPickId(row.id); if (clause && !isBlock) insertField(refKey(row.id)); }}>
+                    <b>{row.num}</b><span>{row.text}</span>
+                  </button>
+                );
+              }) : <p className="spx-note">No clause found.</p>}
+            </div>
+            {refRows.length > 60 && <p className="spx-note">{`60 of ${refRows.length} shown: type more to find it.`}</p>}
+            <div className="spx-blk-tools">
+              <button type="button" disabled={!canInsert} onClick={() => { if (chosenRef) insertField(refKey(chosenRef.id)); }}>{chosenRef ? `Insert “${chosenRef.ref.text}”` : 'Insert'}</button>
+              <button type="button" disabled={!canInsert} onClick={() => { if (chosenRef) insertField(refKey(chosenRef.id, true)); }}>Number only</button>
+              <button type="button" onClick={() => setPanel(null)}>Close</button>
+            </div>
+          </section>
+        );
+      })()}
       {findOpen && (
         <section className="spx-card" aria-label="Find and replace" onKeyDown={(e) => { if (e.key === 'Escape') setPanel(null); }}>
           <h4>Find and replace</h4>
@@ -1167,9 +1270,10 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
         <>
           {panel === 'check' && (() => {
             const missCount = checkItems.filter((x) => x.kind === 'missing').length;
+            const refCount = checkItems.filter((x) => x.kind === 'reference').length;
             const secCount = checkItems.filter((x) => x.kind === 'section').length;
             const shownItems = activeCheckKind === 'all' ? checkItems : checkItems.filter((x) => x.kind === activeCheckKind);
-            const kindLabel: Record<CheckKind, string> = { different: 'Different value', missing: 'Missing data', section: 'Section' };
+            const kindLabel: Record<CheckKind, string> = { different: 'Different value', missing: 'Missing data', reference: 'Reference', section: 'Section' };
             return (
               <section className="spx-card" aria-label="Check of the specification">
                 <h4>Check of the specification</h4>
@@ -1177,6 +1281,7 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
                   <button type="button" aria-pressed={activeCheckKind === 'all'} onClick={() => setCheckKind('all')}>All {checkItems.length}</button>
                   <button type="button" aria-pressed={activeCheckKind === 'different'} onClick={() => setCheckKind('different')}>Different value {diffCount}</button>
                   <button type="button" aria-pressed={activeCheckKind === 'missing'} onClick={() => setCheckKind('missing')}>Missing data {missCount}</button>
+                  <button type="button" aria-pressed={activeCheckKind === 'reference'} onClick={() => setCheckKind('reference')}>References {refCount}</button>
                   <button type="button" aria-pressed={activeCheckKind === 'section'} onClick={() => setCheckKind('section')}>Sections {secCount}</button>
                   <span className="spx-note">Click a row to open its clause. Nothing here is printed.</span>
                   <button type="button" onClick={() => setPanel(null)}>Close</button>
@@ -1494,8 +1599,9 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
                 <span>{l.no}</span>
                 {sel
                   ? <div>
-                      <textarea ref={editor} key={`${c.id}:${c.text}`} aria-label={`Edit clause ${l.no}`} defaultValue={c.text} autoFocus spellCheck
-                        onSelect={keep} onKeyUp={keep} onClick={keep} onBlur={(e) => { keep(e); commitText(c.id, e.currentTarget.value); }}
+                      <textarea ref={editor} key={`${c.id}:${c.text}`} aria-label={`Edit clause ${l.no}`} defaultValue={c.text} autoFocus={!toRefCard.current} spellCheck
+                        onFocus={() => { toRefCard.current = false; }}
+                        onSelect={keep} onKeyUp={keep} onClick={keep} onBlur={(e) => { toRefCard.current = !!refCard.current?.contains(e.relatedTarget); keep(e); commitText(c.id, e.currentTarget.value); }}
                         onKeyDown={(e) => {
                           if ((e.ctrlKey || e.metaKey) && !e.altKey) {
                             const k = e.key.toLowerCase();

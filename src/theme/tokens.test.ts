@@ -126,8 +126,9 @@ describe('design tokens', () => {
       // themes, and the grey of the room's walls behind the dimensions.
       'components/cad/CadDialogs.tsx': 2,
       // The specification's page is paper: white, black text, and the shaded and red marks on project values;
-      // plus the footer rule of the page, the white behind the logo preview and the grey page-break mark.
-      'components/spec/SpecPage.tsx': 19
+      // plus the footer rule of the page, the white behind the logo preview and the grey page-break mark,
+      // and the green mark of a clause reference (its ground and its dotted line).
+      'components/spec/SpecPage.tsx': 21
     };
     for (const f of walk(root).filter((p) => p.endsWith('.tsx') && !/\.test\./.test(p))) {
       const n = (readFileSync(f, 'utf8').match(/['"`(:\s]#[0-9a-f]{3,8}\b/gi) ?? []).length;

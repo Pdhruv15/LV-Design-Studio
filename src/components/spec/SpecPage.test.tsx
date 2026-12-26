@@ -218,7 +218,8 @@ describe('Specification page', () => {
       tabTo(tab);
       const later = [...document.querySelectorAll<HTMLButtonElement>('.prb button')].filter((b) => b.title.includes('later stage'));
       expect(later, tab).toEqual([]);
-      if (tab === 'File' || tab === 'Insert' || tab === 'Review') expect(tool('Export Word')).toBeDefined();
+      if (tab === 'File' || tab === 'Specification' || tab === 'Review') expect(tool('Export Word')).toBeDefined();
+      if (tab === 'Insert') expect(tool('Export Word')).toBeUndefined();
     }
     expect(document.body.textContent).not.toContain('Greyed tools come in later stages.');
     tabTo('Home');
@@ -1405,5 +1406,276 @@ describe('Specification page — Compliance sheet on the Review tab', () => {
     // Another project opened on this page starts with an empty submittal.
     render({ ...last, id: 'another-project' });
     expect(ticks().every((l) => !l.querySelector('input')!.checked)).toBe(true);
+  });
+});
+
+describe('Specification page — live clause references', () => {
+  const refCard = () => document.querySelector<HTMLElement>('section[aria-label="Clause reference"]');
+  const refInput = () => refCard()!.querySelector<HTMLInputElement>('input[aria-label="Find a clause"]')!;
+  const refOptions = () => [...refCard()!.querySelectorAll<HTMLButtonElement>('[role="option"]')];
+  const cardBtn = (prefix: string) => [...refCard()!.querySelectorAll<HTMLButtonElement>('.spx-blk-tools button')].find((b) => b.textContent!.startsWith(prefix))!;
+  const typeSearch = (v: string) => {
+    const inp = refInput();
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(inp, v);
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  };
+
+  it('Insert tab has References group first and no Output group; File, Specification and Review keep Output', () => {
+    render(sampleProject);
+    tabTo('Insert');
+    const groups = [...document.querySelectorAll('.prb-group')].map((g) => g.getAttribute('aria-label'));
+    expect(groups[0]).toBe('References');
+    expect(groups).not.toContain('Output');
+    expect(tool('Export Word')).toBeUndefined();
+    expect(tool('Export PDF')).toBeUndefined();
+    expect(tool('Clause reference').getAttribute('aria-pressed')).toBe('false');
+    press('Clause reference');
+    expect(tool('Clause reference').getAttribute('aria-pressed')).toBe('true');
+    expect(refCard()).not.toBeNull();
+    for (const t of ['File', 'Specification', 'Review']) {
+      tabTo(t);
+      expect([...document.querySelectorAll('.prb-group')].map((g) => g.getAttribute('aria-label'))).toContain('Output');
+    }
+  });
+
+  it('disabled states without a text clause, open note wording, search, 60-row cap, keyboard and double-click, Esc and Close', () => {
+    const bigSpec = {
+      title: 'Big spec',
+      sections: [{
+        id: 'S1', title: 'General', included: true,
+        clauses: [
+          { id: 'C1', kind: 'clause' as const, text: 'Alpha clause.' },
+          { id: 'C2', kind: 'note' as const, text: 'A note line.' },
+          { id: 'T1', kind: 'table' as const, text: 'Board table', table: { rows: [['A', 'B']] } },
+          ...Array.from({ length: 65 }, (_, i) => ({ id: `K${i + 1}`, kind: 'clause' as const, text: `Extra item ${i + 1}.` }))
+        ]
+      }]
+    };
+    render({ ...sampleProject, spec: bigSpec });
+    tabTo('Insert');
+    press('Clause reference');
+    // No clause open: Insert and Number only disabled
+    expect(refCard()!.textContent).toContain('Click the clause it goes in first.');
+    expect(cardBtn('Insert').disabled).toBe(true);
+    expect(cardBtn('Number only').disabled).toBe(true);
+    // Capped at 60 rows with total count note
+    expect(refOptions()).toHaveLength(60);
+    expect(refCard()!.textContent).toContain('60 of 68 shown: type more to find it.');
+
+    // Selecting a table keeps Insert disabled
+    act(() => lines()[2].click());
+    expect(refCard()!.textContent).toContain('Click the clause it goes in first.');
+    expect(cardBtn('Insert').disabled).toBe(true);
+
+    // Selecting a note enables Insert and omits "Now in ..."
+    act(() => lines()[1].click());
+    expect(refCard()!.textContent).toContain('Goes in where the cursor is, and follows the clause when the numbers change.');
+    expect(refCard()!.textContent).not.toContain('Now in');
+    expect(cardBtn('Insert').disabled).toBe(false);
+
+    // Selecting clause 1.1 shows "Now in clause 1.1." and omits C1 from the list
+    act(() => lines()[0].click());
+    expect(refCard()!.textContent).toContain('Now in clause 1.1.');
+    expect(refOptions().some((o) => o.textContent!.includes('Alpha clause.'))).toBe(false);
+
+    // Multi-word case-insensitive search (across number + text) + no match
+    typeSearch('1.13 extra');
+    expect(refOptions()).toHaveLength(1);
+    expect(refOptions()[0].textContent).toContain('Extra item 12.');
+    typeSearch('nothing matches this');
+    expect(refOptions()).toHaveLength(0);
+    expect(refCard()!.textContent).toContain('No clause found.');
+    expect(cardBtn('Insert').disabled).toBe(true);
+
+    // ArrowDown, ArrowUp + Enter insert chosen row; double-click inserts too
+    typeSearch('extra 1');
+    act(() => { refInput().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true })); });
+    expect(refOptions()[1].getAttribute('aria-selected')).toBe('true');
+    act(() => { refInput().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+    expect(spec().sections[0].clauses[0].text).toContain('{{ref.K2}}');
+    act(() => { refInput().dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true })); });
+    expect(refOptions()[0].getAttribute('aria-selected')).toBe('true');
+    act(() => { refOptions()[0].dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); });
+    expect(spec().sections[0].clauses[0].text).toContain('{{ref.K1}}');
+
+    // Esc closes; reopen and Close button closes
+    act(() => { refInput().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+    expect(refCard()).toBeNull();
+    press('Clause reference');
+    expect(refCard()).not.toBeNull();
+    act(() => cardBtn('Close').click());
+    expect(refCard()).toBeNull();
+  });
+
+  it('inserts full reference and number-only at the cursor (two inserts in a row), keeping the card open', () => {
+    const d = {
+      title: 'Spec',
+      sections: [{
+        id: 'S1', title: 'General', included: true,
+        clauses: [
+          { id: 'C1', kind: 'clause' as const, text: 'See  here.' },
+          { id: 'C2', kind: 'clause' as const, text: 'Switchgear.' },
+          { id: 'C3', kind: 'clause' as const, text: 'Cables.' }
+        ]
+      }]
+    };
+    render({ ...sampleProject, spec: d });
+    act(() => lines()[0].click());
+    const ta = document.querySelector<HTMLTextAreaElement>('.spx-line textarea')!;
+    act(() => { ta.value = 'See  here.'; ta.setSelectionRange(4, 4); ta.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); });
+    tabTo('Insert');
+    press('Clause reference');
+    // Pick Switchgear (1.2) and insert text, then pick Cables (1.3) and insert Number only right after it
+    act(() => refOptions().find((o) => o.textContent!.includes('Switchgear'))!.click());
+    expect(cardBtn('Insert').textContent).toBe('Insert “clause 1.2”');
+    act(() => cardBtn('Insert').click());
+    expect(refCard()).not.toBeNull();
+    act(() => refOptions().find((o) => o.textContent!.includes('Cables'))!.click());
+    act(() => cardBtn('Number only').click());
+    expect(refCard()).not.toBeNull();
+    expect(spec().sections[0].clauses[0].text).toBe('See {{ref.C2}}{{ref.C3.no}} here.');
+    // Leave edit mode and verify on-page rendering
+    act(() => lines()[1].click());
+    const refSpans = [...document.querySelectorAll<HTMLSpanElement>('.spx-paper .spx-r')];
+    expect(refSpans.map((s) => s.textContent)).toEqual(['clause 1.2', '1.3']);
+    expect(refSpans[0].title).toBe('Reference: follows the clause number');
+  });
+
+  it('typing left unsaved for the search box is saved, and the cursor stays in the search box', () => {
+    render({ ...sampleProject, spec: { title: 'Spec', sections: [{ id: 'S1', title: 'General', included: true, clauses: [{ id: 'C1', kind: 'clause' as const, text: 'See ' }, { id: 'C2', kind: 'clause' as const, text: 'Switchgear.' }] }] } });
+    tabTo('Insert');
+    press('Clause reference');
+    act(() => lines()[0].click());
+    const ta = document.querySelector<HTMLTextAreaElement>('.spx-line textarea')!;
+    const search = refCard()!.querySelector<HTMLInputElement>('input[type="search"]')!;
+    act(() => { ta.focus(); ta.value = 'As shown in '; ta.setSelectionRange(12, 12); });
+    act(() => search.focus());
+    expect(spec().sections[0].clauses[0].text).toBe('As shown in ');
+    expect(document.activeElement).toBe(search);
+    act(() => cardBtn('Insert').click());
+    expect(spec().sections[0].clauses[0].text).toBe('As shown in {{ref.S1}}');
+    // Back in the clause, the next insert goes on from there.
+    expect(document.activeElement).toBe(document.querySelector('.spx-line textarea'));
+  });
+
+  it('strip, side list, library preview and check filter handle references; delete warns only when referenced', () => {
+    const d = {
+      title: 'Spec',
+      sections: [
+        { id: 'S1', title: 'General', included: true, clauses: [
+          { id: 'C1', kind: 'clause' as const, text: 'Project {{project.name}}; see {{ref.C2}}, {{ref.X1}} and {{ref.GONE}}.' },
+          { id: 'C2', kind: 'clause' as const, text: 'Target clause.' },
+          { id: 'C3', kind: 'clause' as const, text: 'Unreferenced clause.' }
+        ] },
+        { id: 'S2', title: 'Unticked sec', included: false, clauses: [{ id: 'X1', kind: 'clause' as const, text: 'Off.' }] },
+        { id: 'S3', title: 'Referenced sec', included: true, clauses: [{ id: 'R1', kind: 'clause' as const, text: 'Inside.' }] },
+        { id: 'S4', title: 'Other', included: true, clauses: [{ id: 'O1', kind: 'clause' as const, text: 'See {{ref.S3}} and {{ref.R1}}.' }] }
+      ]
+    };
+    render({ ...sampleProject, spec: d });
+    // Strip counts only project values (1), not references, and shows 2 references to look at
+    const strip = document.querySelector('.spx-strip')!.textContent!;
+    expect(strip).toContain('1 project values');
+    expect(strip).toContain('2 references to look at');
+    expect(document.querySelector('.spx-strip .bad')!.textContent).toBe('2 references to look at');
+    // Broken ref span has REFERENCE REQUIRED and the right title
+    const brokenSpan = document.querySelector<HTMLSpanElement>('.spx-paper .spx-m')!;
+    expect(brokenSpan.textContent).toBe('REFERENCE REQUIRED');
+    expect(brokenSpan.title).toBe('The clause it refers to was deleted or is not included');
+    // Side list leaves references out
+    const sideCard = document.querySelector<HTMLElement>('section[aria-label="Project fields in this section"]')!;
+    expect(sideCard.textContent).toContain('Project name');
+    expect(sideCard.textContent).not.toContain('ref.');
+
+    // Save C1 as template and inspect clause library preview -> shows [reference]
+    act(() => lines()[0].click());
+    tabTo('File');
+    press('Save as template');
+    const nameInp = document.querySelector<HTMLInputElement>('section[aria-label="Save as template"] input')!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(nameInp, 'Ref clause');
+      nameInp.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const saveBtn = [...document.querySelectorAll<HTMLButtonElement>('section[aria-label="Save as template"] button')].find((b) => b.textContent === 'Save template')!;
+    act(() => saveBtn.click());
+    const libBtn = document.querySelector<HTMLButtonElement>('section[aria-label="Clause library"] .spx-lib-name')!;
+    act(() => libBtn.click());
+    expect(document.querySelector('.spx-lib-prev')!.textContent).toContain('[reference]');
+
+    // Check specification: References filter after Missing data, kind label Reference, Tick section fix works
+    tabTo('Review');
+    press('Check specification');
+    const checkCard = document.querySelector<HTMLElement>('section[aria-label="Check of the specification"]')!;
+    const filters = [...checkCard.querySelectorAll<HTMLButtonElement>('.spx-blk-tools button')].map((b) => b.textContent);
+    expect(filters.indexOf('References 2')).toBe(filters.indexOf('Missing data 0') + 1);
+    act(() => [...checkCard.querySelectorAll<HTMLButtonElement>('.spx-blk-tools button')].find((b) => b.textContent === 'References 2')!.click());
+    const rows = [...checkCard.querySelectorAll('table tr')].slice(1);
+    expect(rows).toHaveLength(2);
+    expect(rows[0].children[1].textContent).toBe('Reference');
+    // Tick section fix reduces broken references to 1
+    const tickBtn = [...checkCard.querySelectorAll<HTMLButtonElement>('button.spx-fix')].find((b) => b.textContent === 'Tick section')!;
+    act(() => tickBtn.click());
+    expect(document.querySelector('.spx-strip .bad')!.textContent).toBe('1 reference to look at');
+
+    // Deleting an unreferenced clause emits no status message; deleting a referenced clause emits the warning
+    tabTo('Home');
+    status.length = 0;
+    act(() => lines()[2].click());
+    press('Delete clause');
+    expect(status).toEqual([]);
+    act(() => lines()[1].click());
+    press('Delete clause');
+    expect(status[status.length - 1]).toBe('Clause deleted — 1 reference to it now shows REFERENCE REQUIRED (undo to return)');
+
+    // Deleting a section referenced (both section id and clause id) emits Section deleted warning
+    clickSection('Referenced sec');
+    tabTo('File');
+    status.length = 0;
+    press('Delete section');
+    expect(status[status.length - 1]).toBe('Section deleted — 2 references to it now show REFERENCE REQUIRED (undo to return)');
+  });
+
+  it('cut then paste of a whole line keeps its id so references stay good; copy or second paste gets a new id', () => {
+    const origClipboard = navigator.clipboard;
+    Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+    try {
+      const d = {
+        title: 'Spec',
+        sections: [
+          { id: 'S1', title: 'First', included: true, clauses: [
+            { id: 'C1', kind: 'clause' as const, text: 'See {{ref.C2}}.' },
+            { id: 'C2', kind: 'clause' as const, text: 'Moveable clause.' }
+          ] },
+          { id: 'S2', title: 'Second', included: true, clauses: [
+            { id: 'C3', kind: 'clause' as const, text: 'Anchor.' }
+          ] }
+        ]
+      };
+      render({ ...sampleProject, spec: d });
+      // Cut whole line C2 from S1
+      act(() => lines()[1].click());
+      press('Cut');
+      expect(spec().sections[0].clauses.map((c) => c.id)).toEqual(['C1']);
+      // Paste into S2 -> keeps id C2 so C1 now reads "See clause 2.2."
+      clickSection('Second');
+      press('Paste');
+      expect(spec().sections[1].clauses.map((c) => c.id)).toEqual(['C3', 'C2']);
+      expect(specView(spec(), sampleProject).broken).toEqual([]);
+      expect(specView(spec(), sampleProject).blocks[0].lines[0].runs[1]).toMatchObject({ value: 'clause 2.2' });
+      // Second paste gets a new id (C2 is already in the document)
+      press('Paste');
+      expect(spec().sections[1].clauses).toHaveLength(3);
+      expect(spec().sections[1].clauses[2].id).not.toBe('C2');
+      // Copy then paste always gets a new id
+      act(() => lines()[1].click());
+      press('Copy');
+      press('Paste');
+      expect(spec().sections[1].clauses).toHaveLength(4);
+      expect(new Set(spec().sections[1].clauses.map((c) => c.id)).size).toBe(4);
+    } finally {
+      Object.defineProperty(navigator, 'clipboard', { value: origClipboard, configurable: true });
+    }
   });
 });
