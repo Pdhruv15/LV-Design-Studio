@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.671', date: '2026-12-25',
+    items: [
+      { title: 'Circuits: other cables touching this one', text: 'On the cable tab of the circuit form, type how many loaded cables of other circuits lie against this one. The cable rating, the checks and automatic sizing use the grouping factor shown under the field. A circuit on a cable tray route keeps the factor of its route.' }
+    ]
+  },
+  {
     version: '2.668', date: '2026-12-26',
     items: [
       { title: 'Specification: Check specification', text: 'Check specification on the Review tab lists what to look at in one place: ratings typed in the wording that no equipment in the project has, project values that are not set, and sections that do not match the project. Click a row to open its clause. A typed rating can be replaced by the project value with one click, and Undo takes it back. Nothing is changed by itself.' }
