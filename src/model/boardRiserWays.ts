@@ -4,7 +4,7 @@ import { breakerTypeOf } from '../calc/earthing';
 import { runsOf } from '../calc/electrical';
 import { isScheduleCircuit, type PhaseKw } from '../calc/loadSchedule';
 import { boardOf, feedersOn } from '../calc/network';
-import { add, connectedPhaseKw, panelDf, panelSummary, sum, ZERO } from '../calc/panelDemand';
+import { add, connectedPhaseKw, panelDf, panelSummary, runningPhaseKw, sum, ZERO } from '../calc/panelDemand';
 import { STANDARD_ICU_KA } from '../calc/sizing';
 import { downstreamSummary } from '../diagram/riserLayout';
 import { findFloor } from './levels';
@@ -223,7 +223,7 @@ export function groupBoardWays(project: Project, boardId: string): BoardWaysGrou
         usedFeeders.add(f.id);
         const phases = connectedPhaseKw(project, toBoard.id);
         const tclKw = sum(phases);
-        const mdlKw = tclKw * df;
+        const mdlKw = sum(runningPhaseKw(project, toBoard.id)) * df;
         const boardMdlKw = panelSummary(project, toBoard).mdlKw;
         const lvl = findFloor(project.building, toBoard.level);
         const floorLabel = lvl?.tag ?? fr.floor.name;
@@ -252,7 +252,7 @@ export function groupBoardWays(project: Project, boardId: string): BoardWaysGrou
 
     const phases = tapOffs.reduce((acc, t) => add(acc, t.phases), ZERO);
     const tclKw = sum(phases);
-    const mdlKw = tclKw * df;
+    const mdlKw = tapOffs.reduce((a, t) => a + t.mdlKw, 0);
     const breakerDevice = riserIncomerBreakerType(project, r);
     const breakerRatingA = result.feederBreakerA;
     const faultKa = result.faultKa !== undefined

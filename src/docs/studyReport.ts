@@ -1,3 +1,4 @@
+import { runningKw } from '../calc/circuitDuty';
 import { centreFigures } from './figureColumns';
 import { pageTitleBlock } from './sldSheet';
 import { factorsText } from '../calc/installation';
@@ -806,7 +807,7 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
     const par = parallelOperation(p).filter((g) => g.boards.some((id) => scope.ids.has(id)));
     // Extension of an existing installation (and a shared supply): only the boards and RMUs of this scope.
     const ex = p.boards.some((b) => b.existing) ? existingChecks(p, data.results).filter((c) => c.kind === 'rmu' ? p.boards.some((b) => b.rmu?.trim() === c.id && scope.ids.has(b.id)) : c.kind === 'feeder' ? scope.ids.has(p.feeders.find((f) => f.id === c.id)?.boardId ?? '') : scope.ids.has(c.id.split(':')[0])) : [];
-    const txStatus = (r: TxRow): Status => (r.adequate === false ? 'bad' : r.outage && !r.outage.ok ? 'warn' : r.checks && (r.checks.icuOk === false || r.checks.busbarOk === false) ? 'warn' : 'ok');
+    const txStatus = (r: TxRow): Status => (r.adequate === false ? 'bad' : (r.outage && !r.outage.ok) || (r.fire && !r.fire.ok) ? 'warn' : r.checks && (r.checks.icuOk === false || r.checks.busbarOk === false) ? 'warn' : 'ok');
     // A generator demand above the largest standard set is a failure, never left out.
     const genNeeded = gen.demandKw > 0 || gen.recommendedKva !== undefined;
     const genTooBig = genNeeded && gen.recommendedKva === undefined;
@@ -825,6 +826,7 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
       method: [
         `Transformer per main board: demand${pfcTaken ? ' (after planned PFC)' : ''} × (1 + ${set.futureGrowthPct} % growth) ÷ ${set.transformerMaxLoadingPct} % design loading, next ${sizeListDesc}; typical IEC 60076-5 impedance (${mvNetworkText(p) ? 'behind grid source impedance' : 'infinite MV source'}).`,
         ...(tx.some((r) => r.outage) ? [`Coupler outage check: single transformer carries both boards up to ${plan.emergencyLoadingPct} %.`] : []),
+        ...(tx.some((r) => r.fire) ? ['In a fire: the fire loads in full on top of the normal demand, against the transformer rating.'] : []),
         ...(par.length ? ['Parallel transformers (IEC 60076-8): load shared by kVA ÷ uk %; same vector group required, uk % within 10 %, ratings within 2 : 1.'] : []),
         ...(ex.length ? ['Existing installation and shared supply: recorded MD and other buildings\' allocations cover existing load; new load added on top within design loading.'] : []),
         ...(genNeeded ? [`Standby generator: running kVA and kW at ${set.generatorMaxLoadingPct} % loading (0.8 PF), checked for largest motor start dip ≤ ${MOTOR_START_DIP_LIMIT_PCT} % (X′d ${GENERATOR_XD_TRANSIENT_PCT} %).`] : [])
@@ -853,12 +855,14 @@ function baseSection(key: StudyReportKind, data: CalcData, scope: Scope): Sectio
           rows: ex.map((c) => [c.item, c.value, c.limit, c.result, S(c.status)]) }] : []),
         ...(tx.some((r) => r.outage) ? [{ title: 'Bus coupler — one transformer out', headers: ['Transformer', 'Also carries', 'Load (kVA)', 'Of its rating (%)', 'Result'],
           rows: tx.filter((r) => r.outage).map((r) => [r.board.id, r.outage!.with, fig.power(r.outage!.kva), r.outage!.pctOfRecommended !== undefined ? fig.loading(r.outage!.pctOfRecommended) : '—', S(r.outage!.ok ? 'ok' : 'warn')]) }] : []),
+        ...(tx.some((r) => r.fire) ? [{ title: 'Supply in a fire', headers: ['Transformer', 'Fire loads (kW)', 'Load (kVA)', 'Of its rating (%)', 'Result'],
+          rows: tx.filter((r) => r.fire).map((r) => [r.board.id, fig.power(r.fire!.fireKw), fig.power(r.fire!.kva), r.fire!.pct !== undefined ? fig.loading(r.fire!.pct) : '—', S(r.fire!.ok ? 'ok' : 'warn')]) }] : []),
         ...(mvSrcTable ? [mvSrcTable] : []),
         ...(mvChk.table ? [mvChk.table] : []),
         ...(genNeeded ? [
           { title: `Standby generator — loads${genScope}`, headers: ['Board / circuit', 'Share (%)', 'Demand (kW)', 'Reactive (kvar)'],
             rows: [...gen.picks.filter((x) => !x.within && x.pct > 0).map((x) => [x.board.id + (x.auto === 'emdb' ? ' (EMDB)' : x.auto === 'standby' ? ' (ATS)' : ''), x.pct, fig.power(x.kw), fig.power(x.kvar)]),
-              ...gen.circuits.map((f) => [`${f.id} ${f.name} (essential circuit)`, 100, fig.power(f.loadKw * f.demandFactor), '—'])] },
+              ...gen.circuits.map((f) => [`${f.id} ${f.name} (essential circuit)`, 100, fig.power(runningKw(f)), '—'])] },
           { title: 'Standby generator — size', headers: ['Item', 'Value'],
             rows: [
               ['Running demand', `${fig.power(gen.demandKw)} kW · ${fig.power(gen.demandKva)} kVA`],

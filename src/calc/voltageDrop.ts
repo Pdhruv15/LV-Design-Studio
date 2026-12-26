@@ -1,3 +1,4 @@
+import { cableView, dutyOf } from './circuitDuty';
 import { cables, getCable, resolveCable } from './cableTable';
 import { feederVoltageV } from './boardVoltage';
 import { feederFamily } from './cableFamily';
@@ -104,7 +105,7 @@ export function vdRow(project: Project, f: Feeder): VdRow {
     toBoard,
     toName: toBoard ? toBoard.id : f.name || f.id,
     toType: toBoard ? toBoard.kind ?? 'DB' : isMotor(f) ? `${typeLabel(f)} (${starterInfo(starterOf(f)).short})` : typeLabel(f),
-    loadKw: f.feedsBoardId ? boardDemandKw(project, f.feedsBoardId) : validLoadKw(f.loadKw) * validLoadKw(f.demandFactor),
+    loadKw: f.feedsBoardId ? boardDemandKw(cableView(project), f.feedsBoardId) : dutyOf(f) === 'always' ? validLoadKw(f.loadKw) * validLoadKw(f.demandFactor) : validLoadKw(f.loadKw),
     scheduleCircuits: f.feedsBoardId ? scheduleCircuits(project, f.feedsBoardId).length : 0,
     pf,
     ib,

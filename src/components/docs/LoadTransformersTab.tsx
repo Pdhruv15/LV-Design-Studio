@@ -1,7 +1,6 @@
-import { useState } from 'react';
 import { CheckedNum } from '../ui';
 import { laSizeList, txSizesOf, type LaResult, type LaSupply, type LaTxStage, type LoadAssessment } from '../../calc/loadAssessment';
-import { txStage, txStageTsv, type TxOption } from '../../calc/laTransformers';
+import { txStage, type TxOption } from '../../calc/laTransformers';
 import { txSizeChoices, type TxSizeList } from '../../calc/sizeLists';
 
 const f0 = (v: number | undefined) => (v === undefined ? '—' : v.toLocaleString('en-US', { maximumFractionDigits: 0 }));
@@ -15,20 +14,17 @@ const RESULT: Record<TxOption['result'], string> = { 'no-size': 'No size on the 
 export function LoadTransformersTab({ a, r, onChange }: { a: LoadAssessment; r: LaResult; onChange: (a: LoadAssessment) => void }) {
   const x = txStage(a, r);
   const sup = a.supply, st = a.txStage ?? {};
-  const [copied, setCopied] = useState(false);
   const setSup = (p: Partial<LaSupply>) => onChange({ ...a, supply: { ...sup, ...p } });
   const setStage = (p: Partial<LaTxStage>) => onChange({ ...a, txStage: { ...st, ...p } });
-  const copy = () => { void navigator.clipboard?.writeText(txStageTsv(x)).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }).catch(() => undefined); };
   const list = laSizeList(sup);
   const maxChoices = [...new Set([...txSizesOf(sup), sup.maxTxKva])].sort((p, q) => p - q);
   const sizeText = (() => { const l = txSizesOf(sup); return l.length ? `${f0(l[0])} – ${f0(l[l.length - 1])} kVA` : 'no sizes'; })();
-  const basis = (label: string, cell: React.ReactNode, note = '') => <tr><td className="l">{label}</td><td className="l">{cell}</td><td className="l" colSpan={2}>{note}</td></tr>;
+  const basis = (label: string, cell: React.ReactNode, note = '') => <tr><td className="l">{label}</td><td className="l">{cell}</td><td className="l" colSpan={2} style={{ whiteSpace: 'normal' }}>{note}</td></tr>;
   const chosen = x.chosen !== undefined ? x.options[x.chosen - 1] : undefined;
   return (
     <div>
-      <div style={{ marginBottom: 6 }}><button className="chip" onClick={copy} title="Copies the options table as tab-separated text: paste it into Excel">{copied ? 'Copied' : 'Copy as Excel'}</button></div>
-      <table className="lg-table" style={{ maxWidth: 760 }}>
-        <thead><tr><th>Setting</th><th>Value</th><th colSpan={2}>Note</th></tr></thead>
+      <table className="lg-table lg-cells" style={{ maxWidth: 760 }}>
+        <thead><tr><th>Setting</th><th style={{ minWidth: 265 }}>Value</th><th colSpan={2}>Note</th></tr></thead>
         <tbody>
           {basis('Site maximum demand', <b>{f0(x.mdKva)} kVA</b>, 'from the site load summary')}
           {basis('Maximum loading of a transformer', <CheckedNum value={sup.maxLoadingPct} shown={String(sup.maxLoadingPct)} width={58} rule={{ min: 1, max: 100 }} onSet={(v) => setSup({ maxLoadingPct: v })} />, '% · duty units are loaded to this at the maximum demand')}
@@ -42,8 +38,8 @@ export function LoadTransformersTab({ a, r, onChange }: { a: LoadAssessment; r: 
         </tbody>
       </table>
       <div style={{ overflowX: 'auto', marginTop: 10 }}>
-        <table className="lg-table">
-          <thead><tr><th>Option</th><th>Duty units</th><th>Size needed kVA</th><th>Size on list kVA</th><th>Installed kVA (duty)</th><th>Capacity at {f0(x.loadingPct)} % kVA</th><th>Loading at max demand</th><th>Loading, one duty unit out</th><th>Rated current A</th><th>Impedance %</th><th>Fault level kA (one unit)</th><th>Result</th><th>Use</th></tr></thead>
+        <table className="lg-table lg-cells">
+          <thead><tr><th>Option</th><th>Duty units</th><th>Size needed kVA</th><th>Size on list kVA</th><th>Installed kVA (duty)</th><th>Capacity at {f0(x.loadingPct)} % kVA</th><th>Loading at max demand</th><th>Loading, one duty unit out</th><th>Rated current A</th><th>Impedance %</th><th>Fault level kA (one unit)</th><th>Result</th><th style={{ minWidth: 100 }}>Use</th></tr></thead>
           <tbody>
             {x.options.map((o) => (
               <tr key={o.duty} className={o.duty === x.chosen ? 'lg-gv' : undefined}>
