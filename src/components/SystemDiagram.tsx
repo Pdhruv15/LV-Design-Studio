@@ -2717,7 +2717,10 @@ export default function SystemDiagram({
             }
           } else {
             const bn = layout.boards.find((n) => n.board.id === a.target);
-            if (bn) { ax = bn.x + (a.dir.endsWith('e') ? 62 : -62); ay = bn.busY - 40; }
+            const east = a.dir.endsWith('e');
+            // A panel's box: its side. A framed board: its incoming line, or from the right its busbar, clear of the text beside the line.
+            if (bn?.boxed) { ax = bn.x + (east ? 62 : -62); ay = bn.busY - 40; }
+            else if (bn) { ax = east ? Math.min(bn.x + 62, bn.busX2) : bn.x; ay = east ? bn.busY - 3 : bn.busY - 40; }
           }
           if (ax === undefined || ay === undefined) return null;
           const L = a.len ?? 80;
