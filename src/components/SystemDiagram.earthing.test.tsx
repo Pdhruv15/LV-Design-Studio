@@ -115,6 +115,33 @@ describe('SLD main earth-pit arrangement', () => {
     expect(draw(sampleProject).querySelector('.earth-pit[data-board-id="MDB-1"] .earth-pit-zone')).toBeNull();
   });
 
+  it('keeps the unframed pits clear of the board\'s dashed frame, and the MET bar clear of the incomer', () => {
+    for (const pits of [1, 2, 3]) {
+      const host = draw({ ...newProject('New'), boards: [{ ...root('MDB-1'), earthing: { pits } } as Board], feeders: [], ties: [] });
+      const n = (el: Element, a: string) => Number(el.getAttribute(a));
+      const earth = host.querySelector('.earth-pit')!, frame = host.querySelector('.board-frame .frame-ln')!;
+      const zone = earth.querySelector('.earth-pit-zone')!, met = earth.querySelector('.met-bar')!;
+      expect(earth.querySelectorAll('.earth-electrode')).toHaveLength(pits);
+      expect(n(frame, 'x') - n(zone, 'x') - n(zone, 'width')).toBeGreaterThanOrEqual(12);
+      const incomerX = n(host.querySelector('.board-sym g.iec')!, 'data-sym-x');
+      expect(incomerX - n(met, 'x2')).toBeGreaterThanOrEqual(30);
+      const label = [...earth.querySelectorAll('text')].find((t) => t.textContent === 'MET')!;
+      expect(n(label, 'x') - textWidth('MET', 8, true)).toBeGreaterThan(n(frame, 'x'));
+    }
+  });
+
+  it('shares one RMU tag between its transformers on the LV tab, on a branch line to each', () => {
+    const p: Project = { ...newProject('New'), boards: ['MDB-1', 'MDB-2', 'MDB-3'].map((id, i) => ({ ...root(id), rmu: i < 2 ? 'RMU-1' : 'RMU-2', substation: 'SS-1' })), feeders: [], ties: [] };
+    const host = document.createElement('div');
+    host.innerHTML = renderToStaticMarkup(<SystemDiagram project={p} calcProject={p} results={[]} lvSide selectedFeederId={null} selectedBoardId={null} onSelectFeeder={noop} onSelectBoard={noop} onDrawing={noop} />);
+    expect([...host.querySelectorAll('.mv-from text')].map((t) => t.textContent)).toEqual(['From RMU-1 · SS-1', 'From RMU-2 · SS-1']);
+    const drops = [...host.querySelectorAll('g.tx > line.mv')].map((l) => [Number(l.getAttribute('x1')), Number(l.getAttribute('y1'))]);
+    const [, y, x1, , x2] = /V([\d.]+) M([\d.]+) ([\d.]+) H([\d.]+)$/.exec(host.querySelector('.mv-branch')!.getAttribute('d')!)!.map(Number);
+    expect(host.querySelectorAll('.mv-branch')).toHaveLength(1);
+    expect(drops.slice(0, 2)).toEqual([[x1, y], [x2, y]]);
+    expect(drops[2][1]).toBe(50);
+  });
+
   it('gives a new project\'s lone DEWA main board its earth detail in a band clear of the incomer', () => {
     const project = newProject('New');
     const host = draw(project);

@@ -23,7 +23,7 @@ import { BUSWAY_BOX_DY, DEWA_EXTRA_Y, ELCB_ROW, LEAF_W, NAME_BOX_GAP, NAME_BOX_M
 import MvRing from '../diagram/MvRing';
 import MvSwitchboard from '../diagram/MvSwitchboard';
 import { PS_FOOT } from '../diagram/mvPrimaryGeom';
-import { MV_DY, drawsRing, mvFeedText, mvGeometry, mvLeads, mvPlan, mvSwitchboardDy, onMvSide, sourceLabels, type MvGeom } from '../diagram/mvArrangement';
+import { MV_DY, drawsRing, mvFeedGroups, mvFeedText, mvGeometry, mvLeads, mvPlan, mvSwitchboardDy, onMvSide, sourceLabels, type MvGeom } from '../diagram/mvArrangement';
 import { mvBusFaults, mvSwitchboardGeom, type MvSwitchboardGeom } from '../diagram/mvSwitchboardLayout';
 import { partKey } from '../diagram/mvShow';
 import { panelSummary } from '../docs/mdSheet';
@@ -124,6 +124,8 @@ export function plannedEarthPits(project: Project): Map<string, string[]> {
  * (mvPlan, from the whole project when only part of it is drawn); once RMUs or substations are
  * named, the ring arrangement (mvRing) is drawn above them: the transformers drop by MV_DY and the
  * main boards by that and the room for the substation frame's bottom line. */
+/** The LV tab: the height of the branch line from a shared tag to its transformers. */
+const MV_BRANCH_Y = 60;
 /** The width of the LV tab's "From …" tag. */
 const mvTagWidth = (text: string) => textWidth(text, 11, true) + 16;
 
@@ -276,7 +278,10 @@ const electrodeNote = (el: number) => [`MIN. ${el} m ELECTRODE WITH`, 'INSPECTIO
 const EARTH_TL_IN = 50;
 /** An unframed detail's last pit stands this far left of the incomer line: clear of the test link,
  * and outside the dashed frame of a DEWA board with no outgoing ways (which holds the MET). */
-const EARTH_PITS_IN = 96;
+const EARTH_PITS_IN = 112;
+/** An unframed detail's MET bar: from and to this far left of the incomer line. Short, under the conductor from its test
+ * link, so it stands clear of the incomer and does not read as a busbar cut off at the breaker. */
+const MET_FROM = 58, MET_TO = 30;
 /** An unframed detail's dashed earth-pit location frame: this far either side of the outer pits,
  * clear of their earth symbols and spacing label, and left of the MET label. */
 const PIT_ZONE_PAD = 11;
@@ -681,6 +686,8 @@ export default function SystemDiagram({
   }, [whole, sc, vd, ms, layers?.fault]);
   const stubTies = !!shown && !shown.overview;
   const { layout, earthLead, mvRing, mvSwb, swbDy, tieStubs } = useMemo(() => sldLayout(pitsProject, true, cableRefs, 0, earthPits, !!layers?.location, whole, stubTies, lvSide), [lvSide, pitsProject, cableRefs, earthPits, layers?.location, whole, stubTies]);
+  const feedGroups = useMemo(() => (lvSide ? mvFeedGroups(whole, layout.roots) : []), [lvSide, whole, layout]);
+  const sharedFeed = useMemo(() => new Set(feedGroups.filter((g) => g.roots.length > 1).flatMap((g) => g.roots.map((r) => r.board.id))), [feedGroups]);
   // The ring arrangement (and MV switchboard, when drawn) draws the transformers and every main board's supply rows this much lower.
   const mvDy = (mvRing ? MV_DY : 0) + swbDy;
   // Without it, one 11 kV line over the main boards on the 11 kV side, the utility above their middle.
@@ -1689,22 +1696,7 @@ export default function SystemDiagram({
         })() : (
           <g key={`tx-${r.board.id}`} className={`tx${r.board.existing ? ' existing' : ''}`} data-lv-id={`board:${r.board.id}`} data-drop={mvRing ? `tx:${r.board.id}` : undefined} onDoubleClick={edit(onEditBoard, r.board.id)}>
             <title>Double-click to edit the transformer</title>
-            {lvSide && (() => {
-              const text = mvFeedText(whole, r.board), w = mvTagWidth(text);
-              const open = onOpenMv && screenMarks ? () => onOpenMv(r.board.id) : undefined;
-              return (
-                <g className={`mv-from${open ? ' link' : ''}`} {...(open ? {
-                  role: 'button', tabIndex: 0, 'aria-label': `${text}: open on MV`,
-                  onClick: (e: ReactMouseEvent) => { e.stopPropagation(); open(); }, onDoubleClick: (e: ReactMouseEvent) => e.stopPropagation(),
-                  onKeyDown: (e: ReactKeyboardEvent) => { if (e.key === 'Enter') { e.stopPropagation(); open(); } }
-                } : {})}>
-                  {open && <title>Click to open it on the MV tab</title>}
-                  <rect x={r.x - w / 2} y={26} width={w} height={24} rx={3} className="sym" />
-                  <text className="b" x={r.x} y={42} textAnchor="middle">{text}</text>
-                </g>
-              );
-            })()}
-            {!mvRing && <line x1={r.x} y1={50 + swbDy} x2={r.x} y2={78 + mvDy} className="ln mv" />}
+            {!mvRing && <line x1={r.x} y1={(sharedFeed.has(r.board.id) ? MV_BRANCH_Y : 50) + swbDy} x2={r.x} y2={78 + mvDy} className="ln mv" />}
             <Sym id="tx" x={r.x} y={92 + mvDy} s={SYM_SCALE.load} />
             <text className="b" x={r.x + 24} y={86 + mvDy}>{`${txName(whole, r.board.id) ?? 'Transformer'}${r.board.existing ? ' — EXISTING' : ''}`}</text>
             <text className="m" x={r.x + 24} y={100 + mvDy}>
@@ -1728,6 +1720,26 @@ export default function SystemDiagram({
             })()}
           </g>
         ))}
+
+        {/* The LV tab: a tag over each transformer names what feeds it; transformers on one RMU share the tag, on a branch line. */}
+        {feedGroups.map(({ text, roots }) => {
+          const w = mvTagWidth(text), first = roots[0], x1 = first.x, x2 = roots[roots.length - 1].x, cx = (x1 + x2) / 2;
+          const open = onOpenMv && screenMarks ? () => onOpenMv(first.board.id) : undefined;
+          return (
+            <g key={`mv-from-${first.board.id}`} className="tx">
+              {roots.length > 1 && <path d={`M${cx} 50 V${MV_BRANCH_Y} M${x1} ${MV_BRANCH_Y} H${x2}`} className="ln mv mv-branch" />}
+              <g className={`mv-from${open ? ' link' : ''}`} {...(open ? {
+                role: 'button', tabIndex: 0, 'aria-label': `${text}: open on MV`,
+                onClick: (e: ReactMouseEvent) => { e.stopPropagation(); open(); }, onDoubleClick: (e: ReactMouseEvent) => e.stopPropagation(),
+                onKeyDown: (e: ReactKeyboardEvent) => { if (e.key === 'Enter') { e.stopPropagation(); open(); } }
+              } : {})}>
+                {open && <title>Click to open it on the MV tab</title>}
+                <rect x={cx - w / 2} y={26} width={w} height={24} rx={3} className="sym" />
+                <text className="b" x={cx} y={42} textAnchor="middle">{text}</text>
+              </g>
+            </g>
+          );
+        })}
 
         {/* Main earthing: the transformer's neutral and body earths (separate pits, never joined) and
             the linked LV earth pits wired through a test link to the main board's MET. IEC 60364-5-54 / BS 7430. */}
@@ -1768,12 +1780,13 @@ export default function SystemDiagram({
           // Unframed, the test link stands left of the voltage label, and the last pit keeps clear of it.
           const testX = framed ? ox + detailW - 8 : r.x - EARTH_TL_IN;
           const pitPitch = pits > 1 ? Math.min(60, Math.max(24, (framed ? detailW - 28 : r.x - EARTH_PITS_IN - ox - 14) / (pits - 1))) : 0;
-          const pitStart = pits > 1 ? ox + 14 : ox + Math.min(35, detailW / 2);
+          const pitStart = pits > 1 ? ox + 14 : framed ? ox + Math.min(35, detailW / 2) : Math.min(ox + 35, r.x - EARTH_PITS_IN);
           const pitXs = Array.from({ length: pits }, (_, n) => pitStart + n * pitPitch);
           // MET: inside the main board frame, or (standard style and a DEWA main board with no
           // outgoing panels) under the detail, ending left of the incomer's result rows, and
           // dropped below the incomer's voltage label where it would run through it.
-          const metX1 = framed ? r.busX1 - 7 + nb.w + 13 : r.x - 58;
+          const metX1 = framed ? r.busX1 - 7 + nb.w + 13 : r.x - MET_FROM;
+          const metX2 = framed ? metX1 + 50 : r.x - MET_TO;
           const voltY = b.upstreamId ? undefined : r.headY - (supplyMode(b) === 'source' || supplyMode(b) === 'board' || supplyMode(b) === 'unset' ? 72 : 96); // as drawn at the root's head
           const metAt = oy + 90;
           const metY = framed ? y1 + 20 : voltY !== undefined && metAt > voltY - 13 && metAt < voltY + 5 ? voltY + 10 : metAt;
@@ -1879,7 +1892,7 @@ export default function SystemDiagram({
               <text x={ox} y={oy + noteY} className="acc-t" style={{ fontSize: 7.5 }} data-fit-width={detailW} data-dxf-max-width={detailW}>1C {mm}mm² CU/PVC</text>
               {electrodeNote(el).map((t, i) => <text key={i} x={ox} y={oy + noteY + 9 * (i + 1)} className="acc-t" style={{ fontSize: 7.5 }} data-fit-width={detailW} data-dxf-max-width={detailW}>{t}</text>)}
               {/* Main earthing terminal in the main board */}
-              <line x1={metX1} y1={metY} x2={metX1 + 50} y2={metY} className="ln met-bar" />
+              <line x1={metX1} y1={metY} x2={metX2} y2={metY} className="ln met-bar" />
               {framed
                 ? <text x={metX1 + 54} y={metY + 3} className="acc-t b">MET</text>
                 : <text x={metX1 - 4} y={metY + 3} textAnchor="end" className="acc-t b">MET</text>}
