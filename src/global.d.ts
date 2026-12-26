@@ -45,6 +45,8 @@ declare global {
         copyConfig?: (write: boolean) => Promise<void>;
         answer: (a: import('./model/liveLink').LiveAnswer) => Promise<void>;
         onRequest: (cb: (req: import('./model/liveLink').LiveRequest) => void) => () => void;
+        /** A request the AI program stopped waiting for (a change card to take down); missing in older desktop builds. */
+        onCancel?: (cb: (c: { id: number }) => void) => () => void;
         onStatus: (cb: (s: import('./model/liveLink').LiveStatus) => void) => () => void;
       };
       /** Recovery copy of unsaved work (missing in older desktop builds). */

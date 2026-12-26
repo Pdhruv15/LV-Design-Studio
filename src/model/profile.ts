@@ -52,6 +52,11 @@ export interface AppPrefs {
   cadKeys?: unknown;
   /** Live link (MCP plan step 5): `lvds mcp` may read the project open in the desktop app; absent = off. */
   liveLink?: boolean;
+  /** Live link, step 6: the AI program may also change the open project (a card waits for the engineer's press, or
+   * Auto); absent = off, it reads only. */
+  liveLinkChanges?: boolean;
+  /** Projects (by id) in Auto on this computer: the AI program's changes are applied without asking, deletes still ask. */
+  liveLinkAuto?: string[];
 }
 
 export interface Preferences {
@@ -72,6 +77,9 @@ export function loadPrefs(): Preferences {
     if (app.theme !== undefined && !THEMES.includes(app.theme)) delete app.theme;
     if (app.palette !== undefined && !PALETTES.includes(app.palette)) delete app.palette;
     if (app.liveLink !== true) delete app.liveLink;
+    if (app.liveLinkChanges !== true) delete app.liveLinkChanges;
+    if (!Array.isArray(app.liveLinkAuto)) delete app.liveLinkAuto;
+    else app.liveLinkAuto = app.liveLinkAuto.filter((id): id is string => typeof id === 'string');
     if (!Array.isArray(app.cadRibbonOrder)) delete app.cadRibbonOrder;
     else app.cadRibbonOrder = app.cadRibbonOrder.filter((id): id is string => typeof id === 'string');
     return { profile: v.profile ?? {}, defaults: v.defaults ?? {}, app };

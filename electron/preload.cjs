@@ -40,6 +40,11 @@ contextBridge.exposeInMainWorld('lvds', {
     status: () => ipcRenderer.invoke('live:status'),
     copyConfig: (write) => ipcRenderer.invoke('live:copyConfig', write),
     answer: (a) => ipcRenderer.invoke('live:answer', a),
+    onCancel: (cb) => {
+      const listener = (_evt, c) => cb(c);
+      ipcRenderer.on('live:cancel', listener);
+      return () => ipcRenderer.removeListener('live:cancel', listener);
+    },
     onRequest: (cb) => {
       const listener = (_evt, req) => cb(req);
       ipcRenderer.on('live:request', listener);
