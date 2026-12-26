@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.660', date: '2026-12-26',
+    items: [
+      { title: 'Specification: live schedules on the Insert tab', text: 'The Insert tab now works. It puts a board, cable or transformer schedule, a load summary or a table that follows one of your sheets in the text. The rows come from the project each time, so they follow the design; you can choose the boards, or change one to a table you can edit. After a revision is issued, a schedule whose rows changed is listed as Value changed.' },
+      { title: 'Specification: tables and pictures moved to Insert', text: 'Add table, Paste cells, Table from sheet and Add picture are now on the Insert tab instead of Home.' }
+    ]
+  },
+  {
     version: '2.657', date: '2026-12-25',
     items: [
       { title: 'Board sheets: the load schedule prints in full', text: 'On a board with an RCBO on every circuit, the last ways and the total rows of the load schedule were cut off at the title block. The sheet now leaves the room that the wrapped device text needs.' },

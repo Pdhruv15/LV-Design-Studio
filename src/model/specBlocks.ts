@@ -9,15 +9,14 @@ import type { SpecImage, SpecTable } from './specDoc';
 
 export const TABLE_MAX_ROWS = 200, TABLE_MAX_COLS = 30, IMAGE_MAX_BYTES = 1_000_000;
 
-/** Rows of equal length, trailing empty rows and columns dropped, within the size a page can carry. */
-function tidy(rows: string[][]): string[][] | undefined {
+/** Rows of equal length, trailing empty rows and columns dropped, within the size a page can carry (`whole`: never cut). */
+function tidy(rows: string[][], whole = false): string[][] | undefined {
   let r = rows.map((x) => x.map((c) => c.replace(/\s+/g, ' ').trim()));
   while (r.length && r[r.length - 1].every((c) => !c)) r.pop();
   let cols = Math.max(0, ...r.map((x) => x.length));
   while (cols > 0 && r.every((x) => !(x[cols - 1] ?? ''))) cols--;
   if (!r.length || !cols) return undefined;
-  r = r.slice(0, TABLE_MAX_ROWS);
-  cols = Math.min(cols, TABLE_MAX_COLS);
+  if (!whole) { r = r.slice(0, TABLE_MAX_ROWS); cols = Math.min(cols, TABLE_MAX_COLS); }
   return r.map((x) => Array.from({ length: cols }, (_, i) => x[i] ?? ''));
 }
 
@@ -42,13 +41,18 @@ export function tableFromText(text: string): string[][] | undefined {
 }
 
 /** One of the project's sheets as a table: its filled cells as they show (a copy — it does not follow the sheet). */
-export function tableFromSheet(sheet: Sheet): string[][] | undefined {
+export const tableFromSheet = (sheet: Sheet): string[][] | undefined => cellsOf(sheet, false);
+/** All of a sheet's filled cells as they show, however many, for a table that follows the sheet. */
+export const sheetRows = (sheet: Sheet): string[][] | undefined => cellsOf(sheet, true);
+function cellsOf(sheet: Sheet, whole: boolean): string[][] | undefined {
   let r1 = 0, c1 = 0;
   for (const [k, v] of Object.entries(sheet.cells)) { const at = v === '' ? undefined : cellAt(k); if (at) { r1 = Math.max(r1, at.row); c1 = Math.max(c1, at.col); } }
   if (!r1) return undefined;
-  return tidy(shownRows(sheet, { r0: 1, c0: 1, r1: Math.min(r1, TABLE_MAX_ROWS), c1: Math.min(c1, TABLE_MAX_COLS) }));
+  return tidy(shownRows(sheet, { r0: 1, c0: 1, r1: whole ? r1 : Math.min(r1, TABLE_MAX_ROWS), c1: whole ? c1 : Math.min(c1, TABLE_MAX_COLS) }), whole);
 }
 
+/** Whether rows are within what a typed table takes. */
+export const fitsTable = (rows: string[][]): boolean => rows.length <= TABLE_MAX_ROWS && (rows[0]?.length ?? 0) <= TABLE_MAX_COLS;
 export const tableSize = (t: SpecTable): [number, number] => [t.rows.length, t.rows[0]?.length ?? 0];
 export const setCell = (t: SpecTable, r: number, c: number, v: string): SpecTable => ({ ...t, rows: t.rows.map((x, i) => (i === r ? x.map((y, j) => (j === c ? v : y)) : x)) });
 /** Adds an empty row after row `r` (at the end when none). */

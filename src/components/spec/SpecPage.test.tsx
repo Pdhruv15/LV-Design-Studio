@@ -210,7 +210,7 @@ describe('Specification page', () => {
     render(sampleProject);
     for (const label of ['Paste', 'Bold', 'Find and replace', 'Bullets']) expect(tool(label).disabled).toBe(true);
     expect(tool('Paste').title).toBe('Comes in a later stage');
-    expect([...document.querySelectorAll<HTMLButtonElement>('.prb-tab')].filter((t) => t.disabled).map((t) => t.textContent)).toEqual(['Insert']);
+    expect([...document.querySelectorAll<HTMLButtonElement>('.prb-tab')].filter((t) => t.disabled)).toEqual([]);
     expect(document.querySelector<HTMLSelectElement>('select[aria-label="Insert field"]')!.disabled).toBe(true);
   });
 
@@ -496,6 +496,7 @@ describe('Specification page', () => {
 
     it('edits a cell and the caption, adds and deletes rows and columns, and turns the header row off', () => {
       render(sampleProject);
+      tabTo('Insert');
       press('Add table');
       const table = () => spec().sections[0].clauses.find((x) => x.kind === 'table')!;
       expect(table().table!.rows).toEqual([['', '', ''], ['', '', ''], ['', '', '']]);
@@ -515,12 +516,14 @@ describe('Specification page', () => {
       act(() => document.querySelector<HTMLInputElement>('.spx-blk-tools input[type="checkbox"]')!.click());
       expect(table().table!.header).toBe(false);
       expect(document.querySelector('.spx-tb th')).toBeNull();
+      tabTo('Home');
       expect(tool('Clause heading').disabled).toBe(true);
       expect(tool('Indent').disabled).toBe(true);
     });
 
     it('copies one of the project sheets in as a table', () => {
       render({ ...sampleProject, sheets: { sheets: [{ id: 'SH1', name: 'Loads', cells: { A1: 'Load', B1: 'kW', A2: 'Total', B2: '=40+2' }, styles: {}, widths: {}, rows: 40, cols: 12 }] } } as Project);
+      tabTo('Insert');
       act(() => { const sel = document.querySelector<HTMLSelectElement>('select[aria-label="Table from sheet"]')!; sel.value = 'SH1'; sel.dispatchEvent(new Event('change', { bubbles: true })); });
       expect(spec().sections[0].clauses.find((x) => x.kind === 'table')!.table!.rows).toEqual([['Load', 'kW'], ['Total', '42']]);
       expect(status[status.length - 1]).toContain('sheet Loads: 2 × 2');
@@ -610,5 +613,64 @@ describe('Specification page', () => {
       render({ ...sampleProject, spec: { ...starterSpec(), setup: { header: ['{{doc.number}}', 'Tender issue', ''] }, info: { number: 'E-9' } } });
       expect(document.querySelector('.spx-head')!.textContent).toBe('E-9Tender issue');
     });
+  });
+});
+
+describe('Specification page — live schedules on the Insert tab', () => {
+  const live = () => spec().sections[0].clauses.find((c) => c.schedule)!;
+  const button = (label: string) => [...document.querySelectorAll<HTMLButtonElement>('.spx-blk-tools button')].find((b) => b.textContent === label)!;
+  const boardCol = () => [...document.querySelectorAll('.spx-tb tr')].slice(1).map((r) => r.children[0].textContent);
+
+  it('puts the board schedule in with its caption, live, and follows the project', () => {
+    render(sampleProject);
+    tabTo('Insert');
+    press('Board schedule');
+    expect(live()).toMatchObject({ kind: 'table', text: 'Board schedule', schedule: { kind: 'boards' } });
+    expect(live().table).toBeUndefined(); // no copy of the rows is kept
+    expect(status[status.length - 1]).toBe('Board schedule added: 5 rows, live: it follows the project');
+    expect(boardCol()).toEqual(['MDB-1', 'SMDB-GF', 'DB-GF1', 'SMDB-FF', 'MCC-1']);
+    expect(document.querySelectorAll('.spx-tb input')).toHaveLength(0);
+    expect(document.querySelector('.spx-live')!.textContent).toBe('Live: follows the project');
+    render({ ...last, boards: last.boards.filter((b) => b.id !== 'MCC-1'), feeders: last.feeders.filter((f) => f.boardId !== 'MCC-1' && f.feedsBoardId !== 'MCC-1') });
+    expect(boardCol()).not.toContain('MCC-1');
+  });
+
+  it('chooses the boards, keeps at least one, and goes back to all', () => {
+    render(sampleProject);
+    tabTo('Insert');
+    press('Load summary');
+    act(() => button('Choose boards…').click());
+    const box = (id: string) => [...document.querySelectorAll('.spx-boards label')].find((l) => l.textContent!.trim() === id)!.querySelector('input')!;
+    for (const id of ['MDB-1', 'SMDB-GF', 'DB-GF1', 'SMDB-FF']) act(() => box(id).click());
+    expect(live().schedule!.boardIds).toEqual(['MCC-1']);
+    expect(boardCol()).toEqual(['MCC-1']);
+    act(() => box('MCC-1').click());
+    expect(live().schedule!.boardIds).toEqual(['MCC-1']);
+    expect(status[status.length - 1]).toContain('keep at least one board');
+    act(() => button('All boards').click());
+    expect(live().schedule).toEqual({ kind: 'loads' });
+  });
+
+  it('changes to a table that can be edited', () => {
+    render(sampleProject);
+    tabTo('Insert');
+    press('Transformer schedule');
+    act(() => button('Change to a table I can edit').click());
+    const c = spec().sections[0].clauses.find((x) => x.kind === 'table')!;
+    expect(c.schedule).toBeUndefined();
+    expect(c.table!.rows[1][0]).toBe('TX-1');
+    expect(document.querySelectorAll('.spx-tb input').length).toBeGreaterThan(0);
+  });
+
+  it('follows a sheet, and says so when the sheet is gone', () => {
+    const sheets = { sheets: [{ id: 'SH1', name: 'Finishes', cells: { A1: 'Panel', A2: 'MDB' }, styles: {}, widths: {}, rows: 40, cols: 12 }] };
+    render({ ...sampleProject, sheets } as Project);
+    tabTo('Insert');
+    act(() => { const sel = document.querySelector<HTMLSelectElement>('select[aria-label="Live table from sheet"]')!; sel.value = 'SH1'; sel.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect(live().schedule).toEqual({ kind: 'sheet', sheetId: 'SH1', sheetName: 'Finishes' });
+    render({ ...last, sheets: { sheets: [] } } as unknown as Project);
+    expect(document.querySelector('.spx-tb .spx-m')!.textContent).toBe('DATA REQUIRED: the sheet “Finishes” is no longer in the project');
+    expect(button('Change to a table I can edit').disabled).toBe(true);
+    expect(document.querySelector('.spx-strip .bad')!.textContent).toContain('Sheet Finishes');
   });
 });
