@@ -24,6 +24,13 @@ export const RELEASES: Release[] = [
     ]
   },
   {
+    version: '2.661', date: '2026-12-26',
+    items: [
+      { title: 'SLD: full board details where there is room', text: 'A board that feeds no other board shows its TCL, MDL and location again when its box has room left of the incoming line. With one outgoing way the box stands beside the incomer, so it stays short.' },
+      { title: 'SLD sheets: outgoing boards named once', text: 'A way to a board drawn elsewhere shows that board\'s own reference and name, without the feeding board in front. The circuit reference stays on the load schedule and the cable schedule.' }
+    ]
+  },
+  {
     version: '2.660', date: '2026-12-26',
     items: [
       { title: 'Specification: live schedules on the Insert tab', text: 'The Insert tab now works. It puts a board, cable or transformer schedule, a load summary or a table that follows one of your sheets in the text. The rows come from the project each time, so they follow the design; you can choose the boards, or change one to a table you can edit. After a revision is issued, a schedule whose rows changed is listed as Value changed.' },
