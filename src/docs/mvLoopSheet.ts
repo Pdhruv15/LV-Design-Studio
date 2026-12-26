@@ -13,7 +13,7 @@ import { cellName, STYLE, type SheetEdit, type SheetModel } from './sheet';
  * the normally open point) and a blank row that adds a loop when a name is typed. The unnamed default rings have no record
  * to edit and are not rows. Which RMUs and substations are on a loop is set on the Substations and RMUs tabs. */
 
-export interface MvLoopLine { loopId: string; feed: MvLoopFeedKind; severity: 'ok' | 'warn' | 'bad' | 'note' | 'none' }
+export interface MvLoopLine { loopId: string; feed: MvLoopFeedKind; radial: boolean; severity: 'ok' | 'warn' | 'bad' | 'note' | 'none' }
 export type MvLoopRow = { type: 'loop'; loop: MvLoopLine } | { type: 'blank' };
 
 export interface MvLoopSheet extends SheetModel {
@@ -21,7 +21,9 @@ export interface MvLoopSheet extends SheetModel {
   form: MvForm;
 }
 
-const COLS = 15;
+const COLS = 16;
+/** The ORDER list of a radial feeder: which way its cable runs through the substations. */
+export const LOOP_ORDERS = ['Substation order', 'Reverse order'];
 /** The TYPE list; an open ring is stored as no type. */
 const TYPES: { label: string; value: MvLoop['networkType'] }[] = [{ label: 'Open ring', value: undefined }, { label: 'Radial', value: 'radial' }, { label: 'Closed ring', value: 'closed-ring' }];
 const key = (s: string) => s.trim().toLowerCase();
@@ -80,12 +82,17 @@ function feedLabelOf(project: Project, loop: MvLoop, choices: FeedChoice[]): str
   return hit?.label ?? '—';
 }
 
+/** Two RMU names, then how many more. */
+const named = (names: string[]) => `${names.slice(0, 2).join(', ')}${names.length > 2 ? ` + ${names.length - 2}` : ''}`;
+
 const SHORT: Partial<Record<LoopCheck['code'], (c: LoopCheck) => string>> = {
   'no-nop': () => 'no N/O',
   'many-nop': () => 'more than one N/O',
   'closed-nop': () => 'N/O set on closed ring',
   'loop-load': (c) => (c.status === 'bad' ? 'one leg out over cable' : 'one leg out near cable rating'),
-  'feeder-load': (c) => (c.status === 'bad' ? 'feeder over cable' : 'feeder near cable rating'),
+  'changed-over': (c) => `${named(c.rmus!)} ${c.rmus!.length > 1 ? 'run' : 'runs'} on ${c.on}`,
+  'either-feeder': (c) => `${named(c.rmus!)} counted on both feeders`,
+  'feeder-load': (c) => `${c.status === 'bad' ? 'feeder over cable' : 'feeder near cable rating'}${c.when ? ` with ${c.when}` : ''}`,
   'no-source': () => 'no source chosen',
   'no-transformer': () => 'no transformer chosen'
 };
@@ -124,37 +131,42 @@ export function buildMvLoopSheet(project: Project): MvLoopSheet {
     l[5] = lp.cable ?? '';
     l[6] = lp.ratedA ? String(lp.ratedA) : '';
     l[7] = lp.lengthM ? fmtUpTo(lp.lengthM, 1) : '';
-    l[8] = sum ? String(sum.rmus.length) : '0';
-    l[9] = sum ? String(sum.substations.length) : '0';
-    l[10] = sum && sum.demandKva > 0 ? fmt(sum.demandKva, 0) : '—';
+    l[8] = radial ? LOOP_ORDERS[lp.reverse ? 1 : 0] : '—';
+    l[9] = sum ? String(sum.rmus.length) : '0';
+    l[10] = sum ? String(sum.substations.length) : '0';
+    l[11] = sum && sum.demandKva > 0 ? fmt(sum.demandKva, 0) : '—';
     // Radial: the one feeder current, and nothing can back-feed it. Closed ring: the two ends, split by the section cables.
     const ends = sum?.ring && !sum.ring.problem ? [sum.ring.sections[0].currentA!, sum.ring.sections[sum.ring.sections.length - 1].currentA!] : undefined;
-    l[11] = radial ? (hasRmus && sum.fullLoopCurrentA > 0 ? fmt(sum.feederCurrentA ?? 0, 1) : '—')
+    l[12] = radial ? (sum?.feederCurrentA !== undefined && ((hasRmus && sum.fullLoopCurrentA > 0) || sum.transferA !== undefined) ? fmt(sum.feederCurrentA, 1) : '—')
       : closed ? (hasRmus ? (ends ? `${fmt(ends[0], 1)} / ${fmt(ends[1], 1)}` : 'not calculated') : '—')
         : sum?.leg1CurrentA !== undefined && sum.leg2CurrentA !== undefined ? `${fmt(sum.leg1CurrentA, 1)} / ${fmt(sum.leg2CurrentA, 1)}` : '—';
-    l[12] = radial ? (hasRmus ? 'no back-feed' : '—') : sum && sum.fullLoopCurrentA > 0 && (!closed || hasRmus) ? fmt(sum.fullLoopCurrentA, 1) : '—';
-    l[13] = sum?.normallyOpen.length ? sum.normallyOpen.map((n) => `${n.rmu} ${n.way}`).join(', ') : '—';
-    l[14] = st.text;
+    // Radial: the worst case with a changeover (one other feeder or supply out); nothing can back-feed it otherwise.
+    l[13] = radial ? (sum?.transferA !== undefined ? fmt(sum.transferA, 1) : hasRmus ? 'no back-feed' : '—') : sum && sum.fullLoopCurrentA > 0 && (!closed || hasRmus) ? fmt(sum.fullLoopCurrentA, 1) : '—';
+    l[14] = sum?.normallyOpen.length ? sum.normallyOpen.map((n) => `${n.rmu} ${n.way}`).join(', ') : '—';
+    l[15] = st.text;
     const y = rows.length;
-    for (const x of [8, 9, 10, 11, 12, 13]) styles[cellName(x, y)] = STYLE.calc;
+    for (const x of [9, 10, 11, 12, 13, 14]) styles[cellName(x, y)] = STYLE.calc;
+    if (!radial) styles[cellName(8, y)] = STYLE.calc;
+    else if (!lp.reverse) styles[cellName(8, y)] = STYLE.muted;
     if (fk !== 'mv-switchboard') styles[cellName(3, y)] = STYLE.calc;
     if (!lp.kv) styles[cellName(4, y)] = STYLE.muted;
-    rows.push({ type: 'loop', loop: { loopId: lp.id, feed: fk, severity: st.severity } });
+    rows.push({ type: 'loop', loop: { loopId: lp.id, feed: fk, radial, severity: st.severity } });
     lines.push(l);
   }
   rows.push({ type: 'blank' });
   lines.push(line());
 
-  const titles = ['NAME', 'TYPE', 'FED FROM', 'SECTION', 'kV', 'CABLE', 'RATED A', 'LENGTH m', 'RMUs', 'SUBSTATIONS', 'DEMAND kVA', 'BOTH LEGS', 'ONE LEG OUT', 'N/O AT', 'STATUS'];
-  const widths = [110, 116, 170, 66, 56, 170, 70, 76, 56, 96, 90, 100, 90, 110, 200];
-  const left = new Set([0, 1, 2, 5, 13, 14]);
-  const sources: Record<number, string[]> = { 1: TYPES.map((t) => t.label), 2: ['—', ...choices.map((c) => c.label)], 3: ['A', 'B'] };
+  const titles = ['NAME', 'TYPE', 'FED FROM', 'SECTION', 'kV', 'CABLE', 'RATED A', 'LENGTH m', 'ORDER', 'RMUs', 'SUBSTATIONS', 'DEMAND kVA', 'BOTH LEGS', 'ONE LEG OUT', 'N/O AT', 'STATUS'];
+  const widths = [110, 116, 170, 66, 56, 170, 70, 76, 150, 56, 96, 90, 100, 90, 110, 200];
+  const left = new Set([0, 1, 2, 5, 8, 14, 15]);
+  const sources: Record<number, string[]> = { 1: TYPES.map((t) => t.label), 2: ['—', ...choices.map((c) => c.label)], 3: ['A', 'B'], 8: LOOP_ORDERS };
 
   const editable = (y: number, x: number): boolean => {
     const r = rows[y];
     if (!r) return false;
     if (r.type === 'blank') return x === 0;
     if (x === 3) return r.loop.feed === 'mv-switchboard';
+    if (x === 8) return r.loop.radial;
     return x <= 7;
   };
 
@@ -162,7 +174,7 @@ export function buildMvLoopSheet(project: Project): MvLoopSheet {
     cols: titles.map((title, x) => ({ title, width: widths[x], input: true, align: left.has(x) ? 'left' : 'center', source: sources[x] })),
     data: lines,
     merges: {},
-    groups: [{ title: 'LOOP', colspan: 5 }, { title: 'RING CABLE', colspan: 3 }, { title: 'ON THE LOOP', colspan: 3 }, { title: 'CURRENT A', colspan: 2 }, { title: '', colspan: 2 }],
+    groups: [{ title: 'LOOP', colspan: 5 }, { title: 'RING CABLE', colspan: 4 }, { title: 'ON THE LOOP', colspan: 3 }, { title: 'CURRENT A', colspan: 2 }, { title: '', colspan: 2 }],
     styles,
     editable,
     freezeColumns: 1,
@@ -217,6 +229,11 @@ export function applyMvLoopEdits(project: Project, sheet: MvLoopSheet, edits: Sh
         break;
       }
       case 5: patch = { cable: blank(v) ? undefined : v }; break;
+      case 8: {
+        const k = blank(v) ? 0 : LOOP_ORDERS.findIndex((o) => key(o) === key(v));
+        if (k < 0) rejected.push(`${lp.name}: ORDER is ${LOOP_ORDERS.join(' or ')}`); else if ((k === 1) !== !!lp.reverse) patch = { reverse: k === 1 ? true : undefined };
+        break;
+      }
       default: continue;
     }
     if (patch) {

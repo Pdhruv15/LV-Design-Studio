@@ -6,6 +6,7 @@ import { applyMvLoopEdits, buildMvLoopSheet } from '../docs/mvLoopSheet';
 import { applyMvSectionEdits, buildMvSectionSheet } from '../docs/mvSectionSheet';
 import { addGridSource, addMvSource, nextGridId, removeGridSource } from '../model/hvSupply';
 import { addMvLoop, removeMvLoop } from '../model/mvLoops';
+import { withAlternates } from '../model/mvPrimary';
 import { fmtFixed as fmt } from '../util/format';
 import ClassicGrid, { type ClassicGridHandle } from './grid/ClassicGrid';
 import MvFormHead from './MvFormHead';
@@ -113,8 +114,11 @@ export default function MvGridView({ project, onChange, onStatus, onSettings, on
   }
   function removeLoop(id: string) {
     const name = loopName(id);
-    onChange(removeMvLoop(project, id));
-    onStatus(`Removed ${name}; its RMUs are on no loop (undo with ⌘Z)`);
+    const next = removeMvLoop(project, id);
+    onChange(next);
+    // RMUs with an alternate change over to it instead of losing their loop.
+    const moved = (project.rmus ?? []).some((r) => r.loopId === id && r.altLoopId);
+    onStatus(withAlternates(project, next, `Removed ${name}; ${moved ? 'its other RMUs' : 'its RMUs'} are on no loop (undo with ⌘Z)`));
   }
 
   const srcCell = (y: number, x: number, value: string) => {
@@ -125,7 +129,7 @@ export default function MvGridView({ project, onChange, onStatus, onSettings, on
   };
   const loopCell = (y: number, x: number, value: string) => {
     const r = loops.rows[y];
-    if (x !== 14 || value === '' || r?.type !== 'loop') return undefined;
+    if (x !== 15 || value === '' || r?.type !== 'loop') return undefined;
     const s = r.loop.severity;
     return s === 'none' ? undefined : <span className={s === 'note' ? 'm' : s}>{value}</span>;
   };

@@ -1,4 +1,5 @@
 import type { SupplyMode } from '../../calc/scenario';
+import { usableAlternate } from '../../calc/mvAlternate';
 import { quickFixes } from '../../calc/quickFix';
 import type { ColorBy } from '../../diagram/heatmap';
 import type { ResultLayers } from '../../diagram/annotations';
@@ -11,6 +12,7 @@ import { changeFeeder, changeFeeders, duplicateBoard, duplicateFeeder, duplicate
 import { addGridSource, removeMvSource, updateGridSource, updateMvSource } from '../../model/hvSupply';
 import { addRmu, removeRmu } from '../../model/mvGrow';
 import { assignRmuLoop, setLoopNormallyOpen } from '../../model/mvLoops';
+import { withAlternates } from '../../model/mvPrimary';
 import { rmuRecord } from '../../calc/hvSupply';
 import { removeInlineTx } from '../../calc/scFromSld';
 import { newSubstationName, rmuConfig, rmuNormallyOpen, txRmu, txSubstation } from '../../model/substations';
@@ -251,6 +253,7 @@ export function runSldMenu(ctx: SldMenuCtx, t: SldTarget, action: string, value?
       if (t.kind !== 'rmu') return;
       const way = value === 'R1' || value === 'R2' ? value : undefined;
       const loopId = rmuRecord(project, t.name)?.loopId;
+      if (usableAlternate(project, t.name)) return; // set by the alternate feeder
       if (loopId) {
         const next = setLoopNormallyOpen(project, loopId, t.name, way);
         applyEdit(ctx, { project: next, message: way ? `${t.name}: ${way} normally open` : `${t.name}: no normally open switch` });
@@ -264,7 +267,7 @@ export function runSldMenu(ctx: SldMenuCtx, t: SldTarget, action: string, value?
       const lid = value?.trim() || undefined;
       const next = assignRmuLoop(project, t.name, lid);
       const lp = lid ? project.mvLoops?.find((l) => l.id === lid) : undefined;
-      applyEdit(ctx, { project: next, message: lp ? `${t.name} is now on ${lp.name}` : `${t.name} removed from loop` });
+      applyEdit(ctx, { project: next, message: withAlternates(project, next, lp ? `${t.name} is now on ${lp.name}` : `${t.name} removed from loop`) });
       return;
     }
     case 'mvadd': {
