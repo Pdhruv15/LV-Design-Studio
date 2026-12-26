@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { assess, DEFAULT_TYPES, newAssessment, withGroups, type LoadAssessment } from './loadAssessment';
-import { siteSummary, siteSummaryTsv } from './laSiteSummary';
+import { siteSummary } from './laSiteSummary';
 import type { LaGroup } from './loadGroups';
 
 const groups = (): LaGroup[] => [
@@ -78,30 +78,5 @@ describe('siteSummary', () => {
     expect(z.spareKw).toBe(0);
     // the generator takes neither spare nor coincidence
     expect(z.generatorKva).toBeCloseTo(s.generatorKva, 6);
-  });
-  it('the Excel text is the group table, the sum, then the project maximum demand', () => {
-    const t = siteSummaryTsv(siteSummary(base(), assess(base()))).split('\n').map((l) => l.split('\t'));
-    expect(t[0]).toEqual(['Group', 'Description', 'Qty', 'Per unit connected kW', 'Per unit diversified kVA', 'Total connected kW', 'Total diversified kVA', 'Total diversified kW', 'Essential %', 'Essential kVA', 'Essential kW', 'Share of MD', 'Remarks']);
-    expect(t[1].slice(0, 4)).toEqual(['A', 'Villas', '4', '30']);
-    expect(t[1]).toHaveLength(13);
-    expect(t[3][0]).toBe('Sum of groups');
-    expect(t[3]).toHaveLength(13);
-    expect(t[3][5]).toBe('195');
-    expect(t[3][7]).toBe('61.2');
-    expect(t[4]).toEqual(['']);
-    expect(t[5]).toEqual(['Project maximum demand', 'Value', 'Unit']);
-    expect(t.slice(6).map((r) => `${r[0]}|${r[2]}`)).toEqual([
-      'Sum of groups, diversified|kVA', 'Project coincidence factor|', 'Spare / future growth|%', 'Spare load|kVA', 'Spare load|kW',
-      'Maximum demand|kVA', 'Maximum demand|kW', 'Overall power factor|', 'Rated current at 400 V, three-phase|A',
-      'Essential load, all groups|kVA', 'Essential load, all groups|kW',
-      'Standby generator required (essential kVA × margin 1.25; without spare and coincidence)|kVA'
-    ]);
-  });
-  it('tabs and line breaks in names and remarks do not shift the pasted table', () => {
-    const a = { ...base(), groups: [{ ...groups()[0], name: 'Villas\tphase\r\n1', remarks: 'a\nb' }] };
-    const t = siteSummaryTsv(siteSummary(a, assess(a))).split('\n');
-    expect(t[1].split('\t')).toHaveLength(13);
-    expect(t[1].split('\t')[1]).toBe('Villas phase 1');
-    expect(t[1].split('\t')[12]).toBe('a b');
   });
 });

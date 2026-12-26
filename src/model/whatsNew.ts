@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.672', date: '2026-12-25',
+    items: [
+      { title: 'Load assessment: typed cells fill the grid', text: 'On the Summary, load group and Transformers tabs you type straight into the grid cell; the rounded box inside each cell is gone. The Copy as Excel buttons are removed.' }
+    ]
+  },
+  {
     version: '2.671', date: '2026-12-25',
     items: [
       { title: 'Circuits: other cables touching this one', text: 'On the cable tab of the circuit form, type how many loaded cables of other circuits lie against this one. The cable rating, the checks and automatic sizing use the grouping factor shown under the field. A circuit on a cable tray route keeps the factor of its route.' }

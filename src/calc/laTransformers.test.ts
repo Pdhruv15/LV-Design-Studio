@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { assess, DEFAULT_TYPES, newAssessment, withGroups, type LoadAssessment } from './loadAssessment';
-import { txStage, txStageTsv } from './laTransformers';
+import { txStage } from './laTransformers';
 import type { LaGroup } from './loadGroups';
 
 const grp = (kw: number): LaGroup => ({ id: 'g', name: 'Load', kind: 'units', pf: 1, uf: 1, df: 1, types: [{ id: 't', label: 't', qty: 1, rows: [{ id: 'r', label: 'r', kw }] }] });
@@ -51,12 +51,5 @@ describe('txStage', () => {
     const x = run(site(0));
     expect(x.options.every((o) => o.sizeKva === undefined)).toBe(true);
     expect(x.suggested).toBeUndefined();
-  });
-  it('the Excel text has a header and one line per option', () => {
-    const t = txStageTsv(run(site(3000, {}, { duty: 2 }))).split('\n');
-    expect(t).toHaveLength(7);
-    expect(t[0].split('\t')[1]).toBe('Duty units');
-    expect(t[2].split('\t')[12]).toBe('Use');
-    expect(t[1].split('\t')[11]).toBe('No size on the list');
   });
 });
