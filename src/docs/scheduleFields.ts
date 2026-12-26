@@ -1,3 +1,4 @@
+import { dutyOf } from '../calc/circuitDuty';
 import { breakerTypeOf, cpcOf, rcdOf } from '../calc/earthing';
 import { designCurrentA, runsOf, voltageDropPct } from '../calc/electrical';
 import { pointColumns, wattUnitText } from '../calc/loadSchedule';
@@ -125,7 +126,7 @@ export function templateData(project: Project, boardId: string, at = new Date())
     return {
       ...common, ...points, 'row.ref': r.ref, 'row.phase': r.f.phase ?? '', 'row.mcb': r.f.breakerRatingA, 'row.wire': r.f.cableCsaMm2, 'row.ecc': cpcOf(r.f), 'row.length': r.f.lengthM,
       'row.room': r.f.room || r.f.name, 'row.description': r.f.room || r.f.name, 'row.R': r.ph.R, 'row.Y': r.ph.Y, 'row.B': r.ph.B, 'row.watts': num(r.watts),
-      'row.demandFactor': r.f.demandFactor, 'row.demandWatts': num(r.watts * r.f.demandFactor), 'row.powerFactor': r.f.powerFactor,
+      'row.demandFactor': r.f.demandFactor, 'row.demandWatts': num(dutyOf(r.f) === 'always' ? r.watts * r.f.demandFactor : 0), 'row.powerFactor': r.f.powerFactor,
       'row.designCurrent': Math.round(designCurrentA(r.f, project) * 100) / 100, 'row.breakerType': breakerTypeOf(r.f), 'row.breakerIcu': r.f.breakerIcuKa,
       'row.cableType': cableTypeOf(project, r.f).value, 'row.cores': r.f.cores, 'row.runs': runsOf(r.f), 'row.installMethod': r.f.installMethod ?? 'E',
       'row.rcdMa': rcdOf(project, r.f) ?? '', 'row.rcbo': !r.f.rcbo ? '' : r.f.rcboKind === 'afdd' ? 'AFDD + RCBO' : r.f.rcboKind === 'addon' ? 'MCB + RCD add-on' : 'Yes', 'row.voltageDrop': Math.round(voltageDropPct(r.f, project) * 100) / 100,

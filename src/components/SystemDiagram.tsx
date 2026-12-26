@@ -1,3 +1,4 @@
+import { normalKw, runningKw } from '../calc/circuitDuty';
 import { Grid3x3, Grip, Maximize2, Minimize2, Scan, Square, X, ZoomIn, ZoomOut } from 'lucide-react';
 import { withNetwork } from '../calc/network';
 import { txName } from '../model/transformers';
@@ -258,7 +259,7 @@ const upsTag = (project: Project, b: Board) => {
 };
 /** A board's final circuits as the SLD sums them up: how many (and its spares) with their demand, then the demand per phase. */
 const circuitLines = (project: Project, b: Board, circuits: Feeder[]): [string, string] => {
-  const kw = circuits.reduce((sum, f) => sum + f.loadKw * f.demandFactor, 0);
+  const kw = circuits.reduce((sum, f) => sum + normalKw(f), 0);
   const ph = boardPhaseKw({ ...project, feeders: circuits }, b.id);
   return [`${circuits.length} circuits${dbSpareText(b)} · ${fmtFixed(kw, 1)} kW`, `R ${fmtFixed(ph.R, 1)} · Y ${fmtFixed(ph.Y, 1)} · B ${fmtFixed(ph.B, 1)} kW`];
 };
@@ -2178,7 +2179,7 @@ export default function SystemDiagram({
                   {placeAt.map((t, i) => <text key={i} className="m" x={n.x} y={y + 173 + ex + i * 13} textAnchor="middle" data-fit-width={cadSlot - 6}>{t}</text>)}
                   {onlyText.map((t, i) => <text key={i} className="m" x={n.x} y={onlyY + i * 13} textAnchor="middle" data-fit-width={cadSlot - 6}>{t}</text>)}
                   {(!scTab || (!panel && (isMotor(f) || f.generation))) && <text x={n.x} y={y + 160 + ex} textAnchor="middle" data-fit-width={cadSlot - 6}>
-                    {panel ? dem![0] : f.componentId && project.components?.some((c) => c.id === f.componentId) ? trunc(componentLabel(whole, project.components!.find((c) => c.id === f.componentId)!, f), 30) : f.kvar ? `${f.capSteps && f.capSteps > 1 ? `${f.capSteps} × ${+(f.kvar / f.capSteps).toFixed(1)}` : f.kvar} kvar${f.detunedPct ? ` · ${f.detunedPct}% det.` : ''}` : `${!scTab && !f.generation ? `TCL : ${fmtFixed(f.loadKw, 2)}` : fmtFixed(scTab ? f.loadKw : f.loadKw * f.demandFactor, 0)} kW${f.generation ? ' gen' : ''}${isMotor(f) ? ` · ${starterInfo(starterOf(f)).short}` : ''}`}
+                    {panel ? dem![0] : f.componentId && project.components?.some((c) => c.id === f.componentId) ? trunc(componentLabel(whole, project.components!.find((c) => c.id === f.componentId)!, f), 30) : f.kvar ? `${f.capSteps && f.capSteps > 1 ? `${f.capSteps} × ${+(f.kvar / f.capSteps).toFixed(1)}` : f.kvar} kvar${f.detunedPct ? ` · ${f.detunedPct}% det.` : ''}` : `${!scTab && !f.generation ? `TCL : ${fmtFixed(f.loadKw, 2)}` : fmtFixed(scTab ? f.loadKw : runningKw(f), 0)} kW${f.generation ? ' gen' : ''}${isMotor(f) ? ` · ${starterInfo(starterOf(f)).short}` : ''}`}
                     {!layers?.current && !panel && !scTab && ` · ${r ? fmtFixed(r.ib, 0) : '–'} A`}
                   </text>}
                   {dem && dem.length > 1 && <text x={n.x} y={y + 173 + ex} textAnchor="middle" data-fit-width={cadSlot - 6}>{dem[1]}</text>}

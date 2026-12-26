@@ -2,6 +2,7 @@ import { GENERATOR_KVA } from './sizeLists';
 import { boardVoltageV, breakerSideRatio } from './boardVoltage';
 import { vdEvaluator, feederRating, izEvaluator, designCurrentA, trayFactorOf, evaluateFeeder, faultWithUnits, feederStartZ, runsOf, selectCableRuns, sourceAssumed, upstreamVoltageDropPct, voltageDropPct } from './electrical';
 import { boardTotals, loadTypeOf } from './summary';
+import { dutyOf, fireView, normalKw } from './circuitDuty';
 import { breakerTypeOf, evaluateEarthing } from './earthing';
 import { cables, cpcOf } from './cableTable';
 import { isMotor, motorStartDipPct, runningKva, startingKva } from './motor';
@@ -37,7 +38,7 @@ const nextStandard = (list: number[], v: number) => list.find((x) => x >= v - 1e
 
 // ------------------------------------------------------------------ generator
 
-export const isEssential = (f: Feeder) => !f.feedsBoardId && !f.generation && (f.essential ?? loadTypeOf(f) === 'fire-pump');
+export const isEssential = (f: Feeder) => !f.feedsBoardId && !f.generation && (f.essential ?? (!!f.fireOnly || loadTypeOf(f) === 'fire-pump'));
 
 /** Boards backed by a standby generator (through an ATS), and every board
  * below them. */
@@ -51,7 +52,7 @@ export function standbyBoards(project: Project): Set<string> {
 }
 
 /** Loads the generator must carry: those marked essential (fire pumps by
- * default) and everything on a generator-backed board. */
+ * default, and fire-only loads) and everything on a generator-backed board. */
 export function essentialFeeders(project: Project): Feeder[] {
   const backed = standbyBoards(project);
   return project.feeders.filter((f) => !f.feedsBoardId && !f.generation && !f.kvar && (isEssential(f) || backed.has(f.boardId)));
@@ -102,8 +103,8 @@ export function chooseGenerator(demandKw: number, demandKva: number, loadingFrac
 /** Standard generator for a board's load at the design loading limit (kVA and kW). Undefined when the
  * board has load but no standard set fits; an empty board gets the smallest set. */
 export function generatorChoiceForBoard(project: Project, boardId: string): GeneratorChoice {
-  const t = boardTotals(project, boardId);
-  return chooseGenerator(Math.max(0, t.demandKw), boardDemandKva(project, boardId), settingsOf(project).generatorMaxLoadingPct / 100);
+  const p = fireView(project), t = boardTotals(p, boardId);
+  return chooseGenerator(Math.max(0, t.demandKw), boardDemandKva(p, boardId), settingsOf(project).generatorMaxLoadingPct / 100);
 }
 export function generatorForBoard(project: Project, boardId: string): number | undefined {
   const c = generatorChoiceForBoard(project, boardId);
@@ -112,12 +113,12 @@ export function generatorForBoard(project: Project, boardId: string): number | u
 
 /** Standard UPS for a board's load at 80 % loading. */
 export function upsForBoard(project: Project, boardId: string): number {
-  return nextStandard(STANDARD_UPS_KVA, boardDemandKva(project, boardId) / 0.8) ?? STANDARD_UPS_KVA[STANDARD_UPS_KVA.length - 1];
+  return nextStandard(STANDARD_UPS_KVA, boardDemandKva(fireView(project), boardId) / 0.8) ?? STANDARD_UPS_KVA[STANDARD_UPS_KVA.length - 1];
 }
 
 /** UPS loading, % of its kVA. */
 export function upsLoadingPct(project: Project, board: Board): number | undefined {
-  return board.upsKva ? (boardDemandKva(project, board.id) / board.upsKva) * 100 : undefined;
+  return board.upsKva ? (boardDemandKva(fireView(project), board.id) / board.upsKva) * 100 : undefined;
 }
 
 export interface GeneratorSizing {
@@ -145,7 +146,7 @@ export function sizeGenerator(project: Project): GeneratorSizing {
   let p = 0;
   let q = 0;
   for (const f of essential) {
-    const kw = f.loadKw * f.demandFactor;
+    const kw = dutyOf(f) === 'fire' ? f.loadKw : normalKw(f);
     p += kw;
     q += kw * Math.tan(Math.acos(Math.min(Math.max(f.powerFactor, 0.01), 1)));
   }

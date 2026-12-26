@@ -1,3 +1,4 @@
+import { runningKw } from '../calc/circuitDuty';
 import { useState } from 'react';
 import { REPORT_STATUS_TEXT, STATUS_TEXT } from '../calc/statusText';
 import { izText, type FeederResult } from '../calc/electrical';
@@ -79,7 +80,7 @@ export default function ResultsTable({
             <td>{f.id}</td>
             <td className="num">{txt.power(f.loadKw)}{f.generation ? ' (PV)' : ''}</td>
             <td className="num">{f.demandFactor.toFixed(2)}</td>
-            <td className="num">{txt.power(f.loadKw * f.demandFactor)}</td>
+            <td className="num">{txt.power(runningKw(f))}</td>
             <td className="num">{txt.current(r.breakerIb ?? r.ib)}</td>
             {bar(`${txt.loading(r.loadingPct)}%`, r.loadingPct, 100, r.loadingPct > 100 ? 'bad' : r.loadingPct > 85 ? 'warn' : 'ok')}
             {statusCell(r.loadingPct > 100 ? 'bad' : r.loadingPct > 85 ? 'warn' : 'ok')}
