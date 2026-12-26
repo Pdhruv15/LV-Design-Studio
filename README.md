@@ -9,7 +9,7 @@ An open-source, offline-first workspace for single-line diagrams, load schedules
 · [Calculation methods and limits](docs/engineering/calculation-methods.md)
 · [Privacy and project data](docs/privacy.md)
 
-**Version 2.663** (see `package.json`). The app is in active use and active development.
+**Version 2.669** (see `package.json`). The app is in active use and active development.
 
 > **Engineering status.** The calculations are first-pass design checks, not a substitute for an engineer's verified study. Built-in cable values are approximate references until replaced with manufacturer data, and some study methods are intentionally simplified. Nothing in the app constitutes approval by an electrical authority. Methods, assumptions and limits are in [docs/engineering/calculation-methods.md](docs/engineering/calculation-methods.md).
 
@@ -426,6 +426,13 @@ backups keep their own copies. To share a project for a bug report, use
 **Project → arrow of Save → Share sample**: an anonymized copy without the client, site or
 people, with the same calculation results. See [docs/privacy.md](docs/privacy.md)
 for what is kept, a checklist before sharing, and the rules for contributors.
+
+## Community
+
+Ask questions and share ideas in [Discussions](https://github.com/Pdhruv15/LV-Design-Studio/discussions). Report a
+problem or a result to check with an [issue form](https://github.com/Pdhruv15/LV-Design-Studio/issues/new/choose).
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to help, with or without code. See also the
+[code of conduct](CODE_OF_CONDUCT.md) and the [security policy](SECURITY.md).
 
 ## Licence
 
