@@ -95,6 +95,8 @@ import CommandPalette, { ShortcutHelp, type Command } from './components/Command
 import AssistantPanel from './components/AssistantPanel';
 import McpControl from './components/McpControl';
 import { liveAnswer, type LiveActions, type LiveState } from './model/liveLink';
+import { beforeAutoName, modeOf, withMode } from './model/liveChanges';
+import McpChangesPanel, { useLiveChanges } from './components/McpChangesPanel';
 import type { GotoView } from './assistant/terms';
 import SldSheetsMenu from './components/sld/SldSheetsMenu';
 import Ribbon, { type BomCommand, tabForStage, tabForView, viewForTab, type DiagramTool, type RibbonActions, type RibbonTab } from './components/Ribbon';
@@ -1815,12 +1817,31 @@ export default function App() {
 
   const home = view === 'projects';
 
-  // Live link (MCP plan step 5): while Preferences → Appearance & saving has it on, `lvds mcp` can read the open
-  // project, run the calculations and open a view (src/model/liveLink.ts). Desktop only; read only.
-  const liveLinkCtx = useRef<{ state: LiveState; act: LiveActions }>();
+  // Live link (MCP plan steps 5 and 6): while Preferences → Appearance & saving has it on, `lvds mcp` can read the open
+  // project, run the calculations and open a view (src/model/liveLink.ts). With "Let it change the open project too" on,
+  // it can also change it: each change waits for a press, or Auto for this project (src/model/liveChanges.ts). Desktop only.
+  const liveRev = useRef({ p: project, n: 0 });
+  if (liveRev.current.p !== project) liveRev.current = { p: project, n: liveRev.current.n + 1 };
+  const liveChangesOn = !!prefs.app.liveLink && !!prefs.app.liveLinkChanges && hasBridge;
+  const liveMode = modeOf(prefs.app.liveLinkAuto, project);
+  const liveChanges = useLiveChanges({
+    project, rev: liveRev.current.n, mode: liveMode,
+    setMode: (m) => { const p = { ...prefs, app: { ...prefs.app, liveLinkAuto: withMode(prefs.app.liveLinkAuto, project, m) } }; setPrefs(p); savePrefs(p); },
+    apply: (next, label) => setProject(next, { step: true, label }),
+    undo: history.undo, undoLabel: history.undoLabel,
+    saveCopy: async (p) => {
+      const copy = copyProject(p, 'save-as', beforeAutoName(p, new Date()), prefs.profile.name);
+      await saveProjectFile(undefined, copy);
+      refreshList();
+      setStatus(`Saved “${copy.name}” before Auto: the AI program's changes are applied without asking from now on`);
+    },
+    onStatus: setStatus
+  });
+  const liveLinkCtx = useRef<{ state: LiveState; act: LiveActions; cancel: (id: number) => void }>();
   liveLinkCtx.current = {
-    state: { project, unsaved: dirty, outOfDate: stale, file: currentFile ? currentFile.split(/[\\/]/).pop() : undefined },
-    act: { calculate: runNow, goTo, snapshot: projectSnapshot }
+    cancel: liveChanges.act.cancel,
+    state: { project, unsaved: dirty, outOfDate: stale, file: currentFile ? currentFile.split(/[\\/]/).pop() : undefined, rev: liveRev.current.n, changes: liveChangesOn ? liveMode : 'off' },
+    act: { calculate: runNow, goTo, snapshot: projectSnapshot, change: liveChanges.act.change, undoLast: liveChanges.act.undoLast }
   };
   const liveLinkOn = !!prefs.app.liveLink;
   /** MCP in the top bar and on Design CAD's status bar: the same switch as in Preferences. */
@@ -1830,14 +1851,17 @@ export default function App() {
     if (!ll) return;
     ll.set(liveLinkOn).catch((e: unknown) => setStatus(`Live link: ${e instanceof Error ? e.message : String(e)}`));
     if (!liveLinkOn) return;
-    return ll.onRequest((req) => {
+    // A change card the AI program stopped waiting for is taken down.
+    const offCancel = ll.onCancel?.((c) => liveLinkCtx.current?.cancel(c.id));
+    const offRequest = ll.onRequest((req) => {
       const ctx = liveLinkCtx.current;
       if (!ctx) return;
-      liveAnswer(req.method, req.params ?? {}, ctx.state, ctx.act).then(
+      liveAnswer(req.method, req.params ?? {}, ctx.state, ctx.act, req.id).then(
         (result) => ll.answer({ id: req.id, ok: true, result }),
         (e: unknown) => ll.answer({ id: req.id, ok: false, error: e instanceof Error ? e.message : String(e) })
       ).catch(() => { /* the window was closing */ });
     });
+    return () => { offCancel?.(); offRequest(); };
   }, [liveLinkOn]);
   // The panel tree where clicking a board does something; not on Projects, Overview, Help or settings pages.
   // The LV tab of a project with an MV side has no MV switchboard to drop on, and the MV tab no busbars or feeders.
@@ -2741,6 +2765,7 @@ export default function App() {
           onAsk={(q) => { setAssistantInitial(q); setAssistantOpen(true); }}
         />
       )}
+      {!home && liveChangesOn && <McpChangesPanel {...liveChanges.panel} mode={liveMode} />}
       {!home && assistantOpen && (
         <AssistantPanel
           project={project}

@@ -9,7 +9,7 @@ import type { Tool } from './tools';
  * (exchange_review / exchange_apply) can be taken into a project that does not have its building yet. Structure
  * changes: a preview first, then the file is changed with a backup (undo_change puts it back). */
 
-const project = z.string().describe('Project file name in the projects folder, as given by list_projects');
+const project = z.string().describe('Project file name in the projects folder, as given by list_projects; "@open" = the project open in the desktop app (see app_status)');
 const mode = z.enum(['preview', 'apply']).default('preview').describe('preview = show what would change, nothing is written; apply = change the project file (a backup is kept; undo_change puts it back)');
 
 export const BUILDING_TOOLS: Tool[] = [
