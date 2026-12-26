@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.677', date: '2026-12-26',
+    items: [
+      { title: 'SLD sheets: arrows end on the board', text: 'An arrow on a board drawn in full ends on its incoming line, or on its busbar when it comes from the right. It stopped short of the line before.' },
+      { title: 'Earthing riser: legend symbols clear of the text', text: 'In the sheet\u2019s column the earth bar and the cable line ran into their descriptions.' }
+    ]
+  },
+  {
     version: '2.676', date: '2026-12-26',
     items: [
       { title: 'Specification: compliance sheet in Excel', text: 'Compliance sheet on the Review tab makes an Excel file for a submittal. Tick the sections it covers: the contractor answers each clause with Comply or Deviate and the offered value, and the consultant comments and decides. A summary sheet counts the answers and has the sign-off. The clause text is locked, without a password.' }

@@ -65,6 +65,13 @@ describe('earthing riser', () => {
     expect(inColumn.svg).not.toContain('>NOTES<');
     expect(inColumn.svg).toContain('FLOOR EARTH BAR SCHEDULE');
     expect(inColumn.legendItems!.map((e) => e.label)[2]).toBe('Cable terminal on the bar');
+    // The column's symbols are drawn about x = 30 and end before the text at 64.
+    const [bar, cable] = inColumn.legendItems!.map((e) => e.draw(30, 0) as string);
+    const at = [...bar.matchAll(/translate\((-?[\d.]+)/g)].map((m) => +m[1]), w = +/<rect x="-?[\d.]+" y="0" width="([\d.]+)"/.exec(bar)![1], k = +/scale\(([\d.]+)\)/.exec(bar)![1];
+    expect(at[0] + at[1] - (w / 2) * k).toBeGreaterThan(0);
+    expect(at[0] + at[1] + (w / 2) * k).toBeLessThan(60);
+    const [, x1, x2] = /M([\d.]+) 0 H([\d.]+)/.exec(cable)!.map(Number);
+    expect([x1 - 30, x2 - 30]).toEqual([3, 57]);
     expect(inColumn.notes![0]).toMatch(/^A FLOOR EARTH BAR WITH TWO TEST LINKS/);
     expect(inColumn.h).toBeLessThanOrEqual(earthRiserDrawing(r.project, r.buildingId, { mono: true }).h);
     const floor = earthFloorDrawing(r.project, r.buildingId, { mono: true, furniture: 'column' });
