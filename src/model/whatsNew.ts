@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.674', date: '2026-12-26',
+    items: [
+      { title: 'Specification: Clause library', text: 'Your saved clauses and sections are now listed beside the page. Click a name to read the wording, press Insert to put it after the clause you are on, and use Save this clause to keep one for other projects. Clause library on the Insert tab goes to the list.' },
+      { title: 'Specification: Word import keeps the formatting', text: 'A Word document read into the specification now keeps its bold, italic, underlined and justified text, and its bulleted lists as bullets.' }
+    ]
+  },
+  {
     version: '2.670', date: '2026-12-26',
     items: [
       { title: 'Specification: the Home tools work', text: 'Bold, italic, underline, justify, clear format, bullets, cut, copy, paste and copy format now work on the Home tab, and print the same in PDF and Word. A bullet takes no number, so the clause numbers after it stay. A change of format alone is listed as (format only) in the revision.' },
