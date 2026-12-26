@@ -206,22 +206,32 @@ describe('Specification page', () => {
     expect(status[0]).toContain('starter wording is back');
   });
 
-  it('tools of later stages are greyed and say so', () => {
+  it('Home tab groups are in order without Export Word, and no later-stage tool remains on any tab', () => {
     render(sampleProject);
-    for (const label of ['Paste', 'Bold', 'Find and replace', 'Bullets']) expect(tool(label).disabled).toBe(true);
-    expect(tool('Paste').title).toBe('Comes in a later stage');
-    expect([...document.querySelectorAll<HTMLButtonElement>('.prb-tab')].filter((t) => t.disabled)).toEqual([]);
+    const groups = [...document.querySelectorAll('.prb-group')].map((g) => g.getAttribute('aria-label'));
+    expect(groups).toEqual(['Clipboard', 'Font', 'Editing', 'Project data', 'Clauses', 'Styles']);
+    expect(tool('Export Word')).toBeUndefined();
+    const fontTools = [...document.querySelectorAll('.prb-group[aria-label="Font"] button')].map((b) => b.getAttribute('aria-label'));
+    expect(fontTools).toEqual(['Bold', 'Italic', 'Underline', 'Align left', 'Justify', 'Clear format']);
+    for (const tab of ['File', 'Home', 'Specification', 'Insert', 'Review']) {
+      tabTo(tab);
+      const later = [...document.querySelectorAll<HTMLButtonElement>('.prb button')].filter((b) => b.title.includes('later stage'));
+      expect(later, tab).toEqual([]);
+      if (tab === 'File' || tab === 'Insert' || tab === 'Review') expect(tool('Export Word')).toBeDefined();
+    }
+    expect(document.body.textContent).not.toContain('Greyed tools come in later stages.');
+    tabTo('Home');
     expect(document.querySelector<HTMLSelectElement>('select[aria-label="Insert field"]')!.disabled).toBe(true);
   });
 
   it('exports the specification to Word and to PDF, and says when values in it are DATA REQUIRED', async () => {
     saved.length = 0;
     render({ ...sampleProject, boards: sampleProject.boards.map((b) => ({ ...b, busbarMaterial: undefined })) });
+    tabTo('File');
     await act(async () => { tool('Export Word').click(); await vi.waitFor(() => expect(saved.length).toBe(1)); });
     expect(saved[0].name).toMatch(/Electrical-specification\.docx$/);
     expect(new TextDecoder().decode(saved[0].bytes!.subarray(0, 2))).toBe('PK');
     await vi.waitFor(() => expect(status.some((m) => m.includes('DATA REQUIRED'))).toBe(true));
-    tabTo('File');
     await act(async () => { tool('Export PDF').click(); await vi.waitFor(() => expect(saved.length).toBe(2)); });
     expect(saved[1].name).toMatch(/Electrical-specification\.pdf$/);
     expect(saved[1].html).toContain('<h2>4 LV switchboards</h2>');
@@ -231,6 +241,7 @@ describe('Specification page', () => {
   it('with no section included there is nothing to export', () => {
     const none = { ...starterSpec(), sections: starterSpec().sections.map((x) => ({ ...x, included: false })) };
     render({ ...sampleProject, spec: none });
+    tabTo('File');
     expect(tool('Export Word').disabled).toBe(true);
   });
 
@@ -842,5 +853,290 @@ describe('Specification page — Check specification on the Review tab', () => {
     tabTo('Review');
     press('Check specification');
     expect(checkCard()!.textContent).toContain('Nothing to look at: no missing data, every typed rating found in the project, and the sections match.');
+  });
+
+  it('Bold, Italic and Underline save unsaved typing in one step, keep selection across clicks, show preview and support shortcuts', () => {
+    const p: Project = { ...sampleProject, spec: { title: 'Spec', sections: [{ id: 'S1', title: 'General', included: true, clauses: [
+      { id: 'C1', kind: 'heading', text: 'Scope' },
+      { id: 'C2', kind: 'clause', text: 'Use copper busbars.' },
+      { id: 'C3', kind: 'note', text: 'Site note.' }
+    ] }] } };
+    render(p);
+    // Nothing selected: font tools disabled
+    for (const label of ['Bold', 'Italic', 'Underline', 'Align left', 'Justify', 'Clear format']) expect(tool(label).disabled).toBe(true);
+    // Heading disables Bold, Align left and Justify; Note disables Italic
+    act(() => lines()[0].click());
+    expect([tool('Bold').disabled, tool('Italic').disabled, tool('Underline').disabled, tool('Align left').disabled, tool('Justify').disabled]).toEqual([true, false, false, true, true]);
+    act(() => lines()[2].click());
+    expect([tool('Bold').disabled, tool('Italic').disabled, tool('Align left').disabled]).toEqual([false, true, false]);
+
+    // Clause: unsaved typing + Bold on selected word is ONE save, keeps selection so Italic hits the same word
+    act(() => lines()[1].click());
+    changes = 0;
+    let ta = document.querySelector<HTMLTextAreaElement>('.spx-line textarea')!;
+    act(() => { ta.value = 'Use tinned copper busbars.'; ta.setSelectionRange(11, 17); ta.dispatchEvent(new Event('select', { bubbles: true })); });
+    press('Bold');
+    expect(changes).toBe(1);
+    expect(spec().sections[0].clauses[1]).toMatchObject({ text: 'Use tinned copper busbars.', marks: [{ start: 11, end: 17, b: true }] });
+    expect(tool('Bold').getAttribute('aria-pressed')).toBe('true');
+    const prev = document.querySelector<HTMLDivElement>('div.spx-prev[aria-label="How it prints"]')!;
+    expect(prev.querySelector('b')!.textContent).toBe('copper');
+    ta = document.querySelector<HTMLTextAreaElement>('.spx-line textarea')!;
+    expect([ta.selectionStart, ta.selectionEnd]).toEqual([11, 17]);
+
+    // Clicking Italic immediately applies to the same kept selection
+    press('Italic');
+    expect(spec().sections[0].clauses[1].marks).toEqual([{ start: 11, end: 17, b: true, i: true }]);
+    // Ctrl+U shortcut in textarea
+    ta = document.querySelector<HTMLTextAreaElement>('.spx-line textarea')!;
+    act(() => { ta.dispatchEvent(new KeyboardEvent('keydown', { key: 'u', ctrlKey: true, bubbles: true, cancelable: true })); });
+    expect(spec().sections[0].clauses[1].marks).toEqual([{ start: 11, end: 17, b: true, i: true, u: true }]);
+
+    // Insert field before a marked word moves its mark
+    ta = document.querySelector<HTMLTextAreaElement>('.spx-line textarea')!;
+    act(() => { ta.setSelectionRange(4, 4); ta.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true })); });
+    const picker = document.querySelector<HTMLSelectElement>('select[aria-label="Insert field"]')!;
+    act(() => { picker.value = 'main.id'; picker.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect(spec().sections[0].clauses[1].text).toBe('Use {{main.id}}tinned copper busbars.');
+    expect(spec().sections[0].clauses[1].marks).toEqual([{ start: 22, end: 28, b: true, i: true, u: true }]);
+  });
+
+  it('A press on a font tool leaves the cursor in the edit box, and words copied in the page paste without the clipboard', () => {
+    render({ ...sampleProject, spec: { title: 'Spec', sections: [{ id: 'S1', title: 'General', included: true, clauses: [
+      { id: 'C1', kind: 'clause', text: 'Use copper busbars.' }, { id: 'C2', kind: 'clause', text: 'Second.' }
+    ] }] } });
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined });
+    press('Paste');
+    expect(status[status.length - 1]).toBe('The clipboard cannot be read here: click the page and press Ctrl+V');
+    act(() => lines()[0].click());
+    const ta = document.querySelector<HTMLTextAreaElement>('.spx-line textarea')!;
+    ta.focus();
+    const down = (el: Element) => { const e = new MouseEvent('mousedown', { bubbles: true, cancelable: true }); act(() => { el.dispatchEvent(e); }); return e.defaultPrevented; };
+    expect([down(tool('Bold')), down(tool('Bold').querySelector('svg')!), down(tool('Copy')), down(tool('Add clause')), down(tool('Paste'))]).toEqual([true, true, true, false, false]);
+    act(() => { ta.setSelectionRange(4, 11); ta.dispatchEvent(new Event('select', { bubbles: true })); });
+    press('Copy');
+    act(() => lines()[1].click());
+    const second = document.querySelector<HTMLTextAreaElement>('.spx-line textarea')!;
+    act(() => { second.focus(); second.setSelectionRange(0, 6); second.dispatchEvent(new Event('select', { bubbles: true })); });
+    press('Paste');
+    expect(spec().sections[0].clauses.map((c) => c.text)).toEqual(['Use copper busbars.', 'copper .']);
+  });
+
+  it('Align left, Justify, Clear format and Bullets work on clauses and keep bullets on Clear format', () => {
+    const p: Project = { ...sampleProject, spec: { title: 'Spec', sections: [{ id: 'S1', title: 'General', included: true, clauses: [
+      { id: 'C1', kind: 'clause', text: 'First clause.' },
+      { id: 'C2', kind: 'clause', text: 'Second clause.' },
+      { id: 'C3', kind: 'heading', text: 'Heading' }
+    ] }] } };
+    render(p);
+    act(() => lines()[0].click());
+    expect(tool('Align left').getAttribute('aria-pressed')).toBe('true');
+    expect(tool('Justify').getAttribute('aria-pressed')).toBe('false');
+    press('Justify');
+    expect(spec().sections[0].clauses[0].align).toBe('justify');
+    expect(lines()[0].classList.contains('j')).toBe(true);
+    expect(tool('Justify').getAttribute('aria-pressed')).toBe('true');
+    expect(tool('Align left').getAttribute('aria-pressed')).toBe('false');
+
+    // Bullets: shows • at level 1, Outdent disabled at 1, Indent moves to 2, next clause keeps its number
+    press('Bullets');
+    expect(spec().sections[0].clauses[0].bullet).toBe(true);
+    expect(tool('Bullets').getAttribute('aria-pressed')).toBe('true');
+    expect(lines()[0].querySelector('span')!.textContent).toBe('•');
+    expect(lines()[0].classList.contains('l1')).toBe(true);
+    expect(lines()[1].querySelector('span')!.textContent).toBe('1.1');
+    expect(tool('Outdent').disabled).toBe(true);
+    press('Indent');
+    expect(lines()[0].classList.contains('l2')).toBe(true);
+    expect(tool('Indent').disabled).toBe(true);
+    expect(tool('Outdent').disabled).toBe(false);
+
+    // Bold whole clause, then Clear format clears marks and justify while keeping bullet
+    press('Bold');
+    expect(spec().sections[0].clauses[0].marks).toEqual([{ start: 0, end: 13, b: true }]);
+    press('Clear format');
+    expect(spec().sections[0].clauses[0]).toMatchObject({ bullet: true, level: 2 });
+    expect(spec().sections[0].clauses[0].marks).toBeUndefined();
+    expect(spec().sections[0].clauses[0].align).toBeUndefined();
+
+    // Bullets disabled on heading
+    act(() => lines()[2].click());
+    expect(tool('Bullets').disabled).toBe(true);
+  });
+
+  it('Copy format applies to the next clause clicked and cancels on second press, Esc or section change', () => {
+    const p: Project = { ...sampleProject, spec: { title: 'Spec', sections: [
+      { id: 'S1', title: 'General', included: true, clauses: [
+        { id: 'C1', kind: 'clause', text: 'Source.', bullet: true, align: 'justify', marks: [{ start: 0, end: 7, b: true }] },
+        { id: 'C2', kind: 'clause', text: 'Target.' }
+      ] },
+      { id: 'S2', title: 'Boards', included: true, clauses: [{ id: 'C3', kind: 'clause', text: 'Other.' }] }
+    ] } };
+    render(p);
+    act(() => lines()[0].click());
+    press('Copy format');
+    expect(tool('Copy format').getAttribute('aria-pressed')).toBe('true');
+    expect(status[status.length - 1]).toBe('Format copied: click the clause that takes it');
+    act(() => lines()[1].click());
+    expect(tool('Copy format').getAttribute('aria-pressed')).toBe('false');
+    expect(spec().sections[0].clauses[1]).toEqual({ id: 'C2', kind: 'clause', text: 'Target.', level: 1, bullet: true, align: 'justify', marks: [{ start: 0, end: 7, b: true }] });
+    expect(lines()[1].classList.contains('sel')).toBe(true);
+
+    // Second press cancels
+    press('Copy format');
+    expect(tool('Copy format').getAttribute('aria-pressed')).toBe('true');
+    press('Copy format');
+    expect(tool('Copy format').getAttribute('aria-pressed')).toBe('false');
+
+    // Esc cancels
+    press('Copy format');
+    act(() => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
+    expect(tool('Copy format').getAttribute('aria-pressed')).toBe('false');
+
+    // Section change cancels
+    press('Copy format');
+    clickSection('Boards');
+    expect(tool('Copy format').getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('Cut, Copy and Paste handle selected words, whole lines, cells, text into clauses, plain lines and clipboard errors', async () => {
+    let clip = '';
+    let failRead = false;
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: vi.fn(async (t: string) => { clip = t; }),
+        readText: vi.fn(async () => { if (failRead) throw new Error('blocked'); return clip; })
+      }
+    });
+    const p: Project = { ...sampleProject, spec: { title: 'Spec', sections: [{ id: 'S1', title: 'General', included: true, clauses: [
+      { id: 'C1', kind: 'clause', text: 'Use copper busbars.', marks: [{ start: 4, end: 10, b: true }] },
+      { id: 'C2', kind: 'clause', text: 'Second line.' }
+    ] }] } };
+    render(p);
+
+    // Cut selected words in one save
+    act(() => lines()[0].click());
+    const ta = document.querySelector<HTMLTextAreaElement>('.spx-line textarea')!;
+    act(() => { ta.setSelectionRange(4, 11); ta.dispatchEvent(new Event('select', { bubbles: true })); });
+    changes = 0;
+    press('Cut');
+    expect(changes).toBe(1);
+    expect(clip).toBe('copper ');
+    expect(spec().sections[0].clauses[0].text).toBe('Use busbars.');
+
+    // Copy whole line (no selection) then Paste inserts a clone with a new id after selected line
+    act(() => lines()[1].click());
+    press('Copy');
+    expect(clip).toBe('Second line.');
+    await act(async () => { tool('Paste').click(); await Promise.resolve(); });
+    expect(spec().sections[0].clauses.map((c) => c.text)).toEqual(['Use busbars.', 'Second line.', 'Second line.']);
+    expect(spec().sections[0].clauses[2].id).not.toBe('C2');
+
+    // Paste multi-line text into an open clause replaces line ends with spaces at the caret
+    const taPaste = document.querySelector<HTMLTextAreaElement>('.spx-line textarea')!;
+    act(() => { taPaste.setSelectionRange(12, 12); taPaste.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true })); });
+    clip = 'extra\ntext';
+    await act(async () => { tool('Paste').click(); await Promise.resolve(); });
+    expect(spec().sections[0].clauses[2].text).toBe('Second line.extra text');
+
+    // Paste tab-separated cells creates a table
+    clip = 'A\tB\n1\t2';
+    await act(async () => { tool('Paste').click(); await Promise.resolve(); });
+    expect(spec().sections[0].clauses[3].kind).toBe('table');
+
+    // Paste multi-line plain text with no open text clause adds one clause per non-empty line
+    clip = 'Line one\n\nLine two';
+    await act(async () => { tool('Paste').click(); await Promise.resolve(); });
+    expect(spec().sections[0].clauses.slice(-2).map((c) => c.text)).toEqual(['Line one', 'Line two']);
+
+    // Clipboard read failure: uses kept line if available (after the selected table), else shows status message
+    failRead = true;
+    await act(async () => { tool('Paste').click(); await Promise.resolve(); await Promise.resolve(); });
+    expect(spec().sections[0].clauses[4].text).toBe('Second line.');
+    // After copying selected words, clipboard failure pastes those words
+    act(() => lines()[0].click());
+    const ta2 = document.querySelector<HTMLTextAreaElement>('.spx-line textarea')!;
+    act(() => { ta2.setSelectionRange(0, 3); ta2.dispatchEvent(new Event('select', { bubbles: true })); });
+    press('Copy');
+    await act(async () => { tool('Paste').click(); await Promise.resolve(); await Promise.resolve(); });
+    expect(spec().sections[0].clauses[0].text).toBe('Use busbars.');
+    expect(status[status.length - 1]).toContain('Pasted what was last copied on this page');
+  });
+
+  it('Find and replace highlights hits, navigates across sections, replaces one or all in one save and keeps panel on Undo', () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    const p: Project = { ...sampleProject, spec: { title: 'Spec', sections: [
+      { id: 'S1', title: 'General', included: true, clauses: [
+        { id: 'C1', kind: 'clause', text: 'Use copper and copper for {{main.id}}.' },
+        { id: 'C2', kind: 'table', text: 'Copper table', table: { rows: [['Material'], ['copper']] } }
+      ] },
+      { id: 'S2', title: 'Cables', included: true, clauses: [
+        { id: 'C3', kind: 'clause', text: 'Copper cables.' }
+      ] }
+    ] } };
+    render(p);
+    press('Find and replace');
+    expect(tool('Find and replace').getAttribute('aria-pressed')).toBe('true');
+    const card = () => document.querySelector<HTMLElement>('section.spx-card[aria-label="Find and replace"]');
+    expect(card()).not.toBeNull();
+    // Shown on File and Insert, hidden on Specification and Review
+    tabTo('Insert'); expect(card()).not.toBeNull();
+    tabTo('File'); expect(card()).not.toBeNull();
+    tabTo('Specification'); expect(card()).toBeNull();
+    tabTo('Review'); expect(card()).toBeNull();
+    tabTo('Home'); expect(card()).not.toBeNull();
+
+    // Default ticks: Match case off, Whole word on, This section only on
+    const tick = (label: string) => [...card()!.querySelectorAll<HTMLLabelElement>('label.spx-tick')].find((l) => l.textContent?.includes(label))!.querySelector('input')!;
+    expect([tick('Match case').checked, tick('Whole word').checked, tick('This section only').checked]).toEqual([false, true, true]);
+    const findIn = card()!.querySelector<HTMLInputElement>('input[aria-label="Find"]')!;
+    const repIn = card()!.querySelector<HTMLInputElement>('input[aria-label="Replace with"]')!;
+    const btn = (name: string) => [...card()!.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === name)!;
+    const setVal = (el: HTMLInputElement, val: string) => act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, val);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+    setVal(findIn, 'copper');
+    expect(card()!.textContent).toContain('Match 1 of 4. Project values are never changed by a replace.');
+    // Highlights in clause, table caption and table cell
+    expect(document.querySelectorAll('mark.spx-hit').length).toBe(4);
+    expect(document.querySelectorAll('mark.spx-hit.cur').length).toBe(1);
+
+    // Enter in Find advances to Match 2 and calls scrollIntoView
+    act(() => { findIn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+    expect(card()!.textContent).toContain('Match 2 of 4.');
+    expect(scrollIntoView).toHaveBeenCalled();
+
+    // Uncheck This section only -> 5 matches across both sections; Previous wraps to S2
+    act(() => { tick('This section only').click(); });
+    expect(card()!.textContent).toContain('Match 1 of 5.');
+    act(() => { btn('Previous').click(); });
+    expect(card()!.textContent).toContain('Match 5 of 5.');
+    expect(document.querySelector('.spx-paper h5')!.textContent).toContain('Cables');
+    expect(document.querySelector('.spx-line.sel')).toBeNull();
+
+    // Replace moves to the next match after the replaced text (wrapping to Match 1 in S1)
+    setVal(repIn, 'tinned copper');
+    act(() => { btn('Replace').click(); });
+    expect(spec().sections[1].clauses[0].text).toBe('tinned copper cables.');
+    expect(document.querySelector('.spx-paper h5')!.textContent).toContain('General');
+
+    // Replace all is ONE save and reports count; Undo keeps panel
+    setVal(repIn, 'aluminium');
+    changes = 0;
+    act(() => { btn('Replace all').click(); });
+    expect(changes).toBe(1);
+    expect(status[status.length - 1]).toBe('5 replaced (undo to return)');
+    expect(card()!.textContent).toContain('No match.');
+    press('Undo');
+    expect(undo).toHaveBeenCalled();
+    expect(card()).not.toBeNull();
+
+    // Esc closes Find and replace
+    act(() => { findIn.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+    expect(card()).toBeNull();
   });
 });

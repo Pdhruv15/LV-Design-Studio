@@ -50,4 +50,20 @@ describe('linking typed values to the project', () => {
     const d: SpecDoc = { title: 't', sections: [{ id: 'S1', title: 's', included: true, clauses: [{ id: 'C1', kind: 'clause', text: 'Feed the MDB-1 main board from MDB-1.' }] }] };
     expect(linkFields(d, ['a', 'b'], f).doc.sections[0].clauses[0].text).toBe('Feed the {{b}} from {{a}}.');
   });
+
+  it('keeps formatting marks on their words across multiple replacements in the same clause', () => {
+    // "MDB-1" at [6,11) (bold), "1600 A" at [18,24) (italic), "copper" at [25,31) (underline)
+    const d: SpecDoc = { title: 't', sections: [{ id: 'S1', title: 's', included: true, clauses: [{
+      id: 'C1', kind: 'clause', text: 'Board MDB-1 rated 1600 A copper.',
+      marks: [{ start: 6, end: 11, b: true }, { start: 18, end: 24, i: true }, { start: 25, end: 31, u: true }]
+    }] }] };
+    const r = linkFields(d, ['main.id', 'main.rated'], fields);
+    const cl = r.doc.sections[0].clauses[0];
+    expect(cl.text).toBe('Board {{main.id}} rated {{main.rated}} copper.');
+    expect(cl.marks).toEqual([
+      { start: 6, end: 17, b: true },
+      { start: 24, end: 38, i: true },
+      { start: 39, end: 45, u: true }
+    ]);
+  });
 });

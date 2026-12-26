@@ -1,4 +1,5 @@
-import type { SpecDoc, SpecField } from './specDoc';
+import type { SpecClause, SpecDoc, SpecField } from './specDoc';
+import { replaceRange } from './specFormat';
 
 /**
  * Linking wording to the project: where a clause states a value the project holds (the project name, a board's
@@ -46,18 +47,20 @@ export function linkSuggestions(doc: SpecDoc, fields: SpecField[]): LinkSuggesti
 export function linkFields(doc: SpecDoc, keys: string[], fields: SpecField[]): { doc: SpecDoc; replaced: number } {
   const chosen = candidates(fields).filter((f) => keys.includes(f.key)).sort((a, b) => b.value.length - a.value.length);
   let replaced = 0;
-  const link = (text: string): string => {
-    let out = text;
+  const link = (clause: SpecClause): SpecClause => {
+    let cur = clause;
     for (const f of chosen) {
-      out = parts(out).map((x) => {
-        if (!x.plain) return x.text;
-        const at = hits(x.text, f.value);
-        replaced += at.length;
-        return at.reduceRight((t, i) => `${t.slice(0, i)}{{${f.key}}}${t.slice(i + f.value.length)}`, x.text);
-      }).join('');
+      const places: number[] = [];
+      let offset = 0;
+      for (const x of parts(cur.text)) {
+        if (x.plain) for (const i of hits(x.text, f.value)) places.push(offset + i);
+        offset += x.text.length;
+      }
+      replaced += places.length;
+      for (let i = places.length - 1; i >= 0; i--) cur = replaceRange(cur, places[i], places[i] + f.value.length, `{{${f.key}}}`);
     }
-    return out;
+    return cur;
   };
-  const sections = doc.sections.map((s) => ({ ...s, clauses: s.clauses.map((c) => { const text = link(c.text); return text === c.text ? c : { ...c, text }; }) }));
+  const sections = doc.sections.map((s) => ({ ...s, clauses: s.clauses.map(link) }));
   return { doc: replaced ? { ...doc, sections } : doc, replaced };
 }

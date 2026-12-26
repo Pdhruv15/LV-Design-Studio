@@ -147,3 +147,31 @@ describe('specification templates — live schedules', () => {
     expect(isSpecDoc({ ...live, sections: [{ ...live.sections[0], clauses: [{ id: 'C1', kind: 'table', text: '', schedule: { kind: 'other' } }] }] })).toBe(false);
   });
 });
+
+describe('specification templates — formatting and bullets', () => {
+  const formatted: SpecDoc = {
+    title: 'Formatted', info: { details: [{ id: 'D1', name: 'Site', value: 'Plot 1' }] },
+    sections: [{ id: 'S1', title: 'General', included: true, clauses: [
+      { id: 'C1', kind: 'clause', text: 'For {{detail.D1}} copper.', bullet: true, align: 'justify', marks: [{ start: 18, end: 24, b: true, u: true }] }
+    ] }]
+  };
+
+  it('a template and a specification file keep bullet, align and marks, and validate them', () => {
+    const t = templateOf(formatted, 'section', 'Fmt', { sectionId: 'S1' }, when)!;
+    expect(t.sections[0].clauses[0]).toMatchObject({ bullet: true, align: 'justify', marks: [{ start: 18, end: 24, b: true, u: true }] });
+    saveTemplates([t]);
+    expect(loadTemplates()).toEqual([t]);
+    // Applying to a doc with 9 details remaps D1 -> D10 (1 char longer) and shifts marks accordingly
+    const dest: SpecDoc = { title: 'Other', info: { details: Array.from({ length: 9 }, (_, i) => ({ id: `D${i + 1}`, name: `X${i + 1}`, value: 'v' })) }, sections: [{ id: 'S1', title: 'A', included: true, clauses: [] }] };
+    const applied = applyTemplate(dest, t, { sectionId: 'S1' }).doc.sections[1].clauses[0];
+    expect(applied.text).toBe('For {{detail.D10}} copper.');
+    expect(applied.bullet).toBe(true);
+    expect(applied.align).toBe('justify');
+    expect(applied.marks).toEqual([{ start: 19, end: 25, b: true, u: true }]);
+    // File round-trip and validation
+    expect(specFromFileText(specFileText(formatted))).toEqual(formatted);
+    expect(isSpecDoc({ ...formatted, sections: [{ ...formatted.sections[0], clauses: [{ id: 'C1', kind: 'clause', text: 'x', align: 'center' }] }] })).toBe(false);
+    expect(isSpecDoc({ ...formatted, sections: [{ ...formatted.sections[0], clauses: [{ id: 'C1', kind: 'clause', text: 'x', bullet: 'yes' }] }] })).toBe(false);
+    expect(isSpecDoc({ ...formatted, sections: [{ ...formatted.sections[0], clauses: [{ id: 'C1', kind: 'clause', text: 'x', marks: [{ start: 5, end: 2, b: true }] }] }] })).toBe(false);
+  });
+});

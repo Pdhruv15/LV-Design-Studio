@@ -1,6 +1,6 @@
 import { ShadingType, AlignmentType, BorderStyle, Bookmark, Document, ImportedXmlComponent, LeaderType, PageReference, Footer, Header, HeadingLevel, ImageRun, Packer, PageNumber, PageOrientation, Paragraph, TabStopType, Table, TableCell, TableRow, TextRun, WidthType, type ParagraphChild } from 'docx';
 import { changeRows, deletedBySection, marksOf, specChanges } from '../model/specRevisions';
-import { slotRuns, specAnchor, specContents, specFields, specRevisionRows, specSetup, specStamp, specView, SPEC_PAPER_MM, type SpecDoc, type SpecLine, type SpecPage } from '../model/specDoc';
+import { slotRuns, specAnchor, specContents, specFields, specRevisionRows, specSetup, specStamp, specView, SPEC_PAPER_MM, type SpecDoc, type SpecLine, type SpecPage, type SpecRun } from '../model/specDoc';
 import type { Project } from '../types';
 import { missingList, specInfoRows, wideTable } from './specReport';
 import { fmtDate } from '../util/format';
@@ -13,8 +13,11 @@ import { fmtDate } from '../util/format';
 
 const INDENT = 850; // twips: where clause text starts, the number hanging before it
 const STEP = 480; // twips: one level of indent (items a), b) … and i), ii) …)
+const runStyle = (r: SpecRun, more: { bold?: boolean; italics?: boolean; size?: number; shading?: { type: (typeof ShadingType)[keyof typeof ShadingType]; fill: string; color: string } }) => ({
+  ...more, ...(r.b ? { bold: true } : {}), ...(r.i ? { italics: true } : {}), ...(r.u ? { underline: {} } : {})
+});
 const runs = (l: SpecLine, more: { bold?: boolean; italics?: boolean; size?: number; shading?: { type: (typeof ShadingType)[keyof typeof ShadingType]; fill: string; color: string } } = {}) =>
-  l.runs.map((r) => ('text' in r ? new TextRun({ text: r.text, ...more }) : r.value !== undefined ? new TextRun({ text: r.value, ...more }) : new TextRun({ text: `DATA REQUIRED: ${r.label}`, bold: true, underline: {} })));
+  l.runs.map((r) => ('text' in r ? new TextRun({ text: r.text, ...runStyle(r, more) }) : r.value !== undefined ? new TextRun({ text: r.value, ...runStyle(r, more) }) : new TextRun({ text: `DATA REQUIRED: ${r.label}`, bold: true, underline: {} })));
 
 const TWIP = 1440 / 25.4; // twips per mm
 const NONE = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
@@ -144,8 +147,8 @@ export function buildSpecDocx(project: Project, doc: SpecDoc): Document {
       }
       const left = INDENT + (l.kind === 'heading' ? 0 : l.level * STEP), hang = l.level ? STEP : INDENT; // an item's letter hangs in a narrower column
       if (l.kind === 'heading') body.push(new Paragraph({ ...brk, ...m.para, heading: l.level ? HeadingLevel.HEADING_3 : HeadingLevel.HEADING_2, tabStops: [{ type: TabStopType.LEFT, position: INDENT }], children: marked ? [new Bookmark({ id: specAnchor(b.id, l.id), children: [new TextRun(`${l.no}\t`), ...runs(l, m.run)] }), ...m.tail] : [new TextRun(`${l.no}\t`), ...runs(l, m.run), ...m.tail] }));
-      else if (l.kind === 'note') body.push(new Paragraph({ ...brk, ...m.para, indent: { left }, spacing: { after: 100 }, children: [...runs(l, { italics: true, ...m.run }), ...m.tail] }));
-      else body.push(new Paragraph({ ...brk, ...m.para, indent: { left, hanging: hang }, tabStops: [{ type: TabStopType.LEFT, position: left }], spacing: { after: 100 }, alignment: AlignmentType.LEFT, children: [new TextRun(`${l.no}\t`), ...runs(l, m.run), ...m.tail] }));
+      else if (l.kind === 'note') body.push(new Paragraph({ ...brk, ...m.para, indent: { left }, spacing: { after: 100 }, ...(l.justify ? { alignment: AlignmentType.JUSTIFIED } : {}), children: [...runs(l, { italics: true, ...m.run }), ...m.tail] }));
+      else body.push(new Paragraph({ ...brk, ...m.para, indent: { left, hanging: hang }, tabStops: [{ type: TabStopType.LEFT, position: left }], spacing: { after: 100 }, alignment: l.justify ? AlignmentType.JUSTIFIED : AlignmentType.LEFT, children: [new TextRun(`${l.no}\t`), ...runs(l, m.run), ...m.tail] }));
       struck(b.id, l.id);
     }
   }
