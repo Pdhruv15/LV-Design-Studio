@@ -253,3 +253,49 @@ describe('specification — tables and pictures in the text', () => {
     expect(specView(wide, sampleProject).blocks[1].lines[0].image!.widthPct).toBe(100);
   });
 });
+
+describe('specification — bullets, alignment and inline marks', () => {
+  it('bullets show • at level 1 or 2, reference the clause above and do not change the numbers after them', () => {
+    const d: SpecDoc = { title: 'Spec', sections: [{ id: 'S1', title: 'General', included: true, clauses: [
+      { id: 'C1', kind: 'heading', text: 'Scope' },
+      { id: 'C2', kind: 'clause', text: 'The works include:' },
+      { id: 'C3', kind: 'clause', text: 'first point;', bullet: true },
+      { id: 'C4', kind: 'clause', text: 'sub-point;', bullet: true, level: 2 },
+      { id: 'C5', kind: 'clause', text: 'Next numbered clause.' },
+      { id: 'C6', kind: 'clause', text: 'Item a', level: 1 },
+      { id: 'C7', kind: 'clause', text: 'Bullet between items', bullet: true },
+      { id: 'C8', kind: 'clause', text: 'Item b', level: 1 }
+    ] }] };
+    const lines = specView(d, sampleProject).blocks[0].lines;
+    expect(lines.map((l) => l.no)).toEqual(['1.1', '1.1.1', '•', '•', '1.1.2', 'a)', '•', 'b)']);
+    expect(lines.map((l) => l.level)).toEqual([0, 0, 1, 2, 0, 1, 1, 1]);
+    expect([lines[2].ref, lines[2].bullet, lines[4].bullet]).toEqual(['1.1.1', true, undefined]);
+    // indentClause works from the shown level (1 -> 2), and Outdent at level 1 does nothing
+    expect(indentClause(d, 'S1', 'C3', 1).sections[0].clauses[2].level).toBe(2);
+    expect(indentClause(d, 'S1', 'C3', -1).sections[0].clauses[2]).toBe(d.sections[0].clauses[2]);
+    expect(indentClause(d, 'S1', 'C4', -1).sections[0].clauses[3].level).toBe(1);
+  });
+
+  it('specView splits runs by marks and attaches style to fields; withClause moves marks and drops disallowed format on kind change', () => {
+    const d: SpecDoc = { title: 'Spec', sections: [{ id: 'S1', title: 'Boards', included: true, clauses: [
+      { id: 'C1', kind: 'clause', text: 'Rated {{main.rated}} copper.', bullet: true, align: 'justify', marks: [{ start: 6, end: 27, b: true }, { start: 21, end: 27, i: true }] }
+    ] }] };
+    const line = specView(d, sampleProject).blocks[0].lines[0];
+    expect(line.justify).toBe(true);
+    expect(line.runs).toEqual([
+      { text: 'Rated ' },
+      { field: 'main.rated', label: 'Rated current', value: field(sampleProject, 'main.rated').value, b: true },
+      { text: ' ', b: true },
+      { text: 'copper', b: true, i: true },
+      { text: '.' }
+    ]);
+    // Editing text via withClause moves marks automatically
+    const edited = withClause(d, 'S1', 'C1', { text: 'Main board rated {{main.rated}} copper.' });
+    expect(edited.sections[0].clauses[0].marks).toEqual([{ start: 17, end: 32, b: true }, { start: 32, end: 38, b: true, i: true }]);
+    // Changing to note drops bullet, keeps align; changing to heading drops both
+    const asNote = withClause(d, 'S1', 'C1', { kind: 'note' }).sections[0].clauses[0];
+    expect([asNote.bullet, asNote.align]).toEqual([undefined, 'justify']);
+    const asHeading = withClause(d, 'S1', 'C1', { kind: 'heading' }).sections[0].clauses[0];
+    expect([asHeading.bullet, asHeading.align]).toEqual([undefined, undefined]);
+  });
+});
