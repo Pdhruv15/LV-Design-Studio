@@ -70,15 +70,15 @@ describe('SLD panel name box', () => {
     expect(x1).toBeGreaterThan(line);
   });
 
-  it('shows only the name and Isc on a board that feeds no other board', () => {
+  it('shows only the name and Isc on an end board whose box stands beside the incomer, and everything where there is room', () => {
     const p = project(), host = draw(p);
-    for (const id of ['DB-1', 'DB-2', LONG]) {
+    for (const id of ['DB-1', LONG]) {
       const { text } = box(host, p, id);
       expect(text).toHaveLength(2);
       expect(text[0]).toBe(id);
       expect(text[1]).toMatch(/^Isc = [\d.]+ kA$/);
     }
-    for (const id of ['MDB-1', 'SMDB-1', 'SMDB-2']) expect(box(host, p, id).text.join('\n')).toMatch(/TCL = [\s\S]*MDL = [\s\S]*LOC :[\s\S]*Isc = /);
+    for (const id of ['MDB-1', 'SMDB-1', 'SMDB-2', 'DB-2']) expect(box(host, p, id).text.join('\n')).toMatch(/TCL = [\s\S]*MDL = [\s\S]*LOC :[\s\S]*Isc = /);
   });
 
   it('keeps the location on an end board while Level and room is shown', () => {
