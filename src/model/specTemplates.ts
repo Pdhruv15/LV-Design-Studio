@@ -1,5 +1,6 @@
 import { pushLibrary } from '../database/librarySync';
-import type { SpecClause, SpecDetail, SpecDoc, SpecSchedule, SpecSection, SpecSetup } from './specDoc';
+import type { SpecClause, SpecDetail, SpecDoc, SpecMark, SpecSchedule, SpecSection, SpecSetup } from './specDoc';
+import { replaceRange } from './specFormat';
 import { SCHEDULE_NAMES, withoutProjectIds } from './specSchedules';
 
 /**
@@ -26,9 +27,17 @@ const KINDS = new Set(['heading', 'clause', 'note', 'table', 'image']);
 const isSchedule = (s: SpecSchedule | undefined): boolean => !!s && typeof s === 'object' && Object.prototype.hasOwnProperty.call(SCHEDULE_NAMES, s.kind)
   && (s.sheetId === undefined || typeof s.sheetId === 'string') && (s.sheetName === undefined || typeof s.sheetName === 'string')
   && (s.boardIds === undefined || (Array.isArray(s.boardIds) && s.boardIds.every((x) => typeof x === 'string')));
+const isMark = (m: unknown): boolean => {
+  const x = m as SpecMark;
+  return !!x && typeof x === 'object' && typeof x.start === 'number' && Number.isFinite(x.start) && x.start >= 0
+    && typeof x.end === 'number' && Number.isFinite(x.end) && x.end >= x.start
+    && (x.b === undefined || x.b === true) && (x.i === undefined || x.i === true) && (x.u === undefined || x.u === true);
+};
 const isClause = (c: unknown): c is SpecClause => {
   const x = c as SpecClause;
   return !!x && typeof x === 'object' && typeof x.id === 'string' && !!x.id && KINDS.has(x.kind) && typeof x.text === 'string'
+    && (x.bullet === undefined || typeof x.bullet === 'boolean') && (x.align === undefined || x.align === 'justify')
+    && (x.marks === undefined || (Array.isArray(x.marks) && x.marks.every(isMark)))
     && (x.schedule === undefined || isSchedule(x.schedule)) && (x.kind !== 'table' || !!x.schedule || (Array.isArray(x.table?.rows) && x.table.rows.every((r) => Array.isArray(r) && r.every((v) => typeof v === 'string'))))
     && (x.kind !== 'image' || (typeof x.image?.src === 'string' && x.image.w > 0 && x.image.h > 0));
 };
@@ -131,11 +140,18 @@ export function applyTemplate(doc: SpecDoc, t: SpecTemplate, at: { sectionId?: s
     details.push({ id: `D${i}`, name: d.name, value: '' });
     map.set(d.id, `D${i}`);
   }
-  const text = (v: string) => v.replace(DETAIL, (whole, id: string) => (map.has(id) ? `{{detail.${map.get(id)}}}` : whole));
   // ids: none already in the document (a whole specification starts afresh)
   const used = new Set(t.kind === 'spec' ? [] : doc.sections.flatMap((s) => [s.id, ...s.clauses.map((c) => c.id)]));
   const fresh = (prefix: string) => { let i = used.size + 1; while (used.has(`${prefix}${i}`)) i++; used.add(`${prefix}${i}`); return `${prefix}${i}`; };
-  const clause = (c: SpecClause): SpecClause => ({ ...c, id: fresh('C'), text: text(c.text) });
+  const clause = (c: SpecClause): SpecClause => {
+    let cur: SpecClause = { ...c, id: fresh('C') };
+    const matches = [...cur.text.matchAll(DETAIL)];
+    for (let i = matches.length - 1; i >= 0; i--) {
+      const m = matches[i];
+      if (map.has(m[1])) cur = replaceRange(cur, m.index!, m.index! + m[0].length, `{{detail.${map.get(m[1])}}}`);
+    }
+    return cur;
+  };
   const base: SpecDoc = details.length !== (doc.info?.details ?? []).length ? { ...doc, info: { ...doc.info, details } } : doc;
 
   if (t.kind === 'spec') {
