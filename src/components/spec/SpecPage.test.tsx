@@ -12,7 +12,7 @@ vi.mock('../../util/files', async (orig) => ({
   saveText: async (name: string, text: string) => { saved.push({ name, text }); return `C:/specs/${name}`; }
 }));
 import { sampleProject } from '../../data/sampleProject';
-import { starterSpec } from '../../model/specDoc';
+import { starterSpec } from '../../model/specStarter';
 import type { Project } from '../../types';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -67,8 +67,8 @@ describe('Specification page', () => {
     expect(sectionButton('Structured cabling').textContent).toBe('–Structured cabling');
     act(() => document.querySelector<HTMLInputElement>('input[aria-label="Include Fire alarm"]')!.click());
     expect(spec().sections.find((s) => s.title === 'Fire alarm')!.included).toBe(true);
-    expect(sectionButton('Fire alarm').textContent).toBe('8Fire alarm');
-    expect(document.querySelector('.spx-strip')!.textContent).toContain('8 of 10 sections included');
+    expect(sectionButton('Fire alarm').textContent).toBe('11Fire alarm');
+    expect(document.querySelector('.spx-strip')!.textContent).toContain('12 of 19 sections included');
   });
 
   describe('the section list in groups', () => {
@@ -82,7 +82,7 @@ describe('Specification page', () => {
     it('opens one group at a time, closes on a second click, and saves nothing', () => {
       render(sampleProject);
       act(() => groupHead('LV distribution').click());
-      expect(shown()).toEqual(['LV switchboards', 'Distribution boards']);
+      expect(shown()).toEqual(['LV switchboards', 'Distribution boards', 'Motor control centres', 'Busbar trunking']);
       act(() => groupHead('ELV systems').click());
       expect(shown()).toEqual(['Fire alarm', 'CCTV and access control', 'Structured cabling']);
       expect(groupHead('ELV systems').textContent).toBe('ELV systems0 of 3');
@@ -114,12 +114,12 @@ describe('Specification page', () => {
       render(sampleProject);
       expect(step('Previous')).toBeNull();
       act(() => step('Next')!.click());
-      expect(paper()).toContain('2 LV switchboards');
-      expect(shown()).toEqual(['LV switchboards', 'Distribution boards']);
-      clickSection('Lighting and emergency lighting');
-      expect(step('Next')).toBeNull(); // the ELV sections are not included
+      expect(paper()).toContain('2 Distribution transformers');
+      expect(groupHead('Supply and MV').getAttribute('aria-expanded')).toBe('true');
+      clickSection('Testing, commissioning and handover');
+      expect(step('Next')).toBeNull();
       act(() => step('Previous')!.click());
-      expect(paper()).toContain('6 Earthing and lightning protection');
+      expect(paper()).toContain('10 Lighting and emergency lighting'); // the ELV sections between are not included;
     });
 
     it('a new section is listed in the open group, and moves when its title says another', () => {
@@ -129,13 +129,13 @@ describe('Specification page', () => {
       press('Add section');
       const name = (v: string) => { const el = document.querySelector<HTMLInputElement>('input[aria-label="Section title"]')!; act(() => { el.value = v; el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); }); };
       name('Special assemblies');
-      expect(shown()).toEqual(['LV switchboards', 'Distribution boards', 'Special assemblies']);
+      expect(shown()).toEqual(['LV switchboards', 'Distribution boards', 'Motor control centres', 'Busbar trunking', 'Special assemblies']);
       act(() => groupHead('LV distribution').click());
       press('Rename section'); // opens the group again to show the box
       name('UPS systems');
-      expect(shown()).toEqual(['UPS systems']);
+      expect(shown().filter((t) => t === 'UPS systems')).toHaveLength(2); // the starter's own, and this one
       expect(groupHead('Supply and MV').getAttribute('aria-expanded')).toBe('true');
-      expect(spec().sections[10].title).toBe('UPS systems');
+      expect(spec().sections[19].title).toBe('UPS systems');
     });
   });
 
@@ -143,7 +143,7 @@ describe('Specification page', () => {
     render(sampleProject);
     clickSection('Fire alarm');
     expect(paper()).toContain('This section is not included in the specification');
-    expect(lines().length).toBe(1);
+    expect(lines().length).toBe(starterSpec().sections.find((s) => s.title === 'Fire alarm')!.clauses.length);
   });
 
   it('click a clause to edit its wording; the field stays a field', () => {
@@ -183,7 +183,7 @@ describe('Specification page', () => {
     press('Move up');
     expect(spec().sections[0].clauses[1].kind).toBe('note');
     press('Delete clause');
-    expect(spec().sections[0].clauses.map((c) => c.text)).toEqual(starterSpec().sections[0].clauses.map((c) => c.text));
+    expect(spec().sections[0].clauses.map((c) => c.text)).toEqual(starterSpec(sampleProject).sections[0].clauses.map((c) => c.text));
     expect(tool('Delete clause').disabled).toBe(true);
     press('Undo');
     expect(undo).toHaveBeenCalledTimes(1);
@@ -195,14 +195,14 @@ describe('Specification page', () => {
     press('Add section');
     const input = document.querySelector<HTMLInputElement>('input[aria-label="Section title"]')!;
     act(() => { input.value = 'Standby generator'; input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
-    expect(spec().sections.map((s) => s.title)[10]).toBe('Standby generator');
+    expect(spec().sections.map((s) => s.title)[19]).toBe('Standby generator');
     expect(paper()).toContain('No clauses yet');
     press('Move section up');
-    expect(spec().sections.map((s) => s.title)[9]).toBe('Standby generator');
+    expect(spec().sections.map((s) => s.title)[18]).toBe('Standby generator');
     press('Delete section');
-    expect(spec().sections.length).toBe(10);
+    expect(spec().sections.length).toBe(19);
     press('Starter wording');
-    expect(spec()).toEqual(starterSpec());
+    expect(spec()).toEqual(starterSpec(sampleProject));
     expect(status[0]).toContain('starter wording is back');
   });
 
@@ -224,7 +224,7 @@ describe('Specification page', () => {
     tabTo('File');
     await act(async () => { tool('Export PDF').click(); await vi.waitFor(() => expect(saved.length).toBe(2)); });
     expect(saved[1].name).toMatch(/Electrical-specification\.pdf$/);
-    expect(saved[1].html).toContain('<h2>2 LV switchboards</h2>');
+    expect(saved[1].html).toContain('<h2>4 LV switchboards</h2>');
     expect(saved[1].html).toContain('DATA REQUIRED: Busbar material');
   });
 
@@ -259,7 +259,7 @@ describe('Specification page', () => {
     expect(spec().sections[0].appendix).toBe(true);
     expect(sectionButton('General requirements').textContent).toBe('AGeneral requirements');
     expect(paper()).toContain('Appendix A — General requirements');
-    expect(sectionButton('LV switchboards').textContent).toBe('1LV switchboards');
+    expect(sectionButton('LV switchboards').textContent).toBe('3LV switchboards');
     press('Appendix');
     expect(sectionButton('General requirements').textContent).toBe('1General requirements');
   });
@@ -271,7 +271,7 @@ describe('Specification page', () => {
       Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(el, v);
       el.dispatchEvent(new Event(el instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }));
     });
-    const now = () => last.spec ?? starterSpec();
+    const now = () => last.spec ?? starterSpec(last);
     const click = (label: string) => act(() => [...document.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent!.trim() === label || b.getAttribute('aria-label') === label)!.click());
 
     it('saves a heading with its clauses as a template and adds it in another section', () => {
@@ -290,10 +290,10 @@ describe('Specification page', () => {
       expect(JSON.parse(localStorage.getItem('lvds.specTemplates')!)).toHaveLength(1);
       // use it in the second section
       clickSection('LV switchboards');
-      const before = now().sections[1].clauses.length;
+      const before = now().sections[7].clauses.length;
       click('Use template Scope wording');
-      expect(now().sections[1].clauses.length).toBe(before + under);
-      expect(now().sections[1].clauses[before].text).toBe(now().sections[0].clauses[0].text);
+      expect(now().sections[7].clauses.length).toBe(before + under);
+      expect(now().sections[7].clauses[before].text).toBe(now().sections[0].clauses[0].text);
       expect(new Set(now().sections.flatMap((x) => x.clauses.map((c) => c.id))).size).toBe(now().sections.reduce((n, x) => n + x.clauses.length, 0));
       click('Delete template Scope wording');
       expect(card('Templates')!.textContent).toContain('No templates yet');

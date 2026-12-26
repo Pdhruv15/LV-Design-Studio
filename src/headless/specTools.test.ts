@@ -4,7 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { sampleProject } from '../data/sampleProject';
-import { starterSpec, withClause, type SpecDoc } from '../model/specDoc';
+import { withClause, type SpecDoc } from '../model/specDoc';
+import { starterSpec } from '../model/specStarter';
 import { issueRevision } from '../model/specRevisions';
 import type { Project } from '../types';
 import { callTool, offeredTools, toolByName, type ToolContext } from './tools';
@@ -80,7 +81,7 @@ describe('spec_check and export_spec_docx', () => {
   });
 
   it('checks a project with no specification using the starter wording', async () => {
-    const starter = starterSpec();
+    const starter = starterSpec(sampleProject);
     const r = await run('spec_check', { project: 'NoSpec' });
     expect(r.source).toBe('starter');
     expect(r.title).toBe(starter.title);
