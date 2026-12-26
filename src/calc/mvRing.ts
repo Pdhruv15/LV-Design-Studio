@@ -87,6 +87,8 @@ export interface MvRingInput {
   openSection?: number;
   /** Radial: the number of points still fed. */
   fed?: number;
+  /** Radial: the changeover cases (a feeder or a supply out): the load at each point in that case. */
+  cases?: readonly { name: string; loads: readonly Impedance[] }[];
   /** A normally open point set on a closed ring: no currents. */
   closedNop?: boolean;
   /** The grid supply at MV (ohm) and its voltage, for the fault level at each point. */
@@ -106,6 +108,8 @@ export interface MvRingSection {
   ratedA?: number;
   currentA?: number;
   worstA?: number;
+  /** Radial with a changeover: the case that set `worstA`; absent when normal running is the highest. */
+  worstCase?: string;
   pct?: number;
 }
 
@@ -199,7 +203,14 @@ export function mvRing(input: MvRingInput): MvRingResult {
   sections.forEach((s, j) => {
     if (normal) s.currentA = zMagnitude(normal[j]);
     if (outages) s.worstA = Math.max(...outages.map((o) => zMagnitude(o[j])));
-    const basis = outages ? s.worstA : s.currentA;
+    if (type === 'radial' && input.cases?.length) {
+      s.worstA = s.currentA;
+      for (const c of input.cases) {
+        const v = zMagnitude(sum(c.loads.slice(j, input.fed ?? n)));
+        if (v > s.worstA! + 1e-9) { s.worstA = v; s.worstCase = c.name; }
+      }
+    }
+    const basis = s.worstA ?? s.currentA;
     if (basis !== undefined && s.ratedA) s.pct = (basis / s.ratedA) * 100;
   });
 

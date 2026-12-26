@@ -21,6 +21,7 @@ import { boardPhaseKw } from '../calc/loadSchedule';
 import { BUSWAY_BOX_DY, DEWA_EXTRA_Y, ELCB_ROW, LEAF_W, NAME_BOX_GAP, NAME_BOX_MAX, NAME_BOX_MIN, layoutSystem, nameBoxRight } from '../diagram/layout';
 import MvRing from '../diagram/MvRing';
 import MvSwitchboard from '../diagram/MvSwitchboard';
+import { PS_FOOT } from '../diagram/mvPrimaryGeom';
 import { MV_DY, drawsRing, mvFeedText, mvGeometry, mvLeads, mvPlan, mvSwitchboardDy, onMvSide, sourceLabels, type MvGeom } from '../diagram/mvArrangement';
 import { mvBusFaults, mvSwitchboardGeom, type MvSwitchboardGeom } from '../diagram/mvSwitchboardLayout';
 import { partKey } from '../diagram/mvShow';
@@ -130,7 +131,7 @@ export function sldLayout(project: Project, dewa: boolean, cableRefs = false, ro
   // every main board when RMUs feed nothing yet. The LV tab draws neither: a tag over each transformer names its feed.
   const ring = !lvSide && drawsRing(project, whole);
   const swbDy = lvSide ? 0 : mvSwitchboardDy(project, whole, plan, ring);
-  if (ring) rootExtraY += MV_DY + swbDy + mvFrameRoom(project, dewa);
+  if (ring) rootExtraY += MV_DY + swbDy + mvFrameRoom(project, dewa) + (plan.groups ? PS_FOOT : 0);
   else if (swbDy) rootExtraY += swbDy;
   const rootOrder = plan.order;
   let base = layoutSystem(project, extraY, { frames: dewa, cableRefs, rootExtraY, iec: true, rootOrder, whole });

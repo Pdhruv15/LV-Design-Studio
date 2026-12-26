@@ -1,0 +1,442 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>MV primary selective: two feeders per RMU (mockup)</title><style>
+:root {
+  /* ---- Colour: Graphite dark (default) — neutral charcoal, no blue cast, brand amber ---- */
+  --bg: #15171A;          /* canvas behind panels; diagram background */
+  --panel: #1D2024;       /* header, sidebar, cards, dialogs */
+  --p2: #26292E;          /* raised: inputs, chips, hover rows */
+  --line: #353A41;        /* dividers, card edges */
+  --line-strong: #4A5058; /* hover edges */
+  --tx: #E6E8EB;          /* body text */
+  --mut: #A3ABB5;         /* labels, captions, table headers */
+  --acc: #F5B301;         /* primary action, selection, focus */
+  --on-acc: #1D2024;      /* text on --acc */
+  --bus: #ffb347;         /* SLD busbars */
+  --ok: #37d67a;
+  --warn: #f5c04a;
+  --bad: #ff5d6c;
+  /* Form control edges: at least 3:1 against the panel and the field fill (WCAG non-text contrast) */
+  --field-line: #6C7580;
+  --field-line-hover: #8A939E;
+
+  /* Diagram result labels and phase colours */
+  --res-cur: #7fd1ff;
+  --sel: #4aa8ff;         /* picked objects and grips in Design CAD */
+  --elv-dev: #ff5fa2;     /* ELV devices on the plan: apart from LV yellow and the selection blue */
+  --res-fault: #ff9f43;
+  --res-pf: #b784ff;
+  --ph-r: #ff6b6b;
+  --ph-y: #f5c04a;
+  --ph-b: #4aa8ff;
+  --ph-ryb: #b784ff;
+
+  /* Drawing surfaces: the SLD, riser, earthing, lux plan and Design CAD share one canvas and grid */
+  --canvas-bg: var(--bg);
+  --canvas-ink: var(--tx);         /* lines and text in the drawing's default colour */
+  --canvas-grid: #272a2f;          /* minor grid: --line at 55 % over --bg */
+  --canvas-grid-major: var(--line);
+  /* Earth pit test status on the earthing drawing and its key */
+  --pit-pass: color-mix(in srgb, var(--ok) 70%, var(--bg));
+  --pit-fail: color-mix(in srgb, var(--bad) 70%, var(--bg));
+  --pit-untested: color-mix(in srgb, var(--mut) 35%, var(--bg));
+
+  /* Overlays and elevation */
+  --backdrop: rgba(2, 6, 14, .6);
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, .4);    /* menus, popovers, hover cards */
+  --shadow-modal: 0 12px 32px rgba(0, 0, 0, .35);
+  --shadow-palette: 0 18px 48px rgba(0, 0, 0, .5);
+  --shadow-paper: 0 2px 10px rgba(0, 0, 0, .35); /* white drawing sheets */
+  --shadow-drawer: 0 -6px 18px rgba(0, 0, 0, .25); /* bottom drawers, cast upward */
+  --shadow-side: -8px 0 24px rgba(0, 0, 0, .2);    /* right-hand panels, cast left */
+  --row-sub: rgba(255, 255, 255, .015);         /* indented sub-rows in tables */
+
+  /* Aliases: names some screens used without them ever being defined, which made
+     those screens fall back to a second, light-theme palette. Kept as aliases so
+     every screen resolves to the same tokens. Prefer the short names in new CSS. */
+  --border: var(--line);
+  --accent: var(--acc);
+  --fg: var(--tx);
+  --muted: var(--mut);
+
+  /* ---- Spacing, size, radius, type (theme independent) ---- */
+  /* 4px spacing grid, control sizes and radii shared by every component */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --control-h: 32px;
+  --control-h-sm: 26px;
+  --radius-sm: 6px;
+  --radius-md: 9px;
+  --radius-lg: 12px;
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --gutter: var(--space-4);
+
+  color-scheme: dark;
+  /* Chart series (protection curves): one colour per curve, ≥3:1 on the chart background. */
+  --curve-1: #4aa8ff;
+  --curve-2: #b784ff;
+  --curve-3: #37d6c6;
+  --curve-4: #ff8fb1;
+  --curve-5: #9fd356;
+  --curve-6: #f5c04a;
+  --curve-7: #ff9f43;
+  --curve-8: #7fd1ff;
+}
+*{box-sizing:border-box}
+html,body,#root{height:100%;margin:0}
+body{background:var(--bg);color:var(--tx);font:13px/1.4 -apple-system,"Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+:where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),select,textarea){background:var(--p2);color:var(--tx);border:1px solid var(--field-line);border-radius:var(--radius-sm);padding:var(--space-1) var(--space-2);font:inherit}
+:where(input,textarea)::placeholder{color:var(--mut);opacity:1}
+:where(input,select,textarea):hover:not(:disabled){border-color:var(--field-line-hover)}
+:where(input,select,textarea):focus-visible{outline:2px solid var(--acc);outline-offset:-1px;border-color:var(--acc)}
+:where(input,select,textarea):disabled{opacity:.55;cursor:not-allowed}
+:where(input[type=checkbox],input[type=radio]){accent-color:var(--acc);width:14px;height:14px;margin:0}
+:where(.modal,.form-kv,.tbd-side,.tool-panel,.setting,.engine-controls,.results-bar,.rev-issue,.bh-guided,.pfc-design) :where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),select){min-height:var(--control-h)}
+.chip{display:inline-flex;align-items:center;justify-content:center;gap:var(--space-1);min-height:var(--control-h);padding:0 var(--space-3);border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--p2);color:var(--tx);white-space:nowrap;line-height:1.2;text-decoration:none;transition:border-color .12s,background-color .12s}
+.chip:hover:not(:disabled){border-color:var(--line-strong);background:color-mix(in srgb,var(--p2) 80%,var(--acc))}
+.chip.on,.chip[aria-pressed=true]{border-color:var(--acc);color:var(--acc)}
+td .chip,.chip.sm{min-height:var(--control-h-sm);padding:0 var(--space-2);font-size:var(--fs-sm)}
+table{border-collapse:collapse;width:100%;min-width:560px}
+.ok{color:var(--ok)}
+.warn{color:var(--warn)}
+.bad{color:var(--bad)}
+.icon-btn.info-btn:hover{color:var(--acc)}
+.stage-title .ls-supply{font-size:var(--fs-sm);padding-left:var(--space-3);border-left:1px solid var(--line)}
+.chip.primary{background:var(--acc);color:var(--on-acc);font-weight:600;border-color:var(--acc)}
+.chip.primary:hover:not(:disabled){background:color-mix(in srgb,var(--acc) 85%,#fff);border-color:color-mix(in srgb,var(--acc) 85%,#fff)}
+.chip.bad-btn{border-color:color-mix(in srgb,var(--bad) 70%,transparent);color:var(--bad);background:transparent}
+.chip.bad-btn:hover:not(:disabled){border-color:var(--bad);background:color-mix(in srgb,var(--bad) 12%,transparent)}
+.modal-backdrop{position:fixed;inset:0;background:var(--backdrop);display:flex;align-items:center;justify-content:center;z-index:50;padding:var(--space-5)}
+.modal{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-lg);padding:var(--space-5);width:100%;max-width:560px;max-height:calc(100vh - 2 * var(--space-5));overflow-y:auto;display:flex;flex-direction:column;gap:var(--space-3);box-shadow:var(--shadow-modal)}
+.modal h3{margin:0;font-size:16px;font-weight:600;line-height:1.3}
+.modal label{display:flex;flex-direction:column;gap:var(--space-1);font-size:var(--fs-sm);color:var(--mut)}
+.modal label.row{flex-direction:row;align-items:center;gap:var(--space-2);font-size:var(--fs-md);color:var(--tx)}
+.modal-backdrop>[tabindex="-1"]:focus{outline:none}
+input[aria-invalid=true]{border-color:var(--bad) !important;box-shadow:0 0 0 1px var(--bad)}
+.modal .form-field label{display:block;font-size:var(--fs-sm);color:var(--mut)}
+.modal-actions{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:var(--space-2);padding-top:var(--space-3);margin-top:var(--space-1);border-top:1px solid var(--line)}
+.chip:disabled,.chip[aria-disabled=true]{opacity:.55;cursor:not-allowed}
+.sysdiag-tools .chip{padding:0 var(--space-2);min-width:var(--control-h)}
+.sd-shown .chip{padding:0 var(--space-2);min-width:var(--control-h)}
+.ls-spare-add{align-items:center}
+.ls-spare-add label{display:inline-flex;align-items:center;gap:4px;padding:0 10px;font-size:12px;border-left:1px solid var(--line)}
+table.ls tr.ls-spare td{color:var(--mut)}
+select.chip{padding:0 var(--space-2)}
+.modal-sub{margin:var(--space-1) 0 0;font-size:var(--fs-md)}
+.ls-head{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding:8px 10px;margin-bottom:8px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.ls-head label{display:inline-flex;gap:6px;align-items:center}
+.ls-head input,.ls-head select{padding:3px 6px}
+.ls-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+.ls-actions .chip{display:inline-flex;align-items:center;gap:5px}
+.ls-wrap{overflow:auto;max-height:62vh;border:1px solid var(--line);border-radius:8px}
+.icon-btn{display:inline-flex;align-items:center;justify-content:center;min-width:26px;min-height:26px;color:var(--mut);padding:0 var(--space-1);border-radius:var(--radius-sm)}
+.icon-btn:hover{color:var(--bad);background:var(--p2)}
+.icon-btn.md-del-blocked{opacity:.4}
+.ls-missing{margin:0 0 8px;padding:6px 10px;border:1px solid var(--warn);border-radius:6px}
+.db-bar .chip,.stage-head .chip{display:inline-flex;align-items:center;gap:5px}
+.form-tabs{margin:4px 0 10px}
+.form-tabs button:disabled{opacity:.45;cursor:not-allowed}
+.md-form{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.md-head{display:grid;grid-template-columns:1.2fr 1.6fr 1fr;gap:4px 16px;margin-bottom:8px;font-size:var(--fs-sm)}
+.md-head span{color:var(--mut)}
+.md-title{font-weight:700;text-align:center;font-size:var(--fs-md);grid-row:span 1}
+.md-foot{margin-top:8px;font-size:var(--fs-sm);display:grid;gap:6px}
+.md-connected{color:var(--mut)}
+.md-demand{display:flex;gap:22px;flex-wrap:wrap;align-items:center}
+.md-demand .chip{margin-left:auto}
+.md-blank{color:var(--mut)}
+.rev-table td.rev-actions .chip{margin-right:6px}
+.md-rev{margin-left:10px;color:var(--acc);font-weight:600}
+.section-title .chip{margin-left:6px;font-size:var(--fs-sm);padding:0 var(--space-2);min-height:var(--control-h-sm)}
+.sr-type-list .chip.on{background:var(--acc);color:var(--on-acc)}
+.palette-acts .icon-btn{padding:1px 3px;font-size:11px;opacity:0}
+.palette-item:hover .palette-acts .icon-btn,.palette-acts .fav.on{opacity:1}
+.sysdiag-tools .chip.on{border-color:var(--acc);color:var(--acc)}
+.gx-wrap{overflow:auto;max-height:62vh;border:1px solid var(--line);border-radius:8px}
+.gx{border-collapse:collapse;width:100%;font-size:var(--fs-sm)}
+.gx th{position:sticky;top:0;z-index:1;background:var(--panel);color:var(--mut);font-weight:600;font-size:var(--fs-xs);letter-spacing:.02em;padding:6px 6px;border-bottom:1px solid var(--line);border-right:1px solid color-mix(in srgb,var(--line) 60%,transparent);white-space:normal;line-height:1.2;vertical-align:bottom}
+.gx thead tr:first-child th.gx-group{color:var(--tx);text-align:center;border-bottom:1px solid var(--line)}
+.gx thead tr:nth-child(2) th{top:26px}
+.gx thead tr:only-child th{top:0}
+.gx th.gx-blank{border-bottom:none}
+.gx td{padding:0 6px;height:32px;border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent);border-right:1px solid color-mix(in srgb,var(--line) 45%,transparent);text-align:center;white-space:nowrap}
+.gx td.l{text-align:left}
+.gx td.gx-calc{color:var(--mut);background:color-mix(in srgb,var(--p2) 40%,transparent)}
+.gx td.gx-label{font-weight:700;text-align:left;background:var(--p2);color:var(--bus)}
+.gx td.gx-muted{opacity:.5}
+.gx td.gx-act,.gx th.gx-act{padding:0 2px;width:30px;min-width:30px;border-right:none}
+.gx td.gx-in{padding:0}
+.gx td.gx-in input,.gx td.gx-in select{width:100%;min-width:60px;height:32px;border:0;background:transparent;color:var(--tx);font:inherit;padding:0 6px;text-align:inherit;outline:none}
+.gx td.gx-in.l input{text-align:left}
+.gx td.gx-in select{cursor:pointer}
+.gx td.gx-in input:focus,.gx td.gx-in select:focus,.gx td[data-cell]:focus{box-shadow:inset 0 0 0 2px var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent)}
+.gx td[data-cell]{outline:none}
+.gx tbody tr:hover td{background:color-mix(in srgb,var(--p2) 55%,transparent)}
+.gx tfoot td{position:sticky;bottom:0;background:var(--panel);font-weight:700;border-top:1px solid var(--line);height:32px}
+td.gx-sel,.ls td.gx-sel{background:color-mix(in srgb,var(--acc) 22%,transparent) !important}
+.foot .chip{padding:0 var(--space-2);font-size:var(--fs-xs);min-height:22px}
+.modal label.ft-row.tick{flex-direction:row;align-items:center;gap:6px;font-size:12px;color:var(--tx)}
+.logo-row .chip{margin-right:6px}
+.tree-head .icon-btn{min-width:24px;padding:0 2px;flex:none}
+.tree-groupby .seg button{padding:1px 8px}
+.tree-groupby .seg button:disabled,.tree-groupby .seg button:disabled:hover{opacity:.45;cursor:not-allowed;background:transparent}
+.tree-menu{position:fixed;z-index:80;min-width:210px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px;box-shadow:var(--shadow-pop);display:flex;flex-direction:column}
+.tree-menu button{text-align:left;min-height:30px;padding:0 var(--space-3);border-radius:var(--radius-sm);font-size:13px}
+.tree-menu button:hover{background:var(--p2)}
+.tree-menu hr{border:0;border-top:1px solid var(--line);margin:3px 0}
+.tree-menu-field{display:flex;flex-direction:column;gap:3px;padding:4px 10px 6px;font-size:12px;color:var(--mut)}
+.tree-menu-field select{font-size:13px}
+.tree-menu-h{padding:5px 10px 6px;font-size:12px;font-weight:600;border-bottom:1px solid var(--line);margin-bottom:3px}
+.bb-grid .seg{align-self:flex-start}
+.bi-move .icon-btn{font-size:9px;padding:1px 3px}
+.ls-rooms{margin:0 0 8px;font-size:var(--fs-sm);padding:6px 10px;border-radius:6px;background:var(--p2)}
+.ls-rooms.warn{color:var(--warn)}
+.bom-no .icon-btn{margin-left:4px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:var(--radius-sm);overflow:hidden}
+.seg button{border:0;background:transparent;padding:5px 12px;cursor:pointer;color:inherit;font:inherit}
+.seg button:hover:not(.on){background:var(--p2)}
+.seg button.on{background:var(--acc);color:var(--on-acc)}
+.sheet-list .st-add>.chip{width:100%}
+.chip-lite{font-size:11px;padding:1px 8px;border-radius:999px;border:1px solid var(--line)}
+.hc-fix .chip{font-size:var(--fs-xs);padding:0 var(--space-2);min-height:var(--control-h-sm)}
+.hc-fix .chip.ok{border-color:var(--ok)}
+.results-src select.chip{width:auto;max-width:260px;padding:0 26px 0 10px;border-radius:6px;color:var(--tx);background-color:var(--p2);cursor:pointer}
+.results-src select.chip:disabled{opacity:.6;cursor:default}
+.dw-option .chip.primary{align-self:flex-start}
+.palette-acts .icon-btn{opacity:1}
+.palette-item.is-fav:not(:hover):not(:focus-within) .palette-acts .icon-btn:not(.fav){display:none}
+.palette-acts .icon-btn.on{color:var(--acc)}
+.palette-q .icon-btn{padding:0 3px;font-size:11px;line-height:1}
+.eq-lhead .icon-btn.on{color:var(--acc)}
+.tree-move .tree-menu-h{display:flex;align-items:center}
+.dash-actions .chip{padding:0 var(--space-4)}
+.sheet-refs .chip{padding:0 var(--space-2);font-size:var(--fs-xs);min-height:20px}
+.modal.cm{max-width:1300px;width:96vw}
+.modal.bh{max-width:1280px;width:96vw}
+.modal.bh-guided{max-height:94vh;overflow:hidden;gap:14px}
+.mv-pop{position:absolute;left:0;top:100%;z-index:20;margin:2px 0 0;padding:2px 0;list-style:none;min-width:100%;max-height:220px;overflow:auto;background:var(--panel);border:1px solid var(--line-strong);border-radius:var(--radius-sm,4px);box-shadow:var(--shadow-pop);text-align:left}
+.mv-pop li{padding:3px 10px;cursor:pointer;white-space:nowrap}
+.mv-pop li.on,.mv-pop li:hover{background:var(--p2);color:var(--acc)}
+.mv-pop li.off{color:var(--mut);opacity:.55;cursor:not-allowed}
+.ls-panels{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
+.ls-panels .chip.on{border-color:var(--acc);color:var(--acc)}
+.ls-panels .ls-form{margin-left:auto}
+.ls-nav{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:8px 0 10px}
+.ls-nav .form-tabs{margin:0}
+.ls-nav .ls-panels{margin:0;flex:1}
+.ls-panels{position:relative}
+.ls-measure{position:absolute;left:0;top:0;visibility:hidden;pointer-events:none;display:flex;gap:6px;white-space:nowrap}
+.ls-measure .chip{flex:none}
+.ls-fbar{display:inline-flex;align-items:center;gap:6px;flex-wrap:nowrap}
+.ls-fbadge{display:inline-block;min-width:16px;height:16px;line-height:16px;border-radius:8px;background:var(--acc);color:var(--on-acc);font-size:10px;font-weight:700;text-align:center}
+.ls-ftag{display:inline-flex;align-items:center;gap:var(--space-1);border:1px solid var(--acc);border-radius:12px;padding:2px 4px 2px 10px;font-size:var(--fs-sm);color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent);white-space:nowrap}
+.ls-ftag .m{color:var(--mut)}
+.ls-ftag button{display:inline-flex;align-items:center;background:transparent;border:0;color:inherit;padding:2px;border-radius:50%;cursor:pointer}
+.ls-ftag button:hover{background:color-mix(in srgb,var(--acc) 20%,transparent)}
+.ls-more .menu-btn>.chip{border-style:dashed;border-color:var(--acc);color:var(--acc)}
+.ls-fmenu{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(170px,max-content);gap:0 10px;font-size:var(--fs-sm)}
+.ls-fcol{display:flex;flex-direction:column;gap:2px;border-left:1px solid var(--line);padding-left:10px}
+.ls-fcol:first-child{border-left:0;padding-left:0}
+.ls-fopt{display:flex;justify-content:space-between;gap:12px;background:transparent;border:0;color:inherit;font:inherit;text-align:left;padding:5px 8px;border-radius:5px;cursor:pointer;white-space:nowrap}
+.ls-fopt:hover{background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.ls-fopt.on{background:color-mix(in srgb,var(--acc) 14%,transparent);color:var(--acc);font-weight:600}
+.ls-fopt .m{font-weight:400;color:var(--mut)}
+.ls-fmenu-foot{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid var(--line);margin-top:8px;padding:8px 8px 0}
+.ls-list{width:min(930px,70vw);font-size:var(--fs-sm)}
+.ls-search{display:flex;align-items:center;gap:8px;border:1px solid var(--acc);border-radius:6px;padding:4px 9px;padding-left:9px}
+.ls-search input{flex:1;border:0;background:transparent;color:inherit;font:inherit;outline:0}
+.ls-list-body{max-height:min(420px,60vh);overflow:auto;margin-top:6px}
+.ls-grp{display:flex;justify-content:space-between;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);margin:8px 2px 4px}
+.ls-grp .m{text-transform:none;letter-spacing:0}
+.ls-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:5px}
+.ls-grid .chip.kb{box-shadow:0 0 0 2px color-mix(in srgb,var(--acc) 40%,transparent)}
+.ls-list-foot{display:flex;justify-content:space-between;margin-top:8px;padding-top:6px;border-top:1px solid var(--line);font-size:11px}
+.ls-nav-sep,.ls-actions .ls-sep{display:inline-block;width:1px;height:20px;background:var(--line)}
+.ls-nav .ls-rooms{margin:0;padding:3px 10px}
+.ls-add-lbl{font-size:11px;text-transform:uppercase;letter-spacing:.04em}
+.tool-panel button:not(.link):not(.icon-btn){border:1px solid var(--line);border-radius:6px;padding:4px 10px;background:var(--p2);font-size:13px}
+.tool-panel button.primary:not(.link):not(.icon-btn){background:var(--acc);color:var(--on-acc);font-weight:600;border-color:var(--acc)}
+input[aria-invalid=true],select[aria-invalid=true],textarea[aria-invalid=true]{border-color:var(--bad)}
+.earth-pop-h .icon-btn{margin-left:auto}
+.modal.circuit-edit{max-width:640px}
+.ce-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:var(--space-2) var(--space-3)}
+.ce-grid.ce-pts{grid-template-columns:repeat(auto-fill,minmax(88px,1fr))}
+.ce-items{width:100%;border-collapse:collapse;font-size:var(--fs-sm)}
+.ce-items th{text-align:left;font-weight:500;color:var(--mut);padding:0 4px 2px}
+.ce-items td{padding:2px 4px}
+.ce-items td.num{text-align:right;white-space:nowrap}
+.ce-items input,.ce-items select{width:100%;min-width:0}
+.ce-items td:nth-child(1){width:70px}
+.ce-items td:nth-child(4),.ce-items td:nth-child(5){width:64px}
+.ce-item-add{display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap}
+.modal.row-edit{max-width:720px}
+.ce-grid .ce-wide{grid-column:1/-1}
+.ce-ro output{min-height:var(--control-h);display:flex;align-items:center;padding:0 var(--space-2);border:1px dashed var(--line);border-radius:var(--radius-md,6px);color:var(--tx)}
+.circuit-edit .ce-pane{display:flex;flex-direction:column;gap:var(--space-2);min-height:260px}
+.circuit-edit .ce-pane[hidden]{display:none}
+.chip-lite.warn{border-color:color-mix(in srgb,var(--warn) 60%,transparent)}
+.chip-lite.ok{border-color:color-mix(in srgb,var(--ok) 50%,transparent)}
+.modal .export-bar{margin:var(--space-1) 0 0;padding:var(--space-3) 0 0;border-width:1px 0 0;border-radius:0;background:none}
+.modal.whats-new{max-width:620px}
+.modal.whats-new h4{margin:var(--space-2) 0 0;font-size:var(--fs-md)}
+.cad-vpform .seg{display:flex;flex-wrap:wrap}
+.cad-vpform .seg button{flex:1;padding:4px 6px}
+.cad-dlg-g .chip,.cad-dlg-help .chip{flex:none;min-height:0;height:18px;padding:0 8px;border-radius:3px;font-size:11.5px}
+.cad-dlg-help .chip{margin-left:6px}
+body{height:auto;width:1952px;overflow:visible}
+html{height:auto}
+.m{color:var(--mut)}
+.doc{padding:18px 16px 30px;display:flex;flex-direction:column;gap:10px}
+h1{font-size:20px;margin:0}
+h2{font-size:15px;margin:18px 0 0;color:var(--tx)}
+.lead,.note{margin:0;color:var(--mut);max-width:1500px;line-height:18px}
+code{font-size:12px;color:var(--tx)}
+.notes{margin:0;padding-left:20px;color:var(--mut);line-height:18px}
+.notes b{color:var(--tx)}
+.cmp{display:grid;grid-template-columns:900px 1fr;gap:16px;align-items:start}
+.cmp img{width:900px;border:1px solid var(--line);border-radius:8px;display:block}
+.cmp figure{margin:0}
+figcaption{color:var(--mut);margin-top:6px;line-height:18px}
+table.gap{border-collapse:collapse;width:100%;font-size:12px;min-width:0}
+table.gap th,table.gap td{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:middle;line-height:16px}
+table.gap thead th{background:var(--panel);color:var(--mut);font-weight:600}
+table.gap tbody th{color:var(--tx);white-space:nowrap;background:var(--panel)}
+table.gap td:last-child{color:var(--tx)}
+table.gap td{color:var(--mut)}
+table.gap.edit td{color:var(--tx)}
+.tabshot{border:1px dashed var(--line-strong);border-radius:10px;padding:10px 12px;background:var(--bg)}
+.gx-wrap{max-height:none;overflow:visible}
+.gx th{position:static}
+.gx td.b input{font-weight:700}
+.gx td .sub{font-size:11px;padding:0 6px 4px;text-align:left}
+.gx td.gx-in .sub+*{display:none}
+.gx tr.active td{background:color-mix(in srgb,var(--acc) 8%,transparent)}
+.gx td.focus{box-shadow:inset 0 0 0 2px var(--acc)}
+.gx td.st{font-weight:600}
+.gx td.ok{color:var(--ok)}.gx td.warn{color:var(--warn)}.gx td.bad{color:var(--bad)}
+.gx td.gx-calc.warn{color:var(--warn)}.gx td.gx-calc.bad{color:var(--bad)}
+.gx tfoot td.warn{color:var(--warn)}
+.gx tr.sub-tot td{font-weight:600;color:var(--tx)}
+.pop{position:relative;height:0;text-align:left;font-weight:400}
+.pop .mv-pop{top:2px;min-width:250px}
+.mv-pop .ok{color:var(--ok)}
+.tree-menu .hl{background:var(--p2);color:var(--acc)}
+.tree-menu{z-index:5}
+label.chk{display:inline-flex;align-items:center;gap:6px}
+.ls-panels .chip{min-height:28px}
+.seg button.on .m{color:inherit;opacity:.75}
+
+
+@page{size:1900px 4700px;margin:0}
+body{width:1900px;-webkit-print-color-adjust:exact}
+.doc{padding:20px 20px 24px}
+.doc .lead,.doc .note{max-width:1700px}
+.form{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.gx td{vertical-align:middle}
+.note .bad,table.gap .bad{color:var(--bad)}.note .warn,table.gap .warn{color:var(--warn)}table.gx.rmu{table-layout:fixed;width:860px;min-width:0}
+.gx td.st.note{color:var(--mut);font-weight:400}
+.gx td.gx-muted input{opacity:1}
+.drop{position:relative;width:440px;height:200px}
+.drop .gx-wrap{width:422px}.drop table.gx{min-width:0;width:420px;table-layout:fixed}
+.gx th{text-align:left}.gx thead tr:first-child th.gx-group{text-align:center}
+.popup{position:absolute;left:113px;top:86px;width:150px;background:var(--p2);border:1px solid var(--line-strong);border-radius:8px;padding:4px;box-shadow:var(--shadow-pop);font-size:12px;z-index:5}
+.opt{display:flex;gap:6px;padding:5px 8px;border-radius:5px}.opt span{width:12px}.opt.hl{background:color-mix(in srgb,var(--acc) 22%,var(--p2))}
+.row2{display:flex;gap:40px;align-items:flex-start}
+table.gap.d,table.gap.f{width:100%;min-width:0}
+table.gap.d th:first-child{width:170px}
+table.gap.d thead th{vertical-align:middle}
+table.gap.f td:first-child{width:30px;text-align:center}
+table.gap.f tbody th{width:520px;white-space:normal}
+.sch{display:flex;gap:40px}
+.sch figure{margin:0;border:1px dashed var(--line-strong);border-radius:8px;padding:10px 14px}
+.sch figcaption{margin:4px 0;font-size:12px}
+.sch figcaption.t{color:var(--tx);font-weight:600}
+.sch svg{display:block}
+.sch text{fill:var(--mut);font-size:11px}
+.sch .ln{fill:none;stroke:var(--tx);stroke-width:1.5}
+.sch .bus{stroke:var(--tx);stroke-width:4}
+.sch .bx{fill:var(--panel);stroke:var(--tx);stroke-width:1.5}
+.sch .gapc{stroke:var(--bg);stroke-width:4}
+.sch .dot{fill:var(--tx)}
+</style><style>
+@page{size:1900px 3710px;margin:0}body{width:1900px}
+.gx input::placeholder{color:var(--mut);opacity:.75}
+.gx select.mu{color:var(--mut);opacity:.75}
+.gx td,.gx tfoot td{vertical-align:middle}
+.gx td.st.ok{color:var(--ok)}.gx td.st.warn{color:var(--warn)}.gx td.st.bad{color:var(--bad)}
+.gx td.cellsel input{box-shadow:inset 0 0 0 2px var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent)}
+.gx tfoot td{position:static}.gx th{position:static}
+.gx.auto{width:auto;min-width:0}
+.sec-title{font-weight:700;font-size:12px;margin:12px 0 6px}
+.sch svg{display:block}.sch .arr{fill:var(--tx)}.sch .bx.meet{stroke:var(--acc);stroke-width:2.5}.sch text.mt{fill:var(--tx);font-weight:600}
+.row2{gap:24px}
+table.gap.d,table.gap.f{width:100%;min-width:0}table.gap.d th:first-child{width:260px}table.gap td,table.gap th{vertical-align:middle;text-align:left}
+table.gap.f td:first-child{width:30px;text-align:center}table.gap.f tbody th{width:620px}table.gap.s{width:100%;min-width:0}table.gap.s tbody th{width:520px;white-space:normal}table.gap.s td{width:auto}table.gap .warn{color:var(--warn)}
+ul.lim{margin:0;padding-left:18px;color:var(--mut);line-height:19px}
+.drop2{position:relative;width:260px;height:310px}.popup2 .opt{padding:1px 8px}.popup2{position:absolute;left:72px;top:88px;width:190px;white-space:nowrap;background:var(--p2);border:1px solid var(--line-strong);border-radius:8px;padding:4px;box-shadow:var(--shadow-pop);font-size:12px}</style><style>@page{size:1900px 4700px;margin:0}
+.title{margin:10px 0 6px;font-weight:700;font-size:12px}
+.sysdiag{font-size:11px;display:block}.sysdiag text{fill:var(--mut)}.sysdiag text.b{fill:var(--tx);font-weight:700;font-size:12px}
+.sysdiag .ln{stroke:var(--mut);stroke-width:1.5;fill:none}.sysdiag .sym{fill:var(--panel);stroke:var(--mut);stroke-width:1.5}.sysdiag .dot{fill:var(--mut);stroke:none}
+.sysdiag .ln.mv{stroke:var(--acc);opacity:.7}.sysdiag .frame-ln{fill:none;stroke:var(--line-strong);stroke-width:1.2}
+.draw{display:inline-block;border:1px dashed var(--line-strong);border-radius:8px;padding:10px 14px;margin:0 0 4px}
+.new{color:var(--acc);font-size:10px}
+.drop2{display:flex;gap:14px;align-items:flex-start;margin-top:8px;height:auto;position:static}.popup2{position:static;width:150px;background:var(--p2);border:1px solid var(--line-strong);border-radius:8px;padding:4px;font-size:12px}
+.two{display:flex;gap:24px;align-items:flex-start}.two>div{flex:0 0 auto}
+table.gap.s2,table.gap.s3{width:100%;min-width:0}table.gap.s2 th,table.gap.s2 td,table.gap.s3 th,table.gap.s3 td{vertical-align:middle;white-space:normal;text-align:left}
+table.gap.s3 tbody th{width:520px}table.gap.s2.narrow{width:auto}table.gap.s2.narrow td,table.gap.s2.narrow th{padding-right:18px}
+.sysdiag .ln.mv.b2{stroke-dasharray:9 3}.sysdiag text.il{font-size:11px;font-weight:700;fill:var(--tx)}
+.tip{display:block;margin:2px auto 0;width:max-content;font-weight:400;font-size:9px;text-transform:none;background:var(--p2);border:1px solid var(--line-strong);border-radius:4px;padding:0 4px}
+ul.lim{margin:4px 0 0;padding-left:18px}ul.lim li{margin:3px 0;color:var(--mut)}
+</style></head><body><div class="doc">
+<h1>MV primary selective: two feeders, a changeover on the RMU</h1>
+<p class="lead">Each RMU takes one of two MV feeders: normal and alternate, interlocked. Entered as two radial feeders plus two new choices: ALTERNATE FEEDER on the RMU, and ORDER on the loop (which way its cable runs through the substations). Made-up example: 11 kV, 20 kA (X/R 10), 3C × 240 mm² Cu XLPE 400 A, loads = transformer ratings at power factor 0.9.</p>
+
+<h2>A · How it is entered</h2>
+<p class="note">1. Grid &amp; generators: two loops of TYPE Radial; set ORDER on the one that arrives from the far end. 2. Each RMU on its normal feeder, as today. 3. RMUs tab: choose its ALTERNATE FEEDER. Stored: one field on the RMU, one on the loop; older files calculate as before. An RMU's place on either feeder is its substation's place, read forwards or backwards as that feeder's ORDER says.</p>
+<div class="form"><div class="gx-wrap"><table class="gx auto"><thead><tr><th colspan="3" class="gx-group">LOOP</th><th colspan="4" class="gx-group">RING CABLE</th><th colspan="2" class="gx-group">ON THE LOOP</th><th colspan="2" class="gx-group">CURRENT A</th><th class="gx-blank"></th></tr><tr><th style="width:100px;min-width:100px">NAME</th><th style="width:110px;min-width:110px">TYPE</th><th style="width:170px;min-width:170px">FED FROM</th><th style="width:200px;min-width:200px">CABLE</th><th style="width:66px;min-width:66px">RATED A</th><th style="width:74px;min-width:74px">LENGTH m</th><th style="width:170px;min-width:170px">ORDER <span class="new">new</span></th><th style="width:46px;min-width:46px">RMUs</th><th style="width:90px;min-width:90px">DEMAND kVA</th><th style="width:90px;min-width:90px">BOTH LEGS</th><th style="width:92px;min-width:92px">ONE LEG OUT</th><th style="width:90px;min-width:90px">STATUS</th></tr></thead><tbody><tr><td class="gx-in l"><input value="Feeder A" placeholder=""></td><td class="gx-in l "><select class=""><option>Radial</option></select></td><td class="gx-in l "><select class=""><option>Primary substation</option></select></td><td class="gx-in l"><input value="3C × 240 mm² Cu XLPE 11 kV" placeholder=""></td><td class="gx-in "><input value="400" placeholder=""></td><td class="gx-in "><input value="2,500" placeholder=""></td><td class="gx-in l "><select class="mu"><option>Substation order</option></select></td><td class="gx-calc ">3</td><td class="gx-calc ">3,230</td><td class="gx-calc ">169.5</td><td class="gx-calc ">287.6</td><td class="l st ok">✓</td></tr><tr><td class="gx-in l"><input value="Feeder B" placeholder=""></td><td class="gx-in l "><select class=""><option>Radial</option></select></td><td class="gx-in l "><select class=""><option>Primary substation</option></select></td><td class="gx-in l"><input value="3C × 240 mm² Cu XLPE 11 kV" placeholder=""></td><td class="gx-in "><input value="400" placeholder=""></td><td class="gx-in "><input value="2,500" placeholder=""></td><td class="gx-in l "><select class=""><option>Reverse order</option></select></td><td class="gx-calc ">2</td><td class="gx-calc ">2,250</td><td class="gx-calc ">118.1</td><td class="gx-calc ">254.6</td><td class="l st ok">✓</td></tr></tbody></table></div></div>
+<p class="note">RMUs tab (some columns not shown). The sections are the normal feeders. RING IN and RING OUT follow the normal feeder's cable.</p>
+<div class="form"><div class="gx-wrap"><table class="gx auto"><thead><tr><th colspan="2" class="gx-group">RING MAIN UNIT</th><th colspan="4" class="gx-group">RING</th><th colspan="4" class="gx-group">CHECKS</th></tr><tr><th style="width:84px;min-width:84px">NAME</th><th style="width:84px;min-width:84px">CONFIG</th><th style="width:175px;min-width:175px">RING IN</th><th style="width:110px;min-width:110px">RING OUT</th><th style="width:120px;min-width:120px">ALTERNATE FEEDER <span class="new">new</span></th><th style="width:112px;min-width:112px">N/O</th><th style="width:90px;min-width:90px">FAULT kA / RATED</th><th style="width:92px;min-width:92px">kA AT RMU<span class="tip">normal / alternate feeder</span></th><th style="width:180px;min-width:180px">RING A ONE LEG OUT / CABLE</th><th style="width:104px;min-width:104px">STATUS</th></tr></thead><tbody><tr><td colspan="10" class="gx-label l">FEEDER A — 3C × 240 mm² Cu XLPE 11 kV · 400 A</td></tr><tr><td class="gx-in l"><input value="RMU-01" placeholder=""></td><td class="gx-in l "><select class=""><option>RRT</option></select></td><td class="gx-calc l">Primary substation (11 kV)</td><td class="gx-calc l">RMU-02</td><td class="gx-in l "><select class=""><option>Feeder B</option></select></td><td class="gx-calc l">Feeder B switch</td><td class="gx-calc ">20.0 / 25</td><td class="gx-calc ">15.9 / 11.5</td><td class="gx-calc ">254.6 / 400 on Feeder B</td><td class="l st ok">✓</td></tr><tr><td class="gx-in l"><input value="RMU-02" placeholder=""></td><td class="gx-in l "><select class=""><option>RRT</option></select></td><td class="gx-calc l">RMU-01</td><td class="gx-calc l">RMU-03</td><td class="gx-in l focus"><select class=""><option>Feeder B</option></select></td><td class="gx-calc l">Feeder B switch</td><td class="gx-calc ">20.0 / 25</td><td class="gx-calc ">14.6 / 12.4</td><td class="gx-calc ">254.6 / 400 on Feeder B</td><td class="l st ok">✓</td></tr><tr><td class="gx-in l"><input value="RMU-05" placeholder=""></td><td class="gx-in l "><select class=""><option>RT</option></select></td><td class="gx-calc l">RMU-04</td><td class="gx-calc l">end of feeder</td><td class="gx-calc l">—</td><td class="gx-calc l">—</td><td class="gx-calc ">20.0 / 25</td><td class="gx-calc ">11.5</td><td class="gx-calc ">no back-feed / 400</td><td class="l st m">one feeder only</td></tr><tr><td colspan="10" class="gx-label l">FEEDER B — 3C × 240 mm² Cu XLPE 11 kV · 400 A</td></tr><tr><td class="gx-in l"><input value="RMU-04" placeholder=""></td><td class="gx-in l "><select class=""><option>RRT</option></select></td><td class="gx-calc l">Primary substation (11 kV)</td><td class="gx-calc l">RMU-03</td><td class="gx-in l "><select class=""><option>Feeder A</option></select></td><td class="gx-calc l">Feeder A switch</td><td class="gx-calc ">20.0 / 25</td><td class="gx-calc ">14.6 / 12.4</td><td class="gx-calc ">287.6 / 400 on Feeder A</td><td class="l st ok">✓</td></tr><tr><td class="gx-in l"><input value="RMU-03" placeholder=""></td><td class="gx-in l "><select class=""><option>RRT</option></select></td><td class="gx-calc l">RMU-04</td><td class="gx-calc l">RMU-02</td><td class="gx-in l "><select class=""><option>Feeder A</option></select></td><td class="gx-calc l">Feeder A switch</td><td class="gx-calc ">20.0 / 25</td><td class="gx-calc ">13.4 / 13.4</td><td class="gx-calc ">287.6 / 400 on Feeder A</td><td class="l st ok">✓</td></tr></tbody></table></div></div>
+<div class="drop2"><p class="note">RMU-02, ALTERNATE FEEDER open: the other radial feeders, and none</p><div class="popup2"><div class="opt"><span></span>—</div><div class="opt hl"><span>✓</span>Feeder B</div></div></div>
+<p class="note">Footnote, added to today's: "kA AT RMU = normal / alternate feeder · ONE LEG OUT = the worst of: one other feeder out, or one other supply out (a bus section is a supply while the coupler is open)"</p>
+
+<h2>B · System diagram, MV tab</h2>
+<p class="note">Today: the same five RMUs on two radial feeders, each passing through the RMU busbars, both in substation order.</p>
+<div class="draw"><svg class="sysdiag" width="1564.35588" height="300" viewBox="-14.16224000000011 0 1564.35588 300"><g class="mvRing-ring"><g class="ss-frame" data-ss="SS-01"><title>Substation SS-01</title><rect x="199.32808" y="8" width="208.80614000000003" height="238" class="frame-ln" style="stroke-dasharray:12 4 2 4"></rect><text class="b" x="208.32808" y="24">SS-01</text></g><g class="ss-frame" data-ss="SS-02"><title>Substation SS-02</title><rect x="389.32808" y="8" width="208.80614000000003" height="238" class="frame-ln" style="stroke-dasharray:12 4 2 4"></rect><text class="b" x="398.32808" y="24">SS-02</text></g><g class="ss-frame" data-ss="SS-05"><title>Substation SS-05</title><rect x="580" y="8" width="208.13422000000003" height="238" class="frame-ln" style="stroke-dasharray:12 4 2 4"></rect><text class="b" x="589" y="24">SS-05</text></g><g class="ss-frame" data-ss="SS-03"><title>Substation SS-03</title><rect x="1039.32808" y="8" width="208.8061399999999" height="238" class="frame-ln" style="stroke-dasharray:12 4 2 4"></rect><text class="b" x="1048.32808" y="24">SS-03</text></g><g class="ss-frame" data-ss="SS-04"><title>Substation SS-04</title><rect x="1229.32808" y="8" width="208.8061399999999" height="238" class="frame-ln" style="stroke-dasharray:12 4 2 4"></rect><text class="b" x="1238.32808" y="24">SS-04</text></g><g class="mvRing-run" data-loop="A"><line x1="9.83775999999989" y1="64" x2="227.32808" y2="64" class="ln mv"></line><line x1="292.67192" y1="64" x2="417.32808" y2="64" class="ln mv"></line><line x1="482.67192" y1="64" x2="608" y2="64" class="ln mv"></line><g class="mvRing-source"><circle cx="-1.1622400000001107" cy="64" r="11" class="sym"></circle><path d="M-6.162240000000111 64 q2.5 -6 5 0 t5 0" class="ln"></path><text class="b" x="-12.16224000000011" y="34">Feeder A</text><text class="m" x="-12.16224000000011" y="47">Primary substation · 11 kV · 381.1 MVA</text><text class="m" x="-12.16224000000011" y="91">3C × 240 mm² Cu XLPE 11 kV · 400 A</text></g></g><g class="mvRing-run" data-loop="B"><line x1="849.8377599999999" y1="64" x2="1067.32808" y2="64" class="ln mv"></line><line x1="1132.67192" y1="64" x2="1257.32808" y2="64" class="ln mv"></line><line x1="1322.67192" y1="64" x2="1516.19364" y2="64" class="ln mv"></line><g class="mvRing-source"><circle cx="838.8377599999999" cy="64" r="11" class="sym"></circle><path d="M833.8377599999999 64 q2.5 -6 5 0 t5 0" class="ln"></path><text class="b" x="827.8377599999999" y="34">Feeder B</text><text class="m" x="827.8377599999999" y="47">Primary substation · 11 kV · 381.1 MVA</text><text class="m" x="827.8377599999999" y="91">3C × 240 mm² Cu XLPE 11 kV · 400 A</text></g><g class="mvRing-end"><path d="M1508.19364 60L1516.19364 64L1508.19364 68" class="ln"></path><text class="m" x="1514.19364" y="58" text-anchor="end" style="font-size:10px">end of feeder</text></g></g><g class="rmu" data-rmu="RMU-01" data-drop="rmu:RMU-01"><title>RMU-01</title><rect x="211.32808" y="72" width="97.34384" height="88" rx="3" class="sym rmu-box"></rect><line x1="227.32808" y1="116" x2="292.67192" y2="116" class="ln" style="stroke-width:2.2"></line><g class="rmu-ring-sw"><line x1="227.32808" y1="64" x2="227.32808" y2="78" class="ln mv"></line><g class="iec" data-sym="isolator" data-sym-x="227.32808" data-sym-y="90" data-sym-s="0.75"><path d="M 227.33 78 V 81 M 223.58 81 H 231.08 M 227.33 102 V 96 L 220.95 82.5" class="ln"></path></g><line x1="227.32808" y1="102" x2="227.32808" y2="116" class="ln"></line></g><g class="rmu-tee"><line x1="260" y1="116" x2="260" y2="120" class="ln"></line><g class="iec" data-sym="fusesw" data-sym-x="260" data-sym-y="132" data-sym-s="0.75"><path d="M 260 120 V 123 M 256.25 123 H 263.75 M 260 144 V 138 L 253.63 124.5" class="ln"></path><path d="M 256.93 126.22 L 260.76 134.35 L 256.7 136.28 L 252.86 128.15 Z" class="sym-open"></path></g><line x1="260" y1="144" x2="260" y2="160" class="ln"></line></g><g class="rmu-ring-sw"><line x1="292.67192" y1="64" x2="292.67192" y2="78" class="ln mv"></line><g class="iec" data-sym="isolator" data-sym-x="292.67192" data-sym-y="90" data-sym-s="0.75"><path d="M 292.67 78 V 81 M 288.92 81 H 296.42 M 292.67 102 V 96 L 286.3 82.5" class="ln"></path></g><line x1="292.67192" y1="102" x2="292.67192" y2="116" class="ln"></line></g><text class="b" x="260" y="89" text-anchor="middle">RMU-01</text><text class="m" x="260" y="101" text-anchor="middle">RRT</text><line x1="260" y1="160" x2="260" y2="186" class="ln mv"></line></g><g class="rmu" data-rmu="RMU-02" data-drop="rmu:RMU-02"><title>RMU-02</title><rect x="401.32808" y="72" width="97.34384" height="88" rx="3" class="sym rmu-box"></rect><line x1="417.32808" y1="116" x2="482.67192" y2="116" class="ln" style="stroke-width:2.2"></line><g class="rmu-ring-sw"><line x1="417.32808" y1="64" x2="417.32808" y2="78" class="ln mv"></line><g class="iec" data-sym="isolator" data-sym-x="417.32808" data-sym-y="90" data-sym-s="0.75"><path d="M 417.33 78 V 81 M 413.58 81 H 421.08 M 417.33 102 V 96 L 410.95 82.5" class="ln"></path></g><line x1="417.32808" y1="102" x2="417.32808" y2="116" class="ln"></line></g><g class="rmu-tee"><line x1="450" y1="116" x2="450" y2="120" class="ln"></line><g class="iec" data-sym="fusesw" data-sym-x="450" data-sym-y="132" data-sym-s="0.75"><path d="M 450 120 V 123 M 446.25 123 H 453.75 M 450 144 V 138 L 443.63 124.5" class="ln"></path><path d="M 446.93 126.22 L 450.76 134.35 L 446.7 136.28 L 442.86 128.15 Z" class="sym-open"></path></g><line x1="450" y1="144" x2="450" y2="160" class="ln"></line></g><g class="rmu-ring-sw"><line x1="482.67192" y1="64" x2="482.67192" y2="78" class="ln mv"></line><g class="iec" data-sym="isolator" data-sym-x="482.67192" data-sym-y="90" data-sym-s="0.75"><path d="M 482.67 78 V 81 M 478.92 81 H 486.42 M 482.67 102 V 96 L 476.3 82.5" class="ln"></path></g><line x1="482.67192" y1="102" x2="482.67192" y2="116" class="ln"></line></g><text class="b" x="450" y="89" text-anchor="middle">RMU-02</text><text class="m" x="450" y="101" text-anchor="middle">RRT</text><line x1="450" y1="160" x2="450" y2="186" class="ln mv"></line></g><g class="rmu" data-rmu="RMU-05" data-drop="rmu:RMU-05"><title>RMU-05</title><rect x="592" y="72" width="81.34384" height="88" rx="3" class="sym rmu-box"></rect><line x1="608" y1="116" x2="640" y2="116" class="ln" style="stroke-width:2.2"></line><g class="rmu-ring-sw"><line x1="608" y1="64" x2="608" y2="78" class="ln mv"></line><g class="iec" data-sym="isolator" data-sym-x="608" data-sym-y="90" data-sym-s="0.75"><path d="M 608 78 V 81 M 604.25 81 H 611.75 M 608 102 V 96 L 601.63 82.5" class="ln"></path></g><line x1="608" y1="102" x2="608" y2="116" class="ln"></line></g><g class="rmu-tee"><line x1="640" y1="116" x2="640" y2="120" class="ln"></line><g class="iec" data-sym="fusesw" data-sym-x="640" data-sym-y="132" data-sym-s="0.75"><path d="M 640 120 V 123 M 636.25 123 H 643.75 M 640 144 V 138 L 633.63 124.5" class="ln"></path><path d="M 636.92 126.22 L 640.76 134.35 L 636.7 136.28 L 632.86 128.15 Z" class="sym-open"></path></g><line x1="640" y1="144" x2="640" y2="160" class="ln"></line></g><text class="b" x="640.67192" y="89" text-anchor="middle">RMU-05</text><text class="m" x="640.67192" y="101" text-anchor="middle">RT</text><line x1="640" y1="160" x2="640" y2="186" class="ln mv"></line></g><g class="rmu" data-rmu="RMU-03" data-drop="rmu:RMU-03"><title>RMU-03</title><rect x="1051.32808" y="72" width="97.34384" height="88" rx="3" class="sym rmu-box"></rect><line x1="1067.32808" y1="116" x2="1132.67192" y2="116" class="ln" style="stroke-width:2.2"></line><g class="rmu-ring-sw"><line x1="1067.32808" y1="64" x2="1067.32808" y2="78" class="ln mv"></line><g class="iec" data-sym="isolator" data-sym-x="1067.32808" data-sym-y="90" data-sym-s="0.75"><path d="M 1067.33 78 V 81 M 1063.58 81 H 1071.08 M 1067.33 102 V 96 L 1060.95 82.5" class="ln"></path></g><line x1="1067.32808" y1="102" x2="1067.32808" y2="116" class="ln"></line></g><g class="rmu-tee"><line x1="1100" y1="116" x2="1100" y2="120" class="ln"></line><g class="iec" data-sym="fusesw" data-sym-x="1100" data-sym-y="132" data-sym-s="0.75"><path d="M 1100 120 V 123 M 1096.25 123 H 1103.75 M 1100 144 V 138 L 1093.63 124.5" class="ln"></path><path d="M 1096.92 126.22 L 1100.77 134.35 L 1096.7 136.28 L 1092.86 128.15 Z" class="sym-open"></path></g><line x1="1100" y1="144" x2="1100" y2="160" class="ln"></line></g><g class="rmu-ring-sw"><line x1="1132.67192" y1="64" x2="1132.67192" y2="78" class="ln mv"></line><g class="iec" data-sym="isolator" data-sym-x="1132.67192" data-sym-y="90" data-sym-s="0.75"><path d="M 1132.67 78 V 81 M 1128.92 81 H 1136.42 M 1132.67 102 V 96 L 1126.3 82.5" class="ln"></path></g><line x1="1132.67192" y1="102" x2="1132.67192" y2="116" class="ln"></line></g><text class="b" x="1100" y="89" text-anchor="middle">RMU-03</text><text class="m" x="1100" y="101" text-anchor="middle">RRT</text><line x1="1100" y1="160" x2="1100" y2="186" class="ln mv"></line></g><g class="rmu" data-rmu="RMU-04" data-drop="rmu:RMU-04"><title>RMU-04</title><rect x="1241.32808" y="72" width="97.34384" height="88" rx="3" class="sym rmu-box"></rect><line x1="1257.32808" y1="116" x2="1322.67192" y2="116" class="ln" style="stroke-width:2.2"></line><g class="rmu-ring-sw"><line x1="1257.32808" y1="64" x2="1257.32808" y2="78" class="ln mv"></line><g class="iec" data-sym="isolator" data-sym-x="1257.32808" data-sym-y="90" data-sym-s="0.75"><path d="M 1257.33 78 V 81 M 1253.58 81 H 1261.08 M 1257.33 102 V 96 L 1250.95 82.5" class="ln"></path></g><line x1="1257.32808" y1="102" x2="1257.32808" y2="116" class="ln"></line></g><g class="rmu-tee"><line x1="1290" y1="116" x2="1290" y2="120" class="ln"></line><g class="iec" data-sym="fusesw" data-sym-x="1290" data-sym-y="132" data-sym-s="0.75"><path d="M 1290 120 V 123 M 1286.25 123 H 1293.75 M 1290 144 V 138 L 1283.63 124.5" class="ln"></path><path d="M 1286.92 126.22 L 1290.77 134.35 L 1286.7 136.28 L 1282.86 128.15 Z" class="sym-open"></path></g><line x1="1290" y1="144" x2="1290" y2="160" class="ln"></line></g><g class="rmu-ring-sw"><line x1="1322.67192" y1="64" x2="1322.67192" y2="78" class="ln mv"></line><g class="iec" data-sym="isolator" data-sym-x="1322.67192" data-sym-y="90" data-sym-s="0.75"><path d="M 1322.67 78 V 81 M 1318.92 81 H 1326.42 M 1322.67 102 V 96 L 1316.3 82.5" class="ln"></path></g><line x1="1322.67192" y1="102" x2="1322.67192" y2="116" class="ln"></line></g><text class="b" x="1290" y="89" text-anchor="middle">RMU-04</text><text class="m" x="1290" y="101" text-anchor="middle">RRT</text><line x1="1290" y1="160" x2="1290" y2="186" class="ln mv"></line></g></g><g><circle cx="260" cy="196" r="10" class="sym"></circle><circle cx="260" cy="209" r="10" class="sym"></circle><line x1="260" y1="219" x2="260" y2="228" class="ln"></line><rect x="235" y="228" width="50" height="22" class="sym"></rect><text class="m" x="274" y="200">1,000 kVA</text><text class="b" x="260" y="264" text-anchor="middle">MDB-01</text></g><g><circle cx="450" cy="196" r="10" class="sym"></circle><circle cx="450" cy="209" r="10" class="sym"></circle><line x1="450" y1="219" x2="450" y2="228" class="ln"></line><rect x="425" y="228" width="50" height="22" class="sym"></rect><text class="m" x="464" y="200">1,600 kVA</text><text class="b" x="450" y="264" text-anchor="middle">MDB-02</text></g><g><circle cx="640" cy="196" r="10" class="sym"></circle><circle cx="640" cy="209" r="10" class="sym"></circle><line x1="640" y1="219" x2="640" y2="228" class="ln"></line><rect x="615" y="228" width="50" height="22" class="sym"></rect><text class="m" x="654" y="200">630 kVA</text><text class="b" x="640" y="264" text-anchor="middle">MDB-05</text></g><g><circle cx="1100" cy="196" r="10" class="sym"></circle><circle cx="1100" cy="209" r="10" class="sym"></circle><line x1="1100" y1="219" x2="1100" y2="228" class="ln"></line><rect x="1075" y="228" width="50" height="22" class="sym"></rect><text class="m" x="1114" y="200">1,250 kVA</text><text class="b" x="1100" y="264" text-anchor="middle">MDB-03</text></g><g><circle cx="1290" cy="196" r="10" class="sym"></circle><circle cx="1290" cy="209" r="10" class="sym"></circle><line x1="1290" y1="219" x2="1290" y2="228" class="ln"></line><rect x="1265" y="228" width="50" height="22" class="sym"></rect><text class="m" x="1304" y="200">1,000 kVA</text><text class="b" x="1290" y="264" text-anchor="middle">MDB-04</text></g></svg></div>
+<p class="note">Proposed: one busbar, two feeder breakers. Each cable ends on a switch terminal and the next one leaves from the same terminal; no tee joints. Feeder A solid, Feeder B dashed, arriving from the far end. N/O marks the alternate feeder: B at RMU-01 and RMU-02, A at RMU-03 and RMU-04. A small arc is a jumper: the line passes over the other without joining it. IL = interlock.</p>
+<div class="draw"><svg class="sysdiag" width="1180" height="330" viewBox="0 0 1180 330"><text class="m" x="8" y="110">Primary substation</text><text class="m" x="8" y="123">11 kV · 20 kA</text><circle cx="34" cy="56" r="12" class="sym"></circle><path d="M28 56 q3 -7 6 0 t6 0" class="ln"></path><path d="M46 56 H74 M74 20 V92" class="ln" style="stroke-width:2.4"></path><g><path d="M74 26 H88 M112 26 H122" class="ln"></path><g transform="rotate(-90 100 26)"><g class="iec" data-sym="cb" data-sym-x="100" data-sym-y="26" data-sym-s="0.75"><path d="M 100 14 V 17 M 97 14 L 103 20 M 103 14 L 97 20 M 100 38 V 32 L 93.63 18.5" class="ln"></path></g></g><text class="b" x="126" y="21">Feeder B</text></g><g><path d="M74 86 H88 M112 86 H122" class="ln"></path><g transform="rotate(-90 100 86)"><g class="iec" data-sym="cb" data-sym-x="100" data-sym-y="86" data-sym-s="0.75"><path d="M 100 74 V 77 M 97 74 L 103 80 M 103 74 L 97 80 M 100 98 V 92 L 93.63 78.5" class="ln"></path></g></g><text class="b" x="126" y="81">Feeder A</text></g><path d="M122 86 L284 86 L284 112 L296 122" class="ln mv"></path><path d="M296 122 L308 112 L308 86 L351 86 A5 5 0 0 1 356 81 A5 5 0 0 1 361 86 L474 86 L474 112 L486 122" class="ln mv"></path><path d="M486 122 L498 112 L498 86 L517 86 A5 5 0 0 1 522 81 A5 5 0 0 1 527 86 L541 86 A5 5 0 0 1 546 81 A5 5 0 0 1 551 86 L664 86 L664 112 L676 122" class="ln mv"></path><path d="M676 122 L688 112 L688 86 L707 86 A5 5 0 0 1 712 81 A5 5 0 0 1 717 86 L731 86 A5 5 0 0 1 736 81 A5 5 0 0 1 741 86 L854 86 L854 112 L866 122" class="ln mv"></path><path d="M866 122 L878 112 L878 86 L897 86 A5 5 0 0 1 902 81 A5 5 0 0 1 907 86 L921 86 A5 5 0 0 1 926 81 A5 5 0 0 1 931 86 L1044 86 L1044 112 L1056 122" class="ln mv"></path><path d="M122 26 L926 26 L926 112 L914 122" class="ln mv b2"></path><path d="M914 122 L902 112 L902 56 L736 56 L736 112 L724 122" class="ln mv b2"></path><path d="M724 122 L712 112 L712 56 L546 56 L546 112 L534 122" class="ln mv b2"></path><path d="M534 122 L522 112 L522 56 L356 56 L356 112 L344 122" class="ln mv b2"></path><g><rect x="238" y="104" width="166" height="220" class="frame-ln" style="stroke-dasharray:12 4 2 4"></rect><text class="b" x="320" y="318" text-anchor="middle">SS-01 · RMU-01 RRT</text><rect x="280" y="122" width="80" height="68" rx="3" class="sym rmu-box"></rect><g><circle cx="296" cy="122" r="3" class="dot"></circle><g class="iec" data-sym="isolator" data-sym-x="296" data-sym-y="134" data-sym-s="0.75"><path d="M 296 122 V 125 M 292.25 125 H 299.75 M 296 146 V 140 L 289.63 126.5" class="ln"></path></g><line x1="296" y1="146" x2="296" y2="160" class="ln"></line></g><g><circle cx="344" cy="122" r="3" class="dot"></circle><g class="iec" data-sym="isolator" data-sym-x="344" data-sym-y="134" data-sym-s="0.75"><path d="M 344 122 V 125 M 340.25 125 H 347.75 M 344 146 V 140 L 337.63 126.5" class="ln"></path></g><line x1="344" y1="146" x2="344" y2="160" class="ln"></line></g><line x1="296" y1="160" x2="344" y2="160" class="ln" style="stroke-width:2.2"></line><line x1="299" y1="134" x2="340" y2="134" class="ln" style="stroke-dasharray:3 3"></line><text class="il" x="320" y="152" text-anchor="middle">IL</text><text class="b" x="365" y="144" text-anchor="start">N/O</text><line x1="320" y1="160" x2="320" y2="164" class="ln"></line><g class="iec" data-sym="fusesw" data-sym-x="320" data-sym-y="176" data-sym-s="0.75"><path d="M 320 164 V 167 M 316.25 167 H 323.75 M 320 188 V 182 L 313.63 168.5" class="ln"></path><path d="M 316.93 170.22 L 320.76 178.35 L 316.7 180.28 L 312.86 172.15 Z" class="sym-open"></path></g><line x1="320" y1="188" x2="320" y2="222" class="ln mv"></line><g><circle cx="320" cy="232" r="10" class="sym"></circle><circle cx="320" cy="245" r="10" class="sym"></circle><line x1="320" y1="255" x2="320" y2="264" class="ln"></line><rect x="295" y="264" width="50" height="22" class="sym"></rect><text class="m" x="334" y="236">1,000 kVA</text><text class="b" x="320" y="300" text-anchor="middle">MDB-01</text></g></g><g><rect x="428" y="104" width="166" height="220" class="frame-ln" style="stroke-dasharray:12 4 2 4"></rect><text class="b" x="510" y="318" text-anchor="middle">SS-02 · RMU-02 RRT</text><rect x="470" y="122" width="80" height="68" rx="3" class="sym rmu-box"></rect><g><circle cx="486" cy="122" r="3" class="dot"></circle><g class="iec" data-sym="isolator" data-sym-x="486" data-sym-y="134" data-sym-s="0.75"><path d="M 486 122 V 125 M 482.25 125 H 489.75 M 486 146 V 140 L 479.63 126.5" class="ln"></path></g><line x1="486" y1="146" x2="486" y2="160" class="ln"></line></g><g><circle cx="534" cy="122" r="3" class="dot"></circle><g class="iec" data-sym="isolator" data-sym-x="534" data-sym-y="134" data-sym-s="0.75"><path d="M 534 122 V 125 M 530.25 125 H 537.75 M 534 146 V 140 L 527.63 126.5" class="ln"></path></g><line x1="534" y1="146" x2="534" y2="160" class="ln"></line></g><line x1="486" y1="160" x2="534" y2="160" class="ln" style="stroke-width:2.2"></line><line x1="489" y1="134" x2="530" y2="134" class="ln" style="stroke-dasharray:3 3"></line><text class="il" x="510" y="152" text-anchor="middle">IL</text><text class="b" x="555" y="144" text-anchor="start">N/O</text><line x1="510" y1="160" x2="510" y2="164" class="ln"></line><g class="iec" data-sym="fusesw" data-sym-x="510" data-sym-y="176" data-sym-s="0.75"><path d="M 510 164 V 167 M 506.25 167 H 513.75 M 510 188 V 182 L 503.63 168.5" class="ln"></path><path d="M 506.93 170.22 L 510.76 178.35 L 506.7 180.28 L 502.86 172.15 Z" class="sym-open"></path></g><line x1="510" y1="188" x2="510" y2="222" class="ln mv"></line><g><circle cx="510" cy="232" r="10" class="sym"></circle><circle cx="510" cy="245" r="10" class="sym"></circle><line x1="510" y1="255" x2="510" y2="264" class="ln"></line><rect x="485" y="264" width="50" height="22" class="sym"></rect><text class="m" x="524" y="236">1,600 kVA</text><text class="b" x="510" y="300" text-anchor="middle">MDB-02</text></g></g><g><rect x="618" y="104" width="166" height="220" class="frame-ln" style="stroke-dasharray:12 4 2 4"></rect><text class="b" x="700" y="318" text-anchor="middle">SS-03 · RMU-03 RRT</text><rect x="660" y="122" width="80" height="68" rx="3" class="sym rmu-box"></rect><g><circle cx="676" cy="122" r="3" class="dot"></circle><g class="iec" data-sym="isolator" data-sym-x="676" data-sym-y="134" data-sym-s="0.75"><path d="M 676 122 V 125 M 672.25 125 H 679.75 M 676 146 V 140 L 669.63 126.5" class="ln"></path></g><line x1="676" y1="146" x2="676" y2="160" class="ln"></line></g><g><circle cx="724" cy="122" r="3" class="dot"></circle><g class="iec" data-sym="isolator" data-sym-x="724" data-sym-y="134" data-sym-s="0.75"><path d="M 724 122 V 125 M 720.25 125 H 727.75 M 724 146 V 140 L 717.63 126.5" class="ln"></path></g><line x1="724" y1="146" x2="724" y2="160" class="ln"></line></g><line x1="676" y1="160" x2="724" y2="160" class="ln" style="stroke-width:2.2"></line><line x1="679" y1="134" x2="720" y2="134" class="ln" style="stroke-dasharray:3 3"></line><text class="il" x="700" y="152" text-anchor="middle">IL</text><text class="b" x="655" y="144" text-anchor="end">N/O</text><line x1="700" y1="160" x2="700" y2="164" class="ln"></line><g class="iec" data-sym="fusesw" data-sym-x="700" data-sym-y="176" data-sym-s="0.75"><path d="M 700 164 V 167 M 696.25 167 H 703.75 M 700 188 V 182 L 693.63 168.5" class="ln"></path><path d="M 696.92 170.22 L 700.76 178.35 L 696.7 180.28 L 692.86 172.15 Z" class="sym-open"></path></g><line x1="700" y1="188" x2="700" y2="222" class="ln mv"></line><g><circle cx="700" cy="232" r="10" class="sym"></circle><circle cx="700" cy="245" r="10" class="sym"></circle><line x1="700" y1="255" x2="700" y2="264" class="ln"></line><rect x="675" y="264" width="50" height="22" class="sym"></rect><text class="m" x="714" y="236">1,250 kVA</text><text class="b" x="700" y="300" text-anchor="middle">MDB-03</text></g></g><g><rect x="808" y="104" width="166" height="220" class="frame-ln" style="stroke-dasharray:12 4 2 4"></rect><text class="b" x="890" y="318" text-anchor="middle">SS-04 · RMU-04 RRT</text><rect x="850" y="122" width="80" height="68" rx="3" class="sym rmu-box"></rect><g><circle cx="866" cy="122" r="3" class="dot"></circle><g class="iec" data-sym="isolator" data-sym-x="866" data-sym-y="134" data-sym-s="0.75"><path d="M 866 122 V 125 M 862.25 125 H 869.75 M 866 146 V 140 L 859.63 126.5" class="ln"></path></g><line x1="866" y1="146" x2="866" y2="160" class="ln"></line></g><g><circle cx="914" cy="122" r="3" class="dot"></circle><g class="iec" data-sym="isolator" data-sym-x="914" data-sym-y="134" data-sym-s="0.75"><path d="M 914 122 V 125 M 910.25 125 H 917.75 M 914 146 V 140 L 907.63 126.5" class="ln"></path></g><line x1="914" y1="146" x2="914" y2="160" class="ln"></line></g><line x1="866" y1="160" x2="914" y2="160" class="ln" style="stroke-width:2.2"></line><line x1="869" y1="134" x2="910" y2="134" class="ln" style="stroke-dasharray:3 3"></line><text class="il" x="890" y="152" text-anchor="middle">IL</text><text class="b" x="845" y="144" text-anchor="end">N/O</text><line x1="890" y1="160" x2="890" y2="164" class="ln"></line><g class="iec" data-sym="fusesw" data-sym-x="890" data-sym-y="176" data-sym-s="0.75"><path d="M 890 164 V 167 M 886.25 167 H 893.75 M 890 188 V 182 L 883.63 168.5" class="ln"></path><path d="M 886.92 170.22 L 890.76 178.35 L 886.7 180.28 L 882.86 172.15 Z" class="sym-open"></path></g><line x1="890" y1="188" x2="890" y2="222" class="ln mv"></line><g><circle cx="890" cy="232" r="10" class="sym"></circle><circle cx="890" cy="245" r="10" class="sym"></circle><line x1="890" y1="255" x2="890" y2="264" class="ln"></line><rect x="865" y="264" width="50" height="22" class="sym"></rect><text class="m" x="904" y="236">1,000 kVA</text><text class="b" x="890" y="300" text-anchor="middle">MDB-04</text></g></g><g><rect x="998" y="104" width="166" height="220" class="frame-ln" style="stroke-dasharray:12 4 2 4"></rect><text class="b" x="1080" y="318" text-anchor="middle">SS-05 · RMU-05 RT</text><rect x="1040" y="122" width="80" height="68" rx="3" class="sym rmu-box"></rect><g><circle cx="1056" cy="122" r="3" class="dot"></circle><g class="iec" data-sym="isolator" data-sym-x="1056" data-sym-y="134" data-sym-s="0.75"><path d="M 1056 122 V 125 M 1052.25 125 H 1059.75 M 1056 146 V 140 L 1049.63 126.5" class="ln"></path></g><line x1="1056" y1="146" x2="1056" y2="160" class="ln"></line></g><line x1="1056" y1="160" x2="1104" y2="160" class="ln" style="stroke-width:2.2"></line><line x1="1080" y1="160" x2="1080" y2="164" class="ln"></line><g class="iec" data-sym="fusesw" data-sym-x="1080" data-sym-y="176" data-sym-s="0.75"><path d="M 1080 164 V 167 M 1076.25 167 H 1083.75 M 1080 188 V 182 L 1073.63 168.5" class="ln"></path><path d="M 1076.92 170.22 L 1080.77 178.35 L 1076.7 180.28 L 1072.86 172.15 Z" class="sym-open"></path></g><line x1="1080" y1="188" x2="1080" y2="222" class="ln mv"></line><g><circle cx="1080" cy="232" r="10" class="sym"></circle><circle cx="1080" cy="245" r="10" class="sym"></circle><line x1="1080" y1="255" x2="1080" y2="264" class="ln"></line><rect x="1055" y="264" width="50" height="22" class="sym"></rect><text class="m" x="1094" y="236">630 kVA</text><text class="b" x="1080" y="300" text-anchor="middle">MDB-05</text></g></g></svg></div>
+<p class="note">One RMU enlarged (loop-through)</p>
+<div class="draw"><svg class="sysdiag" width="720" height="258" viewBox="0 0 720 258"><rect x="182" y="62" width="356" height="128" rx="4" class="sym rmu-box"></rect><g><path d="M220 26 V46 L240 62 L260 46 V26" class="ln mv"></path><circle cx="240" cy="62" r="4" class="dot"></circle><text x="226" y="20" text-anchor="end">from RMU-01 (in)</text><text x="254" y="20">to RMU-03 (out)</text><g class="iec" data-sym="isolator" data-sym-x="240" data-sym-y="102" data-sym-s="2.5"><path d="M 240 62 V 72 M 227.5 72 H 252.5 M 240 142 V 122 L 218.75 77" class="ln"></path></g><path d="M240 122 V140" class="ln"></path><text class="b" x="174" y="66" text-anchor="end">Feeder A switch</text><text x="174" y="82" text-anchor="end">both cables in one cable box</text></g><g><path d="M460 26 V46 L480 62 L500 46 V26" class="ln mv b2"></path><circle cx="480" cy="62" r="4" class="dot"></circle><text x="466" y="20" text-anchor="end">to RMU-01 (out)</text><text x="494" y="20">from RMU-03 (in)</text><g class="iec" data-sym="isolator" data-sym-x="480" data-sym-y="102" data-sym-s="2.5"><path d="M 480 62 V 72 M 467.5 72 H 492.5 M 480 142 V 122 L 458.75 77" class="ln"></path></g><path d="M480 122 V140" class="ln"></path><text class="b" x="546" y="66" text-anchor="start">Feeder B switch</text><text x="546" y="82" text-anchor="start">both cables in one cable box</text></g><path d="M248 82 H468" class="ln" style="stroke-dasharray:4 4"></path><text class="il" x="360" y="76" text-anchor="middle">IL</text><text class="b" x="498" y="108">N/O</text><path d="M240 140 H480" class="ln" style="stroke-width:3"></path><text x="190" y="156">RMU busbar</text><path d="M360 140 V150" class="ln"></path><g class="iec" data-sym="fusesw" data-sym-x="360" data-sym-y="172" data-sym-s="1.75"><path d="M 360 144 V 151 M 351.25 151 H 368.75 M 360 200 V 186 L 345.13 154.5" class="ln"></path><path d="M 352.82 158.53 L 361.79 177.5 L 352.3 181.97 L 343.34 163 Z" class="sym-open"></path></g><path d="M360 186 V222" class="ln mv"></path><circle cx="360" cy="232" r="10" class="sym"></circle><circle cx="360" cy="245" r="10" class="sym"></circle><text x="376" y="242">to the transformer</text><text class="b" x="546" y="182">RMU-02</text></svg></div>
+
+<h2>C · Loads and checks</h2>
+<p class="note">CURRENT A: normal running. WORST A: the higher of any one other feeder out and any one other supply out; % and STATUS use it and STATUS names the case. This example has one supply, so only feeder cases change anything. kA at RMU: from the grid only, cable at 20 °C, c&nbsp;=&nbsp;1.1.</p>
+<table class="gap s2 narrow"><thead><tr><th>Case (working, not a screen)</th><th>RMUs on it</th><th>Load</th><th>Supply end, normal → case</th><th>Loading</th></tr></thead><tbody><tr><th>Feeder B out: Feeder A carries</th><td>RMU-01, RMU-02, RMU-03, RMU-04, RMU-05</td><td>5,480 kVA</td><td>169.5 → 287.6 A</td><td>71.9 % of 400 A</td></tr><tr><th>Feeder A out: Feeder B carries</th><td>RMU-04, RMU-03, RMU-02, RMU-01</td><td>4,850 kVA</td><td>118.1 → 254.6 A</td><td>63.6 % of 400 A</td></tr></tbody></table>
+<div class="two"><div><p class="title">FEEDER SECTIONS — Feeder A (radial) · takes 2 RMUs from Feeder B</p><div class="gx-wrap"><table class="gx auto"><thead><tr><th colspan="2" class="gx-group">FEEDER</th><th colspan="5" class="gx-group">SECTION CABLE</th><th colspan="3" class="gx-group">LOAD</th><th class="gx-blank"></th></tr><tr><th style="width:40px;min-width:40px">No.</th><th style="width:260px;min-width:260px">FROM – TO</th><th style="width:76px;min-width:76px">LENGTH m</th><th style="width:134px;min-width:134px">CABLE</th><th style="width:64px;min-width:64px">RATED A</th><th style="width:90px;min-width:90px">R Ω/km (20 °C)</th><th style="width:90px;min-width:90px">X Ω/km (typical)</th><th style="width:78px;min-width:78px">CURRENT A</th><th style="width:70px;min-width:70px">WORST A</th><th style="width:90px;min-width:90px">% OF RATED (worst)</th><th style="width:100px;min-width:100px">STATUS</th></tr></thead><tbody><tr><td class="gx-calc ">1</td><td class="gx-calc l">Primary substation (11 kV) – RMU-01</td><td class="gx-in "><input value="900" placeholder=""></td><td class="gx-in l "><select class="mu"><option>240 mm² Cu</option></select></td><td class="gx-in "><input value="" placeholder="400"></td><td class="gx-in "><input value="" placeholder="0.0754"></td><td class="gx-in "><input value="" placeholder="0.087"></td><td class="gx-calc ">169.5</td><td class="gx-calc ">287.6</td><td class="gx-calc ">71.9</td><td class="l st ok">✓</td></tr><tr><td class="gx-calc ">2</td><td class="gx-calc l">RMU-01 – RMU-02</td><td class="gx-in "><input value="" placeholder="400"></td><td class="gx-in l "><select class="mu"><option>240 mm² Cu</option></select></td><td class="gx-in "><input value="" placeholder="400"></td><td class="gx-in "><input value="" placeholder="0.0754"></td><td class="gx-in "><input value="" placeholder="0.087"></td><td class="gx-calc ">117.0</td><td class="gx-calc ">235.1</td><td class="gx-calc ">58.8</td><td class="l st ok">✓</td></tr><tr><td class="gx-calc ">3</td><td class="gx-calc l">RMU-02 – RMU-03</td><td class="gx-in "><input value="" placeholder="400"></td><td class="gx-in l "><select class="mu"><option>240 mm² Cu</option></select></td><td class="gx-in "><input value="" placeholder="400"></td><td class="gx-in "><input value="" placeholder="0.0754"></td><td class="gx-in "><input value="" placeholder="0.087"></td><td class="gx-calc ">33.1</td><td class="gx-calc ">151.2</td><td class="gx-calc ">37.8</td><td class="l st ok">✓</td></tr><tr><td class="gx-calc ">4</td><td class="gx-calc l">RMU-03 – RMU-04</td><td class="gx-in "><input value="" placeholder="400"></td><td class="gx-in l "><select class="mu"><option>240 mm² Cu</option></select></td><td class="gx-in "><input value="" placeholder="400"></td><td class="gx-in "><input value="" placeholder="0.0754"></td><td class="gx-in "><input value="" placeholder="0.087"></td><td class="gx-calc ">33.1</td><td class="gx-calc ">85.6</td><td class="gx-calc ">21.4</td><td class="l st ok">✓</td></tr><tr><td class="gx-calc ">5</td><td class="gx-calc l">RMU-04 – RMU-05</td><td class="gx-in "><input value="" placeholder="400"></td><td class="gx-in l "><select class="mu"><option>240 mm² Cu</option></select></td><td class="gx-in "><input value="" placeholder="400"></td><td class="gx-in "><input value="" placeholder="0.0754"></td><td class="gx-in "><input value="" placeholder="0.087"></td><td class="gx-calc ">33.1</td><td class="gx-calc ">33.1</td><td class="gx-calc ">8.3</td><td class="l st ok">✓</td></tr></tbody><tfoot><tr><td class="l" colspan="2">TOTAL · 5 sections</td><td>2,500</td><td colspan="8" class="l m">900 m typed + 4 blank × 400 m = 2,500 m, against the loop's LENGTH m 2,500</td></tr></tfoot></table></div></div></div><div class="two"><div><p class="title">FEEDER SECTIONS — Feeder B (radial), reverse order · takes 2 RMUs from Feeder A</p><div class="gx-wrap"><table class="gx auto"><thead><tr><th colspan="2" class="gx-group">FEEDER</th><th colspan="5" class="gx-group">SECTION CABLE</th><th colspan="3" class="gx-group">LOAD</th><th class="gx-blank"></th></tr><tr><th style="width:40px;min-width:40px">No.</th><th style="width:260px;min-width:260px">FROM – TO</th><th style="width:76px;min-width:76px">LENGTH m</th><th style="width:134px;min-width:134px">CABLE</th><th style="width:64px;min-width:64px">RATED A</th><th style="width:90px;min-width:90px">R Ω/km (20 °C)</th><th style="width:90px;min-width:90px">X Ω/km (typical)</th><th style="width:78px;min-width:78px">CURRENT A</th><th style="width:70px;min-width:70px">WORST A</th><th style="width:90px;min-width:90px">% OF RATED (worst)</th><th style="width:100px;min-width:100px">STATUS</th></tr></thead><tbody><tr><td class="gx-calc ">1</td><td class="gx-calc l">Primary substation (11 kV) – RMU-04</td><td class="gx-in "><input value="1,300" placeholder=""></td><td class="gx-in l "><select class="mu"><option>240 mm² Cu</option></select></td><td class="gx-in "><input value="" placeholder="400"></td><td class="gx-in "><input value="" placeholder="0.0754"></td><td class="gx-in "><input value="" placeholder="0.087"></td><td class="gx-calc ">118.1</td><td class="gx-calc ">254.6</td><td class="gx-calc ">63.6</td><td class="l st ok">✓</td></tr><tr><td class="gx-calc ">2</td><td class="gx-calc l">RMU-04 – RMU-03</td><td class="gx-in "><input value="" placeholder="400"></td><td class="gx-in l "><select class="mu"><option>240 mm² Cu</option></select></td><td class="gx-in "><input value="" placeholder="400"></td><td class="gx-in "><input value="" placeholder="0.0754"></td><td class="gx-in "><input value="" placeholder="0.087"></td><td class="gx-calc ">65.6</td><td class="gx-calc ">202.1</td><td class="gx-calc ">50.5</td><td class="l st ok">✓</td></tr><tr><td class="gx-calc ">3</td><td class="gx-calc l">RMU-03 – RMU-02</td><td class="gx-in "><input value="" placeholder="400"></td><td class="gx-in l "><select class="mu"><option>240 mm² Cu</option></select></td><td class="gx-in "><input value="" placeholder="400"></td><td class="gx-in "><input value="" placeholder="0.0754"></td><td class="gx-in "><input value="" placeholder="0.087"></td><td class="gx-calc ">0.0</td><td class="gx-calc ">136.5</td><td class="gx-calc ">34.1</td><td class="l st ok">✓</td></tr><tr><td class="gx-calc ">4</td><td class="gx-calc l">RMU-02 – RMU-01</td><td class="gx-in "><input value="" placeholder="400"></td><td class="gx-in l "><select class="mu"><option>240 mm² Cu</option></select></td><td class="gx-in "><input value="" placeholder="400"></td><td class="gx-in "><input value="" placeholder="0.0754"></td><td class="gx-in "><input value="" placeholder="0.087"></td><td class="gx-calc ">0.0</td><td class="gx-calc ">52.5</td><td class="gx-calc ">13.1</td><td class="l st ok">✓</td></tr></tbody><tfoot><tr><td class="l" colspan="2">TOTAL · 4 sections</td><td>2,500</td><td colspan="8" class="l m">1,300 m typed + 3 blank × 400 m = 2,500 m, against the loop's LENGTH m 2,500</td></tr></tfoot></table></div></div></div>
+<p class="title">Effect of ORDER on Feeder B (first section typed 1,300 m in both)</p>
+<table class="gap s2 narrow"><thead><tr><th>Feeder B</th><th>Cable runs</th><th>CURRENT A by section</th><th>WORST A by section</th><th>kA at RMU</th></tr></thead><tbody><tr><th>Substation order (the only one today)</th><td>RMU-01 → RMU-02 → RMU-03 → RMU-04</td><td>118.1 · 118.1 · 118.1 · 52.5</td><td>254.6 · 202.1 · 118.1 · 52.5</td><td>01: 14.6 · 02: 13.4 · 03: 12.4 · 04: 11.5</td></tr><tr><th>Reverse order</th><td>RMU-04 → RMU-03 → RMU-02 → RMU-01</td><td>118.1 · 65.6 · 0.0 · 0.0</td><td>254.6 · 202.1 · 136.5 · 52.5</td><td>01: 11.5 · 02: 12.4 · 03: 13.4 · 04: 14.6</td></tr></tbody></table>
+
+<h2>D · States and messages</h2>
+<table class="gap s2"><thead><tr><th>State</th><th>What is shown</th><th>Message (where)</th></tr></thead><tbody><tr><th>No alternate, on a feeder that other RMUs use as normal or alternate</th><td>One incoming switch drawn; "no back-feed"</td><td>RMUs tab STATUS, neutral: <span class="m">one feeder only</span></td></tr><tr><th>Over rating: Feeder A section 1 as 120 mm² Cu, 270 A</th><td>169.5 A normal, 287.6 A worst, 106.5 %</td><td><span class="bad">over rating with Feeder B out</span> (section and loop)</td></tr><tr><th>Two intakes: A1 and A2 on intake 1 (199.4 A each), B on intake 2 (100.0 A, 400 A); A1 and A2 change over to B</th><td>Feeder B: one feeder out 299.4 A; intake 1 out 498.9 A, 124.7 %</td><td><span class="bad">over rating with intake 1 out</span></td></tr><tr><th>Near rating: Feeder B section 1 as 150 mm² Cu, 300 A</th><td>118.1 A normal, 254.6 A worst, 84.9 %</td><td><span class="warn">near rating with Feeder A out</span></td></tr><tr><th>Chosen as normal (Loop) = the present alternate</th><td>The two swap. Done from: right-click the RMU &gt; Loop; RMU window, Loop; for a whole substation, MV tree "Move to" or the Substations card</td><td>"RMU-02: Feeder B normal, Feeder A alternate"</td></tr><tr><th>Normal feeder deleted</th><td>The alternate becomes the normal feeder</td><td>"RMU-02: now on Feeder B, no alternate"</td></tr><tr><th>Alternate feeder deleted</th><td>ALTERNATE FEEDER cleared</td><td>—</td></tr><tr><th>Alternate same as normal (edited file)</th><td>Ignored; not offered in the list</td><td><span class="warn">alternate is the same feeder</span></td></tr><tr><th>Either feeder not radial</th><td>Alternate kept, not counted</td><td><span class="warn">Feeder B not radial: alternate not counted</span> (RMU row and Feeder B row)</td></tr><tr><th>Feeders at different kV</th><td>Not counted</td><td><span class="bad">feeders at different kV</span></td></tr><tr><th>Alternate supply off, nothing on its MV bus to hold it</th><td>Not counted; kA "normal / —"</td><td><span class="bad">alternate supply is off</span></td></tr><tr><th>A supply off but held by its own generators</th><td>Counted as live for fault levels; both feeders count the load where the normal supply is the one off</td><td>"counted on both feeders"</td></tr><tr><th>Alternate supply with no fault level</th><td>Currents as usual; kA "normal / —"</td><td><span class="warn">no fault level on the alternate</span></td></tr><tr><th>RRT changed to RT</th><td>Alternate cleared; RT offers none</td><td>"RMU-02: RT has one incoming way, alternate cleared"</td></tr><tr><th>N/O from the diagram menu or RMU window, RMU with an alternate</th><td>R1 / R2 greyed</td><td>"set by the alternate feeder"</td></tr><tr><th>N/O already set when an alternate is chosen</th><td>Removed; N/O names the alternate switch</td><td>—</td></tr><tr><th>Open switch on a pass-through RMU (RRT, no alternate)</th><td>The feeder stops there, including for RMUs that would change over to it. RMUs after it that have another feeder are not without supply</td><td><span class="bad">cuts off RMU-… </span>(RMUs with no other supply, and alternates it cuts)</td></tr><tr><th>Transformer with no RMU on a feeder</th><td>Cannot change over: without supply when its feeder is out</td><td>—</td></tr><tr><th>An alternate adds or removes a point between two neighbours</th><td>The typed length and cable of that pair show blank. They return if the two are neighbours again, unless another section was edited meanwhile</td><td>—</td></tr><tr><th>ORDER changed</th><td>Typed sections between the same two neighbours stay</td><td>—</td></tr><tr><th>Two RMUs of one substation on different feeders</th><td>Substations tab and MV tree list it once, under the feeder of its first RMU (by name); the diagram draws each RMU on its own feeder; "Move to" moves both</td><td>— (limit, as today)</td></tr><tr><th>Alternate supply with a higher fault level</th><td>Rating check uses the higher busbar level, bus section B included; rated kV checked against both</td><td>LV boards: decision 3</td></tr></tbody></table>
+
+<h2>E · Which cells are typed, chosen or calculated</h2>
+<table class="gap s2"><thead><tr><th>Cell</th><th>Kind and control</th><th>Blank means</th><th>Vertical position</th></tr></thead><tbody><tr><th>ORDER (loop table, new)</th><td>Chosen: dropdown</td><td>Substation order</td><td>Centred</td></tr><tr><th>ALTERNATE FEEDER (RMUs tab, new)</th><td>Chosen: dropdown</td><td>One feeder only</td><td>Centred</td></tr><tr><th>NAME, TYPE, FED FROM, CABLE, RATED A, LENGTH m</th><td>As today: typed or chosen</td><td>As today</td><td>Centred</td></tr><tr><th>N/O, RMU with an alternate</th><td>Calculated: the alternate switch</td><td>Without an alternate: chosen, as today</td><td>Centred</td></tr><tr><th>RING IN, RING OUT, kA, ONE LEG OUT, STATUS</th><td>Calculated</td><td>"—" while something is missing</td><td>Centred</td></tr><tr><th>Feeder name row (merged)</th><td>Calculated</td><td>—</td><td>Centred</td></tr><tr><th>Sections: LENGTH m, CABLE, RATED A, R, X</th><td>As today: typed, or chosen for CABLE</td><td>As today (muted default)</td><td>Centred</td></tr><tr><th>Sections: CURRENT A, WORST A, %, STATUS</th><td>Calculated</td><td>WORST A "no back-feed" when nothing changes over</td><td>Centred</td></tr></tbody></table>
+
+<h2>F · Limits of this step</h2>
+<ul class="lim">
+<li>Worst case: one feeder or one supply out, not two at once.</li>
+<li>Transfer time and changeover logic are not modelled. An automatic changeover must be blocked after a fault in the RMU or its transformer; that is designed separately.</li>
+<li>The two feeders are never paralleled. Relay settings are not calculated.</li>
+<li>A transfer is the whole feeder out: no switch in the run keeps the first part alive.</li>
+<li>Charging current, losses, MV voltage drop and cable heating are not included. kA leaves out MV sources, generators and motors.</li>
+</ul>
+
+<h2>G · Decisions for you</h2>
+<p class="title">1. Which arrangements does this step cover?</p>
+<table class="gap s2"><thead><tr><th>Arrangement</th><th>RMU</th><th>What can be isolated</th><th>Switchgear and cables</th><th>In this step (recommended)</th></tr></thead><tbody><tr><th>1. Loop-through at the switch terminals (RRT)</th><td>Smallest RMU: one switch per feeder</td><td>The RMU switches cannot isolate its own cable boxes: a cable fault moves the whole feeder over until repaired. Replacing an RMU needs both feeders dead</td><td>Two cables per terminal; two intake breakers</td><td><b>Yes</b></td></tr><tr><th>2. Two ring switches per feeder, separate changeover</th><td>Five ways or more</td><td>An RMU or a section can be isolated</td><td>More switchgear</td><td>Later</td></tr><tr><th>3. Own feeder pair from the intake to each RMU</th><td>RRT</td><td>Each RMU alone</td><td>Many cables and intake breakers</td><td><b>Yes</b> (same data: one RMU per pair)</td></tr></tbody></table>
+<p class="note">Recommended: 1 and 3. Check the double cable termination with the RMU maker.</p>
+<table class="gap s3"><thead><tr><th>Decision</th><th>Recommended answer</th></tr></thead><tbody><tr><th>2. Let a feeder run the substations the other way (new ORDER dropdown on the loop)?</th><td>Yes. A second feeder arriving from the far end is common, so one route fault does not take both. One stored field; blank = substation order. Any other sequence is not covered.</td></tr><tr><th>3. LV fault levels when the two supplies differ: the normal one only (today), or both?</th><td>Both: maximum (breaking capacity) from the higher, minimum (disconnection) from the lower. A board can be fed from either.</td></tr></tbody></table>
+</div></body></html>

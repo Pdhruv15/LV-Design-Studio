@@ -134,11 +134,13 @@ export function saveRmu(project: Project, originalName: string, draft: Rmu): { p
     fuseA,
     owner: draft.owner || undefined,
     substation: recordSubstation,
-    loopId,
+    // An RT unit has one incoming way: no alternate.
+    ...(canNop ? {} : { altLoopId: undefined }),
     normallyOpen
   });
 
-  if (loopId && loopId !== prevRec?.loopId) {
+  // Through assignRmuLoop, so that choosing the alternate feeder as the normal one swaps the two.
+  if (loopId !== (rmuRecord(p, nextName)?.loopId ?? undefined)) {
     p = assignRmuLoop(p, nextName, loopId);
   }
   if (normallyOpen) {

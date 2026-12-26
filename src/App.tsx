@@ -105,6 +105,7 @@ import type { BoardTab } from './components/BoardPanel';
 import BoardEditForm from './components/BoardEditForm';
 import RmuEditForm from './components/RmuEditForm';
 import { rmuExists, saveRmu } from './model/rmuEdit';
+import { withAlternates } from './model/mvPrimary';
 import MenuButton from './components/MenuButton';
 import DiagramResultsBar, { type ResultSource } from './components/DiagramResultsBar';
 import { buildAnnotations, DEFAULT_LAYERS, type ResultLayers } from './diagram/annotations';
@@ -1419,7 +1420,7 @@ export default function App() {
       if (r.name !== from) {
         for (const set of [setSldShow, setNetShow]) set((v) => (v.part.kind === 'rmu' && v.part.name === from ? { ...v, part: { kind: 'rmu', name: r.name } } : v));
       }
-      setStatus(r.name !== from ? `Updated RMU ${from} → ${r.name} (undo with ⌘Z)` : `Updated ${r.name} (undo with ⌘Z)`);
+      setStatus(withAlternates(project, r.project, r.name !== from ? `Updated RMU ${from} → ${r.name} (undo with ⌘Z)` : `Updated ${r.name} (undo with ⌘Z)`));
     }
     setEditRmuName(null);
     return undefined;

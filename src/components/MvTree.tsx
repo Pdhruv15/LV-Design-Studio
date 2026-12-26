@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Plus } from 
 import type { Project } from '../types';
 import { addTransformerOnRmu } from '../model/mvGrow';
 import { assignSubstationLoop, updateMvLoop } from '../model/mvLoops';
+import { withAlternates } from '../model/mvPrimary';
 import { createSubstation, insertTransformerBelow } from '../model/substationGrid';
 import { addRmuTo, canMoveSubstation, moveSubstation, moveSubstationTo, newSubstationName, substationIsEmpty, substationRows } from '../model/substations';
 import { filterTree, loopOfSubstation, mvTree, visibleNodes, type MvTreeNode } from '../model/mvTree';
@@ -67,7 +68,7 @@ export default function MvTree({ project, onChange, onStatus, onPick, onOpenSche
   const loopName = (id?: string) => (id ? (project.mvLoops ?? []).find((l) => l.id === id)?.name ?? id : 'no loop');
   /** A radial loop is a feeder, not a ring. */
   const ringWord = (id?: string) => ((project.mvLoops ?? []).find((l) => l.id === id)?.networkType === 'radial' ? 'feeder' : 'ring');
-  const apply = (r: { project: Project; message?: string }) => { if (r.project !== project) onChange(r.project); if (r.message) onStatus(r.message); };
+  const apply = (r: { project: Project; message?: string }) => { if (r.project !== project) onChange(r.project); if (r.message) onStatus(withAlternates(project, r.project, r.message)); };
   const firstBoard = (name: string) => substationRows(project).find((r) => r.name.trim().toLowerCase() === name.trim().toLowerCase())?.transformers[0];
 
   // ---- What a drop does ---------------------------------------------------------------------------------------------
