@@ -29,6 +29,8 @@ export interface LaGroupRow {
   pf?: number;
   uf?: number;
   df?: number;
+  /** The item's own demand factor while one factor applies to the whole assessment (`LaGroup.flatUf`). */
+  flatUf?: number;
   /** Share on the standby generator, 0–100. Absent: none. */
   essentialPct?: number;
   remarks?: string;
@@ -42,6 +44,9 @@ export interface LaGroup {
   pf: number;
   uf: number;
   df: number;
+  /** One demand factor for every item, set on all the groups together (`setFlatDemand`). The items keep their
+   * individual factors (`uf`), which apply again when it is taken off. Absent: individual factors. */
+  flatUf?: number;
   types: LaUnitType[];
   ref?: LaGroupRef;
   remarks?: string;
@@ -63,10 +68,21 @@ export const validPf = (x: number | undefined, fallback = 0.9) => (x !== undefin
 
 export const rowKw = (r: LaGroupRow): number => (r.density !== undefined ? (num(r.area) * r.density) / 1000 : num(r.kw));
 
+/** The demand factor of the whole assessment when the switch sets one. */
+export const FLAT_DEMAND = 0.8;
+export const flatDemandOf = (groups: LaGroup[]): number | undefined => groups.find((g) => g.flatUf !== undefined)?.flatUf;
+/** One demand factor on every item of every group, or (undefined) back to the individual factors, which are never changed. */
+export function setFlatDemand(groups: LaGroup[], uf: number | undefined): LaGroup[] {
+  return groups.map(({ flatUf: _g, ...g }) => ({ ...g, ...(uf !== undefined ? { flatUf: uf } : {}), types: g.types.map((t) => ({ ...t, rows: t.rows.map(({ flatUf: _r, ...r }) => r) })) }));
+}
+/** Which of an item's own demand factors is in use: load on the generator only (diversity factor 0) is not in the normal demand, so it keeps its individual one. */
+export const demandKey = (r: LaGroupRow, g: Pick<LaGroup, 'df' | 'flatUf'>): 'uf' | 'flatUf' => (g.flatUf !== undefined && (r.df ?? g.df) !== 0 ? 'flatUf' : 'uf');
+
 /** One item's figures. A diversity factor of 0 marks load that is on the standby generator only
  * (it is out of the normal demand but counted in full for the generator), as the old categories did. */
-export function rowFigures(r: LaGroupRow, g: Pick<LaGroup, 'pf' | 'uf' | 'df'>): RowFigures {
-  const kw = rowKw(r), pf = validPf(r.pf ?? g.pf), uf = num(r.uf ?? g.uf, 1), df = num(r.df ?? g.df, 1);
+export function rowFigures(r: LaGroupRow, g: Pick<LaGroup, 'pf' | 'uf' | 'df' | 'flatUf'>): RowFigures {
+  const k = demandKey(r, g);
+  const kw = rowKw(r), pf = validPf(r.pf ?? g.pf), uf = num(r[k] ?? g[k], 1), df = num(r.df ?? g.df, 1);
   const kva = kw / pf, demandKva = kva * uf, diversifiedKva = demandKva * df;
   const ess = Math.min(100, Math.max(0, num(r.essentialPct))) / 100;
   const base = uf * (df || 1);
@@ -102,7 +118,7 @@ export const groupLetter = (i: number): string => {
 /** Items whose power factor, demand factor, diversity factor or essential share differ from the group's. */
 export function overrides(g: LaGroup): number {
   let n = 0;
-  for (const t of g.types) for (const r of t.rows) n += (r.pf !== undefined ? 1 : 0) + (r.uf !== undefined ? 1 : 0) + (r.df !== undefined ? 1 : 0);
+  for (const t of g.types) for (const r of t.rows) n += (r.pf !== undefined ? 1 : 0) + (r[demandKey(r, g)] !== undefined ? 1 : 0) + (r.df !== undefined ? 1 : 0);
   return n;
 }
 /** Overrides that sit in a column the user has hidden (still applied). */
@@ -110,7 +126,7 @@ export function hiddenOverrides(g: LaGroup, hide: LaColumnKey[]): number {
   let n = 0;
   for (const t of g.types) for (const r of t.rows) {
     if (hide.includes('pf') && r.pf !== undefined) n++;
-    if (hide.includes('uf') && r.uf !== undefined) n++;
+    if (hide.includes('uf') && r[demandKey(r, g)] !== undefined) n++;
     if (hide.includes('df') && r.df !== undefined) n++;
     if (hide.includes('ess') && r.essentialPct) n++;
     if (hide.includes('area') && r.density !== undefined) n++;
@@ -118,9 +134,13 @@ export function hiddenOverrides(g: LaGroup, hide: LaColumnKey[]): number {
   return n;
 }
 
-/** Back to the group's values: every item's own power factor, demand factor and diversity factor removed. */
+/** Back to the group's values: every item's own power factor, demand factor and diversity factor removed.
+ * While one demand factor applies to the whole assessment, the individual factors it stands in for are kept. */
 export function resetOverrides(g: LaGroup): LaGroup {
-  return { ...g, types: g.types.map((t) => ({ ...t, rows: t.rows.map(({ pf: _p, uf: _u, df: _d, ...r }) => r) })) };
+  return { ...g, types: g.types.map((t) => ({ ...t, rows: t.rows.map((row) => {
+    const { pf: _p, uf, df: _d, flatUf: _f, ...r } = row;
+    return demandKey(row, g) === 'flatUf' && uf !== undefined ? { ...r, uf } : r;
+  }) })) };
 }
 /** The tri-state of the essential column: every item marked, none, or mixed. */
 export function essentialState(g: LaGroup): 'all' | 'none' | 'mixed' {
@@ -186,9 +206,9 @@ const nextId = (used: string[], p: string): string => { for (let n = 1; ; n++) i
 
 export function newGroup(groups: LaGroup[], kind: LaGroupKind = 'units'): LaGroup {
   const id = nextId(groups.map((g) => g.id), 'g');
-  const units = kind === 'units';
+  const units = kind === 'units', flatUf = flatDemandOf(groups);
   return {
-    id, name: units ? 'New group' : 'Common services', kind, pf: 0.9, uf: 0.8, df: 0.9,
+    id, name: units ? 'New group' : 'Common services', kind, pf: 0.9, uf: 0.8, df: 0.9, ...(flatUf !== undefined ? { flatUf } : {}),
     types: [{ id: uid('t'), label: units ? 'Type 1' : 'Services', qty: 1, rows: [{ id: uid('r'), label: 'Lighting', kw: 0 }] }]
   };
 }
@@ -207,7 +227,7 @@ export function groupIssues(groups: LaGroup[]): GroupIssue[] {
       if (t.qty <= 0) out.push({ group: g.name, text: `${t.label}: quantity is 0, so it adds no load` });
       for (const r of t.rows) {
         if (r.pf !== undefined && !(r.pf > 0 && r.pf <= 1)) out.push({ group: g.name, text: `${r.label}: power factor must be between 0 and 1` });
-        for (const [k, v] of [['demand factor', r.uf], ['diversity factor', r.df]] as const) if (v !== undefined && (v < 0 || v > 1)) out.push({ group: g.name, text: `${r.label}: ${k} must be between 0 and 1` });
+        for (const [k, v] of [['demand factor', r[demandKey(r, g)]], ['diversity factor', r.df]] as const) if (v !== undefined && (v < 0 || v > 1)) out.push({ group: g.name, text: `${r.label}: ${k} must be between 0 and 1` });
       }
     }
   }

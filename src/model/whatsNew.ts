@@ -24,6 +24,13 @@ export const RELEASES: Release[] = [
     ]
   },
   {
+    version: '2.664', date: '2026-12-26',
+    items: [
+      { title: 'Load assessment: villa and apartment templates', text: '+ Add from template on Load groups lists villas of 1 to 7 bedrooms and apartments from studio to 5 bedrooms, one row per load type. Pick one, untick what it does not need, set the quantity and add it. It is then an ordinary group: type your own areas, change any value or add items.' },
+      { title: 'Load assessment: 0.8 demand factor for all, or individual', text: 'Every assessment opens with an individual demand factor for each load. The switch above the group sheets puts 0.8 on the whole assessment; any single item can still have its own, and Individual brings the earlier factors back.' }
+    ]
+  },
+  {
     version: '2.661', date: '2026-12-26',
     items: [
       { title: 'SLD: full board details where there is room', text: 'A board that feeds no other board shows its TCL, MDL and location again when its box has room left of the incoming line. With one outgoing way the box stands beside the incomer, so it stays short.' },
