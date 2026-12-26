@@ -427,6 +427,13 @@ backups keep their own copies. To share a project for a bug report, use
 people, with the same calculation results. See [docs/privacy.md](docs/privacy.md)
 for what is kept, a checklist before sharing, and the rules for contributors.
 
+## Community
+
+Ask questions and share ideas in [Discussions](https://github.com/Pdhruv15/LV-Design-Studio/discussions). Report a
+problem or a result to check with an [issue form](https://github.com/Pdhruv15/LV-Design-Studio/issues/new/choose).
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to help, with or without code. See also the
+[code of conduct](CODE_OF_CONDUCT.md) and the [security policy](SECURITY.md).
+
 ## Licence
 
 LV Design Studio is **open source**, dual-licensed under the [MIT License](LICENSE-MIT) or the [Apache License 2.0](LICENSE-APACHE), at your option. You may use, copy, change, distribute, sublicense and sell it, including in commercial and closed-source products — just keep the copyright and licence notice. The Apache 2.0 option also gives an explicit patent licence. See [NOTICE.md](NOTICE.md).
