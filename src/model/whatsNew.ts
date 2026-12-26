@@ -18,9 +18,16 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.662', date: '2026-12-26',
+    version: '2.666', date: '2026-12-26',
     items: [
       { title: 'Specification: fuller starter wording', text: 'The starter wording now has 19 sections in the parts General, Products and Execution, with one each for MV switchgear, transformers, generators, UPS, solar PV, power factor correction, motor control centres, busbar trunking, and testing and handover. A section on equipment is ticked when the project has it. A specification you have already edited is not changed; Starter wording on the File tab brings the new text in.' }
+    ]
+  },
+  {
+    version: '2.664', date: '2026-12-26',
+    items: [
+      { title: 'Load assessment: villa and apartment templates', text: '+ Add from template on Load groups lists villas of 1 to 7 bedrooms and apartments from studio to 5 bedrooms, one row per load type. Pick one, untick what it does not need, set the quantity and add it. It is then an ordinary group: type your own areas, change any value or add items.' },
+      { title: 'Load assessment: 0.8 demand factor for all, or individual', text: 'Every assessment opens with an individual demand factor for each load. The switch above the group sheets puts 0.8 on the whole assessment; any single item can still have its own, and Individual brings the earlier factors back.' }
     ]
   },
   {
