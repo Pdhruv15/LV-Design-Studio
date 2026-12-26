@@ -9,14 +9,16 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { sampleProject } from '../data/sampleProject';
 import { runCalculations } from '../calc/runs';
-import { liveAnswer, type LiveState } from '../model/liveLink';
+import { CHANGES_OFF, liveAnswer, type LiveChangeAsk, type LiveState } from '../model/liveLink';
+import { gateOf, incomingProject } from '../model/liveChanges';
 import { callTool, groupOf, toolByName, type ToolContext } from './tools';
 import { LIVE_FILE, LIVE_OFF, liveInfo } from './live';
 import { LIVE_REF, resolveProject } from './project';
 import { createMcp, mcpConfig } from './mcp';
 
-/** Live link (MCP plan step 5): the app's side (electron/liveLink.cjs, src/model/liveLink.ts) and lvds's side
- * (src/headless/live.ts, liveTools.ts) together, over a real local connection. Read only. */
+/** Live link (MCP plan steps 5 and 6): the app's side (electron/liveLink.cjs, src/model/liveLink.ts) and lvds's side
+ * (src/headless/live.ts, liveTools.ts, editTools.ts editLive) together, over a real local connection. The window's
+ * cards and undo buttons are tested in src/components/McpChangesPanel.test.tsx. */
 
 interface Link { start(): Promise<{ on: boolean; clients: number }>; stop(): Promise<{ on: boolean; clients: number }>; status(): { on: boolean; clients: number } }
 const require = createRequire(import.meta.url);
@@ -30,7 +32,11 @@ const app = require('../../electron/liveLink.cjs') as {
 let dir: string, folder: string, link: Link, ctx: ToolContext;
 const gone: { panel?: string; circuit?: string; view?: string }[] = [];
 let calculated = 0;
-const state: LiveState = { project: sampleProject, unsaved: true, outOfDate: ['Voltage drop'], file: 'Villa.lvds' };
+const state: LiveState = { project: sampleProject, unsaved: true, outOfDate: ['Voltage drop'], file: 'Villa.lvds', rev: 0, changes: 'off' };
+/** The engineer's press on the next card (Ask each time, or a delete): true = Create / Apply / Delete, false = Decline / Keep it. */
+let press = true;
+const asked: LiveChangeAsk[] = [];
+let undone = 0;
 
 beforeAll(async () => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lvds-live-'));
@@ -41,7 +47,18 @@ beforeAll(async () => {
     ask: (method, params) => liveAnswer(method, params, state, {
       calculate: () => { calculated++; return runCalculations(state.project); },
       goTo: (go) => { gone.push(go); },
-      snapshot: async (p) => p
+      snapshot: async (p) => p,
+      // The window's side in short (src/components/McpChangesPanel.tsx useLiveChanges): a card, or Auto.
+      change: async (c) => {
+        asked.push(c);
+        if (c.base !== state.rev) return { applied: false, note: 'stale' };
+        const next = incomingProject(c.project);
+        if (gateOf(state.changes === 'auto' ? 'auto' : 'ask', c.kind) !== 'apply' && !press) return { applied: false, note: c.kind === 'delete' ? 'kept' : 'declined' };
+        state.project = next;
+        state.rev++;
+        return { applied: true, note: 'applied' };
+      },
+      undoLast: async () => { undone++; return { applied: true, note: 'undone' }; }
     })
   });
   await link.start();
@@ -72,7 +89,7 @@ describe('live link', () => {
   });
 
   it('app_status reports the open project', async () => {
-    expect(await run('app_status')).toEqual({ open: true, unsaved: true, savedToFile: true, resultsOutOfDate: ['Voltage drop'], panels: sampleProject.boards.length, circuits: sampleProject.feeders.length });
+    expect(await run('app_status')).toEqual({ open: true, changes: 'off', unsaved: true, savedToFile: true, resultsOutOfDate: ['Voltage drop'], panels: sampleProject.boards.length, circuits: sampleProject.feeders.length });
   });
 
   it('the read tools take "@open" and answer as for its file', async () => {
@@ -97,9 +114,71 @@ describe('live link', () => {
     expect(gone).toHaveLength(3);
   });
 
-  it('changes go to saved files only: "@open" is refused by the tools that write', async () => {
-    expect(() => resolveProject({ ref: '@open', folder, anywhere: false })).toThrow(/can only be read/);
-    await expect(Promise.resolve().then(() => callTool(toolByName('add_panel')!, { project: '@open', kind: 'DB', fedFrom: 'MDB-1' }, { ...ctx, write: true }))).rejects.toThrow(/can only be read/);
+  it('reads only while changes are off in the app', async () => {
+    expect(() => resolveProject({ ref: '@open', folder, anywhere: false })).toThrow(/saved project files only/);
+    await expect(run('add_panel', { project: '@open', kind: 'DB', fedFrom: 'MDB-1', mode: 'apply' })).rejects.toThrow(CHANGES_OFF);
+    await expect(run('undo_last')).rejects.toThrow(CHANGES_OFF);
+    expect(asked).toHaveLength(0);
+  });
+
+  describe('changes to the open project (step 6)', () => {
+    const boards = () => state.project.boards.map((b) => b.id);
+    const reset = (changes: LiveState['changes']) => { state.project = sampleProject; state.rev = 0; state.changes = changes; press = true; asked.length = 0; };
+
+    it('a preview changes nothing; an apply is sent to the app with the whole project, as a create', async () => {
+      reset('ask');
+      const preview = await run('add_panel', { project: '@open', kind: 'DB', id: 'DB-NEW', fedFrom: 'MDB-1' });
+      expect(preview.mode).toBe('preview');
+      expect(asked).toHaveLength(0);
+      const r = await run('add_panel', { project: '@open', kind: 'DB', id: 'DB-NEW', fedFrom: 'MDB-1', mode: 'apply' });
+      expect(r).toMatchObject({ mode: 'done', written: true, inApp: true });
+      expect(asked[0]).toMatchObject({ tool: 'add_panel', kind: 'create', base: 0, check: false });
+      expect(boards()).toContain('DB-NEW');
+    });
+
+    it('Ask each time: a declined change leaves the project as it was', async () => {
+      reset('ask');
+      press = false;
+      const r = await run('rename_panels', { project: '@open', renames: [{ from: 'DB-GF1', to: 'DB-G1' }], mode: 'apply' });
+      expect(r).toMatchObject({ mode: 'not applied', written: false, note: 'declined' });
+      expect(asked[0].kind).toBe('change');
+      expect(boards()).toContain('DB-GF1');
+    });
+
+    it('Auto: applied without a press; a delete still asks, and Keep it keeps the panel', async () => {
+      reset('auto');
+      press = false;
+      expect((await run('add_panel', { project: '@open', kind: 'DB', id: 'DB-AUTO', fedFrom: 'MDB-1', mode: 'apply' })).written).toBe(true);
+      const del = await run('delete_panel', { project: '@open', panel: 'DB-AUTO', approvedBy: 'Engineer', mode: 'apply' });
+      expect(del).toMatchObject({ mode: 'not applied', note: 'kept' });
+      expect(asked.map((a) => a.kind)).toEqual(['create', 'delete']);
+      expect(boards()).toContain('DB-AUTO');
+    });
+
+    it('sizes come from the app\'s own calculation, as a proposal marked for the engineer\'s check', async () => {
+      reset('auto');
+      state.project = { ...sampleProject, feeders: sampleProject.feeders.map((f) => (f.id === 'GF-SKT' ? { ...f, cableCsaMm2: 1.5 } : f)) };
+      const r = await run('size_circuits', { project: '@open', scope: 'failing', mode: 'propose' });
+      expect(r.written).toBe(true);
+      expect(asked[0]).toMatchObject({ tool: 'size_circuits', kind: 'create', check: true });
+      // A proposal in Reports → Changes: the design keeps its cable until the engineer applies it.
+      expect(state.project.modifications?.at(-1)?.status).toBe('proposed');
+      expect(state.project.feeders.find((f) => f.id === 'GF-SKT')!.cableCsaMm2).toBe(1.5);
+    });
+
+    it('set_supply (values from the AI program) and the file tools stay with saved files', async () => {
+      reset('auto');
+      await expect(run('set_supply', { project: '@open', panel: 'MDB-1', mode: 'apply' })).rejects.toThrow(/saved project files only/);
+      await expect(run('undo_change', { project: '@open' })).rejects.toThrow(/saved project files only/);
+      expect(asked).toHaveLength(0);
+    });
+
+    it('undo_last asks the app to take back the AI program\'s last step', async () => {
+      reset('ask');
+      expect(await run('undo_last')).toEqual({ applied: true, note: 'undone' });
+      expect(undone).toBe(1);
+      reset('off');
+    });
   });
 
   it('MCP hides the open project\'s names as it does a file\'s', async () => {

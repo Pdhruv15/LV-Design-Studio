@@ -12,7 +12,7 @@ import type { Tool } from './tools';
  * breaker or load. A command that changes what exists (rename, project details) needs the preview's summary
  * typed back as `confirm`, the second confirmation. */
 
-const project = z.string().describe('Project file name in the projects folder, as given by list_projects');
+const project = z.string().describe('Project file name in the projects folder, as given by list_projects; "@open" = the project open in the desktop app (see app_status)');
 const command = setupCommandSchema.describe('One Assistant command, e.g. {"kind":"boards","groups":[{"type":"MDB","count":1,"basis":"total"},{"type":"SMDB","count":3,"basis":"parent","under":"MDB"}]}');
 const mode = z.enum(['preview', 'apply']).default('preview').describe('preview = show what would change, nothing is written; apply = change the project file (a backup is kept; undo_change puts it back)');
 

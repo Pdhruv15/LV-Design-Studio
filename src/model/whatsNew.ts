@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.665', date: '2026-12-26',
+    items: [
+      { title: 'MCP: let your AI program change the open project', text: 'Profile & preferences → Appearance & saving has a second switch under the live link, off at first: Let it change the open project too. Then a panel at the bottom right sets, for each project, how changes are taken. Ask each time: each change is a card, one press to create, two to change what is there. Auto: the AI program creates and renames panels and changes circuits without asking; a copy of the project is saved when Auto begins. A delete always asks (Delete or Keep it), cable and breaker sizes come only from the app\'s own calculation as proposals for your check, every step is listed, Undo last step takes back one step at a time and Undo all goes back to before.' }
+    ]
+  },
+  {
     version: '2.661', date: '2026-12-26',
     items: [
       { title: 'SLD: full board details where there is room', text: 'A board that feeds no other board shows its TCL, MDL and location again when its box has room left of the incoming line. With one outgoing way the box stands beside the incomer, so it stays short.' },

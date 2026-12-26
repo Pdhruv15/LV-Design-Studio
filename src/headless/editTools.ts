@@ -14,7 +14,8 @@ import { boardAndDescendants, deleteBoard } from '../model/edit';
 import { removeDanglingReferences } from '../model/integrity';
 import { deleteCircuit } from '../model/schedule';
 import { BOARD_KINDS, LOAD_TYPES, SOURCE_KINDS, supplyIncomerFeeder, type Board, type BoardKind, type Feeder, type LoadType, type Project, type SourceKind } from '../types';
-import { openProject, openProjectFull } from './project';
+import { isLiveRef, openProject, openProjectFull } from './project';
+import { askChange, liveProject } from './live';
 import { INSTALL_METHODS, type InstallMethod } from '../calc/cableTable';
 import { projectInputIssues } from '../model/projectValidate';
 import { circuitIssues, r, type Tool, type ToolContext } from './tools';
@@ -37,7 +38,7 @@ import { commitProject, readLog, undoChange, WriteRefused } from './write';
 export const AUTHOR = 'AI assistant (lvds)';
 /** The author of a proposal: the AI client by its own name when it gave one (MCP). */
 export const authorOf = (ctx: ToolContext): string => (ctx.client ? `${AUTHOR} via ${ctx.client}` : AUTHOR);
-const project = z.string().describe('Project file name in the projects folder, as given by list_projects');
+const project = z.string().describe('Project file name in the projects folder, as given by list_projects; "@open" = the project open in the desktop app (see app_status)');
 const preview = (other: 'apply' | 'propose') => z.enum(['preview', other]).default('preview').describe(`preview = show what would change, nothing is written; ${other} = ${other === 'apply' ? 'change the project file (a backup is kept; undo_change puts it back)' : 'add the proposal to Reports → Changes for the engineer to accept and apply in the app'}`);
 
 export interface Planned {
@@ -55,12 +56,51 @@ function checksOf(p: Project) {
   return { fail: d.todo.filter((t) => t.status === 'bad').length, check: d.todo.filter((t) => t.status === 'warn').length, failing: new Set(circuitIssues(run, 'bad').map((c) => c.circuit)), run };
 }
 
-/** Runs a planned change: a preview, or the change written with a backup. */
+/** How each tool's change is taken in the open app (src/model/liveChanges.ts): creating takes one press, changing what is
+ * there two, a delete asks Delete or Keep it. set_supply writes values the AI program gives, so it works on saved files
+ * only: no rating, cable size or breaker in the open project comes from the AI program. */
+const LIVE_KIND: Record<string, 'create' | 'change' | 'delete'> = {
+  propose_changes: 'create', size_circuits: 'create', add_panel: 'create', add_circuit: 'create', copy_panel: 'create', add_building: 'create', add_level: 'create',
+  move_panel: 'change', rename_panels: 'change', run_command: 'create',
+  delete_panel: 'delete', delete_circuit: 'delete'
+};
+const SIZE_TOOLS = new Set(['size_circuits']);
+
+/** A change to the project open in the desktop app (project "@open", MCP plan step 6): made on its copy as it is in the
+ * app, previewed here, and on apply sent to the app, which applies it after the engineer's press, or at once in Auto. */
+async function editLive(ctx: ToolContext, tool: string, write: boolean, plan: (p: Project) => Planned) {
+  const kindOf = LIVE_KIND[tool];
+  if (!kindOf) throw new Error(`${tool} works on saved project files only: give the project's file, not "@open".`);
+  const { project: p, rev } = await liveProject(ctx.appData, true);
+  const out = plan(p);
+  const result = previewOf(p, out);
+  if (!write) return { mode: 'preview', written: false, ...result, next: 'Nothing was changed. Call again with mode apply / propose: LV Design Studio then shows the change to the engineer, or applies it at once if the project is in Auto there.' };
+  if (out.next === p) return { mode: 'done', written: false, ...result };
+  // An Assistant command that changes what is there (rename, project details) is a change, not a create.
+  const kind = tool === 'run_command' && (out.details as { confirmations?: number } | undefined)?.confirmations === 2 ? 'change' : kindOf;
+  const r = await askChange({ tool, kind, summary: out.summary, warnings: out.warnings ?? [], check: SIZE_TOOLS.has(tool), base: rev, project: out.next, ...(ctx.client ? { client: ctx.client } : {}) }, ctx.appData);
+  return r.applied
+    ? { mode: 'done', written: true, inApp: true, ...result, note: `${r.note} undo_last takes back the AI program's last step; the engineer can also undo it in the app.` }
+    : { mode: 'not applied', written: false, inApp: true, ...result, note: r.note };
+}
+
+/** Runs a planned change: a preview, or the change written with a backup. Project "@open": the project open in the
+ * desktop app, changed there (editLive). */
 export async function edit(args: Record<string, unknown>, ctx: ToolContext, tool: string, write: boolean, plan: (p: Project) => Planned) {
+  if (isLiveRef(args.project)) return editLive(ctx, tool, write, plan);
   const { project: p, file, text, planSha } = await openProjectFull({ ref: String(args.project ?? ''), folder: ctx.folder, anywhere: ctx.anywhere });
   const out = plan(p);
+  const result = previewOf(p, out);
+  if (!write) return { mode: 'preview', written: false, ...result, next: 'Nothing was written. Call again with mode apply / propose to make the change.' };
+  if (out.next === p) return { mode: 'done', written: false, ...result };
+  const entry = await commitProject(ctx.folder, file, text, out.next, tool, out.summary, ctx.client, planSha);
+  return { mode: 'done', written: true, change: entry.id, file: path.basename(file), ...result, note: `Undo with undo_change (change ${entry.id}). If the project is open in the app, open it again to see the change.` };
+}
+
+/** What a change does: its summary and the checks before and after it. */
+function previewOf(p: Project, out: Planned) {
   const before = checksOf(p), after = checksOf(out.designAfter ?? out.next);
-  const result = {
+  return {
     summary: out.summary,
     ...(out.details !== undefined ? { details: out.details } : {}),
     ...(out.warnings?.length ? { warnings: out.warnings } : {}),
@@ -71,10 +111,6 @@ export async function edit(args: Record<string, unknown>, ctx: ToolContext, tool
       fixed: [...before.failing].filter((id) => !after.failing.has(id))
     }
   };
-  if (!write) return { mode: 'preview', written: false, ...result, next: 'Nothing was written. Call again with mode apply / propose to make the change.' };
-  if (out.next === p) return { mode: 'done', written: false, ...result };
-  const entry = await commitProject(ctx.folder, file, text, out.next, tool, out.summary, ctx.client, planSha);
-  return { mode: 'done', written: true, change: entry.id, file: path.basename(file), ...result, note: `Undo with undo_change (change ${entry.id}). If the project is open in the app, open it again to see the change.` };
 }
 
 const findBoard = (p: Project, id: string): Board => {
@@ -115,7 +151,7 @@ async function proposeTool(args: Record<string, unknown>, ctx: ToolContext, tool
       warnings: m.warnings
     };
   });
-  if (!write) return res;
+  if (!write || !res.written) return res;
   const id = (res.details as { proposal: string }).proposal;
   return { ...res, note: `${id} is in Reports → Changes as proposed. The engineer reviews it there, accepts it with their name and applies it (one undo step); the design is not changed until then. undo_change removes the proposal.` };
 }
