@@ -1,5 +1,5 @@
 import { changeRows, deletedBySection, marksOf, specChanges } from '../model/specRevisions';
-import { captionText, lineText, slotRuns, specAnchor, specContents, specFields, specRevisionRows, specSetup, specStamp, specView, SPEC_PAPER_MM, SPEC_PARTIES, type SpecDoc, type SpecLine, type SpecPage, type SpecView } from '../model/specDoc';
+import { captionText, lineText, slotRuns, specAnchor, specContents, specFields, specRevisionRows, specSetup, specStamp, specView, SPEC_PAPER_MM, SPEC_PARTIES, type SpecDoc, type SpecLine, type SpecPage, type SpecRun, type SpecView } from '../model/specDoc';
 import type { Project } from '../types';
 import { cssImage, cssStr } from './printDoc';
 import { destMarker } from './outline';
@@ -46,7 +46,7 @@ const CSS = `
   .cl { display: grid; grid-template-columns: 46px 1fr; gap: 4px; margin: 3px 0; break-inside: avoid; }
   .cl.h { font-weight: 700; margin-top: 10px; break-after: avoid; } .cl.n { font-style: italic; }
   .cl.l1 { margin-left: 46px; grid-template-columns: 28px 1fr; } .cl.l2 { margin-left: 74px; grid-template-columns: 28px 1fr; }
-  .cl.h.l1 { margin-left: 0; grid-template-columns: 46px 1fr; font-size: 10pt; margin-top: 6px; } .cl.brk { break-before: page; }
+  .cl.h.l1 { margin-left: 0; grid-template-columns: 46px 1fr; font-size: 10pt; margin-top: 6px; } .cl.brk { break-before: page; } .cl.j > span:last-child { text-align: justify; }
   .req { font-weight: 700; text-decoration: underline; }
   .missing { border: 1px solid #000; padding: 6px 8px; margin: 10px 0; font-size: 9pt; }
   section { break-before: page; } section.first { break-before: auto; }
@@ -85,7 +85,8 @@ export function specInfoRows(doc: SpecDoc, project: Project, show: { number?: bo
   return specFields(project, doc).filter((f) => f.value !== undefined && (keys.has(f.key) || (show.details !== false && f.key.startsWith('detail.')))).map((f) => [f.label, f.value!]);
 }
 
-const lineHtml = (l: SpecLine) => l.runs.map((r) => ('text' in r ? esc(r.text) : r.value !== undefined ? esc(r.value) : `<span class="req">DATA REQUIRED: ${esc(r.label)}</span>`)).join('');
+const styleHtml = (s: string, r: SpecRun) => { let out = s; if (r.u) out = `<u>${out}</u>`; if (r.i) out = `<i>${out}</i>`; if (r.b) out = `<b>${out}</b>`; return out; };
+const lineHtml = (l: SpecLine) => l.runs.map((r) => ('text' in r ? styleHtml(esc(r.text), r) : r.value !== undefined ? styleHtml(esc(r.value), r) : `<span class="req">DATA REQUIRED: ${esc(r.label)}</span>`)).join('');
 /** Fields with no value, each once, with the clauses that use it. */
 export function missingList(v: SpecView): { label: string; clauses: string[] }[] {
   const by = new Map<string, string[]>();
@@ -146,7 +147,7 @@ ${c.note ? `<div class="cnote">${esc(c.note)}</div>` : ''}</section>`;
       const m = marked(!fresh && ch.lines.has(l.id));
       if (l.table || l.image) return blockHtml(l, m) + struck(b.id, l.id);
       const id = specAnchor(b.id, l.id), anchored = l.kind === 'heading' && setup.contents.on && setup.contents.headings;
-      return `<div${anchored ? ` id="${id}"` : ''} class="cl ${l.kind === 'heading' ? 'h' : l.kind === 'note' ? 'n' : ''}${l.level ? ` l${l.level}` : ''}${l.breakBefore ? ' brk' : ''}${m.cls}"><span>${anchored ? `<a class="dest" href="#${id}"></a>` : ''}${m.tri}${esc(l.no)}</span><span>${lineHtml(l)}</span></div>${struck(b.id, l.id)}`;
+      return `<div${anchored ? ` id="${id}"` : ''} class="cl ${l.kind === 'heading' ? 'h' : l.kind === 'note' ? 'n' : ''}${l.level ? ` l${l.level}` : ''}${l.justify ? ' j' : ''}${l.breakBefore ? ' brk' : ''}${m.cls}"><span>${anchored ? `<a class="dest" href="#${id}"></a>` : ''}${m.tri}${esc(l.no)}</span><span>${lineHtml(l)}</span></div>${struck(b.id, l.id)}`;
     }).join('')}</section>`;
   }).join('');
   const rows = on && mk.list ? changeRows(doc, v, ch, project) : [];

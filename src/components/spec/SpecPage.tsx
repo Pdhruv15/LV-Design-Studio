@@ -1,13 +1,15 @@
-import { useEffect, useMemo, useRef, useState, type ClipboardEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import {
-  AlignLeft, ArrowDown, ArrowUp, Baseline, Bold, Braces, Cable, ClipboardCheck, ClipboardPaste, Copy, FilePlus2, FileText, FileType, FolderOpen, Heading1, Heading2, Italic, List, ListOrdered, PaintBucket, Paintbrush,
+  AlignJustify, AlignLeft, ArrowDown, ArrowUp, Bold, Braces, Cable, ClipboardCheck, ClipboardPaste, Copy, FilePlus2, FileText, FileType, FolderOpen, Heading1, Heading2, Italic, List, ListOrdered, Paintbrush, RemoveFormatting,
   BookmarkPlus, BookOpen, ChevronDown, ChevronRight, Link2, Cloud, Highlighter as MarkIcon, ListChecks, Stamp, Strikethrough, Triangle, Undo as WithdrawIcon, LibraryBig, Save, Columns3, Image as ImageIcon, Rows3, Table as TableIcon, ImageMinus, ImagePlus, IndentDecrease, IndentIncrease, ListPlus, Paperclip, SeparatorHorizontal, TableOfContents, Pencil, Pilcrow, Plus, RotateCcw, Scissors, Search, StickyNote, Trash2, Underline, Undo2, Zap
 } from 'lucide-react';
 import type { Project } from '../../types';
 import {
-  addClause, addDetail, addSection, fieldUses, indentClause, maxLevel, withAppendix, moveClause, moveSection, removeClause, removeDetail, removeSection, slotText, specFields, specRevisionRows, specSetup, specView, withClause, withContents, withCover, withDetail,
-  withInfo, withSectionIncluded, withSectionTitle, withSetup, withTitle, fieldKeys, captionText, SPEC_PARTIES, SPEC_SETUP, type SpecClause, type SpecDoc, type SpecKind, type SpecLogoPlace, type SpecMargins, type SpecPaper, type SpecSchedule, type SpecSlots
+  addClause, addDetail, addSection, fieldUses, indentClause, lineText, maxLevel, withAppendix, moveClause, moveSection, removeClause, removeDetail, removeSection, slotText, specFields, specRevisionRows, specSetup, specView, withClause, withContents, withCover, withDetail,
+  withInfo, withSectionIncluded, withSectionTitle, withSetup, withTitle, fieldKeys, captionText, SPEC_PARTIES, SPEC_SETUP, type SpecClause, type SpecDoc, type SpecKind, type SpecLine, type SpecLogoPlace, type SpecMargins, type SpecMark, type SpecPaper, type SpecRun, type SpecSchedule, type SpecSlots
 } from '../../model/specDoc';
+import { cleanMarks, clearFormat, formatOf, hasMark, moveMarks, replaceRange, toggleMark, withFormat, type ClauseFormat, type MarkKey, type TextRange } from '../../model/specFormat';
+import { findInSpec, replaceHits, type SpecHit } from '../../model/specSearch';
 import { starterSpec } from '../../model/specStarter';
 import { addCol, addRow, deleteCol, deleteRow, imageFromDataUrl, setCell, tableFromSheet, tableFromText, tableSize, IMAGE_MAX_BYTES } from '../../model/specBlocks';
 import { Big, Group, Icons, IconTool, PageRibbon, RIBBON_CSS, Rows, Small } from '../pageRibbon';
@@ -113,6 +115,11 @@ const CSS = `${RIBBON_CSS}
 .spx-four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .spx-logo { max-height: 40px; max-width: 160px; background: #fff; padding: 4px; border-radius: 4px; }
 .spx-insert { box-sizing: border-box; height: 40px; max-width: 220px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--p2); color: var(--tx); font: inherit; font-size: 12.5px; }
+.spx-line.j > span:last-child, .spx-line.j .spx-prev { text-align: justify; }
+.spx-prev { margin-top: 4px; font-size: 12.5px; opacity: .85; }
+.spx-hit { background: rgba(0, 0, 0, .14); color: inherit; border-radius: 2px; }
+.spx-hit.cur { background: rgba(0, 0, 0, .28); outline: 1px solid rgba(0, 0, 0, .55); }
+.spx-find-row { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
 `;
 
 type Tab = 'file' | 'home' | 'setup' | 'insert' | 'review';
@@ -127,6 +134,90 @@ function Entry({ label, value, placeholder, onSave, type }: { label: string; val
     onBlur={(e) => { if (e.currentTarget.value !== value) onSave(e.currentTarget.value); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />;
 }
 const KIND_CLASS: Record<SpecKind, string> = { heading: 'h', clause: '', note: 'n', table: 'blk', image: 'blk' };
+const FIELD_RE = /\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g;
+/** Ribbon buttons that work on the edit box: a press leaves the cursor in it, so unsaved typing stays there and goes in
+ * with the change, in one undo step. */
+const KEEP_EDIT = new Set(['Bold', 'Italic', 'Underline', 'Align left', 'Justify', 'Clear format', 'Cut', 'Copy', 'Copy format', 'Bullets']);
+
+const wrapStyle = (node: ReactNode, s: { b?: true; i?: true; u?: true }): ReactNode => {
+  let out = node;
+  if (s.u) out = <u>{out}</u>;
+  if (s.i) out = <i>{out}</i>;
+  if (s.b) out = <b>{out}</b>;
+  return out;
+};
+const renderRuns = (runs: SpecRun[]): ReactNode => runs.map((r, i) => (
+  'text' in r ? <span key={i}>{wrapStyle(r.text, r)}</span>
+  : r.value !== undefined ? <span key={i} className="spx-f" title={`Project value: ${r.label}`}>{wrapStyle(r.value, r)}</span>
+  : <span key={i} className="spx-m" title={`The project has no value for: ${r.label}`}>DATA REQUIRED: {r.label}</span>
+));
+const renderTextSpan = (text: string, from: number, to: number, marks: SpecMark[] | undefined, keyPrefix: string): ReactNode[] => {
+  if (to <= from) return [];
+  if (!marks?.length) return [<span key={keyPrefix}>{text.slice(from, to)}</span>];
+  const out: ReactNode[] = [];
+  let pos = from, idx = 0;
+  for (const m of marks) {
+    if (m.end <= pos) continue;
+    if (m.start >= to) break;
+    if (m.start > pos) { out.push(<span key={`${keyPrefix}-${idx++}`}>{text.slice(pos, m.start)}</span>); pos = m.start; }
+    const end = Math.min(to, m.end);
+    out.push(<span key={`${keyPrefix}-${idx++}`}>{wrapStyle(text.slice(pos, end), m)}</span>);
+    pos = end;
+    if (pos >= to) return out;
+  }
+  if (pos < to) out.push(<span key={`${keyPrefix}-${idx++}`}>{text.slice(pos, to)}</span>);
+  return out;
+};
+const renderHitsInText = (text: string, from: number, to: number, marks: SpecMark[] | undefined, hitsIn: { start: number; end: number; cur: boolean }[], keyPrefix: string): ReactNode[] => {
+  const out: ReactNode[] = [];
+  let pos = from, idx = 0;
+  for (const h of hitsIn) {
+    if (h.end <= pos || h.start >= to) continue;
+    const hs = Math.max(pos, h.start), he = Math.min(to, h.end);
+    if (hs > pos) out.push(...renderTextSpan(text, pos, hs, marks, `${keyPrefix}p${idx++}`));
+    out.push(<mark key={`${keyPrefix}h${idx++}`} className={h.cur ? 'spx-hit cur' : 'spx-hit'}>{renderTextSpan(text, hs, he, marks, `${keyPrefix}m${idx}`)}</mark>);
+    pos = he;
+  }
+  if (pos < to) out.push(...renderTextSpan(text, pos, to, marks, `${keyPrefix}t${idx++}`));
+  return out;
+};
+const renderLineContent = (c: SpecClause, l: SpecLine, hitsIn: { start: number; end: number; cur: boolean }[]): ReactNode => {
+  if (!hitsIn.length) return renderRuns(l.runs);
+  const clean = cleanMarks(c.text, c.marks);
+  const fieldRuns = l.runs.filter((r): r is Extract<SpecRun, { field: string }> => 'field' in r);
+  const out: ReactNode[] = [];
+  let at = 0, fi = 0;
+  for (const m of c.text.matchAll(FIELD_RE)) {
+    if (m.index! > at) out.push(...renderHitsInText(c.text, at, m.index!, clean, hitsIn, `s${fi}`));
+    const r = fieldRuns[fi++];
+    if (r) {
+      out.push(r.value !== undefined
+        ? <span key={`f${fi}`} className="spx-f" title={`Project value: ${r.label}`}>{wrapStyle(r.value, r)}</span>
+        : <span key={`f${fi}`} className="spx-m" title={`The project has no value for: ${r.label}`}>DATA REQUIRED: {r.label}</span>);
+    }
+    at = m.index! + m[0].length;
+  }
+  if (at < c.text.length) out.push(...renderHitsInText(c.text, at, c.text.length, clean, hitsIn, `e${fi}`));
+  return out;
+};
+const hitOrder = (d: SpecDoc, h: SpecHit): [number, number, number, number, number] => {
+  const si = d.sections.findIndex((s) => s.id === h.sectionId);
+  const ci = si >= 0 ? d.sections[si].clauses.findIndex((c) => c.id === h.clauseId) : -1;
+  return [si, ci, h.cell ? h.cell[0] : -1, h.cell ? h.cell[1] : -1, h.start];
+};
+const cmpTuple = (a: number[], b: number[]): number => { for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i]; return 0; };
+const cloneClause = (doc: SpecDoc, src: SpecClause): SpecClause => {
+  const used = new Set(doc.sections.flatMap((s) => [s.id, ...s.clauses.map((c) => c.id)]));
+  let i = used.size + 1;
+  while (used.has(`C${i}`)) i++;
+  return {
+    ...src, id: `C${i}`,
+    ...(src.marks ? { marks: src.marks.map((m) => ({ ...m })) } : {}),
+    ...(src.table ? { table: { ...src.table, rows: src.table.rows.map((r) => [...r]) } } : {}),
+    ...(src.schedule ? { schedule: { ...src.schedule, ...(src.schedule.boardIds ? { boardIds: [...src.schedule.boardIds] } : {}) } } : {}),
+    ...(src.image ? { image: { ...src.image } } : {})
+  };
+};
 
 export default function SpecPage({ project, onChange, onStatus, onUndo }: { project: Project; onChange: (p: Project, step?: boolean) => void; onStatus?: (m: string) => void; onUndo?: () => void }) {
   const doc: SpecDoc = useMemo(() => project.spec ?? starterSpec(project), [project]);
@@ -135,8 +226,15 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
   const [clauseId, setClauseId] = useState<string | null>(null);
   const [renaming, setRenaming] = useState(false);
   const editor = useRef<HTMLTextAreaElement>(null);
-  /** Where the cursor last was in the clause being edited, for Insert field. */
+  /** Where the cursor or selection last was in the clause being edited, kept across ribbon clicks. */
   const caret = useRef<number | null>(null);
+  const selRef = useRef<TextRange | null>(null);
+  const restoreSel = useRef<TextRange | null>(null);
+  const [selRange, setSelRange] = useState<TextRange | null>(null);
+  const [selTick, setSelTick] = useState(0);
+  const [copiedFmt, setCopiedFmt] = useState<ClauseFormat | null>(null);
+  /** What Copy or Cut took last: a whole line, or only words (no `clause`). Paste uses it where the clipboard cannot be read. */
+  const copiedLine = useRef<{ clause?: SpecClause; text: string } | null>(null);
 
   const section = doc.sections.find((s) => s.id === sectionId) ?? doc.sections[0];
   const clause = section?.clauses.find((c) => c.id === clauseId);
@@ -165,7 +263,44 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
   const save = (next: SpecDoc) => onChange({ ...project, spec: next }, true);
   const included = doc.sections.filter((s) => s.included).length;
   const [busy, setBusy] = useState(false);
-  const [panel, setPanel] = useState<null | 'save' | 'library' | 'link' | 'match' | 'check'>(null);
+  const [panel, setPanel] = useState<null | 'save' | 'library' | 'link' | 'match' | 'check' | 'find'>(null);
+  const [findQuery, setFindQuery] = useState('');
+  const [replaceText, setReplaceText] = useState('');
+  const [matchCase, setMatchCase] = useState(false);
+  const [wholeWord, setWholeWord] = useState(true);
+  const [thisSectionOnly, setThisSectionOnly] = useState(true);
+  const [hitIndex, setHitIndex] = useState(0);
+  const scrollHit = useRef(false);
+  const [scrollTick, setScrollTick] = useState(0);
+  const findOpen = panel === 'find' && tab !== 'setup' && tab !== 'review';
+  const hits = useMemo(() => (findOpen ? findInSpec(doc, findQuery, { matchCase, wholeWord, sectionId: thisSectionOnly ? section?.id : undefined }) : []), [findOpen, doc, findQuery, matchCase, wholeWord, thisSectionOnly, section?.id]);
+  const curHitIdx = hits.length ? Math.min(hitIndex, hits.length - 1) : 0;
+  const curHit = hits[curHitIdx];
+
+  useLayoutEffect(() => {
+    const el = editor.current, r = restoreSel.current;
+    if (!el || !r) return;
+    restoreSel.current = null;
+    const s = Math.min(el.value.length, r.start), e = Math.min(el.value.length, r.end);
+    el.focus();
+    el.setSelectionRange(s, e);
+    const next = e > s ? { start: s, end: e } : null;
+    selRef.current = next;
+    caret.current = s;
+    setSelRange(next);
+  }, [clauseId, clause?.text, clause?.marks, selTick]);
+  useEffect(() => { setCopiedFmt(null); }, [section?.id]);
+  useEffect(() => {
+    if (!copiedFmt) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setCopiedFmt(null); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [copiedFmt]);
+  useEffect(() => {
+    if (!scrollHit.current) return;
+    scrollHit.current = false;
+    paper.current?.querySelector<HTMLElement>('mark.spx-hit.cur')?.scrollIntoView?.({ block: 'center' });
+  }, [section?.id, scrollTick]);
   const [checkKind, setCheckKind] = useState<'all' | CheckKind>('all');
   const activeCheckKind: 'all' | CheckKind = checkKind === 'all' || checkItems.some((x) => x.kind === checkKind) ? checkKind : 'all';
   if (activeCheckKind !== checkKind) setCheckKind(activeCheckKind);
@@ -365,7 +500,7 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
     r.readAsDataURL(file);
   };
   const dropDetail = (id: string) => { const n = fieldUses(doc, `detail.${id}`); save(removeDetail(doc, id)); if (n) onStatus?.(`Detail removed — ${n} clause${n === 1 ? '' : 's'} used it and now show DATA REQUIRED (undo to bring it back)`); };
-  const pick = (id: string | null) => { setClauseId(id); setChoosing(false); caret.current = null; };
+  const pick = (id: string | null) => { setClauseId(id); setChoosing(false); caret.current = null; selRef.current = null; restoreSel.current = null; setSelRange(null); };
   const commitText = (id: string, text: string) => { const c = section.clauses.find((x) => x.id === id); if (c && c.text !== text) save(withClause(doc, section.id, id, { text })); };
   const add = (kind: SpecKind) => {
     const text = kind === 'heading' ? 'New heading' : kind === 'note' ? 'Note: ' : 'New clause.';
@@ -374,12 +509,200 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
     save(next);
     pick(next.sections.find((s) => s.id === section.id)!.clauses.find((c) => !before.has(c.id))!.id);
   };
-  const setKind = (kind: SpecKind) => { if (clause && clause.kind !== kind) save(withClause(doc, section.id, clause.id, { kind })); };
+  const currentRange = (): TextRange | undefined => {
+    const el = editor.current;
+    if (el) {
+      if (el.selectionEnd > el.selectionStart) return { start: el.selectionStart, end: el.selectionEnd };
+      if (document.activeElement === el) return undefined;
+    }
+    return selRef.current ?? undefined;
+  };
+  const draftOf = (c: SpecClause): SpecClause => {
+    const now = editor.current?.value;
+    if (now === undefined || now === c.text) return c;
+    const nextMarks = moveMarks(c.text, now, c.marks);
+    const { marks: _m, ...rest } = c;
+    return nextMarks ? { ...rest, text: now, marks: nextMarks } : { ...rest, text: now };
+  };
+  const keepRange = (r: TextRange | undefined) => {
+    const el = editor.current, at = r ?? (el && document.activeElement === el ? { start: el.selectionStart, end: el.selectionStart } : undefined);
+    if (!at) return;
+    restoreSel.current = at; setSelTick((n) => n + 1);
+  };
+  const stayInEditor = (e: ReactMouseEvent) => {
+    const b = (e.target as HTMLElement).closest?.('.prb button'), label = b?.getAttribute('aria-label') ?? b?.textContent?.trim();
+    if (label && KEEP_EDIT.has(label) && editor.current && document.activeElement === editor.current) e.preventDefault();
+  };
+  const setKind = (kind: SpecKind) => {
+    if (!clause || clause.kind === kind) return;
+    const base = draftOf(clause);
+    save(withClause(doc, section.id, clause.id, { ...(base.text !== clause.text ? { text: base.text, marks: base.marks } : {}), kind }));
+  };
   const insertField = (key: string) => {
     if (!clause || !key) return;
-    const now = editor.current?.value ?? clause.text, at = caret.current ?? now.length;
-    save(withClause(doc, section.id, clause.id, { text: `${now.slice(0, at)}{{${key}}}${now.slice(at)}` }));
+    const base = draftOf(clause), at = caret.current ?? base.text.length;
+    const next = replaceRange(base, at, at, `{{${key}}}`);
+    save(withClause(doc, section.id, clause.id, { text: next.text, marks: next.marks }));
     caret.current = at + key.length + 4;
+  };
+  const toggleFormat = (key: MarkKey) => {
+    if (!clause || isBlock) return;
+    if ((key === 'b' && clause.kind === 'heading') || (key === 'i' && clause.kind === 'note')) return;
+    const r = currentRange(), base = draftOf(clause), next = toggleMark(base, key, r);
+    save(withClause(doc, section.id, clause.id, { text: next.text, marks: next.marks }));
+    keepRange(r);
+  };
+  const setAlign = (align: 'justify' | undefined) => {
+    if (!clause || isBlock || clause.kind === 'heading') return;
+    const base = draftOf(clause);
+    if (base.text === clause.text && base.align === align) return;
+    const r = currentRange();
+    save(withClause(doc, section.id, clause.id, { ...(base.text !== clause.text ? { text: base.text, marks: base.marks } : {}), align }));
+    keepRange(r);
+  };
+  const clearClauseFormat = () => {
+    if (!clause || isBlock) return;
+    const r = currentRange(), base = draftOf(clause), next = clearFormat(base, r);
+    if (next.text === clause.text && next.align === clause.align && JSON.stringify(next.marks) === JSON.stringify(clause.marks)) return;
+    save(withClause(doc, section.id, clause.id, { text: next.text, marks: next.marks, align: next.align }));
+    keepRange(r);
+  };
+  const toggleBullet = () => {
+    if (!clause || clause.kind !== 'clause') return;
+    const base = draftOf(clause), r = currentRange();
+    save(withClause(doc, section.id, clause.id, { ...(base.text !== clause.text ? { text: base.text, marks: base.marks } : {}), bullet: !clause.bullet }));
+    keepRange(r);
+  };
+  const copyFormat = () => {
+    if (copiedFmt) { setCopiedFmt(null); return; }
+    if (!clause || isBlock) return;
+    const base = draftOf(clause);
+    if (base.text !== clause.text) save(withClause(doc, section.id, clause.id, { text: base.text, marks: base.marks }));
+    const fmt = formatOf(base);
+    if (!fmt) return;
+    setCopiedFmt(fmt);
+    onStatus?.('Format copied: click the clause that takes it');
+  };
+  const applyCopiedFormat = (target: SpecClause) => {
+    if (!copiedFmt || target.kind === 'table' || target.kind === 'image') return;
+    const next = withFormat(target, copiedFmt);
+    save({ ...doc, sections: doc.sections.map((s) => (s.id === section.id ? { ...s, clauses: s.clauses.map((c) => (c.id === target.id ? next : c)) } : s)) });
+    setCopiedFmt(null);
+    pick(target.id);
+  };
+  const insertClonedLine = (baseDoc: SpecDoc, src: SpecClause, afterId?: string) => {
+    const copy = cloneClause(baseDoc, src);
+    const next: SpecDoc = {
+      ...baseDoc,
+      sections: baseDoc.sections.map((s) => {
+        if (s.id !== section.id) return s;
+        const idx = afterId ? s.clauses.findIndex((c) => c.id === afterId) : -1;
+        const clauses = [...s.clauses];
+        clauses.splice(idx < 0 ? clauses.length : idx + 1, 0, copy);
+        return { ...s, clauses };
+      })
+    };
+    save(next);
+    pick(copy.id);
+  };
+  const copyOrCut = (cut: boolean) => {
+    if (!clause) return;
+    const r = !isBlock ? currentRange() : undefined;
+    const write = (t: string) => { try { void navigator.clipboard?.writeText?.(t)?.catch?.(() => {}); } catch { /* clipboard unavailable */ } };
+    if (r && !isBlock) {
+      const base = draftOf(clause), selected = base.text.slice(r.start, r.end);
+      copiedLine.current = { text: selected };
+      write(selected);
+      if (cut) {
+        const next = replaceRange(base, r.start, r.end, '');
+        save(withClause(doc, section.id, clause.id, { text: next.text, marks: next.marks }));
+        keepRange({ start: r.start, end: r.start });
+      }
+      return;
+    }
+    const base = isBlock ? clause : draftOf(clause);
+    const line = block?.lines.find((x) => x.id === clause.id);
+    const plain = base.kind === 'table'
+      ? (line?.table ? [captionText(line), ...line.table.rows.map((row) => row.join('\t'))].join('\n') : base.text)
+      : base.kind === 'image' ? (line ? captionText(line) : base.text)
+      : base.text === clause.text && line ? lineText(line) : base.text;
+    copiedLine.current = { clause: base, text: plain };
+    write(plain);
+    if (cut) { save(removeClause(doc, section.id, clause.id)); pick(null); }
+  };
+  const pasteFromClipboard = () => {
+    const applyText = (clipText: string) => {
+      const curDoc = clause && !isBlock && editor.current && editor.current.value !== clause.text
+        ? withClause(doc, section.id, clause.id, { text: editor.current.value })
+        : doc;
+      if (copiedLine.current?.clause && clipText === copiedLine.current.text) { insertClonedLine(curDoc, copiedLine.current.clause, clause?.id); return; }
+      if (addCells(clipText, 'the copied cells')) return;
+      if (clause && !isBlock) {
+        const clean = clipText.replace(/\r?\n/g, ' ');
+        if (!clean) return;
+        const base = draftOf(clause), r = currentRange();
+        const start = r ? r.start : (editor.current ? editor.current.selectionStart : (caret.current ?? base.text.length));
+        const end = r ? r.end : start;
+        const next = replaceRange(base, start, end, clean);
+        save(withClause(doc, section.id, clause.id, { text: next.text, marks: next.marks }));
+        const pos = start + clean.length;
+        caret.current = pos;
+        keepRange({ start: pos, end: pos });
+        return;
+      }
+      const lines = clipText.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+      if (!lines.length) return;
+      let next = curDoc, after = clause?.id;
+      for (const text of lines) {
+        const prevIds = new Set(next.sections.find((s) => s.id === section.id)!.clauses.map((c) => c.id));
+        next = addClause(next, section.id, 'clause', text, after);
+        after = next.sections.find((s) => s.id === section.id)!.clauses.find((c) => !prevIds.has(c.id))!.id;
+      }
+      save(next);
+    };
+    const fallback = () => {
+      if (copiedLine.current) { applyText(copiedLine.current.text); onStatus?.('Pasted what was last copied on this page. For anything copied elsewhere, click the page and press Ctrl+V'); }
+      else onStatus?.('The clipboard cannot be read here: click the page and press Ctrl+V');
+    };
+    const read = navigator.clipboard?.readText?.();
+    if (!read) { fallback(); return; }
+    void read.then(applyText).catch(fallback);
+  };
+  const stepHit = (dir: -1 | 1) => {
+    if (!hits.length) return;
+    const nextIdx = curHit && curHit.sectionId !== section.id ? curHitIdx : (curHitIdx + dir + hits.length) % hits.length;
+    const target = hits[nextIdx];
+    setHitIndex(nextIdx);
+    if (target.sectionId !== section.id) setSectionId(target.sectionId);
+    pick(null);
+    scrollHit.current = true;
+    setScrollTick((n) => n + 1);
+  };
+  const replaceCurrent = () => {
+    if (!curHit) return;
+    const nextDoc = replaceHits(doc, [curHit], replaceText);
+    if (nextDoc === doc) return;
+    const nextHits = findInSpec(nextDoc, findQuery, { matchCase, wholeWord, sectionId: thisSectionOnly ? section.id : undefined });
+    const anchor = hitOrder(nextDoc, { ...curHit, start: curHit.start + replaceText.length });
+    const idx = nextHits.findIndex((h) => cmpTuple(hitOrder(nextDoc, h), anchor) >= 0);
+    const nextIdx = nextHits.length ? (idx >= 0 ? idx : 0) : 0;
+    save(nextDoc);
+    pick(null);
+    setHitIndex(nextIdx);
+    if (nextHits[nextIdx]) {
+      if (nextHits[nextIdx].sectionId !== section.id) setSectionId(nextHits[nextIdx].sectionId);
+      scrollHit.current = true;
+      setScrollTick((n) => n + 1);
+    }
+  };
+  const replaceAllHits = () => {
+    if (!hits.length) return;
+    const count = hits.length, nextDoc = replaceHits(doc, hits, replaceText);
+    if (nextDoc === doc) return;
+    save(nextDoc);
+    pick(null);
+    setHitIndex(0);
+    onStatus?.(`${count} replaced (undo to return)`);
   };
   const addNewSection = () => {
     const into = open ?? inGroup;
@@ -411,10 +734,35 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
       {[...new Set(fields.map((f) => f.group))].map((g) => <optgroup key={g} label={g}>{fields.filter((f) => f.group === g).map((f) => <option key={f.key} value={f.key}>{f.label}{f.value === undefined ? ' — not set' : ` — ${f.value}`}</option>)}</optgroup>)}
     </select>
   );
-  const keep = (e: { currentTarget: HTMLTextAreaElement }) => { caret.current = e.currentTarget.selectionStart; };
+  const keep = (e: { currentTarget: HTMLTextAreaElement }) => {
+    const { selectionStart: start, selectionEnd: end } = e.currentTarget;
+    caret.current = start;
+    const next = end > start ? { start, end } : null;
+    selRef.current = next;
+    setSelRange((prev) => (prev?.start === next?.start && prev?.end === next?.end ? prev : next));
+  };
+  const shownLevel = clause ? (clause.kind === 'clause' && clause.bullet ? Math.max(1, clause.level ?? 0) : (clause.level ?? 0)) : 0;
+  const minLevel = clause && clause.kind === 'clause' && clause.bullet ? 1 : 0;
+  const hitsFor = (cId: string, cellPos?: [number, number]): { start: number; end: number; cur: boolean }[] => {
+    if (!hits.length) return [];
+    const out: { start: number; end: number; cur: boolean }[] = [];
+    for (let i = 0; i < hits.length; i++) {
+      const h = hits[i];
+      if (h.sectionId !== section.id || h.clauseId !== cId) continue;
+      if (cellPos ? (!h.cell || h.cell[0] !== cellPos[0] || h.cell[1] !== cellPos[1]) : !!h.cell) continue;
+      out.push({ start: h.start, end: h.end, cur: i === curHitIdx });
+    }
+    return out;
+  };
+  const renderCaption = (c: SpecClause, l: SpecLine): ReactNode => {
+    const capHits = hitsFor(c.id);
+    if (!capHits.length) return captionText(l);
+    const hasText = lineText(l).trim().length > 0;
+    return <>{l.label}{hasText ? <> — {renderLineContent(c, l, capHits)}</> : null}</>;
+  };
 
   return (
-    <div className="spx">
+    <div className="spx" onMouseDown={stayInEditor}>
       <style>{CSS}</style>
       <h3>Specification</h3>
       <p className="spx-note">The project specification, electrical and ELV. Tick the sections, edit the clauses in your own wording, and put project values in a clause as fields — they follow the design. The starter text is plain wording to edit, not text of any standard. Export Word gives a file to finish in Word; Export PDF a black-and-white document.</p>
@@ -532,7 +880,7 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
             </Group>
             <Group name="Picture and page">
               <Big icon={ImageIcon} label="Add picture" onClick={() => picFile.current?.click()} />
-              <Rows><Small icon={SeparatorHorizontal} label="Page break" onClick={clause ? () => save(withClause(doc, section.id, clause.id, { breakBefore: !clause.breakBefore })) : undefined} disabled={!clause} pressed={!!clause?.breakBefore} /></Rows>
+              <Rows><Small icon={SeparatorHorizontal} label="Page break" onClick={() => { if (clause) save(withClause(doc, section.id, clause.id, { breakBefore: !clause.breakBefore })); }} disabled={!clause} pressed={!!clause?.breakBefore} /></Rows>
             </Group>
             <Group name="Project data">
               {fieldPicker}
@@ -545,42 +893,27 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
         ) : (
           <>
             <Group name="Clipboard">
-              <Big icon={ClipboardPaste} label="Paste" />
+              <Big icon={ClipboardPaste} label="Paste" onClick={pasteFromClipboard} />
               <Rows>
-                <Small icon={Scissors} label="Cut" />
-                <Small icon={Copy} label="Copy" />
-                <Small icon={Paintbrush} label="Copy format" />
+                <Small icon={Scissors} label="Cut" onClick={() => copyOrCut(true)} disabled={!clause} />
+                <Small icon={Copy} label="Copy" onClick={() => copyOrCut(false)} disabled={!clause} />
+                <Small icon={Paintbrush} label="Copy format" onClick={copyFormat} disabled={!copiedFmt && (!clause || isBlock)} pressed={!!copiedFmt} />
               </Rows>
             </Group>
             <Group name="Font">
               <Icons>
-                <IconTool icon={Bold} label="Bold" />
-                <IconTool icon={Italic} label="Italic" />
-                <IconTool icon={Underline} label="Underline" />
-                <IconTool icon={PaintBucket} label="Highlight" />
-                <IconTool icon={Baseline} label="Text colour" />
-                <IconTool icon={AlignLeft} label="Align left" />
+                <IconTool icon={Bold} label="Bold" onClick={() => toggleFormat('b')} disabled={!clause || isBlock || clause.kind === 'heading'} pressed={!!clause && !isBlock && hasMark(clause, 'b', selRange ?? undefined)} />
+                <IconTool icon={Italic} label="Italic" onClick={() => toggleFormat('i')} disabled={!clause || isBlock || clause.kind === 'note'} pressed={!!clause && !isBlock && hasMark(clause, 'i', selRange ?? undefined)} />
+                <IconTool icon={Underline} label="Underline" onClick={() => toggleFormat('u')} disabled={!clause || isBlock} pressed={!!clause && !isBlock && hasMark(clause, 'u', selRange ?? undefined)} />
+                <IconTool icon={AlignLeft} label="Align left" onClick={() => setAlign(undefined)} disabled={!clause || isBlock || clause.kind === 'heading'} pressed={!!clause && !isBlock && clause.kind !== 'heading' && clause.align !== 'justify'} />
+                <IconTool icon={AlignJustify} label="Justify" onClick={() => setAlign('justify')} disabled={!clause || isBlock || clause.kind === 'heading'} pressed={!!clause && !isBlock && clause.kind !== 'heading' && clause.align === 'justify'} />
+                <IconTool icon={RemoveFormatting} label="Clear format" onClick={clearClauseFormat} disabled={!clause || isBlock} />
               </Icons>
             </Group>
-            <Group name="Clauses">
-              <Big icon={ListOrdered} label="Add clause" onClick={() => add('clause')} />
+            <Group name="Editing">
               <Rows>
-                <Small icon={Heading2} label="Add heading" onClick={() => add('heading')} />
-                <Small icon={StickyNote} label="Add note" onClick={() => add('note')} />
-                <Small icon={ArrowUp} label="Move up" onClick={clause ? () => save(moveClause(doc, section.id, clause.id, -1)) : undefined} disabled={!clause || section.clauses[0].id === clause.id} />
-                <Small icon={ArrowDown} label="Move down" onClick={clause ? () => save(moveClause(doc, section.id, clause.id, 1)) : undefined} disabled={!clause || section.clauses[section.clauses.length - 1].id === clause.id} />
-                <Small icon={Trash2} label="Delete clause" onClick={clause ? () => { save(removeClause(doc, section.id, clause.id)); pick(null); } : undefined} disabled={!clause} />
-                <Small icon={IndentIncrease} label="Indent" onClick={clause ? () => save(indentClause(doc, section.id, clause.id, 1)) : undefined} disabled={!clause || (clause.level ?? 0) >= maxLevel(clause.kind)} />
-                <Small icon={IndentDecrease} label="Outdent" onClick={clause ? () => save(indentClause(doc, section.id, clause.id, -1)) : undefined} disabled={!clause || !(clause.level ?? 0)} />
-                <Small icon={SeparatorHorizontal} label="Page break" onClick={clause ? () => save(withClause(doc, section.id, clause.id, { breakBefore: !clause.breakBefore })) : undefined} disabled={!clause} pressed={!!clause?.breakBefore} />
-                <Small icon={List} label="Bullets" />
-              </Rows>
-            </Group>
-            <Group name="Styles">
-              <Rows>
-                <Small icon={Heading1} label="Clause heading" onClick={clause && !isBlock ? () => setKind('heading') : undefined} disabled={!clause || isBlock} pressed={clause?.kind === 'heading'} />
-                <Small icon={Pilcrow} label="Clause" onClick={clause && !isBlock ? () => setKind('clause') : undefined} disabled={!clause || isBlock} pressed={clause?.kind === 'clause'} />
-                <Small icon={StickyNote} label="Note" onClick={clause && !isBlock ? () => setKind('note') : undefined} disabled={!clause || isBlock} pressed={clause?.kind === 'note'} />
+                <Small icon={Search} label="Find and replace" onClick={() => setPanel(panel === 'find' ? null : 'find')} pressed={panel === 'find'} />
+                <Small icon={Undo2} label="Undo" onClick={onUndo} />
               </Rows>
             </Group>
             <Group name="Project data">
@@ -588,14 +921,26 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
               <Braces size={26} aria-hidden style={{ color: 'var(--acc)' }} />
               {fieldPicker}
             </Group>
-            <Group name="Editing">
+            <Group name="Clauses">
+              <Big icon={ListOrdered} label="Add clause" onClick={() => add('clause')} />
               <Rows>
-                <Small icon={Search} label="Find and replace" />
-                <Small icon={Undo2} label="Undo" onClick={onUndo} />
+                <Small icon={Heading2} label="Add heading" onClick={() => add('heading')} />
+                <Small icon={StickyNote} label="Add note" onClick={() => add('note')} />
+                <Small icon={ArrowUp} label="Move up" onClick={() => { if (clause) save(moveClause(doc, section.id, clause.id, -1)); }} disabled={!clause || section.clauses[0].id === clause.id} />
+                <Small icon={ArrowDown} label="Move down" onClick={() => { if (clause) save(moveClause(doc, section.id, clause.id, 1)); }} disabled={!clause || section.clauses[section.clauses.length - 1].id === clause.id} />
+                <Small icon={Trash2} label="Delete clause" onClick={() => { if (clause) { save(removeClause(doc, section.id, clause.id)); pick(null); } }} disabled={!clause} />
+                <Small icon={IndentIncrease} label="Indent" onClick={() => { if (clause) save(indentClause(doc, section.id, clause.id, 1)); }} disabled={!clause || shownLevel >= maxLevel(clause.kind)} />
+                <Small icon={IndentDecrease} label="Outdent" onClick={() => { if (clause) save(indentClause(doc, section.id, clause.id, -1)); }} disabled={!clause || shownLevel <= minLevel} />
+                <Small icon={SeparatorHorizontal} label="Page break" onClick={() => { if (clause) save(withClause(doc, section.id, clause.id, { breakBefore: !clause.breakBefore })); }} disabled={!clause} pressed={!!clause?.breakBefore} />
+                <Small icon={List} label="Bullets" onClick={toggleBullet} disabled={!clause || clause.kind !== 'clause'} pressed={!!clause && clause.kind === 'clause' && !!clause.bullet} />
               </Rows>
             </Group>
-            <Group name="Output">
-              <Big icon={FileText} label="Export Word" onClick={() => void exportAs('docx')} disabled={busy || !included} />
+            <Group name="Styles">
+              <Rows>
+                <Small icon={Heading1} label="Clause heading" onClick={() => { if (clause && !isBlock) setKind('heading'); }} disabled={!clause || isBlock} pressed={clause?.kind === 'heading'} />
+                <Small icon={Pilcrow} label="Clause" onClick={() => { if (clause && !isBlock) setKind('clause'); }} disabled={!clause || isBlock} pressed={clause?.kind === 'clause'} />
+                <Small icon={StickyNote} label="Note" onClick={() => { if (clause && !isBlock) setKind('note'); }} disabled={!clause || isBlock} pressed={clause?.kind === 'note'} />
+              </Rows>
             </Group>
           </>
         )}
@@ -616,6 +961,30 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
       <input ref={picFile} type="file" accept="image/png,image/jpeg" aria-label="Picture file" hidden onChange={(e) => { addPicture(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} />
       <input ref={logoFile} type="file" accept="image/png,image/jpeg" aria-label="Logo picture" hidden onChange={(e) => { readLogo(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} />
       <input ref={specFile} type="file" accept={`.${SPEC_FILE_EXT},application/json`} aria-label="Specification file" hidden onChange={(e) => { void openSpecFile(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} />
+      {findOpen && (
+        <section className="spx-card" aria-label="Find and replace" onKeyDown={(e) => { if (e.key === 'Escape') setPanel(null); }}>
+          <h4>Find and replace</h4>
+          <div className="spx-form" style={{ maxWidth: 900, gridTemplateColumns: 'auto minmax(0, 1fr) auto minmax(0, 1fr)' }}>
+            <label>Find</label>
+            <input aria-label="Find" value={findQuery} placeholder="Text to find" onChange={(e) => { setFindQuery(e.target.value); setHitIndex(0); }} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); stepHit(1); } else if (e.key === 'Escape') setPanel(null); }} />
+            <label>Replace with</label>
+            <input aria-label="Replace with" value={replaceText} placeholder="Replacement text" onChange={(e) => setReplaceText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setPanel(null); }} />
+          </div>
+          <div className="spx-find-row">
+            <label className="spx-tick"><input type="checkbox" checked={matchCase} onChange={(e) => { setMatchCase(e.target.checked); setHitIndex(0); }} /> Match case</label>
+            <label className="spx-tick"><input type="checkbox" checked={wholeWord} onChange={(e) => { setWholeWord(e.target.checked); setHitIndex(0); }} /> Whole word</label>
+            <label className="spx-tick"><input type="checkbox" checked={thisSectionOnly} onChange={(e) => { setThisSectionOnly(e.target.checked); setHitIndex(0); }} /> This section only</label>
+          </div>
+          <div className="spx-blk-tools">
+            <button type="button" onClick={() => stepHit(-1)} disabled={!hits.length}>Previous</button>
+            <button type="button" onClick={() => stepHit(1)} disabled={!hits.length}>Next</button>
+            <button type="button" onClick={replaceCurrent} disabled={!hits.length}>Replace</button>
+            <button type="button" onClick={replaceAllHits} disabled={!hits.length}>Replace all</button>
+            <button type="button" onClick={() => setPanel(null)}>Close</button>
+            <span className="spx-note">{hits.length ? `Match ${curHitIdx + 1} of ${hits.length}. Project values are never changed by a replace.` : 'No match. Project values are never changed by a replace.'}</span>
+          </div>
+        </section>
+      )}
       {panel === 'save' && tab !== 'setup' && tab !== 'review' && (
         <section className="spx-card" aria-label="Save as template">
           <h4>Save as template</h4>
@@ -913,7 +1282,7 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
                 <div key={l.id} data-clause={l.id} className={`spx-line blk${sel ? ' sel' : ''}${l.breakBefore ? ' brk' : ''}${lineMark(l.id) ? ' rvc' : ''}`} data-rev={lineMark(l.id)} onClick={() => { if (!sel) { pick(l.id); setCell_(null); } }}>
                   {sel
                     ? <input key={`${c.id}:${c.text}`} className="spx-capin" aria-label={`${l.label} caption`} defaultValue={c.text} placeholder={`${l.label} — caption (optional)`} onBlur={(e) => commitText(c.id, e.currentTarget.value)} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />
-                    : l.table && <div className="spx-cap">{captionText(l)}{l.live && <span className="spx-live">Live: follows {l.live.kind === 'sheet' ? 'a sheet' : 'the project'}</span>}</div>}
+                    : l.table && <div className="spx-cap">{renderCaption(c, l)}{l.live && <span className="spx-live">Live: follows {l.live.kind === 'sheet' ? 'a sheet' : 'the project'}</span>}</div>}
                   {l.live && l.table && (
                     <div className="spx-tb-w">
                       <table className="spx-tb" aria-label={l.label}><tbody>
@@ -945,14 +1314,15 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
                         {t.rows.map((row, r) => (
                           <tr key={r}>{row.map((v, k) => {
                             const Tag = l.table!.header && r === 0 ? 'th' : 'td';
-                            return <Tag key={k}>{sel ? <input key={`${r}:${k}:${v}`} aria-label={`${l.label} row ${r + 1} column ${k + 1}`} defaultValue={v} onFocus={() => setCell_([r, k])} onBlur={(e) => { if (e.currentTarget.value !== v) setTable(c, setCell(t, r, k, e.currentTarget.value)); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /> : v}</Tag>;
+                            const cellHits = sel ? [] : hitsFor(c.id, [r, k]);
+                            return <Tag key={k}>{sel ? <input key={`${r}:${k}:${v}`} aria-label={`${l.label} row ${r + 1} column ${k + 1}`} defaultValue={v} onFocus={() => setCell_([r, k])} onBlur={(e) => { if (e.currentTarget.value !== v) setTable(c, setCell(t, r, k, e.currentTarget.value)); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} /> : cellHits.length ? renderHitsInText(v, 0, v.length, undefined, cellHits, `c${r}_${k}`) : v}</Tag>;
                           })}</tr>
                         ))}
                       </tbody>
                     </table>
                   )}
                   {l.image && <img className="spx-pic" src={l.image.src} alt={captionText(l)} style={{ width: `${l.image.widthPct}%` }} />}
-                  {!sel && l.image && <div className="spx-cap">{captionText(l)}</div>}
+                  {!sel && l.image && <div className="spx-cap">{renderCaption(c, l)}</div>}
                   {sel && !l.live && t && (
                     <div className="spx-blk-tools" aria-label="Table tools">
                       <button type="button" onClick={() => setTable(c, addRow(t, at?.[0]))}><Rows3 size={13} aria-hidden /> Add row</button>
@@ -977,13 +1347,22 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
               );
             }
             return (
-              <div key={l.id} data-clause={l.id} className={`spx-line ${KIND_CLASS[l.kind]}${sel ? ' sel' : ''}${l.level ? ` l${l.level}` : ''}${l.breakBefore ? ' brk' : ''}${lineMark(l.id) ? ' rvc' : ''}`} data-rev={lineMark(l.id)} onClick={() => { if (!sel) pick(l.id); }}>
+              <div key={l.id} data-clause={l.id} className={`spx-line ${KIND_CLASS[l.kind]}${sel ? ' sel' : ''}${l.level ? ` l${l.level}` : ''}${l.justify ? ' j' : ''}${l.breakBefore ? ' brk' : ''}${lineMark(l.id) ? ' rvc' : ''}`} data-rev={lineMark(l.id)} onClick={() => { if (copiedFmt) { applyCopiedFormat(c); return; } if (!sel) pick(l.id); }}>
                 <span>{l.no}</span>
                 {sel
-                  ? <textarea ref={editor} key={`${c.id}:${c.text}`} aria-label={`Edit clause ${l.no}`} defaultValue={c.text} autoFocus spellCheck
-                      onSelect={keep} onKeyUp={keep} onClick={keep} onBlur={(e) => { keep(e); commitText(c.id, e.currentTarget.value); }}
-                      onKeyDown={(e) => { if (e.key === 'Escape') { e.currentTarget.value = c.text; pick(null); } }} />
-                  : <span>{l.runs.map((r, i) => ('text' in r ? <span key={i}>{r.text}</span> : r.value !== undefined ? <span key={i} className="spx-f" title={`Project value: ${r.label}`}>{r.value}</span> : <span key={i} className="spx-m" title={`The project has no value for: ${r.label}`}>DATA REQUIRED: {r.label}</span>))}</span>}
+                  ? <div>
+                      <textarea ref={editor} key={`${c.id}:${c.text}`} aria-label={`Edit clause ${l.no}`} defaultValue={c.text} autoFocus spellCheck
+                        onSelect={keep} onKeyUp={keep} onClick={keep} onBlur={(e) => { keep(e); commitText(c.id, e.currentTarget.value); }}
+                        onKeyDown={(e) => {
+                          if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+                            const k = e.key.toLowerCase();
+                            if (k === 'b' || k === 'i' || k === 'u') { e.preventDefault(); keep(e); toggleFormat(k); return; }
+                          }
+                          if (e.key === 'Escape') { if (copiedFmt) setCopiedFmt(null); e.currentTarget.value = c.text; pick(null); }
+                        }} />
+                      {c.marks?.length ? <div className="spx-prev" aria-label="How it prints">{renderRuns(l.runs)}</div> : null}
+                    </div>
+                  : <span>{renderLineContent(c, l, hitsFor(c.id))}</span>}
               </div>
             );
           })}
@@ -1003,7 +1382,7 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
         </section>
       </div>
       )}
-      <p className="spx-note">Click a clause to edit it; click elsewhere to finish, Esc to cancel. Copy cells in Sheets or Excel, click the page and press Ctrl+V to put them in as a table; a copied picture goes in the same way. Greyed tools come in later stages.</p>
+      <p className="spx-note">Click a clause to edit it; click elsewhere to finish, Esc to cancel. Copy cells in Sheets or Excel, click the page and press Ctrl+V to put them in as a table; a copied picture goes in the same way.</p>
     </div>
   );
 }
