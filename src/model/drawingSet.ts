@@ -4,6 +4,7 @@ import { earthingLayout } from './earthingPlan';
 import { earthingDrawing, type EarthingSheet } from '../diagram/earthingDrawing';
 import { mvSheetKey } from '../diagram/mvArrangement';
 import { supplyMode } from '../diagram/supplyPoint';
+import { arrangeSheet, symbolsElsewhere, wayTo, type DrawnProject } from '../diagram/separateBoards';
 import { partMains, partProject, supplyTree, type SldPart } from '../diagram/mvShow';
 import { txTags } from './transformers';
 import { boardEarth } from './boardEarth';
@@ -58,6 +59,8 @@ export interface DrawingSheet {
   history?: SheetRev[]; // this sheet's issued revisions, oldest first
   // This sheet only (blank = the set's / project's):
   cableLabels?: 'auto' | 'ref' | 'full';
+  arrangement?: 'joined' | 'separate'; // system sheets: boards joined by their feeders, or each drawn on its own with a feed reference (blank = automatic, src/diagram/separateBoards.ts)
+  issuedArrangement?: 'joined' | 'separate'; // system sheets on automatic: as drawn when first issued, kept from then on (blank = joined: issued before separate boards)
   tags?: import('../diagram/annotations').ResultLayers; // values printed (a "view": e.g. fault levels sheet)
   notes?: string[]; // notes on this sheet only
   clouds?: SheetCloud[]; // revision clouds around panels
@@ -448,7 +451,15 @@ export function mainSheetNos(p: Project, set: DrawingSet): Record<string, string
 }
 
 /** The project a system sheet draws: its panels, or on the MV overview the main boards (each drawn as its name). */
-export const drawnProject = (p: Project, set: DrawingSet, s: DrawingSheet): Project => (isMvView(s) ? partProject(p, { kind: 'mv' }) : sheetProject(p, set, s));
+export function drawnProject(p: Project, set: DrawingSet, s: DrawingSheet): DrawnProject {
+  if (isMvView(s)) return partProject(p, { kind: 'mv' });
+  const d = sheetProject(p, set, s);
+  if (s.kind !== 'system') return d;
+  const drawing = arrangeSheet(p, set, s, d);
+  return { ...drawing, elsewhere: symbolsElsewhere(p, drawing) };
+}
+/** Whether a system sheet draws its boards apart (as set, or chosen automatically). */
+export const drawnArrangement = (p: Project, set: DrawingSet, s: DrawingSheet): 'joined' | 'separate' => (drawnProject(p, set, s).boardRows ? 'separate' : 'joined');
 
 /** Cross-sheet references of a system sheet, both ways: outgoing ways to
  * panels drawn elsewhere ("To X — sheet N") and panels on this sheet fed
@@ -484,9 +495,7 @@ export function sheetProject(p: Project, set: DrawingSet, sheet: DrawingSheet): 
   const feeders: Feeder[] = p.feeders.filter((f) => ids.has(f.boardId)).map((f) => {
     if (!f.feedsBoardId || ids.has(f.feedsBoardId)) return f;
     const other = where.get(f.feedsBoardId);
-    const t = boardTotals(p, f.feedsBoardId);
-    const { feedsBoardId: _x, ...rest } = f;
-    return { ...rest, name: `To ${f.feedsBoardId}${other ? ` — sheet ${other.number}` : ''}`, loadType: 'general', loadKw: t.connectedKw, demandFactor: t.connectedKw > 0 ? t.demandKw / t.connectedKw : 1, powerFactor: t.demandKw ? t.demandKw / Math.max(t.demandKw, Math.hypot(t.demandKw, t.demandKvar)) : 0.9 };
+    return wayTo(p, f, other && `sheet ${other.number}`);
   });
   return {
     ...p,
@@ -570,7 +579,7 @@ export interface IssueInput { date: string; purpose: string; description: string
 /** Issues the chosen sheets: each moves to its next revision (when bump),
  * takes the date and purpose as its status, records the revision in its
  * history, and the set records a transmittal. */
-export function issueSheets(set: DrawingSet, ids: string[], o: IssueInput, projectRev?: string, hashOf?: (s: DrawingSheet) => string, itemsOf?: (s: DrawingSheet) => SheetItems | undefined): { set: DrawingSet; issue: DrawingIssue } {
+export function issueSheets(set: DrawingSet, ids: string[], o: IssueInput, projectRev?: string, hashOf?: (s: DrawingSheet) => string, itemsOf?: (s: DrawingSheet) => SheetItems | undefined, arrangementOf?: (s: DrawingSheet) => 'joined' | 'separate'): { set: DrawingSet; issue: DrawingIssue } {
   const n = (set.issues ?? []).length + 1;
   const id = `T-${String(n).padStart(3, '0')}`;
   const chosen = new Set(ids);
@@ -579,7 +588,7 @@ export function issueSheets(set: DrawingSet, ids: string[], o: IssueInput, proje
     const cur = sheetRev(s, projectRev);
     const rev = o.bump && (s.history?.length || s.rev) ? nextRev(cur) : (cur || 'A');
     const items = itemsOf?.(s);
-    return { ...s, rev, date: o.date, status: o.purpose || s.status, ...(hashOf ? { issuedHash: hashOf({ ...s, issuedHash: undefined, issuedHashV: undefined }), issuedHashV: SHEET_HASH_V } : {}), ...(items ? { issuedItems: items } : {}), history: [...(s.history ?? []), { rev, date: o.date, description: o.description || o.purpose, issueId: id }] };
+    return { ...s, rev, date: o.date, status: o.purpose || s.status, ...(hashOf ? { issuedHash: hashOf({ ...s, issuedHash: undefined, issuedHashV: undefined }), issuedHashV: SHEET_HASH_V } : {}), ...(items ? { issuedItems: items } : {}), ...(arrangementOf && s.kind === 'system' && !s.arrangement ? { issuedArrangement: arrangementOf(s) } : {}), history: [...(s.history ?? []), { rev, date: o.date, description: o.description || o.purpose, issueId: id }] };
   });
   const issue: DrawingIssue = {
     id, date: o.date, purpose: o.purpose, description: o.description, to: o.to || undefined,
@@ -719,7 +728,7 @@ export function sheetHash(p: Project, set: DrawingSet, s: DrawingSheet): string 
   const all = v >= 5 && s.kind === 'system' && !mv ? wholeValues(p, d as Project) : undefined;
   // A sheet that draws a transformer also draws its grid source and RMU (only where they are set: older sheets keep their hash).
   const hv = mv || ((p.gridSources?.length || p.rmus?.length) && (d.boards as unknown[]).some((b) => !!b && typeof b === 'object' && !Array.isArray(b) && !(b as Board).upstreamId && !!(b as Board).sourceKva));
-  const txt = JSON.stringify([d.boards, d.feeders, ...(hv ? [[p.gridSources ?? null, p.rmus ?? null]] : []), s.title, s.size, s.tags, s.notes, s.clouds, s.arrows, s.markups, ...(s.part !== undefined ? [s.part] : []), ...(extra !== undefined ? [extra] : []), ...(s.schedule ? ['schedule'] : []), ...(s.tables?.length ? [s.tables] : []), ...(ring !== undefined ? [ring] : []), ...(all !== undefined ? [all] : []), ...(s.view ? [s.view] : [])]); // part / extra / schedule / tables / ring / view only where set: older sheets keep their hash
+  const txt = JSON.stringify([d.boards, d.feeders, ...(hv ? [[p.gridSources ?? null, p.rmus ?? null]] : []), s.title, s.size, ...(s.arrangement ? [`arrangement ${s.arrangement}`] : []), s.tags, s.notes, s.clouds, s.arrows, s.markups, ...(s.part !== undefined ? [s.part] : []), ...(extra !== undefined ? [extra] : []), ...(s.schedule ? ['schedule'] : []), ...(s.tables?.length ? [s.tables] : []), ...(ring !== undefined ? [ring] : []), ...(all !== undefined ? [all] : []), ...(s.view ? [s.view] : [])]); // part / extra / schedule / tables / ring / view only where set: older sheets keep their hash
   let h = 2166136261;
   for (let i = 0; i < txt.length; i++) { h ^= txt.charCodeAt(i); h = Math.imul(h, 16777619); }
   return (h >>> 0).toString(36);

@@ -33,7 +33,9 @@ import { cables } from '../calc/cableTable';
 import { upsLoadingPct } from '../calc/sizing';
 import { isMotor, starterInfo, starterOf } from '../calc/motor';
 import { sldDevices } from '../diagram/sldDevices';
-import { breakerText, cableLines, fireRatedWarning, icuText, incomerReach, incomerTexts, isolatorText, busbarLines, sparePoles, spareText, supplyReach, textWidth, demandLines } from '../diagram/panelLabels';
+import { FLAG_BODY, FLAG_GAP, FLAG_LINE, FLAG_TIP, feedFlag } from '../diagram/feedFlag';
+import { elsewhereOf } from '../diagram/separateBoards';
+import { breakerText, cableLines, fireRatedWarning, icuText, incomerReach, incomerTexts, isolatorText, busbarLines, hasBusSpd, SPD_IN, SPD_LABEL_END, SPD_TEXT_DX, spdText, sparePoles, spareText, supplyReach, textWidth, demandLines } from '../diagram/panelLabels';
 import { earthPitsByDefault, supplyMode, supplyPoint } from '../diagram/supplyPoint';
 import { SourceSym } from '../diagram/sourceSymbol';
 import { cableSizeText, faultWithUnits, impedanceToBoard, runsOf, sourceAssumed, upstreamVoltageDropPct } from '../calc/electrical';
@@ -702,7 +704,7 @@ export default function SystemDiagram({
     const howRows = !how ? [] : how.length <= max || !e.source || !date ? wrapText(how, max, 2) : [...wrapText(`${e.source},`, max, 1), date];
     return ['EXISTING', ...(kva !== undefined ? [`MD = ${fmtFixed(kva, 0)} kVA${e.marginPct ? ` (+${e.marginPct} %)` : ''}`] : []), ...howRows];
   };
-  const nameBox = (b: Board, n: { board: Board; x: number; busX1: number; busX2: number; busY: number; frame?: { x2: number } }) => {
+  const ownBox = (b: Board, n: { board: Board; x: number; busX1: number; busX2: number; busY: number; frame?: { x2: number } }) => {
     const right = nameBoxRight(n), x = right ? n.x + NAME_BOX_GAP : n.busX1 - 2;
     const w = Math.max(NAME_BOX_MIN, Math.min(NAME_BOX_MAX, right ? (n.frame?.x2 ?? n.busX2) - 6 - x : n.x - n.busX1 - 7));
     const end = !!b.upstreamId && !whole.boards.some((c) => c.upstreamId === b.id) && !whole.feeders.some((f) => f.boardId === b.id && f.feedsBoardId);
@@ -723,6 +725,15 @@ export default function SystemDiagram({
   // The Level and room line under a board's name: its level and room (cut to fit), or on the screen "Not on a plan".
   const showPlace = !!layers?.location;
   const placeOf = (b: Board, max = 30): string | undefined => { const t = boardLocation(whole, b); return t ? trunc(t, max) : lod ? 'Not on a plan' : undefined; };
+  // Panels on one level share the highest frame top, so their frames start on one line as they end on one.
+  const boxes = useMemo(() => {
+    const own = layout.boards.filter((n) => !n.terminal).map((n) => ({ level: n.busY, id: n.board.id, box: ownBox(n.board, { ...n, busY: n.headY }) }));
+    const top = new Map<number, number>();
+    for (const o of own) top.set(o.level, Math.min(top.get(o.level) ?? Infinity, o.box.top));
+    return new Map(own.map((o) => [o.id, { ...o.box, top: top.get(o.level)! }]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- ownBox reads only these
+  }, [layout, whole, showPlace, scTab]);
+  const nameBox = (b: Board, n: Parameters<typeof ownBox>[1]) => boxes.get(b.id) ?? ownBox(b, n);
   // CAD label limits follow neighbouring drops on the same row. This is
   // export metadata only; it does not change the live or printed diagram.
   const cadSlots = useMemo(() => {
@@ -1608,14 +1619,20 @@ export default function SystemDiagram({
 
         {layout.roots.map((r) => r.board.upstreamId ? (() => {
           // Part of the network (a study report's scope): the board is fed
-          // from a board that isn't drawn.
-          const inc = (calcProject ?? project).feeders.find((f) => f.feedsBoardId === r.board.id && f.boardId === r.board.upstreamId);
+          // from a board that isn't drawn, or that is drawn apart from it (separate boards).
+          const flag = feedFlag(calcProject ?? whole, r.board, sc), sheet = fromSheet?.[r.board.id];
+          const lines = [...(flag.way ? [`WAY ${flag.way}`] : []), ...(sheet ? [sheet] : [])];
+          const h = FLAG_BODY + (lines.length - 1) * FLAG_LINE;
+          const top = r.depth === 0 ? 34 + mvDy : (r.terminal ? r.headY - 124 : nameBox(r.board, { ...r, busY: r.headY }).top) - 16 - FLAG_TIP - h;
+          const foot = top + h;
           return (
             <g key={`from-${r.board.id}`} className="from-up">
-              <path d={`M${r.x - 7} ${60 + mvDy} L${r.x} ${72 + mvDy} L${r.x + 7} ${60 + mvDy}`} className="ln" />
-              <line x1={r.x} y1={40 + mvDy} x2={r.x} y2={r.headY - 58} className="ln" />
-              <text className="b" x={r.x + 14} y={46 + mvDy}>From {r.board.upstreamId}{fromSheet?.[r.board.id] ? ` — sheet ${fromSheet[r.board.id]}` : ''}</text>
-              {inc && <text className="m" x={r.x + 14} y={60 + mvDy}>{inc.id}: {cableSizeText(inc)}, {inc.lengthM} m{sc ? '' : ` · ${inc.breakerRatingA} A`}</text>}
+              <title>{`${r.board.id} is fed from ${flag.board}${flag.way ? `, way ${flag.way}` : ''}${sheet ? `, sheet ${sheet}` : ''}`}</title>
+              <path d={`M${r.x - flag.w / 2} ${top} H${r.x + flag.w / 2} V${foot} L${r.x} ${foot + FLAG_TIP} L${r.x - flag.w / 2} ${foot} Z`} className="sym" />
+              <line x1={r.x} y1={foot + FLAG_TIP} x2={r.x} y2={r.headY - 58} className="ln" />
+              <text className="b" x={r.x} y={top + 14} textAnchor="middle" style={{ fontSize: 12 }}>{flag.board}</text>
+              {lines.map((t, i) => <text key={t} x={r.x} y={top + 14 + FLAG_LINE * (i + 1)} textAnchor="middle">{t}</text>)}
+              {flag.beside.map((t, i) => <text key={i} className={i ? 'm' : 'b'} x={r.x + flag.w / 2 + FLAG_GAP} y={top + 14 + 14 * i}>{t}</text>)}
             </g>
           );
         })() : supplyMode(r.board) === 'unset' ? (() => {
@@ -2129,7 +2146,8 @@ export default function SystemDiagram({
                 // TCL and MDL on one line when it fits the slot, else one per line (a neighbouring end board's text must not run into it).
                 const dem = panel && !scTab ? (() => { const p = panelSummary(whole, panel); return demandLines(fmtFixed(p.tclKw, 2), fmtFixed(p.mdlKw, 2), LEAF_W - 6); })() : undefined;
                 // A way to a panel on another sheet: the panel, and the sheet's number on a line of its own under the load.
-                const toSheet = panel ? undefined : /^(To .+) — (sheet .+)$/.exec(f.name);
+                const away = panel ? undefined : elsewhereOf(project)?.[f.id];
+                const toSheet = panel ? undefined : /^(To .+) — (sheet .+|see below)$/.exec(f.name);
                 const demX = (dem && dem.length > 1) || toSheet ? 13 : 0;
                 // Fault points on the end board (F4A…) and on its final circuits (F5…), which are not drawn: marks beside the symbol, clear of the labels.
                 const endMarks = panel ? (faultPoints ?? []).filter((p) => (!p.feederId && p.boardId === panel.id) || (p.feederId && project.feeders.find((c) => c.id === p.feederId)?.boardId === panel.id)) : [];
@@ -2146,7 +2164,7 @@ export default function SystemDiagram({
                   ) : (
                     <>
                       <line x1={n.x} y1={y + 76 + ex} x2={n.x} y2={y + 84 + ex} className="ln" />
-                      <LoadSym x={n.x} y={y + 94 + ex} type={loadTypeOf(f)} motor={isMotor(f)} fireFighting={loadTypeOf(f) === 'fire-pump'} />
+                      {away ? <Sym id={away} x={n.x} y={y + 94 + ex} s={SYM_SCALE.load} /> : <LoadSym x={n.x} y={y + 94 + ex} type={loadTypeOf(f)} motor={isMotor(f)} fireFighting={loadTypeOf(f) === 'fire-pump'} />}
                     </>
                   )}
                   <text className="b lod-name" x={n.x} y={y + 132 + ex} textAnchor="middle" data-fit-width={cadSlot - 6}>{trunc(panel?.id ?? f.id, 16)}</text>
@@ -2521,8 +2539,10 @@ export default function SystemDiagram({
                 // On a changeover both ends carry an incomer: the label goes under the busbar's left end,
                 // where no outgoing way drops.
                 const co = isInterlocked(b);
-                const oneLine = !co && (head.length + tail.length + 1) * 6.8 < n.busX2 - n.x - 10;
-                const lx = co ? n.busX1 + 4 : n.busX2, anchor = co ? 'start' : 'end';
+                // It ends before a surge device on the busbar's end.
+                const busEnd = n.busX2 - (hasBusSpd(b) ? SPD_LABEL_END : 0);
+                const oneLine = !co && (head.length + tail.length + 1) * 6.8 < busEnd - n.x - 10;
+                const lx = co ? n.busX1 + 4 : busEnd, anchor = co ? 'start' : 'end';
                 const [y1, y2] = co ? [real.busY + 16, real.busY + 28] : [real.busY - 17, real.busY - 5];
                 // Separate <text> lines (not tspans), and the tooltip on the group, so the CAD export reads each line as is.
                 return (
@@ -2563,20 +2583,21 @@ export default function SystemDiagram({
                   </g>
                 );
               })()}
-              {b.spd && !isInterlocked(b) && (
+              {hasBusSpd(b) && (
                 <g className="acc">
-                  <title>{`Surge protection device, Type ${b.spd === 'T1+2' ? '1+2' : b.spd.slice(1)}`}</title>
+                  <title>{`Surge protection device, Type ${b.spd!.slice(1)}`}</title>
                   {(() => {
-                    // On the busbar's right end (or under the board box when it has no busbar).
-                    // On a board with no busbar, off the left side of its board symbol.
-                    const sx = n.terminal ? n.x - BOARD_SYM / 2 - 12 : n.busX2 - 8;
+                    // On the busbar's right end, its text on the right, clear of the busbar's description on its left.
+                    // On a board with no busbar, off the left side of its board symbol, its text under it.
+                    const sx = n.terminal ? n.x - BOARD_SYM / 2 - 16 : n.busX2 - SPD_IN;
                     const sy = n.terminal ? n.busY - 30 : n.busY;
                     return (
                       <>
                         {n.terminal && <line x1={n.x - BOARD_SYM / 2} y1={sy} x2={sx} y2={sy} className="ln" />}
-                        <line x1={sx} y1={sy} x2={sx} y2={sy - 12} className="ln" />
-                        <Sym id="spd" x={sx} y={sy - 20} s={SYM_SCALE.device} flip />
-                        <text x={sx - 9} y={sy - 16} textAnchor="end" className="acc-t">SPD {b.spd === 'T1+2' ? 'T1+2' : b.spd}</text>
+                        <line x1={sx} y1={sy} x2={sx} y2={sy - 8} className="ln" />
+                        <Sym id="spd" x={sx} y={sy - 8 - 16 * SYM_SCALE.spd} s={SYM_SCALE.spd} flip />
+                        {n.terminal ? <text x={n.x - BOARD_SYM / 2 - 4} y={sy + 14} textAnchor="end" className="acc-t b" style={{ fontSize: 10 }}>{spdText(b)}</text>
+                          : <text x={sx + SPD_TEXT_DX} y={sy - 20} className="acc-t b" style={{ fontSize: 11 }}>{spdText(b)}</text>}
                       </>
                     );
                   })()}

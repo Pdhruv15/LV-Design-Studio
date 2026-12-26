@@ -130,6 +130,14 @@ export function incomerReach(project: Project, b: Board): number {
 export const busbarLines = (b: Board): [string, string] | undefined =>
   b.ratedCurrentA ? [`${b.ratedCurrentA} A TPN+E`, `${b.busbarMaterial === 'aluminium' ? 'Al' : 'Cu'} BUSBAR`] : undefined;
 
+/** A surge device on the busbar's right-hand end: how far in from the end it stands, and where the busbar's description
+ * ends before it. Its own text stands on its other side. */
+export const SPD_IN = 14, SPD_LABEL_END = 38, SPD_TEXT_DX = 13;
+export const hasBusSpd = (b: Board) => !!b.spd && !isInterlocked(b);
+export const spdText = (b: Board) => `SPD ${b.spd}`;
+/** How far past the busbar's end the surge device's text reaches. */
+export const spdReach = (b: Board) => (hasBusSpd(b) ? SPD_TEXT_DX - SPD_IN + textWidth(spdText(b), 11, true) : 0);
+
 /** How far right of the incomer line the busbar must run so its two-line description clears the line. */
 export const busbarReach = (b: Board): number => {
   const lines = busbarLines(b);
