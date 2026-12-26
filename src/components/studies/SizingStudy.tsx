@@ -1,3 +1,4 @@
+import { runningKw } from '../../calc/circuitDuty';
 import { ChevronDown, ChevronRight, Link2 } from 'lucide-react';
 import { Fragment, useMemo, useState } from 'react';
 import type { Project, StudySettings } from '../../types';
@@ -175,6 +176,11 @@ export function TransformerGeneratorStudy({ project, onChange, onStatus, onOpen 
                       Bus coupler: with the {r.outage.with} transformer out, this one carries {txt.power(r.outage.kva)} kVA{r.outage.pctOfRecommended !== undefined ? ` = ${txt.loading(r.outage.pctOfRecommended)} % of ${r.recommendedKva} kVA` : ''}{r.outage.ok ? ' — OK' : ` — above ${plan.emergencyLoadingPct} %; shed load on outage or go a size up`}
                     </td></tr>
                   )}
+                  {r.fire && (
+                    <tr className="sub"><td /><td colSpan={10 + cols} className={r.fire.ok ? 'm' : 'warn'}>
+                      In a fire: {txt.power(r.fire.fireKw)} kW of fire loads on top of the normal demand, {txt.power(r.fire.kva)} kVA{r.fire.pct !== undefined ? ` = ${txt.loading(r.fire.pct)} % of ${r.recommendedKva ? `${r.split > 1 ? `${r.split} × ` : ''}${r.recommendedKva}` : r.installedKva} kVA` : ''}{r.fire.ok ? ' — OK' : ' — above the rating; shed other load in a fire or go a size up'}
+                    </td></tr>
+                  )}
                   {isOpen && r.breakdown.map((x) => (
                     <tr key={x.id} className="sub"><td style={{ paddingLeft: 30 }}>{x.id === r.board.id ? <span className="m">{x.label}</span> : <>{x.id} <span className="m">{x.label}</span></>}</td><td>{txt.power(x.kva)} kVA</td><td colSpan={9 + cols} /></tr>
                   ))}
@@ -221,7 +227,7 @@ export function TransformerGeneratorStudy({ project, onChange, onStatus, onOpen 
               })}
             </div>
             {gen.circuits.length > 0 && (
-              <p className="m">Also on it: {gen.circuits.map((f) => `${f.id} (${f.name}, ${txt.power(f.loadKw * f.demandFactor)} kW)`).join(', ')}</p>
+              <p className="m">Also on it: {gen.circuits.map((f) => `${f.id} (${f.name}, ${txt.power(runningKw(f))} kW)`).join(', ')}</p>
             )}
           </div>
           <dl className="kv">
@@ -262,7 +268,7 @@ export function TransformerGeneratorStudy({ project, onChange, onStatus, onOpen 
                 <tr key={f.id} onClick={() => onChange({ ...project, feeders: project.feeders.map((x) => (x.id === f.id ? { ...x, essential: !isEssential(f) } : x)) })}>
                   <td><input type="checkbox" checked={isEssential(f)} readOnly aria-label={`${f.id} essential`} /></td>
                   <td>{f.id}</td><td>{f.boardId}</td><td>{loadTypeOf(f)}</td>
-                  <td>{txt.power(f.loadKw * f.demandFactor)}</td><td>{f.powerFactor.toFixed(2)}</td>
+                  <td>{txt.power(runningKw(f))}</td><td>{f.powerFactor.toFixed(2)}</td>
                 </tr>
               ))}
             </tbody>

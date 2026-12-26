@@ -1,3 +1,4 @@
+import { normalKw } from '../../calc/circuitDuty';
 import { DEFAULT_TRANSFORMER_XR, GENERATOR_XR, boardDemandKw, resistanceFactor, rOperatingOhmPerKm, runsOf, supplySourceLevel } from '../../calc/electrical';
 import { boardVoltageV, feederVoltageV } from '../../calc/boardVoltage';
 import { cablesSource } from '../../calc/cableTable';
@@ -208,7 +209,7 @@ export function exportDss(project: Project): DssExport {
       out.push(`New Capacitor.${name} bus1=${loadBus(name)}${nodes} phases=${phases} kv=${fmt(kv, 4)} kvar=${fmt(f.kvar, 3)}`);
       continue;
     }
-    const kw = f.loadKw * f.demandFactor;
+    const kw = normalKw(f);
     const element = f.generation ? 'Generator' : 'Load';
     out.push(
       `New ${element}.${name} bus1=${loadBus(name)}${nodes} phases=${phases} kv=${fmt(kv, 4)} kW=${fmt(kw, 3)} pf=${fmt(f.powerFactor, 3)} model=1`

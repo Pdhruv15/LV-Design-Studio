@@ -1,10 +1,11 @@
+import { cableView } from '../calc/circuitDuty';
 import type { Feeder, MeterType, Project } from '../types';
 import { riserIncomerBreakerType, sizeRiser } from '../calc/busbar';
 import { STANDARD_ICU_KA } from '../calc/sizing';
 import { subtree } from '../calc/pfc';
 import { cpcOf } from '../calc/earthing';
 import type { PhaseKw } from '../calc/loadSchedule';
-import { connectedPhaseKw, deviceOf, panelDf } from './mdSheet';
+import { connectedPhaseKw, deviceOf, panelSummary } from './mdSheet';
 
 /** "Bus bar riser — details of connected load / max. demand" (DEWA): the
  * riser's incomer (feeding breaker, the busway), then one row per tap-off
@@ -56,14 +57,13 @@ export function buildRiserForm(project: Project, riserId: string): RiserForm | n
       const name = count > 1 ? `${f.name} (${k + 1}/${count})` : f.name;
       if (b) {
         const inc: Feeder | undefined = project.feeders.find((x) => x.feedsBoardId === b.id);
-        const phases = connectedPhaseKw(project, b.id);
+        const phases = connectedPhaseKw(project, b.id), ps = panelSummary(cableView(project), b);
         const meters = Z();
         for (const x of project.feeders) if (subtree(project, b.id).has(x.boardId) && x.kwhMeter) meters[x.kwhMeter]++;
-        const df = panelDf(project, b);
         rows.push({
           name: b.id, sptp: 'TP', acb: inc && deviceOf(inc) === 'ACB' ? inc.breakerRatingA : undefined, mccb: inc && deviceOf(inc) !== 'ACB' ? inc.breakerRatingA : fl.tapOffA,
           faultKa: inc?.breakerIcuKa, cores: inc ? `${inc.cores}C` : undefined, type: inc?.cableType ?? (inc ? 'XLPE/SWA/PVC' : undefined), size: inc ? String(inc.cableCsaMm2) : undefined, ecc: inc ? cpcOf(inc) : undefined,
-          phases, tcl: sum(phases), df, md: sum(phases) * df, meters, remarks: count > 1 ? `Typical ×${count}` : undefined
+          phases, tcl: sum(phases), df: ps.df, md: ps.mdlKw, meters, remarks: count > 1 ? `Typical ×${count}` : undefined
         });
       } else {
         const kw = fl.kw;

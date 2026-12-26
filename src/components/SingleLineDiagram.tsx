@@ -1,3 +1,4 @@
+import { normalKw, runningKw } from '../calc/circuitDuty';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import CadMenu from './cad/CadMenu';
 import { useOwnerWindow } from './detached/ownerWindow';
@@ -98,7 +99,7 @@ export default function SingleLineDiagram({
   const split = splitSld(results, (r) => r.feeder);
   const finals = allCircuits ? [] : split.final;
   const drawn = allCircuits ? results : split.drawn;
-  const finalKw = finals.reduce((s, r) => s + r.feeder.loadKw * r.feeder.demandFactor, 0);
+  const finalKw = finals.reduce((s, r) => s + normalKw(r.feeder), 0);
   const n = drawn.length + (finals.length ? 1 : 0);
   const locLines = summary ? wrapText(`LOC : ${summary.loc || '—'}`, 34, 2) : [];
   const sumH = 18 + (locLines.length + 3) * 12;
@@ -393,7 +394,7 @@ export default function SingleLineDiagram({
                     </>
                   ) : (
                     <text x={x - CARD_W / 2 + 8} y={bottom - 12}>
-                      {fmtFixed(r.ib, 0)} A{f.feedsBoardId ? ` · → ${f.feedsBoardId}` : ` · ${fmtFixed(f.loadKw * f.demandFactor, 0)} kW${f.generation ? ' gen' : ''}`}
+                      {fmtFixed(r.ib, 0)} A{f.feedsBoardId ? ` · → ${f.feedsBoardId}` : ` · ${fmtFixed(runningKw(f), 0)} kW${f.generation ? ' gen' : ''}`}
                     </text>
                   )}
                   <rect className="screen-bar" x={x - CARD_W / 2} y={bottom + 8} width={CARD_W} height="6" rx="3" fill="var(--line)" />

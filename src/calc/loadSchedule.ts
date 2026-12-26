@@ -1,6 +1,7 @@
 import { boardDiversity, boardOf, feedersOn, memoized } from './network';
 import { recordedPQ } from '../model/existing';
 import { switchedOnBoard } from './capSwitching';
+import { firePhasePQ, normalKw, runningKw } from './circuitDuty';
 import { hasRules, resolveRule, type RuleContext } from '../model/designRules';
 import { DEFAULT_POINT_WATTS, LIGHTING_POINTS, POINT_TYPES, pointTemplateOf, settingsOf, type Board, type BoardElcb, type CircuitLoadItem, type Feeder, type LoadType, type Phase, type PointType, type Project, type RcdType } from '../types';
 
@@ -181,6 +182,13 @@ export function dominantLoadType(f: Feeder, board: Board | undefined): LoadType 
  * load flow and phase balance case (full load, generation off). */
 export type PhasePQ = Record<'R' | 'Y' | 'B', { p: number; q: number }>;
 export function boardPhasePQ(project: Project, boardId: string, seen = new Set<string>(), covered = false, loadsOnly = false): PhasePQ {
+  const n = normalPhasePQ(project, boardId, seen, covered, loadsOnly);
+  if (!project.fireMode) return n;
+  const x = firePhasePQ(project, boardId), at = (ph: 'R' | 'Y' | 'B') => ({ p: n[ph].p + x[ph].p, q: n[ph].q + x[ph].q });
+  return { R: at('R'), Y: at('Y'), B: at('B') };
+}
+/** boardPhasePQ without the fire-only loads. */
+function normalPhasePQ(project: Project, boardId: string, seen: Set<string>, covered: boolean, loadsOnly: boolean): PhasePQ {
   if (seen.has(boardId)) return { R: { p: 0, q: 0 }, Y: { p: 0, q: 0 }, B: { p: 0, q: 0 } };
   seen.add(boardId);
   return memoized(project, `phasePQ:${boardId}${covered ? ':covered' : ''}${loadsOnly ? ':loads' : ''}`, () => boardPhasePQOf(project, boardId, seen, covered, loadsOnly));
@@ -199,14 +207,14 @@ function boardPhasePQOf(project: Project, boardId: string, seen: Set<string>, co
   const caps: Feeder[] = [];
   for (const f of feedersOn(project, boardId)) {
     if (f.feedsBoardId) {
-      const sub = boardPhasePQ(project, f.feedsBoardId, seen, cov, loadsOnly);
+      const sub = normalPhasePQ(project, f.feedsBoardId, seen, cov, loadsOnly);
       for (const ph of ['R', 'Y', 'B'] as const) { out[ph].p += sub[ph].p; out[ph].q += sub[ph].q; }
       continue;
     }
     if (cov && f.existing) continue;
     if (loadsOnly && f.generation) continue;
     if (f.kvar) { caps.push(f); continue; }
-    const kw = f.loadKw * f.demandFactor;
+    const kw = normalKw(f);
     const pf = Math.min(Math.max(f.powerFactor, 0.01), 1);
     put(f, kw, kw * Math.tan(Math.acos(pf)));
   }
@@ -226,7 +234,13 @@ function boardPhasePQOf(project: Project, boardId: string, seen: Set<string>, co
  * Single-phase circuits load their own phase; 3-phase circuits, and older
  * single-phase feeders with no phase set, are spread evenly. Generation
  * circuits (PV, battery, wind) are not load and are left out. */
-export function boardPhaseKw(project: Project, boardId: string, seen = new Set<string>(), covered = false): PhaseKw {
+export function boardPhaseKw(project: Project, boardId: string, seen = new Set<string>()): PhaseKw {
+  const n = normalPhaseKw(project, boardId, seen);
+  if (!project.fireMode) return n;
+  const x = firePhasePQ(project, boardId);
+  return { R: n.R + x.R.p, Y: n.Y + x.Y.p, B: n.B + x.B.p };
+}
+function normalPhaseKw(project: Project, boardId: string, seen: Set<string>, covered = false): PhaseKw {
   const out: PhaseKw = { R: 0, Y: 0, B: 0 };
   if (seen.has(boardId)) return out;
   seen.add(boardId);
@@ -239,13 +253,13 @@ export function boardPhaseKw(project: Project, boardId: string, seen = new Set<s
     if (cov && f.existing && !f.feedsBoardId) continue;
     if (f.generation && !f.feedsBoardId) continue;
     if (f.feedsBoardId) {
-      const sub = boardPhaseKw(project, f.feedsBoardId, seen, cov);
+      const sub = normalPhaseKw(project, f.feedsBoardId, seen, cov);
       out.R += sub.R;
       out.Y += sub.Y;
       out.B += sub.B;
       continue;
     }
-    const kw = f.loadKw * f.demandFactor;
+    const kw = normalKw(f);
     if (f.cores === 2 && f.phase && f.phase !== 'RYB') out[f.phase] += kw;
     else {
       out.R += kw / 3;
@@ -419,7 +433,7 @@ export function elcbGroups(project: Project, board: Board): ElcbGroup[] {
     const phaseKw: PhaseKw = { R: 0, Y: 0, B: 0 };
     const phaseKvar: PhaseKw = { R: 0, Y: 0, B: 0 };
     for (const f of carried) {
-      const kw = f.loadKw * f.demandFactor;
+      const kw = runningKw(f);
       const pf = Math.min(Math.max(f.powerFactor, 0.01), 1);
       const kvar = kw * Math.tan(Math.acos(pf));
       if (f.phase === 'RYB') SINGLE_PHASES.forEach((p) => { phaseKw[p] += kw / 3; phaseKvar[p] += kvar / 3; });

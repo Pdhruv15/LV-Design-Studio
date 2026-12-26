@@ -49,7 +49,8 @@ export function generatorScenario(project: Project): GeneratorScenario {
       : b));
   const feeders = project.feeders.filter((f) => backed.has(f.boardId) && (!f.feedsBoardId || backed.has(f.feedsBoardId)));
   // On generators the couplers are back to normally open: no transformers to run in parallel.
-  const scenario: Project = { ...project, boards, feeders, ties: project.ties?.map(({ closed: _closed, ...t }) => t) };
+  // Fire-only loads run on the generator in full (circuitDuty).
+  const scenario: Project = { ...project, ...(feeders.some((f) => f.fireOnly) && { fireMode: true as const }), boards, feeders, ties: project.ties?.map(({ closed: _closed, ...t }) => t) };
 
   const below = (root: string) => {
     const out = new Set([root]);

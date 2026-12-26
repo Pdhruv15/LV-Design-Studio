@@ -2,7 +2,7 @@ import ExcelJS from 'exceljs';
 import type { Project } from '../types';
 import { buildingInfoOf, summarizeBuilding } from '../calc/building';
 import { floorLoads, unitLoads } from '../calc/buildingDesign';
-import { panelDf } from './mdSheet';
+import { panelSummary } from './mdSheet';
 import { connectedPhaseKw } from './mdSheet';
 import { revisionStamp } from '../model/revisions';
 import { docFooter, printDoc } from './printDoc';
@@ -38,7 +38,7 @@ export function buildingSheet(project: Project, buildingId: string): BuildingShe
   }
   const tclKw = fl.reduce((s, r) => s + r.connectedKw, 0);
   const src = b.riser?.fromBoardId ? project.boards.find((x) => x.id === b.riser!.fromBoardId) : undefined;
-  const df = src ? panelDf(project, src) : tclKw ? fl.reduce((s, r) => s + r.demandKw, 0) / tclKw : 1;
+  const df = src ? panelSummary(project, src).df : tclKw ? fl.reduce((s, r) => s + r.demandKw, 0) / tclKw : 1;
   return {
     name: b.name, use: b.use ?? '', description: sum.description, floors: sum.floors, gfaM2: sum.gfaM2, buaM2: sum.buaM2, heightM: sum.heightM,
     rows: fl.map((r) => ({ tag: r.floor.tag, level: r.floor.name, kind: r.floor.level.kind, grossM2: r.grossM2, connectedKw: r.connectedKw, demandKw: r.demandKw, wPerM2: r.grossM2 ? (r.connectedKw * 1000) / r.grossM2 : 0, dbs: r.dbs.join(', ') })),
