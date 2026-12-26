@@ -74,7 +74,7 @@ export function loadGroupWorkbook(g: LaGroup, letter: string, projectName: strin
     ws.addRow([units ? [type.label && `Unit type: ${type.label}`, `Quantity: ${Math.max(0, type.qty || 0)}`].filter(Boolean).join(' · ') : 'Services']);
     ws.addRow([]);
     tableRow(ws, HEAD, { head: true });
-    const gv = tableRow(ws, [letter, `${g.name} — group values`, null, null, '', null, g.pf, null, g.uf, null, g.df, null, ess === 'none' ? '' : ess, null, g.remarks ?? ''], { bold: true });
+    const gv = tableRow(ws, [letter, `${g.name} — group values`, null, null, '', null, g.pf, null, g.flatUf ?? g.uf, null, g.df, null, ess === 'none' ? '' : ess, null, g.remarks ?? ''], { bold: true });
     for (const c of [7, 9, 11]) gv.getCell(c).numFmt = TWO_DECIMALS;
     type.rows.forEach((row, i) => {
       const f = rowFigures(row, g), byDensity = row.density !== undefined;

@@ -4,7 +4,7 @@ import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { sampleProject } from '../../data/sampleProject';
 import { assess, DEFAULT_TYPES, newAssessment, withGroups, type LoadAssessment } from '../../calc/loadAssessment';
-import type { LaGroup } from '../../calc/loadGroups';
+import { rowFigures, type LaGroup } from '../../calc/loadGroups';
 import type { Project } from '../../types';
 import LoadAssessmentView from './LoadAssessmentView';
 import { LoadGroupsSheet } from './LoadGroupsSheet';
@@ -46,6 +46,30 @@ const click = async (el: Element) => { await act(async () => { el.dispatchEvent(
 const type = async (input: HTMLInputElement, value: string) => { await act(async () => { input.focus(); input.value = value; input.dispatchEvent(new Event('input', { bubbles: true })); input.blur(); input.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); }); };
 
 describe('Load groups: summary and sheets', () => {
+  it('adds a villa from a template in place of the starting group, and the switch puts 0.8 on every item and takes it off again', async () => {
+    const chip = (name: string) => [...host.querySelectorAll('button')].find((b) => b.textContent === name)!;
+    const sub = () => host.querySelector('.lg-res')!.querySelectorAll('td.v')[1].textContent; // demand kW of one unit
+    const factors = () => latest.groups![0].types[0].rows.map((r) => rowFigures(r, latest.groups![0]).uf);
+    await show(withGroups(newAssessment(DEFAULT_TYPES[1], { gfaM2: 300, floors: 2, parkingM2: 0 })));
+    await click(chip('+ Add from template'));
+    await click(chip('3 bedrooms'));
+    expect(host.querySelector('.lg-gv')!.textContent).toBe('One unit50.7532.15');
+    expect((host.querySelector('select[aria-label="Add to"]') as HTMLSelectElement).value).toBe('replace');
+    expect(host.querySelector('.lg-hint')!.textContent).toContain('set it to 1 for a single home');
+    await click(chip('Add to assessment'));
+    expect(latest.groups!.map((g) => g.name)).toEqual(['Villas']);
+    expect(sub()).toBe('32.15');
+    const own = factors();
+    await click(chip('0.8 for all'));
+    expect(sub()).toBe('40.60');
+    // Description, area, density, then the power factor and the demand factor of the first item.
+    await type(host.querySelectorAll('.lg-table tbody tr')[1].querySelectorAll('input.bi-num')[3] as HTMLInputElement, '0.5');
+    expect(factors()).toEqual([0.5, ...Array(14).fill(0.8)]);
+    await click(chip('Individual'));
+    expect(factors()).toEqual(own);
+    expect(sub()).toBe('32.15');
+  });
+
   it('opens on the Summary with one line per group, the sum and the maximum demand', async () => {
     await show(base());
     const text = host.textContent!;
