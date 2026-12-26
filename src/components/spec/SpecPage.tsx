@@ -5,9 +5,10 @@ import {
 } from 'lucide-react';
 import type { Project } from '../../types';
 import {
-  addClause, addDetail, addSection, fieldUses, indentClause, maxLevel, withAppendix, moveClause, moveSection, removeClause, removeDetail, removeSection, slotText, specFields, specRevisionRows, specSetup, specView, starterSpec, withClause, withContents, withCover, withDetail,
+  addClause, addDetail, addSection, fieldUses, indentClause, maxLevel, withAppendix, moveClause, moveSection, removeClause, removeDetail, removeSection, slotText, specFields, specRevisionRows, specSetup, specView, withClause, withContents, withCover, withDetail,
   withInfo, withSectionIncluded, withSectionTitle, withSetup, withTitle, fieldKeys, captionText, SPEC_PARTIES, SPEC_SETUP, type SpecClause, type SpecDoc, type SpecKind, type SpecLogoPlace, type SpecMargins, type SpecPaper, type SpecSchedule, type SpecSlots
 } from '../../model/specDoc';
+import { starterSpec } from '../../model/specStarter';
 import { addCol, addRow, deleteCol, deleteRow, imageFromDataUrl, setCell, tableFromSheet, tableFromText, tableSize, IMAGE_MAX_BYTES } from '../../model/specBlocks';
 import { Big, Group, Icons, IconTool, PageRibbon, RIBBON_CSS, Rows, Small } from '../pageRibbon';
 import { buildSpecHtml, specPdfPage } from '../../docs/specReport';
@@ -123,7 +124,7 @@ function Entry({ label, value, placeholder, onSave, type }: { label: string; val
 const KIND_CLASS: Record<SpecKind, string> = { heading: 'h', clause: '', note: 'n', table: 'blk', image: 'blk' };
 
 export default function SpecPage({ project, onChange, onStatus, onUndo }: { project: Project; onChange: (p: Project, step?: boolean) => void; onStatus?: (m: string) => void; onUndo?: () => void }) {
-  const doc: SpecDoc = useMemo(() => project.spec ?? starterSpec(), [project.spec]);
+  const doc: SpecDoc = useMemo(() => project.spec ?? starterSpec(project), [project]);
   const [tab, setTab] = useState<Tab>('home');
   const [sectionId, setSectionId] = useState(doc.sections[0]?.id ?? '');
   const [clauseId, setClauseId] = useState<string | null>(null);
@@ -359,7 +360,7 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
     setSectionId(rest.sections[0].id); pick(null);
   };
   const rename = (v: string) => { setRenaming(false); if (v.trim() && v.trim() !== section.title) save(withSectionTitle(doc, section.id, v)); };
-  const startOver = () => { save(starterSpec()); setSectionId('S1'); pick(null); onStatus?.('Specification: the starter wording is back (undo to return to yours)'); };
+  const startOver = () => { save(starterSpec(project)); setSectionId('S1'); pick(null); onStatus?.('Specification: the starter wording is back (undo to return to yours)'); };
 
   if (!section || !block) return <div className="spx"><style>{CSS}</style><h3>Specification</h3><p className="spx-note">No sections.</p></div>;
   const numberOf = (id: string) => view.blocks.find((b) => b.id === id)?.no ?? '–';

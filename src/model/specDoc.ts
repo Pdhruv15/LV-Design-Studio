@@ -28,8 +28,9 @@ export interface SpecImage { src: string; w: number; h: number; widthPct?: numbe
  * moves in. `breakBefore`: the line starts a new page. */
 export interface SpecClause { id: string; kind: SpecKind; text: string; level?: number; breakBefore?: boolean; table?: SpecTable; schedule?: SpecSchedule; image?: SpecImage } // a table's or picture's text is its caption
 /** `appendix`: the section is an appendix — lettered A, B … and placed after the numbered sections. `group`: the group
- * of the section list it was added in, used when its title does not tell (specGroups.ts). */
-export interface SpecSection { id: string; title: string; included: boolean; clauses: SpecClause[]; appendix?: boolean; group?: string }
+ * of the section list it was added in, used when its title does not tell (specGroups.ts).
+ * `scopeKey`: the kind of equipment a starter section is on (specStarter.ts), so a renamed section is still recognised. */
+export interface SpecSection { id: string; title: string; included: boolean; clauses: SpecClause[]; appendix?: boolean; group?: string; scopeKey?: string }
 /** The deepest level a line of this kind takes. */
 export const maxLevel = (kind: SpecKind): number => (kind === 'heading' ? 1 : kind === 'table' || kind === 'image' ? 0 : 2);
 /** A detail the engineer adds to the document's information (name and value), usable in a clause as a field. */
@@ -329,72 +330,4 @@ export function moveClause(doc: SpecDoc, sectionId: string, clauseId: string, by
     [clauses[i], clauses[j]] = [clauses[j], clauses[i]];
     return { ...s, clauses };
   });
-}
-
-// ---- the starter specification
-
-type Starter = [title: string, included: boolean, lines: [SpecKind, string][]];
-/** Plain starter wording for the engineer to edit into the office's own. Written for this app; not text of a standard. */
-const STARTER: Starter[] = [
-  ['General requirements', true, [
-    ['heading', 'Scope'],
-    ['clause', 'This specification covers the electrical installation for {{project.name}}. It is to be read with the drawings, the schedules and the other sections of the contract documents.'],
-    ['clause', 'The installation shall be complete and working. Anything needed for that, whether or not it is named here, shall be included.'],
-    ['heading', 'System'],
-    ['clause', 'The supply is {{project.voltage}}, three phase and neutral, {{project.frequency}}.'],
-    ['clause', 'Equipment and materials shall be new, of a current design, and suitable for the conditions on site.'],
-    ['heading', 'Submissions'],
-    ['clause', 'Before ordering, the contractor shall submit for review the technical data, shop drawings and calculations for each item in this specification.']
-  ]],
-  ['LV switchboards', true, [
-    ['heading', 'Scope'],
-    ['clause', 'This section covers the design, manufacture, testing, delivery and installation of the main LV switchboard {{main.id}} and the other switchboards in the board schedule.'],
-    ['heading', 'Ratings'],
-    ['clause', 'The main switchboard shall be rated {{main.rated}} at {{project.voltage}}, {{project.frequency}}.'],
-    ['clause', 'The rated short-time withstand current shall be not less than {{main.icw}} for 1 s, to suit the fault level at the board.'],
-    ['clause', 'The degree of protection shall be {{main.ip}} and the busbars shall be {{main.busbar}}.'],
-    ['heading', 'Testing'],
-    ['clause', 'Each switchboard shall be tested at the works before delivery and again on site after installation. Test records shall be submitted.']
-  ]],
-  ['Distribution boards', true, [
-    ['clause', 'Distribution boards shall be as the board schedule and the load schedules, {{boards.count}} boards in all including the main switchboard.'],
-    ['clause', 'Each board shall have a circuit chart fixed inside the door, typed, and matching the as-built load schedule.']
-  ]],
-  ['Cables and wiring', true, [
-    ['clause', 'Cables shall be of the types and sizes in the cable schedule. Sizes are the minimum; the contractor shall confirm them for the routes and installation methods used.'],
-    ['clause', 'Each cable shall be in one length between its terminations, with no joints unless agreed in writing.'],
-    ['clause', 'Every cable shall be labelled at both ends with the reference in the cable schedule.']
-  ]],
-  ['Cable containment', true, [
-    ['clause', 'Cable trays, ladders and trunking shall be as the containment drawings and the tray schedule, with spare capacity as shown.'],
-    ['clause', 'Containment shall be earthed and electrically continuous along its length.']
-  ]],
-  ['Earthing and lightning protection', true, [
-    ['heading', 'Earthing'],
-    ['clause', 'The earthing system shall be as the earthing schematic: {{earthing.system}}. Main earth conductors shall be {{earthing.conductor}} copper.'],
-    ['clause', 'Each earth pit shall be tested, and its measured resistance recorded against its reference on the earthing schematic.'],
-    ['heading', 'Lightning protection'],
-    ['clause', 'The lightning protection system shall be {{lightning.class}}, with an air termination of this type: {{lightning.method}}.'],
-    ['clause', 'Down conductors, test joints and earth pits shall be as the lightning protection layout.']
-  ]],
-  ['Lighting and emergency lighting', true, [
-    ['clause', 'Luminaires shall be as the luminaire schedule. Samples shall be submitted for review before ordering.'],
-    ['clause', 'Emergency lighting shall light the escape routes, open areas and exit signs shown on the drawings, and shall be tested for its full rated duration.']
-  ]],
-  ['Fire alarm', false, [
-    ['clause', 'The fire alarm system shall be as the fire alarm schematic and device schedule, and shall be approved by the authority before handover.']
-  ]],
-  ['CCTV and access control', false, [
-    ['clause', 'CCTV cameras, recorders and access control devices shall be as the ELV schedules.']
-  ]],
-  ['Structured cabling', false, [
-    ['clause', 'Structured cabling shall be as the ELV schedules, tested end to end, with test results submitted.']
-  ]]
-];
-export function starterSpec(): SpecDoc {
-  let c = 0;
-  return {
-    title: 'Electrical specification',
-    sections: STARTER.map(([title, included, lines], i) => ({ id: `S${i + 1}`, title, included, clauses: lines.map(([kind, text]) => ({ id: `C${++c}`, kind, text })) }))
-  };
 }

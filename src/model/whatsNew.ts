@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.662', date: '2026-12-26',
+    items: [
+      { title: 'Specification: fuller starter wording', text: 'The starter wording now has 19 sections in the parts General, Products and Execution, with one each for MV switchgear, transformers, generators, UPS, solar PV, power factor correction, motor control centres, busbar trunking, and testing and handover. A section on equipment is ticked when the project has it. A specification you have already edited is not changed; Starter wording on the File tab brings the new text in.' }
+    ]
+  },
+  {
     version: '2.660', date: '2026-12-26',
     items: [
       { title: 'Specification: live schedules on the Insert tab', text: 'The Insert tab now works. It puts a board, cable or transformer schedule, a load summary or a table that follows one of your sheets in the text. The rows come from the project each time, so they follow the design; you can choose the boards, or change one to a table you can edit. After a revision is issued, a schedule whose rows changed is listed as Value changed.' },

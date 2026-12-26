@@ -1,20 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { groupOf, specGroups } from './specGroups';
-import { addSection, specView, starterSpec, withAppendix, withSectionTitle } from './specDoc';
+import { addSection, specView, withAppendix, withSectionTitle } from './specDoc';
+import { starterSpec } from './specStarter';
 import { sampleProject } from '../data/sampleProject';
 
 const of = (title: string, group?: string) => groupOf({ title, group });
 
 describe('specification section groups', () => {
   it('puts every section of the starter wording in a group, in the order of the document', () => {
-    const g = specGroups(starterSpec());
+    const g = specGroups(starterSpec(sampleProject));
     expect(g.map((x) => [x.name, x.sections.map((s) => s.title), x.included])).toEqual([
       ['General', ['General requirements'], 1],
-      ['LV distribution', ['LV switchboards', 'Distribution boards'], 2],
+      ['Supply and MV', ['MV switchgear and RMUs', 'Distribution transformers', 'Standby generators and changeover', 'UPS systems', 'Solar PV', 'Power factor correction'], 2],
+      ['LV distribution', ['LV switchboards', 'Distribution boards', 'Motor control centres', 'Busbar trunking'], 3],
       ['Cables and containment', ['Cables and wiring', 'Cable containment'], 2],
       ['Earthing and lightning', ['Earthing and lightning protection'], 1],
       ['Lighting', ['Lighting and emergency lighting'], 1],
-      ['ELV systems', ['Fire alarm', 'CCTV and access control', 'Structured cabling'], 0]
+      ['ELV systems', ['Fire alarm', 'CCTV and access control', 'Structured cabling'], 0],
+      ['Testing and handover', ['Testing, commissioning and handover'], 1]
     ]);
   });
 
@@ -42,20 +45,20 @@ describe('specification section groups', () => {
   });
 
   it('a renamed section keeps its group when the new title says nothing', () => {
-    const doc = withSectionTitle(starterSpec(), 'S2', 'Main assemblies');
-    expect(groupOf(doc.sections[1])).toBe('lv');
-    expect(groupOf(withSectionTitle(doc, 'S2', 'UPS systems').sections[1])).toBe('supply');
+    const doc = withSectionTitle(starterSpec(), 'S8', 'Main assemblies');
+    expect(groupOf(doc.sections[7])).toBe('lv');
+    expect(groupOf(withSectionTitle(doc, 'S8', 'UPS systems').sections[7])).toBe('supply');
   });
 
   it('an appendix is listed with the appendices, and goes back when it is one no more', () => {
-    const doc = withAppendix(starterSpec(), 'S2', true);
-    expect(groupOf(doc.sections[1])).toBe('appendices');
-    expect(groupOf(withAppendix(doc, 'S2', false).sections[1])).toBe('lv');
+    const doc = withAppendix(starterSpec(), 'S8', true);
+    expect(groupOf(doc.sections[7])).toBe('appendices');
+    expect(groupOf(withAppendix(doc, 'S8', false).sections[7])).toBe('lv');
   });
 
   it('the group changes no order and no number', () => {
     const plain = addSection(starterSpec(), 'Special items'), grouped = addSection(starterSpec(), 'Special items', 'general');
-    expect(groupOf(grouped.sections[10])).toBe('general');
+    expect(groupOf(grouped.sections[19])).toBe('general');
     expect(specView(grouped, sampleProject)).toEqual(specView(plain, sampleProject));
   });
 });

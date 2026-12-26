@@ -2,7 +2,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { LIBRARY_KEYS } from '../database/librarySync';
 import { sampleProject } from '../data/sampleProject';
-import { lineText, specView, starterSpec, type SpecDoc } from './specDoc';
+import { lineText, specView, type SpecDoc } from './specDoc';
+import { starterSpec } from './specStarter';
 import {
   applyTemplate, clauseGroup, isSpecDoc, loadTemplates, removeTemplate, saveTemplates, specFileText, specFromFileText, templateNameError, templateOf, templateSummary, withTemplate,
   SPEC_TEMPLATES_KEY

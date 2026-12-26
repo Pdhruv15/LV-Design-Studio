@@ -16,7 +16,8 @@ import { earthingLayout } from '../model/earthingPlan';
 import { autoSize, drawable, earthingSheetCount, earthingSheetOf, setOf, sheetRev, type DrawingSheet } from '../model/drawingSet';
 import { numberBom } from '../model/boqRevisions';
 import { priceBom } from '../model/priceList';
-import { specView, starterSpec } from '../model/specDoc';
+import { specView } from '../model/specDoc';
+import { starterSpec } from '../model/specStarter';
 import { changedSinceIssue, specChanges } from '../model/specRevisions';
 import { missingList } from '../docs/specReport';
 import { specDocxBytes } from '../docs/specWord';
@@ -382,7 +383,7 @@ export const EXPORT_TOOLS: Tool[] = [
     usesProject: true,
     run: async (a, ctx) => {
       const { project: p } = await openProjectFull({ ref: String(a.project ?? ''), folder: ctx.folder, anywhere: ctx.anywhere });
-      const doc = p.spec ?? starterSpec();
+      const doc = p.spec ?? starterSpec(p);
       const view = specView(doc, p);
       const ch = specChanges(doc, p);
       return {
@@ -408,7 +409,7 @@ export const EXPORT_TOOLS: Tool[] = [
     run: async (a, ctx) => {
       let bytes = 0;
       const res = await runExport(a, ctx, 'export_spec_docx', async (p) => {
-        const doc = p.spec ?? starterSpec();
+        const doc = p.spec ?? starterSpec(p);
         const data = await specDocxBytes(p, doc);
         bytes = data.byteLength;
         return [{ name: `${safeFileName(p.name || 'project')} - ${safeFileName(doc.title)}.docx`, data, about: `Word document: ${doc.title} (${bytes} bytes)` }];
