@@ -1,3 +1,4 @@
+import { panelItems } from '../model/incomerItems';
 import type { Board, Feeder, PointType, Project, Rmu } from '../types';
 import { form4SizeText } from './form4';
 import { BOARD_KINDS, incomerDeviceOf, POINT_TYPES } from '../types';
@@ -188,10 +189,11 @@ export function buildBom(project: Pick<Project, 'boards' | 'feeders'> & Partial<
       }
       add('D', `gen:${b.standby.kva}`, `Standby diesel generator ${b.standby.kva} kVA, 400/230 V, with AMF panel, fuel tank and canopy`, 'no', 1, b.id);
     }
-    if ((b.instruments ?? !b.upstreamId) && p.feeders.some((f) => f.boardId === b.id)) {
-      add('C', 'ammeter-ss', 'Ammeter with selector switch and CTs, 96 × 96 mm', 'no', incomers, b.id);
-      add('C', 'voltmeter-ss', 'Voltmeter with selector switch and protection fuses, 96 × 96 mm', 'no', incomers, b.id);
-      add('C', 'lamps-ryb', 'Indicating lamps R-Y-B, LED, with fuses', 'set', incomers, b.id);
+    if (p.feeders.some((f) => f.boardId === b.id)) {
+      const has = panelItems(b);
+      if (has.amps) add('C', 'ammeter-ss', 'Ammeter with selector switch and CTs, 96 × 96 mm', 'no', incomers, b.id);
+      if (has.volts) add('C', 'voltmeter-ss', 'Voltmeter with selector switch and protection fuses, 96 × 96 mm', 'no', incomers, b.id);
+      if (has.lamps) add('C', 'lamps-ryb', 'Indicating lamps R-Y-B, LED, with fuses', 'set', incomers, b.id);
     }
     if (b.earthing?.show ?? earthPitsByDefault(b)) {
       const el = b.earthing?.electrodeM ?? p.earthingPlan?.electrodeM ?? 3;

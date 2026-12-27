@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.686', date: '2026-12-27',
+    items: [
+      { title: 'System diagram: Incomer details on or off', text: 'One switch beside Values on the SLD ribbon, also in Drawings, Drawing style: ammeters, lamps, protection, check meter, power meter, voltmeter and surge device at the main panel incomers. Off leaves the breaker with its rating and setting, and the interlock, on the screen, the sheets and the PDF. The BOQ keeps counting what the panel has. Issued sheets keep the setting they were issued with.' },
+      { title: 'Panels: choose what each incomer shows', text: 'A panel\'s On the SLD group has a tick for each item, with the CT ratio, the surge device type and the breaker setting beside theirs. The ammeters, voltmeter and lamps are now separate ticks, and the BOQ counts each on its own.' }
+    ]
+  },
+  {
     version: '2.685', date: '2026-12-27',
     items: [
       { title: 'System diagram: the generator stands beside the mains', text: 'On a board with interlocked mains and generator breakers, the generator incomer stands next to the mains incomer with the interlock between them, instead of at the far end of the busbar. The busbar runs the full width of its panel.' },

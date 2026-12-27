@@ -49,7 +49,7 @@ export const boxedBoardIds = (project: Project) => {
  * that only the full panel shows (starter, meter, local isolator, surge device, changeover). */
 export function onlyWayOf(project: Project, b: Board): Feeder | undefined {
   const sym = panelSymbolOf(project, b);
-  if ((sym !== 'p-db' && sym !== 'p-edb') || b.standby || b.spd || b.protection || b.instruments || (!isDbBoard(b) && spareWaysOf(b).length)) return undefined;
+  if ((sym !== 'p-db' && sym !== 'p-edb') || b.standby || b.spd || b.protection || b.instruments || Object.values(b.incomerShows ?? {}).some((v) => v === true) || (!isDbBoard(b) && spareWaysOf(b).length)) return undefined;
   const [f, ...more] = waysOf(project, b);
   if (!f || more.length || f.feedsBoardId || f.generation || f.kwhMeter || f.localIsolator || f.loadType === 'capacitor') return undefined;
   const d = sldDevices(f);

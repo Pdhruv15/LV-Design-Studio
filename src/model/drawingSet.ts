@@ -66,6 +66,7 @@ export interface DrawingSheet {
   issuedArrangement?: 'joined' | 'separate'; // system sheets on automatic: as drawn when first issued, kept from then on (blank = joined: issued before separate boards)
   issuedOneWay?: boolean; // system sheets: issued with one-way DBs drawn as their symbol (blank on an issued sheet = drawn in full, as it was issued)
   issuedBusRows?: boolean; // system sheets: issued when a busbar too wide for the paper was drawn in rows (blank on an issued sheet = one busbar)
+  issuedIncomersOff?: boolean; // system and legend sheets: issued with the incomer details switched off (blank on an issued sheet = on)
   issuedRiserUp?: boolean; // system sheets: issued with busbar risers drawn going up from the panel (blank on an issued sheet = the riser along the foot, as it was issued)
   tags?: import('../diagram/annotations').ResultLayers; // values printed (a "view": e.g. fault levels sheet)
   notes?: string[]; // notes on this sheet only
@@ -456,8 +457,15 @@ export function mainSheetNos(p: Project, set: DrawingSet): Record<string, string
   return out;
 }
 
+/** The project with the "Incomer details" setting a sheet draws: the project's own, or the one it was last issued with. */
+export function atIncomerSetting(p: Project, s: DrawingSheet): Project {
+  const on = s.issuedHash || s.history?.length ? !s.issuedIncomersOff : p.drawing?.incomerDetails !== false;
+  return on === (p.drawing?.incomerDetails !== false) ? p : { ...p, drawing: { ...p.drawing, incomerDetails: on ? undefined : false } };
+}
+
 /** The project a system sheet draws: its panels, or on the MV overview the main boards (each drawn as its name). */
-export function drawnProject(p: Project, set: DrawingSet, s: DrawingSheet): DrawnProject {
+export function drawnProject(whole: Project, set: DrawingSet, s: DrawingSheet): DrawnProject {
+  const p = atIncomerSetting(whole, s);
   if (isMvView(s)) return partProject(p, { kind: 'mv' });
   const base = sheetProject(p, set, s);
   if (s.kind !== 'system') return base;
@@ -604,7 +612,7 @@ export interface IssueInput { date: string; purpose: string; description: string
 /** Issues the chosen sheets: each moves to its next revision (when bump),
  * takes the date and purpose as its status, records the revision in its
  * history, and the set records a transmittal. */
-export function issueSheets(set: DrawingSet, ids: string[], o: IssueInput, projectRev?: string, hashOf?: (s: DrawingSheet) => string, itemsOf?: (s: DrawingSheet) => SheetItems | undefined, arrangementOf?: (s: DrawingSheet) => 'joined' | 'separate'): { set: DrawingSet; issue: DrawingIssue } {
+export function issueSheets(set: DrawingSet, ids: string[], o: IssueInput, projectRev?: string, hashOf?: (s: DrawingSheet) => string, itemsOf?: (s: DrawingSheet) => SheetItems | undefined, arrangementOf?: (s: DrawingSheet) => 'joined' | 'separate', incomersOff = false): { set: DrawingSet; issue: DrawingIssue } {
   const n = (set.issues ?? []).length + 1;
   const id = `T-${String(n).padStart(3, '0')}`;
   const chosen = new Set(ids);
@@ -613,7 +621,7 @@ export function issueSheets(set: DrawingSet, ids: string[], o: IssueInput, proje
     const cur = sheetRev(s, projectRev);
     const rev = o.bump && (s.history?.length || s.rev) ? nextRev(cur) : (cur || 'A');
     const items = itemsOf?.(s);
-    return { ...s, rev, date: o.date, status: o.purpose || s.status, ...(hashOf ? { issuedHash: hashOf({ ...s, issuedHash: undefined, issuedHashV: undefined }), issuedHashV: SHEET_HASH_V } : {}), ...(items ? { issuedItems: items } : {}), ...(arrangementOf && s.kind === 'system' && !s.arrangement ? { issuedArrangement: arrangementOf(s) } : {}), ...(s.kind === 'system' && drawsOneWaySymbols(s) ? { issuedOneWay: true } : {}), ...(s.kind === 'system' && drawsRisersUp(s) ? { issuedRiserUp: true } : {}), ...(s.kind === 'system' && drawsBusRows(s) ? { issuedBusRows: true } : {}), history: [...(s.history ?? []), { rev, date: o.date, description: o.description || o.purpose, issueId: id }] };
+    return { ...s, rev, date: o.date, status: o.purpose || s.status, ...(hashOf ? { issuedHash: hashOf({ ...s, issuedHash: undefined, issuedHashV: undefined }), issuedHashV: SHEET_HASH_V } : {}), ...(items ? { issuedItems: items } : {}), ...(arrangementOf && s.kind === 'system' && !s.arrangement ? { issuedArrangement: arrangementOf(s) } : {}), ...(s.kind === 'system' && drawsOneWaySymbols(s) ? { issuedOneWay: true } : {}), ...(s.kind === 'system' && drawsRisersUp(s) ? { issuedRiserUp: true } : {}), ...(s.kind === 'system' && drawsBusRows(s) ? { issuedBusRows: true } : {}), ...(s.kind === 'system' || s.kind === 'legend' ? { issuedIncomersOff: incomersOff || undefined } : {}), history: [...(s.history ?? []), { rev, date: o.date, description: o.description || o.purpose, issueId: id }] };
   });
   const issue: DrawingIssue = {
     id, date: o.date, purpose: o.purpose, description: o.description, to: o.to || undefined,
@@ -742,7 +750,7 @@ export function sheetHash(p: Project, set: DrawingSet, s: DrawingSheet): string 
   const mv = isMvView(s), mains = mv ? p.boards.filter((b) => !b.upstreamId) : [];
   const d = mv ? { boards: mains.map((b) => [b.id, b.sourceKva, b.sourceImpedancePct, b.vectorGroup, b.rmu, b.substation, !!b.supply]), feeders: [mainSheetNos(p, set), p.voltageV] }
     : s.kind === 'board' ? { boards: p.boards.filter((b) => b.id === s.boards[0]), feeders: p.feeders.filter((f) => f.boardId === s.boards[0]) }
-    : s.kind === 'legend' ? { boards: p.boards.map((b) => [b.id, b.kind, b.sourceKva, b.standby, b.pmu, b.spd, b.protection, b.instruments, b.existing]), feeders: [p.feeders.map((f) => [f.id, f.device, f.loadType, f.starter, f.rcdMa, f.kwhMeter, f.localIsolator, f.cableType, f.existing]), p.drawing?.notes, p.drawing?.abbreviations] }
+    : s.kind === 'legend' ? { boards: p.boards.map((b) => [b.id, b.kind, b.sourceKva, b.standby, b.pmu, b.spd, b.protection, b.instruments, b.existing, ...(b.incomerShows ? [b.incomerShows] : [])]), feeders: [p.feeders.map((f) => [f.id, f.device, f.loadType, f.starter, f.rcdMa, f.kwhMeter, f.localIsolator, f.cableType, f.existing]), p.drawing?.notes, p.drawing?.abbreviations] }
     : s.kind === 'earthing' ? { boards: p.boards.filter((b) => !b.upstreamId).map((b) => [b.id, b.sourceKva, b.rmu, b.vectorGroup]), feeders: [p.earthingPlan] }
     : s.kind === 'earthRiser' || s.kind === 'earthFloor' ? { boards: p.boards.map((b) => [b.id, b.upstreamId, b.level, b.kind, b.ratedCurrentA, ...(b.earthRiser ? [b.earthRiser] : [])]), feeders: [p.feeders.filter((f) => f.feedsBoardId).map((f) => [f.feedsBoardId, f.cores, f.cableCsaMm2, f.lengthM, f.cpcMm2]), p.earthingPlan, p.earthPitIds, p.building] }
     : s.kind === 'riser' ? { boards: p.boards.map((b) => [b.id, b.upstreamId, b.level, b.ratedCurrentA, b.sourceKva, b.standby, ...(s.riserStyle ? [b.kind, b.incomerDevice, b.busbarMaterial] : [])]), feeders: [p.feeders.filter((f) => f.feedsBoardId).map((f) => [f.feedsBoardId, f.cores, f.cableCsaMm2, f.lengthM, f.parallel, f.cableType, ...(s.riserStyle ? [f.breakerRatingA, f.breakerIcuKa, f.breakerType] : [])]), p.busRisers, p.building, s.riserStyle, ...(s.riserStyle === 'byLevel' ? [set.riserBreaks?.[s.buildingId ?? '']] : [])] }

@@ -38,7 +38,7 @@ import { FLAG_BODY, FLAG_GAP, FLAG_LINE, FLAG_TIP, feedFlag, flagReach, placeLin
 import { elsewhereOf, type DrawnProject } from '../diagram/separateBoards';
 import { ATS_GEN_DX, ATS_GEN_GAP, breakerText, GEN_NAME, cableLines, fireRatedWarning, icuText, incomerReach, incomerTexts, isolatorText, onlyWayLines, busbarLines, busbarReach, hasBusSpd, SPD_IN, SPD_LABEL_END, SPD_TEXT_DX, spdText, sparePoles, spareText, supplyReach, textWidth, demandLines } from '../diagram/panelLabels';
 import { earthPitsByDefault, supplyMode, supplyPoint } from '../diagram/supplyPoint';
-import { hasInstruments } from '../model/incomerItems';
+import { drawnIncomers, hasInstruments, panelItems } from '../model/incomerItems';
 import { cloudPath } from '../diagram/cloudPath';
 import { SourceSym } from '../diagram/sourceSymbol';
 import { cableSizeText, faultWithUnits, impedanceToBoard, runsOf, sourceAssumed, upstreamVoltageDropPct } from '../calc/electrical';
@@ -86,10 +86,16 @@ interface ViewBox {
 const worst = (statuses: (Status | undefined)[]): Status =>
   statuses.includes('bad') ? 'bad' : statuses.includes('warn') ? 'warn' : 'ok';
 
+/** Items of an incomer named on its protection line, where no row of their own draws them (the interlocked incomers have rows). */
+const incomerCodes = (b: Board): string[] => {
+  const i = panelItems(b), row = isInterlocked(b);
+  return [i.trips && !row && 'OC SC EF', b.incomerShows?.meter && 'kWh', b.pmu && !row && 'PMU'].filter((t): t is string => !!t);
+};
 /** Incomer protection: the board's own, else the authority supply's CT and setting. */
 export const protectionOf = (b: Board): Board['protection'] | undefined => {
-  const p = { ctRatio: b.protection?.ctRatio ?? b.supply?.ctRatio, irSetting: b.protection?.irSetting ?? b.supply?.irSetting, relays: b.protection?.relays, apfc: b.protection?.apfc };
-  return p.ctRatio || p.irSetting || p.relays?.length || p.apfc ? p : undefined;
+  const i = panelItems(b);
+  const p = { ctRatio: i.meter ? b.protection?.ctRatio ?? b.supply?.ctRatio : undefined, irSetting: b.protection?.irSetting ?? b.supply?.irSetting, relays: b.protection?.relays, apfc: b.protection?.apfc };
+  return p.ctRatio || p.irSetting || p.relays?.length || p.apfc || incomerCodes(b).length ? p : undefined;
 };
 
 /** Earthing detail default on for main boards. */
@@ -425,7 +431,7 @@ function TodoMark({ x, y, todo }: { x: number; y: number; todo: SwitchgearTodo }
 }
 
 export default function SystemDiagram({
-  project,
+  project: projectIn,
   calcProject,
   wholeProject,
   stale = false,
@@ -590,6 +596,8 @@ export default function SystemDiagram({
   /** Preview-only board and feeder ids (shown faded and non-interactive before creation). */
   ghostIds?: string[];
 }) {
+  // Without the incomer details that are switched off (drawing or board).
+  const project = useMemo(() => drawnIncomers(projectIn), [projectIn]);
   const ghostSet = useMemo(() => (ghostIds?.length ? new Set(ghostIds) : undefined), [ghostIds]);
   const ghostBoardCount = useMemo(
     () => (ghostSet ? project.boards.filter((b) => ghostSet.has(b.id)).length : 0),
@@ -2440,7 +2448,7 @@ export default function SystemDiagram({
                 return (
                   <>
                     <ChangeoverIncomers x={n.x} genX={real.genX} headY={real.headY} busY={real.busY} kva={b.standby.kva}
-                      mains={k.mains} generator={k.generator} instruments={hasInstruments(b)} pmu={!!b.pmu} spd={b.spd} />
+                      mains={k.mains} generator={k.generator} items={panelItems(b)} pmu={!!b.pmu} spd={b.spd} />
                     {g && (
                       <>
                         <circle cx={real.genX} cy={real.headY - 40} r={14 * SYM_SCALE.source + 2} className="gen-live" />
@@ -2506,7 +2514,7 @@ export default function SystemDiagram({
                 const p = protectionOf(b);
                 if (!p) return null;
                 const cy = n.busY - 66;
-                const txt = [p.ctRatio && `CT ${p.ctRatio}`, p.irSetting && `Ir ${p.irSetting}×In`, ...(p.relays ?? [])].filter(Boolean).join(' · ');
+                const txt = [p.ctRatio && `CT ${p.ctRatio}`, p.irSetting && `Ir ${p.irSetting}×In`, ...incomerCodes(b), ...(p.relays ?? [])].filter(Boolean).join(' · ');
                 const cap = p.apfc ? layout.feeders.find((x) => x.feeder.boardId === b.id && loadTypeOf(x.feeder) === 'capacitor') : undefined;
                 return (
                   <g className="acc">
@@ -2627,12 +2635,13 @@ export default function SystemDiagram({
                     <text x={x + 8} y={y0 + 24} textAnchor="middle" className="acc-t" style={{ fontSize: 7 }}>S/S</text>
                   </g>
                 );
+                const i = panelItems(b);
                 return (
                   <g className="acc instruments">
-                    <title>Ammeter and voltmeter with selector switches, R-Y-B indicating lamps</title>
-                    {meter(x0 + 2, 'A')}
-                    {meter(x0 + 24, 'V')}
-                    {['R', 'Y', 'B'].map((ph, i) => (
+                    <title>{[(i.amps || i.volts) && `${[i.amps && 'Ammeter', i.volts && 'voltmeter'].filter(Boolean).join(' and ')} with selector switches`, i.lamps && 'R-Y-B indicating lamps'].filter(Boolean).join(', ')}</title>
+                    {i.amps && meter(x0 + 2, 'A')}
+                    {i.volts && meter(x0 + 24, 'V')}
+                    {i.lamps && ['R', 'Y', 'B'].map((ph, i) => (
                       <g key={ph}>
                         {/* Library lamp: its lamp on the old spot, tapped off a short phase line on its left. */}
                         <Sym id="lamp" x={x0 - 3 + i * 15} y={y0 + 38} s={SYM_SCALE.device} />

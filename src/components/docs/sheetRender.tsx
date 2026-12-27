@@ -6,7 +6,7 @@ import type { CalcRun } from '../../calc/runs';
 import { evaluateProject } from '../../calc/electrical';
 import { buildAnnotations, SHEET_LAYERS } from '../../diagram/annotations';
 import { printableSvg } from '../../diagram/exportSvg';
-import { autoSize, drawable, drawnProject, earthingSheetOf, furnitureOf, isMvView, mainSheetNos, RISER_DIAG_SIDE_MM, RISER_SIDE_MM, minMmPerPx, fromSheetLabels, scaleOn, sheetReserveMm, sheetRev, type DrawingSet, type DrawingSheet, type SheetSize } from '../../model/drawingSet';
+import { autoSize, drawable, atIncomerSetting, drawnProject, earthingSheetOf, furnitureOf, isMvView, mainSheetNos, RISER_DIAG_SIDE_MM, RISER_SIDE_MM, minMmPerPx, fromSheetLabels, scaleOn, sheetReserveMm, sheetRev, type DrawingSet, type DrawingSheet, type SheetSize } from '../../model/drawingSet';
 import { borderOf } from '../../model/titleBlock';
 import { boardSymbolOf } from '../../diagram/panelBox';
 import type { DrawnProject } from '../../diagram/separateBoards';
@@ -198,7 +198,7 @@ export async function sheetHtml(project: Project, set: DrawingSet, s: DrawingShe
     const whole = { ...s, kind: 'system' as const, arrangement: 'joined' as const, boards: project.boards.map((b) => b.id) };
     // With the symbols of the boards that a sheet's ways lead to without drawing them.
     const drawings = set.sheets.filter((x) => x.kind === 'system' && !isMvView(x)).map((x) => drawnProject(project, set, x));
-    const every: DrawnProject = { ...project, elsewhere: Object.assign({}, ...drawings.map((d) => d.elsewhere)) };
+    const every: DrawnProject = { ...atIncomerSetting(project, s), elsewhere: Object.assign({}, ...drawings.map((d) => d.elsewhere)) };
     const drawn = await renderSheet(project, set, whole, run, false);
     const abbr = project.drawing?.abbreviations === false ? [] : abbreviationsIn(drawn?.svg ?? '');
     // And the symbols of DBs a sheet draws as one, which the whole SLD draws in full.

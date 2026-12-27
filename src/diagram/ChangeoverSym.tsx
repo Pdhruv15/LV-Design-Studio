@@ -1,4 +1,5 @@
 import { breakerLines, CO_GEN_REACH, type IncomerBreaker } from '../model/changeover';
+import type { panelItems } from '../model/incomerItems';
 import type { SpdType } from '../types';
 import { SwitchSym } from './IecSymbols';
 import { Sym, SYM_SCALE } from './symbolLibrary';
@@ -11,6 +12,7 @@ export const CO_ROWS = { amps: 195, lamps: 170, trip: 145, pmu: 120, volts: 95, 
 export { CO_GEN_REACH };
 
 const CELL = 18, GAP = 3;
+type Items = Pick<ReturnType<typeof panelItems>, 'amps' | 'lamps' | 'volts' | 'trips'>;
 
 /** A row of labelled cells beside an incomer line at (x, y); side −1 = to the left, +1 = to the right.
  * `ct`: taken from a current transformer (ring on the line), else a voltage tap (dot). */
@@ -46,8 +48,8 @@ function Row({ x, y, side, cells, round, ct }: { x: number; y: number; side: 1 |
 }
 
 /** One incomer of a mains / generator changeover, from `top` down to the busbar at `busY`. */
-function Incomer({ x, top, busY, side, breaker, instruments, pmu, spd }: {
-  x: number; top: number; busY: number; side: 1 | -1; breaker: IncomerBreaker; instruments: boolean; pmu: boolean; spd?: SpdType;
+function Incomer({ x, top, busY, side, breaker, items, pmu, spd }: {
+  x: number; top: number; busY: number; side: 1 | -1; breaker: IncomerBreaker; items: Items; pmu: boolean; spd?: SpdType;
 }) {
   const y = (k: keyof typeof CO_ROWS) => busY - CO_ROWS[k];
   const lines = breakerLines(breaker);
@@ -59,9 +61,9 @@ function Incomer({ x, top, busY, side, breaker, instruments, pmu, spd }: {
   return (
     <g>
       <line x1={x} y1={top} x2={x} y2={busY} className="ln" />
-      {instruments && <Row x={x} y={y('amps')} side={side} cells={['A', 'A', 'A']} ct />}
-      {instruments && <Row x={x} y={y('lamps')} side={side} cells={['B', 'Y', 'R']} round />}
-      <Row x={x} y={y('trip')} side={side} cells={['EF', 'SC', 'OC']} ct />
+      {items.amps && <Row x={x} y={y('amps')} side={side} cells={['A', 'A', 'A']} ct />}
+      {items.lamps && <Row x={x} y={y('lamps')} side={side} cells={['B', 'Y', 'R']} round />}
+      {items.trips && <Row x={x} y={y('trip')} side={side} cells={['EF', 'SC', 'OC']} ct />}
       {pmu && (
         <>
           <circle cx={x} cy={y('pmu')} r="4" className="sym-ln" />
@@ -72,10 +74,10 @@ function Incomer({ x, top, busY, side, breaker, instruments, pmu, spd }: {
           <text x={bmsX + side * 5} y={y('pmu') + 3} textAnchor={anchor} className="acc-t">TO BMS</text>
         </>
       )}
-      {instruments && <Row x={x} y={y('volts')} side={side} cells={['V', 'SS']} />}
+      {items.volts && <Row x={x} y={y('volts')} side={side} cells={['V', 'SS']} />}
       {spd && (
         <g>
-          <line x1={instruments ? x + side * (14 + 2 * CELL + GAP) : x} y1={y('volts')} x2={sx} y2={y('volts')} className="ln" />
+          <line x1={items.volts ? x + side * (14 + 2 * CELL + GAP) : x} y1={y('volts')} x2={sx} y2={y('volts')} className="ln" />
           <line x1={sx} y1={y('volts')} x2={sx} y2={y('spd') - 12} className="ln" />
           <Sym id="spd" x={sx} y={y('spd')} s={SYM_SCALE.switch} />
           <text x={sx + side * 9} y={y('spd') + 4} textAnchor={anchor} className="acc-t b" style={{ fontSize: 10 }}>SPD</text>
@@ -92,9 +94,9 @@ function Incomer({ x, top, busY, side, breaker, instruments, pmu, spd }: {
 
 /** Mains / generator changeover into one busbar: two incomers with their instruments,
  * kept apart by an electro-mechanical interlock between the two breakers. */
-export function ChangeoverIncomers({ x, genX, headY, busY, kva, mains, generator, instruments, pmu, spd }: {
+export function ChangeoverIncomers({ x, genX, headY, busY, kva, mains, generator, items, pmu, spd }: {
   x: number; genX: number; headY: number; busY: number; kva: number;
-  mains: IncomerBreaker; generator: IncomerBreaker; instruments: boolean; pmu: boolean; spd?: SpdType;
+  mains: IncomerBreaker; generator: IncomerBreaker; items: Items; pmu: boolean; spd?: SpdType;
 }) {
   const by = busY - CO_ROWS.breaker + 9; // mid-breaker, where the interlock links
   const ly = busY - CO_ROWS.volts + 12, mid = (x + genX) / 2;
@@ -102,10 +104,10 @@ export function ChangeoverIncomers({ x, genX, headY, busY, kva, mains, generator
   return (
     <g className="acc changeover">
       <title>{`Mains / generator changeover: ${breakerLines(mains).join(' ')} and ${breakerLines(generator).join(' ')}, electro-mechanically interlocked`}</title>
-      <Incomer x={x} top={headY - 22} busY={busY} side={-1} breaker={mains} instruments={instruments} pmu={pmu} spd={spd} />
-      <Incomer x={genX} top={gy + 14 * SYM_SCALE.source} busY={busY} side={1} breaker={generator} instruments={instruments} pmu={pmu} spd={spd} />
-      <text x={x - 6} y={busY - CO_ROWS.amps - 13} textAnchor="end" className="acc-t b">NORMAL SUPPLY</text>
-      <text x={genX + 6} y={busY - CO_ROWS.amps - 13} className="acc-t b">EMERGENCY SUPPLY</text>
+      <Incomer x={x} top={headY - 22} busY={busY} side={-1} breaker={mains} items={items} pmu={pmu} spd={spd} />
+      <Incomer x={genX} top={gy + 14 * SYM_SCALE.source} busY={busY} side={1} breaker={generator} items={items} pmu={pmu} spd={spd} />
+      <text x={x - 6} y={headY - 8} textAnchor="end" className="acc-t b">NORMAL SUPPLY</text>
+      <text x={genX + 6} y={headY - 8} className="acc-t b">EMERGENCY SUPPLY</text>
       <Sym id="gen" x={genX} y={gy} s={SYM_SCALE.source} />
       <text x={genX + 25} y={gy - 2} className="m">STANDBY GENERATOR</text>
       <text x={genX + 25} y={gy + 11} className="m">{kva} kVA</text>

@@ -700,7 +700,7 @@ export function PublishDialog({ project, run, current, ticked: first, onClose, o
         <button className="chip" disabled={!set.sheets.length} onClick={() => setIssuing(true)}>Issue all sheets…</button>
       </div>
       {issuing && <IssueDialog sheets={set.sheets} projectRev={rev?.id} onClose={() => setIssuing(false)} onIssue={async (o, pdf) => {
-        const r = issueSheets(set, set.sheets.map((s) => s.id), o, rev?.id, (s) => sheetHash(project, set, s), (s) => sheetItems(project, set, s), (s) => drawnArrangement(project, set, s));
+        const r = issueSheets(set, set.sheets.map((s) => s.id), o, rev?.id, (s) => sheetHash(project, set, s), (s) => sheetItems(project, set, s), (s) => drawnArrangement(project, set, s), project.drawing?.incomerDetails === false);
         const next = { ...project, drawingSet: r.set };
         onChange(next);
         setIssuing(false);

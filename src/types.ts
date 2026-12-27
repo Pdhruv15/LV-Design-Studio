@@ -155,6 +155,9 @@ export type StarterType = 'DOL' | 'SD' | 'SS' | 'VFD';
 
 /** Surge protection device class: Type 1 (lightning current, at the origin),
  * Type 2 (distribution boards), or a combined Type 1+2. */
+/** `show` false: not drawn on this board. The rest are what the panel has: ammeters, voltmeter with selector switch,
+ * R-Y-B lamps, OC / SC / EF trip functions, check meter. */
+export interface IncomerShows { show?: false; amps?: boolean; volts?: boolean; lamps?: boolean; trips?: boolean; meter?: boolean }
 export type RelayType = 'ELR' | 'EFR' | 'UVR' | 'OVR';
 export const RELAY_TYPES: { value: RelayType; label: string }[] = [
   { value: 'ELR', label: 'Earth leakage relay (ELR)' },
@@ -711,6 +714,8 @@ export interface Board {
   protection?: { ctRatio?: string; irSetting?: number; relays?: RelayType[]; apfc?: boolean };
   /** Ammeter and voltmeter with selector switches and R-Y-B indicating lamps (default: on for main boards). */
   instruments?: boolean;
+  /** What the incomer has and shows beside its breaker, item by item (blank = the default, src/model/incomerItems.ts). */
+  incomerShows?: IncomerShows;
   /** Main earthing detail on the SLD (default: on for main boards): pits and earth conductor. */
   earthing?: { show?: boolean; pits?: number; conductorMm2?: number; electrodeM?: number; spacingM?: number };
   /** RMU (11 kV ring main unit) feeding this main board's transformer. */
@@ -1550,6 +1555,7 @@ export interface DrawingInfo {
   borderByPaper?: Partial<Record<import('./model/titleBlock').Paper, string>>; // a drawn template that is the whole border of this paper's sheets (src/model/titleBlock.ts Border)
   notes?: string[]; // text notes on the SLD sheet; {Parameters} are filled in
   abbreviations?: boolean; // abbreviations table on the sheets (default on)
+  incomerDetails?: boolean; // meters, lamps, protection, PMU and SPD at the incomers of the SLD (default on)
 }
 
 /** An issued revision: a frozen copy of the design (without the revision

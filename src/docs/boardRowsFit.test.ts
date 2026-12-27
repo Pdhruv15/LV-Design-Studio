@@ -47,6 +47,15 @@ describe('a busbar too wide for its sheet', () => {
     expect(on(project(18), sheet({ boards: ['MDB', 'EMDB'] }))).toBeUndefined();
   });
 
+  it('keeps the busbar clear of the interlock text with the incomer details off', () => {
+    const p = { ...project(18, { standby: { kva: 500, changeover: 'ACB' } }), drawing: { incomerDetails: false } }, { svg, h } = draw(p);
+    const busY = svgToDxf(svg, h).flatMap((i) => (i.type === 'line' && i.layer === 'BUSBAR' ? [h - i.y1, i.y1] : []));
+    const y = Number(svg.match(/y="([\d.]+)"[^>]*>INTERLOCK</)![1]);
+    expect(svg).not.toContain('data-sym="ammeter"');
+    expect(Math.min(...busY.map((v) => (v > y ? v - y : Infinity)))).toBeGreaterThan(8);
+    expect(busY.some((v) => Math.abs(v - y) < 8)).toBe(false);
+  });
+
   it('has the changeover on the centre of the busbar and the generator level with the flag', () => {
     const { svg } = draw(project(18)), items = svgToDxf(svg, draw(project(18)).h);
     const bus = items.flatMap((i) => (i.type === 'line' && i.layer === 'BUSBAR' ? [i] : []));

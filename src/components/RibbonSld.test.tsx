@@ -11,7 +11,7 @@ type Sld = NonNullable<RibbonActions['sld']>;
 const noop = () => {};
 const sldActions = (over: Partial<Sld> = {}): Sld => ({
   fails: 0, warns: 0, onCheck: vi.fn(), onArm: vi.fn(), onHvSupply: vi.fn(), system: true,
-  layers: DEFAULT_LAYERS, onLayers: vi.fn(), colorBy: 'none', onColorBy: vi.fn(), supply: 'normal', onSupply: vi.fn(), hasGenerator: false, outages: [],
+  layers: DEFAULT_LAYERS, onLayers: vi.fn(), incomers: true, onIncomers: vi.fn(), colorBy: 'none', onColorBy: vi.fn(), supply: 'normal', onSupply: vi.fn(), hasGenerator: false, outages: [],
   canCopy: false, onCopy: vi.fn(), canPaste: false, onPaste: vi.fn(), onShowOnPlan: vi.fn(), onFit: vi.fn(), onExport: vi.fn(), ...over
 });
 const actions = (over: Partial<RibbonActions> = {}): RibbonActions => ({
@@ -55,7 +55,7 @@ describe('the SLD tab', () => {
     expect(names('Boards')).toEqual(['Boards', 'Board']);
     expect(names('Equipment')).toEqual(['Supply', 'Add load', 'Devices']);
     expect(names('Selection')).toEqual(['Edit', 'Delete', 'Show on plan']);
-    expect(names('Results')).toEqual(['Values', 'Fault point', 'Colour by', 'Scenario']);
+    expect(names('Results')).toEqual(['Values', 'Incomer details', 'Fault point', 'Colour by', 'Scenario']);
     expect(names('Copy and undo')).toEqual(['Copy', 'Paste', 'Undo', 'Redo']);
     // Copy and Paste in one column, Undo and Redo in the next.
     expect([...group('Copy and undo').querySelectorAll('.ribbon-stack')].map((c) => c.children.length)).toEqual([2, 2]);
@@ -97,6 +97,15 @@ describe('the SLD tab', () => {
     expect(s.onArm).toHaveBeenLastCalledWith({ kind: 'capacitor' }, 'Capacitor bank');
   });
 
+  it('switches the incomer details with one click, and says whether they are on', () => {
+    const s = show();
+    expect(tool('Incomer details').textContent).toBe('Incomer detailson');
+    click(tool('Incomer details'));
+    expect(s.onIncomers).toHaveBeenCalledTimes(1);
+    show({ incomers: false });
+    expect(tool('Incomer details').textContent).toBe('Incomer detailsoff');
+  });
+
   it('shows each result setting beside its name; Values stays open while ticking, the other lists close on a choice', () => {
     const s = show({ colorBy: 'vd', outages: ['MDB-2'] });
     expect(tool('Values').textContent).toBe('Values3 shown');
@@ -131,7 +140,7 @@ describe('the SLD tab', () => {
 
   it('greys the result lists and Fit away from the system diagram', () => {
     show({ system: false });
-    for (const name of ['Values', 'Fault point', 'Colour by', 'Scenario', 'Fit']) { expect(tool(name).disabled, name).toBe(true); expect(tool(name).title, name).toBe('On the system diagram'); }
+    for (const name of ['Values', 'Incomer details', 'Fault point', 'Colour by', 'Scenario', 'Fit']) { expect(tool(name).disabled, name).toBe(true); expect(tool(name).title, name).toBe('On the system diagram'); }
     expect(tool('Export').disabled).toBe(false); // Export shows the system diagram first
   });
 

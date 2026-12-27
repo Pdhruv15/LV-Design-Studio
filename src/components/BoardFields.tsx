@@ -1,4 +1,5 @@
-import { BOARD_KINDS, INCOMER_DEVICES, PANEL_SECTIONS, RELAY_TYPES, SPD_TYPES, type Board, type IncomerDevice, type BuildingInfo, type EarthingPlan, type OtherBuilding } from '../types';
+import { BOARD_KINDS, INCOMER_DEVICES, PANEL_SECTIONS, RELAY_TYPES, SPD_TYPES, type Board, type IncomerDevice, type IncomerShows, type BuildingInfo, type EarthingPlan, type OtherBuilding } from '../types';
+import { panelItems } from '../model/incomerItems';
 import { othersKva } from '../model/existing';
 import { findFloor, floorList, levelKey } from '../model/levels';
 import { DEFAULT_TRANSFORMER_XR, GENERATOR_XD_SUBTRANSIENT_PCT, GENERATOR_XD_TRANSIENT_DEFAULT_PCT } from '../calc/electrical';
@@ -38,6 +39,18 @@ export default function BoardFields({ board, onChange, section, building, groups
     set('incomerBreaker', Object.values(p).some((v) => v !== undefined) ? p : undefined);
   };
   const inc = board.incomerBreaker;
+  // Incomer details: each tick is kept only where it differs from the board's default.
+  const items = panelItems(board), ownSet = board.protection?.irSetting;
+  const setShows = (patch: Partial<IncomerShows>) => {
+    const s = { ...board.incomerShows, ...patch };
+    set('incomerShows', Object.values(s).some((v) => v !== undefined) ? s : undefined);
+  };
+  const itemTick = (key: keyof typeof items, label: string) => (
+    <label className="row">
+      <input type="checkbox" checked={items[key]} onChange={(e) => setShows({ [key]: e.target.checked === panelItems({ ...board, incomerShows: undefined })[key] ? undefined : e.target.checked })} />
+      {label}
+    </label>
+  );
   const setEarth = (patch: Partial<NonNullable<Board['earthing']>>) => {
     const e = { ...board.earthing, ...patch };
     set('earthing', Object.values(e).some((v) => v !== undefined) ? e : undefined);
@@ -273,10 +286,33 @@ export default function BoardFields({ board, onChange, section, building, groups
         <>
           <fieldset className="relays">
             <legend>On the SLD</legend>
-            <label className="row">
-              <input type="checkbox" checked={board.instruments ?? isMain} onChange={(e) => set('instruments', e.target.checked === isMain ? undefined : e.target.checked)} />
-              Ammeter + voltmeter with selector switches, R-Y-B lamps
+            {!shortCircuit && <>
+            <label className="row" title="Draws the items below at this panel's incomer. The BOQ counts them either way.">
+              <input type="checkbox" checked={board.incomerShows?.show !== false} onChange={(e) => setShows({ show: e.target.checked ? undefined : false })} />
+              <b>Incomer details</b>
             </label>
+            {itemTick('amps', 'Ammeters, one for each phase (A A A)')}
+            {itemTick('lamps', 'Phase lamps (R Y B)')}
+            {itemTick('trips', 'Protection (OC SC EF)')}
+            {itemTick('meter', 'Check meter (kWh)')}
+            {items.meter && <div className="earth-kv"><label>CT ratio <input value={board.protection?.ctRatio ?? ''} placeholder={board.supply?.ctRatio ?? 'e.g. 1600/5A'} onChange={(e) => setProt({ ctRatio: e.target.value || undefined })} /></label></div>}
+            <label className="row" title="Power meter on the incomer, linked to the BMS — one per incomer on a mains / generator changeover; counted in the BOQ">
+              <input type="checkbox" checked={!!board.pmu} onChange={(e) => set('pmu', e.target.checked || undefined)} />
+              Power meter (PMU) to BMS
+            </label>
+            {itemTick('volts', 'Voltmeter with selector switch (V SS)')}
+            <label className="row">
+              <input type="checkbox" checked={!!board.spd} onChange={(e) => set('spd', e.target.checked ? (isMain ? 'T1+2' : 'T2') : undefined)} />
+              Surge protection (SPD)
+            </label>
+            {board.spd && <div className="earth-kv"><label>SPD type <select value={board.spd} onChange={(e) => set('spd', e.target.value as Board['spd'])}>{SPD_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</select></label></div>}
+            <label className="row" title={ownSet === undefined && board.supply?.irSetting ? 'From the incoming supply data' : undefined}>
+              <input type="checkbox" checked={!!(ownSet ?? board.supply?.irSetting)} disabled={ownSet === undefined && !!board.supply?.irSetting} onChange={(e) => setProt({ irSetting: e.target.checked ? 1 : undefined })} />
+              Breaker setting (SET)
+            </label>
+            {!!(ownSet ?? board.supply?.irSetting) && <div className="earth-kv"><label>Set at (× In) <input inputMode="decimal" value={ownSet ?? ''} placeholder={String(board.supply?.irSetting ?? '')} onChange={(e) => setProt({ irSetting: numOrU(e.target.value) })} /></label></div>}
+            <p className="m">The breaker with its rating and setting, and the interlock, stay when the switch is off.</p>
+            </>}
             {PANEL_SECTIONS.map((x) => (
               <label key={x.value} className="row" title="Drawn as a labelled section beside the busbar on the board sheet">
                 <input type="checkbox" checked={!!board.sections?.includes(x.value)}
@@ -284,10 +320,6 @@ export default function BoardFields({ board, onChange, section, building, groups
                 {x.label}
               </label>
             ))}
-            <label className="row" title="Power meter on the incomer, linked to the BMS — one per incomer on a mains / generator changeover; counted in the BOQ">
-              <input type="checkbox" checked={!!board.pmu} onChange={(e) => set('pmu', e.target.checked || undefined)} />
-              Power meter (PMU) to BMS
-            </label>
             <label className="row">
               <input type="checkbox" checked={board.earthing?.show ?? earthDefault} onChange={(e) => setEarth({ show: e.target.checked === earthDefault ? undefined : e.target.checked })} />
               Earth pit detail{!isMain && ' (main boards only)'}

@@ -206,7 +206,7 @@ describe('board rows of the SLD legend', () => {
 describe('changeover incomer symbols', () => {
   const brk = { ratingA: 1600, device: 'ACB' as const, drawOut: true };
   const draw = (pmu: boolean, spd?: 'T2') => renderToStaticMarkup(
-    <svg><ChangeoverIncomers x={100} genX={300} headY={0} busY={300} kva={500} mains={brk} generator={brk} instruments pmu={pmu} spd={spd} /></svg>
+    <svg><ChangeoverIncomers x={100} genX={300} headY={0} busY={300} kva={500} mains={brk} generator={brk} items={{ amps: true, lamps: true, volts: true, trips: true }} pmu={pmu} spd={spd} /></svg>
   );
 
   it('draws the PMU from board.pmu as the library symbol, one per incomer', () => {
