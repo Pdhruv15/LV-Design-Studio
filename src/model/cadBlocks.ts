@@ -82,7 +82,7 @@ export function placed(it: SketchItem, k: number, a: number, to: Pt): SketchItem
   if (it.look) out.look = Object.fromEntries(Object.entries(it.look).map(([key, v]) => [key, typeof v === 'number' && key !== 'decimals' ? v * k : v])) as typeof it.look;
   if (a) {
     if (it.kind === 'arc') { out.a0 = (it.a0 ?? 0) + a; out.a1 = (it.a1 ?? 0) + a; }
-    if (it.kind === 'text' || it.kind === 'mtext' || it.kind === 'insert') out.rot = (it.rot ?? 0) + a;
+    if (it.kind === 'text' || it.kind === 'mtext' || it.kind === 'insert' || it.kind === 'attdef') out.rot = (it.rot ?? 0) + a;
     if (it.kind === 'dim' && it.dir !== undefined) out.dir = it.dir + a;
   }
   return out;
