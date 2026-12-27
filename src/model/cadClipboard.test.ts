@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../data/sampleProject';
 import { clipPayload, clipText, lowerLeft, parseClip, pastedItems, withPasted } from './cadClipboard';
+import { groupItems, groupsOf } from './cadGroups';
 import { layerFileOf } from './cadLayerState';
 import { layerStylesOf, withLayerStyle } from './cadLayerStyle';
 import { addSketch, sketchOf } from './cadSketch';
@@ -203,5 +204,30 @@ describe('Design CAD clipboard: loaded .lin linetypes across projects', () => {
     const base = clipPayload({ ...p0, cadLinetypes: [customA] }, 'GF.dwg', [{ id: 'S1', kind: 'line', layer: 'LV-SKETCH', pts: [[0, 0], [10, 0]], lt: 'FENCE_A' }], [0, 0], MM);
     expect('error' in parseClip(JSON.stringify({ ...base, linetypes: [{ name: 'BAD:NAME', pattern: [6, -3] }] }))).toBe(true);
     expect('error' in parseClip(JSON.stringify({ ...base, linetypes: undefined }))).toBe(true);
+  });
+});
+
+describe('Design CAD clipboard: object groups', () => {
+  it('preserves whole groups as fresh groups on paste and omits partial groups', () => {
+    const { p: base, items } = drawn([line, circle, text]);
+    const grouped = groupItems(base, 'GF.dwg', [items[0].id, items[1].id]).project;
+
+    // Whole group copied -> pasted copy gets its own new group (*A2 in same file, *A1 in another file).
+    const fullClip = roundTrip(clipText(clipPayload(grouped, 'GF.dwg', sketchOf(grouped, 'GF.dwg'), [0, 0], MM)));
+    expect(fullClip.groups).toEqual([[0, 1]]);
+    const sameFile = withPasted(grouped, 'GF.dwg', fullClip, pastedItems(fullClip, 'GF.dwg', MM, [100, 0]).items).project;
+    expect(groupsOf(sameFile, 'GF.dwg')).toEqual([
+      { name: '*A1', members: ['S1', 'S2'] },
+      { name: '*A2', members: ['S4', 'S5'] }
+    ]);
+
+    // Partial group copied -> no group entry in clipboard.
+    const partial = clipPayload(grouped, 'GF.dwg', [items[0], items[2]], [0, 0], MM);
+    expect(partial.groups).toBeUndefined();
+
+    // Rejects damaged group indices.
+    expect('error' in parseClip(JSON.stringify({ ...fullClip, groups: [[0]] }))).toBe(true);
+    expect('error' in parseClip(JSON.stringify({ ...fullClip, groups: [[0, 99]] }))).toBe(true);
+    expect('error' in parseClip(JSON.stringify({ ...fullClip, groups: [[0, 1], [1, 2]] }))).toBe(true);
   });
 });
