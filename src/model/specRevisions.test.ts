@@ -3,6 +3,7 @@ import { sampleProject } from '../data/sampleProject';
 import * as specDocMod from './specDoc';
 import { addClause, removeClause, specFields, specRevisionRows, specStamp, specView, withSectionIncluded, type SpecDoc, type SpecSection } from './specDoc';
 import { addParam, withParam } from './specParams';
+import { setStyle } from './specStyle';
 import { changeRows, changedSinceIssue, issueRevision, marksOf, nextRevisionId, revisionIdError, snapshot, specChanges, withdrawLast, withMarks, SPEC_MARKS } from './specRevisions';
 
 const sec = (clauses: SpecSection['clauses']): SpecSection => ({ id: 'S1', title: 'Boards', included: true, clauses });
@@ -437,5 +438,12 @@ describe('specification revisions — live clause references', () => {
     // a deleted clause is listed by words, not by the parameter's id
     const gone = { ...issued, sections: [sec([])] };
     expect(changeRows(gone, specView(gone, sampleProject), specChanges(gone, sampleProject), sampleProject).map((r) => r.text)).toEqual(['Outdoor equipment shall suit [design parameter].']);
+  });
+
+  it('a document style change after an issued revision gives no change', () => {
+    const styled = setStyle(a, { font: 'Cambria', textPt: 11, line: 1.4, title: 'capitals-line', headPt: 12, noMm: 16, tableHead: 'grey' });
+    expect(changedSinceIssue(styled, sampleProject)).toBe(false);
+    expect(specChanges(styled, sampleProject).count).toBe(0);
+    expect(changeRows(styled, specView(styled, sampleProject), undefined, sampleProject)).toEqual([]);
   });
 });

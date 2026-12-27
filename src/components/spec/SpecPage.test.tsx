@@ -1806,3 +1806,132 @@ describe('Specification page — design parameters', () => {
     expect(lines()[0].textContent).not.toContain(`param.${id}`);
   });
 });
+
+describe('Specification page — document styles', () => {
+  const selectOf = (label: string) => document.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!;
+  const choose = (label: string, value: string) => act(() => {
+    const el = selectOf(label);
+    el.value = value;
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  const sampleBox = () => document.querySelector<HTMLDivElement>('div[aria-label="Sample of the style"]')!;
+
+  it('opens the card, updates the document and sample for each select, resets to Standard, and uses one undo step per change', () => {
+    const steps: (boolean | undefined)[] = [];
+    const renderTracked = (p: Project) => {
+      last = p;
+      act(() => root.render(<SpecPage project={p} onChange={(x, step) => { steps.push(step); changes++; renderTracked(x); }} onStatus={(m) => status.push(m)} onUndo={undo} />));
+    };
+    renderTracked(sampleProject);
+
+    // Without a style, the page has no inline style attribute and no spx-sty classes
+    const editorPaper = document.querySelector<HTMLDivElement>('.spx-paper')!;
+    expect(editorPaper.getAttribute('style')).toBeNull();
+    expect(editorPaper.className).toBe('spx-paper');
+
+    tabTo('Specification');
+    const btn = tool('Document styles');
+    expect(btn.getAttribute('aria-pressed')).toBe('false');
+    expect(document.querySelector('section[aria-label="Document styles"]')).toBeNull();
+
+    // Open card; Esc closes it; reopen
+    act(() => btn.click());
+    expect(btn.getAttribute('aria-pressed')).toBe('true');
+    const card = document.querySelector<HTMLElement>('section[aria-label="Document styles"]')!;
+    expect(card).not.toBeNull();
+    expect(sampleBox().textContent).toContain('4 LV switchboards');
+    expect(sampleBox().textContent).toContain('4.1.1');
+    expect(sampleBox().textContent).toContain('Frequency');
+    expect(selectOf('Style').value).toBe('standard');
+    expect(selectOf('Style').querySelector<HTMLOptionElement>('option[value="office"]')!.disabled).toBe(true);
+    expect(selectOf('Style').querySelector<HTMLOptionElement>('option[value="custom"]')!.disabled).toBe(true);
+    const stdBtn = [...card.querySelectorAll<HTMLButtonElement>('.spx-blk-tools button')].find((b) => b.textContent === 'Standard (as today)')!;
+    expect(stdBtn.disabled).toBe(true);
+
+    act(() => { card.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+    expect(document.querySelector('section[aria-label="Document styles"]')).toBeNull();
+    act(() => tool('Document styles').click());
+
+    // Change each select: each is one undo step (step === true) and updates both doc.setup.style and sample
+    steps.length = 0;
+    choose('Text size', '11');
+    choose('Line spacing', '1.4');
+    choose('Section title', 'capitals-line');
+    choose('Clause headings', '12');
+    choose('Number column', '16');
+    choose('Table heading', 'grey');
+    expect(steps).toEqual([true, true, true, true, true, true]);
+    expect(spec().setup?.style).toEqual({ textPt: 11, line: 1.4, title: 'capitals-line', headPt: 12, noMm: 16, tableHead: 'grey' });
+    expect(selectOf('Style').value).toBe('custom');
+    expect(sampleBox().classList.contains('spx-sty-cap')).toBe(true);
+    expect(sampleBox().classList.contains('spx-sty-th')).toBe(true);
+    expect(sampleBox().querySelector('h5.spx-sty-sn')).not.toBeNull();
+    expect(sampleBox().style.getPropertyValue('--spx-line')).toBe('1.4');
+    expect(sampleBox().style.getPropertyValue('--spx-text')).toBe('13.6px');
+    expect(sampleBox().style.getPropertyValue('--spx-head')).toBe('14.9px');
+    expect(sampleBox().style.getPropertyValue('--spx-no')).toBe('68.4px');
+
+    // Main page on Home follows the style too
+    tabTo('Home');
+    const styledPaper = document.querySelector<HTMLDivElement>('.spx-paper')!;
+    expect(styledPaper.classList.contains('spx-sty-cap')).toBe(true);
+    expect(styledPaper.classList.contains('spx-sty-th')).toBe(true);
+    expect(styledPaper.style.getPropertyValue('--spx-line')).toBe('1.4');
+
+    // Standard (as today) drops the style and setup
+    tabTo('Specification');
+    const resetBtn = [...document.querySelectorAll<HTMLButtonElement>('section[aria-label="Document styles"] .spx-blk-tools button')].find((b) => b.textContent === 'Standard (as today)')!;
+    expect(resetBtn.disabled).toBe(false);
+    act(() => resetBtn.click());
+    expect(spec().setup).toBeUndefined();
+    expect(selectOf('Style').value).toBe('standard');
+    expect(sampleBox().style.length).toBe(0);
+    expect(sampleBox().classList.contains('spx-sty-cap')).toBe(false);
+  });
+
+  it('saves as office style and applies it in another specification', () => {
+    render(sampleProject);
+    tabTo('Specification');
+    act(() => tool('Document styles').click());
+    choose('Text size', '11');
+    choose('Table heading', 'grey');
+    const saveBtn = [...document.querySelectorAll<HTMLButtonElement>('section[aria-label="Document styles"] .spx-blk-tools button')].find((b) => b.textContent === 'Save as my office style')!;
+    act(() => saveBtn.click());
+    expect(status[status.length - 1]).toBe('Saved as your office style — choose it under Style in any project');
+    expect(selectOf('Style').value).toBe('office');
+
+    // Unmount and open another project without a style, then choose My office style
+    act(() => root.unmount());
+    root = createRoot(host);
+    render({ ...sampleProject, id: 'other-project', name: 'Other Tower', spec: undefined });
+    tabTo('Specification');
+    act(() => tool('Document styles').click());
+    expect(selectOf('Style').value).toBe('standard');
+    expect(selectOf('Style').querySelector<HTMLOptionElement>('option[value="office"]')!.disabled).toBe(false);
+    choose('Style', 'office');
+    expect(spec().setup?.style).toEqual({ textPt: 11, tableHead: 'grey' });
+    expect(selectOf('Style').value).toBe('office');
+  });
+
+  it('lists a document font that is not on this computer with a note, and Default page setup keeps the style', () => {
+    const doc = { ...starterSpec(sampleProject), setup: { paper: 'A3' as const, style: { font: 'Cambria', textPt: 11.5 } } };
+    render({ ...sampleProject, spec: doc });
+    tabTo('Specification');
+    act(() => tool('Document styles').click());
+
+    // Cambria is not in fontsHere() (Arial only in jsdom), so it is listed with the note
+    const fontOpts = [...selectOf('Font').options].map((o) => o.textContent);
+    expect(fontOpts).toEqual(['Arial', 'Cambria (not on this computer)']);
+    expect(selectOf('Font').value).toBe('Cambria');
+    expect(document.querySelector('section[aria-label="Document styles"]')!.textContent).toContain('The PDF prints in Arial on this computer. The Word file keeps Cambria.');
+    // Out-of-list stored value (11.5 pt) is inserted in order
+    const sizeOpts = [...selectOf('Text size').options].map((o) => o.value);
+    expect(sizeOpts).toEqual(['9', '9.5', '10', '10.5', '11', '11.5', '12']);
+
+    // Default page setup resets paper but keeps style, then becomes disabled
+    expect(tool('Default page setup').disabled).toBe(false);
+    press('Default page setup');
+    expect(spec().setup).toEqual({ style: { font: 'Cambria', textPt: 11.5 } });
+    expect(tool('Default page setup').disabled).toBe(true);
+  });
+});

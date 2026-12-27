@@ -6,7 +6,8 @@ import { addDetail, specView, withInfo, withSetup, type SpecDoc } from '../model
 import { starterSpec } from '../model/specStarter';
 import type { Project } from '../types';
 import { CATALOGUE, unavailable } from '../components/docs/exportCatalogue';
-import { buildSpecHtml, missingList, specPlainText } from './specReport';
+import { buildSpecHtml, missingList, specPlainText, styleCss } from './specReport';
+import { setStyle } from '../model/specStyle';
 import { buildSpecDocx } from './specWord';
 
 const bare: Project = { ...sampleProject, boards: sampleProject.boards.map((b) => ({ ...b, busbarMaterial: undefined, ipRating: undefined })), lightning: undefined, earthingPlan: undefined };
@@ -429,5 +430,97 @@ describe('specification — design parameters in PDF', () => {
     expect(cover).not.toContain('50 °C');
     expect(html).toContain('<span>1.1</span><span>Suit 50 °C, altitude <span class="req">DATA REQUIRED: Altitude above sea level</span>, old <span class="req">DATA REQUIRED: design parameter</span>.</span>');
     expect(html.match(/#[0-9a-f]{3,6}\b/gi)!.every((c) => /^#000$/i.test(c))).toBe(true);
+  });
+});
+
+describe('specification — document styles in PDF', () => {
+  const sample: SpecDoc = {
+    title: 'Electrical specification',
+    setup: { cover: { on: true }, contents: { on: true, headings: true } },
+    sections: [
+      { id: 'S1', title: 'LV switchboards', included: true, clauses: [
+        { id: 'C1', kind: 'heading', text: 'General' },
+        { id: 'C2', kind: 'heading', text: 'Ratings', level: 1 },
+        { id: 'C3', kind: 'clause', text: 'Main clause.' },
+        { id: 'C4', kind: 'clause', text: 'Item a.', level: 1 },
+        { id: 'C5', kind: 'clause', text: 'Item i.', level: 2 },
+        { id: 'C6', kind: 'table', text: 'Boards', table: { rows: [['Board', 'Rating'], ['MDB-1', '1600 A']] } },
+        { id: 'C7', kind: 'table', text: 'Wide', table: { rows: [Array.from({ length: 11 }, (_, i) => `C${i}`), Array.from({ length: 11 }, (_, i) => `V${i}`)] } }
+      ] },
+      { id: 'S2', title: 'Schedule', included: true, appendix: true, clauses: [{ id: 'A1', kind: 'clause', text: 'Appendix clause.' }] }
+    ]
+  };
+
+  it('no style gives byte-for-byte the same HTML as style: {} and adds none of the new rules', () => {
+    const plain = buildSpecHtml(sampleProject, sample);
+    const empty = buildSpecHtml(sampleProject, { ...sample, setup: { ...sample.setup, style: {} } });
+    expect(plain).toBe(empty);
+    expect(styleCss({})).toBe('');
+    expect(plain).not.toContain('h2.sn');
+    expect(plain).not.toContain('#d9d9d9');
+    expect(plain).not.toContain('text-transform: uppercase; letter-spacing: .03em');
+  });
+
+  it('applies each setting cleanly without long decimals, and wide tables keep 6.5pt', () => {
+    const styled = setStyle(sample, { font: 'Cambria', textPt: 11, line: 1.4, headPt: 12, title: 'capitals-line', noMm: 16, tableHead: 'grey' });
+    const html = buildSpecHtml(sampleProject, styled);
+    // Font in body and @page header/footer boxes; revision triangle font stays Arial
+    expect(html).toContain('font-family: "Cambria", Arial, sans-serif;');
+    expect(html).toContain('font: 8pt "Cambria", Arial, sans-serif;');
+    // Sizes and line spacing without long decimals
+    expect(html).toContain('font-size: 11pt; line-height: 1.4;');
+    expect(html).toContain('figure.blk figcaption, table.tb:not(.wide) { font-size: 9.5pt; }');
+    expect(html).toContain('ol.contents li.l2, table.info { font-size: 10pt; }');
+    expect(html).toContain('h2 { font-size: 13.5pt; }');
+    expect(html).toContain('.cl.h { font-size: 12pt; }');
+    expect(html).toContain('.cl.h.l1 { font-size: 11.5pt; }');
+    // Wide table rule still holds 6.5pt and is excluded from the table.tb override
+    expect(html).toContain('table.tb.wide { font-size: 6.5pt; }');
+    expect(html).toContain('<table class="tb wide">');
+    // Number column
+    expect(html).toContain('.cl, .cl.h.l1 { grid-template-columns: 16mm 1fr; }');
+    expect(html).toContain('.cl.l1 { margin-left: 16mm; }');
+    expect(html).toContain('.cl.l2 { margin-left: calc(16mm + 28px); }');
+    expect(html).toContain('figure.blk { margin-left: calc(16mm + 4px); }');
+    // Capitals + line under, numbered section title in number column, appendix stays one text
+    expect(html).toContain('h2 { text-transform: uppercase; letter-spacing: .03em; margin-bottom: 3mm; }');
+    expect(html).toContain('h2:not(.cld) { border-bottom: 0.75pt solid #000; padding-bottom: 2mm; }');
+    expect(html).toContain('h2.sn { display: grid; grid-template-columns: 16mm 1fr; gap: 4px; }');
+    expect(html).toContain('<h2 class="sn"><span>1</span><span>LV switchboards</span></h2>');
+    expect(html).toContain('<h2>Appendix A — Schedule</h2>');
+    // Grey table heading with exact print color adjust
+    expect(html).toContain('table.tb th, table.rev th { background: #d9d9d9; -webkit-print-color-adjust: exact; print-color-adjust: exact; }');
+    // No long decimals
+    expect(styleCss({ textPt: 10.5 - 0.1 })).not.toMatch(/\d+\.\d{4,}/);
+  });
+
+  it('clause headings print at the size the card shows, also when only the text size is changed', () => {
+    const css = styleCss({ textPt: 10 });
+    expect(css).toContain('font-size: 10pt;');
+    expect(css).toContain('.cl.h { font-size: 10.5pt; }');
+    expect(css).toContain('.cl.h.l1 { font-size: 10pt; }');
+    expect(styleCss({ font: 'Cambria' })).not.toContain('.cl.h');
+  });
+
+  it('a font name with a quote or </style> never reaches the HTML', () => {
+    const bad1 = buildSpecHtml(sampleProject, { ...sample, setup: { ...sample.setup, style: { font: 'Bad"Font' } } });
+    const bad2 = buildSpecHtml(sampleProject, { ...sample, setup: { ...sample.setup, style: { font: 'X</style><script>alert(1)</script>' } } });
+    expect(bad1).toBe(buildSpecHtml(sampleProject, sample));
+    expect(bad2).toBe(buildSpecHtml(sampleProject, sample));
+    expect(bad2).not.toContain('<script>');
+    expect(styleCss({ font: 'Bad"</style>' })).toBe('');
+  });
+
+  it('revision cloud on a title still wins over the capitals-line rule', () => {
+    const revA = issueRevision(sample, { id: 'A', description: 'Issued' }, new Date('2026-10-01T08:00:00Z'));
+    const renamed: SpecDoc = {
+      ...revA,
+      sections: [ { ...revA.sections[0], title: 'Main switchboards' }, revA.sections[1] ]
+    };
+    const styledCloud = setStyle(withMarks(renamed, { cloud: true, highlight: false }), { title: 'capitals-line' });
+    const html = buildSpecHtml(sampleProject, styledCloud);
+    expect(html).toContain('<h2 class="sn cld"><span><svg class="rv"');
+    expect(html).toContain('</span><span>Main switchboards</span></h2>');
+    expect(html).toContain('h2:not(.cld) { border-bottom: 0.75pt solid #000; padding-bottom: 2mm; }');
   });
 });

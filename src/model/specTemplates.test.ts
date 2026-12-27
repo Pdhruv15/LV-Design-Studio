@@ -102,6 +102,16 @@ describe('specification templates — using one in another document', () => {
     expect(r.doc.info!.details!.map((d) => d.name)).toEqual(['authority', 'Plot number']);
     expect(r.doc.sections[1].clauses[1].text).toContain('{{detail.D1}}'); // Authority → the document's own "authority"
   });
+
+  it('a whole specification template carries the document style', () => {
+    const styledDoc: SpecDoc = { ...doc, setup: { ...doc.setup, style: { font: 'Cambria', textPt: 11, title: 'capitals-line', tableHead: 'grey' } } };
+    const t = templateOf(styledDoc, 'spec', 'Styled office', {}, when)!;
+    expect(t.setup?.style).toEqual({ font: 'Cambria', textPt: 11, title: 'capitals-line', tableHead: 'grey' });
+    saveTemplates([t]);
+    expect(loadTemplates()[0].setup?.style).toEqual({ font: 'Cambria', textPt: 11, title: 'capitals-line', tableHead: 'grey' });
+    const applied = applyTemplate(other, t).doc;
+    expect(applied.setup?.style).toEqual({ font: 'Cambria', textPt: 11, title: 'capitals-line', tableHead: 'grey' });
+  });
 });
 
 describe('specification templates — the library and the file', () => {
