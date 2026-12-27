@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { blockStandIn, drawnFromPieces, standInHandle, standInsFor, takeOverNote, takeOverSummary, type BlockInfo } from './cadTakeOver';
-import { expandInsert } from './cadBlocks';
+import { describe, expect, it, vi } from 'vitest';
+import { blockStandIn, defsWithDrawingBlocks, drawnFromPieces, missingBlockHandles, standInHandle, standInsFor, takeOverNote, takeOverSummary, type BlockInfo } from './cadTakeOver';
+import { attributePlacements, expandInsert } from './cadBlocks';
 import { gripMoved, gripsOf } from './cadEdit';
 import { placedLines } from './cadHatch';
 import { linetypeIdOf, lineweightOf } from './cadLayerStyle';
@@ -251,5 +251,37 @@ describe('blockStandIn: a block of the opened drawing as one app block', () => {
     const mine = blockStandIn('3A', info(), [])!.def;
     expect(blockStandIn('3B', info(), [{ ...mine, name: 'db-sym', items: mine.items.map((x, i) => ({ ...x, id: `p${i}`, pts: x.pts.map(([a, b]) => [a + 1e-9, b] as [number, number]) })) }])!.def.name).toBe('db-sym');
     expect(blockStandIn('3B', info(), [{ ...mine, items: mine.items.slice(1) }])).toBeNull();
+  });
+});
+
+describe('missingBlockHandles & defsWithDrawingBlocks: opened-drawing blocks not in project defs', () => {
+  const att = { s: { layer: '0' }, tag: 'CCT', prompt: 'Circuit?', text: 'L1', at: [150, 0] as P2, h: 50, rot: 0, invisible: false, constant: false, preset: false, verify: false };
+  const bi: BlockInfo = { name: 'L1', at: [0, 0], sx: 1, sy: 1, rot: 0, flipped: false, rows: 1, cols: 1, base: [0, 0], s: { layer: 'E-LIGHT' }, items: [{ layer: '0', kind: 'line', a: [0, 0], b: [10, 0] }], attdefs: [att], attribs: [] };
+
+  it('skips reading drawing blocks when every inserted block is already defined', () => {
+    const blocks = vi.fn(() => [{ block: 'L1', handle: 'A1' }]);
+    const ins = { id: 'S1', kind: 'insert' as const, layer: 'E-LIGHT', pts: [[0, 0] as P2], block: 'L1' };
+    expect(missingBlockHandles([ins], [{ name: 'l1', items: [] }], blocks)).toEqual([]);
+    expect(blocks).not.toHaveBeenCalled();
+  });
+
+  it('finds one handle per missing block (case-insensitive) and builds defs whose ATTDEFs place insert attributes', () => {
+    const ins = { id: 'S1', kind: 'insert' as const, layer: 'E-LIGHT', pts: [[5000, 3000] as P2], block: 'l1', attrs: { CCT: 'DB1/C2' } };
+    expect(missingBlockHandles([ins, { ...ins, id: 'S2', block: 'MISSING' }], [], () => [{ block: 'L1', handle: 'H1' }, { block: 'L1', handle: 'H2' }])).toEqual(['H1']);
+    const merged = defsWithDrawingBlocks([], { H1: bi }, 4);
+    expect(merged.map((d) => d.name)).toEqual(['L1']);
+    expect(attributePlacements(ins, merged).map((p) => [p.ad.tag, p.value, p.at.pts[0]])).toEqual([['CCT', 'DB1/C2', [5150, 3000]]]);
+    // Existing app definitions are never overwritten.
+    const existing = [{ name: 'L1', items: [] }];
+    expect(defsWithDrawingBlocks(existing, { H1: bi }, 4)).toBe(existing);
+  });
+});
+
+describe('attributePlacements on a turned insert', () => {
+  it('turns the attribute text with the block, not only its position', () => {
+    const def = { name: 'L1', items: [{ id: 'a1', kind: 'attdef' as const, layer: '0', pts: [[100, 0] as P2], tag: 'CCT', text: 'L1', h: 50 }] };
+    const [got] = attributePlacements({ id: 'S1', kind: 'insert', layer: 'E', pts: [[0, 0]], block: 'L1', rot: Math.PI / 2 }, [def]);
+    expect(got.at.rot).toBeCloseTo(Math.PI / 2);
+    expect(got.at.pts[0][1]).toBeCloseTo(100);
   });
 });
