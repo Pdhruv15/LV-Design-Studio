@@ -43,19 +43,19 @@ describe('figures on a sheet that draws part of the network', () => {
     const all = sizeRiser(project, project.busRisers![0]);
     const t = await texts(0);
     expect(t).toContain(`${all.feederBreakerA} A TP ACB`);
-    expect(t.some((x) => x.startsWith(`Riser 1 · ${all.type!.ratingA} A Cu Busway`))).toBe(true);
-    expect(t.some((x) => x.includes(`Ib ${all.designA.toFixed(1)} A`) && x.endsWith('6 tap-offs'))).toBe(true);
+    expect(t.some((x) => x.startsWith(`${all.type!.ratingA} A TPN+E Cu BUSWAY`))).toBe(true);
+    expect(t.some((x) => x.includes(`Ib ${all.designA.toFixed(0)} A`) && x.endsWith('6 tap-offs'))).toBe(true);
   });
 
   it('prints the riser\'s demand after its own diversity, as its current', async () => {
     const r = { ...project.busRisers![0], diversity: 0.5 };
     const t = await texts(0, { ...project, busRisers: [r] });
     const z = sizeRiser(project, r);
-    expect(t.some((x) => x.includes(`MD ${z.demandKw.toFixed(1)} kW · Ib ${z.designA.toFixed(1)} A`))).toBe(true);
+    expect(t.some((x) => x.includes(`MDL ${z.demandKw.toFixed(2)} kW · Ib ${z.designA.toFixed(0)} A`))).toBe(true);
   });
 
   it('gives a main board the same earth pits on its own sheet as in the whole project', async () => {
-    const two = { ...project, boards: [{ ...boards[0], id: 'MDB-0' }, ...boards] } as Project;
+    const two = { ...project, busRisers: [], boards: [{ ...boards[0], id: 'MDB-0' }, ...boards] } as Project;
     const own = earthingLayout(two), pit = own.pits.find((p) => p.itemKey === 'lv:MDB')!.id;
     expect(await texts(0, two)).toContain(pit);
   });

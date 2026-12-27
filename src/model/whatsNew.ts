@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.681', date: '2026-12-27',
+    items: [
+      { title: 'SLD sheets: a busbar riser goes up through the floors', text: 'The sheet of a panel that feeds a busbar riser has the panel at the foot and the riser going up from it, floor by floor, with levels, fire barriers, tap-off units and floor boards. When the height is used it goes on in the next column, joined by a dashed link. About 20 floors fit on A3 and 30 on A2. The devices come from the symbol library. A sheet that also draws another board in full, and sheets issued before, keep their drawing.' },
+      { title: 'SLD sheets: riser load beside the drawing', text: 'The side column of a busbar riser sheet lists its connected load, diversity, maximum demand, current and busway loading.' }
+    ]
+  },
+  {
     version: '2.680', date: '2026-12-27',
     items: [
       { title: 'Specification: clause references', text: 'The References tab beside Sections, or Clause reference on the Insert tab, puts in “clause 4.2.1”, “Table 1” or “section 4”, and the number follows when clauses move, on the page, in the PDF and in the Word file. Find the clause by its number or words. If the clause is deleted or its section is not included, the place prints REFERENCE REQUIRED and Check specification lists it. Export Word and Export PDF are now on the File, Specification and Review tabs only.' }
