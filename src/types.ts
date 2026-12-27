@@ -1095,6 +1095,8 @@ export interface Project {
   cadMleaderStyles?: import('./model/cadStyles').CadStyles<import('./model/cadStyles').CadMleaderStyle>;
   /** The drawing's own blocks (BLOCK), per drawing file: each a name and the drawn objects it is made of (src/model/cadBlocks.ts). */
   cadBlockDefs?: import('./model/cadBlocks').CadBlockTable[];
+  /** Object groups (GROUP / UNGROUP), per drawing file: named collections of drawn object ids (src/model/cadGroups.ts). */
+  cadGroups?: import('./model/cadGroups').CadGroupTable[];
   /** How drawn points are shown (PTYPE): their shape and size (src/model/cadPoints.ts); left out: a dot, 5 % of the view. */
   cadPointStyle?: import('./model/cadPoints').PointStyle;
   cadLayerStyle?: Record<string, Record<string, import('./model/cadLayerStyle').LayerStyle>>;
