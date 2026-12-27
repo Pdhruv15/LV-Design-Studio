@@ -18,7 +18,7 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.682', date: '2026-12-27',
+    version: '2.683', date: '2026-12-27',
     items: [
       { title: 'SLD sheets: a long busbar goes on in a second row', text: 'The sheet of one board whose ways do not fit its paper in one row (A3 on Auto) draws the busbar in rows, joined by a dashed link that names the ways it goes on to. Its supply stands on the centre of the busbar. Boards that fit keep one row, and sheets already issued keep their drawing.' },
       { title: 'System diagram: a new ATS symbol', text: 'Two switches with a mechanical interlock in a dotted box, marked NORMAL SUPPLY and EMERGENCY SUPPLY in full. It comes from the symbol library, so every SLD and legend shows it.' },
