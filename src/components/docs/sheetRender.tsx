@@ -22,6 +22,7 @@ import { cableRefsUsed } from '../../model/cableRefs';
 import { safeFileName, saveBinary, savePdf } from '../../util/files';
 import type { SaveValues } from '../../model/outputRoles';
 import { SHEET_MM } from '../../docs/sldSheet';
+import { boardRowsOn } from '../../docs/boardRowsFit';
 import { riserSheetOn } from '../../docs/riserSheetFit';
 import { riserSheetSummary } from '../../diagram/riserSheet';
 import SystemDiagram, { LegendSvg, type ShownPart } from '../SystemDiagram';
@@ -91,6 +92,8 @@ export async function renderSheet(project: Project, set: DrawingSet, s: DrawingS
     // main board as its name with the sheet it is drawn on.
     const riser = riserSheetOn(project, set, s, cableRefs);
     if (riser) return { svg: riser.drawing.svg, w: riser.drawing.w, h: riser.drawing.h, paper: riser.size, notes: ['FLOOR HEIGHTS ARE NOT DRAWN TO SCALE.'] };
+    const rows = boardRowsOn(project, set, s, cableRefs);
+    if (rows) return { svg: rows.drawing.svg, w: rows.drawing.w, h: rows.drawing.h, paper: rows.size };
     const mv = isMvView(s);
     const drawing = drawnProject(project, set, s);
     const full = evaluateProject(project);
@@ -202,6 +205,7 @@ export async function sheetHtml(project: Project, set: DrawingSet, s: DrawingShe
     for (const d of drawings) for (const id of d.oneWayDbs ?? []) { const f = project.feeders.find((x) => x.feedsBoardId === id), b = project.boards.find((x) => x.id === id); if (f && b) every.elsewhere![f.id] = boardSymbolOf(project, b); }
     const up = drawings.find((d) => d.riserUp);
     if (up) { every.riserUp = up.riserUp; every.pitsToo = drawings.some((d) => !d.riserUp && d.boards.some((b) => !b.upstreamId)); }
+    if (drawings.some((d) => d.busRows)) every.rowsToo = true;
     const labels = project.drawing?.legend === false ? [] : legendEntries(every).map((e) => e.label);
     const innerOf = (size: SheetSize) => SHEET_MM[size].w - 30 - 6 - 4;
     const tall = legendHeightMm(labels, innerOf('A3'), tm, stripColumns(innerOf('A3'))) > 0.5 * (SHEET_MM.A3.h - 70);
@@ -212,7 +216,8 @@ export async function sheetHtml(project: Project, set: DrawingSet, s: DrawingShe
     return { html: buildSldSheetHtml(project, '', size, info), size, fits: true, columnFits: true, refs: false, svg: '', legendSvg, info };
   }
   const mode = s.cableLabels ?? project.drawing?.cableLabels ?? 'auto';
-  let refs = mode === 'ref' && s.kind === 'system';
+  // A busbar too wide for its paper is a crowded sheet: cable numbers.
+  let refs = s.kind === 'system' && (mode === 'ref' || (mode === 'auto' && !!drawnProject(project, set, s).busRows));
   let r = await renderSheet(project, set, s, run, refs);
   if (!r) return undefined;
   // With a legend sheet in the set, the SLD and board sheets refer to it instead of carrying a legend and abbreviations.
@@ -238,7 +243,7 @@ export async function sheetHtml(project: Project, set: DrawingSet, s: DrawingShe
   // A paper with a whole-border template offers the border's drawing area, not the frame's.
   const area = (size: SheetSize) => borderOf(project, size)?.border.area;
   let a = autoSize(r.w, r.h, reserveOf(set, s), min, reserveH, area);
-  // A busbar riser is laid out for its paper, with the one side column that leaves.
+  // A sheet drawn as one panel is laid out for its paper, with the one side column that leaves.
   const paper = r.paper;
   let size = s.size === 'auto' ? paper ?? a.size : s.size;
   const cols = strip || paper ? 1 : legendColsFor(fz, size, labels, legendColMm(s));
@@ -291,8 +296,8 @@ export function fullSheetInfo(project: Project, set: DrawingSet, s: DrawingSheet
 }
 /** The CABLE SCHEDULE of an SLD sheet: the cable numbers used on it (a number means the same cable on every sheet). */
 function sheetCables(project: Project, set: DrawingSet, s: DrawingSheet) {
-  // A busbar riser sheet draws the ways of its panel only; the other boards are symbols there.
-  const up = s.kind === 'system' ? drawnProject(project, set, s).riserUp : undefined;
+  // A sheet drawn as one panel draws the ways of that panel only; the other boards are symbols there.
+  const d = s.kind === 'system' ? drawnProject(project, set, s) : undefined, up = d?.riserUp ?? d?.busRows;
   const boards = new Set(up ? [up] : s.boards);
   return cableRefsUsed(project, project.feeders.filter((f) => boards.has(f.boardId)));
 }

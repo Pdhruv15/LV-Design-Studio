@@ -4,7 +4,7 @@ import { isScheduleCircuit } from '../calc/loadSchedule';
 import { CO_GEN_REACH, isInterlocked } from '../model/changeover';
 import { boxedBoardIds, onlyWayOf } from './panelBox';
 import { elcbUnitOf } from './sldDevices';
-import { busbarReach, LEAF_W, onlyWayLines, hasBusSpd, incomerReach, SPD_LABEL_END, spareReach, spdReach, textWidth, wayReach } from './panelLabels';
+import { busbarReach, flagGenReach, LEAF_W, onlyWayLines, hasBusSpd, incomerReach, SPD_LABEL_END, spareReach, spdReach, textWidth, wayReach } from './panelLabels';
 import { FLAG_LINE, feedFlag, flagReach, placeLines, wayPlace } from './feedFlag';
 import { boardRowsOf, fedFromOf } from './separateBoards';
 import { groupBoardWays, type RiserTapOffItem, type RiserWayGroup } from '../model/boardRiserWays';
@@ -130,6 +130,8 @@ const nameBoxNeed = (b: Board) => Math.min(NAME_BOX_MAX, Math.max(NAME_BOX_MIN, 
 /** No room for the name box left of the incoming line (one outgoing way): it stands right of the line. A changeover has
  * two incomers and keeps it on the left. */
 export const nameBoxRight = (n: { board: Board; x: number; busX1: number }) => !isInterlocked(n.board) && n.x - n.busX1 - 7 < NAME_BOX_MIN;
+/** Where a name box right of the incoming line starts: past the changeover switch and generator of a board that has them. */
+export const nameBoxDx = (project: Project, b: Board) => (b.standby && !isInterlocked(b) ? incomerReach(project, b) : 0) + NAME_BOX_GAP;
 /** Extra height between two rows of separate boards: the feed flags of the lower row. */
 const BOARD_ROW_GAP = 90;
 /** Room between the end of a label and the frame line. */
@@ -361,7 +363,7 @@ export function layoutSystem(project: Project, extraY = 0, opts: LayoutOptions =
     // Its slots (more when a sub-board below took more), and with a frame, room for the frame before the next panel.
     let right = Math.max(left + units(board.id, new Set()) * LEAF_W, cursor + (co ? CHANGEOVER_RIGHT * LEAF_W : 0), node.busX2 + LEAF_W / 2 - half);
     if (opts.frames && !node.terminal) {
-      const x2 = Math.max(node.busX2 + FRAME_OUT, hasBusSpd(board) ? node.busX2 + spdReach(board) + FRAME_PAD : -Infinity, genX !== undefined ? genX + CO_GEN_REACH : -Infinity, reach + FRAME_PAD, x + incomerReach(whole, board) + FRAME_PAD, nameBoxRight(node) ? x + NAME_BOX_GAP + nameBoxNeed(board) + FRAME_PAD : -Infinity);
+      const x2 = Math.max(node.busX2 + FRAME_OUT, hasBusSpd(board) ? node.busX2 + spdReach(board) + FRAME_PAD : -Infinity, genX !== undefined ? genX + CO_GEN_REACH : -Infinity, reach + FRAME_PAD, x + incomerReach(whole, board) + FRAME_PAD, nameBoxRight(node) ? x + nameBoxDx(whole, board) + nameBoxNeed(board) + FRAME_PAD : -Infinity);
       node.frame = { x1: node.busX1 - FRAME_OUT, x2 };
       // The busbar runs the panel's full width, as far from the frame on the right as on the left; a surge device on its
       // end keeps room for its text. A changeover's ends at its generator incomer.
@@ -382,7 +384,7 @@ export function layoutSystem(project: Project, extraY = 0, opts: LayoutOptions =
     const flag = b.upstreamId ? feedFlag(whole, b, false, fedFromOf(project)?.[b.id]) : undefined;
     const { node, right } = place(b, from + (opts.rootLeadX?.get(b.id) ?? 0), depth);
     roots.push(node);
-    const reach = Math.max(opts.rootReachX?.get(b.id) ?? -Infinity, flag ? flagReach(flag) : -Infinity);
+    const reach = Math.max(opts.rootReachX?.get(b.id) ?? -Infinity, flag ? flagReach(flag) + (b.standby && !isInterlocked(b) ? flagGenReach(b.standby.kva) : 0) : -Infinity);
     return reach === -Infinity ? right : Math.max(right, node.x + reach + ROOT_LABEL_GAP);
   };
   // Separate boards: each row of boards on a level of its own, centred under one another.

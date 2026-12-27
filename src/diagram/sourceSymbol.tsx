@@ -44,10 +44,11 @@ export function SourceSym({ kind, x, y }: { kind: SourceKind; x: number; y: numb
 }
 
 /** The same symbol as SVG text for the printed board sheet: black strokes, no fill. */
-export function sourceSymSvg(kind: SourceKind, x: number, y: number): string {
-  const body = PRIMS[kind].map((p) => p.t === 'circle' ? `<circle r="${p.r}" fill="none" stroke="black" stroke-width="1.2"/>`
-    : p.t === 'rect' ? '<rect x="-11" y="-11" width="22" height="22" fill="none" stroke="black" stroke-width="1.2"/>'
-    : p.t === 'path' ? `<path d="${p.d}" fill="none" stroke="black" stroke-width="${p.thin ? 0.8 : 1.2}"/>`
+export function sourceSymSvg(kind: SourceKind, x: number, y: number, r = 11): string {
+  const s = r / 11, w = (v: number) => +(v / s).toFixed(3);
+  const body = PRIMS[kind].map((p) => p.t === 'circle' ? `<circle r="${p.r}" fill="none" stroke="black" stroke-width="${w(1.2)}"/>`
+    : p.t === 'rect' ? `<rect x="-11" y="-11" width="22" height="22" fill="none" stroke="black" stroke-width="${w(1.2)}"/>`
+    : p.t === 'path' ? `<path d="${p.d}" fill="none" stroke="black" stroke-width="${w(p.thin ? 0.8 : 1.2)}"/>`
     : `<text x="${p.x}" y="${p.y}" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="11" font-weight="bold" fill="black">${p.s}</text>`).join('');
-  return `<g transform="translate(${x} ${y})">${body}</g>`;
+  return `<g transform="translate(${x} ${y})${s === 1 ? '' : ` scale(${+s.toFixed(4)})`}">${body}</g>`;
 }
