@@ -47,7 +47,8 @@ Plain-language terms used below:
 | `src/calc/nextStep.ts` | calc | `nextStep`, `isUnstarted`, type `NextStep` | The one next step at the top of the Overview, from the stage checklist and the counted To do (run → fix → stage check → check → issue). |
 | `src/calc/statusText.ts` | calc | `STATUS_TEXT`, `REPORT_STATUS_TEXT`, `statusText`, `statusOfText`, `CALC_DISCLAIMER` | Fixed wording of results (used by 19 screens/reports). |
 | `src/components/docs/ProjectDashboard.tsx` | screen | `ProjectDashboard` (default), `Tile`, `Bars`, `Fold`, `TodoRows`, `STARTS`, `exportPdf` | Overview screen: next step, design stage and its checklist, five figures, To do (scope + stage split), charts; brief, project folder and more figures folded (open rows kept in `localStorage` `lvds.overviewOpen`). Without loads: three ways to start instead of figures. |
-| `src/components/ProjectsDashboard.tsx` | screen | `ProjectsDashboard` (default), `Th` (:59) | Home screen with the project list. |
+| `src/components/ProjectsDashboard.tsx` | screen | `ProjectsDashboard` (default), `Th` (:59) | The start screen and, behind its All projects, the full project list. |
+| `src/components/Launchpad.tsx` | screen | `Launchpad` (default), `ProjectBadge` | Start screen: recent projects (pin, search, list or cards), Continue, New / Open / sample, quick studies, tools, file drop, What's new, help links. |
 | `src/components/SystemSummaryCards.tsx` | screen | `SystemSummaryCards` (default) | System summary gauge and bus-voltage table shown under the SLD (results tabs). |
 | `src/model/projectList.ts` | model | `filterProjects` (:30), `sortProjects` (:41), `facets` (:62), `matchesText` (:23), `detailsOf` (:85), `applyDetails` (:104), `parseTags` (:93), `withArchived` (:119) | Search / filter / sort of `ProjectMeta`, and the "Details" edit of name, status, client, tags, notes. |
 | `src/model/designStage.ts` | model (shared with 03) | `splitByStage` (:51), `viewStage` (:47), `VIEW_STAGE` (:39), `stageOf`, `advanceStage` | Which To-do item belongs to which design stage. |
@@ -95,7 +96,7 @@ Plain-language terms used below:
 ## 5. User flow — from button click to result
 
 **Projects (home)**
-1. Opening the app or clicking "Projects" in the breadcrumb sets `view = 'projects'` (`App.tsx:1203`); `ProjectsDashboard` renders `list` sorted by `sortProjects(filterProjects(list, f), sort)`.
+1. Opening the app or clicking "Projects" in the breadcrumb sets `view = 'projects'` (`App.tsx:1203`); `ProjectsDashboard` renders `Launchpad` (order: `launchList`: pinned, recently opened, latest saved). All projects shows `list` sorted by `sortProjects(filterProjects(list, f), sort)`.
 2. Typing in search / picking a filter calls `set(...)` → `filterProjects` / `matchesText` (`projectList.ts:23-38`).
 3. Clicking a card or name calls `onOpen(file)` → `openProject` (`App.tsx:759`): the same, unsaved-free file goes straight to `dashboard`; otherwise `guard` asks about unsaved changes, `loadProjectStamped` → `loadIntoApp` → `setView('dashboard')` (`App.tsx:737`) and a fresh `runCalculations` (`App.tsx:726`).
 4. Changing the status drop-down calls `onStatus` → `setFileStatus` → `patchProjectFile` (writes the file now, or marks the open project changed).

@@ -24,10 +24,11 @@ const parts = (text: string): { text: string; plain: boolean }[] => text.split(T
 const COMMON = /^[\d.,]+ (%|m|s)$/;
 /** The fields worth offering: with a value of three characters or more that is not a bare number (nor a figure like
  * 5 % or 3 m, unless it is a detail the engineer added), the document's own (title, number, status) and the revision
- * stamp left out; one field per value. */
+ * stamp left out; one field per value, the project's before a design parameter of the same value. */
 function candidates(fields: SpecField[]): { key: string; label: string; value: string }[] {
   const seen = new Set<string>();
-  return fields.filter((f) => !f.key.startsWith('doc.') && f.key !== 'project.issue').flatMap((f) => {
+  const isParam = (f: SpecField) => f.key.startsWith('param.');
+  return [...fields.filter((f) => !isParam(f)), ...fields.filter(isParam)].filter((f) => !f.key.startsWith('doc.') && f.key !== 'project.issue').flatMap((f) => {
     const value = f.value?.trim();
     if (!value || value.length < 3 || /^[\d.,\s]+$/.test(value) || (COMMON.test(value) && !f.key.startsWith('detail.')) || seen.has(value)) return [];
     seen.add(value);

@@ -1162,34 +1162,86 @@ struct ShapeOut {
     #[serde(default)] ltdash: Vec<f64>,
     #[serde(default)] ltscale: f64,
     #[serde(default = "by_layer_lw")] lw: i16,
+    /// Layer settings (`kind == "layer"`, target layer in `name`): only `Some(...)` fields are applied, so untouched
+    /// properties of an opened drawing's layers are preserved.
+    #[serde(default)] on: Option<bool>,
+    #[serde(default)] freeze: Option<bool>,
+    #[serde(default)] lock: Option<bool>,
+    #[serde(default)] plot: Option<bool>,
 }
 fn by_layer_lw() -> i16 { -1 }
+
+/// Parses a colour string (`"#rrggbb"` or `"idx:N"`) into an `acadrust::types::Color`.
+fn parse_color(s: &str) -> Option<Color> {
+    if let Some(h) = s.strip_prefix('#').filter(|h| h.len() == 6) {
+        u32::from_str_radix(h, 16).ok().map(|v| Color::Rgb { r: (v >> 16) as u8, g: (v >> 8) as u8, b: v as u8 })
+    } else if let Some(n) = s.strip_prefix("idx:").and_then(|n| n.parse::<u8>().ok()).filter(|n| *n >= 1) {
+        Some(Color::Index(n))
+    } else {
+        None
+    }
+}
+
+/// Ensures `name` exists in `doc.line_types` (matching without case; adding from `dash` when missing) and returns its
+/// table name if present.
+fn ensure_linetype(doc: &mut CadDocument, name: &str, dash: &[f64]) -> Option<String> {
+    use acadrust::tables::{LineType, LineTypeElement};
+    if let Some(found) = doc.line_types.iter().find(|t| t.name.eq_ignore_ascii_case(name)).map(|t| t.name.clone()) {
+        return Some(found);
+    }
+    if !dash.is_empty() {
+        let mut t = LineType::new(name.to_string());
+        for d in dash { t.add_element(if *d > 0.0 { LineTypeElement::dash(*d) } else if *d < 0.0 { LineTypeElement::space(-*d) } else { LineTypeElement::dot() }); }
+        t.pattern_length = dash.iter().map(|d| d.abs()).sum();
+        let _ = doc.line_types.add(t);
+    }
+    doc.line_types.iter().find(|t| t.name.eq_ignore_ascii_case(name)).map(|t| t.name.clone())
+}
 
 /// Gives an entity the colour, linetype and lineweight its shape carries (a linetype the drawing lacks is added from
 /// the shape's pattern, else left ByLayer). `existing_lt` names the linetypes (upper case) already present in the
 /// opened drawing before additions: `sh.ltscale` is applied to `common.linetype_scale` only for those, so a newly
 /// added `ltdash` (already scaled) is never scaled twice and the opened drawing's own linetypes are never modified.
 fn style_of(doc: &mut CadDocument, common: &mut acadrust::entities::EntityCommon, sh: &ShapeOut, existing_lt: &std::collections::HashSet<String>) {
-    use acadrust::tables::{LineType, LineTypeElement};
-    use acadrust::types::{Color, LineWeight};
-    if let Some(h) = sh.color.strip_prefix('#').filter(|h| h.len() == 6) {
-        if let Ok(v) = u32::from_str_radix(h, 16) { common.color = Color::Rgb { r: (v >> 16) as u8, g: (v >> 8) as u8, b: v as u8 }; }
-    } else if let Some(n) = sh.color.strip_prefix("idx:").and_then(|n| n.parse::<u8>().ok()).filter(|n| *n >= 1) { common.color = Color::Index(n); }
+    use acadrust::types::LineWeight;
+    if let Some(c) = parse_color(&sh.color) { common.color = c; }
     if !sh.lt.is_empty() {
-        if !doc.line_types.contains(&sh.lt) && !sh.ltdash.is_empty() {
-            let mut t = LineType::new(sh.lt.clone());
-            for d in &sh.ltdash { t.add_element(if *d > 0.0 { LineTypeElement::dash(*d) } else if *d < 0.0 { LineTypeElement::space(-*d) } else { LineTypeElement::dot() }); }
-            t.pattern_length = sh.ltdash.iter().map(|d| d.abs()).sum();
-            let _ = doc.line_types.add(t);
-        }
-        if doc.line_types.contains(&sh.lt) {
-            common.linetype = sh.lt.clone();
+        if let Some(lt) = ensure_linetype(doc, &sh.lt, &sh.ltdash) {
+            common.linetype = lt;
             if existing_lt.contains(&sh.lt.to_uppercase()) && sh.ltscale.is_finite() && sh.ltscale > 0.0 && (sh.ltscale - 1.0).abs() > 1e-12 {
                 common.linetype_scale = sh.ltscale;
             }
         }
     }
     if sh.lw >= 0 { common.line_weight = LineWeight::from_value(sh.lw); }
+}
+
+/// Applies layer settings from a `kind == "layer"` pseudo-shape (`sh.name` is the layer name) to `doc.layers`: adds
+/// the layer if missing, and writes only the properties explicitly set on `sh`, leaving all others untouched.
+fn apply_layer(doc: &mut CadDocument, sh: &ShapeOut) -> Result<(), String> {
+    use acadrust::tables::Layer;
+    use acadrust::types::LineWeight;
+    let name = sh.name.trim();
+    if name.is_empty() { return Ok(()); }
+    let existing = doc.layers.iter().find(|l| l.name.eq_ignore_ascii_case(name)).map(|l| l.name.clone());
+    let key = match existing {
+        Some(k) => k,
+        None => {
+            doc.layers.add(Layer::new(name.to_string())).map_err(|e| e.to_string())?;
+            name.to_string()
+        }
+    };
+    let lt = if !sh.lt.is_empty() { ensure_linetype(doc, &sh.lt, &sh.ltdash) } else { None };
+    if let Some(layer) = doc.layers.get_mut(&key) {
+        if let Some(c) = parse_color(&sh.color) { layer.color = c; }
+        if let Some(lt) = lt { layer.line_type = lt; }
+        if sh.lw >= 0 { layer.line_weight = LineWeight::from_value(sh.lw); }
+        if let Some(on) = sh.on { layer.flags.off = !on; }
+        if let Some(freeze) = sh.freeze { layer.flags.frozen = freeze; }
+        if let Some(lock) = sh.lock { layer.flags.locked = lock; }
+        if let Some(plot) = sh.plot { layer.is_plottable = plot; }
+    }
+    Ok(())
 }
 
 /// An attribute's modes.
@@ -1408,8 +1460,9 @@ fn with_additions(bytes: Vec<u8>, devices_json: &str, shapes_json: &str, erased_
     let mut by_id: std::collections::HashMap<&str, Vec<acadrust::types::Handle>> = std::collections::HashMap::new();
     let mut follow: Vec<(acadrust::types::Handle, &ShapeOut)> = vec![];
     let mut groups: Vec<&ShapeOut> = vec![];
+    let mut layers: Vec<&ShapeOut> = vec![];
     for sh in &shapes {
-        // The drawing's point style ($PDMODE, $PDSIZE), insertion base point ($INSBASE), and object groups.
+        // The drawing's point style ($PDMODE, $PDSIZE), insertion base point ($INSBASE), object groups, and layer settings.
         if sh.kind == "pointstyle" { doc.header.point_display_mode = sh.mode; doc.header.point_display_size = sh.r; continue; }
         if sh.kind == "insbase" {
             if let Some(p) = sh.pts.first() {
@@ -1418,6 +1471,7 @@ fn with_additions(bytes: Vec<u8>, devices_json: &str, shapes_json: &str, erased_
             continue;
         }
         if sh.kind == "group" { groups.push(sh); continue; }
+        if sh.kind == "layer" { layers.push(sh); continue; }
         if !doc.layers.contains(&sh.layer) { doc.layers.add(Layer::new(sh.layer.clone())).map_err(err)?; }
         let e = match sh.kind.as_str() {
             // One of the drawing's own blocks: a BLOCK record with its objects (left as it is when the drawing has one
@@ -1473,6 +1527,9 @@ fn with_additions(bytes: Vec<u8>, devices_json: &str, shapes_json: &str, erased_
             t.common.layer = d.layer.clone();
             doc.add_entity(EntityType::Text(t)).map_err(|e| e.to_string())?;
         }
+    }
+    for sh in layers {
+        apply_layer(&mut doc, sh)?;
     }
     Ok(doc)
 }
@@ -2229,6 +2286,124 @@ mod tests {
             let info: serde_json::Value = serde_json::from_str(&after.info()).unwrap();
             assert!((info["insbase"][0].as_f64().unwrap() - 125.5).abs() < 1e-6, "{name}");
             assert!((info["insbase"][1].as_f64().unwrap() + 40.25).abs() < 1e-6, "{name}");
+        }
+    }
+
+    #[test]
+    fn layer_settings_round_trip_dxf_and_dwg() {
+        use acadrust::tables::{Layer, LineType, LineTypeElement};
+        use acadrust::types::{Color, LineWeight};
+        // Seed drawing with two existing layers:
+        // - A-WALL: Index 1, DASHED, lw 50, locked, non-plottable, on
+        // - A-HID: Index 4, Continuous, lw 25, off, thawed, unlocked, plottable
+        let mut seed_doc = CadDocument::new();
+        let mut dash = LineType::new("DASHED");
+        dash.add_element(LineTypeElement::dash(10.0));
+        dash.add_element(LineTypeElement::space(5.0));
+        dash.pattern_length = 15.0;
+        seed_doc.line_types.add(dash).unwrap();
+        let mut wall = Layer::new("A-WALL");
+        wall.color = Color::Index(1);
+        wall.line_type = "DASHED".into();
+        wall.line_weight = LineWeight::Value(50);
+        wall.flags.locked = true;
+        wall.is_plottable = false;
+        seed_doc.layers.add(wall).unwrap();
+        let mut hid = Layer::new("A-HID");
+        hid.color = Color::Index(4);
+        hid.line_weight = LineWeight::Value(25);
+        hid.flags.off = true;
+        seed_doc.layers.add(hid).unwrap();
+        let mut untouched = Layer::new("A-KEEP");
+        untouched.color = Color::Index(2);
+        untouched.line_type = "DASHED".into();
+        untouched.line_weight = LineWeight::Value(70);
+        untouched.flags.locked = true;
+        untouched.is_plottable = false;
+        seed_doc.layers.add(untouched).unwrap();
+        seed_doc.add_entity(EntityType::Line(Line::from_coords(0.0, 0.0, 0.0, 100.0, 0.0, 0.0))).unwrap();
+        let seed = acadrust::DxfWriter::new(&seed_doc).write_to_vec().unwrap();
+
+        let devices = r#"[{"layer":"E-LV-POINTS","x":50,"y":50,"r":5,"text":"S","label":"DB1/R1"}]"#;
+        let shapes = r##"[
+            {"layer":"LV-SKETCH","kind":"line","pts":[[0,10],[100,10]]},
+            {"layer":"E-LIGHT","kind":"line","pts":[[0,20],[100,20]]},
+            {"layer":"0","kind":"layer","pts":[],"name":"LV-SKETCH","color":"#ff3b30","lt":"MYDASH","ltdash":[6,-3,0,-3],"lw":35,"on":false,"freeze":true,"lock":true,"plot":false},
+            {"layer":"0","kind":"layer","pts":[],"name":"E-LIGHT","color":"idx:3","lt":"DASHED","lw":18},
+            {"layer":"0","kind":"layer","pts":[],"name":"E-LV-POINTS","color":"idx:1","lw":25,"plot":false},
+            {"layer":"0","kind":"layer","pts":[],"name":"a-wall","color":"idx:8","freeze":true},
+            {"layer":"0","kind":"layer","pts":[],"name":"A-HID","on":true,"lt":"CONTINUOUS"}
+        ]"##;
+
+        for (fmt, bytes) in [
+            ("dxf", export_dxf(seed.clone(), devices, shapes, "[]", "").unwrap()),
+            ("dwg", dwg_bytes(seed.clone(), devices, shapes, "", "").unwrap()),
+        ] {
+            let (back, _) = read(bytes.clone()).unwrap_or_else(|e| panic!("{fmt}: read back failed: {e}"));
+            let get = |n: &str| back.layers.iter().find(|l| l.name.eq_ignore_ascii_case(n)).unwrap_or_else(|| panic!("{fmt}: missing layer {n}"));
+
+            let sk = get("LV-SKETCH");
+            assert_eq!(sk.color, Color::Rgb { r: 255, g: 59, b: 48 }, "{fmt}: LV-SKETCH color");
+            assert_eq!(sk.line_type.to_uppercase(), "MYDASH", "{fmt}: LV-SKETCH linetype");
+            assert_eq!(sk.line_weight, LineWeight::Value(35), "{fmt}: LV-SKETCH lineweight");
+            assert!(sk.is_off(), "{fmt}: LV-SKETCH off");
+            assert!(sk.is_frozen(), "{fmt}: LV-SKETCH frozen");
+            assert!(sk.is_locked(), "{fmt}: LV-SKETCH locked");
+            assert!(!sk.is_plottable, "{fmt}: LV-SKETCH no-plot");
+            assert!(back.line_types.iter().any(|t| t.name.eq_ignore_ascii_case("MYDASH")), "{fmt}: MYDASH table entry");
+
+            let lt = get("E-LIGHT");
+            assert_eq!(lt.color, Color::Index(3), "{fmt}: E-LIGHT color");
+            assert_eq!(lt.line_type.to_uppercase(), "DASHED", "{fmt}: E-LIGHT linetype");
+            assert_eq!(lt.line_weight, LineWeight::Value(18), "{fmt}: E-LIGHT lineweight");
+            assert!(!lt.is_off() && !lt.is_frozen() && !lt.is_locked() && lt.is_plottable, "{fmt}: E-LIGHT defaults kept");
+
+            let dev = get("E-LV-POINTS");
+            assert_eq!(dev.color, Color::Index(1), "{fmt}: device layer color");
+            assert_eq!(dev.line_weight, LineWeight::Value(25), "{fmt}: device layer lineweight");
+            assert!(!dev.is_plottable, "{fmt}: device layer no-plot");
+
+            // Opened-drawing layer A-WALL: only color and freeze changed; linetype, lineweight, lock, plot, on preserved.
+            let w = get("A-WALL");
+            assert_eq!(w.name, "A-WALL", "{fmt}: preserves original case");
+            assert_eq!(w.color, Color::Index(8), "{fmt}: A-WALL color updated");
+            assert!(w.is_frozen(), "{fmt}: A-WALL frozen updated");
+            assert_eq!(w.line_type.to_uppercase(), "DASHED", "{fmt}: A-WALL linetype preserved");
+            assert_eq!(w.line_weight, LineWeight::Value(50), "{fmt}: A-WALL lineweight preserved");
+            assert!(w.is_locked(), "{fmt}: A-WALL lock preserved");
+            assert!(!w.is_plottable, "{fmt}: A-WALL no-plot preserved");
+            assert!(!w.is_off(), "{fmt}: A-WALL on preserved");
+
+            // Opened-drawing layer A-HID: turned on and linetype set; color and lineweight preserved.
+            let h = get("A-HID");
+            assert!(!h.is_off(), "{fmt}: A-HID turned on");
+            assert_eq!(h.line_type.to_uppercase(), "CONTINUOUS", "{fmt}: A-HID linetype");
+            assert_eq!(h.color, Color::Index(4), "{fmt}: A-HID color preserved");
+            assert_eq!(h.line_weight, LineWeight::Value(25), "{fmt}: A-HID lineweight preserved");
+
+            // Untouched opened-drawing layer A-KEEP keeps every property as read.
+            let k = get("A-KEEP");
+            assert_eq!(k.color, Color::Index(2), "{fmt}: A-KEEP color");
+            assert_eq!(k.line_type.to_uppercase(), "DASHED", "{fmt}: A-KEEP linetype");
+            assert_eq!(k.line_weight, LineWeight::Value(70), "{fmt}: A-KEEP lineweight");
+            assert!(k.is_locked() && !k.is_plottable && !k.is_off() && !k.is_frozen(), "{fmt}: A-KEEP flags");
+
+            // No stray empty layer was created.
+            assert!(!back.layers.iter().any(|l| l.name.is_empty()), "{fmt}: no stray empty layer");
+
+            // The flattened CAD view reflects the saved layer colour, on/off state and ByLayer linetype.
+            let view = CadDoc::new(bytes).unwrap_or_else(|_| panic!("{fmt}: CadDoc::new failed"));
+            let v_sk = view.layers.iter().find(|l| l.name == "LV-SKETCH").unwrap();
+            assert_eq!((v_sk.rgb, v_sk.on), (0xff3b30, false), "{fmt}: view LV-SKETCH");
+            let v_lt_idx = view.layers.iter().position(|l| l.name == "E-LIGHT").unwrap();
+            assert_eq!((view.layers[v_lt_idx].rgb, view.layers[v_lt_idx].on), (0x00ff00, true), "{fmt}: view E-LIGHT");
+            let seg_idx = view.seg_layer.iter().position(|&l| l == v_lt_idx as u16).unwrap();
+            assert_eq!(view.seg_rgb[seg_idx], 0x00ff00, "{fmt}: E-LIGHT ByLayer segment colour");
+            assert_ne!(view.seg_lt[seg_idx], 0, "{fmt}: E-LIGHT ByLayer segment dashed linetype");
+            let v_hid = view.layers.iter().find(|l| l.name == "A-HID").unwrap();
+            assert!(v_hid.on, "{fmt}: view A-HID on");
+            let v_wall = view.layers.iter().find(|l| l.name == "A-WALL").unwrap();
+            assert!(!v_wall.on, "{fmt}: view A-WALL hidden when frozen");
         }
     }
 

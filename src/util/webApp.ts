@@ -88,6 +88,13 @@ export function downloadProjectFile(project: Project): string {
   return `Downloaded ${a.download} — keep it safe; open it here or in the desktop app. ${backupContents(project)}`;
 }
 
+/** A project file chosen or dropped in the browser. */
+export async function readProjectFile(f: File): Promise<{ project: Project; name: string }> {
+  const p = JSON.parse(await f.text()) as Project;
+  if (!p || !Array.isArray(p.boards) || !Array.isArray(p.feeders)) throw new Error(`${f.name} is not an LV Design Studio project`);
+  return { project: p, name: f.name };
+}
+
 /** Choose a project file from this computer. */
 export function chooseProjectFile(): Promise<{ project: Project; name: string } | null> {
   return new Promise((resolve, reject) => {
@@ -97,11 +104,7 @@ export function chooseProjectFile(): Promise<{ project: Project; name: string } 
     input.onchange = async () => {
       const f = input.files?.[0];
       if (!f) return resolve(null);
-      try {
-        const p = JSON.parse(await f.text()) as Project;
-        if (!p || !Array.isArray(p.boards) || !Array.isArray(p.feeders)) throw new Error(`${f.name} is not an LV Design Studio project`);
-        resolve({ project: p, name: f.name });
-      } catch (e) { reject(e); }
+      try { resolve(await readProjectFile(f)); } catch (e) { reject(e); }
     };
     input.click();
   });

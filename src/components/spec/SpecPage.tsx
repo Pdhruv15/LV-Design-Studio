@@ -1,13 +1,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react';
 import {
   AlignJustify, AlignLeft, ArrowDown, ArrowUp, Bold, Braces, Cable, ClipboardCheck, ClipboardPaste, Copy, FilePlus2, FileSpreadsheet, FileText, FileType, FolderOpen, Heading1, Heading2, Italic, List, ListOrdered, Paintbrush, RemoveFormatting,
-  BookmarkPlus, BookOpen, ChevronDown, ChevronRight, Link, Link2, Cloud, Highlighter as MarkIcon, ListChecks, Stamp, Strikethrough, Triangle, Undo as WithdrawIcon, LibraryBig, Save, Columns3, Image as ImageIcon, Rows3, Table as TableIcon, ImageMinus, ImagePlus, IndentDecrease, IndentIncrease, ListPlus, Paperclip, SeparatorHorizontal, TableOfContents, Pencil, Pilcrow, Plus, RotateCcw, Scissors, Search, StickyNote, Trash2, Underline, Undo2, Zap
+  BookmarkPlus, BookOpen, ChevronDown, ChevronRight, Link, Link2, Cloud, Highlighter as MarkIcon, ListChecks, SlidersHorizontal, Stamp, Strikethrough, Triangle, Undo as WithdrawIcon, LibraryBig, Save, Columns3, Image as ImageIcon, Rows3, Table as TableIcon, ImageMinus, ImagePlus, IndentDecrease, IndentIncrease, ListPlus, Paperclip, SeparatorHorizontal, TableOfContents, Pencil, Pilcrow, Plus, RotateCcw, Scissors, Search, StickyNote, Trash2, Underline, Undo2, Zap
 } from 'lucide-react';
 import type { Project } from '../../types';
 import {
   addClause, addDetail, addSection, fieldUses, indentClause, lineText, maxLevel, missingText, withAppendix, moveClause, moveSection, removeClause, removeDetail, removeSection, slotText, specFields, specRevisionRows, specSetup, specView, withClause, withContents, withCover, withDetail,
-  withInfo, withSectionIncluded, withSectionTitle, withSetup, withTitle, fieldKeys, captionText, SPEC_PARTIES, SPEC_SETUP, type SpecBlock, type SpecClause, type SpecDoc, type SpecKind, type SpecLine, type SpecLogoPlace, type SpecMargins, type SpecMark, type SpecPaper, type SpecRun, type SpecSchedule, type SpecSlots
+  withInfo, withSectionIncluded, withSectionTitle, withSetup, withTitle, fieldKeys, captionText, SPEC_PARTIES, SPEC_SETUP, type SpecBlock, type SpecClause, type SpecDoc, type SpecKind, type SpecLine, type SpecLogoPlace, type SpecMargins, type SpecMark, type SpecPaper, type SpecParam, type SpecRun, type SpecSchedule, type SpecSlots
 } from '../../model/specDoc';
+import { addParam, fieldClauses, paramNameError, removeParam, withParam, PARAM_NAMES, PROJECT_PARAMS } from '../../model/specParams';
 import { refKey, refTarget, refUses, usedIds } from '../../model/specRefs';
 import { cleanMarks, clearFormat, formatOf, hasMark, moveMarks, replaceRange, toggleMark, withFormat, type ClauseFormat, type MarkKey, type TextRange } from '../../model/specFormat';
 import { findInSpec, replaceHits, type SpecHit } from '../../model/specSearch';
@@ -32,7 +33,7 @@ import {
  * It has the section list, the page with clause editing, the File, Home, Specification, Insert and Review tabs of the ribbon (Specification: document information, parties, page setup, header, footer, logo and watermark), and export to Word and PDF; the clause library and the office template follow (docs/notes/Future development, Specification writer). */
 
 const CSS = `${RIBBON_CSS}
-.spx { display: flex; flex-direction: column; gap: 12px; color: var(--tx); min-width: 0; }
+.spx { display: flex; flex-direction: column; gap: 12px; color: var(--tx); min-width: 0; padding: var(--space-3) var(--gutter); }
 .spx h3 { margin: 0; font-size: 18px; }
 .spx-note { font-size: 12px; color: var(--mut); margin: 0; }
 .spx-strip { display: flex; flex-wrap: wrap; gap: 8px 20px; border: 1px solid var(--line); border-radius: 6px; background: var(--p2); padding: 10px 12px; font-size: 12px; color: var(--mut); }
@@ -155,6 +156,22 @@ const CSS = `${RIBBON_CSS}
 .spx-secs .spx-ref-note { flex: none; margin: 0 0 8px; }
 .spx-ref-go { flex: none; gap: 8px; border-top: 0; padding: 0 0 10px; }
 .spx-ref-go button { flex: 1 1 auto; width: auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .spx-ref-go button:last-child { flex: none; }
+.spx-par-cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 36px; align-items: start; }
+@media (max-width: 1100px) { .spx-par-cols { grid-template-columns: 1fr; } }
+.spx-par-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.spx-par h5 { margin: 0; font-size: 12.5px; color: var(--tx); }
+.spx-par-tb { border-collapse: collapse; width: 100%; min-width: 0; font-size: 12.5px; }
+.spx-par-tb th, .spx-par-tb td { border-bottom: 1px solid var(--line); padding: 6px 8px 6px 0; text-align: left; vertical-align: middle; }
+.spx-par-tb th:last-child, .spx-par-tb td:last-child { padding-right: 0; }
+.spx-par-tb th { color: var(--mut); font-weight: 600; font-size: 11.5px; }
+.spx-par-tb .spx-par-num { text-align: right; color: var(--mut); width: 52px; padding-right: 10px; }
+.spx-par-tb th:empty { width: 32px; }
+.spx-par-bad { color: var(--bad); font-weight: 600; }
+.spx-par-tb input { box-sizing: border-box; width: 100%; height: 32px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--p2); color: var(--tx); font: inherit; font-size: 12.5px; }
+.spx-par-tb input.spx-par-empty { border-color: var(--bad); }
+.spx-par-val { width: 110px; }
+.spx-par-unit { width: 76px; }
+.spx-par-rm { width: 32px; height: 32px; border-radius: 6px; border: 1px solid var(--line); background: var(--p2); color: var(--tx); display: flex; align-items: center; justify-content: center; cursor: pointer; }
 `;
 
 type Tab = 'file' | 'home' | 'setup' | 'insert' | 'review';
@@ -164,9 +181,9 @@ const SIDES = ['left', 'centre', 'right'] as const;
 const MARGINS: (keyof SpecMargins)[] = ['top', 'right', 'bottom', 'left'];
 
 /** A text box that saves when left (or on Enter), so one change is one undo step. */
-function Entry({ label, value, placeholder, onSave, type }: { label: string; value: string; placeholder?: string; onSave: (v: string) => void; type?: 'number' }) {
-  return <input key={value} type={type ?? 'text'} aria-label={label} defaultValue={value} placeholder={placeholder} {...(type === 'number' ? { min: 5, max: 60, step: 1 } : {})}
-    onBlur={(e) => { if (e.currentTarget.value !== value) onSave(e.currentTarget.value); }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />;
+function Entry({ label, value, placeholder, onSave, type, list, className }: { label: string; value: string; placeholder?: string; onSave: (v: string) => boolean | void; type?: 'number'; list?: string; className?: string }) {
+  return <input key={value} type={type ?? 'text'} aria-label={label} defaultValue={value} placeholder={placeholder} list={list} className={className} {...(type === 'number' ? { min: 5, max: 60, step: 1 } : {})}
+    onBlur={(e) => { if (e.currentTarget.value !== value && onSave(e.currentTarget.value) === false) e.currentTarget.value = value; }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }} />;
 }
 const KIND_CLASS: Record<SpecKind, string> = { heading: 'h', clause: '', note: 'n', table: 'blk', image: 'blk' };
 const FIELD_RE = /\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g;
@@ -304,7 +321,17 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
   const save = (next: SpecDoc) => onChange({ ...project, spec: next }, true);
   const included = doc.sections.filter((s) => s.included).length;
   const [busy, setBusy] = useState(false);
-  const [panel, setPanel] = useState<null | 'save' | 'library' | 'link' | 'match' | 'check' | 'find' | 'compliance'>(null);
+  const [panel, setPanel] = useState<null | 'save' | 'library' | 'link' | 'match' | 'check' | 'find' | 'compliance' | 'params'>(null);
+  const paramsCard = useRef<HTMLElement>(null);
+  const focusParamId = useRef<string | null>(null);
+  useEffect(() => {
+    const id = focusParamId.current;
+    if (!id || panel !== 'params' || tab !== 'setup') return;
+    focusParamId.current = null;
+    const input = paramsCard.current?.querySelector<HTMLInputElement>(`input[aria-label="Parameter ${id} name"]`);
+    input?.focus();
+    input?.select();
+  }, [doc.params, panel, tab]);
   /** The tab of the left panel. */
   const [side, setSide] = useState<'sections' | 'refs'>('sections');
   const [refQuery, setRefQuery] = useState('');
@@ -437,7 +464,7 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
   };
   const previewLines = (t: SpecTemplate): string[] => {
     const tDetails = new Map((t.details ?? []).map((d) => [`detail.${d.id}`, d.name]));
-    const plain = (s: string) => s.replace(FIELD_RE, (_, k: string) => (refTarget(k) ? '[reference]' : `[${tDetails.get(k) ?? fieldLabels.get(k) ?? k}]`));
+    const plain = (s: string) => s.replace(FIELD_RE, (_, k: string) => (refTarget(k) ? '[reference]' : `[${tDetails.get(k) ?? (k.startsWith('param.') ? t.params?.find((x) => `param.${x.id}` === k)?.name ?? 'design parameter' : fieldLabels.get(k) ?? k)}]`));
     return t.sections.flatMap((s) => s.clauses.map((c) => {
       if (c.kind === 'table') return c.text.trim() ? `Table — ${plain(c.text)}` : (c.schedule ? (c.schedule.sheetName ?? SCHEDULE_NAMES[c.schedule.kind]) : 'Table');
       if (c.kind === 'image') return c.text.trim() ? `Figure — ${plain(c.text)}` : 'Picture';
@@ -634,6 +661,16 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
     r.readAsDataURL(file);
   };
   const dropDetail = (id: string) => { const n = fieldUses(doc, `detail.${id}`); save(removeDetail(doc, id)); if (n) onStatus?.(`Detail removed — ${n} clause${n === 1 ? '' : 's'} used it and now show DATA REQUIRED (undo to bring it back)`); };
+  const addNewParam = () => { const next = addParam(doc); focusParamId.current = next.params![next.params!.length - 1].id; save(next); };
+  const renameParam = (pr: SpecParam, raw: string): boolean | void => {
+    const err = paramNameError(doc, pr.id, raw);
+    if (err) { onStatus?.(err); return false; }
+    const name = raw.trim();
+    const hit = !pr.unit?.trim() ? PARAM_NAMES.find((x) => x.name.toLowerCase() === name.toLowerCase()) : undefined;
+    if (name === pr.name && !hit) return false;
+    save(withParam(doc, pr.id, { name, ...(hit ? { unit: hit.unit } : {}) }));
+  };
+  const dropParam = (id: string) => { const n = fieldClauses(doc, `param.${id}`); save(removeParam(doc, id)); if (n) onStatus?.(`Parameter removed — ${n} clause${n === 1 ? '' : 's'} used it and now show DATA REQUIRED (undo to bring it back)`); };
   const pick = (id: string | null) => { toRefCard.current = false; setClauseId(id); setChoosing(false); caret.current = null; selRef.current = null; restoreSel.current = null; setSelRange(null); };
   const commitText = (id: string, text: string) => { const c = section.clauses.find((x) => x.id === id); if (c && c.text !== text) save(withClause(doc, section.id, id, { text })); };
   const add = (kind: SpecKind) => {
@@ -984,6 +1021,9 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
           </>
         ) : tab === 'setup' ? (
           <>
+            <Group name="Design">
+              <button type="button" className="prb-big" onClick={() => setPanel(panel === 'params' ? null : 'params')} aria-pressed={panel === 'params'} title="Design parameters"><SlidersHorizontal size={26} aria-hidden /><span>Design parameters</span></button>
+            </Group>
             <Group name="Information">
               <Big icon={ListPlus} label="Add detail" onClick={() => save(addDetail(doc))} />
             </Group>
@@ -1373,6 +1413,66 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
         </>
         )
       ) : tab === 'setup' ? (
+        <>
+        {panel === 'params' && (() => {
+          const projectRows = PROJECT_PARAMS.flatMap((key) => {
+            const f = fields.find((x) => x.key === key);
+            if (!f) return [];
+            const uses = fieldClauses(doc, key);
+            return f.value !== undefined || uses > 0 ? [{ key, label: f.label, value: f.value, uses }] : [];
+          });
+          const ownParams = doc.params ?? [];
+          return (
+            <section ref={paramsCard} className="spx-card spx-par" aria-label="Design parameters" onKeyDown={(e) => { if (e.key === 'Escape') setPanel(null); }}>
+              <h4>Design parameters</h4>
+              <p className="spx-note">Set these once, before writing. In a clause, choose one from Insert field on the Insert tab: every clause that uses it follows when the value changes.</p>
+              <div className="spx-par-cols">
+                <div className="spx-par-col">
+                  <h5>From the project settings</h5>
+                  <table className="spx-par-tb">
+                    <thead><tr><th>Parameter</th><th>Value</th><th className="spx-par-num">Clauses</th></tr></thead>
+                    <tbody>
+                      {projectRows.map((row) => (
+                        <tr key={row.key}>
+                          <td>{row.label}</td>
+                          <td>{row.value !== undefined ? row.value : <span className="spx-par-bad">Not set</span>}</td>
+                          <td className="spx-par-num">{row.uses}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <p className="spx-note">Read only here. Change them in the project settings, so the specification and the calculations always agree.</p>
+                </div>
+                <div className="spx-par-col">
+                  <h5>Set for this specification</h5>
+                  {ownParams.length === 0 ? (
+                    <p className="spx-note">None yet. Use Add parameter for a value the project does not hold, such as the outdoor temperature.</p>
+                  ) : (
+                    <table className="spx-par-tb">
+                      <thead><tr><th>Parameter</th><th className="spx-par-val">Value</th><th className="spx-par-unit">Unit</th><th className="spx-par-num">Clauses</th><th /></tr></thead>
+                      <tbody>
+                        {ownParams.map((pr) => (
+                          <tr key={pr.id}>
+                            <td><Entry label={`Parameter ${pr.id} name`} value={pr.name} list="spx-par-names" onSave={(v) => renameParam(pr, v)} /></td>
+                            <td className="spx-par-val"><Entry label={`Parameter ${pr.id} value`} value={pr.value} placeholder="Not set" className={pr.value.trim() ? undefined : 'spx-par-empty'} onSave={(v) => save(withParam(doc, pr.id, { value: v }))} /></td>
+                            <td className="spx-par-unit"><Entry label={`Parameter ${pr.id} unit`} value={pr.unit ?? ''} onSave={(v) => save(withParam(doc, pr.id, { unit: v }))} /></td>
+                            <td className="spx-par-num">{fieldClauses(doc, `param.${pr.id}`)}</td>
+                            <td><button type="button" className="spx-par-rm" aria-label={`Remove parameter ${pr.name || pr.id}`} title="Remove this parameter" onClick={() => dropParam(pr.id)}><Trash2 size={16} aria-hidden /></button></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                  <datalist id="spx-par-names">{PARAM_NAMES.map((x) => <option key={x.name} value={x.name} />)}</datalist>
+                  <div className="spx-blk-tools">
+                    <button type="button" onClick={addNewParam}>Add parameter</button>
+                    <button type="button" onClick={() => setPanel(null)}>Close</button>
+                  </div>
+                </div>
+              </div>
+            </section>
+          );
+        })()}
         <div className="spx-setup">
           <section className="spx-card" aria-label="Document and parties">
             <h4>Document and parties</h4>
@@ -1452,6 +1552,7 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
             </div>
           </section>
         </div>
+        </>
       ) : (
       <div className="spx-cols">
         <section ref={refCard} className="spx-card spx-secs" aria-label={refOpen ? 'Clause reference' : 'Sections'} onKeyDown={(e) => { if (refOpen && e.key === 'Escape') setSide('sections'); }}>
@@ -1637,8 +1738,8 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
           <section className="spx-card" aria-label="Project fields in this section">
             <h4>Project fields in this section</h4>
             {used.length === 0 && <p className="spx-note">No project values in this section yet. Click a clause, then Insert field.</p>}
-            {used.map((k) => { const f = fields.find((x) => x.key === k); return <div key={k} className="spx-field"><span>{f?.label ?? k}</span>{f?.value !== undefined ? <b>{f.value}</b> : <span className="bad">Not set</span>}</div>; })}
-            <p className="spx-note">A value that is not set shows as DATA REQUIRED on the page. Set it in the project and it fills in here. In a clause, a field is written as {'{{'}key{'}}'}.</p>
+            {used.map((k) => { const f = fields.find((x) => x.key === k); return <div key={k} className="spx-field"><span>{f?.label ?? (k.startsWith('param.') ? 'design parameter' : k)}</span>{f?.value !== undefined ? <b>{f.value}</b> : <span className="bad">Not set</span>}</div>; })}
+            <p className="spx-note">A value that is not set shows as DATA REQUIRED on the page. Set it in the project, or in Design parameters on the Specification tab, and it fills in here. In a clause, a field is written as {'{{'}key{'}}'}.</p>
           </section>
 
           <section ref={libCard} className="spx-card spx-lib" aria-label="Clause library">
