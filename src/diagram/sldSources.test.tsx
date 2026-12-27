@@ -83,7 +83,7 @@ describe('SLD sources, instruments and relays from the symbol library', () => {
     expect(svg('am')).toContain('>V<');
     expect(svg('tx').match(/<circle/g)).toHaveLength(2);
     expect(svg('lamps')).toContain('<circle');
-    expect(svg('ats')).not.toContain('<rect');
+    expect(svg('ats')).toContain('stroke-dasharray');
   });
 });
 

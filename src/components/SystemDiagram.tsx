@@ -19,7 +19,7 @@ import { boardSummary, loadTypeOf } from '../calc/summary';
 import { failReasons, patchStatus, quickFixes } from '../calc/quickFix';
 import { boardLocation } from '../model/levels';
 import { boardPhaseKw } from '../calc/loadSchedule';
-import { BUSWAY_BOX_DY, DEWA_EXTRA_Y, ELCB_ROW, LEAF_W, NAME_BOX_GAP, NAME_BOX_MAX, NAME_BOX_MIN, layoutSystem, nameBoxRight } from '../diagram/layout';
+import { BUSWAY_BOX_DY, DEWA_EXTRA_Y, ELCB_ROW, LEAF_W, nameBoxDx, NAME_BOX_MAX, NAME_BOX_MIN, layoutSystem, nameBoxRight } from '../diagram/layout';
 import MvRing from '../diagram/MvRing';
 import MvSwitchboard from '../diagram/MvSwitchboard';
 import { PS_FOOT } from '../diagram/mvPrimaryGeom';
@@ -34,9 +34,9 @@ import { cables } from '../calc/cableTable';
 import { upsLoadingPct } from '../calc/sizing';
 import { isMotor, starterInfo, starterOf } from '../calc/motor';
 import { sldDevices } from '../diagram/sldDevices';
-import { FLAG_BODY, FLAG_GAP, FLAG_LINE, FLAG_TIP, feedFlag, placeLines, wayPlace } from '../diagram/feedFlag';
+import { FLAG_BODY, FLAG_GAP, FLAG_LINE, FLAG_TIP, feedFlag, flagReach, placeLines, wayPlace, type FeedFlag } from '../diagram/feedFlag';
 import { elsewhereOf, type DrawnProject } from '../diagram/separateBoards';
-import { breakerText, cableLines, fireRatedWarning, icuText, incomerReach, incomerTexts, isolatorText, onlyWayLines, busbarLines, hasBusSpd, SPD_IN, SPD_LABEL_END, SPD_TEXT_DX, spdText, sparePoles, spareText, supplyReach, textWidth, demandLines } from '../diagram/panelLabels';
+import { ATS_GEN_DX, ATS_GEN_GAP, breakerText, GEN_NAME, cableLines, fireRatedWarning, icuText, incomerReach, incomerTexts, isolatorText, onlyWayLines, busbarLines, hasBusSpd, SPD_IN, SPD_LABEL_END, SPD_TEXT_DX, spdText, sparePoles, spareText, supplyReach, textWidth, demandLines } from '../diagram/panelLabels';
 import { earthPitsByDefault, supplyMode, supplyPoint } from '../diagram/supplyPoint';
 import { hasInstruments } from '../model/incomerItems';
 import { cloudPath } from '../diagram/cloudPath';
@@ -708,8 +708,8 @@ export default function SystemDiagram({
     return ['EXISTING', ...(kva !== undefined ? [`MD = ${fmtFixed(kva, 0)} kVA${e.marginPct ? ` (+${e.marginPct} %)` : ''}`] : []), ...howRows];
   };
   const ownBox = (b: Board, n: { board: Board; x: number; busX1: number; busX2: number; busY: number; frame?: { x2: number } }) => {
-    const right = nameBoxRight(n), x = right ? n.x + NAME_BOX_GAP : n.busX1 - 2;
-    const w = Math.max(NAME_BOX_MIN, Math.min(NAME_BOX_MAX, right ? (n.frame?.x2 ?? n.busX2) - 6 - x : n.x - n.busX1 - 7));
+    const right = nameBoxRight(n), x = right ? n.x + nameBoxDx(whole, b) : n.busX1 - 2, ats = b.standby && !isInterlocked(b);
+    const w = Math.max(NAME_BOX_MIN, Math.min(NAME_BOX_MAX, right ? (n.frame?.x2 ?? n.busX2) - 6 - x : n.x - n.busX1 - (ats ? 18 : 7)));
     const end = right && !!b.upstreamId && !whole.boards.some((c) => c.upstreamId === b.id) && !whole.feeders.some((f) => f.boardId === b.id && f.feedsBoardId);
     const max = Math.floor((w - 12) / 5);
     const sm = panelSummary(whole, b);
@@ -724,6 +724,14 @@ export default function SystemDiagram({
       ...(b.existing ? existingRows(b, max) : [])
     ];
     return { x, w, rows, sm, top: frameTopOf(b, n.busY, rows.length) };
+  };
+  /** The voltage beside an incoming line, over the changeover switch where one stands on it. */
+  const voltsAt = (r: { board: Board; x: number; headY: number }, dy: number) => ({ x: r.x - 8, y: r.headY - (r.board.standby && !isInterlocked(r.board) ? 110 : dy) });
+  /** Top and foot (above its point) of the feed flag over a board fed from a board drawn elsewhere. */
+  const flagBox = (r: (typeof layout.boards)[number], flag: FeedFlag) => {
+    const h = FLAG_BODY + ((flag.way ? 1 : 0) + flag.sheet.length - 1) * FLAG_LINE;
+    const top = r.depth === 0 ? 34 + mvDy : (r.terminal ? r.headY - 124 : nameBox(r.board, { ...r, busY: r.headY }).top) - 16 - FLAG_TIP - h;
+    return { top, foot: top + h };
   };
   // The Level and room line under a board's name: its level and room (cut to fit), or on the screen "Not on a plan".
   const showPlace = !!layers?.location;
@@ -1625,9 +1633,7 @@ export default function SystemDiagram({
           // from a board that isn't drawn, or that is drawn apart from it (separate boards).
           const flag = feedFlag(calcProject ?? whole, r.board, sc, fromSheet?.[r.board.id]), sheet = fromSheet?.[r.board.id];
           const lines = [...(flag.way ? [`WAY ${flag.way}`] : []), ...flag.sheet];
-          const h = FLAG_BODY + (lines.length - 1) * FLAG_LINE;
-          const top = r.depth === 0 ? 34 + mvDy : (r.terminal ? r.headY - 124 : nameBox(r.board, { ...r, busY: r.headY }).top) - 16 - FLAG_TIP - h;
-          const foot = top + h;
+          const { top, foot } = flagBox(r, flag);
           return (
             <g key={`from-${r.board.id}`} className="from-up">
               <title>{`${r.board.id} is fed from ${flag.board}${flag.way ? `, way ${flag.way}` : ''}${sheet ? `, sheet ${sheet}` : ''}`}</title>
@@ -1648,7 +1654,7 @@ export default function SystemDiagram({
               <path d={`M${r.x - 7} ${40 + mvDy} H${r.x + 7}`} className="ln" strokeDasharray="5 3" />
               <text className="b" x={r.x + 14} y={46 + mvDy}>{sp.title}</text>
               {sp.lines.map((t, i) => <text key={i} className="m" x={r.x + 14} y={60 + mvDy + 14 * i}>{t}</text>)}
-              <text className="m" x={r.x - 8} y={r.headY - 72} textAnchor="end">{boardVoltageV(whole, r.board.id)} V</text>
+              <text className="m" {...voltsAt(r, 72)} textAnchor="end">{boardVoltageV(whole, r.board.id)} V</text>
             </g>
           );
         })() : !r.board.sourceKva && r.board.supply ? (() => {
@@ -1661,7 +1667,7 @@ export default function SystemDiagram({
               <path d={`M${r.x - 7} ${60 + mvDy} L${r.x} ${72 + mvDy} L${r.x + 7} ${60 + mvDy}`} className="ln" />
               <text className="b" x={r.x + 14} y={20 + mvDy}>{sp.title}</text>
               {sp.lines.map((t, i) => <text key={i} className="m" x={r.x + 14} y={34 + mvDy + 14 * i}>{t}</text>)}
-              <text className="m" x={r.x - 8} y={r.headY - 72} textAnchor="end">{boardVoltageV(whole, r.board.id)} V</text>
+              <text className="m" {...voltsAt(r, 72)} textAnchor="end">{boardVoltageV(whole, r.board.id)} V</text>
             </g>
           );
           return (
@@ -1684,7 +1690,7 @@ export default function SystemDiagram({
                   <line x1={r.x} y1={33 + mvDy} x2={r.x} y2={r.headY - 58} className="ln" />
                 </>
               )}
-              <text className="m" x={r.x - 8} y={r.headY - 72} textAnchor="end">{boardVoltageV(whole, r.board.id)} V</text>
+              <text className="m" {...voltsAt(r, 72)} textAnchor="end">{boardVoltageV(whole, r.board.id)} V</text>
             </g>
           );
         })() : (
@@ -1714,7 +1720,7 @@ export default function SystemDiagram({
             {r.board.sourceKva && <text className="m" x={r.x + 24} y={113 + mvDy}>{`${r.board.vectorGroup ?? 'Dyn11'} · ${txRatio(whole, r.board)}`}</text>}
             {r.board.existing && recordedText(whole, r.board) && <text className="m" x={r.x + 24} y={127 + mvDy}>{recordedText(whole, r.board)}</text>}
             <line x1={r.x} y1={106 + mvDy} x2={r.x} y2={r.headY - 58} className="ln" />
-            <text className="m" x={r.x - 8} y={r.headY - 96} textAnchor="end">{boardVoltageV(whole, r.board.id)} V</text>
+            <text className="m" {...voltsAt(r, 96)} textAnchor="end">{boardVoltageV(whole, r.board.id)} V</text>
             {scenario?.outage?.failedId === r.board.id && (
               <g className="failed-tx">
                 <line x1={r.x - 20} y1={68 + mvDy} x2={r.x + 20} y2={116 + mvDy} />
@@ -2400,10 +2406,10 @@ export default function SystemDiagram({
                       mains={k.mains} generator={k.generator} instruments={hasInstruments(b)} pmu={!!b.pmu} spd={b.spd} />
                     {g && (
                       <>
-                        <circle cx={real.genX} cy={real.headY - 40} r="14" className="gen-live" />
-                        <text x={real.genX + 15} y={real.headY - 56} className={`res ${g.loadingPct > 100 ? 'bad' : g.loadingPct > 80 ? 'warn' : 'ok'}`}>ON · {fmtFixed(g.loadingPct, 0)}% loaded</text>
+                        <circle cx={real.genX} cy={real.headY - 40} r={14 * SYM_SCALE.source + 2} className="gen-live" />
+                        <text x={real.genX + 25} y={real.headY - 56} className={`res ${g.loadingPct > 100 ? 'bad' : g.loadingPct > 80 ? 'warn' : 'ok'}`}>ON · {fmtFixed(g.loadingPct, 0)}% loaded</text>
                         {g.largestMotor && (
-                          <text x={real.genX + 15} y={real.headY - 70} className={`res ${g.largestMotor.dipPct > MOTOR_START_DIP_LIMIT_PCT ? 'bad' : 'ok'}`}>
+                          <text x={real.genX + 25} y={real.headY - 70} className={`res ${g.largestMotor.dipPct > MOTOR_START_DIP_LIMIT_PCT ? 'bad' : 'ok'}`}>
                             {g.largestMotor.feeder.name || g.largestMotor.feeder.id} start: dip {fmtFixed(g.largestMotor.dipPct, 0)}%
                           </text>
                         )}
@@ -2413,9 +2419,13 @@ export default function SystemDiagram({
                 );
               })()}
               {b.standby && !isInterlocked(b) && (() => {
-                // ATS: one box on the incoming line, its rating and type beside it; the generator to its right.
-                const gx = n.x + 45;
-                const gy = n.busY - 80;
+                // ATS on the incoming line, its rating and type beside it; the generator level with the feed flag of a
+                // board fed from another sheet, else in the frame right of the line.
+                const flagged = b.upstreamId && layout.roots.includes(n) ? feedFlag(calcProject ?? whole, b, sc, fromSheet?.[b.id]) : undefined;
+                const box = flagged && flagBox(n, flagged), ay = n.busY - 88, ex = n.x + 18;
+                const gx = n.x + (flagged ? flagReach(flagged) + ATS_GEN_GAP : ATS_GEN_DX), gy = box ? (box.top + box.foot + FLAG_TIP) / 2 : n.busY - 133;
+                const ly = ay + (protectionOf(b) ? 1 : 7); // between the name box and the protection row
+                const gr = 14 * SYM_SCALE.source, tx = gx + gr + 4;
                 const g = scenario?.generators.find((x) => x.boardId === b.id);
                 const cls = g ? (g.loadingPct > 100 ? 'bad' : g.loadingPct > 80 ? 'warn' : 'ok') : '';
                 const m = g?.largestMotor;
@@ -2423,26 +2433,29 @@ export default function SystemDiagram({
                 return (
                   <g className="standby">
                     <title>{`Standby generator ${b.standby.kva} kVA through an ${atsLines(ats).join(', ')} — everything on ${b.id} is essential load`}</title>
-                    {/* Changeover switch (library ats): mains (N) to the left contact, generator (E) to the right one,
-                        the common contact down to the board. The incoming line is masked behind it. */}
-                    <rect x={n.x - 8} y={n.busY - 93} width="16" height="21" className="bg-fill" />
-                    <path d={`M${n.x} ${n.busY - 93} V${n.busY - 91} H${n.x - 6} V${n.busY - 88}`} className="ln" />
-                    <Sym id="ats" x={n.x} y={n.busY - 80} s={SYM_SCALE.device} />
-                    {/* The ATS rating and type above the generator, right of the line (the panel's name box is on the left). */}
-                    <text x={n.x - 9} y={n.busY - 90} textAnchor="end" className="acc-t">N</text>
-                    <text x={n.x + 14} y={n.busY - 94} className="acc-t">E</text>
+                    {/* Changeover switch (library ats): the mains straight down the line, the generator to its right side.
+                        The incoming line is masked over the mains contact. */}
+                    <g className="acc"><rect x={n.x - 2} y={ay - 16} width="4" height="21" className="bg-fill" /></g>
+                    <Sym id="ats" x={n.x} y={ay} />
+                    <g className="acc">
+                    <text x={n.x - 18} y={ly} textAnchor="end" className="acc-t">NORMAL</text>
+                    <text x={n.x - 18} y={ly + 9} textAnchor="end" className="acc-t">SUPPLY</text>
+                    <text x={ex + 5} y={ay - 30} className="acc-t">EMERGENCY</text>
+                    <text x={ex + 5} y={ay - 21} className="acc-t">SUPPLY</text>
+                    </g>
                     {atsLines(ats).map((t, i) => (
-                      <text key={t} x={n.x + 14} y={n.busY - 136 + i * 11} className={i ? 'dev-k' : 'dev'}>{t}</text>
+                      <text key={t} x={n.x + 35} y={ay - 4 + i * 11} className={i ? 'dev-k' : 'dev'}>{t}</text>
                     ))}
-                    <path d={`M${gx - 12.25} ${gy} H${n.x + 12} V${n.busY - 91} H${n.x + 6} V${n.busY - 88}`} className="ln" />
-                    <Sym id="gen" x={gx} y={gy} s={SYM_SCALE.load} />
-                    <text x={gx + 15} y={gy + 3} className="m">{b.standby.kva} kVA</text>
+                    <path d={box ? `M${gx} ${gy + gr} V${n.busY - 133} H${ex} V${ay - 16}` : `M${gx - gr} ${gy} H${ex} V${ay - 16}`} className="ln" />
+                    <Sym id="gen" x={gx} y={gy} s={SYM_SCALE.source} />
+                    {box && <text x={tx} y={gy - 2} className="b">{GEN_NAME}</text>}
+                    <text x={tx} y={gy + (box ? 11 : 3)} className="m">{b.standby.kva} kVA</text>
                     {g && (
                       <>
-                        <circle cx={gx} cy={gy} r="14" className="gen-live" />
-                        <text x={gx + 15} y={gy - 10} className={`res ${cls}`}>ON · {fmtFixed(g.loadingPct, 0)}% loaded</text>
+                        <circle cx={gx} cy={gy} r={gr + 2} className="gen-live" />
+                        <text x={tx} y={gy - (box ? 16 : 10)} className={`res ${cls}`}>ON · {fmtFixed(g.loadingPct, 0)}% loaded</text>
                         {m && (
-                          <text x={gx + 15} y={gy + 16} className={`res ${m.dipPct > MOTOR_START_DIP_LIMIT_PCT ? 'bad' : 'ok'}`}>
+                          <text x={tx} y={gy + (box ? 25 : 16)} className={`res ${m.dipPct > MOTOR_START_DIP_LIMIT_PCT ? 'bad' : 'ok'}`}>
                             {m.feeder.name || m.feeder.id} start: dip {fmtFixed(m.dipPct, 0)}%
                           </text>
                         )}
