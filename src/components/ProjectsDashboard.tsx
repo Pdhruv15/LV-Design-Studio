@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ArrowLeft, FolderOpen, Copy, Trash2, Search, Archive, ArchiveRestore, Pencil, ChevronUp, ChevronDown, Undo2, ChevronRight } from 'lucide-react';
 import { PROJECT_STATUSES, type ProjectStatus } from '../types';
 import { whenText, type ProjectMeta, type TrashedProject } from '../model/projectStore';
-import { facets, filterProjects, NO_FILTERS, sortProjects, type ArchiveFilter, type ListFilters, type SortBy, type SortKey } from '../model/projectList';
+import { facets, filterProjects, launchList, NO_FILTERS, sortProjects, type ArchiveFilter, type ListFilters, type SortBy, type SortKey } from '../model/projectList';
 import { Page } from './ui';
 import Launchpad from './Launchpad';
 import QuickStudyDialog from './QuickStudyDialog';
@@ -63,7 +63,6 @@ export default function ProjectsDashboard({ list, recent, currentFile, currentNa
   const set = (p: Partial<ListFilters>) => setF((cur) => ({ ...cur, ...p }));
   const byFile = new Map(list.map((m) => [m.file, m]));
   const active = list.filter((m) => !m.archivedAt);
-  const recentCards = recent.map((x) => byFile.get(x)).filter((m): m is ProjectMeta => !!m && !m.archivedAt);
   const rows = sortProjects(filterProjects(list, f), sort);
   const archivedCount = list.length - active.length;
   const fx = facets(list);
@@ -74,8 +73,8 @@ export default function ProjectsDashboard({ list, recent, currentFile, currentNa
     <th><button className="linkish th-sort" style={{ marginLeft: 0 }} onClick={() => sortBy(k)} title="Sort by this column">{children}{sort.key === k && (sort.dir === 'asc' ? <ChevronUp size={12} /> : <ChevronDown size={12} />)}</button></th>
   );
 
-  // Continue: the project open now, else the most recent one.
-  const last = currentFile ? byFile.get(currentFile) : recentCards[0];
+  // Continue: the project open now, else the one opened last, else the one saved last.
+  const last = currentFile ? byFile.get(currentFile) : launchList(active, recent, [], 1)[0];
   const continueName = currentFile || dirty ? currentName : last?.name;
   const continueAct = currentFile || dirty ? onContinue : last ? () => onOpen(last.file) : undefined;
 

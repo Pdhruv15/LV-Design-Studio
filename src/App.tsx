@@ -486,8 +486,8 @@ export default function App() {
     void import('./model/whatsNew').then((m) => { if (!gone) setWhatsNew(m.pendingReleases(__APP_VERSION__)); }).catch(() => undefined);
     return () => { gone = true; };
   }, []);
-  const showReleases = () => void import('./model/whatsNew').then((m) => setWhatsNew(m.RELEASES.slice(0, 10))).catch(() => undefined);
-  const showLatestRelease = () => void import('./model/whatsNew').then((m) => setWhatsNew(m.RELEASES.slice(0, 1))).catch(() => undefined);
+  const showReleases = (n: number) => void import('./model/whatsNew').then((m) => setWhatsNew(m.RELEASES.slice(0, n))).catch(() => undefined);
+  const showLatestRelease = () => showReleases(1);
   const closeWhatsNew = () => { markSeen(__APP_VERSION__); setWhatsNew([]); };
   // Design CAD → Output: the dialog open, and the sheet Plot acts on (the open sheet, or the layout's on its paper).
   const [outputDlg, setOutputDlg] = useState<OutputDialog | null>(null);
@@ -2582,7 +2582,7 @@ export default function App() {
                 onCad={() => onWorkingProject(() => setView('cad'))}
                 onDatabase={() => setView('database')}
                 onHelp={() => setView('help')}
-                onReleases={showReleases}
+                onReleases={() => showReleases(10)}
                 onDropFile={(f) => void openDropped(f)}
                 onCompare={compareFiles}
                 onDetails={openDetails}

@@ -62,7 +62,7 @@ describe('Start screen', () => {
     act(() => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, '27'); input.dispatchEvent(new Event('input', { bubbles: true })); });
     expect(names()).toEqual(['Villa']);
     act(() => button('Show as cards').click());
-    expect(document.querySelector('.launch-recent ul')!.className).toBe('cards');
+    expect(document.querySelector('.launch-recent ul')!.className).toBe('as-cards');
     expect(localStorage.getItem('lvds.home.layout')).toBe('cards');
   });
 
@@ -75,6 +75,12 @@ describe('Start screen', () => {
     expect(document.querySelector('.launch-continue')!.textContent).toContain('unsaved changes');
     act(() => document.querySelector<HTMLButtonElement>('.launch-continue')!.click());
     expect(open.onContinue).toHaveBeenCalled();
+  });
+
+  it('Continue offers the latest saved project when none was opened here', () => {
+    const p = mount({ recent: [] });
+    act(() => document.querySelector<HTMLButtonElement>('.launch-continue')!.click());
+    expect(p.onOpen).toHaveBeenCalledWith('b.lvds');
   });
 
   it('has nothing to continue with no projects', () => {

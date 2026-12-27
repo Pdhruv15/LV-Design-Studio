@@ -72,7 +72,7 @@ export default function Launchpad({ list, recent, currentFile, continueName, con
           <button className="icon-btn" aria-label="Show as cards" aria-pressed={layout === 'cards'} title="Cards" onClick={() => choose('cards')}><LayoutGrid size={15} /></button>
         </header>
         {find !== null && <input className="launch-find" type="search" autoFocus aria-label="Search projects" placeholder="Name, client, plot, tag…" value={find} onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setFind(null); }} />}
-        <ul className={layout}>
+        <ul className={`as-${layout}`}>
           {shown.map((m) => {
             const pin = pinned.includes(m.file);
             return (

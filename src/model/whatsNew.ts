@@ -18,6 +18,14 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.686', date: '2026-12-27',
+    items: [
+      { title: 'A new start screen', text: 'Recent projects are at the left, with a pin to keep one at the top, a search, and a list or card layout. Continue, New project, Open project and the sample are in the middle. The full project list, with archive and trash, is behind All projects.' },
+      { title: 'Start screen: quick studies and tools in one press', text: 'Short circuit, Voltage drop and Motor starting each open the quick study on that study. Quick calcs, Design CAD and Database open from there too; Design CAD starts a blank project when none is open.' },
+      { title: 'Start screen: drop a file to open it', text: 'Drop a project (.lvds), or a DWG / DXF floor plan, anywhere on the start screen. A plan opens in Design CAD.' }
+    ]
+  },
+  {
     version: '2.682', date: '2026-12-27',
     items: [
       { title: 'Design CAD: Group and Ungroup', text: 'G groups drawn objects so that picking one picks them all; UNGROUP releases them. PICKSTYLE 0 picks a single member. Groups are saved in the project and in DXF / DWG.', action: 'cad', actionLabel: 'Open Design CAD' }
