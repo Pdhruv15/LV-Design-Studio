@@ -402,3 +402,32 @@ describe('specification — live clause references in PDF and Word', () => {
     expect(xmlBoth.indexOf('REFERENCE REQUIRED')).toBeGreaterThan(xmlBoth.indexOf('DATA REQUIRED'));
   });
 });
+
+describe('specification — design parameters in PDF', () => {
+  it('prints a set parameter as plain text (not on the cover), an empty one as DATA REQUIRED, and leaves docs without parameters unchanged', () => {
+    const withoutParams: SpecDoc = {
+      title: 'Electrical specification',
+      setup: { cover: { on: true }, contents: { on: false } },
+      sections: [{ id: 'S1', title: 'General', included: true, clauses: [{ id: 'C1', kind: 'clause', text: 'Voltage {{project.voltage}}.' }] }]
+    };
+    expect(buildSpecHtml(sampleProject, withoutParams)).toBe(buildSpecHtml(sampleProject, { ...withoutParams, params: [] }));
+
+    const withParams: SpecDoc = {
+      title: 'Electrical specification',
+      params: [
+        { id: 'P1', name: 'Maximum outdoor temperature', value: '50', unit: '°C' },
+        { id: 'P2', name: 'Altitude above sea level', value: '', unit: 'm' }
+      ],
+      setup: { cover: { on: true }, contents: { on: false } },
+      sections: [{ id: 'S1', title: 'General', included: true, clauses: [
+        { id: 'C1', kind: 'clause', text: 'Suit {{param.P1}}, altitude {{param.P2}}, old {{param.P9}}.' }
+      ] }]
+    };
+    const html = buildSpecHtml(sampleProject, withParams);
+    const cover = html.slice(html.indexOf('<section class="cover'), html.indexOf('</section>'));
+    expect(cover).not.toContain('Maximum outdoor temperature');
+    expect(cover).not.toContain('50 °C');
+    expect(html).toContain('<span>1.1</span><span>Suit 50 °C, altitude <span class="req">DATA REQUIRED: Altitude above sea level</span>, old <span class="req">DATA REQUIRED: design parameter</span>.</span>');
+    expect(html.match(/#[0-9a-f]{3,6}\b/gi)!.every((c) => /^#000$/i.test(c))).toBe(true);
+  });
+});
