@@ -24,6 +24,24 @@ export const RELEASES: Release[] = [
     ]
   },
   {
+    version: '2.696', date: '2026-12-27',
+    items: [
+      { title: 'Design CAD: STRETCH and OFFSET layers', text: 'STRETCH no longer moves objects on locked or hidden layers. OFFSET with Layer = Current uses the current layer.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.694', date: '2026-12-27',
+    items: [
+      { title: 'Specification: design parameters', text: 'Design parameters on the Specification tab keeps the values you set once, such as the outdoor temperature, with their units. Put one in a clause from Insert field on the Insert tab: every clause that uses it follows when the value changes. The voltage, frequency, ambient temperature and other values of the project are listed beside them and stay read only. A parameter with no value prints DATA REQUIRED.' }
+    ]
+  },
+  {
+    version: '2.693', date: '2026-12-27',
+    items: [
+      { title: 'RMU rating: section A counts the coupler closed', text: 'With the MV switchboard coupler open, the RMUs on section A are now checked at the fault level with the coupler closed, as those on section B are. An RMU that passed before can now show an error.' }
+    ]
+  },
+  {
     version: '2.692', date: '2026-12-27',
     items: [
       { title: 'System diagram: the generator stands beside the mains', text: 'On a board with interlocked mains and generator breakers, the generator incomer stands next to the mains incomer with the interlock between them, instead of at the far end of the busbar. The busbar runs the full width of its panel.' },
