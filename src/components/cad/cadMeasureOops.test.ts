@@ -3,6 +3,7 @@ import { sampleProject } from '../../data/sampleProject';
 import { placeItem, removeItem, LV_PALETTE, placedOn } from '../../model/cadDevices';
 import { erasedOf, withErased } from '../../model/cadErased';
 import { addSketch, removeSketch, sketchOf } from '../../model/cadSketch';
+import { groupItems, groupsOf } from '../../model/cadGroups';
 import type { Project, SketchItem } from '../../types';
 import {
   arcSweepDeg,
@@ -165,5 +166,31 @@ describe('OOPS last-erased store and restoration', () => {
     expect(r.lvCount).toBe(1);
     expect(r.project.lvPoints ?? []).toHaveLength(1);
     expect(countOf(r.project)).toBe(beforeCount + 1);
+  });
+
+  it('restores group membership on OOPS for both partial and whole-group erases', () => {
+    let p = addSketch(baseProject, FILE, { kind: 'line', layer: 'LV-SKETCH', pts: [[0, 0], [1000, 0]] }).project;
+    p = addSketch(p, FILE, { kind: 'line', layer: 'LV-SKETCH', pts: [[0, 500], [1000, 500]] }).project;
+    p = addSketch(p, FILE, { kind: 'line', layer: 'LV-SKETCH', pts: [[0, 1000], [1000, 1000]] }).project;
+    p = groupItems(p, FILE, ['S1', 'S2', 'S3']).project;
+    expect(groupsOf(p, FILE)).toEqual([{ name: '*A1', members: ['S1', 'S2', 'S3'] }]);
+
+    // Partial erase of S3: S1 and S2 stay grouped, OOPS puts S3 back into *A1.
+    const s3 = sketchOf(p, FILE).find((x) => x.id === 'S3')!;
+    const snapPartial = captureErased(p, { file: FILE, sketch: [s3] });
+    const afterPartial = removeSketch(p, FILE, 'S3');
+    expect(groupsOf(afterPartial, FILE)).toEqual([{ name: '*A1', members: ['S1', 'S2'] }]);
+    const restoredPartial = restoreErased(afterPartial, snapPartial);
+    expect(restoredPartial.count).toBe(1);
+    expect(groupsOf(restoredPartial.project, FILE)).toEqual([{ name: '*A1', members: ['S1', 'S2', 'S3'] }]);
+
+    // Whole-group erase: *A1 is removed, OOPS brings back all 3 items and recreates *A1.
+    const all = sketchOf(p, FILE);
+    const snapAll = captureErased(p, { file: FILE, sketch: all });
+    const afterAll = all.reduce((q, it) => removeSketch(q, FILE, it.id), p);
+    expect(groupsOf(afterAll, FILE)).toEqual([]);
+    const restoredAll = restoreErased(afterAll, snapAll);
+    expect(restoredAll.count).toBe(3);
+    expect(groupsOf(restoredAll.project, FILE)).toEqual([{ name: '*A1', members: ['S1', 'S2', 'S3'] }]);
   });
 });

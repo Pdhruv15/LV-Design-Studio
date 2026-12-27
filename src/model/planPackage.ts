@@ -17,7 +17,7 @@ const PLAN_FORMAT = 'lvds.plan' as const;
 export const PLAN_VERSION = 1 as const;
 
 /** Drawing fields kept per drawing file: lists of entries that name their file… */
-const LISTS = ['cadSketch', 'cadBlockDefs'] as const;
+const LISTS = ['cadSketch', 'cadBlockDefs', 'cadGroups'] as const;
 /** …and maps keyed by the drawing file (lower case). */
 const MAPS = ['cadErased', 'cadLayouts', 'cadRefs', 'cadLayerStyle', 'cadLayerFile', 'cadPlanUnits'] as const;
 /** Drawing settings that belong to no single drawing. */
@@ -58,6 +58,7 @@ export const planDrawing = z.object({
   file: z.string().describe('The drawing file (lower case unless the project used another key)'),
   cadSketch: z.object({ file: z.string(), items: z.array(z.object({ id: z.string(), kind: z.string(), layer: z.string(), pts: z.array(z.tuple([z.number(), z.number()])) }).loose()) }).optional().describe('What the engineer drew over this drawing'),
   cadBlockDefs: z.object({ file: z.string(), defs: z.array(z.object({ name: z.string() }).loose()) }).optional().describe('The drawing\'s own blocks'),
+  cadGroups: z.object({ file: z.string(), groups: z.array(z.object({ name: z.string(), members: z.array(z.string()) }).loose()) }).optional().describe('Object groups of drawn items'),
   cadErased: z.array(z.string()).optional().describe('Handles of the architect\'s objects erased in the app'),
   cadLayouts: field, cadRefs: field, cadLayerStyle: field, cadLayerFile: field, cadPlanUnits: field
 }).loose();
