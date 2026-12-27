@@ -18,6 +18,14 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.692', date: '2026-12-27',
+    items: [
+      { title: 'System diagram: the generator stands beside the mains', text: 'On a board with interlocked mains and generator breakers, the generator incomer stands next to the mains incomer with the interlock between them, instead of at the far end of the busbar. The busbar runs the full width of its panel.' },
+      { title: 'SLD sheets: more room between rows of boards', text: 'Boards drawn below the one that feeds them stand clear of its loads and results.' },
+      { title: 'SLD sheets: fire-rated ways to emergency boards', text: 'A way to an emergency board drawn elsewhere prints its fire-rated cable. It printed as an ordinary cable when the cable type was on automatic.' }
+    ]
+  },
+  {
     version: '2.691', date: '2026-12-27',
     items: [
       { title: 'System diagram: main boards with a bus coupler are one panel', text: 'Main boards side by side with a bus coupler between them share one dashed frame, with the coupler and its label inside it. Their earth pits stay outside the frame.' },
