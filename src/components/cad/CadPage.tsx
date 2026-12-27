@@ -153,7 +153,7 @@ import { AttachDialog, RefLayersList, RefManager, useCadRefs } from './CadRefs';
 import { placeRef, placeRefExtras, refGeometry, refNear, type CadRef, type RefGeometry } from '../../model/cadRefs';
 import { readRefFile } from './refFiles';
 import { blockStandIn, defsWithDrawingBlocks, missingBlockHandles, standInHandle, standInsFor, takeOverNote, takeOverSummary, type BlockInfo, type TakeOverCtx } from '../../model/cadTakeOver';
-import { drawnLayers, effective, layerStylesOf, matchedProps, styleOf, withProps, type ObjectProps } from '../../model/cadLayerStyle';
+import { drawnLayers, effective, layersOut, layerStylesOf, matchedProps, styleOf, withProps, type ObjectProps } from '../../model/cadLayerStyle';
 import { linetypesOf, MAX_LIN_BYTES, mergeLinetypes, parseLin, withLinetypes } from '../../model/cadLinetypes';
 import { colourCss, colourLabel } from '../../model/cadColours';
 import { parseScript, SCRIPT_CANCEL, scriptEcho, scriptEnd, scriptEscStop, scriptFailure, scriptPickAsk, scriptRefusal, SCRIPT_UNCHANGED, type ScriptLine } from '../../model/cadScript';
@@ -2473,7 +2473,8 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       const refLines = c.bind ? xr.bound() : [];
       const drawn = c.drawn ? sketch : [];
       const saveDefs = await saveDefsFor(drawn);
-      const bytes = await drawingWithDevices(view, out, [...shapesOut(drawn, units.factor, saveDefs, ltScale, project.cadLinetypes), ...blockDefsOut(defs, units.factor, ltScale, project.cadLinetypes), ...groupsOut(c.drawn ? groups : []), pointStyleOut(pointStyleOf(project)), insBaseOut(drawingBase), ...symbols, ...wires, ...tags, ...refLines], c.as, erasedKey ? erasedKey.split(',') : [], c.version);
+      const shapes = [...shapesOut(drawn, units.factor, saveDefs, ltScale, project.cadLinetypes), ...blockDefsOut(defs, units.factor, ltScale, project.cadLinetypes), ...groupsOut(c.drawn ? groups : []), pointStyleOut(pointStyleOf(project)), insBaseOut(drawingBase), ...symbols, ...wires, ...tags, ...refLines];
+      const bytes = await drawingWithDevices(view, out, [...shapes, ...layersOut(project, view.file, { shapes, devices: out, drawingLayers: view.info.layers.map((l) => l.name), metresPerUnit: units.factor, ltScale })], c.as, erasedKey ? erasedKey.split(',') : [], c.version);
       const over = again && c.path ? window.lvds?.files?.overwriteBinary : undefined;
       let r: { message: string; path?: string; name: string } | null;
       if (over && c.path) { await over({ file: c.path, bytes, bak: draft.keepBak }); r = { message: `Saved ${c.name}`, path: c.path, name: c.name }; }
@@ -2544,7 +2545,8 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
         const itemIds = new Set(items.map((it) => it.id));
         const wGroups = groups.filter((g) => g.members.every((id) => itemIds.has(id)));
         const saveDefs = await saveDefsFor(items);
-        const bytes = await drawingWithDevices({ bytes: new TextEncoder().encode(toDxf([])) }, devs, [...shapesOut(items, units.factor, saveDefs, ltScale, project.cadLinetypes), ...blockDefsOut(saveDefs, units.factor, ltScale, project.cadLinetypes), ...groupsOut(wGroups), pointStyleOut(pointStyleOf(project)), insBaseOut(drawingBase), ...symbols], 'dxf');
+        const shapes = [...shapesOut(items, units.factor, saveDefs, ltScale, project.cadLinetypes), ...blockDefsOut(saveDefs, units.factor, ltScale, project.cadLinetypes), ...groupsOut(wGroups), pointStyleOut(pointStyleOf(project)), insBaseOut(drawingBase), ...symbols];
+        const bytes = await drawingWithDevices({ bytes: new TextEncoder().encode(toDxf([])) }, devs, [...shapes, ...layersOut(project, view.file, { shapes, devices: devs, metresPerUnit: units.factor, ltScale })], 'dxf');
         say(await saveBinary(`${base} - objects.dxf`, bytes, 'DXF drawing', 'dxf', 'application/dxf', { output: 'cadDrawing', project }));
         return;
       }
