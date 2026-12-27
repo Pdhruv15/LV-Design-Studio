@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.699', date: '2026-12-27',
+    items: [
+      { title: 'Specification and Sheets: the full width of the window', text: 'The Panels list is no longer shown beside these two pages, which do not use it. It is back, with the same board picked, on the pages that work on a board.' }
+    ]
+  },
+  {
     version: '2.692', date: '2026-12-27',
     items: [
       { title: 'System diagram: the generator stands beside the mains', text: 'On a board with interlocked mains and generator breakers, the generator incomer stands next to the mains incomer with the interlock between them, instead of at the far end of the busbar. The busbar runs the full width of its panel.' },
