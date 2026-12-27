@@ -14,6 +14,11 @@ const tied = (): Project => {
   p = applyDrop(p, { kind: 'tie' }, { type: 'bus', boardId: 'MDB-1' }).project;
   return p;
 };
+/** The same with an outgoing way on MDB-2, so both are drawn as panels. */
+const tiedPanels = (): Project => {
+  const p = tied(), f = p.feeders.find((x) => x.boardId === 'MDB-1' && !x.feedsBoardId) ?? p.feeders[0];
+  return { ...p, feeders: [...p.feeders, { ...f, id: 'M2-F1', boardId: 'MDB-2', feedsBoardId: undefined }] };
+};
 const coupler = (p: Project) => {
   const host = document.createElement('div');
   host.innerHTML = renderToStaticMarkup(
@@ -24,16 +29,52 @@ const coupler = (p: Project) => {
 };
 
 describe('bus coupler: normally open or closed', () => {
-  it('stands past the left panel\'s frame, its label clear of that panel\'s busbar rating', () => {
+  const n = (el: Element, a: string) => Number(el.getAttribute(a));
+  it('to a main board with no outgoing ways: stands past the left panel\'s frame, its label clear of that panel\'s busbar rating', () => {
     const { g } = coupler(tied());
     const host = g.closest('.sysdiag')!;
-    const n = (el: Element, a: string) => Number(el.getAttribute(a));
     const sym = g.querySelector('rect.sym')!, label = g.querySelector('text.b')!;
     const left = [...host.querySelectorAll('.panel-frame .frame-ln')].filter((f) => n(f, 'x') < n(sym, 'x')).sort((a, b) => n(b, 'x') - n(a, 'x'))[0];
     expect(n(left, 'x') + n(left, 'width')).toBeLessThan(n(sym, 'x'));
     const rating = [...host.querySelectorAll('.bd[data-lv-id="board:MDB-1"] .bus-t')];
     expect(rating.length).toBeGreaterThan(0);
     for (const t of rating) expect(n(t, 'x')).toBeLessThan(n(label, 'x') - textWidth(label.textContent!, 12, true) / 2);
+  });
+
+  it('joins its two main boards in one panel frame, the coupler and its label inside, the earth pits outside', () => {
+    const { g } = coupler(tiedPanels());
+    const host = g.closest('.sysdiag')!;
+    const joint = host.querySelector('.panel-joint')!;
+    expect(joint.getAttribute('data-boards')).toBe('MDB-1 MDB-2');
+    for (const id of ['MDB-1', 'MDB-2']) expect(host.querySelector(`.bd[data-lv-id="board:${id}"] .panel-frame rect.frame-ln`)).toBeNull();
+    // Left section's top and right side, the recess over the busbar, the right section, the bottom line and back.
+    const [, x1, , x2, recess, x3, , x4, foot] = /^M([\d.]+) ([\d.]+) H([\d.]+) V([\d.]+) H([\d.]+) V([\d.]+) H([\d.]+) V([\d.]+)/.exec(joint.getAttribute('d')!)!.map(Number);
+    expect(x1 < x2 && x2 < x3 && x3 < x4).toBe(true);
+    const sym = g.querySelector('rect.sym')!;
+    expect(n(sym, 'x') + 9).toBeCloseTo((x2 + x3) / 2, 5);
+    expect(n(sym, 'y')).toBeGreaterThan(recess);
+    for (const t of g.querySelectorAll('text')) {
+      const half = textWidth(t.textContent!, 12, true) / 2;
+      expect(n(t, 'x') - half).toBeGreaterThan(x2);
+      expect(n(t, 'x') + half).toBeLessThan(x3);
+      expect(n(t, 'y')).toBeLessThan(foot);
+      expect(n(t, 'y') - 12).toBeGreaterThan(n(sym, 'y') + 18);
+    }
+    const rods = [...host.querySelectorAll('.earth-pit[data-board-id="MDB-2"] .earth-electrode')];
+    expect(rods.length).toBeGreaterThan(0);
+    for (const l of rods.flatMap((r) => [...r.querySelectorAll('line')])) expect(n(l, 'y2')).toBeLessThan(recess);
+  });
+
+  it('leaves boards without a coupler, or not side by side, in a frame each', () => {
+    const p = tiedPanels();
+    const draw = (q: Project) => { const h = document.createElement('div'); h.innerHTML = renderToStaticMarkup(<SystemDiagram project={q} calcProject={q} results={[]} selectedFeederId={null} selectedBoardId={null} onSelectFeeder={noop} onSelectBoard={noop} onDrawing={noop} />); return h; };
+    const none = draw({ ...p, ties: [] });
+    expect(none.querySelector('.panel-joint')).toBeNull();
+    expect(none.querySelector('.bd[data-lv-id="board:MDB-1"] .panel-frame rect.frame-ln')).not.toBeNull();
+    const three = applyDrop(p, { kind: 'transformer' }, { type: 'canvas' }).project;
+    const far = draw({ ...three, ties: [{ ...p.ties![0], b: 'MDB-3' }] });
+    expect(far.querySelector('g.tie')).not.toBeNull();
+    expect(far.querySelector('.panel-joint')).toBeNull();
   });
 
   it('updateTie sets the operation and rating; open drops the flag', () => {

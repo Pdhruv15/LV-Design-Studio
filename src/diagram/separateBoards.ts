@@ -24,6 +24,10 @@ export interface DrawnProject extends Project {
   oneWayDbs?: string[];
   /** The board whose busbar risers this sheet draws going up from it (src/diagram/riserSheet.ts). */
   riserUp?: string;
+  /** The board this sheet draws alone with its busbar in rows, because one row is too wide for its paper (src/diagram/boardRowsSheet.ts). */
+  busRows?: string;
+  /** A legend sheet of a set where another sheet draws a busbar in rows. */
+  rowsToo?: boolean;
   /** A legend sheet of a set where another sheet still draws the earth pits. */
   pitsToo?: boolean;
 }
@@ -59,6 +63,21 @@ export function riserBoardOf(p: Project, set: DrawingSet, s: DrawingSheet, joine
   // Boards tapped off a riser are drawn as their symbol on every SLD, and nothing under them.
   const below = new Set(groupBoardWays(p, main.id).risers.flatMap((g) => g.tapOffs.flatMap((t) => [...subtree(p, t.board.id)])));
   return joined.boards.every((b) => b === main || below.has(b.id) || (b.upstreamId === main.id && (symbols.has(b.id) || elsewhere.has(b.id)))) ? main.id : undefined;
+}
+
+/** The board a system sheet draws with its busbar in rows joined by a dashed link: the one board it draws in full, without
+ * busbar risers, when all its ways on one busbar do not fit the sheet's paper (A3 on Auto). Boards with an MV ring or
+ * switchboard over them, or a bus coupler, keep the one busbar those are drawn on. */
+export function busRowsBoardOf(p: Project, set: DrawingSet, s: DrawingSheet, joined: DrawnProject): string | undefined {
+  if (s.arrangement === 'joined' || joined.feeders.some((f) => f.inlineTx) || p.busRisers?.some((r) => joined.boards.some((b) => b.id === r.sourceBoardId))) return undefined;
+  const symbols = symbolBoardIds(joined), full = joined.boards.filter((b) => !symbols.has(b.id));
+  const [b] = full;
+  if (full.length !== 1 || joined.boards.some((x) => x !== b && x.upstreamId !== b.id) || p.ties?.some((t) => t.a === b.id || t.b === b.id)) return undefined;
+  const plan = mvPlan(p), ring = drawsRing(joined, p);
+  if (!b.upstreamId && (ring || mvSwitchboardDy(joined, p, plan, ring) > 0)) return undefined;
+  const one = layoutSystem(joined, DEWA_EXTRA_Y, { frames: true, cableRefs: (s.cableLabels ?? p.drawing?.cableLabels) !== 'full', iec: true, whole: p });
+  const size = s.size === 'auto' ? 'A3' : s.size;
+  return scaleOn(size, one.width, one.height, sheetReserveMm(set, s), 0, (x) => borderOf(p, x)?.border.area) < minMmPerPx(furnitureOf(set, s)) ? b.id : undefined;
 }
 
 /** The text is comfortable at this scale (the cable text stays on the drawing): a joined SLD this large is left alone. */
