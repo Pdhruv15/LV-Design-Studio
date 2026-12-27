@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.691', date: '2026-12-27',
+    items: [
+      { title: 'System diagram: main boards with a bus coupler are one panel', text: 'Main boards side by side with a bus coupler between them share one dashed frame, with the coupler and its label inside it. Their earth pits stay outside the frame.' },
+      { title: 'System diagram: clearer earth pits and RMU tag', text: 'The heading over a main board’s earth pits no longer runs into the panel’s name box. With three transformers on one RMU, its tag stands over the middle one, whose cable drops straight down, and there is more room under the tag for the cables to turn.' }
+    ]
+  },
+  {
     version: '2.690', date: '2026-12-27',
     items: [
       { title: 'SLD sheets: a long busbar goes on in a second row', text: 'The sheet of one board whose ways do not fit its paper in one row (A3 on Auto) draws the busbar in rows, joined by a dashed link that names the ways it goes on to. Its supply stands on the centre of the busbar. Boards that fit keep one row, and sheets already issued keep their drawing.' },
