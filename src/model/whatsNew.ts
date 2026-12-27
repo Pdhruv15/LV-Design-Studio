@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.698', date: '2026-12-27',
+    items: [
+      { title: 'System diagram: the bus coupler has a section of its own', text: 'Main boards joined by a bus coupler stand in one plain dashed frame, and the coupler has its own section in it with a dashed line on each side. Each board’s MET is at the left end of its section, with its earth pits under the frame. Test links are numbered through the panel.' }
+    ]
+  },
+  {
     version: '2.692', date: '2026-12-27',
     items: [
       { title: 'System diagram: the generator stands beside the mains', text: 'On a board with interlocked mains and generator breakers, the generator incomer stands next to the mains incomer with the interlock between them, instead of at the far end of the busbar. The busbar runs the full width of its panel.' },

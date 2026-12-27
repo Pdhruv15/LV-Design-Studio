@@ -41,28 +41,40 @@ describe('bus coupler: normally open or closed', () => {
     for (const t of rating) expect(n(t, 'x')).toBeLessThan(n(label, 'x') - textWidth(label.textContent!, 12, true) / 2);
   });
 
-  it('joins its two main boards in one panel frame, the coupler and its label inside, the earth pits outside', () => {
-    const { g } = coupler(tiedPanels());
+  it('is a section of its own between its two main boards, in one panel frame, the earth pits under it', () => {
+    const p = tiedPanels();
+    p.boards = p.boards.map((b) => (b.id === 'MDB-1' ? { ...b, earthing: { ...b.earthing, pits: 2 } } : b.id === 'MDB-2' ? { ...b, earthing: { ...b.earthing, pits: 3 } } : b));
+    const { g } = coupler(p);
     const host = g.closest('.sysdiag')!;
-    const joint = host.querySelector('.panel-joint')!;
+    const joint = host.querySelector('.panel-joint')!, frame = joint.querySelector('rect')!;
     expect(joint.getAttribute('data-boards')).toBe('MDB-1 MDB-2');
     for (const id of ['MDB-1', 'MDB-2']) expect(host.querySelector(`.bd[data-lv-id="board:${id}"] .panel-frame rect.frame-ln`)).toBeNull();
-    // Left section's top and right side, the recess over the busbar, the right section, the bottom line and back.
-    const [, x1, , x2, recess, x3, , x4, foot] = /^M([\d.]+) ([\d.]+) H([\d.]+) V([\d.]+) H([\d.]+) V([\d.]+) H([\d.]+) V([\d.]+)/.exec(joint.getAttribute('d')!)!.map(Number);
-    expect(x1 < x2 && x2 < x3 && x3 < x4).toBe(true);
+    const top = n(frame, 'y'), foot = top + n(frame, 'height'), x1 = n(frame, 'x');
+    const lines = [...joint.querySelectorAll('line')];
+    expect(lines).toHaveLength(2);
+    for (const l of lines) expect([n(l, 'y1'), n(l, 'y2')]).toEqual([top, foot]);
+    const [a, b] = lines.map((l) => n(l, 'x1'));
+    // The coupler in the middle of its section, its label over it, its state under it.
     const sym = g.querySelector('rect.sym')!;
-    expect(n(sym, 'x') + 9).toBeCloseTo((x2 + x3) / 2, 5);
-    expect(n(sym, 'y')).toBeGreaterThan(recess);
+    expect(n(sym, 'x') + 9).toBeCloseTo((a + b) / 2, 5);
     for (const t of g.querySelectorAll('text')) {
       const half = textWidth(t.textContent!, 12, true) / 2;
-      expect(n(t, 'x') - half).toBeGreaterThan(x2);
-      expect(n(t, 'x') + half).toBeLessThan(x3);
+      expect(n(t, 'x') - half).toBeGreaterThan(a);
+      expect(n(t, 'x') + half).toBeLessThan(b);
       expect(n(t, 'y')).toBeLessThan(foot);
-      expect(n(t, 'y') - 12).toBeGreaterThan(n(sym, 'y') + 18);
     }
-    const rods = [...host.querySelectorAll('.earth-pit[data-board-id="MDB-2"] .earth-electrode')];
-    expect(rods.length).toBeGreaterThan(0);
-    for (const l of rods.flatMap((r) => [...r.querySelectorAll('line')])) expect(n(l, 'y2')).toBeLessThan(recess);
+    for (const [id, left] of [['MDB-1', x1], ['MDB-2', b]] as const) {
+      const pits = host.querySelector(`.earth-pit[data-board-id="${id}"]`)!, met = pits.querySelector('.met-bar')!;
+      // The MET inside its own section, its pits and their notes under the frame, left of the board's first way.
+      expect(n(met, 'x1')).toBeGreaterThan(left);
+      expect(n(met, 'y1')).toBeLessThan(foot);
+      for (const e of pits.querySelectorAll('.earth-electrode rect, .test-link')) expect(n(e, 'y')).toBeGreaterThan(foot);
+      const head = [...pits.querySelectorAll('text')].find((t) => t.textContent!.startsWith('LV EARTH PITS'))!;
+      expect(n(head, 'y')).toBeGreaterThan(foot);
+      expect(n(head, 'x') - textWidth(head.textContent!, 8, true)).toBeGreaterThan(id === 'MDB-1' ? 0 : a);
+      expect(n(head, 'x')).toBeLessThan(Math.min(...[...pits.querySelectorAll('.earth-electrode rect')].map((e) => n(e, 'x'))));
+    }
+    expect([...host.querySelectorAll('.test-link-label')].map((t) => t.textContent)).toEqual(['TL1', 'TL2', 'TL3', 'TL4', 'TL5']);
   });
 
   it('leaves boards without a coupler, or not side by side, in a frame each', () => {
