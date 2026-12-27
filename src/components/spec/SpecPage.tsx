@@ -33,7 +33,7 @@ import {
  * It has the section list, the page with clause editing, the File, Home, Specification, Insert and Review tabs of the ribbon (Specification: document information, parties, page setup, header, footer, logo and watermark), and export to Word and PDF; the clause library and the office template follow (docs/notes/Future development, Specification writer). */
 
 const CSS = `${RIBBON_CSS}
-.spx { display: flex; flex-direction: column; gap: 12px; color: var(--tx); min-width: 0; }
+.spx { display: flex; flex-direction: column; gap: 12px; color: var(--tx); min-width: 0; padding: var(--space-3) var(--gutter); }
 .spx h3 { margin: 0; font-size: 18px; }
 .spx-note { font-size: 12px; color: var(--mut); margin: 0; }
 .spx-strip { display: flex; flex-wrap: wrap; gap: 8px 20px; border: 1px solid var(--line); border-radius: 6px; background: var(--p2); padding: 10px 12px; font-size: 12px; color: var(--mut); }

@@ -24,7 +24,7 @@ const LATER = 'Comes in a later stage';
 /** With more sheets than this the tab row also gets a list to jump to a sheet. */
 const MANY_SHEETS = 8;
 const CSS = `
-.shx { display: flex; flex-direction: column; gap: 12px; color: var(--tx); min-width: 0; }
+.shx { display: flex; flex-direction: column; gap: 12px; color: var(--tx); min-width: 0; padding: var(--space-3) var(--gutter); }
 .shx h3 { margin: 0; font-size: 18px; }
 .shx-ribbon { border: 1px solid var(--line); border-radius: 9px; background: var(--panel); overflow: hidden; }
 .shx-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--line); padding: 0 12px; }

@@ -1877,8 +1877,9 @@ export default function App() {
                     onEditComponent={(id) => setEditComponent(id ? project.components?.find((c) => c.id === id) ?? null : newComponent(`c${Date.now().toString(36)}`))}
                     onDeleteComponent={(id) => setProject((p) => ({ ...p, components: (p.components ?? []).filter((c) => c.id !== id), feeders: p.feeders.map((f) => (f.componentId === id ? { ...f, componentId: undefined, componentValues: undefined } : f)) }), { step: true })} />
   );
-  // Design CAD has its properties palette there instead: the Panels list is for SLD, the load schedule and the rest.
-  const showTree = !['projects', 'dashboard', 'help', 'parameters', 'titleblock', 'database', 'design-references', 'calculators', 'cad'].includes(view);
+  // Design CAD has its properties palette there instead, and the spreadsheets and the specification use no board: the
+  // Panels list is for SLD, the load schedule and the rest.
+  const showTree = !['projects', 'dashboard', 'help', 'parameters', 'titleblock', 'database', 'design-references', 'calculators', 'cad', 'sheets', 'specification'].includes(view);
 
   // What the ribbon acts on, for the page it shows: `view` is the page (Design CAD's own window passes 'cad').
   const ribbonA = (view: MainView, cs = cadS): RibbonActions => ({

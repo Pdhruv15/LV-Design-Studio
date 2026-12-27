@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.700', date: '2026-12-27',
+    items: [
+      { title: 'Specification and Sheets: the full width of the window', text: 'The Panels list is no longer shown beside these two pages, which do not use it. It is back, with the same board picked, on the pages that work on a board.' }
+    ]
+  },
+  {
     version: '2.699', date: '2026-12-27',
     items: [
       { title: 'System diagram: the bus coupler has a section of its own', text: 'Main boards joined by a bus coupler stand in one plain dashed frame, and the coupler has its own section in it with a dashed line on each side. Each board’s MET is at the left end of its section, with its earth pits under the frame. Test links are numbered through the panel.' }
