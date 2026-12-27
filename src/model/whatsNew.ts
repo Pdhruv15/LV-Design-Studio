@@ -18,11 +18,82 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.686', date: '2026-12-27',
+    version: '2.701', date: '2026-12-27',
     items: [
       { title: 'A new start screen', text: 'Recent projects are at the left, with a pin to keep one at the top, a search, and a list or card layout. Continue, New project, Open project and the sample are in the middle. The full project list, with archive and trash, is behind All projects.' },
       { title: 'Start screen: quick studies and tools in one press', text: 'Short circuit, Voltage drop and Motor starting each open the quick study on that study. Quick calcs, Design CAD and Database open from there too; Design CAD starts a blank project when none is open.' },
       { title: 'Start screen: drop a file to open it', text: 'Drop a project (.lvds), or a DWG / DXF floor plan, anywhere on the start screen. A plan opens in Design CAD.' }
+    ]
+  },
+  {
+    version: '2.700', date: '2026-12-27',
+    items: [
+      { title: 'Specification and Sheets: the full width of the window', text: 'The Panels list is no longer shown beside these two pages, which do not use it. It is back, with the same board picked, on the pages that work on a board.' }
+    ]
+  },
+  {
+    version: '2.699', date: '2026-12-27',
+    items: [
+      { title: 'System diagram: the bus coupler has a section of its own', text: 'Main boards joined by a bus coupler stand in one plain dashed frame, and the coupler has its own section in it with a dashed line on each side. Each board’s MET is at the left end of its section, with its earth pits under the frame. Test links are numbered through the panel.' }
+    ]
+  },
+  {
+    version: '2.698', date: '2026-12-27',
+    items: [
+      { title: 'Design CAD: layer settings are saved', text: 'Save and WBLOCK now write your layer colour, linetype, lineweight, off, frozen, locked and no-plot settings to DXF / DWG.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.697', date: '2026-12-27',
+    items: [
+      { title: 'Design CAD: a new plan revision keeps your work', text: "Replacing a level's plan now moves your blocks, layouts, references and plan units to the new drawing.", action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.696', date: '2026-12-27',
+    items: [
+      { title: 'Design CAD: STRETCH and OFFSET layers', text: 'STRETCH no longer moves objects on locked or hidden layers. OFFSET with Layer = Current uses the current layer.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.694', date: '2026-12-27',
+    items: [
+      { title: 'Specification: design parameters', text: 'Design parameters on the Specification tab keeps the values you set once, such as the outdoor temperature, with their units. Put one in a clause from Insert field on the Insert tab: every clause that uses it follows when the value changes. The voltage, frequency, ambient temperature and other values of the project are listed beside them and stay read only. A parameter with no value prints DATA REQUIRED.' }
+    ]
+  },
+  {
+    version: '2.693', date: '2026-12-27',
+    items: [
+      { title: 'RMU rating: section A counts the coupler closed', text: 'With the MV switchboard coupler open, the RMUs on section A are now checked at the fault level with the coupler closed, as those on section B are. An RMU that passed before can now show an error.' }
+    ]
+  },
+  {
+    version: '2.692', date: '2026-12-27',
+    items: [
+      { title: 'System diagram: the generator stands beside the mains', text: 'On a board with interlocked mains and generator breakers, the generator incomer stands next to the mains incomer with the interlock between them, instead of at the far end of the busbar. The busbar runs the full width of its panel.' },
+      { title: 'SLD sheets: more room between rows of boards', text: 'Boards drawn below the one that feeds them stand clear of its loads and results.' },
+      { title: 'SLD sheets: fire-rated ways to emergency boards', text: 'A way to an emergency board drawn elsewhere prints its fire-rated cable. It printed as an ordinary cable when the cable type was on automatic.' }
+    ]
+  },
+  {
+    version: '2.691', date: '2026-12-27',
+    items: [
+      { title: 'System diagram: main boards with a bus coupler are one panel', text: 'Main boards side by side with a bus coupler between them share one dashed frame, with the coupler and its label inside it. Their earth pits stay outside the frame.' },
+      { title: 'System diagram: clearer earth pits and RMU tag', text: 'The heading over a main board’s earth pits no longer runs into the panel’s name box. With three transformers on one RMU, its tag stands over the middle one, whose cable drops straight down, and there is more room under the tag for the cables to turn.' }
+    ]
+  },
+  {
+    version: '2.690', date: '2026-12-27',
+    items: [
+      { title: 'SLD sheets: a long busbar goes on in a second row', text: 'The sheet of one board whose ways do not fit its paper in one row (A3 on Auto) draws the busbar in rows, joined by a dashed link that names the ways it goes on to. Its supply stands on the centre of the busbar. Boards that fit keep one row, and sheets already issued keep their drawing.' },
+      { title: 'System diagram: a new ATS symbol', text: 'Two switches with a mechanical interlock in a dotted box, marked NORMAL SUPPLY and EMERGENCY SUPPLY in full. It comes from the symbol library, so every SLD and legend shows it.' },
+      { title: 'System diagram: larger generator', text: 'The generator is drawn at the size of a source, and on a board fed from another sheet it stands level with the feed flag. The black block behind the ATS on printed sheets is gone.' }
+    ]
+  },
+  {
+    version: '2.686', date: '2026-12-27',
+    items: [
+      { title: 'Design CAD: block attributes are saved', text: 'Save and WBLOCK now write the attribute values of inserted blocks, turned with the block.', action: 'cad', actionLabel: 'Open Design CAD' }
     ]
   },
   {

@@ -103,12 +103,12 @@ export function ChangeoverIncomers({ x, genX, headY, busY, kva, mains, generator
     <g className="acc changeover">
       <title>{`Mains / generator changeover: ${breakerLines(mains).join(' ')} and ${breakerLines(generator).join(' ')}, electro-mechanically interlocked`}</title>
       <Incomer x={x} top={headY - 22} busY={busY} side={-1} breaker={mains} instruments={instruments} pmu={pmu} spd={spd} />
-      <Incomer x={genX} top={gy + 11} busY={busY} side={1} breaker={generator} instruments={instruments} pmu={pmu} spd={spd} />
-      <text x={x - 6} y={busY - CO_ROWS.amps - 13} textAnchor="end" className="acc-t b">MAINS (N)</text>
-      <text x={genX + 6} y={busY - CO_ROWS.amps - 13} className="acc-t b">GENERATOR (E)</text>
-      <Sym id="gen" x={genX} y={gy} s={SYM_SCALE.load} />
-      <text x={genX + 15} y={gy - 2} className="m">STANDBY GENERATOR</text>
-      <text x={genX + 15} y={gy + 11} className="m">{kva} kVA</text>
+      <Incomer x={genX} top={gy + 14 * SYM_SCALE.source} busY={busY} side={1} breaker={generator} instruments={instruments} pmu={pmu} spd={spd} />
+      <text x={x - 6} y={busY - CO_ROWS.amps - 13} textAnchor="end" className="acc-t b">NORMAL SUPPLY</text>
+      <text x={genX + 6} y={busY - CO_ROWS.amps - 13} className="acc-t b">EMERGENCY SUPPLY</text>
+      <Sym id="gen" x={genX} y={gy} s={SYM_SCALE.source} />
+      <text x={genX + 25} y={gy - 2} className="m">STANDBY GENERATOR</text>
+      <text x={genX + 25} y={gy + 11} className="m">{kva} kVA</text>
       <path d={`M${x + 5} ${by} L${x + 28} ${ly} H${genX - 28} L${genX - 5} ${by}`} className="ln" />
       <path d={`M${mid - 7} ${ly} l7 7 l7 -7 z`} className="sym-ln" />
       <text x={mid} y={ly - 18} textAnchor="middle" className="acc-t b" style={{ fontSize: 9 }}>ELECTRO MECHANICAL</text>

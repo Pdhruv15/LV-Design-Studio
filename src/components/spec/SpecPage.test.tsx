@@ -1696,3 +1696,113 @@ describe('Specification page — live clause references', () => {
     }
   });
 });
+
+describe('Specification page — design parameters', () => {
+  const inputOf = (label: string) => document.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
+  const commit = (label: string, v: string) => act(() => {
+    const el = inputOf(label);
+    el.value = v;
+    el.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+  });
+
+  it('opens the card from the Specification tab, shows project rows, edits parameters, and follows changes in clauses', () => {
+    const p: Project = { ...sampleProject, groundTempC: undefined, soilResistivityKmW: undefined };
+    render({ ...p, spec: {
+      title: 'Electrical specification',
+      sections: [{ id: 'S1', title: 'General', included: true, clauses: [
+        { id: 'C1', kind: 'clause', text: 'Supply at {{project.voltage}} and ground {{project.ground}}.' },
+        { id: 'C2', kind: 'clause', text: 'Outdoor equipment.' }
+      ] }]
+    } });
+
+    tabTo('Specification');
+    const btn = tool('Design parameters');
+    expect(btn.getAttribute('aria-pressed')).toBe('false');
+    expect(document.querySelector('section[aria-label="Design parameters"]')).toBeNull();
+
+    // Open card and check project rows
+    act(() => btn.click());
+    expect(btn.getAttribute('aria-pressed')).toBe('true');
+    const card = document.querySelector<HTMLElement>('section[aria-label="Design parameters"]')!;
+    expect(card).not.toBeNull();
+    // Project rows: System voltage (set, 1 clause), Ground temperature (unset but used -> shown as Not set), Soil (unset and unused -> hidden)
+    const projRows = [...card.querySelectorAll('.spx-par-col')[0].querySelectorAll('tbody tr')].map((tr) => [...tr.querySelectorAll('td')].map((td) => td.textContent));
+    expect(projRows.find((r) => r[0] === 'System voltage')).toEqual(['System voltage', `${sampleProject.voltageV} V`, '1']);
+    expect(projRows.find((r) => r[0] === 'Ground temperature')).toEqual(['Ground temperature', 'Not set', '1']);
+    expect(projRows.find((r) => r[0] === 'Soil thermal resistivity')).toBeUndefined();
+    expect(card.textContent).toContain('None yet. Use Add parameter');
+
+    // Esc closes the card; clicking the button opens it again
+    act(() => { card.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+    expect(document.querySelector('section[aria-label="Design parameters"]')).toBeNull();
+    act(() => tool('Design parameters').click());
+
+    // Add parameter focuses and selects its name box; blank value has empty-border class
+    const addBtn = [...document.querySelectorAll<HTMLButtonElement>('section[aria-label="Design parameters"] .spx-blk-tools button')].find((b) => b.textContent === 'Add parameter')!;
+    act(() => addBtn.click());
+    const id = spec().params![0].id;
+    expect(spec().params).toEqual([{ id, name: 'New parameter', value: '' }]);
+    expect(document.activeElement).toBe(inputOf(`Parameter ${id} name`));
+    expect(inputOf(`Parameter ${id} value`).classList.contains('spx-par-empty')).toBe(true);
+    expect(inputOf(`Parameter ${id} value`).placeholder).toBe('Not set');
+
+    // Choosing a suggestion fills the unit when blank
+    commit(`Parameter ${id} name`, 'Maximum outdoor temperature');
+    expect(spec().params).toEqual([{ id, name: 'Maximum outdoor temperature', value: '', unit: '°C' }]);
+    expect(inputOf(`Parameter ${id} unit`).value).toBe('°C');
+
+    // Refused names (blank and duplicate) are not saved, show status message, and restore the old name in the box
+    act(() => addBtn.click());
+    const id2 = spec().params![1].id;
+    status.length = 0;
+    commit(`Parameter ${id2} name`, '   ');
+    expect(status[status.length - 1]).toBe('Give the parameter a name.');
+    expect(inputOf(`Parameter ${id2} name`).value).toBe('New parameter');
+    commit(`Parameter ${id2} name`, '  MAXIMUM OUTDOOR TEMPERATURE ');
+    expect(status[status.length - 1]).toBe('There is already a parameter of that name.');
+    expect(inputOf(`Parameter ${id2} name`).value).toBe('New parameter');
+    // Remove the unused one without status message
+    status.length = 0;
+    act(() => document.querySelector<HTMLButtonElement>('button[aria-label="Remove parameter New parameter"]')!.click());
+    expect(status).toEqual([]);
+
+    // Set the value
+    commit(`Parameter ${id} value`, '50');
+    expect(inputOf(`Parameter ${id} value`).classList.contains('spx-par-empty')).toBe(false);
+
+    // Insert it into both clauses through Insert field on the Insert tab
+    tabTo('Insert');
+    act(() => lines()[1].click());
+    const sel = document.querySelector<HTMLSelectElement>('select[aria-label="Insert field"]')!;
+    const parGroup = [...sel.querySelectorAll('optgroup')].find((g) => g.label === 'Design parameters')!;
+    expect(parGroup.textContent).toContain('Maximum outdoor temperature — 50 °C');
+    act(() => { sel.value = `param.${id}`; sel.dispatchEvent(new Event('change', { bubbles: true })); });
+    act(() => lines()[0].click());
+    const sel2 = document.querySelector<HTMLSelectElement>('select[aria-label="Insert field"]')!;
+    act(() => { sel2.value = `param.${id}`; sel2.dispatchEvent(new Event('change', { bubbles: true })); });
+    act(() => lines()[1].click());
+    expect(paper()).toContain('50 °C');
+    const sideCard = document.querySelector<HTMLElement>('section[aria-label="Project fields in this section"]')!;
+    expect(sideCard.textContent).toContain('Maximum outdoor temperature');
+    expect(sideCard.textContent).toContain('50 °C');
+    expect(sideCard.textContent).toContain('Set it in the project, or in Design parameters on the Specification tab, and it fills in here.');
+
+    // Changing the value updates every clause on the page
+    tabTo('Specification');
+    commit(`Parameter ${id} value`, '55');
+    tabTo('Home');
+    expect(paper()).toContain('55 °C');
+    expect(paper()).not.toContain('50 °C');
+
+    // Removing a parameter used in 2 clauses emits the status message and prints DATA REQUIRED: design parameter
+    tabTo('Specification');
+    status.length = 0;
+    act(() => document.querySelector<HTMLButtonElement>('button[aria-label="Remove parameter Maximum outdoor temperature"]')!.click());
+    expect(status[status.length - 1]).toBe('Parameter removed — 2 clauses used it and now show DATA REQUIRED (undo to bring it back)');
+    expect('params' in spec()).toBe(false);
+    tabTo('Home');
+    // Line 1.1 is not in the editor textarea and renders the removed parameter cleanly
+    expect(lines()[0].textContent).toContain('DATA REQUIRED: design parameter');
+    expect(lines()[0].textContent).not.toContain(`param.${id}`);
+  });
+});

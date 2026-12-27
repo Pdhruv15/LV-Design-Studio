@@ -360,6 +360,7 @@ export function specCheck(doc: SpecDoc, p: Project, view?: SpecView, rows?: Matc
   const missing: CheckItem[] = [];
   const reference: CheckItem[] = [];
   const excludedById = new Map<string, SpecSection>();
+  const paramKeys = new Set((doc.params ?? []).filter((x) => x.name.trim()).map((x) => `param.${x.id}`));
   for (const s of doc.sections) {
     if (s.included) continue;
     excludedById.set(s.id, s);
@@ -384,7 +385,9 @@ export function specCheck(doc: SpecDoc, p: Project, view?: SpecView, rows?: Matc
           const ref = (m?.clauseNo || l.ref) || b.no;
           const label = m?.label ?? r.label;
           const key = m?.key ?? r.field;
-          const found = label === key ? `“${key}” is not a project value.` : `${label} is not set in the project.`;
+          const found = key.startsWith('param.')
+            ? (paramKeys.has(key) ? `${label} has no value: set it in Design parameters.` : 'A design parameter it uses is not in this specification.')
+            : label === key ? `“${key}” is not a project value.` : `${label} is not set in the project.`;
           missing.push({ id: `missing:${b.id}:${l.id}:${key}:${occ++}`, kind: 'missing', ref, sectionId: b.id, clauseId: l.id, found });
         }
       }
