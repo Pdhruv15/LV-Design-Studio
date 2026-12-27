@@ -1329,6 +1329,61 @@ fn define_block(doc: &mut CadDocument, sh: &ShapeOut, existing_lt: &std::collect
     Ok(())
 }
 
+/// Adds a native DXF/DWG GROUP object to the document's ACAD_GROUP dictionary for a `kind == "group"` pseudo-shape.
+/// Skips groups with fewer than two resolved entity handles.
+fn add_group(doc: &mut CadDocument, sh: &ShapeOut, by_id: &std::collections::HashMap<&str, Vec<acadrust::types::Handle>>) {
+    use acadrust::objects::{Dictionary, Group, ObjectType};
+    use acadrust::types::Handle;
+    let name = sh.name.trim();
+    if name.is_empty() { return; }
+    let mut handles: Vec<Handle> = vec![];
+    for id in &sh.srcs {
+        if let Some(list) = by_id.get(id.as_str()) {
+            for &h in list {
+                if !handles.contains(&h) { handles.push(h); }
+            }
+        }
+    }
+    if handles.len() < 2 { return; }
+
+    // Locate the ACAD_GROUP dictionary via the root dictionary, creating one if the source drawing lacked it.
+    let mut group_dict_handle = doc.objects.values().find_map(|o| match o {
+        ObjectType::Dictionary(d) => d.get("ACAD_GROUP"),
+        _ => None,
+    });
+    if group_dict_handle.is_none() {
+        let root_handle = doc.objects.iter().find_map(|(&h, o)| match o {
+            ObjectType::Dictionary(d) if d.owner.is_null() || d.get("ACAD_LAYOUT").is_some() => Some(h),
+            _ => None,
+        });
+        if let Some(rh) = root_handle {
+            let dh = doc.allocate_handle();
+            let mut gd = Dictionary::new();
+            gd.handle = dh;
+            gd.owner = rh;
+            doc.objects.insert(dh, ObjectType::Dictionary(gd));
+            if let Some(ObjectType::Dictionary(root)) = doc.objects.get_mut(&rh) {
+                root.add_entry("ACAD_GROUP".to_string(), dh);
+            }
+            group_dict_handle = Some(dh);
+        }
+    }
+    let Some(dict_h) = group_dict_handle else { return };
+
+    let gh = doc.allocate_handle();
+    let mut group = Group::new(name.to_string());
+    group.handle = gh;
+    group.owner = dict_h;
+    group.selectable = true;
+    // The app's automatic names (*A1…) are the format's unnamed groups.
+    group.unnamed = name.starts_with('*');
+    for h in handles { group.add_entity(h); }
+    doc.objects.insert(gh, ObjectType::Group(group));
+    if let Some(ObjectType::Dictionary(gd)) = doc.objects.get_mut(&dict_h) {
+        gd.add_entry(name.to_string(), gh);
+    }
+}
+
 /// kept as read.
 fn with_additions(bytes: Vec<u8>, devices_json: &str, shapes_json: &str, erased_json: &str) -> Result<CadDocument, String> {
     use acadrust::entities::{Circle, Insert, Text};
@@ -1348,12 +1403,13 @@ fn with_additions(bytes: Vec<u8>, devices_json: &str, shapes_json: &str, erased_
     }
     // Linetypes already defined by the opened drawing (upper case), before additions: `ltscale` applies only to those.
     let existing_lt: std::collections::HashSet<String> = doc.line_types.iter().map(|t| t.name.to_uppercase()).collect();
-    // Handles of what was written, by the app's object id, and the associative hatches: each is written in its place
-    // (the order is the draw order), then pointed at its boundaries once they all have handles.
-    let mut by_id: std::collections::HashMap<&str, acadrust::types::Handle> = std::collections::HashMap::new();
+    // Handles of what was written, by the app's object id, associative hatches, and object groups: each entity is
+    // written in its place (the order is the draw order), then linked once all handles exist.
+    let mut by_id: std::collections::HashMap<&str, Vec<acadrust::types::Handle>> = std::collections::HashMap::new();
     let mut follow: Vec<(acadrust::types::Handle, &ShapeOut)> = vec![];
+    let mut groups: Vec<&ShapeOut> = vec![];
     for sh in &shapes {
-        // The drawing's point style ($PDMODE, $PDSIZE) and insertion base point ($INSBASE), sent with the shapes.
+        // The drawing's point style ($PDMODE, $PDSIZE), insertion base point ($INSBASE), and object groups.
         if sh.kind == "pointstyle" { doc.header.point_display_mode = sh.mode; doc.header.point_display_size = sh.r; continue; }
         if sh.kind == "insbase" {
             if let Some(p) = sh.pts.first() {
@@ -1361,6 +1417,7 @@ fn with_additions(bytes: Vec<u8>, devices_json: &str, shapes_json: &str, erased_
             }
             continue;
         }
+        if sh.kind == "group" { groups.push(sh); continue; }
         if !doc.layers.contains(&sh.layer) { doc.layers.add(Layer::new(sh.layer.clone())).map_err(err)?; }
         let e = match sh.kind.as_str() {
             // One of the drawing's own blocks: a BLOCK record with its objects (left as it is when the drawing has one
@@ -1383,12 +1440,12 @@ fn with_additions(bytes: Vec<u8>, devices_json: &str, shapes_json: &str, erased_
             _ => match entity_of(sh) { Some(mut e) => { style_of(&mut doc, e.common_mut(), sh, &existing_lt); e } None => continue },
         };
         let handle = doc.add_entity(e).map_err(err)?;
-        if !sh.id.is_empty() { by_id.entry(sh.id.as_str()).or_insert(handle); }
+        if !sh.id.is_empty() { by_id.entry(sh.id.as_str()).or_default().push(handle); }
         if sh.kind == "hatch" && !sh.srcs.is_empty() { follow.push((handle, sh)); }
     }
     for (handle, sh) in follow {
         // Associative when every loop has the handle of the object it was made from.
-        let found: Vec<Option<acadrust::types::Handle>> = sh.srcs.iter().map(|id| by_id.get(id.as_str()).copied()).collect();
+        let found: Vec<Option<acadrust::types::Handle>> = sh.srcs.iter().map(|id| by_id.get(id.as_str()).and_then(|v| v.first()).copied()).collect();
         if !found.iter().all(|x| x.is_some()) { continue; }
         if let Some(EntityType::Hatch(h)) = doc.get_entity_mut(handle) {
             if found.len() == h.paths.len() {
@@ -1396,6 +1453,9 @@ fn with_additions(bytes: Vec<u8>, devices_json: &str, shapes_json: &str, erased_
                 for (p, f) in h.paths.iter_mut().zip(found) { p.boundary_handles.push(f.unwrap()); }
             }
         }
+    }
+    for sh in groups {
+        add_group(&mut doc, sh, &by_id);
     }
     for d in &devices {
         if !doc.layers.contains(&d.layer) { doc.layers.add(Layer::new(d.layer.clone())).map_err(|e| e.to_string())?; }
@@ -1767,6 +1827,30 @@ mod tests {
         let once = dwg_bytes(sample("sample-villa-gf.dxf"), "[]", shapes, "", "").unwrap();
         let twice = CadDoc::new(dwg_bytes(once, "[]", shapes, "", "").unwrap()).unwrap();
         assert_eq!(twice.objects.iter().filter(|o| o.block.as_deref() == Some("DB-A")).count(), 2, "two inserts, one record");
+    }
+
+    /// Object groups (`kind: "group"`): written as native GROUP objects referencing their member entity handles in
+    /// DXF and DWG; groups with fewer than two resolved handles are skipped.
+    #[test]
+    fn groups_written() {
+        use acadrust::objects::ObjectType;
+        let shapes = r#"[{"layer":"LV-SKETCH","kind":"line","pts":[[0,0],[1000,0]],"id":"S1"},{"layer":"LV-SKETCH","kind":"line","pts":[[0,500],[1000,500]],"id":"S2"},{"layer":"0","kind":"group","pts":[],"name":"*A1","srcs":["S1","S2"]},{"layer":"0","kind":"group","pts":[],"name":"*A2","srcs":["S1"]}]"#;
+        for (name, bytes) in [
+            ("dxf", export_dxf(sample("sample-villa-gf.dxf"), "[]", shapes, "[]", "").unwrap()),
+            ("dwg", dwg_bytes(sample("sample-villa-gf.dxf"), "[]", shapes, "", "").unwrap()),
+        ] {
+            let (after, _) = read(bytes).unwrap_or_else(|e| panic!("{name}: read back failed: {e}"));
+            // A group's name is its entry in the ACAD_GROUP dictionary.
+            let named = |n: &str| after.objects.values()
+                .filter_map(|o| match o { ObjectType::Dictionary(d) => d.get("ACAD_GROUP"), _ => None })
+                .filter_map(|h| match after.objects.get(&h) { Some(ObjectType::Dictionary(d)) => d.get(n), _ => None })
+                .find_map(|h| match after.objects.get(&h) { Some(ObjectType::Group(g)) => Some(g), _ => None });
+            let g = named("*A1").unwrap_or_else(|| panic!("{name}: missing *A1 group"));
+            assert!(g.selectable, "{name}: group should be selectable");
+            assert_eq!(g.entities.len(), 2, "{name}: group should reference both member entities");
+            assert!(g.entities.iter().all(|h| after.get_entity(*h).is_some()), "{name}: members should resolve");
+            assert!(named("*A2").is_none(), "{name}: 1-member group must be skipped");
+        }
     }
 
     /// Nearest and perpendicular snaps on a line, and a DXF / DWG saved in the version asked for.

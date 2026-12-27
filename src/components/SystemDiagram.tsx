@@ -23,7 +23,7 @@ import { BUSWAY_BOX_DY, DEWA_EXTRA_Y, ELCB_ROW, LEAF_W, NAME_BOX_GAP, NAME_BOX_M
 import MvRing from '../diagram/MvRing';
 import MvSwitchboard from '../diagram/MvSwitchboard';
 import { PS_FOOT } from '../diagram/mvPrimaryGeom';
-import { MV_DY, drawsRing, mvFeedText, mvGeometry, mvLeads, mvPlan, mvSwitchboardDy, onMvSide, sourceLabels, type MvGeom } from '../diagram/mvArrangement';
+import { MV_DY, drawsRing, mvFeedGroups, mvFeedText, mvGeometry, mvLeads, mvPlan, mvSwitchboardDy, onMvSide, sourceLabels, type MvGeom } from '../diagram/mvArrangement';
 import { mvBusFaults, mvSwitchboardGeom, type MvSwitchboardGeom } from '../diagram/mvSwitchboardLayout';
 import { partKey } from '../diagram/mvShow';
 import { panelSummary } from '../docs/mdSheet';
@@ -36,8 +36,10 @@ import { isMotor, starterInfo, starterOf } from '../calc/motor';
 import { sldDevices } from '../diagram/sldDevices';
 import { FLAG_BODY, FLAG_GAP, FLAG_LINE, FLAG_TIP, feedFlag, placeLines, wayPlace } from '../diagram/feedFlag';
 import { elsewhereOf, type DrawnProject } from '../diagram/separateBoards';
-import { breakerText, cableLines, fireRatedWarning, icuText, incomerReach, incomerTexts, isolatorText, onlyWayLines, busbarLines, hasBusSpd, SPD_IN, SPD_LABEL_END, SPD_TEXT_DX, spdText, sparePoles, spareText, supplyReach, textWidth, demandLines } from '../diagram/panelLabels';
+import { breakerText, cableLines, fireRatedWarning, icuText, incomerReach, incomerTexts, isolatorText, onlyWayLines, busbarLines, busbarReach, hasBusSpd, SPD_IN, SPD_LABEL_END, SPD_TEXT_DX, spdText, sparePoles, spareText, supplyReach, textWidth, demandLines } from '../diagram/panelLabels';
 import { earthPitsByDefault, supplyMode, supplyPoint } from '../diagram/supplyPoint';
+import { hasInstruments } from '../model/incomerItems';
+import { cloudPath } from '../diagram/cloudPath';
 import { SourceSym } from '../diagram/sourceSymbol';
 import { cableSizeText, faultWithUnits, impedanceToBoard, runsOf, sourceAssumed, upstreamVoltageDropPct } from '../calc/electrical';
 import type { VdFigures, VdRow } from '../calc/voltageDrop';
@@ -90,8 +92,7 @@ export const protectionOf = (b: Board): Board['protection'] | undefined => {
   return p.ctRatio || p.irSetting || p.relays?.length || p.apfc ? p : undefined;
 };
 
-/** Instruments and earthing default on for main boards. */
-export const hasInstruments = (b: Board) => b.instruments ?? !b.upstreamId;
+/** Earthing detail default on for main boards. */
 export const hasEarthPits = (b: Board) => b.earthing?.show ?? earthPitsByDefault(b);
 /** Legend entries for what the Short circuit tab does not draw: switching devices, protection, meters and instruments. */
 const SC_TAB_UNDRAWN = new Set(['ats', 'cb', 'acb', 'nonauto', 'isol', 'rcbo', 'elcb', 'uvr', 'ct', 'relay', 'emi', 'trip', 'pmu', 'pfr', 'am', 'lamps', 'kwh', 'iso', 'spd']);
@@ -124,6 +125,18 @@ export function plannedEarthPits(project: Project): Map<string, string[]> {
  * (mvPlan, from the whole project when only part of it is drawn); once RMUs or substations are
  * named, the ring arrangement (mvRing) is drawn above them: the transformers drop by MV_DY and the
  * main boards by that and the room for the substation frame's bottom line. */
+/** The LV tab: the cables from a tag (its box `w` wide about `cx`) to its transformers, one each, as each has its own RMU
+ * way. They leave the box evenly spaced; the outer ones turn off higher, so none crosses another. */
+export function mvFeedLines(xs: number[], cx: number, w: number, bottom: number): string[] {
+  const n = xs.length, step = Math.min(36, (w - 24) / Math.max(1, n - 1));
+  const outs = xs.map((_, i) => cx + (i - (n - 1) / 2) * step);
+  const rows = Math.ceil(n / 2), dy = Math.min(6, 12 / rows);
+  return xs.map((x, i) => {
+    // How far in from the outside on its own side: the first way going left turns highest, and so on rightwards.
+    const left = x < outs[i], deep = left ? i : n - 1 - i;
+    return Math.abs(x - outs[i]) < 0.5 ? `M${x} 50 V${bottom}` : `M${outs[i]} 50 V${56 + deep * dy} H${x} V${bottom}`;
+  });
+}
 /** The width of the LV tab's "From …" tag. */
 const mvTagWidth = (text: string) => textWidth(text, 11, true) + 16;
 
@@ -179,6 +192,11 @@ export function sldLayout(project: Project, dewa: boolean, cableRefs = false, ro
     const tags = [...(b.kind === 'UPS' ? [upsTag(whole, b).text] : []), ...(n.circuits.length ? circuitLines(whole, b, n.circuits) : [])];
     endFrames.set(b.id, { left: BOARD_FRAME_IN, right: BOARD_FRAME_PAD + endBoardReach(whole, b, tags, loc ? trunc(loc, 30) : undefined) });
   }
+  // A bus coupler between two main boards stands between their frames: the board on its right starts that much later.
+  for (const t of project.ties ?? []) {
+    const ends = base.roots.filter((r) => r.board.id === t.a || r.board.id === t.b).sort((a, b) => a.x - b.x);
+    if (ends.length === 2) rootLead.set(ends[1].board.id, (rootLead.get(ends[1].board.id) ?? 0) + TIE_ROOM);
+  }
   // Show (a part of the network): a bus coupler to a main board not drawn is a stub beside the busbar, on the side
   // that board stands on in the whole network, with room for its label.
   const tieStubs = withTieStubs ? outsideTies(project, whole, plan.order) : [];
@@ -220,6 +238,8 @@ export function sldLayout(project: Project, dewa: boolean, cableRefs = false, ro
 export interface TieStub { tie: NonNullable<Project['ties']>[number]; boardId: string; dir: -1 | 1; text: string[] }
 /** Busbar end to the coupler's far side, then the stub and the gap before its label. */
 const TIE_STUB = 64;
+/** Room added between two main boards for the bus coupler joining them, its symbol and label. */
+const TIE_ROOM = 32;
 export function outsideTies(project: Project, whole: Project, order: string[]): TieStub[] {
   const drawn = new Set(project.boards.filter((b) => !b.upstreamId).map((b) => b.id));
   const at = new Map(order.map((id, i) => [id, i]));
@@ -276,7 +296,10 @@ const electrodeNote = (el: number) => [`MIN. ${el} m ELECTRODE WITH`, 'INSPECTIO
 const EARTH_TL_IN = 50;
 /** An unframed detail's last pit stands this far left of the incomer line: clear of the test link,
  * and outside the dashed frame of a DEWA board with no outgoing ways (which holds the MET). */
-const EARTH_PITS_IN = 96;
+const EARTH_PITS_IN = 112;
+/** An unframed detail's MET bar: from and to this far left of the incomer line. Short, under the conductor from its test
+ * link, so it stands clear of the incomer and does not read as a busbar cut off at the breaker. */
+const MET_FROM = 58, MET_TO = 30;
 /** An unframed detail's dashed earth-pit location frame: this far either side of the outer pits,
  * clear of their earth symbols and spacing label, and left of the MET label. */
 const PIT_ZONE_PAD = 11;
@@ -681,6 +704,21 @@ export default function SystemDiagram({
   }, [whole, sc, vd, ms, layers?.fault]);
   const stubTies = !!shown && !shown.overview;
   const { layout, earthLead, mvRing, mvSwb, swbDy, tieStubs } = useMemo(() => sldLayout(pitsProject, true, cableRefs, 0, earthPits, !!layers?.location, whole, stubTies, lvSide), [lvSide, pitsProject, cableRefs, earthPits, layers?.location, whole, stubTies]);
+  const feedGroups = useMemo(() => (lvSide ? mvFeedGroups(whole, layout.roots) : []), [lvSide, whole, layout]);
+  const sharedFeed = useMemo(() => new Set(feedGroups.filter((g) => g.roots.length > 1).flatMap((g) => g.roots.map((r) => r.board.id))), [feedGroups]);
+  /** A bus coupler between two drawn main boards: the busbar ends it joins and its symbol's centre. */
+  const tieAt = (t: NonNullable<Project['ties']>[number]) => {
+    const a = layout.roots.find((r) => r.board.id === t.a);
+    const b = layout.roots.find((r) => r.board.id === t.b);
+    if (!a || !b) return undefined;
+    const [left, right] = a.x < b.x ? [a, b] : [b, a];
+    const x1 = left.busX2, x2 = right.busX1;
+    // Clear of the right board's earth pits outside its frame (DEWA style).
+    return { left, y: left.busY, x1, x2, mx: (x1 + x2 - (earthLead.has(right.board.id) ? earthLead.get(right.board.id)! + 7 : 0)) / 2 };
+  };
+  const tieLabel = (t: NonNullable<Project['ties']>[number]) => `${t.id} · ${t.ratingA} A`;
+  // Where the label of a coupler on a board's right begins: the board's busbar rating ends before it.
+  const tieLabelX = new Map((project.ties ?? []).flatMap((t) => { const p = tieAt(t); return p ? [[p.left.board.id, p.mx - textWidth(tieLabel(t), 12, true) / 2] as const] : []; }));
   // The ring arrangement (and MV switchboard, when drawn) draws the transformers and every main board's supply rows this much lower.
   const mvDy = (mvRing ? MV_DY : 0) + swbDy;
   // Without it, one 11 kV line over the main boards on the 11 kV side, the utility above their middle.
@@ -1689,22 +1727,7 @@ export default function SystemDiagram({
         })() : (
           <g key={`tx-${r.board.id}`} className={`tx${r.board.existing ? ' existing' : ''}`} data-lv-id={`board:${r.board.id}`} data-drop={mvRing ? `tx:${r.board.id}` : undefined} onDoubleClick={edit(onEditBoard, r.board.id)}>
             <title>Double-click to edit the transformer</title>
-            {lvSide && (() => {
-              const text = mvFeedText(whole, r.board), w = mvTagWidth(text);
-              const open = onOpenMv && screenMarks ? () => onOpenMv(r.board.id) : undefined;
-              return (
-                <g className={`mv-from${open ? ' link' : ''}`} {...(open ? {
-                  role: 'button', tabIndex: 0, 'aria-label': `${text}: open on MV`,
-                  onClick: (e: ReactMouseEvent) => { e.stopPropagation(); open(); }, onDoubleClick: (e: ReactMouseEvent) => e.stopPropagation(),
-                  onKeyDown: (e: ReactKeyboardEvent) => { if (e.key === 'Enter') { e.stopPropagation(); open(); } }
-                } : {})}>
-                  {open && <title>Click to open it on the MV tab</title>}
-                  <rect x={r.x - w / 2} y={26} width={w} height={24} rx={3} className="sym" />
-                  <text className="b" x={r.x} y={42} textAnchor="middle">{text}</text>
-                </g>
-              );
-            })()}
-            {!mvRing && <line x1={r.x} y1={50 + swbDy} x2={r.x} y2={78 + mvDy} className="ln mv" />}
+            {!mvRing && !sharedFeed.has(r.board.id) && <line x1={r.x} y1={50 + swbDy} x2={r.x} y2={78 + mvDy} className="ln mv" />}
             <Sym id="tx" x={r.x} y={92 + mvDy} s={SYM_SCALE.load} />
             <text className="b" x={r.x + 24} y={86 + mvDy}>{`${txName(whole, r.board.id) ?? 'Transformer'}${r.board.existing ? ' — EXISTING' : ''}`}</text>
             <text className="m" x={r.x + 24} y={100 + mvDy}>
@@ -1728,6 +1751,26 @@ export default function SystemDiagram({
             })()}
           </g>
         ))}
+
+        {/* The LV tab: a tag over each transformer names what feeds it; transformers on one RMU share the tag, each on its own cable from it. */}
+        {feedGroups.map(({ text, roots }) => {
+          const w = mvTagWidth(text), first = roots[0], x1 = first.x, x2 = roots[roots.length - 1].x, cx = (x1 + x2) / 2;
+          const open = onOpenMv && screenMarks ? () => onOpenMv(first.board.id) : undefined;
+          return (
+            <g key={`mv-from-${first.board.id}`} className="tx">
+              {roots.length > 1 && mvFeedLines(roots.map((r) => r.x), cx, w, 78).map((d, i) => <path key={roots[i].board.id} d={d} className="ln mv mv-way" />)}
+              <g className={`mv-from${open ? ' link' : ''}`} {...(open ? {
+                role: 'button', tabIndex: 0, 'aria-label': `${text}: open on MV`,
+                onClick: (e: ReactMouseEvent) => { e.stopPropagation(); open(); }, onDoubleClick: (e: ReactMouseEvent) => e.stopPropagation(),
+                onKeyDown: (e: ReactKeyboardEvent) => { if (e.key === 'Enter') { e.stopPropagation(); open(); } }
+              } : {})}>
+                {open && <title>Click to open it on the MV tab</title>}
+                <rect x={cx - w / 2} y={26} width={w} height={24} rx={3} className="sym" />
+                <text className="b" x={cx} y={42} textAnchor="middle">{text}</text>
+              </g>
+            </g>
+          );
+        })}
 
         {/* Main earthing: the transformer's neutral and body earths (separate pits, never joined) and
             the linked LV earth pits wired through a test link to the main board's MET. IEC 60364-5-54 / BS 7430. */}
@@ -1768,12 +1811,13 @@ export default function SystemDiagram({
           // Unframed, the test link stands left of the voltage label, and the last pit keeps clear of it.
           const testX = framed ? ox + detailW - 8 : r.x - EARTH_TL_IN;
           const pitPitch = pits > 1 ? Math.min(60, Math.max(24, (framed ? detailW - 28 : r.x - EARTH_PITS_IN - ox - 14) / (pits - 1))) : 0;
-          const pitStart = pits > 1 ? ox + 14 : ox + Math.min(35, detailW / 2);
+          const pitStart = pits > 1 ? ox + 14 : framed ? ox + Math.min(35, detailW / 2) : Math.min(ox + 35, r.x - EARTH_PITS_IN);
           const pitXs = Array.from({ length: pits }, (_, n) => pitStart + n * pitPitch);
           // MET: inside the main board frame, or (standard style and a DEWA main board with no
           // outgoing panels) under the detail, ending left of the incomer's result rows, and
           // dropped below the incomer's voltage label where it would run through it.
-          const metX1 = framed ? r.busX1 - 7 + nb.w + 13 : r.x - 58;
+          const metX1 = framed ? r.busX1 - 7 + nb.w + 13 : r.x - MET_FROM;
+          const metX2 = framed ? metX1 + 50 : r.x - MET_TO;
           const voltY = b.upstreamId ? undefined : r.headY - (supplyMode(b) === 'source' || supplyMode(b) === 'board' || supplyMode(b) === 'unset' ? 72 : 96); // as drawn at the root's head
           const metAt = oy + 90;
           const metY = framed ? y1 + 20 : voltY !== undefined && metAt > voltY - 13 && metAt < voltY + 5 ? voltY + 10 : metAt;
@@ -1879,7 +1923,7 @@ export default function SystemDiagram({
               <text x={ox} y={oy + noteY} className="acc-t" style={{ fontSize: 7.5 }} data-fit-width={detailW} data-dxf-max-width={detailW}>1C {mm}mm² CU/PVC</text>
               {electrodeNote(el).map((t, i) => <text key={i} x={ox} y={oy + noteY + 9 * (i + 1)} className="acc-t" style={{ fontSize: 7.5 }} data-fit-width={detailW} data-dxf-max-width={detailW}>{t}</text>)}
               {/* Main earthing terminal in the main board */}
-              <line x1={metX1} y1={metY} x2={metX1 + 50} y2={metY} className="ln met-bar" />
+              <line x1={metX1} y1={metY} x2={metX2} y2={metY} className="ln met-bar" />
               {framed
                 ? <text x={metX1 + 54} y={metY + 3} className="acc-t b">MET</text>
                 : <text x={metX1 - 4} y={metY + 3} textAnchor="end" className="acc-t b">MET</text>}
@@ -1890,15 +1934,9 @@ export default function SystemDiagram({
 
         {/* Bus couplers between main boards: normally open (closed when a transformer is out) or normally closed (transformers in parallel) */}
         {(project.ties ?? []).map((t) => {
-          const a = layout.roots.find((r) => r.board.id === t.a);
-          const b = layout.roots.find((r) => r.board.id === t.b);
-          if (!a || !b) return null;
-          const [left, right] = a.x < b.x ? [a, b] : [b, a];
-          const y = left.busY;
-          const x1 = left.busX2;
-          const x2 = right.busX1;
-          // Clear of the right board's earth pits outside its frame (DEWA style).
-          const mx = (x1 + x2 - (earthLead.has(right.board.id) ? earthLead.get(right.board.id)! + 7 : 0)) / 2;
+          const at = tieAt(t);
+          if (!at) return null;
+          const { y, x1, x2, mx } = at;
           const run = scenario?.outage?.tie?.id === t.id ? scenario.outage.tie : undefined;
           const shut = !!run || !!t.closed;
           return (
@@ -1908,7 +1946,7 @@ export default function SystemDiagram({
               <line x1={mx + 9} y1={y} x2={x2} y2={y} className="tie-ln" data-dxf-layer="BUSBAR" />
               <rect x={mx - 9} y={y - 9} width="18" height="18" rx="2" className="sym" />
               {shut ? <line x1={mx - 9} y1={y} x2={mx + 9} y2={y} className="ln" /> : <line x1={mx - 6} y1={y + 6} x2={mx + 6} y2={y - 6} className="ln" />}
-              <text x={mx} y={y - 16} textAnchor="middle" className="b">{sc ? t.id : `${t.id} · ${t.ratingA} A`}</text>
+              <text x={mx} y={y - 16} textAnchor="middle" className="b">{sc ? t.id : tieLabel(t)}</text>
               <text x={mx} y={y + 24} textAnchor="middle" className={run ? `res ${run.loadingPct > 100 ? 'bad' : run.loadingPct > 85 ? 'warn' : 'ok'}` : 'm'}>
                 {run ? `CLOSED · ${fmtFixed(run.currentA, 0)} A (${fmtFixed(run.loadingPct, 0)}%)` : t.closed ? 'N/C' : 'N/O'}
               </text>
@@ -2547,8 +2585,8 @@ export default function SystemDiagram({
                 // On a changeover both ends carry an incomer: the label goes under the busbar's left end,
                 // where no outgoing way drops.
                 const co = isInterlocked(b);
-                // It ends before a surge device on the busbar's end.
-                const busEnd = n.busX2 - (hasBusSpd(b) ? SPD_LABEL_END : 0);
+                // It ends before a surge device on the busbar's end, and before a bus coupler's label, clear of the incoming line.
+                const busEnd = Math.min(n.busX2 - (hasBusSpd(b) ? SPD_LABEL_END : 0), Math.max(n.x + busbarReach(b), (tieLabelX.get(b.id) ?? Infinity) - 8));
                 const oneLine = !co && (head.length + tail.length + 1) * 6.8 < busEnd - n.x - 10;
                 const lx = co ? n.busX1 + 4 : busEnd, anchor = co ? 'start' : 'end';
                 const [y1, y2] = co ? [real.busY + 16, real.busY + 28] : [real.busY - 17, real.busY - 5];
@@ -2964,15 +3002,3 @@ export function LegendSvg({ project, widthMm, textMm, cols = 1 }: { project: Pro
   );
 }
 
-/** A revision cloud: arcs along a rectangle. */
-function cloudPath(x: number, y: number, w: number, h: number): string {
-  const step = 18;
-  const nx = Math.max(2, Math.round(w / step)), ny = Math.max(2, Math.round(h / step));
-  const sx = w / nx, sy = h / ny;
-  let d = `M${x} ${y}`;
-  for (let i = 0; i < nx; i++) d += ` a${sx / 2} ${sx / 2} 0 0 1 ${sx} 0`;
-  for (let i = 0; i < ny; i++) d += ` a${sy / 2} ${sy / 2} 0 0 1 0 ${sy}`;
-  for (let i = 0; i < nx; i++) d += ` a${sx / 2} ${sx / 2} 0 0 1 ${-sx} 0`;
-  for (let i = 0; i < ny; i++) d += ` a${sy / 2} ${sy / 2} 0 0 1 0 ${-sy}`;
-  return `${d} z`;
-}

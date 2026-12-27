@@ -1,10 +1,12 @@
 import type { Feeder, Project } from '../types';
+import { subtree } from '../calc/pfc';
 import { boardTotals } from '../calc/summary';
 import { borderOf } from '../model/titleBlock';
 import { autoSize, furnitureOf, minMmPerPx, scaleOn, sheetReserveMm, type DrawingSet, type DrawingSheet, type SheetSize } from '../model/drawingSet';
 import { DEWA_EXTRA_Y, layoutSystem, type SystemLayout } from './layout';
 import { drawsRing, MV_DY, mvPlan, mvSwitchboardDy } from './mvArrangement';
-import { boardSymbolOf } from './panelBox';
+import { boardSymbolOf, symbolBoardIds } from './panelBox';
+import { groupBoardWays } from '../model/boardRiserWays';
 import type { SymbolId } from './symbolLibrary';
 
 /** An SLD sheet drawn as separate boards: the main board alone with its outgoing boards as symbols, and the boards it
@@ -20,6 +22,10 @@ export interface DrawnProject extends Project {
   fedFrom?: Record<string, string>;
   /** DBs with one outgoing way drawn as their symbol, with that way written under it. */
   oneWayDbs?: string[];
+  /** The board whose busbar risers this sheet draws going up from it (src/diagram/riserSheet.ts). */
+  riserUp?: string;
+  /** A legend sheet of a set where another sheet still draws the earth pits. */
+  pitsToo?: boolean;
 }
 export const elsewhereOf = (p: Project) => (p as DrawnProject).elsewhere;
 export const boardRowsOf = (p: Project) => (p as DrawnProject).boardRows;
@@ -39,6 +45,20 @@ export function symbolsElsewhere(p: Project, drawing: Project): Record<string, S
     const b = f.feedsBoardId ? undefined : boards.get(feeds.get(f.id) ?? '');
     return b ? [[f.id, boardSymbolOf(p, b)]] : [];
   }));
+}
+
+/** The board a system sheet draws with its busbar risers going up from it: the one board the sheet is about, when every
+ * other board on it is drawn as a symbol there (nothing under it) or in full on another sheet. */
+export function riserBoardOf(p: Project, set: DrawingSet, s: DrawingSheet, joined: Project): string | undefined {
+  if (!p.busRisers?.length || joined.feeders.some((f) => f.inlineTx)) return undefined;
+  const sources = new Set(p.busRisers.map((r) => r.sourceBoardId)), symbols = symbolBoardIds(p);
+  const elsewhere = new Set(set.sheets.filter((x) => x.kind === 'system' && x.id !== s.id).flatMap((x) => x.boards));
+  const risers = joined.boards.filter((b) => sources.has(b.id) && groupBoardWays(p, b.id).risers.length);
+  const [main] = risers;
+  if (risers.length !== 1) return undefined;
+  // Boards tapped off a riser are drawn as their symbol on every SLD, and nothing under them.
+  const below = new Set(groupBoardWays(p, main.id).risers.flatMap((g) => g.tapOffs.flatMap((t) => [...subtree(p, t.board.id)])));
+  return joined.boards.every((b) => b === main || below.has(b.id) || (b.upstreamId === main.id && (symbols.has(b.id) || elsewhere.has(b.id)))) ? main.id : undefined;
 }
 
 /** The text is comfortable at this scale (the cable text stays on the drawing): a joined SLD this large is left alone. */

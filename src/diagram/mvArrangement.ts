@@ -67,6 +67,19 @@ export function mvFeedText(project: Project, b: Board): string {
   return `From ${at || (mvRingOn(project) ? 'MV ring' : 'MV switchboard')}`;
 }
 
+/** The LV tab's tags: transformers standing next to each other on one RMU share one, the rest have their own. `roots` left to right. */
+export function mvFeedGroups<T extends { board: Board }>(project: Project, roots: T[]): { text: string; roots: T[] }[] {
+  const out: { text: string; roots: T[]; rmu?: string }[] = [];
+  let last: (typeof out)[number] | undefined;
+  for (const r of roots) {
+    if (!onMvSide(r.board)) { last = undefined; continue; }
+    const text = mvFeedText(project, r.board), rmu = clean(r.board.rmu);
+    if (last && rmu && last.rmu === rmu && last.text === text) last.roots.push(r);
+    else out.push(last = { text, roots: [r], rmu });
+  }
+  return out.map(({ text, roots: rs }) => ({ text, roots: rs }));
+}
+
 /** The drawing of `drawn` (a part of `whole`) holds the ring: a board on the 11 kV side, or, where every main board
  * is drawn, RMU records that feed nothing yet (a project whose only boards are off the 11 kV side). */
 export const drawsRing = (drawn: Project, whole: Project) => mvRingOn(whole)
