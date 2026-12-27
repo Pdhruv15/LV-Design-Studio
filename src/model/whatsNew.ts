@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.698', date: '2026-12-27',
+    items: [
+      { title: 'Design CAD: layer settings are saved', text: 'Save and WBLOCK now write your layer colour, linetype, lineweight, off, frozen, locked and no-plot settings to DXF / DWG.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
     version: '2.697', date: '2026-12-27',
     items: [
       { title: 'Design CAD: a new plan revision keeps your work', text: "Replacing a level's plan now moves your blocks, layouts, references and plan units to the new drawing.", action: 'cad', actionLabel: 'Open Design CAD' }
