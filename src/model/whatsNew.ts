@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.690', date: '2026-12-27',
+    items: [
+      { title: 'RMU rating: section A counts the coupler closed', text: 'With the MV switchboard coupler open, the RMUs on section A are now checked at the fault level with the coupler closed, as those on section B are. An RMU that passed before can now show an error.' }
+    ]
+  },
+  {
     version: '2.682', date: '2026-12-27',
     items: [
       { title: 'Design CAD: Group and Ungroup', text: 'G groups drawn objects so that picking one picks them all; UNGROUP releases them. PICKSTYLE 0 picks a single member. Groups are saved in the project and in DXF / DWG.', action: 'cad', actionLabel: 'Open Design CAD' }
