@@ -43,7 +43,7 @@ describe('SLD: grid source and RMU', () => {
     expect([...rmu.querySelectorAll('[data-sym]')].map((s) => s.getAttribute('data-sym'))).toEqual(['isolator', 'fusesw', 'isolator']);
     // The transformer stands lower, under the RMU, straight below its tee-off.
     const sym = h.querySelector('g.tx [data-sym="tx"]')!;
-    expect(num(sym, 'data-sym-y')).toBe(92 + MV_DY);
+    expect(num(sym, 'data-sym-y')).toBe(102 + MV_DY);
     expect(num(rmu.querySelectorAll('[data-sym]')[1], 'data-sym-x')).toBe(num(sym, 'data-sym-x'));
   });
 

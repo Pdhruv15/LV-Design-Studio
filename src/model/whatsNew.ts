@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.703', date: '2026-12-27',
+    items: [
+      { title: 'System diagram: slimmer symbols and a dotted panel frame', text: 'Every SLD sheet now has the look of the busbar riser sheet: thin lines, smaller load and board symbols, a dotted frame round each panel, and the transformer as large as the generator. A busbar riser on a joined SLD is drawn as slim trunking with its tap-off units.' },
+      { title: 'Incomer trips and meters as symbols', text: 'OC, SC, EF, the check meter and the power meter of a main panel incomer are drawn as symbols on its CT line, not as text. The riser diagrams take their transformer, generator and changeover switch from the same symbol library.' }
+    ]
+  },
+  {
     version: '2.702', date: '2026-12-27',
     items: [
       { title: 'System diagram: Incomer details on or off', text: 'One switch beside Values on the SLD ribbon, also in Drawings, Drawing style: ammeters, lamps, protection, check meter, power meter, voltmeter and surge device at the main panel incomers. Off leaves the breaker with its rating and setting, and the interlock, on the screen, the sheets and the PDF. The BOQ keeps counting what the panel has. Issued sheets keep the setting they were issued with.' },

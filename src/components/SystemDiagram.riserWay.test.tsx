@@ -92,7 +92,7 @@ describe('SystemDiagram busbar riser outgoing way', () => {
     const frameRect = srcBoardGroup.querySelector('.panel-frame rect.frame-ln')!;
     const sumBox = srcBoardGroup.querySelector('.panel-frame rect.sum-box')!;
     const busLine = srcBoardGroup.querySelector('line.bus')!;
-    const buswayRect = busways[0].querySelector('rect.sum-box')!;
+    const buswayRect = busways[0].querySelector('rect.bus-hit')!;
     const frameBottom = Number(frameRect.getAttribute('y')) + Number(frameRect.getAttribute('height'));
     const buswayTop = Number(buswayRect.getAttribute('y'));
     expect(frameBottom).toBeLessThan(buswayTop - 40);
@@ -104,6 +104,11 @@ describe('SystemDiagram busbar riser outgoing way', () => {
     expect(Number(busLine.getAttribute('x1'))).toBeGreaterThan(0);
     expect(sumBottom).toBeLessThan(busY);
     expect(sumRight).toBeLessThan(incomerX);
+
+    // The trunking, its flange and end cap, and each tap-off unit with its breaker come from the symbol library.
+    expect(busways[0].querySelectorAll('[data-lib="busduct"]')).toHaveLength(1);
+    expect([...busways[0].querySelectorAll('[data-sym]')].map((s) => s.getAttribute('data-sym'))).toEqual(['flange', 'endcap']);
+    for (const t of taps) expect([...t.querySelectorAll('[data-sym]')].slice(0, 2).map((s) => s.getAttribute('data-sym'))).toEqual(['tapoff', 'cb']);
 
     // 7. Busway data sits directly under the busway title near the left end, not at the far right.
     const titleEl = busways[0].querySelector('text.dev')!;
