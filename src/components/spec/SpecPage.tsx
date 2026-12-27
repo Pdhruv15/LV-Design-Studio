@@ -51,7 +51,10 @@ const CSS = `${RIBBON_CSS}
 .spx-sec-n { width: 20px; color: var(--mut); flex: none; }
 .spx-secs { gap: 0; position: sticky; top: 0; max-height: calc(100vh - 150px); overflow-y: auto; }
 @media (max-width: 1100px) { .spx-secs { position: static; max-height: none; } }
-.spx-secs h4 { margin-bottom: 10px; } .spx-secs .spx-note { margin-top: 10px; }
+.spx-tabs { display: flex; flex: none; margin: -14px -14px 12px; border-bottom: 1px solid var(--line); }
+.spx-tabs button { flex: 1; height: 40px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--mut); font: inherit; font-size: 12.5px; cursor: pointer; }
+.spx-tabs button[aria-selected="true"] { color: var(--tx); font-weight: 600; border-bottom-color: var(--acc); }
+.spx-secs .spx-note { margin-top: 10px; }
 .spx-find { box-sizing: border-box; width: 100%; height: 32px; flex: none; padding: 0 10px; margin-bottom: 10px; border: 1px solid var(--field-line); border-radius: 6px; background: var(--p2); color: var(--tx); font: inherit; font-size: 12.5px; }
 .spx-grp { border-top: 1px solid var(--line); flex: none; } .spx-grp.open { padding-bottom: 8px; } .spx-grp .spx-sec { margin-left: 8px; }
 .spx-grp-h { width: 100%; min-height: 38px; display: flex; align-items: center; gap: 8px; padding: 0 6px; border: 0; background: transparent; color: var(--tx); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
@@ -141,14 +144,17 @@ const CSS = `${RIBBON_CSS}
 .spx-comp-grp { break-inside: avoid; margin-bottom: 10px; }
 .spx-comp-gh { font-size: 12px; font-weight: 600; margin-bottom: 2px; }
 .spx-comp-c { font-size: 11px; color: var(--mut); white-space: nowrap; }
-.spx-ref-list { display: flex; flex-direction: column; max-height: 240px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--p2); }
+.spx-ref-list { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 150px; max-height: 430px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; background: var(--p2); }
 .spx-ref-list .spx-note { padding: 8px 10px; }
-.spx-ref-row { display: flex; gap: 8px; align-items: baseline; width: 100%; border: 0; border-top: 1px solid var(--line); padding: 6px 10px; background: transparent; color: var(--tx); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
+.spx-ref-row { display: flex; flex: none; gap: 8px; align-items: baseline; width: 100%; border: 0; border-top: 1px solid var(--line); padding: 6px 10px; background: transparent; color: var(--tx); font: inherit; font-size: 12.5px; text-align: left; cursor: pointer; }
 .spx-ref-row:first-child { border-top: 0; }
 .spx-ref-row:hover { background: var(--panel); }
 .spx-ref-row.on { background: var(--panel); outline: 1px solid var(--acc); outline-offset: -1px; }
-.spx-ref-row b { flex: none; min-width: 64px; }
-.spx-ref-row span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--mut); }
+.spx-ref-row b { flex: none; min-width: 46px; }
+.spx-ref-row span { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.4; color: var(--mut); }
+.spx-secs .spx-ref-note { flex: none; margin: 0 0 8px; }
+.spx-ref-go { flex: none; gap: 8px; border-top: 0; padding: 0 0 10px; }
+.spx-ref-go button { flex: 1 1 auto; width: auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .spx-ref-go button:last-child { flex: none; }
 `;
 
 type Tab = 'file' | 'home' | 'setup' | 'insert' | 'review';
@@ -298,11 +304,13 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
   const save = (next: SpecDoc) => onChange({ ...project, spec: next }, true);
   const included = doc.sections.filter((s) => s.included).length;
   const [busy, setBusy] = useState(false);
-  const [panel, setPanel] = useState<null | 'save' | 'library' | 'link' | 'match' | 'check' | 'find' | 'compliance' | 'ref'>(null);
+  const [panel, setPanel] = useState<null | 'save' | 'library' | 'link' | 'match' | 'check' | 'find' | 'compliance'>(null);
+  /** The tab of the left panel. */
+  const [side, setSide] = useState<'sections' | 'refs'>('sections');
   const [refQuery, setRefQuery] = useState('');
   const [refPickId, setRefPickId] = useState<string | null>(null);
   const refCard = useRef<HTMLElement>(null);
-  /** The cursor went from the edit box to the reference card: saving the typing must not take it back. */
+  /** The cursor went from the edit box to the left panel: saving the typing must not take it back. */
   const toRefCard = useRef(false);
   useEffect(() => { if (refPickId) refCard.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' }); }, [refPickId]);
   const [compIds, setCompIds] = useState<Set<string>>(() => new Set());
@@ -318,7 +326,7 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
   const scrollHit = useRef(false);
   const [scrollTick, setScrollTick] = useState(0);
   const findOpen = panel === 'find' && tab !== 'setup' && tab !== 'review';
-  const refOpen = panel === 'ref' && tab === 'insert';
+  const refOpen = side === 'refs' && tab !== 'setup' && tab !== 'review';
   const refRows = useMemo(() => {
     if (!refOpen) return [];
     const out: { id: string; num: string; text: string; ref: { text: string; no: string } }[] = [];
@@ -840,7 +848,7 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
     const into = open ?? inGroup;
     const next = addSection(doc, 'New section', into === 'appendices' || into === 'other' ? undefined : into);
     save(next); setFind('');
-    setSectionId(next.sections[next.sections.length - 1].id); pick(null); setRenaming(true);
+    setSectionId(next.sections[next.sections.length - 1].id); pick(null); setSide('sections'); setRenaming(true);
   };
   const refWarnMsg = (what: 'Clause' | 'Section', n: number) => `${what} deleted — ${n} reference${n === 1 ? '' : 's'} to it now show${n === 1 ? 's' : ''} REFERENCE REQUIRED (undo to return)`;
   const dropClause = () => {
@@ -927,7 +935,7 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
             <Group name="Sections">
               <Big icon={Plus} label="Add section" onClick={addNewSection} />
               <Rows>
-                <Small icon={Pencil} label="Rename section" onClick={() => { setFind(''); setOpen(inGroup); setRenaming(true); }} />
+                <Small icon={Pencil} label="Rename section" onClick={() => { setFind(''); setOpen(inGroup); setSide('sections'); setRenaming(true); }} />
                 <Small icon={Trash2} label="Delete section" onClick={dropSection} disabled={doc.sections.length < 2} />
                 <Small icon={ArrowUp} label="Move section up" onClick={() => save(moveSection(doc, section.id, -1))} disabled={doc.sections[0].id === section.id} />
                 <Small icon={ArrowDown} label="Move section down" onClick={() => save(moveSection(doc, section.id, 1))} disabled={doc.sections[doc.sections.length - 1].id === section.id} />
@@ -1000,7 +1008,7 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
         ) : tab === 'insert' ? (
           <>
             <Group name="References">
-              <button type="button" className="prb-big" onClick={() => setPanel(panel === 'ref' ? null : 'ref')} aria-pressed={panel === 'ref'} title="Clause reference"><Link size={26} aria-hidden /><span>Clause reference</span></button>
+              <button type="button" className="prb-big" onClick={() => setSide(refOpen ? 'sections' : 'refs')} aria-pressed={refOpen} title="Clause reference"><Link size={26} aria-hidden /><span>Clause reference</span></button>
             </Group>
             <Group name="Tables">
               <Big icon={TableIcon} label="Add table" onClick={() => addBlock('table', { table: { rows: [['', '', ''], ['', '', ''], ['', '', '']] } }, 'Table added: 3 × 3')} />
@@ -1107,50 +1115,6 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
       <input ref={picFile} type="file" accept="image/png,image/jpeg" aria-label="Picture file" hidden onChange={(e) => { addPicture(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} />
       <input ref={logoFile} type="file" accept="image/png,image/jpeg" aria-label="Logo picture" hidden onChange={(e) => { readLogo(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} />
       <input ref={specFile} type="file" accept={`.${SPEC_FILE_EXT},application/json`} aria-label="Specification file" hidden onChange={(e) => { void openSpecFile(e.currentTarget.files?.[0]); e.currentTarget.value = ''; }} />
-      {refOpen && (() => {
-        const shownRefRows = refRows.slice(0, 60);
-        const pickedIdx = shownRefRows.findIndex((r) => r.id === refPickId);
-        const activeIdx = pickedIdx >= 0 ? pickedIdx : (shownRefRows.length ? 0 : -1);
-        const chosenRef = activeIdx >= 0 ? shownRefRows[activeIdx] : undefined;
-        const canInsert = Boolean(clause && !isBlock && chosenRef);
-        const hereRef = clause && !isBlock ? view.refs.get(clause.id)?.text : undefined;
-        return (
-          <section ref={refCard} className="spx-card" aria-label="Clause reference" onKeyDown={(e) => { if (e.key === 'Escape') setPanel(null); }}>
-            <h4>Clause reference</h4>
-            <p className="spx-note">
-              {clause && !isBlock
-                ? `Goes in where the cursor is, and follows the clause when the numbers change.${hereRef ? ` Now in ${hereRef}.` : ''}`
-                : 'Click the clause it goes in first.'}
-            </p>
-            <input type="search" aria-label="Find a clause" className="spx-find" placeholder="Number or words" value={refQuery}
-              onChange={(e) => setRefQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'ArrowDown' && shownRefRows.length) { e.preventDefault(); setRefPickId(shownRefRows[Math.min(shownRefRows.length - 1, activeIdx + 1)].id); }
-                else if (e.key === 'ArrowUp' && shownRefRows.length) { e.preventDefault(); setRefPickId(shownRefRows[Math.max(0, activeIdx - 1)].id); }
-                else if (e.key === 'Enter') { e.preventDefault(); if (canInsert && chosenRef) insertField(refKey(chosenRef.id)); }
-                else if (e.key === 'Escape') setPanel(null);
-              }} />
-            <div className="spx-ref-list" role="listbox" aria-label="Clauses">
-              {shownRefRows.length > 0 ? shownRefRows.map((row) => {
-                const on = chosenRef?.id === row.id;
-                return (
-                  <button key={row.id} type="button" role="option" aria-selected={on} className={`spx-ref-row${on ? ' on' : ''}`}
-                    onClick={() => setRefPickId(row.id)}
-                    onDoubleClick={() => { setRefPickId(row.id); if (clause && !isBlock) insertField(refKey(row.id)); }}>
-                    <b>{row.num}</b><span>{row.text}</span>
-                  </button>
-                );
-              }) : <p className="spx-note">No clause found.</p>}
-            </div>
-            {refRows.length > 60 && <p className="spx-note">{`60 of ${refRows.length} shown: type more to find it.`}</p>}
-            <div className="spx-blk-tools">
-              <button type="button" disabled={!canInsert} onClick={() => { if (chosenRef) insertField(refKey(chosenRef.id)); }}>{chosenRef ? `Insert “${chosenRef.ref.text}”` : 'Insert'}</button>
-              <button type="button" disabled={!canInsert} onClick={() => { if (chosenRef) insertField(refKey(chosenRef.id, true)); }}>Number only</button>
-              <button type="button" onClick={() => setPanel(null)}>Close</button>
-            </div>
-          </section>
-        );
-      })()}
       {findOpen && (
         <section className="spx-card" aria-label="Find and replace" onKeyDown={(e) => { if (e.key === 'Escape') setPanel(null); }}>
           <h4>Find and replace</h4>
@@ -1490,8 +1454,53 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
         </div>
       ) : (
       <div className="spx-cols">
-        <section className="spx-card spx-secs" aria-label="Sections">
-          <h4>Sections</h4>
+        <section ref={refCard} className="spx-card spx-secs" aria-label={refOpen ? 'Clause reference' : 'Sections'} onKeyDown={(e) => { if (refOpen && e.key === 'Escape') setSide('sections'); }}>
+          <div className="spx-tabs" role="tablist" aria-label="Left panel">
+            <button type="button" role="tab" aria-selected={!refOpen} onClick={() => setSide('sections')}>Sections</button>
+            <button type="button" role="tab" aria-selected={refOpen} onClick={() => setSide('refs')}>References</button>
+          </div>
+          {refOpen && (() => {
+            const shownRefRows = refRows.slice(0, 60);
+            const pickedIdx = shownRefRows.findIndex((r) => r.id === refPickId);
+            const activeIdx = pickedIdx >= 0 ? pickedIdx : (shownRefRows.length ? 0 : -1);
+            const chosenRef = activeIdx >= 0 ? shownRefRows[activeIdx] : undefined;
+            const canInsert = Boolean(clause && !isBlock && chosenRef);
+            const hereRef = clause && !isBlock ? view.refs.get(clause.id)?.text : undefined;
+            return (
+              <>
+                <p className="spx-note spx-ref-note">
+                  {clause && !isBlock
+                    ? `Goes in where the cursor is, and follows the clause when the numbers change.${hereRef ? ` Now in ${hereRef}.` : ''}`
+                    : 'Click the clause it goes in first.'}
+                </p>
+                <input type="search" aria-label="Find a clause" className="spx-find" placeholder="Number or words" value={refQuery}
+                  onChange={(e) => setRefQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'ArrowDown' && shownRefRows.length) { e.preventDefault(); setRefPickId(shownRefRows[Math.min(shownRefRows.length - 1, activeIdx + 1)].id); }
+                    else if (e.key === 'ArrowUp' && shownRefRows.length) { e.preventDefault(); setRefPickId(shownRefRows[Math.max(0, activeIdx - 1)].id); }
+                    else if (e.key === 'Enter') { e.preventDefault(); if (canInsert && chosenRef) insertField(refKey(chosenRef.id)); }
+                  }} />
+                <div className="spx-lib-foot spx-ref-go">
+                  <button type="button" disabled={!canInsert} onClick={() => { if (chosenRef) insertField(refKey(chosenRef.id)); }}>{chosenRef ? `Insert “${chosenRef.ref.text}”` : 'Insert'}</button>
+                  <button type="button" disabled={!canInsert} onClick={() => { if (chosenRef) insertField(refKey(chosenRef.id, true)); }}>Number only</button>
+                </div>
+                <div className="spx-ref-list" role="listbox" aria-label="Clauses">
+                  {shownRefRows.length > 0 ? shownRefRows.map((row) => {
+                    const on = chosenRef?.id === row.id;
+                    return (
+                      <button key={row.id} type="button" role="option" aria-selected={on} className={`spx-ref-row${on ? ' on' : ''}`}
+                        onClick={() => setRefPickId(row.id)}
+                        onDoubleClick={() => { setRefPickId(row.id); if (clause && !isBlock) insertField(refKey(row.id)); }}>
+                        <b>{row.num}</b><span>{row.text}</span>
+                      </button>
+                    );
+                  }) : <p className="spx-note">No clause found.</p>}
+                </div>
+                {refRows.length > 60 && <p className="spx-note">{`60 of ${refRows.length} shown: type more to find it.`}</p>}
+              </>
+            );
+          })()}
+          {!refOpen && <>
           <input type="search" className="spx-find" aria-label="Find a section" placeholder="Find a section" value={find} onChange={(e) => setFind(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setFind(''); }} />
           {listed.length === 0 && <p className="spx-note">No section has “{find.trim()}” in its title.</p>}
           {listed.map((g) => { const isOpen = g.show.length > 0, ids = new Set(g.sections.map((s) => s.id)), miss = checkItems.filter((x) => x.kind === 'missing' && x.sectionId && ids.has(x.sectionId)).length, other = checkItems.filter((x) => x.sectionId && ids.has(x.sectionId) && (x.kind === 'different' || (x.kind === 'section' && x.ref !== 'None'))).length, bad = miss + other; return (
@@ -1514,6 +1523,7 @@ export default function SpecPage({ project, onChange, onStatus, onUndo }: { proj
           </div>
           ); })}
           <p className="spx-note">Tick a section to include it. Clauses renumber by themselves. An appendix is lettered and goes after the numbered sections.</p>
+          </>}
         </section>
 
         <div ref={paper} className="spx-paper" aria-label={`Section ${section.title}`} tabIndex={0} onPaste={onPaste}>

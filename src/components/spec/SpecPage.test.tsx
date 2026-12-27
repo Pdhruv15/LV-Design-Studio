@@ -1413,7 +1413,8 @@ describe('Specification page — live clause references', () => {
   const refCard = () => document.querySelector<HTMLElement>('section[aria-label="Clause reference"]');
   const refInput = () => refCard()!.querySelector<HTMLInputElement>('input[aria-label="Find a clause"]')!;
   const refOptions = () => [...refCard()!.querySelectorAll<HTMLButtonElement>('[role="option"]')];
-  const cardBtn = (prefix: string) => [...refCard()!.querySelectorAll<HTMLButtonElement>('.spx-blk-tools button')].find((b) => b.textContent!.startsWith(prefix))!;
+  const cardBtn = (prefix: string) => [...refCard()!.querySelectorAll<HTMLButtonElement>('.spx-ref-go button')].find((b) => b.textContent!.startsWith(prefix))!;
+  const sideTab = (name: string) => [...document.querySelectorAll<HTMLButtonElement>('.spx-tabs [role="tab"]')].find((b) => b.textContent === name)!;
   const typeSearch = (v: string) => {
     const inp = refInput();
     act(() => {
@@ -1500,13 +1501,29 @@ describe('Specification page — live clause references', () => {
     act(() => { refOptions()[0].dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); });
     expect(spec().sections[0].clauses[0].text).toContain('{{ref.K1}}');
 
-    // Esc closes; reopen and Close button closes
+    // Esc goes back to Sections; so does its tab
     act(() => { refInput().dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
     expect(refCard()).toBeNull();
     press('Clause reference');
     expect(refCard()).not.toBeNull();
-    act(() => cardBtn('Close').click());
+    act(() => sideTab('Sections').click());
     expect(refCard()).toBeNull();
+    expect(document.querySelector('section[aria-label="Sections"] input[aria-label="Find a section"]')).not.toBeNull();
+  });
+
+  it('is a tab of the left panel: open on every page tab, the section list back for a rename', () => {
+    render(sampleProject);
+    act(() => sideTab('References').click());
+    expect(refCard()).not.toBeNull();
+    expect(document.querySelector('section[aria-label="Sections"]')).toBeNull();
+    tabTo('Insert');
+    expect(tool('Clause reference').getAttribute('aria-pressed')).toBe('true');
+    tabTo('Home');
+    expect(sideTab('References').getAttribute('aria-selected')).toBe('true');
+    tabTo('File');
+    press('Rename section');
+    expect(sideTab('Sections').getAttribute('aria-selected')).toBe('true');
+    expect(document.querySelector('input[aria-label="Section title"]')).not.toBeNull();
   });
 
   it('inserts full reference and number-only at the cursor (two inserts in a row), keeping the card open', () => {

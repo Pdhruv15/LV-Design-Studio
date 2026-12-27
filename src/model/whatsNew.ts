@@ -20,7 +20,7 @@ export const RELEASES: Release[] = [
   {
     version: '2.679', date: '2026-12-27',
     items: [
-      { title: 'Specification: clause references', text: 'Clause reference on the Insert tab puts in “clause 4.2.1”, “Table 1” or “section 4”, and the number follows when clauses move, on the page, in the PDF and in the Word file. Find the clause by its number or words. If the clause is deleted or its section is not included, the place prints REFERENCE REQUIRED and Check specification lists it. Export Word and Export PDF are now on the File, Specification and Review tabs only.' }
+      { title: 'Specification: clause references', text: 'The References tab beside Sections, or Clause reference on the Insert tab, puts in “clause 4.2.1”, “Table 1” or “section 4”, and the number follows when clauses move, on the page, in the PDF and in the Word file. Find the clause by its number or words. If the clause is deleted or its section is not included, the place prints REFERENCE REQUIRED and Check specification lists it. Export Word and Export PDF are now on the File, Specification and Review tabs only.' }
     ]
   },
   {
