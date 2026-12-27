@@ -13,6 +13,7 @@ import { riserLayout } from '../diagram/riserLayout';
 import { fmtDate } from '../util/format';
 import { scheduleTable } from './loadScheduleDoc';
 import { rmuSchedule, txSchedule } from './mvSchedules';
+import { riserSheetOn } from './riserSheetFit';
 import { layoutPaper } from './planLayout';
 import { printDoc } from './printDoc';
 import { esc } from './report';
@@ -53,6 +54,8 @@ export function resolvedSheetSize(project: Project, set: DrawingSet, s: DrawingS
     w = Math.max(n, 4) * 172 + 160;
     h = 406 + (split.drawn.some((f) => f.feedsBoardId) ? 13 : 0);
   } else {
+    const riser = riserSheetOn(project, set, s);
+    if (riser) return riser.size;
     const drawing = drawnProject(project, set, s);
     if (!drawing.boards.length) return 'A3';
     const mode = s.cableLabels ?? project.drawing?.cableLabels ?? 'auto';

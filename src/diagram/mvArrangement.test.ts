@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { newProject, type Board, type Project, type Rmu } from '../types';
 import { sldLayout } from '../components/SystemDiagram';
 import { partProject, WHOLE_NETWORK } from './mvShow';
-import { hasMvSide, mvFeedText, MV_ROWS, mvGeometry, mvLeads, mvPlan, mvRingOn, mvSheetKey, offMvSide, onMvSide, sourceLabels, ssRank, substationTitle, txLabelReach, type MvGeom, type RmuItem } from './mvArrangement';
+import { hasMvSide, mvFeedGroups, mvFeedText, MV_ROWS, mvGeometry, mvLeads, mvPlan, mvRingOn, mvSheetKey, offMvSide, onMvSide, sourceLabels, ssRank, substationTitle, txLabelReach, type MvGeom, type RmuItem } from './mvArrangement';
 import { textWidth } from './panelLabels';
 
 const tx = (id: string, extra: Partial<Board> = {}): Board => ({ id, name: id, kind: 'MDB', sourceKva: 1000, sourceImpedancePct: 6, ...extra });
@@ -396,6 +396,14 @@ describe('11 kV side: nothing drawn lies on anything else', () => {
     expect(boxes[0][0]).toBeGreaterThan(0);
     boxes.slice(1).forEach(([left], i) => expect(left).toBeGreaterThan(boxes[i][1]));
     expect(layout.width).toBeGreaterThan(boxes[2][1]);
+  });
+
+  it('LV tab: neighbouring transformers on one RMU share a tag; no RMU, another RMU or a supply between them does not', () => {
+    const p = project([tx('MDB-1', { rmu: 'RMU-1', substation: 'SS-1' }), tx('MDB-2', { rmu: ' RMU-1', substation: 'SS-1' }), tx('MDB-3', { rmu: 'RMU-2', substation: 'SS-1' }), tx('MDB-4', { substation: 'SS-2' }), tx('MDB-5', { substation: 'SS-2' })]);
+    const ids = (q: Project) => mvFeedGroups(q, q.boards.map((board) => ({ board }))).map((g) => g.roots.map((r) => r.board.id));
+    expect(ids(p)).toEqual([['MDB-1', 'MDB-2'], ['MDB-3'], ['MDB-4'], ['MDB-5']]);
+    const lv: Board = { id: 'MDB-X', name: 'MDB-X', kind: 'MDB', supply: { mode: 'source' } } as Board;
+    expect(ids({ ...p, boards: [p.boards[0], lv, p.boards[1]] })).toEqual([['MDB-1'], ['MDB-2']]);
   });
 
   it('shows a substation\'s own spare RMU on its part, with no stub to it', () => {

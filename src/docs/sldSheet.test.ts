@@ -287,6 +287,19 @@ describe('the title of a part of the network (SLD → Show, then Export)', () =>
 describe('continuation sheets for overflowing legend column and legend sheet', () => {
   const legendAt = (h: number) => `<svg viewBox="0 0 369.6 ${h}" data-w="369.6" data-h="${h}"></svg>`;
 
+  it('leaves out a summary marked ifRoom rather than starting another page for it', () => {
+    const one = { no: 'E-1', title: 'T', index: 1, count: 1, kind: 'system' as const, legendSvg: '', cables: Array.from({ length: 27 }, (_, i) => ({ ref: i + 1, text: `CABLE ${i + 1}` })), abbreviations: [] as [string, string][] };
+    const summary = { title: 'RISER LOAD', rows: Array.from({ length: 20 }, (_, i) => [`Row ${i}`, '1'] as [string, string]) };
+    const svg = '<svg viewBox="0 0 100 50" width="100" height="50"></svg>';
+    const html = (s?: typeof summary & { ifRoom?: boolean }) => buildSldSheetHtml(sampleProject, svg, 'A3', { ...one, summary: s });
+    expect(html(summary)).toContain('CONTINUATION');
+    const room = html({ ...summary, ifRoom: true });
+    expect(room).not.toContain('CONTINUATION');
+    expect(room).not.toContain('RISER LOAD');
+    expect(html({ ...summary, rows: summary.rows.slice(0, 2), ifRoom: true })).toContain('RISER LOAD');
+    expect(buildSheetDxfPages(sampleProject, svg, 'A3', { ...one, summary: { ...summary, ifRoom: true } }).length).toBe(buildSheetDxfPages(sampleProject, svg, 'A3', one).length);
+  });
+
   it('spills overflowing legend-column cables, abbreviations, notes and summary onto continuation sheets of the same size and title block', () => {
     const cables = Array.from({ length: 45 }, (_, i) => ({ ref: i + 1, text: `CableRef${i + 1} 4C × 185 mm² Cu XLPE/SWA/PVC`, fireRated: i === 0 }));
     const abbreviations: [string, string][] = Array.from({ length: 18 }, (_, i) => [`AB${i + 1}`, `Abbreviation item ${i + 1}`]);

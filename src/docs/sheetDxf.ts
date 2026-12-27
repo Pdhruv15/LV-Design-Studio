@@ -395,6 +395,10 @@ function sheetPages(project: Project, svg: string, size: SheetSize, one?: SheetI
     first.push(...textInBox('E-NOTES', { x: frame.x + 3, y: bodyBottom, w: drawAreaW, h: noticeH }, `Additional information: ${pages.length - 1} continuation sheet${pages.length > 2 ? 's' : ''}`, Math.max(1.5, 1.9 * k)));
     pages.slice(1).forEach((page, i) => page.push(...textInBox('E-NOTES', { x: frame.x + 3, y: bodyTop - noticeH, w: frame.w - 6, h: noticeH }, `${t.number || 'SLD'} - CONTINUATION ${i + 1} OF ${pages.length - 1}`, headingCap)));
   }
+  if (pages.length > 1 && one?.summary?.ifRoom) {
+    const without = sheetPages(project, svg, size, { ...one, summary: undefined });
+    if (without.items.length < pages.length) return without;
+  }
   return { items: pages, warnings: [...new Set(warnings)] };
 }
 

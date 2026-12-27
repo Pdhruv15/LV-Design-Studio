@@ -3,6 +3,7 @@ import { sizeUps } from '../calc/ups';
 import { mvPlan } from '../diagram/mvArrangement';
 import { lvSupplied, type Project } from '../types';
 import type { SpecDoc, SpecSection } from './specDoc';
+import { usedIds } from './specRefs';
 import { num, transformersOf } from './specEquipment';
 import { equipmentIn, starterSpec, type SpecScopeKey } from './specStarter';
 import { txTags } from './transformers';
@@ -155,11 +156,7 @@ function insertIndex(sections: SpecSection[], starter: SpecSection[], starterInd
 
 /** Allocates section and clause ids unused in both the current document and all issued revisions. */
 function idAllocator(doc: SpecDoc): (prefix: 'S' | 'C') => string {
-  const used = new Set<string>();
-  for (const s of doc.sections) {
-    used.add(s.id);
-    for (const c of s.clauses) used.add(c.id);
-  }
+  const used = usedIds(doc);
   for (const r of doc.revisions ?? []) {
     for (const s of r.sections) {
       used.add(s.id);

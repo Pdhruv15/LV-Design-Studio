@@ -4,7 +4,8 @@ import { earthingLayout } from './earthingPlan';
 import { earthingDrawing, type EarthingSheet } from '../diagram/earthingDrawing';
 import { mvSheetKey } from '../diagram/mvArrangement';
 import { supplyMode } from '../diagram/supplyPoint';
-import { arrangeSheet, symbolsElsewhere, wayTo, type DrawnProject } from '../diagram/separateBoards';
+import { riserSheetKey } from '../diagram/riserSheet';
+import { arrangeSheet, riserBoardOf, symbolsElsewhere, wayTo, type DrawnProject } from '../diagram/separateBoards';
 import { oneWayDbs } from '../diagram/panelBox';
 import { partMains, partProject, supplyTree, type SldPart } from '../diagram/mvShow';
 import { txTags } from './transformers';
@@ -63,6 +64,7 @@ export interface DrawingSheet {
   arrangement?: 'joined' | 'separate'; // system sheets: boards joined by their feeders, or each drawn on its own with a feed reference (blank = automatic, src/diagram/separateBoards.ts)
   issuedArrangement?: 'joined' | 'separate'; // system sheets on automatic: as drawn when first issued, kept from then on (blank = joined: issued before separate boards)
   issuedOneWay?: boolean; // system sheets: issued with one-way DBs drawn as their symbol (blank on an issued sheet = drawn in full, as it was issued)
+  issuedRiserUp?: boolean; // system sheets: issued with busbar risers drawn going up from the panel (blank on an issued sheet = the riser along the foot, as it was issued)
   tags?: import('../diagram/annotations').ResultLayers; // values printed (a "view": e.g. fault levels sheet)
   notes?: string[]; // notes on this sheet only
   clouds?: SheetCloud[]; // revision clouds around panels
@@ -458,11 +460,15 @@ export function drawnProject(p: Project, set: DrawingSet, s: DrawingSheet): Draw
   const base = sheetProject(p, set, s);
   if (s.kind !== 'system') return base;
   const d: DrawnProject = { ...base, fedFrom: fromSheetLabels(p, set, s), ...(drawsOneWaySymbols(s) ? { oneWayDbs: oneWayDbs(base) } : {}) };
+  const riserUp = drawsRisersUp(s) ? riserBoardOf(p, set, s, d) : undefined;
+  if (riserUp) return { ...d, riserUp, elsewhere: symbolsElsewhere(p, d) };
   const drawing = arrangeSheet(p, set, s, d);
   return { ...drawing, elsewhere: symbolsElsewhere(p, drawing) };
 }
 /** A sheet issued before DBs with one way were drawn as their symbol keeps its drawing. */
 const drawsOneWaySymbols = (s: DrawingSheet) => s.issuedOneWay || !(s.issuedHash || s.history?.length);
+/** So does one issued before busbar risers were drawn going up. */
+const drawsRisersUp = (s: DrawingSheet) => s.issuedRiserUp || !(s.issuedHash || s.history?.length);
 /** Whether a system sheet draws its boards apart (as set, or chosen automatically). */
 export const drawnArrangement = (p: Project, set: DrawingSet, s: DrawingSheet): 'joined' | 'separate' => (drawnProject(p, set, s).boardRows ? 'separate' : 'joined');
 
@@ -593,7 +599,7 @@ export function issueSheets(set: DrawingSet, ids: string[], o: IssueInput, proje
     const cur = sheetRev(s, projectRev);
     const rev = o.bump && (s.history?.length || s.rev) ? nextRev(cur) : (cur || 'A');
     const items = itemsOf?.(s);
-    return { ...s, rev, date: o.date, status: o.purpose || s.status, ...(hashOf ? { issuedHash: hashOf({ ...s, issuedHash: undefined, issuedHashV: undefined }), issuedHashV: SHEET_HASH_V } : {}), ...(items ? { issuedItems: items } : {}), ...(arrangementOf && s.kind === 'system' && !s.arrangement ? { issuedArrangement: arrangementOf(s) } : {}), ...(s.kind === 'system' && drawsOneWaySymbols(s) ? { issuedOneWay: true } : {}), history: [...(s.history ?? []), { rev, date: o.date, description: o.description || o.purpose, issueId: id }] };
+    return { ...s, rev, date: o.date, status: o.purpose || s.status, ...(hashOf ? { issuedHash: hashOf({ ...s, issuedHash: undefined, issuedHashV: undefined }), issuedHashV: SHEET_HASH_V } : {}), ...(items ? { issuedItems: items } : {}), ...(arrangementOf && s.kind === 'system' && !s.arrangement ? { issuedArrangement: arrangementOf(s) } : {}), ...(s.kind === 'system' && drawsOneWaySymbols(s) ? { issuedOneWay: true } : {}), ...(s.kind === 'system' && drawsRisersUp(s) ? { issuedRiserUp: true } : {}), history: [...(s.history ?? []), { rev, date: o.date, description: o.description || o.purpose, issueId: id }] };
   });
   const issue: DrawingIssue = {
     id, date: o.date, purpose: o.purpose, description: o.description, to: o.to || undefined,
@@ -733,7 +739,9 @@ export function sheetHash(p: Project, set: DrawingSet, s: DrawingSheet): string 
   const all = v >= 5 && s.kind === 'system' && !mv ? wholeValues(p, d as Project) : undefined;
   // A sheet that draws a transformer also draws its grid source and RMU (only where they are set: older sheets keep their hash).
   const hv = mv || ((p.gridSources?.length || p.rmus?.length) && (d.boards as unknown[]).some((b) => !!b && typeof b === 'object' && !Array.isArray(b) && !(b as Board).upstreamId && !!(b as Board).sourceKva));
-  const txt = JSON.stringify([d.boards, d.feeders, ...(hv ? [[p.gridSources ?? null, p.rmus ?? null]] : []), s.title, s.size, ...(s.arrangement ? [`arrangement ${s.arrangement}`] : []), s.tags, s.notes, s.clouds, s.arrows, s.markups, ...(s.part !== undefined ? [s.part] : []), ...(extra !== undefined ? [extra] : []), ...(s.schedule ? ['schedule'] : []), ...(s.tables?.length ? [s.tables] : []), ...(ring !== undefined ? [ring] : []), ...(all !== undefined ? [all] : []), ...(s.view ? [s.view] : [])]); // part / extra / schedule / tables / ring / view only where set: older sheets keep their hash
+  // The floors and loads of a busbar riser drawn going up (only such sheets: the others keep their hash).
+  const up = v >= 5 && s.kind === 'system' && !mv && drawsRisersUp(s) ? riserBoardOf(p, set, s, d as Project) : undefined;
+  const txt = JSON.stringify([d.boards, d.feeders, ...(up ? [riserSheetKey(p, up)] : []), ...(hv ? [[p.gridSources ?? null, p.rmus ?? null]] : []), s.title, s.size, ...(s.arrangement ? [`arrangement ${s.arrangement}`] : []), s.tags, s.notes, s.clouds, s.arrows, s.markups, ...(s.part !== undefined ? [s.part] : []), ...(extra !== undefined ? [extra] : []), ...(s.schedule ? ['schedule'] : []), ...(s.tables?.length ? [s.tables] : []), ...(ring !== undefined ? [ring] : []), ...(all !== undefined ? [all] : []), ...(s.view ? [s.view] : [])]); // part / extra / schedule / tables / ring / view only where set: older sheets keep their hash
   let h = 2166136261;
   for (let i = 0; i < txt.length; i++) { h ^= txt.charCodeAt(i); h = Math.imul(h, 16777619); }
   return (h >>> 0).toString(36);

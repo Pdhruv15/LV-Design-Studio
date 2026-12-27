@@ -1,7 +1,8 @@
 import type { Project } from '../types';
 import { SCHEDULE_NAMES, scheduleRows } from './specSchedules';
 import { cleanMarks } from './specFormat';
-import { captionText, fieldKeys, lineText, specFields, specView, type SpecClause, type SpecDoc, type SpecMarks, type SpecRevision, type SpecSnapLine, type SpecSnapSection, type SpecView } from './specDoc';
+import { captionText, fieldKeys, lineText, specFields, specView, type SpecClause, type SpecDoc, type SpecMarks, type SpecRefTarget, type SpecRevision, type SpecSnapLine, type SpecSnapSection, type SpecView } from './specDoc';
+import { DEAD_REF, refIds, refTarget } from './specRefs';
 
 /**
  * The specification's own revisions — apart from the project's, because a specification is revised on its own. A
@@ -50,15 +51,29 @@ export function revisionIdError(doc: SpecDoc, id: string): string | undefined {
   if ((doc.revisions ?? []).some((r) => r.id.trim().toLowerCase() === t.toLowerCase())) return `Revision ${t} is already issued.`;
   return undefined;
 }
-/** The project values currently filling the fields used by the included sections; empty fields are left out. */
-function valuesNow(doc: SpecDoc, p: Project): Record<string, string> {
+const hasRefs = (doc: SpecDoc): boolean => doc.sections.some((s) => s.included && s.clauses.some((c) => refIds(c.text).length > 0));
+const refValue = (refs: Map<string, SpecRefTarget> | undefined, key: string): string | undefined => {
+  const rt = refTarget(key);
+  if (!rt || rt.id === DEAD_REF || !refs) return undefined;
+  const target = refs.get(rt.id);
+  return target ? (rt.noOnly ? target.no : target.text) : undefined;
+};
+/** The project values (and resolved clause references) currently filling the fields used by the included sections; empty fields are left out. */
+function valuesNow(doc: SpecDoc, p: Project, getRefs?: () => Map<string, SpecRefTarget> | undefined): Record<string, string> {
   const fields = new Map(specFields(p, doc).map((f) => [f.key, f.value]));
+  let refs: Map<string, SpecRefTarget> | undefined;
+  let refsDone = false;
+  const readRefs = () => {
+    if (getRefs) return getRefs();
+    if (!refsDone) { refsDone = true; refs = hasRefs(doc) ? specView(doc, p).refs : undefined; }
+    return refs;
+  };
   const out: Record<string, string> = {};
   for (const s of doc.sections) {
     if (!s.included) continue;
     for (const c of s.clauses) {
       for (const k of fieldKeys(c.text)) {
-        const v = fields.get(k);
+        const v = refTarget(k) ? refValue(readRefs(), k) : fields.get(k);
         if (v !== undefined) out[k] = v;
       }
     }
@@ -81,14 +96,15 @@ const sameValues = (a: Record<string, string>, b: Record<string, string>): boole
   const ak = Object.keys(a), bk = Object.keys(b);
   return ak.length === bk.length && ak.every((k) => Object.prototype.hasOwnProperty.call(b, k) && a[k] === b[k]);
 };
-/** Whether the wording (or, when checked against a project, any used field value) differs from the last issued revision. */
-export function changedSinceIssue(doc: SpecDoc, p?: Project): boolean {
+function changedSince(doc: SpecDoc, p?: Project, getRefs?: () => Map<string, SpecRefTarget> | undefined): boolean {
   const last = doc.revisions?.[doc.revisions.length - 1];
   if (!last || last.title !== doc.title || JSON.stringify(last.sections) !== JSON.stringify(snapshot(doc))) return true;
   if (!p) return false;
   if (last.scheduleSigs && !sameValues(last.scheduleSigs, scheduleSigs(doc, p))) return true;
-  return Boolean(last.values && !sameValues(last.values, valuesNow(doc, p)));
+  return Boolean(last.values && !sameValues(last.values, valuesNow(doc, p, getRefs)));
 }
+/** Whether the wording (or, when checked against a project, any used field value) differs from the last issued revision. */
+export const changedSinceIssue = (doc: SpecDoc, p?: Project): boolean => changedSince(doc, p);
 /** Issues the wording as it stands as a revision. */
 export function issueRevision(doc: SpecDoc, rev: { id: string; description: string; by?: string }, when = new Date(), p?: Project): SpecDoc {
   const by = rev.by?.trim();
@@ -140,7 +156,14 @@ function lcsIds(a: string[], b: string[]): Set<string> {
  * changes are those of that issue (B against A); once it is edited, those since the issue (the next revision against
  * B). `marks.against` compares with a chosen revision instead. */
 export function specChanges(doc: SpecDoc, p?: Project): SpecChanges {
-  const revs = doc.revisions ?? [], issued = revs.length > 0 && !changedSinceIssue(doc, p);
+  // Compute specView at most once per call, and never when the specification holds no reference.
+  let refs: Map<string, SpecRefTarget> | undefined;
+  let refsDone = false;
+  const getRefs = () => {
+    if (!refsDone) { refsDone = true; refs = hasRefs(doc) ? specView(doc, p ?? EMPTY_PROJECT).refs : undefined; }
+    return refs;
+  };
+  const revs = doc.revisions ?? [], issued = revs.length > 0 && !changedSince(doc, p, getRefs);
   const out: SpecChanges = { rev: issued ? revs[revs.length - 1].id : nextRevisionId(revs), issued, lines: new Map(), moved: new Map(), values: new Map(), titles: new Set(), newSections: new Set(), deleted: [], removedSections: [], count: 0 };
   const chosen = revs.find((r) => r.id === doc.marks?.against && !(issued && r === revs[revs.length - 1]));
   const base = chosen ?? (issued ? revs[revs.length - 2] : revs[revs.length - 1]);
@@ -171,8 +194,13 @@ export function specChanges(doc: SpecDoc, p?: Project): SpecChanges {
       const diffs: ValueChange[] = [];
       if (fields && base.values) {
         for (const key of new Set(fieldKeys(l.text))) {
-          const f = fields.get(key);
           const prev = Object.prototype.hasOwnProperty.call(base.values, key) ? base.values[key] : undefined;
+          if (refTarget(key)) {
+            const cur = refValue(getRefs(), key);
+            if (prev !== cur) diffs.push({ key, label: 'Reference', ...(prev !== undefined ? { was: prev } : {}), ...(cur !== undefined ? { now: cur } : {}) });
+            continue;
+          }
+          const f = fields.get(key);
           const cur = f?.value;
           if (prev !== cur) diffs.push({ key, label: f?.label ?? key, ...(prev !== undefined ? { was: prev } : {}), ...(cur !== undefined ? { now: cur } : {}) });
         }
@@ -200,8 +228,9 @@ export function specChanges(doc: SpecDoc, p?: Project): SpecChanges {
 
 export type ChangeKind = 'New' | 'Changed' | 'Moved' | 'Value changed' | 'Deleted' | 'Section added' | 'Section removed' | 'Title changed';
 export interface ChangeRow { ref: string; what: ChangeKind; text: string; sectionId?: string }
-const brief = (t: string) => { const x = t.replace(/\{\{\s*([^}\s]+)\s*\}\}/g, '[$1]').replace(/\s+/g, ' ').trim(); return x.length > 110 ? `${x.slice(0, 107)}…` : x; };
-const valueText = (diffs: ValueChange[]): string => diffs.map((d) => (d.rows && d.was === d.now) ? `${d.label}: the data in its rows` : `${d.label}: ${d.was ?? 'DATA REQUIRED'} → ${d.now ?? 'DATA REQUIRED'}`).join('; ');
+const brief = (t: string) => { const x = t.replace(/\{\{\s*([^}\s]+)\s*\}\}/g, (_, k: string) => (refTarget(k) ? '[reference]' : `[${k}]`)).replace(/\s+/g, ' ').trim(); return x.length > 110 ? `${x.slice(0, 107)}…` : x; };
+const missingOf = (d: ValueChange) => (refTarget(d.key) ? 'REFERENCE REQUIRED' : 'DATA REQUIRED');
+const valueText = (diffs: ValueChange[]): string => diffs.map((d) => (d.rows && d.was === d.now) ? `${d.label}: the data in its rows` : `${d.label}: ${d.was ?? missingOf(d)} → ${d.now ?? missingOf(d)}`).join('; ');
 // Clause numbers do not depend on project values, so a bare project numbers the base when none is given.
 const EMPTY_PROJECT = { boards: [], feeders: [] } as unknown as Project;
 function baseRefs(doc: SpecDoc, baseId: string, p?: Project): Map<string, string> {

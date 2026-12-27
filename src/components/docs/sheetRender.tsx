@@ -22,6 +22,8 @@ import { cableRefsUsed } from '../../model/cableRefs';
 import { safeFileName, saveBinary, savePdf } from '../../util/files';
 import type { SaveValues } from '../../model/outputRoles';
 import { SHEET_MM } from '../../docs/sldSheet';
+import { riserSheetOn } from '../../docs/riserSheetFit';
+import { riserSheetSummary } from '../../diagram/riserSheet';
 import SystemDiagram, { LegendSvg, type ShownPart } from '../SystemDiagram';
 import { rmuSchedule, txSchedule } from '../../docs/mvSchedules';
 import { earthingDrawing } from '../../diagram/earthingDrawing';
@@ -47,7 +49,7 @@ const MV_SHEET: ShownPart = { key: 'mv', name: 'MV overview', counts: '', overvi
 
 /** Draws one sheet off-screen and returns printable SVG with its size in px; a riser or earthing drawing whose legend
  * and notes the sheet's column takes (sheet furniture) returns them beside the SVG. */
-export async function renderSheet(project: Project, set: DrawingSet, s: DrawingSheet, run?: CalcRun, cableRefs = false): Promise<{ svg: string; w: number; h: number; legendItems?: LegendItem[]; notes?: string[] } | undefined> {
+export async function renderSheet(project: Project, set: DrawingSet, s: DrawingSheet, run?: CalcRun, cableRefs = false): Promise<{ svg: string; w: number; h: number; legendItems?: LegendItem[]; notes?: string[]; paper?: SheetSize } | undefined> {
   const host = document.createElement('div');
   host.style.cssText = 'position:fixed;left:-30000px;top:0;width:2400px;height:1400px;pointer-events:none';
   document.body.appendChild(host);
@@ -87,6 +89,8 @@ export async function renderSheet(project: Project, set: DrawingSet, s: DrawingS
     // included), then draw only this sheet's panels with those results. The
     // MV overview draws the MV side as SLD → Show → MV overview does, each
     // main board as its name with the sheet it is drawn on.
+    const riser = riserSheetOn(project, set, s, cableRefs);
+    if (riser) return { svg: riser.drawing.svg, w: riser.drawing.w, h: riser.drawing.h, paper: riser.size, notes: ['FLOOR HEIGHTS ARE NOT DRAWN TO SCALE.'] };
     const mv = isMvView(s);
     const drawing = drawnProject(project, set, s);
     const full = evaluateProject(project);
@@ -196,6 +200,8 @@ export async function sheetHtml(project: Project, set: DrawingSet, s: DrawingShe
     const abbr = project.drawing?.abbreviations === false ? [] : abbreviationsIn(drawn?.svg ?? '');
     // And the symbols of DBs a sheet draws as one, which the whole SLD draws in full.
     for (const d of drawings) for (const id of d.oneWayDbs ?? []) { const f = project.feeders.find((x) => x.feedsBoardId === id), b = project.boards.find((x) => x.id === id); if (f && b) every.elsewhere![f.id] = boardSymbolOf(project, b); }
+    const up = drawings.find((d) => d.riserUp);
+    if (up) { every.riserUp = up.riserUp; every.pitsToo = drawings.some((d) => !d.riserUp && d.boards.some((b) => !b.upstreamId)); }
     const labels = project.drawing?.legend === false ? [] : legendEntries(every).map((e) => e.label);
     const innerOf = (size: SheetSize) => SHEET_MM[size].w - 30 - 6 - 4;
     const tall = legendHeightMm(labels, innerOf('A3'), tm, stripColumns(innerOf('A3'))) > 0.5 * (SHEET_MM.A3.h - 70);
@@ -232,11 +238,13 @@ export async function sheetHtml(project: Project, set: DrawingSet, s: DrawingShe
   // A paper with a whole-border template offers the border's drawing area, not the frame's.
   const area = (size: SheetSize) => borderOf(project, size)?.border.area;
   let a = autoSize(r.w, r.h, reserveOf(set, s), min, reserveH, area);
-  let size = s.size === 'auto' ? a.size : s.size;
-  const cols = strip ? 1 : legendColsFor(fz, size, labels, legendColMm(s));
+  // A busbar riser is laid out for its paper, with the one side column that leaves.
+  const paper = r.paper;
+  let size = s.size === 'auto' ? paper ?? a.size : s.size;
+  const cols = strip || paper ? 1 : legendColsFor(fz, size, labels, legendColMm(s));
   let reserveW = reserveOf(set, s);
   if (cols === 2) { reserveW += baseSide; a = autoSize(r.w, r.h, reserveW, min, reserveH, area); size = s.size === 'auto' ? a.size : s.size; }
-  if (mode === 'auto' && s.kind === 'system' && (!a.fits || scaleOn(size, r.w, r.h, reserveW, reserveH, area) < REF_BELOW_MM_PER_PX)) {
+  if (mode === 'auto' && s.kind === 'system' && !paper && (!a.fits || scaleOn(size, r.w, r.h, reserveW, reserveH, area) < REF_BELOW_MM_PER_PX)) {
     refs = true;
     r = (await renderSheet(project, set, s, run, true)) ?? r;
   }
@@ -267,6 +275,8 @@ export function fullSheetInfo(project: Project, set: DrawingSet, s: DrawingSheet
   if (Object.keys(fz).length) info.furniture = fz;
   if (s.kind === 'riser' && s.riserStyle === 'byLevel' && s.buildingId) { const L = dbRiserLayout({ ...project, drawingSet: set }, s.buildingId); info.sideMm = RISER_SIDE_MM; if (!L.empty) info.summary = dbRiserSummary(L); }
   else if (s.kind === 'riser' && s.riserStyle !== 'byLevel') info.sideMm = RISER_DIAG_SIDE_MM;
+  const riserUp = s.kind === 'system' ? drawnProject(project, set, s).riserUp : undefined;
+  if (riserUp) info.summary = riserSheetSummary(project, riserUp);
   if (s.kind === 'plan') { info.notes = [...planNotes(project, s), ...(info.notes ?? [])]; info.scale = `1:${planScale(s.scale)}`; }
   // Pens and plot stamp of the sheet's page setup; nothing changes with the default pens and no stamp.
   const pens = pensFor(project, s), setup = plotOf(project, s);
@@ -276,19 +286,21 @@ export function fullSheetInfo(project: Project, set: DrawingSet, s: DrawingSheet
     ...(css ? { css } : {}), ...(setup.stamp ? { stamp: plotStamp(s, s.rev || sheetRev(s) || undefined, project.drawing?.drawnBy || s.drawnBy || undefined) } : {})
   };
   if (Object.keys(plot).length) info.plot = plot;
-  if (legend) info.cables = sheetCables(project, s);
+  if (legend) info.cables = sheetCables(project, set, s);
   return info;
 }
 /** The CABLE SCHEDULE of an SLD sheet: the cable numbers used on it (a number means the same cable on every sheet). */
-function sheetCables(project: Project, s: DrawingSheet) {
-  const boards = new Set(s.boards);
+function sheetCables(project: Project, set: DrawingSet, s: DrawingSheet) {
+  // A busbar riser sheet draws the ways of its panel only; the other boards are symbols there.
+  const up = s.kind === 'system' ? drawnProject(project, set, s).riserUp : undefined;
+  const boards = new Set(up ? [up] : s.boards);
   return cableRefsUsed(project, project.feeders.filter((f) => boards.has(f.boardId)));
 }
 /** A prepared sheet's title block values, legend and furniture as it was laid out, with its cable schedule when
  * asked (another sheet uses cable numbers). */
 function infoOf(project: Project, set: DrawingSet, p: PreparedSheet, legend: boolean): SheetInfo {
   const info = p.info ? { ...p.info } : fullSheetInfo(project, set, p.s, legend, p.legendSvg);
-  if (legend && !info.cables) info.cables = sheetCables(project, p.s);
+  if (legend && !info.cables) info.cables = sheetCables(project, set, p.s);
   return info;
 }
 
