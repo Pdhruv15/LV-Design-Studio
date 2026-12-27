@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { sampleProject } from '../data/sampleProject';
 import * as specDocMod from './specDoc';
 import { addClause, removeClause, specFields, specRevisionRows, specStamp, specView, withSectionIncluded, type SpecDoc, type SpecSection } from './specDoc';
+import { addParam, withParam } from './specParams';
 import { changeRows, changedSinceIssue, issueRevision, marksOf, nextRevisionId, revisionIdError, snapshot, specChanges, withdrawLast, withMarks, SPEC_MARKS } from './specRevisions';
 
 const sec = (clauses: SpecSection['clauses']): SpecSection => ({ id: 'S1', title: 'Boards', included: true, clauses });
@@ -414,5 +415,27 @@ describe('specification revisions — live clause references', () => {
     } finally {
       spy.mockRestore();
     }
+  });
+
+  it('detects a changed design parameter value as Value changed after an issued revision', () => {
+    let d = addParam({ title: 'Spec', sections: [sec([])] }, 'Maximum outdoor temperature', '°C');
+    const id = d.params![0].id;
+    d = withParam(d, id, { value: '45' });
+    d = { ...d, sections: [sec([{ id: 'C1', kind: 'clause', text: `Outdoor equipment shall suit {{param.${id}}}.` }])] };
+    const issued = issueRevision(d, { id: 'A', description: 'Issued' }, d1, sampleProject);
+    const next = withParam(issued, id, { value: '50' });
+    expect(changedSinceIssue(next, sampleProject)).toBe(true);
+    const ch = specChanges(next, sampleProject);
+    expect([...ch.lines]).toEqual([['C1', 'value']]);
+    expect(changeRows(next, specView(next, sampleProject), ch, sampleProject).map((r) => `${r.ref} | ${r.what} | ${r.text}`)).toEqual([
+      '1.1 | Value changed | Maximum outdoor temperature: 45 °C → 50 °C'
+    ]);
+    const empty = withParam(issued, id, { value: '' });
+    expect(changeRows(empty, specView(empty, sampleProject), specChanges(empty, sampleProject), sampleProject).map((r) => r.text)).toEqual([
+      'Maximum outdoor temperature: 45 °C → DATA REQUIRED'
+    ]);
+    // a deleted clause is listed by words, not by the parameter's id
+    const gone = { ...issued, sections: [sec([])] };
+    expect(changeRows(gone, specView(gone, sampleProject), specChanges(gone, sampleProject), sampleProject).map((r) => r.text)).toEqual(['Outdoor equipment shall suit [design parameter].']);
   });
 });

@@ -20,6 +20,15 @@ const doc: SpecDoc = { title: 'Specification', sections: [{ id: 'S1', title: 'Bo
   { id: 'C4', kind: 'clause', text: 'This Specification covers 12 boards at 50 Hz.' }] }] };
 
 describe('linking typed values to the project', () => {
+  it('offers a design parameter, but the project\'s value first when both read the same', () => {
+    const f: SpecField[] = [
+      { key: 'param.Pa', label: 'Maximum outdoor temperature', group: 'Design parameters', value: '50 °C' }, { key: 'param.Pb', label: 'Indoor design temperature', group: 'Design parameters', value: '24 °C' },
+      { key: 'project.ambient', label: 'Ambient temperature', group: 'Project', value: '50 °C' }
+    ];
+    const d: SpecDoc = { title: 'x', sections: [{ id: 'S1', title: 'a', included: true, clauses: [{ id: 'C1', kind: 'clause', text: 'At 50 °C outside and 24 °C inside.' }] }] };
+    expect(linkSuggestions(d, f).map((x) => x.key).sort()).toEqual(['param.Pb', 'project.ambient']);
+  });
+
   it('finds the project values typed as whole words, longest first, one field per value', () => {
     expect(linkSuggestions(doc, fields)).toEqual([
       { key: 'project.name', label: 'Project name', value: 'Tower A', count: 2 },

@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.694', date: '2026-12-27',
+    items: [
+      { title: 'Specification: design parameters', text: 'Design parameters on the Specification tab keeps the values you set once, such as the outdoor temperature, with their units. Put one in a clause from Insert field on the Insert tab: every clause that uses it follows when the value changes. The voltage, frequency, ambient temperature and other values of the project are listed beside them and stay read only. A parameter with no value prints DATA REQUIRED.' }
+    ]
+  },
+  {
     version: '2.693', date: '2026-12-27',
     items: [
       { title: 'RMU rating: section A counts the coupler closed', text: 'With the MV switchboard coupler open, the RMUs on section A are now checked at the fault level with the coupler closed, as those on section B are. An RMU that passed before can now show an error.' }

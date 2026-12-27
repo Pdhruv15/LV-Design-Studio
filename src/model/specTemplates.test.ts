@@ -125,6 +125,8 @@ describe('specification templates — the library and the file', () => {
     expect(specFromFileText(JSON.stringify({ spec: doc }))).toBeUndefined();
     expect(specFromFileText('hello')).toBeUndefined();
     expect(isSpecDoc({ title: 'x', sections: [{ id: 'S1', title: 'a', clauses: [{ id: 'C1', kind: 'table', text: '' }] }] })).toBe(false); // a table with no rows
+    for (const params of ['x', [null], [{ id: 'P1', name: 'Outdoor', value: 50 }]]) expect(isSpecDoc({ title: 'x', sections: [{ id: 'S1', title: 'a', clauses: [] }], params })).toBe(false);
+    expect(isSpecDoc({ title: 'x', sections: [{ id: 'S1', title: 'a', clauses: [] }], params: [{ id: 'P1', name: 'Outdoor', value: '50', unit: '°C' }] })).toBe(true);
   });
 });
 
@@ -227,5 +229,74 @@ describe('specification templates — live clause references', () => {
     const appliedSpec = applyTemplate(dest, specTpl);
     const sv = specView(appliedSpec.doc, sampleProject);
     expect(lineText(sv.blocks[1].lines[1])).toBe('See clause 2.1.2, section 2, clause 1.1 and 1.1 copper.');
+  });
+});
+
+describe('specification templates — design parameters', () => {
+  const src: SpecDoc = {
+    title: 'Design spec',
+    params: [
+      { id: 'P1', name: 'Maximum outdoor temperature', value: '50', unit: '°C' },
+      { id: 'P2', name: 'Altitude above sea level', value: '200', unit: 'm' },
+      { id: 'P3', name: 'Unused parameter', value: '99', unit: '%' }
+    ],
+    setup: { header: ['Site {{param.P2}}', '', '{{param.P9}}'], footer: ['{{param.P1}}', '', ''] },
+    sections: [
+      { id: 'S1', title: 'Site', included: true, clauses: [
+        { id: 'C1', kind: 'clause', text: 'Rated for {{param.P1}} at {{param.P2}} and {{param.P9}} copper.', marks: [{ start: 10, end: 22, b: true }, { start: 56, end: 62, i: true }] }
+      ] }
+    ]
+  };
+
+  it('saves parameter names and units without values, skips unused ones, and rewrites unknown keys to param.none preserving marks', () => {
+    const t = templateOf(src, 'section', 'Site', { sectionId: 'S1' }, when)!;
+    expect(t.params).toEqual([
+      { id: 'P1', name: 'Maximum outdoor temperature', unit: '°C' },
+      { id: 'P2', name: 'Altitude above sea level', unit: 'm' }
+    ]);
+    expect(JSON.stringify(t)).not.toContain('"50"');
+    expect(JSON.stringify(t)).not.toContain('Unused parameter');
+    const c = t.sections[0].clauses[0];
+    expect(c.text).toBe('Rated for {{param.P1}} at {{param.P2}} and {{param.none}} copper.');
+    expect(c.text.slice(c.marks![0].start, c.marks![0].end)).toBe('{{param.P1}}');
+    expect(c.text.slice(c.marks![1].start, c.marks![1].end)).toBe('copper');
+  });
+
+  it('matches by name across projects whose P1 differ, allocates free ids, remaps header/footer slots, and keeps marks on their words', () => {
+    const specTpl = templateOf(src, 'spec', 'Full', {}, when)!;
+    expect(specTpl.setup!.header).toEqual(['Site {{param.P2}}', '', '{{param.none}}']);
+
+    // Destination project: P1 is Altitude (different from src's P1!), and P2 is already used in a revision so must not be reused
+    const dest: SpecDoc = {
+      title: 'Other project',
+      params: [{ id: 'P1', name: 'altitude above sea level', value: '500', unit: 'm' }],
+      revisions: [{ id: 'A', date: '2026-10-01', description: 'Issued', title: 'Other', sections: [], values: { 'param.P2': '80 %' } }],
+      sections: [{ id: 'S1', title: 'Old', included: true, clauses: [] }]
+    };
+    const r = applyTemplate(dest, specTpl), id = r.doc.params![1].id;
+    expect(['P1', 'P2']).not.toContain(id);
+    // Altitude matched to P1; Max outdoor added under a new id with unit °C and empty value
+    expect(r.doc.params).toEqual([
+      { id: 'P1', name: 'altitude above sea level', value: '500', unit: 'm' },
+      { id, name: 'Maximum outdoor temperature', value: '', unit: '°C' }
+    ]);
+    const c = r.doc.sections[0].clauses[0];
+    expect(c.text).toBe(`Rated for {{param.${id}}} at {{param.P1}} and {{param.none}} copper.`);
+    expect(c.text.slice(c.marks![0].start, c.marks![0].end)).toBe(`{{param.${id}}}`);
+    expect(c.text.slice(c.marks![1].start, c.marks![1].end)).toBe('copper');
+    expect(r.doc.setup!.header).toEqual(['Site {{param.P1}}', '', '{{param.none}}']);
+    expect(r.doc.setup!.footer).toEqual([`{{param.${id}}}`, '', '']);
+
+    // Shifting id length (P1 to six characters) keeps marks around and after the field aligned
+    const many: SpecDoc = {
+      title: 'Many',
+      params: Array.from({ length: 9 }, (_, i) => ({ id: `P${i + 1}`, name: `Param ${i + 1}`, value: '1' })),
+      sections: [{ id: 'S1', title: 'First', included: true, clauses: [] }]
+    };
+    const secTpl = templateOf(src, 'section', 'Site', { sectionId: 'S1' }, when)!;
+    const appliedDoc = applyTemplate(many, secTpl, { sectionId: 'S1' }).doc, [a, z] = appliedDoc.params!.slice(-2).map((x) => x.id), applied = appliedDoc.sections[1].clauses[0];
+    expect(applied.text).toBe(`Rated for {{param.${a}}} at {{param.${z}}} and {{param.none}} copper.`);
+    expect(applied.text.slice(applied.marks![0].start, applied.marks![0].end)).toBe(`{{param.${a}}}`);
+    expect(applied.text.slice(applied.marks![1].start, applied.marks![1].end)).toBe('copper');
   });
 });

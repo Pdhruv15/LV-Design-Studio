@@ -228,7 +228,7 @@ export function specChanges(doc: SpecDoc, p?: Project): SpecChanges {
 
 export type ChangeKind = 'New' | 'Changed' | 'Moved' | 'Value changed' | 'Deleted' | 'Section added' | 'Section removed' | 'Title changed';
 export interface ChangeRow { ref: string; what: ChangeKind; text: string; sectionId?: string }
-const brief = (t: string) => { const x = t.replace(/\{\{\s*([^}\s]+)\s*\}\}/g, (_, k: string) => (refTarget(k) ? '[reference]' : `[${k}]`)).replace(/\s+/g, ' ').trim(); return x.length > 110 ? `${x.slice(0, 107)}…` : x; };
+const brief = (t: string) => { const x = t.replace(/\{\{\s*([^}\s]+)\s*\}\}/g, (_, k: string) => (refTarget(k) ? '[reference]' : k.startsWith('param.') ? '[design parameter]' : `[${k}]`)).replace(/\s+/g, ' ').trim(); return x.length > 110 ? `${x.slice(0, 107)}…` : x; };
 const missingOf = (d: ValueChange) => (refTarget(d.key) ? 'REFERENCE REQUIRED' : 'DATA REQUIRED');
 const valueText = (diffs: ValueChange[]): string => diffs.map((d) => (d.rows && d.was === d.now) ? `${d.label}: the data in its rows` : `${d.label}: ${d.was ?? missingOf(d)} → ${d.now ?? missingOf(d)}`).join('; ');
 // Clause numbers do not depend on project values, so a bare project numbers the base when none is given.
