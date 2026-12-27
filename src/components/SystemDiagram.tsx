@@ -38,6 +38,8 @@ import { FLAG_BODY, FLAG_GAP, FLAG_LINE, FLAG_TIP, feedFlag, placeLines, wayPlac
 import { elsewhereOf, type DrawnProject } from '../diagram/separateBoards';
 import { breakerText, cableLines, fireRatedWarning, icuText, incomerReach, incomerTexts, isolatorText, onlyWayLines, busbarLines, hasBusSpd, SPD_IN, SPD_LABEL_END, SPD_TEXT_DX, spdText, sparePoles, spareText, supplyReach, textWidth, demandLines } from '../diagram/panelLabels';
 import { earthPitsByDefault, supplyMode, supplyPoint } from '../diagram/supplyPoint';
+import { hasInstruments } from '../model/incomerItems';
+import { cloudPath } from '../diagram/cloudPath';
 import { SourceSym } from '../diagram/sourceSymbol';
 import { cableSizeText, faultWithUnits, impedanceToBoard, runsOf, sourceAssumed, upstreamVoltageDropPct } from '../calc/electrical';
 import type { VdFigures, VdRow } from '../calc/voltageDrop';
@@ -90,8 +92,7 @@ export const protectionOf = (b: Board): Board['protection'] | undefined => {
   return p.ctRatio || p.irSetting || p.relays?.length || p.apfc ? p : undefined;
 };
 
-/** Instruments and earthing default on for main boards. */
-export const hasInstruments = (b: Board) => b.instruments ?? !b.upstreamId;
+/** Earthing detail default on for main boards. */
 export const hasEarthPits = (b: Board) => b.earthing?.show ?? earthPitsByDefault(b);
 /** Legend entries for what the Short circuit tab does not draw: switching devices, protection, meters and instruments. */
 const SC_TAB_UNDRAWN = new Set(['ats', 'cb', 'acb', 'nonauto', 'isol', 'rcbo', 'elcb', 'uvr', 'ct', 'relay', 'emi', 'trip', 'pmu', 'pfr', 'am', 'lamps', 'kwh', 'iso', 'spd']);
@@ -2964,15 +2965,3 @@ export function LegendSvg({ project, widthMm, textMm, cols = 1 }: { project: Pro
   );
 }
 
-/** A revision cloud: arcs along a rectangle. */
-function cloudPath(x: number, y: number, w: number, h: number): string {
-  const step = 18;
-  const nx = Math.max(2, Math.round(w / step)), ny = Math.max(2, Math.round(h / step));
-  const sx = w / nx, sy = h / ny;
-  let d = `M${x} ${y}`;
-  for (let i = 0; i < nx; i++) d += ` a${sx / 2} ${sx / 2} 0 0 1 ${sx} 0`;
-  for (let i = 0; i < ny; i++) d += ` a${sy / 2} ${sy / 2} 0 0 1 0 ${sy}`;
-  for (let i = 0; i < nx; i++) d += ` a${sx / 2} ${sx / 2} 0 0 1 ${-sx} 0`;
-  for (let i = 0; i < ny; i++) d += ` a${sy / 2} ${sy / 2} 0 0 1 0 ${-sy}`;
-  return `${d} z`;
-}

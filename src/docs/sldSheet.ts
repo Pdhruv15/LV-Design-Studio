@@ -89,7 +89,7 @@ export interface SheetInfo { no: string; title: string; count: number; index: nu
   /** Symbol legend as SVG: goes in the legend column with the cable schedule and abbreviations. */
   legendSvg?: string;
   /** A short table at the foot of the legend column, just above the title block. */
-  summary?: { title: string; rows: [string, string][] };
+  summary?: { title: string; rows: [string, string][]; /** Left out when it would go on to another page: the drawing has its figures. */ ifRoom?: boolean };
   /** Width of the legend column (mm at scale 1), when narrower than the usual one. */
   sideMm?: number;
   /** Notes on this sheet only (after the project's SLD notes). */
@@ -487,8 +487,9 @@ export function buildSldSheetHtml(project: Project, svg: string, sheet: NonNulla
         ...(summary ? [{ kind: 'summary' as const, title: summary.title, rows: summary.rows, continued: false }] : [])
       ];
       const res = takeFlowBlocks(sideQueue, remSideH1, sideInnerMm(csW), tm, 2, sideAbbrCols, false);
-      p1SideBlocks = res.placed;
-      flowRem.push(...res.remaining);
+      const drop = summary?.ifRoom && res.remaining.some((b) => b.kind === 'summary');
+      p1SideBlocks = drop ? res.placed.filter((b) => b.kind !== 'summary') : res.placed;
+      flowRem.push(...(drop ? res.remaining.filter((b) => b.kind !== 'summary') : res.remaining));
     } else if (abbr.length) {
       if (cornerAbbr) {
         const availCornerH1 = Math.max(12, bodyH1 - 6 / k - stripH - (table ? tableH + 2 : 0));
@@ -659,7 +660,7 @@ export function buildSldSheetHtml(project: Project, svg: string, sheet: NonNulla
     .side { position: absolute; right: 0; top: 0; width: ${mm(csW)}; bottom: ${tooShort && csW <= tbW ? `-${mm(tooShort)}` : 0}; display: flex; flex-direction: column; gap: ${mm(2)}; overflow: hidden; border-left: ${mm(0.25 * lw)} solid #000; padding: ${mm(SIDE_PAD_MM)}; }
     .side .sum { margin-top: auto; flex: none; border: ${mm(0.25 * lw)} solid #000; font-size: ${mm(tm)}; }
     .sum b { display: block; font-size: ${mm(tm)}; padding: ${mm(1)} ${mm(2)}; border-bottom: ${mm(0.25 * lw)} solid #000; }
-    .sum table { width: 100%; border-collapse: collapse; } .sum td { padding: ${mm(0.3)} ${mm(2)}; border-bottom: ${mm(0.15 * lw)} solid #000; } .sum tr:last-child td { border-bottom: 0; } .sum td + td { text-align: right; font-weight: 600; width: ${mm(16)}; }
+    .sum table { width: 100%; border-collapse: collapse; } .sum td { padding: ${mm(0.3)} ${mm(2)}; border-bottom: ${mm(0.15 * lw)} solid #000; } .sum tr:last-child td { border-bottom: 0; } .sum td + td { text-align: right; font-weight: 600; white-space: nowrap; width: ${mm(16)}; }
     .side .abbr, .side .cs { position: static; width: auto; max-height: none; border: ${mm(0.25 * lw)} solid #000; column-count: 1; }
     .side .abbr { column-count: ${csW >= 150 ? 2 : 1}; }
     .abbr { position: absolute; left: 0; bottom: 0; font-size: ${mm(tm)}; border: ${mm(0.25 * lw)} solid #000; border-left: 0; border-bottom: 0; padding: ${mm(1)} ${mm(2)}; background: #fff; column-count: ${abbr.length > 12 ? 2 : 1}; column-gap: ${mm(4)}; }

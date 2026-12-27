@@ -18,6 +18,13 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.680', date: '2026-12-27',
+    items: [
+      { title: 'SLD sheets: a busbar riser goes up through the floors', text: 'The sheet of a panel that feeds a busbar riser has the panel at the foot and the riser going up from it, floor by floor, with levels, fire barriers, tap-off units and floor boards. When the height is used it goes on in the next column, joined by a dashed link. About 20 floors fit on A3 and 30 on A2. The devices come from the symbol library. A sheet that also draws another board in full, and sheets issued before, keep their drawing.' },
+      { title: 'SLD sheets: riser load beside the drawing', text: 'The side column of a busbar riser sheet lists its connected load, diversity, maximum demand, current and busway loading.' }
+    ]
+  },
+  {
     version: '2.678', date: '2026-12-26',
     items: [
       { title: 'SLD sheets: long drawing numbers print in full', text: 'The flag over a board fed from another sheet grows with the drawing number, and a long number breaks after a hyphen onto more lines. The sheet number under an outgoing board does the same, instead of being squeezed.' },

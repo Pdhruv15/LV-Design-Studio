@@ -42,6 +42,10 @@ const ISOL = [p(`${CON} ${BAR} ${BLADE}`)];
 const EARTH = (y: number, acc?: true) => p(`M20 ${y}H40M24 ${y + 4}H36M28 ${y + 8}H32`, 'ln', acc);
 const SIGNAL = (s: string) => [p('M44 40H62', 'dash', true), side(s, 34)];
 const box = (code: string): SymPrim[] => [r(16, 24, 28, 32), code.length > 2 ? t(30, 40, code) : t(30, 40, code, true)];
+/** A lamp's circle and cross, one drawing for the tapped lamp and for the phase lamps of an incomer. */
+const lampAt = (u: number, acc?: true): SymPrim[] => [c(u, 40, 6, 'sym', acc), p(`M${u - 4} 36L${u + 4} 44M${u + 4} 36L${u - 4} 44`, 'ln', acc)];
+/** A code in a low box, for the instruments and trip functions of an incomer. */
+const smallBox = (code: string): SymPrim[] => [r(16, 29.5, 28, 21), t(30, 40, code)];
 /** A motor starter's code in a box less tall than the frame (18 of 32), drawn at SYM_SCALE.starter: room round the code. */
 const starterBox = (code: string): SymPrim[] => [r(16, 31, 28, 18), t(30, 40, code)];
 /** A board: lead-in, the 50 × 25 outline (`edge`) and its pattern, which tells the kind of board. */
@@ -115,16 +119,30 @@ export const SYMBOLS = {
   ammeter: { label: 'Ammeter', iec: '08-02-01', prims: instrument('A') },
   kwh: { label: 'kWh meter', iec: '08-04-03', prims: box('kWh') },
   pmu: { label: 'Power monitoring unit (PMU)', iec: '08-04', prims: [...box('PMU'), ...SIGNAL('RS485')] },
+  selector: { label: 'Selector switch (S/S)', iec: '07-02', prims: smallBox('S/S') },
+  'trip-oc': { label: 'Overcurrent protection', iec: '07-15', prims: smallBox('OC') },
+  'trip-sc': { label: 'Short circuit protection', iec: '07-15', prims: smallBox('SC') },
+  'trip-ef': { label: 'Earth fault protection', iec: '07-15', prims: smallBox('EF') },
   bms: { label: 'BMS interface', iec: '—', prims: [...box('BMS'), ...SIGNAL('BMS')] },
   faim: { label: 'Fire alarm interface module', iec: '—', prims: [...box('FAIM'), ...SIGNAL('FA')] },
   /** Ring core round the feeder's cable with a two-turn winding on its left end; the leads end at u 43.33, where
    * the ELCB box starts at scale 0.75 (x + 10). No line of its own: the cable passes through it. */
   cbct: { label: 'Core-balance CT wired to an ELCB / RCCB / ELR', iec: '06-09-11', prims: [{ k: 'e', cx: 30, cy: 40, rx: 7.4, ry: 2.9, c: 'open' }, p('M43.33 30.67H25A4.67 4.67 0 0 0 25 40A4.67 4.67 0 0 0 25 49.33H43.33')] },
   elr: { label: 'Earth leakage relay with CBCT', iec: '07-20 + 06-09-11', prims: [p('M30 24V56'), toroid(30), p('M36 30H48V36', 'dash', true), r(38, 36, 20, 14, 'sym', true), { k: 't', x: 48, y: 43, s: 'ELR', acc: true }] },
-  lamp: { label: 'Indication lamp', iec: '08-10-01', prims: [p('M30 24V56M30 40H44'), c(50, 40, 6, 'sym', true), p('M46 36L54 44M54 36L46 44', 'ln', true)] },
+  lamp: { label: 'Indication lamp', iec: '08-10-01', prims: [p('M30 24V56M30 40H44'), ...lampAt(50, true)] },
+  phaselamp: { label: 'Phase indicating lamp', iec: '08-10-01', prims: lampAt(30) },
   spd: { label: 'Surge protective device (SPD)', iec: '07-22-03', prims: [r(22, 24, 16, 32), p('M30 28V52M27 48L30 52L33 48'), p('M30 56V60', 'ln', true), EARTH(60, true)] },
   earth: { label: 'Earth', iec: '02-15-01', prims: [p('M30 24V40'), EARTH(40)] },
   pe: { label: 'Protective earth (PE)', iec: '02-15-03', prims: [c(30, 40, 14, 'open'), p('M30 24V36M22 36H38M25 40H35M28 44H32')] },
+  // Busbar riser (rising main)
+  /** Drawn at the length asked for with `symStretch`: every part runs the full height of the box. */
+  busduct: { label: 'Busbar trunking (rising main)', iec: '03-01', prims: [p('M25.6 24V56M34.4 24V56'), p('M30 24V56', 'thick')] },
+  /** The bar's tap at u 9 and the dotted box of the unit, open where its breaker is drawn (u 24–36 on the axis); the rating goes above it. */
+  tapoff: { label: 'Tap-off unit, plug-in, with its breaker', iec: '—', prims: [r(16, 27.2, 28, 17.5, 'dash'), p('M16 40H24.2M35.8 40H44'), p('M9 40H16', 'ln', true), c(9, 40, 1.4, 'fill', true)] },
+  firebarrier: { label: 'Fire barrier where the riser passes a floor', iec: '—', prims: [p('M24 37H25V43H24Z', 'fill'), p('M35 37H36V43H35Z', 'fill')] },
+  endcap: { label: 'End cap of the riser', iec: '—', prims: [p('M23.6 40H36.4', 'thick')] },
+  flange: { label: 'Flanged end of the riser at the panel', iec: '—', prims: [r(23, 33.6, 14, 12.8)] },
+  interlock: { label: 'Electro-mechanical interlock', iec: '02-12-11', prims: [p('M23.6 35.2H36.4L30 46.4Z', 'open')] },
   // Distribution & loads
   busbar: { label: 'Busbar', iec: '03-01', prims: [p('M16 40H44', 'thick')] },
   motor: { label: 'Motor, three-phase', iec: '06-04-01', prims: instrument('M', '3~') },
@@ -228,6 +246,21 @@ export function symBody(id: SymbolId, x: number, y: number, s = 1, flip = false,
  * names the symbol, so the DXF export can insert it as a block. */
 export function symSvg(id: SymbolId, x: number, y: number, s = 1, flip = false, existing = false): string {
   return `<g class="iec" data-sym="${id}" data-sym-x="${n(x)}" data-sym-y="${n(y)}" data-sym-s="${s}"${flip ? ' data-sym-flip="1"' : ''}${existing ? ' data-sym-ex="1"' : ''}>${symBody(id, x, y, s, flip, existing)}</g>`;
+}
+
+/** A library symbol turned about its body centre, for a device on a horizontal line (symbols without text only). */
+export const symTurned = (id: SymbolId, x: number, y: number, deg: number, s = 1, flip = false): string =>
+  `<g transform="rotate(${deg} ${n(x)} ${n(y)})">${symSvg(id, x, y, s, flip)}</g>`;
+
+/** A library symbol drawn from y1 down to y2 whatever its height (a busbar trunking as long as its riser). */
+export function symStretch(id: SymbolId, x: number, y1: number, y2: number, s = 1): string {
+  const map = (u: number, v: number): [number, number] => [n(x + (u - SYM_CX) * s), n(y1 + ((v - SYM_BOX.y) / SYM_BOX.h) * (y2 - y1))];
+  const paths = (SYMBOLS[id].prims as SymPrim[]).map((q) => {
+    if (q.k === 'p') return `<path d="${placePath(q.d, map, s)}" ${SVG_PAINT[q.c ?? 'ln']}/>`;
+    if (q.k === 'r') { const b = rectOf(q, map); return `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" ${SVG_PAINT[q.c ?? 'sym']}/>`; }
+    return '';
+  });
+  return `<g data-lib="${id}">${paths.join('')}</g>`;
 }
 
 const CLASS: Record<SymCls, string> = { ln: 'ln', sym: 'sym', open: 'sym-open', fill: 'sym-fill', thick: 'ln thick', dash: 'ln' };
