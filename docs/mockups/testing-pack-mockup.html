@@ -1,0 +1,243 @@
+<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><title>Testing and commissioning pack: mockup</title><style>/*
+ * LV Design Studio — design tokens (single source of truth for UI colour, spacing and size).
+ *
+ * Mirrored in Figma: "LV Design Suite — Design System", variable collections
+ * Theme/Graphite Dark, Theme/Graphite Light, Theme/Blueprint Dark,
+ * Theme/Blueprint Light and Dimension. Every Figma variable carries the CSS
+ * name below as its code syntax, so the two can be diffed name for name.
+ * See docs/DESIGN-SYSTEM.md and docs/FIGMA-INTEGRATION.md.
+ *
+ * Themes (since v2.032): two palettes × two modes. Graphite dark is the default
+ * (no attribute). <html data-theme="light"> switches the mode and
+ * <html data-palette="blueprint"> the palette; src/theme/theme.ts writes both,
+ * and resolves the "Match system" preference to dark or light, so this file
+ * only ever sees those attribute values. The navy-and-amber palette up to
+ * v2.031 (docs/brand) was replaced by these two pairs.
+ *
+ * Block order matters. The light block carries what both light palettes share
+ * (status, result, phase, chart and shadow colours) plus the Graphite light
+ * surfaces. The Blueprint blocks override surfaces and accents only, and the
+ * combined block re-states every token of the Blueprint dark block because it
+ * ties with the light block on specificity and comes later.
+ *
+ * Exports never read these: drawings, PDFs and DXF are printed black-on-white
+ * from the default Graphite dark palette whatever theme is on screen
+ * (src/diagram/exportSvg.ts, withPrintTheme).
+ */
+
+:root {
+  /* ---- Colour: Graphite dark (default) — neutral charcoal, no blue cast, brand amber ---- */
+  --bg: #15171A;          /* canvas behind panels; diagram background */
+  --panel: #1D2024;       /* header, sidebar, cards, dialogs */
+  --p2: #26292E;          /* raised: inputs, chips, hover rows */
+  --line: #353A41;        /* dividers, card edges */
+  --line-strong: #4A5058; /* hover edges */
+  --tx: #E6E8EB;          /* body text */
+  --mut: #A3ABB5;         /* labels, captions, table headers */
+  --acc: #F5B301;         /* primary action, selection, focus */
+  --on-acc: #1D2024;      /* text on --acc */
+  --bus: #ffb347;         /* SLD busbars */
+  --ok: #37d67a;
+  --warn: #f5c04a;
+  --bad: #ff5d6c;
+  /* Form control edges: at least 3:1 against the panel and the field fill (WCAG non-text contrast) */
+  --field-line: #6C7580;
+  --field-line-hover: #8A939E;
+
+  /* Diagram result labels and phase colours */
+  --res-cur: #7fd1ff;
+  --sel: #4aa8ff;         /* picked objects and grips in Design CAD */
+  --elv-dev: #ff5fa2;     /* ELV devices on the plan: apart from LV yellow and the selection blue */
+  --res-fault: #ff9f43;
+  --res-pf: #b784ff;
+  --ph-r: #ff6b6b;
+  --ph-y: #f5c04a;
+  --ph-b: #4aa8ff;
+  --ph-ryb: #b784ff;
+
+  /* Drawing surfaces: the SLD, riser, earthing, lux plan and Design CAD share one canvas and grid */
+  --canvas-bg: var(--bg);
+  --canvas-ink: var(--tx);         /* lines and text in the drawing's default colour */
+  --canvas-grid: #272a2f;          /* minor grid: --line at 55 % over --bg */
+  --canvas-grid-major: var(--line);
+  /* Earth pit test status on the earthing drawing and its key */
+  --pit-pass: color-mix(in srgb, var(--ok) 70%, var(--bg));
+  --pit-fail: color-mix(in srgb, var(--bad) 70%, var(--bg));
+  --pit-untested: color-mix(in srgb, var(--mut) 35%, var(--bg));
+
+  /* Overlays and elevation */
+  --backdrop: rgba(2, 6, 14, .6);
+  --shadow-pop: 0 8px 24px rgba(0, 0, 0, .4);    /* menus, popovers, hover cards */
+  --shadow-modal: 0 12px 32px rgba(0, 0, 0, .35);
+  --shadow-palette: 0 18px 48px rgba(0, 0, 0, .5);
+  --shadow-paper: 0 2px 10px rgba(0, 0, 0, .35); /* white drawing sheets */
+  --shadow-drawer: 0 -6px 18px rgba(0, 0, 0, .25); /* bottom drawers, cast upward */
+  --shadow-side: -8px 0 24px rgba(0, 0, 0, .2);    /* right-hand panels, cast left */
+  --row-sub: rgba(255, 255, 255, .015);         /* indented sub-rows in tables */
+
+  /* Aliases: names some screens used without them ever being defined, which made
+     those screens fall back to a second, light-theme palette. Kept as aliases so
+     every screen resolves to the same tokens. Prefer the short names in new CSS. */
+  --border: var(--line);
+  --accent: var(--acc);
+  --fg: var(--tx);
+  --muted: var(--mut);
+
+  /* ---- Spacing, size, radius, type (theme independent) ---- */
+  /* 4px spacing grid, control sizes and radii shared by every component */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --control-h: 32px;
+  --control-h-sm: 26px;
+  --radius-sm: 6px;
+  --radius-md: 9px;
+  --radius-lg: 12px;
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --gutter: var(--space-4);
+
+  color-scheme: dark;
+  /* Chart series (protection curves): one colour per curve, ≥3:1 on the chart background. */
+  --curve-1: #4aa8ff;
+  --curve-2: #b784ff;
+  --curve-3: #37d6c6;
+  --curve-4: #ff8fb1;
+  --curve-5: #9fd356;
+  --curve-6: #f5c04a;
+  --curve-7: #ff9f43;
+  --curve-8: #7fd1ff;
+}
+
+/* ---- Mode: light — shared by both palettes (status, result, phase, chart and shadow colours)
+   plus the Graphite light surfaces: warm drafting paper, bronze accent, no pure black text.
+   All text pairs >= 4.5:1, control edges >= 3:1; see DESIGN-SYSTEM.md */
+:root[data-theme="light"] {
+  --bg: #F5F3EF;
+  --panel: #ffffff;
+  --p2: #EFECE5;
+  --line: #DCD7CC;
+  --line-strong: #C2BBAC;
+  --tx: #272420;
+  --mut: #5D574C;
+  --acc: #875800;
+  --on-acc: #ffffff;
+  --bus: #a64b07;
+  --ok: #177336;
+  --warn: #8a5d00;
+  --bad: #cf222e;
+  --field-line: #857E70;
+  --field-line-hover: #6B6557;
+  --res-cur: #0369a1;
+  --sel: #1D5FBF;         /* picked objects and grips in Design CAD */
+  --elv-dev: #c0267a;     /* ELV devices on the plan: apart from LV yellow and the selection blue */
+  --res-fault: #c2410c;
+  --res-pf: #7e22ce;
+  --ph-r: #c81e1e;
+  --ph-y: #8a5d00;
+  --ph-b: #1f69c9;
+  --ph-ryb: #7e22ce;
+  --canvas-grid: #e7e4dc;
+  --backdrop: rgba(20, 32, 53, .35);
+  --shadow-pop: 0 8px 24px rgba(20, 32, 53, .16);
+  --shadow-modal: 0 12px 32px rgba(20, 32, 53, .18);
+  --shadow-palette: 0 18px 48px rgba(20, 32, 53, .22);
+  --shadow-paper: 0 2px 10px rgba(20, 32, 53, .18);
+  --shadow-drawer: 0 -6px 18px rgba(20, 32, 53, .12);
+  --shadow-side: -8px 0 24px rgba(20, 32, 53, .12);
+  --row-sub: rgba(20, 32, 53, .025);
+  color-scheme: light;
+  --curve-1: #1f69c9;
+  --curve-2: #7c3aed;
+  --curve-3: #0f7f74;
+  --curve-4: #c2185b;
+  --curve-5: #4d7c0f;
+  --curve-6: #a16207;
+  --curve-7: #c2410c;
+  --curve-8: #0369a1;
+}
+
+/* ---- Palette: Blueprint dark — deep ink blue, cyan accent. Surfaces and accents only;
+   status, result, phase and chart colours come from :root. ---- */
+:root[data-palette="blueprint"] {
+  --bg: #0C1526;
+  --panel: #122036;
+  --p2: #172843;
+  --line: #2A4062;
+  --line-strong: #3D587F;
+  --tx: #DEE8F5;
+  --mut: #9BAFCB;
+  --acc: #53B4FF;
+  --on-acc: #0A1B2E;
+  --field-line: #5E84AE;
+  --field-line-hover: #7EA2C8;
+  --canvas-grid: #1d2d47;
+}
+
+/* ---- Palette: Blueprint light — blueprint paper, engineering-blue accent. Re-states every
+   token of the Blueprint dark block (same names, see tokens.test.ts). ---- */
+:root[data-palette="blueprint"][data-theme="light"] {
+  --bg: #EDF3FA;
+  --panel: #ffffff;
+  --p2: #E4EDF6;
+  --line: #C9D8E8;
+  --line-strong: #A7BED6;
+  --tx: #142D4A;
+  --mut: #4A647F;
+  --acc: #1D5FBF;
+  --on-acc: #ffffff;
+  --field-line: #74879B;
+  --field-line-hover: #5C7288;
+  --canvas-grid: #d9e4f0;
+}
+
+@page{size:1640px 2750px;margin:0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:13px/18px -apple-system,"Segoe UI",system-ui,sans-serif;width:1640px;padding:22px;-webkit-print-color-adjust:exact}
+h1{font-size:19px;margin:0 0 4px}h2{font-size:14px;margin:24px 0 8px}h2 em,.lead{font-style:normal;font-weight:400;color:var(--mut)}.lead{margin:0}
+.card{border:1px solid var(--line);border-radius:9px;background:var(--panel)}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);padding:0 12px}.tabs span{padding:10px 14px;color:var(--mut)}.tabs .on{color:var(--tx);font-weight:600;border-bottom:2px solid var(--acc)}
+.rib{display:flex;padding:10px 14px;gap:8px;align-items:stretch}.rib u{width:1px;background:var(--line);margin:0 8px}.t{width:92px;text-align:center;font-size:12px;padding:8px 4px;border-radius:8px}.t svg{display:block;margin:0 auto 6px;color:var(--acc)}.t.new{outline:1px solid var(--acc)}
+.pg{padding:16px}.top{display:flex;align-items:flex-start;gap:14px;margin-bottom:12px}.top h3{margin:0;font-size:18px}.top p{margin:2px 0 0;color:var(--mut);font-size:12px}.top .a{margin-left:auto;display:flex;gap:8px}
+.btn{display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px;border:1px solid var(--line);border-radius:6px;background:var(--p2);font-size:12px;white-space:nowrap}.btn svg{color:var(--acc)}.btn.p{background:var(--acc);color:var(--on-acc);border-color:var(--acc);font-weight:600}.btn.p svg{color:inherit}
+.kind{display:flex;gap:6px;margin-bottom:12px}.kind span{padding:6px 12px;border:1px solid var(--line);border-radius:6px;font-size:12px}.kind .on{border-color:var(--acc);font-weight:600}.kind small{color:var(--mut);margin-left:6px;font-size:11.5px}
+.main{display:grid;grid-template-columns:210px minmax(0,1fr);gap:14px;align-items:start}.li{padding:6px}.li div{padding:8px 10px;border-radius:6px;display:flex;gap:8px;align-items:center}.li .on{background:var(--p2);box-shadow:inset 2px 0 0 var(--acc)}.li b{display:block;font-size:12.5px}.li small{color:var(--mut);font-size:11px}
+i.dot,.res i{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none;background:var(--mut)}.dot.ok,.res.ok i{background:var(--ok)}.dot.bad,.res.bad i{background:var(--bad)}.res.warn i,.res.chg i{background:var(--warn)}
+.sh{padding:12px 14px}.shh{display:flex;align-items:center;gap:14px;margin-bottom:10px;font-size:12px}.shh h4{margin:0;font-size:14px}.shh .lab{color:var(--mut)}
+.in{display:inline-block;min-width:62px;height:24px;line-height:22px;padding:0 8px;border:1px solid var(--field-line);border-radius:4px;background:var(--p2);text-align:center;font-variant-numeric:tabular-nums}.in.w{border-color:var(--warn)}.in.f{border-color:var(--bad);color:var(--bad);font-weight:600}.in.x{opacity:.55;text-decoration:line-through}.in.wide{min-width:120px;text-align:left}
+table.g{width:100%;border-collapse:collapse;font-size:12.5px}.g th{font-size:11px;color:var(--mut);font-weight:600;padding:5px 8px;border-bottom:1px solid var(--line);text-align:left}.g th.c,.g td.c{text-align:center}.g td{padding:3px 8px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}.g td.g{color:var(--mut)}.g td.b{font-weight:600}.g th.sp{border-left:1px solid var(--line)}
+.ck{display:inline-block;width:18px;height:18px;line-height:17px;border:1px solid var(--field-line);border-radius:4px;text-align:center;font-size:12px}.ck.on{background:var(--acc);color:var(--on-acc);border-color:var(--acc);font-weight:700}
+.res{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}.res.no{color:var(--mut)}
+.el{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 10px}.el div{border:1px solid var(--line);border-radius:6px;padding:7px 10px;font-size:12px;display:flex;align-items:center;gap:8px}.el small{color:var(--mut);display:block}.el .in{margin-left:auto}
+.open{margin-top:10px;font-size:12px;border:1px solid var(--line);border-radius:6px;padding:8px 12px}.open b{margin-right:6px}.open div{margin:2px 0}
+.two{display:grid;grid-template-columns:1fr 1.12fr;gap:18px;align-items:start}.dl{padding:16px}.dl h4{margin:0 0 4px;font-size:14px}.dl p{margin:0 0 10px;color:var(--mut);font-size:12px}.ft{display:flex;gap:8px;margin-top:12px;align-items:center}
+.sheets{display:grid;grid-template-columns:940px 620px;gap:24px;align-items:start}
+.paper{background:#fff;color:#000;box-shadow:var(--shadow-paper);font:10.5px/14px Arial,sans-serif;padding:24px}.land{width:940px;min-height:664px}.port{width:620px;min-height:877px}
+.ph{display:flex;justify-content:space-between;border-bottom:1.5px solid #000;padding-bottom:6px;margin-bottom:8px}.ph b{display:block;font-size:14px;line-height:18px}.ph span{display:block}.pr{text-align:right}
+.paper table{width:100%;border-collapse:collapse}.paper td,.paper th{border:1px solid #000;padding:2px 5px;text-align:center;font-weight:400}.paper th{font-weight:700;background:#eee}.paper .l{text-align:left}.kv{margin-bottom:8px}.kv .k{font-weight:700;background:#f4f4f4;width:1%;white-space:nowrap}.kv td{text-align:left!important}.pt.e{margin-top:8px}.pn{margin:7px 0}.sg{margin-top:8px}.sg td{height:22px}.sg td:first-child{width:100px;text-align:left}.hh{font-weight:700;margin:10px 0 4px}.tall td{height:22px}.port .pt td{height:19px}
+</style></head><body>
+<h1>Testing and commissioning pack: mockup for approval</h1><p class="lead">Demonstration project. Design values are the app's own results; the site readings are made up to show each kind of result.</p>
+<h2>1 &nbsp;Where it is <em>— a new button, Testing, at the end of the Documents tab</em></h2>
+<div class="card"><div class="tabs"><span class="">Project</span><span class="">Load schedule</span><span class="">SLD</span><span class="">MV side</span><span class="">Design CAD</span><span class="">Sheets</span><span class="">Specification</span><span class="">Stages</span><span class="on">Documents</span><span class="">BOM / Cost</span><span class="">Standards</span></div><div class="rib"><div class="t "><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-cable"><path d="M17 21v-2a1 1 0 0 1-1-1v-1a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1a1 1 0 0 1-1 1"></path><path d="M19 15V6.5a1 1 0 0 0-7 0v11a1 1 0 0 1-7 0V9"></path><path d="M21 21v-2h-4"></path><path d="M3 5h4V3"></path><path d="M7 5a1 1 0 0 1 1 1v1a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a1 1 0 0 1 1-1V3"></path></svg>Cable schedule</div><div class="t "><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-rows3"><rect width="18" height="18" x="3" y="3" rx="2"></rect><path d="M21 9H3"></path><path d="M21 15H3"></path></svg>Cable trays</div><div class="t "><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-file-spreadsheet"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"></path><path d="M14 2v4a2 2 0 0 0 2 2h4"></path><path d="M8 13h2"></path><path d="M14 13h2"></path><path d="M8 17h2"></path><path d="M14 17h2"></path></svg>Equipment</div><u></u><div class="t "><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-files"><path d="M20 7h-3a2 2 0 0 1-2-2V2"></path><path d="M9 18a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h7l4 4v10a2 2 0 0 1-2 2Z"></path><path d="M3 7.6v12.8A1.6 1.6 0 0 0 4.6 22h9.8"></path></svg>Drawings</div><div class="t "><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-clipboard-check"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"></rect><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path><path d="m9 14 2 2 4-4"></path></svg>Study reports</div><div class="t "><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-file-text"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"></path><path d="M14 2v4a2 2 0 0 0 2 2h4"></path><path d="M10 9H8"></path><path d="M16 13H8"></path><path d="M16 17H8"></path></svg>Calc report</div><u></u><div class="t new"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-test-tube-diagonal"><path d="M21 7 6.82 21.18a2.83 2.83 0 0 1-3.99-.01a2.83 2.83 0 0 1 0-4L17 3"></path><path d="m16 2 6 6"></path><path d="M12 16H4"></path></svg>Testing</div></div></div>
+<h2>2 &nbsp;The page <em>— design values are filled in and grey; only the boxes are typed</em></h2>
+<div class="card pg"><div class="top"><div><h3>Testing</h3><p>Site test results against the design. Results never change the design or its calculations.</p></div><div class="a"><span class="btn "><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-sliders-horizontal"><line x1="21" x2="14" y1="4" y2="4"></line><line x1="10" x2="3" y1="4" y2="4"></line><line x1="21" x2="12" y1="12" y2="12"></line><line x1="8" x2="3" y1="12" y2="12"></line><line x1="21" x2="16" y1="20" y2="20"></line><line x1="12" x2="3" y1="20" y2="20"></line><line x1="14" x2="14" y1="2" y2="6"></line><line x1="8" x2="8" y1="10" y2="14"></line><line x1="16" x2="16" y1="18" y2="22"></line></svg>Test limits</span><span class="btn "><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-file-up"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"></path><path d="M14 2v4a2 2 0 0 0 2 2h4"></path><path d="M12 12v6"></path><path d="m15 15-3-3-3 3"></path></svg>Read site results</span><span class="btn "><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-file-spreadsheet"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"></path><path d="M14 2v4a2 2 0 0 0 2 2h4"></path><path d="M8 13h2"></path><path d="M14 13h2"></path><path d="M8 17h2"></path><path d="M14 17h2"></path></svg>Site sheets (Excel)</span><span class="btn p"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-file-text"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"></path><path d="M14 2v4a2 2 0 0 0 2 2h4"></path><path d="M10 9H8"></path><path d="M16 13H8"></path><path d="M16 17H8"></path></svg>Test pack (PDF)</span></div></div>
+<div class="kind"><span class="">Boards<small>2 of 5</small></span><span class="">Cables<small>7 of 16</small></span><span class="on">Circuits<small>19 of 21</small></span><span class="">Earth pits<small>5 of 5</small></span><span class="">Transformers<small>1 of 1</small></span><span class="">Open items<small>3</small></span></div>
+<div class="main"><div class="card li"><div class="on"><i class="dot bad"></i><span><b>DB-GF1</b><small>Villa ground floor DB</small><small style="display:block">19 of 21 tested, 1 fail</small></span></div></div>
+<div class="card sh"><div class="shh"><h4>DB-GF1 — circuit tests</h4><span class="lab">Test date</span><span class="in wide">27 Dec 2026</span><span class="lab">Tested by</span><span class="in wide">&nbsp;</span><span class="lab">Instruments</span><span class="in wide">2 chosen</span><span style="margin-left:auto"><span class="btn "><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check-check"><path d="M18 6 7 17l-5-5"></path><path d="m22 10-7.5 7.5L13 16"></path></svg>Polarity OK for all</span></span></div>
+<div class="el"><div><span><b>ELCB 1</b> &nbsp;25 A 100 mA 4P<small>ways 1–2, limit 300 ms</small></span><span class="in ">31 ms</span></div><div><span><b>ELCB 2</b> &nbsp;40 A 30 mA 4P<small>ways 3–4, limit 300 ms</small></span><span class="in ">24 ms</span></div><div><span><b>ELCB 3</b> &nbsp;25 A 30 mA 4P<small>ways 5–6, limit 300 ms</small></span><span class="in ">27 ms</span></div><div><span><b>ELCB 4</b> &nbsp;25 A 30 mA 4P<small>ways 7–8, limit 300 ms</small></span><span class="in ">28 ms</span></div></div>
+<table class="g"><thead><tr><th rowspan="2">Way</th><th rowspan="2">Circuit</th><th rowspan="2" class="c">Cable</th><th rowspan="2" class="c">Length m</th><th rowspan="2" class="c">Breaker</th><th rowspan="2" class="c">ELCB mA</th><th colspan="2" class="c">R1 + R2, Ω</th><th rowspan="2" class="c">Insulation MΩ</th><th rowspan="2" class="c">Polarity</th><th colspan="2" class="c">Zs, Ω</th><th rowspan="2">Result</th></tr><tr><th class="c">Design</th><th class="c">Measured</th><th class="c">Limit</th><th class="c">Measured</th></tr></thead><tbody><tr class="s-ok"><td class="b">R1</td><td>Living lighting</td><td class="c">2.5 mm²</td><td class="c">20</td><td class="c">C10</td><td class="c">100</td><td class="c g">0.30</td><td class="c"><span class="in ">0.30</span></td><td class="c"><span class="in ">>200</span></td><td class="c"><span class="ck on">✓</span></td><td class="c g">1.60</td><td class="c"><span class="in ">0.37</span></td><td><span class="res ok"><i></i>Pass</span></td></tr><tr class="s-ok"><td class="b">Y1</td><td>Majlis lighting</td><td class="c">2.5 mm²</td><td class="c">18</td><td class="c">C6</td><td class="c">100</td><td class="c g">0.27</td><td class="c"><span class="in ">0.26</span></td><td class="c"><span class="in ">>200</span></td><td class="c"><span class="ck on">✓</span></td><td class="c g">2.66</td><td class="c"><span class="in ">0.33</span></td><td><span class="res ok"><i></i>Pass</span></td></tr><tr class="s-warn"><td class="b">B1</td><td>External lighting</td><td class="c">2.5 mm²</td><td class="c">35</td><td class="c">C6</td><td class="c">100</td><td class="c g">0.52</td><td class="c"><span class="in w">0.70</span></td><td class="c"><span class="in ">180</span></td><td class="c"><span class="ck on">✓</span></td><td class="c g">2.66</td><td class="c"><span class="in ">0.77</span></td><td><span class="res warn"><i></i>Check length</span></td></tr><tr class="s-ok"><td class="b">Y2</td><td>Kitchen lighting</td><td class="c">2.5 mm²</td><td class="c">22</td><td class="c">C6</td><td class="c">100</td><td class="c g">0.33</td><td class="c"><span class="in ">0.33</span></td><td class="c"><span class="in ">>200</span></td><td class="c"><span class="ck on">✓</span></td><td class="c g">2.66</td><td class="c"><span class="in ">0.40</span></td><td><span class="res ok"><i></i>Pass</span></td></tr><tr class="s-ok"><td class="b">B2</td><td>Dining lighting</td><td class="c">2.5 mm²</td><td class="c">22</td><td class="c">C6</td><td class="c">100</td><td class="c g">0.33</td><td class="c"><span class="in ">0.34</span></td><td class="c"><span class="in ">150</span></td><td class="c"><span class="ck on">✓</span></td><td class="c g">2.66</td><td class="c"><span class="in ">0.41</span></td><td><span class="res ok"><i></i>Pass</span></td></tr><tr class="s-chg"><td class="b">R3</td><td>Cooker</td><td class="c">10 mm²</td><td class="c">24</td><td class="c">C40</td><td class="c">30</td><td class="c g">0.09</td><td class="c"><span class="in x">0.15</span></td><td class="c"><span class="in ">>200</span></td><td class="c"><span class="ck on">✓</span></td><td class="c g">0.40</td><td class="c"><span class="in x">0.22</span></td><td><span class="res chg"><i></i>Test again</span></td></tr><tr class="s-ok"><td class="b">Y3</td><td>Guest bath water heater</td><td class="c">4 mm²</td><td class="c">27</td><td class="c">C20</td><td class="c">30</td><td class="c g">0.25</td><td class="c"><span class="in ">0.25</span></td><td class="c"><span class="in ">>200</span></td><td class="c"><span class="ck on">✓</span></td><td class="c g">0.80</td><td class="c"><span class="in ">0.32</span></td><td><span class="res ok"><i></i>Pass</span></td></tr><tr class="s-bad"><td class="b">B3</td><td>Kitchen water heater</td><td class="c">4 mm²</td><td class="c">24</td><td class="c">C20</td><td class="c">30</td><td class="c g">0.22</td><td class="c"><span class="in ">0.21</span></td><td class="c"><span class="in f">0.6</span></td><td class="c"><span class="ck on">✓</span></td><td class="c g">0.80</td><td class="c"><span class="in ">0.28</span></td><td><span class="res bad"><i></i>Fail</span></td></tr><tr class="s-ok"><td class="b">R4</td><td>Guest bedroom split A/C</td><td class="c">4 mm²</td><td class="c">26</td><td class="c">C16</td><td class="c">30</td><td class="c g">0.24</td><td class="c"><span class="in ">0.25</span></td><td class="c"><span class="in ">>200</span></td><td class="c"><span class="ck on">✓</span></td><td class="c g">1.00</td><td class="c"><span class="in ">0.32</span></td><td><span class="res ok"><i></i>Pass</span></td></tr><tr class="s-ok"><td class="b">Y4</td><td>Living split A/C</td><td class="c">4 mm²</td><td class="c">20</td><td class="c">C16</td><td class="c">30</td><td class="c g">0.18</td><td class="c"><span class="in ">0.18</span></td><td class="c"><span class="in ">150</span></td><td class="c"><span class="ck on">✓</span></td><td class="c g">1.00</td><td class="c"><span class="in ">0.25</span></td><td><span class="res ok"><i></i>Pass</span></td></tr><tr class="s-ok"><td class="b">B4</td><td>Majlis split A/C</td><td class="c">4 mm²</td><td class="c">18</td><td class="c">C16</td><td class="c">30</td><td class="c g">0.17</td><td class="c"><span class="in ">0.17</span></td><td class="c"><span class="in ">>200</span></td><td class="c"><span class="ck on">✓</span></td><td class="c g">1.00</td><td class="c"><span class="in ">0.24</span></td><td><span class="res ok"><i></i>Pass</span></td></tr><tr class="s-ok"><td class="b">R5</td><td>Guest bedroom</td><td class="c">4 mm²</td><td class="c">26</td><td class="c">C10</td><td class="c">30</td><td class="c g">0.24</td><td class="c"><span class="in ">0.23</span></td><td class="c"><span class="in ">>200</span></td><td class="c"><span class="ck on">✓</span></td><td class="c g">1.60</td><td class="c"><span class="in ">0.30</span></td><td><span class="res ok"><i></i>Pass</span></td></tr><tr class="s-ok"><td class="b">Y5</td><td>Living sockets</td><td class="c">4 mm²</td><td class="c">20</td><td class="c">C16</td><td class="c">30</td><td class="c g">0.18</td><td class="c"><span class="in ">0.19</span></td><td class="c"><span class="in ">180</span></td><td class="c"><span class="ck on">✓</span></td><td class="c g">1.00</td><td class="c"><span class="in ">0.26</span></td><td><span class="res ok"><i></i>Pass</span></td></tr><tr class="s-ok"><td class="b">B5</td><td>Dining split A/C</td><td class="c">4 mm²</td><td class="c">22</td><td class="c">C16</td><td class="c">30</td><td class="c g">0.20</td><td class="c"><span class="in ">0.20</span></td><td class="c"><span class="in ">>200</span></td><td class="c"><span class="ck on">✓</span></td><td class="c g">1.00</td><td class="c"><span class="in ">0.27</span></td><td><span class="res ok"><i></i>Pass</span></td></tr><tr class="s-ok"><td class="b">R6</td><td>Maid room</td><td class="c">4 mm²</td><td class="c">28</td><td class="c">C6</td><td class="c">30</td><td class="c g">0.26</td><td class="c"><span class="in ">0.27</span></td><td class="c"><span class="in ">150</span></td><td class="c"><span class="ck on">✓</span></td><td class="c g">2.66</td><td class="c"><span class="in ">0.34</span></td><td><span class="res ok"><i></i>Pass</span></td></tr><tr class="s-ok"><td class="b">Y6</td><td>Laundry</td><td class="c">4 mm²</td><td class="c">25</td><td class="c">C16</td><td class="c">30</td><td class="c g">0.23</td><td class="c"><span class="in ">0.23</span></td><td class="c"><span class="in ">>200</span></td><td class="c"><span class="ck on">✓</span></td><td class="c g">1.00</td><td class="c"><span class="in ">0.30</span></td><td><span class="res ok"><i></i>Pass</span></td></tr><tr class="s-ok"><td class="b">B6</td><td>Majlis sockets</td><td class="c">4 mm²</td><td class="c">18</td><td class="c">C10</td><td class="c">30</td><td class="c g">0.17</td><td class="c"><span class="in ">0.17</span></td><td class="c"><span class="in ">>200</span></td><td class="c"><span class="ck on">✓</span></td><td class="c g">1.60</td><td class="c"><span class="in ">0.24</span></td><td><span class="res ok"><i></i>Pass</span></td></tr><tr class="s-no"><td class="b">R7</td><td>Water pump</td><td class="c">4 mm²</td><td class="c">30</td><td class="c">C6</td><td class="c">30</td><td class="c g">0.28</td><td class="c"><span class="in ">&nbsp;</span></td><td class="c"><span class="in ">&nbsp;</span></td><td class="c"><span class="ck "></span></td><td class="c g">2.66</td><td class="c"><span class="in ">&nbsp;</span></td><td><span class="res no"><i></i>Not tested</span></td></tr><tr class="s-ok"><td class="b">Y7</td><td>Dining sockets</td><td class="c">4 mm²</td><td class="c">22</td><td class="c">C6</td><td class="c">30</td><td class="c g">0.20</td><td class="c"><span class="in ">0.21</span></td><td class="c"><span class="in ">>200</span></td><td class="c"><span class="ck on">✓</span></td><td class="c g">2.66</td><td class="c"><span class="in ">0.28</span></td><td><span class="res ok"><i></i>Pass</span></td></tr><tr class="s-ok"><td class="b">B7</td><td>Kitchen sockets</td><td class="c">4 mm²</td><td class="c">22</td><td class="c">C10</td><td class="c">30</td><td class="c g">0.20</td><td class="c"><span class="in ">0.20</span></td><td class="c"><span class="in ">150</span></td><td class="c"><span class="ck on">✓</span></td><td class="c g">1.60</td><td class="c"><span class="in ">0.27</span></td><td><span class="res ok"><i></i>Pass</span></td></tr><tr class="s-no"><td class="b">Y8</td><td>Guest bathroom</td><td class="c">4 mm²</td><td class="c">27</td><td class="c">C6</td><td class="c">30</td><td class="c g">0.25</td><td class="c"><span class="in ">&nbsp;</span></td><td class="c"><span class="in ">&nbsp;</span></td><td class="c"><span class="ck "></span></td><td class="c g">2.66</td><td class="c"><span class="in ">&nbsp;</span></td><td><span class="res no"><i></i>Not tested</span></td></tr></tbody></table>
+<div class="open"><div><b>B1</b>R1 + R2 is 35 % above the design: the cable is longer or smaller than designed.</div><div><b>B3</b>Insulation 0.6 MΩ is below 1.0 MΩ: put right and test again.</div><div><b>R3</b>The cable was changed from 6 to 10 mm² after the test: test again. The old reading is kept.</div></div>
+</div></div></div>
+<h2>3 &nbsp;The two windows</h2><div class="two"><div class="card dl"><h4>Test limits</h4><p>Starting values for this project. Check them against the standard your project uses.</p><table class="g"><tr><th>Test</th><th class="c">Limit</th><th>Source</th></tr><tr><td>Insulation resistance, at 500 V DC</td><td class="c"><span class="in wide">at least 1.0 MΩ</span></td><td><span class="in wide">&nbsp;</span></td></tr><tr><td>Zs measured cold, share of the tripping value</td><td class="c"><span class="in wide">at most 0.67</span></td><td><span class="in wide">&nbsp;</span></td></tr><tr><td>ELCB trip time, general</td><td class="c"><span class="in wide">at most 300 ms</span></td><td><span class="in wide">&nbsp;</span></td></tr><tr><td>ELCB trip time, S-type</td><td class="c"><span class="in wide">130 to 500 ms</span></td><td><span class="in wide">&nbsp;</span></td></tr><tr><td>R1 + R2 above the design, shown to check</td><td class="c"><span class="in wide">20 %</span></td><td><span class="in wide">&nbsp;</span></td></tr><tr><td>Earth pits</td><td class="c">from the Earth pits page</td><td>—</td></tr></table><div class="ft"><span class="btn p"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check"><path d="M20 6 9 17l-5-5"></path></svg>Save</span><span class="btn "><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-rotate-ccw"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path><path d="M3 3v5h5"></path></svg>Starting values</span></div></div>
+<div class="card dl"><h4>Read site results</h4><p>DB-GF1 site sheet.xlsx: 21 circuits found, 19 with readings. Nothing is changed until you press Apply.</p><table class="g"><tr><th></th><th>Circuit</th><th>Reading</th><th class="c">In the project</th><th class="c">In the file</th><th>Result</th></tr><tr><td><span class="ck on">✓</span></td><td>B3 Kitchen water heater</td><td>Insulation, MΩ</td><td class="c">0.6</td><td class="c">>200</td><td><span class="res ok"><i></i>Pass</span></td></tr><tr><td><span class="ck on">✓</span></td><td>R7 Water pump</td><td>R1 + R2, Ω</td><td class="c">—</td><td class="c">0.28</td><td><span class="res ok"><i></i>Pass</span></td></tr><tr><td><span class="ck on">✓</span></td><td>R7 Water pump</td><td>Zs, Ω</td><td class="c">—</td><td class="c">0.35</td><td><span class="res ok"><i></i>Pass</span></td></tr><tr><td><span class="ck "></span></td><td>Y2 Kitchen lighting</td><td>Zs, Ω</td><td class="c">0.40</td><td class="c">39.0</td><td><span class="res bad"><i></i>Fail</span></td></tr><tr><td><span class="ck "></span></td><td>Way 9</td><td>—</td><td class="c">—</td><td class="c">0.31</td><td><span class="res no"><i></i>Not in the design</span></td></tr></table><div class="ft"><span class="btn p"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-check"><path d="M20 6 9 17l-5-5"></path></svg>Apply 3 readings</span><span class="btn "><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-x"><path d="M18 6 6 18"></path><path d="m6 6 12 12"></path></svg>Close</span><span class="lead" style="font-size:12px">A reading that turns a pass into a fail is not ticked.</span></div></div></div>
+<h2>4 &nbsp;The printed pack <em>— black and white, A4. Left: a filled circuit sheet. Right: a blank board sheet for the site</em></h2><div class="sheets"><div class="paper land"><div class="ph"><div><b>CIRCUIT TEST SHEET — DB-GF1</b><span>Demonstration Project — Not for Construction</span></div><div class="pr"><span>Sheet 4 of 9</span><span>Design revision A</span></div></div><table class="kv"><tr><td class="k">Board</td><td>Villa ground floor DB</td><td class="k">Fed from</td><td>SMDB-GF</td><td class="k">Incomer</td><td>100 A</td><td class="k">Location</td><td>Villa GF – store room</td></tr></table>
+<table class="pt"><thead><tr><th rowspan="2">Way</th><th rowspan="2" class="l">Circuit</th><th rowspan="2">Cable</th><th rowspan="2">Length<br>m</th><th rowspan="2">Breaker</th><th rowspan="2">ELCB<br>mA</th><th colspan="2">R1 + R2, Ω</th><th rowspan="2">Insulation<br>MΩ</th><th rowspan="2">Polarity</th><th colspan="2">Zs, Ω</th><th rowspan="2">Result</th></tr><tr><th>Design</th><th>Measured</th><th>Limit</th><th>Measured</th></tr></thead><tbody><tr><td>R1</td><td class="l">Living lighting</td><td>2.5 mm²</td><td>20</td><td>C10</td><td>100</td><td>0.30</td><td>0.30</td><td>>200</td><td>Yes</td><td>1.60</td><td>0.37</td><td>Pass</td></tr><tr><td>Y1</td><td class="l">Majlis lighting</td><td>2.5 mm²</td><td>18</td><td>C6</td><td>100</td><td>0.27</td><td>0.26</td><td>>200</td><td>Yes</td><td>2.66</td><td>0.33</td><td>Pass</td></tr><tr><td>B1</td><td class="l">External lighting</td><td>2.5 mm²</td><td>35</td><td>C6</td><td>100</td><td>0.52</td><td>0.70</td><td>180</td><td>Yes</td><td>2.66</td><td>0.77</td><td>Check length</td></tr><tr><td>Y2</td><td class="l">Kitchen lighting</td><td>2.5 mm²</td><td>22</td><td>C6</td><td>100</td><td>0.33</td><td>0.33</td><td>>200</td><td>Yes</td><td>2.66</td><td>0.40</td><td>Pass</td></tr><tr><td>B2</td><td class="l">Dining lighting</td><td>2.5 mm²</td><td>22</td><td>C6</td><td>100</td><td>0.33</td><td>0.34</td><td>150</td><td>Yes</td><td>2.66</td><td>0.41</td><td>Pass</td></tr><tr><td>R3</td><td class="l">Cooker</td><td>10 mm²</td><td>24</td><td>C40</td><td>30</td><td>0.09</td><td>0.15</td><td>>200</td><td>Yes</td><td>0.40</td><td>0.22</td><td>Test again</td></tr><tr><td>Y3</td><td class="l">Guest bath water heater</td><td>4 mm²</td><td>27</td><td>C20</td><td>30</td><td>0.25</td><td>0.25</td><td>>200</td><td>Yes</td><td>0.80</td><td>0.32</td><td>Pass</td></tr><tr><td>B3</td><td class="l">Kitchen water heater</td><td>4 mm²</td><td>24</td><td>C20</td><td>30</td><td>0.22</td><td>0.21</td><td>0.6</td><td>Yes</td><td>0.80</td><td>0.28</td><td>Fail</td></tr><tr><td>R4</td><td class="l">Guest bedroom split A/C</td><td>4 mm²</td><td>26</td><td>C16</td><td>30</td><td>0.24</td><td>0.25</td><td>>200</td><td>Yes</td><td>1.00</td><td>0.32</td><td>Pass</td></tr><tr><td>Y4</td><td class="l">Living split A/C</td><td>4 mm²</td><td>20</td><td>C16</td><td>30</td><td>0.18</td><td>0.18</td><td>150</td><td>Yes</td><td>1.00</td><td>0.25</td><td>Pass</td></tr><tr><td>B4</td><td class="l">Majlis split A/C</td><td>4 mm²</td><td>18</td><td>C16</td><td>30</td><td>0.17</td><td>0.17</td><td>>200</td><td>Yes</td><td>1.00</td><td>0.24</td><td>Pass</td></tr><tr><td>R5</td><td class="l">Guest bedroom</td><td>4 mm²</td><td>26</td><td>C10</td><td>30</td><td>0.24</td><td>0.23</td><td>>200</td><td>Yes</td><td>1.60</td><td>0.30</td><td>Pass</td></tr><tr><td>Y5</td><td class="l">Living sockets</td><td>4 mm²</td><td>20</td><td>C16</td><td>30</td><td>0.18</td><td>0.19</td><td>180</td><td>Yes</td><td>1.00</td><td>0.26</td><td>Pass</td></tr><tr><td>B5</td><td class="l">Dining split A/C</td><td>4 mm²</td><td>22</td><td>C16</td><td>30</td><td>0.20</td><td>0.20</td><td>>200</td><td>Yes</td><td>1.00</td><td>0.27</td><td>Pass</td></tr><tr><td>R6</td><td class="l">Maid room</td><td>4 mm²</td><td>28</td><td>C6</td><td>30</td><td>0.26</td><td>0.27</td><td>150</td><td>Yes</td><td>2.66</td><td>0.34</td><td>Pass</td></tr><tr><td>Y6</td><td class="l">Laundry</td><td>4 mm²</td><td>25</td><td>C16</td><td>30</td><td>0.23</td><td>0.23</td><td>>200</td><td>Yes</td><td>1.00</td><td>0.30</td><td>Pass</td></tr><tr><td>B6</td><td class="l">Majlis sockets</td><td>4 mm²</td><td>18</td><td>C10</td><td>30</td><td>0.17</td><td>0.17</td><td>>200</td><td>Yes</td><td>1.60</td><td>0.24</td><td>Pass</td></tr><tr><td>R7</td><td class="l">Water pump</td><td>4 mm²</td><td>30</td><td>C6</td><td>30</td><td>0.28</td><td></td><td></td><td></td><td>2.66</td><td></td><td>—</td></tr><tr><td>Y7</td><td class="l">Dining sockets</td><td>4 mm²</td><td>22</td><td>C6</td><td>30</td><td>0.20</td><td>0.21</td><td>>200</td><td>Yes</td><td>2.66</td><td>0.28</td><td>Pass</td></tr><tr><td>B7</td><td class="l">Kitchen sockets</td><td>4 mm²</td><td>22</td><td>C10</td><td>30</td><td>0.20</td><td>0.20</td><td>150</td><td>Yes</td><td>1.60</td><td>0.27</td><td>Pass</td></tr><tr><td>Y8</td><td class="l">Guest bathroom</td><td>4 mm²</td><td>27</td><td>C6</td><td>30</td><td>0.25</td><td></td><td></td><td></td><td>2.66</td><td></td><td>—</td></tr></tbody></table>
+<table class="pt e"><tr><th>ELCB</th><td>1: 25 A 100 mA 4P, ways 1–2</td><td>2: 40 A 30 mA 4P, ways 3–4</td><td>3: 25 A 30 mA 4P, ways 5–6</td><td>4: 25 A 30 mA 4P, ways 7–8</td></tr><tr><th>Trip time at rated leakage current, ms (limit 300)</th><td>31</td><td>24</td><td>27</td><td>28</td></tr></table>
+<p class="pn">Limits: insulation at least 1.0 MΩ at 500 V DC; Zs measured cold, at most 2/3 of the value that trips the breaker at once. Open items: B1 longer than design, B3 insulation low, R3 cable changed after the test, R7 and Y8 not tested.</p><table class="sg"><tr><th></th><th>Name</th><th>Company</th><th>Signature</th><th>Date</th></tr><tr><td>Tested by</td><td></td><td></td><td></td><td></td></tr><tr><td>Witnessed by</td><td></td><td></td><td></td><td></td></tr></table></div><div class="paper port"><div class="ph"><div><b>BOARD TEST SHEET — MDB-1</b><span>Demonstration Project — Not for Construction</span></div><div class="pr"><span>Sheet 1 of 9</span><span>Design revision A</span></div></div><table class="kv"><tr><td class="k">Board</td><td>Main Distribution Board</td><td class="k">Rating</td><td>1,600 A, IP42</td></tr></table>
+<p class="hh">1 &nbsp;Inspection</p><table class="pt"><tr><th class="l">Item</th><th style="width:52px">Yes</th><th style="width:52px">No</th><th style="width:150px">Remark</th></tr><tr><td class="l">Rating plate, incomer rating and labels as the drawing</td><td></td><td></td><td></td></tr><tr><td class="l">Degree of protection as the design: IP42</td><td></td><td></td><td></td></tr><tr><td class="l">Busbar joints tightened to the maker’s torque and marked</td><td></td><td></td><td></td></tr><tr><td class="l">Earth bar connected; doors and gland plates bonded</td><td></td><td></td><td></td></tr><tr><td class="l">Phases marked; phase rotation correct</td><td></td><td></td><td></td></tr><tr><td class="l">Breaker settings as the reviewed settings</td><td></td><td></td><td></td></tr><tr><td class="l">Mechanical and electrical interlocks tried</td><td></td><td></td><td></td></tr></table>
+<p class="hh">2 &nbsp;Insulation resistance of the busbars, MΩ (at least 1.0 at 500 V DC)</p><table class="pt"><tr><th>R–Y</th><th>Y–B</th><th>B–R</th><th>R–N</th><th>Y–N</th><th>B–N</th><th>R–E</th><th>Y–E</th><th>B–E</th><th>N–E</th></tr><tr class="tall"><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr></table>
+<p class="hh">3 &nbsp;Outgoing cables</p><table class="pt"><tr><th class="l">Cable to</th><th>Breaker</th><th>Cable, length</th><th>Design Zs, Ω</th><th>Insulation, MΩ</th><th>Continuity</th><th>Zs, Ω</th></tr><tr><td class="l">SMDB-GF</td><td>500 A</td><td>2 × 150 mm², 35 m</td><td>0.013</td><td></td><td></td><td></td></tr><tr><td class="l">SMDB-FF</td><td>200 A</td><td>95 mm², 55 m</td><td>0.042</td><td></td><td></td><td></td></tr><tr><td class="l">MCC-1</td><td>315 A</td><td>240 mm², 40 m</td><td>0.017</td><td></td><td></td><td></td></tr><tr><td class="l">EV charging – parking</td><td>63 A</td><td>25 mm², 60 m</td><td>0.138</td><td></td><td></td><td></td></tr><tr><td class="l">Solar PV inverter</td><td>100 A</td><td>35 mm², 30 m</td><td>0.063</td><td></td><td></td><td></td></tr></table>
+<p class="hh">4 &nbsp;Instruments</p><table class="pt"><tr><th class="l">Instrument</th><th>Serial no.</th><th>Calibration valid to</th></tr><tr><td class="l">Insulation tester</td><td></td><td></td></tr><tr><td class="l">Earth loop tester</td><td></td><td></td></tr></table><table class="sg"><tr><th></th><th>Name</th><th>Company</th><th>Signature</th><th>Date</th></tr><tr><td>Tested by</td><td></td><td></td><td></td><td></td></tr><tr><td>Witnessed by</td><td></td><td></td><td></td><td></td></tr></table></div></div>
+</body></html>
