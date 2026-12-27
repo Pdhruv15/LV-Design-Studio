@@ -129,13 +129,21 @@ export function supplyReach(project: Pick<Project, 'voltageV'>, b: Board, dewa: 
   return Math.max(7, 14 + textWidth(sp.title, sp.mode === 'board' ? 11 : 12, true), ...sp.lines.map((t) => 14 + textWidth(t, 11)));
 }
 
+/** The generator of an ATS on the SLD: right of the incoming line, or of the text beside a feed flag (its gap), and its
+ * own text from its centre. */
+export const ATS_GEN_DX = 108, ATS_GEN_GAP = 36, ATS_GEN_TEXT = 25;
+
+/** The generator's name beside one drawn level with a feed flag, and how far right of the flag's text it all reaches. */
+export const GEN_NAME = 'STANDBY GENERATOR';
+export const flagGenReach = (kva: number) => ATS_GEN_GAP + ATS_GEN_TEXT + Math.max(textWidth(GEN_NAME, 11, true), textWidth(`${kva} kVA`, 11));
+
 /** How far right of the incomer line its labels reach: the device and its breaking capacity, or an ATS and its
  * generator (a mains / generator changeover draws its own incomers, kept clear by its slots). */
 export function incomerReach(project: Project, b: Board): number {
   const t = incomerTexts(project, b);
   const own = t ? 10 + Math.max(textWidth(t.device, 11, true), t.icu ? textWidth(t.icu, 10) : 0) : 0;
   const ats = b.standby && !isInterlocked(b) ? atsOf(project, b) : undefined;
-  const sb = ats ? Math.max(...atsLines(ats).map((s, i) => 14 + textWidth(s, i ? 10 : 11, !i)), 60 + textWidth(`${b.standby!.kva} kVA`, 11)) : 0;
+  const sb = ats ? Math.max(...atsLines(ats).map((s, i) => 35 + textWidth(s, i ? 10 : 11, !i)), ATS_GEN_DX + ATS_GEN_TEXT + textWidth(`${b.standby!.kva} kVA`, 11)) : 0;
   return Math.max(own, sb);
 }
 

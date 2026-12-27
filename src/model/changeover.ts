@@ -12,7 +12,7 @@ import { faultCurrentKA, impedanceToBoard, standbyMaxZ } from '../calc/electrica
 
 export const ACB_FROM_A = 630;
 /** How far the generator incomer's instruments reach right of its line (PMU arrow and "TO BMS"). */
-export const CO_GEN_REACH = 150;
+export const CO_GEN_REACH = 160;
 
 export const isInterlocked = (b: Board) => b.standby?.changeover === 'ACB';
 
@@ -69,7 +69,7 @@ export function atsOf(project: Project, b: Board): AtsDetail | undefined {
 }
 
 /** "ATS 250 A 4P", then the detail lines under it. */
-export const atsLines = (a: AtsDetail) => [`ATS${a.ratingA ? ` ${a.ratingA} A` : ''} 4P`, 'SWITCHED NEUTRAL', `${a.transition === 'closed' ? 'CLOSED' : 'OPEN'} TRANSITION`, a.category];
+export const atsLines = (a: AtsDetail) => [`ATS${a.ratingA ? ` ${a.ratingA} A` : ''} 4P`, ...(a.transition === 'closed' ? ['CLOSED TRANSITION'] : []), a.category];
 
 /** "800A" / "4P, 50KA, SET@0.85" / "ACB (DOT)" as on DEWA drawings. */
 export function breakerLines(k: IncomerBreaker): string[] {

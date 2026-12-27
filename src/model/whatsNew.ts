@@ -18,9 +18,32 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.695', date: '2026-12-27',
+    version: '2.698', date: '2026-12-27',
     items: [
       { title: 'Design CAD: layer settings are saved', text: 'Save and WBLOCK now write your layer colour, linetype, lineweight, off, frozen, locked and no-plot settings to DXF / DWG.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
+    version: '2.692', date: '2026-12-27',
+    items: [
+      { title: 'System diagram: the generator stands beside the mains', text: 'On a board with interlocked mains and generator breakers, the generator incomer stands next to the mains incomer with the interlock between them, instead of at the far end of the busbar. The busbar runs the full width of its panel.' },
+      { title: 'SLD sheets: more room between rows of boards', text: 'Boards drawn below the one that feeds them stand clear of its loads and results.' },
+      { title: 'SLD sheets: fire-rated ways to emergency boards', text: 'A way to an emergency board drawn elsewhere prints its fire-rated cable. It printed as an ordinary cable when the cable type was on automatic.' }
+    ]
+  },
+  {
+    version: '2.691', date: '2026-12-27',
+    items: [
+      { title: 'System diagram: main boards with a bus coupler are one panel', text: 'Main boards side by side with a bus coupler between them share one dashed frame, with the coupler and its label inside it. Their earth pits stay outside the frame.' },
+      { title: 'System diagram: clearer earth pits and RMU tag', text: 'The heading over a main board’s earth pits no longer runs into the panel’s name box. With three transformers on one RMU, its tag stands over the middle one, whose cable drops straight down, and there is more room under the tag for the cables to turn.' }
+    ]
+  },
+  {
+    version: '2.690', date: '2026-12-27',
+    items: [
+      { title: 'SLD sheets: a long busbar goes on in a second row', text: 'The sheet of one board whose ways do not fit its paper in one row (A3 on Auto) draws the busbar in rows, joined by a dashed link that names the ways it goes on to. Its supply stands on the centre of the busbar. Boards that fit keep one row, and sheets already issued keep their drawing.' },
+      { title: 'System diagram: a new ATS symbol', text: 'Two switches with a mechanical interlock in a dotted box, marked NORMAL SUPPLY and EMERGENCY SUPPLY in full. It comes from the symbol library, so every SLD and legend shows it.' },
+      { title: 'System diagram: larger generator', text: 'The generator is drawn at the size of a source, and on a board fed from another sheet it stands level with the feed flag. The black block behind the ATS on printed sheets is gone.' }
     ]
   },
   {

@@ -30,12 +30,12 @@ describe('emergency changeover', () => {
     expect(atsOf(p, b)).toBeUndefined();
   });
 
-  it('describes the ATS: board rating, 4P switched neutral, open transition, AC-33B by default', () => {
+  it('describes the ATS: board rating, 4P, AC-33B by default, the transition only when closed', () => {
     const p = withStandby({ kva: 200 }, { ratedCurrentA: 250 });
     const a = atsOf(p, p.boards[0])!;
-    expect(atsLines(a)).toEqual(['ATS 250 A 4P', 'SWITCHED NEUTRAL', 'OPEN TRANSITION', 'AC-33B']);
+    expect(atsLines(a)).toEqual(['ATS 250 A 4P', 'AC-33B']);
     const q = withStandby({ kva: 200, atsRatingA: 400, transition: 'closed', category: 'AC-31B' });
-    expect(atsLines(atsOf(q, q.boards[0])!)).toEqual(['ATS 400 A 4P', 'SWITCHED NEUTRAL', 'CLOSED TRANSITION', 'AC-31B']);
+    expect(atsLines(atsOf(q, q.boards[0])!)).toEqual(['ATS 400 A 4P', 'CLOSED TRANSITION', 'AC-31B']);
     expect(incomersOf(q.boards[0])).toBe(1);
   });
 });

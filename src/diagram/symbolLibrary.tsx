@@ -4,7 +4,7 @@
  * marked `acc` (drawout marks, toroids, signal links, earths, side boxes) may
  * sit outside the box. A drawing places a symbol by its body centre (30, 40)
  * at one scale, so all symbols of a kind come out the same size. Text keeps
- * the diagram's own font sizes and is not scaled. Board symbols (`p-*`) are the
+ * the diagram's own font sizes, and grows only in a symbol drawn larger than the frame (a supply source). Board symbols (`p-*`) are the
  * exception: 2:1 rectangles of 50 × 25 units, wider than the 28-unit box. */
 
 export type SymCls = 'ln' | 'sym' | 'open' | 'fill' | 'thick' | 'dash';
@@ -83,7 +83,12 @@ export const SYMBOLS = {
   rccb: { label: 'RCCB / ELCB', iec: '07-13-08 + 07-20', prims: [...ISOL, c(30, 31, 2, 'open'), ...RCD] },
   rcd: { label: 'Earth leakage protection (RCD)', iec: '07-20', prims: [p('M30 24V56'), { k: 'e', cx: 30, cy: 40, rx: 6, ry: 3, c: 'open' }] },
   shunt: { label: 'Breaker with shunt trip', iec: '07-13-05 + 07-15', prims: [...CB, p('M25 42H48', 'dash', true), r(48, 36, 12, 12, 'sym', true), { k: 't', x: 54, y: 42, s: 'ST', acc: true }] },
-  ats: { label: 'Changeover / ATS', iec: '07-02-05', prims: [p('M18 24V30M42 24V30M30 56L19 31'), side('ATS')] },
+  // Changeover switch: the mains straight down the line axis, the generator's switch 18 units right of it, joined below; the
+  // dashed link with its triangle keeps the two apart, so only one is ever closed.
+  ats: { label: 'Changeover / ATS', iec: '07-02-05', prims: [
+    p('M30 24V32.5M27.2 32.5H32.8M30 56V45.5L24.8 34'), p('M48 24V32.5M45.2 32.5H50.8M42.8 34L48 45.5V51H30', 'ln', true), c(30, 51, 1.1, 'fill'),
+    p('M27.3 39.5H34M39.3 39.5H45.3', 'dash', true), p('M34.2 37.5H39.2L36.7 41.5Z', 'ln', true), r(16, 24, 44, 32, 'dash', true), { ...side('ATS'), x: 64 } as SymPrim
+  ] },
   // Boards, drawn as one 2:1 rectangle without downstream detail
   'p-mdb': { label: 'Main distribution board (MDB)', iec: '11-15', existingInset: 0, prims: board(fillP('M8.5 31L51.5 31L8.5 49Z'), p('M8.5 49L51.5 31'), FRAME) },
   'p-emdb': { label: 'Emergency main distribution board (EMDB)', iec: '11-15', existingInset: 0, prims: board(fillP('M8.5 31L30 40L8.5 49Z'), fillP('M51.5 31L30 40L51.5 49Z'), p('M8.5 31L51.5 49M8.5 49L51.5 31'), FRAME) },
@@ -167,7 +172,7 @@ export const PANEL_SYMBOL_IDS = SYMBOL_IDS.filter((id) => id.startsWith('p-'));
  * load slot; the legend draws every symbol at one size.
  * A starter's code box (DOL, Y-Δ) is drawn larger, here and in the legend:
  * 22 × 14, so its 7.5 px code keeps about 3 units clear of the box. */
-export const SYM_SCALE = { device: 0.5, switch: 0.75, spd: 1, starter: 0.8, load: 0.875, legend: 0.6 } as const;
+export const SYM_SCALE = { device: 0.5, switch: 0.75, spd: 1, starter: 0.8, load: 0.875, source: 1.5, legend: 0.6 } as const;
 
 const n = (v: number) => +v.toFixed(2);
 
@@ -226,7 +231,7 @@ export function symBody(id: SymbolId, x: number, y: number, s = 1, flip = false,
   const X = (u: number) => n(x + (u - SYM_CX) * s);
   const Y = (v: number) => n(y + (v - SYM_CY) * (flip ? -s : s));
   const map = (u: number, v: number): [number, number] => [X(u), Y(v)];
-  const { prims, edgeAt, mapOf } = primMaps(id, map, existing);
+  const { prims, edgeAt, mapOf } = primMaps(id, map, existing), big = Math.max(1, s);
   return prims.map((q, i) => {
     const paint = q.k === 't' ? '' : i === edgeAt ? SVG_EDGE_EXISTING : SVG_PAINT[q.c ?? (q.k === 'p' ? 'ln' : 'sym')];
     const m = mapOf(i);
@@ -237,7 +242,7 @@ export function symBody(id: SymbolId, x: number, y: number, s = 1, flip = false,
       case 'r': { const b = rectOf(q, m); return `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" ${paint}/>`; }
       case 't':
         if (q.side) return '';
-        return `<text x="${X(q.x)}" y="${n(Y(q.y) + (q.b ? 4 : 3))}" fill="#000" font-family="Arial, Helvetica, sans-serif" font-size="${q.b ? 11 : 7.5}"${q.b ? ' font-weight="bold"' : ''} text-anchor="middle">${xmlText(q.s)}</text>`;
+        return `<text x="${X(q.x)}" y="${n(Y(q.y) + (q.b ? 4 : 3) * big)}" fill="#000" font-family="Arial, Helvetica, sans-serif" font-size="${(q.b ? 11 : 7.5) * big}"${q.b ? ' font-weight="bold"' : ''} text-anchor="middle">${xmlText(q.s)}</text>`;
     }
   }).join('');
 }
@@ -275,7 +280,7 @@ export function Sym({ id, x, y, s = 1, labels = false, flip = false, existing = 
   const X = (u: number) => n(x + (u - SYM_CX) * s);
   const Y = (v: number) => n(y + (v - SYM_CY) * (flip ? -s : s));
   const map = (u: number, v: number): [number, number] => [X(u), Y(v)];
-  const { prims, edgeAt, mapOf } = primMaps(id, map, existing);
+  const { prims, edgeAt, mapOf } = primMaps(id, map, existing), big = Math.max(1, s);
   return (
     <g className={tint ? 'iec screen-c' : 'iec'} data-sym={id} data-sym-x={x} data-sym-y={y} data-sym-s={s} data-sym-flip={flip ? 1 : undefined} data-sym-ex={existing ? 1 : undefined}>
       {prims.map((q, i) => {
@@ -291,7 +296,7 @@ export function Sym({ id, x, y, s = 1, labels = false, flip = false, existing = 
           case 'r': { const b = rectOf(q, m); return <rect key={i} x={b.x} y={b.y} width={b.w} height={b.h} className={cls} style={style} />; }
           case 't':
             if (q.side && !labels) return null;
-            return <text key={i} x={X(q.x)} y={Y(q.y) + (q.b ? 4 : 3)} textAnchor={q.side ? 'start' : 'middle'} className={q.b ? 'iec-t b' : 'iec-t s'} style={tint ? { fill: tint } : undefined} data-sym-side={q.side ? 1 : undefined}>{q.s}</text>;
+            return <text key={i} x={X(q.x)} y={Y(q.y) + (q.b ? 4 : 3) * big} textAnchor={q.side ? 'start' : 'middle'} className={q.b ? 'iec-t b' : 'iec-t s'} style={tint || big > 1 ? { ...(tint ? { fill: tint } : {}), ...(big > 1 ? { fontSize: (q.b ? 11 : 7.5) * big } : {}) } : undefined} data-sym-side={q.side ? 1 : undefined}>{q.s}</text>;
         }
       })}
     </g>
