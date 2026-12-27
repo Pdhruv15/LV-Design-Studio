@@ -1,4 +1,5 @@
 import { scaled } from './cadEdit';
+import { groupsOf, nextGroupName, withGroups } from './cadGroups';
 import { validCustom } from './cadHatch';
 import { layerFileOf, withNewLayer } from './cadLayerState';
 import { drawnLayers, isBuiltinLinetype, layerStylesOf, LINETYPE_IDS, styleOf, withLayerStyle, type LayerStyle } from './cadLayerStyle';
@@ -28,6 +29,8 @@ export interface ClipPayload {
   layers?: Record<string, Pick<LayerStyle, 'color' | 'lt' | 'lw' | 'noPrint'>>;
   /** Loaded .lin linetype definitions used by copied objects or layers, so pasting into another project carries them. */
   linetypes?: CustomLinetype[];
+  /** Complete groups copied with `items`: each entry lists the member indices into `items`. */
+  groups?: number[][];
 }
 
 const KINDS = new Set<SketchItem['kind']>(['line', 'pline', 'circle', 'arc', 'text', 'dim', 'ellipse']);
@@ -61,7 +64,14 @@ export function clipPayload(p: Project, file: string, items: SketchItem[], base:
     const def = customLinetypeOf(p.cadLinetypes, name);
     if (def && !linetypes.some((x) => same(x.name, def.name))) linetypes.push(def);
   }
-  return { app: 'lvds-cad', v: 1, units: insunits, base, file, items: items.map(({ id: _id, ...rest }) => rest), ...(Object.keys(layers).length ? { layers } : {}), ...(linetypes.length ? { linetypes } : {}) };
+  const idxById = new Map(items.map((it, i) => [it.id, i]));
+  const groups: number[][] = [];
+  for (const g of groupsOf(p, file)) {
+    if (g.members.length >= 2 && g.members.every((id) => idxById.has(id))) {
+      groups.push(g.members.map((id) => idxById.get(id)!));
+    }
+  }
+  return { app: 'lvds-cad', v: 1, units: insunits, base, file, items: items.map(({ id: _id, ...rest }) => rest), ...(Object.keys(layers).length ? { layers } : {}), ...(linetypes.length ? { linetypes } : {}), ...(groups.length ? { groups } : {}) };
 }
 
 export const clipText = (c: ClipPayload) => JSON.stringify(c);
@@ -146,7 +156,23 @@ export function parseClip(text: string): { clip: ClipPayload } | { error: string
     if (!obj(v.layers)) return { error: 'The clipboard data is damaged.' };
     for (const [k, s] of Object.entries(v.layers)) { const l = layerStyleOf(s, customLts); if (!str(k) || !l) return { error: 'The clipboard data is damaged.' }; layers[k] = l; }
   }
-  return { clip: { app: 'lvds-cad', v: 1, units: v.units as number, base: [v.base[0], v.base[1]], file: v.file as string, items: items as Omit<SketchItem, 'id'>[], ...(Object.keys(layers).length ? { layers } : {}), ...(linetypes.length ? { linetypes } : {}) } };
+  let groups: number[][] | undefined;
+  if (v.groups !== undefined) {
+    if (!Array.isArray(v.groups) || v.groups.length > MAX_ITEMS) return { error: 'The clipboard data is damaged.' };
+    const claimed = new Set<number>();
+    groups = [];
+    for (const g of v.groups) {
+      if (!Array.isArray(g) || g.length < 2 || g.length > items.length) return { error: 'The clipboard data is damaged.' };
+      const idxs: number[] = [];
+      for (const n of g) {
+        if (typeof n !== 'number' || !Number.isInteger(n) || n < 0 || n >= items.length || claimed.has(n)) return { error: 'The clipboard data is damaged.' };
+        claimed.add(n);
+        idxs.push(n);
+      }
+      groups.push(idxs);
+    }
+  }
+  return { clip: { app: 'lvds-cad', v: 1, units: v.units as number, base: [v.base[0], v.base[1]], file: v.file as string, items: items as Omit<SketchItem, 'id'>[], ...(Object.keys(layers).length ? { layers } : {}), ...(linetypes.length ? { linetypes } : {}), ...(groups?.length ? { groups } : {}) } };
 }
 
 // ---- pasting
@@ -194,5 +220,17 @@ export function withPasted(p: Project, file: string, c: ClipPayload, items: Omit
   }
   const start = (next.cadSketch ?? []).flatMap((s) => s.items).reduce((m, it) => Math.max(m, Number(/^S(\d+)$/.exec(it.id)?.[1] ?? 0)), 0) + 1;
   const added = items.map((it, i) => ({ ...it, id: `S${start + i}` }) as SketchItem);
-  return { project: withSketchItems(next, file, [...sketchOf(next, file), ...added]), layersAdded };
+  let out = withSketchItems(next, file, [...sketchOf(next, file), ...added]);
+  if (c.groups?.length) {
+    const cur = [...groupsOf(out, file)];
+    let created = 0;
+    for (const idxs of c.groups) {
+      const members = idxs.map((i) => added[i]?.id).filter((id): id is string => !!id);
+      if (members.length < 2) continue;
+      cur.push({ name: nextGroupName(cur), members });
+      created += 1;
+    }
+    if (created) out = withGroups(out, file, cur);
+  }
+  return { project: out, layersAdded };
 }

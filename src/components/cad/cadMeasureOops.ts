@@ -1,5 +1,6 @@
 import type { CadAccessory, LvPoint, PlacedItem } from '../../model/cadDevices';
 import { erasedOf } from '../../model/cadErased';
+import { groupsOf, restoreGroupMemberships, type CadGroup } from '../../model/cadGroups';
 import { angleBetween } from '../../model/cadLayerTools';
 import { sketchOf, withSketchItems } from '../../model/cadSketch';
 import type { LevelRef } from '../../model/levels';
@@ -77,6 +78,7 @@ export interface ErasedBoardPlacement {
 export interface ErasedSet {
   file?: string;
   sketch: SketchItem[];
+  groups?: CadGroup[];
   dwHandles: string[];
   lvPoints: LvPoint[];
   elvDevices: ElvDevice[];
@@ -94,6 +96,12 @@ export interface CaptureErasedInput {
 /** Captures the objects about to be removed by one ERASE so OOPS can bring them back later. */
 export function captureErased(project: Project, input: CaptureErasedInput): ErasedSet {
   const sketch = (input.sketch ?? []).map((it) => ({ ...it }));
+  const erasedIds = new Set(sketch.map((it) => it.id));
+  const groups = input.file && erasedIds.size
+    ? groupsOf(project, input.file)
+      .filter((g) => g.members.some((id) => erasedIds.has(id)))
+      .map((g) => ({ name: g.name, members: [...g.members] }))
+    : [];
   const dwHandles = [...new Set((input.dwHandles ?? []).map((h) => h.trim().toUpperCase()).filter(Boolean))];
   const lvPoints: LvPoint[] = [];
   const elvDevices: ElvDevice[] = [];
@@ -121,7 +129,7 @@ export function captureErased(project: Project, input: CaptureErasedInput): Eras
       }
     }
   }
-  return { ...(input.file ? { file: input.file } : {}), sketch, dwHandles, lvPoints, elvDevices, accessories, boards };
+  return { ...(input.file ? { file: input.file } : {}), sketch, ...(groups.length ? { groups } : {}), dwHandles, lvPoints, elvDevices, accessories, boards };
 }
 
 /** Whether an erased set holds at least one object. */
@@ -164,6 +172,7 @@ export function restoreErased(project: Project, set: ErasedSet): { project: Proj
     const byId = new Map(existing.map((it) => [it.id, it]));
     let seq = nextSketchSeq(next);
     const add: SketchItem[] = [];
+    const idMap = new Map<string, string>();
     for (const it of set.sketch) {
       const clash = byId.get(it.id);
       if (clash) {
@@ -172,12 +181,15 @@ export function restoreErased(project: Project, set: ErasedSet): { project: Proj
         // Another object created after ERASE reused the id: keep both by giving the restored object a new id.
         const fresh = `S${++seq}`;
         add.push({ ...it, id: fresh });
+        idMap.set(it.id, fresh);
       } else {
         add.push({ ...it });
+        idMap.set(it.id, it.id);
       }
     }
     if (add.length) {
       next = withSketchItems(next, set.file, [...existing, ...add]);
+      if (set.groups?.length) next = restoreGroupMemberships(next, set.file, set.groups, idMap);
       count += add.length;
     }
   }

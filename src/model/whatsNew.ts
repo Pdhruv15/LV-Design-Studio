@@ -25,6 +25,20 @@ export const RELEASES: Release[] = [
     ]
   },
   {
+    version: '2.683', date: '2026-12-27',
+    items: [
+      { title: 'SLD sheets: a long busbar goes on in a second row', text: 'The sheet of one board whose ways do not fit its paper in one row (A3 on Auto) draws the busbar in rows, joined by a dashed link that names the ways it goes on to. Its supply stands on the centre of the busbar. Boards that fit keep one row, and sheets already issued keep their drawing.' },
+      { title: 'System diagram: a new ATS symbol', text: 'Two switches with a mechanical interlock in a dotted box, marked NORMAL SUPPLY and EMERGENCY SUPPLY in full. It comes from the symbol library, so every SLD and legend shows it.' },
+      { title: 'System diagram: larger generator', text: 'The generator is drawn at the size of a source, and on a board fed from another sheet it stands level with the feed flag. The black block behind the ATS on printed sheets is gone.' }
+    ]
+  },
+  {
+    version: '2.682', date: '2026-12-27',
+    items: [
+      { title: 'Design CAD: Group and Ungroup', text: 'G groups drawn objects so that picking one picks them all; UNGROUP releases them. PICKSTYLE 0 picks a single member. Groups are saved in the project and in DXF / DWG.', action: 'cad', actionLabel: 'Open Design CAD' }
+    ]
+  },
+  {
     version: '2.681', date: '2026-12-27',
     items: [
       { title: 'SLD sheets: a busbar riser goes up through the floors', text: 'The sheet of a panel that feeds a busbar riser has the panel at the foot and the riser going up from it, floor by floor, with levels, fire barriers, tap-off units and floor boards. When the height is used it goes on in the next column, joined by a dashed link. About 20 floors fit on A3 and 30 on A2. The devices come from the symbol library. A sheet that also draws another board in full, and sheets issued before, keep their drawing.' },
