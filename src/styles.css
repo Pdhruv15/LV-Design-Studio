@@ -184,12 +184,13 @@ code{background:var(--p2);padding:1px 5px;border-radius:4px}
 .sd-shown .m{color:var(--mut)}
 .sd-shown .chip{padding:0 var(--space-2);min-width:var(--control-h)}
 .sysdiag:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
-.sysdiag .bus{stroke:var(--bus);stroke-width:4;stroke-linecap:round}
+.sysdiag .ln,.sysdiag .sym{stroke-width:1.2}
+.sysdiag .bus{stroke:var(--bus);stroke-width:3.6;stroke-linecap:round}
 .sysdiag .bus.sel{stroke:var(--acc)}
 .sysdiag .ln.mv{stroke:var(--acc);opacity:.7}
 .sysdiag .ln.warn{stroke:var(--warn)}
 .sysdiag .ln.bad{stroke:var(--bad)}
-.sysdiag .load{fill:var(--panel);stroke-width:1.6;stroke:var(--mut)}
+.sysdiag .load{fill:var(--panel);stroke-width:1.2;stroke:var(--mut)}
 .sysdiag .load.warn{stroke:var(--warn)}
 .sysdiag .load.bad{stroke:var(--bad)}
 .sysdiag .icon{color:var(--acc)}
@@ -702,7 +703,7 @@ td.ec .ec-err{position:absolute;left:4px;top:100%;z-index:2;background:var(--bad
 .pv-check td.ok{color:var(--ok);font-weight:700}.pv-check td.bad{color:var(--bad);font-weight:700}
 .sysdiag .insert-guide line,.board-sld .insert-guide line{stroke:var(--acc);stroke-width:2.5;stroke-dasharray:6 4}
 .sysdiag .insert-guide circle,.board-sld .insert-guide circle{fill:var(--acc)}
-.sysdiag .iec .sym-open,.iec .sym-open{fill:none;stroke:var(--tx);stroke-width:1.5}
+.sysdiag .iec .sym-open,.iec .sym-open{fill:none;stroke:var(--tx);stroke-width:1.2}
 .sysdiag .iec .sym-fill,.iec .sym-fill{fill:var(--tx);stroke:none}
 .sysdiag .iec .thick,.iec .thick{stroke-width:2.5}
 .sysdiag .iec-t,.iec-t{font-size:9px;fill:var(--tx)}
@@ -1180,7 +1181,7 @@ td.gx-sel,.ls td.gx-sel{background:color-mix(in srgb,var(--acc) 22%,transparent)
 .bom-extras{margin:6px 0}.bom-extras label.row{display:flex;gap:6px;align-items:flex-start;margin:3px 0;font-size:var(--fs-sm)}
 .bom-no{white-space:nowrap}.bom-no .icon-btn{margin-left:4px}
 
-.sysdiag .frame-ln{fill:none;stroke:var(--mut);stroke-width:1;stroke-dasharray:5 4}
+.sysdiag .frame-ln{fill:none;stroke:var(--tx);stroke-width:1.2;stroke-dasharray:2 4.4}
 .sysdiag .sum-box,.panel-sum .sum-box{fill:var(--p2);stroke:var(--line);stroke-width:1.2}
 .sysdiag .way-no{opacity:.8}
 .ds-sheet{overflow:hidden;box-shadow:var(--shadow-paper);margin:6px auto;background:#fff}
@@ -1440,7 +1441,7 @@ button.calc-chip.warn{color:var(--warn);border-color:color-mix(in srgb,var(--war
 .cards.one{grid-template-columns:1fr}
 /* Riser diagram (same unit for every symbol) */
 .sysdiag .sym-fill{fill:var(--tx)}
-.sysdiag .riser-bus line{stroke:var(--bus);stroke-width:2.6}
+.sysdiag .riser-bus line{stroke:var(--bus);stroke-width:1.2}
 .sysdiag .riser-floor{stroke:var(--mut);stroke-dasharray:6 6;stroke-width:.8;opacity:.7}
 .sysdiag .riser-standby{stroke-dasharray:5 4}
 .sysdiag.riser text.b{font-size:12px}
@@ -1448,10 +1449,10 @@ button.calc-chip.warn{color:var(--warn);border-color:color-mix(in srgb,var(--war
 .sysdiag .riser-g{font-size:12px}
 /* Riser schematic, individual feeders */
 .sysdiag .fr-panel{fill:none;stroke:var(--tx);stroke-width:1.2}
-.sysdiag .fr-busbar{stroke:var(--tx);stroke-width:4}
+.sysdiag .fr-busbar{stroke:var(--tx);stroke-width:3.6}
 .sysdiag .fr-tag{fill:var(--panel);stroke:var(--tx);stroke-width:.8}
 .sysdiag .fr-sym-t{font-size:9px}
-.sysdiag.riser .sym-ln{fill:none;stroke:var(--tx);stroke-width:1.5}
+.sysdiag.riser .sym-ln{fill:none;stroke:var(--tx);stroke-width:1.2}
 .sysdiag.riser .sym{stroke:var(--tx)}
 /* Drawings: creating the sheets */
 .dw-empty h3{margin:0 0 2px}
