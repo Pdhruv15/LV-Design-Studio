@@ -89,7 +89,7 @@ export function legendEntries(whole: Project): LegendEntry[] {
     ));
   }
   // A riser drawn level on the joined SLD, with its tap-offs under it.
-  if (!only && shown.some((b) => project.busRisers?.some((r) => r.sourceBoardId === b.id) && groupBoardWays(project, b.id).risers.length)) {
+  if (!riser && !only && shown.some((b) => project.busRisers?.some((r) => r.sourceBoardId === b.id) && groupBoardWays(project, b.id).risers.length)) {
     add('busduct', SYMBOLS.busduct.label, (x, y) => <SymStretch id="busduct" x={x - 12} y1={y} y2={y + 24} level />);
     add('tapoff', SYMBOLS.tapoff.label, (x, y) => (
       <g transform={`rotate(90 ${x} ${y})`}><Sym id="tapoff" x={x} y={y} s={0.75} flip /><g transform={`rotate(-90 ${x} ${y})`}><Sym id="cb" x={x} y={y} s={0.33} /></g></g>
