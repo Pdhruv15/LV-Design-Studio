@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.680', date: '2026-12-27',
+    items: [
+      { title: 'Specification: clause references', text: 'The References tab beside Sections, or Clause reference on the Insert tab, puts in “clause 4.2.1”, “Table 1” or “section 4”, and the number follows when clauses move, on the page, in the PDF and in the Word file. Find the clause by its number or words. If the clause is deleted or its section is not included, the place prints REFERENCE REQUIRED and Check specification lists it. Export Word and Export PDF are now on the File, Specification and Review tabs only.' }
+    ]
+  },
+  {
     version: '2.679', date: '2026-12-27',
     items: [
       { title: 'System diagram: one RMU tag for its transformers', text: 'On the LV tab, transformers standing side by side on the same RMU share one “From RMU” tag, each on its own cable from the tag. Each had a tag of its own before.' },
