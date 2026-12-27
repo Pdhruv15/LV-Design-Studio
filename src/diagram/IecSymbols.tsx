@@ -57,7 +57,8 @@ export function legendEntries(project: Project): LegendEntry[] {
   const hidden = hiddenBoardIds(project);
   const riser = (project as DrawnProject).riserUp;
   // On its own sheet a busbar riser going up has one panel drawn in full: the others are symbols, with nothing of theirs shown.
-  const only = riser && (project as DrawnProject).pitsToo === undefined ? riser : undefined;
+  const rows = (project as DrawnProject).busRows, rowsLink = !!rows || !!(project as DrawnProject).rowsToo;
+  const only = riser && (project as DrawnProject).pitsToo === undefined ? riser : rows;
   const drawn = project.feeders.filter((f) => !isScheduleCircuit(f) && !hidden.has(f.boardId) && (!only || f.boardId === only));
   const shown = project.boards.filter((b) => !hidden.has(b.id) && (!only || b.id === only));
   const symbolIds = symbolBoardIds(project);
@@ -71,7 +72,7 @@ export function legendEntries(project: Project): LegendEntry[] {
   if (shown.some((b) => b.sourceKva)) add('tx', 'Transformer', (x, y) => <Sym id="tx" x={x} y={y} s={SYM_SCALE.legend} />);
   if (!only && shown.some((b) => !b.upstreamId && !!b.rmu?.trim())) add('rmu', SYMBOLS.rmu.label, (x, y) => <Sym id="rmu" x={x} y={y} s={SYM_SCALE.legend} />);
   if (shown.some((b) => b.standby)) add('gen', 'Standby generator', (x, y) => <Sym id="gen" x={x} y={y} s={SYM_SCALE.legend} />);
-  if (shown.some((b) => b.standby && b.standby.changeover !== 'ACB')) add('ats', 'Automatic transfer switch (ATS), 4P switched neutral', (x, y) => <Sym id="ats" x={x} y={y} s={SYM_SCALE.legend} />);
+  if (shown.some((b) => b.standby && b.standby.changeover !== 'ACB')) add('ats', 'Automatic transfer switch (ATS), 4P switched neutral', (x, y) => <Sym id="ats" x={x - 5} y={y} s={SYM_SCALE.legend} />);
   if (riser) {
     const own = (key: SymbolId, s: number = SYM_SCALE.legend) => add(key, SYMBOLS[key].label, (x, y) => <Sym id={key} x={x} y={y} s={s} />);
     own('busduct', 0.7);
@@ -85,6 +86,9 @@ export function legendEntries(project: Project): LegendEntry[] {
       <g><line x1={x - 13} y1={y} x2={x + 13} y2={y} className="ln" style={{ strokeDasharray: '6 4' }} /><path d={`M${x + 5} ${y}l-8 -3.2v6.4z`} className="sym-fill" /></g>
     ));
   }
+  if (rowsLink) add('buslink', 'Busbar goes on in the next row: one busbar', (x, y) => (
+    <g><line x1={x - 13} y1={y} x2={x + 13} y2={y} className="ln" style={{ strokeDasharray: '6 4' }} /><path d={`M${x + 5} ${y}l-8 -3.2v6.4z`} className="sym-fill" /></g>
+  ));
   add('bus', 'Busbar', (x, y) => <line x1={x - 12} y1={y} x2={x + 12} y2={y} className="bus" />);
   const ends = project.boards.filter((b) => symbolIds.has(b.id));
   // Boards tapped off a busbar riser are drawn as their symbol, whatever they feed.
@@ -116,7 +120,7 @@ export function legendEntries(project: Project): LegendEntry[] {
   ));
   if (loads.some((f) => sldDevices(f).extras.includes('UVR'))) add('uvr', 'Undervoltage relay (UVR)', (x, y) => <Sym id="uvr" x={x} y={y} s={SYM_SCALE.legend} />);
   const prot = shown.map((b) => b.protection);
-  if (drawn.some((f) => f.kwhMeter === 'CT') || shown.some((b) => b.protection?.ctRatio || b.supply?.ctRatio || (riser && (b.pmu || (b.instruments ?? !b.upstreamId))))) add('ct', 'Current transformer', (x, y) => <Sym id="ct" x={x} y={y} s={SYM_SCALE.legend} />);
+  if (drawn.some((f) => f.kwhMeter === 'CT') || shown.some((b) => b.protection?.ctRatio || b.supply?.ctRatio || ((riser || rows) && (b.pmu || (b.instruments ?? !b.upstreamId))))) add('ct', 'Current transformer', (x, y) => <Sym id="ct" x={x} y={y} s={SYM_SCALE.legend} />);
   const relays = [...new Set(prot.flatMap((p) => p?.relays ?? []))];
   if (relays.length) add('relay', `Protection relays: ${relays.join(', ')}`, (x, y) => (
     <g className="iec"><circle cx={x - 8} cy={y} r="4.5" className="sym-ln" /><line x1={x - 3.5} y1={y} x2={x + 6} y2={y} className="ln" style={{ strokeDasharray: '2 1.5' }} /><text x={x + 8} y={y + 3} className="iec-t s">{relays[0]}</text></g>
@@ -137,7 +141,7 @@ export function legendEntries(project: Project): LegendEntry[] {
     add('am', 'Ammeter (A) / voltmeter (V), selector switch (S/S)', (x, y) => <g><Sym id="ammeter" x={x - 10} y={y} s={SYM_SCALE.legend} /><Sym id="voltmeter" x={x + 10} y={y} s={SYM_SCALE.legend} /></g>);
     add('lamps', 'Phase indicating lamps R, Y, B', (x, y) => <Sym id="lamp" x={x - 6} y={y} s={SYM_SCALE.legend} />);
   }
-  if ((!riser || (project as DrawnProject).pitsToo) && shown.some((b) => b.earthing?.show ?? earthPitsByDefault(b))) add('pit', 'Earth pit with inspection cover', (x, y) => (
+  if ((!only && (!riser || (project as DrawnProject).pitsToo)) && shown.some((b) => b.earthing?.show ?? earthPitsByDefault(b))) add('pit', 'Earth pit with inspection cover', (x, y) => (
     <g className="iec"><rect x={x - 7} y={y - 11} width="14" height="9" className="sym" /><line x1={x} y1={y - 6} x2={x} y2={y + 6} className="ln" /><path d={`M${x - 7} ${y + 6} h14 M${x - 4.5} ${y + 9} h9 M${x - 2} ${y + 12} h4`} className="ln" /></g>
   ));
   if (drawn.some((f) => f.kwhMeter)) add('kwh', 'kWh meter', (x, y) => <Sym id="kwh" x={x} y={y} s={SYM_SCALE.legend} />);
