@@ -108,10 +108,14 @@ const INSTRUMENTS_OUT = 52;
 /** LV earth pits of a main board: its own count, else the earthing plan's, else two. */
 const lvPitCount = (b: Board, planned: Map<string, string[]>) => b.earthing?.pits ?? (planned.get(`lv:${b.id}`)?.length || 2);
 const pitHeading = (pits: number) => `LV EARTH PITS (${pits} NO.)`;
-/** The room the pits take left of the frame: their own, and never less than their heading's (`shift`: clear of instruments
- * that stand inside a joined panel's frame). */
-const pitColumnLead = (pits: number, instOut: boolean, shift = 0) =>
-  Math.ceil(Math.max(PIT_NEAR + (pits - 1) * PIT_PITCH + PIT_TAG + (instOut ? INSTRUMENTS_OUT : 0), textWidth(pitHeading(pits), 8, true) + 12 + shift));
+/** The room the pits take left of the frame: their own, and never less than their heading's. */
+const pitColumnLead = (pits: number, instOut: boolean) =>
+  Math.ceil(Math.max(PIT_NEAR + (pits - 1) * PIT_PITCH + PIT_TAG + (instOut ? INSTRUMENTS_OUT : 0), textWidth(pitHeading(pits), 8, true) + 12));
+/** A section of a joined panel: its MET stands this far in from the section's left end, over its nearest pit under the frame;
+ * the notes end this far left of the last pit. */
+const JOINT_MET_IN = 18, JOINT_NOTE_GAP = 30;
+/** The room those pits and their notes take left of the section's left end. */
+const jointPitLead = (pits: number) => Math.ceil((pits - 1) * PIT_PITCH - JOINT_MET_IN + JOINT_NOTE_GAP + textWidth(pitHeading(pits), 8, true) + 8);
 /** Earth pit IDs (E1, E2 …) of each earthing item key (lv:, txn:, txb: + board id) from the earthing plan. */
 export function plannedEarthPits(project: Project): Map<string, string[]> {
   const m = new Map<string, string[]>();
@@ -174,11 +178,12 @@ export function sldLayout(project: Project, dewa: boolean, cableRefs = false, ro
     const at = base.roots.findIndex((r) => r.board.id === t.a || r.board.id === t.b), l = base.roots[at], r = base.roots[at + 1];
     if (l && r && [t.a, t.b].includes(r.board.id) && l.board.id !== r.board.id && l.frame && r.frame && l.busY === r.busY) joined.set(r.board.id, l.board.id);
   }
+  const jointIds = new Set([...joined].flat());
   const earthLead = new Map<string, number>();
   if (dewa) {
     for (const r of base.roots) {
       const pits = r.frame && !r.terminal && hasEarthPits(r.board) && !isInterlocked(r.board) ? lvPitCount(r.board, planned) : 0;
-      if (pits > 0) earthLead.set(r.board.id, pitColumnLead(pits, instrumentsOutside(r), joined.has(r.board.id) ? jointShift(r) : 0));
+      if (pits > 0) earthLead.set(r.board.id, jointIds.has(r.board.id) ? jointShift(r) + jointPitLead(pits) : pitColumnLead(pits, instrumentsOutside(r)));
     }
   }
   // The authority supply's lines reach right of a root's incomer line further than a new panel's
@@ -214,7 +219,7 @@ export function sldLayout(project: Project, dewa: boolean, cableRefs = false, ro
     const ends = base.roots.filter((r) => r.board.id === t.a || r.board.id === t.b).sort((a, b) => a.x - b.x);
     if (ends.length !== 2) continue;
     const id = ends[1].board.id, lead = rootLead.get(id) ?? 0;
-    // Inside one panel its label stands under it, in the room between the two sections.
+    // In one panel the coupler has a section of its own between the two boards' sections, wide enough for its label.
     rootLead.set(id, joined.has(id) ? Math.max(lead, tieWidth(t) + jointShift(ends[1])) : lead + TIE_ROOM);
   }
   // Show (a part of the network): a bus coupler to a main board not drawn is a stub beside the busbar, on the side
@@ -263,10 +268,8 @@ const TIE_ROOM = 32;
 const tieLabel = (t: { id: string; ratingA: number }) => `${t.id} · ${t.ratingA} A`;
 /** Room for a coupler's texts inside a joined panel: its label, or its load when closed by an outage. */
 const tieWidth = (t: { id: string; ratingA: number }) => Math.ceil(Math.max(textWidth(tieLabel(t), 12, true), textWidth(`CLOSED · ${t.ratingA} A (100%)`, 11, true)) + 16);
-/** A joined panel's frame takes in the right section's instruments that stand left of it. */
+/** A joined panel's section takes in its board's instruments that stand left of the busbar. */
 const jointShift = (n: Parameters<typeof instrumentsOutside>[0]) => (instrumentsOutside(n) ? INSTRUMENTS_OUT : 0);
-/** A joined panel's frame passes this far over the busbar, under the right section's earth pits, which stay outside it. */
-const JOINT_TOP = 14;
 export function outsideTies(project: Project, whole: Project, order: string[]): TieStub[] {
   const drawn = new Set(project.boards.filter((b) => !b.upstreamId).map((b) => b.id));
   const at = new Map(order.map((id, i) => [id, i]));
@@ -735,7 +738,6 @@ export default function SystemDiagram({
   const { layout, earthLead, joined, mvRing, mvSwb, swbDy, feedDy, tieStubs } = useMemo(() => sldLayout(pitsProject, true, cableRefs, 0, earthPits, !!layers?.location, whole, stubTies, lvSide), [lvSide, pitsProject, cableRefs, earthPits, layers?.location, whole, stubTies]);
   const feedGroups = useMemo(() => (lvSide ? mvFeedGroups(whole, layout.roots) : []), [lvSide, whole, layout]);
   const sharedFeed = useMemo(() => new Set(feedGroups.filter((g) => g.roots.length > 1).flatMap((g) => g.roots.map((r) => r.board.id))), [feedGroups]);
-  const inJoint = useMemo(() => new Set([...joined].flat()), [joined]);
   /** A bus coupler between two drawn main boards: the busbar ends it joins and its symbol's centre. */
   const tieAt = (t: NonNullable<Project['ties']>[number]) => {
     const a = layout.roots.find((r) => r.board.id === t.a);
@@ -743,7 +745,7 @@ export default function SystemDiagram({
     if (!a || !b) return undefined;
     const [left, right] = a.x < b.x ? [a, b] : [b, a];
     const x1 = left.busX2, x2 = right.busX1, inPanel = joined.get(right.board.id) === left.board.id;
-    // In one panel: midway between its two sections. Else clear of the right board's earth pits outside its frame (DEWA style).
+    // In one panel: in the middle of its own section. Else clear of the right board's earth pits outside its frame (DEWA style).
     const mx = inPanel ? (left.frame!.x2 + right.frame!.x1 - jointShift(right)) / 2
       : (x1 + x2 - (earthLead.has(right.board.id) ? earthLead.get(right.board.id)! + 7 : 0)) / 2;
     return { left, y: left.busY, x1, x2, mx, inPanel };
@@ -813,6 +815,18 @@ export default function SystemDiagram({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- ownBox reads only these
   }, [layout, whole, showPlace, scTab]);
   const nameBox = (b: Board, n: Parameters<typeof ownBox>[1]) => boxes.get(b.id) ?? ownBox(b, n);
+  // The panels made of main boards joined by bus couplers: their sections in order, and the frame round them.
+  const joints = layout.roots.flatMap((first, at) => {
+    const ns = [first];
+    for (const r of layout.roots.slice(at + 1)) { if (joined.get(r.board.id) !== ns[ns.length - 1].board.id) break; ns.push(r); }
+    if (ns.length < 2 || joined.has(first.board.id)) return [];
+    return [{ ns, x1: first.frame!.x1 - jointShift(first), top: Math.min(...ns.map((n) => nameBox(n.board, { ...n, busY: n.headY }).top)), foot: Math.max(...ns.map((n) => n.busY + PANEL_FOOT + (n.elcbRow ?? 0))) }];
+  });
+  /** By board id: its panel's frame, and the number of its first test link, counted through the panel. */
+  const jointOf = new Map(joints.flatMap(({ ns, top, foot }) => {
+    let tl = 1;
+    return ns.map((n) => { const firstTl = tl; if (earthLead.has(n.board.id)) tl += lvPitCount(n.board, earthPits); return [n.board.id, { top, foot, firstTl }] as const; });
+  }));
   // CAD label limits follow neighbouring drops on the same row. This is
   // export metadata only; it does not change the live or printed diagram.
   const cadSlots = useMemo(() => {
@@ -1837,7 +1851,7 @@ export default function SystemDiagram({
           const framed = !r.terminal;
           const oy = framed ? y1 - 82 : r.busY - 190;
           // More rows in the name box, with a protection unit at the incomer, lift the panel frame into the labels under the transformer's earths: they stand beside the symbols then.
-          const earthText = (x: number, side: -1 | 1) => (framed && y1 < 149 + mvDy
+          const earthText = (x: number, side: -1 | 1) => (framed && (jointOf.get(b.id)?.top ?? y1) < 149 + mvDy
             ? { x: x + side * 10, y: 136 + mvDy, textAnchor: side < 0 ? 'end' as const : 'start' as const }
             : { x, y: 146 + mvDy, textAnchor: 'middle' as const });
           const detailW = framed ? nb.w : earthDetailWidth(whole, b, pits, lvIds);
@@ -1880,16 +1894,54 @@ export default function SystemDiagram({
           // conductor per pit, evenly spaced along the MET, leaving the frame to its own test link
           // and turning down to its pit. The pits stand side by side outside the frame, on the left,
           // in the room the layout keeps there (earthLead), so the spacing reads horizontally.
-          const column = earthLead.has(b.id);
+          const column = earthLead.has(b.id), joint = jointOf.get(b.id);
+          /** In a joined panel: the MET at its section's left end, under the busbar, and the pits under the frame, the nearest straight
+           * below it and the others to its left, each on its own conductor and test link. The notes stand left of them. */
+          const jointDetail = ({ foot, firstTl }: { foot: number; firstTl: number }) => {
+            const at = r.frame!.x1 - jointShift(r) + JOINT_MET_IN, metY = foot - 20;
+            const back = (i: number) => pits - 1 - i, step = Math.min(6, 11 / Math.max(1, pits - 1));
+            const px = (i: number) => at - back(i) * PIT_PITCH;
+            const tlY = foot + 8 + (pits - 1) * 4, top = tlY + 14, arrowY = top + 38;
+            const right = px(0) - JOINT_NOTE_GAP, colW = textWidth(pitHeading(pits), 8, true) + 2, chars = Math.floor(colW / 4.3);
+            const notes = [...wrapText(`1C ${mm}mm² CU/PVC EACH`, chars, 2), ...wrapText(`MIN. ${el} m ELECTRODE WITH INSPECTION PIT AND COVER`, chars, 3)];
+            return (
+              <>
+                <text x={right} y={foot + 14} textAnchor="end" className="acc-t b" data-fit-width={colW} data-dxf-max-width={colW}>{pitHeading(pits)}</text>
+                {notes.map((t, i) => <text key={i} x={right} y={foot + 25 + i * 9} textAnchor="end" className="acc-t" style={{ fontSize: 7.5 }} data-fit-width={colW} data-dxf-max-width={colW}>{t}</text>)}
+                {pitXs.map((_, i) => {
+                  const x = px(i), from = at - back(i) * step;
+                  return (
+                    <g key={`pit-${i}`}>
+                      {/* The furthest turns highest, so none crosses another. */}
+                      <path d={back(i) ? `M${from} ${metY} V${foot + 4 + i * 4} H${x} V${tlY}` : `M${x} ${metY} V${tlY}`} className="ln earth-to-met" />
+                      <rect x={x - 5} y={tlY} width="10" height="8" className="sym test-link" />
+                      <text x={x + 8} y={tlY + 7} className="acc-t test-link-label" style={{ fontSize: 6.5 }}>{`TL${firstTl + i}`}</text>
+                      <line x1={x} y1={tlY + 8} x2={x} y2={top} className="ln earth-pit-link" />
+                      {rod(x, top)}
+                      {lvIds?.length === pits && <text x={x - 10} y={top + 8} textAnchor="end" className="acc-t" style={{ fontSize: 7 }}>{lvIds[i]}</text>}
+                    </g>
+                  );
+                })}
+                {pits > 1 && (
+                  <>
+                    <line x1={px(0)} y1={arrowY} x2={px(pits - 1)} y2={arrowY} className="ln" />
+                    <path d={`M${px(0)} ${arrowY} l5 -2.5 v5 z M${px(pits - 1)} ${arrowY} l-5 -2.5 v5 z`} className="dot" />
+                    <text x={(px(0) + px(1)) / 2} y={arrowY - 3} textAnchor="middle" className="acc-t" style={{ fontSize: 7 }}>{sp.toFixed(1)} m (MIN)</text>
+                  </>
+                )}
+                <line x1={at - 13} y1={metY} x2={at + 13} y2={metY} className="ln met-bar" />
+                <text x={at - 9} y={metY - 5} className="acc-t b">MET</text>
+              </>
+            );
+          };
           const lvDetail = () => {
             const fx = r.frame!.x1;
             const metX = fx + 12, metTop = y1 + 27 + nb.rows.length * 11, metBot = r.busY - 55;
-            const shift = jointShift(r), inPanel = joined.has(b.id);
+            const shift = jointShift(r);
             const px = (i: number) => fx - PIT_NEAR - shift - (pits - 1 - i) * PIT_PITCH;
             const ly = (i: number) => metTop + ((i + 1) * (metBot - metTop)) / (pits + 1);
-            // Over a joined panel's frame, which passes under them.
-            const lift = inPanel ? 12 : 0, top = r.busY - 46 - lift, arrowY = r.busY - 8 - lift;
-            const colX = fx - earthLead.get(b.id)! + 6, colW = fx - 6 - colX - (inPanel ? shift : 0);
+            const top = r.busY - 46, arrowY = r.busY - 8;
+            const colX = fx - earthLead.get(b.id)! + 6, colW = fx - 6 - colX;
             const chars = Math.floor(colW / 4.3);
             const notes = [...wrapText(`1C ${mm}mm² CU/PVC EACH`, chars, 2), ...wrapText(`MIN. ${el} m ELECTRODE WITH INSPECTION PIT AND COVER`, chars, 3)];
             return (
@@ -1938,7 +1990,7 @@ export default function SystemDiagram({
                   <text {...earthText(r.x + 44, 1)} className="acc-t" data-print-halo style={{ fontSize: 7 }}>{`BODY EARTH${bIds ? ` · ${bIds}` : ''}`}</text>
                 </g>
               )}
-              {column ? lvDetail() : (<>
+              {column ? (joint ? jointDetail(joint) : lvDetail()) : (<>
               <text x={ox} y={oy + 8} className="acc-t b" data-fit-width={detailW} data-dxf-max-width={detailW}>{`LV EARTH PITS (${pits} NO.)${ids}`}</text>
               {/* Pits join at one test link. From the link to the MET there is one conductor and one 90° bend. */}
               {pitXs.map((x) => <line key={`pit-link-${x}`} x1={x} y1={oy + pitTop} x2={x} y2={linkY} className="ln" />)}
@@ -1972,28 +2024,19 @@ export default function SystemDiagram({
           );
         })}
 
-        {/* Main boards joined by bus couplers: one panel, one frame round its sections and the couplers between them. The
-            earth pits of a section stand outside it, in a recess over the busbar. */}
-        {layout.roots.map((first, at) => {
-          if (joined.has(first.board.id) || !layout.roots[at + 1] || joined.get(layout.roots[at + 1].board.id) !== first.board.id) return null;
-          const ns = [first];
-          for (let i = at + 1; layout.roots[i] && joined.get(layout.roots[i].board.id) === ns[ns.length - 1].board.id; i++) ns.push(layout.roots[i]);
-          const top = ns.map((n) => nameBox(n.board, { ...n, busY: n.headY }).top), foot = ns.map((n) => n.busY + PANEL_FOOT + (n.elcbRow ?? 0));
-          let d = `M${first.frame!.x1} ${top[0]}`;
-          ns.slice(1).forEach((n, i) => {
-            const y = earthLead.has(n.board.id) ? n.busY - JOINT_TOP : Math.max(top[i], top[i + 1]);
-            d += ` H${ns[i].frame!.x2} V${y} H${n.frame!.x1 - jointShift(n)} V${top[i + 1]}`;
-          });
-          d += ` H${ns[ns.length - 1].frame!.x2} V${foot[foot.length - 1]}`;
-          for (let i = ns.length - 1; i > 0; i--) d += ` H${ns[i].frame!.x1} V${foot[i - 1]}`;
-          return <path key={`joint-${first.board.id}`} d={`${d} H${first.frame!.x1} Z`} className="frame-ln panel-joint" data-boards={ns.map((n) => n.board.id).join(' ')} />;
-        })}
+        {/* Main boards joined by bus couplers: one panel, one frame round it, and a line on each side of every coupler's section. */}
+        {joints.map(({ ns, x1, top, foot }) => (
+          <g key={`joint-${ns[0].board.id}`} className="panel-joint" data-boards={ns.map((n) => n.board.id).join(' ')}>
+            <rect x={x1} y={top} width={ns[ns.length - 1].frame!.x2 - x1} height={foot - top} className="frame-ln" />
+            {ns.slice(1).flatMap((n, i) => [ns[i].frame!.x2, n.frame!.x1 - jointShift(n)]).map((x) => <line key={x} x1={x} y1={top} x2={x} y2={foot} className="frame-ln" />)}
+          </g>
+        ))}
 
         {/* Bus couplers between main boards: normally open (closed when a transformer is out) or normally closed (transformers in parallel) */}
         {(project.ties ?? []).map((t) => {
           const at = tieAt(t);
           if (!at) return null;
-          const { y, x1, x2, mx, inPanel } = at;
+          const { y, x1, x2, mx } = at;
           const run = scenario?.outage?.tie?.id === t.id ? scenario.outage.tie : undefined;
           const shut = !!run || !!t.closed;
           return (
@@ -2003,8 +2046,8 @@ export default function SystemDiagram({
               <line x1={mx + 9} y1={y} x2={x2} y2={y} className="tie-ln" data-dxf-layer="BUSBAR" />
               <rect x={mx - 9} y={y - 9} width="18" height="18" rx="2" className="sym" />
               {shut ? <line x1={mx - 9} y1={y} x2={mx + 9} y2={y} className="ln" /> : <line x1={mx - 6} y1={y + 6} x2={mx + 6} y2={y - 6} className="ln" />}
-              <text x={mx} y={inPanel ? y + 22 : y - 16} textAnchor="middle" className="b">{sc ? t.id : tieLabel(t)}</text>
-              <text x={mx} y={y + (inPanel ? 35 : 24)} textAnchor="middle" className={run ? `res ${run.loadingPct > 100 ? 'bad' : run.loadingPct > 85 ? 'warn' : 'ok'}` : 'm'}>
+              <text x={mx} y={y - 16} textAnchor="middle" className="b">{sc ? t.id : tieLabel(t)}</text>
+              <text x={mx} y={y + 24} textAnchor="middle" className={run ? `res ${run.loadingPct > 100 ? 'bad' : run.loadingPct > 85 ? 'warn' : 'ok'}` : 'm'}>
                 {run ? `CLOSED · ${fmtFixed(run.currentA, 0)} A (${fmtFixed(run.loadingPct, 0)}%)` : t.closed ? 'N/C' : 'N/O'}
               </text>
             </g>
@@ -2587,7 +2630,7 @@ export default function SystemDiagram({
                 // the prospective fault level at the board (the breaker's own Icu is on the incomer line).
                 const { x1, x2 } = real.frame!, y2 = real.busY + PANEL_FOOT + (real.elcbRow ?? 0);
                 const nb = nameBox(b, n);
-                const y1 = nb.top;
+                const y1 = nb.top, joint = jointOf.get(b.id);
                 const gland = (x: number, gy: number) => <path key={`${x}-${gy}`} d={`M${x - 5} ${gy - 4} q3 4 0 8 M${x + 5} ${gy - 4} q-3 4 0 8`} className="ln" />;
                 const outs = [
                   ...layout.feeders.filter((f) => f.feeder.boardId === b.id).map((f) => f.x),
@@ -2597,12 +2640,12 @@ export default function SystemDiagram({
                 return (
                   <g className="panel-frame">
                     <title>{`${b.id}: TCL ${fmtFixed(sm.tclKw, 2)} kW × DF ${sm.df.toFixed(2)} = MDL ${fmtFixed(sm.mdlKw, 2)} kW · ${boardLocation(whole, b) || 'location not set'}`}</title>
-                    {!inJoint.has(b.id) && <rect x={x1} y={y1} width={x2 - x1} height={y2 - y1} className="frame-ln" />}
-                    {gland(n.x, y1)}
+                    {!joint && <rect x={x1} y={y1} width={x2 - x1} height={y2 - y1} className="frame-ln" />}
+                    {gland(n.x, joint?.top ?? y1)}
                     <rect x={nb.x} y={y1 + 5} width={nb.w} height={18 + rows.length * 11} className="sum-box" style={sel ? { stroke: 'var(--acc)', strokeWidth: 2 } : undefined} />
                     <text x={nb.x + 6} y={y1 + 18} className="acc-t b lod-name">{trunc(b.id, Math.floor((nb.w - 12) / 5.5))}</text>
                     {rows.map((t, i) => <text key={i} x={nb.x + 6} y={y1 + 29 + i * 11} className="acc-t" data-dxf-max-width={nb.w - 12} xmlSpace="preserve">{t}</text>)}
-                    {outs.map((ox) => gland(ox, y2))}
+                    {outs.map((ox) => gland(ox, joint?.foot ?? y2))}
                   </g>
                 );
               })()}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { sampleProject } from '../data/sampleProject';
-import { drawnLayers, effective, layerStylesOf, LINETYPES, linetypeIdOf, linetypeOptions, matchedProps, styleOf, withLayerStyle, withProps } from './cadLayerStyle';
+import { drawnLayers, effective, layersOut, layerStylesOf, LINETYPES, linetypeIdOf, linetypeOptions, matchedProps, styleOf, withLayerStyle, withProps } from './cadLayerStyle';
+import { applyLayerPatch } from './cadLayerState';
 import type { CustomLinetype } from './cadLinetypes';
 import type { Project, SketchItem } from '../types';
 
@@ -80,5 +81,73 @@ describe('loaded .lin linetypes in styles, effective, matching and lookup', () =
     expect(linetypeIdOf('border_a', loaded)).toBe('BORDER_A');
     expect(linetypeIdOf('DASHED2')).toBe('dashed');
     expect(linetypeOptions(loaded).map((o) => o.label).slice(-2)).toEqual(['BORDER_A', 'DASHED2']);
+  });
+});
+
+describe('layersOut: layer settings sent on Save / Save As and WBLOCK', () => {
+  const F = 'Plan.DWG';
+  const loaded: CustomLinetype[] = [{ name: 'BORDER_A', pattern: [12, -3, 0, -3] }];
+
+  it('emits all 7 settings for styled drawn layers with layer "0" and scales linetype patterns', () => {
+    let q = withLayerStyle(p, F, 'LV-SKETCH', { color: '#ff3b30', lt: 'dashed', lw: 0.35, hidden: true, freeze: true, lock: true, noPrint: true });
+    q = withLayerStyle(q, F, 'E-CUSTOM', { color: 'idx:3', lt: 'BORDER_A', lw: 0.18 });
+    q = { ...q, cadLinetypes: loaded };
+    const out = layersOut(q, 'plan.dwg', {
+      shapes: [
+        { layer: 'LV-SKETCH', kind: 'line' },
+        { layer: '', kind: 'blockdef', items: [{ layer: 'E-CUSTOM', kind: 'circle' }] },
+        { layer: 'LV-PLAIN', kind: 'line' },
+        { layer: '', kind: 'pointstyle' },
+        { layer: '0', kind: 'group' }
+      ],
+      metresPerUnit: 0.001,
+      ltScale: 2
+    });
+    expect(out).toEqual([
+      { layer: '0', kind: 'layer', pts: [], name: 'LV-SKETCH', color: '#ff3b30', lt: 'DASHED', ltdash: [1200, -600], lw: 35, on: false, freeze: true, lock: true, plot: false },
+      { layer: '0', kind: 'layer', pts: [], name: 'E-CUSTOM', color: 'idx:3', lt: 'BORDER_A', ltdash: [2400, -600, 0, -600], lw: 18 }
+    ]);
+  });
+
+  it('for opened-drawing layers, sends only explicitly changed properties and omits untouched layers', () => {
+    let q = applyLayerPatch(p, F, [{ name: 'A-WALL', group: 'arch', drawingOn: true }], { color: 'idx:8', lock: true });
+    q = applyLayerPatch(q, F, [{ name: 'A-HID', group: 'arch', drawingOn: false }], { on: true });
+    q = applyLayerPatch(q, F, [{ name: 'A-OFF', group: 'arch', drawingOn: true }], { on: false });
+    q = withLayerStyle(q, F, 'E-LV-POINTS', { color: 'idx:1', noPrint: true });
+    q = withLayerStyle(q, F, 'UNUSED-LAYER', { color: '#0a84ff' });
+
+    const out = layersOut(q, F, {
+      drawingLayers: ['0', 'A-WALL', 'A-HID', 'A-OFF', 'A-KEEP'],
+      shapes: [{ layer: 'a-wall', kind: 'line' }],
+      devices: [{ layer: 'E-LV-POINTS' }],
+      metresPerUnit: 0.001
+    });
+    expect(out).toEqual([
+      { layer: '0', kind: 'layer', pts: [], name: 'A-WALL', color: 'idx:8', lock: true },
+      { layer: '0', kind: 'layer', pts: [], name: 'A-HID', on: true },
+      { layer: '0', kind: 'layer', pts: [], name: 'A-OFF', on: false },
+      { layer: '0', kind: 'layer', pts: [], name: 'E-LV-POINTS', color: 'idx:1', plot: false }
+    ]);
+    // Untouched A-KEEP and unrelated UNUSED-LAYER are omitted; partial overrides carry no unset keys.
+    expect(out.find((l) => l.name === 'A-WALL')).not.toHaveProperty('on');
+    expect(out.find((l) => l.name === 'A-WALL')).not.toHaveProperty('lt');
+    expect(out.find((l) => l.name === 'A-WALL')).not.toHaveProperty('lw');
+    expect(out.find((l) => l.name === 'A-WALL')).not.toHaveProperty('plot');
+  });
+
+  it('for WBLOCK (no drawingLayers), sends only layers referenced by the selected shapes, inserts and devices', () => {
+    let q = withLayerStyle(p, F, 'LV-SKETCH', { color: '#ff3b30', lw: 0.25 });
+    q = withLayerStyle(q, F, 'E-ATT', { color: 'idx:2' });
+    q = withLayerStyle(q, F, 'E-OTHER', { color: '#0a84ff' });
+    q = applyLayerPatch(q, F, [{ name: 'A-WALL', group: 'arch', drawingOn: true }], { on: false, color: 'idx:8' });
+
+    const out = layersOut(q, F, {
+      shapes: [{ layer: 'LV-SKETCH', kind: 'insert', atts: [{ layer: 'E-ATT' }] }],
+      metresPerUnit: 0.001
+    });
+    expect(out).toEqual([
+      { layer: '0', kind: 'layer', pts: [], name: 'LV-SKETCH', color: '#ff3b30', lw: 25 },
+      { layer: '0', kind: 'layer', pts: [], name: 'E-ATT', color: 'idx:2' }
+    ]);
   });
 });

@@ -33,31 +33,44 @@ export function withLevelPlan(p: Project, file: string, level: LevelRef, units?:
 }
 
 /** The project with `file` as the plan of `level` in place of its earlier plan (the architect's next revision): what
- * was drawn over the earlier plan moves to the new one, and so do its layer settings (styles, current layer, layers
- * added, layer states). Devices are kept per level, so they stay as they are. */
+ * was drawn over the earlier plan moves to the new one, and so do its blocks, groups, layer settings (styles, current
+ * layer, layers added, layer states), layouts, external references and (when no units are given) plan units, never
+ * overwriting what the new file already has. Erased handles stay with the old file; devices are kept per level. */
 export function replacePlan(p: Project, file: string, level: LevelRef, units?: number): { project: Project; replaced?: string } {
   const prev = p.cadPlans?.find((x) => onLevel(x, level)), before = prev?.file;
   let next = withLevelPlan(p, file, level, units);
   if (!before || same(before, file)) return { project: next };
   // The next revision keeps the level's base point (the architect's origin does not move between revisions).
   if (prev?.base) next = { ...next, cadPlans: next.cadPlans!.map((x) => (onLevel(x, level) ? { ...x, base: prev.base } : x)) };
-  next = { ...next, ...moveKey(next.cadLayerStyle, before, file, 'cadLayerStyle'), ...moveKey(next.cadLayerFile, before, file, 'cadLayerFile') };
-  const oldGroups = next.cadGroups?.find((x) => same(x.file, before));
-  if (oldGroups && !next.cadGroups?.some((x) => same(x.file, file))) {
-    next = { ...next, cadGroups: next.cadGroups!.map((x) => (x === oldGroups ? { ...x, file } : x)) };
-  }
-  const old = next.cadSketch?.find((x) => same(x.file, before));
-  if (!old || next.cadSketch?.some((x) => same(x.file, file))) return { project: next, replaced: before };
-  return { project: { ...next, cadSketch: next.cadSketch!.map((x) => (x === old ? { ...x, file } : x)) }, replaced: before };
+  next = {
+    ...next,
+    ...moveKey(next.cadLayerStyle, before, file, 'cadLayerStyle'),
+    ...moveKey(next.cadLayerFile, before, file, 'cadLayerFile'),
+    ...moveKey(next.cadLayouts, before, file, 'cadLayouts'),
+    ...moveKey(next.cadRefs, before, file, 'cadRefs'),
+    ...(!units ? moveKey(next.cadPlanUnits, before, file, 'cadPlanUnits') : {}),
+    ...moveList(next.cadBlockDefs, before, file, 'cadBlockDefs'),
+    ...moveList(next.cadGroups, before, file, 'cadGroups'),
+    ...moveList(next.cadSketch, before, file, 'cadSketch')
+  };
+  return { project: next, replaced: before };
 }
 
 /** A record kept per drawing file (key: the name in lower case) moved from one file to another, unless the other has one. */
-function moveKey<K extends 'cadLayerStyle' | 'cadLayerFile'>(rec: Project[K], from: string, to: string, key: K): Partial<Project> {
+function moveKey<K extends 'cadLayerStyle' | 'cadLayerFile' | 'cadLayouts' | 'cadRefs' | 'cadPlanUnits'>(rec: Project[K], from: string, to: string, key: K): Partial<Project> {
   const all = rec as Record<string, unknown> | undefined;
   const a = from.trim().toLowerCase(), b = to.trim().toLowerCase();
   if (!all || !(a in all) || b in all) return {};
   const { [a]: moved, ...rest } = all;
   return { [key]: { ...rest, [b]: moved } } as Partial<Project>;
+}
+
+/** A list kept per drawing file (entries naming their file) moved from one file to another, unless the other has one. */
+function moveList<K extends 'cadSketch' | 'cadBlockDefs' | 'cadGroups'>(list: Project[K], from: string, to: string, key: K): Partial<Project> {
+  const all = list as { file: string }[] | undefined;
+  const old = all?.find((x) => same(x.file, from));
+  if (!old || all?.some((x) => same(x.file, to))) return {};
+  return { [key]: all!.map((x) => (x === old ? { ...x, file: to } : x)) } as Partial<Project>;
 }
 
 /** The project with the base point of `level`'s plan (drawing units of that plan), or without one (`undefined`). */
