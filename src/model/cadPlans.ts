@@ -42,6 +42,10 @@ export function replacePlan(p: Project, file: string, level: LevelRef, units?: n
   // The next revision keeps the level's base point (the architect's origin does not move between revisions).
   if (prev?.base) next = { ...next, cadPlans: next.cadPlans!.map((x) => (onLevel(x, level) ? { ...x, base: prev.base } : x)) };
   next = { ...next, ...moveKey(next.cadLayerStyle, before, file, 'cadLayerStyle'), ...moveKey(next.cadLayerFile, before, file, 'cadLayerFile') };
+  const oldGroups = next.cadGroups?.find((x) => same(x.file, before));
+  if (oldGroups && !next.cadGroups?.some((x) => same(x.file, file))) {
+    next = { ...next, cadGroups: next.cadGroups!.map((x) => (x === oldGroups ? { ...x, file } : x)) };
+  }
   const old = next.cadSketch?.find((x) => same(x.file, before));
   if (!old || next.cadSketch?.some((x) => same(x.file, file))) return { project: next, replaced: before };
   return { project: { ...next, cadSketch: next.cadSketch!.map((x) => (x === old ? { ...x, file } : x)) }, replaced: before };

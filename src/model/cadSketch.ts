@@ -6,6 +6,7 @@ import { noteCorners, noteHit, toDxfMtext } from './cadMtext';
 import { mleaderNote, mleaderParts, mleaderSegments } from './cadMleader';
 import { pdsizeOf, type PointStyle } from './cadPoints';
 import { attdefAsText, attributePlacements, expandInsert, type CadBlockDef } from './cadBlocks';
+import { pruneProjectGroups } from './cadGroups';
 import { colourOut } from './cadColours';
 import { isBuiltinLinetype, LINETYPES } from './cadLayerStyle';
 import { customLinetypeOf, type CustomLinetype } from './cadLinetypes';
@@ -27,13 +28,20 @@ export function withSketchItems(p: Project, file: string, items: SketchItem[]): 
   const rest = (p.cadSketch ?? []).filter((s) => !same(s.file, file));
   const all: CadSketch[] = items.length ? [...rest, { file, items }] : rest;
   const { cadSketch: _old, ...base } = p;
-  return all.length ? { ...base, cadSketch: all } : base;
+  const next = all.length ? { ...base, cadSketch: all } : base;
+  return pruneProjectGroups(next, file, items);
 }
 const nextId = (p: Project) => (p.cadSketch ?? []).flatMap((s) => s.items).reduce((m, it) => Math.max(m, Number(/^S(\d+)$/.exec(it.id)?.[1] ?? 0)), 0) + 1;
 
 export function addSketch(p: Project, file: string, item: Omit<SketchItem, 'id'>): { project: Project; id: string } {
   const id = `S${nextId(p)}`;
   return { project: withSketchItems(p, file, [...sketchOf(p, file), { ...item, id } as SketchItem]), id };
+}
+export function addSketchBatch(p: Project, file: string, items: Omit<SketchItem, 'id'>[]): { project: Project; ids: string[] } {
+  if (!items.length) return { project: p, ids: [] };
+  const start = nextId(p);
+  const added = items.map((it, i) => ({ ...it, id: `S${start + i}` }) as SketchItem);
+  return { project: withSketchItems(p, file, [...sketchOf(p, file), ...added]), ids: added.map((it) => it.id) };
 }
 export const updateSketch = (p: Project, file: string, item: SketchItem) => withSketchItems(p, file, sketchOf(p, file).map((it) => (it.id === item.id ? item : it)));
 export const removeSketch = (p: Project, file: string, id: string) => withSketchItems(p, file, sketchOf(p, file).filter((it) => it.id !== id));
@@ -748,7 +756,7 @@ export function itemAt(items: SketchItem[], at: Pt, tol: number, defs: CadBlockD
 }
 
 /** Drawn items as the engine writes them into a DXF (drawing units). */
-export interface ShapeOut { layer: string; kind: 'line' | 'xline' | 'ray' | 'pline' | 'circle' | 'arc' | 'ellipse' | 'text' | 'mtext' | 'hatch' | 'point' | 'pointstyle' | 'insbase' | 'insert' | 'blockdef' | 'attdef'; pts: Pt[]; mode?: number; name?: string; sc?: number; units?: number; items?: ShapeOut[]; tag?: string; prompt?: string; flags?: { invisible?: boolean; constant?: boolean; verify?: boolean; preset?: boolean; lock?: boolean }; atts?: ShapeOut[]; closed?: boolean; bulges?: number[]; r?: number; a0?: number; a1?: number; axis?: Pt; ratio?: number; text?: string; h?: number; rot?: number; just?: string; w?: number; lsp?: number; loops?: Pt[][]; solid?: boolean; lines?: { angle: number; base: Pt; offset: Pt; dashes: number[] }[]; id?: string; srcs?: string[]; hangle?: number; hscale?: number; color?: string; lt?: string; ltdash?: number[]; ltscale?: number; lw?: number }
+export interface ShapeOut { layer: string; kind: 'line' | 'xline' | 'ray' | 'pline' | 'circle' | 'arc' | 'ellipse' | 'text' | 'mtext' | 'hatch' | 'point' | 'pointstyle' | 'insbase' | 'insert' | 'blockdef' | 'attdef' | 'group'; pts: Pt[]; mode?: number; name?: string; sc?: number; units?: number; items?: ShapeOut[]; tag?: string; prompt?: string; flags?: { invisible?: boolean; constant?: boolean; verify?: boolean; preset?: boolean; lock?: boolean }; atts?: ShapeOut[]; closed?: boolean; bulges?: number[]; r?: number; a0?: number; a1?: number; axis?: Pt; ratio?: number; text?: string; h?: number; rot?: number; just?: string; w?: number; lsp?: number; loops?: Pt[][]; solid?: boolean; lines?: { angle: number; base: Pt; offset: Pt; dashes: number[] }[]; id?: string; srcs?: string[]; hangle?: number; hscale?: number; color?: string; lt?: string; ltdash?: number[]; ltscale?: number; lw?: number }
 export function shapesOut(items: SketchItem[], metresPerUnit: number, defs: CadBlockDef[] = [], ltScale = 1, linetypes?: readonly CustomLinetype[]): ShapeOut[] {
   const unitsPerMm = 0.001 / metresPerUnit;
   const kLt = Number.isFinite(ltScale) && ltScale > 0 ? ltScale : 1;
