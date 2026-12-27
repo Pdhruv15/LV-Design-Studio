@@ -26,8 +26,6 @@ export interface DrawnProject extends Project {
   riserUp?: string;
   /** The board this sheet draws alone with its busbar in rows, because one row is too wide for its paper (src/diagram/boardRowsSheet.ts). */
   busRows?: string;
-  /** Riser and rows sheets: fire-rated ways, also to a board drawn on another sheet. */
-  fireWays?: string[];
   /** A legend sheet of a set where another sheet draws a busbar in rows. */
   rowsToo?: boolean;
   /** A legend sheet of a set where another sheet still draws the earth pits. */
