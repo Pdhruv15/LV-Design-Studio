@@ -20,7 +20,8 @@ export const RELEASES: Release[] = [
   {
     version: '2.679', date: '2026-12-27',
     items: [
-      { title: 'System diagram: one RMU tag for its transformers', text: 'On the LV tab, transformers standing side by side on the same RMU share one “From RMU” tag, with a branch line to each. Each had a tag of its own before.' },
+      { title: 'System diagram: one RMU tag for its transformers', text: 'On the LV tab, transformers standing side by side on the same RMU share one “From RMU” tag, each on its own cable from the tag. Each had a tag of its own before.' },
+      { title: 'System diagram: the busbar runs the full width of its panel', text: 'It stopped short of the frame on the right, where its rating ends. It now ends as close to the frame on the right as on the left.' },
       { title: 'System diagram: clearer earthing at a main board with no outgoing ways', text: 'The earth pits stand further from the board’s dashed frame, and the main earthing terminal (MET) is a shorter bar, clear of the incomer, so it no longer looks like a cut busbar.' }
     ]
   },

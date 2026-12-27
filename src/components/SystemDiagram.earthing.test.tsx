@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import SystemDiagram from './SystemDiagram';
+import SystemDiagram, { mvFeedLines } from './SystemDiagram';
 import { sampleProject } from '../data/sampleProject';
 import { newProject, type Board, type Project } from '../types';
 import { textWidth } from '../diagram/panelLabels';
@@ -130,16 +130,33 @@ describe('SLD main earth-pit arrangement', () => {
     }
   });
 
-  it('shares one RMU tag between its transformers on the LV tab, on a branch line to each', () => {
+  it('shares one RMU tag between its transformers on the LV tab, with a cable of its own to each', () => {
     const p: Project = { ...newProject('New'), boards: ['MDB-1', 'MDB-2', 'MDB-3'].map((id, i) => ({ ...root(id), rmu: i < 2 ? 'RMU-1' : 'RMU-2', substation: 'SS-1' })), feeders: [], ties: [] };
     const host = document.createElement('div');
     host.innerHTML = renderToStaticMarkup(<SystemDiagram project={p} calcProject={p} results={[]} lvSide selectedFeederId={null} selectedBoardId={null} onSelectFeeder={noop} onSelectBoard={noop} onDrawing={noop} />);
     expect([...host.querySelectorAll('.mv-from text')].map((t) => t.textContent)).toEqual(['From RMU-1 · SS-1', 'From RMU-2 · SS-1']);
     const drops = [...host.querySelectorAll('g.tx > line.mv')].map((l) => [Number(l.getAttribute('x1')), Number(l.getAttribute('y1'))]);
-    const [, y, x1, , x2] = /V([\d.]+) M([\d.]+) ([\d.]+) H([\d.]+)$/.exec(host.querySelector('.mv-branch')!.getAttribute('d')!)!.map(Number);
-    expect(host.querySelectorAll('.mv-branch')).toHaveLength(1);
-    expect(drops.slice(0, 2)).toEqual([[x1, y], [x2, y]]);
-    expect(drops[2][1]).toBe(50);
+    expect(host.querySelectorAll('.mv-way')).toHaveLength(2);
+    // Only the transformer with a tag of its own has the single line.
+    expect(drops).toHaveLength(1);
+    expect(drops[0][1]).toBe(50);
+  });
+
+  it('runs each transformer\'s cable from its own point on the RMU tag, none touching another', () => {
+    for (const xs of [[100, 500], [100, 300, 500], [100, 420, 900], [100, 700, 900], [100, 300, 500, 900], [100, 200, 300, 400, 500]]) {
+      const cx = (xs[0] + xs[xs.length - 1]) / 2;
+      const segs = mvFeedLines(xs, cx, 130, 78).map((d) => {
+        const m = /^M([\d.]+) 50(?: V([\d.]+) H([\d.]+))? V78$/.exec(d)!, a = Number(m[1]);
+        if (!m[2]) return [[a, 50, a, 78]];
+        const y = Number(m[2]), b = Number(m[3]);
+        return [[a, 50, a, y], [Math.min(a, b), y, Math.max(a, b), y], [b, y, b, 78]];
+      });
+      expect(segs.map((s) => s[s.length - 1][0])).toEqual(xs);
+      expect(new Set(segs.map((s) => s[0][0])).size).toBe(xs.length);
+      segs.forEach((s, i) => segs.slice(i + 1).forEach((t) => {
+        for (const p of s) for (const q of t) expect(p[0] <= q[2] && q[0] <= p[2] && p[1] <= q[3] && q[1] <= p[3], `${xs}`).toBe(false);
+      }));
+    }
   });
 
   it('gives a new project\'s lone DEWA main board its earth detail in a band clear of the incomer', () => {
