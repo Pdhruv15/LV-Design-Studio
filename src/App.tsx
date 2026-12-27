@@ -1,7 +1,7 @@
 import { setProjectCables } from './calc/cableTable';
 import { pickProject } from './model/projectStore';
 import { autoCheckpoint } from './model/checkpoints';
-import { chooseProjectFile, downloadProjectFile } from './util/webApp';
+import { chooseProjectFile, downloadProjectFile, readProjectFile } from './util/webApp';
 import WebBanner from './components/WebBanner';
 import { ask as askUser, askForm, askText, ConfirmHost, tell } from './components/ConfirmDialog';
 import { CircleCheck, Files, Play, TriangleAlert, X } from 'lucide-react';
@@ -486,7 +486,8 @@ export default function App() {
     void import('./model/whatsNew').then((m) => { if (!gone) setWhatsNew(m.pendingReleases(__APP_VERSION__)); }).catch(() => undefined);
     return () => { gone = true; };
   }, []);
-  const showLatestRelease = () => void import('./model/whatsNew').then((m) => setWhatsNew(m.RELEASES.slice(0, 1))).catch(() => undefined);
+  const showReleases = (n: number) => void import('./model/whatsNew').then((m) => setWhatsNew(m.RELEASES.slice(0, n))).catch(() => undefined);
+  const showLatestRelease = () => showReleases(1);
   const closeWhatsNew = () => { markSeen(__APP_VERSION__); setWhatsNew([]); };
   // Design CAD → Output: the dialog open, and the sheet Plot acts on (the open sheet, or the layout's on its paper).
   const [outputDlg, setOutputDlg] = useState<OutputDialog | null>(null);
@@ -1127,6 +1128,32 @@ export default function App() {
     } catch (e) {
       setStatus(`Could not open the project: ${e instanceof Error ? e.message : String(e)}`);
     }
+  }
+
+  /** Design CAD from the start screen: on the open project, or on a blank one while only the start-up sample is loaded. */
+  function onWorkingProject(then: () => void) {
+    if (project.id === opening.id && !currentFile && !dirty) loadIntoApp(applyDefaults(applyParameters(newProject('Untitled project'), db), prefs), undefined, 'New project — Save gives it a name');
+    then();
+  }
+
+  /** A file dropped on the start screen: a project opens as from Open project…, a DWG / DXF plan opens in Design CAD. */
+  async function openDropped(f: File) {
+    const plan = /\.(dwg|dxf)$/i.test(f.name);
+    if (!plan && !/\.(lvds|json)$/i.test(f.name)) { setStatus(`${f.name} was not opened: drop a project (.lvds) or a DWG / DXF floor plan.`); return; }
+    try {
+      const desktop = window.lvds?.projects?.openDropped;
+      if (plan) onWorkingProject(() => undefined);
+      if (desktop) { if (!await desktop(f)) setStatus(`${f.name} could not be opened from there. Use Open project… instead.`); return; }
+      if (plan) {
+        const v = await openDrawing(f.name, new Uint8Array(await f.arrayBuffer()));
+        cadRef.current.open(v);
+        setViewRef.current('cad');
+        setStatus(`${v.file} opened`);
+        return;
+      }
+      const r = await readProjectFile(f);
+      openPicked({ data: r.project, from: r.name });
+    } catch (e) { setStatus(`Could not open ${f.name}: ${e instanceof Error ? e.message : String(e)}`); }
   }
 
   /** What Open project… chose, or a .lvds opened from Finder / Explorer: a file in the projects folder, or a project from elsewhere. */
@@ -2552,6 +2579,12 @@ export default function App() {
                 onChooseFolder={chooseFolder}
                 onPick={pickAndOpen}
                 onContinue={() => setView('dashboard')}
+                onCalcs={() => setView('calculators')}
+                onCad={() => onWorkingProject(() => setView('cad'))}
+                onDatabase={() => setView('database')}
+                onHelp={() => setView('help')}
+                onReleases={() => showReleases(10)}
+                onDropFile={(f) => void openDropped(f)}
                 onCompare={compareFiles}
                 onDetails={openDetails}
                 onArchive={archiveFile}

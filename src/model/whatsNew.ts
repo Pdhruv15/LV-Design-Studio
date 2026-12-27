@@ -18,6 +18,14 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.701', date: '2026-12-27',
+    items: [
+      { title: 'A new start screen', text: 'Recent projects are at the left, with a pin to keep one at the top, a search, and a list or card layout. Continue, New project, Open project and the sample are in the middle. The full project list, with archive and trash, is behind All projects.' },
+      { title: 'Start screen: quick studies and tools in one press', text: 'Short circuit, Voltage drop and Motor starting each open the quick study on that study. Quick calcs, Design CAD and Database open from there too; Design CAD starts a blank project when none is open.' },
+      { title: 'Start screen: drop a file to open it', text: 'Drop a project (.lvds), or a DWG / DXF floor plan, anywhere on the start screen. A plan opens in Design CAD.' }
+    ]
+  },
+  {
     version: '2.700', date: '2026-12-27',
     items: [
       { title: 'Specification and Sheets: the full width of the window', text: 'The Panels list is no longer shown beside these two pages, which do not use it. It is back, with the same board picked, on the pages that work on a board.' }

@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 
 contextBridge.exposeInMainWorld('lvds', {
   settings: {
@@ -20,6 +20,8 @@ contextBridge.exposeInMainWorld('lvds', {
     emptyTrash: () => ipcRenderer.invoke('projects:emptyTrash'),
     pick: () => ipcRenderer.invoke('projects:pick'),
     takePending: () => ipcRenderer.invoke('projects:takePending'),
+    // Only a file the person dropped has a path here: the page hands over the File, never a path of its own.
+    openDropped: (file) => ipcRenderer.invoke('projects:openDropped', webUtils.getPathForFile(file)),
     onPending: (cb) => {
       const listener = () => cb();
       ipcRenderer.on('projects:pending', listener);

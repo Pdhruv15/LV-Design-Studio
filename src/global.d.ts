@@ -31,6 +31,8 @@ declare global {
         pick: () => Promise<{ file?: string; data?: unknown; from?: string; plan?: Uint8Array } | null>;
         /** The next project opened from Finder / Explorer (a .lvds double-clicked), as pick answers; null when there is none. */
         takePending?: () => Promise<{ file?: string; data?: unknown; from?: string; plan?: Uint8Array } | null>;
+        /** A file dropped on the start screen: queued like one opened from Finder / Explorer; false when it is neither a project nor a drawing. */
+        openDropped?: (file: File) => Promise<boolean>;
         /** Called when a project is opened from Finder / Explorer while the app runs; returns the unsubscribe. */
         onPending?: (cb: () => void) => () => void;
       };
