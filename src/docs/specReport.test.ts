@@ -349,3 +349,56 @@ describe('specification — inline formatting, justify and bullets in the export
     expect(xml).toMatch(/<w:ind w:left="1810" w:hanging="480"\/>[\s\S]*?Sub-bullet\./);
   });
 });
+
+describe('specification — live clause references in PDF and Word', () => {
+  const refDoc: SpecDoc = { title: 'Spec', setup: { cover: { on: false }, contents: { on: false } }, sections: [
+    { id: 'S1', title: 'General', included: true, clauses: [
+      { id: 'C1', kind: 'clause', text: 'See {{ref.C2}} and {{ref.C2.no}}.' },
+      { id: 'C2', kind: 'clause', text: 'Target clause.' }
+    ] }
+  ] };
+
+  it('resolved references print as plain text in PDF and Word with no warning box, staying black-and-white', async () => {
+    const html = buildSpecHtml(sampleProject, refDoc);
+    expect(html).toContain('<span>1.1</span><span>See clause 1.2 and 1.2.</span>');
+    expect(html).not.toContain('REFERENCE REQUIRED');
+    expect(html).not.toContain('class="missing"');
+    expect(html.match(/#[0-9a-f]{3,6}\b/gi)!.every((c) => /^#000$/i.test(c))).toBe(true);
+    const { default: JSZip } = await import('jszip');
+    const xml = await (await JSZip.loadAsync(await Packer.toBuffer(buildSpecDocx(sampleProject, refDoc)))).file('word/document.xml')!.async('string');
+    expect(xml).toContain('clause 1.2');
+    expect(xml).not.toContain('REFERENCE REQUIRED');
+  });
+
+  it('broken references print as bold underlined REFERENCE REQUIRED with a summary line after DATA REQUIRED (and alone when none missing)', async () => {
+    const brokenOnly: SpecDoc = { title: 'Spec', setup: { cover: { on: false }, contents: { on: false } }, sections: [
+      { id: 'S1', title: 'General', included: true, clauses: [
+        { id: 'C1', kind: 'clause', text: 'Bad {{ref.GONE}} and {{ref.GONE.no}}.' },
+        { id: 'C2', kind: 'clause', text: 'Also {{ref.NOPE}}.' }
+      ] }
+    ] };
+    expect(missingList(specView(brokenOnly, sampleProject))).toEqual([]);
+    const htmlOnly = buildSpecHtml(sampleProject, brokenOnly);
+    expect(htmlOnly).toContain('<span class="req">REFERENCE REQUIRED</span>');
+    expect(htmlOnly).toContain('<div class="missing"><b>REFERENCE REQUIRED</b> — a clause it refers to is not in this specification: 1.1, 1.2.</div>');
+    expect(htmlOnly).not.toContain('DATA REQUIRED');
+
+    const { default: JSZip } = await import('jszip');
+    const xmlOnly = await (await JSZip.loadAsync(await Packer.toBuffer(buildSpecDocx(sampleProject, brokenOnly)))).file('word/document.xml')!.async('string');
+    expect(xmlOnly).toMatch(/<w:b\/>[\s\S]*?<w:u w:val="single"\/>[\s\S]*?REFERENCE REQUIRED/);
+    expect(xmlOnly).toContain(' — a clause it refers to is not in this specification: 1.1, 1.2.');
+
+    // With both missing data and broken references: REFERENCE REQUIRED summary comes right after DATA REQUIRED
+    const both: SpecDoc = { ...brokenOnly, sections: [{ ...brokenOnly.sections[0], clauses: [
+      { id: 'C1', kind: 'clause', text: 'Doc {{doc.number}} and {{ref.GONE}}.' },
+      brokenOnly.sections[0].clauses[1]
+    ] }] };
+    const htmlBoth = buildSpecHtml(sampleProject, both);
+    const dataIdx = htmlBoth.indexOf('<div class="missing"><b>DATA REQUIRED</b>');
+    const refIdx = htmlBoth.indexOf('<div class="missing"><b>REFERENCE REQUIRED</b>');
+    expect(dataIdx).toBeGreaterThan(-1);
+    expect(refIdx).toBeGreaterThan(dataIdx);
+    const xmlBoth = await (await JSZip.loadAsync(await Packer.toBuffer(buildSpecDocx(sampleProject, both)))).file('word/document.xml')!.async('string');
+    expect(xmlBoth.indexOf('REFERENCE REQUIRED')).toBeGreaterThan(xmlBoth.indexOf('DATA REQUIRED'));
+  });
+});

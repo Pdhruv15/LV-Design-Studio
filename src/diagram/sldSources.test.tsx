@@ -5,6 +5,7 @@ import SystemDiagram from '../components/SystemDiagram';
 import { sampleProject } from '../data/sampleProject';
 import { evaluateProject } from '../calc/electrical';
 import { legendEntries } from './IecSymbols';
+import { SYM_SCALE } from './symbolLibrary';
 import { ChangeoverIncomers } from './ChangeoverSym';
 import type { Feeder, Project } from '../types';
 
@@ -69,6 +70,14 @@ describe('SLD sources, instruments and relays from the symbol library', () => {
     const fp = host.querySelector('[data-lv-id="feeder:MCC-FP"]')!;
     expect(texts(fp)).toContain('RCCB'); // the ELCB unit's box carries the written word
     expect(fp.querySelectorAll('[data-sym="cbct"]')).toHaveLength(1); // core-balance CT on the cable
+  });
+
+  it('draws the ATS with both supplies named in full, its line mask in the paper colour and the generator at source size', () => {
+    const g = host.querySelector('g.standby')!;
+    expect(texts(g).join(' ')).toContain('NORMAL SUPPLY EMERGENCY SUPPLY');
+    expect(texts(g)).toContain('250 kVA');
+    expect(g.querySelector('.bg-fill')!.closest('.acc')).not.toBeNull(); // unstyled it prints black
+    expect(g.querySelector('[data-sym="gen"]')!.getAttribute('data-sym-s')).toBe(String(SYM_SCALE.source));
   });
 
   it('lists the same library symbols in the legend', () => {

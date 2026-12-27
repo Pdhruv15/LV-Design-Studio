@@ -18,10 +18,32 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.680', date: '2026-12-27',
+    version: '2.682', date: '2026-12-27',
+    items: [
+      { title: 'SLD sheets: a long busbar goes on in a second row', text: 'The sheet of one board whose ways do not fit its paper in one row (A3 on Auto) draws the busbar in rows, joined by a dashed link that names the ways it goes on to. Its supply stands on the centre of the busbar. Boards that fit keep one row, and sheets already issued keep their drawing.' },
+      { title: 'System diagram: a new ATS symbol', text: 'Two switches with a mechanical interlock in a dotted box, marked NORMAL SUPPLY and EMERGENCY SUPPLY in full. It comes from the symbol library, so every SLD and legend shows it.' },
+      { title: 'System diagram: larger generator', text: 'The generator is drawn at the size of a source, and on a board fed from another sheet it stands level with the feed flag. The black block behind the ATS on printed sheets is gone.' }
+    ]
+  },
+  {
+    version: '2.681', date: '2026-12-27',
     items: [
       { title: 'SLD sheets: a busbar riser goes up through the floors', text: 'The sheet of a panel that feeds a busbar riser has the panel at the foot and the riser going up from it, floor by floor, with levels, fire barriers, tap-off units and floor boards. When the height is used it goes on in the next column, joined by a dashed link. About 20 floors fit on A3 and 30 on A2. The devices come from the symbol library. A sheet that also draws another board in full, and sheets issued before, keep their drawing.' },
       { title: 'SLD sheets: riser load beside the drawing', text: 'The side column of a busbar riser sheet lists its connected load, diversity, maximum demand, current and busway loading.' }
+    ]
+  },
+  {
+    version: '2.680', date: '2026-12-27',
+    items: [
+      { title: 'Specification: clause references', text: 'The References tab beside Sections, or Clause reference on the Insert tab, puts in “clause 4.2.1”, “Table 1” or “section 4”, and the number follows when clauses move, on the page, in the PDF and in the Word file. Find the clause by its number or words. If the clause is deleted or its section is not included, the place prints REFERENCE REQUIRED and Check specification lists it. Export Word and Export PDF are now on the File, Specification and Review tabs only.' }
+    ]
+  },
+  {
+    version: '2.679', date: '2026-12-27',
+    items: [
+      { title: 'System diagram: one RMU tag for its transformers', text: 'On the LV tab, transformers standing side by side on the same RMU share one “From RMU” tag, each on its own cable from the tag. Each had a tag of its own before.' },
+      { title: 'System diagram: the busbar runs the full width of its panel', text: 'It stopped short of the frame on the right, where its rating ends. It now ends as close to the frame on the right as on the left.' },
+      { title: 'System diagram: clearer earthing at a main board with no outgoing ways', text: 'The earth pits stand further from the board’s dashed frame, and the main earthing terminal (MET) is a shorter bar, clear of the incomer, so it no longer looks like a cut busbar.' }
     ]
   },
   {

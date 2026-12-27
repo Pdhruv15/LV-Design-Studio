@@ -365,6 +365,9 @@ export function layoutSystem(project: Project, extraY = 0, opts: LayoutOptions =
     if (opts.frames && !node.terminal) {
       const x2 = Math.max(node.busX2 + FRAME_OUT, hasBusSpd(board) ? node.busX2 + spdReach(board) + FRAME_PAD : -Infinity, genX !== undefined ? genX + CO_GEN_REACH : -Infinity, reach + FRAME_PAD, x + incomerReach(whole, board) + FRAME_PAD, nameBoxRight(node) ? x + nameBoxDx(whole, board) + nameBoxNeed(board) + FRAME_PAD : -Infinity);
       node.frame = { x1: node.busX1 - FRAME_OUT, x2 };
+      // The busbar runs the panel's full width, as far from the frame on the right as on the left; a surge device on its
+      // end keeps room for its text. A changeover's ends at its generator incomer.
+      if (!co) node.busX2 = Math.max(node.busX2, x2 - (hasBusSpd(board) ? spdReach(board) + FRAME_PAD : FRAME_OUT));
       right = Math.max(right, x2 + FRAME_INSET);
       frameEnd[depth] = x2;
     } else if (end) frameEnd[depth] = x + end.right;

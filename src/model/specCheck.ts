@@ -1,6 +1,7 @@
 import { boardVoltageV } from '../calc/boardVoltage';
 import type { Board, Project } from '../types';
 import { lineText, specFields, specView, withClause, withSectionIncluded, type SpecDoc, type SpecField, type SpecSection, type SpecView } from './specDoc';
+import { refTarget } from './specRefs';
 import { generatorsOf, mvVoltagesOf, num, transformersOf, txt, upsOf } from './specEquipment';
 import { applyMatch, matchProject, type MatchKey, type MatchRow } from './specScope';
 import { txTags } from './transformers';
@@ -8,7 +9,7 @@ import { txTags } from './transformers';
 /** Checks the specification against the project without changing it: typed values that no equipment of that kind in
  * the project has, missing project values and schedules, and sections that do not match the project's equipment. */
 
-export type CheckKind = 'different' | 'missing' | 'section';
+export type CheckKind = 'different' | 'missing' | 'reference' | 'section';
 export interface CheckFix { label: string; apply: (doc: SpecDoc) => SpecDoc }
 export interface CheckItem { id: string; kind: CheckKind; ref: string; sectionId?: string; clauseId?: string; found: string; typed?: string; fix?: CheckFix }
 
@@ -355,14 +356,30 @@ export function specCheck(doc: SpecDoc, p: Project, view?: SpecView, rows?: Matc
     }
   }
 
-  // 2. Missing data — walked through view.blocks to match view.missing in order and count
+  // 2. Missing data and broken references — walked through view.blocks to match view.missing in order and count
   const missing: CheckItem[] = [];
+  const reference: CheckItem[] = [];
+  const excludedById = new Map<string, SpecSection>();
+  for (const s of doc.sections) {
+    if (s.included) continue;
+    excludedById.set(s.id, s);
+    for (const c of s.clauses) excludedById.set(c.id, s);
+  }
   let mi = 0;
   for (const b of v.blocks) {
     for (const l of b.lines) {
-      let occ = 0;
+      let occ = 0, rocc = 0;
       for (const r of l.runs) {
         if ('field' in r && r.value === undefined) {
+          if (r.ref) {
+            const ref = l.ref || b.no;
+            const target = refTarget(r.field);
+            const unticked = target ? excludedById.get(target.id) : undefined;
+            reference.push(unticked
+              ? { id: `reference:${b.id}:${l.id}:${rocc++}`, kind: 'reference', ref, sectionId: b.id, clauseId: l.id, found: `It refers to a clause of ${unticked.title}, which is not included.`, fix: { label: 'Tick section', apply: (d) => withSectionIncluded(d, unticked.id, true) } }
+              : { id: `reference:${b.id}:${l.id}:${rocc++}`, kind: 'reference', ref, sectionId: b.id, clauseId: l.id, found: 'The clause it refers to was deleted or is not included.' });
+            continue;
+          }
           const m = v.missing[mi++];
           const ref = (m?.clauseNo || l.ref) || b.no;
           const label = m?.label ?? r.label;
@@ -406,5 +423,5 @@ export function specCheck(doc: SpecDoc, p: Project, view?: SpecView, rows?: Matc
     };
   });
 
-  return [...different, ...missing, ...section];
+  return [...different, ...missing, ...reference, ...section];
 }

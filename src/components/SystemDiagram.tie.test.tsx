@@ -6,6 +6,7 @@ import { sampleProject } from '../data/sampleProject';
 import { evaluateProject } from '../calc/electrical';
 import { applyDrop, removeTie, TIE_OPERATION, tieRatings, updateTie } from '../model/sldEdit';
 import type { Project } from '../types';
+import { textWidth } from '../diagram/panelLabels';
 
 const noop = () => {};
 const tied = (): Project => {
@@ -23,6 +24,18 @@ const coupler = (p: Project) => {
 };
 
 describe('bus coupler: normally open or closed', () => {
+  it('stands past the left panel\'s frame, its label clear of that panel\'s busbar rating', () => {
+    const { g } = coupler(tied());
+    const host = g.closest('.sysdiag')!;
+    const n = (el: Element, a: string) => Number(el.getAttribute(a));
+    const sym = g.querySelector('rect.sym')!, label = g.querySelector('text.b')!;
+    const left = [...host.querySelectorAll('.panel-frame .frame-ln')].filter((f) => n(f, 'x') < n(sym, 'x')).sort((a, b) => n(b, 'x') - n(a, 'x'))[0];
+    expect(n(left, 'x') + n(left, 'width')).toBeLessThan(n(sym, 'x'));
+    const rating = [...host.querySelectorAll('.bd[data-lv-id="board:MDB-1"] .bus-t')];
+    expect(rating.length).toBeGreaterThan(0);
+    for (const t of rating) expect(n(t, 'x')).toBeLessThan(n(label, 'x') - textWidth(label.textContent!, 12, true) / 2);
+  });
+
   it('updateTie sets the operation and rating; open drops the flag', () => {
     const p = tied();
     const closed = updateTie(p, 'BC-1', { closed: true, ratingA: 2000 });

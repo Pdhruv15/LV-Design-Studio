@@ -1,6 +1,6 @@
 import { ShadingType, AlignmentType, BorderStyle, Bookmark, Document, ImportedXmlComponent, LeaderType, PageReference, Footer, Header, HeadingLevel, ImageRun, Packer, PageNumber, PageOrientation, Paragraph, TabStopType, Table, TableCell, TableRow, TextRun, WidthType, type ParagraphChild } from 'docx';
 import { changeRows, deletedBySection, marksOf, specChanges } from '../model/specRevisions';
-import { slotRuns, specAnchor, specContents, specFields, specRevisionRows, specSetup, specStamp, specView, SPEC_PAPER_MM, type SpecDoc, type SpecLine, type SpecPage, type SpecRun } from '../model/specDoc';
+import { missingText, slotRuns, specAnchor, specContents, specFields, specRevisionRows, specSetup, specStamp, specView, SPEC_PAPER_MM, type SpecDoc, type SpecLine, type SpecPage, type SpecRun } from '../model/specDoc';
 import type { Project } from '../types';
 import { missingList, specInfoRows, wideTable } from './specReport';
 import { fmtDate } from '../util/format';
@@ -17,7 +17,7 @@ const runStyle = (r: SpecRun, more: { bold?: boolean; italics?: boolean; size?: 
   ...more, ...(r.b ? { bold: true } : {}), ...(r.i ? { italics: true } : {}), ...(r.u ? { underline: {} } : {})
 });
 const runs = (l: SpecLine, more: { bold?: boolean; italics?: boolean; size?: number; shading?: { type: (typeof ShadingType)[keyof typeof ShadingType]; fill: string; color: string } } = {}) =>
-  l.runs.map((r) => ('text' in r ? new TextRun({ text: r.text, ...runStyle(r, more) }) : r.value !== undefined ? new TextRun({ text: r.value, ...runStyle(r, more) }) : new TextRun({ text: `DATA REQUIRED: ${r.label}`, bold: true, underline: {} })));
+  l.runs.map((r) => ('text' in r ? new TextRun({ text: r.text, ...runStyle(r, more) }) : r.value !== undefined ? new TextRun({ text: r.value, ...runStyle(r, more) }) : new TextRun({ text: missingText(r), bold: true, underline: {} })));
 
 const TWIP = 1440 / 25.4; // twips per mm
 const NONE = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
@@ -103,6 +103,10 @@ export function buildSpecDocx(project: Project, doc: SpecDoc): Document {
   }
   if (missing.length) {
     body.push(new Paragraph({ pageBreakBefore: setup.cover.on && !entries.length, spacing: { before: 300 }, children: [new TextRun({ text: 'DATA REQUIRED', bold: true }), new TextRun(` — the project has no value for: ${missing.map((x) => `${x.label} (${x.clauses.join(', ')})`).join('; ')}.`)] }));
+  }
+  const brokenClauses = [...new Set(v.broken.map((x) => x.clauseNo || `section ${x.sectionNo}`))];
+  if (brokenClauses.length) {
+    body.push(new Paragraph({ pageBreakBefore: setup.cover.on && !entries.length && !missing.length, spacing: { before: 300 }, children: [new TextRun({ text: 'REFERENCE REQUIRED', bold: true }), new TextRun(` — a clause it refers to is not in this specification: ${brokenClauses.join(', ')}.`)] }));
   }
   const marked = setup.contents.on && setup.contents.headings;
   // What changed against the revision before, shown as chosen: grey shading (highlight), a box round the line (Word

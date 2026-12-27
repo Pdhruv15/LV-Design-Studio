@@ -7,6 +7,7 @@ import { currentRevision, revisionStamp } from './revisions';
 import { equipmentFields, num as n, txt as t } from './specEquipment';
 import { SCHEDULE_NAMES, scheduleRows } from './specSchedules';
 import { cleanMarks, moveMarks } from './specFormat';
+import { DEAD_REF, refTarget, usedIds } from './specRefs';
 import { mainBoards } from './transformers';
 
 /** The project specification (Specification page): sections of numbered clauses whose values come from the
@@ -126,20 +127,25 @@ export function specFields(p: Project, doc: SpecDoc | undefined = p.spec): SpecF
 
 // ---- showing the specification
 
-export type SpecRun = ({ text: string } | { field: string; label: string; value?: string }) & { b?: true; i?: true; u?: true };
+export type SpecRun = ({ text: string } | { field: string; label: string; value?: string; ref?: true }) & { b?: true; i?: true; u?: true };
 /** `no`: the number printed on the line; `ref`: how the line is named elsewhere (an item is "2.1.1 a)"). */
 /** `label`: "Table 1" or "Figure 2" for a table or picture, numbered through the document; its `runs` are the caption. */
 export interface SpecLine { id: string; kind: SpecKind; no: string; ref: string; level: number; breakBefore: boolean; runs: SpecRun[]; bullet?: true; justify?: true; label?: string; table?: Required<SpecTable>; live?: { kind: SpecScheduleKind; missing: boolean }; image?: SpecImage & { widthPct: number } }
 /** `heading`: the block's title as printed ("2 Switchboards", "Appendix A — Schedules"). */
 export interface SpecBlock { id: string; no: string; title: string; heading: string; appendix: boolean; lines: SpecLine[] }
 export interface SpecMissing { sectionNo: string; clauseNo: string; key: string; label: string }
-export interface SpecView { blocks: SpecBlock[]; missing: SpecMissing[] }
+export interface SpecBroken { sectionNo: string; clauseNo: string; sectionId: string; clauseId: string }
+export interface SpecRefTarget { text: string; no: string }
+export interface SpecView { blocks: SpecBlock[]; missing: SpecMissing[]; broken: SpecBroken[]; refs: Map<string, SpecRefTarget> }
+
+/** Fallback text printed for a missing project value or a broken clause reference. */
+export const missingText = (r: { label: string; ref?: true }): string => (r.ref ? 'REFERENCE REQUIRED' : `DATA REQUIRED: ${r.label}`);
 
 const FIELD = /\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g;
 /** The field keys a text uses, in order. */
 export const fieldKeys = (text: string): string[] => [...text.matchAll(FIELD)].map((m) => m[1]);
 
-function runsOf(text: string, fields: Map<string, SpecField>, marks?: SpecMark[]): SpecRun[] {
+function runsOf(text: string, fields: Map<string, SpecField>, refs: Map<string, SpecRefTarget>, marks?: SpecMark[]): SpecRun[] {
   const clean = cleanMarks(text, marks);
   const styleOf = (m: SpecMark) => ({ ...(m.b ? { b: true as const } : {}), ...(m.i ? { i: true as const } : {}), ...(m.u ? { u: true as const } : {}) });
   const styleAt = (pos: number) => {
@@ -165,9 +171,16 @@ function runsOf(text: string, fields: Map<string, SpecField>, marks?: SpecMark[]
   let at = 0;
   for (const m of text.matchAll(FIELD)) {
     if (m.index! > at) pushText(at, m.index!);
-    const f = fields.get(m[1]);
-    // A field the app does not know stays in the text as the engineer wrote it, marked as missing.
-    out.push({ field: m[1], label: f?.label ?? m[1], ...(f?.value !== undefined ? { value: f.value } : {}), ...styleAt(m.index!) });
+    const rt = refTarget(m[1]);
+    if (rt) {
+      const target = rt.id === DEAD_REF ? undefined : refs.get(rt.id);
+      const value = target ? (rt.noOnly ? target.no : target.text) : undefined;
+      out.push({ field: m[1], ref: true, label: value ?? 'Reference', ...(value !== undefined ? { value } : {}), ...styleAt(m.index!) });
+    } else {
+      const f = fields.get(m[1]);
+      // A field the app does not know stays in the text as the engineer wrote it, marked as missing.
+      out.push({ field: m[1], label: f?.label ?? m[1], ...(f?.value !== undefined ? { value: f.value } : {}), ...styleAt(m.index!) });
+    }
     at = m.index! + m[0].length;
   }
   if (at < text.length) pushText(at, text.length);
@@ -183,17 +196,23 @@ const levelOf = (c: SpecClause): number => Math.min(maxLevel(c.kind), Math.max(i
 /** The included sections, numbered — sections 1, 2 …, headings 2.1, 2.2 …, clauses under the heading above them
  * (2.1.1, or 2.1 before any heading), sub-headings in the same run as those clauses (2.1.3, its clauses 2.1.3.1),
  * items a), b) … and i), ii) … — then the appendices A, B …
- * numbered the same way (A.1, A.1.1); every field filled from the project, and the list of fields that have no value. */
-export function specView(doc: SpecDoc, p: Project): SpecView {
+ * numbered the same way (A.1, A.1.1); every field filled from the project, and the list of fields that have no value.
+ * `refs`: when given (for an excluded section viewed on its own), resolve references only against this map. */
+export function specView(doc: SpecDoc, p: Project, refs?: Map<string, SpecRefTarget>): SpecView {
   const fields = new Map(specFields(p, doc).map((f) => [f.key, f]));
-  const blocks: SpecBlock[] = [], missing: SpecMissing[] = [];
+  const blocks: SpecBlock[] = [], missing: SpecMissing[] = [], broken: SpecBroken[] = [];
+  const ownRefs = new Map<string, SpecRefTarget>();
+  const pending: { block: SpecBlock; items: { line: SpecLine; cl: SpecClause; liveMissing?: string }[] }[] = [];
   let s = 0, ap = 0, tn = 0, fn = 0;
   const included = doc.sections.filter((x) => x.included);
+  // Pass 1: number every included section and line first so forward clause references can resolve.
   for (const sec of [...included.filter((x) => !x.appendix), ...included.filter((x) => x.appendix)]) {
     const no = sec.appendix ? letters(++ap).toUpperCase() : String(++s);
+    ownRefs.set(sec.id, { text: sec.appendix ? `Appendix ${no}` : `section ${no}`, no });
     // h: the heading the line is under (0: none yet); h2: its sub-heading (0: none). A heading and a clause that
     // stand side by side share one run of numbers (t under the section, k under a heading), so no number is used twice.
     let h = 0, h2 = 0, t = 0, k = 0, c = 0, a = 0, r = 0, clauseNo = '';
+    const items: { line: SpecLine; cl: SpecClause; liveMissing?: string }[] = [];
     const lines: SpecLine[] = sec.clauses.map((cl) => {
       const level = levelOf(cl), bullet = isBullet(cl);
       let num = '', ref = '';
@@ -207,24 +226,42 @@ export function specView(doc: SpecDoc, p: Project): SpecView {
         else if (level === 1) { num = `${letters(++a)})`; r = 0; ref = `${clauseNo} ${num}`.trim(); }
         else { num = `${roman(++r)})`; ref = `${clauseNo}${a ? ` ${letters(a)})` : ''} ${num}`.trim(); }
       } else ref = cl.kind === 'table' && (cl.table || cl.schedule) ? `Table ${tn + 1}` : cl.kind === 'image' && cl.image ? `Figure ${fn + 1}` : clauseNo;
-      const runs = runsOf(cl.text, fields, cl.marks);
-      for (const x of runs) if ('field' in x && x.value === undefined) missing.push({ sectionNo: no, clauseNo: ref, key: x.field, label: x.label });
       const live = cl.kind === 'table' && cl.schedule ? scheduleRows(p, cl.schedule) : undefined;
-      if (live?.missing !== undefined) { const label = cl.schedule!.kind === 'sheet' ? `Sheet ${cl.schedule!.sheetName ?? ''}`.trim() : SCHEDULE_NAMES[cl.schedule!.kind]; missing.push({ sectionNo: no, clauseNo: ref, key: `schedule.${cl.schedule!.kind}`, label }); }
+      const liveMissing = live?.missing !== undefined ? (cl.schedule!.kind === 'sheet' ? `Sheet ${cl.schedule!.sheetName ?? ''}`.trim() : SCHEDULE_NAMES[cl.schedule!.kind]) : undefined;
       const block = live ? { label: `Table ${++tn}`, live: { kind: cl.schedule!.kind, missing: live.missing !== undefined }, table: live.missing !== undefined ? { rows: [[`DATA REQUIRED: ${live.missing}`]], header: false } : { rows: live.rows, header: true } }
         : cl.kind === 'table' && cl.table ? { label: `Table ${++tn}`, table: { rows: cl.table.rows, header: cl.table.header ?? true } }
         : cl.kind === 'image' && cl.image ? { label: `Figure ${++fn}`, image: { ...cl.image, widthPct: Math.min(100, Math.max(10, cl.image.widthPct ?? 60)) } } : {};
       const fmt = { ...(bullet ? { bullet: true as const } : {}), ...((cl.kind === 'clause' || cl.kind === 'note') && cl.align === 'justify' ? { justify: true as const } : {}) };
-      return { id: cl.id, kind: cl.kind, no: num, ref, level, breakBefore: !!cl.breakBefore, runs, ...fmt, ...block };
+      const line: SpecLine = { id: cl.id, kind: cl.kind, no: num, ref, level, breakBefore: !!cl.breakBefore, runs: [], ...fmt, ...block };
+      if ((cl.kind === 'heading' || (cl.kind === 'clause' && !bullet)) && ref) ownRefs.set(cl.id, { text: `clause ${ref}`, no: ref });
+      else if (line.label && (line.table || line.image)) ownRefs.set(cl.id, { text: line.label, no: line.label.slice(line.label.indexOf(' ') + 1) });
+      items.push({ line, cl, ...(liveMissing !== undefined ? { liveMissing } : {}) });
+      return line;
     });
-    blocks.push({ id: sec.id, no, title: sec.title, heading: sec.appendix ? `Appendix ${no} — ${sec.title}` : `${no} ${sec.title}`, appendix: !!sec.appendix, lines });
+    const blk: SpecBlock = { id: sec.id, no, title: sec.title, heading: sec.appendix ? `Appendix ${no} — ${sec.title}` : `${no} ${sec.title}`, appendix: !!sec.appendix, lines };
+    blocks.push(blk);
+    pending.push({ block: blk, items });
   }
-  return { blocks, missing };
+  // Pass 2: fill runs, missing data and broken references in document order.
+  const refMap = refs ?? ownRefs;
+  for (const { block: b, items } of pending) {
+    for (const { line: l, cl, liveMissing } of items) {
+      l.runs = runsOf(cl.text, fields, refMap, cl.marks);
+      for (const x of l.runs) {
+        if ('field' in x && x.value === undefined) {
+          if (x.ref) broken.push({ sectionNo: b.no, clauseNo: l.ref, sectionId: b.id, clauseId: l.id });
+          else missing.push({ sectionNo: b.no, clauseNo: l.ref, key: x.field, label: x.label });
+        }
+      }
+      if (liveMissing !== undefined) missing.push({ sectionNo: b.no, clauseNo: l.ref, key: `schedule.${cl.schedule!.kind}`, label: liveMissing });
+    }
+  }
+  return { blocks, missing, broken, refs: refMap };
 }
 /** The caption of a table or picture as printed: "Table 1 — caption", or the label alone. */
 export const captionText = (l: SpecLine): string => { const c = lineText(l).trim(); return c ? `${l.label} — ${c}` : l.label ?? ''; };
-/** A line as plain text, fields filled in (DATA REQUIRED where the project has no value). */
-export const lineText = (l: Pick<SpecLine, 'runs'>): string => l.runs.map((r) => ('text' in r ? r.text : r.value ?? `DATA REQUIRED: ${r.label}`)).join('');
+/** A line as plain text, fields filled in (DATA REQUIRED or REFERENCE REQUIRED where missing). */
+export const lineText = (l: Pick<SpecLine, 'runs'>): string => l.runs.map((r) => ('text' in r ? r.text : r.value ?? missingText(r))).join('');
 
 // ---- document information and page setup
 
@@ -303,7 +340,7 @@ export const fieldUses = (doc: SpecDoc, key: string): number => doc.sections.red
 // ---- editing: every edit returns a new document, so one edit is one undo step
 
 const nextId = (doc: SpecDoc, prefix: string): string => {
-  const used = new Set(doc.sections.flatMap((s) => [s.id, ...s.clauses.map((c) => c.id)]));
+  const used = usedIds(doc);
   let i = used.size + 1;
   while (used.has(`${prefix}${i}`)) i++;
   return `${prefix}${i}`;

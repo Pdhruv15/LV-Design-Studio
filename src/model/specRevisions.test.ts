@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { sampleProject } from '../data/sampleProject';
-import { specFields, specRevisionRows, specStamp, specView, type SpecDoc, type SpecSection } from './specDoc';
+import * as specDocMod from './specDoc';
+import { addClause, removeClause, specFields, specRevisionRows, specStamp, specView, withSectionIncluded, type SpecDoc, type SpecSection } from './specDoc';
 import { changeRows, changedSinceIssue, issueRevision, marksOf, nextRevisionId, revisionIdError, snapshot, specChanges, withdrawLast, withMarks, SPEC_MARKS } from './specRevisions';
 
 const sec = (clauses: SpecSection['clauses']): SpecSection => ({ id: 'S1', title: 'Boards', included: true, clauses });
@@ -340,5 +341,78 @@ describe('specification revisions — formatting and bullets', () => {
     ] };
     const rows = changeRows(moved, specView(moved, sampleProject));
     expect(rows.map((r) => `${r.ref} | ${r.what} | ${r.text}`)).toEqual(['2.2 | Moved | moved from 1.1.2']);
+  });
+});
+
+describe('specification revisions — live clause references', () => {
+  const refDoc: SpecDoc = { title: 'Spec', sections: [
+    sec([
+      { id: 'C1', kind: 'clause', text: 'First.' },
+      { id: 'C2', kind: 'clause', text: 'See {{ref.C3}} and {{ref.C3.no}}.' },
+      { id: 'C3', kind: 'clause', text: 'Target.' }
+    ]),
+    { id: 'S2', title: 'Extra', included: false, clauses: [{ id: 'K1', kind: 'clause', text: 'Off.' }] }
+  ] };
+
+  it('keeps resolved reference values on issue, omits broken ones, and flags renumbered/broken references as Value changed', () => {
+    const withBroken: SpecDoc = { ...refDoc, sections: [
+      sec([...refDoc.sections[0].clauses, { id: 'C4', kind: 'clause', text: 'Off {{ref.K1}}.' }]),
+      refDoc.sections[1]
+    ] };
+    const issued = issueRevision(withBroken, { id: 'A', description: 'Issued' }, d1, sampleProject);
+    expect(issued.revisions![0].values).toEqual({ 'ref.C3': 'clause 1.3', 'ref.C3.no': '1.3' });
+    expect('ref.K1' in issued.revisions![0].values!).toBe(false);
+
+    // Inserting a clause before C3 renumbers C3 from 1.3 to 1.4 -> C2 is Value changed
+    const inserted = addClause(issued, 'S1', 'clause', 'Before target.', 'C2');
+    const ch = specChanges(inserted, sampleProject);
+    expect(ch.lines.get('C2')).toBe('value');
+    expect(ch.values.get('C2')).toEqual([
+      { key: 'ref.C3', label: 'Reference', was: 'clause 1.3', now: 'clause 1.4' },
+      { key: 'ref.C3.no', label: 'Reference', was: '1.3', now: '1.4' }
+    ]);
+    const rows = changeRows(inserted, specView(inserted, sampleProject), ch, sampleProject);
+    expect(rows.find((r) => r.what === 'Value changed')).toMatchObject({
+      ref: '1.2', text: 'Reference: clause 1.3 → clause 1.4; Reference: 1.3 → 1.4'
+    });
+
+    // Deleting C3 breaks the reference -> shows REFERENCE REQUIRED, not DATA REQUIRED
+    const broken = removeClause(issued, 'S1', 'C3');
+    const chBroken = specChanges(broken, sampleProject);
+    const brokenRows = changeRows(broken, specView(broken, sampleProject), chBroken, sampleProject);
+    expect(brokenRows.find((r) => r.what === 'Value changed')!.text).toBe('Reference: clause 1.3 → REFERENCE REQUIRED; Reference: 1.3 → REFERENCE REQUIRED');
+
+    // Ticking S2 heals ref.K1 -> REFERENCE REQUIRED → clause 2.1
+    const healed = withSectionIncluded(issued, 'S2', true);
+    const chHealed = specChanges(healed, sampleProject);
+    const healedRows = changeRows(healed, specView(healed, sampleProject), chHealed, sampleProject);
+    expect(healedRows.find((r) => r.what === 'Value changed')!.text).toBe('Reference: REFERENCE REQUIRED → clause 2.1');
+  });
+
+  it('shows [reference] in brief() for deleted clauses, and computes specView at most once (never without references)', () => {
+    const issued = issueRevision(refDoc, { id: 'A', description: 'Issued' }, d1, sampleProject);
+    const dropped = removeClause(issued, 'S1', 'C2');
+    const delRow = changeRows(dropped, specView(dropped, sampleProject), undefined, sampleProject).find((r) => r.what === 'Deleted')!;
+    expect(delRow.text).toBe('See [reference] and [reference].');
+
+    const spy = vi.spyOn(specDocMod, 'specView');
+    try {
+      // Document without references: values have no ref keys and specView is never called
+      const plainIssued = issueRevision(base, { id: 'A', description: 'Issued' }, d1, sampleProject);
+      expect(Object.keys(plainIssued.revisions![0].values!).some((k) => k.startsWith('ref.'))).toBe(false);
+      changedSinceIssue(plainIssued, sampleProject);
+      specChanges(plainIssued, sampleProject);
+      expect(spy).not.toHaveBeenCalled();
+
+      // Document with references: specChanges computes specView at most once per call
+      spy.mockClear();
+      specChanges(issued, sampleProject);
+      expect(spy).toHaveBeenCalledTimes(1);
+      spy.mockClear();
+      specChanges(addClause(issued, 'S1', 'clause', 'More.', 'C2'), sampleProject);
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

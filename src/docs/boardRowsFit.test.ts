@@ -52,10 +52,10 @@ describe('a busbar too wide for its sheet', () => {
     const bus = items.flatMap((i) => (i.type === 'line' && i.layer === 'BUSBAR' ? [i] : []));
     expect(bus).toHaveLength(2);
     expect(at(svg, 'ats').x).toBeCloseTo((bus[0].x1 + bus[0].x2) / 2, 0);
-    const flag = svg.match(/data-anchor="[^"]*"/) && [...svg.matchAll(/<path d="M([-\d.]+) ([-\d.]+)[^"]*Z"/g)].map((m) => Number(m[2]));
+    const [, top, foot] = svg.match(/d="M[\d.]+ ([\d.]+)H[\d.]+V[\d.]+L[\d.]+ ([\d.]+)L[^"]*Z"/)!.map(Number); // the flag's outline
     const gen = at(svg, 'gen');
     expect(gen.x).toBeGreaterThan(at(svg, 'ats').x);
-    if (flag?.length) expect(Math.abs(Math.min(...flag) - gen.y)).toBeLessThan(30);
+    expect(gen.y).toBeCloseTo((top + foot) / 2, 1);
     for (const t of ['NORMAL SUPPLY', 'EMERGENCY SUPPLY', 'ATS 250 A 4P', 'STANDBY GENERATOR', '500 kVA']) expect(svg, t).toContain(t);
   });
 
