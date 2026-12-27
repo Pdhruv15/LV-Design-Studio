@@ -3956,7 +3956,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
         // On the current layer (where new drawing goes) unless a tray, which stays on its own. With Erase the source
         // itself moves: a cable route stays the route of its circuit, on its layer.
         const items = r.items?.map((x, i) => (edSet.erase && i === 0 && first.cable ? { ...x, cable: first.cable, layer: first.layer }
-          : edSet.layer === 'current' && !x.tray ? { ...x, layer: DRAW_LAYER } : x));
+          : edSet.layer === 'current' && !x.tray ? { ...x, layer: curLayer } : x));
         if (!failed(r, 'OFFSET')) change(edSet.erase ? replaced(project, first, items!) : added(project, items!), `OFFSET  ${first.tray ? `Cable tray ${first.tray.widthMm} mm` : kindOf(first)} ${edSet.erase ? 'moved' : 'copied'} ${m(toM(d))} to the side${edSet.through ? ' (through the point)' : ''} · ⌘Z to undo`);
         cad.say(PROMPT.offset); return;
       }
@@ -4004,8 +4004,8 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       if (!points.length) { setPoints([at]); cad.say('STRETCH  Specify second point:'); return; }
       const [dx, dy] = [at[0] - points[0][0], at[1] - points[0][1]], [a, b] = stretchBox;
       let next = project, n = 0;
-      for (const it of sketch) { const st = stretched(it, a, b, dx, dy); if (st) { next = updateSketch(next, fileOf(), st); n += 1; } }
-      const inBox = inWindow(placed, [a[0] * f, a[1] * f], [b[0] * f, b[1] * f], false, 0);
+      for (const it of pickable) { const st = stretched(it, a, b, dx, dy); if (st) { next = updateSketch(next, fileOf(), st); n += 1; } }
+      const inBox = cad.showDevices && !re ? inWindow(shownPlaced, [a[0] * f, a[1] * f], [b[0] * f, b[1] * f], false, 0) : [];
       if (inBox.length && floor) next = moveDevices(next, inBox, new Map(inBox.map((d): [string, Pt] => [d.key, [d.x + dx * f, d.y + dy * f]])), floor.ref);
       if (!n && !inBox.length) cad.say('STRETCH  Nothing has points in the window.');
       else change(next, `STRETCH  ${n} drawn object${n === 1 ? '' : 's'}${inBox.length ? ` and ${inBox.length} device${inBox.length === 1 ? '' : 's'}` : ''} by ${m(toM(Math.hypot(dx, dy)))} · ⌘Z to undo`);
@@ -5133,7 +5133,7 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
         const s: EditSettings | undefined = c === 'T' ? { ...edSet, through: !edSet.through } : c === 'E' ? { ...edSet, erase: !edSet.erase } : c === 'L' ? { ...edSet, layer: edSet.layer === 'source' ? 'current' : 'source' } : undefined;
         if (!s) return false;
         setEdSet(s);
-        cad.say(c === 'T' ? `OFFSET  Through point: ${s.through ? 'Yes' : 'No'}` : c === 'E' ? `OFFSET  Erase source after offsetting: ${s.erase ? 'Yes' : 'No'}` : `OFFSET  Copies on the ${s.layer === 'source' ? "source object's layer" : `current layer (${DRAW_LAYER})`}`);
+        cad.say(c === 'T' ? `OFFSET  Through point: ${s.through ? 'Yes' : 'No'}` : c === 'E' ? `OFFSET  Erase source after offsetting: ${s.erase ? 'Yes' : 'No'}` : `OFFSET  Copies on the ${s.layer === 'source' ? "source object's layer" : `current layer (${curLayer})`}`);
         cad.say(editPrompt('offset', s)); return true;
       }
       if (!c || c === 'E') { cad.setTool('none'); return true; }
@@ -7187,10 +7187,10 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
   // the devices in it.
   const caught = useMemo(() => {
     if (!stretchBox) return null;
-    const [a, b] = stretchBox, f = units.factor, sk = sketch.filter((it) => stretchPoints(it, a, b).length);
-    const devs = inWindow(placed, [a[0] * f, a[1] * f], [b[0] * f, b[1] * f], false, 0);
+    const [a, b] = stretchBox, f = units.factor, sk = pickable.filter((it) => stretchPoints(it, a, b).length);
+    const devs = cad.showDevices && !re ? inWindow(shownPlaced, [a[0] * f, a[1] * f], [b[0] * f, b[1] * f], false, 0) : [];
     return sk.length + devs.length > SHADOW_MAX ? null : { sk, pts: sk.flatMap((it) => stretchPoints(it, a, b)), devs };
-  }, [stretchBox, sketch, placed, units.factor]);
+  }, [stretchBox, pickable, shownPlaced, cad.showDevices, re, units.factor]);
   // Move, Copy, Rotate, Mirror, Scale and Stretch before the click: what the click would do follows the cursor, each
   // drawn object dashed and each device as its own symbol at 45 %, for up to SHADOW_MAX objects.
   const ghostAt = (d: PlacedItem, at: Pt): CanvasDevice => ({ key: `_${d.key}`, x: at[0], y: at[1], r: d.what === 'board' && !('plan' in d.symbol && d.symbol.plan) ? rUnits * 2 : rUnits, shape: d.symbol.shape, text: d.symbol.text,
