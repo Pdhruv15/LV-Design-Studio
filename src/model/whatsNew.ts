@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.703', date: '2026-12-27',
+    items: [
+      { title: 'MV switchboard rating counts the coupler closed', text: 'With the coupler open and a source on section B, the switchboard rating is now also checked at the fault level with the coupler closed, and the design report lists those cases. A switchboard that passed before can now show an error.' }
+    ]
+  },
+  {
     version: '2.702', date: '2026-12-27',
     items: [
       { title: 'System diagram: Incomer details on or off', text: 'One switch beside Values on the SLD ribbon, also in Drawings, Drawing style: ammeters, lamps, protection, check meter, power meter, voltmeter and surge device at the main panel incomers. Off leaves the breaker with its rating and setting, and the interlock, on the screen, the sheets and the PDF. The BOQ keeps counting what the panel has. Issued sheets keep the setting they were issued with.' },
