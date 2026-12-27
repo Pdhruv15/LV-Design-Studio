@@ -5,6 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CadCanvas, { type CadToggles } from './CadCanvas';
 import { useCad, useCadDocs, type CadState } from './cadState';
 import { SNAP, type CadView } from '../../engines/cad/cadEngine';
+import { DRAFT_DEFAULTS, OSNAP_BITS } from '../../model/cadDraft';
+import { sketchSnapper } from '../../model/cadSnap';
+import type { SketchItem } from '../../types';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 // jsdom has no canvas drawing or resize observer: drawing is skipped, the view is 800 × 500.
@@ -132,6 +135,48 @@ describe('snap answers from the engine', () => {
     await asked[1].answer([]);
     const [at] = lastCursor();
     expect(at![0] % 20).toBeCloseTo(0);
+  });
+
+  it('snaps drawn objects by priority, osnap bits and last picked point (quadrant, intersection, perpendicular, nearest)', async () => {
+    const items: SketchItem[] = [
+      { id: 'L1', kind: 'line', layer: 'L', pts: [[50, 200], [350, 200]] },
+      { id: 'L2', kind: 'line', layer: 'L', pts: [[200, 50], [200, 350]] },
+      { id: 'C1', kind: 'circle', layer: 'L', pts: [[400, 200]], r: 50 }
+    ];
+    const sketchSnap = sketchSnapper(items);
+    // Move once to discover screen-to-world mapping, then target drawn intersection at (200, 200).
+    draw({ sketchSnap, draft: { ...DRAFT_DEFAULTS, osnap: OSNAP_BITS.intersection | OSNAP_BITS.nearest } });
+    mouse('mousemove', 200, 250);
+    const [wx0, wy0] = [asked[0].x, asked[0].y];
+    await asked[0].answer([]);
+    // Scale is 0.92 px/unit, y flips: move right onto (200, 200) and give engine a slightly nearer NEAREST snap.
+    const toSx = (wx: number) => 200 + (wx - wx0) * 0.92;
+    const toSy = (wy: number) => 250 - (wy - wy0) * 0.92;
+    mouse('mousemove', toSx(201), toSy(200));
+    await asked[1].answer([201, 200, SNAP.nearest]);
+    // Drawn intersection at (200, 200) beats opened drawing's nearest at (201, 200) by snap priority.
+    expect(lastCursor()).toEqual([[200, 200], 'Intersection']);
+
+    // Perpendicular from last picked point (marks.live) onto drawn line L1.
+    draw({
+      sketchSnap,
+      draft: { ...DRAFT_DEFAULTS, osnap: OSNAP_BITS.perpendicular },
+      marks: { points: [[120, 300]], live: true }
+    });
+    mouse('mousemove', toSx(121), toSy(201));
+    await asked[2].answer([]);
+    expect(lastCursor()).toEqual([[120, 200], 'Perpendicular']);
+
+    // Quadrant on drawn circle C1, suppressed when quadrant bit is off.
+    draw({ sketchSnap, draft: { ...DRAFT_DEFAULTS, osnap: OSNAP_BITS.quadrant } });
+    mouse('mousemove', toSx(451), toSy(200));
+    await asked[3].answer([]);
+    expect(lastCursor()).toEqual([[450, 200], 'Quadrant']);
+
+    draw({ sketchSnap, draft: { ...DRAFT_DEFAULTS, osnap: OSNAP_BITS.endpoint } });
+    mouse('mousemove', toSx(451), toSy(200));
+    await asked[4].answer([]);
+    expect(lastCursor()[1]).toBeUndefined();
   });
 
   it('drops an answer that comes after the mouse has left', async () => {
