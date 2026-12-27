@@ -152,7 +152,7 @@ import { LOGO_FIELD } from '../../model/titleBlock';
 import { AttachDialog, RefLayersList, RefManager, useCadRefs } from './CadRefs';
 import { placeRef, placeRefExtras, refGeometry, refNear, type CadRef, type RefGeometry } from '../../model/cadRefs';
 import { readRefFile } from './refFiles';
-import { blockStandIn, standInHandle, standInsFor, takeOverNote, takeOverSummary, type BlockInfo, type TakeOverCtx } from '../../model/cadTakeOver';
+import { blockStandIn, defsWithDrawingBlocks, missingBlockHandles, standInHandle, standInsFor, takeOverNote, takeOverSummary, type BlockInfo, type TakeOverCtx } from '../../model/cadTakeOver';
 import { drawnLayers, effective, layerStylesOf, matchedProps, styleOf, withProps, type ObjectProps } from '../../model/cadLayerStyle';
 import { linetypesOf, MAX_LIN_BYTES, mergeLinetypes, parseLin, withLinetypes } from '../../model/cadLinetypes';
 import { colourCss, colourLabel } from '../../model/cadColours';
@@ -2453,6 +2453,13 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
     setPicked([]); cad.setSelected(null); setResult(null);
     change(r.project, `OOPS  ${r.count === 1 ? '1 object' : `${r.count} objects`} brought back${r.lvCount ? ' — point counts updated' : ''} · ⌘Z to undo`);
   }
+  /** Block definitions for saving `items`: the app's blocks plus any opened-drawing blocks (with a model-space insert)
+   * that `items` inserts without a definition in `defs`, so their attribute definitions are available to `shapesOut`. */
+  async function saveDefsFor(items: readonly SketchItem[]): Promise<CadBlockDef[]> {
+    if (!view) return defs;
+    const handles = missingBlockHandles(items, defs, () => view.blocks());
+    return handles.length ? defsWithDrawingBlocks(defs, await blockInsertsOf(view, handles).catch(() => ({} as Record<string, BlockInfo>)), view.info.units) : defs;
+  }
   /** Save / Save As: the drawing as received with what was drawn, the devices placed and the wiring (as chosen), as a
    * copy — the architect's drawing is never written. `again` writes over the copy saved before (the desktop app: only a
    * file chosen in its save dialog this session); `keep` records it as where Save goes next. */
@@ -2465,7 +2472,8 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
       const tags = wired.map((w) => ({ layer: TAG_LAYER, kind: 'text' as const, pts: [[w.tagAt[0] / units.factor, w.tagAt[1] / units.factor] as Pt], text: w.tag, h: textH * 0.6, rot: 0 }));
       const refLines = c.bind ? xr.bound() : [];
       const drawn = c.drawn ? sketch : [];
-      const bytes = await drawingWithDevices(view, out, [...shapesOut(drawn, units.factor, undefined, ltScale, project.cadLinetypes), ...blockDefsOut(defs, units.factor, ltScale, project.cadLinetypes), ...groupsOut(c.drawn ? groups : []), pointStyleOut(pointStyleOf(project)), insBaseOut(drawingBase), ...symbols, ...wires, ...tags, ...refLines], c.as, erasedKey ? erasedKey.split(',') : [], c.version);
+      const saveDefs = await saveDefsFor(drawn);
+      const bytes = await drawingWithDevices(view, out, [...shapesOut(drawn, units.factor, saveDefs, ltScale, project.cadLinetypes), ...blockDefsOut(defs, units.factor, ltScale, project.cadLinetypes), ...groupsOut(c.drawn ? groups : []), pointStyleOut(pointStyleOf(project)), insBaseOut(drawingBase), ...symbols, ...wires, ...tags, ...refLines], c.as, erasedKey ? erasedKey.split(',') : [], c.version);
       const over = again && c.path ? window.lvds?.files?.overwriteBinary : undefined;
       let r: { message: string; path?: string; name: string } | null;
       if (over && c.path) { await over({ file: c.path, bytes, bak: draft.keepBak }); r = { message: `Saved ${c.name}`, path: c.path, name: c.name }; }
@@ -2535,7 +2543,8 @@ export default function CadPage({ cad, project, onChange: onChangeProp, onStatus
         const { devs, symbols } = devicesOut(pickedItems);
         const itemIds = new Set(items.map((it) => it.id));
         const wGroups = groups.filter((g) => g.members.every((id) => itemIds.has(id)));
-        const bytes = await drawingWithDevices({ bytes: new TextEncoder().encode(toDxf([])) }, devs, [...shapesOut(items, units.factor, undefined, ltScale, project.cadLinetypes), ...blockDefsOut(defs, units.factor, ltScale, project.cadLinetypes), ...groupsOut(wGroups), pointStyleOut(pointStyleOf(project)), insBaseOut(drawingBase), ...symbols], 'dxf');
+        const saveDefs = await saveDefsFor(items);
+        const bytes = await drawingWithDevices({ bytes: new TextEncoder().encode(toDxf([])) }, devs, [...shapesOut(items, units.factor, saveDefs, ltScale, project.cadLinetypes), ...blockDefsOut(saveDefs, units.factor, ltScale, project.cadLinetypes), ...groupsOut(wGroups), pointStyleOut(pointStyleOf(project)), insBaseOut(drawingBase), ...symbols], 'dxf');
         say(await saveBinary(`${base} - objects.dxf`, bytes, 'DXF drawing', 'dxf', 'application/dxf', { output: 'cadDrawing', project }));
         return;
       }
