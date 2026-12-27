@@ -136,7 +136,7 @@ describe('LV faults with two supplies', () => {
   });
 });
 
-describe('RMUs on MV bus section B', () => {
+describe('RMUs on an MV bus with the coupler open', () => {
   const grid = (couplerOpen: boolean): GridSource => ({ id: 'G1', name: 'Primary substation', kv: 11, faultKa: 20, xr: 10, couplerOpen });
   const gen: MvSource = { id: 'DG', name: 'Genset', kind: 'generator', kva: 4000, section: 'B', xdPct: 15 };
 
@@ -144,11 +144,11 @@ describe('RMUs on MV bus section B', () => {
   const at = (couplerOpen: boolean, mvSources: MvSource[]): Project => ({ ...primaryProject(), gridSources: [grid(couplerOpen)], mvSources });
   const level = (p: Project, section: 'A' | 'B' = 'A') => rmuBusFault(p, p.gridSources![0], section)!;
 
-  it('with the coupler open takes the level with it closed: the grid and both sections, not only section B', () => {
+  it('take the level with it closed on both sections: the grid and the sources of A and B', () => {
     const open = at(true, [gridA, { ...gen, name: 'Gen B', kva: 5000 }]), closed = at(false, open.mvSources!);
     expect(level(closed).ka).toBeCloseTo(29.5, 1);
     expect(level(open, 'B')).toEqual(level(closed));
-    expect(level(open).ka).toBeCloseTo(27.6, 1); // section A keeps the level with the coupler open
+    expect(level(open, 'A')).toEqual(level(closed));
   });
 
   it('never drops below the grid level on section B', () => {

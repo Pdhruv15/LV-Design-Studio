@@ -325,10 +325,14 @@ describe('RMU short-time rating against every source on the MV side', () => {
     expect(rating(site(20, [GENS], { off: true })).ka).toBeCloseTo(20, 9);
   });
 
-  it('leaves out bus section B while the coupler is open', () => {
+  it('counts bus section B while the coupler is open, as with it closed', () => {
     const onB = { ...GENS, section: 'B' as const };
-    expect(rating(site(20, [onB], { couplerOpen: true })).ka).toBeCloseTo(20, 9);
-    expect(rating(site(20, [onB])).status).toBe('bad');
+    const open = rating(site(20, [onB], { couplerOpen: true })), closed = rating(site(20, [onB]));
+    expect(open.ka).toBeCloseTo(23.8, 1);
+    expect(open.status).toBe('bad');
+    expect(open).toEqual(closed);
+    expect(rating(site(25, [onB], { couplerOpen: true })).status).toBe('ok');
+    expect(rating(site(20, [{ ...onB, off: true }], { couplerOpen: true })).ka).toBeCloseTo(20, 9);
   });
 
   it('checks nothing while the grid level is not entered, and an island on its own sources', () => {
