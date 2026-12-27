@@ -405,4 +405,38 @@ describe('specCheck', () => {
       ['Transformers', 'The transformer shall be 1,500 kVA.', '1,500 kVA']
     ])('%s: “%s” is listed', (title, text, typed) => { expect(typedIn(title, text)).toEqual([typed]); });
   });
+
+  it('lists broken references after missing items, offers Tick section when target is in an unticked section, and keeps missing aligned', () => {
+    const p = richProject();
+    const d = docOf([
+      {
+        id: 'S1', title: 'General', included: true,
+        clauses: [
+          { id: 'C1', kind: 'clause', text: 'Doc {{doc.number}}, gone {{ref.GONE}}, off {{ref.X1}}, off sec {{ref.S2}}, and {{made.up}}.' },
+          { id: 'C2', kind: 'clause', text: 'Supply is 60 Hz per {{ref.C1}}.' }
+        ]
+      },
+      { id: 'S2', title: 'Standby notes', included: false, clauses: [{ id: 'X1', kind: 'clause', text: 'Unticked.' }] }
+    ]);
+    const view = specView(d, p);
+    const items = specCheck(d, p, view);
+    const kinds = items.map((x) => x.kind);
+    // Order: different, missing, reference, section
+    expect(kinds.indexOf('missing')).toBeLessThan(kinds.indexOf('reference'));
+    const missing = items.filter((x) => x.kind === 'missing');
+    expect(missing).toHaveLength(view.missing.length);
+    expect(missing.map((x) => x.found)).toEqual(['Document number is not set in the project.', '“made.up” is not a project value.']);
+    const refs = items.filter((x) => x.kind === 'reference');
+    expect(refs.map((x) => [x.id, x.ref, x.sectionId, x.clauseId, x.found, x.fix?.label])).toEqual([
+      ['reference:S1:C1:0', '1.1', 'S1', 'C1', 'The clause it refers to was deleted or is not included.', undefined],
+      ['reference:S1:C1:1', '1.1', 'S1', 'C1', 'It refers to a clause of Standby notes, which is not included.', 'Tick section'],
+      ['reference:S1:C1:2', '1.1', 'S1', 'C1', 'It refers to a clause of Standby notes, which is not included.', 'Tick section']
+    ]);
+    // Applying Tick section fixes the unticked-section references
+    const ticked = refs[1].fix!.apply(d);
+    expect(ticked.sections.find((s) => s.id === 'S2')!.included).toBe(true);
+    expect(specCheck(ticked, p).filter((x) => x.kind === 'reference')).toHaveLength(1);
+    // Reference beside a typed value counts as no text and does not break value checking
+    expect(items.filter((x) => x.kind === 'different').map((x) => x.typed)).toEqual(['60 Hz']);
+  });
 });

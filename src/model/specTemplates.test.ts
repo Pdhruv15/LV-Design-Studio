@@ -175,3 +175,57 @@ describe('specification templates — formatting and bullets', () => {
     expect(isSpecDoc({ ...formatted, sections: [{ ...formatted.sections[0], clauses: [{ id: 'C1', kind: 'clause', text: 'x', marks: [{ start: 5, end: 2, b: true }] }] }] })).toBe(false);
   });
 });
+
+describe('specification templates — live clause references', () => {
+  const withRefs: SpecDoc = {
+    title: 'With refs',
+    sections: [
+      { id: 'S1', title: 'General', included: true, clauses: [{ id: 'C1', kind: 'clause', text: 'Outside clause.' }] },
+      { id: 'S2', title: 'Boards', included: true, clauses: [
+        { id: 'C2', kind: 'heading', text: 'MCCBs' },
+        { id: 'C3', kind: 'clause', text: 'See {{ref.C4}}, {{ref.S2}}, {{ref.C1}} and {{ref.C1.no}} copper.', marks: [{ start: 57, end: 63, b: true }] },
+        { id: 'C4', kind: 'clause', text: 'Back to {{ref.C2.no}}.' }
+      ] }
+    ]
+  };
+
+  it('templateOf rewrites outside references to ref.none (keeping .no) for clauses and section, preserving marks', () => {
+    const clTpl = templateOf(withRefs, 'clauses', 'MCCB', { sectionId: 'S2', clauseId: 'C2' }, when)!;
+    // For clauses: C4 is inside, S2 and C1 are outside
+    expect(clTpl.sections[0].clauses[1].text).toBe('See {{ref.C4}}, {{ref.none}}, {{ref.none}} and {{ref.none.no}} copper.');
+    const c3Text = clTpl.sections[0].clauses[1].text;
+    const m = clTpl.sections[0].clauses[1].marks![0];
+    expect(c3Text.slice(m.start, m.end)).toBe('copper');
+
+    const secTpl = templateOf(withRefs, 'section', 'Boards', { sectionId: 'S2' }, when)!;
+    // For section: C4 and S2 are inside, C1 is outside
+    expect(secTpl.sections[0].clauses[1].text).toBe('See {{ref.C4}}, {{ref.S2}}, {{ref.none}} and {{ref.none.no}} copper.');
+
+    const specTpl = templateOf(withRefs, 'spec', 'All', {}, when)!;
+    expect(specTpl.sections[1].clauses[1].text).toBe(withRefs.sections[1].clauses[1].text);
+  });
+
+  it('applyTemplate remaps forward and backward internal refs to new ids, turns others to ref.none, and keeps marks on their words', () => {
+    const secTpl = templateOf(withRefs, 'section', 'Boards', { sectionId: 'S2' }, when)!;
+    const dest: SpecDoc = {
+      title: 'Dest',
+      sections: [{ id: 'S1', title: 'First', included: true, clauses: Array.from({ length: 8 }, (_, i) => ({ id: `C${i + 1}`, kind: 'clause' as const, text: `Line ${i + 1}.` })) }]
+    };
+    const r = applyTemplate(dest, secTpl, { sectionId: 'S1' });
+    const sec = r.doc.sections[1];
+    const [h, c3, c4] = sec.clauses;
+    expect(c3.text).toBe(`See {{ref.${c4.id}}}, {{ref.${sec.id}}}, {{ref.none}} and {{ref.none.no}} copper.`);
+    expect(c4.text).toBe(`Back to {{ref.${h.id}.no}}.`);
+    const mark = c3.marks![0];
+    expect(c3.text.slice(mark.start, mark.end)).toBe('copper');
+    const v = specView(r.doc, sampleProject);
+    expect(lineText(v.blocks[1].lines[1])).toBe('See clause 2.1.2, section 2, REFERENCE REQUIRED and REFERENCE REQUIRED copper.');
+    expect(lineText(v.blocks[1].lines[2])).toBe('Back to 2.1.');
+
+    // Whole spec template also remaps cross-section refs
+    const specTpl = templateOf(withRefs, 'spec', 'All', {}, when)!;
+    const appliedSpec = applyTemplate(dest, specTpl);
+    const sv = specView(appliedSpec.doc, sampleProject);
+    expect(lineText(sv.blocks[1].lines[1])).toBe('See clause 2.1.2, section 2, clause 1.1 and 1.1 copper.');
+  });
+});

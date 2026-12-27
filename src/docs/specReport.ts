@@ -1,5 +1,5 @@
 import { changeRows, deletedBySection, marksOf, specChanges } from '../model/specRevisions';
-import { captionText, lineText, slotRuns, specAnchor, specContents, specFields, specRevisionRows, specSetup, specStamp, specView, SPEC_PAPER_MM, SPEC_PARTIES, type SpecDoc, type SpecLine, type SpecPage, type SpecRun, type SpecView } from '../model/specDoc';
+import { captionText, lineText, missingText, slotRuns, specAnchor, specContents, specFields, specRevisionRows, specSetup, specStamp, specView, SPEC_PAPER_MM, SPEC_PARTIES, type SpecDoc, type SpecLine, type SpecPage, type SpecRun, type SpecView } from '../model/specDoc';
 import type { Project } from '../types';
 import { cssImage, cssStr } from './printDoc';
 import { destMarker } from './outline';
@@ -86,7 +86,7 @@ export function specInfoRows(doc: SpecDoc, project: Project, show: { number?: bo
 }
 
 const styleHtml = (s: string, r: SpecRun) => { let out = s; if (r.u) out = `<u>${out}</u>`; if (r.i) out = `<i>${out}</i>`; if (r.b) out = `<b>${out}</b>`; return out; };
-const lineHtml = (l: SpecLine) => l.runs.map((r) => ('text' in r ? styleHtml(esc(r.text), r) : r.value !== undefined ? styleHtml(esc(r.value), r) : `<span class="req">DATA REQUIRED: ${esc(r.label)}</span>`)).join('');
+const lineHtml = (l: SpecLine) => l.runs.map((r) => ('text' in r ? styleHtml(esc(r.text), r) : r.value !== undefined ? styleHtml(esc(r.value), r) : `<span class="req">${esc(missingText(r))}</span>`)).join('');
 /** Fields with no value, each once, with the clauses that use it. */
 export function missingList(v: SpecView): { label: string; clauses: string[] }[] {
   const by = new Map<string, string[]>();
@@ -116,6 +116,9 @@ export function buildSpecHtml(project: Project, doc: SpecDoc, pages: Record<stri
   const stamp = esc(specStamp(doc, project));
   const mark = setup.watermark ? `<div class="wm"><span>${esc(setup.watermark)}</span></div>` : '';
   const warn = missing.length ? `<div class="missing"><b>DATA REQUIRED</b> — the project has no value for: ${missing.map((m) => `${esc(m.label)} (${esc(m.clauses.join(', '))})`).join('; ')}.</div>` : '';
+  const brokenClauses = [...new Set(v.broken.map((x) => x.clauseNo || `section ${x.sectionNo}`))];
+  const refWarn = brokenClauses.length ? `<div class="missing"><b>REFERENCE REQUIRED</b> — a clause it refers to is not in this specification: ${esc(brokenClauses.join(', '))}.</div>` : '';
+  const warns = `${warn}${refWarn}`;
   const entries = setup.contents.on ? specContents(v, setup.contents.headings) : [];
   const page = (id: string) => (setup.contents.pageNumbers && pages[id] ? String(pages[id]) : '');
   const contents = entries.length ? `<h2>Contents</h2><ol class="contents">${entries.map((e) => `<li${e.level === 2 ? ' class="l2"' : ''}><span>${esc(e.no)}</span><span>${esc(e.title)}${setup.contents.pageNumbers ? '<i class="dots"></i>' : ''}</span><span>${page(e.id)}</span></li>`).join('')}</ol>` : '';
@@ -131,9 +134,9 @@ export function buildSpecHtml(project: Project, doc: SpecDoc, pages: Record<stri
 ${infoTable(specInfoRows(doc, project, { number: false, parties: c.parties, details: c.details }))}
 ${revs.length ? `<table class="rev"><tr><th>Rev</th><th>Date</th><th>Description</th><th>By</th></tr>${revs.map((r) => `<tr><td>${esc(r.id)}</td><td>${esc(fmtDate(r.date))}</td><td>${esc(r.description)}</td><td>${esc(r.by)}</td></tr>`).join('')}</table>` : ''}
 ${c.note ? `<div class="cnote">${esc(c.note)}</div>` : ''}</section>`;
-    front = `${cover}${contents || warn ? `<section>${contents}${warn}</section>` : ''}`;
+    front = `${cover}${contents || warns ? `<section>${contents}${warns}</section>` : ''}`;
   } else {
-    front = `<section class="first"><header><h1>${esc(doc.title)}</h1><div class="meta">${esc(project.name)} · ${stamp}</div></header>${infoTable(specInfoRows(doc, project))}${contents}${warn}</section>`;
+    front = `<section class="first"><header><h1>${esc(doc.title)}</h1><div class="meta">${esc(project.name)} · ${stamp}</div></header>${infoTable(specInfoRows(doc, project))}${contents}${warns}</section>`;
   }
   // What changed against the revision before: shown as the engineer chose (highlight, cloud, revision mark, the
   // deleted words struck through), each mark carrying the revision it belongs to.

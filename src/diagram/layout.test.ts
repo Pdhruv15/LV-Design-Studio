@@ -253,6 +253,10 @@ describe('room for the busbar description', () => {
     }
   });
 
+  it('runs a framed panel\'s busbar as close to its frame on the right as on the left', () => {
+    for (const b of twoBoards(true).boards) expect(b.frame!.x2 - b.busX2).toBeCloseTo(b.busX1 - b.frame!.x1);
+  });
+
   it('leaves a board with no busbar rating as it was', () => {
     const l = layoutSystem({ ...base, boards: [{ id: 'A', name: 'A' }], feeders: [feeder('A1', 'A')] });
     const a = l.boards[0];
