@@ -13,7 +13,9 @@ const STARTS: { id: QuickStart; title: string; note: string }[] = [
 ];
 
 /** Quick study on Projects home: one dialog in place of the New project wizard (study, name, voltage, where it is saved, where the network starts). */
-export default function QuickStudyDialog({ projects, openName, folder, desktop, onCreate, onCancel }: {
+export default function QuickStudyDialog({ initial = 'shortCircuit', projects, openName, folder, desktop, onCreate, onCancel }: {
+  /** The study chosen when the dialog opens. */
+  initial?: QuickStudyId;
   /** Saved projects a network can be copied from. */
   projects: ProjectMeta[];
   /** The project open now (listed first as a copy source), when there is one. */
@@ -23,8 +25,8 @@ export default function QuickStudyDialog({ projects, openName, folder, desktop, 
   onCreate: (spec: QuickStudySpec) => void;
   onCancel: () => void;
 }) {
-  const [study, setStudy] = useState<QuickStudyId>('shortCircuit');
-  const [name, setName] = useState(NAME.shortCircuit);
+  const [study, setStudy] = useState<QuickStudyId>(initial);
+  const [name, setName] = useState(NAME[initial]);
   const [voltageV, setVoltageV] = useState(415);
   const [start, setStart] = useState<QuickStart>('grid');
   const [faultKa, setFaultKa] = useState('25');

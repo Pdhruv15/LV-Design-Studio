@@ -83,19 +83,21 @@ describe('QuickStudyDialog', () => {
 describe('Projects home', () => {
   const home = (list: ProjectMeta[]) => act(() => root.render(
     <ProjectsDashboard list={list} recent={list.map((m) => m.file)} currentName="x" dirty={false} folder="P" desktop onOpen={() => {}} onNew={() => {}} onQuickStudy={() => {}} onDuplicate={() => {}} onDelete={() => {}} onStatus={() => {}}
-      onChooseFolder={() => {}} onPick={() => {}} onContinue={() => {}} onSample={() => {}} onCompare={() => {}} onDetails={() => {}} onArchive={() => {}} trash={[]} onRestore={() => {}} onEmptyTrash={() => {}} />
+      onChooseFolder={() => {}} onPick={() => {}} onContinue={() => {}} onSample={() => {}} onCalcs={() => {}} onCad={() => {}} onDatabase={() => {}} onHelp={() => {}} onReleases={() => {}} onDropFile={() => {}} onCompare={() => {}} onDetails={() => {}} onArchive={() => {}} trash={[]} onRestore={() => {}} onEmptyTrash={() => {}} />
   ));
 
-  it('has the Quick study button, which opens the dialog', () => {
+  it('each Quick study button opens the dialog on its study', () => {
     home([]);
-    expect(document.body.textContent).toContain('One study, no project setup');
-    act(() => button('Quick studyOne study, no project setup — draw').click());
+    expect(document.body.textContent).toContain('Quick study, no project setup');
+    act(() => button('Motor starting').click());
     expect(document.body.textContent).toContain('New quick study');
+    expect(document.querySelector('[role=radio][aria-checked=true]')!.textContent).toBe('Motor starting');
+    expect((document.querySelector('.modal input') as HTMLInputElement).value).toBe('Motor starting study');
   });
 
   it('the Short circuit study badge shows on study cards only', () => {
     home([meta('a.lvds', 'Villa'), meta('b.lvds', 'Substation B', 'shortCircuit')]);
-    const cards = [...document.querySelectorAll('.project-card')];
+    const cards = [...document.querySelectorAll('.project-row')];
     expect(cards).toHaveLength(2);
     const withBadge = cards.filter((c) => c.textContent!.includes('Short circuit study'));
     expect(withBadge).toHaveLength(1);
@@ -104,13 +106,13 @@ describe('Projects home', () => {
 
   it('the Voltage drop study badge shows on its cards', () => {
     home([meta('c.lvds', 'Feeder check', 'voltageDrop')]);
-    expect(document.querySelector('.project-card')!.textContent).toContain('Voltage drop study');
-    expect(document.querySelector('.project-card')!.textContent).not.toContain('Short circuit study');
+    expect(document.querySelector('.project-row')!.textContent).toContain('Voltage drop study');
+    expect(document.querySelector('.project-row')!.textContent).not.toContain('Short circuit study');
   });
 
   it('the Motor starting study badge shows on its cards', () => {
     home([meta('d.lvds', 'Pump house', 'motorStarting')]);
-    expect(document.querySelector('.project-card')!.textContent).toContain('Motor starting study');
-    expect(document.querySelector('.project-card')!.textContent).not.toContain('Short circuit study');
+    expect(document.querySelector('.project-row')!.textContent).toContain('Motor starting study');
+    expect(document.querySelector('.project-row')!.textContent).not.toContain('Short circuit study');
   });
 });

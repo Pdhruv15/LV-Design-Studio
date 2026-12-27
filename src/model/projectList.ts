@@ -27,6 +27,14 @@ export function matchesText(m: ProjectMeta, text: string): boolean {
   return words.every((w) => hay.includes(w));
 }
 
+/** The start screen's list: pinned projects, then the recently opened, then the latest saved; each once. */
+export function launchList(list: ProjectMeta[], recent: string[], pinned: string[], max = 20): ProjectMeta[] {
+  const byFile = new Map(list.map((m) => [m.file, m]));
+  const latest = [...list].sort((a, b) => b.updatedAt - a.updatedAt).map((m) => m.file);
+  const pins = pinned.filter((f) => byFile.has(f));
+  return [...new Set([...pins, ...recent, ...latest])].flatMap((f) => byFile.get(f) ?? []).slice(0, Math.max(max, pins.length));
+}
+
 export function filterProjects(list: ProjectMeta[], f: ListFilters): ProjectMeta[] {
   return list.filter((m) =>
     (f.archived === 'all' || (f.archived === 'archived') === !!m.archivedAt) &&
