@@ -18,6 +18,12 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
+    version: '2.705', date: '2026-12-27',
+    items: [
+      { title: 'Specification: document styles', text: 'Document styles on the Specification tab sets the font, text size, line spacing, section title, clause headings, number column and table heading, with a sample beside them. The PDF and the Word file both follow. Save the look as your office style and choose it in any project. A specification without a style prints as before.' }
+    ]
+  },
+  {
     version: '2.702', date: '2026-12-27',
     items: [
       { title: 'System diagram: Incomer details on or off', text: 'One switch beside Values on the SLD ribbon, also in Drawings, Drawing style: ammeters, lamps, protection, check meter, power meter, voltmeter and surge device at the main panel incomers. Off leaves the breaker with its rating and setting, and the interlock, on the screen, the sheets and the PDF. The BOQ keeps counting what the panel has. Issued sheets keep the setting they were issued with.' },
