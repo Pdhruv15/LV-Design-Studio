@@ -18,9 +18,15 @@ export interface Release { version: string; date: string; items: WhatsNewItem[] 
 
 export const RELEASES: Release[] = [
   {
-    version: '2.690', date: '2026-12-27',
+    version: '2.694', date: '2026-12-27',
     items: [
       { title: 'Specification: design parameters', text: 'Design parameters on the Specification tab keeps the values you set once, such as the outdoor temperature, with their units. Put one in a clause from Insert field on the Insert tab: every clause that uses it follows when the value changes. The voltage, frequency, ambient temperature and other values of the project are listed beside them and stay read only. A parameter with no value prints DATA REQUIRED.' }
+    ]
+  },
+  {
+    version: '2.686', date: '2026-12-27',
+    items: [
+      { title: 'Design CAD: block attributes are saved', text: 'Save and WBLOCK now write the attribute values of inserted blocks, turned with the block.', action: 'cad', actionLabel: 'Open Design CAD' }
     ]
   },
   {
